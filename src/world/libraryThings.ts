@@ -1,10 +1,9 @@
 // What a scholar gathers about him (world/houses/library.ts, world/libraryTower.ts): an orrery and a telescope up on
-// the gallery, a tall clock by the door, a trolley of books put back, scrolls in their rack, a woven sky over the door,
-// pennants on the gallery's rail, sconces up the tower's stair. Each built in a frame of its own, its back at z 0,
+// the gallery, a tall clock by the door, a trolley of books put back, scrolls in their rack,
+// sconces up the tower's stair. Each built in a frame of its own, its back at z 0,
 // facing +z, but the orrery and the telescope, which stand free round their middles.
 import { type LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { mulberry } from '../util';
 import { box, drum, heldCandle, type Mats } from './rooms';
 import { type Cloths, wavy } from './tavernCloth';
@@ -39,9 +38,12 @@ export function orrery(g: Node, M: Mats, cloths: Cloths): void {
   }
 }
 
-/** A brass telescope on three legs, looking up along +z. */
-export function telescope(g: Node, M: Mats): void {
-  const head = 1.22;
+/** how high a telescope's head is over its feet, and its tube's length before it (m) */
+export const TELESCOPE = { head: 1.31, before: 0.62 };
+
+/** A brass telescope on three legs, looking along +z, up by `up` (rad). */
+export function telescope(g: Node, M: Mats, up: number): void {
+  const head = TELESCOPE.head - 0.09;
   for (let k = 0; k < 3; k++) {
     const turn = (k / 3) * Math.PI * 2 + 0.5, foot = new Vec3(Math.cos(turn) * 0.3, 0, Math.sin(turn) * 0.3), top = new Vec3(Math.cos(turn) * 0.03, head, Math.sin(turn) * 0.03);
     const leg = add(g, shapes.cylinder(0.018, 0.013, foot.distanceTo(top), 8), M.oak, (foot.x + top.x) / 2, head / 2, (foot.z + top.z) / 2);
@@ -51,9 +53,9 @@ export function telescope(g: Node, M: Mats): void {
   drum(g, 0.05, 0.055, 0.07, 0, head - 0.02, 0, M.brass, 14);
   const tube = new Node();
   tube.position.set(0, head + 0.09, 0);
-  tube.rotation.x = Math.PI / 2 - 0.5;
+  tube.rotation.x = Math.PI / 2 - up;
   g.add(tube);
-  turned(tube, [[0, 0.62], [0.05, 0.62], [0.062, 0.61], [0.062, 0.5], [0.052, 0.49], [0.05, 0.06], [0.056, 0.05], [0.056, 0.02], [0.042, 0.01], [0.04, -0.24], [0.045, -0.25],
+  turned(tube, [[0, 0.6], [0.05, 0.6], [0.054, TELESCOPE.before], [0.062, 0.61], [0.062, 0.5], [0.052, 0.49], [0.05, 0.06], [0.056, 0.05], [0.056, 0.02], [0.042, 0.01], [0.04, -0.24], [0.045, -0.25],
     [0.045, -0.28], [0.03, -0.29], [0.028, -0.4], [0.034, -0.41], [0.034, -0.44], [0, -0.44]], 0, 0, 0, M.brass, 20);
   turned(tube, [[0.0515, 0.44], [0.0535, 0.43], [0.0535, 0.12], [0.0515, 0.11]], 0, 0, 0, M.leather, 20);
 }
@@ -124,71 +126,6 @@ export function scrollRack(g: Node, M: Mats, cloths: Cloths, wide: number, high:
       add(g, shapes.circle(r * 0.45, 8), M.dark, x, y, long + 0.0315).castShadow = false;
     }
   }
-}
-
-/** The night sky woven on a great cloth, `w` by `h` m, hung from a pole, its middle at (0, y). */
-export function skyCloth(g: Node, M: Mats, w: number, h: number, y: number): void {
-  const [cw, ch] = [512, Math.round((512 * h) / w)], c = canvasOf(cw, ch), cx = ctx2d(c), rng = mulberry(1212), mid = ch * 0.5, gold = '#d8b060';
-  const deep = cx.createRadialGradient(cw / 2, mid, 20, cw / 2, mid, cw * 0.6);
-  deep.addColorStop(0, '#34508a');
-  deep.addColorStop(1, '#141c3c');
-  cx.fillStyle = deep;
-  cx.fillRect(0, 0, cw, ch);
-  cx.strokeStyle = gold;
-  for (const [inset, line] of [[9, 7], [22, 2]]) { cx.lineWidth = line; cx.strokeRect(inset, inset, cw - inset * 2, ch - inset * 2); }
-  // (the rings of the heavens round a sun with its rays, the moon's phases on the outer one)
-  for (const [r, line] of [[66, 2], [104, 1.5], [146, 3]]) { cx.lineWidth = line; cx.beginPath(); cx.arc(cw / 2, mid, r, 0, 7); cx.stroke(); }
-  cx.fillStyle = gold;
-  for (let k = 0; k < 16; k++) {
-    const turn = (k * Math.PI) / 8, far = k % 2 ? 44 : 60;
-    cx.beginPath();
-    cx.moveTo(cw / 2 + Math.cos(turn - 0.13) * 30, mid + Math.sin(turn - 0.13) * 30);
-    cx.lineTo(cw / 2 + Math.cos(turn) * far, mid + Math.sin(turn) * far);
-    cx.lineTo(cw / 2 + Math.cos(turn + 0.13) * 30, mid + Math.sin(turn + 0.13) * 30);
-    cx.fill();
-  }
-  cx.beginPath(); cx.arc(cw / 2, mid, 27, 0, 7); cx.fill();
-  for (let k = 0; k < 8; k++) {
-    const turn = (k * Math.PI) / 4, [x, at] = [cw / 2 + Math.cos(turn) * 146, mid + Math.sin(turn) * 146];
-    cx.fillStyle = '#e8dcb8'; cx.beginPath(); cx.arc(x, at, 13, 0, 7); cx.fill();
-    cx.fillStyle = '#1a2448'; cx.beginPath(); cx.arc(x + (k - 4) * 6.5, at, 13, 0, 7); if (k) cx.fill();
-  }
-  // (constellations out to the corners)
-  for (const sx of [0.13, 0.87]) for (const sy of [0.2, 0.52, 0.82]) {
-    const stars = Array.from({ length: 5 }, (_, k) => [cw * sx + (k - 2) * 19, ch * sy + (rng() - 0.5) * 62]);
-    cx.strokeStyle = 'rgba(216,176,96,0.6)'; cx.lineWidth = 1.5;
-    cx.beginPath(); stars.forEach(([x, at], k) => (k ? cx.lineTo(x, at) : cx.moveTo(x, at))); cx.stroke();
-    cx.fillStyle = '#f0e2b8';
-    for (const [x, at] of stars) { cx.beginPath(); cx.arc(x, at, 3 + rng() * 2, 0, 7); cx.fill(); }
-  }
-  for (let k = 0; k < 130; k++) { cx.fillStyle = `rgba(240,228,190,${0.25 + rng() * 0.5})`; cx.fillRect(30 + rng() * (cw - 60), 30 + rng() * (ch - 60), 2, 2); }
-  const texture = textureFromCanvas(c), cloth = M.rug.clone(), geometry = wavy(w, h, 0.02);
-  texture.anisotropy = 4;
-  cloth.map = texture;
-  add(g, geometry, cloth, 0, y + h / 2, 0.07);
-  add(g, shapes.cylinder(0.02, 0.02, w + 0.24, 10).rotateZ(Math.PI / 2), M.brass, 0, y + h / 2 + 0.01, 0.07);
-  for (const s of [-1, 1]) {
-    add(g, shapes.sphere(0.036, 12, 9), M.brass, s * (w / 2 + 0.13), y + h / 2 + 0.01, 0.07);
-    box(g, 0.03, 0.03, 0.08, s * (w / 2 + 0.05), y + h / 2 - 0.005, 0.04, M.iron);
-  }
-  for (let k = 0; k <= 40; k++) box(g, 0.012, 0.07, 0.006, (k / 40 - 0.5) * (w - 0.03), y - h / 2 - 0.066, 0.07, M.brass).castShadow = false;
-}
-
-/** A pennant over a rail, its top at y 0: a swallow-tailed cloth, a gold hem and a gold star. */
-export function pennant(g: Node, cloths: Cloths, colour: string): void {
-  const long = 0.78, wide = 0.42, gold = cloths.of('#c89a48');
-  const tailed = (w: number, l: number): ReturnType<typeof wavy> => {
-    const geometry = wavy(w, l, 0.012), at = geometry.attributes.position;
-    for (let k = 0; k < at.count; k++) {
-      const down = -at.getY(k) / l;
-      at.setY(k, at.getY(k) * (1 - 0.24 * down * (1 - Math.min(1, Math.abs(at.getX(k)) / (w / 2)))));
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-  };
-  add(g, tailed(wide, long), gold, 0, 0, 0);
-  add(g, tailed(wide - 0.05, long - 0.045), cloths.of(colour), 0, 0, 0.006);
-  for (let k = 0; k < 4; k++) add(g, shapes.box(0.03, 0.2, 0.004), gold, 0, -0.27, 0.026).rotation.z = (k * Math.PI) / 4;
 }
 
 /** A stone bracket on a wall with a candle on it, its flame alone (the light is the room's own). */

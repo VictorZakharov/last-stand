@@ -19,7 +19,7 @@ import { buildVault } from '../hollisVault';
 import { heroesHere, nearestHero, placeOfHero, Talks } from '../heroesHere';
 import { scholarRounds, type HollisWhole, type Rounds, type RoundsRoom } from '../scholarRounds';
 import { liveLibraryGallery } from '../libraryGalleryLive';
-import { inTower } from '../libraryTower';
+import { inTower } from '../libraryTowerPlan';
 import { aloftAt } from '../ground';
 import { liveStudy, study, studyHidden } from '../studyBooks';
 import { liveKnownLands } from '../knownLandsLive';

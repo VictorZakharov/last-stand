@@ -3,13 +3,18 @@
 // stair winding up inside it under its ring of windows to the gallery, a floor of books round three walls of the room
 // over the cases (`LIBRARY_GALLERY`). Built as the Ember & Oak's upper floor is (world/tavernLoft.ts): the room's two
 // floors are `Relief.upper`, its keep-offs a floor's own, its life on the page world/libraryGalleryLive.ts.
-import { DoubleSide, Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { DoubleSide, Mesh, Node, Outline, Path, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
-import { LIBRARY_GALLERY, LIBRARY_TOWER } from '../data/houses/library';
+import { LIBRARY_GALLERY } from '../data/houses/library';
+import { archEdge, archRise, type Arch, dressedStone, Mason, mortared, type Section, WALLING } from './dressedStone';
 import type { Relief } from './ground';
-import { beam, cameraCeiling, FLOOR, intoWall, keepOff, railing } from './homeLoft';
-import { outlineOf } from './houseRoof';
+import { beam, cameraCeiling, FLOOR, keepOff, railing } from './homeLoft';
+import {
+  ARCH, doorArch, DOORWAY, EAST, FACE, faceName, faceTurn, GATE, gateX, libraryFloorAt, libraryStepAt, OUT, ROSE, SIDES, spot,
+  STEP, STONE, T, WINDING,
+} from './libraryTowerPlan';
+import { windingStair } from './libraryStair';
 import { onePane, pointedWindow } from './pointedWindow';
 import { box, drum, keepApart, LANTERN, lantern, onWall, rug, type Build, type Mats } from './rooms';
 import type { Wall } from './wall';
@@ -17,58 +22,18 @@ import { dressTower } from './libraryDressing';
 
 export const GALLERY_NAME = 'library gallery', GALLERY_DECK = 'library gallery deck';
 export const GALLERY_PASSES = "the library's gallery";
-/** what the tower's eight faces are named by, each cut away as the eye is past it (`faceTurn`) */
-export const faceName = (k: number): string => `library tower face ${k}`;
-const T = LIBRARY_TOWER, { top, back, side } = LIBRARY_GALLERY, [hx, hz] = HOUSES.library.half;
-const SIDES = 8, STEP = (Math.PI * 2) / SIDES, FACE = 2 * T.out * Math.tan(STEP / 2);
-/** which way face `k` looks out (rad about y, 0 toward the front, +z; on toward the east) */
-export const faceTurn = (k: number): number => k * STEP;
-/** its faces within the room: the east's whole, the arch's to the room's middle, the way out onto the gallery */
-const EAST = 2, ARCH = 3, OUT = 4;
-/** those three, and how far a face goes each way along itself (m): seen through where one hides the hero */
-export const WITHIN = [EAST, ARCH, OUT] as const, FACE_HALF = FACE / 2;
-/** the stair: the turn its first step begins at and its last ends at (rad, from the east on toward the front and round by the
- *  west), its steps, its post's radius and how far out its steps reach (m) */
-export const WINDING = { from: 0.12, to: (225 / 180) * Math.PI, steps: 15, post: 0.2, out: T.out * 0.97 };
-/** the landing at its head goes on to this turn, where a rail and the closet's boards under it stand */
-const LANDING = (297 / 180) * Math.PI;
-const RISE = top / WINDING.steps, TURN = (WINDING.to - WINDING.from) / WINDING.steps;
+const { top, back, side } = LIBRARY_GALLERY, [hx, hz] = HOUSES.library.half;
+/** a body is kept off the tower's walls and the gallery's edge this high (m) */
 const KEEPS = top + 0.95;
-/** a wall's thickness, the arch's half width and height, the way out's (m) */
-const STONE = 0.3, DOORWAY = { half: 0.78, high: 2.55 }, GATE = { half: 0.62, high: 2.2 };
 /** the relief's grid (m): out past the tower */
 const RELIEF = { half: 7.4, cell: 0.07 };
 /** where the gallery's posts stand (m), clear of the windows, the cases and the Codex, and of the ways into the back's
- *  corners; the west side's front end rests on the tower, a post there closed the way by the ladder */
+ *  corners; its sides' front ends rest in the walls, the west's in the tower's (a post there closed the way by the
+ *  ladder) and the east's in the front wall (one there stood before a window), and the east's own stands beside the
+ *  hearth (before its middle, it hid the fire) */
 const POSTS: readonly (readonly [number, number])[] = [
-  [-side + 0.3, back], [-1.45, back], [1.45, back], [side - 0.3, back], [side, 0.3], [side, hz - 0.12],
+  [-side + 0.3, back], [-1.45, back], [1.45, back], [side - 0.3, back], [side, -1.15],
 ];
-
-/** (x, z)'s turn round the tower's middle (rad, 0 to a whole turn, from the east on toward the front), and how far out. */
-function round(x: number, z: number): { turn: number; out: number } {
-  const dx = x - T.x, dz = z - T.z, turn = Math.atan2(dz, dx);
-  return { turn: turn < 0 ? turn + Math.PI * 2 : turn, out: Math.hypot(dx, dz) };
-}
-/** the point `out` from the tower's middle at `turn` */
-const spot = (turn: number, out: number, y = 0): Vec3 => new Vec3(T.x + Math.cos(turn) * out, y, T.z + Math.sin(turn) * out);
-/** whether (x, z) is within the tower's faces, or nearer than `near` to one from outside (m) */
-export function inTower(x: number, z: number, near = 0): boolean {
-  for (let k = 0; k < SIDES; k++) {
-    if ((x - T.x) * Math.sin(faceTurn(k)) + (z - T.z) * Math.cos(faceTurn(k)) > T.out + near) return false;
-  }
-  return true;
-}
-
-/** The height of the floor at (x, z): the gallery's (`up`) or the room's under it, the winding stair's steps on both. */
-export function libraryFloorAt(x: number, z: number, up: boolean): number {
-  if (!inTower(x, z)) return up ? top : 0;
-  const { turn } = round(x, z);
-  if (turn < WINDING.from || turn > WINDING.to) return up && turn > Math.PI ? top : 0;
-  return Math.min(top, (Math.floor((turn - WINDING.from) / TURN) + 1) * RISE);
-}
-
-/** how high the stair's step at `turn` round the tower is (m) */
-const libraryStepAt = (turn: number): number => (Math.floor((turn - WINDING.from) / TURN) + 1) * RISE;
 
 function relief(): Relief {
   const { half, cell } = RELIEF, n = Math.round((2 * half) / cell) + 1, heights = new Float32Array(n * n), upper = new Float32Array(n * n);
@@ -90,64 +55,129 @@ function relief(): Relief {
   return { half, cell, n, heights, dais: false, upper: { heights: upper, from: top / 2, top, stair } };
 }
 
-/** the middle of the way out onto the gallery (x): its face's part within the room */
-const gateX = (): number => (-hx + 0.06 + T.x + FACE / 2) / 2;
+/** the stones of a doorway through the tower's wall: its two faces a chamfer in from its arris, and its reveal */
+const DOOR_STONES: Section = [[0.17, -0.02], [0.17, 0.04], [0.15, 0.058], [0.035, 0.058], [-0.03, 0], [-0.03, -STONE], [0.035, -STONE - 0.058],
+  [0.15, -STONE - 0.058], [0.17, -STONE - 0.04], [0.17, -STONE + 0.02]];
+/** a string course round the tower inside, and how high its two stand (m): under the windows' sills, and under the roof */
+const COURSE: Section = [[0, -0.02], [0, 0.024], [0.03, 0.05], [0.085, 0.05], [0.12, 0.022], [0.12, -0.02]];
+const COURSES = [top + 1.21, T.high - 0.16];
+/** the foot of the hole the way out onto the gallery is cut by: under the deck, clear of its underside's plane */
+const GATE_FOOT = top - 0.074;
+/** a shaft up each corner of it, eight-sided, its foot and its head */
+const SHAFT = { r: 0.05, foot: 0.085, high: 0.17 };
+/** the stones round its high windows */
+const HIGH_WINDOWS: Arch = { half: 0.29, spring: top + 2.17, lean: 2 }, HIGH_SILL = top + 1.45;
+/** The courses its walls are laid in, one on all its faces: a joint over each opening's point and at the gallery's foot,
+ *  so each opening's stones cover where the blocks beside them are cut. */
+const ROWS = ((): [number, number][] => {
+  const breaks = [0, DOORWAY.high + 0.08, GATE_FOOT, top + GATE.high + 0.08, HIGH_WINDOWS.spring + archRise(HIGH_WINDOWS) + 0.08, T.high];
+  return breaks.slice(1).flatMap((to, k) => {
+    const from = breaks[k], count = Math.max(1, Math.round((to - from) / 0.36));
+    return Array.from({ length: count }, (_, r): [number, number] => [from + ((to - from) * r) / count, from + ((to - from) * (r + 1)) / count]);
+  });
+})();
 
-/** One face of the tower in a frame of its own (x along it from its middle, facing in, +z), its stones broken round
- *  `hole` (its middle, half width, foot and head), if it has one. */
-function face(g: Node, M: Mats, k: number, hole?: { x: number; half: number; low: number; high: number }): Node {
-  const frame = new Node(), turn = faceTurn(k), wide = FACE + STONE * Math.tan(STEP / 2);
+/** One face of the tower in a frame of its own (x along it from its middle, facing in, +z): its wall in one piece,
+ *  mitred with its neighbours' at its ends, left open at `hole` (its middle, its foot and its arch), if it has one; the
+ *  blocks it's laid in, on the room's side too where it's `within` the room; and its string courses, broken by a
+ *  doorway's stones. */
+function face(g: Node, M: Mats, k: number, within: boolean, hole?: { x: number; low: number; arch: Arch }): Node {
+  const frame = new Node(), turn = faceTurn(k), half = FACE / 2, slope = Math.tan(STEP / 2);
   frame.name = faceName(k);
   frame.position.set(T.x + Math.sin(turn) * T.out, 0, T.z + Math.cos(turn) * T.out);
   frame.rotation.y = turn + Math.PI;
   g.add(frame);
-  const put = (x0: number, x1: number, y0: number, y1: number): void => {
-    if (x1 - x0 > 0.01 && y1 - y0 > 0.01) box(frame, x1 - x0, y1 - y0, STONE, (x0 + x1) / 2, y0, -STONE / 2, M.stone, false);
-  };
-  if (!hole) put(-wide / 2, wide / 2, 0, T.high);
-  else {
-    put(-wide / 2, hole.x - hole.half, 0, T.high);
-    put(hole.x + hole.half, wide / 2, 0, T.high);
-    put(hole.x - hole.half, hole.x + hole.half, 0, hole.low);
-    put(hole.x - hole.half, hole.x + hole.half, hole.high, T.high);
+  const wall = new Outline(), curve = hole ? archEdge(hole.arch, 12) : [];
+  /** the hole's edge, from its foot on the right up over its point and down its left side */
+  const round = hole ? [[hole.arch.half, hole.low], ...curve, ...curve.slice(0, -1).reverse().map(([x, y]) => [-x, y]), [-hole.arch.half, hole.low]]
+    .map(([x, y]): [number, number] => [hole.x + x, y]) : [];
+  const through = (outline: Path, points: [number, number][]): void =>
+    points.forEach(([x, y], i) => { if (i) outline.lineTo(x, y); else outline.moveTo(x, y); });
+  // (a doorway at the floor is a notch in its foot, any other a hole)
+  const notch = hole?.low === 0;
+  through(wall, [[half, 0], [half, T.high], [-half, T.high], [-half, 0], ...(notch ? [...round].reverse() : []), [half, 0]]);
+  if (hole && !notch) {
+    const open = new Path();
+    through(open, [...round, round[0]]);
+    wall.holes.push(open);
   }
-  // (a rib up its corner, its top under the stones' own, and the string courses)
-  const rib = box(frame, 0.16, T.high - 0.02, 0.16, FACE / 2, 0, 0.0, M.hearthStone);
-  rib.rotation.y = STEP / 2;
-  for (const y of [top + 1.28, T.high - 0.16]) box(frame, FACE, 0.12, 0.08, 0, y, 0.04, M.hearthStone);
+  const stones = shapes.extrude(wall, { depth: STONE, bevelEnabled: false }).translate(0, 0, -STONE), { position, normal, uv } = stones.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    // (the stone's courses laid from the wall's own foot, whatever is cut from it)
+    const [u, v] = Math.abs(normal.getZ(i)) > 0.5 ? [x, y] : Math.abs(normal.getX(i)) > 0.5 ? [z, y] : [x, z];
+    uv.setXY(i, u * 0.5, v * 0.5);
+    if (Math.abs(x) > half - 1e-4) position.setX(i, x - Math.sign(x) * z * slope);
+  }
+  const mesh = new Mesh(mortared(stones), dressedStone(M));
+  mesh.castShadow = mesh.receiveShadow = true;
+  frame.add(mesh);
+  const blocks = new Mason(800 + k, WALLING), open = hole && { ...hole, low: hole.low === HIGH_SILL ? HIGH_SILL - 0.06 : hole.low };
+  blocks.courses(half, ROWS, 0, 1, -slope, open);
+  if (within) blocks.courses(half + STONE * slope, ROWS, -STONE, -1, slope, open);
+  blocks.lay(frame, dressedStone(M)).castShadow = false;
+  const mason = new Mason(400 + k), past = hole ? hole.arch.half + 0.17 : 0;
+  for (const y of COURSES) {
+    const broken = hole && hole.low < y + 0.12 && hole.arch.spring > y - 0.12;
+    const along = (t: number) => (d: number, z: number): [number, number, number] => [Math.max(-half + z * slope, Math.min(half - z * slope, t)), y + d, z];
+    for (const [from, to] of broken ? [[-half, hole.x - past], [hole.x + past, half]] : [[-half, half]]) {
+      if (to - from > 0.03) mason.run(COURSE, from, to, 0.42, along);
+    }
+  }
+  // (the shaft up its corner, its middle a hair in from the corner; none where the two doorways' stones run into it)
+  if (k === OUT) {
+    mason.lay(frame, dressedStone(M));
+    return frame;
+  }
+  const [cx, cz] = [half - 0.02 * Math.sin(STEP / 2), 0.02 * Math.cos(STEP / 2)];
+  const eight = (r: number): Section => Array.from({ length: 8 }, (_, i) => [Math.cos(((i + 0.5) / 8) * Math.PI * 2) * r, Math.sin(((i + 0.5) / 8) * Math.PI * 2) * r]);
+  const up = (y: number) => (d: number, z: number): [number, number, number] => [cx + d, y, cz + z];
+  const foot = k === ARCH ? COURSES[0] + 0.1 : 0;
+  if (!foot) mason.run(eight(SHAFT.foot), 0, SHAFT.high, SHAFT.high, up, true);
+  mason.run(eight(SHAFT.r), foot || SHAFT.high, T.high - 0.01, 0.75, up, true);
+  mason.lay(frame, dressedStone(M));
   return frame;
 }
 
+/** the tower's dressed stone, paler than the room's as the house's is outside */
+const PALE = 0xccc0aa;
 /** The room's materials with the tower's own stone, pale as the house's is outside: the hearth's, dark with soot, left
  *  the stairwell black. */
 function paleStone(M: Mats): Mats {
-  const stone = M.stone.clone(), dressed = M.hearthStone.clone();
-  stone.name = 'library tower stone';
-  dressed.name = 'library tower dressed stone';
-  stone.color.setRGB(1.5, 1.42, 1.3);
-  dressed.color.setRGB(1.25, 1.18, 1.06);
-  return { ...M, stone, hearthStone: dressed };
+  const pale = { ...M };
+  dressedStone(pale, PALE).name = 'library tower dressed stone';
+  return pale;
+}
+
+/** The dressed stones of a doorway, both sides of its wall and through it, and on the upper floor the step it stands on. */
+function archStones(frame: Node, M: Mats, arch: Arch, foot: number, x: number): void {
+  const mason = new Mason(900 + Math.round(foot)), wide = arch.half + 0.02;
+  mason.surround(DOOR_STONES, x, foot, arch, 5, 4, 3);
+  if (foot) for (const s of [-1, 1]) {
+    const [from, to] = [x + (s < 0 ? -wide : 0.003), x + (s < 0 ? -0.003 : wide)];
+    mason.solid([[from, 0.035], [to, 0.035], [to, -STONE - 0.035], [from, -STONE - 0.035]], foot - 0.05, foot + 0.012);
+  }
+  mason.lay(frame, dressedStone(M));
 }
 
 /** The tower: its faces, windows, roof, stair and landing. */
 function tower(b: Build, g: Node): void {
-  const { M } = b, ring = { low: top + 1.45, half: 0.29 }, ringHigh = ring.low + 0.72 + ring.half * Math.sqrt(3);
-  const gate = gateX();
+  const { M } = b, gate = doorArch(GATE, top), door = doorArch(DOORWAY);
   for (let k = 0; k < SIDES; k++) {
     const within = k === EAST || k === ARCH || k === OUT;
     // (facing in, a face's own x runs the other way round)
-    const alongRoom = k === OUT ? gate - T.x : 0;
-    const frame = k === ARCH ? face(g, M, k, { x: 0, half: DOORWAY.half, low: 0, high: DOORWAY.high })
-      : k === OUT ? face(g, M, k, { x: alongRoom, half: GATE.half, low: top - 0.02, high: top + GATE.high })
-        : k === EAST ? face(g, M, k) : face(g, M, k, { x: 0, half: ring.half, low: ring.low, high: ringHigh });
+    const alongRoom = k === OUT ? gateX() - T.x : 0;
+    const hole = k === ARCH ? { x: 0, low: 0, arch: door } : k === OUT ? { x: alongRoom, low: GATE_FOOT, arch: gate }
+      : within ? undefined : { x: 0, low: HIGH_SILL, arch: HIGH_WINDOWS };
+    const frame = face(g, M, k, within, hole);
     if (!within) {
-      pointedWindow(frame, M, 0, ring.low, ringHigh, ring.half);
+      pointedWindow(frame, M, 0, HIGH_SILL, HIGH_WINDOWS);
       b.wall.add(frame, false);
       const way = Math.abs(Math.cos(faceTurn(k))) > 0.5 ? 'z' : 'x';
       b.sides.push({ group: frame, outside: way === 'z' && k !== 5 ? { axis: 'z', way: 1, beyond: T.z + T.out } : { axis: 'x', way: -1, beyond: -(T.x - T.out) } });
     }
-    if (k === ARCH) archStones(frame, M, DOORWAY.half, DOORWAY.high, 0);
-    if (k === OUT) archStones(frame, M, GATE.half, GATE.high, top, alongRoom);
+    if (k === ARCH) archStones(frame, M, door, 0, 0);
+    if (k === OUT) archStones(frame, M, gate, top - 0.01, alongRoom);
     if (k === OUT || k === ARCH) {
       // (as he comes out on the gallery the camera is still in the gate: its stones filled the view)
       const wall = T.z - T.out;
@@ -166,69 +196,12 @@ function tower(b: Build, g: Node): void {
   cone.position.set(T.x, T.high + 1.05, T.z);
   cap.add(cone);
   b.sides.push({ group: cap, outside: { axis: 'y', way: 1, beyond: HOUSES.library.high - 0.05 } });
-  winding(b, g);
+  windingStair(b, g);
+  keepWithin(b);
 }
 
-/** Dressed stones round a doorway `half` wide each way and `high`, its foot at `y`, both sides of its wall. */
-function archStones(frame: Node, M: Mats, half: number, high: number, y: number, x = 0): void {
-  const deep = STONE + 0.1, rows = 7;
-  for (const s of [-1, 1]) for (let k = 0; k < rows; k++) {
-    box(frame, 0.16 + (k & 1) * 0.06, high / rows - 0.008, deep, x + s * (half + 0.05 + (k & 1) * 0.03), y + (k / rows) * high, -STONE / 2, M.hearthStone);
-  }
-  box(frame, half * 2 + 0.42, 0.2, deep + 0.02, x, y + high, -STONE / 2, M.hearthStone);
-  box(frame, 0.2, 0.28, deep + 0.05, x, y + high - 0.01, -STONE / 2, M.hearthStone);
-}
-
-/** The winding stair: its post, a wedge of stone a step with a worn oak tread, the landing, its rails. */
-function winding(b: Build, g: Node): void {
-  const { M } = b, { post, out, steps, from, to } = WINDING;
-  drum(g, post, post, T.high, T.x, 0, T.z, M.stone, 20);
-  drum(g, post + 0.07, post + 0.1, 0.16, T.x, 0, T.z, M.hearthStone, 20);
-  /** a wedge of the stair round from `a` to `c`, from `y0` to `y1` */
-  const wedge = (a: number, c: number, y0: number, y1: number, reach: number, material = M.stone): void => {
-    const outline: [number, number][] = [[Math.cos(a) * post * 0.8, Math.sin(a) * post * 0.8]];
-    for (let k = 0; k <= 3; k++) {
-      const turn = a + ((c - a) * k) / 3;
-      outline.push([Math.cos(turn) * reach, Math.sin(turn) * reach]);
-    }
-    outline.push([Math.cos(c) * post * 0.8, Math.sin(c) * post * 0.8], outline[0]);
-    const mesh = new Mesh(shapes.extrude(outlineOf(outline), { depth: y1 - y0, bevelEnabled: false }).rotateX(Math.PI / 2), material);
-    mesh.position.set(T.x, y1, T.z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    g.add(mesh);
-  };
-  for (let k = 0; k < steps; k++) {
-    const a = from + k * TURN, y = (k + 1) * RISE;
-    wedge(a, a + TURN + 0.05, Math.max(0, y - RISE - 0.16), y - 0.045, out);
-    wedge(a - 0.02, a + TURN + 0.03, y - 0.045, y, out, M.oak);
-  }
-  const quarter = (LANDING - to) / 3;
-  for (let k = 0; k < 3; k++) wedge(to + k * quarter, to + (k + 1) * quarter + 0.01, top - 0.16, top, out + 0.05, M.oak);
-  // (the closet's boards under the landing's end, the rail over it, and a rope up the wall on iron rings)
-  const end = LANDING, inner = spot(end, post), outer = spot(end, T.out);
-  const boards = new Node();
-  boards.position.set((inner.x + outer.x) / 2, 0, (inner.z + outer.z) / 2);
-  boards.rotation.y = -end;
-  g.add(boards);
-  box(boards, T.out - post, top - 0.16, 0.06, 0, 0, 0, M.panel);
-  for (const x of [-0.6, 0, 0.6]) box(boards, 0.07, top - 0.16, 0.1, x, 0, 0, M.timber);
-  const rails = new Node();
-  rails.name = 'library stair rails';
-  g.add(rails);
-  railing(rails, M, inner.x, inner.z, outer.x, outer.z, top);
-  keepApart(rails, true);
-  rails.traverse((part) => { part.userData.noBake = true; });
-  for (let k = 0; k < steps; k++) {
-    const a = from + (k + 0.5) * TURN, c = a + TURN, y = (k + 1) * RISE + 0.95;
-    beam(g, spot(a, out - 0.12, y), spot(c, out - 0.12, y + (k < steps - 1 ? RISE : 0)), 0.035, 0.035, M.leather);
-    if (k % 3 === 0) beam(g, spot(a, out - 0.14, y), spot(a, T.out, y), 0.03, 0.03, M.iron);
-  }
-  keepOff(b, inner.x, inner.z, outer.x, outer.z, 'keep', undefined, undefined, KEEPS);
-  // (from the closed side of the closet a body is kept off too: the landing's underside comes low there)
-  const tall = new Mesh(shapes.cylinder(post + 0.02, post + 0.02, KEEPS, 12), M.panel);
-  tall.position.set(T.x, KEEPS / 2, T.z);
-  intoWall(b, tall, 'keep');
-  // the walls within the room, and the way out of each floor through them
+/** Bodies kept off the tower's walls within the room, but where each floor's way goes through them. */
+function keepWithin(b: Build): void {
   const rim = (k: number, holes: readonly (readonly [number, number])[], aloft: boolean): void => {
     const turn = faceTurn(k), at = (x: number): Vec3 => new Vec3(T.x + Math.sin(turn) * T.out + Math.cos(turn) * x, 0, T.z + Math.cos(turn) * T.out - Math.sin(turn) * x);
     const edges = [-FACE / 2, ...holes.flat(), FACE / 2];
@@ -249,7 +222,8 @@ function deck(b: Build, g: Node, x0: number, x1: number, z0: number, z1: number,
   const { M } = b, wide = x1 - x0, deep = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const plane = shapes.plane(wide, deep).rotateX(-Math.PI / 2), { position, uv } = plane.attributes;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, (position.getX(k) + cx + hx) * 0.5, -(position.getZ(k) + cz + hz) * 0.5);
-  const boards = new Mesh(plane, M.panel);
+  // (the room's own floorboards: the panels' wood, its grain two metres to a tile, read as corrugated iron)
+  const boards = new Mesh(mortared(plane, 1), M.floor);
   boards.name = GALLERY_DECK;
   boards.position.set(cx, top, cz);
   boards.receiveShadow = true;
@@ -262,6 +236,10 @@ function deck(b: Build, g: Node, x0: number, x1: number, z0: number, z1: number,
   for (const part of parts) b.wall.add(part, false, 'wall', false, undefined, GALLERY_PASSES);
 }
 
+/** the rose's rim, a ring of dressed stones, and its spokes and inner ring, as sections off the wall */
+const RIM: Section = [[-0.03, -0.02], [-0.03, 0.03], [0.01, 0.078], [0.115, 0.078], [0.15, 0.045], [0.15, -0.02]];
+const SPOKE: Section = [[-0.024, 0], [-0.024, 0.032], [-0.01, 0.052], [0.01, 0.052], [0.024, 0.032], [0.024, 0]];
+
 /** A rose window on a side wall's frame over the gallery, as the house's gables have outside: its glass, its ring of
  *  stones, eight spokes and a boss. */
 function rose(wall: Node, M: Mats, y: number, r: number): void {
@@ -271,40 +249,49 @@ function rose(wall: Node, M: Mats, y: number, r: number): void {
   const glass = new Mesh(onePane(shapes.circle(r, 28)), M.glass);
   glass.position.z = 0.012;
   g.add(glass);
-  const stones = 18;
-  for (let k = 0; k < stones; k++) {
-    const turn = (k / stones) * Math.PI * 2, stone = box(g, (Math.PI * 2 * (r + 0.1)) / stones + 0.02, 0.2, 0.09 + (k & 1) * 0.012, 0, 0, 0, M.hearthStone);
-    stone.position.set(Math.sin(turn) * (r + 0.08), Math.cos(turn) * (r + 0.08), 0.045);
-    stone.rotation.z = -turn;
+  const mason = new Mason(1212), at = (turn: number, radius: number) => (d: number, z: number): [number, number, number] =>
+    [Math.sin(turn) * (radius + d), Math.cos(turn) * (radius + d), z];
+  const hoop = (section: Section, radius: number, stones: number, bends: number): void => {
+    const each = (Math.PI * 2) / stones, gap = 0.0025 / radius;
+    for (let k = 0; k < stones; k++) mason.block(section, Array.from({ length: bends + 1 }, (_, i) => at(k * each + gap + ((each - gap * 2) * i) / bends, radius)));
+  };
+  hoop(RIM, r, 16, 3);
+  // (its spokes from its boss out to the rim, clear of one another at the boss)
+  for (let k = 0; k < 8; k++) {
+    const turn = (k / 8) * Math.PI * 2, [s, c] = [Math.sin(turn), Math.cos(turn)];
+    const along = (t: number) => (d: number, z: number): [number, number, number] => [s * t + c * d, c * t - s * d, z];
+    mason.block(SPOKE, [along(0.062), along(r)]);
   }
-  for (let k = 0; k < 4; k++) {
-    const spoke = box(g, 0.05, r * 2, 0.04, 0, 0, 0, M.hearthStone);
-    spoke.position.set(0, 0, 0.035);
-    spoke.rotation.z = (k * Math.PI) / 4;
-  }
-  for (const [ring, wide] of [[r * 0.45, 0.022], [0.09, 0.05]]) {
-    const hoop = new Mesh(shapes.torus(ring, wide, 6, 28), M.hearthStone);
-    hoop.position.z = 0.04;
-    g.add(hoop);
-  }
+  hoop(SPOKE.map(([d, z]): [number, number] => [d, z + 0.004]), r * 0.47, 8, 4);
+  // (its boss, closed over the spokes' ends: as a ring, what lay behind showed through its middle as a broken black disc)
+  const boss: Section = [[-0.068, 0.066], [-0.04, 0.084], [-0.012, 0.074], [0.03, 0.078], [0.055, 0.05], [0.055, 0]];
+  hoop(boss, 0.07, 1, 16);
+  mason.lay(g, dressedStone(M));
 }
 
 /** The gallery round three walls, its posts, rails and rugs. */
 function gallery(b: Build, g: Node): void {
-  const { M } = b, south = T.z - T.out, foot = top - 0.01 - FLOOR.boards - 0.12, [bd, bh] = [0.16, 0.2];
+  const { M } = b, inner = T.z - T.out, south = inner - STONE / 2, foot = top - 0.01 - FLOOR.boards - 0.12, [bd, bh] = [0.16, 0.2];
   deck(b, g, -hx, hx, -hz, back, true);
   deck(b, g, -hx, -side, back, south, false);
   deck(b, g, side, hx, back, hz, false);
-  // (the beam under its edge, its face carved with a bead)
+  // (its west side ends in the middle of the tower's stone, not in the plane of either of its faces)
+  // (the beam under its edge, its face carved with a bead: the sides' end at the back's, or the two lay in one plane at
+  // the corners and flickered from under them, #1795)
   const edges = [[-side, back, side, back], [-side, back, -side, south], [side, back, side, hz]] as const;
   const rails = new Node();
   rails.name = 'library gallery rails';
-  for (const [x0, z0, x1, z1] of edges) {
-    const long = Math.hypot(x1 - x0, z1 - z0) + bd, [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2], alongX = z0 === z1;
-    box(g, alongX ? long : bd, bh + 0.12, alongX ? bd : long, cx, foot - bh, cz, M.timber);
-    box(g, alongX ? long : bd + 0.05, 0.05, alongX ? bd + 0.05 : long, cx, foot - bh + 0.04, cz, M.oak);
-    railing(rails, M, x0, z0, x1, z1, top);
-    keepOff(b, x0, z0, x1, z1, 'keep', true, "the gallery's edge", KEEPS);
+  for (const [x0, z0, x1, end] of edges) {
+    const alongX = z0 === end, cx = (x0 + x1) / 2;
+    for (const [wide, high, up, m] of [[bd, bh + 0.12, 0, M.timber], [bd + 0.05, 0.05, 0.04, M.oak]] as const) {
+      // (each into the stone a little further than the other)
+      const from = z0 + wide / 2 - 0.004, z1 = end - (m === M.oak ? 0.006 : 0);
+      if (alongX) box(g, x1 - x0 + wide, high, wide, cx, foot - bh + up, z0, m);
+      else box(g, wide - 0.002, high - 0.004, z1 - from, cx, foot - bh + up + 0.002, (from + z1) / 2, m);
+    }
+    // (the sides' a hair over the back's, whose bars they cross at the corners, and from the back's own corner posts)
+    railing(rails, M, x0, z0, x1, end, top + (alongX ? 0 : 0.002), alongX ? 0 : 1);
+    keepOff(b, x0, z0, x1, end === south ? inner : end, 'keep', true, "the gallery's edge", KEEPS);
   }
   g.add(rails);
   keepApart(rails, true);
@@ -343,7 +330,8 @@ export function buildLibraryGallery(b: Build, high: number, cases: (g: Node) => 
   keepOff(b, breast.out, -breast.half, breast.out, breast.half, 'keep', true, undefined, KEEPS);
   for (const s of [-1, 1]) keepOff(b, breast.out, s * breast.half, hx, s * breast.half, 'keep', true, undefined, KEEPS);
   tower({ ...b, M: paleStone(M) }, g);
-  for (const wall of ['west', 'east'] as const) rose(onWall(g, 'library', wall), M, 4.85, 0.62);
+  // (the east's, outside, is behind the chimney's breast)
+  rose(onWall(g, 'library', 'west'), M, ROSE, 0.62);
   // (the tower's lantern, on its post in the open of the stairwell: it lights the foot, the turns and the landing)
   lantern(g, M, T.x + WINDING.post, 3.7, T.z, 1, 0, { ...LANTERN, intensity: 44, reach: 12 });
   // (one in the middle of each outer face, over the step under it)

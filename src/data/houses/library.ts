@@ -19,10 +19,11 @@ export const SCHOLAR_DESK = { x: -2.55, z: -0.3, turn: 0.5 };
 export const SCHOLAR_DOES = { dust: false };
 
 /** The library outside (world/libraryHouse.ts), in its cottage's frame (m): its pointed windows, each its middle along its
- *  wall, and its study tower: its middle and how far out its eight faces stand. The room's are these, scaled to it, so
+ *  wall (the front's clear of the tower's stone and of the gallery's beam over them inside, #1796: at -1.3 one's frame and
+ *  curtain ran into the tower, at 2.08 one stood behind the gallery's post), and its study tower: its middle and how far out its eight faces stand. The room's are these, scaled to it, so
  *  the two always match (from Kenneth: "window shapes should match, and add the tower too, to match the outside"). */
 export const LIBRARY_OUTSIDE = {
-  size: [6.2, 4.6], front: [-1.3, 1.28, 2.08], back: [-2, -0.7, 0.7, 2], right: [-0.62, 0.62], left: [-1.1], half: 0.24,
+  size: [6.2, 4.6], front: [-1.05, 1.28, 2.22], back: [-2, -0.7, 0.7, 2], right: [-0.62, 0.62], left: [-1.1], half: 0.24,
   tower: { x: -2.85, z: 2.05, out: 1.13 },
 } as const;
 const HALF: [number, number] = [5.6, 4.2];
@@ -35,7 +36,7 @@ export const LIBRARY_TOWER = {
  *  (z) and the sides (x either way) (m). */
 export const LIBRARY_GALLERY = { top: 3.0, back: -2.35, side: 3.7 };
 /** the pointed windows' sills, points and half widths inside (m) */
-const LANCET = { low: 0.95, high: 2.62, half: 0.43 };
+const LANCET = { low: 0.95, high: 2.55, half: 0.43 };
 /** how far from the hearth's middle the east wall's two stand (m): its breast is wider than the wall between them */
 const BY_HEARTH = 1.62;
 
@@ -58,7 +59,9 @@ export const HOUSE: House = {
   // (the cottage south-west of the square, that corner its own: where a new hero learns; its door toward the square. From play: "add library to one of the village houses")
   id: 'library', cottage: 4, name: 'Library', half: HALF, high: 6.0,
   windows: windows(), ownFront: true,
-  corner: { x: LIBRARY_TOWER.x + LIBRARY_TOWER.out, z: LIBRARY_TOWER.z - LIBRARY_TOWER.out },
+  // (each wall ends in the middle of the tower's stone, 0.3 m thick: ended at its inner face, the plaster lay in one plane with it
+  // from the floor to the ceiling and flickered, #1795)
+  corner: { x: LIBRARY_TOWER.x + LIBRARY_TOWER.out + 0.15, z: LIBRARY_TOWER.z - LIBRARY_TOWER.out - 0.15 },
   // (a scholar's door: panelled and carved)
   door: 'panelled',
   objects: ([lx, lz]) => [

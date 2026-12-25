@@ -112,10 +112,11 @@ export function buildDoor(M: DoorMats, hang: DoorHang, seed = 1): Door {
       rng(), rng()));
     // (the stop the leaf shuts against, behind its edges and head: with none, the light behind it showed through the
     // gap round the leaf as a thin bright line down its latch side)
-    const stopZ = hang.leafZ - FRAME.stop.deep / 2 - 0.001;
+    // (its uprights end under its head, in one plane with it)
+    const stopZ = hang.leafZ - FRAME.stop.deep / 2 - 0.001, stopTall = inH - sill.high - FRAME.stop.wide + 0.012;
     for (const s of hang.open ? [] : [-1, 1]) {
-      frame.push(part(FRAME.stop.wide, inH - sill.high, FRAME.stop.deep, s * (inW / 2 - FRAME.stop.wide / 2 + 0.012),
-        sill.high + (inH - sill.high) / 2, stopZ, rng(), rng()));
+      frame.push(part(FRAME.stop.wide, stopTall, FRAME.stop.deep, s * (inW / 2 - FRAME.stop.wide / 2 + 0.012),
+        sill.high + stopTall / 2, stopZ, rng(), rng()));
     }
     if (!hang.open) frame.push(part(inW, FRAME.stop.wide, FRAME.stop.deep, 0, inH - FRAME.stop.wide / 2 + 0.012, stopZ, rng(), rng()));
     if (lining > 0) {

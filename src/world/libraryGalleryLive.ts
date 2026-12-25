@@ -4,7 +4,8 @@
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { LIBRARY_GALLERY, LIBRARY_TOWER } from '../data/houses/library';
-import { FACE_HALF, faceName, faceTurn, GALLERY_DECK, GALLERY_NAME, GALLERY_PASSES, WITHIN } from './libraryTower';
+import { GALLERY_DECK, GALLERY_NAME, GALLERY_PASSES } from './libraryTower';
+import { FACE_HALF, faceName, faceTurn, WITHIN } from './libraryTowerPlan';
 import { RoomGhost } from './roomGhosts';
 import type { Build } from './rooms';
 import { liveUpperFloor } from './upperFloorLive';
