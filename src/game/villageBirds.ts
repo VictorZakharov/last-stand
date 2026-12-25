@@ -48,17 +48,20 @@ function topAt({ x, z, up }: BirdPlace): number {
 // --- its flight -----------------------------------------------------------------------------------------------------
 
 const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const lasts = (b: Bird): number => 0.55 + far(b.from, b.places[b.to]) / BIRD_HABITS[b.kind].flies;
+/** how long it takes to get up to its speed (s): a jump off its feet, then its wings */
+const SETS_OFF = 0.6;
+const lasts = (b: Bird): number => 0.85 + far(b.from, b.places[b.to]) / BIRD_HABITS[b.kind].flies;
 const aloft = (b: Bird, t: number): boolean => t < b.left + lasts(b);
 /** Where it is `u` of its way through its flight: up and out, over the roofs, and down onto its place. */
 function along(b: Bird, u: number, into: Point): Point {
   const to = b.places[b.to], { from } = b, d = Math.hypot(to.x - from.x, to.z - from.z), side = (dice(b.seed, b.flights) - 0.5) * Math.min(9, d * 0.5);
-  // (off at once, and slowing onto its place)
-  const s = u * (1.55 - 0.55 * u * u), r = 1 - s, high = Math.max(from.y, to.y) + 1 + Math.min(6.5, d * 0.26), nx = d > 0.01 ? -(to.z - from.z) / d : 0, nz = d > 0.01 ? (to.x - from.x) / d : 0;
+  // (gathering speed as it leaves the ground, and slowing onto its place)
+  const w = Math.min(0.5, SETS_OFF / lasts(b)), q = (u < w ? u * u / (2 * w) : u - w / 2) / (1 - w / 2);
+  const s = q * (1.55 - 0.55 * q * q), r = 1 - s, high = Math.max(from.y, to.y) + 1 + Math.min(6.5, d * 0.26), nx = d > 0.01 ? -(to.z - from.z) / d : 0, nz = d > 0.01 ? (to.x - from.x) / d : 0;
   const c1 = 3 * r * r * s, c2 = 3 * r * s * s, a = r * r * r, e = s * s * s;
-  into.x = a * from.x + c1 * (from.x + (to.x - from.x) * 0.22 + nx * side) + c2 * (from.x + (to.x - from.x) * 0.84 + nx * side * 0.6) + e * to.x;
-  into.z = a * from.z + c1 * (from.z + (to.z - from.z) * 0.22 + nz * side) + c2 * (from.z + (to.z - from.z) * 0.84 + nz * side * 0.6) + e * to.z;
-  into.y = a * from.y + c1 * (from.y + (high - from.y) * 0.95) + c2 * (to.y + (high - to.y) * 0.9) + e * to.y;
+  into.x = a * from.x + c1 * (from.x + (to.x - from.x) * 0.27 + nx * side) + c2 * (from.x + (to.x - from.x) * 0.84 + nx * side * 0.6) + e * to.x;
+  into.z = a * from.z + c1 * (from.z + (to.z - from.z) * 0.27 + nz * side) + c2 * (from.z + (to.z - from.z) * 0.84 + nz * side * 0.6) + e * to.z;
+  into.y = a * from.y + c1 * (from.y + (high - from.y) * 0.64) + c2 * (to.y + (high - to.y) * 0.9) + e * to.y;
   return into;
 }
 
