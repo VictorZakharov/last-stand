@@ -1,11 +1,9 @@
-// What grows and swims in the village's river (world/places/river.ts; from Kenneth: "add fish", "add some камыши, river
-// looks too basic"): beds of bulrushes and sedge at its edges, lily pads where it runs slow, and brown trout holding
-// their places against the current, three of which leap. All in the village's own coordinates, a mesh or two each, moved
-// by the engine's clock alone (`engine/looks/riverLife.ts`).
+// What grows in the village's river (world/places/river.ts; from Kenneth: "add some камыши, river looks too basic"): beds
+// of bulrushes and sedge at its edges, lily pads where it runs slow. All in the village's own coordinates, a mesh or two
+// each, moved by the engine's clock alone (`engine/looks/riverLife.ts`). Its fish are river/fish.ts.
 import { Color, DoubleSide, Geometry, LitMaterial, Mesh, Node, floats } from '../engine/api/index.ts';
 import { rustLook } from '../engine/custom';
-import { fishLook, rushesLook } from '../engine/looks/riverLife';
-import type { Leap } from '../engine/looks/river';
+import { rushesLook } from '../engine/looks/riverLife';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import { RIVER, landHeight } from './villageLand';
@@ -163,67 +161,8 @@ function lilies(scene: Node, river: River, dressed: LitMaterial): void {
   scene.add(mesh);
 }
 
-// --- the fish -------------------------------------------------------------------------------------------------------
-
-/** a trout's outline, nose to tail: along it, its height and its width, shares of its length */
-const BODY: readonly [number, number, number][] = [
-  [0.5, 0.012, 0.012], [0.46, 0.07, 0.06], [0.38, 0.125, 0.098], [0.26, 0.17, 0.12], [0.1, 0.19, 0.122], [-0.08, 0.165, 0.1], [-0.24, 0.115, 0.066], [-0.35, 0.068, 0.034], [-0.4, 0.06, 0.02],
-];
-
-/** A trout `long` m, its middle at (x, y, z), facing `way`: `mark` its number and its turn, `every` how often it leaps. */
-function trout(p: Points, x: number, y: number, z: number, long: number, way: { x: number; y: number }, mark: number, every: number): void {
-  const sides = 8, cx = way.x * 0.5 + 0.5, cz = way.y * 0.5 + 0.5, gives = every / 100;
-  const put = (along: number, up: number, out: number, ny: number, no: number): number =>
-    p.put(x + (way.x * along - way.y * out) * long, y + up * long, z + (way.y * along + way.x * out) * long, -way.y * no, ny, way.x * no, mark, along * long, cx, cz, gives);
-  let before: number[] = [];
-  for (const [along, high, wide] of BODY) {
-    const ring: number[] = [];
-    for (let s = 0; s < sides; s++) {
-      const a = s / sides * 6.2832, u = Math.sin(a), o = Math.cos(a);
-      ring.push(put(along, u * high / 2, o * wide / 2, u, o));
-    }
-    if (before.length) for (let s = 0; s < sides; s++) {
-      const n = (s + 1) % sides;
-      p.index.push(before[s], ring[s], before[n], before[n], ring[s], ring[n]);
-    }
-    before = ring;
-  }
-  // (its fins, thin sheets: the tail's two lobes, the back's, one under it, a pair out behind its gills)
-  const fin = (...points: [number, number, number][]): void => {
-    const at = points.map(([along, up, out]) => put(along, up, out, 0.35, 0.8));
-    for (let k = 2; k < at.length; k++) p.index.push(at[0], at[k - 1], at[k]);
-  };
-  fin([-0.38, 0, 0], [-0.4, 0.035, 0], [-0.56, 0.125, 0], [-0.5, 0, 0], [-0.56, -0.125, 0], [-0.4, -0.035, 0]);
-  fin([0.12, 0.085, 0], [0.06, 0.17, 0], [-0.06, 0.12, 0], [-0.08, 0.075, 0]);
-  fin([-0.18, -0.06, 0], [-0.26, -0.125, 0], [-0.3, -0.045, 0]);
-  for (const s of [-1, 1]) fin([0.26, -0.05, s * 0.05], [0.14, -0.08, s * 0.15], [0.12, -0.06, s * 0.05]);
-}
-
-/** how many trout, how long (m), and how often the first three leap (s) */
-const TROUT = { n: 34, small: 0.34, big: 0.58, leap: [17, 23, 29] };
-
-/** The trout, in twos and threes along the river, and where the leapers rise. */
-function fish(scene: Node, river: River): Leap[] {
-  const rng = mulberry(3307), p = new Points(), leaps: Leap[] = [];
-  let shoal = { k: 0, off: 0 };
-  for (let n = 0; n < TROUT.n; n++) {
-    const leaper = TROUT.leap[n] ?? 0;
-    if (leaper) shoal = { k: Math.round(river.points * [0.36, 0.52, 0.66][n]), off: 0 };
-    else if (n % 3 === 0) shoal = { k: 10 + Math.floor(rng() * (river.points - 20)), off: (rng() - 0.5) * 1.1 };
-    const k = Math.min(river.points - 8, shoal.k + (leaper ? 0 : Math.floor(rng() * 4))), off = shoal.off + (leaper ? 0 : (rng() - 0.5) * 0.7);
-    const { x, z } = river.at(k, off), way = river.way(k), turn = rng(), long = leaper ? TROUT.big : TROUT.small + rng() * (TROUT.big - TROUT.small);
-    // (facing up the river, against its current)
-    trout(p, x, RIVER.water - 0.1 - rng() * 0.08, z, long, { x: -way.x, y: -way.y }, n + (leaper ? turn : 0), leaper);
-    if (leaper) leaps.push({ x: x - way.x * 0.1, z: z - way.y * 0.1, every: leaper, turn });
-  }
-  const m = new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.35, side: DoubleSide });
-  scene.add(p.mesh(rustLook(seeThrough(m, 'prop'), fishLook), 'trout', 1.5));
-  return leaps;
-}
-
-/** Everything that lives in the river; returns where its fish leap. */
-export function riverLife(scene: Node, river: River, dressed: LitMaterial): Leap[] {
+/** What grows in the river. */
+export function riverLife(scene: Node, river: River, dressed: LitMaterial): void {
   rushes(scene, river);
   lilies(scene, river, dressed);
-  return fish(scene, river);
 }

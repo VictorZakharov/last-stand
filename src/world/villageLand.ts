@@ -20,6 +20,19 @@ export const RIVER = {
   ] as readonly Spot[],
   half: 1.2, bank: { cut: 0.75, straight: 1.2, bar: 1.9 }, bed: -0.56, water: -0.18, rises: 3,
 };
+/** Where the river comes in under the palisade and where it goes out (world/places/waterGates.ts): the middle of each
+ *  gate and the way the palisade runs there; a gate's half length and how high its wall stands, the logs on it (m). */
+export const WATER_GATES: readonly { x: number; z: number; way: Spot }[] = [
+  { x: -36.77, z: -39.42, way: [0.9969, 0.0787] },
+  { x: -24.37, z: 28.64, way: [-0.8776, -0.4794] },
+];
+export const WATER_GATE = { half: 2.66, thick: 0.62, top: 2.1 };
+/** How high the top of a water gate's wall is at (x, z), a log's foot on the palisade's line; null off both. */
+export function onWaterGate(x: number, z: number): number | null {
+  const over = WATER_GATES.some(({ x: gx, z: gz, way }) => Math.abs((x - gx) * way[0] + (z - gz) * way[1]) < WATER_GATE.half - 0.1
+    && Math.abs((z - gz) * way[0] - (x - gx) * way[1]) < 1);
+  return over ? WATER_GATE.top : null;
+}
 /** how far from its middle the river's banks reach (m) */
 export const RIVER_REACH = RIVER.half + RIVER.bank.bar;
 /** how far the land that isn't level may reach from the village's middle (m) */

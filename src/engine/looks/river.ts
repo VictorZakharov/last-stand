@@ -1,7 +1,8 @@
 // The village's river (world/places/river.ts): water running down its bed, on the engine's clock alone. Its picture runs
 // along it (uv: m down the river, m across it), so the ripples bend with it: long ones drawn out by the current, short
 // ones crossing them. Clear by the banks, where the stones of its bed show (`shore.ts`), greener over the deep of it, a
-// thin lace of foam at its edge, broken round the stones that stand in it, and rings where a fish leaps (`riverLife.ts`).
+// thin lace of foam at its edge, broken round the stones that stand in it, combed white by the water gates' bars, and
+// parted round whoever wades in it, rings going out from each step and each fish (world/river/water.ts).
 import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../custom';
 
 const RIVER: RustShader = rustShader({
@@ -18,18 +19,22 @@ fn river_noise(p: vec2f) -> f32 {
 }
 /// The water's height at p (m down the river, m across), its ripples carried down it.
 fn river_wave(p: vec2f, t: f32) -> f32 {
-  let long = river_noise(vec2f(p.x * 0.9 - t * 1.05, p.y * 2.6));
-  let cross = river_noise(RIVER_TURN * vec2f(p.x * 2.4 - t * 2.1, p.y * 3.1));
-  let fine = river_noise(vec2f(p.x * 5.6 - t * 3.6, p.y * 7.5) + long * 1.5);
+  // (all of it at the river's one speed, a hair apart so that they work through each other: from Kenneth, "river not
+  // flowing quickly enough", each had gone at a crawl of its own)
+  let long = river_noise(vec2f(p.x * 0.9 - t * 1.75, p.y * 2.6));
+  let cross = river_noise(RIVER_TURN * vec2f(p.x * 2.4 - t * 4.3, p.y * 3.1));
+  let fine = river_noise(vec2f(p.x * 5.2 - t * 9.6, p.y * 7.5) + long * 1.5);
   return long * 0.55 + cross * 0.3 + fine * 0.15;
 }
-/// Rings going out from where a fish left the water and where it fell back, \`since\` s ago: how high they stand at xz.
-fn river_ring(xz: vec2f, at: vec2f, since: f32) -> f32 {
-  if (since < 0.0 || since > 2.6) { return 0.0; }
-  let d = distance(xz, at);
-  let front = since * 0.62;
-  let near = exp(-pow((d - front) / 0.13, 2.0));
-  return near * sin((d - front) * 34.0) * (1.0 - since / 2.6);
+/// The rings going out from \`at\` \`age\` s after it was stirred: how steep the water stands there, away from it. A few
+/// crests close together that lengthen and spread as they go, the first ahead, and lie down with the distance.
+fn river_ring(d: f32, age: f32, strong: f32) -> f32 {
+  let front = 0.06 + age * (0.95 - age * 0.09);
+  let long = 0.1 + age * 0.17;
+  let off = d - front + long * 0.7;
+  if (abs(off) > long * 1.9) { return 0.0; }
+  let crest = sin(off * mix(52.0, 19.0, min(1.0, age * 0.6)));
+  return crest * exp(-off * off / (long * long)) * strong * pow(1.0 - age / 2.6, 1.4) / (1.0 + d * 1.1);
 }
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   // (how far down it and how far across it, m; its colour carries the way it runs, x and z, and how near a bank)
@@ -50,7 +55,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let slope = vec2f(river_wave(p + vec2f(e, 0.0), t) - here, river_wave(p + vec2f(0.0, e), t) - here) / e;
   var tilt = (down * slope.x + side * slope.y) * 0.1;
   var white = 0.0;
-  let lace = river_noise(vec2f(p.x * 5.0 - t * 1.6, p.y * 13.0)) * 0.55 + river_noise(vec2f(p.x * 13.0 - t * 2.4, p.y * 21.0)) * 0.45;
+  let lace = river_noise(vec2f(p.x * 4.2 - t * 6.6, p.y * 13.0)) * 0.55 + river_noise(vec2f(p.x * 11.0 - t * 15.5, p.y * 21.0)) * 0.45;
   // (the stones it breaks round: a collar of foam, and a wake drawn out below each)
   for (var k = 0; k < 8; k++) {
     let stone = m.c[3 + k];
@@ -64,22 +69,50 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     let tail = select(0.0, exp(-along * 0.9) * (1.0 - smoothstep(0.02, 0.16, abs(abs(across) - stone.z * 0.85 - along * 0.13))), along > 0.0);
     white = max(white, max(collar * 0.8, tail * 0.45) * smoothstep(0.46, 0.8, lace));
   }
-  // (the fish that leap: rings where they rose and where they fell)
-  for (var k = 0; k < 3; k++) {
-    let leap = m.c[11 + k];
-    if (leap.w <= 0.0) { continue; }
-    let since = fract(t / leap.w + leap.z) * leap.w;
-    let ring = river_ring(xz, leap.xy, since) + river_ring(xz, leap.xy, since - 0.75);
-    tilt += normalize(xz - leap.xy + vec2f(1e-4)) * ring * 0.3;
-    white = max(white, abs(ring) * 0.3);
+  // (the rings its steps, its fish and its drinkers make)
+  for (var k = 0; k < 14; k++) {
+    let one = m.c[11 + k];
+    if (one.w <= 0.0) { continue; }
+    let away = xz - one.xy;
+    let d = length(away);
+    if (d > 2.6) { continue; }
+    let ring = river_ring(d, one.z, one.w);
+    tilt += away / max(d, 0.02) * ring * 0.62;
+    white = max(white, smoothstep(0.16, 0.62, ring) * 0.62);
+  }
+  // (whoever stands in it: heaped up against the legs, a trough behind them and a wake opening out either side)
+  for (var k = 0; k < 4; k++) {
+    let one = m.c[25 + k];
+    let fast = length(one.zw);
+    if (fast <= 0.02) { continue; }
+    let past = one.zw / fast;
+    let off = xz - one.xy;
+    let along = dot(off, past);
+    let across = dot(off, vec2f(-past.y, past.x));
+    if (abs(across) > 1.4 || along < -0.6 || along > 3.0) { continue; }
+    let much = min(1.0, fast * 0.6);
+    let d = length(off) - 0.17;
+    let collar = (1.0 - smoothstep(0.0, 0.15, d)) * (0.55 + 0.45 * smoothstep(0.2, -0.3, along));
+    let arm = abs(across) - 0.17 - max(along, 0.0) * 0.36;
+    let wake = select(0.0, exp(-along * 1.05), along > 0.0) * exp(-arm * arm * 90.0);
+    white = max(white, max(collar * 0.95 * smoothstep(0.3, 0.62, lace), wake * 0.7 * smoothstep(0.36, 0.72, lace)) * much);
+    tilt += vec2f(-past.y, past.x) * sign(across) * wake * (sin(arm * 34.0) * 0.5 - 0.35) * much * 0.55;
+  }
+  // (the water gates' grates: combed by the bars, a white thread off each)
+  for (var k = 0; k < 2; k++) {
+    let on = p.x - m.c[1][k];
+    if (on < -0.12 || on > 3.0) { continue; }
+    let bar = abs(fract(p.y / 0.235 + 0.5) - 0.5) * 0.235;
+    let thread = (1.0 - smoothstep(0.012, 0.05 + max(on, 0.0) * 0.045, bar)) * exp(-max(on, 0.0) * 1.3) * smoothstep(-0.12, 0.0, on);
+    white = max(white, thread * smoothstep(0.28, 0.66, lace) * 0.9);
   }
   let normal = normalize((*s).normal - vec3f(tilt.x, 0.0, tilt.y));
   (*s).normal = normal;
   let facing = clamp(dot(normal, normalize(g.cam_pos.xyz - in.world)), 0.0, 1.0);
   let deep = smoothstep(0.05, 1.15, edge);
   let rim = (1.0 - smoothstep(0.01, 0.11, edge)) * smoothstep(0.42, 0.72, lace);
-  let riffle = smoothstep(0.7, 0.92, river_noise(vec2f(p.x * 0.8 - t * 0.75, p.y * 7.0))) * smoothstep(0.5, 0.8, lace) * deep;
-  white = clamp(max(white * 0.75, rim * 0.5) + riffle * 0.14, 0.0, 0.8);
+  let riffle = smoothstep(0.7, 0.92, river_noise(vec2f(p.x * 0.55 - t * 1.05, p.y * 7.0))) * smoothstep(0.5, 0.8, lace) * deep;
+  white = clamp(max(white * 0.75, rim * 0.5) + riffle * 0.2, 0.0, 0.8);
   // (clear by the banks, where its bed shows, greener and darker over the deep of it)
   let body = mix((*s).base.rgb * vec3f(1.9, 1.7, 1.2), (*s).base.rgb, deep);
   let veil = mix(0.08, 0.5, deep);
@@ -93,23 +126,20 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 /** A stone the water breaks round: where it stands and how wide it is at the water (m). */
 export interface Breaks { x: number; z: number; r: number }
-/** A fish that leaps: where, how often (s) and where in its turn it is as the clock starts (0 to 1). */
-export interface Leap { x: number; z: number; every: number; turn: number }
-
 /** The river's water, mirroring `sky` of the sky, the lights round it seen as `rough` and `shine` say, breaking round
- *  `stones` (8 at most), ringed where the fish leap (3 at most). */
-export const riverLook = (sky: { value: number }, lit: { rough: number; shine: number }, stones: readonly Breaks[], leaps: readonly Leap[]): RustLook => movedByNumbers({
+ *  `stones` (8 at most), through grates at `gates` (m down it), and stirred as `stirred` lays into its numbers: 14 rings
+ *  and 4 waders, 4 numbers each. */
+export const riverLook = (sky: { value: number }, lit: { rough: number; shine: number }, stones: readonly Breaks[], gates: readonly [number, number],
+  stirred: (out: Float32Array, at: number) => void): RustLook => movedByNumbers({
   shader: RIVER,
-  numbersUsed: 56,
+  numbersUsed: 116,
   numbers(out) {
     out[0] = 0; out[1] = sky.value; out[2] = lit.rough; out[3] = lit.shine;
+    out[4] = gates[0]; out[5] = gates[1];
     for (let k = 0; k < 8; k++) {
       const stone = stones[k];
       out[12 + k * 4] = stone?.x ?? 0; out[13 + k * 4] = stone?.z ?? 0; out[14 + k * 4] = stone?.r ?? 0; out[15 + k * 4] = 0;
     }
-    for (let k = 0; k < 3; k++) {
-      const leap = leaps[k];
-      out[44 + k * 4] = leap?.x ?? 0; out[45 + k * 4] = leap?.z ?? 0; out[46 + k * 4] = leap?.turn ?? 0; out[47 + k * 4] = leap?.every ?? 0;
-    }
+    stirred(out, 44);
   },
 });
