@@ -30,7 +30,9 @@ const LIVES = import.meta.glob<RoomLife | LaidLife>('./roomLives/*.ts', { eager:
 /** What a room's life starts as its build begins, where it waits on work of its own (`ahead`: the Homestead's bust's
  *  sculpt, its head worker's): begun as its life is made, after the worker's build and the unpack, the hold waited
  *  for it, as main's builder began it at its first piece (#1506) */
-const AHEAD = import.meta.glob<{ ahead?: () => void }>('./roomLives/*.ts', { eager: true });
+const AHEAD = import.meta.glob<{ ahead?: () => void;
+  /** what the room's life builds into it first, a piece a step */
+  before?: (made: Built<never>) => Generator<void, void, undefined> }>('./roomLives/*.ts', { eager: true });
 
 /** What room `id`'s life wants begun as its build begins (`ahead` in its module), begun. */
 export const beginAhead = (id: string): void => AHEAD[`./roomLives/${id}.ts`]?.ahead?.();
@@ -50,6 +52,8 @@ export function* finishSteps(made: Unfinished): FinishSteps<Room> {
     // frame, and the stone drew its first trick's time a frame later)
     return live(made as Laid<never>);
   }
+  const first = AHEAD[`./roomLives/${made.id}.ts`]?.before?.(made as Built<never>);
+  if (first) yield* first;
   const life = (LIVES[`./roomLives/${made.id}.ts`] as RoomLife | undefined)?.(made as Built<never>);
   yield;
   const { finished, finishing, ...lived } = life ?? {};

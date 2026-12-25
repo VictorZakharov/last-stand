@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { TRACKS, type TrackId } from '../../src/data/music.ts';
 import { type Audio, decode, encodeMp3, readWav, resample } from './audio.ts';
-import { CHUNK_RATE, KBPS, type ChunkManifest, decodeChunks, layOut, once, writeChunks } from './chunks.ts';
+import { CHUNK_RATE, KBPS, type ChunkLayout, decodeChunks, layOut, once, spokenLayout, writeChunks } from './chunks.ts';
 import { checkJoins, cleanJoin, type Lateness } from './joins.ts';
 import { findLoops, likenessAlong, type Loop, loopFrom, loopSeconds, SHORTEST, WINDOW } from './loops.ts';
 import { ONSET_HOP, onsetsNear, padded } from './onsets.ts';
@@ -15,6 +15,7 @@ import { clean, even, fadeLevel, levelDb, seams } from './seam.ts';
 import { cutClip, loopClip, readClip, type Reading } from './sfx.ts';
 import { drawMap } from './similarity.ts';
 import { makeTrack } from './track.ts';
+import { tourVoiceCommand } from './tourVoice.ts';
 
 /** where the pictures go */
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out');
@@ -42,6 +43,8 @@ const USAGE = `usage: npm run music -- <command>
   joins <mp3> [--canary]                           the joins of a track's chunks (in the folder named for it)
   levels <mp3>...                                  how loud each track is, and the gain matching the first
   onsets <mp3> --near s [--within s] [--canary]    the strongest onsets round a moment (a cutscene's hit)
+  tour-chunks <mp3>                                stream the packed narration without recutting it
+  tour-voice <take.mp3> <out.mp3> [--tempo 0.95]   the village tour's narrator cut into clips, packed
   seam <mp3> --start s --end s [--canary]          an MP3's loop seam as a browser decodes and loops it
   sfx <clip> [--from s --to s --fade s --gain dB --out mp3]
                                                    a sound effect's onset, end and level; cut mono into --out
@@ -140,13 +143,23 @@ function makeCue(path: string, out: string): void {
   if (!showJoins(audio, manifest, dir)) process.exitCode = 1;
 }
 
+/** Encode from the packed MP3 so changing the delivery never changes a spoken cue. */
+function tourChunks(path: string): void {
+  const audio = decode(path, CHUNK_RATE, 1);
+  const dir = chunksDir(path);
+  const layout = spokenLayout(audio);
+  const bytes = writeChunks(audio, dir, basename(dir), layout);
+  console.log(`${dir}: ${layout.chunks.length} Opus chunks, ${bytes} bytes`);
+  joinsCheck(path, false);
+}
+
 /** Where a track's chunks go: the folder beside its MP3, named for it. */
 function chunksDir(mp3: string): string {
   return join(dirname(mp3), basename(mp3, extname(mp3)));
 }
 
 /** The chunks' joins against `own` (the track at the chunks' rate); whether every one is clean. */
-function showJoins(own: Audio, manifest: ChunkManifest, dir: string, late?: Lateness): boolean {
+function showJoins(own: Audio, manifest: ChunkLayout, dir: string, late?: Lateness): boolean {
   const joins = checkJoins(own, manifest, decodeChunks(dir, basename(dir), manifest), late);
   const failed = joins.filter((joined) => !cleanJoin(joined));
   if (!joins.length) return true;
@@ -167,7 +180,7 @@ function showJoins(own: Audio, manifest: ChunkManifest, dir: string, late?: Late
  *  heard). */
 function joinsCheck(mp3: string, canary: boolean): void {
   const dir = chunksDir(mp3);
-  const manifest = JSON.parse(readFileSync(join(dir, 'chunks.json'), 'utf8')) as ChunkManifest;
+  const manifest = JSON.parse(readFileSync(join(dir, 'chunks.json'), 'utf8')) as ChunkLayout;
   const own = decode(mp3, CHUNK_RATE);
   const late: Lateness = (index) => (canary && index % 2 === 1 ? CANARY_LATE : 0);
   let every = showJoins(own, manifest, dir, late);
@@ -340,6 +353,7 @@ function pathsOf(line: CommandLine, count: number): string[] {
 
 /** Runs the command `args` (the command line after `npm run music --`) asks for. */
 export function main(args: string[]): void {
+  if (args[0] === 'tour-voice') { tourChunks(tourVoiceCommand(args.slice(1))); return; }
   const line = readCommandLine(args);
   if (line.command === 'levels') {
     if (line.paths.length === 0) usage(2);
@@ -367,6 +381,8 @@ export function main(args: string[]): void {
     if (!Number.isInteger(kbps) || kbps < KBPS || kbps > 44) throw new Error('expected 32 to 44 kbps');
     writeChunks(audio, dir, id, manifest, kbps);
     if (!showJoins(audio, manifest, dir)) process.exitCode = 1;
+  } else if (line.command === 'tour-chunks') {
+    tourChunks(pathsOf(line, 1)[0]);
   } else if (line.command === 'joins') {
     joinsCheck(pathsOf(line, 1)[0], line.options.canary === true);
   } else if (line.command === 'onsets') {

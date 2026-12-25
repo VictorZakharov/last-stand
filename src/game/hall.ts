@@ -12,7 +12,7 @@ import { saveSlot } from '../loot/saveSlots';
 import { clearEnemies } from '../entities/enemy';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
-import { flash, release, type LightSlot } from '../fx/lights';
+import { flash, flashFree, release, type LightSlot } from '../fx/lights';
 import { particles } from '../fx/particles';
 import { stageCamera, type Shot } from '../core/renderer';
 import { TAU } from '../util';
@@ -249,12 +249,43 @@ function holdStill(p: Player, held: boolean): void {
 /** those standing whose plinth he can't see now, left out of the frame (`showStanding`) */
 const unseen = new Set<Player>();
 
+// Selection leaves the display copies on different plinths. Each needs up to eleven pose
+// steps, so settle the whole row during the preceding interior shot. Light it only at the cut.
+let tourRow = false;
+let tourLit = false;
+const tourLights: LightSlot[] = [];
+export function showTourRow(on: boolean, staging = false): void {
+  if (tourRow !== (on || staging)) {
+    tourRow = on || staging;
+    if (tourRow) standHeroes(true, 0);
+    else standDown();
+  }
+  if (on === tourLit) return;
+  tourLit = on;
+  if (!on) {
+    for (const light of tourLights) release(light);
+    tourLights.length = 0;
+    return;
+  }
+  // A soft pool along the aisle keeps the stone readable above and below the row on tall screens.
+  const aisle = flashFree({ color: 0xffdebc, intensity: 46, distance: 10, hold: Infinity,
+    pos: { x: TERRACE.x, y: TERRACE.high + 3.7, z: HALL.plinthZ + 7 } });
+  if (aisle) tourLights.push(aisle);
+  // Light each plinth and the banner hanging behind it. The braziers alone backlight the faces.
+  for (const dx of HALL.plinths) {
+    const x = TERRACE.x + dx, z = HALL.plinthZ;
+    const slot = flashFree({ ...KEY, intensity: 18, distance: 7, hold: Infinity,
+      pos: { x: x + KEY.side, y: groundHeight(x, z) + KEY.up, z: z + KEY.ahead } });
+    if (slot) tourLights.push(slot);
+  }
+}
+
 /** Each of those standing shown only while `seen` says he sees the hero's place (x, z): one in the fog of what
  *  he can't see is not drawn, nor his halo (from play, with one plinth seen through the door and all three
  *  heroes shown: "he should not see another character model if its in fog of war"). */
 export function showStanding(seen: (x: number, z: number) => boolean): void {
   for (const p of standing) {
-    const hidden = !seen(p.obj.position.x, p.obj.position.z);
+    const hidden = !tourRow && !seen(p.obj.position.x, p.obj.position.z);
     if (hidden === unseen.has(p)) continue;
     if (hidden) unseen.add(p);
     else unseen.delete(p);
@@ -338,7 +369,8 @@ function standInHall(slot: HallSlot): void {
  *  frame (`npm run lab -- perf --village --at=-0.6,7.2 --facing 180 --view third`). */
 export function standHeroes(on: boolean, dt: number, still = false): void {
   if (hallOpen() || loadingRow || leaving.length) return;
-  const want = on ? CLASS_IDS.filter((id) => id !== G.profile.classId) : [];
+  if (tourRow) still = false;
+  const want = tourRow ? CLASS_IDS : on ? CLASS_IDS.filter((id) => id !== G.profile.classId) : [];
   // (those built so far kept while they're the ones wanted: the row is built a hero a frame)
   if (standing.length > want.length || standing.some((p, i) => p.cls.id !== want[i])) {
     standDown();
@@ -519,6 +551,24 @@ function hasSpare({ id, profile }: HallSlot): boolean {
   if (!needsSpare(id)) return true;
   const spare = spares.get(id);
   return spare?.gear === gearOf(profile) && inItsLook(spare.player, profile);
+}
+
+/** The tour needs a display copy of every class in its current gear, including the active hero. */
+export function tourRowReady(): boolean {
+  return CLASS_IDS.every(id => shownInGear(id, profileOf(id)));
+}
+
+/** Those of the tour's row not built yet (the boot builds the others': the lobby's own class's is left), a hero's
+ *  pieces between each `pause`. */
+export async function buildTourRow(pause: () => Promise<void>, progress: Progress): Promise<void> {
+  warmingRuns(true);
+  try {
+    for (const [i, id] of CLASS_IDS.entries()) {
+      const profile = profileOf(id);
+      if (!shownInGear(id, profile)) await buildDisplay(id, profile, heroBuildStep(pause, progress, i, CLASS_IDS.length));
+      progress((i + 1) / CLASS_IDS.length);
+    }
+  } finally { warmingRuns(false); }
 }
 
 async function buildDisplay(id: string, profile: Profile, pause: () => Promise<void>, ms?: SliceMs): Promise<void> {

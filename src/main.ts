@@ -119,6 +119,7 @@ import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/s
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
 import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
+import { startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
@@ -406,7 +407,7 @@ async function boot() {
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
   initMenus({ startSolo, start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
     abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide:
-    showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
+    showGuide, photo: openPhoto, tour: openTour, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
   initPhoto({ back: (toPause) => openPause(toPause) });
   await painted();
   initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows,
@@ -488,6 +489,7 @@ async function boot() {
   enterMenu(false, firstVisit);
   await painted();
   initTraining(firstVisit);
+  tourOnFirstVisit(firstVisit);
   // Prepare the logo blow during `warmLobby` on first visits too (passing `firstVisit` so it doesn't look for
   // `#menu .logo-art` before `#heroes` is shown, avoiding a ~220 ms sync pixel scan right before `loadingDone`).
   lobbyLaidOut(firstVisit);
@@ -1328,6 +1330,15 @@ function heroSelectClosed() {
   spawnDummies();
   showMenu(true, 'hall');
   enterPendingRoom();
+  // (a first visit's tour, once, after the hero is chosen and before the training: game/tour.ts)
+  tourIfPending(true);
+}
+
+/** The pause menu's Tour the village: the pause put away, the tour begun from where he stands (game/tour.ts). */
+function openTour(): void {
+  if (!tourAllowed() || heroSelectOpen() || savesOpen() || dialogOpen() || guideOpen()) return;
+  if (G.menuOpen) openPause(false);
+  startTour();
 }
 
 /** What must be warm before save slot `n` is played: nothing where its hero is of the class on show, his programs the
@@ -1590,6 +1601,7 @@ function handleGlobalKeys() {
   // the bug report's form takes the keys: Esc closes it, back to what it was opened over
   if (bugReportOpen()) { if (wasPressed('escape')) closeBugReport(); return; }
   // (photo mode takes every key while it's open: Esc leaves it)
+  if (tourOn()) { tourKeys(); return; }
   if (photoOn()) { photoKeys(); return; }
   // the save slots screen takes the keys: Esc goes back (out of its delete popup first); over the hero selection
   // screen too, which opens it
@@ -1742,7 +1754,8 @@ function buildInSpareTime(): void {
 // `stepTo` steps) so simulation, input and network keep up without running expensive 3D posing or DOM updates.
 function update(dt: number, draw = true): void {
   perfLap();
-  updateInputRay();
+  // (nothing is aimed at through the tour's flight, and its level views met the floor kilometres off)
+  if (!tourOn()) updateInputRay();
   if (input.wheel && !input.mouse.overUI) {
     zoomBy(input.wheel);
     completeStep('zoom');
@@ -1849,8 +1862,8 @@ function update(dt: number, draw = true): void {
     const vs = chessShift() ?? (heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 });
     setViewShift(vs.x, vs.y, heroSelectOpen());
     const focus = cameraFocus(dt);
-    // (talking to one of the village's folk: the camera on him, game/talkCam.ts)
-    if (!photoOn()) talkCamera(dt);
+    // (talking to one of the village's folk: the camera looks round with him while the card is up, game/talkCam.ts)
+    if (!photoOn() && !tourOn()) talkCamera(dt);
     // (on the floor he stands on: the village's terrace, a stair; a free camera on the ground under it)
     updateCamera(dt, focus.pos, focus.player ? focus.player.framedHeight() : focus.height, focusFloor(focus));
     // Project the loading silhouettes and the choice with the camera that draws this frame.
@@ -1861,7 +1874,7 @@ function update(dt: number, draw = true): void {
     // arms and what they hold show
     const eyes = !introPlaying() && !welcoming() && focus.player === G.player && viewMode() === 'first' && viewSettled();
     // (photo mode shows him whole wherever its camera flies: near his head this would hide his body)
-    if (!photoOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide(), glassArmWeight() ?? stillArmWeight());
+    if (!photoOn() && !tourOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide(), glassArmWeight() ?? stillArmWeight());
     if (keyScenePlaying() && !photoOn()) poseKeyReach();
     // (the village's map as it unfolds before the camera, placed for the frame)
     showVillageMapSheet();
@@ -2044,6 +2057,8 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   if (dev && revealed) dev.frame(Math.min(rawDt, 0.1));
   // (photo mode's camera, flown by the browser's clock too: solo the game stands frozen meanwhile)
   if (revealed) photoFrame(Math.min(rawDt, 0.1));
+  // (the village tour's camera, flown by the browser's clock too; a tester's `?tour=1` starts it once the village is up)
+  if (revealed) { tourIfPending(false); tourFrame(Math.min(rawDt, 0.1)); }
   // (worn items' glow: its wisps' drift and breath, wherever a hero is drawn)
   tickItemGlow(G.time);
   drawBattleLog();

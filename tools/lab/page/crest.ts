@@ -152,7 +152,7 @@ function judgeBlow(name: string, blown: { now: CrestNow | null; frames: number }
 }
 
 /** The wind let on (`on`) or off as the lab has it. */
-async function windOn(lab: Lab, on: boolean): Promise<void> {
+export async function windOn(lab: Lab, on: boolean): Promise<void> {
   await lab.reduceMotion(!on);
   if (on) localStorage.removeItem(SLOW_KEY);
   else localStorage.setItem(SLOW_KEY, LAB_SLOW);

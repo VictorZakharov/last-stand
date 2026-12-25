@@ -152,32 +152,7 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
       else if (px[i + 3] > 0) lit++;
     }
   }
-  // should the estimate have been low, sample every step-th pixel to stay within the budget
-  const step = Math.max(1, Math.ceil(Math.sqrt(lit / budget)));
-  const n = Math.ceil(lit / (step * step)) + 16;
-  const pos = new Float32Array(n * 2), col = new Uint8Array(n * 4), rnd = new Uint8Array(n * 4);
-  const px32 = new Uint32Array(px.buffer, px.byteOffset, px.byteLength >>> 2);
-  const col32 = new Uint32Array(col.buffer);
-  const rnd32 = new Uint32Array(rnd.buffer);
-  let seed = (Math.random() * 0xffffffff) >>> 0 || 0x9e3779b9;
-  const invGridW = 1 / (grid * box.width), invGridH = 1 / (grid * box.height);
-  const offX = x0 + step * 0.5 - box.left * grid, offY = y0 + step * 0.5 - box.top * grid;
-  let c = 0;
-  for (let y = 0; y < ph; y += step) {
-    const py = (offY + y) * invGridH;
-    const row = y * pw;
-    for (let x = 0; x < pw; x += step) {
-      const pi = row + x;
-      if (px[(pi << 2) + 3] === 0 || c >= n) continue;
-      // its pixel's centre, as a place in the letters' box (0..1 across it): wherever the box is as it's drawn
-      pos[c * 2] = (offX + x) * invGridW;
-      pos[c * 2 + 1] = py;
-      col32[c] = px32[pi];
-      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
-      rnd32[c] = seed;
-      c++;
-    }
-  }
+  const { pos, col, rnd, count: c, step } = pointsOf(px, pw, ph, grid, x0, y0, box, budget, lit);
   // (the lobby logo's letters, where the points gather: none where it isn't laid out)
   const into = tMetal && dst && dst.width > 10 ? tMetal : null;
   // the lobby logo is drawn at its own size (its rim, shadow and shine don't simply scale), so the
@@ -284,6 +259,73 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
         }
       });
     },
+  };
+}
+
+/** Turn the rendered letters into points relative to the full title, including any padded rim. */
+function pointsOf(px: Pixels, pw: number, ph: number, grid: number, x0: number, y0: number, box: DOMRect, budget: number, lit: number) {
+  // should the estimate have been low, sample every step-th pixel to stay within the budget
+  const step = Math.max(1, Math.ceil(Math.sqrt(lit / budget)));
+  const n = Math.ceil(lit / (step * step)) + 16;
+  const pos = new Float32Array(n * 2), col = new Uint8Array(n * 4), rnd = new Uint8Array(n * 4);
+  const px32 = new Uint32Array(px.buffer, px.byteOffset, px.byteLength >>> 2);
+  const col32 = new Uint32Array(col.buffer);
+  const rnd32 = new Uint32Array(rnd.buffer);
+  let seed = (Math.random() * 0xffffffff) >>> 0 || 0x9e3779b9;
+  const invGridW = 1 / (grid * box.width), invGridH = 1 / (grid * box.height);
+  const offX = x0 + step * 0.5 - box.left * grid, offY = y0 + step * 0.5 - box.top * grid;
+  let c = 0;
+  for (let y = 0; y < ph; y += step) {
+    const py = (offY + y) * invGridH;
+    const row = y * pw;
+    for (let x = 0; x < pw; x += step) {
+      const pi = row + x;
+      if (px[(pi << 2) + 3] === 0 || c >= n) continue;
+      // its pixel's centre, as a place in the letters' box (0..1 across it): wherever the box is as it's drawn
+      pos[c * 2] = (offX + x) * invGridW;
+      pos[c * 2 + 1] = py;
+      col32[c] = px32[pi];
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      rnd32[c] = seed;
+      c++;
+    }
+  }
+  return { pos, col, rnd, count: c, step };
+}
+
+// No gathering for a title that blows away completely. Allow the last flakes to leave the screen.
+const BLOW_END = SWEEP + 3.2;
+
+/** The tour uses the kit's exact picture, including the small gold lettering. Its own clock advances
+ *  both the wind and the clip on the intact title, even when a frame takes longer or the window turns. */
+export function titleWind(image: HTMLImageElement | HTMLCanvasElement | OffscreenCanvas, box: DOMRect) {
+  if (!box.width || !box.height) return null;
+  const budget = pointBudget();
+  const grid = Math.min(canvasScale(3), Math.sqrt(budget / (box.width * box.height * 0.45)));
+  const w = Math.ceil(box.width * grid), h = Math.ceil(box.height * grid);
+  const context = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(image, 0, 0, w, h);
+  const px = context.getImageData(0, 0, w, h).data;
+  let lit = 0;
+  for (let i = 3; i < px.length; i += 4) if (px[i] > 0) lit++;
+  const { pos, col, rnd, count, step } = pointsOf(px, w, h, grid, 0, 0, new DOMRect(0, 0, w / grid, h / grid), budget, lit);
+  if (!count) return null;
+  const field = createField(pos, col, rnd, count, { box, dst: null, cell: step / grid, most: 3, home: null, own: makeContext() });
+  if (!field) return null;
+  field.canvas.classList.add('tour-wind');
+  return {
+    /** The fraction of the intact title still to show on the left. */
+    frame(progress: number, place: DOMRect): number {
+      field.canvas.style.visibility = progress > 0 && progress < 1 ? 'visible' : 'hidden';
+      if (progress <= 0) return 1;
+      if (progress >= 1) return 0;
+      field.fit({ box: place, dst: null });
+      const t = progress * BLOW_END;
+      field.draw(t);
+      return Math.min(1, Math.max(0, 1 + WIPE_LAG - t * OVER / SWEEP));
+    },
+    dispose: field.dispose,
   };
 }
 
@@ -541,12 +583,12 @@ function createField(pos: Float32Array, col: Uint8Array, rnd: Uint8Array, count:
   draw(0);   // its buffers written and the canvas configured now, not on the first frame of the exit
   document.body.appendChild(canvas);
   // gathering: settled and handed over; otherwise the last flakes (released at SWEEP) fade by then
-  const END = o.dst ? GATHERED : o.own ? 0.6 : SWEEP + 3.2;
+  const END = o.dst ? GATHERED : o.own ? 0.6 : BLOW_END;
   let disposed = false;
   /** where things are, asked as the exit starts and on each of its frames (`follow`) */
   let measure: (() => void) | null = null;
   return {
-    canvas,
+    canvas, draw,
     /** Placed where `place` says: the letters and the lobby logo where they are now. */
     fit(place: Place): void { placed = place; fit(); },
     /** The lobby logo's colours taken again (`homeOf`), read from now on. */

@@ -56,6 +56,10 @@ const HANDING_MS = 2;
 /** how far from each of its doors he walks (m) before a house's room is let go */
 export const LET_GO_FAR = 10;
 
+/** A room prepared for a camera cut must stay on the GPU until the shot ends. */
+let reserved: RoomId | null = null;
+export function reserveCameraRoom(id: RoomId | null): void { reserved = id && sceneOf(id); }
+
 /** each scene's meshes (by its scene's room, `sceneOf`) and how many of them were handed over since it was held;
  *  `stale` once its folk have seated something, listed again (`listed`) at the next hand-over */
 const handing = new Map<RoomId, { meshes: Mesh[]; handed: number; listed: Set<Mesh>; stale: boolean }>();
@@ -281,6 +285,18 @@ export function roomWhileHeld(into: RoomId): void {
   HELD_FRAMES.push({ into, ...did });
 }
 
+/** Begin every requested worker before finishRoom steps any scene. The page
+ *  unpacks one house at a time, but its worker needn't wait on earlier houses.
+ *  A partly stepped build has already taken its workers from beginApart. */
+export function beginRoomWorkers(ids: readonly RoomId[]): void {
+  for (const id of ids) {
+    const at = sceneOf(id);
+    if (G.arena.roomBuild(at)?.pieces !== 0) continue;
+    for (const room of roomsOfScene(at)) beginApart(room);
+    aheadNear(at);
+  }
+}
+
 /** What's left of house `id`'s scene built, `sliceMs` of it before each `pause`, and the scene held: as its bar is
  *  shown (game/rooms.ts), or a harness's. */
 export async function finishRoom(id: RoomId, pause: () => Promise<void>, sliceMs: number): Promise<void> {
@@ -328,7 +344,7 @@ function nearDoors(at: RoomId): boolean {
  *  stone chamber while he's in the Guardian's Deep), he near one of its doors, or a harness keeps it. */
 function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   const here = G.arena.room;
-  if (pinned || opening.has(at) || goingInto === at || sameScene(here, at) || nearDoors(at)) return true;
+  if (pinned || reserved === at || opening.has(at) || goingInto === at || sameScene(here, at) || nearDoors(at)) return true;
   if (here && HOUSES[here].from && sameScene(HOUSES[here].from!, at)) return true;
   return partners.some((room) => sameScene(room, at));
 }
@@ -348,7 +364,7 @@ export function updateRoomsAhead(): void {
   for (const room of G.arena.roomScenes) {
     const at = sceneOf(room.id);
     if (!G.arena.roomHeld(at) || keptHeld(at, partners)) continue;
-    G.arena.letGoRoom(at);
+    if (!G.arena.letGoRoom(at)) continue;
     if (sameScene(at, 'records')) letFurnitureGo();
     handing.delete(at);
     ready.delete(at);

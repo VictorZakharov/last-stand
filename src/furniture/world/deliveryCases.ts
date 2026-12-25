@@ -42,7 +42,7 @@ export function showShipment(room: Room, boxes: CaseSize[], animate: boolean) {
   present?.(room, boxes, animate);
 }
 
-function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, label: LitMaterial, index: number) {
+function* banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, label: LitMaterial, index: number) {
   const x = w / 2, z = d / 2, seam = h - .098, p = paint();
   // The hinge is on the wall side. Keep the boards in case coordinates at rest.
   const hinge = group(c, -x, seam, 0), lid = group(hinge, x, -seam, 0);
@@ -151,13 +151,16 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
     stamp.visible = false;
     keepApart(stamp, true);
   }
+  // (its lining's pictures are painted here, some 90 ms a case: a piece of its own)
+  yield;
   const parcel = lining(c, lid, p, w, d, seam, index);
   // The gift lifts independently of the case, lining, lid and hasps.
   for (const moving of [hinge, parcel, ...clasps]) keepApart(moving, true);
   return { hinge, parcel, clasps, stamps, rest: parcel.position.y };
 }
 
-export function deliveryCases({ g, M: m, updaters }: Build) {
+/** The cases, built a piece a step: the three at once held the page 280 ms. */
+export function* deliveryCases({ g, M: m, updaters }: Build): Generator<void, void, undefined> {
   const stack = new Node();
   stack.name = 'Furniture delivery';
   const { x, z, scale } = HOME_DELIVERY;
@@ -176,17 +179,20 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
   const timber = paint().walnut, oak = paint().oak;
   const wax = new LitMaterial({ color: 0xba1921, roughness: .39 });
   const label = handlingLabel();
-  const cases = [-.035, .065, -.08].map((turn, index) => {
+  type Moving = ReturnType<typeof banded> extends Generator<unknown, infer R, unknown> ? R : never;
+  const cases: (Moving & { node: Node; turn: number; y: number; size: number; w: number; d: number; age: number })[] = [];
+  for (const [index, turn] of [-.035, .065, -.08].entries()) {
+    yield;
     const w = .96, h = CASE_HEIGHT, d = 1.13;
     const node = new Node();
     node.name = 'Consignment ' + (index + 1);
     stack.add(node);
-    const moving = banded(node, { ...m, brass, timber, oak }, w, h, d, hide, wax, label, index);
+    const moving = yield* banded(node, { ...m, brass, timber, oak }, w, h, d, hide, wax, label, index);
     node.traverse(part => { part.userData.noBake = true; });
     keepApart(node, true);
     node.visible = false;
-    return { node, turn, y: 0, size: 1, w, d, ...moving, age: Infinity };
-  });
+    cases.push({ node, turn, y: 0, size: 1, w, d, ...moving, age: Infinity });
+  }
   keepApart(stack);
   let levels = 0, opening = -1, elapsed = 0;
   let queued: [CaseSize[], boolean] = [[], false];

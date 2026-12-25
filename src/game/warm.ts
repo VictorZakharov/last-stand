@@ -128,6 +128,12 @@ export function warmingRuns(on: boolean): void { running += on ? 1 : -1; }
 
 /** Every need wanted now (the lab's boot, which then waits for them). */
 export function hurry(): void { for (const need of NEEDS) needs[need].resolveWanted(); }
+/** whether the village tour is under way and waits on the heroes for a later stop */
+let urged = false;
+export const heroesUrged = (): boolean => urged;
+/** The heroes built at a lobby frame's full share while `on` (the tour's flight reaches the hall in twelve seconds:
+ *  at the idle trickle they took thirty). */
+export function urgeHeroes(on: boolean): void { urged = on; }
 /** `need` wanted now, nothing waiting on it (a first visit's hero selection, warmed under the loading screen). */
 export function want(need: Need): void { needs[need].resolveWanted(); }
 

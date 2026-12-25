@@ -150,3 +150,23 @@ TypeScript, run by Node itself. Each module has one job:
   its tuning estimate, resampling, onset strength and the beat tracker.
 
 Its tests: `npm run music:test` (a couple of seconds, no ffmpeg; also in the PR checks).
+
+## The village tour's voice
+
+The shipped mono MP3 (48 kbps) mixes the owner's three recordings with a fourth ElevenLabs take by the same
+voice (David, Raspy and Soft) for the welcome, cottage question and answer, campfire and practice. All nine clips play at their recorded speed on the flight clock.
+For a new recording that reads all nine stops in order, `npm run music -- tour-voice <take.mp3>
+src/audio/tour/tour-voice.mp3 [--tempo 0.95]` cuts it into one clip a stop of `src/data/tourScript.ts` and packs them
+into one mono MP3 (64 kbps) with the clips' places in `tour-voice.json`, every clip a WAV in `out/tour/` to listen to.
+The same command writes the streaming Opus chunks alongside the fallback MP3. To rebuild just the chunks from
+the checked recording, run `npm run music -- tour-chunks src/audio/tour/tour-voice.mp3`. This preserves the
+sentence and shot timings. A null loop in the chunk manifest stops playback after the last word.
+Run `npm run music -- joins src/audio/tour/tour-voice.mp3 --canary` to check that a shifted chunk is caught.
+
+- The current edit keeps 7.95–22.78 s of the previous mix in place and moves the portals from 27.77 s onward 4.5 s later.
+  Move the closing line another 0.55 s later to 38.15 s. Leave its breath after the Crypt free of captions.
+  From the new take use 0–1.90, 2–3.95, 3.95–5.75, 5.94–11.64 and 12.04–14.81 s at −2.8 dB.
+  Place these at 0.35, 3.05, 5.66, 22.90 and 29.10 s respectively. Fade at the silent boundaries.
+  The trailing silence brings the fallback to 42.26 s, keeping the 14 Opus joins clear of noisy cuts.
+  A new edit needs a fresh check of the sentence marks in `tour-voice.json`, the shots in `src/data/tour.ts`
+  and the independent spoken cues in `tools/lab/page/villagetour.ts`. Run `npm run lab -- villagetour --cold`.
