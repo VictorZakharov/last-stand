@@ -33,6 +33,17 @@ ale that far along the bar (his steps: take, pour, slide), `--keeper seat` one s
 the eye is cut away, and he is lit fuller than his room is. Read the same task's numbers in under a minute with
 `npm run lab -- keeperday --tasks sweep`.
 
+The library's scholar, Brother Hollis, is played at a round of his the same way (`browse`, `keep`, `restock`, `tidy`,
+`globe`), from the beat `--from` names:
+
+```bash
+npm run pose -- --scholar browse --from "getting up from his table" --seconds 6 --views left,right --film
+npm run pose -- --scholar browse --from "drawing his chair out" --seconds 7 --near legs --at 2.6,2.8,3   # sitting down
+```
+
+His sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). His rounds' numbers
+come from `npm run lab -- scholarday`.
+
 Trying one pose after another, keep the studio up: its page and his room stay built, and a try takes one to three seconds.
 Values the code names with `tunable` are set live, so nothing is loaded again; a save of the code loads the page again by
 itself, 10 to 30 s.

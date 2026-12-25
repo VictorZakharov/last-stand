@@ -6,7 +6,9 @@ page's server and browser, `kept.mjs` and `askKept.mjs` the studio kept up, `wat
 `bake.ts` a motion made into the game's file and `bakeCheck.ts` that file played beside the studio's, `said.mjs` what
 was read as words, `kept.ts` when his fist is on a piece and his arm going with it, `like.mjs` a motion said as
 another's changes,
-`motion.ts` a motion's file, `tracks.ts` its keys, `keeper.ts` the tavern's keeper at a task (`--keeper`).
+`motion.ts` a motion's file, `tracks.ts` its keys, `keeper.ts` the tavern's keeper at a task (`--keeper`),
+`scholar.ts` the library's scholar at a round (`--scholar`), `looking.ts` how both are staged alone in their room and
+pictured.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -35,6 +37,10 @@ was waiting for commands. What went wrong, so it isn't done again:
 
 ## Notes
 
+- **A close-up begins some way in front of the eye** (`cleared` in `scholar.ts`'s `CLOSE_ON`), so his table isn't in
+  the way, and what reaches farther toward the eye than that is cut open: his coat over his knees, 0.67 m ahead of his
+  hips as he rises, was, and his boot behind it read as a hole in the cloth. Straight, blocky edges are the sign. Look
+  from another side, or read it (`lab scholarday`), before mending it.
 - **Keep the studio up while posing (`--keep`), and try values, not saves** (from the owner: "dont reload the game to
   test each pose"): name the pose's numbers with `tunable` (`src/core/tuning.ts`), try them with `--tries`, and write the
   chosen ones into the code once. A page of its own cost 60 s a look; a try in the kept one takes one to three. End it

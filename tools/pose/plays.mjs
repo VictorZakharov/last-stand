@@ -41,25 +41,27 @@ export async function playFile({ page, errors }, file, asked, say = console.log)
   say(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)} (${times})`);
 }
 
-/** The tavern's keeper at the task asked for (keeper.ts), once for each of the values tried, his strip or film written. */
-export async function playKeeper(studio, asked, say = console.log) {
+/** The tavern's keeper at the task asked for (keeper.ts), or the library's scholar on a round (scholar.ts), once for each of the values tried, his strip or film written. */
+export async function playFolk(studio, asked, say = console.log) {
   const tries = asked.tries ?? [[]];
   for (const [k, tried] of tries.entries()) {
     const sets = [...asked.sets, ...tried];
     if (sets.length) say(`${sets.map(({ path, value }) => `${path}=${value.join(',')}`).join(' ')}`);
-    await playKeeperOnce(studio, { ...asked, sets, end: tries.length > 1 ? `-${k + 1}` : '', goesOn: k > 0 }, say);
+    await playFolkOnce(studio, { ...asked, sets, end: tries.length > 1 ? `-${k + 1}` : '', goesOn: k > 0 }, say);
   }
 }
 
-async function playKeeperOnce({ page, errors }, asked, say) {
+async function playFolkOnce({ page, errors }, asked, say) {
   const began = performance.now();
   errors.length = 0;
-  const { keeper, views, sets, goesOn } = asked;
-  const even = Array.from({ length: MOMENTS }, (_, k) => keeper.seconds * k / (MOMENTS - 1));
+  const { views, sets, goesOn } = asked;
+  const who = asked.keeper ? 'keeper' : 'scholar';
+  const folk = asked[who];
+  const even = Array.from({ length: MOMENTS }, (_, k) => folk.seconds * k / (MOMENTS - 1));
   const moments = asked.moments ?? even;
-  const command = { ...keeper, views, moments, sets, goesOn, film: asked.film ? FILM_RATE : undefined };
-  const { pictures, steps, read } = await page.evaluate((how) => window.poseStudio.keeper(how), command);
-  const name = `${asked.name ?? `keeper-${keeper.task}-${keeper.from}`.replaceAll(' ', '-')}${asked.end}`;
+  const command = { ...folk, views, moments, sets, goesOn, film: asked.film ? FILM_RATE : undefined };
+  const { pictures, steps, read } = await page.evaluate(([one, how]) => window.poseStudio[one](how), [who, command]);
+  const name = `${asked.name ?? `${who}-${folk.task}-${folk.from}`.replaceAll(' ', '-')}${asked.end}`;
   const rows = views.map((view) => pictures[view].map(bytesOf));
   const written = asked.film ? filmed(name, rows) : join(OUT, `${name}.jpg`);
   if (!asked.film) await joined(rows.flat(), { high: TILE_HIGH, across: moments.length }, written);

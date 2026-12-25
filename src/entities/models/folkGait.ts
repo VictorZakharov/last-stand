@@ -6,9 +6,10 @@
 // Odo on a heel-to-toe walker of his own and Hollis on the cycle's legs alone, his feet sliding under him.
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { damp } from '../../util';
-import { walkCycle, type Joints } from './rig';
+import { groundFeet, walkCycle, type Joints } from './rig';
 import { gaitRate, legLength, LegIK } from './ik';
 import { tunable } from '../../core/tuning';
+import { CalmLegs, type Calm, type Seat } from './calmLegs';
 
 /** the speed the cycle is at its fullest (m/s): a folk walk's pace (Bertram's, data/tavern.ts `WALK`) */
 export const FOLK_WALK_FULL = 1.1;
@@ -55,11 +56,20 @@ export class FolkGait {
   private gathering = 0;
   private replant = true;
   private readonly legLong: number;
+  private readonly calmLegs: CalmLegs | null;
   private readonly movedFrom = new Vec3();
+  /** the leg solver's share over the pose's own legs, as it eases it in */
+  private solved = 0;
+  /** how long this frame is (s), and where its body stood before the walk cycle swung it */
+  private frame = 0;
+  private readonly unswung = new Vec3();
   private readonly intendV = new Vec3();
   private readonly intendQ = new Quat();
 
-  constructor(private readonly j: Joints) {
+  /** `calm`: how quickly its feet and its body follow where the leg IK has them (1/s), an unhurried figure's
+   *  (`calmLegs.ts`); null, at once */
+  constructor(private readonly j: Joints, calm: Calm | null = null) {
+    this.calmLegs = calm && new CalmLegs(j, calm);
     this.legs = new LegIK(j);
     this.legLong = legLength({ joints: j, root: j.root });
   }
@@ -67,6 +77,7 @@ export class FolkGait {
   /** put somewhere at once: its feet set under it again the next frame it's posed */
   place(): void {
     this.replant = true;
+    this.calmLegs?.reset();
   }
 
   /**
@@ -76,8 +87,9 @@ export class FolkGait {
    */
   advance(dt: number, asked: number): number {
     const { j, legs } = this;
+    this.frame = dt;
     let moved = dt > 0 ? Math.hypot(j.root.position.x - this.movedFrom.x, j.root.position.z - this.movedFrom.z) / dt : 0;
-    if (moved > PUT_AT_ONCE) this.replant = true;
+    if (moved > PUT_AT_ONCE) this.place();
     if (this.replant) {
       legs.reset();
       // (settled there at once in one long step, its weight full and its feet planted under it: the gait eases its
@@ -91,9 +103,11 @@ export class FolkGait {
     }
     this.movedFrom.copy(j.root.position);
     // (from a stand, as it's asked to walk, till it's under way; and by a figure that says which way it goes alone, as the
-    // foot it leaves goes first. Hollis says none: the cycle went over to whichever foot stepped, half a turn on with his
-    // body swung by it, and his hips' speed changed 62 m/s in a second, `lab scholar`)
-    this.settingOff = this.saysWay && asked > 0 && (this.settingOff || this.speed < STANDS_BELOW);
+    // foot it leaves goes first. Hollis says none, but his body's swing is eased: without that the cycle went over to
+    // whichever foot stepped, half a turn on with his body swung by it, and his hips' speed changed 62 m/s in a second,
+    // `lab scholar`. From wherever his last stop had left the cycle, his strides came to 58 cm, a foot left far behind,
+    // 48 now, `lab scholarday --legs`)
+    this.settingOff = (this.saysWay || !!this.calmLegs) && asked > 0 && (this.settingOff || this.speed < STANDS_BELOW);
     this.speed = damp(this.speed, Math.max(moved, asked), SPEED_EASE, dt);
     // (setting off from standing, the cycle starts with the first stride, as a hero's: from wherever his last stop had
     // left it, both feet stood till his body was 27 cm past them and the second till 72 cm, his hips sinking 9 cm as
@@ -130,7 +144,9 @@ export class FolkGait {
   /** The body swung by the walk cycle (its legs, hips, trunk and arms, added to the pose): call once the hips are at
    *  their height. */
   cycle(): void {
+    this.unswung.copy(this.j.body.position);
     walkCycle(this.j, this.phase, this.amt, CYCLE);
+    this.calmLegs?.swing(this.frame, this.unswung);
   }
 
   /** whether the figure stands this frame: barely moving, and not walked (`asked`, m/s) */
@@ -159,9 +175,10 @@ export class FolkGait {
    * it to (m/s, its root's parent's x and z), told before they move as a hero's are told it by the controls
    * (`LegIK.intend`): its first stride planned as it sets off and its last as it stops (untold, Bertram's legs met his
    * walk a frame late and a planted foot was left behind as he set off, 12 cm, `lab tavern`). `weight`, the legs' share
-   * over the pose's own (0: sat).
+   * over the pose's own (0: sat). `seat`: what it's on its way down to or up from, near enough to have its feet where
+   * they stand sat there (a calm figure's).
    */
-  plant(dt: number, goal: { x: number; z: number } | null = null, weight = 1): void {
+  plant(dt: number, goal: { x: number; z: number } | null = null, weight = 1, seat: Seat | null = null): void {
     const { j, legs } = this;
     j.root.updateMatrixWorld(true);
     if (goal) {
@@ -175,7 +192,33 @@ export class FolkGait {
     this.saysWay = !!goal;
     this.gathering = goal && Math.hypot(goal.x, goal.z) >= SETTING_OFF.from ? this.gathering + dt : 0;
     legs.rooted = FOLK_SETS_OFF.on && this.gathering > 0 && this.gathering < SETTING_OFF.hold;
+    this.calmLegs?.before();
     legs.update(dt, this.phase, -1, weight);
+    // (the pose's own legs, from standing to sat, don't come out at the floor on the way: his thighs and his hips each
+    // an even share of theirs, Hollis's boots were 15 cm under the boards half way down. Lifted till the solver shows
+    // its own, its share damped as `LegIK.update` damps it: let go of as the pose gave them back, they sank 4 cm again)
+    this.solved = damp(this.solved, weight, 10, dt);
+    const posed = this.solved < 0.999;
+    if (this.calmLegs && posed) groundFeet(j, this.calmLegs.calm.shoe);
+    this.calmLegs?.ease(dt, posed, seat);
+  }
+
+  /**
+   * Sat, its legs the pose's: its feet stood on the floor and stepped after it as its chair is drawn in, not dragged
+   * along (`CalmLegs`; nothing for a figure with none). Call last, its body posed.
+   */
+  sat(dt: number): void {
+    const { j, calmLegs, movedFrom } = this;
+    if (!calmLegs) return;
+    const moved = Math.hypot(j.root.position.x - movedFrom.x, j.root.position.z - movedFrom.z);
+    if (moved > PUT_AT_ONCE * Math.max(dt, 1 / 60)) calmLegs.reset();
+    movedFrom.copy(j.root.position);
+    calmLegs.sat(dt);
+  }
+
+  /** The legs on the feet again once the body has been posed anew after `plant` (a calm figure's). */
+  stand(): void {
+    this.calmLegs?.stand();
   }
 
   /** how far forward the right leg's side swings against the left's, as the walk has it (-1 to 1, by the cycle's

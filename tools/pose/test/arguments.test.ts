@@ -33,6 +33,12 @@ test('the keeper\'s task is read with its own switches', () => {
   assert.equal(asked.name, 'poker');
 });
 
+test('the scholar\'s round is read as the keeper\'s task is', () => {
+  const asked = readArguments(['--scholar', 'browse', '--from', 'getting up from his table', '--seconds', '2']);
+  assert.deepEqual(asked.scholar, { task: 'browse', from: 'getting up from his table', after: 0, seconds: 2 });
+  assert.equal(asked.keeper, null);
+});
+
 test('a studio is kept up or stopped with nothing to play; anything else needs a motion', () => {
   assert.equal(readArguments(['--keep']).keep, true);
   assert.equal(readArguments(['--stop']).stop, true);
