@@ -10,7 +10,7 @@ import { valueNoise3 } from '../../core/patterns';
 import { TOWERS } from '../../data/watchtowers';
 import { mulberry } from '../../util';
 import { Blocks, type HouseMats } from '../houseKit';
-import { inRiver } from '../villageLand';
+import { inRiver, landHeight, riverComes, riverGoes } from '../villageLand';
 import { broadleaf, fir, firTone, hewn, Pile, stone, tuft } from './pile';
 
 const TAU = Math.PI * 2;
@@ -102,6 +102,29 @@ export function dryWall(pile: Pile, rng: () => number, way: readonly (readonly [
 /** Whether (x, z) is in the middle of what a tower looks out on, which is that view's own. */
 const inView = (x: number, z: number, by: number): boolean => TOWERS.some(({ x: tx, z: tz, turn }) => { const dx = x - tx, dz = z - tz, far = Math.hypot(dx, dz); return far < 78 && -(dx * Math.sin(turn) + dz * Math.cos(turn)) / far > Math.cos(by); });
 
+/** The river's banks on either way past the palisade: stones and rushes along them as in the village, thinner the further
+ *  off, and trees closing over it where it comes from and where it goes. */
+function alongRiver(rng: () => number, by: (x: number, z: number) => Pile, lies: (x: number, z: number) => number): void {
+  for (const line of [riverComes, riverGoes]) {
+    const far = line === riverComes ? 0 : line.length - 1, n = line.length;
+    for (let k = 0; k < 74; k++) {
+      // (`off` from the gate's end to the far one, more of them near)
+      const off = rng() ** 1.35, i = Math.min(n - 2, Math.max(1, Math.round(far ? off * (n - 1) : (1 - off) * (n - 1)))), [x, z] = line[i], [ax, az] = line[i - 1], [bx, bz] = line[i + 1];
+      const long = Math.hypot(bx - ax, bz - az), side = rng() < 0.5 ? -1 : 1, out = side * (1.5 + rng() * 1.3), px = x - (bz - az) / long * out, pz = z + (bx - ax) / long * out, y = landHeight(px, pz);
+      if (Math.hypot(px, pz) > 97) continue;
+      if (k % 5 < 3) { const size = 0.16 + rng() ** 3 * 0.55; by(px, pz).put(hewn(k), stone([0x9a958a, 0x8b8a84, 0xa79d8b][k % 3], k, 0.6), px, y - size * 0.3, pz, rng() * 6, 0.2, 0.15, [size * 1.35, size, size * 1.15]); } else tuft(by(px, pz), rng, px, y, pz, 7, 0.85, 0.28, k % 2 ? 0x6f8040 : 0x7d8a48, 0.05);
+    }
+    // (a wood round its far end, so that it's lost under the trees and not ended)
+    const [ex, ez] = line[far], [ix, iz] = line[far ? far - 24 : 24];
+    for (let k = 0; k < 15; k++) {
+      const on = k / 14 * 1.35 - 0.15, side = k % 2 ? 1 : -1, wide = 3.6 + rng() * 2.6, dx = ix - ex, dz = iz - ez, long = Math.hypot(dx, dz), x = ex + dx * on - dz / long * side * wide, z = ez + dz * on + dx / long * side * wide;
+      if (inRiver(x, z, 0.3)) continue;
+      if (k % 3 === 2) broadleaf(by(x, z), rng, x, lies(x, z), z, 5 + rng() * 2.5, 0x55702f);
+      else { const high = 6 + rng() * 4; by(x, z).put(fir(k % 4), firTone(0.8 + rng() * 0.35, high), x, lies(x, z) - 0.2, z, rng() * 6, 0, 0, [high * 1.05, high, high * 1.05]); }
+    }
+  }
+}
+
 export function buildLand(scene: Node, H: HouseMats): void {
   ranges(scene);
   // (in eighths of the round, so that only what's faced is drawn)
@@ -124,6 +147,7 @@ export function buildLand(scene: Node, H: HouseMats): void {
     for (let k = 0; k < 6; k++) { const [x, z] = side(-10 + rng() * 21, 3 + rng() * 5.5); grazer(by(cx, cz), rng, x, lies(x, z), z, rng() * 6, a > 2.3); }
   }
   for (let k = 0; k < 90; k++) { const a = rng() * TAU, r = 70 + rng() * 26, x = Math.sin(a) * r, z = Math.cos(a) * r; if (!inView(x, z, 0.45) && !inRiver(x, z, 2)) tuft(by(x, z), rng, x, 0, z, 5, 1.3, 0.8, 0x6d7f3a, 0.09); }
+  alongRiver(rng, by, lies);
   for (const pile of piles) {
     const node = new Node();
     node.name = 'far country';

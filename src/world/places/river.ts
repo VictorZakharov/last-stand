@@ -13,6 +13,7 @@ import type { Obstacle } from '../../types';
 import { valueNoise3 } from '../../core/patterns';
 import { pbrMaterialMaps, rock } from '../../core/textures';
 import { mulberry } from '../../util';
+import type { Spot } from '../../data/village';
 import { rod } from '../cartKit';
 import { skyOnWater } from '../fountain';
 import { Blocks, tinted, type HouseMats } from '../houseKit';
@@ -23,7 +24,7 @@ import { GREYS, weatheredStone } from '../stoneProps';
 import { riverLife, type River } from '../riverLife';
 import { gatesDown, stock } from '../river/fish';
 import { stirWater, stirred } from '../river/water';
-import { BRIDGE, FOOTBRIDGE, RIVER, WATER_GATES, bridgeAt, deckRise, filled, landHeight, riverBend, riverLine } from '../villageLand';
+import { BRIDGE, FOOTBRIDGE, RIVER, WATER_GATES, bridgeAt, deckRise, filled, landHeight, riverBend, riverComes, riverGoes, riverLine } from '../villageLand';
 
 /** how the lamps are seen in it: broader and fainter than on the fountain's still basin, on whose terms each crease of
  *  running water held a white scrap of one */
@@ -37,19 +38,19 @@ const GREAT: readonly [number, number, number][] = [
   [0.14, 0.7, 0.42], [0.27, -0.75, 0.5], [0.31, 0.95, 0.3], [0.41, 0.65, 0.36], [0.565, -0.8, 0.52], [0.585, -0.25, 0.27], [0.78, 0.8, 0.45], [0.88, -0.6, 0.38],
 ];
 
-/** The way the river runs at point `k` of its line. */
-function runAt(k: number): Vec2 {
-  const [ax, az] = riverLine[Math.max(0, k - 1)], [bx, bz] = riverLine[Math.min(riverLine.length - 1, k + 1)];
+/** The way the river runs at point `k` of its line, the village's own or one past it. */
+function runAt(k: number, line = riverLine): Vec2 {
+  const [ax, az] = line[Math.max(0, k - 1)], [bx, bz] = line[Math.min(line.length - 1, k + 1)];
   return new Vec2(bx - ax, bz - az).normalize();
 }
-const acrossAt = (k: number, off: number): { x: number; z: number } => {
-  const [x, z] = riverLine[Math.min(riverLine.length - 1, Math.max(0, k))], way = runAt(k);
+const acrossAt = (k: number, off: number, line = riverLine): { x: number; z: number } => {
+  const [x, z] = line[Math.min(line.length - 1, Math.max(0, k))], way = runAt(k, line);
   return { x: x - way.y * off, z: z + way.x * off };
 };
 /** How far out from its middle its water reaches at point `k`, on the side `side` (-1 or 1). */
-function edgeAt(k: number, side: number): number {
+function edgeAt(k: number, side: number, line = riverLine): number {
   for (let off = 0; off < REACH; off += 0.05) {
-    const { x, z } = acrossAt(k, off * side);
+    const { x, z } = acrossAt(k, off * side, line);
     if (landHeight(x, z) > RIVER.water) return off;
   }
   return REACH;
@@ -58,16 +59,20 @@ function edgeAt(k: number, side: number): number {
 const clearOfBridges = (x: number, z: number, pad: number): boolean => filled(x, z) <= 0.01
   && WATER_GATES.every((gate) => Math.hypot(x - gate.x, z - gate.z) > 1.7 + pad)
   && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > BRIDGE.wide + 1 + pad && Math.hypot(x - FOOTBRIDGE.x, z - FOOTBRIDGE.z) > 2.1 + pad;
-const RUN: River = { points: riverLine.length, at: acrossAt, way: runAt, edge: edgeAt, clear: clearOfBridges };
+const RUN: River = { points: riverLine.length, at: (k, off) => acrossAt(k, off), way: (k) => runAt(k), edge: (k, side) => edgeAt(k, side), clear: clearOfBridges };
 
-/** The water: a strip down the river from bank to bank, its uv how far down it and how far across it (m), its colour the
- *  way it runs and how far off the nearer bank is (m / 4). */
-function water(stones: readonly Breaks[]): Mesh {
+const longOf = (line: readonly Spot[]): number => line.reduce((sum, [x, z], k) => (k ? sum + Math.hypot(x - line[k - 1][0], z - line[k - 1][1]) : 0), 0);
+
+/** The water down `line`: a strip from bank to bank, its uv how far down it from `down` and how far across it (m), its colour
+ *  the way it runs and how far off the nearer bank is (m / 4). */
+function strip(line: readonly Spot[], down: number): Geometry {
   const at: number[] = [], uv: number[] = [], normal: number[] = [], colour: number[] = [], index: number[] = [];
-  let down = 0;
-  riverLine.forEach(([x, z], k) => {
-    const way = runAt(k), left = edgeAt(k, -1), right = edgeAt(k, 1), middle = (right - left) / 2;
-    if (k) down += Math.hypot(x - riverLine[k - 1][0], z - riverLine[k - 1][1]);
+  line.forEach(([x, z], k) => {
+    // (at a line's end the way it runs is the village's own there, or a seam shows)
+    const joins = line === riverComes && k === line.length - 1 ? 0 : line === riverGoes && !k ? riverLine.length - 1 : null;
+    const [j, of] = joins === null ? [k, line] as const : [joins, riverLine] as const;
+    const way = runAt(j, of), left = edgeAt(j, -1, of), right = edgeAt(j, 1, of), middle = (right - left) / 2;
+    if (k) down += Math.hypot(x - line[k - 1][0], z - line[k - 1][1]);
     for (const [off, near] of [[-left - UNDER, 0], [-left, 0], [middle, (left + right) / 2], [right, 0], [right + UNDER, 0]]) {
       at.push(x - way.y * off, RIVER.water, z + way.x * off);
       uv.push(down, off);
@@ -84,14 +89,23 @@ function water(stones: readonly Breaks[]): Mesh {
   g.setAttribute('uv', floats(uv, 2));
   g.setAttribute('color', floats(colour, 3));
   g.setIndex(index);
+  return g;
+}
+
+/** The river's water: the village's, and what comes down to it and goes on from it past the palisade, each drawn where
+ *  it's in view, all in one skin and running as one. */
+function water(stones: readonly Breaks[]): Mesh[] {
   const m = new LitMaterial({ color: 0x24473f, roughness: 0.1, metalness: 0.1, transparent: true, depthWrite: false, vertexColors: true });
   rustLook(m, riverLook(skyOnWater(), RIVER_LIT, stones, gatesDown(), stirred));
   m.userData.litMost = RIVER_LIT.most;
-  const mesh = new Mesh(g, seeThrough(m, 'prop'));
-  mesh.name = 'river water';
-  mesh.receiveShadow = true;
-  mesh.userData.noMerge = mesh.userData.noBake = true;
-  return mesh;
+  const skin = seeThrough(m, 'prop');
+  return ([[riverLine, 0], [riverComes, -longOf(riverComes)], [riverGoes, longOf(riverLine)]] as const).map(([line, down]) => {
+    const mesh = new Mesh(strip(line, down), skin);
+    mesh.name = line === riverLine ? 'river water' : 'river water past the wall';
+    mesh.receiveShadow = true;
+    mesh.userData.noMerge = mesh.userData.noBake = true;
+    return mesh;
+  });
 }
 
 /** The stones: great ones it breaks round, rounded ones along its banks and thick on its bars, pebbles between them. */
@@ -300,7 +314,7 @@ export function build(kit: PlaceKit): void {
   all.userData.mergeCell = 24;
   scene.add(all);
   const breaks = stones(scene, obstacles);
-  scene.add(water(breaks));
+  scene.add(...water(breaks));
   riverLife(scene, RUN, M.house.dressed);
   const swim = stock(scene, RUN, breaks);
   updaters.push((dt) => { swim(dt); stirWater(dt); });

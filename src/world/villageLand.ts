@@ -20,6 +20,11 @@ export const RIVER = {
   ] as readonly Spot[],
   half: 1.2, bank: { cut: 0.75, straight: 1.2, bar: 1.9 }, bed: -0.56, water: -0.18, rises: 3,
 };
+/** The river on past either end of that line, out where nobody walks: down from the hills to the north fence, and away
+ *  from the south one round a bend behind the wood and under the hills (from Kenneth, through its arch: "river should
+ *  still continue beyond"). Each from its far end the way it runs. */
+const COMES: readonly Spot[] = [[-36, -99], [-31, -86], [-30.5, -75], [-35, -64], [-38.6, -54], [-38, -46], [-36.5, -38]];
+const GOES: readonly Spot[] = [[-27, 38], [-30, 46], [-33.5, 55], [-38.2, 64], [-39.6, 74], [-36.4, 85], [-34, 99]];
 /** Where the river comes in under the palisade and where it goes out (world/places/waterGates.ts): the middle of each
  *  gate and the way the palisade runs there; a gate's half length and how high its wall stands, the logs on it (m). */
 export const WATER_GATES: readonly { x: number; z: number; way: Spot }[] = [
@@ -41,10 +46,10 @@ export function onWaterGate(x: number, z: number): number | null {
 }
 /** how far from its middle the river's banks reach (m) */
 export const RIVER_REACH = RIVER.half + RIVER.bank.bar;
-/** how far the land that isn't level may reach from the village's middle (m) */
-const HALF = 58;
+/** how far the land that isn't level may reach from the village's middle, across and up and down the river (m) */
+const HALF = 58, LONG = 100;
 const CELL = 0.25;
-const SIDE = Math.round(HALF * 2 / CELL) + 1;
+const SIDE = Math.round(HALF * 2 / CELL) + 1, ROWS = Math.round(LONG * 2 / CELL) + 1;
 
 /** A winding line through `points`, as points every `step` m along it. */
 export function windingLine(points: readonly Spot[], step = 0.4): Spot[] {
@@ -55,10 +60,16 @@ export function windingLine(points: readonly Spot[], step = 0.4): Spot[] {
 
 /** the river's line, every 0.4 m */
 export const riverLine: readonly Spot[] = windingLine(RIVER.points);
+/** its lines past either end of that, meeting it: down to its beginning, and on from its end */
+export const riverComes: readonly Spot[] = (() => { const line = windingLine(COMES), join = nearestOn(line, riverLine[0]); return [...line.slice(0, join), riverLine[0]]; })();
+export const riverGoes: readonly Spot[] = (() => { const line = windingLine(GOES), last = riverLine[riverLine.length - 1]; return [last, ...line.slice(nearestOn(line, last) + 1)]; })();
+function nearestOn(line: readonly Spot[], [x, z]: Spot): number {
+  return line.reduce((best, [ax, az], k) => (Math.hypot(ax - x, az - z) < Math.hypot(line[best][0] - x, line[best][1] - z) ? k : best), 0);
+}
 
 /** How the river bends at point `k` of its line: -1 to 1, its inside on the side (-dz, dx) of its way (dx, dz) where over 0. */
-export function riverBend(k: number): number {
-  const at = (i: number): Spot => riverLine[Math.min(riverLine.length - 1, Math.max(0, i))];
+export function riverBend(k: number, line = riverLine): number {
+  const at = (i: number): Spot => line[Math.min(line.length - 1, Math.max(0, i))];
   const [ax, az] = at(k - 7), [x, z] = at(k), [bx, bz] = at(k + 7);
   const turn = Math.atan2((x - ax) * (bz - z) - (z - az) * (bx - x), (x - ax) * (bx - x) + (z - az) * (bz - z));
   return Math.min(1, Math.max(-1, turn / 0.42));
@@ -91,13 +102,13 @@ function hillAt(x: number, z: number): number {
 /** How far the nearest of the river's line is, and how far the bank on that side slopes, over the grid (`RIVER_REACH` m and a little
  *  either side of it; Infinity past that). */
 function riverFrom(): { from: Float32Array; slope: Float32Array } {
-  const from = new Float32Array(SIDE * SIDE).fill(Infinity), slope = new Float32Array(SIDE * SIDE), reach = RIVER_REACH + 1.2, last = riverLine.length - 1;
-  riverLine.forEach(([x, z], k) => {
+  const from = new Float32Array(SIDE * ROWS).fill(Infinity), slope = new Float32Array(SIDE * ROWS), reach = RIVER_REACH + 1.2;
+  for (const line of [riverLine, riverComes, riverGoes]) line.forEach(([x, z], k) => {
     const i0 = Math.max(0, Math.floor((x - reach + HALF) / CELL)), i1 = Math.min(SIDE - 1, Math.ceil((x + reach + HALF) / CELL));
-    const j0 = Math.max(0, Math.floor((z - reach + HALF) / CELL)), j1 = Math.min(SIDE - 1, Math.ceil((z + reach + HALF) / CELL));
-    const [bx, bz] = riverLine[Math.min(last, k + 1)], dx = bx - x, dz = bz - z, long2 = dx * dx + dz * dz || 1, bend = riverBend(k);
+    const j0 = Math.max(0, Math.floor((z - reach + LONG) / CELL)), j1 = Math.min(ROWS - 1, Math.ceil((z + reach + LONG) / CELL));
+    const [bx, bz] = line[Math.min(line.length - 1, k + 1)], dx = bx - x, dz = bz - z, long2 = dx * dx + dz * dz || 1, bend = riverBend(k, line);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const px = i * CELL - HALF - x, pz = j * CELL - HALF - z, t = Math.min(1, Math.max(0, (px * dx + pz * dz) / long2));
+      const px = i * CELL - HALF - x, pz = j * CELL - LONG - z, t = Math.min(1, Math.max(0, (px * dx + pz * dz) / long2));
       const off = Math.hypot(px - dx * t, pz - dz * t), at = j * SIDE + i;
       if (off >= from[at]) continue;
       from[at] = off;
@@ -107,9 +118,9 @@ function riverFrom(): { from: Float32Array; slope: Float32Array } {
   return { from, slope };
 }
 
-/** how much of the river's depth is left near its ends, at (x, z) */
+/** how much of the river's depth is left near its far ends, at (x, z) */
 function runs(x: number, z: number): number {
-  const [ax, az] = riverLine[0], [bx, bz] = riverLine[riverLine.length - 1];
+  const [ax, az] = riverComes[0], [bx, bz] = riverGoes[riverGoes.length - 1];
   return smooth(Math.min(Math.hypot(x - ax, z - az), Math.hypot(x - bx, z - bz)) / RIVER.rises - 0.2);
 }
 
@@ -148,9 +159,9 @@ export function filled(x: number, z: number): number {
 
 const { from: river, slope: banks } = riverFrom();
 const heights = (() => {
-  const grid = new Float32Array(SIDE * SIDE);
-  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
-    const x = i * CELL - HALF, z = j * CELL - HALF, hill = hillAt(x, z), off = river[j * SIDE + i];
+  const grid = new Float32Array(SIDE * ROWS);
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < SIDE; i++) {
+    const x = i * CELL - HALF, z = j * CELL - LONG, hill = Math.abs(z) < HALF ? hillAt(x, z) : 0, off = river[j * SIDE + i];
     // (each bank its own steepness, wandering a little)
     const wander = off < Infinity ? 0.18 * Math.sin(x * 1.7 + z * 0.9) : 0;
     const cut = off < Infinity ? (1 - smooth((off - RIVER.half - wander) / banks[j * SIDE + i])) * runs(x, z) * (1 - filled(x, z)) : 0;
@@ -161,8 +172,8 @@ const heights = (() => {
 
 /** `grid` read at (x, z), between its points; `past` over its edge. */
 function read(grid: Float32Array, x: number, z: number, past: number): number {
-  const u = (x + HALF) / CELL, v = (z + HALF) / CELL, i = Math.floor(u), j = Math.floor(v);
-  if (i < 0 || j < 0 || i >= SIDE - 1 || j >= SIDE - 1) return past;
+  const u = (x + HALF) / CELL, v = (z + LONG) / CELL, i = Math.floor(u), j = Math.floor(v);
+  if (i < 0 || j < 0 || i >= SIDE - 1 || j >= ROWS - 1) return past;
   const at = j * SIDE + i, a = u - i, b = v - j;
   return (grid[at] * (1 - a) + grid[at + 1] * a) * (1 - b) + (grid[at + SIDE] * (1 - a) + grid[at + SIDE + 1] * a) * b;
 }
@@ -180,10 +191,10 @@ export function landNormal(x: number, z: number, into: Vec3): Vec3 {
 export function inRiver(x: number, z: number, pad = 0): boolean {
   const reach = RIVER_REACH + pad;
   if (pad <= 1) {
-    const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL);
-    return i >= 0 && j >= 0 && i < SIDE && j < SIDE && river[j * SIDE + i] < reach;
+    const i = Math.round((x + HALF) / CELL), j = Math.round((z + LONG) / CELL);
+    return i >= 0 && j >= 0 && i < SIDE && j < ROWS && river[j * SIDE + i] < reach;
   }
-  return riverLine.some(([rx, rz]) => Math.hypot(rx - x, rz - z) < reach);
+  return [riverLine, riverComes, riverGoes].some((line) => line.some(([rx, rz]) => Math.hypot(rx - x, rz - z) < reach));
 }
 
 // --- what crosses the river -----------------------------------------------------------------------------------------
