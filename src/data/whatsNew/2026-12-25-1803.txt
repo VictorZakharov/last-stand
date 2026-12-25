@@ -1,0 +1,1 @@
+Pinging a foe in co-op no longer breaks the game
