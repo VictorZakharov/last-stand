@@ -26,7 +26,8 @@ export function boardObject(room: keyof typeof TABLES): Omit<VillageObject, 'roo
 export const villagerFor = (speaker: string) =>
   (Object.keys(PLAYERS) as Villager[]).find((id) => PLAYERS[id].speaker === speaker);
 
-// Shared by the three rooms so their work stops for the entire visit, including the walk.
-let away: Villager | null = null;
-export function setAway(id: Villager | null): void { away = id; }
-export const offDuty = (id: Villager): boolean => away === id;
+// Shared by the three rooms so their work stops for the entire visit, including the walk: a visit to this game's
+// hero, or to a partner's (net/chessVisitors.ts).
+const away = new Set<Villager>();
+export function setAway(id: Villager, gone: boolean): void { if (gone) away.add(id); else away.delete(id); }
+export const offDuty = (id: Villager): boolean => away.has(id);

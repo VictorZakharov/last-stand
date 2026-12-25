@@ -12,7 +12,8 @@ function ease(t: number) {
   return u * u * (3 - 2 * u);
 }
 
-export function releaseLights(owner: Node, object: VillageObject) {
+/** The lights let out (`since` s ago, to be called in at `until`: one who came in later). */
+export function releaseLights(owner: Node, object: VillageObject, since = 0, until = 9) {
   const original = object.verb;
   object.verb = 'Recall fireflies';
   const hinge = owner.getObjectByName('Lantern hinge')!;
@@ -23,22 +24,26 @@ export function releaseLights(owner: Node, object: VillageObject) {
   const start = owner.position.clone(), yaw = owner.rotation.y, bounds = sceneBounds('home');
   const from = owner.getWorldPosition(new Vec3()), point = new Vec3(), outside = new Vec3();
   const exit = owner.localToWorld(new Vec3(0, 1.48, .13));
-  let time = 0, end = 9;
+  let time = since, end = until;
   let gathering = false;
   let wings = fireflies.open(), closing: (() => void) | undefined;
   function recall() { end = Math.min(end, Math.max(3.6, time)); }
-  function step(dt: number, inside: boolean) {
-    time += dt;
+  /** All of them back in the lantern at once (`cut`: before they were gathered). */
+  function stop(cut = true) {
+    wings?.();
+    wings = undefined;
+    if (cut) closing?.();
+    for (const { node, rest } of flies) {
+      node.position.copy(rest);
+      node.scale.setScalar(1);
+    }
+    hinge.rotation.x = 0;
+    object.verb = original;
+  }
+  function step(inside: boolean) {
     const cancelled = !inside || owner.userData.stored || !owner.position.equals(start) || yaw !== owner.rotation.y;
     if (cancelled || time >= end + 3.5) {
-      wings?.();
-      if (cancelled) closing?.();
-      for (const { node, rest } of flies) {
-        node.position.copy(rest);
-        node.scale.setScalar(1);
-      }
-      hinge.rotation.x = 0;
-      object.verb = original;
+      stop(cancelled);
       return true;
     }
     if (!gathering && time >= end) {
@@ -68,5 +73,5 @@ export function releaseLights(owner: Node, object: VillageObject) {
     }
     return false;
   }
-  return { step, recall };
+  return { step, stop, recall, live(dt: number) { time += dt; }, get at() { return [time, end] as const; } };
 }

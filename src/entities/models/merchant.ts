@@ -62,7 +62,7 @@ export interface Odo {
   /** his root: the shop's group is its parent, his place and facing his day's */
   root: Node;
   /** Place him at work before the first frame inside, including on a quick re-entry. */
-  openShop(): void;
+  openShop(lived?: (dt: number) => void): void;
   /** his day stepped and his pose for the frame; `far` (the camera past `ODO_FAR`) poses him every other frame */
   update(dt: number, scene: OdoScene, far?: boolean): void;
   /** his day (the lab reads and steers it) */
@@ -714,10 +714,10 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     owed = 0;
   }
 
-  function openShop(): void {
+  function openShop(lived?: (dt: number) => void): void {
     frame = owed = 0;
     for (const jar of shop.stock.jars) jar.grip.pos.copy(jarGrip);
-    life.arrive();
+    life.arrive(lived);
     pose(0);
     posed = true;
   }

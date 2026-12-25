@@ -1,7 +1,7 @@
 // What the library does as it runs, set up as its room is finished on the page (`finishSteps` in world/roomFinish.ts):
-// dust drifting in the light by the front windows; Brother Hollis seated at his desk and on his rounds, the books he
-// takes, the dust he wipes, his gifts and the vault his medallion comes out of; the study a hero reads a foe in; the
-// chart of the Known Lands and the bestiary plate written; from the room as its builder left it
+// dust drifting in the light by the front windows; Brother Hollis seated at his desk and on his rounds, one with every
+// partner's (net/placeLife.ts), the books he takes, the dust he wipes, his gifts and the vault his medallion comes out
+// of; the study a hero reads a foe in; the chart of the Known Lands and the bestiary plate written; from the room as its builder left it
 // (world/houses/library.ts, which may not load them: he talks, is heard, and his rounds walk the heroes' world).
 import { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import { HOUSE_OBJECTS, HOUSES } from '../../data/houses';
@@ -12,10 +12,12 @@ import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
 import { offDuty } from '../../chess/villagers';
+import { placeLife } from '../../net/placeLife';
 import type { Built, Room } from '../rooms';
 import { libraryHearths, OPEN_HELD, scholarTalk, type LibraryBuilt } from '../houses/library';
 import { buildVault } from '../hollisVault';
-import { scholarRounds, type Rounds, type RoundsRoom } from '../scholarRounds';
+import { heroesHere, nearestHero, placeOfHero, Talks } from '../heroesHere';
+import { scholarRounds, type HollisWhole, type Rounds, type RoundsRoom } from '../scholarRounds';
 import { liveStudy, study, studyHidden } from '../studyBooks';
 import { liveKnownLands } from '../knownLandsLive';
 import { letChartGo } from '../knownLands';
@@ -60,6 +62,11 @@ function puffIn(g: Node): (at: Vec3) => void {
   };
 }
 
+/** Whom he heeds, as the game that leads the library has it (net/placeLife.ts): the hero he glances at and the one who
+ *  talks to him, by their games' ids, how many lines he's said to him, whether he holds the circlet out, and whether he's away at a game of chess. */
+interface Heeds { eye: string; talk: string; lines: number; offer: boolean; away: boolean }
+const HEEDS_NO_ONE: Heeds = { eye: '', talk: '', lines: 0, offer: false, away: false };
+
 /** The library set to work as built. */
 export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinish').RoomLife> {
   const { b, life: built } = made;
@@ -76,27 +83,69 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   let scholar: Scholar | undefined, rounds: Rounds | undefined, roundsRoom: RoundsRoom | undefined;
   const vault = buildVault(desk, built.book, giftMedallion, [gift, held, openHeld, cloth], built.ledger);
   hollisVault = vault;
-  const hero = new Vec3();
-  const hollis = (dt: number): void => {
+  const hero = new Vec3(), hollisAt = new Vec3();
+  const talks = new Talks('hollis');
+  let heeds = HEEDS_NO_ONE;
+  /** Whom he heeds now, read off the heroes here (the lead's to say), told as it changes. */
+  function heedNow(): void {
+    const heroes = heroesHere(), talk = talks.now(heeds.talk);
+    const [lines, offer] = talks.wordOf<string>(talk)?.split(' ') ?? [];
+    const now: Heeds = {
+      eye: nearestHero(heroes, scholar!.root.getWorldPosition(hollisAt), heeds.eye)?.id ?? '', talk,
+      lines: lines ? +lines : heeds.lines, offer: !!talk && offer === 'offer', away: offDuty('hollis'),
+    };
+    if ((Object.keys(now) as (keyof Heeds)[]).some((k) => now[k] !== heeds[k])) placeLife.cue('hollis', { heeds: heeds = now });
+  }
+  /** Brother Hollis one who lives here, the same on every game of a party (net/placeLife.ts). */
+  function live(his: Rounds): void {
+    placeLife.lives('library', 'hollis', {
+      arrive() { heeds = HEEDS_NO_ONE; talks.clear(); },
+      whole: () => [his.whole(), heeds],
+      take(from) {
+        const [day, seen] = from as [HollisWhole, Heeds];
+        heeds = { ...seen };
+        his.take(day);
+      },
+      settle: () => his.settle(),
+      agrees(a, b) {
+        const [mine] = a as [HollisWhole], [theirs] = b as [HollisWhole];
+        return mine.seed === theirs.seed && mine.n === theirs.n && mine.does === theirs.does
+          && JSON.stringify(mine.books) === JSON.stringify(theirs.books);
+      },
+      cue(what) {
+        const { heeds: seen } = what as { heeds?: Heeds };
+        if (seen) heeds = seen; else his.cue(what);
+      },
+      said: (who, what) => talks.said(who, what),
+      live(dt) { if (!heeds.away && (placeLife.catchingUp || (!offDuty('hollis') && !busyWithOne()))) his.live(dt, !!heeds.talk); },
+    });
+  }
+  /** a scene of this game's hero's own with him, played on this game alone (his medallion, the hearth's key) */
+  const busyWithOne = () => !!vault.play || scholarTalk.atFire;
+  const hollis = (frameDt: number): void => {
+    const { talking } = scholarTalk;
+    talks.keep(talking, `${scholarTalk.lines}${scholarTalk.offer ? ' offer' : ''}`);
+    if (scholar && placeLife.leads && !busyWithOne()) heedNow();
     // (his circlet shown by his rounds alone: shown for a warm-up's draw before he's seated, hidden again here)
-    if (!scholar || !rounds || !roundsRoom || offDuty('hollis')) {
+    if (!scholar || !rounds || !roundsRoom || heeds.away || offDuty('hollis')) {
       gift.visible = giftMedallion.visible = false;
       return;
     }
-    if (vault.play) { vault.play(dt, scholarTalk.lines); return; }
+    placeLife.aside(busyWithOne());
+    if (vault.play) { vault.play(frameDt, scholarTalk.lines); return; }
     giftMedallion.visible = false;
-    const me = G.player;
     // The key scene poses Hollis itself while he stands by the hearth.
     if (scholarTalk.atFire) {
       gift.visible = giftMedallion.visible = held.visible = openHeld.visible = cloth.visible = false;
       return;
     }
-    // (talked to, he looks into the talk's camera: his glance adds a hero's eyes to where he stands)
-    const eye = scholarTalk.talking ? G.talkEye : null;
+    // (talked to by this game's hero, he looks into the talk's camera: his glance adds a hero's eyes to where he stands)
+    const eye = talking ? G.talkEye : null, heroes = heroesHere();
+    const seen = placeOfHero(heroes, heeds.talk || heeds.eye) ?? G.player?.pos;
     if (eye) hero.copy(eye).setY(eye.y - 1.55);
-    else if (me) hero.copy(me.pos);
-    rounds.update(dt, me ? hero : null, scholarTalk.talking, scholarTalk.lines, scholarTalk.offer,
-      addressing('scholar'));
+    else if (seen) hero.copy(seen);
+    rounds.update(placeLife.livedBy('hollis'), seen ? hero : null, !!heeds.talk, talking ? scholarTalk.lines : heeds.lines,
+      talking ? scholarTalk.offer : heeds.offer, addressing('scholar'));
   };
   // (where the builder's own stood among the room's: the dust, then Hollis)
   b.updaters.splice(built.updatersAt, 0, driftingDust(hx, hz), hollis);
@@ -126,6 +175,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       };
       roundsRoom = room;
       rounds = scholarRounds(scholar, room);
+      live(rounds);
       // (posed once now: its first frame drawn, a warm-up's, is as he reads)
       scholar.update(0, null, false);
     },

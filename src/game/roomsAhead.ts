@@ -11,6 +11,7 @@ import { G } from '../state';
 import { houseDoor, HOUSES, ROOM_IDS, roomsOfScene, sameScene, sceneOf, type RoomId } from '../data/houses';
 import { BackSide, LitMaterial, Mesh, plane, type Node } from '../engine/api/index.ts';
 import { AHEAD } from '../engine/pipelinesAside';
+import { placeLife } from '../net/placeLife';
 import { partnersInHouses } from '../net/session';
 import { lettered } from '../core/lettered';
 import { perfClock } from '../core/perfClock';
@@ -276,6 +277,8 @@ export function roomWhileGoing(into: RoomId | null): void {
 
 /** A frame of a hold on the door into `into`: its house's scene's next pieces built, or its meshes handed over. */
 export function roomWhileHeld(into: RoomId): void {
+  // (how things stand in there asked of a partner inside: his Odo is seen at once where he is)
+  placeLife.askAhead(sceneOf(into));
   if (!ROOMS_AHEAD.on || ready.has(sceneOf(into))) return;
   const did = stepRoom(into, WHILE_HELD);
   HELD_FRAMES.push({ into, ...did });

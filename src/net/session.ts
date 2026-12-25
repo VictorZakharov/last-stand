@@ -8,7 +8,7 @@
 import { awayToSay, heardFrom } from './afk';
 import { bankReceipt, cloudCredit, cloudTouched } from '../loot/cloud';
 import { readingHeard, readingSaid } from './reading';
-import { ROOM_IDS, type RoomId } from '../data/houses';
+import { ROOM_IDS, sceneOf, type RoomId } from '../data/houses';
 import { G } from '../state';
 import { COOP } from '../data/balance';
 import { CLASSES } from '../data/classes/index';
@@ -71,6 +71,7 @@ import { isWarm, want, warmed } from '../game/warm';
 
 import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
+import { placeLife, type LifeMessage } from './placeLife';
 import { setTavernLink } from './tavernLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
 import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, resumePossessions, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
@@ -164,6 +165,8 @@ interface Peer {
   /** whether its reports have placed its hero yet: made, he stands on the party's spawn by the fountain until his
    *  timeline reaches his first report, and showed there a moment (from play, "heroes on the fountain briefly") */
   placed: boolean;
+  /** the moment of its clock it's shown at now (ms: `playSession`), NaN before its reports have come */
+  shownAt: number;
 }
 
 /** What the rest of the game does when the session changes (set by main). */
@@ -1591,7 +1594,7 @@ export function playSession(dt: number): void {
   for (const peer of session.peers.values()) {
     const p = peer.player;
     if (!alongside(peer.id) || !p || !peer.clock.started) continue;
-    const at = peer.clock.advance(stepNow());
+    const at = peer.shownAt = peer.clock.advance(stepNow());
     if (peer.id === simulator() && !fight.server) playWorld(at, dt);
     if (peer.track.at(at, _pose)) {
       playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!);
@@ -1628,7 +1631,7 @@ function addPeer(id: string, slot: number, look: Look, tag: string, colour: Hero
   const spacing = 1000 / COOP.sendRate;
   const peer: Peer = {
     id, slot, tag, colour, player: null, look, inRun: !!occupied(id), room: 0, readying: false, readyShare: 0, clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(), actions: new Playout(),
-    numbers: freshNumbers(), rtt: null, pings: [], placed: false,
+    numbers: freshNumbers(), rtt: null, pings: [], placed: false, shownAt: NaN,
   };
   session.peers.set(id, peer);
   makePlayer(peer);
@@ -1961,6 +1964,17 @@ export function partnersInTavern(): { id: string; player: Player }[] {
 export const partnerPlayer = (id: string): Player | null => session.peers.get(id)?.player ?? null;
 // (the keeper's way to the party: net/tavernLink.ts)
 setTavernLink({ send: sendTavern, self: selfId, host: hostOf, inTavern: partnersInTavern, partner: partnerPlayer });
+// (and the village's life's: net/placeLife.ts)
+placeLife.setLink({
+  self: () => ({ id: selfId(), slot: villageSlot() }),
+  here: () => (G.mode === 'run' ? [] : [...session.peers.values()].filter((peer) => peer.player && !peer.player.away)),
+  inside: (place) => [...session.peers.values()]
+    .filter((peer) => !peer.inRun && !occupied(peer.id) && peer.room && !inOwnHouse(peer.room) && sceneOf(ROOM_IDS[peer.room - 1]) === place)
+    .map((peer) => peer.id),
+  now: stepNow,
+  send: (m, to) => send('ctl', m, to),
+});
+onMessages(['life'], (m, from) => { if (session.peers.has(from)) placeLife.heard(m as LifeMessage, from); });
 setVersusNet({
   key: () => active?.key ?? '',
   self: selfId,

@@ -125,6 +125,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   (`perf/jsBench.ts`), each in a task of its own, as the room is joined and every minute after out of a fight (a phone
   grown hot slows), said again on every `hi` (a restarted relay forgot it). A phone is judged by it as a computer is,
   never assumed too slow. `MACHINE.sayInstead` is a harness's (`lab hostleaves`).
+- `placeLife.ts`, `chessVisitors.ts`: whoever lives in the village (a villager, an animal) is the same on every screen of the party. Read [`docs/agents/place-life.md`](../../docs/agents/place-life.md) before adding or changing one.
 - `reading.ts`: a hero reading in the library says his table and beat in his state (`StateMsg.rd`, the protocol's part `reading-1`), and each partner's game poses its copy reading his own book; nothing of his Insights goes over the link: [`docs/agents/insights.md`](../../docs/agents/insights.md).
 - `relaySocket.ts`: the relay's WebSocket is a worker's (`relaySocket.worker.ts`), which times the ping to the
   server and stamps when each message arrived; the page's own socket only where no worker can be made. On the

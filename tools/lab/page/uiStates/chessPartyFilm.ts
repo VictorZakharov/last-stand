@@ -42,7 +42,7 @@ function sitPartner(side: number, hero: string) {
   placeAt(player, side);
   session.peers.set(id, {
     id, slot: side, tag: player.cls.name, player, look: null, colour: null, inRun: false,
-    room: ROOM_IDS.indexOf('tavern') + 1, readying: false, readyShare: 0, placed: true,
+    room: ROOM_IDS.indexOf('tavern') + 1, readying: false, readyShare: 0, placed: true, shownAt: NaN,
     clock: new Timeline(1000 / COOP.sendRate), track: new Track(), smooth: new Smoother(),
     actions: new Playout(), numbers: freshNumbers(), rtt: null, pings: [],
   });

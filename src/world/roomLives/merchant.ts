@@ -6,12 +6,14 @@ import { Vec3 } from '../../engine/api/index.ts';
 import type { Built, Room } from '../rooms';
 import type { MerchantBuilt } from '../houses/merchant';
 import { G } from '../../state';
-import { on } from '../../events';
 import { odoSteps, odoTrading, ODO_FAR, type Odo } from '../../entities/models/merchant';
 import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
 import { offDuty } from '../../chess/villagers';
+import { placeLife } from '../../net/placeLife';
+import { SERVE, type OdoHeed, type OdoScene, type OdoWhole } from '../../entities/models/odoLife';
+import { heroesHere, nearestHero, Talks, type HeroHere } from '../heroesHere';
 import { liveShopDecor } from '../shopDecor';
 import { curioOnPageSteps, curiosToTell } from '../curiosBuilt';
 import { ON_PAGE } from '../decorPieces';
@@ -28,9 +30,12 @@ export const ahead = (): void => {
   if (stockOnPage().length) void preloadBust();
 };
 
-on('roomShown', (room) => {
-  if (room === 'merchant') G.arena.rooms?.merchant?.odo?.()?.openShop();
-});
+/** What Odo's day goes by, as the game that leads his shop has it (net/placeLife.ts): the heroes in it, the one he has
+ *  his eye on and the one who talks to him, by their games' ids, and whether
+ *  he's away at a game of chess. */
+interface Heeds extends OdoHeed { eye: string; talk: string; away: boolean }
+
+const NO_ONE_IN: Heeds = { in: 0, near: false, far: true, eye: '', talk: '', away: false };
 
 /** Odo set to work in his shop as built. */
 export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(room: Room): FinishSteps<void> } {
@@ -39,20 +44,67 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
   // (Odo, stood once the heroes' heads and hands are made; told who is in his shop, each a customer: the hero, and any
   // partner shown in it)
   let odo: Odo | undefined;
-  const customers: Vec3[] = [];
-  const spots = [new Vec3(), new Vec3(), new Vec3(), new Vec3()];
-  const odoAt = new Vec3(), dust = new Vec3();
-  b.updaters.splice(odoUpdaterAt, 0, (dt) => {
-    if (!odo || offDuty('odo')) return;
-    customers.length = 0;
-    for (const p of new Set([G.player, ...G.players])) {
-      if (!p || (p !== G.player && p.away) || customers.length >= spots.length) continue;
-      // (the one talking to him seen where the talk's camera is, which he looks into)
-      customers.push(g.worldToLocal(spots[customers.length].copy((p === G.player && G.talkEye) || p.pos)));
+  const odoAt = new Vec3(), dust = new Vec3(), front = plan.counter.front;
+  const talks = new Talks('odo');
+  let heeds: Heeds = { ...NO_ONE_IN };
+  /** where a hero stands in the shop (this game's own, as he talks to him, where the talk's camera is, which he looks
+   *  into) */
+  const inShop = (one: HeroHere) => g.worldToLocal(((one.player === G.player && G.talkEye) || one.player.pos).clone());
+  /** what his day goes by now, read off the heroes here (the lead's to say) */
+  function heedNow(heroes: readonly HeroHere[]): Heeds {
+    const off = heroes.map((one) => { const at = inShop(one); return Math.hypot(at.x - front.x, at.z - front.z); });
+    const eye = nearestHero(heroes, odo!.root.getWorldPosition(odoAt), heeds.eye)?.id ?? '';
+    return { in: heroes.length, near: off.some((d) => d < SERVE.near), far: off.every((d) => d > SERVE.far), eye, talk: talks.now(heeds.talk), away: offDuty('odo') };
+  }
+  /** his shop as he sees it, by what the lead says of it */
+  function scene(heroes: readonly HeroHere[]): OdoScene {
+    const at = (id: string) => { const one = heroes.find((hero) => hero.id === id); return one && inShop(one); };
+    const customers = heroes.map(inShop);
+    return {
+      customers, trading: !!heeds.talk, heed: heeds, together: placeLife.shared,
+      watched: at(heeds.eye) ?? customers[0], talker: heeds.talk ? at(heeds.talk) : undefined,
+      listener: addressing('odo') ? customers[0] : undefined,
+    };
+  }
+  const quiet: OdoScene = { customers: [], trading: false };
+  /** Odo one who lives in his shop, the same on every game of a party (net/placeLife.ts). */
+  function live(him: Odo): void {
+    placeLife.lives('merchant', 'odo', {
+      arrive() {
+        heeds = { ...NO_ONE_IN };
+        talks.clear();
+        him.openShop((dt) => placeLife.skip(dt));
+      },
+      whole: () => [him.life.whole(), heeds],
+      take(from) {
+        const [day, seen] = from as [OdoWhole, Heeds];
+        heeds = { ...seen };
+        him.life.goOnFrom(day);
+      },
+      agrees(a, b) {
+        const [mine] = a as [OdoWhole], [theirs] = b as [OdoWhole];
+        return mine.n === theirs.n && mine.seed === theirs.seed && mine.begins === theirs.begins && mine.last === theirs.last
+          && Math.hypot(mine.at[0] - theirs.at[0], mine.at[1] - theirs.at[1]) < 0.15;
+      },
+      cue(seen) { heeds = seen as Heeds; },
+      said: (who, what) => talks.said(who, what),
+      live(dt) { if (!heeds.away && (placeLife.catchingUp || !offDuty('odo'))) him.life.live(dt, G.player ? scene(heroesHere()) : quiet); },
+    });
+    him.life.onBeat = () => placeLife.beat('odo');
+    him.life.onPass = () => placeLife.pass('odo');
+  }
+  b.updaters.splice(odoUpdaterAt, 0, () => {
+    talks.keep(odoTrading());
+    if (!odo) return;
+    const heroes = heroesHere();
+    if (placeLife.leads) {
+      const now = heedNow(heroes);
+      if ((Object.keys(now) as (keyof Heeds)[]).some((k) => now[k] !== heeds[k])) placeLife.cue('odo', heeds = now);
     }
+    if (heeds.away || offDuty('odo')) return;
     const far = !!G.camera && G.camera.position.distanceTo(odo.root.getWorldPosition(odoAt)) > ODO_FAR;
-    const listener = addressing('odo') ? customers[0] : undefined;
-    odo.update(dt, { customers, trading: odoTrading(), listener }, far);
+    const dt = placeLife.livedBy('odo'), sees = scene(heroes), { listener } = sees;
+    odo.update(dt, sees, far);
     // (the dust his duster raises off the shelves)
     const brushed = odo.life.doing.dusting;
     if (brushed && !listener && Math.random() < dt * 9) {
@@ -78,7 +130,7 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
       if (odo) return;
       odo = yield* odoSteps(plan);
       g.add(odo.root);
-      if (G.arena?.room === 'merchant') odo.openShop();
+      live(odo);
     },
     odo: () => odo,
   };
