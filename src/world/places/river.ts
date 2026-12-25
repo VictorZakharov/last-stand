@@ -1,13 +1,14 @@
 // The village's river (from Kenneth: "add river flowing through somewhere"; "river looks too basic", "more rocks, better
 // textures, better ground under river"): its water down the bed the land has for it (`villageLand.ts`), the stones along
-// its banks and bars and standing in it, what grows and swims there (`riverLife.ts`), the arched stone bridge the
+// its banks and bars and standing in it, what grows there (`riverLife.ts`), its fish
+// (`river/fish.ts`) and what stirs its water (`river/water.ts`), the arched stone bridge the
 // Thornwood's road crosses it by and the plank footbridge to the farm. A wade, knee deep: nothing keeps a body out of
 // it but its great stones.
 import { Color, Geometry, InstancedMesh, LitMaterial, Mesh, Node, Outline, Vec2, Vec3, floats } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { seeThrough } from '../../core/seeThrough';
 import { rustLook } from '../../engine/custom';
-import { riverLook, type Breaks, type Leap } from '../../engine/looks/river';
+import { riverLook, type Breaks } from '../../engine/looks/river';
 import type { Obstacle } from '../../types';
 import { valueNoise3 } from '../../core/patterns';
 import { pbrMaterialMaps, rock } from '../../core/textures';
@@ -20,7 +21,9 @@ import { setInstance } from '../props';
 import { boulderGeo } from '../rockGeo';
 import { GREYS, weatheredStone } from '../stoneProps';
 import { riverLife, type River } from '../riverLife';
-import { BRIDGE, FOOTBRIDGE, RIVER, bridgeAt, deckRise, filled, landHeight, riverBend, riverLine } from '../villageLand';
+import { gatesDown, stock } from '../river/fish';
+import { stirWater, stirred } from '../river/water';
+import { BRIDGE, FOOTBRIDGE, RIVER, WATER_GATES, bridgeAt, deckRise, filled, landHeight, riverBend, riverLine } from '../villageLand';
 
 /** how far out from its middle the river's edge is looked for, and how far its water runs in under the bank (m) */
 const REACH = 2.9, UNDER = 0.16;
@@ -48,14 +51,15 @@ function edgeAt(k: number, side: number): number {
   }
   return REACH;
 }
-/** Whether (x, z) is clear of both bridges, `pad` m off them. */
+/** Whether (x, z) is clear of both bridges and of the water gates, `pad` m off them. */
 const clearOfBridges = (x: number, z: number, pad: number): boolean => filled(x, z) <= 0.01
+  && WATER_GATES.every((gate) => Math.hypot(x - gate.x, z - gate.z) > 1.7 + pad)
   && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > BRIDGE.wide + 1 + pad && Math.hypot(x - FOOTBRIDGE.x, z - FOOTBRIDGE.z) > 2.1 + pad;
 const RUN: River = { points: riverLine.length, at: acrossAt, way: runAt, edge: edgeAt, clear: clearOfBridges };
 
 /** The water: a strip down the river from bank to bank, its uv how far down it and how far across it (m), its colour the
  *  way it runs and how far off the nearer bank is (m / 4). */
-function water(stones: readonly Breaks[], leaps: readonly Leap[]): Mesh {
+function water(stones: readonly Breaks[]): Mesh {
   const at: number[] = [], uv: number[] = [], normal: number[] = [], colour: number[] = [], index: number[] = [];
   let down = 0;
   riverLine.forEach(([x, z], k) => {
@@ -78,7 +82,7 @@ function water(stones: readonly Breaks[], leaps: readonly Leap[]): Mesh {
   g.setAttribute('color', floats(colour, 3));
   g.setIndex(index);
   const m = new LitMaterial({ color: 0x24473f, roughness: 0.1, metalness: 0.1, transparent: true, depthWrite: false, vertexColors: true });
-  rustLook(m, riverLook(skyOnWater(), WATER_LIT, stones, leaps));
+  rustLook(m, riverLook(skyOnWater(), WATER_LIT, stones, gatesDown(), stirred));
   m.userData.litMost = WATER_LIT.most;
   const mesh = new Mesh(g, seeThrough(m, 'prop'));
   mesh.name = 'river water';
@@ -287,12 +291,16 @@ function footbridge(parent: Node, H: HouseMats, obstacles: Obstacle[]): void {
 }
 
 export function build(kit: PlaceKit): void {
-  const { M, scene, obstacles } = kit, all = new Node();
+  const { M, scene, obstacles, updaters } = kit, all = new Node();
   all.name = 'river';
   all.userData.mergeApart = true;
   all.userData.mergeCell = 24;
   scene.add(all);
-  scene.add(water(stones(scene, obstacles), riverLife(scene, RUN, M.house.dressed)));
+  const breaks = stones(scene, obstacles);
+  scene.add(water(breaks));
+  riverLife(scene, RUN, M.house.dressed);
+  const swim = stock(scene, RUN, breaks);
+  updaters.push((dt) => { swim(dt); stirWater(dt); });
   stoneBridge(all, M.house, obstacles);
   footbridge(all, M.house, obstacles);
 }

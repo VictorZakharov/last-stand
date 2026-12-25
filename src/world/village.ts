@@ -103,7 +103,7 @@ import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
 import { LAND_CUT, landGround } from './landGround';
-import { RIVER, inRiver, landHeight, riverBend, riverLine, wayHeight, windingLine } from './villageLand';
+import { RIVER, inRiver, landHeight, onWaterGate, riverBend, riverLine, wayHeight, windingLine } from './villageLand';
 import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
@@ -2667,6 +2667,9 @@ const PALISADE_CELL = 8;
  *  dip, a sixth shows in a gap of 6 cm: the rest is in the logs. */
 const PALISADE_BACKING = { under: 0.05, sunk: 0.1, open: 0.06, step: 0.05, dip: 0.5 };
 
+/** What a log of the palisade stands on at (x, z) (m): the ground, or a water gate's wall over the river. */
+const logFoot = (x: number, z: number): number => onWaterGate(x, z) ?? landHeight(x, z);
+
 /** The palisade's backing: a strip from each log's axis to its neighbour's, both ways faced, up to where the gap
  *  between the two opens to `PALISADE_BACKING.open` (the shorter one's top, where it never does), leaning as the two
  *  lean, its top dipping to a point in its middle where it stops short. Round logs side by side leave slits between
@@ -2699,7 +2702,7 @@ function palisadeBacking(spots: [Vec3, number, number, number][], quats: Quat[],
     for (const facing of [1, -1]) {
       const first = positions.length / 3;
       for (const [along, rise] of outline) {
-        corner.set(p.x, landHeight(p.x, p.z), p.z).addScaledVector(across, along).addScaledVector(up, rise);
+        corner.set(p.x, logFoot(p.x, p.z), p.z).addScaledVector(across, along).addScaledVector(up, rise);
         positions.push(corner.x, corner.y, corner.z);
         normals.push(out.x * facing, out.y * facing, out.z * facing);
         uvs.push(along * across.length(), rise);
@@ -2740,7 +2743,8 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
   const feet = palisadeLogFeet();
   const n = feet[0]?.count ?? 0;
   const spots: [Vec3, number, number, number][] = [];
-  for (const { foot, at } of feet) spots.push([foot, PALISADE.low + rng() * (PALISADE.high - PALISADE.low), rng(), at]);
+  // (each log's top where it would be: over the river it's cut short, stood on the water gate's wall)
+  for (const { foot, at } of feet) spots.push([foot, PALISADE.low + rng() * (PALISADE.high - PALISADE.low) - (onWaterGate(foot.x, foot.z) ?? 0), rng(), at]);
   const shaft = shapes.cylinder(PALISADE.radius, PALISADE.radius * 1.08, 1, 7).translate(0, 0.5, 0);
   const tip = shapes.cone(PALISADE.radius, 0.55, 7).translate(0, 0.275, 0);
   const logs = new InstancedMesh(shaft, M.palisadeLogs, spots.length);
@@ -2752,7 +2756,7 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
     e.set((k - 0.5) * 0.04, k * TAU, (k - 0.5) * 0.05);
     const q = new Quat().setFromEuler(e);
     quats.push(q);
-    const y = landHeight(p.x, p.z);
+    const y = logFoot(p.x, p.z);
     m.compose(at.set(p.x, y, p.z), q, s.set(1, h, 1));
     logs.setMatrixAt(i, m);
     m.compose(at.set(p.x, y + h, p.z), q, s.set(1, 1, 1));
