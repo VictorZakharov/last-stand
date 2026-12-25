@@ -82,7 +82,7 @@ function seatingOf(id: RoomId): Seating | null {
   if (had) return had;
   const room = G.arena.rooms[id];
   if (!room?.seatFolk) return null;
-  const seating: Seating = { steps: room.seatFolk(), waiting: null, done: false };
+  const seating: Seating = { steps: room.seatFolk(pinned), waiting: null, done: false };
   seatings.set(id, seating);
   return seating;
 }
@@ -222,6 +222,11 @@ export function roomsNear(at: { x: number; z: number }): void {
   // modules and the bust together competed with the first live frames. Keep
   // nearer doors ready, and always honour a door prompt or a walk straight in.
   for (const id of ROOM_IDS) {
+    const { ahead } = HOUSES[id];
+    if (ahead && !AHEAD_BEGUN.has(sceneOf(id))) {
+      const way = houseDoor(id);
+      if (Math.hypot(at.x - way.x, at.z - way.z) < ahead) aheadNear(sceneOf(id));
+    }
     // (nor a house built only as it's first needed, `later`: the chair field's way in is on the square, and standing
     // by it fetched its game, a chunk of its own: game/chairFieldStep.ts)
     if (HOUSES[id].from || HOUSES[id].within || HOUSES[id].later) continue;

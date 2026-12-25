@@ -1,11 +1,13 @@
 // The castle's folk going about their day, in the ward and in the keep alike (data/castle.ts, data/castleKeep.ts: who's
 // where and their rounds): each walks from stop to stop of their round and does there what they do, looks up as the hero
-// comes by, stops for him, and turns to him as they're talked to. They're built once their heads are made, after their
-// place shows (`seating`), so the walk in never waits on them.
+// comes by, stops for him, and turns to him as they're talked to. Their heads are made in workers, begun as he nears the
+// place (ahead.ts); one whose head hasn't come soon after he goes in walks in as it does (`seating`).
 import { Color, Node, Vec3 } from '../../engine/api/index.ts';
 import {
-  FOLK_NOW, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
+  FOLK_NOW, FOLK_THERE, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
+import { perfClock } from '../../core/perfClock';
+import { builtInSlices } from '../../entities/models/steps';
 import { particles } from '../../fx/particles';
 import { G } from '../../state';
 import { standsAloft } from '../ground';
@@ -14,7 +16,7 @@ import type { Sitter } from '../../ui/guide/folkPortraits';
 import { damp, rand } from '../../util';
 import { keepApart } from '../rooms';
 import { act, equip, SPEAR, struck } from './acts';
-import { folkSteps, type Body, type Doing } from './folk';
+import { folkMade, folkSteps, readyFolk, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
 import { castleSitters, castleTalk } from './talking';
 
@@ -22,6 +24,11 @@ import { castleSitters, castleTalk } from './talking';
 export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[] }
 /** building that gives the frame back between its steps, and what it waits for */
 export type Seating<T = void> = Generator<void | PromiseLike<unknown>, T, undefined>;
+
+/** how long the way in waits for their heads, all told (ms) */
+const HEADS_MOST = 1200;
+/** what's built of one who comes in later, a frame (ms) */
+const LATE_SLICE_MS = 4;
 
 /** how fast they walk (m/s), how quickly they set off and stop, and how quickly they turn (per s) */
 const PACE = { walk: 0.95, ease: 5, turn: 5 };
@@ -187,6 +194,8 @@ function sitterOf(id: CastleSpeaker): Generator<void, Sitter, undefined> | null 
   })();
 }
 
+const nextFrame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()); });
+
 /** Those of the castle's folk who are in one place. */
 export class Company {
   private readonly walkers: Walker[] = [];
@@ -213,17 +222,43 @@ export class Company {
     this.built.group.add(body.root);
   }
 
-  /** `hands` and then `folk` built, a piece a step (the garrison first: most of it waits on no head). */
-  *seating(hands: readonly Hand[], folk: readonly CastleFolk[]): Seating {
-    for (const [k, { livery, round, up = 0 }] of hands.entries()) {
-      yield* this.one(livery, round, up, k * 1.7);
+  /** one of the castle's own, there to be talked to from then on */
+  private *speaker({ id, round }: CastleFolk): Seating {
+    yield* this.one(id, round, 0, 0);
+    headed.add(id);
+    FOLK_THERE.add(id);
+    castleSitters.of = sitterOf;
+  }
+
+  /** `hands` and then `folk` built, a piece a step (the garrison first: most of it waits on no head). Those whose
+   *  heads don't come within `HEADS_MOST` are left to come in after him, unless a harness has every room `whole`. */
+  *seating(hands: readonly Hand[], folk: readonly CastleFolk[], whole: boolean): Seating {
+    const all: { id: CastleSpeaker | Livery; seat: () => Seating }[] = [
+      ...hands.map(({ livery, round, up = 0 }, k) => ({ id: livery, seat: () => this.one(livery, round, up, k * 1.7) })),
+      ...folk.map((one) => ({ id: one.id, seat: () => this.speaker(one) })),
+    ];
+    const late: typeof all = [];
+    const until = perfClock.now() + HEADS_MOST;
+    for (const one of all) {
+      const left = until - perfClock.now();
+      if (!folkMade(one.id) && (whole || left > 0)) {
+        const coming = readyFolk(one.id);
+        yield whole ? coming : Promise.race([coming, new Promise<void>((resolve) => { setTimeout(resolve, left); })]);
+      }
+      if (folkMade(one.id)) yield* one.seat();
+      else late.push(one);
       yield;
     }
-    for (const { id, round } of folk) {
-      yield* this.one(id, round, 0, 0);
-      headed.add(id);
-      castleSitters.of = sitterOf;
-      yield;
+    if (late.length) {
+      this.comeIn(late).catch((error: unknown) => console.error("the castle's folk who come in later:", error));
+    }
+  }
+
+  /** each of `late` built as their head comes, a little a frame, the place shown meanwhile */
+  private async comeIn(late: readonly { id: CastleSpeaker | Livery; seat: () => Seating }[]): Promise<void> {
+    for (const { id, seat } of late) {
+      await readyFolk(id);
+      await builtInSlices(seat(), nextFrame, LATE_SLICE_MS);
     }
   }
 

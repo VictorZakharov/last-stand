@@ -75,7 +75,7 @@ async function boot(): Promise<void> {
   for (const _ of readyRoom(room, lights.moon)) { /* run whole */ }
   group.visible = true;
   const seated = performance.now();
-  for (const wait of room.seatFolk!()) await wait;
+  for (const wait of room.seatFolk!(true)) await wait;
   await everyMapCome();
   marks.folk = performance.now() - seated;
 }
