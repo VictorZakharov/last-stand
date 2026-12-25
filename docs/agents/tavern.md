@@ -198,6 +198,16 @@ for 24 frames): read that before a guess.
 - `tavernKeeper.ts`: his hand comes to the cask's tap open, short of its lever, and is carried onto it (`toLever`):
   open at the lever itself it closed from inside it, and sent there at once as he stepped up it snapped 4.6 cm in a
   frame. `--parts inway` (#1750).
+- `tavernKeeper.ts`: leaving the cask he draws his hand back beside its tap's lever as he turns (`OFF_CASK`,
+  `offCask`). Turned at once, his forearm went through the lever, his sleeve 7 cm in. The lever stands 47 cm from him,
+  so a hand no nearer him than that sweeps through it as he turns: his turn waits 0.12 s, then goes at 0.4 of its pace
+  till his hand is 5 cm nearer. Tuned by its measures alone, his hand cleared all of it by going over the lever, and a
+  reviewer of the pictures saw him scratch his beard: he straightened as it came, which took it up 14 cm (he leans in
+  as far as his hands' goals ask), so he keeps his lean (`staysLeant`) and `--parts offcask` reads how high it goes.
+  His gaze waits too, as his chest turns after it. From knocking to wiping his hand goes round the drum (`goesOver`):
+  sent straight, it went 8 cm through it. `keeperday --parts offcask` calls him off it to each of his tasks at four
+  moments (`tools/lab/page/keeperOffCask.ts`); `takes` met it by chance. A value here is tried with its neighbours over
+  all nine tasks: one passed alone, each beside it failing.
 - `tavernKeeper.ts`: drawing his rag back from the bar his elbow hangs (`comesDown` in `keepRag`). Kept out to his side
   as he wipes, it winged up to his shoulder's height as he turned from the bar, and his hand went 2.2 cm into his
   chest: `--parts brokenoffmore`, seen with `npm run pose -- --keeper bottles --from "tidy bottles" --after 93 --then
