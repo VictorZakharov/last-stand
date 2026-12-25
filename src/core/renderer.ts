@@ -1694,8 +1694,9 @@ export function darkenFrame(share: number): void { darkened = Math.min(1, Math.m
 /** How far the frame is darkened to black now (a harness reads it). */
 export const frameDarkened = (): number => darkened;
 /** A place's light as its mood asks (round 22, Kenneth: the ruins and the chamber "DARKER while dormant ... then
- *  BRIGHTER as things come alive"): the exposure a place asks for this frame (`liftScene`), eased toward at
- *  `LIFT.rate` a second so it never pops, and back to 1 once nothing asks (`LIFT.lets` s after the last ask). */
+ *  BRIGHTER as things come alive"; the ruins keep the village's own light but for their waking, as he asked since):
+ *  the exposure a place asks for this frame (`liftScene`), eased toward at `LIFT.rate` a second so it never pops, and
+ *  back to 1 once nothing asks (`LIFT.lets` s after the last ask). */
 const LIFT = { rate: 0.9, lets: 0.2, least: 0.4, most: 1.4 } as const;
 const lift = { now: 1, wanted: 1, askedAt: -Infinity, time: 0 };
 /** The frame's exposure asked to be `k` (1 as ever, under it darker): asked each frame it's wanted. */
