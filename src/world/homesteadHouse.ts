@@ -22,8 +22,9 @@ const FOOT = [0.5, 0.24, 0.2], FOOT_TOP = 0.94;
 /** the porch: half between its posts, how far out they stand from the wall, its beam's height, its roof's half span,
  *  rise and overhang past the posts (m) */
 export const PORCH = { half: 1.22, out: 1.3, beam: 2.62, span: 1.62, rise: 1.0, over: 0.24 };
-/** an oak frame's timber: how far it stands out of the plaster, and a peg's radius */
-const PROUD = 0.055, PEG = 0.016;
+/** an oak frame's timber: how far it stands out of the plaster, and a peg's radius; and the wing's back's posts (its
+ *  wall's x), between its windows (`HOUSES.home.windows`) */
+const WING_POSTS = [-0.72, 1.9], PROUD = 0.055, PEG = 0.016;
 
 /** How mossy a shingle at `at` is, 0 to 1: in clouds, thickest toward the eaves at `low`. */
 function mossy(at: Vec3, low: number, deep: number): number {
@@ -154,17 +155,20 @@ export function homesteadWing(g: Node, M: OutsideMats, h: number, rise: number):
   const b = new Blocks(g), H = M.house, { w, d, eave } = COTTAGE, atWall = rise * eave / (d / 2 + eave), floor = COTTAGE.h - 0.12;
   const base = foot(b, H, 671), body = b.box(w, h - 0.5 + atWall, d, 0, 0.5, 0, H.render, shaded(CREAM, -1.8, 0.1, 0.3));
   const room = HOUSES.home, panes = room.windows ?? [], back = b.at(0, 0, -d / 2, Math.PI);
-  framed(back, H, w / 2, FOOT_TOP + 0.02, h, [-1.55, 0.72], [floor]);
+  // (its posts between its windows, clear of their shutters and of the loft's window over them: set by the wall's thirds,
+  // each ran through a window, from Kenneth's play)
+  framed(back, H, w / 2, FOOT_TOP + 0.02, h, WING_POSTS, [floor]);
   for (const s of [-1, 1]) framed(b.at(s * w / 2, 0, 0, s * Math.PI / 2), H, d / 2, FOOT_TOP + 0.02, h, [0], [floor]);
   for (const pane of panes) {
     const low = pane.high <= COTTAGE.h - 0.5;
     if (pane.side === 'back') {
+      // (flowers under the low ones alone: the loft's would hang over the floor's rail)
       // (the room's x to the wall's; the wall's own frame looks out of the back, so its x runs the other way)
-      casement(back.at(0, 0, 0.01), H, { x: -pane.x * (w / 2) / room.half[0], y: low ? 1.32 : floor + 0.27, lights: 2, wide: 0.38, high: low ? 0.74 : 0.6, shutters: low ? SAGE : undefined, flowers: low ? undefined : 47 });
+      casement(back.at(0, 0, 0.01), H, { x: -pane.x * (w / 2) / room.half[0], y: low ? 1.32 : floor + 0.27, lights: 2, wide: 0.38, high: low ? 0.74 : 0.6, shutters: low ? SAGE : undefined, flowers: low ? 47 + Math.round(pane.x) : undefined });
       continue;
     }
     const s = pane.side === 'east' ? 1 : -1;
-    casement(b.at(s * w / 2, 0, 0, s * Math.PI / 2).at(0, 0, 0.01), H, { x: s * d / 4, y: floor + 0.27, lights: 2, wide: 0.4, high: 0.66, shutters: SAGE, flowers: 51 + s });
+    casement(b.at(s * w / 2, 0, 0, s * Math.PI / 2).at(0, 0, 0.01), H, { x: s * d / 4, y: floor + 0.27, lights: 2, wide: 0.4, high: 0.66, shutters: SAGE });
   }
   const roof = tiledRoof(b, H, h, rise, roofLook(h, rise, 681));
   gableEnds(b, H, h, rise, CREAM, (end) => gableFrame(end, H, h, rise));

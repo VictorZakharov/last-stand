@@ -17,6 +17,7 @@ import { well } from '../stoneProps';
 import { cask, tub } from '../yardKit';
 import { standing } from '../solids';
 import { washing, washingPosts } from '../washingLine';
+import { COTTAGES } from '../../data/village';
 import { builtAt, insidePalisade } from '../villagePlan';
 import type { PlaceKit } from '../placeKit';
 import { landHeight } from '../villageLand';
@@ -274,8 +275,9 @@ const kennel: Build = (b, H, seed) => {
 
 const flowers: Build = (b, H, seed) => tub(b, H, 0.4, 0.5, seed);
 
-/** what stands where (x, z of the village), turned how (rad), found clear of roads, paths and doors by `builtAt` */
-export const ODDMENTS: readonly { name: string; build: Build; x: number; z: number; turn: number }[] = [
+/** what stands where (x, z of the village), turned how (rad), found clear of roads, paths and doors by `builtAt`; or
+ *  `by` a cottage (its index in `COTTAGES`), stood right there against it, in the cottage's own frame (m) */
+export const ODDMENTS: readonly { name: string; build: Build; x: number; z: number; turn: number; by?: number }[] = [
   { name: 'henhouse', build: henhouse, x: -51.8, z: -29.6, turn: 1.3 },
   { name: 'kennel', build: kennel, x: 13.4, z: 6.6, turn: -1.9 },
   { name: 'hay cart', build: hayCart, x: -53, z: -8, turn: 0.4 },
@@ -284,9 +286,11 @@ export const ODDMENTS: readonly { name: string; build: Build; x: number; z: numb
   { name: 'woodpile', build: woodpile, x: 16.4, z: 36.2, turn: -1.2 },
   { name: 'washing line', build: washingLine, x: -22, z: -22, turn: 0.1 },
   { name: 'archery butt', build: butt, x: 20.6, z: -26.6, turn: -0.75 },
-  { name: 'barrow', build: barrow, x: 8.6, z: -7.6, turn: 0.7 },
+  // (the farmer's barrow under his window and his crates against his house's end: out on the grass by themselves, they
+  // stood there for nobody; from Kenneth: "maybe next to a house, or something")
+  { name: 'barrow', build: barrow, x: 1.72, z: 2.62, turn: Math.PI / 2 + 0.1, by: 1 },
   { name: 'crates', build: crates, x: 33.4, z: 8.6, turn: -1.4 },
-  { name: 'crates', build: crates, x: -21.4, z: 13.8, turn: 2.2 },
+  { name: 'crates', build: crates, x: 3.42, z: -0.35, turn: Math.PI / 2, by: 1 },
   { name: 'flower cask', build: flowers, x: -9.6, z: -7, turn: 0 },
   { name: 'flower cask', build: flowers, x: 22.6, z: 8.4, turn: 0 },
   { name: 'well', build: well, x: 13.6, z: -13.4, turn: 0.5 },
@@ -294,7 +298,7 @@ export const ODDMENTS: readonly { name: string; build: Build; x: number; z: numb
 /** the places tried where a tree stands on a spot (m aside), and how clear of anything standing one must be */
 const ASIDE: readonly [number, number][] = [0, 1.4, 2.4, 3.4].flatMap((r) =>
   (r ? [0, 1, 2, 3, 4, 5, 6, 7] : [0]).map((k): [number, number] => [Math.cos(k * Math.PI / 4) * r, Math.sin(k * Math.PI / 4) * r]));
-const CLEAR = 2.3;
+const CLEAR = 2.3, HERE: readonly [number, number] = [0, 0];
 
 /** the squares they're merged in, each drawn only where it's in view (m) */
 const CELL = 24;
@@ -313,8 +317,10 @@ export function build(kit: PlaceKit): void {
   coarseFromAfar(all);
   all.userData.mergeCell = CELL;
   kit.scene.add(all);
-  ODDMENTS.forEach(({ name, build: make, x, z, turn }, k) => {
-    const at = ASIDE.find(([ax, az]) => !builtAt(x + ax, z + az, 1) && insidePalisade(x + ax, z + az, 1.4) && kit.obstacles.every((o) => Math.hypot(o.x - x - ax, o.z - z - az) > o.r + CLEAR));
+  ODDMENTS.forEach(({ name, build: make, x: ox, z: oz, turn: way, by }, k) => {
+    const house = by === undefined ? null : COTTAGES[by], c = Math.cos(house?.facing ?? 0), s = Math.sin(house?.facing ?? 0);
+    const x = (house?.x ?? 0) + ox * c + oz * s, z = (house?.z ?? 0) + oz * c - ox * s, turn = way + (house?.facing ?? 0);
+    const at = house ? HERE : ASIDE.find(([ax, az]) => !builtAt(x + ax, z + az, 1) && insidePalisade(x + ax, z + az, 1.4) && kit.obstacles.every((o) => Math.hypot(o.x - x - ax, o.z - z - az) > o.r + CLEAR));
     if (!at) return;
     const node = new Node();
     node.name = name;

@@ -1,14 +1,10 @@
 // The library's stone forecourt (from Kenneth: "around the library could be some stone work, statues etc"): flagstones
-// from its door out to a low wall, two of Wardenhollow's Wardens on their plinths either side of the way in (the carving
-// of the Trials' far wall, `trials/wardenStatue.ts`, a man and a half tall), an urn of flowers on each end of the
-// wall, and what's left of an older colonnade beside it. All in the houses' one grain, so it adds no material.
-import { Color, Vec2, type Geometry } from '../engine/api/index.ts';
-import { mergeGeometries } from '../engine/api/geometry/index.ts';
+// from its door out to a low wall, a stone owl on its books on a post either side of the way in, an urn of flowers on
+// each end of the wall, and what's left of an older colonnade beside it. All in the houses' one grain, so it adds no material.
+import { Vec2, type Geometry } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { mulberry } from '../util';
 import { valueNoise3 } from '../core/patterns';
-import { WARDEN_POSES, wardenParts } from './trials/wardenStatue';
-import { coarsened } from '../entities/models/coarse';
 import { planted, type Blocks, type HouseMats } from './houseKit';
 import { GREYS, PALE_STONE, weatheredStone } from './stoneProps';
 import { layBlock } from './stonework';
@@ -18,13 +14,12 @@ import type { Worn, Yard } from './yardKit';
 const COURT = { half: 2.7, from: 2.75, to: 7.9, thick: 0.035, joint: 0.035 };
 /** the wall either side of the way in: how far it stands out, from where to where across, and how high */
 const WALL = { z: 7.45, from: 2.85, to: 4.75, high: [0.2, 0.18, 0.16], thick: 0.34, cope: 0.07 };
-/** the Wardens: how far either side of the way in, and their size against the Trials' (34 m there) */
-const WARDENS = { x: 2.15, z: 7.45, scale: 0.083, cell: 0.016 };
+/** the two owls: how far either side of the way in, their posts' height and side (m) */
+const OWLS = { x: 2.2, z: 7.45, post: 0.62, side: 0.4 };
 /** the old colonnade's stumps: where, how tall what's left of each stands, and the drum fallen from one */
 const STUMPS = [{ x: -5.5, z: 2.6, high: 2.1 }, { x: -5.6, z: 4.6, high: 1.15 }, { x: -5.5, z: 6.6, high: 0.55 }];
 const DRUM = { x: -6.7, z: 5.6, turn: 0.7, long: 0.95 };
 const SHAFT = 0.24, FLUTES = 12;
-const MOSS = new Color(0x5d6a3a);
 
 /** the ground bare under the court, along its wall and round the stumps */
 export const COURT_WORN: readonly Worn[] = [
@@ -48,38 +43,67 @@ function flags(b: Blocks, H: HouseMats): void {
   }
 }
 
-/** A Warden of the village on his plinth, `k` which of the two: the Trials' carving at a statue's size, cut coarser
- *  than a tenth of a hand, its hollows dark and moss on what faces up. */
-function warden(b: Blocks, H: HouseMats, k: number): void {
-  const { parts, dark } = wardenParts(7301 + k * 11, WARDEN_POSES[k], k === 1);
-  const pieces: Geometry[] = Object.values(parts).flat().map((g) => onlyShape(g));
-  const whole = mergeGeometries(pieces).scale(WARDENS.scale, WARDENS.scale, WARDENS.scale);
-  const carved = coarsened(whole, WARDENS.cell) ?? whole;
-  carved.computeVertexNormals();
-  const flat = carved.index ? carved.toNonIndexed() : carved, up = flat.attributes.normal;
-  const stone = weatheredStone(PALE_STONE, 57 + k, 0.35);
-  let vertex = 0;
-  b.mesh(flat, H.dressed, (x, y, z, into) => {
-    stone(x, y, z, into);
-    const facing = up.getY(vertex++);
-    into.multiplyScalar(facing < 0 ? 1 + 0.45 * facing : 1);
-    if (facing > 0.75 && valueNoise3(x * 5, y * 5, z * 5, 9) > 0.55) into.lerp(MOSS, 0.4);
-    return into;
-  });
-  b.mesh(onlyShape(dark).scale(WARDENS.scale, WARDENS.scale, WARDENS.scale), H.dressed, 0x14130f).castShadow = false;
-}
-
-/** `g`'s points, normals and picture alone, indexed, so any two of the statue's parts merge. */
-function onlyShape(g: Geometry): Geometry {
-  for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
-  if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
-  return g;
+/** One of the pair by the way in, `k` which: an owl of plain carved stone on two stone books, on a post no higher than a
+ *  man's hip. Two of the Trials' Wardens a man and a half tall stood here, too grand for a village (from Kenneth: "lets
+ *  tune it down for the statue size. Still have 2 statues, but smaller"). */
+function owl(b: Blocks, H: HouseMats, k: number): void {
+  const { post, side } = OWLS, stone = weatheredStone(PALE_STONE, 57 + k, 0.35), turned = k ? -0.35 : 0.35;
+  layBlock(b, { w: side, d: side, x: 0, y: 0, z: 0, courses: [post * 0.52, post * 0.48], least: 0.2, most: 0.5, sides: ['front', 'back', 'left', 'right'], splash: 0.2, tones: GREYS }, H.dressed, 671 + k);
+  b.box(side + 0.09, 0.06, side + 0.09, 0, post, 0, H.dressed, weatheredStone(PALE_STONE, 41 + k));
+  let y = post + 0.06;
+  for (const [n, w] of [0.33, 0.29].entries()) {
+    // (a book lying: its boards, and its leaves a little in from them)
+    const book = b.at(0, y, 0, turned * 0.5 + (n ? -0.22 : 0.12));
+    for (const up of [0, 0.062]) book.box(w, 0.012, w * 0.74, 0, up, 0, H.dressed, stone);
+    book.box(w - 0.03, 0.05, w * 0.74 - 0.03, 0.008, 0.012, 0, H.dressed, weatheredStone(GREYS[1], 9 + n, 0.2));
+    y += 0.074;
+  }
+  const bird = b.at(0, y, 0, turned * 0.4), feathered = (g: Geometry, rows: number, deep: number): Geometry => {
+    // (its breast and wings cut in rows of feathers, each row breaking joint with the next)
+    const at = g.attributes.position, lit = g.attributes.normal;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), up = at.getY(i), z = at.getZ(i), row = Math.floor(up * rows), a = Math.atan2(x, z) * 7 + (row & 1) * Math.PI;
+      const cut = deep * (0.55 * (up * rows - row) + 0.45 * Math.abs(Math.cos(a / 2)));
+      at.setXYZ(i, x + lit.getX(i) * cut, up, z + lit.getZ(i) * cut);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const shape: [number, number][] = [[0.001, 0], [0.075, 0.004], [0.115, 0.05], [0.135, 0.12], [0.137, 0.19], [0.122, 0.26], [0.1, 0.31], [0.001, 0.33]];
+  bird.mesh(feathered(shapes.lathe(shape.map(([x, up]) => new Vec2(x, up)), 34).scale(1, 1, 0.9), 26, 0.007), H.dressed, stone);
+  for (const s of [-1, 1]) {
+    const wing = bird.mesh(feathered(shapes.sphere(1, 20, 14).scale(0.05, 0.145, 0.1), 30, 0.006), H.dressed, stone);
+    wing.position.set(s * 0.118, 0.165, -0.012);
+    wing.rotation.set(0.16, 0, s * 0.1);
+    for (const toe of [-0.018, 0.018]) {
+      const claw = bird.mesh(shapes.sphere(1, 8, 6).scale(0.014, 0.014, 0.036), H.dressed, stone);
+      claw.position.set(s * 0.045 + toe, 0.012, 0.108);
+      claw.castShadow = false;
+    }
+  }
+  const head = bird.at(0, 0.345, 0.012, turned);
+  head.mesh(shapes.sphere(1, 24, 16).scale(0.118, 0.092, 0.1), H.dressed, stone);
+  for (const s of [-1, 1]) {
+    const face = head.mesh(shapes.cylinder(0.052, 0.058, 0.026, 20).rotateX(Math.PI / 2), H.dressed, stone);
+    face.position.set(s * 0.046, 0.008, 0.082);
+    face.rotation.y = s * 0.3;
+    const eye = head.mesh(shapes.sphere(0.021, 12, 8), H.dressed, 0x4a463d);
+    eye.position.set(s * 0.05, 0.012, 0.098);
+    const ear = head.mesh(shapes.cone(0.027, 0.075, 7), H.dressed, stone);
+    ear.position.set(s * 0.074, 0.095, 0.01);
+    ear.rotation.z = -s * 0.42;
+    for (const part of [face, eye, ear]) part.castShadow = false;
+  }
+  const beak = head.mesh(shapes.cone(0.016, 0.052, 6), H.dressed, stone);
+  beak.position.set(0, -0.012, 0.112);
+  beak.rotation.x = Math.PI - 0.3;
+  beak.castShadow = false;
 }
 
 /** The low wall on side `s` of the way in, coped, its far end a pier with an urn of flowers. */
 function wing(b: Blocks, H: HouseMats, s: number): void {
   const long = WALL.to - WALL.from, high = WALL.high.reduce((sum, c) => sum + c, 0), pier = 0.46;
-  layBlock(b, { w: long, d: WALL.thick, x: 0, y: 0, z: 0, courses: WALL.high, least: 0.24, most: 0.5, sides: ['front', 'back'], splash: 0.2, tones: GREYS }, H.dressed, 611 + s);
+  layBlock(b, { w: long, d: WALL.thick, x: 0, y: 0, z: 0, courses: WALL.high, least: 0.24, most: 0.5, sides: ['front', 'back', s > 0 ? 'left' : 'right'], splash: 0.2, tones: GREYS }, H.dressed, 611 + s);
   b.box(long, WALL.cope, WALL.thick + 0.08, 0, high, 0, H.dressed, weatheredStone(PALE_STONE, 12 + s));
   const end = b.at(s * (long / 2 + pier / 2), 0, 0);
   layBlock(end, { w: pier, d: pier, x: 0, y: 0, z: 0, courses: [...WALL.high, 0.18], least: 0.18, most: 0.46, sides: ['front', 'back', 'left', 'right'], splash: 0.2, tones: GREYS }, H.dressed, 640 + s);
@@ -116,7 +140,7 @@ function stump(b: Blocks, H: HouseMats, high: number, seed: number): void {
 export function libraryCourt(yard: Yard, H: HouseMats): void {
   yard.lay('library flags', (b) => flags(b, H));
   for (const [k, s] of [-1, 1].entries()) {
-    yard.stand('library warden', { x: s * WARDENS.x, z: WARDENS.z, turn: 0 }, (b) => warden(b, H, k));
+    yard.stand('library owl', { x: s * OWLS.x, z: OWLS.z, turn: 0 }, (b) => owl(b, H, k));
     yard.stand('library wall', { x: s * (WALL.from + WALL.to) / 2, z: WALL.z, turn: 0 }, (b) => wing(b, H, s));
   }
   STUMPS.forEach(({ x, z, high }, k) => yard.stand('old column', { x, z, turn: k * 1.9 }, (b) => stump(b, H, high, 70 + k)));

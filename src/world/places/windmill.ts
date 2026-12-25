@@ -1,6 +1,6 @@
 // The farm's windmill (from Kenneth: "Windmill"; "Add forest, the river windmill etc"): a tapering tower of field stone,
 // a cap of split shakes on oak, and four lattice sails in canvas turning before it (`engine/looks/sails.ts`). A body is
-// kept off its tower; its door stays shut.
+// kept off its tower; its door is held to go in and see its works (data/houses/mill.ts).
 import { Color, DoubleSide, LitMaterial, Mat4, Mesh, Node, Vec3, mergeGeometries, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { MILL, SAILS } from '../../data/windmill';

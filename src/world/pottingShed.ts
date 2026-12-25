@@ -1,12 +1,12 @@
-// The kitchen garden's greenhouse (its plan `SHED`, data/garden.ts; stood by world/places/garden.ts), as a village of
-// the time would raise one against the frost: thick walls of field stone, crooked oak over them, small diamond panes in
-// lead down both sides and over the sunny slope of the roof, thatch on the other. It was white bars and glass, then a
-// wattle shed (from Kenneth: "greenhouse looks too new, try medieval greenhouse. Something that fits that older time").
-import { Color, DoubleSide, Geometry, LitMaterial, Mat4, RepeatWrapping, Vec3, floats, type CanvasTexture, type Material } from '../engine/api/index.ts';
+// The kitchen garden's growing house (its plan `SHED`, data/garden.ts; stood by world/places/garden.ts), as a farmer of
+// the time brought his seedlings on against the frost: thick walls of field stone that keep the day's warmth, crooked oak
+// over them, and boarded hatches down both sides and over the sunny slope of the roof, propped open to the sun by day and
+// let down at night; thatch on the other slope. It was white bars and glass, then a wattle shed, then leaded panes no
+// farmer could pay for (from Kenneth: "glass in mediveal ages for a greenhouse, i dont think so, too expensive... maybe
+// wooden").
+import { Color, Geometry, Mat4, Vec3, floats, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { SHED } from '../data/garden';
-import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
-import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import { leaf, LEAVES } from './cropKit';
 import { BOARDS, boarded } from './farmKit';
@@ -20,6 +20,8 @@ const OAK = 0x7a5a3c, DARK = 0x54402c, BOARD = 0x94724c, IRON = 0x3a3733, POT = 
 const RUBBLE = [0x8d8576, 0x9a9282, 0x7f786a, 0x8a7c68, 0xa39a86, 0x77746c], MORTAR = 0x6b6455, MOSS = 0x55682f;
 const THATCH = [0xb39a5e, 0xa1884f, 0x8d7746, 0xc0a86a, 0x7d6b42], UNDER = 0x6f5c38, HAZEL = 0x6b5136;
 const GREENS = [0x5e9440, 0x4c7f38, 0x74a84e], IVY = [0x3f6630, 0x4a7436, 0x35592a, 0x5c7f38];
+/** the hatches' boards, silvered by the weather */
+const HATCH = [0x9a8464, 0x8a7352, 0xa8916c, 0x7c6647];
 const DRIED = [0x7d8a4c, 0x8f8650, 0x6c7f4a, 0x9a86a8];
 const v = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 type Rng = () => number;
@@ -73,48 +75,20 @@ function rubble(b: Blocks, H: HouseMats, x0: number, x1: number, top: (x: number
     y += high;
   }
 }
-let quarries: CanvasTexture | undefined;
-/** Old glass in small diamonds, leaded: each its own green, seeded and smeared, seen through a little. A tile is 0.32 by 0.44 m. */
-function leaded(): CanvasTexture {
-  if (quarries) return quarries;
-  const wide = 128, high = 176, canvas = canvasOf(wide, high), g = ctx2d(canvas), rng = mulberry(431);
-  const diamond = (x: number, y: number, tone: string): void => {
-    g.fillStyle = tone;
-    g.beginPath();
-    g.moveTo(x, y - high / 4); g.lineTo(x + wide / 4, y); g.lineTo(x, y + high / 4); g.lineTo(x - wide / 4, y);
-    g.fill();
-  };
-  for (let row = 0; row < 4; row++) for (let k = 0; k < 2; k++) {
-    const x = (k + (row % 2) / 2) * wide / 2, y = row * high / 4;
-    const tone = `rgba(${142 + rng() * 26 | 0}, ${164 + rng() * 20 | 0}, ${132 + rng() * 22 | 0}, ${(0.26 + rng() * 0.16).toFixed(2)})`;
-    for (const ox of [0, wide]) for (const oy of [0, high]) diamond(x + ox, y + oy, tone);
+/** A hatch of boards over an opening (w, h), its foot's middle at (x, y) of its frame, hung by its head on two straps and
+ *  held `open` (rad) by a hazel prop from the sill, or shut. */
+function hatch(b: Blocks, H: HouseMats, x: number, y: number, w: number, h: number, open: number, rng: Rng): void {
+  const hung = b.at(x, y + h, 0.05), boards = Math.max(2, Math.round(w / 0.15)), each = w / boards;
+  hung.g.rotation.x = -open;
+  for (let k = 0; k < boards; k++) {
+    const tone = new Color(HATCH[Math.floor(rng() * HATCH.length)]).multiplyScalar(0.86 + rng() * 0.22).getHex();
+    hung.box(each - 0.007, h + 0.02 - rng() * 0.025, 0.022, -w / 2 + (k + 0.5) * each, -h - 0.01, rng() * 0.004, H.dressed, tone);
   }
-  for (let k = 0; k < 26; k++) {
-    g.fillStyle = `rgba(228, 238, 214, ${(0.1 + rng() * 0.2).toFixed(2)})`;
-    g.fillRect(rng() * wide, rng() * high, 1 + rng() * 2, 1 + rng() * 5);
-  }
-  g.strokeStyle = 'rgb(44, 43, 40)';
-  g.lineWidth = 4.5;
-  g.beginPath();
-  for (const s of [-1, 1]) for (let k = -2; k <= 4; k++) {
-    g.moveTo(k * wide / 2, s > 0 ? 0 : high);
-    g.lineTo(k * wide / 2 + wide, s > 0 ? high : 0);
-  }
-  g.stroke();
-  quarries = textureFromCanvas(canvas);
-  quarries.wrapS = quarries.wrapT = RepeatWrapping;
-  return quarries;
-}
-let glazing: Material | undefined;
-const glass = (): Material => (glazing ??= seeThrough(new LitMaterial({ map: leaded(), transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.22 }), 'prop'));
-
-/** A light of leaded panes (w, h) in its frame, its foot's middle at the frame's. */
-function pane(b: Blocks, x: number, y: number, w: number, h: number): void {
-  const g: Geometry = shapes.plane(w, h), uv = g.attributes.uv;
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 0.32, uv.getY(k) * h / 0.44);
-  const mesh = b.mesh(g, glass());
-  mesh.position.set(x, y + h / 2, 0);
-  mesh.castShadow = false;
+  for (const up of [-h * 0.2, -h * 0.82]) hung.trim(w - 0.05, 0.055, 0.02, 0, up, 0.022, H.dressed, DARK);
+  for (const s of [-1, 1]) hung.trim(0.03, 0.13, 0.008, s * w * 0.3, -0.11, 0.034, H.dressed, IRON);
+  if (!open) return;
+  const foot = v(x + w * 0.28, y + 0.01, 0.03), head = v(x + w * 0.24, y + h - Math.cos(open) * h * 0.88, 0.05 + Math.sin(open) * h * 0.88);
+  bar(b, H, foot, head, 0.012, HAZEL, false);
 }
 
 /** Ivy climbing from (0, 0) of its frame, spread `wide` and up `high`, standing off the wall it's on. */
@@ -214,7 +188,7 @@ function thatched(long: number, deep: number, rng: Rng, course = 0.3): Geometry 
   return g.toNonIndexed();
 }
 
-/** The roof: oak ribs a little out of true, leaded panes between them on the sunny slope, thatch on the other, its ridge
+/** The roof: oak ribs a little out of true, hatches between them on the sunny slope, thatch on the other, its ridge
  *  rolled over and pinned with hazel. */
 function roof(b: Blocks, H: HouseMats, rng: Rng): void {
   const { halfX: X, halfZ: Z, eaves, ridge } = SHED, over = 0.26, rise = ridge - eaves, foot = eaves - rise * over / Z;
@@ -234,7 +208,8 @@ function roof(b: Blocks, H: HouseMats, rng: Rng): void {
     bar(sunny, H, middle, v(x + off(), deep - 0.02, 0), 0.038, OAK);
     if (k === ribs) continue;
     const w = (long - 0.1) / ribs - 0.05;
-    for (const half of [0, 1]) pane(sunny, x + (w + 0.05) / 2, 0.07 + half * (deep - 0.14) / 2, w, (deep - 0.2) / 2);
+    // (the lower hatches up, but for one; the upper ones shut)
+    for (const half of [0, 1]) hatch(sunny, H, x + (w + 0.05) / 2, 0.07 + half * (deep - 0.14) / 2, w, (deep - 0.2) / 2, half || k === 4 ? 0 : 0.4 + rng() * 0.12, rng);
   }
   for (const y of [0.03, deep / 2 - 0.01]) sunny.box(long, 0.07, 0.075, 0, y, 0, H.oak);
   // (the thatch: a thick bed in courses, straw laid down it, longer over the eave)
@@ -272,10 +247,10 @@ function roof(b: Blocks, H: HouseMats, rng: Rng): void {
   b.mesh(trough, H.dressed, DARK).position.set(0, foot - 0.1, -(run + 0.06));
 }
 
-/** The greenhouse, its middle the frame's: walls, glass, roof, door stood open, and all that's in it. */
+/** The growing house, its middle the frame's: walls, hatches, roof, door stood open, and all that's in it. */
 export function pottingShed(b: Blocks, H: HouseMats, lamp: { glass: Material; iron: Material }): void {
   const { halfX: X, halfZ: Z, sill, eaves, ridge, door } = SHED, rng = mulberry(77), crooked = (): number => (rng() - 0.5) * 0.03;
-  // two long sides: stone to the benches' height, oak on it, two lights of leaded panes to a bay
+  // two long sides: stone to the benches' height, oak on it, two hatches to a bay
   for (const s of [-1, 1]) {
     const side = b.at(0, 0, s * Z, s > 0 ? 0 : Math.PI), bays = 4;
     rubble(side, H, -X, X, () => sill, rng);
@@ -289,18 +264,19 @@ export function pottingShed(b: Blocks, H: HouseMats, lamp: { glass: Material; ir
       if (k === bays) continue;
       const w = (X * 2 - 0.12) / bays, middle = x + w / 2;
       side.box(0.045, tall, 0.06, middle, low, 0, H.oak).rotation.z = crooked();
-      for (const e of [-1, 1]) pane(side, middle + e * w / 4, low, w / 2 - 0.05, tall);
+      // (toward the sun they're all up, on the other side every second one)
+      for (const e of [-1, 1]) hatch(side, H, middle + e * w / 4, low, w / 2 - 0.05, tall, s > 0 || (k + (e > 0 ? 1 : 0)) % 2 ? 0.75 + rng() * 0.2 : 0, rng);
       for (const e of [-1, 1]) bar(side, H, v(middle + e * w * 0.44, eaves - 0.3, 0.02), v(middle + e * w * 0.2, eaves - 0.06, 0.02), 0.026, OAK, false);
     }
   }
-  // the far end stone to its gable, a slit of glass in it and ivy up it; the door's end stone to the plate, boards over it
+  // the far end stone to its gable, a slit under a hatch in it and ivy up it; the door's end stone to the plate, boards over it
   const under = (x: number): number => (ridge - eaves) * (1 - Math.abs(x) / Z);
   const far = b.at(X, 0, 0, Math.PI / 2);
   rubble(far, H, -Z - 0.12, Z + 0.12, (x) => eaves + Math.max(0, under(x)) - 0.06, rng);
   far.box(0.4, 0.62, 0.03, 0, 1.75, THICK / 2 + 0.035, H.oak);
   const slit = far.at(0, 1.8, THICK / 2 + 0.055);
-  slit.trim(0.3, 0.52, 0.004, 0, 0, -0.004, H.dressed, 0x26302a);
-  pane(slit, 0, 0, 0.3, 0.52);
+  slit.trim(0.3, 0.52, 0.004, 0, 0, -0.004, H.dressed, 0x1c1712);
+  hatch(slit, H, 0, 0, 0.32, 0.54, 0.5, rng);
   ivy(far.at(-0.75, 0, THICK / 2 + 0.05), H, 1.1, 2.1, 90, rng);
   const near = b.at(-X, 0, 0, -Math.PI / 2);
   for (const e of [-1, 1]) {
