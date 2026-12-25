@@ -1,0 +1,128 @@
+{
+  "tempo": 1,
+  "clips": [
+    {
+      "id": "open",
+      "start": 0,
+      "length": 5.1,
+      "parts": [
+        {
+          "start": 0,
+          "length": 3.05
+        },
+        {
+          "start": 3.05,
+          "length": 2.05
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "start": 5.66,
+      "length": 6.18,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.29
+        },
+        {
+          "start": 2.29,
+          "length": 3.89
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "start": 12.44,
+      "length": 3.74,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.46
+        },
+        {
+          "start": 2.46,
+          "length": 1.28
+        }
+      ]
+    },
+    {
+      "id": "villagers",
+      "start": 16.9,
+      "length": 5.72,
+      "parts": [
+        {
+          "start": 0,
+          "length": 1.35
+        },
+        {
+          "start": 1.35,
+          "length": 4.37
+        }
+      ]
+    },
+    {
+      "id": "campfire",
+      "start": 22.9,
+      "length": 5.7,
+      "parts": [
+        {
+          "start": 0,
+          "length": 3.36
+        },
+        {
+          "start": 3.36,
+          "length": 2.34
+        }
+      ]
+    },
+    {
+      "id": "yard",
+      "start": 29.1,
+      "length": 2.77,
+      "parts": [
+        {
+          "start": 0,
+          "length": 1.35
+        },
+        {
+          "start": 1.35,
+          "length": 1.42
+        }
+      ]
+    },
+    {
+      "id": "thornwood",
+      "start": 32.35,
+      "length": 2.3,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.3
+        }
+      ]
+    },
+    {
+      "id": "crypt",
+      "start": 34.9,
+      "length": 2.55,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.55
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "start": 38.15,
+      "length": 2.47,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.47
+        }
+      ]
+    }
+  ]
+}

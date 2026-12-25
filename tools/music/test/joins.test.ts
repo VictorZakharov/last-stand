@@ -2,9 +2,9 @@
 // is clean, the seam among them, and chunks read 37 samples late (the tool's canary) are heard.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ChunkManifest } from '../../../src/data/music.ts';
 import { Audio } from '../audio.ts';
-import { once } from '../chunks.ts';
+import { once, spokenLayout } from '../chunks.ts';
+import type { ChunkLayout, ChunkManifest } from '../../../src/data/music.ts';
 import { checkJoins, cleanJoin, type Samples } from '../joins.ts';
 
 const RATE = 48000;
@@ -32,7 +32,7 @@ function layout(): ChunkManifest {
 }
 
 /** Each chunk as its file holds it: its span and its pad either side. */
-function cut(audio: Samples, manifest: ChunkManifest): Samples[] {
+function cut(audio: Samples, manifest: ChunkLayout): Samples[] {
   return manifest.chunks.map(([from, to]) => {
     const held = [Math.max(0, from - manifest.pad), to + manifest.pad];
     return { channels: audio.channels.map((channel) => channel.slice(held[0], held[1])), rate: RATE };
@@ -78,4 +78,23 @@ test('chunks read 37 samples late every other one are heard', () => {
   const audio = piece(6);
   const joins = checkJoins(audio, layout(), cut(audio, layout()), (index) => (index % 2 === 1 ? 37 : 0));
   assert.ok(joins.some((joined) => !cleanJoin(joined)));
+});
+
+test('a spoken recording covers the whole take once, including a join in silence', () => {
+  const audio = new Audio([piece(7).channels[0]], RATE);
+  const layout = spokenLayout(audio);
+  assert.equal(layout.loop, null);
+  assert.equal(layout.chunks.length, 3);
+  let end = 0;
+  for (const [from, to] of layout.chunks) {
+    assert.equal(from, end);
+    assert.ok(to > from && to - from <= 3 * RATE);
+    end = to;
+  }
+  assert.equal(end, audio.length);
+  const pause = layout.chunks[1][0];
+  audio.channels[0].fill(0, pause - layout.pad, pause + layout.pad);
+  const joins = checkJoins(audio, layout, cut(audio, layout));
+  assert.equal(joins.length, layout.chunks.length - 1);
+  assert.ok(joins.every((join) => !join.seam && cleanJoin(join)));
 });

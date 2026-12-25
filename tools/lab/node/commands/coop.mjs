@@ -43,7 +43,7 @@ export default {
           'emotes', 'ends', 'houses', 'castle', 'outline', 'seats',
         'duel-spawns',
         'households',
-        'trade', 'looks', 'wall',
+        'tour', 'trade', 'looks', 'wall',
         'inspect',
         'ladder',
         'wall-touch',

@@ -40,7 +40,9 @@ export function lining(c: Node, lid: Node, m: Paint, w: number, d: number, seam:
   soft(face, cloth, 0, 0, -.006, w - .077, d - .077, .024, .011);
   const lining = group(face, 0, 0, 0);
   lining.scale.z = .68;
-  tuft(lining, { ...m, velvet: cloth }, w - .12, d - .12, 6, 8, 6);
+  // (the kit with this cloth for its velvet, not a copy of it: spreading the kit read every one of its lazy prints,
+  // painting pictures no case shows, 170 ms of the Homestead's building)
+  tuft(lining, Object.create(m, { velvet: { value: cloth } }) as Paint, w - .12, d - .12, 6, 8, 6);
   piping(lid, m, 0, seam + .01, w / 2 - .064, d / 2 - .064);
   for (const s of sides) for (const t of sides) {
     const corner = group(face, s * (w / 2 - .104), t * (d / 2 - .104), .04);

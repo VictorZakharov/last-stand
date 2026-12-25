@@ -205,8 +205,7 @@ export function judgeColours(states, tags, picked) {
 }
 
 /** The colours line and problems of a room (`judgeColours`), pushed onto `lines` and returned. */
-function colourLines(states, picked, lines) {
-  const tags = PARTY_TAGS.slice(0, states.length);
+function colourLines(states, picked, lines, tags = PARTY_TAGS.slice(0, states.length)) {
   const problems = judgeColours(states, tags, picked);
   if (!problems) {
     lines.push('colours: none (an older tree)');
@@ -509,9 +508,9 @@ async function startTogether(pair, link, lines, canary) {
 }
 
 /** Open the party without starting a fight, so colour checks need no combat scenarios. */
-async function openTogether(pair, link, lines, canary) {
+async function openTogether(pair, link, lines, canary, tags = PARTY_TAGS.slice(0, pair.pages.length)) {
   await pair.reseed();
-  const opening = (index) => ({ tag: PARTY_TAGS[index], colour: PARTY_PICKS[index], ...link });
+  const opening = (index) => ({ tag: tags[index], colour: PARTY_PICKS[index], ...link });
   // (a room past a party's four is opened for them all, as the create dialog's size opens one)
   const max = pair.pages.length > PARTY_MOST ? pair.pages.length : undefined;
   const code = await callPage(pair.host, 'coopOpen', { role: 'host', max, ...opening(0) });
@@ -525,7 +524,7 @@ async function openTogether(pair, link, lines, canary) {
   let problems;
   if (pair.pages.length > 2) problems = await fillTheRoom(pair, code, link, lines);
   else {
-    const colours = colourLines(pairStates, PARTY_PICKS.slice(0, 2), lines);
+    const colours = colourLines(pairStates, PARTY_PICKS.slice(0, 2), lines, tags);
     problems = canary ? canaryLines(colours, lines) : colours;
   }
   return { problems, code };
@@ -924,6 +923,7 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('households') && (scenarios.length !== 1
     || party !== 2)) throw labError('coop: households runs alone on a pair');
+  if (scenarios?.includes('tour') && (scenarios.length !== 1 || party !== 2)) throw labError('coop: tour runs alone on a pair');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
     throw labError('coop: chess runs alone');
@@ -1021,7 +1021,7 @@ export async function runCoop(side, options) {
   const bootSeconds = [];
   for (let index = 1; index < party; index++) {
     const started = Date.now();
-    partners.push(await side.openPartner(guestClass));
+    partners.push(await side.openPartner(pictures && scenarios?.[0] === 'tour' ? 'warrior' : guestClass));
     bootSeconds.push(((Date.now() - started) / 1000).toFixed(1));
   }
   const guest = partners[0];
@@ -1131,6 +1131,33 @@ export async function runCoop(side, options) {
     if (scenarios?.[0] === 'households') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await neighboursTogether(pair, callPage, lines, canary, options.visits));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.[0] === 'tour') {
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false, pictures ? ['Elara', 'Bram'] : undefined);
+      const [host, guest] = pair.pages;
+      const read = (page, action) => callPage(page, 'coopTour', { action });
+      await pair.run(100);
+      for (const viewer of [guest, host]) {
+        const other = viewer === host ? guest : host;
+        const before = await read(other);
+        const { cuts } = await read(viewer, 'begin');
+        await pair.run(60);
+        const failures = [];
+        for (const cut of [...cuts, 'skip']) {
+          await read(viewer, cut);
+          await pair.run(40);
+          const here = await read(viewer), there = await read(other);
+          if (here.on !== (cut !== 'skip') || there.on || here.room || !there.visible || there.away ||
+              Math.hypot(there.x - before.x, there.z - before.z) > 0.05) failures.push(cut);
+        }
+        lines.push(`${viewer === host ? 'Host' : 'Guest'} touring: checked ${cuts.join(', ')} and Skip, failures ${failures.join(', ') || 'none'}`);
+        if (!cuts.length || failures.length) problems.push('Tour did not stay local to the viewer');
+      }
+      if (pictures) {
+        const { recordTourParty } = await import('./coopTourFilm.mjs');
+        lines.push(await recordTourParty(pair, PICTURES, START_FRAMES));
+      }
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

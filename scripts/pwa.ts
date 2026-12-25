@@ -94,7 +94,7 @@ export function pwa(): Plugin {
         // The gallery, hover films and the social card (share.jpg) are never needed to play.
         .filter((f) => !f.endsWith('.mp4'))
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
-          && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)
+          && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !f.startsWith('assets/tour-') && !MUSIC.test(f)
           && !HEADS.test(f) && !castle.includes(f)).sort();
       hash.update(files.join('\n'));
       for (const name of publicFiles) {

@@ -243,6 +243,12 @@ test('assets: villagers use Opus in WebM with a separate MP3 fallback', () => {
   assert.match(assetProblem('src/audio/bertram/self.wav', 1000), /where none may be/);
 });
 
+test('assets: the tour voice and its streamed chunks have separate limits', () => {
+  assert.equal(assetProblem('src/audio/tour/tour-voice.mp3', 280 * 1024), null);
+  assert.match(assetProblem('src/audio/tour/tour-voice/tour-voice.03.webm', 21 * 1024), /over 20 KB/);
+  assert.match(assetProblem('src/audio/tour/extra.mp3', 1000), /where none may be/);
+});
+
 test('assets: a binary file outside the allowed folders, or over its folder\'s size, is named', () => {
   assert.ok(isBinary(Buffer.from([0x52, 0x49, 0x00, 0x46])));
   assert.ok(!isBinary(Buffer.from('<svg></svg>')));
