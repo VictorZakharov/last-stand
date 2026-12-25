@@ -52,6 +52,8 @@ export interface Roaming {
   crows: number; crowed: number; called: boolean;
   /** how often its mind has changed, and at which of them the party was last told */
   minds: number; told: number;
+  /** how far it's behind where the party's leading game has it on this way (m, less than 0 ahead): made up as it goes */
+  lag: number;
 }
 const roaming: Roaming[] = [];
 const rng = mulberry(77);
@@ -93,6 +95,7 @@ function minds(a: Roaming, bout: Bout, way: Spot[], pace: Pace = 0): void {
   a.pace = pace;
   a.faces = null;
   a.minds++;
+  a.lag = 0;
 }
 /** `a` stopped, doing `does` for `s` seconds, turned to `faces`. */
 function stops(a: Roaming, does: Rest, s: number, faces: number | null = null): void {
@@ -363,19 +366,27 @@ function keepsOff(a: Roaming, dt: number): void {
   }
 }
 
+/** How far there is still to go along `way` from (x, z) (m). */
+function farLeft(x: number, z: number, way: readonly Spot[]): number {
+  let left = 0;
+  for (const [tx, tz] of way) { left += Math.hypot(tx - x, tz - z); x = tx; z = tz; }
+  return left;
+}
+
 function goes(a: Roaming, dt: number, t: number): void {
   const { habits, pose } = a, hurries = a.pace === 2;
   while (a.way.length > 1 && Math.hypot(a.way[0][0] - a.x, a.way[0][1] - a.z) < (hurries ? 0.4 : a.bout === 'rub' ? 0.09 : 0.22)) a.way.shift();
   if (a.way.length) {
     const [tx, tz] = a.way[0], dx = tx - a.x, dz = tz - a.z, next = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - a.facing);
-    let left = next;
-    for (let k = 1; k < a.way.length; k++) left += Math.hypot(a.way[k][0] - a.way[k - 1][0], a.way[k][1] - a.way[k - 1][1]);
+    const left = farLeft(a.x, a.z, a.way);
     // (up on its feet before it goes, turned onto its way before it presses on, and slowing as it gets there)
     const up = hurries || a.manner.up(pose), most = habits.turn * (hurries ? 2.4 : 1);
     a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, turn * (hurries ? 6 : 3.2))) : 0, hurries ? 0.1 : TURNS, dt) * dt;
     // (with some way to go it trots, and drops back to a walk before it gets there)
     a.trots = a.pace === 1 && !!habits.trot && left > (a.trots ? 0.9 : 2.4);
-    const pace = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : 1);
+    const own = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : 1);
+    const pace = own * (1 + Math.max(-0.35, Math.min(0.5, a.lag * 0.6)));
+    a.lag -= (pace - own) * Math.min(1, a.speed / Math.max(pace, 0.01)) * dt;
     const wants = up ? pace * Math.max(0, Math.cos(turn)) ** (hurries ? 2 : 6) * Math.min(1, 0.1 + left * 1.9) : 0;
     a.speed = a.pressing.to(wants, hurries ? 0.15 : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
     const go = Math.min(next, a.speed * dt);
@@ -482,6 +493,7 @@ shareLife('a', {
     if (off > ASTRAY) { a.x = x; a.z = z; a.facing = facing; }
     // (stopped a little short of where the other is: over to it, not slid there)
     else if (!a.way.length && off > 0.22) { a.way = [[x, z]]; a.faces ??= facing; }
+    a.lag = a.way.length ? Math.max(-1.5, Math.min(3, farLeft(a.x, a.z, a.way) - farLeft(x, z, a.way))) : 0;
     if (crowed < 4 && t - a.crowed > 6) { a.crowed = t - crowed; a.called = false; roosters.wings(Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z)); }
   },
 });
@@ -518,7 +530,7 @@ function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefi
     scene?.add(beast.root);
     roaming.push({
       animal, habits: HABITS[animal.kind], beast, ...at, facing: rng() * 6.28, speed: 0, way: [], pace: 0, faces: null, does: 'look', until: villageClock() + rng() * 4, bout: 'day',
-      trots: false, met: false, rounds: 0, asks: 0, thirsts: villageClock() + 15 + rng() * 90, minds: 0, told: -1, tips: new Eased(), crows: villageClock() + 12 + rng() * 40, crowed: -99, called: true, manner: new Manner(animal.kind), turning: new Eased(), pressing: new Eased(), pose: { lie: 0, round: rng(), walk: 0, feed: 0, sit: 0, look: 0, wag: 1.6, t: 0 },
+      trots: false, met: false, rounds: 0, asks: 0, thirsts: villageClock() + 15 + rng() * 90, minds: 0, told: -1, lag: 0, tips: new Eased(), crows: villageClock() + 12 + rng() * 40, crowed: -99, called: true, manner: new Manner(animal.kind), turning: new Eased(), pressing: new Eased(), pose: { lie: 0, round: rng(), walk: 0, feed: 0, sit: 0, look: 0, wag: 1.6, t: 0 },
     });
     yield;
   }
