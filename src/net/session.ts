@@ -1469,6 +1469,9 @@ interface StateMsg {
   t: number; x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; run: 0 | 1; rs?: number;
   e: number; l: number; av?: string | null; rm?: number; sw: number; sh: number; sf: number; sb: number; sa: number;
   sr?: number;
+  /** the motion he sits by with it and how far into it he is (s: `entities/sitMotions.ts`); none: he has none */
+  sm?: string;
+  sq?: number;
   /** the warrior's Frenzy stacks (combat/frenzy.ts), for its look on the partners' screens; none: 0 */
   fz?: number;
   /** 1 while the player is away from the game (net/afk.ts): its page hidden or no input for a minute */
@@ -1608,6 +1611,8 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
   const r = p.remote;
   r.x = pose.x; r.z = pose.z; r.vx = pose.vx; r.vz = pose.vz; r.f = pose.f; r.ax = m.ax; r.az = m.az;
   r.sit.w = m.sw; r.sit.hip = m.sh; r.sit.foot = m.sf; r.sit.before = m.sb; r.sit.after = m.sa;
+  r.sit.motion = typeof m.sm === 'string' ? m.sm : undefined;
+  r.sit.at = typeof m.sq === 'number' && Number.isFinite(m.sq) ? m.sq : undefined;
   r.sit.recline = typeof m.sr === 'number' && Math.abs(m.sr) <= 1 ? m.sr : undefined;
   p.raising = m.rs ?? -1;
   p.energy = m.e * p.stats.maxEnergy;
@@ -2029,6 +2034,7 @@ export function updateSession(dt: number, raising: number): void {
       t, x: r2(p.pos.x), z: r2(p.pos.z), vx: r2(vx), vz: r2(vz), f: r2(p.facing), ax: r2(p.aim.x), az: r2(p.aim.z),
       run: G.mode === 'run' ? 1 : 0, ...(raising >= 0 ? { rs: raising } : {}), e: r2(p.energy / s.maxEnergy), l: r2(p.life), av: portraitOf(p), rm: roomIndex(),
       sw: r2(sat?.w ?? 0), sh: r2(sat?.hip ?? 0), sf: r2(sat?.foot ?? 0), sb: r2(sat?.before ?? 0), sa: r2(sat?.after ?? 0),
+      ...(sat?.motion ? { sm: sat.motion, sq: r2(sat.at ?? 0) } : {}),
       sr: sat?.recline !== undefined ? r2(sat.recline) : undefined,
       ...(p.frenzy ? { fz: p.frenzy } : {}),
       ...(formLeft(p) > 0 ? { cs: r2(formLeft(p)), ch: r2(p.colossus!.health) } : {}),

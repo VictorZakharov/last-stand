@@ -1,0 +1,29 @@
+{
+  "like": "bed-oneShield",
+  "seat": { "kind": "bench", "top": 0.46, "depth": 0.9 },
+  "places": {
+    "axeClear": { "grip": [-0.5, 0.68, 0.6], "points": [-0.1, -0.9, 1] },
+    "axeNear": { "grip": [-0.48, 0.7, 0.62], "points": [0, -1, 0.8] },
+    "shieldClear": { "grip": [0.4, 0.98, 0.5], "points": [0, 1, 0], "faces": [0.3, 0, 1] },
+    "axeLeans": { "grip": [-0.48, 0, 0.34] }
+  },
+  "back": [[1.3, [0,0,0]], [1.9, [16,0,-4]], [2.05, [16,0,-4]], [3, [50,-20,-24]], [3.1, [50,-20,-24]],
+           [3.9, [36,-8,-16]], [4.35, [26,-4,-12]], [5.1, [0,0,0]], [5.8, [0,0,0]], [6.5, [26,-4,-12]],
+           [7, [36,-8,-16]], [7.8, [50,-20,-28]], [7.9, [50,-20,-28]], [8.7, [16,0,-4]],
+           [8.8, [16,0,-4]], [9.4, [0,0,0]], [10.4, [0,0,0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.05, "axeClear"], [1.6, "axeNear"], [1.9, "axeLeans"],
+           [2.05, "axeLeans"], [2.85, "onThigh"], [3, "onThigh"], [3.5, "onThigh"], [3.9, "onThigh"],
+           [4.35, "onThigh"], [4.6, "onThigh"], [4.85, "onThigh"], [5.1, "onThigh"], [5.8, "onThigh"],
+           [6.05, "onThigh"], [6.3, "onThigh"], [6.5, "onThigh"], [7, "onThigh"], [7.4, "onThigh"],
+           [7.8, "onThigh"], [7.9, "onThigh"], [8.7, "axeLeans"], [8.8, "axeLeans"], [9.2, "axeNear"],
+           [9.75, "axeClear"], [10.4, "stood"]],
+  "armL": [[0, "stood"], [1.05, "shieldClear"], [2, "shieldClear"], [3, "shieldStands"],
+           [3.1, "shieldStands"], [3.3, "offStrap"], [3.55, "rimBehind"], [3.85, "rimStood"],
+           [4.3, "rimLeant"], [4.4, "rimLeant"], [5.1, "onThighL"], [5.8, "onThighL"],
+           [6.5, "rimLeant"], [6.6, "rimLeant"], [7.05, "rimStood"], [7.35, "rimBehind"],
+           [7.6, "offStrap"], [7.8, "shieldStands"], [7.9, "shieldStands"], [8.7, "shieldClear"],
+           [9.4, "shieldClear"], [10.4, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [2, "axeLeans"], [8.9, "hand", 0.2]]
+  }
+}

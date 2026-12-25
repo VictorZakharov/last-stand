@@ -7,8 +7,9 @@ import type { Lab } from './lab';
 import type { Digit, Hand } from '../../../src/entities/models/hands';
 import { groundHeight } from '../../../src/world/ground';
 
-/** into the floor by this much a finger counts (m): a pad pressed onto it sinks a little */
-export const FINGERS_UNDER_FROM = 0.01;
+/** into the floor by this much a finger counts (m): a pad pressed onto it sinks a little, and fingers closed round a
+ *  haft that lies on the ground, 4 cm thick, go 3 cm under it (it was 1 cm when he never held what lay there) */
+export const FINGERS_UNDER_FROM = 0.035;
 /** how far under the floor the canary puts the left hand (m) */
 const CANARY_UNDER = 0.1;
 

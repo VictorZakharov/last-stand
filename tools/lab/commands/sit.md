@@ -9,6 +9,17 @@ individual views, so inspect the other views too.
 The unobstructed front close-up hides the brazier's whole assembly, including its stepped plinth: hiding the flames
 alone left the mage's lower body behind the step. The ordinary views still show the scene as played.
 
+A piece worn on a strap is marked `wornOnStrap`: marked `worn`, the name his root keeps his gear under, every weapon passed
+for one, and the check of what moves with no hand on it read none.
+
+What he carries is read against him, his shield and his seat by the surfaces drawn (`page/sitClipping.ts`: points 1.2 cm
+apart on each piece, every sixth frame), with the least room it left his shield. The older `WeaponBody` reads a mesh's
+corners against capsules round the bones: an axe's flat blade has corners at its rim alone. By a fire the film is taken
+from before him (`FIRE_VIEW` in `page/sitClip.ts`), from the side no boulder stands on.
+
+`--film`: no measures, each seat's sit filmed whole from beside it by one camera, walking up, down, sat and up
+again, an mp4 a seat at the game's own speed in `out/sit/film/` (`page/sitClip.ts`; with `--ab`, `main`'s beside it).
+
 The mage's crystal and rings turn continuously: the held-again check compares their mount and scale, while the
 frame-by-frame motion check still follows the meshes as drawn. Comparing their spin at two times reported a 140°
 change even when the grip had returned.
@@ -53,7 +64,7 @@ behind and above, and from ahead with the fire hidden, framed on his knees (`fro
 front view saw nothing of his legs, and the robe's panels standing out from his knees through his hands went unseen,
 "lots clipping near fire, how did you miss it ?"). Sitting down and sat, his forearms and hands are read against
 his legs' and trunk's capsules (`armsInLegs`, `armsIn`) and the weapon in his hand and the ranger's bow against his
-body (`WeaponBody`), each allowed 3 cm in (`INTO_BODY`: "ranger hands clipping through legs, in sitting pose near
+body (`WeaponBody`), each allowed 5 cm in (`INTO_BODY`, 3 until his hands rested on his knees: "ranger hands clipping through legs, in sitting pose near
 fire", "bow clipping through body in log sitting"), and the moment any went deepest is pictured close from his
 right, ahead, his left and above, his skeleton drawn over him and his skirts, the fire, the plants and the rocks
 round him hidden (`IntoBody`, `DEEPEST_VIEWS`): the depth alone didn't say which way an arm went in, and fixes tried
@@ -115,6 +126,10 @@ it highlights right away (no wait)") (`outlinedLook`, round its first target) an
 player sees it (`seat: pointed at, outlined`); E then must set him off at once, the outline gone, and pressed sat, E
 must get him up.
 
+His knees and ankles are read for jerks too, from when he starts down till a second after he's up: a leg changing its
+move by over 12 cm in a frame fails (the leg IK letting go of his legs was 27.7), and `--canary` takes out the ease that
+keeps them from it (`src/entities/models/legsEase.ts`).
+
 `--canary` raises his body 12 cm off the log as he sits: it must be read as sitting on air; pushes what he holds out
 of his hand, 15 cm and a centimetre further each frame for half a second as he sits, read on its own by a `Carried`
 of its own: at least 15 cm of it must read as moved with no hand on it; turns what he holds 0.5 rad in his hand once
@@ -155,3 +170,5 @@ Nor may it stand before his face from ahead of him for more than a moment (`sitF
 Nothing he moves may change its speed at once (`sitJerks.ts`, `SitJerks`: each hand, elbow and the weapon's grip and far end, in his own frame, their change of move from one frame to the next; `a hand, an elbow or the weapon jerked over 6 cm a frame N times`, with a canary; each seat's worst for every point, its 12 worst frames and the worst point's moves frame by frame round its worst, which tell a step from a flip back and forth). Read only while each frame follows on from the one before. From play, of the warrior by a fire: "campfire is jerky and lame", while the log and the stone were fine. The jump check above never saw it: his left hand went 37 cm onto the haft in a frame and off it again as he got up (its ease was skipped until it was fully on), flipped 13 to 26 cm a frame between two arm solves as he let go, and every hero's whole upper body rose 6 to 9 cm for a frame halfway down on every seat (the leg IK started afresh there, `OWNED_BELOW` in `models/ik.ts`). The log and the stone jerk 4 to 5 cm at most now, and those faults were 15 to 74, so a fault is 6 cm; 0.6 cm (22 m/s²) is listed, as a hand stopped dead from 1 m/s in under 0.05 s, and even the smooth sits have a hundred such frames.
 
 Its pictures are the same run to run: the village's seats are sat on at a held hour (`SIT_HOUR`, as `tour`'s) and at the same moment of the game's clock (`lab.sameMoment` once the place is shown). The lobby is reached by Abandon held for the browser's time and stepped till it shows, and the village was lit for the browser's own clock, so `sit --ab` of a commit against itself pictured all 62 of its pictures apart (the wind's sway, the puddles' glint, the moon's shadows on the paving, the films a frame off, and every film frame held to the other side's first by the A/B, `picturePairs`). Now 35 are the same and the rest 0.06% of their pixels apart at most, by 4 levels. A measure that waits on the browser's clock after its set-up calls `lab.sameMoment` as it ends.
+
+`--holdings all` (or names: `Sword,"Mace and shield"`, one's whole name being that one alone) runs every way of holding weapons on every seat asked for, undrawn, on one page booted cold (`sitHoldings.ts`): a line a sit, 5 to 15 s each. A round of a drawn run took 62 s to boot and minutes a seat, so a change was checked with one weapon and the others were found wrong later. `--tries "warriorSit.viaAt=0.55|warriorSit.viaAt=0.6"` runs each sit once for each value on the same page (`--sweep` boots one for each; name the same fields in every try, as a value stays set). E's own check is left to the seat's drawn run. `lab check --commands sit` deals the whole matrix (every hero, 116 sits) to pages side by side, `--share 1/2` and `2/2` over two PCs.

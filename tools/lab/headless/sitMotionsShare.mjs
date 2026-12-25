@@ -1,0 +1,293 @@
+// A process of `lab sitmotions`: a class's hero built in Node, sat by the game's own code (`Player.update`,
+// `entities/sitting.ts`) on each kind of seat with each thing he can hold, and up again, read frame by frame.
+import { buildHero } from './hero.mjs';
+import { gameHost } from './host.mjs';
+import { stageSeat } from './seatStage.mjs';
+import { paintNothing } from './unpainted.mjs';
+
+const STEP = 1 / 60;
+/** how long he stands before he's asked, is left sat, and may take over the walk, a way down or a way up (s) */
+const STANDS = 3, SITS = 1.2, MOST = 14;
+/** how deep what he carries may go into him, the seat, a bed's soft bedding and the floor (cm) */
+const INTO = { body: 6, seat: 5, bedding: 7, floor: 3 };
+/** how far a hand or a piece's grip may go in a frame, and an elbow (cm: a blow of his goes 30), and a piece turn
+ *  (degrees) */
+const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40, lapTurns: 18 };
+/** what he sits by with no motion: a one-hander laid on his lap */
+const LAP = 'his own sit';
+/** how deep things are is read one frame in so many: it is most of what a sit costs to read */
+const READS_DEPTH = 4;
+/** how far out an arm may be held to what it keeps as he sits (% of its length): straight out, it's held off him */
+const ARM_BENT = 99;
+/** how deep a hand or forearm may go into his own leg (cm: the game's `lab sit` reads the same) */
+const IN_LEG = 5.6;
+/** and into his trunk: his sleeve and his coat give there (cm) */
+const IN_TRUNK = 5;
+/** how far past its range a joint may be (degrees) */
+const PAST = 8;
+/** how near his hand a piece is while he has hold of it, or reaches for it and falls short (m) */
+const IN_HAND = 0.3;
+/** how far from his fist a piece may be once he's up again (cm, degrees): a one-hander is held one of two ways, 13
+ *  degrees apart, whether he sat or not */
+const BACK = { off: 1, turned: 22 };
+
+const { classId, only, seats: kinds, deal: [mine, among], canary } = JSON.parse(process.argv[2]);
+const host = await gameHost({ width: 1280, height: 720 });
+const { load } = host;
+await paintNothing(load);
+const { Node, PerspectiveCamera, Quat, Vec3 } = await load('/src/engine/api/index.ts');
+const { G } = await load('/src/state.ts');
+const { initLights } = await load('/src/fx/lights.ts');
+const { bodyShape, breaches, measureBody } = await load('/src/entities/models/anatomy.ts');
+const { armsInLegs } = await load('/tools/lab/page/armsInLegs.ts');
+const { armsInBody } = await load('/tools/lab/page/armsIn.ts');
+const { motionNamed } = await load('/src/entities/sitMotions.ts');
+const { seatSpotAt } = await load('/src/world/seats.ts');
+const { depthInBody, pointsOver } = await load('/tools/pose/touch.ts');
+G.scene = new Node();
+// (how large he is on the screen: a window 720 high)
+G.renderer = { domElement: { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720 } };
+G.time = 0;
+initLights(G.scene);
+(await load('/src/fx/particles.ts')).particles.init(G.scene);
+G.camera = new PerspectiveCamera(50, 16 / 9, 0.1, 100);
+G.camera.position.set(0, 1.7, 4);
+G.camera.updateMatrixWorld(true);
+await stageSeat(load, 'log');
+const hero = await buildHero(load, classId);
+hero.sits = true;
+
+/** What the class can hold, by the weapons its data names. */
+function holdings() {
+  const { bases, twoHanded = [], dualWield } = hero.cls;
+  const weapons = bases?.weapon ?? [hero.gear.weapon];
+  const school = hero.gear.school;
+  const alone = (weapon) => ({ name: weapon, gear: { weapon, twoHanded: twoHanded.includes(weapon), school } });
+  const all = weapons.map(alone);
+  if (!dualWield) return all;
+  const oneHanders = weapons.filter((weapon) => !twoHanded.includes(weapon));
+  for (const weapon of oneHanders) all.push({ name: `${weapon}+shield`, gear: { weapon, shield: true } });
+  for (const weapon of oneHanders) all.push({ name: `${weapon}+${weapon}`, gear: { weapon, offWeapon: weapon } });
+  all.push({ name: 'shield', gear: { weapon: null, shield: true } });
+  return all;
+}
+
+const NONE = { weapon: null, offWeapon: null, shield: false, twoHanded: false };
+const placeOf = (node) => {
+  const at = new Vec3(), turn = new Quat();
+  node.matrixWorld.decompose(at, turn, new Vec3());
+  return { at, turn };
+};
+
+/** `node` as his hand has it. */
+function inHand(node, hand) {
+  const held = placeOf(node), by = placeOf(hand);
+  const undo = by.turn.clone().invert();
+  return { at: held.at.sub(by.at).applyQuaternion(undo), turn: undo.multiply(held.turn) };
+}
+
+const degrees = (radians) => radians * 180 / Math.PI;
+
+/** Keeps the worst of each thing read, and when. */
+class Worst {
+  found = {};
+  see(what, by, limit, at) {
+    if (by <= limit) return;
+    const had = this.found[what];
+    if (!had) this.found[what] = { by, at, frames: 1 };
+    else {
+      had.frames++;
+      if (by > had.by) Object.assign(had, { by, at });
+    }
+  }
+  lines(unit = 'cm') {
+    return Object.entries(this.found).map(([what, { by, at, frames }]) => (
+      `${what} ${by.toFixed(0)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`));
+  }
+}
+
+/** How deep the deepest of `points` is in `mesh`, a box or a cylinder lying along x (cm). */
+function depthInTop(points, mesh) {
+  mesh.geometry.computeBoundingBox();
+  const { min, max } = mesh.geometry.boundingBox;
+  const round = mesh.name === 'round';
+  let most = 0;
+  for (const point of points) {
+    const { x, y, z } = point.clone().sub(mesh.position);
+    if (x < min.x || x > max.x) continue;
+    const depth = round ? max.y - Math.hypot(y, z)
+      : Math.min(max.y - y, y - min.y, max.z - z, z - min.z, max.x - x, x - min.x);
+    most = Math.max(most, depth);
+  }
+  return most * 100;
+}
+
+/** How deep the deepest of `points` is in any part of `seat` (cm). */
+function depthInSeat(points, seat) {
+  const solids = [...seat.meshes, ...seat.outline.map(({ root }) => root)];
+  return Math.max(0, ...solids.map((mesh) => depthInTop(points, mesh)));
+}
+
+/** How far out his arm is held, of its whole length. */
+function reachOf(joints, left) {
+  const side = left ? 'L' : 'R';
+  const [shoulder, elbow, hand] = ['shoulder', 'elbow', 'hand'].map((name) => placeOf(joints[name + side]).at);
+  return shoulder.distanceTo(hand) / (shoulder.distanceTo(elbow) + elbow.distanceTo(hand));
+}
+
+/** He sits on a seat of `kind` with `holding`, and up again. */
+async function play(holding, kind) {
+  const seat = await stageSeat(load, kind);
+  const into = kind === 'bed' ? INTO.bedding : INTO.seat;
+  Object.assign(hero.gear, NONE, { school: null }, holding.gear);
+  hero.model.setGear(hero.gear);
+  hero.sitting.clear();
+  hero.pos.set(0, 0, seat.ground ? 2.4 : 1.6);
+  hero.facing = Math.PI;
+  const frame = () => {
+    G.time += STEP;
+    hero.update(STEP, true);
+    hero.model.root.updateMatrixWorld(true);
+  };
+  const { model } = hero, { joints, hands } = model;
+  const pieces = model.stows().map(({ node, left }) => ({
+    node, hand: hands[left ? 'L' : 'R'].vis, points: pointsOver(node), left,
+    name: node.name || (left ? 'offhand' : 'weapon'),
+  }));
+  // (he turns what he holds in his fist as he idles: each moment of it, once he's settled)
+  const stood = pieces.map(() => []);
+  for (let t = 0; t < STANDS; t += STEP) {
+    frame();
+    if (t > STANDS / 2) pieces.forEach(({ node, hand }, k) => stood[k].push(inHand(node, hand)));
+  }
+  const shape = bodyShape(joints, { L: hands.L.vis, R: hands.R.vis });
+  const spot = seatSpotAt(seat, 0, 0, hero.pos, hero.radius);
+  if (!spot) return { name: `${holding.name} on the ${kind}`, wrong: ['no spot on it'], by: 'none' };
+  hero.sitting.takeSeat(hero, spot);
+  if (!Number.isFinite(spot.x + spot.z + spot.hip + spot.foot)) throw new Error(`the ${kind}'s spot is no place`);
+  const worst = new Worst(), last = new Map(), inSeat = [];
+  const took = {};
+  let by = LAP, at = 'walking', since = 0, sat = 0, frames = 0;
+  const read = () => {
+    const pose = hero.sitting.pose;
+    if (pose?.motion) by = pose.motion;
+    const when = `${at} ${(pose?.at ?? since).toFixed(2)} s`;
+    const moving = [['hand L', hands.L.vis], ['hand R', hands.R.vis], ['elbow L', joints.elbowL],
+      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...pieces.map(({ name, node }) => [name, node])];
+    for (const [name, node] of moving) {
+      const now = placeOf(node), was = last.get(name);
+      if (was && at !== 'walking') {
+        const most = JUMP[`${name.split(' ')[0]}Goes`] ?? JUMP.goes;
+        worst.see(`${name} goes`, now.at.distanceTo(was.at) * 100, most, when);
+        const turned = degrees(now.turn.angleTo(was.turn));
+        const limb = ['hand', 'elbow', 'ankle'].some((part) => name.startsWith(part));
+        worst.see(`${name} turned`, turned, limb ? JUMP.handTurns : by === LAP ? JUMP.lapTurns : JUMP.turns, when);
+      }
+      last.set(name, now);
+    }
+    for (const { name, node, points } of pieces) {
+      const ends = points.map((point) => point.clone().applyMatrix4(node.matrixWorld)), were = last.get(points);
+      if (were && at !== 'walking') {
+        const most = Math.max(...ends.map((end, k) => end.distanceTo(were[k])));
+        worst.see(`${name}'s far end goes`, most * 100, by === LAP ? JUMP.lapEndGoes : JUMP.endGoes, when);
+      }
+      last.set(points, ends);
+    }
+    if (at === 'walking' || !pose || frames++ % READS_DEPTH) return;
+    for (const { name, by } of breaches(measureBody(joints, { L: hands.L.vis, R: hands.R.vis }))) {
+      worst.see(`${name} past its range, degrees`, by, PAST, when);
+    }
+    for (const { side, limb, leg, depth } of armsInLegs(joints)) {
+      worst.see(`${limb} ${side} into his ${leg}`, depth * 100, IN_LEG, when);
+    }
+    for (const { limb, solid, depth } of armsInBody(joints)) {
+      worst.see(`${limb} into his ${solid}`, depth * 100, IN_TRUNK, when);
+    }
+    for (const { name, node, hand, points, left } of pieces) {
+      let shown = true;
+      for (let up = node; up && up !== hero.obj; up = up.parent) shown &&= up.visible;
+      if (!shown) worst.see(`${name} not shown`, 1, 0, when);
+      const world = points.map((point) => point.clone().applyMatrix4(node.matrixWorld));
+      const fist = placeOf(hand).at;
+      if (at === 'sat' && world.some((point) => point.distanceTo(fist) < IN_HAND)) {
+        worst.see(`${name} held at arm's length, % of it`, 100 * reachOf(joints, left), ARM_BENT, when);
+      }
+      const { part, depth } = depthInBody(world, joints, shape);
+      worst.see(`${name} into his ${part}`, depth * 100, INTO.body, when);
+      inSeat.push({ name, depth: depthInSeat(world, seat), into, when });
+      worst.see(`${name} into the floor`, -Math.min(...world.map(({ y }) => y)) * 100, INTO.floor, when);
+    }
+  };
+  const until = (name, done) => {
+    at = name;
+    for (since = 0; since < MOST; since += STEP) {
+      frame();
+      // (one frame of it, put off by a hand's length)
+      if (canary && name === 'up' && Math.abs(since - 0.5) < STEP / 2) pieces[0]?.node.position.addScalar(0.2);
+      hero.model.root.updateMatrixWorld(true);
+      read();
+      if (done()) {
+        took[name] = since;
+        return;
+      }
+    }
+    worst.see(`still ${name}`, MOST, 0, `${MOST} s`);
+  };
+  until('walking', () => hero.sitting.phase === 'down');
+  until('down', () => hero.sitting.phase === 'sat');
+  until('sat', () => (sat += STEP) > SITS);
+  hero.sitting.stand();
+  // (hurried, as a key or a foe gets him up: what's flung then is flung only then)
+  hero.sitting.hurries = true;
+  until('up', () => !hero.sitting.phase);
+  // (a longbow is a hand deep in a tall column whenever he stands before one: his carriage, not the motion's fault)
+  hero.model.root.updateMatrixWorld(true);
+  const standing = new Map(pieces.map(({ name, node, points }) => (
+    [name, depthInSeat(points.map((point) => point.clone().applyMatrix4(node.matrixWorld)), seat)])));
+  for (const { name, depth, into, when } of inSeat) {
+    worst.see(`${name} into the seat`, depth, into + standing.get(name), when);
+  }
+  // (had again once it's as he had it at any moment)
+  const back = pieces.map(() => ({ off: Infinity, turned: Infinity }));
+  for (let t = 0; t < STANDS; t += STEP) {
+    frame();
+    pieces.forEach(({ node, hand }, k) => {
+      const now = inHand(node, hand);
+      for (const { at, turn } of stood[k]) {
+        back[k].off = Math.min(back[k].off, now.at.distanceTo(at) * 100);
+        back[k].turned = Math.min(back[k].turned, degrees(now.turn.angleTo(turn)));
+      }
+    });
+  }
+  pieces.forEach(({ name }, k) => {
+    worst.see(`${name} off his fist, up again,`, back[k].off, BACK.off, 'the end');
+    worst.see(`${name} in his fist, up again, turned`, back[k].turned, BACK.turned, 'the end');
+  });
+  const lasts = `down ${(took.down ?? 0).toFixed(1)} s, up ${(took.up ?? 0).toFixed(1)} s`;
+  return { name: `${holding.name} on the ${kind}`, by, lasts, wrong: worst.lines() };
+}
+
+/** Every motion's file at hand, as his walk to a seat fetches it in play. */
+async function fetchMotions() {
+  const { readdirSync } = await import('node:fs');
+  const names = readdirSync(new URL('../../../src/data/sitMotions', import.meta.url)).map((file) => file.slice(0, -5));
+  while (names.some((name) => motionNamed(name) === undefined)) await new Promise((next) => setTimeout(next, 20));
+}
+
+await fetchMotions();
+const named = ({ name }) => !only || only.some((each) => name.toLowerCase().includes(each.toLowerCase()));
+const asked = holdings().filter(named).filter((_, k) => k % among === mine);
+for (const holding of asked) {
+  for (const kind of kinds) {
+    try {
+      const { name, by, lasts, wrong } = await play(holding, kind);
+      const line = `${wrong.length ? 'WRONG' : 'clear'} ${name}: ${by}, ${lasts}`;
+      process.send({ line, wrong: wrong.map((each) => `${name}: ${each}`) });
+    } catch (error) {
+      const name = `${holding.name} on the ${kind}`;
+      process.send({ line: `WRONG ${name}`, wrong: [`${name}: ${error.stack}`] });
+    }
+  }
+}
+// (what it said is on its way: ended at once, Node on Windows fails closing its pipe)
+setTimeout(() => process.exit(0), 50);

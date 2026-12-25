@@ -85,6 +85,9 @@ export function seatStands(s: Seat): boolean {
   return (s.floor === undefined || (s.floor > 0) === standsAloft()) && !s.circles.some((o) => o.prop?.broken);
 }
 
+/** how much further from a seat than his own depth he stands to sit (m), the first there's room for */
+const STANDS_OFF = [0.06, 0.02];
+
 /** The spot on `seat` nearest (`px`, `pz`) on his side of it, or none: its top out of a seat's heights there, or the
  *  floor he'd stand on to sit taken by another prop or the wall (`radius` his). */
 export function seatSpot(seat: Seat, px: number, pz: number, radius: number): SeatSpot | null {
@@ -116,10 +119,21 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   if ((!seat.cushion && height < SEAT.low) || height > SEAT.high) return null;
   if (seat.entry) return { seat, x, z, fx: seat.entry.x, fz: seat.entry.z,
     yaw: Math.atan2(nx, nz), hip: height + SEAT.hipOver, foot: 0.27 };
-  const out = seat.feet ?? Math.max(...seat.circles.map((o) => o.r)) + nearOf(seat) + 0.02;
+  const nearest = Math.max(...seat.circles.map((o) => o.r)) + nearOf(seat);
+  // (a step back where there's room, or a staff's foot brushed the seat; between a stool and its bar there's none)
+  const steps = seat.feet ? [seat.feet] : STANDS_OFF.map((off) => nearest + off);
+  const out = steps.find((step) => floorFree(seat, cx + nx * step, cz + nz * step, radius));
+  if (!out) return null;
   const fx = cx + nx * out, fz = cz + nz * out;
-  if (!floorFree(seat, fx, fz, radius)) return null;
   return { seat, x, z, fx, fz, yaw: Math.atan2(nx, nz), hip: height + SEAT.hipOver, foot: out - seat.sit };
+}
+
+/** `spot` by a fire moved out from it by `by` (m), or as it was where the floor there isn't free. */
+export function furtherOut(spot: SeatSpot, radius: number, by: number): SeatSpot {
+  const [x, z] = [Math.sin(spot.yaw) * by, Math.cos(spot.yaw) * by];
+  const out = { ...spot, x: spot.x - x, z: spot.z - z, fx: spot.fx - x, fz: spot.fz - z };
+  const free = floorFree(spot.seat, out.x, out.z, radius) && floorFree(spot.seat, out.fx, out.fz, radius);
+  return free ? out : spot;
 }
 
 /** The point on the seat's line nearest (`px`, `pz`), and the way out from it to his side (across a log's line, not
@@ -151,11 +165,46 @@ export function whereSat(seats: readonly Seat[], x: number, z: number, reach: nu
   return seats.some((s) => {
     const { cx, cz } = nearestOn(s, x, z), d = Math.hypot(x - cx, z - cz);
     const from = s.ground ? s.sit - SEAT.ground.foot - SEAT.body.feet : 0;
-    const to = s.sit + (s.ground ? SEAT.body.back : SEAT.body.legs);
+    const to = s.sit + (s.ground ? SEAT.ground.further + SEAT.body.back : SEAT.body.legs);
     return d > from - reach && d < to + reach;
   });
 }
 
+/** Whether a body sat on `seat` needs both hands there, so what he holds is hung on his back first: at a board, a card
+ *  table, the spinet or in a bed, and on any seat of the tavern, where a mug is served (`room`: the room he's in).
+ *  Anywhere else he keeps a one-hander alone (`entities/models/sit.ts` and the heroes'), and puts by what's long
+ *  (`Stowed.long`) and two things together. */
+export const handsNeeded = (seat: Seat, room: string | null): boolean =>
+  room === 'tavern' || !!seat.entry || !!seat.piano || !!seat.bed;
+
+/** Whether `seat` has room for one body alone: a stool, a stone, an armchair. */
+const seatsOne = (seat: Seat): boolean => Math.hypot(seat.bx - seat.ax, seat.bz - seat.az) < 0.1;
+
+/** how far inside a seat's circle, wider than the seat, a thing's foot may stand (m) */
+const LEANS_INTO = 0.02;
+
+/** Whether what a body about to sit on `seat` stands beside him, at (`x`, `z`) on the floor, leans on the seat: a bed, an
+ *  armchair's arm, or a log or a bench that runs on that far. A stool or a stone doesn't, nor a chair drawn to a table. */
+export function leansOn(seat: Seat, x: number, z: number): boolean {
+  if (seat.ground || seat.entry || seat.piano || seat.stool) return false;
+  const long = Math.hypot(seat.bx - seat.ax, seat.bz - seat.az);
+  if (seat.bed || (seat.faces && seatsOne(seat))) return true;
+  if (seatsOne(seat)) return false;
+  // (a log's thick end stood out past his heels, and a bow's lower limb 24 cm into it)
+  if (seat.circles.some((circle) => Math.hypot(x - circle.x, z - circle.z) < circle.r - LEANS_INTO)) return false;
+  const along = ((x - seat.ax) * (seat.bx - seat.ax) + (z - seat.az) * (seat.bz - seat.az)) / long;
+  return along > 0 && along < long;
+}
+
+/** The seat nearest (`x`, `z`), within `reach` (m), or none. */
+export function seatNear(seats: readonly Seat[], x: number, z: number, reach: number): Seat | null {
+  let near: Seat | null = null, least = reach;
+  for (const seat of seats) {
+    const { cx, cz } = nearestOn(seat, x, z), away = Math.hypot(x - cx, z - cz);
+    if (away < least) [near, least] = [seat, away];
+  }
+  return near;
+}
 
 /** Whether a hero of `radius` stands clear at (`x`, `z`) of every prop but the seat, and of the wall. */
 export function floorFree(s: Seat, x: number, z: number, radius: number): boolean {

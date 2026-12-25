@@ -2,7 +2,10 @@
 import { resolve } from 'node:path';
 
 /** the switches that take nothing, by the field each sets */
-const SWITCHES = { '--film': 'film', '--watch': 'watch', '--keep': 'keep', '--stop': 'stop' };
+const SWITCHES = {
+  '--film': 'film', '--watch': 'watch', '--keep': 'keep', '--stop': 'stop', '--join': 'join', '--where': 'where',
+  '--bake': 'bake', '--check': 'check', '--quick': 'quick',
+};
 /** the ones that take a word, read as the function says, for a play */
 const TAKES = {
   '--views': ['views', (word) => word.split(',')],
@@ -43,6 +46,7 @@ export function readTries(text) {
 export function readArguments(words) {
   const asked = {
     files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keep: false, stop: false,
+    join: false, where: false, bake: false, check: false, quick: false,
     name: null, sets: [], tries: null, keeper: null,
   };
   const keeper = { task: '', from: 'walk', after: 0, seconds: 3 };
@@ -59,8 +63,9 @@ export function readArguments(words) {
     } else if (word.startsWith('--')) throw new Error(`pose: no option ${word} (README.md lists them)`);
     else asked.files.push(resolve(word));
   }
-  if (!asked.files.length && !asked.keeper && !asked.keep && !asked.stop) {
-    throw new Error('pose: a motion\'s file (tools/pose/motions/fire.json)');
+  const whole = asked.keeper || asked.keep || asked.stop || asked.bake || asked.check;
+  if (!asked.files.length && !whole) {
+    throw new Error('pose: a motion\'s file (tools/pose/motions/fire-one.json)');
   }
   return asked;
 }

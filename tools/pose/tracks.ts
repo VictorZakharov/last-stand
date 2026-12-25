@@ -27,20 +27,38 @@ function slopeAt(times: readonly number[], values: readonly number[], k: number)
   return (weightIn + weightOut) / (weightIn / into + weightOut / out);
 }
 
+type Slope = (times: readonly number[], values: readonly number[], k: number) => number;
+
 /** A number's track at `t`: through every key, smooth, at rest at both ends (Fritsch and Carlson's monotone cubic). */
-export function numberAt(times: readonly number[], values: readonly number[], t: number): number {
+export function numberAt(times: readonly number[], values: readonly number[], t: number, slope: Slope = slopeAt): number {
   const { from, to, share } = between(times, t);
   if (from === to) return values[from];
   const span = times[to] - times[from];
   const s2 = share * share;
   const s3 = s2 * share;
   return values[from] * (2 * s3 - 3 * s2 + 1) + values[to] * (3 * s2 - 2 * s3)
-    + span * ((s3 - 2 * s2 + share) * slopeAt(times, values, from) + (s3 - s2) * slopeAt(times, values, to));
+    + span * ((s3 - 2 * s2 + share) * slope(times, values, from) + (s3 - s2) * slope(times, values, to));
 }
 
 /** A list of numbers' track at `t`, each number a track of its own. */
 export function listAt(times: readonly number[], values: readonly (readonly number[])[], t: number): number[] {
   return values[0].map((_, k) => numberAt(times, values.map((value) => value[k]), t));
+}
+
+/** How fast a thing swung through key `k` goes there: on past it, though some of its numbers turn back at it (Catmull
+ *  and Rom's). By `slopeAt` those stood still there, and a blade all but stopped as it went through upright. */
+const swungSlope: Slope = (times, values, k) => {
+  if (k === 0 || k === times.length - 1) return 0;
+  const before = times[k] - times[k - 1];
+  const after = times[k + 1] - times[k];
+  const into = (values[k] - values[k - 1]) / before;
+  const out = (values[k + 1] - values[k]) / after;
+  return (into * after + out * before) / (before + after);
+};
+
+/** A list of numbers at `t` as one swing through its keys, at rest at its ends alone. */
+export function swingAt(times: readonly number[], values: readonly (readonly number[])[], t: number): number[] {
+  return values[0].map((_, k) => numberAt(times, values.map((value) => value[k]), t, swungSlope));
 }
 
 /** The four numbers at `from` of each of `values` (a turn's), their signs changed so each is nearest the one before:
@@ -59,5 +77,17 @@ export function checkTimes(name: string, keys: readonly Key<unknown>[]): void {
   keys.forEach(([at], k) => {
     if (!k || at > keys[k - 1][0]) return;
     throw new Error(`${name}: the key at ${at} s comes after one at ${keys[k - 1][0]} s`);
+  });
+}
+
+/** Stances with their step, the last of their numbers, counted on from one to the next: let fall from its end to none
+ *  between two frames, the game read half a step there and his foot was 10 cm up for one frame. */
+export function stepsCounted(stances: readonly (readonly number[])[]): number[][] {
+  let steps = 0, before = 0;
+  return stances.map((stance) => {
+    const step = stance[stance.length - 1];
+    if (step < before - 0.5) steps++;
+    before = step;
+    return [...stance.slice(0, -1), steps + step];
   });
 }

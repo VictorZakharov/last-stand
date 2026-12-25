@@ -1,6 +1,10 @@
 // `npm run lab -- sit`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { fixtureFrom, picturePairs, asText, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { fixtureFrom, tunesFrom, picturePairs, asText, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { filmWritten } from '../sceneFilm.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+
+/** the frames a second its films are made at (page/sitClip.ts) */
+const FILM_RATE = 30;
 
 /** `lab sit`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -23,6 +27,24 @@ export default {
       help: 'no measures: the warrior sat, each way of holding his gear on each seat, numbered pictures from three '
         + 'sides',
     },
+    film: {
+      kind: 'switch',
+      help: 'no measures: each seat\'s sit filmed from beside it, down and up again, an mp4 each in out/sit/film '
+        + '(with --holdings, each way named of holding his weapons)',
+    },
+    holdings: {
+      kind: 'list',
+      usage: 'all',
+      help: 'no pictures: every way he can hold his weapons on every seat (or those named: maul,"two of"), one line a '
+        + 'sit, on one page booted cold (lab check --commands sit deals them to pages side by side)',
+    },
+    tries: {
+      kind: 'text',
+      usage: 'name.field=v|...',
+      help: 'with --holdings, each sit once for each of these --tune values, a | between them, all on the one page '
+        + '(each names the same fields: a value stays set till the next)',
+    },
+    shard: { kind: 'text', usage: 'k/n', help: 'with --holdings, the k-th of n shares of the sits' },
     round: {
       kind: 'switch',
       help: 'no pictures: E pressed from 12 ways round every seat of each kind, from near and far, and why he did '
@@ -44,20 +66,29 @@ export default {
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },
+  check(options) {
+    // (a sit reads nothing of the fight, the bosses or the other heroes, whose warm-ups were 40 s of a 62 s boot)
+    if (options.holdings) options.cold ??= true;
+  },
   each(side, options) {
     const command = {
       fixture: fixtureFrom(options),
       seats: options.seats,
       frames: Boolean(options.frames),
+      holdings: options.holdings,
+      shard: options.shard,
+      tries: options.tries?.split('|').map((name) => ({ name, tune: tunesFrom(name) })),
       round: Boolean(options.round),
       reach: Boolean(options.reach),
       trace: options.trace,
       canary: Boolean(options.canary),
       poses: Boolean(options.poses),
+      film: Boolean(options.film),
     };
     return side.picturedCommand('sit', command);
   },
   finish(results, options, session) {
+    if (options.film) return filmWritten(results, session.outFor('sit'), FILM_RATE);
     return textWithMoments(results, session.outFor('sit'), session.browser);
   },
   textOf: asText,

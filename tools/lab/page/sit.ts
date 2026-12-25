@@ -11,12 +11,17 @@
 // legs through his skirts (`sitCloth.ts`), with a film of the way down and up (`sitFilm.ts`). The canary raises his
 // body off the seat as he sits, pushes what he holds out of his hand, turns it in his hand as he gets up, and reads
 // a cloth point at his knee.
+import { motionsFetched } from '../../../src/entities/sitMotions';
+import { GearSeen, putsBy } from './sitHung';
+import { motionLeft, motionRises } from './sitTimes';
 import { BAR_STOOL_X, BAR_STOOLS } from '../../../src/data/tavern';
 import type { SitState } from '../../../src/types';
 import { boundsOf, Box3, Line3, Maths, Mesh, Node, Quat, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { groundHeight } from '../../../src/world/ground';
-import { SIT_REACH, seatSpot, seatStands, seatTopAt, type Seat } from '../../../src/world/seats';
+import { SIT_REACH, seatSpot, seatStands, seatTopAt, type Seat, type SeatSpot } from '../../../src/world/seats';
+// (by its name alone: main hasn't `furtherOut`, and a named import of it stops an A/B's page loading there)
+import * as Seats from '../../../src/world/seats';
 import { SIT } from '../../../src/entities/sitting';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
 import type { PlaceId } from '../../../src/data/biomes';
@@ -28,9 +33,11 @@ import { BladesApart, bladesCanary } from './sitBlades';
 import { HaftSlide, slideCanary } from './sitSlide';
 import { jerkCanary, SitJerks } from './sitJerks';
 import { FaceClear } from './sitFace';
-import { ARM_LIMITS, bodyBreaches, FIST_OPEN, grippingRanges, grippingSides } from './range';
+import { LEGS_EASE } from './legsSwitch';
+import { ARM_LIMITS, bodyBreaches, drawnHand, FIST_OPEN, grippingRanges, grippingSides } from './range';
 import { ArmsPinned, describeStrain, pinnedCanary } from './armStrain';
 import { cm as cmOf, follow, JERK_FROM, skirtsOf, type Followed } from './coat';
+import { SitClipping } from './sitClipping';
 import { WeaponBody } from './weaponBody';
 import { SEAT_CANARY_CAUGHT, seatCanary, WeaponSeat } from './weaponSeat';
 import { bowOf } from './ranger';
@@ -45,6 +52,8 @@ import { toLobby } from './hallMoves';
 import * as village from '../../../src/game/village';
 import { enterRoom } from '../../../src/game/rooms';
 import { heldHour, holdHour } from '../../../src/game/clock';
+import { everyRoomReady, readyEveryRoom } from '../../../src/game/rooms';
+import { unread } from './unposed';
 import type { RoomId } from '../../../src/data/houses';
 import { coopOpen } from '../../../src/ui/coop';
 
@@ -57,10 +66,17 @@ export interface SitOptions {
   fixture?: Fixture;
   /** no measures: every way of holding his gear on each seat, pictured (`sitPoses.ts`) */
   poses?: boolean;
+  /** filmed from beside each seat, nothing read (`sitClip.ts`) */
+  film?: boolean;
   /** the seats tried, by name (all by default) */
   seats?: string[];
   /** list every frame his skirts jerked as he sat */
   frames?: boolean;
+  /** no pictures: these ways of holding his weapons (`all`, or names) on each seat, `shard` of them (`sitHoldings.ts`) */
+  holdings?: string[];
+  shard?: string;
+  /** with `holdings`, each sit once with each of these tunable values set */
+  tries?: { name: string; tune: Record<string, number[]> }[];
   /** no pictures: E pressed from all round every seat of each kind (`sitRound.ts`) */
   round?: boolean;
   /** no pictures but two: a seat with a reach of its own pointed at from afar and from beside it (`sitReach.ts`) */
@@ -83,7 +99,8 @@ const DEG = 180 / Math.PI;
 const START_OFF = 3;
 /** clear of the props by this to begin with (m): a hero's radius and some */
 const BODY = 0.6;
-const SAT_BY = 16;
+/** he's sat by this, stood idle from none (s): 6 s idle, his walk and his turn, then the longest motion's 5.4 s */
+const SAT_BY = 20;
 /** how long he sits for the reads (s) */
 const SAT_FOR = 7;
 /** his hips' pivot over the seat's top as drawn (m): any higher he sits on air, any lower in the seat */
@@ -113,11 +130,18 @@ const STOOD_OVER = 0.03;
 
 /** an empty hand's palm this far off his legs' surface rests on nothing (m): from review, an empty hand hung beside
  *  the knee, palm forward, touching nothing; the palm's middle down the hand from the wrist and onto its palm (rig
- *  units) */
-const OFF_LEG = 0.06;
+ *  units; the robe over a mage on a high stool holds his 8 cm over them) */
+const OFF_LEG = 0.09;
+/** by a fire his wrists lie on his raised knees and his palms hang beyond them, this far off at most (m) */
+const OFF_KNEE = 0.16;
 /** and this far into the bare leg is into it, through the clothes over it (m: the boots, trousers and robe drawn over
  *  the rig's capsules) */
 const IN_LEG = 0.03;
+/** a drawn hand's palm faces this way, and its little finger's or thumb's edge this one (the canary's) */
+const PALM_OUT = new Vec3(0, 0, -1), PALM_SIDE = new Vec3(1, 0, 0);
+/** and a palm resting on a leg faces down to within this (degrees): the warrior's lay on their edges, thumbs up,
+ *  where the mage's and the ranger's lay 18 */
+const PALM_OFF_DOWN = 50;
 
 /** how far a point of his skirts may wander as he sits still (m): his feet's slow swing and his breath move it a few
  *  centimetres; from the owner, "on log cloth is jerking few times per sec", the drape went round a knee one way and
@@ -129,8 +153,12 @@ const SETTLED = 1.5;
 
 /** how far into his legs or trunk a forearm, a hand, a weapon or the bow may go (m: the bones' capsules, bare; the
  *  clothes over them, a hand resting on a thigh). From play: "ranger hands clipping through legs, in sitting pose near
- *  fire", "bow clipping through body in log sitting"; from review, a maul's haft through his hip sitting down */
-const INTO_BODY = 0.03;
+ *  fire", "bow clipping through body in log sitting"; from review, a maul's haft through his hip sitting down. It was
+ *  3 cm: his hands rest on his knees now, his forearms on his thighs, as deep as `lab sitmotions` allows them) */
+const INTO_BODY = 0.05;
+/** how long an arm may be at the ends of its joints' ranges, in them still (frames): a two-hander is let down and
+ *  lifted off his shoulder with a palm turned right over, for half a second each way */
+const PINNED_MOST = 60;
 /** the views a moment he went into himself is pictured in, close on his hips, his skeleton drawn over him */
 const DEEPEST_VIEWS: ViewName[] = ['right', 'front', 'left', 'above'];
 /** where a close-up of him is framed: over his hips (m) and from how far (on his hips at 1.7, the coat filled it) */
@@ -308,6 +336,14 @@ interface Watch {
   aloft: HeldAloft;
   /** a weapon in each hand through the other */
   blades: BladesApart;
+  clipping: SitClipping;
+  /** the frames seen so far, of which every `CLIP_EVERY`th is read for clipping */
+  clipFrame: number;
+  /** whether the clipping check caught what he holds put through his thigh, sat */
+  clipCaught: boolean;
+  /** what he carries, in sight on every frame */
+  seen: GearSeen;
+  seenCaught: boolean;
   /** a weapon moving along itself through his fist by itself */
   slide: HaftSlide;
   /** a hand, an elbow or the weapon changing its move at once */
@@ -320,6 +356,8 @@ interface Watch {
   fistPast: { frames: number; most: number; at: string };
   /** what he held, as he held it as he began to sit (before he walked to the seat, until then) */
   before: ReturnType<typeof heldNow>;
+  /** what he held as he stood before he walked to the seat */
+  stood: ReturnType<typeof heldNow>;
   /** whether a piece is traced (`--trace`) */
   traced: boolean;
   canary: boolean;
@@ -333,7 +371,7 @@ interface Read {
   ankles: [Vec3, Vec3];
   neck: number;
   /** each empty hand (holding nothing), its palm's gap to his legs (m) */
-  palms: { side: string; gap: number }[];
+  palms: { side: string; gap: number; turned: number; edge: number }[];
   /** the way his hips face, as a world point 1 m ahead of their pivot */
   ahead: Vec3;
 }
@@ -358,18 +396,47 @@ async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
   const problems: string[] = [];
   const moments: Pictured[] = [];
   const cases = CASES.filter((c) => !options.seats?.length || options.seats.includes(c.name));
+  const unknown = options.seats?.filter((name) => !CASES.some((c) => c.name === name)) ?? [];
+  // (asked for a seat it hadn't, it sat nowhere and passed)
+  if (unknown.length) throw new Error(`lab: sit: no seat named ${unknown.join(', ')}: ${CASES.map((c) => c.name).join(', ')}`);
   const fixture = options.fixture ?? {};
   if (options.reach) return (await import('./sitReach')).sitReach(lab, cases, fixture, !!options.canary);
   if (options.round) return (await import('./sitRound')).sitRound(lab, cases, fixture);
+  if (options.holdings) return holdingsOn(lab, cases, fixture, options);
   if (options.canary) return canaryOn(lab, cases[0], fixture, { text, problems, moments });
   for (const each of cases) await trySeat(lab, each, fixture, options, { text, problems, moments });
   return { text: text.join('\n'), problems, moments };
 }
 
+/** `--holdings`: each way of holding his weapons on each seat, nothing pictured. */
+async function holdingsOn(lab: Lab, cases: SeatCase[], fixture: Fixture, options: SitOptions): Promise<Report> {
+  const { sitHoldings } = await import('./sitHoldings');
+  const asked = { asked: options.holdings!, seats: cases.map((c) => c.name), shard: options.shard, tries: options.tries, fixture };
+  return sitHoldings(lab, asked, async (seat, held) => {
+    const out: Out = { text: [], problems: [], moments: [] };
+    await trySeat(lab, cases.find((c) => c.name === seat)!, held, { holdings: options.holdings }, out);
+    return out.problems;
+  });
+}
+
+/** Where he means to sit, asked before he does: with a weapon, further out from a fire than the seat's own spot. */
+function whereHeSits(lab: Lab, spot: SeatSpot): SeatSpot {
+  const { player } = lab;
+  if (!spot.seat.ground || !player.sitsBack || !('furtherOut' in Seats)) return spot;
+  return Seats.furtherOut(spot, player.radius, player.sitsBack());
+}
+
 /** The canary on one seat: his body raised off it as he sits must be caught as sitting on air. */
 async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Promise<Report> {
   out.canary = { pushed: 0, turned: false, twisted: 0, gripped: false, pinned: false, askew: false, fistOff: false, unheld: false };
-  await trySeat(lab, { ...c, asks: [{ what: 'step', held: false }] }, fixture, { canary: true }, out);
+  // (and his legs let go of in a frame, as they were before `legsEase.ts`)
+  const eases = LEGS_EASE.takes;
+  LEGS_EASE.takes = 0;
+  try {
+    await trySeat(lab, { ...c, asks: [{ what: 'step', held: false }] }, fixture, { canary: true }, out);
+  } finally {
+    LEGS_EASE.takes = eases;
+  }
   out.canary.pinned = pinnedCanary(bodyBreaches(lab.joints).angles, ARM_LIMITS);
   out.canary.askew = askewCanary(lab);
   out.canary.fistOff = fistOffCanary(lab);
@@ -381,23 +448,27 @@ async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Prom
       what: `his body raised ${CANARY_RAISE} m off the seat`,
       caught: out.problems.some((problem) => problem.includes('sat on air')),
     },
-    {
-      what: `what he holds pushed out of his hand (${cmOf(out.canary.pushed)} cm read with no hand on it)`,
-      caught: out.canary.pushed >= pushedTo,
-    },
+    { what: 'his legs jumping as the sit takes them', caught: out.problems.some((problem) => problem.includes('or a leg')) },
     { what: 'what he holds turned in his hand as he gets up', caught: out.canary.turned },
     { what: 'his right arm held at its stops', caught: out.canary.pinned },
-    { what: 'a closed fist turned off its handle', caught: out.canary.askew },
-    { what: 'a closed fist moved off its handle', caught: out.canary.fistOff },
     { what: 'a right hand let go with no left on the handle', caught: out.canary.unheld },
   ];
+  // (all he carries put by before he sat, there's nothing in his hands to push out of them)
+  if (out.canary.gripped || out.canary.pushed > 0) {
+    canaries.push({
+      what: `what he holds pushed out of his hand (${cmOf(out.canary.pushed)} cm read with no hand on it)`,
+      caught: out.canary.pushed >= pushedTo,
+    });
+  } else out.text.push('  canary, what he holds pushed out of his hand: not run, nothing in his hands');
   // (sat with a two-hander, his palm rests on its pommel and grips nothing: nothing is in a hand to turn in it)
   if (out.canary.gripped) {
+    canaries.push({ what: 'a closed fist turned off its handle', caught: out.canary.askew });
+    canaries.push({ what: 'a closed fist moved off its handle', caught: out.canary.fistOff });
     canaries.push({
       what: `what he holds turned slowly in his hand, sat (${out.canary.twisted.toFixed(0)}° read)`,
-      caught: out.canary.twisted > IN_HAND_MOST * 2,
+      caught: out.canary.twisted > IN_HAND_MOST,
     });
-  } else out.text.push('  canary, what he holds turned slowly in his hand, sat: not run, nothing gripped sat');
+  } else out.text.push('  canaries of what he grips, sat (turned in his hand, off its handle): not run, nothing gripped sat');
   for (const canary of canaries) {
     out.text.push(`  canary, ${canary.what}: ${canary.caught ? 'caught' : 'MISSED'}`);
     if (!canary.caught) problems.push(`sit: the canary (${canary.what}) was missed`);
@@ -413,6 +484,9 @@ async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Prom
   const fingersCaught = fingers >= FINGERS_UNDER_FROM;
   out.text.push(`  canary, his left hand under the floor: ${fingersCaught ? 'caught' : 'MISSED'} (${cmOf(fingers)} cm)`);
   if (!fingersCaught) problems.push('sit: the canary (his fingers in the floor) was missed');
+  const sunk = sunkCanary(lab);
+  out.text.push(`  canary, him sunk ${cmOf(SUNK_CANARY)} cm in the floor: ${sunk ? 'caught' : 'MISSED'}`);
+  if (!sunk) problems.push('sit: the canary (a piece of him under the floor) was missed');
   const cloth = legsThroughCanary(lab.joints);
   out.text.push(`  canary, legs through the skirts: ${cloth}`);
   if (!cloth.startsWith('caught')) problems.push(`sit: the canary (a cloth point at the knee) was missed`);
@@ -422,7 +496,7 @@ async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Prom
 /** Lets him go to sit by himself once idle, on the seat nearest him, as the measures were made on: the game's own
  *  is off (`SIT.auto`, from the owner: "lets also disable automatic sitting"), and E on the seat pointed at is
  *  `sitKey`'s and `--round`'s. A set-up holds him off it again (`Player.sits`). */
-function letSitIdle(lab: Lab, seat: Seat): void {
+export function letSitIdle(lab: Lab, seat: Seat): void {
   SIT.auto = true;
   lab.player.sitting.only = seat;
   lab.player.sits = true;
@@ -445,6 +519,10 @@ export async function sitOn(lab: Lab, c: SeatCase, fixture: Fixture): Promise<bo
 
 /** A seat tried: sat on, read, and got up from by each of its asks. */
 async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOptions, out: Out): Promise<void> {
+  // (`--holdings`: the place come to is drawn, as a room is built by the frames drawn, and the sit itself isn't)
+  unread.on = false;
+  // (a log is broken by the blow he's asked for at the end of a sit: the next sit's hold had none to sit on)
+  G.arena.restoreProps();
   await showPlace(lab, c, fixture);
   const seat = c.pick(G.arena.seats);
   if (!seat) {
@@ -453,6 +531,7 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   }
   const { at, facing } = startOff(seat);
   await standAt(lab, c, fixture, at, facing);
+  unread.on = Boolean(options.holdings);
   const standing = neckOnScreen(lab);
   letSitIdle(lab, seat);
   const spot = seatSpot(seat, at[0], at[1], lab.player.radius);
@@ -460,6 +539,7 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
     out.problems.push(`sit: the ${c.name} has no spot to sit on from ${at.map((v) => v.toFixed(1))}`);
     return;
   }
+  const meant = whereHeSits(lab, spot);
   const label = `${c.name} (top ${seatTopAt(seat, spot.x, spot.z).toFixed(2)} m)`;
   const watch: Watch = {
     carried: new Carried(lab, options.trace), film: new SitFilm(c.name, c.name in LAID_ON ? [c.views[0], 'back', 'third'] : [c.views[0], 'third']), through: null,
@@ -471,19 +551,21 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
     fire: new FireClear(seat),
     laid: new LaidStill(),
     aloft: new HeldAloft(),
-    blades: new BladesApart(),
+    blades: new BladesApart(), clipping: new SitClipping(seat), clipFrame: 0, clipCaught: true, seen: new GearSeen(lab), seenCaught: true,
     slide: new HaftSlide(),
     jerks: new SitJerks(),
     face: new FaceClear(),
     twoHanded: !!lab.model.offGrip,
     fistPast: { frames: 0, most: 0, at: '' },
-    before: heldNow(lab), canary: !!options.canary, traced: !!options.trace, moments: [],
+    before: heldNow(lab), stood: heldNow(lab), canary: !!options.canary, traced: !!options.trace, moments: [],
   };
   const sat = await untilSat(lab, label, c.views.slice(0, 2), out, watch);
   watch.film.end('down');
   if (!sat) return;
   watch.laid.observe(lab, 'as he sat');
-  const side = (lab.player.pos.x - spot.x) ** 2 + (lab.player.pos.z - spot.z) ** 2;
+  watch.clipCaught = SitClipping.caught(lab);
+  watch.seenCaught = GearSeen.caught(lab);
+  const side = (lab.player.pos.x - meant.x) ** 2 + (lab.player.pos.z - meant.z) ** 2;
   if (side > 0.05 ** 2) out.problems.push(`sit: on the ${c.name} he sat ${Math.sqrt(side).toFixed(2)} m off its spot`);
   out.moments.push(lab.picture(`${c.name}: sat`, c.views));
   if (seat.ground) out.moments.push(fromBeyond(lab, c.name));
@@ -498,10 +580,12 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   }
   const reads = await readSat(lab, options, c.name, out, watch);
   watch.laid.observe(lab, 'sat a while');
-  const rim = c.name in LAID_ON ? describeShieldRim(shieldRimOver(lab), c.name) : '';
+  // (kept in his hand; hung on his back it's off the floor)
+  const rim = c.name in LAID_ON && !putsBy(lab) ? describeShieldRim(shieldRimOver(lab), c.name) : '';
   if (rim) out.problems.push(rim);
   judgeSat(c, label, reads, seat, out);
   judgeFraming(c.name, standing, neckOnScreen(lab), out);
+  const satAt = lab.player.pos.clone();
   for (const ask of c.asks) {
     await askOf(lab, c, ask, out, watch);
     watch.film.end('up');
@@ -510,6 +594,10 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   for (const line of watch.carried.traced) out.text.push(`    ${line}`);
   // (and, traced, each frame an arm was at its stops)
   if (options.trace) out.text.push(...watch.pinned.listed);
+  // (E sits him down whatever he holds: said once a seat, not once a weapon, a third of a sit's time)
+  if (options.holdings) return;
+  // (a held step walked him 11 m off a stone, past where a seat can be pointed at)
+  if (lab.player.pos.distanceTo(satAt) > SIT.reach / 2) lab.player.pos.copy(satAt);
   await sitKey(lab, c, seat, out);
 }
 
@@ -522,9 +610,14 @@ export async function within(lab: Lab, done: () => boolean, frames: number): Pro
   return done();
 }
 
-/** The point of a seat the mouse is put over: its middle, on its top (a fire's a little over the floor). */
+/** how far off a seat's very middle the mouse is put (m): there a round stool's triangles all meet, and the ray slipped
+ *  between them for a frame, its outline gone as E was pressed */
+const OFF_MIDDLE = 0.03;
+
+/** The point of a seat the mouse is put over: by its middle, on its top (a fire's a little over the floor). */
 export function seatMiddle(seat: Seat): Vec3 {
-  const x = (seat.ax + seat.bx) / 2, z = (seat.az + seat.bz) / 2;
+  const x = (seat.ax + seat.bx) / 2 + OFF_MIDDLE;
+  const z = (seat.az + seat.bz) / 2 + OFF_MIDDLE / 2;
   const y = seat.ground ? groundHeight(x, z) + FIRE_AIM : seatTopAt(seat, x, z);
   return new Vec3(x, y, z);
 }
@@ -625,6 +718,9 @@ function judgeFraming(name: string, standing: Framed, sat: Framed, out: Out): vo
   }
 }
 
+/** the frames from one reading of what cuts into him to the next */
+const CLIP_EVERY = 6;
+
 /** A frame of what's followed: what he carries, his legs through his skirts (the deepest pictured as it deepens). */
 function watchFrame(lab: Lab, name: string, frame: string, watch: Watch, skirts: Followed[]): void {
   watch.carried.observe(frame);
@@ -636,10 +732,17 @@ function watchFrame(lab: Lab, name: string, frame: string, watch: Watch, skirts:
   readAskew(lab, frame, watch);
   readFistOn(lab, frame, watch);
   readRegrip(lab, frame, watch);
-  watch.fire.observe(lab, frame);
+  // (as he sits alone: stood up again a step from a fire, he carries what he carries anywhere)
+  if (lab.player.sitting.pose) watch.fire.observe(lab, frame);
   watch.laid.observe(lab, frame);
   watch.aloft.observe(lab, frame);
   watch.blades.observe(lab, frame);
+  // (surfaces against surfaces, so a few frames of the way and not each)
+  if (lab.player.sitting.pose && watch.clipFrame++ % CLIP_EVERY === 0) {
+    const cut = watch.clipping.observe(lab, frame);
+    if (cut) watch.moments.push(closeUp(lab, `${name}: ${cut}`, DEEPEST_VIEWS, false));
+  }
+  watch.seen.observe(frame);
   watch.slide.observe(lab, frame);
   watch.jerks.observe(lab, frame);
   watch.face.observe(lab, frame);
@@ -648,7 +751,8 @@ function watchFrame(lab: Lab, name: string, frame: string, watch: Watch, skirts:
   if (!watch.through || through.depth > watch.through.depth) watch.through = { ...through, at: frame };
   if (through.depth < watch.shown + PICTURE_DEEPER) return;
   watch.shown = through.depth;
-  const label = `${name}: his ${through.leg} ${cmOf(through.depth)} cm through his ${through.skirt} (${frame})`;
+  const label = `${name}: his ${through.leg} ${cmOf(through.depth)} cm through his ${through.skirt}, `
+    + `${cmOf(through.below)} cm below its top (${frame})`;
   watch.moments.push(closeUp(lab, label, DEEPEST_VIEWS, false));
 }
 
@@ -848,7 +952,7 @@ function judgeWatch(name: string, watch: Watch, out: Out): void {
   if (touched) out.problems.push(touched);
   if (!watch.fire.caughtTouch()) out.problems.push('sit: the canary (his weapon low over the fire\'s stones) was missed');
   if (!watch.laid.caught()) out.problems.push('sit: the canary (what he laid down stirred) was missed');
-  const stirred = watch.laid.describe(name, watch.twoHanded && name in LAID_ON);
+  const stirred = watch.laid.describe(name, false);
   if (stirred) out.problems.push(stirred);
   const aloft = watch.aloft.describe(name);
   if (aloft) out.problems.push(aloft);
@@ -863,9 +967,15 @@ function judgeWatch(name: string, watch: Watch, out: Out): void {
   if (!bunchedCanary()) out.problems.push('sit: the canary (a two-hander taken up with his fists bunched) was missed');
   const bladesRead = watch.blades.summary(name);
   if (bladesRead) out.text.push(bladesRead);
+  out.text.push(`  by the ${name}, ${watch.clipping.summary()}`);
+  for (const cut of watch.clipping.problems()) out.problems.push(`sit: by the ${name}, ${cut}`);
   const blades = watch.blades.describe(name);
   if (blades) out.problems.push(blades);
+  if (!watch.clipCaught) out.problems.push('sit: the canary (what he holds put through his thigh) was missed');
   if (!bladesCanary()) out.problems.push('sit: the canary (two weapons through each other) was missed');
+  out.text.push(`  by the ${name}, ${watch.seen.summary()}`);
+  for (const gone of watch.seen.problems()) out.problems.push(`sit: by the ${name}, ${gone}`);
+  if (!watch.seenCaught) out.problems.push('sit: the canary (what he carries hidden) was missed');
   const slid = watch.slide.describe(name);
   if (slid) out.problems.push(slid);
   if (!slideCanary()) out.problems.push('sit: the canary (a weapon moving through his fist by itself) was missed');
@@ -927,12 +1037,12 @@ function judgeWatch(name: string, watch: Watch, out: Out): void {
   const fingers = watch.fingers.describe();
   if (fingers) out.problems.push(`sit: by the ${name}, ${fingers}`);
   else if (watch.traced) out.text.push(`    ${watch.fingers.describeNearest()}`);
-  const pinned = watch.pinned.describe();
+  const pinned = watch.pinned.frames > PINNED_MOST ? watch.pinned.describe() : '';
   if (pinned) out.problems.push(`sit: by the ${name}, ${pinned} (the stops: ${watch.pinned.tally()})`);
   const through = watch.through;
   if (through) {
     out.problems.push(`sit: by the ${name}, his ${through.leg} ${cmOf(through.depth)} cm through his ${through.skirt} `
-      + `(${through.at})`);
+      + `${cmOf(through.below)} cm below its top (${through.at})`);
   }
   out.moments.push(...watch.moments.splice(0), ...watch.film.moments());
 }
@@ -996,6 +1106,15 @@ function fromBeyond(lab: Lab, name: string): Pictured {
 
 const _box = new Box3();
 
+/** The world's box round a mesh's own points, what hangs under it left out: a bow's limb carries the vines of every bow
+ *  hidden on it, and a plain one's read 9 cm in the floor by a vine no one sees. */
+function ownBounds(mesh: Mesh, box: Box3): void {
+  const at = mesh.geometry.attributes.position;
+  const point = new Vec3();
+  box.makeEmpty();
+  for (let i = 0; i < at.count; i++) box.expandByPoint(point.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld));
+}
+
 /** The piece of him drawn deepest under the floor (a staff's foot as he sits low), and how deep (m), less what it
  *  says it's stuck in (a greatsword stood point down, `userData.stuckIn` on it or over it). */
 function deepestUnder(lab: Lab): { name: string; depth: number } {
@@ -1004,12 +1123,41 @@ function deepestUnder(lab: Lab): { name: string; depth: number } {
   lab.model.root.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh || !shown(mesh) || (mesh as SkinnedMesh).isSkinnedMesh) return;
-    boundsOf(mesh, _box, true);
+    ownBounds(mesh, _box);
     const mid = _box.getCenter(new Vec3());
-    const depth = groundHeight(mid.x, mid.z) - _box.min.y - stuckIn(mesh);
+    const ground = groundHeight(mid.x, mid.z) - stuckIn(mesh);
+    // (by its points once its box is in: a slanted bow tip's box hangs 2 cm lower than the tip)
+    if (ground <= _box.min.y) return;
+    const depth = ground - lowestPoint(mesh);
     if (depth > deepest.depth) deepest = { name: nameOf(mesh, lab.joints), depth };
   });
   return deepest;
+}
+
+const _corner = new Vec3();
+
+/** The height of `mesh`'s lowest point (world, m). */
+function lowestPoint(mesh: Mesh): number {
+  const { position } = mesh.geometry.attributes;
+  let low = Infinity;
+  for (let k = 0; k < position.count; k++) {
+    low = Math.min(low, _corner.fromBufferAttribute(position, k).applyMatrix4(mesh.matrixWorld).y);
+  }
+  return low;
+}
+
+/** how far the canary sinks him in the floor (m) */
+const SUNK_CANARY = 0.2;
+
+/** Him let into the floor: the read of what's under it must see it. */
+function sunkCanary(lab: Lab): boolean {
+  const { root } = lab.model;
+  const before = deepestUnder(lab).depth;
+  root.position.y -= SUNK_CANARY / (root.parent?.getWorldScale(new Vec3()).y ?? 1);
+  const sunk = deepestUnder(lab).depth;
+  root.position.y += SUNK_CANARY / (root.parent?.getWorldScale(new Vec3()).y ?? 1);
+  root.updateMatrixWorld(true);
+  return sunk > before + SUNK_CANARY / 2 && sunk > UNDER_MOST;
 }
 
 /** Of what's stood on its end on the floor as he sits (`userData.stoodOn`: the mage's staff, slid up through his fist
@@ -1057,6 +1205,7 @@ function nameOf(piece: Node, joints: Lab['joints']): string {
  *  every prop by a body's width (the arena's middle side first), facing it. */
 /** Him gone into house `id`'s room, as its door takes him in. */
 async function intoRoom(lab: Lab, id: RoomId): Promise<void> {
+  await built(lab, `${id}'s room`, () => everyRoomReady([id]), () => readyEveryRoom([id]));
   await enterRoom(id);
   await lab.until(() => G.arena.room === id, 10 * RATE, `the ${id}'s room shown`);
   await lab.step(Math.round(PLACED_SETTLE * RATE));
@@ -1104,7 +1253,24 @@ const PLACED_SETTLE = 0.5;
  * up there, where the lobby was shown: a biome picked there isn't shown), or the village's lobby, a run set up and
  * left for it each case (his gear and the view the set-up's), as a player stands there between runs.
  */
+/** the longest a battleground's build is waited for, by the browser's clock (ms) */
+const BUILT_BY = 180_000;
+
+/** A place built, on a page booted cold (one the lab warmed has them all): begun by `build`, until it's `done`. */
+async function built(lab: Lab, name: string, done: () => boolean, build: () => unknown): Promise<void> {
+  if (done()) return;
+  const until = window.__labClock.realNow() + BUILT_BY;
+  void build();
+  while (!done()) {
+    if (window.__labClock.realNow() > until) throw new Error(`lab: sit: the ${name} never got built`);
+    await lab.step(1);
+    // (its steps are tasks of the browser's, which the lab's clock doesn't run)
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+}
+
 export async function showPlace(lab: Lab, c: SeatCase, fixture: Fixture): Promise<void> {
+  await motionsFetched();
   if (c.place === 'village') {
     // (set up for each case: his gear is the set-up's, and `--poses` asks every weapon style in turn)
     await lab.setup(fixture);
@@ -1119,6 +1285,8 @@ export async function showPlace(lab: Lab, c: SeatCase, fixture: Fixture): Promis
     lab.sameMoment();
     return;
   }
+  const { place } = c;
+  await built(lab, place, () => G.arena.biomeBuilt(place), () => G.arena.buildBiome(place));
   if (G.arena.biome !== c.place) G.arena.setBiome(c.place);
   if (G.arena.place !== c.place) await lab.setup(fixture);
 }
@@ -1215,7 +1383,7 @@ async function untilSat(lab: Lab, label: string, views: ViewName[], out: Out, wa
       return true;
     }
   }
-  out.problems.push(`sit: idle ${SAT_BY} s by the ${label}, he never sat${walked ? '' : ' (never walked there)'}`);
+  out.problems.push(`sit: idle ${SAT_BY} s by the ${label}, he never sat (${walked ? stageOf(sitting.pose) || 'on his feet' : 'never walked there'})`);
   return false;
 }
 
@@ -1419,11 +1587,22 @@ function readNow(lab: Lab): Read {
 }
 
 /** Each empty hand, its palm's gap to his legs. */
-function emptyPalms(lab: Lab): { side: string; gap: number }[] {
+function emptyPalms(lab: Lab): Read['palms'] {
   const sides = [{ side: 'L', hand: lab.joints.handL }, { side: 'R', hand: lab.joints.handR }];
   return sides
     .filter(({ hand }) => !holdsSomething(hand))
-    .map(({ side, hand }) => ({ side, gap: legGap(lab.joints, hand.localToWorld(_f.copy(PALM_AT))) }));
+    .map(({ side, hand }) => ({
+      side,
+      gap: legGap(lab.joints, hand.localToWorld(_f.copy(PALM_AT))),
+      turned: offDown(drawnHand(hand), PALM_OUT),
+      edge: offDown(drawnHand(hand), PALM_SIDE),
+    }));
+}
+
+/** How far `way` of a hand as it's drawn is off straight down (degrees). */
+function offDown(hand: Node, way: Vec3): number {
+  const faces = way.clone().transformDirection(hand.matrixWorld);
+  return Math.acos(Math.max(-1, Math.min(1, -faces.y))) * DEG;
 }
 
 /** Whether `hand` holds something: a piece shown under it that isn't skinned (the hand's own is). A weapon stood up
@@ -1472,20 +1651,29 @@ function judgeSat(c: SeatCase, label: string, reads: Read[], seat: Seat, out: Ou
   if (glance < GLANCED) out.problems.push(`sit: on the ${c.name} he never glanced round (${glance.toFixed(0)}°)`);
   out.text.push(`  ${label}: hips ${lowest.toFixed(2)} to ${highest.toFixed(2)} m over its top, feet ${feet} `
     + `(${least.toFixed(2)} to ${most.toFixed(2)} m)${down ? `, slid ${(slid * 100).toFixed(1)} cm` : ''}, `
-    + `${fire}glanced ${glance.toFixed(0)}°, ${judgeHands(c, reads, out)}`);
+    + `${fire}glanced ${glance.toFixed(0)}°, ${judgeHands(c, seat, reads, out)}`);
 }
 
 /** His empty hands judged on his legs, each frame he sits; what's said of them. */
-function judgeHands(c: SeatCase, reads: Read[], out: Out): string {
+function judgeHands(c: SeatCase, seat: Seat, reads: Read[], out: Out): string {
   const gaps = reads.flatMap((r) => r.palms.map((p) => p.gap));
   const off = Math.max(0, ...gaps), into = Math.min(off, ...gaps);
   const cm = (m: number) => (m * 100).toFixed(0);
   if (into < -IN_LEG) out.problems.push(`sit: on the ${c.name} an empty hand is in his leg (${cm(-into)} cm)`);
-  if (off > OFF_LEG) {
+  if (off > (seat.ground ? OFF_KNEE : OFF_LEG)) {
     out.problems.push(`sit: on the ${c.name} an empty hand rests on nothing (${cm(off)} cm off his legs)`);
   }
   const empty = [...new Set(reads.flatMap((r) => r.palms.map((p) => p.side)))].join('') || 'none';
-  return `empty hands (${empty}) ${cm(into)} to ${cm(off)} cm off his legs`;
+  // (over a raised knee by a fire they hang)
+  const palms = reads.flatMap((r) => r.palms);
+  const turned = Math.max(0, ...palms.map((p) => p.turned));
+  if (!seat.ground && turned > PALM_OFF_DOWN) {
+    out.problems.push(`sit: on the ${c.name} an empty hand lies on its edge (its palm ${turned.toFixed(0)}° off down)`);
+  }
+  if (!seat.ground && palms.length && !palms.some((p) => p.edge > PALM_OFF_DOWN)) {
+    out.problems.push('sit: the canary (a hand on its edge) was missed');
+  }
+  return `empty hands (${empty}) ${cm(into)} to ${cm(off)} cm off his legs, their palms ${turned.toFixed(0)}° off down`;
 }
 
 /** By a fire, his way to it judged; what's said of it. */
@@ -1521,7 +1709,9 @@ interface AskRead {
 
 /** Whether he's sat with all of it done: his body down and his hands' part after it (`SitState.after`). */
 export function satWhole(pose: SitState | null): boolean {
-  return !!pose && pose.w >= 1 && pose.after >= 1;
+  if (!pose) return false;
+  const left = motionLeft(pose);
+  return left === null ? pose.w >= 1 && pose.after >= 1 : left >= 1;
 }
 
 /** Whether his body or his hands are on their way (between their ends) this frame. */
@@ -1540,7 +1730,9 @@ function shortStage(pose: SitState | null): string {
 
 /** How much of the sit there is to undo: his body's share down and his hands' stages (0 up, 3 sat with all done). */
 function sitLeft(pose: SitState | null): number {
-  return pose ? pose.before + pose.w + pose.after : 0;
+  if (!pose) return 0;
+  const left = motionLeft(pose);
+  return left === null ? pose.before + pose.w + pose.after : left * 3;
 }
 
 /** Which of his hands' stages the sit is in, as words after its share down (none while his body moves). */
@@ -1583,7 +1775,8 @@ async function askOf(lab: Lab, c: SeatCase, ask: Ask, out: Out, watch: Watch): P
   judgeAsk(what, ask, reads, out, most);
   for (const said of into.problems()) out.problems.push(`sit: by the ${c.name}, getting up, ${said}`);
   if (into.moment) out.moments.push(into.moment);
-  if (!ask.held) judgeHeldAgain(lab, what, watch, out);
+  if (ask.held) return;
+  judgeHeldAgain(lab, what, watch, out);
 }
 
 /** What he held before he sat, held as it was once he's up again (the canary turns it in his hand, read against
@@ -1595,7 +1788,10 @@ function judgeHeldAgain(lab: Lab, what: string, watch: Watch, out: Out): void {
     out.canary.turned = !!turned && heldApart(now, heldNow(lab)).length > 0;
     turned?.();
   }
-  const apart = heldApart(watch.before, now);
+  // (or as he held it standing, before he walked there: `before` is read on his last step, his guard down, and stood
+  // again it's up, his shield 28 cm from there)
+  const stood = heldApart(watch.stood, now).map((piece) => piece.name);
+  const apart = heldApart(watch.before, now).filter((piece) => stood.includes(piece.name));
   for (const piece of apart) {
     const how = piece.gone ? 'no longer in his hand'
       : `${cmOf(piece.off)} cm off and ${piece.turned.toFixed(0)}° turned from how he held it`;
@@ -1643,7 +1839,11 @@ function pushOutOfHand(lab: Lab, frame: number): (() => void) | null {
  *  chose the whole slow reverse when a key gets him up: a greatsword out of the ground, then up, then onto his
  *  shoulder, about 2.3 s; with nothing in his hands, 0.8 s) */
 function riseMost(lab: Lab, c: SeatCase): number {
-  const ground = !!c.pick(G.arena.seats)?.ground;
+  const pose = lab.player.sitting.pose;
+  const byMotion = pose && motionRises(pose);
+  if (byMotion) return byMotion + RISE_ROOM;
+  const seat = c.pick(G.arena.seats);
+  const ground = !!seat?.ground;
   // (getting up, his hands' own stage: a two-hander taken up off the floor by a fire takes longer than laying it down)
   const sat = lab.player.sitHands(ground);
   const rising = lab.model.sitHandsUp?.(ground);

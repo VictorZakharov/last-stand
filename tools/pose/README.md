@@ -4,11 +4,16 @@ A hero's motion posed in minutes: the engine, one hero, the ground and what he s
 is booted, so the page is up in seconds, and a motion is played again in one to four.
 
 ```bash
-npm run pose -- tools/pose/motions/fire.json                    # a strip of ten moments, from the front and his left
+npm run pose -- tools/pose/motions/fire-one.json                    # a strip of ten moments, from the front and his left
 npm run pose -- my.json --watch                                 # played again on each save of the file
 npm run pose -- my.json --at 1.2,1.5,1.8 --views back,left      # these moments, from these sides
+npm run pose -- my.json --at 1.2,1.5 --views handR-front,handL-left    # a hand close up: does it hold what it holds
 npm run pose -- my.json --film --views front,left               # an mp4 at its own pace (ffmpeg on the path)
+npm run pose -- my.json --where --at 2.2                         # where his joints and gear are then, to pick a place from
+npm run pose -- my.json --join                                  # the film of frames a lent PC with no ffmpeg took
 npm run pose -- a.json b.json c.json                            # several ways of one motion, a second each
+npm run pose -- my.json --bake                                  # made into the game's own file (src/data/sitMotions)
+npm run pose -- my.json --check                                 # that file played beside the studio's motion
 npm run pose:test
 ```
 
@@ -52,14 +57,18 @@ Metres and seconds. Sat, his hips are at the middle; he faces +z, his left is +x
 
 | Field | What it says |
 | --- | --- |
-| `hero`, `weapon`, `shield`, `twoHanded` | who, and what he holds |
+| `like` | another motion's name: this one is that one with only what is said here changed, a place by its own fields (`null` takes one out) |
+| `hero`, `weapon`, `shield`, `offWeapon`, `twoHanded` | who, and what he holds; `offWeapon` is a pair's other one, the piece `offhand` |
+| `both` | the stretches his left hand is on a two-hander's haft too: `[[0.9, 2.4]]` |
 | `seat` | `ground`, or a `log` or `bench` with its `top` (m); none: he stands |
-| `places` | where gear goes, by name: its `grip`, the way it `points` and the way its front `faces`. `on: ground` or `seat` works out how high it lies; `chest: true` measures it from his chest (his back); `round: true` lets a shield turn about its face |
+| `places` | where gear goes, by name: its `grip`, the way it `points` and the way its front `faces`. `on: ground` or `seat` works out how high it lies; `chest: true` measures it from his chest (his back); `round: true` lets a shield turn about its face; `leans: true` stands it against the log or bench, touching; `swings: 0.9` lets it swing in a loosened grip on the way, over so many seconds (an axe hung head down), `swung: 0.4` over that long before he lets go; `kept: true` keeps his hand closed on it there and as it goes on from there (a sword stood on its point, then tipped back), his arm following it, and `kept: "here"` only while it's there; `low: true` keeps his elbow down as his hand is up there; `through: true` is gone through on the way to the next place, without a stop (a heavy thing let down or swung up is one move); `flipped: true` has his fist the other way up on it, thumb to its butt; `regrips: true` has his fist open, turn and close on it again on the way there (his other hand on it meanwhile); `holds: 0.3` has his kept hand slid so far along it from its grip (m, the way it points); `holdsLeft: 0.3` slides his left up a two-hander's haft too; `foot: other` stands it with its foot where the place `other` has it, to be tipped there; `rim: other` is no piece's place but his empty hand's: `grip` from the top of his shield as `other` has it, his fingers away from where it `points` (`open: true`: passing by, not holding); `thigh: 0.6` is his empty hand on his thigh, so far along it to the knee |
 | `sit` | how far sat he is: `[[0.3, 0], [1.6, 1]]` |
 | `back` | his back over that, degrees: bent forward, turned left, leaned right |
+| `stance` | how he stands to a load: hips down and back (m), bent forward at them (degrees), feet further apart (m) and turned out (degrees) |
 | `armL`, `armR` | where each arm is: `stood` (as he held it all), `rest` (his body's own pose) or a place |
-| `pieces` | when each piece (`weapon`, `offhand`) leaves the `hand` for a place, and comes back |
+| `pieces` | when each piece (`weapon`, `offhand`) leaves the `hand` for a place, and comes back: `[2, "planted"]`, or `[2, "planted", 0.6]` with how long that way takes |
 
 An arm is never typed as angles. The studio solves it: of the arms that take the piece there, the one furthest from the
 joints' stops, in front of the body, and clear of it. Each is said on a line, with its angles for the game's code and
-`LOOK` where it falls short, is twisted behind his back or passes into his body.
+`LOOK` where it falls short, is twisted behind his back or passes into his body. So is how deep each piece went into the ground, the
+seat, his body or his arms, and whether it jerks in his hand or is waved about on its way.

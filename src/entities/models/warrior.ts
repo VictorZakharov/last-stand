@@ -8,13 +8,14 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { leather as leatherMaps, mail as mailMaps, cloth as clothMaps, steel as steelMaps, fur as furMaps, wood as woodMaps, pbrMaterialMaps } from '../../core/textures';
 import { engravedSteel, projectUV, steelRegion } from '../../core/engraving';
-import { footToFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands, type RestTurn } from './sit';
+import { WRIST_INSIDE, footToFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands, type RestTurn } from './sit';
 import { buildHumanoid, joint, resetPose, walkCycle, idle, heroFall, pulse, ramp, reachArm, groundFeet, runShareOf, disposeGeometries } from './rig';
 import { Sculpt, stripRig, lathe, fighterWrapSteps } from './shapes';
 import { buildTrousers, type TrouserCut } from './trousers';
 import { ovalTube, wristBent, wristOf } from './wrist';
 import { FurSway } from './furSway';
 import { LegIK, IK } from './ik';
+import { LegsEase } from './legsEase';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampWrist, GRIPPED_FLEXION, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
@@ -127,7 +128,13 @@ function pickAt(column: PickColumn, k: number): number {
   return curve(pickKeys.columns.get(column)!, k);
 }
 
-const SIT_HANDS = tunable('warriorSit', { roll: [0, 0], rise: 0.005, slant: 0.1, along: 0.35, over: 0.09, armIn: 1, floorIn: 0.7, arc: 0.15, lapR: [0.85, -0.1, 0.5], fistBelow: 0.08, swordRest: [-0.03, -0.32, -0.5, 0.05, 0.3, 0.12, 0, 1.08, 0.2], maulRest: [0.05, 0.05, -0.58, 0.1, 0.25, 0.7, -0.4, 0.93, 0.32], axeRest: [-0.01, 0.13, -0.54, 0.1, 0.25, 0.5, -0.4, 0.95, 0.32], stuckIn: 0.32, plantX: -0.4, plantPole: [-0.5, -1, -0.6], flatEdge: [-1, 0, 0], frontAt: [-0.12, 1.34, 0.38], frontWay: [-0.05, 0.6, 0.8], leanTo: 0.12, regripOpen: 0.7, leanDraws: 0.4, flatSide: [1, 0, 0], lowHand: [-0.14, 0.54], lowEndX: -0.45, pathOut: 0.25, besideFrom: 0.6, besideBy: 0.35, handDownBy: 0.7, offOpen: 0.75, floorFrontAt: [-0.2, 1.05, 0.35], floorFrontWay: [-0.9, 0.35, 0.25], floorFlat: [0.25, 0.25, 0.9], floorLowHand: [-0.35, 0.25], floorLowY: 0.58, floorCrouch: [0.22, 0.08, 0.22], floorHaftAhead: 0.13, floorOut: [-0.6, 0.8], floorLowOut: [-0.8, 0.6], floorPathOut: 0, floorPathAhead: 0.18, floorGripY: 0.04, floorGripZ: 0.2, floorLaidFlat: [0, -1, 0], liftBy: 0.34, floorLiftBy: 0.42, floorTurnIn: 0.88, floorFistFromButt: 0.12, floorHandsApart: 0.38, floorStandOff: 0.48, floorPickFist: [0.15, 0.8, 0.3], floorPickTilt: [0.6, 0.55], floorHeadHeld: 0.25, floorShoulderAt: 0.2, floorTakeFrom: 0.9, floorTakeBy: 0.8, floorPickFrom: 0.75, floorPickCrouch: [0.22, 0.22, 0.85], floorPickDownFrom: 0.97, lowerBy: 0.72, helpFrom: 0.02, helpBy: 0.14, helpOff: 0.4, floorLetGo: 0.85, plantFrom: 0.15, plantBy: 0.8, lowerOver: 0.04, caneAhead: [0.1, -0.25, 1], seatHip: 0.86, sinkBy: 1, leftAbove: -0.13, beside: [-0.5, 0.09, 0.1], besidePole: [-1, -0.1, -0.2], besideAhead: 0.95, twoR: [0.8, -0.08, 0.6], twoL: [-0.8, -0.2, 0.6], twoAlong: [0, 0], twoOverL: 0.09, viaR: [-0.15, 0.2, 0.95], viaL: [0.15, 0.2, 0.95], viaAt: 0.45, floorBack: 0, viaFloorR: [-0.15, 0.5, 0.85], viaFloorL: [0.15, 0.5, 0.85], kneesR: [0.88, -0.2, 0.42], kneesL: [-0.7, -0.3, 0.65], turnFrom: 0.15, turnLate: 0.5, turnIn: 0.12, shieldOut: 0.09, upLeftAbove: 0.22, upLeftFrom: 0.42, upPlantFrom: 0.55, upPlantBy: 0.75, plantLetGo: 0.8, upWay: [-0.08, 0.99, 0.02], upRestAt: [-0.35, -0.15, 0.62], upLeanWay: [-0.1, 0.95, 0.25], upLeanFrom: 0.6, upSlipFrom: 0.25, upSlipBy: 0.6, upTurn: [0.3, -0.9, 0.2], upButt: 0.56, floorShieldOut: 0.12, floorShieldLow: 0.14, edgeDown: 0.2, });
+/** a one-hander's: its head goes 13 cm in a frame as he gets up in the sit's own 0.8 s, and by a fire it's stood
+ *  upright as he comes to it, clear of the flames */
+const ONE_HANDS: SitHands = { before: 0, after: 0, down: 1.25, up: 1.4 };
+const ONE_FIRE_HANDS: SitHands = { before: 0.4, after: 0, up: 1.35, onWay: true };
+/** how fast a fist's slant on its handle changes with no move on (rad/s) */
+const SLANT_PACE = 1.5;
+const SIT_HANDS = tunable('warriorSit', { shieldAlong: -0.2, shieldOver: 0.12, shieldBack: 0.08, shieldOff: -0.01, roll: [0, 0], rise: 0.012, slant: 0.03, along: 0.35, over: 0.09, armIn: 1, floorIn: 0.7, arc: 0.15, lapR: [0.95, -0.15, 0.25], fistBelow: 0.08, swordRest: [-0.03, -0.32, -0.5, 0.05, 0.3, 0.12, 0, 1.08, 0.2], maulRest: [0.05, 0.05, -0.58, 0.1, 0.25, 0.7, -0.4, 0.93, 0.32], axeRest: [-0.01, 0.13, -0.54, 0.1, 0.25, 0.5, -0.4, 0.95, 0.32], stuckIn: 0.32, plantX: -0.4, plantPole: [-0.5, -1, -0.6], flatEdge: [-1, 0, 0], frontAt: [-0.12, 1.34, 0.38], frontWay: [-0.05, 0.6, 0.8], leanTo: 0.12, regripOpen: 0.7, leanDraws: 0.4, flatSide: [1, 0, 0], lowHand: [-0.14, 0.54], lowEndX: -0.45, pathOut: 0.25, besideFrom: 0.6, besideBy: 0.35, handDownBy: 0.7, offOpen: 0.75, floorFrontAt: [-0.2, 1.05, 0.35], floorFrontWay: [-0.9, 0.35, 0.25], floorFlat: [0.25, 0.25, 0.9], floorLowHand: [-0.35, 0.25], floorLowY: 0.58, floorCrouch: [0.22, 0.08, 0.22], floorHaftAhead: 0.13, floorOut: [-0.6, 0.8], floorLowOut: [-0.8, 0.6], floorPathOut: 0, floorPathAhead: 0.18, floorGripY: 0.04, floorGripZ: 0.2, floorLaidFlat: [0, -1, 0], liftBy: 0.34, floorLiftBy: 0.42, floorTurnIn: 0.88, floorFistFromButt: 0.12, floorHandsApart: 0.38, floorStandOff: 0.48, floorPickFist: [0.15, 0.8, 0.3], floorPickTilt: [0.6, 0.55], floorHeadHeld: 0.25, floorShoulderAt: 0.2, floorTakeFrom: 0.9, floorTakeBy: 0.8, floorPickFrom: 0.75, floorPickCrouch: [0.22, 0.22, 0.85], floorPickDownFrom: 0.97, lowerBy: 0.72, helpFrom: 0.02, helpBy: 0.14, helpOff: 0.4, floorLetGo: 0.85, plantFrom: 0.15, plantBy: 0.8, lowerOver: 0.04, caneAhead: [0.1, -0.25, 1], seatHip: 0.86, sinkBy: 1, leftAbove: -0.13, beside: [-0.5, 0.09, 0.1], besidePole: [-1, -0.1, -0.2], besideAhead: 0.95, viaR: [-0.3, 0.1, 1], viaL: [0.15, 0.2, 0.95], viaAt: 0.62, onFrom: 0.12, floorBack: 0, viaFloorR: [-0.7, 0.5, 0.45], viaFloorL: [0.3, 0.95, 0], kneesR: [0.9, -0.12, 0.42], kneesL: [-0.7, -0.3, 0.65], turnFrom: 0.09, turnLate: 0.15, turnIn: 0.12, shieldOut: 0.13, upLeftAbove: 0.22, upLeftFrom: 0.42, upPlantFrom: 0.55, upPlantBy: 0.75, plantLetGo: 0.8, upWay: [-0.08, 0.99, 0.02], upRestAt: [-0.35, -0.15, 0.62], upLeanWay: [-0.1, 0.95, 0.25], upLeanFrom: 0.6, upSlipFrom: 0.25, upSlipBy: 0.6, upTurn: [0.3, -0.9, 0.2], upButt: 0.56, floorShieldOut: 0.12, floorShieldLow: 0.14, edgeDown: 0.2, });
 const _sitTurn: RestTurn = { roll: [0, 0], bend: [0, 0], along: [0, 0], over: [0, 0], armIn: [0, 0], arc: [0, 0], out: [0, 0], low: [0, 0] };
 const _lifted: number[] = [], _resting: number[] = [];
 
@@ -1273,7 +1280,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
 
   yield;
   // the fur sways: a spring on each collar and cuff lags the joint's acceleration (furSway.ts)
-  const legs = new LegIK(j);
+  const legs = new LegIK(j), sitLegs = new LegsEase(j);
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   yield;
@@ -1422,7 +1429,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     tipOn(false);
     if (held) { bladeR.from.position.y = held.edge[0]; bladeR.to.position.y = held.edge[1]; }
     if (offHeld) { bladeL.from.position.y = offHeld.edge[0]; bladeL.to.position.y = offHeld.edge[1]; }
-    glows.set(gear);
+    glows.set(gear.putBy ?? gear);
   }
 
   // The seat already supports a two-hander. A one-hander and shield would hang in mid-air
@@ -1747,6 +1754,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   const grasp: LowerGrip = { held: false, free: false, short: 0, past: 0, into: 0 };
   /** each hand's slant on its handle this frame (rad, armIK.ts) */
   let slantR = 0, slantL = 0;
+  /** each fist's slant on its handle as last shown with no move on (the left's, the right's) */
+  const slantShown = [0, 0];
+  /** `slant` come to at no more than `SLANT_PACE`: the arm's fit took another in a frame as he set off or sat, and his
+   *  fist snapped round the handle by 13 degrees, the weapon 2 cm along it. At once with a move on. */
+  const slantEased = (side: 0 | 1, slant: number, dt: number, moving: boolean): number => {
+    const by = slant - slantShown[side], most = SLANT_PACE * dt;
+    slantShown[side] = moving ? slant : slantShown[side] + clamp(by, -most, most);
+    return slantShown[side];
+  };
   /** what the standing hold's solves remembered as each arm's sit began, for it to take up again (`recall`) */
   let standR: ArmMemory | null = null, standL: ArmMemory | null = null;
   /** the slant a swing through the eyes holds each fist's handle at (rad, `ViewSwing.slant`), kept while its hold fades */
@@ -2041,6 +2057,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   /** by a fire, of the lift by when his arm is placed by the weapon's path alone, the carry's joints eased off */
   const FLOOR_JOINTS_BY = 0.3;
   const _rightArm = [j.shoulderR, j.elbowR, j.handR];
+  const _lapHandle = new Vec3();
   const _lapX = new Vec3(), _lapY = new Vec3(), _lapZ = new Vec3();
   const _lapWorld = new Mat4(), _lapHand = new Mat4();
   const _lapQ = new Quat(), _lapNow = new Quat();
@@ -2061,8 +2078,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const fingers = _s2.set(0, -1, 0);
     fingers.addScaledVector(inHand, -fingers.dot(inHand)).normalize();
     _lapHand.makeBasis(inHand, fingers, _s3.crossVectors(inHand, fingers)).invert();
+    _lapHandle.copy(inHand);
     const turnAlong = (to: readonly number[], out: Quat, downBy = 0): void => {
-      const along = _lapX.set(to[0], to[1], to[2]).transformDirection(root.matrixWorld);
+      turnOnto(_lapX.set(to[0], to[1], to[2]).transformDirection(root.matrixWorld), out, downBy);
+    };
+    const turnOnto = (along: Vec3, out: Quat, downBy: number): void => {
       // (the way the hand's length lies, which is the way an axe's edge faces: off the forearm towards the floor by
       // `downBy`. Along a forearm held level by a fire, the axe lay flat with its edge ahead)
       _lapDown.copy(fore).normalize().lerp(_lapFloor, downBy);
@@ -2089,11 +2109,18 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
     // (tipped ahead of him first, then turned across: straight from upright to across his lap, it levered up over his
     // neck and two blades crossed on his face, at about half way)
-    const across = ramp(w, from, 1);
-    const via = Math.min(1, across / SIT_HANDS.viaAt), on = ramp(across, SIT_HANDS.viaAt, 1);
+    // (the second begun before the first is done: one after the other, it stopped between them and made up for it after,
+    // an axe's head 16 cm in a frame)
+    // (by a fire stood upright beside him before his body goes down, `before`: tipped ahead there, it was in the flames)
+    const across = ramp(w, from, 1), fire = onFloor(st);
+    const via = fire ? st.before : Math.min(1, across / SIT_HANDS.viaAt), on = ramp(across, SIT_HANDS.onFrom, 1);
     _lapWas.copy(_lapRoot).multiply(stood).slerp(_lapVia, smooth(via)).slerp(_lapQ, smooth(on));
+    // (rolled about the handle all the way so the hand's length keeps to the forearm: turned from one hold to the next
+    // alone, his wrist was at both its stops for the middle third of the way)
+    turnOnto(_lapX.copy(_lapHandle).applyQuaternion(_lapWas), _lapVia, down * smooth(on));
+    _lapWas.slerp(_lapVia, smooth(fire ? via : ramp(across, 0, SIT_HANDS.onFrom)));
     // (and back onto the pose's own as he's nearly up, which it's come to at his last frame)
-    _lapNow.slerp(_lapWas, smooth(ramp(w, 0, SIT_HANDS.turnIn)));
+    _lapNow.slerp(_lapWas, smooth(ramp(fire ? st.before : w, 0, SIT_HANDS.turnIn)));
     hand.parent!.getWorldQuaternion(_lapQ).invert();
     hand.quaternion.copy(_lapQ).multiply(_lapNow);
   }
@@ -3793,14 +3820,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (two swords on a seat crossed, the left resting on the right: a fist lays its blade across his lap past its thumb,
     // so from each knee they cross, and at one height they went through each other, from play "this is messed up".
     // Side by side, one across his hips and one across his knees, they read from ahead as one bar)
-    const dualSeat = !floorSit && !!offHeld && !sheathed && !!held && !two;
-    _sitTurn.along![1] = held ? further + (dualSeat ? SIT_HANDS.twoAlong[1] : 0) : 0;
+    _sitTurn.along![1] = held ? further : 0;
     _sitTurn.over![1] = held ? SIT_HANDS.over : 0;
     const heldIn = floorSit ? SIT_HANDS.floorIn : SIT_HANDS.armIn;
     _sitTurn.armIn![1] = held ? heldIn : 0;
     _sitTurn.arc![1] = held ? SIT_HANDS.arc : 0;
-    _sitTurn.along![0] = offHeld && !sheathed ? further + (dualSeat ? SIT_HANDS.twoAlong[0] : 0) : 0;
-    _sitTurn.over![0] = offHeld && !sheathed ? SIT_HANDS.over + (dualSeat ? SIT_HANDS.twoOverL : 0) : 0;
+    // (a shield's hand back by his hip: half way along his thigh, the weapon across his knees went through it, from the
+    // owner's picture of an axe in its rim, "clipping through")
+    _sitTurn.along![0] = offHeld && !sheathed ? further : shield.visible && !floorSit ? SIT_HANDS.shieldAlong : 0;
+    _sitTurn.over![0] = offHeld && !sheathed ? SIT_HANDS.over : shield.visible && !floorSit ? SIT_HANDS.shieldOver : 0;
     _sitTurn.armIn![0] = offHeld && !sheathed ? heldIn : 0;
     _sitTurn.arc![0] = offHeld && !sheathed ? SIT_HANDS.arc : 0;
     // (the shield's arm outside the thigh, the shield clear of it: on the thigh, his knee came through it on a low seat)
@@ -3841,14 +3869,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // long as he sat and the blade went 37 cm in a frame)
       // (turned once the hands are low by a fire: from the start, the blade lay flat at shin height from a hand hanging
       // straight down)
-      const both = offHeld && !sheathed, lapR = both ? SIT_HANDS.twoR : SIT_HANDS.lapR;
+      const both = offHeld && !sheathed, { lapR } = SIT_HANDS;
       const from = floorSit ? SIT_HANDS.turnLate : SIT_HANDS.turnFrom;
       const edgeDown = floorSit ? SIT_HANDS.edgeDown : 0;
       // (a two-hander as a one-hander, lowered with his arm and its fist closed, its weight taken by his thighs. Stood
       // upright in the fist, "too heavy, this won't work"; on its point ahead, the blade ran along the forearm with the
       // arm at its stops; flipped point down in the fist, it spun in his hand)
       if (held && !two) holdAcrossLap(false, grip, floorSit ? SIT_HANDS.kneesR : lapR, satBy(st.sit), from, st.sit, edgeDown);
-      if (both) holdAcrossLap(true, gripL, floorSit ? SIT_HANDS.kneesL : SIT_HANDS.twoL, satBy(st.sit), from, st.sit, edgeDown);
+      if (both) holdAcrossLap(true, gripL, SIT_HANDS.kneesL, satBy(st.sit), from, st.sit, edgeDown);
     }
     body.legs = pickKeyed ? smooth(ramp(pickAt('drop', pickK), 0.05, 0.3)) : floorSit ? satBy(st.sit) : 0;
     if (st.dead >= 0) { heroFall(j, st.dead, -1); legs.reset(); }
@@ -3862,6 +3890,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // (a punch turns over his feet where they stand)
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
+      if (!fp) sitLegs.apply(dt, (1 - legOwn) * legW, !!st.sit, st.dead < 0 && st.move < 0.05);
       groundFeet(j, 0.07);
       if (pickKeyed && body.legs > 0) {
         openKnee(j.thighL, j.kneeL, j.ankleL, 1, body.legs);
@@ -4028,7 +4057,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       shield.quaternion.slerp(_sq, shieldHang);
       // (sat, round the fist that holds it, its face out: hung 26 cm down the forearm, it slid back up the arm as he
       // stood, and the fist came out through its face, "whats this hand clipping through shield ?")
-      if (out) _s1.copy(_s2).addScaledVector(n, SIDE_POS.x * _s3.setFromMatrixScale(j.handL.matrixWorld).x);
+      if (out) _s1.copy(_s2).addScaledVector(a, -SIT_HANDS.shieldBack * _s3.setFromMatrixScale(j.handL.matrixWorld).x).addScaledVector(n, SIT_HANDS.shieldOff * _s3.setFromMatrixScale(j.handL.matrixWorld).x);
       else _s1.lerp(_s2, 0.3).addScaledVector(_s4.set(0, -1, 0), 0.26 * root.scale.x);
       shield.position.lerp(j.handL.worldToLocal(_s1), shieldHang);
     }
@@ -4038,6 +4067,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // grip and that wrist bent further). (Not through the eyes, where the arms are placed where they're seen: fitted,
     // a two-hander held square couldn't point its blade ahead of the arms, where the eyes see it, and stood upright)
     slantR = 0; slantL = 0;
+    // (sat, each wrist a little short of its ends: the shield's rested on two of them at once, or not, by the seat before)
+    const sitInside = st.sit ? WRIST_INSIDE * satBy(st.sit) : 0;
     /** whether a punch has sent this side's shoulder forward of its rest */
     const shoulderForward = (left: boolean): boolean => {
       const sh = left ? j.shoulderL : j.shoulderR;
@@ -4221,7 +4252,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // 12 degrees past its range)
       const stood = st.sit ? standR?.slant : undefined;
       const slant: number | [number, number] = stood === undefined ? SLANT : [stood - SIT_HANDS.slant, stood + SIT_HANDS.slant];
-      slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined).slant;
+      slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined, sitInside).slant;
+      slantR = slantEased(1, slantR, dt, !!a);
       // (the arm as it's drawn standing still, which it's lifted from as he sits and carried in as he's taken it up
       // again: kept as he walked to the seat, his arm caught mid-swing, the pick-up ended on another carry than the one he
       // stood in once up, and the weapon turned a metre at its tip in a frame)
@@ -4408,7 +4440,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
       const stoodL = st.sit ? standL?.slant : undefined;
       const slantRange: number | [number, number] = stoodL === undefined ? SLANT : [stoodL - SIT_HANDS.slant, stoodL + SIT_HANDS.slant];
-      slantL = fitArm(j, true, grippedL ? gripTurn(handL, gripL, _vl) : undefined, body, grippedL ? slantRange : undefined).slant;
+      slantL = fitArm(j, true, grippedL ? gripTurn(handL, gripL, _vl) : undefined, body, grippedL ? slantRange : undefined, sitInside).slant;
+      slantL = slantEased(0, slantL, dt, !!a);
     }
     else if (fp && st.dead < 0 && offHeld && !sheathed) slantL = fitInView(true, gripL, gripTurn(handL, gripL, _vl), SLANT, holdL) + holdL * swingSlantL;
     if (fp && st.dead < 0 && offHeld && !sheathed) wristInGrip(true, gripTurn(handL, gripL, _vl, slantL));
@@ -4452,6 +4485,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (fp && st.dead < 0 && two && held && viewHold < 1) drawnInView(eyesR, grip);
 
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
+    st.puts?.body(a?.name === 'drink' ? 'L' : undefined);
     st.over?.legs?.();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)
@@ -4459,7 +4493,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     root.updateMatrixWorld(true);
     // (sat, the free hand rests on the thigh)
     const standing = !fp && st.dead < 0 ? 1 - satBy(st.sit) : 0;
-    placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing : 0, freeR && !a ? standing * (1 - fistsUp) : 0);
+    placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing : 0, freeR && !a ? standing * (1 - fistsUp) * (st.puts?.freeR ?? 1) : 0);
     // (through the eyes the body isn't drawn, nor its shadow: the mail swings undraped)
     skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp ? undefined : handBodies.list, satBy(st.sit));
 
@@ -4495,8 +4529,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (in full however far the hand has closed: eased out as it closed towards a fist, a walking hand, part closed,
     // was turned part of the way back, from play: "arms still rotate when walking")
     const palmIn = (h: Hand, side: number, w: number): void => {
-      if (w > 0) h.vis.quaternion.setFromAxisAngle(PALM_AXIS, side * IDLE_PALM.turn * Math.min(1, w));
+      h.vis.quaternion.setFromAxisAngle(PALM_AXIS, side * IDLE_PALM.turn * Math.min(1, w));
     };
+    // (and turned back as he sits, the palm down on his thigh: left turned in, both hands lay on their edges, thumbs up)
+    const hanging = st.sit && st.sit.tableTop === undefined ? 1 - satBy(st.sit) : 1;
     const hang = !fp && !a ? 1 - fistsUp : 0;
     // (a hanging fist's knuckle row, in the world: square to its forearm and to his side-to-side, so the palm is to his
     // thigh however the forearm swings: ahead with the arm hanging, up with it raised ahead at a run. Along his way
@@ -4538,7 +4574,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
     else {
       poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, fistedR), lerp(0.1, FIST.spread, fistedR));
-      if (freeR && !fp) palmIn(handR, -1, 1);
+      if (freeR && !fp) palmIn(handR, -1, hanging);
       // The palm turns after the arm fit while he lowers himself into the chair.
       if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
     }
@@ -4552,7 +4588,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
     else {
       poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, fisted), lerp(0.08, FIST.spread, fisted));
-      if (bare && !fp) palmIn(handL, 1, 1);
+      if (bare && !fp) palmIn(handL, 1, hanging);
       if (st.sit && bare && !fp && !st.over) wristInGrip(true, handL.vis.quaternion);
     }
 
@@ -4579,7 +4615,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       }
     }
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
-    if (st.over) { st.over(); sets.bend(); }
+    st.puts?.things();
+    if (st.over) { st.over(); st.puts?.stays(); sets.bend(); }
     wrists.L.bend(handL.vis);
     wrists.R.bend(handR.vis);
     if (!gloved) { wrapL(); wrapR(); }
@@ -4596,6 +4633,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     readsTops: 3.5,
     ...heads,
     carried: [grip, gripL, shield],
+    stows: () => [
+      // (a pair is put by as a two-hander is: on a low seat no arm lays two across his lap within its range, and they
+      // went through each other)
+      ...(held ? [{ node: grip, left: false, long: held.off != null || !!offHeld }] : []),
+      ...(offHeld ? [{ node: gripL, left: true, long: true }] : []),
+      ...(shield.visible ? [{ node: shield, left: true }] : []),
+    ],
     // A two-hander has its own pickup in the seat's hand stages.
     get restGear() { return (held && held.off == null) || offHeld || shield.visible ? restGear : undefined; },
     get swing() { return side; },
@@ -4608,7 +4652,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // tip went 15 cm a frame coming off the shoulder)
     sitHandsUp: (floor) => (floor && held?.off != null ? _floorHands : NO_HANDS),
     sitHands: (floor) => {
-      if (held?.off == null) return NO_HANDS;
+      // (a one-hander stood upright before he goes down by a fire, `holdAcrossLap`)
+      if (held?.off == null) return !held ? NO_HANDS : floor ? ONE_FIRE_HANDS : ONE_HANDS;
       if (floor && !twoSit.pickingUp) return TWO_FLOOR_HANDS;
       if (floor) {
         // (turned and stepped to stand alongside it, facing it across, `pickStance`: from where he sat his hands

@@ -9,12 +9,12 @@ import { CASES, PLANTS, sitOn, withHidden, type SeatCase } from './sit';
 
 /** A way of holding his gear, and what it's called on the sheet. */
 interface Holding {
-  gear: WeaponStyle;
+  gear?: WeaponStyle;
   weapon: string;
   name: string;
 }
 
-const HOLDINGS: Holding[] = [
+const WARRIOR: Holding[] = [
   { gear: 'twoHanded', weapon: 'Greatsword', name: 'Greatsword' },
   { gear: 'twoHanded', weapon: 'Maul', name: 'Maul' },
   { gear: 'twoHanded', weapon: 'Greataxe', name: 'Greataxe' },
@@ -24,6 +24,13 @@ const HOLDINGS: Holding[] = [
   { gear: 'shield', weapon: 'Sword', name: 'Sword and shield' },
   { gear: 'dual', weapon: 'Sword', name: 'Two swords' },
 ];
+
+/** What each class holds. */
+const HOLDINGS: Record<string, Holding[]> = {
+  warrior: WARRIOR,
+  mage: [{ weapon: 'Rod', name: 'Rod' }, { weapon: 'Spire', name: 'Spire' }],
+  ranger: [{ weapon: 'Hunting Bow', name: 'Hunting Bow' }, { weapon: 'Longbow', name: 'Longbow' }],
+};
 
 /** The sides he's pictured from: his weapon's side each time; by a fire none from ahead, through its flames. */
 const SEAT_ANGLES: ViewName[] = ['front', 'right', 'third'];
@@ -39,9 +46,9 @@ export async function sitPoses(lab: Lab, seats: readonly string[] | undefined, a
   const problems: string[] = [];
   const cases = CASES.filter((each) => !seats?.length || seats.includes(each.name));
   let next = 1;
-  for (const holding of HOLDINGS) {
+  for (const holding of HOLDINGS[lab.player.cls.id] ?? []) {
     for (const seatCase of cases) {
-      const fixture = { ...asked, gear: holding.gear, weapon: holding.weapon, fresh: true };
+      const fixture = { ...asked, gear: holding.gear ?? asked?.gear, weapon: holding.weapon, fresh: true };
       const sat = await sitOn(lab, seatCase, fixture);
       const name = `${holding.name} by the ${seatCase.name}`;
       if (!sat) {

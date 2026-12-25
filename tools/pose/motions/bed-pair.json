@@ -1,0 +1,8 @@
+{
+  "like": "log-pair",
+  "seat": { "kind": "bench", "top": 0.5, "depth": 0.4 },
+  "places": {
+    "leansR": { "grip": [-0.56, 0, 0.02], "points": [0, -1, 0.8], "takes": 0.4 },
+    "leansL": { "grip": [0.56, 0, 0.02], "points": [0, -1, 0.8], "takes": 0.4 }
+  }
+}

@@ -10,6 +10,10 @@ export async function sit(lab: Lab, command: SitOptions): Promise<Report> {
     const { sitPoses } = await import('../sitPoses');
     return sitPoses(lab, command.seats, command.fixture);
   }
+  if (command.film) {
+    const { sitClips } = await import('../sitClip');
+    return sitClips(lab, command.seats, command.fixture, command.holdings);
+  }
   const { sit: follow } = await import('../sit');
   return follow(lab, command);
 }

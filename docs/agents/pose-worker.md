@@ -24,7 +24,7 @@ thread. Read this before changing how a hero is posed, built or dressed: what th
   as `posePace.ts` skips frames.
 - **Posed on the page instead** when the worker can't: till his mirror's first pose comes back (its build, a second or
   so: `ready`, `warm`; he stood in his bind pose meanwhile), and for a frame that isn't plain: an emote's or the map's
-  hook (`AnimState.over`), a cutscene, floating, landing, the eyes, and an action of a model that reads the props' tops
+  hook (`AnimState.over`), a sit by a motion (`AnimState.puts`: its hooks sent over threw in every co-op room), a cutscene, floating, landing, the eyes, and an action of a model that reads the props' tops
   (`Model.readsTops`: the warrior's blow lands on a prop's or the wall's top, `world/tops.ts`, which the worker hasn't
   got) within its reach of one (`topsNear` in `world/collision.ts`). Gated on any prop within 3.5 m alone, he was posed
   on the page almost everywhere in the village. A frame posed on the page leaves the mirror's cloth and legs a frame

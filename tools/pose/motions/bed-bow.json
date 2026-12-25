@@ -1,0 +1,36 @@
+{
+  "hero": "ranger",
+  "weapon": "Longbow",
+  "seat": { "kind": "bench", "top": 0.5, "depth": 0.4 },
+  "places": {
+    "lifted": { "grip": [0.44, 1.08, 0.72], "points": [0.04, 1, 0.05], "faces": [0.7, 0, -0.7], "kept": true, "through": true },
+    "held": { "grip": [0.45, 0, 0.55], "points": [0, 1, 0], "faces": [0.7, 0, -0.7], "on": "ground", "kept": true, "swings": 0.1 },
+    "onThighR": { "grip": [-0.04, 0.09, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "clear": { "grip": [0.5, 1.2, 0.68], "points": [-0.35, 0.4, 0.95], "faces": [0.7, 0, 0], "kept": true, "through": true },
+    "out": { "grip": [0.5, 1.24, 0.76], "points": [-0.6, 0.75, 0.3], "faces": [0.7, 0, -0.3], "kept": true, "through": true },
+    "onThighL": { "grip": [0.04, 0.09, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "clearR": { "grip": [-0.34, 0.74, 0.32], "points": [0, 0.3, 1] },
+    "clearL": { "grip": [0.34, 0.74, 0.32], "points": [0, 0.3, 1] },
+    "tipped": { "grip": [0.46, 0, 0], "points": [0, 1, -0.13], "faces": [0.7, 0, -0.7], "on": "ground", "leans": true }
+  },
+  "sit": [[1.8, 0], [3.35, 1], [5.2, 1], [6.75, 0]],
+  "back": [[0.2, [0, 0, 0]], [1.4, [6, 4, 0]], [1.65, [0, 0, 0]], [2.35, [0, 28, 7]], [2.45, [0, 28, 7]],
+          [2.85, [14, 11.200000000000001, 0]], [3.55, [4, 0, 0]], [5.1, [4, 0, 0]],
+          [5.45, [16, 11.200000000000001, 0]], [6.2, [0, 28, 7]], [6.3, [0, 28, 7]], [7.05, [0, 0, 0]],
+          [7.35, [6, 4, 0]], [8.55, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.65, "rest"], [2.35, "rest"], [2.9, "clearR"], [3.45, "onThighR"],
+          [3.65, "onThighR"], [3.9, "onThighR"], [4.15, "onThighR"], [4.4, "onThighR"], [4.65, "onThighR"],
+          [4.9, "onThighR"], [5.15, "onThighR"], [5.55, "clearR"], [6.1, "rest"], [7.05, "rest"], [8.45, "stood"],
+          [8.75, "stood"]],
+  "armL": [[0, "stood"], [0.15, "stood"], [0.65, "clear"], [1, "out"], [1.4, "lifted"], [1.6, "lifted"],
+          [1.65, "held"], [2.35, "tipped"], [2.45, "tipped"], [2.85, "clearL"], [3.65, "onThighL"],
+          [3.85, "onThighL"], [4.1, "onThighL"], [4.35, "onThighL"], [4.6, "onThighL"], [5.3, "clearL"],
+          [6.2, "tipped"], [6.3, "tipped"], [7.05, "held"], [7.15, "lifted"], [7.4, "lifted"], [7.8, "out"],
+          [8.15, "clear"], [8.6, "stood"], [8.75, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [0.15, "clear", 0.5], [0.65, "out", 0.35], [1, "lifted", 0.4], [1.65, "tipped", 0.75],
+                [6.3, "held", 0.85], [7.4, "out", 0.4], [7.8, "clear", 0.35], [8.15, "hand", 0.45]]
+  },
+  "seconds": 8.75,
+  "twoHanded": true
+}

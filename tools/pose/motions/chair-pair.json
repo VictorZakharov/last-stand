@@ -1,0 +1,28 @@
+{
+  "like": "bed-pair",
+  "seat": { "kind": "bench", "top": 0.46, "depth": 0.9 },
+  "places": {
+    "clearR": { "grip": [-0.5, 0.68, 0.6], "points": [-0.1, -0.9, 1] },
+    "clearL": { "grip": [0.5, 0.86, 0.6], "points": [0.1, -0.5, 1] },
+    "nearR": { "grip": [-0.48, 0.7, 0.62], "points": [0, -1, 0.8] },
+    "nearL": { "grip": [0.48, 0.7, 0.62], "points": [0, -1, 0.8] },
+    "leansR": { "grip": [-0.48, 0, 0.34] },
+    "leansL": { "grip": [0.48, 0, 0.33] }
+  },
+  "back": [[1.3, [0,0,0]], [1.9, [16,0,-4]], [2.05, [16,0,-4]], [3, [16,0,4]], [3.15, [16,0,4]],
+           [3.9, [0,0,0]], [5.5, [0,0,0]], [6.25, [16,0,4]], [6.4, [16,0,4]], [7.35, [16,0,-4]],
+           [7.5, [16,0,-4]], [8.1, [0,0,0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.05, "clearR"], [1.6, "nearR"], [1.9, "leansR"],
+           [2.05, "leansR"], [2.85, "onThighR"], [3.1, "onThighR"], [3.5, "onThighR"],
+           [4.2, "onThighR"], [5.2, "onThighR"], [5.9, "onThighR"], [6.3, "onThighR"],
+           [6.55, "onThighR"], [7.35, "leansR"], [7.5, "leansR"], [7.85, "nearR"], [8.35, "clearR"],
+           [9.1, "stood"], [9.4, "stood"]],
+  "armL": [[0, "stood"], [0.3, "stood"], [1.05, "clearL"], [1.6, "clearL"], [2.2, "clearL"],
+           [2.6, "nearL"], [3, "leansL"], [3.15, "leansL"], [3.95, "onThighL"], [4.2, "onThighL"],
+           [5.2, "onThighL"], [5.45, "onThighL"], [6.25, "leansL"], [6.4, "leansL"], [6.75, "nearL"],
+           [7.2, "clearL"], [7.8, "clearL"], [8.35, "clearL"], [9.1, "stood"], [9.4, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [2, "leansR"], [7.5, "hand", 0.2]],
+    "offhand": [[0, "hand"], [2.95, "leansL"], [6.4, "hand", 0.2]]
+  }
+}

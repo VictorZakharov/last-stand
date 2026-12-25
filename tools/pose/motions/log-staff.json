@@ -1,0 +1,26 @@
+{
+  "hero": "mage",
+  "weapon": "Staff",
+  "seat": { "kind": "log", "top": 0.6 },
+  "places": {
+    "ahead": { "grip": [-0.42, 1.05, 0.7], "points": [0, 1, 0.1], "takes": 0.3, "kept": true },
+    "planted": { "swings": 0.1, "grip": [0, 0, 0], "points": [0.02, 1, -0.05], "on": "ground", "foot": "held", "takes": 0.6, "kept": true },
+    "held": { "swings": 0.1, "grip": [-0.44, 0, 0.45], "points": [0.05, 1, -0.25], "on": "ground", "takes": 1.2, "kept": true },
+    "onThighL": { "grip": [0.02, 0.06, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 }
+  },
+  "sit": [[1.6, 0], [2.8, 1], [5.2, 1], [6.4, 0]],
+  "back": [[0.2, [0, 0, 0]], [1.4, [6, -4, 0]], [2.8, [4, 0, 0]], [3.8, [4, 0, 0]], [4.2, [4, 0, 0]],
+           [5.2, [4, 0, 0]], [6.6, [6, -4, 0]], [7.8, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [0.75, "ahead"], [0.85, "ahead"], [1.45, "planted"], [1.6, "planted"],
+           [2.8, "held"], [3.3, "held"], [3.8, "held"], [4.2, "held"], [4.7, "held"], [5.2, "held"],
+           [6.4, "planted"], [6.55, "planted"], [7.15, "ahead"], [7.25, "ahead"], [7.7, "stood"], [8, "stood"]],
+  "armL": [[0, "stood"], [0.3, "stood"], [1, "rest"], [1.6, "rest"], [2.5, "onThighL"], [2.8, "onThighL"],
+           [3.1, "onThighL"], [3.4, "onThighL"], [3.7, "onThighL"], [3.8, "onThighL"], [4.2, "onThighL"],
+           [4.3, "onThighL"], [4.6, "onThighL"], [4.9, "onThighL"], [5.2, "onThighL"], [5.5, "onThighL"],
+           [6.4, "rest"], [7, "rest"], [7.7, "stood"], [8, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [0.55, "ahead"], [0.85, "planted"], [1.6, "held"], [5.2, "planted", 1.2],
+               [6.55, "ahead", 0.6], [7.15, "hand", 0.3]]
+  },
+  "seconds": 8
+}

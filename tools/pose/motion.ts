@@ -2,9 +2,13 @@
 // and his gear are. Places are said as a person would (the axe lies here, its head pointing there), and his arm is
 // solved to them, never typed as angles. In metres, his hips sat are at the
 // middle, facing +z, his left +x.
+import type { Stance } from '../../src/entities/models/stance.ts';
 import { checkTimes, type Key } from './tracks.ts';
 
 export type Point = [number, number, number];
+
+/** When a piece leaves for a place, and how long it takes there (s) if it isn't as the place says. */
+export type PieceKey = readonly [at: number, where: string, takes?: number];
 
 /** Where a piece goes. */
 export interface Place {
@@ -16,10 +20,41 @@ export interface Place {
   faces?: Point;
   /** lying on something: its lowest point is put there */
   on?: 'ground' | 'seat';
+  /** leaning on what he sits on: how far ahead it stands is worked out, its `points` its tilt */
+  leans?: boolean;
+  /** his grip loosened on the way, the piece swings in his hand to how it stands here: an axe let hang head down, which
+   *  no wrist points there. How long it takes to (s) */
+  swings?: number;
+  /** his hand stays closed on the piece here, and as it goes on from here: a sword stood up, then tipped
+   *  back. `here`: only while it's here, not as it goes on from here */
+  kept?: boolean | 'here';
+  /** his hand holds it so far up its length from its grip here (m; the way it points): slid along the haft or the staff
+   *  while he keeps his hand on it */
+  holds?: number;
+  /** his left hand so far up a two-hander's haft from where it carries it (m): both slide up to bear its head */
+  holdsLeft?: number;
+  /** his fist the other way up on it here, his thumb to its butt: a sword stood on its point is held so */
+  flipped?: boolean;
+  /** on the way here his fist opens, turns and takes the piece again, his other hand bearing it meanwhile */
+  regrips?: boolean;
+  /** his elbow kept down as his hand is up there, as a pole is held */
+  low?: boolean;
+  /** the swing is over so long before he lets go (s): a staff kept upright as his fist goes on behind his shoulder */
+  swung?: number;
   /** round: it may lie turned any way about its face (a shield) */
   round?: boolean;
+  /** its foot where that other place has it: stood up there, then tipped to lean */
+  foot?: string;
+  /** his empty hand on the top of the other hand's or his own shield as that place has it, `grip` how far from
+   *  there, and which way his fingers go the other way from `points`; `open`, only passing it */
+  rim?: string;
+  open?: boolean;
+  /** his empty hand on his thigh, so far along it to the knee (0 to 1), `grip` how far from there */
+  thigh?: number;
   /** how long it takes to come there once let go (s): slid down onto its hook, not dropped */
   takes?: number;
+  /** gone through on its way to the next place, never stopped at: a heavy thing let down or swung up is one move */
+  through?: boolean;
   /** carried by his chest from then on (his back), the numbers measured from his chest */
   chest?: boolean;
 }
@@ -37,21 +72,25 @@ export interface Motion {
   /** what he sits on: the ground, or a seat with its top so high and so deep; none, he stands */
   seat?: { kind: 'ground' | 'log' | 'bench'; top?: number; depth?: number };
   seconds: number;
+  /** the stretches his left hand is on a two-hander's haft too (s): he carries it on his shoulder in his right alone */
+  both?: [from: number, to: number][];
   places: Record<string, Place>;
   /** how far sat he is (0 to 1) */
   sit?: Key<number>[];
+  /** how he stands to a load (`src/entities/models/stance.ts`): feet apart, hips down and back over them */
+  stance?: Key<Stance>[];
   /** his back over that pose (degrees): bent forward, turned to his left, leaned to his right */
   back?: Key<Point>[];
   armL?: Key<ArmKey>[];
   armR?: Key<ArmKey>[];
   /** where each piece is from a moment on: `hand`, or a place by its name */
-  pieces?: { weapon?: Key<string>[]; offhand?: Key<string>[] };
+  pieces?: { weapon?: PieceKey[]; offhand?: PieceKey[] };
 }
 
 /** `motion` checked: its keys in order, and every place it names one it has. */
 export function checkMotion(motion: Motion): Motion {
-  const { sit, back, armL, armR, pieces = {} } = motion;
-  for (const [name, keys] of Object.entries({ sit, back, armL, armR, ...pieces })) {
+  const { sit, back, stance, armL, armR, pieces = {} } = motion;
+  for (const [name, keys] of Object.entries({ sit, back, stance, armL, armR, ...pieces })) {
     if (keys) checkTimes(name, keys as Key<unknown>[]);
   }
   const named = [...(armL ?? []), ...(armR ?? []), ...(pieces.weapon ?? []), ...(pieces.offhand ?? [])]

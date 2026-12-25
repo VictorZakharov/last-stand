@@ -44,6 +44,9 @@ export const CLOTH_REST = {
   walk: 0.02,
   swing: 0.004,
   moved: 0.003,
+  /** from above, moving, it's laid 30 times a second, and sooner once a limb's end has gone this far (m): his thigh
+   *  walked on 8 cm through a robe held where it lay */
+  strode: 0.012,
   /** how many updates left the cloth as it lay, and how many laid it, since the page loaded (`lab coat` reads them) */
   rested: 0,
   laid: 0,
@@ -499,7 +502,7 @@ export class Skirt {
    *  the floor, he sits on it). The optional trail angles lift the back of a long coat over each heel. */
   update(fL: number, fR: number, move: number, t: number, dt: number, legs?: SkirtBody[], hands?: SkirtBody[], settle = 0,
     tuck = 0, trailL = 0, trailR = 0, leadL = 0, leadR = 0): void {
-    const o = this.o, depth = o.depth ?? 0.85, push = o.push ?? 0.8, flare = o.flare ?? 1;
+    const o = this.o, depth = o.depth ?? 0.85, stride = o.push ?? 0.8, push = lerp(stride, Math.min(stride, SAT_CLOTH.push), settle), flare = o.flare ?? 1;
     const p = this.geo.attributes.position as Attribute, R = this.rest;
     if (this.rests(fL, fR, move, dt, legs, hands)) {
       if (!drapeAfar) this.glideOn(dt);
@@ -574,7 +577,8 @@ export class Skirt {
           // Radial clamping alone squeezed the coat back through the leg.
           const lip = Math.max(restY, edge - 0.022);
           const lift = Math.max(0, y - lip) * (1 - settle);
-          p.setXYZ(j, x * k, y - lift, z * k);
+          const out = legs && legs.length >= 4 ? this.offThighs(legs, x, y - lift, z, k) : k;
+          p.setXYZ(j, x * out, y - lift, z * out);
         }
       }
     }
@@ -583,6 +587,7 @@ export class Skirt {
     // Both coats supply a thigh and shin per side. Apply this
     // once per fresh drape, never accumulating it across frames the cloth rests.
     if (tuck > 0 && legs && legs.length >= 4) this.overLap(legs[0], legs[2], settle);
+    if (legs && legs.length >= 4) this.spansOff(legs, settle > SPANS.sat);
     if (this.bedFrame && settle > .35 && legs && legs.length >= 4) {
       this.onQuilt(legs, smoothstep(.35, .95, settle), this.bedFrame);
     }
@@ -595,6 +600,29 @@ export class Skirt {
       glide.on = true;
       this.glideOn(dt);
     } else if (this.glide) this.glide.on = false;
+  }
+
+  /** How far out from the skirt's middle (a share of `x`, `z`, from `k` up) its cloth clears a raised thigh at that
+   *  height. Pinned to the belt alone, it was drawn 8 cm into the thigh of a mage bent to stand his staff. A thigh
+   *  hanging straight is left as it was: its hip is wider than the belt, and would stand the cloth out all round. */
+  private offThighs(legs: SkirtBody[], x: number, y: number, z: number, k: number): number {
+    let out = k;
+    for (const thigh of [legs[0], legs[2]]) {
+      _sab.subVectors(thigh.b, thigh.a);
+      const along2 = Math.max(1e-9, _sab.lengthSq());
+      const raised = smoothstep(RAISED.from, RAISED.whole, _sab.z / Math.sqrt(along2));
+      if (raised <= 0) continue;
+      let clear = k;
+      for (let step = 0; step < RAISED.steps; step++) {
+        _sp.set(x * clear, y, z * clear);
+        const u = clamp(_sq.subVectors(_sp, thigh.a).dot(_sab) / along2, 0, 1);
+        const deep = thigh.ra + (thigh.rb - thigh.ra) * u - _sp.distanceTo(_sq.copy(thigh.a).addScaledVector(_sab, u));
+        if (deep <= 0.0005) break;
+        clear += deep / Math.max(0.05, Math.hypot(x, z));
+      }
+      out = Math.max(out, k + (clear - k) * raised);
+    }
+    return out;
   }
 
   /** The cloth moved on along its glide by `dt` s, to where it was last laid once the rest's time is up. */
@@ -624,8 +652,8 @@ export class Skirt {
       && Math.abs(fL - laid.fL) < CLOTH_REST.swing && Math.abs(fR - laid.fR) < CLOTH_REST.swing;
     if (laid.ends.length !== count) laid.ends = new Float32Array(count);
     const ends = laid.ends, most = CLOTH_REST.moved;
-    const far = (end: Vec3, k: number): boolean =>
-      Math.abs(end.x - ends[k]) > most || Math.abs(end.y - ends[k + 1]) > most || Math.abs(end.z - ends[k + 2]) > most;
+    const far = (end: Vec3, k: number, by = most): boolean =>
+      Math.abs(end.x - ends[k]) > by || Math.abs(end.y - ends[k + 1]) > by || Math.abs(end.z - ends[k + 2]) > by;
     const nl = legs?.length ?? 0, nh = hands?.length ?? 0;
     for (let q = 0; still && q < nl + nh; q++) {
       const body = q < nl ? legs![q] : hands![q - nl];
@@ -639,7 +667,9 @@ export class Skirt {
     }
     // From above, moving cloth also runs at 30 Hz. Count the actual rests above before this
     // shortcut, and honour the lab's switch to force every lay, even at a distance.
-    if (drapeAfar && CLOTH_REST.on && dt > 0 && same && laid.waited < CLOTH_REST.every) return true;
+    const strode = (body: SkirtBody, q: number): boolean =>
+      far(body.a, q * 6, CLOTH_REST.strode) || far(body.b, q * 6 + 3, CLOTH_REST.strode);
+    if (drapeAfar && CLOTH_REST.on && dt > 0 && same && laid.waited < CLOTH_REST.every && !legs?.some(strode)) return true;
     CLOTH_REST.laid++;
     for (let q = 0; q < nl + nh; q++) {
       const body = q < nl ? legs![q] : hands![q - nl], k = q * 6;
@@ -731,6 +761,78 @@ export class Skirt {
         p.setXYZ(j, lerp(p.getX(j), x, weight), lerp(p.getY(j), py, weight), lerp(p.getZ(j), pz, weight));
       }
     }
+  }
+
+  /** The cloth's lines between points put off a raised thigh, not its points alone: laid over the crease of his hip, both
+   *  a line's ends lay clear of the leg and its middle went 4 cm into it. Both ends go out by what its middle lacks.
+   *  On his feet his thighs, whichever way they swing, and a high step's shin: the rest is the drape's. */
+  private spansOff(legs: SkirtBody[], sat: boolean): void {
+    const P = (this.geo.attributes.position as Attribute).array as Float32Array, C = this.cols, n = P.length / 3;
+    // (a thigh and its shin in turn: put off the thigh alone, the cloth went 5 cm into the shin below it)
+    for (let round = 0; round < (sat ? SPANS.rounds : SPANS.steps); round++) {
+      for (let q = 0; q < 4; q++) {
+        const thigh = legs[q & 2], leg = legs[q];
+        _sab.subVectors(thigh.b, thigh.a);
+        const lean = _sab.z / _sab.length();
+        // (on his feet, over again and off his shin too for a high step alone: a leg raised 55 degrees as he turned to a bench)
+        if (lean < SPANS.from && (round > 0 || (q % 2 === 1 && !this.bentBack(leg)))) continue;
+        const side = Math.sign(thigh.a.x);
+        _sab.subVectors(leg.b, leg.a);
+        const along2 = _sab.lengthSq();
+        if (along2 < 1e-9) continue;
+        for (let j = C; j < n; j++) {
+          // (a point well clear of the leg has no line in it)
+          if (this.clearOf(P, j, leg, along2)) continue;
+          // (sat, the other leg's side of the cloth; on his feet a leg crosses over as he turns)
+          if (sat && Math.sin(this.ang[j % C]) * side < SPANS.across) continue;
+          // (the cloth he sits on isn't kept off his legs, as in the drape, but off his seat: let into it, his trousers
+          // showed through his tunic from behind)
+          const most = !sat || Math.cos(this.ang[j % C]) >= SPANS.back ? 1 : q === (q & 2) ? SPANS.seat : -1;
+          if (most < 0) continue;
+          this.spanOff(P, j, j, leg, along2, most);
+          this.spanOff(P, j, j - C, leg, along2, most);
+          if (j % C === C - 1) continue;
+          this.spanOff(P, j, j + 1, leg, along2, most);
+          this.spanOff(P, j, j + 1 - C, leg, along2, most);
+          this.spanOff(P, j + 1, j - C, leg, along2, most);
+        }
+      }
+    }
+  }
+
+  /** Whether a shin is bent back under him, its foot behind its knee. */
+  private bentBack(shin: SkirtBody): boolean {
+    return (shin.a.z - shin.b.z) / shin.a.distanceTo(shin.b) > SPANS.from;
+  }
+
+  /** The line from point `a` to point `b` put off `leg` at its middle (its axis `_sab`, `along2` its length squared),
+   *  where it's within the first `most` of the leg. */
+  private spanOff(P: Float32Array, a: number, b: number, leg: SkirtBody, along2: number, most: number): void {
+    _sp.set(P[a * 3] + P[b * 3], P[a * 3 + 1] + P[b * 3 + 1], P[a * 3 + 2] + P[b * 3 + 2]).multiplyScalar(0.5);
+    const u = clamp(_sq.subVectors(_sp, leg.a).dot(_sab) / along2, 0, 1);
+    if (u > most) return;
+    _sn.subVectors(_sp, _sq.copy(leg.a).addScaledVector(_sab, u));
+    const far = _sn.length(), lacks = lerp(leg.ra, leg.rb, u) - SPANS.slack - far;
+    if (lacks <= 0 || far < 1e-6) return;
+    _sn.multiplyScalar(lacks / far);
+    // (the waist's own row stays where it's sewn)
+    if (a >= this.cols) this.shift(P, a);
+    if (b >= this.cols && b !== a) this.shift(P, b);
+  }
+
+  /** Whether point `j` lies further from `leg` (its axis `_sab`) than a line from it could reach in. */
+  private clearOf(P: Float32Array, j: number, leg: SkirtBody, along2: number): boolean {
+    const x = P[j * 3] - leg.a.x, y = P[j * 3 + 1] - leg.a.y, z = P[j * 3 + 2] - leg.a.z;
+    const u = clamp((x * _sab.x + y * _sab.y + z * _sab.z) / along2, 0, 1);
+    const most = Math.max(leg.ra, leg.rb) + SPANS.reach;
+    return (x - _sab.x * u) ** 2 + (y - _sab.y * u) ** 2 + (z - _sab.z * u) ** 2 > most * most;
+  }
+
+  /** Point `j` moved by `_sn`. */
+  private shift(P: Float32Array, j: number): void {
+    P[j * 3] += _sn.x;
+    P[j * 3 + 1] += _sn.y;
+    P[j * 3 + 2] += _sn.z;
   }
 
   /** A raised pair of knees supports a continuous fold across the lap. A separate
@@ -873,7 +975,7 @@ export class Skirt {
     }
     const { down, round } = this.lens;
     calls.drape_cloth(P, down, round, this.limbsFor(hands, legs), hands.length, C, this.o.layer ?? 0, !!this.o.slit,
-      this.tucked, this.ang, Math.min(drapeAfar ? DRAPE.far : DRAPE.passes, drapeRounds));
+      this.tucked, this.ang, Math.min(drapeAfar && !thighRaised(legs) ? DRAPE.far : DRAPE.passes, drapeRounds));
   }
 }
 
@@ -882,9 +984,33 @@ const _sp = new Vec3(), _sq = new Vec3(), _sab = new Vec3(), _sn = new Vec3();
 /** the drape's passes a frame (and one more ending off the limbs): each puts the cloth out of the limbs and holds its
  *  lengths, the last the lines between points too; most of a hero's update a frame (four, the mage's 0.94 ms) */
 const DRAPE = tunable('drape', { passes: 3, far: 1 });
+/** a thigh's forward lean (the sine of it) one pass from afar can't lay the cloth over: raised to a seat, it stood 4 cm
+ *  through a robe */
+const RAISED_HIGH = 0.6;
+const thighRaised = (legs: SkirtBody[]): boolean => legs.length >= 4
+  && [legs[0], legs[2]].some((thigh) => (thigh.b.z - thigh.a.z) / thigh.a.distanceTo(thigh.b) > RAISED_HIGH);
+/** a thigh's forward lean (the sine of it) from which the cloth's lines are put off it, in how many rounds, how far into
+ *  the drape's gap a line may dip (m), the columns at his back it leaves alone (the cosine of their angle) but for his seat,
+ *  that much of the thigh from the hip */
+const SPANS = {
+  /** how far down he's sat before his cloth is what he sits on: until then a foot still behind him is under it */
+  sat: 0.1,
+  from: 0.2, rounds: 2, steps: 4, slack: 0.008, back: -0.3, seat: 0.3,
+  /** how far round past the middle a leg reaches the cloth (the sine of the column's angle to its side) */
+  across: -0.35,
+  /** how far past a leg's surface a point's lines are still looked at (m): about half a line's length */
+  reach: 0.03,
+};
 /** the share of its length a skirt's cloth on the floor lies out over, bunched (`Skirt.keepAbove`) */
 const LIES_OUT = 0.35;
+/** a thigh's forward lean (the sine of it) the belt's hold on the cloth gives way to it from, and wholly by; the steps
+ *  a point is moved out in */
+const RAISED = { from: 0.05, whole: 0.3, steps: 8 };
 /** how long a sat hero's skirt takes to ease to where it's draped (s): `Skirt.ease` */
 const SETTLE = 0.4;
+/** how far a skirt's front swings with his thighs once he's sat (a share of their turn): less than level, so it comes
+ *  down on them and is laid over them. As far as at a stride, the ranger's coat swung past level and stood up off his
+ *  lap to his belly. */
+const SAT_CLOTH = tunable('satCloth', { push: 0.8 });
 /** how late in the sit that ease comes in (a power of the way down) */
 const SETTLE_IN = 8;

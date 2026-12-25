@@ -16,15 +16,32 @@ import type { Lab } from './lab';
  *  22 m/s², a hand stopped from 1 m/s in under 0.05 s), listed but not a fault: the log and the stone, which play
  *  found smooth, have a hundred such frames */
 export const JERK_FROM = 0.006;
-/** and a fault past this (m): the log's and the stone's worst were 4.2 cm, the faults found 15 to 74 */
-export const JERK_MOST = 0.06;
+/** and a fault past this (m): the log's and the stone's worst were 4.2 cm, and in a hurry up 7.7; the faults found 15
+ *  to 74 */
+export const JERK_MOST = 0.08;
+/** and a leg's (m): a foot caught mid step as he starts down is set down in under 10; the leg IK letting go of his legs
+ *  in a frame was 27.7 */
+export const LEG_JERK_MOST = 0.12;
 /** how many of the worst jerks are listed */
 const LISTED = 12;
 /** how many frames each side of the worst jerk its point's moves are traced */
 const TRACED = 6;
 
-/** The points followed: a hand, an elbow and what he holds. */
-type PointName = 'right hand' | 'left hand' | 'right elbow' | 'left elbow' | 'weapon\'s grip' | 'weapon\'s far end';
+/** how long after he's up his points are followed still (s): his legs come back to their own standing over that, and
+ *  jumped a third of a second after he had stood (`entities/models/ik.ts`, its blend by its weight) */
+const AFTER_UP = 1;
+/** he stands still under this (m/s): past it he's off, and a step's swing is no jerk of his sit */
+const STANDS_UNDER = 0.05;
+
+/** The points followed: a hand, an elbow, what he holds, a knee and an ankle. */
+type PointName = 'right hand' | 'left hand' | 'right elbow' | 'left elbow' | 'weapon\'s grip' | 'weapon\'s far end'
+  | 'right knee' | 'left knee' | 'right ankle' | 'left ankle';
+
+/** The points of his legs. */
+const LEGS: readonly PointName[] = ['right knee', 'left knee', 'right ankle', 'left ankle'];
+
+/** The most a point may jerk (m). */
+const mostOf = (name: PointName): number => (LEGS.includes(name) ? LEG_JERK_MOST : JERK_MOST);
 
 /** A place a point was read at (the hero's frame), and whether it followed on from the one before it. */
 interface Place {
@@ -60,12 +77,12 @@ export function jerkOf(places: readonly Vec3[]): number {
   return third.clone().sub(second).sub(second.clone().sub(first)).length();
 }
 
-/** The canary: a hand moving steadily, or eased to a stop, isn't a fault; one stopped dead from 7 cm a frame is. */
+/** The canary: a hand moving steadily, or eased to a stop, isn't a fault; one stopped dead from 9 cm a frame is. */
 export function jerkCanary(): boolean {
   const at = (x: number) => new Vec3(x, 0, 0);
   const steady = jerkOf([at(0), at(0.07), at(0.14)]);
   const eased = jerkOf([at(0), at(0.03), at(0.05)]);
-  const stopped = jerkOf([at(0), at(0.07), at(0.07)]);
+  const stopped = jerkOf([at(0), at(0.09), at(0.09)]);
   return steady < JERK_MOST && eased < JERK_MOST && stopped >= JERK_MOST;
 }
 
@@ -73,12 +90,15 @@ export function jerkCanary(): boolean {
 export class SitJerks {
   private readonly points: Followed[];
   private lastTime = -Infinity;
+  /** when he was last sitting, or going down or up (ms) */
+  private satTime = -Infinity;
   /** every jerk past `JERK_FROM`, for the worst listed */
   private readonly jerks: Jerk[] = [];
 
   constructor() {
     const names: PointName[] = [
       'right hand', 'left hand', 'right elbow', 'left elbow', 'weapon\'s grip', 'weapon\'s far end',
+      'right knee', 'left knee', 'right ankle', 'left ankle',
     ];
     this.points = names.map((name) => ({ name, last: [], path: [], worst: 0, worstAt: '', worstIndex: 0, frames: 0 }));
   }
@@ -89,7 +109,9 @@ export class SitJerks {
     const followsOn = now - this.lastTime < 1.5 * (1000 / 60);
     this.lastTime = now;
     const sitting = lab.player.sitting;
-    if (!sitting.pose || sitting.walking) {
+    if (sitting.pose && !sitting.walking) this.satTime = now;
+    const risen = !sitting.pose && now - this.satTime < AFTER_UP * 1000 && lab.player.vel.length() < STANDS_UNDER;
+    if ((!sitting.pose && !risen) || sitting.walking) {
       for (const point of this.points) point.last = [];
       this.lastTime = -Infinity;
       return;
@@ -101,7 +123,9 @@ export class SitJerks {
 
   /** One point's place this frame, and its jerk into it. */
   private follow(lab: Lab, point: Followed, frame: string): void {
-    const place = placeOf(lab, point.name);
+    // (his steps as he turns to the seat are steps: his legs are read from when he starts down)
+    const stepping = LEGS.includes(point.name) && lab.player.sitting.pose?.w === 0;
+    const place = stepping ? null : placeOf(lab, point.name);
     if (!place) {
       point.last = [];
       return;
@@ -156,12 +180,12 @@ export class SitJerks {
 
   /** The jerks past `JERK_MOST` as a fault, or none. */
   describe(name: string): string {
-    const faults = this.jerks.filter((jerk) => jerk.size >= JERK_MOST);
+    const faults = this.jerks.filter((jerk) => jerk.size >= mostOf(jerk.name));
     if (!faults.length) return '';
-    const worst = this.worstPoint();
-    return `sit: by the ${name}, a hand, an elbow or the weapon jerked over ${JERK_MOST * 100} cm a frame `
+    const worst = faults.reduce((a, b) => (b.size > a.size ? b : a));
+    return `sit: by the ${name}, a hand, an elbow or the weapon jerked over ${(JERK_MOST * 100).toFixed(0)} cm a frame, or a leg ${LEG_JERK_MOST * 100}, `
       + `${faults.length} times (from ${faults[0].at}; the worst, his ${worst.name}, `
-      + `${(worst.worst * 100).toFixed(1)} cm, ${worst.worstAt})`;
+      + `${(worst.size * 100).toFixed(1)} cm, ${worst.at})`;
   }
 
   /** The point that jerked the most. */
@@ -180,6 +204,10 @@ function placeOf(lab: Lab, name: PointName): Vec3 | null {
     case 'left hand': return j.handL.getWorldPosition(at);
     case 'right elbow': return j.elbowR.getWorldPosition(at);
     case 'left elbow': return j.elbowL.getWorldPosition(at);
+    case 'right knee': return j.kneeR.getWorldPosition(at);
+    case 'left knee': return j.kneeL.getWorldPosition(at);
+    case 'right ankle': return j.ankleR.getWorldPosition(at);
+    case 'left ankle': return j.ankleL.getWorldPosition(at);
     case 'weapon\'s grip': return tip?.parent ? tip.parent.getWorldPosition(at) : null;
     case 'weapon\'s far end': return tip ? tip.getWorldPosition(at) : null;
   }

@@ -1,0 +1,32 @@
+{
+  "hero": "warrior",
+  "weapon": "Axe",
+  "offWeapon": "Mace",
+  "seat": { "kind": "bench", "top": 0.58, "depth": 0.4 },
+  "places": {
+    "upR": { "grip": [-0.4, 0.45, 0.2], "points": [0.2, 0.6, -0.75], "chest": true },
+    "upL": { "grip": [0.4, 0.45, 0.2], "points": [-0.2, 0.6, -0.75], "chest": true },
+    "overL": { "grip": [0.36, 0.56, 0.06], "points": [0.12, -0.35, -1], "chest": true },
+    "backR": { "grip": [-0.2, 0.51, -0.18], "points": [0.45, -0.88, -0.1], "faces": [0.88, 0.45, 0], "chest": true },
+    "backL": { "grip": [0.2, 0.51, -0.25], "points": [-0.45, -0.88, -0.1], "chest": true },
+    "onThighR": { "grip": [-0.02, 0.06, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "onThighL": { "grip": [0.02, 0.06, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 }
+  },
+  "sit": [[3.2, 0], [4.4, 1], [6, 1], [7.2, 0]],
+  "back": [[0, [0, 0, 0]], [1.1, [6, -8, 0]], [2.4, [6, 8, 0]], [3.2, [0, 0, 0]], [7.2, [0, 0, 0]], [8, [6, 8, 0]],
+           [9.3, [6, -8, 0]], [10.4, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.2, "stood"], [0.7, "upR"], [1.2, "backR"], [1.35, "backR"], [2.2, "rest"],
+           [3.2, "rest"], [3.9, "onThighR"], [4.1, "onThighR"], [4.25, "onThighR"], [4.4, "onThighR"],
+           [5, "onThighR"], [5.4, "onThighR"], [6, "onThighR"], [6.15, "onThighR"], [6.3, "onThighR"],
+           [6.5, "onThighR"], [7.2, "rest"], [8.2, "rest"], [9.05, "backR"], [9.2, "backR"], [9.7, "upR"],
+           [10.2, "stood"], [10.4, "stood"]],
+  "armL": [[0, "stood"], [1.3, "stood"], [1.8, "upL"], [2.12, "overL"], [2.45, "backL"], [2.55, "backL"], [3.4, "rest"],
+           [4.1, "onThighL"], [4.25, "onThighL"], [4.4, "onThighL"], [5, "onThighL"],
+           [5.4, "onThighL"], [6, "onThighL"], [6.15, "onThighL"], [6.2, "onThighL"],
+           [6.85, "rest"], [7.85, "backL"], [7.95, "backL"], [8.28, "overL"], [8.6, "upL"], [9.2, "stood"], [10.4, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [1.3, "backR"], [8.9, "hand", 0.2]],
+    "offhand": [[0, "hand"], [2.5, "backL"], [7.7, "hand", 0.2]]
+  },
+  "seconds": 10.4
+}

@@ -1,0 +1,30 @@
+{
+  "hero": "ranger",
+  "weapon": "Longbow",
+  "twoHanded": true,
+  "seat": { "kind": "bench", "top": 0.58, "depth": 0.4 },
+  "seconds": 10.4,
+  "places": {
+    "bowUp": { "grip": [0.42, 0.35, 0.35], "points": [-0.9, 0.4, 0.4], "chest": true },
+    "bowOver": { "grip": [0.22, 0.48, -0.29], "points": [-1, -0.1, -0.55], "faces": [0.35, -1, 0], "chest": true },
+    "bowBack": { "grip": [0.03, 0.16, -0.25], "points": [-0.72, -0.69, 0], "faces": [0.69, -0.72, 0], "chest": true, "takes": 0.35 },
+    "bowHigh": { "grip": [0.32, 0.76, -0.05], "points": [-1, 0.3, -0.25], "chest": true },
+    "onThighR": { "grip": [-0.02, 0.055, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "onThighL": { "grip": [0.02, 0.055, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "bowTipped": { "grip": [0.19, 0.47, -0.32], "points": [-0.5, -0.85, -0.7], "faces": [0.85, -0.5, 0], "chest": true, "takes": 0.4, "swings": 0.7 }
+  },
+  "sit": [[3.1, 0], [4.3, 1], [6.1, 1], [7.3, 0]],
+  "back": [[0, [0, 0, 0]], [0.35, [0, -32, 0]], [1, [2, -6, 0]], [2.2, [10, 8, 0]], [3, [0, 0, 0]],
+           [7.4, [0, 0, 0]], [8.2, [10, 8, 0]], [9.4, [2, -6, 0]], [10.05, [0, -32, 0]], [10.4, [0, 0, 0]]],
+  "armL": [[0, "stood"], [0.15, "stood"], [0.95, "bowUp"], [1.5, "bowHigh"], [2.2, "bowOver"], [2.35, "bowOver"],
+           [3.25, "stood"], [3.85, "onThighL"], [4.1, "onThighL"], [4.3, "onThighL"],
+           [6.1, "onThighL"], [6.3, "onThighL"], [6.55, "onThighL"], [6.85, "onThighL"], [7.15, "stood"],
+           [8.05, "bowOver"], [8.2, "bowOver"], [8.9, "bowHigh"], [9.45, "bowUp"], [10.25, "stood"],
+           [10.4, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [2.3, "bowTipped"], [2.7, "bowBack"], [7.35, "bowTipped"], [7.82, "hand"]]
+  },
+  "armR": [[0, "stood"], [3.1, "stood"], [3.55, "onThighR"], [3.85, "onThighR"], [4.1, "onThighR"],
+           [4.3, "onThighR"], [6.1, "onThighR"], [6.3, "onThighR"], [6.55, "onThighR"], [6.85, "onThighR"],
+           [7.15, "stood"], [10.4, "stood"]]
+}

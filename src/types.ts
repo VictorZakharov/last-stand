@@ -335,7 +335,9 @@ export interface Gear { weapon: string | null; twoHanded: boolean; shield: boole
   /** each worn item's rarity, by the slot it's shown in: Rare and up glow in its colour (models/itemGlow.ts) */
   rarity: Partial<Record<GlowSlot, RarityId>>;
   /** the school of the weapon held (none: no weapon, or a class whose weapons have no schools) */
-  school?: School | null }
+  school?: School | null;
+  /** what he put by to sit, on his back or leaned beside him: out of his hands, it looks as it did in them */
+  putBy?: Gear }
 
 /** the slots whose items a hero's model shows */
 export type GlowSlot = Slot;
@@ -701,6 +703,10 @@ export interface AnimState {
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them
    *  (the wrists, the sleeves): the map held in both hands through the eyes (entities/heldMap.ts) */
   over?: (() => void) & { legs?: (stride?: number) => void };
+  /** what he puts by as he sits (`entities/sitMotion.ts`), posed over all but `over`, before his clothes
+   *  follow: posed after them, his thighs went through his robe as he bent */
+  puts?: { /** how free his right hand is of what it puts by (0 to 1) */ freeR: number; /** his arms, back and knees; `drinks`: the arm he drinks with now, left to its drink */ body: (drinks?: 'L' | 'R') => void; /** then his fingers and what he puts by, once nothing moves his
+   *  arms any more */ things: () => void; /** and what's out of his hands kept where it is, once `over` has moved them */ stays: () => void };
   /** An open chessboard lets the mage's hand light ebb, and return as he leaves it. */
   chessQuiet?: number;
   /** 1 at the moment a shield blocks a hit, fading out over a quarter second */
@@ -733,7 +739,9 @@ export interface AnimState {
  *  `Model.sitHands`), his body's way down (`w`), his hands' work once he's sat (`after`), his hips' height and his
  *  feet's way ahead (m). Getting up, each runs back in turn. */
 export interface SitHands {
-  before: number; after: number; /** his hands only once he's up, not on his way */ last?: boolean; /** his way up, if not the sit's own (s) */ up?: number;
+  /** how long he goes down in with what he holds (s), if not as with bare hands */
+  down?: number;
+  before: number; after: number; /** begun on the last of his walk to the seat (what he holds kept out of a fire) */ onWay?: boolean; /** his hands only once he's up, not on his way */ last?: boolean; /** his way up, if not the sit's own (s) */ up?: number;
   /** getting up, his facing turned from the seat's by `angle` (radians, + to his left) as his hands' stage runs back:
    *  in from its end to `inTo`, back from `backFrom` to `backTo` (a two-hander picked up off the floor by a fire, turned
    *  to face it) */
@@ -759,6 +767,9 @@ export interface SitState {
   /** Undefined on ordinary seats, zero on a bed edge, signed by the side used as he reclines. */
   recline?: number;
   tableTop?: number;
+  /** the motion he sits down and gets up by with what he carries, and how far into it he is (s: `sitMotions.ts`) */
+  motion?: string;
+  at?: number;
 }
 
 /** A foe an overhead blow comes down on (`AnimState.strike`): its middle on the ground, its radius and its top (m). */
@@ -829,6 +840,8 @@ export interface Model {
   reset?(): void;
   /** show the equipped weapon / shield */
   setGear?(gear: Gear): void;
+  /** what he holds now, as he puts it by where he sits */
+  stows?(): import('./entities/sitMotions').Stowed[];
   /** Set down gear for a seated gesture. On return, reach it before lifting it. */
   restGear?(node: Node, amount: number, reach: number): void;
   /** direction of the current melee swing: +1 sweeps right to left, -1 left to right */

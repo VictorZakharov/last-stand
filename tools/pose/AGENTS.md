@@ -3,6 +3,9 @@
 The pose studio (`README.md`): `pose.mjs` the command (`arguments.mjs` its words, `plays.mjs` a play, `studio.mjs` the
 page's server and browser, `kept.mjs` and `askKept.mjs` the studio kept up, `watching.mjs` `--watch`), `stage.html` and
 `stage.ts` its page, `actor.ts` a hero taken through a motion, `arm.ts` an arm solved to where its hand goes,
+`bake.ts` a motion made into the game's file and `bakeCheck.ts` that file played beside the studio's, `said.mjs` what
+was read as words, `kept.ts` when his fist is on a piece and his arm going with it, `like.mjs` a motion said as
+another's changes,
 `motion.ts` a motion's file, `tracks.ts` its keys, `keeper.ts` the tavern's keeper at a task (`--keeper`).
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
@@ -12,7 +15,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 1. Say it in a sentence, as the owner did: "he sits, then puts his weapons down on the ground beside him".
 2. Copy the nearest of `motions/`, change its places and moments, and play it (`--watch`). Judge the pictures first,
    the `LOOK` lines second.
-3. Film it (`--film`), look at the film whole, and show the owner that one rough clip: one hero, one weapon.
+3. Film it from the front and both sides (`--film --views front,left,right`), look at the film whole, and show the owner that one rough clip: one hero, one weapon.
 4. Only after his yes: carry its places, moments and arms into the game's code, then the other weapons and heroes, then
    clipping, then the lab's checks, once.
 
@@ -49,6 +52,109 @@ was waiting for commands. What went wrong, so it isn't done again:
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio
   puts each piece where the motion has it. How the game itself carries it over is the game's code.
+- This PC too busy (a page over 20 s to come up): film on a lent PC (`loaner run ... npm run -s pose -- x.json --film`),
+  which keeps its frames in `out/x-frames` as it has no ffmpeg; `loaner get` them, then `--join` here.
 - The strip and film are of the model's own pose: no wind, no other animation, no terrain.
+- **What the studio doesn't read, it must not be said to pass.** The owner saw two faults in a clip it had called fine
+  but for small drops: his arm through his shield (arms were left out of the clipping, "as they hold it") and the axe
+  jerking (nothing read how a piece moves). Both are read now (`touch.ts`'s `depthInLimb`, `flow.ts`), and that motion
+  is kept in `test/bad/`: played, it must say `LOOK` for his forearm and for the axe. A fault the owner finds gets its
+  measure, and its motion goes there. Look at the film's end as closely as its start.
+- **An exception in a check is where the next fault hides.** His fingers came out through the shield's face as he went
+  from its rim to its strap: the check left his hand out "near a taking or a letting go", which is when it happens.
+  `throughFace` asks one thing with no exception: does a bone of his arm or fingers cross the face. Before a clip is
+  shown, its frames round each hand on a piece are looked at close up, 15 a second.
+- **Film and look from every side: `--views front,left,right`.** His right hand went 11 cm into his thigh as he bent to
+  his left, in a clip filmed from the front and the left. `rest` is his body's own pose, which knows nothing of `back`
+  bending him: an arm left there while he bends sinks into his leg, so it's put on his thigh (`thigh`) or the seat.
+- **The order can be the fault.** An axe held while he bends for his shield is waved about: on a log it goes down first
+  and is taken up last. A shield is let go standing on its edge, then tipped back by its rim: laid straight against the
+  log, its strap is behind it and his arm goes through its face.
+- **Joints are judged together, not one by one.** Holding the axe out as he sat turned his forearm 59° and bent his wrist
+  42° and 18° at once: each inside its own stop, and the owner's first words were "this twist is not natural".
+  `handTwist` (`arm.ts`) reads the three together, costs them as an arm is solved and says `LOOK` past 0.9. The twist came
+  of a place on the way that nobody needs (the axe held out to the side): take such a place out before tuning it.
+- **Pick a place from `--where`, not by guessing.** Six rounds went on a bow that brushed his arrows, moving a place his
+  hand never got to: it stopped 7 cm short. What cleared it was the bow swinging in a loose grip (`swings`), as a man does.
+- **A long weapon is planted, then tipped back.** Leaned on a log from standing, a greatsword took his arm behind his
+  back, or let the blade through the log. Its point set down beside him, his hand kept on it as he sits (`kept`), then
+  tipped back: every arm is in front of him. (Two-handers and staffs are kept in hand since: below.)
+- **A swing of near half a turn has two ways round**, and which one it takes changes from frame to frame: a blade went
+  round behind him, and a staff spun. Give it a place on the way (blade ahead, then down), not a longer swing.
+- **A hand kept on a piece follows it, frame by frame** (`kept.ts`). Solved only at its keys, his fist drifted 14 cm off a
+  sword he was tipping back, seen in the film's frames 5 apart and in no reading; `off the weapon it's kept on` reads it.
+- **Look at the shoulder.** Every arm was "fine", and the owner's first words were "unrealistic shoulder rotation": sat with
+  a greatsword upright, its grip is 26 cm above his shoulder, so his upper arm was raised 106 to 141°. A pole is held
+  elbow down, his forearm going up to it (`low`), or lower on its haft (`holds`). `his elbow above his
+  shoulder` reads it on every frame, and `test/bad/log-great-shoulder.json` must say it.
+- **Where a long weapon goes** (from the owner): at a log he keeps hold of it, a two-hander straight up on its end and a
+  staff nearly so; sat on the ground he lays it down, then both hands on his knees; at a table it goes on his back.
+- **A fist closes round what it holds.** With the haft let swing freely in his fist, his elbow came down and every place
+  was reached, while the haft lay across the backs of his fingers: `111° off` was printed and passed over, since swinging
+  excused it. His hand is turned to the haft now (`closeRound`), which may slant 25° through a fist and no more, and
+  `across his hand` reads it on every frame. Upright on its point, a sword is held thumb down (`flipped`). Look at each
+  hand close up (`--views handR-right,handL-left`) before showing anything: a whole figure hides it.
+- **Heavy is moved as heavy.** A maul was waved out in one hand. A two-hander is taken in both hands (`both`), its head
+  goes to the ground first, and the ground bears it while he sits; `its weight in one hand` reads it. His left arm is
+  solved along the haft every moment (`withHaft`): solved at its ends alone it went through his chest. A staff is light:
+  none of this is for it.
+- **A two-hander weighs 10 kg** (from the owner: 20 at first, "his back would snap around this moment", of a clip where
+  he stood feet together and lowered it from the hilt; then "maybe make it 10kg"). The studio had it at 4 kg, so nothing
+  it read could say so (`HEFT`). Such a weight is moved by the whole body, not by better arms: feet apart, hips down and
+  back, turning with it (`stance`, the game's `models/stance.ts`), close against him, its point down first, then walked upright. `out from
+  his hips` reads it; `test/bad/log-great-arms-length.json` and `log-great-feet-together.json` must say it.
+- **No hand on a blade: his hands hold the two ends of the handle** (from the owner: "he cannot be grabbing the blade with
+  hands", "he can only grab at the ends of handle for leverage, for the rest, use body"): his right against the guard, his
+  left at the pommel. `the blade, past its guard` reads it; `test/bad/log-great-hand-on-blade.json` must say it.
+- **Down and up are two motions, each one move** (from the owner, of a sword let down in four moves each eased to a stop,
+  then lifted by the same played backwards: "a few jerk robotic motions, it should be smooth, and use gravity to help him
+  take it off, on and off animation should be different if item is heavy, putting down is much easier"). Down, it tips
+  off his shoulder and falls, slow to fast, his body going down with it to brake it; up, he sinks and sets himself, his
+  legs start it slowly, and it swings up and drops onto his shoulder, his knees taking it. Places on the way are
+  `through`, their moments say how fast. `stops in the air` reads it; `test/bad/log-great-stops.json` must say it.
+- **A maul or a greataxe is held in the middle, a sword never** (from the owner): to let one down or lift it both hands
+  slide up the haft (`holds`, `holdsLeft`), so its head is by him and not 1 m out. With his right hand alone slid up, his
+  left at the butt, it still read 101 cm out from his hips.
+- **By a fire a heavy one is swung out to his right on its end before he sits**, then its haft laid down as he's sat: sat
+  down with it still before him, it went through his thigh. An arm that misses between two places wants a place there
+  (`slung`), as it's solved at its keys; an axe's flat is said at every place, or it turns the long way round into him.
+- **On the ground it lies close by him, along his leg, its handle by his hip** (from the owner, of one laid out at a
+  slant: "on the ground weapon should end up closer to the character"). To get there it tips as he sinks (a place
+  halfway): still upright as he sat, it took his elbow over his shoulder and his hand off the handle. Its `faces` is
+  the way its edge goes, not its flat: kept to his side all the way down, its head doesn't roll on the ground.
+- **A hand that must turn over takes a new grip** (`regrips`): his right hand holds a haft palm up by the ground and
+  knuckles out once it stands beside him; kept closed, it flipped in two frames with the haft through his forearm.
+  It opens, turns and closes again while his left holds. Look at every frame there: strips a third of a second apart
+  passed it. Each clash says how long it lasts too, as one worst moment hid another.
+- **What sticks out past his fist goes through his arm** as he sits by a haft and lays it down: he holds it by its very end
+  there (`holds` below nothing).
+- **On his way to carrying it is not carrying it.** On the last of a move to his shoulder the studio took a maul for held:
+  nothing brought his hand to it or read it, and a fist closed on air passed every reading. `asCarried` asks both now.
+- **Read the hand at the point it holds, and the weight till it has landed.** His left hand was read at the wrong point
+  of the haft and called closed 10 cm beside it, and the weight went unread while the piece was on its way to the ground.
+- **Open a strip only once its run has printed its name**: a run that failed leaves the last strip there.
+- **A flat thing lies flat.** A blade on his back, a staff's ring on the ground: say which way it `faces`, and look from
+  behind and from above. The bow had this fault first, and the greatsword was shown with it again.
+- **A fresh reviewer sees the pictures before the owner does**: the three faults above were all plain in them.
+- **Back at a place, he reaches it as he did before** (`known`, `arm.ts`): searched from nothing each time, the arm that
+  took the axe up again missed the one that had laid it down, and dropped it 7 cm.
+- **A film that failed leaves the last one's frames**, and a shorter one once ended on a longer one's tail (cleared
+  first since). Check that the run ended as it should before looking at pictures.
 - A miss is said, never passed over: a bow's arm 50 cm short was once called fine, as only the places a piece is laid
   at were read.
+- **The game plays the studio's motion, baked** (`--bake`, into `src/data/sitMotions/`; `--check` plays each beside the
+  studio's and with the weapons like it, and says how far apart they are; `npm run pose:test` fails one whose motion was
+  changed since). Written again by hand in the game's code, a motion was tuned twice.
+- **Leaned on a bed, a weapon is tipped back as he goes down, his hand on it**: leaned as he stood, its place was 40 cm out
+  of reach, and once sat 28 to 60 cm. A
+  two-hander leans steep and wide of him (0.53 m), or his legs go through it as he lies back; a one-handed axe leans at
+  the log's own slant (0.8 ahead for each 1 down): steep, 20 cm of its haft went up through his bracer.
+- **A hand at rest touches what it rests on** (`rests` in `arm.ts`): a few cm of reach were traded for an easier arm, and
+  his palms hung over his knees with his elbows high, called fine. `hovers over his knee` reads it.
+- **The bake smooths what the studio solves key by key** (`spread`, `bake.ts`): his arms, a piece's place in his hand and
+  his left hand's on the haft are spread alike, or one goes without the other. Unspread, a hold's start turned 34° in a frame.
+- **A place is out of reach for one of two reasons**: too far, or so near that a straight arm overshoots it. Moving an
+  axe's foot nearer him made his arm miss by 30 cm in place of 11: hold it higher or lower (`holds`) before moving it.
+- **An arm that passes near a thigh wants a key every 0.15 s there**: solved at its ends alone, his hand went through it.
+- **The game's picture can look longer in the arm than the studio's**: `lab sit --poses` stands close with a wide lens.
+  Compare the joints' places from his root before moving anything: the greatsword's were the same to the centimetre.

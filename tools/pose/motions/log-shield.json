@@ -1,0 +1,29 @@
+{
+  "hero": "warrior",
+  "shield": true,
+  "seat": { "kind": "log", "top": 0.6 },
+  "seconds": 9.9,
+  "places": {
+    "onThigh": { "grip": [-0.02, 0.055, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "onThighL": { "grip": [0.02, 0.055, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "shieldLeans": { "grip": [0.58, 0, 0], "points": [0, 1, -0.4], "faces": [0.1, 0.4, 1], "on": "ground", "leans": true, "round": true, "takes": 0.45 },
+    "shieldStands": { "grip": [0.58, 0, 0], "points": [0, 1, 0], "faces": [0.1, -0.05, 1], "on": "ground", "foot": "shieldLeans", "round": true, "takes": 0.45 },
+    "offStrap": { "grip": [0, -0.22, -0.14], "points": [0, 1, 0], "rim": "shieldStands", "open": true },
+    "rimBehind": { "grip": [0, 0.08, -0.13], "points": [0, 1, 0], "rim": "shieldStands", "open": true },
+    "rimStood": { "grip": [0, 0.045, -0.045], "points": [0, 0.5, -0.85], "rim": "shieldStands" },
+    "rimLeant": { "grip": [0, 0.045, -0.045], "points": [0, 0.5, -0.85], "rim": "shieldLeans" }
+  },
+  "sit": [[0.3, 0], [1.5, 1], [8.4, 1], [9.6, 0]],
+  "back": [[1.3, [0, 0, 0]], [2.5, [50, -20, -24]], [2.6, [50, -20, -24]], [3.4, [36, -8, -16]],
+           [3.85, [26, -4, -12]], [4.6, [0, 0, 0]], [5.3, [0, 0, 0]], [6, [26, -4, -12]], [6.5, [36, -8, -16]],
+           [7.3, [50, -20, -28]], [7.4, [50, -20, -28]], [8.6, [0, 0, 0]], [9.6, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.14, "onThigh"], [1.32, "onThigh"], [1.5, "onThigh"], [8.4, "onThigh"],
+           [8.54, "onThigh"], [8.68, "onThigh"], [8.82, "onThigh"], [9.6, "stood"], [9.9, "stood"]],
+  "armL": [[0, "stood"], [1.5, "stood"], [2.5, "shieldStands"], [2.6, "shieldStands"], [2.8, "offStrap"],
+           [3.05, "rimBehind"], [3.35, "rimStood"], [3.8, "rimLeant"], [3.9, "rimLeant"], [4.6, "onThighL"],
+           [5.3, "onThighL"], [6, "rimLeant"], [6.1, "rimLeant"], [6.55, "rimStood"], [6.85, "rimBehind"],
+           [7.1, "offStrap"], [7.3, "shieldStands"], [7.4, "shieldStands"], [8.4, "stood"]],
+  "pieces": {
+    "offhand": [[0, "hand"], [2.55, "shieldStands"], [3.35, "shieldLeans"], [6.1, "shieldStands"], [7.35, "hand"]]
+  }
+}

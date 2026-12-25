@@ -7,7 +7,7 @@ import { SIT } from '../../../src/entities/sitting';
 import { seatTopAt, type Seat } from '../../../src/world/seats';
 import { groundHeight } from '../../../src/world/ground';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
-import { pointsFrom, startOff, whyUnlit } from './sit';
+import { pointsFrom, satWhole, startOff, whyUnlit } from './sit';
 import type { Lab } from './lab';
 
 /** how high over a seat's top the pointing ray starts (m): straight down onto it, as a cursor over it from above */
@@ -51,7 +51,7 @@ export interface SeatsSeen { sat: boolean; partners: number[] }
 export function coopSeatsSeen(): SeatsSeen {
   const pose = G.player.sitting.pose;
   const partners = G.players.filter((p) => !p.local).map((p) => p.remote.sit.w);
-  return { sat: !!pose && pose.w >= 1 && pose.after >= 1, partners };
+  return { sat: satWhole(pose), partners };
 }
 
 /** Whether a seat pointed at is outlined, and why not. */
