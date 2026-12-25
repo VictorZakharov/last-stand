@@ -24,7 +24,10 @@ fn river_wave(p: vec2f, t: f32) -> f32 {
   let long = river_noise(vec2f(p.x * 0.9 - t * 1.75, p.y * 2.6));
   let cross = river_noise(RIVER_TURN * vec2f(p.x * 2.4 - t * 4.3, p.y * 3.1));
   let fine = river_noise(vec2f(p.x * 5.2 - t * 9.6, p.y * 7.5) + long * 1.5);
-  return long * 0.55 + cross * 0.3 + fine * 0.15;
+  // (and a chop too small to be told apart, that breaks a lamp's glint into sparks: whole, it lay on the water in flakes
+  // like torn paper)
+  let chop = river_noise(vec2f(p.x * 15.0 - t * 27.0, p.y * 19.0 + cross));
+  return long * 0.5 + cross * 0.28 + fine * 0.15 + chop * 0.075;
 }
 /// The rings going out from \`at\` \`age\` s after it was stirred: how steep the water stands there, away from it. A few
 /// crests close together that lengthen and spread as they go, the first ahead, and lie down with the distance.
@@ -51,7 +54,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let down = normalize(in.c0.zw + vec2f(1e-5));
   let side = vec2f(-down.y, down.x);
   let here = river_wave(p, t);
-  let e = 0.05;
+  let e = 0.03;
   let slope = vec2f(river_wave(p + vec2f(e, 0.0), t) - here, river_wave(p + vec2f(0.0, e), t) - here) / e;
   var tilt = (down * slope.x + side * slope.y) * 0.1;
   var white = 0.0;
@@ -77,8 +80,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     let d = length(away);
     if (d > 2.6) { continue; }
     let ring = river_ring(d, one.z, one.w);
-    tilt += away / max(d, 0.02) * ring * 0.62;
-    white = max(white, smoothstep(0.16, 0.62, ring) * 0.62);
+    tilt += away / max(d, 0.02) * ring * 0.85;
+    white = max(white, smoothstep(0.2, 0.8, ring) * (0.1 + 0.34 * smoothstep(0.3, 0.7, lace)));
   }
   // (whoever stands in it: heaped up against the legs, a trough behind them and a wake opening out either side)
   for (var k = 0; k < 4; k++) {
