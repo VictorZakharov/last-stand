@@ -232,7 +232,8 @@ export function casement(wall: Blocks, M: HouseMats, w: Casement): void {
       for (const y of [0.13, w.high - 0.2]) b.trim(0.183, 0.07, 0.03, x, y, 0.058 + k * 0.003, M.render, new Color(w.shutters).multiplyScalar(0.72).getHex());
     }
   }
-  if (w.flowers !== undefined) flowerBox(b, M.render, across + 0.1, -0.3, 0.13, w.flowers);
+  // (its box hung out before the wall's timbers: against the plaster, a rail under the window ran through it)
+  if (w.flowers !== undefined) flowerBox(b, M.render, across + 0.1, -0.3, 0.19, w.flowers);
 }
 
 /** A planted box `long` m standing on `y` against a wall, its flowers drawn from `seed`: tufts and heads of a few faces. */

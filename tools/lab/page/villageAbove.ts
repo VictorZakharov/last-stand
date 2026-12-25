@@ -37,7 +37,7 @@ const VIEWS: readonly View[] = [
   { name: 'green garden', eye: new Vec3(18.6, 4, 20.5), at: new Vec3(24, 0.6, 27) },
   { name: 'square south-west', eye: new Vec3(1, 2.4, 1), at: new Vec3(-10, 1.6, 16) },
   { name: 'library court', eye: new Vec3(-4.4, 2.6, 10.6), at: new Vec3(-13, 1.5, 22) },
-  { name: 'library wardens', eye: new Vec3(-7.6, 1.9, 14), at: new Vec3(-10.6, 1.4, 17) },
+  { name: 'library owls', eye: new Vec3(-7.6, 2.2, 14), at: new Vec3(-10.6, 1.9, 17) },
   { name: 'land', eye: new Vec3(-56, 36, 34), at: new Vec3(-24, 0, 4) },
   { name: 'hill', eye: new Vec3(-2.5, 3, 5.5), at: new Vec3(-13.6, 2.4, 23) },
   { name: 'stone bridge', eye: new Vec3(-22.4, 2.4, 20.4), at: new Vec3(-28.6, 0.5, 13.6) },

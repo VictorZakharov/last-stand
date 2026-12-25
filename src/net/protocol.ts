@@ -46,6 +46,7 @@ const PARTS = [
   'ladder-1: a hero on a watchtower\'s ladder says whose, how far up it and how fast he goes, StateMsg ld (game/watchtowers.ts)',
   'lift-1: a hero held up or thrown says how high he is, StateMsg hl (the Stag of Ash\'s toss, the Bell-Warden\'s ghosts)',
   'lobby-1: a room has no lobby of its own (the village is every game\'s): none in hello, refuse or a room\'s card',
+  'mill-1: the windmill\'s inside, a house of ROOM_IDS before the records, so StateMsg rm counts it (data/houses/mill.ts)',
   'odo-credit-1: inrun includes a cloud nonce, server loot keeps its unique id and odoBank confirms banked gear',
   'odo-day-2: Odo\'s full curio rotation by host day, ctl odoDay? (a guest\'s ask) and odoDay (game/decorShop.ts)',
   'party-room-1: welcome carries the host\'s house (rm) so joiners spawn in the same building',
