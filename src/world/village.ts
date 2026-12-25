@@ -625,6 +625,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const wall = new Wall('village');
+  wall.groundAt = landHeight;
   const levels = new Levels();
   // A slope through the worn tread centres, flat from the last step to the portal.
   levels.paint(...stairHole(), (_x, z) =>
