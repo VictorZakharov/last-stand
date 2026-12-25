@@ -57,6 +57,9 @@ export interface House {
   back?: { x: number; z: number; facing: number };
   /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
   later?: true;
+  /** where it's `later`: how near its way in the hero comes (m) before what it waits on is begun off the page all the
+   *  same (`beginAhead` in world/roomFinish.ts), its room still built only as he goes in */
+  ahead?: number;
   /** its own music, played alone inside (`DOOR` in data/music.ts): the village's paused at the door and resumed from
    *  the same spot on the way out */
   music?: TrackId;

@@ -14,6 +14,7 @@ export const HOUSE: House = {
   // (a ward, not a room: from close by to most of it seen at once)
   zoom: { least: 0.3, most: 1.15, start: 0.72 },
   later: true,
+  ahead: 7,
   way: { ...VILLAGE_ARCH },
   inside: ARRIVE,
   out: { name: "Wayfarer's Arch", verb: 'Return to the village', at: [WAY_BACK.x, WAY_BACK.z],

@@ -130,6 +130,11 @@ let pendingJoin: { id: RoomId; slot: number; still: () => boolean } | null = nul
  *  a piece (a section of a house, game/roomsAhead.ts `WHILE_HELD`) a slice at least. As the hold's own: at 16 the
  *  Homestead's door, let go before its build was done, held frames of 20 to 30 ms (#1506; 6.9 is a 144 Hz frame) */
 const ROOM_SLICE_MS = 4;
+/** and of a place built on the page itself (`House.later`: no worker makes any of it), its bar up the while: at 4 ms a
+ *  frame Highwarden's ward and folk were built over some 150 frames, 2.5 s of a 60 Hz screen for 0.6 s of work (from
+ *  the owner: "its a bit slow to load from village") */
+const PLACE_SLICE_MS = 12;
+const sliceOf = (id: RoomId): number => (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
 /** the longest the bar waits for a room's pipelines (ms), as a warm-up's wait (core/shaders.ts) */
 const ROOM_PIPELINES_MOST = 15000;
 /** what a harness holds (`lab housebar --canary`): false keeps a house from telling the bar how far it is */
@@ -180,7 +185,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     roomOpening(at, true);
     try {
       progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-      await sayingStep(SAYS.room, () => finishRoom(at, painted, ROOM_SLICE_MS));
+      await sayingStep(SAYS.room, () => finishRoom(at, painted, sliceOf(at)));
       timed('built');
       await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
       timed('folk seated');
@@ -239,7 +244,7 @@ async function seatFolk(id: RoomId): Promise<void> {
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), painted, ROOM_SLICE_MS);
+  await builtInSlices(folkOf(id), painted, sliceOf(id));
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */

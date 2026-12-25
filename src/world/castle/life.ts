@@ -4,6 +4,7 @@ import { Node } from '../../engine/api/index.ts';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { keepApart } from '../rooms';
 import { equip } from './acts';
+import { keepAhead } from './ahead';
 import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
 import { folkSteps, type Body } from './folk';
@@ -14,7 +15,7 @@ import type { Side } from './ward';
 /** What the ward's day gives the room. */
 export interface CastleLife {
   update(dt: number, t: number): void;
-  seatFolk(): Seating;
+  seatFolk(whole?: boolean): Seating;
   /** the guards on a wall that's cut away left out with it */
   showWalls(shown: Record<Side, boolean>): void;
 }
@@ -34,7 +35,7 @@ export function castleLife(built: Built): CastleLife {
     for (const { root } of company.raised) root.visible = !shown || shown[root.position.x < 0 ? 'west' : 'east'];
   };
 
-  function* seatFolk(): Seating {
+  function* seatFolk(whole = false): Seating {
     const pair: Body[] = [];
     for (let k = 0; k < 2; k++) {
       const body = yield* folkSteps('recruit');
@@ -45,8 +46,10 @@ export function castleLife(built: Built): CastleLife {
     }
     for (const body of pair) company.joins(body);
     sparring = new Sparring(pair);
-    yield* company.seating(CASTLE_HANDS, CASTLE_FOLK);
+    yield* company.seating(CASTLE_HANDS, CASTLE_FOLK, whole);
     showGuards();
+    // (the keep's own, while he's in the ward)
+    void keepAhead();
   }
 
   return {

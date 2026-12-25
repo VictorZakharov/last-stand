@@ -339,12 +339,23 @@ const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
 /** how high the hips ride over the rig's, its legs nearly straight (folkGait's figures) */
 const HIPS_UP = 0.03;
 
+/** What `id` is built of that's made off the page: their head's shape and face, the hands, the thinner. */
+export async function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
+  const { head } = LOOKS[id];
+  if (MADE.has(id)) return;
+  await Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who), preloadHands()] : [])]);
+  MADE.add(id);
+}
+/** those whose parts have all come */
+const MADE = new Set<CastleSpeaker | Livery>();
+/** Whether `id` can be built with nothing waited for. */
+export const folkMade = (id: CastleSpeaker | Livery): boolean => MADE.has(id);
+
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
  *  first. */
 export function* folkSteps(id: CastleSpeaker | Livery): Generator<void | PromiseLike<unknown>, Body, undefined> {
   const look = LOOKS[id];
-  yield readyLighter();
-  if (look.head) yield Promise.all([readyHead(look.head, heroDetail()), readyFace(look.head.who), preloadHands()]);
+  yield readyFolk(id);
   const kit = createKit(0xffc27a);
   const plain = kit.std({ color: 0xffffff });
   const j = buildHumanoid({ skin: plain }, look.woman ? { shoulderW: 0.205 } : { shoulderW: 0.23 * Math.min(1.06, look.broad) });

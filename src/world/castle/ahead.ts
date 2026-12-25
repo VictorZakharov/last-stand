@@ -1,0 +1,28 @@
+// The castle's folk's heads made ahead of them (folk.ts `readyFolk`): each is a worker's, so a few are made side by side
+// off the page, the ward's as the hero comes by its arch (world/roomLives/castle.ts) and the keep's once the ward is
+// peopled (life.ts), in the order they're stood.
+import { CASTLE_FOLK, CASTLE_HANDS, type CastleSpeaker, type Livery } from '../../data/castle';
+import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
+import { readyFolk } from './folk';
+
+/** how many are made at once: a core or two left to the game, and never so many that a small phone holds them all */
+const atOnce = (): number => Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
+
+async function made(ids: readonly (CastleSpeaker | Livery)[]): Promise<void> {
+  const left = [...new Set(ids)];
+  const next = async (): Promise<void> => {
+    for (let id = left.shift(); id; id = left.shift()) await readyFolk(id);
+  };
+  await Promise.all(Array.from({ length: atOnce() }, next));
+}
+
+let ward: Promise<void> | null = null;
+let keep: Promise<void> | null = null;
+/** The ward's folk's heads begun, once. */
+export function wardAhead(): Promise<void> {
+  return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...CASTLE_FOLK.map(({ id }) => id)]);
+}
+/** The keep's, once the ward's are made. */
+export function keepAhead(): Promise<void> {
+  return keep ??= wardAhead().then(() => made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]));
+}
