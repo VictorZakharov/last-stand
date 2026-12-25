@@ -30,6 +30,8 @@ export type DoorStyle = 'grilled' | 'panelled' | 'strapped' | 'studded';
  *  made for it here (`door` unset); `out` names its way out. */
 export interface House {
   id: RoomId; cottage?: number; name: string; half: [number, number]; high: number;
+  /** its walls go round, `half` (both alike) how far off its middle: a tower's (world/roundRoom.ts) */
+  round?: true;
   door?: DoorStyle;
   way?: { x: number; z: number; facing: number };
   /** its way out: its name and verb, and where it stands and is stood at to use (`at`, `stand`, the room's frame), at the
