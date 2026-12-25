@@ -148,7 +148,6 @@ function schooled(fish: readonly Fish[]): InstancedGeometry {
   g.setAttribute('color', floats(colour, 3));
   g.setIndex(index);
   g.computeBoundingSphere();
-  // (they're set about the river by their numbers: never culled by where they were made)
   g.boundingSphere!.center.set(-31, 0, -5);
   g.boundingSphere!.radius = 46;
   return g;
@@ -183,6 +182,9 @@ export class School {
     this.mesh = new Mesh(schooled(this.fish), rustLook(seeThrough(m, 'prop'), fishLook(this.rows)));
     this.mesh.name = 'fish';
     this.mesh.receiveShadow = true;
+    // (its shader sets them about the river: read where they're made, at the village's middle, the cull of what stands
+    // behind the hall and the cottages left them all out, `world/doorways.ts`)
+    this.mesh.frustumCulled = false;
     this.mesh.userData.noMerge = this.mesh.userData.noBake = true;
     for (let k = 0; k < 40; k++) this.go(0.05, []);
   }
@@ -196,6 +198,7 @@ export class School {
   /** The fish's frame. */
   update(dt: number): void {
     const { x, z } = G.player.pos, { off } = nearestOfRiver(x, z);
+    this.mesh.visible = off <= SEEN;
     if (off > SEEN && Number.isFinite(this.clock)) return;
     this.go(Math.min(dt, 0.1), heroesOutdoors().map((p) => ({ x: p.pos.x, z: p.pos.z, fast: Math.hypot(p.vel.x, p.vel.z), ...nearestOfRiver(p.pos.x, p.pos.z) })).filter((h) => h.off < 3.4));
   }
