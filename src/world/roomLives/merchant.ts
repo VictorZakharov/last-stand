@@ -11,7 +11,7 @@ import { odoSteps, odoTrading, ODO_FAR, type Odo } from '../../entities/models/m
 import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
-import { offDuty } from '../../chess/villagers';
+import { offDuty, onErrand } from '../../chess/villagers';
 import { liveShopDecor } from '../shopDecor';
 import { curioOnPageSteps, curiosToTell } from '../curiosBuilt';
 import { ON_PAGE } from '../decorPieces';
@@ -43,7 +43,7 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
   const spots = [new Vec3(), new Vec3(), new Vec3(), new Vec3()];
   const odoAt = new Vec3(), dust = new Vec3();
   b.updaters.splice(odoUpdaterAt, 0, (dt) => {
-    if (!odo || offDuty('odo')) return;
+    if (!odo || offDuty('odo') || onErrand('odo')) return;
     customers.length = 0;
     for (const p of new Set([G.player, ...G.players])) {
       if (!p || (p !== G.player && p.away) || customers.length >= spots.length) continue;

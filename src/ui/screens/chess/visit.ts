@@ -1,5 +1,5 @@
 // Talk and the room's chessboard both invite the same opponent at the same table.
-import { PLAYERS, type Villager } from '../../../chess/villagers';
+import { onErrand, PLAYERS, type Villager } from '../../../chess/villagers';
 import { G } from '../../../state';
 import { chessMatch, closeMatch, matchBusy, playGhost, watchedGame } from '../../../net/chessMatch';
 import { endVisit, invitePlayer, visiting } from '../../../world/chessVisit';
@@ -14,6 +14,8 @@ let started = false;
 export function requestGame(id: Villager): void {
   const p = PLAYERS[id];
   if (G.arena.room !== p.home) return;
+  const errand = onErrand(id);
+  if (errand) { banner(p.name, errand); return; }
   const waiting = visiting();
   if (waiting && !waiting.returning) return;
   if (waiting || matchBusy() || watchedGame()) {

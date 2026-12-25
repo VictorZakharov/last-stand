@@ -39,6 +39,7 @@ import { Wall } from './wall';
 import { buildDoor, type Door } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
+import { SHOP_LEAF } from './shopLeaf';
 import { windowGlass, windowLight } from './windowLight';
 import {
   CANDLE_FLAME, CHAMBERSTICK, chamberstickGeometry, fingerLoopGeometry, flameGeometry, spilledWax, taperWax, taperWick,
@@ -565,6 +566,8 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       door = buildDoor(mats, {
         wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: 1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
       }, 3 + ROOM_IDS.indexOf(id));
+      // (Odo's swings as his swords are carried in: world/shopDoor.ts `swingRoomDoor`)
+      if (id === 'merchant' && door.leaf) { door.leaf.name = SHOP_LEAF; door.leaf.traverse((o) => { o.userData.noMerge = true; }); }
       side.add(door.group);
       glowingDoor(`${id}Out`, M.doorLeaf, M.doorIron);
     }

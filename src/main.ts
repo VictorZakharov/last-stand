@@ -27,6 +27,8 @@ import { caveMusic } from './game/caveMusic';
 import { talkMusic } from './game/talkMusic';
 import { wakeMusic, wakeReady } from './game/ruinsWake';
 import { FADES } from './data/music';
+import { askSmith, queueSmith, smithAhead } from './game/smith';
+import { askDonkey } from './entities/models/donkeyParts';
 import { schedule, updateTimers } from './core/timers';
 import { updateSpectate } from './game/spectate';
 import { particles } from './fx/particles';
@@ -322,7 +324,7 @@ async function boot() {
   let waitingForHero = true;
   const heroParts = Promise.all([hands, heads, engraving]).then(() => { waitingForHero = false; });
   // (the foes' bodies in workers after them, for the fight's warm-up behind the lobby)
-  void heroParts.then(preloadSculpts);
+  void heroParts.then(() => { void askSmith(); void askDonkey(); preloadSculpts(); });
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);
@@ -381,6 +383,10 @@ async function boot() {
   await painted();
   layOutMapAhead('flat');
   await painted();
+  // (the smith in his forge, before the village's programs are asked for with him in it)
+  await smithAhead(painted);
+  // (and his donkey and cart in the waits for the programs that follow, what's left of them behind the lobby)
+  void buildWhileCovered();
   // (what the lobby can do compiled with him, before its page is laid out: game/warmup.ts)
   await compileTheLobby();
   await painted();
@@ -1712,8 +1718,18 @@ function checkRunOver() {
   schedule(BACK_AFTER, () => { if (G.mode === 'run' && runOver && G.run === r) leaveBattle(keep); });
 }
 
+/** What's wanted soon built a few ms a frame while the loading screen still waits for the device. */
+async function buildWhileCovered(): Promise<void> {
+  while (!revealed) {
+    if (buildingSoon()) buildBehind(COVERED_MS);
+    await painted();
+  }
+}
+const COVERED_MS = 6;
+
 /** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
 function queueLobbyWork(): void {
+  queueSmith();
   queueHallBehind('one');
   queueFurnitureAhead();
 }

@@ -264,9 +264,14 @@ let firstShop: OdoShop | null = null;
 /** The plan of the shop Odo stands in, once it's built (null before). */
 export const odoShop = (): OdoShop | null => firstShop;
 
-/** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
-export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
-  firstShop ??= shop;
+/** Himself, dressed, with nothing to do yet: his rig, his head, his hands, and how he speaks. His shop works him from
+ *  `odoSteps`; out of doors his errand does (world/odoErrand.ts). */
+export interface OdoFigure {
+  j: Joints; head: Head; handL: Hand; handR: Hand; parts: Mesh[]; add: Add; say(pose: SpeechPose): void;
+  gold: Material; iron: Material; quillMat: Material; /** his gloves' leather, where he was built with them */ hide: Material;
+}
+/** `gloves`: his hands built with a pair of thick leather ones too, on or off (`bare`), for his errand. */
+export function* odoFigure(gloves = false): Generator<void, OdoFigure, undefined> {
   const kit = createKit(0xffc27a);
   const tex = (maps: ReturnType<typeof woolMaps>, ns = 1) => {
     const m = pbrMaterialMaps(maps, 1, ns);
@@ -343,7 +348,8 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
 
   // --- the hands: the heroes' own, bare ---
   const skin = handSkin(kit, 'ranger');
-  const handL = buildHand(j.handL, 1, skin, skin, 1.08, skin), handR = buildHand(j.handR, -1, skin, skin, 1.08, skin);
+  const hide = gloves ? kit.std({ color: 0x5a3a20, roughness: 0.8, ...tex(leatherMaps(), 1), side: DoubleSide }) : skin;
+  const handL = buildHand(j.handL, 1, hide, hide, 1.08, skin), handR = buildHand(j.handR, -1, hide, hide, 1.08, skin);
   bare(handL, true); bare(handR, true);
   yield;
 
@@ -359,6 +365,14 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   };
   yield* dressBody(j, add, { shirt, waistcoat, apron, belt, pouch, arm, brass, iron, trousers, boot, bootCuff, sole, thread,
     gold, stone, silk, trim });
+  return { j, head, handL, handR, parts, add, say, gold, iron, quillMat, hide };
+}
+
+/** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
+export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
+  firstShop ??= shop;
+  const { j, head, handL, handR, parts, add, say, gold, iron, quillMat } = yield* odoFigure();
+  const P = j.P;
 
   yield;
   // --- what he holds of his own: a coin from his scale, a quill as he writes (at no size while not held: a hidden mesh

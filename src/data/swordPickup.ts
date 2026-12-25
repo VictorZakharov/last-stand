@@ -1,0 +1,67 @@
+// The swords' way from the forge to Odo's shop (world/swordPickup.ts): where the crate is packed, where the donkey stands
+// between times, the ways it and Odo go, all in the village's frame (x, z in m; yaw in rad about y, 0 facing +z).
+import type { Spot } from './village';
+
+export interface Place { x: number; z: number; yaw: number }
+
+/** the crate on its trestles, off the sword rack's outer end: its middle, its length's way, how high it stands on them */
+export const TRESTLES: Place & { high: number } = { x: 13.5, z: -18.0, yaw: -0.7, high: 0.6 };
+/** the empty crates kept for the next loads, one on another by the forge's far corner: the lowest's middle */
+export const STACK: Place = { x: 12.35, z: -19.45, yaw: -0.35 };
+/** the donkey as it waits, its saddle over this: on the forge's left, its nose to the road, the cart's tail to the crate */
+export const WAITS: Place = { x: 12.62, z: -13.71, yaw: -0.1 };
+
+/** where Odo and the smith stand to talk, each facing the other */
+export const MEETS: { odo: Place; smith: Place } = {
+  odo: { x: 14.25, z: -16.25, yaw: 2.68 }, smith: { x: 14.72, z: -17.19, yaw: -0.464 },
+};
+
+/** out of the forge's yard east of its lamp, by the road, round the fountain's far side, down the west road, off it by the
+ *  campfire, and round before the shop to stand with the cart's tail to its door */
+export const TO_SHOP: readonly Spot[] = [
+  [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [14.4, -6.9], [13.3, -4.2], [9.8, -2.2], [6.9, -2.3], [4.3, -3.5], [1.4, -4.7], [-1.2, -4.8], [-3.6, -3.9],
+  [-5.4, -1.9], [-7.6, 0.6], [-10.6, 2.2], [-13.4, 4.0], [-14.9, 6.6], [-14.9, 9.4], [-14.7, 11.4], [-15.6, 13.1], [-17.2, 13.2], [-18.7, 12.4], [-19.55, 11.95],
+];
+/** home from it by the west road and the fountain's near side, up past the forge and round to the left */
+export const HOME: readonly Spot[] = [
+  [-19.55, 11.95], [-20.7, 11.0], [-21.1, 9.6], [-19.6, 7.6], [-16.4, 5.4], [-12.6, 3.3], [-8.8, 1.4], [-6.4, -0.9], [-4.4, -3.5], [-1.4, -4.8], [1.6, -4.7],
+  [4.4, -3.4], [7.4, -2.2], [9.4, -2.1], [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
+];
+/** how far it backs at the end of it, into its place (m) */
+export const BACKS = 2.7;
+
+/** Odo from his shop's foot to the donkey's head */
+export const ODO_COMES: readonly Spot[] = [
+  [-16.6, 13.6], [-14.6, 10.6], [-14.2, 6.6], [-11.4, 2.7], [-7.2, 0.4], [-5.0, -2.6], [-2.2, -4.5], [1.2, -4.8], [4.8, -3.8], [8.8, -2.3], [12.4, -2.6], [14.2, -5.4], [14.2, -9.4], [13.75, -11.9],
+];
+/** and from there up to the smith */
+export const ODO_NEARS: readonly Spot[] = [[13.95, -13.2], [14.2, -14.8]];
+
+/** the donkey's hay (world/donkeyHay.ts): its crib by the forge's far corner, and where the smith stands to it; his way
+ *  there from his fire, and on from it to the donkey's head; how far before its saddle's middle it's set and how far off
+ *  that he stands (m); where he's back at his work; after which swords he brings it, and how long each is to last (s: the
+ *  one hung last but one is gone as the donkey sets off with the load); and what he says */
+export const HAY = {
+  crib: { x: 10.85, z: -17.05, yaw: 0.12, half: [0.36, 0.46], high: 0.44 } as const,
+  stands: { x: 11.72, z: -17.0, yaw: -Math.PI / 2 } as Place,
+  way: [[14.75, -17.7], [14.1, -16.75], [12.6, -16.95]] as readonly Spot[], along: [[11.62, -16.2], [11.6, -14.2]] as readonly Spot[],
+  ahead: 0.88, off: 0.55, back: { x: 15.05, z: -18.05, yaw: 2.6 } as Place,
+  lasts: { 2: 385, 5: 300 } as Partial<Record<number, number>>, says: ['There you go, lass.', 'Eat up, old girl.', 'Don’t rush it.'],
+} as const;
+
+/** the grass its wheels and hooves have worn, off the roads: the way there and back, its own place by the forge, the
+ *  ground before the shop's door; each a line, how wide (m), and how much is left of it */
+export const WORN: readonly { along: readonly Spot[]; wide: number; left: number }[] = [
+  { along: [...TO_SHOP.slice(0, 6)], wide: 2.1, left: 0.5 }, { along: [...HOME.slice(-11)], wide: 2.1, left: 0.5 },
+  { along: [...TO_SHOP.slice(0, 6)], wide: 1.1, left: 0.45 }, { along: [...HOME.slice(-11)], wide: 1.1, left: 0.45 },
+  { along: [[12.95, -17.0], [12.35, -11.6]], wide: 2.9, left: 0.45 }, { along: [[12.9, -16.6], [12.4, -12.4]], wide: 1.9, left: 0.12 },
+  { along: [[13.9, -17.4], [14.4, -15.6]], wide: 1.8, left: 0.35 }, { along: [[11.0, -17.0], [11.8, -16.9]], wide: 1.5, left: 0.3 },
+  { along: [...TO_SHOP.slice(-8)], wide: 2.0, left: 0.45 }, { along: [[-16.4, 13.4], [-19.5, 12.0]], wide: 1.8, left: 0.35 },
+];
+
+/** in Odo's shop (its room's own frame: x across, z to its door): the crate's way in from before the door, to where it's
+ *  set down; where the two say goodbye; the smith's way out; and where Odo's sword rack hangs on the west wall */
+export const CARRIED_IN: readonly Spot[] = [[0, 3.1], [-0.35, 2.55], [-1.1, 2.2], [-2.0, 1.95], [-2.65, 1.35], [-2.85, 0.4]];
+export const GOODBYE: { odo: Place; smith: Place } = { odo: { x: -1.95, z: 0.32, yaw: 0 }, smith: { x: -1.95, z: 1.36, yaw: Math.PI } };
+export const OUT_AGAIN: readonly Spot[] = [[-1.55, 2.05], [-0.7, 2.45], [0, 3.2]];
+export const SHOP_RACK = { x: -4.6, z: -2.02, low: 0.92, gap: 0.165, slots: 6 };

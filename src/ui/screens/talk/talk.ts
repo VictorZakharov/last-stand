@@ -6,7 +6,7 @@
 // what he says next, or ends the talk; the × and Escape (main.ts) end it too. What was heard, and how many times
 // they've talked, is kept in the hero's profile (`Profile.talk`).
 import { discovered } from '../../../game/discovered';
-import { PLAYERS, villagerFor, offDuty } from '../../../chess/villagers';
+import { PLAYERS, villagerFor, offDuty, onErrand } from '../../../chess/villagers';
 import { requestGame } from '../chess/visit';
 import { banner } from '../../hud';
 import { said, SPEAKERS, type Speaker, type TalkAct, type TalkContext, type TalkReply } from '../../../data/talk';
@@ -103,9 +103,9 @@ export const talkNode = (): string => node;
 export function openTalk(id: string, replayGift?: () => void): void {
   if (welcome) closeTalk();
   const person = villagerFor(id);
-  if (person && offDuty(person)) {
+  if (person && (offDuty(person) || onErrand(person))) {
     if (id === 'shopCounter') takeAsked();
-    banner(PLAYERS[person].name, visiting()?.returning ? 'On his way back to work' : 'Away playing chess');
+    banner(PLAYERS[person].name, onErrand(person) ?? (visiting()?.returning ? 'On his way back to work' : 'Away playing chess'));
     closedFrom(villageObject(id));
     return;
   }
