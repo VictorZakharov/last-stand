@@ -126,6 +126,38 @@ function moss(c: CanvasRenderingContext2D, colour: string, s: number): void {
   c.globalAlpha = 1;
 }
 
+/** The Sunscour's floor: sand in long drifts lying one way, the wind's ripples across them in broken lines. */
+function sand(c: CanvasRenderingContext2D, colour: string, s: number): void {
+  const rng = mulberry(6151);
+  const reach = 33;
+  c.fillStyle = colour;
+  c.fillRect(-reach * s, -reach * s, reach * 2 * s, reach * 2 * s);
+  for (let i = 0; i < 90; i++) {
+    c.save();
+    c.translate((rng() * 2 - 1) * reach * s, (rng() * 2 - 1) * reach * s);
+    c.rotate(0.35 + (rng() - 0.5) * 0.3);
+    c.scale(1, 0.3 + rng() * 0.2);
+    c.globalAlpha = 0.14 + rng() * 0.18;
+    c.fillStyle = tone(colour, rng() < 0.5 ? 0.8 : 1.22);
+    c.beginPath();
+    ragged(c, (2.5 + rng() * 4) * s, 10, rng);
+    c.fill();
+    c.restore();
+  }
+  c.lineCap = 'round';
+  for (let i = 0; i < 420; i++) {
+    const x = (rng() * 2 - 1) * reach, z = (rng() * 2 - 1) * reach, long = 1 + rng() * 2.2, bow = 0.25 + rng() * 0.3;
+    c.globalAlpha = 0.16 + rng() * 0.2;
+    c.strokeStyle = tone(colour, rng() < 0.6 ? 0.72 : 1.3);
+    c.lineWidth = 0.16 * s;
+    c.beginPath();
+    c.moveTo((x - long) * s, (z - long * 0.35) * s);
+    c.quadraticCurveTo(x * s, (z + bow) * s, (x + long) * s, (z + long * 0.35) * s);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
 /** The floor of `biome`, `px` pixels across: outside the wall a darker ground, inside it the floor's own, darkening
  *  towards the wall. */
 function paintFloor(biome: BiomeId, px: number, width: number, s: number): HTMLCanvasElement {
@@ -137,6 +169,7 @@ function paintFloor(biome: BiomeId, px: number, width: number, s: number): HTMLC
   wallPath(c, look.wall, s);
   c.clip();
   if (look.ground === 'flagstones') flagstones(c, look.floor, s);
+  else if (look.ground === 'sand') sand(c, look.floor, s);
   else moss(c, look.floor, s);
   const r = WALL_R[look.wall] * s;
   const edge = c.createRadialGradient(0, 0, r * 0.72, 0, 0, r);
@@ -225,6 +258,30 @@ function thicket(c: CanvasRenderingContext2D, colour: string, s: number): void {
   }
 }
 
+/** The Sunscour's wall: a ring of sandstone blocks, each lit from the top left. */
+function cliffs(c: CanvasRenderingContext2D, colour: string, s: number): void {
+  const rng = mulberry(4447);
+  for (const [n, out, size] of [[58, 2.9, 2.1], [66, 1.1, 1.5]]) {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + rng() * 0.5) / n) * Math.PI * 2, d = WALL_R.circle + out + rng() * 0.8;
+      const r = size * (0.8 + rng() * 0.45), k = 0.85 + rng() * 0.35;
+      c.save();
+      c.translate(Math.cos(a) * d * s, Math.sin(a) * d * s);
+      for (const [shift, shade] of [[0, 0.35], [-0.12, 0.8], [-0.26, 1.15]]) {
+        c.fillStyle = tone(colour, k * shade);
+        c.beginPath();
+        for (let j = 0; j < 7; j++) {
+          const b = (j / 7) * Math.PI * 2 + i, reach = r * (1 + shift * 1.3) * (0.85 + 0.15 * Math.sin(j * 5 + i * 3));
+          c.lineTo((Math.cos(b) * reach + shift) * s, (Math.sin(b) * reach + shift) * s);
+        }
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+}
+
 /** the gate's dark mouth's radius (px of the minimap's 200) */
 export const GATE_MOUTH = 4.6;
 
@@ -264,7 +321,8 @@ function paintArena(biome: BiomeId, px: number, width: number, s: number, obstac
   c.drawImage(floor.canvas, -width / 2, -width / 2, width, width);
   dais(c, s);
   drawProps(c, obstacles, s);
-  if (look.wall === 'circle') thicket(c, look.rampart, s);
+  if (look.ground === 'sand') cliffs(c, look.rampart, s);
+  else if (look.wall === 'circle') thicket(c, look.rampart, s);
   else rampart(c, look.rampart, s);
   return c.canvas;
 }

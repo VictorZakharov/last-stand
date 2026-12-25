@@ -3,10 +3,9 @@
 // mask and the trees all read one plan: grass and trees go wherever nothing's built or trodden.
 import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
 import {
-  CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
-  type Cottage, type Spot,
+  CAMPFIRE, COTTAGE_DEEP, COTTAGES, DESERT_PORTAL, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, WAY_IDS, YARD,
+  worldToYard, type Cottage, type Spot, type WayId,
 } from '../data/village';
-import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { BACK_GROUND, BACK_WAYS } from '../data/sunkenTrials';
 
 /** a cottage's size: its walls (across, deep, tall: to their plate), its roof's rise over them, its overhang and its
@@ -25,7 +24,7 @@ export const SQUARE_R = 7.4;
 export const SQUARE_EDGE = 7.2;
 /** each way out's own ground beyond its gap: how far out it reaches, and how wide either side of its way (m): the
  *  crypt's reaches past its mausoleum */
-export const WAY: Record<BiomeId, { out: number; half: number }> = {
+export const WAY: Record<WayId, { out: number; half: number }> = {
   crypt: { out: 21, half: 6.4 },
   forest: { out: 11, half: 4.6 },
 };
@@ -52,7 +51,7 @@ const outline = palisadePolygon();
 
 /** How far (x, z) is from the nearest gap in the palisade (m, from the gap's middle). */
 export function fromGap(x: number, z: number): number {
-  return Math.min(...BIOME_IDS.map((id) => Math.hypot(x - ENTRANCES[id].gap[0], z - ENTRANCES[id].gap[1])));
+  return Math.min(...WAY_IDS.map((id) => Math.hypot(x - ENTRANCES[id].gap[0], z - ENTRANCES[id].gap[1])));
 }
 
 /** Whether (x, z) is inside the palisade's line, at least `margin` m in from it. */
@@ -156,7 +155,7 @@ export function solidAt(x: number, z: number): boolean {
 
 /** Whether (x, z) is in a way out's own ground (its walk from the gap to its portal and round it), `pad` m round it. */
 export function inWay(x: number, z: number, pad = 0): boolean {
-  return BIOME_IDS.some((id) => {
+  return WAY_IDS.some((id) => {
     const { gap, out } = ENTRANCES[id];
     const dx = x - gap[0], dz = z - gap[1];
     const along = dx * out[0] + dz * out[1], across = -dx * out[1] + dz * out[0];
@@ -189,6 +188,7 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
+  if (Math.hypot(x - DESERT_PORTAL.x, z - DESERT_PORTAL.z) < 4.6 + pad) return true;
   // (the old ruins behind the hall, its sunken stair, and the ways round either side of the hall to them: from
   // Kenneth, "make sure accesible from both sides", where three trees stood in the east way, data/trials.ts)
   const ground = BACK_GROUND, ways = BACK_WAYS, within = (v: number, lo: number, hi: number) => v > lo - pad && v < hi + pad;

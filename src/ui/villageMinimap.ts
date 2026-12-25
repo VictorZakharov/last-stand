@@ -1,5 +1,5 @@
 // The minimap's village (ui/hud.ts draws the rest, as in a run): the plan of the village in the run's minimap's own
-// marks, its boundary and what stands inside it pale on the dark, its two portals the colours of their biomes' gates,
+// marks, its boundary and what stands inside it pale on the dark, its portals the colours of their biomes' gates,
 // so a player meets the minimap in the village as the fights show it. The village stands still: drawn once, and turned
 // with the camera each time the minimap is drawn; the marks of the houses walked into are drawn over it each time,
 // upright on the screen.
@@ -15,7 +15,7 @@ import { HOUSES, ROOM_IDS } from '../data/houses';
 import { BIOME_IDS, BIOMES } from '../data/biomes';
 import {
   CAMPFIRE, CAMPFIRE_LOGS, COTTAGES, ENTRANCES, GAP_HALF, HALL, TERRACE, VILLAGE_OBJECTS, YARD, YARD_DUMMIES,
-  YARD_DUMMY_FACING, portalPlace, type Spot,
+  YARD_DUMMY_FACING, WAY_IDS, portalPlace, type Spot,
 } from '../data/village';
 import { YARD_DRESSING, type YardPiece } from '../data/yardDressing';
 import { RING as FIRE_RING } from '../world/fireRing';
@@ -213,7 +213,7 @@ function drawPaving(c: CanvasRenderingContext2D, s: number): void {
   box(c, s, [TERRACE.x, (TERRACE.front + TERRACE.back) / 2], TERRACE.half, (TERRACE.front - TERRACE.back) / 2, 0, ink);
   const stairRun = TERRACE.front - TERRACE.stairFoot;
   box(c, s, [TERRACE.x, (TERRACE.stairFoot + TERRACE.front) / 2], TERRACE.stairHalf, stairRun / 2, 0, ink);
-  for (const id of BIOME_IDS) {
+  for (const id of WAY_IDS) {
     const portal = portalPlace(id);
     stroked(c, s, [ENTRANCES[id].gap, [portal.x, portal.z]], WAY_WIDTH * s, ink);
   }

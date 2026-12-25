@@ -190,6 +190,8 @@ export const burlap = (): PBRCanvases => pbrCanvases('burlap');
 export const forestFloor = (): PBRCanvases => pbrCanvases('forestFloor');
 /** Bare earth: clumpy soil and grit, no litter (where the crypt's dead trees grow). */
 export const soil = (): PBRCanvases => pbrCanvases('soil');
+/** Wind-rippled sand with grit in it, a tile 4 m (the Sunscour's floor and dunes). */
+export const sand = (): PBRCanvases => pbrCanvases('sand');
 export const bark = (): PBRCanvases => pbrCanvases('bark');
 /** the heroes' materials: neutral albedo, tinted by the material's colour */
 export const leather = (): PBRCanvases => pbrCanvases('leather');

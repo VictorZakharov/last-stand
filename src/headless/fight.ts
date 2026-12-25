@@ -16,6 +16,7 @@ import { updateTimers } from '../core/timers';
 import { initRun, startRun, updateRun, vote, type RunUI } from '../game/run';
 import type { DuelSetup } from '../game/duel';
 import { buildCryptSteps } from '../world/crypt';
+import { buildDesertSteps } from '../world/desert';
 import { buildForestSteps } from '../world/forest';
 import { markFoeGridDirty } from '../world/foeGrid';
 import type { BiomeId } from '../data/biomes';
@@ -33,7 +34,7 @@ export { cutNothing } from './cuts';
 export { bossesLoading } from './bossLoads';
 export { openPeer, type FightPeer, type PeerWire } from './fightPeer';
 
-const BUILDERS = { crypt: buildCryptSteps, forest: buildForestSteps };
+const BUILDERS = { crypt: buildCryptSteps, desert: buildDesertSteps, forest: buildForestSteps };
 
 /** A camera nothing is in view of (far under the ground, looking down): no foe is posed for an eye. */
 function unseeing(): PerspectiveCamera {

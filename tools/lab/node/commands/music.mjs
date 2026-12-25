@@ -27,9 +27,9 @@ export default {
     biomes: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['crypt', 'forest'],
+      choices: ['crypt', 'desert', 'forest'],
       default: 'forest,crypt',
-      help: 'the biomes, in turn: crypt, forest',
+      help: 'the biomes, in turn: crypt, desert, forest',
     },
     canary: {
       kind: 'switch',

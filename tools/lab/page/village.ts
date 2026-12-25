@@ -23,9 +23,8 @@ import type { Lab, Pictured, Report } from './lab';
 import { untilInRealTime } from './villageWaits';
 import { G } from '../../../src/state';
 import {
-  COTTAGES, ENTRANCES, HALL, TERRACE, VILLAGE_OBJECTS, YARD_DUMMIES, yardToWorld, type Spot, type VillageObject,
+  COTTAGES, ENTRANCES, HALL, TERRACE, VILLAGE_OBJECTS, WAY_IDS, YARD_DUMMIES, yardToWorld, type Spot, type VillageObject,
 } from '../../../src/data/village';
-import { BIOME_IDS } from '../../../src/data/biomes';
 import { COTTAGE, inWay, insidePalisade, palisadePolygon } from '../../../src/world/villagePlan';
 import { groundHeight } from '../../../src/world/ground';
 import { focusOf } from '../../../src/world/meadow';
@@ -467,7 +466,7 @@ function walksOut(): { from: Spot; toward: Spot; name: string }[] {
     const toward: Spot = [x / out * FAR, z / out * FAR];
     return { from, toward, name: `out ${k}` };
   });
-  for (const id of BIOME_IDS) {
+  for (const id of WAY_IDS) {
     const { gap, out } = ENTRANCES[id];
     const along = (d: number, across: number): Spot => [
       gap[0] + out[0] * d - out[1] * across,
@@ -506,7 +505,7 @@ async function portalsHold(lab: Lab, canary: boolean): Promise<Checked> {
   const problems: string[] = [];
   let walks = 0;
   let caught: boolean | null = null;
-  for (const id of BIOME_IDS) {
+  for (const id of WAY_IDS) {
     const { gap, out, portalOut } = ENTRANCES[id];
     const along = (d: number, across: number): Spot => [
       gap[0] + out[0] * d - out[1] * across,

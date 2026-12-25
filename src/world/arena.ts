@@ -27,6 +27,7 @@ import { cottageSolids } from './cottageSolids';
 import { addDoorway, addSolid, cullByDoorways } from './doorways';
 import { setsWhole } from './chessFar';
 import { buildCryptSteps } from './crypt';
+import { buildDesertSteps } from './desert';
 import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
 import { sortColumnsAsOne, villageDaylight, villageSteps, type Village } from './village';
@@ -51,7 +52,7 @@ export type { Portal } from './props';
 
 /** each biome's builder, a piece a step (the crypt's props a run's own, by its seed) */
 const BUILDERS: Record<BiomeId, (group: Node, seed?: number) => Generator<void, Biome, undefined>> = {
-  crypt: buildCryptSteps, forest: (group) => buildForestSteps(group),
+  crypt: buildCryptSteps, desert: (group) => buildDesertSteps(group), forest: (group) => buildForestSteps(group),
 };
 
 /** A biome's build told how far along it will be once the step about to run is done (0 to 1), and how long that step
@@ -63,7 +64,7 @@ export type BuildStep = (share: number, glideMs: number) => void;
  *  seal 21 and its bake 8; the forest's seal reads its thicket's rocks and bushes by their hulls, about 8 times the
  *  crypt's, `src/world/AGENTS.md`'s wall). */
 const BIOME_OF_VILLAGE = 0.45;
-const SEAL_OF_BUILD: Record<BiomeId, number> = { crypt: 0.12, forest: 0.5 };
+const SEAL_OF_BUILD: Record<BiomeId, number> = { crypt: 0.12, desert: 0.3, forest: 0.5 };
 const BAKE_OF_BUILD = 0.05;
 /** How far biome `id`'s build is once each step is done (0 to 1): the builder, the wall's seal, the shadows' bake. */
 function buildSteps(id: BiomeId): { build: number; seal: number; bake: number } {

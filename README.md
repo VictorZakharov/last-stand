@@ -21,7 +21,7 @@ Nearly everything is made by code as the game runs: the models, their animation,
 ## How to play
 
 - Pick a hero: the **Mage**, the **Warrior** or the **Ranger**. Each keeps their own gear, stash and records.
-- Pick a battleground, the **Crypt** or the **Thornwood**, each through a portal of its own. Each has its own enemies.
+- Pick a battleground, the **Crypt**, the **Thornwood** or the desert of **Sunscour**, each through a portal of its own. Each has its own enemies; Sunscour borrows its bosses from the other two for now.
 - Start a run at any wave up to the best one you cleared **and banked** in that battleground; a run you died in doesn't count.
 - Survive each wave inside the arena. Every fifth wave, a boss arrives, each battleground's in turn: the **Hollow Colossus**, the **Ossuary Cantor** and the **Ossuary Twins** in the Crypt, the **Elder Thornheart**, the **Rootmother** and the **Stag of Ash** in the Thornwood.
 - After every wave, choose:
@@ -46,7 +46,7 @@ You can open your stash in the Homestead or on the porch of the Hall of Heroes. 
 
 Between runs you are in the lobby: Wardenhollow, a village you walk around.
 
-- Walk up to something and press **E** (or click it, or tap it) to use it: the portals to the **Crypt** and the **Thornwood**, the chest for your stash, the hall of heroes to change hero, the campfire to play together, the chronicle for save slots, the notice board for how to play and the tutorial (a walk round the village that teaches one thing at a time: your bag, throwing gear on the ground and picking it up, the stash, attacking, your skills, blocking and a broken guard, dazing a foe, your draught, your keys, the hall of heroes and the save slots, a first run banked, playing together), the **War Table** in the Homestead for timed runs and practice battles.
+- Walk up to something and press **E** (or click it, or tap it) to use it: the portals to the **Crypt**, the **Thornwood** and **Sunscour**, the chest for your stash, the hall of heroes to change hero, the campfire to play together, the chronicle for save slots, the notice board for how to play and the tutorial (a walk round the village that teaches one thing at a time: your bag, throwing gear on the ground and picking it up, the stash, attacking, your skills, blocking and a broken guard, dazing a foe, your draught, your keys, the hall of heroes and the save slots, a first run banked, playing together), the **War Table** in the Homestead for timed runs and practice battles.
 - From above, a **left click** on the ground outside the training yard walks your hero there; hold it and drag to steer.
 - **I** opens the inventory (equipment, attributes, skills) anywhere and **M** the village's map. On touch, **Use**, **Bag** and **Map** stand beside the minimap, and a camera button changes the view.
 - Skills work in the training yard, on its dummies: free while the inventory is open, with a run's costs and cooldowns once it's put away. A first visit starts with a short training round the village, which you can skip.

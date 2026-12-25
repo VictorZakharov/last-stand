@@ -7,8 +7,7 @@ import {
   Color, DoubleSide, InstancedMesh, LitMaterial, Material, Mesh, Node, Outline, UnlitMaterial,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { ENTRANCES, GAP_HALF, portalPlace } from '../data/village';
-import type { BiomeId } from '../data/biomes';
+import { ENTRANCES, GAP_HALF, portalPlace, type WayId } from '../data/village';
 import { ashlar, pbrMaterialMaps, rock } from '../core/textures';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry, TAU } from '../util';
@@ -32,7 +31,7 @@ export interface WayMats {
 const COURT = { high: 1.3, thick: 0.5, inset: 0.3 };
 
 /** A way's frame: a group at its gap, its -z leading out. */
-function frameOf(id: BiomeId): Node {
+function frameOf(id: WayId): Node {
   const { gap, out } = ENTRANCES[id];
   const g = new Node();
   g.position.set(gap[0], 0, gap[1]);
@@ -80,7 +79,7 @@ function keepOff(g: Node, wall: Wall, points: readonly [number, number][], high:
 
 /** An unseen wall across way `id` through its portal, `half` m either side: from play, "for village portals, I
  *  should not be able to walk past them" (round them, and through, he walked on to the court and grove behind). */
-function barPast(g: Node, wall: Wall, id: BiomeId, half: number): void {
+function barPast(g: Node, wall: Wall, id: WayId, half: number): void {
   const at = -ENTRANCES[id].portalOut;
   keepOff(g, wall, [[-half, at], [half, at]], 2.2, 0.4, null);
 }

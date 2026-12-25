@@ -96,7 +96,8 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let b0 = numbers % ${BONES_PACKED}u;
   let b1 = (numbers / ${BONES_PACKED}u) % ${BONES_PACKED}u;
   let slot = f32(numbers / ${BONES_PACKED * BONES_PACKED}u);
-  let tones = u32(packed.z + 0.5);
+  // (rounded, never + 0.5: past 2^23 that lands on the next even number, and a full red came out as none, sand teal)
+  let tones = u32(round(packed.z));
   (*v).color = vec4f(vec3f(f32(tones % ${TONE_STEPS + 1}u), f32(tones / ${TONE_STEPS + 1}u), packed.w) / ${TONE_STEPS}.0, 1.0);
   let w0 = packed.y;
   let w1 = 1.0 - w0;

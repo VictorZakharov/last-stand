@@ -24,6 +24,10 @@ export const FRAMES: Record<string, Frame> = {
   barkhulk: { wide: 2.8, high: 3.4, head: [2.4, 0.5], headSize: 1.1 },
   mossback: { wide: 1.7, high: 1.9, head: [1.32, 0.45], headSize: 0.8 },
   sporecaller: { wide: 1.4, high: 2.1, head: [1.42, 0.15], headSize: 0.8 },
+  sandnip: { wide: 1.1, high: 1.45, head: [1.05, 0.24], headSize: 0.66 },
+  linenbound: { wide: 1.3, high: 2.1, head: [1.72, 0.25], headSize: 0.62 },
+  dustdjinn: { wide: 1.7, high: 2.6, head: [2.05, 0.1], headSize: 0.72 },
+  dunestinger: { wide: 2.9, high: 3.6, head: [1.95, 0.6], headSize: 1.1 },
   thornling: { wide: 1.0, high: 1.2, head: [1.02, 0.15], headSize: 0.62 },
 };
 

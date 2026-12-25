@@ -161,7 +161,8 @@ function attacks(foe: Foe): string[] {
   }
   const th = d.throws;
   if (th?.what === 'lava' && th.splash && th.pool) {
-    out.push(`<b>Lava:</b> from ${metres(th.from)} to ${metres(th.reach)} away it lobs a chunk at where you stand: ${whole(damage(d, foe.from) * th.splash[1])} damage within ${metres(th.splash[0])} where it bursts, and a pool ${metres(th.pool[0])} wide that burns for ${whole(damage(d, foe.from) * th.pool[2])} a second for ${secs(th.pool[1])}.`);
+    const [what, chunk, hurts] = th.venom ? ['Venom', 'flicks a gob', 'stings'] : ['Lava', 'lobs a chunk', 'burns'];
+    out.push(`<b>${what}:</b> from ${metres(th.from)} to ${metres(th.reach)} away it ${chunk} at where you stand: ${whole(damage(d, foe.from) * th.splash[1])} damage within ${metres(th.splash[0])} where it bursts, and a pool ${metres(th.pool[0])} wide that ${hurts} for ${whole(damage(d, foe.from) * th.pool[2])} a second for ${secs(th.pool[1])}.`);
   }
   if (th?.what === 'vine' && th.creep) {
     out.push(`<b>Vine:</b> from ${metres(th.from)} to ${metres(th.reach)} away it sends a vine creeping along the floor at ${num(th.creep[0])} m/s, through anything in its way. If its tip comes within ${metres(th.creep[1])} of you, you are held to the spot for ${secs(th.creep[2])}; a dash or a blink tears you free.`);

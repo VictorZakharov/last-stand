@@ -230,6 +230,7 @@ const MAP: Sheet = [
     marks: pointerOf,
   },
   { at: '.vm-name[data-biome="crypt"]', text: { color: '#5a1f86' } },
+  { at: '.vm-name[data-biome="desert"]', text: { color: '#8a4a10' } },
   { at: '.vm-name[data-biome="forest"]', text: { color: '#1f6a32' } },
   { at: '.vm-name[data-use="enter"]', box: { gap: 4 }, text: { color: '#7a3412' } },
   { at: '.vm-name.occupied', box: { wrap: true, gap: [4, 2] } },

@@ -78,6 +78,23 @@ export const INSIGHT_DEFS: Partial<Record<EnemyId, InsightDef>> = {
       'The masons who raised the crypt never cut its stone. The ossuary\'s records say only that it walked in one night. Its footprints end at the crypt\'s door.',
     ],
   },
+  dunestinger: {
+    bonus: 0.07, budget: 79000, read: 34, books: 3,
+    facts: [
+      'A Dunestinger sheds its shell every tenth summer, and hides for a week until the new one hardens. Nomads roof their houses with the old plates.',
+      'The venom wells up in its tail before each throw. While it glows the pincers hang still, and there is time to come in close.',
+      'It hears with its small legs, through the sand. Heroes who stood still heard it stop too, and turn its great head slowly from side to side.',
+    ],
+  },
+  dustdjinn: {
+    bonus: 0.08, budget: 29500, read: 40, books: 4,
+    facts: [
+      'A Dust Djinn is a storm that learnt to talk and has not stopped since. It laughs before it throws, and the laugh takes just as long as the throw.',
+      'It has no feet to plant. When it casts it must hold the whole whirl still beneath it, and while it does it cannot slip away.',
+      'It watches what is before it and forgets what is beside it. Two heroes who part ways will always find one of them unseen.',
+      'The gold is real, and none of it was paid for. Merchants of the old caravans kept lists of what the wind had borrowed.',
+    ],
+  },
   husk: {
     bonus: 0.09, budget: 39500, read: 46, books: 4,
     facts: [
@@ -96,6 +113,15 @@ export const INSIGHT_DEFS: Partial<Record<EnemyId, InsightDef>> = {
       'Their hide is thin as smoke. A blow that would scratch a husk cuts a Voidling clean through. What is left of one fades in a breath, and leaves only a cold spot behind.',
     ],
   },
+  linenbound: {
+    bonus: 0.09, budget: 41000, read: 46, books: 4,
+    facts: [
+      'The Linenbound were the tomb builders\' own guards, wrapped with honour and asked to keep watch a little longer. Nobody ever came to relieve them.',
+      'The bindings are wound tight at the shoulder, so the arm goes up slowly. Once it has swung it must gather itself again, and that is the time to strike.',
+      'The collar tells its rank: gold for a captain, blue glass for the gate watch. Each wears both, because each was promoted while it slept.',
+      'It keeps the old rounds, tomb to tomb, and nods to the statues as it goes by. Travellers who stood very still were nodded to as well.',
+    ],
+  },
   mossback: {
     bonus: 0.09, budget: 43500, read: 46, books: 4,
     facts: [
@@ -111,6 +137,15 @@ export const INSIGHT_DEFS: Partial<Record<EnemyId, InsightDef>> = {
       'The Rootmother is older than the Thornwood: every tree in it grew from a seed she let fall. The village calls her the first tree.',
       'Each branch she throws is torn from her own crown, and each grows back by the next spring. Foresters burn the fallen branches, lest they take root.',
       'Her heart opens to breathe. Strike it then, and the whole tree shudders down to its roots. It closes again before long, so be ready.',
+    ],
+  },
+  sandnip: {
+    bonus: 0.1, budget: 19500, read: 52, books: 4,
+    facts: [
+      'Sandnips polish their wing cases on the dunes each dawn. The brighter the case, the older the beetle. The oldest shine so bright that a whole pack will follow one home.',
+      'The hard case covers the back alone. Its belly is soft, and it shows that belly each time it rears up to nip.',
+      'They steer by the sun and grow muddled at noon, when it stands straight overhead. Caravans used to cross the open sand at midday for that reason.',
+      'The wings under the case still buzz but have not lifted one in a thousand years. They hum when it is cross, so a pack is heard before it is seen.',
     ],
   },
   sporecaller: {

@@ -1,7 +1,7 @@
 // One shot of the actual relief, shared by all four modes. Distances in metres,
 // layout in the kit's reference pixels. Fit the island between the two rails.
 import { cameraStaged, stageCamera, viewSettled } from '../core/renderer';
-import type { BiomeId } from '../data/biomes';
+import type { TableBiome } from './warTableIcons';
 import type { VillageObject } from '../data/village';
 import { Maths, Vec3 } from '../engine/api/index.ts';
 import type { WarMode } from '../game/warTable';
@@ -258,7 +258,7 @@ function putCamera(direct: boolean): void {
 
 /** Follow the paper banners, easing the plaques inward as their flags go offscreen. */
 export function bannerPosition(el: Element) {
-  const id = el.getAttribute('data-b') as BiomeId;
+  const id = el.getAttribute('data-b') as TableBiome;
   if (framed && (steering || movingToEye())) runsOnTheClock();
   const margin = stacked() ? 0 : rail() + 12;
   const field = stacked() ? mapHeight() : tall() - header() - footer();
@@ -267,7 +267,7 @@ export function bannerPosition(el: Element) {
   const height = Math.max(58, 42 / uiScales.ui), gap = height + 8;
   const inset = close * Math.max(0, field - height - gap) * 0.16;
   const top = header() + height / 2 + inset, bottom = header() + field - height / 2 - inset;
-  function pin(which: BiomeId, width: number) {
+  function pin(which: TableBiome, width: number) {
     point.copy(tablePins[which]).applyAxisAngle(vertical, tableAngle()).add(centre).applyMatrix4(G.camera.matrixWorldInverse);
     point.z = Math.min(-0.01, point.z);
     point.applyMatrix4(G.camera.projectionMatrix);

@@ -1,7 +1,7 @@
 // First solo visit to each battleground. The first wave waits while the camera has the stage.
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { BIOMES, type BiomeId } from '../data/biomes';
+import { BIOME_IDS, BIOMES, type BiomeId } from '../data/biomes';
 import { SKIP_HOLD } from '../ui/holdToSkip';
 import { settleCamera, showOverlays, stageCamera, type Shot } from '../core/renderer';
 import { showHud } from '../ui/hud';
@@ -21,6 +21,10 @@ const paths: Record<BiomeId, Path> = {
   crypt: {
     radial: [20, 23, 17, 12.5], side: [8, 2, -7, -3], height: [1.3, 1.7, 2.8, 6.2],
     heading: [-130, -72, 18, 14], pitch: [3, 5, -4, -22], fov: [52, 52, 48, 43],
+  },
+  desert: {
+    radial: [22, 21, 17, 13], side: [7, 4, -2, -3], height: [0.8, 1.3, 5, 9],
+    heading: [-34, -14, 8, 10], pitch: [8, 9, -4, -23], fov: [56, 54, 49, 44],
   },
   forest: {
     radial: [20, 18, 17, 14], side: [4, 3, -2, -2], height: [0.7, 1.2, 7, 9.5],
@@ -62,7 +66,8 @@ export function previewIntro(): BiomeId | null {
   replay = new URLSearchParams(location.search).get('intro');
   if (replay === 'reset') forgetIntros();
   if (replay === 'thornwood') replay = 'forest';
-  return replay === 'crypt' || replay === 'forest' ? replay : null;
+  if (replay === 'sunscour') replay = 'desert';
+  return BIOME_IDS.find((id) => id === replay) ?? null;
 }
 
 /** Take the wave announcement only for a solo first visit or an explicit replay. */

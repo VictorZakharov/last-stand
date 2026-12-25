@@ -14,9 +14,9 @@ export default {
     biomes: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['crypt', 'forest'],
-      default: 'crypt,forest',
-      help: 'the biomes: crypt, forest',
+      choices: ['crypt', 'desert', 'forest'],
+      default: 'crypt,desert,forest',
+      help: 'the biomes: crypt, desert, forest',
     },
     angles: { kind: 'number', usage: 'n', help: 'the angles round the ring he shoots out at (8 by default)' },
     canary: { kind: 'switch', help: 'an arrow planted standing in the air past the wall: it must be found' },

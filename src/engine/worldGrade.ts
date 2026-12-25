@@ -11,6 +11,7 @@ const highlights = new Mat3().set(1.07, 0.015, 0, 0.01, 1, 0, 0, 0.01, 0.89);
 const tones = {
   village: { vignette: 1.26, exposure: 1, contrast: 0.986, saturation: 0.77, filterMix: 0.85 },
   crypt: { vignette: 1.10, exposure: 1.22, contrast: 0.945, saturation: 0.83, filterMix: 0.42 },
+  desert: { vignette: 1.14, exposure: 1, contrast: 1, saturation: 0.86, filterMix: 0.7 },
   forest: { vignette: 1.18, exposure: 1.04, contrast: 0.988, saturation: 0.8, filterMix: 0.78 },
 };
 

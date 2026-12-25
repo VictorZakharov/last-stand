@@ -32,9 +32,10 @@ import {
 import * as shapes from '../engine/api/shapes/index.ts';
 import type { SightDoor, SightRoof, SightWall } from '../core/sight';
 import {
-  CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PORTICO, RACK, STEP_RISE, TERRACE, YARD, YARD_DUMMIES, exitPlace, portalPlace,
-  yardToWorld, type Cottage, type Spot,
+  CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, DESERT_PORTAL, ENTRANCES, GAP_HALF, HALL, NOTICE, PORTICO, RACK, STEP_RISE, TERRACE, YARD, YARD_DUMMIES, exitPlace, portalPlace,
+  yardToWorld, type Cottage, type Spot, type WayId,
 } from '../data/village';
+import { DESERT_GATE_BARE, DESERT_GLOW } from './desertGate';
 import { YARD_DRESSING } from '../data/yardDressing';
 import { grown } from '../data/villageGrown';
 import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
@@ -185,6 +186,7 @@ const MOTES = { rate: 70, high: 2.2, rim: 1.0, ahead: 2.8 };
 /** each portal's motes' colours, its gate's (`portalMembrane`'s colours in crypt.ts and forest.ts) */
 const MOTE_COLORS: Record<BiomeId, { rim: Color; core: Color }> = {
   crypt: { rim: new Color(1.0, 0.25, 0.55), core: new Color(1.0, 0.6, 1.0) },
+  desert: { rim: new Color(...DESERT_GLOW.b), core: new Color(...DESERT_GLOW.core) },
   forest: { rim: new Color(0.45, 0.9, 0.15), core: new Color(0.7, 1.0, 0.55) },
 };
 /** the yard's gate posts' height, and the light at each, of no strength: two of the village's 10 (a count every lit
@@ -1431,11 +1433,15 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   const pathIn: Spot[] = [roadLines[1].line[roadLines[1].line.length - 1], wayPoint('forest', 0.4, 2.5), [forest.x, forest.z]];
   mask.clearPath(pathIn, 1.8, 0.35);
   mask.clearPath(pathIn, 0.9, 0.1);
+  // (the Sunscour's gate: its drifted sand bare, and the grass before it trodden)
+  const gateFront = exitPlace('desert');
+  mask.clearCircle(DESERT_PORTAL.x, DESERT_PORTAL.z, DESERT_GATE_BARE, 0);
+  mask.clearPath([[DESERT_PORTAL.x, DESERT_PORTAL.z], [gateFront.x, gateFront.z]], 1.8, 0.3);
   return mask;
 }
 
 /** A point of way `id`'s frame in the village's: `across` its way (m, to its right going out) and `out` from its gap. */
-function wayPoint(id: BiomeId, across: number, out: number): Spot {
+function wayPoint(id: WayId, across: number, out: number): Spot {
   const { gap, out: dir } = ENTRANCES[id];
   return [gap[0] + dir[0] * out - dir[1] * across, gap[1] + dir[1] * out + dir[0] * across];
 }
