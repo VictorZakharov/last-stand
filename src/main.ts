@@ -162,7 +162,10 @@ import { treesUnfinished } from './ui/kit/sheet';
 import { sendPainted } from './ui/overlay/atlas';
 import { hurry, isAllWarm, isReadying, isWarming, warmingNote, whenWarm, type Need } from './game/warm';
 import { warmWaiting } from './game/warmWaiting';
-import { initReadying, isJoining, joiningShare, READYING, settleReadying, showDuelWait, showJoining } from './ui/readying';
+import { fightCovered, uncoverFight } from './game/fightCover';
+import {
+  coverBattle, initReadying, isJoining, joiningShare, READYING, settleReadying, showDuelWait, showJoining,
+} from './ui/readying';
 import {
   autoRunBegins, hdrAllowedAtBoot, heroDetailAtBoot, holdQuality, initQuality, loadingFrame, prepareRenderQuality,
   sampleHallQuality, sampleQuality,
@@ -687,6 +690,7 @@ const EXIT_APART = 1.2;
 /** The lobby. `keepSummary`: a co-op run's summary shown as it ended stays over it until closed (`checkRunOver`). */
 function enterMenu(keepSummary = false, choosingFirstHero = false) {
   endIntro(true);
+  uncoverFight();
   G.mode = 'menu';
   returnToVillage();
   G.paused = G.menuOpen = G.player.idle = false;
@@ -1074,6 +1078,8 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
   startRun(wave, training, duel, watching, topts);
   renderSpoils();
   updateDuelHud();
+  // (a duel's arena waits for its players under the bar already, and the war table's under its own veil)
+  if (!duel && !fromTable) coverBattle(G.arena.biome);
   performance.mark('run begun');
 }
 
@@ -1763,7 +1769,7 @@ function update(dt: number, draw = true): void {
   updateChallengeVeil();
   updateHourglass(dt);
   updateStill(dt);
-  updateBiomeIntro(dt);
+  updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
   updateRooms();
   updateRoomsAhead();
@@ -1818,7 +1824,7 @@ function update(dt: number, draw = true): void {
   // enemies in the arena, training dummies in the lobby
   if (G.mode === 'run') {
     // Hold the first countdown while the arena and HUD settle. Guests follow the host's clock.
-    updateRun(G.run?.phase === 'countdown' && (revealingBattle() || introPlaying()) ? 0 : dt);
+    updateRun(G.run?.phase === 'countdown' && (revealingBattle() || introPlaying() || fightCovered()) ? 0 : dt);
     checkRunOver();
   }
   updateEnemies(dt);
@@ -2015,7 +2021,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
     // compiled at a draw; Auto starts again a settle after them)
     const compiled = programsCompiledInGame();
     const loading = loadingFrame({
-      warming: isWarming(), readying: isReadying(),
+      warming: isWarming(), readying: isReadying() || fightCovered(),
       compiled: compiled !== compiledBefore || rustSwitching(),
     });
     compiledBefore = compiled;

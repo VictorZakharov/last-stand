@@ -348,6 +348,9 @@ interface KitDrawn {
   /** whether it's still making what it shows a few frames' worth at a time (a tree from before it makes it whole) */
   stillMaking?(): boolean;
 }
+/** the fight's cover over its first frames (none on a commit before it) */
+const FIGHT_COVER = Object.values(
+  import.meta.glob<{ fightCovered(): boolean }>('../../../src/game/fightCover.ts', { eager: true }))[0];
 const KIT_DRAWN = Object.values(import.meta.glob<KitDrawn>('../../../src/ui/kit/drawn.ts', { eager: true }))[0];
 
 /** Once the kit's pictures asked for have loaded (`picturesLoaded` in src/ui/kit/svgArt.ts); whether any was
@@ -1121,6 +1124,9 @@ export class Lab {
     document.getElementById('btn-start')?.click();
     await this.whileReadying();
     await this.until(() => G.mode === 'run' && !this.player.sandbox, 600, 'the run never started');
+    if (FIGHT_COVER?.fightCovered()) {
+      await this.until(() => !FIGHT_COVER.fightCovered(), 60, 'the arena stayed under the loading bar');
+    }
   }
 
   /**

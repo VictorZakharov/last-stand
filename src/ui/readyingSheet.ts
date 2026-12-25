@@ -6,6 +6,7 @@
 // it (`--glide`, else 0.3 s) and creeping on between (`--creeps`; readyingPace.ts). Sizes are px of the lobby's scale.
 import { Panel, layer, onFrame } from './kit/panel';
 import { SheetTree, type Sheet } from './kit/sheet';
+import { coverFrame } from '../game/fightCover';
 import type { SheetText } from './kit/sheetRules';
 import { FRAME_DARK, INK, PANEL } from './kit/theme';
 import { OUTLINE } from './overlay/paint';
@@ -65,9 +66,12 @@ const READYING: Sheet = [
     alignItems: 'center', justify: 'center' }), look: { fill: 'rgba(0,0,0,.55)' } },
   // (a duel's arena till its first round, hidden whole: no hero seen where he stood before it, `showDuelWait`)
   { at: '#readying.duel', look: { fill: '#07080b' } },
+  // (a run's arena till its first frames are drawn, `coverBattle`; the dark alone where no bar led into it)
+  { at: '#readying.covers', look: { fill: '#07080b' } },
   { at: '#readying .rd-box', flex: true, box: { direction: 'column', alignItems: 'center', gap: 10, maxWidth: '100%',
     padding: [16, 24], border: 1 }, look: { fill: PANEL, border: FRAME_DARK,
     shadow: { blur: 30, y: 8, color: 'rgba(0,0,0,.6)' } }, ring: () => 'rgba(160,124,70,.35)' },
+  { at: '#readying.bare .rd-box', box: { display: 'none' } },
   { at: '#readying .rd-sub', text: LABEL_TEXT,
     box: () => (READYING_HOLD.labelWide ? { width: READYING_HOLD.labelWide } : {}) },
   // (`min(320px, 100vw - 80px)`, its ring a border of the ring's colour)
@@ -108,6 +112,7 @@ export function drawReadying(): void {
   let labelled = '';
   onFrame(() => {
     const now = performance.now();
+    coverFrame(now);
     const target = Math.min(1, Math.max(0, parseFloat(page.style.getPropertyValue('--p')) || 0));
     const show = shown(page);
     if (show) {

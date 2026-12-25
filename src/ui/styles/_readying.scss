@@ -10,9 +10,12 @@
 #readying.join { z-index: 45; }
 // (a duel's arena till its first round: hidden, every hero not yet at his gate, #406's spawns)
 #readying.duel { background: #07080b; }
+// (a run's arena till its first frames are drawn, `coverBattle`; the dark alone where no bar led into it)
+#readying.covers { background: #07080b; }
 #readying .rd-box { display: flex; flex-direction: column; align-items: center; gap: ui(10px); max-width: 100%;
   padding: ui(16px) ui(24px); background: $panel; border: 1px solid $frame-dark;
   box-shadow: 0 0 0 1px rgba($frame, .35), 0 ui(8px) ui(30px) rgba(0, 0, 0, .6); }
+#readying.bare .rd-box { display: none; }
 #readying .rd-sub { font: 700 ui(14px) $font-display; letter-spacing: .2em; text-transform: uppercase; text-align: center;
   color: $ink; text-shadow: $outline; }
 // (what's being done now; none while there's nothing to say, a duel's wait for its players)

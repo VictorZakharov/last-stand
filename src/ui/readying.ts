@@ -7,6 +7,7 @@
 // display in text what its doing, so people have some idea of progress"), and the bar never stands still while it
 // waits (`readyingPace.ts`).
 import { isReadying, onReadying, readyingGlide, readyingLabel, readyingShare } from '../game/warm';
+import { coverFight, fightCovered, onFightCover } from '../game/fightCover';
 import { BIOMES, BIOME_IDS, type BiomeId } from '../data/biomes';
 import { SAVE_SLOTS } from '../loot/saveSlots';
 import { onStep, stepSaid } from '../game/readyingSteps';
@@ -58,6 +59,15 @@ export const isJoining = (): boolean => joining;
 /** a duel's first round waiting for every game in it: how many are in (0 to 1), or null (`showDuelWait`) */
 let duelIn: number | null = null;
 
+/** the battleground whose first frames are drawn under the bar (`coverBattle`), and whether the bar was up as its run
+ *  began: a run whose needs were all warm showed none, and gets the dark alone for its few frames */
+let coveredLabel = '';
+let barWasUp = false;
+/** when the bar was last up (ms): it comes down in the task that begins the run */
+let lastUp = -Infinity;
+/** the bar is taken as up till the run began if it was within this (ms) */
+const JUST_UP_MS = 250;
+
 /** the line under the bar, each step's words up long enough to be read; `asked` the timer that says the next's */
 const line = new StepLine();
 let asked = 0;
@@ -78,15 +88,21 @@ function paintLine(bar: HTMLElement, on: boolean): void {
 
 function paint(): void {
   const bar = el();
-  const on = isReadying() || joining || duelIn !== null;
+  const covered = fightCovered();
+  const on = isReadying() || joining || duelIn !== null || covered;
   paintLine(bar, on);
+  if (isReadying() || joining) lastUp = performance.now();
   bar.classList.toggle('on', on);
+  // (the arena's first frames, slow ones, drawn under it: game/fightCover.ts)
+  bar.classList.toggle('covers', covered);
+  bar.classList.toggle('bare', covered && !barWasUp);
   // (a duel's arena hidden whole till its first round: no one seen where he stood before it, #406's spawns)
   bar.classList.toggle('duel', duelIn !== null && !joining && !isReadying());
   // (over the hall of heroes, the save slots and the dialogs: a guest's start isn't its own press, and it may be
   // anywhere in its lobby as the host's comes)
   bar.classList.toggle('join', joining);
-  bar.style.setProperty('--p', String(joining ? joiningShare() : isReadying() || duelIn === null ? readyingShare() : duelIn));
+  const waited = joining ? joiningShare() : isReadying() || duelIn === null ? readyingShare() : duelIn;
+  bar.style.setProperty('--p', String(covered ? 1 : waited));
   // (creeping on while nothing more is told, but for a duel's: its share is the players already in)
   bar.style.setProperty('--creeps', joining || isReadying() ? '1' : '0');
   // (a step that holds the page, a biome's build: the fill glides over its guessed time)
@@ -94,7 +110,8 @@ function paint(): void {
   if (glide > 0) bar.style.setProperty('--glide', `${Math.round(glide)}ms`);
   else bar.style.removeProperty('--glide');
   // (a class pick said "Readying the fight": the text was the page's own, whatever was waiting)
-  if (on) label(bar, joining ? READYING.join : isReadying() || duelIn === null ? readyingLabel() : READYING.duel);
+  if (on && covered) label(bar, coveredLabel);
+  else if (on) label(bar, joining ? READYING.join : isReadying() || duelIn === null ? readyingLabel() : READYING.duel);
 }
 
 /** how many times the bar has been given another label (`--labelled`: a wait only begun under a new one begins again
@@ -125,7 +142,16 @@ export function showJoining(on: boolean): void {
   paint();
 }
 
+/** A run begun in `biome` (main.ts `beginRun`): the bar stays, full, over the arena till its first frames are drawn. */
+export function coverBattle(biome: BiomeId): void {
+  const now = performance.now();
+  barWasUp = joining || isReadying() || now - lastUp < JUST_UP_MS;
+  coveredLabel = joining ? READYING.join : READYING.biome(biome);
+  coverFight(now);
+}
+
 export function initReadying(): void {
+  onFightCover(paint);
   onReadying(paint);
   onStep(() => { if (isReadying()) paint(); });
 }
