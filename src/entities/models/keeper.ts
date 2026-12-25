@@ -990,9 +990,14 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   /** `x` a frame nearer `to` on a critically damped spring of `rate` (1/s), its speed kept in `springV[i]` */
   const spring = (i: number, x: number, to: number, rate: number, dt: number): number => {
     if (KEEPER_STEADY.snapLean) return damp(x, to, rate, dt);
-    const v = springV[i];
-    springV[i] = v + (rate * rate * (to - x) - 2 * rate * v) * dt;
-    return x + springV[i] * dt;
+    // (in steps it settles by: over a frame of 0.1 s it swung wider each time, and he folded over backwards on a game
+    // of ten frames a second)
+    const steps = Math.max(1, Math.ceil(dt * 30)), h = dt / steps;
+    for (let k = 0; k < steps; k++) {
+      springV[i] += (rate * rate * (to - x) - 2 * rate * springV[i]) * h;
+      x += springV[i] * h;
+    }
+    return x;
   };
   const reachAsked = (p: KeeperPose): { lean: number; knees: number } => {
     let far = 0, low = 0;
