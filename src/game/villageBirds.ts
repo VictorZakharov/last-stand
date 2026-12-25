@@ -224,7 +224,12 @@ function thinks(t: number, about: readonly { x: number; z: number; speed: number
 const perch = (b: Bird): number => 2 + Math.floor(rng() * (b.places.length - 2));
 /** Its flock with it, those stood as it is. */
 function together(b: Bird, to: number, t: number): void {
-  for (const other of flown) if (other === b || (other.flock === b.flock && ground(other.to) === ground(b.to) && !aloft(other, t))) takesOff(other, ground(to) ? to : other === b ? to : perch(other), t, CROUCHES + (other === b ? 0 : 0.15 + rng() * 0.9));
+  // Taking off changes b.to before the rest of the flock has been checked.
+  const wasGrounded = ground(b.to);
+  for (const other of flown) {
+    if (other !== b && (other.flock !== b.flock || ground(other.to) !== wasGrounded || aloft(other, t))) continue;
+    takesOff(other, ground(to) || other === b ? to : perch(other), t, CROUCHES + (other === b ? 0 : 0.15 + rng() * 0.9));
+  }
 }
 
 // --- each held as it's seen: every game's -------------------------------------------------------------------------------
@@ -331,7 +336,7 @@ function sung(b: Bird, t: number): number {
   if (dice(b.seed + 21, n) > 0.55 || G.arena.village.night > 0.5) return 0;
   if (into < 0.4 && b.sang !== n) {
     b.sang = n;
-    const at = b.places[b.to], metres = Math.hypot(G.player.pos.x - at.x, G.player.pos.z - at.z);
+    const at = whereNow(b, t), metres = Math.hypot(G.player.pos.x - at.x, G.player.pos.z - at.z);
     if (metres < 18) songs.blueTit((1 - metres / 18) ** 2 * 0.9);
   }
   return smooth(0, 0.15, into) * (1 - smooth(1.1, 1.4, into));

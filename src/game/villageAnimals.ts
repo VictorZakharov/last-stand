@@ -457,6 +457,7 @@ function sidesteps(a: Roaming, dt: number): void {
 function goes(a: Roaming, dt: number, t: number): void {
   const { habits, pose } = a, hurries = a.pace === 2, steps = a.bout === 'aside' && !hurries && a.way.length === 1;
   while (a.way.length > 1 && Math.hypot(a.way[0][0] - a.x, a.way[0][1] - a.z) < (hurries ? 0.4 : a.bout === 'rub' ? 0.05 : 0.22)) a.way.shift();
+  const startX = a.x, startZ = a.z;
   if (steps) sidesteps(a, dt);
   else if (a.way.length) {
     const [tx, tz] = a.way[0], dx = tx - a.x, dz = tz - a.z, next = Math.hypot(dx, dz), rubs = a.bout === 'rub';
@@ -493,7 +494,10 @@ function goes(a: Roaming, dt: number, t: number): void {
   keepsOff(a, dt);
   const still = !a.way.length;
   if (a.animal.kind === 'rooster') crows(a, still, nearest(a), t);
-  show(a, { speed: still || steps ? 0 : a.speed, turn: a.turning.is }, 0, dt);
+  if (steps) {
+    const vx = (a.x - startX) / dt, vz = (a.z - startZ) / dt;
+    show(a, { speed: Math.hypot(vx, vz), turn: 0, slide: { vx, vz } }, 0, dt);
+  } else show(a, { speed: still ? 0 : a.speed, turn: a.turning.is }, 0, dt);
 }
 
 /** Got to where it was going: what it does there, on its own day or out of a hero's way. */
@@ -526,14 +530,15 @@ function crows(a: Roaming, still: boolean, hero: Seen, t: number): void {
     roosters.wings(metres);
   }
   const into = t - a.crowed;
-  if (into >= CLAPS && !a.called && still) { a.called = true; roosters.crow(metres, a.animal.coat ? 1.12 : 1); }
+  if (!still || into >= CLAPS + CROW) a.called = true;
+  if (into >= CLAPS && !a.called) { a.called = true; roosters.crow(metres, a.animal.coat ? 1.12 : 1); }
   Object.assign(a.pose, still ? calling(into) : { flap: 0, crow: 0 });
 }
 
 /** how often what drinks laps a ring from the water (s) */
 const LAPS = 0.62;
 /** `a` set down where it is, `high` off the ground, going so, and held as what it's about has it. */
-function show(a: Roaming, going: { speed: number; turn: number }, high: number, dt: number): void {
+function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high: number, dt: number): void {
   const { habits, pose } = a, t = villageClock(), hero = nearest(a), away = Math.hypot(hero.x - a.x, hero.z - a.z);
   const still = !a.way.length, met = !!habits.greets && away < habits.greets, { kind, x: seed } = a.animal, fowl = kind === 'hen' || kind === 'rooster', drinks = still && a.does === 'drink';
   pose.going = going;
