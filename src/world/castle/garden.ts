@@ -27,7 +27,7 @@ import { LAND, type Ward } from './ward';
 const EDGING = { high: 0.42, thick: 0.3 };
 const TALL = { high: 2.3, thick: 1.15 };
 /** the ribbons' flowers in turn: crimson, white, lavender, gold and violet */
-const LAVENDER = 0x8b78cf, COLOURS = [0xb81f35, 0xcfc6b6, LAVENDER, 0xe0a326, 0x7a4bb4], ROSE = 0xc22742, BLUSH = 0xf0a6b4;
+const LAVENDER = 0x8b78cf, COLOURS = [0xb81f35, 0xb5ab9a, LAVENDER, 0xe0a326, 0x7a4bb4], ROSE = 0xc22742, BLUSH = 0xf0a6b4;
 const LEAF = 0x6d9150, DARK_LEAF = 0x55793f, BLOSSOM = 0xf4b6c6;
 
 /** What the garden gives the ward: its lanterns' places by night, what follows the hour, its butterflies. */

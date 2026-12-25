@@ -19,7 +19,7 @@ const LINES: Record<CastleSpeaker, Lines> = {
       ['Where is the Marshal?', "She rode out by the north road the autumn before last, with nine riders and a pebble in her pocket. No word since. Her seat in the hall is as she left it, and I will thank you not to call her late."],
       ['Why keep the fire?', 'It was lit the night she left, so she could find the gate in the dark. It has not gone out. I carry the last log over myself; it is the only order she gave me that I enjoy.'],
       ['What happened to the road?', 'The hill came down on it in the spring. Joss has men digging. Until they are through we have the arch, which I dislike, because no one can bar it.'],
-      ['How do you hold a castle with so few?', "By counting. Fourteen spears, three horses, one bird, and flour until the thaw. A wall does half a soldier's work if you feed the other half."],
+      ['How do you hold it with so few?', "By counting. Fourteen spears, three horses, one bird, and flour until the thaw. A wall does half a soldier's work if you feed the other half."],
     ],
   },
   chronicler: {
@@ -49,7 +49,7 @@ const LINES: Record<CastleSpeaker, Lines> = {
       ['Who laid out this garden?', "The Marshal's mother, on the back of a siege map. Four beds, four seasons, a fountain where the gun was to go. She said any fool can hold a hill, and she wanted something on it."],
       ['What are the roses for?', "One for each season the Marshal's been gone. Red, for her temper. I'd hoped to stop at two. I've turned over the ground for the next, and I haven't dug it. That's my line, and I'm holding it."],
       ['Why so many butterflies?', "They came up from the Hollow when the thorn got into the wood. Nowhere else left with a flower on it. I don't chase them off. Everyone in this castle came here from somewhere worse."],
-      ['Does the Thornwood reach here?', "It tries. A runner came under the north hedge in the spring, black as a boot. I cut it, burned it and salted it, and slept on the bench for a week with the big shears."],
+      ['Is the Thornwood near?', "It tries. A runner came under the north hedge in the spring, black as a boot. I cut it, burned it and salted it, and slept on the bench for a week with the big shears."],
       ['Any advice for a hero?', "Cut early, cut clean, and never turn your back on ivy. The rest is weather."],
     ],
   },
