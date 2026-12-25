@@ -29,10 +29,12 @@ const COLUMNS = SAMPLES * STEPS_MOST + 1;
 const EPS = 1e-4;
 
 /** the trail for the Rust engine (src/engine/effects.ts). The engine hands a vertex its
- *  position, normal, uv and colour alone, so there the trail's three numbers ride as its normal (`trailGeometry`). */
+ *  position, normal, uv and colour alone, so there the trail's three numbers ride as its colour (`trailGeometry`):
+ *  a normal is packed to a unit's length, and the trail went out in every view when they rode as that. */
 const TRAIL_HOOKS = /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
-  (*v).c0 = vec4f((*v).normal, 0.0);
+  (*v).c0 = vec4f((*v).color.xyz, 0.0);
+  (*v).color = vec4f(1.0);
   (*v).normal = vec3f(0.0, 1.0, 0.0);
 }
 
@@ -98,8 +100,8 @@ function trailGeometry(columns: number): Geometry {
   for (const name of ['position', 'trail']) {
     g.setAttribute(name, new Attribute(new Float32Array(columns * 6), 3).setUsage(DynamicDrawUsage));
   }
-  // (the Rust engine's vertex has no attribute of the trail's own: it reads these numbers as its normal)
-  g.setAttribute('normal', g.getAttribute('trail'));
+  // (the Rust engine's vertex has no attribute of the trail's own: it reads these numbers as its colour)
+  g.setAttribute('color', g.getAttribute('trail'));
   const index: number[] = [];
   for (let c = 0; c + 1 < columns; c++) {
     const v = c * 2;
