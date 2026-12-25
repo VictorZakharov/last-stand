@@ -21,12 +21,12 @@ export class Eased {
 export const SETS_OFF = 0.62, TROTS_OFF = 1.5, SLOWS = 0.18, TURNS = 0.32;
 
 /** What it's about: what it does stood still (null as it goes), where it looks (rad), how fast its tail goes, and for a
- *  hen how far down she is in her peck (0 to 1). */
-export interface Wants { does: Rest | null; look: number; wag: number; pecks?: number }
+ *  hen how far down she is in her peck (0 to 1); `rubs`: it leans on a leg beside it as it goes by (1 to its right, -1). */
+export interface Wants { does: Rest | null; look: number; wag: number; pecks?: number; rubs?: number }
 
-const HELD = ['sit', 'lie', 'wash', 'stretch', 'dig', 'feed', 'look', 'wag', 'walk'] as const;
+const HELD = ['sit', 'lie', 'wash', 'stretch', 'dig', 'feed', 'look', 'wag', 'walk', 'rubs'] as const;
 /** how long each takes to follow (s) */
-const TIME = { sit: 0.42, lie: 0.55, wash: 0.4, stretch: 0.5, dig: 0.3, feed: 0.5, look: 0.26, wag: 0.4, walk: 0.16 } as const;
+const TIME = { sit: 0.42, lie: 0.55, wash: 0.4, stretch: 0.5, dig: 0.3, feed: 0.5, look: 0.26, wag: 0.4, walk: 0.16, rubs: 0.3 } as const;
 
 export class Manner {
   private readonly held = Object.fromEntries(HELD.map((key) => [key, new Eased()])) as Record<typeof HELD[number], Eased>;
@@ -36,7 +36,7 @@ export class Manner {
   up(pose: Pose): boolean { return Math.max(pose.sit, pose.lie, pose.wash ?? 0, pose.stretch ?? 0) < 0.08; }
 
   /** `pose` brought `dt` nearer to what it's about. */
-  ease(pose: Pose, { does, look, wag, pecks }: Wants, walks: boolean, dt: number): void {
+  ease(pose: Pose, { does, look, wag, pecks, rubs }: Wants, walks: boolean, dt: number): void {
     const sits = this.kind === 'cat' || this.kind === 'dog', to = (key: typeof HELD[number], goal: number, time: number = TIME[key]): void => { pose[key] = this.held[key].to(goal, time, dt); };
     // (down by way of sitting, and up by way of it)
     const lies = does === 'lie' && (!sits || pose.sit > 0.8);
@@ -45,10 +45,11 @@ export class Manner {
     to('wash', does === 'wash' && pose.sit > 0.7 ? 1 : 0);
     to('stretch', does === 'stretch' ? 1 : 0);
     to('dig', does === 'feed' ? 1 : 0);
-    to('feed', does === 'feed' ? pecks ?? 1 : 0, this.kind === 'hen' || this.kind === 'rooster' ? 0.09 : TIME.feed);
+    to('feed', does === 'feed' || does === 'drink' ? pecks ?? 1 : 0, this.kind === 'hen' || this.kind === 'rooster' ? 0.09 : TIME.feed);
     to('look', look);
     to('wag', wag);
     to('walk', walks ? 1 : 0);
+    to('rubs', rubs ?? 0);
   }
 }
 

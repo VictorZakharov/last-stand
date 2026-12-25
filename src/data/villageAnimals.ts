@@ -4,21 +4,25 @@
 export type AnimalKind = 'cat' | 'dog' | 'goat' | 'hen' | 'rooster';
 
 /** What an animal does where it stops. */
-export type Rest = 'feed' | 'lie' | 'look' | 'sit' | 'stretch' | 'wash';
+export type Rest = 'drink' | 'feed' | 'lie' | 'look' | 'sit' | 'stretch' | 'wash';
 
 /** How a kind goes about: its walk (m/s) and how quickly it turns (rad/s), its body's radius (m), how long it stops for
- *  (s, from and to), what it does stopped, and how it takes the hero coming near: `flees` runs off from within so many
- *  m, `trot` how fast it goes where it has some way to go (m/s), `greets` turns to look at him from within so many, `comes` walks up to him there and sits by him. */
+ *  (s, from and to), what it does stopped, and how it takes a hero (from Kenneth: "animals should not let you step on
+ *  them, they should move away... if standing for a bit, they should approach, dog wag tail, maybe run around you like
+ *  playing, cat should rub itself against leg"): none is walked over, each steps aside; `flees` runs off as he walks up
+ *  within so many m, `trot` how fast it goes where it has some way to go and `runs` at its fastest (m/s), `greets` turns
+ *  to look at him from within so many, `comes` goes up to him from within so many where he has stood still, as near as
+ *  `by` (m from him). */
 export interface Habits {
-  walk: number; turn: number; body: number; stops: readonly [number, number];
-  rests: readonly Rest[]; flees?: number; greets?: number; comes?: number; trot?: number;
+  walk: number; runs: number; turn: number; body: number; stops: readonly [number, number];
+  rests: readonly Rest[]; flees?: number; greets?: number; comes: number; by: number; trot?: number;
 }
 export const HABITS: Record<AnimalKind, Habits> = {
-  cat: { walk: 0.46, turn: 1.9, body: 0.2, stops: [4, 11], rests: ['sit', 'wash', 'lie', 'stretch', 'look', 'sit'], greets: 4 },
-  dog: { walk: 1.0, trot: 1.9, turn: 2.1, body: 0.35, stops: [3, 8], rests: ['look', 'sit', 'lie', 'feed', 'stretch'], greets: 7, comes: 6 },
-  goat: { walk: 0.7, turn: 1.8, body: 0.42, stops: [5, 13], rests: ['feed', 'feed', 'look', 'lie'], greets: 3 },
-  hen: { walk: 0.36, turn: 3.4, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], flees: 1.7 },
-  rooster: { walk: 0.42, turn: 3.1, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], flees: 1.3 },
+  cat: { walk: 0.46, runs: 2.1, turn: 1.9, body: 0.2, stops: [4, 11], rests: ['sit', 'wash', 'lie', 'stretch', 'look', 'sit'], greets: 4, comes: 6, by: 0.62 },
+  dog: { walk: 1.0, trot: 1.9, runs: 3.3, turn: 2.1, body: 0.35, stops: [3, 8], rests: ['look', 'sit', 'lie', 'feed', 'stretch'], greets: 7, comes: 10, by: 1.2 },
+  goat: { walk: 0.7, runs: 2.3, turn: 1.8, body: 0.42, stops: [5, 13], rests: ['feed', 'feed', 'look', 'lie'], greets: 3, comes: 5, by: 1.15 },
+  hen: { walk: 0.36, runs: 1.5, turn: 3.4, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], flees: 1.7, comes: 3.6, by: 0.95 },
+  rooster: { walk: 0.42, runs: 1.5, turn: 3.1, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], flees: 1.3, comes: 0, by: 1 },
 };
 
 /** The ground they've worn: its middle, its radius (m) and how much of the grass is left there (0 to 1): in it knee
@@ -44,4 +48,20 @@ export const ANIMALS: readonly Animal[] = [
   { kind: 'dog', coat: 0, x: 12, z: 4.2, range: 6 },
   { kind: 'cat', coat: 0, x: -10, z: -4.6, range: 4 },
   { kind: 'cat', coat: 1, x: -27.4, z: 7.4, range: 4 },
+];
+
+/** Each animal's way down to the river to drink (from Kenneth: "animals can go drink from river too"), by its place in
+ *  `ANIMALS`, from where it keeps to, and which way it faces at the water's edge; the roosters have theirs from the
+ *  trough. Where something new stands across one, it stays home. */
+export const DRINKS: readonly ({ way: readonly (readonly [number, number])[]; faces: number } | null)[] = [
+  { way: [[-49, -30.5], [-39.5, -31.5], [-37.74, -31.86]], faces: 1.75 },
+  { way: [[-48, -31], [-39.5, -32.5], [-37.85, -33.43]], faces: 1.77 },
+  { way: [[-49.5, -29.5], [-39, -30], [-37.18, -30.39]], faces: 1.73 },
+  null,
+  null,
+  { way: [[-39.5, -31], [-38.5, -28.5], [-37.4, -27.25]], faces: 1.69 },
+  { way: [[-42, -31], [-38.5, -27], [-37.17, -25.71]], faces: 1.67 },
+  { way: [[12, 4], [-11, 7], [-20, 16], [-20.5, 16.5], [-22.3, 16.98]], faces: -1.13 },
+  { way: [[-10, -4.5], [-14.5, 5], [-23, 13.5], [-24.4, 14.55]], faces: -0.78 },
+  { way: [[-27.5, 7.5], [-28, 8], [-29.65, 8.9]], faces: -0.88 },
 ];
