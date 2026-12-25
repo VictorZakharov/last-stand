@@ -272,6 +272,8 @@ function* made(): Generator<void, void, undefined> {
   const mesh = new Mesh(geometry, rustLook(seeThrough(new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, side: DoubleSide }), 'prop'), birdsLook(rows)));
   mesh.name = 'birds';
   mesh.receiveShadow = true;
+  // (its shader sets them about the village: never left out by where they're made, `world/doorways.ts`)
+  mesh.frustumCulled = false;
   mesh.userData.noMerge = mesh.userData.noBake = true;
   step(0);
   roamers.node?.add(mesh);
