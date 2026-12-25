@@ -27,7 +27,7 @@ function wingMap(): CanvasTexture {
   // (its root at the left's middle: a fore wing up and out, a hind wing under it)
   const wing = (inset: number, fill: string): void => {
     g.fillStyle = fill;
-    for (const [x, y, w, h, turn] of [[70, 42, 58, 32, -0.5], [56, 92, 42, 27, 0.6]]) {
+    for (const [x, y, w, h, turn] of [[56, 42, 60, 32, -0.5], [42, 90, 45, 27, 0.6]]) {
       g.beginPath();
       g.ellipse(x, y, w - inset, h - inset, turn, 0, TAU);
       g.fill();
@@ -39,10 +39,20 @@ function wingMap(): CanvasTexture {
   g.lineWidth = 2;
   for (const [x, y] of [[118, 14], [122, 34], [100, 60], [86, 112], [60, 118]]) {
     g.beginPath();
-    g.moveTo(6, 66);
-    g.lineTo(x, y);
+    g.moveTo(0, 66);
+    g.lineTo(x - 14, y);
     g.stroke();
   }
+  // (half its body and a feeler along the root, the other wing's making it whole)
+  g.fillStyle = g.strokeStyle = '#17120f';
+  g.beginPath();
+  g.ellipse(0, 66, 8, 34, 0, 0, TAU);
+  g.fill();
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(1, 34);
+  g.quadraticCurveTo(4, 14, 16, 4);
+  g.stroke();
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   return map;
