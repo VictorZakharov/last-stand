@@ -57,9 +57,10 @@ const HILL: readonly (readonly [number, number, number, number])[] = [
 ];
 
 /** the lanterns on posts along the ways round the hall to the stair: each post's (x, z) and the way its arm turns
- *  (rad about y, its arm out along +z at 0), set beside the way, never on it */
+ *  (rad about y, its arm out along +z at 0), set beside the way, never on it, and clear of the north watchtower's foot
+ *  (one stood in it, a brace of the tower through its cap) */
 const POSTS: readonly (readonly [number, number, number])[] = [
-  [-12.2, -26.8, Math.PI / 2], [-11.7, -33.4, Math.PI / 2], [10.9, -26.8, -Math.PI / 2], [9.2, -33.4, -Math.PI / 2],
+  [-12.2, -26.8, Math.PI / 2], [-11.7, -33.4, Math.PI / 2], [11.2, -23.6, -Math.PI / 2], [9.2, -33.4, -Math.PI / 2],
 ];
 /** a lantern post: its side and height (m), and its mouldings: a base, a shaft with a band, a cap run up to a point */
 const POST = { side: 0.3, tall: 2.3 };
