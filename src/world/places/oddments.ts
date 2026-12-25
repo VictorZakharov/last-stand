@@ -323,7 +323,7 @@ export function build(kit: PlaceKit): void {
     node.rotation.y = turn;
     all.add(node);
     make(new Blocks(node), H, 500 + k * 7);
-    standing(node, kit.scene, kit.obstacles, { floor });
+    standing(node, kit.scene, kit.obstacles, { floor, asDrawn: true });
     if (make !== washingLine) return;
     // (its cloth out of the merge and its copies from afar: the wind moves it)
     const cloth = washing();

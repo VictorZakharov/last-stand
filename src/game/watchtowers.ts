@@ -232,7 +232,7 @@ villageUse('ladder', {
 /** An archer built: his look, his coat, and the towers he keeps. */
 interface Watchman { look: HeroLook; colour: HeroColourId; keeps: readonly TowerId[] }
 /** (each keeps the towers his face is given at: `FACE_AT`) */
-const WATCHMEN: readonly Watchman[] = [
+export const WATCHMEN: readonly Watchman[] = [
   { look: { preset: WATCH_FACES.watchElder, hair: null }, colour: 'white', keeps: ['southWatch', 'eastWatch'] },
   { look: { preset: WATCH_FACES.watchTracker, hair: null }, colour: 'white', keeps: ['westWatch', 'northWatch'] },
 ];
@@ -331,6 +331,16 @@ export function queueWatchmen(): void {
       for (const copy of built.copies.values()) watchPosts.node?.add(copy);
     }));
   }
+}
+
+/** How many of the archers stand at their posts. */
+export const watchmenPosted = (): number => posted.length;
+
+/** The archers let go, to be queued afresh (a harness's: `lab village --only folkInTime`). */
+export function forgetWatchmen(): void {
+  for (const { copies } of posted) for (const copy of copies.values()) copy.removeFromParent();
+  posted.length = 0;
+  asked = false;
 }
 
 /** The archer on the hero's tower himself while he's up it, turned to him; his copy back as he leaves. */

@@ -24,12 +24,18 @@ export function distant(skin: Skin): [Geometry, Geometry] {
     const { min, max } = skin.far.boundingBox!;
     const off = coarsened(skin.far, cellFor(max.y - min.y)) ?? skin.far;
     made = [off, coarsened(skin.far, SPECK) ?? off];
-    smallest.set(skin.far, made);
-    skin.near.userData.caster = skin.far;
-    if (off !== skin.far) skin.far.userData.caster = off;
-    if (made[1] !== off) off.userData.caster = made[1];
+    distantAs(skin, made);
   }
   return made;
+}
+
+/** `skin`'s two far bodies as made already, by a worker (skinsAhead.ts), each body casting from the next one down. */
+export function distantAs(skin: Skin, made: [Geometry, Geometry]): void {
+  const [off, speck] = made;
+  smallest.set(skin.far, made);
+  skin.near.userData.caster = skin.far;
+  if (off !== skin.far) skin.far.userData.caster = off;
+  if (speck !== off) off.userData.caster = speck;
 }
 
 export class Bodies {

@@ -113,6 +113,7 @@ export const VILLAGE_COSTS: Readonly<Record<string, number>> = {
   furnitureLaidAsOne: 2,
   heroChosenQuick: 6,
   heroesBuiltAhead: 5,
+  folkInTime: 18,
   hallBuiltBehind: 4,
   hallFloorSteady: 1,
   hallSillsSteady: 1,

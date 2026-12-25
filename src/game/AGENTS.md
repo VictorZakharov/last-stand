@@ -144,4 +144,13 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#quest-and-scene
   campfireUsedUpClose,campfireUsedFromAbove,campfireNeverSatFromAfar` (`--canary` leaves the fire's floor a seat
   there).
 - `village.ts`: in the close views Alt's cursor picks the village's objects as the mouse does from above (`objectAt` under `altCursorOn`, the cursor's place `altCursorAt`; `src/ui/AGENTS.md`'s `altCursor.ts`). Passed by (`objectAlong`): a column the camera stands in, and a door it's behind (`behindDoor`). Over the shoulder in a house the camera backs into or through the front wall, and the way out's column, met first, was named over all the room (#1273). From above every door is seen. `lab cursor --parts world`.
-- `yardBounds.ts`: the training yard's fence as a bound on skills (#1193): placed casts aimed outside it refuse (`yardAimBlocked`, red as any invalid aim), what flies across it fades within `YARD_FADE` past it and deals nothing out there (`yardFadeAt`, `yardHarmAt`, only in the lobby's village), dashes end inside it (`yardDashLen`, in `Player.startDash`: Bull Rush through the gate carried him out). The lab's canary holds it off (`holdYardOff`). `npm run lab -- village --only yardContain` (`--canary`).
+- `village.ts`: from above, a left click on the ground outside the training yard walks him there (`clickWalks`,
+  `goTo`), and held, his walk follows the pointer as it's dragged (`steerByClick`: turned when its ground moves
+  `STEER.moved` m, at most every `STEER.every` s, as each turn finds his way again; from play, "it should be
+  possible to drag to another location while holding LMB"), the mouse's alone (a tap is left as it was); a press an object, a floor item's name, the tavern's mug or
+  a panel took never reaches it, and in the yard the click is the basic attack. It never walked him before: with
+  the bag open the click said "Skills are cast in the training yard" (`Player.unarmedPress`, #1041), which the
+  left button no longer says (from play: "in village it used to be possible to navigate in top down view using
+  left click... lets suppress that message for LMB"). `lab village --only leftClickWalks` (`--canary`:
+  `holdClickWalks`).
+- `yardBounds.ts`: the training yard's fence as a bound on skills (#1193): placed casts aimed outside it refuse (`yardAimBlocked`, red as any invalid aim), arrows can fly past the fence and other projectiles fade within `YARD_FADE` and deal no damage beyond it (`yardFadeAt`, `yardHarmAt`, only in the lobby's village), dashes end inside it (`yardDashLen`, in `Player.startDash`: Bull Rush through the gate carried him out). The lab's canary holds it off (`holdYardOff`). `npm run lab -- village --only yardContain` (`--canary`).

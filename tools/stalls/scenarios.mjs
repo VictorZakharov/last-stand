@@ -7,6 +7,7 @@ import {
 } from './page.mjs';
 import { latencyLine, pressInTurn, watchLatency } from './latency.mjs';
 import { drag } from './drag.mjs';
+import { firstKeys } from './firstKeys.mjs';
 import { news } from './news.mjs';
 import { goTo, skipTraining, walks } from './villageWalks.mjs';
 
@@ -622,5 +623,5 @@ export const SCENARIOS = {
     if (!log.some((line) => line.includes(': shown'))) throw new Error(`Room never shown: ${log.join(', ')}`);
     return log;
   },
-  walks, latency, openings, resolution, drag, news,
+  walks, latency, openings, resolution, drag, news, keys: firstKeys,
 };
