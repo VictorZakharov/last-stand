@@ -39,7 +39,8 @@ function cutTo(mesh: Mesh, area: Box3): Mesh {
   return new Mesh(new Geometry().setAttribute('position', new Attribute(new Float32Array(kept), 3)), mesh.material);
 }
 
-/** The solids under `place` whose boxes reach into `area` (the world's), but `leave`'s; of a big one, its part there. */
+/** The solids under `place` whose boxes reach into `area` (the world's), but `leave`'s; of a big one, what lies over or
+ *  under `area` alone, so a ray that isn't straight down needs an area as wide as it goes. */
 export function solidsIn(place: Node, area: Box3, leave: ReadonlySet<Node>): Mesh[] {
   const found: Mesh[] = [];
   place.updateWorldMatrix(true, true);
