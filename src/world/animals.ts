@@ -1,6 +1,6 @@
 // The village's animals as the game walks them (game/villageAnimals.ts): each kind sculpted once a coat, and one of it
 // stood on its bones. What each is made of is its file's in beasts/: the cats, the dog and the goats on four legs
-// (`Quadruped`), the hens and the roosters on two (`Fowl`).
+// (`Quadruped`), the hens and the roosters on two (`Fowl`), the rabbit in hops (`Rabbit`).
 import { Material, Node } from '../engine/api/index.ts';
 import type { AnimalKind } from '../data/villageAnimals';
 import { distant } from './beasts/bodies';
@@ -8,6 +8,7 @@ import { CAT, catSkin } from './beasts/cat';
 import { DOG, dogSkin } from './beasts/dog';
 import { GOAT, goatSkin } from './beasts/goat';
 import { Fowl, HEN, henSkin } from './beasts/hen';
+import { Rabbit, rabbitSkin } from './beasts/rabbit';
 import { Rooster, roosterSkin } from './beasts/rooster';
 import type { Footfalls, Going } from './beasts/footfalls';
 import { Quadruped, type Skin } from './beasts/quadruped';
@@ -27,7 +28,7 @@ export interface Pose {
 /** An animal as it's walked about, whichever way it's made. */
 export interface Creature { readonly root: Node; readonly pieces: { readonly stride: number }; seenFrom(metres: number): void; pose(now: Pose): void; readonly steps: Footfalls }
 
-const SKINS: Record<AnimalKind, (coat: number) => Generator<void, Skin, undefined>> = { cat: catSkin, dog: dogSkin, goat: goatSkin, hen: henSkin, rooster: roosterSkin };
+const SKINS: Record<AnimalKind, (coat: number) => Generator<void, Skin, undefined>> = { cat: catSkin, dog: dogSkin, goat: goatSkin, hen: henSkin, rabbit: rabbitSkin, rooster: roosterSkin };
 const FOURS = { cat: CAT, dog: DOG, goat: GOAT };
 /** how big a hen is over the frame she's sculpted in, and a rooster of each coat */
 const HENS = 1.08, ROOSTERS = [1.27, 1.17];
@@ -35,6 +36,7 @@ const HENS = 1.08, ROOSTERS = [1.27, 1.17];
 /** One of `kind` and `coat` in the skin `beastSkins` made of it. */
 export function creature(kind: AnimalKind, coat: number, skin: Skin, material: Material): Creature {
   if (kind === 'hen') return new Fowl(HEN, skin, material, HENS);
+  if (kind === 'rabbit') return new Rabbit(skin, material);
   if (kind === 'rooster') return new Rooster(skin, material, ROOSTERS[coat]);
   return new Quadruped(FOURS[kind], skin, material);
 }
