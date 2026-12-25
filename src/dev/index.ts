@@ -15,6 +15,7 @@ import { startTableLink } from './tableLink';
 import { startTrialsLink } from './trialsLink';
 import { offerTrialsLooks } from './trialsLook';
 import { startTrophiesLink } from './trophiesLink';
+import { startVoicesLink } from './voicesLink';
 import type { BiomeId } from '../data/biomes';
 import { offerStartsUpTo } from '../ui/menus';
 import { startPr1468 } from './pr1468';
@@ -108,6 +109,7 @@ export function initDev(hooks: DevHooks): DevApi {
   startRuinsLink();
   startHollisLink();
   startTrophiesLink();
+  if (import.meta.env.DEV) startVoicesLink();
   startPr1468(hooks.toLobby);
   startPr1670();
   startPr1671();

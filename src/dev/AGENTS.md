@@ -4,6 +4,11 @@ The developer mode: a free camera with the game frozen, and a panel to set up an
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
+- `voicesLink.ts` opens Odo's conversation at `?at=voices` in local development only. Run
+  `node tools/talk/voices.mjs --setup` once (tools/talk/README.md). The worker renders displayed replies
+  locally. Keep it out of both preview and production builds. Pitch changes playback duration too,
+  so adjust model speed with pitch and listen to both versions of the same line.
+
 > **Only on PR previews and in dev builds. NEVER in production: the live game must not have a byte of it.** Keep both locks below, and check a production build has none of it after any change here, to `main.ts`'s loading of it, to `vite.config.ts` or to the preview's Dockerfile.
 
 - **Locked to dev builds and PR previews, absent from production.** `main.ts` loads `index.ts` by a dynamic import behind `import.meta.env.DEV || __DEV_TOOLS__`. `__DEV_TOOLS__` is a Vite define (`vite.config.ts`), true only when the build has `BUILD_PREVIEW=1`, which the PR preview's Docker build alone sets (`server/game-preview/Dockerfile`); production's (`deploy-pages.yml`, `npm run build`) doesn't, so the branch folds to `false` and the chunk and its stylesheet are never made. A second lock at run time: outside a dev build the host must be a preview's (`pr-N.ls.wellscoped.dev`, a commit build's `c-….ls.wellscoped.dev`) or this machine's (the preview's image tried locally). Check a change keeps production clean: `npm run build`, then search `dist/` for the panel's strings (`Every base to inventory`, `dev-panel`): none; `BUILD_PREVIEW=1 npx vite build --outDir <tmp>` has them in a `dev-*.js` and `dev-*.css` of their own.

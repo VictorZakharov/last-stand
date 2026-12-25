@@ -1,5 +1,24 @@
 # The talk's stage
 
+## Local English voice experiment
+
+Run `node tools/talk/voices.mjs --setup` with Node 24, Chrome and ffmpeg installed. It verifies a pinned
+[mesm-tts Heart bundle](https://huggingface.co/mesmertech/mesm-tts/tree/40a3b2aa25ac9f1eea64b7ecb1da39891590820e/web/v3)
+in the ignored `out/heart/` directory and auditions Odo in the lab browser. The model, pronunciation data and
+runtime are [Apache 2.0](https://huggingface.co/mesmertech/mesm-tts/blob/main/web/v3/LICENSES.md).
+The browser uses the built-in PLX2 pronunciation path. Keep downloaded files local.
+
+Run `npm run dev` and open [/play?at=voices](http://localhost:5173/play?at=voices).
+After hero selection, ask Odo about the village. Visit Hollis and Bertram to compare pacing.
+Add `&model=v3` for the larger model. Reload without the query to hear the original performances.
+Only conversation replies change. The tavern welcome, chess and ambient lines keep their recordings.
+
+Pass text to `node tools/talk/voices.mjs "Gear for gear. What will it be?"` to compare
+`out/odo-v4.wav` and `out/odo-v3.wav` without entering the village. Add `--node` for a quick
+render without the browser worker or its interruption check.
+
+## Pictures and films
+
 A talk with one of the village's folk, on a page with the engine, his room with him in it, and the talk's screen over it.
 No game is booted, so a talk is pictured in some 20 s a room at every screen the UI is held to.
 

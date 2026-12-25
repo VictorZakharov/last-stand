@@ -50,6 +50,7 @@ import { showCurioCard, showCurioList, showFurnitureList } from '../decor/decor'
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
 let speaker: Speaker | null = null;
+export const talkVoice: { preview?: (id: string, words: string) => boolean } = {};
 let replay: (() => void) | undefined;
 let welcome: ReturnType<typeof welcomeKeeper> = null;
 export const welcoming = (): boolean => !!welcome;
@@ -240,6 +241,7 @@ function go(to: string): void {
   writeLines($('#talk'), lines, n.fact ? said(n.fact, context) : null, n.tally?.(context) ?? null);
   offer();
   spoke();
+  if (import.meta.env.DEV && talkVoice.preview?.(speaker.id, lines.join(' '))) return;
   if (speaker.id === 'scholar') speak('talk', reply(to, context));
   else if (speaker.id === 'shopCounter') answer(to, context.curiosLeft);
   else if (take) tell(take[0]);
