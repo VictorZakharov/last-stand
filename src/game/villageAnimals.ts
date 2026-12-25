@@ -1,11 +1,14 @@
 // The village's animals going about (data/villageAnimals.ts says which and where, world/animals.ts makes them): each
-// wanders the ground it keeps to a straight clear way at a time, stops to feed, sit or look about, and takes the hero
-// as its kind does: hens scatter from under his feet, the dog and the cats turn to look at him. Each game has its own;
-// nothing of theirs is sent to a partner, and nothing stops a hero walking through one: it steps aside.
-import type { Vec3 } from '../engine/api/index.ts';
+// wanders the ground it keeps to a straight clear way at a time, stops to feed, sit or look about, goes down to the
+// river to drink, and takes a hero as its kind does: it steps aside from one walking at it, and comes up to one who
+// stands a while: the dog wags and runs rings round him, a cat rubs by his legs, hens peck about his feet. A party sees
+// the same (net/villageLink.ts): the game that leads has the thoughts (`thinks`), and every game goes the ways it's told
+// (`goes`); in each, none is stood on (`keepsOff`).
 import { G } from '../state';
 import { mulberry } from '../util';
-import { ANIMALS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
+import type { Player } from '../entities/player';
+import { heroesOutdoors, leadsVillage, shareLife, tellVillage, villageClock } from '../net/villageLink';
+import { ANIMALS, DRINKS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
 import { Eased, glance, Manner, SETS_OFF, SLOWS, TROTS_OFF, TURNS } from '../world/beasts/manner';
 import { beastSkins, creature, type Creature, type Pose } from '../world/animals';
 import { skinsAhead } from '../world/beasts/skinsAhead';
@@ -22,16 +25,32 @@ import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
 import { Scuffle } from './roosterScuffle';
 import { groundHeight } from '../world/ground';
+import { ripple } from '../world/river/water';
 
-/** An animal about the village: where it is, its way and where it's going, what it does and until when. */
+/** What an animal is about: its own day, stepping out of a hero's way, coming up to one, playing round him, rubbing by
+ *  his legs, on its way to the river, drinking, on its way back. */
+const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home'] as const;
+type Bout = typeof BOUTS[number];
+const RESTS: readonly Rest[] = ['drink', 'feed', 'lie', 'look', 'sit', 'stretch', 'wash'];
+type Spot = [number, number];
+/** how it goes: at a walk, a trot where its kind has one and it has some way to go, or as fast as it can */
+type Pace = 0 | 1 | 2;
+
+/** An animal about the village: where it is, the ways it's on and what it does there and until when. */
 export interface Roaming {
   animal: Animal; habits: Habits; beast: Creature; pose: Pose; x: number; z: number; facing: number; speed: number;
-  to: [number, number] | null; does: Rest; until: number; fleeing: boolean; trots: boolean;
-  /** it came up to the hero and stays by him, until he has been gone from it */
+  /** where it's going, the nearest first (none: it's stopped), how, and the way it turns to once there */
+  way: Spot[]; pace: Pace; faces: number | null; does: Rest; until: number; bout: Bout; trots: boolean;
+  /** it came up to a hero and has had its fill of him, till he has been gone from it */
   met: boolean;
-  manner: Manner; turning: Eased; pressing: Eased;
-  /** when a rooster next crows (s, the game's clock) */
+  /** how often it's still to go round him or by him; when it's next thirsty, and when it next looks
+   *  for a way to him (s) */
+  rounds: number; thirsts: number; asks: number;
+  manner: Manner; turning: Eased; pressing: Eased; tips: Eased;
+  /** when a rooster next crows (s, the village's clock) */
   crows: number; crowed: number; called: boolean;
+  /** how often its mind has changed, and at which of them the party was last told */
+  minds: number; told: number;
 }
 const roaming: Roaming[] = [];
 const rng = mulberry(77);
@@ -42,19 +61,48 @@ const KEEPS = 0.12, TRIES = 14;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Whether a body of `r` walks straight from (x, z) to (tx, tz) on open ground: past what stands, no wall in its way. */
-function openWay(x: number, z: number, tx: number, tz: number, r: number): boolean {
+/** Whether a body of `r` walks straight from (x, z) to (tx, tz) on open ground: past what stands, no wall in its way,
+ *  and not into the river (`wet`: down to its edge, on a way of its own to drink). */
+function openWay(x: number, z: number, tx: number, tz: number, r: number, wet = false): boolean {
   if (!insidePalisade(tx, tz, r + 0.6) || !lineClear(x, z, tx, tz, r + KEEPS)) return false;
   const steps = Math.ceil(Math.hypot(tx - x, tz - z) / 0.5);
   for (let k = 1; k <= steps; k++) {
     const at = { x: x + (tx - x) * k / steps, z: z + (tz - z) * k / steps }, px = at.x, pz = at.z;
     resolveWorld(at, r);
-    if (Math.hypot(at.x - px, at.z - pz) > 0.02 || inRiver(px, pz, 0.6)) return false;
+    if (Math.hypot(at.x - px, at.z - pz) > 0.02 || (!wet && inRiver(px, pz, 0.6))) return false;
   }
   return true;
 }
 
-/** Its next walk: a clear way to somewhere on its ground, away from the hero where it flees him; none, it stays. */
+/** The way from (x, z) to (tx, tz), straight or round one side of what stands between; none, null. */
+function wayRound(x: number, z: number, tx: number, tz: number, r: number): Spot[] | null {
+  if (openWay(x, z, tx, tz, r)) return [[tx, tz]];
+  const dx = tx - x, dz = tz - z, far = Math.hypot(dx, dz);
+  for (const out of [0.9, -0.9, 1.7, -1.7, 2.6, -2.6]) for (const on of [0.5, 0.25, 0.75]) {
+    const mx = x + dx * on - dz / far * out, mz = z + dz * on + dx / far * out;
+    if (openWay(x, z, mx, mz, r) && openWay(mx, mz, tx, tz, r)) return [[mx, mz], [tx, tz]];
+  }
+  return null;
+}
+
+/** `a` about something else: the party's told. */
+function minds(a: Roaming, bout: Bout, way: Spot[], pace: Pace = 0): void {
+  a.bout = bout;
+  a.way = way;
+  a.pace = pace;
+  a.faces = null;
+  a.minds++;
+}
+/** `a` stopped, doing `does` for `s` seconds, turned to `faces`. */
+function stops(a: Roaming, does: Rest, s: number, faces: number | null = null): void {
+  a.way = [];
+  a.does = does;
+  a.until = villageClock() + s;
+  a.faces = faces;
+  a.minds++;
+}
+
+/** Its next walk: a clear way to somewhere on its ground, away from `from` where it flees him; none, it stays. */
 function nextWalk(a: Roaming, from: { x: number; z: number } | null): void {
   const { animal: { x, z, range }, habits: { body } } = a;
   for (let k = 0; k < TRIES; k++) {
@@ -65,96 +113,333 @@ function nextWalk(a: Roaming, from: { x: number; z: number } | null): void {
       tz = a.z + Math.cos(away) * far;
     }
     if (Math.hypot(tx - a.x, tz - a.z) < 1 || !openWay(a.x, a.z, tx, tz, body)) continue;
-    a.to = [tx, tz];
-    a.fleeing = !!from;
+    minds(a, from ? 'aside' : 'day', [[tx, tz]], from ? 2 : a.habits.trot && Math.hypot(tx - a.x, tz - a.z) > 2.4 ? 1 : 0);
     return;
   }
 }
 
-/** how near the hero one that comes to him stops (m), and how far he goes before it'd come to him again */
-const BY_HIM = 1.35, GONE = 9;
-/** It goes up to the hero where he stands, stopping a little short: whether there's a way. */
-function comeToHim(a: Roaming, hero: { x: number; z: number }, away: number): boolean {
-  const k = (away - BY_HIM) / away, tx = a.x + (hero.x - a.x) * k, tz = a.z + (hero.z - a.z) * k;
-  if (!openWay(a.x, a.z, tx, tz, a.habits.body)) return false;
-  a.to = [tx, tz];
-  a.met = true;
+// --- the heroes, as the animals see them ----------------------------------------------------------------------------
+
+/** A hero out of doors: where he is, how fast he goes (m/s, over the ground) and how long he has stood still (s). */
+interface Seen { x: number; z: number; vx: number; vz: number; speed: number; still: number }
+const heroes = new Map<Player, Seen>();
+/** how slow a hero is to be standing (m/s) */
+const STILL = 0.25;
+/** The heroes looked at, a partner's too: by where they are from one frame to the next, as a partner's is told. */
+function lookAtHeroes(dt: number): void {
+  const out = heroesOutdoors();
+  for (const p of heroes.keys()) if (!out.includes(p)) heroes.delete(p);
+  for (const p of out) {
+    const { x, z } = p.pos, h = heroes.get(p);
+    if (!h) { heroes.set(p, { x, z, vx: 0, vz: 0, speed: 0, still: 0 }); continue; }
+    const k = Math.min(1, dt * 12), step = Math.hypot(x - h.x, z - h.z);
+    h.vx += ((step > 3 ? 0 : (x - h.x) / dt) - h.vx) * k;
+    h.vz += ((step > 3 ? 0 : (z - h.z) / dt) - h.vz) * k;
+    h.x = x;
+    h.z = z;
+    h.speed = Math.hypot(h.vx, h.vz);
+    h.still = h.speed < STILL ? h.still + dt : 0;
+  }
+}
+const NOBODY: Seen = { x: 1e4, z: 1e4, vx: 0, vz: 0, speed: 0, still: 0 };
+/** The hero nearest `a`: any of the party's. */
+function nearest(a: { x: number; z: number }): Seen {
+  let best = NOBODY, least = Infinity;
+  for (const h of heroes.values()) {
+    const d = Math.hypot(h.x - a.x, h.z - a.z);
+    if (d < least) { least = d; best = h; }
+  }
+  return best;
+}
+
+// --- its thoughts: the leading game's alone -------------------------------------------------------------------------
+
+/** how far ahead it sees a hero's way coming (s), how wide of him it keeps past its body (m), how far it steps aside (m) */
+const SEES = 0.6, WIDE = 0.5, ASIDE = 1.15;
+/** how long a hero stands before one comes up to him (s), and how far he goes before it'd come to him again (m) */
+const STANDS_FOR = 2, GONE = 9;
+
+/** Whether a hero is walking onto it, and it off out of his way to the side it's on. */
+function stepsAside(a: Roaming): boolean {
+  const { body } = a.habits;
+  for (const h of heroes.values()) {
+    if (h.speed < 0.6) continue;
+    const rx = a.x - h.x, rz = a.z - h.z, v2 = h.speed * h.speed, when = Math.max(0, Math.min(SEES, (rx * h.vx + rz * h.vz) / v2));
+    if (Math.hypot(rx - h.vx * when, rz - h.vz * when) > body + WIDE) continue;
+    const ux = h.vx / h.speed, uz = h.vz / h.speed, side = -uz * rx + ux * rz >= 0 ? 1 : -1;
+    // (already off to somewhere clear of him)
+    const goal = a.way[a.way.length - 1];
+    if (a.bout === 'aside' && goal && Math.abs(-uz * (goal[0] - h.x) + ux * (goal[1] - h.z)) > body + WIDE * 0.8) return true;
+    for (const [s, on, far] of [[side, 0.35, 1], [side, -0.2, 1], [side, 0.8, 0.8], [-side, 0.3, 1.5], [side, 0.1, 0.6], [0, 1, 1.6]]) {
+      const tx = a.x + (-uz * s + ux * on) * (ASIDE + body) * far, tz = a.z + (ux * s + uz * on) * (ASIDE + body) * far;
+      if (!openWay(a.x, a.z, tx, tz, body, a.bout === 'drink' || a.bout === 'out')) continue;
+      if (a.bout === 'come' || a.bout === 'play' || a.bout === 'rub') a.rounds = 0;
+      minds(a, 'aside', [[tx, tz]], 2);
+      return true;
+    }
+    return a.bout === 'aside';
+  }
+  return false;
+}
+
+/** It goes up to a hero who stands, stopping a little short of him, on its own side of him or nearly: whether there's a way. */
+function comesTo(a: Roaming, h: Seen): boolean {
+  const { by, body } = a.habits, from = Math.atan2(a.x - h.x, a.z - h.z);
+  for (const round of [0, 0.7, -0.7, 1.5, -1.5]) {
+    const way = wayRound(a.x, a.z, h.x + Math.sin(from + round) * by, h.z + Math.cos(from + round) * by, body);
+    if (!way) continue;
+    a.met = true;
+    a.rounds = a.animal.kind === 'dog' || a.animal.kind === 'cat' ? 3 : 1;
+    minds(a, 'come', way, a.habits.trot ? 1 : 0);
+    return true;
+  }
+  return false;
+}
+
+/** Rings run round a hero, a dog's: one way or the other, wide and narrow, and down in a bow at the end of it. */
+function playsRound(a: Roaming, h: Seen): boolean {
+  const from = Math.atan2(a.x - h.x, a.z - h.z), side = rng() < 0.5 ? 1 : -1, way: Spot[] = [], body = a.habits.body;
+  let x = a.x, z = a.z;
+  for (let k = 1; k <= 11; k++) {
+    const turn = from + side * k * 0.68, r = 1.35 + 0.5 * Math.sin(k * 1.3 + from), tx = h.x + Math.sin(turn) * r, tz = h.z + Math.cos(turn) * r;
+    if (!openWay(x, z, tx, tz, body)) break;
+    way.push([tx, tz]);
+    x = tx;
+    z = tz;
+  }
+  if (way.length < 3) return false;
+  minds(a, 'play', way, 2);
   return true;
 }
 
-/** The player nearest it, a partner too: they all scatter hens. */
-const nearestHero = (a: Roaming): Vec3 => G.players.reduce((best, { pos }) => (Math.hypot(pos.x - a.x, pos.z - a.z) < Math.hypot(best.x - a.x, best.z - a.z) ? pos : best), G.player.pos);
+/** how far off the middle of a hero a cat goes by him, its flank on his leg, and how far past him it turns (m) */
+const RUBS_AT = 0.33, PAST = 0.46;
+/** By his legs and round and back by the other side, a cat's. */
+function rubsBy(a: Roaming, h: Seen): boolean {
+  const along = Math.atan2(h.x - a.x, h.z - a.z), sx = Math.sin(along), sz = Math.cos(along), side = rng() < 0.5 ? 1 : -1;
+  // (all the way round where there's room, or by one leg alone)
+  for (const [s, legs] of [[side, 7], [-side, 7], [side, 3], [-side, 3]]) {
+    const at = (on: number, out: number): Spot => [h.x + sx * on + sz * out * s, h.z + sz * on - sx * out * s];
+    const way = [at(-PAST, RUBS_AT), at(0, RUBS_AT), at(PAST, RUBS_AT * 0.8), at(PAST + 0.12, -0.05), at(PAST * 0.8, -RUBS_AT), at(0, -RUBS_AT), at(-PAST - 0.1, -RUBS_AT)].slice(0, legs);
+    let from: Spot = [a.x, a.z];
+    const clear = way.every((to) => { const open = openWay(from[0], from[1], to[0], to[1], 0.06); from = to; return open; });
+    if (clear) { minds(a, 'rub', way); return true; }
+  }
+  return false;
+}
 
-function step(a: Roaming, dt: number, t: number): void {
-  const { habits, pose } = a, hero = nearestHero(a), away = Math.hypot(hero.x - a.x, hero.z - a.z);
-  if (habits.flees && away < habits.flees && !a.fleeing) { a.to = null; nextWalk(a, hero); }
+/** Whether it's off to the river, or back from it: the legs of its way still to go, those before it stepped aside left out. */
+function takesTrip(a: Roaming, out: boolean): boolean {
+  const trip = DRINKS[roaming.indexOf(a)], { body } = a.habits;
+  if (!trip) return false;
+  const all = (out ? [...trip.way] : [...trip.way].reverse()) as Spot[];
+  // (on by the furthest of them there's a straight way to)
+  for (let k = all.length - 1; k >= 0; k--) {
+    if (!openWay(a.x, a.z, all[k][0], all[k][1], body, true)) continue;
+    let clear = true;
+    for (let j = k; clear && j + 1 < all.length; j++) clear = openWay(all[j][0], all[j][1], all[j + 1][0], all[j + 1][1], body, true);
+    if (!clear) return false;
+    minds(a, out ? 'out' : 'home', all.slice(k), a.habits.trot ? 1 : 0);
+    return true;
+  }
+  return false;
+}
+/** how long from one drink to the next (s, from and to) */
+const THIRST = [70, 190] as const;
+const thirst = (): number => THIRST[0] + rng() * (THIRST[1] - THIRST[0]);
+/** Whether it's a way off the ground it keeps to. */
+const strayed = (a: Roaming): boolean => Math.hypot(a.x - a.animal.x, a.z - a.animal.z) > a.animal.range * 1.5 + 1.5;
+
+function thinks(a: Roaming, t: number): void {
+  const { habits, animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
   if (away > GONE) a.met = false;
-  if (habits.comes && !a.met && away < habits.comes && away > BY_HIM + 0.4 && G.player.vel.lengthSq() < 0.05) comeToHim(a, hero, away);
-  if (a.to) {
-    const dx = a.to[0] - a.x, dz = a.to[1] - a.z, left = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - a.facing);
+  if (stepsAside(a)) return;
+  if (habits.flees && h.speed > 0.6 && away < habits.flees && a.bout !== 'aside') { nextWalk(a, h); return; }
+  const his = a.bout === 'come' || a.bout === 'play' || a.bout === 'rub';
+  // (he's walked off: it's had its fun)
+  if (his && (h.speed > 0.6 || away > 4)) { stops(a, 'look', 1.5); a.bout = 'day'; return; }
+  if (a.way.length) {
+    // (and one that's only about its day breaks off for him)
+    if (a.bout === 'day') comes(a, h, away);
+    return;
+  }
+  if (his) { withHim(a, h, t); return; }
+  if (a.bout === 'out') { stops(a, 'drink', 5 + rng() * 4, DRINKS[roaming.indexOf(a)]!.faces); a.bout = 'drink'; return; }
+  if (a.bout === 'day' && comes(a, h, away)) return;
+  if (t < a.until) return;
+  if (a.bout === 'drink' || strayed(a)) {
+    a.thirsts = t + thirst();
+    if (!takesTrip(a, false)) nextWalk(a, null);
+  } else if (t > a.thirsts && kind !== 'rooster') {
+    a.thirsts = t + thirst();
+    takesTrip(a, true);
+  } else nextWalk(a, null);
+  if (!a.way.length) a.until = t + 2;
+}
+function comes(a: Roaming, h: Seen, away: number): boolean {
+  const { comes: within, by } = a.habits;
+  if (a.met || !within || h.still < STANDS_FOR || away > within || away < by + 0.15 || villageClock() < a.asks) return false;
+  a.asks = villageClock() + 1.5;
+  return comesTo(a, h);
+}
+
+/** Up beside a hero and stopped: what its kind does with him next. */
+function withHim(a: Roaming, h: Seen, t: number): void {
+  const { kind } = a.animal, faces = Math.atan2(h.x - a.x, h.z - a.z);
+  if (a.bout !== 'come') {
+    // (its round run: a bow before him from the dog, the cat sat by him)
+    a.bout = 'come';
+    if (kind === 'dog') stops(a, 'stretch', 1.3, faces);
+    else stops(a, 'sit', 3 + rng() * 3, faces);
+    return;
+  }
+  if (a.faces === null) { stops(a, kind === 'dog' || kind === 'cat' ? (a.rounds > 1 ? 'look' : 'sit') : kind === 'goat' ? 'look' : 'feed', kind === 'hen' ? 5 + rng() * 5 : 1.6 + rng() * 1.6, kind === 'hen' ? a.facing : faces); return; }
+  if (t < a.until) return;
+  if (a.rounds-- > 0 && (kind === 'dog' ? playsRound(a, h) : kind === 'cat' && rubsBy(a, h))) return;
+  // (had its fill: down by him a while, and about its day)
+  a.bout = 'day';
+  stops(a, kind === 'dog' || kind === 'cat' ? 'lie' : 'feed', 6 + rng() * 6);
+}
+
+// --- its going: every game's ----------------------------------------------------------------------------------------
+
+/** how near a hero any may come, its body on his legs (m past its body): a cat rubbing by him closer */
+const OFF_LEGS = 0.26, RUBBING = 0.06;
+/** how much quicker than its walk one comes up to a hero */
+const COMING = 1.6;
+/** Never under a hero's feet: put out of them, as quick as it's walked at. */
+function keepsOff(a: Roaming, dt: number): void {
+  for (const h of heroes.values()) {
+    const dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz), room = a.habits.body + (a.bout === 'rub' ? RUBBING : OFF_LEGS);
+    if (d >= room || d < 1e-4) continue;
+    const by = Math.min(room - d, dt * (2.4 + h.speed)), at = { x: a.x + dx / d * by, z: a.z + dz / d * by };
+    resolveWorld(at, a.habits.body);
+    a.x = at.x;
+    a.z = at.z;
+  }
+}
+
+function goes(a: Roaming, dt: number, t: number): void {
+  const { habits, pose } = a, hurries = a.pace === 2;
+  while (a.way.length > 1 && Math.hypot(a.way[0][0] - a.x, a.way[0][1] - a.z) < (hurries ? 0.4 : a.bout === 'rub' ? 0.09 : 0.22)) a.way.shift();
+  if (a.way.length) {
+    const [tx, tz] = a.way[0], dx = tx - a.x, dz = tz - a.z, next = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - a.facing);
+    let left = next;
+    for (let k = 1; k < a.way.length; k++) left += Math.hypot(a.way[k][0] - a.way[k - 1][0], a.way[k][1] - a.way[k - 1][1]);
     // (up on its feet before it goes, turned onto its way before it presses on, and slowing as it gets there)
-    const up = a.fleeing || a.manner.up(pose), most = habits.turn * (a.fleeing ? 2 : 1);
-    a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, turn * 3.2)) : 0, a.fleeing ? 0.1 : TURNS, dt) * dt;
+    const up = hurries || a.manner.up(pose), most = habits.turn * (hurries ? 2.4 : 1);
+    a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, turn * (hurries ? 6 : 3.2))) : 0, hurries ? 0.1 : TURNS, dt) * dt;
     // (with some way to go it trots, and drops back to a walk before it gets there)
-    a.trots = !!habits.trot && left > (a.trots ? 0.9 : 2.4);
-    const pace = a.fleeing ? habits.walk * 3.2 : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk;
-    const wants = up ? pace * Math.max(0, Math.cos(turn)) ** 6 * Math.min(1, 0.1 + left * 1.9) : 0;
-    a.speed = a.pressing.to(wants, a.fleeing ? 0.15 : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
-    const go = Math.min(left, a.speed * dt);
+    a.trots = a.pace === 1 && !!habits.trot && left > (a.trots ? 0.9 : 2.4);
+    const pace = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : 1);
+    const wants = up ? pace * Math.max(0, Math.cos(turn)) ** (hurries ? 2 : 6) * Math.min(1, 0.1 + left * 1.9) : 0;
+    a.speed = a.pressing.to(wants, hurries ? 0.15 : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
+    const go = Math.min(next, a.speed * dt);
     // (never sideways: along the way it faces, nudged onto its line by the turn above)
-    if (left > 1e-4) { a.x += dx / left * go; a.z += dz / left * go; }
-    if (left < 0.03) {
-      a.to = null;
-      a.fleeing = false;
-      a.does = a.met && away < GONE / 2 ? 'sit' : habits.rests[Math.floor(rng() * habits.rests.length)];
-      a.until = t + (a.does === 'stretch' ? 2.6 : habits.stops[0] + rng() * (habits.stops[1] - habits.stops[0]));
+    if (next > 1e-4) { a.x += dx / next * go; a.z += dz / next * go; }
+    if (left < 0.03 || (a.way.length === 1 && hurries && left < 0.1)) {
+      a.way = [];
+      // (its own mind for what it does there, till the game that leads says: near enough, and never stood stiff)
+      if (leading) arrives(a);
     }
   } else {
     a.speed = a.pressing.to(0, 0.1, dt);
-    a.facing += a.turning.to(0, 0.2, dt) * dt;
-    if (t >= a.until) {
-      nextWalk(a, null);
-      if (!a.to) a.until = t + 2;
-    }
+    const off = a.faces === null ? 0 : wrap(a.faces - a.facing), most = habits.turn;
+    a.facing += a.turning.to(Math.abs(off) < 0.12 ? 0 : Math.max(-most, Math.min(most, off * 3)), 0.2, dt) * dt;
   }
-  const still = !a.to;
-  if (a.animal.kind === 'rooster') crows(a, still, away, t);
+  keepsOff(a, dt);
+  const still = !a.way.length;
+  if (a.animal.kind === 'rooster') crows(a, still, nearest(a), t);
   show(a, { speed: still ? 0 : a.speed, turn: a.turning.is }, 0, dt);
+}
+
+/** Got to where it was going: what it does there, on its own day or out of a hero's way. */
+function arrives(a: Roaming): void {
+  const { habits } = a;
+  if (a.bout === 'aside') { a.bout = 'day'; stops(a, 'look', 0.8 + rng()); return; }
+  if (a.bout === 'home') a.bout = 'day';
+  if (a.bout !== 'day') return;
+  const does = habits.rests[Math.floor(rng() * habits.rests.length)];
+  stops(a, does, does === 'stretch' ? 2.6 : habits.stops[0] + rng() * (habits.stops[1] - habits.stops[0]));
 }
 
 /** how long from one crow of a rooster's to his next (s, from and to) */
 const CROWS = [55, 130] as const;
 /** He crows as he stands looking about, once in a while. */
-function crows(a: Roaming, still: boolean, away: number, t: number): void {
-  if (t >= a.crows && still && a.does === 'look' && a.manner.up(a.pose)) {
+function crows(a: Roaming, still: boolean, hero: Seen, t: number): void {
+  const metres = Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z);
+  if (leading && t >= a.crows && still && a.does === 'look' && Math.hypot(hero.x - a.x, hero.z - a.z) > 1 && a.manner.up(a.pose)) {
     a.crows = t + CROWS[0] + rng() * (CROWS[1] - CROWS[0]);
     a.crowed = t;
     a.called = false;
     a.until = Math.max(a.until, t + CLAPS + CROW + 0.4);
-    roosters.wings(away);
+    a.minds++;
+    roosters.wings(metres);
   }
   const into = t - a.crowed;
-  if (into >= CLAPS && !a.called && !a.to) { a.called = true; roosters.crow(away, a.animal.coat ? 1.12 : 1); }
-  Object.assign(a.pose, a.to ? { flap: 0, crow: 0 } : calling(into));
+  if (into >= CLAPS && !a.called && still) { a.called = true; roosters.crow(metres, a.animal.coat ? 1.12 : 1); }
+  Object.assign(a.pose, still ? calling(into) : { flap: 0, crow: 0 });
 }
 
+/** how often what drinks laps a ring from the water (s) */
+const LAPS = 0.62;
 /** `a` set down where it is, `high` off the ground, going so, and held as what it's about has it. */
 function show(a: Roaming, going: { speed: number; turn: number }, high: number, dt: number): void {
-  const { habits, pose } = a, t = G.time, hero = G.player.pos, away = Math.hypot(hero.x - a.x, hero.z - a.z);
-  const still = !a.to, met = !!habits.greets && away < habits.greets, { kind, x: seed } = a.animal, fowl = kind === 'hen' || kind === 'rooster';
+  const { habits, pose } = a, t = villageClock(), hero = nearest(a), away = Math.hypot(hero.x - a.x, hero.z - a.z);
+  const still = !a.way.length, met = !!habits.greets && away < habits.greets, { kind, x: seed } = a.animal, fowl = kind === 'hen' || kind === 'rooster', drinks = still && a.does === 'drink';
   pose.going = going;
-  // (a hen pecks: down and up again and again; what grazes keeps its head down)
-  const pecks = Math.max(0, Math.sin(t * 5.2 + seed)) ** 0.6 * (Math.sin(t * 0.9 + a.animal.z) > -0.3 && (pose.t * 0.21) % 1 > 0.22 ? 1 : 0);
-  const looks = met ? Math.max(-1.1, Math.min(1.1, wrap(Math.atan2(hero.x - a.x, hero.z - a.z) - a.facing))) : still ? glance(t, Math.abs(seed)) : fowl ? 0 : glance(t, Math.abs(seed)) * 0.3;
+  // (a hen pecks: down and up again and again; what grazes keeps its head down; one that drinks laps, a hen tips her head
+  // back to let it down)
+  const pecks = drinks ? Math.max(0, Math.sin(t * 1.9 + seed)) ** 0.5
+    : Math.max(0, Math.sin(t * 5.2 + seed)) ** 0.6 * (Math.sin(t * 0.9 + a.animal.z) > -0.3 && (pose.t * 0.21) % 1 > 0.22 ? 1 : 0);
+  const to = Math.atan2(hero.x - a.x, hero.z - a.z), looks = met && !drinks ? Math.max(-1.1, Math.min(1.1, wrap(to - a.facing))) : still ? glance(t, Math.abs(seed)) : fowl ? 0 : glance(t, Math.abs(seed)) * 0.3;
+  // (by his leg, leant on it: to whichever side of it he is)
+  const rubs = a.bout === 'rub' && !still && away < 0.6 ? -Math.sign(Math.sin(to - a.facing)) * Math.max(0, 1 - Math.abs(Math.cos(to - a.facing)) * 0.8) : 0;
+  const his = a.bout === 'come' || a.bout === 'play';
   a.manner.ease(pose, {
-    does: !still ? null : a.does === 'feed' && met && kind !== 'goat' ? 'look' : a.does, look: looks,
-    wag: kind === 'dog' ? (met ? 13 : 3) : 1.6, pecks: fowl ? pecks : undefined,
+    does: !still ? null : a.does === 'feed' && met && kind !== 'goat' && !fowl ? 'look' : a.does, look: rubs ? 0 : looks,
+    wag: kind === 'dog' ? (his ? 16 : met ? 13 : 3) : 1.6, pecks: fowl ? pecks : drinks ? 0.93 + 0.07 * Math.sin(t * 13) : undefined, rubs,
   }, !a.beast.steps.resting, dt);
   pose.t = t + a.animal.x;
-  a.beast.root.position.set(a.x, high + groundHeight(a.x, a.z), a.z);
-  a.beast.root.rotation.y = a.facing;
+  const { root } = a.beast, sx = Math.sin(a.facing), cz = Math.cos(a.facing), reach = habits.body * 0.9;
+  // (laid to the slope it stands on: on the river's bank its fore feet hung in the air)
+  const slope = Math.atan2(groundHeight(a.x - sx * reach, a.z - cz * reach) - groundHeight(a.x + sx * reach, a.z + cz * reach), reach * 2);
+  root.position.set(a.x, high + groundHeight(a.x, a.z), a.z);
+  root.rotation.set(a.tips.to(Math.max(-0.4, Math.min(0.4, slope)), 0.25, dt), a.facing, 0, 'YXZ');
   a.beast.pose(pose);
+  if (drinks && pose.feed > 0.6 && Math.floor(t / LAPS + seed) !== Math.floor((t - dt) / LAPS + seed)) {
+    const muzzle = habits.body * 1.5 + 0.1;
+    ripple(a.x + sx * muzzle, a.z + cz * muzzle, 0.2);
+  }
 }
+
+// --- the party's: what's told of each, and one heard --------------------------------------------------------------------
+
+/** how far off where it's told a copy may be and walk on from (m): further, it's put there */
+const ASTRAY = 3.5;
+shareLife('a', {
+  count: () => roaming.length,
+  changed(k) { const a = roaming[k], is = a.minds !== a.told; a.told = a.minds; return is; },
+  said(k) {
+    const a = roaming[k], t = villageClock();
+    return [a.x, a.z, wrap(a.facing), BOUTS.indexOf(a.bout), a.pace, RESTS.indexOf(a.does), Math.max(0, a.until - t), a.faces ?? 9, Math.min(99, t - a.crowed), ...a.way.flat()];
+  },
+  hear(k, [x, z, facing, bout, pace, does, left, faces, crowed, ...way]) {
+    const a = roaming[k], t = villageClock(), off = Math.hypot(x - a.x, z - a.z);
+    if (!BOUTS[bout] || !RESTS[does] || !(pace === 0 || pace === 1 || pace === 2) || way.length % 2 || Math.hypot(x, z) > 80) return;
+    a.bout = BOUTS[bout];
+    a.pace = pace;
+    a.does = RESTS[does];
+    a.until = t + left;
+    a.faces = faces > 8 ? null : faces;
+    a.way = Array.from({ length: way.length / 2 }, (_, i): Spot => [way[i * 2], way[i * 2 + 1]]);
+    if (off > ASTRAY) { a.x = x; a.z = z; a.facing = facing; }
+    // (stopped a little short of where the other is: over to it, not slid there)
+    else if (!a.way.length && off > 0.22) { a.way = [[x, z]]; a.faces ??= facing; }
+    if (crowed < 4 && t - a.crowed > 6) { a.crowed = t - crowed; a.called = false; roosters.wings(Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z)); }
+  },
+});
+let leading = true;
 
 let copied = false;
 /** What's drawn coarser from afar queued to be made, once, after the lobby's other builds. */
@@ -172,7 +457,7 @@ export function queueAnimals(): void {
   asked = true;
   void skinsAhead().then((skins) => buildLater('village animals', setDown(skins), () => {
     const [one, other] = roaming.filter(({ animal }) => animal.kind === 'rooster');
-    if (other) scuffle = new Scuffle([one, other], { way: openWay, clear: clearRound, off: nextWalk, show }, mulberry(131));
+    if (other) scuffle = new Scuffle([one, other], { way: openWay, clear: clearRound, off: (a, from) => { if (leading) nextWalk(a, from); }, show }, mulberry(131));
   }));
 }
 
@@ -186,8 +471,8 @@ function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefi
     beast.root.name = `animal ${animal.kind}`;
     scene?.add(beast.root);
     roaming.push({
-      animal, habits: HABITS[animal.kind], beast, ...at, facing: rng() * 6.28, speed: 0, to: null, does: 'look', until: G.time + rng() * 4,
-      fleeing: false, trots: false, met: false, crows: G.time + 12 + rng() * 40, crowed: -99, called: true, manner: new Manner(animal.kind), turning: new Eased(), pressing: new Eased(), pose: { lie: 0, round: rng(), walk: 0, feed: 0, sit: 0, look: 0, wag: 1.6, t: 0 },
+      animal, habits: HABITS[animal.kind], beast, ...at, facing: rng() * 6.28, speed: 0, way: [], pace: 0, faces: null, does: 'look', until: villageClock() + rng() * 4, bout: 'day',
+      trots: false, met: false, rounds: 0, asks: 0, thirsts: villageClock() + 15 + rng() * 90, minds: 0, told: -1, tips: new Eased(), crows: villageClock() + 12 + rng() * 40, crowed: -99, called: true, manner: new Manner(animal.kind), turning: new Eased(), pressing: new Eased(), pose: { lie: 0, round: rng(), walk: 0, feed: 0, sit: 0, look: 0, wag: 1.6, t: 0 },
     });
     yield;
   }
@@ -217,7 +502,7 @@ let heldHome = false;
 export function holdAnimalsHome(on: boolean): void {
   heldHome = on;
   for (const a of roaming) {
-    a.to = null;
+    minds(a, 'day', []);
     if (!on) continue;
     Object.assign(a, { x: a.animal.x, z: a.animal.z, facing: 0, speed: 0, does: 'look' });
     show(a, { speed: 0, turn: 0 }, 0, 1);
@@ -231,9 +516,16 @@ export function updateAnimals(dt: number): void {
   // (each of them, however far: one never told stayed at its whole sculpt across the village)
   for (const { beast, x, z } of roaming) beast.seenFrom(Math.hypot(G.camera.position.x - x, G.camera.position.y, G.camera.position.z - z));
   if (heldHome) return;
-  const near = roaming.filter((a) => Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z) < SEEN);
-  if (scuffle && near.includes(scuffle.pair[0]) && near.includes(scuffle.pair[1])) scuffle.step(dt, near.filter(({ animal }) => animal.kind !== 'rooster'));
-  for (const a of near) if (!scuffle?.holds(a)) step(a, dt, G.time);
+  leading = leadsVillage();
+  lookAtHeroes(dt);
+  const t = villageClock(), near = roaming.filter((a) => { const h = nearest(a); return Math.hypot(h.x - a.x, h.z - a.z) < SEEN; });
+  if (scuffle && near.includes(scuffle.pair[0]) && near.includes(scuffle.pair[1])) scuffle.step(dt, near.filter(({ animal }) => animal.kind !== 'rooster'), leading);
+  for (const a of near) {
+    if (scuffle?.holds(a)) continue;
+    if (leading && !scuffle?.meets(a)) thinks(a, t);
+    goes(a, dt, t);
+  }
+  tellVillage(dt);
 }
 
 /** Each animal as it goes now (a harness's: `lab villagelife`). */

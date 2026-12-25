@@ -1,8 +1,9 @@
 // When and where the yard's two roosters have it out (world/beasts/scuffle.ts is how it goes): once in a while, on open
 // ground of theirs, while no hero's near. The hens clear off; a hero coming up breaks it up; one gives way in the end,
-// neither hurt, and both go back about their day. It's each game's own, as all the animals are, and any player it
-// shows near by breaks it up there.
+// neither hurt, and both go back about their day. A party sees one scuffle: the game that leads the village's life
+// (net/villageLink.ts) calls it, says who wins and when it's over, and any of the party's heroes breaks it up.
 import { G } from '../state';
+import { heroesOutdoors, shareLife, villageClock } from '../net/villageLink';
 import { ramp } from '../world/beasts/pelt';
 import { Eased } from '../world/beasts/manner';
 import { CROWS, GIVES_WAY, LASTS, STANDS, stanceAt } from '../world/beasts/scuffle';
@@ -26,6 +27,7 @@ const TAKES = 1.05, HERO = 2.1, HENS = 1.25;
 const MEETS_IN = 16;
 
 type Stage = 'apart' | 'meet' | 'square' | 'fight';
+const STAGES: readonly Stage[] = ['apart', 'meet', 'square', 'fight'];
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Scuffle {
@@ -44,6 +46,30 @@ export class Scuffle {
 
   constructor(readonly pair: readonly [Roaming, Roaming], private readonly ground: Ground, private readonly rng: () => number) {
     this.due = FIRST[0] + rng() * (FIRST[1] - FIRST[0]);
+    let told: Stage = 'apart';
+    shareLife('s', {
+      count: () => 1,
+      changed: () => { const is = told !== this.stage; told = this.stage; return is; },
+      said: () => [STAGES.indexOf(this.stage), this.t, this.at.x, this.at.z, this.wins, this.axis, this.apart, ...this.turned],
+      hear: (_k, said) => this.hears(said),
+    });
+  }
+
+  /** Where it has got to, as the game that leads says. */
+  private hears([stage, t, x, z, wins, axis, apart, one, other]: readonly number[]): void {
+    const now = STAGES[stage];
+    if (!now || other === undefined) return;
+    if (now === 'apart') { if (this.stage !== 'apart') this.over(); return; }
+    if (now === this.stage && now !== 'fight') return;
+    this.stage = now;
+    this.t = t;
+    this.at.x = x;
+    this.at.z = z;
+    this.wins = wins ? 1 : 0;
+    this.axis = axis;
+    this.apart = Math.min(1, Math.max(0.1, apart));
+    this.turned[0] = one;
+    this.turned[1] = other;
   }
 
   /** Whether `a` is held by it now, not walked about. */
@@ -52,17 +78,25 @@ export class Scuffle {
     return k >= 0 && (this.stage === 'square' || (this.stage === 'fight' && (k === this.wins || this.t < GIVES_WAY)));
   }
 
+  /** Whether `a` is on its way to it: about nothing else. */
+  meets(a: Roaming): boolean { return this.stage === 'meet' && this.pair.includes(a); }
+
   /** One begun as soon as they can come to it (a harness's). */
   soon(): void { this.due = 0; }
 
-  /** Its frame; `others` are the rest of the animals. */
-  step(dt: number, others: readonly Roaming[]): void {
+  /** Its frame; `others` are the rest of the animals, `leads` whether this game says how it goes on. */
+  step(dt: number, others: readonly Roaming[], leads = true): void {
     this.t += dt;
+    if (!leads) {
+      if (this.stage === 'square') this.squares(dt, false);
+      else if (this.stage === 'fight') this.fights(dt);
+      return;
+    }
     if (this.stage === 'apart') { if (this.t >= this.due) this.meet(); return; }
-    const hero = G.players.find(({ pos }) => Math.hypot(pos.x - this.at.x, pos.z - this.at.z) < HERO);
+    const hero = heroesOutdoors().find(({ pos }) => Math.hypot(pos.x - this.at.x, pos.z - this.at.z) < HERO);
     const lands = this.stage === 'fight' && this.t < GIVES_WAY && this.pair.some((_, k) => stanceAt(this.t, k as 0 | 1, this.wins).high > 0);
     if (hero && !lands) { this.ends(hero.pos); return; }
-    for (const a of others) if (!a.fleeing && Math.hypot(a.x - this.at.x, a.z - this.at.z) < HENS) this.ground.off(a, this.at);
+    for (const a of others) if (a.bout !== 'aside' && Math.hypot(a.x - this.at.x, a.z - this.at.z) < HENS) this.ground.off(a, this.at);
     if (this.stage === 'meet') this.meeting();
     else if (this.stage === 'square') this.squares(dt);
     else this.fights(dt);
@@ -76,14 +110,15 @@ export class Scuffle {
     this.t = 0;
     // (nowhere just now: asked again a little later)
     this.due = 4;
-    if (a.fleeing || b.fleeing) return;
+    if (a.bout !== 'day' || b.bout !== 'day') return;
     for (let k = 0; k < 24; k++) {
       const mx = x + (this.rng() * 2 - 1) * range * 0.7, mz = z + (this.rng() * 2 - 1) * range * 0.7;
-      if (!this.ground.clear(mx, mz, TAKES) || G.players.some(({ pos }) => Math.hypot(pos.x - mx, pos.z - mz) < HERO + 1.5)) continue;
+      if (!this.ground.clear(mx, mz, TAKES) || heroesOutdoors().some(({ pos }) => Math.hypot(pos.x - mx, pos.z - mz) < HERO + 1.5)) continue;
       const turn = Math.atan2(a.x - b.x, a.z - b.z), sx = Math.sin(turn) * STANDS, sz = Math.cos(turn) * STANDS;
       if (!this.ground.way(a.x, a.z, mx + sx, mz + sz, a.habits.body) || !this.ground.way(b.x, b.z, mx - sx, mz - sz, b.habits.body)) continue;
-      a.to = [mx + sx, mz + sz];
-      b.to = [mx - sx, mz - sz];
+      a.way = [[mx + sx, mz + sz]];
+      b.way = [[mx - sx, mz - sz]];
+      for (const one of this.pair) { one.pace = 0; one.faces = null; one.minds++; }
       this.at.x = mx;
       this.at.z = mz;
       this.to('meet');
@@ -93,14 +128,14 @@ export class Scuffle {
 
   private meeting(): void {
     const [a, b] = this.pair;
-    if (a.fleeing || b.fleeing || this.t > MEETS_IN) { this.over(); return; }
+    if (a.bout !== 'day' || b.bout !== 'day' || this.t > MEETS_IN) { this.over(); return; }
     // (the first there waits for the other)
-    for (const one of this.pair) if (!one.to) { one.does = 'look'; one.until = G.time + 1; one.crows = Infinity; }
-    if (!a.to && !b.to) this.to('square');
+    for (const one of this.pair) if (!one.way.length) { one.does = 'look'; one.until = villageClock() + 1; one.crows = Infinity; }
+    if (!a.way.length && !b.way.length) this.to('square');
   }
 
   /** Each turned to face the other. */
-  private squares(dt: number): void {
+  private squares(dt: number, leads = true): void {
     const [a, b] = this.pair;
     let faced = true;
     for (const [one, other] of [[a, b], [b, a]]) {
@@ -109,7 +144,7 @@ export class Scuffle {
       if (Math.abs(left) > 0.12) faced = false;
       this.ground.show(one, { speed: one.pressing.to(0, 0.1, dt), turn }, 0, dt);
     }
-    if (!faced && this.t < 3) return;
+    if ((!faced && this.t < 3) || !leads) return;
     this.wins = this.rng() < 0.5 ? 0 : 1;
     this.axis = Math.atan2(a.x - b.x, a.z - b.z);
     this.apart = Math.hypot(a.x - b.x, a.z - b.z) / 2;
@@ -150,12 +185,13 @@ export class Scuffle {
   /** `a` back about his day. */
   private lets(a: Roaming): void {
     Object.assign(a.pose, { ruff: 0, low: 0, air: 0, kick: 0, flap: 0, crow: 0, beat: undefined });
-    a.to = null;
+    a.way = [];
     a.does = 'look';
-    a.until = G.time + 2;
+    a.until = villageClock() + 2;
+    a.minds++;
     a.pressing = new Eased();
     a.turning = new Eased();
-    a.crows = G.time + 40 + this.rng() * 60;
+    a.crows = villageClock() + 40 + this.rng() * 60;
   }
 
   private over(): void {

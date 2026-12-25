@@ -14,13 +14,13 @@ import { Quadruped, type Skin } from './beasts/quadruped';
 
 /** What a beast is doing this frame: how far through a walk's round it is (0..1) and how much of a walk (0..1), how far
  *  its head is down to feed, its body back to sit and it down to lie (0..1), where its head turns to (rad), how fast its
- *  tail goes, and how far it is into washing, stretching and (a hen) scratching about. `going`, its feet are set down on the
+ *  tail goes, and how far it is into washing, stretching and (a hen) scratching about, and how it leans on a leg it rubs by (`rubs`: 1 to its right, -1 to its left). `going`, its feet are set down on the
  *  ground it goes over (beasts/footfalls.ts), and `round` isn't read; without it, it's held still at `round`. A
  *  rooster's: his hackles raised (`ruff`), his neck stretched low at another, off the ground, his feet thrown at him, how
  *  hard his wings beat, and his crow (0..1 each; how high he is, his root's). */
 export interface Pose {
   lie: number; round: number; walk: number; feed: number; sit: number; look: number; wag: number; t: number;
-  wash?: number; stretch?: number; dig?: number; going?: Going;
+  wash?: number; stretch?: number; dig?: number; rubs?: number; going?: Going;
   ruff?: number; low?: number; air?: number; kick?: number; flap?: number; crow?: number; beat?: number;
 }
 
