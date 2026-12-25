@@ -33,7 +33,7 @@ function ground(x: number, y: number, z: number): number {
 
 /** The mound as one skin: bare earth at its mouth, grass and moss over its back, black in its passage. */
 function mound(): Geometry {
-  const net = surfaceNets(ground, new Box3(new Vec3(-1.05, -0.06, -0.95), new Vec3(1.05, 0.75, 1.7)), 0.034), n = net.positions.length / 3;
+  const net = surfaceNets(ground, new Box3(new Vec3(-1.05, -0.06, -0.95), new Vec3(1.05, 0.75, 1.7)), 0.046), n = net.positions.length / 3;
   const g = new Geometry(), colours = new Float32Array(n * 3), uv = new Float32Array(n * 2), tone = new Color(), moss = new Color(0x4b5a2a), dug = new Color(0x6b4a30), dry = new Color(0x8a6646);
   for (let k = 0; k < n; k++) {
     const x = net.positions[k * 3], y = net.positions[k * 3 + 1], z = net.positions[k * 3 + 2], up = net.normals[k * 3 + 1];
