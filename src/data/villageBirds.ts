@@ -14,12 +14,12 @@ const limb = (x: number, z: number, high: number, way: number, long = 1.25): Bir
 export interface Flock { kind: Exclude<BirdKind, 'swallow'>; n: number; feeds: BirdPlace; also: BirdPlace; perches: readonly BirdPlace[] }
 
 export const FLOCKS: readonly Flock[] = [
-  { kind: 'dove', n: 3, feeds: { x: -5, z: 6 }, also: { x: 7, z: 6 }, perches: [ridge(-18.15, -3.1, 1.79), ridge(-18, -7.61, 1.79), ridge(20.55, 2.62, 4.61)] },
-  { kind: 'robin', n: 1, feeds: { x: -12, z: 2 }, also: { x: -11, z: -16 }, perches: [limb(-12.1, 11.9, 2.6, 3.14), limb(-11.7, -8.9, 2.9, 0.6)] },
+  { kind: 'dove', n: 3, feeds: { x: -3.5, z: 4 }, also: { x: 4.5, z: 4 }, perches: [ridge(-18.15, -3.1, 1.79), ridge(-18, -7.61, 1.79), ridge(20.55, 2.62, 4.61)] },
+  { kind: 'robin', n: 1, feeds: { x: -12, z: 2.5 }, also: { x: -11, z: -16 }, perches: [limb(-12.1, 11.9, 2.6, 3.14), limb(-11.7, -8.9, 2.9, 0.6)] },
   { kind: 'robin', n: 1, feeds: { x: 18, z: 18 }, also: { x: 13, z: 21 }, perches: [limb(21.7, 23.3, 2.9, 3.85), limb(11.7, 29.1, 2.9, 2.75)] },
   { kind: 'finch', n: 3, feeds: { x: -45, z: -19 }, also: { x: -28, z: 7 }, perches: [limb(-29.8, -10.6, 2.7, 0.2, 1.35), limb(-53.1, -20.6, 2.9, 1.37, 1.4), ridge(-50.15, -11.6, 2.77)] },
-  { kind: 'blackbird', n: 1, feeds: { x: -12, z: 17 }, also: { x: -21, z: 7 }, perches: [ridge(-13.11, 23.4, 4.18), limb(-17.6, 14.7, 2.8, 1.4)] },
-  { kind: 'blackbird', n: 1, feeds: { x: 22, z: -10 }, also: { x: 18, z: -7 }, perches: [limb(16.6, -14.6, 2.7, 0.88), ridge(19.08, -21.95, 1.22)] },
+  { kind: 'blackbird', n: 1, feeds: { x: -12, z: 17 }, also: { x: -21, z: 7.5 }, perches: [ridge(-13.11, 23.4, 4.18), limb(-17.6, 14.7, 2.8, 1.4)] },
+  { kind: 'blackbird', n: 1, feeds: { x: 22, z: -9.5 }, also: { x: 18.5, z: -6.5 }, perches: [limb(16.6, -14.6, 2.7, 0.88), ridge(19.08, -21.95, 1.22)] },
   { kind: 'magpie', n: 2, feeds: { x: -42, z: -31 }, also: { x: 8, z: -21 }, perches: [limb(-40.2, -36.2, 3.1, -0.35, 1.5), ridge(-27.68, -28.16, 1.87), ridge(18.07, -22.32, 1.22)] },
 ];
 /** how many swallows hawk over the roofs, never coming down */
