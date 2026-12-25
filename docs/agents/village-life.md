@@ -180,7 +180,7 @@ yard's back corner, the fence there buried 0.86 m deep and a shot at the corner 
 - **It runs, and it answers who wades** (`world/river/water.ts`): each foot sets off a ring where it comes down, a hero leaves
   a wake drawn off downstream, with splashes and a sound of their own (`core/sounds/wade.ts`).
 - **What grows in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, on the GPU.
-- **The fish** (`world/river/fish.ts`, `engine/looks/fish.ts`): trout, perch, dace and more, each with its own body and coat.
+- **The fish** (`world/river/fish.ts`, `engine/looks/fish.ts`): trout, perch, dace and more, each with its own body and coat. What a shader places (fish, birds) has `frustumCulled` off, or the culls behind houses drop it.
   Where each holds goes by the party's clock and what it shies from is any hero in the water near it, worked out by each game,
   so nothing is sent. Their tails beat by a phase that's added up: a clock times a rate that changed jumped, which was the jitter.
 - **It comes in and goes out by a water gate** (`world/places/waterGates.ts`, `WATER_GATES`): a wall with an arch and an iron
