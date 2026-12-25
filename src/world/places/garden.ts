@@ -112,14 +112,15 @@ const CROPS: Record<Crop, Plant> = {
 /** the ridges each crop's soil is earthed up in, its rows' */
 const ROWS: Record<Crop, number> = { beans: 3, cabbages: 3, pumpkins: 4, roots: 4 };
 
-/** A raised bed: boards pegged at its corners, dark soil, its crop, and a slate with its name's stripe. */
+/** A raised bed: boards pegged at its corners, dark soil, its crop, and a slate with its name's stripe. (Its posts stand
+ *  a finger proud of its boards, and its earth under the furrows: in one plane with them they flickered.) */
 function bed(b: Blocks, H: HouseMats, one: Bed, seed: number): void {
   const { long, deep } = one, high = 0.26;
-  b.trim(long - 0.08, high - 0.06, deep - 0.08, 0, 0, 0, H.dressed, SOIL);
+  b.trim(long - 0.08, high - 0.085, deep - 0.08, 0, 0, 0, H.dressed, SOIL);
   for (const s of [-1, 1]) {
     b.box(long, high, 0.06, 0, 0, s * (deep / 2 - 0.03), H.dressed, BOARD);
     b.box(0.06, high, deep - 0.12, s * (long / 2 - 0.03), 0, 0, H.dressed, OAK);
-    for (const e of [-1, 1]) b.box(0.09, high + 0.07, 0.09, s * (long / 2 - 0.045), 0, e * (deep / 2 - 0.045), H.dressed, DARK);
+    for (const e of [-1, 1]) b.box(0.09, high + 0.07, 0.09, s * (long / 2 - 0.032), 0, e * (deep / 2 - 0.032), H.dressed, DARK);
   }
   const rng = mulberry(seed);
   furrows(b, H, long - 0.12, deep - 0.12, high - 0.06, ROWS[one.crop], SOIL, rng);
