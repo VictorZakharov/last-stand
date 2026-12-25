@@ -64,6 +64,8 @@ import {
   type PlacedCoin,
 } from './hoardPieces';
 import { growTree, type TreeKind, thinnedLeaves } from './ezTrees';
+import { growLimb, trunkMiddle, type LimbGrown, type PerchLimb } from './perchLimbs';
+import { FLOCKS } from '../data/villageBirds';
 import { TREE_KINDS } from './forest';
 import { simpleTree } from './simpleTrees';
 import { leafClusterTexture } from './foliage';
@@ -262,6 +264,8 @@ export interface Village extends Biome {
   setHallChest(open: boolean, near: boolean): void;
   /** its trees as they stand (the map draws them) */
   trees: readonly { x: number; z: number; height: number }[];
+  /** the bare limbs its birds perch on, as grown (world/perchLimbs.ts) */
+  limbs: ReadonlyMap<PerchLimb, LimbGrown>;
   /** what stops his sight from above (core/sight.ts), the walls and the hall, which may be shut to him */
   sight: { walls: SightWall[]; hall: Vec4; roofs: SightRoof[]; doors: SightDoor[] };
   /** the signposts' arms as built (world/signposts.ts; tools/lab `houses` reads them) */
@@ -932,7 +936,8 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     yield;
   }
   const leavesFrom = scene.children.length;
-  const leaves = yield* buildTreesSteps(scene, wall, obstacles, trees);
+  const limbs = new Map<PerchLimb, LimbGrown>();
+  const leaves = yield* buildTreesSteps(scene, wall, obstacles, trees, limbs);
   markStill(scene, leavesFrom);
   const eveningLeaves = new Color(0x9192ab), dayLeaves = new Color(0xfff9eb);
   yield;
@@ -1031,6 +1036,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     relief: levels.relief,
     exits,
     trees,
+    limbs,
     lanterns,
     lampPosts,
     signArms,
@@ -3573,7 +3579,8 @@ function treeSpots(rng: () => number): TreeSpot[] {
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an
  *  obstacle round its trunk's foot, and every trunk is met by what flies. Yielded per kind so growing procedural trees
  *  and thinning leaves never stalls boot's "Raising the walls". */
-function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots: readonly TreeSpot[]): Generator<void, LitMaterial, undefined> {
+function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots: readonly TreeSpot[], limbs: Map<PerchLimb, LimbGrown>): Generator<void, LitMaterial, undefined> {
+  const perches = FLOCKS.flatMap((flock) => flock.perches.flatMap(({ limb }) => limb ?? []));
   const kinds: TreeKind[] = [];
   for (const k of VILLAGE_KINDS) {
     kinds.push(growTree(TREE_KINDS[k]));
@@ -3616,6 +3623,20 @@ function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots:
     barks.name = `village trees' bark: ${TREE_KINDS[VILLAGE_KINDS[k]].preset}`;
     // (its trees stand still: drawn as clusters where the engine can, engine/clustered.ts)
     drawAsClusters(barks);
+    // (the birds' limbs, on the trees of this kind that have one)
+    const own = perches.flatMap((limb) => {
+      const s = mine.find((tree) => Math.hypot(tree.x - limb.x, tree.z - limb.z) < 0.3);
+      if (!s) return [];
+      const y = landHeight(s.x, s.z), grown = growLimb(limb, trunkMiddle(kind, { x: s.x, y: y - 0.25, z: s.z, tall: s.height, turn: s.turn }, y + limb.high));
+      limbs.set(limb, grown);
+      return grown.geometry;
+    });
+    if (own.length) {
+      const bare = new Mesh(mergeGeometries(own), barkMat);
+      bare.castShadow = bare.receiveShadow = true;
+      bare.name = `the birds' limbs: ${TREE_KINDS[VILLAGE_KINDS[k]].preset}`;
+      scene.add(bare);
+    }
     const drawnBark = cullInCells(barks, eachInstance), drawnCrowns: Mesh[][] = [];
     scene.add(...asTree(...drawnBark));
     for (const { mesh, name } of crowns) {
