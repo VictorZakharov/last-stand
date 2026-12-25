@@ -30,7 +30,7 @@ const bow = (u: number): number => Math.sqrt(Math.max(0, Math.sin(Math.PI * Math
 const sheet = (w: number, foot: number, drop: number, thick: number): Panel => ({
   at: (u, v) => [(u - 0.5) * (w + (foot - w) * v), v * drop],
   half: (u, v) => thick / 2 * (Math.min(v * drop, (1 - v) * drop, Math.min(u, 1 - u) * w) < 0.032 ? 1.7 : 1),
-  across: Math.ceil(Math.max(w, foot) / 0.04), down: Math.ceil(drop / 0.045),
+  across: Math.ceil(Math.max(w, foot) / 0.048), down: Math.ceil(drop / 0.065),
 });
 /** A garment's length, two cloths with room between: from `w` wide to `foot`, from `from` down to `drop`, `room` deep. */
 const length = (w: number, foot: number, from: number, drop: number, room: number, x = 0): Panel => ({
