@@ -8,7 +8,9 @@ export default {
     + 'midnight, the crypt and '
     + 'the Thornwood with foes round the hero at its reach), the whole screen at two of them, each checked drawn and '
     + 'inside the window; `--ab` holds each picture to main\'s (`--only crypt` the stands so named); `--shot` the '
-    + 'Homestead\'s picture as he walks in, within 3 frames and never from a draw left out',
+    + 'Homestead\'s picture as he walks in, within 3 frames and never from a draw left out; `--redraws` the '
+    + 'canvas calls of a prop breaking and of the zoom\'s steps, and the props\' kept pictures and the patch where one '
+    + 'broke held to the same painted afresh',
   help: 'the minimap pictured close up in the village and each battleground; --ab beside main\'s',
   options: {
     only: { kind: 'text', usage: 'name', help: 'the stands whose name holds this alone' },
@@ -18,6 +20,11 @@ export default {
       help: 'the Homestead\'s picture as he walks in, and again with its pipelines held as a busy GPU would; '
         + '--canary plays both as they were',
     },
+    redraws: {
+      kind: 'switch',
+      help: 'the canvas calls of a frame as a prop breaks and as the zoom steps, and the props\' kept pictures; '
+        + '--canary draws everything afresh, keeps half of each picture and paints half of the patch',
+    },
     ...COMMON_OPTIONS,
   },
   async each(side, options) {
@@ -25,6 +32,7 @@ export default {
       only: options.only ?? '',
       canary: Boolean(options.canary),
       shot: Boolean(options.shot),
+      redraws: Boolean(options.redraws),
     });
   },
   finish(results, options, session) {

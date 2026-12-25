@@ -26,12 +26,13 @@ import {
 import { canvasOf, readCtx2d } from '../core/textures';
 import { villageTrees } from '../world/villageTreesSeen';
 import { crown, PROP_LOOK } from './minimapProps';
-import { atMostPixels, GATE_MOUTH, gateMark, sharpPixels, sharpWanted, stepped } from './minimapArena';
+import { atMostPixels, GATE_MOUTH, gateMark, MOST_PX, sharpPixels, sharpWanted, stepped } from './minimapArena';
 import { DETAIL_FROM, fountainDetail, mottleGround, paveInStones, roofCourses } from './villageMinimapDetail';
 import { drawHallColumnsByNight, drawHallInside } from './villageMinimapHall';
 import { dimForNight, lightTheNight, minimapNight } from './villageMinimapNight';
 import { drawStreetLamps, lampsKey } from './villageMinimapLamps';
 import { drawRuins } from './villageMinimapRuins';
+import { looseStamp, MINIMAP_STAMPS } from './minimapStamps';
 import { mulberry } from '../util';
 import { G } from '../state';
 import { CLASS_IDS } from '../data/classes';
@@ -77,6 +78,16 @@ const HOUSE_MARK = 9;
 const FOOTPATH_WIDTH = 1.2;
 /** the fountain's rim round its water (px of the minimap's 200) */
 const RIM_WIDTH = 1.2;
+/** the pixels a metre each tree's picture is kept at, the least that's enough laid scaled: past the last the minimap
+ *  itself shows fewer (10 a metre at 24 m across) */
+const TREE_STAMPS = [8, 16];
+/** how far a crown reaches past its radius (its share), and its soft shadow and outline past that (px) */
+const TREE_REACH = 1.12;
+const TREE_SPILL = 7;
+/** how many times larger than wanted a kept plan is still laid: past it, it would shimmer as the minimap turns */
+const PLAN_LARGER = 2;
+/** the pixels across the plan without its detail is kept at */
+const PLAN_SMALL = 512;
 /** the close-up: how many views across it is, the share of a view its middle steps by, and the most pixels across
  *  it's drawn at (16 MB on the CPU while zoomed in) */
 const CLOSE = { views: 3, step: 0.5, most: 2048 };
@@ -108,8 +119,11 @@ const reach = Math.max(
 );
 
 /** the village as drawn by day and by night, each with what it was drawn for (its trees: the plan may be drawn
- *  before the village is built) */
-const plans = { day: { canvas: null, key: '' } as Kept, night: { canvas: null, key: '' } as Kept };
+ *  before the village is built): with its detail, and small, without */
+const plans = {
+  detailed: { day: { canvas: null, key: '' } as Kept, night: { canvas: null, key: '' } as Kept },
+  small: { day: { canvas: null, key: '' } as Kept, night: { canvas: null, key: '' } as Kept },
+};
 /** the close-up drawn round the hero by day and by night */
 const closes = { day: { canvas: null, key: '' } as Kept, night: { canvas: null, key: '' } as Kept };
 /** the layer the paving's drawn on, kept for its size */
@@ -556,20 +570,48 @@ function drawPortal(c: CanvasRenderingContext2D, s: number, zoom: number, id: (t
 }
 
 /** The trees' crowns as the minimap's props draw them (minimapProps.ts): the wood's darker than the groves'. Each
- *  tree's own seed, so a close-up drawing some of them draws each as the whole plan does. */
+ *  tree's own seed, so a close-up drawing some of them draws each as the whole plan does. On the minimap each is laid
+ *  from the picture kept of it. */
 function drawTrees(c: CanvasRenderingContext2D, { s, near, formedWood }: Drawing): void {
-  // (a hex colour: the crown takes its tones from it)
-  const wood = PROP_LOOK.woodLeaf;
+  const { a, b } = c.getTransform();
+  const density = Math.hypot(a, b) * s;
+  const stamped = TREE_STAMPS.find((each) => each >= density) ?? TREE_STAMPS[TREE_STAMPS.length - 1];
   for (const [index, tree] of villageTrees.entries()) {
     if (near && Math.hypot(tree.x - near.x, tree.z - near.z) > near.r + tree.crown) continue;
-    const rng = mulberry(6113 + index * 7919);
-    c.save();
-    c.translate(tree.x * s, tree.z * s);
-    c.scale(s, s);
-    const inside = fenceHolds(tree.x, tree.z);
-    crown(c, tree.crown, 1 / s, rng, inside ? PROP_LOOK.leaf : wood, !inside && !formedWood);
-    c.restore();
+    if (formedWood || MINIMAP_STAMPS.off) {
+      c.save();
+      c.translate(tree.x * s, tree.z * s);
+      c.scale(s, s);
+      paintTree(c, index, s, !!formedWood);
+      c.restore();
+      continue;
+    }
+    const half = tree.crown * TREE_REACH + TREE_SPILL / stamped;
+    const picture = treeStamp(index, s, stamped);
+    c.drawImage(picture, (tree.x - half) * s, (tree.z - half) * s, half * 2 * s, half * 2 * s);
   }
+}
+
+/** The crown of the village's tree `index` round the origin, in metres, its lines for `s` px a metre. */
+function paintTree(c: CanvasRenderingContext2D, index: number, s: number, formedWood: boolean): void {
+  const tree = villageTrees[index];
+  const inside = fenceHolds(tree.x, tree.z);
+  // (a hex colour: the crown takes its tones from it)
+  crown(c, tree.crown, 1 / s, mulberry(6113 + index * 7919), inside ? PROP_LOOK.leaf : PROP_LOOK.woodLeaf,
+    !inside && !formedWood);
+}
+
+/** The picture kept of tree `index`'s crown at `density` px a metre. */
+function treeStamp(index: number, s: number, density: number): HTMLCanvasElement {
+  const tree = villageTrees[index];
+  return looseStamp(tree, density, tree.crown * TREE_REACH + TREE_SPILL / density,
+    (own) => paintTree(own, index, s, false));
+}
+
+/** Paints every tree's pictures for a minimap `width` px across, before the first zoom needs them. */
+function readyTreeStamps(width: number): void {
+  const s = villageMinimapScale(width);
+  for (const density of TREE_STAMPS) villageTrees.forEach((_tree, index) => treeStamp(index, s, density));
 }
 
 /** Whether (x, z) lies inside the palisade (an even-odd count across its outline). */
@@ -663,6 +705,37 @@ function drawClose(c: CanvasRenderingContext2D, width: number, s: number, zoom: 
   laidByHour(c, night, drawnAs(closes.day, false), drawnAs(closes.night, true), at, (z - side / 2) * s, side * s);
 }
 
+/** Whether the whole village's plan is drawn with its detail at `px` across, `width` units wide. */
+const planDetailed = (width: number, px: number): boolean => (px * villageMinimapScale(width)) / width >= DETAIL_FROM;
+
+/** The whole village's plan by night (`dark`) or by day for a minimap `width` units wide wanting it `px` across: the
+ *  one kept as detailed where it's of this village and up to twice as large, else drawn at `px`. */
+function planFor(width: number, px: number, dark: boolean): HTMLCanvasElement {
+  const detail = planDetailed(width, px);
+  const kept = plans[detail ? 'detailed' : 'small'][dark ? 'night' : 'day'];
+  const { canvas } = kept;
+  const place = `${villageTrees.length}|${lampsKey()}|${width}|`;
+  if (canvas && kept.key.startsWith(place) && canvas.width >= px && canvas.width <= px * PLAN_LARGER
+    && !MINIMAP_STAMPS.off) return canvas;
+  return keptAs(kept, `${place}${px}`, px, (own) => {
+    own.scale(px / width, px / width);
+    own.translate(width / 2, width / 2);
+    const s = villageMinimapScale(width);
+    drawVillage(own, { s, detail, near: null, night: dark });
+  });
+}
+
+/** Draws the whole village's plans at their largest for the hour it is, under the loading bar: every step of the zoom
+ *  that shows the plan then lays this one, where each drew the village again (a frame of up to 137 ms). */
+export function readyVillagePlan(width: number): void {
+  readyTreeStamps(width);
+  const night = minimapNight();
+  for (const px of [PLAN_SMALL, MOST_PX]) {
+    if (night < 1) planFor(width, px, false);
+    if (night > 0) planFor(width, px, true);
+  }
+}
+
 /** Where a close-up is drawn round (m). */
 interface Middle { x: number; z: number }
 
@@ -676,14 +749,8 @@ export function drawVillageOnMinimap(c: CanvasRenderingContext2D, width: number,
     drawClose(c, width, s, zoom, middle, wanted, night);
   } else {
     const px = sharpPixels(c, width);
-    const key = `${villageTrees.length}|${lampsKey()}|${px}`;
-    const drawnAs = (kept: Kept, dark: boolean) => (): HTMLCanvasElement =>
-      keptAs(kept, dark ? `${key}|night` : key, px, (own) => {
-        own.scale(px / width, px / width);
-        own.translate(width / 2, width / 2);
-        drawVillage(own, { s, detail: (px * s) / width >= DETAIL_FROM, near: null, night: dark });
-      });
-    laidByHour(c, night, drawnAs(plans.day, false), drawnAs(plans.night, true), -width / 2, -width / 2, width);
+    laidByHour(c, night, () => planFor(width, px, false), () => planFor(width, px, true),
+      -width / 2, -width / 2, width);
   }
   drawDots(c, s, zoom);
   drawHouses(c, s, zoom);

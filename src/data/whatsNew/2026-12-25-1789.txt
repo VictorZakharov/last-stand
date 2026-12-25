@@ -1,0 +1,1 @@
+Zooming the minimap and breaking props in a fight no longer stutter
