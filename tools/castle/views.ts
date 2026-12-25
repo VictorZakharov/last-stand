@@ -48,6 +48,7 @@ export const VIEWS: Record<string, View> = {
   over: { from: [16, 26, 38], to: [0, 0, -3], fov: 45 },
   postern: { from: [12.6, 2.7, 7.6], to: [WARD.half, 1.5, POSTERN.z], fov: 52 },
   roses: near(byFountain(5.9, 0), [-3.6, 1.8, 1.6], 1.5, 55),
+  butterflies: near(byFountain(5.6, 5.8), [-2.3, 1.0, -2.1], 0.75, 52),
   rotunda: near(byFountain(14.6, 0), [-5.6, 2.1, 3], 1.9, 50),
   sand: near(PLACES.sand, [6.2, 3.4, 3.2]),
   stable: { from: [8.6, 2.2, 0.6], to: [14.5, 1.3, -1.6], fov: 55 },
