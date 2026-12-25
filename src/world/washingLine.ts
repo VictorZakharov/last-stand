@@ -129,7 +129,7 @@ function washed(): Geometry {
         grid.push(point(place(u, v, face, p), n, down, face, Math.max(0.55, 0.9 + 0.1 * Math.min(1, down * 8) - Math.max(0, -folds(panel.at(u, v)[0], down, pegs, much) * face) * 7)));
       }
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-        const q = j * (cols + 1) + i, r = q + cols + 1, turned = panel.sleeve && panel.at(1, 0.5)[0] < panel.at(0, 0.5)[0];
+        const q = j * (cols + 1) + i, r = q + cols + 1, turned = !!panel.sleeve && panel.at(1, 0.5)[0] < panel.at(0, 0.5)[0];
         const corners = [grid[q], grid[r], grid[r + 1], grid[q], grid[r + 1], grid[q + 1]];
         index.push(...((face > 0) !== turned ? corners : [corners[0], corners[2], corners[1], corners[3], corners[5], corners[4]]));
       }
