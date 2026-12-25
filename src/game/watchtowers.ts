@@ -238,8 +238,10 @@ export const WATCHMEN: readonly Watchman[] = [
 /** him built, and his still copy at each tower he keeps */
 interface Posted { player: Player; copies: Map<TowerId, Node> }
 const posted: Posted[] = [];
-/** the archer who stands live now, and where */
-let live: { by: Posted; tower: Tower } | null = null;
+/** the archers who stand live now, and where: the hero's own first */
+const live: { by: Posted; tower: Tower }[] = [];
+/** how far from the camera an archer turns to a partner on his tower (m): further, he's his copy */
+const WATCHED = 45;
 
 /** how far a figure is drawn at the least of his detail (m), and the poses he settles in before he's copied */
 const FAR = 40, SETTLE = 12;
@@ -342,33 +344,52 @@ export function forgetWatchmen(): void {
   asked = false;
 }
 
-/** The archer on the hero's tower himself while he's up it, turned to him; his copy back as he leaves. */
-function liveArcher(dt: number): void {
-  const id = aboard.tower ?? (climb?.tower.id ?? null), tower = TOWERS.find((one) => one.id === id) ?? null;
-  if (live && live.tower !== tower) {
-    manned.tower = null;
-    G.scene.remove(live.by.player.obj);
-    live.by.copies.get(live.tower.id)!.visible = true;
-    live = null;
+/** The towers whose archers stand live: the hero's own, and a partner's in view of it. */
+function wantedLive(): { tower: Tower; heroes: Player[] }[] {
+  const own = aboard.tower ?? climb?.tower.id ?? null, out: { tower: Tower; heroes: Player[] }[] = [];
+  for (const tower of TOWERS) {
+    const heroes = G.players.filter((p) => p.alive && !p.away && (p.local ? aboard.tower === tower.id : !p.ladder && groundHeight(p.pos.x, p.pos.z) > TOWER.top - 0.5 && Math.hypot(p.pos.x - tower.x, p.pos.z - tower.z) < TOWER.half * 1.5));
+    if (tower.id === own) out.unshift({ tower, heroes });
+    else if (heroes.length && Math.hypot(tower.x - G.camera.position.x, tower.z - G.camera.position.z) < WATCHED) out.push({ tower, heroes });
   }
-  if (!tower) return;
-  if (!live) {
+  return out;
+}
+
+/** The archer on a hero's tower himself while he's up it, turned to him; his copy back as he leaves. An archer keeps two
+ *  towers: the hero's own has him before a partner's. */
+function liveArcher(dt: number): void {
+  const own = aboard.tower ?? climb?.tower.id ?? null, wanted = G.mode === 'menu' && !G.arena.room ? wantedLive() : [];
+  const kept = wanted.flatMap(({ tower, heroes }) => {
     const by = posted.find((one) => one.copies.has(tower.id));
     // (not built yet: nobody is there to talk to, `manned`)
-    if (!by) return;
-    live = { by, tower };
-    post(by.player, tower);
-    G.scene.add(by.player.obj);
-    by.copies.get(tower.id)!.visible = false;
-    manned.tower = tower.id;
+    return by ? [{ by, tower, heroes }] : [];
+  }).filter((one, k, all) => all.findIndex((other) => other.by === one.by) === k);
+  for (let k = live.length - 1; k >= 0; k--) {
+    const { by, tower } = live[k];
+    if (kept.some((one) => one.tower === tower)) continue;
+    G.scene.remove(by.player.obj);
+    by.copies.get(tower.id)!.visible = true;
+    live.splice(k, 1);
   }
-  const { player } = live.by, hero = G.player.pos;
-  // (to the hero once he's up, by the nearer way round and no quicker than a man shifts his feet)
-  const toward = aboard.tower ? Math.atan2(hero.x - player.pos.x, hero.z - player.pos.z) : tower.turn + LOOKS;
-  player.remote.f = player.facing + Math.max(-dt * 2, Math.min(dt * 2, wrapped(toward - player.facing)));
-  player.facing = player.remote.f;
-  player.farDetail.update(G.camera.position.distanceTo(player.obj.position));
-  player.update(dt);
+  manned.tower = null;
+  for (const { by, tower, heroes } of kept) {
+    if (!live.some((one) => one.tower === tower)) {
+      live.push({ by, tower });
+      post(by.player, tower);
+      G.scene.add(by.player.obj);
+      by.copies.get(tower.id)!.visible = false;
+    }
+    if (tower.id === own) manned.tower = tower.id;
+    // (to the nearest hero up there, the same one on every screen, by the nearer way round and no quicker than a man
+    // shifts his feet)
+    const { player } = by, away = (p: Player): number => Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z);
+    const hero = heroes.length ? heroes.reduce((a, b) => (away(b) < away(a) ? b : a)) : null;
+    const toward = hero ? Math.atan2(hero.pos.x - player.pos.x, hero.pos.z - player.pos.z) : tower.turn + LOOKS;
+    player.remote.f = player.facing + Math.max(-dt * 2, Math.min(dt * 2, wrapped(toward - player.facing)));
+    player.facing = player.remote.f;
+    player.farDetail.update(G.camera.position.distanceTo(player.obj.position));
+    player.update(dt);
+  }
 }
 
 /** The lantern's light on the platform the hero is up, a pooled one held while he's there by night (fx/lights.ts). */
@@ -391,7 +412,7 @@ export function showArchers(): void {
   for (const { copies } of posted) {
     for (const [id, copy] of copies) {
       const far = copy.position.distanceTo(G.camera.position);
-      copy.visible = live?.tower.id !== id && far < archerPlant.gonePast;
+      copy.visible = !live.some(({ tower }) => tower.id === id) && far < archerPlant.gonePast;
       const shown = LEVELS.findIndex(({ to }) => far < to);
       copy.children.forEach((figure, k) => { figure.visible = k === shown; });
     }
@@ -410,4 +431,4 @@ export function updateWatchtowers(dt: number): void {
 }
 
 /** The archer standing live beside the hero, if one is (a harness's: `lab villagelife`). */
-export const watchmanNow = (): Player | null => live?.by.player ?? null;
+export const watchmanNow = (): Player | null => live[0]?.by.player ?? null;
