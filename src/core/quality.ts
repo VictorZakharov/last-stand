@@ -377,6 +377,7 @@ const GPU_KEPT = 600;
 /** A frame's GPU time as its timer query gave it (ms), a few frames after it was drawn (ui/perfHud.ts). */
 export function noteGpuFrame(ms: number): void {
   if (setting !== 'auto' || !(ms > 0)) return;
+  tourGpu?.push(ms);
   if (gpuQuick.push(ms) > GPU_KEPT) gpuQuick.shift();
   if (gpuWindow.push(ms) > GPU_KEPT) gpuWindow.shift();
   if (aboveNext && gpuAhead.push(ms) > GPU_KEPT) gpuAhead.shift();
@@ -965,6 +966,40 @@ const atBottom = (): boolean => level === QUALITY_ORDER[QUALITY_ORDER.length - 1
 
 /** The level a step down from `l` goes to (its scene at a smaller share of the screen's pixels: `sceneShare`). */
 const below = (l: QualityLevel): QualityLevel => QUALITY_ORDER[QUALITY_ORDER.indexOf(l) + 1];
+
+/** the GPU's frames read for the village tour's level (null: none being read) */
+let tourGpu: number[] | null = null;
+
+/** The village's frames read from here for the level the tour will fly at (`levelForTour`): under the loading
+ *  bar, where Auto's own windows are held. */
+export function watchForTour(): void { tourGpu = setting === 'auto' ? [] : null; }
+
+/** Whether enough of them have come to judge by (none ever do where the device doesn't time its GPU). */
+export const tourRead = (): boolean => (tourGpu?.length ?? 0) >= 3 * AUTO_QUALITY.gpuFrames;
+
+/**
+ * The level the village tour flies at, chosen before it leaves: Auto's steps are held while it flies (main.ts), and
+ * a level switched under the camera showed (from a review), while a first visit's Low flew the whole tour. Up or
+ * down to what the GPU's frames since `watchForTour` say holds the target (`jumpTarget`); a level raised is on
+ * trial once the tour has landed, as a jump is. What it did, for the trace.
+ */
+export function levelForTour(): string | null {
+  const times = tourGpu;
+  tourGpu = null;
+  if (setting !== 'auto' || inFight() || !times || times.length < AUTO_QUALITY.gpuFrames) return null;
+  autoRunBegins();
+  const from = level, gpu = median(times), to = jumpTarget(from, gpu);
+  const said = `the GPU ${gpu.toFixed(1)} ms at ${from}`;
+  aboveNext = false;
+  pending = null;
+  if (to === from) return `tour at ${from} (${said})`;
+  if (QUALITY_ORDER.indexOf(to) < QUALITY_ORDER.indexOf(from)) {
+    trialFrom = from;
+    jumpTrial = true;
+  } else writeAuto(to);
+  apply(to);
+  return `tour at ${level} from ${from} (${said})`;
+}
 
 /** Whether Auto is trying the level above the settled one: its frames are Auto's trial, not the device's pace at its
  *  level, and the performance recorder leaves them out of play (src/perf/recorder.ts). */
