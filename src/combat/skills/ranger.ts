@@ -231,6 +231,9 @@ function intoFence(a: Vec3, b: Vec3, dir: Vec3, out: Vec3): boolean {
   return Math.min(from, to) < WOOD_NEAR && Math.max(from, to) > -WOOD_NEAR && meetsFenceWood(a, b, dir, out);
 }
 
+/** Whether something drawn stands on a step from `a` before the fence's wood at `wood`: met in `_hit`. */
+const beforeFence = (a: Vec3, wood: Vec3): boolean => G.arena.wall.cast(a, wood, _hit);
+
 /** Where on the step from `a` to `b` an arrow's point goes under the floor, or the fountain's water, `b` lying under it. */
 function whereItGoesUnder(a: Vec3, b: Vec3, water: boolean, out: Vec3): Vec3 {
   const g0 = a.y - (water ? FOUNTAIN.water : groundHeight(a.x, a.z));
@@ -252,7 +255,14 @@ function fly(proj: Projectile, dt: number): void {
   _p.copy(proj.pos).addScaledVector(_v, ARROW / 2);
   _prev.addScaledVector(_v, ARROW / 2);
   // (the yard's fence first: a step through its low rail may end in the ground past it)
-  if (intoFence(_prev, _p, _v, _under)) { stickAt(_under, _v, SINK.prop); sfx.arrowLand('wood'); proj.kill(); return; }
+  if (intoFence(_prev, _p, _v, _under)) {
+    // (what stands before the fence is met before it: one step from 3 m took an arrow through a straw target to the rail)
+    if (!beforeFence(_prev, _under)) stickAt(_under, _v, SINK.prop);
+    else if (_hit.stone) { glance(_hit.point, proj.vel, _hit.normal); proj.kill(); return; } else stickAt(_hit.point, _v, SINK.prop);
+    sfx.arrowLand('wood');
+    proj.kill();
+    return;
+  }
   // (where it crossed the ground, as its line has it: at the step's end, it stood up to a metre past the line's dot)
   if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(whereItGoesUnder(_prev, _p, false, _under), proj.vel); proj.kill(); return; }
   if (inWater(_p)) { intoWater(whereItGoesUnder(_prev, _p, true, _under), proj.vel); proj.kill(); return; }
@@ -367,7 +377,7 @@ function flightPath(
     ahead.copy(vel).setLength(ARROW / 2);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
-    if (intoFence(_c, _b, _e.copy(vel).normalize(), _tip)) return contact(_tip.clone());
+    if (intoFence(_c, _b, _e.copy(vel).normalize(), _tip)) return contact((beforeFence(_c, _tip) ? _hit.point : _tip).clone());
     const floor = groundHeight(_b.x, _b.z);
     if (_b.y <= floor || inWater(_b)) {
       return contact(whereItGoesUnder(_c, _b, _b.y > floor, new Vec3()));
