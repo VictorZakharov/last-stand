@@ -27,6 +27,7 @@ import { wholeView } from '../core/wholeView';
 import { sceneSize } from '../core/renderer';
 import { G } from '../state';
 import { BLADE_ROOM } from './meadowSolids';
+import { HILL, RIVER } from './villageLand';
 
 /** The rings: each cell's size (m), how far out it's drawn (m) and the segments along each blade. */
 const RINGS = [
@@ -61,6 +62,8 @@ const TUFT_SPREAD = 2;
 
 /** the tallest a blade stands over the ground (m), for a tile's box */
 const BLADES_TOP = 1.3;
+/** the ground the library's hill may stand on (its blades higher by as much) */
+const HILL_BOX = { x0: -30, x1: 2, z0: 4, z1: 38 };
 /** how far from its cell a blade's root may stand (m): pulled to its tuft's middle through the warp. A tile is tried
  *  against the ring's band and the view with that to spare: tried by its cells alone, tiles half a metre wide at a
  *  band's edge were left out with blades of theirs inside it, a strip of thin grass round the view that moved with it
@@ -722,8 +725,9 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
         if (far + ROOT_STRAYS <= u.uBand.value.x) return false;
         // (and leans and bends up to half a metre past its root)
         const spare = ROOT_STRAYS + 0.5;
-        _box.min.set(x0 - spare, -0.1, z0 - spare);
-        _box.max.set(x0 + side + spare, BLADES_TOP, z0 + side + spare);
+        _box.min.set(x0 - spare, RIVER.bed, z0 - spare);
+        const high = x0 < HILL_BOX.x1 && x0 + side > HILL_BOX.x0 && z0 < HILL_BOX.z1 && z0 + side > HILL_BOX.z0 ? HILL.high : 0;
+        _box.max.set(x0 + side + spare, high + BLADES_TOP, z0 + side + spare);
         return _frustum.intersectsBox(_box);
       };
       const block = TILES > TILE_BLOCK * 2 ? TILE_BLOCK : 1;

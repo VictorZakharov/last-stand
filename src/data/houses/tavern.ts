@@ -13,24 +13,54 @@ declare module '../houses' {
   interface RoomIds { tavern: true }
 }
 
+/** The upper floor over the whole room (world/tavernLoft.ts), all in the room's frame (m): its floor's top; the stair up
+ *  the west wall, its east side, its head and foot (z) and its steps; the corridor between its two partitions (z); and
+ *  the lodgers' five rooms, each from one wall to the next (x), its door on the corridor, the side of it the door hangs
+ *  from (-1 the west) and how far it stands open (rad): back against the partition where its room has the wall for it,
+ *  a quarter turn against a side wall in the narrow ones, clear of every lamp, bed and peg on its way. From Victor's review of
+ *  #1692: "I think we need a full second floor here. Nobody would build a tavern's second floor to add 1/4 of a floor." */
+export const TAVERN_LOFT = {
+  top: 2.8, stair: { x1: -3.9, head: 0.25, foot: 3.0, steps: 13 }, corridor: { back: -0.75, front: 1.35 },
+  rooms: [
+    { side: 'back', from: -5.4, to: 0.6, door: -1.0, hinge: 1, open: 2.2 },
+    { side: 'back', from: 0.6, to: 5.4, door: 1.95, hinge: 1, open: 2.96 },
+    { side: 'front', from: -3.9, to: -1.5, door: -3.1, hinge: -1, open: 1.57 },
+    { side: 'front', from: -1.5, to: 1.5, door: -0.7, hinge: -1, open: 1.57 },
+    { side: 'front', from: 1.5, to: 5.4, door: 2.5, hinge: 1, open: 2.96 },
+  ],
+} as const;
+
 export const HOUSE: House = {
   // (the cottage east of the square, its door on the road to the Crypt's portal, where a party passes on its way to a
   // run: from play, the owner's pick on the village's map)
-  id: 'tavern', cottage: 5, name: 'Ember & Oak', half: [5.4, 4.0], high: 3.2,
+  id: 'tavern', cottage: 5, name: 'Ember & Oak', half: [5.4, 4.0], high: 5.6,
+  upper: TAVERN_LOFT.top,
+  // (as the house has them outside, world/tavernHouse.ts: a pair each side upstairs at the back, three over the door,
+  // one in each side wall, a hand's breadth or two along from it where a curtain or a bed needs the wall: from Kenneth,
+  // "its fine if it does not allign exaclty with the outside"; below, two at the back and the west wall's, back from its middle where the stair climbs)
+  windows: [
+    { side: 'back', x: -3.1, low: 3.6, high: 4.4 }, { side: 'back', x: 3.1, low: 3.6, high: 4.4 },
+    { side: 'back', x: -4.0, low: 1.2, high: 2.1 },
+    { side: 'front', x: -3.15, low: 3.6, high: 4.4 }, { side: 'front', x: -0.35, low: 3.6, high: 4.5, half: 0.66, lights: 3 },
+    { side: 'front', x: 2.97, low: 3.6, high: 4.4 },
+    { side: 'west', x: -0.4, low: 3.6, high: 4.4 }, { side: 'west', x: 2.0, low: 1.2, high: 2.1 },
+    { side: 'east', x: 0.3, low: 3.6, high: 4.4 },
+  ],
   // (a speak-hole to see who knocks after hours)
   door: 'grilled',
   objects: ([tx, tz]) => [
     // (the small round table in the middle, a chessboard on it: a game of chess, a stake on it if both like,
     // ui/screens/chess; its name over the board, used from white's side or from any of its stools)
-    { id: 'chessTable', use: 'chess', at: [0.3, -0.2], reach: 1.6, stand: [1.45, 0.6], label: 1.05, tall: 1.0,
+    // (all of them the lower floor's: none is used through the upper one)
+    { id: 'chessTable', floor: 0, use: 'chess', at: [0.3, -0.2], reach: 1.6, stand: [1.45, 0.6], label: 1.05, tall: 1.0,
       name: 'Chess Table', verb: 'Play chess' },
-    { id: 'wordwatch', use: 'wordwatch', at: [table.x, table.z], reach: 1.85, stand: [table.x + 1.34, table.z - 0.27],
+    { id: 'wordwatch', floor: 0, use: 'wordwatch', at: [table.x, table.z], reach: 1.85, stand: [table.x + 1.34, table.z - 0.27],
       label: 1.05, tall: 0.82, name: 'Wordwatch', verb: 'Play cards' },
     // (a board by the door, its notices the parties forming: Play together, the room flow the campfire opens)
-    { id: 'partyBoard', use: 'coop', at: [tx - 0.15, tz - 1.7], reach: 1.8, stand: [tx - 1.3, tz - 1.7],
+    { id: 'partyBoard', floor: 0, use: 'coop', at: [tx - 0.15, tz - 1.7], reach: 1.8, stand: [tx - 1.3, tz - 1.7],
       label: 1.75, tall: 2.2, name: 'Party Board', verb: 'Play together' },
     // (the keeper behind his bar: talked to across it, a free ale poured)
-    { id: 'keeper', use: 'talk', at: [KEEPER_SPOT.x, KEEPER_SPOT.z], reach: 2.2, stand: [BAR.x - 0.95, KEEPER_SPOT.z],
+    { id: 'keeper', floor: 0, use: 'talk', at: [KEEPER_SPOT.x, KEEPER_SPOT.z], reach: 2.2, stand: [BAR.x - 0.95, KEEPER_SPOT.z],
       label: 1.95, tall: 2.0, name: KEEPER.name, verb: 'Talk' },
   ],
 };

@@ -77,10 +77,11 @@ export const TUB = { z: 0.3, r: 0.2, water: 0.1, high: 0.15 } as const;
  *  high it is with its handle (m: the lab keeps his free hands out of it) */
 export const MUG_ROW = { before: 0.06, r: 0.055, high: 0.16 } as const;
 
-/** the long table's middle line (room m), its benches with it: 82 cm of floor between its far bench and the west wall */
-// (at -3.8 there were 70, and his boots went 11 cm into the wall as he turned in there for a mug, `lab keeperday --parts
-// tables`)
-const LONG_TABLE_X = -3.68;
+/** the long table's middle and half sizes (room m), by the stair up the west wall, its one bench on its open side: 1.02 m
+ *  between it and the stair and 1.5 m past its end to the front wall, and the bench clear of the round the keeper walks
+ *  past the chess table with his broom. (It was 0.9 by 2.2 m and 80 cm off the stair: room for the keeper, 0.52 m
+ *  across, and none for a hero, 0.9 m: "having trouble sometimes going through here", Kenneth's) */
+export const LONG_TABLE = { x: -2.52, z: 1.5, hx: 0.36, hz: 0.95 } as const;
 /** how far along the room he stands at the back counter, its tub and its shelves (m: his knee, lifted as he steps up to
  *  it, clear of its front) */
 const AT_COUNTER = BACK.front - 0.41;
@@ -99,8 +100,8 @@ export const PLACES = {
   // (between two of the four stools round it: at 0.82, -0.68 he stood in the fourth, set there for chess of four)
   smallTable: { x: 1.06, z: -0.34, facing: Math.atan2(-0.76, 0.14) },
   // (the long table wiped from each of its ends, close in: from 0.45 m past its end, his rag went into the air)
-  longTable: { x: LONG_TABLE_X, z: 2.81, facing: NORTH },
-  longTableFar: { x: LONG_TABLE_X, z: 0.02, facing: 0 },
+  longTable: { x: LONG_TABLE.x + 0.18, z: LONG_TABLE.z + LONG_TABLE.hz + 0.31, facing: NORTH },
+  longTableFar: { x: LONG_TABLE.x, z: LONG_TABLE.z - LONG_TABLE.hz - 0.28, facing: 0 },
   // (the broom's corner at his left hand, which holds it: with the corner 10 cm to his right it crossed his face and
   // shins on its way there and back)
   broom: { x: 4.85, z: 1.52, facing: EAST },
@@ -126,7 +127,7 @@ export const POKER_AT = { x: 1.46, z: CHIMNEY.face + 0.05 } as const;
  *  one's radius, a long one's half sizes across and along the room, m) */
 export const TABLES = {
   smallTable: { x: 0.3, z: -0.2, top: 0.76, reach: 0.32, r: 0.45 },
-  longTable: { x: LONG_TABLE_X, z: 1.4, top: 0.76, reach: 0.38, hx: 0.45, hz: 1.1 },
+  longTable: { ...LONG_TABLE, top: 0.76, reach: 0.38 },
   // (the party's round table by the hearth, its map on it: a mug is set down on it and he collects it from there)
   partyTable: { x: -3.2, z: -1.6, top: 0.76, reach: 0.6, r: 0.75 },
 } as const;

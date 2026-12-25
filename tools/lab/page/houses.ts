@@ -56,8 +56,9 @@ const KEPT_IN = 0.1;
 /** Clear lanes (x, m) to the back wall. Both Homestead walks pass under the west end of the loft.
  *  Odo's west aisle ends between his crate and a curio stand. Pass the east end of the counter. */
 const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: 2.67 };
-/** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
-const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+/** how far from its back wall's face a walk down its lane may stop (m; the library's cases stand out from the wall,
+ *  and so does what's by the tavern's chimney) */
+const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 1.0, library: 1.45, merchant: 0.85 };
 /** the houses of the village, timber rooms of the kit's: the stone chamber under the ruins is `lab trials`' */
 const KIT_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => !HOUSES[id].way);
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
@@ -171,7 +172,7 @@ export async function stand(lab: Lab, [x, z]: readonly [number, number], facing:
 /** The hero put at (x, z) facing `facing`, the camera turned behind him to look his way, and let settle: a picture of
  *  what's before him (the camera keeps its own turn as he's stood, and the doorway's picture from the living room
  *  looked into the room, away from it). */
-async function lookingAt(lab: Lab, at: readonly [number, number], facing: number): Promise<void> {
+export async function lookingAt(lab: Lab, at: readonly [number, number], facing: number): Promise<void> {
   await stand(lab, at, facing);
   faceCamera(facing);
   settleCamera(G.player.pos);

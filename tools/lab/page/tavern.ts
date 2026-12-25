@@ -1106,7 +1106,19 @@ async function tavernDay(lab: Lab, options: TavernOptions): Promise<Report> {
   watch.forget();
   for (const [task, work] of TASKS) {
     tv.setTask(task);
-    const took = await frames(TASK_IN, () => tv.doing().step === work);
+    // (all he did on the way to it, for one he never came to)
+    const did: string[] = [];
+    let waited = 0;
+    const took = await frames(TASK_IN, () => {
+      const { job, step, where } = tv.doing();
+      const now = `${job}: ${step}`;
+      if (!did.length || !did[did.length - 1].endsWith(now)) {
+        did.push(`${(waited / 60).toFixed(1)} s ${where.slice(where.indexOf('] at ') + 2, where.indexOf(' facing', where.indexOf('] at ')))} ${now}`);
+      }
+      waited++;
+      return step === work;
+    });
+    if (took < 0) lines.push(`  he did instead: ${did.join(' > ')}`);
     lines.push(`task ${task}: at its work in ${took < 0 ? 'never' : `${(took / 60).toFixed(1)} s`}`);
     if (took < 0) { problems.push(`he never got to ${work} (doing ${tv.doing().job}: ${tv.doing().step}, ${tv.doing().where})`); continue; }
     await frames(90);

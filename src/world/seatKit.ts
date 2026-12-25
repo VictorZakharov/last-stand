@@ -39,6 +39,9 @@ export interface Seat {
   reach?: number;
   /** a chair's: the one way a body sat on it faces (a unit vector on the floor), whichever side he comes from */
   faces?: { x: number; z: number };
+  /** a bed's: the one side it's got into from, 1 the way it `faces` and -1 the other, where its other side is against a
+   *  partition (he was sent at the partition from the room behind it); the side he comes from unless given */
+  into?: 1 | -1;
   /** how far out from its line his feet stand to sit (m: past its circles by `nearOf` unless given): a stool at a
    *  table, the table one of its circles, sat on with his feet at the table's edge */
   feet?: number;

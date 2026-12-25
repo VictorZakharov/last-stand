@@ -155,7 +155,7 @@ export function lieBook(shelving: Shelving, frame: Node, x: number, y: number, z
  *  rows standing, now and then one leaning on the last, a stack laid flat, a gap, or a jar. */
 export function shelfOfBooks(g: Node, M: Mats, shelving: Shelving, frame: Node, from: number, to: number,
   y: number, space: number, rng: () => number): void {
-  let at = from;
+  let at = from, stood = 0;
   while (at < to - 0.05) {
     const roll = rng();
     if (roll < 0.07 && to - at > 0.3) {
@@ -170,6 +170,7 @@ export function shelfOfBooks(g: Node, M: Mats, shelving: Shelving, frame: Node, 
         h += thick;
       }
       at += wide + 0.03;
+      stood = 0;
       continue;
     }
     if (roll < 0.1) {
@@ -181,15 +182,20 @@ export function shelfOfBooks(g: Node, M: Mats, shelving: Shelving, frame: Node, 
         frame.add(jar);
       }
       at += 0.14;
+      stood = 0;
       continue;
     }
     const thick = 0.03 + rng() * 0.045, tall = Math.min(space - 0.03, 0.17 + rng() * 0.16), deep = 0.17 + rng() * 0.08;
-    const lean = rng() < 0.06 ? (0.18 + rng() * 0.22) : 0;
+    // (one leans on the book before it, its edge against that one's top or its own top against its side, never on a gap:
+    // leant the other way, it stood on nothing wherever a stack, a jar or a gap came next)
+    const tips = rng() < 0.06 ? (0.18 + rng() * 0.22) : 0, lean = stood ? tips : 0;
+    const foot = at + Math.min(stood * Math.tan(lean), tall * Math.sin(lean));
     // (on its lower corner: centred by its height alone, that corner sank into the shelf, from play: "overlapping")
     const lift = tall / 2 * Math.cos(lean) + thick / 2 * Math.sin(lean);
-    addBook(shelving, frame, new Vec3(at + thick / 2 + lean * tall * 0.5, y + lift, deep / 2 + 0.04),
-      new Vec3(thick, tall, deep), new Euler(0, 0, -lean), rng);
-    at += thick + 0.003 + lean * tall;
+    addBook(shelving, frame, new Vec3(foot + thick / 2 * Math.cos(lean) - tall / 2 * Math.sin(lean), y + lift, deep / 2 + 0.04),
+      new Vec3(thick, tall, deep), new Euler(0, 0, lean), rng);
+    at = foot + thick * Math.cos(lean) + 0.003;
+    stood = lean ? 0 : tall;
   }
   void g;
 }

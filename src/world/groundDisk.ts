@@ -7,8 +7,10 @@ import * as shapes from '../engine/api/shapes/index.ts';
 /** a hole: x0, z0, x1, z1 (m, x0 < x1, z0 < z1) */
 export type GroundHole = readonly [number, number, number, number];
 
-/** The ground's disk, `segments` round its rim, with `holes` cut out of it, lying flat (its normals up). */
-export function groundDisk(radius: number, segments: number, holes: readonly GroundHole[]): Geometry {
+/** The ground's disk, `segments` round its rim, with `holes` and whatever `outlines` (x, z) enclose cut
+ *  out of it, lying flat (its normals up). */
+export function groundDisk(radius: number, segments: number, holes: readonly GroundHole[],
+  outlines: readonly (readonly (readonly [number, number])[])[] = []): Geometry {
   const rim = new shapes.Outline();
   for (let i = 0; i <= segments; i++) {
     const a = (i / segments) * Math.PI * 2;
@@ -23,6 +25,12 @@ export function groundDisk(radius: number, segments: number, holes: readonly Gro
     hole.lineTo(x1, -z1);
     hole.lineTo(x1, -z0);
     hole.lineTo(x0, -z0);
+    rim.holes.push(hole);
+  }
+  for (const outline of outlines) {
+    const hole = new shapes.Path();
+    outline.forEach(([x, z], k) => (k ? hole.lineTo(x, -z) : hole.moveTo(x, -z)));
+    hole.closePath();
     rim.holes.push(hole);
   }
   const g = shapes.flat(rim);

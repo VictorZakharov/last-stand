@@ -46,6 +46,7 @@ import { CLASSES } from '../../../data/classes';
 import { sfx } from '../../../core/audio';
 import { idOpen, showId } from '../../domCache';
 import { markWhileShown } from '../../shownMark';
+import { storeyApart } from '../../../world/ground';
 import type { Player } from '../../../entities/player';
 import type { Item, Slot } from '../../../types';
 
@@ -120,7 +121,7 @@ function partnerNear(): Player | null {
   let best: Player | null = null;
   let bestAim = Infinity;
   for (const p of partners()) {
-    if (p.away || !p.alive || distanceTo(p) >= REACH) continue;
+    if (p.away || !p.alive || storeyApart(p.upstairs) || distanceTo(p) >= REACH) continue;
     const aim = aimScore(bodyOf(p));
     // (the one holding E keeps it against the others but by a plain margin)
     const takes = !best
@@ -328,7 +329,7 @@ function partnerAt(x: number, y: number): Player | null {
   ray.setFromCamera(ndc, G.camera);
   let best: Player | null = null, bestT = Infinity;
   for (const p of partners()) {
-    if (p.away || !p.alive) continue;
+    if (p.away || !p.alive || storeyApart(p.upstairs)) continue;
     const y0 = p.obj.position.y;
     const t = cylinder(ray.ray, p.pos.x, p.pos.z, BODY, y0, y0 + p.model.height);
     if (t < bestT) { best = p; bestT = t; }

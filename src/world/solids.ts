@@ -19,6 +19,10 @@ const ACROSS_MOST = 0.45;
 /** how far past its half-width a circle of a row may reach: they're then 1.5 half-widths apart at most */
 const OVERREACH = 1.25;
 
+/** how far apart (m) a drawn face is read for `asDrawn`, and how small a circle it leaves (m) */
+const READ_EVERY = 0.08;
+const LEAST = 0.12;
+
 /** A point of a piece's outline seen from above, in its frame's floor (x, z). */
 interface FloorPoint {
   x: number;
@@ -32,6 +36,9 @@ export interface Standing {
   pad?: number;
   /** one circle round it whatever its shape (a chair, whose seat is its one circle: `chairSeat` in seatKit.ts) */
   one?: boolean;
+  /** each circle drawn in round what's drawn within it, one with nothing there left out: a thing of parts standing
+   *  apart (a washing line's poles, a hay cart and its shafts), whose outline takes in open ground */
+  asDrawn?: boolean;
   /** how high (m, in its frame) the floor it stands on is, where it isn't the frame's own: a sunken stair's landing */
   floor?: number;
 }
@@ -49,7 +56,9 @@ export function piece(g: Node, name: string): Node {
 function drawnOf(piece: Node, frame: Node, floor = 0): { points: FloorPoint[]; top: number } {
   const low = floor + SOLID_BAND.low;
   const high = floor + SOLID_BAND.high;
-  frame.updateMatrixWorld(true);
+  // (the piece's own and those over it alone: the frame's whole tree, the village, was gone over for every prop)
+  frame.updateWorldMatrix(true, false);
+  piece.updateWorldMatrix(true, true);
   const toFrame = new Mat4().copy(frame.matrixWorld).invert();
   const points: FloorPoint[] = [];
   let top = -Infinity;
@@ -189,6 +198,57 @@ export function circlesOfHull(hull: readonly FloorPoint[], h: number, pad = 0, o
   return circles;
 }
 
+/** Points over `piece`'s faces between a shin's and a head's height, `READ_EVERY` apart, seen from above in `frame`. */
+function facesOf(piece: Node, frame: Node, floor = 0): FloorPoint[] {
+  const low = floor + SOLID_BAND.low;
+  const high = floor + SOLID_BAND.high;
+  const toFrame = new Mat4().copy(frame.matrixWorld).invert();
+  const [a, b, c] = [new Vec3(), new Vec3(), new Vec3()];
+  const seen = new Map<string, FloorPoint>();
+  piece.traverse((node: Node) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh || mesh.userData.notSolid) return;
+    const { index, attributes: { position } } = mesh.geometry;
+    const corner = (k: number): number => (index ? index.getX(k) : k);
+    for (const matrix of placementsOf(mesh, new Mat4().multiplyMatrices(toFrame, mesh.matrixWorld))) {
+      for (let i = 0; i < (index ?? position).count; i += 3) {
+        a.fromBufferAttribute(position, corner(i)).applyMatrix4(matrix);
+        b.fromBufferAttribute(position, corner(i + 1)).applyMatrix4(matrix);
+        c.fromBufferAttribute(position, corner(i + 2)).applyMatrix4(matrix);
+        if (Math.max(a.y, b.y, c.y) < low || Math.min(a.y, b.y, c.y) > high) continue;
+        const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+        const n = Math.max(1, Math.ceil(longest / READ_EVERY));
+        for (let u = 0; u <= n; u++) {
+          for (let v = 0; v <= n - u; v++) {
+            const [s, t] = [u / n, v / n];
+            const y = a.y + (b.y - a.y) * s + (c.y - a.y) * t;
+            if (y < low || y > high) continue;
+            const x = a.x + (b.x - a.x) * s + (c.x - a.x) * t;
+            const z = a.z + (b.z - a.z) * s + (c.z - a.z) * t;
+            seen.set(`${Math.round(x / READ_EVERY * 2)},${Math.round(z / READ_EVERY * 2)}`, { x, z });
+          }
+        }
+      }
+    }
+  });
+  return [...seen.values()];
+}
+
+/** `circles` each drawn in round the `points` nearest it, one with none left out. */
+function drawnIn(circles: readonly Obstacle[], points: readonly FloorPoint[]): Obstacle[] {
+  const held = circles.map((): FloorPoint[] => []);
+  for (const p of points) {
+    const off = circles.map((o) => Math.hypot(p.x - o.x, p.z - o.z));
+    held[off.indexOf(Math.min(...off))].push(p);
+  }
+  return circles.flatMap((o, k) => {
+    if (!held[k].length) return [];
+    const box = leastBoxOf(hullOf(held[k]));
+    const r = Math.max(LEAST, ...held[k].map((p) => Math.hypot(p.x - box.x, p.z - box.z)));
+    return r < o.r ? [{ ...o, x: box.x, z: box.z, r }] : [o];
+  });
+}
+
 /** Whether `piece` has anything drawn at a body's height yet (a piece built later, as it's first placed, has none). */
 export function drawnAtHeight(piece: Node, frame: Node, floor = 0): boolean {
   return drawnOf(piece, frame, floor).points.length >= 3;
@@ -203,9 +263,10 @@ export function standing(piece: Node, frame: Node, obstacles: Obstacle[], how: S
   if (points.length < 3) throw new Error(`${piece.name || 'a piece'} stood round has nothing drawn at a body's height`);
   // (a piece on a floor of its own is as high as it stands over it, as the walk's grid reads an obstacle's height)
   const circles = circlesOfHull(hullOf(points), how.h ?? top - (how.floor ?? 0), how.pad, how.one);
+  const kept = how.asDrawn ? drawnIn(circles, facesOf(piece, frame, how.floor)) : circles;
   piece.userData.solid = true;
-  obstacles.push(...circles);
-  return circles;
+  obstacles.push(...kept);
+  return kept;
 }
 
 /** `piece` walked past as it stands: no circle keeps bodies off it (a room's stools, `stoolSeat` in seatKit.ts), or

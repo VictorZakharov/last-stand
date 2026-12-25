@@ -125,7 +125,10 @@ import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSe
 import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
   updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
+import { queueWatchmen, updateWatchtowers } from './game/watchtowers';
+import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
+import { folkInTime } from './game/villageFolk';
+import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -187,6 +190,7 @@ import { heroDetail } from './entities/models/armor';
 import { preloadEngraving } from './core/engraving';
 import { coatPanels } from './entities/models/mage';
 import { preloadStump } from './world/stump';
+import { skinsAhead } from './world/beasts/skinsAhead';
 import { preloadFlames } from './world/fire';
 import { initSync } from './net/sync';
 import { fightEnded } from './net/fightTakeover';
@@ -205,6 +209,7 @@ import { cancelTrade, endTrades, onTradeChange, tradeBusy } from './net/trade';
 import { initCoop, renderCoop, updateCoopHud, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, nameOf } from './ui/coop';
 import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
+import { updateLadderHint } from './ui/ladderHint';
 import { updateAttributes } from './ui/attributes';
 import { updateScoreboard } from './ui/scoreboard';
 import { ghostSeesFromAbove, takeTopView, updateVersusTags, versusFocus } from './game/versus';
@@ -323,6 +328,8 @@ async function boot() {
   const heroParts = Promise.all([hands, heads, engraving]).then(() => { waitingForHero = false; });
   // (the foes' bodies in workers after them, for the fight's warm-up behind the lobby)
   void heroParts.then(preloadSculpts);
+  // (the village's animals too, set down as the lobby shows)
+  void heroParts.then(skinsAhead);
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);
@@ -1716,6 +1723,7 @@ function checkRunOver() {
 function queueLobbyWork(): void {
   queueHallBehind('one');
   queueFurnitureAhead();
+  if (!buildingBehind()) { queueWatchmen(); queueAnimals(); queueFarCopies(); }
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next
@@ -1765,6 +1773,8 @@ function update(dt: number, draw = true): void {
   updateStill(dt);
   updateBiomeIntro(dt);
   updateVillage(dt);
+  updateWatchtowers(dt);
+  updateAnimals(dt);
   updateRooms();
   updateRoomsAhead();
   updateTrial(dt);
@@ -1807,6 +1817,7 @@ function update(dt: number, draw = true): void {
     // once the lobby's warm-ups behind it are done, not on top of them. Let the lobby settle first, then build in the
     // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms; a fight whose
     // portal he walks up to is built beside the warm-ups: they wait on compiles he'd be at the portal before)
+    if (G.mode === 'menu' && !hallOpen()) folkInTime();
     if (G.mode === 'menu' && !hallOpen() && (buildingSoon() || !isWarming() && !daisBuilding()) && G.time >= 2.5) {
       buildInSpareTime();
     }
@@ -1835,6 +1846,7 @@ function update(dt: number, draw = true): void {
     updateVersusTags();
     updateHouseMarks();
     updateSitHint();
+    updateLadderHint();
     updateAttributes();
     if (G.mode === 'run') {
       updateHud();

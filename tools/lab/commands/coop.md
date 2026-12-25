@@ -143,6 +143,12 @@ the co-op run's, not his steps, so it isn't what's judged.) What the slow guest'
 show a second's moves at once. `--canary` leaves the ticks out (its frames alone step it, each catching up its
 second), which must read as held.
 
+`coop --scenarios ladder` runs alone, in the village with no run (`node/coopLadder.mjs`, `page/coopLadder.ts`): the
+guest climbs a watchtower and comes down, and the host's copy of him must be on the ladder with him, near his own
+height, never jumping, on the platform after and off the ladder on the ground. Then the ladder is held: the guest stops and turns back half way, the host takes hold
+under him and the two climb at each other (never nearer than 1.9 m, feet to feet), and the guest leaves the room
+from the ladder and joins it again, meeting the host on it. Its canary leaves the ladder unheard.
+
 `coop --scenarios seats` runs alone, in the village with no run (`node/coopSeats.mjs`, `page/coopSeats.ts`): a seat a
 partner sits on can't be used (`seatTaken` in `world/seats.ts`; from the owner, "need to check if another player is
 already sitting, if yes, then cannot use an object", "it should work in coop ofc (in village)"). The guest sits on one
@@ -152,6 +158,11 @@ be, and once the guest is up his log must be again. A log that should be outline
 he stood and what was under the cursor (the host stood 3 m off after his reach was cut from 12 m to 2.25, no log was
 outlined, taken or free: #1708). `--canary` clears the host's copy of the guest's sit just before it points, which must
 read as the log free.
+
+`coop --scenarios lodgers` runs alone, in the tavern with no run (`node/coopLodgers.mjs`, `page/coopLodgers.ts`): the
+guest lies on a bed of the Ember & Oak's upper floor, then sits on a stool there. The host upstairs must show him down,
+laid back on the bed alone, and at that floor's height, and from the hall below must not show him. `--canary` stands
+the host in the hall for the first reading.
 
 `coop --scenarios helpers --party 3` (or `--party 4`) runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`;
 #1033 and its review: "should only raise where you're pointing at... it should be possible to move view away from

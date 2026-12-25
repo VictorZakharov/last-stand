@@ -64,8 +64,10 @@ import { TavernNav, type NavBox, type Point } from './tavernNav';
 import { edgeNear, edgesOf, keepOffTop, nearestTop, pastEdge, TABLE_TOPS, TOP_THINGS, type Edge, type TableTop } from './tavernTables';
 import { ToolLeaning } from './toolLeaning';
 import { HOUSES } from '../data/houses';
+import { TAVERN_LOFT } from '../data/houses/tavern';
 import { addressing } from '../audio/speech';
 import { offDuty } from '../chess/villagers';
+import { storeyApart } from './ground';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, damp, lerp, smooth } from '../util';
@@ -542,6 +544,8 @@ const STOOL_STAND = 0.4;
 /** how far his ways keep from a bench's footprint (m: his knee's swing past his middle, short of where he stands by
  *  one to collect a mug, `BENCH_STAND`) */
 const BENCH_WALK = 0.25;
+/** and off the stair's side, its rail and its newel (m) */
+const STAIR_WALK = 0.38;
 /** and off a bench's footprint (m: his feet step in ahead of his middle as he comes to a stand, and his knee swings
  *  out as he turns to walk off; at 0.2, his ankle went 10 cm into the long table's bench, Kenneth's round 9: "he still
  *  goes through the bench to pick up the dirty cup", `lab tavern --parts pickups`; at 0.38 he stood so far back from
@@ -925,7 +929,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   box(back, BACK.wall - BACK.front, BACK.top - 0.04 - BACK_FOOT.high, BACK.to - BACK.from, backX, BACK_FOOT.high, (BACK.from + BACK.to) / 2, M.panel);
   box(back, BACK.wall - BACK.front - BACK_FOOT.back, BACK_FOOT.high, BACK.to - BACK.from - BACK_FOOT.back * 2, backX + BACK_FOOT.back / 2, 0, (BACK.from + BACK.to) / 2, M.panel);
   box(back, BACK.wall - BACK.front + 0.04, 0.04, BACK.to - BACK.from + 0.04, backX, BACK.top - 0.04, (BACK.from + BACK.to) / 2, M.oak);
-  standing(back, g, b.obstacles);
+  for (const o of standing(back, g, b.obstacles)) o.aloft = false;
   // (open: a closed drum's oak lid stood 5 cm over the water and was the dark disc seen in the tub, Kenneth's round 4)
   for (const wall of tubGeometry(TUB.r)) {
     const mesh = new Mesh(wall, M.oak);
@@ -1763,6 +1767,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** the room as he may walk it: its stools, tables, benches and barrels, the bar and the back counter (made once,
    *  as he first walks: everything in the room is built by then) */
   let navMade: TavernNav | null = null;
+  /** the seats on his own floor: a lodger's stool over the bar held him where he stood behind it, never to wipe it */
+  const ownSeats = () => b.seats.filter((seat) => !seat.circles.some((c) => c.aloft));
   let navWall = false, navBenches = false;
   const nav = (): TavernNav => {
     // (made again as the canary's wall comes or goes)
@@ -1782,15 +1788,19 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (each bench by its footprint, the box round it as turned: by the one circle round its middle, his way back from
     // the long table cut a bench's end and his knee went 10 cm into it, Kenneth's round 9, `lab tavern --parts pickups`)
     for (const bench of benchFootprints()) boxes.push({ ...benchBox(bench), keep: BENCH_WALK });
+    // (and the stair by the box it fills: by its side's thin circles alone, his apron and knee went 12 cm into it)
+    const { stair } = TAVERN_LOFT;
+    boxes.push({ x0: -HOUSES.tavern.half[0], x1: stair.x1, z0: stair.head, z1: stair.foot, keep: STAIR_WALK });
     const inBox = (o: { x: number; z: number }) => boxes.some((bx) => o.x >= bx.x0 && o.x <= bx.x1 && o.z >= bx.z0 && o.z <= bx.z1);
     const circles = [
-      ...b.obstacles.filter((o) => !inBox(o)),
+      // (none of the floor over his head: its beds and rails stood in his way behind the bar, and he never wiped it)
+      ...b.obstacles.filter((o) => !o.aloft && !inBox(o)),
       // (the round tables' tops, beside what the room's obstacles have of them)
       ...TABLE_TOPS.filter((t) => t.r !== undefined).map((t) => ({ x: t.x, z: t.z, r: t.r! + TABLE_WALK - 0.26, h: t.top })),
       // (a stool's a little wider, its legs splayed past its seat: set off past one as he still turned, his knee went
       // 9 cm into its legs, Kenneth's round 8; every seat grown so, benches too, his ways to the long and party tables
       // closed)
-      ...b.seats.flatMap((seat) => ownCircles(seat).map((c) => (onOneSpot(seat) ? { ...c, r: c.r + STOOL_FEET } : c))),
+      ...ownSeats().flatMap((seat) => ownCircles(seat).map((c) => (onOneSpot(seat) ? { ...c, r: c.r + STOOL_FEET } : c))),
       // (round their splayed feet and a stride's swing: round their seats alone, walking past one his ankle went 16 cm
       // into its legs, Kenneth's round 8, `lab tavern`)
       ...BAR_STOOLS.map((z) => ({ x: BAR_STOOL_X, z, r: BAR_STOOL_KEEP, h: BAR_STOOL_HIGH })),
@@ -1921,7 +1931,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   // (each seat's own: with its table's among them, every table was one more stool, and his ways round it and his place
   // beside it were kept a stool's room off its edge, `lab tavern`)
   const seatCircles = (): { x: number; z: number; r: number; stool: boolean }[] => [
-    ...b.seats.flatMap((seat) => ownCircles(seat).map((c) => ({ ...c, stool: onOneSpot(seat) }))),
+    ...ownSeats().flatMap((seat) => ownCircles(seat).map((c) => ({ ...c, stool: onOneSpot(seat) }))),
     ...BAR_STOOLS.map((z) => ({ x: BAR_STOOL_X, z, r: 0.17, stool: true })),
   ];
   /** each bench's footprint as it's drawn (its group's `footprint`, room m): kept off by its length, where its one
@@ -1930,7 +1940,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   let benchesAt: BenchFootprint[] | null = null;
   const benchFootprints = (): BenchFootprint[] => {
     if (KEEPER_PICKUP.benchMiddles) return [];
-    return (benchesAt ??= b.seats.flatMap((seat) => seat.outline.map((o) => o.root))
+    return (benchesAt ??= ownSeats().flatMap((seat) => seat.outline.map((o) => o.root))
       .filter((root) => root.userData.footprint)
       .map((root) => ({ x: root.position.x, z: root.position.z, yaw: root.rotation.y, ...root.userData.footprint as { hx: number; hz: number } })));
   };
@@ -3509,7 +3519,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     takeMug(offered);
   }
   /** whether this game's hero is free to take a mug up: in the tavern, not drinking, none in his hand */
-  const takeFree = (): boolean => !!G.player && G.arena.room === 'tavern' && !G.player.casting && drinking < 0
+  const takeFree = (): boolean => !!G.player && G.arena.room === 'tavern' && !storeyApart(false) && !G.player.casting && drinking < 0
     && !ledger.mugs.some((m) => m.place.at === 'hero' && m.place.who === myId());
   /** mug `id` taken up: asked of the host, who rules who took it first (`takeFor`) */
   function takeMug(id: number): void {

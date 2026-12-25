@@ -49,6 +49,7 @@ import * as cloudApi from '../loot/cloudApi';
 import {
   appearOffline, changeFriends, friendsProblem, friendsView, initFriends, invite, onFriends,
   refreshFriends, setAppearOffline, watchFriends, olderVersionNow } from '../net/friends';
+import { storeyApart } from '../world/ground';
 import { mobTeam, onMobSide, pickSide, playsMobs, sideOf, versusOn, VERSUS, versusRoom } from '../net/versus';
 import { FOES_SIDE, foesStateOf, playsFoes, roleAccent, roleOf } from './versusRoles';
 import { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS, type AiLevelId } from '../data/aiHeroes';
@@ -1468,10 +1469,11 @@ const nameTags = new Map<Player, NameTag>();
 /**
  * Whether a player's tag shows: in a room, in the lobby and in a run, every player's, our own too ("name tags should
  * be visible above other players in lobby, and above me as well"); not over one away in the other place, hidden (the
- * hall of heroes hides them), fallen, or our own through our eyes once the camera is there (as it glides in, the
+ * hall of heroes hides them), fallen, on the other floor of a house whose floors are closed off, or our own through our eyes once the camera is there (as it glides in, the
  * hero is still in sight: hidden from the glide's start, its tag was gone over him for 16 frames, `lab coop`'s `ping`).
  */
 const tagShows = (p: Player): boolean => isCoop() && G.players.includes(p) && !p.away && p.obj.visible && p.alive
+  && (p.local || !storeyApart(p.upstairs))
   && !(p.local && lookFacing() !== null && viewSettled());
 
 function nameTagFor(p: Player): NameTag {
