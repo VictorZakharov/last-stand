@@ -95,9 +95,12 @@ export function drawRoomOnMinimap(c: CanvasRenderingContext2D, room: RoomId, wid
   const layerKey = `${roomsOfScene(room).join(',')}|${px}|${roomShotRevision()}`;
   const key = `${layerKey}|${step}`;
   if (!drawn || drawnFor !== key) {
-    drawn = canvasOf(px, px);
+    // (the same canvas through the stair's fade: a new one was up to 9 MB a step of it)
+    if (drawn?.width !== px) drawn = canvasOf(px, px);
     drawnFor = key;
     const own = readCtx2d(drawn);
+    own.save();
+    own.clearRect(0, 0, px, px);
     if (step < FADE_STEPS) own.drawImage(layer('ground', room, width, px, layerKey, shots), 0, 0);
     if (step > 0) {
       own.globalAlpha = step / FADE_STEPS;
@@ -108,6 +111,7 @@ export function drawRoomOnMinimap(c: CanvasRenderingContext2D, room: RoomId, wid
     own.translate(width / 2, width / 2);
     inMetres(own, room, width);
     walls(own, room, 1 / frame.scale);
+    own.restore();
   }
   c.drawImage(drawn, -width / 2, -width / 2, width, width);
 }

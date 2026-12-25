@@ -6,6 +6,7 @@
 // marks the others `part`. Its colour is its material's, the same on every battleground (`minimapPropKit.ts`).
 import { mulberry } from '../util';
 import { bareTree } from './minimapBareTree';
+import { layPlaced } from './minimapStamps';
 import type { Obstacle, PropMark } from '../types';
 import {
   PROP_LOOK, barrel, bevel, box, carved, crown, disc, dome, faceted, flame, glow, light, lightFor, limb, line,
@@ -348,11 +349,30 @@ const DRAWN_LARGER = 1.45;
 /** the order props are painted in: what lies flat first, what stands over it after, trees' crowns last */
 const LAYER: Partial<Record<PropMark['shape'], number>> = { tree: 2, deadTree: 2, beacon: 1, bonfire: 1, brazier: 1 };
 
+/** how far each prop reaches from its middle (m; the sized ones' of their size), its fallen shadow with it */
+const REACH: Record<PropMark['shape'], number> = {
+  beacon: 2, bonfire: 2.6, brazier: 2.6, column: 1, cross: 0.6, deadTree: 2, drum: 0.9, grave: 0.6, log: 2.5,
+  menhir: 1.3, obelisk: 1.25, part: 1.1, rock: 1.2, shaft: 1.9, shroom: 1.9, stump: 1.1, tomb: 1.65, tree: 1.25,
+};
+/** how far a prop's soft shadow and its outline spill past it (px) */
+const SPILL = 8;
+/** the props whose light is added over what's under them (`shine`): a picture of their own can't hold it, so they're
+ *  painted each time */
+const LIT_OVER: ReadonlySet<PropMark['shape']> = new Set(['beacon', 'bonfire', 'brazier']);
+
+/** The size a prop's reach is measured by (m): its mark's, or its circle's where it's a plain stone. */
+function sizeOf(mark: PropMark, o: Obstacle, px: number): number {
+  if (mark.shape === 'part') return Math.max(o.r, px);
+  if (mark.shape === 'deadTree' || mark.shape === 'tree') return mark.size ?? 2;
+  return Math.max(1, mark.size ?? 1);
+}
+
 /** the turn of the prop being painted, so a painter that turns a part of it can turn the light with it and back */
 let lightTurn = 0;
 
 /** Every prop on `c` (its origin the arena's middle), `s` px a metre: each as it looks from above, turned along its
- *  long side, lit from the arena's top left. */
+ *  long side, lit from the arena's top left. Each is painted once and its picture kept while it stands
+ *  (`minimapStamps.ts`). */
 export function drawProps(c: CanvasRenderingContext2D, list: readonly Obstacle[], s: number): void {
   const marked = list.filter((o) => o.mark?.shape !== 'part');
   const layer = (o: Obstacle): number => LAYER[o.mark?.shape ?? 'part'] ?? 0;
@@ -360,15 +380,26 @@ export function drawProps(c: CanvasRenderingContext2D, list: readonly Obstacle[]
   for (const o of marked) {
     const mark = o.mark ?? { shape: 'part' as const };
     const paint = mark.shape === 'part' ? plain : PAINTERS[mark.shape];
-    lightTurn = mark.along ?? 0;
-    lightFor(lightTurn);
-    c.save();
-    c.translate(o.x * s, o.z * s);
-    c.scale(s * DRAWN_LARGER, s * DRAWN_LARGER);
-    c.rotate(lightTurn);
-    c.lineJoin = 'round';
-    paint(c, mark, o, 1 / (s * DRAWN_LARGER));
-    c.restore();
+    const turn = mark.along ?? 0;
+    const metre = s * DRAWN_LARGER;
+    const painted = (on: CanvasRenderingContext2D): void => {
+      lightTurn = turn;
+      lightFor(turn);
+      on.save();
+      on.translate(o.x * s, o.z * s);
+      on.scale(metre, metre);
+      on.rotate(turn);
+      on.lineJoin = 'round';
+      paint(on, mark, o, 1 / metre);
+      on.restore();
+    };
+    if (LIT_OVER.has(mark.shape)) {
+      painted(c);
+      continue;
+    }
+    const reach = REACH[mark.shape] * sizeOf(mark, o, 1 / metre) * metre;
+    const look = `${mark.shape}|${mark.size}|${turn}|${mark.open}|${o.r}`;
+    layPlaced(c, o, look, o.x * s, o.z * s, reach, SPILL, painted);
   }
   lightFor(0);
 }

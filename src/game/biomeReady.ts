@@ -10,6 +10,7 @@ import { SAYS } from './readyingWords';
 import { biomeWarm, fightFoesBuilt, handBiomeOver, warmBiome } from './warmup';
 import { isWarm, needShare, readyingWhile, want, warmed, type Progress } from './warm';
 import { AHEAD } from '../engine/pipelinesAside';
+import { ARENA_SIZES } from '../ui/minimapArena';
 import { readyBiomeMinimapArena, readyBiomeMinimapFloor } from '../ui/hud';
 
 /** the next frame (the fight's warm-up's share read once a frame meanwhile) */
@@ -69,9 +70,12 @@ async function fightAndGround(id: BiomeId, seed: number | undefined, progress: P
     await readyStep(`${id} handed over`, () => handBiomeOver(id));
     await afterFrame();
     await readyStep(`${id} map`, async () => {
-      readyBiomeMinimapFloor(id);
-      await afterFrame();
-      readyBiomeMinimapArena(id);
+      for (const px of ARENA_SIZES) {
+        readyBiomeMinimapFloor(id, px);
+        await afterFrame();
+        readyBiomeMinimapArena(id, px);
+        await afterFrame();
+      }
     }, SAYS.map);
     built = 1;
     glide = 0;

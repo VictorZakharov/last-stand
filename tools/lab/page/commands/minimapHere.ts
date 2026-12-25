@@ -8,6 +8,8 @@ export interface MinimapCommand {
   canary: boolean;
   /** the Homestead's first picture alone, its pipelines held as he walks in (`roomShotWhole.ts`) */
   shot: boolean;
+  /** what's drawn again as a prop breaks and the zoom steps alone, counted (`minimapRedraws.ts`) */
+  redraws: boolean;
 }
 
 /** `lab minimap`: the minimap pictured close up at a round of stands, a line a stand. */
@@ -16,6 +18,11 @@ export async function minimapHere(lab: Lab, command: MinimapCommand): Promise<Re
     const { roomShotWhole } = await import('../roomShotWhole');
     const { lines, problems, moments } = await roomShotWhole(lab, command.canary);
     return { text: ["the Homestead's first picture", ...lines].join('\n'), problems, moments };
+  }
+  if (command.redraws) {
+    const { minimapRedraws } = await import('../minimapRedraws');
+    const { lines, problems } = await minimapRedraws(lab, command.canary);
+    return { text: ['what the minimap draws again', ...lines].join('\n'), problems };
   }
   const { minimapPictures } = await import('../minimapPictures');
   const { lines, problems, moments } = await minimapPictures(lab, command.only, command.canary);

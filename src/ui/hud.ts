@@ -20,10 +20,10 @@ import { partyDecision, waitingForParty } from './coop';
 import { choiceTaught } from './choiceLesson';
 import { isCoop, readying } from '../net/role';
 import { skillArt } from './skillArt';
-import { readyBiomeFloor, readyBiomeArena, sharpPixels } from './minimapArena';
+import { readyBiomeFloor, readyBiomeArena } from './minimapArena';
 import { readCtx2d } from '../core/textures';
 import { MINIMAP_METRES } from './minimapHooks';
-import { drawVillageOnMinimap, villageMinimapScale } from './villageMinimap';
+import { drawVillageOnMinimap, readyVillagePlan, villageMinimapScale } from './villageMinimap';
 import { zoomFor } from './minimapZoom';
 import { initMinimapColumn, minimapSide } from './minimapColumn';
 import { initTrainingPanel } from './trainingPanel';
@@ -222,31 +222,22 @@ export function readyMinimap(): void {
   const pixels = G.renderer.getPixelRatio() * uiScales.hud * (minimapSide(c.canvas) / W) * zoom;
   c.scale(pixels, pixels);
   c.translate(W / 2, W / 2);
+  readyVillagePlan(W);
   drawVillageOnMinimap(c, W, zoom, G.player.pos);
   c.restore();
 }
 
-/** Pre-paints biome `id`'s minimap floor under its loading bar (`game/biomeReady.ts`) so entering Thornwood or Crypt
- *  doesn't rasterize the 1536 px floor canvas on frame 0 of the run. */
-export function readyBiomeMinimapFloor(id: BiomeId): void {
-  const c = mmCtx, W = 200;
-  c.save();
-  const zoom = zoomFor(MINIMAP_METRES);
-  const pixels = G.renderer.getPixelRatio() * uiScales.hud * (188 / W) * zoom;
-  c.scale(pixels, pixels);
-  readyBiomeFloor(id, sharpPixels(c, W), W, W / MINIMAP_METRES);
-  c.restore();
+/** Pre-paints biome `id`'s minimap floor `px` across (`ARENA_SIZES`) under its loading bar (`game/biomeReady.ts`) so
+ *  entering Thornwood or Crypt doesn't rasterize it on frame 0 of the run, nor a step of the zoom there. */
+export function readyBiomeMinimapFloor(id: BiomeId, px: number): void {
+  const W = 200;
+  readyBiomeFloor(id, px, W, W / MINIMAP_METRES);
 }
 
-/** Pre-paints biome `id`'s combined minimap arena canvas under its loading bar (`game/biomeReady.ts`) in its own task. */
-export function readyBiomeMinimapArena(id: BiomeId): void {
-  const c = mmCtx, W = 200;
-  c.save();
-  const zoom = zoomFor(MINIMAP_METRES);
-  const pixels = G.renderer.getPixelRatio() * uiScales.hud * (188 / W) * zoom;
-  c.scale(pixels, pixels);
-  readyBiomeArena(id, sharpPixels(c, W), W, W / MINIMAP_METRES, G.arena.obstaclesOf(id));
-  c.restore();
+/** Pre-paints biome `id`'s combined minimap arena `px` across under its loading bar, in its own task. */
+export function readyBiomeMinimapArena(id: BiomeId, px: number): void {
+  const W = 200;
+  readyBiomeArena(id, px, W, W / MINIMAP_METRES, G.arena.obstaclesOf(id));
 }
 
 /** Whether two skill definitions show the same hotbar icon (a weapon-style switch makes fresh `SkillDef` objects via
