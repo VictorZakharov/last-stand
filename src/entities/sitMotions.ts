@@ -1,5 +1,5 @@
 // Which of the studio's motions a hero sits down by (`sitMotion.ts` plays it): by what he holds and what he sits on.
-// Each is a file of its own, fetched as he first sets off for a seat that asks for it.
+// Each is a file of its own, fetched as soon as he holds what it's for (`readyMotions`).
 import type { Node } from '../engine/api/index.ts';
 import { G } from '../state';
 import type { Seat, SeatSpot } from '../world/seatKit';
@@ -47,6 +47,16 @@ function holdingOf(stows: readonly Stowed[], weapon: string | null): string | nu
   if (shield) return 'shield';
   if (stows[0].kind) return stows[0].kind;
   return stows[0].long ? (weapon ?? '').toLowerCase() : 'one';
+}
+
+/** the kinds of seat the motions are for, each a file's first word */
+const KINDS = ['back', 'bed', 'chair', 'fire', 'log'] as const;
+
+/** Every motion for what he holds asked for now, ahead of the first seat. Asked for as he came to one, a slow one, or
+ *  one of a build replaced since, left him sat with his staff held out in the air (from play, at the chessboard). */
+export function readyMotions(stows: readonly Stowed[], weapon: string | null): void {
+  const holding = holdingOf(stows, weapon);
+  if (holding) for (const kind of KINDS) motionNamed(`${kind}-${holding}`);
 }
 
 /** The motion he sits down at `spot` by, its name; none where he keeps a one-hander on his lap. */

@@ -26,6 +26,9 @@ export async function chessTogether(pair, callPage, lines, canary, film, picture
   return [];
 }
 
+/** the most frames a player may take to walk to his chair, put by what he carries and sit */
+const SITS_WITHIN = 1200;
+
 // One clock, real pointer picks, only the partner's camera recorded. Swing over
 // both neighbouring files before dropping, so a replay of the ply cannot pass.
 async function dragPawn(pair, call, lines, pictures, actor, observer, board, canary) {
@@ -126,7 +129,7 @@ async function playFour(pair, callPage, lines, pictures, drag) {
     await advance(12);
     await act(host, 'room');
   }
-  await waitFor(s => s.seated, 400);
+  await waitFor(s => s.seated, SITS_WITHIN);
   const seats = await read();
   if (new Set(seats.map(s => s.army)).size !== humans || seats.some(s => !s.seated || s.four !== 'play')) {
     return ['Missing or duplicate seats ' + JSON.stringify(seats)];
@@ -232,7 +235,7 @@ async function filmedGame(pair, callPage, lines, film) {
   await act(pair.guest, 'ready');
   await play(65);
   let seats = await both('read');
-  for (let i = 0; i < 14 && seats.some(s => !s.sat); i++) {
+  for (let i = 0; i < SITS_WITHIN / 6 && seats.some(s => !s.sat); i++) {
     await play(6);
     seats = await both('read');
   }
@@ -299,8 +302,9 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
   await both('ready');
   await pair.run(420);
   let seats = await both('read');
-  if (seats.some(s => s.guided && !s.sat)) {
-    await pair.run(200);
+  // (sat once what he carries is on his back, 4 to 6 s)
+  for (let waited = 0; waited < SITS_WITHIN && seats.some(s => s.guided && !s.sat); waited += 60) {
+    await pair.run(60);
     seats = await both('read');
   }
   if (!seats.every(s => s.sat && s.partner && s.phase === 'playing') || seats[0].side === seats[1].side) {

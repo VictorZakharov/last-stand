@@ -123,7 +123,7 @@ const STATE: Steps = {
     const spot = seatSpot(fourSeats()[0])!;
     await standAt(lab, spot.fx, spot.fz, spot.yaw);
     G.player.sitting.takeSeat(G.player, spot);
-    await lab.until(chessOpen, 400, 'Chair did not open chess');
+    await lab.until(chessOpen, 1200, 'Chair did not open chess');
     click('[data-mode="four"]');
     click('.ch-card.ch-action');
     sitPartner(1, 'mage');

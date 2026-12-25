@@ -813,6 +813,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   j.hips.add(tunicSkirt);
   const legs = new LegIK(j), sitLegs = new LegsEase(j);
   let facing = 0, wheel = 0;
+  /** how far his head wanders as he stands or sits idle (0 to 1): none as he watches a chess piece in his hand */
+  let wanders = 1;
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   let lastName = '', lastK = 1;
@@ -1376,7 +1378,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const amt = 1 - Math.min(1, move * 2), sway = Math.sin(t * 0.45) + 0.3 * Math.sin(t * 1.07 + 2), br = Math.sin(t * 1.8);
       j.body.position.x += 0.025 * sway * amt; j.hips.rotation.z += 0.055 * sway * amt; j.spine.rotation.z += -0.035 * sway * amt - 0.03 * amt; j.neck.rotation.z += -0.025 * sway * amt;
       j.hips.rotation.y += -0.12 * amt; j.chest.rotation.y += 0.08 * amt;
-      j.neck.rotation.y += 0.12 * Math.sin(t * 0.31) * amt; j.neck.rotation.x += 0.04 * Math.sin(t * 0.53 + 1) * amt;
+      wanders = damp(wanders, st.watches ? 0 : 1, 8, dt);
+      j.neck.rotation.y += 0.12 * Math.sin(t * 0.31) * amt * wanders;
+      j.neck.rotation.x += 0.04 * Math.sin(t * 0.53 + 1) * amt * wanders;
       // (the free arm hanging at his side as the warrior's and the ranger's do, drifting a little: held out before him with
       // the elbow bent, it read as a pose struck)
       j.shoulderL.rotation.x += 0.03 * Math.sin(t * 0.6) * amt;

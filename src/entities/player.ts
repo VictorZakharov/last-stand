@@ -13,7 +13,7 @@ import { bedPose } from '../furniture/game/bedRest';
 import { SEAT, seatNear, type SeatSpot } from '../world/seats';
 import type { BakedMotion } from './bakedMotion';
 import { SitMotion } from './sitMotion';
-import { edgeOf, frontOf, motionFor, motionNamed } from './sitMotions';
+import { edgeOf, frontOf, motionFor, motionNamed, readyMotions } from './sitMotions';
 import { wordwatchTop } from '../world/wordwatchSeats';
 import { flippingGlass, glassPose } from '../game/hourglass';
 import { drawingCup, stillPose } from '../furniture/game/copperStill';
@@ -952,6 +952,20 @@ export class Player {
     return this.gear.twoHanded ? SEAT.ground.further : SEAT.ground.nearer;
   }
 
+  /** what he held as his motions were last asked for (`readySits`) */
+  private readiedFor = '';
+  /** The motions he may sit down by asked for as what he holds changes, once he's in play. */
+  private readySits(): void {
+    const { weapon, offWeapon, shield } = this.gear;
+    const held = `${weapon}|${offWeapon}|${shield}`;
+    if (held === this.readiedFor || !this.model.hands) return;
+    const stows = this.model.stows?.() ?? [];
+    // (dressed before what he holds shows: asked again)
+    if (weapon && !stows.length) return;
+    this.readiedFor = held;
+    readyMotions(stows, weapon ?? null);
+  }
+
   /** The motion he sits down by at `spot` with what he carries (`Sitter.sitMotion`). */
   sitMotion(spot: SeatSpot): { name: string; motion: BakedMotion } | null | undefined {
     const name = this.model.hands ? motionFor(spot, this.model.stows?.() ?? [], this.gear.weapon ?? null) : null;
@@ -1062,6 +1076,7 @@ export class Player {
       const pointing = peace && !this.idle && !this.out && !G.menuOpen && !dialogOpen();
       this.sitting.point(this, pointing ? cursorRay() : null, dt, peace);
     }
+    if (this.local) this.readySits();
     if (this.local && this.sitting.guided && peace) {
       this.sitting.update(this, dt, true, false);
       this.goal.set(0, 0, 0);
@@ -2263,6 +2278,7 @@ export class Player {
         // (gone through his sit's motion on his feet, he isn't sat yet)
         sit: seat?.motion && seat.w <= 0 ? null : seat,
         chessQuiet: this.chessQuiet,
+        watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),
         over: resting ?? (chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
           ? () => this.sitting.drawChair(this.model.hands!)
