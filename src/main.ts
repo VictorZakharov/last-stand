@@ -135,6 +135,7 @@ import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prep
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { queueWatchmen, updateWatchtowers } from './game/watchtowers';
 import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
+import { updateBirds } from './game/villageBirds';
 import { folkInTime } from './game/villageFolk';
 import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { LobbyPace } from './game/rowSlices';
@@ -1819,6 +1820,7 @@ function update(dt: number, draw = true): void {
   updateVillage(dt);
   stepWalkView(dt);
   updateWatchtowers(dt);
+  updateBirds(dt);
   updateAnimals(dt);
   updateRooms();
   updateRoomsAhead(villageMapOpen() && !G.arena.room);
