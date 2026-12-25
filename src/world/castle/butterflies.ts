@@ -6,7 +6,7 @@ import {
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clamp, mulberry, TAU } from '../../util';
 
-const COUNT = 26, FIREFLIES = 40;
+const COUNT = 48, FIREFLIES = 40;
 /** a wing's length (m), larger than life: they're seen from the game's top view */
 const WING = 0.17;
 const HUES = [0xf08a24, 0xf4d23c, 0x5fa8ee, 0xf6f1e4, 0xc85a9a, 0x7fd0c0];
