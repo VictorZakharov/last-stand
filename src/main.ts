@@ -119,7 +119,7 @@ import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/s
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
 import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
-import { startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
+import { readyTourAhead, startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
@@ -2059,7 +2059,11 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   // (photo mode's camera, flown by the browser's clock too: solo the game stands frozen meanwhile)
   if (revealed) photoFrame(Math.min(rawDt, 0.1));
   // (the village tour's camera, flown by the browser's clock too; a tester's `?tour=1` starts it once the village is up)
-  if (revealed) { tourIfPending(false); tourFrame(Math.min(rawDt, 0.1)); }
+  if (revealed) {
+    if (heroSelectOpen()) readyTourAhead(Math.min(rawDt, 0.1));
+    tourIfPending(false);
+    tourFrame(Math.min(rawDt, 0.1));
+  }
   // (worn items' glow: its wisps' drift and breath, wherever a hero is drawn)
   tickItemGlow(G.time);
   drawBattleLog();

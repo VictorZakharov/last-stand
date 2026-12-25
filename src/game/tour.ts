@@ -23,9 +23,9 @@ import { viewArms } from '../entities/viewModel';
 import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, campfireAt, hallAt, insideHome, stashAt, villagersAt, yardAt } from '../data/tour';
 import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
-import { buildTourRow, showTourRow, tourRowReady } from './hall';
+import { buildTourRow, hallOpen, hallReady, showTourRow, tourRowReady } from './hall';
 import { residentsReady, roomComing } from './rooms';
-import { levelForTour, tourRead, watchForTour } from '../core/quality';
+import { keepHallLevel, levelForTour, tourRead, tourReads, watchForTour } from '../core/quality';
 import { beginRoomWorkers, reserveCameraRoom, roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
@@ -316,6 +316,8 @@ const tourRoomReady = (id: typeof tourRooms[number]): boolean =>
 
 /** the longest the village's frames are read for the tour's level (ms) */
 const LEVEL_READ_MS = 1000;
+/** and how long they're left to settle first (ms) */
+const LEVEL_SETTLE_MS = 500;
 
 // Everything the flight shows is built before it leaves: held at a cut for a stop still loading, the tour stopped
 // half way (from a review). Its workers start with the lobby's warm-up, so the wait is what's left.
@@ -324,6 +326,9 @@ const allReady = (): boolean => tourRooms.every(tourRoomReady) && needShare('par
 /** The graphics level chosen from the village as it stands, before anything is built at it: Auto is held from
  *  takeoff to landing (main.ts). A device that doesn't time its GPU keeps the level it has. */
 async function chooseLevel(): Promise<void> {
+  if (!tourReads()) return;
+  // (the first frames after the hall or the loading screen read dear: 6.5 ms where the same view reads 1.4)
+  await new Promise(done => setTimeout(done, LEVEL_SETTLE_MS));
   watchForTour();
   const until = performance.now() + LEVEL_READ_MS;
   while (!tourRead() && performance.now() < until) await new Promise(done => setTimeout(done, 100));
@@ -334,7 +339,6 @@ async function chooseLevel(): Promise<void> {
 /** The living room and the heroes built side by side, then the residents' rooms a house at a time (all at once, their
  *  workers took five of the machine's cores). `progress` fills the bar of a tour that waits for all of it. */
 async function prepare(progress: Progress = () => {}): Promise<void> {
-    await chooseLevel();
     urgeHeroes(true);
     want('heroes');
     want('rooms');
@@ -393,6 +397,25 @@ async function prepare(progress: Progress = () => {}): Promise<void> {
     }
 }
 
+/** the first visit's tour being readied behind the hero selection, and who its progress is told to */
+let ahead: Promise<void> | null = null;
+let aheadTold: Progress | null = null;
+/** how long the hall has stood ready (s): Auto reads its level there first (`sampleHallQuality`) */
+let stoodReady = 0;
+const AHEAD_AFTER = 1.5;
+
+/** A first visit's tour readied while its hero is being chosen, so little is left to wait for (from a review: 20 s of
+ *  loading). Called each frame the hero selection is open, `dt` s after the last. */
+export function readyTourAhead(dt: number): void {
+  if (!pending || !afterHero || ahead || state.preparing || !hallOpen() || !hallReady()) return;
+  if ((stoodReady += dt) < AHEAD_AFTER) return;
+  mark('readying ahead');
+  keepHallLevel();
+  reserveCameraRoom('home');
+  ahead = prepare((share, glide) => aheadTold?.(share, glide))
+    .catch((error: unknown) => { console.error('the tour could not be readied ahead', error); });
+}
+
 /** Fly from the player's settled view without entering a room or moving the hero. */
 export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed() || (options.manual && state.preparing)) return false;
@@ -402,7 +425,12 @@ export function startTour(options: TourOptions = {}): boolean {
   if (allReady() && !options.first) { begin(options); return true; }
   if (state.preparing) return true;
   state.preparing = true;
-  const work = readyingWhile('Readying the tour', prepare).then(() => begin(options));
+  const work = readyingWhile('Readying the tour', async (progress) => {
+    aheadTold = progress;
+    await ahead;
+    await chooseLevel();
+    await prepare(progress);
+  }).then(() => begin(options));
   void work.catch((error: unknown) => {
     console.error('the tour could not be readied', error);
     skipTour();

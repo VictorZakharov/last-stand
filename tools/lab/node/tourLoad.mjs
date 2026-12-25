@@ -295,7 +295,10 @@ export async function tourLoad(labBrowser, { device, first }) {
       const visit = await open(false);
       await visit.page.goto(server.url, { waitUntil: 'domcontentloaded' });
       await visit.page.waitForSelector('#heroes:not(.hidden) .hs-choose:not(.cold)', { timeout: 60_000 });
-      await visit.page.waitForTimeout(2000);
+      // (TOUR_LINGER=<ms> is how long the player looks at the heroes: the tour is readied meanwhile)
+      const looking = await cost(browser, visit.page,
+        () => visit.page.waitForTimeout(Number(process.env.TOUR_LINGER ?? 2000)));
+      lines.push(costLine('First visit, looking at the heroes', looking));
       await visit.page.keyboard.press('Enter', { delay: 150 });
       const busy = await profiled(visit.page, () => firstMove(visit.page));
       lines.push(await breakdown(visit.page, 'First visit, after choosing'), ...busy);

@@ -762,11 +762,28 @@ export function sampleHallQuality(dt: number): string | null {
   return `hall preview ${level} from ${from} (GPU ${gpu.toFixed(2)} ms)`;
 }
 
+/** whether the hall's level is kept as it closes: the village tour is being readied at it */
+let keptForTour = false;
+
+/** What's built from here in the hall is for the tour that follows: its level kept past the hall (a switch then would
+ *  compile it all again), on trial once landed. */
+export function keepHallLevel(): void { keptForTour = true; }
+
 /** Resume the village's level and its unfinished Auto measurement with fresh frames. */
 export function endHallQuality(): void {
   if (!hall) return;
   const { base } = hall;
   hall = null;
+  if (keptForTour) {
+    keptForTour = false;
+    if (setting === 'auto' && QUALITY_ORDER.indexOf(level) < QUALITY_ORDER.indexOf(base)) {
+      aboveNext = false;
+      trialFrom = base;
+      jumpTrial = true;
+    }
+    holdQuality();
+    return;
+  }
   if (setting === 'auto' && level !== base) apply(base, budget);
   else holdQuality();
 }
@@ -974,6 +991,9 @@ let tourGpu: number[] | null = null;
  *  bar, where Auto's own windows are held. */
 export function watchForTour(): void { tourGpu = setting === 'auto' ? [] : null; }
 
+/** Whether the tour's level is to be read at all: the player's own choice stands, and High has nowhere to go. */
+export const tourReads = (): boolean => setting === 'auto' && level !== QUALITY_ORDER[0];
+
 /** Whether enough of them have come to judge by (none ever do where the device doesn't time its GPU). */
 export const tourRead = (): boolean => (tourGpu?.length ?? 0) >= 3 * AUTO_QUALITY.gpuFrames;
 
@@ -988,7 +1008,9 @@ export function levelForTour(): string | null {
   tourGpu = null;
   if (setting !== 'auto' || inFight() || !times || times.length < AUTO_QUALITY.gpuFrames) return null;
   autoRunBegins();
-  const from = level, gpu = median(times), to = jumpTarget(from, gpu);
+  // (the lower quartile: warm-ups drawn between the view's own frames read them dear, 4.3 ms where 1.4 to 2.1)
+  times.sort((a, b) => a - b);
+  const from = level, gpu = times[Math.floor(times.length / 4)], to = jumpTarget(from, gpu);
   const said = `the GPU ${gpu.toFixed(1)} ms at ${from}`;
   aboveNext = false;
   pending = null;
