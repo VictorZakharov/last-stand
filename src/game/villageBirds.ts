@@ -11,7 +11,7 @@ import { birdsLook } from '../engine/looks/birds';
 import { G } from '../state';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
-import { birds as songs } from '../core/sounds/birds';
+import { call, outdoors } from '../core/sounds/villageLife';
 import { hearthfinch } from '../core/sounds/hearthfinch';
 import { BIRD_HABITS, FLOCKS, SWALLOWS, type BirdPlace, type Flock } from '../data/villageBirds';
 import { heroesOutdoors, leadsVillage, shareLife, villageClock } from '../net/villageLink';
@@ -300,6 +300,7 @@ function show(b: Bird, k: number, t: number, dt: number): void {
     return;
   }
   const goes = t < b.left, place = goes ? b.places[b.was] : to, landed = goes ? 9 : t - b.left - lasts(b), settles = Math.max(0, 1 - landed / 0.35), breath = Math.sin(t * 5.5 + b.seed) * 0.012;
+  if (landed >= 0 && landed < dt && b.flights) outdoors('wings', 1 - Math.hypot(G.player.pos.x - place.x, G.player.pos.z - place.z) / 12);
   // (down on its legs as it lands, and before it springs)
   const low = Math.max(smooth(0, 0.08, landed) * (1 - smooth(0.08, 0.35, landed)), goes ? smooth(b.left - CROUCHES, b.left, t) : 0);
   // (its head goes from one look to the next in a flick)
@@ -331,13 +332,12 @@ const feedsFrom = (b: Bird, t: number): Standing => Object.assign(feeds(b, b.fro
 const SINGS = 9;
 /** Its head thrown back as it sings, from a perch: a phrase now and then, heard from near. */
 function sung(b: Bird, t: number): number {
-  if (b.kind === 'dove' || b.kind === 'magpie') return 0;
   const n = Math.floor(t / SINGS + b.seed), into = (t / SINGS + b.seed - n) * SINGS;
   if (dice(b.seed + 21, n) > 0.55 || G.arena.village.night > 0.5) return 0;
   if (into < 0.4 && b.sang !== n) {
     b.sang = n;
     const at = whereNow(b, t), metres = Math.hypot(G.player.pos.x - at.x, G.player.pos.z - at.z);
-    if (metres < 18) songs.blueTit((1 - metres / 18) ** 2 * 0.9);
+    if (metres < 18) call(b.kind, metres);
   }
   return smooth(0, 0.15, into) * (1 - smooth(1.1, 1.4, into));
 }
@@ -352,9 +352,12 @@ function hawking(n: number, t: number, into: Point): Point {
   into.y = HAWKS + 1.7 * Math.sin(t * 0.53 + n * 1.3) + 1.1 * Math.sin(t * 0.91 + n);
   return into;
 }
-function hawk(k: number, n: number, t: number): void {
+function hawk(k: number, n: number, t: number, dt: number): void {
   const p = hawking(n, t - 0.06, BEFORE), q = hawking(n, t + 0.06, AFTER), dx = q.x - p.x, dz = q.z - p.z, flat = Math.hypot(dx, dz), facing = Math.atan2(dx, dz), climb = Math.atan2(q.y - p.y, flat);
   const o = hawking(n, t + 0.4, HERE), turn = wrap(Math.atan2(o.x - q.x, o.z - q.z) - facing), at = hawking(n, t, HERE), burst = smooth(-0.15, 0.25, Math.sin(t * 1.7 + n * 2.1));
+  if (G.arena.village.night < 0.5 && Math.floor((t + n * 4.3) / 23) !== Math.floor((t - dt + n * 4.3) / 23)) {
+    call('swallow', Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z, at.y));
+  }
   lay(k, at, facing, -climb, Math.max(-1.1, Math.min(1.1, -turn * 1.9)), 1, t * 7 * TAU, 0.08 + 0.62 * burst, 0, 0, 0.35 + 0.5 * Math.min(1, Math.abs(turn) * 2), 'swallow', 0, 1);
 }
 
@@ -415,7 +418,7 @@ function step(dt: number): void {
   const t = villageClock();
   if (dt && leadsVillage()) thinks(t, heroes(dt));
   flown.forEach((b, k) => show(b, k, t, dt));
-  for (let n = 0; n < SWALLOWS; n++) hawk(flown.length + n, n, t);
+  for (let n = 0; n < SWALLOWS; n++) hawk(flown.length + n, n, t, dt);
 }
 
 /** The birds' frame, while the village shows (game/villageAnimals.ts tells the party of them with the animals). */

@@ -116,7 +116,8 @@ export class Quadruped {
     this.steps.tempo = 1 + 0.055 * Math.sin(now.t * 0.83) + 0.035 * Math.sin(now.t * 2.17 + 1.3);
     if (now.going) this.steps.step(dt, this.root, now.going);
     const lie = now.lie, wash = (now.wash ?? 0) * (1 - lie), stretch = (now.stretch ?? 0) * (1 - lie), sit = Math.max(now.sit, wash) * (1 - lie) * (1 - stretch);
-    const up = Math.max(0, 1 - lie - sit - stretch), walk = now.walk * up, t = now.t;
+    const pivot = Math.min(1, Math.abs(now.going?.turn ?? 0) / 2.5) * Math.max(0, 1 - (now.going?.speed ?? 0) / 0.55);
+    const up = Math.max(0, 1 - lie - sit - stretch), walk = Math.max(now.walk, pivot * 0.8) * up, t = now.t;
     const { holds, unit } = this.kind, feed = now.feed * up;
     const h = mixed([[holds.stand, (up - walk) * (1 - now.feed)], [holds.walk, walk * (1 - now.feed)], [holds.feed, feed], [holds.sit, sit], [holds.lie, lie], [holds.stretch, stretch]]);
     const breath = Math.sin(t * 2.2), lick = Math.sin(t * 13), beat = (now.going ? this.steps.round : now.round) * Math.PI * 2;
@@ -164,14 +165,14 @@ export class Quadruped {
     const flops = Math.sin(beat * 2 - 1.4) * (this.kind.flop ?? 0) * walk * (0.4 + 0.6 * trot);
     this.bone('earL').rotation.set(flops - 0.1 * stretch, 0.5 * flick - look * 0.15, 0);
     this.bone('earR').rotation.set(flops - 0.1 * stretch, -0.3 * Math.max(0, Math.sin(t * 0.61)) ** 40 - look * 0.15, 0);
-    this.legs(now, h, walk, wash, lick, up);
+    this.legs(now, h, walk, wash, lick, up, pivot);
     this.swung += dt * now.wag * 0.75;
     this.was = t;
     this.tail(h, t, now.wag, sit + lie, walk, beat, bend, leans);
   }
 
   /** Each paw's ball put where it's to be: its last bone leant, then the two above it bent to reach that. */
-  private legs(now: Pose, h: Hold, walk: number, wash: number, lick: number, up: number): void {
+  private legs(now: Pose, h: Hold, walk: number, wash: number, lick: number, up: number, pivot: number): void {
     const cos = Math.cos, sin = Math.sin, spine = this.along(h), { rig: { at: AT }, stride: STRIDE, planted: PLANTED, lift: LIFT, washes: licks } = this.kind;
     const ribs = AT.get('ribs')!, pelvis = AT.get('pelvis')!;
     for (const [n, s] of [['L', 1], ['R', -1]] as const) for (const front of [true, false]) {
@@ -182,7 +183,7 @@ export class Quadruped {
       const { swing, gone } = foot, along = foot.z * up, full = foot.full * up;
       // (going down to sit or lie, or getting up, it steps its feet to where they'll be, one side and then the other)
       const down = 1 - up, moves = down > 1e-3 ? ((front ? h.front : h.hind) - home * up) / down - home : 0, turn = n === 'L' ? ramp(0, 0.7, down) : ramp(0.3, 1, down);
-      const lift = foot.high * LIFT * (1 + 0.3 * (now.going ? this.steps.trot : 0)) * up + Math.sin(turn * Math.PI) * Math.min(0.02 * this.kind.unit, Math.abs(moves) * 0.16);
+      const lift = foot.high * LIFT * (1 + pivot * 0.65 + 0.3 * (now.going ? this.steps.trot : 0)) * up + Math.sin(turn * Math.PI) * Math.min(0.02 * this.kind.unit, Math.abs(moves) * 0.16);
       // (its heel comes up behind it before the paw leaves, and the paw hangs as it's carried forward)
       const heel = (!swing ? ramp(0.55, 1, gone) * 0.55 - ramp(0.45, 0, gone) * 0.22 : 0.55 + Math.sin(swing * Math.PI) ** 2 * 0.5 - 0.77 * swing * swing * (3 - 2 * swing)) * full;
       // (a foreleg's knee folded under it, its shin trailing, and straightened before it's set down)

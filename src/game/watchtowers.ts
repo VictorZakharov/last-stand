@@ -81,9 +81,12 @@ function begin(tower: Tower, down: boolean, order: boolean, then: (() => void) |
   const view = { yaw: cameraYaw() + Math.PI, pitch: viewPitch() }, faces = tower.turn + Math.PI;
   const round = Math.max(Math.abs(wrapped(faces - p.facing)), viewMode() === 'first' ? Math.abs(wrapped(faces - view.yaw)) : 0);
   const turning = Math.max(0.3, TURN.most * (round / Math.PI)), dir = down ? -1 : 1;
+  // Give a long approach across the deck time of its own, even when already facing the rails.
+  const head = bodyAt(CLIMB_LONG), [hx, hz] = fromTower(tower, [head.x, head.z]);
+  const lead = down ? Math.max(turning, 0.42, Math.hypot(hx - p.pos.x, hz - p.pos.z) / 1.65) : 0;
   climb = {
     tower, way: { t: down ? CLIMB_LONG : 0, v: dir, dir }, age: 0, from: p.pos.clone(), facing: p.facing, view, turning,
-    lead: down ? turning : 0, gaze: down ? 1 : 0, order: order ? dir : 0, then,
+    lead, gaze: down ? 1 : 0, order: order ? dir : 0, then,
   };
   p.walkTo = null;
   p.inScene = true;
@@ -148,8 +151,10 @@ function climbOn(dt: number): void {
   c.gaze += ((way.dir < 0 ? 1 : 0) - c.gaze) * (1 - Math.exp(-GAZES * dt));
   const at = bodyAt(way.t), [x, z] = fromTower(tower, [at.x, at.z]);
   // (from wherever he stood onto the ladder's way, over its first part: the climb down starts by walking to its head)
-  const join = smooth(c.age / Math.max(lead || CLIMB.on, 0.3)), faces = tower.turn + Math.PI;
-  p.pos.set(from.x + (x - from.x) * join, 0, from.z + (z - from.z) * join);
+  const join = smooth(c.age / (lead || CLIMB.on)), faces = tower.turn + Math.PI;
+  // Shift weight onto the planted foot as he turns to back over the lip.
+  const shift = lead ? 0.055 * Math.sin(join * Math.PI * 2) : 0;
+  p.pos.set(from.x + (x - from.x) * join + Math.cos(faces) * shift, 0, from.z + (z - from.z) * join - Math.sin(faces) * shift);
   p.vel.set(0, 0, 0);
   p.facing = c.facing + wrapped(faces - c.facing) * smooth(c.age / c.turning);
   if (ladderPlant.viewTurnsBody && viewMode() === 'first') p.facing = cameraYaw() + Math.PI;

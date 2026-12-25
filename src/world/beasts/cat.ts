@@ -66,8 +66,8 @@ function bodyParts(): Part[] {
 }
 
 const COATS = [
-  { back: 0x474b54, side: 0x5d626c, pale: 0x7d828b, stripe: 0x2f3239, iris: 0x9db04e, nose: 0x45424a, bridge: 0x50545d, bars: 0.42, socks: false },
-  { back: 0x834a25, side: 0x9c5f37, pale: 0xc9a07c, stripe: 0x4f2712, iris: 0xa89455, nose: 0x96655a, bridge: 0x935a34, bars: 0.9, socks: false },
+  { back: 0x242534, side: 0x383946, pale: 0xddd6ca, stripe: 0x2f3239, iris: 0x87c9ab, nose: 0x45424a, bridge: 0x50545d, bars: 0.18, socks: true },
+  { back: 0x834a25, side: 0xbe713c, pale: 0xc9a07c, stripe: 0x4f2712, iris: 0xa89455, nose: 0x96655a, bridge: 0x935a34, bars: 0.9, socks: false },
 ];
 type Coat = typeof COATS[number];
 /** A tabby's coat: bars down its sides that lean with its ribs, a dark line along its back, rings round its legs and

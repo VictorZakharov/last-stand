@@ -77,6 +77,7 @@ const jawParts = (): Part[] => [
   limb('jaw', [0, 0.612, 0.338], [0, 0.6095, 0.4], 0.023, 0.0165, 0.01), limb('jaw', [0, 0.6095, 0.4], [0, 0.6135, 0.434], 0.0165, 0.0105, 0.008),
 ];
 
+const MERLE = new Color(0x85838a);
 const BLACK = new Color(0x241f1d), SHEEN = new Color(0x3d3330), TAN = new Color(0xa3683a), WHITE = new Color(0xf0e8da);
 /** Its coat by where on it a point is. */
 const coat: Tones = (at, normal, into) => {
@@ -97,6 +98,9 @@ const coat: Tones = (at, normal, into) => {
     if (y < 0.3 && z > 0.05) { white = Math.max(white, ramp(0.235, 0.2, y + wander)); tan = ramp(0.33, 0.29, y + wander); }
     if (y < 0.33 && z < 0) { white = Math.max(white, ramp(0.13, 0.1, y + wander)); tan = ramp(0.24, 0.19, y + wander) * 0.9; }
   }
+  // A broken blue-grey saddle with little islands of dark guard hairs.
+  const patches = fbm(x * 12 + 7, y * 11, z * 9, 3);
+  if (z < 0.23 && y > 0.26) into.lerp(MERLE, ramp(0.48, 0.62, patches) * ramp(0.26, 0.4, y));
   into.lerp(TAN, tan).lerp(WHITE, white);
   into.multiplyScalar(0.78 + 0.42 * fbm(x * 130, y * 60, z * 34, 2));
 };
