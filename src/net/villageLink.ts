@@ -41,12 +41,15 @@ let ahead = 0, sayT = 0, wholeT = 0, heardBy = '';
 /** The village's clock (s), one for every game in the room. */
 export const villageClock = (): number => G.time + ahead;
 
-/** Whether this game decides what the village's creatures do: alone, or in the lowest slot of those out in it. */
-export function leadsVillage(): boolean {
-  if (lifePlant.apart) return true;
-  const own = link.slot();
-  return !link.outdoors().some(({ slot }) => slot < own);
+/** The partner whose game leads the village, '' where this one does: the lowest slot of those out in it. */
+function leader(): string {
+  let id = '', slot = link.slot();
+  for (const one of link.outdoors()) if (one.slot < slot) ({ id, slot } = one);
+  return id;
 }
+
+/** Whether this game decides what the village's creatures do. */
+export const leadsVillage = (): boolean => lifePlant.apart || leader() === '';
 
 /** The party told, each frame the village shows. */
 export function tellVillage(dt: number): void {
@@ -71,8 +74,7 @@ export function tellVillage(dt: number): void {
 
 onMessages(['vl'], (m, from) => {
   // (from the one who leads alone, as this game sees it: two never both told it what to do)
-  const others = link.outdoors(), who = others.find(({ id }) => id === from);
-  if (!who || lifePlant.apart || who.slot > link.slot() || others.some(({ slot }) => slot < who.slot)) return;
+  if (lifePlant.apart || from !== leader()) return;
   if (typeof m.c === 'number' && Number.isFinite(m.c)) {
     const off = m.c / 1000 - villageClock();
     // (eased onto it: a late message would have set it back)
