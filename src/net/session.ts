@@ -73,6 +73,7 @@ import { isWarm, want, warmed } from '../game/warm';
 import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
 import { setTavernLink } from './tavernLink';
+import { setVillageLink } from './villageLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
 import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, resumePossessions, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
   versusWelcome } from './versus';
@@ -1965,6 +1966,12 @@ export function partnersInTavern(): { id: string; player: Player }[] {
 export const partnerPlayer = (id: string): Player | null => session.peers.get(id)?.player ?? null;
 // (the keeper's way to the party: net/tavernLink.ts)
 setTavernLink({ send: sendTavern, self: selfId, host: hostOf, inTavern: partnersInTavern, partner: partnerPlayer });
+// (and the village's life's: net/villageLink.ts)
+setVillageLink({
+  send: (m, to) => { if (to.length) send('ctl', m, to); },
+  slot: villageSlot,
+  outdoors: () => [...session.peers.values()].flatMap(({ id, slot, player, inRun, room }) => (player && !inRun && !room && !occupied(id) ? [{ id, slot, player }] : [])),
+});
 setVersusNet({
   key: () => active?.key ?? '',
   self: selfId,
