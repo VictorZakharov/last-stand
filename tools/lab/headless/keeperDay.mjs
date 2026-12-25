@@ -358,6 +358,12 @@ const PARTS = {
     const { talkedTo } = await day.host.load('/tools/lab/page/keeperTalkedTo.ts');
     day.take(await talkedTo(day, { talks: TALKS, tasks: TALKED_AT, flownIn: FLOWN_IN, flownOut: FLOWN_OUT, inPicture: IN_PICTURE }, canary));
   },
+  // (his hand let go of the bar on a fast screen: 360 frames a second left his arm stuck out, #1760)
+  async fastscreen(day, canary) {
+    const { fastScreen } = await day.host.load('/tools/lab/page/keeperFastScreen.ts');
+    day.take(fastScreen(day, canary));
+    day.watch.forget();
+  },
   async hops(day) {
     const { keeperHops } = await day.host.load('/tools/lab/page/keeperHops.ts');
     day.take(await keeperHops(day.tv, day.frames, () => day.watch.forget()));
@@ -437,7 +443,7 @@ const PARTS = {
 };
 export const DAY_PARTS = Object.keys(PARTS);
 /** the parts with a planted fault of their own: with `--canary` the watch's other findings are the plant's */
-const PLANTED = new Set(['tasks', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'seen', 'slides', 'talks', 'awry', 'drawn']);
+const PLANTED = new Set(['tasks', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
 
 /** The bar's and the back counter's tops (room m), as a hand's trail reads them. */
 async function counters(host) {

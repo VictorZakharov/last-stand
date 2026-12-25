@@ -141,6 +141,8 @@ const DIGITS_OPEN = 1;
 const SEAT_EASE = 0.2;
 /** the most its move a frame changes from the last frame's (m: a hand speeds up and slows, never snaps) */
 const ARM_SPEED_CHANGE_MOST = 0.008;
+/** how often the share of an arm's way it may go in a frame is halved to find it: at least, and for a small one at most */
+const SHARE_HALVED = 7, SHARE_HALVED_MOST = 20;
 /** the most an elbow moves in his chest's frame in a 60th of a second (m), and bends (rad) */
 const ELBOW_MOVE_MOST = 0.03, ELBOW_BEND_MOST = 0.2;
 /** how fast an arm's elbow pole eases to a new one (1/s) */
@@ -182,8 +184,9 @@ export const KEEPER_ARMS = { offBody: true, offHips: true, heldNear: false, roll
 export const KEEPER_GAIT = { flat: false, cross: false };
 /** (switches for `lab tavern --canary`, how steady his body is drawn: `apronStill`, the apron's skirt left as built
  *  over his legs; `shake`, his carried hand shaken a centimetre either way, frame by frame (Victor's review of #1062);
- *  `snapLean`, his lean and bend eased as a share a frame, as before Kenneth's notes) */
-export const KEEPER_STEADY = { apronStill: false, shake: false, snapLean: false };
+ *  `snapLean`, his lean and bend eased as a share a frame, as before Kenneth's notes; `coarse`, an arm's share of its
+ *  way found to 1/128 alone, `lab keeperday --parts fastscreen --canary`) */
+export const KEEPER_STEADY = { apronStill: false, shake: false, snapLean: false, coarse: false };
 /** (switches for `lab tavern --canary`: `back`, a fist round a handle seated by a point on its back, the handle beside
  *  it, as before Kenneth's notes; planted with tavernKeeper.ts's `KEEPER_BROOM.lowerFloats`; `ragLoose`, his rag left
  *  where it was in a hand sent somewhere with no hold on it; `seatsDropped`, a tool taken and put away
@@ -1367,9 +1370,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       };
       if (over(1) > 1 + 1e-3) {
         // (the share of the way that keeps it within them, found by halving: an arm swings on arcs, so a share of the
-        // turn isn't that share of the way, and a guess overshot it)
+        // turn isn't that share of the way, and a guess overshot it. Halved on till what's found
+        // is fine beside itself: stopped at 1/128, a frame's share on a fast screen (360 Hz) came to none, frame after frame, and his arm stayed
+        // stuck out over the bar all the way to the chess table and back, #1760)
         let lo = 0, hi = 1;
-        for (let k = 0; k < 7; k++) {
+        for (let k = 0; k < SHARE_HALVED || (!KEEPER_STEADY.coarse && hi - lo > lo / 8 && k < SHARE_HALVED_MOST); k++) {
           const mid = (lo + hi) / 2;
           if (over(mid) <= 1) lo = mid; else hi = mid;
         }
