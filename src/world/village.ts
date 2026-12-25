@@ -2622,7 +2622,8 @@ function buildYard(parent: Node, wall: Wall, M: Mats): void {
     // (one slab the rails' height for bodies to be kept off: the rails as drawn have a man's gap under them)
     const keep = block(scene, len, 1.1, 0.12, mx, 0, mz, M.freePlanks, 0.4, turn);
     keep.visible = false;
-    wall.add(keep, false, 'wall', true);
+    // (what flies meets the fence as drawn, yardFence.ts: its gaps let an arrow by)
+    wall.add(keep, false, 'keep', true);
   };
   const n0 = z - halfZ, n1 = z + halfZ, w0 = x - halfX, w1 = x + halfX;
   const { gateAt } = YARD;

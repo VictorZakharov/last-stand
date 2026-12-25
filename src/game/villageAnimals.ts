@@ -8,6 +8,8 @@ import { mulberry } from '../util';
 import { ANIMALS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
 import { Eased, glance, Manner, SETS_OFF, SLOWS, TROTS_OFF, TURNS } from '../world/beasts/manner';
 import { beastSkins, creature, type Creature, type Pose } from '../world/animals';
+import { skinsAhead } from '../world/beasts/skinsAhead';
+import type { Skin } from '../world/beasts/quadruped';
 import { coatMaterial } from '../world/beasts/coat';
 import { roamers } from '../world/places/oddments';
 import { inRiver } from '../world/villageLand';
@@ -154,27 +156,49 @@ function show(a: Roaming, going: { speed: number; turn: number }, high: number, 
   a.beast.pose(pose);
 }
 
+let copied = false;
+/** What's drawn coarser from afar queued to be made, once, after the lobby's other builds. */
+export function queueFarCopies(): void {
+  if (copied) return;
+  copied = true;
+  buildLater('far copies', farCopySteps(G.scene), () => undefined);
+}
+
 let asked = false;
-/** The animals queued to be sculpted behind the lobby, once, and set down where they keep to. */
+/** The animals queued to be set down where they keep to behind the lobby, once: their skins the worker's (it's asked as
+ *  the lobby loads), or sculpted here where it failed. */
 export function queueAnimals(): void {
   if (asked) return;
   asked = true;
-  buildLater('far copies', farCopySteps(G.scene), () => undefined);
-  buildLater('village animals', beastSkins(ANIMALS), (skins) => {
-    const { mats } = G.arena.village, scene = roamers.node;
-    for (const animal of ANIMALS) {
-      const beast = creature(animal.kind, animal.coat, skins.get(`${animal.kind} ${animal.coat}`)!, animal.kind === 'hen' || animal.kind === 'rooster' ? mats.house.dressed : coatMaterial()), at = { x: animal.x, z: animal.z };
-      resolveWorld(at, HABITS[animal.kind].body + KEEPS);
-      beast.root.name = `animal ${animal.kind}`;
-      scene?.add(beast.root);
-      roaming.push({
-        animal, habits: HABITS[animal.kind], beast, ...at, facing: rng() * 6.28, speed: 0, to: null, does: 'look', until: G.time + rng() * 4,
-        fleeing: false, trots: false, met: false, crows: G.time + 12 + rng() * 40, crowed: -99, called: true, manner: new Manner(animal.kind), turning: new Eased(), pressing: new Eased(), pose: { lie: 0, round: rng(), walk: 0, feed: 0, sit: 0, look: 0, wag: 1.6, t: 0 },
-      });
-    }
+  void skinsAhead().then((skins) => buildLater('village animals', setDown(skins), () => {
     const [one, other] = roaming.filter(({ animal }) => animal.kind === 'rooster');
     if (other) scuffle = new Scuffle([one, other], { way: openWay, clear: clearRound, off: nextWalk, show }, mulberry(131));
-  });
+  }));
+}
+
+/** Each animal stood on its bones and set down, one a piece. */
+function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefined> {
+  const skins = ahead ?? (yield* beastSkins(ANIMALS));
+  const { mats } = G.arena.village, scene = roamers.node;
+  for (const animal of ANIMALS) {
+    const beast = creature(animal.kind, animal.coat, skins.get(`${animal.kind} ${animal.coat}`)!, animal.kind === 'hen' || animal.kind === 'rooster' ? mats.house.dressed : coatMaterial()), at = { x: animal.x, z: animal.z };
+    resolveWorld(at, HABITS[animal.kind].body + KEEPS);
+    beast.root.name = `animal ${animal.kind}`;
+    scene?.add(beast.root);
+    roaming.push({
+      animal, habits: HABITS[animal.kind], beast, ...at, facing: rng() * 6.28, speed: 0, to: null, does: 'look', until: G.time + rng() * 4,
+      fleeing: false, trots: false, met: false, crows: G.time + 12 + rng() * 40, crowed: -99, called: true, manner: new Manner(animal.kind), turning: new Eased(), pressing: new Eased(), pose: { lie: 0, round: rng(), walk: 0, feed: 0, sit: 0, look: 0, wag: 1.6, t: 0 },
+    });
+    yield;
+  }
+}
+
+/** The animals let go, to be queued afresh (a harness's: `lab village --only folkInTime`). */
+export function forgetAnimals(): void {
+  for (const { beast } of roaming) beast.root.removeFromParent();
+  roaming.length = 0;
+  scuffle = null;
+  asked = false;
 }
 
 /** Whether nothing stands within `r` of (x, z), and no wall. */
