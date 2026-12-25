@@ -29,6 +29,10 @@ const HELD: Record<AnimalKind, [string, Partial<Pose>][]> = {
   goat: [['stands', {}], ...WALKS, ['grazes', { feed: 1 }], ['looks round', { look: 0.9 }], ['lies', { lie: 1 }]],
   // (its times: scratching the earth, shaking its feathers up)
   hen: [['stands', {}], ...WALKS, ['pecks', { feed: 1 }], ['scratches', { dig: 1, t: 0.5 }], ['shakes', { t: 7.9 }]],
+  rabbit: [
+    ['stands', {}], ...WALKS, ['nibbles', { feed: 1 }], ['sits', { sit: 1 }], ['washes', { wash: 1, sit: 1 }],
+    ['looks round', { look: 0.9 }],
+  ],
   rooster: [
     ['stands', {}], ...WALKS, ['pecks', { feed: 1 }], ['crows', { crow: 1 }], ['faces another', { ruff: 1, low: 1 }],
     ['leaps', { ruff: 1, air: 1, kick: 1, flap: 1, t: 0.35 }],
@@ -45,7 +49,7 @@ const VIEWS: [string, number, number, number, number][] = [
 const SEEN: Record<AnimalKind, { size: number; ahead: number; face: number; near: number }> = {
   cat: { size: 1, ahead: 0.18, face: 0.36, near: 0.42 }, dog: { size: 1.95, ahead: 0.4, face: 0.68, near: 0.63 },
   goat: { size: 2.4, ahead: 0.46, face: 0.88, near: 0.71 }, hen: { size: 1.02, ahead: 0.1, face: 0.4, near: 0.62 },
-  rooster: { size: 1.35, ahead: 0.12, face: 0.58, near: 0.72 },
+  rabbit: { size: 0.8, ahead: 0.12, face: 0.26, near: 0.4 }, rooster: { size: 1.35, ahead: 0.12, face: 0.58, near: 0.72 },
 };
 /** how much lower its face is held as it sits, lies, feeds or bows (a share of its height) */
 const LOWER: Record<string, number> = {
