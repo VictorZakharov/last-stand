@@ -3,12 +3,12 @@
 import type { Speaker, TalkNode, TalkReply } from './talk';
 import type { TowerId } from './watchtowers';
 
-/** An archer: his name, his post, how he greets the hero the first time and after, and what he's asked with its answer. */
-interface Watch { name: string; title: string; hello: string; again: string; asks: readonly (readonly [string, string])[] }
+/** An archer: his name, what he's called, his post, how he greets the hero the first time and after, and what he's asked with its answer. */
+interface Watch { name: string; calls: string; title: string; hello: string; again: string; asks: readonly (readonly [string, string])[] }
 
 const WATCH: Record<TowerId, Watch> = {
   eastWatch: {
-    name: 'Oswin Hale', title: 'Watch over the Crypt road',
+    name: 'Oswin Hale', calls: 'Oswin', title: 'Watch over the Crypt road',
     hello: 'Mind the third rung, it turns. You are the one who goes down into that crypt and comes back out? I count you both ways.',
     again: 'Back up for the view? The crypt road is quiet. I like it quiet.',
     asks: [
@@ -18,7 +18,7 @@ const WATCH: Record<TowerId, Watch> = {
     ],
   },
   northWatch: {
-    name: 'Joss Reeve', title: 'Watch over the old ruins',
+    name: 'Joss Reeve', calls: 'Joss', title: 'Watch over the old ruins',
     hello: 'Company! Nobody climbs this one. Stand by the rail, you can see the ruins behind the hall from here.',
     again: 'Good, you again. Tell me something that happened on the ground.',
     asks: [
@@ -28,7 +28,7 @@ const WATCH: Record<TowerId, Watch> = {
     ],
   },
   southWatch: {
-    name: 'Old Perrin', title: 'Watch over the south wood',
+    name: 'Old Perrin', calls: 'Perrin', title: 'Watch over the south wood',
     hello: 'Up you come. Slowly, slowly. I have been climbing that ladder for forty years and it has never once hurried me.',
     again: 'Ah, young legs. Sit on the rail if you like. No, don’t. I was joking.',
     asks: [
@@ -38,7 +38,7 @@ const WATCH: Record<TowerId, Watch> = {
     ],
   },
   westWatch: {
-    name: 'Wick Tansley', title: 'Watch over the Thornwood gate',
+    name: 'Wick Tansley', calls: 'Wick', title: 'Watch over the Thornwood gate',
     hello: 'Oh! Hello. I am meant to shout who goes there, but you were already on the ladder.',
     again: 'Who goes there? See, I remembered this time.',
     asks: [
@@ -49,11 +49,8 @@ const WATCH: Record<TowerId, Watch> = {
   },
 };
 
-/** the watch's two faces, each a look of the ranger's (data/heroLooks.ts), and whose each tower's archer has */
+/** the watch's two faces, each a look of the ranger's (data/heroLooks.ts) */
 export const WATCH_FACES = { watchElder: 'elder', watchTracker: 'tracker' } as const;
-export const FACE_AT: Record<TowerId, keyof typeof WATCH_FACES> = {
-  eastWatch: 'watchElder', northWatch: 'watchTracker', southWatch: 'watchElder', westWatch: 'watchTracker',
-};
 
 /** `w` as the talk's screen has it: a greeting, then each answer with the same things still to ask. */
 function speakerOf(id: TowerId, w: Watch): Speaker {
@@ -62,7 +59,7 @@ function speakerOf(id: TowerId, w: Watch): Speaker {
     hello: { says: [w.hello], replies }, again: { says: [w.again], replies },
   };
   w.asks.forEach(([, line], k) => { nodes[`ask${k}`] = { says: [line], replies }; });
-  return { id, name: w.name, title: w.title, portrait: FACE_AT[id], doLabel: 'Watch', start: (c) => (c.first ? 'hello' : 'again'), nodes };
+  return { id, name: w.name, title: w.title, askLabel: `Ask ${w.calls}`, start: (c) => (c.first ? 'hello' : 'again'), nodes };
 }
 
 export const WATCHMEN = Object.fromEntries((Object.keys(WATCH) as TowerId[])

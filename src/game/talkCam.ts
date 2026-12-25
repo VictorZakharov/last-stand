@@ -226,7 +226,9 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
     else stageCamera(null);
     return;
   }
-  if (framed || !roomOf(him)) return;
+  if (framed) return;
+  // (out of doors, up a watchtower, no camera flies to him: what can be asked waits for none)
+  if (!roomOf(him)) { landedAt = G.time; return; }
   const hero = G.player;
   framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };
   closer.now = closer.to = 1;
