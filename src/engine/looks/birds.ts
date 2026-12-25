@@ -1,9 +1,9 @@
 // The village's birds (world/birds/model.ts), all one mesh, posed and coloured here. Each has a row of numbers of its own:
 // where its feet are and which way it faces; how far its body leans and banks, how far its wings are out and where they
-// are in their beat; how hard it beats, how its head's turned and its tail held; how big it is, which kind and what its
-// dice are. A feather is painted by how far along and across it a pixel is: its shaft, its barbs, its pale edge.
+// are in their beat; how hard it beats, how its head's turned and its tail held; how big it is, which kind; and where each
+// foot is put, its leg bent to reach it from wherever its body has its hip. A feather is painted by how far along and across it a pixel is: its shaft, its barbs, its pale edge.
 import { rustShader, type RustLook, type RustShader } from '../custom';
-import { BIRD_KINDS, BIRDS, HANGS } from '../../world/birds/model';
+import { BIRD_KINDS, BIRDS, HANGS, LEG } from '../../world/birds/model';
 
 const f = (n: number): string => n.toFixed(4);
 const v3 = (at: readonly number[]): string => `vec3f(${at.map(f).join(', ')})`;
@@ -14,6 +14,9 @@ const BIRD: RustShader = rustShader({
 const BIRD_NECK = ${v3(HANGS.neck)};
 const BIRD_SHOULDER = ${v3(HANGS.shoulder)};
 const BIRD_TAIL = ${v3(HANGS.tail)};
+const BIRD_HIP = ${v3(LEG.hip)};
+const BIRD_ANKLE = ${v3(LEG.ankle)};
+const BIRD_TOES = ${f(LEG.toes)};
 const BIRD_FEET = array<f32, ${BIRD_KINDS.length}>(${BIRD_KINDS.map((kind) => f(0.2 + BIRDS[kind].legs)).join(', ')});
 fn bird_x(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
 fn bird_y(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
@@ -25,11 +28,14 @@ fn bird_noise(p: vec2f) -> f32 {
   let u = q * q * (3.0 - 2.0 * q);
   return mix(mix(bird_hash(i), bird_hash(i + vec2f(1.0, 0.0)), u.x), mix(bird_hash(i + vec2f(0.0, 1.0)), bird_hash(i + vec2f(1.0, 1.0)), u.x), u.y);
 }
+/// \`o\` turned as it takes to bring the unit \`a\` onto the unit \`b\`.
+fn bird_swing(o: vec3f, a: vec3f, b: vec3f) -> vec3f { let c = dot(a, b); let v = cross(a, b); return o * c + cross(v, o) + v * (dot(v, o) / max(0.05, 1.0 + c)); }
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let code = floor((*v).uv.x + 0.5);
   let number = floor(code / 16.0);
   let part = i32(code - number * 16.0 + 0.5);
-  let row = bones[(*v).list + u32(number)];
+  let row = bones[(*v).list + u32(number) * 2u];
+  let stands = bones[(*v).list + u32(number) * 2u + 1u];
   let facing = row[0].w;
   let leans = row[1].x;
   let banks = row[1].y;
@@ -67,8 +73,10 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
     let kept = 1.0 - smoothstep(0.1, 0.55, out);
     p = mix(vec3f(side * 0.1, 0.0, 0.05), p, kept);
   } else if (part == 1 || part == 6 || part == 7) {
+    // (thrown forward on its neck as it walks, its nape stretched after it)
+    let on = stands[2].y * smoothstep(-0.24, -0.02, p.z - BIRD_NECK.z);
     let q = bird_y(bird_x(p - BIRD_NECK, nods), turns);
-    p = BIRD_NECK + q;
+    p = BIRD_NECK + q + vec3f(0.0, 0.0, on);
     n = bird_y(bird_x(n, nods), turns);
   } else if (part == 4) {
     var q = p - BIRD_TAIL;
@@ -78,14 +86,53 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
     n = bird_x(n, row[3].z);
   }
   if (part == 5) {
-    // (its legs stand under it however it leans, and are drawn up behind it as it flies)
-    let q = vec3f(p.x, (p.y + 0.12) * mix(1.0, 0.45, tucked), p.z);
-    let r = bird_x(q, tucked * 1.15);
-    p = vec3f(r.x, r.y - 0.12, r.z);
-    if (tucked > 0.02) { let l = bird_x(p, leans * tucked); p = l; }
+    // (its leg: from its hip, wherever its body leans it, by its ankle bent back to its foot where that's set down; its
+    // toes flat there or closed round what it's on. As it flies its feet are drawn up behind under its tail)
+    let put = select(stands[1], stands[0], side > 0.0);
+    let rolls = mix(select(stands[3].y, stands[3].x, side > 0.0), 1.25, tucked);
+    let hip = vec3f(side * BIRD_HIP.x, BIRD_HIP.yz);
+    let ankle = vec3f(side * BIRD_ANKLE.x, BIRD_ANKLE.yz);
+    let sole = vec3f(side * BIRD_HIP.x, BIRD_TOES - feet, 0.0);
+    let top = bird_x(hip, leans) + vec3f(0.0, stands[2].x, 0.0);
+    let drawn = bird_x(vec3f(side * 0.075, -0.2, -0.27), leans);
+    let foot = mix(put.xyz + vec3f(0.0, BIRD_TOES - feet, 0.0), drawn, tucked);
+    let reach = foot - top;
+    let far = max(0.03, length(reach));
+    let way = reach / far;
+    var thigh = distance(hip, ankle);
+    var shank = distance(ankle, sole);
+    let slack = max(1.0, far / (thigh + shank) * 1.0005);
+    thigh *= slack;
+    shank *= slack;
+    let along = clamp((thigh * thigh - shank * shank + far * far) / (2.0 * far), -thigh, thigh);
+    let back = normalize(vec3f(0.0, 0.0, -1.0) + way * way.z);
+    let bent = top + way * along + back * sqrt(max(0.0, thigh * thigh - along * along));
+    if ((*v).color.b > 0.62) {
+      var q = p - sole;
+      let curls = stands[2].z;
+      if (curls > 0.0) {
+        let r = max(1e-4, length(q.xz));
+        let a = min(2.4, r / curls) * (1.0 - tucked);
+        q = vec3f(q.x / r * curls * sin(a), (q.y + curls) * cos(a) - curls, q.z / r * curls * sin(a));
+      }
+      p = foot + bird_y(bird_x(q, rolls), put.w * (1.0 - tucked));
+      n = bird_y(bird_x(n, rolls), put.w);
+    } else {
+      let upper = (*v).color.b < 0.3;
+      let joint = select(ankle, hip, upper);
+      let bone = select(sole, ankle, upper) - joint;
+      let t = dot(p - joint, bone) / dot(bone, bone);
+      let start = select(bent, top, upper);
+      let end = select(foot, bent, upper);
+      let was = normalize(bone);
+      let now = normalize(end - start);
+      p = mix(start, end, t) + bird_swing(p - joint - bone * t, was, now);
+      n = bird_swing(n, was, now);
+    }
   } else {
     p = bird_x(p, leans);
     n = bird_x(n, leans);
+    p.y += stands[2].x;
   }
   p = bird_z(p, banks);
   n = bird_z(n, banks);
@@ -268,8 +315,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 `,
 });
 
-/** Birds, all one mesh: `rows`, 16 numbers each. Feet at (x, y, z), the way it faces; how far it leans (rad, over 0 its
+/** Birds, all one mesh: `rows`, 32 numbers each. Feet at (x, y, z), the way it faces; how far it leans (rad, over 0 its
  *  tail up) and banks, how far its wings are out (0 to 1), where they are in their beat (rad); how far they beat (rad),
  *  its head's turn and its nod (rad), its tail's fan (0 to 1); how long its body is (m), its kind, its tail's lift (rad),
- *  its legs drawn up (0 to 1). */
+ *  its legs drawn up (0 to 1). Then how each foot is put, in its body's lengths of the way it faces: the left's (x, y, z)
+ *  and its toes' turn (rad), the right's; how much higher its body rides, how far on its head is thrown, and the radius of
+ *  what its toes close round (0: flat ground); and how far each foot hangs, its toes down (rad). */
 export const birdsLook = (rows: Float32Array): RustLook => ({ shader: BIRD, static: true, numbersUsed: 1, numbers() {}, list: () => rows });
