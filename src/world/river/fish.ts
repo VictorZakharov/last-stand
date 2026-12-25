@@ -4,7 +4,7 @@
 // and one pike. Where each holds goes by the village's one clock (net/villageLink.ts), and it bolts from the steps of any
 // hero, so a party sees the same fish do the same with nothing sent. Its tail beats as hard as it swims through the
 // water: hardly at rest, quick as it bolts. All one mesh, a matrix's worth of numbers a fish (engine/looks/fish.ts).
-import { DoubleSide, Geometry, LitMaterial, Mesh, Node, floats } from '../../engine/api/index.ts';
+import { DoubleSide, InstancedGeometry, LitMaterial, Mesh, Node, floats } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { rustLook } from '../../engine/custom';
 import { fishLook } from '../../engine/looks/fish';
@@ -112,7 +112,7 @@ function stocked(river: River, gates: readonly [number, number]): Fish[] {
 
 /** The fish as one mesh, each as it's made at its nose-to-tail along x: `uv` which it is and how far along its body
  *  (0.5 its nose), its colour its kind, whether it's fin, and how far round to its back (0 its belly, 1 its back). */
-function schooled(fish: readonly Fish[]): Geometry {
+function schooled(fish: readonly Fish[]): InstancedGeometry {
   const at: number[] = [], normal: number[] = [], uv: number[] = [], colour: number[] = [], index: number[] = [];
   fish.forEach(({ kind, long }, n) => {
     const { body, fins } = SHAPES[kind], small = kind === 'minnow', sides = small ? 7 : 12, type = KINDS.indexOf(kind) / 8;
@@ -139,7 +139,9 @@ function schooled(fish: readonly Fish[]): Geometry {
       for (let k = 2; k < edge.length; k++) index.push(edge[0], edge[k - 1], edge[k]);
     }
   });
-  const g = new Geometry();
+  // (one instance of itself: only what counts its own may read a list of rows as it's drawn)
+  const g = new InstancedGeometry();
+  g.instanceCount = 1;
   g.setAttribute('position', floats(at, 3));
   g.setAttribute('normal', floats(normal, 3));
   g.setAttribute('uv', floats(uv, 2));
