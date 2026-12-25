@@ -56,10 +56,13 @@ export class Yard {
   /** What `build` draws stood `at`, bodies kept off it. */
   stand(name: string, at: YardSpot, build: (b: Blocks) => void): void {
     const node = piece(this.g, name);
-    node.position.set(at.x, 0, at.z);
+    // (down on its own ground, not the house's: the library's yard runs past its hill's flat top, and a fallen drum of
+    // its colonnade hung in the air)
+    const floor = landHeight(...inVillage(this.c, at.x, at.z));
+    node.position.set(at.x, (floor - this.floor) / this.c.size, at.z);
     node.rotation.y = at.turn;
     build(new Blocks(node));
-    standing(node, this.scene, this.obstacles, { floor: this.floor });
+    standing(node, this.scene, this.obstacles, { floor });
   }
 
   /** What `build` draws laid flat on the ground: walked over, nothing kept off it. */
