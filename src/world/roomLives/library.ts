@@ -21,8 +21,9 @@ import { inTower } from '../libraryTowerPlan';
 import { standsAloft } from '../ground';
 import { liveStudy, study, studyHidden } from '../studyBooks';
 import { liveKnownLands } from '../knownLandsLive';
-import { letChartGo } from '../knownLands';
-import { hangPlate, letPlateGo } from '../plateShown';
+import { chartMap } from '../knownLands';
+import { letMapGo } from '../mapLetGo';
+import { hangPlate, plateMap } from '../plateShown';
 import { PLATE_NAME } from '../scrollShelf';
 import { openAsOf } from '../openBook';
 import { writingOf } from '../rooms';
@@ -137,8 +138,8 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
     warmed: () => {
       vault.root.visible = giftMedallion.visible = false;
       studyHidden();
-      letChartGo();
-      letPlateGo();
+      letMapGo(chartMap());
+      letMapGo(plateMap());
     },
     finished(room: Room) {
       // (the warm-up's draw shows the page he turns too, hidden but while he turns it: a hidden mesh compiles

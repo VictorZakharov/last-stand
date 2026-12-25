@@ -22,8 +22,8 @@ cell more than 10 cm outside every circle, is **walked through**; a circle more 
 0.1 m² of it or more) **keeps off nothing**, an unseen wall. Either is a problem, named by the meshes drawn there.
 
 Options: `--rooms a,b` (the furnished houses by default; the Homestead's two rooms are one, `home`; `village`, out
-of doors), `--canary` (the first room's first obstacle taken away: a walked-through patch must be found within its
-circle), `--pictures n` (each place's n largest patches pictured from above and the side, a sheet in
+of doors), `--canary` (the first room's obstacle standing most alone taken away: a walked-through patch must be found
+within its circle), `--pictures n` (each place's n largest patches pictured from above and the side, a sheet in
 `out/solids/`), `--spots=x:z,...` (spots of the village pictured from above and aside whatever is there:
 the same views of a spot before and after a change, made by swapping its files as the root's A/B rule says; `lab
 solids` is new, so `--ab` has no main side). A merged mesh's patch is named by the parts merged into it (their boxes, kept in dev builds), a

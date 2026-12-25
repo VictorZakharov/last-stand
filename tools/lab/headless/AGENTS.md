@@ -23,6 +23,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `roomFaults.mjs` | `lab roomfaults`'s run: a house's room built and read from its triangles for flicker, pieces through each other and covered windows, and its three canaries |
 | `roomTriangles.mjs` | `trianglesOf(root)`: every shown triangle of a room in the world's metres, with its mesh, its look and the names it's under |
 | `roomClear.mjs`, `roomPieces.mjs` | what of a room's named pieces goes through anything else, and how much of each window's glass is covered; the pieces of each room and what each may be let into |
+| `roomSolids.mjs` | `lab roomsolids`'s run: a room stood as the arena stands it and read by `page/solids.ts`, as `lab solids` reads it in the browser (the same 17 patches of the library's tower, to the centimetre). A page module that imports the game's needs `/src/ui/overlay/glyphs.ts` loaded first and the engine started |
 | `keeperDay.mjs` | `lab keeperday`'s run: the tavern's keeper through the parts of his day named, read every frame by `page/tavern.ts`'s own `Watch` and the modules `lab tavern` runs (`page/keeperHops.ts`, `keeperTurnBack.ts`, `keeperSweepOff.ts`...) |
 | `hero.mjs` | `buildHero(load, classId)`: the hero as the lab's boot rolls him (his profile from the seeded `Math.random`, his gear the same as Chrome's), a `Player` put in `G.player` and `G.players` |
 | `frameServer.mjs` | `FrameServer`: Bulwark's `serve`, a process of its own: a tape on its stdin, the frame's pixels on its stdout |

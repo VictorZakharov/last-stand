@@ -28,7 +28,7 @@ export default {
       help: 'spots of the village pictured from above and aside whatever is found there (the world\'s metres), the '
         + 'same views on each side of an A/B made by swapping files',
     },
-    canary: { kind: 'switch', help: 'the first room\'s first obstacle taken away: its piece must read as walked through' },
+    canary: { kind: 'switch', help: 'the first room\'s obstacle standing most alone taken away: its piece must read as walked through' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

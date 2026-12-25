@@ -9,7 +9,7 @@ import { HOUSES } from '../data/houses';
 import { LIBRARY_GALLERY } from '../data/houses/library';
 import { archEdge, archRise, type Arch, dressedStone, Mason, mortared, type Section, WALLING } from './dressedStone';
 import type { Relief } from './ground';
-import { beam, cameraCeiling, FLOOR, keepOff, railing } from './homeLoft';
+import { beam, cameraCeiling, FLOOR, intoWall, keepOff, railing } from './homeLoft';
 import {
   ARCH, doorArch, DOORWAY, EAST, FACE, faceName, faceTurn, GATE, gateX, libraryFloorAt, libraryStepAt, OUT, ROSE, SIDES, spot,
   STEP, STONE, T, WINDING,
@@ -25,6 +25,8 @@ export const GALLERY_PASSES = "the library's gallery";
 const { top, back, side } = LIBRARY_GALLERY, [hx, hz] = HOUSES.library.half;
 /** a body is kept off the tower's walls and the gallery's edge this high (m) */
 const KEEPS = top + 0.95;
+/** how far in from its walls' inner faces a body is kept off them (m) */
+const INNER = 0.04;
 /** the relief's grid (m): out past the tower */
 const RELIEF = { half: 7.4, cell: 0.07 };
 /** where the gallery's posts stand (m), clear of the windows, the cases and the Codex, and of the ways into the back's
@@ -200,14 +202,20 @@ function tower(b: Build, g: Node): void {
   keepWithin(b);
 }
 
-/** Bodies kept off the tower's walls within the room, but where each floor's way goes through them. */
+/** Bodies kept off the tower's walls within the room, their whole thickness (kept off their inner faces alone, a hero
+ *  outside stood 26 cm into the stone: `lab roomsolids library`), but where each floor's way goes through them. */
 function keepWithin(b: Build): void {
+  // (a face's outer side is longer than its inner by this each end, where it meets the next's)
+  const mitre = STONE * Math.tan(STEP / 2);
   const rim = (k: number, holes: readonly (readonly [number, number])[], aloft: boolean): void => {
-    const turn = faceTurn(k), at = (x: number): Vec3 => new Vec3(T.x + Math.sin(turn) * T.out + Math.cos(turn) * x, 0, T.z + Math.cos(turn) * T.out - Math.sin(turn) * x);
-    const edges = [-FACE / 2, ...holes.flat(), FACE / 2];
+    const turn = faceTurn(k), out = T.out + (STONE - INNER) / 2, edges = [-FACE / 2 - mitre, ...holes.flat(), FACE / 2 + mitre];
     for (let e = 0; e < edges.length; e += 2) {
-      const p = at(edges[e]), q = at(edges[e + 1]);
-      if (edges[e + 1] - edges[e] > 0.02) keepOff(b, p.x, p.z, q.x, q.z, 'keep', aloft, undefined, KEEPS);
+      const long = edges[e + 1] - edges[e], x = (edges[e] + edges[e + 1]) / 2;
+      if (long < 0.02) continue;
+      const slab = new Mesh(shapes.box(long, KEEPS, STONE + INNER), b.M.panel);
+      slab.position.set(T.x + Math.sin(turn) * out + Math.cos(turn) * x, KEEPS / 2, T.z + Math.cos(turn) * out - Math.sin(turn) * x);
+      slab.rotation.y = turn;
+      intoWall(b, slab, 'keep', aloft);
     }
   };
   // (`at`'s x runs with the room's for the back face reversed: its turn is half round)

@@ -27,6 +27,15 @@ ale that far along the bar (his steps: take, pour, slide), and `--keeper mug` le
 the eye is cut away, and he is lit fuller than his room is. Read the same task's numbers in under a minute with
 `npm run lab -- keeperday --tasks sweep`.
 
+A house's room is pictured alone, from the eyes named in `tools/lab/page/roomEyes/<room>.ts`:
+
+```bash
+npm run pose -- --room library --views "telescope,front windows"          # as from over his shoulder, 10 to 45 s
+npm run pose -- --room library --views telescope --as first                # through a hero's eyes (or `top`)
+```
+
+`npm run lab -- roomviews library --ab=<commit>` pictures the same eyes in the whole game, before and after.
+
 The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above.
 
 ## A motion's file

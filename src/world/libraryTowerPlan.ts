@@ -51,6 +51,8 @@ export function inTower(x: number, z: number, near = 0): boolean {
 export function libraryFloorAt(x: number, z: number, up: boolean): number {
   if (!inTower(x, z)) return up ? top : 0;
   const { turn } = round(x, z);
+  // (the closet under the landing is shut: no one stands in it)
+  if (turn > WINDING.to && turn < LANDING) return top;
   if (turn < WINDING.from || turn > WINDING.to) return up && turn > Math.PI ? top : 0;
   return Math.min(top, libraryStepAt(turn));
 }

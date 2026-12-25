@@ -2,7 +2,7 @@
 
 The pose studio (`README.md`): `pose.mjs` the command, `stage.html` and `stage.ts` its page, `actor.ts` a hero taken
 through a motion, `arm.ts` an arm solved to where its hand goes, `motion.ts` a motion's file, `tracks.ts` its keys,
-`keeper.ts` the tavern's keeper at a task (`--keeper`).
+`keeper.ts` the tavern's keeper at a task (`--keeper`), `room.ts` a house's room from its named eyes (`--room`).
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -31,6 +31,8 @@ was waiting for commands. What went wrong, so it isn't done again:
 
 ## Notes
 
+- `room.ts`: judge a picture on a wall `--as third`. Through the eyes and from above the grade adapts to a brightly lit
+  wall and turns its middle tones over, so a painting reads as its own negative there.
 - `keeper.ts` stages his room by the lab's headless host (`lab/headless/stage.mjs`), as `lab keeperday` does, so what
   is pictured is what is measured. Modules are loaded by their plain address (`load`): Vite gives an import of a name in
   a variable a query, and the page had a second copy of each, the game's state among them. Look before tuning: his broom
