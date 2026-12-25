@@ -95,7 +95,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     if (abs(across) > 1.4 || along < -0.6 || along > 3.0) { continue; }
     let much = min(1.0, fast * 0.6);
     let d = length(off) - 0.17;
-    let collar = (1.0 - smoothstep(0.0, 0.15, d)) * (0.55 + 0.45 * smoothstep(0.2, -0.3, along));
+    let collar = (1.0 - smoothstep(0.0, 0.15, d)) * (0.55 + 0.45 * (1.0 - smoothstep(-0.3, 0.2, along)));
     let arm = abs(across) - 0.17 - max(along, 0.0) * 0.36;
     let wake = select(0.0, exp(-along * 1.05), along > 0.0) * exp(-arm * arm * 90.0);
     white = max(white, max(collar * 0.95 * smoothstep(0.3, 0.62, lace), wake * 0.7 * smoothstep(0.36, 0.72, lace)) * much);

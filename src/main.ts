@@ -129,6 +129,7 @@ import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queue
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { queueWatchmen, updateWatchtowers } from './game/watchtowers';
 import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
+import { updateBirds } from './game/villageBirds';
 import { folkInTime } from './game/villageFolk';
 import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
@@ -1797,6 +1798,7 @@ function update(dt: number, draw = true): void {
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
   updateWatchtowers(dt);
+  updateBirds(dt);
   updateAnimals(dt);
   updateRooms();
   updateRoomsAhead();
