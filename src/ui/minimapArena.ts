@@ -2,17 +2,17 @@
 // its floor in its biome's look (the crypt's flagstones, the Thornwood's moss), what stands on it as it looks from above
 // (minimapProps.ts: a broken prop leaves the list, a rolled column moves), the dais and its rune, the wall as a rampart
 // (the crypt's buttressed octagon, the thicket's ring of bushes) and the gates glowing in their colours. The floor is
-// painted once a biome with the dais on it, the rest once a change to the props (`state.rev`), each prop laid from the
-// picture kept of it (`minimapStamps.ts`), each into a canvas of its own and at two sizes at most (`ARENA_SIZES`), so
-// a step of the zoom paints nothing: the backdrop, repainted up to 30 times a second while the camera turns, only
-// draws the last one turned.
+// painted once a biome with the dais on it, the rest over it once, and from then on only the patch where a prop changed
+// (`state.rev`, `patchesOf`), each prop laid from the picture kept of it (`minimapStamps.ts`). Both are kept at two
+// sizes at most (`ARENA_SIZES`), so a step of the zoom paints nothing: the backdrop, repainted up to 30 times a second
+// while the camera turns, only draws the last one turned.
 import { G } from '../state';
 import { BIOMES, type BiomeId } from '../data/biomes';
 import type { Obstacle } from '../types';
 import { state as props } from '../world/destructible';
 import { canvasOf, readCtx2d } from '../core/textures';
 import { mulberry } from '../util';
-import { drawProps, ragged, tone } from './minimapProps';
+import { drawProps, propPlaces, ragged, SPILL, tone, type PropPlace } from './minimapProps';
 import { MINIMAP_STAMPS } from './minimapStamps';
 
 /** a cached canvas painted at this many pixels a pixel of the screen it's drawn on, as it's turned */
@@ -26,6 +26,10 @@ const PX_STEP = 256;
 export const ARENA_SIZES = [768, MOST_PX] as const;
 /** the wall's distance from the middle (m): the crypt's octagon to its corners, the thicket's ring */
 const WALL_R = { octagon: 30, circle: 29 } as const;
+/** nothing of the wall is drawn nearer the middle than this (m) */
+const WALL_WITHIN = 26;
+/** the most of the arena painted again in patches (a share of it), over which all of it is */
+const PATCHED_MOST = 0.25;
 /** the dais's half side (m) and its rune's radius */
 const DAIS_HALF = 5.9;
 const RUNE_R = 3.2;
@@ -43,14 +47,18 @@ interface Painted {
   biome: BiomeId | null;
   arena: CanvasRenderingContext2D | null;
   key: string;
+  /** where each prop on it was drawn */
+  places: ReadonlyMap<Obstacle, PropPlace>;
 }
+/** A part of a painted canvas (px). */
+interface Patch { left: number; top: number; right: number; bottom: number }
 /** what's painted, by its pixels across */
 const painted = new Map<number, Painted>();
 
 /** What's painted at `px` pixels across, with `biome`'s floor (painted here where it isn't yet). */
 function paintedAt(biome: BiomeId, px: number, width: number, s: number): Painted & { floor: HTMLCanvasElement } {
   let kept = painted.get(px);
-  if (!kept) painted.set(px, kept = { floor: null, biome: null, arena: null, key: '' });
+  if (!kept) painted.set(px, kept = { floor: null, biome: null, arena: null, key: '', places: new Map() });
   if (!kept.floor || kept.biome !== biome) {
     kept.floor = paintFloor(biome, px, width, s);
     kept.biome = biome;
@@ -282,25 +290,96 @@ export function gateMark(c: CanvasRenderingContext2D, x: number, z: number, colo
   c.fill();
 }
 
+/** The part of a canvas `px` pixels across a prop at `place` is drawn in, `width` of the minimap's px across. */
+function patchOf(place: PropPlace, px: number, width: number): Patch {
+  const scale = px / width;
+  const half = (place.reach * scale + SPILL) * (MINIMAP_STAMPS.short ? 0.5 : 1);
+  const x = place.x * scale + px / 2;
+  const y = place.z * scale + px / 2;
+  const within = (at: number): number => Math.min(px, Math.max(0, at));
+  return {
+    left: within(Math.floor(x - half)), top: within(Math.floor(y - half)),
+    right: within(Math.ceil(x + half)), bottom: within(Math.ceil(y + half)),
+  };
+}
+
+/** The parts of the arena to paint again for `before`'s props to be `now`'s: where each one gone, come or changed was
+ *  and is drawn. Null where they're so much of it that all of it is as well painted. */
+function patchesOf(before: ReadonlyMap<Obstacle, PropPlace>, now: ReadonlyMap<Obstacle, PropPlace>, px: number,
+  width: number): Patch[] | null {
+  const patches: Patch[] = [];
+  let area = 0;
+  const add = (place: PropPlace): void => {
+    const patch = patchOf(place, px, width);
+    if (patch.right <= patch.left || patch.bottom <= patch.top) return;
+    patches.push(patch);
+    area += (patch.right - patch.left) * (patch.bottom - patch.top);
+  };
+  for (const [prop, was] of before) {
+    const is = now.get(prop);
+    if (is && is.x === was.x && is.z === was.z && is.reach === was.reach && is.look === was.look) continue;
+    add(was);
+    if (is) add(is);
+  }
+  for (const [prop, is] of now) if (!before.has(prop)) add(is);
+  return area > px * px * PATCHED_MOST ? null : patches;
+}
+
+/** Paints `patch` of `kept`'s arena again, on a canvas of its own laid there: the floor, the props that reach into it
+ *  and the wall where it comes near. */
+function paintPatch(kept: Painted & { floor: HTMLCanvasElement; arena: CanvasRenderingContext2D }, patch: Patch,
+  biome: BiomeId, px: number, width: number, s: number): void {
+  const { left, top, right, bottom } = patch;
+  const own = readCtx2d(canvasOf(right - left, bottom - top));
+  own.drawImage(kept.floor, -left, -top);
+  const scale = px / width;
+  own.setTransform(scale, 0, 0, scale, px / 2 - left, px / 2 - top);
+  const reaching = [...kept.places].filter(([, place]) => {
+    const other = patchOf(place, px, width);
+    return other.left < right && other.right > left && other.top < bottom && other.bottom > top;
+  });
+  drawProps(own, new Map(reaching), s);
+  const far = Math.hypot(Math.max(px / 2 - left, right - px / 2), Math.max(px / 2 - top, bottom - px / 2));
+  if (far > WALL_WITHIN * s * scale) wall(own, biome, s);
+  kept.arena.save();
+  kept.arena.resetTransform();
+  kept.arena.drawImage(own.canvas, left, top);
+  kept.arena.restore();
+}
+
+/** `biome`'s wall over what stands inside it. */
+function wall(c: CanvasRenderingContext2D, biome: BiomeId, s: number): void {
+  const look = BIOMES[biome].minimap;
+  if (look.wall === 'circle') thicket(c, look.rampart, s);
+  else rampart(c, look.rampart, s);
+}
+
 /** The fight's battleground on a minimap `width` px across, `px` pixels across, `s` px a metre: the floor and its
- *  dais, what stands on it and the wall, painted again only for another biome or a change to the props. */
+ *  dais, what stands on it and the wall, painted again only for another biome, or where a prop has changed. */
 function arenaPicture(biome: BiomeId, px: number, width: number, s: number,
   obstacles: readonly Obstacle[]): HTMLCanvasElement {
   const kept = paintedAt(biome, px, width, s);
-  const key = `${biome}|${props.rev}`;
+  const place = `${biome}|${MINIMAP_STAMPS.off}|`;
+  const key = place + props.rev;
   const c = kept.arena ??= blank(px, width);
   if (kept.key === key) return c.canvas;
+  const before = kept.places;
+  kept.places = propPlaces(obstacles, s);
+  const patches = kept.key.startsWith(place) && !MINIMAP_STAMPS.off
+    ? patchesOf(before, kept.places, px, width) : null;
   kept.key = key;
-  const look = BIOMES[biome].minimap;
+  if (patches) {
+    for (const patch of patches) paintPatch({ ...kept, arena: c }, patch, biome, px, width, s);
+    return c.canvas;
+  }
   c.save();
   // (the floor covers all of it)
   c.resetTransform();
   c.drawImage(kept.floor, 0, 0);
   c.restore();
   c.save();
-  drawProps(c, obstacles, s);
-  if (look.wall === 'circle') thicket(c, look.rampart, s);
-  else rampart(c, look.rampart, s);
+  drawProps(c, kept.places, s);
+  wall(c, biome, s);
   c.restore();
   return c.canvas;
 }

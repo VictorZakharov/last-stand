@@ -11,14 +11,17 @@ type Paint = (c: CanvasRenderingContext2D) => void;
 interface Stamp {
   key: string;
   canvas: HTMLCanvasElement;
-  /** its corner on what it's laid on (px) */
-  left: number;
-  top: number;
+  /** from its corner to its middle (px) */
+  half: number;
 }
 
-/** what a harness reads: how many stamps have been painted, and what it holds (`lab
- *  minimap --redraws --canary`): `off` paints everything afresh each time, `tight` keeps half of each picture */
-export const MINIMAP_STAMPS = { painted: 0, off: false, tight: false };
+/** what a harness reads: how many stamps have been painted, and what it holds (`lab minimap --redraws --canary`):
+ *  `off` paints everything afresh each time, `tight` keeps half of each picture, `short` repaints half of each patch
+ *  of the battleground (`minimapArena.ts`) */
+export const MINIMAP_STAMPS = { painted: 0, off: false, tight: false, short: false };
+
+/** the parts of a pixel a stamp's middle is told apart by */
+const SUBPIXELS = 256;
 
 /** the stamps kept for what stays where it is, by their pixels a unit and the object they're of */
 const placed = new Map<number, WeakMap<object, Stamp>>();
@@ -34,30 +37,31 @@ export function layPlaced(c: CanvasRenderingContext2D, of: object, look: string,
     return;
   }
   const { a: scale, e, f } = c.getTransform();
-  const centreX = x * scale + e;
-  const centreY = z * scale + f;
+  // (kept by where in its pixel its middle falls, so it's laid as it is on a part of the picture too)
+  const middleX = Math.round((x * scale + e) * SUBPIXELS) / SUBPIXELS;
+  const middleY = Math.round((z * scale + f) * SUBPIXELS) / SUBPIXELS;
+  const pixelX = Math.floor(middleX);
+  const pixelY = Math.floor(middleY);
   const tight = MINIMAP_STAMPS.tight ? 0.5 : 1;
-  const key = `${look}|${centreX}|${centreY}|${tight}`;
+  const key = `${look}|${middleX - pixelX}|${middleY - pixelY}|${tight}`;
   let kept = placed.get(scale);
   if (!kept) placed.set(scale, kept = new WeakMap());
   let stamp = kept.get(of);
   if (stamp?.key !== key) {
-    const half = (reach * scale + spill) * tight;
-    const left = Math.floor(centreX - half);
-    const top = Math.floor(centreY - half);
-    const canvas = canvasOf(Math.ceil(centreX + half) - left, Math.ceil(centreY + half) - top);
+    const half = Math.ceil((reach * scale + spill) * tight) + 1;
+    const canvas = canvasOf(half * 2, half * 2);
     const own = readCtx2d(canvas);
-    own.setTransform(scale, 0, 0, scale, e - left, f - top);
+    own.setTransform(scale, 0, 0, scale, e - pixelX + half, f - pixelY + half);
     own.lineJoin = c.lineJoin;
     own.lineCap = c.lineCap;
     paint(own);
-    stamp = { key, canvas, left, top };
+    stamp = { key, canvas, half };
     kept.set(of, stamp);
     MINIMAP_STAMPS.painted++;
   }
   c.save();
   c.resetTransform();
-  c.drawImage(stamp.canvas, stamp.left, stamp.top);
+  c.drawImage(stamp.canvas, pixelX - stamp.half, pixelY - stamp.half);
   c.restore();
 }
 
