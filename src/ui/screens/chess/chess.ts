@@ -62,7 +62,8 @@ import { ChessCommentary } from '../../../chess/hollis';
 import { recording } from '../../../audio/odo/poses';
 import { chessFarewell, playVoice, speaking } from '../../../audio/speech';
 import { hush, recording as hollisRecording, speak } from '../../../audio/hollis';
-import { visiting } from '../../../world/chessVisit';
+import { partnersVisitor, visiting } from '../../../world/chessVisit';
+import { stepVisitors } from '../../../net/chessVisitors';
 import { finishVisit, requestGame, stepVisit } from './visit';
 import { dialog, dialogOpen } from '../../dialogs';
 import { nameOf, openCoop } from '../../coop';
@@ -1235,7 +1236,7 @@ function keepBoard(): void {
   if (!table) return;
   const ours = match && (!match.me || match.me !== g?.turn);
   const hand = !glide || !g ? undefined : ours ? heroReach?.take : match?.visitor ? visiting()?.reach.take
-    : match?.ghost ? ghostGrasp : peers.get(table.seats[other(g.turn)])?.take;
+    : match?.ghost ? ghostGrasp : (peers.get(table.seats[other(g.turn)]) ?? partnersVisitor()?.reach)?.take;
   const moving = showPosition(key === 'start' || !g ? START_BOARD : g.pos.board, home ? 'home' : glide, hand);
   if (home && moving > 0) {
     // (each heard as it's set down; none slides, lifted over the others)
@@ -1677,6 +1678,7 @@ screen({
     sendDrag();
     tryRematch();
     stepVisit(Math.min(0.1, G.dt), chessOpen(), occupied() || boardFor.key !== 'start');
+    stepVisitors(Math.min(0.1, G.dt));
     const guest = visiting();
     const arrival = guest && !guest.returning && !guest.seated ? guest.id : null;
     if (arrival !== arriving) {

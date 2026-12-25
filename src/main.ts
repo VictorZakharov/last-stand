@@ -1872,7 +1872,7 @@ function update(dt: number, draw = true): void {
 
   beforeFlights();
   G.arena.update(dt, G.time, draw); perfLap('arena');
-  updateFlights(dt);
+  if (draw) updateFlights();
   updateEffects(dt); perfLap('effects');
   updateLights(dt); perfLap('lights');
   particles.update(dt); perfLap('particles');

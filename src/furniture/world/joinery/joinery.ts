@@ -4,6 +4,7 @@ import { CATALOGUE, designs, type Design } from '../../data/joinery';
 import type { Build } from '../../../world/rooms';
 import * as kit from './joineryBuilt';
 import type { Animate } from './joineryBuilt';
+import { placeLife } from '../../../net/placeLife';
 import { fountainWater } from '../furnitureWater';
 export type { Animate } from './joineryBuilt';
 import { pavilionSound } from '../pavilionSound';
@@ -43,20 +44,22 @@ function animateIn(b: Build, owner: Node, id: Design, animate: Animate): void {
   const now = animations.get(owner);
   if (now) {
     now.animate = animate;
-    restarts.get(owner)?.();
     return;
   }
   const current = { animate };
   animations.set(owner, current);
   const hear = id === 'aviary' || id === 'macaw' || id === 'blueTit' || id === 'barnOwl'
     ? pavilionSound(owner, id) : undefined;
-  let age = 0;
-  restarts.set(owner, () => { age = 0; });
+  // (by the Homestead's own time, so a visitor sees the owl stretch and hears the dove as its owner does: net/placeLife.ts;
+  // by its own once a harness has started it again)
+  let age = 0, own = false;
+  restarts.set(owner, () => { age = 0; own = true; });
   b.updaters.push(dt => {
     if (!owner.visible) { hear?.(age, 0); return; }
-    age += dt;
+    const by = own ? dt : placeLife.lived;
+    age = own ? age + dt : placeLife.time;
     current.animate(age);
-    hear?.(age, dt);
+    hear?.(age, by);
   });
 }
 

@@ -66,6 +66,7 @@ import { ToolLeaning } from './toolLeaning';
 import { HOUSES } from '../data/houses';
 import { addressing } from '../audio/speech';
 import { offDuty } from '../chess/villagers';
+import { KeeperTold, type KeeperFrame } from './keeperTold';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, damp, lerp, smooth } from '../util';
@@ -855,6 +856,8 @@ export interface TavernKeeper {
   syncMugs(to: string): void;
   /** Release mugs owned by a guest who disconnected and discard their pending orders. */
   guestLeft(id: string): void;
+  /** where he is at his work (none yet: a guest who hasn't been told) */
+  workPlace(): Spot | undefined;
   /** whether mug `id` is on its way down from a hero's hand to the top he set it on (the lab's mugs in the air) */
   settles(id: number): boolean;
   /** what he's doing (the lab: its step's name, and the job's) */
@@ -1003,6 +1006,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   let padWanted: { top: Top; at: Vec3 } | null = null, layShare = 0, padLaid = false;
   /** the top he wipes this frame, or last wiped */
   let wipes = false, wipedOn: Top | null = null;
+  /** the top wiped this frame, for the partners' screens (`tellGuests`) */
+  let padSaid: { top: Top; at: Vec3 } | null = null;
   const ragAt = new Vec3(), ragEnd = new Vec3();
   /** why his rag is spread or not this frame, said */
   let ragSaid = '';
@@ -1189,7 +1194,9 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** whether this frame's pose held the broom as he sweeps (the lab reads it against his carry) */
   let sweepPosed = false;
   const forced: string[] = [];
-  let toldAt = 0, guestFrame: Record<string, number[]> | null = null;
+  let toldAt = 0, guestFrame: KeeperFrame | null = null;
+  /** what was last told of him, to whom, and how long ago (s); the ale running now */
+  let toldSaid = '', sinceTold = 0, pouring: BrewId | null = null;
 
   // --- where things are drawn: each mug by the ledger (in his hand his own, in a hero's his model's) ---
   const shelfAt = (slot: number) => V(backX - 0.06, BACK.top + MUG.foot, SHELF_SLOTS[slot]);
@@ -1505,11 +1512,12 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         const filling = clamp((k - 0.15) / 0.7, 0, 1);
         ledger.pour(id, brew);
         ledger.fill(id, filling);
-        streams[brew].scale.setScalar(k > 0.15 && k < 0.85 ? 1 : 0.001);
+        pouring = k > 0.15 && k < 0.85 ? brew : null;
+        streams[brew].scale.setScalar(pouring ? 1 : 0.001);
         if (order && k >= .85) return { left: CARRY.mug() };
         return atTheTap();
       },
-      at: [[0.15, () => sfx.alePour(TASK.pour * 0.7)], [0.9, () => { streams[brew].scale.setScalar(0.001); }]],
+      at: [[0.15, () => sfx.alePour(TASK.pour * 0.7)], [0.9, () => { pouring = null; streams[brew].scale.setScalar(0.001); }]],
     };
     const slide: Step = {
       name: 'slide', spot: pourAt, dur: TASK.slide,
@@ -2772,6 +2780,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (his wipe over, his palm still down on it: spread till his hand lifts, for its bunch under his palm hung into the
     // bar as he took it up to carry it over the cask, 58% of it out of sight)
     const over = !padWanted;
+    padSaid = padWanted;
     if (over && padLaid && inHand && keeper && wipedOn && !KEEPER_WIPES.ragLetGo) {
       keeper.hands(padHands);
       const palm = room(padHands[1]), cloth = wipedOn.y + PAD_ON, lifted = palm.y - cloth;
@@ -3755,7 +3764,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         ledger.restore(m.mugs as Mug[]);
         if (Array.isArray(m.orders)) service.restore(m.orders as TableOrder[]);
       }
-      if (m.k) guestFrame = m.k as Record<string, number[]>;
+      if (m.k) guestFrame = m.k as KeeperFrame;
     }
   });
   let toldRev = -1, muted = false;
@@ -3769,22 +3778,59 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // a room of eight paid for; one who comes in hears it within a tenth of a second)
     const inside = tavernLink.inTavern().map((partner) => partner.id);
     if (!inside.length) return;
-    // Send the actual serving hand, including its reach before taking the empty.
-    // A carried mug is chest-local. Let the guest carry it on his own walking
-    // rig, sending room coordinates only for an actual reach.
-    const hand = body.left && !body.left.carried && (inHand >= 0 || step?.name === 'collect' || step?.name === 'deliver')
-      ? room(body.left.at).toArray() : undefined;
-    const b = [body.bend, body.crouch, body.weightForward ?? 0, body.left?.cup ? 1 : 0];
-    tavernLink.send({ t: 'tv', k: { hand, me: [me.x, me.z, me.facing, me.speed], b, h: [inHand, holding === 'broom' ? 1 : holding === 'poker' ? 2 : 0] } }, inside);
+    // (his hands with what they hold, whatever he's at: his serving hand alone told, a partner saw him sweep and wipe with
+    // empty hands at his sides, "watch same scenery on both", Kenneth)
+    const mm = (v: number) => Math.round(v * 1000) / 1000;
+    const slid = sliding && sliding.way.at(slidShare(Math.min(1, sliding.t / sliding.dur)));
+    const over = drawing ?? (slid && { id: sliding!.id, x: slid.x, z: slid.z });
+    const frame: KeeperFrame = {
+      me: [me.x, me.z, me.facing, me.speed].map(mm), b: [body.bend, body.crouch, body.weightForward ?? 0].map(mm),
+      h: [inHand, holding === 'broom' ? 1 : holding === 'poker' ? 2 : 0],
+      L: hands.hand(body.left), R: hands.hand(body.right),
+      look: body.look ? room(body.look).toArray().map((v) => Math.round(v * 20) / 20) : undefined,
+      pad: padSaid ? [TOPS_UNDER.findIndex((top) => top.x === padSaid!.top.x && top.z === padSaid!.top.z), mm(room(padSaid.at).x), mm(room(padSaid.at).z)] : undefined,
+      grip: holding === 'broom' ? mm(broomGrip) : undefined, ale: pouring ?? undefined,
+      draw: over ? [over.id, mm(over.x), mm(over.z)] : undefined, stir: stirred > 0.9 ? 1 : undefined,
+    };
+    // (still as he was, told once a second)
+    const said = inside.join() + JSON.stringify(frame);
+    sinceTold += TOLD_EVERY;
+    if (said === toldSaid && sinceTold < 1) return;
+    toldSaid = said;
+    sinceTold = 0;
+    tavernLink.send({ t: 'tv', k: frame }, inside);
   }
-  /** a guest's game: his place and turn eased towards the host's word */
+  /** his hands as told (world/keeperTold.ts) */
+  const hands = new KeeperTold(g, (name) => (name === 'mug' ? meshes[inHand] : name === 'broom' ? broom : name === 'poker' ? poker : keeper!.rag),
+    { mug: CARRY.mug, broom: CARRY.broom, poker: CARRY.poker });
+  let toldLeft: HandGoal | null = null, toldRight: HandGoal | null = null;
+  /** `tool` taken into his hand as the host says, what he held stood back in its corner. */
+  function holds(tool: typeof holding): void {
+    if (tool === holding) return;
+    if (holding) {
+      const thing = holding === 'broom' ? broom : poker, was = holding;
+      holding = null;
+      keeper!.drop(thing, g);
+      if (was === 'broom') regripBroom(0);
+      leaning.letGo(thing, () => leanTool(was));
+    }
+    if (!tool) return;
+    holding = tool;
+    if (tool === 'broom') regripBroom(BROOM_TAKEN_AT);
+    const thing = tool === 'broom' ? broom : poker;
+    leaning.taken(thing);
+    keeper!.carry(tool === 'broom' ? 'left' : 'right', thing);
+  }
   function followHost(dt: number): void {
     if (!guestFrame?.me) return;
     const [x, z, f, sp] = guestFrame.me, k = Math.min(1, dt * 10);
     me.x = lerp(me.x, x, k); me.z = lerp(me.z, z, k);
     me.facing += Math.atan2(Math.sin(f - me.facing), Math.cos(f - me.facing)) * k;
     me.speed = sp;
-    const [bend, crouch, weightForward = 0, cup] = guestFrame.b ?? [0, 0], [hand] = guestFrame.h ?? [-1];
+    const [bend, crouch, weightForward = 0] = guestFrame.b ?? [0, 0], [hand, tool] = guestFrame.h ?? [-1, 0];
+    clock += dt;
+    frameFor = dt;
+    leaning.step(dt);
     if (hand !== inHand) {
       if (inHand >= 0) {
         keeper!.drop(meshes[inHand], g);
@@ -3793,9 +3839,34 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       inHand = hand;
       if (inHand >= 0) keeper!.carry('left', meshes[inHand]);
     }
-    const at = guestFrame.hand && W(guestFrame.hand[0], guestFrame.hand[1], guestFrame.hand[2]);
-    const left = at ? (inHand >= 0 ? mugHold(at) : cup ? { at, cup: true } : mugGrip(at)) : inHand >= 0 ? CARRY.mug() : null;
-    body = { speed: sp, bend, crouch, weightForward, look: at ?? null, left, right: null };
+    holds(tool === 1 ? 'broom' : tool === 2 ? 'poker' : null);
+    const { L, R, look, pad: wiped, grip, ale, draw, stir } = guestFrame;
+    if (holding === 'broom') {
+      slideBroom(grip ?? broomGrip, dt);
+      broomHeldFor = L === 'broom' ? broomHeldFor + dt : 0;
+    }
+    // (carried on from as they were told, not from where his edges and his rag then took them: `poseFor`)
+    toldLeft = hands.goal(L, toldLeft, k);
+    toldRight = hands.goal(R, toldRight, k);
+    body = {
+      speed: sp, bend, crouch, weightForward, look: look ? W(look[0], look[1], look[2]) : null,
+      left: toldLeft, right: toldRight,
+    };
+    const top = wiped && TOPS_UNDER[wiped[0]];
+    padWanted = top ? { top, at: W(wiped[1], top.y + PAD_UNDER + PAD_ON, wiped[2]) } : null;
+    showPad(dt);
+    if (ale !== (pouring ?? undefined)) {
+      if (pouring) streams[pouring].scale.setScalar(0.001);
+      pouring = BREW_IDS.find((id) => id === ale) ?? null;
+      if (pouring) {
+        streams[pouring].scale.setScalar(1);
+        if (G.arena.room === 'tavern') sfx.alePour(TASK.pour * 0.7);
+      }
+    }
+    const from = drawing?.id === draw?.[0] ? drawing : null;
+    drawing = draw ? { id: draw[0], x: lerp(from?.x ?? draw[1], draw[1], k), z: lerp(from?.z ?? draw[2], draw[2], k) } : null;
+    if (stir) stirred = 1;
+    rippleWater(dt);
   }
 
   // --- each frame: the brain where it runs (alone, or the host), his body where he's seen ---
@@ -4111,7 +4182,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       for (const m of ledger.mugs) drawMug(m);
     },
     always(dt) {
-      if (!keeper || offDuty('bertram')) return;
+      if (!keeper) return;
+      if (offDuty('bertram')) {
+        // (away at a game of chess: his place at his work kept told, for one who comes in meanwhile)
+        if (!isGuest()) tellGuests(dt);
+        else if (guestFrame) [me.x, me.z, me.facing] = guestFrame.me;
+        return;
+      }
       if (isGuest()) followHost(dt);
       else tick(dt);
       keeper.root.position.set(me.x, 0, me.z);
@@ -4154,6 +4231,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       if (!muted) tavernLink.send({ t: 'tv', mugs: ledger.snapshot(), orders: service.snapshot() }, to);
     },
     guestLeft,
+    workPlace: () => (isGuest() && !guestFrame ? undefined : { x: me.x, z: me.z, facing: me.facing }),
     settles: (id) => settling.has(id),
     doing: () => ({
       reachWaited: reaching,

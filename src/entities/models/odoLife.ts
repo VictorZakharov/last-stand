@@ -13,7 +13,7 @@
 // root's frame, worked out each frame from where he stands.
 import { Box3, Mat4, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { AT_COUNTER_WITHIN } from '../../data/talkShots';
-import { clamp, damp, mulberry, smooth } from '../../util';
+import { clamp, damp, mulberry, seedOfBeat, smooth } from '../../util';
 import { bookShape, pageHeight, type BookShape } from './book';
 
 /** A place he stands, facing `yaw` (0 faces +z, the shop's door, over his counter). */
@@ -166,7 +166,32 @@ export interface Doing {
 
 /** What he's given each frame: where the customers in the shop stand (the shop's frame, on the floor), and whether a
  *  trade is open. */
-export interface OdoScene { customers: readonly Vec3[]; trading: boolean; listener?: Vec3 }
+export interface OdoScene {
+  customers: readonly Vec3[]; trading: boolean; listener?: Vec3;
+  /** in a party: what his day goes by, as the game that leads his shop has it (world/roomLives/merchant.ts), and where
+   *  the customer he has his eye on and the one who talks to him stand; alone, all read from `customers` */
+  heed?: OdoHeed; watched?: Vec3; talker?: Vec3;
+  /** others are in his shop too (a remark said to one of them slows his work for none) */
+  together?: boolean;
+}
+/** What of the heroes in his shop his day goes by: how many are in, whether one is at the counter, and whether all are
+ *  well off it. */
+export interface OdoHeed { in: number; near: boolean; far: boolean }
+
+/** Odo at a beat of his day (a task begun, a customer gone to, a way of waiting at his desk): enough for another game
+ *  to go on from it as this one does (net/placeLife.ts). Plain data. */
+export interface OdoWhole {
+  /** his day's seed, the beat's number and what it begins */
+  seed: number; n: number; begins: 'task' | 'serve' | 'wait';
+  /** his place, facing and speed */
+  at: [x: number, z: number, yaw: number, vx: number, vz: number];
+  asked: OdoTask | null; last: OdoTask | null; stocked: boolean; weighed: number;
+  /** what isn't where it belongs, by its place in `things`: the hand it's in, where it lies and its turn */
+  things: [number, 'L' | 'R' | null, number[], number[]][];
+  /** the glance, the customers before, how long to his going to one (s, -1: none calls), how long they've been off the
+   *  counter and how long he's stood at his desk (s) */
+  glance: [next: number, left: number]; before: number; call: number; far: number; here: number;
+}
 
 export type OdoTask = 'stock' | 'dust' | 'inspect' | 'weigh' | 'write';
 /** the ways he waits at his desk */
@@ -388,7 +413,15 @@ export class OdoLife {
   glancing = 0;
   private act: Act | null = null;
   private readonly me: Me;
-  private readonly rng: () => number;
+  /** his day's randomness: a beat's own (`begin`), so every game of a party draws the same for it whatever its frames */
+  private rng: () => number;
+  private beats = 0;
+  private begun: OdoWhole['begins'] = 'task';
+  private here = 0;
+  /** told as he begins a beat of his day (`whole` is him then) */
+  onBeat: (() => void) | null = null;
+  /** he has come to a place in his beat every game comes to (`PlaceLife.pass`) */
+  onPass: (() => void) | null = null;
   /** Finish shelving a jar or putting down a small prop before leaving for the greeting. */
   private returning = false;
   private stocked = false;
@@ -405,7 +438,7 @@ export class OdoLife {
   /** true while `arrive()` fast-forwards his day without `pose()` moving his hands or attached things */
   private fastForwarding = false;
 
-  constructor(readonly shop: OdoShop, seed = 5) {
+  constructor(readonly shop: OdoShop, private seed = 5) {
     this.walker = new Walker(shop.desk);
     const arm = (): ArmGoal => ({ w: 0, at: new Vec3(), turn: new Quat(), curl: 0.15, drum: 0, spread: 0.15, round: 0 });
     this.doing = { L: arm(), R: arm(), onCounter: false, bend: 0, crouch: 0, twist: 0, look: V(0, 1.4, 2), nod: 0, coin: false, gem: false, quill: false, pinch: null, dusting: null };
@@ -458,14 +491,16 @@ export class OdoLife {
   update(dt: number, scene: OdoScene): void {
     this.clock += dt;
     if (!this.arrivals) this.arrive();
-    // Keep the counter call and his feet on time. Only the work in his hands slows.
-    const busy = !this.serving && !this.returning && this.walker.arrived;
+    // Keep the counter call and his feet on time. Only the work in his hands slows (not with others in his shop: a
+    // remark is heard by the one it's said to alone).
+    const busy = !scene.together && !this.serving && !this.returning && this.walker.arrived;
     this.step(scene.listener && busy ? dt * 0.1 : dt, scene);
     if (scene.listener) this.toMe(this.glanceAt.copy(scene.listener).setY(1.55), this.doing.look);
   }
 
-  /** Set up his day before the shop can be drawn, even if the first update is a distant, skipped pose. */
-  arrive(): void {
+  /** Set up his day before the shop can be drawn, even if the first update is a distant, skipped pose; `lived`: told
+   *  each moment of it gone by. */
+  arrive(lived: (dt: number) => void = () => {}): void {
     this.arrivals++;
     this.act?.return();
     this.act = null;
@@ -481,23 +516,86 @@ export class OdoLife {
     this.walker.place(this.shop.desk);
     // Start on a recognisable beat of one task. A fixed time into the day favoured the longest task (dusting)
     // and could land on a handover. Vary the first visit too, even in a freshly loaded village.
-    if (!this.asked && !this.lastTask) this.asked = TASKS[Math.floor(Math.random() * TASKS.length)];
+    if (!this.asked && !this.lastTask) {
+      this.asked = TASKS[Math.floor(Math.random() * TASKS.length)];
+      this.seed = Math.floor(Math.random() * 0x7fffffff);
+    }
     const quiet: OdoScene = { customers: [], trading: false }, frame = 1 / 30;
     this.fastForwarding = true;
     try {
       for (let i = 0; i < 15 / frame; i++) {
+        lived(frame);
         this.step(frame, quiet);
         const d = this.doing;
         if (d.dusting || d.coin || d.gem || (d.quill && d.L.w === 1)
           || this.shop.stock.jars.some((jar) => jar.held) || this.shop.blade.dagger.held) break;
       }
-      const more = 0.35 + this.rng() * 0.6;
-      for (let t = 0; t < more; t += frame) this.step(frame, quiet);
+      const more = 0.35 + mulberry(this.seed)() * 0.6;
+      for (let t = 0; t < more; t += frame) { lived(frame); this.step(frame, quiet); }
     } finally {
       this.fastForwarding = false;
     }
     this.settled = true;
   }
+  // --- the same day on every game of a party (net/placeLife.ts) ---
+
+  /** A beat of his day begun: its randomness its own. */
+  private begin(what: OdoWhole['begins']): void {
+    this.begun = what;
+    this.onBeat?.();
+    this.beats++;
+    this.rng = mulberry(seedOfBeat(this.seed, this.beats));
+  }
+
+  /** Him as he stands as a beat begins. */
+  whole(): OdoWhole {
+    const w = this.walker, at = (v: number) => Math.round(v * 1000) / 1000;
+    return {
+      seed: this.seed, n: this.beats, begins: this.begun, at: [at(w.x), at(w.z), at(w.yaw), at(w.vx), at(w.vz)],
+      asked: this.asked, last: this.lastTask, stocked: this.stocked, weighed: this.weighed,
+      things: this.things.flatMap((t, i): OdoWhole['things'] =>
+        (t.held || t.at.pos.distanceTo(t.home.pos) > 1e-4 ? [[i, t.held, t.at.pos.toArray().map(at), t.at.turn.toArray().map(at)]] : [])),
+      glance: [at(this.nextGlance), at(this.glancing)], before: this.customersBefore,
+      call: this.callAt < 0 ? -1 : at(this.callAt - this.clock), far: at(this.farSince), here: at(this.here),
+    };
+  }
+
+  /** Him put as another game had him as a beat began, and the beat begun. */
+  goOnFrom(from: OdoWhole): void {
+    const w = this.walker, [x, z, yaw, vx, vz] = from.at;
+    this.act?.return();
+    this.act = null;
+    this.broken = null;
+    this.returning = false;
+    this.seed = from.seed;
+    this.beats = from.n;
+    w.place({ x, z, yaw });
+    w.vx = vx; w.vz = vz;
+    this.asked = from.asked; this.lastTask = from.last; this.stocked = from.stocked; this.weighed = from.weighed;
+    for (const t of this.things) { t.held = null; t.at.pos.copy(t.home.pos); t.at.turn.copy(t.home.turn); }
+    for (const [i, held, pos, turn] of from.things) {
+      const t = this.things[i];
+      if (!t) continue;
+      t.held = held;
+      t.at.pos.fromArray(pos); t.at.turn.fromArray(turn);
+    }
+    [this.nextGlance, this.glancing] = from.glance;
+    this.customersBefore = from.before;
+    this.callAt = from.call < 0 ? -1 : this.clock + from.call;
+    this.farSince = from.far;
+    this.serving = from.begins !== 'task';
+    if (from.begins === 'serve') { this.now = 'serve'; this.act = this.serve(); }
+    else if (from.begins === 'wait') { this.now = 'serve'; this.act = this.attend(from.here); }
+    this.settled = true;
+  }
+
+  /** `dt` s of his day with nothing drawn: his hands never move, so what he puts down goes where he sent it. */
+  live(dt: number, scene: OdoScene): void {
+    this.clock += dt;
+    this.fastForwarding = true;
+    try { this.step(dt, scene); } finally { this.fastForwarding = false; }
+  }
+
   /** set by `arrive`: the things snap into their places this frame (merchant.ts) */
   settled = true;
   /** how many times the shop was come into (the lab skips the frame he's stood in his place) */
@@ -509,7 +607,7 @@ export class OdoLife {
   /** Talked to away from his desk he stops where he is, turned to who talks to him, what he holds kept in his hand; let
    *  go, he goes back to the place he left his work at. Whether that's what he does this frame. */
   private stays(dt: number, scene: OdoScene): boolean {
-    const w = this.walker, d = this.doing, { desk } = this.shop, who = scene.customers[0];
+    const w = this.walker, d = this.doing, { desk } = this.shop, who = scene.talker ?? scene.customers[0];
     if (scene.trading && !this.broken && Math.hypot(w.x - desk.x, w.z - desk.z) >= AT_COUNTER_WITHIN) {
       this.broken = { ...w.goal };
       // (stopped as far on as he stops in, never pulled back)
@@ -544,9 +642,13 @@ export class OdoLife {
     // --- whether a customer wants him at his desk ---
     const front = this.shop.counter.front;
     const off = (c: Vec3) => Math.hypot(c.x - front.x, c.z - front.z);
-    const atCounter = scene.trading || scene.customers.some((c) => off(c) < SERVE.near);
-    const cameIn = scene.customers.length > this.customersBefore;
-    this.customersBefore = scene.customers.length;
+    const heed = scene.heed ?? {
+      in: scene.customers.length, near: scene.customers.some((c) => off(c) < SERVE.near),
+      far: scene.customers.every((c) => off(c) > SERVE.far),
+    };
+    const atCounter = scene.trading || heed.near;
+    const cameIn = heed.in > this.customersBefore;
+    this.customersBefore = heed.in;
     // (called, he finishes the moment of his task a little longer, his eyes on them, before he comes: from play, "he
     // goes to the table too quick. A bit longer, not by much")
     if (!this.serving && this.callAt < 0 && (atCounter || cameIn)) {
@@ -561,7 +663,7 @@ export class OdoLife {
       this.now = 'serve';
     }
     // (back to work once every customer has stood well off the counter for a while: by distance and by time)
-    const far = !scene.trading && scene.customers.every((c) => off(c) > SERVE.far);
+    const far = !scene.trading && heed.far;
     this.farSince = far ? this.farSince + dt : 0;
     this.scene = scene;
     if (!this.act) this.act = this.next();
@@ -585,6 +687,7 @@ export class OdoLife {
   private scene: OdoScene = { customers: [], trading: false };
 
   private nearest(scene: OdoScene): Vec3 | null {
+    if (scene.watched) return scene.watched;
     let best: Vec3 | null = null, bd = Infinity;
     for (const c of scene.customers) {
       const dd = Math.hypot(c.x - this.walker.x, c.z - this.walker.z);
@@ -596,6 +699,7 @@ export class OdoLife {
   /** the next task: anything left out of place put back first, then one he hasn't just done */
   private next(): Act {
     this.serving = false;
+    this.begin('task');
     if (this.things.some((t) => this.outOfPlace(t))) {
       this.now = 'tidy';
       return this.tidy();
@@ -666,9 +770,11 @@ export class OdoLife {
       yield* this.walkTo({ x: spot.x, z: aisle, yaw: way }, true, carry);
     }
     yield* this.walkTo(spot, false, carry);
+    this.onPass?.();
   }
   /** walked to `goal`: on as soon as he's near it (`passing`), or till he stands on it settled */
   private *walkTo(goal: Spot, passing: boolean, carry?: () => void): Act {
+    this.onPass?.();
     this.walker.goal = { ...goal };
     for (;;) {
       this.ahead();
@@ -1154,6 +1260,7 @@ export class OdoLife {
    *  at his desk while anyone stands at the counter or a trade is open. */
   private *serve(): Act {
     const d = this.doing;
+    this.begin('serve');
     yield* this.setDown();
     yield* this.walk(this.shop.desk);
     // (a nod and a raised hand for whoever came in)
@@ -1170,11 +1277,17 @@ export class OdoLife {
       this.aim(d.R, _p.set(-0.255 + 0.04 * wag, 1.39, 0.265), fingers, _p3.set(-0.15, 0.05, 1), raised, 0.09);
       d.R.spread = 0.32;
     });
-    // (at his desk, his hands on the counter, his eyes on the nearest customer; back to work once none stands at the
-    // counter for a while and no trade is open)
-    let here = 0;
+    yield* this.attend(0);
+  }
+
+  /** At his desk, his hands on the counter, his eyes on the nearest customer; back to work once none stands at the
+   *  counter for a while and no trade is open. `here`: how long he has stood there (s). */
+  private *attend(here: number): Act {
+    const d = this.doing;
     this.gesture = 0;
     for (;;) {
+      this.here = here;
+      this.begin('wait');
       // (one way of waiting after another, each a few seconds: his hands resting on the counter, leaning on it,
       // his thumbs in his belt, reading his ledger; his eyes on the customer, now and then down at the counter.
       // Drumming his fingers read as impatience: from play, "it does not look good")

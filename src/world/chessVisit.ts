@@ -16,7 +16,8 @@ import { chairFacing, chairHands, chairPose } from '../entities/chair';
 import { seatTaken } from './seats';
 import { other, type Colour } from '../chess/rules';
 
-function visit(id: Villager, side: Colour) {
+/** `mine`: he comes to this game's own hero (else to a partner's, who alone hears him). */
+function visit(id: Villager, side: Colour, mine: boolean) {
   const venue = PLAYERS[id].home, rooms = G.arena.rooms;
   const scholar = id === 'hollis' ? rooms.library?.folk?.() : undefined;
   const keeper = id === 'bertram' ? rooms.tavern?.keeper?.() : undefined;
@@ -25,12 +26,19 @@ function visit(id: Villager, side: Colour) {
   const actor = scholar ?? player;
   const spot = chessSpot(other(side));
   if (!actor || !spot || seatTaken(spot, G.player)) return;
-  const root = actor.root, position = root.position.clone(), rotation = root.quaternion.clone();
+  const root = actor.root;
+  if (keeper) {
+    const at = rooms.tavern?.tavern?.()?.workPlace();
+    if (!at) return;
+    root.position.set(at.x, 0, at.z);
+    root.rotation.set(0, at.facing, 0);
+  }
+  const position = root.position.clone(), rotation = root.quaternion.clone();
   const { yaw, hip } = spot;
   const scholarTrip = scholar && rooms.library?.rounds?.()?.takeChair(spot.seat.entry!.slide!, spot.seat.sit);
   if (scholar && !scholarTrip) return;
   spot.seat.reserved = true;
-  setAway(id);
+  setAway(id, true);
   const rag = keeper?.ragTucked;
   keeper?.tuckRag(true);
   // A job can be interrupted with a book, mug or tool still attached to a wrist.
@@ -66,7 +74,7 @@ function visit(id: Villager, side: Colour) {
   function leave() {
     if (returning) return;
     returning = true;
-    hush('approach');
+    if (mine) hush('approach');
     if (!scholar) {
       const at = progress > 0 ? edge : root.position;
       route.length = 0;
@@ -84,14 +92,14 @@ function visit(id: Villager, side: Colour) {
     if (dt <= 0) return;
     elapsed += dt;
     // Hollis's root is relative to his reading desk. Compare all three to the chair in world space.
-    if (!greeted && !returning && elapsed > 0.25 && (!scholar || scholar.act.atChess)) {
+    if (mine && !greeted && !returning && elapsed > 0.25 && (!scholar || scholar.act.atChess)) {
       const at = root.getWorldPosition(listener);
       if (Math.hypot(at.x - edge.x, at.z - edge.z) < 2.4) {
         greeted = true;
         approachBoard(id, () => !returning && sit < 1);
       }
     }
-    const talking = addressing(id === 'hollis' ? 'scholar' : id);
+    const talking = mine && addressing(id === 'hollis' ? 'scholar' : id);
     const hero = talking ? G.player.pos : null;
     if (hero) listener.copy(hero).setY(hero.y + (G.player.sitting.sat ? 1.15 : 1.55));
     if (scholar && scholarTrip) {
@@ -186,7 +194,7 @@ function visit(id: Villager, side: Colour) {
     else root.updateMatrixWorld(true);
   }
   function end() {
-    hush('approach');
+    if (mine) hush('approach');
     if (shoulders) for (const { joint, rest } of shoulders) joint.position.copy(rest);
     spot!.seat.reserved = false;
     chairPose(spot!, 0);
@@ -197,7 +205,7 @@ function visit(id: Villager, side: Colour) {
     for (const prop of props) prop.visible = true;
     keeper?.tuckRag(!!rag);
     keeper?.placed();
-    setAway(null);
+    setAway(id, false);
   }
   return { id, venue, side, update, leave, end, reach, get returning() { return returning; },
     get seated() { return !returning && (scholar ? sit === 1 : progress === 1); }, get elapsed() { return elapsed; } };
@@ -206,9 +214,25 @@ function visit(id: Villager, side: Colour) {
 let guest: ReturnType<typeof visit>;
 export const visiting = () => guest;
 export function invitePlayer(id: Villager, side: Colour): void {
-  if (!guest) guest = visit(id, side);
+  guest ??= visit(id, side, true);
 }
 export function endVisit(): void {
   guest?.end();
   guest = undefined;
 }
+
+/** A villager's visit to a partner's hero, shown here by his game's word (net/chessVisitors.ts). */
+const shown = new Map<Villager, NonNullable<typeof guest>>();
+export function showVisit(id: Villager, side: Colour): NonNullable<typeof guest> | undefined {
+  const theirs = guest?.id === id ? undefined : visit(id, side, false);
+  if (theirs) shown.set(id, theirs);
+  return theirs;
+}
+export function hideVisit(id: Villager): void {
+  shown.get(id)?.end();
+  shown.delete(id);
+}
+/** Whether villager `id` is on his way back from a game, a partner's too. */
+export const headingHome = (id: Villager): boolean => !!(guest?.id === id ? guest : shown.get(id))?.returning;
+/** the hand of a partner's visiting opponent in this room, for the piece he moves */
+export const partnersVisitor = () => [...shown.values()].find((one) => one.seated && one.venue === G.arena.room);

@@ -40,6 +40,7 @@ import { sceneOf } from '../data/houses';
 import type { RoomId } from '../data/houses';
 import { restoreProps, state as propState } from './destructible';
 import { emit } from '../events';
+import { placeLife } from '../net/placeLife';
 import { isCoop } from '../net/role';
 import { G } from '../state';
 import { stumpPreloaded } from './stump';
@@ -594,6 +595,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       // (what goes on in the houses whether they're shown or not: the tavern's keeper at his work; but not while a
       // hero alone is away at a battle, where it took 0.2 to 0.3 ms of a frame with a thousand foes in it)
       if (shown === 'village' || isCoop()) for (const r of scenes) r.always?.(dt);
+      // (and who lives where the hero stands, the same on each game of a party: net/placeLife.ts)
+      placeLife.enter(shown !== 'village' || hallShown ? '' : room ? sceneOf(room) : 'village');
+      placeLife.step(dt, draw);
       if (!draw) return;
       if (room) rooms[room]!.update(dt, t);
       else if (hallShown) hall.update(dt, t); else active.update(dt, t);

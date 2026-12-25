@@ -6,6 +6,7 @@ import { endVisit, invitePlayer, visiting } from '../../../world/chessVisit';
 import { chessSpot, chessTable, piecesMoving, selectTable } from '../../../world/chessTable';
 import { seatTaken } from '../../../world/seats';
 import { inCheck } from '../../../chess/rules';
+import { tellVisit } from '../../../net/chessVisitors';
 import { banner } from '../../hud';
 import { dialogOpen } from '../../dialogs';
 
@@ -47,6 +48,7 @@ export function stepVisit(dt: number, open: boolean, carrying: boolean): void {
   const { id, venue } = guest;
   const m = chessMatch();
   if (G.mode === 'run' || G.arena.room !== venue) {
+    tellVisit(guest, false, false, true);
     if (m?.visitor && m.phase === 'over') closeMatch();
     if (G.player.sitting.guided) G.player.sitting.clear();
     started = false;
@@ -54,7 +56,9 @@ export function stepVisit(dt: number, open: boolean, carrying: boolean): void {
     return;
   }
   if (guest.returning) {
-    if (guest.update(dt)) endVisit();
+    const home = guest.update(dt);
+    tellVisit(guest, false, false, home);
+    if (home) endVisit();
     return;
   }
   if (!G.player.sitting.guided || (!started && (m || guest.elapsed > 45 || watchedGame()))) {
@@ -64,7 +68,9 @@ export function stepVisit(dt: number, open: boolean, carrying: boolean): void {
   const game = m?.game, pos = game?.pos;
   const danger = pos && (inCheck(pos, guest.side === 'w' ? 'b' : 'w') ||
     pos.board.reduce((n, p) => !p ? n : n + (p.c === guest.side ? 1 : -1) * ({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 })[p.k], 0) >= 5);
-  guest.update(dt, !!game && game.turn !== guest.side && !piecesMoving(), danger);
+  const thinking = !!game && game.turn !== guest.side && !piecesMoving();
+  guest.update(dt, thinking, danger);
+  tellVisit(guest, thinking, !!danger);
   if (started) {
     if (!m?.visitor || (m.phase === 'over' && !carrying)) finishVisit(open);
     return;

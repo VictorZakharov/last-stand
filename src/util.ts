@@ -47,6 +47,13 @@ export function weighted<T>(entries: readonly (readonly [T, number])[]): T {
   return entries[entries.length - 1][0];
 }
 
+/** A seed for beat `n` of one whose day began from `seed`: every game draws the same from it. */
+export function seedOfBeat(seed: number, n: number): number {
+  let h = Math.imul(seed ^ (n + 0x9e3779b9), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 /** Seeded PRNG (mulberry32) for deterministic procedural content. */
 export function mulberry(seed: number): () => number {
   let a = seed >>> 0;
