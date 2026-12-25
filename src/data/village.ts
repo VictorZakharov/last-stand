@@ -243,9 +243,10 @@ export const COTTAGES: readonly Cottage[] = [
   // (each a street from the next, `GROWN`; from review: "layout too cramped", with the library, the shop and the
   // campfire within a few steps of each other south-west of the square. The library has that corner to itself now, the
   // campfire the west green, the shop stands beside the tavern, and the cottage it took the ground of is the farm's)
-  // (the farmhouse, over the river with its animals and its garden: from Kenneth, "farm animals and greenhouse have to
-  // be further away from anything", "houses too close to river")
-  { x: -31.91, z: -5.32, facing: 2.5, size: 0.85, path: [[-30.61, -7.16], [-29.73, -9.15], [-29.4, -11.04]] },
+  // (the farmer's, on the open grass between the river and the hall with the washing line before it, a step over the
+  // footbridge from the animals and the garden. It stood by the mill, the barn and the west tower, a house too many
+  // there; from Kenneth: "get rid of house in orange box, too much there already", "add house in this area")
+  { x: -20.79, z: -21.64, facing: 0.3, size: 0.85, path: [[-21.44, -18.37], [-22.36, -15.58], [-22.91, -12.7]] },
   // (the farm's barn: behind the house of records it stood hard by two houses and the hall's terrace)
   { x: -37.51, z: -9, facing: 1.2, size: 0.7 },
   // (Odo's shop, a lane between it and the tavern: world/merchantHouse.ts)

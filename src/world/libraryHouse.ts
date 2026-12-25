@@ -184,7 +184,9 @@ function tower(b: Blocks, H: HouseMats, h: number): { shaft: Mesh; cone: Mesh } 
     // (the faces inside the house are laid from over its eaves alone)
     const within = k >= 2 && k <= 4, foot = within ? h : 0.45, rows = Math.round((T.high - 0.24 - foot) / 0.34);
     const face = t.at(n.x * T.out, 0, n.z * T.out, turn), lights: Lancet[] = [];
-    if (k !== 3) lights.push({ x: 0, y: h + 0.55, half: 0.17, side: 0.5 });
+    // (none toward the house, whose roof ran across their feet; the one by its gable shorter, over the barge board)
+    const lift = k === 5 ? 0.2 : 0;
+    if (!within) lights.push({ x: 0, y: h + 0.55 + lift, half: 0.17, side: 0.5 - lift });
     if (k === 0 || k === 6) lights.push({ x: 0, y: 1.3, half: 0.17, side: 0.8 });
     const place = n.clone().multiplyScalar(T.out).addScaledVector(along, -FACE / 2);
     place.y = foot;

@@ -120,7 +120,8 @@ function windows(b: Blocks, H: HouseMats, h: number, front: number): void {
     casement(back, H, { x: s * 1.5, y: 1.4, lights: 2, wide: 0.42, high: 0.72 });
   }
   // (in the gable over the door, whose wall stands on the plate)
-  casement(over, H, { x: 0, y: up + 0.12, lights: 3, wide: 0.42, high: 0.8 });
+  // (its head under the plate, whose beam ran across its panes)
+  casement(over, H, { x: 0, y: up + 0.04, lights: 3, wide: 0.42, high: 0.6 });
   casement(b.at(w / 2, 0, 0, Math.PI / 2), H, { x: -0.8, y: up, lights: 2, wide: 0.4, high: 0.64, flowers: 9 });
   casement(b.at(-w / 2, 0, 0, -Math.PI / 2), H, { x: 0, y: up, lights: 2, wide: 0.4, high: 0.64 });
   casement(b.at(-w / 2, 0, 0, -Math.PI / 2), H, { x: 0, y: 1.32, lights: 2, wide: 0.48, high: 0.86, shutters: SHUTTER });
