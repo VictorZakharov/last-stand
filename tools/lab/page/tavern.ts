@@ -576,10 +576,11 @@ const TASK_PLANTS: readonly { tasks: readonly string[]; plant: string; said?: st
   // (before the square fists, which wring his forearm too)
   { tasks: ['stoke'], plant: 'his fists thumb down on what he carries', said: 'his forearm wrung', set: thumbsDown },
   { tasks: ['stoke'], plant: 'his fists square to all they hold', set: squareFists },
+  // (before the broom's, one of which takes his arm into his hips too)
+  { tasks: ['longTable'], plant: 'his hands let through his hips', set: (on: boolean) => { KEEPER_ARMS.offHips = !on; } },
   { tasks: ['sweep'], plant: 'his fists left off his broom as it\'s laid', said: 'his grip: left hand, sweep', set: fistsLeft },
   { tasks: ['sweep'], plant: 'his broom brought across his bent knees', said: 'into his apron', set: acrossKnees },
   { tasks: ['sweep'], plant: 'his broom turned by the room, not by him', set: (on: boolean) => { HELD_ROLL.byRoom = on; } },
-  { tasks: ['longTable'], plant: 'his hands let through his hips', set: (on: boolean) => { KEEPER_ARMS.offHips = !on; } },
   { tasks: ['longTable'], plant: 'his rag left loose in his opening hand', set: (on: boolean) => { KEEPER_FIST_SEAT.ragLoose = on; } },
   {
     tasks: ['longTable'],

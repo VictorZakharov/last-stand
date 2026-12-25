@@ -406,6 +406,24 @@ const PARTS = {
     const seen = day.watch.furniture.problems().some((problem) => problem.includes('went into the cask'));
     if (canary && !seen) day.problems.push('starts canary: his towel wiped under the cask went unseen');
   },
+  // (called off the bar's cask to each of his other tasks, his arm out over it: `takes` met it by chance alone)
+  async offcask(day, canary) {
+    const { offCask } = await day.host.load('/tools/lab/page/keeperOffCask.ts');
+    const { OFF_CASK } = await day.host.load('/src/world/tavernKeeper.ts');
+    // (the canary's: he turns at once with his arm out over it, as he did)
+    if (canary) OFF_CASK.waits = 0;
+    const reader = { frames: day.frames, readDrawn: () => day.readDrawn() };
+    const { lines, problems } = await offCask(day.tv, reader, day.tasks);
+    OFF_CASK.waits = 1;
+    day.lines.push(...lines, day.watch.turnWait.said());
+    if (!canary) {
+      day.problems.push(...problems);
+      return;
+    }
+    const sleeveSeen = day.drawn.take().problems.some((problem) => problem.includes('sleeve'));
+    if (!problems.length) day.problems.push('off the cask canary: his hand turned through it went unseen');
+    if (!sleeveSeen) day.problems.push('off the cask canary: his sleeve through the tap went unseen');
+  },
   // (a hero walking in on him at his work and in mid-stride: his body wasn't posed while nobody was there)
   async seen(day, canary) {
     const { seenAgain } = await day.host.load('/tools/lab/page/keeperSeen.ts');
@@ -453,7 +471,7 @@ const PARTS = {
 };
 export const DAY_PARTS = Object.keys(PARTS);
 /** the parts with a planted fault of their own: with `--canary` the watch's other findings are the plant's */
-const PLANTED = new Set(['tasks', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
+const PLANTED = new Set(['tasks', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'offcask', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
 
 /** The bar's and the back counter's tops (room m), as a hand's trail reads them. */
 async function counters(host) {

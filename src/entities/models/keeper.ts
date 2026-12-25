@@ -279,6 +279,8 @@ export interface KeeperPose {
   speed: number;
   /** how far he leans over (0 upright, 1 bent over a table), and how far he crouches (0 standing, 1 down on his heels) */
   bend: number; crouch: number;
+  /** how much of his lean in he keeps, whatever his hands' goals ask (0 none, 1 all of it) */
+  staysLeant?: number;
   /** How far the pelvis comes forward over planted feet while bracing at a bench (m). */
   weightForward?: number;
   /** Rest the free arm beside his hip as he wipes in place. */
@@ -1028,7 +1030,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     crouch = damp(crouch, p.crouch, 4, dt);
     // (leaning in and bending his knees as far as his hands' goals ask, from his hips and not his neck)
     const asked = reachAsked(p);
-    lean = spring(1, lean, asked.lean, LEAN_SPRING, dt);
+    lean = spring(1, lean, Math.max(asked.lean, lean * (p.staysLeant ?? 0)), LEAN_SPRING, dt);
     knees = spring(2, knees, asked.knees, LEAN_SPRING, dt);
     // (from their rest height each frame: the pose doesn't put the hips back, and lowered from where they were they
     // sank 14 m in a serve, `lab tavern`)

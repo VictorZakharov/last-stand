@@ -676,12 +676,26 @@ const CASK = { r: KEG.r, long: KEG.long, keep: 0.37, over: 0.48 };
 const CASK_STRAYS = { up: 0.12, down: 0.06 };
 /** the cask's middle (room m: `near - 0.38` across the bar, the tap's z) */
 const CASK_AT = { x: KEG.x, z: KEG.z };
-/** the cask as it's built (room m: its drum lying across the bar, along x, and its two stands under it), for what reads
- *  a hand against it (`lab tavern`): the room merges its still meshes, so it can't be found by name as drawn */
+/** the cask as it's built (room m: its drum lying across the bar, along x, its two stands under it and its tap's lever
+ *  up over its near end), for what reads a hand against it (`lab tavern`): the room merges its still meshes, so it can't
+ *  be found by name as drawn */
 export const KEEPER_CASK = {
   x: CASK_AT.x, y: BAR.top + 0.17, z: CASK_AT.z, r: CASK.r, long: CASK.long,
   stands: [BAR.x + BAR.half - 0.26, BAR.x + BAR.half - 0.5].map((x) => ({ x, y: BAR.top, z: CASK_AT.z, w: 0.05, h: 0.05, d: 0.3 })),
+  lever: { x: BAR.x + BAR.half - 0.11, z: CASK_AT.z, from: BAR.top + 0.232, to: BAR.top + 0.379, r: 0.0145 },
 } as const;
+/** his right hand drawn back off the cask, beside its tap's lever, as he turns from it (`waits` 0, the canary's: he
+ *  turns at once, as he did). Where it goes (m, from him): `first` ahead till it's `by` the lever's side, then `ahead`;
+ *  `aside`, or `wide` from beside the drum. How high: `over` the drum, `tap` over the lever within `round` of it,
+ *  coming there `quick` times as fast as it goes across; he keeps `leant` of his lean in meanwhile, as straightened at
+ *  once he took his hand up by his face. His turn waits till his hand is no more than `past` the lever from him (m),
+ *  `most` at the longest (s), and goes on at `slow` of its pace till it's `clear` nearer him than the lever, or
+ *  `beside` the drum (m) */
+export const OFF_CASK = tunable('keeperOffCask', {
+  waits: 1, first: 0.4, by: 0.1, ahead: 0.15, aside: 0.36, wide: 0.42,
+  over: 0.05, tap: 0.06, round: 0.08, quick: 3, leant: 0.9,
+  past: 0.09, most: 0.7, slow: 0.4, clear: 0.05, beside: 0.14,
+});
 /** waiting at the bar, his strokes there: how far ahead of him (m), along it either way (m), out and in (m), and a
  *  stroke's time (s) */
 // (well onto the bar, his towel's middle where it may lie, `PAD_INSIDE` in from the bar's edge: at 0.44 and 0.54 his
@@ -914,7 +928,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     nozzle.position.set(tap.x, tap.y - 0.008, tap.z);
     g.add(nozzle);
     const handle = new Mesh(shapes.lathe(TAP_LEVER.shape.map(([r, y]) => new Vec2(r, y)), 14), M.brass);
-    handle.position.set(tap.x + 0.01, tap.y + 0.012, tap.z);
+    handle.position.set(KEEPER_CASK.lever.x, KEEPER_CASK.lever.from, KEEPER_CASK.lever.z);
     g.add(handle);
     b.obstacles.push({ x: near - 0.38, z: tap.z, r: 0.2, h: BAR.top + 0.33 });
   }
@@ -1286,6 +1300,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** a hand closing round a mug it hasn't taken yet, as it will hold it (at its middle, world) */
   const mugGrip = (at: Vec3): HandGoal => ({ at: at.clone().setY(at.y - MUG_LOW), grip: true, r: MUG.gripR });
   const ragHold = (at: Vec3, dir?: Vec3): HandGoal => ({ at, held: keeper!.rag, r: GRIPS.rag, dir });
+  /** the way across him, his rag's along his fist on the cask (world) */
+  const acrossHim = () => V(Math.cos(me.facing), 0, -Math.sin(me.facing));
   /** his rag pressed under his palm, his fist over it knuckles forward (its axis across him): wiping */
   /** his rag laid flat under his palm on a top he wipes (`at`, world, the palm's place), its bunch in his fist hidden
    *  meanwhile: held bunched, it went into the top out of sight ("the cloth visible", Kenneth's round 3) */
@@ -2029,19 +2045,22 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         const cask = V(near - 0.38, BAR.top + 0.17, tap.z), r = 0.155;
         const knock = 0.025 * Math.max(0, Math.sin(t * 9));
         const side = W(cask.x + 0.05, cask.y + 0.02, cask.z + r + 0.02 + knock);
-        const round = 0.55 * Math.sin(t * 2.4), along = 0.1 * Math.sin(t * 1.1);
-        const over = W(cask.x + along, cask.y + (r + 0.028) * Math.cos(round), cask.z - (r + 0.028) * Math.sin(round));
+        // (from its side up round it to its top, wide of its staves as it goes: sent straight there, his hand went through
+        // the drum, 8 cm in, `lab keeperday --parts offcask`)
+        const goesOver = smooth(clamp((k - 0.4) / 0.12, 0, 1)), wide = 0.04 * Math.sin(goesOver * Math.PI);
+        const round = lerp(Math.PI / 2, 0.55 * Math.sin(t * 2.4), goesOver), along = lerp(0.03, 0.1 * Math.sin(t * 1.1), goesOver);
+        const off = r + wide + lerp(0.05 + knock, 0.028, goesOver);
+        const over = W(cask.x + along, cask.y + lerp(0.02, 0, goesOver) + off * Math.cos(round), cask.z - off * Math.sin(round));
         const steady = W(cask.x - 0.12, cask.y + r + 0.01, cask.z + 0.04);
         const wipingIt = k > 0.4;
         // (his wiping hand alone at work, the other hanging at his side: held on the hoop or knocking it, it floated stiff
         // over the cask beside the rag, "just have the cleaning hand do it, other hand just is rested by his side",
         // Kenneth's round 5; the rag on the bar by the cask until he wipes, his knuckles knocking with it in his fist)
         void side;
-        const knockAt = W(cask.x + 0.03, cask.y + 0.02, cask.z - r - 0.03 - knock);
         return {
           bend: 0.25, look: W(...cask.toArray()),
           left: KEEPER_FREE_HAND.caskSteady ? (wipingIt ? { at: steady } : { at: side, grip: true, r: GRIPS.loose }) : null,
-          right: ragHold(wipingIt ? over : knockAt, V(Math.cos(me.facing), 0, -Math.sin(me.facing))),
+          right: ragHold(over, acrossHim()),
         };
       },
     }],
@@ -3162,7 +3181,9 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // turned on at its pace whatever they did, a half turn's hips passed both feet and they read 4.7 cm crossed, `lab
     // tavern`)
     // (and while a hand of his is still up over a counter, till it's down: his turn swept it down through the bar)
-    turnPace = damp(turnPace, handUp && unposed < HAND_DOWN.seen ? HAND_DOWN.pace : 1, HAND_DOWN.ease, dt);
+    // (and while his arm is out over the cask: turned with it there, his forearm went 7 cm through the tap's lever)
+    const paceNow = outOver > 0 && outOver < OFF_CASK.most ? 0 : offCaskYet ? OFF_CASK.slow : handUp ? HAND_DOWN.pace : 1;
+    turnPace = damp(turnPace, unposed < HAND_DOWN.seen ? paceNow : 1, HAND_DOWN.ease, dt);
     pivot.t += dt * feetKeepUp() * turnPace;
     const u = Math.min(1, pivot.t / pivot.dur), along = u * u * u * (10 - 15 * u + 6 * u * u);
     me.facing = pivot.from + (pivot.to - pivot.from) * along;
@@ -3192,6 +3213,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** whether a free hand of his is still coming down from over the bar or the back counter, and the share of its pace he
    *  turns at for it */
   let handUp = false, turnPace = 1;
+  /** how long his right hand has been on its way back off the cask, his work there left (s; 0 it isn't out over it) */
+  let outOver = 0;
+  /** whether it's still being drawn in past the cask's tap, his turn begun */
+  let offCaskYet = false;
   /** the heading he's asked to take now (room rad: the lab reads how long he stands before he turns to it) */
   let askedFacing = 0;
   /** his last pivot, said: how far it turned and how long it took */
@@ -3910,6 +3935,42 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     }
     if (held[0] || held[1] || close[0] || close[1]) body = { ...body, armsStill: held, armsIn: close };
   }
+  /** how high a hand must be to pass over the cask or its tap's lever where it is (room m; 0 beside them) */
+  function overCask(hand: Vec3): number {
+    // (on its left side he has its crown still to cross, his arm coming away to his right)
+    const { x, y, z, r, long, lever } = KEEPER_CASK, round = r + OFF_CASK.over, off = Math.max(0, z - hand.z);
+    const drum = off < round && hand.x < x + long / 2 + OFF_CASK.over ? y + Math.sqrt(round * round - off * off) : 0;
+    return Math.hypot(hand.x - lever.x, hand.z - lever.z) < OFF_CASK.round ? lever.to + OFF_CASK.tap : drum;
+  }
+  /** His right hand let go of its work out over the cask, or beside it, drawn back to him beside its tap's lever before
+   *  it goes down to his belt; `pivotTurn` waits for it, then goes slowly. (Sent straight to his belt as he turned, it
+   *  was drawn through the drum, and the turn swept his forearm through the tap's lever.) */
+  function offCask(dt: number): void {
+    const goal = body.right, hand = room(restingAt(keeper!.handBones[1], new Vec3())), { lever, r } = KEEPER_CASK;
+    const past = Math.hypot(hand.x - me.x, hand.z - me.z) - Math.hypot(lever.x - me.x, lever.z - me.z);
+    // (one flat on the bar beside it is lifted first, by `byEdge`: shut on his rag there, his fingers went 6 cm into the bar)
+    const out = hand.x < BAR.x + BAR.half && hand.y > BAR.top + OVER.flat && Math.abs(hand.z - KEEPER_CASK.z) < r + OFF_CASK.beside
+      && past > -OFF_CASK.clear;
+    offCaskYet = Boolean(OFF_CASK.waits && goal?.comesDown && out);
+    if (!goal || !offCaskYet) {
+      outOver = 0;
+      return;
+    }
+    // (his turn goes on once his hand is nearly by the lever, and his hand on over it: let down to his belt from there,
+    // his fingertips sank onto the lever's top as they passed it)
+    outOver = past > OFF_CASK.past ? outOver + dt : 0;
+    // (out to his right first, till his fist is by the lever's side: straight back, his fingertips went through its top;
+    // and wide of the drum from beside it, where he stood knocking)
+    const low = hand.y < KEEPER_CASK.y + r / 2;
+    const inLine = clamp((hand.z - lever.z) / OFF_CASK.by + 1, 0, 1);
+    const back = ahead(lerp(OFF_CASK.ahead, OFF_CASK.first, inLine), 0, -(low ? OFF_CASK.wide : OFF_CASK.aside));
+    // (up faster than across: at one pace his fingertips went 2 cm into the drum's crown as they crossed it)
+    const high = Math.max(overCask(hand), BAR.top + OVER.high);
+    back.y = W(0, hand.y + clamp((high - hand.y) * OFF_CASK.quick, -0.15, 0.15), 0).y;
+    // (his fist still shut on his rag: opened there, his fingers went into the drum he stood knocking on)
+    const right = keeper!.ragTucked ? { ...goal, at: back } : { ...ragHold(back, acrossHim()), comesDown: true };
+    body = { ...body, right, staysLeant: OFF_CASK.leant };
+  }
   /** A hand reaching onto the bar, the counter or a table taken over its edge (keeperEdge.ts): straight from his side to
    *  a mug on the bar's far side, his left hand went 15 cm down through the bar's edge. */
   function reachOver(): void {
@@ -4008,11 +4069,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     keepRag(dt);
     offTables();
     inAisle();
+    offCask(dt);
     reachOver();
     mugOffTop();
     // (his head ahead of his hips as he pivots, unless he's looking at something)
+    // (nor his gaze, till his arm is off the cask: his chest turned after it, and took his fist into the drum's side)
     const look = addressing('bertram') ? listener.copy(G.player.pos).setY(G.player.pos.y + 1.55)
-      : body.look ?? pivotLook();
+      : body.look ?? (outOver > 0 ? null : pivotLook());
     const posed = pivot ? { ...body, look, pivotRate: turnV } : look !== body.look ? { ...body, look } : body;
     keeper.pose(dt, footSpots ? { ...posed, feet: footSpots } : posed);
   }
