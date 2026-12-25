@@ -15,7 +15,7 @@ import type { PlaceKit } from '../placeKit';
 import { bar } from './oddments';
 
 const STONE = [0x9b9484, 0x8c8577, 0xa8a08e, 0x7f796d, 0xb0a792, 0x89857c], OAK = 0x7a5a3c, DARK = 0x4c3826, IRON = 0x35322e, MOSS = new Color(0x5a6b34);
-const SHAKES = [0x7c6a55, 0x6a5946, 0x8a785f, 0x5e5142], CANVAS = 0xcfc3a4, HAZEL = 0x8a6c48;
+const SHAKES = [0x7c6a55, 0x6a5946, 0x8a785f, 0x5e5142], CANVAS = 0xcfc3a4, SHEATHING = [0x6b5138, 0x5f4731, 0x75593e], HAZEL = 0x8a6c48;
 const v = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const radiusAt = (y: number): number => MILL.foot + (MILL.top - MILL.foot) * Math.min(1, y / MILL.high);
 
@@ -65,14 +65,29 @@ function tower(b: Blocks, H: HouseMats): void {
   door.mesh(shapes.torus(0.055, 0.011, 5, 12), H.dressed, IRON).position.set(0.32, 1.02, 0.085);
   door.box(1.3, 0.13, 0.55, 0, 0, 0.36, H.dressed, 0x8b8577);
   const hood = v(-0.8, 2.22, 0.72), up = v(0, 0.42, -0.62).normalize();
+  // (boards under its shakes, which are drawn from above alone: seen from the step, the sky showed through it)
+  sheathed(door, H, hood, v(1, 0, 0), up, 1.6, 0.74);
   door.mesh(layTiles({ corner: hood, along: v(1, 0, 0), up, long: 1.6, deep: 0.74 }, { wide: 0.16, course: 0.19, thick: 0.026, tones: SHAKES }, 9), H.tiles);
   for (const s of [-1, 1]) bar(door, H, v(s * 0.68, 1.72, 0.05), v(s * 0.68, 2.21, 0.64), 0.035, OAK);
+}
+
+/** The boards a slope's shakes are nailed to, whole from below: from its eave's `corner`, `long` along and `deep` up it. */
+function sheathed(b: Blocks, H: HouseMats, corner: Vec3, along: Vec3, up: Vec3, long: number, deep: number): void {
+  const thick = 0.035, out = new Vec3().crossVectors(along, up), n = Math.max(2, Math.round(deep / 0.19)), wide = deep / n;
+  for (let k = 0; k < n; k++) {
+    const board = b.mesh(shapes.box(long, wide - 0.006, thick), H.tiles, SHEATHING[k % SHEATHING.length]);
+    board.position.copy(corner).addScaledVector(along, long / 2).addScaledVector(up, (k + 0.5) * wide).addScaledVector(out, -thick / 2 - 0.004);
+    board.quaternion.setFromRotationMatrix(new Mat4().makeBasis(along, up, out));
+    board.castShadow = k === 0;
+  }
 }
 
 /** The cap: eight slopes of shakes to a point, a finial, its beam out before it to carry the sails and a tail pole behind. */
 function cap(b: Blocks, H: HouseMats): void {
   const sides = 8, eave = MILL.top + 0.42, low = MILL.high - 0.06, half = Math.tan(Math.PI / sides) * eave, deep = Math.hypot(eave, MILL.cap);
-  b.mesh(shapes.cone(eave - 0.05, MILL.cap - 0.05, sides).rotateY(Math.PI / sides), H.dressed, 0x4a3a28).position.y = low + MILL.cap / 2 - 0.03;
+  // (its boards under the shakes, out to their eaves on every side: cut to the eight corners' circle, the shakes hung past
+  // it at each side's middle and the sky showed up through them)
+  b.mesh(shapes.cone(eave / Math.cos(Math.PI / sides) - 0.01, MILL.cap - 0.03, sides).rotateY(Math.PI / sides), H.tiles, SHEATHING[0]).position.y = low + MILL.cap / 2 - 0.035;
   for (let k = 0; k < sides; k++) {
     const a = k / sides * 6.283, out = v(Math.sin(a), 0, Math.cos(a)), along = v(Math.cos(a), 0, -Math.sin(a));
     const up = out.clone().multiplyScalar(-eave).add(v(0, MILL.cap, 0)).normalize(), corner = out.clone().multiplyScalar(eave).addScaledVector(along, -half).add(v(0, low, 0));
@@ -86,7 +101,9 @@ function cap(b: Blocks, H: HouseMats): void {
   // (the beam's house, a gable of boards standing out of the cap before the sails)
   b.box(0.62, 0.72, 1.3, 0, SAILS.hub - 0.42, 1.0, H.dressed, 0x6f5236);
   for (const s of [-1, 1]) {
-    b.mesh(layTiles({ corner: v(-s * 0.0 + s * 0.45, SAILS.hub + 0.2, s > 0 ? 1.8 : 0.1), along: v(0, 0, -s), up: v(-s * 0.7071, 0.7071, 0), long: 1.7, deep: 0.62 },
+    const corner = v(s * 0.45, SAILS.hub + 0.2, s > 0 ? 1.8 : 0.1), along = v(0, 0, -s), up = v(-s * 0.7071, 0.7071, 0);
+    sheathed(b, H, corner, along, up, 1.7, 0.62);
+    b.mesh(layTiles({ corner, along, up, long: 1.7, deep: 0.62 },
       { wide: 0.15, course: 0.17, thick: 0.026, tones: SHAKES }, 230 + s), H.tiles);
   }
   bar(b, H, v(0, rise(0.6), 0.6), v(0, rise(SAILS.out + 0.12), SAILS.out + 0.12), 0.12, DARK);

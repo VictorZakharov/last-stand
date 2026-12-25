@@ -7,9 +7,10 @@ import { SETTLE } from '../data/joinery';
 import { geometryOfProp, laidProp } from './propRows';
 import type { Seat } from './seats';
 
-// Follow each bend of the curb so both back feet stay on the cobbles, clear of the signpost to the east.
+// Follow each bend of the curb so both back feet stay on the cobbles, clear of the signpost to the east and of every
+// path's end (the first stood across the library's way in, from Kenneth's play: "bench in the way of path fix").
 const places = [
-  { x: -5.22, z: 5.87, yaw: 2.42 },
+  { x: 0.36, z: 6.52, yaw: -3.09 },
   { x: 7.23, z: 1.44, yaw: -1.99 },
 ] as const;
 
