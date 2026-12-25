@@ -37,6 +37,10 @@ export interface Kind {
   trot?: { from: number; stride: number; pace: number; planted: number; sinks: number };
   /** how far its ears fall about as it goes (rad) */
   flop?: number;
+  /** how deep its head nods as each fore foot takes its weight (rad; a cat's is nearly still), how far its trunk goes
+   *  forward and back over its feet and its barrel swings to its sides at each stride (m), how high the knee of a foreleg
+   *  is folded as it's carried on (rad), and how often its tail's flicked (a goat's) */
+  gait?: { nods: number; surge: number; barrel: number; folds: number; flicks: number };
 }
 
 /** (a slow walk: left hind, left fore, right hind, right fore) */
@@ -108,6 +112,8 @@ export class Quadruped {
 
   pose(now: Pose): void {
     const dt = Math.min(0.1, Math.max(0, now.t - this.was));
+    // (its pace wanders a little as it goes, each by its own: no two go in step, and none like a clock)
+    this.steps.tempo = 1 + 0.055 * Math.sin(now.t * 0.83) + 0.035 * Math.sin(now.t * 2.17 + 1.3);
     if (now.going) this.steps.step(dt, this.root, now.going);
     const lie = now.lie, wash = (now.wash ?? 0) * (1 - lie), stretch = (now.stretch ?? 0) * (1 - lie), sit = Math.max(now.sit, wash) * (1 - lie) * (1 - stretch);
     const up = Math.max(0, 1 - lie - sit - stretch), walk = now.walk * up, t = now.t;
@@ -118,7 +124,7 @@ export class Quadruped {
     // sinks, each goes forward with its own foot, its back bending between. At a walk its hips are lowest as a hind foot
     // comes down and its withers as a fore one does; at a trot both at once, as its legs give under it. The other way
     // about, its hips sinking on the leg that bore it, it went as if lame: Victor, of the dog, "still half disabled")
-    const { supple } = this.kind, trot = now.going ? this.steps.trot : 0, fore = beat - (1 + trot) * Math.PI / 2, lively = walk * supple;
+    const { supple, gait } = this.kind, trot = now.going ? this.steps.trot : 0, fore = beat - (1 + trot) * Math.PI / 2, lively = walk * supple;
     const heaves = (at: number): number => ((trot - 1) * Math.cos(at * 2 - 0.3) * 0.0055 + trot * (Math.cos(at * 2 + 0.35) * 0.0105 - (this.kind.trot?.sinks ?? 0))) * unit * walk;
     const hips = { yaw: -Math.cos(beat) * 0.1 * lively, roll: Math.sin(beat) * 0.06 * lively, y: heaves(beat) };
     const withers = { yaw: -Math.cos(fore) * 0.075 * lively, roll: Math.sin(fore) * 0.045 * lively, y: heaves(fore) };
@@ -127,7 +133,9 @@ export class Quadruped {
     h.pelvis += tips;
     h.loin += tips;
     h.ribs += tips;
-    this.bone('pelvis').position.set(sway * 0.005 * unit, h.y + hips.y, h.z);
+    // (over its planted feet it goes on at no one speed: held up as a fore foot takes it, off it after)
+    const surge = gait ? Math.sin(beat * 2 + 0.6) * gait.surge * walk * (1 - trot) : 0, barrel = gait ? Math.sin(beat - 0.5) * gait.barrel * walk : 0;
+    this.bone('pelvis').position.set(sway * 0.005 * unit + barrel, h.y + hips.y, h.z + surge);
     this.bone('pelvis').rotation.set(h.pelvis, hips.yaw - bend * 0.16, hips.roll);
     this.bone('loin').rotation.set(h.loin - h.pelvis - 0.012 * breath, (withers.yaw - hips.yaw) / 2 + bend * 0.17, (withers.roll - hips.roll) / 2);
     // (leant on the leg it rubs by: its flank against it from its cheek to its hip, its tail straight up)
@@ -139,11 +147,11 @@ export class Quadruped {
     // feeding it goes down to its paws)
     const look = now.look * (1 - wash) * (1 - stretch * 0.7) * (1 - feed);
     const nod = wash * (0.42 + 0.13 * lick);
-    const nods = Math.cos(fore * 2 - 1) * (0.06 - 0.025 * trot) * lively;
+    const nods = Math.cos(fore * 2 - 1) * (gait ? gait.nods * walk * (1 - 0.5 * trot) : (0.06 - 0.025 * trot) * lively);
     const crane = h.neck - h.ribs + nods + wash * 0.2, bowed = this.has('nape') ? 0.42 : 0;
-    this.bone('neck').rotation.set(crane * (1 - bowed), look * 0.45 - withers.yaw * 0.6 + wash * 0.22 + bend * 0.3 - rubs * 0.2, -withers.roll * 0.5 + rubs * 0.12);
+    this.bone('neck').rotation.set(crane * (1 - bowed), look * 0.45 - withers.yaw * 0.6 + wash * 0.22 + bend * 0.3 * (1 - leans) - rubs * 0.07, -withers.roll * 0.5 + rubs * 0.12);
     if (bowed) this.bone('nape').rotation.set(crane * bowed, look * 0.2 + bend * 0.14, 0);
-    this.bone('head').rotation.set(h.head - h.neck - nods * 0.55 + nod, look * 0.55 - withers.yaw * 0.4 + bend * 0.14, look * -0.08 - withers.roll * 0.4 + wash * 0.18 * Math.sin(t * 2.1) + rubs * (0.34 + 0.12 * Math.sin(t * 3.1)));
+    this.bone('head').rotation.set(h.head - h.neck - nods * 0.55 + nod, look * 0.55 - withers.yaw * 0.4 + bend * 0.14 * (1 - leans), look * -0.08 - withers.roll * 0.4 + wash * 0.18 * Math.sin(t * 2.1) + rubs * (0.24 + 0.12 * Math.sin(t * 3.1)));
     this.bone('head').scale.setScalar(this.kind.head);
     // (a slow blink now and then)
     const blink = Math.max(0, 1 - Math.abs(((t * 0.21) % 1) - 0.5) * 34), shut = Math.min(1, Math.max(h.lids, blink, leans * 0.7, wash * 0.65, feed * 0.3));
@@ -177,9 +185,11 @@ export class Quadruped {
       const lift = foot.high * LIFT * (1 + 0.3 * (now.going ? this.steps.trot : 0)) * up + Math.sin(turn * Math.PI) * Math.min(0.02 * this.kind.unit, Math.abs(moves) * 0.16);
       // (its heel comes up behind it before the paw leaves, and the paw hangs as it's carried forward)
       const heel = (!swing ? ramp(0.55, 1, gone) * 0.55 - ramp(0.45, 0, gone) * 0.22 : 0.55 + Math.sin(swing * Math.PI) ** 2 * 0.5 - 0.77 * swing * swing * (3 - 2 * swing)) * full;
+      // (a foreleg's knee folded under it, its shin trailing, and straightened before it's set down)
+      const folds = front && swing ? Math.sin(Math.min(1, swing * 1.25) * Math.PI) ** 2 * (this.kind.gait?.folds ?? 0) * full : 0;
       const washes = front && n === 'L' ? wash : 0, rest = home + moves * turn;
-      let ballY = d[1] + lift, ballZ = rest + along;
-      let lean = heel - (front ? h.wrist : h.hock);
+      let ballY = d[1] + lift + folds * 0.05 * this.kind.unit, ballZ = rest + along - folds * 0.03 * this.kind.unit;
+      let lean = heel + folds - (front ? h.wrist : h.hock);
       if (washes && licks) {
         ballY += (licks[0] + 0.012 * lick - ballY) * washes;
         // (out before its chest on its way up and down: straight to its mouth, its foreleg folded up through its fur)
@@ -251,11 +261,13 @@ export class Quadruped {
    *  only its tip stirring. */
   private tail(h: Hold, t: number, wag: number, laid: number, walk: number, beat: number, bend: number, upright: number): void {
     const { waves } = this.kind, TAIL = h.yaw.length, above = new Quat().setFromAxisAngle(X, h.pelvis), world = new Quat(), pitch = new Quat();
+    // (flicked from side to side a few times, and let be)
+    const often = this.kind.gait?.flicks ?? 0, flicks = often ? Math.max(0, Math.sin(t * often) - 0.55) / 0.45 * Math.sin(t * 23) * 0.55 * (1 - laid * 0.5) : 0;
     for (let k = 0; k < TAIL; k++) {
       const along = k / (TAIL - 1), keen = clamp01((wag - 3) / 8);
       const wave = Math.sin(this.swung - along * waves.lags) * (waves.tip * along + waves.root * keen) * (1 - laid * (1 - waves.laid)) * (1 - walk * 0.4)
         + Math.sin(beat - along * 1.6) * 0.16 * walk + Math.sin(t * 1.3) * Math.max(0, along - 0.72) * 1.7 * laid * (1 - waves.laid);
-      world.setFromAxisAngle(Y, h.yaw[k] + wave - bend * 0.55 * along).multiply(pitch.setFromAxisAngle(X, h.rise[k] + (Math.min(1.75, 0.9 + k * 0.4) - h.rise[k]) * upright));
+      world.setFromAxisAngle(Y, h.yaw[k] + wave + flicks * (0.4 + along) - bend * 0.55 * along).multiply(pitch.setFromAxisAngle(X, h.rise[k] + (Math.min(1.75, 0.9 + k * 0.4) - h.rise[k]) * upright));
       this.bone(`tail${k}`).quaternion.copy(this.q.copy(above).invert()).multiply(world);
       above.copy(world);
     }

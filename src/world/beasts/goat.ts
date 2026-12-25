@@ -189,7 +189,8 @@ const STAND: Hold = {
   yaw: even(0), rise: [0.35, 0.7, 0.95, 1.1],
 };
 export const GOAT: Kind = {
-  rig: RIG, size: 1.12, head: 1, unit: 2.2, stride: 0.58, pace: 1.08, planted: 0.66, lift: 0.06, supple: 0.8, lids: 1.5,
+  rig: RIG, size: 1.12, head: 1, unit: 2.2, stride: 0.62, pace: 1.02, planted: 0.63, lift: 0.055, supple: 1.15, lids: 1.5, flop: 0.3,
+  gait: { nods: 0.1, surge: 0.008, barrel: 0.009, folds: 0.6, flicks: 0.9 },
   holds: {
     stand: STAND, sit: STAND,
     walk: { ...STAND, y: 0.514, neck: 0.26, head: 0.05, rise: [0.6, 1.0, 1.2, 1.3] },

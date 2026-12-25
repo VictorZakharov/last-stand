@@ -11,7 +11,7 @@ export interface Going { speed: number; turn: number }
  *  (0 to 1; `swing` 0 while it's down), how much of a stride it is (0 to 1), and how high it's carried (0 to 1). */
 export interface Foot { name: string; x: number; z: number; gone: number; swing: number; full: number; high: number }
 
-interface Tread extends Foot { at: number; trots: number; lead: number; restX: number; restZ: number; heldX: number; heldZ: number; fromX: number; fromZ: number; up: boolean; waits: boolean; u: number }
+interface Tread extends Foot { at: number; trots: number; lead: number; restX: number; restZ: number; heldX: number; heldZ: number; fromX: number; fromZ: number; up: boolean; waits: boolean; u: number; lifts: number; aside: number }
 
 /** Its walk: rounds a second at its own pace, that pace (m/s) and how long a round is there (m), the share of a round a
  *  foot is down, and how far out its feet are from its middle (m). */
@@ -32,6 +32,9 @@ export class Footfalls {
   steps = 0;
   /** how much of a trot it goes at (0 a walk to 1) */
   trot = 0;
+  /** how quick its steps are for the ground it covers (1 its own): quicker, they're shorter. Its walk wanders by it, no
+   *  two going in step (from Kenneth, of the goats: "too robotic for their walking animation") */
+  tempo = 1;
   readonly feet: Tread[];
   private placed = false;
   /** how much quicker than its own its round goes, to catch up a foot left behind */
@@ -40,7 +43,7 @@ export class Footfalls {
   /** `at` where in a round each comes down (`trots` at a trot), and how far ahead of where it stands its steps are
    *  centred (`lead`, its frame's units). */
   constructor(feet: readonly { name: string; at: number; x: number; z: number; trots?: number; lead?: number }[], private readonly walk: Walk) {
-    this.feet = feet.map(({ name, at, x, z, trots = at, lead = 0 }) => ({ name, at, trots, lead, restX: x, restZ: z, x: 0, z: 0, gone: 0.5, swing: 0, full: 0, high: 0, heldX: 0, heldZ: 0, fromX: 0, fromZ: 0, up: false, waits: true, u: 0 }));
+    this.feet = feet.map(({ name, at, x, z, trots = at, lead = 0 }) => ({ name, at, trots, lead, restX: x, restZ: z, x: 0, z: 0, gone: 0.5, swing: 0, full: 0, high: 0, heldX: 0, heldZ: 0, fromX: 0, fromZ: 0, up: false, waits: true, u: 0, lifts: 1, aside: 0 }));
   }
 
   /** Off the ground, all its feet at once: they're set down under it wherever it next stands. */
@@ -58,7 +61,7 @@ export class Footfalls {
    *  turning, never so far that its legs cross. */
   rate({ speed, turn }: Going): number {
     const { pace, speed: own, stride, out, planted } = this.gait(), brisk = Math.sqrt((speed + Math.abs(turn) * out) / own);
-    return Math.max(pace * Math.max(0.62, brisk), speed / (stride * 1.3), Math.abs(turn) * planted / 0.5);
+    return Math.max(pace * this.tempo * Math.max(0.62, brisk), speed / (stride * 1.3), Math.abs(turn) * planted / 0.5);
   }
 
   /** `dt` on, the body at `root`. */
@@ -106,15 +109,24 @@ export class Footfalls {
       f.u = u;
       if (!f.waits && !f.up && u >= planted && !this.resting) {
         if (!goes && off(f) < near) f.waits = true;
-        else { f.up = true; this.steps++; f.fromX = f.heldX; f.fromZ = f.heldZ; }
+        else {
+          f.up = true;
+          this.steps++;
+          f.fromX = f.heldX;
+          f.fromZ = f.heldZ;
+          // (no two steps alike: one carried higher than the last, or set down a little wide)
+          const chance = Math.sin(this.steps * 12.9898 + f.at * 7) * 43758.5453, share = chance - Math.floor(chance);
+          f.lifts = 0.82 + share * 0.36;
+          f.aside = (share - 0.5) * 0.07 * stride * f.full;
+        }
       }
       if (f.up) {
         const k = Math.max(0, (u - planted) / (1 - planted)), ease = k * k * (3 - 2 * k), until = (1 - u) / rate + planted / 2 / own;
-        const [tx, tz] = world(f.restX, f.restZ + f.lead * f.full, Math.max(-0.7, Math.min(0.7, going.turn * until)), going.speed * until);
+        const [tx, tz] = world(f.restX + (goes ? f.aside : 0), f.restZ + f.lead * f.full, Math.max(-0.7, Math.min(0.7, going.turn * until)), going.speed * until);
         f.heldX = f.fromX + (tx - f.fromX) * ease;
         f.heldZ = f.fromZ + (tz - f.fromZ) * ease;
         f.swing = Math.max(1e-3, k);
-        f.high = Math.sin(Math.PI * k ** 0.85) ** 1.5 * Math.min(1, 0.4 + Math.hypot(tx - f.fromX, tz - f.fromZ) / (stride * 0.8));
+        f.high = f.lifts * Math.sin(Math.PI * k ** 0.85) ** 1.5 * Math.min(1, 0.4 + Math.hypot(tx - f.fromX, tz - f.fromZ) / (stride * 0.8));
         square = false;
       } else {
         f.gone = f.waits ? f.gone + (0.5 - f.gone) * Math.min(1, dt * 9) : Math.min(1, u / planted);
