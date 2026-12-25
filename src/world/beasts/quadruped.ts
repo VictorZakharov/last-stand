@@ -130,7 +130,10 @@ export class Quadruped {
     this.bone('pelvis').position.set(sway * 0.005 * unit, h.y + hips.y, h.z);
     this.bone('pelvis').rotation.set(h.pelvis, hips.yaw - bend * 0.16, hips.roll);
     this.bone('loin').rotation.set(h.loin - h.pelvis - 0.012 * breath, (withers.yaw - hips.yaw) / 2 + bend * 0.17, (withers.roll - hips.roll) / 2);
-    this.bone('ribs').rotation.set(h.ribs - h.loin + 0.012 * breath, (withers.yaw - hips.yaw) / 2 + bend * 0.17, (withers.roll - hips.roll) / 2);
+    // (leant on the leg it rubs by: its flank against it from its cheek to its hip, its tail straight up)
+    const rubs = (now.rubs ?? 0) * up, leans = Math.abs(rubs);
+    this.bone('ribs').rotation.set(h.ribs - h.loin + 0.012 * breath, (withers.yaw - hips.yaw) / 2 + bend * 0.17 - rubs * 0.1, (withers.roll - hips.roll) / 2 + rubs * 0.2);
+    this.bone('pelvis').rotation.z += rubs * 0.13;
     this.bone('ribs').scale.set(1 + 0.012 * breath, 1, 1);
     // (its head keeps to where it looks as its body goes about under it, and nods as each fore foot takes its weight;
     // feeding it goes down to its paws)
@@ -138,12 +141,12 @@ export class Quadruped {
     const nod = wash * (0.42 + 0.13 * lick);
     const nods = Math.cos(fore * 2 - 1) * (0.06 - 0.025 * trot) * lively;
     const crane = h.neck - h.ribs + nods + wash * 0.2, bowed = this.has('nape') ? 0.42 : 0;
-    this.bone('neck').rotation.set(crane * (1 - bowed), look * 0.45 - withers.yaw * 0.6 + wash * 0.22 + bend * 0.3, -withers.roll * 0.5);
+    this.bone('neck').rotation.set(crane * (1 - bowed), look * 0.45 - withers.yaw * 0.6 + wash * 0.22 + bend * 0.3 - rubs * 0.2, -withers.roll * 0.5 + rubs * 0.12);
     if (bowed) this.bone('nape').rotation.set(crane * bowed, look * 0.2 + bend * 0.14, 0);
-    this.bone('head').rotation.set(h.head - h.neck - nods * 0.55 + nod, look * 0.55 - withers.yaw * 0.4 + bend * 0.14, look * -0.08 - withers.roll * 0.4 + wash * 0.18 * Math.sin(t * 2.1));
+    this.bone('head').rotation.set(h.head - h.neck - nods * 0.55 + nod, look * 0.55 - withers.yaw * 0.4 + bend * 0.14, look * -0.08 - withers.roll * 0.4 + wash * 0.18 * Math.sin(t * 2.1) + rubs * (0.34 + 0.12 * Math.sin(t * 3.1)));
     this.bone('head').scale.setScalar(this.kind.head);
     // (a slow blink now and then)
-    const blink = Math.max(0, 1 - Math.abs(((t * 0.21) % 1) - 0.5) * 34), shut = Math.min(1, Math.max(h.lids, blink, wash * 0.65, feed * 0.3));
+    const blink = Math.max(0, 1 - Math.abs(((t * 0.21) % 1) - 0.5) * 34), shut = Math.min(1, Math.max(h.lids, blink, leans * 0.7, wash * 0.65, feed * 0.3));
     this.bone('lids').rotation.x = shut * this.kind.lids;
     const agape = this.kind.jaw?.(now, t, { sit, lie, feed, trot: trot * walk }) ?? 0;
     if (this.has('jaw')) this.bone('jaw').rotation.x = agape;
@@ -156,7 +159,7 @@ export class Quadruped {
     this.legs(now, h, walk, wash, lick, up);
     this.swung += dt * now.wag * 0.75;
     this.was = t;
-    this.tail(h, t, now.wag, sit + lie, walk, beat, bend);
+    this.tail(h, t, now.wag, sit + lie, walk, beat, bend, leans);
   }
 
   /** Each paw's ball put where it's to be: its last bone leant, then the two above it bent to reach that. */
@@ -246,13 +249,13 @@ export class Quadruped {
 
   /** Its tail, bone by bone in the world's own directions: swung softly as it stands, laid still round it as it sits,
    *  only its tip stirring. */
-  private tail(h: Hold, t: number, wag: number, laid: number, walk: number, beat: number, bend: number): void {
+  private tail(h: Hold, t: number, wag: number, laid: number, walk: number, beat: number, bend: number, upright: number): void {
     const { waves } = this.kind, TAIL = h.yaw.length, above = new Quat().setFromAxisAngle(X, h.pelvis), world = new Quat(), pitch = new Quat();
     for (let k = 0; k < TAIL; k++) {
       const along = k / (TAIL - 1), keen = clamp01((wag - 3) / 8);
       const wave = Math.sin(this.swung - along * waves.lags) * (waves.tip * along + waves.root * keen) * (1 - laid * (1 - waves.laid)) * (1 - walk * 0.4)
         + Math.sin(beat - along * 1.6) * 0.16 * walk + Math.sin(t * 1.3) * Math.max(0, along - 0.72) * 1.7 * laid * (1 - waves.laid);
-      world.setFromAxisAngle(Y, h.yaw[k] + wave - bend * 0.55 * along).multiply(pitch.setFromAxisAngle(X, h.rise[k]));
+      world.setFromAxisAngle(Y, h.yaw[k] + wave - bend * 0.55 * along).multiply(pitch.setFromAxisAngle(X, h.rise[k] + (Math.min(1.75, 0.9 + k * 0.4) - h.rise[k]) * upright));
       this.bone(`tail${k}`).quaternion.copy(this.q.copy(above).invert()).multiply(world);
       above.copy(world);
     }
