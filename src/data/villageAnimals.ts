@@ -19,12 +19,18 @@ export interface Habits {
 }
 export const HABITS: Record<AnimalKind, Habits> = {
   cat: { walk: 0.46, runs: 2.1, turn: 1.9, body: 0.2, stops: [4, 11], rests: ['sit', 'wash', 'lie', 'stretch', 'look', 'sit'], greets: 4, comes: 6, by: 0.62 },
-  dog: { walk: 1.0, trot: 1.9, runs: 3.3, turn: 2.1, body: 0.35, stops: [3, 8], rests: ['look', 'sit', 'lie', 'feed', 'stretch'], greets: 7, comes: 10, by: 1.2 },
+  dog: { walk: 1.0, trot: 1.9, runs: 3.3, turn: 2.1, body: 0.35, stops: [3, 8], rests: ['look', 'sit', 'lie', 'feed', 'stretch'], greets: 7, comes: 10, by: 0.92 },
   goat: { walk: 0.7, runs: 2.3, turn: 1.8, body: 0.42, stops: [5, 13], rests: ['feed', 'feed', 'look', 'lie'], greets: 3, comes: 5, by: 1.15 },
   hen: { walk: 0.36, runs: 1.5, turn: 3.4, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], comes: 3.6, by: 0.95 },
   // (never up to anyone: it bolts to its burrow, `BURROW`)
   rabbit: { walk: 0.8, runs: 4.3, turn: 5, body: 0.15, stops: [2.5, 8], rests: ['feed', 'feed', 'sit', 'look', 'wash', 'feed'], greets: 8, comes: 0, by: 1 },
   rooster: { walk: 0.42, runs: 1.5, turn: 3.1, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], comes: 0, by: 1 },
+};
+
+/** Each hero's lower leg as a cat by it finds it: his boot's shaft at its flank's height, and the boot's foot across its
+ *  ball, half as wide as they are (m). */
+export const BOOTS: Readonly<Record<string, { shin: number; foot: number }>> = {
+  mage: { shin: 0.062, foot: 0.065 }, ranger: { shin: 0.062, foot: 0.065 }, warrior: { shin: 0.082, foot: 0.066 },
 };
 
 /** The ground they've worn: its middle, its radius (m) and how much of the grass is left there (0 to 1): in it knee
@@ -57,9 +63,10 @@ export const ANIMALS: readonly Animal[] = [
 
 /** The rabbit's burrow in the little wood (world/places/burrow.ts; from Kenneth: "add a bunny and burrow, that lives in
  *  forest"): the middle of its mound, under a tree by the clearing, and the way its mouth faces. `shy`: how near a hero
- *  who walks or runs, and one who stands, may come before the rabbit's off home; `keeps`: how far he's to be from the
+ *  who walks or runs, and one who stands, may come before the rabbit's off from him, and
+ *  `pressed` before it makes for home; `keeps`: how far he's to be from the
  *  mouth before it comes out again (m); `hides`: how long it stays in (s, from and to). */
-export const BURROW = { x: 24.1, z: 31.02, faces: Math.PI + 0.12, shy: [5.4, 2.4], keeps: 5.5, hides: [9, 20] } as const;
+export const BURROW = { x: 24.1, z: 31.02, faces: Math.PI + 0.12, shy: [5.4, 2.4], pressed: 2.9, keeps: 5.5, hides: [9, 20] } as const;
 /** The place `out` m out of the burrow's middle through its mouth (m). */
 export const burrowed = (out: number): [number, number] => [BURROW.x + Math.sin(BURROW.faces) * out, BURROW.z + Math.cos(BURROW.faces) * out];
 
