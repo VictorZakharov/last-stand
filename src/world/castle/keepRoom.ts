@@ -150,6 +150,6 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
       showStorey(true);
       showWalls(true, true);
     },
-    seatFolk: () => company.seating(KEEP_HANDS, KEEP_FOLK),
+    seatFolk: (whole = false) => company.seating(KEEP_HANDS, KEEP_FOLK, whole),
   };
 }
