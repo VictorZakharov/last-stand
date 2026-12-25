@@ -15,6 +15,7 @@ npm run talk -- --canary                                # its check that a pictu
 ```
 
 The talks (`scenes.ts`): `bertram`, `shift`, `hollis`, `hunt`, `medallion`, `odo`, and
+Highwarden's by their ids (`castellan`, `smith`, `gardener`...), and
 each of the three met off at his work, `bertram-away`, `hollis-away`, `odo-away`. The screens: `desktop`, `small`,
 `phone`, `upright`, `tablet`, `tablet-upright`. The pictures go to `out/` (`<talk>-<screen>.png`, `<talk>-<screen>-near.png` with the wheel turned all the way in,
 `<talk>-<screen>.mp4`).

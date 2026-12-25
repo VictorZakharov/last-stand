@@ -35,6 +35,8 @@ const LEVELS = ['high', 'medium', 'low', 'verylow'];
 /** the talks shown, each in its room (what each holds: `scenes.ts`) */
 const SCENES = {
   bertram: 'tavern', shift: 'tavern', 'bertram-away': 'tavern', hollis: 'library', 'hollis-away': 'library',
+  castellan: 'castle', falconer: 'castle', gardener: 'castle', gateSergeant: 'castle', smith: 'castle', stablehand: 'castle',
+  chronicler: 'castleKeep', housekeeper: 'castleKeep', quartermaster: 'castleKeep',
   hunt: 'library', medallion: 'library', odo: 'merchant', 'odo-away': 'merchant',
 };
 

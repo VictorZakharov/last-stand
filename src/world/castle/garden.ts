@@ -1,12 +1,15 @@
-// Highwarden's royal garden (data/castleGarden.ts: its plan): a terrace east of the ward, through the postern. Gravel
-// walks cross at a fountain (the village's own, world/fountain.ts, in the castle's stone) under four rose arches; round it a
-// parterre of clipped hedges and flowers, a colour a compartment, with a rotunda at the end of the long walk, blossom
-// trees at the corners, climbing roses up the castle's wall, tall hedges with the wardens' statues before them, and a
-// marble balustrade to the south over the hills. What it grows is greenery.ts', its butterflies butterflies.ts'.
-import { LitMaterial, Mat4, Node, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
+// Highwarden's royal garden (data/castleGarden.ts: its plan): a terrace east of the ward, through the postern. An oval let out
+// into alcoves, its tall hedge open to the south on a marble balustrade over the hills. Gravel walks cross at a fountain
+// (the village's own, world/fountain.ts, in the castle's stone) under four rose arches; round it four beds curve, their
+// flowers in ribbons of colour, and round those a ring walk. A rotunda stands in the eastern alcove and a warden's statue in
+// the northern one, with blossom trees, and roses climbing the castle's wall. What it grows is greenery.ts', its
+// butterflies butterflies.ts'.
+import { LitMaterial, Mat4, Node, Outline, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { WARD, TOWERS } from '../../data/castle';
-import { ARCHES, BEDS, byFountain, GARDEN, POSTERN, ROTUNDA, TREES } from '../../data/castleGarden';
+import { WARD, type WardSpot } from '../../data/castle';
+import {
+  ARCHES, BED, bedPieces, BEDS, byFountain, GARDEN, HEDGE_LINE, POSTERN, RAIL_LINE, RING, ROTUNDA, TREES,
+} from '../../data/castleGarden';
 import type { Obstacle } from '../../types';
 import { mulberry, TAU } from '../../util';
 import { buildFountain, type FountainLight } from '../fountain';
@@ -16,15 +19,15 @@ import { piece, standing, walkedPast } from '../solids';
 import { balustrade, newel, RAIL } from './balustrade';
 import { buildButterflies, type Butterflies } from './butterflies';
 import { stoneKnight } from './greatStair';
-import { clippedMesh, greenMats, hedge, hedgeRing, Planting, topiary, type GreenMats } from './greenery';
+import { clippedMesh, greenMats, hedgeAlong, hedgeRing, Planting, topiary, type GreenMats } from './greenery';
 import { add, at, block, bucket, cage, drum, pole, type Yard } from './kit';
 import { LAND, type Ward } from './ward';
 
 /** the beds' low hedges and the garden's tall one: height and thickness (m) */
 const EDGING = { high: 0.42, thick: 0.3 };
 const TALL = { high: 2.3, thick: 1.15 };
-/** the compartments' flowers: crimson, white, gold and violet, and the small beds' lavender */
-const COLOURS = [0xb81f35, 0xcfc6b6, 0xe0a326, 0x7a4bb4], LAVENDER = 0x8b78cf, ROSE = 0xc22742, BLUSH = 0xf0a6b4;
+/** the ribbons' flowers in turn: crimson, white, lavender, gold and violet */
+const LAVENDER = 0x8b78cf, COLOURS = [0xb81f35, 0xcfc6b6, LAVENDER, 0xe0a326, 0x7a4bb4], ROSE = 0xc22742, BLUSH = 0xf0a6b4;
 const LEAF = 0x6d9150, DARK_LEAF = 0x55793f, BLOSSOM = 0xf4b6c6;
 
 /** What the garden gives the ward: its lanterns' places by night, what follows the hour, its butterflies. */
@@ -44,64 +47,76 @@ function lay(node: Node, geometry: Geometry, material: LitMaterial, x: number, y
   add(node, flat, material, x, y, z).castShadow = false;
 }
 
-/** The lawn and its gravel walks: the long one from the postern to the rotunda, the cross walk, the ring round the
- *  fountain and the walk round the beds. */
+/** `line` (from the fountain) as an outline to lay flat with `lay`. */
+const outlineOf = (line: readonly WardSpot[]): Outline => new Outline(line.map(([x, z]) => new Vec2(x, -z)));
+
+/** The lawn and its gravel walks: the long one from the postern to the rotunda, the cross walk between the alcoves, the
+ *  circle round the fountain and the ring walk round the beds. */
 function ground(group: Node, mats: Yard['mats']): void {
   const node = piece(group, 'garden ground');
-  const { x0, x1, z0, z1 } = GARDEN;
-  const wide = x1 - x0 + 1.2, deep = z1 - z0 + 1.6;
-  lay(node, shapes.plane(wide, deep), mats.lawn, (x0 + x1) / 2 + 0.4, 0, mid.z, 2.6);
+  // (a little out under its hedge and its rail)
+  const out = ([x, z]: WardSpot): WardSpot => {
+    const far = Math.hypot(x, z), by = 1 + 0.9 / far;
+    return [Math.max(GARDEN.x0 - GARDEN.x - 0.1, x * by), z * by];
+  };
+  lay(node, shapes.flat(outlineOf([...HEDGE_LINE, ...RAIL_LINE.slice(1)].map(out))), mats.lawn, mid.x, 0, mid.z, 2.6);
   const gravel = (w: number, d: number, x: number, z: number, y: number): void => lay(node, shapes.plane(w, d), mats.gravel, x, y, z, 1.7);
-  gravel(x1 - WARD.half + 0.1, 2.6, (x1 + WARD.half) / 2, mid.z, 0.012);
-  gravel(2.6, deep - 1.8, mid.x, mid.z, 0.014);
-  lay(node, shapes.circle(5.2, 56), mats.gravel, mid.x, 0.016, mid.z, 1.7);
-  for (const s of [-1, 1]) gravel(x1 - x0 - 0.2, 1.5, (x1 + x0) / 2, mid.z + s * 14.2, 0.018);
-  for (const x of [mid.x - 10.9, mid.x + 10.8]) gravel(1.5, 28.2, x, mid.z, 0.02);
+  const west = WARD.half - 0.1, east = GARDEN.x + ROTUNDA.east;
+  gravel(east - west, 2.6, (east + west) / 2, mid.z, 0.012);
+  gravel(2.6, 28.4, mid.x, mid.z, 0.014);
+  for (const s of [-1, 1]) lay(node, shapes.circle(2.35, 40), mats.gravel, mid.x, 0.015, mid.z + s * 14.2, 1.7);
+  lay(node, shapes.circle(5.1, 56), mats.gravel, mid.x, 0.016, mid.z, 1.7);
+  lay(node, shapes.ring(RING.from, RING.to, 80), mats.gravel, mid.x, 0.018, mid.z, 1.7);
 }
 
-/** The parterre: each great bed quartered corner to corner round a ring with a clipped tree in it, a colour a quarter;
- *  each small one a standard rose over lavender. */
+/** how far inside `line` (x, z) is (m), or less than 0 outside it */
+function inside(line: readonly WardSpot[], x: number, z: number): number {
+  let within = false, near = Infinity;
+  line.forEach(([ax, az], k) => {
+    const [bx, bz] = line[(k + 1) % line.length];
+    if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) within = !within;
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  });
+  return within ? near : -near;
+}
+
+/** The parterre: each bed edged in clipped hedge, a ring with a clipped tree in its middle and a standard rose either
+ *  side, and the rest flowers, in ribbons of colour that swirl out from the fountain. */
 function parterre(yard: Yard, clipped: Geometry[], planting: Planting): void {
   const rng = mulberry(61);
-  BEDS.forEach(({ east, south, half: [w, d], great }, bed) => {
-    const [x, z] = byFountain(east, south);
+  const { high, thick } = EDGING;
+  const deep = (BED.from + BED.to) / 2;
+  BEDS.forEach((line, bed) => {
     const soil = piece(yard.group, 'garden bed');
-    soil.position.set(x, 0, z);
-    block(soil, w * 2 - 0.1, 0.12, d * 2 - 0.1, 0, 0, 0, yard.mats.earth).castShadow = false;
+    lay(soil, shapes.flat(outlineOf(line)), yard.mats.earth, mid.x, 0.1, mid.z, 1.4);
     walkedPast(soil);
-    const { high, thick } = EDGING;
-    const inX = w - thick / 2, inZ = d - thick / 2;
-    for (const s of [-1, 1]) {
-      clipped.push(hedge(x - w, z + s * inZ, x + w, z + s * inZ, high, thick), hedge(x + s * inX, z - d + 0.04, x + s * inX, z + d - 0.04, high - 0.012, thick - 0.03));
-      for (const t of [-1, 1]) if (great) clipped.push(topiary(x + s * (w - 0.24), z + t * (d - 0.24), 1.0, 'balls'));
-    }
-    const ring = great ? 1.05 : 0;
-    if (great) {
-      for (const s of [-1, 1]) {
-        for (const t of [-1, 1]) {
-          const long = Math.hypot(w, d);
-          clipped.push(hedge(x + (s * w * ring) / long, z + (t * d * ring) / long, x + s * (w - 0.3), z + t * (d - 0.3), high * 0.86, 0.22));
-        }
-      }
-      clipped.push(hedgeRing(x, z, ring, high * 0.9, 0.24), topiary(x, z, 2.1, 'cone'));
-    }
+    clipped.push(hedgeAlong(line.map(([x, z]) => byFountain(x, z)), high, thick, true));
+    const middle = Math.PI / 4 + (Math.PI / 2) * bed;
+    const spot = (off: number): WardSpot => [Math.cos(middle + off) * deep, Math.sin(middle + off) * deep];
+    const tree = spot(0), roses = [spot(-0.36), spot(0.36)];
+    clipped.push(hedgeRing(...byFountain(...tree), 0.95, high * 0.9, 0.24), topiary(...byFountain(...tree), 2.1, 'cone'));
+    for (const off of [-0.49, 0.49]) clipped.push(topiary(...byFountain(Math.cos(middle + off) * (BED.to - 0.8), Math.sin(middle + off) * (BED.to - 0.8)), 1.15, 'balls'));
+    for (const rose of roses) standardRose(yard, planting, ...byFountain(...rose), rng);
     // --- its flowers ---
-    const pitch = great ? 0.28 : 0.25;
-    for (let px = -w + 0.45; px <= w - 0.44; px += pitch) {
-      for (let pz = -d + 0.45; pz <= d - 0.44; pz += pitch) {
-        const fx = px + (rng() - 0.5) * 0.14, fz = pz + (rng() - 0.5) * 0.14;
-        const across = fx / w, along = fz / d;
-        if (great && (Math.hypot(fx, fz) < ring + 0.26 || Math.abs(Math.abs(across) - Math.abs(along)) < 0.075)) continue;
-        if (!great && Math.hypot(fx, fz) < 0.2) continue;
-        const quarter = Math.abs(across) > Math.abs(along) ? (across > 0 ? 0 : 1) : along > 0 ? 2 : 3;
-        const colour = great ? COLOURS[(quarter + bed) % 4] : LAVENDER;
-        planting.tuft(x + fx, 0.21, z + fz, 0.44, LEAF);
-        const tall = (great ? 0.34 : 0.4) + rng() * 0.09;
-        planting.flower(x + fx, tall, z + fz, great ? 0.17 : 0.09, colour);
-        if (!great) for (let k = 0; k < 2; k++) planting.flower(x + fx + (rng() - 0.5) * 0.2, tall - 0.07 * (k + 1), z + fz + (rng() - 0.5) * 0.2, 0.09, colour);
+    const pitch = 0.28;
+    for (let px = -BED.to; px <= BED.to; px += pitch) {
+      for (let pz = -BED.to; pz <= BED.to; pz += pitch) {
+        const x = px + (rng() - 0.5) * 0.14, z = pz + (rng() - 0.5) * 0.14;
+        if (inside(line, x, z) < 0.3 || Math.hypot(x - tree[0], z - tree[1]) < 1.2) continue;
+        if (roses.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < 0.16)) continue;
+        // (twelve ribbons to the turn, bent round as it goes out)
+        const turn = Math.atan2(z, x) + Math.hypot(x, z) * 0.16;
+        const ribbon = Math.floor((((turn / TAU) % 1) + 1) * 12) % COLOURS.length;
+        const colour = COLOURS[ribbon], fine = colour === LAVENDER;
+        const [wx, wz] = byFountain(x, z);
+        planting.tuft(wx, 0.21, wz, 0.44, LEAF);
+        const tall = (fine ? 0.4 : 0.34) + rng() * 0.09;
+        planting.flower(wx, tall, wz, fine ? 0.11 : 0.2, colour);
+        if (fine) for (let k = 1; k < 3; k++) planting.flower(wx + (rng() - 0.5) * 0.2, tall - 0.07 * k, wz + (rng() - 0.5) * 0.2, 0.09, colour);
       }
     }
-    if (!great) standardRose(yard, planting, x, z, rng);
   });
 }
 
@@ -241,7 +256,7 @@ function blossomTree(yard: Yard, green: GreenMats, east: number, south: number, 
 /** Climbing roses up the castle's wall, either side of the postern. */
 function climbers(planting: Planting, rng: () => number): void {
   const face = GARDEN.x0 + 0.05;
-  for (const [z, wide, high] of [[GARDEN.z0 + 2.2, 1.7, 3.9], [POSTERN.z - 3.2, 1.25, 3.3], [POSTERN.z + 3.3, 1.25, 3.5], [POSTERN.z + 7.0, 1.5, 4.1]]) {
+  for (const [z, wide, high] of [[POSTERN.z - 7.4, 1.6, 3.9], [POSTERN.z - 3.2, 1.25, 3.3], [POSTERN.z + 3.3, 1.25, 3.5], [POSTERN.z + 7.6, 1.5, 4.1]]) {
     for (let k = 0; k < 150; k++) {
       const up = rng() ** 0.8, spread = wide * (0.25 + 0.75 * Math.sin(Math.min(1, up * 1.35) * Math.PI * 0.62));
       const at: [number, number, number] = [face + 0.06 + rng() * 0.16, 0.15 + up * high, z + (rng() + rng() - 1) * spread];
@@ -251,31 +266,43 @@ function climbers(planting: Planting, rng: () => number): void {
   }
 }
 
-/** The garden's bounds: tall hedges north and east, the balustrade south, the wardens' statues before the hedge, urns. */
-function bounds(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, rng: () => number): void {
+/** The upright slab standing on `corners` (convex, in the ward's frame), `tall` (m): what keeps a body off. */
+function slab(corners: readonly WardSpot[], tall: number): Geometry {
+  return shapes.extrude(new Outline(corners.map(([x, z]) => new Vec2(x, -z))), { depth: tall, bevelEnabled: false }).rotateX(-Math.PI / 2);
+}
+
+/** The garden's edge: the tall hedge, the balustrade, and what stands before them: the statue, benches and urns. */
+function edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, rng: () => number): void {
   const { group, mats, obstacles } = yard;
-  const { x0, x1, z0, z1 } = GARDEN;
-  const { high, thick } = TALL;
-  clipped.push(hedge(x0 + 0.05, z0 - thick / 2, x1 + thick, z0 - thick / 2, high, thick), hedge(x1 + thick / 2, z0 - thick / 2, x1 + thick / 2, z1 + 0.4, high, thick));
-  const from = WARD.half + 0.5 + TOWERS.r + 0.1;
-  const rail = piece(group, 'garden balustrade');
-  balustrade(rail, mats, new Vec3(from, 0, z1 + 0.16), new Vec3(x1 - 0.1, 0, z1 + 0.16));
-  newel(rail, mats, x1 - 0.12, 0, z1 + 0.16);
-  // (what bounds the floor, thick enough that nothing's stepped over)
-  const box = (name: string, bx0: number, bx1: number, bz0: number, bz1: number, tall: number): void => {
-    ward.solids.push({ name, at: new Mat4(), geometry: shapes.box(bx1 - bx0, tall, bz1 - bz0).translate((bx0 + bx1) / 2, tall / 2, (bz0 + bz1) / 2) });
+  // (each line's outward side, a corner's between its two stretches', so what's laid out from it has no gap)
+  const outwards = (line: readonly WardSpot[], by: number): WardSpot[] => line.map(([x, z], k) => {
+    const [ax, az] = line[Math.max(0, k - 1)], [bx, bz] = line[Math.min(line.length - 1, k + 1)];
+    const long = Math.hypot(bx - ax, bz - az);
+    return byFountain(x + ((bz - az) / long) * by, z - ((bx - ax) / long) * by);
+  });
+  const shut = (name: string, line: readonly WardSpot[], tall: number): void => {
+    const inner = outwards(line, 0), outer = outwards(line, 1.6);
+    for (let k = 1; k < line.length; k++) {
+      ward.solids.push({ name, at: new Mat4(), geometry: slab([inner[k - 1], inner[k], outer[k], outer[k - 1]], tall) });
+    }
   };
-  box('garden hedge', x0 - 0.5, x1 + 2, z0 - 1.6, z0, high);
-  box('garden hedge', x1, x1 + 1.6, z0 - 1.6, z1 + 1.6, high);
-  box('garden balustrade', x0 - 1, x1 + 1.6, z1, z1 + 1.6, RAIL.high);
-  for (const { east, south, half: [w, d] } of BEDS) {
+  const { high, thick } = TALL;
+  clipped.push(hedgeAlong(outwards(HEDGE_LINE, thick / 2), high, thick));
+  // (its south end stopped by a clipped cone)
+  clipped.push(topiary(...outwards(HEDGE_LINE, thick / 2)[HEDGE_LINE.length - 1], high + 0.7, 'cone'));
+  shut('garden hedge', HEDGE_LINE, high);
+  const rail = piece(group, 'garden balustrade');
+  const posts = outwards(RAIL_LINE, 0.16);
+  posts.forEach(([x, z], k) => {
+    newel(rail, mats, x, 0, z);
+    if (k) balustrade(rail, mats, new Vec3(posts[k - 1][0], 0, posts[k - 1][1]), new Vec3(x, 0, z));
+  });
+  shut('garden balustrade', RAIL_LINE, RAIL.high);
+  for (const corners of bedPieces()) ward.solids.push({ name: 'garden bed', at: new Mat4(), geometry: slab(corners, EDGING.high) });
+  // --- the statues, on plinths ---
+  for (const [east, south, tall] of [[0, -15.7, 1.45], [-6.6, -12.75, 1.05], [6.6, -12.55, 1.05]]) {
     const [x, z] = byFountain(east, south);
-    box('garden bed', x - w, x + w, z - d, z + d, EDGING.high);
-  }
-  // --- statues at the cross walk's north end and before the hedge, on plinths ---
-  for (const [east, south, turn, tall] of [[0, -15.1, 0, 1.45], [-6, -15.35, 0, 1.05], [6, -15.35, 0, 1.05]]) {
-    const [x, z] = byFountain(east, south);
-    const node = at(yard, 'warden statue', x, z, turn);
+    const node = at(yard, 'warden statue', x, z, Math.atan2(-east, -south));
     block(node, 0.86, 0.14, 0.86, 0, 0, 0, mats.trim);
     block(node, 0.68, 0.62, 0.68, 0, 0.14, 0, mats.trim);
     block(node, 0.8, 0.09, 0.8, 0, 0.76, 0, mats.trim);
@@ -286,12 +313,13 @@ function bounds(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting,
     stoneKnight(figure, mats);
     standing(node, group, obstacles, { one: true });
   }
-  for (const [east, south, turn] of [[-3, -15.45, 0], [3, -15.45, 0], [-4.4, 15.35, Math.PI], [4.4, 15.35, Math.PI]]) {
+  // (two by the statue, looking in at the fountain, and two over the hills)
+  for (const [east, south, turn] of [[-2.2, -14.7, 0.7], [2.2, -14.7, -0.7], [-1.3, 15.2, -0.12], [1.3, 15.2, 0.12]]) {
     const [x, z] = byFountain(east, south);
     bench(yard, x, z, turn);
   }
-  // --- urns of flowers by the postern, at the walks' ends and round the fountain ---
-  for (const [east, south] of [[-12.2, -2.1], [-12.2, 2.1], [-1.75, 15.2], [1.75, 15.2], [12.2, -2.9], [12.2, 2.9]]) {
+  // --- urns of flowers, a pair at the postern and at each alcove ---
+  for (const [east, south] of [[-12.4, -2.1], [-12.4, 2.1], [-3.5, 13.5], [3.5, 13.5], [-3.5, -13.4], [3.5, -13.4], [13, -3.4], [13, 3.4]]) {
     const [x, z] = byFountain(east, south);
     const urn = at(yard, 'garden urn', x, z);
     block(urn, 0.5, 0.34, 0.5, 0, 0, 0, mats.trim);
@@ -305,7 +333,7 @@ function bounds(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting,
 /** Alder's barrow by the north bed, his can and a pail of cuttings; and the lanterns by the walks. */
 function dressing(yard: Yard, planting: Planting): Vec3[] {
   const { mats, group, obstacles } = yard;
-  const [bx, bz] = byFountain(-10.9, 6.2);
+  const [bx, bz] = byFountain(-10.6, 8.6);
   const barrow = at(yard, 'gardener barrow', bx, bz, 2.5);
   block(barrow, 0.62, 0.05, 0.85, 0, 0.36, 0, mats.boards);
   for (const s of [-1, 1]) {
@@ -374,7 +402,7 @@ export function* buildGarden(yard: Yard, ward: Ward): Generator<void, Garden, un
   }
   rotunda(yard);
   yield;
-  bounds(yard, ward, clipped, planting, rng);
+  edges(yard, ward, clipped, planting, rng);
   climbers(planting, rng);
   const lanterns = dressing(yard, planting);
   yield;
