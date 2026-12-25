@@ -164,8 +164,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   taken. `lab coop --scenarios duel-spawns --party 3` (`--canary`: the old way, `holdStaleReady`).
 - `sharedRound.ts`: a piece of village life all of a party see alike, by exact steps that every game takes the same, only
   what befalls it sent (the forge's: `docs/agents/forge.md`, the part `forge-1`). It knows nothing of the forge, so
-  another round can go by it: give it `tick`, `hears` and `put`. About 120 bytes a second from the game that leads, and
-  none from the rest. `npm run net:test`.
+  another round can go by it: give it `tick`, `hears` and `put`. Some 300 bytes a second from the game that leads, and
+  next to none from the rest. `npm run net:test`.
 - `sync.ts`: a guest's leaving of the run (Bank, Leave the run) is its own game's, which banks its spoils (or lets
   them go) and watches at once, so the host takes it whenever that guest is still in the run on the host's game
   (`guestLeaves`), whatever it held of him meanwhile, and says it back (`out`) again if it comes again; the guest

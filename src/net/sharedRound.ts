@@ -12,7 +12,7 @@
 export const STEP = 1 / 240;
 /** how often the leader says how far it is (s), how far behind that the others keep (s), and how much faster or slower
  *  than time they go to keep there */
-const TELLS = 0.25, BEHIND = 0.45, PACE = { least: 0.6, most: 1.12, by: 0.8 };
+const TELLS = 0.12, BEHIND = 0.25, PACE = { least: 0.6, most: 1.12, by: 0.8 };
 /** further behind than this (s) a follower runs its steps through unseen; for no longer a frame than this (ms) */
 const LOST = 2, RUNS = 7;
 /** how long whoever comes to a village with others in it waits to be told how things stand there (s), how often it asks,
@@ -72,6 +72,7 @@ export class SharedRound<S> {
   private lost = false;
   /** it's run through now, on the way to where the others are: nothing of it is to be seen or heard */
   unseen = false;
+  private running = false;
   private asked = -Infinity;
   private told = { at: -Infinity, k: 0 };
   /** when the leader was last heard */
@@ -164,7 +165,9 @@ export class SharedRound<S> {
       this.known = this.n;
       return { steps, unseen: false };
     }
-    if (behind > LOST) {
+    // (begun on it, it's run till it's all but there)
+    this.running = behind > (this.running ? BEHIND : LOST);
+    if (this.running) {
       const from = clock(), was = this.n;
       this.unseen = true;
       while ((this.known - this.n) * STEP > BEHIND && clock() - from < RUNS) for (let k = 0; k < 40 && this.n < this.known; k++) this.step(false);

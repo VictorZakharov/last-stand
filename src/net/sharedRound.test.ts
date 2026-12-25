@@ -101,7 +101,7 @@ test('four games show one round, and say little of it', () => {
   v.alike();
   assert.equal([...v.games.values()].filter((g) => g.shared.leads).length, 1);
   assert.ok(v.games.get('b')!.shared.leads, 'the host leads');
-  assert.ok(v.bytes / 60 / 3 < 400, `${v.bytes / 60 / 3} bytes a second to each`);
+  assert.ok(v.bytes / 60 / 3 < 600, `${v.bytes / 60 / 3} bytes a second to each`);
   for (const id of ['a', 'c', 'd']) assert.equal(v.games.get(id)!.puts, 2, 'put once in step, never again');
 });
 

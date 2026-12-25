@@ -2,7 +2,7 @@
 // "ensure everything in synced for all people in party"): the smith at his work, the donkey, and the swords' way to
 // Odo's shop go by one round (net/sharedRound.ts), so everybody in the village sees the same of them at the same moment
 // and any of them can stand in their way. This is where it meets the room: who's in the village and where, what's sent
-// (`forge`, how the leader's round goes, a few numbers four times a second; `forge?`, what the others ask of it).
+// (`forge`, how the leader's round goes, a few numbers eight times a second; `forge?`, what the others ask of it).
 import { offDuty } from '../chess/villagers';
 import { ROOM_IDS } from '../data/houses';
 import type { Player } from '../entities/player';
