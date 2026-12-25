@@ -400,9 +400,10 @@ export interface Grade {
   bloomShare?: number;
   /** photo mode's look over the frame (core/photoLook.ts): its exposure, contrast, saturation, colour filter (the
    *  shadows' and the highlights' matrices and how much of them), focus blur and band, and its bloom against
-   *  the game's own */
+   *  the game's own; `photo` while photo mode is open and holds them all. On without it, a place's mood or a veil asks
+   *  for its exposure alone (core/renderer.ts `lookNow`), and the world's own grade stays under it (worldGrade.ts) */
   look?: {
-    on: boolean; exposure: number; contrast: number; saturation: number;
+    on: boolean; photo?: boolean; exposure: number; contrast: number; saturation: number;
     filterLo: Mat3; filterHi: Mat3; filterMix: number;
     blur: number; focusY: number; focusBand: number; bloom: number;
   };

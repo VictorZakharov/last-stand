@@ -1728,7 +1728,7 @@ function lookNow(u: typeof grade.uniforms, bloom: number): FrameLook {
   if (!photo && darkened <= 0 && Math.abs(lifted - 1) < 1e-4) return { ...NEUTRAL_LOOK, bloom };
   if (!photo) return { ...NEUTRAL_LOOK, on: true, exposure: lifted * (1 - darkened), bloom };
   return {
-    on: true, exposure: u.uExposure.value * lifted * (1 - darkened), contrast: u.uContrast.value,
+    on: true, photo: true, exposure: u.uExposure.value * lifted * (1 - darkened), contrast: u.uContrast.value,
     saturation: u.uSaturation.value, filterLo: u.uFilterLo.value, filterHi: u.uFilterHi.value,
     filterMix: u.uFilterMix.value, blur: u.uBlur.value, focusY: u.uFocusY.value, focusBand: u.uFocusBand.value,
     bloom,

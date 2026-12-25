@@ -14,14 +14,16 @@ const tones = {
   forest: { vignette: 1.18, exposure: 1.04, contrast: 0.988, saturation: 0.8, filterMix: 0.78 },
 };
 
-/** Photo mode owns the same controls while open. */
+/** The frame's grade with `place`'s own tone on it. Photo mode owns the same controls while open. A place's mood or a
+ *  veil owns none: its exposure goes on top. Passed by for any look that was on, the whole tone went out in one frame
+ *  as he came within 24 m of the sleeping ruins, whose gloom had begun, and back as he left. */
 export function worldGrade(grade: Grade, place: PlaceId, daylight: number): Grade {
-  if (!grade.look || grade.look.on) return grade;
+  if (!grade.look || grade.look.photo) return grade;
   const { vignette, ...tone } = tones[place];
   // Ease out the warm moonlight treatment in sunlight. Reduce the intensity of the
   // halo independently of the Bloom option, which still controls its render passes.
   const bloom = grade.look.bloom * (1 - 0.58 * daylight);
-  tone.exposure *= 1 - 0.045 * daylight;
+  tone.exposure *= (1 - 0.045 * daylight) * (grade.look.on ? grade.look.exposure : 1);
   // Ease contrast just enough to keep the timber visible under the eaves.
   tone.contrast -= 0.013 * daylight;
   tone.saturation += 0.105 * daylight;
