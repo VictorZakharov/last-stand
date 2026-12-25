@@ -52,19 +52,15 @@ function hall(yard: Yard, shell: Shell): void {
     stood(yard, 'sideboard', x, -3.5, out, (node) => sideboard(node, mats, 1.8));
     hungOn(wall, 'trophy of arms', x, -3.5, out, 0, mats, trophy);
     for (const z of side < 0 ? [-4.75, 1.95] : [-4.75, -2.2, 1.95]) hungOn(wall, 'sconce', x, z, out, 0, mats, (node) => sconce(node, mats, 0, 1.95));
-    stood(yard, 'harness', side * 5.45, -7.55, out, harness, { one: true });
+    stood(yard, 'harness', side * 3.35, -8.15, 0, harness, { one: true });
   }
   stood(yard, 'logs', -HALL.half, 1.92, EAST, (node) => logs(node, mats, 0.75, 4));
   stood(yard, 'east sideboard', HALL.half, -0.1, WEST, (node) => sideboard(node, mats, 2.4));
   hungOn(shell.inner.east, 'hall tapestry', HALL.half, -0.1, WEST, 0, mats, (node) => tapestry(node, mats, 0, 3.6, 2.2, 1.9, mats.red, 'riders'));
   stood(yard, 'ale', 5.35, 1.7, 0, (node) => { barrel(node, mats, 0, 0, 0.95); barrel(node, mats, 0.02, -0.62, 0.8); });
-  // (before the dais, and by the seat)
+  // (before the great stair)
   for (const side of [-1, 1]) {
-    stood(yard, 'candelabrum', side * 3.6, -7.15, 0, candelabrum, { one: true });
-    stood(yard, "the dais's chest", side * 3.35, -11.4, 0, (node) => {
-      node.position.y = 0.34;
-      chest(node, mats, 0, 0, 1.0);
-    });
+    stood(yard, 'candelabrum', side * 3.2, -5.6, 0, candelabrum, { one: true });
   }
 }
 

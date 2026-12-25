@@ -162,18 +162,18 @@ function model(node: Node, mats: CastleMats, y: number): void {
   drum(node, 0.72, 0.82, 0.05, 0, y, 0, mats.leaf, 30);
   const floor = y + 0.05;
   for (const [x, z, w, d] of [[0, -0.42, 0.84, 0.05], [0, 0.42, 0.84, 0.05], [-0.42, 0, 0.05, 0.79], [0.42, 0, 0.05, 0.79]]) {
-    block(node, w, 0.12, d, x, floor, z, mats.page);
+    block(node, w, 0.12, d, x, floor, z, mats.lime);
   }
   for (const x of [-0.43, 0.43]) {
     for (const z of [-0.43, 0.43]) {
-      drum(node, 0.075, 0.08, 0.2, x, floor, z, mats.page, 14);
+      drum(node, 0.075, 0.08, 0.2, x, floor, z, mats.lime, 14);
       add(node, shapes.cone(0.095, 0.13, 14), mats.blue, x, floor + 0.265, z);
     }
   }
-  for (const x of [-0.12, 0.12]) drum(node, 0.055, 0.06, 0.18, x, floor, 0.44, mats.page, 12);
-  block(node, 0.38, 0.3, 0.26, 0, floor, -0.27, mats.page);
-  block(node, 0.16, 0.18, 0.13, 0, floor + 0.3, -0.29, mats.page);
-  for (const x of [-0.19, 0.19]) drum(node, 0.045, 0.045, 0.36, x, floor, -0.15, mats.page, 12);
+  for (const x of [-0.12, 0.12]) drum(node, 0.055, 0.06, 0.18, x, floor, 0.44, mats.lime, 12);
+  block(node, 0.38, 0.3, 0.26, 0, floor, -0.27, mats.lime);
+  block(node, 0.16, 0.18, 0.13, 0, floor + 0.3, -0.29, mats.lime);
+  for (const x of [-0.19, 0.19]) drum(node, 0.045, 0.045, 0.36, x, floor, -0.15, mats.lime, 12);
   for (const [x, z, w, d] of [[-0.3, -0.12, 0.12, 0.16], [0.3, -0.02, 0.11, 0.32], [-0.26, 0.2, 0.05, 0.05]]) block(node, w, 0.05, d, x, floor, z, mats.planks);
 }
 
@@ -323,7 +323,7 @@ function galleries(yard: Yard, shell: Shell): void {
     const x = side * HALL.half;
     for (const z of [-3.1, -1.4, 1.35]) hungOn(wall, 'gallery sconce', x, z, out, top, mats, (node) => sconce(node, mats, 0, 1.95));
     stood(yard, 'gallery settle', x, -2.25, out, (node) => settle(node, mats, 1.2, mats.red));
-    stood(yard, 'gallery harness', side * 5.5, -6.35, out, harness, { one: true });
+    stood(yard, 'gallery harness', side * 5.5, 1.95, out, harness, { one: true });
     hungOn(wall, "the garrison's shield", x, -2.25, out, top, mats, (node) => shield(node, mats, 0, 2.2, 0.04, 0.34, side < 0 ? mats.red : mats.blue));
   }
   hungOn(shell.above.east, 'gallery tapestry', HALL.half, 0.5, WEST, top, mats, (node) => tapestry(node, mats, 0, 3.1, 1.3, 2.3, mats.red, 'star'));

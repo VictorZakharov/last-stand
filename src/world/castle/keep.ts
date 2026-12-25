@@ -1,17 +1,18 @@
-// The keep's inside as a shell (data/castleKeep.ts: its plan): its floors and the dais, its outer walls with their
+// The keep's inside as a shell (data/castleKeep.ts: its plan): its floors, its outer walls with their
 // lancets, the walls between the hall and the rooms off it with their round-topped doorways, and its ceilings. From above
 // the ceilings and the inner walls over their lowest courses are left out, and an outer wall the camera stands outside of
 // (`cutAway` in keepRoom.ts), so every room is seen into. The upper floor's own, its floors, galleries and stairs, are
 // storey.ts'.
 import { Color, Geometry, LitMaterial, Mat4, Mesh, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { DAIS, DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
+import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import type { Obstacle } from '../../types';
 import { TAU } from '../../util';
 import { boxWithUV } from '../propKit';
 import { block } from './kit';
 import type { CastleMats } from './mats';
-import { buildStorey, type KeepOff } from './storey';
+import type { KeepOff } from './balustrade';
+import { buildStorey } from './storey';
 import { opening, SIDES, surround, type Side } from './ward';
 
 /** how high the courses left of an inner wall are, seen from above, and of an outer one (m) */
@@ -105,7 +106,7 @@ function lancet(parent: Node, x: number, y: number, half: number, high: number, 
   for (let bar = 0.45; bar < high; bar += 0.45) block(parent, half * 2, 0.03, 0.024, x, y + bar, 0.06, mats.iron);
 }
 
-/** The floors: the hall's and the west rooms' slabs, the east rooms' boards, and the dais. */
+/** The floors: the hall's and the west rooms' slabs, the east rooms' boards. */
 function floors(group: Node, mats: CastleMats): void {
   const wide = INSIDE.x - HALL.half;
   const slab = (w: number, d: number, x: number, z: number, material: LitMaterial): void => {
@@ -114,11 +115,6 @@ function floors(group: Node, mats: CastleMats): void {
   slab(HALL.half * 2, INSIDE.z * 2, 0, 0, mats.flags);
   slab(wide, INSIDE.z * 2, -(HALL.half + wide / 2), 0, mats.flags);
   slab(wide, INSIDE.z * 2, HALL.half + wide / 2, 0, mats.floor);
-  DAIS.edges.forEach((edge, k) => {
-    const deep = INSIDE.z + edge;
-    const half = DAIS.half - k * 0.5;
-    block(group, half * 2, DAIS.step, deep, 0, k * DAIS.step, edge - deep / 2, mats.trim);
-  });
 }
 
 /** The way out in the south wall's inner face: the keep's two leaves, shut, their straps and their rings. */

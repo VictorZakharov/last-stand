@@ -17,6 +17,7 @@ import { Company } from './company';
 import { buildHound } from './hound';
 import { buildShell } from './keep';
 import { dress } from './dressing';
+import { greatStair } from './greatStair';
 import { furnish, LAMPS_UP } from './keepRooms';
 import { castleMats } from './mats';
 import { keepRelief } from './storey';
@@ -24,7 +25,7 @@ import { furnishAbove } from './upperRooms';
 import { SIDES, type Side } from './ward';
 
 /** the lancets' glass by night and by day, and the sky's light that comes in with it */
-const GLASS = { night: new Color(0x0a1226), dim: 0.5, bright: 1.5 };
+const GLASS = { night: new Color(0x0a1226), dim: 0.5, bright: 0.55 };
 const SKY = { night: 0.75, day: 1.7 };
 /** how far past a wall's inner face the eye stands before it's cut away (m) */
 const OUTSIDE = 0.05;
@@ -49,6 +50,8 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   up.name = 'keep upper rooms';
   up.position.y = UPPER.top;
   shell.storey.add(up);
+  const stair = greatStair(yard);
+  yield;
   const upstairs: Obstacle[] = [];
   yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters }, shell);
   for (const obstacle of upstairs) obstacles.push({ ...obstacle, aloft: true });
@@ -68,7 +71,7 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
     const hull = inner ? hullOf(geometry) : null;
     wall.addGeometry(hull?.geometry ?? geometry, at, false, aloft ? 'keep' : 'wall', hull?.planes, name, aloft);
   }
-  for (const { geometry, at, name, aloft } of shell.offs) {
+  for (const { geometry, at, name, aloft } of [...shell.offs, ...stair]) {
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, 'keep', hull.planes, name, aloft);
   }

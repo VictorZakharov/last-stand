@@ -16,5 +16,5 @@ export const HOUSE: House = {
   from: 'castle', back: { x: KEEP_DOOR.stand[0], z: KEEP_DOOR.stand[1], facing: KEEP_DOOR.facing },
   later: true,
   out: { name: "The keep's door", verb: 'Out to the ward' },
-  objects: () => folkObjects(KEEP_FOLK),
+  objects: () => folkObjects(KEEP_FOLK, 0),
 };

@@ -6,6 +6,7 @@ import { Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLi
 import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WARD, WAY_BACK, type CastleFolk } from '../../src/data/castle';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
+import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
 import { resolveWorld } from '../../src/world/collision';
 import { groundHeight, onStorey, setAloft, standAt, upperFloor } from '../../src/world/ground';
@@ -200,6 +201,10 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
     ...walked.through.map(({ x, z, area }) => `walked through: ${metres(area)} m² drawn about ${metres(x)}, ${metres(z)}`),
   ];
   if (up) {
+    // (no one under it talked to through it: they'd be taken to stand on the hero's own floor)
+    for (const { use, name, floor } of KEEP.objects?.([INSIDE.x, INSIDE.z]) ?? []) {
+      if (use === 'talk' && floor === undefined) lines.push(`talked to through the floor: ${name}`);
+    }
     // (each room up there, and both galleries)
     for (const [x, z] of [[-9, 4], [-9, -6], [8.4, -4.4], [8.6, 4], [-4.9, -5], [4.9, -5], [0, 4]]) {
       if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: ${x}, ${z}, ${UPPER.top} m up`);

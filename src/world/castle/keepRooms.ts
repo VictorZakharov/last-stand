@@ -3,13 +3,14 @@
 // casting, are all here (arena.ts' `checkLights`).
 import { Node, Vec2, Vec3, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { DAIS, HALL, INSIDE, KEEP_PLACES, UPPER } from '../../data/castleKeep';
+import { HALL, INSIDE, KEEP_PLACES, STAIR, UPPER } from '../../data/castleKeep';
 import { mulberry, TAU } from '../../util';
 import { shelfOfBooks, shelve, shelvingOf } from '../books';
 import { buildFire } from '../fire';
 import { boxWithUV } from '../propKit';
 import { standing, walkedPast } from '../solids';
 import { candelabrum, candle, shield } from './furniture';
+import { canopy, LANDING } from './greatStair';
 import { add, at, banner, barrel, block, bucket, cage, crate, drum, light, pole, sack, type Yard } from './kit';
 import type { Shell } from './keep';
 import type { CastleMats } from './mats';
@@ -22,7 +23,7 @@ const LAMP = { color: 0xffc27c, intensity: 22, reach: 12 };
 /** how high a room's lantern hangs, and its light under it, far enough from it and the joists not to burn them white (m) */
 const LANTERN = { cage: 3.6, light: 2.7 };
 /** how much higher the rooms' lamps burn with him upstairs (m) */
-export const LAMPS_UP = UPPER.top - 0.35;
+export const LAMPS_UP = UPPER.top - 0.1;
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -60,11 +61,11 @@ export function breast(wall: Node, along: number, wide: number, high: number, ma
 const lamp = (yard: Yard, spec: typeof LAMP, x: number, y: number, z: number, casts = false): PointLight =>
   light(yard, spec, x, y, z, casts);
 
-/** The Marshal's seat on its dais: high-backed, carved, her blue on it, her gloves on its arm as she left them. */
+/** The Marshal's seat on the great stair's landing, under its canopy: high-backed, carved, her blue on it, her gloves on its arm as she left them. */
 function seat(yard: Yard, shell: Shell): void {
   const { mats, group } = yard;
   const [x, z] = KEEP_PLACES.seat;
-  const floor = DAIS.step * DAIS.edges.length;
+  const floor = LANDING;
   const node = at(yard, "the Marshal's seat", x, z);
   node.position.y = floor;
   block(node, 1.0, 0.42, 0.78, 0, 0, 0, mats.timber);
@@ -85,16 +86,17 @@ function seat(yard: Yard, shell: Shell): void {
     const glove = add(node, shapes.sphere(0.05, 10, 8).scale(0.9, 0.3, 1.9), mats.leather, gx, 0.815, gz);
     glove.rotation.y = turn;
   }
-  standing(node, group, yard.obstacles, { h: 2, one: true });
+  standing(node, group, yard.obstacles, { h: 2, one: true, floor });
   // --- a tall candlestand either side of it ---
   for (const side of [-1, 1]) {
-    const stand = at(yard, 'candlestand', side * 2.1, z + 0.3);
+    const stand = at(yard, 'candlestand', side * 1.45, z - 0.05);
     stand.position.y = floor;
     candelabrum(stand, mats);
-    standing(stand, group, yard.obstacles, { one: true });
+    standing(stand, group, yard.obstacles, { one: true, floor });
   }
-  lamp(yard, { ...CANDLES, intensity: 15, reach: 8 }, 0, 2.7, z + 1.7);
-  banner(shell.sides.north, 0, 7.4, 0.1, 2.3, 4.0, mats, yard.updaters);
+  lamp(yard, { ...CANDLES, intensity: 15, reach: 8 }, 0, 4.4, z + 1.9);
+  canopy(shell.sides.north, mats, floor);
+  banner(shell.sides.north, 0, 8.2, 0.1, 1.9, 2.3, mats, yard.updaters);
 }
 
 /** One of the hall's long tables, its frame along z: its benches, its trenchers, bread, jugs and candles. */
@@ -167,8 +169,8 @@ function chandelier(yard: Yard, shell: Shell, z: number, casts: boolean): void {
 function hall(yard: Yard, shell: Shell): void {
   const { mats, group } = yard;
   // (the blue runner from the door up to the seat, edged in gold)
-  const long = INSIDE.z * 2 - 5.6;
-  const from = DAIS.edges[0] + 0.05;
+  const from = STAIR.head + STAIR.steps * STAIR.run + 0.05;
+  const long = INSIDE.z - 1.2 - from;
   for (const [wide, y, material] of [[1.8, 0.012, mats.gold], [1.6, 0.018, mats.blue]] as const) {
     add(group, shapes.box(wide, y, long + (wide - 1.8) * 1), material, 0, y / 2, from + long / 2).castShadow = false;
   }
