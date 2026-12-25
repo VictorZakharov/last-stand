@@ -17,7 +17,8 @@ and says where a plot fits).
   hidden by the hall's roof from the square (`villagelife --only far,climb`).
 - `src/world/places/watchtowers.ts` builds them. The platform isn't a second floor (`Relief.upper`): its height is painted
   into the village's one relief (`PlaceKit.raise`), and the space between the legs is filled with stores, so nobody
-  walks under. Four thin slabs in the wall keep a body out below and in on the platform.
+  walks under. Four thin slabs in the wall keep a body out below and in on the platform. A fifth
+  (`deck`) only hides: the west tower's platform stood over the windmill's door from above, and thins for a hero there now.
 - **The player climbs** (`src/game/ladderWay.ts`), from Victor's review: "really climb, and be able to change direction".
   E takes hold; W and S or the touch stick, held, climb; let go, he ends his step and stops where both hands and feet are on
   their rungs (`RESTS` in `entities/ladderClimb.ts`); turned back, he turns back at once. A click from above, or a place
@@ -58,8 +59,18 @@ and says where a plot fits).
   wing is an arm and a hand (`fan`, `hand`): thrown down and forward spread, drawn up half folded at the wrist.
 - **A bird's held head stays put as its body waddles** (`beasts/hen.ts`): its neck leans against the body's roll. On the
   body's own roll it swayed 2 to 3 cm from side to side with every step.
-- They're each game's own: nothing is sent to a partner. They walk straight clear ways within their own ground. A hero
-  walks through one, as it has no obstacle.
+- **The whole party sees the same animals** (`net/villageLink.ts`; from Kenneth: "ensure everything in synced for all
+  people in party"). One game leads (`leadsVillage`) and thinks for them, about every hero alike; the others are told what
+  each is about as it changes its mind (its bout, its way, what it does there) and walk it there themselves
+  (`shareLife('a', ...)`), some 1.7 messages a second in all. The roosters' scuffle (`'s'`) and the birds (`'b'`) go the same way.
+- **None is walked over** (`stepsAside`, `keepsOff`), from Kenneth: "animals should not let you step on them". Each looks
+  0.6 s ahead along every hero's way and steps to its own side of it; hens and roosters run. Stood still for 2 s, a hero is
+  come up to (`Habits.comes`): the dog runs rings round him and bows, a cat rubs by his legs, a hen pecks beside him.
+- **They go down to the river to drink** (`DRINKS`, a way each, checked clear when it's taken), the roosters to the trough.
+- **The rabbit** (`beasts/rabbit.ts`) lives in the little wood by its burrow (`BURROW`, `world/places/burrow.ts`): it hops in
+  bounds, crops the clearing, bolts home at 5.4 m from anyone who walks and 2.4 m from one who stands, lies low, looks out
+  and comes back. It goes nowhere it couldn't run home from (`wayHome`).
+- A frame no time goes by in (a game held still) isn't theirs: a hero's speed over 0 s was no number, and theirs with it.
 - Every mesh is in the houses' `dressed` material, so they add none. A coat's edge is tufts set on the skin (`fur`:
   hair, or a round feather with an `edge`); eyes, horns, hooves and combs are pieces of their own hung from a joint.
   Past 13 m each is drawn as a second, coarser sculpt.
@@ -80,7 +91,14 @@ and says where a plot fits).
   with its mips), combed by the bone each point is nearest: from the nose back, down each leg, and down the breast and
   the rump (round and back there too, it all ran out from one point as a star). They wore the houses' dirt before, and
   read as clay. What isn't furred (eyes, nose, horns) takes the tile's plain corner (`BARE`).
-- The dog comes up to a hero who stands still near him and sits by him (`Habits.comes`), once till he has gone off.
+
+## The birds
+
+- `data/villageBirds.ts` (`FLOCKS`: where each feeds, goes on to and flies up to), `game/villageBirds.ts` (flies them),
+  `world/birds/model.ts` (six kinds, feather by feather), `engine/looks/birds.ts` (poses them on the GPU: one draw for all).
+  From Kenneth: "if you come to they they fly away to branch house or other part of map, then fly back".
+- Where they feed is worked out from the party's clock (`villageClock`), so nothing is sent for it; only a flight off is told.
+  The four swallows go by the clock alone and never come down.
 
 ## The kitchen garden
 
@@ -90,10 +108,9 @@ and says where a plot fits).
 - What a body meets is slabs drawn nowhere (`keeps`), not circles: a path between two beds is 1.4 m wide.
   `villagelife --only garden` walks every path and tries the fence. It caught the training yard's fence through a corner:
   fences aren't among the village's obstacles, so plan with `--only ground`, which asks the wall too.
-- Its greenhouse (`src/world/pottingShed.ts`) is a village's of the time: field stone to the benches, crooked oak, small
-  diamond panes in lead (one tile, `leaded`, all one blended material), thatch on the shaded slope. It was white bars and
-  glass ("Greenhouse might be too modern for the time"), then a wattle shed ("greenhouse looks too new, try medieval
-  greenhouse"). A stone is lit by a normal of its own, rounded: by its facets those turned down read as holes in the wall.
+- Its growing house (`src/world/pottingShed.ts`) has no glass, from Kenneth: "glass in medival ages for a greenhouse, i dont
+  think so". Field stone to the benches, a crooked oak frame, and hatches of boards on props: open over the beds by day, let
+  down on a cold night. A stone is lit by a normal of its own, rounded: by its facets those turned down read as holes in the wall.
 
 ## Oddments
 
@@ -131,9 +148,15 @@ and says where a plot fits).
 - **A street lamp keeps 4.6 m inside the palisade** (`STREET.fence`): one just inside the Crypt's gate left the hero no moon
   shadow by it (`lab village --only heroShadowByLamp`). The engine lights 24 lamps at the most, and a closer
   `STREET.every` made 27: `placeLamps` says so on the console, which the lab counts as an error in the page.
-- **The library's court** (`world/libraryCourt.ts`): flagstones, a low wall with urns, broken columns, and two Wardens carved
-  from the Trials' far wall's statue (`trials/wardenStatue.ts`) at 0.083 of its size, their points gathered 1.6 cm apart
-  (`coarsened`), as whole they are 25 thousand triangles each. `stoneProps.ts` holds the stone's look and the well.
+- **The library's court** (`world/libraryCourt.ts`): flagstones, a low wall with urns, broken columns, and two small stone owls
+  on books at its way in. They were two Wardens off the Trials' far wall ("these look like too much, too expensvei").
+  `stoneProps.ts` holds the stone's look and the well.
+- **The library's walls hold though it stands on a hill** (`Wall.groundAt`): a part's outline was read at heights over 0, and a
+  house 1.3 m up had none to walk into.
+- **The farmer's house** stands on the grass by the washing line (`COTTAGES[1]`), his barrow and crates against its walls. It
+  was moved from beside the windmill in the same slot of the list, so no other house's number changed.
+- **The washing** (`world/washingLine.ts`, `engine/looks/washing.ts`): each piece is a closed cloth with a thickness, its
+  weave, seams, patches and creases drawn in its look, moved by the wind there.
 - `lab villageabove` pictures the village from above and at its corners, the court and the well.
 
 ## The river, the hill and the farm
@@ -154,11 +177,18 @@ yard's back corner, the fence there buried 0.86 m deep and a shot at the corner 
   village's level): stones of two sizes in sand, wet to a hand over the water. It costs the rest of the ground one compare.
 - **The water** (`engine/looks/river.ts`) takes how far off the bank is from its strip's colour: clear by the edge, greener
   over the deep, foam round `GREAT`'s stones alone. Wide foam in big soft shapes read as a cartoon's.
-- **What lives in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, 34 trout
-  holding against the current. The first three leap, every 17, 23 and 29 s; the water rings by the same clock. All of it
-  is moved on the GPU, nothing sent a frame. Animals keep out of the water (`openWay`).
+- **It runs, and it answers who wades** (`world/river/water.ts`): each foot sets off a ring where it comes down, a hero leaves
+  a wake drawn off downstream, with splashes and a sound of their own (`core/sounds/wade.ts`).
+- **What grows in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, on the GPU.
+- **The fish** (`world/river/fish.ts`, `engine/looks/fish.ts`): trout, perch, dace and more, each with its own body and coat.
+  Where each holds goes by the party's clock and what it shies from is any hero in the water near it, worked out by each game,
+  so nothing is sent. Their tails beat by a phase that's added up: a clock times a rate that changed jumped, which was the jitter.
+- **It comes in and goes out by a water gate** (`world/places/waterGates.ts`, `WATER_GATES`): a wall with an arch and an iron
+  grate, a pier either side, the palisade's logs stood on top of all three (`onWaterGate`).
 - **The windmill** (`world/places/windmill.ts`, its plan `data/windmill.ts`): the sails are one mesh in the village's
   coordinates, turned by `engine/looks/sails.ts`. They cast no shadow: the shadow map would hold them still.
+- **It's entered** (`data/houses/mill.ts`, a room with a `way` in its own door and no cottage; `world/houses/mill.ts`): the
+  sails' shaft, the brake wheel, the great spur wheel and the stones turn together at the rates their teeth give.
 - The maps draw all of it from the same plans (`ui/villageMinimapLand.ts`).
 - `lab villageabove --only river,farm,greenhouse,windmill` pictures it and `--film` films it; `lab village --only
   landClicks` clicks on the bridges and both banks.
@@ -177,3 +207,12 @@ From Victor's play of #1693: "animals sometimes not there on load, but on lower 
 - **What stands over the village's land is met by rays cut to its spot** (`cutTo` in `world/trials/settle.ts`): the land is
   one mesh, and every ray under every fallen stone met all of it. With the CPU 4 times slower, "Raising the walls" took
   28 s on a return, 18.7 now (main's flat village 13): `npm run stalls -- --scenario boot --cpu-slowdown 4 --cold-return`.
+
+## What the towers look out on
+
+- `data/vistas.ts` (which tower sees what), `world/places/vistas.ts`, `world/vistas/` (one each: the lake, the keep, the mill
+  farm, the aqueduct; `pile.ts` lays stone by stone, `land.ts` the hills, woods and hamlets round them all). From Kenneth:
+  "Add mroe detail for the background stuff, that archer towers are looking at".
+- The hills' fields and the mountains' rock and snow are drawn in one look (`engine/looks/distance.ts`), not modelled. All of it
+  stands still in eight parts round the village, so a view draws the two or three before it; from the square, the hall and the
+  palisade hide most.
