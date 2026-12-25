@@ -53,6 +53,9 @@ interface Climb {
   turning: number; lead: number; gaze: number; order: 0 | 1 | -1; then: (() => void) | null;
 }
 let climb: Climb | null = null;
+interface Waiting { tower: Tower; down: boolean; then: Climb['then']; from: Vec3 }
+let waiting: Waiting | null = null;
+export function cancelLadderWait(): void { waiting = null; }
 
 /** Whether the hero is on a ladder (a harness reads it too). */
 export const climbing = (): boolean => !!climb;
@@ -66,7 +69,15 @@ export const ladderPlant = { viewTurnsBody: false, partnersUnheard: false, goesB
 /** `tower`'s ladder taken hold of, at its foot or (`down`) its head; `order`: climbed by himself to its other end. */
 function begin(tower: Tower, down: boolean, order: boolean, then: (() => void) | null = null): void {
   const p = G.player;
-  if (climb || !p.active || p.dash || (down ? taken.head : taken.foot).has(tower.id)) return;
+  if (climb || !p.active) return;
+  if (p.dash || (down ? taken.head : taken.foot).has(tower.id)) {
+    if (order) {
+      p.walkTo = null;
+      waiting = { tower, down, then, from: p.pos.clone() };
+    }
+    return;
+  }
+  waiting = null;
   const view = { yaw: cameraYaw() + Math.PI, pitch: viewPitch() }, faces = tower.turn + Math.PI;
   const round = Math.max(Math.abs(wrapped(faces - p.facing)), viewMode() === 'first' ? Math.abs(wrapped(faces - view.yaw)) : 0);
   const turning = Math.max(0.3, TURN.most * (round / Math.PI)), dir = down ? -1 : 1;
@@ -119,6 +130,18 @@ function climbOn(dt: number): void {
   if (!climb) return;
   if (G.mode !== 'menu' || G.arena.room || !p.alive || (climb.age > 0 && p.pos.distanceTo(climb.from) > 6)) { letGo(); return; }
   const c = climb, { tower, way, from, lead } = c;
+  // Two players may grab the same end before either report arrives. The lower party slot goes first.
+  const down = lead > 0, progress = (t: number): number => down ? CLIMB_LONG - t : t;
+  if (progress(way.t) < CLIMB.over && G.players.some((other) => {
+    const on = partners.get(other);
+    return other.active && other.slot < p.slot && other.ladder && on?.tower === tower && progress(on.t) < CLIMB.over;
+  })) {
+    letGo();
+    p.place(from, c.facing);
+    p.seizedUntil = -1;
+    if (c.order) waiting = { tower, down, then: c.then, from };
+    return;
+  }
   c.age += dt;
   const on = partnersOn(tower), asked = askedFor(c);
   const ended = c.age > lead ? goOn(way, asked, Math.min(dt, c.age - lead), (dir) => roomFor(way.t, dir, on)) : null;
@@ -197,7 +220,7 @@ export function partnerClimbs(p: Player, said: unknown, dt: number): void {
 /** How far up `tower`'s ladder each partner on it is (s). */
 function partnersOn(tower: Tower): number[] {
   return G.players.flatMap((p) => {
-    const on = !p.local && p.ladder ? partners.get(p) : undefined;
+    const on = !p.local && p.active && p.ladder ? partners.get(p) : undefined;
     return on?.tower === tower ? [on.t] : [];
   });
 }
@@ -210,12 +233,23 @@ function tellTaken(): void {
   taken.head = at((y) => y > TOWER.top - APART);
 }
 
-/** Up a tower, he's brought down before `then` (a place elsewhere picked off the map): whether he was up one. */
-export function downFirst(then: () => void): boolean {
+/** Walk on to the destination only after reaching the ground. */
+export function downFirst(then: Climb['then']): void {
   const tower = TOWERS.find((one) => one.id === aboard.tower);
-  if (!tower) return false;
-  begin(tower, true, true, then);
-  return true;
+  if (tower) begin(tower, true, true, then);
+}
+
+function retryLadder(): void {
+  if (!waiting) return;
+  const { tower, down, then, from } = waiting, p = G.player, { keys } = p;
+  const moved = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((k) => keys.down(k))
+    || Math.hypot(keys.stick.x, keys.stick.y) > STICK;
+  if (moved || !p.active || p.inScene || p.walkTo || G.mode !== 'menu' || G.arena.room || dialogOpen()
+    || aboard.tower !== (down ? tower.id : null) || p.pos.distanceTo(from) > 0.5) {
+    waiting = null;
+    return;
+  }
+  if (!G.menuOpen && !p.seized && !p.dash && !(down ? taken.head : taken.foot).has(tower.id)) begin(tower, down, true, then);
 }
 
 villageUse('ladder', {
@@ -422,6 +456,7 @@ export function showArchers(): void {
 /** The towers' frame: the climb on, the archer beside him, the lantern over him. */
 export function updateWatchtowers(dt: number): void {
   tellTaken();
+  retryLadder();
   climbOn(dt);
   lightPlatform(G.mode === 'menu' && !G.arena.room ? G.arena.village.night : 0);
   showArchers();
