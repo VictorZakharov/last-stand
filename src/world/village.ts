@@ -96,6 +96,7 @@ import {
 import { buildCryptWay, buildForestWay, groveTrees } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlacesSteps } from './places';
+import { onRange, RANGE } from '../data/practiceRange';
 import { WORN } from '../data/villageAnimals';
 import { GARDEN } from '../data/garden';
 import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
@@ -105,7 +106,7 @@ import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
 import { LAND_CUT, landGround } from './landGround';
-import { RIVER, inRiver, landHeight, onWaterGate, riverBend, riverLine, wayHeight, windingLine } from './villageLand';
+import { RIVER, inRiver, landHeight, onWaterGate, riverBend, riverComes, riverGoes, riverLine, wayHeight, windingLine } from './villageLand';
 import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
@@ -1159,10 +1160,12 @@ function buildGround(scene: Node, M: Mats, mask: MaskUniforms, pools: LanternPoo
   ground.receiveShadow = true;
   scene.add(ground);
   // (and where the land isn't level: the library's hill, the river's bed)
-  const land = new Mesh(landGround(GROUND_R), earth);
-  land.name = 'uneven ground';
-  land.receiveShadow = true;
-  scene.add(land);
+  for (const g of landGround(GROUND_R)) {
+    const land = new Mesh(g, earth);
+    land.name = 'uneven ground';
+    land.receiveShadow = true;
+    scene.add(land);
+  }
   // The square and roads share both scales of stone, even across intersections.
   scene.add(flatPatch(squareOutline(), M.cobbles, 0.012));
   roadLines.forEach((road, k) => scene.add(roadStrip(road.line, road.width, M.cobbles, k)));
@@ -1456,6 +1459,12 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
     mask.clearCircle(x, z, r, (1 + left) / 2);
     mask.clearCircle(x, z, r * 0.78, left);
   }
+  // (the archers' lane, trodden short up to the butt; bare where they stand to shoot and where they pull their arrows)
+  const lane = [-0.6, RANGE.long * 0.35, RANGE.long * 0.7, RANGE.long + 1.4].map((on, k) => onRange((k % 2 - 0.5) * 0.14, on));
+  mask.clearPath(lane, 3.1, 0.62);
+  mask.clearPath(lane, 2.2, 0.4);
+  for (const [side, on, r] of [[0, 0.7, 0.95], [0.25, 1.5, 0.6], [0, RANGE.long + 0.75, 0.9], [1, RANGE.long + 0.6, 0.7]]) mask.clearCircle(...onRange(side, on), r, 0.08);
+  mask.clearPath([onRange(-1.7, -1.3), onRange(1.7, -1.3)], 1.1, 0.12);
   // (the kitchen garden's beds and paths, inside its fence)
   mask.clearRect(GARDEN.x - GARDEN.halfX, GARDEN.z - GARDEN.halfZ, GARDEN.x + GARDEN.halfX, GARDEN.z + GARDEN.halfZ);
   for (const { c, worn } of DRESSED) wearGround(mask, c, worn);
@@ -1475,8 +1484,10 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
   for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
   // (the river's bed, and thin down its banks)
-  mask.clearPath(riverLine, RIVER.half * 2 + 1.7, 0.45);
-  mask.clearPath(riverLine, RIVER.half * 2 + 1);
+  for (const line of [riverLine, riverComes, riverGoes]) {
+    mask.clearPath(line, RIVER.half * 2 + 1.7, 0.45);
+    mask.clearPath(line, RIVER.half * 2 + 1);
+  }
   riverLine.forEach(([x, z], k) => {
     const bend = riverBend(k), [ax, az] = riverLine[Math.max(0, k - 1)], [bx, bz] = riverLine[Math.min(riverLine.length - 1, k + 1)];
     const long = Math.hypot(bx - ax, bz - az), side = Math.sign(bend) * 1.75 / long;

@@ -1,6 +1,6 @@
 // What the village's people leave about its greens: a hay cart, a woodpile with the axe in its block, a
-// washing line (world/washingLine.ts), crates and sacks, a barrow of pumpkins, a trough, hay bales, the
-// watch's archery butt, a henhouse and a kennel (the animals' own: data/villageAnimals.ts). From Kenneth: "add random
+// washing line (world/washingLine.ts), crates and sacks, a barrow of pumpkins, a trough, hay bales,
+// a henhouse and a kennel (the animals' own: data/villageAnimals.ts). From Kenneth: "add random
 // props around the village". Each stands on grass clear of every road, path and door (`ODDMENTS`), moved a little if a
 // tree grew there, or left out. In the houses' one grain (world/houseKit.ts), so they add no material.
 import { Color, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
@@ -216,27 +216,6 @@ const trough: Build = (b, H) => {
   bail.rotation.x = 1.15;
 };
 
-const butt: Build = (b, H) => {
-  for (const s of [-1, 1]) bar(b, H, v(s * 0.55, 0, 0.18), v(s * 0.16, 1.85, -0.12), 0.045, OAK);
-  bar(b, H, v(0, 0, -0.75), v(0, 1.75, -0.14), 0.045, OAK);
-  bar(b, H, v(-0.5, 0.42, 0.14), v(0.5, 0.42, 0.14), 0.04, OAK);
-  const face = new Node();
-  face.position.set(0, 1.12, 0.13);
-  face.rotation.x = -0.16;
-  b.g.add(face);
-  const f = new Blocks(face);
-  f.mesh(shapes.cylinder(0.62, 0.62, 0.2, 26).rotateX(Math.PI / 2), H.dressed, HAY[1]);
-  [[0.56, 0xe9e2d0], [0.42, 0x3d5f86], [0.28, 0xa5342c], [0.13, 0xd9ab3c]].forEach(([r, tone], k) => {
-    const ring = f.mesh(shapes.circle(r, 26), H.dressed, tone);
-    ring.position.z = 0.103 + k * 0.004;
-    ring.castShadow = false;
-  });
-  for (const [x, y] of [[0.05, 0.03], [-0.22, 0.14], [0.17, -0.3]]) {
-    bar(f, H, v(x, y, 0.06), v(x * 1.15, y + 0.07, 0.72), 0.009, PALE, false);
-    f.trim(0.05, 0.05, 0.12, x * 1.14, y + 0.035, 0.66, H.dressed, 0xe9e2d0);
-  }
-};
-
 const henhouse: Build = (b, H, seed) => {
   const up = 0.5, w = 1.35, d = 1.15;
   hutch(b, H, { w, h: 0.78, d, up, door: { x: 0.2, w: 0.3, h: 0.42 }, trim: 0x8d4a34 }, seed);
@@ -285,7 +264,6 @@ export const ODDMENTS: readonly { name: string; build: Build; x: number; z: numb
   { name: 'trough', build: trough, x: -44.6, z: -34, turn: 0.2 },
   { name: 'woodpile', build: woodpile, x: 16.4, z: 36.2, turn: -1.2 },
   { name: 'washing line', build: washingLine, x: -22, z: -22, turn: 0.1 },
-  { name: 'archery butt', build: butt, x: 20.6, z: -26.6, turn: -0.75 },
   // (the farmer's barrow under his window and his crates against his house's end: out on the grass by themselves, they
   // stood there for nobody; from Kenneth: "maybe next to a house, or something")
   { name: 'barrow', build: barrow, x: 1.72, z: 2.62, turn: Math.PI / 2 + 0.1, by: 1 },
