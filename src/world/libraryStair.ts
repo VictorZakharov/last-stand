@@ -109,11 +109,12 @@ function closet(g: Node, planked: LitMaterial, framed: LitMaterial): void {
 
 /** The rope up the wall: one line from ring to ring on its way up, each ring's staple into the stone behind it. */
 function rope(g: Node, M: Mats): void {
-  const { from, steps: count, out } = WINDING, reach = out - 0.12, points: Vec3[] = [];
+  // (as near the wall at its corners as along its faces: on a circle it hung 35 cm off each corner, and was walked through)
+  const { from, steps: count } = WINDING, reach = (turn: number): number => wallAt(turn) - 0.12, points: Vec3[] = [];
   for (let k = 0; k <= count; k++) {
     // (level at the landing, its last step's rise eased out)
     const turn = from + (k + 0.4) * TURN, y = Math.min((k + 0.9) * RISE, top + RISE * 0.1) + 0.93;
-    points.push(spot(turn, reach, y));
+    points.push(spot(turn, reach(turn), y));
   }
   // (hemp: the wood's grain laid aslant round it, as its strands are)
   const twisted = shapes.tube(new CatmullRom3(points), count * 4, 0.019, 7), { uv } = twisted.attributes;
@@ -124,7 +125,7 @@ function rope(g: Node, M: Mats): void {
   points.forEach((p, k) => {
     if (k % 3 !== 0) return;
     const turn = from + (k + 0.4) * TURN;
-    beam(g, spot(turn, reach + 0.02, p.y), spot(turn, wallAt(turn) + 0.01, p.y), 0.02, 0.02, M.iron);
+    beam(g, spot(turn, reach(turn) + 0.02, p.y), spot(turn, wallAt(turn) + 0.01, p.y), 0.02, 0.02, M.iron);
     const ring = new Mesh(shapes.torus(0.028, 0.007, 6, 14), M.iron);
     ring.position.copy(p);
     // (round the rope, across its way up)
