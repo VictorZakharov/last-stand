@@ -136,7 +136,7 @@ class Walker {
   /** where they look: at him as he comes by, at what they're doing, or about them */
   private looks(t: number, near: number, talked: boolean, stop: Stop | null, watched: Vec3 | null): Vec3 | null {
     const { lookAt, at, facing } = this;
-    const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish'].includes(stop.deed);
+    const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish', 'prune'].includes(stop.deed);
     if (talked || (near < HERO.looked && !busy && this.id !== 'guard')) return lookAt.set(heroAt.x, FACE, heroAt.z);
     if (stop?.deed === 'falcon' && watched) return lookAt.copy(watched);
     const about = busy || !stop ? 0 : 0.55 * Math.sin(t * 0.31 + this.up + at.x);

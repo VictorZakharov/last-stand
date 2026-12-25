@@ -69,12 +69,12 @@ export const STALL_WIDE = 2.8;
 
 /** What one of the folk does at a stop of the day: what world/castle/acts.ts poses. */
 export type Deed = 'stand' | 'guard' | 'hammer' | 'ledger' | 'groom' | 'falcon' | 'stir' | 'warm' | 'survey' | 'draw'
-  | 'fold' | 'knead' | 'lay' | 'polish';
+  | 'fold' | 'knead' | 'lay' | 'polish' | 'prune';
 /** A stop of someone's round: where, facing which way (rad), doing what for how long (s). */
 export interface Stop { at: WardSpot; facing: number; deed: Deed; secs: number }
 
 /** Those who are talked to: each one's id is their object's and their talk's (data/castleTalk.ts). */
-export type CastleSpeaker = 'castellan' | 'chronicler' | 'falconer' | 'gateSergeant' | 'housekeeper' | 'quartermaster'
+export type CastleSpeaker = 'castellan' | 'chronicler' | 'falconer' | 'gardener' | 'gateSergeant' | 'housekeeper' | 'quartermaster'
   | 'smith' | 'stablehand';
 
 /** One of the castle's own: their name as it hangs over them, what using it says, and their round. */

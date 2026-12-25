@@ -74,6 +74,13 @@ export function act(deed: Deed, t: number, doing: Doing): void {
     doing.lean = 0.16;
     doing.left = left.set(0.26, 1.08, 0.3);
     doing.right = right.set(-0.1 + 0.16 * along, 1.09, 0.34);
+  } else if (deed === 'prune') {
+    // (a snip or two, then along to the next stem)
+    const along = 0.14 * Math.sin(t * 0.55), bite = 0.02 * Math.max(0, Math.sin(t * 6.5)) * (Math.sin(t * 1.3) > -0.2 ? 1 : 0);
+    doing.lean = 0.34;
+    doing.turn = along;
+    doing.right = right.set(-0.12 - bite + along, 1.08, 0.47);
+    doing.left = left.set(0.12 + bite + along, 1.08, 0.47);
   } else if (deed === 'survey') doing.left = left.set(0.27, 1.06, 0.02);
   else if (deed === 'draw') {
     const round = t * 3.2;
@@ -196,6 +203,13 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats):
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);
     put(ladle, shapes.cylinder(0.011, 0.013, 0.78, 7), mats.planks, 0, 0.24, 0);
     put(ladle, shapes.sphere(0.05, 12, 8), mats.planks, 0, 0.64, 0).scale.y = 0.6;
+  } else if (id === 'gardener') {
+    // (a pair of shears, a blade to a hand)
+    for (const [joint, hand, aside] of [[j.handL, hands.L, 0.16], [j.handR, hands.R, -0.16]] as const) {
+      const half = gripped(joint, hand, 0.014, 0.75, aside);
+      put(half, shapes.cylinder(0.012, 0.014, 0.24, 8), mats.planks, 0, 0.05, 0);
+      put(half, shapes.box(0.03, 0.27, 0.006), mats.steel, 0, 0.29, 0);
+    }
   } else if (id === 'falconer') {
     put(j.elbowL, shapes.cylinder(0.062, 0.05, 0.2, 14), mats.leather, 0, -0.17, 0);
     put(j.elbowL, shapes.torus(0.061, 0.006, 6, 18).rotateX(Math.PI / 2), mats.leather, 0, -0.07, 0);

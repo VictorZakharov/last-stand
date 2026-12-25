@@ -41,7 +41,7 @@ interface Look {
   belt: number;
   /** a short cloak over the shoulders */
   cloak?: number;
-  hat?: { kind: 'cap' | 'kerchief' | 'hood' | 'kettle'; colour: number };
+  hat?: { kind: 'cap' | 'kerchief' | 'hood' | 'kettle' | 'straw'; colour: number };
   /** a bun at the back of the head */
   bun?: boolean;
   /** a closed helm and mail in place of a head */
@@ -63,6 +63,9 @@ const LOOKS: Record<CastleSpeaker | Livery, Look> = {
     over: { colour: 0xd8cfb8, wide: 0.85, hem: 0.52, bib: true }, hat: { kind: 'cap', colour: 0xd8cfb8 } },
   falconer: { head: { who: 'falconer', hair: 'loose' }, tall: 0.94, woman: true, broad: 0.9, tunic: 0x4c5d3a, hem: 0.64,
     flare: 0.07, sleeve: LINEN, hose: 0x54442f, boots: 0x6a4527, belt: 0x4a2f1b, cloak: 0x38452e },
+  gardener: { head: { who: 'gardener', hair: 'short' }, tall: 0.96, broad: 1.02, tunic: 0x5b6b45, hem: 0.6, flare: 0.06,
+    sleeve: LINEN, rolled: true, hose: 0x5a4a38, boots: OAK_BROWN, belt: 0x4a2f1b,
+    over: { colour: 0x7a5f3e, wide: 0.85, hem: 0.5, bib: true }, hat: { kind: 'straw', colour: 0xc9a75e } },
   gateSergeant: { head: { who: 'warrior-veteran', hair: 'short' }, tall: 1.03, broad: 1.12, tunic: LIVERY, hem: 0.58,
     flare: 0.06, sleeve: MAIL, hose: 0x3b3a3c, boots: DARK, belt: 0x4a2f1b, hat: { kind: 'kettle', colour: PLATE } },
   guard: { tall: 1.03, broad: 1.08, tunic: LIVERY, hem: 0.56, flare: 0.06, sleeve: MAIL, hose: 0x3b3a3c, boots: DARK,
@@ -287,6 +290,14 @@ function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void {
       dress.add(shapes.cone(0.026, 0.13, 8).scale(1, 1, 0.35).rotateZ(Math.PI + side * 0.35)
         .translate(knot.x + side * 0.03, knot.y - 0.06, knot.z - 0.006), colour, at);
     }
+  } else if (kind === 'straw') {
+    for (const lock of head.hair.slice(1)) lock.visible = false;
+    const front = head.surface(0, 0.62, 12), back = head.surface(Math.PI, 0.5, 12);
+    const y = (front.y + back.y) / 2 + 0.022, z = (front.z + back.z) / 2 - 0.006;
+    const brim = [[0.232, -0.012], [0.237, -0.004], [0.18, 0.008], [0.128, 0.018], [0.118, 0.07], [0.104, 0.105], [0.06, 0.122], [0, 0.126]];
+    dress.add(shapes.lathe(brim.map(([r, h]) => new Vec2(r, h)), 36).translate(0, y, z), colour, at);
+    dress.add(shapes.lathe([[0.105, 0.004], [0.128, -0.004], [0.232, -0.014]].map(([r, h]) => new Vec2(r, h)), 36).translate(0, y, z), colour, at);
+    dress.add(shapes.cylinder(0.1235, 0.1275, 0.03, 32, 1, true).translate(0, y + 0.034, z), 0x6b2f2a, at);
   } else if (kind === 'hood') {
     // (down, in a roll round the neck, on the back whatever the head does)
     dress.add(shapes.torus(0.108, 0.036, 10, 28).rotateX(Math.PI / 2 + 0.2).translate(0, 1.492, -0.018), colour, j.root,

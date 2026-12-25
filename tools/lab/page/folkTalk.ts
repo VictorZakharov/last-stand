@@ -61,6 +61,7 @@ const FOLK: readonly Folk[] = [
   { id: 'chronicler', room: 'castleKeep', name: 'chronicler', wave: 12 },
   { id: 'housekeeper', room: 'castleKeep', name: 'housekeeper', wave: 12 },
   { id: 'quartermaster', room: 'castleKeep', name: 'quartermaster', wave: 12 },
+  { id: 'gardener', room: 'castle', name: 'gardener', wave: 12 },
 ];
 
 const says = (): string[] => [...document.querySelectorAll('#talk .tk-says p')].map((p) => p.textContent ?? '');

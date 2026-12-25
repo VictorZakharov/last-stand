@@ -4,6 +4,7 @@
 // of is left out (`cutAway` in room.ts), its lowest courses staying as a stump.
 import { DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Vec2 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { POSTERN } from '../../data/castleGarden';
 import { KEEP, PLACES, SAND_R, TOWERS, WARD, WAY_BACK } from '../../data/castle';
 import { mulberry, TAU } from '../../util';
 import { boxWithUV } from '../propKit';
@@ -30,8 +31,7 @@ export interface Ward {
   /** each corner's tower, cut away with either side it stands on */
   corners: { node: Node; sides: readonly [Side, Side] }[];
   /** what a body and an arrow meet: a plain box or drum for each part of the walls */
-  /** (`stands`: with floor either side of it, stood round by its outline; the rest bound the floor) */
-  solids: { geometry: Geometry; at: Mat4; name: string; stands?: true }[];
+  solids: { geometry: Geometry; at: Mat4; name: string }[];
 }
 
 /** A round wall's geometry with its stones the same size as a flat one's. */
@@ -139,10 +139,54 @@ const baysOf = (long: number): number => Math.round(long / 6.4);
 export const betweenBays = (long: number, bays: number): number =>
   (Math.round(bays - (baysOf(long) % 2) / 2) + (baysOf(long) % 2) / 2) * (long / baysOf(long));
 
+/** A wall `long` by `high` and `thick` about z = 0, standing on the stump's courses, with the postern's round-topped way
+ *  through it at x = `POSTERN.z` (the east wall's own x). */
+function pierced(long: number, high: number, thick: number): Geometry {
+  const { z: at, half, spring } = POSTERN;
+  const outline = new shapes.Outline();
+  outline.moveTo(-long / 2, STUMP);
+  outline.lineTo(at - half, STUMP);
+  outline.lineTo(at - half, spring);
+  outline.absarc(at, spring, half, Math.PI, 0, true);
+  outline.lineTo(at + half, STUMP);
+  outline.lineTo(long / 2, STUMP);
+  outline.lineTo(long / 2, high);
+  outline.lineTo(-long / 2, high);
+  const geometry = shapes.extrude(outline, { depth: thick, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -thick / 2);
+  const { uv } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * TEXEL, uv.getY(i) * TEXEL);
+  return geometry;
+}
+
+/** The postern's dressed stones on both faces of the east wall, and its iron gate stood open into the garden. */
+function postern(parent: Node, mats: CastleMats): void {
+  const { half, spring, z } = POSTERN;
+  for (const [face, turn] of [[0.02, 0], [-WARD.thick - 0.02, Math.PI]]) {
+    const frame = new Node();
+    frame.position.set(z, 0, face);
+    frame.rotation.y = turn;
+    parent.add(frame);
+    surround(frame, half, spring, 0.05, mats);
+  }
+  for (const side of [-1, 1]) {
+    const leaf = new Node();
+    leaf.position.set(z + side * (half + 0.03), 0, -WARD.thick - 0.26);
+    leaf.rotation.y = Math.PI / 2 - side * 0.35;
+    parent.add(leaf);
+    for (let k = 0; k <= 6; k++) {
+      const x = 0.05 + k * 0.17;
+      block(leaf, 0.026, spring + 0.1 + 0.55 * Math.sqrt(1 - (k / 6.5) ** 2), 0.026, x, 0.06, 0, mats.iron);
+    }
+    for (const y of [0.2, 1.0, spring]) block(leaf, 1.1, 0.045, 0.034, 0.55, y, 0, mats.iron);
+    put(leaf, shapes.torus(0.17, 0.014, 6, 20), mats.gold, 0.55, 1.42, 0.02).castShadow = false;
+  }
+}
+
 /** A curtain wall along x, its inner face at z = 0 and its outside to -z, `long` from end to end. */
-function curtain(parent: Node, long: number, mats: CastleMats): void {
+function curtain(parent: Node, long: number, mats: CastleMats, open = false): void {
   const { high, thick } = WARD;
-  block(parent, long, high - STUMP, thick, 0, STUMP, -thick / 2, mats.wall);
+  if (open) put(parent, pierced(long, high, thick), mats.wall, 0, 0, -thick / 2);
+  else block(parent, long, high - STUMP, thick, 0, STUMP, -thick / 2, mats.wall);
   // (a string course under the walk, the walk's flags, its kerb and the battlement outside)
   block(parent, long - 0.28, 0.18, 0.14, 0, high - 0.5, 0.07, mats.trim);
   block(parent, long - 0.12, 0.1, thick + 0.1, 0, high - 0.02, -thick / 2, mats.trim);
@@ -175,6 +219,8 @@ function ground(parent: Node, mats: CastleMats): void {
   lay(ragged(2.5, 0.2, 9), mats.cobbles, PLACES.well[0], 0.016, PLACES.well[1], 2.4);
   // (and a way from the arch to the well)
   lay(wandering(0.95, 9.6, 0.12).rotateZ(Math.PI / 2), mats.cobbles, -11.9, 0.008, WAY_BACK.z, 2.4);
+  // (and one from the road to the postern)
+  lay(wandering(0.95, 18.6, 0.12).rotateZ(Math.PI / 2 + 0.035), mats.cobbles, 10.4, 0.006, POSTERN.z + 0.3, 2.4);
   lay(ragged(SAND_R + 0.5, 0.12, 3), mats.sand, PLACES.sand[0], 0.014, PLACES.sand[1], 3);
   const hill = put(parent, shapes.ring(WARD.half, 420, 72, 6).rotateX(-Math.PI / 2), mats.grass, 0, -0.03, 0);
   hill.castShadow = false;
@@ -207,11 +253,14 @@ function ragged(r: number, by: number, seed: number): Geometry {
   return shapes.flat(path, 1);
 }
 
+/** the middle of the castle's land, the ward and its garden (m): the hills stand round it */
+export const LAND = { x: 13 };
+
 /** The hills round the pass, two rings of ridges fading into the haze. */
 function ridges(parent: Node, mats: CastleMats): void {
   const rng = mulberry(77);
   const far = new LitMaterial({ color: 0x5d7a63, roughness: 1, side: DoubleSide });
-  for (const [r, high, material] of [[62, 11, mats.grass], [108, 27, far]] as const) {
+  for (const [r, high, material] of [[96, 13, mats.grass], [142, 34, far]] as const) {
     const peaks = 72;
     const tops = Array.from({ length: peaks }, () => 0.45 + rng() * 0.55);
     const profile = shapes.lathe([new Vec2(r - 26, -0.4), new Vec2(r - 9, high * 0.42), new Vec2(r, high), new Vec2(r + 8, 0)],
@@ -223,7 +272,7 @@ function ridges(parent: Node, mats: CastleMats): void {
       position.setY(i, position.getY(i) * share);
     }
     profile.computeVertexNormals();
-    const ridge = put(parent, profile, material, 0, 0, 0);
+    const ridge = put(parent, profile, material, LAND.x, 0, 0);
     ridge.castShadow = ridge.receiveShadow = false;
   }
 }
@@ -368,11 +417,21 @@ export function buildWard(group: Node, mats: CastleMats): Ward {
       // (open at the gate)
       const open = PASSAGE.half + 0.05;
       for (const s of [-1, 1]) block(stump, half - open, STUMP, thick, s * (open + half) / 2, 0, -thick / 2, mats.wall);
+    } else if (name === 'east') {
+      // (and at the postern)
+      for (const [from, to] of [[-half, POSTERN.z - POSTERN.half], [POSTERN.z + POSTERN.half, half]]) {
+        block(stump, to - from, STUMP, thick, (from + to) / 2, 0, -thick / 2, mats.wall);
+      }
     } else block(stump, half * 2, STUMP, thick, 0, 0, -thick / 2, mats.wall);
     const at = new Mat4().makeRotationY(turn).setPosition(x, 0, z);
-    solids.push({
-      geometry: boxWithUV(half * 2 + thick * 2, high, thick, TEXEL).translate(0, high / 2, -thick / 2), at, name: `castle ${name}`,
-    });
+    // (a box each side of the postern in the east wall, and one over it)
+    const out = half + thick, { z: way, half: wide, spring } = POSTERN;
+    const parts = name === 'east' ? [[-out, way - wide, 0], [way + wide, out, 0], [way - wide, way + wide, spring + wide]] : [[-out, out, 0]];
+    for (const [from, to, foot] of parts) {
+      solids.push({
+        geometry: shapes.box(to - from, high - foot, thick).translate((from + to) / 2, (high + foot) / 2, -thick / 2), at, name: `castle ${name}`,
+      });
+    }
     return node;
   };
   const sides: Ward['sides'] = {
@@ -382,7 +441,8 @@ export function buildWard(group: Node, mats: CastleMats): Ward {
     east: side('east', half, 0, -Math.PI / 2),
   };
   curtain(sides.west, half * 2, mats);
-  curtain(sides.east, half * 2, mats);
+  curtain(sides.east, half * 2, mats, true);
+  postern(sides.east, mats);
   for (const s of [-1, 1]) {
     // (the gate's wall and the keep's: a length either side of what stands in their middle)
     const gateSide = new Node();
@@ -404,13 +464,13 @@ export function buildWard(group: Node, mats: CastleMats): Ward {
   keepFront(keep, mats);
   // (its foot, its door's pillars and its turrets as a body meets them)
   const keepAt = new Mat4().makeTranslation(0, 0, -half);
-  solids.push({ geometry: shapes.box(KEEP.half * 2, 6, KEEP.out + 0.5).translate(0, 3, (KEEP.out + 0.5) / 2), at: keepAt, name: 'keep', stands: true });
+  solids.push({ geometry: shapes.box(KEEP.half * 2, 6, KEEP.out + 0.5).translate(0, 3, (KEEP.out + 0.5) / 2), at: keepAt, name: 'keep' });
   for (const s of [-1, 1]) {
     solids.push(
-      { geometry: shapes.cylinder(2, 2.1, 6, 20).translate(s * (KEEP.half + 0.2), 3, KEEP.out - 0.7), at: keepAt, name: 'keep turret', stands: true },
-      { geometry: shapes.box(0.62, 4, 0.9).translate(s * 2.25, 2, KEEP.out + 0.6), at: keepAt, name: 'keep pillar', stands: true },
+      { geometry: shapes.cylinder(2, 2.1, 6, 20).translate(s * (KEEP.half + 0.2), 3, KEEP.out - 0.7), at: keepAt, name: 'keep turret' },
+      { geometry: shapes.box(0.62, 4, 0.9).translate(s * 2.25, 2, KEEP.out + 0.6), at: keepAt, name: 'keep pillar' },
       { geometry: shapes.cylinder(TOWERS.gateR, TOWERS.gateR + 0.35, 6, 20)
-        .translate(s * TOWERS.gateApart, 3, half + thick / 2), at: new Mat4(), name: 'gate tower', stands: true },
+        .translate(s * TOWERS.gateApart, 3, half + thick / 2), at: new Mat4(), name: 'gate tower' },
     );
   }
   const corners = ([['north', 'west', -1, -1], ['north', 'east', 1, -1], ['south', 'west', -1, 1], ['south', 'east', 1, 1]] as const)
@@ -421,7 +481,7 @@ export function buildWard(group: Node, mats: CastleMats): Ward {
       group.add(node);
       tower(node, TOWERS.r, TOWERS.high, mats, a === 'north');
       solids.push({ geometry: shapes.cylinder(TOWERS.r, TOWERS.r + 0.35, 6, 24).translate(node.position.x, 3, node.position.z),
-        at: new Mat4(), name: 'castle tower', stands: true });
+        at: new Mat4(), name: 'castle tower' });
       return { node, sides: [a, b] as const };
     });
   return { sides, corners, solids };
