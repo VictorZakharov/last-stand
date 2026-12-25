@@ -119,10 +119,11 @@ export interface Now { at: [number, number]; stand: [number, number] }
  *  objects hold (`folkObjects`), so what's used is where they are. */
 export const FOLK_NOW: Partial<Record<CastleSpeaker, Now>> = {};
 
-/** `folk` as what's used in their place: each talked to where they are. */
-export const folkObjects = (folk: readonly CastleFolk[]): Omit<VillageObject, 'room'>[] =>
+/** `folk` as what's used in their place: each talked to where they are, on the floor they walk (`floor`, m: where
+ *  there's another over it, or they're talked to through it). */
+export const folkObjects = (folk: readonly CastleFolk[], floor?: number): Omit<VillageObject, 'room'>[] =>
   folk.map(({ id, name, round: [{ at, facing }] }) => ({
-    id, use: 'talk', reach: 2.1, label: 2.05, tall: 1.9, name, verb: 'Talk',
+    id, use: 'talk', reach: 2.1, label: 2.05, tall: 1.9, name, verb: 'Talk', floor,
     ...(FOLK_NOW[id] ??= {
       at: [at[0], at[1]], stand: [at[0] + Math.sin(facing) * TALK_FROM, at[1] + Math.cos(facing) * TALK_FROM],
     }),

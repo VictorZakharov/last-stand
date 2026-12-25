@@ -8,6 +8,8 @@ import {
   soil, steel, wood,
 } from '../../core/textures';
 
+import { marbleMap } from './marble';
+
 /** the Marshal's blue: the castle's banners and its guards' tabards */
 export const LIVERY = 0x2a3f5e;
 
@@ -35,6 +37,8 @@ export function castleMats() {
     wall: new LitMaterial({ ...pbrMaterialMaps(ashlar(21, 6, 3), 1, 1.2), color: toned('ashlar', 0x8d877c) }),
     keep: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 1.2), color: toned('bigAshlar', 0x9c9382) }),
     trim: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c) }),
+    /** the great stair's stone and the balustrades', dressed smooth */
+    marble: new LitMaterial({ map: marbleMap(), color: 0xc9c4ba, roughness: 0.42 }),
     slate: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x47536a) }),
     cobbles: new LitMaterial({ ...pbrMaterialMaps(cobblestone(), 1, 1.3), color: toned('cobbles', 0x857d72) }),
     earth: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.9), color: toned('soil', 0x7f6a4c) }),
@@ -62,6 +66,8 @@ export function castleMats() {
     })),
     gold: free(new LitMaterial({ color: 0xc79a3e, metalness: 0.8, roughness: 0.38 })),
     page: free(new LitMaterial({ color: 0xd8ccac, roughness: 0.9 })),
+    /** a carved model's wood, pale but no page: it stands near a lamp */
+    lime: free(new LitMaterial({ color: 0x9c8762, roughness: 0.9 })),
     bread: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 0.5), color: toned('burlap', 0xa8682c) })),
     ham: free(new LitMaterial({ color: 0x8a3f2c, roughness: 0.6 })),
     clay: free(new LitMaterial({ color: 0x9a5534, roughness: 0.8 })),
