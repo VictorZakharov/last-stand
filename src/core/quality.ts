@@ -34,6 +34,7 @@ import { setFlameSteps } from '../world/fire';
 import { markBodyShadowsDirty } from '../entities/models/bodyAsOne';
 
 import { readCookie, removeCookie, writeCookie } from './cookies';
+import { seededFirstVisit } from '../game/pr1333Tour'; // PR 1333
 import { framesUncapped } from './frameLoop';
 import { setHeroDetail } from '../entities/models/armor';
 import { setRubbleShadows } from '../fx/rubble';
@@ -62,6 +63,7 @@ const AUTO_COOKIE = 'last-stand-quality-auto';
 // the trial of the level above, after one missed: the boots still to skip it and the gap it was given, `skip/gap`
 // (trace 9JA7-BSSS: a phone settled on Medium ran High at 26 to 47 frames a second for 6 s every boot)
 const TRIAL_COOKIE = 'last-stand-quality-trial';
+const kept = (cookie: string): string | null => seededFirstVisit() ? null : readCookie(cookie); // PR 1333
 /** the most boots a missed trial skips before the next (a gap doubled at each miss: 1, 2, 4, 8) */
 const TRIAL_GAP_MOST = 8;
 
@@ -286,7 +288,7 @@ export function autoTarget(): number {
 }
 
 function readBest(): void {
-  const [fps, day] = (readCookie(BEST_COOKIE) ?? '').split('/').map(Number);
+  const [fps, day] = (kept(BEST_COOKIE) ?? '').split('/').map(Number);
   best = fps > 0 ? fps : 0;
   bestDay = day > 0 ? day : 0;
 }
@@ -377,6 +379,7 @@ const GPU_KEPT = 600;
 /** A frame's GPU time as its timer query gave it (ms), a few frames after it was drawn (ui/perfHud.ts). */
 export function noteGpuFrame(ms: number): void {
   if (setting !== 'auto' || !(ms > 0)) return;
+  if (tourGpu && performance.now() >= tourGpuFrom) tourGpu.push(ms);
   if (gpuQuick.push(ms) > GPU_KEPT) gpuQuick.shift();
   if (gpuWindow.push(ms) > GPU_KEPT) gpuWindow.shift();
   if (aboveNext && gpuAhead.push(ms) > GPU_KEPT) gpuAhead.shift();
@@ -444,7 +447,7 @@ function autoStart(): QualityLevel {
 
 /** Auto's level from its cookie, `autoStart`'s when there's none. */
 function readAuto(): QualityLevel {
-  const saved = (readCookie(AUTO_COOKIE) ?? '').split('@')[0];
+  const saved = (kept(AUTO_COOKIE) ?? '').split('@')[0];
   return isLevel(saved) ? saved : autoStart();
 }
 
@@ -454,7 +457,7 @@ function writeAuto(l: QualityLevel = level): void {
 
 /** The level a boot starts at, read from the cookies alone: the player's setting, else the level Auto settled on. */
 function bootLevel(): QualityLevel {
-  const saved = readCookie(COOKIE);
+  const saved = kept(COOKIE);
   return isLevel(saved) ? saved : readAuto();
 }
 
@@ -514,7 +517,7 @@ export function prepareRenderQuality(): void {
 export function initQuality(): void {
   resolution = resolutionFrom(readCookie(RESOLUTION_COOKIE));
   removeCookie(OLD_RESOLUTION_COOKIE);
-  const saved = readCookie(COOKIE);
+  const saved = kept(COOKIE);
   setting = saved === 'auto' || isLevel(saved) ? saved : 'auto';
   if (setting === 'auto') bootAuto(readAuto());
   else apply(setting);
@@ -547,7 +550,7 @@ export function bootAuto(settled: QualityLevel): void {
 
 /** The boots a missed trial still skips and the gap it was given (none: `0/0`). */
 function readTrial(): { skip: number; gap: number } {
-  const [skip, gap] = (readCookie(TRIAL_COOKIE) ?? '').split('/').map(Number);
+  const [skip, gap] = (kept(TRIAL_COOKIE) ?? '').split('/').map(Number);
   return { skip: skip > 0 ? skip : 0, gap: gap > 0 ? gap : 0 };
 }
 
@@ -732,6 +735,8 @@ export function sampleHallQuality(dt: number): string | null {
     hall = { base: level, target: 0, reduced: false };
     return holdQuality();
   }
+  // (the tour's level read and its scenes being built at it: `keepHallLevel`)
+  if (keptForTour) return holdQuality();
   if (dt > AUTO_QUALITY.longestFrame) return holdQuality();
   if (settle > 0) {
     settle -= dt;
@@ -761,11 +766,28 @@ export function sampleHallQuality(dt: number): string | null {
   return `hall preview ${level} from ${from} (GPU ${gpu.toFixed(2)} ms)`;
 }
 
+/** whether the hall's level is kept as it closes: the village tour is being readied at it */
+let keptForTour = false;
+
+/** What's built from here in the hall is for the tour that follows: the hall's own steps held, and the level the tour
+ *  reads there (`levelForTour`) kept past the hall (a switch then would compile it all again), on trial once landed. */
+export function keepHallLevel(): void { keptForTour = hall !== null; }
+
 /** Resume the village's level and its unfinished Auto measurement with fresh frames. */
 export function endHallQuality(): void {
   if (!hall) return;
   const { base } = hall;
   hall = null;
+  if (keptForTour) {
+    keptForTour = false;
+    if (setting === 'auto' && QUALITY_ORDER.indexOf(level) < QUALITY_ORDER.indexOf(base)) {
+      aboveNext = false;
+      trialFrom = base;
+      jumpTrial = true;
+    }
+    holdQuality();
+    return;
+  }
   if (setting === 'auto' && level !== base) apply(base, budget);
   else holdQuality();
 }
@@ -965,6 +987,100 @@ const atBottom = (): boolean => level === QUALITY_ORDER[QUALITY_ORDER.length - 1
 
 /** The level a step down from `l` goes to (its scene at a smaller share of the screen's pixels: `sceneShare`). */
 const below = (l: QualityLevel): QualityLevel => QUALITY_ORDER[QUALITY_ORDER.indexOf(l) + 1];
+
+// The village tour's level. Auto's steps are held while it flies (main.ts): a level switched under the camera showed
+// (from a review), and a first visit's Low flew the whole tour. So it is chosen before anything is built for the tour,
+// the highest that may hold, and judged by its own frames before the camera leaves.
+/** the most frames a second the tour's level must hold, whatever the screen shows: a flight, not a fight, and held to
+ *  a 144 Hz screen's 130 a 4070 Ti flew it at Medium */
+const TOUR_FPS = 60;
+/** how much dearer the flight's dearest views draw than the still view its level is read from (a 4070 Ti at High: 5.2 ms
+ *  standing in the square, 5.7 in the flight, 6.4 at its dearest) */
+const TOUR_DEARER = 1.25;
+/** the share of the tour's room a level read in the hall must keep to for the village not to be read as well: three
+ *  heroes in a room don't predict a village, unless the GPU has this much to spare (3.0 ms there where the square is
+ *  5.2, the same card) */
+const TOUR_SPARE = 0.5;
+/** how long a level's frames, or a view just shown, are left to settle before they're read (ms: the first after the
+ *  hall or the loading screen read 6.5 ms where the same view reads 1.4) */
+const TOUR_SETTLE_MS = 500;
+/** the GPU's frames read for the tour (ms; null: none being read), and when they begin to count (the page's clock) */
+let tourGpu: number[] | null = null;
+let tourGpuFrom = 0;
+/** whether the level read left room to spare (`TOUR_SPARE`) */
+let tourSure = false;
+
+/** The frames shown from here on read for the tour's level, under the loading bar or in the hall, where Auto's own
+ *  windows are held. */
+export function watchForTour(): void {
+  tourGpu = setting === 'auto' ? [] : null;
+  tourGpuFrom = performance.now() + TOUR_SETTLE_MS;
+}
+
+/** Whether enough of them have come to judge by (none ever do where the device doesn't time its GPU). */
+export const tourRead = (): boolean => (tourGpu?.length ?? 0) >= 3 * AUTO_QUALITY.gpuFrames;
+
+/** Whether the tour's level is to be read where he stands: not where the player chose his own, High has held here
+ *  before, or the hall's reading left no doubt of it (one raised in the hall is still on trial). */
+export const tourReads = (): boolean =>
+  setting === 'auto' && (level !== QUALITY_ORDER[0] || (trialFrom !== null && !tourSure));
+
+/** The level tour frames of `gpu` ms at `from` say: the highest whose estimate fits, `dearer` its views' share more. */
+const tourTarget = (from: QualityLevel, gpu: number, dearer: number): QualityLevel =>
+  jumpTarget(from, gpu * dearer, Math.min(autoTarget(), TOUR_FPS));
+
+/**
+ * The tour's level by the frames read since `watchForTour`, put to use: the highest that may hold, its own frames read
+ * next (`tourLevelHeld`), or the one they were read at or below where that is too dear. Above the settled one it's on
+ * trial once the tour has landed, as a jump is. With no GPU times, the settled one. What it did, for the trace.
+ */
+export function levelForTour(): string | null {
+  const times = tourGpu;
+  tourGpu = null;
+  if (setting !== 'auto' || inFight() || !times) return null;
+  if (times.length < AUTO_QUALITY.gpuFrames) return autoRunBegins();
+  // (the level they were read at, a trial's too: the trial ended first, High's frames were taken for Low's and a tour
+  // raised in the hall flew at Medium)
+  const from = level, settled = trialFrom ?? probeFrom ?? hall?.base ?? level;
+  // (the lower quartile: warm-ups drawn between the view's own frames read them dear, 4.3 ms where 1.4 to 2.1)
+  times.sort((a, b) => a - b);
+  const gpu = times[Math.floor(times.length / 4)];
+  // (a level above is an estimate, which errs dear, and is read for itself once it's up; this one is a reading)
+  const above = tourTarget(from, gpu, 1), up = QUALITY_ORDER.indexOf(above) < QUALITY_ORDER.indexOf(from);
+  const to = up ? above : tourTarget(from, gpu, TOUR_DEARER);
+  tourSure = !up && to === from && tourTarget(from, gpu, TOUR_DEARER / TOUR_SPARE) === to;
+  trialFrom = probeFrom = pending = null;
+  aboveNext = jumpTrial = jumpMissed = false;
+  if (QUALITY_ORDER.indexOf(to) >= QUALITY_ORDER.indexOf(settled)) {
+    if (to !== settled) writeAuto(to);
+  } else if (!hall) {
+    // (in the hall, its closing puts the level on trial: `endHallQuality`)
+    trialFrom = settled;
+    jumpTrial = true;
+  }
+  if (to !== from) apply(to);
+  if (up) watchForTour();
+  return `tour at ${to}${to === from ? '' : ` from ${from}`} (the GPU ${gpu.toFixed(1)} ms at ${from})`;
+}
+
+/** Whether the level raised for the tour holds by its own frames, read while the tour was built at it, or nothing was
+ *  raised; false once it's put to another that they say does, for what's built to be made ready at it. */
+export function tourLevelHeld(): boolean {
+  if (!tourGpu) return true;
+  const raised = level;
+  if (tourGpu.length >= AUTO_QUALITY.gpuFrames) levelForTour();
+  else tourGpu = null;
+  return level === raised;
+}
+
+/** The heroes' detail at the level in effect. */
+export const levelDetail = (): number => presetFor(level, resolution).heroDetail;
+
+/** The tour over: the heroes built from here at the level's own detail. The hall keeps the one its heroes were built
+ *  at (`apply`), and the tour's row with it. */
+export function tourLanded(): void {
+  if (!hall) setHeroDetail(levelDetail());
+}
 
 /** Whether Auto is trying the level above the settled one: its frames are Auto's trial, not the device's pace at its
  *  level, and the performance recorder leaves them out of play (src/perf/recorder.ts). */

@@ -31,7 +31,7 @@ const CHANNELS = ['chromium', 'msedge', 'chrome'];
  * Chrome blocked the page from WebGL till the browser closed ("Web page caused context loss and was blocked"), so
  * the boot tried again failed too, two shards of a check's eight.
  */
-function gpuArgs() {
+export function gpuArgs() {
   const angle = { win32: 'd3d11', darwin: 'metal' }[process.platform];
   // (muted, said rather than left to Playwright's defaults: the owner works at this PC as the lab runs, and its sound
   // is an interruption, "did you start with sound? its annoying"; the page's audio still runs, its cost measured)

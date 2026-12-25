@@ -17,13 +17,13 @@ export const lod = (n: number, min = 1): number => {
 export const finest = (): boolean => detail >= FLOORS_FROM;
 
 /** Restore the live preset before yielding: two builds can use different details in the same frame. */
-export function* atHeroDetail<T>(steps: Generator<void, T, undefined>, at: number): Generator<void, T, undefined> {
+export function* atHeroDetail<T, S = void>(steps: Generator<S, T, undefined>, at: number): Generator<S, T, undefined> {
   for (;;) {
     const previous = detail;
-    let step: IteratorResult<void, T>;
+    let step: IteratorResult<S, T>;
     try { detail = at; step = steps.next(); }
     finally { detail = previous; }
     if (step.done) return step.value;
-    yield;
+    yield step.value;
   }
 }

@@ -32,7 +32,7 @@ export default {
         'chess', 'chess-drag',
         'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'outline', 'seats',
         'duel-spawns',
-        'trade', 'looks', 'wall',
+        'tour', 'trade', 'looks', 'wall',
         'inspect',
         'wall-touch',
         'banks',

@@ -17,6 +17,7 @@ import { particles, col } from '../fx/particles';
 import { rand } from '../util';
 import { seeThrough, seeThroughFade } from '../core/seeThrough';
 import { inTheFog } from '../core/sight';
+import { wholeView } from '../core/wholeView';
 import { G } from '../state';
 import type { Updater } from './props';
 import { runPhase } from './runPhase';
@@ -323,6 +324,8 @@ const _fireViewProj = new Mat4();
 const _fireSphere = new Sphere();
 /** Conservative frustum check for a fire's flame volume so off-screen fires skip 3D volume texture uploads. */
 function fireBoxVisible(world: Vec3, box: Vec3): boolean {
+  // Whole views place their camera after the arena ticks. The hero's frustum can miss a fire in shot.
+  if (wholeView()) return true;
   const cam = G.camera;
   if (!cam) return true;
   cam.updateMatrixWorld();
