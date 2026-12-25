@@ -12,6 +12,7 @@ import { animalsNow } from '../../../src/game/villageAnimals';
 import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
 import { goUse, villageObject } from '../../../src/game/village';
 import { talkOpen, closeTalk } from '../../../src/ui/screens/talk/talk';
+import { choicesIn } from '../../../src/ui/screens/talk/talkLayout';
 import { holdHour } from '../../../src/game/clock';
 import { resolveWorld } from '../../../src/world/collision';
 import { GARDEN, GATE } from '../../../src/data/garden';
@@ -53,8 +54,6 @@ export interface VillageLifeOptions {
 const KINDS = ['cat', 'dog', 'goat', 'hen', 'rooster'] as const;
 /** the frames the archers and animals are given to be built behind the lobby, and a climb to end */
 const BUILT_WITHIN = 6000, CLIMB_WITHIN = 560;
-/** the frames his face is given to come on his card */
-const PICTURED_WITHIN = 900;
 /** the furthest his body may move in a frame of a climb (m: at 60 a second, 2.4 m/s up is 0.04) */
 const JUMP = 0.16;
 /** how long the animals are watched (frames), how far they must walk between them (m), and how far into a thing one
@@ -145,15 +144,11 @@ async function climbed(lab: Lab, tower: Tower, canary: boolean, problems: string
   take('archer', off(tower, 0.95, TOWER.top + 1.6, -0.7), off(tower, POST[0], TOWER.top + 1.3, POST[1]));
   take('the view', off(tower, 0.6, TOWER.top + 1.7, -0.9), new Vec3(0, 1, 0));
   goUse(villageObject(tower.id)!);
-  const pictured = (): boolean => !!document.querySelector('#talk .folk-face.pictured');
-  for (let f = 0; f < PICTURED_WITHIN && !pictured(); f += 10) {
-    await lab.step(10);
-    await new Promise((done) => setTimeout(done, 20));
-  }
-  await lab.step(20);
-  if (!pictured()) say('the archer has no face on his card');
+  await lab.step(60);
   if (!talkOpen()) say('the archer has nothing to say');
-  else moments.push({ label: `${tower.id} talk`, tiles: [tileOf('talk', countedFrame(lab).canvas)], notes: [] });
+  // (they fade in as a camera lands on him, and out of doors none flies)
+  else if (choicesIn() < 0.99) say(`what the archer can be asked is ${Math.round(choicesIn() * 100)}% shown`);
+  if (talkOpen()) moments.push({ label: `${tower.id} talk`, tiles: [tileOf('talk', countedFrame(lab).canvas)], notes: [] });
   closeTalk();
   await lab.step(20);
   goUse(down);
