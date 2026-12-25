@@ -73,6 +73,11 @@ function ask({ group, side, blending, depthWrite = blending === undefined, count
   }
 }
 
+/** whether those asked for behind the lobby wait: the village tour is being readied, and its wait for its own
+ *  pipelines ends only once nothing is compiling */
+let waiting = false;
+export function battleShadersWait(on: boolean): void { waiting = on; }
+
 /** All of them not asked for yet asked for now. */
 export function askBattleShaders(): void {
   for (const together of left.splice(0)) together.forEach(ask);
@@ -86,7 +91,7 @@ export function askBattleShaders(): void {
  */
 export async function askBattleShadersBehind(): Promise<void> {
   while (left.length) {
-    if (PIPELINES.compiling < BEHIND_MOST) left.shift()!.forEach(ask);
+    if (!waiting && PIPELINES.compiling < BEHIND_MOST) left.shift()!.forEach(ask);
     await new Promise((next) => { requestAnimationFrame(next); });
   }
   performance.mark('battle shaders asked');

@@ -998,8 +998,9 @@ const TOUR_FPS = 60;
  *  standing in the square, 5.7 in the flight, 6.4 at its dearest) */
 const TOUR_DEARER = 1.25;
 /** the share of the tour's room a level read in the hall must keep to for the village not to be read as well: three
- *  heroes in a room don't predict a village, unless the GPU has this much to spare */
-const TOUR_SPARE = 0.6;
+ *  heroes in a room don't predict a village, unless the GPU has this much to spare (3.0 ms there where the square is
+ *  5.2, the same card) */
+const TOUR_SPARE = 0.5;
 /** how long a level's frames, or a view just shown, are left to settle before they're read (ms: the first after the
  *  hall or the loading screen read 6.5 ms where the same view reads 1.4) */
 const TOUR_SETTLE_MS = 500;
