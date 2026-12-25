@@ -12,6 +12,9 @@ Run `npm run dev` and open [/play?at=voices](http://localhost:5173/play?at=voice
 After hero selection, ask Odo about the village. Visit Hollis and Bertram to compare pacing.
 Add `&model=v3` for the larger model. Reload without the query to hear the original performances.
 Only conversation replies change. The tavern welcome, chess and ambient lines keep their recordings.
+For a repeatable comparison, use Odo's opening with curios in stock. The model speed controls
+the reading before playback. Lowering the playback rate deepens the voice and stretches pauses.
+The same sample clock drives the jaw. The audition files omit the room's reflections.
 
 Pass text to `node tools/talk/voices.mjs "Gear for gear. What will it be?"` to compare
 `out/odo-v4.wav` and `out/odo-v3.wav` without entering the village. Add `--node` for a quick
