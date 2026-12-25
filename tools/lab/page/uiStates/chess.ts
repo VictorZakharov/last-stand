@@ -24,9 +24,10 @@ const CHESS: ScreenShown = {
 };
 /** the moves made in the game shown, each from and to: 1. e4 e5 2. Bc4 Nc6 3. Bxf7+ */
 const MOVES: [string, string][] = [['e2', 'e4'], ['e7', 'e5'], ['f1', 'c4'], ['b8', 'c6'], ['c4', 'f7']];
-/** frames the kit takes to follow a change of the page's, and the most the panel may take to show */
+/** frames the kit takes to follow a change of the page's, and the most the panel may take to show: E with a chair
+ *  pointed at sits him down first, his weapon put by (4 to 6 s), and the board opens once he's sat */
 const KIT_FRAMES = 4;
-const SHOWN_FRAMES = 60;
+const SHOWN_FRAMES = 1200;
 
 /** where the hero stood in the village before the state took him into the tavern */
 let stoodAt: { x: number; z: number; facing: number } | null = null;
@@ -48,13 +49,15 @@ export async function sitAtBoard(lab: Lab): Promise<void> {
 export async function sitFromDoor(lab: Lab): Promise<void> {
   const table = villageObject('chessTable');
   if (!table) throw new Error('lab: ui: no village object "chessTable"');
+  // (up from the last state's board first, his weapon taken back in hand: E is his no sooner)
+  await lab.until(() => !G.player.sitting.under, 1200, 'he never got up from the last board');
   const [x, z] = table.stand;
   await standAt(lab, x, z, Math.atan2(table.at[0] - x, table.at[1] - z));
   await lab.step(1, () => ({ keys: ['e'] }));
   const shown = (): boolean => !(document.querySelector('#chess')?.classList.contains('hidden') ?? true);
   await lab.until(shown, SHOWN_FRAMES, 'the chess panel never showed');
   playAlone();
-  await lab.until(() => G.player.sitting.sat, 400, 'Not seated');
+  await lab.until(() => G.player.sitting.sat, 1200, 'Not seated');
 }
 
 /** Both files and ranks must reverse, with the near corners clear of the panel. */

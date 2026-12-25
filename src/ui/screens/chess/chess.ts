@@ -280,7 +280,15 @@ function setView(v: ChessView, source: 'manual' | 'auto' | 'emote' = 'manual'): 
     v === 'side' && viewBefore === 'top' ? 'down' : v === 'top' && viewBefore === 'side' ? 'up' : undefined);
 }
 
-/** A seated hero has put away his staff. Keep him whole in every outside view.
+/** Whether the Seat view is from the chair he sits on himself: only there does the camera take his head's place.
+ *  From a stool at the board's side it looks from white's chair, and he is seen whole beside the board. */
+function atOwnSeat(): boolean {
+  const from = fourSeat();
+  const { seat } = G.player.sitting;
+  return !!seat && (from === undefined ? !!aimedSide && seatedSide() === aimedSide : fourSeats()[from] === seat);
+}
+
+/** Keep a seated hero whole in every outside view, his gear on his back.
  *  During a glide, use the camera's actual position even if the player changes
  *  destination mid-flight. Once at Seat he can lean away from the lens to reach. */
 function showHero(): void {
@@ -291,7 +299,7 @@ function showHero(): void {
   const seatToTop = (view === 'top' && viewBefore === 'seat') || (view === 'seat' && viewBefore === 'top');
   const armsOnly = seated && (gliding || free) && G.player.model.joints
     ? seatToTop || G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
-    : view === 'seat';
+    : view === 'seat' && atOwnSeat();
   showSeatedArms(seated && armsOnly ? G.player.model : null);
   if (seated) {
     G.player.show(true);

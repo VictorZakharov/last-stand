@@ -62,7 +62,7 @@ const STATE: Steps = {
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       await settle();
       get('.ch-ghost-play').click();
-      await lab.until(() => G.player.sitting.sat, 500, 'Practice chair was never taken');
+      await lab.until(() => G.player.sitting.sat, 1200, 'Practice chair was never taken');
       await lab.step(SETTLE);
       const bar = get('.ch-us').textContent ?? '';
       if (!bar.includes('Last Stand ' + local) || !bar.includes('Chess.com Rapid 1472') ||
@@ -85,7 +85,7 @@ const STATE: Steps = {
     get('.ch-b2').click();
     get('.ch-close').click();
     get('.ch-x').click(); // Leave the opponent picker as well as the finished game.
-    await lab.until(() => !G.player.sitting.under, 300, 'Still seated');
+    await lab.until(() => !G.player.sitting.under, 1200, 'Still seated');
     await goOut(lab);
   },
 };

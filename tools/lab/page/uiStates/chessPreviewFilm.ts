@@ -23,7 +23,7 @@ const STATE: Steps = {
     const spot = seatSpot(fourSeats()[0])!;
     await standAt(lab, spot.fx, spot.fz, spot.yaw);
     G.player.sitting.takeSeat(G.player, spot);
-    await lab.until(chessOpen, 400, 'Chess did not open');
+    await lab.until(chessOpen, 1200, 'Chess did not open');
     const board = chessTable()!.board;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dismiss = () => document.querySelector<HTMLButtonElement>('#perf-ask.asking .pa-later')?.click();

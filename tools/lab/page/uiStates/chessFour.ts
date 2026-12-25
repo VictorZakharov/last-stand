@@ -78,7 +78,7 @@ const STATE: Steps = {
       const spot = seatSpot(seats[0])!;
       await standAt(lab, spot.fx, spot.fz, spot.yaw);
       G.player.sitting.takeSeat(G.player, spot);
-      await lab.until(chessOpen, 400, 'Sitting did not open chess in ' + room + ' at ' + spot.fx + ', ' + spot.fz);
+      await lab.until(chessOpen, 1200, 'Sitting did not open chess in ' + room + ' at ' + spot.fx + ', ' + spot.fz);
       await lab.step(65);
       shots.push(await lab.screen(room + '-seated'));
       // Inspect both sets at a grazing angle for floating or overlapping trim.
@@ -329,7 +329,7 @@ const STATE: Steps = {
       await lab.step(4);
       click('.ch-x');
       if (!board.visible || tray()) problems.push('Closing the picker kept the cross');
-      await lab.until(() => !G.player.sitting.under, 200, 'Could not stand after closing picker');
+      await lab.until(() => !G.player.sitting.under, 1200, 'Could not stand after closing picker');
       await goOut(lab);
     }
   },

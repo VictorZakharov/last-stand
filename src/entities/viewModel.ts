@@ -17,6 +17,8 @@ export {
 const body = new WeakMap<Model, Node[]>(), arms = new WeakMap<Model, Node[]>();
 const shown = new WeakSet<Model>();
 const bodyHidden = new WeakSet<Model>();
+/** what each model has put by, unseen with his body: on his back, it hung in the air without him */
+const gearHidden = new WeakMap<Model, Node[]>();
 const _neckWorld = new Vec3();
 /** The pose's own placement of the root, and ours over it: a frame with no new pose (paused) starts again
  *  from the pose's, or the neck would be measured where we put the hero last time */
@@ -72,6 +74,27 @@ export function hideBodyNearCamera(on: boolean): void { nearAnyView = on; }
 /** Whether first-person view-model layer routing is currently active for `m`. */
 export const isViewModelActive = (m: Model): boolean => shown.has(m) || bodyHidden.has(m);
 
+/** What `m` has put by as he sits (`sitMotion.ts` marks it), on his back or beside him. */
+export function putByOf(m: Model): Node[] {
+  const pieces: Node[] = [];
+  m.root.traverse((o) => { if (o.userData.hung) pieces.push(o); });
+  return pieces;
+}
+
+/** What `m` has put by to sit at a board hidden with his body, or shown again. */
+function hideGear(m: Model, hide: boolean): void {
+  const was = gearHidden.get(m);
+  if (hide === !!was) return;
+  const gear = was ?? putByOf(m);
+  for (const piece of gear) piece.traverse((o) => {
+    if (!(o as Mesh).isMesh) return;
+    o.layers.set(hide ? HIDDEN_LAYER : WORLD_LAYER);
+    o.userData.castsUnseen = hide;
+  });
+  if (hide) gearHidden.set(m, gear);
+  else gearHidden.delete(m);
+}
+
 /** Show `m` through the camera's eyes (`on`), or as a whole body; `gliding`: the camera is gliding into the eyes or
  *  out of them; `inPlace`: the arms left where his pose put them, the camera at his own eyes (a hero at a book: what
  *  his hands hold is in the world, and placed under the camera they left it behind). A weight from 0 to 1 eases
@@ -91,6 +114,7 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPla
     for (const o of bodyOf(m)) { o.layers.set(hideBody ? HIDDEN_LAYER : WORLD_LAYER); o.userData.castsUnseen = hideBody; }
     if (hideBody) bodyHidden.add(m); else bodyHidden.delete(m);
   }
+  hideGear(m, seatedArms === m && !on);
   if (on !== shown.has(m)) {
     for (const o of armsOf(m)) o.layers.set(ownCamera ? ARMS_LAYER : WORLD_LAYER);
     if (on) shown.add(m); else shown.delete(m);
