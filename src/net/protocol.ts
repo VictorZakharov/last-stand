@@ -32,6 +32,7 @@ const PARTS = [
   'fight-server-1: a run\'s fight on our server, a peer that is no player: its hello fs, the host\'s ctl fight (the run and the party), the start\'s fs (net/fightServer.ts)',
   'fight-takeover-1: the fight server gone mid-run, the host\'s game takes the fight on and every guest follows its reports, its foes keeping the server\'s ids (net/fightTakeover.ts)',
   'floor-1: a drop on the lobby floor carries its seconds left, GroundDrop left (game/groundItems.ts)',
+  'forge-1: the village forge\'s round shared, ctl forge (the leader\'s: how far it is, what befell it, how it stood as its lap began) and forge? (asked for it all, a game with Odo, a line he said) (game/forgeRound.ts)',
   'frenzy-1: the Frenzy stacks of a warrior, StateMsg fz (combat/frenzy.ts)',
   'friendly-fire-1: a hero\'s hits on a partner in a run, ctl ffh, and the room\'s share of them in the welcome, ff (game/friendlyFire.ts); foes\' fire on each other, the welcome\'s fff and the fight\'s ff (combat/foeFire.ts)',
   'friends-1: the welcome says the room as its host opened it, kind, name, max and fr (net/friends.ts)',

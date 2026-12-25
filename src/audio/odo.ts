@@ -21,11 +21,22 @@ const busyLines = {
   look: lineBag<OdoLine>('busysoon'),
   leave: lineBag<OdoLine>('busyleave'),
 };
+/** each of them, and how long it is (s): the others of a party are told which by its place here, and he slows at his work
+ *  as long on every game */
+export const BUSY_LINES: readonly { line: OdoLine; long: number }[] = [{ line: 'busysoon', long: 2.64 }, { line: 'busyblades', long: 3 }, { line: 'busyleave', long: 2.81 }];
 /** how his errand stands, as game/swordPickup.ts tells it: he's near enough to be heard and has a breath to spare, there
- *  are swords about yet, the donkey's at his door */
-export const errand = { speaks: false, swords: false, donkey: false };
+ *  are swords about yet, the donkey's at his door; and told what he says to the hero here (its place in `BUSY_LINES`) */
+export const errand = { speaks: false, swords: false, donkey: false, said: (_line: number): void => {} };
+const told = (line: OdoLine): OdoLine => { errand.said(BUSY_LINES.findIndex((busy) => busy.line === line)); return line; };
 /** what he calls after whoever leaves him at it, or null: nothing but of the donkey they'd walk into */
 export const busyGoodbye = (): OdoLine | null => (errand.speaks && errand.donkey ? busyLines.leave() : null);
+/** That goodbye said: the rest of the party's told. */
+export const saysGoodbye = (line: OdoLine): void => { told(line); };
+/** What he says to a partner's hero, heard here too where this hero's in the shop with them. */
+export function overhears(line: number): void {
+  const heard = BUSY_LINES[line];
+  if (heard && inside && errands() && !speaking()) says(heard.line);
+}
 
 let inside = false, idleIn = 0, quiet = 0;
 let browsing: 'gear' | 'browse' | 'largeFurniture' | null = null;
@@ -48,7 +59,7 @@ on('roomShown', room => {
   // (a greeting missed is not said later)
   if (!inside || offDuty('odo')) return;
   if (!errands()) remark('enter');
-  else if (errand.speaks) says(busyLines.enter[errand.swords ? 'swords' : 'any']());
+  else if (errand.speaks) says(told(busyLines.enter[errand.swords ? 'swords' : 'any']()));
 });
 
 // A rapid run through the arrows counts as looking at the item where the player stops.
@@ -71,7 +82,7 @@ export function shopStep(dt: number, atCounter: boolean, playing: boolean, depar
     dwell -= dt;
     if (dwell <= 0 && quiet <= 0) {
       if (!errands()) remark(browsing);
-      else if (errand.speaks) says(busyLines.look());
+      else if (errand.speaks) says(told(busyLines.look()));
       browsing = null;
     }
   } else if (errands()) idleIn = 20;

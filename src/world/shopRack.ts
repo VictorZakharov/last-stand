@@ -12,14 +12,14 @@ import { swordMesh } from './smithTools';
 const POSTS = 0.27, HOOK = { out: 0.15, r: 0.0065, under: 0.031 };
 const OAK = [0x8a6446, 0x7c583c, 0x956e4e], IRON = 0x4a4c52;
 /** how long a sword hangs before it's sold (s) */
-const SELLS = 80;
+export const SELLS = 80;
 
 export class ShopRack {
   /** in the village's frame, as the men are (shopWay.ts `ShopStage`) */
   readonly node = new Node();
-  hung = 0;
+  /** how each sword hung lies: its hilt to the door (1) or away from it */
+  readonly lies: (1 | -1)[] = [];
   private readonly swords: Mesh[];
-  private sold = 0;
 
   constructor(M: ForgeMats) {
     const { x, z, low, gap, slots } = SHOP_RACK, wood = new Batch(1, 5011), iron = new Batch(1, 5012), frame = new Node(), at = inShop(x, z);
@@ -53,18 +53,16 @@ export class ShopRack {
     s.quaternion.copy(rackTurn(k, to));
     s.visible = true;
     s.updateMatrixWorld(true);
-    this.hung = k + 1;
-    this.sold = 0;
+    this.lies.length = k;
+    this.lies.push(to);
   }
-  empty(): void { for (const s of this.swords) s.visible = false; this.hung = 0; }
-
-  /** Its time gone by, `seen` while a hero's in the shop, `busy` while Odo's at it. */
-  step(dt: number, seen: boolean, busy: boolean): void {
-    this.node.visible = seen;
-    if (seen || busy || !this.hung) return;
-    this.sold += dt;
-    if (this.sold < SELLS) return;
-    this.sold = 0;
-    this.swords[--this.hung].visible = false;
+  get hung(): number { return this.lies.length; }
+  /** It holding `lies`, whatever hung there before. */
+  fill(lies: readonly (1 | -1)[]): void {
+    this.lies.length = 0;
+    for (const s of this.swords) s.visible = false;
+    lies.forEach((to, k) => this.hang(k, to));
   }
+  /** The last of them sold. */
+  sell(): void { if (this.lies.pop()) this.swords[this.lies.length].visible = false; }
 }

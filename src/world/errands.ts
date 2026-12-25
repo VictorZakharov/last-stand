@@ -69,16 +69,29 @@ export class Errands {
   }
 
   /** A frame nobody sees: he's only where he is, and stood afresh the next one that's seen. */
-  unseen(): void { this.stand(); this.hidden = true; }
+  unseen(): void {
+    this.stand();
+    this.hidden = true;
+    this.shown.x = this.at.x;
+    this.shown.z = this.at.z;
+  }
   private hidden = false;
+  /** where he stood as he was last drawn */
+  private readonly shown = { x: 0, z: 0 };
 
-  /** His body brought to where his errand has it this frame, come from (`fromX`, `fromZ`). */
-  show(fromX: number, fromZ: number): void {
-    const { dt, posed, ground } = this;
+  /** His body brought to where his errand has it this frame, `dt` long, his errand gone on `gone` s of its own since the
+   *  last (0: it stands, and he goes on as he was). */
+  show(dt: number, gone: number): void {
+    const { posed, ground, shown, at } = this;
+    this.dt = dt;
     this.stand();
     if (this.hidden) { this.doer.placed(); this.hidden = false; }
-    this.velocity.x = dt > 0 ? (this.at.x - fromX) / dt : 0;
-    this.velocity.z = dt > 0 ? (this.at.z - fromZ) / dt : 0;
+    if (gone > 0) {
+      this.velocity.x = (at.x - shown.x) / gone;
+      this.velocity.z = (at.z - shown.z) / gone;
+      shown.x = at.x;
+      shown.z = at.z;
+    }
     posed.goal.x = this.velocity.x;
     posed.goal.z = this.velocity.z;
     posed.speed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -198,6 +211,12 @@ export class Errands {
   /** how fast he goes and turns on his feet now (m/s, rad/s) */
   private going = 0;
   private turning = 0;
+  /** Put where `at` says, stood still there. */
+  protected putAt(at: Mark): void {
+    Object.assign(this.at, at);
+    this.going = this.turning = 0;
+    this.keepsNew();
+  }
 
   /** A frame on his feet toward (`x`, `z`), no faster than `most`: only ever the way he faces, turned to it as he goes,
    *  the slower the more he has to turn (from Kenneth: "like they are being pulled from the side"). Moved along his way

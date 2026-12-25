@@ -98,11 +98,18 @@ export class DonkeyTeam {
     return out;
   }
 
-  /** A point of the cart's own frame, as it stands and rocks, in the village's. */
-  onCart(at: Vec3): Vec3 { return this.cart.body.localToWorld(at); }
+  /** A point of the cart's own frame in the village's, as it stands level behind the donkey: what men walk to by it, the
+   *  same on every game of a party whatever each has drawn of it (`rides`: as it's drawn, rocking over the stones). */
+  onCart(at: Vec3): Vec3 {
+    const { y, z } = CART.axle, foot = this.spot(0, 0).y, axle = this.spot(0, CART.axle.z).y, tip = Math.atan2(foot - axle, DRAWS), c = Math.cos(tip), s = Math.sin(tip);
+    const up = at.y - y, on = at.z - z, high = y + up * c + on * s, far = z - up * s + on * c, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    const from = this.spot(0, 0);
+    return at.set(from.x + at.x * cy + far * sy, axle + high, from.z - at.x * sy + far * cy);
+  }
+  rides(at: Vec3): Vec3 { return this.cart.body.localToWorld(at); }
 
-  /** A frame of its way; `seen` false, only it and the cart are stood where they are, no leg moved: nobody's there to see it. */
-  step(dt: number, seen = true): void {
+  /** `dt` s of its way: where it and the cart are, nothing drawn. */
+  tick(dt: number): void {
     const { way } = this, STEP = 0.12;
     if (this.backs > 0) {
       const wanted = this.blocked ? 0 : -Math.min(PACE.backs, Math.sqrt(2 * 0.4 * this.backs) + 0.02);
@@ -143,8 +150,9 @@ export class DonkeyTeam {
       this.speed = 0;
       this.bend = damp(this.bend, 0, 3, dt);
     }
-    this.stand(dt, seen);
   }
+  /** A frame of it drawn; `seen` false, only it and the cart are stood where they are, no leg moved: nobody's there to see it. */
+  draw(dt: number, seen = true): void { this.stand(dt, seen); }
 
   /** how much of its way is behind it (0 to 1; 1 with nowhere to go) */
   get share(): number { return this.way.length > 1 ? this.gone / ((this.way.length - 1) * 0.12) : 1; }

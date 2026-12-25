@@ -6,7 +6,8 @@
 // home as Odo hangs the swords in his rack.
 // Two men's errands told side by side (smithPacks.ts and smithTrip.ts, odoErrand.ts and odoRacks.ts), each waiting on the
 // other's word (`say`), and the crate moved by a hand of its own (crateCarry.ts), which both men's hands and feet follow.
-// All in the village's frame, in at Odo's door and on (shopWay.ts). Each game's own: nothing of it is sent to a partner.
+// All in the village's frame, in at Odo's door and on (shopWay.ts). It goes on by exact steps (`tick`) and is drawn a
+// frame at a time (`draw`), so every game of a party has the same of it (game/forgeRound.ts).
 import { type Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { FORGE } from '../data/forge';
 import { BACKS, HOME, type Place, STACK, TRESTLES, TO_SHOP, WAITS } from '../data/swordPickup';
@@ -33,8 +34,6 @@ const DUE: Record<string, number> = { come: 111, 'odo is here': 56, 'smith is he
 export interface PickupEvents {
   /** a word of `who`'s, shown over his head for `secs` */
   say(who: 'odo' | 'smith', line: string, secs: number): void;
-  /** the shop's way out for Odo: whether he may go yet (nobody left inside) */
-  mayLeave(): boolean;
   /** wood set on wood, a sword laid down or a hook dropped, the shop's door shut (`at` in the village's frame) */
   knock(at: Vec3, hard: number): void;
   clink(at: Vec3): void;
@@ -42,6 +41,14 @@ export interface PickupEvents {
 
 /** One of the two men, as the crate moves them: his errands, and his ground's place and turn. */
 export interface Man { life: Errands; ground: Place }
+
+/** All that's left to tell of it while it's idle: how many loads have gone, where the empty crate is that's in Odo's shop
+ *  yet (x, y, z, yaw), and what the donkey has left of its hay (how much, how long till it's due, x, z, yaw). */
+export interface PickupStands {
+  trips: number;
+  shop: [number, number, number, number] | null;
+  hay: [number, number, number, number, number] | null;
+}
 
 export class SwordPickup {
   /** the crate the smith packs next, or is packing; and the one in Odo's shop, till it's gone from it */
@@ -73,8 +80,9 @@ export class SwordPickup {
     this.home();
   }
 
-  /** Everything as it is between times: a crate on its trestles, the other on the stack, the donkey in its place. */
-  home(): void {
+  /** Everything as it is between times: a crate on its trestles, the other on the stack or left in Odo's shop, the donkey
+   *  in its place. */
+  home({ trips, shop, hay }: PickupStands = { trips: 0, shop: null, hay: null }): void {
     this.told.clear();
     this.loading = null;
     this.gate = this.hooks[0] = this.hooks[1] = this.door = 0;
@@ -85,8 +93,11 @@ export class SwordPickup {
     for (const box of this.boxes) box.fill(0);
     this.box.put('trestles', TRESTLES.x, TRESTLES.high, TRESTLES.z, TRESTLES.yaw);
     this.stacked(this.other());
+    if (shop) { this.shop = this.other(); this.shop.put('floor', ...shop); }
+    this.trips = trips;
     this.team.place(WAITS.x, WAITS.z, WAITS.yaw);
     this.hay?.clear();
+    if (hay) { const [left, due, x, z, yaw] = hay; this.hay?.set(x, z, yaw, due, left); }
     this.lay();
   }
   private other(): CrateBox { return this.boxes[0] === this.box ? this.boxes[1] : this.boxes[0]; }
@@ -99,15 +110,20 @@ export class SwordPickup {
     this.shop = this.box;
     this.box = this.other();
   }
-  /** The one in his shop done with, put back on the stack while nobody looks at either (`seen` them). */
-  private returns(): void {
-    const { shop } = this;
-    if (!shop || shop.full || this.stage.room || this.watched) return;
-    this.stacked(shop);
+  /** The one in his shop is empty: it can be put back on the stack, once nobody looks at either. */
+  get spent(): boolean { return !!this.shop && !this.shop.full; }
+  returns(): void {
+    if (!this.shop) return;
+    this.stacked(this.shop);
     this.shop = null;
   }
-  /** a hero near enough to see the forge's yard */
-  watched = false;
+  /** Nothing of it is under way: a crate stands ready on its trestles, the donkey in its place. */
+  get idle(): boolean { return this.waits && !this.told.size && !this.loading && this.box.on === 'trestles' && !this.box.full && !this.shop?.full; }
+  /** As it stands `idle`, to be stood so on another game (`home`). */
+  stands(): PickupStands {
+    const { shop, hay } = this, left = hay?.tempts ? hay.lies : null;
+    return { trips: this.trips, shop: shop && [shop.at.x, shop.at.y, shop.at.z, shop.yaw], hay: left && hay && [hay.left, hay.due, left.x, left.z, left.yaw] };
+  }
 
   // --- told and waited for --------------------------------------------------------------------------------------------
 
@@ -155,14 +171,18 @@ export class SwordPickup {
     return { x: p.x, z: p.z, yaw: this.team.yaw + yaw };
   }
 
-  /** A frame of it: the donkey on its way, then the crate; the men after it. */
-  step(dt: number, seen = true): void {
+  /** `dt` s of it, `time` s into the village's round: the donkey on its way, then the crate; the men after it. */
+  tick(dt: number, time: number): void {
     this.clock += dt;
-    this.minds(dt);
-    this.returns();
-    this.team.step(dt, seen);
-    this.hay?.step(dt, this.waits && !this.tended && this.team.mood.graze > 0.5, seen);
+    this.minds(time);
+    this.team.tick(dt);
+    this.hay?.tick(dt, this.waits && !this.tended && this.team.mood.graze > 0.5);
     if (this.loading?.next(this.held ? 0 : dt).done) this.loading = null;
+  }
+  /** A frame of it drawn. */
+  draw(dt: number, seen = true): void {
+    this.team.draw(dt, seen);
+    this.hay?.draw(seen);
     this.lay();
   }
 
@@ -246,22 +266,20 @@ export class SwordPickup {
   get backing(): boolean { return this.trip === 'backs'; }
 
   /** Its own doings: backed into its place as it comes home; and stood there, grazing, its head up now and then. */
-  private minds(dt: number): void {
+  private minds(time: number): void {
     const { team } = this;
     if (this.trip === 'home' && !team.going) { team.back(BACKS, WAITS); this.trip = 'backs'; }
     if (this.trip === 'backs' && !team.going) this.trip = null;
-    this.idles += dt;
     const { mood } = team;
     if (this.waits && !this.tended) {
       // (longer at hay than at grass, and hardly up from it once it's nearly time to go)
       const { hay } = this, down = hay?.tempts ? (hay.due < 25 ? 29 : 25) : 19;
-      mood.graze = this.idles % 31 < down ? 1 : 0;
+      mood.graze = time % 31 < down ? 1 : 0;
       mood.look = mood.graze ? null : this.guest;
     } else if (this.trip) mood.graze = 0;
   }
   /** its hay, once it's built */
   hay: DonkeyHay | null = null;
-  private idles = 0;
   /** somebody's at it: it stands with its head up */
   tended = false;
   /** a hero near enough for it to look at (the village's frame), or null */

@@ -26,6 +26,8 @@ export class Tool {
   readonly turn = new Quat();
   /** laid on something (the anvil, the bench, the stone): his hand comes to it, it never gives to his hand */
   still = false;
+  /** somebody has it in his hands, whether or not anybody's there to see it */
+  taken = false;
   private readonly offAt = new Vec3();
   private readonly offTurn = new Quat();
   private readonly level = new Quat();
