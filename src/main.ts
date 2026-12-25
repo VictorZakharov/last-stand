@@ -2116,7 +2116,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
     const compiled = programsCompiledInGame();
     const warming = isWarming();
     const loading = loadingFrame({
-      warming: false, readying: isReadying() || fightCovered(),
+      warming: false, readying: isReadying() || fightCovered() || tourOn(),
       compiled: compiled !== compiledBefore || rustSwitching(),
     });
     compiledBefore = compiled;

@@ -25,6 +25,7 @@ import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildTourRow, showTourRow, tourRowReady } from './hall';
 import { residentsReady, roomComing } from './rooms';
+import { levelForTour, tourRead, watchForTour } from '../core/quality';
 import { beginRoomWorkers, reserveCameraRoom, roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
@@ -313,13 +314,27 @@ const mark = (what: string): void => { performance.mark('tour: ' + what); };
 const tourRoomReady = (id: typeof tourRooms[number]): boolean =>
   roomReady(id) || (id !== 'home' && residentsReady(id));
 
+/** the longest the village's frames are read for the tour's level (ms) */
+const LEVEL_READ_MS = 1000;
+
 // Everything the flight shows is built before it leaves: held at a cut for a stop still loading, the tour stopped
 // half way (from a review). Its workers start with the lobby's warm-up, so the wait is what's left.
 const allReady = (): boolean => tourRooms.every(tourRoomReady) && needShare('partners') >= 1 && tourRowReady();
 
+/** The graphics level chosen from the village as it stands, before anything is built at it: Auto is held from
+ *  takeoff to landing (main.ts). A device that doesn't time its GPU keeps the level it has. */
+async function chooseLevel(): Promise<void> {
+  watchForTour();
+  const until = performance.now() + LEVEL_READ_MS;
+  while (!tourRead() && performance.now() < until) await new Promise(done => setTimeout(done, 100));
+  const chosen = levelForTour();
+  if (chosen) mark(chosen);
+}
+
 /** The living room and the heroes built side by side, then the residents' rooms a house at a time (all at once, their
  *  workers took five of the machine's cores). `progress` fills the bar of a tour that waits for all of it. */
 async function prepare(progress: Progress = () => {}): Promise<void> {
+    await chooseLevel();
     urgeHeroes(true);
     want('heroes');
     want('rooms');
@@ -383,7 +398,8 @@ export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed() || (options.manual && state.preparing)) return false;
   mark('asked');
   reserveCameraRoom('home');
-  if (allReady()) { begin(options); return true; }
+  // (a first visit's always reads its level first: Auto still has a new player at Low)
+  if (allReady() && !options.first) { begin(options); return true; }
   if (state.preparing) return true;
   state.preparing = true;
   const work = readyingWhile('Readying the tour', prepare).then(() => begin(options));
