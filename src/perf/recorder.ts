@@ -5,6 +5,7 @@
 // the lab can time them (`lab recorder`: their cost a frame).
 import { framesAhead } from './gpuAhead';
 import { G } from '../state';
+import { fightCovered } from '../game/fightCover';
 import { isReadying, isWarming } from '../game/warm';
 import { readyStepsSince } from '../game/readyingSteps';
 import { barStoodSaid } from '../ui/readyingDrawn';
@@ -117,7 +118,7 @@ addEventListener('resize', readWindow);
 document.addEventListener('fullscreenchange', readWindow);
 
 function scene(): Scene {
-  if (isReadying()) return 'readying';
+  if (isReadying() || fightCovered()) return 'readying';
   if (hallOpen()) return 'heroes';
   if (G.mode !== 'run') return 'lobby';
   return G.run?.phase === 'fighting' ? 'fight' : 'break';
@@ -149,7 +150,8 @@ function stateBits(now: number): number {
   const hidden = hiddenTime.sinceLastFrame();
   return (G.mode === 'run' ? STATE.run : 0) | (G.run?.phase === 'fighting' ? STATE.fighting : 0)
     | (G.paused ? STATE.paused : 0) | (isWarming() ? STATE.warming : 0) | (hidden ? STATE.hidden : 0)
-    | (G.menuOpen ? STATE.menu : 0) | (now < settleUntil || autoTrying() ? STATE.settling : 0) | (isReadying() ? STATE.readying : 0);
+    | (G.menuOpen ? STATE.menu : 0) | (now < settleUntil || autoTrying() ? STATE.settling : 0)
+    | (isReadying() || fightCovered() ? STATE.readying : 0);
 }
 
 /** The ring's frames in order, as the detector reads them. */
