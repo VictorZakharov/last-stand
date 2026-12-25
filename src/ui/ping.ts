@@ -85,7 +85,10 @@ function onMap(x: number, y: number): Aim | null {
 
 /** A ping's place: centred on its foe as it's drawn (`foeAt`), else at (x, z). */
 function aimAt(x: number, z: number, foe: Enemy | null): Aim {
-  return foe ? { ...foeAt(foe), foe } : { x, z, foe: null };
+  if (!foe) return { x, z, foe: null };
+  // (read one by one: a node's position has its x and z as accessors, which a spread leaves out)
+  const at = foeAt(foe);
+  return { x: at.x, z: at.z, foe };
 }
 
 /** What a ping now would point out: the minimap's spot under the pointer (the foe there), else the foe the aim is on,
