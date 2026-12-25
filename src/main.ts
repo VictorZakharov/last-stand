@@ -2028,7 +2028,8 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
     // compiled at a draw; Auto starts again a settle after them)
     const compiled = programsCompiledInGame();
     const loading = loadingFrame({
-      warming: isWarming(), readying: isReadying(),
+      // (and the village tour's: a level switched under its camera showed, from a review)
+      warming: isWarming(), readying: isReadying() || tourOn(),
       compiled: compiled !== compiledBefore || rustSwitching(),
     });
     compiledBefore = compiled;
