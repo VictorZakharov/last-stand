@@ -35,7 +35,7 @@ function bodyParts(): Part[] {
     egg('ribs', [0, 0.089, 0.036], [0.041, 0.046, 0.064], 0.03), egg('loin', [0, 0.101, -0.024], [0.05, 0.057, 0.066], 0.035),
     egg('pelvis', [0, 0.091, -0.082], [0.054, 0.066, 0.062], 0.035), egg('ribs', [0, 0.083, 0.077], [0.032, 0.038, 0.027], 0.02),
     limb('neck', [0, 0.098, 0.072], [0, 0.14, 0.106], 0.034, 0.0255, 0.02),
-    egg('tail0', [0, 0.099, -0.149], [0.0165, 0.0205, 0.0175], 0.008),
+    egg('tail0', [0, 0.099, -0.149], [0.021, 0.024, 0.021], 0.008),
   ];
   for (const [n, s] of [['L', 1], ['R', -1]] as const) {
     const at = (name: string): P3 => AT.get(name + n)!;
@@ -43,7 +43,7 @@ function bodyParts(): Part[] {
       egg(`shoulder${n}`, [s * 0.028, 0.078, 0.06], [0.0165, 0.03, 0.024], 0.016), limb(`shoulder${n}`, [s * 0.029, 0.07, 0.058], at('elbow'), 0.0165, 0.0115, 0.01),
       limb(`elbow${n}`, at('elbow'), at('paw'), 0.0112, 0.0082, 0.007), egg(`paw${n}`, [s * 0.024, 0.0088, 0.087], [0.0092, 0.0088, 0.0165], 0.005),
       // (its haunch: the great round of its thigh)
-      egg(`hip${n}`, [s * 0.044, 0.079, -0.048], [0.024, 0.047, 0.052], 0.016), limb(`stifle${n}`, at('stifle'), at('hock'), 0.0165, 0.0095, 0.01),
+      egg(`hip${n}`, [s * 0.044, 0.079, -0.048], [0.027, 0.052, 0.055], 0.016), limb(`stifle${n}`, at('stifle'), at('hock'), 0.0165, 0.0095, 0.01),
       limb(`hock${n}`, [s * 0.046, 0.0125, -0.08], [s * 0.047, 0.0098, 0.004], 0.0108, 0.0098, 0.006), egg(`hock${n}`, [s * 0.047, 0.009, 0.013], [0.0115, 0.009, 0.0155], 0.005),
     );
   }
@@ -57,7 +57,7 @@ function headParts(): Part[] {
     limb('head', [0, 0.163, 0.138], [0, 0.152, 0.163], 0.0195, 0.0118, 0.01), egg('head', [0, 0.1425, 0.146], [0.0165, 0.013, 0.02], 0.01),
   ];
   for (const s of [1, -1]) parts.push(
-    egg('head', [s * 0.0155, 0.1525, 0.134], [0.0135, 0.0165, 0.019], 0.01), egg('head', [s * 0.0062, 0.1465, 0.1645], [0.0082, 0.0078, 0.0085], 0.005),
+    egg('head', [s * 0.0155, 0.1525, 0.134], [0.015, 0.017, 0.02], 0.01), egg('head', [s * 0.0062, 0.1465, 0.1645], [0.0082, 0.0078, 0.0085], 0.005),
     egg('head', [s * 0.0185, 0.1755, 0.133], [0.0088, 0.0052, 0.0105], 0.007),
   );
   return parts;
@@ -98,11 +98,11 @@ const lies: Lies = (at, up, flow) => {
 /** Its ears, its eyes, its twitching nose, its split lip and its whiskers. */
 function features(): Piece[] {
   const pieces: Piece[] = [], add = (bone: string, geometry: Geometry): void => { pieces.push({ bone, geometry }); };
-  const back = new Color(0x83644a), edge = new Color(0x4a3626), inner = new Color(0xa88470), deep = new Color(0x7a564a);
+  const back = new Color(0x83644a), edge = new Color(0x4a3626), inner = new Color(0xc58f80), deep = new Color(0x7a564a);
   for (const [n, s] of [['L', 1], ['R', -1]] as const) {
     // (each long and hollow, broadest past its middle, dark at its tip; bent where its two bones meet)
     const spine = [[0.011, 0.1735, 0.116], [0.0145, 0.198, 0.108], [0.0195, 0.232, 0.096], [0.0235, 0.26, 0.0855], [0.0255, 0.2795, 0.08]].map(([x, y, z]) => v(s * x, y, z));
-    const wide = (t: number): number => 0.0148 * Math.min(1, 0.62 + t * 0.95) * Math.sqrt(Math.max(0, 1 - t ** 2.6)) + 0.0007;
+    const wide = (t: number): number => 0.0165 * Math.min(1, 0.62 + t * 0.95) * Math.sqrt(Math.max(0, 1 - t ** 2.6)) + 0.0007;
     for (const g of leaf(spine, wide, v(s * 0.55, 0.1, 1), 1.15, (_x, y, _z, into) => into.copy(back).lerp(edge, ramp(0.258, 0.274, y)), (_x, y, _z, into) => into.copy(inner).lerp(deep, ramp(0.225, 0.185, y)).lerp(edge, ramp(0.266, 0.278, y) * 0.7))) {
       // (cut where it bends, each length on its own bone)
       const p = g.attributes.position, low: number[] = [], high: number[] = [], { index } = g;
@@ -145,7 +145,7 @@ const SIZE = 1.3;
 /** a hop's length as it potters and as it bolts (m), how high it goes, and at what speeds (m/s) */
 const HOP = { short: 0.3, long: 1.15, low: 0.045, high: 0.16, slow: 0.6, fast: 4.4 };
 /** when in a hop (0 to 1) its hind feet leave the ground and come down again, and its fore feet */
-const HIND = [0.26, 0.84] as const, FORE = [0.05, 0.52] as const;
+const HIND = [0.26, 0.84] as const, FORE = [0.05, 0.68] as const;
 const smooth = (a: number, b: number, x: number): number => ramp(a, b, x);
 const TAU = Math.PI * 2;
 
@@ -160,6 +160,7 @@ export class Rabbit {
   private was = 0;
   /** how far through a hop it is (0 at rest), and how long this one is (m) */
   private hop = 0;
+  private effort = 0;
   private far = HOP.short;
 
   constructor(skin: Skin, material: Material) {
@@ -185,7 +186,10 @@ export class Rabbit {
     if (goes || this.hop > 0) {
       const wants = speed > 0.04 ? HOP.short + (HOP.long - HOP.short) * quick : 0.04;
       if (this.hop === 0) this.far = wants; else this.far += (wants - this.far) * Math.min(1, dt * 6);
-      const on = this.hop + dt * Math.max(speed / Math.max(0.2, this.far), 1.7);
+      // A sudden stop must not collapse the arc or strand a stretched leg in midair.
+      if (!this.hop) this.effort = quick;
+      const on = this.hop + dt * Math.min(4.2, Math.max(speed / Math.max(0.2, this.far), 1.7 + this.effort * 1.6));
+      if (on >= 1) this.effort = quick;
       this.hop = on >= 1 ? (goes ? on - 1 : 0) : on;
     }
     this.steps.resting = this.hop === 0;
@@ -193,7 +197,9 @@ export class Rabbit {
     const still = this.hop === 0 ? 1 : 0;
     const lie = now.lie * still, wash = (now.wash ?? 0) * (1 - lie), up = Math.max(now.sit, wash) * (1 - lie), stretch = (now.stretch ?? 0) * (1 - lie) * (1 - up), feed = now.feed * (1 - lie) * (1 - up);
     // --- its trunk: slow as it gathers itself and on through the air, up off its hind feet and down onto its fore ones
-    const lags = -wave * 0.115 * far, flies = Math.sin(clamp01((u - 0.2) / 0.56) * Math.PI), high = (HOP.low + (HOP.high - HOP.low) * quick) / SIZE * flies * much;
+    const lags = -wave * 0.085 * far, flight = clamp01((u - 0.23) / 0.45);
+    const gather = Math.sin(Math.PI * smooth(0, 0.23, u)) + Math.sin(Math.PI * smooth(0.68, 1, u));
+    const high = (HOP.low + (HOP.high - HOP.low) * this.effort) / SIZE * 4 * flight * (1 - flight) * much - 0.012 * gather * much;
     const open = smooth(0.08, 0.36, u) * (1 - smooth(0.46, 0.78, u)) * much, breath = Math.sin(t * 5.2) * 0.5;
     const pitch = -Math.sin(clamp01(u / 0.56) * Math.PI) * 0.3 * much + Math.sin(clamp01((u - 0.5) / 0.42) * Math.PI) * 0.27 * much;
     const pelvis = this.bone('pelvis'), py = 0.098 + high + open * 0.018 - lie * 0.018 - up * 0.012 - stretch * 0.01, pz = -0.078 + lags - up * 0.012 - stretch * 0.03;
@@ -216,7 +222,7 @@ export class Rabbit {
     const blink = Math.max(0, 1 - Math.abs(((t * 0.13) % 1) - 0.5) * 46);
     this.bone('lids').rotation.x = Math.min(1, Math.max(blink, wash * 0.7, lie * 0.55, stretch * 0.7)) * 1.35;
     // (its ears up and turning as it listens, laid along its back as it runs, half down as it feeds or rests)
-    const laid = Math.max(quick * (still ? 0 : 1) * 1.15, feed * 0.35, lie * 0.95, wash * 0.7, stretch * 0.8, still ? 0 : 0.32), flops = Math.sin(u * TAU - 1) * 0.16 * (1 - still);
+    const laid = Math.max(this.effort * 0.94 * Math.sin(Math.PI * u), feed * 0.35, lie * 0.95, wash * 0.7, stretch * 0.8, 0.26 * Math.sin(Math.PI * u)), flops = Math.sin(u * TAU - 1) * 0.15 * Math.sin(Math.PI * u);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const listens = Math.max(0, Math.sin(t * (s > 0 ? 0.71 : 0.53) + s)) ** 14, flick = Math.max(0, Math.sin(t * 0.37 + s * 2)) ** 60 * Math.sin(t * 40);
       this.bone(`ear${n}`).rotation.set(-laid - flops * 0.6 - 0.08, s * listens * 0.9, -s * (0.05 + laid * 0.1) + flick * 0.25);
@@ -229,7 +235,7 @@ export class Rabbit {
     const keep = (z: number, most: number): number => Math.max(-most, Math.min(most, z));
     const air = (from: number, to: number): number => Math.sin(clamp01((u - from) / (to - from)) * Math.PI);
     const hindZ = keep((hind - u) * far, 0.15 + open * 0.02), foreZ = keep((fore - u) * far, 0.1);
-    const hindY = high * 0.92 * smooth(HIND[0], HIND[0] + 0.08, u) * (1 - smooth(HIND[1] - 0.14, HIND[1], u)) + air(...HIND) * 0.02 * much, foreY = (high * smooth(FORE[0], 0.3, u) + 0.03 * much * air(...FORE)) * (1 - smooth(0.44, FORE[1], u));
+    const hindY = high * 0.92 * smooth(HIND[0], HIND[0] + 0.08, u) * (1 - smooth(HIND[1] - 0.14, HIND[1], u)) + air(...HIND) * 0.02 * much, foreY = (high * smooth(FORE[0], 0.3, u) + 0.03 * much * air(...FORE)) * (1 - smooth(0.58, FORE[1], u));
     // (its foot rolls up onto its toes as it pushes, trails sole up, and comes down flat)
     const rolls = smooth(0.06, HIND[0], u) * (1 - smooth(0.42, 0.74, u)) * 1.35 * much;
     const base = AT.get('pelvis')!, chest = this.along(py, pz, tips, loin), ribs = AT.get('ribs')!;

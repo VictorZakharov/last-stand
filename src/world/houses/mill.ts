@@ -242,6 +242,21 @@ export function* build(group: Node): Generator<void, Built, undefined> {
     }
     s.box(0.42, 0.05, 0.3, 0.35, 0.84, 0.02, grain, DARK);
     s.mesh(shapes.sphere(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.17, 0.07, 0.11), grain, MEAL).position.set(0.35, 0.88, 0.02);
+    // A copper scoop in the meal, with the handle leaning on the tray's lip.
+    const scoop = s.at(0.39, 0.935, 0.045, 0.67);
+    scoop.mesh(shapes.sphere(1, 14, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.064, 0.036, 0.082), grain, 0xb67541);
+    scoop.box(0.03, 0.028, 0.22, 0, -0.012, 0.16, grain, OAK).rotation.x = -0.16;
+    for (const x of [-0.55, -0.27, -0.05]) {
+      const r = x < -0.4 ? 0.13 : x < -0.1 ? 0.1 : 0.075;
+      for (const h of [0.2, 1.27]) s.mesh(shapes.torus(r, 0.007, 5, 18).rotateX(Math.PI / 2), grain, IRON).position.set(x, 0.84 + r * h, -0.05);
+    }
+    // Three nesting flour sieves on the lower shelf. The open rims catch the lantern light.
+    for (let i = 0; i < 3; i++) {
+      const r = 0.18 - i * 0.012, y = 0.31 + i * 0.063;
+      s.mesh(shapes.cylinder(r, r - 0.014, 0.08, 24, 1, true), grain, BOARDS[i]).position.set(-0.35, y, 0);
+      s.mesh(shapes.torus(r, 0.009, 5, 24).rotateX(Math.PI / 2), grain, PALE).position.set(-0.35, y + 0.04, 0);
+      s.mesh(shapes.cylinder(r - 0.014, r - 0.014, 0.006, 24), grain, 0x82715c).position.set(-0.35, y - 0.038, 0);
+    }
     sagging(s.at(0.3, 0.25, 0, 0.4), H, 0.4, 5);
   });
   // (a ladder up to the cap's beams, and the sack hoist's rope over its pulley)
@@ -256,6 +271,16 @@ export function* build(group: Node): Generator<void, Built, undefined> {
   hoist.mesh(shapes.cylinder(0.15, 0.15, 0.07, 18).rotateZ(Math.PI / 2), grain, DARK).position.y = 4.28;
   for (const s of [-1, 1]) hoist.mesh(shapes.cylinder(0.014, 0.014, s > 0 ? 2.2 : 3.3, 6), grain, 0xb79c6a).position.set(0, s > 0 ? 3.15 : 2.6, s * 0.145);
   sagging(hoist.at(0, 1.35, 0.145), H, 0.72, 9);
+  // A sheaf drying above the grain sacks, cinched midway with twine.
+  const sheaf = new Blocks(on('west', -0.45, 1.65)).at(0, 1.42, 0.16);
+  for (let i = -6; i <= 6; i++) {
+    const stalk = sheaf.at(0, 0, 0.025 * Math.cos(3 * i));
+    stalk.g.rotation.z = i * 0.062;
+    const h = 0.4 + 0.075 * Math.cos(i * 5);
+    stalk.box(0.012, h + 0.22, 0.012, 0, -0.22, 0, grain, 0xb68b41);
+    stalk.mesh(shapes.sphere(1, 7, 6).scale(0.022, 0.085, 0.024), grain, i % 2 ? 0xe8bb62 : 0xc99642).position.set(0, h, 0);
+  }
+  for (const y of [-0.025, 0, 0.025]) sheaf.mesh(shapes.torus(0.05, 0.012, 5, 14).rotateX(Math.PI / 2), grain, DARK).position.y = y;
   // (his tools on the wall)
   const rack = new Blocks(on('east', -0.55, 1.95)).at(0, 1.35, 0.05);
   rack.box(1.0, 0.09, 0.04, 0, 0.6, 0, M.oak);
