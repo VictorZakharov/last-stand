@@ -110,9 +110,12 @@ export class DonkeyHay {
     return node;
   }
 
-  /** The armful set down at (x, z), to be eaten in `due` s. */
-  set(x: number, z: number, yaw: number, due: number): void {
-    this.left = 1;
+  /** where the pile lies (the village's frame) */
+  get lies(): { x: number; z: number; yaw: number } { const { position: { x, z }, rotation } = this.pile; return { x, z, yaw: rotation.y }; }
+
+  /** The armful set down at (x, z), to be eaten in `due` s; or as much of one as is `left`. */
+  set(x: number, z: number, yaw: number, due: number, left = 1): void {
+    this.left = left;
     this.due = due;
     this.pile.position.set(x, groundHeight(x, z), z);
     this.pile.rotation.y = yaw;
@@ -123,13 +126,18 @@ export class DonkeyHay {
   /** whether there's some yet it would put its head down for */
   get tempts(): boolean { return this.left > EATS.leaves + 0.005; }
 
-  /** A frame of it: `eats` while its head is down to it, `seen` where anybody's by. */
-  step(dt: number, eats: boolean, seen: boolean): void {
+  /** `dt` s of it: `eats` while its head is down to it. */
+  tick(dt: number, eats: boolean): void {
     this.due = Math.max(0, this.due - dt);
-    this.wisp.visible = seen && eats && this.tempts;
-    if (!eats || !this.tempts) return;
+    this.eats = eats && this.tempts;
+    if (!this.eats) return;
     const rate = (this.left - EATS.leaves) / (Math.max(5, this.due - SPARE) * EATS.share);
     this.left = Math.max(EATS.leaves, this.left - clamp(rate, EATS.least, EATS.most) * dt);
+  }
+  private eats = false;
+  /** A frame of it drawn, `seen` where anybody's by. */
+  draw(seen: boolean): void {
+    this.wisp.visible = seen && this.eats;
     if (seen) this.lay();
   }
 

@@ -6,7 +6,7 @@ import { G } from '../state';
 import { recording as bertram } from './bertram/poses';
 import { recording as hollis } from './hollis';
 import { recording as odo } from './odo/poses';
-import { busyGoodbye } from './odo';
+import { busyGoodbye, saysGoodbye } from './odo';
 import { hush, lineBag, playVoice, prepareVoice, type Recording } from './speech';
 
 const farewells = () => ({
@@ -64,7 +64,10 @@ export function stepFarewell(playing: boolean): boolean {
   const holding = holdShare() > 0;
   if (!holding && Math.hypot(x - door.at[0], z - door.at[1]) > 0.95) return false;
   departing = true;
-  if (errand) playVoice('odo', 'farewell', { ...odo(errand), lasts: true });
+  if (errand) {
+    playVoice('odo', 'farewell', { ...odo(errand), lasts: true });
+    saysGoodbye(errand);
+  }
   else if (holding) {
     const id = voice.hold();
     const line = shorts?.[id] ?? voice.recording(id);

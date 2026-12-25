@@ -43,7 +43,7 @@ export function* strolls(man: Man & { life: SmithLife }, pickup: SwordPickup, nt
   let k = -1, stood = 0, ahead = at.ahead, aside = at.aside, t = 0;
   life.keepsNew();
   const eyes: Record<Seen, () => Vec3> = {
-    crate: () => pickup.box.point(0, 0.3, 0), donkey: () => team.donkey.bone('head').getWorldPosition(new Vec3()),
+    crate: () => pickup.box.point(0, 0.3, 0), donkey: () => team.spot(0, 1.5).clone().setY(1.35),
     odo: () => { const p = team.track(1.0, 0.62); return new Vec3(p.x, 1.6, p.z); }, fountain: () => new Vec3(0, 1.6, 0), houses: () => new Vec3(-9, 2.6, 21.9),
   };
   while (!done()) {

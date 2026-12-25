@@ -2,7 +2,8 @@
 // bellows, draws the bar from the fire, beats it into a blade over two heats, quenches it, fits its hilt at the bench,
 // grinds it, looks down its edge, hangs it in the rack, and feeds the fire for the next. Each errand is a stretch of a
 // generator, a frame a step; what he holds is sent where the work needs it (smithTools.ts), and his hands go to it
-// (entities/models/smith.ts). All of it in the forge's frame (data/forge.ts). Each game's own: nothing is sent to a partner.
+// (entities/models/smith.ts). All of it in the forge's frame (data/forge.ts). It goes on by exact steps (`tick`), so every
+// game of a party that steps it as often has it alike (net/sharedRound.ts), and is drawn a frame at a time (`draw`).
 import { Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, GRINDSTONE, HEARTH, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
 import { HAY } from '../data/swordPickup';
@@ -96,17 +97,24 @@ export class SmithLife extends Villager {
     this.work.next();
   }
 
-  /** Begun again at his bellows, `hung` swords in the rack. */
-  restart(hung: number): void {
+  /** Told as he begins on another sword: nothing in his hands, and nothing half done. */
+  begins: (() => void) | null = null;
+  /** how many he has begun on */
+  made = 0;
+
+  /** Begun on another sword as he did where `at` says, `made` of them behind him and `hung` in the rack. */
+  restart(hung: number, made = 0, at: Mark = MARKS.fire): void {
     const { blade, hilt, shovel } = this.things;
+    this.made = made;
     this.hung = hung;
+    for (const tool of this.tools) tool.taken = false;
     for (const tool of this.tools) tool.node.visible = tool === blade || tool === hilt || !(tool.node.name.startsWith('carried'));
     (shovel.node.userData.load as Node).visible = false;
     this.left = this.right = this.look = this.bring = this.after = null;
     this.nod = 0;
     this.wearsHilt = false;
     this.doing = 'bellows';
-    Object.assign(this.at, MARKS.bellows);
+    this.putAt(at);
     this.lay();
     this.work = this.round();
     this.work.next();
@@ -132,18 +140,22 @@ export class SmithLife extends Villager {
   /** The hilt laid out on the bench is the one that hangs where his next sword goes. */
   private nextHilt(): void { this.things.hilt.wears(Math.min(this.hung, SWORD_RACK.slots - 1)); }
 
-  /** The next frame of his round; `seen` false, only its time goes by: nobody's there to see him. */
-  step(dt: number, seen = true): void {
+  /** `dt` s of his round, nothing drawn. */
+  tick(dt: number): void {
     this.dt = dt;
-    const { things } = this, { blade } = things, fromX = this.at.x, fromZ = this.at.z;
-    if (dt > 0) this.work.next(dt);
+    const { things } = this, { blade } = things;
+    this.work.next(dt);
     if (blade.heat > 0 && this.doing !== 'bellows') blade.heat = Math.max(0, blade.heat - COOLS * dt);
     things.parts.wheel.rotation.x += this.spin * dt;
     this.spin *= Math.exp(-0.5 * dt);
+  }
+
+  /** A frame of it drawn, his round gone on `gone` s since the last; `seen` false, he's only stood where he is. */
+  draw(dt: number, gone: number, seen = true): void {
     if (!seen) { this.feels(dt, true); this.unseen(); this.after?.(); return; }
     this.feels(dt);
-    blade.look();
-    this.show(fromX, fromZ);
+    this.things.blade.look();
+    this.show(dt, gone);
     this.follow(dt);
     this.keepHilt();
   }
@@ -161,7 +173,8 @@ export class SmithLife extends Villager {
   // --- his round -----------------------------------------------------------------------------------------------------
 
   private* round(): Work {
-    for (let sword = 0; ; sword++) {
+    for (;; this.made++) {
+      this.begins?.();
       yield* this.workBellows(4);
       yield* this.drawOut();
       yield* this.hammerOut(0, 0.55, BLOW.side + 1);
@@ -177,7 +190,7 @@ export class SmithLife extends Villager {
       const lasts = HAY.lasts[this.hung];
       if (this.hung >= SWORD_RACK.slots && this.order) yield* this.order(this);
       else if (lasts && this.feed) yield* this.feed(this, lasts);
-      else if (sword % 2 === 0) yield* this.wipeBrow();
+      else if (this.made % 2 === 0) yield* this.wipeBrow();
       yield* this.shovelCoal();
       yield* this.nextBar();
     }

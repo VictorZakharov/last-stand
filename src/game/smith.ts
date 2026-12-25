@@ -1,9 +1,9 @@
 // The village's smith at his forge (built in world/places/forge.ts, his round world/smithLife.ts, himself
 // entities/models/smith.ts): built behind the lobby, set to work once he is, and what his work throws off and sounds
-// like. He's scenery: no shop, no quest, nothing of him sent to a partner. He works only while a hero's near enough to
-// make him out.
+// like. He's scenery: no shop, no quest. All the party has him at the same work at the same moment (forgeRound.ts). He's
+// drawn only while a hero's near enough to make him out.
 import { Node, Vec3 } from '../engine/api/index.ts';
-import { HEARTH, SWORD_RACK } from '../data/forge';
+import { FORGE, HEARTH, SWORD_RACK } from '../data/forge';
 import { inTheFog } from '../core/sight';
 import { forgeSounds } from '../core/sounds/forge';
 import { readyFace } from '../core/textures';
@@ -13,13 +13,15 @@ import { HeroAsOne } from '../entities/models/heroAsOne';
 import { SMITH_HEAD, smithSteps, type Smith } from '../entities/models/smith';
 import { builtInSlices } from '../entities/models/steps';
 import { burst, col, particles } from '../fx/particles';
+import { STEP } from '../net/sharedRound';
 import { G } from '../state';
 import type { Model, Obstacle } from '../types';
 import { clamp, rand } from '../util';
 import { type Forge, forge } from '../world/places/forge';
-import { type SmithEvents, SmithLife } from '../world/smithLife';
+import { MARKS, type SmithEvents, SmithLife } from '../world/smithLife';
 import { buildBlade, buildHammer, buildHilt, buildShovel, heatColour } from '../world/smithTools';
 import { buildLater, wantedSoon } from './behind';
+import { beginForge, forgeReady, forgeRound, forgeWorks, type ForgeStands, heroesAbout, InTheWay, nearestTo, stepForgeRound } from './forgeRound';
 import { queuePickup, type PickupRun } from './swordPickup';
 
 /** he's moved only where he can be made out (m from the hero), and heard this near (all of it, and nothing) */
@@ -30,7 +32,7 @@ function smithEvents({ root, fire }: Forge, near: () => number): SmithEvents {
   const world = new Vec3(), way = new Vec3(), out = col(0xffffff, 1);
   let steaming = 0, grinding = 0;
   const to = (at: Vec3): Vec3 => root.localToWorld(world.copy(at));
-  const seen = (at: Vec3): boolean => near() > 0 || !inTheFog(at.x, at.z);
+  const seen = (at: Vec3): boolean => !forgeRound.unseen && (near() > 0 || !inTheFog(at.x, at.z));
   return {
     blow(at, heat) {
       const p = to(at);
@@ -98,7 +100,7 @@ function smithEvents({ root, fire }: Forge, near: () => number): SmithEvents {
 }
 
 /** The smith at work now, once he's built (a harness's). */
-export const smithNow: { life: SmithLife | null } = { life: null };
+export const smithNow: { life: SmithLife | null; /** his round begun again with so many swords hung */ afresh: ((hung: number) => void) | null } = { life: null, afresh: null };
 
 /** Him set to work in `at`. */
 function employ(at: Forge, smith: Smith): void {
@@ -118,43 +120,75 @@ function employ(at: Forge, smith: Smith): void {
   // (drawn as a hero is: his pieces joined, fewer triangles the further off he is)
   new HeroAsOne(smith.root, { root: smith.root } as Model);
   let near = 0, waited = 0;
-  const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, () => near));
-  const hero = new Vec3(), guest = new Vec3();
+  const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, () => (forgeRound.unseen ? 0 : near)));
+  const guest = new Vec3();
   const body: Obstacle = { x: life.stands.x, z: life.stands.z, r: 0.34, h: 1.8, moves: true };
   obstacles.push(body);
-  let pickup: PickupRun | null = null, begun = false;
-  queuePickup(at, smith, life, ground, (built) => { pickup = built; });
+  let pickup: PickupRun | null = null, begun = false, laps = false;
+  const inWay = new InTheWay();
+  const inForge = (x: number, z: number, out: Vec3): Vec3 => {
+    const { x: ox, z: oz, facing } = FORGE, c = Math.cos(facing), s = Math.sin(facing);
+    return out.set((x - ox) * c - (z - oz) * s, 0, (x - ox) * s + (z - oz) * c);
+  };
+  const stands = (): ForgeStands => ({ at: [life.at.x, life.at.z, life.at.yaw], hung: life.hung, made: life.made, ...pickup?.stands() ?? { pickup: { trips: 0, shop: null, hay: null }, rack: [] } });
+  const clears = (): void => { life.blocked = null; inWay.was = []; pickup?.clears(); };
+  life.begins = () => { laps = true; };
+  forgeWorks({
+    tick(last, time) {
+      pickup?.tick(STEP, time, last);
+      life.tick(STEP);
+      // (a sword begun on with nothing of the last load under way: all there is to tell of it is told afresh)
+      if (!laps) return;
+      laps = false;
+      if (pickup && !pickup.idle) return;
+      clears();
+      forgeRound.laps(stands());
+    },
+    hears(what, how) {
+      if (what === 'smith blocked') { inWay.was = how; life.blocked = how.length ? inForge(how[0], how[1], new Vec3()) : null; } else pickup?.hears(what, how);
+    },
+    put({ at: [x, z, yaw], hung, made, pickup: left, rack }) {
+      life.restart(hung, made, { x, z, yaw });
+      laps = false;
+      clears();
+      pickup?.put(left, rack);
+    },
+  });
+  const afresh = (hung: number): void => beginForge({ ...stands(), at: [MARKS.fire.x, MARKS.fire.z, MARKS.fire.yaw], hung, made: 0, pickup: { trips: 0, shop: null, hay: null }, rack: [] });
+  afresh(life.hung);
+  smithNow.afresh = afresh;
+  queuePickup(at, smith, life, ground, (built) => { pickup = built; forgeReady(); });
   at.step = (time) => {
     if (!G.player || !(time > 0)) return;
     // (away at a run, the village stands still: whatever was under way is over by the time he's back)
-    if (G.mode !== 'menu') {
-      if (begun) { life.restart(life.hung % SWORD_RACK.slots); pickup?.reset(); begun = false; }
-      return;
+    if (G.mode !== 'menu') { begun = false; return; }
+    if (!begun) { if (started) afresh(life.hung % SWORD_RACK.slots); begun = started = true; }
+    const shown = !G.arena.room && !G.arena.hallShown, dt = Math.min(time, 0.05), heroes = heroesAbout();
+    // (a hero in his way, whoever's, is waited for, and then gone past: he never stands for ever, nor Odo for him)
+    const met = nearestTo(heroes, life.stands.x, life.stands.z, 1);
+    waited = met ? waited + dt : Math.max(0, waited - dt * 2);
+    if (forgeRound.leads) {
+      const by = inWay.tells(waited < WAITS_FOR ? met : null);
+      if (by) forgeRound.befalls('smith blocked', ...by);
     }
-    begun = true;
-    const shown = !G.arena.room && !G.arena.hallShown, dt = Math.min(time, 0.05);
-    pickup?.step(dt, shown);
+    pickup?.rules(dt, shown, heroes);
+    const { gone, unseen } = stepForgeRound(dt);
+    pickup?.draw(dt, gone, unseen);
     // (the hero as the village lies about them both, in Odo's shop too)
-    const { x, z } = life.stands, seen = (shown || !!pickup?.within) && (pickup?.sees(x, z) ?? true);
-    if (pickup) pickup.hero(hero); else hero.copy(G.player.pos);
-    const apart = Math.hypot(hero.x - x, hero.z - z);
+    const { x, z } = life.stands, seen = (shown || !!pickup?.within) && (pickup?.sees(x, z) ?? true), own = heroes.find((he) => he.here);
+    const apart = own ? Math.hypot(own.x - x, own.z - z) : Infinity;
     smith.root.visible = seen;
     // (his time goes by all the same: Odo's on his way to him)
-    if (apart > SEEN || !seen) near = 0;
-    else {
-      near = clamp((HEARD.none - apart) / (HEARD.none - HEARD.all), 0, 1) ** 2;
-      ground.worldToLocal(guest.copy(G.player.pos));
-      // (a hero in his way is waited for, and then gone past: he never stands for ever, nor Odo for him)
-      waited = apart < 1 ? waited + dt : Math.max(0, waited - dt * 2);
-      life.blocked = apart < 1 && waited < WAITS_FOR ? guest : null;
-      life.guest = apart < 4.5 ? guest.setY(1.55 + life.floor()) : null;
-    }
-    life.step(dt, near > 0 || (seen && apart <= SEEN));
-    const now = life.stands;
-    body.x = now.x;
-    body.z = shown && seen && waited < WAITS_FOR ? now.z : 99;
+    near = apart > SEEN || !seen ? 0 : clamp((HEARD.none - apart) / (HEARD.none - HEARD.all), 0, 1) ** 2;
+    const by = nearestTo(heroes, x, z, 4.5);
+    life.guest = by && inForge(by.x, by.z, guest).setY(1.55 + life.floor());
+    life.draw(dt, gone, !unseen && (near > 0 || (seen && apart <= SEEN)));
+    body.x = x;
+    body.z = shown && seen && waited < WAITS_FOR ? z : 99;
   };
 }
+/** the village has been up once */
+let started = false;
 
 /** A frame of the forge: its smith at his work, and the swords' fetching (each frame, in a house or out). */
 export function stepForge(dt: number): void { forge.built?.step?.(dt); }

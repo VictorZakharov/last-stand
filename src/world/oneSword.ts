@@ -49,7 +49,7 @@ export function* oneSword(life: Errands, tool: Tool, from: SwordPlace, at: Mark,
   yield* life.act(0.42, (s) => { lies(from, 0, true); life.settle(bends * (kneels ? 0.45 + 0.55 * smooth(s) : smooth(s)), -m * 0.08, sinks * smooth(s)); });
   hold(other, true);
   yield* life.act(kneels ? 0.75 : 0.48, () => { lies(from, 0, true); life.settle(bends, 0, sinks); });
-  tool.node.visible = true;
+  tool.node.visible = tool.taken = true;
   taken();
   // off it, straight, and then up before him
   yield* life.act(kneels ? 0.75 : 0.55, (s) => { lies(from, smooth(s), false); life.settle(bends * (1 - (kneels ? 0.6 : 0.3) * s), 0, sinks * (1 - 0.3 * s)); });
@@ -68,7 +68,7 @@ export function* oneSword(life: Errands, tool: Tool, from: SwordPlace, at: Mark,
   yield* life.act(0.7, (s) => { lies(to, 1 - smooth(s), s > 0.6); life.settle(low * (0.55 + 0.45 * smooth(s)), 0, down * (0.5 + 0.5 * smooth(s))); });
   lies(to, 0, true);
   put();
-  tool.node.visible = false;
+  tool.node.visible = tool.taken = false;
   hold(other, false);
   yield* life.act(0.16, () => { lies(to, 0, true); life.settle(low, 0, down); });
   hold(main, false);

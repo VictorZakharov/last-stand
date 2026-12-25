@@ -30,8 +30,9 @@ export class OdoErrand extends Villager {
   /** at his errand: he isn't at his counter; and his shop shut till he's back at it */
   out = false;
   shut = false;
-  /** he's saying something to the hero in his shop: turned to them as he goes on, and slower at what's his alone to do */
-  speaking = false;
+  /** how much longer he's saying something to a hero in his shop (s): turned to them as he goes on, and slower at what's
+   *  his alone to do */
+  saying = 0;
   /** nothing he does is waited for by the smith */
   alone = false;
   private work: Work | null = null;
@@ -48,39 +49,50 @@ export class OdoErrand extends Villager {
 
   /** In his shop, his errand over or never begun. */
   inside(): void {
-    Object.assign(this, { out: false, shut: false, alone: false, speaking: false, slows: 1, work: null, look: null, left: null, right: null, bring: null, after: null, nod: 0 });
-    Object.assign(this.at, byShop(0, -0.7));
-    this.doer.root.visible = this.sword.node.visible = false;
+    Object.assign(this, { out: false, shut: false, alone: false, saying: 0, slows: 1, work: null, look: null, left: null, right: null, bring: null, after: null, nod: 0 });
+    this.putAt(byShop(0, -0.7));
+    this.doer.root.visible = this.sword.node.visible = this.sword.taken = false;
     this.racks.glove(0, false);
     this.racks.glove(1, false);
   }
 
-  /** A frame of it: `shown` while anyone's where he might be seen, `sees` whether they'd see a man where he is. */
-  step(dt: number, shown = true, sees = (): boolean => true): void {
-    if (!this.work && this.pickup.heard('come') && this.pickup.tell.mayLeave()) {
-      this.out = this.shut = true;
-      this.work = this.round();
-      this.work.next();
-      this.feels(0, true);
-      this.doer.placed();
-    }
+  /** Whether he's called for and hasn't set out. */
+  get called(): boolean { return !this.work && this.pickup.heard('come'); }
+  /** Off he goes. */
+  setsOut(): void {
+    if (this.work) return;
+    this.out = this.shut = true;
+    this.work = this.round();
+    this.work.next();
+    this.feels(0, true);
+    this.doer.placed();
+  }
+
+  /** `dt` s of it, nothing drawn. */
+  tick(dt: number): void {
     if (!this.work) return;
     this.dt = dt;
+    this.saying = Math.max(0, this.saying - dt);
     // (from Kenneth: "make sure he kinda pauses or slows his task a bit for when he says that")
-    this.slows += ((this.speaking && this.alone ? SPOKEN : 1) - this.slows) * (1 - Math.exp(-5 * dt));
-    const { x, z } = this.at;
-    if (this.work.next(dt).done) { this.inside(); this.pickup.forget(); return; }
+    this.slows += ((this.saying > 0 && this.alone ? SPOKEN : 1) - this.slows) * (1 - Math.exp(-5 * dt));
+    if (this.work.next(dt).done) { this.inside(); this.pickup.forget(); }
+  }
+
+  /** A frame of it drawn, his errand gone on `gone` s since the last: `shown` while anyone's where he might be seen,
+   *  `sees` whether they'd see a man where he is. */
+  draw(dt: number, gone: number, shown = true, sees = (): boolean => true): void {
+    if (!this.work) return;
     const { root } = this.doer;
     root.visible = shown && sees();
-    this.sword.node.visible &&= shown && !!this.pickup.stage.room;
+    this.sword.node.visible = this.sword.taken && shown && !!this.pickup.stage.room;
     if (!root.visible) { this.feels(dt, true); this.unseen(); this.after?.(); return; }
     this.feels(dt);
-    this.show(x, z);
+    this.show(dt, gone);
     this.follow(dt);
   }
 
   override lookNow(): Vec3 | null {
-    if ((this.look && !this.speaking) || !this.guest) return super.lookNow();
+    if ((this.look && !this.saying) || !this.guest) return super.lookNow();
     return this.ground.localToWorld(this.gaze.copy(this.guest));
   }
   /** a hero near enough to be looked at (the village's frame), or null */

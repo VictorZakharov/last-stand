@@ -3,10 +3,11 @@
 // Odo's shop shut while he's out, a hero in it seen to the door first, and open again as he's back at it: whoever's in it
 // then sees the two of them come in with the crate, and Odo hang the swords in his rack (from Kenneth: "Once rack full.
 // Blacksmith placed them all in a crate ... Odo comes out, they help place the crate on, and it goes to Odos shop"; "you
-// should see them both placing it in if you enter home"). Nobody's partner is told: each game's own, as its smith is.
+// should see them both placing it in if you enter home"). It goes by the party's one round (game/forgeRound.ts): what a
+// hero does to it, whoever's he is, befalls it on every game at the same step (`rules`, `hears`).
 import { LitMaterial, type Node, Vec3 } from '../engine/api/index.ts';
-import { errand } from '../audio/odo';
-import { addressing, speaksFrom, speechPose } from '../audio/speech';
+import { BUSY_LINES, errand, overhears } from '../audio/odo';
+import { speaksFrom, speechPose } from '../audio/speech';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { readyFace } from '../core/textures';
@@ -31,14 +32,15 @@ import { LeadRope } from '../world/leadRope';
 import { OdoErrand } from '../world/odoErrand';
 import type { Forge } from '../world/places/forge';
 import { hangShopDoor, swingRoomDoor, swingShopDoor } from '../world/shopDoor';
-import { ShopRack } from '../world/shopRack';
+import { SELLS, ShopRack } from '../world/shopRack';
 import { byShop } from '../world/shopWay';
 import type { SmithLife } from '../world/smithLife';
 import { smithFeeds } from '../world/smithFeeds';
 import { smithPacks } from '../world/smithPacks';
 import { buildCarried, swordMesh } from '../world/smithTools';
-import { LOAD, SwordPickup } from '../world/swordPickup';
+import { LOAD, type PickupStands, SwordPickup } from '../world/swordPickup';
 import { buildLater, wantedSoon } from './behind';
+import { type About, forgeRound, InTheWay, nearestTo, odoFree, odoSaid, onOdoSays } from './forgeRound';
 import { leaveRoom, lockRoom, placeHero, roomHere } from './rooms';
 
 /** heard this near (m: all of it, and nothing) */
@@ -81,16 +83,26 @@ function* crewSteps(at: Forge): Generator<void, Crew, undefined> {
 /** The fetching at work now, once it's built (a harness's). */
 export const pickupNow: { pickup: SwordPickup | null; odo: OdoErrand | null; rack: ShopRack | null } = { pickup: null, odo: null, rack: null };
 
-/** its frame, and all of it put back as a run begins */
+/** What of it goes by the round (game/forgeRound.ts), and its frame. */
 export interface PickupRun {
-  step(dt: number, shown: boolean): void;
-  reset(): void;
+  /** a frame begun: what the `heroes` about do to it, said by the game that leads; `shown` while the village is */
+  rules(dt: number, shown: boolean, heroes: readonly About[]): void;
+  /** a step of the donkey, the crate and Odo; at the `last` of its frame they're drawn as they stand */
+  tick(dt: number, time: number, last: boolean): void;
+  /** `what` befell it (`rules`) */
+  hears(what: string, how: readonly number[]): void;
+  /** drawn, `gone` s of its own since the last frame; `unseen`, run through on the way to where the party is */
+  draw(dt: number, gone: number, unseen: boolean): void;
+  /** nobody in its way any more, till they're told of afresh (as a lap of the round begins) */
+  clears(): void;
+  /** nothing of it is under way; as it stands then, and put so */
+  readonly idle: boolean;
+  stands(): { pickup: PickupStands; rack: (1 | -1)[] };
+  put(pickup: PickupStands, rack: readonly (1 | -1)[]): void;
   /** the hero's in Odo's shop, the men drawn in it */
   readonly within: boolean;
   /** whether what stands at (x, z) of the village is seen from where the hero is */
   sees(x: number, z: number): boolean;
-  /** where the hero is of the village, his place in the shop as it lies there */
-  hero(out: Vec3): Vec3;
 }
 
 function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forge, smith: Smith, life: SmithLife, ground: Node): PickupRun {
@@ -108,7 +120,8 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   figure.root.name = 'odo out';
   new HeroAsOne(figure.root, { root: figure.root } as Model);
 
-  const hero = new Vec3(), v = new Vec3();
+  /** where this game's hero is of the village */
+  const hero = new Vec3(0, 0, 99), v = new Vec3();
   // --- what's said, over whose head it is ---
   const over = (body: { root: { visible: boolean }; joints: Smith['joints'] }) => {
     const p = new Vec3();
@@ -123,23 +136,22 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     waited[who] = met ? waited[who] + dt : Math.max(0, waited[who] - dt * 2);
     return met && waited[who] < PATIENCE;
   };
-  const mayLeave = (): boolean => {
-    if (roomHere() !== 'merchant') { told = 0; return !offDuty('odo'); }
-    if (odoTrading() || offDuty('odo')) return false;
-    if (!told) { words.within.say('I’m off to fetch my swords. Out you go, I’m locking up!', SEEN_OUT.after); told = 0.001; }
-    if (told < SEEN_OUT.after) return false;
+  /** This game's hero seen out of the shop as Odo's called for (each game sees to its own; he goes once nobody's left). */
+  const seesOut = (dt: number): void => {
+    if (roomHere() !== 'merchant' || !(odo.called || odo.shut) || offDuty('odo') || (odo.called && odoTrading())) { told = 0; return; }
+    if (!told && odo.called) words.within.say('I’m off to fetch my swords. Out you go, I’m locking up!', SEEN_OUT.after);
+    told += dt;
+    if (odo.called && told < SEEN_OUT.after) return;
     told = 0;
     leaveRoom();
     const out = byShop(SEEN_OUT.at.x, SEEN_OUT.at.z);
     placeHero({ x: out.x, z: out.z, facing: Math.atan2(byShop(0, 0.6).x - out.x, byShop(0, 0.6).z - out.z) });
-    return true;
   };
   // (heard as near as the hero is to it, and only where he'd see it too)
-  const near = (p: { x: number; z: number }): number => (!G.player || (G.arena.room && !pickup.stage.room) || !pickup.stage.sees(p.x, p.z) ? 0
+  const near = (p: { x: number; z: number }): number => (forgeRound.unseen || !G.player || (G.arena.room && !pickup.stage.room) || !pickup.stage.sees(p.x, p.z) ? 0
     : clamp((HEARD.none - Math.hypot(hero.x - p.x, hero.z - p.z)) / (HEARD.none - HEARD.all), 0, 1) ** 2);
   const pickup = new SwordPickup(team, rope, crates, scene, {
-    say(who, line, secs) { words[who].say(line, secs); if (who === 'odo') figure.speak(secs * 0.8); },
-    mayLeave,
+    say(who, line, secs) { if (forgeRound.unseen) return; words[who].say(line, secs); if (who === 'odo') figure.speak(secs * 0.8); },
     knock: (p, hard) => cartSounds.knock(near(p), hard),
     clink: (p) => cartSounds.clink(near(p)),
   });
@@ -194,7 +206,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     if (room) put(indoors[1], x, z, stage.sees(x, z) && waited.man < PATIENCE);
   };
   const planted = donkey.legs.map(() => true);
-  const hears = (): void => {
+  const hearsIt = (): void => {
     const by = near(team.heart(v));
     donkey.legs.forEach((leg, i) => {
       const down = leg.step < 0;
@@ -205,7 +217,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   };
   /** he's at his counter or he's out, never both */
   const door = byShop(0, 0);
-  let away = false;
+  let away = false, speaker = -1;
   speaksFrom('odo', () => (odo.out ? figure.joints.head : null));
   const counter = (): void => {
     const own = G.arena.rooms.merchant?.odo?.();
@@ -213,57 +225,99 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     if (odo.out !== away) {
       away = odo.out;
       if (!away) own?.openShop();
-      // (the last load's all sold)
-      if (away) rack.empty();
     }
     // (what he has a breath for as he works, and what of it is so: audio/odo.ts)
     const { shop } = pickup, talks = pickup.heard('odo is by') && !odo.alone;
     errand.speaks = odo.out && !odo.shut && !talks;
-    errand.swords = !(odo.alone && shop && !shop.full && !racking.node.visible);
+    errand.swords = !(odo.alone && shop && !shop.full && !racking.taken);
     errand.donkey = Math.hypot(team.x - door.x, team.z - door.z) < AT_DOOR;
-    odo.speaking = odo.out && !!stage.room && addressing('odo');
-    figure.voiced = odo.speaking ? speechPose('odo') : null;
+    figure.voiced = odo.out && stage.room ? speechPose('odo') : null;
     setErrand('odo', odo.out ? (odo.shut ? BUSY.out : BUSY.back) : null);
   };
+
+  // --- what befalls it, by the heroes' doing: said by the game that leads, heard by each at the same step ---
+  const now = { odo: new InTheWay(), donkey: 0, crate: 0 };
+  const frame = { dt: 0, shown: false };
+  const drawn = (): void => pickup.draw(frame.dt, frame.shown);
+  let selling = 0;
+  const hears: Record<string, (how: readonly number[]) => void> = {
+    'odo blocked': (how) => { odo.blocked = how.length ? new Vec3(how[0], 0, how[1]) : null; now.odo.was = how; },
+    'donkey blocked': ([on]) => { team.blocked = !!on; now.donkey = on; },
+    'crate held': ([on]) => { pickup.held = !!on; now.crate = on; },
+    // (the last load's all sold)
+    'odo off': () => { rack.fill([]); odo.setsOut(); },
+    'crate back': () => pickup.returns(),
+    sold: () => rack.sell(),
+    says: ([line, slot]) => { odo.saying = BUSY_LINES[line]?.long ?? 0; speaker = slot; },
+  };
+  const befalls = (what: string, ...how: number[]): void => forgeRound.befalls(what, ...how);
+  errand.said = (line) => { odoSaid(line); befalls('says', line, G.player.slot); };
+  onOdoSays((line, slot) => { overhears(line); befalls('says', line, slot); });
 
   moved();
   stands();
   return {
     get within() { return !!stage.room; },
     sees: (x, z) => stage.sees(x, z),
-    hero: (out) => (stage.room ? stage.node.worldToLocal(out.copy(G.player.pos)) : out.copy(G.player.pos)),
-    step(dt, shown) {
+    rules(dt, shown, heroes) {
       moved();
-      if (told) told += dt;
-      this.hero(hero);
-      const heroHere = shown || !!stage.room, seen = (p: { x: number; z: number }): boolean => heroHere && stage.sees(p.x, p.z);
-      const off = (p: { x: number; z: number }): number => Math.hypot(hero.x - p.x, hero.z - p.z);
+      Object.assign(frame, { dt, shown });
+      seesOut(dt);
+      const own = heroes.find((he) => he.here);
+      if (own) hero.set(own.x, 0, own.z);
       // (whoever stands before them is waited for; a hero come by is looked at)
-      team.blocked = waits('donkey', shown && off(team.spot(0, team.speed < 0 ? CART.tail - 0.6 : 1.55, v)) < WAY.donkey, dt);
-      odo.blocked = waits('man', heroHere && off(odo.at) < WAY.man, dt) ? hero : null;
-      odo.guest = heroHere && (odo.speaking || off(odo.at) < 3.2) ? new Vec3(hero.x, 1.55 + odo.floor(), hero.z) : null;
-      const { box } = pickup;
-      pickup.held = waits('crate', heroHere && box.on === 'hands' && Math.min(off(box.at) - CRATE.long / 4, off(odo.at)) < WAY.crate, dt);
-      pickup.guest = shown && off(team.spot(0, 0.8, v)) < 5 ? new Vec3(hero.x, 1.5, hero.z) : null;
-      pickup.watched = shown && off(STACK) < SEES_STACK;
-      pickup.step(dt, shown);
-      odo.step(dt, heroHere, () => seen(odo.at));
-      rack.step(dt, !!stage.room, odo.out);
+      const { box } = pickup, by = nearestTo(heroes, odo.at.x, odo.at.z, WAY.man), before = team.spot(0, team.speed < 0 ? CART.tail - 0.6 : 1.55, v);
+      const donkeyMet = waits('donkey', !!nearestTo(heroes, before.x, before.z, WAY.donkey), dt), odoMet = waits('man', !!by && odo.out, dt);
+      const crateMet = waits('crate', box.on === 'hands' && (!!nearestTo(heroes, box.at.x, box.at.z, WAY.crate + CRATE.long / 4) || !!nearestTo(heroes, odo.at.x, odo.at.z, WAY.crate)), dt);
+      const looks = odo.saying > 0 ? heroes.find((he) => he.slot === speaker) ?? null : nearestTo(heroes, odo.at.x, odo.at.z, 3.2);
+      odo.guest = looks && new Vec3(looks.x, 1.55 + odo.floor(), looks.z);
+      const head = team.spot(0, 0.8, v), near = nearestTo(heroes, head.x, head.z, 5);
+      pickup.guest = near && new Vec3(near.x, 1.5, near.z);
+      if (!forgeRound.leads) return;
+      const at = now.odo.tells(odoMet ? by : null);
+      if (at) befalls('odo blocked', ...at);
+      if (+donkeyMet !== now.donkey) befalls('donkey blocked', +donkeyMet);
+      if (+crateMet !== now.crate) befalls('crate held', +crateMet);
+      if (odo.called && odoFree(heroes)) befalls('odo off');
+      const inShop = heroes.some((he) => he.shop);
+      if (pickup.spent && !inShop && !odo.out && !nearestTo(heroes, STACK.x, STACK.z, SEES_STACK)) befalls('crate back');
+      selling = inShop || odo.out || !rack.hung ? 0 : selling + dt;
+      if (selling > SELLS) { selling = 0; befalls('sold'); }
+    },
+    tick(dt, time, last) {
+      pickup.tick(dt, time);
+      if (last) drawn();
+      odo.tick(dt);
+    },
+    hears(what, how) { hears[what]?.(how); },
+    draw(dt, gone, unseen) {
+      const { shown } = frame, here = !unseen && (shown || !!stage.room);
+      if (unseen) pickup.draw(dt, false); else if (!gone) drawn();
+      odo.draw(dt, gone, here, () => stage.sees(odo.at.x, odo.at.z));
+      rack.node.visible = !!stage.room;
       counter();
       if (shown) {
         rope.step(dt, donkey);
         swingShopDoor(pickup.door);
-        hears();
+        hearsIt();
       }
       if (stage.room) swingRoomDoor(stage.room, pickup.door);
       stands();
-      for (const w of Object.values(words)) w.step(dt);
+      for (const w of Object.values(words)) if (unseen) w.hush(); else w.step(dt);
     },
-    reset() {
-      stage.show(null);
+    clears() {
+      now.odo.was = [];
+      now.donkey = now.crate = 0;
+      odo.blocked = null;
+      team.blocked = pickup.held = false;
+    },
+    get idle() { return pickup.idle && !odo.out; },
+    stands: () => ({ pickup: pickup.stands(), rack: [...rack.lies] }),
+    put(left, lies) {
       odo.inside();
-      pickup.home();
-      rack.empty();
+      pickup.home(left);
+      rack.fill(lies);
+      this.clears();
       counter();
       swingShopDoor(0);
       for (const w of Object.values(words)) w.hush();

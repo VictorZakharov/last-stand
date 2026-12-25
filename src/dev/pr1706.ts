@@ -72,8 +72,7 @@ function to(doing: string, secs = 0): string {
 function rack(count: number): void {
   const life = smithNow.life;
   if (!life || !forge.built) return;
-  life.hung = count;
-  forge.built.parts.hang(count);
+  smithNow.afresh?.(count);
 }
 
 /** The fetching run on till `word` is told of it (world/swordPickup.ts `say`), and `secs` past it, all at once; 'home': till the donkey is. */

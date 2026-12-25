@@ -57,8 +57,9 @@ export class CrateBox {
   /** Its node stood where it is, or out of sight. */
   lay(seen: (x: number, z: number) => boolean): void {
     const { node } = this.crate;
-    this.point(0, 0, 0, node.position);
-    if (this.on === 'cart') this.team.cart.body.getWorldQuaternion(node.quaternion); else node.quaternion.copy(this.turned());
+    // (on the cart it rides as the cart's drawn, rocking with it)
+    if (this.on === 'cart') { this.team.rides(node.position.copy(this.at)); this.team.cart.body.getWorldQuaternion(node.quaternion); }
+    else { node.position.copy(this.at); node.quaternion.copy(this.turned()); }
     node.visible = this.on !== 'away' && seen(node.position.x, node.position.z);
     node.updateMatrixWorld(true);
   }
