@@ -1,6 +1,6 @@
 // Odo's Wares from outside, a shop at a glance and from above (from Kenneth: "also remake houses for Odo, and Hollis"):
 // lapped boards painted a deep teal between cream corners, a roof of split cedar shingles, honey where the others are
-// slate, clay or blue, broad shop windows under striped awnings, and a hoist over the hatch in the end that faces the
+// slate, clay or blue, broad shop windows under flax awnings, and a hoist over the hatch in the end that faces the
 // road, a crate on its rope over the cart. Its footprint, door and roof's slopes are the cottage's. What stands before
 // it is `merchantYard.ts`.
 import type { Mesh, Node } from '../engine/api/index.ts';
@@ -13,7 +13,7 @@ import { COTTAGE } from './villagePlan';
 const TEAL = 0x2c6a6c, TEAL_DARK = 0x1d4547, CREAM = 0xcfc09c, BOARD = 0x5e4027;
 const CEDAR = [0xb27e46, 0xa2703c, 0xbd8a52, 0x94663a, 0xc2945c, 0x8a6240];
 const TILING: Tiling = { wide: 0.27, course: 0.25, thick: 0.035, tones: CEDAR };
-const CLOTH = [0xa93a30, 0xe2d3b2];
+const CLOTH = [0xb29a73, 0xb7a07b, 0xae956e];
 /** the lapped boards: how much of one shows, its thickness and how far its foot stands out (rad) */
 const LAP = { shows: 0.205, high: 0.225, thick: 0.03, lean: 0.075 };
 /** how far a window stands out of the wall, its glass clear of the lapped boards (m) */
@@ -127,21 +127,19 @@ function crate(b: Blocks, H: HouseMats, wide: number, high: number): Mesh {
   return core;
 }
 
-/** A striped awning out from the wall, its middle at `b`'s: strips of cloth over a frame, each with its rounded flap. */
+/** Sewn flax panels over a timber frame, with one straight doubled hem. */
 function awning(b: Blocks, M: OutsideMats): void {
   const { wide, strips, top, foot, out } = AWNING, H = M.house, each = wide / strips, drop = top - foot;
   const long = Math.hypot(out, drop), lean = Math.atan2(drop, out);
   for (let k = 0; k < strips; k++) {
-    const x = (k - (strips - 1) / 2) * each, tone = CLOTH[k % 2];
+    const x = (k - (strips - 1) / 2) * each, tone = CLOTH[k % CLOTH.length];
     // (every strip casts: the shade under an awning is what it's for)
     const strip = b.box(each, 0.025, long, 0, 0, 0, H.dressed, tone);
     strip.position.set(x, (top + foot) / 2, out / 2);
     strip.rotation.x = lean;
-    b.trim(each, 0.12, 0.022, x, foot - 0.12, out - 0.005, H.dressed, tone);
-    const flap = b.mesh(shapes.cylinder(each / 2, each / 2, 0.022, 14).rotateX(Math.PI / 2), H.dressed, tone);
-    flap.position.set(x, foot - 0.12, out - 0.0052);
-    flap.castShadow = false;
+    b.trim(each, 0.115, 0.022, x, foot - 0.115, out - 0.005, H.dressed, tone);
   }
+  b.trim(wide, 0.022, 0.029, 0, foot - 0.12, out - 0.005, H.dressed, 0x806849);
   b.trim(wide + 0.04, 0.05, 0.05, 0, foot - 0.045, out - 0.05, H.dressed, BOARD);
   b.trim(wide + 0.04, 0.07, 0.06, 0, top - 0.03, 0.05, H.dressed, BOARD);
 }
