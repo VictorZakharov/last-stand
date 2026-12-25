@@ -21,9 +21,9 @@ const SITS_BY = 1000;
 const REACT = 10;
 /** the frames for the campfire's name to come over it once he's sat */
 const NAME_SHOWS = 40;
-/** the frames the stick is held forward, and the most for him to be up after it */
+/** the frames the stick is held forward, and those for him to be up after it (he stands, then takes his things up again) */
 const STEP = 20;
-const UP_BY = 120;
+const UP_BY = 330;
 
 /** What one sit and its keys did. */
 interface Sat {

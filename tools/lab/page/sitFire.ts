@@ -6,6 +6,7 @@
 import { boundsOf, Box3, Mat4, Mesh, Node, Vec3 } from './sceneApi.ts';
 import type { Seat } from '../../../src/world/seats';
 import type { Lab } from './lab';
+import { groundHeight } from '../../../src/world/ground';
 
 /** the flames' reach as a share of the fire's circle, which takes in its ring of stones */
 const FLAMES_OF_CIRCLE = 0.7;
@@ -21,6 +22,9 @@ const CANARY_BY = 0.2;
  *  lay on the stones, lit by the flames, "on screen it reads as the weapon put in or against the fire" */
 const RING_CLEAR = 0.15;
 
+/** the top of the Thornwood's campfire over the floor (m): its flames 1.5 m, 0.22 of that more at their tallest puff, on
+ *  a bed at 0.03 (`forest.ts`, `PUFF_SLOW` and `PUFF_QUICK` in `world/fire.ts`); a blade higher passes over it */
+const FLAMES_TOP = 1.86;
 /** how high over the floor the fire's ring of stones reaches, with room for the weapon's own width (m): a point of it
  *  lower than this over the ring touches the stones. From play, of a two-hander laid by a fire: "it should not touch
  *  rocks/fire" */
@@ -38,6 +42,7 @@ const _inverse = new Mat4();
 /** how far each weapon reaches behind its grip, along its grip's down (m, in the grip's space), read once */
 const behindOf = new WeakMap<Node, number>();
 const _tip = new Vec3();
+const _toGrip = new Mat4();
 const _point = new Vec3();
 
 /** Where the weapon whose far end is `tip` ends behind the fist that holds it, its handle's butt, into `out`. */
@@ -60,7 +65,10 @@ function reachBehind(grip: Node): number {
     const mesh = object as Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
     mesh.geometry.computeBoundingBox();
-    _box.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld).applyMatrix4(_inverse);
+    // (in one turn: boxed in the world and again in the grip, a slanted sword's handle read a metre long, in the flames
+    // from behind his shoulder)
+    _toGrip.multiplyMatrices(_inverse, mesh.matrixWorld);
+    _box.copy(mesh.geometry.boundingBox!).applyMatrix4(_toGrip);
     behind = Math.min(behind, _box.min.y);
   });
   return behind;
@@ -239,6 +247,7 @@ export class FireClear {
     let deepest = 0;
     for (let i = 0; i <= WEAPON_POINTS; i++) {
       _point.lerpVectors(_butt, _tip, i / WEAPON_POINTS);
+      if (_point.y - groundHeight(_point.x, _point.z) > FLAMES_TOP) continue;
       deepest = Math.max(deepest, insideCircle(_point, this.seat.ax, this.seat.az, this.flames()));
     }
     return deepest;

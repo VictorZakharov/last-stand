@@ -1,0 +1,7 @@
+{
+  "like": "log-oneShield",
+  "seat": { "kind": "bench", "top": 0.5, "depth": 0.4 },
+  "places": {
+    "axeLeans": { "grip": [-0.56, 0, 0.02], "points": [0, -1, 0.8] }
+  }
+}

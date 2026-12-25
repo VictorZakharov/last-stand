@@ -29,6 +29,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `syncFrames.mjs`, `frameWorker.mjs` | `SyncFrames`: the frame server on a thread of its own, each tape drawn unseen and the last frame read back synchronously (`Atomics.wait` on shared memory), as the page reads its canvas in the task that drew it |
 | `webWorkers.mjs`, `workerScope.mjs` | `webWorkerClass`: the page's `Worker` as a thread, each with a Vite module runner of its own asking the host's for modules over a port |
 | `aiFights.ts`, `aiFightsBuild.mjs`, `aiFightsShared.mjs`, `aiFightsWorker.mjs` | `lab aifights` (`commands/aifights.md`): the AI heroes' rounds on the Patch server's fight, built whole into a folder of the run's own and dealt out among worker threads, each job on a fresh load of it |
+| `sitMotions.mjs`, `sitMotionsShare.mjs` | `lab sitmotions`: every way of holding weapons sat with on every kind of seat and taken up again by the game's own code, dealt over a few processes |
+| `seatStage.mjs` | `stageSeat(load, kind)`: a seat of each kind alone on a flat floor, shaped as the game's (move one there and move it here) |
+| `unpainted.mjs` | `paintNothing(load)`: canvases that paint nothing, for a run that reads no picture (the canvas package fails now and then in Node) |
 | `CENSUS.md` | what of the lab moves to Bulwark, to Node with no drawing, or stays: each often-run check by where it reads |
 | `againstChrome.mjs` | `--chrome`'s side: the same command run in Chrome by the lab's command line, both runs weighed, their readings compared line by line |
 

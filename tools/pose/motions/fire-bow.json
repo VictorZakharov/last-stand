@@ -1,0 +1,33 @@
+{
+  "hero": "ranger",
+  "weapon": "Longbow",
+  "twoHanded": true,
+  "seat": { "kind": "ground" },
+  "seconds": 8.8,
+  "places": {
+    "tipped": { "grip": [0.44, 0.92, 0.42], "points": [0.12, 0.6, 0.75], "faces": [1, 0, 0], "kept": true, "through": true },
+    "beside": { "grip": [0.5, 0.45, 0.35], "points": [0.12, 0.15, 1], "faces": [1, 0.2, 0], "kept": true, "through": true },
+    "down": { "grip": [0.46, 0, 0.15], "points": [0.14, 0, 1], "faces": [1, 0, 0], "on": "ground" },
+    "byKneeL": { "grip": [0.12, 0.06, 0.04], "points": [0, 0.5, -0.85], "thigh": 0.9, "low": true },
+    "propR": { "grip": [-0.4, 0.17, -0.2], "points": [0.2, 0, -1], "faces": [0, 1, 0], "open": true },
+    "kneeR": { "grip": [-0.01, 0.025, 0.02], "points": [0, 0.35, -0.93], "faces": [0, 0.93, 0.35], "thigh": 1, "low": true },
+    "kneeL": { "grip": [0.01, 0.025, 0.02], "points": [0, 0.35, -0.93], "faces": [0, 0.93, 0.35], "thigh": 1, "low": true },
+    "thighL": { "grip": [0.02, 0.06, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.8 }
+  },
+  "sit": [[0.5, 0], [1.8, 1], [6.9, 1], [8.2, 0]],
+  "back": [[0.2, [0, 0, 0]], [0.95, [26, 0, 8]], [1.1, [24, 0, 10]], [1.7, [-4, 0, 14]], [1.9, [-4, 0, 14]], [2.5, [13, 3, -10]], [2.6, [13, 3, -10]], [3.4, [0, 0, 0]], [5.2, [0, 0, 0]],
+           [6, [13, 3, -10]], [6.2, [13, 3, -10]], [6.9, [-4, 0, 14]], [7, [-4, 0, 14]],
+           [7.65, [24, 0, 8]], [7.8, [24, 0, 8]], [8.6, [0, 0, 0]]],
+  "armL": [[0, "stood"], [0.15, "stood"], [0.6, "tipped"], [1.7, "beside"], [2.4, "down"], [2.55, "down"],
+           [3, "byKneeL"], [3.45, "kneeL"], [5.15, "kneeL"], [5.6, "byKneeL"], [6, "down"], [6.15, "down"],
+           [6.95, "beside"], [7.9, "tipped"], [8.5, "stood"], [8.8, "stood"]],
+  "armR": [[0, "stood"], [0.4, "stood"], [1.4, "propR"], [1.6, "propR"], [1.8, "propR"], [1.95, "propR"],
+           [2.75, "kneeR"], [2.85, "kneeR"], [3, "kneeR"], [3.15, "kneeR"],
+           [3.3, "kneeR"], [3.45, "kneeR"], [5.2, "kneeR"], [5.35, "kneeR"], [5.5, "kneeR"], [5.65, "kneeR"],
+           [5.8, "kneeR"], [5.95, "kneeR"], [6.1, "kneeR"], [6.75, "propR"], [6.9, "propR"], [7.1, "propR"], [7.3, "propR"],
+           [8.4, "stood"], [8.8, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [0.15, "tipped", 0.45], [0.6, "beside", 1.1], [1.7, "down", 0.7], [6.15, "beside", 0.8],
+               [6.95, "tipped", 0.95], [7.9, "hand", 0.6]]
+  }
+}

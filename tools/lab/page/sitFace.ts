@@ -7,6 +7,7 @@
 import { Vec3 } from './sceneApi.ts';
 import { bodyShape, capsuleDepth, type Solid } from '../../../src/entities/models/anatomy';
 import type { Lab } from './lab';
+import { putsBy } from './sitHung';
 
 /** how long the weapon's far end is, back from its tip (m): a maul's head, 24 cm */
 const HEAD_LONG = 0.24;
@@ -21,6 +22,9 @@ const FACE_HALF_WIDE = 0.1;
 const FACE_HALF_HIGH = 0.11;
 /** how long a weapon may pass before his face (frames): a moment, as a hand passes it */
 const BEFORE_MOMENT = 9;
+/** both while he puts it by (`putsBy`): it has to pass his head to his back, and he bends to its head to stand it
+ *  on the floor */
+const PUTTING = { clear: 0.06, moment: 18 };
 /** how much of the weapon back from its tip is followed before his face (m), and how often along it (m) */
 const BEFORE_LONG = 1.2;
 const BEFORE_STEP = 0.04;
@@ -130,12 +134,24 @@ export class FaceClear {
     tip.getWorldPosition(_tip);
     _way.set(0, -1, 0).transformDirection(grip.matrixWorld);
     _back.copy(_way).multiplyScalar(HEAD_LONG).add(_tip);
-    this.noteBefore(weaponBeforeFace(this.viewOf(lab, this.head), _tip, _way), frame);
+    this.noteBefore(weaponBeforeFace(this.viewOf(lab, this.head), _tip, _way), frame, this.putting(lab));
     const gap = gapTo(this.head, _back, _tip, HEAD_R);
+    if (this.putting(lab)) {
+      if (gap < PUTTING.clear) this.frames++;
+      if (gap - PUTTING.clear >= this.nearest - CLEAR_MOST) return;
+      this.nearest = gap - PUTTING.clear + CLEAR_MOST;
+      this.at = `${frame}, putting it by, ${(gap * 100).toFixed(1)} cm`;
+      return;
+    }
     if (byFace(gap)) this.frames++;
     if (gap >= this.nearest) return;
     this.nearest = gap;
     this.at = frame;
+  }
+
+  /** Whether he's putting it by or taking it up again. */
+  private putting(lab: Lab): boolean {
+    return putsBy(lab);
   }
 
   /** His face as a camera ahead of him sees it this frame. */
@@ -150,13 +166,14 @@ export class FaceClear {
   }
 
   /** Counts a frame before his face, and the longest run of them. */
-  private noteBefore(before: boolean, frame: string): void {
+  private noteBefore(before: boolean, frame: string, putting: boolean): void {
     if (!before) {
       this.beforeRun = 0;
       return;
     }
     this.beforeFrames++;
-    this.beforeRun++;
+    // (a frame of putting it by counts for less, its moment being longer)
+    this.beforeRun += putting ? BEFORE_MOMENT / PUTTING.moment : 1;
     if (this.beforeRun <= this.beforeLongest) return;
     this.beforeLongest = this.beforeRun;
     this.beforeAt = frame;
@@ -166,7 +183,7 @@ export class FaceClear {
   describeBefore(name: string): string {
     if (this.beforeLongest <= BEFORE_MOMENT) return '';
     return `sit: by the ${name}, his weapon before his face from ahead of him on ${this.beforeFrames} frames, `
-      + `${this.beforeLongest} in a row (to ${this.beforeAt})`;
+      + `${this.beforeLongest.toFixed(0)} in a row (to ${this.beforeAt})`;
   }
 
   /** Whether the before-his-face canary was caught (true until a head is read). */

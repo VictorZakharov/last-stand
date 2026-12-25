@@ -9,7 +9,9 @@
 const TAKEN = 0;
 const FREE = 1;
 /** frames for the guest to walk to the log and sit (`SIT.after`'s 6 s idle, the walk, the way down and his hands) */
-const SIT_FRAMES = 900;
+const SIT_FRAMES = 1800;
+/** how often he's looked at meanwhile (frames) */
+const LOOK_FRAMES = 60;
 /** frames for his sit to be heard on the host's game, and for him up again to be heard */
 const HEARD_FRAMES = 90;
 const UP_FRAMES = 240;
@@ -26,8 +28,11 @@ export async function partnerOnSeat(pair, callPage, lines, { canary = false, pic
   await callPage(host, 'coopStandBySeat', { index: TAKEN });
   await callPage(guest, 'coopStandBySeat', { index: TAKEN });
   await callPage(guest, 'coopSitOn', { index: TAKEN });
-  await pair.run(SIT_FRAMES);
-  const sat = await callPage(guest, 'coopSeatsSeen');
+  let sat = { sat: false };
+  for (let frames = 0; frames < SIT_FRAMES && !sat.sat; frames += LOOK_FRAMES) {
+    await pair.run(LOOK_FRAMES);
+    sat = await callPage(guest, 'coopSeatsSeen');
+  }
   if (!sat.sat) return [...problems, 'seats: the guest never sat on the log'];
   await pair.run(HEARD_FRAMES);
   const seen = await callPage(host, 'coopSeatsSeen');

@@ -26,6 +26,7 @@ import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
 import { bare, buildHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
 import { LegIK } from './ik';
+import { LegsEase } from './legsEase';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
 import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
@@ -55,7 +56,7 @@ const QUIVER_TIP = 0.4;
  *  hip (`floor`: out, ahead, over it, rig units; 0.4 out and 0.1 ahead, the limb ahead ended on his boot's toe), then
  *  let go of once he's sat, over `hands` s (`Model.sitHands`): his fingers open (to `tip[0]` of that), it tips
  *  over flat (to `tip[1]`) and his hand goes to his knee over an arc `arc` up; the reverse as he gets up (`layBow`). */
-const BOW_SIT = tunable('rangerBowSit', { lap: [0.95, 0.07], floor: [0.5, 0.05, 0.1], lay: [0.12, 1], tip: [0.12, 0.43], arc: 0.09, hands: 1.6, elbow: [0.3, -0.2, -1] });
+const BOW_SIT = tunable('rangerBowSit', { lap: [0.95, 0.07], floor: [0.5, 0.05, 0.1], lay: [0.12, 1], tip: [0.12, 0.6], arc: 0.09, hands: 1.8, elbow: [0.3, -0.2, -1] });
 
 /** the broadhead's middle, back from the arrow's point (m) */
 const HEAD_MIDDLE = 0.035;
@@ -698,7 +699,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const tooling = kit.std({ map: needlework('quiver'), roughness: 0.82 });
   const quiver = joint(j.chest, -0.13, 0.04, -0.19); quiver.rotation.z = 0.35; quiver.name = 'quiver';
   // (worn on its strap: it swings there as he sits, no hand moves it; tools/lab `sit` judges it by its jumps alone)
-  quiver.userData.worn = true;
+  quiver.userData.wornOnStrap = true;
   S.add(lathe([[0.02, -0.52], [0.05, -0.5], [0.052, 0.14], [0.057, 0.16]], 18), tooling, quiver);
   for (const y of [0.155, 0.101, -0.101, -0.445]) S.add(belt(0.057, 0.057, y, 0.006, 0.002, 0, 16), brass, quiver);
   S.add(lathe([[0.045, -0.525], [0.055, -0.51], [0.056, -0.45]], 18), strapLeather, quiver);
@@ -778,6 +779,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   for (const tip of [bow.tipL, bow.tipU]) bowBodies.add([bow.group, bow.nock], [bow.group, tip], 0.006 + HAND_GAP);
   bowBodies.add([bow.group, bow.lowerLimb[0]], [bow.group, bow.lowerLimb[1]], 0.02 + HAND_GAP, 0.016 + HAND_GAP);
   bowBodies.add([bow.group, bow.lowerLimb[1]], [bow.group, bow.lowerLimb[2]], 0.016 + HAND_GAP, 0.01 + HAND_GAP);
+  const palmBodies = handBodies.list.slice(0, 2);
   const outside = [...handBodies.list, ...bowBodies.list];
   yield;
   // (and the arrow on the string, pointing down past the hem in the carry: draped behind the string alone, the cloth lay over
@@ -832,7 +834,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // (the bow's upper limb's tip, as it bends: the weapon's own, for what follows the weapon and not the shot)
   const limbTip = joint(bow.group);
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
-  const legs = new LegIK(j), root = j.root;
+  const legs = new LegIK(j), sitLegs = new LegsEase(j), root = j.root;
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
   // rise over the supporting foot with a soft knee. Keep both soles planted
   // where the gait put them, including their yaw and pitch.
@@ -1002,21 +1004,34 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   /** The left hand `w` of the way from where the arm has it now to where it rests on his knee (`_restL`'s arm), on an
    *  arc `BOW_SIT.arc` up (rig units), the arm solved to it within the body's ranges and out of his legs. */
   const _fromAt = new Vec3(), _fromQ = new Quat(), _kneeAt = new Vec3(), _kneeQ = new Quat();
-  const towardKnee = (w: number, elbowTo: Vec3, drop: number) => {
+  const _elbowFrom = new Vec3(), _elbowRests = new Vec3(), _armMid = new Vec3();
+  /** The way his left elbow stands out from the line between his shoulder and his wrist now (world, into `out`). */
+  const elbowOut = (out: Vec3) => {
+    j.shoulderL.getWorldPosition(_armMid);
+    const along = j.handL.getWorldPosition(out).sub(_armMid).normalize().clone();
+    j.elbowL.getWorldPosition(out).sub(_armMid);
+    return out.addScaledVector(along, -out.dot(along)).normalize();
+  };
+  const towardKnee = (w: number, drop: number) => {
     const arm = [j.shoulderL, j.elbowL, j.handL];
     root.updateMatrixWorld(true);
     j.handL.getWorldPosition(_fromAt);
+    const elbowFrom = elbowOut(_elbowFrom);
     _fromAt.y -= drop;
     j.handL.getWorldQuaternion(_fromQ);
     _keyL.forEach((q, i) => q.copy(arm[i].quaternion));
     arm.forEach((joint, i) => joint.quaternion.copy(_restL[i]));
     root.updateMatrixWorld(true);
     j.handL.getWorldPosition(_kneeAt);
+    const elbowRests = elbowOut(_elbowRests);
     j.handL.getWorldQuaternion(_kneeQ);
     arm.forEach((joint, i) => joint.quaternion.copy(_keyL[i]));
     root.updateMatrixWorld(true);
     const at = _fromAt.lerp(_kneeAt, w).addScaledVector(UP, BOW_SIT.arc * sc() * Math.sin(Math.PI * w));
-    solveArm(j, true, { wrist: at, hand: _fromQ.slerp(_kneeQ, w), pole: elbowTo, keep: 20, body, free: fp });
+    // (the elbow from where it is with his hand on the bow to where it is at rest: sent to the standing hold's way as he
+    // let go, it went 35 cm in a frame)
+    const pole = elbowFrom.lerp(elbowRests, w).normalize();
+    solveArm(j, true, { wrist: at, hand: _fromQ.slerp(_kneeQ, w), pole, keep: 20, body, free: fp });
     // (and as it rests there, the arm as it rests)
     if (w >= 1) arm.forEach((joint, i) => joint.quaternion.copy(_restL[i]));
   };
@@ -1092,7 +1107,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const rest = smooth(ramp(free, tips, 1));
     // Reach the grip where it lies before rolling the bow upright. Leaving the wrist
     // at the upright height made the bow rise into an open hand on pickup.
-    if (rest > 0 || fall > 0) towardKnee(rest, elbowTo, drop);
+    if (rest > 0 || fall > 0) towardKnee(rest, drop);
     if (rest > 0) {
       poseHand(handL, 0.35, 0.1);
       handL.vis.quaternion.copy(_visWas).slerp(_q.identity(), rest);
@@ -1291,6 +1306,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       if (aim > 0.4) { legs.stance(0, 0.07, 0.2, -1.1); legs.stance(1, -0.07, -0.22, -1.39); }
       else { legs.stance(0, 0.13, 0.06, 0.2); legs.stance(1, -0.13, -0.04, -0.24); }
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
+      if (!fp) sitLegs.apply(dt, legW * (1 - leapOwn), !!st.sit, st.dead < 0 && st.move < 0.05);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
       groundFeet(j, 0.07);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
@@ -1448,6 +1464,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       // the hand went to his knee in 5)
       const [from, set] = BOW_SIT.lay;
       layBow(shown, smooth(ramp(sitW, from, set)), st.sit!.after, elbowTo);
+    } else if (!fp && st.sit && onFloor(st.sit) && st.sit.w > 0) {
+      // (bare-handed too: unfitted, his shoulder went 14 degrees past its range on the way to his knee)
+      root.updateMatrixWorld(true);
+      fitArm(j, true, undefined, body);
     }
     // the arrows on the string (a fan side by side in the flat bow's window), and where the shot leaves (the nocked arrow's middle)
     const n = arrows;
@@ -1608,11 +1628,18 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // pushes the arm off the hourglass, or the elbow jumps when the bow returns.
     if (!fp && hasBow) stringOffThigh(1 - satBy(st.sit));
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 1, drinkOut);
-    if (st.over) { st.over(); root.updateMatrixWorld(true); }
+    if (st.puts) {
+      st.puts.body(drinking ? 'R' : undefined);
+      st.puts.things();
+      legBodies.place(hem);
+    }
+    if (st.over) { st.over(); st.puts?.stays(); root.updateMatrixWorld(true); }
     // The skirt follows the hands as drawn, and only what they still hold.
     const carrying = hasBow && bow.group.visible;
     if (!fp) { handBodies.place(hem); bowBodies.place(hem); arrowBodies.place(hem); }
-    const outer = fp ? [] : !carrying ? handBodies.list : bow.arrows[0].visible ? outsideNocked : outside;
+    // (sat with nothing in them, his hands alone: a forearm carried over his lap as he glanced round pushed the coat 14 cm
+    // aside and let it slide back)
+    const outer = fp ? [] : !carrying ? (st.sit && satBy(st.sit) > 0.5 ? palmBodies : handBodies.list) : bow.arrows[0].visible ? outsideNocked : outside;
     // (through the eyes the body isn't drawn, nor its shadow, a layer the camera and the lights don't see: the coat swings
     // undraped, a tenth of the cost)
     const tuck = st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0;
@@ -1632,6 +1659,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
     carried: [bow.group, held, quiver],
+    stows: () => (hasBow ? [{ node: bow.group, left: true, kind: 'bow' as const, long: true }] : []),
     // (the coat, its hem and the hat's felt: his green)
     dye: new Dye('green').cloth(coat, coatHem, felt, forest).cloth(jacket, tails),
     ...heads,
@@ -1677,7 +1705,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       }
       worn.set(gear, rank, tier('hands'));
       bare(handL, !gear.hands); bare(handR, !gear.hands);
-      glows.set(gear);
+      glows.set(gear.putBy ?? gear);
     },
     dispose() { kit.dispose(); disposeGeometries(root, arrowGeometry()); },
   };

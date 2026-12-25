@@ -15,6 +15,7 @@ import { buildHumanoid, joint, part, resetPose, walkCycle, idle, heroFall, pulse
 import { Sculpt, stripRig, limb, lathe } from './shapes';
 import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist';
 import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
+import type { SkirtBody } from './armor';
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, type HeadSpec } from './head';
 import { EYE } from './face';
 import { mageHand, prepareHandMaps, wristRelief, wristSkin } from './mageHand';
@@ -22,9 +23,10 @@ import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsul
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
+import { LegsEase } from './legsEase';
 import { buildBoot } from './boot';
 import { fitArm } from './armIK';
-import { SKIRT_TUCK, floorUnder, footOutOfFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands } from './sit';
+import { WRIST_INSIDE, SKIRT_TUCK, floorUnder, footOutOfFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands } from './sit';
 import { bodyShape, clampAnkle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { onTunic, tunicFront, tunicCutSteps, armholeEdge, neckHem, necklineBack, outOfTunic, tunicNormal, SetInShoulders, ARMHOLE, WAIST, type ArmBlend } from './tunic';
@@ -49,6 +51,8 @@ import { newCanvas } from '../../core/canvasMaker';
 import { groundHeight } from '../../world/ground';
 
 const WHITE = new Color(0xffffff);
+/** nothing for the robe to lie under */
+const NO_BODIES: SkirtBody[] = [];
 
 const _hp = new Vec3(), _hd = new Vec3(), _fw = new Vec3(), _vr = new Quat();
 /** a joint's length (its local y) */
@@ -807,7 +811,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const tunicSkirt = new Mesh(short.geo, charcoal);
   tunicSkirt.position.y = 0.03; tunicSkirt.castShadow = tunicSkirt.receiveShadow = true;
   j.hips.add(tunicSkirt);
-  const legs = new LegIK(j);
+  const legs = new LegIK(j), sitLegs = new LegsEase(j);
   let facing = 0, wheel = 0;
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
@@ -840,6 +844,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   yield;
   // (and the free forearm's lower half, as wide as its bracer's cuff or its sleeve's at the wrist: it hangs by the hip)
   const fore = handBodies.add([j.elbowL, new Vec3(0, -0.5 * j.P.foreL, 0)], [j.handL, O()], 0), cuffR = () => (gloved ? 0.074 : 0.05);
+  const palmBodies = handBodies.list.filter((body) => body !== fore);
   yield;
   // (the legs placed first: the free arm is kept off the thigh before the hands are)
   const placeBodies = () => {
@@ -1740,14 +1745,14 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     const legW = sitPose(j, st.sit, t);
     const floorW = st.sit && onFloor(st.sit) ? st.sit.w : 0;
     layBook(floorW * floorW * (3 - 2 * floorW));
-    // (the free hand on his thigh, the staff stood on the floor in the other; on the floor both on his knees, the staff
-    // laid down)
+    // (both hands on his thighs, or the free one with the staff stood on the floor in the other; on the floor both on
+    // his knees, the staff laid down)
     // In the lance brace he already looks along the casting arm. Let tracking take over
     // as he unwinds, or a nearby foe can turn his head another 50 degrees on top of that.
     st.look?.(1 - ramp(Math.abs(j.neck.rotation.y), 0.22, 0.68));
     const staffDown = st.sit && onFloor(st.sit) ? satBy(st.sit) : 0;
     // (his drinking hand let go of his thigh as the mug comes out, last frame's: rested, he drank sat from nothing)
-    if (st.sit?.tableTop === undefined) restHands(j, st.sit, [0], undefined, 0, undefined, 1, freeHands(0, flaskOut));
+    if (st.sit?.tableTop === undefined) restHands(j, st.sit, armed || floorW > 0 ? [0] : [0, 1], undefined, 0, undefined, 1, freeHands(0, flaskOut));
     body.legs = floorW * floorW * (3 - 2 * floorW);
     // The knee is the destination only after his fingers have released the staff.
     if (staffDown > 0 && (!armed || st.sit!.after > STAFF_RELEASE)) restHands(j, st.sit, [1]);
@@ -1758,6 +1763,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const F = feet ?? REST_FEET;
       legs.stance(0, F[0], F[1], F[2]); legs.stance(1, F[3], F[4], F[5]);
       legs.update(dt, st.phase, st.dead, legW, fp ? 0 : 1);
+      if (!fp) sitLegs.apply(dt, legW, !!st.sit, st.dead < 0 && st.move < 0.05);
       // On a quick pivot let the boots turn the last few degrees under him. The shared
       // solver leaves a planted sole fixed until the ankle is 3 degrees beyond its twist.
       if (wheel > 0.01) {
@@ -1772,7 +1778,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
 
     // the skirts swing with the legs; the panels hanging over them follow the leg on their side
     st.over?.legs?.(robed ? ROBE_STEP.dance : 1);
-    const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
+    let fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     root.updateMatrixWorld(true);
     legBodies.place(tunicSkirt);
     // (sat, the hand rests on the thigh)
@@ -1804,14 +1810,20 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         j.handR.quaternion.multiply(_vr);
         j.handR.updateMatrixWorld(true);
       }
-      fitArm(j, true, undefined, body);
-      slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined).slant;
+      fitArm(j, true, undefined, body, undefined, st.sit ? WRIST_INSIDE : 0);
+      slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined, st.sit ? WRIST_INSIDE : 0).slant;
     }
     // (the haft seated in the fist as the hand holds it, diagonal across the palm by the slant the arm took)
     if (armed) seat(handR, staff, STAFF_R, slant);
     // As the staff comes upright its long end can meet the ground. Keep the grip on the shaft.
     if (armed && (st.sit || (carry > 0 && staffFoot < -1))) footOutOfFloor(staff, staffFoot);
     if (armed && staffDown > 0) layStaff(staffDown, st.sit!.after);
+    if (st.puts) {
+      st.puts.body(a?.name === 'drink' ? 'L' : undefined);
+      fL = -j.thighL.rotation.x; fR = -j.thighR.rotation.x;
+      root.updateMatrixWorld(true);
+      legBodies.place(tunicSkirt);
+    }
     sets.bend();
     placeBodies();
     // (the hands only against the outer skirt: pushed in, the inner one would come out over it)
@@ -1823,7 +1835,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       leadL = Math.max(leadL * drop, move * lead(legBodies.list[0].b));
       leadR = Math.max(leadR * drop, move * lead(legBodies.list[2].b));
       over.bedFrame = st.sit?.recline !== undefined ? skirts[0] : undefined;
-      over.update(fL, fR, move, t + 0.4, dt, legBodies.list, handBodies.list, satBy(st.sit),
+      // (sat with nothing in them, his hands alone: a forearm carried over his lap by a glance dragged the robe with it)
+      // (and what he carries put by, not his hands either: they rest over the cloth on his knees, and as one drifted
+      // 2 cm with his breath a finger caught the hem and drew it 10 cm along his still leg and back)
+      const sat = satBy(st.sit) > 0.5, bare = armed ? handBodies.list : palmBodies;
+      const touching = !sat ? handBodies.list : st.puts ? NO_BODIES : bare;
+      over.update(fL, fR, move, t + 0.4, dt, legBodies.list, touching, satBy(st.sit),
         st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0,
         trailL, trailR, leadL, leadR);
       // (sat low, the robe's hem lies on the floor)
@@ -1859,7 +1876,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     else if (gripped) hold(handR, _hd.set(0, 1, 0).transformDirection(staff.matrixWorld), STAFF_R, undefined, slant);
     else if (armed) poseHand(handR, 0.35, 0.1);
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
-    if (st.over) { st.over(); sets.bend(); }
+    st.puts?.things();
+    if (st.over) { st.over(); st.puts?.stays(); sets.bend(); }
     wrists.L.bend(handL.vis);
     wrists.R.bend(handR.vis);
 
@@ -1890,6 +1908,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, palm, heldGlow, height: 2.0,
     carried: [staff, book],
+    stows: () => (staff.visible && armed ? [{ node: staff, left: false, kind: 'staff' as const, long: true }] : []),
     sitHands: floor => ({ before: 0, after: floor && armed ? 1.05 : 0 }),
     get fists() { return armed && !fp ? [{ hand: 'right' as const, ...fistOn(handR, staff, STAFF_R) }] : []; },
     cloths,
@@ -1946,16 +1965,16 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       for (const o of bracers) o.visible = gear.hands && (!gear.bases?.hands || gear.bases.hands === 'Gloves');
       for (const o of wristParts) o.visible = gloved;
       bare(handL, !gloved); bare(handR, !gloved);
-      const cut = items.set(gear, gloved, gear.chest && (mantle || stole));
+      const cut = items.set(gear.putBy ?? gear, gloved, gear.chest && (mantle || stole));
       fullStaff.visible = !cut;
       staffFoot = cut?.foot ?? fullFoot;
       tip.position.y = cut ? cut.top + 0.24 * cut.scale : 1.36 - GRIP;
       tip.scale.setScalar(cut?.scale ?? 1);
-      glows.set(gear);
+      glows.set(gear.putBy ?? gear);
       // the staff: none without a weapon, its crystal and splinters in its school's colour (the materials they draw, the
       // item glow's copies; a colour is a value, so it compiles nothing)
       staff.visible = armed = !!gear.weapon;
-      school = gear.school ?? 'arcane';
+      school = (gear.putBy ?? gear).school ?? 'arcane';
       for (const s of stones) {
         for (const m of s.parts) m.visible = s.kind === school;
         if (s.kind === school) [crystal, chipsA, chipsB] = s.parts;

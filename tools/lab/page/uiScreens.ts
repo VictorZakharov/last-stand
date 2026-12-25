@@ -102,10 +102,23 @@ function controlName(control: Element): string {
 /** Whether `control` is drawn: not hidden by a class, and where the kit draws the screen, in a panel of its own
  *  that can be seen (a view put away is faded out where it lies, its buttons still laid out: the buy card's list's
  *  Done under the card's Buy). */
-function drawn(control: Element): boolean {
+export function drawn(control: Element): boolean {
   if (control.closest('.hidden')) return false;
   if (!control.closest('.kit-mirror')) return true;
   return kitDrawsItself(control) && seenOf(control);
+}
+
+/** Why the controls of a screen don't count as drawn, each reason with how many it holds back. */
+function whyUndrawn(controls: readonly Element[]): string {
+  if (!controls.length) return 'none in the page';
+  const reasons = new Map<string, number>();
+  for (const control of controls.filter((each) => !drawn(each))) {
+    const reason = control.closest('.hidden') ? 'hidden'
+      : !kitDrawsItself(control) ? 'not drawn by the kit yet' : 'faded out';
+    reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  }
+  const said = [...reasons].map(([reason, count]) => `${count} ${reason}`).join(', ');
+  return `of ${controls.length} in the page, ${said || 'none undrawn'}`;
 }
 
 /** The screen as drawn: a line for the report and what's wrong with it. */
@@ -131,7 +144,8 @@ function laidOut(state: string, screen: ScreenShown): Found {
     }
   }
   if (controls.length < screen.least) {
-    problems.push(`${state}: ${controls.length} of ${screen.named}'s controls shown (${screen.least} at least)`);
+    problems.push(`${state}: ${controls.length} of ${screen.named}'s controls shown (${screen.least} at least; `
+      + `${whyUndrawn([...document.querySelectorAll(screen.controls)])})`);
   }
   for (const selector of screen.also ?? []) {
     const element = document.querySelector(selector);

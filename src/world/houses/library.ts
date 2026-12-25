@@ -181,6 +181,9 @@ const STACKED = { thick: 0.055, long: 0.32, deep: 0.24 };
 /** an armchair's width (m): wide enough for a hero sat in it to rest a weapon or a shield beside his thigh within its
  *  arms (at 0.8 m, from review, every one he set down went through an arm) */
 const CHAIR_WIDE = 1.0;
+/** how high its frame stands off the floor (m): at 18 cm the cushion's top was 52 cm up, and a hero's feet dangled 5 cm
+ *  short of the floor */
+const CHAIR_LEGS = 0.12;
 
 /** An armchair at (x, z) turned `turn`: a deep seat, a high back, rolled arms, all in red cloth on dark legs. */
 function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furniture {
@@ -190,14 +193,16 @@ function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furnitu
   g.add(a);
   const cloth = new LitMaterial({ color: 0x6a1a14, roughness: 0.9 });
   const half = CHAIR_WIDE / 2, arm = half - 0.04;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(a, 0.06, 0.18, 0.06, sx * (half - 0.06), 0, sz * 0.3, M.timber);
-  box(a, CHAIR_WIDE, 0.22, 0.72, 0, 0.18, 0, cloth);
-  const top = box(a, CHAIR_WIDE - 0.16, 0.12, 0.6, 0, 0.4, 0.04, cloth);
-  box(a, CHAIR_WIDE, 0.75, 0.16, 0, 0.4, -0.32, cloth);
+  // (its frame and arms end 6 cm behind the cushion's front: flush with it, the foot of a longbow or a staff brushed
+  // them as he stood before it to sit)
+  for (const sx of [-1, 1]) for (const z of [-0.3, 0.24]) box(a, 0.06, CHAIR_LEGS, 0.06, sx * (half - 0.06), 0, z, M.timber);
+  box(a, CHAIR_WIDE, 0.22, 0.66, 0, CHAIR_LEGS, -0.03, cloth);
+  const top = box(a, CHAIR_WIDE - 0.16, 0.12, 0.6, 0, CHAIR_LEGS + 0.22, 0.04, cloth);
+  box(a, CHAIR_WIDE, 0.75, 0.16, 0, CHAIR_LEGS + 0.22, -0.32, cloth);
   for (const sx of [-1, 1]) {
-    box(a, 0.14, 0.26, 0.7, sx * arm, 0.4, 0, cloth);
-    const roll = new Mesh(shapes.cylinder(0.08, 0.08, 0.7, 12).rotateX(Math.PI / 2), cloth);
-    roll.position.set(sx * arm, 0.68, 0);
+    box(a, 0.14, 0.26, 0.64, sx * arm, CHAIR_LEGS + 0.22, -0.03, cloth);
+    const roll = new Mesh(shapes.cylinder(0.08, 0.08, 0.64, 12).rotateX(Math.PI / 2), cloth);
+    roll.position.set(sx * arm, CHAIR_LEGS + 0.5, -0.03);
     roll.castShadow = true;
     a.add(roll);
   }
@@ -206,11 +211,12 @@ function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furnitu
 
 /** the armchair's turn, and where on it a body sits: his hips behind its middle, back on the cushion (m: 8 cm ahead
  *  of it, from review, he sat perched on its front edge, his back well off its back), how near its circle (round
- *  its arms and back) he comes to sit (m: at `SEAT.near` his feet stood 0.7 m out), and how far from that circle he
+ *  its arms and back) he comes to sit (m: at `SEAT.near` his feet stood 0.7 m out, and at
+ *  -0.04 past his legs' reach: they swung as over a ledge, brushing the floor), and how far from that circle he
  *  may stand for "E Sit" to show (m, to his middle: his body's radius and a step, so right beside it; from Kenneth,
  *  it showed with him on the rug 1.5 to 2 m off, `SIT.reach` lets any seat be pointed at from 12 m) */
 const CHAIR_TURN = -Math.PI / 2 - 0.5;
-const CHAIR = { sit: -0.06, near: -0.04, reach: 0.8 };
+const CHAIR = { sit: -0.06, near: -0.2, reach: 0.8 };
 
 /** The draws from the room's stream the old scroll rack made (a scroll's count a cubby, each one's radius), drawn still
  *  so everything built after it stands where it did: the study corner draws from a stream of its own

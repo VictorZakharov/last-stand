@@ -2,10 +2,11 @@
 // furthest from the joints' stops, in front of the body rather than twisted behind it, and clear of the body.
 import { Euler, Mat4, Quat, Vec3, type Node } from '../../src/engine/api/index.ts';
 import {
-  bodyShape, elevationLimit, overlaps, ROM, rotationRange, wristTurn, type BodyShape,
+  bodyShape, elevationLimit, overlaps, ROM, rotationRange, wristTurn,
 } from '../../src/entities/models/anatomy.ts';
 import type { Joints } from '../../src/entities/models/rig.ts';
 import type { Point } from './motion.ts';
+import { armOnly } from './touch.ts';
 
 /** An arm by a body's angles (degrees): the upper arm's height from hanging, the plane it's raised in (0 out to the
  *  side, 90 forward, -90 back), its turn about itself, the elbow's bend, the forearm's turn over, the wrist's bend to
@@ -26,9 +27,18 @@ const STARTS: ArmAngles[] = [
 const FIRST_STEP = 24;
 const LAST_STEP = 0.4;
 /** what a centimetre off costs, and a degree the piece is turned off its way and off its face */
-const COSTS = { off: 1, way: 0.35, face: 0.2, stops: 14, behind: 0.6, through: 2.5, under: 2, change: 0.01 };
+const COSTS = {
+  off: 1, offRest: 4, way: 0.35, face: 0.2, loose: 0.01, stops: 14, twist: 9, turnedOut: 12, raised: 12, behind: 0.6,
+  through: 2.5, under: 2, change: 0.01, goesOn: 0.05, lifted: 0.5,
+};
 /** an arm is comfortable this share of the way to each joint's stop */
 const EASY = 0.7;
+/** how much more an arm he has already reached a place with may cost than another there */
+const AS_BEFORE = 3;
+/** an elbow kept down has its upper arm raised no further than this (degrees from hanging) */
+const LOW = 65;
+/** how far a haft slants through a closed fist, from its heel to its first finger (degrees) */
+export const SLANTS = 25;
 /** an arm raised this far behind his side is twisted behind his back (degrees), once it's raised so high */
 const TWISTED = { plane: -30, height: 40 };
 
@@ -61,8 +71,19 @@ export interface Reach {
   faces?: Vec3;
   /** its back will do as well as its front (a blade laid on either flat) */
   either?: boolean;
-  /** the piece's outermost points (its own frame): kept over the ground */
+  /** the piece swings in his hand to its way: how his fist points it matters little */
+  loose?: boolean;
+  /** a moment of a hold already begun: the arm goes on from the one before, never to another way of reaching it */
+  goesOn?: boolean;
+  /** a haft in his fist: it may slant through it (`SLANTS`) */
+  slants?: boolean;
+  /** his elbow is kept down, his forearm going up to it */
+  low?: boolean;
+  /** his empty hand rests there: it touches, or it hovers over his knee (a comfier arm was worth 7 cm of air) */
+  rests?: boolean;
+  /** points over the piece (its own frame), and how deep they are in what they must keep out of (world, m) */
   outline: Vec3[];
+  depthOf: (points: Vec3[]) => number;
 }
 
 export interface Solved {
@@ -74,11 +95,12 @@ export interface Solved {
   faults: string[];
 }
 
-/** The arm that takes a piece where `reach` says, from the body as it is now; `before`, the arm it comes from. */
+/** The arm that takes a piece where `reach` says, from the body as it is now; `before`, the arm it comes from;
+ *  `known`, arms that got to this place before. */
 export function solveArm(j: Joints, left: boolean, reach: Reach, hands: { L?: Node; R?: Node },
-  before?: ArmAngles): Solved {
+  before?: ArmAngles, known: ArmAngles[] = []): Solved {
   const vis = reach.drawn.quaternion.clone();
-  const shape = armShape(j, left, hands);
+  const shape = armOnly(bodyShape(j, hands), left);
   const read = (angles: ArmAngles) => {
     setArm(j, left, angles, vis);
     armJoints(j, left)[0].updateMatrixWorld(true);
@@ -88,14 +110,22 @@ export function solveArm(j: Joints, left: boolean, reach: Reach, hands: { L?: No
     const { off, turned, askew, under } = read(angles);
     const through = overlaps(shape).reduce((sum, { depth }) => sum + depth * 100, 0);
     const change = before ? angles.reduce((sum, angle, k) => sum + Math.abs(angle - before[k]), 0) : 0;
-    return COSTS.off * off * 100 + COSTS.way * turned + COSTS.face * askew + discomfort(angles)
-      + COSTS.through * through + COSTS.under * under * 100 + COSTS.change * change;
+    const way = reach.loose ? COSTS.loose : COSTS.way;
+    return (reach.rests ? COSTS.offRest : COSTS.off) * off * 100
+      + way * Math.max(0, turned - (reach.slants ? SLANTS : 0))
+      + COSTS.face * askew + discomfort(angles)
+      + (reach.low ? COSTS.lifted * Math.max(0, angles[0] - LOW) : 0)
+      + COSTS.through * through + COSTS.under * under * 100 + (reach.goesOn ? COSTS.goesOn : COSTS.change) * change;
   };
-  const starts = before ? [before, ...STARTS] : STARTS;
+  const others = reach.goesOn ? [] : STARTS;
+  const starts = before ? [before, ...others] : STARTS;
   // (every start searched coarsely, the best two to the end)
   const coarse = starts.map((start) => descend(cost, start, FIRST_STEP, 5)).sort((a, b) => a.cost - b.cost);
-  const [best] = coarse.slice(0, 2).map(({ angles }) => descend(cost, angles, 6, LAST_STEP))
+  const [found] = coarse.slice(0, 2).map(({ angles }) => descend(cost, angles, 6, LAST_STEP))
     .sort((a, b) => a.cost - b.cost);
+  // (back at a place, he reaches there as he did before unless that costs him clearly more now)
+  const again = known.map((angles) => descend(cost, angles, 2, LAST_STEP)).sort((a, b) => a.cost - b.cost)[0];
+  const best = again && again.cost < found.cost + AS_BEFORE ? again : found;
   const { off, turned } = read(best.angles);
   const faults = faultsOf(best.angles);
   for (const { limb, solid, depth } of overlaps(shape, 0.01)) {
@@ -104,21 +134,9 @@ export function solveArm(j: Joints, left: boolean, reach: Reach, hands: { L?: No
   return { angles: best.angles.map((angle) => Math.round(angle)), off, turned, faults };
 }
 
-/** The body's shape with this arm's pairs alone, his thighs among what it keeps out of. */
-function armShape(j: Joints, left: boolean, hands: { L?: Node; R?: Node }): BodyShape {
-  const shape = bodyShape(j, hands);
-  const own = left ? 'L' : 'R';
-  const pairs = shape.pairs.filter(([limb]) => limb.name.endsWith(` ${own}`));
-  const lower = shape.limbs.filter(({ name }) => name === `forearm ${own}` || name === `hand ${own}`);
-  for (const thigh of shape.solids.filter(({ name }) => name.startsWith('thigh'))) {
-    for (const limb of lower) pairs.push([limb, thigh]);
-  }
-  return { ...shape, pairs };
-}
-
-/** How far the piece in his hand is from its place, how deep under the ground (m), and how far off its way and its face
- *  (degrees). */
-function misses({ inHand, drawn, grip, points, faces, either, outline }: Reach):
+/** How far the piece in his hand is from its place, how deep in what it must keep out of (m), and how far off its way
+ *  and its face (degrees). */
+function misses({ inHand, drawn, grip, points, faces, either, outline, depthOf }: Reach):
   { off: number; turned: number; askew: number; under: number } {
   const at = new Mat4().multiplyMatrices(drawn.matrixWorld, inHand);
   const place = new Vec3();
@@ -126,13 +144,18 @@ function misses({ inHand, drawn, grip, points, faces, either, outline }: Reach):
   at.decompose(place, turn, new Vec3());
   const turned = points ? new Vec3(0, 1, 0).applyQuaternion(turn).angleTo(points) / RAD : 0;
   const askew = faces ? new Vec3(0, 0, 1).applyQuaternion(turn).angleTo(faces) / RAD : 0;
-  const lowest = Math.min(...outline.map((corner) => corner.clone().applyMatrix4(at).y));
   return {
     off: place.distanceTo(grip),
     turned,
     askew: either ? Math.min(askew, 180 - askew) : askew,
-    under: Math.max(0, -lowest),
+    under: depthOf(outline.map((corner) => corner.clone().applyMatrix4(at))),
   };
+}
+
+/** How twisted a hand is on its arm, by the forearm's turn and the wrist's two bends together (0 straight, 1 one of
+ *  them at its stop): each well inside its own stop, three at once are a twist nobody holds. */
+export function handTwist(turns: number[]): number {
+  return Math.hypot(...turns.map((angle, k) => angle / (angle < 0 ? -LEAST[k + 4] : MOST[k + 4])));
 }
 
 /** What an arm costs for being near its stops or behind him. */
@@ -146,6 +169,11 @@ function discomfort(angles: ArmAngles): number {
     const past = Math.max(0, Math.abs(share) - EASY) / (1 - EASY);
     cost += COSTS.stops * past * past;
   });
+  // (an elbow held up from his side when it needn't be)
+  cost += COSTS.raised * (height / MOST[0]) ** 2;
+  // (his forearm swung out to the side from a still elbow)
+  cost += COSTS.turnedOut * (Math.max(0, angles[2]) / MOST[2]) ** 2;
+  cost += COSTS.twist * handTwist(angles.slice(4)) ** 2;
   const behind = Math.max(0, -plane - 15) * Math.sin(height * RAD);
   return cost + COSTS.behind * behind + Math.max(0, height - elevationLimit(plane));
 }

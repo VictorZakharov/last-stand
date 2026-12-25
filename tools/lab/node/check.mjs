@@ -59,6 +59,8 @@ const CHECK_OPTIONS = {
   // 62 to 69 s of a page's 112 s boot with four booting at once, so their pages warm the rooms alone, side.mjs
   // `warmRooms`: cold, the chamber's room was never built and the crack never took him down), and of the rooms the
   // chamber and the Deep alone
+  // (every way of holding his weapons on every seat, nothing drawn: page/sitHoldings.ts)
+  sit: { holdings: ['all'], cold: true },
   trialzoom: { cold: TRIALS_ROOMS },
   trialtunnel: { cold: TRIALS_ROOMS },
   hits: { _: ['twinFangs'], than: 'cleave', apart: 0.2, gear: 'dual' },
@@ -131,7 +133,7 @@ export const RUSH_PARTS = [
  * the commands a check runs only when `--commands` names them, and the heroes each is for: the village's checks, the
  * hero `lab village` boots by default (the ranger: the fountain's arrows need his bow)
  */
-export const CHECK_NAMED = { village: ['ranger'], trialzoom: ['ranger'], trialtunnel: ['ranger'] };
+export const CHECK_NAMED = { sit: ['warrior', 'mage', 'ranger'], village: ['ranger'], trialzoom: ['ranger'], trialtunnel: ['ranger'] };
 /**
  * the Trials' checks' parts, a job each: `trialzoom`'s spots in shares (`--share`, dealt by their turns) beside its
  * cover, rock and both ends of the zoom, and `trialtunnel`'s eyes along the tunnel beside its fog at the steps'
@@ -233,6 +235,17 @@ function partsOf(command, starts, shards) {
   return [null];
 }
 
+/** a hero's share of the shards his sits are run in, by how many ways he can hold his weapons (12, 8 and 1) */
+const SIT_SHARES = { warrior: 1, ranger: 0.75, mage: 0.25 };
+
+/** A hero's sits in shards, a part each (`lab sit --holdings all --shard 2/4`). */
+function sitParts(heroClass, shards = VILLAGE_SHARDS) {
+  const count = Math.max(1, Math.round(shards * SIT_SHARES[heroClass]));
+  return Array.from({ length: count }, (_, index) => ({
+    part: `${index + 1}of${count}`, options: { shard: `${index + 1}/${count}` },
+  }));
+}
+
 /** The village's shards, a part each (`3of8`, `lab village --shard 3/8`). */
 export function villageParts(shards = VILLAGE_SHARDS) {
   if (!Number.isInteger(shards) || shards < 1 || shards > MOST_SHARDS) {
@@ -279,8 +292,9 @@ export function jobsOf(options, plan = CHECK_PLAN) {
   const jobs = [];
   for (const command of commands) {
     const heroes = (plan[command] ?? CHECK_NAMED[command] ?? classes).filter((hero) => classes.includes(hero));
-    const parts = partsOf(command, options.starts, options.shards);
     for (const heroClass of heroes) {
+      const parts = command === 'sit' ? sitParts(heroClass, options.shards)
+        : partsOf(command, options.starts, options.shards);
       const commandOptions = command === 'village' && options.pictures ? { ...base, pictures: true } : base;
       for (const part of parts) jobs.push(jobOf(command, heroClass, commandOptions, part));
     }

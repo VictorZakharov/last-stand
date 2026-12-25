@@ -12,12 +12,15 @@ import type { Hand } from './models/hands';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { angleDamp } from '../util';
-import { floorFree, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
+import { floorFree, furtherOut, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
 import { lineClear, navTarget, steerClear } from '../world/navigation';
 import { queryFoeRadius } from '../world/foeGrid';
 import { walkPath } from '../world/walkPath';
 import type { Obstacle } from '../types';
+import { readTrack, type BakedMotion } from './bakedMotion';
+import { hurriedAt } from './bakedMotion';
+import { FRAMES } from './sitMotion';
 import type { Enemy } from './enemy';
 
 const _sitFoes: Enemy[] = [];
@@ -46,10 +49,11 @@ export const SIT = {
    *  sitting"; E on the seat the cursor rests on sits him), how long he stands idle first (s), and how far off a seat
    *  may be (m, to where he'd sit) */
   auto: false, after: 6, within: 6,
-  /** his walk there (a share of his speed), how near where he'd stand counts as there (m), how long he may stand
+  /** his walk there (a share of his speed), how near where he'd stand counts as there (m), how near he begins his
+   *  hands' work if it's begun on the way (m, `SitHands.onWay`), how long he may stand
    *  held (s, pressed into a prop in his way: moving slower than `held`, m/s) and how long he may go on getting no
    *  nearer while he walks before he gives it up (s: going round a log took him further off for 1.5 s) */
-  walk: 0.45, there: 0.1, stuck: 1.2, held: 0.15, lost: 4,
+  walk: 0.45, there: 0.1, readies: 0.9, stuck: 1.2, held: 0.15, lost: 4,
   /** how far ahead on his way to it he starts to go round what stands in it (m), and how near a waypoint of his way
    *  round the props he heads for the spot itself instead (m: the field ends a cell or two short of it) */
   steerAhead: 3, waypointNear: 0.6,
@@ -64,11 +68,23 @@ export const SIT = {
   /** how fast he turns his back to the seat (1/s), as fast as a person turns at most (rad/s), and how long it may take
    *  (s). (Eased alone, he spun about at up to 21 rad/s, a snap, and the axe in his hand went 42 cm in a frame) */
   turn: 7, turnFastest: 5, turnMost: 1.2,
+  /** turning round where he stands before he sits: how fast at most (rad/s), how fast he gathers that and loses it
+   *  again (rad/s²), and how long it may take (s). At full speed from its first frame and stopped as short, a half
+   *  turn read as a snap (from the owner: "need to make more smooth") */
+  about: 3.6, aboutGathers: 9, aboutMost: 2,
+  /** how long he stands turned before he goes down (s): his feet are still coming round, and going down at once one
+   *  went 12 cm in a frame */
+  aboutSettles: 0.18,
   /** the way down and the way up (s), and his hands' getting up as a share of their sitting down, before he stands and
    *  after (`Model.sitHands`: asked to act, the whole slow reverse, the owner's choice: up and doing it in about
    *  2.3 s, a greatsword drawn out of the ground and onto his shoulder; at a third of the time, it was swung over the top 40 cm a frame), and how far
    *  down he still is as they begin again before he stands (`handsFrom`) */
-  down: 1.1, up: 0.8, handsUp: [1, 0.7], handsFrom: 0.3,
+  down: 1.1, up: 1.0, handsUp: [1, 0.7], handsFrom: 0.3,
+  /** by a motion (`sitMotions.ts`): how long he stirs before he gets up (s), how much faster he goes in a hurry at most, how
+   *  long he draws a chair in or out (s), and how long he stands waiting for the motion to be fetched at most (s) */
+  stirs: 0.15, hurries: 1.8, chair: 2.2, waits: 1.5,
+  /** and with a two-hander off the ground: 10 kg at the whole hurry went over his shoulder at 11 m/s */
+  heaves: 1.1,
   /** a foe this near gets him up (m) */
   foes: 14,
   /** how long E asking him to sit waits to be taken, as he comes free (s): taken on its frame alone, a press just
@@ -104,6 +120,11 @@ export interface Sitter {
   readonly slot: number;
   /** how long his hands take before he goes down and once he's sat, on a seat or the floor (`Model.sitHands`) */
   sitHands(floor: boolean): SitHands;
+  /** The motion he sits down at `spot` by with what he carries, its name with it: null where he has none, undefined
+   *  while it's fetched. */
+  sitMotion(spot: SeatSpot): { name: string; motion: BakedMotion } | null | undefined;
+  /** Whether what he lays by him as he sits on the ground is a two-hander. */
+  sitsBack(): number;
   /** While seated, lower gesturing hands and collect anything they put down. */
   gathering(): boolean;
 }
@@ -157,12 +178,23 @@ export class Sitting {
   private approach: [number, number][] = [];
   private readonly last = new Vec3();
   private turnFor = 0;
+  /** how fast he's turning round before he sits (rad/s) */
+  private turnRate = 0;
+  /** how long he's stood turned (s) */
+  private turnedFor = 0;
   /** how far down he is (0 standing, 1 sat), and where he stood as he began to sit */
   private u = 0;
   private readonly from = new Vec3();
   /** the seat he got up from, kept off it only as far as he has left it (`relaxed`) */
   private leaving: Relaxed | null = null;
   private readonly state: SitState = { w: 0, hip: 0, foot: 0, before: 0, after: 0 };
+  /** the motion he sits by with what he carries (`sitMotions.ts`), whether he's going back the way he came, called up
+   *  before he was down, and whether he's in a hurry to be up */
+  private motion: BakedMotion | null = null;
+  private undoes = false;
+  private hurries = false;
+  /** how long he has stood waiting for a motion to be fetched (s) */
+  private waited = 0;
   /** getting up, his hands' stage held at this (the lab's `live hold`: a moment of it looked at as long as it's wanted),
    *  or none */
   holdHands: number | null = null;
@@ -172,7 +204,7 @@ export class Sitting {
 
   /** The pose's share of the sit this frame, or none. */
   get pose(): SitState | null {
-    return this.state.w > 0 || this.state.before > 0 ? this.state : null;
+    return this.state.w > 0 || this.state.before > 0 || this.state.motion ? this.state : null;
   }
 
   /** Whether he's on his way to sit or up from it (walking there, turning, his body or his hands between their
@@ -342,6 +374,14 @@ export class Sitting {
     this.state.before = 0;
     this.state.after = 0;
     this.state.recline = undefined;
+    this.motionOver();
+  }
+
+  private motionOver(): void {
+    this.motion = null;
+    this.undoes = this.hurries = false;
+    this.waited = 0;
+    this.state.motion = this.state.at = undefined;
   }
 
   /**
@@ -353,6 +393,8 @@ export class Sitting {
     // (a partner sat down on it first as he walked or turned to it: given up, from the owner, "need to check if another
     // player is already sitting", in co-op too)
     const taken = (this.phase === 'walk' || this.phase === 'turn') && !!this.spot && seatTaken(this.spot, me);
+    // (E alone gets him up at his own pace; a step, a blow or a foe near, in haste)
+    if (this.phase === 'up' && (acted || !free)) this.hurries = true;
     const go = free && !acted && !taken && (!this.spot || seatStands(this.spot.seat));
     switch (this.phase) {
       case null: this.wait(me, dt, free && !acted); return false;
@@ -421,7 +463,10 @@ export class Sitting {
   }
 
   private startWalk(me: Sitter): void {
+    if (this.spot!.seat.ground) this.spot = furtherOut(this.spot!, me.radius, me.sitsBack());
     const s = this.spot!;
+    // (fetched as he walks)
+    me.sitMotion(s);
     if (s.seat.entry) {
       const via = s.seat.entry.via;
       if (via) {
@@ -467,9 +512,17 @@ export class Sitting {
       this.giveUp();
       return false;
     }
+    // (what he puts by with a motion his hands don't ready on the way, nor while that motion is still being fetched:
+    // readied meanwhile, a sword and shield stayed on his lap)
+    const hands = me.sitHands(!!s.seat.ground), keeps = me.sitMotion(s) === null;
+    if (hands.onWay && keeps && d < SIT.readies) {
+      this.state.before = Math.min(1, this.state.before + dt / hands.before);
+    }
     if (d > SIT.there) return false;
     this.phase = 'turn';
     this.turnFor = 0;
+    this.turnRate = 0;
+    this.turnedFor = 0;
     return true;
   }
 
@@ -480,10 +533,16 @@ export class Sitting {
     }
     const s = this.spot!;
     const facing = chairFacing(s, 0);
-    me.facing = turnedTo(me.facing, facing, dt);
+    const left = Math.atan2(Math.sin(facing - me.facing), Math.cos(facing - me.facing));
+    // (a half turn's short way round may change sides under it: kept to the way he's already turning)
+    const way = Math.abs(left) > 3 && this.turnRate ? Math.sign(this.turnRate) : Math.sign(left);
+    const wanted = way * Math.min(SIT.about, Math.sqrt(2 * SIT.aboutGathers * 0.8 * Math.abs(left)));
+    const gathers = SIT.aboutGathers * dt;
+    this.turnRate += Math.max(-gathers, Math.min(gathers, wanted - this.turnRate));
+    me.facing += this.turnRate * dt;
     this.turnFor += dt;
-    const off = Math.abs(Math.atan2(Math.sin(facing - me.facing), Math.cos(facing - me.facing)));
-    if (off < 0.05 || this.turnFor > SIT.turnMost) {
+    if (Math.abs(left) < 0.03) this.turnedFor += dt;
+    if (this.turnedFor > SIT.aboutSettles || this.turnFor > SIT.aboutMost) {
       this.phase = 'down';
       this.u = 0;
       this.from.copy(me.pos);
@@ -494,6 +553,7 @@ export class Sitting {
   private sit(me: Sitter, dt: number, go: boolean): boolean {
     if (!go) {
       this.phase = 'up';
+      this.undoes = !!this.motion && this.state.at! < this.motion.rests[0] / FRAMES;
       return this.rise(me, dt);
     }
     const s = this.spot!, seat = s.seat;
@@ -502,15 +562,92 @@ export class Sitting {
       this.state.recline = side * Math.min(1, Math.abs(this.state.recline ?? 0) + dt / 2.15);
       return true;
     }
+    if (this.motion || this.takesMotion(me)) return this.sitBy(me, dt);
+    if (this.waited > 0 && this.waited < SIT.waits) {
+      this.waited += dt;
+      return true;
+    }
     // (his hands first, standing; then his body; then his hands again, sat: lowered as he went down, a greatsword
     // swept through the log behind him)
     const st = this.state, hands = me.sitHands(!!this.spot!.seat.ground);
     if (st.before < 1) st.before = hands.before > 0 ? Math.min(1, st.before + dt / hands.before) : 1;
-    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? 2.35 : SIT.down));
+    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? 2.35 : hands.down ?? SIT.down));
     else st.after = hands.after > 0 ? Math.min(1, st.after + dt / hands.after) : 1;
     if (st.after >= 1) this.phase = 'sat';
     this.place(me, dt);
     return true;
+  }
+
+  /** Whether he sits down here by a motion, begun now: asked once, as he's to go down; `waited` counts while it's still
+   *  on its way. */
+  private takesMotion(me: Sitter): boolean {
+    if (this.phase !== 'down' || this.u > 0 || this.state.before > 0) return false;
+    const found = me.sitMotion(this.spot!);
+    if (found === undefined) this.waited ||= 1e-3;
+    if (!found) return false;
+    this.motion = found.motion;
+    this.state.motion = found.name;
+    this.state.at = 0;
+    return true;
+  }
+
+  /** Down with what he carries, as his motion has it. */
+  private sitBy(me: Sitter, dt: number): boolean {
+    const rests = this.motion!.rests[0] / FRAMES;
+    this.state.at = Math.min(rests, this.state.at! + dt * this.paceOf(this.motion!.goes.down));
+    this.placeBy(me, dt);
+    if (this.state.at >= rests) this.phase = 'sat';
+    return true;
+  }
+
+  /** Up again with it: on through his motion, or back the way he came if he wasn't down yet. */
+  private riseBy(me: Sitter, dt: number): boolean {
+    const { rests, goes, frames } = this.motion!, st = this.state;
+    if (st.at === rests[0] / FRAMES && me.gathering()) return true;
+    const faster = this.hurries ? hurriedAt(this.motion!, st.at! * FRAMES, SIT.hurries, SIT.heaves) : 1;
+    if (this.undoes) st.at = Math.max(0, st.at! - dt * faster * this.paceOf(goes.down));
+    else {
+      // (the while he sat, all of it alike, passed over)
+      const idle = (rests[1] - rests[0]) / FRAMES;
+      const stirs = st.at! < rests[1] / FRAMES;
+      const passes = stirs ? Math.max(1, idle / SIT.stirs) : this.paceOf(goes.up) * faster;
+      // (no further than its end: run on past it, a sword on his back went 28 cm in the frame he began to rise)
+      st.at = Math.min((stirs ? rests[1] : frames) / FRAMES, st.at! + dt * passes);
+    }
+    this.placeBy(me, dt);
+    if (this.undoes ? st.at > 0 : st.at < frames / FRAMES) return true;
+    this.leaving = { circles: this.spot!.seat.circles, r: nearOf(this.spot!.seat) };
+    this.giveUp();
+    return true;
+  }
+
+  /** How fast his motion runs at the moment it's at: slower than itself where he draws a chair in or out as he goes
+   *  between `from` and `to` (frames). */
+  private paceOf([from, to]: readonly [number, number]): number {
+    const at = this.state.at! * FRAMES;
+    if (!this.seat?.entry?.slide || at < from || at > to) return 1;
+    return (to - from) / FRAMES / SIT.chair;
+  }
+
+  /** Placed where his motion has him, his feet where he stood. */
+  private placeBy(me: Sitter, dt: number): void {
+    const s = this.spot!, st = this.state, { sat, goes } = this.motion!;
+    const at = st.at! * FRAMES;
+    const [w] = readTrack(sat, 1, at, _sat);
+    st.before = w > 0 ? 1 : 0;
+    st.after = 0;
+    if (s.seat.entry) {
+      this.u = at < goes.up[0] ? ramp(at, goes.down[0], goes.down[1]) : 1 - ramp(at, goes.up[0], goes.up[1]);
+      this.place(me, dt);
+      return;
+    }
+    this.u = w;
+    me.pos.x = this.from.x + (s.x - this.from.x) * w;
+    me.pos.z = this.from.z + (s.z - this.from.z) * w;
+    me.facing = turnedTo(me.facing, s.yaw, dt);
+    st.w = w;
+    st.hip = s.hip;
+    st.foot = Math.hypot(this.from.x - s.x, this.from.z - s.z);
   }
 
   private rise(me: Sitter, dt: number): boolean {
@@ -519,6 +656,7 @@ export class Sitting {
       this.state.recline = Math.sign(r) * Math.max(0, Math.abs(r) - dt / 1.55);
       return true;
     }
+    if (this.motion) return this.riseBy(me, dt);
     // Already in 'up', so even a one-frame tap commits to standing. Leave the
     // hips and the seat's own hand stages untouched until the gesture releases them.
     if (this.state.after === 1 && me.gathering()) return true;
@@ -602,6 +740,7 @@ export class Sitting {
     this.state.w = 0;
     this.state.before = 0;
     this.state.after = 0;
+    this.motionOver();
   }
 }
 
@@ -635,6 +774,7 @@ export function foeNear(x: number, z: number): boolean {
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
+const _sat: number[] = [];
 const _way = { x: 0, z: 0 }, _to = { x: 0, z: 0 }, _off = { x: 0, z: 0 };
 
 /** Whether the line from (`ax`, `az`) to (`bx`, `bz`) is clear for a body of `radius` of every prop but `but`. */

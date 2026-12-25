@@ -88,7 +88,7 @@ const deg = (value: number) => `${value.toFixed(0)}°`;
 
 /** The frames an arm was pinned through a scenario, the first of the worst (the most stops), and each stop's count. */
 export class ArmsPinned {
-  private frames = 0;
+  frames = 0;
   private worst: { stops: number; at: string; strain: Strain } | null = null;
   private readonly ends = new Map<string, number>();
   /** each frame one was, as words */

@@ -1,0 +1,37 @@
+{
+  "hero": "warrior",
+  "weapon": "Axe",
+  "shield": true,
+  "seat": { "kind": "log", "top": 0.6 },
+  "seconds": 10.7,
+  "places": {
+    "axeClear": { "grip": [-0.46, 0.68, 0.2], "points": [-0.25, 0.1, 1] },
+    "onThigh": { "grip": [-0.02, 0.055, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "axeLeans": { "grip": [-0.44, 0, 0], "points": [0, -1, 0.8], "on": "ground", "leans": true, "swings": 0.9 },
+    "onThighL": { "grip": [0.02, 0.055, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "shieldLeans": { "grip": [0.58, 0, 0], "points": [0, 1, -0.4], "faces": [0.1, 0.4, 1], "on": "ground", "leans": true, "round": true, "takes": 0.45 },
+    "shieldStands": { "grip": [0.58, 0, 0], "points": [0, 1, 0], "faces": [0.1, -0.05, 1], "on": "ground", "foot": "shieldLeans", "round": true, "takes": 0.45 },
+    "offStrap": { "grip": [0, -0.22, -0.14], "points": [0, 1, 0], "rim": "shieldStands", "open": true },
+    "rimBehind": { "grip": [0, 0.08, -0.13], "points": [0, 1, 0], "rim": "shieldStands", "open": true },
+    "rimStood": { "grip": [0, 0.045, -0.045], "points": [0, 0.5, -0.85], "rim": "shieldStands" },
+    "rimLeant": { "grip": [0, 0.045, -0.045], "points": [0, 0.5, -0.85], "rim": "shieldLeans" }
+  },
+  "sit": [[0.3, 0], [1.5, 1], [9.2, 1], [10.4, 0]],
+  "back": [[1.3, [0, 0, 0]], [1.9, [2, 0, -4]], [2.05, [2, 0, -4]], [3, [50, -20, -24]], [3.1, [50, -20, -24]],
+           [3.9, [36, -8, -16]], [4.35, [26, -4, -12]], [5.1, [0, 0, 0]], [5.8, [0, 0, 0]], [6.5, [26, -4, -12]],
+           [7, [36, -8, -16]], [7.8, [50, -20, -28]], [7.9, [50, -20, -28]], [8.7, [2, 0, -4]], [8.8, [2, 0, -4]],
+           [9.4, [0, 0, 0]], [10.4, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.05, "axeClear"], [1.9, "axeLeans"], [2.05, "axeLeans"],
+           [2.85, "onThigh"], [3, "onThigh"], [3.5, "onThigh"], [3.9, "onThigh"], [4.35, "onThigh"],
+           [4.6, "onThigh"], [4.85, "onThigh"], [5.1, "onThigh"], [5.8, "onThigh"], [6.05, "onThigh"],
+           [6.3, "onThigh"], [6.5, "onThigh"], [7, "onThigh"], [7.4, "onThigh"], [7.8, "onThigh"], [7.9, "onThigh"],
+           [8.7, "axeLeans"], [8.8, "axeLeans"], [9.75, "axeClear"], [10.4, "stood"]],
+  "armL": [[0, "stood"], [2, "stood"], [3, "shieldStands"], [3.1, "shieldStands"], [3.3, "offStrap"],
+           [3.55, "rimBehind"], [3.85, "rimStood"], [4.3, "rimLeant"], [4.4, "rimLeant"], [5.1, "onThighL"],
+           [5.8, "onThighL"], [6.5, "rimLeant"], [6.6, "rimLeant"], [7.05, "rimStood"], [7.35, "rimBehind"],
+           [7.6, "offStrap"], [7.8, "shieldStands"], [7.9, "shieldStands"], [9.2, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [2, "axeLeans"], [8.75, "hand"]],
+    "offhand": [[0, "hand"], [3.05, "shieldStands"], [3.85, "shieldLeans"], [6.6, "shieldStands"], [7.85, "hand"]]
+  }
+}

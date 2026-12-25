@@ -1,0 +1,98 @@
+// Seats stood on a level floor in Node, one of each kind met in play, and nothing else of the arena: enough for the
+// game's own `Player` to walk to one, sit and get up (`lab sitmotions`).
+
+/** Each kind of seat: its top's height, how far its top runs either way and across (m), and the room it's in. Heights
+ *  are the places' own: the lowest stool, the campfire's bench, the forest's logs and the crypt's highest column. */
+export const SEAT_KINDS = {
+  lowbench: { top: 0.49, half: 0.95, across: 0.5, round: true, sit: 0.03 },
+  bench: { top: 0.6, half: 0.95, across: 0.6, round: true, sit: 0.03 },
+  log: { top: 0.76, half: 1.5, across: 0.76, round: true, sit: 0.22 },
+  column: { top: 0.86, half: 1.2, across: 0.88, round: true, sit: 0.2 },
+  stone: { top: 0.55, half: 0, across: 0.6 },
+  stool: { top: 0.47, half: 0, across: 0.36 },
+  tavern: { top: 0.47, half: 0, across: 0.36, room: 'tavern' },
+  tavernbench: { top: 0.47, half: 0.8, across: 0.32, sit: 0.03, room: 'tavern' },
+  bed: { bed: true },
+  armchair: { top: 0.48, half: 0, across: 0.5, armchair: true },
+  fire: { ground: true, across: 1.2 },
+};
+
+/** how far the level floor runs from its middle (m) */
+const FLOOR = 4;
+/** how far off the wall is (m) */
+const FAR = 30;
+/** how far apart a long seat's circles stand (m) */
+const CIRCLES_APART = 0.3;
+
+/** A bed, sat on at its long edge, its rails open to the floor under them, its headboard along +x. */
+function bedOf(Mesh, shapes) {
+  const mesh = new Mesh(shapes.box(2.1, 0.28, 1.04));
+  mesh.name = 'flat';
+  mesh.position.y = 0.36;
+  mesh.updateMatrixWorld(true);
+  const circles = [-0.7, 0, 0.7].map((x) => ({ x, z: 0, r: 0.52, h: 0.5 }));
+  return {
+    ax: 0, az: 0, bx: 0, bz: 0, sit: 0.32, near: 0.21, bed: 0.5, faces: { x: 0, z: 1 },
+    circles, meshes: [mesh], outline: [],
+  };
+}
+
+/** The library's armchair's arms, either side of who sits in it (src/world/houses/library.ts), their tops 70 cm up. */
+function armsOf(Mesh, shapes) {
+  return [-0.46, 0.46].map((x) => {
+    const arm = new Mesh(shapes.box(0.14, 0.36, 0.64));
+    arm.name = 'flat';
+    arm.position.set(x, 0.52, -0.03);
+    arm.updateMatrixWorld(true);
+    return arm;
+  });
+}
+
+/** Seat `kind` in the middle of the floor, its long way along x. */
+function seatOf(Mesh, shapes, seats, kind) {
+  const { top, half, across, round, ground, sit, bed, armchair } = SEAT_KINDS[kind];
+  const r = across / 2;
+  if (bed) return bedOf(Mesh, shapes);
+  if (ground) return seats.fireSeat({ x: 0, z: 0, r, h: 0.4 }, []);
+  const long = Math.max(half * 2, across);
+  const shape = round ? shapes.cylinder(r, r, long, 24).rotateZ(Math.PI / 2) : shapes.box(long, 0.08, across);
+  const mesh = new Mesh(shape);
+  mesh.name = round ? 'round' : 'flat';
+  mesh.position.y = round ? top - r : top - 0.04;
+  mesh.updateMatrixWorld(true);
+  if (armchair) {
+    const outline = armsOf(Mesh, shapes).map((root) => ({ root }));
+    return seats.chairSeat({ x: 0, z: 0, r: 0.42, h: 0.9 }, 0, -0.06, -0.2, [mesh], outline);
+  }
+  if (!half) return seats.stoolSeat(0, 0, r, [mesh], []);
+  const count = Math.ceil(half * 2 / CIRCLES_APART);
+  const circles = Array.from({ length: count + 1 }, (_, k) => ({ x: -half + k * half * 2 / count, z: 0, r, h: top }));
+  return seats.lengthSeat(0, 0, 0, half - 0.25, sit, circles, [mesh], []);
+}
+
+/** The floor with seat `kind` on it shown as the arena: `G.arena`, and the seat. */
+export async function stageSeat(load, kind) {
+  const { Mesh } = await load('/src/engine/api/index.ts');
+  const shapes = await load('/src/engine/api/shapes/index.ts');
+  const seats = await load('/src/world/seats.ts');
+  const { G } = await load('/src/state.ts');
+  const { groundHeight, setRelief, tubesRelief } = await load('/src/world/ground.ts');
+  // (level: the arena's own floor has a dais in its middle, and he stood 35 cm over the seats and the floor they stand
+  // on, so nothing he held ever met either)
+  setRelief({ ...tubesRelief([], FLOOR), dais: false });
+  if (groundHeight(0, 0) !== 0) throw new Error(`the seats' floor is ${groundHeight(0, 0)} m high`);
+  const seat = seatOf(Mesh, shapes, seats, kind);
+  const { room = null } = SEAT_KINDS[kind];
+  // (no wall near: `Wall` in world/wall.ts)
+  const wall = {
+    near: FAR, most: FAR, reachAt: () => FAR, roomOut: () => FAR, keepIn: () => undefined, standsIn: () => true,
+    cast: () => false,
+  };
+  G.arena = {
+    room, roomOf: () => null, place: 'village', hallShown: false, rooms: {},
+    obstacles: [...seat.circles], seats: [seat],
+    wall, props: [], propsRev: 0,
+  };
+  G.enemies = [];
+  return seat;
+}

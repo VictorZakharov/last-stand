@@ -1,0 +1,23 @@
+{
+  "hero": "warrior",
+  "weapon": "Axe",
+  "seat": { "kind": "ground" },
+  "seconds": 8.35,
+  "places": {
+    "axeClear": { "grip": [-0.5, 0.42, 0.42], "points": [-0.25, 0.6, 1] },
+    "axeDown": { "grip": [-0.445, 0, 0.115], "points": [-0.3, 0, 1], "on": "ground" },
+    "overKnee": { "grip": [-0.01, 0.05, 0.17], "points": [0, 0.35, -0.93], "faces": [0, 0.93, 0.35], "thigh": 1, "low": true },
+    "kneeL": { "grip": [0, 0.025, 0.02], "points": [0, 0.35, -0.93], "faces": [0, 0.93, 0.35], "thigh": 1, "low": true }
+  },
+  "sit": [[0.3, 0], [1.6, 1], [6.25, 1], [7.85, 0]],
+  "back": [[1.3, [0, 0, 0]], [2.2, [14, -8, 9]], [2.35, [14, -8, 9]], [3.6, [0, 0, 0]], [4.4, [0, 0, 0]],
+           [5.65, [14, -8, 9]], [5.8, [14, -8, 9]], [6.55, [0, 0, 0]]],
+  "armL": [[0, "stood"], [0.3, "stood"], [1.21, "kneeL"], [1.34, "kneeL"], [1.47, "kneeL"], [1.6, "kneeL"],
+           [6.25, "kneeL"], [6.39, "kneeL"], [6.53, "kneeL"], [6.67, "kneeL"], [6.81, "kneeL"], [7.85, "stood"],
+           [8.35, "stood"]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.2, "axeClear"], [2.2, "axeDown"], [2.35, "axeDown"], [3.1, "overKnee"], [3.5, "overKnee"], [4.5, "overKnee"], [4.9, "overKnee"],
+           [5.65, "axeDown"], [5.8, "axeDown"], [6.65, "axeClear"], [7.85, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [2.3, "axeDown"], [5.75, "hand"]]
+  }
+}

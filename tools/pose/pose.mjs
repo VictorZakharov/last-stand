@@ -4,6 +4,7 @@
 // README.md says how. (What a page of its own needs, Vite and a browser's driver, is loaded only for one: a command
 // answered by the kept studio waited 4 s for them.)
 import { mkdirSync } from 'node:fs';
+import { basename } from 'node:path';
 import { lowerPriority } from '../lab/node/priority.mjs';
 import { readArguments } from './arguments.mjs';
 import { OUT } from './places.mjs';
@@ -39,11 +40,27 @@ async function playAlone(asked) {
   process.exit(failed ? 1 : 0);
 }
 
+/** The films' frames a PC with no ffmpeg took made their mp4s. */
+async function joinAll({ files }) {
+  const { joinFrames } = await import('./plays.mjs');
+  for (const file of files) console.log(joinFrames(basename(file, '.json')));
+}
+
+/** The motions made into the game's files, or played beside them: whether all went well. */
+async function bake({ files, check, quick }) {
+  const { bakeAll } = await import('./baking.mjs');
+  return bakeAll(files, { check, others: !quick });
+}
+
 const words = process.argv.slice(2);
 const asked = readArguments(words);
 lowerPriority();
 mkdirSync(OUT, { recursive: true });
-if (asked.stop) {
+if (asked.join) {
+  await joinAll(asked);
+} else if (asked.bake || asked.check) {
+  process.exit(await bake(asked) ? 0 : 1);
+} else if (asked.stop) {
   if (await askKept({ stop: true }) === null) console.log('no studio is kept up');
 } else if (asked.keep) {
   const { keepStudio } = await import('./kept.mjs');

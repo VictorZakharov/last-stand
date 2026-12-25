@@ -11,8 +11,10 @@ import { setRelief } from '../../src/world/ground';
 import { envMap } from '../../src/world/props';
 import type { Lab } from '../lab/page/lab';
 import { cameraOn, studio, studioPicture } from '../lab/page/studio';
-import { Actor, type Read } from './actor';
+import { Actor, type Read, type Spot } from './actor';
+import { flowsOf, stopsOf, type Flow } from './flow';
 import type { KeeperAsked, KeeperPlayed } from './keeper';
+import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
 import { checkMotion, type Motion } from './motion';
 
 /** the sides a motion is looked at from (he faces +z, his left +x) */
@@ -26,6 +28,8 @@ const VIEWS: Record<string, [number, number, number]> = {
 /** what a picture takes in (m): him standing, and what he lays beside him */
 const FRAMED = new Box3(new Vec3(-0.95, -0.05, -0.35), new Vec3(0.95, 1.95, 0.65));
 const LENS = 26;
+/** and what a picture of a hand close up does, from its middle (m) */
+const CLOSE = 0.2;
 /** and its width by its height */
 const SHAPE = 1;
 /** the game's steps a second */
@@ -38,12 +42,16 @@ export interface Asked {
   /** the moments pictured (s), or a film of so many pictures a second */
   moments?: number[];
   film?: number;
+  /** where his joints and gear are at each moment, and no pictures */
+  where?: boolean;
 }
 
 export interface Played {
   /** each view's pictures in turn, JPEG data URLs */
   pictures: Record<string, string[]>;
-  read: Read;
+  read: Omit<Read, 'moves'> & { flows: Record<string, Flow[]>; stops: number[] };
+  /** by moment, where asked for */
+  where: { t: number; spots: Record<string, Spot> }[];
   took: { build: number; solve: number; play: number };
 }
 
@@ -71,43 +79,60 @@ function setting(motion: Motion): Mesh[] {
   ground.position.y = -0.01;
   const { seat } = motion;
   if (!seat || seat.kind === 'ground') return [ground];
-  const top = seat.top ?? 0.6;
-  const deep = seat.depth ?? 0.5;
+  const top = seat.top ?? SEAT_TOP;
+  const deep = seat.depth ?? BENCH_DEEP;
   const wood = new LitMaterial({ color: 0x6b4a2f });
   const log = seat.kind === 'log';
   const block = new Mesh(
-    log ? shapes.cylinder(top / 2, top / 2, 2.2, 28) : shapes.box(2.2, 0.08, deep), wood,
+    log ? shapes.cylinder(top / 2, top / 2, SEAT_HALF * 2, 28) : shapes.box(SEAT_HALF * 2, BOARD, deep), wood,
   );
   if (log) block.rotation.z = Math.PI / 2;
-  block.position.set(0, log ? top / 2 : top - 0.04, 0);
+  block.position.set(0, log ? top / 2 : top - BOARD / 2, 0);
   return [ground, block];
 }
 
+/** The camera of `view` as he is now: a side of him whole, or of a hand close up (`handL-front`). */
+function cameraOf(view: string, actor: Actor): ReturnType<typeof cameraOn> {
+  const [, hand, side] = /^hand([LR])-(\w+)$/.exec(view) ?? [undefined, undefined, view];
+  if (!VIEWS[side]) throw new Error(`no view ${view} (the views: ${Object.keys(VIEWS).join(', ')}, handR-front...)`);
+  if (!hand) return cameraOn(FRAMED, VIEWS[side], [0, 1, 0], LENS, SHAPE);
+  const at = actor.model.hands![hand as 'L' | 'R'].vis.getWorldPosition(new Vec3());
+  const round = new Box3(at.clone().addScalar(-CLOSE), at.clone().addScalar(CLOSE));
+  return cameraOn(round, VIEWS[side], [0, 1, 0], LENS, SHAPE);
+}
+
 /** `motion` played, pictured as `asked`. */
-async function play(motion: Motion, { views, moments, film }: Asked): Promise<Played> {
+async function play(motion: Motion, { views, moments, film, where: asksWhere }: Asked): Promise<Played> {
   await booted;
   checkMotion(motion);
   const marks = [performance.now()];
   const actor = new Actor(motion);
   marks.push(performance.now());
   actor.solve();
-  actor.read.under = {};
+  actor.read.into = {};
+  actor.read.twist = {};
+  actor.read.raised = {};
+  actor.read.hold = {};
+  actor.read.load = {};
+  actor.read.joints = {};
+  actor.read.moves = {};
   marks.push(performance.now());
   const scene = studio(true);
   scene.add(actor.model.root, ...setting(motion));
-  const cameras = views.map((view) => {
-    if (!VIEWS[view]) throw new Error(`no view ${view} (the views: ${Object.keys(VIEWS).join(', ')})`);
-    return cameraOn(FRAMED, VIEWS[view], [0, 1, 0], LENS, SHAPE);
-  });
   const pictures: Record<string, string[]> = Object.fromEntries(views.map((view) => [view, []]));
   const left = [...(moments ?? [])].sort((a, b) => a - b);
   const every = film ? Math.round(STEPS / film) : 1;
+  const where: Played['where'] = [];
   await actor.play(motion.seconds, every, async (t) => {
     if (!film && !(left.length && t >= left[0] - 1e-6)) return;
     left.shift();
+    if (asksWhere) {
+      where.push({ t, spots: actor.whereNow() });
+      return;
+    }
     scene.updateMatrixWorld(true);
-    for (const [k, view] of views.entries()) {
-      const image = await studioPicture({ drawing: false } as Lab, scene, cameras[k], SHAPE);
+    for (const view of views) {
+      const image = await studioPicture({ drawing: false } as Lab, scene, cameraOf(view, actor), SHAPE);
       pictures[view].push(jpegOf(image));
     }
   });
@@ -115,7 +140,10 @@ async function play(motion: Motion, { views, moments, film }: Asked): Promise<Pl
   const [build, solve, played] = marks.slice(1).map((mark, k) => mark - marks[k]);
   scene.remove(actor.model.root);
   actor.model.dispose();
-  return { pictures, read: actor.read, took: { build, solve, play: played } };
+  const { moves, ...read } = actor.read;
+  const flows = Object.fromEntries(Object.entries(moves).map(([piece, samples]) => [piece, flowsOf(samples)]));
+  const stops = stopsOf(moves.weapon ?? []);
+  return { pictures, read: { ...read, flows, stops }, where, took: { build, solve, play: played } };
 }
 
 function jpegOf(image: ImageData): string {

@@ -11,6 +11,7 @@
 // piece's end (on a pommel, as a greatsword is stood under it) holds it to the floor, not in a grip: it turns under
 // the palm as it's pushed upright, and isn't counted as turned in the hand; nor does an open hand, its fingers let
 // go for the blade to swing round in it as a swordsman regrips (the game's `Model.fists`).
+import { isHung } from './sitHung';
 import { Box3, Maths, Mesh, Node, Quat, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import type { Fist } from '../../../src/types';
 import type { Lab } from './lab';
@@ -36,9 +37,10 @@ export const LOOSE_MOST = 0.03;
 /** a mesh that went this far from where it hangs over the frames is moved by the pose, and judged (m): a quiver
  *  tipped as he sits moves a few centimetres on its strap; a staff or a book laid on the floor goes half a metre */
 const MOVED_FROM = 0.15;
-/** in a frame, a mesh turned more than this (degrees) or thrown further than this (m) jumped */
+/** in a frame, a mesh turned more than this (degrees) or thrown further than this (m) jumped: a sword swung up
+ *  in a hurry goes 14 cm, 8 m/s */
 const TURN_MOST = 25;
-const THROW_MOST = 0.12;
+const THROW_MOST = 0.15;
 /** once he's up, what he held is held this near as before he sat (m at any corner, degrees) */
 const REHELD_MOST = 0.03;
 const RETURNED_MOST = 10;
@@ -155,16 +157,18 @@ export class Carried {
         each.world = null;
         continue;
       }
-      const world = part.corners.map((corner) => part.mesh.localToWorld(corner.clone()));
+      const spins = part.mesh.userData.sitAnimated && part.mesh.parent;
+      const world = part.corners.map((corner) => (spins || part.mesh).localToWorld(corner.clone()));
       const onJoint = world.map((point) => part.joint.worldToLocal(point.clone()).multiplyScalar(k));
-      const quaternion = part.mesh.getWorldQuaternion(new Quat());
+      // (what spins on its own mount, a staff's crystal, by its mount: it turned 131° over a second the lab let go by)
+      const quaternion = (spins || part.mesh).getWorldQuaternion(new Quat());
       const inHand = held.has(part.group);
       each.heldEver ||= inHand;
       each.start ??= onJoint;
       each.movedFrom = Math.max(each.movedFrom, farthest(onJoint, each.start));
       if (each.world && each.onJoint && each.quaternion) {
         const moved = farthest(world, each.world);
-        if (!inHand && moved > STILL && farthest(onJoint, each.onJoint) > STILL) {
+        if (!inHand && !isHung(part.group) && moved > STILL && farthest(onJoint, each.onJoint) > STILL) {
           each.loose += moved;
           each.looseFrames++;
           each.looseAt ||= `${meshName(part.mesh)}, from ${frame}`;
@@ -176,7 +180,8 @@ export class Carried {
         if (turned > TURN_MOST) {
           each.jump = worse(each.jump, `${mesh} turned ${turned.toFixed(0)}°`, turned / TURN_MOST, frame);
         }
-        if (moved > THROW_MOST) {
+        // (walking there it's his walk that swings it, `lab gait`'s: a sword's tip went 12 cm in a frame as he turned)
+        if (moved > THROW_MOST && !lab.player.sitting.walking) {
           each.jump = worse(each.jump, `${mesh} went ${(moved * 100).toFixed(0)} cm`, moved / THROW_MOST, frame);
         }
       }
@@ -217,7 +222,7 @@ export class Carried {
   }
 
   /** Each piece the pose moved (held at some frame, or taken from where it hangs), and what it did: its mesh that
-   *  went furthest on its own, and its worst jump. A piece worn on a strap (`userData.worn` on it or over it: the
+   *  went furthest on its own, and its worst jump. A piece worn on a strap (`userData.wornOnStrap` on it or over it: the
    *  ranger's quiver, tipped back off the floor as he sits) swings there with no hand on it, and is judged by its
    *  jumps alone. */
   findings(): CarriedFinding[] {
@@ -596,9 +601,9 @@ function farthest(a: Vec3[], b: Vec3[]): number {
   return Math.max(...a.map((point, i) => point.distanceTo(b[i])));
 }
 
-/** Whether `object` is worn on a strap (`userData.worn` on it or over it). */
+/** Whether `object` is worn on a strap (`userData.wornOnStrap` on it or over it). */
 function worn(object: Node): boolean {
-  for (let at: Node | null = object; at; at = at.parent) if (at.userData.worn) return true;
+  for (let at: Node | null = object; at; at = at.parent) if (at.userData.wornOnStrap) return true;
   return false;
 }
 

@@ -75,7 +75,9 @@ export const SEAT = {
   /** how near the seat's circles a hero comes to sit (m, his body's own depth): at his radius he stood a metre off */
   near: 0.25,
   /** sat on the floor by a fire: the hips' pivot over the floor, and the feet ahead of it, the knees up (m) */
-  ground: { hip: 0.13, foot: 0.62 },
+  // (`further`: how much further from a fire he sits with a two-hander to lay by him, its blade out of the flames,
+  // and `nearer` with one-handers, held before him into them as he got up)
+  ground: { hip: 0.13, foot: 0.62, further: 0.8, nearer: 0.35 },
   /** where a sat body is, out from the seat's line (m): on a seat, his legs past where he sits; on the floor, his
    *  feet before where they stand and his back behind his hips */
   body: { legs: 0.6, feet: 0.15, back: 0.35 },
@@ -111,10 +113,14 @@ export function chairSeat(o: Obstacle, yaw: number, sit: number, near: number, m
   return { ax: o.x, az: o.z, bx: o.x, bz: o.z, sit, circles: [o], meshes, outline, near, faces, reach };
 }
 
-/** A fire's seat: the floor round it, his feet as near it as a seat's circles let him (from the owner: "it should be
+/** how much further from a fire's stones than from a seat he keeps his feet (m): as near, an axe held as he always
+ *  holds it was in the flames as he stood up */
+const FIRE_CLEAR = 0.25;
+
+/** A fire's seat: the floor round it, his feet a step off its stones (from the owner: "it should be
  *  also possible to sit near fire after idle... just on the ground"). */
 export function fireSeat(o: Obstacle, outline: OutlineTarget[]): Seat {
-  const sit = o.r + SEAT.near + 0.02 + SEAT.ground.foot;
+  const sit = o.r + SEAT.near + FIRE_CLEAR + SEAT.ground.foot;
   return { ax: o.x, az: o.z, bx: o.x, bz: o.z, sit, circles: [o], meshes: [], outline, ground: true };
 }
 
@@ -122,14 +128,26 @@ export function fireSeat(o: Obstacle, outline: OutlineTarget[]): Seat {
 export function seatTopAt(s: Seat, x: number, z: number): number {
   if (s.ground) return groundHeight(x, z);
   if (s.cushion) return (s.floor ?? 0) + s.cushion.height;
-  _ray.set(_from.set(x, 3 + (s.floor ?? 0), z), _down);
+  return topOf(s.meshes, false, s.floor ?? 0, x, z);
+}
+
+/** The top of all that's drawn of the seat there: a log's moss and the ledges out of its side too, which he doesn't sit
+ *  on but his gear leans against. */
+export function drawnTopAt(s: Seat, x: number, z: number): number {
+  const whole = s.outline.filter(({ instance }) => instance === undefined).map(({ root }) => root);
+  return Math.max(seatTopAt(s, x, z), topOf(whole, true, s.floor ?? 0, x, z));
+}
+
+/** The highest of `nodes` over (`x`, `z`), what hangs from them too if `under`, in a room whose floor is at `floor`. */
+function topOf(nodes: readonly Node[], under: boolean, floor: number, x: number, z: number): number {
+  _ray.set(_from.set(x, 3 + floor, z), _down);
   _ray.far = 3;
   let top = -Infinity;
-  for (const m of s.meshes) {
-    m.updateWorldMatrix(true, false);
+  for (const node of nodes) {
+    node.updateWorldMatrix(true, false);
     _hits.length = 0;
-    _ray.intersectObject(m, false, _hits);
-    for (const h of _hits) top = Math.max(top, h.point.y);
+    _ray.intersectObject(node, under, _hits);
+    for (const hit of _hits) top = Math.max(top, hit.point.y);
   }
   return top;
 }

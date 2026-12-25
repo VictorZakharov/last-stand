@@ -11,6 +11,8 @@ import type { Followed } from './coat';
 
 /** a cloth point this far inside a leg's capsule is the leg through the cloth (m): the drape stands off its collider */
 export const THROUGH_FROM = 0.015;
+/** the cloth this far under a skirt's top is under his belt and at his hip's own crease, unseen (m) */
+const UNDER_BELT = 0.095;
 /** the canary's point at the knee's joint must read at least this deep (m) */
 const CANARY_DEEP = 0.04;
 
@@ -19,6 +21,8 @@ export interface LegThrough {
   skirt: string;
   leg: string;
   depth: number;
+  /** how far below the skirt's top that point is (m) */
+  below: number;
 }
 
 const _a = new Vec3(), _b = new Vec3(), _c = new Vec3(), _p = new Vec3();
@@ -45,23 +49,66 @@ export function legsThroughCanary(joints: Joints): string {
   return `${depth >= CANARY_DEEP ? 'caught' : 'missed'}: ${read}`;
 }
 
-/** A skirt's deepest point in any leg: each triangle's corners, its edges' middles and its middle. */
-function deepestOf(skirt: Followed, legs: LegPart[]): LegThrough | null {
+/** a cloth's points where they are in the world, and how deep each is in the leg it's deepest in: kept to be written over */
+let points = new Float64Array(0);
+let depths = new Float64Array(0);
+
+/** The leg `point` is deepest in, and how deep. */
+function intoLegs(point: Vec3, legs: LegPart[]): { leg: LegPart; depth: number } {
+  let leg = legs[0];
+  let depth = -Infinity;
+  for (const each of legs) {
+    const into = capsuleDepth(point, each.from, each.to, each.radius);
+    if (into <= depth) continue;
+    depth = into;
+    leg = each;
+  }
+  return { leg, depth };
+}
+
+/** Every point of `skirt` put in the world and read against the legs, once each. */
+function readPoints(skirt: Followed, legs: LegPart[]): void {
   const at = skirt.geometry.attributes.position;
+  if (depths.length < at.count) {
+    points = new Float64Array(at.count * 3);
+    depths = new Float64Array(at.count);
+  }
+  for (let i = 0; i < at.count; i++) {
+    _p.fromBufferAttribute(at, i).applyMatrix4(skirt.mesh.matrixWorld);
+    points[i * 3] = _p.x;
+    points[i * 3 + 1] = _p.y;
+    points[i * 3 + 2] = _p.z;
+    depths[i] = intoLegs(_p, legs).depth;
+  }
+}
+
+const pointAt = (into: Vec3, i: number): Vec3 => into.set(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]);
+
+/** A skirt's deepest point in any leg: each triangle's corners, its edges' middles and its middle. A depth changes by no
+ *  more than the way between two points, so a triangle none of whose points can pass the deepest yet isn't read. */
+function deepestOf(skirt: Followed, legs: LegPart[]): LegThrough | null {
   const index = skirt.geometry.getIndex()!;
-  const world = skirt.mesh.matrixWorld;
+  readPoints(skirt, legs);
   let best: LegThrough | null = null;
+  const top = points[1];
   const read = (point: Vec3) => {
-    for (const leg of legs) {
-      const depth = capsuleDepth(point, leg.from, leg.to, leg.radius);
-      if (!best || depth > best.depth) best = { skirt: skirt.name, leg: leg.name, depth };
-    }
+    if (top - point.y < UNDER_BELT) return;
+    const { leg, depth } = intoLegs(point, legs);
+    if (!best || depth > best.depth) best = { skirt: skirt.name, leg: leg.name, depth, below: top - point.y };
   };
+  const deepest = () => (best ? (best as LegThrough).depth : -Infinity);
   for (let i = 0; i < index.count; i += 3) {
-    _a.fromBufferAttribute(at, index.getX(i)).applyMatrix4(world);
-    _b.fromBufferAttribute(at, index.getX(i + 1)).applyMatrix4(world);
-    _c.fromBufferAttribute(at, index.getX(i + 2)).applyMatrix4(world);
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 2);
+    pointAt(_a, a);
+    pointAt(_b, b);
+    pointAt(_c, c);
+    const longest = Math.max(_a.distanceTo(_b), _b.distanceTo(_c), _c.distanceTo(_a));
+    if (Math.min(depths[a], depths[b], depths[c]) + longest <= deepest()) continue;
     read(_a);
+    read(_b);
+    read(_c);
     read(_p.copy(_a).add(_b).multiplyScalar(0.5));
     read(_p.copy(_b).add(_c).multiplyScalar(0.5));
     read(_p.copy(_c).add(_a).multiplyScalar(0.5));

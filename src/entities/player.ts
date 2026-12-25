@@ -10,6 +10,10 @@ import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
 import { foeNear, Sitting } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
+import { SEAT, seatNear, type SeatSpot } from '../world/seats';
+import type { BakedMotion } from './bakedMotion';
+import { SitMotion } from './sitMotion';
+import { edgeOf, frontOf, motionFor, motionNamed } from './sitMotions';
 import { wordwatchTop } from '../world/wordwatchSeats';
 import { flippingGlass, glassPose } from '../game/hourglass';
 import { drawingCup, stillPose } from '../furniture/game/copperStill';
@@ -452,6 +456,9 @@ export class Player {
    *  hands open for all of it, set as it seizes him and let go as it lets him go */
   inScene = false;
   private readonly putAway = new PutAway();
+  /** what he carries, taken through the motion he sits by, and that motion (`putBy`) */
+  private readonly sitMotions = new SitMotion();
+  private sitsBy: BakedMotion | null = null;
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -555,7 +562,6 @@ export class Player {
   /** his sit on a log or a stone */
   readonly sitting = new Sitting();
   /** whether his weapons are put by as he sits (`putBy`) */
-  private weaponsBy = false;
   /** his neck over his feet as he last stood (m): `framedHeight` lowers his height with it as he sits */
   private standingNeck = 0;
   /** the most light a highlight on him reflects outside the eyes (`kit.u.uShine`; 0: as it is): the hall of heroes'
@@ -818,7 +824,7 @@ export class Player {
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();
     this.giantHands = false;
-    this.model.setGear?.(this.weaponsBy ? weaponless(this.gear) : this.gear);
+    this.model.setGear?.(this.sitsBy ? weaponless(this.gear) : this.gear);
     this.heroAsOne.invalidate();
     this.life = this.stats.maxLife * prevLifePct;
   }
@@ -913,16 +919,63 @@ export class Player {
     this.obj.visible = v;
   }
 
-  /** His weapons put by while he sits (a staff, a bow, a blade and its shield, gone from his hands once he's halfway
-   *  down and back as he's halfway up), on his own game and on his partners' alike, as each knows how far he's sat:
-   *  at the chess table he sat holding his staff over the board, "when sitting at the chair, remove the gear, you
-   *  should not be holding a staff, bow, or stword, anything", Kenneth's. */
+  /** What he carries, as he sits: taken through his sit's motion (`sitMotions.ts`), on his own game and on
+   *  his partners' alike, as each knows how far he is. His gear then says his
+   *  hands are empty, so his class poses a body with free hands. A lone one-hander stays on his lap (from the owner:
+   *  "gear should not disappear at all", "he was supposed to rest his gear either on lap, or standing, or on the
+   *  bench/log"). */
   private putBy(): void {
-    const sit = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
-    const by = (sit?.w ?? 0) > 0.5 || (this.local && this.sitting.drawingChair);
-    if (by === this.weaponsBy) return;
-    this.weaponsBy = by;
-    this.model.setGear?.(by ? weaponless(this.gear) : this.gear);
+    const j = this.model.joints;
+    const sit = this.local ? this.sitting.pose : this.remoteSit();
+    const motion = sit?.motion ? motionNamed(sit.motion) ?? null : null;
+    if (motion === this.sitsBy) return;
+    const wasBy = this.sitsBy;
+    if (wasBy) this.sitMotions.end();
+    this.sitsBy = motion;
+    if (motion && wasBy) this.model.setGear?.(this.gear);
+    const stows = this.model.stows?.() ?? [];
+    const { hands } = this.model;
+    if (motion && j && hands) this.sitMotions.begin(motion, j, hands, stows);
+    this.model.setGear?.(this.sitsBy ? weaponless(this.gear) : this.gear);
+    this.heroAsOne.invalidate();
+  }
+
+  /** How far a partner's sit is, as his game says it; none standing. */
+  private remoteSit(): SitState | null {
+    const { sit } = this.remote;
+    return sit.w > 0 || sit.before > 0 || sit.motion ? sit : null;
+  }
+
+  /** How much further from a fire he sits for the weapons he carries (m, `Sitter.sitsBack`). */
+  sitsBack(): number {
+    if (!(this.model.stows?.() ?? []).some(({ kind }) => !kind)) return 0;
+    return this.gear.twoHanded ? SEAT.ground.further : SEAT.ground.nearer;
+  }
+
+  /** The motion he sits down by at `spot` with what he carries (`Sitter.sitMotion`). */
+  sitMotion(spot: SeatSpot): { name: string; motion: BakedMotion } | null | undefined {
+    const name = this.model.hands ? motionFor(spot, this.model.stows?.() ?? [], this.gear.weapon ?? null) : null;
+    if (!name) return null;
+    const motion = motionNamed(name);
+    return motion && { name, motion };
+  }
+
+  /** What he carries as he sits, laid over his pose this frame. */
+  private sitsWith(seat: SitState | null, dt: number): AnimState['puts'] {
+    const { joints, hands } = this.model;
+    if (!joints) return undefined;
+    if (!hands || !this.sitMotions.busy) return undefined;
+    const on = this.local ? this.sitting.seat : seatNear(G.arena.seats, this.pos.x, this.pos.z, 1.6);
+    return this.sitMotions.poses(joints, hands, seat?.at ?? 0, {
+      floor: this.obj.position.y,
+      ahead: (seat?.foot ?? 0) * (1 - (seat?.w ?? 0)),
+      feet: seat?.foot ?? 0,
+      top: (seat?.hip ?? 0) - SEAT.hipOver,
+      behind: on?.sit ?? 0,
+      edge: on?.bed ? edgeOf(on) : undefined,
+      ground: on?.ground ? groundHeight : undefined,
+      front: on && !on.ground && !on.cushion && !on.bed ? frontOf(on, this.pos.x, this.pos.z, this.obj.position.y) : undefined,
+    }, dt);
   }
 
   /** In the fight: standing, in the arena and still in the run (what enemies go for). */
@@ -2029,7 +2082,7 @@ export class Player {
 
   /** His pose's inputs as plain numbers (`ApartState`), the look's target found as `lookAtFoe` finds it. */
   private apartState(anim: AnimState, dead: number, idle: boolean, owed: number): ApartState {
-    const { look: _look, over: _over, ...plain } = anim;
+    const { look: _look, over: _over, puts: _puts, ...plain } = anim;
     const root = this.model.root;
     const at = this.model.joints && dead < 0 && !this.eyes ? this.foeLookedAt(idle) : null;
     return {
@@ -2069,7 +2122,7 @@ export class Player {
   /** His pose this frame: by the worker (a plain one, a partner's), else by the page, the check's twin beside it. */
   private animateModel(anim: AnimState, dead: number, idle: boolean, owed: number): void {
     const apart = this.apartNow();
-    const plain = !anim.over && !this.scenePose && !this.inScene && this.float <= 0 && this.land <= 0
+    const plain = !anim.over && !anim.puts && !this.scenePose && !this.inScene && this.float <= 0 && this.land <= 0
       && !this.returningFromStone && !this.eyes
       && !(anim.action && this.model.readsTops && topsNear(this.pos.x, this.pos.z, this.model.readsTops));
     if (apart && plain && this.apartTaking()) {
@@ -2183,6 +2236,7 @@ export class Player {
       const owed = this.poseOwed;
       this.poseOwed = 0;
       this.putAway.bringBack();
+      this.sitMotions.restore();
       // Leave stats, saved equipment and bindings alone. Use the actual bare-handed
       // pose through the transformation, bringing gear back for a weapon skill.
       const hands = unshaken(this) && !this.channel && (!this.casting
@@ -2193,7 +2247,7 @@ export class Player {
         this.heroAsOne.invalidate();
       }
       const chess = this.playsChess();
-      const seat = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
+      const seat = this.local ? this.sitting.pose : this.remoteSit();
       if (seat) seat.tableTop = G.arena.room === 'tavern' ? wordwatchTop(this.pos) : undefined;
       const resting = bedPose(this.model, seat, t);
       const idle = this.standsIdle(move, action);
@@ -2206,8 +2260,10 @@ export class Player {
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,
         look: (weight) => this.lookAtFoe(owed, dead, idle, weight),
-        sit: seat,
+        // (gone through his sit's motion on his feet, he isn't sat yet)
+        sit: seat?.motion && seat.w <= 0 ? null : seat,
         chessQuiet: this.chessQuiet,
+        puts: this.sitsWith(seat, owed),
         over: resting ?? (chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
           ? () => this.sitting.drawChair(this.model.hands!)
           : heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
@@ -2276,7 +2332,7 @@ export class Player {
       // The same lights survive class and scene switches. Keep the crystal's spill off the far wall in a cottage.
       this.staffLight.distance = held ? (indoors ? 2.4 : 3) : 6;
       this.staffLight.decay = 2 + (held ? staffSoftness(this.pos, G.arena) : HELD_SOFT);
-      this.staffLight.intensity = shown * (this.gear.weapon && !this.weaponsBy ? 1 : 0) * glow * this.auraLit * pulse * (indoors ? 1.32 : held ? 1.7 : 1);
+      this.staffLight.intensity = shown * (this.gear.weapon && !this.sitsBy ? 1 : 0) * glow * this.auraLit * pulse * (indoors ? 1.32 : held ? 1.7 : 1);
     }
     // (the glowing hand lights what's round it, breathing as its glow does; off through the eyes, where a light by the
     // camera floods the view; held off the palm, `HAND_LIGHT`)
@@ -2587,7 +2643,7 @@ export class Player {
 const RISE = 0.6;
 
 /** `gear` with nothing in his hands: no weapon, off-hand weapon or shield, nor their glow (`Player.putBy`). */
-function weaponless(gear: Gear): Gear {
+export function weaponless(gear: Gear): Gear {
   const { weapon: _w, offhand: _o, ...rarity } = gear.rarity;
-  return { ...gear, weapon: null, offWeapon: null, shield: false, twoHanded: false, school: null, rarity };
+  return { ...gear, weapon: null, offWeapon: null, shield: false, twoHanded: false, school: null, rarity, putBy: gear };
 }

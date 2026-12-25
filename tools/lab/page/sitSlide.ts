@@ -9,7 +9,8 @@
 // (a left fist sliding along it too, kept by the right one, read as holding it, and the old jedi rise read 4 cm),
 // and whether it went down and his left fist was closed on it at all.
 
-import { Vec3 } from './sceneApi.ts';
+import { isHung, putsBy } from './sitHung';
+import { Vec3, type Node } from './sceneApi.ts';
 import type { Fist } from '../../../src/types';
 import type { Lab } from './lab';
 import { FIST_OPEN } from './range';
@@ -59,6 +60,12 @@ export function slideCanary(): boolean {
   return caught && !byItself(planted) && !byItself(lifted) && !byItself(slipped);
 }
 
+/** Whether `node` hangs from `joint`. */
+function within(node: Node, joint: Node): boolean {
+  for (let at: Node | null = node; at; at = at.parent) if (at === joint) return true;
+  return false;
+}
+
 /** A held weapon's moves along itself through his right fist with no other hand on it. */
 export class HaftSlide {
   private was: { grip: Vec3; hand: Vec3; left: Vec3 } | null = null;
@@ -71,14 +78,18 @@ export class HaftSlide {
   /** Notes this frame's weapon, whatever part of the sit it's in. */
   observe(lab: Lab, frame: string): void {
     const grip = lab.model.tip?.parent;
-    if (!grip || !lab.player.sitting.pose) {
+    // (by a motion his hand slides along it on purpose, and the studio reads his fist against it: `lab sitmotions`)
+    if (!grip || !lab.player.sitting.pose || putsBy(lab) || isHung(grip)) {
       this.was = null;
       return;
     }
     lab.model.root.updateMatrixWorld(true);
     grip.getWorldPosition(_grip);
-    const hand = grip.worldToLocal(lab.joints.handR.getWorldPosition(_hand));
-    const left = grip.worldToLocal(lab.joints.handL.getWorldPosition(_left));
+    // (a bow is in his left)
+    const { handL, handR } = lab.joints;
+    const holds = within(grip, handL) ? handL : handR;
+    const hand = grip.worldToLocal(holds.getWorldPosition(_hand));
+    const left = grip.worldToLocal((holds === handL ? handR : handL).getWorldPosition(_left));
     if (!this.was) {
       this.was = { grip: _grip.clone(), hand: hand.clone(), left: left.clone() };
       return;

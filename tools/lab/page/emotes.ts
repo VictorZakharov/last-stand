@@ -13,6 +13,7 @@ import { G } from '../../../src/state';
 import { boundsOf, Mesh, Quat, Vec3, type Node } from './sceneApi.ts';
 import { groundHeight } from '../../../src/world/ground';
 import { closedFists, IntoBody } from './sit';
+import { putsBy } from './sitHung';
 import type { Fixture, Lab, Pictured, Report, ViewName } from './lab';
 
 /** Check the drawn surface at both ends. One low tip can hide a floating hilt. */
@@ -87,6 +88,21 @@ function plant(lab: Lab, kind: 'elbow' | 'chest' | 'snap'): () => void {
     joint.quaternion.copy(was);
     j.root.updateMatrixWorld(true);
   };
+}
+
+/** Whether anything of `piece` is drawn. */
+function drawsAnything(piece: Node): boolean {
+  let drawn = false;
+  piece.traverseVisible((object) => {
+    drawn ||= (object as Mesh).isMesh === true;
+  });
+  return drawn && piece.visible;
+}
+
+/** Where `node` is on `joint`, and how it's turned there. */
+function placedOn(joint: Node, node: Node): { at: Vec3; turn: Quat } {
+  const turn = joint.getWorldQuaternion(new Quat()).invert().multiply(node.getWorldQuaternion(new Quat()));
+  return { at: joint.worldToLocal(node.getWorldPosition(new Vec3())), turn };
 }
 
 /** What each emote must have reached by `at` s, as the state it names (his hand and head in the world). */
@@ -259,7 +275,7 @@ export default async function emotes(lab: Lab, options: EmotesOptions): Promise<
             const detail = `largest gear move ${(jump * 100).toFixed(1)} cm at frame ${worst} (${travel}), largest turn ${turn.toFixed(1)}°`;
             lines.push(detail);
             if (jump > 0.09 || turn > 14) problems.push(phase + ': ' + detail);
-            if (held?.visible && !gaps.size && !lab.model.fists?.length) problems.push(phase + ': missing grip reading');
+            if (held?.visible && !gaps.size && !lab.model.fists?.length && !putsBy(lab)) problems.push(phase + ': missing grip reading');
           }
           for (const [hand, gap] of gaps) {
             const detail = `${phase}: ${hand} fist ${(gap.off * 100).toFixed(1)} cm off at frame ${gap.frame}`;
@@ -280,13 +296,15 @@ export default async function emotes(lab: Lab, options: EmotesOptions): Promise<
         const hips = lab.joints.hips.getWorldPosition(new Vec3());
         const resting = lab.model.carried?.map(node => ({
           node, size: node.scale.length(), at: node.getWorldPosition(new Vec3()), turn: node.getWorldQuaternion(new Quat()),
+          onBack: placedOn(lab.joints.chest, node),
         })) ?? [];
         for (const id of ['wave', 'cheer', 'clap', 'dance'] as const) {
           const started = playEmote(id);
           await lab.step(50);
           const fault = reached(lab, id);
           if (!resting.length) problems.push(`seated ${id}: missing gear`);
-          for (const g of resting) {
+          // (what isn't drawn is nothing's, and his quiver hangs from his back, and sways with it)
+          for (const g of resting.filter(({ node }) => !node.userData.wornOnStrap && drawsAnything(node))) {
             if (id === 'cheer') for (const item of g.node.children) {
               if (item.visible && (item.name === 'Sword' || item.name === 'Greatsword')) swordContact(item, lines, problems);
             }
@@ -304,8 +322,12 @@ export default async function emotes(lab: Lab, options: EmotesOptions): Promise<
               if (Math.abs(g.node.scale.length() - g.size) > 0.01) problems.push(`seated ${id}: gear shrank`);
               continue;
             }
-            const drift = g.node.getWorldPosition(_a).distanceTo(g.at);
-            const turn = between(g.turn, g.node.getWorldQuaternion(new Quat()));
+            // (what he hung on his back rides with it as he dances: still there, not in the world)
+            const onBack = placedOn(lab.joints.chest, g.node);
+            const stays = g.node.getWorldPosition(_a).distanceTo(g.at);
+            const rides = putsBy(lab) && onBack.at.distanceTo(g.onBack.at) < stays;
+            const drift = rides ? onBack.at.distanceTo(g.onBack.at) : stays;
+            const turn = rides ? between(g.onBack.turn, onBack.turn) : between(g.turn, g.node.getWorldQuaternion(new Quat()));
             // The warrior's resting shield turns with his idle wrist (8.4 degrees over this sequence).
             if (Math.abs(g.node.scale.length() - g.size) > 0.01 || drift > 0.03 || turn > 10)
               problems.push(`seated ${id}: gear ${resting.indexOf(g)} changed size or moved ${drift.toFixed(3)} m, ${turn.toFixed(1)} deg`);

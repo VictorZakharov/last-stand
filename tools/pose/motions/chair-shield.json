@@ -1,0 +1,13 @@
+{
+  "like": "bed-shield",
+  "seat": { "kind": "bench", "top": 0.46, "depth": 0.9 },
+  "places": {
+    "shieldClear": { "grip": [0.4, 0.98, 0.5], "points": [0, 1, 0], "faces": [0.3, 0, 1] }
+  },
+  "armL": [[0, "stood"], [0.3, "stood"], [1, "shieldClear"], [1.5, "shieldClear"],
+           [2.5, "shieldStands"], [2.6, "shieldStands"], [2.8, "offStrap"], [3.05, "rimBehind"],
+           [3.35, "rimStood"], [3.8, "rimLeant"], [3.9, "rimLeant"], [4.6, "onThighL"],
+           [5.3, "onThighL"], [6, "rimLeant"], [6.1, "rimLeant"], [6.55, "rimStood"],
+           [6.85, "rimBehind"], [7.1, "offStrap"], [7.3, "shieldStands"], [7.4, "shieldStands"],
+           [8.1, "shieldClear"], [8.7, "shieldClear"], [9.5, "stood"]]
+}

@@ -1,0 +1,30 @@
+{
+  "hero": "warrior", "weapon": "Axe", "shield": true,
+  "seat": { "kind": "log", "top": 0.6 },
+  "seconds": 10.7,
+  "places": {
+    "axeOut": { "grip": [-0.52, 0.8, 0.42], "points": [-0.3, 0.1, 1] },
+    "axeLeans": { "grip": [-0.48, 0, 0], "points": [0.1, -1, 0.6], "on": "ground", "leans": true, "swings": 0.9 },
+    "shieldLeans": { "grip": [0.58, 0, 0], "points": [0, 1, -0.4], "faces": [0.1, 0.4, 1], "on": "ground", "leans": true, "round": true, "takes": 0.45 },
+    "shieldStands": { "grip": [0.58, 0, 0], "points": [0, 1, 0], "faces": [0.1, -0.05, 1], "on": "ground", "foot": "shieldLeans", "round": true, "takes": 0.45 },
+    "offStrap": { "grip": [0, -0.22, -0.14], "points": [0, 1, 0], "rim": "shieldStands", "open": true },
+    "rimBehind": { "grip": [0, 0.08, -0.13], "points": [0, 1, 0], "rim": "shieldStands", "open": true },
+    "rimStood": { "grip": [0, 0.045, -0.045], "points": [0, 0.5, -0.85], "rim": "shieldStands" },
+    "rimLeant": { "grip": [0, 0.045, -0.045], "points": [0, 0.5, -0.85], "rim": "shieldLeans" }
+  },
+  "sit": [[0.3, 0], [1.5, 1], [9.2, 1], [10.4, 0]],
+  "back": [[1.3, [0, 0, 0]], [1.9, [16, -10, 12]], [2.05, [16, -10, 12]],
+           [3.0, [50, -20, -24]], [3.1, [50, -20, -24]], [3.9, [36, -8, -16]], [4.35, [26, -4, -12]], [5.1, [0, 0, 0]],
+           [5.8, [0, 0, 0]], [6.5, [26, -4, -12]], [7.0, [36, -8, -16]], [7.8, [50, -20, -24]], [7.9, [50, -20, -24]],
+           [8.7, [16, -10, 12]], [8.8, [16, -10, 12]], [9.4, [6, 0, 0]], [10.4, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.3, "stood"], [1.0, "axeOut"], [1.9, "axeLeans"], [2.05, "axeLeans"], [2.8, "rest"],
+           [7.9, "rest"], [8.7, "axeLeans"], [8.8, "axeLeans"], [9.5, "axeOut"], [10.4, "stood"]],
+  "armL": [[0, "stood"], [2.0, "stood"], [3.0, "shieldStands"], [3.1, "shieldStands"], [3.3, "offStrap"], [3.55, "rimBehind"],
+           [3.85, "rimStood"], [4.3, "rimLeant"], [4.4, "rimLeant"], [5.1, "rest"],
+           [5.8, "rest"], [6.5, "rimLeant"], [6.6, "rimLeant"], [7.05, "rimStood"], [7.35, "rimBehind"],
+           [7.6, "offStrap"], [7.8, "shieldStands"], [7.9, "shieldStands"], [8.9, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [2.0, "axeLeans"], [8.75, "hand"]],
+    "offhand": [[0, "hand"], [3.05, "shieldStands"], [3.85, "shieldLeans"], [6.6, "shieldStands"], [7.85, "hand"]]
+  }
+}
