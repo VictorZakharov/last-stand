@@ -25,7 +25,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `engine/` | Bulwark, the Rust engine that draws the game (WebGPU, a WebGL2 build to fall back to), and its API (`api/`) |
 | `entities/` | The player, the enemies and their AI, first person; their models (`models/`) |
 | `fx/` | Particles, the pooled point lights, transient effects and the skills' looks |
-| `game/` | The run (waves, loot, bank or continue), the warm-up at boot, the lobby floor, the scores |
+| `game/` | The run (waves, loot, bank or continue), the warm-up at boot, the lobby floor, the scores, [the village tour](../docs/agents/village-tour.md) |
 | `headless/` | The fight with nothing drawn, built for Node by the dedicated fight server (`server/fight`) |
 | `loot/` | Items, profiles, loadouts, save slots |
 | `net/` | Co-op |

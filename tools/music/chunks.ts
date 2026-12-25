@@ -5,10 +5,10 @@
 // that seam is one more crossfaded join. Every join is checked as the game plays it (`checkJoins`).
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ChunkManifest } from '../../src/data/music.ts';
+import type { ChunkLayout, ChunkManifest } from '../../src/data/music.ts';
 import { Audio, decode, encodeOpus } from './audio.ts';
 
-export type { ChunkManifest };
+export type { ChunkLayout, ChunkManifest };
 
 /** the chunks' rate (Opus's own: it codes at 48 kHz whatever it's given) */
 export const CHUNK_RATE = 48000;
@@ -92,8 +92,14 @@ export function once(audio: Audio): ChunkManifest {
   return { rate, pad: Math.round(PAD * rate), fade: step, loop: [length, length], chunks };
 }
 
+/** Straight through the entire recording once, with the same padding and joins as a music track. */
+export function spokenLayout(audio: Audio): ChunkLayout {
+  const { rate, length } = audio;
+  return { rate, pad: Math.round(PAD * rate), fade: Math.round(FADE * rate), loop: null, chunks: spans(0, length, rate) };
+}
+
 /** The frames a chunk's file holds: its span and its pad either side, cut to the track. */
-export function heldBy(manifest: ChunkManifest, span: [number, number], length: number): [number, number] {
+export function heldBy(manifest: ChunkLayout, span: [number, number], length: number): [number, number] {
   return [Math.max(0, span[0] - manifest.pad), Math.min(length, span[1] + manifest.pad)];
 }
 
@@ -103,7 +109,7 @@ export function chunkName(id: string, index: number): string {
 }
 
 /** `audio` (at `CHUNK_RATE`) written as `id`'s chunks and manifest in `dir`, any old chunks of it cleared first. */
-export function writeChunks(audio: Audio, dir: string, id: string, manifest: ChunkManifest,
+export function writeChunks(audio: Audio, dir: string, id: string, manifest: ChunkLayout,
   kbps = KBPS): number {
   if (audio.rate !== CHUNK_RATE) throw new Error(`chunks are cut at ${CHUNK_RATE} Hz, not ${audio.rate}`);
   mkdirSync(dir, { recursive: true });
@@ -127,6 +133,6 @@ function slice(audio: Audio, from: number, to: number): Audio {
 }
 
 /** Each chunk of `id` in `dir` decoded as a browser decodes it (ffmpeg, its codec delay trimmed by the container). */
-export function decodeChunks(dir: string, id: string, manifest: ChunkManifest): Audio[] {
+export function decodeChunks(dir: string, id: string, manifest: ChunkLayout): Audio[] {
   return manifest.chunks.map((_, index) => decode(join(dir, chunkName(id, index)), manifest.rate));
 }

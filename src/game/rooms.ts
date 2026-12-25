@@ -150,7 +150,8 @@ export const OPENING_TIMED: Partial<Record<RoomId, { phase: string; at: number }
 /** the rooms whose folk are seated (kept as a room is let go: they're built once a page), and the scenes being
  *  readied now (by each scene's room, `sceneOf`) */
 const seated = new Set<RoomId>();
-const readying = new Map<RoomId, Promise<void>>();
+type RoomUse = 'visit' | 'greeting';
+const readying = new Map<RoomId, { use: RoomUse; promise: Promise<void> }>();
 
 /**
  * House `id`'s scene readied to show, null where it is: its room built (game/roomsAhead.ts builds it as his hold on its
@@ -163,11 +164,18 @@ const readying = new Map<RoomId, Promise<void>>();
  * over here with the rest: met first by the engine's walk of the scene in play, it compiled as the hero walked the
  * village (`lab tutorial`).
  */
-function roomComing(id: RoomId, bar = true): Promise<void> | null {
+export function roomComing(id: RoomId, bar = true, report?: Progress,
+  { use, built }: { use: RoomUse; built?: () => void } = { use: 'visit' }): Promise<void> | null {
   const at = sceneOf(id);
   if (roomReady(at)) return null;
-  let coming = readying.get(at);
-  if (coming) return coming;
+  const existing = readying.get(at);
+  if (existing) {
+    // A door opened during the tour still needs its scenery after the resident is ready.
+    if (existing.use === 'greeting' && use === 'visit') {
+      return existing.promise.then(() => roomComing(id, bar, report, { use, built }) ?? undefined);
+    }
+    return existing.promise;
+  }
   const from = perfClock.now();
   const phases: { phase: string; at: number }[] = [];
   OPENING_TIMED[at] = phases;
@@ -182,14 +190,18 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
       progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
       await sayingStep(SAYS.room, () => finishRoom(at, painted, ROOM_SLICE_MS));
       timed('built');
+      built?.();
       await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
       timed('folk seated');
       progress(ROOM_COMPILED.from);
-      await AHEAD.handOver?.([G.arena.roomOf(at).group]);
-      timed('handed over');
+      // The tour borrows the resident, leaving the room's meshes for the first visit.
+      const room = G.arena.roomOf(id);
+      const resident = use === 'greeting' ? room.keeper?.() ?? room.odo?.() ?? room.folk?.() : null;
+      await AHEAD.handOver?.([resident?.root ?? G.arena.roomOf(at).group]);
+      timed(resident ? 'resident handed over' : 'handed over');
       await compiled(progress);
       timed('compiled');
-      roomMadeReady(at);
+      if (!resident) roomMadeReady(at);
     } finally {
       roomOpening(at, false);
     }
@@ -198,6 +210,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const told: { to: Progress | null; share: number } = { to: null, share: 0 };
   const working = build((share, glideMs) => {
     told.share = share;
+    report?.(share, glideMs);
     told.to?.(share, glideMs);
   });
   // (under the bar, shown full for a moment before the room: gone the moment its work was done, a short wait's bar was
@@ -220,8 +233,8 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     else await readyingWhile(`Opening ${HOUSES[id].name}`, shown);
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
-  coming = (barred ? barLater() : working).finally(() => readying.delete(at));
-  readying.set(at, coming);
+  const coming = (barred ? barLater() : working).finally(() => readying.delete(at));
+  readying.set(at, { use, promise: coming });
   return coming;
 }
 
@@ -245,6 +258,12 @@ async function seatFolk(id: RoomId): Promise<void> {
 /** Whether every room of house `id`'s scene that has folk has them seated. */
 const seatedAll = (id: RoomId): boolean =>
   roomsOfScene(id).every((room) => !G.arena.rooms[room]?.seatFolk || seated.has(room));
+
+/** Seated residents survive the release of their room's meshes. Wait for any
+ *  opening in progress, since seatFolk marks its work before its first yield. */
+export function residentsReady(id: RoomId): boolean {
+  return seated.has(id) && !readying.has(sceneOf(id));
+}
 
 /** The pipelines compiling waited for, the bar told how many of them are done. */
 async function compiled(progress: Progress): Promise<void> {

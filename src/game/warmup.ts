@@ -46,7 +46,7 @@ import { readyNow, readyStep, sayingStep } from './readyingSteps';
 import { SAYS } from './readyingWords';
 import { roomSamples } from './roomsAhead';
 import {
-  approached, isAsked, isReadying, isWarm, markWarm, want, wanted, warming, warmingRuns, type Need,
+  approached, isAsked, isReadying, isWarm, markWarm, want, wanted, warming, warmingRuns, type Need, heroesUrged,
 } from './warm';
 AHEAD.readying = isReadying;
 
@@ -622,7 +622,7 @@ async function warmAtOnce(need: Need, parts: Part[], progress: (share: number) =
  * Z7FP-MNKT, `npm run stalls -- --scenario boot --warm-behind --js`).
  */
 const heroInDemand = (): boolean =>
-  isReadying() || hallOpen();
+  isReadying() || hallOpen() || heroesUrged();
 const behindSlice = (): number => isReadying() || hallOpen() ? BAR_SLICE_MS
   : heroInDemand() ? BEHIND.ms : Math.min(0.5, BEHIND.ms);
 

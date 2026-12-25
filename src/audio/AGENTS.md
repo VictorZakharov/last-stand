@@ -1,6 +1,6 @@
 # `src/audio`
 
-The recorded audio here covers music and Hollis’s medallion performance (`music/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Keep other effects synthesized with WebAudio (`core/audio.ts`).
+The recorded audio here covers music and Hollis’s medallion performance (`music/`), the owner’s recorded village tour (`tour/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Music and the tour stream as WebM Opus chunks with an MP3 fallback. Keep other effects synthesized with WebAudio (`core/audio.ts`).
 
 ## Notes by module
 
@@ -18,6 +18,6 @@ The recorded audio here covers music and Hollis’s medallion performance (`musi
 - `speech.ts` plays a single local line through Effects and Master. A line belongs to the room where it began, including while it loads and through a chess follow-up. Changing the reply cancels pending fetches and fades the old voice. On leaving a finished chess game, keep the result and replace any pending rematch line with the farewell. Keep `chessFarewell` separate because `stepFarewell` silences door lines while the villager walks back from the board. `addressing` follows playback for the speaker’s glance and the pause in his work. The same decoded samples drive the speaker's model and portrait on the audio clock.
 - `voiceRoom.ts` places the speaker’s head relative to the hero’s ears. The camera sets left and right, so zooming out leaves the distance alone. Direct sound stays full to 1.5 m and falls to a quarter at 7.5 m. The room’s short stereo reflections fade more slowly. Disconnect both paths on room change even when the recording has ended. `lab talk` checks rendered samples and `lab talk --voices odo` records a first-person comparison.
 
-The music plays through a volume of its own and the master's (`musicOutput` in `core/audio.ts`, the pause menu's Music and Master sliders, #408), not straight to the speakers.
+The music plays through a volume of its own and the master's (`musicOutput` in `core/audio.ts`, the pause menu's Music and Master sliders, #408), not straight to the speakers. The narrator goes through the master alone. Rebuild its chunks with `npm run music -- tour-chunks src/audio/tour/tour-voice.mp3`. Keep the timing JSON beside the fallback intact.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md); each directory under this one has an AGENTS.md of its own.

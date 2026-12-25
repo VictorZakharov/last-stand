@@ -184,7 +184,7 @@ interface Flames { uFrame: { value: number }; drawn: () => boolean; volume: () =
 
 /** A fire's flames, by the place it burns at (`userData.flames` on its volume, world/fire.ts: the material it's
  *  drawn with shows no uniforms, and read off the material the check found no flames at all). */
-function flamesNear(x: number, z: number): Flames {
+export function flamesNear(x: number, z: number): Flames {
   let found: Flames | null = null;
   let nearest = 3;
   G.scene.traverse((object) => {

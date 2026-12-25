@@ -332,6 +332,9 @@ function rayNearCircle2D(r: Ray, x: number, z: number, rad: number, maxT: number
  * over the floor under it. A shot goes there and nowhere else: aimed at a man's chest over the floor, it flew over a
  * log, and on a foe the aim snapped to its feet. `offHero`: a body's point kept `AIM.near` off the hero (the crosshair's).
  */
+/** how far along the aim's ray foes are looked for (m) */
+const GRID_REACH = 300;
+
 function aimAlong(far: number, offHero = false): void {
   const r = ray.ray;
   let best = far, what = 'none', floor = far;
@@ -352,8 +355,11 @@ function aimAlong(far: number, offHero = false): void {
   };
   // Test non-rigged swarm foes directly inline (single cylinder test, zero closures/allocations), shrinking `best`
   // immediately so farther rigged foes and obstacles behind the nearest swarm foe are skipped.
+  // (the grid walked no further than any arena is wide: a near level ray meets the floor kilometres off, and walking
+  // every cell out to there held the page two seconds)
+  const reach = Math.min(best, GRID_REACH);
   const foePool: readonly Enemy[] = Number.isFinite(best)
-    ? (queryFoeRay(r.origin.x, r.origin.z, r.direction.x * best, r.direction.z * best, 0.5, _rayFoes), _rayFoes)
+    ? (queryFoeRay(r.origin.x, r.origin.z, r.direction.x * reach, r.direction.z * reach, 0.5, _rayFoes), _rayFoes)
     : G.enemies;
   for (let i = 0; i < foePool.length; i++) {
     const e = foePool[i];
