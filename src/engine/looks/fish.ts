@@ -57,9 +57,9 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let fin = in.c0.w;
   let seed = in.c1.x;
   let high = in.c1.y;
-  var back = vec3f(0.12, 0.1, 0.045);
-  var flank = vec3f(0.36, 0.27, 0.1);
-  var belly = vec3f(0.66, 0.58, 0.38);
+  var back = vec3f(0.24, 0.165, 0.055);
+  var flank = vec3f(0.56, 0.39, 0.12);
+  var belly = vec3f(0.74, 0.62, 0.36);
   var fins = vec3f(0.24, 0.17, 0.07);
   let skin = vec2f(share * 15.0 + seed * 31.0, round * 6.0);
   var mark = 0.0;
@@ -74,8 +74,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     red = (1.0 - smoothstep(0.7, 1.0, one)) * smoothstep(0.38, 0.45, round) * (1.0 - smoothstep(0.62, 0.7, round));
   } else if (kind == 1) {
     // (a perch: bars down a green gold side, its lower fins and tail red)
-    back = vec3f(0.07, 0.095, 0.035);
-    flank = vec3f(0.33, 0.33, 0.09);
+    back = vec3f(0.13, 0.17, 0.05);
+    flank = vec3f(0.47, 0.46, 0.11);
     belly = vec3f(0.68, 0.6, 0.4);
     let bar = sin((share + 0.33) * 48.0 + sin(round * 5.0) * 0.4);
     mark = smoothstep(0.1, 0.65, bar) * smoothstep(0.3, 0.55, round) * smoothstep(-0.36, -0.3, share) * (1.0 - smoothstep(0.24, 0.3, share)) * 0.85;
@@ -83,16 +83,16 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     fins = mix(vec3f(0.62, 0.13, 0.03), vec3f(0.16, 0.17, 0.08), smoothstep(0.02, 0.1, high));
   } else if (kind == 2) {
     // (a dace: silver, blue grey over the back, its scales in rows)
-    back = vec3f(0.075, 0.11, 0.12);
-    flank = vec3f(0.5, 0.54, 0.52);
+    back = vec3f(0.17, 0.24, 0.27);
+    flank = vec3f(0.66, 0.71, 0.7);
     belly = vec3f(0.78, 0.78, 0.74);
     fins = vec3f(0.36, 0.24, 0.14);
     let scale = abs(sin(share * 70.0)) * abs(sin(round * 26.0 + share * 35.0));
     flank *= 0.84 + 0.24 * scale;
   } else if (kind == 3) {
     // (a pike: olive, flecked pale in broken rows)
-    back = vec3f(0.06, 0.075, 0.025);
-    flank = vec3f(0.17, 0.19, 0.06);
+    back = vec3f(0.12, 0.145, 0.04);
+    flank = vec3f(0.29, 0.31, 0.09);
     belly = vec3f(0.6, 0.56, 0.36);
     fins = vec3f(0.26, 0.14, 0.05);
     let fleck = fish_spots(vec2f(share * 22.0, round * 9.0), 0.34);
