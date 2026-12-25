@@ -11,6 +11,7 @@ const ASKED_AT: readonly (readonly [task: string, step: string, after: number])[
   ['sweep', 'fetch broom', 5], ['sweep', 'fetch broom', 45], ['sweep', 'sweep', 10], ['sweep', 'sweep', 200],
   ['sweep', 'put back broom', 5], ['stoke', 'fetch poker', 45], ['stoke', 'stoke fire', 60], ['longTable', 'wipe table', 60],
   ['bottles', 'tidy bottles', 30], ['wipeBar', 'wipe bar', 30],
+  ['plates', 'study plates', 30],
 ];
 /** the frames given him to come to that step, and to bring the ale at all */
 const COMES_IN = 2400, BRINGS_IN = 3600;
