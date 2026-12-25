@@ -208,14 +208,14 @@ function gapsOf(groups, triangles) {
 const LOOKED_AT = 40;
 
 /** Whether any of a part can be seen past everything else. */
-function shows(group, triangles) {
+function shows(group, nearby) {
   const step = Math.max(1, Math.floor(group.length / LOOKED_AT));
   return group.some(({ corners: c }, index) => {
     if (index % step) return false;
     const normal = normalOf(c), length = Math.hypot(...normal);
     if (length < 1e-10) return false;
     const middle = [0, 1, 2].map((k) => (c[k] + c[k + 3] + c[k + 6]) / 3);
-    return inSight(middle, normal.map((value) => value / length), triangles);
+    return inSight(middle, normal.map((value) => value / length), nearby);
   });
 }
 
@@ -250,7 +250,8 @@ export function floating(triangles) {
     loose.get(root).push(triangles[index]);
   });
   // (what nobody can see is no fault: a bed's seam inside its mattress)
-  const groups = [...loose.values()].filter((group) => shows(group, triangles));
+  const nearby = loose.size ? new Nearby(triangles) : null;
+  const groups = [...loose.values()].filter((group) => shows(group, nearby));
   const gaps = gapsOf(groups, triangles);
   return groups.map((group, index) => ({ ...describe(group), gap: gaps[index] }));
 }
@@ -315,11 +316,50 @@ function meets(from, way, far, c) {
   return t > 0 && t < far;
 }
 
+/** how far off a surface is looked at from (m), and the side of the cells what's in the way is looked for in */
+const SIGHT = 0.5;
+const SIGHT_CELL = 0.25;
+
+/** The triangles by the cells their boxes lie in: a line of sight asks those near it alone. Asking every one, a room's
+ *  200 thousand held each patch for a second. */
+class Nearby {
+  constructor(triangles) {
+    this.cells = new Map();
+    triangles.forEach(({ corners }) => {
+      const box = boxOf(corners);
+      this.over(box.slice(0, 3), box.slice(3), (key) => {
+        if (!this.cells.has(key)) this.cells.set(key, []);
+        this.cells.get(key).push(corners);
+      });
+    });
+  }
+
+  /** Calls `visit` with the key of every cell the box from `low` to `high` lies in, till it says true. */
+  over(low, high, visit) {
+    const from = low.map((value) => Math.floor(value / SIGHT_CELL));
+    const to = high.map((value) => Math.floor(value / SIGHT_CELL));
+    for (let x = from[0]; x <= to[0]; x++) {
+      for (let y = from[1]; y <= to[1]; y++) {
+        for (let z = from[2]; z <= to[2]; z++) if (visit(cellKey(x, y, z))) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether anything stands within `SIGHT` of `from` along `way` (unit times its lean). */
+  blocks(from, way) {
+    const end = from.map((value, k) => value + way[k] * SIGHT);
+    const low = from.map((value, k) => Math.min(value, end[k]));
+    const high = from.map((value, k) => Math.max(value, end[k]));
+    return this.over(low, high, (key) => this.cells.get(key)?.some((corners) => meets(from, way, SIGHT, corners)));
+  }
+}
+
 /** Ways looked from a surface, leaning off its normal: seen along any of them, it's in sight. */
 const LEANS = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]];
 
-/** Whether the middle of a shared patch can be seen from half a metre off. */
-function inSight(middle, normal, triangles) {
+/** Whether the middle of a shared patch can be seen from half a metre off, past what's `nearby`. */
+function inSight(middle, normal, nearby) {
   const side = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const a = [normal[1] * side[2] - normal[2] * side[1], normal[2] * side[0] - normal[0] * side[2],
     normal[0] * side[1] - normal[1] * side[0]];
@@ -327,7 +367,7 @@ function inSight(middle, normal, triangles) {
   const from = middle.map((value, k) => value + normal[k] * 0.0005);
   return LEANS.some(([u, v]) => {
     const way = normal.map((value, k) => value + a[k] * u + b[k] * v);
-    return !triangles.some((triangle) => meets(from, way, 0.5, triangle.corners));
+    return !nearby.blocks(from, way);
   });
 }
 
@@ -341,9 +381,12 @@ const boxOf = (c) => [0, 1, 2].map((k) => Math.min(c[k], c[3 + k], c[6 + k]))
 /** Whether two boxes are clear of each other. */
 const apart = (one, two) => [0, 1, 2].some((k) => one[k] > two[k + 3] + ONE_PLANE || two[k] > one[k + 3] + ONE_PLANE);
 
-/** The pairs of parts with surfaces in one plane, in sight and painted unlike: where, how much they share, and both looks. */
-export function flickering(triangles) {
+/** The pairs of parts with surfaces in one plane, in sight and painted unlike: where, how much they share, and both
+ *  looks. With `alike`, those of one look too (`unlike` false): two pieces of one stone, each with its picture laid
+ *  from its own corner, flicker as well; but never two faces of one material that is a plain colour (`plain`). */
+export function flickering(triangles, { alike = false } = {}) {
   const parts = partsOfTriangles(triangles);
+  const nearby = new Nearby(triangles);
   const planes = new Map();
   triangles.forEach(({ corners }, index) => {
     const normal = normalOf(corners), length = Math.hypot(...normal);
@@ -362,8 +405,9 @@ export function flickering(triangles) {
     for (let i = 0; i < faces.length; i++) {
       for (let k = i + 1; k < faces.length; k++) {
         const one = faces[i], two = faces[k];
-        if (one.part === two.part || one.look === two.look || apart(one.box, two.box)) continue;
+        if (one.part === two.part || (!alike && one.look === two.look) || apart(one.box, two.box)) continue;
         const first = triangles[one.index], second = triangles[two.index];
+        if (first.plain && second.plain && first.material === second.material) continue;
         if (Math.abs(one.at - two.at) > ONE_PLANE) continue;
         if (one.unit[0] * two.unit[0] + one.unit[1] * two.unit[1] + one.unit[2] * two.unit[2] < SAME_WAY) continue;
         const sizes = one.unit.map(Math.abs), axis = sizes.indexOf(Math.max(...sizes));
@@ -371,7 +415,8 @@ export function flickering(triangles) {
         const area = shape.length > 2 ? Math.abs(areaOf(shape)) / sizes[axis] : 0;
         if (area < 1e-8) continue;
         const pair = [parts[one.index], parts[two.index]].sort((a, b) => a - b).join(':');
-        const patch = found.get(pair) ?? { area: 0, seen: false, tried: 0, looks: [first.look, second.look], at: null };
+        const patch = found.get(pair) ?? { area: 0, seen: false, tried: 0, unlike: first.look !== second.look,
+          looks: [first.look, second.look], at: null, faces: one.unit };
         const [a, b] = [0, 1, 2].filter((axisAt) => axisAt !== axis);
         const middle = [0, 0, 0];
         middle[a] = shape.reduce((sum, point) => sum + point[0], 0) / shape.length;
@@ -381,7 +426,7 @@ export function flickering(triangles) {
         // (looked at till it's seen, a few places a pair: each asks every triangle)
         if (!patch.seen && patch.tried < SIGHTS) {
           patch.tried++;
-          patch.seen = inSight(middle, one.unit, triangles);
+          patch.seen = inSight(middle, one.unit, nearby);
           if (patch.seen) patch.at = middle;
         }
         // (each pair of triangles is met twice, once a step of its plane)

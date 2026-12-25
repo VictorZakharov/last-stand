@@ -14,6 +14,10 @@ const ROOT = resolve(HERE, '../..');
 const OUT = join(HERE, 'out');
 /** the page: a picture's height in pixels is the window's */
 const WINDOW = { width: 900, height: 720 };
+/** the page for a room, as wide as a player's */
+const ROOM_WINDOW = { width: 1200, height: 750 };
+/** the rooms' pictures on a sheet: how many across, how high each (px) */
+const SHEET = { across: 3, high: 400 };
 /** how long the page may take to come up, and a motion to play (ms) */
 const MOST = 90_000;
 /** how many moments a strip shows, and how high each picture of it is (px) */
@@ -34,7 +38,9 @@ const TURNED = 45;
 
 /** The command line: the motions' files, and its switches (README.md). */
 function readArguments(words) {
-  const asked = { files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keeper: null };
+  const asked = {
+    files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keeper: null, room: null, as: 'third',
+  };
   const keeper = { task: '', from: 'walk', after: 0, then: undefined, hero: undefined, table: undefined, seconds: 3 };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--film') asked.film = true;
@@ -42,6 +48,8 @@ function readArguments(words) {
     else if (words[k] === '--views') asked.views = words[++k].split(',');
     else if (words[k] === '--at') asked.moments = words[++k].split(',').map(Number);
     else if (words[k] === '--keeper') asked.keeper = Object.assign(keeper, { task: words[++k] });
+    else if (words[k] === '--room') Object.assign(asked, { room: words[++k], views: null });
+    else if (words[k] === '--as') asked.as = words[++k];
     else if (words[k] === '--from') keeper.from = words[++k];
     else if (words[k] === '--after') keeper.after = Number(words[++k]);
     else if (words[k] === '--then') keeper.then = words[++k];
@@ -51,12 +59,12 @@ function readArguments(words) {
     else if (words[k].startsWith('--')) throw new Error(`pose: no option ${words[k]} (README.md lists them)`);
     else asked.files.push(resolve(words[k]));
   }
-  if (!asked.files.length && !asked.keeper) throw new Error('pose: a motion\'s file (tools/pose/motions/fire.json)');
+  if (!asked.files.length && !asked.keeper && !asked.room) throw new Error('pose: a motion\'s file (tools/pose/motions/fire.json)');
   return asked;
 }
 
 /** The studio's page on a server and a browser of its own. */
-async function openStudio() {
+async function openStudio(viewport) {
   const server = await createServer({
     root: ROOT,
     logLevel: 'error',
@@ -66,7 +74,7 @@ async function openStudio() {
   await server.listen();
   useLocalTemp(OUT);
   const browser = await launchBrowser();
-  const page = await browser.newPage({ viewport: WINDOW, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
   page.on('console', (line) => {
@@ -130,6 +138,23 @@ async function playKeeper({ page, errors }, asked) {
   console.log(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)}`);
 }
 
+/** A house's room pictured from its eyes (room.ts): each picture by its name, and a sheet of them all. */
+async function pictureRoom({ page, errors }, { room, views, as }) {
+  const began = performance.now();
+  const ask = ([id, asked, view]) => window.poseStudio.room(id, asked, view);
+  const pictures = await page.evaluate(ask, [room, views, as]);
+  const into = join(OUT, `room-${room}`);
+  mkdirSync(into, { recursive: true });
+  for (const { name, picture } of pictures) {
+    writeFileSync(join(into, `${name.replaceAll(' ', '-')}.jpg`), bytesOf(picture));
+  }
+  const sheet = join(into, 'sheet.jpg');
+  await joined(pictures.map(({ picture }) => bytesOf(picture)), SHEET, sheet);
+  pictures.forEach(({ name }, k) => console.log(`  ${k + 1}. ${name}`));
+  for (const error of errors) console.log(`  FAILED: ${error}`);
+  console.log(`${room}: ${relative(ROOT, sheet)} in ${seconds(performance.now() - began)}`);
+}
+
 /** What was read of a motion, a line each: each arm solved, and what's wrong with it (short of a place it only goes by
  *  is no fault: of one where it lets a piece go or takes it, it is). */
 function saidOf({ solved, under }, { pieces = {} }) {
@@ -169,15 +194,15 @@ function filmed(name, rows) {
   return file;
 }
 
-/** Each save of the game's code played again, the page loaded anew with it, till the command is stopped. */
-function watchKeeper(studio, asked) {
+/** Each save of the game's code played again by `play`, the page loaded anew with it, till the command is stopped. */
+function watchCode(studio, asked, play) {
   let busy = Promise.resolve();
   let timer = null;
   const again = () => {
     busy = busy.then(async () => {
       studio.server.moduleGraph.invalidateAll();
       await openPage(studio);
-      await playKeeper(studio, asked);
+      await play(studio, asked);
     }).catch((error) => console.log(`FAILED ${error.message}`));
   };
   for (const folder of KEEPER_CODE) {
@@ -187,7 +212,7 @@ function watchKeeper(studio, asked) {
       timer = setTimeout(again, SAVED);
     });
   }
-  console.log('watching his code: each save is played again (Ctrl+C ends it)');
+  console.log('watching the code: each save is played again (Ctrl+C ends it)');
 }
 
 /** Each save of a motion's file played again, till the command is stopped. */
@@ -210,7 +235,7 @@ const asked = readArguments(process.argv.slice(2));
 lowerPriority();
 mkdirSync(OUT, { recursive: true });
 const began = performance.now();
-const studio = await openStudio();
+const studio = await openStudio(asked.room ? ROOM_WINDOW : WINDOW);
 console.log(`the studio's page in ${seconds(performance.now() - began)}`);
 let failed = false;
 for (const file of asked.files) {
@@ -225,7 +250,14 @@ if (asked.keeper) {
     console.log(`FAILED ${[error.message, ...studio.errors].join('\n')}`);
   });
 }
-if (asked.watch && asked.keeper) watchKeeper(studio, asked);
+if (asked.room) {
+  await pictureRoom(studio, asked).catch((error) => {
+    failed = true;
+    console.log(`FAILED ${[error.message, ...studio.errors].join('\n')}`);
+  });
+}
+if (asked.watch && asked.keeper) watchCode(studio, asked, playKeeper);
+else if (asked.watch && asked.room) watchCode(studio, asked, pictureRoom);
 else if (asked.watch) watchFiles(studio, asked);
 else {
   await studio.browser.close();
