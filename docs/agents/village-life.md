@@ -162,3 +162,18 @@ yard's back corner, the fence there buried 0.86 m deep and a shot at the corner 
 - The maps draw all of it from the same plans (`ui/villageMinimapLand.ts`).
 - `lab villageabove --only river,farm,greenhouse,windmill` pictures it and `--film` films it; `lab village --only
   landClicks` clicks on the bridges and both banks.
+
+## There on a busy PC
+
+From Victor's play of #1693: "animals sometimes not there on load, but on lower load, its there"; "can't walk forward here".
+
+- **The animals and the watchmen stand within seconds of the lobby, whatever the load** (`game/villageFolk.ts`,
+  `FOLK_SOON`): left to the idle queue, a PC with no idle time never built them. They get a small share of each frame
+  instead. The animals' bodies (2 s of sculpting) are made in a worker (`world/beasts/skins.worker.ts`), so nothing it
+  imports may touch the page. `lab village --only folkInTime`: all there in 254 frames of 33 ms, 14.5 ms the longest
+  frame's building.
+- **A yard's prop keeps bodies off as drawn** (`asDrawn` in `world/solids.ts`): one box round the washing line kept them
+  off 7.5 by 2.3 m of empty grass. `lab solids --rooms village` names a wall with nothing in it.
+- **What stands over the village's land is met by rays cut to its spot** (`cutTo` in `world/trials/settle.ts`): the land is
+  one mesh, and every ray under every fallen stone met all of it. With the CPU 4 times slower, "Raising the walls" took
+  28 s on a return, 18.7 now (main's flat village 13): `npm run stalls -- --scenario boot --cpu-slowdown 4 --cold-return`.

@@ -128,6 +128,8 @@ export interface ProjectileOpts {
   /** it hits only a foe it's level with (an arrow on its arc flies over heads): one whose body it meets, as drawn,
    *  before its point goes into the ground in front of it */
   level?: boolean;
+  /** the training yard's fence lets it by, to stand in what it meets beyond (an arrow): it strikes no foe out there */
+  pastFence?: boolean;
   /** how far ahead of where it is it strikes (m): an arrow's point, half its length on (struck with its middle, an
    *  arrow aimed low at a foe went into the ground in front of it first) */
   point?: number;
@@ -191,6 +193,7 @@ export class Projectile {
   readonly swept: boolean;
   private readonly predictHead: boolean;
   readonly level: boolean;
+  private readonly pastFence: boolean;
   readonly point: number;
   readonly pierce: boolean;
   readonly ignore: Set<Enemy>;
@@ -235,6 +238,7 @@ export class Projectile {
     this.swept = !!o.swept;
     this.predictHead = o.predictHead ?? true;
     this.level = !!o.level;
+    this.pastFence = !!o.pastFence;
     this.point = o.point ?? 0;
     this.pierce = !!o.pierce;
     this.ignore = o.ignore ?? new Set();
@@ -289,7 +293,7 @@ export class Projectile {
     this.mesh.visible = k > 0;
     // (the yard's fence holds flights: past it they fade within the fade band and deal nothing out there)
     let yardFaded = false, yardGone = false, yardFade = 1;
-    if (!this.hostile && this.by && yardBinds()) {
+    if (!this.hostile && this.by && !this.pastFence && yardBinds()) {
       const clear = yardClearance(this.pos.x, this.pos.z);
       if (clear <= -YARD_FADE) yardGone = true;
       else if (clear < 0) { yardFaded = true; yardFade = Math.max(0.05, (clear + YARD_FADE) / YARD_FADE); }

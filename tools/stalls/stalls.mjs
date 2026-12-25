@@ -58,6 +58,8 @@ const ITEM_MOVED_MS = 300;
 const STYLE_SETTLE_MS = 500;
 /** how long a page started again after another's turn is given to settle before it plays (ms) */
 const THAW_SETTLE_MS = 1500;
+/** the scenario whose keys come before the lobby's warm-ups are done (firstKeys.mjs) */
+const FIRST_KEYS = 'keys';
 /** how long a page is given to stop once asked (ms): its next frame's script */
 const PAUSE_MS = 5000;
 
@@ -82,8 +84,16 @@ async function openGame(context, url, options) {
   page.on('pageerror', (error) => errors.push(String(error)));
   await slowCpu(page, options.cpuSlowdown);
   await page.goto(url, { waitUntil: 'load' });
-  await waitLoaded(page);
+  // (the first keys are pressed as the lobby shows, the warm-ups behind it still on)
+  if (options.scenario === FIRST_KEYS) await waitShown(page);
+  else await waitLoaded(page);
   return { page, errors };
+}
+
+/** Waits out the loading screen, a first visit's hero chosen on the screen it opens on. */
+async function waitShown(page) {
+  await page.waitForFunction(loaded, null, { timeout: LOAD_TIMEOUT_MS, polling: 250 });
+  await page.evaluate(chooseIfAsked);
 }
 
 /**
@@ -92,8 +102,7 @@ async function openGame(context, url, options) {
  * `src/game/warmup.ts`): a lobby's scenario read its frames as the fight compiled under them, a median of 20.8 ms.
  */
 async function waitLoaded(page) {
-  await page.waitForFunction(loaded, null, { timeout: LOAD_TIMEOUT_MS, polling: 250 });
-  await page.evaluate(chooseIfAsked);
+  await waitShown(page);
   await page.waitForFunction(equipmentShown, null, { timeout: LOAD_TIMEOUT_MS, polling: 250 });
   await page.waitForFunction(fightWarm, null, { timeout: LOAD_TIMEOUT_MS, polling: 250 });
 }

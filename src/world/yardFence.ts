@@ -1,15 +1,13 @@
 // What the training yard's fence draws for an arrow to stand in: its posts, its rails, the shields hung on it and the
 // flags' poles (from Kenneth's play: "arrows don't stay on ... shields in training yard ... fence for example, arrow
-// should stay"). The fence holds every flight 8 cm before its line (`FENCE_IN`, game/yardBounds.ts), short of its own
-// wood, so an arrow vanished there whatever it was about to strike. One that goes between the rails or over them still
-// fades at the fence, as the yard's bound has it.
-import { Mesh, Raycaster, Vec3, type Hit, type Node } from '../engine/api/index.ts';
+// should stay"; Victor's: "no arrows disappear"). The fence held every flight 8 cm before its line, short of its own
+// wood, so an arrow vanished there whatever it was about to strike. One that goes between the rails or over them flies
+// on, dealing nothing, and stands in what it meets.
+import { Mesh, type Ray, Raycaster, Vec3, type Hit, type Node } from '../engine/api/index.ts';
 import { groundHeight } from './ground';
 
 /** how near the fence's line a flight is tried against its wood (m): the shields stand 20 cm in from it */
 export const WOOD_NEAR = 0.4;
-/** how far on past where the fence cut a flight its wood is looked for (m): a post's far face, met at a slant */
-const THROUGH = 0.35;
 /** how thick an arrow is against the wood (m): its line alone passed a hair over a rail it was seen to strike */
 const THICK = 0.03;
 
@@ -37,9 +35,9 @@ export function keepFenceWood(of: Node): void {
 }
 
 /** Where an arrow's point going the unit way `dir` from `a` to `b` meets the fence's wood, into `out`; false if it
- *  meets none. `cut`: the fence stopped it at `b`, and what it was about to strike lies just past there. */
-export function meetsFenceWood(a: Vec3, b: Vec3, dir: Vec3, cut: boolean, out: Vec3): boolean {
-  const far = a.distanceTo(b) + (cut ? THROUGH : 0);
+ *  meets none. */
+export function meetsFenceWood(a: Vec3, b: Vec3, dir: Vec3, out: Vec3): boolean {
+  const far = a.distanceTo(b);
   for (const up of [0, THICK, -THICK]) {
     ray.set(from.copy(a).setY(a.y + up), dir);
     ray.far = far;
@@ -51,4 +49,15 @@ export function meetsFenceWood(a: Vec3, b: Vec3, dir: Vec3, cut: boolean, out: V
     if (out.y > groundHeight(out.x, out.z)) return true;
   }
   return false;
+}
+
+/** How far along the aim's ray the fence's wood is first met, past `near` and `far` at the most. */
+export function fenceAlong(aim: Ray, near: number, far: number): number {
+  ray.set(aim.origin, aim.direction);
+  ray.near = near;
+  ray.far = far;
+  hits.length = 0;
+  ray.intersectObjects(parts, false, hits);
+  ray.near = 0;
+  return hits.reduce((least, hit) => Math.min(least, hit.distance), far);
 }
