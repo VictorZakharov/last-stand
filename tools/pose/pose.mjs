@@ -1,6 +1,7 @@
 // `npm run pose`: a hero's motion played from a small file on a page with the engine and him alone (stage.ts), or the
-// tavern's keeper at a task in his room (keeper.ts) or the library's scholar on a round (scholar.ts), as a strip of pictures in seconds, played again on each save
-// (`--watch`), or filmed (`--film`). The studio kept up (`--keep`) answers each command without a page of its own.
+// tavern's keeper at a task in his room (keeper.ts) or the library's scholar on a round (scholar.ts), as a strip of
+// pictures in seconds, played again on each save (`--watch`), or filmed (`--film`); or a house's room pictured from
+// its eyes (room.ts, `--room`). The studio kept up (`--keep`) answers each command without a page of its own.
 // README.md says how. (What a page of its own needs, Vite and a browser's driver, is loaded only for one: a command
 // answered by the kept studio waited 4 s for them.)
 import { mkdirSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { askKept } from './askKept.mjs';
 
 /** Everything `asked` names played on `studio`: whether any of it failed. */
 async function playAll(studio, asked, say = console.log) {
-  const { playFile, playFolk } = await import('./plays.mjs');
+  const { pictureRoom, playFile, playFolk } = await import('./plays.mjs');
   let failed = false;
   const fails = (error) => {
     failed = true;
@@ -20,6 +21,7 @@ async function playAll(studio, asked, say = console.log) {
   };
   for (const file of asked.files) await playFile(studio, file, asked, say).catch(fails);
   if (asked.keeper || asked.scholar) await playFolk(studio, asked, say).catch(fails);
+  if (asked.room) await pictureRoom(studio, asked, say).catch(fails);
   return failed;
 }
 
@@ -31,8 +33,9 @@ async function playAlone(asked) {
   console.log(`the studio's page in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   const failed = await playAll(studio, asked);
   if (asked.watch) {
-    const { watchFiles, watchFolk } = await import('./watching.mjs');
+    const { watchFiles, watchFolk, watchRoom } = await import('./watching.mjs');
     if (asked.keeper || asked.scholar) watchFolk(studio, asked);
+    else if (asked.room) watchRoom(studio, asked);
     else watchFiles(studio, asked);
     return;
   }

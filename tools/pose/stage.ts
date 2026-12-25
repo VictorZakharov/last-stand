@@ -9,7 +9,10 @@ import { particles } from '../../src/fx/particles';
 import { G } from '../../src/state';
 import { setRelief } from '../../src/world/ground';
 import { envMap } from '../../src/world/props';
+import type { ViewMode } from '../../src/core/renderer';
+import type { RoomId } from '../../src/data/houses';
 import type { Lab } from '../lab/page/lab';
+import type { Eye } from '../lab/page/roomViews';
 import { cameraOn, studio, studioPicture } from '../lab/page/studio';
 import { Actor, type Read, type Spot } from './actor';
 import { flowsOf, stopsOf, type Flow } from './flow';
@@ -176,4 +179,14 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
-Object.assign(window, { poseStudio: { play, keeper, scholar, stage, booted } });
+/** A house's room pictured from its eyes (room.ts), fetched only when one is asked for. */
+async function room(id: RoomId, views: string[] | null, view: ViewMode): Promise<{ name: string; picture: string }[]> {
+  await booted;
+  const { roomPictures } = await import('./room');
+  const eyes = import.meta.glob<Record<string, Eye>>('../lab/page/roomEyes/*.ts', { import: 'EYES' });
+  const named = eyes[`../lab/page/roomEyes/${id}.ts`];
+  if (!named) throw new Error(`no eyes for "${id}": tools/lab/page/roomEyes/${id}.ts names them`);
+  return roomPictures(id, await named(), views, view);
+}
+
+Object.assign(window, { poseStudio: { play, keeper, scholar, room, stage, booted } });
