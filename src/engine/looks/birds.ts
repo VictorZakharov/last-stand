@@ -181,10 +181,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     legs = vec3f(0.06, 0.045, 0.035);
   } else if (kind == 3) {
     // (a dove: blue grey, wine at its breast, green and purple at its neck, white on its neck and wing)
-    back = vec3f(0.27, 0.31, 0.37);
-    belly = vec3f(0.56, 0.54, 0.56);
-    breast = vec3f(0.5, 0.31, 0.32);
-    wing = vec3f(0.36, 0.38, 0.42);
+    back = vec3f(0.17, 0.2, 0.25);
+    belly = vec3f(0.36, 0.34, 0.37);
+    breast = vec3f(0.34, 0.19, 0.2);
+    wing = vec3f(0.24, 0.26, 0.3);
     tip = vec3f(0.07, 0.07, 0.08);
     edge = vec3f(0.62, 0.64, 0.67);
     tail = mix(vec3f(0.3, 0.33, 0.38), vec3f(0.05, 0.05, 0.06), smoothstep(0.62, 0.72, along));
