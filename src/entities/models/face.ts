@@ -878,6 +878,9 @@ const VARIANTS = {
   // Wren Tallis the falconer: thirty, brown and freckled from the walls, wide eyes
   falconer: { base: 'mage', F: { ...WOMAN, jaw: 38, noseLen: 47, eyeOpen: 3.9, iris: [0.42, 0.33, 0.12] },
     L: { skin: [0.62, 0.43, 0.33], hair: [0.24, 0.11, 0.05], streak: [0.45, 0.24, 0.1], age: 0, folds: 0, brows: 0.65, browArch: 1.4, freckles: 0.9, lipTint: 1.3, flush: 1.2 } },
+  // Alder Quince the gardener: seventy, lean, brown as a nut from the weather, white hair
+  gardener: { base: 'mage', F: { jaw: 41, long: 1.05, noseLen: 56, noseW: 15, brow: 1.1, cheek: 1.1, eyeOpen: 3.0, earFlare: 0.34, iris: [0.26, 0.42, 0.5], neckCol: [52, 61] },
+    L: { skin: [0.66, 0.46, 0.35], hair: [0.5, 0.49, 0.46], streak: [0.8, 0.79, 0.76], grey: 0.9, age: 1.15, folds: 0.85, brows: 1.15, flush: 1.5, noseWarm: 0.5, freckles: 0.4 } },
   // Maud Ferrier the smith: forty-five, broad and ruddy from the forge
   smith: { base: 'mage', F: { ...WOMAN, jaw: 47, chin: 11, lowerW: 62, noseLen: 48, noseW: 14.5, cheek: 1.2, lips: 1.15, iris: [0.3, 0.24, 0.14] },
     L: { skin: [0.76, 0.53, 0.43], hair: [0.16, 0.085, 0.045], streak: [0.3, 0.17, 0.09], age: 0.5, folds: 0.35, brows: 0.85, flush: 1.9, noseWarm: 0.5, lipTint: 1.2 } },

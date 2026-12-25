@@ -2,6 +2,7 @@
 // off the page, the ward's as the hero comes by its arch (world/roomLives/castle.ts) and the keep's once the ward is
 // peopled (life.ts), in the order they're stood.
 import { CASTLE_FOLK, CASTLE_HANDS, type CastleSpeaker, type Livery } from '../../data/castle';
+import { GARDEN_FOLK } from '../../data/castleGarden';
 import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
 import { readyFolk } from './folk';
 
@@ -20,7 +21,7 @@ let ward: Promise<void> | null = null;
 let keep: Promise<void> | null = null;
 /** The ward's folk's heads begun, once. */
 export function wardAhead(): Promise<void> {
-  return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...CASTLE_FOLK.map(({ id }) => id)]);
+  return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
 }
 /** The keep's, once the ward's are made. */
 export function keepAhead(): Promise<void> {

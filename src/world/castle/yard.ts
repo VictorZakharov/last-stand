@@ -296,7 +296,7 @@ function kitchen(yard: Yard): void {
   }
   drum(table, 0.13, 0.1, 0.12, 0.88, 0.87, 0.2, mats.planks, 14);
   standing(table, group, yard.obstacles);
-  const stores = at(yard, 'stores', WARD.half - 1.1, z - 2.6);
+  const stores = at(yard, 'stores', WARD.half - 1.1, z + 1.2);
   barrel(stores, mats, 0.2, -0.5);
   barrel(stores, mats, 0.35, 0.3, 0.92);
   barrel(stores, mats, -0.4, -0.05, 0.85);

@@ -2,6 +2,7 @@
 // the horses looking out of their stalls and the birds that come and go.
 import { Node } from '../../engine/api/index.ts';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
+import { GARDEN_FOLK } from '../../data/castleGarden';
 import { keepApart } from '../rooms';
 import { equip } from './acts';
 import { keepAhead } from './ahead';
@@ -46,7 +47,7 @@ export function castleLife(built: Built): CastleLife {
     }
     for (const body of pair) company.joins(body);
     sparring = new Sparring(pair);
-    yield* company.seating(CASTLE_HANDS, CASTLE_FOLK, whole);
+    yield* company.seating(CASTLE_HANDS, [...CASTLE_FOLK, ...GARDEN_FOLK], whole);
     showGuards();
     // (the keep's own, while he's in the ward)
     void keepAhead();

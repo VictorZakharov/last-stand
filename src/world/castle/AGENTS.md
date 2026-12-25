@@ -28,6 +28,10 @@ village's green is the only way up, **till the road is dug**.
 
 - `acts.ts`, `folk.ts`: a deed is a pose a frame, its hands put where the thing is by `hold`, so a table or a pot moved in
   the data is still reached. The joints' heights at rest are in `folk.ts`.
+- `ahead.ts`: the way in waited on the folk's heads, each with a painted face, made in a worker one after another: 45 of 49 s
+  into the ward on a first visit, in a container with no GPU. They're begun `House.ahead` m from the arch, a few at once, and
+  `Company.seating` waits `HEADS_MOST` for them all told: whoever's head hasn't come walks in when it does (`FOLK_THERE`; till
+  then they aren't talked to). The same visit is 8 to 9 s now. A harness has everyone there from the start (`whole`).
 - `arch` (`ward.ts`): the Wayfarer's Arch stands by the west wall, never before the gate (from the owner: "portal
   blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
@@ -37,6 +41,12 @@ village's green is the only way up, **till the road is dug**.
   wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
 - `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
   bounds are read by rays from the middle of the place, and half of every room was shut.
+- `garden.ts`, `greenery.ts`, `butterflies.ts`: the royal garden east of the ward, through the postern (from the owner: "we need
+  a royal garden, butterflies, gardener etc, make it fancy... yard is fine, just expand the area around the castle"). Its
+  leaves and its flowers are an instanced mesh each (`Planting`), its hedges one mesh. A place has ten lights and the ward has
+  them all, so four of its lamps' lights stand by the garden's lanterns while he's out there (`lightGarden` in `room.ts`), and
+  only the east wall is ever cut away for him there. The sun's shadow box takes in both (`Room.sun`). A white flower in the
+  sun blooms: the white bed's colour is a grey cream.
 - `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
   The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
   line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is

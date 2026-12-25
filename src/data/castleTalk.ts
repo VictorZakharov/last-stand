@@ -4,6 +4,7 @@
 // last, the slide took the pass road this spring, and the watch-fire was lit the night she left.
 import type { Speaker, TalkReply } from './talk';
 import { CASTLE_FOLK, type CastleSpeaker } from './castle';
+import { GARDEN_FOLK } from './castleGarden';
 import { KEEP_FOLK } from './castleKeep';
 
 /** What one of them says: at first meeting, on coming back, and what can be asked, each question with its answer. */
@@ -39,6 +40,17 @@ const LINES: Record<CastleSpeaker, Lines> = {
       ['What does she hunt?', "Rooks, by choice. Lately she brings back things that aren't birds: a scrap of grave-cloth, a finger of thorn. I write down where she comes in from. It is nearer each month."],
       ['Do you send her for the Marshal?', 'Every clear morning, north. A falcon can see a rider three valleys off. She comes back hungry, and I tell Isolde it was cloudy.'],
       ['Whose ravens are those?', "Nobody's. They were here before the stones, and they know it. If they ever leave, I am leaving with them."],
+    ],
+  },
+  gardener: {
+    first: "Ah. Keep to the gravel and we'll be friends. Alder Quince, royal gardener, though the only crowned head I see these days is a cauliflower.",
+    again: "Back to look at the roses? Good. They've been asking after you. Well, leaning.",
+    asked: [
+      ['Who laid out this garden?', "The Marshal's mother, on the back of a siege map. Four beds, four seasons, a fountain where the gun was to go. She said any fool can hold a hill, and she wanted something on it."],
+      ['What are the roses for?', "One for each season the Marshal's been gone. Red, for her temper. I'd hoped to stop at two. I've turned over the ground for the next, and I haven't dug it. That's my line, and I'm holding it."],
+      ['Why so many butterflies?', "They came up from the Hollow when the thorn got into the wood. Nowhere else left with a flower on it. I don't chase them off. Everyone in this castle came here from somewhere worse."],
+      ['Does the Thornwood reach here?', "It tries. A runner came under the north hedge in the spring, black as a boot. I cut it, burned it and salted it, and slept on the bench for a week with the big shears."],
+      ['Any advice for a hero?', "Cut early, cut clean, and never turn your back on ivy. The rest is weather."],
     ],
   },
   gateSergeant: {
@@ -97,7 +109,7 @@ const LINES: Record<CastleSpeaker, Lines> = {
 /** One of them as a speaker: the greeting's card, and a card an answer with every question still on it. */
 function speakerOf(id: CastleSpeaker): Speaker {
   const { first, again, asked } = LINES[id];
-  const { name, title } = [...CASTLE_FOLK, ...KEEP_FOLK].find((folk) => folk.id === id)!;
+  const { name, title } = [...CASTLE_FOLK, ...GARDEN_FOLK, ...KEEP_FOLK].find((folk) => folk.id === id)!;
   const replies = asked.map(([text], k): TalkReply => ({ text, to: `a${k}`, chat: true }));
   const answers = asked.map(([, answer], k) => [`a${k}`, { says: [answer], replies }] as const);
   return {
@@ -112,6 +124,7 @@ export const CASTLE_SPEAKERS: Readonly<Record<CastleSpeaker, Speaker>> = {
   castellan: speakerOf('castellan'),
   chronicler: speakerOf('chronicler'),
   falconer: speakerOf('falconer'),
+  gardener: speakerOf('gardener'),
   gateSergeant: speakerOf('gateSergeant'),
   housekeeper: speakerOf('housekeeper'),
   quartermaster: speakerOf('quartermaster'),

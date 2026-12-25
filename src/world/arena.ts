@@ -35,7 +35,7 @@ import { builtInSlices, OpenBuild } from '../entities/models/steps';
 import { buildHeroHallSteps } from './heroHall';
 import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
 import { type Room } from './rooms';
-import { arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
+import { aimSun, arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
 import { disposeGeometries } from '../entities/models/rig';
 import { sceneOf } from '../data/houses';
 import type { RoomId } from '../data/houses';
@@ -440,6 +440,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     setLookColours(lights, L);
     moon.shadow.viewOrigin = L === villageLook || (room && rooms[room]!.byHour === 'sky')
       ? skyLightDir(hour, villageShadow, moon.shadow.mapSize.x).multiplyScalar(SKY_LIGHT_FAR) : null;
+    aimSun(moon, room ? rooms[room]!.sun : undefined);
   }
   show(shown);
 
