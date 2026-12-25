@@ -15,7 +15,7 @@ const TOUR_SCREEN: ScreenShown = {
 const SETTLE = 8;
 
 const STATE: Steps = {
-  order: 210,
+  order: 198,
   async open(lab) {
     startTour({ silent: true, manual: true });
     for (let frame = 0; frame < 300 && !tourOn(); frame++) {
