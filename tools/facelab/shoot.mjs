@@ -1,16 +1,17 @@
 // Face harness, the studio's pictures: the lobby booted with the hero, every place hidden, the head lit like a
 // portrait and drawn by the engine (pictures.ts, studio.ts) from every view the comparison reads, and the page's own
-// measures of the beard, hair, shoulders and neck (beard.ts, hair.ts, shoulders.ts, neck.ts: beard.txt, body.txt).
+// measures of the beard, hair, shoulders and neck taken as it's open (bodyMeasures.mjs).
 import { lowerProcesses } from '../lab/node/browser.mjs';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
+import { measureBeard, measureBody } from './bodyMeasures.mjs';
 
 // the page must never capture the real pointer (the harness runs beside someone's desktop)
 const NO_CAPTURE = () => {
   const no = () => Promise.resolve();
-  for (const P of [Element.prototype, HTMLElement.prototype, HTMLCanvasElement.prototype]) {
-    Object.defineProperty(P, 'requestPointerLock', { value: no, configurable: false, writable: false });
-    Object.defineProperty(P, 'requestFullscreen', { value: no, configurable: false, writable: false });
+  for (const proto of [Element.prototype, HTMLElement.prototype, HTMLCanvasElement.prototype]) {
+    Object.defineProperty(proto, 'requestPointerLock', { value: no, configurable: false, writable: false });
+    Object.defineProperty(proto, 'requestFullscreen', { value: no, configurable: false, writable: false });
   }
   if (navigator.keyboard) Object.defineProperty(navigator.keyboard, 'lock', { value: no, configurable: false });
 };
@@ -39,7 +40,7 @@ export async function shoot(session, options) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   // (the grade's adaptation held off: the face's colours mustn't follow how much of the frame is dark hair)
-  await page.goto(session.url + '?adapt=0', { timeout: 180000 });
+  await page.goto(`${session.url}play?adapt=0`, { timeout: 180000 });
   await lowerProcesses(session.browser);
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 180000 });
   await page.waitForTimeout(2500);
@@ -54,7 +55,8 @@ export async function shoot(session, options) {
   const camera = new StudioCamera(page, out);
   await camera.shootLit('ours.png');
   writeFileSync(join(out, 'points.json'), JSON.stringify(await camera.call('facePoints')));
-  // the same, in grey clay under the same light (no hair, no paint): how much of the face's light and shade is its shape
+  // the same, in grey clay under the same light (no hair, no paint): how much of the face's light and shade is its
+  // shape
   await camera.call('wear', 'clay');
   await camera.shootLit('ours-clay.png');
   await camera.call('takeOff');
@@ -86,12 +88,12 @@ export async function shoot(session, options) {
 async function wearHelm(page) {
   await page.evaluate(async () => {
     const { makeItem } = await import('/src/loot/items.ts');
-    const { equipFromStash } = await import('/src/loot/profile.ts');
+    const { equipItem } = await import('/src/loot/profile.ts');
     const { CLASSES } = await import('/src/data/classes/index.ts');
     const profile = __G.profile;
     const item = makeItem({ slot: 'head', rarity: 'rare', ilvl: 5, cls: CLASSES[profile.classId] });
     profile.stash.push(item);
-    equipFromStash(profile, item.id);
+    equipItem(profile, item.id);
     __G.player.recomputeStats(profile.equipped);
   });
 }
@@ -165,92 +167,4 @@ async function shootFlats(camera) {
   await camera.shootFlat('ours-face.png');
   await camera.call('takeOff');
   camera.save('ours-depth.png', await camera.call('facesDepth'));
-}
-
-/** a beard of cards: its shape at rest over each body it may lie on, and its cards the body hides (beard.txt) */
-async function measureBeard(page, cls, out) {
-  const beard = await page.evaluate(async (heroClass) => {
-    const B = await import('/tools/facelab/beard.ts');
-    const { buildModel } = await import('/src/entities/models/index.ts');
-    const { CLASSES } = await import('/src/data/classes/index.ts');
-    const G = __G;
-    const who = CLASSES[heroClass].model;
-    if (!G.player.model.root.getObjectByName('beard')) return null;
-    const model = buildModel(who);
-    const rest = [];
-    for (const chest of [true, false]) {
-      model.setGear({ ...G.player.gear, helm: false, chest, hands: true });
-      rest.push([chest ? 'chest item' : 'no chest item', B.measureBeard(model.root, who)]);
-    }
-    model.dispose?.();
-    return { rest, hidden: B.measureBeard(G.player.model.root, who).hidden };
-  }, cls);
-  if (!beard) return;
-  const lines = ['', "beard (beard.ts; mm in the face's frame, at rest; widths against the jaw's)"];
-  for (const [i, [name, b]] of beard.rest.entries()) {
-    for (const [kind, url] of [['front', b.front], ['side', b.sideView]]) {
-      writeFileSync(join(out, `beard-${kind}-${i}.png`), Buffer.from(url.split(',')[1], 'base64'));
-    }
-    lines.push(`  ${name} (beard-front-${i}.png, beard-side-${i}.png): ${b.len.toFixed(0)} mm below the chin, ` +
-      `widest ${b.flare} of the jaw, rows split ${b.split}, full ${b.fill}`,
-    `    tapering ${b.taper.join(' ')} (a quarter, half, three quarters, nine tenths down), cards hidden by the body ` +
-      `${b.hidden}`,
-    `    cheek line at 20 30 40 50 mm out: ${b.cheek.join(' ')}, at the face's outline ${b.cheekOut}; side ` +
-      `(back..front) ${b.side.join(', ')}; deepest ${b.depth} mm`);
-  }
-  lines.push(`  as the hero stands: cards hidden by the body ${beard.hidden}`);
-  writeFileSync(join(out, 'beard.txt'), lines.join('\n') + '\n');
-}
-
-/**
- * the hair (a wig's edge, a bob's hem, the ears covered), the shoulders (the slope from the neck, a coat hanger's
- * bump) and the neck (its girth up from the collar, the seam into the head's skin), on a model at rest, without
- * armour and with the chest item (body.txt)
- */
-async function measureBody(page, cls, out) {
-  const body = await page.evaluate(async (heroClass) => {
-    const Hm = await import('/tools/facelab/hair.ts');
-    const Sh = await import('/tools/facelab/shoulders.ts');
-    const Nk = await import('/tools/facelab/neck.ts');
-    const { buildModel } = await import('/src/entities/models/index.ts');
-    const { CLASSES } = await import('/src/data/classes/index.ts');
-    const G = __G;
-    const who = CLASSES[heroClass].model;
-    const model = buildModel(who);
-    const found = { hair: null, shoulders: [], neck: [] };
-    for (const chest of [false, true]) {
-      model.setGear({ ...G.player.gear, helm: false, chest, hands: false });
-      if (!chest) found.hair = Hm.measureHair(model.root, who);
-      found.shoulders.push([chest ? 'chest item' : 'no chest item', Sh.measureShoulders(model)]);
-      found.neck.push([chest ? 'chest item' : 'no chest item', Nk.measureNeck(model)]);
-    }
-    model.dispose?.();
-    return found;
-  }, cls);
-  const h = body.hair;
-  const lines = ['', "hair (hair.ts; mm in the face's frame, at rest)"];
-  if (h) {
-    lines.push(`  off the skin just behind the hairline (90th percentile): forehead ${h.edgeFront}, temples ${h.edgeTemple}`,
-      `  locks' ends' heights (10th 50th 90th percentiles): at the sides ${h.endsSide.join(' ')}, behind ` +
-        `${h.endsBack.join(' ')}; ears covered ${h.ears}`);
-  }
-  lines.push('shoulders (shoulders.ts; the front outline from the neck out)');
-  for (const [name, sides] of body.shoulders) {
-    lines.push(`  ${name}: ` + sides.map((x) => `${x.side} slope ${x.slope} deg, bump ${x.bump} mm`).join('; '));
-  }
-  lines.push("neck (neck.ts; girth as a share of the head's: a man's 0.69, 0.76 at the base; heights above the collar " +
-    'at the back)');
-  for (const [name, n] of body.neck) {
-    if (!n) {
-      lines.push(`  ${name}: not measured`);
-      continue;
-    }
-    lines.push(`  ${name}: head ${n.head} mm round; neck just above the collar ${n.base}, narrowest ${n.min} at ` +
-      `${n.minAt} mm, under the jaw ${n.top}, change ${n.taper} per 10 mm; collar ${n.c7} mm from a man's C7`,
-    `    seam into the head's skin at ${n.seam.y.join(' ')} mm (10th 50th 90th round it): step ${n.seam.step} mm, ` +
-      `crease ${n.seam.turn} deg, colour dE ${n.seam.dE}, relief above it ${n.seam.relief} deg, roughness ` +
-      `${n.seam.rough} over the neck's`,
-    `    by sector (height/step/dE/L head/L neck/crease): ${n.seam.sectors}`);
-  }
-  writeFileSync(join(out, 'body.txt'), lines.join('\n') + '\n');
 }

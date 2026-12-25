@@ -1,70 +1,137 @@
-// Face harness: what makes hair read as a wig, from its meshes at rest in the head's own millimetres (the face's frame):
-// how far it stands off the skin just behind the hairline (a wig's edge is a ledge; combed hair lies close there), where
-// its locks end round the head (one level hem all round is a bob; combed back, they end at the nape), and how much of the
-// ears it covers. The mage's old swept hair, a cap standing 6 mm off within 16 mm of the hairline and locks hung straight
-// down from where they left the head to about the jaw, read as a wig. Run in the page by facelab.mjs.
-import { LitMaterial, Mesh, Node, Vec3 } from '../../src/engine/api/index.ts';
-import { FACES, LOOKS, headSDF, hairline } from '../../src/entities/models/face';
-import { HEAD_MM } from '../../src/entities/models/head';
+// Face harness: what makes hair read as a wig, from its meshes at rest in the head's own millimetres (the face's
+// frame): how far it stands off the skin just behind the hairline (a wig's edge is a ledge; combed hair lies close
+// there), where its locks end round the head (one level hem all round is a bob; combed back, they end at the nape),
+// and how much of the ears it covers. The mage's old swept hair, a cap standing 6 mm off within 16 mm of the hairline
+// and locks hung straight down from where they left the head to about the jaw, read as a wig. Run in the page by
+// bodyMeasures.mjs.
+import { Mesh, Node } from '../../src/engine/api/index.ts';
+import { FACES, hairline, headSDF, LOOKS } from '../../src/entities/models/face';
+import { percentile, toNearest } from './figures';
+import { eachTriangle, faceOf, isPaintedSkin, placeOnFace, type Place, type Point } from './meshes';
+import { type Corner, eachCell, type Grid } from './raster';
 
+/** How a hero's hair lies on his head. */
 export interface HairShape {
-  /** how far the hair stands off the skin (mm, the 90th percentile) 0-10 mm behind the hairline, across the forehead and
-   *  at the temples */
-  edgeFront: number; edgeTemple: number;
+  /** how far the hair stands off the skin (mm, the 90th percentile) 0-10 mm behind the hairline, across the forehead
+   *  and at the temples */
+  edgeFront: number;
+  edgeTemple: number;
   /** the locks' ends' heights (mm: 10th, 50th, 90th percentiles) at the sides (from the ear forward) and behind */
-  endsSide: number[]; endsBack: number[];
+  endsSide: number[];
+  endsBack: number[];
   /** the share of each ear's outline, seen from its side, that hair covers */
   ears: number;
 }
 
-export function measureHair(root: Node, who: keyof typeof FACES): HairShape | null {
-  const F = FACES[who], L = LOOKS[who];
-  root.updateMatrixWorld(true);
-  let face: Mesh | null = null;
-  root.traverse((o) => { if (o.name === 'face') face = o as Mesh; });
-  const head = face!.parent!, Hinv = head.matrixWorld.clone().invert();
-  const hair = head.children.filter((o) => o.name === 'hair' && o.visible) as Mesh[];
-  if (!hair.length) return null;
-  const v = new Vec3(), mm = (o: Mesh, i: number) => { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(Hinv); return [v.x / HEAD_MM, v.y / HEAD_MM, v.z / HEAD_MM + 5]; };
-  const front: number[] = [], temple: number[] = [], side: number[] = [], back: number[] = [];
-  // the ears seen from each side (1 mm cells, y 50..160, z -70..40): which of their cells hair lies outside of
-  const ears = head.children.filter((o) => (o as Mesh).isMesh && o.name !== 'face' && o.name !== 'hair' && o.name !== 'beard' && (o as Mesh).geometry.attributes.color && !((o as Mesh).material as LitMaterial).map) as Mesh[];
-  const EW = 110, EH = 110, earX = [new Float32Array(EW * EH).fill(NaN), new Float32Array(EW * EH).fill(NaN)], hairX = [new Float32Array(EW * EH).fill(-1e9), new Float32Array(EW * EH).fill(-1e9)];
-  const raster = (o: Mesh, into: Float32Array[], keep: (cur: number, x: number) => boolean) => {
-    const g = o.geometry, idx = g.index, n = idx ? idx.count : g.attributes.position.count;
-    for (let t = 0; t + 2 < n; t += 3) {
-      const T = [0, 1, 2].map((k) => mm(o, idx ? idx.getX(t + k) : t + k));
-      const side = T[0][0] + T[1][0] + T[2][0] > 0 ? 0 : 1, buf = into[side];
-      const P = T.map(([x, y, z]) => [z + 70, y - 50, Math.abs(x)]);
-      const den = (P[1][1] - P[2][1]) * (P[0][0] - P[2][0]) + (P[2][0] - P[1][0]) * (P[0][1] - P[2][1]); if (Math.abs(den) < 1e-9) continue;
-      const x0 = Math.max(0, Math.floor(Math.min(P[0][0], P[1][0], P[2][0]))), x1 = Math.min(EW - 1, Math.ceil(Math.max(P[0][0], P[1][0], P[2][0])));
-      const y0 = Math.max(0, Math.floor(Math.min(P[0][1], P[1][1], P[2][1]))), y1 = Math.min(EH - 1, Math.ceil(Math.max(P[0][1], P[1][1], P[2][1])));
-      for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
-        const px = xx + 0.5, py = yy + 0.5, l1 = ((P[1][1] - P[2][1]) * (px - P[2][0]) + (P[2][0] - P[1][0]) * (py - P[2][1])) / den, l2 = ((P[2][1] - P[0][1]) * (px - P[2][0]) + (P[0][0] - P[2][0]) * (py - P[2][1])) / den;
-        if (l1 < -1e-6 || l2 < -1e-6 || 1 - l1 - l2 < -1e-6) continue;
-        const d = l1 * P[0][2] + l2 * P[1][2] + (1 - l1 - l2) * P[2][2], k = yy * EW + xx;
-        if (keep(buf[k], d)) buf[k] = d;
-      }
-    }
-  };
-  for (const e of ears) raster(e, earX, (cur, x) => Number.isNaN(cur) || x > cur);
-  for (const o of hair) {
-    const P = o.geometry.attributes.position, U = o.geometry.attributes.uv, cardsOf = !!o.geometry.attributes.color;
-    for (let i = 0; i < P.count; i++) {
-      const [x, y, z] = mm(o, i), ax = Math.abs(x), a = Math.atan2(ax, z + 12), hr = Math.hypot(ax, z + 12);
-      const inside = y - hairline(hr * Math.sin(a), hr * Math.cos(a) - 12, L.hairDrop, L.templeDrop), off = headSDF(x, y, z, F);
-      if (inside >= 0 && inside < 10 && off > -2) (a < 0.6 ? front : a < 1.2 ? temple : null)?.push(Math.max(0, off));
-      // (a card's end: its texture's tip)
-      if (cardsOf && U && U.getY(i) < 0.02) (a < 1.9 ? side : back).push(y);
-    }
-    if (o.geometry.attributes.color) raster(o, hairX, (cur, x) => x > cur);
+/** the axis the head's angles are taken round stands this far behind the face's middle (mm) */
+const AXIS_BACK = 12;
+/** the hair's edge: how far behind the hairline it's read (mm), and how far under the skin a point still counts */
+const EDGE_DEEP = 10;
+const UNDER_SKIN = -2;
+/** how far round from the front (rad) the forehead reaches, the temples, and the sides before the back */
+const FOREHEAD = 0.6;
+const TEMPLES = 1.2;
+const SIDES = 1.9;
+/** a card's end: its texture's tip (v) */
+const TIP = 0.02;
+/** the ears seen from their side, a millimetre a cell, from this height and this far back (mm) */
+const EAR_GRID: Grid = { width: 110, height: 110, thinnest: 1e-9 };
+const EAR_BOTTOM = 50;
+const EAR_BACK = -70;
+/** hair this far outside an ear covers it (mm) */
+const OUTSIDE = 0.5;
+
+/** Where the hair's points lie, gathered over its meshes (mm). */
+interface HairPoints {
+  /** how far off the skin, just behind the hairline */
+  forehead: number[];
+  temples: number[];
+  /** the locks' ends' heights */
+  side: number[];
+  back: number[];
+}
+
+/** How far out from the head's middle something reaches in each cell, seen from his left and from his right. */
+type Sides = [Float32Array, Float32Array];
+
+/** Nothing seen from either side. */
+const nothingSeen = (): Sides => {
+  const cells = EAR_GRID.width * EAR_GRID.height;
+  return [new Float32Array(cells).fill(-Infinity), new Float32Array(cells).fill(-Infinity)];
+};
+
+/** `mesh` drawn into the side each of its triangles is on, the farthest out kept. */
+function drawFromSides(mesh: Mesh, place: Place, sides: Sides): void {
+  const onGrid = ([, y, z]: Point): Corner => [z - EAR_BACK, y - EAR_BOTTOM];
+  eachTriangle(mesh, place, (a, b, c) => {
+    const farthest = a[0] + b[0] + c[0] > 0 ? sides[0] : sides[1];
+    eachCell([onGrid(a), onGrid(b), onGrid(c)], EAR_GRID, (cell, inA, inB, inC) => {
+      const out = inA * Math.abs(a[0]) + inB * Math.abs(b[0]) + inC * Math.abs(c[0]);
+      if (out > farthest[cell]) farthest[cell] = out;
+    });
+  });
+}
+
+/** The share of the ears' cells that hair lies outside of. */
+function shareCovered(ears: Sides, hair: Sides): number {
+  let cells = 0;
+  let covered = 0;
+  for (const side of [0, 1]) {
+    ears[side].forEach((ear, cell) => {
+      if (ear === -Infinity) return;
+      cells++;
+      if (hair[side][cell] > ear + OUTSIDE) covered++;
+    });
   }
-  let earCells = 0, covered = 0;
-  for (let s2 = 0; s2 < 2; s2++) for (let k = 0; k < EW * EH; k++) if (!Number.isNaN(earX[s2][k])) { earCells++; if (hairX[s2][k] > earX[s2][k] + 0.5) covered++; }
-  const pct = (a: number[], f: number) => { if (!a.length) return NaN; const s = a.slice().sort((p, q) => p - q); return Math.round(s[Math.floor(f * (s.length - 1))] * 10) / 10; };
+  return covered / Math.max(1, cells);
+}
+
+/** A hair mesh's vertices added to `points`: those just behind the hairline by how far off the skin they stand, and its
+ *  cards' ends by their height. */
+function readPoints(mesh: Mesh, place: Place, who: keyof typeof FACES, points: HairPoints): void {
+  const look = LOOKS[who];
+  const { position, uv, color } = mesh.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = place(mesh, i);
+    const out = Math.abs(x);
+    const angle = Math.atan2(out, z + AXIS_BACK);
+    const round = Math.hypot(out, z + AXIS_BACK);
+    const behind = y - hairline(round * Math.sin(angle), round * Math.cos(angle) - AXIS_BACK, look.hairDrop,
+      look.templeDrop);
+    if (behind >= 0 && behind < EDGE_DEEP && angle < TEMPLES) {
+      const off = headSDF(x, y, z, FACES[who]);
+      const edge = angle < FOREHEAD ? points.forehead : points.temples;
+      if (off > UNDER_SKIN) edge.push(Math.max(0, off));
+    }
+    if (color && uv && uv.getY(i) < TIP) (angle < SIDES ? points.side : points.back).push(y);
+  }
+}
+
+/** The hair of `who`'s model as it's posed and dressed now, null where none shows. */
+export function measureHair(root: Node, who: keyof typeof FACES): HairShape | null {
+  root.updateMatrixWorld(true);
+  const head = faceOf(root)!.parent!;
+  const hair = head.children.filter((node) => node.name === 'hair' && node.visible) as Mesh[];
+  if (!hair.length) return null;
+  const place = placeOnFace(head);
+  const named = new Set(['face', 'hair', 'beard']);
+  const ears = head.children.filter((node) => (node as Mesh).isMesh && !named.has(node.name)
+    && isPaintedSkin(node as Mesh)) as Mesh[];
+  const earSides = nothingSeen();
+  for (const ear of ears) drawFromSides(ear, place, earSides);
+  const hairSides = nothingSeen();
+  const points: HairPoints = { forehead: [], temples: [], side: [], back: [] };
+  for (const mesh of hair) {
+    readPoints(mesh, place, who, points);
+    if (mesh.geometry.attributes.color) drawFromSides(mesh, place, hairSides);
+  }
+  const tenths = (values: number[], share: number): number => toNearest(percentile(values, share), 10);
+  const ends = (heights: number[]): number[] => [0.1, 0.5, 0.9].map((share) => tenths(heights, share));
   return {
-    edgeFront: pct(front, 0.9), edgeTemple: pct(temple, 0.9),
-    endsSide: [0.1, 0.5, 0.9].map((f) => pct(side, f)), endsBack: [0.1, 0.5, 0.9].map((f) => pct(back, f)),
-    ears: Math.round(covered / Math.max(1, earCells) * 100) / 100,
+    edgeFront: tenths(points.forehead, 0.9),
+    edgeTemple: tenths(points.temples, 0.9),
+    endsSide: ends(points.side),
+    endsBack: ends(points.back),
+    ears: toNearest(shareCovered(earSides, hairSides), 100),
   };
 }

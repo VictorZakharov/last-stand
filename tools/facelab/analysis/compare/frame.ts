@@ -179,8 +179,9 @@ function irisRadius(L: Point[], centreIndex: number): number {
   return mean([1, 2, 3, 4].map((k) => Math.hypot(L[centreIndex + k][0] - cx, L[centreIndex + k][1] - cy)));
 }
 
-/** the eye's outline, his right then his left, round from the outer corner */
+/** His right eye's outline, round from its outer corner. */
 export const EYE_R = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7];
+/** His left eye's outline, round from its outer corner. */
 export const EYE_L = [263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249];
 const LOW_R = [33, 7, 163, 144, 145, 153, 154, 155, 133];
 const LOW_L = [263, 249, 390, 373, 374, 380, 381, 382, 362];
