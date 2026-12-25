@@ -25,6 +25,9 @@ export const BIRDS: Record<BirdKind, BirdShape> = {
 export const PART = { body: 0, head: 1, folded: 2, spread: 3, tail: 4, leg: 5, eye: 6, bill: 7 } as const;
 /** where they hang from, of a body one long with its middle at the origin: its neck, its shoulder, its tail's root */
 export const HANGS = { neck: [0, 0.13, 0.33], shoulder: [0.17, 0.1, 0.24], tail: [0, 0.05, -0.43] } as const;
+/** its left leg as made (the right's the other side): its hip in its thigh's feathers, its ankle, bent back, and how far
+ *  over what it stands on its toes come together */
+export const LEG = { hip: [0.085, -0.11, 0], ankle: [0.085, -0.225, -0.049], toes: 0.014 } as const;
 
 class Shell {
   readonly at: number[] = []; readonly normal: number[] = []; readonly uv: number[] = []; readonly colour: number[] = []; readonly index: number[] = [];
@@ -82,14 +85,18 @@ function sphere(s: Shell, part: number, x: number, y: number, z: number, r: read
   }
 }
 
+/** Its body, breast to rump, before it's rounded by its kind: rings at z, their middle's height, how far over and under it
+ *  they reach, and how wide. */
+const TRUNK: readonly (readonly [z: number, y: number, up: number, down: number, wide: number])[] = [
+  [0.47, 0.13, 0.03, 0.05, 0.05], [0.44, 0.1, 0.09, 0.11, 0.115], [0.37, 0.06, 0.145, 0.155, 0.165], [0.27, 0.02, 0.175, 0.19, 0.2], [0.14, -0.01, 0.185, 0.21, 0.215],
+  [0, -0.02, 0.18, 0.205, 0.21], [-0.14, -0.015, 0.165, 0.18, 0.19], [-0.27, 0.005, 0.135, 0.14, 0.15], [-0.38, 0.03, 0.1, 0.095, 0.105], [-0.47, 0.045, 0.065, 0.055, 0.065], [-0.56, 0.05, 0.028, 0.025, 0.03],
+];
+
 function bird(s: Shell, { round, head, bill, tail, wing, legs }: BirdShape): void {
   const { body: BODY, head: HEAD, folded: FOLDED, spread: SPREAD, tail: TAIL, leg: LEG, eye: EYE, bill: BILL } = PART;
   // (its body: full at the breast, drawn in to its rump, its back flatter than its belly)
   const b = (z: number, y: number, up: number, down: number, wide: number) => [z, y, up * round, down * round, wide * round] as const;
-  lofted(s, BODY, [
-    b(0.47, 0.13, 0.03, 0.05, 0.05), b(0.44, 0.1, 0.09, 0.11, 0.115), b(0.37, 0.06, 0.145, 0.155, 0.165), b(0.27, 0.02, 0.175, 0.19, 0.2), b(0.14, -0.01, 0.185, 0.21, 0.215),
-    b(0, -0.02, 0.18, 0.205, 0.21), b(-0.14, -0.015, 0.165, 0.18, 0.19), b(-0.27, 0.005, 0.135, 0.14, 0.15), b(-0.38, 0.03, 0.1, 0.095, 0.105), b(-0.47, 0.045, 0.065, 0.055, 0.065), b(-0.56, 0.05, 0.028, 0.025, 0.03),
-  ], 18);
+  lofted(s, BODY, TRUNK.map((ring) => b(...ring)), 18);
   // (its head: a round skull run down into its neck, its cheeks full, and its brow over its bill)
   const [, ny, nz] = HANGS.neck, h = (z: number, y: number, up: number, down: number, wide: number) => [nz + z * head, ny + y * head, up * head, down * head, wide * head] as const;
   lofted(s, HEAD, [
@@ -123,14 +130,23 @@ function bird(s: Shell, { round, head, bill, tail, wing, legs }: BirdShape): voi
 /** A wing shut on its side: a shell of small coverts at its shoulder, two rows of greater ones, its secondaries over its
  *  back and its primaries drawn together past its rump. */
 function foldedWing(s: Shell, part: number, side: number, round: number, [reach]: readonly [number, number]): void {
+  // (its flank under a feather, as wide as its body is there: laid by one round of its own, the wing stood off its back
+  // and its shoulder like a shell)
+  const flank = (z: number, y: number): number => {
+    let k = 1;
+    while (k < TRUNK.length - 1 && TRUNK[k][0] > z) k++;
+    const [a, b] = [TRUNK[k - 1], TRUNK[k]], t = Math.min(1, Math.max(0, (a[0] - z) / (a[0] - b[0]))), at = (i: number): number => a[i] + (b[i] - a[i]) * t;
+    const over = (y - at(1)) / ((y > at(1) ? at(2) : at(3)) * round);
+    return at(4) * round * Math.sqrt(Math.max(0.3, 1 - over * over));
+  };
   const lay = (z: number, y: number, long: number, wide: number, turn: number, out: number, shade: number, row: number): void => {
-    // (each feather laid back along its side, its flat out: a vane stood on edge)
+    // (each feather laid back along its side, its flat out: a vane stood on edge, its root under those before it)
     const rows = 3, way = [-Math.cos(turn), -Math.sin(turn)], first: number[][] = [];
     for (let k = 0; k <= rows; k++) {
       const t = k / rows, w = wide * Math.min(1, 0.6 + t * 1.4) * (t > 0.6 ? Math.sqrt(Math.max(0.05, 1 - ((t - 0.6) / 0.4) ** 2)) : 1), at: number[] = [];
       for (const e of [-0.5, 0, 0.5]) {
-        const pz = z + way[0] * long * t - way[1] * w * e, py = y + way[1] * long * t + way[0] * w * e, hug = Math.max(0, 1 - ((pz + 0.02) / 0.56) ** 2), over = (py + 0.02) / (0.2 * round);
-        const px = 0.212 * round * Math.sqrt(Math.max(0.05, hug)) * Math.sqrt(Math.max(0.12, 1 - Math.min(0.94, over * over))) + out + (e === 0 ? 0.008 : 0);
+        const pz = z + way[0] * long * t - way[1] * w * e, py = y + way[1] * long * t + way[0] * w * e, over = (py + 0.02) / (0.2 * round);
+        const px = Math.max(0.03, flank(pz, py)) + 0.003 + out * (0.15 + 0.85 * Math.min(1, t * 1.5)) + (e === 0 ? 0.005 : 0);
         at.push(s.put(part, side * px, py, pz, side * 0.92, 0.36 * Math.sign(over) * Math.min(1, Math.abs(over)) + 0.1, e * 0.4, t, e + 0.5, shade, row));
       }
       if (k) for (const i of [0, 1]) s.index.push(...(side > 0 ? [first[k - 1][i], at[i], first[k - 1][i + 1], first[k - 1][i + 1], at[i], at[i + 1]] : [first[k - 1][i], first[k - 1][i + 1], at[i], first[k - 1][i + 1], at[i + 1], at[i]]));
@@ -138,10 +154,10 @@ function foldedWing(s: Shell, part: number, side: number, round: number, [reach]
     }
   };
   const past = 0.5 + (reach - 1.1) * 0.55;
-  for (let k = 0; k < 5; k++) lay(-0.12 - k * 0.012, 0.035 + k * 0.012, past - k * 0.05, 0.075, 0.05 - k * 0.012, 0.012 + k * 0.0022, 0.95 - 0.05 * (k % 2), 0.95);
-  for (let k = 0; k < 6; k++) lay(0.08 - k * 0.022, -0.045 + k * 0.034, 0.44 - k * 0.022, 0.085, 0.02 + k * 0.01, 0.026 + k * 0.002, 0.96 - 0.05 * (k % 2), 0.72);
-  for (let k = 0; k < 6; k++) lay(0.18 - k * 0.012, -0.075 + k * 0.042, 0.2, 0.078, 0.12 - k * 0.03, 0.036, 1 - 0.04 * (k % 2), 0.48);
-  for (let row = 0; row < 2; row++) for (let k = 0; k < 6; k++) lay(0.27 - row * 0.055, -0.07 + k * 0.038 + row * 0.012, 0.125, 0.068, 0.2 - k * 0.05, 0.046 - row * 0.004, 1, 0.2);
+  for (let k = 0; k < 5; k++) lay(-0.12 - k * 0.012, 0.035 + k * 0.012, past - k * 0.05, 0.075, 0.05 - k * 0.012, 0.008 + k * 0.0018, 0.95 - 0.05 * (k % 2), 0.95);
+  for (let k = 0; k < 6; k++) lay(0.08 - k * 0.022, -0.045 + k * 0.034, 0.44 - k * 0.022, 0.085, 0.02 + k * 0.01, 0.015 + k * 0.0015, 0.96 - 0.05 * (k % 2), 0.72);
+  for (let k = 0; k < 6; k++) lay(0.18 - k * 0.012, -0.075 + k * 0.042, 0.2, 0.078, 0.12 - k * 0.03, 0.02, 1 - 0.04 * (k % 2), 0.48);
+  for (let row = 0; row < 2; row++) for (let k = 0; k < 6; k++) lay(0.27 - row * 0.055, -0.07 + k * 0.038 + row * 0.012, 0.125, 0.068, 0.2 - k * 0.05, 0.024 - row * 0.002, 1, 0.2);
 }
 
 /** A wing spread out flat from its shoulder: its arm under rows of coverts, its secondaries back off its forearm and its
@@ -169,7 +185,7 @@ function spreadWing(s: Shell, part: number, side: number, [reach, deep]: readonl
 
 /** A leg: a feathered thigh, a thin shank and three toes before and one behind, each with its claw. */
 function leg(s: Shell, part: number, side: number, long: number): void {
-  const x = side * 0.085, hip = -0.13, foot = -0.2 - long, tube = (from: readonly number[], to: readonly number[], r0: number, r1: number, sides: number, dice: number): void => {
+  const [out, hip] = LEG.hip, [, knee, back] = LEG.ankle, x = side * out, foot = -0.2 - long, sole = foot + LEG.toes, tube = (from: readonly number[], to: readonly number[], r0: number, r1: number, sides: number, dice: number): void => {
     const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], l = Math.hypot(...d), w = d.map((v) => v / l);
     const ax = Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], p = [w[1] * ax[2] - w[2] * ax[1], w[2] * ax[0] - w[0] * ax[2], w[0] * ax[1] - w[1] * ax[0]], pl = Math.hypot(...p), u = p.map((v) => v / pl), q = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]];
     let before: number[] = [];
@@ -180,14 +196,14 @@ function leg(s: Shell, part: number, side: number, long: number): void {
       before = row;
     }
   };
-  tube([x, hip + 0.02, 0.0], [x, hip - 0.1, -0.05], 0.062, 0.03, 8, 0.1);
-  tube([x, hip - 0.09, -0.048], [x, foot + 0.014, 0.0], 0.016, 0.012, 6, 0.6);
+  tube([x, hip, 0], [x, knee, back], 0.062, 0.026, 8, 0.1);
+  tube([x, knee, back], [x, sole, 0], 0.018, 0.013, 6, 0.5);
   for (const a of [-0.45, 0, 0.45]) {
     const mid = [x + Math.sin(a) * 0.07, foot + 0.016, Math.cos(a) * 0.07], tip = [x + Math.sin(a) * 0.135, foot + 0.006, Math.cos(a) * 0.135];
-    tube([x, foot + 0.014, 0], mid, 0.011, 0.01, 5, 0.6);
-    tube(mid, tip, 0.01, 0.003, 5, 0.9);
+    tube([x, sole, 0], mid, 0.013, 0.011, 5, 0.65);
+    tube(mid, tip, 0.011, 0.003, 5, 0.9);
   }
-  tube([x, foot + 0.014, 0], [x, foot + 0.006, -0.085], 0.011, 0.003, 5, 0.9);
+  tube([x, sole, 0], [x, foot + 0.006, -0.1], 0.012, 0.004, 5, 0.65);
 }
 
 /** how far under its middle a kind's feet are, stood (its body's lengths) */
