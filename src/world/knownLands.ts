@@ -1,5 +1,5 @@
-// The library's framed chart of the Known Lands (world/houses/library.ts hangs it between the hearth and the case by
-// the front): Kenneth's own painting of the lands, the Crypt, the Thornwood and Wardenhollow between them, shipped as
+// The library's framed chart of the Known Lands (world/houses/library.ts hangs it over the
+// mantel): Kenneth's own painting of the lands, the Crypt, the Thornwood and Wardenhollow between them, shipped as
 // it is (world/pictures/known-lands.webp: an exception to "everything is procedural" the owner made, as for the skill
 // icons, world/pictures/AGENTS.md). Its bytes are fetched as this module loads and decoded beside the boot, which
 // never waits for them (the boot's rooms step awaited the decode once); written onto the chart as they come (blank

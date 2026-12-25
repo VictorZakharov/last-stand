@@ -1,9 +1,11 @@
 // The library's paintings hung: each in a gilt frame carved in steps, mitred at its corners, with a plate under it that
-// says what it is. Both are painted once on one sheet (libraryPaint.ts), one material and one draw for the two.
+// says what it is. Both are painted once on one sheet (libraryLake.ts, libraryVale.ts), one material and one draw for the two.
 import { floats, Geometry, type LitMaterial, Mesh, type Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
-import { CANVAS, paintLake, paintVale } from './libraryPaint';
+import { paintLake } from './libraryLake';
+import { paintVale } from './libraryVale';
+import { CANVAS } from './oilBrush';
 import { box, type Mats } from './rooms';
 
 /** the plates' strip under the paintings on the sheet (px) */
