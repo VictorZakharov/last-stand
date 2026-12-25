@@ -21,10 +21,10 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
 // what the dev server never watches: each run boots a fresh page (scratch, harness output, worktrees)
 const IGNORED = ['**/.tmp/**', '**/.claude/**', '**/tools/facelab/**', '**/tools/lab/out/**', '**/tools/stalls/out/**',
   '**/dist/**'];
-// the analysis page's packages, bundled as the server starts: found as the page imports them, Vite would bundle them
-// then and reload the page under the harness
 // MediaPipe's own log lines (its graph starting, its delegates), which say nothing of the analysis
 const MEDIAPIPE_LOG = /^[WIE]\d{4} |^INFO: |^Graph successfully|gl_context/;
+// the analysis page's packages, bundled as the server starts: found as the page imports them, Vite would bundle them
+// then and reload the page under the harness
 const ANALYSIS_DEPS = ['@mediapipe/tasks-vision', 'onnxruntime-web', 'delaunator'];
 
 /**

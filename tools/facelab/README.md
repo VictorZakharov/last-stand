@@ -35,7 +35,7 @@ where you like and pass its path. Any front view of a face works, a full-body sh
 
 ## What it does
 
-1. **Studio render** (`facelab.mjs`): starts its own Vite dev server and a headless browser (the Playwright Chromium
+1. **Studio render** (`shoot.mjs`): starts its own Vite dev server and a headless browser (the Playwright Chromium
    if installed, `npx playwright install chromium`, else Edge or Chrome), opens the lobby with the hero, hides the
    village and the biomes and lights the head like a portrait: a grey backdrop, a soft key light from the front and
    above. The camera is square to the face in the head's own frame (the idle's tilt doesn't count), at eye level, and

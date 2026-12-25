@@ -10,6 +10,18 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   Python until #975 and were ported line by line, OpenCV's conventions with them (`resample.ts`: pixel centres,
   bicubic at -0.75, area shrink; `filters.ts`: reflected borders; `picture.ts`: Lab, OpenCV's 8-bit HSV), so a
   report reads as it did; a measure added here goes into a stage, never a script beside it.
+- **A module a job** (#150). `facelab.mjs` runs a tag's stages in turn: its options are read in `options.mjs`, the
+  studio's pictures taken by `shoot.mjs` (the page's own measures with them, `bodyMeasures.mjs`), a turnaround rebuilt
+  by `rebuild.mjs`, the comparison's stages called by `compare.mjs`, the harness checked by `canary.mjs`; the commands
+  run by hand are `commands.mjs`'s. The page's measures (`beard.ts`, `hair.ts`, `shoulders.ts`, `neck.ts`) share
+  `meshes.ts` (what shows, triangles placed in a frame), `raster.ts` (a triangle over a grid of cells) and `figures.ts`.
+  The fitter is `fit.mjs`: what it moves and how far off that leaves the face in `fitProblem.mjs`, the least squares in
+  `fitSolve.mjs`, face.ts written by `fitApply.mjs`.
+- **Check a rewrite on the same pictures:** two renders of one hero differ a little (he breathes and looks about), so
+  copy a tag's folder and run `--no-render` on it before and after: the report and every sheet come out byte for byte the
+  same. `beard.txt`'s last line is the hero as he stands, so it alone moves from render to render.
+- The studio opens the game at `/play`: at the root is the home page (since Dec 19), where the harness found no hero and
+  stopped at its first step.
 - The models are in `models/`, fetched by `npm run facelab -- --setup` against pinned SHA-256s (`setup.mjs`) and never
   committed (the BFM is under a research licence). Its pickles are read once by `pickle.mjs`, which reads numbers and
   refuses every global but numpy's three array rebuilders, into `bfm.bin`/`bfm.json`; the page reads those. MediaPipe's
