@@ -15,7 +15,7 @@ village's green is the only way up, **till the road is dug**.
 
 - **It's pictured by `npm run castle`** (`tools/castle/README.md`): the ward or the keep alone, with its folk, in a minute. **`npm run castle -- check`
   after any change to its walls, its furniture or its cloths**, some 25 s: every floor walked as a body walks it (what's
-  shut that looks open, what's walked through, who can't be come to, both stairs climbed and come down), faces lying on
+  shut that looks open, what's walked through, who can't be come to, both ways up the great stair climbed and come down), faces lying on
   one plane, cloths waving through walls, lights too near. All but the stairs have a canary. It was made after the owner found half of
   every room shut and surfaces flickering, none of which a still shows.
 - **Two places, one behind the other.** The keep is a house reached `from` the castle: the ward is held while he's inside
@@ -37,14 +37,21 @@ village's green is the only way up, **till the road is dug**.
   wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
 - `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
   bounds are read by rays from the middle of the place, and half of every room was shut.
+- `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
+  The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
+  line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
+  `stairHeight`'s, which the relief is baked from: change `SWEEP` and all of them follow. Two straight flights by the door
+  stood here first (from the owner: "this is very lame stairs", "like a king's place").
 - `keep.ts`: an inner wall is two pieces, its lowest metre always drawn and the rest hidden from above with the ceiling and
   all that hangs on it. Put what hangs on a wall on that wall's node, or it's left in the air.
+- `keepRoom.ts`: the lancets' glass glows at 0.55 by day (`GLASS`): at 1.5 it bloomed over its own leading (from the
+  owner: "windows bloom too much").
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
-- `storey.ts`: the upper floor (`UPPER`), its galleries, its bridge and the two stairs. The room tells the ground which
+- `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
   cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.

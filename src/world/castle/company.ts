@@ -8,6 +8,7 @@ import {
 } from '../../data/castle';
 import { particles } from '../../fx/particles';
 import { G } from '../../state';
+import { standsAloft } from '../ground';
 import type { Obstacle } from '../../types';
 import type { Sitter } from '../../ui/guide/folkPortraits';
 import { damp, rand } from '../../util';
@@ -226,9 +227,11 @@ export class Company {
     }
   }
 
-  /** A frame of their day; the falconer's eyes on `watched`. Gives where the hero is, on the floor. */
+  /** A frame of their day; the falconer's eyes on `watched`. Gives where the hero is, on their floor. */
   update(dt: number, t: number, watched: Vec3 | null = null): Vec3 {
-    heroAt.set(G.player.pos.x, 0, G.player.pos.z);
+    // (on the floor over theirs he's nowhere near them)
+    if (standsAloft()) heroAt.set(0, 0, 1e3);
+    else heroAt.set(G.player.pos.x, 0, G.player.pos.z);
     for (const walker of this.walkers) walker.update(dt, t, watched);
     return heroAt;
   }

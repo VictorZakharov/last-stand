@@ -18,7 +18,7 @@ import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, HOUSES, sameScene } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
-import { input, isDown, overPanels, spendPress, wasPressed, cylinder } from '../core/input';
+import { input, isDown, overPanels, spendPress, upperAlong, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
 import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { dialogOpen } from '../ui/dialogs';
@@ -356,6 +356,7 @@ function behindDoor(o: VillageObject, x: number, z: number): boolean {
  *  door is seen. */
 function objectAlong(r: Ray): VillageObject | null {
   const close = viewMode() !== 'top';
+  const deck = upperAlong(r);
   let best: VillageObject | null = null, bestT = Infinity;
   for (const o of OBJECTS) {
     if (!here(o)) continue;
@@ -370,6 +371,8 @@ function objectAlong(r: Ray): VillageObject | null {
     if (r.origin.y < y1 && Math.hypot(r.origin.x - o.at[0], r.origin.z - o.at[1]) < rad) continue;
     if (close && behindDoor(o, r.origin.x, r.origin.z)) continue;
     const t = cylinder(r, o.at[0], o.at[1], rad, y0, y1);
+    // (nothing is picked through the floor over it)
+    if (t > deck && !aloftAt(y0)) continue;
     if (t < bestT) { best = o; bestT = t; }
   }
   return best;
