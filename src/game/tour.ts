@@ -29,6 +29,7 @@ import { keepHallLevel, levelForTour, tourLanded, tourLevelHeld, tourRead, tourR
 import { beginRoomWorkers, buildRoomsBehind, reserveCameraRoom, roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
+import { battleShadersWait } from './battleShaders';
 import { bakeGreeting, gatherVillagers } from './tourFolk';
 import { Curve, Path, type PathKey } from './tourPath';
 import { musicStreamed } from '../core/music';
@@ -354,6 +355,7 @@ async function ready(progress: Progress): Promise<void> {
  *  the engine: its pipelines compile off the page while the next is unpacked. `progress` fills the bar of a tour that
  *  waits for all of it. */
 async function prepare(progress: Progress, built: Promise<void>[]): Promise<void> {
+  battleShadersWait(true);
   urgeHeroes(true);
   want('heroes');
   want('rooms');
@@ -392,6 +394,7 @@ async function prepare(progress: Progress, built: Promise<void>[]): Promise<void
     for (const _ of bakeGreeting()) await new Promise(done => setTimeout(done, 16));
     await heroes;
   } finally {
+    battleShadersWait(false);
     urgeHeroes(false);
     cancelAnimationFrame(frame);
   }
