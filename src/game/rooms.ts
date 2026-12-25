@@ -41,7 +41,9 @@ import { sayingStep } from './readyingSteps';
 import { SAYS } from './readyingWords';
 import { readyingWhile, whenWarm, type Progress } from './warm';
 import { furnitureLeft } from '../furniture/game/furnitureAhead';
+import { atHeroDetail } from '../entities/models/detail';
 import { builtInSlices } from '../entities/models/steps';
+import { levelDetail } from '../core/quality';
 import { painted } from '../world/arena';
 import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
@@ -151,6 +153,9 @@ export const OPENING_TIMED: Partial<Record<RoomId, { phase: string; at: number }
  *  readied now (by each scene's room, `sceneOf`) */
 const seated = new Set<RoomId>();
 type RoomUse = 'visit' | 'greeting';
+/** What a room is readied for, `handed` called once its meshes are the engine's (its pipelines still compiling, off the
+ *  page: the next room can be begun), and how long a frame works at it (ms). */
+interface RoomOptions { use: RoomUse; handed?: () => void; sliceMs?: number }
 const readying = new Map<RoomId, { use: RoomUse; promise: Promise<void> }>();
 
 /**
@@ -165,14 +170,14 @@ const readying = new Map<RoomId, { use: RoomUse; promise: Promise<void> }>();
  * village (`lab tutorial`).
  */
 export function roomComing(id: RoomId, bar = true, report?: Progress,
-  { use, built }: { use: RoomUse; built?: () => void } = { use: 'visit' }): Promise<void> | null {
+  { use, handed, sliceMs = ROOM_SLICE_MS }: RoomOptions = { use: 'visit' }): Promise<void> | null {
   const at = sceneOf(id);
   if (roomReady(at)) return null;
   const existing = readying.get(at);
   if (existing) {
     // A door opened during the tour still needs its scenery after the resident is ready.
     if (existing.use === 'greeting' && use === 'visit') {
-      return existing.promise.then(() => roomComing(id, bar, report, { use, built }) ?? undefined);
+      return existing.promise.then(() => roomComing(id, bar, report, { use, handed, sliceMs }) ?? undefined);
     }
     return existing.promise;
   }
@@ -188,10 +193,9 @@ export function roomComing(id: RoomId, bar = true, report?: Progress,
     roomOpening(at, true);
     try {
       progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-      await sayingStep(SAYS.room, () => finishRoom(at, painted, ROOM_SLICE_MS));
+      await sayingStep(SAYS.room, () => finishRoom(at, painted, sliceMs));
       timed('built');
-      built?.();
-      await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
+      await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, sliceMs); });
       timed('folk seated');
       progress(ROOM_COMPILED.from);
       // The tour borrows the resident, leaving the room's meshes for the first visit.
@@ -199,6 +203,7 @@ export function roomComing(id: RoomId, bar = true, report?: Progress,
       const resident = use === 'greeting' ? room.keeper?.() ?? room.odo?.() ?? room.folk?.() : null;
       await AHEAD.handOver?.([resident?.root ?? G.arena.roomOf(at).group]);
       timed(resident ? 'resident handed over' : 'handed over');
+      handed?.();
       await compiled(progress);
       timed('compiled');
       if (!resident) roomMadeReady(at);
@@ -246,13 +251,14 @@ export const roomOpeningNow = (): boolean => readying.size > 0;
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Room `id`'s folk seated, the first time its scene is readied (its room built: they stand in it). */
-async function seatFolk(id: RoomId): Promise<void> {
+async function seatFolk(id: RoomId, sliceMs: number): Promise<void> {
   const room = G.arena.roomOf(id);
   if (!room.seatFolk || seated.has(id)) return;
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), painted, ROOM_SLICE_MS);
+  // (at the level's own detail: the hall holds the heroes at the one its own were built at, `apply` in core/quality.ts)
+  await builtInSlices(atHeroDetail(folkOf(id), levelDetail()), painted, sliceMs);
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */

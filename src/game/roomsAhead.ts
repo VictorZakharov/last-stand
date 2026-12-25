@@ -297,6 +297,14 @@ export function beginRoomWorkers(ids: readonly RoomId[]): void {
   }
 }
 
+/** The scenes of `ids` put together on the page one after another, `sliceMs()` of them before each `pause`, nothing of
+ *  them handed to the engine: when each is, by its place in `ids`. */
+export function buildRoomsBehind(ids: readonly RoomId[], pause: () => Promise<void>, sliceMs: () => number): Promise<void>[] {
+  beginRoomWorkers(ids);
+  let last = Promise.resolve();
+  return ids.map((id) => (last = last.then(() => G.arena.roomBuild(sceneOf(id))?.finish(pause, sliceMs()))));
+}
+
 /** What's left of house `id`'s scene built, `sliceMs` of it before each `pause`, and the scene held: as its bar is
  *  shown (game/rooms.ts), or a harness's. */
 export async function finishRoom(id: RoomId, pause: () => Promise<void>, sliceMs: number): Promise<void> {

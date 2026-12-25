@@ -35,6 +35,7 @@ import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { checkPrompt, skipByHold } from './sceneHold';
 import { tourPrompt, tourGlides, flightKeys, captionAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   tourChunks, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime, tourPreparing } from '../../../src/game/tour';
+import { noteGpuFrame, qualityLevel, qualitySetting, setQuality } from '../../../src/core/quality';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
@@ -52,6 +53,38 @@ export interface VillageTourOptions {
 }
 
 interface Found { lines: string[]; problems: string[] }
+
+/** Auto, fed a fast GPU's frames for ten seconds of the flight, keeps the level it took off at; the same frames with
+ *  no tour under way move it, or the check saw nothing. */
+async function heldQuality(lab: Lab): Promise<Found> {
+  const was = qualitySetting();
+  const fed = async (): Promise<string[]> => {
+    const seen = new Set<string>([qualityLevel()]);
+    for (let i = 0; i < 600; i++) {
+      noteGpuFrame(1);
+      await lab.step(1);
+      seen.add(qualityLevel());
+    }
+    return [...seen];
+  };
+  try {
+    setQuality('auto');
+    if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['the tour would not begin'] };
+    await waitForTour(lab);
+    const flying = await fed();
+    skipTour();
+    await lab.step(READ_FRAMES);
+    setQuality('auto');
+    const standing = await fed();
+    const problems: string[] = [];
+    if (flying.length > 1) problems.push(`the quality switched in flight (${flying.join(', ')})`);
+    if (standing.length < 2) problems.push('Auto never moved with no tour: the held quality was not tested');
+    return { lines: [`quality in flight: ${flying.join(', ')}; with no tour: ${standing.join(', ')}`], problems };
+  } finally {
+    setQuality(was);
+    await lab.step(READ_FRAMES);
+  }
+}
 
 /** the hour the tour is pictured at (noon: an hour of the village's own light is the player's) */
 const HOUR = 15;
@@ -952,6 +985,9 @@ async function firstVisit(lab: Lab): Promise<Found> {
   if (tourIfPending(false)) problems.push('the tour began before the hero was chosen');
   const started = tourIfPending(true);
   if (!started) problems.push('the tour did not begin after the hero was chosen');
+  // (it leaves once its level is read and all of it is built, so Skip waits for it: skipped before it had begun, it was
+  // never shown and so never marked seen)
+  if (started) await waitForTour(lab);
   await lab.step(READ_FRAMES);
   skipTour();
   await lab.step(READ_FRAMES);
@@ -1249,6 +1285,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   return { text: lines.join('\n'), problems, moments };
 
   async function checkReplays(): Promise<void> {
+    take(await heldQuality(lab));
     take(await yardReplay(lab, moments, !!options.quick));
     take(await clipsRead(0));
     take(await narration(lab, moments, !!options.quick));

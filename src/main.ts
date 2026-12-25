@@ -119,6 +119,7 @@ import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/s
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
 import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
+import { seededFirstVisit } from './game/pr1333Tour'; // PR 1333
 import { readyTourAhead, startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
@@ -241,7 +242,7 @@ async function boot() {
   // (each hero's face as his look in the save slot has it, the one shown first: game/looks.ts)
   const selected = savedClass();
   const faces = chooseLooks(saveSlot(), selected);
-  const returning = hasSavedClass();
+  const returning = hasSavedClass() && !seededFirstVisit(); // PR 1333
   const openingHeads = (quality: number): Promise<void> => returning
     ? preloadHead(headFor(CLASSES[selected].model), quality) : preloadHeads(quality);
   const textures = preloadTextures(faces[0], faces);
@@ -485,7 +486,7 @@ async function boot() {
   const introBiome = developer && !invitedRoom() ? previewIntro() : null;
 
   await loadingStep('Conjuring spells');
-  const firstVisit = !introBiome && !hasSavedClass();
+  const firstVisit = !introBiome && (!hasSavedClass() || seededFirstVisit()); // PR 1333
   enterMenu(false, firstVisit);
   await painted();
   initTraining(firstVisit);
@@ -2060,7 +2061,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   if (revealed) photoFrame(Math.min(rawDt, 0.1));
   // (the village tour's camera, flown by the browser's clock too; a tester's `?tour=1` starts it once the village is up)
   if (revealed) {
-    if (heroSelectOpen()) readyTourAhead(Math.min(rawDt, 0.1));
+    if (heroSelectOpen()) readyTourAhead();
     tourIfPending(false);
     tourFrame(Math.min(rawDt, 0.1));
   }

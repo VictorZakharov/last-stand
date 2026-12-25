@@ -25,8 +25,8 @@ import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildTourRow, hallOpen, hallReady, showTourRow, tourRowReady } from './hall';
 import { residentsReady, roomComing } from './rooms';
-import { keepHallLevel, levelForTour, tourRead, tourReads, watchForTour } from '../core/quality';
-import { beginRoomWorkers, reserveCameraRoom, roomReady } from './roomsAhead';
+import { keepHallLevel, levelForTour, tourLanded, tourLevelHeld, tourRead, tourReads, watchForTour } from '../core/quality';
+import { beginRoomWorkers, buildRoomsBehind, reserveCameraRoom, roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
 import { bakeGreeting, gatherVillagers } from './tourFolk';
@@ -153,7 +153,7 @@ export function tourOnFirstVisit(firstVisit: boolean): void {
   const asked = new URLSearchParams(location.search).get('tour');
   if (asked !== null && (import.meta.env.DEV || __DEV_TOOLS__)) pending = asked !== '0';
   const seed = seededTour(); // PR 1333
-  if (seed) { pending = true; afterHero = false; startAt = seed.at; } // PR 1333
+  if (seed) { pending = true; afterHero = firstVisit; startAt = seed.at; } // PR 1333
   // The flight waits for its interiors: their workers build alongside the lobby's warm-up when one is scheduled.
   if (pending) beginRoomWorkers(tourRooms);
 }
@@ -314,105 +314,121 @@ const mark = (what: string): void => { performance.mark('tour: ' + what); };
 const tourRoomReady = (id: typeof tourRooms[number]): boolean =>
   roomReady(id) || (id !== 'home' && residentsReady(id));
 
-/** the longest the village's frames are read for the tour's level (ms) */
-const LEVEL_READ_MS = 1000;
-/** and how long they're left to settle first (ms) */
-const LEVEL_SETTLE_MS = 500;
+/** the longest frames are read for the tour's level (ms) */
+const LEVEL_READ_MS = 1500;
+/** how long a frame works at the rooms (ms): under the loading bar, and behind the hero selection as a held door does */
+const sliceMs = (): number => (state.preparing ? 10 : 4);
 
 // Everything the flight shows is built before it leaves: held at a cut for a stop still loading, the tour stopped
 // half way (from a review). Its workers start with the lobby's warm-up, so the wait is what's left.
 const allReady = (): boolean => tourRooms.every(tourRoomReady) && needShare('partners') >= 1 && tourRowReady();
 
-/** The graphics level chosen from the village as it stands, before anything is built at it: Auto is held from
- *  takeoff to landing (main.ts). A device that doesn't time its GPU keeps the level it has. */
+/** The graphics level chosen by the view as it stands, before anything is handed over at it: Auto is held from takeoff
+ *  to landing (main.ts). A device that doesn't time its GPU keeps the level it has. */
 async function chooseLevel(): Promise<void> {
   if (!tourReads()) return;
-  // (the first frames after the hall or the loading screen read dear: 6.5 ms where the same view reads 1.4)
-  await new Promise(done => setTimeout(done, LEVEL_SETTLE_MS));
   watchForTour();
   const until = performance.now() + LEVEL_READ_MS;
-  while (!tourRead() && performance.now() < until) await new Promise(done => setTimeout(done, 100));
+  while (!tourRead() && performance.now() < until) await new Promise(done => setTimeout(done, 50));
   const chosen = levelForTour();
   if (chosen) mark(chosen);
 }
 
-/** The living room and the heroes built side by side, then the residents' rooms a house at a time (all at once, their
- *  workers took five of the machine's cores). `progress` fills the bar of a tour that waits for all of it. */
-async function prepare(progress: Progress = () => {}): Promise<void> {
-    urgeHeroes(true);
-    want('heroes');
-    want('rooms');
-    const rooms = tourRooms.map(() => 0);
-    let row = 0, last = -1, frame = 0;
-    const report = (glide?: number): void => {
-      const share = (2 * needShare('partners') + row + rooms.reduce((sum, r) => sum + r, 0)) / (3 + rooms.length);
-      if (share > last) {
-        last = share;
-        progress(share, glide);
-      }
-    };
-    // Warm-up only notifies its own bar. Sample its share while this combined bar owns the wait.
-    const watch = (): void => { report(); frame = requestAnimationFrame(watch); };
-    watch();
-    try {
-      // (the heroes' pipelines, then the hall's copies, which their warm-up builds next: never the playable spares it
-      // builds after those, the selection screen's own, which the flight left to trickle)
-      const heroes = warmed('partners').then(async () => {
-        mark('heroes warm');
-        while (!tourRowReady() && !isWarm('heroes')) await new Promise(done => setTimeout(done, 100));
-        if (!tourRowReady()) await buildTourRow(painted, share => { row = share; report(); });
-        row = 1;
-        urgeHeroes(false);
-        mark('hall built');
-        report();
-      });
-      await warmed('rooms');
-      mark('rooms warm');
-      // (the first not there each time, in the flight's order: a flight skipped lets its living room go, and one asked
-      // for again while this runs would wait at its cut for good; twice a room at most)
-      const tries = tourRooms.map(() => 0);
-      for (;;) {
-        const i = tourRooms.findIndex((id, n) => !tourRoomReady(id) && tries[n] < 2);
-        if (i < 0) break;
-        const id = tourRooms[i];
-        tries[i]++;
-        beginRoomWorkers([id]);
-        // Once this build leaves its worker, let the next one begin while
-        // the page seats the current resident and prepares the meshes.
-        const next = tourRooms.slice(i + 1).find(room => !tourRoomReady(room));
-        await roomComing(id, false, (share, glide) => { rooms[i] = share; report(glide); }, {
-          use: id === 'home' ? 'visit' : 'greeting',
-          built: next ? () => beginRoomWorkers([next]) : undefined,
-        });
-        rooms[i] = 1;
-        mark(id + ' ready');
-        report();
-      }
-      rooms.fill(1);
-      for (const _ of bakeGreeting()) await new Promise(done => setTimeout(done, 16));
-      await heroes;
-    } finally {
-      urgeHeroes(false);
-      cancelAnimationFrame(frame);
+/** how many times at most the tour is made ready, each at the level the last one's frames said */
+const LEVELS_TRIED = 3;
+
+/** The tour readied whole: its level first, the rooms put together on the page meanwhile (no level changes them), then
+ *  the rest built at it. Its frames read as that is built, a level they say is wrong for the flight is left before the
+ *  camera is. */
+async function ready(progress: Progress): Promise<void> {
+  const built = buildRoomsBehind(tourRooms, painted, sliceMs);
+  await chooseLevel();
+  for (let tries = 1; ; tries++) {
+    await prepare(progress, built);
+    if (tourLevelHeld() || tries === LEVELS_TRIED) return;
+    mark('another level');
+  }
+}
+
+/** The living room and the heroes built side by side, then the residents' rooms, each begun as the last is handed to
+ *  the engine: its pipelines compile off the page while the next is unpacked. `progress` fills the bar of a tour that
+ *  waits for all of it. */
+async function prepare(progress: Progress, built: Promise<void>[]): Promise<void> {
+  urgeHeroes(true);
+  want('heroes');
+  want('rooms');
+  const rooms = tourRooms.map(() => 0);
+  let row = 0, last = -1, frame = 0;
+  const report = (glide?: number): void => {
+    const share = (2 * needShare('partners') + row + rooms.reduce((sum, r) => sum + r, 0)) / (3 + rooms.length);
+    if (share > last) {
+      last = share;
+      progress(share, glide);
     }
+  };
+  // Warm-up only notifies its own bar. Sample its share while this combined bar owns the wait.
+  const watch = (): void => { report(); frame = requestAnimationFrame(watch); };
+  watch();
+  try {
+    // (the heroes' pipelines, then the hall's copies, which their warm-up builds next: never the playable spares it
+    // builds after those, the selection screen's own, which the flight left to trickle)
+    const heroes = warmed('partners').then(async () => {
+      mark('heroes warm');
+      while (!tourRowReady() && !isWarm('heroes')) await new Promise(done => setTimeout(done, 100));
+      if (!tourRowReady()) await buildTourRow(painted, share => { row = share; report(); });
+      row = 1;
+      urgeHeroes(false);
+      mark('hall built');
+      report();
+    });
+    await warmed('rooms');
+    mark('rooms warm');
+    // (twice at most: a flight skipped lets its living room go, and one asked for again while this runs would wait for
+    // it for good)
+    for (let pass = 0; pass < 2 && !tourRooms.every(tourRoomReady); pass++) {
+      await readyRooms(rooms, report, built);
+    }
+    rooms.fill(1);
+    for (const _ of bakeGreeting()) await new Promise(done => setTimeout(done, 16));
+    await heroes;
+  } finally {
+    urgeHeroes(false);
+    cancelAnimationFrame(frame);
+  }
+}
+
+/** The tour's rooms not ready yet made ready as each is `built`, `rooms` told how far each is. */
+async function readyRooms(rooms: number[], report: (glide?: number) => void, built: Promise<void>[]): Promise<void> {
+  const compiling: Promise<void>[] = [];
+  for (const [i, id] of tourRooms.entries()) {
+    if (tourRoomReady(id)) { rooms[i] = 1; continue; }
+    await built[i];
+    let handOn = (): void => {};
+    const handed = new Promise<void>(done => { handOn = done; });
+    const coming = roomComing(id, false, (share, glide) => { rooms[i] = share; report(glide); },
+      { use: id === 'home' ? 'visit' : 'greeting', handed: handOn, sliceMs: sliceMs() }) ?? Promise.resolve();
+    compiling.push(coming.then(() => {
+      rooms[i] = 1;
+      mark(id + ' ready');
+      report();
+    }));
+    await Promise.race([handed, coming]);
+  }
+  await Promise.all(compiling);
 }
 
 /** the first visit's tour being readied behind the hero selection, and who its progress is told to */
 let ahead: Promise<void> | null = null;
 let aheadTold: Progress | null = null;
-/** how long the hall has stood ready (s): Auto reads its level there first (`sampleHallQuality`) */
-let stoodReady = 0;
-const AHEAD_AFTER = 1.5;
 
 /** A first visit's tour readied while its hero is being chosen, so little is left to wait for (from a review: 20 s of
- *  loading). Called each frame the hero selection is open, `dt` s after the last. */
-export function readyTourAhead(dt: number): void {
+ *  loading). Called each frame the hero selection is open. */
+export function readyTourAhead(): void {
   if (!pending || !afterHero || ahead || state.preparing || !hallOpen() || !hallReady()) return;
-  if ((stoodReady += dt) < AHEAD_AFTER) return;
   mark('readying ahead');
   keepHallLevel();
   reserveCameraRoom('home');
-  ahead = prepare((share, glide) => aheadTold?.(share, glide))
+  ahead = ready((share, glide) => aheadTold?.(share, glide))
     .catch((error: unknown) => { console.error('the tour could not be readied ahead', error); });
 }
 
@@ -421,15 +437,14 @@ export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed() || (options.manual && state.preparing)) return false;
   mark('asked');
   reserveCameraRoom('home');
-  // (a first visit's always reads its level first: Auto still has a new player at Low)
-  if (allReady() && !options.first) { begin(options); return true; }
+  // (its level still to be read where Auto hasn't settled at the top: a new player's is at Low)
+  if (allReady() && !tourReads()) { begin(options); return true; }
   if (state.preparing) return true;
   state.preparing = true;
   const work = readyingWhile('Readying the tour', async (progress) => {
     aheadTold = progress;
     await ahead;
-    await chooseLevel();
-    await prepare(progress);
+    await ready(progress);
   }).then(() => begin(options));
   void work.catch((error: unknown) => {
     console.error('the tour could not be readied', error);
@@ -515,6 +530,7 @@ function end(fade: number): void {
   skip = undefined;
   endSound(fade);
   setTourMusic(false);
+  tourLanded();
   const kept = state.kept;
   state.kept = null;
   state.shots = [];
