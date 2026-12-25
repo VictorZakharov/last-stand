@@ -1,14 +1,15 @@
 // The village's animals going about (data/villageAnimals.ts says which and where, world/animals.ts makes them): each
 // wanders the ground it keeps to a straight clear way at a time, stops to feed, sit or look about, goes down to the
 // river to drink, and takes a hero as its kind does: it steps aside from one walking at it, and comes up to one who
-// stands a while: the dog wags and runs rings round him, a cat rubs by his legs, hens peck about his feet. A party sees
+// stands a while: the dog wags and runs rings round him, a cat rubs by his legs, hens peck about his feet; the rabbit is off to its burrow and out again
+// once he's gone. A party sees
 // the same (net/villageLink.ts): the game that leads has the thoughts (`thinks`), and every game goes the ways it's told
 // (`goes`); in each, none is stood on (`keepsOff`).
 import { G } from '../state';
 import { mulberry } from '../util';
 import type { Player } from '../entities/player';
 import { heroesOutdoors, leadsVillage, shareLife, tellVillage, villageClock } from '../net/villageLink';
-import { ANIMALS, DRINKS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
+import { ANIMALS, BURROW, burrowed, DRINKS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
 import { Eased, glance, Manner, SETS_OFF, SLOWS, TROTS_OFF, TURNS } from '../world/beasts/manner';
 import { beastSkins, creature, type Creature, type Pose } from '../world/animals';
 import { skinsAhead } from '../world/beasts/skinsAhead';
@@ -28,8 +29,8 @@ import { groundHeight } from '../world/ground';
 import { ripple } from '../world/river/water';
 
 /** What an animal is about: its own day, stepping out of a hero's way, coming up to one, playing round him, rubbing by
- *  his legs, on its way to the river, drinking, on its way back. */
-const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home'] as const;
+ *  his legs, on its way to the river, drinking, on its way back; the rabbit's: off to its burrow, in it, and looking out. */
+const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek'] as const;
 type Bout = typeof BOUTS[number];
 const RESTS: readonly Rest[] = ['drink', 'feed', 'lie', 'look', 'sit', 'stretch', 'wash'];
 type Spot = [number, number];
@@ -113,6 +114,8 @@ function nextWalk(a: Roaming, from: { x: number; z: number } | null): void {
       tz = a.z + Math.cos(away) * far;
     }
     if (Math.hypot(tx - a.x, tz - a.z) < 1 || !openWay(a.x, a.z, tx, tz, body)) continue;
+    // (the rabbit goes nowhere it couldn't run home from)
+    if (a.animal.kind === 'rabbit' && !wayHome(tx, tz, body)) continue;
     minds(a, from ? 'aside' : 'day', [[tx, tz]], from ? 2 : a.habits.trot && Math.hypot(tx - a.x, tz - a.z) > 2.4 ? 1 : 0);
     return;
   }
@@ -250,7 +253,48 @@ const thirst = (): number => THIRST[0] + rng() * (THIRST[1] - THIRST[0]);
 /** Whether it's a way off the ground it keeps to. */
 const strayed = (a: Roaming): boolean => Math.hypot(a.x - a.animal.x, a.z - a.animal.z) > a.animal.range * 1.5 + 1.5;
 
+// --- the rabbit's ---
+
+/** how far out of its burrow's middle it hides, looks out from, and is out of it (m) */
+const IN = 0.02, LOOKS = 0.8, OUT = 1.2;
+/** The way home from (x, z), in at the burrow's mouth; none, null. */
+function wayHome(x: number, z: number, body: number): Spot[] | null {
+  const [mx, mz] = burrowed(OUT), way = wayRound(x, z, mx, mz, body);
+  return way && [...way, burrowed(IN)];
+}
+/** Whether a hero is within `r` of its burrow's mouth. */
+const byBurrow = (r: number): boolean => { const [x, z] = burrowed(OUT); return [...heroes.values()].some((h) => Math.hypot(h.x - x, h.z - z) < r); };
+
+/** The rabbit about its day: cropping the clearing till somebody comes, then home as fast as it goes; it lies low there,
+ *  has a look out, and comes back to its grass. */
+function shies(a: Roaming, t: number): void {
+  const h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z), [moving, stood] = BURROW.shy, [from, to] = BURROW.hides;
+  const scared = away < (h.speed > 0.6 ? moving : stood);
+  if (a.bout === 'bolt') {
+    if (a.way.length) return;
+    a.bout = 'hid';
+    stops(a, 'look', from + rng() * (to - from), BURROW.faces);
+  } else if (a.bout === 'hid') {
+    if (t < a.until) return;
+    if (byBurrow(BURROW.keeps)) a.until = t + 2.5;
+    else minds(a, 'peek', [burrowed(LOOKS)]);
+  } else if (a.bout === 'peek') {
+    if (byBurrow(BURROW.keeps * 0.85)) minds(a, 'bolt', [burrowed(IN)], 2);
+    else if (a.way.length) return;
+    else if (a.faces === null) stops(a, 'look', 2.5 + rng() * 3, BURROW.faces);
+    else if (t >= a.until) minds(a, 'day', [burrowed(OUT + 0.5)]);
+  } else if (scared) {
+    const way = wayHome(a.x, a.z, a.habits.body);
+    if (way) minds(a, 'bolt', way, 2);
+    else if (!a.way.length || a.pace !== 2) nextWalk(a, h);
+  } else if (!a.way.length && t >= a.until) {
+    nextWalk(a, null);
+    if (!a.way.length) a.until = t + 2;
+  }
+}
+
 function thinks(a: Roaming, t: number): void {
+  if (a.animal.kind === 'rabbit') { shies(a, t); return; }
   const { habits, animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
   if (away > GONE) a.met = false;
   if (stepsAside(a)) return;
@@ -406,6 +450,8 @@ function show(a: Roaming, going: { speed: number; turn: number }, high: number, 
   const slope = Math.atan2(groundHeight(a.x - sx * reach, a.z - cz * reach) - groundHeight(a.x + sx * reach, a.z + cz * reach), reach * 2);
   root.position.set(a.x, high + groundHeight(a.x, a.z), a.z);
   root.rotation.set(a.tips.to(Math.max(-0.4, Math.min(0.4, slope)), 0.25, dt), a.facing, 0, 'YXZ');
+  // (in its burrow's dark, out of sight)
+  if (kind === 'rabbit') root.visible = !(a.bout === 'hid' && still);
   a.beast.pose(pose);
   if (drinks && pose.feed > 0.6 && Math.floor(t / LAPS + seed) !== Math.floor((t - dt) / LAPS + seed)) {
     const muzzle = habits.body * 1.5 + 0.1;
