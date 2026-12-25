@@ -16,7 +16,7 @@ const tones = {
 
 /** The frame's grade with `place`'s own tone on it. Photo mode owns the same controls while open. A place's mood or a
  *  veil owns none: its exposure goes on top. Passed by for any look that was on, the whole tone went out in one frame
- *  as he came within 24 m of the sleeping ruins, whose gloom had begun, and back as he left. */
+ *  as he came within 24 m of the sleeping ruins, which asked for a little less light then, and back as he left. */
 export function worldGrade(grade: Grade, place: PlaceId, daylight: number): Grade {
   if (!grade.look || grade.look.photo) return grade;
   const { vignette, ...tone } = tones[place];

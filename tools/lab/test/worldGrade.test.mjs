@@ -1,6 +1,6 @@
 // The place's own tone over the frame (src/engine/worldGrade.ts) under a mood's exposure: the village keeps its tone as
-// the hero nears the sleeping ruins, whose gloom eases the frame's exposure down (core/renderer.ts `liftScene`), and
-// photo mode, which holds the same controls, is left alone.
+// the ruins wake, whose scene eases the frame's exposure down and up (core/renderer.ts `liftScene`), and photo mode,
+// which holds the same controls, is left alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mat3 } from '../../../src/engine/api/index.ts';
