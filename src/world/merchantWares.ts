@@ -148,7 +148,7 @@ function bowWall(g: Node, M: Mats, A: ArmsMats): void {
   const shield: ShieldLook = { r: 0.3, paint: 'quarters', colours: [0x23304e, 0xb89a5a], brassBoss: true };
   const quivered = quiver(west, A, M, -2.3, 2.02), bow = bowOnPegs(west, A, M, -2.4, 2.5);
   const things: [Node, string][] = [
-    [crossedSwords(west, A, -1.3, 1.95, shield), 'the crossed swords and their shield'],
+    [crossedSwords(west, A, -1.55, 1.95, shield), 'the crossed swords and their shield'],
     [quivered, 'the quiver'],
     [bow, 'the bow on its pegs'],
   ];
@@ -158,7 +158,7 @@ function bowWall(g: Node, M: Mats, A: ArmsMats): void {
   settle(west);
 }
 
-/** Shields hung on the front wall, either side of the door between it and the windows and one past the east window,
+/** Shields hung on the front wall, either side of the door between it and the windows and one over it,
  *  each painted planks under an iron rim and a boss, resting on two pegs (shopArms.ts). In the front wall's own group (`front`, its frame:
  *  x along the wall from the room's east, +z into the room), so they're cut away with it: hung in the room's, they
  *  floated over the floor where the camera cut the wall away, and two stood over a window. */
@@ -169,7 +169,7 @@ function doorShields(g: Node, front: Node, M: Mats, A: ArmsMats): void {
   const looks: [number, number, ShieldLook][] = [
     [-1.35, 1.7, { r: 0.3, paint: 'halves', colours: [0x6a1e16, 0xd8c8a0] }],
     [1.35, 1.7, { r: 0.3, paint: 'stripes', colours: [0x5a4a1a, 0x22261e], brassBoss: true }],
-    [-3.65, 1.6, { r: 0.26, paint: 'plain', colours: [0x2a4a2a, 0x2a4a2a] }],
+    [0, 2.67, { r: 0.24, paint: 'plain', colours: [0x2a4a2a, 0x2a4a2a] }],
   ];
   looks.forEach(([x, y, look], i) => {
     const shield = shieldOnPegs(hung, A, M, look, 31 + i, x, y, 0.3 * (i - 1));

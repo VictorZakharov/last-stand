@@ -43,6 +43,11 @@ export default {
     at: SETUP_OPTIONS.at,
     facing: SETUP_OPTIONS.facing,
     tune: SETUP_OPTIONS.tune,
+    inside: {
+      kind: 'text',
+      usage: 'house',
+      help: 'with --biomes village, in this house (tavern, library): by its door, or at --at of its room',
+    },
     hour: {
       kind: 'number',
       usage: 'h',
@@ -79,7 +84,8 @@ export default {
           frame: Boolean(frame),
           hero: Boolean(hero),
         };
-        const place = { at: options.at, facing: options.facing, hour: options.hour, tune: fixtureFrom(options).tune };
+        const { at, facing, hour, inside } = options;
+        const place = { at, facing, hour, inside, tune: fixtureFrom(options).tune };
         const command = { biome, view, level, rounds, rarity: options.rarity, ...place, ...switches };
         reports.push(await side.command('sceneCost', command));
       }

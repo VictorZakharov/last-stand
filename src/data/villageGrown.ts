@@ -10,8 +10,10 @@ type Spot = [number, number];
  *  further out again as `by` makes its distance past that. The square, the terrace with its hall and what stands on
  *  them, and the training yard with its road (set to the square's curbs) stand as they did; the cottages, the
  *  palisade, its ways out and their roads, the groves, the campfire and the boards are laid out where they stood and
- *  grown by `grown`. `lab village --only walkwaysWide` holds every walkway as wide as a street. */
-export const GROWN = { from: 8, by: 1.25 };
+ *  grown by `grown`. Grown by a quarter
+ *  first, and to 1.42 of it with the houses laid out afresh (from Kenneth: "Need to expand village a bit, some parts
+ *  seem quite cluttered / littered with houses"). `lab village --only walkwaysWide` holds every walkway as wide as a street. */
+export const GROWN = { from: 8, by: 1.42 };
 
 /** Where a place laid out at (x, z) stands in the grown village (`GROWN`). */
 export function grown([x, z]: readonly [number, number]): Spot {

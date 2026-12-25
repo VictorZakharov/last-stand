@@ -17,10 +17,15 @@ export default {
       help: 'stand a heavy ball in the room, move a hung thing off its wall and another into it, and lift a resting '
         + 'thing off its pegs, each of which must be found',
     },
+    shots: {
+      kind: 'list',
+      usage: 'a,b',
+      help: 'only the close-ups with one of these in their name, nothing read (`none`: the readings alone); everything by default',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('shop', { canary: Boolean(options.canary) });
+    return side.command('shop', { canary: Boolean(options.canary), shots: options.shots ?? [] });
   },
   // (its moments written: the close-ups and the shop as seen)
   finish(results, options, session) {

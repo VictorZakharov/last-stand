@@ -22,6 +22,7 @@ import { mulberry, TAU } from '../../util';
 import { boxWithUV } from '../props';
 import type { PlaceKit } from '../placeKit';
 import type { WallUse } from '../wall';
+import { keepFenceWood } from '../yardFence';
 import { BOARDS, FLAGS_AT, inCell, yardPicture } from '../yardPicture';
 
 /** The dressing's group's name: `lab yardlook` counts it and takes it out by it. */
@@ -194,7 +195,7 @@ function archers(y: Yard): void {
 // --- the warriors' side ---------------------------------------------------------------------------------------------
 
 /** A practice shield, its face to +z, its middle at `at`. */
-function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = false): void {
+function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = false): Node {
   const g = new Node(), r = 0.36;
   g.position.set(...at);
   g.rotation.set(...turn);
@@ -210,6 +211,7 @@ function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = fal
     const a = (k + 0.5) / 4 * TAU;
     part(g, plain(shapes.sphere(0.014, 5, 4)), y.look.painted, 0x55514b, [Math.cos(a) * 0.29, Math.sin(a) * 0.29, 0.022]);
   }
+  return g;
 }
 
 /** Rope wound `turns` times round a post of radius `r`, from `foot` up. */
@@ -333,7 +335,7 @@ function warriors(y: Yard): void {
   // the spare shields, hung on the back fence by their straps
   for (const { id, x } of PLAN.shields) {
     const tilt = (y.rng() - 0.5) * 0.3;
-    shield(y, y.root, [x, 0.79, YARD.halfZ - 0.09], [0.06, Math.PI, tilt], CLASS_CLOTH[id]);
+    keepFenceWood(shield(y, y.root, [x, 0.79, YARD.halfZ - 0.09], [0.06, Math.PI, tilt], CLASS_CLOTH[id]));
     part(y.root, plain(shapes.torus(0.05, 0.012, 4, 10)), y.look.painted, LEATHER, [x, 1.01, YARD.halfZ - 0.02], [0, Math.PI / 2, 0]);
   }
 }
@@ -516,7 +518,7 @@ function flag(): Geometry {
 function banners(y: Yard): void {
   PLAN.banners.forEach((banner) => {
     const g = station(y, banner), high = 3.5;
-    part(g, pole(0.035, 0.055, high), y.look.wood, DARK_OAK, [0, 0, 0], [0, 0, 0], true);
+    keepFenceWood(part(g, pole(0.035, 0.055, high), y.look.wood, DARK_OAK, [0, 0, 0], [0, 0, 0], true));
     part(g, plain(shapes.cone(0.05, 0.16, 8)), y.look.painted, 0x9c7c3c, [0, high + 0.06, 0]);
     part(g, pole(0.018, 0.018, 0.74, 6), y.look.wood, OAK, [0.37, high - 0.2, 0.06], [0, 0, Math.PI / 2]);
     part(g, plain(shapes.torus(0.05, 0.012, 4, 10).rotateX(Math.PI / 2)), y.look.painted, ROPE, [0, high - 0.2, 0.01]);
