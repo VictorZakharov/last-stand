@@ -67,6 +67,34 @@ const CLOTH_MOST = 0.08;
 const JOINT_MOST = 8;
 /** how near where he was put a hero put by him must stay (m): pushed further, he was put in a wall or a case */
 const HERO_STAYS = 0.1;
+/** where a hero is stood by him as he looks for a book, the first he can stand at: how far round from the way he faces
+ *  (rad: as far as his neck and chest turn him) and how far off (m: near enough for him to look up). At a case in a
+ *  corner the first few are all in a case or a wall: with those alone, the hero was pushed out behind him, 75° off
+ *  his face at its nearest, where he'd have had to turn his feet to look */
+const BESIDE_HIM = [1.1, 1.4, 0.8].flatMap((off) => [1.1, -1.1, 0.8, -0.8, 1.35, -1.35, 1.6, -1.6].map((turn) => ({ turn, off })));
+
+/** The hero stood by him at the first of `spots` he stays at, or, if none, the one that leaves him nearest the way he
+ *  faces. Says where. */
+async function standBeside(lab: Lab, s: Scholar, spots: readonly { turn: number; off: number }[]): Promise<string> {
+  const him = s.root.getWorldPosition(new Vec3()), facing = s.root.getWorldQuaternion(new Quat());
+  const spotOf = ({ turn, off }: { turn: number; off: number }): Vec3 =>
+    him.clone().add(new Vec3(0, 0, off).applyAxisAngle(new Vec3(0, 1, 0), turn).applyQuaternion(facing));
+  const standAt = async (spot: Vec3): Promise<number> => {
+    G.player.place(spot, 0);
+    await lab.step(1);
+    return G.player.pos.distanceTo(spot);
+  };
+  const ahead = new Vec3(0, 0, 1).applyQuaternion(facing);
+  const round = (): number => Maths.radToDeg(ahead.angleTo(G.player.pos.clone().sub(him).setY(0)));
+  const said = (): string => `${G.player.pos.distanceTo(him).toFixed(1)} m off, ${round().toFixed(0)}° round from his front`;
+  let least = Infinity, best = spots[0];
+  for (const spot of spots) {
+    if (await standAt(spotOf(spot)) < HERO_STAYS) return said();
+    if (round() < least) { least = round(); best = spot; }
+  }
+  await standAt(spotOf(best));
+  return `${said()} (pushed there: no room at any spot beside him)`;
+}
 /** how fast his hips' speed (m/s a second) and a joint's turning (deg/s a second) may change, a frame to the next, the
  *  frame of whatever length: a cut where one beat hands on to the next (a pose or a place jumped) changes them as no
  *  body moving does (from play: "it snaps, its not smooth (sitting down and standing up)") */
@@ -74,7 +102,7 @@ const HIPS_SPEEDS_MOST = 20, JOINT_SPEEDS_MOST = 25000;
 /** how often the hood's edge is read (frames) */
 const HOOD_EVERY = 30;
 /** the frames' lengths (s) of a pass of uneven frames, in turn: a fast screen's, a slow one's, the game's, a hitch's */
-const UNEVEN = [0.008, 0.033, 0.016, 0.05] as const;
+export const UNEVEN = [0.008, 0.033, 0.016, 0.05] as const;
 const HEAD_OFF_MOST = 15;
 const WALKING = 0.45;
 /** how far his body may face off the way he goes (deg) for his walk to be read as straight */
@@ -371,7 +399,7 @@ function readHold(s: Scholar): { tilt: number; off: number; palms: number[]; tip
 
 /** What a round did, frame by frame: also the most a joint turned in a frame (deg, which and in what beat), his head
  *  off his way as he walked (deg) and a shoe out through his robe above its hem (m). */
-interface Followed {
+export interface Followed {
   frames: number; beats: string[]; farthest: number; farAt: string; tightest: number; tightAt: string; gapsAtEnd: number; satAtEnd: number;
   turned: number; turnedAt: string; headOff: number; shoeOut: number; shoeAt: string;
   cowlInto: number; cowlGap: number; cowlAt: string; bookFrames: number; notBook: string; backInPlace: boolean;
@@ -466,10 +494,12 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
   // (put back after: a command's page is its own, and a failure ends it)
   if (dts) rounds.update = (_dt, ...rest) => update.call(rounds, dt, ...rest);
   for (; frames < ROUND_FRAMES; frames++) {
-    const before0 = hipsJoint.getWorldPosition(new Vec3());
+    const time = G.time;
     await each?.(frames);
-    // (a picture's frames stepped in `each` break the run of frames: the speeds are read again from here)
-    if (hipsJoint.getWorldPosition(new Vec3()).distanceToSquared(before0) > 0) fresh = 0;
+    // (a picture's frames stepped in `each` break the run of frames: the speeds are read again from here. Told by the
+    // game's time: told by his hips having moved, his arm pictured as it reached for a book, his hips still, read as a
+    // cut at his elbow)
+    if (G.time !== time) fresh = 0;
     dtWas = dt;
     dt = dts ? dts[frames % dts.length] : 1 / 60;
     // (read from here: what `each` stepped (a picture's frames) isn't this frame's turn)
@@ -645,8 +675,8 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     grabSide, grabAt, grabInto, grabIntoAt, grabFrames, padsOff, padsAt };
 }
 
-/** What's wrong with a round. */
-function problemsOf(name: string, r: Followed): string[] {
+/** What's wrong with a round (`lab scholarday` reads it too, in Node). */
+export function problemsOf(name: string, r: Followed): string[] {
   const problems: string[] = [];
   if (r.frames >= ROUND_FRAMES) problems.push(`rounds (${name}): not back at his table in ${ROUND_FRAMES} frames (last: ${r.beats[r.beats.length - 1]})`);
   if (r.farthest > HAND_MOST) problems.push(`rounds (${name}): a book he held ${r.farthest.toFixed(2)} m from his nearer hand, ${r.farAt} (at most ${HAND_MOST})`);
@@ -680,7 +710,8 @@ function problemsOf(name: string, r: Followed): string[] {
   return problems;
 }
 
-const lineOf = (name: string, r: Followed) => `his rounds, ${name}: ${r.beats.join(' > ')}; ${r.frames} frames; a held book at most `
+/** A round in a line: what he did, and each reading at its worst. */
+export const lineOf = (name: string, r: Followed) => `his rounds, ${name}: ${r.beats.join(' > ')}; ${r.frames} frames; a held book at most `
   + `${r.farthest.toFixed(2)} m from his nearer hand; his middle at least ${r.tightest.toFixed(2)} m clear of what stands in the room; `
   + `a joint at most ${r.turned.toFixed(1)}° in a frame (${r.turnedAt}); his head at most ${r.headOff.toFixed(0)}° off his way walking; `
   + `a shoe at most ${(r.shoeOut * 100).toFixed(1)} cm out through his robe; his cowl at most ${(r.cowlInto * 100).toFixed(1)} cm into his neck `
@@ -693,7 +724,7 @@ const lineOf = (name: string, r: Followed) => `his rounds, ${name}: ${r.beats.jo
 const continuity = (r: Followed) => `his hips' speed changing at most ${r.hipsSpeeds.toFixed(1)} m/s a second (${r.hipsAt}), a joint's `
   + `turning ${Math.round(r.jointSpeeds)}°/s a second (${r.jointAt})`;
 /** What's wrong with how smoothly he moved in a round. */
-function jumpsOf(name: string, r: Followed): string[] {
+export function jumpsOf(name: string, r: Followed): string[] {
   const problems: string[] = [];
   if (r.hipsSpeeds > HIPS_SPEEDS_MOST) problems.push(`rounds (${name}): his hips' speed changed ${r.hipsSpeeds.toFixed(1)} m/s in a second, ${r.hipsAt} (at most ${HIPS_SPEEDS_MOST}: a cut)`);
   if (r.jointSpeeds > JOINT_SPEEDS_MOST) problems.push(`rounds (${name}): a joint's turning changed ${Math.round(r.jointSpeeds)}°/s in a second, ${r.jointAt} (at most ${JOINT_SPEEDS_MOST}: a cut)`);
@@ -810,7 +841,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
     restore();
   };
   let pictured = new Set<string>(), glance = 180, continued = false, stillFrom: Vec3 | null = null, moved = 0, faced = 180;
-  let nearAtE = '', opened = false, readTilt = [Infinity, -Infinity], readOff = 0, palmPast = 0, readFrames = 0, tipsPast = 0, tipsOff = 0;
+  let heroStood = '', nearAtE = '', opened = false, readTilt = [Infinity, -Infinity], readOff = 0, palmPast = 0, readFrames = 0, tipsPast = 0, tipsOff = 0;
   let scanFrames = 0, talkFrames = 0, talked = false, walkFrames = 0, blockedAt: Vec3 | null = null, wentRound = false;
   let walking = 0;
   const browse = await follow(lab, s, rounds, canary, async (f) => {
@@ -828,15 +859,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
       // (before him and off to his side, where he can turn his head to: behind him, his neck can't)
       // (and where he stays: put into a case or behind a wall at a corner, the hero was pushed out to his shoulder,
       // where he can't turn to)
-      if (scanFrames === 1) {
-        const q = s.root.getWorldQuaternion(new Quat());
-        for (const turn of [1.1, -1.1, 0.8, -0.8]) {
-          const spot = me.clone().add(new Vec3(0, 0, 1.1).applyAxisAngle(new Vec3(0, 1, 0), turn).applyQuaternion(q));
-          hero.place(spot, 0);
-          await lab.step(1);
-          if (hero.pos.distanceTo(spot) < HERO_STAYS) break;
-        }
-      }
+      if (scanFrames === 1) heroStood = await standBeside(lab, s, BESIDE_HIM);
       glance = Math.min(glance, offHero(s));
       if (scanFrames === 75) {
         const drawing = lab.drawing, restore = saveCamera();
@@ -902,10 +925,10 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
   if (readTilt[0] < READ_TILT.least || readTilt[1] > READ_TILT.most) problems.push(`rounds: the open book held ${readTilt[0].toFixed(0)} to ${readTilt[1].toFixed(0)}° from upright (a reader's ${READ_TILT.least} to ${READ_TILT.most})`);
   if (readOff > PAGES_OFF) problems.push(`rounds: the open book's pages ${readOff.toFixed(0)}° off his eyes (at most ${PAGES_OFF})`);
   if (palmPast > PAST_BOARDS) problems.push(`rounds: a palm ${(palmPast * 100).toFixed(1)} cm past the open book's boards (in front of its pages or out past an edge; at most ${PAST_BOARDS * 100})`);
-  lines.push(`a hero stood a metre off as he looked for a book: ${continued ? 'he went on to take one' : 'he never went on'}, his face at least `
+  lines.push(`a hero stood ${heroStood} as he looked for a book: ${continued ? 'he went on to take one' : 'he never went on'}, his face at least `
     + `${glance.toFixed(0)}° off the hero meanwhile`);
   if (!continued) problems.push('rounds: a hero stood close as he looked for a book, and he never went on');
-  if (glance > GLANCED) problems.push(`rounds: a hero stood close and he never looked up at him (${glance.toFixed(0)}° off)`);
+  if (glance > GLANCED) problems.push(`rounds: a hero stood close and he never looked up at him (${glance.toFixed(0)}° off, the hero ${heroStood})`);
   lines.push(`walked up to as he read standing (the object near: ${nearAtE}) and E pressed: the talk ${opened ? 'opened' : 'never opened'}; `
     + `he moved ${moved.toFixed(3)} m, his face ${faced.toFixed(0)}° off the hero; Esc, ${talked ? 'the talk closed and he went on' : 'the talk stayed open'}`);
   if (!opened) problems.push(`rounds: E by him as he read standing opened no talk (the object near: ${nearAtE})`);

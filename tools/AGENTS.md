@@ -14,7 +14,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `music/` | The music's tracks cut from their pieces, their seams checked (`npm run music`) |
 | `new/` | A new foe, boss, house, place, screen or lab command started as a copy of a sibling's files (`npm run new`) |
 | `photos/` | The photos the maps take: a Poly Haven ground made into a recipe's two, their edges checked (`npm run photos`) |
-| `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page, and the tavern's keeper at a task in his room (`npm run pose`) |
+| `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page, the tavern's keeper at a task and the library's scholar at a round, each in his room (`npm run pose`) |
 | `stalls/` | The browser's own stalls, in the installed Chrome (`npm run stalls`) |
 | `talk/` | A villager's talk pictured or filmed in his room at every screen, no game booted (`npm run talk`) |
 

@@ -14,8 +14,8 @@ const TAKES = {
   '--set': ['sets', readSets],
   '--tries': ['tries', readTries],
 };
-/** and for the keeper's task alone */
-const KEEPER_TAKES = {
+/** and for the keeper's task or the scholar's round alone */
+const FOLK_TAKES = {
   '--from': ['from', String],
   '--after': ['after', Number],
   '--then': ['then', String],
@@ -42,28 +42,29 @@ export function readTries(text) {
   return text.split('|').map((one) => readSets(one.split(';', 1)[0].includes('=') ? one : `${path}=${one}`));
 }
 
-/** The command line `words`: the motions' files, the keeper's task, and its switches. */
+/** The command line `words`: the motions' files, the keeper's task or the scholar's round, and its switches. */
 export function readArguments(words) {
   const asked = {
     files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keep: false, stop: false,
     join: false, where: false, bake: false, check: false, quick: false,
-    name: null, sets: [], tries: null, keeper: null,
+    name: null, sets: [], tries: null, keeper: null, scholar: null,
   };
-  const keeper = { task: '', from: 'walk', after: 0, seconds: 3 };
+  const folk = { task: '', from: 'walk', after: 0, seconds: 3 };
   for (let k = 0; k < words.length; k++) {
     const word = words[k];
     if (word in SWITCHES) asked[SWITCHES[word]] = true;
-    else if (word === '--keeper') asked.keeper = Object.assign(keeper, { task: words[++k] });
+    else if (word === '--keeper') asked.keeper = Object.assign(folk, { task: words[++k] });
+    else if (word === '--scholar') asked.scholar = Object.assign(folk, { task: words[++k] });
     else if (word in TAKES) {
       const [field, read] = TAKES[word];
       asked[field] = read(words[++k]);
-    } else if (word in KEEPER_TAKES) {
-      const [field, read] = KEEPER_TAKES[word];
-      keeper[field] = read(words[++k]);
+    } else if (word in FOLK_TAKES) {
+      const [field, read] = FOLK_TAKES[word];
+      folk[field] = read(words[++k]);
     } else if (word.startsWith('--')) throw new Error(`pose: no option ${word} (README.md lists them)`);
     else asked.files.push(resolve(word));
   }
-  const whole = asked.keeper || asked.keep || asked.stop || asked.bake || asked.check;
+  const whole = asked.keeper || asked.scholar || asked.keep || asked.stop || asked.bake || asked.check;
   if (!asked.files.length && !whole) {
     throw new Error('pose: a motion\'s file (tools/pose/motions/fire-one.json)');
   }

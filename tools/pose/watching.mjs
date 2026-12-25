@@ -1,26 +1,26 @@
-// `npm run pose -- ... --watch`: a motion's file, or the keeper's code, played again on each save.
+// `npm run pose -- ... --watch`: a motion's file, or a room's folk's code, played again on each save.
 import { watch } from 'node:fs';
 import { join } from 'node:path';
-import { playFile, playKeeper } from './plays.mjs';
+import { playFile, playFolk } from './plays.mjs';
 import { ROOT } from './places.mjs';
 import { reloadPage } from './studio.mjs';
 
-/** where the keeper's code lies: a save there plays him again (`--watch`) */
-const KEEPER_CODE = ['src/world', 'src/entities/models', 'src/data', 'tools/pose'];
+/** where the keeper's and the scholar's code lies: a save there plays him again (`--watch`) */
+const FOLK_CODE = ['src/world', 'src/entities/models', 'src/data', 'tools/pose'];
 /** a save comes as a few events: played once they've stopped for this long (ms) */
 const SAVED = 120;
 
 /** Each save of the game's code played again, the page loaded anew with it, till the command is stopped. */
-export function watchKeeper(studio, asked) {
+export function watchFolk(studio, asked) {
   let busy = Promise.resolve();
   let timer = null;
   const again = () => {
     busy = busy.then(async () => {
       await reloadPage(studio);
-      await playKeeper(studio, asked);
+      await playFolk(studio, asked);
     }).catch((error) => console.log(`FAILED ${error.message}`));
   };
-  for (const folder of KEEPER_CODE) {
+  for (const folder of FOLK_CODE) {
     watch(join(ROOT, folder), (_, file) => {
       if (!file?.endsWith('.ts')) return;
       clearTimeout(timer);

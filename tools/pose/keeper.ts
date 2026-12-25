@@ -1,31 +1,15 @@
 // The tavern's keeper on the pose studio's page: his room staged alone, as the lab's headless host stages it, a task
 // set him, and the moments of it pictured from any side of him. `npm run lab -- keeperday` reads his numbers without a
 // picture; a pose tuned by those alone went from bad to worse unseen (his broom put back through his own chest).
-import { HemisphereLight, PerspectiveCamera, Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Vec3, type Node } from '../../src/engine/api/index.ts';
 import { BAR, TABLES } from '../../src/data/tavern';
 import type { Keeper } from '../../src/entities/models/keeper';
 import { G } from '../../src/state';
 import type { TavernKeeper } from '../../src/world/tavernKeeper';
 import { wristOf } from '../lab/page/keeperWrists';
-import type { Lab } from '../lab/page/lab';
 import type { Watch } from '../lab/page/tavern';
-import { studioPicture } from '../lab/page/studio';
+import { facingOf, load, roomAlone, shoot, type Part } from './looking';
 
-/** how he's looked at: a turn from the way he faces (rad), how high the eye is over his middle and how far off (m) */
-const SIDES: Record<string, { turn: number; up: number; far: number }> = {
-  front: { turn: 0, up: 0.25, far: 2.9 },
-  left: { turn: Math.PI / 2, up: 0.25, far: 2.9 },
-  right: { turn: -Math.PI / 2, up: 0.25, far: 2.9 },
-  back: { turn: Math.PI, up: 0.25, far: 2.9 },
-  above: { turn: Math.PI, up: 2.6, far: 1.1 },
-};
-/** his middle over the floor (m), the lens (degrees), and how near him the picture begins: what stands between the eye
- *  and him (the bar, a barrel) is cut away (m) */
-const MIDDLE = 0.92;
-const LENS = 40;
-const CLEARED = 1.15;
-/** a hand looked at close up (`near`): how far off the eye is, and how near it the picture begins (m) */
-const NEAR = { far: 0.75, cleared: 0.42, up: 0.12 };
 /** what's looked at close up: a joint of his, and how far over it (m) */
 const CLOSE_ON = {
   left: { joint: 'handL', up: 0 }, right: { joint: 'handR', up: 0 },
@@ -35,9 +19,6 @@ const CLOSE_ON = {
 } as const;
 /** a reading that only says nothing was there to read: a strip is a part of one task */
 const NOTHING_READ = /never (read|walked at his pace|seen laid on a top)/;
-const SHAPE = 0.72;
-/** how much fuller the room's sky lights him here: by the tavern's own evening his apron and legs were black */
-const FULLER = 3.5;
 /** the frames he's given to come to the step asked for */
 const COMES_IN = 6000;
 /** the frames he's left to settle at the door before a task is set */
@@ -48,7 +29,6 @@ const TALKS_FOR = 60;
 const TAKES_TRY = 40;
 /** and how often a hand looked at close up has its bend said (frames) */
 const BENDS_EVERY = 4;
-const FRAME_QUALITY = 0.9;
 
 export interface KeeperAsked {
   /** the task set (`setTask`; `ale` one asked for, `mug` a used one left), the step it's pictured from, and frames into that step */
@@ -93,27 +73,15 @@ interface Room {
   cutAway: (eye: Vec3, whole: boolean) => void;
 }
 
-/** A module by its plain address: an import of a name in a variable is given a query by Vite, and the page had a second
- *  copy of each module, the game's state among them. */
-const load = new Function('id', 'return import(id)') as (id: string) => Promise<any>;
-
 let staged: ReturnType<typeof tavern> | null = null;
 /** The tavern, stood the first time it's asked for. */
 export const stagedRoom = (): ReturnType<typeof tavern> => (staged ??= tavern());
 
 /** The tavern alone, lit as the game lights it, its folk in it (once a page). */
 async function tavern(): Promise<{ room: Room; frame: number; watchOf: (tv: TavernKeeper) => Watch }> {
-  // (before the room: the overlay's glyphs and its layer import each other, and only this way round do they load)
-  await load('/src/ui/overlay/glyphs.ts');
-  const began = performance.now();
-  const { stageRoom, FRAME_S } = await load('/tools/lab/headless/stage.mjs');
-  const { room } = await stageRoom(load, 'tavern');
-  const stood = performance.now();
-  for (const wait of room.seatFolk()) if (wait) await wait;
-  console.info(`the room ${Math.round(stood - began)} ms, its folk ${Math.round(performance.now() - stood)} ms`);
-  G.scene.traverse((light) => { if (light instanceof HemisphereLight) light.intensity *= FULLER; });
+  const { room, frame } = await roomAlone('tavern');
   const { Watch: Reader } = await load('/tools/lab/page/tavern.ts');
-  return { room, frame: FRAME_S, watchOf: (tv) => new Reader(tv) };
+  return { room, frame, watchOf: (tv) => new Reader(tv) };
 }
 
 /** Out of his way by the door, never sat down by the room's stools. */
@@ -233,7 +201,8 @@ async function pictured(asked: KeeperAsked, room: Room, tv: TavernKeeper,
   if (!keeper) throw new Error('the tavern has no keeper');
   const left = [...(asked.moments ?? [])].sort((a, b) => a - b);
   const every = asked.film ? Math.round(1 / frame / asked.film) : 1;
-  const facing = facingOf(keeper);
+  const facing = facingOf(keeper.root);
+  const near = partOf(keeper, asked.near);
   const frames = Math.round(asked.seconds / frame);
   const bends: string[] = [];
   watch.forget();
@@ -244,7 +213,7 @@ async function pictured(asked: KeeperAsked, room: Room, tv: TavernKeeper,
     const due = asked.film ? k % every === 0 : left.length > 0 && at >= left[0] - 1e-6;
     if (due) {
       left.shift();
-      for (const view of asked.views) pictures[view].push(await shoot(room, keeper, view, facing, asked.near));
+      for (const view of asked.views) pictures[view].push(await shoot({ root: keeper.root, room }, view, facing, near));
     }
     step();
     watch.read();
@@ -262,39 +231,10 @@ function bendOf(tv: TavernKeeper, keeper: Keeper, hand: 'left' | 'right'): strin
   return `${flexion.toFixed(0)}/${radial.toFixed(0)}/${pronation.toFixed(0)}`;
 }
 
-/** The way he faces (rad, the world's). */
-function facingOf(keeper: Keeper): number {
-  const ahead = new Vec3(0, 0, 1).transformDirection(keeper.root.matrixWorld);
-  return Math.atan2(ahead.x, ahead.z);
-}
-
-/** Him from `view`, or a part of him `near`, the sides taken from how he faced at the first picture, so a turn of his is
- *  seen as one. */
-async function shoot(room: Room, keeper: Keeper, view: string, facing: number, near?: keyof typeof CLOSE_ON): Promise<string> {
-  const side = SIDES[view];
-  if (!side) throw new Error(`no view ${view} (the views: ${Object.keys(SIDES).join(', ')})`);
-  const middle = keeper.root.getWorldPosition(new Vec3());
-  middle.y += MIDDLE;
-  if (near) {
-    const part = CLOSE_ON[near];
-    if (!part) throw new Error(`nothing of his is called ${near} (${Object.keys(CLOSE_ON).join(', ')})`);
-    keeper.joints[part.joint].getWorldPosition(middle);
-    middle.y += part.up;
-  }
-  const far = near ? NEAR.far : side.far;
-  const turn = facing + side.turn;
-  const camera = new PerspectiveCamera(LENS, 1, 0.05, 60);
-  camera.position.set(
-    middle.x + Math.sin(turn) * far, middle.y + (near ? NEAR.up : side.up), middle.z + Math.cos(turn) * far,
-  );
-  camera.near = Math.max(0.05, camera.position.distanceTo(middle) - (near ? NEAR.cleared : CLEARED));
-  camera.lookAt(middle);
-  camera.updateMatrixWorld();
-  room.cutAway(camera.position, true);
-  const image = await studioPicture({ drawing: false } as Lab, G.scene, camera, SHAPE);
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext('2d')!.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/jpeg', FRAME_QUALITY);
+/** The part of his called `name`, or none. */
+function partOf(keeper: Keeper, name?: keyof typeof CLOSE_ON): Part | undefined {
+  if (!name) return undefined;
+  const part = CLOSE_ON[name];
+  if (!part) throw new Error(`nothing of his is called ${name} (${Object.keys(CLOSE_ON).join(', ')})`);
+  return { joint: keeper.joints[part.joint], up: part.up };
 }

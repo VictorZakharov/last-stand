@@ -14,6 +14,7 @@ import { cameraOn, studio, studioPicture } from '../lab/page/studio';
 import { Actor, type Read, type Spot } from './actor';
 import { flowsOf, stopsOf, type Flow } from './flow';
 import type { KeeperAsked, KeeperPlayed } from './keeper';
+import type { ScholarAsked, ScholarPlayed } from './scholar';
 import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
 import { checkMotion, type Motion } from './motion';
 
@@ -161,6 +162,13 @@ async function keeper(asked: KeeperAsked): Promise<KeeperPlayed> {
   return playKeeper(asked);
 }
 
+/** The library's scholar on a round of his (scholar.ts), his room fetched only when he's asked for. */
+async function scholar(asked: ScholarAsked): Promise<ScholarPlayed> {
+  await booted;
+  const { playScholar } = await import('./scholar');
+  return playScholar(asked);
+}
+
 /** The keeper's room stood before it's asked for (a page kept up, loaded again). */
 async function stage(): Promise<void> {
   await booted;
@@ -168,4 +176,4 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
-Object.assign(window, { poseStudio: { play, keeper, stage, booted } });
+Object.assign(window, { poseStudio: { play, keeper, scholar, stage, booted } });

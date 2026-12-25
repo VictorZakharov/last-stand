@@ -4,7 +4,7 @@
 // and his sleeves came up through the table's top. Read here: his body against the table's top whenever he's sat or
 // half sat, his chair's feet on the floor and clear of the table and the cases, and his hands on it while it moves.
 
-import { Box3, Mat4, Mesh, Node, Vec3 } from './sceneApi.ts';
+import { Box3, Mat4, Mesh, Node, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import type { Scholar } from '../../../src/entities/models/scholar';
 import type { Obstacle } from '../../../src/types';
 
@@ -21,7 +21,8 @@ const NOT_HIM = /book|page|quill/;
 /** his table's group: his root's parent, the frame its things are built in */
 const deskOf = (s: Scholar): Node => s.root.parent!;
 
-/** How far into his table's top any part of him is (m), and which: each of his meshes near it, every few of its points. */
+/** How far into his table's top any part of him is (m), and which: each of his meshes near it, every few of its points,
+ *  his hands' as their fingers are bent. */
 export function intoTable(s: Scholar): { into: number; what: string } {
   const desk = deskOf(s);
   s.root.updateMatrixWorld(true);
@@ -37,7 +38,9 @@ export function intoTable(s: Scholar): { into: number; what: string } {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     if (!bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(m).intersectsBox(near)) return;
     for (let i = 0; i < pos.count; i += 2) {
-      p.fromBufferAttribute(pos, i).applyMatrix4(m);
+      if (mesh instanceof SkinnedMesh) mesh.getVertexPosition(i, p);
+      else p.fromBufferAttribute(pos, i);
+      p.applyMatrix4(m);
       if (!TOP.containsPoint(p)) continue;
       const d = Math.min(p.x - TOP.min.x, TOP.max.x - p.x, p.y - TOP.min.y, TOP.max.y - p.y, p.z - TOP.min.z, TOP.max.z - p.z);
       if (d > into) { into = d; what = mesh.name.replace('scholar ', 'his '); }

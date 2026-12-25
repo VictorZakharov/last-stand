@@ -1,0 +1,71 @@
+// `npm run lab -- scholarday`: its command line (help, options) and its run, in the command line's own process
+// (node/commands/AGENTS.md).
+import { tunesFrom } from '../commandKit.mjs';
+import { SETUP_OPTIONS } from '../optionKit.mjs';
+
+const DEFAULT_ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
+/** `grips` takes minutes, so it's run only when asked for */
+const ROUND_NAMES = [...DEFAULT_ROUNDS, 'grips'];
+
+/** `lab scholarday`, run by the command line itself: his rounds stepped in Node, no page, no server. */
+export default {
+  summary: 'Brother Hollis\'s rounds in Node (no browser), each followed every frame by `lab scholar`\'s own '
+    + 'measure: no joint and no speed of his jumping as he sits, rises, turns and walks, his hands, his book and his '
+    + 'chair where they should be, his shoes neither in the floor nor dragged along it, his boots under his coat, '
+    + 'its hem and the cord along it hanging as cloth '
+    + '(`--rounds browse,keep,restock,tidy,globe,uneven`, some seconds each, all by default; `grips` a book taken at '
+    + 'every shelf, minutes; `--trail` his legs frame by frame round each jump, `--canary` what holds each of these '
+    + 'taken away). Confirm with `lab scholar`: his looks, his talk and a hero in his way are read there alone',
+  help: 'the library\'s scholar through his rounds, read every frame, without a browser',
+  options: {
+    rounds: { kind: 'list', usage: 'a,b', choices: ROUND_NAMES, help: 'these rounds alone' },
+    legs: {
+      kind: 'switch',
+      help: 'his joints, his hips and his feet\'s sliding alone, the worst of each beat: a try in a few seconds '
+        + '(it judges nothing)',
+    },
+    canary: {
+      kind: 'switch',
+      help: 'take away what eases his legs, steps his feet and clears his coat: each fault must be found',
+    },
+    trail: { kind: 'switch', help: 'his legs frame by frame round each jump of a knee or a hip' },
+    tune: SETUP_OPTIONS.tune,
+    jobs: { kind: 'number', usage: 'n', help: 'so many rounds at once, each in a process of its own (1 by default)' },
+    tries: {
+      kind: 'text',
+      usage: '"name.field=v;name.other=v | name.field=w"',
+      help: 'the same rounds once for each set of tunable values between the bars, over `--tune`, in the one room one '
+        + 'after another, or with `--jobs` so many at once in rooms of their own (what is read as he is built)',
+    },
+  },
+  async run(options) {
+    // (the canary plays its rounds once for each set of faults: one round holds them all)
+    const names = options.rounds ?? (options.canary ? ['browse'] : DEFAULT_ROUNDS);
+    const tuned = options.tune ? ['--tune', options.tune] : [];
+    const trail = ['trail', 'legs', 'canary'].filter((name) => options[name]).map((name) => `--${name}`);
+    const tries = options.tries?.split('|').map((set) => set.trim());
+    if (tries && options.jobs > 1) {
+      const { sideBySide } = await import('../../headless/sideBySide.mjs');
+      const sets = tries.map((set) => [options.tune, set].filter(Boolean).join(';'));
+      const runs = sets.map((set) => ['scholarday', '--rounds', names.join(','), ...trail, '--tune', set]);
+      return await sideBySide(runs, options.jobs) ? 1 : 0;
+    }
+    if (options.jobs > 1 && names.length > 1) {
+      const { sideBySide } = await import('../../headless/sideBySide.mjs');
+      const runs = names.map((name) => ['scholarday', '--rounds', name, ...trail, ...tuned]);
+      return await sideBySide(runs, options.jobs) ? 1 : 0;
+    }
+    // (imported as it runs: the command line reads every command's module on each run)
+    const { scholarDay } = await import('../../headless/scholarDay.mjs');
+    const problems = await scholarDay({
+      names,
+      trail: Boolean(options.trail),
+      justLegs: Boolean(options.legs),
+      canary: Boolean(options.canary),
+      tunes: tunesFrom(options.tune ?? ''),
+      tries: tries?.map(tunesFrom),
+    });
+    for (const problem of problems) console.log(`FAILED: ${problem}`);
+    return problems.length ? 1 : 0;
+  },
+};
