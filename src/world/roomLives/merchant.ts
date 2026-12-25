@@ -47,7 +47,8 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
     customers.length = 0;
     for (const p of new Set([G.player, ...G.players])) {
       if (!p || (p !== G.player && p.away) || customers.length >= spots.length) continue;
-      customers.push(g.worldToLocal(spots[customers.length].copy(p.pos)));
+      // (the one talking to him seen where the talk's camera is, which he looks into)
+      customers.push(g.worldToLocal(spots[customers.length].copy((p === G.player && G.talkEye) || p.pos)));
     }
     const far = !!G.camera && G.camera.position.distanceTo(odo.root.getWorldPosition(odoAt)) > ODO_FAR;
     const listener = addressing('odo') ? customers[0] : undefined;

@@ -1,10 +1,11 @@
 // tools/lab `talk`'s × in the card's top right corner: clicked by the mouse and tapped by a finger as a player does
-// (the browser's own events, through the DevTools protocol) once his lines show, which reach under it, each must
+// (the browser's own events, through the DevTools protocol) with the box his lines stand in planted under it, each must
 // close the talk. The kit tried a box's children in their order alone, so the ×, absolutely placed over his lines but
 // before them in the markup, lost its press to them: the click only showed the rest of his lines and the talk stayed
 // open (from play on #1063's preview). Its canary puts that order back (`HIT_ORDER` in src/ui/kit/sheetHits.ts,
 // found where the commit has it), and the × must then be found leaving the talk open.
 import { boxOf, elementUnder, type Lab, type PagePoint, type Pictured } from './lab';
+import { plantLayout } from './kitPlant';
 import { talkAnswerable, talkOpen } from '../../../src/ui/screens/talk/talk';
 
 /** the most frames the replies may take to be offered after the talk opens */
@@ -55,13 +56,16 @@ export async function pressClose(lab: Lab, by: CloseBy, canary: boolean, moments
   if (!close || !talkOpen()) {
     return { line: `× by ${by}: no talk open`, problems: [`talk: no talk open to close by the × (${by})`] };
   }
-  // (his words up, as a player sees them before reaching for the ×: their row lies under it)
+  // (his words up, as a player sees them before reaching for the ×, and their box made as tall as the screen: under it)
   await lab.until(talkAnswerable, REVEAL_MOST, 'his lines never all showed');
   await lab.step(3);
   const at = closeMiddle(close);
-  const says = boxOf(document.querySelector('#talk .tk-head')!);
+  const foot = document.querySelector<HTMLElement>('#talk .tk-foot')!;
+  const putBack = await plantLayout(lab, foot, { height: innerHeight });
+  const says = boxOf(foot);
   if (!inside(says, at)) {
     const problem = `talk: his lines don't reach under the × (${by})`;
+    await putBack();
     return { line: `× by ${by}: his lines don't reach under it`, problems: [problem] };
   }
   const planted = canary && HIT_ORDER;
@@ -83,5 +87,6 @@ export async function pressClose(lab: Lab, by: CloseBy, canary: boolean, moments
     return { line: canary ? `canary (the kit's old hit order): ${line}` : line, problems };
   } finally {
     if (planted) HIT_ORDER.positionedOver = true;
+    await putBack();
   }
 }

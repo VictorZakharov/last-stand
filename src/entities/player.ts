@@ -5,8 +5,6 @@ import { clickTaken } from '../game/keyTakers';
 import { drinkChoice } from '../game/drinkChoice';
 /** the share of his pace he walks at with a mug of the tavern's ale in his hand */
 const ALE_CARRY_PACE = 0.55;
-/** his pace with a talk up (game/talkCam.ts): ambling along at half speed while the card is open */
-const TALK_PACE = 0.5;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
@@ -1069,9 +1067,6 @@ export class Player {
     if (this.rooted || this.stunned) speed = 0;
     if (this.chilledUntil > G.time) speed *= PVP.chill;
     if (bareWarrior(this)) speed *= 1 + BOLT_SWAT.pace;
-    // (talking to one of the village's folk: ambling along at half his pace while the talk's card is up, whether he
-    // walks himself or is walked to what he uses)
-    if (this.local && G.talkFace) speed *= TALK_PACE;
     // (an AI hero's stick is the world's way: no camera turns it)
     const yaw = this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;

@@ -4,6 +4,7 @@
 // save slot's heroes' records as he comes in. A house of two rooms is one scene (world/houseScene.ts): the room he's in
 // is the one his side of the wall between them is, nothing shown, moved or loaded as he walks through its doorway. A
 // run or the hall of heroes taking the lobby from under him takes him out.
+import { talkFilmed } from './talkCam';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CAMERA } from '../data/balance';
@@ -507,8 +508,9 @@ export function updateRooms(): void {
   showFoes(false);
   const room = G.arena.roomOf(now);
   // (from above, cut as from the top view's farthest zoom: the wheel brings the eye nearer, never changes what's cut)
-  const fromAbove = viewMode() === 'top' && !ROOM_CUT.fromCamera;
-  room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !fromAbove);
+  // (a talk's camera flies down into the room: the walls and the ceiling back as it comes inside them)
+  const above = viewMode() === 'top', fromAbove = above && !ROOM_CUT.fromCamera && !talkFilmed();
+  room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !(fromAbove || (above && talkFilmed())));
   if (room === G.arena.rooms.home) {
     updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());
     showHomeFloor(room.arranging ? loftInView() : upperSeen());

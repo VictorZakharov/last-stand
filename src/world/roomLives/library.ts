@@ -91,7 +91,11 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       gift.visible = giftMedallion.visible = held.visible = openHeld.visible = cloth.visible = false;
       return;
     }
-    rounds.update(dt, me ? hero.copy(me.pos) : null, scholarTalk.talking, scholarTalk.lines, scholarTalk.offer,
+    // (talked to, he looks into the talk's camera: his glance adds a hero's eyes to where he stands)
+    const eye = scholarTalk.talking ? G.talkEye : null;
+    if (eye) hero.copy(eye).setY(eye.y - 1.55);
+    else if (me) hero.copy(me.pos);
+    rounds.update(dt, me ? hero : null, scholarTalk.talking, scholarTalk.lines, scholarTalk.offer,
       addressing('scholar'));
   };
   // (where the builder's own stood among the room's: the dust, then Hollis)

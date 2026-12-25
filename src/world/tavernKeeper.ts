@@ -19,6 +19,7 @@
 // - In co-op the host's game runs him and the ledger (`tv`: the ledger as it changes and his body ten times a second),
 //   and a guest's asks go to it (`tv?`: ale, a mug taken up, a mug set down): two heroes can't take one mug.
 // Everything that comes and goes is drawn at no size when it isn't there, never hidden: the room's warm-up draws it.
+import { AT_COUNTER_WITHIN } from '../data/talkShots';
 import {
   Color, DoubleSide, floats, Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, Quat, Vec2, Vec3,
 } from '../engine/api/index.ts';
@@ -73,8 +74,12 @@ import { clamp, damp, lerp, smooth } from '../util';
  *  turn at each bend), which its checks must catch */
 export const KEEPER_WAYS = { planned: true, stopToTurn: false };
 
-/** the keeper talked to: he holds the hero in his eye (main.ts sets it as the talk card opens and closes) */
-export const keeperTalk = { talking: false };
+/** the keeper talked to: he looks into the talk's camera (main.ts sets it as the talk opens and closes) */
+export const keeperTalk = {
+  talking: false,
+  /** called to the tap (his welcome's film, a harness's): a talk alone finds him where he is */
+  toBar: false,
+};
 
 /** (switches for `lab tavern --canary`: his wipe reaching past the table's top, his broom's head swept 6 cm low) */
 export const KEEPER_WIPES = { offTop: false, broomDip: false, ragLetGo: false };
@@ -728,6 +733,10 @@ const BOTTLE_RAG = { off: 0.023, up: 0.6, least: 0.17, stroke: 0.04, lift: 0.04 
 const COUNT_EACH = 0.55;
 /** how long a partner's talk with him calls him to the bar after it's told (s: it's told once, as it opens) */
 const PARTNER_TALK = 3;
+/** a guest's talk told the host this often while it's up (s), and how fast he comes to a stand as he's talked to */
+const STAYS = { told: 1, stops: 9 };
+/** his work with a mug: a step of it begun is finished before he turns to anything else */
+const MUG_JOBS = ['serve', 'clear', 'wash for ale', 'shelve'];
 /** `u` (0..1) along a row looked over in a few rests, the eye moving between them and resting on each a moment */
 function glanceAlong(u: number): number {
   const rests = 4, at = clamp(u, 0, 1) * rests, i = Math.min(rests - 1, Math.floor(at));
@@ -2194,11 +2203,46 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** whether anyone calls him to the bar now: a talk with him opened (this game's, or a partner's told), or a hero at its
    *  front not yet given an ale */
   function callsHim(): boolean {
-    if ((talking() || partnerTalked > 0) && !KEEPER_CALLS.talkUnheard) return true;
+    if ((keeperTalk.toBar || partnerCalled > 0 || (stays === false && talker())) && !KEEPER_CALLS.talkUnheard) return true;
     return heroes().some((h) => atBar(h.player) && (KEEPER_CALLS.servedCalls || !served.has(h.id)));
   }
-  /** a partner's talk with him told (s left that it calls him) */
-  let partnerTalked = 0;
+  /** a partner's welcome told (s left that it calls him), and a partner's talk with him (whose, and s left of it) */
+  let partnerCalled = 0;
+  let partnerTalk = { who: '', left: 0 };
+  /** Where the one who talks to him is (the world's), or none: this game's hero as the talk's camera has him. */
+  function talker(): Vec3 | null {
+    if (keeperTalk.toBar || KEEPER_CALLS.talkUnheard) return null;
+    if (talking()) return G.talkEye ?? G.player?.pos ?? null;
+    return partnerTalk.left > 0 ? tavernLink.partner(partnerTalk.who)?.pos ?? null : null;
+  }
+  /** whether he's talked to where he is, away from the tap (false: at it, null: not talked to), and how he faced then */
+  let stays: boolean | null = null;
+  let leftFacing: number | null = null;
+  /** Talked to away from the tap he stands where he is, turned to `who`, what he holds kept; with nobody, he turns back to
+   *  what he left. Work begun with a mug is brought to its next pause first. Whether that's what he does this frame. */
+  function staysForTalk(who: Vec3 | null, dt: number): boolean {
+    if (who && stays && step && !step.walk && MUG_JOBS.includes(job)) return false;
+    if (who && stays) leftFacing ??= me.facing;
+    else {
+      const turns = leftFacing !== null && step && !step.walk && !asked.length && Math.abs(angleTo(leftFacing)) > 0.1;
+      if (!turns) leftFacing = null;
+    }
+    if (leftFacing === null) return false;
+    const at = who && room(who), slows = Math.exp(-STAYS.stops * dt);
+    vel.x *= slows;
+    vel.z *= slows;
+    pace *= slows;
+    me.speed = Math.hypot(vel.x, vel.z);
+    me.x += vel.x * dt;
+    me.z += vel.z * dt;
+    keepOut(me);
+    turnTo(at ? Math.atan2(at.x - me.x, at.z - me.z) : leftFacing, dt);
+    const left = holding === 'broom' ? CARRY.broom() : holding === null && inHand >= 0 ? CARRY.mug() : null;
+    const look = who && (talking() ? who.clone() : who.clone().setY(who.y + 1.55));
+    body = { goal: { x: vel.x, z: vel.z }, speed: me.speed, bend: 0, crouch: 0, look, left,
+      right: holding === 'poker' ? CARRY.poker() : null };
+    return true;
+  }
   /** a hero standing at the bar's front (within `COME_TO_BAR.near` of the stand before the tap) */
   const atBar = (p: Player) => p.pos.x < BAR.x - BAR.half + 0.2 && Math.hypot(p.pos.x - (BAR.x - 0.95), clamp(p.pos.z, BAR.from, BAR.to) - p.pos.z) < 0.01 + COME_TO_BAR.near && p.pos.x > BAR.x - 0.95 - COME_TO_BAR.near;
 
@@ -2773,11 +2817,15 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     frameFor = dt;
     leaning.step(dt);
     attendFor = Math.max(0, attendFor - dt);
-    partnerTalked = Math.max(0, partnerTalked - dt);
+    partnerCalled = Math.max(0, partnerCalled - dt);
+    partnerTalk.left = Math.max(0, partnerTalk.left - dt);
     // (a hero gone from the tavern given his ale again as he comes back)
     for (const id of served) if (!heroes().some((h) => h.id === id)) served.delete(id);
+    const who = talker();
+    stays = who ? stays ?? Math.hypot(me.x - PLACES.tap.x, me.z - PLACES.tap.z) >= AT_COUNTER_WITHIN : null;
     const called = callsHim();
     if (called) attendFor = COME_TO_BAR.linger;
+    if (staysForTalk(who, dt)) return;
     // (a hero come to the bar takes him from his idle work, his tool put back on the way; and a used mug left about: with
     // a served hero at the bar no longer calling him, he swept on for 23 s before clearing the mug the hero had just put
     // down, round 7, `lab tavern`)
@@ -2785,7 +2833,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (an ask with every mug out waits: it broke his work off every frame, and he stood frozen at the fire or set off for
     // a new task each frame, till a mug came back, `--parts awry`)
     const asks = asked.length > 0 && !KEEPER_CALLS.askedAfterWork && (inHand >= 0 || mugLeft || !!ledger.clean() || KEEPER_CALLS.unservedBreaks);
-    if (step && job !== 'attend' && !['serve', 'clear', 'wash for ale', 'shelve'].includes(job) && (asks || called || mugLeft) && !step.name.startsWith('put back')) {
+    if (step && job !== 'attend' && !MUG_JOBS.includes(job) && (asks || called || mugLeft) && !step.name.startsWith('put back')) {
       plan = [];
       step = null;
     }
@@ -3660,7 +3708,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       if ((m.a === 'drink' || m.a === 'down') &&
           (place?.at !== 'hero' || place.who !== from || service.forMug(id))) return;
       if (m.a === 'ale') asked.push({ who: from, brew: BREW_IDS.find((id) => id === m.brew) ?? 'ale' });
-      else if (m.a === 'talk') partnerTalked = PARTNER_TALK;
+      else if (m.a === 'talk') partnerCalled = PARTNER_TALK;
+      else if (m.a === 'stay') partnerTalk = { who: from, left: PARTNER_TALK };
       else if (m.a === 'took') {
         said(`asked for mug ${id} by ${from}, it was at ${ledger.get(id)?.place.at}`);
         takeFor(id, from);
@@ -3900,17 +3949,22 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     body = { ...body, left: { ...goal, at: chest.worldToLocal(at) } };
   }
   /** whether this game's talk with him was open last frame */
-  let talkWas = false;
+  let talkWas = false, toldFor = 0;
   const listener = new Vec3();
   b.updaters.push(() => {
-    // (a guest's talk with him told the host as it opens: the host's keeper is the one that walks to the bar, round 7)
+    // (a guest's talk with him told the host while it's up: the host's keeper is the one that stays for it, or comes to
+    // the bar for his welcome, round 7)
     const talk = talking();
-    if (talk && !talkWas && isGuest()) tavernLink.send({ t: 'tv?', a: 'talk' }, tavernLink.host());
+    toldFor = talk && talkWas ? toldFor + G.dt : STAYS.told;
+    if (talk && toldFor >= STAYS.told && isGuest()) {
+      tavernLink.send({ t: 'tv?', a: keeperTalk.toBar ? 'talk' : 'stay' }, tavernLink.host());
+      toldFor = 0;
+    }
     talkWas = talk;
     // (no time gone since he was last posed, the pose stands: the leg IK skips a frame of no time, which would leave his
     // legs in the walk cycle's own stance)
     if (!keeper || offDuty('bertram') || unposed <= 0) return;
-    if (!body.look && talking() && G.player) body.look = G.player.pos.clone().setY(G.player.pos.y + 1.55);
+    if (!body.look && talking() && G.player) body.look = G.talkEye?.clone() ?? G.player.pos.clone().setY(G.player.pos.y + 1.55);
     // (put back at his stand, on the frame after too: his legs read the jump there as a stride, one foot 70 cm off, and
     // he set off again with both 25 cm to a side of him, `--parts awry`)
     if (putBack > 0 || Math.hypot(me.x - posedAt.x, me.z - posedAt.z) > STEPPED_AWAY) keeper.placed();

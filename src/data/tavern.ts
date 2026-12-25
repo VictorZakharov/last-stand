@@ -8,7 +8,7 @@
 // knows off his bar (combat/skills/ale.ts). His day is world/tavern.ts, his mugs game/mugs.ts.
 import type { SkillDef } from '../types';
 
-/** the keeper's name, and what he is (the talk card's, the guide's and the village object's) */
+/** the keeper's name, and what he is (the talk's, the guide's and the village object's) */
 export const KEEPER = { name: 'Bertram Tunwell', title: 'Keeper of the Ember & Oak' } as const;
 
 /** The first welcome. Seconds in the final MP3, including the pauses between takes. */
@@ -27,7 +27,7 @@ export const KEEPER_WELCOME = {
   end: 21.1,
 } as const;
 
-/** His face on his talk card, drawn from his model looking at the camera (Kenneth's round 3; the village folk's
+/** His face in his oval, drawn from his model looking at the camera (Kenneth's round 3; the village folk's
  *  portraits, `ui/guide/folkPortraits.ts`, which stage him and square his head and eyes to the camera themselves): his
  *  neck's and head's turns over that (rad: his head a little down, as a man looks at one across his bar), and a framing
  *  kept for a picture of his own (m over his feet it looks at, how far before his face, its field of view in degrees;

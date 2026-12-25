@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true
   },
-  "include": ["src", "vite.config.ts", "scripts/pwa.ts", "tools/lab/page", "tools/lab/examples", "tools/handdemo", "tools/facelab", "tools/foes", "tools/pose"]
+  "include": ["src", "vite.config.ts", "scripts/pwa.ts", "tools/lab/page", "tools/lab/examples", "tools/handdemo", "tools/facelab", "tools/foes", "tools/pose", "tools/talk"]
 }

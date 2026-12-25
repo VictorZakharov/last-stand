@@ -1785,7 +1785,7 @@ function update(dt: number, draw = true): void {
     // out of doors and in the Homestead, whose rooms it maps)
     const besideBag = villageActive() && !!panelsOpen() && !villageCardOf() && minimapBesideBag()
       && (!G.arena.room || roomMapped(G.arena.room));
-    const indoors = villageActive() && !villageCardOf() && !!G.arena.room && !idOpen('wordwatch') && (!panelsOpen() || besideBag);
+    const indoors = villageActive() && !villageCardOf() && !!G.arena.room && !idOpen('wordwatch') && !idOpen('talk') && (!panelsOpen() || besideBag);
     updateVillageMinimap(dt, villageOut || (besideBag && !G.arena.room), indoors);
     updateCrestBlow(dt, revealed && G.mode === 'menu' && G.arena.place === 'village' && !heroSelectOpen(), villageMapOpen());
   }
@@ -1849,7 +1849,7 @@ function update(dt: number, draw = true): void {
     const vs = chessShift() ?? (heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 });
     setViewShift(vs.x, vs.y, heroSelectOpen());
     const focus = cameraFocus(dt);
-    // (talking to one of the village's folk: the camera looks round with him while the card is up, game/talkCam.ts)
+    // (talking to one of the village's folk: the camera on him, game/talkCam.ts)
     if (!photoOn()) talkCamera(dt);
     // (on the floor he stands on: the village's terrace, a stair; a free camera on the ground under it)
     updateCamera(dt, focus.pos, focus.player ? focus.player.framedHeight() : focus.height, focusFloor(focus));
@@ -1878,7 +1878,7 @@ function update(dt: number, draw = true): void {
   particles.update(dt); perfLap('particles');
   updateTimers(dt); perfLap('timers');
   if (draw) {
-    updateFloaters(dt, !handOverOn() && !welcoming());
+    updateFloaters(dt, !handOverOn() && !idOpen('talk'));
     // (his blows' numbers painted in the lobby, before the first hit asks for them)
     if (G.mode === 'menu') readyNumbers();
     perfLap('floaters');

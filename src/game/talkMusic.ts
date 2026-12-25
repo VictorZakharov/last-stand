@@ -1,5 +1,5 @@
 // The music out of the way of a talk with one of the village's folk (from Victor: "when talking to characters, need to
-// fade out the music... and fade it back in after finish"): the place's track fades out as the talk's card opens, is
+// fade out the music... and fade it back in after finish"): the place's track fades out as the talk opens, is
 // paused where it was, and comes back from there once the talk is over, by the fades it has anyway (`FADES.lobby`; at
 // Odo's, `DOOR`). Asked anew each frame from what's up, nothing kept: however a talk ends, the next frame wants the
 // music back. The talk is this player's own, so a partner's music plays on.

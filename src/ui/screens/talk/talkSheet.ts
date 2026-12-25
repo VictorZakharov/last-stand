@@ -1,119 +1,125 @@
-// A talk with the village's folk drawn by the engine (ui/kit's sheet; #973), rule for rule from `_talk.scss`: the
-// card at the screen's foot under a shade towards it, his face in its oval (`folkFaceSheet.ts`) beside his name and
-// lines, and under them the replies, what's got in one row and what can be asked about in one under it, each with its
-// number's key, the one the keys are on lit as a hover is. Short screens: all smaller; upright phones: one reply to a
-// row. The card is `talk.ts`'s markup, written and bound there as before. Sizes are px of the lobby's scale.
-import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
-import { accent } from '../../diagFrame';
-import { FOLK_FACE, faceBox } from '../../folkFaceSheet';
-import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
+// A talk with the village's folk drawn by the engine (ui/kit's sheet; #973), over the room itself and in no window, as the
+// war table is (`warTableSheet.ts`): the camera on him at his work (game/talkCam.ts), his name in the top corner, what he
+// says along the foot, a banner pinned over each thing he offers, what can be asked down the right, and under it the one
+// button that takes the banner chosen. An upright screen has the room over the words and the rest in a column under them,
+// the banners as rows. `talkCard.ts` writes the markup, `talkLayout.ts` stands the parts, `talkArt.ts` paints them; the
+// page's copy is `_talk.scss`. Sizes are px of the lobby's scale. Try a look with `npm run talk` (tools/talk).
+import { SHORT, TOUCH } from '../../controlsSheet';
+import { easeOut } from '../../kit/motion';
 import { finger } from '../../modalSheet';
 import { safeInsets } from '../../kit/safeArea';
-import { columnOf } from '../../savesGrid';
 import { uiScales } from '../../scale';
 import { skipMargin } from '../../holdToSkip';
-import type { Painted, Sheet } from '../../kit/sheet';
+import { headingLine, orderButton, selection } from '../../warTableTrim';
+import { FOOT, PIP, banner, footShade, pips, shade } from './talkArt';
+import { bannerPlace, choicesIn, leaveLeftOut, margins, orderHigh, pressable, rail, railTop, rowHigh, stacked, tall, tipOf, wide } from './talkLayout';
+import type { Sheet } from '../../kit/sheet';
 
-/** a phone held upright (`max-width: 560px`) */
-const UPRIGHT_PHONE = mediaQuery('(max-width: 560px)');
-/** a reply's words, and its key lit */
-const REPLY = '#ffe7b0';
-const KEY_LIT = '#1a120c';
-/** the shade towards the screen's foot, painted this small and stretched (it's a smooth gradient) */
-const SHADE_SIZE: [number, number] = [8, 64];
+const CREAM = '#ffe7b0';
+const NOTE = '#f0c875';
+const MUTED = '#d6bd8c';
+const WORDS = '#fff6e2';
+const CLEAR = 'rgba(0,0,0,0)';
+/** words over the room itself stand on their own shadow */
+const OVER_ROOM = [{ x: 0, y: 2, blur: 5, color: '#000' }];
+const NAME_GLOW = [{ x: 0, y: 0, blur: 20, color: 'rgba(240,150,50,.5)' }, { x: 0, y: 2, blur: 3, color: '#000' }];
+const aside = (): boolean => !stacked();
+/** the parts come in once the camera is most of the way there */
+const late = (from: number) => (t: number): number => easeOut(Math.max(0, (t - from) / (1 - from)));
 
-/** How many to the reply's row: as many as its list has (three at most), none half empty; one on an upright phone. */
-const inRow = (reply: Element): number =>
-  UPRIGHT_PHONE() ? 1 : Math.min(reply.parentElement!.classList.contains('tk-chat') ? 4 : 3, reply.parentElement!.children.length);
-
-/** The shade over the room, clear to 40% of the way down, then darkening to the foot. */
-function shade(): Painted {
-  const [w, h] = SHADE_SIZE;
-  return {
-    key: 'talk shade',
-    size: SHADE_SIZE,
-    paint: (c) => {
-      const fade = c.createLinearGradient(0, 0, 0, h);
-      fade.addColorStop(0.4, 'rgba(0,0,0,0)');
-      fade.addColorStop(1, 'rgba(0,0,0,.6)');
-      c.fillStyle = fade;
-      c.fillRect(0, 0, w, h);
-    },
-  };
-}
-
-/** The ×'s size: a finger's on touch; and the room his name and words leave it. */
-const closeSize = (): number => (TOUCH() ? Math.max(40, 36 / uiScales.ui) : 32);
-const closeRoom = (): number => closeSize() + 4;
-/** The gap between replies. */
-const gap = (): number => (SHORT() ? 4 : 6);
-
-/** The face's size: the card's, the short screen's or the upright phone's. */
-function faceSize(): [number, number] {
-  if (SHORT()) return [52, 61];
-  return UPRIGHT_PHONE() ? [56, 65] : [72, 84];
-}
-
-/** The card, his face, name and lines. */
-const CARD: Sheet = [
-  ...FOLK_FACE,
-  { at: '#talk', box: () => ({ justify: 'end', width: innerWidth / uiScales.ui, height: innerHeight / uiScales.ui,
-    padding: [0, 0, (safeInsets().bottom + innerHeight * 0.02) / uiScales.ui, 0] }),
-  look: { fill: 'rgba(0,0,0,0)' }, paint: shade },
-  { at: '.tk-box', box: () => ({ position: 'relative', width: 820, direction: 'column', alignItems: 'stretch',
-    gap: SHORT() ? 6 : 10, overflow: 'hidden', padding: SHORT() ? [8, 12, 10, 12] : [14, 18, 16, 18] }),
-  text: { align: 'start' } },
-  { at: '.tk-close', box: () => ({ position: 'absolute', inset: [6, 8, 'auto', 'auto'], width: closeSize(),
-    height: closeSize(), padding: 0 }),
-    text: { size: 26, line: 1, color: INK_DIM }, hover: { text: { color: INK } } },
-  // his face, name and words
-  { at: '.tk-head', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: SHORT() ? 10 : 14,
-    shrink: 0 }) },
-  { at: '.tk-portrait', box: () => faceBox(...faceSize()) },
-  { at: '.tk-words', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 2 : 4, grow: 1, basis: 0,
-    minWidth: 0 }) },
-  { at: '.tk-plate', flex: true, box: () => ({ direction: 'row', wrap: true, alignItems: 'center', gap: [0, 9],
-    padding: [0, closeRoom(), 0, 0] }) },
-  { at: '.tk-name', text: () => ({ face: 'display', weight: 900, size: SHORT() ? 12 : 15, line: 1.2,
-    spacing: 0.3, color: accent() }) },
-  { at: '.tk-title', text: () => ({ italic: true, size: SHORT() ? 10 : 12, line: 1.2, color: INK_DIM }) },
-  { at: '.tk-says', flex: true, scrolls: true, box: () => ({ direction: 'column', overflow: 'scroll',
-    padding: [0, closeRoom(), 0, 0], shrink: 0, maxHeight: (innerHeight * (SHORT() ? 0.28 : 0.3)) / uiScales.ui }) },
-  { at: '.tk-says p', box: () => ({ margin: [0, 0, SHORT() ? 2 : 4, 0], shrink: 0 }),
-    text: () => ({ size: SHORT() ? 15 : 18, line: SHORT() ? 1.3 : 1.35, color: INK }) },
-  { at: '.tk-says p:last-child', box: { margin: 0 } },
+/** The screen, his name and what he says. */
+const SCREEN: Sheet = [
+  { at: '#talk', box: () => ({ width: wide(), height: tall(), padding: 0 }), look: { fill: CLEAR } },
+  { at: '.tk-box', flex: true, ring: () => '',
+    box: () => ({ position: 'relative', width: wide(), height: tall(), direction: 'column', justify: 'end', alignItems: 'stretch',
+      gap: stacked() ? 14 : 0, padding: stacked() ? [0, margins().right, margins().bottom, margins().left] : 0 }),
+    look: { keepsTexts: true }, enters: { time: 0.5, opacity: 0, curve: easeOut }, text: { align: 'start' } },
+  { at: '.tk-plate', flex: true, box: () => ({ position: 'absolute', inset: [SHORT() ? 12 : 22, 'auto', 'auto', margins().left],
+    direction: 'column', gap: SHORT() ? 0 : 3 }), enters: { time: 0.6, opacity: 0, shift: [0, -18], curve: late(0.3) } },
+  { at: '.tk-name', text: () => ({ face: 'display', weight: 900, size: SHORT() ? 24 : 36, line: 1.15, spacing: 1.6, color: CREAM,
+    whole: true, shadows: NAME_GLOW }) },
+  { at: '.tk-title', text: () => ({ size: SHORT() ? 14 : 18, line: 1.2, spacing: 0.5, color: MUTED, whole: true, shadows: OVER_ROOM }) },
+  { at: '.tk-close', box: () => ({ position: 'absolute', inset: [SHORT() ? 6 : 14, margins().right - 12, 'auto', 'auto'],
+    width: pressable(44), height: pressable(44), padding: 0 }),
+    text: { size: 36, line: 1, color: CREAM }, hover: { text: { color: '#ffdb79', shadows: [{ x: 0, y: 0, blur: 8, color: '#ff9024' }] } } },
+  // (each shade runs past the screen's edges: a small picture stretched is blended with nothing along its own)
+  { at: '.tk-dark', hits: false, paint: () => shade(stacked()), box: { position: 'absolute', inset: '-4%' } },
+  { at: '.tk-foot', flex: true, box: { direction: 'column', shrink: 0 } },
+  { at: '.tk-foot .tk-dark', when: stacked, box: { display: 'none' } },
+  { at: '.tk-foot .tk-dark', when: aside, paint: footShade, box: { inset: [0, '-8%', -6, '-8%'] } },
+  { at: '.tk-says', flex: true, box: () => ({ position: 'relative', direction: 'column', gap: SHORT() ? 4 : 8, shrink: 0 }),
+    enters: { time: 0.6, opacity: 0, shift: [0, 16], curve: late(0.3) } },
+  { at: '.tk-foot', when: aside, box: () => ({ position: 'absolute', inset: ['auto', 0, 0, 0],
+    padding: [SHORT() ? 44 : 84, rail() + margins().right + (SHORT() ? 24 : 44), margins().bottom, margins().left] }) },
+  { at: '.tk-says p', box: { margin: 0, shrink: 0 }, enters: { time: 0.26, opacity: 0, shift: [0, 5], curve: easeOut },
+    text: () => ({ size: SHORT() ? 20 : 29, line: 1.3, color: WORDS, shadows: OVER_ROOM }) },
+  { at: '.tk-says.long p', text: () => ({ size: SHORT() ? 17 : 23 }) },
+  { at: '.tk-says p.fact', text: () => ({ size: SHORT() ? 14.5 : 18, line: 1.3, color: NOTE }),
+    before: { says: '◆   ', text: { size: 11, color: NOTE } } },
+  { at: '.tk-tally', paint: pips, box: (element) => ({ height: 14, shrink: 0, alignSelf: 'start',
+    width: PIP * Number((element as HTMLElement).dataset.need) }) },
 ];
 
-/** The replies: framed rows, each its key; a thing to choose its name over what it gives. */
-const REPLIES: Sheet = [
-  { at: '.tk-body', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 6 : 10, shrink: 0 }) },
-  { at: '.tk-group', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 3 : 5, shrink: 0 }) },
-  { at: '.tk-label', text: () => ({ face: 'display', weight: 700, size: SHORT() ? 10 : 11, line: 1, spacing: 1.5, color: INK_DIM }) },
-  { at: '.tk-replies', flex: true, box: () => ({ direction: 'row', wrap: true, gap: gap(), shrink: 0 }) },
-  { at: '.tk-chat', flex: true, box: () => ({ direction: 'row', wrap: true, gap: gap(), shrink: 0 }) },
-  {
-    at: '.tk-reply',
-    flex: true,
-    box: (element, round) => ({ direction: 'row', alignItems: 'center', justify: 'start', gap: 9, border: [1, 1, 1, 3],
-      width: columnOf(round, inRow(element), gap()),
-      padding: SHORT() ? [4, 8] : [6, 10],
-      minHeight: TOUCH() ? Math.max(40, 36 / uiScales.ui) : SHORT() ? 34 : 40 }),
-    look: { fill: 'rgba(255,255,255,.03)', border: alpha(FRAME, 0.45), radius: 3 },
-    text: () => ({ weight: 500, size: SHORT() ? 14 : 16, line: 1.25, color: REPLY, align: 'start' }),
-    hover: { look: { fill: 'rgba(255,231,176,.1)' } },
-  },
-  { at: '.tk-reply.chat', text: () => ({ weight: 500, size: SHORT() ? 14 : 16, line: 1.25, color: INK, align: 'start' }) },
-  { at: '.tk-reply.main', look: () => ({ fill: 'rgba(255,231,176,.09)', border: accent() }) },
-  { at: '.tk-reply.leave', look: { fill: 'rgba(0,0,0,0)' }, text: () => ({ weight: 500, size: SHORT() ? 14 : 16, line: 1.25, color: INK_DIM, align: 'start' }) },
-  { at: '.tk-reply.focus', look: () => ({ fill: 'rgba(255,231,176,.1)', border: accent() }) },
-  { at: '.tk-reply .tx', box: { grow: 1, basis: 0, minWidth: 0 } },
-  { at: '.tk-reply.choice .tx', flex: true, box: { direction: 'column', gap: 2, grow: 1, basis: 0, minWidth: 0 } },
-  { at: '.tk-reply .note', text: () => ({ size: SHORT() ? 12 : 14, line: 1.25, color: INK_DIM }) },
-  { at: '.tk-reply .k', box: { shrink: 0, minWidth: 22, padding: [1, 5], border: 1 },
-    look: { fill: 'rgba(0,0,0,.35)', border: FRAME, radius: 2 },
-    text: () => ({ face: 'display', weight: 700, size: 12, color: accent(), align: 'center', whole: true }) },
-  { at: '.tk-reply.main .k', look: () => ({ fill: accent() }), text: { color: KEY_LIT } },
-  { at: '.tk-reply.focus .k', look: () => ({ fill: accent() }), text: { color: KEY_LIT } },
+/** What he offers: a banner over each in the room, or on an upright screen a row each. */
+const OFFERS: Sheet = [
+  { at: '.tk-replies', flex: true, hits: false, box: { position: 'absolute', inset: 0 }, look: () => ({ opacity: choicesIn() }) },
+  // (a class, never `:empty`: the kit reads an element's rules again only as its classes change, so blank at the boot they
+  // were hidden for good)
+  { at: '.tk-replies.none', box: { display: 'none' } },
+  { at: '.tk-replies .tk-reply', when: aside, flex: true, hits: true, paint: (element, w, h) => banner(element, w, h, tipOf(element)),
+    box: (element) => ({ ...bannerPlace(element),
+    position: 'absolute', direction: 'column', justify: 'center', alignItems: 'center', padding: [4, 0, FOOT - 3, 0] }),
+    hover: { lit: 1.18 } },
+  { at: '.tk-reply .tx, .tk-reply .nm', text: { whole: true } },
+  { at: '.tk-reply .note', text: { size: 15, line: 1.15, color: '#e0c79a', whole: true, align: 'center' } },
+  { at: '.tk-replies .tx', flex: true, box: { direction: 'column', alignItems: 'center' },
+    text: { face: 'display', weight: 700, size: 16, line: 1.2, color: CREAM, align: 'center' } },
+  { at: '.tk-replies .nm', text: { face: 'display', weight: 700, size: 16, line: 1.2, color: CREAM, align: 'center' } },
+  { at: '.tk-replies .note', text: { face: 'body', weight: 400 } },
+  { at: '.tk-replies .k, .tk-take .k', box: { display: 'none' } },
+  { at: '.tk-replies', when: stacked, box: { position: 'relative', inset: 'auto', direction: 'column', gap: 0, shrink: 0 } },
+  { at: '.tk-replies .tk-reply', when: stacked, flex: true, hits: true, box: () => ({ direction: 'row', alignItems: 'center',
+    height: pressable(58), padding: [0, 16], border: [0, 0, 1, 0], shrink: 0 }), look: { border: 'rgba(195,154,88,.24)' } },
+  { at: '.tk-replies .chosen', when: stacked, paint: selection, look: { border: '#f5ce84' } },
+  { at: '.tk-replies .tx', when: stacked, box: { direction: 'row', alignItems: 'center', justify: 'between', width: '100%' } },
+  { at: '.tk-replies .note', when: stacked, text: { size: 18 } },
+  { at: '.tk-replies :is(.nm, .tx)', when: stacked, text: { size: 19 } },
+];
+
+/** What can be asked: a quiet list, the row the keys or the pointer are on with a gilt edge. */
+const QUESTIONS: Sheet = [
+  { at: '.tk-ask', flex: true, box: { direction: 'column', shrink: 0 }, look: () => ({ opacity: choicesIn() }) },
+  { at: '.tk-ask', when: aside, box: () => ({ position: 'absolute', inset: [railTop(), margins().right, 'auto', 'auto'], width: rail() }) },
+  { at: '.tk-label', paint: headingLine, box: () => ({ height: 34, padding: [0, 8, 14, 8], shrink: 0 }),
+    text: () => ({ face: 'display', weight: 700, size: SHORT() ? 14 : 16, line: 1.2, spacing: 1.5, color: NOTE, align: 'center' }) },
+  { at: '.tk-chat', flex: true, box: { direction: 'column', shrink: 0 } },
+  { at: '.tk-chat .tk-reply', flex: true, box: () => ({ direction: 'row', alignItems: 'center', justify: 'between', height: rowHigh(),
+    padding: [0, 14, 0, 16], border: [0, 0, 1, 0], shrink: 0, minWidth: 0 }),
+    look: { border: 'rgba(195,154,88,.16)' },
+    text: () => ({ size: SHORT() ? 17 : 21, weight: 500, line: 1.1, color: '#f2e8d3', align: 'start', shadows: OVER_ROOM }) },
+  { at: '.tk-chat .heard', text: { color: '#b3a58a' } },
+  { at: '.tk-chat .leave', text: { color: '#a89a80' } },
+  { at: '.tk-chat .leave', when: leaveLeftOut, box: { display: 'none' } },
+  { at: '.tk-chat .focus', when: () => !TOUCH(), paint: selection, box: { border: [0, 0, 1, 3], padding: [0, 14, 0, 13] },
+    look: { border: '#d7ad6b' }, text: { color: '#fff4d6' } },
+  { at: '.tk-chat .k', text: { face: 'display', weight: 700, size: 14, color: '#a88f66', whole: true } },
+  { at: '.tk-chat .focus .k', text: { color: CREAM } },
+  { at: '.tk-chat .k', when: TOUCH, box: { display: 'none' } },
+  // (two to a row on an upright screen, whose column has the offers over them)
+  { at: '.tk-chat', when: stacked, box: { direction: 'row', wrap: true, justify: 'between' } },
+  { at: '.tk-chat .tk-reply', when: stacked, box: () => ({ width: '100%', maxWidth: (rail() - 16) / 2 }), text: { size: 20 } },
+];
+
+/** The one button that takes what's chosen, or a thing offered alone. */
+const TAKE: Sheet = [
+  { at: '.tk-take', flex: true, box: { direction: 'row', shrink: 0 }, look: () => ({ opacity: choicesIn() }) },
+  { at: '.tk-take.none', box: { display: 'none' } },
+  { at: '.tk-take', when: aside, box: () => ({ position: 'absolute', inset: ['auto', margins().right, margins().bottom, 'auto'], width: rail() }) },
+  { at: '.tk-take button', flex: true, paint: orderButton, hover: { lit: 1.2 }, box: () => ({ direction: 'column', justify: 'center',
+    alignItems: 'center', basis: 0, grow: 1, minWidth: 0, height: orderHigh(), padding: [2, 10], border: 0 }),
+    text: () => ({ face: 'display', weight: 700, size: SHORT() ? 17 : 20, line: 1.15, spacing: 0.5, color: '#fff0ca', align: 'center' }) },
+  { at: '.tk-take .tx', flex: true, box: { direction: 'column', alignItems: 'center' } },
+  { at: '.tk-take .note', text: { face: 'body', weight: 400, size: 15, spacing: 0 } },
 ];
 
 // Match the caption and vignette in Brother Hollis’s medallion scene (#1433).
@@ -154,4 +160,4 @@ const FILM: Sheet = [
     color: '#fff2d1', align: 'center' }) },
 ];
 
-export const TALK: Sheet = [...CARD, ...REPLIES, ...FILM];
+export const TALK: Sheet = [...SCREEN, ...OFFERS, ...QUESTIONS, ...TAKE, ...FILM];

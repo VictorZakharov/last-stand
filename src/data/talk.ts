@@ -4,13 +4,12 @@
 // next text option... Just get right to it, remove some fluff"): a line or two, shown with the replies. First what the
 // player gets (a quest, a reward, a beer, a trade), then a few things to ask about (from play: "Too much empty space,
 // fill bottom with just dialog. Like about him etc"), each answered in a line or two with every choice still up, so
-// none leads further in or back, and no goodbye (the card's × and Esc close it). A line or a reply may read the talk's context (`TalkContext`),
+// none leads further in or back, and no goodbye (the × and Esc end it). A line or a reply may read the talk's context (`TalkContext`),
 // and a node heard before may say something else (`again`). What's been heard is kept in the hero's profile
 // (`Profile.talk`).
 import type { BertramLine } from '../audio/bertram/poses';
 import { PLAYERS, type Villager } from '../chess/villagers';
 import { RARITIES } from './items';
-import type { FolkId } from '../ui/guide/folkPortraits';
 import { ALE_BOOST, BREW_IDS, BREWS, KEEPER, type BrewId } from './tavern';
 import { HOLLIS_QUEST } from './quests/hollis';
 import { RUINS_KEY, TRIALS_QUEST, TRIALS_WAVE } from './sunkenTrials';
@@ -68,25 +67,30 @@ export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'c
 export interface TalkReply {
   text: Said; to: string | null; note?: Said; when?: (c: TalkContext) => boolean; act?: TalkAct; quest?: boolean;
   chat?: boolean;
-  /** the card's main thing to do (its edge in gold: buying the curio asked about) */
+  /** the main thing to do (its edge in gold: buying the curio asked about) */
   main?: boolean;
-  /** the way out, added to every card's list (ui/talk.ts), in the row of what can be asked */
+  /** what the talk's order button says with it chosen, its words where they say it already */
+  order?: Said;
+  /** the way out, added to every talk's list (talkCard.ts), last of what can be asked */
   leave?: boolean;
 }
+/** How many of how many, drawn as pips under the fact (pages found, stones lit). */
+export interface Tally { have: number; need: number }
 /** A node of a talk: what's said, a paragraph each (`again` instead when it was heard before), the replies, and
- *  the heading of its follow-ups' row (`label`, the talk card's default `Ask about`: drawn by #1332's card). */
+ *  the heading of its follow-ups' row (`label`). */
 export interface TalkNode {
   says: Said[]; again?: Said[]; replies: TalkReply[]; label?: string;
+  /** what's plainly so, told apart from his words (a quest's goal, what a gift does), and its tally */
+  fact?: Said;
+  tally?: (c: TalkContext) => Tally | null;
   /** A sequence of voiced stories, one per visit to this topic. Keep the text and clip together. */
   takes?: [clip: BertramLine, text: string, followUp?: string][];
 }
 /** Someone talked to: his name, what he is, the node his talk starts at, and his nodes. */
 export interface Speaker {
   id: string; name: string; title: string;
-  /** what the things to do are headed on his card (`Ask about` heads what can be asked) */
-  doLabel: string;
-  /** his portrait's picture, made of his own model (ui/guide/portraits.ts) */
-  portrait?: FolkId;
+  /** what heads the things to ask him */
+  askLabel: string;
   start: (c: TalkContext) => string;
   nodes: Record<string, TalkNode>;
 }
@@ -117,6 +121,10 @@ const TAKE_KEY: TalkReply = { text: 'I’ll go down and see.', to: 'keyGiven', a
   when: trialsOffered };
 const TAKE_MEDALLION: TalkReply = { text: 'Take the medallion.', to: null, act: 'challengeReward', quest: true,
   when: (c) => c.challengeReady };
+const pagesFound = (c: TalkContext): Tally | null =>
+  (c.questStarted && !c.questDone ? { have: c.questCount, need: c.questNeed } : null);
+const stonesLit = (c: TalkContext): Tally | null =>
+  (c.challengeDone || c.challengeReady ? { have: c.challengeCount, need: c.challengeNeed } : null);
 const HOLLIS_HUB: TalkReply[] = [
   { text: 'What kind of work?', to: 'pages', quest: true, when: huntOffered },
   { text: 'Where should I look?', to: 'pagesWhere', quest: true, when: huntOn },
@@ -135,8 +143,7 @@ export const HOLLIS: Speaker = {
   id: 'scholar',
   name: 'Brother Hollis',
   title: 'Keeper of the Library',
-  doLabel: 'Quest',
-  portrait: 'scholar',
+  askLabel: 'Ask Hollis',
   start: (c) => (c.doorTried && trialsOffered(c) ? 'door'
     : c.questFound && !c.questDone ? 'questHand' : c.challengeReady ? 'challengeHand'
     : c.questDone ? 'questDone' : c.questAvailable ? 'quest' : 'none'),
@@ -162,21 +169,22 @@ export const HOLLIS: Speaker = {
         c => c.questStarted
           ? 'I asked Bertram if he’d seen a page. He lifted his mug to check. Look indoors as well. One blew straight back into my own library.'
           : 'The wind tore ten pages from our oldest charter. I caught one… then let go to catch my hat. Bring them back and the circlet’s yours.',
-        c => c.questStarted
-          ? `${c.questCount} of ${c.questNeed} pages · Water, board, fire, fence, both roads, the stair and three indoors.`
-          : 'Hollis’s Lost Parchments · Find 10 pages for Hollis’s Circlet (+2% movement speed for every hero, forever).',
       ],
+      fact: c => c.questStarted
+        ? `${c.questCount} of ${c.questNeed} pages · Water, board, fire, fence, both roads, the stair and three indoors.`
+        : 'Hollis’s Lost Parchments · Find 10 pages for Hollis’s Circlet (+2% movement speed for every hero, forever).',
+      tally: pagesFound,
       replies: HOLLIS_HUB,
     },
     // He holds the gift out while he speaks. Keep the reward visible even if the player skips the story.
     questHand: {
-      says: ['All ten! Oh, look. A little boot print, right across the founding of Wardenhollow. I think I’ll leave it. Here, take the circlet.',
-        'Hollis’s Circlet · +2% movement speed for every hero, forever.'],
+      says: ['All ten! Oh, look. A little boot print, right across the founding of Wardenhollow. I think I’ll leave it. Here, take the circlet.'],
+      fact: 'Hollis’s Circlet · +2% movement speed for every hero, forever.',
       replies: HOLLIS_HUB,
     },
     questDone: {
-      says: ['A little girl came in to ask if she’d made it into the history of Wardenhollow. I showed her the boot print she’d left on the charter. She signed it.',
-        'Your circlet grants every hero +2% movement speed, forever.'],
+      says: ['A little girl came in to ask if she’d made it into the history of Wardenhollow. I showed her the boot print she’d left on the charter. She signed it.'],
+      fact: 'Your circlet grants every hero +2% movement speed, forever.',
       replies: HOLLIS_HUB,
     },
     hub: { says: ['What else?'], replies: HOLLIS_HUB },
@@ -265,8 +273,9 @@ export const HOLLIS: Speaker = {
         c => c.challengeCount === c.challengeNeed
           ? 'Every stone? Where’s my pen? I promised the Marshal I’d write down the name of the first person to light them all.'
           : 'Hold out your hand. Feel that? The first stone beats a little faster than your heart. There. It’s keeping time with you now.',
-        c => `Marshal’s Medallion · ${c.challengeCount} of ${c.challengeNeed} stones lit. +${c.challengeCount}% max energy for every hero.`,
       ],
+      fact: c => `Marshal’s Medallion · ${c.challengeCount} of ${c.challengeNeed} stones lit. +${c.challengeCount}% max energy for every hero.`,
+      tally: stonesLit,
       replies: HOLLIS_HUB,
     },
     challenges: {
@@ -277,16 +286,19 @@ export const HOLLIS: Speaker = {
         if (c.challengeDone) return 'I used to rub that dark stone on my sleeve for luck. Wore a hole clean through the elbow. Try a new challenge at the War Table instead.';
         if (c.challengeReady) return 'That ticking kept me up all night. I took two clocks apart before I thought to check the medallion. Please, take it. I’d like some sleep.';
         return 'The Marshal kept a pebble for every battle she lost. One winter we played them all out on the War Table. I won two. Win one challenge at home and I’ll give you her medallion.';
-      }, c => c.challengeDone || c.challengeReady
+      }],
+      fact: c => c.challengeDone || c.challengeReady
         ? `${c.challengeCount} of ${c.challengeNeed} stones lit · +1% max energy per stone for every hero.`
-        : 'War Table · Homestead · +1% max energy per new challenge won.'],
+        : 'War Table · Homestead · +1% max energy per new challenge won.',
+      tally: stonesLit,
       replies: [TAKE_MEDALLION, MORE],
     },
   },
 };
 
 /** The tavern's keeper (entities/models/keeper.ts): his free beers, each its name and what it gives. */
-const BEERS: TalkReply[] = BREW_IDS.map((id) => ({ text: BREWS[id].def.name, note: BREWS[id].gives, to: null, act: id }));
+const BEERS: TalkReply[] = BREW_IDS.map((id) => ({ text: BREWS[id].def.name, note: BREWS[id].gives,
+  order: `Take the ${BREWS[id].def.name}`, to: null, act: id }));
 const TUNWELL_REPLIES: TalkReply[] = [
   ...BEERS,
   ask('Your first shift?', 'self'),
@@ -298,12 +310,12 @@ export const TUNWELL: Speaker = {
   id: 'keeper',
   name: KEEPER.name,
   title: KEEPER.title,
-  doLabel: 'On the house',
-  portrait: 'bertram',
+  askLabel: 'Ask Bertram',
   start: () => 'start',
   nodes: {
     start: {
-      says: [`Free drinks · Lasts the first ${ALE_BOOST.waves} waves of your next run.`],
+      says: [],
+      fact: `Free drinks · Lasts the first ${ALE_BOOST.waves} waves of your next run.`,
       takes: [
         ['start1', 'Welcome to the Ember and Oak! First mug’s on the house. Which’ll it be?'],
         ['start2', 'Oh, there you are! I kept your place. Had to sit in it myself for a bit.'],
@@ -358,10 +370,10 @@ const ODO_REPLIES: TalkReply[] = [
   // (asked of a curio at its stand: the buy first, then the rest of his stock)
   { text: 'I’ll take it', note: (c) => `${c.curio?.name ?? 'The curio'} · ${c.curio?.price ?? 'gear'}`, to: null, act: 'buyCurio',
     when: (c) => !!c.curio, main: true },
-  { text: 'Other curios', note: 'The rest of today’s stock', to: null, act: 'curios', when: (c) => !!c.curio },
-  { text: 'Today’s curios', note: 'What stands on his spots', to: null, act: 'curios', when: (c) => !c.curio && c.curiosLeft > 0 },
+  { text: 'Other curios', note: 'The rest of today’s stock', order: 'See the other curios', to: null, act: 'curios', when: (c) => !!c.curio },
+  { text: 'Today’s curios', note: 'What stands on his spots', order: 'See today’s curios', to: null, act: 'curios', when: (c) => !c.curio && c.curiosLeft > 0 },
   { text: 'Swap gear', note: 'Your gear for his', to: null, act: 'trade' },
-  { text: 'Furniture', note: 'Order for your home', to: null, act: 'furniture', when: c => !c.curio },
+  { text: 'Furniture', note: 'Order for your home', order: 'Order furniture', to: null, act: 'furniture', when: c => !c.curio },
   ask('Yourself', 'self'),
   ask('The village', 'village'),
   ask('How curios work', 'wares'),
@@ -371,8 +383,7 @@ export const ODO: Speaker = {
   id: 'shopCounter',
   name: 'Odo',
   title: 'Merchant of fine things',
-  doLabel: 'Shop',
-  portrait: 'odo',
+  askLabel: 'Ask Odo',
   start: (c) => (c.curio ? 'ask' : 'start'),
   nodes: {
     start: {

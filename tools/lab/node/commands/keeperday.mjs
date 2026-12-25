@@ -7,17 +7,17 @@ import { SETUP_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'the tavern\'s keeper through a part of his day in Node (no browser), read every frame by `lab tavern`\'s own '
     + 'watch: his arms, his body, his walk and his turns, and his clothes as drawn against the furniture as drawn (`--parts tasks,quiet,clear,serve,shelf,alldirty,calledback,brokenoff,brokenoffmore,reaches,tables,tablesmore,'
-    + 'inway,ways,hops,round,turnback,alewaits,sweepoff,takes,starts,seen,slides,awry,drawn`, 5 to 70 s each, all by default; `--trace` what he does as he goes, `--canary` the faults of his turn '
+    + 'inway,ways,talks,fastscreen,hops,round,turnback,alewaits,sweepoff,takes,starts,seen,slides,awry,drawn`, 5 to 70 s each, all by default; `--trace` what he does as he goes, `--canary` the faults of his turn '
     + 'back, his sweep and his way round the bar planted). Confirm with `lab tavern`: his hands\' skin, his rag and his looks are read there alone',
   help: 'the tavern\'s keeper through a part of his day, read every frame, without a browser',
   options: {
     parts: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['tasks', 'quiet', 'clear', 'serve', 'shelf', 'alldirty', 'calledback', 'brokenoff', 'brokenoffmore', 'reaches', 'tables', 'tablesmore', 'inway', 'ways', 'hops', 'round', 'turnback', 'alewaits',
+      choices: ['tasks', 'quiet', 'clear', 'serve', 'shelf', 'alldirty', 'calledback', 'brokenoff', 'brokenoffmore', 'reaches', 'tables', 'tablesmore', 'inway', 'ways', 'talks', 'fastscreen', 'hops', 'round', 'turnback', 'alewaits',
         'sweepoff', 'takes', 'starts', 'seen', 'slides', 'awry', 'drawn'],
       help: 'his tasks each to its work, his quiet tasks whole, six mugs cleared, four ales served, an ale in the mug from each place on the shelf and one with every mug dirty, mugs left on every '
-        + 'table (in two halves) and ales at each end of the bar, a hero in his way and his work broken off, his ways planned, '
+        + 'table (in two halves) and ales at each end of the bar, a hero in his way and his work broken off, his ways planned, him talked to 30 times about his work, him called from the bar to a game of chess at 144 to 500 frames a second, '
         + 'short walks and pivots, his longest way round the bar, called back as he walks, each task broken off all '
         + 'through it (in two halves), how long an ale asked for in the middle of his work takes, called off his sweep at six moments, a seated hero\'s mug taken up 56 times, the bar wiped and '
         + 'the poker fetched from eight other tasks, him walked in on 60 times, an ale slid to seven places, and what goes awry in a party (late '

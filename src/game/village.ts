@@ -41,6 +41,7 @@ import { dropNameAt } from './groundItems';
 import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
+import { keepWithHim } from './folkPlaces';
 import { aimScore, type Upright } from './useAim';
 import { seatPointed, SIT_REACH, type Seat } from '../world/seats';
 import { flash, release, type LightSlot } from '../fx/lights';
@@ -383,11 +384,15 @@ function objectAt(x: number, y: number): VillageObject | null {
   return objectAlong(ray.ray);
 }
 
+/** where what he walks to stood as he set off, and how far it may go before he's sent after it (m) */
+let goingAt: readonly [number, number] = [0, 0];
+const GONE_ON = 0.5;
 /** `o` used now if the hero is near it, else walked to and used as he gets there. */
 export function goUse(o: VillageObject): void {
   if (G.player.inScene || G.player.seized) return;
   if (distanceTo(o) < o.reach) { useNow(o); return; }
   going = o;
+  goingAt = [o.at[0], o.at[1]];
   const [x, z] = spotToUse(o);
   // (its floor's height with it: an object up in the loft is walked to by the stair, `walkPath`)
   G.player.walkTo = new Vec3(x, floorAt(o), z);
@@ -404,7 +409,9 @@ export function spotToUse(o: VillageObject): [number, number] {
   if (o.use === 'hourglass') return [...o.stand];
   const p = G.player, floor = floorAt(o), up = aloftAt(floor);
   let best: [number, number] = [o.stand[0], o.stand[1]];
-  let bestWay = walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius, floor);
+  // (one who has walked off is out of reach from the place he's usually met at)
+  const reached = Math.hypot(best[0] - o.at[0], best[1] - o.at[1]) < o.reach;
+  let bestWay = reached ? walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius, floor) : Infinity;
   for (let spot = 0; spot < REACH_SPOTS; spot++) {
     const round = (spot / REACH_SPOTS) * Math.PI * 2;
     const x = o.at[0] + Math.sin(round) * (o.reach - REACH_IN);
@@ -630,6 +637,8 @@ export function updateVillage(dt = 0): void {
   // The scene owns E and touch until the handoff, including a hold begun beside the altar.
   const on = !p.inScene && !p.seized && hooks.active();
   for (const hero of G.players) hero.shine = on ? VILLAGE_SHINE : 0;
+  // (one talked to is left where the talk found him: walked off to the bar for his welcome, he ended it)
+  for (const o of OBJECTS) if (o !== opened && here(o)) keepWithHim(o);
   wakeByHero(on);
   glowDoors(DOORS.filter(here), on, dt);
   // (outside the yard the right mouse button casts nothing: held, it zooms the close views' lens, #811)
@@ -655,6 +664,8 @@ export function updateVillage(dt = 0): void {
     clickedDoor = null;
     steering = false;
   } else steerByClick();
+  // (whoever he walks to talk to walks too: gone after)
+  if (going?.use === 'talk' && p.walkTo && Math.hypot(going.at[0] - goingAt[0], going.at[1] - goingAt[1]) > GONE_ON) goUse(going);
   if (!p.walkTo) going = null;
   // (a house he walks to go into built on the way, as a held door builds it: the map's way in, or its door clicked
   // from afar, #1522)

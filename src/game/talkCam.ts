@@ -1,81 +1,289 @@
-// The camera while a talk with one of the village's folk is up (`talkFace` in state.ts, set from the
-// talk's object by ui/screens/talk/talk.ts): the talk's card is a modal over the screen, so a press on the open
-// world never reaches the game's input as the world's (the card's own backdrop takes it, and the engine's modal
-// backdrop takes it too). A press begun on the backdrop instead looks round: left-dragged, the third person turns
-// round the hero as mouse look would, first person the same but held near his face (a drag's pull past the share
-// put back whole, within it eased). Replies, the close button and his lines are the card's own and never start one.
-// From above nothing changes (a drag still walks), on touch the finger's own drag looks round as before.
-import { G } from '../state';
-import { CAMERA } from '../data/balance';
-import { lookBy, cameraYaw, viewMode, viewPitch } from '../core/renderer';
-import { groundHeight } from '../world/ground';
+// The camera while one of the village's folk is talked to: flown from the hero's view to a shot of him at his work, as
+// the war table's is to its map (ui/warTableMotion.ts), and back as the talk ends. The hero stands where he stood, out
+// of the picture while the camera is by him, and the one talked to looks into it (`G.talkEye`).
+import { smoother } from '../core/flight';
+import { cameraStaged, stageCamera, stagedOn, viewSettled, type Shot } from '../core/renderer';
+import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
+import { PerspectiveCamera, Raycaster, Vec3, type Node } from '../engine/api/index.ts';
+import { HOUSES } from '../data/houses';
+import { G } from '../state';
+import { reducedMotion } from '../ui/kit/motion';
+import { walkerOf } from './folkPlaces';
 
-/** his face above the floor the talk's object stands on: a seated man's eye, a standing one's (an object's `tall`
- *  counts how high a click on it counts: the scholar's 1.5, the keeper's 2.0) */
-const FACE_SHARE = 0.8;
-/** first person: how far off his face the look may wander (rad), yaw and pitch */
-const LOOK_YAW = 0.55, LOOK_PITCH = 0.35;
-/** first person: how fast the look eases onto his face (1/s) */
-const FACE_EASE = 2;
+/** the flights in and out (s), and the glide that takes up what the view moved by meanwhile */
+const FLIGHT = { in: 1.1, out: 0.9, settle: 0.25 } as const;
+/** a shot flown frame by frame by itself: the staged camera is where it says at once */
+const AT_ONCE = 1e6;
+/** with the hero this far from where he was talked to, the view is his at once (m): another room, another place */
+const GONE = 3;
+/** the shape of screen the shots are framed for, and the widest a narrower one may open them (degrees) */
+const FRAMED = 16 / 9;
+const WIDEST = 58;
+/** upright: how far off his face the camera stands (m), how high up the screen his face is (of half its height) and
+ *  the field of view (degrees) */
+const UPRIGHT = { far: 1.55, high: 0.5, fov: 52 };
+/** the hero is left out of the picture with the camera this near him (m), across the floor */
+const BESIDE = 1.15;
+/** a partner this near the way from the camera to the one talked to is in it, his staff held out with him (m) */
+const IN_THE_WAY = 0.9;
+/** the share of the flight past which he's left out of it wherever he stands: the shot may be across him */
+const PAST_HIM = 0.55;
+/** one who walks about his work (Odo, Bertram) is followed once he's this far from where his shot has him (m), as he
+ *  comes to a stand, the camera turned after him this fast (`damp`'s rate); `close`, on an upright screen, which his face fills */
+const FOLLOW = { slack: 0.25, close: 0.04, rate: 5 };
+/** one talked to away from his place (Hollis at his shelves, Bertram sweeping): seen from this far before him, this far to his side, the
+ *  eye and what it looks at this high (m) */
+const AWAY = { far: 1.75, side: 0.35, eye: 1.62, at: 1.4 };
+/** the ways round him tried for that, off the way to the hero (rad), and how near it may stand, for one with nothing
+ *  between; and how far in from the room's walls it's kept (m) */
+const ROUND = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
+const NEARER = 1.35;
+const OFF_WALL = 0.3;
 
-const wrapPi = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-// (a press begun on the card is the card's: the replies, the close button, what he says)
-const onBackdrop = (e: Event): boolean =>
-  e.target instanceof Element && e.target.id === 'talk' && !e.target.closest('#talk .tk-box');
+const RAD = Math.PI / 180;
 
-let dragging = false, lastX = 0, lastY = 0, listening = false;
+let framed: { hero: typeof G.player; idle: boolean; him: VillageObject; shot: TalkShot; w: number; h: number } | null = null;
 
-/** A talk with `o` begun (or none ended): his face's place held for the camera, a drag let go. */
-export function talkAt(o: VillageObject | null): void {
-  if (!o) { G.talkFace = null; dragging = false; return; }
-  G.talkFace = { x: o.at[0], y: groundHeight(o.at[0], o.at[1]) + o.tall * FACE_SHARE, z: o.at[1] };
-  dragging = false;
-  if (!listening) {
-    listening = true;
-    // (the engine's modal backdrop takes the trusted pointer press at the window as it captures, so a bubble
-    // `pointerdown` never arrives: the browser's own `mousedown` after it is no pointer event and gets through)
-    const begin = (x: number, y: number): void => { dragging = true; lastX = x; lastY = y; };
-    const move = (x: number, y: number): void => {
-      if (!dragging) return;
-      const dx = x - lastX, dy = y - lastY;
-      lastX = x; lastY = y;
-      if (dx || dy) lookBy(dx, dy);
-    };
-    window.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0 || !G.talkFace || viewMode() === 'top' || !onBackdrop(e)) return;
-      begin(e.clientX, e.clientY);
-    });
-    window.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || !G.talkFace || viewMode() === 'top' || !onBackdrop(e)) return;
-      begin(e.clientX, e.clientY);
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (dragging && e.pointerType === 'mouse') move(e.clientX, e.clientY);
-    });
-    window.addEventListener('mousemove', (e) => {
-      if (dragging) move(e.clientX, e.clientY);
-    });
-    const letGo = (): void => { dragging = false; };
-    window.addEventListener('pointerup', letGo);
-    window.addEventListener('mouseup', letGo);
-    window.addEventListener('pointercancel', letGo);
-    window.addEventListener('blur', letGo);
-  }
+/** A place the camera stands at, what it looks at and its field of view. */
+interface View { pos: Vec3; look: Vec3; fov: number }
+/** where the flight in began, and the hero then: the flight out goes back there */
+let left: { view: View; hero: Vec3 } | null = null;
+/** the flight under way: how far through (0 to 1), and where it goes and comes from */
+let flight: { t: number; time: number; from: View; to: View } | null = null;
+/** when the camera came to him (the game's clock, s), or null still on its way */
+let landedAt: number | null = null;
+let returning: { hero: typeof G.player } | null = null;
+/** the shot the camera has from here */
+let shown: Shot | null = null;
+
+const roomOf = (o: VillageObject) => (o.room && G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined);
+
+const ray = new Raycaster();
+/** Whether nothing of his room stands between his face and an eye at `eye`. */
+function clearTo(group: Node, his: Node | undefined, face: Place, eye: Place): boolean {
+  const from = group.localToWorld(new Vec3(...face)), way = group.localToWorld(new Vec3(...eye)).sub(from);
+  ray.far = way.length();
+  ray.set(from, way.normalize());
+  return !ray.intersectObjects(group.children.filter((child) => child !== his && child.visible), true).length;
 }
 
-/** The camera for a frame with a talk up. Third person looked round by the drag above; from above nothing.
- *  Through his eyes the look eases onto his face, and may wander a little off it. */
+/** His shot: his own at his place, or away from it one from before him, from the hero's side as far as his room lets it. */
+function shotOf(him: VillageObject, group: Node): TalkShot {
+  const own = TALK_SHOTS[him.id], root = walkerOf(him);
+  const [x, z] = root ? [root.position.x, root.position.z] : him.at;
+  if (Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
+  const hero = group.worldToLocal(G.player.pos.clone());
+  const toHero = Math.atan2(hero.x - x, hero.z - z);
+  const [hx, hz] = HOUSES[him.room!].half;
+  const face: Place = [x, AWAY.eye, z];
+  const kept = (v: number, half: number): number => Math.max(OFF_WALL - half, Math.min(half - OFF_WALL, v));
+  const shots = [AWAY.far, NEARER].flatMap((far) => ROUND.map((round): TalkShot => {
+    const fx = Math.sin(toHero + round), fz = Math.cos(toHero + round);
+    const beside = (d: number, y: number): Place => [x + fx * d + fz * AWAY.side, y, z + fz * d - fx * AWAY.side];
+    const [ex, ey, ez] = beside(far, AWAY.eye);
+    return { ...own, eye: [kept(ex, hx), ey, kept(ez, hz)], at: beside(0, AWAY.at), fov: 42, face, pins: {} };
+  }));
+  const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
+  return shots.find((shot) => off(shot) > NEARER - 0.05 && clearTo(group, root, face, shot.eye)) ?? shots[0];
+}
+
+/** The shot for the screen as it is: opened up on a narrower one, so what's framed across it stays, and on an upright
+ *  one his face over the words. */
+function fitted({ eye, at, fov, face }: TalkShot, aspect: number): { eye: Vec3; at: Vec3; fov: number } {
+  if (aspect >= 1) {
+    const open = 2 * Math.atan((Math.tan((fov / 2) * RAD) * FRAMED) / aspect) / RAD;
+    return { eye: new Vec3(...eye), at: new Vec3(...at), fov: Math.min(WIDEST, Math.max(fov, open)) };
+  }
+  const his = new Vec3(...face), from = new Vec3(...eye);
+  const pos = from.sub(his).normalize().multiplyScalar(UPRIGHT.far).add(his);
+  const down = Math.tan((UPRIGHT.fov / 2) * RAD) * UPRIGHT.far * UPRIGHT.high;
+  return { eye: pos, at: his.setY(his.y - down), fov: UPRIGHT.fov };
+}
+
+function hold({ pos, look, fov }: View): void {
+  shown = { pos, look, fov, worldArms: true, glide: AT_ONCE, leave: left ? FLIGHT.settle : FLIGHT.out };
+  stageCamera(shown);
+}
+
+/** The camera's view now, looking at the point of its way nearest `at`: it turns to him by the way it already looks. */
+function viewNow(at: Vec3): View {
+  const { position, quaternion, fov } = G.camera;
+  const ahead = new Vec3(0, 0, -1).applyQuaternion(quaternion);
+  const far = Math.max(1, at.clone().sub(position).dot(ahead));
+  return { pos: position.clone(), look: ahead.multiplyScalar(far).add(position), fov };
+}
+
+/** how far off his shot's place he's followed to now (m, his room's floor) */
+const strayed = { x: 0, z: 0 };
+
+/** `strayed` brought on toward where he is (`dt` null: there at once); whether it moved. */
+function follow(dt: number | null): boolean {
+  const root = framed && walkerOf(framed.him);
+  const [x, , z] = framed?.shot.face ?? [0, 0, 0];
+  const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
+  const off = Math.hypot(dx, dz), slack = innerWidth < innerHeight ? FOLLOW.close : FOLLOW.slack;
+  const share = off > slack ? 1 - slack / off : 0;
+  const by = dt === null ? 1 : 1 - Math.exp(-FOLLOW.rate * dt);
+  const mx = (dx * share - strayed.x) * by, mz = (dz * share - strayed.z) * by;
+  strayed.x += mx;
+  strayed.z += mz;
+  return Math.abs(mx) + Math.abs(mz) > 1e-5;
+}
+
+/** `place` as far off as he has strayed. */
+const after = ([x, y, z]: Place): Place => [x + strayed.x, y, z + strayed.z];
+
+/** His shot in the world, for the screen as it is and where he is: the camera turned after him, or on an upright screen
+ *  moved with him, his face filling it. */
+function landing(): View | null {
+  const group = framed && roomOf(framed.him);
+  if (!framed || !group) return null;
+  framed.w = innerWidth;
+  framed.h = innerHeight;
+  const { shot } = framed, upright = innerWidth < innerHeight;
+  const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: upright ? after(shot.eye) : shot.eye };
+  const { eye, at, fov } = fitted(seen, innerWidth / innerHeight);
+  const view = { pos: group.localToWorld(eye), look: group.localToWorld(at), fov };
+  G.talkEye = view.pos.clone();
+  lens.fov = fov;
+  lens.aspect = innerWidth / innerHeight;
+  lens.position.copy(view.pos);
+  lens.lookAt(view.look);
+  lens.updateProjectionMatrix();
+  lens.updateMatrixWorld();
+  lens.matrixWorldInverse.copy(lens.matrixWorld).invert();
+  return view;
+}
+/** the camera as it stands once there: what's pinned to the room is up at its place from the talk's first frame */
+const lens = new PerspectiveCamera(40, 1, 0.3, 100);
+
+/** The view as it is now kept to come back to: a film of `him` is to have the camera before his talk does. */
+export function leaveView(him: VillageObject): void {
+  const group = roomOf(him);
+  if (group) left = { view: viewNow(group.localToWorld(new Vec3(him.at[0], AWAY.at, him.at[1]))), hero: G.player.pos.clone() };
+}
+
+/** A talk with `him` begun, the camera flown to him (`cut`: there at once, from a film's last shot), or none (null). */
+export function frameTalk(him: VillageObject | null, cut = false): void {
+  if (!him) {
+    G.talkEye = null;
+    if (!framed) return;
+    const { hero, idle } = framed;
+    framed = null;
+    hero.idle = idle;
+    hero.show(true);
+    if (reducedMotion() || !stagedOn(shown)) {
+      if (stagedOn(shown)) stageCamera(null, true);
+      flight = left = null;
+      return;
+    }
+    returning = { hero };
+    if (left) flight = { t: 0, time: FLIGHT.out, from: viewNow(left.hero), to: left.view };
+    else stageCamera(null);
+    return;
+  }
+  if (framed || !roomOf(him)) return;
+  const hero = G.player;
+  framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };
+  hero.walkTo = null;
+  hero.vel.set(0, 0, 0);
+  hero.idle = true;
+  follow(null);
+  const to = landing()!, from = viewNow(to.look);
+  // (talked to again on the way back: the view to return to is still the one left first)
+  // (after a film it's the one left as that began, `leaveView`)
+  if (!cut && (!returning || !left)) left = { view: from, hero: hero.pos.clone() };
+  returning = null;
+  flight = cut || reducedMotion() ? null : { t: 0, time: FLIGHT.in, from, to };
+  landedAt = flight ? null : G.time;
+  hold(flight ? from : to);
+}
+
+/** The flight's next frame: he's looked at all the way, never turned away from. */
+function fly(dt: number): void {
+  if (!flight) return;
+  flight.t = Math.min(1, flight.t + dt / flight.time);
+  const { from, to, t } = flight, share = smoother(t);
+  hold({ pos: from.pos.clone().lerp(to.pos, share), look: from.look.clone().lerp(to.look, share), fov: from.fov + (to.fov - from.fov) * share });
+  if (t < 1) return;
+  flight = null;
+  landedAt ??= G.time;
+}
+
+/** The way back: to the view as it was left, moved with the hero, then the view's own. */
+function flyBack(dt: number): void {
+  if (!returning || !left || !flight) return;
+  const { hero } = returning;
+  const moved = hero.pos.clone().sub(left.hero);
+  const gone = hero !== G.player || G.mode !== 'menu' || moved.length() > GONE;
+  if (gone || !stagedOn(shown)) {
+    if (stagedOn(shown)) stageCamera(null, true);
+    flight = left = null;
+    return;
+  }
+  flight.to = { ...left.view, pos: left.view.pos.clone().add(moved), look: left.view.look.clone().add(moved) };
+  fly(dt);
+  if (flight) return;
+  stageCamera(null);
+  left = null;
+}
+
+const _at = new Vec3();
+/** Where what stands for `offer` is on the screen once the camera is there (css px), or none. */
+export function pinnedAt(offer: string): { x: number; y: number } | null {
+  const place = framed?.shot.pins[offer];
+  const group = framed && roomOf(framed.him);
+  if (!place || !group) return null;
+  group.localToWorld(_at.set(...place)).applyMatrix4(lens.matrixWorldInverse);
+  _at.z = Math.min(-0.01, _at.z);
+  _at.applyMatrix4(lens.projectionMatrix);
+  return { x: ((_at.x + 1) * innerWidth) / 2, y: ((1 - _at.y) * innerHeight) / 2 };
+}
+
+/** Whether the one talked to may walk, and the camera and what's pinned to his room with him. */
+export const talkFollows = (): boolean => !!framed && !!walkerOf(framed.him);
+/** Whether a hero at `pos` stands between the talk's camera and the one talked to, or his staff may: a partner there is
+ *  left out of the picture as this game's own hero is, what he holds and its light with him. */
+export function inTalkShot(pos: Vec3): boolean {
+  const group = framed && roomOf(framed.him);
+  if (!framed || !group || (flight && flight.t < PAST_HIM)) return false;
+  const eye = lens.position, him = group.localToWorld(new Vec3(...after(framed.shot.face)));
+  const wayX = him.x - eye.x, wayZ = him.z - eye.z, long = wayX * wayX + wayZ * wayZ;
+  const along = Math.min(1, Math.max(0, ((pos.x - eye.x) * wayX + (pos.z - eye.z) * wayZ) / long));
+  return Math.hypot(pos.x - eye.x - wayX * along, pos.z - eye.z - wayZ * along) < IN_THE_WAY;
+}
+/** How long the camera has been on him (s): what he offers and what can be asked wait for it. */
+export const sinceLanding = (): number => (landedAt === null ? 0 : G.time - landedAt);
+/** Whether a talk has the camera, or is still giving it back. */
+export const talkFilmed = (): boolean => !!framed || (!!returning && !!flight);
+/** Whether the hero has been taken out of the room a talk is framed in (a run begun by the party's host). */
+export const talkLeft = (): boolean => !!framed && (G.mode !== 'menu' || !roomOf(framed.him));
+
+/** A frame of the talk's camera: refitted as the window changes, the hero left out of the picture while it's by him. */
 export function talkCamera(dt: number): void {
-  const face = G.talkFace;
-  if (!face || viewMode() !== 'first') return;
-  const eye = G.camera.position;
-  const dx = face.x - eye.x, dy = face.y - eye.y, dz = face.z - eye.z;
-  const faceYaw = Math.atan2(-dx, -dz);
-  const facePitch = Math.atan2(-dy, Math.hypot(dx, dz));
-  const yawErr = wrapPi(faceYaw - cameraYaw()), pitchErr = facePitch - viewPitch();
-  const pull = Math.min(1, dt * FACE_EASE);
-  const yawCorr = yawErr * pull + (yawErr - Math.max(-LOOK_YAW, Math.min(LOOK_YAW, yawErr)));
-  const pitchCorr = pitchErr * pull + (pitchErr - Math.max(-LOOK_PITCH, Math.min(LOOK_PITCH, pitchErr)));
-  if (yawCorr || pitchCorr) lookBy(-yawCorr / CAMERA.lookSpeed, pitchCorr / CAMERA.lookSpeed);
+  if (framed && (framed.w !== innerWidth || framed.h !== innerHeight)) {
+    const to = landing();
+    if (to && stagedOn(shown)) {
+      flight = null;
+      landedAt ??= G.time;
+      hold(to);
+    }
+  }
+  if (framed && stagedOn(shown)) {
+    const to = follow(dt) ? landing() : null;
+    if (to && flight) flight.to = to;
+    else if (to) hold(to);
+    fly(dt);
+  }
+  if (returning && flight) flyBack(dt);
+  if (returning && !flight && (returning.hero !== G.player || cameraStaged() || viewSettled())) {
+    if (!cameraStaged()) returning.hero.show(true);
+    returning = null;
+  }
+  const hero = framed?.hero ?? returning?.hero;
+  if (!hero) return;
+  const { x, z } = G.camera.position;
+  const there = framed ? flight?.t ?? 1 : flight ? 1 - flight.t : 0;
+  hero.show(there < PAST_HIM && Math.hypot(x - hero.pos.x, z - hero.pos.z) > BESIDE);
 }

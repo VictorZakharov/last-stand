@@ -277,9 +277,8 @@ fist) at the side of a front-row bottle on the bottom shelf, as the dressing pla
 into its glass to 5 cm off it, its fist between the bottle's foot and 6 cm over its top) and never more than 2 cm into
 any bottle (#960, not yet run: wiped at set points along the shelf, they moved with where he stood, not with the
 bottles); the bar's call once he's served
-the hero (`barCalls`): stood at the bar 6 s, he must not come to it, and with the talk opened he must leave his work
-within half a second and be there in the time his shortest way takes at his pace and 2.5 s more (given 8 s from wherever
-he was, he failed for being 7.5 m off, there in 8.3 s without a stop, #1689), then wait there. `--canary` adds the
+the hero (`barCalls`): stood at the bar 6 s, he must not come to it, and a talk opened off at his work must have
+him stop where he is (within 0.6 m) and turn to the hero within 3 s (#1760; a talk called him to the bar before). `--canary` adds the
 bottles tidied with both hands crossed, a served hero at the bar calling him, and a talk he doesn't hear.
 `--looks --moments quiet` pictures a strip of each quiet task (the bottles looked over, the mugs counted, the shelf under the
 back counter checked, the plates studied) and of the bottles tidied, from behind his right shoulder and his left, and
@@ -287,7 +286,7 @@ back counter checked, the plates studied) and of the bottles tidied, from behind
 began, so a slow clear says where its time went.
 
 Kenneth's clip of round 7, the bar wiped standing as he stood at it (`page/keeperWipe.ts`, `page/barWipe.ts`,
-`--looks --moments barWipe`): the hero stood at the bar before his stand, the talk opened so he comes and wipes it
+`--looks --moments barWipe`): the hero stood at the bar before his stand, him called to it (`keeperTalk.toBar`), so he comes and wipes it
 as he waits, pictured from the bar's front, in a strip from before him close on his hand, and the same frames from
 straight over it (level with the bar the towel is edge on). Read every frame he's at it, from 0.7 s into each step:
 the cloth spread under his hand is his own towel (its material) and at least 1 cm thick; his palm within some 37

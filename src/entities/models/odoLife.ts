@@ -5,13 +5,14 @@
 // a coin weighed on his scale, a line written in his ledger. Now and then he glances at whoever is in his shop. A
 // customer coming in, or up to his counter, has him set down what he holds, walk to his desk and greet them ("when
 // player comes in he leaves those tasks and goes right to desk to help customer"); once nobody stands at the counter
-// for a while, and no trade is open, he goes back to work. Each task is a generator run a frame at a time, so it reads
+// for a while, and no trade is open, he goes back to work. Talked to away from his desk he stays where he is. Each task is a generator run a frame at a time, so it reads
 // as the steps a person takes, and dropping it mid-way is how he's interrupted.
 // His body moves smoothly to where he goes (`Walker`), never faster than feet planted under it and stepped would keep
 // up (each foot stays where it was set down until it falls too far behind where it should stand, then steps there);
 // the legs merchant.ts draws are the heroes' gait's (folkGait.ts), which plants and steps them under that body. Every place is in the shop's frame (`S`: the room's group, his root's parent); what his hands do is in his
 // root's frame, worked out each frame from where he stands.
 import { Box3, Mat4, Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { AT_COUNTER_WITHIN } from '../../data/talkShots';
 import { clamp, damp, mulberry, smooth } from '../../util';
 import { bookShape, pageHeight, type BookShape } from './book';
 
@@ -473,6 +474,7 @@ export class OdoLife {
       t.at.pos.copy(t.home.pos); t.at.turn.copy(t.home.turn);
     }
     this.stocked = this.serving = this.returning = false;
+    this.broken = null;
     this.customersBefore = this.glancing = this.farSince = 0;
     this.nextGlance = 4;
     this.callAt = -1;
@@ -501,10 +503,44 @@ export class OdoLife {
   /** how many times the shop was come into (the lab skips the frame he's stood in his place) */
   arrivals = 0;
 
+  /** where he was going as he was talked to away from his desk: he stays there, and goes on from there after */
+  private broken: Spot | null = null;
+
+  /** Talked to away from his desk he stops where he is, turned to who talks to him, what he holds kept in his hand; let
+   *  go, he goes back to the place he left his work at. Whether that's what he does this frame. */
+  private stays(dt: number, scene: OdoScene): boolean {
+    const w = this.walker, d = this.doing, { desk } = this.shop, who = scene.customers[0];
+    if (scene.trading && !this.broken && Math.hypot(w.x - desk.x, w.z - desk.z) >= AT_COUNTER_WITHIN) {
+      this.broken = { ...w.goal };
+      // (stopped as far on as he stops in, never pulled back)
+      const on = w.speed / (2 * GAIT.accel * 0.7);
+      w.goal = { x: w.x + w.vx * on, z: w.z + w.vz * on, yaw: w.yaw };
+    }
+    if (!this.broken) return false;
+    if (scene.trading) {
+      if (who) w.goal.yaw = Math.atan2(who.x - w.x, who.z - w.z);
+    } else {
+      w.goal = { ...this.broken };
+      if (w.arrived) {
+        this.broken = null;
+        return false;
+      }
+    }
+    const held = this.things.find((thing) => thing.held);
+    if (held?.held === 'L') this.carryJar(held, _q2.identity());
+    else if (held) this.hold(d.R, held, DUSTER_CARRY.at, held === this.shop.dust.duster ? DUSTER_CARRY.turn : BLADE_CARRY);
+    if (scene.trading && who) this.toMe(_p.copy(who).setY(1.55), d.look);
+    else this.ahead();
+    w.update(dt);
+    return true;
+  }
+
   private step(dt: number, scene: OdoScene): void {
     const me = this.me, d = this.doing, w = this.walker;
     me.dt = dt;
     resetDoing(d);
+    this.scene = scene;
+    if (this.stays(dt, scene)) return;
     // --- whether a customer wants him at his desk ---
     const front = this.shop.counter.front;
     const off = (c: Vec3) => Math.hypot(c.x - front.x, c.z - front.z);
@@ -1241,6 +1277,8 @@ const LET_GO = { back: 0.1, out: 0.05 };
 // Stick length and clearance from the boards (m). His hand closes 10 cm above the foot.
 const DUSTING = { short: 0.055, under: 0.11, highest: 1.91, stick: 0.3 };
 /** the duster carried: its foot before his right hip (his frame), its stick leaning forward from upright (rad) */
+/** the dagger as he's talked to: palm down, its blade across before him */
+const BLADE_CARRY = handTurn(V(0.15, -0.1, 1), V(0, -1, 0.05), new Quat());
 const DUSTER_CARRY = { at: new Vec3(-0.25, 0.98, 0.25), turn: new Quat().setFromAxisAngle(X, 0.1) };
 
 /** Where he stands to weigh (m): `aside` to his left of what he takes (so it's before his right hand), `closer` to the

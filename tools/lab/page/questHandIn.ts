@@ -15,10 +15,8 @@ import * as houseMarks from '../../../src/ui/houseMarks';
 import type { Label } from '../../../src/ui/overlay/layer';
 import { outsideOf } from '../../../src/data/houses';
 import { talkAnswerable, talkOpen } from '../../../src/ui/screens/talk/talk';
-import { stand, useByE, viewAs } from './houses';
+import { stand, useByE } from './houses';
 import { toVillage } from './village';
-import { cameraYaw, lookBy } from '../../../src/core/renderer';
-import { CAMERA } from '../../../src/data/balance';
 import { openCustomBattle } from './customBattle';
 import { groundHeight } from '../../../src/world/ground';
 import { restLine, restOf, restProblems, surfacesOf } from './questRests';
@@ -176,16 +174,6 @@ function replyWith(words: string): { index: number; button: HTMLButtonElement | 
   return { index, button: buttons[index] ?? null };
 }
 
-/** The close views' camera turned about the upright to look along `facing` (rad, as the hero's) and tipped down by
- *  `down` more (rad: Hollis sat at his table is under the talk's card from a level eye). */
-function turnViewTo(facing: number, down: number): void {
-  const yaw = facing - Math.PI;
-  const turn = Math.atan2(Math.sin(yaw - cameraYaw()), Math.cos(yaw - cameraYaw()));
-  lookBy(-turn / CAMERA.lookSpeed, down / CAMERA.lookSpeed);
-}
-/** how far the eyes tip down to Hollis's hands for the picture through them (rad: as far as Kenneth's own picture had them, his head near the top of the screen) */
-const EYES_DOWN = 0.62;
-
 /** What's wrong with how the circlet lies on Hollis's hands (none when it lies on his palms, level, its front toward
  *  the hero at `hero`), its readings into `lines`. */
 function onHisPalm(gift: Node, folk: Node, hero: Vec3, lines: string[]): string[] {
@@ -260,7 +248,7 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
       gift.rotateY(Math.PI);
       gift.position.y += CANARY_LIFT;
     }
-    const wrong = onHisPalm(gift, folk, G.player.pos, out.lines);
+    const wrong = onHisPalm(gift, folk, G.talkEye ?? G.player.pos, out.lines);
     const tagged = canary ? wrong.map((p) => `${p} (canary)`) : wrong;
     out.problems.push(...tagged);
     if (canary && wrong.length < 2) out.problems.push('quest: the circlet turned and lifted off his palm went unseen (canary missed)');
@@ -278,18 +266,8 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
     out.moments.push(lab.picture('quest-handin-close', ['above', 'left'], ['Hollis holds the circlet out on his palms'],
       { at, distance: 0.8 }));
   }
-  // (as the player sees it with the talk's card up: from above, over his shoulder turned to Hollis, and through his
-  // eyes, as Kenneth's own picture was)
-  out.moments.push(await lab.screen('quest-handin', ['the hand-in from above: Hollis gives the circlet']));
-  // (through his eyes turned to Hollis, as Kenneth's own picture was: over his shoulder his body hides Hollis. The
-  // talk holds the mouse's look, so the camera is turned as the lab's set-up turns it)
-  const toHollis = Math.atan2(him.at[0] - G.player.pos.x, him.at[1] - G.player.pos.z);
-  await viewAs(lab, 'first');
-  turnViewTo(toHollis, EYES_DOWN);
-  await lab.step(15);
-  out.moments.push(await lab.screen('quest-handin-eyes', ['the hand-in through his eyes, the talk’s card up']));
-  await viewAs(lab, 'third');
-  await lab.step(5);
+  // (as the player sees it: the talk's camera on him, the circlet held out to it)
+  out.moments.push(await lab.screen('quest-handin', ['the hand-in: Hollis gives the circlet']));
   const take = replyWith('Take the circlet');
   if (!take.button) {
     out.problems.push('quest: no reply to take the circlet');

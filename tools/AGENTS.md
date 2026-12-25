@@ -16,6 +16,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `photos/` | The photos the maps take: a Poly Haven ground made into a recipe's two, their edges checked (`npm run photos`) |
 | `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page, and the tavern's keeper at a task in his room (`npm run pose`) |
 | `stalls/` | The browser's own stalls, in the installed Chrome (`npm run stalls`) |
+| `talk/` | A villager's talk pictured or filmed in his room at every screen, no game booted (`npm run talk`) |
 
 - **Every harness is permanent** (the root's Commands): a measure is part of a tool from its first use, never a script in `.tmp`.
 - **A harness runs below normal priority** unless what it measures is the machine's own timing: the lab and facelab lower themselves as they start (`lab/node/priority.mjs`, `lowerPriority`), and what they start inherits it; `stalls` stays at the priority it's started at, since it times the browser's own stalls, and says which as it starts.
@@ -37,6 +38,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
   - `tools/stalls/out/`: traces and the installed Chrome's profiles (0.5 GB);
   - `tools/foes/out/`: the foes' pictures and its server's cache, some 20 MB;
   - `tools/pose/out/`: strips, films and its server's cache, some 20 MB;
+  - `tools/talk/out/`: the talks' pictures, films and its server's cache, some 20 MB;
   - `tools/music/out/`, `tools/icons/out/`: a few MB;
   - `tools/photos/out/`: the Poly Haven textures it fetched, fetched again by the next `ground` (a few MB each).
 - A profile a browser still holds can't be deleted until that browser is closed: Chrome left running by a run that was killed holds its files for days.

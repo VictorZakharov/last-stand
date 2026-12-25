@@ -28,11 +28,11 @@ export async function brokenOff(tv: TavernKeeper, day: BrokenOffDay, half: 0 | 1
   const problems: string[] = [];
   let times = 0;
   const called = async () => {
-    keeperTalk.talking = true;
+    keeperTalk.toBar = true;
     const came = await day.frames(COMES_IN, () => tv.doing().step === 'attend');
     if (came < 0) problems.push(`broken off: a talk never brought him to the bar (${tv.doing().job}: ${tv.doing().step})`);
     await day.frames(STANDS);
-    keeperTalk.talking = false;
+    keeperTalk.toBar = false;
     times++;
   };
   // (served first: a hero he hasn't served calls him by standing at the bar, and he'd never leave it)

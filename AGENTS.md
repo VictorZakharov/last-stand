@@ -19,6 +19,7 @@ npm run check:music  # every music track packaged as make packages it, in under 
 npm run check:standards  # What's new, shaders' smoothstep, the notes' size, binary assets (scripts/AGENTS.md)
 npm run new -- foe spitter  # a new foe, boss, house, place, screen or lab command, from a sibling (tools/new/README.md)
 npm run pose -- tools/pose/motions/fire.json  # a hero's motion posed in seconds, no game booted (tools/pose/README.md)
+npm run talk -- hunt --screens phone  # a villager's talk pictured in his room in seconds, no game booted (tools/talk/README.md)
 npm run photos -- ground <id> <name>  # a Poly Haven ground into a map's two photos (tools/photos/README.md)
 npm run fire-bake -- stir=4  # the fire's simulation alone, a sheet of its frames, in seconds (tools/lab/commands/fire.md)
 ```

@@ -13,7 +13,7 @@ import { plantLayout } from './kitPlant';
 import { boxOf, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
 import { SCHOLAR_DESK } from '../../../src/data/houses/library';
 import { G } from '../../../src/state';
-import { cameraYaw, faceCamera } from '../../../src/core/renderer';
+import { cameraStaged } from '../../../src/core/renderer';
 import { HOLD_TO_USE, holdShare, objectNear, villageObject } from '../../../src/game/village';
 import type { VillageObject } from '../../../src/data/village';
 import { scholarTalk } from '../../../src/world/houses/library';
@@ -25,6 +25,7 @@ import { bertramLines, recording as bertramRecording } from '../../../src/audio/
 import { odoLines, recording } from '../../../src/audio/odo/poses';
 import { shopStep } from '../../../src/audio/odo';
 import { hush, speaking, type Recording } from '../../../src/audio/speech';
+import { showMerchant } from '../../../src/ui/screens/merchant/merchant';
 import { closeTalk, openTalk, talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { peekProfile } from '../../../src/loot/profile';
 import { saveSlot } from '../../../src/loot/saveSlots';
@@ -52,63 +53,31 @@ const COST_FRAMES = 120;
 /** the longest his portrait may take to come after a failed try (ms, the browser's: a retry 1.5 s of the game's on,
  *  then his build and the browser's compile of it, which the lab's clock doesn't hurry) */
 const PORTRAIT_MS = 30000;
-/** his face's place while a talk is up (game/talkCam.ts sets it where the game has it, `G.talkFace`):
- *  null on main's side of an A/B, whose measure stays green reporting "not in this tree". */
-const talkFace = (): { x: number; y: number; z: number } | null =>
-  (G as unknown as { talkFace?: { x: number; y: number; z: number } | null }).talkFace ?? null;
+/** the frames the talk's camera is given to fly to him, and back */
+const FLOWN = 90;
+/** how near where it's staged the camera must be then (m), and how near the hero it leaves him out of the picture */
+const STAGED = 0.02;
 
-/** how far the camera's yaw is off his face (rad), or null with no talk up */
-function faceYawErr(): number | null {
-  const f = talkFace();
-  if (!f) return null;
-  const e = G.camera.position;
-  return wrapPi(Math.atan2(-(f.x - e.x), -(f.z - e.z)) - cameraYaw());
-}
-const wrapPi = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-
-/** a point of the talk's backdrop to press and drag on: the card takes a press, never the world (its backdrop
- *  takes every other one: the page's `#talk` over the engine's canvas, and the engine's own modal backdrop) */
-async function worldPoint(lab: Lab): Promise<PagePoint> {
-  for (const [fx, fy] of [[0.32, 0.3], [0.62, 0.3], [0.5, 0.42], [0.3, 0.52], [0.5, 0.2], [0.2, 0.4]]) {
-    const at = { x: Math.round(innerWidth * fx), y: Math.round(innerHeight * fy) };
-    await lab.mouseTo(at);
-    const el = elementUnder(at.x, at.y);
-    if (el && (el.id === 'talk' || el.tagName === 'CANVAS') && !el.closest('#talk .tk-box')) return at;
+/** The talk's camera there and the hero still, or what's wrong. */
+async function framedProblems(lab: Lab, state: string): Promise<string[]> {
+  await lab.step(FLOWN);
+  const problems: string[] = [];
+  const eye = G.talkEye;
+  if (!eye || !cameraStaged()) problems.push(`talk (${state}): no camera staged on him`);
+  else {
+    const off = eye.distanceTo(G.camera.position);
+    if (off > STAGED) problems.push(`talk (${state}): the camera is ${off.toFixed(2)} m off its place`);
   }
-  throw new Error('talk: no open world found to drag over');
+  if (!G.player.idle) problems.push(`talk (${state}): the hero can still be walked`);
+  return problems;
 }
 
-/** a drag right by `px` over the world, and how the camera's yaw moved each step of it (rad) */
-async function dragYaw(lab: Lab, px: number): Promise<number[]> {
-  const at = await worldPoint(lab);
-  await lab.mouseDown(at);
-  await lab.step(2);
-  const yaw = [cameraYaw()];
-  const steps = 6;
-  for (let i = 1; i <= steps; i++) {
-    await lab.mouseTo({ x: at.x + Math.round((px * i) / steps), y: at.y });
-    await lab.step(2);
-    yaw.push(cameraYaw());
-  }
-  await lab.mouseUp({ x: at.x + px, y: at.y });
-  await lab.step(5);
-  yaw.push(cameraYaw());
-  return yaw;
-}
-
-/** walking's pace holding W: the fastest the hero goes (m/s), no walking needed */
-async function walkPace(lab: Lab): Promise<number> {
-  lab.keysHeld.add('w');
-  try {
-    let top = 0;
-    for (let i = 0; i < 40; i++) {
-      await lab.step(1);
-      top = Math.max(top, Math.hypot(G.player.vel.x, G.player.vel.z));
-    }
-    return top;
-  } finally {
-    lab.keysHeld.delete('w');
-  }
+/** The camera back on the hero and he himself again, or what's wrong. */
+async function returnedProblems(lab: Lab, state: string): Promise<string[]> {
+  await lab.step(FLOWN);
+  const left = [cameraStaged() && 'the camera still staged', G.talkEye && 'he still looks for it',
+    G.player.idle && 'the hero held still', !G.player.obj.visible && 'the hero unseen'].filter(Boolean);
+  return left.length ? [`talk (${state}): ${left.join(', ')}`] : [];
 }
 
 /** The talk's card and its replies, as laid out now. */
@@ -266,11 +235,14 @@ const TRIALS_SEEN = 15;
 /** the reply the mouse is moved over, as numbered on the card */
 const HOVERED = '5';
 
-/** The reply buttons as drawn, row by row, each by its number. */
+/** The reply buttons as drawn, each by its number: the banners across the room, then the rest row by row. */
 function numbersAsDrawn(): string[] {
-  const rows = replyButtons().map((b) => ({ key: b.querySelector('.k')?.textContent ?? '', at: boxOf(b) }));
-  rows.sort((a, b) => Math.round(a.at.top) - Math.round(b.at.top) || a.at.left - b.at.left);
-  return rows.map((row) => row.key);
+  const drawn = (buttons: HTMLButtonElement[], across: boolean): string[] => buttons
+    .map((b) => ({ key: b.querySelector('.k')?.textContent ?? '', at: boxOf(b) }))
+    .sort((a, b) => (across ? 0 : Math.round(a.at.top) - Math.round(b.at.top)) || a.at.left - b.at.left)
+    .map((each) => each.key);
+  const replies = replyButtons(), offers = replies.filter((b) => !b.classList.contains('chat'));
+  return [...drawn(offers, innerWidth > innerHeight), ...drawn(replies.filter((b) => b.classList.contains('chat')), false)];
 }
 
 /** The number of the reply the card shows lit (its keys' focus, as a hover shows it), or none. */
@@ -352,14 +324,13 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
     openTalk('keeper');
     greetings.add(saysText());
     if (greetings.size === 1) {
-      const oval = document.querySelector<HTMLElement>('#talk .tk-portrait')!;
-      const shown = new Set<string>();
+      const shown = new Set<number>();
       for (let i = 0; i < 100 && shown.size < 2; i++) {
         await realWait(16);
         await lab.step(1);
-        if (moving()) shown.add(oval.dataset.shown ?? '');
+        if (moving()) shown.add(portraitIndex(speechPose('bertram')));
       }
-      if (shown.size < 2) problems.push('Bertram did not speak in the tavern and portrait');
+      if (shown.size < 2) problems.push('Bertram did not speak in the tavern');
     }
     for (const prompt of prompts) {
       replyNamed(prompt, problems)?.click();
@@ -416,19 +387,18 @@ async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: 
   await useByE(lab, counter, problems);
   await lab.step(3);
   replyNamed('Yourself', problems)?.click();
-  const oval = document.querySelector<HTMLElement>('#talk .tk-portrait')!;
-  const shown = new Set<string>();
+  const shown = new Set<number>();
   let lifted = false;
   for (let i = 0; i < 115 && (shown.size < 3 || !lifted); i++) {
     await lab.step(1);
-    if (moving() && !canary) shown.add(oval.dataset.shown ?? '');
+    if (moving() && !canary) shown.add(portraitIndex(speechPose('odo')));
     const d = o.life.doing;
     if (d.R.w > 0.15 && d.R.at.y > 1.19 && !o.life.things.some(t => t.held)) lifted = true;
     await realWait(16);
   }
   o.life.holdWaiting = null;
   if (shown.size < 2 || !lifted) problems.push('Odo: silent face or missing gesture at the counter');
-  lines.push(`Odo: ${odoLines.length} clips, ${poses} poses, ${shown.size} live portrait poses, gestured ${lifted}`);
+  lines.push(`Odo: ${odoLines.length} clips, ${poses} poses, ${shown.size} live poses, gestured ${lifted}`);
   await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(5);
   if (mouth?.visible || speechPose('odo') !== rest) problems.push('Odo kept talking after Escape');
@@ -470,6 +440,35 @@ async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[
     await lab.step(10);
   }
   return { lines, problems };
+}
+
+/** Odo's trade opened before his portrait is made, its first try failing: a spinner in its oval, then his face, and never
+ *  a drawing (from play: a card showed a cartoon of him where his picture came back empty). */
+async function latePortrait(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  forgetPortrait('odo');
+  portraitPlant.failNext = 'odo';
+  showMerchant(true);
+  const oval = document.querySelector('#merchant .mc-face')!;
+  const spun = oval.classList.contains('waiting');
+  let came = 0, drawing = false;
+  const giveUp = window.__labClock.realNow() + PORTRAIT_MS;
+  for (; window.__labClock.realNow() < giveUp && !oval.classList.contains('pictured'); came++) {
+    await lab.step(1);
+    // (the browser's compile given its time, as `portraitWaited` gives it)
+    await realWait(5);
+    drawing ||= oval.classList.contains('drawn') || Boolean(oval.querySelector('svg'));
+  }
+  const failedOnce = portraitPlant.failNext === null;
+  portraitPlant.failNext = null;
+  const faced = oval.classList.contains('pictured');
+  lines.push(`Odo's trade opened before his portrait was made, its first try failing: ${spun ? 'a spinner' : 'no spinner'}, `
+    + `${faced ? `his face after ${came} frames` : `no face in ${PORTRAIT_MS / 1000} s`}`);
+  if (!failedOnce) problems.push('talk: the planted failure of his portrait was never tried');
+  if (!spun) problems.push('talk: no spinner in the oval while his portrait was made');
+  if (drawing) problems.push('talk: a drawing shown in the oval in place of his portrait');
+  if (!faced) problems.push(`talk: his portrait never came after a failed try (${PORTRAIT_MS / 1000} s; ${portraitState()})`);
+  showMerchant(false);
+  await lab.step(5);
 }
 
 /** A first visit with both short takes still loading halfway through the hold. */
@@ -638,19 +637,6 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const programs = G.renderer.info.programs!.length;
     const closed = await frameCost(lab);
 
-    // --- looking round needs a talk up, and walking with one up is half pace ---
-    // (a drag over the world with no talk up turns nothing: the drag-look is the talk's own)
-    const shutYaw = await dragYaw(lab, 120);
-    const shutTurned = shutYaw[shutYaw.length - 1] - shutYaw[0];
-    lines.push(`no talk up: a drag over the world turned the camera ${shutTurned.toFixed(3)} rad`);
-    if (talkOpen()) problems.push('talk: a drag with no talk up opened a talk');
-    if (Math.abs(shutTurned) > 0.05) problems.push(`talk: a drag with no talk up turned the camera ${shutTurned.toFixed(3)} rad`);
-    await stand(lab, SEEN_FROM, Math.PI);
-    // (held W, no talk: the pace a talk halves)
-    const shutPace = await walkPace(lab);
-    lines.push(`no talk up: walking holds ${shutPace.toFixed(2)} m/s`);
-    await stand(lab, SEEN_FROM, Math.PI);
-
     // --- a first meeting ---
     nodded = scholarTalk.lines;
     await useByE(lab, him, problems);
@@ -666,11 +652,10 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     problems.push(...shownProblems(meet), ...layoutProblems('first meeting'));
     const quests = document.querySelectorAll('#talk .tk-reply:not(.chat)').length;
     if (quests) problems.push(`talk: ${quests} replies besides the chat offered to a hero who has never fought`);
-    const photo = document.querySelector<HTMLCanvasElement>('#talk .tk-photo')!;
     // Audio runs on the device clock, even when the page's fixed clock is stepped quickly.
     const mouth = s.root.getObjectByName('scholar mouth');
     const jaw = s.root.getObjectByName('scholar jaw');
-    const poses = new Set<string>();
+    const poses = new Set<number>();
     let peak = 0;
     const say = s.say;
     try {
@@ -679,13 +664,13 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
         await lab.step(1);
         if (mouth?.visible && jaw && jaw.rotation.x > 0) {
           peak = Math.max(peak, mouth.scale.y);
-          poses.add(photo.parentElement?.dataset.shown ?? '');
+          poses.add(portraitIndex(speechPose()));
         }
         await realWait(16);
       }
     } finally { s.say = say; }
-    lines.push(`Hollis speaking: jaw peak ${peak.toFixed(2)}, ${poses.size} moving portrait poses, audio ${audioContext()?.state}`);
-    if (peak < 0.45 || poses.size < 2) problems.push('talk: first line did not move both the jaw and the portrait');
+    lines.push(`Hollis speaking: jaw peak ${peak.toFixed(2)}, ${poses.size} poses of his mouth, audio ${audioContext()?.state}`);
+    if (peak < 0.45 || poses.size < 2) problems.push('talk: first line did not move both the jaw and the lips');
     const views = ['rest', 's', 'eh', 'ah', 'oo', 'ee', 'oh', 'serious'];
     const tiles = portraitPoses.flatMap((_, i) => {
       const pic = scholarPhoto(i);
@@ -693,10 +678,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     });
     if (tiles.length !== portraitPoses.length || new Set(tiles.map(t => t.png)).size !== tiles.length) problems.push('talk: missing or identical mouth poses');
     if (tiles.length) moments.push({ label: 'talk-syllables', tiles, notes: ['Hollis at rest and speaking'] });
-    const pictured = document.querySelector('#talk .tk-portrait')!.classList.contains('pictured');
-    lines.push(`his portrait: made ${waited} frames after he was stood by, ${pictured ? 'shown' : 'not shown'} in the oval, `
-      + `${photo.width}x${photo.height} px`);
-    if (!pictured || !photo.width) problems.push('talk: his portrait isn\'t shown in the oval at a first meeting');
+    lines.push(`his portrait: made ${waited} frames after he was stood by`);
     if (options.canary) unplant = await plantLayout(lab, card(), { down: innerHeight });
     const open = await frameCost(lab);
     moments.push(await lab.screen('talk-first-meeting', ['a first meeting: his line, up with the card']));
@@ -722,59 +704,19 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       unplant = null;
     }
 
-    // --- looking round while talking: the third person turns on a drag, the first steers onto his face ---
-    if (!talkFace()) lines.push('talk look: not in this tree (no talk face)');
-    else {
-      const yawWas = cameraYaw();
-      // (third person: a drag over the world turns the camera round him, the card staying up)
-      const turned = await dragYaw(lab, 120);
-      const turnedBy = turned[turned.length - 1] - turned[0];
-      const most = Math.max(...turned.map((y, i) => Math.abs(y - turned[0])));
-      lines.push(`third person, talk up: a drag turned the camera ${turnedBy.toFixed(3)} rad (${most.toFixed(3)} most along it)`);
-      if (!talkOpen()) problems.push('talk: a drag over the world closed the talk');
-      if (turnedBy > -0.15) problems.push(`talk: a drag over the world turned the camera ${turnedBy.toFixed(3)} rad, not round him`);
-      moments.push(await lab.screen('talk-third-drag', ['third person: dragged round while talking']));
-      // (first person: faced away first, so the ease onto his face has somewhere to go from)
-      await viewAs(lab, 'first');
-      faceCamera(yawWas + 2.0);
-      await lab.step(2);
-      const err0 = faceYawErr()!;
-      await lab.step(150);
-      const err1 = faceYawErr()!;
-      lines.push(`first person, talk up: his face ${err0.toFixed(2)} rad off the view, ${err1.toFixed(2)} after it eased`);
-      moments.push(await lab.screen('talk-first-look', ['first person: the look eased onto his face while talking']));
-      if (!(err0 > 0.35)) problems.push(`talk: first person, facing away left his face ${err0.toFixed(2)} rad off (must start over 0.35)`);
-      if (!(err1 < 0.25)) problems.push(`talk: first person, his face ${err1.toFixed(2)} rad off after it eased (must settle under 0.25)`);
-      // (a drag far off him is held within a look of him, and letting go settles back onto him)
-      await lab.mouseDown(await worldPoint(lab));
-      await lab.step(2);
-      await lab.mouseTo({ x: innerWidth - 1, y: Math.round(innerHeight / 2) });
-      let widest = 0;
-      for (let i = 0; i < 30; i++) { await lab.step(1); widest = Math.max(widest, Math.abs(faceYawErr()!)); }
-      await lab.mouseUp({ x: innerWidth - 1, y: Math.round(innerHeight / 2) });
-      lines.push(`first person, talk up: dragged far, the look wandered ${widest.toFixed(2)} rad off him at most`);
-      if (widest > 1.0) problems.push(`talk: first person, a drag wandered ${widest.toFixed(2)} rad off his face (at most 1.0)`);
-      await lab.step(90);
-      const err2 = faceYawErr()!;
-      lines.push(`first person, talk up: let go, his face ${err2.toFixed(2)} rad off the view`);
-      if (err2 > 0.25) problems.push(`talk: first person, let go it never settled back onto his face (${err2.toFixed(2)} rad)`);
-      await viewAs(lab, 'third');
-      await stand(lab, SEEN_FROM, Math.PI);
-      faceCamera(yawWas - Math.PI);
-      await lab.step(5);
-      // (walking with the talk up holds half the pace it holds shut)
-      const openPace = await walkPace(lab);
-      lines.push(`talk up: walking holds ${openPace.toFixed(2)} m/s (shut: ${shutPace.toFixed(2)})`);
-      if (!talkOpen()) problems.push('talk: walking with the talk up closed it');
-      const ratio = openPace / Math.max(1e-6, shutPace);
-      if (!(ratio > 0.42 && ratio < 0.58)) problems.push(`talk: walking with the talk up holds ${openPace.toFixed(2)} m/s, ${ratio.toFixed(2)}x the shut pace (about half)`);
-      moments.push(await lab.screen('talk-slow-walk', ['walking with the talk up, at half pace']));
-    }
+    // --- the camera flown to him, W walking no one ---
+    problems.push(...await framedProblems(lab, 'first meeting'));
+    const stoodAt = G.player.pos.clone();
+    await lab.step(30, () => ({ keys: ['w'] }));
+    const walked = stoodAt.distanceTo(G.player.pos);
+    lines.push(`the camera on him, W held walked the hero ${walked.toFixed(2)} m`);
+    if (walked > STAGED) problems.push(`talk: W walked the hero ${walked.toFixed(2)} m with a talk up`);
 
     // --- Escape ends the talk; 4 s on he's back at his book ---
     await lab.step(1, () => ({ keys: ['escape'] }));
     await lab.step(5);
     if (talkOpen()) problems.push('talk: Escape left the talk open');
+    problems.push(...await returnedProblems(lab, 'left by Escape'));
     if (scholarTalk.talking) problems.push('talk: the talk ended left him talked to');
     if (speechPose() !== rest || mouth?.visible || jaw?.rotation.x || s.root.getObjectByName('scholar brows')?.position.y) problems.push('talk: Hollis kept speaking after Escape');
     await checkSpeech(s, lines, problems, options.canary);
@@ -835,33 +777,6 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     lines.push(...trials.lines);
     moments.push(trials.moment);
 
-    // --- talked to before his portrait is made, its first try failing: a spinner in the oval, then his face, and
-    // never a drawing (from play: the card showed a cartoon of him where his picture came back empty) ---
-    forgetPortrait('scholar');
-    portraitPlant.failNext = 'scholar';
-    await useByE(lab, him, problems);
-    const oval = document.querySelector('#talk .tk-portrait')!;
-    const spun = oval.classList.contains('waiting') && getComputedStyle(oval.querySelector('.tk-wait')!).display !== 'none';
-    let came = 0, drawing = false;
-    const giveUp = window.__labClock.realNow() + PORTRAIT_MS;
-    for (; window.__labClock.realNow() < giveUp && !oval.classList.contains('pictured'); came++) {
-      await lab.step(1);
-      // (the browser's compile given its time, as `portraitWaited` gives it)
-      await realWait(5);
-      drawing ||= oval.classList.contains('drawn') || Boolean(oval.querySelector('svg'));
-    }
-    const failedOnce = portraitPlant.failNext === null;
-    portraitPlant.failNext = null;
-    const faced = oval.classList.contains('pictured');
-    lines.push(`talked to before his portrait was made, its first try failing: ${spun ? 'a spinner' : 'no spinner'} in the oval, `
-      + `${faced ? `his face after ${came} frames` : `no face in ${PORTRAIT_MS / 1000} s`}${drawing ? ', a drawing shown meanwhile' : ''}`);
-    if (!failedOnce) problems.push('talk: the planted failure of his portrait was never tried');
-    if (!spun) problems.push('talk: no spinner in the oval while his portrait was made');
-    if (drawing) problems.push('talk: a drawing shown in the oval in place of his portrait');
-    if (!faced) problems.push(`talk: his portrait never came after a failed try (${PORTRAIT_MS / 1000} s; ${portraitState()})`);
-    await lab.step(1, () => ({ keys: ['escape'] }));
-    await lab.step(5);
-
     // --- the × in the card's corner: by the mouse, then by a finger (from play: a click on it closed nothing) ---
     for (const by of ['click', 'tap'] as const) {
       await useByE(lab, him, problems);
@@ -896,6 +811,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const picked = await odoPicked(lab);
     lines.push(...picked.lines);
     problems.push(...picked.problems);
+    await latePortrait(lab, lines, problems);
     await checkExit(lab, 'merchant', problems, lines, options.canary);
     enterRoom('tavern');
     await lab.until(() => G.arena.room === 'tavern', 600, 'the tavern never opened');

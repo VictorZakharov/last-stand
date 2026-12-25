@@ -43,6 +43,7 @@ import type { HeroColourId } from '../data/heroColours';
 import { setGroundNet, addDrop, removeDrop, receiveItem, groundDrops, clearGround, type GroundDrop } from '../game/groundItems';
 import { setPingNet, clearPings } from '../game/ping';
 import { setWardTouchNet } from './wardTouch';
+import { inTalkShot } from '../game/talkCam';
 import {
   answerPlace, duelQuit, duelSetup, duelTurns, duelWord, heldHidden, readSetup, setDuelNet, setupNow, takeSetup, wantPlace,
   type AskRefusal, type DuelPart, type DuelSetup,
@@ -1847,7 +1848,7 @@ export function syncAway(): void {
     p.away = !alongside(peer.id) || (!!occupied(peer.id) || peer.inRun) !== (G.mode === 'run')
       || (G.mode !== 'run' && !together && !placesIgnored);
     syncTable(peer, p);
-    p.show(!p.away && p.out !== 'banked' && p.out !== 'watching' && peer.placed && !heldHidden(p)
+    p.show(!p.away && p.out !== 'banked' && p.out !== 'watching' && peer.placed && !heldHidden(p) && !inTalkShot(p.pos)
       && (role.current !== 'host' || isWarm('partners')));
   }
 }
