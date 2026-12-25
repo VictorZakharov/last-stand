@@ -1,11 +1,10 @@
-// Which of the castle's folk the hero is talking to (told by ui/screens/talk as a talk opens and ends; life.ts reads it:
-// they stop where they are and face him). A module of its own, so the talk's screen brings none of the castle with it.
-import type { CastleSpeaker } from '../../data/castle';
-import type { Sitter } from '../../ui/guide/folkPortraits';
+// Which of the castle's folk the hero is talking to (told by ui/screens/talk as a talk opens and ends; company.ts reads it:
+// they stop where they are and look into the talk's camera), and where each of them is. A module of its own, so the talk
+// brings none of the castle with it.
+import type { Node } from '../../engine/api/index.ts';
 
 /** the id of the one talked to (data/castle.ts), or anyone else's, or null */
 export const castleTalk: { with: string | null } = { with: null };
 
-/** How one of them is built for their portrait (ui/guide/folkPortraits.ts), given by the castle as it seats them
- *  (company.ts): null till then, and for one whose head isn't made yet. */
-export const castleSitters: { of: ((id: CastleSpeaker) => Generator<void, Sitter, undefined> | null) | null } = { of: null };
+/** each of them by id, once they're in their place: the talk's camera follows them (game/folkPlaces.ts) */
+export const castleBodies = new Map<string, Node>();

@@ -5,7 +5,7 @@
 import { Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLight } from '../../src/engine/api/index.ts';
 import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
-import { BEDS, byFountain, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
+import { bedPieces, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
 import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
@@ -189,10 +189,9 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
   const half = inside ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: GARDEN.x1 + 0.5, z: GARDEN.z1 + 0.5 };
   // (nobody walks among a bed's flowers, nor is asked to)
   if (!inside) {
-    for (const { east, south, half: [w, d] } of BEDS) {
-      const [bx, bz] = byFountain(east, south);
-      const [a, b, c, e] = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([dx, dz]) => ({ x: bx + dx, z: bz + dz }));
-      past.push([a, b, c], [a, c, e]);
+    for (const piece of bedPieces()) {
+      const [a, b, c, d] = piece.map(([x, z]) => ({ x, z }));
+      past.push([a, b, c], [a, c, d]);
     }
   }
   if (up) past.push(...holes(half));

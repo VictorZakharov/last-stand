@@ -12,13 +12,12 @@ import { particles } from '../../fx/particles';
 import { G } from '../../state';
 import { standsAloft } from '../ground';
 import type { Obstacle } from '../../types';
-import type { Sitter } from '../../ui/guide/folkPortraits';
 import { damp, rand } from '../../util';
 import { keepApart } from '../rooms';
 import { act, equip, SPEAR, struck } from './acts';
 import { folkMade, folkSteps, readyFolk, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
-import { castleSitters, castleTalk } from './talking';
+import { castleBodies, castleTalk } from './talking';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
 export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[] }
@@ -114,7 +113,10 @@ class Walker {
         this.walking = true;
       }
     }
-    if (talked) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
+    if (talked) {
+      const seenBy = G.talkEye ?? heroAt;
+      face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
+    }
     this.facing += between(this.facing, face) * Math.min(1, dt * PACE.turn);
     body.root.position.set(at.x, this.up, at.z);
     body.root.rotation.y = this.facing;
@@ -137,6 +139,8 @@ class Walker {
   private looks(t: number, near: number, talked: boolean, stop: Stop | null, watched: Vec3 | null): Vec3 | null {
     const { lookAt, at, facing } = this;
     const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish', 'prune'].includes(stop.deed);
+    // (into the talk's camera, as it stands in the hero's place)
+    if (talked && G.talkEye) return lookAt.copy(G.talkEye);
     if (talked || (near < HERO.looked && !busy && this.id !== 'guard')) return lookAt.set(heroAt.x, FACE, heroAt.z);
     if (stop?.deed === 'falcon' && watched) return lookAt.copy(watched);
     const about = busy || !stop ? 0 : 0.55 * Math.sin(t * 0.31 + this.up + at.x);
@@ -172,28 +176,6 @@ class Walker {
 /** the carrier's hands on his yoke */
 const YOKE = { left: new Vec3(0.42, 1.44, 0.06), right: new Vec3(-0.42, 1.44, 0.06) };
 
-/** those whose heads are made, so another of each can be built at once for their portrait */
-const headed = new Set<CastleSpeaker>();
-/** Another of `id` built for their portrait (ui/guide/folkPortraits.ts), stood looking at the camera. */
-function sitterOf(id: CastleSpeaker): Generator<void, Sitter, undefined> | null {
-  if (!headed.has(id)) return null;
-  return (function* () {
-    const steps = folkSteps(id);
-    let step = steps.next();
-    // (what it would wait for has come already)
-    for (; !step.done; step = steps.next()) yield;
-    const body = step.value;
-    const eyes: Node[] = [];
-    body.root.traverse((node) => { if (node.name === 'eye') eyes.push(node); });
-    const doing: Doing = { speed: 0, goal: null, lean: 0, turn: 0, left: null, right: null, look: null };
-    const look = (dt: number, at: Vec3): void => {
-      doing.look = at;
-      body.pose(Math.max(dt, 1e-3), 0, doing, false);
-    };
-    return { root: body.root, head: body.j.head, eyes, look };
-  })();
-}
-
 const nextFrame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()); });
 
 /** Those of the castle's folk who are in one place. */
@@ -211,6 +193,7 @@ export class Company {
     const walker = new Walker(body, id, round, up, equip(id, body, this.built.mats), start);
     this.joins(body);
     this.walkers.push(walker);
+    castleBodies.set(id, body.root);
     if (up) this.raised.push(body);
     // (one who never leaves their place is stood round)
     else if (round.length === 1) this.built.obstacles.push({ x: round[0].at[0], z: round[0].at[1], r: 0.3, h: 1.8 });
@@ -225,9 +208,7 @@ export class Company {
   /** one of the castle's own, there to be talked to from then on */
   private *speaker({ id, round }: CastleFolk): Seating {
     yield* this.one(id, round, 0, 0);
-    headed.add(id);
     FOLK_THERE.add(id);
-    castleSitters.of = sitterOf;
   }
 
   /** `hands` and then `folk` built, a piece a step (the garrison first: most of it waits on no head). Those whose

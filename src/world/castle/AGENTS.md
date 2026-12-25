@@ -46,7 +46,9 @@ village's green is the only way up, **till the road is dug**.
   leaves and its flowers are an instanced mesh each (`Planting`), its hedges one mesh. A place has ten lights and the ward has
   them all, so four of its lamps' lights stand by the garden's lanterns while he's out there (`lightGarden` in `room.ts`), and
   only the east wall is ever cut away for him there. The sun's shadow box takes in both (`Room.sun`). A white flower in the
-  sun blooms: the white bed's colour is a grey cream.
+  sun blooms: the white ones are a grey cream. Its plan (`data/castleGarden.ts`) was a square of square beds first ("can we not
+  have rectangular regions? it looks boring"): the edge is a smooth line through `EDGE`'s points, shut by a slab a stretch,
+  and a bed's keep-off is `bedPieces`, convex pieces, as an outlined solid has to be.
 - `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
   The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
   line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
@@ -65,7 +67,8 @@ village's green is the only way up, **till the road is dug**.
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
   cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.
-- `talking.ts`: `castleSitters` is how a portrait is built (`ui/guide/folkPortraits.ts`), given only once the castle has
-  made that head: before that the portrait waits.
+- `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
+  met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
+  `castleBodies`. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.
 - `../villageSky.ts`: the hour's sky, shared with the village; the keep's lancets and the ward's lamps follow `dayness`,
   asked again as the hour changes (`Room.byHour`): read once as the place was built, it stayed the hour he came at.
