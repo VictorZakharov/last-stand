@@ -11,19 +11,23 @@ import { FRAME_S, stageRoom } from './stage.mjs';
 const AWAY = [1.6, 2.5];
 /** the most frames he's given to be sat at his table before a round */
 const SITS_IN = 600;
+/** the frames he's sat reading before a round, to say what they take (`--legs`) */
+const READS = 240;
 /** the most frames a round takes (`--legs`) */
 const ROUND_FRAMES = 6000;
 /** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths. (`grips`, asked
  *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
 export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
-/** the canary's faults, planted in turn, each set over the one before it: room made in his coat for a stride while he
- *  sits (`scholar.ts`) and nothing easing the cloth back from it (`coatOverLegs.ts`); then his legs shown at once where
- *  his gait has them, its snaps with them; his feet dragged along by his pose, no step taken; his soles' height
- *  forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, and its cord let stand off it */
-const CANARY = [{ 'scholarStridesCoat.until': [1000], 'coatOverLegs.falls': [1000] }, {
+/** the canary's faults, planted in turn, each set over the one before it: his coat's lengths gone over once a step, too
+ *  seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and those put
+ *  back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by his pose,
+ *  no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, and its cord
+ *  let stand off it */
+const CANARY = [{ 'coatCloth.turns': [1], 'coatCloth.fastest': [100], 'scholarOnThighs.over': [0.12] }, {
+  'coatCloth.turns': [8], 'coatCloth.fastest': [2.4], 'scholarOnThighs.over': [0.026],
   'scholarCalm.feet': [1000], 'scholarCalm.body': [1000], 'scholarCalm.soft': [0], 'scholarCalm.shoe': [0],
   'calmSteps.at': [0], 'calmSteps.settles': [0], 'calmSteps.time': [0.001],
-  'coatOverLegs.shin': [-1], 'coatOverLegs.thigh': [-1], 'coatOverLegs.trim': [1],
+  'coatClothBody.knee': [0], 'coatClothBody.shin': [0], 'coatClothDrawn.boot': [0], 'coatClothCord.off': [0.02],
 }];
 /** what each of them must be found by */
 const FOUND_BY = {
@@ -32,6 +36,7 @@ const FOUND_BY = {
   'a sole in the floor': /in the floor/,
   'a boot out of his coat': /out through his coat/,
   'a cord off his coat': /hem and the cord/,
+  'a hand hung in the air': /neither hand/,
   'a hem kicked out': /at its hem/,
 };
 
@@ -51,6 +56,31 @@ async function hisLibrary(tunes) {
     room.update(FRAME_S, G.time);
   };
   return { host, step, scholar: room.folk(), rounds: room.rounds() };
+}
+
+/** What his rounds and his pose take of a frame: sat reading, and through a round, sat and up apart. */
+class FrameCost {
+  constructor(scholar, rounds) {
+    this.taken = { reading: [], sat: [], up: [] };
+    const { update } = rounds;
+    this.done = () => { rounds.update = update; };
+    rounds.update = (...args) => {
+      const from = performance.now();
+      const result = update.apply(rounds, args);
+      const sat = scholar.act.sit >= 1 ? 'sat' : 'up';
+      this.taken[rounds.hold ? 'reading' : sat].push(performance.now() - from);
+      return result;
+    };
+  }
+
+  line() {
+    const said = ([name, times]) => {
+      const sorted = times.toSorted((a, b) => a - b);
+      const at = (share) => (sorted[Math.floor((sorted.length - 1) * share)] ?? 0).toFixed(3);
+      return `${name} ${at(0.5)} ms (95th ${at(0.95)}, ${times.length} frames)`;
+    };
+    return `his update a frame: ${Object.entries(this.taken).map(said).join(', ')}`;
+  }
 }
 
 /** What says how long the frame just stepped was to him (s): `follow` hands his rounds uneven ones of its own. */
@@ -115,6 +145,8 @@ export async function scholarDay(options) {
           say(`-- grips: ${((performance.now() - began) / 1000).toFixed(0)} s`);
           continue;
         }
+        const cost = jumps ? new FrameCost(scholar, rounds) : null;
+        if (cost) for (let f = 0; f < READS; f++) step();
         rounds.hold = false;
         const uneven = name === 'uneven';
         rounds.begin(uneven ? 'browse' : name);
@@ -131,6 +163,8 @@ export async function scholarDay(options) {
             legs?.read(dt);
           }
           rounds.update = update;
+          cost.done();
+          say(cost.line());
           say(`${name}, his joints and hips at their worst in each beat:\n${jumps.take().join('\n')}`);
           say(`-- ${name}: ${((performance.now() - began) / 1000).toFixed(0)} s`);
           if (legs) say(legs.take().join('\n'));

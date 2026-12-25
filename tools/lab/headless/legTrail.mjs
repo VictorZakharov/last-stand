@@ -2,8 +2,9 @@
 // each jump of its legs (`lab scholarday --trail`): its knees and hips, where its root
 // is, what its feet do and how much of the sat pose it's in, so a snap is read by what changed the frame it came.
 
-import { CoatCover } from './coatCover.mjs';
+import { CoatCover } from '../page/coatCover.ts';
 import { CoatHang } from './coatHang.mjs';
+import { HandRests } from './handRests.mjs';
 
 /** a knee's or a hip's turn in a frame past which it's a jump (deg), and how fast his hips' speed may change
  *  (m/s a second) */
@@ -102,8 +103,9 @@ export class FeetOnFloor {
  *  his may stand out through his coat and the coat's cord lie off its hem (m), and the fastest that hem may go (m/s) */
 const FEET_MOST = { sunk: 0.01, slid: 0.08, out: 0.004, speed: 3, off: 0.012 };
 
-/** His feet and his coat through a followed round: the deepest a shoe went in the floor, the farthest one was dragged,
- *  the farthest a boot came out through his coat, and how the coat hung as he sat and rose. */
+/** His feet, his coat and his hands through a followed round: the deepest a shoe went in the floor, the farthest one
+ *  was dragged, the farthest a boot came out through his coat, how the coat hung, and what his hands bore on as he sat
+ *  and rose. */
 export class FeetWatch {
   constructor(scholar, rounds) {
     this.scholar = scholar;
@@ -112,6 +114,7 @@ export class FeetWatch {
     this.slides = new FloorSlides(scholar);
     this.coat = new CoatCover(scholar);
     this.hang = new CoatHang(scholar);
+    this.hands = new HandRests(scholar, rounds);
     this.start();
   }
 
@@ -120,6 +123,7 @@ export class FeetWatch {
     this.worst = Object.fromEntries(Object.keys(FEET_MOST).map((kind) => [kind, { value: 0, at: '' }]));
     this.slides.start();
     this.hang.start();
+    this.hands.start();
   }
 
   /** The frame just stepped, `dt` long (s). */
@@ -127,7 +131,10 @@ export class FeetWatch {
     this.note('sunk', this.floor.sunk());
     this.note('slid', this.slides.read());
     this.note('out', this.coat.out());
-    for (const [kind, value] of Object.entries(this.hang.read(dt))) this.keep(kind, value, 'his coat');
+    const { speed, off, at } = this.hang.read(dt);
+    this.keep('speed', speed, `his coat, ${at}`);
+    this.keep('off', off, 'his coat');
+    this.hands.read(dt);
   }
 
   note(kind, [left, right]) {
@@ -140,12 +147,13 @@ export class FeetWatch {
     this.worst[kind] = { value, at: `${what}, ${this.rounds.doing} (sit ${this.scholar.act.sit.toFixed(2)})` };
   }
 
-  /** The round in two lines. */
+  /** The round in three lines. */
   line() {
     const kinds = ['sunk', 'slid', 'out', 'off'];
     const [sunk, slid, out, off] = kinds.map((kind) => (this.worst[kind].value * 100).toFixed(1));
     return `  his shoes ${sunk} cm in the floor at most, dragged ${slid} cm, his boots ${out} cm out of his coat\n`
-      + `  his coat's hem at ${this.worst.speed.value.toFixed(1)} m/s at most, its cord ${off} cm off it`;
+      + `  his coat's hem at ${this.worst.speed.value.toFixed(1)} m/s at most, its cord ${off} cm off it\n`
+      + this.hands.line();
   }
 
   /** What's wrong with them in the round `name`. */
@@ -157,10 +165,11 @@ export class FeetWatch {
       ['off', 'cm between its hem and the cord', 100],
       ['speed', 'm/s at its hem', 1],
     ].filter(([kind]) => this.worst[kind].value > FEET_MOST[kind]);
-    return over.map(([kind, what, times]) => {
+    const said = over.map(([kind, what, times]) => {
       const { value, at } = this.worst[kind];
       return `${name}: ${at} ${(value * times).toFixed(1)} ${what} (at most ${+(FEET_MOST[kind] * times).toFixed(1)})`;
     });
+    return [...said, ...this.hands.problems(name)];
   }
 }
 
@@ -199,6 +208,7 @@ export class BeatJumps {
     this.slides = new FloorSlides(scholar);
     this.floor = new FeetOnFloor(scholar);
     this.coat = new CoatCover(scholar);
+    this.hang = new CoatHang(scholar);
   }
 
   /** The frame just stepped, `dt` long (s). */
@@ -215,6 +225,9 @@ export class BeatJumps {
       this.note('apart', [this.floor.apart()]);
       this.note('off', this.floor.offSat());
       this.note('out', this.coat.out());
+      const hung = this.hang.read(dt);
+      this.hemAt = hung.at;
+      this.note('hem', [hung.speed]);
       this.note('turn', turns.map((turn, i) => degrees(was.turns[i].angleTo(turn))));
     }
     if (was?.speed) {
@@ -250,7 +263,9 @@ export class BeatJumps {
   /** What the `i`th reading of `kind` is of. */
   partOf(kind, i) {
     if (kind === 'hips' || kind === 'apart') return '';
-    if (['slid', 'sunk', 'off', 'out'].includes(kind)) return `${['left', 'right'][i]} foot `;
+    if (kind === 'hem') return `its ${this.hemAt} `;
+    if (kind === 'out') return `${['left', 'right'][i]} foot, ${this.coat.at[i]}, `;
+    if (['slid', 'sunk', 'off'].includes(kind)) return `${['left', 'right'][i]} foot `;
     return `${this.joints[i].name.replace('scholar ', '')} `;
   }
 
@@ -264,7 +279,7 @@ export class BeatJumps {
       `hips by ${said(beat.hips)} m/s a second, a foot sliding ${said(beat.slid, 1, 100)} cm,`,
       `${said(beat.sunk, 1, 100)} cm in the floor, his feet ${said(beat.apart, 0, 100)} cm apart,`,
       `${said(beat.off, 0, 100)} cm off his sat pose,`,
-      `a boot ${said(beat.out, 1, 100)} cm out of his coat`,
+      `a boot ${said(beat.out, 1, 100)} cm out of his coat, his hem at ${said(beat.hem)} m/s`,
     ].join(' '));
     this.beats.clear();
     return lines;

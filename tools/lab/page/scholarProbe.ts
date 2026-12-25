@@ -137,20 +137,22 @@ export async function handJumps(lab: Lab, times: number, most = 12): Promise<str
   return out;
 }
 
-/** `task` begun and followed till he's up: each frame a shoe is out through his robe, how far, where (the robe's
- *  frame) and at which of its rows, with how far he's sat. */
+/** `task` begun and followed till he's up: each frame a boot or a shoe is out through his coat, how far and where on
+ *  his leg, with how far he's sat. */
 export async function shoeRead(lab: Lab, task: Task, frames: number): Promise<string[]> {
-  const { shoeThroughRobe } = await import('./scholarRounds');
+  const { CoatCover } = await import('./coatCover');
   const room = builtRoom('library');
   const s = room.folk!()!, rounds = room.rounds!()!;
   rounds.hold = false;
   rounds.begin(task);
-  const out: string[] = [], where = { at: new Vec3(), row: 0 };
+  const out: string[] = [], coat = new CoatCover(s);
   for (let f = 0; f < frames; f++) {
     await lab.step(1);
     if (s.act.sit >= 0.5) continue;
-    const d = shoeThroughRobe(s, where);
-    if (d > 0.004) out.push(`${f} ${rounds.doing} sit ${s.act.sit.toFixed(2)}: ${(d * 100).toFixed(1)} cm at ${where.at.x.toFixed(3)},${where.at.y.toFixed(3)},${where.at.z.toFixed(3)} row ${where.row}`);
+    coat.out().forEach((far, leg) => {
+      if (far <= 0.004) return;
+      out.push(`${f} ${rounds.doing} sit ${s.act.sit.toFixed(2)}: ${(far * 100).toFixed(1)} cm at ${coat.at[leg]}`);
+    });
   }
   rounds.hold = true;
   return out;

@@ -21,8 +21,8 @@ export default {
     rounds: { kind: 'list', usage: 'a,b', choices: ROUND_NAMES, help: 'these rounds alone' },
     legs: {
       kind: 'switch',
-      help: 'his joints, his hips and his feet\'s sliding alone, the worst of each beat: a try in a few seconds '
-        + '(it judges nothing)',
+      help: 'his joints, his hips, his feet and his coat alone, the worst of each beat, and what a frame of his takes: '
+        + 'a try in a few seconds (it judges nothing)',
     },
     canary: {
       kind: 'switch',

@@ -32,6 +32,7 @@ import { LINEN_OUT_MOST, MOUTH_MOST, linenOut as linenRead, mouthRead } from './
  *  forearm (`SLEEVE_FALL` once: 0.3) and more, as Kenneth saw it hang apart from his arm */
 const MOUTH_CANARY_TIP = 0.6;
 import { GRAB, INTO_BOOK_MOST, PADS_MOST, PAGE_FACING, SLEEVES_INTO_BOOK_MOST, bookRead, fingerPoints, grabRead, intoBook, padsRead, pageFacing, printsOf, turnedRound } from './bookHold';
+import { CoatCover } from './coatCover';
 import { builtRoom } from './roomFrame';
 
 /** how many of his tasks a day's drawing of them reads (`dustInDay`): far more than a visit's */
@@ -397,11 +398,16 @@ function readHold(s: Scholar): { tilt: number; off: number; palms: number[]; tip
   return { tilt, off, palms, tips, tipsOff };
 }
 
+/** his legs' joints: read apart from the rest, as his hands lie on his thighs while he sits and rises, and a leg's snap
+ *  throws his hand farther than it turns itself */
+const LEG_JOINT = /(thigh|knee|ankle)[LR]$/;
+
 /** What a round did, frame by frame: also the most a joint turned in a frame (deg, which and in what beat), his head
  *  off his way as he walked (deg) and a shoe out through his robe above its hem (m). */
 export interface Followed {
   frames: number; beats: string[]; farthest: number; farAt: string; tightest: number; tightAt: string; gapsAtEnd: number; satAtEnd: number;
-  turned: number; turnedAt: string; headOff: number; shoeOut: number; shoeAt: string;
+  turned: number; turnedAt: string; legsTurned: number; legsAt: string;
+  headOff: number; shoeOut: number; shoeAt: string;
   cowlInto: number; cowlGap: number; cowlAt: string; bookFrames: number; notBook: string; backInPlace: boolean;
   ladderInto: number; ladderAt: string; furnitureInto: number; furnitureAt: string;
   mouthOff: number; mouthAt: string; linenOut: number; linenAt: string;
@@ -426,51 +432,14 @@ function headOffWay(s: Scholar, way: Vec3): number {
   return Maths.radToDeg(h.angleTo(way.clone().setY(0).normalize()));
 }
 
-/** How far out through his robe a point of a shoe is, the furthest (m, 0 for none): a point above the robe's hem, out
- *  past its surface at its height and side, while he's on his feet (his habit drawn wholly as the robe). The robe's
- *  points are its rows round him (`dressRobe`: 31 rows of 41, its top first, each from his left round over his front,
- *  `ROBE_FROM_SKIRT`), as his legs have pushed them out this frame: the shape the habit's drawn morphed into. */
-export function shoeThroughRobe(s: Scholar, where?: { at: Vec3; row: number }): number {
-  const robe = s.root.getObjectByName('scholar robe') as Mesh | undefined;
-  if (!robe || s.act.sit > 0) return 0;
-  const pos = robe.geometry.attributes.position, N = 41, K = Math.round(pos.count / N);
-  if (K * N !== pos.count) return 0;
-  const hem = pos.getY((K - 1) * N);
-  // (the robe's radius round its middle, at row k and column i)
-  const radius = (k: number, i: number) => Math.hypot(pos.getX(k * N + i), pos.getZ(k * N + i) - 0.01);
-  let worst = 0;
-  const p = new Vec3(), toRobe = new Mat4();
-  robe.updateWorldMatrix(true, false);
-  const inverse = robe.matrixWorld.clone().invert();
-  s.root.traverse((o) => {
-    const m = o as Mesh;
-    if (!m.isMesh || m.name !== 'scholar shoe' || !m.visible) return;
-    toRobe.multiplyMatrices(inverse, m.matrixWorld);
-    const sp = m.geometry.attributes.position;
-    for (let v = 0; v < sp.count; v++) {
-      p.fromBufferAttribute(sp, v).applyMatrix4(toRobe);
-      if (p.y <= hem + 0.004 || p.y >= pos.getY(0)) continue;
-      // (the rows above and below its height, and the columns either side of its way round)
-      let k = 0;
-      while (k < K - 2 && pos.getY((k + 1) * N) > p.y) k++;
-      const y0 = pos.getY(k * N), y1 = pos.getY((k + 1) * N), ty = Maths.clamp((y0 - p.y) / (y0 - y1 || 1), 0, 1);
-      const u = (Math.PI / 2 - Math.atan2(p.x, p.z - 0.01)) / (Math.PI * 2), at = (u - Math.floor(u)) * (N - 1);
-      const i = Math.min(N - 2, Math.floor(at)), ti = at - i;
-      const r = Maths.lerp(Maths.lerp(radius(k, i), radius(k, i + 1), ti), Maths.lerp(radius(k + 1, i), radius(k + 1, i + 1), ti), ty);
-      const out = Math.hypot(p.x, p.z - 0.01) - r;
-      if (out > worst) { worst = out; if (where) { where.at.copy(p); where.row = k; } }
-    }
-  });
-  return worst;
-}
-
 /** A round followed until he's back reading at his table: what he did, how far a book he held strayed from his hands,
  *  how near he came to what stands in the room. `each` runs every frame (a hero stood close, a talk). */
 export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boolean, each?: (f: number) => Promise<void> | void,
   dts?: readonly number[]): Promise<Followed> {
   const beats: string[] = [];
   let farthest = 0, farAt = '', tightest = Infinity, tightAt = '', frames = 0;
-  let turned = 0, turnedAt = '', headOff = 0, shoeOut = 0, shoeAt = '';
+  let turned = 0, turnedAt = '', legsTurned = 0, legsAt = '', headOff = 0, shoeOut = 0, shoeAt = '';
+  const coat = new CoatCover(s);
   let cowlInto = 0, cowlGap = 0, cowlAt = '', bookFrames = 0, notBook = '', lastOut = rounds.out, ladderInto = 0, ladderAt = '', furnitureInto = 0, furnitureAt = '';
   /** him against his table's top while he's sat or half sat, his chair on the floor and clear of what stands by it, and
    *  his hands on it while it moves (`scholarChair.ts`) */
@@ -532,7 +501,9 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     // (each joint's turn in the frame: getting up, sitting down, and where one beat hands on to the next)
     joints.forEach((o, i) => {
       const deg = Maths.radToDeg(before[i].angleTo(o.quaternion));
-      if (deg > turned) { turned = deg; turnedAt = `${partName(o)}, ${rounds.doing} (sit ${s.act.sit.toFixed(2)})`; }
+      const where = () => `${partName(o)}, ${rounds.doing} (sit ${s.act.sit.toFixed(2)})`;
+      if (deg > turned) { turned = deg; turnedAt = where(); }
+      if (deg > legsTurned && LEG_JOINT.test(o.name)) { legsTurned = deg; legsAt = where(); }
     });
     s.root.updateMatrixWorld(true);
     s.root.getWorldPosition(at);
@@ -543,7 +514,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
       if (Maths.radToDeg(body.angleTo(way.clone().setY(0).normalize())) < STRAIGHT) headOff = Math.max(headOff, headOffWay(s, way));
     }
     if (s.act.sit < 0.5) {
-      const out = shoeThroughRobe(s);
+      const out = Math.max(...coat.out());
       if (out > shoeOut) { shoeOut = out; shoeAt = rounds.doing; }
     }
     // (his cowl against his neck and head, every frame; the book in his hands the shelf's own while it's out)
@@ -667,7 +638,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     // (as it stood to a hair: stored as single floats, an instance's matrix is never the same double for double)
     backInPlace = m.elements.every((e, i) => Math.abs(e - lastOut!.matrix.elements[i]) < 1e-5) || hiddenAt(m);
   }
-  return { frames, beats, farthest, farAt, tightest, tightAt, gapsAtEnd: rounds.gaps, satAtEnd: s.act.sit, turned, turnedAt, headOff, shoeOut, shoeAt,
+  return { frames, beats, farthest, farAt, tightest, tightAt, gapsAtEnd: rounds.gaps, satAtEnd: s.act.sit, turned, turnedAt, legsTurned, legsAt, headOff, shoeOut, shoeAt,
     cowlInto, cowlGap, cowlAt, bookFrames, notBook, backInPlace, ladderInto, ladderAt, furnitureInto, furnitureAt,
     mouthOff, mouthAt, linenOut, linenAt,
     tableInto, tableAt, chairFloor, chairInto, chairAt, chairMoved, chairHand, chairHandAt, chairOutMost, chairOutAtEnd: chairWas,
@@ -684,6 +655,10 @@ export function problemsOf(name: string, r: Followed): string[] {
   if (r.gapsAtEnd && name === 'browse') problems.push(`rounds (${name}): ${r.gapsAtEnd} books still off their shelves once he's back at his table`);
   if (r.satAtEnd < 1) problems.push(`rounds (${name}): not sat at his table at its end`);
   if (r.turned > JOINT_MOST) problems.push(`rounds (${name}): a joint turned ${r.turned.toFixed(1)}° in a frame (${r.turnedAt}; at most ${JOINT_MOST})`);
+  if (r.legsTurned > JOINT_MOST && r.legsAt !== r.turnedAt) {
+    const turned = `${r.legsTurned.toFixed(1)}° in a frame (${r.legsAt}; at most ${JOINT_MOST})`;
+    problems.push(`rounds (${name}): a leg's joint turned ${turned}`);
+  }
   if (r.headOff > HEAD_OFF_MOST) problems.push(`rounds (${name}): his head ${r.headOff.toFixed(0)}° off the way he walked (at most ${HEAD_OFF_MOST})`);
   if (r.cowlInto > COWL_INTO_MOST) problems.push(`rounds (${name}): his cowl ${(r.cowlInto * 100).toFixed(1)} cm into his neck or head, ${r.cowlAt} (at most ${COWL_INTO_MOST * 100})`);
   if (r.cowlGap > COWL_GAP_MOST) problems.push(`rounds (${name}): his cowl's top ${(r.cowlGap * 100).toFixed(1)} cm off his neck, ${r.cowlAt} (at most ${COWL_GAP_MOST * 100}: his neck and back seen down inside it)`);

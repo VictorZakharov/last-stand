@@ -149,10 +149,15 @@ const CHAIR_OUT = 0.32, CHAIR_MOVE = 0.9;
 /** how long his hands take from his book to his chair's seat and back as he sits (s): over the table's edge and down,
  *  eased, as his pose sat isn't followed */
 const SEAT_REACH = 1.2;
-/** how far through his sitting down his hands go from his knees to his chair's seat and how long they take (shares of
- *  it: `from`, `over`), and through his rise back to his knees (`letGo`, `push`): on the seat while he's still bent over
- *  his knees, his forearms went through his lap */
-const SEAT_HANDS = tunable('scholarSeatHands', { from: 0.35, over: 0.45, letGo: 0.25, push: 0.25 });
+/** how far through his sitting down his first hand goes from his thigh to his chair's seat (a share of it: `down`), and
+ *  through his rise back from it (`up`), how long each takes (`over`), and how long after the first the other goes
+ *  (`next`): one at a time, the other bearing him. Both at once, he hung over the chair with neither on anything. */
+const SEAT_HANDS = tunable('scholarSeatHands', { down: 0.5, up: 0.08, over: 0.18, next: 0.2 });
+/** how high over his chair's seat each wrist is with its palm on it (m) */
+const SEAT_WRIST = 0.045;
+/** how far down he is (`act.sit`) as his standing pose alone has his hands on his thighs, whole on them there
+ *  (`ON_THIGHS.until` in scholar.ts) */
+const THIGHS_LEFT = 0.4;
 /** his chair's seat's sides and its back's rail, where his hands hold it (its frame, m) */
 const CHAIR_AT = { seatX: 0.25, seatY: 0.455, seatZ: -0.04, railX: 0.2, railY: 1.23, railZ: -0.25 };
 /** how far he leans over to lay a book on his table's stack (as his bend to a low aim, `scholar.ts` `act.lean`) */
@@ -309,14 +314,28 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     movingChair.updateWorldMatrix(true, false);
     return movingChair.localToWorld(new Vec3(x, y, z));
   };
-  /** his hands on his chair's seat at its sides as he sits on it, palms on its edges, fingers down over them */
-  const seatHands = (k: number) => {
-    const inWorld = (d: Vec3) => d.transformDirection(movingChair.matrixWorld);
+  /** his hands on his chair's seat at its sides as he sits on it, palms on its edges, fingers down over them, each on
+   *  its own thigh instead by its `lap` */
+  const seatHands = (k: number, lapL = 0, lapR = 0) => {
     // (its aims as the world has them: the chair's own frame's ways)
-    act.handL = { at: onChair(CHAIR_AT.seatX + 0.02, CHAIR_AT.seatY + 0.03, CHAIR_AT.seatZ + 0.06), palm: inWorld(new Vec3(-0.3, -1, 0)).normalize(), fingers: inWorld(new Vec3(0.25, -0.3, 1)).normalize() };
-    act.handR = { at: onChair(-CHAIR_AT.seatX - 0.02, CHAIR_AT.seatY + 0.03, CHAIR_AT.seatZ + 0.06), palm: inWorld(new Vec3(0.3, -1, 0)).normalize(), fingers: inWorld(new Vec3(-0.25, -0.3, 1)).normalize() };
+    const inWorld = (x: number, y: number, z: number) =>
+      new Vec3(x, y, z).transformDirection(movingChair.matrixWorld).normalize();
+    const hand = (sd: number, lap: number) => ({
+      at: onChair(sd * (CHAIR_AT.seatX + 0.02), CHAIR_AT.seatY + SEAT_WRIST, CHAIR_AT.seatZ + 0.06),
+      palm: inWorld(-0.3 * sd, -1, 0), fingers: inWorld(0.25 * sd, -0.3, 1), lap,
+    });
+    act.handL = hand(1, lapL);
+    act.handR = hand(-1, lapR);
     act.reachL = act.reachR = k;
-    act.grip = 0.6;
+    act.grip = 0.6 * (1 - Math.max(lapL, lapR));
+  };
+  /** his hands between his chair's seat and his thighs, one at a time, `k` through his rise (`up`) or his sitting
+   *  down */
+  const pushingUp = (k: number, up: boolean) => {
+    const gone = (after: number) => clamp((k - (up ? SEAT_HANDS.up : SEAT_HANDS.down) - after) / SEAT_HANDS.over, 0, 1);
+    const [first, next] = [gone(0), gone(SEAT_HANDS.next)];
+    if (up) seatHands(1, first, next);
+    else seatHands(1, 1 - next, 1 - first);
   };
   /** his right hand on his chair's back's rail, at its end nearer him, as he stands beside it */
   const railHand = (k: number) => {
@@ -768,11 +787,12 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     // (out from between his chair and his table as he rises, as a man gets up from one: risen in his place first, he
     // stood in his chair)
     const out = (k: number) => smooth(clamp(k * 1.2 - 0.1, 0, 1));
-    // (pushing himself up off its seat with his hands, let go of over the first of his rise: let go of at once, his arms
-    // went from the seat to his book in a frame, his pose still his sat one)
+    // (pushing himself up off its seat with his hands, then off his thighs, a hand at a time)
     const held = !roundsPlant.chairStays;
     const pushOff = (k: number) => {
-      if (held) seatHands(1 - smooth(clamp((k - SEAT_HANDS.letGo) / SEAT_HANDS.push, 0, 1)));
+      if (!held) return;
+      if (act.sit > THIGHS_LEFT) pushingUp(k, true);
+      else act.handL = act.handR = null;
     };
     yield* over(BEAT.rise * RISE.setOff, (k) => {
       act.sit = 1 - smooth(k * RISE.setOff);
@@ -838,9 +858,9 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       act.walk = Math.abs(by) > 0.05 ? 0.12 * Math.sin(Math.PI * turning) : 0;
       act.sit = smooth(k);
       me.p.copy(from).lerp(to, smooth(clamp(k * 1.2 - 0.1, 0, 1)));
-      // (his hands down to its seat's sides as he settles on it, to draw it in: sat on it out from the table with his
-      // hands where he reads, they reached for the book from that far back and went into the table's edge)
-      if (out > 0) seatHands(smooth(clamp((k - SEAT_HANDS.from) / SEAT_HANDS.over, 0, 1)));
+      // (his hands from his thighs down to its seat's sides as he settles on it, to draw it in: sat on it out from the
+      // table with his hands where he reads, they reached for the book from that far back and went into its edge)
+      if (out > 0 && act.sit > THIGHS_LEFT) pushingUp(k, false);
     });
     act.walk = 0;
     act.sit = 1;
@@ -1717,6 +1737,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
           const done = !!beats.next().done;
           if (done) ready = true;
           place();
+          act.chair = movingChair;
           s.update(dt, listener, !!listener);
           return done && returning === goingBack;
         },
@@ -1846,6 +1867,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         room.talk.at[0] = talkAt[0]; room.talk.at[1] = talkAt[1];
         room.talk.stand[0] = talkStand[0]; room.talk.stand[1] = talkStand[1];
       }
+      act.chair = movingChair;
       s.update(frameDt, hero, talking || speaking, said);
       // (a reader's book in his hand once his pose is made, later in his frame: `held`; the circlet Hollis's alone)
       if (!as.reader) {

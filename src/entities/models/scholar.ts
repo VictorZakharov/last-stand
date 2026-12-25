@@ -15,7 +15,8 @@ import { createKit } from '../../core/materials';
 import { cloth as clothMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
 import type { Seat } from './calmLegs';
-import { coatOverLegs, type TrimLies } from './coatOverLegs';
+import { coatCloth } from './coatCloth';
+import type { CoatShape, TrimLies } from './coatDrawn';
 import { FolkGait } from './folkGait';
 import { stripRig } from './shapes';
 import { buildNeck, hairCard, handSkin, headSteps, toGroup, HEAD_MM, HERO_HEADS, type Head } from './head';
@@ -63,10 +64,17 @@ const FEET_TO_SEAT = tunable('scholarFeet', { from: 0.25, to: 0.55 });
 /** his legs sat (rad): his thighs level, so his shoes stand flat on the floor (his knees 2.5 cm lower, their soles were
  *  2.8 cm in it), his shins near upright */
 const SAT_LEGS = { thigh: -Math.PI / 2, knee: Math.PI / 2 - 0.02, ankle: 0.02 };
-/** where each hand lies as he pushes himself up off his knees, from the knee (m: `out` to its side, `up` over it, `back`
- *  toward his hip), palm down on it, its fingers dipping over it so far (pointing at the floor, as they hang at his side,
- *  they went in through his coat) */
-const ON_KNEES = tunable('scholarOnKnees', { out: 0.03, up: 0.3, back: 0.05, dip: 0.5, flat: 1, round: 0.2 });
+/** Where each hand lies as he pushes himself up off his thighs, or lets himself down: how far down the thigh its palm
+ *  is while he's low (`low`, a share of it) and once he's nearly up (`high`: it slides up as he straightens), how far
+ *  to its side (`out`), and how far its fingers turn in. It lies `over` his coat as it stands off the bone there (m; `off`
+ *  from the bone with no coat read; eased, `eases` 1/s). It's let go of between `until` and `gone` (`act.sit`).
+ *  `round`: how far out it goes round his lap to his seat, `wide` and `long`: half the cloth it lies on, `near`: how
+ *  near its heel's and its fingers' ends a point of the cloth is read (m).
+ *  Set 30 cm over the knee, to clear a coat that stood out there, his hands hung in the air as he rose. */
+const ON_THIGHS = tunable('scholarOnThighs', {
+  low: 0.8, high: 0.45, off: 0.09, over: 0.026, eases: 60, out: 0.01, in: 0.12, palm: 0.085, until: 0.3, gone: 0.06,
+  round: 0.08, wide: 0.05, long: 0.05, near: 0.02,
+});
 /** how much of the rise his sat pose still has a share in (`act.sit` from 1 down to this) */
 const SEAT_BLEND = 0.62;
 /** a harness's planted faults (`lab scholar --canary`): his pose jumped from sat to standing, and not followed; his
@@ -111,8 +119,9 @@ export interface ScholarBook {
   printTop: number;
 }
 
-/** A hand's aim while he stands: where it goes (world), the way its palm faces and its fingers point (world). */
-export interface HandAim { at: Vec3; palm: Vec3; fingers: Vec3 }
+/** A hand's aim while he stands: where it goes (world), the way its palm faces and its fingers point (world); and how
+ *  much of it is his own thigh instead, his palm resting there (`lap`, 0 to 1), as he gets up and sits down. */
+export interface HandAim { at: Vec3; palm: Vec3; fingers: Vec3; lap?: number }
 
 /**
  * What he's doing, set each frame by his rounds (world/scholarRounds.ts): how far he's sat at his table (1: reading
@@ -126,6 +135,8 @@ export interface ScholarAct {
   sit: number;
   /** where he sits down or gets up from, as `sit` goes between (his root there): his feet stand where they do sat */
   seat?: Omit<Seat, 'there'> | null;
+  /** the chair he sits on, or stands by: his coat lies on its seat */
+  chair?: Node | null;
   /** Let the elbows hang under the shoulders while presenting a gift over the desk. */
   presenting?: boolean;
   walk: number;
@@ -415,12 +426,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const M = { habit, cuff, cowl, lining, shoe, coat, trim, brass, linen, stock, lapel, garnet, pages };
   yield* dressBody(j, add, M);
   yield;
-  const seatedSet = coatTails(j, add, M, true);
-  const standingSet = coatTails(j, add, M, false);
-  /** what's drawn blended between them, as each is made alike */
-  const morphed = seatedSet.map((m, i) => morphInto(m, standingSet[i]));
-  const robeFollow = followLegs(j, standingSet);
-  const coatClears = coatOverLegs(j, seatedSet[0], seatedSet[1], coatTrimLies(), COAT_RINGS + 1, COAT_AROUND + 1);
+  const coatMoves = coatTails(j, add, M);
+  /** what of his habit is drawn blended between how it's cut sat and hanging (his sleeves, once dressed) */
+  const morphed: ((up: number) => void)[] = [];
   const cowlFollow = followNeck(j, parts.find((m) => m.name === 'scholar cowl')!);
 
   // --- the page he turns: the top page of the half on his right (-x), from the spine to its edge and along the whole
@@ -524,11 +532,12 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
 
   function update(dt: number, heroAt: Vec3 | null, talking: boolean, said = 0): void {
     if (act.sit < 1) {
+      if (act.sit > 0) feelCoat(dt);
       standing(dt, heroAt, talking, said);
       follow(dt, scholarPlant.noSeatBlend ? 0 : FOLLOW.up, 0, scholarPlant.noSeatBlend ? Infinity : FOLLOW.most, true);
+      plantHands();
       holdAsDrawn(dt);
-      robeFollow(1 - smooth(clamp(act.sit / STRIDES_COAT.until, 0, 1)));
-      coatClears(act.sit, dt);
+      coatMoves(act.sit, dt, act.chair ?? null);
       cowlFollow();
       sleevesFall(dt, true);
       satFor = 0;
@@ -548,7 +557,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // turning over as his hand went from his book to his chair's seat came through as a joint 22 degrees in a frame)
     follow(dt, FOLLOW.up, smooth(clamp(satFor / FOLLOW.settle, 0, 1)), act.handL || act.handR ? FOLLOW.most : Infinity);
     gait.sat(dt);
-    coatClears(act.sit, dt);
+    coatMoves(act.sit, dt, act.chair ?? null);
     // After the neck settles, each eye converges on the same point in the shot.
     if (act.presenting && act.look) {
       head.group.updateWorldMatrix(true, false);
@@ -776,7 +785,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     j.root.updateMatrixWorld(true);
     let low = Infinity;
     for (const [aim, reach] of [[act.handL, act.reachL], [act.handR, act.reachR]] as const) {
-      if (aim && reach > 0) low = Math.min(low, lerp(1.2, j.root.worldToLocal(tmp.copy(aim.at)).y, smooth(clamp(reach, 0, 1))));
+      // (not to his chair's seat: he's over it already)
+      if (!aim || aim.lap !== undefined || reach <= 0) continue;
+      low = Math.min(low, lerp(1.2, j.root.worldToLocal(tmp.copy(aim.at)).y, smooth(clamp(reach, 0, 1))));
     }
     const bend = Math.max(smooth(clamp((BEND.from - low) / BEND.over, 0, 1)), act.lean ?? 0) * (1 - sit);
     // (bent over at the waist, as an old man is, his knees bent a little: bent at the waist alone, his hands stopped
@@ -831,24 +842,23 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     const fromSeat = scholarPlant.noSeatBlend ? 0 : smooth(clamp((sit - SEAT_BLEND) / (1 - SEAT_BLEND), 0, 1));
     // --- the arms: each hand hanging at his side (swinging a little as he walks), or gone to its aim ---
     for (const [shoulder, elbow, hand, aim, reach, sd, pole] of [
-      [j.shoulderL, j.elbowL, j.handL, act.handL, act.reachL, 1, poleL], [j.shoulderR, j.elbowR, j.handR, act.handR, act.reachR, -1, poleR],
+      [j.shoulderL, j.elbowL, j.handL, aimOf(act.handL, 1), act.reachL, 1, poleL],
+      [j.shoulderR, j.elbowR, j.handR, aimOf(act.handR, -1), act.reachR, -1, poleR],
     ] as const) {
       shoulder.getWorldPosition(hang);
       j.root.worldToLocal(hang);
       hang.add(tmp.set(sd * 0.04, -0.6, 0.06 - sd * swing * WALK.arm));
       handAt.copy(hang);
-      // (getting up and sitting down: his hands on his knees, pushing off them)
-      const push = Math.sin(Math.PI * sit);
-      if (push > 0.01) {
-        (sd > 0 ? j.kneeL : j.kneeR).getWorldPosition(tmp);
-        handAt.lerp(j.root.worldToLocal(tmp).add(V(sd * ON_KNEES.out, ON_KNEES.up, -ON_KNEES.back)), push);
-      }
+      // (getting up and sitting down: his hands on his thighs, pushing off them)
+      const push = onThighs(sit);
+      if (push > 0) handAt.lerp(onThigh(sd, sit), push);
       const k = aim ? smooth(clamp(reach, 0, 1)) : 0;
       if (aim) {
         handAt.lerp(j.root.worldToLocal(tmp.copy(aim.at)), k);
         // (out to his side and ahead in an arc on its way: straight between his side and his chest it passed by his
         // shoulder, where his arm's bend turned over, his elbow 13 degrees in a frame)
-        handAt.add(tmp.set(sd * (0.1 + ON_KNEES.round * rising), 0, 0.08).multiplyScalar(Math.sin(Math.PI * k)));
+        handAt.add(tmp.set(sd * (0.1 + ON_THIGHS.round * rising), 0, 0.08)
+          .multiplyScalar(Math.sin(Math.PI * k) * (1 - (aim.lap ?? 0))));
       }
       // (his elbows down at his sides, a little out: out at 0.7 they stood out as wings)
       pole.set(sd * 0.25, -1, -0.35);
@@ -856,7 +866,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       j.root.updateMatrixWorld(true);
       // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, in his frame)
       handTurn(V(0, -1, 0.15), V(-sd, 0, 0), qa);
-      if (push > 0.01) qa.slerp(handTurn(V(0, -ON_KNEES.dip, 1), V(-sd * 0.3, -1, -ON_KNEES.dip), qp), smooth(push) * ON_KNEES.flat);
+      if (push > 0) qa.slerp(handTurn(thighFingers.clone(), thighPalm.clone(), qp), push);
       if (aim) {
         // (its own vectors: `handTurn` works in fx, fy and fz, and given two of them it wrote over the palm as it read
         // it, a sheared turn that pulled his fingers out into strands)
@@ -865,7 +875,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
         // (by way of a hand held out, palm down and fingers ahead: from hanging at his side straight to a grip on a shelf
         // is near a half turn, and the shortest way round it changed from frame to frame, 30 degrees at once)
         handTurn(V(0, -0.35, 1), V(-sd * 0.6, -1, 0), qp);
-        if (k < 0.5) qa.slerp(qp, k * 2);
+        if (aim.lap) qa.slerp(qb, k);
+        else if (k < 0.5) qa.slerp(qp, k * 2);
         else qa.copy(qp).slerp(qb, k * 2 - 1);
       }
       setHand(hand, qa.clone());
@@ -893,6 +904,93 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       page.visible = false;
     }
   }
+  /** Each hand put on his chair's seat or his thigh again once his pose is followed, its elbow left where that has it:
+   *  his arms a moment behind his body, a palm hung up to 6 cm over his thigh as he rose and sank 3 into it as he
+   *  sat. */
+  const plantHands = (): void => {
+    j.root.updateMatrixWorld(true);
+    const turn = new Quat();
+    for (const [shoulder, elbow, hand, held, sd] of [
+      [j.shoulderL, j.elbowL, j.handL, act.handL, 1], [j.shoulderR, j.elbowR, j.handR, act.handR, -1],
+    ] as const) {
+      const bears = held ? (held.lap === undefined ? 0 : 1) : onThighs(act.sit);
+      if (bears <= 0) continue;
+      const aim = held ? aimOf(held, sd)! : null;
+      const at = aim ? aim.at : j.root.localToWorld(onThigh(sd, act.sit));
+      if (aim) sitTurn(aim, turn); else handTurn(thighFingers.clone(), thighPalm.clone(), turn);
+      const pole = j.chest.worldToLocal(elbow.getWorldPosition(new Vec3())).sub(shoulder.position);
+      const joints = [shoulder, elbow, hand], followedTo = joints.map((o) => o.quaternion.clone());
+      reachArm(shoulder, elbow, P.upperL, P.foreL, j.chest.worldToLocal(at), pole, 1, 0.08);
+      j.root.updateMatrixWorld(true);
+      setHand(hand, turn);
+      joints.forEach((o, i) => o.quaternion.copy(followedTo[i].slerp(o.quaternion, bears)));
+    }
+  };
+  /** how much of his hands' hold on his thighs they have, `sit` down, with no aim of their own */
+  const onThighs = (sit: number): number => {
+    const { until, gone } = ON_THIGHS;
+    return smooth(clamp((sit - gone) / (until - gone), 0, 1));
+  };
+  /** the way his fingers lie on his thigh, and his palm (his root's frame), as `onThigh` last had them */
+  const thighFingers = new Vec3(), thighPalm = new Vec3();
+  /** his thigh on side `sd` (his root's frame): its hip, the way `down` it to his knee and how `long` it is, the way
+   *  `out` of its top, and where a hand's palm lies on it `sit` down (`at`, m down it) */
+  const thighLine = (sd: number, sit: number) => {
+    const [thigh, knee] = sd > 0 ? [j.thighL, j.kneeL] : [j.thighR, j.kneeR];
+    const hip = j.root.worldToLocal(thigh.getWorldPosition(new Vec3()));
+    const down = j.root.worldToLocal(knee.getWorldPosition(new Vec3())).sub(hip), long = down.length();
+    down.multiplyScalar(1 / long);
+    const out = V(1, 0, 0).cross(down).normalize().multiplyScalar(-1);
+    const low = smooth(clamp((sit - ON_THIGHS.gone) / 0.6, 0, 1));
+    return { hip, down, out, at: long * lerp(ON_THIGHS.high, ON_THIGHS.low, low) };
+  };
+  /** where the wrist of the hand on side `sd` is with its palm on his thigh, `sit` down (his root's frame) */
+  const onThigh = (sd: number, sit: number): Vec3 => {
+    j.root.updateMatrixWorld(true);
+    const { hip, down, out, at } = thighLine(sd, sit), side = V(sd, 0, 0);
+    // (laid on the cloth as it slopes there: along the bone, his palm stood off a lap that falls away to the knee)
+    const [heel, tips] = clothUnder[sd], slope = (tips - heel) / (2 * ON_THIGHS.long);
+    thighFingers.copy(down).addScaledVector(side, -ON_THIGHS.in).normalize().addScaledVector(out, slope).normalize();
+    thighPalm.copy(out).multiplyScalar(-1).addScaledVector(down, slope).normalize();
+    return hip.addScaledVector(down, at).addScaledVector(out, (heel + tips) / 2 + ON_THIGHS.over)
+      .addScaledVector(side, ON_THIGHS.out).addScaledVector(thighFingers, -ON_THIGHS.palm);
+  };
+  /** how far off each thigh's bone his coat lies under its hand's heel and its fingers (m, by its side) */
+  const clothUnder: Record<number, number[]> = {
+    1: [ON_THIGHS.off, ON_THIGHS.off], [-1]: [ON_THIGHS.off, ON_THIGHS.off],
+  };
+  const coatMesh = parts.find((m) => m.name === 'scholar skirt')!;
+  /** Where his coat lies under each hand on his thighs, read as he and it were last drawn, and eased. */
+  const feelCoat = (dt: number): void => {
+    const toHips = new Mat4().copy(j.hips.matrixWorld).invert().multiply(j.root.matrixWorld);
+    const points = coatMesh.geometry.attributes.position.array as Float32Array;
+    for (const sd of [1, -1]) {
+      const { hip, down, out, at } = thighLine(sd, act.sit);
+      const from = hip.addScaledVector(V(sd, 0, 0), ON_THIGHS.out).applyMatrix4(toHips);
+      const along = down.clone().transformDirection(toHips), off = out.clone().transformDirection(toHips);
+      const across = new Vec3().crossVectors(along, off), farthest = [0, 0];
+      for (let i = 0; i < points.length; i += 3) {
+        tmp.set(points[i], points[i + 1], points[i + 2]).sub(from);
+        const past = tmp.dot(along) - at, end = past < 0 ? 0 : 1;
+        if (Math.abs(Math.abs(past) - ON_THIGHS.long) > ON_THIGHS.near) continue;
+        if (Math.abs(tmp.dot(across)) > ON_THIGHS.wide) continue;
+        farthest[end] = Math.max(farthest[end], tmp.dot(off));
+      }
+      clothUnder[sd] = farthest.map((far, end) => damp(clothUnder[sd][end], far || ON_THIGHS.off, ON_THIGHS.eases, dt));
+    }
+  };
+  /** `aim` of the hand on side `sd` as it is now: on his thigh its `lap`'s share, out round his lap on its way */
+  const aimOf = (aim: HandAim | null, sd: number): HandAim | null => {
+    if (!aim?.lap) return aim;
+    const lap = smooth(aim.lap), at = j.root.localToWorld(onThigh(sd, act.sit));
+    const inWorld = (way: Vec3): Vec3 => way.clone().transformDirection(j.root.matrixWorld);
+    const round = inWorld(V(sd, 0.6, 0)).multiplyScalar(ON_THIGHS.round * Math.sin(Math.PI * lap));
+    return {
+      at: aim.at.clone().lerp(at, lap).add(round), lap,
+      palm: aim.palm.clone().lerp(inWorld(thighPalm), lap).normalize(),
+      fingers: aim.fingers.clone().lerp(inWorld(thighFingers), lap).normalize(),
+    };
+  };
   /** each joint's turn as `standing` posed it, while it's blended with his sat pose */
   const standPose = new Map<Node, Quat>();
   /** his pose sat at his table at his loop's point now (its clock not moved on) */
@@ -1042,13 +1140,15 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     tR.y += 0.05 * Math.sin(Math.PI * reach) * (pageK > 0 ? 1 : 0.4);
     // (a hand on what his rounds have it hold as he sits, its reach of the way from his reading: his chair's seat as he
     // pushes it back from the table and draws it in)
-    const sitHoldL = act.handL ? smooth(clamp(act.reachL, 0, 1)) : 0, sitHoldR = act.handR ? smooth(clamp(act.reachR, 0, 1)) : 0;
+    const holdL = aimOf(act.handL, 1), holdR = aimOf(act.handR, -1);
+    const sitHoldL = holdL ? smooth(clamp(act.reachL, 0, 1)) : 0;
+    const sitHoldR = holdR ? smooth(clamp(act.reachR, 0, 1)) : 0;
     // (back toward him over the table at its height first, lifted a little off the book, and down only once past its
     // edge; the other way, up first and then over the table: straight from the book to the seat, his forearms and
     // sleeves went down through the table's top, and lerped and lifted together, his hand came down short of its edge,
     // his fingers into it)
-    if (sitHoldL > 0) sitWay(tL, j.root.worldToLocal(tmp.copy(act.handL!.at)), sitHoldL);
-    if (sitHoldR > 0) sitWay(tR, j.root.worldToLocal(tmp.copy(act.handR!.at)), sitHoldR);
+    if (sitHoldL > 0) sitWay(tL, j.root.worldToLocal(tmp.copy(holdL!.at)), sitHoldL);
+    if (sitHoldR > 0) sitWay(tR, j.root.worldToLocal(tmp.copy(holdR!.at)), sitHoldR);
     // (each elbow bent towards its rest on the table; out and down as a hand goes to the face, the right's out as it
     // reaches across)
     poleL.copy(chestLocal(restL.clone())).sub(j.shoulderL.position);
@@ -1070,14 +1170,14 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     handTurn(V(-0.35, 0.06, 1), V(0, -1, -0.06), qa);
     handTurn(V(-0.5, 0.75, -0.2), V(0.1, 0, -1), qb); qa.slerp(qb, smooth(beard));
     handTurn(V(-0.2, 0.9, -0.3), V(0.1, 0.2, -1), qb); qa.slerp(qb, smooth(specs));
-    if (sitHoldL > 0) { sitTurn(act.handL!, qb); qa.slerp(qb, sitHoldL); }
+    if (sitHoldL > 0) { sitTurn(holdL!, qb); qa.slerp(qb, sitHoldL); }
     setHand(j.handL, qa.clone());
     handTurn(V(0.45, 0.06, 1), V(0, -1, -0.06), qa);
     // (holding the page: the fingers along it towards the spine, the palm on its face)
     // (the palm half way between the page's face and down: he pinches it from above, and his hand turns half as fast as it
     // lifts)
     handTurn(tmp.copy(inward).addScaledVector(face, 0.12).add(V(0, 0, 0.2)), face.clone().negate().add(V(0, -1, 0)), qb); qa.slerp(qb, reach);
-    if (sitHoldR > 0) { sitTurn(act.handR!, qb); qa.slerp(qb, sitHoldR); }
+    if (sitHoldR > 0) { sitTurn(holdR!, qb); qa.slerp(qb, sitHoldR); }
     setHand(j.handR, qa.clone());
     // (resting, his fingers lie nearly flat on the page: curled as a hand is at rest in the air, their tips dug in)
     // The ledger's wheel turns in his seated left hand. The other palm supports the lid.
@@ -1119,13 +1219,13 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   dressBells(j, add, M, { L: downFrom(j.shoulderL), R: downFrom(j.shoulderR) }, { L: downFrom(j.elbowL), R: downFrom(j.elbowR) });
   // (the sleeves as they lie on the table, shown while he's sat; his undershirt's sleeves, free of the pose, always)
   const satSleeves = parts.slice(dressed).filter((m) => m.name !== 'scholar undersleeve');
-  seatedSet.push(...satSleeves);
   // (and as they hang from his arms at his sides, shown while he's up: named apart, as `lab scholar` reads his sat
   // sleeves against his table)
   act.sit = 0;
   standing(0, null, false, 0);
   dressed = parts.length;
   dressBells(j, add, M, { L: downFrom(j.shoulderL), R: downFrom(j.shoulderR) }, { L: downFrom(j.elbowL), R: downFrom(j.elbowR) }, false);
+  const upSleeves: Mesh[] = [];
   for (const m of parts.slice(dressed)) {
     if (m.name === 'scholar undersleeve') {
       m.removeFromParent();
@@ -1134,10 +1234,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       continue;
     }
     m.name += ' standing';
-    standingSet.push(m);
+    upSleeves.push(m);
   }
   // (each sat sleeve's piece morphed into its hanging one: made by the same rings, in the same order)
-  const upSleeves = standingSet.slice(-satSleeves.length);
   morphed.push(...satSleeves.map((m, i) => morphInto(m, upSleeves[i])));
   act.sit = 1;
   gait.place();
@@ -1315,11 +1414,16 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
     [0.185, 0.238, 0.122, 0.006], [0.219, 0.232, 0.11, 0.003], [0.249, 0.172, 0.094, 0], [0.265, 0.105, 0.08, 0],
     [0.276, 0.078, 0.074, 0], [0.29, 0.066, 0.066, 0], [0.31, 0.062, 0.062, 0],
   ];
-  add(strip(chestRows.map(([y, w, d, f]) => ring(y, w, d, f, 1.3)), 0, 1, 7), M.habit, j.chest, 'chest');
+  const chest = chestRows.map(([y, w, d, f]) => ring(y, w, d, f, 1.3));
+  // (its foot in under the waist's top behind: as wide, it stood out over it as a ledge as his back bent)
+  for (const p of chest[0]) if (p.z < 0) p.z *= 0.84;
+  add(strip(chest, 0, 1, 7), M.habit, j.chest, 'chest');
   yield;
-  // --- the waist: from the seat up into the chest's ---
+  // --- the waist: from under the coat's top (`coatRows`, sewn on it) up into the chest's; no lower, or its foot came
+  // out through the coat's seat as he bent over ---
   const waistRows: [number, number, number, number][] = [
-    [-0.12, 0.187, 0.137, 0.01], [-0.06, 0.198, 0.15, 0.012], [0.02, 0.187, 0.14, 0.016], [0.1, 0.172, 0.13, 0.019], [0.2, 0.17, 0.128, 0.02],
+    [-0.055, 0.158, 0.11, 0.01], [-0.025, 0.179, 0.13, 0.012], [0.02, 0.187, 0.14, 0.016],
+    [0.1, 0.172, 0.13, 0.019], [0.2, 0.17, 0.128, 0.02],
   ];
   add(strip(waistRows.map(([y, w, d, f]) => ring(y, w, d, f, 2.1)), 0, 1, 7), M.habit, j.spine, 'waist');
   yield;
@@ -1432,8 +1536,13 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
   yield;
   // An old watch on a fine chain, from the last button to the welt pocket.
   {
-    const path = new CatmullRom3([V(-0.064, 0.147, 0.13), V(-0.083, 0.063, 0.157),
-      V(-0.13, 0.047, 0.147), V(-0.164, 0.072, 0.109)]);
+    // (each pocket's edging lies on his waist, `a` round from its front: set by eye, it stood 5 cm off his side)
+    const onWaist = (a: number, y: number, off: number): Vec3 => {
+      const [x, z] = oval(a, 0.178, 0.135);
+      return V(x + off * Math.sin(a), y, z + off * Math.cos(a));
+    };
+    const path = new CatmullRom3([V(-0.064, 0.147, 0.13), V(-0.083, 0.063, 0.15),
+      onWaist(-0.72, 0.045, 0.012), onWaist(-0.95, 0.07, 0.008)]);
     const links: Geometry[] = [];
     for (let i = 0; i <= 40; i++) {
       const p = path.getPointAt(i / 40);
@@ -1441,7 +1550,9 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
     }
     const seams = [cord([V(0, 0.17, 0.134), V(0, 0.065, 0.142), V(0, -0.012, 0.151)], 0.003, false, 14)];
     for (const side of [-1, 1]) {
-      seams.push(cord([V(side * 0.09, 0.048, 0.141), V(side * 0.14, 0.067, 0.121), V(side * 0.173, 0.09, 0.078)], 0.008, false, 20));
+      const along = [[0.5, 0.048], [0.68, 0.057], [0.9, 0.067], [1.15, 0.082]];
+      const welt = along.map(([a, y]) => onWaist(side * a, y, 0.003));
+      seams.push(cord(welt, 0.007, false, 20));
     }
     add(mergeAll(seams), M.trim, j.spine, 'pocket welts');
     add(mergeAll(links), M.brass, j.spine, 'watch chain', false);
@@ -1570,80 +1681,6 @@ function shoeGeometry(): Geometry {
   return rowsSurface(rows, 4);
 }
 
-/** how far down he is when his coat makes no more room for his stride (0 on his feet to 1 sat): bowed over his knees as he
- *  rose, his toes stood before the coat's own middle, and a corner of its hem was kicked 13 cm out in two frames as his
- *  foot stepped in; `coatOverLegs` keeps his legs in it there */
-const STRIDES_COAT = tunable('scholarStridesCoat', { until: 0.2 });
-
-/** The coat and hem pushed out by his legs as he walks (each mesh's points out from the coat's
- *  middle as far as a leg comes, near it): hung stiff from his hips, his knees and feet came through it, from play.
- *  Returns what does it, a frame, `share` of the way (0 to 1). */
-function followLegs(j: Joints, meshes: Mesh[]): (share: number) => void {
-  // (each mesh's points as they hang: each's way out from the robe's middle, its distance and its height, made once; and
-  // whether any was pushed out last frame. What's drawn is lit by `coatOverLegs`, after its own push)
-  const sets = meshes.map((m) => {
-    m.frustumCulled = false;
-    const p = m.geometry.attributes.position as Attribute, base = Float32Array.from(p.array as ArrayLike<number>);
-    const count = base.length / 3, ux = new Float32Array(count), uz = new Float32Array(count), r = new Float32Array(count);
-    for (let v = 0; v < count; v++) {
-      const x = base[v * 3], z = base[v * 3 + 2] - 0.01, d = Math.hypot(x, z);
-      r[v] = d; ux[v] = d < 1e-4 ? 0 : x / d; uz[v] = d < 1e-4 ? 0 : z / d;
-    }
-    return { p, base, ux, uz, r, pushed: true };
-  });
-  const CLEAR = 0.065, WIDE = 0.2, FULL = 0.09, TALL = 0.22;
-  const legs = [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const;
-  const toe = new Vec3(0, -0.06, 0.17), a = new Vec3(), b = new Vec3();
-  /** the shoe's outline (its ankle's frame): its toe, the balls of its sides, its heel, its instep and its top round
-   *  the ankle */
-  const SHOE = [V(0, -0.055, 0.172), V(0.046, -0.06, 0.09), V(-0.046, -0.06, 0.09), V(0, -0.06, -0.035), V(0, -0.03, 0.08),
-    V(0, -0.012, 0.05), V(0, -0.02, -0.04), V(0.04, -0.03, 0.02), V(-0.04, -0.03, 0.02)];
-  const pts: Vec3[] = Array.from({ length: 24 + SHOE.length * 2 }, () => new Vec3());
-  return (share) => {
-    j.root.updateMatrixWorld(true);
-    // (each leg as points down it, in the hips' frame: hip to knee, knee to ankle, ankle to toe)
-    let n = 0;
-    for (const [thigh, knee, ankle] of legs) {
-      const chain = [thigh.getWorldPosition(new Vec3()), knee.getWorldPosition(new Vec3()),
-        ankle.getWorldPosition(new Vec3()), ankle.localToWorld(toe.clone())].map((v) => j.hips.worldToLocal(v));
-      for (let c = 0; c < 3; c++) for (let t = 0; t < 4; t++) {
-        a.copy(chain[c]); b.copy(chain[c + 1]);
-        pts[n++].copy(a).lerp(b, (t + (c === 2 ? 1 : 0.5)) / 4);
-      }
-      for (const p of SHOE) pts[n++].copy(j.hips.worldToLocal(ankle.localToWorld(p.clone())));
-    }
-    for (const set of sets) {
-      const { p, base } = set;
-      const arr = p.array as Float32Array;
-      let pushed = false;
-      for (let i = 0, v = 0; i < arr.length; i += 3, v++) {
-        const y = base[i + 1], r = set.r[v], ux = set.ux[v], uz = set.uz[v];
-        if (r < 1e-4) { arr[i] = base[i]; arr[i + 1] = y; arr[i + 2] = base[i + 2]; continue; }
-        let want = r;
-        for (let q = 0; q < n; q++) {
-          const pt = pts[q], dy = Math.abs(pt.y - y);
-          if (dy > TALL) continue;
-          const d = pt.x * ux + (pt.z - 0.01) * uz;
-          if (d <= 0) continue;
-          const e = Math.hypot(pt.x - d * ux, pt.z - 0.01 - d * uz);
-          if (e > WIDE) continue;
-          // (all the way out within a shoe's height of it, then less: pushed out a share of the way near it, a lifted
-          // toe came out through the cloth, 6.6 cm, from play: "they go through his clothing when walking")
-          const w = (1 - smooth(clamp((dy - FULL) / (TALL - FULL), 0, 1))) * (1 - smooth(e / WIDE)), need = d + CLEAR;
-          if (need > r) want = Math.max(want, r + (need - r) * w);
-        }
-        want = r + (want - r) * share;
-        if (want > r) pushed = true;
-        arr[i] = ux * want; arr[i + 1] = y; arr[i + 2] = uz * want + 0.01;
-      }
-      // (hanging as it hangs, this frame and the last: nothing to send or light again)
-      if (!pushed && !set.pushed) continue;
-      set.pushed = pushed;
-      p.needsUpdate = true;
-    }
-  };
-}
-
 /** a line through points, its places as far along as the points are and not by its length: the coat's sat hem and its
  *  hanging one differ in length, and the hem's cord, spaced by it, hung off the cloth as a loop halfway between them */
 class ByPoints extends CatmullRom3 {
@@ -1663,54 +1700,88 @@ function coatTrimLies(): TrimLies {
   return { on: Float32Array.from(on), round: COAT_TRIM.sides + 1 };
 }
 
-/** The long coat falls straight from the waist, with its opening over
- * the shins. Use the same panels over his knees and on his feet so each
- * seam stays with the cloth through the transition. */
-function coatTails(j: Joints, add: Add, M: BodyMats, sitting: boolean): Mesh[] {
+/** how far down the coat (a share) its rings are bent from his waist over his lap and round his seat, as it's cut
+ *  sat */
+const COAT_HINGE = 0.35;
+/** The long coat's points as it hangs from his waist, or lies over his lap: its opening over the shins, its folds and
+ *  its hem's cut in it unless it's `plain`. The same panels both ways, so each seam stays with the cloth. */
+function coatRows(sitting: boolean, plain: boolean): Vec3[][] {
   const rows: Vec3[][] = [], K = COAT_RINGS, N = COAT_AROUND;
   const lap = new CatmullRom3([V(0, 0.02, -0.08), V(0, 0.04, 0.12), V(0, 0.03, 0.36),
     V(0, -0.02, 0.5), V(0, -0.14, 0.55), V(0, -0.32, 0.565)]);
   const across = V(1, 0, 0), normal = new Vec3(), centre = new Vec3(), tangent = new Vec3();
+  const overLap = (t: number): void => {
+    lap.getPointAt(t, centre); lap.getTangentAt(t, tangent);
+    normal.crossVectors(tangent, across).normalize();
+  };
+  // (from his waist to his lap: over his belly's fold ahead, down round his seat and under him behind. A tube laid
+  // along his lap from behind him, its open end stood out under his jacket as a pouch)
+  overLap(COAT_HINGE);
+  const ahead = new CatmullRom3([V(0, 0.053, 0.139), V(0, 0.092, 0.163), V(0, 0.112, 0.195),
+    centre.clone().addScaledVector(normal, 0.084)]);
+  const behind = new CatmullRom3([V(0, 0.053, -0.133), V(0, -0.008, -0.165), V(0, -0.064, -0.122), V(0, -0.075, -0.02),
+    centre.clone().addScaledVector(normal, -0.113).setY(-0.075)]);
+  const front = new Vec3(), back = new Vec3();
   for (let k = 0; k <= K; k++) {
     const t = k / K, row: Vec3[] = [];
+    const hinge = clamp(t / COAT_HINGE, 0, 1);
     if (sitting) {
-      lap.getPointAt(t, centre); lap.getTangentAt(t, tangent);
-      normal.crossVectors(tangent, across).normalize();
+      overLap(t);
+      ahead.getPointAt(hinge, front);
+      behind.getPointAt(hinge, back);
     }
     for (let i = 0; i <= N; i++) {
       const a = Math.PI * (0.5 - 2 * i / N), c = Math.cos(a), s = Math.sin(a);
-      const fold = (0.005 + 0.015 * t) * (0.66 * Math.sin(11 * a + t) + 0.34 * Math.sin(6 * a - t));
-      const cut = 0.105 * t ** 6 * Math.max(0, c) ** 52;
+      const wave = 0.66 * Math.sin(11 * a + t) + 0.34 * Math.sin(6 * a - t);
+      const fold = plain ? 0 : (0.005 + 0.015 * t) * smooth(clamp(t * 12, 0, 1)) * wave;
+      const cut = plain ? 0 : 0.105 * t ** 6 * Math.max(0, c) ** 52;
       if (sitting) {
         const hang = smooth(clamp((t - 0.5) / 0.5, 0, 1));
         const sag = 0.029 * Math.exp(-((s / 0.2) ** 2)) * Math.max(0, c) * (1 - hang);
         const p = centre.clone().addScaledVector(across, (0.223 + 0.035 * hang + fold) * s)
           .addScaledVector(normal, (0.113 + 0.055 * hang + fold) * c - sag);
         if (t < 0.46) p.y = Math.max(p.y, -0.075);
+        if (hinge < 1) {
+          const [x, z] = oval(a, 1, 1), round = smooth(hinge), way = lerp(z, c, round);
+          const bent = back.clone().lerp(front, (1 + way) / 2);
+          bent.x = lerp(0.184, 0.223, round) * lerp(x, s, round) + fold * s;
+          p.lerp(bent, 1 - smooth(clamp(hinge * 2 - 1, 0, 1)));
+        }
         p.y += cut;
         row.push(p);
       } else {
         const flare = smooth(t);
-        const tuck = 0.026 * (1 - smooth(clamp(t * 9, 0, 1)));
+        const tuck = 0.02 * (1 - smooth(clamp(t * 20, 0, 1)));
         const [x, z] = oval(a, 0.204 + 0.055 * flare + fold - tuck, 0.159 + 0.04 * flare + fold - tuck);
         row.push(V(x, 0.053 - 0.761 * t + cut, z + 0.004));
       }
     }
     rows.push(row);
   }
-  const skirt = add(strip(rows, 1, 0, 11), M.coat, j.hips, sitting ? 'skirt' : 'robe');
+  return rows;
+}
+
+/** His long coat from the waist down and the cords it's trimmed with, made as they lie sat; what moves them as
+ *  cloth. */
+function coatTails(j: Joints, add: Add, M: BodyMats): ReturnType<typeof coatCloth> {
+  const K = COAT_RINGS, N = COAT_AROUND, rows = coatRows(true, false);
+  const flat = (points: Vec3[][]): Float32Array => Float32Array.from(points.flat().flatMap((p) => [p.x, p.y, p.z]));
+  const shape = (sitting: boolean): CoatShape =>
+    ({ cut: flat(coatRows(sitting, false)), plain: flat(coatRows(sitting, true)) });
+  const skirt = add(strip(rows, 1, 0, 11), M.coat, j.hips, 'skirt');
   const edges = [shapes.tube(new ByPoints(rows[K].slice(0, N), true), N * COAT_TRIM.hem, 0.004, COAT_TRIM.sides, true),
     shapes.tube(new ByPoints(rows.map(row => row[COAT_TRIM.seam])), K * COAT_TRIM.down, 0.004, COAT_TRIM.sides)];
-  const hem = add(mergeAll(edges), M.trim, j.hips, sitting ? 'trim hem' : 'robe hem', false);
-  if (!sitting) skirt.visible = hem.visible = false;
-  return [skirt, hem];
+  const hem = add(mergeAll(edges), M.trim, j.hips, 'trim hem', false);
+  // (its bounds are those it was made with: hanging, it was culled where it showed)
+  skirt.frustumCulled = hem.frustumCulled = false;
+  return coatCloth(j, skirt, hem, coatTrimLies(), shape(true), shape(false), K + 1, N + 1);
 }
 
 /** `seated` drawn blended into `standing`'s shape (made with the same points in the same order), `standing` never
- *  drawn: its points and normals are the blend's other end, as his legs push them a frame (`followLegs`). Returns
- *  what blends it, `up` of the way (0 as it sits, 1 as it hangs), its points and normals set again only where `up` or
- *  the standing shape changed. Blended on the CPU, as the renderer's morphs aren't: they're packed once, as first
- *  drawn, and his legs' push never reached them (and a mesh drawn before its morph kept being drawn without it). */
+ *  drawn: its points and normals are the blend's other end. Returns what blends it, `up` of the way (0 as it sits, 1 as
+ *  it hangs), its points and normals set again only where `up` or the standing shape changed. Blended on the CPU, as
+ *  the renderer's morphs aren't: they're packed once, as first drawn, and a mesh drawn before its morph kept being drawn
+ *  without it. */
 function morphInto(seated: Mesh, standing: Mesh): (up: number) => void {
   const from = seated.geometry, to = standing.geometry;
   if (from.attributes.position.count !== to.attributes.position.count || from.index?.count !== to.index?.count) {

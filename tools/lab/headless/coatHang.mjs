@@ -1,6 +1,6 @@
-// How Brother Hollis's coat hangs as he sits and rises (`lab scholarday`): how fast its hem goes, and how far the cord
-// round the hem lies off it. Both were seen in pictures alone: a skirt snapping narrower between two frames, a corner
-// of it kicked out as his foot stepped in, a cord hung as a loop beside the cut in its front.
+// How Brother Hollis's coat hangs as he walks, sits and rises (`lab scholarday`): how fast its hem goes, and how far
+// the cord round the hem lies off it. Both were seen in pictures alone: a skirt snapping narrower between two frames, a
+// corner of it kicked out as his foot stepped in, a cord hung as a loop beside the cut in its front.
 
 /** the coat's cloth: its last ring, the hem, and the points round each ring (`coatTails` in scholar.ts) */
 const HEM = 30;
@@ -23,19 +23,14 @@ export class CoatHang {
     this.was = null;
   }
 
-  /** The frame just stepped, `dt` long (s): the hem's speed past him (m/s) and how far its cord lies off it (m). Sat
-   *  still or on his feet, his coat is cut as it hangs: nothing is read. */
+  /** The frame just stepped, `dt` long (s): the hem's speed past him (m/s) and how far its cord lies off it (m). */
   read(dt) {
-    const { sit } = this.scholar.act;
-    if (sit <= 0 || sit >= 1) {
-      this.start();
-      return { speed: 0, off: 0 };
-    }
     this.scholar.root.updateMatrixWorld(true);
     const hem = Array.from({ length: AROUND }, (_, i) => this.hemAt(i));
     const speeds = this.was ? hem.map((point, i) => point.distanceTo(this.was[i]) / dt) : [0];
     this.was = hem;
-    return { speed: Math.max(...speeds), off: this.cordOff() };
+    const speed = Math.max(...speeds);
+    return { speed, off: this.cordOff(), at: sideOf(speeds.indexOf(speed)) };
   }
 
   /** The point `i` of the hem in his root's frame. */
@@ -62,6 +57,12 @@ export class CoatHang {
     }
     return farthest;
   }
+}
+
+/** Which side of him the point `i` of the hem is on (its first is on his left, going round by his front). */
+function sideOf(i) {
+  const sides = ['left', 'front left', 'front', 'front right', 'right', 'back right', 'back', 'back left'];
+  return sides[Math.round((i / (AROUND - 1)) * sides.length) % sides.length];
 }
 
 /** How far `point` is from the line between `from` and `to`. */
