@@ -19,7 +19,7 @@ const SIZE = { width: 1280, height: 720, quality: 0.9 };
 /** how long each scene is (frames of the game's sixty a second) */
 const LONG = { climb: 420, animal: 270, garden: 330, scuffle: 700 };
 /** how far off each kind is filmed from (m) */
-const OFF: Record<AnimalKind, number> = { cat: 1.25, dog: 2.6, goat: 2.5, hen: 1.5, rooster: 1.9 };
+const OFF: Record<AnimalKind, number> = { cat: 1.25, dog: 2.6, goat: 2.5, hen: 1.5, rabbit: 1.2, rooster: 1.9 };
 
 const KINDS = ['cat', 'dog', 'goat', 'hen', 'rooster'] as const;
 
@@ -133,6 +133,10 @@ const SHOWN: Record<AnimalKind, { coat: number; speed: number; size: number; doe
   hen: {
     coat: 0, speed: 0.36, size: 1.02,
     does: [[3.2, { walk: 1 }], [1.4, { walk: 1 }, -1], [1, {}], [3.4, { feed: 1 }], [2, { walk: 1 }], [0.8, {}]],
+  },
+  rabbit: {
+    coat: 0, speed: 0.8, size: 0.8,
+    does: [[2.4, { walk: 1 }], [2.4, { feed: 1 }], [1.4, { sit: 1 }], [2.2, { sit: 1, wash: 1 }], [1.6, { walk: 1 }, 0.8]],
   },
   rooster: {
     coat: 0, speed: 0.42, size: 1.35,
