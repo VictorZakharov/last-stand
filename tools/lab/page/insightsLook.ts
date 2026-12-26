@@ -354,7 +354,9 @@ function judgeLook(frames: Frame[], lines: string[], problems: string[]): void {
     side = Math.max(side, Math.abs(free.yaw));
     const pushed = way === 'right' || way === 'left' ? 'yaw' : way === 'up' || way === 'down' ? 'pitch' : null;
     const was = frames[f - 1];
-    if (pushed && was.way === way) {
+    // (his eyes let go as he's done with the book: the look is over, whichever way it was being pushed)
+    const letGo = free.yaw === 0 && free.pitch === 0;
+    if (pushed && was.way === way && !letGo) {
       const want = way === 'right' || way === 'down' ? 1 : -1;
       const moved = free[pushed] - was.free[pushed];
       const sign = pushed === 'yaw' ? -want : want;
