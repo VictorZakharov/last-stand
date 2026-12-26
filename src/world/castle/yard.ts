@@ -40,6 +40,16 @@ function watchFire(yard: Yard): void {
     pole(node, new Vec3(Math.cos(angle) * 0.9, 0.15, Math.sin(angle) * 0.9),
       new Vec3(Math.cos(angle) * 0.84, 1.3, Math.sin(angle) * 0.84), 0.035, mats.iron);
   }
+  // The watch fire has been kept since the nine left. One riveted sun for each of them.
+  for (let i = 0; i < 9; i++) {
+    const a = TAU * i / 9;
+    const disc = add(node, shapes.cylinder(0.069, 0.069, 0.02, 8).rotateX(Math.PI / 2), mats.gold,
+      Math.sin(a) * 0.891, 1.04, Math.cos(a) * 0.891);
+    disc.rotation.y = a;
+    add(node, shapes.sphere(0.028, 7, 5), mats.iron, Math.sin(a) * 0.906, 1.04, Math.cos(a) * 0.906);
+  }
+  for (const y of [0.28, 0.585]) add(node, shapes.torus(0.83 - 0.32 * y, 0.032, 6, 8).rotateX(Math.PI / 2), mats.iron, 0, y, 0);
+  add(node, shapes.torus(0.913, 0.023, 6, 32).rotateX(Math.PI / 2), mats.gold, 0, 1.11, 0);
   standing(node, group, yard.obstacles, { h: 1.3, one: true });
   buildFire(group, {
     at: new Vec3(x, 0.98, z), radius: 0.62, height: 1.7, dish: 0.1, light: light(yard, FIRE_LIGHT, x, 2.5, z + 0.3, true),
@@ -73,6 +83,14 @@ function well(yard: Yard): void {
   pole(node, new Vec3(0, 1.5, 1.02), new Vec3(0, 1.5, 1.2), 0.025, mats.iron);
   pole(node, new Vec3(0, 1.5, 1.2), new Vec3(0.26, 1.34, 1.2), 0.025, mats.iron);
   pole(node, new Vec3(0.09, 0.95, 0), new Vec3(0.09, 1.5, 0), 0.014, mats.sack);
+  for (let k = -8; k < 9; k++) add(node, shapes.torus(0.1, 0.012, 5, 14), mats.sack, 0, 1.5, k * 0.024);
+  for (const sign of [-1, 1]) {
+    for (const y of [0.22, 1.42, 1.965]) block(node, 0.16, 0.064, 0.16, 0, y, sign * 1.02, mats.iron);
+    for (const x of [-1, 1]) {
+      pole(node, new Vec3(0, 1.73, sign * 1.02), new Vec3(x * 0.49, 2.18, sign * 1.02), 0.043, mats.timber);
+    }
+  }
+  pole(node, new Vec3(0.26, 1.34, 1.2), new Vec3(0.26, 1.34, 1.41), 0.036, mats.planks);
   bucket(node, mats, 0.09, 0.62, 0);
   for (const s of [-1, 1]) {
     const leaf = add(node, boxWithUV(0.95, 0.06, 2.5 + s * 0.02, 0.7), mats.slate, s * 0.36, 2.28, 0);
@@ -87,6 +105,10 @@ function leanTo(node: Node, mats: CastleMats, wide: number, deep: number, roof: 
   const { high, rise } = EAVES;
   for (let k = 0; k < posts; k++) {
     const x = (k / (posts - 1) - 0.5) * (wide - 0.3);
+    for (const y of [0.15, 1.83, 2.27]) {
+      block(node, 0.218, 0.072, 0.22, x, y, deep - 0.15, mats.iron);
+      add(node, shapes.sphere(0.018, 6, 4), mats.gold, x, y + 0.036, deep - 0.037);
+    }
     block(node, 0.2, high, 0.2, x, 0, deep - 0.15, mats.timber);
     pole(node, new Vec3(x, high - 0.55, deep - 0.15), new Vec3(x, high + 0.12, deep - 0.75), 0.055, mats.timber);
     pole(node, new Vec3(x, high + 0.02, deep + 0.35), new Vec3(x, high + rise - 0.1, 0.05), 0.07, mats.timber);
@@ -96,6 +118,22 @@ function leanTo(node: Node, mats: CastleMats, wide: number, deep: number, roof: 
   const long = Math.hypot(rise, deep) + 0.6;
   const sheet = add(node, boxWithUV(wide + 0.5, 0.13, long, 0.6), roof, 0, high + rise / 2 + 0.13, deep / 2 + 0.2);
   sheet.rotation.x = slope;
+  const lip = deep / 2 + 0.2 + Math.cos(slope) * long / 2;
+  const edge = high + rise / 2 + 0.13 - Math.sin(slope) * long / 2;
+  block(node, wide + 0.545, 0.144, 0.088, 0, edge - 0.094, lip, mats.timber);
+  const count = Math.round(wide / 0.38);
+  for (let k = 0; k < count; k++) {
+    const x = (k - (count - 1) / 2) * wide / count;
+    block(node, 0.094, 0.12, 0.12, x, edge - 0.18, lip - 0.059, mats.planks);
+    if (roof === mats.thatch) {
+      for (let i = -1; i <= 1; i++) {
+        const straw = add(node, shapes.cylinder(0.048, 0.079, 0.27 + 0.076 * Math.sin(k * 7 + i), 6), mats.thatch,
+          x + 0.124 * i, edge - 0.037, lip + 0.032);
+        straw.rotation.set(2.02 + 0.096 * Math.sin(k * 4 + i), i * 0.11, 0.01 * k);
+        straw.scale.z = 0.52;
+      }
+    }
+  }
 }
 
 /** Maud's smithy: the forge and its hood, bellows, the quenching trough, her bench and tools; the anvil out in front. */
@@ -130,6 +168,13 @@ function smithy(yard: Yard): void {
   const [ax, az] = PLACES.anvil;
   const anvil = at(yard, 'anvil', ax, az);
   drum(anvil, 0.3, 0.33, 0.52, 0, 0, 0, mats.timber, 14);
+  for (const y of [0.082, 0.42]) {
+    add(anvil, shapes.torus(0.332 - 0.058 * y, 0.019, 5, 14).rotateX(Math.PI / 2), mats.iron, 0, y, 0);
+    for (let k = 0; k < 6; k++) {
+      const a = k * TAU / 6, r = 0.34 - 0.058 * y;
+      add(anvil, shapes.sphere(0.021, 6, 5), mats.steel, r * Math.sin(a), y, r * Math.cos(a));
+    }
+  }
   block(anvil, 0.24, 0.08, 0.36, 0, 0.52, 0, mats.steel);
   block(anvil, 0.13, 0.12, 0.2, 0, 0.6, 0, mats.steel);
   block(anvil, 0.19, 0.12, 0.5, 0, 0.72, 0, mats.steel);
@@ -138,7 +183,12 @@ function smithy(yard: Yard): void {
   shoe.castShadow = false;
   standing(anvil, group, yard.obstacles, { h: 0.84, one: true });
   const trough = at(yard, 'quenching trough', ax - 1.2, az + 2.0, 0.15);
-  block(trough, 1.2, 0.5, 0.5, 0, 0, 0, mats.planks);
+  block(trough, 1.2, 0.49, 0.5, 0, 0, 0, mats.planks);
+  for (const sign of [-1, 1]) {
+    block(trough, 1.2, 0.073, 0.068, 0, 0.487, sign * 0.216, mats.timber);
+    block(trough, 0.068, 0.077, 0.367, sign * 0.566, 0.485, 0, mats.timber);
+    for (const face of [-1, 1]) block(trough, 0.056, 0.54, 0.022, face * 0.416, 0.018, sign * 0.251, mats.iron);
+  }
   add(trough, shapes.plane(1.08, 0.38).rotateX(-Math.PI / 2), mats.water, 0, 0.51, 0);
   standing(trough, group, yard.obstacles);
   // --- the bench along the wall, and what hangs over it ---
@@ -301,10 +351,21 @@ function kitchen(yard: Yard): void {
     const angle = (TAU * k) / 3 + 0.6;
     pole(pot, new Vec3(Math.cos(angle) * 0.62, 0, Math.sin(angle) * 0.62), new Vec3(0, 1.75, 0), 0.028, mats.iron, 6);
   }
-  pole(pot, new Vec3(0, 0.95, 0), new Vec3(0, 1.72, 0), 0.012, mats.iron, 5);
   add(pot, shapes.lathe([new Vec2(0, 0.36), new Vec2(0.24, 0.38), new Vec2(0.38, 0.55), new Vec2(0.34, 0.8),
     new Vec2(0.38, 0.86), new Vec2(0.32, 0.84), new Vec2(0.3, 0.74)], 22), mats.iron);
   add(pot, shapes.circle(0.32, 20).rotateX(-Math.PI / 2), mats.leather, 0, 0.77, 0);
+  // Pivot the bail on both ears so it actually meets the chain.
+  add(pot, shapes.torus(0.365, 0.016, 5, 20, Math.PI), mats.iron, 0, 0.795, 0);
+  for (let i = 0; i < 7; i++) {
+    const link = add(pot, shapes.torus(0.032, 0.008, 5, 10), mats.iron, 0, 1.167 + i * 0.087, 0);
+    link.scale.y = 1.56;
+    link.rotation.y = i % 2 ? 0 : Math.PI / 2;
+  }
+  for (let i = 0; i < 13; i++) {
+    const angle = i * 2.4;
+    const r = 0.072 + (i % 4) * 0.055;
+    add(pot, shapes.sphere(0.03, 6, 4), i % 2 ? mats.leaf : mats.bread, r * Math.sin(angle), 0.769, r * Math.cos(angle)).scale.y = 0.4;
+  }
   standing(pot, group, yard.obstacles, { h: 0.95, one: true });
   buildFire(group, {
     at: new Vec3(x, 0.05, z), radius: 0.3, height: 0.4, dish: 0.02, clearance: 0.36,
@@ -368,6 +429,21 @@ function mews(yard: Yard): void {
   for (const y of [1.05, 1.6]) pole(frame, new Vec3(-1.65, y, -0.25), new Vec3(1.65, y, -0.25), 0.045, mats.timber);
   const box = at(yard, 'mews box', x + 3.7, z - 2.55);
   block(box, 0.7, 0.4, 0.5, 0, 0, 0, mats.boards);
+  for (const s of [-1, 1]) {
+    block(box, 0.06, 0.406, 0.526, s * 0.235, 0, 0, mats.iron);
+    block(frame, 0.15, 0.12, 1.45, s * 1.42, 2.295, 0, mats.timber);
+    for (const y of [1.05, 1.6]) {
+      pole(frame, new Vec3(s * 1.42, y, -0.84), new Vec3(s * 1.42, y, -0.19), 0.034, mats.iron);
+    }
+  }
+  for (let k = -2; k <= 2; k++) {
+    const px = k * 0.59;
+    block(frame, 0.53, 0.43, 0.32, px, 1.73, -0.62, mats.timber);
+    block(frame, 0.59, 0.05, 0.42, px, 2.155, -0.617, mats.planks);
+    add(frame, shapes.circle(0.118, 12), mats.dark, px, 1.95, -0.454);
+    block(frame, 0.41, 0.048, 0.26, px, 1.746, -0.359, mats.straw);
+    for (let n = 0; n < 5; n++) add(frame, shapes.torus(0.052, 0.011, 5, 10), mats.sack, px + 0.024 * n, 1.05, -0.25);
+  }
   standing(box, group, yard.obstacles);
   standing(frame, group, yard.obstacles);
   const perch = at(yard, 'falcon block', x, z);
@@ -390,7 +466,7 @@ function castellansTable(yard: Yard): void {
     block(table, 0.3, 0.08, 0.95, s * 0.95, 0, 0, mats.timber);
   }
   block(table, 1.9, 0.1, 0.08, 0, 0.3, 0, mats.timber);
-  const map = add(table, shapes.box(0.95, 0.006, 0.7), mats.canvas, -0.55, 0.905, 0);
+  const map = add(table, shapes.box(0.95, 0.006, 0.7), mats.chart, -0.55, 0.905, 0);
   map.rotation.y = 0.08;
   for (const [mx, mz] of [[-0.95, -0.28], [-0.12, -0.3], [-0.98, 0.3], [-0.16, 0.32]]) {
     add(table, shapes.sphere(0.04, 8, 6), mats.stone, mx, 0.93, mz);
@@ -404,14 +480,8 @@ function castellansTable(yard: Yard): void {
   }
   // (the ledger, open)
   for (const s of [-1, 1]) {
-    const page = add(table, shapes.box(0.25, 0.03, 0.36), mats.canvas, 0.38 + s * 0.128, 0.925, 0.2);
+    const page = add(table, shapes.box(0.25, 0.03, 0.36), mats.ledger, 0.38 + s * 0.128, 0.925, 0.2);
     page.rotation.z = s * -0.08;
-    for (let row = 0; row < 8; row++) {
-      const line = add(table, shapes.box(0.145 + (row % 3) * 0.018, 0.002, 0.005),
-        row ? mats.timber : mats.red, 0.38 + s * 0.128, 0.942, 0.076 + row * 0.034);
-      line.rotation.z = page.rotation.z;
-      line.castShadow = false;
-    }
   }
   block(table, 0.56, 0.02, 0.4, 0.38, 0.9, 0.2, mats.leather);
   drum(table, 0.035, 0.045, 0.07, 0.85, 0.9, 0.1, mats.iron, 10);
@@ -439,6 +509,13 @@ function castellansTable(yard: Yard): void {
   }
   cover.computeVertexNormals();
   add(awning, cover, mats.blue, 0, 0, -0.2);
+  for (let k = -6; k <= 6; k++) {
+    const x = k * 0.3;
+    block(awning, 0.3, 0.15, 0.024, x, 2.11, 1.075, mats.blue);
+    block(awning, 0.302, 0.016, 0.028, x, 2.118, 1.076, mats.straw);
+    add(awning, shapes.circle(0.15, 8, Math.PI, Math.PI), mats.blue, x, 2.112, 1.081);
+    add(awning, shapes.sphere(0.022, 7, 4), mats.gold, x, 1.965, 1.081);
+  }
   walkedPast(awning);
   const goods = at(yard, 'supplies', x - 5.0, z + 1.7, 0.2);
   crate(goods, mats, 0, 0, 0, 0.85);

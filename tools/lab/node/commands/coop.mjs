@@ -30,7 +30,7 @@ export default {
         'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike', 'throws', 'wave', 'ping',
         'down-touch',
         'chess', 'chess-drag',
-        'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'outline', 'seats',
+        'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'castle', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',
         'inspect',
@@ -54,6 +54,8 @@ export default {
         'versus', 'ai-heroes',
       ],
       help: 'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, '
+        + 'castle alone: take the party into Highwarden and back, checking the folk on arrival and partners in both rooms '
+        + '(--cold for a first visit; canary hides a partner); '
         + 'outline-battle alone (the partner through a swarm, with the outline on and off), '
         + 'down, down-host (the host down, the guest raising it), '
         + 'down-touch (the host raising the guest on a touch screen, a finger held on the drawn revive button; its '

@@ -1,13 +1,11 @@
 // The castle's folk going about their day, in the ward and in the keep alike (data/castle.ts, data/castleKeep.ts: who's
 // where and their rounds): each walks from stop to stop of their round and does there what they do, looks up as the hero
 // comes by, stops for him, and turns to him as they're talked to. Their heads are made in workers, begun as he nears the
-// place (ahead.ts); one whose head hasn't come soon after he goes in walks in as it does (`seating`).
+// place (ahead.ts). The opening bar stays up until the last body and interaction are in place.
 import { Color, Node, Vec3 } from '../../engine/api/index.ts';
 import {
   FOLK_NOW, FOLK_THERE, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
-import { perfClock } from '../../core/perfClock';
-import { builtInSlices } from '../../entities/models/steps';
 import { particles } from '../../fx/particles';
 import { G } from '../../state';
 import { onStorey, standsAloft } from '../ground';
@@ -15,7 +13,7 @@ import type { Obstacle } from '../../types';
 import { damp, rand } from '../../util';
 import { keepApart } from '../rooms';
 import { act, doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
-import { folkMade, folkSteps, readyFolk, type Body, type Doing } from './folk';
+import { folkSteps, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
 import { castleBodies, castleTalk } from './talking';
 
@@ -23,11 +21,6 @@ import { castleBodies, castleTalk } from './talking';
 export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[]; storey?: Node; dough?: Node; linen?: Node }
 /** building that gives the frame back between its steps, and what it waits for */
 export type Seating<T = void> = Generator<void | PromiseLike<unknown>, T, undefined>;
-
-/** how long the way in waits for their heads, all told (ms) */
-const HEADS_MOST = 1200;
-/** what's built of one who comes in later, a frame (ms) */
-const LATE_SLICE_MS = 4;
 
 /** how fast they walk (m/s), how quickly they set off and stop, and how quickly they turn (per s) */
 const PACE = { walk: 0.95, ease: 5, turn: 5 };
@@ -61,7 +54,9 @@ class Walker {
     const [first] = round;
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
-    this.done = start;
+    // Stagger the guards without skipping a short first stop (the page had already
+    // finished serving before the first frame).
+    this.done = start % first.secs;
     body.root.position.set(this.at.x, up, this.at.z);
     body.root.rotation.y = this.facing;
   }
@@ -126,7 +121,8 @@ class Walker {
     const settled = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.35;
     const deed = settled && !talked ? stop.deed : 'stand';
     if (impact && deed === 'hammer') this.sparks();
-    act(deed, this.done, doing, !!this.built.storey);
+    const clock = deed === 'guard' ? t + this.round[0].at[0] : this.done;
+    act(deed, clock, doing, !!this.built.storey);
     if (this.id === 'housekeeper' && this.built.linen) {
       const corner = this.built.linen;
       corner.rotation.z = damp(corner.rotation.z, deed === 'fold' ? linenTurn(this.done) : 0, 16, dt);
@@ -139,13 +135,13 @@ class Walker {
       dough.scale.set(1.15 * spread, height, 0.95 * spread);
       dough.position.y = 0.92 + height * 0.06;
     }
-    if (this.id === 'page') doing.left = PITCHER;
+    if (this.id === 'page' && deed !== 'lay') doing.left = PITCHER;
     if (this.id === 'gardener' && deed !== 'prune') {
       doing.left = SHEARS.left;
       doing.right = SHEARS.right;
     }
     if (this.id === 'guard') doing.right = SPEAR.wrist;
-    if (this.id === 'carrier' && !doing.left) {
+    if (this.id === 'carrier') {
       doing.left = YOKE.left;
       doing.right = YOKE.right;
     }
@@ -164,6 +160,11 @@ class Walker {
     if (talked || (near < HERO.looked && !busy && this.id !== 'guard')) return lookAt.set(heroAt.x, this.up + FACE, heroAt.z);
     if (stop?.deed === 'falcon' && watched) return lookAt.copy(watched);
     if (stop?.deed === 'groom') return lookAt.set(at.x + 0.58, 1.58, at.z - 0.02);
+    if (stop?.deed === 'guard' || stop?.deed === 'survey') {
+      const check = t * 0.84 + this.round[0].at[0];
+      const angle = facing + 0.78 * Math.tanh(Math.sin(check) * 2.2);
+      return lookAt.set(at.x + Math.sin(angle) * 6, this.up + 1.28 + 0.32 * Math.cos(check), at.z + Math.cos(angle) * 6);
+    }
     const about = busy || !stop ? 0 : 0.55 * Math.sin(t * 0.31 + this.up + at.x);
     const down = busy ? 0.75 : 1.55;
     const far = busy ? 0.75 : 6;
@@ -199,8 +200,6 @@ const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04
 const PITCHER = new Vec3(0.29, 1.07, 0.21);
 const YOKE = { left: new Vec3(0.42, 1.44, 0.06), right: new Vec3(-0.42, 1.44, 0.06) };
 
-const nextFrame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()); });
-
 /** Those of the castle's folk who are in one place. */
 export class Company {
   private readonly walkers: Walker[] = [];
@@ -234,35 +233,16 @@ export class Company {
     FOLK_THERE.add(id);
   }
 
-  /** `hands` and then `folk` built, a piece a step (the garrison first: most of it waits on no head). Those whose
-   *  heads don't come within `HEADS_MOST` are left to come in after him, unless a harness has every room `whole`. */
-  *seating(hands: readonly Hand[], folk: readonly CastleFolk[], whole: boolean): Seating {
-    const all: { id: CastleSpeaker | Livery; seat: () => Seating }[] = [
-      ...hands.map(({ livery, round, up = 0 }, k) => ({ id: livery, seat: () => this.one(livery, round, up, k * 1.7) })),
-      ...folk.map((one) => ({ id: one.id, seat: () => this.speaker(one) })),
-    ];
-    const late: typeof all = [];
-    const until = perfClock.now() + HEADS_MOST;
-    for (const one of all) {
-      const left = until - perfClock.now();
-      if (!folkMade(one.id) && (whole || left > 0)) {
-        const coming = readyFolk(one.id);
-        yield whole ? coming : Promise.race([coming, new Promise<void>((resolve) => { setTimeout(resolve, left); })]);
-      }
-      if (folkMade(one.id)) yield* one.seat();
-      else late.push(one);
+  /** Build the guards while the heads are being made in parallel. Each folkSteps yields its own
+   *  readiness promise to the room loader. Never detach a build from the room's opening sequence. */
+  *seating(hands: readonly Hand[], folk: readonly CastleFolk[]): Seating {
+    for (const [k, { livery, round, up = 0 }] of hands.entries()) {
+      yield* this.one(livery, round, up, k * 1.7);
       yield;
     }
-    if (late.length) {
-      this.comeIn(late).catch((error: unknown) => console.error("the castle's folk who come in later:", error));
-    }
-  }
-
-  /** each of `late` built as their head comes, a little a frame, the place shown meanwhile */
-  private async comeIn(late: readonly { id: CastleSpeaker | Livery; seat: () => Seating }[]): Promise<void> {
-    for (const { id, seat } of late) {
-      await readyFolk(id);
-      await builtInSlices(seat(), nextFrame, LATE_SLICE_MS);
+    for (const one of folk) {
+      yield* this.speaker(one);
+      yield;
     }
   }
 
