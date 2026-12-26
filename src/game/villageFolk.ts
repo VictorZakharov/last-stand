@@ -15,7 +15,7 @@ import { perfClock } from '../ui/perfHud';
 export const FOLK_SOON = { on: true, after: 1, ms: 4, most: 2 };
 
 const KEYS = ['village animals', 'village birds', ...WATCHMEN.map((_, k) => `watchman ${k}`), 'marketGardener', 'stockman'];
-let rest = 0;
+let debtMs = 0;
 
 /** the last frame's building of them (ms, by `perfClock`): a harness's */
 export const folkFrame = { ms: 0 };
@@ -28,11 +28,15 @@ export function folkInTime(): void {
   queueWatchmen();
   queueBirds();
   queueWorkers();
-  if (rest > 0) { rest--; return; }
+  if (debtMs >= FOLK_SOON.ms) { debtMs -= FOLK_SOON.ms; return; }
   const key = KEYS.find(queued);
-  if (!key) return;
+  if (!key) { debtMs = 0; return; }
   const at = perfClock.now();
-  buildOnly(key, { ms: FOLK_SOON.ms, most: 6 });
+  // Each watchman yields between individual meshes at three viewing distances.
+  // Work through those cheap pieces within the same time budget as the animals.
+  buildOnly(key, { ms: FOLK_SOON.ms, most: key.startsWith('watchman ') ? 48 : 6 });
   folkFrame.ms = perfClock.now() - at;
-  rest = Math.min(FOLK_SOON.most, Math.floor(folkFrame.ms / FOLK_SOON.ms));
+  // Repay only the overrun. Finishing a 4 ms slice at 4.1 ms used to
+  // forfeit the entire next frame, starving the last two towers.
+  debtMs = Math.min(FOLK_SOON.most * FOLK_SOON.ms, Math.max(0, debtMs + folkFrame.ms - FOLK_SOON.ms));
 }

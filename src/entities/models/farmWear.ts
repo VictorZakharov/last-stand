@@ -8,6 +8,8 @@ import { wristOf } from './build';
 import type { Hand } from './hands';
 import type { Head } from './head';
 import { cord, rowsSurface, sleeve } from './merchant';
+import { villageHair } from './villageHair';
+import { weaving } from './cottageCloth';
 import { gardenDress } from './gardenDress';
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
@@ -20,7 +22,8 @@ export function* workWear(j: Joints, head: Head, kit: Kit, her: boolean, hands: 
   const fabric = (color: number, weave = cloth, roughness = 0.91) =>
     kit.std({ color, roughness, ...pbrMaterialMaps(weave(), 1, 0.52) });
   const hide = fabric(0x502c1e, leather, 0.68), cognac = fabric(0xa86535, oiled, 0.67);
-  const shirt = fabric(her ? 0xffe7bf : 0x7799a5, wool);
+  const shirt = her ? fabric(0xffe7bf, wool) :
+    kit.std({ ...pbrMaterialMaps(wool(), 1, 0.45), map: weaving('hob'), roughness: 0.86 });
   const vest = her ? fabric(0x236654, felt) : cognac;
   const edge = her ? fabric(0x143d38, wool) : hide;
   const ribbon = fabric(0xa2341d, wool), flax = fabric(0xe8b566);
@@ -29,16 +32,8 @@ export function* workWear(j: Joints, head: Head, kit: Kit, her: boolean, hands: 
   const straw = fabric(0xefbc66);
   const crown = her ? straw : fabric(0x654435, felt);
   crown.side = DoubleSide;
-  if (her) {
-    const hair = fabric(0x692910, felt);
-    const tie = joint(head.group);
-    tie.position.copy(head.surface(Math.PI, 0.18, 17));
-    tie.position.y -= 0.049;
-    part(shapes.sphere(1, 20, 12).scale(0.068, 0.061, 0.063), hair, tie);
-    part(mergeGeometries(Array.from({ length: 8 }, (_, i) =>
-      shapes.torus(0.056, 0.008, 6, 16).rotateY(i * Math.PI / 8))), hair, tie);
-    part(shapes.torus(0.054, 0.009, 8, 24), ribbon, tie, 0, 0, -0.027);
-  }
+  villageHair(j, head, her ? 'linnet' : 'hob', her ? flax : ribbon, brass);
+  yield;
   const hat = joint(head.group);
   hat.name = her ? 'straw hat' : 'wool cap';
   hat.position.copy(head.surface(0, 0.6, 6));
@@ -94,7 +89,27 @@ export function* workWear(j: Joints, head: Head, kit: Kit, her: boolean, hands: 
   });
   const panels = cut.map(r => row(r, false));
   part(rowsSurface(cut.map(r => row(r, true)), 2.8), shirt, j.chest);
-  part(rowsSurface(panels, 2.2), vest, j.chest);
+  const fitted = rowsSurface(panels, 2.2);
+  if (her) {
+    const uv = fitted.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, i % 37 / 36, Math.floor(i / 37) / (panels.length - 1));
+    part(fitted, kit.std({ ...pbrMaterialMaps(wool(), [3, 1], 0.59), map: weaving('linnet') }), j.chest);
+  } else {
+    part(fitted, vest, j.chest);
+    // Two angled flaps stitched into the leather. Their lower corners curve around his ribs.
+    for (const side of sides) {
+      const panel = [0, 0.44, 1].map(t => Array.from({ length: 7 }, (_, i) => {
+        const u = (side < 0 ? 6 - i : i) / 6;
+        const x = 0.082 + 0.105 * u;
+        return V(x * side, 0.004 + 0.024 * u + 0.071 * t,
+          0.177 * Math.sqrt(1 - (x / 0.245) ** 2) + 0.006 * t);
+      }));
+      part(rowsSurface(panel, 3.1), hide, j.chest);
+      part(cord(panel[2], 0.004, false, 7), flax, j.chest);
+      const button = panel[1][3];
+      part(shapes.sphere(0.009, 8, 5), brass, j.chest, button.x, button.y + 0.014, button.z + 0.006);
+    }
+  }
   const borders = [0, 36].map(i => panels.map(r => r[i]));
   part(mergeGeometries(borders.map(pts => cord(pts, 0.011, false, 22))), edge, j.chest);
   part(mergeGeometries(borders.map(pts => cord(pts, 0.0024, false, 22).translate(0, 0, 0.01))), flax, j.chest);
@@ -126,7 +141,27 @@ export function* workWear(j: Joints, head: Head, kit: Kit, her: boolean, hands: 
       shapes.sphere(1, 12, 6).scale(0.023, 0.06, 0.012).rotateZ(0.45).translate(0.074, 0.146, 0.163)]), ribbon, j.chest);
   }
   yield;
+  // Gather the collar around the throat, clear of the chin and the crate.
+  const scarf = her ? ribbon : hide;
+  const gathers = [0, 1, 2, 3].map(i => Array.from({ length: 33 }, (_, k) => {
+    const a = k * Math.PI / 16, r = 0.159 - i * 0.031;
+    return V(Math.sin(a) * r, 0.226 + 0.023 * i - (0.026 - 0.007 * i) * Math.cos(a) + 0.004 * Math.sin(a * 3 + i),
+      Math.cos(a) * r * 0.96);
+  }));
+  part(rowsSurface(gathers, 2.6), scarf, j.chest);
+  part(cord(gathers[3], 0.004, false, 32), her ? flax : cognac, j.chest);
   const drape = her ? gardenDress(j, kit) : undefined;
+  if (her) {
+    for (const s of sides) {
+      const pocket = joint(j.hips, 0.139 * s, 0.032, 0.121);
+      pocket.rotation.y = 0.747 * s;
+      part(shapes.roundedBox(0.084, 0.082, 0.038, 3, 0.013), hide, pocket);
+      part(shapes.roundedBox(0.084, 0.014, 0.043, 2, 0.005), cognac, pocket, 0, 0.025);
+      for (let i = -1; i <= 1; i++) {
+        part(shapes.sphere(1, 9, 6).scale(0.012, 0.043, 0.004).rotateZ(-i * 0.44), i ? vest : edge, pocket, 0.024 * i, 0.061);
+      }
+    }
+  }
   if (!her) {
     part(sleeve([[0.22, -0.086], [0.224, -0.008], [0.202, 0.094]], 0.05, 3).scale(1, 1, 0.68), vest, j.hips);
     part(sleeve([[0.215, 0.027], [0.207, 0.065], [0.204, 0.096]], 0.02, 4).scale(1, 1, 0.77), hide, j.hips);
@@ -158,7 +193,7 @@ export function* workWear(j: Joints, head: Head, kit: Kit, her: boolean, hands: 
       her ? 0.12 : 0.07, 4).scale(size, 1, size), shirt, shoulder);
     part(sleeve([[0.05, -0.282], [0.074, -0.274], [0.076, -0.26], [0.072, -0.252], [0.08, -0.241],
       [0.079, -0.226], [0.07, -0.222]], 0.055, 4).scale(size, 1, size), her ? shirt : fabric(0x95abb1, wool), shoulder);
-    part(mergeGeometries([ring(0.076 * size, -0.263, 0.0025), ring(0.078 * size, -0.238, 0.0025)]), her ? ribbon : shirt, shoulder);
+    part(mergeGeometries([ring(0.081 * size, -0.263, 0.0025), ring(0.083 * size, -0.238, 0.0025)]), her ? ribbon : shirt, shoulder);
     // The section here has the hand's roll and scale, including when it turns around a cup.
     const hand = hands[side], [half, deep] = wristOf(hand.build, 1);
     part(ring(half + 0.002, 0.008, her ? 0.003 : 0.0045, (deep + 0.002) / (half + 0.002)), her ? brass : hide, hand.vis);

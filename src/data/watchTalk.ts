@@ -50,8 +50,13 @@ const WATCH: Record<TowerId, Watch> = {
   },
 };
 
-/** the watch's two faces, each a look of the ranger's (data/heroLooks.ts) */
-export const WATCH_FACES = { watchElder: 'elder', watchTracker: 'tracker' } as const;
+/** Shared by the four tower figures and the guide portrait builders. */
+export const WATCH_FACES = {
+  southWatch: { preset: 'elder', hair: 'white' },
+  northWatch: { preset: 'tracker', hair: 'auburn' },
+  eastWatch: { preset: 'woodsman', hair: 'black' },
+  westWatch: { preset: 'tracker', hair: 'blond' },
+} as const satisfies Record<TowerId, { preset: string; hair: string }>;
 
 /** `w` as the talk's screen has it: a greeting, then each answer with the same things still to ask. */
 function speakerOf(id: string, w: Watch): Speaker {

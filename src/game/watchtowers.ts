@@ -1,6 +1,6 @@
 // The watchtowers in use (their plan data/watchtowers.ts, built in world/places/watchtowers.ts): the hero climbs a
-// ladder hand over hand as the player holds the way (game/ladderWay.ts), onto its platform and back down it; and the archers on watch. Two archers are
-// built, each keeping two towers: a still copy of him stands on both (a few meshes, `stillCopySteps`), and on the
+// ladder hand over hand as the player holds the way (game/ladderWay.ts), onto its platform and back down it; and the archers on watch.
+// Each post has its own archer. From the square each is a still copy (a few meshes, `stillCopySteps`), and on the
 // tower the hero is up he himself stands in his copy's place, breathing, and turns to the hero. A posed hero is over a
 // millisecond of a frame, for a figure 6 m overhead.
 import { coarsened } from '../entities/models/coarse';
@@ -272,10 +272,9 @@ villageUse('ladder', {
 
 /** An archer built: his look, his coat, and the towers he keeps. */
 interface Watchman { look: HeroLook; colour: HeroColourId; keeps: readonly TowerId[] }
-export const WATCHMEN: readonly Watchman[] = [
-  { look: { preset: WATCH_FACES.watchElder, hair: null }, colour: 'white', keeps: ['southWatch', 'eastWatch'] },
-  { look: { preset: WATCH_FACES.watchTracker, hair: null }, colour: 'white', keeps: ['westWatch', 'northWatch'] },
-];
+export const WATCHMEN: readonly Watchman[] = TOWERS.map(({ id }) => ({
+  look: WATCH_FACES[id], colour: 'white', keeps: [id],
+}));
 /** him built, and his still copy at each tower he keeps */
 interface Posted { player: Player; copies: Map<TowerId, Node> }
 const posted: Posted[] = [];
@@ -308,7 +307,9 @@ function post(p: Player, tower: Tower): void {
 }
 
 function* watchmanSteps(who: Watchman): Generator<void, Posted, undefined> {
-  const cls = CLASSES.ranger, item = (slot: 'weapon' | 'chest' | 'head', base: string) => makeItem({ slot, base, cls });
+  const cls = CLASSES.ranger, item = (slot: 'weapon' | 'chest' | 'head', base: string) =>
+    // A rolled prefix would choose a different trailcoat texture on each client.
+    ({ ...makeItem({ slot, base, cls }), name: base });
   const player = yield* Player.inSteps('ranger', {
     weapon: item('weapon', 'Longbow'), chest: item('chest', 'Trailcoat'), head: item('head', 'Scout Cap'),
   }, false, who.look);
@@ -316,7 +317,7 @@ function* watchmanSteps(who: Watchman): Generator<void, Posted, undefined> {
   yield;
   player.setColour(who.colour);
   // (the watch's own uniform over it, on him and so on his copies)
-  wearLivery(player.model);
+  wearLivery(player.model, who.keeps[0]);
   yield;
   const towers = who.keeps.map((id) => TOWERS.find((one) => one.id === id)!);
   player.reset();
@@ -331,9 +332,11 @@ function* watchmanSteps(who: Watchman): Generator<void, Posted, undefined> {
   const still = yield* stillCopySteps(player.obj);
   player.heroAsOne.resume();
   const levels: Mesh[][] = [];
+  // Each more distant figure can start from the preceding one. A part too
+  // small to keep there is also too small for every coarser level.
   for (const { cell, part } of LEVELS) {
     const level: Mesh[] = [];
-    for (const mesh of still) {
+    for (const mesh of levels.at(-1) ?? still) {
       yield;
       const coarse = coarsened(mesh.geometry, cell);
       if (!coarse || coarse.boundingSphere!.radius * 2 < part) continue;
@@ -396,8 +399,7 @@ function wantedLive(): { tower: Tower; heroes: Player[] }[] {
   return out;
 }
 
-/** The archer on a hero's tower himself while he's up it, turned to him; his copy back as he leaves. An archer keeps two
- *  towers: the hero's own has him before a partner's. */
+/** The archer on a hero's tower himself while he's up it, turned to him; his copy back as he leaves. The hero's own is first. */
 function liveArcher(dt: number): void {
   const hour = hourNow();
   const own = aboard.tower ?? climb?.tower.id ?? null, wanted = G.mode === 'menu' && !G.arena.room ? wantedLive() : [];

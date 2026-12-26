@@ -16,6 +16,7 @@ import { grownHead, grownNow, type GrownHead } from '../../entities/models/perso
 import type { Who } from '../../entities/models/person/who';
 import { keeperSteps } from '../../entities/models/keeper';
 import { KEEPER_PORTRAIT } from '../../data/tavern';
+import type { TowerId } from '../../data/watchtowers';
 import { WATCH_FACES } from '../../data/watchTalk';
 import { CLASSES } from '../../data/classes/index';
 import { modelSteps } from '../../entities/models/index';
@@ -23,9 +24,8 @@ import { headOfPreset } from '../../entities/models/head';
 import { lookReady } from '../../game/looks';
 import { gearOf, makeItem } from '../../loot/items';
 
-/** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper, the watchtowers' two
- *  faces (data/watchTalk.ts `WATCH_FACES`: each keeps two towers, game/watchtowers.ts). */
-export type FolkId = 'scholar' | 'odo' | 'bertram' | 'watchElder' | 'watchTracker';
+/** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper, the four tower archers. */
+export type FolkId = 'scholar' | 'odo' | 'bertram' | 'watchElder' | 'watchTracker' | 'watchHale' | 'watchWick';
 
 /** One of the folk, built for his picture: his root, his head's joint and his eyes, and his pose for a step of `dt`
  *  looking at `at` (his root's parent's frame: the picture's scene). */
@@ -67,16 +67,19 @@ function* inHead(grown: GrownHead, him: { wear(grown: GrownHead, closeUp: boolea
 }
 
 /** One of the watch: the ranger's model with his look, in the watch's uniform and helm, open sky and leaves behind him. */
-function watchman(preset: string): Folk {
+function watchman(tower: TowerId): Folk {
+  const { preset, hair } = WATCH_FACES[tower];
   return {
     sitter() {
-      if (!lookReady('ranger', { preset, hair: null })) return null;
+      if (!lookReady('ranger', { preset, hair })) return null;
       return (function* () {
         const cls = CLASSES.ranger, model = yield* modelSteps(cls.model, headOfPreset(cls.model, preset));
         yield;
-        const item = (slot: 'chest' | 'head', base: string) => makeItem({ slot, base, cls });
+        const item = (slot: 'chest' | 'head', base: string) =>
+          // A rolled prefix would choose a different trailcoat texture on each client.
+          ({ ...makeItem({ slot, base, cls }), name: base });
         model.setGear?.(gearOf(cls, { chest: item('chest', 'Trailcoat'), head: item('head', 'Scout Cap') }));
-        wearLivery(model);
+        wearLivery(model, tower);
         yield;
         const eyes = eyesOf(model.root);
         return { root: model.root, head: model.joints?.head ?? eyes[0].parent!, eyes, look: () => {} };
@@ -87,8 +90,10 @@ function watchman(preset: string): Folk {
 }
 
 export const FOLK: Record<FolkId, Folk> = {
-  watchElder: watchman(WATCH_FACES.watchElder),
-  watchTracker: watchman(WATCH_FACES.watchTracker),
+  watchElder: watchman('southWatch'),
+  watchHale: watchman('eastWatch'),
+  watchTracker: watchman('northWatch'),
+  watchWick: watchman('westWatch'),
   // (his model built on the library's book, posed as he's talked to)
   scholar: {
     sitter() {
