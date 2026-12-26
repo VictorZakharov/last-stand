@@ -3,6 +3,7 @@
 // placement and the finishes were lost, and the next Save wrote the default house over them.
 import { furnishing } from '../../../../src/furniture/data/furniture';
 import { hints, position, readLayout, READ_LAYOUT, problem } from '../../../../src/furniture/game/furniture';
+import { checkLayouts } from '../arrangeLayouts';
 import type { Layout } from '../../../../src/furniture/data/furniture';
 import { caught, type Found, type Planted, type Steps } from '../uiKit';
 
@@ -67,6 +68,7 @@ const STATE: Steps = {
     READ_LAYOUT.pieceByPiece = !canary;
     try {
       readClashing(found);
+      if (!canary) checkLayouts(found);
     } finally {
       READ_LAYOUT.pieceByPiece = true;
     }
