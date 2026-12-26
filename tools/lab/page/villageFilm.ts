@@ -266,18 +266,21 @@ export function farmCamera(id: Worker): ReturnType<Camera> {
   return { eye: new Vec3(x + 3.2 * Math.sin(angle), shore ? 1.42 : 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, shore ? 0.4 : 0.92, z) };
 }
 
-// The clock sends them from the fields to the inn, then from the inn to their cottage.
+// The clock sends them from the fields to the inn, then from the inn to their own cottages.
 // The optional cottage departure is a blocking study, using the same doorsteps and walk
 // grid. Only the lab stages that leg. Keep both workers' own pace and animate every step.
 async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
   const cottage = leg === 'cottage', home = leg === 'home';
   if (!cottage && !home && leg !== 'fields') throw new Error('Use cottage, fields or home');
-  const { rise, bed, supper } = FARM.stockman;
+  const { bed, supper } = FARM.stockman;
   holdHour(11);
   await lab.step(12);
-  const [ax, az] = whereabouts('stockman', rise, 0, false).at;
-  const [bx, bz] = whereabouts('stockman', bed + 0.001 / 3600, 0, false).at;
-  const route = [[ax, az], ...walkPath(ax, az, bx, bz, HERO_RADIUS)];
+  const routes = new Map<Worker, number[][]>();
+  if (cottage) for (const id of WORKERS) {
+    const [ax, az] = whereabouts(id, FARM[id].rise, 0, false).at;
+    const [bx, bz] = whereabouts(id, bed + 0.001 / 3600, 0, false).at;
+    routes.set(id, [[ax, az], ...walkPath(ax, az, bx, bz, HERO_RADIUS)]);
+  }
   const start = home ? bed - 5.5 / 3600 : supper;
   function outside(id: Worker, t: number) {
     if (!cottage) {
@@ -286,6 +289,7 @@ async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
     }
     let left = (t - (id === 'stockman' ? 5.5 : 0)) * FARM[id].pace;
     if (left < 0) return null;
+    const route = routes.get(id)!;
     for (let i = 1; i < route.length; i++) {
       const [x, z] = route[i - 1], dx = route[i][0] - x, dz = route[i][1] - z;
       const metres = Math.hypot(dx, dz);
