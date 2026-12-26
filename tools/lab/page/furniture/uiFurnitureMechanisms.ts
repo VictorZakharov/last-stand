@@ -3,6 +3,7 @@
 import { showOverlays, showPanels, stageCamera } from '../../../../src/core/renderer';
 import { type Mechanism, mechanismIds } from '../../../../src/furniture/data/joinery';
 import { furnitureNode } from '../../../../src/furniture/world/furniture';
+import { askBuilt, whenCome } from '../../../../src/furniture/world/furnitureWorker';
 import { writeHome } from '../../../../src/game/rooms';
 import { holdHour, heldHour } from '../../../../src/game/clock';
 import { G } from '../../../../src/state';
@@ -139,6 +140,12 @@ export function mechanismsState({ order, screen, film }: { order: number; screen
         showOverlays(false);
         showPanels(false);
         lab.drawing = true;
+        // Film the worker's version. The short state also exercises direct
+        // placements without asking for a pack in advance.
+        if (film) {
+          askBuilt(film);
+          await whenCome(film);
+        }
         for (const id of film ?? mechanismIds) {
           await play(lab, id, !!film);
           found.lines.push(id + ' moved, settled and stored');

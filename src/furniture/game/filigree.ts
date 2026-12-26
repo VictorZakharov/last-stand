@@ -1,71 +1,22 @@
 // The travelling light is a continuous strip. Its curve lives on the model, even
 // for a visitor who joins halfway through an action. Only spray and dust drift free.
 import { additive } from '../../core/effectGlow';
-import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
-import { Mesh, ring, Vec3, type CanvasTexture, type Node } from '../../engine/api/index.ts';
+import { AHEAD } from '../../engine/pipelinesAside';
+import { Mesh, ring, Vec3, type Node } from '../../engine/api/index.ts';
 import { lightStrip } from '../../fx/lightStrip';
 import { G } from '../../state';
 
-type Ink = 'surf' | 'ember' | 'ice' | 'iris';
-const colours = {
-  surf: ['#dbfff8', '#22cfde', '#0757ae'],
-  ember: ['#fff6ce', '#ffb238', '#fb4806'],
-  ice: ['#f6ffff', '#50e5ff', '#2473ed'],
-  iris: ['#fff2fe', '#cf84ff', '#7120ff'],
-};
-const maps = new Map<string, CanvasTexture>();
-
-function thread(ink: Ink) {
-  const canvas = canvasOf(128), ctx = ctx2d(canvas);
-  const [core, body, edge] = colours[ink];
-  const gradient = ctx.createLinearGradient(0, 0, 0, 128);
-  for (const [d, c] of [[0, core], [.055, body], [.21, body + '98'], [.52, edge + '52'], [1, edge + '00']] as const) {
-    gradient.addColorStop(.5 - d / 2, c);
-    gradient.addColorStop(.5 + d / 2, c);
-  }
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-  if (ink === 'surf') {
-    // The strip wraps around the hull, losing its foam at bow and stern.
-    const ends = ctx.createLinearGradient(0, 0, 128, 0);
-    ends.addColorStop(0, '#ffffff00');
-    ends.addColorStop(.14, '#fff');
-    ends.addColorStop(.86, '#fff');
-    ends.addColorStop(1, '#ffffff00');
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = ends;
-    ctx.fillRect(0, 0, 128, 128);
-  } else {
-    const tail = ctx.createLinearGradient(0, 0, 128, 0);
-    tail.addColorStop(0, '#fff');
-    tail.addColorStop(1, '#ffffff00');
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = tail;
-    ctx.fillRect(0, 0, 128, 128);
-  }
-  return canvas;
-}
-
-// Stack the original 128px gradients without resampling. Each strip fades to
-// transparent on both edges. Canvas textures have their v origin at the bottom.
-function threads(key: string, inks: Ink[]) {
-  const kept = maps.get(key);
-  if (kept) return kept;
-  const canvas = canvasOf(128, inks.length * 128), ctx = ctx2d(canvas);
-  inks.forEach((ink, j) => ctx.drawImage(thread(ink), 0, (inks.length - 1 - j) * 128));
-  const map = textureFromCanvas(canvas);
-  maps.set(key, map);
-  return map;
-}
+import { artFor, isTrail, patterns, strands, type Dial, type Pattern, type Trail } from './filigreeArt';
+import type { Mechanism } from '../data/joinery';
 
 export const ribbonSteps = 48;
 // Filled and consumed synchronously. The posed vertices live in each strip's own attribute.
 const path = Array.from({ length: ribbonSteps + 1 }, () => new Vec3());
 
-export function ribbons(owner: Node, restore: (() => void)[], count: number, colour: (index: number) => Ink) {
-  const rows = Array.from({ length: count }, (_, j) => colour(j));
+function makeStrip(kind: Trail) {
+  const rows = strands[kind];
   const inks = [...new Set(rows)], key = inks.join('+');
-  const strip = lightStrip('Homestead ' + key, path.length, count, key !== 'surf', threads(key, inks));
+  const strip = lightStrip('Homestead ' + key, path.length, rows.length, kind !== 'surf', artFor(kind));
   const uv = strip.mesh.geometry.getAttribute('uv');
   rows.forEach((ink, j) => {
     const row = inks.indexOf(ink);
@@ -75,8 +26,78 @@ export function ribbons(owner: Node, restore: (() => void)[], count: number, col
       uv.setXY(i + 1, u, (row + 1) / inks.length);
     }
   });
-  G.scene.add(strip.mesh);
-  restore.push(strip.dispose);
+  return strip;
+}
+
+function makeDial(kind: Dial) {
+  const material = additive(0xffffff, 1.65);
+  material.map = artFor(kind);
+  // The nearest marks are 118 or 142 px from the centre of the 512px
+  // painting. Leave 30px for the halo, skip the empty middle and corners.
+  const face = new Mesh(ring(kind === 'corona' ? .17 : .215, .5, 48), material);
+  face.visible = false;
+  face.name = 'Homestead ' + kind;
+  return { mesh: face, mat: material, dispose() { material.dispose(); face.geometry.dispose(); } };
+}
+
+// One instance of each design can be placed. Keep the prepared layers detached
+// between uses and release their buffers with the piece, even if it is sold mid-pose.
+const strips = new Map<Trail, ReturnType<typeof makeStrip>>();
+const dials = new Map<Dial, ReturnType<typeof makeDial>>();
+const pending = new Set<Pattern>();
+
+function stripFor(key: Trail) {
+  const strip = strips.get(key) ?? makeStrip(key);
+  strips.set(key, strip);
+  return strip;
+}
+
+function dialFor(key: Dial) {
+  const face = dials.get(key) ?? makeDial(key);
+  dials.set(key, face);
+  return face;
+}
+
+export function queueLayers(id: Mechanism) {
+  for (const key of patterns[id]) pending.add(key);
+}
+
+export function prepareLayer(key: Pattern) {
+  if (!pending.delete(key)) return;
+  const layer = isTrail(key) ? stripFor(key) : dialFor(key);
+  AHEAD.prepare?.([layer.mesh]);
+}
+
+// A new placement can bypass the door's loading steps. Spread those uploads
+// over separate frames, with a synchronous fallback for an immediate press.
+export function prepareNextLayer() {
+  if (!pending.size) return;
+  const next = pending.values().next();
+  if (!next.done) prepareLayer(next.value);
+}
+
+export function releaseLayers(id: Mechanism) {
+  for (const key of patterns[id]) {
+    pending.delete(key);
+    if (isTrail(key)) {
+      strips.get(key)?.dispose();
+      strips.delete(key);
+    } else {
+      dials.get(key)?.dispose();
+      dials.delete(key);
+    }
+  }
+}
+
+function attach(mesh: Mesh, restore: (() => void)[]) {
+  mesh.visible = false;
+  G.scene.add(mesh);
+  restore.push(() => { mesh.visible = false; G.scene.remove(mesh); });
+}
+
+export function ribbons(owner: Node, restore: (() => void)[], kind: Trail) {
+  const strip = stripFor(kind);
+  attach(strip.mesh, restore);
   return (index: number, width: number, opacity: number, curve: (p: Vec3, u: number, j: number) => void, frame = owner) => {
     if (index === 0) {
       strip.mesh.visible = owner.visible && opacity > .001;
@@ -92,65 +113,10 @@ export function ribbons(owner: Node, restore: (() => void)[], count: number, col
   };
 }
 
-type Dial = 'hours' | 'compass' | 'corona';
-const tau = Math.PI * 2;
-
-// An open centre leaves the hands, map or sun readable through the projection.
-function engraving(kind: Dial) {
-  const kept = maps.get(kind);
-  if (kept) return kept;
-  const canvas = canvasOf(512), ctx = ctx2d(canvas);
-  ctx.translate(256, 256);
-  const compass = kind === 'compass', corona = kind === 'corona';
-  const steps = compass ? 64 : 60;
-  ctx.strokeStyle = compass ? '#75eaff' : '#ffa347';
-  ctx.fillStyle = '#ffda80';
-  ctx.shadowColor = compass ? '#29c9ff' : '#ff6f00';
-  ctx.shadowBlur = 6;
-  for (const r of corona ? [121] : [151, 165, 189]) {
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, tau);
-    ctx.lineWidth = r === 165 ? 4 : 2;
-    ctx.stroke();
-  }
-  ctx.lineWidth = 2.6;
-  for (let i = 0; i < steps; i++) {
-    const major = i % (compass ? 8 : 5) === 0;
-    const tip = compass && i % 16 ? 213 : 247;
-    ctx.beginPath();
-    if (corona) {
-      ctx.moveTo(0, -118);
-      ctx.lineTo(0, -154 - 27 * Math.sin(i * 7) - (major ? 63 : 0));
-    } else if (major) {
-      ctx.moveTo(0, -142);
-      ctx.lineTo(-11, -190);
-      ctx.lineTo(0, -tip);
-      ctx.fill();
-      ctx.lineTo(11, -190);
-      ctx.closePath();
-    } else {
-      ctx.moveTo(0, -171);
-      ctx.lineTo(0, -182);
-    }
-    ctx.stroke();
-    ctx.rotate(tau / steps);
-  }
-  const map = textureFromCanvas(canvas);
-  maps.set(kind, map);
-  return map;
-}
-
 export function dial(owner: Node, restore: (() => void)[], kind: Dial, y: number, z: number) {
-  const material = additive(0xffffff, 1.65);
-  material.map = engraving(kind);
-  // The nearest marks are 118 or 142 px from the centre of the 512px
-  // painting. Leave 30px for the halo, skip the empty middle and corners.
-  const face = new Mesh(ring(kind === 'corona' ? .17 : .215, .5, 48), material);
-  face.visible = false;
-  face.name = 'Homestead ' + kind;
+  const { mesh: face, mat: material } = dialFor(kind);
   owner.localToWorld(face.position.set(0, y, z));
-  G.scene.add(face);
-  restore.push(() => { G.scene.remove(face); material.dispose(); face.geometry.dispose(); });
+  attach(face, restore);
   return (diameter: number, turn: number, opacity: number) => {
     face.visible = owner.visible && opacity > .001;
     face.scale.setScalar(diameter);

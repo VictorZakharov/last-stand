@@ -1,11 +1,11 @@
-import { Attribute, CanvasTexture, DynamicDrawUsage, Geometry, Mesh, Vec3 } from '../engine/api/index.ts';
+import { Attribute, DynamicDrawUsage, Geometry, Mesh, Vec3, type Texture } from '../engine/api/index.ts';
 import { additive } from '../core/materials';
 import { G } from '../state';
 
 const side = new Vec3(), view = new Vec3(), centre = new Vec3();
 
 /** Parallel strips sharing one draw. Each pair of vertices spans the full halo. */
-export function lightStrip(name: string, count: number, strips: number, tail: boolean, map: CanvasTexture) {
+export function lightStrip(name: string, count: number, strips: number, tail: boolean, map: Texture) {
   const geo = new Geometry(), mat = additive(0xffffff, tail ? 1.7 : 2.7);
   mat.map = map;
   const pos = new Attribute(new Float32Array(count * strips * 6), 3).setUsage(DynamicDrawUsage);

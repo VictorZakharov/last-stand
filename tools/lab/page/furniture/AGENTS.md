@@ -21,8 +21,9 @@ Keep module notes alphabetical, one bullet per module with its name in backticks
   that its visible joints move and return to rest, then interrupts it by rotating and storing the piece.
   The clock also crosses midnight and changes time during a chime. Its close-ups at 10:10 and 14:45
   are frames 200 and 201, separate from the 135 frames of the film. The canary hides the first piece.
-  `lab perf --village --home` times the same view with the five stored, idle, the clock active,
-  all five active and settled, checking for missing and lingering effects.
+  `lab perf --village --home` times the five stored, idle, active individually and together, and settled.
+  It checks the worker's bitmaps, reuse of the seven meshes and one complete stereo sound per piece.
+  The films use the worker's packs. The short state also covers placements without preloading.
   `furnitureMarinerFilm` and `furnitureStarsFilm` capture 30 fps at 1152x648 with Use at 0.4 s.
   Pair the films with `lab sound windBeacon,windClock,windOrrery,windTideGlobe,windVoyager`.
 - `uiFurnitureOrder.ts`: the order played from Odo's list (`furniture`, and `furnitureDirections`, `Arrival`,

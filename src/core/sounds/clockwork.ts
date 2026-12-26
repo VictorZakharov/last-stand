@@ -1,17 +1,53 @@
 // Small mechanisms in a quiet room. Reuse sources for the teeth of a wheel, so a
 // fast spin costs the same number of voices as a slow one.
-import { blowAt, glide, guard, iron, voice } from '../audio';
+import { audioContext, blowAt, glide, guard, iron, playClip, soundDraws, voice } from '../audio';
 
 type Voice = ReturnType<typeof voice>;
 
+// Keep the noise, panning and every strike, but spend just one live source
+// per piece. Serialise the short offline renders, even for a full house.
+const duration = 3.65;
+let preparing = Promise.resolve();
+
 function play(make: (v: Voice) => void, wet: number) {
-  return guard(() => {
-    const v = voice(0, wet);
+  let buffer: AudioBuffer | undefined;
+  let generation = 0;
+  let queued = false;
+  function run(dry?: OfflineAudioContext) {
+    const v = voice(0, wet, dry);
     make(v);
     v.out.gain.value = 3;
     v.start();
-    v.stopAt(v.t + 3.65);
+    v.stopAt(v.t + duration);
+    return v;
+  }
+  function prepare() {
+    if (buffer || queued) return;
+    const live = audioContext();
+    if (!live || typeof OfflineAudioContext === 'undefined') return;
+    queued = true;
+    const ticket = ++generation;
+    preparing = preparing.then(async () => {
+      if (ticket !== generation) return;
+      const dry = new OfflineAudioContext(2, Math.ceil(live.sampleRate * duration), live.sampleRate);
+      if (soundDraws.own) soundDraws.own(() => run(dry));
+      else run(dry);
+      const made = await dry.startRendering();
+      if (ticket === generation) buffer = made;
+    }).catch(() => { /* Fall back to live synthesis on unsupported devices. */ })
+      .finally(() => { if (ticket === generation) queued = false; });
+  }
+  const start = guard(() => {
+    if (buffer) {
+      const clip = playClip(buffer, { wet, combat: true });
+      if (clip) return () => clip.end(.08);
+    }
+    const v = run();
     return () => v.end(.08);
+  });
+  return Object.assign(start, {
+    prepare,
+    release() { generation++; queued = false; buffer = undefined; },
   });
 }
 

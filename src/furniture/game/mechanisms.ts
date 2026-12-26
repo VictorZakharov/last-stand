@@ -8,6 +8,7 @@ import { G } from '../../state';
 import { mechanisms, type Mechanism } from '../data/joinery';
 import { furnitureNode } from '../world/furniture';
 import { perform, tellTime, DURATION } from './performance';
+import { prepareNextLayer } from './filigree';
 
 declare module '../../data/village' {
   interface VillageUses { wind: true }
@@ -87,6 +88,7 @@ export function updateMechanisms() {
     if (active.size) clear();
     return;
   }
+  prepareNextLayer();
   if (active.size) advance(placeLife.livedBy(key), true);
   if (!active.has('clock')) tellTime(furnitureNode('clock'));
 }
