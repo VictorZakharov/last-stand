@@ -8,6 +8,10 @@ import { enterRoom } from '../../../src/game/rooms';
 import { builtRoom } from './roomFrame';
 import { showFurniture, furnitureNode } from '../../../src/furniture/world/furniture';
 import { villageObject } from '../../../src/game/village';
+import { askBuilt, whenCome } from '../../../src/furniture/world/furnitureWorker';
+import { Mesh } from './sceneApi';
+import { audioContext } from '../../../src/core/audio';
+import { tapAudio } from './audioLoadTap';
 import { useOf } from '../../../src/game/villageUses';
 import { standAt } from './decorStand';
 import { isShown } from './geometry';
@@ -60,6 +64,11 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
     await standAt(lab, 0, 7.86, Math.PI);
     await lab.step(SETTLE);
     phases.push(await time('same view, orders stored', () => ({})));
+    // This layout bypasses the door. Ask the same worker for the five packs
+    // before placing them, so a fallback painting on the page can't pass silently.
+    const ids = Object.keys(positions) as (keyof typeof positions)[];
+    askBuilt(ids);
+    await whenCome(ids);
     showFurniture(room, layout);
     await lab.step(SETTLE);
     const effects = () => G.scene.children.filter(n => n.name.startsWith('Homestead ') && n.visible).length;
@@ -76,15 +85,48 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
     // Include the press and the first upload, the peak and the tail. Check at 1.4 s
     // when even the clock's late projection must be visible.
     const layers = { clock: 1, voyager: 1, orrery: 2, tideGlobe: 2, beacon: 1 };
-    const ids = Object.keys(layers) as (keyof typeof layers)[];
+    const firstUse = new Set<Mesh>();
+    const context = audioContext();
+    if (!context) throw new Error('No live audio for the Homestead');
+    const sounds = new Set<AudioBuffer>();
     const frameMs = window.__labClock.frame;
     for (const group of [...ids.map(id => [id]), ids]) {
       const name = group.length === 1 ? group[0] : 'all five';
       const expected = group.reduce((sum, id) => sum + layers[id], 0);
       phases.push(await time('same view, ' + name + ' active', f => {
-        if (f === 0) group.forEach(use);
+        if (f === 0) {
+          const buffers: AudioBuffer[] = [];
+          const tap = tapAudio(context, node => {
+            if (node instanceof AudioBufferSourceNode && node.buffer) buffers.push(node.buffer);
+          });
+          try {
+            const start = now();
+            group.forEach(use);
+            lines.push(name + ' Use handler: ' + (now() - start).toFixed(2) + ' ms, ' + tap.started + ' live sources');
+          } finally {
+            tap.remove();
+          }
+          if (tap.started !== group.length || buffers.length !== group.length || new Set(buffers).size !== group.length) {
+            throw new Error(name + ': expected one distinct prepared sound per piece, saw ' + tap.started + ' sources');
+          }
+          for (const buffer of buffers) {
+            if (buffer.numberOfChannels !== 2 || buffer.duration < 3.6) throw new Error(name + ': incomplete sound');
+            if (group.length === 1) sounds.add(buffer);
+            else if (!sounds.has(buffer)) throw new Error(name + ': rebuilt sound on replay');
+          }
+        }
         if (f === Math.round(1400 / frameMs) && effects() - idle !== expected) {
           throw new Error(name + ': expected ' + expected + ' active layers, saw ' + (effects() - idle));
+        }
+        if (f === Math.round(1400 / frameMs)) {
+          for (const node of G.scene.children) {
+            if (!(node instanceof Mesh) || !node.visible || !node.name.startsWith('Homestead ')) continue;
+            if (Array.isArray(node.material) || !(node.material.map?.image instanceof ImageBitmap)) {
+              throw new Error(node.name + ': missing worker artwork');
+            }
+            if (group.length === 1) firstUse.add(node);
+            else if (!firstUse.has(node)) throw new Error(node.name + ': rebuilt on repeat use');
+          }
         }
         return {};
       }, Math.round(3600 / frameMs)));
@@ -92,6 +134,11 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
       if (effects() !== idle) throw new Error(name + ': furniture effects outlived use');
     }
     phases.push(await time('same view, five orders settled', () => ({})));
+    for (const buffer of sounds) {
+      for (let ch = 0; ch < 2; ch++) {
+        if (!buffer.getChannelData(ch).some(v => Math.abs(v) > .001)) throw new Error('Silent mechanism channel');
+      }
+    }
   }
   return phases;
 }

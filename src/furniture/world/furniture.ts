@@ -1,11 +1,14 @@
 // Keep each floor piece together through the room merge. Its node uses room coordinates,
 // its actions, seats and collisions use the joined house's frame after joinHouses.
 import { AHEAD } from '../../engine/pipelinesAside';
+import { clockwork } from '../../core/sounds/clockwork';
 import { DISPLAY_SPOTS, tableSpots, type SpotId } from '../../data/decor';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { fixtures, fourSeatsFit, level, offset, position, STOOL_FEET, stoolFront, support } from '../game/furniture';
 import type { Room } from '../../world/rooms';
 import { pieces } from './furnitureKit';
+import { mechanisms, type Mechanism } from '../data/joinery';
+import { queueLayers, releaseLayers } from '../game/filigree';
 import { placeHomeWatch } from '../../world/wordwatchSeats';
 import { homeBoard } from '../../world/chessTable';
 import { finishHome } from './homeFinishes';
@@ -29,6 +32,7 @@ export function unpackFurniture(id: FurnitureId): void {
   if (!piece.unpack) return;
   piece.unpack(piece.node);
   piece.unpack = undefined;
+  if (Object.hasOwn(mechanisms, id)) queueLayers(id as Mechanism);
 }
 
 /** `id`'s built parts let go, geometry and all, its piece to be built again as it's next needed (a design sold,
@@ -41,12 +45,19 @@ export function packFurniture(id: FurnitureId): boolean {
     disposeGeometries(child);
   }
   piece.unpack = piece.again;
+  if (Object.hasOwn(mechanisms, id)) {
+    releaseLayers(id as Mechanism);
+    clockwork[id as Mechanism].release();
+  }
   return true;
 }
 
 /** Move just the model during a drag. The walker, seats and actions stay at the last legal drop. */
 export function poseFurniture(id: FurnitureId, p: Placement): void {
-  if (!p.stored) unpackFurniture(id);
+  if (!p.stored) {
+    unpackFurniture(id);
+    if (Object.hasOwn(mechanisms, id)) clockwork[id as Mechanism].prepare();
+  }
   const { node, shift } = pieces.get(id)!;
   const f = furnishing(id);
   const [x, z] = offset(p, -f.x, shift - f.z);
