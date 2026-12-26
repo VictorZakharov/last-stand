@@ -1,4 +1,4 @@
-# [Homestead furniture · 20 fixes](https://github.com/VictorZakharov/last-stand/pull/1815)
+# [Homestead furniture · 30 fixes](https://github.com/VictorZakharov/last-stand/pull/1815)
 
 The editor blocks physical overlaps and warns when a piece fits but cannot be used. Named layouts still have to load exactly. Recovery of ordinary saves keeps valid pieces in place.
 
@@ -40,8 +40,37 @@ The editor blocks physical overlaps and warns when a piece fits but cannot be us
 | **19 · Partial wheel ticks**<br>Scroll 70 pixels over a desk and 40 over the War Table. The second selection borrowed the first movement and turned 45°. Each new selection now starts at zero. | ![Before 19 Partial wheel ticks](./before-19.png) | ![After 19 Partial wheel ticks](./after-19.png) |
 | **20 · Escape after rotating**<br>Rotate the War Table and press Escape. The exit dialog used to interrupt the edit. Escape now releases the selection and leaves the change available to undo. | ![Before 20 Escape after rotating](./before-20.png) | ![After 20 Escape after rotating](./after-20.png) |
 
+## 21–30 · Placement freedom, access and editing
+
+**Video 3** · These comparisons start from the previous version of this PR (`22010e1`), which already includes fixes 01–20. Each runs for four seconds. Cases 21 and 22 include frames from the turning previews, and the others hold the before and after views side by side.
+
+[Homestead comparisons 21 to 30 (MP4)](./homestead-3.mp4?raw=true)
+
+| Reproduction and fix | Before (PR, `22010e1`) | After |
+| --- | --- | --- |
+| **21 · Round tables near walls**<br>Turn the round table 45° beside the wall. The corners of an invisible square used to stick out of the room. The editor now checks the circular top, including on the Compass and Posy tables. | ![Before 21 Round tables near walls](./before-21.png) | ![After 21 Round tables near walls](./after-21.png) |
+| **22 · Wordwatch chairs**<br>Move the Wordwatch set along the wall at 45°. The old square grew wider on the diagonal even though the eight chair positions repeat every 45°. The same clearance now works at every turn. | ![Before 22 Wordwatch chairs](./before-22.png) | ![After 22 Wordwatch chairs](./after-22.png) |
+| **23 · Rugs turning at the edge**<br>Rotate the bedside rug near the hall wall. Dragging could settle it inside the room, but rotating left it red. A turn now makes the same small adjustment as a drag. | ![Before 23 Rugs turning at the edge](./before-23.png) | ![After 23 Rugs turning at the edge](./after-23.png) |
+| **24 · Four-seat chess approach**<br>Leave the four corner approaches open and place a lamp near the front. The old warning checked the two-seat aisle even in four-seat mode. The editor now checks which entrances the set actually uses. | ![Before 24 Four-seat chess approach](./before-24.png) | ![After 24 Four-seat chess approach](./after-24.png) |
+| **25 · Firefly lantern approach**<br>Place the lantern facing the wall. The editor used to miss its out-of-bounds walk target. The lantern and bird houses now warn about the approach while still allowing the placement. | ![Before 25 Firefly lantern approach](./before-25.png) | ![After 25 Firefly lantern approach](./after-25.png) |
+| **26 · Blocked stool**<br>Drop a stored stool onto the War Table. The stool stayed in preview and disabled Save for the room. It now stays editable in red and returns to storage on save if still blocked. Undo also removes the drop. | ![Before 26 Blocked stool](./before-26.png) | ![After 26 Blocked stool](./after-26.png) |
+| **27 · Turning before changing floors**<br>Turn a stored table 45° downstairs and carry its preview to the loft. The preview lost the turn. It now keeps the chosen orientation until placed or cancelled. | ![Before 27 Turning before changing floors](./before-27.png) | ![After 27 Turning before changing floors](./after-27.png) |
+| **28 · Interrupted drag**<br>Start a drop and cancel a second pointer while the first stays down. That cancellation used to discard the first pointer’s move. Only the pointer carrying the piece can cancel its drag. | ![Before 28 Interrupted drag](./before-28.png) | ![After 28 Interrupted drag](./after-28.png) |
+| **29 · Four-piece exchange**<br>Move the blanket chest, round table, washstand and reading desk into one another’s places across both floors. Pair checks left all four red. Completing the cycle now accepts the group if the final room fits. | ![Before 29 Four-piece exchange](./before-29.png) | ![After 29 Four-piece exchange](./after-29.png) |
+| **30 · Redo after Reset**<br>Store the reading desk and undo it. Resetting the already original room erased Redo and created a phantom edit. Reset now leaves history intact when nothing changes. | ![Before 30 Redo after Reset](./before-30.png) | ![After 30 Redo after Reset](./after-30.png) |
+
 ## Verification
 
-Run `npm run lab -- ui --states arrangeReview,arrangeLoad,arrangeWheel --screen 960x600@1 --cold` to reproduce the checks. The review state selects cards, previews placements, loads old saves and drives editor controls. The lab also checks the untouched room and wheel gestures. The existing `furnitureStools` state exercises sitting at both desks.
+All 30 review cases, wheel gestures and loading the starting room passed at 960×600 and 390×844. Run `npm run lab -- ui --states arrangeReview,arrangeLoad,arrangeWheel --screen 960x600@1 --cold` and repeat with `390x844@1`. The existing `furnitureStools` state exercises sitting at both desks. The production build, Pages asset checks, standards and all 1,005 lab unit tests passed locally.
 
-Production build and Pages asset checks passed locally.
+### Placement performance
+
+A drag now shares the walking paths for each floor between the placement check and the access warnings. Dropping the piece reuses the checked preview. On this PC the median preview took about half the time. The separate move and layout checks were slightly slower by 0.005 and 0.007 ms at the median.
+
+| CPU time in ms per operation | Before (22010e1) median / p95 | After (7111b93) median / p95 |
+| --- | --- | --- |
+| Check a move | 0.103 / 0.148 | 0.108 / 0.154 |
+| Preview including warnings | 0.606 / 0.650 | 0.302 / 0.361 |
+| Read a saved layout | 0.097 / 0.143 | 0.104 / 0.123 |
+
+`npm run lab -- homecost` ran back to back with each version of the placement rules, using the same ten rug positions in a starting room. Figures are the median and 95th percentile of 30 batch averages after five warmup batches, with 20 operations per batch. Timing varies on this shared PC. This measures CPU placement logic only and excludes rendering, input latency and FPS.
