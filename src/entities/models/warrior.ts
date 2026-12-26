@@ -25,6 +25,7 @@ import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, t
 import { NECKLINE_BACK, onTunic, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
 import { buildHand, drawnSkin, poseHand, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare as setBareHand, handCapsules, SLANT, fistLength } from './hands';
 import { sheetHeld } from './sheetHold';
+import { beltHook } from './beltHook';
 import { axe, greataxe, greatsword, mace, maul, sword, STRIKES_WITH, type WeaponMaterials } from './weapons';
 import { clamp, lerp, mulberry, damp } from '../../util';
 import { groundHeight } from '../../world/ground';
@@ -42,6 +43,7 @@ import {
   FIST, fistGuard, fistStance, fistPunch, fistRampage, fistPounce, fistRush, fistWrath, fistLine, fistsLens,
 } from './warriorFists';
 import type { Hand } from './hands';
+import type { OnBelt } from '../sitMotions';
 import { reachForGrip } from './colossusHands';
 import {
   TWO_FORE_CUT, TWO_FORE_ROW, TWO_BACK_CUT, TWO_OUTS, twoRestOf, ONE_FORE_CUT, ONE_FORE_ROW, ONE_BACK_CUT, ONE_BACK_OUT,
@@ -147,7 +149,7 @@ const TROUSERS: TrouserCut = {
   top: 0.13, waistW: 0.132, waistD: 0.108, hipW: 0.204, front: 0.106, seat: 0.138, crotch: -0.115,
   thigh: 0.108, knee: 0.075, calf: 0.071, ankle: 0.045, tuck: 0.1, folds: 0.004,
 };
-interface Weapon { group: Node; len: number; off: number | null; /** the grip's radius, for the fingers */ r: number; /** its striking part along the grip, from and to (m: a blade from its lower third to its point, a head's ends), which a swing's trail follows */ edge: readonly [number, number]; /** worn on the belt: the point along it that sits in the frog, and whether it hangs blade down (a sword, from its guard) or head up (an axe or mace, its haft through the ring) */ hang?: { at: number; down: boolean } }
+interface Weapon { group: Node; len: number; off: number | null; /** the grip's radius, for the fingers */ r: number; /** its striking part along the grip, from and to (m: a blade from its lower third to its point, a head's ends), which a swing's trail follows */ edge: readonly [number, number]; /** worn on the belt: the point along it that sits in its hook, what strikes hanging down, and whether it's a blade (a sword) or a head on a haft (an axe, a mace) */ hang?: { at: number; blade: boolean } }
 /** the grip turns the weapon's +Y forward and a little up out of the bent arm */
 const GRIP = Math.PI / 2 + 0.7;
 /** straightens the weapon along the arm, for swings that trace the damage arc */
@@ -271,7 +273,7 @@ function sameSide(w: Weapon, from: Vec3, to: Vec3): Vec3 {
  *  edge, the head at the right, as its axe; `oneFlat`, its head broadside, the bit towards the middle, as that one's:
  *  left to the fist's own turn, the axe's head was seen edge on, the haft alone) */
 function oneRest(w: Weapon, on: Vec3, way: Vec3, flat: Vec3): number {
-  const blade = !!w.hang?.down;
+  const blade = !!w.hang?.blade;
   fromScreen(blade ? EYES.bladeOn : EYES.oneOn, on);
   way.fromArray(blade ? EYES.bladeDir : EYES.oneDir).normalize();
   flat.fromArray(blade ? EYES.bladeFlat : EYES.oneFlat).normalize();
@@ -1177,9 +1179,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   // (the striking parts as models/weapons.ts builds them: the sword's blade from 0.12 to 1.06, the greatsword's from
   // 0.13 to 1.47, the axe's bit from its beard's toe at 0.4 to its top at 0.74, the mace's flanges from 0.56 to 0.74,
   // the greataxe's bits from 0.62 to 1.07 with the spike over them, the maul's head round 0.99)
-  add('Sword', 1.12, null, 0.024, [0.4, 1.06], (w, g) => sword(w, g, M), { at: 0.115, down: true });
-  add('Axe', 0.74, null, 0.024, [0.4, 0.74], (w, g) => axe(w, g, M), { at: 0.44, down: false });
-  add('Mace', 0.72, null, 0.026, [0.55, 0.74], (w, g) => mace(w, g, M), { at: 0.52, down: false });
+  add('Sword', 1.12, null, 0.024, [0.4, 1.06], (w, g) => sword(w, g, M), { at: 0.115, blade: true });
+  add('Axe', 0.74, null, 0.024, [0.4, 0.74], (w, g) => axe(w, g, M), { at: 0.06, blade: false });
+  add('Mace', 0.72, null, 0.026, [0.55, 0.74], (w, g) => mace(w, g, M), { at: 0.06, blade: false });
   add('Greatsword', 1.62, -0.24, 0.026, [0.6, 1.47], (w, g) => greatsword(w, g, M));
   add('Greataxe', 1.12, -0.3, 0.028, [0.62, 1.2], (w, g) => greataxe(w, g, M));
   add('Maul', 1.1, -0.28, 0.029, [0.88, 1.12], (w, g) => maul(w, g, M));
@@ -1420,7 +1422,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     sheathed = false;
     offHeld = gear.offWeapon ? offWeapons.get(gear.offWeapon) ?? offWeapons.get('Sword')! : null;
     mountAll();
-    frog.visible = !!offHeld; rings[0].visible = !!offHeld?.hang?.down; rings[1].visible = !!offHeld && !offHeld.hang?.down;
+    const { weapon, offWeapon } = gear.putBy ?? gear;
+    wearHooks(weaponOf(weapon), weaponOf(offWeapon));
     if (offHeld) offHeld.group.visible = true;
     // each seated in its fist, the hand on its wrist
     if (held) seat(handR, grip, held.r);
@@ -1767,21 +1770,25 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   /** the slant a swing through the eyes holds each fist's handle at (rad, `ViewSwing.slant`), kept while its hold fades */
   let swingSlantR = 0, swingSlantL = 0;
   yield;
-  // a weapon in the left hand hangs on the belt while the hand is busy with the flask: in a leather frog at the
-  // left hip, worn whenever there is a second weapon. A sword sits in it by its guard, the hilt forward and up
-  // and the blade raked back along the outside of the thigh, flat to it; an axe or mace by its haft, head up.
-  const frog = joint(j.hips, 0.212, -0.012, 0.03); frog.name = 'frog';
-  const hangDown = joint(frog), hangUp = joint(frog);
-  const basis = (o: Node, y: Vec3) => {
-    const z = V(1, 0, 0).addScaledVector(y, -y.x).normalize(), x = new Vec3().crossVectors(y, z);
-    o.quaternion.setFromRotationMatrix(new Mat4().makeBasis(x, y, z));
+  // a one-hander hangs on the belt while his hands are busy (`beltHook.ts`), sat on a stool or drinking: at the front of
+  // the other hip from the hand that has it, as it's drawn across him, its hilt up and its blade or its head down behind
+  // him (from the owner, of an axe hung head up: "axe should be blade down, for safety", and a mace "sharp part down").
+  // Worn whenever he has one to hang there
+  const hooks = {
+    L: beltHook(j.hips, 'frog', 'blade', [0.236, 0.002, 0.06], leather, leatherDark),
+    R: beltHook(j.hips, 'frogR', 'blade', [-0.228, 0.002, 0.1], leather, leatherDark),
   };
-  basis(hangDown, V(0.16, -0.72, -0.68).normalize()); basis(hangUp, V(0.06, 0.97, 0.22).normalize());
-  const tab = new Mesh(shapes.box(0.014, 0.07, 0.034), leather); tab.position.set(0.004, 0.012, 0); frog.add(tab);
-  const ring = (o: Node, r: number, sx: number) => { const m = new Mesh(shapes.torus(r, 0.007, 6, 14), leatherDark); m.rotation.x = Math.PI / 2; m.scale.set(sx, 1, 1); m.position.y = -0.01; o.add(m); return m; };
-  const rings = [ring(hangDown, 0.034, 1.5), ring(hangUp, 0.03, 1)];
-  for (const m of [tab, ...rings]) m.castShadow = false;
-  frog.visible = false;
+  /** Where `w`, in his left or his right hand, hangs on his belt. */
+  const onBelt = (w: Weapon, left: boolean): OnBelt | undefined => {
+    return w.hang && { ring: hooks[left ? 'R' : 'L'].ring, at: w.hang.at, as: 'sword' };
+  };
+  const weaponOf = (base?: string | null): Weapon | null => (base ? weapons.get(base) ?? weapons.get('Sword')! : null);
+  /** The hooks for what he carries, in his hands or hung there, and for the off-hand one while he drinks. */
+  const wearHooks = (right: Weapon | null, left: Weapon | null, drinks = false): void => {
+    const rings = new Set([right && onBelt(right, false)?.ring, left && onBelt(left, true)?.ring]);
+    if (drinks) rings.add(hooks.L.ring);
+    for (const { node, ring } of [hooks.L, hooks.R]) node.visible = rings.has(ring);
+  };
   let sheathed = false;
   const _s1 = new Vec3(), _s2 = new Vec3(), _s3 = new Vec3(), _s4 = new Vec3(), _s5 = new Vec3(), _sm = new Mat4(), _shq = new Quat();
   /** seat every weapon in its fist the way a real one is held, through the eyes too (left as the poses there were
@@ -3114,9 +3121,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const sheathe = !!offHeld && a?.name === 'drink' && !fp && a.t > DRINK_SHEATHED[0] && a.t < DRINK_SHEATHED[1];
     if (offHeld && sheathe !== sheathed) {
       sheathed = sheathe;
-      const h = offHeld.hang ?? { at: 0.1, down: true };
-      (sheathe ? (h.down ? hangDown : hangUp) : gripL).add(offHeld.group);
-      offHeld.group.position.set(0, sheathe ? -h.at : 0, 0); offHeld.group.rotation.y = sheathe ? 0 : MOUNT;
+      wearHooks(held, offHeld, sheathe);
+      (sheathe ? hooks.L.ring : gripL).add(offHeld.group);
+      offHeld.group.position.set(0, sheathe ? -(offHeld.hang?.at ?? 0.1) : 0, 0); offHeld.group.rotation.y = sheathe ? 0 : MOUNT;
     }
     // (the weapons in his hands are swung through a strike and its follow-through, for the trail they leave)
     struck.length = 0;
@@ -4634,8 +4641,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     stows: () => [
       // (a pair is put by as a two-hander is: on a low seat no arm lays two across his lap within its range, and they
       // went through each other)
-      ...(held ? [{ node: grip, left: false, long: held.off != null || !!offHeld }] : []),
-      ...(offHeld ? [{ node: gripL, left: true, long: true }] : []),
+      ...(held ? [{ node: grip, left: false, long: held.off != null || !!offHeld, belt: onBelt(held, false) }] : []),
+      ...(offHeld ? [{ node: gripL, left: true, long: true, belt: onBelt(offHeld, true) }] : []),
       ...(shield.visible ? [{ node: shield, left: true }] : []),
     ],
     // A two-hander has its own pickup in the seat's hand stages.

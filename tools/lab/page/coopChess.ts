@@ -14,7 +14,7 @@ import { Vec3 } from './sceneApi';
 import { villageObject } from '../../../src/game/village';
 import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
-import { carriedBy, meshesDrawn, withShown } from './sitHung';
+import { carriedBy, hangsOnBelt, meshesDrawn, missedOffBelt, withShown, type Held } from './sitHung';
 import type { Model } from '../../../src/types';
 import type { Node } from './sceneApi';
 import { putAway, setTraceConsent } from '../../../src/perf/consent';
@@ -37,7 +37,28 @@ function gearPlanted(): number[] {
   return first.map((piece, i) => (piece ? withShown(piece, () => gearShown()[i]) : 0));
 }
 
-type Action = 'think' | 'nod' | 'shake' | 'cheer' | 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
+/** the short weapon each hero was given, as his model listed it before he sat */
+const shortHeld = new WeakMap<Model, Held>();
+const shortOf = (model: Model): Held => shortHeld.get(model) ?? [];
+
+/** what each class holds to play at the tavern's stools with: a weapon that hangs on his belt there */
+const SHORT: Partial<Record<string, string>> = { mage: 'Wand', warrior: 'Sword' };
+
+/** Every hero on this game's screen, its own and its partners', holding a short weapon (what the rolled ones are is
+ *  chance). */
+function takeShortWeapons(): void {
+  for (const hero of G.players) {
+    const weapon = SHORT[hero.cls.id];
+    if (!weapon) continue;
+    hero.gear = { ...hero.gear, weapon, twoHanded: false, offWeapon: null };
+    hero.fitToGear();
+    hero.model.setGear?.(hero.gear);
+    shortHeld.set(hero.model, hero.model.stows?.() ?? []);
+  }
+}
+
+type Action = 'short'
+  | 'think' | 'nod' | 'shake' | 'cheer' | 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
   | 'teams' | 'free' | 'hard' | 'expert' | 'inviteAll' | 'pawn';
 type FilmAction = 'setup' | 'open' | 'choose' | 'hold' | 'drop' | 'room' | 'seat' | 'top';
 interface Drag { event: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel'; x: number; rank: number }
@@ -52,6 +73,7 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     G.player.walkTo = null;
     G.player.place(new Vec3(x + (from === 'host' ? 0 : 1.45), G.player.pos.y, z), Math.PI);
   }
+  if (action === 'short') takeShortWeapons();
   if (action === 'hold') {
     mouse('pointerdown', from);
     mouse('pointermove', to);
@@ -163,6 +185,9 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     picker: G.player.sitting.sat && !!document.querySelector('#chess:not(.hidden) .ch-list:not(.hidden) .ch-card'),
     menu: G.menuOpen, paused: G.paused, covered: document.getElementById('chess')!.inert,
     partners: chessPartners().length,
+    short: G.players.filter(({ cls }) => SHORT[cls.id]).length,
+    hung: G.players.map(({ model }) => hangsOnBelt(model, shortOf(model))),
+    unhung: G.players.some(({ model }) => missedOffBelt(model, shortOf(model))),
     gear: gearShown(), planted: gearPlanted(), drawn: G.players.map(p => p.obj.visible),
     partner: chessPartners().some(p => p.id === m?.with && !p.player.away && p.player.obj.visible),
     open: !!document.querySelector('#chess:not(.hidden)'),

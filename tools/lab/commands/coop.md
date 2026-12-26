@@ -44,7 +44,8 @@ host never wants the server, so its own game runs the fight (no wave on the serv
 
 `coop --scenarios chess` starts at the tavern. Two people team up against two Hard Wisps. Use `--party 3`
 for three people and one Expert Wisp in Free-for-all, or `--party 4` for all-human teams. The host uses
-the difficulty slider after friends join. Every client checks the Wisp labels and the position after
+the difficulty slider after friends join. A mage and a warrior each hold a short weapon (a wand, a sword: `--class warrior`), which must hang in its hook on
+his belt on every screen once they sit. Every client checks the Wisp labels and the position after
 each move. The game plays the Wisp turns. Leaving the round returns everyone to the seated picker.
 
 Add `--pictures` to record the host’s opening round. The lab draws the lobby, holds for invitations

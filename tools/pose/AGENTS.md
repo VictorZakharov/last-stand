@@ -61,6 +61,46 @@ was waiting for commands. What went wrong, so it isn't done again:
 - This PC too busy (a page over 20 s to come up): film on a lent PC (`loaner run ... npm run -s pose -- x.json --film`),
   which keeps its frames in `out/x-frames` as it has no ffmpeg; `loaner get` them, then `--join` here.
 - The strip and film are of the model's own pose: no wind, no other animation, no terrain.
+- **Look at what he holds before posing it.** `gearOf` never told his model what he had put by, so a mage's wand was
+  drawn as his full staff, and a wand was posed twice as long as it is. It says so now (`putBy`), as the game does.
+- **A move begun before the last one ended jumps** (`pieces`: each moment plus how long it takes, against the next), and
+  so does his fist where the next place doesn't say its `holds`. Both passed unread, as only a piece in his hand was
+  read for jerks; `jumps from one frame to the next` reads every step now. `test/bad/belt-wand-jumps.json` must say both.
+- **A reading is taken to a motion's end only if `--at` is**: the play stops at the last moment asked for (`--at 60`).
+- **Nothing goes behind a mage's belts**: they lie tight on his coat, and a wand put through them went into the cloth.
+  It hangs outside them in a hook of his belt (`hook`, `src/entities/models/beltHook.ts`).
+- **What crosses his front crosses wide of it**: 10 cm clear at the far end, not just clear. The game's idle turns what
+  he holds a few degrees in his fist, and the wand that passed here sank into his coat there (`lab sitmotions` reads it).
+- **An empty hand is given something to do, or it reads as a fault.** Kept out of a sword's way on his belly, his left hand
+  looked like a stomach ache; on his hip by the hook it steadies his belt.
+- **What hangs drops as it's let go, and his hand rests on its hilt** (`hangs`, `sat`, `onHilt` in `belt-sword.json`). A
+  sword that stayed as his hand had left it, 25° below level, read as glued on: let go it falls to 44° (`takes`), and
+  tips up to 34° as he sits. His free hand went over the hilt to his thigh, hung in the air there, then went down through
+  the table's edge: on the hilt it has a reason to be, and never passes the table. It's told every 0.15 s while he moves,
+  slid toward the pommel as he bends, when his elbow can't fold far enough (`onPommel`). The scepter's butt clears the
+  table's top at that slant, where nearer level it went through its rim, 28 cm ahead of his hips and 15 above.
+- **A blade is turned over ahead of him, never beside his head** (`swung`): straight from upright to across him it swept
+  his neck, and turned over in a quarter second it weighed nothing. It tips ahead, then down, in half a second.
+- **An empty hand comes back from over his shoulder by his side** (`shieldSide`): straight to his belt it went down his
+  face in 0.3 s. He starts to sit once it's down.
+- **A hand moved on his thigh moves his forearm**: 7 cm nearer his hip, clear of the chess table's edge, it leaned 3 cm
+  into the axe that hung head up at his side all the while he sat. Read the whole of it again.
+- **A `LOOK` line is of the motion named after it**, not before: several played at once print each one's readings first.
+- **A weapon hangs across from its hand, its blade or its head down** (from the owner, of an axe hung head up: "axe
+  should be blade down, for safety"; an axe and a mace go by the sword's motion). A place with `hook: "L"` or `"R"`
+  is measured from that hip's ring: `grip` how far the point it hangs by is from the ring's middle, `points` how it
+  hangs, `faces` how it's turned (a guard lies along his body, or it stands out into the table). Behind the hip the ring took his hand
+  behind his ribs; a sword at its own hand's side had to be drawn a metre up past his face. What tips up behind him as he
+  sits swings with a place of its own (`sat`). A pair is put by one after the other, the first hand out of the way.
+- **An empty hand is on its way past his thigh, not on it, at `thigh: 0`**: a place measured from the hip's joint. Held to
+  his leg there as a hand at rest is, it strayed 11 to 19 cm in the game.
+- **A hand far over his shoulder goes out past it on its way to his front** (`shieldHigh` between `shieldOver` and the
+  next): straight there his arm turned over through its top, the hand crossed his face, and coming back it went 23 cm in
+  a frame, unread. `his hand L jumps from one frame to the next` reads it (`leapsOf`, `flow.ts`). What it takes there is
+  taken once the arm has arrived, not 0.1 s before: the piece came to a hand still on its way.
+- **`--check` reads each thing from what carries it** (`carriedBy`, `bakeCheck.ts`): his idle sways him by the clock, 5 cm
+  otherwise at the chest and 9 at the hips than in the studio as he rises, and an axe on his belt read as 9.6 cm off with
+  nothing wrong. `--told` prints each hand and piece over time, and every frame round the worst.
 - **What the studio doesn't read, it must not be said to pass.** The owner saw two faults in a clip it had called fine
   but for small drops: his arm through his shield (arms were left out of the clipping, "as they hold it") and the axe
   jerking (nothing read how a piece moves). Both are read now (`touch.ts`'s `depthInLimb`, `flow.ts`), and that motion

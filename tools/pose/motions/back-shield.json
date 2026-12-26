@@ -2,12 +2,13 @@
   "hero": "warrior",
   "shield": true,
   "seat": { "kind": "bench", "top": 0.58, "depth": 0.4 },
-  "seconds": 8.8,
+  "seconds": 9,
   "places": {
     "shieldUp": { "grip": [0.45, 0.4, 0.2], "points": [0, 1, 0], "faces": [0.8, 0.3, 0.5], "round": true, "chest": true },
     "shieldOver": { "grip": [0.24, 0.4, -0.3], "points": [0, 1, 0], "faces": [0, 0.15, -1], "round": true, "chest": true },
     "shieldHigh": { "grip": [0.5, 0.5, 0], "points": [0, 1, 0], "faces": [0.7, 0.65, -0.1], "round": true, "chest": true },
-    "shieldBack": { "grip": [0.06, 0.1, -0.4], "points": [0, 1, 0], "faces": [0, 0.1, -1], "round": true, "chest": true, "takes": 0.35 },
+    "shieldDown": { "grip": [0.05, 0.06, -0.42], "points": [0, 1, 0], "faces": [0, 0.1, -1], "round": true, "chest": true, "takes": 0.35 },
+    "shieldBack": { "grip": [0.04, 0, -0.23], "points": [0, 1, 0], "faces": [0, 0.06, -1], "round": true, "chest": true, "takes": 0.4 },
     "onThighR": { "grip": [-0.02, 0.07, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
     "onThighL": { "grip": [0.02, 0.075, 0], "points": [0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 }
   },
@@ -17,11 +18,11 @@
   "armR": [[0, "stood"], [2.8, "stood"], [3.64, "onThighR"], [3.82, "onThighR"], [4, "onThighR"], [4.8, "onThighR"],
            [4.94, "onThighR"], [5.08, "onThighR"], [5.22, "onThighR"], [6, "stood"], [8.8, "stood"]],
   "armL": [[0, "stood"], [0.2, "stood"], [0.9, "shieldUp"], [1.4, "shieldHigh"], [2, "shieldOver"],
-           [2.3, "shieldOver"], [3.6, "onThighL"], [3.7, "onThighL"], [3.85, "onThighL"],
+           [2.3, "shieldOver"], [2.65, "shieldHigh"], [3.6, "onThighL"], [3.7, "onThighL"], [3.85, "onThighL"],
            [4, "onThighL"], [4.8, "onThighL"], [4.95, "onThighL"], [5.1, "onThighL"], [5.2, "onThighL"],
-           [5.3, "onThighL"], [6.45, "shieldOver"], [6.8, "shieldOver"], [7.4, "shieldHigh"], [7.9, "shieldUp"],
-           [8.6, "stood"], [8.8, "stood"]],
+           [5.3, "onThighL"], [6.45, "shieldOver"], [7.03, "shieldOver"], [7.63, "shieldHigh"], [8.13, "shieldUp"],
+           [8.83, "stood"], [9, "stood"]],
   "pieces": {
-    "offhand": [[0, "hand"], [2.1, "shieldBack"], [6.35, "hand"]]
+    "offhand": [[0, "hand"], [2.1, "shieldDown"], [2.5, "shieldBack"], [6.33, "shieldDown", 0.3], [6.65, "hand", 0.35]]
   }
 }

@@ -11,6 +11,7 @@ export const SEAT_KINDS = {
   stone: { top: 0.55, half: 0, across: 0.6 },
   stool: { top: 0.47, half: 0, across: 0.36 },
   tavern: { top: 0.47, half: 0, across: 0.36, room: 'tavern' },
+  barstool: { top: 0.66, half: 0, across: 0.36, room: 'tavern' },
   tavernbench: { top: 0.47, half: 0.8, across: 0.32, sit: 0.03, room: 'tavern' },
   bed: { bed: true },
   armchair: { top: 0.48, half: 0, across: 0.5, armchair: true },

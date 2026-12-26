@@ -12,7 +12,7 @@ import { envMap } from '../../src/world/props';
 import type { Lab } from '../lab/page/lab';
 import { cameraOn, studio, studioPicture } from '../lab/page/studio';
 import { Actor, type Read, type Spot } from './actor';
-import { flowsOf, stopsOf, type Flow } from './flow';
+import { flowsOf, hopsOf, leapsOf, stopsOf, type Flow } from './flow';
 import type { KeeperAsked, KeeperPlayed } from './keeper';
 import type { ScholarAsked, ScholarPlayed } from './scholar';
 import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
@@ -50,7 +50,10 @@ export interface Asked {
 export interface Played {
   /** each view's pictures in turn, JPEG data URLs */
   pictures: Record<string, string[]>;
-  read: Omit<Read, 'moves'> & { flows: Record<string, Flow[]>; stops: number[] };
+  read: Omit<Read, 'moves' | 'hands'> & {
+    flows: Record<string, Flow[]>; stops: number[]; hops: Record<string, ReturnType<typeof hopsOf>>;
+    leaps: Record<string, number[]>;
+  };
   /** by moment, where asked for */
   where: { t: number; spots: Record<string, Spot> }[];
   took: { build: number; solve: number; play: number };
@@ -74,6 +77,19 @@ async function boot(): Promise<void> {
 
 const booted = boot();
 
+/** A stool of `radius`, its round seat's top at `top` (m), on four legs. */
+function stool(top: number, radius: number, wood: LitMaterial): Mesh[] {
+  const seat = new Mesh(shapes.cylinder(radius, radius, BOARD, 32), wood);
+  seat.position.y = top - BOARD / 2;
+  const legs = [45, 135, 225, 315].map((degrees) => {
+    const leg = new Mesh(shapes.cylinder(0.02, 0.025, top - BOARD, 10), wood);
+    const turn = degrees * Math.PI / 180;
+    leg.position.set(Math.sin(turn) * radius * 0.7, (top - BOARD) / 2, Math.cos(turn) * radius * 0.7);
+    return leg;
+  });
+  return [seat, ...legs];
+}
+
 /** The ground, and what he sits on, at the middle. */
 function setting(motion: Motion): Mesh[] {
   const ground = new Mesh(shapes.cylinder(1.6, 1.6, 0.02, 48), new LitMaterial({ color: 0x6d6a5e }));
@@ -83,6 +99,7 @@ function setting(motion: Motion): Mesh[] {
   const top = seat.top ?? SEAT_TOP;
   const deep = seat.depth ?? BENCH_DEEP;
   const wood = new LitMaterial({ color: 0x6b4a2f });
+  if (seat.kind === 'stool') return [ground, ...stool(top, deep / 2, wood)];
   const log = seat.kind === 'log';
   const block = new Mesh(
     log ? shapes.cylinder(top / 2, top / 2, SEAT_HALF * 2, 28) : shapes.box(SEAT_HALF * 2, BOARD, deep), wood,
@@ -117,6 +134,7 @@ async function play(motion: Motion, { views, moments, film, where: asksWhere }: 
   actor.read.load = {};
   actor.read.joints = {};
   actor.read.moves = {};
+  actor.read.hands = { L: [], R: [] };
   marks.push(performance.now());
   const scene = studio(true);
   scene.add(actor.model.root, ...setting(motion));
@@ -141,10 +159,12 @@ async function play(motion: Motion, { views, moments, film, where: asksWhere }: 
   const [build, solve, played] = marks.slice(1).map((mark, k) => mark - marks[k]);
   scene.remove(actor.model.root);
   actor.model.dispose();
-  const { moves, ...read } = actor.read;
+  const { moves, hands, ...read } = actor.read;
   const flows = Object.fromEntries(Object.entries(moves).map(([piece, samples]) => [piece, flowsOf(samples)]));
   const stops = stopsOf(moves.weapon ?? []);
-  return { pictures, read: { ...read, flows, stops }, where, took: { build, solve, play: played } };
+  const hops = Object.fromEntries(Object.entries(moves).map(([piece, samples]) => [piece, hopsOf(samples)]));
+  const leaps = Object.fromEntries(Object.entries(hands).map(([side, went]) => [side, leapsOf(went)]));
+  return { pictures, read: { ...read, flows, stops, hops, leaps }, where, took: { build, solve, play: played } };
 }
 
 function jpegOf(image: ImageData): string {

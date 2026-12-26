@@ -38,7 +38,9 @@ import { RARITIES } from '../../data/items';
 import { Dye } from './dye';
 import { ItemGlows } from './itemGlow';
 import { lanternLight } from './mageLantern';
+import { beltHook } from './beltHook';
 import { crystalOrb } from './mageOrb';
+import type { OnBelt } from '../sitMotions';
 import { wardrobe } from './mageWardrobe';
 import { mageHeadwear } from './mageHeadwear';
 import { crystalCut } from './mageCrystal';
@@ -71,6 +73,9 @@ const SLUNG_IN = 1.07, SLUNG_IN_BACK = 1.03;
  *  hip, clear of the hanging arm; without it at the side of the hip, against the thigh, just behind the arm (at the
  *  back, without the coat, it lay glued to his seat); and how far it draws in along its face without the coat (m) */
 const BOOK_AT = 2.3, BOOK_AT_BARE = 1.95, BOOK_IN = 0.02;
+/** his short weapons, which hang on his belt by the top of their grip, the crystal behind him (how far up it from his
+ *  hand the ring has it, m) */
+const SHORT: Record<string, number | undefined> = { Wand: 0.11, Scepter: 0.11 };
 /** sat on the floor, the book tips out and rises clear of the floor (rad, m): hanging it went 21 cm into the floor;
  *  tipped horizontal from its top it stuck straight out from his hip. */
 const BOOK_LAY = 0.8, BOOK_LIFT = 0.12;
@@ -672,6 +677,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     S.add(stud(0.005), brass, sling, slung(a, 0.0105).toArray(), [0, a, 0]);
   }
   S.add(buckle(0.06, 0.062, 0.009), brass, sling, slung(-0.35, 0.008).toArray(), [0, -0.35, -0.24]);
+  // (a hook on a strap from the waist belt for a wand or a scepter, his short ones, hung there as he sits on a stool)
+  const hook = beltHook(sling, 'hook', 'wand', [0.227, 0.024, 0.045], beltLeather, beltLeather, [0.056, 0.092]);
+  let onBelt: OnBelt | undefined;
   const book = new Node();
   sling.add(book);
   const volume = joint(book);
@@ -1921,7 +1929,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, palm, heldGlow, height: 2.0,
     carried: [staff, book],
-    stows: () => (staff.visible && armed ? [{ node: staff, left: false, kind: 'staff' as const, long: true }] : []),
+    stows: () => (
+      staff.visible && armed ? [{ node: staff, left: false, kind: 'staff' as const, long: true, belt: onBelt }] : []
+    ),
     sitHands: floor => ({ before: 0, after: floor && armed ? 1.05 : 0 }),
     get fists() { return armed && !fp ? [{ hand: 'right' as const, ...fistOn(handR, staff, STAFF_R) }] : []; },
     cloths,
@@ -1981,6 +1991,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const cut = items.set(gear.putBy ?? gear, gloved, gear.chest && (mantle || stole));
       fullStaff.visible = !cut;
       staffFoot = cut?.foot ?? fullFoot;
+      const at = cut && SHORT[cut.base];
+      onBelt = at ? { ring: hook.ring, at, as: 'wand' } : undefined;
+      hook.node.visible = !!at;
       tip.position.y = cut ? cut.top + 0.24 * cut.scale : 1.36 - GRIP;
       tip.scale.setScalar(cut?.scale ?? 1);
       glows.set(gear.putBy ?? gear);

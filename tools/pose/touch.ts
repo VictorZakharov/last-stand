@@ -62,9 +62,15 @@ function frontAt(seat: Motion['seat'], y: number): number {
   return y > top - BOARD && y < top ? (seat.depth ?? BENCH_DEEP) / 2 : -Infinity;
 }
 
+/** How far a seat goes to either side of him (m): a log or a bench runs on, a stool is no wider than it's deep. */
+export const sideOf = (seat: Motion['seat']): number => (
+  seat?.kind === 'stool' ? (seat.depth ?? BENCH_DEEP) / 2 : SEAT_HALF
+);
+
 /** How far ahead `points` (world) must go for the piece to stand just clear of the seat, leaning on it (m). */
 export function clearOfSeat(points: Vec3[], seat: Motion['seat']): number {
-  const ahead = Math.max(...points.map(({ x, y, z }) => (Math.abs(x) < SEAT_HALF ? frontAt(seat, y) - z : -Infinity)));
+  const side = sideOf(seat);
+  const ahead = Math.max(...points.map(({ x, y, z }) => (Math.abs(x) < side ? frontAt(seat, y) - z : -Infinity)));
   return Number.isFinite(ahead) ? ahead : 0;
 }
 
@@ -72,9 +78,10 @@ export function clearOfSeat(points: Vec3[], seat: Motion['seat']): number {
 export function depthInSeat(points: Vec3[], seat: Motion['seat']): number {
   if (!seat || seat.kind === 'ground') return 0;
   const top = seat.top ?? SEAT_TOP;
+  const side = sideOf(seat);
   let deepest = 0;
   for (const { x, y, z } of points) {
-    if (Math.abs(x) > SEAT_HALF) continue;
+    if (Math.abs(x) > side) continue;
     const half = frontAt(seat, y);
     if (Math.abs(z) >= half) continue;
     const depth = seat.kind === 'log'
@@ -85,9 +92,8 @@ export function depthInSeat(points: Vec3[], seat: Motion['seat']): number {
   return deepest;
 }
 
-/** What of his body `points` (world) are in, deepest first: his trunk, his head and his legs (his arms: `depthInLimb`).
- *  `j`'s world matrices up to date. */
-export function depthInBody(points: Vec3[], j: Joints, shape = bodyShape(j)): { part: string; depth: number } {
+/** Which of `shape`'s solids `points` (world) are deepest in, their world matrices up to date. */
+export function depthInSolids(points: Vec3[], shape: BodyShape): { part: string; depth: number } {
   let worst = { part: '', depth: 0 };
   const local = new Vec3();
   for (const { name, at, c, r } of shape.solids) {
@@ -96,15 +102,39 @@ export function depthInBody(points: Vec3[], j: Joints, shape = bodyShape(j)): { 
       local.copy(point).applyMatrix4(into).sub(c);
       const out = Math.hypot(local.x / r.x, local.y / r.y, local.z / r.z);
       if (out >= 1) continue;
-      const depth = out < 1e-6 ? Math.min(r.x, r.y, r.z) : local.length() * (1 / out - 1);
+      // (to the nearest skin, not out along the line from its middle: by that line a hilt at his hip, beside the end of
+      // a long thigh, read 12 cm deep where it was 3)
+      const slope = Math.hypot(local.x / r.x ** 2, local.y / r.y ** 2, local.z / r.z ** 2);
+      const depth = Math.min(r.x, r.y, r.z, ((1 - out) * out) / Math.max(slope, 1e-6));
       if (depth > worst.depth) worst = { part: name, depth };
     }
   }
+  return worst;
+}
+
+/** What of his body `points` (world) are in, deepest first: his trunk, his head and his legs (his arms: `depthInLimb`).
+ *  `j`'s world matrices up to date. */
+export function depthInBody(points: Vec3[], j: Joints, shape = bodyShape(j)): { part: string; depth: number } {
+  let worst = depthInSolids(points, shape);
   for (const [name, knee, ankle] of [['shinL', j.kneeL, j.ankleL], ['shinR', j.kneeR, j.ankleR]] as const) {
     const depth = depthInBar(points, knee.getWorldPosition(new Vec3()), ankle.getWorldPosition(new Vec3()), SHIN);
     if (depth > worst.depth) worst = { part: name, depth };
   }
   return worst;
+}
+
+/** The belt over a hero's waist as it's drawn (mage.ts's `belt`, warrior.ts's strap across his hips): it stands 3 to 5 cm
+ *  off his body's own shape, and a wand on its way to its hook sank into it unread. */
+const BELTS = {
+  mage: { on: 'spine', y: 0.02, r: [0.167, 0.09, 0.155] },
+  warrior: { on: 'hips', y: 0.02, r: [0.205, 0.09, 0.175] },
+} as const;
+
+/** His belt alone, for what goes onto it (`depthInBody`'s shape): none for a hero who hangs nothing there. */
+export function beltShape(j: Joints, hero: string): BodyShape {
+  const belt = BELTS[hero as keyof typeof BELTS];
+  const solids = belt ? [{ name: 'belt', at: j[belt.on], c: new Vec3(0, belt.y, 0), r: new Vec3(...belt.r) }] : [];
+  return { solids, limbs: [], pairs: [] };
 }
 
 /** How deep the deepest of `points` (world) is in one of his arms' limbs (m). */
