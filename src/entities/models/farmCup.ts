@@ -8,6 +8,10 @@ import { fistReach, fistTurn, hold, seatHeld, type Hand } from './hands';
 import { toGroup, type Head } from './head';
 import { joint, type Joints } from './rig';
 
+// With the cup at the lips the knuckles lie a little higher on the staves than the
+// heel of the hand. The same angle sets the wrist target and each finger's wrap.
+export const mugSlant = (lift: number) => 0.24 * lift;
+
 export function farmCup(j: Joints, kit: ReturnType<typeof createKit>, right: Hand, head: Head, her: boolean) {
   const mug = buildMug(kit);
   setMugBrew(mug, her ? 'cider' : 'ale');
@@ -45,10 +49,11 @@ export function farmCup(j: Joints, kit: ReturnType<typeof createKit>, right: Han
       goal.lerp(j.root.localToWorld(wrist.copy(point)), 1 - lift);
       goal.addScaledVector(axis, -above * sc);
       goal.addScaledVector(near.set(0, 0, 1).applyQuaternion(turn), 0.068 * Math.sin(Math.PI * lift));
-      pole.set(-0.85 - 0.05 * lift, -0.75 + 0.28 * lift, -0.47 + 0.84 * lift).applyQuaternion(turn).normalize();
+      pole.set(-0.85, -0.75 - 0.08 * lift, -0.47 + 0.66 * lift).applyQuaternion(turn).normalize();
       j.shoulderR.getWorldPosition(up).addScaledVector(pole, j.P.upperL * sc).sub(goal).normalize();
-      fistReach(right, axis, up, MUG.gripR, wrist);
-      fistTurn(right, axis, up, hand);
+      const slant = mugSlant(lift);
+      fistReach(right, axis, up, MUG.gripR, wrist, slant);
+      fistTurn(right, axis, up, hand, slant);
       wrist.negate().add(goal);
       // While the fingers close, the mug still stands on the table. Bring the open palm
       // around its outside before taking its weight, and reverse that path on release.
@@ -62,11 +67,11 @@ export function farmCup(j: Joints, kit: ReturnType<typeof createKit>, right: Han
         return;
       }
       returnTo(j.handR);
-      const fit = solveArm(j, false, { wrist, hand, pole, keep: 28, roll: { axis, at: goal, range: 0.8 } });
+      const fit = solveArm(j, false, { wrist, hand, pole, keep: 28 + 10 * lift, wristW: 0.54 * lift, roll: { axis, at: goal, range: 0.8 } });
       // Follow the solver's choice of elbow around the grip. The badge stays forward as the wrist turns.
       j.handR.getWorldQuaternion(turn);
       up.applyAxisAngle(axis, fit.roll);
-      hold(right, axis, MUG.gripR, up);
+      hold(right, axis, MUG.gripR, up, slant);
       seatHeld(right, grip, MUG.gripR);
       grip.quaternion.copy(turn.invert()).multiply(cupTurn);
     },

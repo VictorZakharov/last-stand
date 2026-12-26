@@ -142,7 +142,7 @@ export function readHand(hand: Hand, handle: Handle): Omit<Record<Reading, numbe
 }
 
 /** How far his forearm's skin is from his hand's own section where they meet (mm), each as it's drawn. */
-class Rim {
+export class Rim {
   private readonly at: number[] = [];
 
   constructor(private readonly skin: SkinnedMesh, private readonly hand: Hand) {

@@ -9,6 +9,7 @@ import type { Supper } from '../../data/farmSupper';
 import { buildHumanoid, idle, joint, part, resetPose, type Joints } from './rig';
 import { stripRig } from './shapes';
 import { bare, buildHand, poseHand } from './hands';
+import { bareForearm } from './keeperForearm';
 import { buildNeck, handSkin, headSteps, readyHead, type HeadSpec } from './head';
 import { workWear } from './farmWear';
 import { FolkGait } from './folkGait';
@@ -52,10 +53,14 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   yield;
   buildNeck(j.neck, kit, spec.who, j.P.neckL, j.head);
   for (const h of head.hair.slice(1)) h.visible = false;
-  const { hat, drape, hide: leather } = yield* workWear(j, head, kit, skin, her);
-  const hands = { L: buildHand(j.handL, 1, skin, skin, 1, skin), R: buildHand(j.handR, -1, skin, skin, 1, skin) };
+  const scale = her ? 0.9 : 0.98;
+  const hands = { L: buildHand(j.handL, 1, skin, skin, scale, skin), R: buildHand(j.handR, -1, skin, skin, scale, skin) };
   bare(hands.L, true);
   bare(hands.R, true);
+  yield;
+  const { hat, drape, hide: leather } = yield* workWear(j, head, kit, her, hands);
+  const left = bareForearm(j.shoulderL, j.elbowL, j.handL, hands.L, j.P.foreL, skin);
+  const right = bareForearm(j.shoulderR, j.elbowR, j.handR, hands.R, j.P.foreL, skin);
   yield;
   const box = joint(root, 0, 1.122, 0.39);
   box.rotation.set(0.045, Math.PI, 0, 'YXZ');
@@ -97,9 +102,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
       if (hauling) {
         poseHand(hands.L, 0.8, 0.68);
         poseHand(hands.R, 0.8, 0.68);
-        return;
-      }
-      if (box.visible) {
+      } else if (box.visible) {
         box.getWorldPosition(aim);
         box.getWorldQuaternion(turn);
         readingPose(j, hands, { at: aim, turn, reach: 1, read: 0, t, size, hand: 0 });
@@ -124,6 +127,10 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
         j.shoulderL.rotation.x -= j.spine.rotation.x + j.chest.rotation.x;
         j.shoulderL.rotation.z += 0.15 * reach;
       }
+      // The cup turns the visible palm on the hand joint. Finish both wrist skins
+      // after the final arm and finger solve, including the pail and crate.
+      left.bend();
+      right.bend();
     },
   };
 }

@@ -30,17 +30,23 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
     const chest = side !== s ? laugh : 0;
     const accent = side === s ? stress : 0;
     const open = wide + shrug;
+    const down = 1 - Math.max(open, tell, chest, accent);
+    const nearCup = s < 0 ? down : 0;
+    // Rest the left fingers on the boards. The curved right hand stays a little
+    // closer to the body, with a finger's width of daylight before the mug.
+    const height = 0.074 - (her ? 0.032 : 0.028) * down + 0.006 * nearCup;
+    const forward = 0.304 - (her ? 0.065 : 0.105) * nearCup;
     hand.set(s * (0.319 + 0.08 * wide - 0.094 * tell - 0.148 * chest + 0.056 * shrug - 0.04 * accent),
-      top + 0.074 + 0.233 * wide + 0.253 * tell + 0.299 * chest + 0.22 * shrug + 0.082 * accent,
-      0.304 + 0.064 * wide + 0.14 * tell * tell - 0.148 * chest - 0.056 * shrug + 0.036 * lean - 0.034 * shy);
+      top + height + 0.233 * wide + 0.253 * tell + 0.299 * chest + 0.22 * shrug + 0.082 * accent,
+      forward + 0.064 * wide + 0.14 * tell * tell - 0.148 * chest - 0.056 * shrug + 0.024 * lean - 0.018 * shy);
     if (settle < 1) hand.lerp(start.set(s * 0.32, 1.04, 0.14), 1 - settle);
     root.localToWorld(hand);
-    turn.setFromEuler(angles.set(-1.435 - 0.125 * (wide + tell + chest + shrug) - 0.22 * wide - 0.65 * chest - 0.49 * shrug - 0.19 * accent,
-      s * (0.26 + 0.92 * tell + 1.15 * wide + 0.92 * chest + 1.8 * shrug + 0.24 * shy), -s * 0.76 * chest));
+    turn.setFromEuler(angles.set(-1.55 - 0.22 * wide - 0.65 * chest - 0.49 * shrug - 0.19 * accent,
+      s * (0.16 + 0.46 * nearCup + 1.02 * tell + 1.25 * wide + 1.02 * chest + 1.9 * shrug + 0.12 * shy), -s * (0.76 * chest + 0.14 * down)));
     turn.premultiply(root.getWorldQuaternion(world));
     const reach = s < 0 ? v.reach : 0;
     const fingers = s > 0 ? left : cup.right;
-    poseHand(fingers, 0.21 - 0.1 * open + 0.25 * tell + 0.13 * chest + 0.53 * reach,
+    poseHand(fingers, 0.21 + 0.056 * down + 0.071 * nearCup - 0.1 * open + 0.25 * tell + 0.13 * chest + 0.41 * reach,
       0.2 + 0.34 * open + 0.11 * accent, tell * 0.8);
     // poseHand points two fingers together. Let the middle curl back first.
     if (tell) for (const joint of fingers.f[1].j) joint.rotation.x += 0.73 * tell;
@@ -48,7 +54,7 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
       cup.grasp(rest, 0, 0, v.fill, { at: hand, turn, reach });
     } else {
       pole.set((0.65 + 0.42 * tell) * s, -0.87 + 0.34 * tell, -0.65).transformDirection(root.matrixWorld);
-      solveArm(j, s > 0, { wrist: hand, pole, keep: 135 + 235 * tell, hand: turn });
+      solveArm(j, s > 0, { wrist: hand, pole, keep: 135 + 235 * tell, hand: turn, wristW: 1.8 * (1 - down) });
     }
   }
   let face: ReturnType<typeof beginFaceSpeech> | undefined;

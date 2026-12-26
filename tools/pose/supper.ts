@@ -1,6 +1,7 @@
 // Condense the walks out of the supper. Bring the peg, counter and bench to the studio mark.
 import { LitMaterial, Vec3 } from '../../src/engine/api/index.ts';
 import { fistOn } from '../../src/entities/models/hands';
+import { mugSlant } from '../../src/entities/models/farmCup';
 import { MUG } from '../../src/entities/models/mugDetail';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import type { FarmBody } from '../../src/entities/models/farmWorker';
@@ -43,7 +44,8 @@ export function supperStudy(body: FarmBody) {
         frames++;
         const { along, off, across, curl } = fistOn(right, grip, MUG.gripR);
         worst = Math.max(worst, Math.hypot(along, off));
-        if (worst > 0.002 || across > 0.02 || curl < 0.34) throw new Error(`Cup loose at ${t}s`);
+        const slant = v.cup === 'table' ? mugSlant(v.lift) : 0;
+        if (worst > 0.002 || Math.abs(across - slant) > 0.02 || curl < 0.34) throw new Error(`Cup loose at ${t}s`);
         if (v.cup === 'table' && v.lift > 0.999) {
           mug.updateWorldMatrix(true, false);
           const rim = mug.localToWorld(new Vec3(0, MUG.up, -MUG.rimR));

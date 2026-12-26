@@ -1,9 +1,11 @@
 // Cut the two workers' clothes on the same rig. Only the boots and shirt pattern are shared.
-import { DoubleSide, Vec3, mergeGeometries, type Material, type Geometry } from '../../engine/api/index.ts';
+import { DoubleSide, Vec3, mergeGeometries, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { createKit } from '../../core/materials';
 import { cloth, felt, oiled, leather, wool, pbrMaterialMaps } from '../../core/textures';
 import { joint, part, type Joints } from './rig';
+import { wristOf } from './build';
+import type { Hand } from './hands';
 import type { Head } from './head';
 import { cord, rowsSurface, sleeve } from './merchant';
 import { gardenDress } from './gardenDress';
@@ -14,7 +16,7 @@ const ring = (r: number, y: number, thick: number, deep = 1) =>
 const sides = [-1, 1];
 type Kit = ReturnType<typeof createKit>;
 
-export function* workWear(j: Joints, head: Head, kit: Kit, skin: Material, her: boolean) {
+export function* workWear(j: Joints, head: Head, kit: Kit, her: boolean, hands: { L: Hand; R: Hand }) {
   const fabric = (color: number, weave = cloth, roughness = 0.91) =>
     kit.std({ color, roughness, ...pbrMaterialMaps(weave(), 1, 0.52) });
   const hide = fabric(0x502c1e, leather, 0.68), cognac = fabric(0xa86535, oiled, 0.67);
@@ -148,7 +150,7 @@ export function* workWear(j: Joints, head: Head, kit: Kit, skin: Material, her: 
   }
   yield;
   for (const side of ['L', 'R'] as const) {
-    const shoulder = j[`shoulder${side}`], elbow = j[`elbow${side}`], s = side === 'R' ? -1 : 1;
+    const shoulder = j[`shoulder${side}`], s = side === 'R' ? -1 : 1;
     const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
     const size = her ? 0.9 : 1;
     part(sleeve([[0.054, -0.285], [0.07, -0.254], [0.08, -0.213], [0.071, -0.188], [0.079, -0.17], [0.068, -0.135],
@@ -157,11 +159,9 @@ export function* workWear(j: Joints, head: Head, kit: Kit, skin: Material, her: 
     part(sleeve([[0.05, -0.282], [0.074, -0.274], [0.076, -0.26], [0.072, -0.252], [0.08, -0.241],
       [0.079, -0.226], [0.07, -0.222]], 0.055, 4).scale(size, 1, size), her ? shirt : fabric(0x95abb1, wool), shoulder);
     part(mergeGeometries([ring(0.076 * size, -0.263, 0.0025), ring(0.078 * size, -0.238, 0.0025)]), her ? ribbon : shirt, shoulder);
-    part(shapes.capsule(0.05 * size, 0.066, 5, 14), skin, elbow, 0, 0.01);
-    part(sleeve([[0.029, -0.303], [0.032, -0.258], [0.036, -0.216], [0.048, -0.14], [0.056, -0.08], [0.051, 0]],
-      0.02, 2).scale(size, 1, size), skin, elbow);
-    part(shapes.sphere(0.035, 12, 8), skin, j[`hand${side}`]);
-    part(ring(0.037 * size, -0.223, 0.005), her ? brass : hide, elbow);
+    // The section here has the hand's roll and scale, including when it turns around a cup.
+    const hand = hands[side], [half, deep] = wristOf(hand.build, 1);
+    part(ring(half + 0.002, 0.008, her ? 0.003 : 0.0045, (deep + 0.002) / (half + 0.002)), her ? brass : hide, hand.vis);
     part(sleeve([[0.07, -0.48], [0.084, -0.407], [0.078, -0.36], [0.097, -0.228], [0.103, -0.1], [0.088, 0.048]], 0.07, 8), hose, thigh);
     part(shapes.capsule(0.073, 0.11, 6, 16), hose, knee, 0, -0.046);
     part(sleeve([[0.054, -0.455], [0.061, -0.378], [0.056, -0.35], [0.066, -0.327], [0.059, -0.282],

@@ -1,6 +1,6 @@
 // Run the village arms at the real long table. Exercise the full gestures first, then the sip,
 // settling onto the bench and getting up. Use both skinned hands, including all ten fingertips.
-import { LitMaterial, Mesh, Vec3 } from '../../src/engine/api/index.ts';
+import { LitMaterial, Mesh, SkinnedMesh, Vec3 } from '../../src/engine/api/index.ts';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import { part } from '../../src/entities/models/rig';
 import { drawnSkin, type Hand } from '../../src/entities/models/hands';
@@ -9,6 +9,7 @@ import { conversations, SUPPER_SECONDS, TO_BENCH } from '../../src/data/farmConv
 import { supperAt } from '../../src/data/farmSupper';
 import type { FarmBody } from '../../src/entities/models/farmWorker';
 import { placeVertices } from '../lab/page/geometry';
+import { GRIP_MOST, Rim } from '../lab/page/keeperGrips';
 
 export function tableStudy(body: FarmBody) {
   const j = body.joints, root = body.root, sc = root.scale.x;
@@ -18,15 +19,27 @@ export function tableStudy(body: FarmBody) {
   part(shapes.box(1.4, 0.064, 0.32), wood, root, 0, 0.42 / sc, 0);
   const weight = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
   const minima = { left: Infinity, right: Infinity, forearm: Infinity }, when = { left: 0, right: 0, forearm: 0 };
+  const rest = { left: 0, right: 0 }, worst = { left: 0, right: 0 }, peak = { left: 0, right: 0 };
+  const fore = new Vec3(), palm = new Vec3();
+  let parted = 0;
   function check(hand: Hand, side: 'left' | 'right') {
     const skin = drawnSkin(hand);
     const elbow = side === 'left' ? j.elbowL : j.elbowR;
     const arm = [...elbow.children, ...hand.vis.parent!.children].filter((node): node is Mesh => node instanceof Mesh);
-    if (!arm.length) throw new Error('No forearm to check');
+    const sleeve = arm.find(node => node instanceof SkinnedMesh);
+    if (!(sleeve instanceof SkinnedMesh)) throw new Error('No skinned forearm to check');
+    const rim = new Rim(sleeve, hand);
     const parts = [skin, ...arm].map(mesh => ({ mesh, points: new Float32Array(3 * mesh.geometry.attributes.position.count) }));
     return (t: number, edge: number) => {
       elbow.updateWorldMatrix(true, true);
+      fore.set(0, -1, 0).transformDirection(elbow.matrixWorld);
+      palm.set(0, -1, 0).transformDirection(hand.vis.matrixWorld);
+      const bend = fore.angleTo(palm) * 180 / Math.PI;
+      if (t === 0) rest[side] = bend;
+      if (bend > worst[side]) { worst[side] = bend; peak[side] = t; }
       skin.bindInverseNow();
+      sleeve.bindInverseNow();
+      parted = Math.max(parted, rim.apart());
       for (const { mesh, points } of parts) {
         const name = mesh === skin ? side : 'forearm';
         placeVertices(mesh, points);
@@ -41,6 +54,7 @@ export function tableStudy(body: FarmBody) {
   const left = check(body.left, 'left'), right = check(body.cup.right, 'right');
   const offset = id === 'stockman' ? 5.5 : 0;
   return {
+    cup: body.cup.mug,
     focus: new Vec3(0, 1.01, 0.19),
     steps: [{ at: 0, step: 'hear' }, { at: 1, step: 'measure' }, { at: 3, step: 'indicate' },
       { at: 4.6, step: 'listen' }, { at: 5.8, step: 'laugh' }, { at: 7.4, step: 'shrug' },
@@ -75,6 +89,11 @@ export function tableStudy(body: FarmBody) {
       const report = (['left', 'right', 'forearm'] as const).map(side =>
         side + ' clearance ' + (1000 * minima[side]).toFixed(1) + ' mm at ' + when[side].toFixed(2) + ' s');
       if (Object.values(minima).some(m => !Number.isFinite(m) || m < -0.001)) throw new Error(report.join(', '));
+      for (const side of ['left', 'right'] as const)
+        report.push(side + ' wrist bend at rest ' + rest[side].toFixed(1) + ' deg, peak ' + worst[side].toFixed(1) + ' deg at ' + peak[side].toFixed(2) + ' s');
+      report.push('wrist seam ' + parted.toFixed(2) + ' mm');
+      if (!Number.isFinite(parted) || parted > GRIP_MOST.parted || Math.max(rest.left, rest.right) > 18)
+        throw new Error(report.join(', '));
       return report;
     },
   };
