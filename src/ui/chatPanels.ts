@@ -11,6 +11,7 @@ import { textField, type Field } from './kit/field';
 import { scrollRoom, scrollTo, scrolls } from './kit/scroll';
 import { safeInsets } from './kit/safeArea';
 import { reducedMotion } from './kit/motion';
+import { alpha } from './kit/theme';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import { accent } from './diagFrame';
@@ -21,6 +22,7 @@ import { statusRowSpan, type RowSpan } from './statusRowPanels';
 import type { Shadow, TextStyle } from './overlay/paint';
 
 const NAME_BLUE = '#7cc0ff';
+const SEND_INK = '#ffe7b0';
 /** the name of one who is no player (src/dev's joined agent), in the badge's gold (`$highlight`, dev.scss) */
 const NAME_ASIDE = '#f0c860';
 const PANEL = 'rgba(17,11,7,.68)';
@@ -120,10 +122,10 @@ function makeChat(page: HTMLElement, touch: boolean): Chat {
     padding: [0, hud(12, scaled)], border: css(1, scaled) }, HUD_KEY);
   pressable({ panel: send, mirror: sendButton, keepsFocus: true });
   standIn(sendButton, send);
-  new Panel(send).say('Send', { face: 'body', size: touch ? css(15, scaled) : 15, color: NAME_BLUE });
+  new Panel(send).say('Send', { face: 'body', size: touch ? css(15, scaled) : 15, color: SEND_INK });
   const enter = new Panel(send, { padding: [0, 3], border: css(1, scaled) },
-    { border: 'rgba(124,192,255,.5)', radius: 3 });
-  new Panel(enter).say('⏎', { face: 'body', size: 15 * 1.15, line: 1, color: NAME_BLUE });
+    { border: alpha(SEND_INK, 0.5), radius: 3 });
+  new Panel(enter).say('⏎', { face: 'body', size: 15 * 1.15, line: 1, color: SEND_INK });
   enter.show(!touch);
   if (touch) send.style({ minHeight: css(40, scaled), minWidth: css(64, scaled) });
   if (touch) fieldPanel.style({ minHeight: css(40, scaled) });
