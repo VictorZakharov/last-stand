@@ -3,9 +3,9 @@ import type { Spot, VillageObject } from './village';
 import type { TowerId } from './watchtowers';
 import { evening } from './farmConversation';
 import { BEDS, GARDEN, GATE } from './garden';
+import { WORKERS, type Worker } from './households';
 
-export type Worker = 'marketGardener' | 'stockman';
-export const FARM_HOME = 'gardener';
+export { FARM_HOME, WORKERS, type Worker } from './households';
 export type Chore = 'tend' | 'feed' | 'look' | 'carry' | 'walk' | 'talk' | 'empty' | 'full' | 'fill' | 'pour';
 export interface Task { at: Spot; face: number; seconds: number; chore: Chore }
 interface Day {
@@ -50,7 +50,6 @@ export const FARM: Record<Worker, Day> = {
   },
 };
 
-export const WORKERS = Object.keys(FARM) as Worker[];
 export const onFarm = new Set<Worker>();
 export const farmObjects: VillageObject[] = WORKERS.map((id) => ({
   id, use: 'talk', name: FARM[id].name, at: [...FARM[id].round[0].at], stand: [...FARM[id].round[0].at],
