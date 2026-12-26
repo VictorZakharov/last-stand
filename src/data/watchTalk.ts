@@ -75,7 +75,7 @@ export const FARM_TALK = {
       ['What grows here?', 'Cabbages, beans, roots and a pumpkin that’s making a bid for the other three beds.'],
       ['Where does it all go?', 'Bertram takes a box for the pot. He pays me in supper and brings the box back full of peelings for the heap.'],
       ['How do you keep the goats out?', 'I shut the gate. Then Hob shuts it properly.'],
-      ['Where do you live?', 'In the Gardener’s Cottage by the windmill. Fenn and Ena keep bees, so my beans never go short of visitors.'],
+      ['Where do you live?', 'Hob and I live in the Gardener’s Cottage by the windmill. Just follow the little path down from the garden.'],
     ],
   }),
   stockman: speakerOf('stockman', {

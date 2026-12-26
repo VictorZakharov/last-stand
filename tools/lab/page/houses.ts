@@ -107,6 +107,8 @@ const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
   { id: 'merchant', view: 'third' },
   { id: 'apiary', view: 'third' },
   { id: 'dyehouse', view: 'top' },
+  { id: 'gardener', view: 'third' },
+  { id: 'gardener', view: 'top' },
   { id: 'orchard', view: 'third' },
   { id: 'pottery', view: 'top' },
 ];
