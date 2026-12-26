@@ -4,10 +4,11 @@ import { Vec3, type Node, type Color } from '../../engine/api/index.ts';
 import { flashFree, release } from '../../fx/lights';
 import { col, particles } from '../../fx/particles';
 import type { Mechanism } from '../data/joinery';
+import { dial, ribbons } from './filigree';
 
 export const DURATION = 3.6;
 const tau = Math.PI * 2;
-const gold = col(0xffc354, 4), sea = col(0x34dfff, 3), foam = col(0xb4fffc, 4), lilac = col(0xb89aff, 4);
+const gold = col(0xffb549, 3), sea = col(0x48dfff, 2), foam = col(0xdeffff, 3), lilac = col(0xc694ff, 3);
 const ease = (x: number) => {
   const u = Math.min(1, Math.max(0, x));
   return u * u * (3 - 2 * u);
@@ -45,28 +46,44 @@ export function perform(id: Mechanism, owner: Node) {
     switch (id) {
       case 'voyager': {
         const hull = joint('Keel'), light = glow(0x4fcfff, .54, .32);
+        const waves = ribbons(owner, rests, 'surf', 6);
         return (t, last) => {
           const lift = ease(t / .53) * ease((DURATION - t) / .61);
           const wave = tau * (t - .22) / 1.04;
           hull.position.y = .42 + lift * (.19 + .051 * Math.sin(wave));
           hull.rotation.z = -.126 * lift * Math.cos(wave);
           hull.rotation.x = .087 * lift * Math.sin(.68 * wave);
-          light(1.1 * lift);
-          // Crests travel from the bowsprit aft, breaking into spray on both sides.
-          samples(last, t, 430, (s, i) => {
-            const along = (i * .618034) % 1;
-            const x = 1.56 * along - .78, phase = 8 * x - 6 * s;
-            const y = .175 + .068 * Math.sin(phase) + .039 * Math.sin(16 * x - 6 * s);
-            for (const side of [-1, 1]) {
-              const z = side * (.125 + .135 * Math.sin(Math.PI * along) + .015 * Math.cos(i));
-              glint(owner, x, y + lift * .23, z, i % 6 ? sea : foam, lift * .103, .36, i % 6 ? .055 : .64);
-            }
+          light(.67 * lift);
+          // Three receding breakers per side. Spray leaves the curling lip on
+          // the downstroke and falls off the bow under gravity.
+          for (let j = 0; j < 6; j++) {
+            const row = j >> 1, side = j % 2 ? 1 : -1;
+            waves(j, [.107, .06, .031][row] * lift, .64 * lift, (p, u) => {
+              const x = (u - .5) * (1.72 + .08 * row);
+              const a = 7.8 * x - wave + row * .73;
+              const shape = Math.sin(Math.PI * u);
+              const crest = (.062 * Math.sin(a) + .018 * Math.sin(2 * a)) * shape;
+              p.set(x + .02 * Math.sin(a), .205 + lift * (.247 + crest - .048 * row - .085 * (1 - shape)),
+                side * (.02 + .24 * shape + .059 * row + .028 * Math.cos(a)));
+            });
+          }
+          samples(last, t, 168, (s, i) => {
+            const side = i % 2 ? 1 : -1, x = (i * .618034 % 1 - .5) * 1.52;
+            const a = 7.8 * x - tau * (s - .22) / 1.04;
+            if (lift < .16 || Math.sin(a) < .14) return;
+            const shape = Math.cos(x * 1.83);
+            owner.localToWorld(point.set(x, .205 + lift * (.19 + .106 * shape), side * (.063 + .237 * shape)));
+            const out = (.14 + .23 * Math.cos(i) ** 2) * side;
+            particles.glow.spawn({ x: point.x, y: point.y, z: point.z, vy: .44 + .64 * Math.sin(i) ** 2,
+              vx: out * Math.sin(owner.rotation.y), vz: out * Math.cos(owner.rotation.y), gravity: 4.7,
+              size: .046 * lift, sizeEnd: .009, color: foam, colorEnd: sea, life: .44 });
           });
         };
       }
       case 'clock': {
         const minute = joint('Minute hand'), hour = joint('Hour hand'), bob = joint('Pendulum');
         const gear = joint('Great wheel'), pinion = joint('Pinion'), light = glow(0xffbc51, 1.89, .52);
+        const sun = dial(owner, rests, 'hours', 1.889, .283);
         return (t, last) => {
           const wind = ease(t / 1.44) * ease((DURATION - t) / 1.35);
           minute.rotation.z = -(2 * tau - Math.atan2(.096, .14)) * wind;
@@ -74,73 +91,108 @@ export function perform(id: Mechanism, owner: Node) {
           gear.rotation.z = tau * wind;
           pinion.rotation.z = -gear.rotation.z * 20 / 13;
           bob.rotation.z = .095 * Math.sin(tau * t / 1.44) * ease(t / .21) * ease((DURATION - t) / .6);
-          light(wind * .11 + .54 * ease((t - 1.32) / .13) * ease((2.42 - t) / .97));
-          if (last < 1.44 && t >= 1.44) {
-            for (let i = 0; i < 12; i++) {
-              const a = tau * i / 12;
-              for (let k = 0; k < 6; k++) {
-                const r = .228 + k * .027;
-                glint(owner, r * Math.sin(a), 1.889 + r * Math.cos(a), .273, gold, .064, .41 + k * .066);
-              }
-            }
-          }
+          const strike = ease((t - 1.35) / .095) * ease((2.22 - t) / .8);
+          const reveal = ease((t - 1.06) / .45) * ease((2.85 - t) / .86);
+          light(wind * .032 + .12 * strike);
+          sun(.58 + .42 * ease((t - 1.25) / .41) + .15 * ease((t - 1.66) / 1.12),
+            -.52 * (1 - wind) - .23 * ease((t - 1.52) / 1.26), .83 * reveal);
+          samples(last, t, 77, (_, i) => {
+            const a = tau * (i % 12) / 12;
+            const r = .274 + .165 * reveal;
+            if (reveal > .2) glint(owner, r * Math.sin(a), 1.889 + r * Math.cos(a), .29,
+              gold, .038 * reveal, .37, -.11 - .21 * Math.sin(i) ** 2);
+          });
+          samples(last, t, 46, () => glint(bob, .025, -.835, .039, gold, .048 * wind, .24));
         };
       }
       case 'orrery': {
         const planets = Array.from({ length: 5 }, (_, i) => {
           const arm = joint('Planet ' + i);
-          return { arm, phase: arm.rotation.y };
+          return { arm, phase: arm.rotation.y, speed: [3, 2, 2, 1, 1][i] };
         });
-        const dial = joint('Meridian'), start = dial.rotation.y, drive = joint('Sun gear');
+        const meridian = joint('Meridian'), start = meridian.rotation.y, drive = joint('Sun gear');
         const light = glow(0xffac46, 1.21, .14);
+        const hot = ribbons(owner, rests, 'ember', 2), cool = ribbons(owner, rests, 'ice', 3);
+        const corona = dial(owner, rests, 'corona', 1.146, 0);
         return (t, last) => {
           const turn = tau * ease(t / DURATION), shine = Math.sin(turn / 2);
           drive.rotation.y = -turn * 2;
-          dial.rotation.y = start - turn;
-          light(.39 * shine);
-          planets.forEach(({ arm, phase }, i) => {
-            arm.rotation.y = phase + turn * [3, 2, 2, 1, 1][i];
-            samples(last, t, 78, () => glint(arm, 0, 0, .24 + i * .08, i % 2 ? gold : sea, .105 * shine, .57));
+          meridian.rotation.y = start - turn;
+          const flare = ease((t - 1.52) / .28) * ease((2.53 - t) / .73);
+          light(.21 * shine + .24 * flare);
+          corona(.51 + .28 * flare, -turn * .32, .26 * shine + .68 * flare);
+          planets.forEach(({ arm, phase, speed }, i) => {
+            arm.rotation.y = phase + turn * speed;
+            const r = .24 + i * .08;
+            (i % 2 ? hot : cool)(i >> 1, .068 * shine, 1.16 * shine, (p, u) => {
+              const behind = (tau * ease(Math.max(0, t - u * .39) / DURATION) - turn) * speed;
+              p.set(r * Math.sin(behind), 0, r * Math.cos(behind));
+            }, arm);
+            samples(last, t, 18, (s, k) => glint(arm, .022 * Math.sin(k), .05 * Math.cos(41 * s), r,
+              i % 2 ? gold : sea, .033 * shine, .42, .067));
           });
         };
       }
       case 'tideGlobe': {
         const globe = joint('Charted seas'), light = glow(0x6ddfff, 1.08, .49);
+        const compass = dial(owner, rests, 'compass', .87, 0);
+        const course = ribbons(owner, rests, 'ember', 1);
+        function trace(p: Vec3, s: number) {
+          const progress = ease(s / 3.02);
+          const lon = 1.22 * Math.sin(tau * progress - 1.2);
+          const lat = .91 * Math.sin(2 * tau * progress - .61);
+          const r = .392 * Math.cos(lat);
+          p.set(r * Math.sin(lon), .866 + .392 * Math.sin(lat), r * Math.cos(lon));
+        }
         return (t, last) => {
           const u = 1 - (1 - t / DURATION) ** 3;
+          const shine = ease(t / .35) * ease((DURATION - t) / .6);
           globe.rotation.y = tau * (2 * u + .022 * Math.sin(5 * Math.PI * u));
-          light(.91 * Math.sin(Math.PI * t / DURATION));
-          // The navigator's star crosses the equator twice and lands on the last coast.
-          samples(last, t, 110, s => {
-            const progress = ease(s / 3.06), longitude = .99 * Math.sin(tau * progress - 1.2);
-            const latitude = .88 * Math.sin(2 * tau * progress - .61);
-            const r = .39 * Math.cos(latitude), x = r * Math.sin(longitude), z = r * Math.cos(longitude);
-            const y = .39 * Math.sin(latitude), end = ease((DURATION - s) / .6);
-            glint(owner, x, .866 + y, z, gold, .077 * end, .81);
-            if (s < 3.06) glint(owner, x, .866 + y, z, foam, .103, .13);
+          light(.27 * shine);
+          compass(.93 + .52 * shine, tau * u, .85 * shine);
+          course(0, .062 * shine, 1.15 * shine, (p, f) => trace(p, t - .68 * f));
+          const landing = ease((t - 2.91) / .11) * ease((3.33 - t) / .31);
+          samples(last, t, 55, s => {
+            trace(point, s);
+            glint(owner, point.x, point.y, point.z, gold, (.121 + .097 * landing) * shine, .16);
+          });
+          samples(last, t, 41, (s, k) => {
+            trace(point, s);
+            glint(owner, point.x, point.y + .026 * Math.sin(k), point.z, foam, .027 * shine, .51, .09);
           });
         };
       }
       case 'beacon': {
         const gem = joint('Vesper crystal'), rings = Array.from({ length: 4 }, (_, i) => joint('Vesper ring ' + i));
         const light = glow(0x9d8aff, 1.24, .16);
+        const outer = ribbons(owner, rests, 'iris', 6), inner = ribbons(owner, rests, 'ice', 6);
         return (t, last) => {
-          const turn = tau * ease(t / DURATION), power = Math.sin(turn / 2);
+          const turn = tau * ease(t / DURATION);
+          const bloom = ease((t - .14) / 1.05) * ease((3.41 - t) / .97);
           gem.rotation.y = -turn * 2;
           rings.forEach((ring, i) => {
             ring.rotation.y = turn;
-            ring.rotation.x = power * .9 * Math.sin(i * Math.PI / 2 + turn);
+            ring.rotation.x = bloom * .9 * Math.sin(i * Math.PI / 2 + turn);
           });
-          light(2.1 * power);
-          samples(last, t, 194, s => {
-            const a = s * 4.6;
-            const r = .13 + power * (.44 + .126 * Math.cos(5 * a));
-            for (let i = 0; i < 3; i++) {
-              const angle = a + tau * i / 3;
-              const height = 1.17 + power * (.45 * Math.sin(2 * angle) + .26);
-              glint(owner, r * Math.sin(angle), height, r * Math.cos(angle), [lilac, sea, gold][i],
-                .076 * power, .48, .19);
-            }
+          light(.82 * bloom);
+          // Two whorls unfurl from the gem. Offset the inner six so the
+          // near side never hides the tips of the far petals.
+          for (let i = 0; i < 12; i++) {
+            const low = i < 6;
+            const angle = i * tau / 6 + (low ? .33 * turn : .52 - .21 * turn);
+            const pulse = .051 * Math.sin(t * 5 + 2 * angle);
+            (low ? outer : inner)(i % 6, .071 * bloom, .77 * bloom, (p, u) => {
+              const arc = Math.sin(Math.PI * u);
+              const r = bloom * arc * ((low ? .684 : .448) + pulse);
+              const a = angle + .46 * Math.sin(tau * u);
+              const h = (low ? .26 : .63) * arc ** 3 - .19 * Math.sin(tau * u) - (low ? .16 : 0);
+              p.set(r * Math.sin(a), 1.16 + bloom * h, r * Math.cos(a));
+            });
+          }
+          samples(last, t, 68, (s, i) => {
+            const angle = 2.4 * i + s, r = bloom * (.26 + .37 * Math.sin(i) ** 2);
+            glint(owner, r * Math.sin(angle), 1.23 + .44 * Math.cos(i) ** 2, r * Math.cos(angle),
+              i % 3 ? gold : lilac, .045 * bloom, .65, .28 + .36 * Math.cos(i) ** 2);
           });
         };
       }
