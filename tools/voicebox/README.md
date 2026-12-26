@@ -1,7 +1,7 @@
 # Village dialogue in Voicebox
 
 Use this offline production tool to audition a written line as Bertram, Brother Hollis or Odo.
-Players download no speech model. The game keeps playing its existing recordings.
+The cottage residents have a separate production script below. Players download only the lines they hear.
 
 ## First run for Ken or his agent
 
@@ -31,6 +31,25 @@ set `VOICEBOX_MODELS_DIR` and `HF_HUB_CACHE` to the same absolute models folder 
 Set `HF_HOME`, `TEMP` and `TMP` on the same roomy drive. Start the installed backend with
 `--host 127.0.0.1 --port 17493 --data-dir <absolute-data-folder>`. Use only one backend.
 After downloading, the tested server also runs with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
+
+## Cottage residents
+
+The two residents of each work cottage use original synthetic voices. Install Qwen TTS 1.7B
+VoiceDesign as well as Base for the first step. Keep both models, the local profiles,
+the reference audio and the full-resolution takes on the production machine.
+
+1. Run `node tools/voicebox/households.mjs check` to check the 52 distinct lines per resident.
+2. Run `node tools/voicebox/households.mjs design` once. Listen to each reference WAV in
+   `out/` and check it against the transcript before registering it.
+3. Run `node tools/voicebox/households.mjs record mara 1` for one test line, then
+   `node tools/voicebox/households.mjs record` for the cast. The recording step registers
+   the reference automatically. A second run skips existing takes with the same profile and words.
+   Each request has its own 110 second deadline. Budget several hours for the full cast.
+4. With the same local server, run `node tools/voicebox/households.mjs pack` to convert current
+   takes to mono MP3s in `src/audio/neighbours/`. Listen before shipping. Each command can take
+   a resident's lowercase name after the action to work on that voice alone.
+5. Run `node tools/voicebox/households.mjs verify` to decode each clip and check for missing,
+   duplicate or oversized files. This needs only FFmpeg and the checkout.
 
 ## Build profiles and speak
 

@@ -57,7 +57,11 @@ const KEPT_IN = 0.1;
  *  Odo's west aisle ends between his crate and a curio stand. Pass the east end of the counter. */
 const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: 2.67 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
-const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+const BACK_STOP: Partial<Record<RoomId, number>> = {
+  // Cottage lanes end at the mantel (0.97 m out plus the hero's radius and collision margin).
+  apiary: 1.52, dyehouse: 1.52, home: 0.85, library: 1.45, merchant: 0.85, orchard: 1.52,
+  pottery: 1.52, records: 0.85, tavern: 0.85,
+};
 /** the houses of the village, timber rooms of the kit's: the stone chamber under the ruins is `lab trials`' */
 const KIT_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => !HOUSES[id].way);
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
@@ -77,6 +81,10 @@ const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
   { id: 'library', view: 'third' },
   { id: 'library', view: 'top' },
   { id: 'merchant', view: 'third' },
+  { id: 'apiary', view: 'third' },
+  { id: 'dyehouse', view: 'top' },
+  { id: 'orchard', view: 'third' },
+  { id: 'pottery', view: 'top' },
 ];
 
 /** What a visit found: its lines, its problems, and whether a canary planted in it was caught. */

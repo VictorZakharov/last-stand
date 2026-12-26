@@ -32,7 +32,7 @@ export default {
     rooms: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['home', 'records', 'tavern', 'library', 'merchant'],
+      choices: ['apiary', 'dyehouse', 'home', 'library', 'merchant', 'orchard', 'pottery', 'records', 'tavern'],
       help: 'visit these houses alone (every house by default): a change to one room is pictured in a quarter of '
         + 'the time',
     },
