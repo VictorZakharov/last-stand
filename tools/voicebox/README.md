@@ -34,7 +34,7 @@ After downloading, the tested server also runs with `HF_HUB_OFFLINE=1` and `TRAN
 
 ## Build profiles and speak
 
-Run these commands from the repo root. Setup creates all three profiles. For one voice,
+Run these commands from the repo root. Setup prepares every profile in the recipe. For one voice,
 `say` also handles setup on its own. Pass the entire new line as one quoted argument.
 
 ```sh
@@ -58,6 +58,48 @@ The MP3s below let you compare the same words without feeding the test line to t
 | Bertram | `bertram/house2.mp3` | `bertram/ale2.mp3` |
 | Brother Hollis | `hollis/hunt.mp3` | `hollis/resign.mp3` |
 | Odo | `odo/village.mp3` | `odo/start.mp3` |
+
+## Clone another character
+
+1. Choose an English recording you have permission to use for voice cloning. Start with
+   roughly 6–12 seconds of clean speech in the character's usual accent and delivery.
+   Listen for music, sound effects, echo or a second speaker and choose a cleaner take if
+   you hear any. Save a different line for comparison.
+2. Use an approved MP3 at `src/audio/<speaker>/<clip>.mp3`. The folder accepts lowercase
+   letters only. The filename stem accepts letters, digits, underscores and hyphens.
+   For a new asset, check the [audio rules](../../src/audio/AGENTS.md) and permission
+   to publish the recording before committing it.
+3. From the repo root, replace the example path below with the actual MP3 path. Hash the
+   final MP3 before Voicebox converts it. PowerShell prints the lowercase SHA-256 digest.
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath 'src/audio/mira/greeting.mp3').Hash.ToLowerInvariant()
+```
+
+4. In [village-voices.json](village-voices.json), copy one object inside `voices`.
+   Separate adjacent objects with a comma. Change all five fields and leave the shared
+   generation settings alone.
+
+| Field | What to enter |
+| --- | --- |
+| `id` | A unique command-line name using lowercase letters only, such as `mira` |
+| `name` | A unique local Voicebox profile name, such as `Mira - Greeting reference` |
+| `reference` | The same repo-relative MP3 path you hashed, using forward slashes |
+| `sha256` | The 64 lowercase hexadecimal characters from the command |
+| `transcript` | Exactly what the speaker says in the reference, including repeats and contractions. Punctuate the pauses you hear. |
+
+5. Replace `mira` below with the new ID. Run `check` offline first. Then start Voicebox,
+   run `setup` for that speaker and use `say` with the words from the separate comparison line.
+
+```sh
+node tools/voicebox/voicebox.mjs check mira
+node tools/voicebox/voicebox.mjs setup mira
+node tools/voicebox/voicebox.mjs say mira "Will you be staying for supper?"
+```
+
+Compare the generated WAV with the second recording for accent, pace, emphasis and missing
+words. If the voice sounds wrong, check the transcript against the reference first. If you
+switch clips, update the path, hash and transcript together and use a fresh profile name.
 
 ## What travels with the checkout
 
