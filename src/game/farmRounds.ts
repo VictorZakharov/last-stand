@@ -18,6 +18,7 @@ import { atHeroDetail, heroDetail } from '../entities/models/detail';
 import { G } from '../state';
 import { villageClock } from '../net/villageLink';
 import { groundHeight } from '../world/ground';
+import { FOOTBRIDGE } from '../world/villageLand';
 import { walkPath, walkLength } from '../world/walkPath';
 import { roamers } from '../world/places/oddments';
 import { buildLater } from './behind';
@@ -66,6 +67,12 @@ const gate: Spot = [GARDEN.x + GATE.x, GARDEN.z - GARDEN.halfZ - 1];
 const shed: Spot = [GARDEN.x + SHED.x - 0.5, GARDEN.z];
 const door = houseDoor(FARM_HOME);
 const home: Spot = [door.x + Math.sin(door.facing) * 0.75, door.z + Math.cos(door.facing) * 0.75];
+// The river is fordable. Aim for the plank bridge on the morning walk instead of wading straight to work.
+const bridgeEnd = (side: number): Spot => {
+  const d = (FOOTBRIDGE.half + 1) * side;
+  return [FOOTBRIDGE.x + d * FOOTBRIDGE.way[0], FOOTBRIDGE.z + d * FOOTBRIDGE.way[1]];
+};
+const villageBank = bridgeEnd(-1), farmBank = bridgeEnd(1);
 const asleep: Visit = { place: 'bed', at: home, face: door.facing, chore: 'look', reach: 0 };
 const bar = outsideOf('tavern'), inn: Spot = [bar.x, bar.z];
 
@@ -158,7 +165,7 @@ export function whereabouts(id: Worker, hour: number, t: number, indoors: boolea
     return along([...lane, ...road(her ? gate : first, inn)], since(supper) * pace) ?? asleep;
   }
   if (since(rise) < SUPPER_IN) {
-    const trip = [...road(home, her ? gate : first), ...lane.reverse()];
+    const trip = [...road(home, villageBank), ...road(farmBank, her ? gate : first), ...lane.reverse()];
     return along(trip, since(rise) * pace) ?? picked;
   }
   // Before lunch Linnet collects produce in the potting shed and takes it through the tavern door.

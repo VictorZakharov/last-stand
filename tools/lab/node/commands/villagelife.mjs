@@ -30,7 +30,8 @@ export default {
     film: { kind: 'switch', help: 'film the climb, animals and garden at 30 fps. Use --only benches for sitting and '
       + 'standing, --only eveningWalk,fields or --only eveningWalk,home for the scheduled walks, or '
       + '--only eveningWalk,cottage for a staged departure from home. Long walks speed up in the middle. '
-      + 'Use --only farmRoutes to follow the mill lane into the Gardener’s Cottage and tour its interior.' },
+      + 'Use --only farmRoutes to see both banks and follow the player into the Gardener’s Cottage. '
+      + 'Add --things approach to skip the separate interior tour.' },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },

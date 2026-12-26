@@ -6,6 +6,6 @@ declare module '../houses' {
 }
 
 export const HOUSE: House = {
-  id: 'dyehouse', cottage: 1, name: 'Madder House', half: [4.4, 3.55], high: 3.45, door: 'panelled',
+  id: 'dyehouse', cottage: 9, name: 'Madder House', half: [4.4, 3.55], high: 3.45, door: 'panelled',
   windows: [{ side: 'east', x: 0, low: 1.18, high: 2.35 }, { side: 'west', x: 0, low: 1.2, high: 2.35 }],
 };

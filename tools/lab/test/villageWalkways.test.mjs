@@ -15,7 +15,7 @@ test('the farm households have distinct doors and a clear lane by the windmill',
   const { FARM_HOME, WORKERS } = await server.ssrLoadModule('/src/data/farmLife.ts');
   const { MILL } = await server.ssrLoadModule('/src/data/windmill.ts');
   const { FARM_WAYS } = await server.ssrLoadModule('/src/data/littleWood.ts');
-  const { inRiver } = await server.ssrLoadModule('/src/world/villageLand.ts');
+  const { inRiver, FOOTBRIDGE } = await server.ssrLoadModule('/src/world/villageLand.ts');
   const { builtOf, gapBetween, walkwaysWide, WALKWAY } = await server.ssrLoadModule('/tools/lab/page/villageWalkways.ts');
   const homes = [...STREETS, FARM_HOME];
   assert.equal(homes.length, 5);
@@ -27,12 +27,16 @@ test('the farm households have distinct doors and a clear lane by the windmill',
   }
   assert.equal(walkwaysWide(true).caught, true);
   assert.deepEqual(walkwaysWide(false).problems, []);
-  const door = houseDoor('gardener');
+  const door = houseDoor('dyehouse');
   assert.ok(FARM_WAYS.some(([[x, z]]) => Math.hypot(door.x - x, door.z - z) < 0.1));
-  const { outline } = builtOf(COTTAGES).find(b => b.name === 'cottage ' + HOUSES.gardener.cottage);
-  for (const [x, z] of outline) assert.ok(!inRiver(x, z), 'cottage on the riverbank');
-  const c = COTTAGES[HOUSES.gardener.cottage];
-  assert.ok(Math.hypot(c.x - MILL.x, c.z - MILL.z) < 10);
+  const built = builtOf(COTTAGES);
+  const walls = id => built.find(b => b.name === 'cottage ' + HOUSES[id].cottage).outline;
+  assert.equal(HOUSES[FARM_HOME].cottage, 1, 'the gardeners live in the original farmhouse');
+  for (const id of [FARM_HOME, 'dyehouse']) {
+    for (const [x, z] of walls(id)) assert.ok(x > FOOTBRIDGE.x && !inRiver(x, z), id + ' must be on the village bank');
+  }
+  assert.deepEqual(homes.filter(id => houseDoor(id).x < FOOTBRIDGE.x), ['apiary']);
+  const outline = walls('apiary');
   const clearance = gapBetween(outline, [[MILL.x, MILL.z]]) - MILL.foot;
   assert.ok(clearance >= WALKWAY, 'mill lane only ' + clearance + ' m wide');
   t.diagnostic('Mill lane ' + clearance.toFixed(2) + ' m wide');

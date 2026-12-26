@@ -44,7 +44,7 @@ const PARTS = [
   'frenzy-1: the Frenzy stacks of a warrior, StateMsg fz (combat/frenzy.ts)',
   'friendly-fire-1: a hero\'s hits on a partner in a run, ctl ffh, and the room\'s share of them in the welcome, ff (game/friendlyFire.ts); foes\' fire on each other, the welcome\'s fff and the fight\'s ff (combat/foeFire.ts)',
   'friends-1: the welcome says the room as its host opened it, kind, name, max and fr (net/friends.ts)',
-  'gardener-1: the cottage by the mill adds a room to ROOM_IDS before the Homestead (StateMsg rm)',
+  'gardener-2: the farmhouse and Madder House have their entrances on the village bank (StateMsg rm)',
   'held-strike-2: a cut stopped in its wind-up, the action brace (p: become a Power Strike, motion.peak on the strike; lower: dropped, not let go), and its strike let go, a cast\'s motion.strike and power (combat/heldStrikes.ts); a daze alone turns the foe by its report\'s way x, one of less than nothing breaks off what it was doing with no stun, and a knock with no damage sends it off its balance that way (entities/stumble.ts)',
   'hollow-star-1: a foe caught by a mage\'s Hollow Star, enemy fx swallow, its fall into the hole played on every game (entities/swallow.ts)',
   'home-2: invitations, guest lists and display snapshots on ctl, Homestead owner and War Table stance on pl',

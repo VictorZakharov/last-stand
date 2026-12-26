@@ -23,6 +23,7 @@ import { TABLES } from '../../../src/data/tavern';
 import { fistOn } from '../../../src/entities/models/hands';
 import { MUG } from '../../../src/entities/models/mugDetail';
 import { waterDeep } from '../../../src/world/river/water';
+import { FOOTBRIDGE } from '../../../src/world/villageLand';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
 import { farmCamera } from './villageFilm';
@@ -334,18 +335,19 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         problems.push(`villagelife: the archers were never built (queued: ${queuedBehind().join('; ') || 'nothing'}; stood: ${posts().map((node) => node.name).join(', ')})`);
       }
     }
-    if (wants('farm') || wants('farmRoutes')) {
+    if (wants('farm') || wants('farmRoutes') || cottageFilm) {
       const door = houseDoor('gardener');
       for (const id of WORKERS) {
         let worst = 0, where = '', carried = 0;
         const { rise, supper, bed } = FARM[id];
-        let departure = Infinity, arrival = Infinity;
+        let departure = Infinity, crossing = Infinity, arrival = Infinity;
         for (const start of [rise, 11, 11.5, supper, bed]) {
           for (let k = 0; k < 1200; k++) {
             const visit = whereabouts(id, start + k / 14400, k / 4, false);
             if (visit.place !== 'outside') continue;
-            // The first and last visible steps must reach the same door, even on the longer mill walk.
+            // The first and last visible steps must reach the same door. Both workers cross the bridge at dawn.
             if (start === rise && k === 0) departure = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
+            if (start === rise) crossing = Math.min(crossing, Math.hypot(visit.at[0] - FOOTBRIDGE.x, visit.at[1] - FOOTBRIDGE.z));
             if (start === bed) arrival = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
             if (visit.chore === 'carry') carried++;
             const [a, b] = options.canary && k === 0 ? [GARDEN.x - 3.7, GARDEN.z - 1.55] : visit.at;
@@ -358,6 +360,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         lines.push(id + ' carrying ' + carried / 4 + 's, worst push ' + worst.toFixed(3) + 'm at ' + where);
         lines.push(id + ' doorstep at dawn ' + departure.toFixed(2) + 'm, after supper ' + arrival.toFixed(2) + 'm');
         if (departure > 1 || arrival > 1.1) problems.push(id + ' missed home');
+        if (crossing > 0.25) problems.push(id + ' missed the footbridge');
         if (worst > 0.06) problems.push(id + ' into an obstacle at ' + where);
         if (id === 'marketGardener' && carried < 100) problems.push('no delivery');
         if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
@@ -379,7 +382,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       }
       if (!everyRoomReady(rooms)) throw new Error('farmRoutes: cottage worker did not finish');
       await ready;
-      if (cottageFilm) return { text: 'Gardener’s Cottage and the mill lane', problems, moments: await cottageFilms(lab) };
+      if (cottageFilm) return { text: lines.join('\n'), problems, moments: await cottageFilms(lab, options.things.includes('approach')) };
       problems.push(...await holdThroughDoor(lab, door, moments, 'gardener-door'));
       if (G.arena.room !== 'gardener') throw new Error('farmRoutes: wrong room');
       await lab.step(24);
@@ -391,7 +394,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       await lab.step(12);
       problems.push(...await holdThroughDoor(lab, exit, moments, null));
       if (G.arena.room !== null || Math.hypot(G.player.pos.x - door.stand[0], G.player.pos.z - door.stand[1]) > 0.3) {
-        problems.push('farmRoutes: did not return to the mill cottage door');
+        problems.push('farmRoutes: did not return to the farmhouse door');
       }
       await viewBy(lab, 'third');
     }
@@ -445,9 +448,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       farmStudy.seconds = null;
       holdHour(FARM.stockman.rise + 0.6 / 3600);
       await lab.step(8);
-      const millDoor = houseDoor('gardener');
-      moments.push(seen(lab, 'hob-at-home', new Vec3(millDoor.x + 3, 2.1, millDoor.z - 5),
-        new Vec3(millDoor.x + 0.5, 1.25, millDoor.z)).moment);
+      const farmDoor = houseDoor('gardener');
+      moments.push(seen(lab, 'hob-at-home', new Vec3(farmDoor.x - 1, 2.1, farmDoor.z + 5),
+        new Vec3(farmDoor.x + 0.5, 1.25, farmDoor.z)).moment);
       holdHour(11.5 + 16 / 3600);
       await lab.step(8);
       const box = farmCamera('marketGardener');

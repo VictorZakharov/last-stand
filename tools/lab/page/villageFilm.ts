@@ -379,38 +379,46 @@ async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
 }
 
 /** Follow the farm path through the working door. Each interior shot keeps the camera inside the walls. */
-export async function cottageFilms(lab: Lab): Promise<Pictured[]> {
+export async function cottageFilms(lab: Lab, approachOnly: boolean): Promise<Pictured[]> {
   const full = { ...SIZE }, visible = G.player.obj.visible;
   Object.assign(SIZE, { width: 960, height: 540, quality: 0.91 });
   const door = houseDoor('gardener'), stand = outsideOf('gardener');
   const shots: Pictured[] = [];
   const ease = (t: number) => t * t * (3 - 2 * t);
   try {
-    const approach: Pictured = { label: 'millApproach-0', tiles: [], notes: [] };
-    G.player.place(new Vec3(stand.x - 0.34, 0, stand.z - 3.55), door.facing + Math.PI);
+    // Start on the mill bank, then look back across the plank bridge toward the farmhouse.
+    G.player.place(new Vec3(-42.8, 0, -13.6), 0);
+    await lab.step(20);
+    shots.push(await scene(lab, 'farmApproach', 180, t => ({
+      eye: new Vec3(-33.15 - 3.1 * ease(t), 12.8 - 2.1 * ease(t), -20.45 + 2 * ease(t)),
+      at: new Vec3(-45.55, 1.65, -7.25),
+    })));
+    const approach: Pictured = { label: 'farmApproach-1', tiles: [], notes: [] };
+    G.player.place(new Vec3(stand.x - 1.35, 0, stand.z + 3.55), door.facing + Math.PI);
     await lab.step(20);
     let entered = -1;
-    for (let tick = 0; tick < 420; tick += 2) {
-      if (tick === 130) G.player.walkTo = new Vec3(stand.x, 0, stand.z);
-      await lab.step(2, () => tick >= 210 && !roomHere() ? { keys: ['e'] } : {});
+    for (let tick = 0; tick < 480; tick += 2) {
+      if (tick === 190) G.player.walkTo = new Vec3(stand.x, 0, stand.z);
+      await lab.step(2, () => tick >= 270 && !roomHere() ? { keys: ['e'] } : {});
       let eye: Vec3, at: Vec3;
       if (roomHere()) {
-        if (roomHere() !== 'gardener') throw new Error('millApproach: wrong cottage');
+        if (roomHere() !== 'gardener') throw new Error('farmApproach: wrong cottage');
         if (entered < 0) entered = tick;
         if (tick - entered === 28) G.player.walkTo = new Vec3(0, 0, -0.65);
         const t = ease(Math.min(1, (tick - entered) / 150));
         eye = new Vec3(-0.57 - 0.42 * t, 1.83 + 0.34 * t, 3.31 - 0.85 * t);
         at = new Vec3(0, 1.04, -1.62);
       } else {
-        const t = ease(Math.min(1, tick / 250));
-        eye = new Vec3(door.x + 9.3 - 8.85 * t, 12.8 - 10.6 * t, door.z - 11.7 + 6.1 * t);
-        at = new Vec3(door.x - 3.1 * (1 - t), 1.65 - 0.4 * t, door.z + 1.5 * (1 - t));
+        const t = ease(Math.min(1, tick / 310));
+        eye = new Vec3(-43.5, 17, -9).lerp(new Vec3(door.x + 1.1, 2.2, door.z + 5.8), t);
+        at = new Vec3(-28, 0.5, -17).lerp(new Vec3(door.x, 1.25, door.z), t);
       }
       const png = frameOf(lab, { eye, at });
       approach.tiles.push({ view: 'screen', png, width: SIZE.width, height: SIZE.height });
     }
-    if (entered < 0 || G.player.pos.z > 0) throw new Error('millApproach: did not walk inside');
+    if (entered < 0 || G.player.pos.z > 0) throw new Error('farmApproach: did not walk inside');
     shots.push(approach);
+    if (approachOnly) return shots;
     G.player.obj.visible = false;
     // The bench is on the west wall. Look back at both beds from beside the hearth.
     for (const [frames, camera] of [
