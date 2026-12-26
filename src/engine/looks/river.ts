@@ -10,24 +10,19 @@ const RIVER: RustShader = rustShader({
   hooks: /* wgsl */ `
 const RIVER_TURN = mat2x2f(0.8, 0.6, -0.6, 0.8);
 fn river_hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
-fn river_noise(p: vec2f) -> f32 {
+/// Value and the two derivatives of one smooth noise cell. One lookup supplies both
+/// components of the water normal instead of sampling the wave field three times.
+fn river_noise(p: vec2f) -> vec3f {
   let cell = floor(p);
   let f = fract(p);
   let u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(river_hash(cell), river_hash(cell + vec2f(1.0, 0.0)), u.x),
-    mix(river_hash(cell + vec2f(0.0, 1.0)), river_hash(cell + vec2f(1.0, 1.0)), u.x), u.y);
-}
-/// The water's height at p (m down the river, m across), its ripples carried down it.
-fn river_wave(p: vec2f, t: f32) -> f32 {
-  // (all of it at the river's one speed, a hair apart so that they work through each other: from Kenneth, "river not
-  // flowing quickly enough", each had gone at a crawl of its own)
-  let long = river_noise(vec2f(p.x * 0.9 - t * 1.75, p.y * 2.6));
-  let cross = river_noise(RIVER_TURN * vec2f(p.x * 2.4 - t * 4.3, p.y * 3.1));
-  let fine = river_noise(vec2f(p.x * 5.2 - t * 9.6, p.y * 7.5) + long * 1.5);
-  // (and a chop too small to be told apart, that breaks a lamp's glint into sparks: whole, it lay on the water in flakes
-  // like torn paper)
-  let chop = river_noise(vec2f(p.x * 15.0 - t * 27.0, p.y * 19.0 + cross));
-  return long * 0.5 + cross * 0.28 + fine * 0.15 + chop * 0.075;
+  let a = river_hash(cell);
+  let b = river_hash(cell + vec2f(1.0, 0.0));
+  let c = river_hash(cell + vec2f(0.0, 1.0));
+  let d = river_hash(cell + vec2f(1.0, 1.0));
+  let rows = mix(vec2f(a, c), vec2f(b, d), u.x);
+  let slope = vec2f(mix(b - a, d - c, u.y), rows.y - rows.x) * 6.0 * f * (1.0 - f);
+  return vec3f(mix(rows.x, rows.y, u.y), slope);
 }
 /// The rings going out from \`at\` \`age\` s after it was stirred: how steep the water stands there, away from it. A few
 /// crests close together that lengthen and spread as they go, the first ahead, and lie down with the distance.
@@ -53,12 +48,24 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let xz = in.world.xz;
   let down = normalize(in.c0.zw + vec2f(1e-5));
   let side = vec2f(-down.y, down.x);
-  let here = river_wave(p, t);
-  let e = 0.03;
-  let slope = vec2f(river_wave(p + vec2f(e, 0.0), t) - here, river_wave(p + vec2f(0.0, e), t) - here) / e;
-  var tilt = (down * slope.x + side * slope.y) * 0.1;
+  // Sweep the broad waves downstream, with shorter waves crossing on a bias.
+  // Carry the fine ripples with the swell and soften them where a pixel covers several.
+  let flow = p - vec2f(1.82 * t, 0.0);
+  let swell = river_noise((flow - vec2f(0.08 * t, 0.0)) * vec2f(1.15, 2.5));
+  let crossWave = river_noise(RIVER_TURN * (flow * vec2f(3.8, 2.1)) + vec2f(t * 0.24, 0.0));
+  let small = river_noise(flow * vec2f(7.0, 5.0) + vec2f(swell.x, crossWave.x) * 1.1);
+  let chop = river_noise(flow * vec2f(14.0, 19.0) + small.x);
+  let view = normalize(g.cam_pos.xyz - in.world);
+  let footprint = length(g.cam_pos.xyz - in.world) / max(0.09, view.y);
+  let detail = 1.0 - smoothstep(8.0, 35.0, footprint);
+  let deep = smoothstep(0.02, 1.35, edge);
+  let slope = swell.yz * vec2f(0.09, 0.14)
+    + transpose(RIVER_TURN) * crossWave.yz * vec2f(0.15, 0.09)
+    + small.yz * vec2f(0.1, 0.075) * (0.45 + 0.55 * detail)
+    + chop.yz * 0.06 * detail;
+  var tilt = (down * slope.x + side * slope.y) * mix(0.48, 1.0, deep);
   var white = 0.0;
-  let lace = river_noise(vec2f(p.x * 4.2 - t * 6.6, p.y * 13.0)) * 0.55 + river_noise(vec2f(p.x * 11.0 - t * 15.5, p.y * 21.0)) * 0.45;
+  let lace = river_noise(flow * vec2f(4.2, 13.0) + swell.x).x * 0.59 + chop.x * 0.41;
   // (the stones it breaks round: a collar of foam, and a wake drawn out below each)
   for (var k = 0; k < 8; k++) {
     let stone = m.c[3 + k];
@@ -67,10 +74,21 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     let along = dot(off, down);
     let across = dot(off, side);
     if (abs(across) > 1.2 || along < -1.2 || along > 3.2) { continue; }
-    let d = length(off) - stone.z;
-    let collar = 1.0 - smoothstep(0.02, 0.2, d);
-    let tail = select(0.0, exp(-along * 0.9) * (1.0 - smoothstep(0.02, 0.16, abs(abs(across) - stone.z * 0.85 - along * 0.13))), along > 0.0);
-    white = max(white, max(collar * 0.8, tail * 0.45) * smoothstep(0.46, 0.8, lace));
+    // Water piles up at the upstream face. Split the current into two broken trails,
+    // widening and curling downstream as the crests pass the stone.
+    let distance = length(off);
+    let d = distance - stone.z + (small.x - 0.5) * 0.11;
+    let front = 1.0 - smoothstep(-stone.z, stone.z, along);
+    let collar = 1.0 - smoothstep(0.015, 0.14 + front * 0.15, d);
+    let past = max(0.0, along);
+    let curl = (swell.x - 0.5) * min(0.42, past * 0.36);
+    let arm = abs(across + curl) - stone.z - past * 0.16;
+    let wake = smoothstep(-0.1, 0.22, along) * exp(-past * 0.95);
+    let tail = wake * (1.0 - smoothstep(0.02, 0.15 + past * 0.06, abs(arm)));
+    let froth = max(collar * (0.68 + front * 0.42), tail * 0.9);
+    white = max(white, froth * (0.19 + 0.81 * smoothstep(0.31, 0.75, lace)));
+    tilt += off / max(distance, 0.02) * collar * 0.19
+      + side * sign(across) * tail * sin(arm * 26.0 + small.x * 2.0) * 0.24;
   }
   // (the rings its steps, its fish and its drinkers make)
   for (var k = 0; k < 14; k++) {
@@ -111,16 +129,28 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   }
   let normal = normalize((*s).normal - vec3f(tilt.x, 0.0, tilt.y));
   (*s).normal = normal;
-  let facing = clamp(dot(normal, normalize(g.cam_pos.xyz - in.world)), 0.0, 1.0);
-  let deep = smoothstep(0.05, 1.15, edge);
-  let rim = (1.0 - smoothstep(0.01, 0.11, edge)) * smoothstep(0.42, 0.72, lace);
-  let riffle = smoothstep(0.7, 0.92, river_noise(vec2f(p.x * 0.55 - t * 1.05, p.y * 7.0))) * smoothstep(0.5, 0.8, lace) * deep;
-  white = clamp(max(white * 0.75, rim * 0.5) + riffle * 0.2, 0.0, 0.8);
-  // (clear by the banks, where its bed shows, greener and darker over the deep of it)
-  let body = mix((*s).base.rgb * vec3f(1.9, 1.7, 1.2), (*s).base.rgb, deep);
-  let veil = mix(0.08, 0.5, deep);
-  (*s).base = vec4f(mix(body, vec3f(0.72, 0.79, 0.8) * m.c[0].y, white), max(mix(veil, 0.94, pow(1.0 - facing, 3.2)), white));
-  (*s).mirror = m.c[0].y * (1.0 - white);
+  let facing = clamp(dot(normal, view), 0.0, 1.0);
+  let sky = m.c[0].y;
+  let rim = (1.0 - smoothstep(0.02, 0.16, edge)) * smoothstep(0.38, 0.72, lace);
+  let streak = river_noise(vec2f(flow.x * 0.72, p.y * 8.0 + swell.x * 1.4)).x;
+  let riffle = smoothstep(0.66, 0.91, streak) * smoothstep(0.37, 0.76, lace) * deep;
+  white = min(0.9, max(white, rim * 0.48) + riffle * 0.34);
+  // Keep the gravel visible at the bank. Across the deeper channel, alternate
+  // dark troughs with streaks of reflected sky on the faces turned to the viewer.
+  let glance = pow(1.0 - facing, 3.2);
+  let reflected = reflect(-view, normal).y;
+  let shine = smoothstep(0.16, 0.74, reflected);
+  let crest = smoothstep(0.16, 0.37, facing - view.y) * (0.42 + 0.58 * detail);
+  let shallows = (*s).base.rgb * vec3f(2.0, 2.2, 1.75);
+  let channel = (*s).base.rgb * vec3f(0.53, 1.05, 1.32) * (0.66 + 0.65 * swell.x);
+  let body = mix(shallows, channel, deep);
+  let veil = mix(0.12, 0.53, deep) + deep * (streak - 0.5) * 0.13;
+  let cover = mix(veil, 0.96, glance);
+  (*s).base = vec4f(mix(body, vec3f(0.72, 0.8, 0.8), white), mix(cover, 0.96, white));
+  let silver = (0.1 + 0.9 * sky) * (0.42 + 0.58 * deep);
+  (*s).emissive += silver * (vec3f(0.13, 0.26, 0.38) * shine * (0.12 + glance)
+    + vec3f(0.54, 0.72, 0.78) * (0.49 * crest + 0.24 * white));
+  (*s).mirror = sky * (1.0 - white);
   (*s).lights = m.c[0].zw;
   return true;
 }
