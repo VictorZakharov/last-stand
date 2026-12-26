@@ -68,13 +68,6 @@ export const ENTRIES = {
       'ui/sculpt/sweep.ts': 'the sculpts\' kit, pure maths: no global of the page',
     },
   },
-  // Held as the head's worker: the Marble Bust's stone is carved on the heroes' own head (`head.ts`).
-  'src/world/bustStone.worker.ts': {
-    held: true,
-    allowed: {
-      'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
-    },
-  },
   // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not
   // the village's build, and its chairs drawn by the page (engine/chairField.ts), never built here.
   'src/world/houses/chairs.ts': { held: true, allowed: {} },
