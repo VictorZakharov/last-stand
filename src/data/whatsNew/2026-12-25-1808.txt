@@ -1,0 +1,1 @@
+The pause menu opens without a freeze the first time

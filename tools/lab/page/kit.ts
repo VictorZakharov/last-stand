@@ -17,6 +17,7 @@ import { textField, type Field } from '../../../src/ui/kit/field';
 import { measure, type TextStyle } from '../../../src/ui/overlay/paint';
 import { uiScales } from '../../../src/ui/scale';
 import { row } from './kitRow';
+import { builtAhead } from './kitBuiltAhead';
 import { saidAnew } from './kitSaidAnew';
 
 /** the colour every piece is drawn in here, which nothing else on the screen has, and the box each stands in */
@@ -48,7 +49,7 @@ const HALF_LIT: [number, number] = [0.4, 0.6];
 const SETTLE = 3;
 
 /** Which of the kit's pieces a canary breaks, if any. */
-export type KitCanary = '' | 'wrap' | 'scroll' | 'field' | 'dash' | 'row' | 'rule' | 'said';
+export type KitCanary = '' | 'wrap' | 'scroll' | 'field' | 'dash' | 'row' | 'rule' | 'said' | 'ahead';
 
 /** A box on the screen (css px). */
 interface Box { x: number; y: number; w: number; h: number }
@@ -326,6 +327,7 @@ export async function kit(lab: Lab, canary: KitCanary): Promise<{ lines: string[
     made.push(room);
     await row(lab, room, canary === 'row', lines, problems);
     await saidAnew(lab, room, canary === 'said', lines, problems);
+    await builtAhead(lab, room, canary === 'ahead', lines, problems);
     const moments = [await lab.screen('the kit')];
     return { lines, problems, moments };
   } finally {

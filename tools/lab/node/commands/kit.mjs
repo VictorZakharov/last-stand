@@ -9,12 +9,12 @@ export default {
     + 'typing fills, its caret at its end, a border dashed along half its edge, a box ruled on one side with none '
     + 'of its rule\'s colour up its others, words beside a button both inside their card from the first time '
     + 'they show, a line one line tall from the first frame other words are said on it '
-    + '(`--canary wrap|scroll|field|dash|row|rule|said` breaks one, which must be caught)',
+    + '(`--canary wrap|scroll|field|dash|row|rule|said|ahead` breaks one, which must be caught)',
   help: 'the UI kit\'s text wrap, scrolling, text field, dashed border, one-sided rule, row of words beside a '
-    + 'button and line said anew, read off the engine\'s frame',
+    + 'button and line said anew, a closed menu built ahead, read off the engine\'s frame',
   options: {
     canary: {
-      kind: 'choice', choices: ['wrap', 'scroll', 'field', 'dash', 'row', 'rule', 'said'],
+      kind: 'choice', choices: ['wrap', 'scroll', 'field', 'dash', 'row', 'rule', 'said', 'ahead'],
       usage: 'wrap|scroll|field|dash|row|rule|said',
       help: 'break that piece: its text unwrapped, its clip taken off, the field not following its input, the '
         + 'border solid, the row\'s words given no least width, the ruled box given a hairline up its other sides, '

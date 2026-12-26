@@ -513,6 +513,10 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   decor`). A quarter of a view is kept up and down, a whole one across, as far as a turn of the pager goes: `lab ui
   --states pauseNews` holds no line further out painted, and none in view blank in any frame of a glide. Such a text
   is still broken at its width (`wrapFar` in `panel.ts`): its height places what stands in view.
+- **A closed menu being built makes every element before it follows any again** (`making`, `passedBy`), and its upkeep
+  carries on where the frame before left off (`paceRound`): begun from the top each frame, the rows that read their
+  boxes took every step (`lab kit`, "built ahead"). What its first page shows is written while it's closed too
+  (`writePauseAhead` in `menus.ts`).
 - `sheet.ts` exposes `unfinishedLayout` so the hidden What's new tab can wait for a complete pass before
   marking column breaks. Reading partial rows changed the breaks 15 times after the hero pick. Check
   `lab heropick --startup` for that work and `lab ui --states pauseNews` for the first open.

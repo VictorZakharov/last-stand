@@ -30,6 +30,8 @@ place, never at the end.
   event's own time once it hears. One press shows nothing of the fault it was made for (the
   fill never forgot the first press): a play has three, and one whose presses and lifts weren't made near their times
   (a busy PC's frame overran one, and it was skipped) fails as no play of the button (`cameApart`).
+- `kitBuiltAhead.ts`: `lab kit`'s closed menu built in steps moves `perfClock` itself: on the lab's still clock any
+  menu is built in one frame, and one that never finished in play passed.
 - `kitSaidAnew.ts`: `lab kit`'s line said anew reads its height from an `onFrame` of its own, within the frame: read
   after it, main's fault was never seen, the kit having laid the line again by then. A canary's problem starts with
   the canary's name and a colon (`said:`), or `kitHere` counts it as missed.

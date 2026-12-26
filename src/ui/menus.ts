@@ -2187,7 +2187,34 @@ function fitPauseToPlay(force = false): void {
   }
 }
 
-/** `fitPauseToPlay` each frame while the pause menu is closed. */
+/** what the controls page was last written for ahead of the menu's opening: each key's skill, the mode and touch */
+const writtenFor: unknown[] = [];
+
+/**
+ * The page the menu will open on, written while it's closed, so it's laid out unseen with the rest (`prepareHidden`):
+ * written as the menu opened, the controls' keyboard was made on the screen, the most of its first opening. Written
+ * again only as what its keys show changes.
+ */
+function writePauseAhead(): void {
+  if (!G.player) return;
+  let changed = false;
+  const hold = (at: number, value: unknown): void => {
+    if (writtenFor[at] === value) return;
+    writtenFor[at] = value;
+    changed = true;
+  };
+  SKILL_KEYS.forEach((key, at) => hold(at, G.player.skillAt(key)?.def));
+  hold(SKILL_KEYS.length, G.mode === 'menu');
+  hold(SKILL_KEYS.length + 1, isTouch());
+  if (!changed) return;
+  const tab = keptPauseTab();
+  syncPauseTab(tab);
+  selectPausePage(tab);
+}
+
+/** The closed pause menu kept as it will open: its rows (`fitPauseToPlay`) and its page (`writePauseAhead`). */
 function fitClosedPause(): void {
-  if (!idOpen('pause')) fitPauseToPlay();
+  if (idOpen('pause')) return;
+  fitPauseToPlay();
+  writePauseAhead();
 }
