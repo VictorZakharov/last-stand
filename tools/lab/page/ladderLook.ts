@@ -1,11 +1,13 @@
-// `lab ladder`: the hero as the ladder of detail draws him (src/entities/models/heroLadder.ts), at the sizes a crowd of
-// partners stands on the screen. At each height he's framed from the front by the game's own camera, as far off as
+// `lab ladder`: the hero as the ladder of detail draws him (src/entities/models/heroLadder.ts), at the sizes a crowd
+// of partners stands on the screen. At each height he's framed from the front by the game's own camera, as far off as
 // makes him that many pixels tall, and drawn whole, as the game draws him there and on every rung, each frame read
 // round him and held to the whole one: the pixels apart past a frame's grain, as a share of the pixels he covers. The
-// rung the ladder picks, and him as played, must differ from the whole by under `PICKED_APART` of him; the coarsest
-// rung at the largest height must differ by more (its canary: a measure that reads nothing passes every rung). Each
-// height's pictures are a row of the sheet, his box made larger pixel for pixel so a small hero is seen as the screen
-// shows him, and his face in a row of its own.
+// rung the ladder picks, and him as played, must differ from the whole by no more than his height's limit
+// (`ladderLimits.ts`). Its canaries: at every height him whole but for the parts of him that show most (`PARTS_LOST`)
+// must read past that height's limit (at 50 px the coarsest rung doesn't), and the coarsest rung at the largest
+// height past `COARSE_APART` of him (a measure that reads nothing passes every rung). Each height's pictures are a
+// row of the sheet, his box made larger pixel for pixel so a small hero is seen as the screen shows him, and his face
+// in a row of its own.
 // As played, the engine's pool of clusters draws most of his slots at levels of its own (`heroClusters.ts`), and a
 // slot it draws takes no rung: whole and each rung are drawn with the pool off, or "whole" was the pool's level there
 // and a rung forced reached the few slots it leaves.
@@ -19,6 +21,7 @@ import { canvasOf } from './pixels';
 import { drawnSlide, type Slide } from './rungSlide';
 import { HERO_CLUSTERS } from '../../../src/entities/models/heroClusters';
 import { WORLD_LAYER } from '../../../src/core/layers';
+import { limitAt } from './ladderLimits';
 import { heroSettled, poolSaidOf } from './heroSettled';
 
 /** What `lab ladder` is asked. */
@@ -34,8 +37,10 @@ const HERO_TALL = 1.8;
 const SILHOUETTE = 0.3;
 /** how far apart a pixel's channels must be to count as apart (levels of 255, the most of three): past the grain */
 const APART_LEVELS = 12;
-/** the most of his pixels the rung picked may differ from the whole in */
-const PICKED_APART = 0.03;
+/** how many parts of his merged body the canary goes without: without one alone the ranger read 10.9% at 50 px */
+const PARTS_LOST = 2;
+/** the least of his pixels the coarsest rung must differ from the whole in, at any height */
+const COARSE_APART = 0.03;
 /** how far before him the camera stands (m), its lens narrowed for each height */
 const CAMERA_OFF = 4;
 /** frames stood before the first picture: the wave's banner gone from the screen's top */
@@ -108,6 +113,30 @@ function drawnOn(lab: Lab, rung: number, box: CanvasBox, distance: number): Canv
   drawFrame(lab, box);
   lab.player.farDetail.update(distance);
   return drawFrame(lab, box);
+}
+
+/** The frame round him whole but for `parts` of his merged body, not drawn (a canary's): out of the scene. Hidden by
+ *  its own `visible` a part was drawn all the same: the engine shows it as the hero's node is (`userData.drawnOn`). */
+function drawnWithout(lab: Lab, parts: Mesh[], box: CanvasBox, distance: number): Canvas {
+  const holders = parts.map((part) => part.parent!);
+  for (const part of parts) part.removeFromParent();
+  try {
+    return drawnOn(lab, 0, box, distance);
+  } finally {
+    parts.forEach((part, at) => holders[at].add(part));
+  }
+}
+
+/** The `PARTS_LOST` parts of his merged body that show most: those without which the most of `whole`'s pixels
+ *  change. */
+function widestParts(lab: Lab, whole: Canvas, box: CanvasBox, distance: number): Mesh[] {
+  const shown = lab.player.heroAsOne.drawnMeshes();
+  if (!shown.length) throw new Error('lab: ladder: he isn\'t drawn merged, so no part of him can be lost');
+  const reads = shown.map((part) => ({
+    part, pixels: apartOf(drawnWithout(lab, [part], box, distance), whole).pixels,
+  }));
+  reads.sort((one, other) => other.pixels - one.pixels);
+  return reads.slice(0, PARTS_LOST).map((read) => read.part);
 }
 
 /** How many triangles he's drawn from now, his merged slots' and his pieces' drawn on their own. */
@@ -193,13 +222,14 @@ function apartPicture(frame: Canvas, whole: Canvas): Canvas {
 }
 
 /** One height's reading: its line, its pictures, and how far from whole he is as played, on the rung the ladder
- *  picks and on the coarsest (shares of him). */
+ *  picks, on the coarsest and without the parts that show most (shares of him). */
 interface HeightRead {
   line: string;
   moments: Pictured[];
   played: number;
   picked: number;
   coarsest: number;
+  partsLost: number;
 }
 
 /** Him at one height: whole, as played and on every rung. */
@@ -210,14 +240,17 @@ async function atHeight(lab: Lab, tall: number): Promise<HeightRead> {
   const asPlayed = await drawnAsPlayed(lab, box);
   const pool = poolSaidOf(lab);
   const whole = drawnOn(lab, 0, box, distance);
-  const again = drawnOn(lab, 0, box, distance);
   const rungs = new Map<number, Canvas>();
   const triangles = [trianglesOf(lab)];
   for (let rung = 1; rung <= TOP_RUNG; rung++) {
     rungs.set(rung, drawnOn(lab, rung, box, distance));
     triangles.push(trianglesOf(lab));
   }
+  const without = drawnWithout(lab, widestParts(lab, whole, box, distance), box, distance);
+  // (after the canary: he's whole again, the parts it took back in him)
+  const again = drawnOn(lab, 0, box, distance);
   HERO_LADDER.force = -1;
+  const partsLost = shareOf(without);
   const picked = pickedAt(distance);
   const played = shareOf(asPlayed);
   const apartShares = [0, ...[...rungs.values()].map(shareOf)];
@@ -226,7 +259,8 @@ async function atHeight(lab: Lab, tall: number): Promise<HeightRead> {
   const line = `  ${tall} px tall (${distance.toFixed(1)} m off): as played ${percent(played)} apart from whole `
     + `(${pool} slots by the pool); the ladder picks rung ${picked}, each rung's share of his ${Math.round(covers)} `
     + `pixels apart: ${shares.join(', ')} (whole drawn twice: ${apartOf(again, whole).pixels}); `
-    + `his triangles, whole and on each: ${triangles.join(', ')}`;
+    + `his triangles, whole and on each: ${triangles.join(', ')}; `
+    + `the canary, the ${PARTS_LOST} parts that show most not drawn: ${percent(partsLost)}`;
   const label = `${lab.player.cls.id} ${tall} px tall`;
   const tiles = [tileOf(whole, 'whole'), tileOf(asPlayed, 'as played')];
   const faces = [tileOf(headOf(whole, tall), 'whole'), tileOf(headOf(asPlayed, tall), 'as played')];
@@ -237,9 +271,10 @@ async function atHeight(lab: Lab, tall: number): Promise<HeightRead> {
     faces.push(tileOf(headOf(frame, tall), name));
     aparts.push(tileOf(apartPicture(frame, whole), `rung ${rung}: apart`));
   }
+  aparts.push(tileOf(without, 'the canary: parts lost'));
   const moments = [{ label, tiles: [...tiles, ...aparts], notes: [line] },
     { label: `${label}: his face`, tiles: faces, notes: [] }];
-  return { line, moments, played, picked: apartShares[picked], coarsest: apartShares[TOP_RUNG] };
+  return { line, moments, played, picked: apartShares[picked], coarsest: apartShares[TOP_RUNG], partsLost };
 }
 
 /** Each painted merged slot's slide as drawn on each rung, the hero framed at 100 px. */
@@ -277,11 +312,14 @@ export async function ladderLook(lab: Lab, options: LadderOptions): Promise<Repo
       moments.push(...reading.moments);
       const held: [string, number][] = [['he as played', reading.played], ['the rung picked', reading.picked]];
       for (const [name, share] of held) {
-        if (share <= PICKED_APART) continue;
+        if (share <= limitAt(tall)) continue;
         problems.push(`${tall} px: ${name} differs from whole in ${(share * 100).toFixed(1)}% `
-          + `of his pixels (at most ${PICKED_APART * 100}%)`);
+          + `of his pixels (at most ${Math.round(limitAt(tall) * 100)}%)`);
       }
-      if (tall === largest && reading.coarsest <= PICKED_APART) {
+      if (reading.partsLost <= limitAt(tall)) {
+        problems.push(`${tall} px: him with parts not drawn read within his limit (the canary)`);
+      }
+      if (tall === largest && reading.coarsest <= COARSE_APART) {
         problems.push(`${tall} px: the coarsest rung read as near whole (the canary): the measure reads nothing`);
       }
     }
