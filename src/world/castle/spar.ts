@@ -8,7 +8,21 @@ import { clamp } from '../../util';
 import type { practiceArms } from './acts';
 import type { Body, Doing } from './folk';
 
-const BEATS = [1.92, 1.56, 1.78, 2.28];
+// Seconds, high line, wind-up across the body, false lead, blue assignment, red assignment.
+// Partners alternate the lead. Both hands return to guard before the next exchange.
+const DRILLS = [
+  [1.92, true, 0.3, 0, 'Open with a high cut', 'Catch the descending edge'],
+  [1.56, false, 1, 0, 'Cover the forward hip', 'Return across the belt'],
+  [1.78, false, 1, 0, 'Riposte under the guard', 'Drop the buckler to the flank'],
+  [2.28, true, 0.3, 0, 'Brace under the overhead', 'Drive down from high guard'],
+  [2.06, false, 0.78, 1, 'Show high then cut low', 'Read the high feint'],
+  [1.64, true, -0.43, 0, 'Intercept the reverse cut', 'Backhand over the rim'],
+  [2.21, true, 0.54, -1, 'Draw low then strike high', 'Recover to defend the face'],
+  [1.81, false, -0.32, 0, 'Turn the shield inward', 'Sweep from the inside'],
+  [1.5, false, 0.14, 0, 'Step in with a short thrust', 'Close the centre line'],
+  [2.32, true, 0.82, -1, 'Lift through the final bind', 'Finish with a rising diagonal'],
+] as const;
+const BEATS = DRILLS.map(([secs]): number => secs);
 const CYCLE = BEATS.reduce((sum, time) => sum + time, 0);
 function ease(u: number): number {
   const x = clamp(u, 0, 1);
@@ -47,14 +61,17 @@ export class Sparring {
 
   update(dt: number, t: number): void {
     const drilling = duty('recruit', hourNow()) === 'work';
-    for (const { root } of this.bodies) root.visible = drilling;
+    for (const { root } of this.bodies) {
+      root.visible = drilling;
+      if (!drilling) root.userData.task = '';
+    }
     if (!drilling) return;
     let beat = 0, time = t % CYCLE;
     while (beat < BEATS.length - 1 && time >= BEATS[beat]) time -= BEATS[beat++];
     const u = time / BEATS[beat];
     const attacker = beat % 2;
-    const high = beat === 0 || beat === 3;
-    const side = high ? 0.3 : 1;
+    const [, high, side, feint, blue, red] = DRILLS[beat];
+    const bait = feint * ease(u / 0.135) * (1 - ease((u - 0.135) / 0.175));
     const wind = ease(u / 0.31);
     const strike = ease((u - 0.315) / 0.145);
     const recover = ease((u - 0.57) / 0.39);
@@ -67,6 +84,7 @@ export class Sparring {
     const circle = (Math.floor(t / CYCLE) * BEATS.length + beat + around) * STEP_AROUND;
     for (let k = 0; k < 2; k++) {
       const body = this.bodies[k], doing = this.doing[k];
+      body.root.userData.task = k === 0 ? blue : red;
       const attacks = k === attacker;
       const forward = attacks ? 0.29 * ease((u - 0.26) / 0.195) * (1 - recover) - 0.065 * loaded
         : -0.095 * ease((u - 0.47) / 0.13) * (1 - recover);
@@ -76,17 +94,17 @@ export class Sparring {
       body.root.position.set(x, 0, z);
       body.root.rotation.y = way + Math.PI;
       doing.lean = 0.095 + (attacks ? 0.19 * cut - 0.1 * loaded : 0.11 * fend - 0.19 * shock);
-      doing.turn = attacks ? 0.44 * cut - 0.49 * loaded : -0.28 * fend + 0.18 * shock;
+      doing.turn = attacks ? 0.44 * cut - (side < 0 ? 0.14 : 0.49) * loaded : -0.28 * fend + 0.18 * shock;
       doing.right!.set(-0.28, 1.11, 0.29);
       doing.left!.set(0.24, 1.14, 0.31);
       if (attacks) {
         doing.right!.x += 0.155 * cut - 0.18 * side * loaded;
-        doing.right!.y += (high ? 0.6 : 0.24) * loaded + (high ? 0.23 : -0.04) * cut + 0.085 * shock;
-        doing.right!.z += 0.21 * cut - 0.22 * loaded - 0.085 * shock;
+        doing.right!.y += (high ? 0.6 : 0.24) * loaded + (high ? 0.23 : -0.04) * cut + 0.085 * shock + 0.32 * bait;
+        doing.right!.z += 0.21 * cut - (beat === 8 ? 0.04 : 0.22) * loaded + 0.14 * Math.abs(bait) - 0.085 * shock;
         doing.left!.x += 0.13 * cut;
         doing.left!.z -= 0.15 * cut;
       } else {
-        doing.left!.set(0.24 - 0.105 * fend, 1.14 + (high ? 0.2 : -0.039) * fend, 0.31 + 0.116 * fend - 0.074 * shock);
+        doing.left!.set(0.24 - 0.105 * fend, 1.14 + (high ? 0.2 : -0.039) * fend + 0.14 * bait, 0.31 + 0.116 * fend - 0.074 * shock);
         doing.right!.x -= 0.11 * fend;
         doing.right!.z -= 0.09 * fend;
       }

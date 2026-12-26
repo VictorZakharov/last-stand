@@ -350,7 +350,6 @@ async function motion() {
     range('stream at lip', 0, 0.004);
     range('linen corner height', 0.86, 1.15, 0.23);
     range('dough height', 0.99, 1.04, 0.02);
-    if (page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
     for (const up of [false, true]) {
       G.player.obj.position.y = up ? UPPER.top : 0;
       room.update(0, G.time);
@@ -396,8 +395,22 @@ async function motion() {
   }
   for (const { livery, round, up } of hands) follow(livery, round, INSIDE && !!up);
   G.player.obj.position.y = 0;
-  for (let frame = 0; frame < 130 * 30; frame++) {
+  const tasks = new Map([...assigned, ...fighters].map(node => [node, new Set<string>()] as const));
+  const contacts = new Set<string>();
+  for (let frame = 0; frame < 145 * 30; frame++) {
     run(STEP);
+    if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
+    for (const [node, seen] of tasks) {
+      const name = node.userData.task;
+      if (name) seen.add(name);
+    }
+    if (frame < 660) for (const [k, blade] of blades.entries()) {
+      const tip = blade.localToWorld(new Vec3(0, 0.86, 0));
+      const boss = shields[1 - k].localToWorld(new Vec3(0, 0, 0.078));
+      if (tip.distanceTo(boss) < 0.06) contacts.add(fighters[k].userData.task);
+      const local = shields[1 - k].worldToLocal(tip);
+      if (Math.hypot(local.x, local.y) < 0.3 && local.z < 0.015) throw new Error('Sword through shield at ' + G.time);
+    }
     for (const { node, round, reached, last } of walkers) {
       const p = node.position;
       if (!(last.distanceTo(p) <= 0.04)) throw new Error(node.name + ' jumped or lost its position at ' + G.time);
@@ -416,23 +429,34 @@ async function motion() {
   for (const { node, round, reached } of walkers) {
     if (reached.size < round.length) faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
   }
-  measured.push(walkers.length + ' walkers over 130 s');
+  const unique = new Set<string>();
+  for (const [node, seen] of tasks) {
+    if (seen.size !== 10) faults.push(node.name + ' performed ' + seen.size + ' tasks: ' + [...seen].join(', '));
+    for (const task of seen) {
+      if (unique.has(task)) faults.push('Repeated task ' + task);
+      unique.add(task);
+    }
+  }
+  if (!INSIDE && contacts.size !== 10) faults.push('Only ' + contacts.size + ' distinct strikes reached a shield');
+  measured.push(tasks.size + ' people, ' + unique.size + ' tasks over 145 s, ' + contacts.size + ' sparring contacts');
   // Cross real shifts in a single visit. A hidden body must also lose its interaction.
   const guards: Node[] = [];
   room.group.traverse((node) => {
     if (node.name === 'castle guard') guards.push(node);
   });
-  for (const hour of [0, 4, 11]) {
+  for (const hour of [18.25, 18.75, 0, 4, 11]) {
     holdHour(hour);
     for (let step = 0; step < 330; step++) {
       G.time += 0.25;
       room.update(0.25, G.time);
     }
     const watch = guards.filter((node) => node.visible).length;
-    if (!watch || (hour < 5 && watch === guards.length)) faults.push('Wrong watch at ' + hour);
+    const expected = hour === 11 ? guards.length : hour === 4 ? (INSIDE ? 1 : 2) : (INSIDE ? 2 : 3);
+    if (watch !== expected) faults.push('Wrong watch at ' + hour);
+    if (fighters.some(node => node.visible !== (hour === 11 || hour === 18.25))) faults.push('Drilling at ' + hour);
     for (const { id } of speakers) {
       const present = named('castle ' + id).visible;
-      if (present !== (hour === 11) || present !== FOLK_THERE.has(id)) faults.push(id + ' at ' + hour);
+      if (present !== (hour >= 11) || present !== FOLK_THERE.has(id)) faults.push(id + ' at ' + hour);
     }
     measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk`);
   }

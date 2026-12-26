@@ -7,6 +7,7 @@ import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
 import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp, TAU } from '../../util';
+import type { Routine } from './routine';
 import type { Body, Doing } from './folk';
 import type { CastleMats } from './mats';
 import { bucket } from './kit';
@@ -52,7 +53,6 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
   } else if (deed === 'stir') {
     const round = t * 1.7;
     doing.lean = 0.22 + 0.04 * Math.sin(round);
-    doing.turn = -0.14 * Math.cos(round);
     doing.turn = 0.08 * Math.cos(round);
     doing.right = right.set(-0.08 + 0.105 * Math.cos(round), inside ? 1.37 : 1.224, 0.48 + 0.07 * Math.sin(round));
   } else if (deed === 'warm') {
@@ -161,7 +161,7 @@ function guide(body: Body, hand: Hand, tool: Node, radius: number, palmUp?: Vec3
   };
 }
 
-export type Carry = (t: number, speed: number, deed: Deed, dt: number) => void;
+export type Carry = (t: number, speed: number, deed: Deed, dt: number, routine: Routine) => void;
 
 /** The guard's spear, stood by his side in his right fist: where his wrist is for it. */
 export const SPEAR = { wrist: V(-0.33, 1.2, 0.16), high: 2.25 };
@@ -242,7 +242,8 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const held = spear(body, mats);
     const align = guide(body, hands.R, held, 0.018);
     const shaft = held.children[0];
-    return (_t, speed) => {
+    return (_t, speed, _deed, _dt, routine) => {
+      poseHand(hands.L, routine.point ? 0.8 : 0.24, 0.21, routine.point ? 1 : 0);
       align(0, 1, 0);
       const grip = body.root.worldToLocal(held.getWorldPosition(aim));
       shaft.position.y = 0.09 * Math.min(speed, 1) - grip.y;
@@ -260,11 +261,15 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       arm.rotation.z = s * 0.045;
     }
     const strike = guide(body, hands.R, hammerGrip, 0.015), pinch = guide(body, hands.L, tongs, 0.014, V(1, 0, 0));
-    return () => {
+    return (_t, _speed, deed, _dt, { action }) => {
+      hammerGrip.visible = deed === 'hammer' || action === 'weigh' || action === 'tongs';
+      tongs.visible = deed === 'hammer' || action === 'tongs' || action === 'temper';
+      if (!hammerGrip.visible) poseHand(hands.R, 0.26, 0.18);
+      if (!tongs.visible) poseHand(hands.L, 0.25, 0.2, action === 'point' ? 1 : 0);
       const h = body.root.worldToLocal(j.handR.getWorldPosition(aim)).y;
       const lift = Math.min(1, Math.max(0, (h - 1.027) / 0.448));
-      strike(0.35 - 0.5 * lift, -0.732 + 1.942 * lift, 1 - 0.68 * lift);
-      pinch(-0.208, -0.45, 1);
+      if (hammerGrip.visible) strike(0.35 - 0.5 * lift, -0.732 + 1.942 * lift, 1 - 0.68 * lift);
+      if (tongs.visible) pinch(-0.208, -0.45, 1);
     };
   } else if (id === 'chronicler' || id === 'castellan') {
     const quill = gripped(j.handR, hands.R, 0.004, 0.55);
@@ -272,7 +277,11 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(quill, shapes.cone(0.016, 0.25, 7).scale(1, 1, 0.38), mats.canvas, 0, -0.115, 0).rotation.x = Math.PI;
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
     const write = guide(body, hands.R, quill, 0.004);
-    const pen = () => write(0.35, -1, 0.39);
+    const pen: Carry = (_t, _speed, deed, _dt, { action }) => {
+      quill.visible = deed === 'ledger' || action === 'dip' || action === 'read' || action === 'inspect';
+      if (quill.visible) write(0.35, -1, 0.39);
+      else poseHand(hands.R, 0.24, 0.17, action === 'point' ? 1 : 0);
+    };
     if (id === 'chronicler') return pen;
     const keys = new Node();
     keys.position.set(0.17, 0.02, 0.05);
@@ -344,7 +353,11 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(brush, shapes.roundedBox(0.06, 0.15, 0.03, 2, 0.01), mats.planks, 0, 0, 0.02);
     for (let i = -3; i <= 3; i++) put(brush, shapes.box(0.05, 0.015, 0.028), mats.straw, 0, i * 0.019, 0.046);
     const comb = guide(body, hands.R, brush, 0.02);
-    return () => comb(0, 1, -0.2);
+    return (_t, _speed, deed, _dt, { action }) => {
+      brush.visible = deed === 'groom' || action === 'brush' || action === 'inspect';
+      if (brush.visible) comb(0, 1, -0.2);
+      else poseHand(hands.R, 0.21, 0.18);
+    };
   } else if (id === 'cook') {
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);
     ladle.name = 'cook ladle';
@@ -352,11 +365,12 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(ladle, shapes.sphere(0.05, 12, 8), mats.planks, 0, 0.61, 0).scale.y = 0.6;
     const stir = guide(body, hands.R, ladle, 0.013);
     let working = 0;
-    return (_t, _speed, deed, dt) => {
-      working = damp(working, deed === 'stir' ? 1 : 0, 9, dt);
-      ladle.visible = deed !== 'knead';
+    return (_t, _speed, deed, dt, { action, u }) => {
+      const skim = action === 'sample' ? Math.sin(Math.PI * u) : 0;
+      ladle.visible = deed === 'stir' || action === 'sample' || action === 'season' || action === 'fan';
+      working = damp(working, ladle.visible ? 1 : 0, 9, dt);
       if (!ladle.visible) poseHand(hands.R, 0.25, 0.2);
-      else stir(-0.46 + 0.57 * working, -1, 0.12 + (inside ? 1.23 : 0.59) * working);
+      else stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + (inside ? 1.23 : 0.59) * working);
     };
   } else if (id === 'gardener') {
     // Both blades pivot about one pin. Rest the handles together while carrying them.
@@ -395,7 +409,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
 }
 
 /** The water carrier's yoke across his shoulders, a pail swinging from each end. */
-function yoke(body: Body, mats: CastleMats): (t: number, speed: number) => void {
+function yoke(body: Body, mats: CastleMats): Carry {
   const beam = new Node();
   beam.position.set(0, 0.235, -0.075);
   body.j.chest.add(beam);
@@ -409,14 +423,16 @@ function yoke(body: Body, mats: CastleMats): (t: number, speed: number) => void 
     return rope;
   });
   const across = new Vec3();
-  return (t, speed) => {
+  return (t, speed, _deed, dt, routine) => {
+    beam.position.y = damp(beam.position.y, 0.235 + routine.lift, 16, dt);
+    beam.rotation.z = damp(beam.rotation.z, routine.tilt, 16, dt);
     beam.updateWorldMatrix(true, false);
     for (const hand of [body.hands.L, body.hands.R]) {
       hold(hand, across.set(-hand.s, 0, 0).transformDirection(beam.matrixWorld), 0.028);
     }
     pails.forEach((pail, k) => {
       const swing = 0.03 + 0.06 * Math.min(1, speed);
-      pail.rotation.set(Math.sin(t * 4.1 + k) * swing, 0, Math.sin(t * 2.9 + k * 2) * swing * 0.6);
+      pail.rotation.set(Math.sin(t * 4.1 + k) * swing, 0, Math.sin(t * 2.9 + k * 2) * swing * 0.6 - beam.rotation.z);
     });
   };
 }

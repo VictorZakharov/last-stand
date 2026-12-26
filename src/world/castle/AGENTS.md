@@ -70,7 +70,11 @@ village's green is the only way up, **till the road is dug**.
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
 - `provisions.ts`: the supply wagon, dyer, bowyer, counter, orders and flower tubs use the ward's solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
-- `spar.ts`: pose both shields before targeting either blade. Check the four hits with the studio's `motion`
+- `routine.ts` divides each worker's stop among the actions in `jobs.ts`. Each watch in `watch.ts` belongs to
+  one of the eight posts assigned in `company.ts`. Keep the task clock paused during a conversation, and use
+  the same local time for the tool, material and hands. The studio records the tasks actually reached
+  in each room, including separate copies of each livery.
+- `spar.ts`: pose both shields before targeting either blade. Check the ten hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
 - `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says

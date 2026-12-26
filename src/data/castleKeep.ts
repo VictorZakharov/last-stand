@@ -93,18 +93,18 @@ export const KEEP_HANDS: readonly Hand[] = [
   ] },
   // Pour from the end of each table: from the aisle a page would have to reach across a bench.
   { livery: 'page', round: [
-    { at: [-2.45, 3.84], facing: NORTH, deed: 'lay', secs: 5 },
-    { at: [2.45, 3.84], facing: NORTH, deed: 'lay', secs: 5 },
-    { at: [0, 4], facing: WEST, deed: 'stand', secs: 1 },
-    { at: [-8, 3.7], facing: WEST, deed: 'stand', secs: 6 },
+    { at: [-2.45, 3.84], facing: NORTH, deed: 'lay', secs: 11 },
+    { at: [2.45, 3.84], facing: NORTH, deed: 'lay', secs: 9 },
+    { at: [0, 4], facing: WEST, deed: 'stand', secs: 2 },
+    { at: [-8, 3.7], facing: WEST, deed: 'stand', secs: 9 },
   ] },
   // (the two upstairs: one on the bridge over the hall, one going from the riders' beds to the stairs' head)
   { livery: 'guard', up: UPPER.top, round: [{ at: [1.7, 4], facing: NORTH, deed: 'guard', secs: 60 }] },
   { livery: 'page', up: UPPER.top, round: [
     { at: [-8.2, -4.5], facing: WEST, deed: 'survey', secs: 9 },
-    { at: [-4.9, -4.5], facing: EAST, deed: 'stand', secs: 2 },
+    { at: [-4.9, -4.5], facing: EAST, deed: 'stand', secs: 4 },
     { at: [-4.9, 3.4], facing: EAST, deed: 'survey', secs: 8 },
-    { at: [-4.9, -4.5], facing: WEST, deed: 'stand', secs: 0.5 },
+    { at: [-4.9, -4.5], facing: WEST, deed: 'stand', secs: 2.8 },
   ] },
 ];
 

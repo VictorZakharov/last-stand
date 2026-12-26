@@ -11,7 +11,9 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
   const { G } = await import('../../../../src/state');
   const lines = [innerWidth + 'x' + innerHeight + '@' + devicePixelRatio];
   const problems: string[] = [];
+  const { holdHour } = await import('../../../../src/game/clock');
   await toVillage(lab);
+  holdHour(11); // All shifts on duty. The studio also exercises supper and both night watches.
   await showTouchControls(lab);
 
   async function approach(id: string) {

@@ -24,6 +24,10 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   it must catch. It fails with where each fault is. `npm run castle:test` tests its parts.
 - `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth
   and sword, and both blades and shields. It checks that the supporting foot stays on the sand, then follows
-  everyone on their rounds for 130 seconds. Run it once in each place.
+  everyone on their rounds for 145 seconds. Run it once in each place. It checks ten distinct jobs per
+  person, all ten shield contacts and the change of shifts at supper, midnight, 04:00 and 11:00.
+- Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
+  through all four doors, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
+  both players on arrival. Both use the day shift so every speaker should be available.
 - The views' names are in `views.ts`. The pictures and films are in `out/`.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.
