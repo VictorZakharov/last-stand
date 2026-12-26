@@ -22,6 +22,7 @@ function choose(id: Resident, topic: Remark) {
   let bag = bags.get(key);
   if (!bag?.length) {
     bag = SAYINGS[id][topic].map((_, index) => index);
+    if (id === 'lark' && topic === 'hello') bag = bag.filter(i => i !== 5);
     for (let i = bag.length - 1; i > 0; i--) {
       const n = Math.floor(Math.random() * (i + 1));
       [bag[n], bag[i]] = [bag[i], bag[n]];
@@ -95,8 +96,12 @@ export function remark(body: Neighbour, topic: Remark, answer?: number): number 
       source.connect(gain).connect(pan).connect(out);
       source.onended = () => { source.disconnect(); gain.disconnect(); pan.disconnect(); };
       const pose = mouthOf(buffer);
-      line.until = Math.max(line.until, G.time + buffer.duration);
-      line.sound = { source, gain, pan, pose, start: ctx.currentTime };
+      // Tame the upper register of the two brightest voices. Track the recording's clock
+      // in the mouth sampler too, so the last phoneme still meets the end of the motion.
+      const rate = id === 'lark' ? 0.895 : id === 'ena' ? 0.919 : id === 'mara' ? 0.97 : 1;
+      source.playbackRate.value = rate;
+      line.until = Math.max(line.until, G.time + buffer.duration / rate);
+      line.sound = { source, gain, pan, pose: t => pose(t * rate), start: ctx.currentTime };
       gain.gain.value = 0;
       updateRemark();
       source.start();
@@ -113,7 +118,7 @@ export const choreSound = guard((task: Task, distance: number) => {
   if (task === 'sit') {
     noise({ dur: 0.34, freq: 590 * grain, sweep: 252, gain: 0.082 * level, attack: 0.07, q: 7.4 });
   }
-  if (task === 'walk' || task === 'carry') {
+  if (task === 'walk' || task === 'carry' || task === 'deliver') {
     noise({ dur: 0.13, freq: 1210 * grain, sweep: 362, gain: 0.035 * level, attack: 0.009 });
   }
   const wash = task === 'fill' || task === 'carry' || task === 'drink';

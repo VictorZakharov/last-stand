@@ -1,0 +1,59 @@
+// Real game pages on the delayed lab link. Never set the guest's clock or pose.
+export async function neighboursTogether(pair, call, lines, canary) {
+  const [host, guest] = pair.pages;
+  let hour = 12;
+  const see = (page, options = {}) => call(page, 'coopHousehold', { hour, ...options });
+  await Promise.all(pair.pages.map(page => see(page)));
+  await pair.run(90);
+  const problems = [];
+  const same = (a, b) => a.shown.length === b.shown.length && a.shown.every((r, i) => {
+    const s = b.shown[i];
+    return r.id === s.id && r.action === s.action && r.prop === s.prop;
+  });
+  let caught = false;
+  for (const [enter, seek, who, task] of [
+    ['dyehouse', 314, 'mara', 'point'], ['orchard', 267, 'lark', 'sit'],
+    ['pottery', 188, 'nessa', 'press'], ['apiary', 192, 'fenn', 'sew'],
+    ['square', 39, 'fenn', 'fill'], ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
+  ]) {
+    if (task === 'sleep') hour = 2;
+    await see(host, { enter });
+    await pair.resync();
+    await pair.run(24);
+    await see(host, { seek });
+    await pair.run(12);
+    await see(guest, { enter });
+    await pair.resync();
+    let first = false, samples = 0, drift = 0, distance = 0;
+    for (let i = 0; i < 22; i++) {
+      await pair.run(9);
+      const [a, b] = await Promise.all([see(host), see(guest)]);
+      const ready = a.lead && a.lead === b.lead && a.known && b.known && a.place === b.place
+        && a.shown.some(r => r.id === 'resident ' + who && r.action === task) && same(a, b);
+      if (!first && (!ready || Math.abs(a.time - b.time) > 0.35)) continue;
+      first = true;
+      if (!ready) {
+        problems.push(enter + ' diverged: ' + JSON.stringify([a, b]));
+        break;
+      }
+      samples++;
+      drift = Math.max(drift, Math.abs(a.time - b.time));
+      for (const [j, p] of a.shown.entries()) {
+        const q = b.shown[j];
+        distance = Math.max(distance, Math.hypot(p.x - q.x, p.z - q.z));
+      }
+      if (canary && !caught) caught = !same(a, await see(guest, { hide: true }));
+      if (samples === 5) {
+        lines.push(enter + ': ' + a.shown.map(r => r.id + ' ' + r.action + ' ' + r.prop).join(', '));
+        break;
+      }
+    }
+    lines.push(enter + ' ' + samples + ' paired samples, worst skew ' + drift.toFixed(3) + 's, separation ' + distance.toFixed(3) + 'm');
+    if (samples < 5 || drift > 0.35 || distance > 0.46) {
+      problems.push(enter + ': ' + JSON.stringify(await Promise.all([see(host), see(guest)])));
+    }
+  }
+  if (canary && !caught) problems.push('missed a hidden resident');
+  if (caught) lines.push('caught a resident missing on the guest');
+  return problems;
+}

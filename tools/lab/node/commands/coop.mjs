@@ -36,6 +36,7 @@ export default {
         'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'duel-feint',
           'emotes', 'ends', 'houses', 'castle', 'outline', 'seats',
         'duel-spawns',
+        'households',
         'trade', 'looks', 'wall',
         'inspect',
         'ladder',
@@ -123,6 +124,7 @@ export default {
         'chess-chair alone: a partner drawing a chess chair out, sitting and putting it back, as the other game ' +
         'shows him ' +
         "(--film both screens; its canary the host never told how far it's drawn); " +
+        'households alone: compare residents, tasks and props after a guest follows a host across doors. ' +
         'houses alone: a partner gone into a village house shown to the host outside ' +
         "(a marker over its door, the minimap, the map); emotes alone: an emote one hero plays in the village " +
         "played by his copy on the partner's game and ended there too; seats alone: a log a partner sits on not " +

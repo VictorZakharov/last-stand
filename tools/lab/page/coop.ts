@@ -151,6 +151,7 @@ export {
   coopMapKey,
 } from './coopCastleMap';
 export { coopChess } from './coopChess';
+export { coopHousehold } from './households';
 export {
   coopEnterHouse,
   coopFaceHouse,
