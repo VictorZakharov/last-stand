@@ -5,6 +5,7 @@ import { evening } from './farmConversation';
 import { BEDS, GARDEN, GATE } from './garden';
 
 export type Worker = 'marketGardener' | 'stockman';
+export const FARM_HOME = 'gardener';
 export type Chore = 'tend' | 'feed' | 'look' | 'carry' | 'walk' | 'talk' | 'empty' | 'full' | 'fill' | 'pour';
 export interface Task { at: Spot; face: number; seconds: number; chore: Chore }
 interface Day {

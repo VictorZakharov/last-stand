@@ -4,6 +4,9 @@
 // how far each animal walked and how far its planted ground slid from under it into anything standing.
 import { boundsOf, type Mesh, type Node, Vec3 } from './sceneApi.ts';
 import type { Fixture, Lab, Pictured, Report } from './lab';
+import { realWait } from './lab';
+import { holdThroughDoor } from './housesDoor';
+import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { farCopies } from '../../../src/world/farCopies';
 import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower } from '../../../src/data/watchtowers';
@@ -331,7 +334,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       }
     }
     if (wants('farm') || wants('farmRoutes')) {
-      const door = houseDoor('apiary');
+      const door = houseDoor('gardener');
       for (const id of WORKERS) {
         let worst = 0, where = '', carried = 0;
         const { rise, supper, bed } = FARM[id];
@@ -358,6 +361,37 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         if (id === 'marketGardener' && carried < 100) problems.push('no delivery');
         if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
       }
+    }
+    if (!options.film && options.only.includes('farmRoutes')) {
+      // A cold page needs real time for the room worker, even if hundreds of simulated frames fit in a second.
+      const rooms = ['gardener'] as const;
+      const ready = readyEveryRoom(rooms);
+      const door = villageObject('gardenerDoor')!;
+      G.player.walkTo = null;
+      G.player.place(new Vec3(door.stand[0], 0, door.stand[1]), houseDoor('gardener').facing + Math.PI);
+      faceCamera(houseDoor('gardener').facing + Math.PI);
+      settleCamera(G.player.pos);
+      await lab.step(24);
+      for (let i = 0; i < 600 && !everyRoomReady(rooms); i++) {
+        await realWait(16);
+        await lab.step(2);
+      }
+      if (!everyRoomReady(rooms)) throw new Error('farmRoutes: cottage worker did not finish');
+      await ready;
+      problems.push(...await holdThroughDoor(lab, door, moments, 'gardener-door'));
+      if (G.arena.room !== 'gardener') throw new Error('farmRoutes: wrong room');
+      await lab.step(24);
+      moments.push(await lab.screen('gardener-inside'));
+      await viewBy(lab, 'top');
+      moments.push(await lab.screen('gardener-above'));
+      const exit = villageObject('gardenerOut')!;
+      G.player.place(new Vec3(exit.stand[0], 0, exit.stand[1]), 0);
+      await lab.step(12);
+      problems.push(...await holdThroughDoor(lab, exit, moments, null));
+      if (G.arena.room !== null || Math.hypot(G.player.pos.x - door.stand[0], G.player.pos.z - door.stand[1]) > 0.3) {
+        problems.push('farmRoutes: did not return to the mill cottage door');
+      }
+      await viewBy(lab, 'third');
     }
     if (wants('farm')) {
       G.player.place(new Vec3(-44, 0, -25), 0);
@@ -409,8 +443,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       farmStudy.seconds = null;
       holdHour(FARM.stockman.rise + 0.6 / 3600);
       await lab.step(8);
-      const millDoor = houseDoor('apiary');
-      moments.push(seen(lab, 'hob-at-home', new Vec3(millDoor.x + 6, 2.1, millDoor.z - 3),
+      const millDoor = houseDoor('gardener');
+      moments.push(seen(lab, 'hob-at-home', new Vec3(millDoor.x + 3, 2.1, millDoor.z - 5),
         new Vec3(millDoor.x + 0.5, 1.25, millDoor.z)).moment);
       holdHour(11.5 + 16 / 3600);
       await lab.step(8);

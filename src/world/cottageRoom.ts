@@ -1,4 +1,4 @@
-// Four family workshops. Keep the passage between the entrance and the hearth clear in every plan.
+// Five family workshops. Keep the passage between the entrance and the hearth clear in every plan.
 import { LitMaterial, Mesh, Node, Vec3, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
@@ -14,6 +14,7 @@ import { standing } from './solids';
 const dyes = {
   apiary: [0xbd862d, 0x364533, 0xf5d58e],
   dyehouse: [0x872c44, 0x254359, 0xe6b570],
+  gardener: [0xc66a36, 0x496432, 0xe8c774],
   orchard: [0x496331, 0x85291a, 0xd6a846],
   pottery: [0x276264, 0x9e4324, 0xf3d5ab],
 };
@@ -75,6 +76,20 @@ function bedside(id: Home, wall: Node, M: Mats, colours: Material[], side: numbe
       }
       for (let k = -2; k <= 2; k++) drum(wall, 0.007, 0.011, 0.102, x + 0.042 * k, low - 0.1, 0.165, M.paper, 6);
     }
+  } else if (id === 'gardener') {
+    // Bundles of herbs tied to a drying rail over each bed.
+    drum(wall, 0.025, 0.025, 1.94, 0, 2.2, 0.14, M.oak).rotation.z = Math.PI / 2;
+    for (const x of [-0.8, 0.8]) box(wall, 0.064, 0.14, 0.18, x, 2.06, 0.09, M.panel);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 0.33, y = 2.1 - (i + 2) % 3 * 0.07;
+      drum(wall, 0.009, 0.009, 2.23 - y, x, y, 0.14, M.leather, 6);
+      for (let k = -2; k <= 2; k++) {
+        const leaf = cushion(wall, colours[k === 0 && i % 2 ? 2 : 1], x + k * 0.041, y - 0.133,
+          0.15 + (k % 2) * 0.025, 0.055, 0.32, 0.047);
+        leaf.rotation.z = k * 0.24;
+      }
+      drum(wall, 0.046, 0.046, 0.044, x, y - 0.034, 0.145, M.oak);
+    }
   } else if (id === 'apiary') {
     // Comb frames. Half the cells have been capped with pale wax.
     for (const s of [-1, 1]) {
@@ -133,6 +148,29 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
       drum(table, 0.034, 0.034, 0.26, x, top, 0.12, M.oak);
       drum(table, 0.067, 0.067, 0.19, x, top + 0.022, 0.12, colours[n % 3]);
     }
+  } else if (id === 'gardener') {
+    // A seed tray, a row of pots and a hand fork on the potting bench.
+    const tray = piece(table, 'seed tray');
+    tray.position.set(-0.19, top, 0.04);
+    box(tray, 0.99, 0.091, 0.56, 0, 0, 0, M.dark);
+    for (const s of [-1, 1]) {
+      box(tray, 1.05, 0.135, 0.03, 0, 0, s * 0.295, M.oak);
+      box(tray, 0.03, 0.135, 0.56, s * 0.51, 0, 0, M.panel);
+    }
+    for (let row = -1; row <= 1; row++) for (let i = -2; i <= 2; i++) {
+      const y = 0.129 + rng() * 0.035;
+      for (const s of [-1, 1]) {
+        cushion(tray, colours[1], i * 0.185 + s * 0.034, y, row * 0.17, 0.048, 0.15, 0.03).rotation.z = -s * 0.59;
+      }
+    }
+    for (const z of [-0.19, 0.16]) {
+      drum(table, 0.146, 0.098, 0.193, 0.66, top, z, clay);
+      drum(table, 0.157, 0.157, 0.044, 0.66, top + 0.17, z, clay);
+      drum(table, 0.139, 0.139, 0.006, 0.66, top + 0.214, z, M.dark);
+    }
+    drum(table, 0.03, 0.03, 0.32, -0.86, top - 0.13, 0.08, M.oak).rotation.x = Math.PI / 2;
+    box(table, 0.164, 0.029, 0.04, -0.86, top + 0.015, -0.09, M.iron);
+    for (const x of [-0.93, -0.86, -0.79]) box(table, 0.019, 0.016, 0.18, x, top, -0.19, M.iron);
   } else if (id === 'apiary') {
     for (const x of [-0.72, 0.72]) box(table, 0.044, 0.98, 0.044, x, top, -0.24, M.timber);
     box(table, 1.59, 0.042, 0.045, 0, 1.77, -0.24, M.oak);
@@ -181,7 +219,7 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
   }
 }
 
-/** The ladder and guard rail face the aisle in each of the mill cottage's two bays. */
+/** The ladder and guard rail face the aisle. */
 function upperBunk(alcove: Node, M: Mats, colours: Material[], aisle: number) {
   const loft = piece(alcove, 'upper bunk');
   loft.position.y = 1.07;
@@ -254,8 +292,7 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
       barrel(crate, M, side * 0.997, 0, 0);
       standing(crate, g, obstacles);
     }
-    bed(alcove, M, quilt, side > 0 && id !== 'apiary');
-    if (id === 'apiary') upperBunk(alcove, M, [quilt[1], quilt[0], quilt[2]], -side);
+    bed(alcove, M, quilt, side > 0 && (id === 'dyehouse' || id === 'orchard'));
     if (id === 'dyehouse' && side < 0) {
       for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
         box(alcove, 0.065, 1.58, 0.065, x, 0.59, z, M.oak);
@@ -308,8 +345,8 @@ export function* cottageRoom(id: Home, group: Node) {
         } else if (row < 3 && id === 'dyehouse' && side === handed) {
           for (let k = 0; k < 3; k++) cushion(cupboard, colours[(k + row + n + 3) % 3], x, y + 0.054 + 0.1 * k,
             0.29, 0.315, 0.105, 0.37).rotation.y = rng() * 0.14;
-        } else if (id === 'apiary' && side !== handed && row === 3) {
-          // Linnet starts herbs in clay pots on the high shelf across from the honey jars.
+        } else if (id === 'gardener' && side !== handed && row === 3) {
+          // Linnet starts herbs in clay pots on the high shelf.
           drum(cupboard, 0.123, 0.082, 0.16, x, y, 0.28, clay);
           drum(cupboard, 0.133, 0.133, 0.035, x, y + 0.13, 0.28, clay);
           drum(cupboard, 0.116, 0.116, 0.008, x, y + 0.16, 0.28, M.dark);

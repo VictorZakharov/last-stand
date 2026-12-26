@@ -59,7 +59,7 @@ const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tav
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
 const BACK_STOP: Partial<Record<RoomId, number>> = {
   // Cottage lanes end at the mantel (0.97 m out plus the hero's radius and collision margin).
-  apiary: 1.52, dyehouse: 1.52, home: 0.85, library: 1.45, merchant: 0.85, orchard: 1.52,
+  apiary: 1.52, dyehouse: 1.52, gardener: 1.52, home: 0.85, library: 1.45, merchant: 0.85, orchard: 1.52,
   pottery: 1.52, records: 0.85, tavern: 0.85,
 };
 /** the houses of the village, timber rooms of the kit's: the stone chamber under the ruins is `lab trials`' */
@@ -83,6 +83,8 @@ const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
   { id: 'merchant', view: 'third' },
   { id: 'apiary', view: 'third' },
   { id: 'dyehouse', view: 'top' },
+  { id: 'gardener', view: 'third' },
+  { id: 'gardener', view: 'top' },
   { id: 'orchard', view: 'third' },
   { id: 'pottery', view: 'top' },
 ];
