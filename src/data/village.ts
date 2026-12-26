@@ -263,8 +263,8 @@ export const COTTAGES: readonly Cottage[] = [
   ] as Cottage[]).map(grownCottage),
   // (index 8: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
-  // The gardeners face the farm lane between the mill and the river, in the same world metres as FARM_WAYS.
-  { x: -42.25, z: -6.9, facing: -3.04, size: 0.76 },
+  // Madder House faces the village end of the plank bridge, in the same world metres as FARM_WAYS.
+  { x: -28.2, z: -5.6, facing: 3.05, size: 0.76 },
 ];
 
 /** the campfire's middle */
