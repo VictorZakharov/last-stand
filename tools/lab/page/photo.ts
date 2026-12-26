@@ -11,36 +11,44 @@
 // game's own camera has them) and the time of day is greyed out; P opens nothing over a dialog (How to play); and by
 // touch alone it opens from the pause menu, a finger's drag turns it, a pinch zooms it and Leave goes back.
 //
-// `--canary` plants two faults the checks must catch: the page's UI shown again (`body.photo` taken off) and the
-// world's overlays drawn over the frame again.
+// In every place he stands in, the hero is read as drawn (`photoHero.ts`): whole as photo mode opens, none of him with
+// Hide hero ticked, whole again once it's unticked.
+//
+// `--canary` plants three faults the checks must catch: the page's UI shown again (`body.photo` taken off), the
+// world's overlays drawn over the frame again, and the hero's merged pieces left on the layer no camera draws.
 import { Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { photoCamera, photoOn } from '../../../src/ui/photo';
 import { frameRect, gradeUniforms, overFrame, showOverlays } from '../../../src/core/renderer';
-import { GAME_VIGNETTE } from '../../../src/core/photoLook';
+import { GAME_VIGNETTE, GRADE_LOOK_DRAWN } from '../../../src/core/photoLook';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { HIDDEN_LAYER } from '../../../src/core/layers';
 import { holdHour } from '../../../src/game/clock';
 import { START_SPOTS } from '../../../src/data/village';
 import { ROOM_IDS, sceneBounds, type RoomId } from '../../../src/data/houses';
-import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { hideHelp, showHelp } from '../../../src/ui/menus';
 import { standInVillage } from './readmeShots';
 import { standIn } from './light';
 import { boxOf, touchMode } from './uiTouch';
+import {
+  HERO_NOT_DRAWN, heroDrawn, heroLeft, heroPicture, heroSaid, leaveUndrawn, type HeroDrawn,
+} from './photoHero';
 import { boxOf as drawnBox, middleOf } from './lab';
 import { everyLayer } from '../../../src/ui/kit/panel';
 import { PHOTO_LAYER, photoLayersOnly } from '../../../src/ui/photoSheet';
 import { builtRoom } from './roomFrame';
+import { goInto, outOfRooms } from './roomsEntered';
 
 /** the world's overlays' hook: `labels` (the engine draws them), or three's `draw` in a tree before #973 (an A/B's other commit) */
 const OVER = overFrame as unknown as Record<'labels' | 'draw', (...args: unknown[]) => void>;
 const OVER_KEY: 'labels' | 'draw' = 'labels' in overFrame ? 'labels' : 'draw';
 
 export interface PhotoOptions {
-  /** plant the faults the checks must catch: the page's UI shown, the world's overlays drawn */
+  /** plant the faults the checks must catch: the page's UI shown, the world's overlays drawn, the hero left undrawn */
   canary?: boolean;
+  /** these places alone (`PHOTO_PLACES`) */
+  places?: readonly string[];
 }
 
 /** what each check found: its lines, and its problems */
@@ -49,10 +57,11 @@ interface Found {
   problems: string[];
 }
 
-/** the canary's two problems, as each check words them */
+/** the canary's problems, as each check words them */
 export const PHOTO_CANARIES = [
   { name: 'shows on the page', what: "the page's UI shown in photo mode" },
   { name: 'overlays drawn', what: "the world's overlays drawn over the frame" },
+  { name: HERO_NOT_DRAWN, what: 'the hero left on a layer no camera draws' },
 ];
 
 /** frames for a key or a click to be read by the game's frame, and for a look to be drawn */
@@ -274,7 +283,11 @@ async function lookSet(lab: Lab, where: string, hourSettable: boolean): Promise<
   const newPrograms = programsCompiledInGame() - compiled;
   const problems: string[] = [];
   if (Math.abs(u.uContrast.value - CONTRAST) > 1e-6) problems.push(`${where}: the contrast slider set ${u.uContrast.value}`);
-  if (u.uFilterMix.value !== 1) problems.push(`${where}: the Cinematic filter mixed in ${u.uFilterMix.value}`);
+  // (greyed out while the engine's grade draws no look of its own, `GRADE_LOOK_DRAWN`: a click on it then does nothing)
+  const mixed = GRADE_LOOK_DRAWN ? 1 : 0;
+  if (u.uFilterMix.value !== mixed) problems.push(`${where}: the Cinematic filter mixed in ${u.uFilterMix.value}`);
+  const greyed = document.querySelector<HTMLButtonElement>('#photo [data-filter="cinematic"]')!.disabled;
+  if (greyed === GRADE_LOOK_DRAWN) problems.push(`${where}: the filters ${greyed ? 'greyed out' : 'to be clicked'} here`);
   if (newPrograms) problems.push(`${where}: the look compiled ${newPrograms} programs`);
   if (hour.disabled === hourSettable) {
     problems.push(`${where}: the time of day ${hour.disabled ? 'greyed out' : 'settable'} here`);
@@ -386,11 +399,18 @@ function heroHidden(): boolean {
   return hidden;
 }
 
-/** Hide hero ticked and unticked: every mesh of his on the hidden layer, and back. */
-async function heroHiddenAndShown(lab: Lab, where: string): Promise<Found> {
+/**
+ * Hide hero ticked and unticked: every mesh of his on the hidden layer and none of him drawn, then all of him drawn
+ * as he was as photo mode opened (`before`), and pictured. With the canary he's left undrawn, which the reading must
+ * catch in every place.
+ */
+async function heroHiddenAndShown(lab: Lab, where: string, before: HeroDrawn, canary: boolean):
+  Promise<Found & { moment: Pictured }> {
   const box = document.querySelector<HTMLInputElement>('#ph-hero')!;
   await lab.clickOn(box);
   const hidden = heroHidden();
+  const left = await heroLeft(lab);
+  const gone = !left.pixels && !left.places.length;
   await lab.clickOn(box);
   let shownAgain = true;
   G.player.obj.traverse((object) => {
@@ -398,8 +418,18 @@ async function heroHiddenAndShown(lab: Lab, where: string): Promise<Found> {
   });
   const problems: string[] = [];
   if (!hidden) problems.push(`${where}: Hide hero left a mesh of his drawn`);
+  if (!gone) {
+    problems.push(`${where}: Hide hero left ${left.pixels} pixels of him drawn, ${left.places.join(', ') || 'no place'}`);
+  }
   if (!shownAgain) problems.push(`${where}: unticked, a mesh of his stayed hidden`);
-  return { lines: [`${where}: Hide hero hid him ${hidden ? 'whole' : 'in part'}, and showed him again`], problems };
+  const putBack = canary ? leaveUndrawn() : null;
+  const again = await heroDrawn(lab);
+  const said = heroSaid(where, 'Hide hero unticked', again, before.pixels);
+  const moment = await heroPicture(lab, `${where}-hero`, 'Hide hero ticked and unticked again');
+  putBack?.();
+  if (canary && !again.missing.length) problems.push(`${where}: the canary's hero left undrawn went unseen`);
+  const lines = [`${where}: Hide hero hid him ${hidden && gone ? 'whole' : 'in part'}`, ...said.lines];
+  return { lines, problems: [...problems, ...said.problems], moment };
 }
 
 /** Left by Esc: off, the look the game's again, the page's UI back, the game going on (or the pause menu back). */
@@ -493,6 +523,10 @@ async function shotSetUp(lab: Lab, filter: string, hour: number | null): Promise
   await lab.step(READ_FRAMES);
 }
 
+/** The places gone into as a house is whose walls stand in no camera's way: the chair field has none, and the Guardian's
+ *  Deep is a cave open round its island. */
+const NO_WALLS_CUT: ReadonlySet<RoomId> = new Set<RoomId>(['chairs', 'trialsDeep']);
+
 /** how far photo mode's camera may stand beyond a room's walls and over its ceiling (m: `ROOM_OUT`), and how far out
  *  the check sends what it turns round and the camera (m) */
 const ROOM_OUT_MOST = 6;
@@ -511,10 +545,9 @@ function beyondWalls(id: RoomId, p: Vec3): number {
  *  away; pictured from outside its walls, as a dollhouse. */
 async function inHouse(lab: Lab, id: RoomId): Promise<Found & { moment: Pictured }> {
   const where = `house ${id}`;
-  enterRoom(id);
+  await goInto(lab, id);
   await lab.step(ROOM_FRAMES);
   const problems: string[] = [];
-  if (G.arena.room !== id) problems.push(`${where}: the hero was not taken in`);
   const opened = await openedByKey(lab, where);
   problems.push(...opened.problems);
   const hour = document.querySelector<HTMLInputElement>('[data-photo="hour"]')!;
@@ -534,11 +567,13 @@ async function inHouse(lab: Lab, id: RoomId): Promise<Found & { moment: Pictured
     problems.push(`${where}: the camera stood ${eyeOut.toFixed(1)} m beyond the walls`);
   }
   const cut = builtRoom(id).cutNow();
-  if (eyeOut > 0 && cut.length === 0) problems.push(`${where}: no wall cut away with the camera beyond them`);
+  if (eyeOut > 0 && cut.length === 0 && !NO_WALLS_CUT.has(id)) problems.push(`${where}: no wall cut away with the camera beyond them`);
   const moment = await lab.screen(`house-${id}`, ['photo mode in a house, the camera beyond its walls']);
   await lab.press('Escape');
   await lab.step(READ_FRAMES);
-  leaveRoom();
+  // (out to the village from the Guardian's Deep too, the last of them, whose own way out leads back to its chamber:
+  // left there, the forest was set up round a hero the chamber's walls still held)
+  outOfRooms();
   await lab.step(READ_FRAMES);
   const said = `${where}: the time of day ${hour.disabled ? 'greyed out' : 'SETTABLE'}, what it turns round `
     + `${targetOut.toFixed(1)} m past the walls, the camera ${eyeOut.toFixed(1)} m, `
@@ -667,12 +702,16 @@ async function inPlace(lab: Lab, where: string, canary: boolean, settable: boole
   Promise<Found & { moments: Pictured[] }> {
   const parts: Found[] = [await openedByKey(lab, where)];
   const moments = [await lab.screen(`${where}-panel`, ['photo mode as it opens'])];
+  const hero = await heroDrawn(lab);
+  parts.push(heroSaid(where, 'photo mode opened', hero));
   parts.push(panelFits(where), uiHidden(where, canary), overridesHidden(where));
   parts.push(await overlaysLeftOut(lab, where, canary), await heldStill(lab, where));
   parts.push(await flownAndTurned(lab, where), await cameraRoom(lab, where, settable));
   if (settable) moments.push(...await cameraReach(lab, where));
   parts.push(await lookSet(lab, where, settable));
-  parts.push(await heroHiddenAndShown(lab, where), await photoTaken(lab, where, false));
+  const again = await heroHiddenAndShown(lab, where, hero, canary);
+  moments.push(again.moment);
+  parts.push(again, await photoTaken(lab, where, false));
   await shotSetUp(lab, shot.filter, settable ? DUSK : null);
   moments.push(await lab.screen(`${where}-shot`, [`the panel hidden, letterboxed, ${shot.filter}`]));
   const taken = await photoTaken(lab, where, true);
@@ -686,9 +725,11 @@ async function inPlace(lab: Lab, where: string, canary: boolean, settable: boole
   };
 }
 
-/** `lab photo`: photo mode in the village (and from its pause menu), the Thornwood and the crypt. */
-export async function photo(lab: Lab, options: PhotoOptions): Promise<Report> {
-  const canary = Boolean(options.canary);
+/** What one of the check's places found, its pictures with it. */
+type PlaceFound = Found & { moments?: Pictured[] };
+
+/** The village at dusk, then what opens and doesn't open photo mode there: the pause menu, a dialog, a finger. */
+async function inTheVillage(lab: Lab, canary: boolean): Promise<PlaceFound[]> {
   holdHour(DUSK);
   const spot = START_SPOTS[0];
   await standInVillage(lab, spot.at, spot.facing);
@@ -696,15 +737,48 @@ export async function photo(lab: Lab, options: PhotoOptions): Promise<Report> {
   holdHour(null);
   const pause = await fromPauseMenu(lab, 'village');
   const dialog = await notOverADialog(lab, 'village');
-  const touch = await byTouch(lab, 'village');
-  const houses: (Found & { moment: Pictured })[] = [];
-  for (const id of ROOM_IDS) houses.push(await inHouse(lab, id));
+  return [village, pause, dialog, await byTouch(lab, 'village')];
+}
+
+/** Each of the village's houses, one after another. */
+async function inTheHouses(lab: Lab): Promise<PlaceFound[]> {
+  const houses: PlaceFound[] = [];
+  for (const id of ROOM_IDS) {
+    const house = await inHouse(lab, id);
+    houses.push({ ...house, moments: [house.moment] });
+  }
+  return houses;
+}
+
+/** The Thornwood in the time before a wave. */
+async function inTheForest(lab: Lab, canary: boolean): Promise<PlaceFound[]> {
   await standIn(lab, { biome: 'forest', view: 'third', facing: 0 });
-  const forest = await inPlace(lab, 'forest', canary, false, { filter: 'warm' });
+  return [await inPlace(lab, 'forest', canary, false, { filter: 'warm' })];
+}
+
+/** The crypt in the time before a wave, then in a fight, where photo mode opens nothing. */
+async function inTheCrypt(lab: Lab, canary: boolean): Promise<PlaceFound[]> {
   await standIn(lab, { biome: 'crypt', view: 'third', facing: 0 });
-  const crypt = await inPlace(lab, 'crypt', canary, false, { filter: 'mono' });
-  const fight = await notInAFight(lab, 'crypt');
-  const places = [village, pause, dialog, touch, ...houses, forest, crypt, fight];
+  return [await inPlace(lab, 'crypt', canary, false, { filter: 'mono' }), await notInAFight(lab, 'crypt')];
+}
+
+/** the check's places, in the order they're played */
+const PHOTO_PLACES: Record<string, (lab: Lab, canary: boolean) => Promise<PlaceFound[]>> = {
+  village: inTheVillage,
+  houses: inTheHouses,
+  forest: inTheForest,
+  crypt: inTheCrypt,
+};
+
+/** `lab photo`: photo mode in the village (and from its pause menu), its houses, the Thornwood and the crypt. */
+export async function photo(lab: Lab, options: PhotoOptions): Promise<Report> {
+  const canary = Boolean(options.canary);
+  const places: PlaceFound[] = [];
+  for (const [name, played] of Object.entries(PHOTO_PLACES)) {
+    if (options.places && !options.places.includes(name)) continue;
+    await window.__labProgress?.(`photo mode in the ${name}`);
+    places.push(...await played(lab, canary));
+  }
   const lines = places.flatMap((place) => place.lines);
   let problems = places.flatMap((place) => place.problems);
   if (canary) {
@@ -716,6 +790,5 @@ export async function photo(lab: Lab, options: PhotoOptions): Promise<Report> {
     problems = problems.filter((problem) => !PHOTO_CANARIES.some((plant) => problem.includes(plant.name)));
     problems.push(...missed.map((plant) => `the canary's ${plant.what} went unseen`));
   }
-  const moments = [...village.moments, ...houses.map((house) => house.moment), ...forest.moments, ...crypt.moments];
-  return { text: lines.join('\n'), problems, moments };
+  return { text: lines.join('\n'), problems, moments: places.flatMap((place) => place.moments ?? []) };
 }

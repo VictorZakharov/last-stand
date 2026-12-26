@@ -21,6 +21,7 @@ import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { heldHour, holdHour, hourNow } from '../game/clock';
 import { lightLampsNow } from '../game/village';
 import { viewArms } from '../entities/viewModel';
+import type { HeroAsOne } from '../entities/models/heroAsOne';
 import { drawPhoto, photoLayersOnly } from './photoSheet';
 import { sfx } from '../core/audio';
 
@@ -97,6 +98,8 @@ const state = {
 };
 /** each of the hero's hidden meshes' own layers, put back as he shows again */
 const heroLayers = new Map<Node, number>();
+/** the merged body of the hero hidden, held off till he shows again */
+let mergeHeld: HeroAsOne | null = null;
 /** the pointers down on the pad: where each was last (css px), and the button it pressed */
 const pointers = new Map<number, { x: number; y: number; button: number }>();
 /** a camera far off, for showing the hero's body whole as photo mode opens (`viewArms` hides it near his head); made
@@ -237,13 +240,23 @@ function applyLook(): void {
 }
 
 /** The hero's meshes shown, or hidden by their layer (never `visible`, and never a light: a light gone from a pass
- *  changes its light count, and every program it draws compiles again). */
+ *  changes its light count, and every program it draws compiles again). His merged body is held off first: merged, his
+ *  pieces lie on the crowd's layer, which no camera draws, and put back there as he showed again, with the merge let go
+ *  meanwhile, most of him stayed undrawn until he was built anew. */
 function showHero(show: boolean): void {
   state.hideHero = !show;
   if (show) {
     for (const [object, mask] of heroLayers) object.layers.mask = mask;
     heroLayers.clear();
+    mergeHeld?.resume();
+    mergeHeld = null;
     return;
+  }
+  const { heroAsOne } = G.player;
+  // (held off already, by a scene of the village's: that scene's to let go)
+  if (!mergeHeld && !heroAsOne.isPaused) {
+    heroAsOne.pause();
+    mergeHeld = heroAsOne;
   }
   G.player.obj.traverse((object) => {
     if ((object as Light).isLight || heroLayers.has(object)) return;

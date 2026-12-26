@@ -660,6 +660,11 @@ export class HeroAsOne {
     return this.built && !this.dirty && this.deferFrames === 0;
   }
 
+  /** Whether he is held unmerged now (`pause`): who pauses him lets him go again, and no one else. */
+  get isPaused(): boolean {
+    return this.paused;
+  }
+
   /** Restore original pieces for stowing and StillAsOne. Keep slots so that
    *  resuming merges only the pieces that changed. */
   pause(): void {
