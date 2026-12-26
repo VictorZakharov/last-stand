@@ -9,6 +9,7 @@ import { restHands, sitPose } from '../entities/models/sit';
 import { damp } from '../util';
 import { G } from '../state';
 import { groundHeight } from './ground';
+import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
 import type { Neighbour } from './neighbourModel';
 import type { Errand } from './neighbourDay';
@@ -176,7 +177,12 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       right.set(mix ? -0.079 + 0.065 * beat : -0.164 + (press ? 0.023 : rub ? 0.061 : 0.143) * stroke,
         plane, (child ? 0.416 : 0.504) + (mix ? 0.075 * returnStroke : press ? 0.035 * stroke
           : 0.039 * returnStroke + 0.034 * stroke));
-      left.set(0.213, press ? right.y : level + 0.046, press ? right.z : 0.432);
+      left.set(0.19 / scale, press ? right.y : level + 0.046, press ? right.z : (child ? 0.346 : 0.438) / scale);
+      if (rub) {
+        // Scrub the strip between the mixing bowl and the small crock.
+        right.x = (-0.281 + 0.032 * stroke) / scale;
+        right.z = ((child ? 0.336 : 0.436) + 0.03 * returnStroke) / scale;
+      }
       break;
     }
     case 'sit':
@@ -303,6 +309,10 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       look = 0.18 * Math.sin(phase * 0.67) * weight;
       break;
     }
+  }
+  if (e.partner && focus && task !== 'point') {
+    const distance = Math.hypot(e.x - focus.x, e.z - focus.z);
+    pitch += Math.atan2(1.64 * (scale - PEOPLE[e.partner].scale), distance);
   }
   if (cup.visible) cupPole.set(-0.78 + 0.26 * tip, -1.45, -0.31 + 0.64 * tip);
   // A free hand can open the inn while the other keeps the bucket. Stay with
@@ -473,9 +483,20 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   body.pace = speed;
   if (task === 'stir') {
     spoon.visible = true;
-    spoon.rotation.set(-0.175 + 0.117 * Math.cos(3.5 * t), 0, -0.107 * beat);
-    dir.set(0, 1, 0).applyQuaternion(spoon.quaternion).transformDirection(root.matrixWorld);
-    spoon.position.copy(grip(body, false, dir, 0.009, right, 0));
+    // The inside of the bowl is fixed in metres, not a fraction of the cook's height.
+    // Pivot the shaft about the stirring end. A shorter cook angles it further in.
+    spoon.rotation.set((child ? -0.78 : -0.49) - 0.18 * Math.cos(3.5 * t), 0, -0.107 * beat);
+    dir.set(0, 1, 0).applyQuaternion(spoon.quaternion);
+    rim.set(-0.07 + 0.052 * beat, 0.942, (child ? 0.512 : 0.612) + 0.04 * Math.cos(3.5 * t));
+    rim.divideScalar(scale).addScaledVector(dir, 0.139);
+    dir.transformDirection(root.matrixWorld);
+    knuckles.set(-0.42, 0.24, -1).transformDirection(root.matrixWorld);
+    root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.009, wanted));
+    reach(body, false, root.worldToLocal(wrist), weight);
+    updateJoints(root);
+    freeHand.copy(body.right.vis.quaternion);
+    spoon.position.copy(grip(body, false, dir, 0.009, rim, 0, knuckles));
+    body.right.vis.quaternion.slerp(freeHand, 1 - weight);
   }
   if (task === 'drink' || task === 'toast' || task === 'order' && t > 1.9) {
     cup.visible = true;

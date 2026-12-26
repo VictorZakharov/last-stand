@@ -174,7 +174,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         sequence.push({ t: t + 0.5, home: h, member });
       }
       let index = 0;
-      let gap = 0, clearance = Infinity, through = 0;
+      let gap = 0, clearance = Infinity, through = 0, spoonMiss = 0;
       const actions = new Set<string>();
       let last: Vec3[] | undefined, biggest = 0, when = '';
       for (const { t, home, member } of sequence) {
@@ -218,6 +218,13 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           const rim = body.cup.localToWorld(new Vec3(0.108, 0.07, -0.059));
           if (!body.cup.visible) throw new Error(name + ' missing cup');
           gap = Math.max(gap, lip.distanceTo(rim));
+        }
+        if (e.task === 'stir' && e.at > 1 && e.duration - e.at > 1) {
+          if (!body.spoon.visible) throw new Error(name + ' missing spoon');
+          const tip = root.worldToLocal(body.spoon.localToWorld(new Vec3(0, -0.139, 0))).multiplyScalar(root.scale.x);
+          const radius = Math.hypot(tip.x + 0.07, tip.z - (root.scale.x < 0.8 ? 0.512 : 0.612));
+          spoonMiss = Math.max(spoonMiss, radius);
+          if (!(radius < 0.114 && tip.y >= 0.86 && tip.y < 0.98)) problems.push(name + ' missed bowl at ' + t.toFixed(2));
         }
         if (e.task === 'fill' || e.task === 'check') {
           // Conservative outer bound of the vessel against the octagon's nearest face and trim.
@@ -301,7 +308,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             if (social) centre.z += speaker ? 0.51 : -0.51;
             if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)), -root.scale.x);
             const at = root.parent!.localToWorld(centre);
-            camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : 0.86, distance * Math.cos(angle)));
+            camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : e.task === 'sleep' ? 2.7 : 0.86, distance * Math.cos(angle)));
             camera.fov = 40;
             camera.updateProjectionMatrix();
             camera.lookAt(at);
@@ -349,6 +356,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           lines.push(home + ' ' + hour + 'h ' + visible.map(n => n.name + ' ' + n.userData.chore).join(', '));
         }
       }
+      if (spoonMiss) lines.push(scene + ' widest stir radius ' + spoonMiss.toFixed(3) + ' m');
       if (options.film) lines.push(scene + ' largest wrist travel in 50 ms ' + biggest.toFixed(3) + ' m at ' + when);
       lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ') + ' rim clearance ' + clearance.toFixed(3)
         + ' m, lip gap ' + gap.toFixed(3) + ' m');
