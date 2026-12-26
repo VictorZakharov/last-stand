@@ -18,7 +18,11 @@ export default {
   options: {
     classes: { kind: 'list', usage: 'a,b', help: 'the heroes (warrior, mage, ranger by default)' },
     jewelry: { kind: 'switch', help: 'compare the worn Mage necklaces and rings with their actual inventory icons' },
-    brims: { kind: 'switch', help: 'check the Ranger hat cuts at the fountain in sun, dusk and moonlight (--class ranger)' },
+    brims: {
+      kind: 'switch',
+      help: 'hold the Ranger still in each hat at the fountain in sun, dusk and moonlight, and through opening and '
+        + 'closing a panel: nothing of him may change (--class ranger)',
+    },
     late: {
       kind: 'switch',
       help: 'each hero\'s first look\'s face handed to the engine blank and painted after, as a first visit\'s is '

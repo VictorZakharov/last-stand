@@ -129,6 +129,10 @@ place, never at the end.
   settle 240 frames: after a check that left him in the hall its columns were still a ghost of 0.01 at 90, and the
   stair's cheek, whose frame has the portico in it, read 0.47% opened. Find such a thing by drawing the same frames
   again and counting what differs from one to the next: none should.
+- `villageHeroKept.ts`: each frame is read once he's drawn as he stays (`heroSettled.ts`), and the line says how many
+  of his slots the pool drew in each. Read as they came, it passed run alone (both frames by the ladder's rungs) and
+  failed after other checks (29 pixels of the 20 allowed): the slots the swap kept had been cut into clusters while
+  those checks let the browser go, 18 of his 24 drawn by the pool, and merged whole again he had none.
 - `villageHoard.ts`: what the hoard draws as the stash fills was counted off the game's draw ranges, which grew
   while the engine drew every coin at every size (11,792 triangles at 0, 1, 20 and 40 with the game's code as
   main has it; 11,792, 11,792, 29,008 and 68,048 now). It's the frame's own triangles, with the hoard against

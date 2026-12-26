@@ -136,6 +136,8 @@ export function apartBecause(mesh: Mesh, layer = WORLD_LAYER): string | null {
   if (mesh.onBeforeRender) return 'its own draw hook';
   if (mesh.renderOrder !== 0) return 'a draw order';
   if (mesh.userData.drawsAlone) return 'drawn alone';
+  // (merged, it and what it crosses are one slot, which the pool draws in any order: `pieceWanted`, heroClusters.ts)
+  if (mesh.userData.crossesItsLook) return 'crosses its own look';
   if (mesh.layers.mask !== (1 << layer)) return 'its layers';
   const skinned = mesh as SkinnedMesh;
   if (skinned.isSkinnedMesh && (!skinned.skeleton || skinned.bindMode !== AttachedBindMode)) return 'its skin\'s bind';

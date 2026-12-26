@@ -1,18 +1,25 @@
 // `lab ladder`: the hero as the ladder of detail draws him (src/entities/models/heroLadder.ts), at the sizes a crowd of
 // partners stands on the screen. At each height he's framed from the front by the game's own camera, as far off as
-// makes him that many pixels tall, and drawn whole, on the rung the ladder picks there and on every rung, each frame
-// read round him and held to the whole one: the pixels apart past a frame's grain, as a share of the pixels he covers.
-// The rung picked must differ from the whole by under `PICKED_APART` of him; the coarsest rung at the largest height
-// must differ by more (its canary: a measure that reads nothing passes every rung). Each height's pictures are a row
-// of the sheet, his box made larger pixel for pixel so a small hero is seen as the screen shows him.
+// makes him that many pixels tall, and drawn whole, as the game draws him there and on every rung, each frame read
+// round him and held to the whole one: the pixels apart past a frame's grain, as a share of the pixels he covers. The
+// rung the ladder picks, and him as played, must differ from the whole by under `PICKED_APART` of him; the coarsest
+// rung at the largest height must differ by more (its canary: a measure that reads nothing passes every rung). Each
+// height's pictures are a row of the sheet, his box made larger pixel for pixel so a small hero is seen as the screen
+// shows him, and his face in a row of its own.
+// As played, the engine's pool of clusters draws most of his slots at levels of its own (`heroClusters.ts`), and a
+// slot it draws takes no rung: whole and each rung are drawn with the pool off, or "whole" was the pool's level there
+// and a rung forced reached the few slots it leaves.
 import type { Lab, Pictured, Report, Tile } from './lab';
 import type { Fixture } from './lab';
 import { G } from '../../../src/state';
-import { Vec3 } from './sceneApi.ts';
+import { Vec3, type Mesh } from './sceneApi.ts';
 import { HERO_LADDER, RUNG_ERRORS, TOP_RUNG, pixelsPerMetre, rungAt } from '../../../src/entities/models/heroLadder';
 import { drawFrame, type Canvas, type CanvasBox } from './light';
 import { canvasOf } from './pixels';
 import { drawnSlide, type Slide } from './rungSlide';
+import { HERO_CLUSTERS } from '../../../src/entities/models/heroClusters';
+import { WORLD_LAYER } from '../../../src/core/layers';
+import { heroSettled, poolSaidOf } from './heroSettled';
 
 /** What `lab ladder` is asked. */
 export interface LadderOptions {
@@ -37,6 +44,8 @@ const SETTLE_FRAMES = 300;
 const ROOM = 0.15;
 /** a picture's height on the sheet (px): a small hero's box is made larger pixel for pixel up to it */
 const TILE_TALL = 320;
+/** his head's box in his own (`frameHim`): how far its foot is up his height, and its height and width, shares of it */
+const HEAD = { foot: 0.84, tall: 0.18, wide: 0.2 };
 
 /** How two frames of one box differ: pixels apart past `APART_LEVELS`, and the most a channel is apart. */
 function apartOf(one: Canvas, other: Canvas): { pixels: number; most: number } {
@@ -80,14 +89,42 @@ function frameHim(lab: Lab, tall: number): { box: CanvasBox; distance: number } 
   return { box, distance };
 }
 
-/** The frame round him drawn with him on rung `rung` (-1: the one the ladder picks). */
+/** The frame round him as the game draws him there: the ladder's own rung and the pool's levels, settled. */
+async function drawnAsPlayed(lab: Lab, box: CanvasBox): Promise<Canvas> {
+  // (from whole: a hero already on a coarser rung keeps it a little nearer than he steps down to it)
+  drawnOn(lab, 0, box, CAMERA_OFF);
+  HERO_CLUSTERS.on = 1;
+  HERO_LADDER.force = -1;
+  await heroSettled(lab);
+  return drawFrame(lab, box);
+}
+
+/** The frame round him drawn with every slot and piece of his on rung `rung`, none by the pool. */
 function drawnOn(lab: Lab, rung: number, box: CanvasBox, distance: number): Canvas {
+  HERO_CLUSTERS.on = 0;
   HERO_LADDER.force = rung;
   // (his pieces drawn on their own take their rung as he updates, his merged ones as the frame is drawn)
   lab.player.farDetail.update(distance);
   drawFrame(lab, box);
   lab.player.farDetail.update(distance);
   return drawFrame(lab, box);
+}
+
+/** How many triangles he's drawn from now, his merged slots' and his pieces' drawn on their own. */
+function trianglesOf(lab: Lab): number {
+  const drawn: Mesh[] = [...lab.player.heroAsOne.drawnMeshes()];
+  lab.player.obj.traverseVisible((node) => {
+    const mesh = node as Mesh;
+    if (mesh.isMesh && !mesh.userData.bodyOf && !notDrawnAlone(mesh)) drawn.push(mesh);
+  });
+  const corners = (mesh: Mesh): number => mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count;
+  return Math.round(drawn.reduce((sum, mesh) => sum + corners(mesh), 0) / 3);
+}
+
+/** Whether `mesh` of his isn't drawn on its own: merged into his slots (on no camera's layer), or a caster alone. */
+function notDrawnAlone(mesh: Mesh): boolean {
+  if (mesh.layers.mask !== 1 << WORLD_LAYER) return true;
+  return !Array.isArray(mesh.material) && mesh.material.colorWrite === false;
 }
 
 /** The rung the ladder picks for a hero `distance` off at the game's own lens (the camera's zoom put back for it). */
@@ -124,6 +161,20 @@ export function tileOf(frame: Canvas, view: string): Tile {
   return { view, png: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
 }
 
+/** His head's part of `frame`, him `tall` pixels high in it. */
+function headOf(frame: Canvas, tall: number): Canvas {
+  const width = Math.round(tall * HEAD.wide);
+  const height = Math.round(tall * HEAD.tall);
+  const left = Math.round((frame.width - width) / 2);
+  const bottom = Math.round((frame.height - tall) / 2 + tall * HEAD.foot);
+  const pixels = new Float32Array(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    const from = ((bottom + row) * frame.width + left) * 4;
+    pixels.set(frame.pixels.subarray(from, from + width * 4), row * width * 4);
+  }
+  return { ...frame, pixels, width, height };
+}
+
 /** Where `frame` is apart from `whole` past `APART_LEVELS`: those pixels red over the whole frame darkened. */
 function apartPicture(frame: Canvas, whole: Canvas): Canvas {
   const pixels = new Float32Array(whole.pixels.length);
@@ -141,32 +192,54 @@ function apartPicture(frame: Canvas, whole: Canvas): Canvas {
   return { ...whole, pixels };
 }
 
-/** One height's reading: its line, its pictures, and how far the picked and the coarsest rungs are from whole. */
-function atHeight(lab: Lab, tall: number): { line: string; tiles: Tile[]; picked: number; coarsest: number } {
+/** One height's reading: its line, its pictures, and how far from whole he is as played, on the rung the ladder
+ *  picks and on the coarsest (shares of him). */
+interface HeightRead {
+  line: string;
+  moments: Pictured[];
+  played: number;
+  picked: number;
+  coarsest: number;
+}
+
+/** Him at one height: whole, as played and on every rung. */
+async function atHeight(lab: Lab, tall: number): Promise<HeightRead> {
   const { box, distance } = frameHim(lab, tall);
   const covers = tall * tall * SILHOUETTE;
+  const shareOf = (frame: Canvas): number => apartOf(frame, whole).pixels / covers;
+  const asPlayed = await drawnAsPlayed(lab, box);
+  const pool = poolSaidOf(lab);
   const whole = drawnOn(lab, 0, box, distance);
   const again = drawnOn(lab, 0, box, distance);
-  const tiles = [tileOf(whole, `${tall} px: whole`)];
-  const shares: string[] = [];
-  const aparts: Tile[] = [];
-  const apartShares: number[] = [0];
+  const rungs = new Map<number, Canvas>();
+  const triangles = [trianglesOf(lab)];
   for (let rung = 1; rung <= TOP_RUNG; rung++) {
-    const frame = drawnOn(lab, rung, box, distance);
-    const apart = apartOf(frame, whole);
-    const share = apart.pixels / covers;
-    apartShares.push(share);
-    shares.push(`${rung} ${(share * 100).toFixed(1)}%`);
-    tiles.push(tileOf(frame, `rung ${rung} (${RUNG_ERRORS[rung] * 100} cm)`));
-    aparts.push(tileOf(apartPicture(frame, whole), `rung ${rung}: apart`));
+    rungs.set(rung, drawnOn(lab, rung, box, distance));
+    triangles.push(trianglesOf(lab));
   }
   HERO_LADDER.force = -1;
   const picked = pickedAt(distance);
-  const noise = apartOf(again, whole);
-  const line = `  ${tall} px tall (${distance.toFixed(1)} m off): the ladder picks rung ${picked}; `
-    + `each rung's pixels apart from whole, a share of his ${Math.round(covers)}: ${shares.join(', ')} `
-    + `(whole drawn twice: ${noise.pixels})`;
-  return { line, tiles: [...tiles, ...aparts], picked: apartShares[picked], coarsest: apartShares[TOP_RUNG] };
+  const played = shareOf(asPlayed);
+  const apartShares = [0, ...[...rungs.values()].map(shareOf)];
+  const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+  const shares = apartShares.slice(1).map((share, at) => `${at + 1} ${percent(share)}`);
+  const line = `  ${tall} px tall (${distance.toFixed(1)} m off): as played ${percent(played)} apart from whole `
+    + `(${pool} slots by the pool); the ladder picks rung ${picked}, each rung's share of his ${Math.round(covers)} `
+    + `pixels apart: ${shares.join(', ')} (whole drawn twice: ${apartOf(again, whole).pixels}); `
+    + `his triangles, whole and on each: ${triangles.join(', ')}`;
+  const label = `${lab.player.cls.id} ${tall} px tall`;
+  const tiles = [tileOf(whole, 'whole'), tileOf(asPlayed, 'as played')];
+  const faces = [tileOf(headOf(whole, tall), 'whole'), tileOf(headOf(asPlayed, tall), 'as played')];
+  const aparts = [tileOf(apartPicture(asPlayed, whole), 'as played: apart')];
+  for (const [rung, frame] of rungs) {
+    const name = `rung ${rung} (${RUNG_ERRORS[rung] * 100} cm${rung === picked ? ', picked' : ''})`;
+    tiles.push(tileOf(frame, name));
+    faces.push(tileOf(headOf(frame, tall), name));
+    aparts.push(tileOf(apartPicture(frame, whole), `rung ${rung}: apart`));
+  }
+  const moments = [{ label, tiles: [...tiles, ...aparts], notes: [line] },
+    { label: `${label}: his face`, tiles: faces, notes: [] }];
+  return { line, moments, played, picked: apartShares[picked], coarsest: apartShares[TOP_RUNG] };
 }
 
 /** Each painted merged slot's slide as drawn on each rung, the hero framed at 100 px. */
@@ -192,17 +265,20 @@ function drawnSlides(lab: Lab): Slide[] {
 export async function ladderLook(lab: Lab, options: LadderOptions): Promise<Report> {
   await lab.setup(options.fixture);
   await lab.step(SETTLE_FRAMES);
+  const pool = HERO_CLUSTERS.on;
   const lines = [`${lab.player.cls.id}, pixels apart past ${APART_LEVELS} levels of 255:`];
   const problems: string[] = [];
   const moments: Pictured[] = [];
   const largest = Math.max(...options.heights);
   try {
     for (const tall of options.heights) {
-      const reading = atHeight(lab, tall);
+      const reading = await atHeight(lab, tall);
       lines.push(reading.line);
-      moments.push({ label: `${lab.player.cls.id} ${tall} px tall`, tiles: reading.tiles, notes: [] });
-      if (reading.picked > PICKED_APART) {
-        problems.push(`${tall} px: the rung picked differs from whole in ${(reading.picked * 100).toFixed(1)}% `
+      moments.push(...reading.moments);
+      const held: [string, number][] = [['he as played', reading.played], ['the rung picked', reading.picked]];
+      for (const [name, share] of held) {
+        if (share <= PICKED_APART) continue;
+        problems.push(`${tall} px: ${name} differs from whole in ${(share * 100).toFixed(1)}% `
           + `of his pixels (at most ${PICKED_APART * 100}%)`);
       }
       if (tall === largest && reading.coarsest <= PICKED_APART) {
@@ -216,6 +292,7 @@ export async function ladderLook(lab: Lab, options: LadderOptions): Promise<Repo
     }
   } finally {
     HERO_LADDER.force = -1;
+    HERO_CLUSTERS.on = pool;
     G.camera.zoom = 1;
     G.camera.updateProjectionMatrix();
   }
