@@ -152,7 +152,7 @@ export function curtains(wall: Node, M: Mats, cloth: LitMaterial, colour: string
 
 /** a pennant: its width, how far it hangs before the rail and behind it (m), its gold's width, how far its tail is cut
  *  up into it (its share), its waves' depth */
-const PENNANT = { wide: 0.42, long: 0.8, behind: 0.13, gold: 0.022, cut: 0.24, deep: 0.013 };
+const PENNANT = { wide: 0.42, long: 0.8, behind: 0.08, gold: 0.022, cut: 0.24, deep: 0.013 };
 /** its star: how far down its middle is, its long and short points and the notches between (m), how far off the cloth
  *  it's sewn (m: past what the cloth's own cells cut off its waves), how many rows each of its halves is cut in (at four,
  *  each piece a flat one as wide as half a wave, the cloth's folds stood through its arms) */
@@ -178,8 +178,9 @@ export function pennant(g: Node, cloth: LitMaterial, colour: string): void {
   const edge = (cells: number) => (k: number): boolean => k === 0 || k === cells - 1;
   const [side, hem] = [edge(across.length - 1), edge(down.length - 1)];
   add(g, woven({
-    across, down, at: lies, dye: (c, r) => (side(c) || hem(r) ? GOLD : dye),
-    lit: (x, s) => (s <= 0 ? 0.9 : 0.86 + 0.16 * wave(x) * ease(Math.min(1, s / 0.3))),
+    across, down, at: lies, dye: (c, r) => (r > 1 && (side(c) || hem(r)) ? GOLD : dye),
+    // (behind the rail plain and in its shade: hemmed in gold there, its corner stood out beside it as a stray scrap)
+    lit: (x, s) => (s <= -over ? 0.55 : s <= 0 ? 0.9 : 0.86 + 0.16 * wave(x) * ease(Math.min(1, s / 0.3))),
   }), cloth, 0, 0, 0);
   // (its star: eight points, each half of one light and half dark, as a compass rose is drawn, cut in rows out from its
   // middle so it lies on the cloth's waves)

@@ -10,7 +10,7 @@
 // (`Room.wall`).
 import {
   AdditiveBlending, CanvasTexture, Color, DoubleSide, LitMaterial, Material, Mesh,
-  Node, PointLight, Texture, UnlitMaterial, Vec2, Vec3,
+  Node, Outline, PointLight, Texture, UnlitMaterial, Vec2, Vec3,
   type Geometry,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
@@ -402,8 +402,8 @@ export const CROSS_UNDER = 0.26;
 export const CHANDELIER_DROP = 0.2;
 
 /** A chandelier hung at (x, high, z): an iron wheel on chains, candles round it, its light (casting). Its four chains
- *  meet at `hook` over its middle (the ceiling's, `high`, unless it hangs from a beam's underside). */
-export function chandelier(room: Node, M: Mats, x: number, high: number, z: number, hook = high): PointLight {
+ *  meet at `hook` over its middle (the ceiling's, `high`, unless it hangs from a beam's underside), on an iron `boss`. */
+export function chandelier(room: Node, M: Mats, x: number, high: number, z: number, hook = high, boss = false): PointLight {
   const y = high - 0.65;
   // (its parts in a group of their own, named, for `lab houses` to hold them clear of the ceiling's beams)
   const g = new Node();
@@ -422,6 +422,11 @@ export function chandelier(room: Node, M: Mats, x: number, high: number, z: numb
     chain.lookAt(top);
     chain.rotateX(Math.PI / 2);
     g.add(chain);
+  }
+  if (boss) {
+    const held = new Mesh(shapes.cylinder(0.06, 0.035, 0.03, 10), M.iron);
+    held.position.set(x, hook - 0.016, z);
+    g.add(held);
   }
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2;
@@ -623,8 +628,14 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
   const ceiling = new Node();
   ceiling.name = 'ceiling';
   g.add(ceiling);
-  box(ceiling, hx * 2 + 0.6, 0.08, hz * 2 + 0.6, 0, high, 0, M.panel);
-  for (let x = -hx + 0.9; x < hx - 0.5; x += 1.6) box(ceiling, 0.22, 0.26, hz * 2, x, high - 0.26, 0, M.timber);
+  const round = HOUSES[id].corner?.ceiling;
+  if (round) ceilingRound(ceiling, hx + 0.3, hz + 0.3, high, round, M.panel);
+  else box(ceiling, hx * 2 + 0.6, 0.08, hz * 2 + 0.6, 0, high, 0, M.panel);
+  for (let x = -hx + 0.9; x < hx - 0.5; x += 1.6) {
+    // (a beam ends in the stone of a tower at its corner)
+    const end = round ? Math.min(hz, edgeAt(round, x - 0.11), edgeAt(round, x + 0.11)) : hz;
+    box(ceiling, 0.22, 0.26, hz + end, x, high - 0.26, (end - hz) / 2, M.timber);
+  }
   // (no ridge beam across a room open at its back to the room behind it: under the Hall of Records' 3.3 m ceiling
   // it ran across the room at 2.8 to 3.04 m, where the eye stands over the shoulder, and stood edge on across the
   // middle of the view looking through to the living room, a black band; its chandeliers hang from the planks)
@@ -632,6 +643,30 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
   wall.add(ceiling, false);
   sides.push({ group: ceiling, outside: { axis: 'y', way: 1, beyond: high - 0.05 } });
   return { sides, door };
+}
+
+/** How far toward the front `edge` (a line of corners seen from above, x falling along it) lets a ceiling go at `x`. */
+function edgeAt(edge: readonly (readonly [number, number])[], x: number): number {
+  for (let k = 1; k < edge.length; k++) {
+    const [[x0, z0], [x1, z1]] = [edge[k - 1], edge[k]];
+    if (x <= x0 && x >= x1 && x0 - x1 > 1e-6) return z0 + ((x0 - x) / (x0 - x1)) * (z1 - z0);
+  }
+  return Infinity;
+}
+
+/** A ceiling `hx` by `hz` either way of the middle at `high`, its front west corner left open round `edge`. */
+function ceilingRound(g: Node, hx: number, hz: number, high: number, edge: readonly (readonly [number, number])[], m: Material): void {
+  const outline: (readonly [number, number])[] = [[-hx, -hz], [hx, -hz], [hx, hz], [edge[0][0], hz], ...edge.slice(1, -1), [-hx, edge[edge.length - 1][1]]];
+  const shape = new Outline();
+  outline.forEach(([x, z], k) => (k ? shape.lineTo(x, z) : shape.moveTo(x, z)));
+  shape.closePath();
+  // (drawn in x and z, laid down: its underside at `high`, its planks along x as every ceiling's)
+  const geometry = shapes.extrude(shape, { depth: 0.08, bevelEnabled: false }).rotateX(Math.PI / 2), { position, uv } = geometry.attributes;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getZ(k) * 0.5, position.getX(k) * 0.5);
+  const mesh = new Mesh(geometry, m);
+  mesh.position.y = high + 0.08;
+  mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh);
 }
 
 /** A hearth's fire, waiting on its hearth (`userData.hearthFire`) to be lit as the room is finished, on the page
@@ -649,9 +684,10 @@ export interface HearthFire {
  *  (its mantel's ends: one circle round its middle left 58 cm of them walked through, `lab solids`), into
  *  `obstacles`, as tall as the room (the breast goes up to the ceiling; `stack`, set back to `deep` from the height
  *  `from`, where a gallery passes before it; what's over the mantel is given to `cut`, to be cut away with its wall:
- *  from past the wall it stood before the room, a black slab). `apron`: how high its slab stands before the breast (m). */
+ *  from past the wall it stood before the room, a black slab; `mantel`, how wide its shelf is where windows stand close
+ *  by). `apron`: how high its slab stands before the breast (m). */
 export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, updaters: Updater[], obstacles: Obstacle[],
-  apron = 0.06, stack?: { from: number; deep: number; cut?: (over: Node) => void }): void {
+  apron = 0.06, stack?: { from: number; deep: number; mantel?: number; cut?: (over: Node) => void }): void {
   const h = piece(g, 'hearth');
   h.position.copy(at);
   h.rotation.y = turn;
@@ -670,8 +706,9 @@ export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, u
   const under = apron < 0.06 ? 0.95 : 1.45;
   box(h, W + 0.4, 0.06, under, 0, 0, under / 2 - 0.05, M.hearthStone, false);
   if (under < 1.45) box(h, W + 0.4, apron, 1.45 - under, 0, 0, (under + 1.45) / 2 - 0.05, M.hearthStone, false);
-  box(h, W + 0.3, 0.1, 0.32, 0, open.high + 0.35, D + 0.06, M.timber);
-  for (const sx of [-1, 1]) box(h, 0.12, 0.3, 0.2, sx * (W / 2 + 0.05), open.high + 0.05, D + 0.02, M.timber);
+  const mantel = stack?.mantel ?? W + 0.3;
+  box(h, mantel, 0.1, 0.32, 0, open.high + 0.35, D + 0.06, M.timber);
+  for (const sx of [-1, 1]) box(h, 0.12, 0.3, 0.2, sx * (mantel / 2 - 0.1), open.high + 0.05, D + 0.02, M.timber);
   // firedogs (the logs on them lit with the fire)
   const world = (x: number, y: number, z: number) => new Vec3(x, y, z).applyAxisAngle(new Vec3(0, 1, 0), turn).add(at);
   for (const sx of [-1, 1]) box(h, 0.04, 0.22, 0.4, sx * 0.32, 0.06, 0.4, M.iron);

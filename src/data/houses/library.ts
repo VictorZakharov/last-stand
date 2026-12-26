@@ -55,13 +55,20 @@ function scholar(): Omit<VillageObject, 'room'> {
     stand: [x + s * 1.45, z + c * 1.45], label: 1.62, tall: 1.5, name: 'Brother Hollis', verb: 'Talk' };
 }
 
+/** The room's ceiling cut round the tower, within its wall's stone: run on through it, the ceiling and one of its beams
+ *  ended in the air over the stair (m: its corners, from the front's side round to the west's). */
+function roundTower(): (readonly [number, number])[] {
+  const { x, z, out } = LIBRARY_TOWER, reach = (out + 0.1) / Math.cos(Math.PI / 8);
+  return [1, -1, -3, -5].map((k) => [x + Math.cos((k * Math.PI) / 8) * reach, z + Math.sin((k * Math.PI) / 8) * reach] as const);
+}
+
 export const HOUSE: House = {
   // (the cottage south-west of the square, that corner its own: where a new hero learns; its door toward the square. From play: "add library to one of the village houses")
   id: 'library', cottage: 4, name: 'Library', half: HALF, high: 6.0,
   windows: windows(), ownFront: true,
   // (each wall ends in the middle of the tower's stone, 0.3 m thick: ended at its inner face, the plaster lay in one plane with it
   // from the floor to the ceiling and flickered, #1795)
-  corner: { x: LIBRARY_TOWER.x + LIBRARY_TOWER.out + 0.15, z: LIBRARY_TOWER.z - LIBRARY_TOWER.out - 0.15 },
+  corner: { x: LIBRARY_TOWER.x + LIBRARY_TOWER.out + 0.15, z: LIBRARY_TOWER.z - LIBRARY_TOWER.out - 0.15, ceiling: roundTower() },
   // (a scholar's door: panelled and carved)
   door: 'panelled',
   objects: ([lx, lz]) => [

@@ -6,13 +6,12 @@
 // outside and dust drifting by them. As every room: 10 point lights, two casting (the hearth and the chandelier).
 import { gamesTable } from '../chessFurniture';
 import {
-  Box3, Color, DoubleSide, LitMaterial, Mat4, Material, Mesh, Node, Vec2, Vec3,
+  Box3, Color, DoubleSide, floats, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { tableProp } from '../../data/joinery';
 import { HOUSES, type RoomId } from '../../data/houses';
 import type { Obstacle } from '../../types';
-import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { mulberry } from '../../util';
 import type { ScholarBook } from '../../entities/models/scholar';
 import { COVER, openAsOf, openBook } from '../openBook';
@@ -30,6 +29,7 @@ import { buildHeldMedallion } from '../trophies/medallion';
 import { buildStudy } from '../studyBooks';
 import { buildScrollShelf } from '../scrollShelf';
 import { hangKnownLands } from '../knownLands';
+import { globeMap } from '../libraryGlobe';
 import { chairSeat } from '../seatKit';
 import { codexLeaf, nameBoard } from '../libraryBoards';
 import { SOLID_BAND, standing } from '../solids';
@@ -118,24 +118,10 @@ const LADDER_OUT = 1.0;
 /** a rail or rung of the ladder: its box in its own frame, and that frame in the room's */
 export interface LadderPart { matrix: Mat4; box: Box3 }
 
-/** A globe on a turned wooden stand at (x, z): its sphere a map of seas and lands drawn on a canvas, a brass
+/** A globe on a turned wooden stand at (x, z): its sphere a map of seas and lands (`globeMap`), a brass
  *  meridian round it, tilted. */
 function globe(g: Node, M: Mats, x: number, z: number): Mesh {
-  const c = canvasOf(512, 256), cx = ctx2d(c), rng = mulberry(77);
-  cx.fillStyle = '#2a4a5a'; cx.fillRect(0, 0, 512, 256);
-  for (let k = 0; k < 2200; k++) { cx.fillStyle = `rgba(255,255,255,${rng() * 0.04})`; cx.fillRect(rng() * 512, rng() * 256, 2, 2); }
-  // (lands: blobs of overlapping rings, parchment brown, inked round)
-  for (let land = 0; land < 7; land++) {
-    const lx = rng() * 512, ly = 50 + rng() * 156;
-    for (let k = 0; k < 14; k++) {
-      cx.fillStyle = '#c8a870';
-      cx.beginPath(); cx.arc(lx + (rng() - 0.5) * 80, ly + (rng() - 0.5) * 40, 8 + rng() * 22, 0, Math.PI * 2); cx.fill();
-    }
-  }
-  cx.strokeStyle = 'rgba(240,220,170,0.35)'; cx.lineWidth = 1;
-  for (let y = 32; y < 256; y += 32) { cx.beginPath(); cx.moveTo(0, y); cx.lineTo(512, y); cx.stroke(); }
-  for (let xx = 0; xx < 512; xx += 43) { cx.beginPath(); cx.moveTo(xx, 0); cx.lineTo(xx, 256); cx.stroke(); }
-  const ball = new Mesh(shapes.sphere(0.28, 32, 20), new LitMaterial({ map: textureFromCanvas(c), roughness: 0.45 }));
+  const ball = new Mesh(shapes.sphere(0.28, 32, 20), new LitMaterial({ map: globeMap(), roughness: 0.55 }));
   ball.position.set(x, 1.05, z);
   ball.rotation.set(0.41, 0.8, 0);
   ball.name = 'library globe';
@@ -265,15 +251,20 @@ function codex(g: Node, M: Mats, b: Build, x: number, z: number): void {
     page.write((cx, w, h) => inkedPage(cx, w, h, sx < 0, sx < 0 ? 91 : 93));
     desk.add(page.mesh);
   }
-  const ribbon = new Mesh(shapes.plane(0.025, 0.28), new LitMaterial({ color: 0x9a1a1a, side: DoubleSide }));
-  ribbon.position.set(0.02, 0.04, 0.33);
-  ribbon.rotation.set(-0.6, 0, 0);
-  desk.add(ribbon);
+  // (its marker laid down the fold, over the lip, hanging free: as one straight strip it stood off the page like a rod)
+  const run = [[0, 0.121, -0.2], [0.003, 0.121, 0.262], [0.005, 0.108, 0.274], [0.007, 0.04, 0.292], [0.008, 0.034, 0.332], [0.01, 0.01, 0.342], [0.014, -0.08, 0.37], [0.011, -0.17, 0.396]];
+  const ribbon = new Geometry();
+  ribbon.setAttribute('position', floats(run.flatMap(([rx, ry, rz]) => [rx - 0.011, ry, rz, rx + 0.011, ry, rz]), 3));
+  ribbon.setAttribute('uv', floats(run.flatMap((_, k) => [0, k / run.length, 1, k / run.length]), 2));
+  ribbon.setIndex(run.slice(1).flatMap((_, k) => [k * 2, k * 2 + 2, k * 2 + 1, k * 2 + 1, k * 2 + 2, k * 2 + 3]));
+  ribbon.computeVertexNormals();
+  desk.add(new Mesh(ribbon, new LitMaterial({ color: 0x9a1a1a, side: DoubleSide })));
+  // (their feet whole on the dais: at its rim half of each stood out over the rug)
   for (const sx of [-1, 1]) {
-    drum(c, 0.14, 0.17, 0.05, sx * 0.85, 0.06, 0.2, M.brass, 12);
-    drum(c, 0.022, 0.026, 1.35, sx * 0.85, 0.11, 0.2, M.brass, 8);
-    drum(c, 0.08, 0.04, 0.04, sx * 0.85, 1.46, 0.2, M.brass, 12);
-    candle(c, M, sx * 0.85, 1.5, 0.2, 0.22, CANDLE);
+    drum(c, 0.125, 0.15, 0.05, sx * 0.67, 0.06, 0.1, M.brass, 16);
+    drum(c, 0.022, 0.026, 1.35, sx * 0.67, 0.11, 0.1, M.brass, 8);
+    drum(c, 0.08, 0.04, 0.04, sx * 0.67, 1.46, 0.1, M.brass, 12);
+    candle(c, M, sx * 0.67, 1.5, 0.1, 0.22, CANDLE);
   }
   standing(c, g, b.obstacles);
 }
@@ -443,7 +434,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const ladderFoot = ladder(west, M, -0.75, caseHigh, LADDER_OUT, b.obstacles);
   // --- the east wall: the hearth between its two windows, a case by the back, the study corner by the front ---
   const fireAt = new Vec3(hx, 0, 0);
-  hearth(g, M, fireAt, -Math.PI / 2, high, b.updaters, b.obstacles, 0.06, { from: LIBRARY_GALLERY.top - 0.02, deep: 0.24,
+  hearth(g, M, fireAt, -Math.PI / 2, high, b.updaters, b.obstacles, 0.06, { from: LIBRARY_GALLERY.top - 0.02, deep: 0.24, mantel: 1.98,
     cut: (over) => {
       // (over the mantel the framed chart of the Known Lands, Kenneth's own map, world/knownLands.ts: by the door it hung
       // crammed between the door's frame and the window's curtain, #1796; it goes with the breast it hangs on)
@@ -466,8 +457,9 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const [chairAt] = standing(chair.group, g, b.obstacles, { one: true });
   b.seats.push(chairSeat(chairAt, CHAIR_TURN, CHAIR.sit, CHAIR.near, [chair.top], [{ root: chair.group }], CHAIR.reach));
   // --- the floor: rugs, the Codex, two reading desks, the globe, stacks of books, the chandelier ---
-  // (under the Codex's dais, its one great star's points round it: laid half under it, the dais cut across its medallions)
-  rug(g, M, 0, -hz + 2.2, 3.4, 3.0, ['#4a1414', '#c09a50', '#1e2a40'], 47, 2);
+  // (under the Codex's dais, its one great star's points round it: laid half under it, the dais cut across its medallions;
+  // between the gallery's posts, which stood on a wider one's border)
+  rug(g, M, 0, -hz + 2.2, 2.6, 2.9, ['#4a1414', '#c09a50', '#1e2a40'], 47, 2);
   rug(g, M, 0, 1.6, 3.4, 2.4, ['#1e2a3a', '#b08a40', '#5a1a14'], 43, 2);
   codex(g, M, b, 0, -hz + 2.2);
   gamesTable(b, 'library');
@@ -498,7 +490,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   // hung from it, its candles 0.18 under it: a hair west of it and 0.4 higher, the beam ran through its candles and
   // chains, from play "light fixture, it goes through a beam")
   // (hung low on long chains, or a room this tall is lit from its roof)
-  chandelier(g, M, 0.1, 4.3, 1.3, high - CROSS_UNDER).intensity *= 1.8;
+  chandelier(g, M, 0.1, 4.3, 1.3, high - CROSS_UNDER, true).intensity *= 1.8;
   // (dust drifting in the warm light by the front windows)
   const shelfMeshes = (['back', 'west', 'east'] as const).flatMap((side) => {
     const books = new Node();
