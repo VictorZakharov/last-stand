@@ -37,15 +37,15 @@ export function lancetMap(): CanvasTexture {
   }
   const symbols = [
     // Hall tower, crossed blades, chamber moon, grain sheaf, scribe's nib,
-    // the nine riders' horseshoe, solar harp, council crown and the star room's compass.
+    // the nine riders' horseshoe, council crown, solar harp and the star room's compass.
     'M-39 56 L-30 -19 L-43 -31 V-57 H-25 V-42 H-9 V-57 H9 V-42 H25 V-57 H43 V-31 L30 -19 L39 56 H12 V22 Q0 7 -12 22 V56Z',
     'M-50 43 L29 -50 L54 -62 L47 -36 L-41 55Z M41 55 L-47 -36 L-54 -62 L-29 -50 L50 43Z',
     'M40 -53 A62 62 0 1 0 48 46 Q-36 5 40 -53Z',
     'M-4 62 L-6 24 Q-41 22 -48 -13 L-9 4 Q-43 -17 -38 -45 L-8 -20 Q-17 -49 0 -68 Q17 -49 8 -20 L38 -45 Q43 -17 9 4 L48 -13 Q41 22 6 24 L4 62Z',
     'M-47 60 L-21 2 L-12 8 L-21 -16 Q8 -65 52 -67 L42 -21 L14 -7 L38 -9 Q21 21 -25 26Z',
     'M-39 55 Q-90 -60 0 -62 Q90 -60 39 55 L14 47 Q62 -39 0 -40 Q-62 -39 -14 47Z',
-    'M-45 -51 Q10 -24 45 -57 L35 46 L51 57 H-28 L-45 -51Z M-24 -25 L-13 32 H17 L23 -25Z',
     'M-46 43 L-60 -38 L-25 -6 L0 -57 L25 -6 L60 -38 L46 43Z',
+    'M-46 -58 Q-24 -74 -4 -52 Q18 -32 48 -52 L58 -34 L-18 62 L-44 60Z M-30 -42 L-27 40 L36 -31 Q8 -16 -12 -36 Q-22 -46 -30 -42Z',
     'M0 -76 L14 -23 L49 -48 L24 -14 L68 0 L24 14 L49 48 L14 23 L0 76 L-14 23 L-49 48 L-24 14 L-68 0 L-24 -14 L-49 -48 L-14 -23Z',
   ];
   for (const [index, [main, contrast]] of colours.entries()) {
@@ -87,7 +87,16 @@ export function lancetMap(): CanvasTexture {
     disc(0, 0, 88, honey);
     disc(0, 0, 79, main);
     panel(index % 2 ? pearl : honey, symbols[index]);
-    if (index === 7 || index === 8) disc(0, 0, 13, contrast);
+    if (index === 8) disc(0, 0, 13, contrast);
+    // (the crown's stones; the harp's strings)
+    if (index === 6) for (const x of [-30, 0, 30]) disc(x, 26, 7, contrast, 2);
+    if (index === 7) for (const [x, top, foot] of [[-19, -42, 32], [-7, -34, 18], [5, -25, 4], [17, -22, -9]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, foot);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     if (index === 5) for (const side of [-1, 1]) {
       for (const [x, y] of [[24, -45], [40, -21], [41, 6], [33, 32]]) disc(side * x, y, 4, ink, 1);
     }

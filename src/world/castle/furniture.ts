@@ -6,17 +6,18 @@
 import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
+import { openBook } from './bound';
 import { coverlet, pillow, ticking } from './bedding';
 import { boots } from './clothing';
+import { roundMoulding } from './eased';
 import {
   board, boss, crest, cushion, fine, framed, frieze, padded, panel, pull, raked, relief, roundFrieze, SECTIONS, strap, stud, trim,
   turned, type Paint,
 } from './joinery';
-import { roundMoulding } from './eased';
 import { add, drum } from './kit';
 import type { CastleMats } from './mats';
 import { rest } from './rest';
-import { openBook } from './wares';
+import type { Woven } from './woollens';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -163,7 +164,8 @@ function chestLid(box: Node, mats: CastleMats, wide: number, deep: number, high:
     stave.rotation.x = Math.PI / 2 - angle;
   }
   for (const end of [-1, 1]) {
-    const arch = add(box, shapes.cylinder(r + 0.006, r + 0.006, 0.03, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), mats.timber, end * (wide / 2 - 0.02), high + 0.01, 0);
+    const arch = add(box, shapes.cylinder(r + 0.006, r + 0.006, 0.03, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), mats.timber, end * (wide / 2 - 0.02),
+      high + 0.01, 0);
     arch.name = 'lid end';
   }
   trim(box, SECTIONS.rail, wide - 0.03, deep - 0.02, 0.02, 0.028, 0, high - 0.008, -deep / 2 + 0.01, mats.timber, false);
@@ -201,7 +203,7 @@ export function press(node: Node, mats: CastleMats, wide: number, high: number, 
 }
 
 /** A bed for one, its head to -z, made up under `cover`; its rider's boots by it where `shod`. */
-export function cot(node: Node, mats: CastleMats, cover: Paint, shod = false): void {
+export function cot(node: Node, mats: CastleMats, cover: Woven, shod = false): void {
   rest(node, { kind: 'bed', height: 0.545 });
   for (const side of [-1, 1]) {
     board(node, 0.045, 0.16, 1.9, side * 0.43, 0.24, 0, mats.timber);

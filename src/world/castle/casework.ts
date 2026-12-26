@@ -8,17 +8,17 @@ import { crock, fruitBowl, loaf } from './food';
 import { board, boss, crest, fine, framed, frieze, panel, pull, relief, SECTIONS, strap, trim, turned } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
-import { bent, CUP, DISH, jug, mug, vessel } from './wares';
+import { bent, CUP, dish, jug, mug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const HALF_PI = Math.PI / 2;
 
 /** A dish stood on its rim against what's behind it, its face to +z. */
-export function stoodDish(node: Node, x: number, y: number, z: number, material: Parameters<typeof vessel>[5], size = 1.2): void {
+export function stoodDish(node: Node, mats: CastleMats, x: number, y: number, z: number, material: Parameters<typeof vessel>[5], size = 1.2): void {
   const one = framed(node, x, y + 0.124 * size, z);
   one.rotation.x = HALF_PI - 0.2;
   one.scale.setScalar(size);
-  fine(vessel(one, DISH, 0, 0, 0, material, 18));
+  dish(one, mats, material);
 }
 
 /** A sideboard: carved doors between columns, a shelf over it with its pewter stood along, its top laid. */
@@ -56,7 +56,7 @@ export function sideboard(node: Node, mats: CastleMats, wide: number): void {
   crest(node, wide * 0.6, 0.2, 0.026, 0, high + 0.62, 0.014, mats.timber);
   boss(node, mats, 'star', 0.062, 0, high + 0.725, 0.027);
   const dishes = Math.floor((wide - 0.2) / 0.31);
-  for (let k = 0; k < dishes; k++) stoodDish(node, (k - (dishes - 1) / 2) * 0.31, high + 0.5, 0.09, mats.pewter, 1.05);
+  for (let k = 0; k < dishes; k++) stoodDish(node, mats, (k - (dishes - 1) / 2) * 0.31, high + 0.5, 0.09, mats.pewter, 1.05);
   fruitBowl(node, mats, 0, high + 0.02, 0.3);
   jug(node, -wide / 2 + 0.22, high + 0.02, 0.28, mats.pewter, 2.4, 1.1);
   jug(node, -wide / 2 + 0.46, high + 0.02, 0.34, mats.clay, 2.9);
@@ -97,8 +97,9 @@ export function dresser(node: Node, mats: CastleMats, wide: number): void {
     fine(pole(node, V(-inner / 2 + 0.04, y + 0.05, 0.225), V(inner / 2 - 0.04, y + 0.05, 0.225), 0.007, mats.timber, 6));
     for (const half of [-1, 1]) {
       const at = (k: number, count: number): number => half * 0.05 + half * ((inner / 2 - 0.12) * (k + 0.5)) / count;
-      if ((shelf + (half > 0 ? 1 : 0)) % 2) for (let k = 0; k < 5; k++) stoodDish(node, at(k, 5), y, 0.1, k % 2 ? mats.pewter : mats.glazed, 0.98);
-      else for (let k = 0; k < 6; k++) crock(node, mats, at(k, 6), y, 0.13, 0.07 + rng() * 0.03, 0.14 + rng() * 0.09, rng() > 0.5 ? mats.clay : mats.glazed, k % 3 ? 'cloth' : 'lid');
+      if ((shelf + (half > 0 ? 1 : 0)) % 2) for (let k = 0; k < 5; k++) stoodDish(node, mats, at(k, 5), y, 0.1, k % 2 ? mats.pewter : mats.glazed, 0.98);
+      else for (let k = 0; k < 6; k++) crock(node, mats, at(k, 6), y, 0.13, 0.07 + rng() * 0.03, 0.14 + rng() * 0.09, rng() > 0.5 ? mats.clay : mats.glazed,
+        k % 3 ? 'cloth' : 'lid');
     }
   }
   for (let k = 0; k < 8; k++) {

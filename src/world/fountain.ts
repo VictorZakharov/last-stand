@@ -20,6 +20,7 @@ import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import type { Obstacle } from '../types';
 import { standing } from './solids';
+import { frayedSpill, splashing, type Spill } from './fountainFalls';
 import type { Updater } from './props';
 import { BOWL, carvedBasin, carvedTiers, CORNERS, FIRST_CORNER, FOUNTAIN, SPOUT, TOP } from './fountainStone';
 
@@ -103,10 +104,16 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   // the falling water: curtains over each bowl's rim, the jet from the finial's tip, the spouts' arcs
   const streaks = streakTexture();
   const curtain = fallingWater(streaks, 0.52, 1.6), jetMat = fallingWater(streaks, 0.5, -2.4);
-  const curtains = [
-    shell(g, BOWL.r, BOWL.r + 0.38, water, BOWL.water + 0.06, curtain),
-    shell(g, TOP.r, TOP.r + 0.2, BOWL.water, TOP.water + 0.04, curtain),
+  const spills: Spill[] = [
+    { r0: BOWL.r, r1: BOWL.r + 0.38, bottom: water, top: BOWL.water + 0.06 },
+    { r0: TOP.r, r1: TOP.r + 0.2, bottom: BOWL.water, top: TOP.water + 0.04 },
   ];
+  const curtains = spills.map((spill) => {
+    if (!fine) return shell(g, spill.r0, spill.r1, spill.bottom, spill.top, curtain);
+    const frayed = new Mesh(frayedSpill(spill, CORNERS), curtain);
+    g.add(frayed);
+    return frayed;
+  });
   const jet = new Mesh(shapes.cylinder(0.015, 0.03, 0.4, 8, 1, true), jetMat);
   jet.position.y = TOP.tip + 0.2;
   g.add(jet);
@@ -142,6 +149,7 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
     splashes.push(splash);
   }
   const falling = new Set<Material>([curtain, jetMat, foamMat]);
+  if (fine) thrown(g, spills, updaters, falling);
   g.traverse((o) => {
     if (o instanceof Mesh && !falling.has(o.material as Material) && !o.userData.water) {
       o.castShadow = o.receiveShadow = true;
@@ -170,6 +178,20 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
     sunlit.value = lit;
     for (const m of [curtain, jetMat, foamMat]) m.emissiveIntensity = lit;
   };
+}
+
+/** The drops thrown up where each spill and each spout's stream lands. */
+function thrown(g: Node, spills: readonly Spill[], updaters: Updater[], falling: Set<Material>): void {
+  const drops = new LitMaterial({ color: 0xc9dde2, emissive: FALLING_GLOW, roughness: 0.25 });
+  falling.add(drops);
+  const round = (angle: number, out: number, y: number): Vec3 => new Vec3(Math.sin(angle) * out, y, Math.cos(angle) * out);
+  const { mesh, move } = splashing([
+    ...spills.flatMap(({ r1, bottom }, bowl) => Array.from({ length: CORNERS }, (_, k) => (
+      { at: round((k * Math.PI * 2) / CORNERS, r1, bottom), out: bowl ? 0.08 : 0.17, high: bowl ? 0.06 : 0.13 }))),
+    ...Array.from({ length: 4 }, (_, k) => ({ at: round((k * Math.PI) / 2 + SPOUT.between, SPOUT.lands, FOUNTAIN.water), out: 0.15, high: 0.16 })),
+  ], drops);
+  g.add(mesh);
+  updaters.push((_dt, t) => move(t));
 }
 
 /** Draw water of one material in one pass, sorted as its first piece was. */

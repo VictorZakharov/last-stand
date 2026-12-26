@@ -1,8 +1,8 @@
 // Ten paired drills on the ward's sand. Work in seconds so short frames and long frames see the same contact.
-import { Quat, Vec3 } from '../../engine/api/index.ts';
-import { reachArm } from '../../entities/models/rig';
 import { SPAR } from '../../data/castle';
 import { duty } from '../../data/castleHours';
+import { Quat, Vec3 } from '../../engine/api/index.ts';
+import { reachArm } from '../../entities/models/rig';
 import { hourNow } from '../../game/clock';
 import { clamp } from '../../util';
 import type { practiceArms } from './acts';

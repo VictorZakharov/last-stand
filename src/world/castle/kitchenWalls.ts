@@ -56,7 +56,8 @@ export function crockShelves(node: Node, mats: CastleMats, wide: number, y: numb
     let x = -wide / 2 + 0.14;
     for (let k = 0; x < wide / 2 - 0.12; k++) {
       const [r, high] = [0.062 + rng() * 0.036, 0.13 + rng() * 0.13];
-      crock(node, mats, x + r, y + up, 0.15 + (rng() - 0.5) * 0.04, r, high, glazes[(k * 2 + level) % glazes.length], (['cloth', 'lid', 'open'] as const)[(k + level) % 3]);
+      crock(node, mats, x + r, y + up, 0.15 + (rng() - 0.5) * 0.04, r, high, glazes[(k * 2 + level) % glazes.length],
+        (['cloth', 'lid', 'open'] as const)[(k + level) % 3]);
       x += r * 2 + 0.035 + rng() * 0.05;
     }
   }
@@ -115,10 +116,10 @@ export function sink(node: Node, mats: CastleMats): void {
   frieze(node, mats, 'arcade', wide - 0.12, 0.11, 0, top - 0.1, middle + deep / 2, { material: mats.carvedStone });
   fine(board(node, wide - 0.14, 0.008, deep - 0.14, 0, top - 0.075, middle, mats.water, { ease: 0 }));
   // (what's in to soak, and the cloth over its edge)
-  stoodDish(node, -0.2, top - 0.12, middle - 0.05, mats.glazed, 1.3);
-  const cloth = board(node, 0.26, 0.2, 0.012, 0.3, top - 0.17, middle + deep / 2 + 0.01, mats.canvas, { ease: 0.005 });
+  stoodDish(node, mats, -0.2, top - 0.12, middle - 0.05, mats.glazed, 1.3);
+  const cloth = board(node, 0.26, 0.2, 0.012, 0.3, top - 0.17, middle + deep / 2 + 0.01, mats.blue, { ease: 0.005 });
   cloth.rotation.x = 0.03;
-  fine(board(node, 0.26, 0.012, 0.1, 0.3, top + 0.0005, middle + deep / 2 - 0.03, mats.canvas, { ease: 0.005 }));
+  fine(board(node, 0.26, 0.012, 0.1, 0.3, top + 0.0005, middle + deep / 2 - 0.03, mats.blue, { ease: 0.005 }));
   // --- the drainer beside it, on a turned leg ---
   const drain = framed(node, wide / 2 + 0.36, 0, middle);
   board(drain, 0.7, 0.045, deep - 0.04, 0, top - 0.055, 0, mats.planks);
@@ -127,7 +128,8 @@ export function sink(node: Node, mats: CastleMats): void {
   board(drain, 0.05, 0.06, 0.4, 0.29, 0.2, 0, mats.timber);
   for (const z of [-0.11, 0.03]) pole(drain, V(-0.28, top + 0.075, z), V(0.12, top + 0.075, z), 0.008, mats.planks, 6);
   for (let k = 0; k < 5; k++) {
-    const plate = fine(vessel(drain, [[0, 0], [0.075, 0], [0.12, 0.014], [0.122, 0.018], [0.075, 0.009], [0, 0.008]], -0.23 + k * 0.078, top + 0.12, -0.04, k % 2 ? mats.glazed : mats.pewter, 18));
+    const plate = fine(vessel(drain, [[0, 0], [0.075, 0], [0.12, 0.014], [0.122, 0.018], [0.075, 0.009], [0, 0.008]], -0.23 + k * 0.078, top + 0.12, -0.04,
+      k % 2 ? mats.glazed : mats.pewter, 18));
     plate.rotation.z = Math.PI / 2 - 0.12;
   }
   mug(drain, 0.23, top, 0.1, mats.clay, 0.6);
@@ -165,7 +167,8 @@ export function peels(node: Node, mats: CastleMats, y: number): void {
     const hoop = framed(node, side * 1.02, y + 0.16, 0.05);
     vessel(hoop, [[0.2, 0], [0.208, 0], [0.208, 0.085], [0.2, 0.085], [0.2, 0.002]], 0, 0, 0, mats.planks, 26).rotation.x = Math.PI / 2;
     fine(add(hoop, shapes.circle(0.2, 26), mats.sack, 0, 0, 0.012));
-    for (let k = -3; k <= 3; k++) fine(board(hoop, 0.004, Math.sqrt(0.04 - (k * 0.05) ** 2) * 2, 0.003, k * 0.05, -Math.sqrt(0.04 - (k * 0.05) ** 2), 0.015, mats.leather, { ease: 0 }));
+    for (let k = -3; k <= 3; k++) fine(board(hoop, 0.004, Math.sqrt(0.04 - (k * 0.05) ** 2) * 2, 0.003, k * 0.05, -Math.sqrt(0.04 - (k * 0.05) ** 2), 0.015,
+      mats.leather, { ease: 0 }));
     stud(node, side * 1.02, y + 0.375, 0.05, 0.01, mats.iron);
   }
 }
@@ -187,15 +190,17 @@ export function peelingBench(node: Node, mats: CastleMats): void {
   for (const x of [-0.42, 0.42]) for (const z of [-0.14, 0.14]) raked(node, 'post', 0.032, V(x * 1.14, 0, z * 1.35), V(x, high - 0.055, z), mats.timber, 9);
   for (const x of [-0.45, 0.45]) board(node, 0.045, 0.05, 0.3, x, 0.17, 0, mats.timber);
   vessel(node, [[0, 0], [0.12, 0], [0.15, 0.03], [0.205, 0.11], [0.21, 0.118], [0.198, 0.116], [0.14, 0.036], [0, 0.03]], -0.32, high, 0.02, mats.clay, 22);
-  fine(add(node, shapes.circle(0.19, 20).rotateX(-Math.PI / 2), mats.water, -0.32, high + 0.1, 0.02));
+  fine(add(node, shapes.circle(0.19, 20).rotateX(-Math.PI / 2), mats.pool, -0.32, high + 0.1, 0.02));
   for (const [x, z] of [[-0.38, 0.05], [-0.27, -0.04], [-0.3, 0.1]]) fine(add(node, shapes.sphere(0.045, 10, 7), mats.canvas, x, high + 0.098, z));
-  const heap: readonly (readonly [number, number, number, number])[] = [[0.14, 0, -0.08, 0.05], [0.26, 0, -0.03, 0.056], [0.38, 0, -0.1, 0.047], [0.31, 0, 0.09, 0.052], [0.17, 0, 0.07, 0.045], [0.24, 0.075, 0.02, 0.05]];
+  const heap: readonly (readonly [number, number, number, number])[] = [[0.14, 0, -0.08, 0.05], [0.26, 0, -0.03, 0.056], [0.38, 0, -0.1, 0.047],
+    [0.31, 0, 0.09, 0.052], [0.17, 0, 0.07, 0.045], [0.24, 0.075, 0.02, 0.05]];
   heap.forEach(([x, up, z, r], k) => turnip(node, mats, x, high + up, z, r, ((k * 5) % 4 - 1.5) * 0.4));
   const knife = framed(node, 0.0, high + 0.004, 0.17, 0.5);
   fine(board(knife, 0.12, 0.003, 0.022, 0.06, 0, 0, mats.steel, { ease: 0 }));
   fine(board(knife, 0.085, 0.014, 0.018, -0.042, 0, 0, mats.timber, { ease: 0.004 }));
   for (let k = 0; k < 6; k++) {
-    const curl = fine(add(node, shapes.torus(0.02 + (k % 3) * 0.006, 0.0035, 3, 9, 4.2), k % 2 ? mats.turnip : mats.canvas, 0.02 + (k % 3) * 0.05 - 0.05, high + 0.005, -0.16 + Math.floor(k / 3) * 0.05));
+    const curl = fine(add(node, shapes.torus(0.02 + (k % 3) * 0.006, 0.0035, 3, 9, 4.2), k % 2 ? mats.turnip : mats.canvas, 0.02 + (k % 3) * 0.05 - 0.05,
+      high + 0.005, -0.16 + Math.floor(k / 3) * 0.05));
     curl.rotation.set(Math.PI / 2, 0, k * 1.7);
   }
 }

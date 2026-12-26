@@ -4,10 +4,10 @@
 // flowers in ribbons of colour, and round those a ring walk. A rotunda stands in the eastern alcove and a warden's statue in
 // the northern one, with blossom trees, and roses climbing the castle's wall. What it grows is greenery.ts', its
 // butterflies butterflies.ts'.
-import { Mat4, Node, Outline, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import type { WardSpot } from '../../data/castle';
 import { ARCHES, BED, bedPieces, BEDS, byFountain, GARDEN, HEDGE_LINE, hedgeLine, RAIL_LINE, TREES } from '../../data/castleGarden';
+import { Mat4, Node, Outline, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
 import { mulberry, TAU } from '../../util';
 import { buildFountain, type FountainLight } from '../fountain';
@@ -17,15 +17,17 @@ import { piece, standing, walkedPast } from '../solids';
 import { balustrade, newel, RAIL } from './balustrade';
 import type { Bloom, Dye } from './blooms';
 import { buildButterflies, type Butterflies } from './butterflies';
+import { clippedMesh, crownDark, hedgeAlong, hedgeRing, topiary } from './clipped';
 import { gardenGround, lawnGrass, lay, outlineOf } from './gardenGround';
 import { bench, gardenLantern, plinth, rotunda, urn } from './gardenStone';
 import { gardenersThings } from './gardenWork';
-import { stoneKnight } from './warden';
-import { clippedMesh, greenMats, hedgeAlong, hedgeRing, Planting, topiary, type GreenMats } from './greenery';
+import { greenMats, Planting, type GreenMats } from './greenery';
 import { add, at, type Yard } from './kit';
 import { LAND, landHigh, roughGround } from './land';
+import { depthIn } from './plots';
 import { blossomTree, BLUSH, bush, climbers, ROSE, roseArch, standardRose } from './roses';
 import type { Ward } from './ward';
+import { stoneKnight } from './warden';
 
 /** the beds' low hedges and the garden's tall one: height and thickness (m) */
 const EDGING = { high: 0.42, thick: 0.3 };
@@ -47,19 +49,6 @@ export interface Garden {
 
 const mid = { x: GARDEN.x, z: GARDEN.z };
 
-/** how far inside `line` (x, z) is (m), or less than 0 outside it */
-function inside(line: readonly WardSpot[], x: number, z: number): number {
-  let within = false, near = Infinity;
-  line.forEach(([ax, az], k) => {
-    const [bx, bz] = line[(k + 1) % line.length];
-    if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) within = !within;
-    const dx = bx - ax, dz = bz - az;
-    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t));
-  });
-  return within ? near : -near;
-}
-
 /** The parterre: each bed edged in clipped hedge, a ring with a clipped tree in its middle and a standard rose either
  *  side, and the rest flowers, in ribbons of colour that swirl out from the fountain. */
 function parterre(yard: Yard, clipped: Geometry[], planting: Planting): void {
@@ -75,16 +64,18 @@ function parterre(yard: Yard, clipped: Geometry[], planting: Planting): void {
     const spot = (off: number): WardSpot => [Math.cos(middle + off) * deep, Math.sin(middle + off) * deep];
     const tree = spot(0), roses = [spot(-0.36), spot(0.36)];
     clipped.push(hedgeRing(...byFountain(...tree), 0.95, high * 0.9, 0.24), topiary(...byFountain(...tree), 2.1, 'cone'));
-    for (const off of [-0.49, 0.49]) clipped.push(topiary(...byFountain(Math.cos(middle + off) * (BED.to - 0.8), Math.sin(middle + off) * (BED.to - 0.8)), 1.15, 'balls'));
+    for (const off of [-0.49, 0.49]) clipped.push(topiary(...byFountain(Math.cos(middle + off) * (BED.to - 0.8), Math.sin(middle + off) * (BED.to - 0.8)),
+      1.15, 'balls'));
     shaggy(planting, ...byFountain(...tree), 2.1, 'cone', rng);
-    for (const off of [-0.49, 0.49]) shaggy(planting, ...byFountain(Math.cos(middle + off) * (BED.to - 0.8), Math.sin(middle + off) * (BED.to - 0.8)), 1.15, 'balls', rng);
+    for (const off of [-0.49, 0.49]) shaggy(planting, ...byFountain(Math.cos(middle + off) * (BED.to - 0.8), Math.sin(middle + off) * (BED.to - 0.8)), 1.15,
+      'balls', rng);
     for (const rose of roses) standardRose(yard, planting, ...byFountain(...rose), rng);
     // --- its flowers ---
     const pitch = 0.28;
     for (let px = -BED.to; px <= BED.to; px += pitch) {
       for (let pz = -BED.to; pz <= BED.to; pz += pitch) {
         const x = px + (rng() - 0.5) * 0.14, z = pz + (rng() - 0.5) * 0.14;
-        if (inside(line, x, z) < 0.3 || Math.hypot(x - tree[0], z - tree[1]) < 1.2) continue;
+        if (depthIn(line, x, z) < 0.3 || Math.hypot(x - tree[0], z - tree[1]) < 1.2) continue;
         if (roses.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < 0.16)) continue;
         // (twelve ribbons to the turn, bent round as it goes out)
         const turn = Math.atan2(z, x) + Math.hypot(x, z) * 0.16;
@@ -212,13 +203,19 @@ function dressing(yard: Yard, planting: Planting): Vec3[] {
   });
 }
 
-/** Woods in clumps on the hillside round the walls, thinner towards the haze: crowns and trunks, each one mesh once merged. */
+/** how many ways round the woods are drawn apart by: those behind him aren't drawn */
+const WOODS = 6;
+
+/** Woods in clumps on the hillside round the walls, thinner towards the haze: crowns, trunks and leaves, each one mesh a
+ *  way round. */
 function woods(yard: Yard, green: GreenMats): void {
   const rng = mulberry(145);
-  const parts: Geometry[] = [], stems: Geometry[] = [];
-  const leaves = new Planting(146);
+  const ways = Array.from({ length: WOODS }, (_, k) => ({
+    parts: [] as Geometry[], stems: [] as Geometry[], leaves: new Planting(146 + k),
+  }));
   for (let k = 0; k < 74; k++) {
     const way = rng() * TAU, out = 46 + rng() * 32;
+    const { parts, stems, leaves } = ways[Math.floor((way / TAU) * WOODS)];
     const x = LAND.x + Math.sin(way) * out, z = Math.cos(way) * out;
     const size = 1.7 + rng() * 2, y = landHigh(x, z);
     const lumps = out < 60 ? 5 : 3;
@@ -226,7 +223,7 @@ function woods(yard: Yard, green: GreenMats): void {
       const round = (TAU * n) / lumps + k, off = n ? size * 0.55 : 0, r = size * (n ? 0.62 : 0.85);
       const spot = [x + Math.sin(round) * off, y + size * (1.55 + (n % 3) * 0.28), z + Math.cos(round) * off] as const;
       // (the dark of the crown, and its leaves all over it: bare, its facets were what was seen)
-      parts.push(lumpy(shapes.icosahedron(1, 1), 0.11, k * 5 + n).scale(r * 0.82, r * 0.86, r * 0.82).translate(...spot));
+      parts.push(crownDark(lumpy(shapes.icosahedron(1, 1), 0.11, k * 5 + n).scale(r * 0.82, r * 0.86, r * 0.82).translate(...spot), size * 2.4, y + size * 0.7));
       const count = out < 60 ? 58 : 24;
       for (let leaf = 0; leaf < count; leaf++) {
         const up = 1 - 1.72 * ((leaf + 0.5) / count), turn = leaf * 2.39996 + n, flat = Math.sqrt(1 - up * up);
@@ -237,15 +234,21 @@ function woods(yard: Yard, green: GreenMats): void {
     }
     stems.push(shapes.cylinder(0.14, 0.32, size * 1.2 + 3, 7).translate(x, y + size * 0.6 - 1.5, z));
   }
-  const node = piece(yard.group, 'woods');
-  const far = clippedMesh(parts, green);
-  far.castShadow = false;
-  node.add(far);
-  for (const stem of stems) add(node, stem, yard.mats.bark).castShadow = false;
-  roughGround(node, leaves, yard.mats);
-  leaves.build(node, green);
-  // (too far out for any shadow of theirs to be seen)
-  node.traverse((one) => { one.castShadow = false; });
+  for (const { parts, stems, leaves } of ways) {
+    const node = piece(yard.group, 'woods');
+    node.userData.mergeApart = true;
+    node.add(clippedMesh(parts, green));
+    for (const stem of stems) add(node, stem, yard.mats.bark);
+    leaves.build(node, green);
+    // (too far out for any shadow of theirs to be seen)
+    node.traverse((one) => { one.castShadow = false; });
+  }
+  const rough = piece(yard.group, 'rough ground');
+  rough.userData.mergeApart = true;
+  const tussocks = new Planting(145);
+  roughGround(rough, tussocks, yard.mats);
+  tussocks.build(rough, green);
+  rough.traverse((one) => { one.castShadow = false; });
 }
 
 /** The garden built, a part a step. */
@@ -255,6 +258,7 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   const rng = mulberry(17);
   const clipped: Geometry[] = [];
   gardenGround(yard);
+  yield;
   parterre(yard, clipped, planting);
   yield;
   const { out } = ARCHES;
@@ -271,7 +275,9 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   woods(yard, green);
   yield;
   hedgeLeaves(planting);
-  lawnGrass(planting, obstacles);
+  yield;
+  lawnGrass(piece(group, 'garden turf'), planting, green, obstacles);
+  yield;
   const hedges = piece(group, 'garden hedges');
   hedges.add(clippedMesh(clipped, green));
   const planted = piece(group, 'garden flowers');

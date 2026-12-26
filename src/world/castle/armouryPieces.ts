@@ -1,11 +1,10 @@
-// The armoury's furniture: the harnesses on their stands (Odo's own, shopArms.ts, in the castle's steel over a blue
-// skirt), the racks of spears, swords and crossbows, the helms' shelf, Bram's bench, the wheel, the brazier and the butt.
+// The armoury's furniture: the racks of spears, swords and crossbows, the helms' shelf, Bram's bench, the wheel and the
+// brazier; and the archery butt of the ward's sand (sand.ts). Its harnesses are suits.ts'.
 import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
-import { armour } from '../shopArms';
-import { gathered } from './drapery';
 import { newOutline, sawnOut } from './eased';
+import { bowlOfCoals } from './hearths';
 import { board, crest, fine, framed, frieze, raked, SECTIONS, stud, trim, turned, type Paint } from './joinery';
 import { add, drum, pole } from './kit';
 import { workbench } from './kitchenPieces';
@@ -14,15 +13,8 @@ import { bent, sword, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
-/** A harness on its stand, the garrison's blue under its fauld. */
-export function harness(node: Node, mats: CastleMats): void {
-  node.add(armour({ timber: mats.timber, brass: mats.gold, dark: mats.dark }, { plate: mats.steel, iron: mats.iron, hideDark: mats.leather }, undefined, true));
-  gathered(node, mats.blue, 0, 0.36, 0, 0.4, (down) => 0.16 + down * 0.09, { folds: 9, deep: 0.13, rows: 2, flat: 0.76 });
-  drum(node, 0.25, 0.285, 0.058, 0, 0, 0, mats.timber, 12);
-}
-
 /** A spear leant from its foot at `from` to its head at `to`: ash, a socketed leaf of steel, a tassel under it. */
-export function leantSpear(node: Node, mats: CastleMats, from: Vec3, to: Vec3): void {
+function leantSpear(node: Node, mats: CastleMats, from: Vec3, to: Vec3): void {
   const along = to.clone().sub(from);
   const one = framed(node, from.x, from.y, from.z);
   one.quaternion.setFromUnitVectors(V(0, 1, 0), along.clone().normalize());
@@ -160,6 +152,7 @@ export function vice(node: Node, mats: CastleMats): void {
 /** The brazier's iron: a roped bowl on three legs with a ring between them, over it the coals' own fire (world/fire.ts). */
 export function brazier(node: Node, mats: CastleMats): void {
   vessel(node, [[0.03, 0.6], [0.14, 0.61], [0.26, 0.67], [0.36, 0.8], [0.4, 0.845], [0.392, 0.86], [0.365, 0.835], [0.24, 0.73], [0, 0.71]], 0, 0, 0, mats.iron, 24);
+  bowlOfCoals(node, mats, 0.33, 0.8, 13);
   fine(add(node, shapes.torus(0.396, 0.016, 6, 30).rotateX(Math.PI / 2), mats.iron, 0, 0.85, 0));
   fine(add(node, shapes.torus(0.268, 0.01, 5, 24).rotateX(Math.PI / 2), mats.gold, 0, 0.672, 0));
   turned(node, 'finial', 0.05, 0.13, 0, 0.6, 0, mats.gold, 10).rotation.x = Math.PI;

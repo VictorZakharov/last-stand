@@ -7,6 +7,7 @@ export const PAINTED = {
   star: [0, 0, 170, 170], quarters: [170, 0, 170, 170], bars: [340, 0, 172, 170],
   pages: [0, 170, 256, 172], letter: [256, 170, 100, 172], chart: [356, 170, 156, 172],
   globe: [0, 342, 340, 170], cards: [340, 342, 172, 170],
+  music: [0, 512, 118, 172],
 } as const satisfies Record<string, Place>;
 export type Painted = keyof typeof PAINTED;
 export type ShieldFace = 'star' | 'quarters' | 'bars';
@@ -226,9 +227,33 @@ function cards(pen: Pen, wide: number, tall: number): void {
   });
 }
 
+/** A page of music: a gilt first letter, five staves of square notes, the words under each. */
+function music(pen: Pen, wide: number, tall: number): void {
+  const rng = mulberry(17);
+  paper(pen, wide, tall, rng);
+  for (let stave = 0; stave < 5; stave++) {
+    const y = 15 + stave * 31;
+    const from = stave ? 10 : 34;
+    pen.fillStyle = RED;
+    for (let line = 0; line < 4; line++) pen.fillRect(from, y + line * 4.4, wide - 10 - from, 0.8);
+    pen.fillStyle = INK;
+    let step = 1;
+    for (let x = from + 7; x < wide - 14; x += 5.5 + rng() * 5) {
+      step = Math.max(-0.5, Math.min(3.5, step + Math.round((rng() - 0.5) * 3) * 0.5));
+      pen.fillRect(x, y + step * 4.4 - 1.6, 3.4, 3.4);
+      if (rng() < 0.3) pen.fillRect(x + 2.8, y + step * 4.4, 0.8, 9);
+    }
+    writing(pen, from, y + 21, wide - 10 - from, 1, 5, rng);
+  }
+  pen.fillStyle = BLUE;
+  pen.fillRect(9, 10, 21, 25);
+  star(pen, 19.5, 22.5, 9, 8, 0.45, GOLD);
+}
+
 export const PAPER_SHEET: Sheet = {
-  wide: 512, tall: 512, share: 1,
+  wide: 512, tall: 688, share: 1,
   paint: (pen) => {
+    inPlace(pen, PAINTED.music, (wide, tall) => music(pen, wide, tall));
     inPlace(pen, PAINTED.star, (wide) => boards(pen, wide, 3, BLUE, (r) => {
       ringed(pen, r * 0.86, GOLD, 5);
       star(pen, 0, 0, r * 0.78, 8, 0.42, GOLD);
@@ -239,7 +264,8 @@ export const PAPER_SHEET: Sheet = {
       pen.fillStyle = PALE;
       pen.fillRect(0, -r, r, r);
       pen.fillRect(-r, 0, r, r);
-      for (const [x, y, dye] of [[-0.45, -0.45, GOLD], [0.45, 0.45, GOLD], [0.45, -0.45, RED], [-0.45, 0.45, RED]] as const) star(pen, x * r, y * r, r * 0.22, 5, 0.42, dye);
+      for (const [x, y, dye] of [[-0.45, -0.45, GOLD], [0.45, 0.45, GOLD], [0.45, -0.45, RED], [-0.45, 0.45, RED]] as const) star(pen, x * r, y * r, r * 0.22,
+        5, 0.42, dye);
       pen.fillStyle = GOLD;
       pen.fillRect(-2.5, -r, 5, r * 2);
       pen.fillRect(-r, -2.5, r * 2, 5);

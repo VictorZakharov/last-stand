@@ -6,6 +6,9 @@ import { Laid, SECTIONS } from './eased';
 import { boss, fine, framed, relief, turned, type Paint } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
+import { bent } from './wares';
+
+const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** the crown (m): how far out of the wall it comes, its foot over the landing, its rim's height; a curtain's fall */
 const CROWN = { r: 0.7, foot: 3.18, high: 0.24 };
@@ -56,7 +59,9 @@ function curtain(node: Node, mats: CastleMats, side: number): void {
   ring.scale.set(1.05, 0.8, 1);
   for (const x of [-0.03, 0.035]) {
     const tassel = [[0.004, 0.13], [0.012, 0.115], [0.02, 0.1], [0.014, 0.088], [0.024, 0.02], [0.026, 0]].reverse();
-    fine(add(cord, shapes.lathe(tassel.map(([out, up]) => new Vec2(out, up)), 8), mats.gold, x, -0.2, 0.085));
+    // (each on its own end of the cord, down from the ring)
+    fine(add(cord, shapes.lathe(tassel.map(([out, up]) => new Vec2(out, up)), 12), mats.gold, x * 1.3, -0.215 + x * 0.5, 0.09));
+    fine(bent(cord, [V(x * 0.4, 0.004, 0.09), V(x, -0.04, 0.1), V(x * 1.3, -0.09 + x * 0.5, 0.09)], 0.006, mats.gold, 6, 5));
   }
   boss(node, mats, 'rosette', 0.07, side * 1.15, top - tie * long + 0.02, 0.012);
 }

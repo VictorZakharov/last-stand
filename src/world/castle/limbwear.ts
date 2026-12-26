@@ -84,7 +84,8 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
       // (its rolled edge, and two flutes over it)
       dress.add(shapes.torus(0.101, 0.006, 6, 26).rotateX(Math.PI / 2).scale(1, 0.85, 1.05).rotateZ(side * -0.35), binding, shoulder, 'metal');
       for (const turn of [-0.5, 0.5]) {
-        dress.add(shapes.torus(0.1015, 0.004, 5, 16, Math.PI * 0.8).rotateZ(Math.PI * 0.1).rotateY(turn).scale(1, 0.85, 1.05).rotateZ(side * -0.35), MAIL, shoulder, 'metal');
+        dress.add(shapes.torus(0.1015, 0.004, 5, 16, Math.PI * 0.8).rotateZ(Math.PI * 0.1).rotateY(turn).scale(1, 0.85, 1.05).rotateZ(side * -0.35), MAIL,
+          shoulder, 'metal');
       }
       dress.add(shapes.cylinder(0.037, 0.042, 0.016, 12).rotateZ(Math.PI / 2)
         .translate(side * 0.108, -0.018, 0.003), binding, shoulder, 'metal');

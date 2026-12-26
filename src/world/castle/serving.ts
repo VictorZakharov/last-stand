@@ -3,9 +3,9 @@ import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { Laid } from './eased';
+import type { Body } from './folk';
 import { fine } from './joinery';
 import { add } from './kit';
-import type { Body } from './folk';
 import type { CastleMats } from './mats';
 import { bent, vessel, type Profile } from './wares';
 
@@ -39,7 +39,8 @@ export function pitcher(jug: Node, mats: CastleMats): void {
     fine(add(jug, shapes.torus(r, thick, 6, 28).rotateX(Math.PI / 2), mats.gold, 0, y, BELLY));
   }
   // (its handle: out from the neck, down through the fist, and curled in on the belly; a rest for the thumb)
-  bent(jug, [V(0, 0.078, 0.052), V(0, 0.082, 0.022), V(0, 0.056, 0.002), V(0, 0.018, 0), V(0, -0.03, 0.002), V(0, -0.052, 0.014), V(0, -0.046, 0.026)], 0.0088, mats.pewter, 22, 8);
+  bent(jug, [V(0, 0.078, 0.052), V(0, 0.082, 0.022), V(0, 0.056, 0.002), V(0, 0.018, 0), V(0, -0.03, 0.002), V(0, -0.052, 0.014), V(0, -0.046, 0.026)],
+    0.0088, mats.pewter, 22, 8);
   fine(add(jug, shapes.sphere(0.011, 9, 7), mats.gold, 0, 0.087, 0.016)).scale.set(1, 0.6, 1.3);
 }
 
@@ -61,14 +62,17 @@ export function napkin(body: Body, mats: CastleMats): () => void {
         const share = k / across - 0.5;
         const fold = Math.cos(share * TAU * 2.5 + side) * 0.011 * fallen;
         const at = V(share * 2 * half * (1 - 0.16 * fallen), Math.cos(turn) * REST - fallen * drop, side * (Math.sin(turn) * REST + fold + 0.004 * fallen));
-        return linen.corner(at, V(-Math.sin(share * TAU * 2.5 + side) * 0.5 * fallen, Math.cos(turn), side * Math.sin(turn) + 0.001), share * half * 2 * WOVEN, (row / 7) * drop * WOVEN);
+        return linen.corner(at, V(-Math.sin(share * TAU * 2.5 + side) * 0.5 * fallen, Math.cos(turn), side * Math.sin(turn) + 0.001),
+          share * half * 2 * WOVEN, (row / 7) * drop * WOVEN);
       });
       if (row) for (let k = 0; k < across; k++) linen.quad(before[k], before[k + 1], line[k + 1], line[k], V(0, row < 3 ? 1 : 0, side));
       before = line;
     }
     for (let k = 0; k < across; k++) {
-      const foot = [k / across - 0.5, (k + 1) / across - 0.5].map((share) => V(share * 2 * half * 0.84, -drop + 0.018, side * (REST + 0.004 + Math.cos(share * TAU * 2.5 + side) * 0.011 + 0.0016)));
-      const corners = [foot[0], foot[1], foot[1].clone().setY(-drop + 0.008), foot[0].clone().setY(-drop + 0.008)].map((at) => hem.corner(at, V(0, 0, side), at.x * 4, at.y * 4));
+      const foot = [k / across - 0.5, (k + 1) / across - 0.5].map((share) => V(share * 2 * half * 0.84, -drop + 0.018,
+        side * (REST + 0.004 + Math.cos(share * TAU * 2.5 + side) * 0.011 + 0.0016)));
+      const corners = [foot[0], foot[1], foot[1].clone().setY(-drop + 0.008), foot[0].clone().setY(-drop + 0.008)].map((at) => hem.corner(at, V(0, 0, side),
+        at.x * 4, at.y * 4));
       hem.quad(corners[0], corners[1], corners[2], corners[3], V(0, 0, side));
     }
   }

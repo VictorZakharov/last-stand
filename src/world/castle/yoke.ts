@@ -19,7 +19,8 @@ const BEAM = { r: 0.028, up: 0.283, back: -0.108, hook: 0.585, drop: 0.92 };
 
 /** The beam from one end to the other: slim where it's held, broad and flat over the shoulders. */
 function carved(beam: Node, mats: CastleMats): void {
-  const half = [[0.62, 0], [0.617, 0.017], [0.606, 0.025], [0.595, 0.02], [0.575, 0.02], [0.565, 0.026], [0.5, 0.027], [0.32, BEAM.r], [0.2, 0.034], [0.09, 0.042], [0, 0.043]];
+  const half = [[0.62, 0], [0.617, 0.017], [0.606, 0.025], [0.595, 0.02], [0.575, 0.02], [0.565, 0.026], [0.5, 0.027], [0.32, BEAM.r], [0.2, 0.034],
+    [0.09, 0.042], [0, 0.043]];
   const outline = [...half.map(([x, r]) => [-x, r]), ...half.slice(0, -1).reverse()];
   add(beam, shapes.lathe(outline.map(([x, r]) => new Vec2(r, x)), 14).rotateZ(Math.PI / 2).scale(1, 0.86, 1), mats.timber);
   for (const x of [-0.13, 0, 0.13]) add(beam, shapes.torus(0.0415 - Math.abs(x) * 0.02, 0.005, 6, 18).rotateY(Math.PI / 2).scale(1, 0.86, 1), mats.leather, x, 0, 0);

@@ -1,7 +1,7 @@
 // The castle's checks (`npm run castle -- check`), on the place as its builders make it, before anything is merged or
 // anyone seated: the floor walked by the game's own collision (walk.ts), its surfaces lying on each other (faces.ts),
 // its cloths followed as the wind moves them, how hard each light burns what stands nearest it, and each seat's height
-// against what's drawn there (seatCheck.ts). Each has a canary:
+// against what's drawn there, and the way in to it (seatCheck.ts). Each has a canary:
 // a fault put in on purpose, which it must find, or its clean word says nothing.
 import {
   Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLight,
@@ -17,7 +17,7 @@ import { groundHeight, onStorey, setAloft, standAt, upperFloor } from '../../src
 import type { Room } from '../../src/world/rooms';
 import { SOLID_BAND } from '../../src/world/solids';
 import { insideSolid, sharedPlanes, type Faces } from './faces';
-import { seatCheck } from './seatCheck';
+import { entryCheck, seatCheck } from './seatCheck';
 import { walkOver, type Ground } from './walk';
 import type { FloorPoint } from '../lab/page/floorCells';
 
@@ -326,7 +326,9 @@ function faceCheck(parts: readonly Part[]): string[] {
 /** The cloths followed as the wind moves them: any corner of one inside a wall. */
 function clothCheck(room: Room, parts: readonly Part[], secs = WIND.secs): string[] {
   const cloths = parts.filter(({ cloth }) => cloth);
-  const solid = parts.filter(({ cloth }) => !cloth);
+  // (its rod, its cords and its fringe hang with it and swing as it does)
+  const hangers = new Set(cloths.map(({ mesh }) => mesh.parent));
+  const solid = parts.filter(({ cloth, mesh }) => !cloth && !hangers.has(mesh.parent));
   const still = facesOf(solid);
   const deepest = new Map<Part, string>();
   if (!cloths.length) return ['no cloth found to follow'];
@@ -441,10 +443,12 @@ function lookedOver(room: Room, parts: Part[]): Checked {
   const found: Checked = {
     walk: [], floor: [0, 0], blind: [],
     faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: clothCheck(room, parts),
-    seats: seatCheck(room.seats, facesOf(parts)).lines,
+    seats: [...seatCheck(room.seats, facesOf(parts)).lines, ...entryCheck(room.seats, room.obstacles)],
   };
   const raised = seatCheck(room.seats, facesOf(parts), 0.06);
   if (!raised.felt || raised.lines.length < raised.felt - found.seats.length) found.blind.push('seats');
+  const drawnOut = room.seats.filter(({ entry }) => entry).length;
+  if (entryCheck(room.seats, room.obstacles, 3).length < drawnOut) found.blind.push('ways in to the seats');
   const big = parts.find(({ name, mesh }) => name.includes('west') && mesh.geometry.type !== '' && !mesh.name)!;
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);
   twin.matrixWorld.copy(big.mesh.matrixWorld);

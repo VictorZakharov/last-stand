@@ -11,8 +11,8 @@ import { broughtUp, forwarded, serve, stopServing } from './serve.mjs';
 function readArguments(words) {
   const asked = {
     views: [], hour: 10, at: 2, film: 0, empty: false,
-    motion: false, culls: false, check: false, pieces: false, count: false, instances: false,
-    hero: undefined, talk: undefined, size: [1280, 720], tag: '', keep: false,
+    motion: false, culls: false, fewer: false, check: false, pieces: false, count: false, instances: false,
+    hero: undefined, talk: undefined, task: undefined, size: [1280, 720], tag: '', keep: false,
   };
   const numbers = (text) => text.split(',').map(Number);
   for (let k = 0; k < words.length; k++) {
@@ -21,13 +21,14 @@ function readArguments(words) {
     else if (words[k] === '--empty') asked.empty = true;
     else if (words[k] === 'motion') asked.motion = true;
     else if (words[k] === 'culls') asked.culls = true;
+    else if (words[k] === 'fewer') asked.fewer = true;
     else if (words[k] === 'instances') asked.instances = true;
     else if (words[k] === 'check') asked.check = true;
     else if (words[k] === 'pieces') asked.pieces = true;
     else if (words[k] === 'count') asked.count = true;
     else if (words[k] === '--hero') asked.hero = numbers(words[++k]);
     else if (words[k] === '--size') asked.size = numbers(words[++k]);
-    else if (['--talk', '--tag'].includes(words[k])) asked[words[k].slice(2)] = words[++k];
+    else if (['--talk', '--tag', '--task'].includes(words[k])) asked[words[k].slice(2)] = words[++k];
     else if (words[k].startsWith('--')) throw new Error(`castle: no option "${words[k]}" (README.md)`);
     else asked.views.push(words[k]);
   }

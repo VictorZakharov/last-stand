@@ -1,8 +1,8 @@
 // The kitchen's corner of the ward: the pot over its fire, the cook's table, the stores by the wall, and the herb beds in
 // their woven edging.
+import { PLACES, WARD } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { PLACES, WARD } from '../../data/castle';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { boulderGeo } from '../props';
@@ -32,7 +32,8 @@ function pot(node: Node, mats: CastleMats): void {
     fine(bent(node, [out(0.05, 1.77), out(0.03, 1.86), out(0.09, 1.9), out(0.11, 1.84)], 0.011, mats.iron, 8, 5));
   }
   fine(add(node, shapes.torus(0.06, 0.013, 5, 14).rotateX(Math.PI / 2), mats.iron, 0, 1.75, 0));
-  vessel(node, [[0, 0.36], [0.14, 0.365], [0.26, 0.41], [0.36, 0.53], [0.372, 0.64], [0.345, 0.77], [0.335, 0.8], [0.378, 0.85], [0.384, 0.866], [0.366, 0.868], [0.32, 0.8], [0.32, 0.7]], 0, 0, 0, mats.iron, 24);
+  vessel(node, [[0, 0.36], [0.14, 0.365], [0.26, 0.41], [0.36, 0.53], [0.372, 0.64], [0.345, 0.77], [0.335, 0.8], [0.378, 0.85], [0.384, 0.866],
+    [0.366, 0.868], [0.32, 0.8], [0.32, 0.7]], 0, 0, 0, mats.iron, 24);
   for (const y of [0.6, 0.72]) fine(add(node, shapes.torus(0.366 - (y - 0.6) * 0.12, 0.008, 5, 28).rotateX(Math.PI / 2), mats.iron, 0, y, 0));
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * k) / 3 + 0.2;
@@ -41,7 +42,8 @@ function pot(node: Node, mats: CastleMats): void {
   add(node, shapes.circle(0.326, 22).rotateX(-Math.PI / 2), mats.leather, 0, 0.77, 0);
   for (let k = 0; k < 17; k++) {
     const angle = k * 2.4, r = 0.06 + (k % 5) * 0.05;
-    fine(add(node, shapes.sphere(0.028 + (k % 3) * 0.004, 7, 5), [mats.leaf, mats.bread, mats.straw][k % 3], r * Math.sin(angle), 0.769, r * Math.cos(angle))).scale.y = 0.42;
+    fine(add(node, shapes.sphere(0.026 + (k % 3) * 0.006, 9, 7), [mats.leaf, mats.bread, mats.straw][k % 3], r * Math.sin(angle), 0.77,
+      r * Math.cos(angle))).scale.y = 0.8;
   }
   // Pivot the bail on both ears so it actually meets the chain.
   for (const side of [-1, 1]) fine(add(node, shapes.torus(0.028, 0.01, 5, 10), mats.iron, side * 0.383, 0.81, 0));
@@ -65,20 +67,21 @@ function prepared(node: Node, mats: CastleMats, top: number): void {
   loaf(node, mats, -0.76, top + 0.1, -0.12, 1.2, 0.95);
   board(node, 0.52, 0.03, 0.34, 0.02, top, 0.12, mats.timber, { ease: 0.01 });
   for (let k = 0; k < 7; k++) {
-    const slice = fine(add(node, shapes.cylinder(0.024, 0.021, 0.014, 10), mats.ham, -0.12 + k * 0.034, top + 0.05, 0.14 + (k % 2) * 0.012));
+    const slice = fine(add(node, shapes.cylinder(0.024, 0.021, 0.014, 10), mats.clay, -0.12 + k * 0.034, top + 0.05, 0.14 + (k % 2) * 0.012));
     slice.rotation.z = 1.1 + (k % 3) * 0.12;
   }
   const carrots = framed(node, 0.17, top + 0.052, 0.12, 0.5);
   for (let k = 0; k < 3; k++) {
-    fine(add(carrots, shapes.cone(0.022, 0.17, 9).rotateX(Math.PI / 2), mats.ham, k * 0.043 - 0.04, 0, 0));
-    for (let leaf = 0; leaf < 3; leaf++) fine(pole(carrots, V(k * 0.043 - 0.04, 0, -0.085), V(k * 0.043 - 0.04 + (leaf - 1) * 0.02, 0.012 + leaf * 0.006, -0.18), 0.004, mats.leaf, 4));
+    fine(add(carrots, shapes.cone(0.022, 0.17, 9).rotateX(Math.PI / 2), mats.clay, k * 0.043 - 0.04, 0, 0));
+    for (let leaf = 0; leaf < 3; leaf++) fine(pole(carrots, V(k * 0.043 - 0.04, 0, -0.085), V(k * 0.043 - 0.04 + (leaf - 1) * 0.02, 0.012 + leaf * 0.006,
+      -0.18), 0.004, mats.leaf, 4));
   }
   board(node, 0.032, 0.004, 0.2, -0.17, top + 0.031, 0.1, mats.steel, { ease: 0 }).rotation.y = 0.2;
   fine(board(node, 0.026, 0.02, 0.11, -0.2, top + 0.028, 0.25, mats.timber)).rotation.y = 0.2;
   cabbage(node, mats, 0.45, top, -0.2, 0.1);
   cabbage(node, mats, 0.66, top, -0.26, 0.085);
   onions(node, mats, 0.44, top, 0.16, 6);
-  ham(node, mats, 0.84, top + 0.02, 0.1, 0.2);
+  ham(node, mats, 0.84, top + 0.02, 0.065, 0.2);
   cheese(node, mats, 0.13, 0.09, -0.32, top, -0.26, 0.9);
   jug(node, 0.1, top, -0.27, mats.clay, 0.5);
   basket(node, mats, -0.6, 0.205, 0, mats.red, 1);
@@ -98,7 +101,8 @@ function wattle(node: Node, mats: CastleMats, wide: number, deep: number, high: 
     }
     const rows = 5;
     for (let row = 0; row < rows; row++) {
-      const points = Array.from({ length: stakes + 1 }, (_, k) => V((k / stakes - 0.5) * long, 0.03 + (long === deep ? 0.008 : 0) + (row / rows) * high, off / 2 + ((k + row) % 2 ? 0.026 : -0.026)));
+      const points = Array.from({ length: stakes + 1 }, (_, k) => V((k / stakes - 0.5) * long, 0.03 + (long === deep ? 0.008 : 0) + (row / rows) * high,
+        off / 2 + ((k + row) % 2 ? 0.026 : -0.026)));
       fine(bent(side, points, 0.021, mats.planks, stakes * 2, 5));
     }
   }
@@ -125,13 +129,16 @@ export function herbBeds(yard: Yard, planting: Planting): void {
         if (kind === 3 || kind === 5) {
           if (k % 2 === 0) cabbage(node, mats, x, 0.19, pz, 0.1 + rng() * 0.03);
         } else if (kind === 4) {
-          for (let leaf = 0; leaf < 4; leaf++) fine(pole(node, V(x, 0.2, pz), V(x + (rng() - 0.5) * 0.13, 0.46 + rng() * 0.1, pz + (rng() - 0.5) * 0.13), 0.009, mats.leaf, 4));
+          for (let leaf = 0; leaf < 4; leaf++) fine(pole(node, V(x, 0.2, pz), V(x + (rng() - 0.5) * 0.13, 0.46 + rng() * 0.1, pz + (rng() - 0.5) * 0.13),
+            0.009, mats.leaf, 4));
         } else {
-          const [colour, size] = [[0x7f9268, 0.3], [0x8fa07c, 0.26], [0x5f8a3c, 0.32], , , , [0x54803a, 0.24], [0x6f9a4a, 0.34], [0x4f7a34, 0.28]][kind] ?? [0x5f8a3c, 0.3];
+          const [colour, size] = [[0x7f9268, 0.3], [0x8fa07c, 0.26], [0x5f8a3c, 0.32], , , , [0x54803a, 0.24], [0x6f9a4a, 0.34],
+            [0x4f7a34, 0.28]][kind] ?? [0x5f8a3c, 0.3];
           planting.tuft(gx + x, 0.3, z + pz, size, colour);
           planting.tuft(gx + x + 0.05, 0.26, z + pz + 0.04, size * 0.8, colour);
           const bloom = { 0: 0x8a6fc4, 2: 0xcfd8b0, 7: 0xf09a2c, 8: 0xc9527a }[kind];
-          if (bloom) for (let n = 0; n < 3; n++) planting.flower(gx + x + (rng() - 0.5) * 0.17, 0.42 + rng() * 0.09, z + pz + (rng() - 0.5) * 0.15, kind ? 0.075 : 0.05, bloom, rng() * 0.5, rng() * TAU);
+          if (bloom) for (let n = 0; n < 3; n++) planting.flower(gx + x + (rng() - 0.5) * 0.17, 0.42 + rng() * 0.09, z + pz + (rng() - 0.5) * 0.15,
+            kind ? 0.075 : 0.05, bloom, rng() * 0.5, rng() * TAU);
         }
       }
       // (what's sown here: a tag on a stick)

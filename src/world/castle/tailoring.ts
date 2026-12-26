@@ -1,8 +1,8 @@
 // What the castle's people wear on their trunks: the tunic or gown, its pleats, its trimmings, an apron, a cloak, and what
 // hangs from the belt. (looks.ts says who wears what; dress.ts makes one mesh of it.)
+import type { CastleSpeaker, Livery } from '../../data/castle';
 import { floats, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import type { CastleSpeaker, Livery } from '../../data/castle';
 import { oval, rowsSurface } from '../../entities/models/merchant';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
@@ -397,7 +397,8 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
     }
     const [[low, foot, deepest]] = rows;
     for (const [up, high, colour] of [[-0.004, 0.012, thread], [0.03, 0.011, thread], [0.012, 0.018, facing]]) {
-      dress.add(trunk([[low + up, foot + 0.004, deepest + 0.004, 0], [low + up + high, foot + 0.003, deepest + 0.003, 0]], falls, open, shut), colour, at, 'cloth', follow);
+      dress.add(trunk([[low + up, foot + 0.004, deepest + 0.004, 0], [low + up + high, foot + 0.003, deepest + 0.003, 0]], falls, open, shut), colour, at,
+        'cloth', follow);
     }
     for (const side of [-1, 1]) {
       dress.add(shapes.sphere(0.021, 10, 8).scale(1, 1, 0.5).translate(side * 0.1, 1.455, 0.096), 0xb08d45, at, 'metal', follow);

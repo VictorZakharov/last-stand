@@ -1,17 +1,19 @@
 // What the castle's folk do at each stop of their day (data/castle.ts `Deed`): where their hands go and how they lean,
 // a moment at a time, and the tools in their hands. A hand's place is in the body's own frame: x to its left, z ahead.
-import { Mat4, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
 import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
+import { Mat4, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
 import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp, TAU } from '../../util';
-import type { Routine } from './routine';
+import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD } from './fist';
 import type { Body, Doing } from './folk';
 import type { CastleMats } from './mats';
+import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher } from './serving';
+import { tongsOf } from './smithTools';
 import { yoke } from './yoke';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -45,7 +47,8 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     // (a line written, then back to the start of the next)
     const line = (t % 3.4) / 3.4;
     const along = line < 0.85 ? line / 0.85 : 1 - (line - 0.85) / 0.15;
-    doing.right = right.set(-0.2 + along * 0.13, (inside ? 1.095 : 1.084) + 0.048 * Math.sin(Math.PI * Math.max(0, (line - 0.85) / 0.15)) + 0.004 * Math.sin(t * 17), 0.46);
+    doing.right = right.set(-0.2 + along * 0.13, (inside ? 1.095 : 1.084) + 0.048 * Math.sin(Math.PI * Math.max(0,
+      (line - 0.85) / 0.15)) + 0.004 * Math.sin(t * 17), 0.46);
   } else if (deed === 'groom') {
     const stroke = t * 2.4;
     doing.lean = 0.14;
@@ -120,14 +123,15 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
   }
 }
 
-/** The hammer lifted slowly to her shoulder and let fall on the anvil, the tongs holding the work still. */
+/** The hammer lifted slowly, up and out past her shoulder, clear of her head, and let fall on the anvil; the tongs hold the
+ *  work still. */
 function hammer(t: number, doing: Doing): void {
   const through = Math.max(0, (t % BLOW) / BLOW - 0.075) / 0.925;
   const up = through < LIFT ? 0.5 - 0.5 * Math.cos((through / LIFT) * Math.PI) : 1 - ((through - LIFT) / (1 - LIFT)) ** 2;
   doing.lean = 0.3 - 0.12 * up;
   doing.turn = -0.22 * up;
-  doing.right = right.set(-0.13 - 0.13 * up, 1.027 + 0.448 * up, 0.358 - 0.153 * up);
-  doing.left = left.set(0.175, 1.12, 0.4);
+  doing.right = right.set(-0.13 - 0.3 * up, 1.027 + 0.53 * up, 0.358 - 0.15 * up);
+  doing.left = left.set(0.175, 1.12, 0.338);
 }
 
 /** Whether a blow lands between `before` and `now` (s into the hammering). */
@@ -246,6 +250,8 @@ export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
 }
 
 const aim = new Vec3();
+/** a hand's turn, kept while its fingers are posed */
+const laid = new Quat();
 
 /** What `id` carries, put in their hands: called with the body at rest, before it's first posed. Gives what must be moved
  *  each frame, by the time and the speed it's walked at. */
@@ -257,8 +263,11 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const align = guide(body, hands.R, held, 0.018);
     const shaft = held.children[0];
     return (_t, speed, _deed, _dt, routine) => {
-      j.handL.rotation.x += routine.palm;
+      j.handL.rotation.x += routine.palm * (1 - routine.brow);
+      // (as `handwork` has turned it to his brow: posing the fingers squares the hand to the wrist again)
+      laid.copy(hands.L.vis.quaternion);
       poseHand(hands.L, routine.curl, 0.21, routine.point ? 1 : 0);
+      if (routine.brow) hands.L.vis.quaternion.copy(laid);
       align(0, 1, 0);
       const grip = body.root.worldToLocal(held.getWorldPosition(aim));
       shaft.position.y = 0.09 * Math.min(speed, 1) - grip.y;
@@ -268,27 +277,31 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const hammerGrip = gripped(j.handR, hands.R, 0.015, 1.05);
     put(hammerGrip, shapes.cylinder(0.013, 0.015, 0.36, 8), mats.planks, 0, 0.12, 0);
     for (let i = 0; i < 4; i++) put(hammerGrip, shapes.cylinder(0.017, 0.017, 0.025, 8), mats.leather, 0, i * 0.03 - 0.048);
-    put(hammerGrip, shapes.roundedBox(0.082, 0.078, 0.15, 2, 0.008), mats.iron, 0, 0.29, 0).name = 'hammer head';
+    put(hammerGrip, shapes.roundedBox(0.082, 0.078, 0.15, 2, 0.008), mats.cast, 0, 0.29, 0).name = 'hammer head';
     const tongs = gripped(j.handL, hands.L, 0.014, 1.0);
     tongs.name = 'smith tongs';
-    for (const s of [-1, 1]) {
-      const arm = put(tongs, shapes.cylinder(0.006, 0.007, 0.5, 6), mats.iron, s * 0.012, 0.18, 0);
-      arm.rotation.z = s * 0.045;
-    }
+    const work = tongsOf(tongs, mats);
     const strike = guide(body, hands.R, hammerGrip, 0.015), pinch = guide(body, hands.L, tongs, 0.014);
     return (_t, _speed, deed, _dt, { action }) => {
       hammerGrip.visible = deed === 'hammer' || action === 'weigh' || action === 'tongs';
       tongs.visible = deed === 'hammer' || action === 'tongs' || action === 'temper';
       const h = body.root.worldToLocal(j.handR.getWorldPosition(aim)).y;
-      const lift = Math.min(1, Math.max(0, (h - 1.027) / 0.448));
-      if (hammerGrip.visible) strike(0.35 - 0.5 * lift, -0.732 + 1.942 * lift, 1 - 0.68 * lift);
+      const lift = Math.min(1, Math.max(0, (h - 1.027) / 0.53));
+      if (hammerGrip.visible) strike(0.35 - 0.86 * lift, -0.732 + 1.732 * lift, 1 - 0.9 * lift);
       // (across to the anvil from her side, the wrist straight behind them)
-      if (tongs.visible) pinch(-0.45, -0.67, 0.59);
+      if (tongs.visible) {
+        pinch(-0.45, -0.67, 0.59);
+        work.settle(body.root, deed === 'hammer' && action !== 'temper');
+      }
     };
   } else if (id === 'chronicler' || id === 'castellan') {
     const quill = gripped(j.handR, hands.R, 0.004, 0.55);
     quill.name = 'writing quill';
-    put(quill, shapes.cone(0.016, 0.25, 7).scale(1, 1, 0.38), mats.canvas, 0, -0.115, 0).rotation.x = Math.PI;
+    // (a goose's: built along x from its barrel, turned to run up from his fist)
+    const plume = new Node();
+    plume.rotation.z = -Math.PI / 2;
+    quill.add(plume);
+    feather(plume, mats, [V(-0.02, 0, 0), V(0.09, 0.006, 0), V(0.18, 0.022, 0), V(0.27, 0.052, 0)], 0.017);
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
     const write = guide(body, hands.R, quill, 0.004);
     const pen: Carry = (_t, _speed, deed, _dt, { action }) => {

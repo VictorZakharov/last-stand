@@ -1,7 +1,7 @@
 // Ten jobs apiece. Each nested list belongs to one physical stop of the existing walk.
 // A work stroke, hand signal or inspection uses the equipment already in the actor's hands.
-import type { Gesture } from './movement';
 import type { CastleSpeaker, Livery } from '../../data/castle';
+import type { Gesture } from './movement';
 
 export type Action = 'write' | 'dip' | 'read' | 'trace' | 'turnPage' | 'dust' | 'stamp' | 'shelve' | 'measure'
   | 'warm' | 'call' | 'listen' | 'point' | 'shade' | 'salute' | 'wave' | 'beckon' | 'halt' | 'inspect'

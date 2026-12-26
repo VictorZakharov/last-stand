@@ -1,12 +1,13 @@
 // Turn the stops of each round into timed work. The clock stops with a conversation.
 // During supper and on the walk home the shift, not the workbench, owns both hands.
-import { Vec3 } from '../../engine/api/index.ts';
 import type { CastleSpeaker, Deed, Livery, Stop } from '../../data/castle';
+import { Vec3 } from '../../engine/api/index.ts';
 import { clamp, TAU } from '../../util';
 import { act, LINEN } from './acts';
 import type { Doing } from './folk';
 import { JOBS, type Action, type Job } from './jobs';
 import { perform, signalPath } from './movement';
+import { NAPKIN } from './serving';
 import { WATCH, type WatchTask } from './watch';
 
 const tools: Partial<Record<Action, Deed>> = {
@@ -40,8 +41,12 @@ export class Routine {
   point = false;
   palm = 0;
   curl = 0.32;
+  /** how far a hand is laid to the brow, flat under the hat's brim (0 to 1) */
+  brow = 0;
+  /** how far a hand is cupped beside the mouth to call (0 to 1) */
+  cup = 0;
 
-  constructor(private readonly id: CastleSpeaker | Livery, post: number, private readonly inside: boolean) {
+  constructor(readonly id: CastleSpeaker | Livery, post: number, private readonly inside: boolean) {
     if (id === 'guard') this.sentry = WATCH[post];
     else if (id !== 'recruit') this.jobs = JOBS[id === 'page' && post ? 'valet' : id === 'cook' && !post ? 'baker' : id];
   }
@@ -51,7 +56,7 @@ export class Routine {
     this.action = null;
     this.focus = this.point = false;
     this.curl = 0.32;
-    this.palm = 0;
+    this.palm = this.brow = this.cup = 0;
     doing.roll = doing.nod = doing.glance = 0;
     this.elapsed = time;
     this.u = this.reach = 0;
@@ -97,11 +102,18 @@ export class Routine {
     if (this.id === 'gateSergeant') {
       // Joss rests the left hand at the ring of keys. Give the orders with the right
       // and turn towards the road instead of reaching across the player.
-      this.l.set(0.203, 1.086 + 0.014 * Math.sin(Math.PI * this.u), 0.125);
+      this.l.set(0.262, 1.075 + 0.014 * Math.sin(Math.PI * this.u), 0.06);
       this.r.x = clamp(this.r.x, -0.41, -0.04);
       this.r.z = Math.min(this.r.z, 0.34);
       doing.left = this.l;
       doing.roll! *= 0.52;
+    }
+    if (this.id === 'page') {
+      // (one hand has the jug and the other arm the napkin: he does all of it with a nod and a turn of that arm)
+      this.r.lerp(NAPKIN, 0.82);
+      doing.right = this.r;
+      this.curl = 0.58;
+      this.point = false;
     }
     if (action === 'hone' || action === 'sight' || action === 'test') return 'polish';
     if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
@@ -135,6 +147,11 @@ export class Routine {
     wrist.x = 0.19 + (wrist.x - 0.19) * 0.67;
     wrist.z = 0.139 + (wrist.z - 0.139) * 0.47;
     wrist.y = 1.11 + (wrist.y - 1.11) * 0.91;
+    if (move === 'shade' || move === 'salute') {
+      this.brow = hold;
+      wrist.x += 0.155 * hold;
+      wrist.y += 0.115 * hold;
+    }
     this.curl = move === 'brace' ? 0.81 : move === 'beckon' ? 0.45 + beat * 0.36
       : move === 'check' ? 0.54 : move === 'point' ? 0.82 : 0.11;
     this.palm = 0.55 * hold * (move === 'halt' ? -0.94 : move === 'wave' ? -0.61 + 0.37 * beat
@@ -183,7 +200,11 @@ export class Routine {
         l.set(a + 0.036 * beat, 1.14, 0.29); r.set(a - 0.095, 1.15 + 0.06 * wave, 0.285); break;
       case 'call': case 'whistle':
         r.set(-0.17 + hold * 0.13, 1.16 + 0.395 * hold, 0.2); doing.lean = -0.05 * arc;
-        this.gaze.set(wave * 1.1, 1.8, 4); if (action === 'whistle') r.z += Math.sin(TAU * p * a) * 0.042; break;
+        this.gaze.set(wave * 1.1, 1.8, 4);
+        if (action === 'whistle') r.z += Math.sin(TAU * p * a) * 0.042;
+        // (beside the mouth, never before it)
+        else { r.x -= 0.105 * hold; r.y -= 0.03 * hold; r.z -= 0.035 * hold; this.cup = hold; }
+        break;
       case 'listen':
         hand.set(a, 1.61, 0.066); doing.turn = -a; doing.lean = 0.12 * arc; this.gaze.set(1.2, 1.56, 3); break;
       case 'point': case 'halt': case 'beckon': case 'wave':
@@ -192,9 +213,12 @@ export class Routine {
         if (action === 'beckon') hand.z += 0.12 * beat;
         doing.turn = a * arc * 0.57; this.gaze.set(4 * a, 1.51, 2.4); break;
       case 'shade':
-        hand.set(a, 1.704, 0.199); doing.turn = 0.34 * wave; this.gaze.set(2 * wave, 2, 3); break;
+        // (the wrist out by the temple and the hand flat across under the brim: held before him it hid his face)
+        hand.set(Math.sign(a) * (0.15 + Math.abs(a) * 0.3), 1.2 + 0.44 * hold, 0.175);
+        this.brow = hold; doing.turn = 0.34 * wave; this.gaze.set(2 * wave, 2, 3); break;
       case 'salute':
-        hand.set(a, 1.18 + hold * 0.463, 0.19); doing.lean = 0.21 * arc; this.gaze.set(0, 1.46, 2); break;
+        hand.set(Math.sign(a) * (0.2 + Math.abs(a) * 0.3), 1.18 + hold * 0.45, 0.16);
+        this.brow = hold; doing.lean = 0.21 * arc; this.gaze.set(0, 1.46, 2); break;
       case 'inspect':
         hand.set(a, 1.02 + arc * 0.38, 0.18 + arc * 0.14); this.gaze.copy(hand); doing.lean = 0.12; break;
       case 'tongs': case 'temper':

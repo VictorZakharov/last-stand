@@ -1,9 +1,9 @@
 // What the castle's furniture is joined from (furniture.ts, greatPieces.ts, panelling.ts): eased boards, turned posts,
 // mouldings and their gilt, and carving shown off one sheet (core/carving.ts), so a carved panel costs two triangles.
 // Small parts cast no shadow of their own (`fine`): nobody sees it, and a room's worth of them doubles what's drawn.
+import { CARVED, CARVING, RUNNING, type Carved } from '../../core/carving';
 import { Geometry, Mesh, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { CARVED, CARVING, RUNNING, type Carved } from '../../core/carving';
 import { TAU } from '../../util';
 import { easedBox, Laid, moulding, newOutline, plump, sawnOut, SECTIONS, type Board, type Patch, type Section } from './eased';
 import { add } from './kit';
@@ -137,7 +137,7 @@ export function panel(node: Node, mats: CastleMats, name: Carved, w: number, h: 
 /** a turned piece's half profile: how far out (of its radius) and how high (of its height), from its foot up */
 type Profile = readonly (readonly [number, number])[];
 /** the castle's turner's patterns */
-export const TURNED = {
+const TURNED = {
   /** a table's leg: a bun foot, a tapering reed, a vase and its rings */
   leg: [[0.62, 0], [0.92, 0.03], [0.92, 0.07], [0.5, 0.1], [0.5, 0.13], [0.66, 0.15], [0.6, 0.5], [0.5, 0.6], [0.86, 0.63], [0.86, 0.66],
     [0.55, 0.69], [0.98, 0.78], [1, 0.84], [0.62, 0.93], [0.9, 0.95], [0.9, 1]],
@@ -228,6 +228,12 @@ export function stud(node: Node, x: number, y: number, z: number, r: number, mat
 export function cushion(node: Node, mats: CastleMats, w: number, h: number, d: number, x: number, y0: number, z: number, material: Paint): Mesh {
   const made = plump(w, h, d);
   const { uv, position, normal } = made.attributes;
+  // (laid down, its edges sink to what it lies on)
+  for (let k = 0; k < position.count; k++) {
+    const [px, pz] = [Math.min(1, Math.abs(position.getX(k)) / (w / 2)), Math.min(1, Math.abs(position.getZ(k)) / (d / 2))];
+    position.setY(k, position.getY(k) - SUNK * (h / 2) * (1 - Math.sqrt((1 - px ** 4) * (1 - pz ** 4))));
+  }
+  made.computeVertexNormals();
   for (let k = 0; k < uv.count; k++) {
     const flat = Math.abs(normal.getY(k)) > 0.5;
     uv.setXY(k, (position.getX(k) + (flat ? 0 : position.getZ(k))) * WEAVE, (flat ? position.getZ(k) : position.getY(k)) * WEAVE);
@@ -235,15 +241,15 @@ export function cushion(node: Node, mats: CastleMats, w: number, h: number, d: n
   const rim: [number, number][] = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
   rim.forEach(([ax, az], k) => {
     const [bx, bz] = rim[(k + 1) % 4];
-    const long = Math.hypot(bx - ax, bz - az) * 0.93;
-    const cord = fine(add(node, shapes.cylinder(0.005, 0.005, long, 5), mats.straw, x + ((ax + bx) / 2) * 0.94, y0 + h / 2, z + ((az + bz) / 2) * 0.94));
+    const long = Math.hypot(bx - ax, bz - az) * 0.985;
+    const cord = fine(add(node, shapes.cylinder(0.005, 0.005, long, 5), mats.straw, x + ((ax + bx) / 2) * 1.02, y0 + (h / 2) * (1 - SUNK), z + ((az + bz) / 2) * 1.02));
     if (ax === bx) cord.rotation.x = Math.PI / 2;
     else cord.rotation.z = Math.PI / 2;
   });
   return add(node, made, material, x, y0 + h / 2, z);
 }
-/** the velvet's figure repeats this often a metre */
-const WEAVE = 1.7;
+/** the velvet's figure repeats this often a metre; a cushion's edges lie this far down from its middle, of half its height */
+const WEAVE = 1.7, SUNK = 0.72;
 
 /** A flat of cloth or velvet `w` by `h` on a board's face at z, its figure in scale. */
 export function padded(node: Node, w: number, h: number, x: number, y: number, z: number, material: Paint, turn = 0): Mesh {

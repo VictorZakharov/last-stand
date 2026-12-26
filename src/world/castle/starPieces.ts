@@ -53,7 +53,8 @@ export function telescope(node: Node, mats: CastleMats): void {
   }
   vessel(tube, [[0.096, 0.84], [0.112, 0.87], [0.112, 0.95], [0.118, 0.965], [0.106, 0.965], [0.1, 0.88], [0, 0.875]], 0, 0, 0, mats.gold, 24);
   fine(add(tube, shapes.sphere(0.12, 18, 5, 0, TAU, 0, 0.8), mats.water, 0, 0.8, 0));
-  const eyepiece = [[0.072, -0.45], [0.055, -0.47], [0.05, -0.6], [0.057, -0.61], [0.057, -0.63], [0.042, -0.64], [0.038, -0.78], [0.05, -0.8], [0.054, -0.84], [0.034, -0.85], [0, -0.83]] as const;
+  const eyepiece = [[0.072, -0.45], [0.055, -0.47], [0.05, -0.6], [0.057, -0.61], [0.057, -0.63], [0.042, -0.64], [0.038, -0.78], [0.05, -0.8],
+    [0.054, -0.84], [0.034, -0.85], [0, -0.83]] as const;
   vessel(tube, eyepiece.map(([r, y]) => [r, y] as const).reverse(), 0, 0, 0, mats.gold, 18);
   const finder = framed(tube, 0, 0, -0.145);
   add(finder, shapes.cylinder(0.022, 0.018, 0.46, 12), mats.gold, 0, 0.02, 0);
@@ -90,7 +91,8 @@ export function orrery(yard: Yard, node: Node, mats: CastleMats): void {
     vessel(arm, [[0.03, -0.006], [0.1 - k * 0.01, -0.006], [0.1 - k * 0.01, 0.006], [0.03, 0.006]], 0, 0, 0, mats.wornGold, 20);
     for (let tooth = 0; tooth < 12; tooth++) {
       const angle = (TAU * tooth) / 12;
-      fine(board(arm, 0.012, 0.01, 0.012, Math.cos(angle) * (0.104 - k * 0.01), -0.005, Math.sin(angle) * (0.104 - k * 0.01), mats.wornGold, { ease: 0 })).rotation.y = -angle;
+      fine(board(arm, 0.012, 0.01, 0.012, Math.cos(angle) * (0.104 - k * 0.01), -0.005, Math.sin(angle) * (0.104 - k * 0.01), mats.wornGold,
+        { ease: 0 })).rotation.y = -angle;
     }
     pole(arm, V(0.08, 0, 0), V(r, 0, 0), 0.0065, mats.wornGold, 7);
     fine(add(arm, shapes.sphere(0.013, 8, 6), mats.wornGold, r, 0, 0));
@@ -135,7 +137,8 @@ function wallRun(node: Node, mats: CastleMats, floor: number, x0: number, z0: nu
   block(run, long, 0.115, 0.05, 0, 0, 0, mats.lime);
   fine(block(run, long, 0.01, 0.062, 0, 0.104, 0, mats.lime));
   const merlons = Math.round(long / 0.052);
-  for (let k = 0; k < merlons; k++) for (const side of [-1, 1]) fine(block(run, 0.028, 0.028, 0.012, ((k + 0.5) / merlons - 0.5) * long, 0.114, side * 0.024, mats.lime));
+  for (let k = 0; k < merlons; k++) for (const side of [-1, 1]) fine(block(run, 0.028, 0.028, 0.012, ((k + 0.5) / merlons - 0.5) * long, 0.114, side * 0.024,
+    mats.lime));
 }
 
 /** Highwarden in limewood, as the council's table has it: its walls, its towers, the keep, the ward's roofs and the hill. */
@@ -168,7 +171,8 @@ export function model(node: Node, mats: CastleMats, y: number): void {
   block(node, 0.16, 0.18, 0.13, 0, floor + 0.3, -0.29, mats.modelStone);
   fine(block(node, 0.178, 0.014, 0.148, 0, floor + 0.47, -0.29, mats.modelStone));
   for (const x of [-0.19, 0.19]) for (const z of [-0.15, -0.39]) tower(node, mats, x, floor, z, 0.04, 0.36, true);
-  for (let k = -2; k <= 2; k++) for (const up of [0.07, 0.175]) fine(block(node, 0.022, 0.06, 0.008, k * 0.059, floor + up, -0.139, k || up > 0.1 ? mats.blue : mats.timber));
+  for (let k = -2; k <= 2; k++) for (const up of [0.07, 0.175]) fine(block(node, 0.022, 0.06, 0.008, k * 0.059, floor + up, -0.139,
+    k || up > 0.1 ? mats.blue : mats.timber));
   for (let k = 0; k < 8; k++) fine(block(node, 0.024, 0.022, 0.016, -0.077 + (k % 4) * 0.051, floor + 0.484, k < 4 ? -0.222 : -0.358, mats.modelStone));
   drum(node, 0.004, 0.004, 0.24, 0, floor + 0.48, -0.29, mats.gold, 6);
   fine(block(node, 0.12, 0.062, 0.005, 0.064, floor + 0.65, -0.29, mats.madder));

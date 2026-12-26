@@ -2,12 +2,12 @@
 // hung on a joint or blended between two, and the lot is one skinned mesh a material (cloth, metal), its colours the
 // vertices'. Built a mesh a piece, the ward's fourteen folk would be some 300 draws; so they're two each, and the guards,
 // alike, share a geometry and are drawn together.
+import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
 import {
-  Bone, Color, DoubleSide, floats, Geometry, LitMaterial, mergeGeometries, Node, Skeleton, SkinnedMesh, Vec3,
+  Bone, Color, DoubleSide, floats, Geometry, LitMaterial, mergeGeometries, mergeVertices, Node, Skeleton, SkinnedMesh, Vec3,
   type Mesh,
 } from '../../engine/api/index.ts';
 import { surface } from './surfaces';
-import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
 
 /** what a piece is made of */
 export type Stuff = 'cloth' | 'metal' | 'skin';
@@ -58,7 +58,8 @@ export class Dress {
 
   /** `geometry` (in `joint`'s frame) hung on `joint` alone, or by `weights`. */
   add(geometry: Geometry, hex: number, joint: Node, stuff: Stuff = 'cloth', weights?: Weights): this {
-    const piece = geometry.index ? geometry.toNonIndexed() : geometry;
+    // (its points shared by its faces: taken apart, a body's were three times as many, and none could be thinned from afar)
+    const piece = geometry.index ? geometry.clone() : mergeVertices(geometry);
     // (how lit each point is by how deep it lies in a fold: tailoring.ts)
     const folded = piece.attributes[FOLD_SHADE];
     for (const name of Object.keys(piece.attributes)) {

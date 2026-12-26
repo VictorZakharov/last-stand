@@ -35,7 +35,7 @@ import { bannerGeo, CRYPT_ENV } from './cryptKit';
 import { boxWithUV, staticShadow, type Updater } from './propKit';
 import type { SunBox } from './arenaRig';
 import type { BiomeLook } from './props';
-import { mergeStill } from './stillMerge';
+import { mergeStillSteps } from './stillMerge';
 import { Wall } from './wall';
 import { buildDoor, type Door } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
@@ -166,6 +166,11 @@ export function keepApart(object: Node, within = false): void {
  * standing still), but for what's kept apart (`keepApart`) and not merged within.
  */
 export function mergeRoom(group: Node): void {
+  for (const _ of mergeRoomSteps(group)) { /* run synchronously */ }
+}
+
+/** `mergeRoom`, a material at a time. */
+export function* mergeRoomSteps(group: Node): Generator<void, void, undefined> {
   group.updateMatrixWorld(true);
   const freeze = (object: Node, inWhole: boolean): void => {
     const whole = inWhole || !!object.userData.mergeWithin;
@@ -174,7 +179,7 @@ export function mergeRoom(group: Node): void {
     for (const child of object.children) freeze(child, whole);
   };
   freeze(group, false);
-  mergeStill(group);
+  yield* mergeStillSteps(group);
 }
 
 /** A room's light: warm, from the fires, the windows' night faint. */

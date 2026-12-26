@@ -84,6 +84,11 @@ export default {
       kind: 'switch',
       help: 'with --capture, the tape written with the page\'s own records alone, as it was: its replay must fall short',
     },
+    'detail-worker': {
+      kind: 'switch',
+      help: 'with --room, the pieces\' fewer triangles made by the game\'s worker before the frames timed, as a '
+        + 'player\'s page makes them, and timed (else made on the page at once, untimed)',
+    },
     wear: SETUP_OPTIONS.wear,
     rarity: SETUP_OPTIONS.rarity,
     tune: SETUP_OPTIONS.tune,
@@ -114,6 +119,7 @@ export default {
       turned: options.turned,
       skylight: Boolean(options.skylight),
       census: Boolean(options.census),
+      detailWorker: Boolean(options['detail-worker']),
       parts: Boolean(options.parts),
       blended: Boolean(options.blended),
       nobody: Boolean(options.nobody),

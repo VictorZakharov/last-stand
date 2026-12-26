@@ -4,10 +4,11 @@
 import {
   DirectionalLight, Fog, HemisphereLight, Vec3, type Color, type OrthoCamera, type World,
 } from '../engine/api/index.ts';
+import { perfClock } from '../core/perfClock';
 import { setAdaptScale } from '../core/renderer';
 import { trimShadowCasters } from './culling';
 import { bakeStaticShadows, type BiomeLook } from './props';
-import { mergeRoom, type Room } from './rooms';
+import { mergeRoomSteps, type Room } from './rooms';
 
 /** The moon's shadow: its map's size, the box it draws round the middle (m) and its biases. */
 const MOON = { mapSize: 4096, reach: 34, near: 1, far: 90, bias: -0.0004, normalBias: 0.03 };
@@ -74,6 +75,19 @@ export function shadowCameraFor(moon: DirectionalLight, look: BiomeLook, sun?: S
   return camera;
 }
 
+/** how long a room's parts are merged for in one step (ms): the castle's keep, merged whole, was 0.9 s of its bar */
+const MERGE_TURN_MS = 25;
+
+/** `steps` run on, a yield each time `MERGE_TURN_MS` has gone. */
+function* inTurns(steps: Iterable<void>): Generator<undefined, void> {
+  let from = perfClock.now();
+  for (const _ of steps) {
+    if (perfClock.now() - from < MERGE_TURN_MS) continue;
+    yield;
+    from = perfClock.now();
+  }
+}
+
 /** House `room`'s scene readied to show once built, a step a yield: its still shadows baked, its casters trimmed for
  *  the moon, its still parts merged (each done already where it was built in a worker: `settleStill` in
  *  roomPrepare.ts); then hidden and its matrices frozen, as nothing in it moves. */
@@ -84,7 +98,7 @@ export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefi
   yield;
   trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
   yield;
-  if (!done) mergeRoom(room.group);
+  if (!done) yield* inTurns(mergeRoomSteps(room.group));
   yield;
   room.group.visible = false;
   room.group.matrixAutoUpdate = false;

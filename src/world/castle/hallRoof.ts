@@ -1,7 +1,7 @@
 // The keep's ceilings: over the great hall six oak trusses, each on a corbel at either wall, its braces pierced and its
 // tie carved, with purlins between them under the boards; over the rooms their joists on the walls' plates (panelling.ts).
-import { Node, Path } from '../../engine/api/index.ts';
 import { HALL, INSIDE } from '../../data/castleKeep';
+import { Node, Path } from '../../engine/api/index.ts';
 import { newOutline, quatrefoil, sawnOut } from './eased';
 import { board, boss, fine, framed, frieze, turned } from './joinery';
 import { add, block } from './kit';
@@ -44,7 +44,7 @@ function truss(node: Node, mats: CastleMats, z: number): void {
     board(frame, POST.deep, POST.low - TIE.high - 0.02, POST.wide, side * (HALL.half - POST.deep / 2), -POST.low, 0, mats.timber);
     const braced = framed(frame, side * (HALL.half - POST.deep), -TIE.high - 0.02, 0, side > 0 ? Math.PI : 0);
     brace(braced, mats);
-    corbel(framed(frame, side * HALL.half, -POST.low, 0, side < 0 ? Math.PI / 2 : -Math.PI / 2), mats, 0, 0, 0.19, 0.42);
+    corbel(framed(frame, side * HALL.half, -POST.low, 0, side < 0 ? Math.PI / 2 : -Math.PI / 2), mats, 0, 0, 0.23, 0.46);
   }
   // (a gilt pendant under its middle, and a star where each brace meets it)
   const drop = turned(frame, 'finial', 0.09, 0.26, 0, -TIE.high - 0.02, 0, mats.gold, 10);
@@ -77,7 +77,7 @@ export function ceilings(group: Node, mats: CastleMats): Node {
   for (const side of [-1, 1]) {
     const x = side * (HALL.half + wide / 2);
     block(ceiling, wide, 0.12, halfZ * 2 + 1, x + side * 0.5, HALL.high, 0, mats.ceiling).castShadow = false;
-    for (const z of JOISTS) board(ceiling, wide - 0.04, 0.22, 0.18, x, HALL.high - 0.22, z, mats.timber);
+    for (const z of JOISTS) board(ceiling, wide - 0.04, 0.22, 0.18, x, HALL.high - 0.22, z, mats.beams);
   }
   return ceiling;
 }

@@ -1,11 +1,12 @@
 // A made bed's own: its ticking, its pillows, and a quilt laid over and hanging a little down both sides, its linen
 // turned back at the head (furniture.ts' cots, the Marshal's bed).
-import { Node, Vec3 } from '../../engine/api/index.ts';
 import { valueNoise3 } from '../../core/patterns';
-import { Laid, plump } from './eased';
+import { Node, Vec3 } from '../../engine/api/index.ts';
+import { Laid, plump, type Patch } from './eased';
 import { fine, type Paint } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
+import { wovenPatch, type Woven } from './woollens';
 
 /** how often the wool and the linen repeat (a metre) */
 const WOVEN = 1.4;
@@ -25,7 +26,7 @@ export function pillow(node: Node, mats: CastleMats, wide: number, high: number,
   for (let k = 0; k < uv.count; k++) {
     const [px, pz] = [position.getX(k) / wide, position.getZ(k) / deep];
     // (its corners drawn out to points, its sides in between them)
-    const out = 1 + 0.1 * (px * px * pz * pz * 16) - 0.05 * (1 - Math.min(1, 4 * (px * px * pz * pz) * 4));
+    const out = 1 + 0.05 * (px * px * pz * pz * 16) - 0.05 * (1 - Math.min(1, 4 * (px * px * pz * pz) * 4));
     position.setX(k, position.getX(k) * out);
     position.setZ(k, position.getZ(k) * out);
     uv.setXY(k, px * wide * WOVEN * 1.2, pz * deep * WOVEN * 1.2);
@@ -35,8 +36,8 @@ export function pillow(node: Node, mats: CastleMats, wide: number, high: number,
 }
 
 /** A sheet of cloth over a bed: `wide` across its top at `y`, `long` about `z`, hanging `drop` at both sides, quilted where
- *  `stitched`. */
-function laidOver(wide: number, y: number, long: number, z: number, drop: number, stitched: boolean): Laid {
+ *  `stitched`; its picture, where it has one, whole over it with its foot at the bed's. */
+function laidOver(wide: number, y: number, long: number, z: number, drop: number, stitched: boolean, picture?: Patch): Laid {
   const laid = new Laid();
   const round = Math.min(0.05, drop * 0.45);
   const half = wide / 2;
@@ -46,6 +47,7 @@ function laidOver(wide: number, y: number, long: number, z: number, drop: number
   for (let k = 1; k < flats; k++) across.push([-half + round + ((wide - round * 2) * k) / flats, 0, 0]);
   for (const [x, up, lean] of across.slice(0, 4).reverse()) across.push([-x, up, -lean]);
   const rows = Math.max(6, Math.round(long / 0.085));
+  const whole = across.slice(1).reduce((sum, [x, up], k) => sum + Math.hypot(x - across[k][0], up - across[k][1]), 0);
   let before: number[] = [];
   for (let row = 0; row <= rows; row++) {
     const at = z - long / 2 + (long * row) / rows;
@@ -56,7 +58,9 @@ function laidOver(wide: number, y: number, long: number, z: number, drop: number
       const fold = valueNoise3(x * 5 + 3, at * 5, up * 4, 7) * 0.026;
       const quilted = stitched ? 0.012 * ((k + row) % 2 ? 1 : 0) : 0;
       const way = new Vec3(lean, 1 - Math.abs(lean), 0).normalize();
-      return laid.corner(new Vec3(x, y + up, at).add(way.clone().multiplyScalar(fold + quilted)), way, run * WOVEN, at * WOVEN);
+      const [u, v] = picture ? [picture.u0 + ((picture.u1 - picture.u0) * run) / whole, picture.v1 + ((picture.v0 - picture.v1) * row) / rows] : [run * WOVEN,
+        at * WOVEN];
+      return laid.corner(new Vec3(x, y + up, at).add(way.clone().multiplyScalar(fold + quilted)), way, u, v);
     });
     if (before.length) {
       for (let k = 1; k < line.length; k++) laid.quad(before[k - 1], before[k], line[k], line[k - 1], new Vec3(across[k][2], 1 - Math.abs(across[k][2]), 0));
@@ -67,11 +71,12 @@ function laidOver(wide: number, y: number, long: number, z: number, drop: number
 }
 
 /** The bed's cover from its foot to where its linen is turned back over it. */
-export function coverlet(node: Node, mats: CastleMats, cover: Paint, wide: number, y: number, long: number, z: number, drop: number): void {
-  const quilt = laidOver(wide, y, long, z, drop, true).geometry();
+export function coverlet(node: Node, mats: CastleMats, cover: Paint | Woven, wide: number, y: number, long: number, z: number, drop: number): void {
+  const woven = typeof cover === 'string' ? wovenPatch(cover) : undefined;
+  const quilt = laidOver(wide, y, long, z, drop, !woven, woven).geometry();
   quilt.computeVertexNormals();
-  add(node, quilt, cover);
-  const turned = laidOver(wide + 0.05, y + 0.024, 0.24, z - long / 2 + 0.05, drop, false).geometry();
+  add(node, quilt, typeof cover === 'string' ? mats.woollen : cover);
+  const turned = laidOver(wide + 0.05, y + 0.024, 0.24, z - long / 2 + 0.05, drop, false, wovenPatch('linen', 0.7, 0.99)).geometry();
   turned.computeVertexNormals();
-  fine(add(node, turned, mats.canvas));
+  fine(add(node, turned, mats.woollen));
 }

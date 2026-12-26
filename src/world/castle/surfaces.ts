@@ -1,16 +1,18 @@
 // Painted surfaces shared by both rooms. Keep one copy per design, independent of the number of props.
+import { readCtx2d } from '../../core/textures';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 
-export type Surface = 'bay' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'grey' | 'oak' | 'page' | 'pass' | 'rug' | 'stars' | 'straw' | 'valley' | 'weave' | 'wine';
+export type Surface = 'bay' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'weave' | 'wine';
 const painted = new Map<Surface, CanvasTexture>();
 
 export function surface(kind: Surface): CanvasTexture {
   const kept = painted.get(kind);
   if (kept) return kept;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' ? 256 : 512;
-  const ctx = canvas.getContext('2d')!;
+  canvas.width = canvas.height = kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' || kind === 'pool' ? 256 : 512;
+  // (read back for its grain: from a canvas of the GPU's, each waited for all it had been handed as the place opened)
+  const ctx = readCtx2d(canvas);
   const random = mulberry(385);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
     ctx.fillStyle = colour;
@@ -144,11 +146,11 @@ export function surface(kind: Surface): CanvasTexture {
     // turns round the shoulder and the flecks are smaller on the two warm coats.
     fill(kind === 'grey' ? '#d1cecd' : '#e3dbd3', 0, 0, 512, 512);
     for (let k = 0; k < 126; k++) {
-      const a = 512 * random(), b = 512 * random(), size = 5 + random() * (kind === 'grey' ? 27 : 13);
+      const a = 512 * random(), b = 512 * random(), size = 6 + random() ** 1.6 * (kind === 'grey' ? 34 : 15);
       for (const x of [a, a < 256 ? a + 512 : a - 512]) for (const y of [b, b < 256 ? b + 512 : b - 512]) {
         const daub = ctx.createRadialGradient(x, y, 1, x, y, size);
-        daub.addColorStop(0, kind === 'grey' ? '#fffcefda' : '#fffbde52');
-        daub.addColorStop(0.68, kind === 'grey' ? '#655f6938' : '#5929101a');
+        daub.addColorStop(0, kind === 'grey' ? '#fffcef9a' : '#fffbde52');
+        daub.addColorStop(0.68, kind === 'grey' ? '#655f691e' : '#59291014');
         daub.addColorStop(1, '#7a777000');
         ctx.fillStyle = daub;
         ctx.fillRect(x - size, y - size, 2 * size, 2 * size);
@@ -165,6 +167,78 @@ export function surface(kind: Surface): CanvasTexture {
         ctx.moveTo(x, y);
         ctx.lineTo(x + len * Math.cos(a), y + len * Math.sin(a));
       }
+      ctx.stroke();
+    }
+  } else if (kind === 'gravel') {
+    // Fine stone rolled into the earth: every pebble its own colour, a shade under it and the light on its shoulder.
+    fill('#b9a582', 0, 0, 512, 512);
+    const stones = ['#d9ccb0', '#c4b08c', '#b39d7a', '#a5a093', '#cfc6b4', '#93806a', '#b98f6c', '#e4dac4'];
+    const pebble = (x: number, y: number, r: number, slim: number, turn: number, colour: string) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * slim, turn, 0, TAU);
+      ctx.fill();
+    };
+    for (let k = 0; k < 7200; k++) {
+      const [a, b, r] = [random() * 512, random() * 512, 1.3 + random() ** 3 * 5.2];
+      const [slim, turn, colour] = [0.6 + random() * 0.35, random() * TAU, stones[Math.floor(random() * stones.length)]];
+      for (const x of a < 9 ? [a, a + 512] : a > 503 ? [a, a - 512] : [a]) for (const y of b < 9 ? [b, b + 512] : b > 503 ? [b, b - 512] : [b]) {
+        pebble(x + r * 0.28, y + r * 0.38, r * 1.12, slim, turn, 'rgba(74, 58, 38, 0.55)');
+        pebble(x, y, r, slim, turn, colour);
+        pebble(x - r * 0.25, y - r * 0.3, r * 0.45, slim, turn, 'rgba(255, 250, 235, 0.35)');
+      }
+    }
+  } else if (kind === 'sand') {
+    // Sand raked this morning and fought over since: its rake's lines in broken sweeps, a boot's print here and there.
+    fill('#c9b489', 0, 0, 512, 512);
+    for (let k = 0; k < 15000; k++) fill(['rgba(255, 244, 214, 0.35)', 'rgba(96, 74, 44, 0.24)', 'rgba(150, 122, 82, 0.3)'][k % 3], random() * 512,
+      random() * 512, 1.2, 1.2);
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 11; k++) {
+      const [x, y, turn, r, arc] = [random() * 512, random() * 512, random() * TAU, 120 + random() * 160, 0.35 + random() * 0.5];
+      for (let tooth = 0; tooth < 8; tooth++) for (const [off, colour] of [[0, 'rgba(88, 66, 38, 0.32)'], [2.2, 'rgba(255, 243, 212, 0.34)']] as const) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = 2;
+        for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+          ctx.beginPath();
+          ctx.arc(x + dx, y + dy, r + tooth * 7.5 + off, turn + random() * 0.05, turn + arc - random() * 0.08);
+          ctx.stroke();
+        }
+      }
+    }
+    for (let k = 0; k < 17; k++) {
+      ctx.save();
+      ctx.translate(40 + random() * 432, 40 + random() * 432);
+      ctx.rotate(random() * TAU);
+      for (const [grow, colour] of [[1.22, 'rgba(255, 242, 208, 0.4)'], [1, 'rgba(92, 69, 40, 0.42)']] as const) {
+        ctx.fillStyle = colour;
+        for (const [y, w, h] of [[-9, 6.6, 12], [13, 5.4, 6.6]]) {
+          ctx.beginPath();
+          ctx.ellipse(0, y, w * grow, h * grow, 0, 0, TAU);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  } else if (kind === 'pool') {
+    // Still water looked down into: the sky lying across it in soft drifts, a few wrinkles where the air touches it. (Rings
+    // going out from a drip read as a target, and a rim painted round it as a plate in the trough.)
+    fill('#24393d', 0, 0, 256, 256);
+    for (let k = 0; k < 13; k++) {
+      const [x, y, r] = [(k * 97) % 256, (k * 149) % 256, 46 + random() * 44];
+      const drift = ctx.createRadialGradient(x, y, 0, x, y, r);
+      drift.addColorStop(0, k % 3 ? 'rgba(94, 128, 140, 0.26)' : 'rgba(124, 152, 160, 0.22)');
+      drift.addColorStop(1, 'rgba(112, 146, 158, 0)');
+      ctx.fillStyle = drift;
+      ctx.fillRect(0, 0, 256, 256);
+    }
+    ctx.lineWidth = 1.6;
+    for (let k = 0; k < 26; k++) {
+      const [x, y, long] = [random() * 216, 10 + random() * 236, 14 + random() * 40];
+      ctx.strokeStyle = k % 3 ? 'rgba(18, 38, 44, 0.2)' : 'rgba(170, 194, 202, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + long * 0.3, y - 3, x + long * 0.7, y + 3, x + long, y - 1);
       ctx.stroke();
     }
   } else if (kind === 'cabbage') {
@@ -243,43 +317,25 @@ export function surface(kind: Surface): CanvasTexture {
       ctx.lineWidth = 2;
       ctx.strokeRect(edge, edge, 512 - 2 * edge, 512 - 2 * edge);
     }
-    if (kind === 'page') {
-      fill('#932e21', 52, 53, 64, 73);
-      star(84, 89, 28, '#e5b95d');
-      for (let y = 56; y < 465; y += 17) {
-        for (let x = y < 133 ? 134 : 53; x < 439;) {
-          const width = 12 + random() * 48;
-          fill(y % 102 === 56 ? '#8e3b24' : '#534433', x, y, width, 3.8);
-          for (let n = 1; n < width; n += 5) fill('#604730', x + n, y - random() * 6, 2, 7);
-          x += width + 9 + random() * 5;
-        }
-      }
-    } else if (kind === 'stars') {
-      fill('#203451', 33, 33, 446, 446);
-      for (const r of [48, 85, 135, 188, 199, 206]) ring(256, 256, r, '#ae9159', 2);
-      for (let i = 0; i < 200; i++) star(47 + random() * 418, 47 + random() * 418, 2 + random() ** 5 * 8, '#edcf8b', 4);
-      star(256, 256, 40, '#d89c42', 12);
-    } else {
-      for (let i = 0; i < 75; i++) {
-        const x = 48 + random() * 405, y = 68 + random() * 375;
-        ctx.beginPath();
-        ctx.moveTo(x - 11, y);
-        ctx.lineTo(x, y - 19);
-        ctx.lineTo(x + 11, y);
-        ctx.strokeStyle = '#796a49';
-        ctx.stroke();
-      }
-      ctx.strokeStyle = '#506d71';
-      ctx.lineWidth = 8;
+    for (let i = 0; i < 75; i++) {
+      const x = 48 + random() * 405, y = 68 + random() * 375;
       ctx.beginPath();
-      ctx.moveTo(40, 326);
-      ctx.bezierCurveTo(241, 428, 137, 88, 470, 131);
+      ctx.moveTo(x - 11, y);
+      ctx.lineTo(x, y - 19);
+      ctx.lineTo(x + 11, y);
+      ctx.strokeStyle = '#796a49';
       ctx.stroke();
-      for (let i = 0; i < 46; i++) fill('#922e1c', 100 + i * 7, 67 + 8 * i + 30 * Math.sin(i * 0.25), 5, 5);
-      star(413, 402, 54, '#643f29');
-      star(413, 402, 38, '#e4ba68', 4);
-      ring(413, 402, 35, '#714633', 2);
     }
+    ctx.strokeStyle = '#506d71';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(40, 326);
+    ctx.bezierCurveTo(241, 428, 137, 88, 470, 131);
+    ctx.stroke();
+    for (let i = 0; i < 46; i++) fill('#922e1c', 100 + i * 7, 67 + 8 * i + 30 * Math.sin(i * 0.25), 5, 5);
+    star(413, 402, 54, '#643f29');
+    star(413, 402, 38, '#e4ba68', 4);
+    ring(413, 402, 35, '#714633', 2);
   }
   const size = canvas.width;
   const image = ctx.getImageData(0, 0, size, size);

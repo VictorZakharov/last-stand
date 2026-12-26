@@ -3,29 +3,31 @@
 // (arch.ts) and its folk and beasts (life.ts), under the village's own sky at the village's own hour. Lit as a place
 // is (ten point lights, two casting: arena.ts' `checkLights`) and by the place's shared sun, whose shadow box takes in
 // the whole ward. Built on the page, not in a worker.
-import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { WARD, WAY_BACK } from '../../data/castle';
 import { GARDEN, POSTERN } from '../../data/castleGarden';
+import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
-import type { BiomeLook } from '../props';
-import type { Updater } from '../propKit';
 import { hullOf } from '../hull';
+import type { Updater } from '../propKit';
+import type { BiomeLook } from '../props';
+import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
 import { sunHeight } from '../skyClock';
-import { buildHourSky } from '../villageSky';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
+import { buildHourSky } from '../villageSky';
 import { Wall } from '../wall';
 import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
-import { greenMats } from './greenery';
-import { dressWard } from './provisions';
 import { buildGarden } from './garden';
+import { greenMats } from './greenery';
 import { onlyLargeCast } from './kit';
 import { castleLife } from './life';
 import { castleMats } from './mats';
+import { dressWard } from './provisions';
 import { buildWard, climbing, SIDES, type Side } from './ward';
+import { cullAcross } from './wardSight';
 import { buildYard, LAMP } from './yard';
 
 /** the way back's light: its glass's blue */
@@ -51,11 +53,12 @@ const OUT = WARD.half + WARD.thick / 2, LIT_THERE = 4;
 export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
   yield stoneAhead();
   const mats = castleMats();
+  yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const ward = buildWard(group, mats);
   yield;
-  const lamps = buildYard({ group, mats, obstacles, updaters }, ward);
+  const lamps = yield* buildYard({ group, mats, obstacles, updaters }, ward);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
   arch.position.set(WAY_BACK.x, 0, WAY_BACK.z);
@@ -67,16 +70,23 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   group.add(archLight);
   yield;
   const green = greenMats();
-  dressWard({ group, mats, obstacles, updaters }, green);
+  yield* dressWard({ group, mats, obstacles, updaters }, green);
   climbing(ward, green);
   yield;
   const seats: Room['seats'] = [];
-  const garden = yield* buildGarden({ group, mats, obstacles, updaters, seats }, ward, green);
+  // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
+  const grounds = new Node();
+  grounds.name = 'castle garden';
+  group.add(grounds);
+  const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green);
   yield;
   onlyLargeCast(group);
   // (merged in cells, so what's behind him isn't drawn)
-  group.userData.mergeCell = CELL.size;
-  group.userData.mergeCellLeast = CELL.least;
+  for (const place of [group, grounds]) {
+    place.userData.mergeCell = CELL.size;
+    place.userData.mergeCellLeast = CELL.least;
+  }
+  grounds.userData.mergeApart = true;
   // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const node of [...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node)]) {
     node.userData.mergeApart = true;
@@ -93,6 +103,9 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   keepApart(sky.mesh);
   updaters.push(sky.update);
   const life = castleLife({ group, mats, obstacles });
+  const ladder = new RoomLadder(group);
+  const walls = new Set<Node>([...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node), sky.mesh]);
+  const across = cullAcross(group, walls, () => SIDES.every((side) => shown[side]));
   yield;
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
@@ -169,6 +182,7 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
       life.update(dt, t);
       lightGarden();
       garden.butterflies.update(dt, t, G.player?.pos ?? NOWHERE);
+      ladder.step();
     },
     cutAway(eye) {
       const outside = eyeOutside(eye);
@@ -178,6 +192,10 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
     ghostNow: () => [],
     showSide() {},
     showAll() { for (const side of SIDES) showSide(side, true); },
-    seatFolk: life.seatFolk,
+    *seatFolk() {
+      yield* life.seatFolk();
+      yield* ladder.find();
+      across.changed();
+    },
   };
 }

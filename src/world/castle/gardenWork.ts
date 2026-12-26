@@ -1,8 +1,8 @@
 // The gardener's things by the north bed (garden.ts): his barrow with its load of leaf mould, the tools laid in it, his
 // copper can and a stack of pots.
+import { byFountain } from '../../data/castleGarden';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { byFountain } from '../../data/castleGarden';
 import { mulberry, TAU } from '../../util';
 import { standing } from '../solids';
 import type { Planting } from './greenery';
@@ -67,7 +67,8 @@ function tool(node: Node, mats: CastleMats, from: Vec3, to: Vec3, fork: boolean)
 
 /** A clay pot `size` round at its lip, on y. */
 function pot(node: Node, mats: CastleMats, x: number, y: number, z: number, size: number): void {
-  vessel(node, [[0, 0], [0.64, 0], [0.86, 1.4], [1, 1.42], [1, 1.78], [0.88, 1.78], [0.84, 1.5], [0, 1.5]].map(([r, up]) => [r * size, up * size] as [number, number]), x, y, z, mats.clay, 14);
+  vessel(node, [[0, 0], [0.64, 0], [0.86, 1.4], [1, 1.42], [1, 1.78], [0.88, 1.78], [0.84, 1.5], [0, 1.5]].map(([r, up]) => [r * size, up * size] as [number,
+    number]), x, y, z, mats.clay, 14);
 }
 
 /** The gardener's barrow by the bed, his can, a pail of cuttings and his pots. */
@@ -96,5 +97,6 @@ export function gardenersThings(yard: Yard, planting: Planting): void {
   standing(pots, group, obstacles);
   const planted = V(-0.12, 0.27, -0.06).applyAxisAngle(V(0, 1, 0), 0.3);
   planting.tuft(bx + 0.4 + planted.x, planted.y, bz + 1.35 + planted.z, 0.32, 0x5f8f38);
-  for (let k = 0; k < 4; k++) planting.flower(bx + 0.4 + planted.x + Math.sin(k * 1.7) * 0.07, 0.36 + k * 0.012, bz + 1.35 + planted.z + Math.cos(k * 1.7) * 0.07, 0.1, 0xe0a326, 0.4, k * 1.7);
+  for (let k = 0; k < 4; k++) planting.flower(bx + 0.4 + planted.x + Math.sin(k * 1.7) * 0.07, 0.36 + k * 0.012,
+    bz + 1.35 + planted.z + Math.cos(k * 1.7) * 0.07, 0.1, 0xe0a326, 0.4, k * 1.7);
 }

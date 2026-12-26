@@ -1,7 +1,7 @@
-// The folk's hands on fewer triangles: a hand is sculpted for a hero's, seen close through his own eyes, 12,500
+// The folk's hands (and necks) on fewer triangles: a hand is sculpted for a hero's, seen close through his own eyes, 12,500
 // triangles of it, and twenty folk's were half of all the castle drew. Each hand's shape is thinned once, its vertices
 // kept as they are, and shared by every hand of that side.
-import { Attribute, Geometry, Mesh, type Node } from '../../engine/api/index.ts';
+import { Attribute, Geometry, Mesh, mergeVertices, type Node } from '../../engine/api/index.ts';
 import { simplifiedIndex, type Simplifier } from '../../entities/models/simplifyIndex';
 
 /** the share of a hand's triangles kept, and how far off its surface they may lie (m) */
@@ -21,9 +21,11 @@ export async function readyLighter(): Promise<void> {
 const thinned = new WeakMap<Geometry, Geometry>();
 
 /** `geometry` on fewer triangles, or itself where few enough would be saved. */
-function thin(geometry: Geometry): Geometry {
-  const made = thinned.get(geometry);
+function thin(asMade: Geometry): Geometry {
+  const made = thinned.get(asMade);
   if (made) return made;
+  // (a neck comes with every face's corners its own, and no simplifier can tell what joins what)
+  const geometry = asMade.index ? asMade : mergeVertices(asMade);
   const { index, attributes } = geometry;
   let light = geometry;
   if (simplifier && index && index.count / 3 >= WORTH) {
@@ -35,7 +37,7 @@ function thin(geometry: Geometry): Geometry {
       light.userData.shared = true;
     }
   }
-  thinned.set(geometry, light);
+  thinned.set(asMade, light);
   return light;
 }
 

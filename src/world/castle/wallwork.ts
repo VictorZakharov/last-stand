@@ -65,12 +65,48 @@ export function surround(parent: Node, half: number, spring: number, z: number, 
   }
   const stones = 11;
   for (let k = 0; k < stones; k++) {
-    const angle = (Math.PI * (k + 0.5)) / stones;
-    const out = half - lip + thick / 2 + (k === (stones - 1) / 2 ? 0.07 : 0);
-    const stone = put(parent, boxWithUV(thick, (Math.PI * (half + thick / 2)) / stones - 0.02, deep + 0.01 + (k % 2) * 0.02, TEXEL), mats.trim,
-      Math.cos(angle) * out, spring + Math.sin(angle) * out, z);
-    stone.rotation.z = angle;
+    const crown = k === (stones - 1) / 2;
+    const [from, to] = [half - lip, half - lip + thick + (crown ? 0.12 : (k % 2) * 0.03)];
+    put(parent, voussoir(from, to, (Math.PI * k) / stones, (Math.PI * (k + 1)) / stones, deep + 0.01 + (crown ? 0.05 : (k % 2) * 0.02)), mats.trim, 0, spring, z);
   }
+}
+
+/** the joint between two of an arch's stones, and how far their edges are eased (m) */
+const JOINT = 0.007, EASED = 0.016;
+
+/** A stone of an arch about the origin, from `near` to `far` out and between two angles, wider at its back as it has to be. */
+function voussoir(near: number, far: number, from: number, to: number, deep: number): Geometry {
+  const middle = (from + to) / 2, at = (r: number, angle: number): Vec2 => {
+    const inset = (JOINT + EASED) / r;
+    const turn = angle < middle ? angle + inset : angle - inset;
+    return new Vec2(Math.cos(turn) * r, Math.sin(turn) * r);
+  };
+  const [low, high] = [near + EASED, far - EASED];
+  const outline = new shapes.Outline([at(low, from), at(high, from), new Vec2(Math.cos(middle) * high, Math.sin(middle) * high), at(high, to), at(low, to),
+    new Vec2(Math.cos(middle) * low, Math.sin(middle) * low)]);
+  const stone = shapes.extrude(outline, { depth: deep - EASED * 2, bevelEnabled: true, bevelThickness: EASED, bevelSize: EASED, bevelSegments: 1, curveSegments: 1 })
+    .translate(0, 0, -deep / 2 + EASED);
+  // (its picture laid along it from its own middle, so no two show the same of it in line)
+  const { uv, position } = stone.attributes;
+  const [c, s] = [Math.cos(middle), Math.sin(middle)];
+  for (let i = 0; i < uv.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    uv.setXY(i, (x * c + y * s + z) * TEXEL, (y * c - x * s + z * 0.35 + middle * 1.7) * TEXEL);
+  }
+  return stone;
+}
+
+/** A round-topped passage's sides and vault (`half` wide about `x`, springing at `spring`), their courses laid along it: a
+ *  wall's extruded picture was drawn out into leaning strips where they turn overhead. */
+export function vaulted(geometry: Geometry, x: number, half: number, spring: number): Geometry {
+  const { position, normal, uv } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    const [across, y] = [position.getX(i) - x, position.getY(i)];
+    if (Math.abs(normal.getZ(i)) > 0.5 || Math.abs(across) > half + 0.01 || y > spring + half + 0.01) continue;
+    const up = y <= spring ? y : spring + Math.atan2(y - spring, Math.abs(across)) * half;
+    uv.setXY(i, position.getZ(i) * TEXEL, up * TEXEL);
+  }
+  return geometry;
 }
 
 /** The dark of a round-topped opening, a sheet just before the wall's face. */
@@ -133,14 +169,14 @@ export function roundCorbels(parent: Node, mats: CastleMats, r: number, y: numbe
   }
 }
 
-/** A roll of stone round a tower at y, `out` of its face at `r`. */
-export function band(parent: Node, mats: CastleMats, r: number, y: number, out = 0.09, high = 0.2): void {
+/** A roll of stone round a tower at y, `out` of its face at `r`, or round the `arc` of it. */
+export function band(parent: Node, mats: CastleMats, r: number, y: number, out = 0.09, high = 0.2, arc: readonly [from: number, long: number] = [0, TAU]): void {
   const [low, top] = [-high / 2, high / 2];
   const profile = [[0, low], [out * 0.45, low + high * 0.12], [out * 0.5, low + high * 0.3], [out * 0.95, low + high * 0.45],
     [out, low + high * 0.65], [out * 0.8, low + high * 0.82], [0, top]];
-  const geometry = shapes.lathe(profile.map(([off, up]) => new Vec2(r + off, up)), 28);
+  const geometry = shapes.lathe(profile.map(([off, up]) => new Vec2(r + off, up)), Math.ceil((28 * arc[1]) / TAU), arc[0], arc[1]);
   const { uv } = geometry.attributes;
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * TAU * r * TEXEL, uv.getY(k) * high);
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * arc[1] * r * TEXEL, uv.getY(k) * high);
   put(parent, geometry, mats.trim, 0, y, 0).castShadow = false;
 }
 

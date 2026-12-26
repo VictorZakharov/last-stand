@@ -1,7 +1,7 @@
 // The great stair's measures and its sweeping flights' line (data/castleKeep.ts `STAIR`, `SWEEP`): a point along one, how high
 // its steps' edges are there, and a surface or a moulding carried along it. In the keep's frame, for the east side.
-import { Attribute, Geometry, Node, Vec3, type Material } from '../../engine/api/index.ts';
 import { STAIR, SWEEP, UPPER } from '../../data/castleKeep';
+import { Attribute, Geometry, Node, Vec3, type Material } from '../../engine/api/index.ts';
 import { STRING } from './balustrade';
 import { add } from './kit';
 
