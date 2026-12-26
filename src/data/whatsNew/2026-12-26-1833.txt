@@ -1,0 +1,1 @@
+High grass stays uniform as you move and no longer thins on zoom.
