@@ -130,6 +130,7 @@ import { petBusy, petKeys } from './game/petVisits';
 import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
 import { updateBirds } from './game/villageBirds';
 import { folkInTime } from './game/villageFolk';
+import { updateFarm } from './game/farmRounds';
 import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
@@ -1778,6 +1779,7 @@ function update(dt: number, draw = true): void {
   updateVillage(dt);
   updateWatchtowers(dt);
   updateBirds(dt);
+  updateFarm(dt);
   updateAnimals(dt, villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf());
   updateRooms();
   updateRoomsAhead();

@@ -53,6 +53,7 @@ export function readArguments(words) {
   for (let k = 0; k < words.length; k++) {
     const word = words[k];
     if (word in SWITCHES) asked[SWITCHES[word]] = true;
+    else if (word === '--farm') asked.farm = Object.assign(folk, { task: words[++k] });
     else if (word === '--keeper') asked.keeper = Object.assign(folk, { task: words[++k] });
     else if (word === '--scholar') asked.scholar = Object.assign(folk, { task: words[++k] });
     else if (word in TAKES) {
@@ -64,7 +65,7 @@ export function readArguments(words) {
     } else if (word.startsWith('--')) throw new Error(`pose: no option ${word} (README.md lists them)`);
     else asked.files.push(resolve(word));
   }
-  const whole = asked.keeper || asked.scholar || asked.keep || asked.stop || asked.bake || asked.check;
+  const whole = asked.farm || asked.keeper || asked.scholar || asked.keep || asked.stop || asked.bake || asked.check;
   if (!asked.files.length && !whole) {
     throw new Error('pose: a motion\'s file (tools/pose/motions/fire-one.json)');
   }

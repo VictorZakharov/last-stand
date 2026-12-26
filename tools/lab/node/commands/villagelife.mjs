@@ -18,7 +18,7 @@ export default {
       kind: 'list',
       usage: 'a,b',
       help: 'only these parts (climb, ladder, hold, far, cat, dog, goat, hen, rooster, scuffle, animals, garden, ground, '
-        + 'props, shadows, sheet, views, weights)',
+        + 'props, shadows, sheet, views, weights, farm for the working day and night watch)',
     },
     things: { kind: 'list', usage: 'a,b', help: 'with --only sheet, only what has one of these in its name; '
       + 'with --film, only these scenes, as --only (climb, cat, dog, goat, hen, rooster, scuffle)' },

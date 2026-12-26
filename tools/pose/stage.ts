@@ -176,4 +176,25 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
-Object.assign(window, { poseStudio: { play, keeper, scholar, stage, booted } });
+async function farm(asked: KeeperAsked): Promise<KeeperPlayed> {
+  await booted;
+  const { farmStudy } = await import('./farm');
+  const scene = studio(true);
+  const study = await farmStudy(asked.task, scene);
+  const pictures: KeeperPlayed['pictures'] = Object.fromEntries(asked.views.map(v => [v, []]));
+  const left = [...(asked.moments ?? [])];
+  for (let n = 0; n <= asked.seconds * STEPS; n++) {
+    const t = n / STEPS;
+    study.pose(t);
+    if (asked.film ? n % Math.round(STEPS / asked.film) : !left.length || t < left[0] - 1e-6) continue;
+    left.shift();
+    scene.updateMatrixWorld(true);
+    for (const view of asked.views) {
+      const camera = cameraOn(FRAMED, VIEWS[view], [0, 1, 0], LENS, SHAPE);
+      pictures[view].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
+    }
+  }
+  return { pictures, steps: study.steps, read: [] };
+}
+
+Object.assign(window, { poseStudio: { play, keeper, scholar, farm, stage, booted } });

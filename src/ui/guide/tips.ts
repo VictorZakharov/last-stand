@@ -120,7 +120,8 @@ export const TIPS_PAGES: Tip[] = [
     id: 'towers', title: 'The watchtowers',
     html: () => points('', [
       `${TOWERS.length} watchtowers stand along the village's palisade, two of them by the battlegrounds' gates. <b>Take hold of the ladder</b> at a tower's foot (E or a tap), then hold up or down (W and S, or the move stick) to climb: let go to stop, turn back whenever you like. From above, a click sends you up or down it.`,
-      `An archer keeps watch on each: ${TOWERS.map((t) => t.archer).join(', ')}. Use them to talk: each knows something of the foes beyond their gate.`,
+      `The archers take turns on watch. ${TOWERS.map((t) => t.archer).join(', ')} can tell you about the land beyond their gates.`,
+      'Across the footbridge, Linnet tends the beds and Hob feeds the animals. They stop at the Ember & Oak before heading home. After hours you can still knock to wake Bertram, Odo or Brother Hollis.',
     ]),
   },
   {

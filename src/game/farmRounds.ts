@@ -1,0 +1,246 @@
+// Two rounds among the beds and livestock. Local work follows the shared village clock. Longer journeys use
+// the same walk grid as a click across the river, and start at the hour of the host's day.
+import { LitMaterial, Mesh, Vec3 } from '../engine/api/index.ts';
+import { sphere } from '../engine/api/shapes/index.ts';
+import { farmSound } from '../core/sounds/farm';
+import { ripple, splash } from '../world/river/water';
+import { particles, col } from '../fx/particles';
+import { FARM, WORKERS, farmObjects, onFarm, type Chore, type Worker } from '../data/farmLife';
+import { HERO_RADIUS } from '../data/balance';
+import { COTTAGES, type Spot } from '../data/village';
+import { outsideOf } from '../data/houses';
+import { BEDS, GARDEN, GATE, SHED } from '../data/garden';
+import { farmBody, prepareWorker, type FarmBody } from '../entities/models/farmWorker';
+import { atHeroDetail, heroDetail } from '../entities/models/detail';
+import { G } from '../state';
+import { villageClock } from '../net/villageLink';
+import { groundHeight } from '../world/ground';
+import { doorOf } from '../world/villagePlan';
+import { walkPath, walkLength } from '../world/walkPath';
+import { roamers } from '../world/places/oddments';
+import { buildLater } from './behind';
+import { heldHour, hourNow } from './clock';
+import { calledOver } from './village';
+import { feedStock } from './villageAnimals';
+
+const workers = new Map<Worker, FarmBody>();
+export const farmActor = (id: Worker) => workers.get(id)?.root;
+/** The lab can hold a particular moment in a round, independently of the daylight. */
+export const farmStudy = { seconds: null as number | null };
+let asked = false;
+export function queueWorkers(): void {
+  if (asked) return;
+  asked = true;
+  const detail = heroDetail();
+  for (const id of WORKERS) {
+    void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {
+      body.root.visible = false;
+      workers.set(id, body);
+    }));
+  }
+}
+
+interface Stop { at: Spot; chore: Chore; seconds: number; face: number }
+interface Visit { place: 'outside' | 'tavern' | 'bed'; at: Spot; face: number; chore: Chore; reach: number }
+const distance = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const heading = (a: Spot, b: Spot) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const gate: Spot = [GARDEN.x + GATE.x, GARDEN.z - GARDEN.halfZ - 1];
+const shed: Spot = [GARDEN.x + SHED.x - 0.5, GARDEN.z];
+const cottage = COTTAGES[1], door = doorOf(cottage);
+const home: Spot = [door[0] + Math.sin(cottage.facing) * 0.75, door[1] + Math.cos(cottage.facing) * 0.75];
+const bar = outsideOf('tavern'), inn: Spot = [bar.x, bar.z];
+const asleep: Visit = { place: 'bed', at: home, face: 0, chore: 'look', reach: 0 };
+
+/** The last metre at the garden gate is narrower than the pathfinder's margin. Walk down the middle of the path. */
+function rowToGate(at: Spot): Spot[] {
+  const aisle = GARDEN.x + GATE.x;
+  return [[at[0], GARDEN.z], [aisle, GARDEN.z], gate];
+}
+
+const journeys = new Map<string, Spot[]>();
+function road(a: Spot, b: Spot): Spot[] {
+  const key = a.join() + '/' + b.join();
+  const known = journeys.get(key);
+  if (known) return known;
+  if (!Number.isFinite(walkLength(...a, ...b, HERO_RADIUS))) return [];
+  const path = [a, ...walkPath(...a, ...b, HERO_RADIUS)];
+  journeys.set(key, path);
+  return path;
+}
+
+/** A walk sampled by metres along it, so an arrival partway through a trip sees the same crossing. */
+function along(points: Spot[], metres: number, chore: Chore = 'walk'): Visit | null {
+  for (let k = 1; k < points.length; k++) {
+    const a = points[k - 1], b = points[k], length = distance(a, b);
+    if (length > metres) {
+      const f = metres / length;
+      return { at: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], face: heading(a, b),
+        place: 'outside', chore, reach: 0 };
+    }
+    metres -= length;
+  }
+  return null;
+}
+
+function working(id: Worker, t: number, span: number): Visit {
+  const { pace, round } = FARM[id];
+  const next = (k: number) => round[(k + 1) % round.length];
+  const duration = (stop: Stop, k: number) => stop.seconds + distance(stop.at, next(k).at) / pace;
+  const period = round.reduce((sum, stop, k) => sum + duration(stop, k), 0);
+  // Fit whole rounds between appointments so every departure starts where the last circuit ended.
+  let at = (t * Math.round(span / period) * period / span) % period;
+  for (const [k, stop] of round.entries()) {
+    if (at < stop.seconds) {
+      const cycle = id === 'stockman' ? 3.1 : 4.6;
+      const fraction = (at % cycle) / cycle;
+      const beat = id === 'stockman'
+        ? Math.sin(Math.PI * Math.min(1, Math.max(0, (fraction - 0.28) / 0.52))) ** 2
+        : Math.sin(Math.PI * fraction) ** 2;
+      const reach = stop.chore === 'fill' ? at : stop.chore === 'pour' ? 3.5 + at :
+        stop.chore === 'look' ? 0 : beat * Math.min(1, stop.seconds - at);
+      return { place: 'outside', at: stop.at, face: stop.face, chore: stop.chore, reach };
+    }
+    const chore = stop.chore === 'fill' || stop.chore === 'full' ? 'full' :
+      stop.chore === 'empty' || next(k).chore === 'empty' ? 'empty' : 'walk';
+    const walk = along([stop.at, next(k).at], (at - stop.seconds) * pace, chore);
+    if (walk) return walk;
+    at -= duration(stop, k);
+  }
+  return { place: 'outside', ...round[0], reach: 0 };
+}
+
+const SUPPER_IN = 110; // seconds allowed to cross from the far side of the farm
+const delivery = 11.5;
+
+/** The street legs are computed only outdoors. Indoors the same time determines who's at the bar. */
+export function whereabouts(id: Worker, hour: number, t: number, indoors: boolean): Visit {
+  const { rise, bed, supper, pace } = FARM[id];
+  const since = (start: number) => (hour - start) * 3600;
+  const her = id === 'marketGardener';
+  if (hour < rise || since(bed) > SUPPER_IN) return asleep;
+  const atBar: Visit = { place: 'tavern', at: [2.03, her ? -1.65 : -0.68], face: her ? 0.55 : 2.58, chore: 'talk', reach: 0 };
+  if (indoors) return since(supper) >= SUPPER_IN && hour < bed ? atBar : asleep;
+  const first = FARM[id].round[0].at;
+  const startWork = rise + SUPPER_IN / 3600;
+  const lunchEnd = delivery + 300 / 3600;
+  const picked: Visit = { place: 'outside', ...FARM[id].round[0], reach: 0 };
+  const lane = her ? [first, ...rowToGate(first).slice(0, -1)] : [];
+  if (hour >= bed) return along(road(inn, home), since(bed) * pace) ?? asleep;
+  if (hour >= supper) {
+    if (since(supper) >= SUPPER_IN) return atBar;
+    return along([...lane, ...road(her ? gate : first, inn)], since(supper) * pace) ?? atBar;
+  }
+  if (since(rise) < SUPPER_IN) {
+    const trip = [...road(home, her ? gate : first), ...lane.reverse()];
+    return along(trip, since(rise) * pace) ?? picked;
+  }
+  // Before lunch Linnet collects produce in the potting shed and takes it through the tavern door.
+  const elapsed = since(delivery);
+  if (her && elapsed >= 0 && elapsed < 300) {
+    const aisle: Spot = [first[0], GARDEN.z];
+    const collect = [first, aisle, shed];
+    const there = [shed, ...rowToGate(shed).slice(0, -1), ...road(gate, inn)];
+    if (elapsed >= 160) {
+      return along([...there.reverse(), aisle, first], (elapsed - 160) * pace) ?? picked;
+    }
+    const outbound = along(collect, elapsed * pace);
+    if (outbound) return outbound;
+    const carrying = elapsed - (distance(first, aisle) + distance(aisle, shed)) / pace;
+    return along(there, carrying * pace, 'carry') ?? asleep;
+  }
+  const start = her && hour >= lunchEnd ? lunchEnd : startWork;
+  const end = her && hour < delivery ? delivery : supper;
+  return working(id, heldHour() === null ? since(start) : t, (end - start) * 3600);
+}
+
+const feed = new Vec3();
+const spent = new Map<Worker, number>();
+const lastCue = new Map<Worker, Chore | undefined>();
+const pause = new Map<Worker, number>();
+
+// Dark patches grow through the furrows as the drops arrive and dry slowly afterwards.
+const watered = new Map<number, { patch: Mesh; when: number }>();
+function wetSoil(x: number, z: number, t: number): void {
+  const k = BEDS.findIndex(b => Math.abs(x - GARDEN.x - b.x) < 0.9 && Math.abs(z - GARDEN.z - b.z) < 0.85);
+  if (k < 0 || !roamers.node) return;
+  if (!watered.has(k)) {
+    const patch = new Mesh(sphere(1, 18, 8), new LitMaterial({ color: 0x26170e, roughness: 0.32 }));
+    patch.position.set(x, groundHeight(x, z) + 0.209, z);
+    roamers.node.add(patch);
+    watered.set(k, { patch, when: t });
+  }
+  watered.get(k)!.when = t;
+}
+
+function effects(id: Worker, visit: Visit, body: FarmBody, far: number, t: number): void {
+  const { chore, reach, face, at: [x, z] } = visit;
+  const cue = chore === 'feed' && reach > 0.76 ? chore : chore === 'fill' && reach > 1.15 ? chore :
+    chore === 'pour' && reach > 4.25 ? chore : undefined;
+  const start = cue && lastCue.get(id) !== cue;
+  lastCue.set(id, cue);
+  if (!cue || !start) return;
+  const trough = id === 'stockman';
+  farmSound(cue, far, trough);
+  if (cue === 'feed') {
+    feedStock(body.hand.getWorldPosition(feed), body.root.rotation.y);
+  } else if (cue === 'fill') {
+    const sx = x + Math.sin(face) * 0.62, sz = z + Math.cos(face) * 0.62;
+    ripple(sx, sz, 0.78);
+    if (far < 14) splash(sx, sz, 0.4);
+  } else {
+    const sx = x + Math.sin(face) * 0.96, sz = z + Math.cos(face) * 0.96;
+    if (!trough) wetSoil(sx, sz, t);
+    if (far < 14) for (let k = 0; k < 10; k++) particles.glow.spawn({
+      x: sx, y: body.root.position.y + (trough ? 0.45 : 0.24), z: sz,
+      vx: 0.53 * Math.cos(k * 4), vy: 1.02 + 0.08 * k, vz: 0.57 * Math.sin(k * 4),
+      gravity: 9.8, drag: 0.9, size: 0.017, sizeEnd: 0.005, life: 0.29,
+      color: col(0x91d5e1, 0.55), colorEnd: col(0x6897ab, 0.1),
+    });
+  }
+}
+
+/** A caller holds a worker in place. Resume the interrupted round from the same step. */
+export function updateFarm(dt: number): void {
+  if (!workers.size) return;
+  const room = G.arena.room, hour = hourNow(), t = villageClock();
+  for (const { patch, when } of watered.values()) {
+    const age = t - when, scale = Math.min(1, Math.max(0, age - 0.3), Math.max(0, (135 - age) / 50));
+    patch.visible = scale > 0;
+    patch.scale.set(0.54 * scale, 0.034 * scale, 0.36 * scale);
+  }
+  for (const o of farmObjects) {
+    const id = o.id as Worker, body = workers.get(id);
+    if (!body) continue;
+    const { root } = body;
+    const called = calledOver(id) && onFarm.has(id);
+    if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
+    const delay = pause.get(id) ?? 0;
+    if (!called) pause.set(id, Math.max(0, delay - dt * 0.2));
+    const inside = room === 'tavern';
+    const visit = G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? asleep
+      : called ? { place: 'outside', at: o.at, face: heading(o.at, [G.player.pos.x, G.player.pos.z]), chore: 'talk', reach: 0 } as Visit
+      : whereabouts(id, hour - delay / 3600, farmStudy.seconds ?? t - delay, inside);
+    const parent = inside ? G.arena.rooms?.tavern?.group : roamers.node;
+    const here = parent && visit.place === (inside ? 'tavern' : 'outside');
+    if (here && !inside) onFarm.add(id); else onFarm.delete(id);
+    if (!here) { root.visible = false; lastCue.delete(id); continue; }
+    const [x, z] = visit.at, moved = Math.hypot(x - root.position.x, z - root.position.z);
+    const reset = root.parent !== parent || !root.visible || moved > 0.6;
+    if (root.parent !== parent) parent.add(root);
+    root.visible = true;
+    root.position.set(x, inside ? 0 : groundHeight(x, z), z);
+    root.rotation.y += wrap(visit.face - root.rotation.y) * (reset ? 1 : 1 - Math.exp(-7 * dt));
+    const dx = G.player.pos.x - x, dz = G.player.pos.z - z, far = Math.hypot(dx, dz);
+    o.at[0] = x;
+    o.at[1] = z;
+    o.stand[0] = x + dx / (far || 1);
+    o.stand[1] = z + dz / (far || 1);
+    const time = (spent.get(id) ?? 0) + dt;
+    if (!reset && time < (far > 25 ? 0.3 : far > 10 ? 0.08 : 0)) { spent.set(id, time); continue; }
+    spent.set(id, 0);
+    body.pose(Math.min(time, 0.1), t, !reset && dt > 0 ? Math.min(FARM[id].pace, moved / dt) : 0,
+      visit.chore, visit.reach, reset);
+    effects(id, visit, body, far, t);
+  }
+}

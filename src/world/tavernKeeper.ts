@@ -66,6 +66,7 @@ import { ToolLeaning } from './toolLeaning';
 import { HOUSES } from '../data/houses';
 import { addressing } from '../audio/speech';
 import { offDuty } from '../chess/villagers';
+import { hostAsleep } from '../game/hostHours';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, damp, lerp, smooth } from '../util';
@@ -4049,6 +4050,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     },
     always(dt) {
       if (!keeper || offDuty('bertram')) return;
+      if (!isGuest() && hostAsleep('tavern') && !heroes().length && !service.snapshot().length) return;
       if (isGuest()) followHost(dt);
       else tick(dt);
       keeper.root.position.set(me.x, 0, me.z);

@@ -9,6 +9,12 @@ import { farCopies } from '../../../src/world/farCopies';
 import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower } from '../../../src/data/watchtowers';
 import { climbing, watchmanNow } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
+import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
+import { farmActor, farmStudy, whereabouts } from '../../../src/game/farmRounds';
+import { waterDeep } from '../../../src/world/river/water';
+import { hostAsleep } from '../../../src/game/hostHours';
+import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
+import { farmCamera } from './villageFilm';
 import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
 import { goUse, villageObject } from '../../../src/game/village';
 import { talkOpen, closeTalk } from '../../../src/ui/screens/talk/talk';
@@ -299,13 +305,14 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
-    if (options.only.includes('pets') || options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
-      for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length); f += 20) {
+    const farm = wants('farm') || options.only.includes('farm') || (options.film && options.things.includes('farm'));
+    if (farm || options.only.includes('pets') || options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
+      for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length || (farm && WORKERS.some(id => !farmActor(id)))); f += 20) {
         await lab.step(20);
         // (built behind the lobby on the browser's own time: their faces come from workers)
         await new Promise((done) => setTimeout(done, 60));
         // (an archer whose head has come is finished at once: a piece a frame, the lab's paced clock took minutes)
-        for (const key of ['watchman 0', 'watchman 1']) {
+        for (const key of ['watchman 0', 'watchman 1', ...WORKERS]) {
           if (queued(key)) finishNow(key);
         }
       }
@@ -313,6 +320,92 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       if (stood() < TOWERS.length) {
         problems.push(`villagelife: the archers were never built (queued: ${queuedBehind().join('; ') || 'nothing'}; stood: ${posts().map((node) => node.name).join(', ')})`);
       }
+    }
+    if (wants('farm')) {
+      G.player.place(new Vec3(-44, 0, -25), 0);
+      holdHour(11);
+      farmStudy.seconds = 1.5;
+      await lab.step(24);
+      for (const id of WORKERS) {
+        farmStudy.seconds = 1.5;
+        await lab.step(32);
+        const root = farmActor(id);
+        if (!root?.visible || !onFarm.has(id)) { problems.push(id + ' missing by day'); continue; }
+        const { eye, at } = farmCamera(id);
+        const { moment, line } = seen(lab, id, eye, at);
+        moments.push(moment);
+        lines.push(line);
+        let worst = 0, where = '', carried = 0;
+        const { rise, supper, bed } = FARM[id];
+        for (const start of [rise, 11, 11.5, supper, bed]) {
+          for (let k = 0; k < 1200; k++) {
+            const visit = whereabouts(id, start + k / 14400, k / 4, false);
+            if (visit.place !== 'outside') continue;
+            if (visit.chore === 'carry') carried++;
+            const [a, b] = options.canary && k === 0 ? [GARDEN.x - 3.7, GARDEN.z - 1.55] : visit.at;
+            const pushed = new Vec3(a, 0, b);
+            resolveWorld(pushed, 0.25);
+            const d = Math.hypot(pushed.x - a, pushed.z - b);
+            if (d > worst) { worst = d; where = [start, k / 4, a, b].map(n => n.toFixed(2)).join(' '); }
+          }
+        }
+        lines.push(id + ' carrying ' + carried / 4 + 's, worst push ' + worst.toFixed(3) + 'm at ' + where);
+        if (worst > 0.06) problems.push(id + ' into an obstacle at ' + where);
+        if (id === 'marketGardener' && carried < 100) problems.push('no delivery');
+        if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
+        for (const chore of ['fill', 'pour'] as const) {
+          let time = 0;
+          while (time < 150 && whereabouts(id, 11, time, false).chore !== chore) time += 0.05;
+          if (time >= 150) { problems.push(id + ' missed ' + chore); continue; }
+          farmStudy.seconds = time + 1.62;
+          await lab.step(32);
+          const cam = farmCamera(id);
+          moments.push(seen(lab, id + '-' + chore, cam.eye, cam.at).moment);
+          if (!root.getObjectByName('river bucket')?.visible) problems.push(id + ' lost the bucket');
+          if (chore === 'fill') {
+            const { x, z } = root.position, a = root.rotation.y;
+            const deep = waterDeep(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6);
+            lines.push(id + ' scoop depth ' + deep.toFixed(2) + 'm, feet at ' + root.position.y.toFixed(2));
+            if (deep <= 0) problems.push(id + ' filled on dry land');
+          } else if (!root.getObjectByName('water falling')?.visible) problems.push(id + ' never poured');
+          farmStudy.seconds = time + 3.25;
+          await lab.step(3);
+          if (!!root.getObjectByName('water level')?.visible !== (chore === 'fill')) problems.push(id + ' wrong water level after ' + chore);
+        }
+      }
+      farmStudy.seconds = null;
+      holdHour(11.5 + 16 / 3600);
+      await lab.step(8);
+      const box = farmCamera('marketGardener');
+      moments.push(seen(lab, 'delivery', box.eye, box.at).moment);
+      const houses = ['library', 'merchant', 'tavern'] as const;
+      for (const hour of [0, 4, 11]) {
+        holdHour(hour);
+        await lab.step(3);
+        const guards = TOWERS.filter(t => atPost(t.id, hour)).map(t => t.id);
+        lines.push(hour + 'h on duty ' + guards.join(', ') + ', workers outside ' + onFarm.size);
+        if (onFarm.size !== (hour === 11 ? 2 : 0) || guards.length !== (hour === 11 ? 4 : 2)) problems.push('wrong shift at ' + hour);
+        if (hour && houses.some(id => hostAsleep(id) !== (hour === 4))) problems.push('wrong door at ' + hour);
+      }
+      if (options.only.includes('farm')) {
+        void readyEveryRoom(houses);
+        await lab.until(() => everyRoomReady(houses), BUILT_WITHIN, 'farm: rooms to open');
+        holdHour(4);
+        for (const id of houses) {
+          intoRoomNow(id);
+          await lab.step(3);
+          if (G.arena.room !== id || hostAsleep(id)) problems.push(id + ' did not wake');
+          leaveRoom(true);
+          if (hostAsleep(id)) problems.push(id + ' went straight back to sleep');
+        }
+        holdHour(20);
+        intoRoomNow('tavern');
+        await lab.step(6);
+        if (WORKERS.some(id => !farmActor(id)?.visible)) problems.push('missing guests');
+        moments.push(seen(lab, 'supper', new Vec3(4.6, 1.82, -1.2), new Vec3(2, 1.1, -1.2)).moment);
+        leaveRoom(true);
+      }
+      holdHour(options.hour);
     }
     if (wants('climb')) {
       for (const tower of TOWERS) {
@@ -387,6 +480,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     const caught = options.only.includes('pets')
       ? problems.includes('Fear missing dog')
         && problems.includes('Dog or hand stayed still') && problems.length === 2
+      : options.only.includes('farm')
+      ? problems.some(line => line.includes('into an obstacle'))
       : options.only.includes('shadows')
       ? KINDS.every((kind) => problems.some((line) => line.includes(`the ${kind}'s shadow comes and goes`)))
       : options.only.includes('scuffle')

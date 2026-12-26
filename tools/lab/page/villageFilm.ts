@@ -12,6 +12,9 @@ import { calling } from '../../../src/world/beasts/scuffle';
 import { YARD } from '../../../src/data/village';
 import { goUse, villageObject } from '../../../src/game/village';
 import { G } from '../../../src/state';
+import { holdHour } from '../../../src/game/clock';
+import { farmActor, farmStudy, whereabouts } from '../../../src/game/farmRounds';
+import type { Worker } from '../../../src/data/farmLife';
 import { countedFrame } from './villageHallCull';
 
 /** a kept frame's width and height (px), and how it's packed */
@@ -249,10 +252,43 @@ async function garden(lab: Lab): Promise<Pictured> {
   return scene(lab, 'garden', LONG.garden, (t) => ({ eye: along(way, t), at: along(looks, t) }));
 }
 
+export function farmCamera(id: Worker): ReturnType<Camera> {
+  const root = farmActor(id)!;
+  const { x, z } = root.position, angle = root.rotation.y + (id === 'marketGardener' ? -1.06 : 0.92);
+  return { eye: new Vec3(x + 3.2 * Math.sin(angle), 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, 0.92, z) };
+}
+
 /** Every scene, one after another, or only those named in `only`. */
 export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[]> {
   if (only.length) {
     const scenes: Pictured[] = [];
+    if (only.includes('farm')) {
+      // Seven beats in one page reply. Keep them at the farm check's screen size.
+      const full = { ...SIZE };
+      Object.assign(SIZE, { width: 960, height: 540, quality: 0.81 });
+      G.player.place(new Vec3(-44, 0, -25), 0);
+      farmStudy.seconds = 0;
+      await lab.step(12);
+      for (const id of ['marketGardener', 'stockman'] as const) {
+        const seconds = id === 'stockman' ? 3.1 : 4.6;
+        farmStudy.seconds = 0;
+        await lab.step(20);
+        scenes.push(await scene(lab, id, seconds * 60, () => farmCamera(id), t => { farmStudy.seconds = seconds * t; }));
+        for (const chore of ['fill', 'pour'] as const) {
+          let time = 0;
+          while (time < 150 && whereabouts(id, 11, time, false).chore !== chore) time += 0.01;
+          farmStudy.seconds = time;
+          await lab.step(28);
+          scenes.push(await scene(lab, id + '-' + chore, 210, () => farmCamera(id), t => { farmStudy.seconds = time + 3.5 * t; }));
+        }
+      }
+      farmStudy.seconds = null;
+      holdHour(11.5 + 15 / 3600);
+      await lab.step(6);
+      scenes.push(await scene(lab, 'produce', 180, () => farmCamera('marketGardener'),
+        t => holdHour(11.5 + (15 + t * 3) / 3600)));
+      Object.assign(SIZE, full);
+    }
     if (only.includes('climb')) scenes.push(await climb(lab));
     for (const kind of KINDS) {
       if (only.includes(kind)) scenes.push(await shownDoing(lab, kind));
