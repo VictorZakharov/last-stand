@@ -12,6 +12,7 @@ import { HOUSES } from '../../../src/data/houses';
 import { farmGuestBody } from '../../../src/game/farmRounds';
 import { day, householdStudy } from '../../../src/world/neighbourDay';
 import type { Lab, Pictured, Report } from './lab';
+import { countedFrame } from './villageHallCull';
 import { goInto, placeAt } from './roomsEntered';
 import { toVillage } from './village';
 import { placeLife } from '../../../src/net/placeLife';
@@ -37,6 +38,13 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   })).sort((a, b) => a.id.localeCompare(b.id));
   if (hidden) hidden.visible = true;
   if (G.arena.room === FARM_HOME) shown.push(...farmBeds());
+  if (!G.arena.room || G.arena.room === 'tavern') for (const id of WORKERS) {
+    const body = farmGuestBody(id);
+    if (!body?.root.visible) continue;
+    const { x, z } = body.root.position;
+    shown.push({ id: 'worker ' + id, action: body.root.userData.chore, prop: body.cup.mug.visible ? 'cup'
+      : body.root.getObjectByName('river bucket')?.visible ? 'pail' : '', x, z });
+  }
   return { shown, time: householdStudy.time, lead: placeLife.lead, place: placeLife.place, known: placeLife.known };
 }
 
@@ -93,6 +101,11 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
   householdStudy.hour = 12;
   await toVillage(lab);
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  const census = (name: string) => {
+    const { draws, triangles } = countedFrame(lab);
+    lines.push(name + ' scene ' + draws + ' draws, ' + triangles + ' triangles');
+    if (!draws || !triangles) problems.push('empty room ' + name);
+  };
   const chores = new Map<string, Set<string>>();
   let caught = false;
   try {
@@ -201,6 +214,22 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (house && e.task === 'sleep') {
           if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in ' + home);
         }
+        if (house && e.task === 'sleep') {
+          const [hx, hz] = HOUSES[home].half;
+          for (const [i, id] of HOMES[home].entries()) {
+            const sleeper = find(id)?.userData.resident as Neighbour | undefined;
+            if (!sleeper) { problems.push(id + ' missing bed'); continue; }
+            const p = G.arena.shownGroup().worldToLocal(sleeper.j.head.getWorldPosition(new Vec3()));
+            const side = i && home !== 'pottery' ? 1 : -1;
+            const short = id === 'pip' || id === 'lark';
+            const x = side * (hx - (home === 'apiary' ? 1.86 : short ? 0.92 : 0.7));
+            const z = (home === 'orchard' ? -1 : 1) * (hz - (home === 'apiary' ? 0.55 : 0.83));
+            const y = home === 'pottery' && i ? 1.785 : 0.715;
+            lines.push(id + ' pillow ' + [p.x, p.y, p.z].map(n => n.toFixed(2)).join(','));
+            if (!sleeper.cover.visible || Math.hypot(p.x - x, p.z - z) > 0.22 || Math.abs(p.y - y) > 0.28)
+              problems.push(id + ' off pillow in ' + home);
+          }
+        }
         if (options.canary && !caught) {
           root.visible = false;
           caught = !find(name);
@@ -235,11 +264,31 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (house && (index === 0 || e.task === 'sleep') && !options.film) {
           G.player.facing = Math.PI;
           moments.push(await lab.screen(scene + (index ? '-night' : '-room')));
+          census(scene + (index ? '-night' : '-room'));
           showOverlays(false);
           if (!index) moments.push(lab.picture(scene + '-floor', ['plan'], [], { at: new Vec3(), distance: 18.5 }));
           showOverlays(true);
         }
         index++;
+      }
+      if (house && !options.film) {
+        for (const hour of [5.95, 6.15, 19.5, 20.5, 23.8]) {
+          householdStudy.hour = hour;
+          holdHour(hour);
+          householdStudy.at = (323 + 340 - offset) % 340;
+          await lab.step(5);
+          const visible = present();
+          const expected = HOMES[home].filter((_, i) => day(home, i, householdStudy.at!, home, hour));
+          if (visible.length !== expected.length || expected.some(id => !find(id))) problems.push(home + ' occupancy at ' + hour);
+          for (const [i, id] of HOMES[home].entries()) {
+            const n = find(id), next = day(home, i, householdStudy.at, home, hour);
+            if (!n || !next) continue;
+            const sleeping = hour < 6 || hour === 23.8 || hour === 20.5 && (id === 'pip' || id === 'lark');
+            if ((n.userData.chore === 'sleep') !== sleeping || Math.hypot(n.position.x - next.x, n.position.z - next.z) > 0.02)
+              problems.push(id + ' wrong pose or position at ' + hour);
+          }
+          lines.push(home + ' ' + hour + 'h ' + visible.map(n => n.name + ' ' + n.userData.chore).join(', '));
+        }
       }
       lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ') + ' rim clearance ' + clearance.toFixed(3)
         + ' m, lip gap ' + gap.toFixed(3) + ' m');
@@ -252,6 +301,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       placeAt([-0.4, 0.97], Math.PI);
       await lab.step(30);
       moments.push(await lab.screen('gardener-night'));
+      census('gardener-night');
       for (const [hour, expected] of [[2, WORKERS], [5.25, ['marketGardener']], [6, []]] as const) {
         holdHour(hour);
         await lab.step(4);

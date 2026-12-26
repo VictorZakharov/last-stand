@@ -11,7 +11,9 @@ import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
 import { HERO_RADIUS } from '../data/balance';
 import type { Spot } from '../data/village';
-import { HOUSES, houseDoor, outsideOf } from '../data/houses';
+import { HOUSES, insideOf, outsideOf } from '../data/houses';
+import { crossing, farmDoors, moveDoors, type Crossing } from '../world/neighbourDoors';
+import { isCoop } from '../net/role';
 import { BEDS, GARDEN, GATE, SHED } from '../data/garden';
 import { farmBody, prepareWorker, type FarmBody } from '../entities/models/farmWorker';
 import { atHeroDetail, heroDetail } from '../entities/models/detail';
@@ -59,14 +61,14 @@ export function queueWorkers(): void {
 }
 
 interface Stop { at: Spot; chore: Chore; seconds: number; face: number }
-interface Visit { place: 'outside' | 'tavern' | 'bed'; at: Spot; face: number; chore: Chore; reach: number; supper?: Supper }
+interface Visit { place: 'outside' | 'tavern' | 'gardener' | 'bed'; door?: Crossing; lift?: number; at: Spot; face: number; chore: Chore; reach: number; supper?: Supper }
 const distance = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const heading = (a: Spot, b: Spot) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const gate: Spot = [GARDEN.x + GATE.x, GARDEN.z - GARDEN.halfZ - 1];
 const shed: Spot = [GARDEN.x + SHED.x - 0.5, GARDEN.z];
-const door = houseDoor(FARM_HOME);
-const home: Spot = [door.x + Math.sin(door.facing) * 0.75, door.z + Math.cos(door.facing) * 0.75];
+const door = outsideOf(FARM_HOME);
+const home: Spot = [door.x, door.z];
 // The river is fordable. Aim for the plank bridge on the morning walk instead of wading straight to work.
 const bridgeEnd = (side: number): Spot => {
   const d = (FOOTBRIDGE.half + 1) * side;
@@ -143,6 +145,39 @@ const requested = Number(new URLSearchParams(location.search).get('story'));
 const delivery = 11.5;
 let evening: number | undefined;
 
+// A worker crosses a sill at t = 0. A shared doorway can be in use by both
+// schedules, so a second arrival may hold it open but never slam it shut.
+const returnTrip = 76;
+const unload = 100, leaveInn = 160;
+function threshold(house: 'gardener' | 'tavern', t: number, entering: boolean, carry = false): Visit {
+  const step = crossing(house, t, entering);
+  return { place: entering === (t < 0) ? 'outside' : house, at: [step.x, step.z], face: step.facing,
+    chore: carry ? 'carry' : 'walk', reach: 0, door: step.door, lift: step.lift };
+}
+
+function timedWalk(path: Spot[], elapsed: number, duration: number, chore: Chore = 'walk') {
+  let metres = 0;
+  for (let k = 1; k < path.length; k++) metres += distance(path[k - 1], path[k]);
+  return along(path, Math.max(0, Math.min(0.999999, elapsed / duration)) * metres, chore);
+}
+
+// Both halves of a visit are functions of the village clock. No indoor view
+// needs to search the outdoor navigation grid, even when joining mid-journey.
+function farmhouse(id: Worker, hour: number, fromInn: number): Visit {
+  const leaving = (hour - FARM[id].rise) * 3600;
+  const returning = fromInn - returnTrip;
+  const morning = hour < 12;
+  const t = morning ? -leaving : returning;
+  if (t < 0) return asleep;
+  if (t < 2) return threshold(FARM_HOME, morning ? -t : t, !morning);
+  if (t >= 7) return asleep;
+  const side = id === WORKERS[0] ? -1 : 1;
+  const entry = insideOf(FARM_HOME);
+  const path: Spot[] = [[entry.x, entry.z], [side * 1.3, 1.35], [side * 2.55, 1.76]];
+  const step = timedWalk(morning ? path.reverse() : path, morning ? 7 - t : t - 2, 5);
+  return step ? { ...step, place: FARM_HOME } : asleep;
+}
+
 /** The street legs are computed only outdoors. Indoors the same time determines who's at the bar. */
 export function whereabouts(id: Worker, hour: number, t: number, indoors: boolean): Visit {
   const { rise, bed, supper, pace } = FARM[id];
@@ -154,37 +189,62 @@ export function whereabouts(id: Worker, hour: number, t: number, indoors: boolea
   const atInn = preview ? t + (single ? TO_BENCH : 0) : since(supper) - SUPPER_IN;
   const duration = single ? TO_BENCH + STORY_SECONDS + FROM_BENCH : SUPPER_SECONDS;
   const fromInn = atInn - duration + (her ? 5.5 : 0);
+  const entry = atInn - (her ? 0 : 5.5);
+  const elapsed = since(delivery);
+  // Take the vegetables through the tavern door and down the open aisle
+  // to Bertram. Coming out empty-handed follows the same route in reverse.
+  if (her && elapsed >= unload - 2 && elapsed < leaveInn + 2) {
+    if (elapsed < unload + 2) return threshold('tavern', elapsed - unload, true, true);
+    if (elapsed >= leaveInn - 2) return threshold('tavern', elapsed - leaveInn, false);
+    const start = insideOf('tavern'), counter: Spot = [3.05, 0.29];
+    const aisle: Spot[] = [[start.x, start.z], [2.08, 2.1], [2.08, counter[1]], counter];
+    const outward = elapsed >= leaveInn - 8;
+    const walking = outward ? timedWalk(aisle.reverse(), elapsed - (leaveInn - 8), 6)
+      : elapsed < unload + 8 ? timedWalk(aisle, elapsed - unload - 2, 6, 'carry') : null;
+    return walking ? { ...walking, place: 'tavern' }
+      : { place: 'tavern', at: counter, face: Math.PI / 2, chore: elapsed < unload + 10 ? 'carry' : 'talk', reach: 0 };
+  }
+  if (!preview && !indoors && entry < 0 && entry >= -2) return threshold('tavern', entry, true);
+  if (!preview && !indoors && fromInn >= 0 && fromInn < 2) return threshold('tavern', fromInn, false);
   if (indoors) {
     const guest = supperAt(id, atInn, duration, single ? requested - 1 : 0);
-    return guest ? { place: 'tavern', at: guest.at, face: guest.face, chore: 'talk', reach: 0, supper: guest } : asleep;
+    if (!guest) return asleep;
+    const sill = entry < 2 ? crossing('tavern', entry, true)
+      : fromInn > -2 ? crossing('tavern', fromInn, false) : undefined;
+    return { place: 'tavern', at: guest.at, face: guest.face, chore: 'talk', reach: 0, supper: guest, door: sill?.door };
   }
   const first = FARM[id].round[0].at;
   const startWork = rise + SUPPER_IN / 3600;
   const lunchEnd = delivery + 300 / 3600;
   const picked: Visit = { place: 'outside', ...FARM[id].round[0], reach: 0 };
   const lane = her ? [first, ...rowToGate(first).slice(0, -1)] : [];
-  if (fromInn >= 0) return fromInn <= SUPPER_IN ? along(road(inn, home), fromInn * pace) ?? asleep : asleep;
+  if (fromInn >= 0) { // Rejoin the road at the end of the two-second door pass.
+    if (fromInn >= returnTrip) return asleep;
+    if (fromInn >= returnTrip - 2) return threshold(FARM_HOME, fromInn - returnTrip, true);
+    return timedWalk(road(inn, home), fromInn - (preview ? 0 : 2), returnTrip - (preview ? 2 : 4)) ?? asleep;
+  }
   if (hour >= supper) {
-    if (since(supper) >= SUPPER_IN) return asleep;
-    return along([...lane, ...road(her ? gate : first, inn)], since(supper) * pace) ?? asleep;
+    if (entry >= 0) return asleep;
+    const duration = SUPPER_IN + (her ? 0 : 5.5) - 2;
+    return timedWalk([...lane, ...road(her ? gate : first, inn)], since(supper), duration) ?? asleep;
   }
   if (since(rise) < SUPPER_IN) {
+    if (since(rise) < 2) return threshold(FARM_HOME, since(rise), false);
     const trip = [...road(home, villageBank), ...road(farmBank, her ? gate : first), ...lane.reverse()];
-    return along(trip, since(rise) * pace) ?? picked;
+    return along(trip, (since(rise) - 2) * pace) ?? picked;
   }
   // Before lunch Linnet collects produce in the potting shed and takes it through the tavern door.
-  const elapsed = since(delivery);
   if (her && elapsed >= 0 && elapsed < 300) {
     const aisle: Spot = [first[0], GARDEN.z];
     const collect = [first, aisle, shed];
     const there = [shed, ...rowToGate(shed).slice(0, -1), ...road(gate, inn)];
-    if (elapsed >= 160) {
-      return along([...there.reverse(), aisle, first], (elapsed - 160) * pace) ?? picked;
+    if (elapsed >= leaveInn + 2) {
+      return along([...there.reverse(), aisle, first], (elapsed - leaveInn - 2) * pace) ?? picked;
     }
     const outbound = along(collect, elapsed * pace);
     if (outbound) return outbound;
-    const carrying = elapsed - (distance(first, aisle) + distance(aisle, shed)) / pace;
-    return along(there, carrying * pace, 'carry') ?? asleep;
+    const collected = (distance(first, aisle) + distance(aisle, shed)) / pace;
+    return timedWalk(there, elapsed - collected, unload - 2 - collected, 'carry') ?? asleep;
   }
   const start = her && hour >= lunchEnd ? lunchEnd : startWork;
   const end = her && hour < delivery ? delivery : supper;
@@ -239,6 +299,7 @@ function effects(id: Worker, visit: Visit, body: FarmBody, far: number, t: numbe
 
 /** A caller holds a worker in place. Resume the interrupted round from the same step. */
 export function updateFarm(dt: number): void {
+  farmDoors.clear();
   if (!workers.size) return;
   const room = G.arena.room, hour = hourNow(), t = villageClock();
   const inside = room === 'tavern';
@@ -259,12 +320,14 @@ export function updateFarm(dt: number): void {
     const { root } = body;
     // Keep the same rig after the walk back, with the pillow on the window side.
     const shift = FARM[id];
-    if (room === FARM_HOME && G.mode === 'menu' && !G.arena.hallShown
-      && (hour < shift.rise || (hour - shift.bed) * 3600 > SUPPER_IN)) {
+    const atHome = room === FARM_HOME && G.mode === 'menu' && !G.arena.hallShown;
+    const returning = (hour - shift.bed) * 3600 + (id === WORKERS[0] ? 5.5 : 0);
+    const homeVisit = atHome ? farmhouse(id, hour, returning) : asleep;
+    if (atHome && homeVisit === asleep && (hour < shift.rise || returning >= returnTrip + 7)) {
       const parent = G.arena.rooms[FARM_HOME]!.group;
       if (root.parent !== parent) parent.add(root);
       const [hx, hz] = HOUSES[FARM_HOME].half;
-      const side = id === 'marketGardener' ? -1 : 1;
+      const side = id === WORKERS[0] ? -1 : 1;
       root.visible = true;
       root.position.set(side * (hx - 0.7 - 1.61 * root.scale.x), 0.715, hz - 0.83);
       root.rotation.y = -side * Math.PI / 2;
@@ -273,38 +336,46 @@ export function updateFarm(dt: number): void {
       lastCue.delete(id);
       continue;
     }
-    const called = calledOver(id) && onFarm.has(id);
+    const called = !isCoop() && !room && calledOver(id) && onFarm.has(id);
     if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
-    const delay = pause.get(id) ?? 0;
+    const delay = isCoop() ? 0 : pause.get(id) ?? 0;
     if (!called) pause.set(id, Math.max(0, delay - dt * 0.2));
-    const visit = G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? asleep
+    const visit = atHome ? homeVisit : G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? asleep
       : called ? { place: 'outside', at: o.at, face: heading(o.at, [G.player.pos.x, G.player.pos.z]), chore: 'talk', reach: 0 } as Visit
       : whereabouts(id, hour - (inside ? 0 : delay) / 3600, seconds - (inside ? 0 : delay), inside);
-    const parent = inside ? G.arena.rooms?.tavern?.group : roamers.node;
-    const here = parent && visit.place === (inside ? 'tavern' : 'outside');
-    if (here && !inside) onFarm.add(id); else onFarm.delete(id);
+    const parent = atHome ? G.arena.rooms[FARM_HOME]?.group : inside ? G.arena.rooms?.tavern?.group : roamers.node;
+    const here = parent && visit.place === (atHome ? FARM_HOME : inside ? 'tavern' : 'outside');
+    if (here && visit.door) {
+      const { house, open } = visit.door;
+      farmDoors.set(house, Math.max(open, farmDoors.get(house) ?? 0));
+    }
+    if (here && !room) onFarm.add(id); else onFarm.delete(id);
     if (!here) { root.visible = false; lastCue.delete(id); continue; }
     const [x, z] = visit.at, moved = Math.hypot(x - root.position.x, z - root.position.z);
     const reset = root.parent !== parent || !root.visible || moved > 0.6;
     if (root.parent !== parent) parent.add(root);
     root.visible = true;
-    root.position.set(x, inside ? 0 : groundHeight(x, z), z);
+    root.position.set(x, (room ? 0 : groundHeight(x, z)) + (visit.lift ?? 0), z);
     root.rotation.y += wrap(visit.face - root.rotation.y) * (reset ? 1 : 1 - Math.exp(-(inside ? 12 : 7) * dt));
     if (visit.supper) {
       guestAtSupper(visit.supper, body.joints.head);
       occupied ||= visit.supper.seat > 0 || visit.supper.stop === 'carry';
     }
     const dx = G.player.pos.x - x, dz = G.player.pos.z - z, far = Math.hypot(dx, dz);
-    o.at[0] = x;
-    o.at[1] = z;
-    o.stand[0] = x + dx / (far || 1);
-    o.stand[1] = z + dz / (far || 1);
+    if (!room) {
+      o.at[0] = x;
+      o.at[1] = z;
+      o.stand[0] = x + dx / (far || 1);
+      o.stand[1] = z + dz / (far || 1);
+    }
+    if (import.meta.env.DEV) root.userData.chore = visit.supper?.stop ?? visit.chore;
     const time = (spent.get(id) ?? 0) + dt;
     if (!reset && time < (far > 25 ? 0.3 : far > 10 ? 0.08 : 0)) { spent.set(id, time); continue; }
     spent.set(id, 0);
     body.pose(Math.min(time, 0.1), t, !reset && dt > 0 ? Math.min(FARM[id].pace, moved / dt) : 0,
-      visit.chore, visit.reach, reset, visit.supper);
+      visit.chore, visit.reach, reset, visit.supper, visit.door);
     effects(id, visit, body, far, t);
   }
+  if (room === FARM_HOME) moveDoors(G.arena.shownGroup(), room, farmDoors);
   showSupper(occupied, dt);
 }

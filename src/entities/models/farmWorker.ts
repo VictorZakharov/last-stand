@@ -14,6 +14,7 @@ import { bareForearm } from './keeperForearm';
 import { buildNeck, handSkin, headSteps, readyHead, type HeadSpec } from './head';
 import { workWear } from './farmWear';
 import { FolkGait } from './folkGait';
+import type { Crossing } from '../../world/neighbourDoors';
 import { farmPail } from './farmPail';
 import { farmCup } from './farmCup';
 import { farmGuest } from './farmGuest';
@@ -36,7 +37,7 @@ export interface FarmBody {
   right: ReturnType<typeof buildHand>;
   hat: Node;
   sleep(t: number): void;
-  pose(dt: number, t: number, speed: number, chore: Chore, reach: number, reset: boolean, supper?: Supper): void;
+  pose(dt: number, t: number, speed: number, chore: Chore, reach: number, reset: boolean, supper?: Supper, door?: Crossing): void;
 }
 
 export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
@@ -97,7 +98,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
       }
       asleepPose(j, cover, t);
     },
-    pose(dt, t, speed, chore, reach, reset, supper) {
+    pose(dt, t, speed, chore, reach, reset, supper, door) {
       if (cover.visible) {
         cover.visible = false;
         hat.visible = true;
@@ -120,6 +121,22 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
         box.getWorldPosition(aim);
         box.getWorldQuaternion(turn);
         readingPose(j, hands, { at: aim, turn, reach: 1, read: 0, t, size, hand: 0 });
+      } else if (door) {
+        // Track the latch only while it is ahead of the shoulder. The same
+        // hand eases back into the gait as the body goes past the open leaf.
+        j.spine.rotation.x += 0.21 * door.open;
+        j.head.rotation.x += 0.13 * door.open;
+        root.worldToLocal(root.parent!.localToWorld(aim.set(door.x, door.y, door.z)));
+        const grip = door.grip * Math.min(1, Math.max(0, (aim.z + 0.08) / 0.34));
+        if (grip > 0) {
+          const arm = door.left ? j.shoulderL : j.shoulderR, fore = door.left ? j.elbowL : j.elbowR;
+          const hand = door.left ? j.handL : j.handR;
+          j.chest.worldToLocal(root.localToWorld(aim));
+          j.chest.worldToLocal(hand.getWorldPosition(pole));
+          aim.lerp(pole, 1 - grip);
+          reachArm(arm, fore, j.P.upperL, j.P.foreL, aim, pole.set(door.left ? 0.62 : -0.62, -1, -0.23), 1, 0.025);
+          poseHand(door.left ? hands.L : hands.R, 0.35 + 0.42 * grip, 0.2);
+        }
       } else if (chore === 'feed') {
         // Start at the grain purse and cast underhand, opening the fingers on release.
         j.spine.rotation.y = -0.06 + 0.21 * reach;

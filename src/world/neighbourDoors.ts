@@ -14,6 +14,10 @@ const smooth = (n: number) => { const t = Math.min(1, Math.max(0, n)); return t 
 const angle = 1.46;
 
 export function passage(id: Resident, house: RoomId, t: number, entering: boolean): Errand {
+  return { id, ...crossing(house, t, entering) };
+}
+
+export function crossing(house: RoomId, t: number, entering: boolean): Omit<Errand, 'id'> {
   const outside = entering === (t < 0), direction = entering ? -1 : 1;
   const d = houseDoor(house), size = COTTAGES[HOUSES[house].cottage!].size;
   const s = Math.abs(t) / 2, out = outside ? d.facing : Math.PI;
@@ -30,7 +34,7 @@ export function passage(id: Resident, house: RoomId, t: number, entering: boolea
   const y = outside ? size * (0.25 * smooth((0.69 - travel / size) / 0.27)
     + 0.25 * smooth((0.44 - travel / size) / 0.24)) : 0;
   return {
-    id, task: 'walk', duration: 4, at: 2 + t, seat: false, lift: y,
+    task: 'walk', duration: 4, at: 2 + t, seat: false, lift: y,
     x: x + Math.sin(out) * travel + Math.cos(out) * side,
     z: z + Math.cos(out) * travel - Math.sin(out) * side,
     facing: (outside ? out : 0) + (entering ? Math.PI : 0) + turn * direction * (outside ? -0.47 : 0.34),
@@ -42,6 +46,9 @@ export function passage(id: Resident, house: RoomId, t: number, entering: boolea
   };
 }
 
+// Farm rounds tick before the arena. A neighbour using the same tavern door
+// must never close it on a worker who is still walking through it.
+export const farmDoors = new Map<RoomId, number>();
 const doors = new WeakMap<Node, { leaf: Node; shade: Mesh; house: string }[]>();
 export function moveDoors(group: Node, room: RoomId | null, open: Map<RoomId, number>) {
   let found = doors.get(group);
@@ -68,7 +75,7 @@ export function moveDoors(group: Node, room: RoomId | null, open: Map<RoomId, nu
     doors.set(group, found);
   }
   for (const { leaf, house, shade } of found) {
-    const amount = open.get(house as RoomId) ?? 0;
+    const amount = Math.max(open.get(house as RoomId) ?? 0, farmDoors.get(house as RoomId) ?? 0);
     shade.visible = amount > 0.001;
     leaf.rotation.y = -angle * amount;
     leaf.updateMatrixWorld(true);

@@ -31,7 +31,7 @@ export function supperAt(id: Worker, elapsed: number, duration: number, first = 
   const her = id === 'marketGardener', s = her ? -1 : 1;
   const t = elapsed - (her ? 0 : 5.5), left = duration - elapsed - (her ? 5.5 : 0);
   if (t < 0 || left < 0) return null;
-  const door: Spot = [0.08, 3.38], peg: Spot = [pegX(her) + 0.21, 3.33];
+  const door: Spot = [0.08, 3.98], peg: Spot = [pegX(her) + 0.21, 3.33];
   const tap: Spot = [BAR.x - 0.74, her ? -0.7 : 0.24];
   const { x, z } = TABLES.longTable;
   const spot: Spot = [x + s * 0.74, z - 0.06];
