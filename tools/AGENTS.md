@@ -17,7 +17,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page, the tavern's keeper at a task and the library's scholar at a round, each in his room (`npm run pose`) |
 | `stalls/` | The browser's own stalls, in the installed Chrome (`npm run stalls`) |
 | `talk/` | A villager's talk pictured or filmed in his room at every screen, no game booted (`npm run talk`) |
-| `voicebox/` | Audition new dialogue locally for Bertram, Hollis and Odo from the game's reference recordings (see `voicebox/README.md`) |
+| `voicebox/` | Audition Bertram, Hollis and Odo locally with Chatterbox English (see `voicebox/README.md`) |
 
 - **Every harness is permanent** (the root's Commands): a measure is part of a tool from its first use, never a script in `.tmp`.
 - **A harness runs below normal priority** unless what it measures is the machine's own timing: the lab and facelab lower themselves as they start (`lab/node/priority.mjs`, `lowerPriority`), and what they start inherits it; `stalls` stays at the priority it's started at, since it times the browser's own stalls, and says which as it starts.
