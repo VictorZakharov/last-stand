@@ -31,6 +31,8 @@ import { MILL } from '../data/windmill';
 import { nearestOfRiver } from '../world/river/water';
 import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
+import { familiar, frighten, petId, wary } from './petTrust';
+import { petFrame, visitingHero } from './petVisits';
 import { Scuffle } from './roosterScuffle';
 import { footing } from '../world/footing';
 import { groundHeight } from '../world/ground';
@@ -38,7 +40,7 @@ import { ripple } from '../world/river/water';
 
 /** What an animal is about: its own day, stepping out of a hero's way, coming up to one, playing round him, rubbing by
  *  his legs, on its way to the river, drinking, on its way back; the rabbit's: off to its burrow, in it, and looking out. */
-const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek'] as const;
+const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek', 'visit'] as const;
 type Bout = typeof BOUTS[number];
 const RESTS: readonly Rest[] = ['drink', 'feed', 'lie', 'look', 'sit', 'stretch', 'wash'];
 type Spot = [number, number];
@@ -376,14 +378,75 @@ function shies(a: Roaming, t: number): void {
   }
 }
 
+const routes = {
+  open: openWay,
+  walk(a: Roaming, goal: Spot) {
+    const to = a.way.at(-1);
+    if (a.bout === 'visit' && to && Math.hypot(to[0] - goal[0], to[1] - goal[1]) < 0.01) return;
+    minds(a, 'visit', [goal], 1);
+  },
+  wait(a: Roaming, p: Player) {
+    if (a.bout === 'visit' && !a.way.length && a.faces !== null) return;
+    minds(a, 'visit', []);
+    stops(a, 'look', 1, Math.atan2(p.pos.x - a.x, p.pos.z - a.z));
+  },
+  release(a: Roaming) {
+    if (a.bout !== 'visit') return;
+    a.met = false;
+    minds(a, 'day', []);
+    // Stay close through the camera's return so there's time to offer another game.
+    stops(a, 'look', 6);
+  },
+};
+
+/** Walking past is fine. A foot coming straight at its body, not a pet walking up to still boots, scares it. */
+function threatened(a: Roaming, h: Seen): boolean {
+  if (h.speed < 0.85 || h.walks < 0.065 || a.bout === 'rub') return false;
+  const dx = a.x - h.x, dz = a.z - h.z;
+  const on = (dx * h.vx + dz * h.vz) / h.speed;
+  const across = Math.abs(dx * h.vz - dz * h.vx) / h.speed;
+  return on > 0 && on < a.habits.body + 0.1 + SEES * h.speed && across < a.habits.body * 0.94;
+}
+
 function thinks(a: Roaming, t: number): void {
   if (a.animal.kind === 'rabbit') { shies(a, t); return; }
   const { animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
+  const pet = !!petId(a.animal);
+  if (pet) {
+    if (visitingHero(a)) return;
+    routes.release(a);
+    if (away < 4 && wary(h.who, a.animal)) {
+      if (a.bout !== 'aside' && t >= a.asks) {
+        a.asks = t + 0.7;
+        a.met = false;
+        nextWalk(a, h);
+      }
+      return;
+    }
+    if ((a.bout === 'come' || a.bout === 'rub' || a.bout === 'play')
+        && (h === NOBODY || !familiar(h.who, a.animal) || wary(h.who, a.animal))) {
+      minds(a, 'day', []);
+      stops(a, 'look', 1);
+    }
+    // Let a stranger wait still for the invitation without bringing a pet to their feet.
+    if (a.bout === 'day' && away < 2.35 && h.still > 0.8 && !familiar(h.who, a.animal)
+        && openWay(a.x, a.z, h.x, h.z, 0.08)) {
+      if (a.way.length || a.faces === null || t > a.until) stops(a, 'look', 4, Math.atan2(h.x - a.x, h.z - a.z));
+      return;
+    }
+    if (kind === 'dog' && away < 1.06 && a.way.length && a.bout !== 'aside') {
+      const [x, z] = a.way[0];
+      if ((x - a.x) * (h.x - a.x) + (z - a.z) * (h.z - a.z) > 0) {
+        if (a.bout !== 'come') a.bout = 'day';
+        stops(a, 'look', 1.4, Math.atan2(h.x - a.x, h.z - a.z));
+      }
+    }
+  }
   if (away > GONE) a.met = false;
   if (stepsAside(a)) return;
   const his = a.bout === 'come' || a.bout === 'play' || a.bout === 'rub';
   // (he's walked off, no mere step or two: it's had its fun)
-  if (his && (h.walks > (a.bout === 'rub' ? LEFT_OFF : WALKED_OFF) || away > 4)) {
+  if (his && (h.walks > (a.bout === 'rub' ? LEFT_OFF : WALKED_OFF) || (away > 4 && !(pet && a.bout === 'come' && a.way.length)))) {
     if (a.bout === 'rub') a.met = false;
     stops(a, 'look', 0.4 + rng() * 0.7);
     a.bout = 'day';
@@ -410,6 +473,7 @@ function thinks(a: Roaming, t: number): void {
 function comes(a: Roaming, h: Seen, away: number): boolean {
   const { comes: within, by } = a.habits;
   if (a.met || !within || h.still < STANDS_FOR || away > within || away < by + 0.15 || villageClock() < a.asks) return false;
+  if (petId(a.animal) && (!familiar(h.who, a.animal) || wary(h.who, a.animal))) return false;
   a.asks = villageClock() + 1.5;
   return comesTo(a, h);
 }
@@ -552,7 +616,7 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   const to = Math.atan2(hero.x - a.x, hero.z - a.z), looks = met && !drinks ? Math.max(-1.1, Math.min(1.1, wrap(to - a.facing))) : still ? glance(t, Math.abs(seed)) : fowl ? 0 : glance(t, Math.abs(seed)) * 0.3;
   // (by his leg, leant on it: to whichever side of it he is)
   const rubs = a.bout === 'rub' && !still && away < 0.6 ? -Math.sign(Math.sin(to - a.facing)) * Math.max(0, 1 - Math.abs(Math.cos(to - a.facing)) * 0.8) : 0;
-  const his = a.bout === 'come' || a.bout === 'play';
+  const his = a.bout === 'come' || a.bout === 'play' || a.bout === 'visit';
   a.manner.ease(pose, {
     does: !still ? null : a.does === 'feed' && met && kind !== 'goat' && !fowl ? 'look' : a.does, look: rubs ? 0 : looks,
     wag: kind === 'dog' ? (his ? 16 : met ? 13 : 3) : 1.6, pecks: fowl ? pecks : drinks ? 0.93 + 0.07 * Math.sin(t * 13) : undefined, rubs,
@@ -700,8 +764,12 @@ function landscape(t: number): void {
 }
 
 /** The animals' frame, while the village shows. */
-export function updateAnimals(dt: number): void {
-  if (G.mode !== 'menu' || G.arena.room) return;
+export function updateAnimals(dt: number, active = false): void {
+  if (G.mode !== 'menu' || G.arena.room) {
+    heroes.clear();
+    petFrame(dt, false, roaming, 0, routes);
+    return;
+  }
   seeFarCopies(G.camera.position);
   // (each of them, however far: one never told stayed at its whole sculpt across the village)
   for (const { beast, x, z } of roaming) beast.seenFrom(Math.hypot(G.camera.position.x - x, G.camera.position.y, G.camera.position.z - z));
@@ -710,6 +778,17 @@ export function updateAnimals(dt: number): void {
   landscape(villageClock());
   leading = leadsVillage();
   lookAtHeroes(dt);
+  const local = heroes.get(G.player);
+  for (const a of roaming) {
+    if (!petId(a.animal)) continue;
+    for (const h of heroes.values()) {
+      if ((leading || h === local) && threatened(a, h) && !wary(h.who, a.animal)) {
+        frighten(h.who, a.animal);
+        a.asks = 0;
+      }
+    }
+  }
+  petFrame(dt, active, roaming, local?.still ?? 0, routes);
   const t = villageClock(), near = roaming.filter((a) => { const h = nearest(a); return Math.hypot(h.x - a.x, h.z - a.z) < SEEN; });
   if (scuffle && near.includes(scuffle.pair[0]) && near.includes(scuffle.pair[1])) scuffle.step(dt, near.filter(({ animal }) => animal.kind !== 'rooster'), leading);
   for (const a of near) {

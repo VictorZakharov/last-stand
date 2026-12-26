@@ -2,7 +2,7 @@
 
 From Kenneth: "Also add random props around the village. Add animals walking around. maybe archers on towers around the
 perimeter / able to climb ladder and talk to them". Read before changing any of the four. Its measure:
-`npm run lab -- villagelife` (`--only climb,cat,dog,goat,hen,rooster,scuffle,animals,garden,props,weights`, `--towers eastWatch`; `--only ground` maps the open ground
+`npm run lab -- villagelife` (`--only climb,cat,dog,goat,hen,rooster,scuffle,animals,pets,garden,props,weights`, `--towers eastWatch`; `--only ground` maps the open ground
 and says where a plot fits).
 
 ## Watchtowers
@@ -66,8 +66,14 @@ and says where a plot fits).
 - **Getting out of the way** (`stepsAside`): look ahead 0.52 s and share an escape path. Pushing an animal's root
   away from boots every frame made the animal slide sideways without taking a step. Chickens flee an approach
   sooner and sometimes flap clear. Each game derives the bound from the shared destination and distance left.
-  Stood still for 2 s, a hero is come up to (`Habits.comes`): the dog runs rings round him, a hen pecks beside
-  him, a cat goes round his own boots (`bootsOf`, `rubsBy`), its cheek and flank on them.
+  After two seconds still, a hero can be greeted by a familiar dog or a cat. A hen pecks beside the hero.
+- `petVisits.ts` offers a first visit after a quiet wait nearby. The leader steers the animal. Its visitor owns
+  the camera and the hand reaching down to the dog's head. `petTrust.ts` remembers the dog across heroes in a save slot.
+  Check with `npm run lab -- villagelife --only pets` (also `--canary`).
+- `beasts/dog.ts` and `beasts/dogFace.ts` use the same head joint for the skull, eyes and the visitor's palm target.
+  Keep the body's box past the nape. Ending it at z = 0.31 cut through the ruff and left daylight under the chin.
+  `petVisits.ts` moves the palm over the crown in head space and lifts it for the return. `villagelife --only pets`
+  samples both ends of the stroke and checks the dog lifts its muzzle. The canary holds the palm still.
 - **What runs off walks on** (`walksOn`): no stop between, its pace easing down (`EASES_OFF`).
 - **They go down to the river to drink** (`DRINKS`, a way each, checked clear when it's taken), the roosters to the trough.
 - **The rabbit** (`beasts/rabbit.ts`) lives in the little wood by its burrow (`BURROW`, `world/places/burrow.ts`): it hops in

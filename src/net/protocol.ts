@@ -88,6 +88,7 @@ const PARTS = [
   'twins-chain-1: the Ossuary Twins hauling their chain tight, enemy fx chainHaul (entities/twins.ts)',
   'versus-1: a Versus room (the welcome\'s vs), each player\'s side (StateMsg vm), a departure\'s mob team (Departure mobs) and possession, ctl vs?, vsy, vsn, vsx, vsc (its move m) and vsm (a move\'s cooldown) (net/versus.ts)',
   'versus-muster-1: what a Versus wave still has to send and who of the mob team waits for which kind, ctl vsw (a wish), vsq (the whole of it) and vsr (a roll won) (net/versusMuster.ts)',
+  'village-dog-1: outdoor heroes share dog visits and trust (ctl petVisit and petTrust)',
   'village-life-1: the village\'s animals, birds and what else goes about by itself, ctl vl, from the game of the lowest slot out in it, with its clock (net/villageLink.ts)',
   'war-table-1: a custom battle\'s wave knobs ride the training options (TrainingOpts.knobs: foes, might, champions, boss, kinds) with the lobby, the start and the welcome (data/warTable.ts, game/warTable.ts)',
   'war-table-challenges-2: TrainingOpts.challenge on a gauntlet, guest hits report damage before armour or Glass Cannon (data/challenges.ts, game/warTable.ts)',

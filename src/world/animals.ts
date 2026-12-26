@@ -21,6 +21,8 @@ import { Quadruped, type Skin } from './beasts/quadruped';
  *  hard his wings beat, and his crow (0..1 each; how high he is, his root's). */
 export interface Pose {
   lie: number; round: number; walk: number; feed: number; sit: number; look: number; wag: number; t: number;
+  /** A hand on the head: how much the animal leans into it and where the hand is along the coat. */
+  stroke?: { touch: number; along: number };
   wash?: number; stretch?: number; dig?: number; rubs?: number; going?: Going;
   ruff?: number; low?: number; air?: number; kick?: number; flap?: number; crow?: number; beat?: number;
 }

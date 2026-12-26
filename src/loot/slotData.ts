@@ -41,7 +41,7 @@ export function heroEntries(classId: string): Entry[] {
  *  discover it once"): the battlegrounds' first visits (game/biomeIntroSeen.ts `SEEN_KEY`) and the Trials' scenes
  *  (game/discovered.ts `DISCOVERED_KEY`), named as slot 1's (their keys from when they were one a device). Slot 1's go
  *  to the cloud save in its `shared` part (loot/cloud.ts). */
-export const SEEN_LISTS = ['last-stand.biome-intros', 'last-stand.discovered'];
+export const SEEN_LISTS = ['last-stand.biome-intros', 'last-stand.discovered', 'last-stand.pet-friends'];
 /** set once the lists kept one a device were given to each slot (`seenPerSlot`) */
 const SEEN_PER_SLOT = 'last-stand.seen-per-slot.v1';
 

@@ -22,6 +22,7 @@ import { tileOf } from './hallGlow';
 import { villageFilmed } from './villageFilm';
 import { viewsFrom } from './villageViews';
 import { propSheet } from './villageSheet';
+import { petVisit } from './petVisit';
 import { beastsSeen } from './villageBeasts';
 import { scuffleSeen } from './villageScuffle';
 import { shadowsSteady } from './villageShadows';
@@ -298,7 +299,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
-    if (options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
+    if (options.only.includes('pets') || options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
       for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length); f += 20) {
         await lab.step(20);
         // (built behind the lobby on the browser's own time: their faces come from workers)
@@ -352,6 +353,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     }
     if (wants('shadows')) await shadowsSteady(lab, options.canary, problems, lines);
     if (wants('scuffle')) moments.push(...await scuffleSeen(lab, problems, lines, options.canary));
+    if (options.only.includes('pets')) moments.push(...await petVisit(lab, options.canary, problems, lines));
     if (wants('animals')) await animals(lab, problems, lines, moments);
     if (wants('garden')) {
       problems.push(...gardenWalked());
@@ -382,7 +384,10 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   if (options.canary) {
     // (the climb's own reading, or the ladder's: his body and his view turned right round off it, each hand off its rung)
     const ladder = ['his body turns', 'the view through his eyes turns', 'cm off its rung'];
-    const caught = options.only.includes('shadows')
+    const caught = options.only.includes('pets')
+      ? problems.includes('Fear missing dog')
+        && problems.includes('Dog or hand stayed still') && problems.length === 2
+      : options.only.includes('shadows')
       ? KINDS.every((kind) => problems.some((line) => line.includes(`the ${kind}'s shadow comes and goes`)))
       : options.only.includes('scuffle')
       ? problems.some((line) => line.includes('into something'))
@@ -395,7 +400,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       : options.only.includes('ladder')
       ? ladder.every((fault) => problems.some((line) => line.includes(fault)))
       : problems.some((line) => line.includes('jumps'));
-    return { text: [...lines, `canary: ${caught ? 'caught' : 'missed'}`].join('\n'), problems: caught ? [] : ['villagelife: the canary was missed'], moments };
+    return { text: [...lines, `canary: ${caught ? 'caught' : 'missed'}`].join('\n'), problems: caught ? [] : ['villagelife: the canary was missed', ...problems], moments };
   }
   return { text: lines.join('\n'), problems, moments };
 }

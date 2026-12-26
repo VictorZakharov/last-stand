@@ -165,6 +165,16 @@ export class Quadruped {
     const flops = Math.sin(beat * 2 - 1.4) * (this.kind.flop ?? 0) * walk * (0.4 + 0.6 * trot);
     this.bone('earL').rotation.set(flops - 0.1 * stretch, 0.5 * flick - look * 0.15, 0);
     this.bone('earR').rotation.set(flops - 0.1 * stretch, -0.3 * Math.max(0, Math.sin(t * 0.61)) ** 40 - look * 0.15, 0);
+    if (now.stroke) {
+      // Lift the muzzle to meet the palm, soften the eyes and relax the ears out of the fingers' path.
+      const { touch, along } = now.stroke;
+      this.bone('neck').rotation.x -= touch * (0.12 - 0.07 * along);
+      this.bone('head').rotation.x -= touch * (0.19 - 0.13 * along);
+      this.bone('head').rotation.z += touch * (0.06 + 0.1 * along);
+      this.bone('earL').rotation.z -= 0.57 * touch;
+      this.bone('earR').rotation.z += 0.52 * touch;
+      this.bone('lids').rotation.x = Math.max(shut, touch * (0.22 + 0.74 * along)) * this.kind.lids;
+    }
     this.legs(now, h, walk, wash, lick, up, pivot);
     this.swung += dt * now.wag * 0.75;
     this.was = t;

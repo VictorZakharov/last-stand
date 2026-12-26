@@ -110,6 +110,13 @@ export const TIPS_PAGES: Tip[] = [
     ]),
   },
   {
+    id: 'pets', title: 'The village dog',
+    html: () => points('', [
+      'Stand quietly near the dog. Tap its label or press <b>E</b>, then choose <b>Pet</b>. Press Esc or tap Leave to finish.',
+      'The dog remembers you across heroes on the same save and may run over to greet you. Run straight at the dog and it will keep its distance for two minutes.',
+    ]),
+  },
+  {
     id: 'towers', title: 'The watchtowers',
     html: () => points('', [
       `${TOWERS.length} watchtowers stand along the village's palisade, two of them by the battlegrounds' gates. <b>Take hold of the ladder</b> at a tower's foot (E or a tap), then hold up or down (W and S, or the move stick) to climb: let go to stop, turn back whenever you like. From above, a click sends you up or down it.`,
