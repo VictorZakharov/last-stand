@@ -1,7 +1,7 @@
 # Highwarden voices
 
-The nine people in [castleTalk.ts](../../data/castleTalk.ts) have a take per greeting and return greeting.
-Answers without a matching recording stay text-only.
+The nine people in [castleTalk.ts](../../data/castleTalk.ts) have 57 recordings across first meetings, return greetings
+and answers. New or edited answers without a matching recording stay text-only.
 Keep the display text as the script. [line.ts](line.ts) names a take from the speaker id and that exact caption,
 including punctuation. Reordering the replies is safe. If the words change, record the new line and replace the old
 pair. The card still works without audio. From the repository root, get the stem for a line with Node:
@@ -13,7 +13,8 @@ node --input-type=module -e "import { lineName } from './src/audio/castle/line.t
 The local reference performances were designed with Qwen3-TTS VoiceDesign 1.7B, seed 1547. Each speaker's
 return greeting (`again`) is the reference to reuse. For a new line, decode that speaker's MP3 to 24 kHz
 mono PCM WAV and use it with Original Chatterbox English (seed 1547, exaggeration 0.46, CFG 0.5, temperature
-0.74, one continuous take). Listen against the greeting, especially for names, lost words and speed. Keep
+0.74, one continuous take). For Bram use exaggeration 0.32 and temperature 0.68. For Alder’s answers use
+exaggeration 0.35. Listen against the greeting, especially for names, lost words and speed. Keep
 models and intermediate WAVs outside the game.
 
 | Speaker | Direction |
