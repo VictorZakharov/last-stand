@@ -9,7 +9,6 @@ import type { Obstacle } from '../types';
 import { mulberry } from '../util';
 import { Blocks, planted, type HouseMats } from './houseKit';
 import { soil } from './flowers';
-import type { MeadowMask } from './meadow';
 import { laidProp, type Prop } from './propRows';
 import type { Seat } from './seats';
 import { piece, standing } from './solids';
@@ -27,11 +26,13 @@ const inVillage = (c: Cottage, x: number, z: number): Spot => {
 };
 
 /** The ground trodden bare at each of `patches`, the grass thinned past it. */
-export function wearGround(mask: MeadowMask, c: Cottage, patches: readonly Worn[]): void {
+export function wornCircles(c: Cottage, patches: readonly Worn[]): [number, number, number, number][] {
+  const circles: [number, number, number, number][] = [];
   for (const [grow, left] of [[0.75, 0.6], [0.35, 0.4], [0, 0.08]]) for (const [x, z, r] of patches) {
     const [wx, wz] = inVillage(c, x, z);
-    mask.clearCircle(wx, wz, r + grow, left);
+    circles.push([wx, wz, r + grow, left]);
   }
+  return circles;
 }
 
 /** The ground before cottage `c`, for what stands on it. */

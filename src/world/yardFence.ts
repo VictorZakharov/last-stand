@@ -12,6 +12,11 @@ export const WOOD_NEAR = 0.4;
 const THICK = 0.03;
 
 const parts: Mesh[] = [];
+
+/** Worker-built shields and flagpoles already have their world matrices, before merging. */
+export function keepYardWood(wood: readonly Mesh[]): void {
+  parts.push(...wood);
+}
 const ray = new Raycaster();
 const hits: Hit[] = [];
 const from = new Vec3();

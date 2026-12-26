@@ -93,7 +93,7 @@ import { LIBRARY_WORN, libraryYard } from './libraryYard';
 import { merchantHouse } from './merchantHouse';
 import { MERCHANT_WORN, merchantYard } from './merchantYard';
 import { clearFenceWood, keepFenceWood } from './yardFence';
-import { wearGround, type Worn } from './yardKit';
+import { wornCircles, type Worn } from './yardKit';
 import { fireSeat, type Seat } from './seats';
 import { circlesOver, extentOf, seatOver } from './footprint';
 import {
@@ -103,17 +103,12 @@ import {
 import { buildCryptWay, buildForestWay } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlacesSteps } from './places';
-import { onRange, RANGE } from '../data/practiceRange';
-import { WORN } from '../data/villageAnimals';
-import { GARDEN } from '../data/garden';
-import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
-import { TOWERS } from '../data/watchtowers';
+
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
 import { LAND_CUT, landGround } from './landGround';
-import { RIVER, inRiver, landHeight, onWaterGate, riverBend, riverComes, riverGoes, riverLine, wayHeight, windingLine } from './villageLand';
-import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
+import { landHeight, onWaterGate, wayHeight } from './villageLand';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
@@ -647,7 +642,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   const trees = prebuiltGround ? prebuiltGround.trees : villageTreeSpots(rng);
   if (prebuiltGround) rng = mulberry(prebuiltGround.rngAfterTrees);
   seeVillageTrees(trees);
-  const mask = prebuiltGround ? prebuiltGround.mask : buildVillageMeadowMask(trees);
+  const mask = prebuiltGround ? prebuiltGround.mask : buildVillageMeadowMask(trees, cottageWear);
   const maskTexture = prebuiltGround ? prebuiltGround.maskTexture : mask.texture();
   const maskUniforms: MaskUniforms = { uMeadow: { value: maskTexture }, uMeadowHalf: { value: mask.half } };
   yield;
@@ -2266,6 +2261,9 @@ const DRESSED: readonly Dressed[] = [
   { id: 'records', c: COTTAGES[HOUSES.records.cottage!], house: homesteadHouse, yard: homesteadYard, worn: HOMESTEAD_WORN },
   { id: 'tavern', c: COTTAGES[HOUSES.tavern.cottage!], house: tavernHouse, yard: tavernYard, worn: TAVERN_WORN },
 ];
+
+/** Send only ground circles to the worker, leaving the house builders on the page. */
+export const cottageWear = DRESSED.flatMap(({ c, worn }) => wornCircles(c, worn));
 
 /** A house of a look of its own where its cottage says: its walls, roof and chimney met as a cottage's are, its door a
  *  house's. */

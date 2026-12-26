@@ -35,6 +35,7 @@ export type YardMatKey = 'wood' | 'painted' | 'flag';
 export type YardLooks = Record<YardMatKey, Material>;
 
 export interface BuiltYard {
+  fence: Mesh[];
   root: Node;
   wall: Wall;
   obstacles: Obstacle[];
@@ -42,6 +43,7 @@ export interface BuiltYard {
 
 /** What a builder below works with: its materials, its own numbers, and what bodies and arrows meet. */
 interface Yard {
+  fence: Mesh[];
   look: YardLooks;
   rng: () => number;
   /** the group, in the yard's frame */
@@ -182,7 +184,7 @@ function archers(y: Yard): void {
 // --- the warriors' side ---------------------------------------------------------------------------------------------
 
 /** A practice shield, its face to +z, its middle at `at`. */
-function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = false): void {
+function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = false): Node {
   const g = new Node(), r = 0.36;
   g.position.set(...at);
   g.rotation.set(...turn);
@@ -198,6 +200,7 @@ function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = fal
     const a = (k + 0.5) / 4 * TAU;
     part(g, plain(shapes.sphere(0.014, 5, 4)), y.look.painted, 0x55514b, [Math.cos(a) * 0.29, Math.sin(a) * 0.29, 0.022]);
   }
+  return g;
 }
 
 /** Rope wound `turns` times round a post of radius `r`, from `foot` up. */
@@ -321,7 +324,7 @@ function warriors(y: Yard): void {
   // the spare shields, hung on the back fence by their straps
   for (const { id, x } of PLAN.shields) {
     const tilt = (y.rng() - 0.5) * 0.3;
-    shield(y, y.root, [x, 0.79, YARD.halfZ - 0.09], [0.06, Math.PI, tilt], CLASS_CLOTH[id]);
+    y.fence.push(...standing(shield(y, y.root, [x, 0.79, YARD.halfZ - 0.09], [0.06, Math.PI, tilt], CLASS_CLOTH[id])));
     part(y.root, plain(shapes.torus(0.05, 0.012, 4, 10)), y.look.painted, LEATHER, [x, 1.01, YARD.halfZ - 0.02], [0, Math.PI / 2, 0]);
   }
 }
@@ -446,7 +449,12 @@ function mending(y: Yard): void {
   // on it, one job: a wooden sword and the linen its grip is bound with (nine things lay on it, "a bit overwhelming")
   waster(y, g, [-0.62, top + 0.013, 0.05], [Math.PI / 2, 0, -Math.PI / 2 - 0.1]);
   part(g, plain(shapes.cylinder(0.036, 0.036, 0.1, 14).rotateZ(Math.PI / 2)), y.look.painted, LINEN, [0.5, top + 0.036, 0.13], [0, 0.6, 0]);
-  y.solid(g, [1.7, 0.8, 0.66], [0, 0.4, 0], false);
+  // (a body kept off all of it; an arrow meets its top and its legs, and flies on under it)
+  y.block(g, shapes.box(1.7, 0.8, 0.66).translate(0, 0.4, 0), 'keep');
+  y.block(g, shapes.box(1.64, 0.1, 0.62).translate(0, top - 0.05, 0), 'wall');
+  for (const s of [-1, 1]) for (const f of [-1, 1]) {
+    y.block(g, shapes.box(0.8, 0.07, 0.07).rotateZ(Math.PI / 2 + f * 0.24).rotateY(Math.PI / 2).translate(s * 0.6, 0.375, f * 0.17), 'wall');
+  }
 
   // the water barrel, its lid pushed half off it
   const [wx, wz] = PLAN.water, r = 0.33, h = 0.84;
@@ -476,7 +484,14 @@ function tally(y: Yard): void {
   for (const [x, turn] of [[-0.3, 0.3], [-0.22, -0.5], [0.34, 0.9]]) {
     part(g, plain(shapes.cylinder(0.011, 0.011, 0.07, 6).rotateZ(Math.PI / 2)), y.look.painted, 0xffffff, [x, 0.877, 0.08], [0, turn, 0]);
   }
-  y.solid(g, [1.4, 1.9, 0.16], [0, 0.95, 0], false);
+  // (a body kept off all of it; an arrow meets its posts, its board and its roof, and flies on under the board: a box round
+  // it all stopped arrows in the air there, and let them through the roof)
+  y.block(g, shapes.box(1.4, 1.9, 0.16).translate(0, 0.95, 0), 'keep');
+  y.block(g, shapes.box(1.32, 1.02, 0.09).translate(0, 1.32, 0.02), 'wall');
+  for (const s of [-1, 1]) {
+    y.block(g, shapes.box(0.1, 2, 0.1).translate(s * 0.66, 1, 0), 'wall');
+    y.block(g, shapes.box(1.62, 0.035, 0.26).rotateX(s * 0.5).translate(0, 2.05, s * 0.105), 'wall');
+  }
 
   // the barrel of wooden weapons: three swords and a staff
   const [bx, bz] = PLAN.wasters;
@@ -504,7 +519,7 @@ function flag(): Geometry {
 function banners(y: Yard): void {
   PLAN.banners.forEach((banner) => {
     const g = station(y, banner), high = 3.5;
-    part(g, pole(0.035, 0.055, high), y.look.wood, DARK_OAK, [0, 0, 0], [0, 0, 0], true);
+    y.fence.push(...standing(part(g, pole(0.035, 0.055, high), y.look.wood, DARK_OAK, [0, 0, 0], [0, 0, 0], true)));
     part(g, plain(shapes.cone(0.05, 0.16, 8)), y.look.painted, 0x9c7c3c, [0, high + 0.06, 0]);
     part(g, pole(0.018, 0.018, 0.74, 6), y.look.wood, OAK, [0.37, high - 0.2, 0.06], [0, 0, Math.PI / 2]);
     part(g, plain(shapes.torus(0.05, 0.012, 4, 10).rotateX(Math.PI / 2)), y.look.painted, ROPE, [0, high - 0.2, 0.01]);
@@ -545,7 +560,7 @@ export function* buildYardCoreSteps(look: YardLooks): Generator<void, BuiltYard,
   const obstacles: Obstacle[] = [];
   const wallMat = new LitMaterial();
   const y: Yard = {
-    look, rng: mulberry(5150), root,
+    look, rng: mulberry(5150), root, fence: [],
     solid(on, size, at, stone) {
       const box = new Mesh(shapes.box(...size), wallMat);
       box.position.set(...at);
@@ -574,5 +589,5 @@ export function* buildYardCoreSteps(look: YardLooks): Generator<void, BuiltYard,
   yield;
   tally(y);
   banners(y);
-  return { root, wall, obstacles };
+  return { root, wall, obstacles, fence: y.fence };
 }

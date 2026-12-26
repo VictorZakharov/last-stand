@@ -34,6 +34,7 @@ import { initLights, updateLights, clearLights } from './fx/lights';
 import { initEffects, updateEffects, clearEffects } from './fx/effects';
 import { buildArena, painted } from './world/arena';
 import { preloadVillageAssets } from './world/villagePrebuild';
+import { cottageWear } from './world/village';
 import { cullForEngine } from './world/doorways';
 import { stepChessFar } from './world/chessFar';
 import { stepGlides } from './world/chessTable';
@@ -267,7 +268,7 @@ async function boot() {
     ? requestIdleCallback(deadline => { if (deadline.timeRemaining() >= 3) void preloadHeads(detail); })
     : undefined;
   preloadFlames();
-  preloadVillageAssets();
+  preloadVillageAssets(cottageWear);
   prepareExit();
   prepareCrest();
   // (each long stretch of the boot under a step of its own: under four names the bar stood at one for 3 to 9 s,
