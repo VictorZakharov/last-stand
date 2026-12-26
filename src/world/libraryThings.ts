@@ -39,13 +39,16 @@ export function orrery(g: Node, M: Mats, cloths: Cloths): void {
 }
 
 /** how high a telescope's head is over its feet, and its tube's length before it (m) */
-export const TELESCOPE = { head: 1.31, before: 0.62 };
+export const TELESCOPE = { head: 1.31, before: 0.53 };
+/** its tube's size against its outline's (its front end at `before`) */
+const TUBE = TELESCOPE.before / 0.62;
 
 /** A brass telescope on three legs, looking along +z, up by `up` (rad). */
 export function telescope(g: Node, M: Mats, up: number): void {
   const head = TELESCOPE.head - 0.09;
   for (let k = 0; k < 3; k++) {
-    const turn = (k / 3) * Math.PI * 2 + 0.5, foot = new Vec3(Math.cos(turn) * 0.3, 0, Math.sin(turn) * 0.3), top = new Vec3(Math.cos(turn) * 0.03, head, Math.sin(turn) * 0.03);
+    // (one leg forward under the tube, two behind: a leg straight back stood in the way past it)
+    const turn = (k / 3) * Math.PI * 2 + Math.PI / 2, foot = new Vec3(Math.cos(turn) * 0.27, 0, Math.sin(turn) * 0.27), top = new Vec3(Math.cos(turn) * 0.03, head, Math.sin(turn) * 0.03);
     const leg = add(g, shapes.cylinder(0.018, 0.013, foot.distanceTo(top), 8), M.oak, (foot.x + top.x) / 2, head / 2, (foot.z + top.z) / 2);
     leg.quaternion.setFromUnitVectors(new Vec3(0, 1, 0), top.clone().sub(foot).normalize());
     add(g, shapes.sphere(0.018, 8, 6), M.brass, foot.x, 0.016, foot.z);
@@ -54,8 +57,9 @@ export function telescope(g: Node, M: Mats, up: number): void {
   const tube = new Node();
   tube.position.set(0, head + 0.09, 0);
   tube.rotation.x = Math.PI / 2 - up;
+  tube.scale.setScalar(TUBE);
   g.add(tube);
-  turned(tube, [[0, 0.6], [0.05, 0.6], [0.054, TELESCOPE.before], [0.062, 0.61], [0.062, 0.5], [0.052, 0.49], [0.05, 0.06], [0.056, 0.05], [0.056, 0.02], [0.042, 0.01], [0.04, -0.24], [0.045, -0.25],
+  turned(tube, [[0, 0.6], [0.05, 0.6], [0.054, 0.62], [0.062, 0.61], [0.062, 0.5], [0.052, 0.49], [0.05, 0.06], [0.056, 0.05], [0.056, 0.02], [0.042, 0.01], [0.04, -0.24], [0.045, -0.25],
     [0.045, -0.28], [0.03, -0.29], [0.028, -0.4], [0.034, -0.41], [0.034, -0.44], [0, -0.44]], 0, 0, 0, M.brass, 20);
   turned(tube, [[0.0515, 0.44], [0.0535, 0.43], [0.0535, 0.12], [0.0515, 0.11]], 0, 0, 0, M.leather, 20);
 }

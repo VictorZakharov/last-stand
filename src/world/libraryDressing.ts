@@ -19,8 +19,9 @@ import { potted } from './tavernThings';
 const [hx, hz] = HOUSES.library.half, { top, back, side } = LIBRARY_GALLERY;
 /** how far off the wall's middle the two paintings hang either side of its tapestry (m) */
 const HUNG = 2.12;
-/** where the telescope stands (m), at the rose window it looks out by: its tube's end clear of the glass and its stones */
-const LOOKS_OUT = { x: -hx + 0.74, z: 0.02 };
+/** where the telescope stands (m), at the rose window it looks out by: its tube's end clear of the glass and its stones,
+ *  and a body's room between it and the gallery's rail (74 cm out, it shut the gallery: `lab librarygallery`) */
+const LOOKS_OUT = { x: -hx + 0.58, z: 0.02 };
 
 /** A frame at (x, y, z) turned `turn`, in `into`, named `name` (`lab roomfaults` holds it clear of the rest by it). */
 function at(into: Node, name: string, x: number, y: number, z: number, turn: number): Node {
@@ -70,7 +71,7 @@ export function dressGallery(b: Build, loft: Node, cloths: Cloths): void {
   up(5.1, hz - 0.12, 0.25);
   const { x, z } = LOOKS_OUT, sight = Math.atan2(ROSE - top - TELESCOPE.head, x + hx);
   telescope(at(loft, 'telescope', x, top, z, -Math.PI / 2), M, sight);
-  up(x, z, 0.24);
+  up(x - 0.06, z, 0.22);
   // (under the lantern on the wall there)
   scrollRack(at(loft, 'scroll rack', hx - 0.03, top, 2.82, -Math.PI / 2), M, cloths, 0.8, 1.4);
   for (const along of [2.6, 3.04]) up(hx - 0.2, along, 0.22);
