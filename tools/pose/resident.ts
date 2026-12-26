@@ -17,11 +17,12 @@ const clips: [Task, number, boolean?][] = [
   ['read', 2], ['draw', 4], ['rest', 2], ['walk', 3],
 ];
 
-export async function residentStudy(name: string, scene: World) {
+export async function residentStudy(name: string, scene: World, from: string) {
   if (!Object.hasOwn(PEOPLE, name)) throw new Error('Unknown resident ' + name);
   const id = name as Resident;
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
+  if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
   let length = 0;
   const steps = clips.map(([step, seconds]) => {
     const at = length;

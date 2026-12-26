@@ -1,7 +1,7 @@
 // The pose studio's page (tools/pose): the engine, one hero, the ground and what he sits on, nothing else of the game.
 // A pose tried in the game took a boot of the whole of it, a minute each time a file was saved; this page stays up and
 // plays a motion's file again as it changes.
-import { Box3, LitMaterial, Mesh, PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
+import { Box3, LitMaterial, Mesh, Node, PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import { frameRect, initRenderer } from '../../src/core/renderer';
 import { preloadHands } from '../../src/entities/models/hands';
@@ -342,7 +342,7 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     if (asked.film ? n % Math.round(STEPS / asked.film) : !left.length || t < left[0] - 1e-6) continue;
     left.shift();
     scene.updateMatrixWorld(true);
-    const grip = asked.near === 'mug' && 'cup' in study ? study.cup.getWorldPosition(new Vec3()) :
+    const grip = asked.near === 'mug' && 'cup' in study && study.cup instanceof Node ? study.cup.getWorldPosition(new Vec3()) :
       'focus' in study && study.focus instanceof Vec3 ? study.focus : null;
     const span = new Vec3().setScalar(asked.near !== 'mug' && 'focus' in study ? 0.53 : 0.224);
     const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;

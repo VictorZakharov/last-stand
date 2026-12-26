@@ -31,6 +31,7 @@ npm run pose -- --farm stockman --from water --seconds 8.35 --views front,left,a
 npm run lab -- sound farm.scoop,farm.trough,farm.soil,farm.wood    # separate takes through the effects mixer
 npm run pose -- --farm marketGardener --from chores --seconds 4.6 --views left,front --at 0,1.2,2.3,3.4 # tending, or stockman for feeding
 npm run pose -- --farm fenn --seconds 80 --views left,front --at 15.8,25,35.9,40.6,42.8,70 # any resident, wrist steps across tasks
+npm run pose -- --farm fenn --from wake --seconds 5.2 --views front,left,right --film # studio study of rising from bed
 npm run pose -- --farm stockman --from supper --seconds 7.8 --near mug --views front,left --at 2.9,6.31,6.78 # peg, order, bench and sip, condensed
 npm run pose -- --farm marketGardener --from story --seconds 34 --views front,left --at 1.6,3.3,6.2,7.9,11.7,25.3 # hands and forearms over the long table
 npm run pose -- --keeper pail --seconds 5.6 --views front,left,right --film       # study a lift, carry and stop

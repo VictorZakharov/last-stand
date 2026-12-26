@@ -10,7 +10,7 @@ import { built } from '../../src/entities/models/steps';
 import { part } from '../../src/entities/models/rig';
 
 export async function farmStudy(id: string, scene: World, from: string) {
-  if (id !== 'stockman' && id !== 'marketGardener') return (await import('./resident')).residentStudy(id, scene);
+  if (id !== 'stockman' && id !== 'marketGardener') return (await import('./resident')).residentStudy(id, scene, from);
   await prepareWorker(id, heroDetail());
   const body = built(farmBody(id));
   scene.add(body.root);
