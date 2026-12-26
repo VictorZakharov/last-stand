@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vec3 } from '../../../src/engine/api/index.ts';
-import { triangleIntoBox } from '../page/bookThrough.ts';
+import { crosses, triangleIntoBox } from '../page/bookThrough.ts';
 
 /** a book's half sizes: 5 cm thick, 24 tall, 18 deep */
 const HALF = new Vec3(0.025, 0.12, 0.09);
@@ -24,6 +24,14 @@ test('a board through the book\'s foot is in it by how far its foot is past the 
 test('a face standing beside the book, its plane through it, is not in it', () => {
   const beside = [new Vec3(0.3, -1, 0), new Vec3(0.3, 1, 0), new Vec3(0.6, 0, 0)];
   assert.equal(triangleIntoBox(beside, HALF), 0);
+});
+
+test('a hand reaching through a panel goes through it, and one before it or past its edge doesn\'t', () => {
+  const panel = [new Vec3(0, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)];
+  assert.equal(crosses(new Vec3(-0.1, 0.2, 0.2), new Vec3(0.1, 0.2, 0.2), ...panel), true);
+  assert.equal(crosses(new Vec3(0.1, 0.2, 0.2), new Vec3(-0.1, 0.2, 0.2), ...panel), true);
+  assert.equal(crosses(new Vec3(-0.3, 0.2, 0.2), new Vec3(-0.1, 0.2, 0.2), ...panel), false);
+  assert.equal(crosses(new Vec3(-0.1, 0.8, 0.8), new Vec3(0.1, 0.8, 0.8), ...panel), false);
 });
 
 test('a small face wholly inside the book is in it', () => {

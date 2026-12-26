@@ -28,6 +28,27 @@ export function shelfSlots(shelves: readonly Shelving[], low: number, high: numb
   return slots;
 }
 
+/** the board of a shelf, and its lip under it (m: `bookcase` in world/houses/library.ts) */
+const BOARD = 0.032;
+/** the least room there is over a book on its shelf (m: `shelfOfBooks` in world/books.ts) */
+const ROOM_LEAST = 0.028;
+
+/** How much room there is over `slot`'s book, to the shelf above it (m): the foot of the next row up, less its board. */
+export function roomOver(shelves: readonly Shelving[], slot: ShelfSlot): number {
+  const top = slot.at.y + slot.size.y / 2;
+  const at = new Vec3(), turn = new Quat(), size = new Vec3(), up = new Vec3();
+  let above = Infinity;
+  for (const { matrices } of shelves) {
+    for (const matrix of matrices) {
+      matrix.decompose(at, turn, size);
+      const foot = at.y - size.y / 2;
+      if (foot < top || foot > above || Math.hypot(at.x - slot.at.x, at.z - slot.at.z) > 0.6) continue;
+      if (up.set(0, 1, 0).applyQuaternion(turn).y > 0.999) above = foot;
+    }
+  }
+  return above === Infinity ? ROOM_LEAST : Math.max(ROOM_LEAST, above - BOARD - top);
+}
+
 const HIDDEN = new Mat4().makeScale(0, 0, 0);
 
 /** `slot`'s book shown on its shelf, or hidden (out of it: in someone's hands, or lying elsewhere). */

@@ -46,6 +46,7 @@ const PARTS = [
   'invite-version-1: a friend\'s presence says its page\'s build, so a page that says none is of an older version (net/version.ts)',
   'keeper-hands-1: both of Bertram\'s hands and what they hold told to those in the tavern, tv k (world/keeperTold.ts)',
   'ladder-1: a hero on a watchtower\'s ladder says whose, how far up it and how fast he goes, StateMsg ld (game/watchtowers.ts)',
+  'library-1: Brother Hollis waits till there is room at a shelf a hero stands at, ctl life\'s cue room, told by the one who leads the library (world/scholarRounds.ts)',
   'life-1: the village\'s folk and animals the same for all who stand by them, ctl life, told by the one who leads the place (net/placeLife.ts)',
   'lift-1: a hero held up or thrown says how high he is, StateMsg hl (the Stag of Ash\'s toss, the Bell-Warden\'s ghosts)',
   'lobby-1: a room has no lobby of its own (the village is every game\'s): none in hello, refuse or a room\'s card',

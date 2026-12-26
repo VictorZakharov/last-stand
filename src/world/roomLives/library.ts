@@ -16,11 +16,10 @@ import { placeLife } from '../../net/placeLife';
 import type { Built, Room } from '../rooms';
 import { libraryHearths, OPEN_HELD, scholarTalk, type LibraryBuilt } from '../houses/library';
 import { buildVault } from '../hollisVault';
-import { heroesHere, nearestHero, placeOfHero, Talks } from '../heroesHere';
+import { heroesHere, nearestHero, overhead, placeOfHero, Talks } from '../heroesHere';
 import { scholarRounds, type HollisWhole, type Rounds, type RoundsRoom } from '../scholarRounds';
 import { liveLibraryGallery } from '../libraryGalleryLive';
 import { inTower } from '../libraryTowerPlan';
-import { aloftAt } from '../ground';
 import { liveStudy, study, studyHidden } from '../studyBooks';
 import { liveKnownLands } from '../knownLandsLive';
 import { chartMap } from '../knownLands';
@@ -71,10 +70,6 @@ function puffIn(g: Node): (at: Vec3) => void {
 interface Heeds { eye: string; talk: string; lines: number; offer: boolean; away: boolean }
 const HEEDS_NO_ONE: Heeds = { eye: '', talk: '', lines: 0, offer: false, away: false };
 
-/** Whether `one` is on the floor he keeps to: a hero up on the gallery is over his head, neither looked up at nor waited
- *  for as one in his way. */
-const onHisFloor = ({ pos }: { pos: Vec3 }): boolean => !aloftAt(pos.y);
-
 /** The library set to work as built. */
 export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinish').RoomLife> {
   const { b, life: built } = made;
@@ -97,7 +92,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   let heeds = HEEDS_NO_ONE;
   /** Whom he heeds now, read off the heroes here (the lead's to say), told as it changes. */
   function heedNow(): void {
-    const heroes = heroesHere().filter(({ player }) => onHisFloor(player)), talk = talks.now(heeds.talk);
+    const heroes = heroesHere().filter(({ player }) => !overhead(player)), talk = talks.now(heeds.talk);
     const [lines, offer] = talks.wordOf<string>(talk)?.split(' ') ?? [];
     const now: Heeds = {
       eye: nearestHero(heroes, scholar!.root.getWorldPosition(hollisAt), heeds.eye)?.id ?? '', talk,
@@ -149,7 +144,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       return;
     }
     // (talked to by this game's hero, he looks into the talk's camera: his glance adds a hero's eyes to where he stands)
-    const eye = talking ? G.talkEye : null, own = G.player && onHisFloor(G.player) ? G.player.pos : null;
+    const eye = talking ? G.talkEye : null, own = G.player && !overhead(G.player) ? G.player.pos : null;
     const seen = placeOfHero(heroesHere(), heeds.talk || heeds.eye) ?? own;
     if (eye) hero.copy(eye).setY(eye.y - 1.55);
     else if (seen) hero.copy(seen);

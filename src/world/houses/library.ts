@@ -6,7 +6,7 @@
 // outside and dust drifting by them. As every room: 10 point lights, two casting (the hearth and the chandelier).
 import { gamesTable } from '../chessFurniture';
 import {
-  Box3, Color, DoubleSide, floats, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Vec2, Vec3,
+  Box3, Color, DoubleSide, floats, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Quat, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { tableProp } from '../../data/joinery';
@@ -46,10 +46,30 @@ const libraryLook = (): typeof ROOM_LOOK =>
 // (made as the room is built, never as this module loads: world/rooms.ts imports it, and its `ROOM_LOOK` isn't made yet
 // then)
 
+/** a wall's timber post: half its width, and how much further out a book before it stands (m: `shelfOfBooks` stands one
+ *  4 cm off the wall, and the post is 12 deep) */
+const POST = { half: 0.1, out: 0.085 };
+
+/** The books of a shelf that stand where the wall's post at `post` along it is, brought out before it: they stood 8 cm
+ *  inside it, and Brother Hollis drew one out through it (#1799). */
+function beforePost(matrices: readonly Mat4[], frame: Node, post: number): void {
+  const toFrame = frame.matrix.clone().invert();
+  const out = new Vec3(0, 0, POST.out).applyQuaternion(frame.quaternion);
+  const at = new Vec3(), turn = new Quat(), size = new Vec3(), across = new Vec3();
+  for (const matrix of matrices) {
+    matrix.decompose(at, turn, size);
+    // (half of it along the wall, standing or lying)
+    across.set(1, 0, 0).applyQuaternion(turn.clone().premultiply(frame.quaternion.clone().invert()));
+    const half = (Math.abs(across.x) * size.x + Math.sqrt(Math.max(0, 1 - across.x * across.x)) * size.y) / 2;
+    if (Math.abs(at.clone().applyMatrix4(toFrame).x - post) > POST.half + half) continue;
+    matrix.compose(at.add(out), turn, size);
+  }
+}
+
 /** A tall bookcase against a wall (its frame, facing +z) at x, `w` wide and `high`: a plinth, a carved crown, its
  *  carcass and back, shelves every 36 cm, filled. */
 function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, w: number, high: number,
-  rng: () => number, obstacles: Obstacle[], cases: Obstacle[], aloft?: boolean): void {
+  rng: () => number, obstacles: Obstacle[], cases: Obstacle[], aloft?: boolean, post?: number): void {
   // (shallower up on the gallery, to leave its walk clear)
   const D = aloft ? 0.32 : 0.4;
   const carcass = piece(frame, 'bookcase');
@@ -68,7 +88,9 @@ function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, 
     box(carcass, w - 0.1, 0.03, D - 0.02, x, y, D / 2, M.panel);
     // (the shelf's lip, a hair proud)
     box(carcass, w - 0.098, 0.037, 0.02, x, y - 0.002, D - 0.005, M.timber);
+    const before = shelving.map(({ matrices }) => matrices.length);
     shelfOfBooks(g, M, shelving, frame, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.03, (high - 0.18) / shelves - 0.04, rng);
+    if (post) shelving.forEach(({ matrices }, spine) => beforePost(matrices.slice(before[spine]), frame, post));
   }
   // (stood round as drawn, where it stands in the room: a body is kept off the shelves, the wall behind them being the
   // room's own; a row of circles along its front left its plinth's and crown's ends walked through, `lab solids`)
@@ -418,7 +440,11 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   // --- the back wall: cases either side of an alcove with the Codex before it, its name over it, sconces ---
   const back = onWall(g, id, 'back');
   // (between the pointed windows, which stand where the house has them outside)
-  for (const [x, w] of [[-4.82, 1.3], [-2.44, 1.2], [2.44, 1.2], [4.82, 1.3]] as const) bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles, cases);
+  // (the two beside the Codex stand round the wall's posts, a quarter of its length either side of its middle:
+  // world/rooms.ts)
+  for (const [x, w, post] of [[-4.82, 1.3], [-2.44, 1.2, -2.8], [2.44, 1.2, 2.8], [4.82, 1.3]] as const) {
+    bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles, cases, undefined, post);
+  }
   // (its name board and leaf hung as one, clear of the wainscot rail below and the ceiling's beams above: the
   // leaf's foot stood 25 cm behind the rail, #990)
   const boards = new Node();

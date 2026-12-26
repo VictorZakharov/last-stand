@@ -1,11 +1,13 @@
 // Brother Hollis's books between his hands, his table's stack and a gap on a shelf (#1799): whether the stack's book
 // stands as he carries it and in its gap, whether his arms cross as he lays one down or takes one up, and what of the
-// room or the stack goes into a shut book he holds (`bookThrough.ts`). A book he had laid there himself was taken a
+// room, the stack or his clothes goes into a shut book he holds, whether his arms go through the room as they reach
+// for one, and how far his wrist is bent to its side holding it (`bookThrough.ts`). A book he had laid there himself was taken a
 // quarter turn out: it rose with neither hand on it, went to its shelf flat as a tray and into its gap lying down, and
 // every reading passed, as each read the shelf's own book alone.
 import { Mesh, Node, Quat, Vec3 } from './sceneApi.ts';
+import type { Scholar } from '../../../src/entities/models/scholar';
 import type { Rounds } from '../../../src/world/scholarRounds';
-import { bookThrough, standingFaces, type Through } from './bookThrough';
+import { bookThrough, limbThrough, pointsInBook, standingFaces, type Through } from './bookThrough';
 import { builtRoom } from './roomFrame';
 
 /** the name of each book of his table's stack, and of the shelf's book in his hands */
@@ -18,6 +20,18 @@ const LEANS_MOST = { carried: 20, shelved: 1 };
 const CROSSED_MOST = 0.02;
 /** how deep anything may go into the shut book he holds (m): what it stands or lies on touches it */
 const THROUGH_MOST = 0.004;
+/** what under him he doesn't wear */
+const NOT_WORN = /book|page|quill/;
+/** his sleeves: loose about his arms, they lie on what he holds */
+const SLEEVES = /sleeve|bell|cuff|lining/;
+/** how deep his clothes may be in it (m: held against them), and how far his hand may be bent to its side holding it
+ *  (deg: a wrist goes some 40 that way) */
+const WORN_MOST = 0.005;
+const BENT_MOST = 45;
+/** the beats he takes a book or puts one away in, and how far he may go in a frame of one (m: a step to the case, half a
+ *  metre a second) */
+const AT_CASE = /^(taking a book|putting a book back|shelving|laying|picking)/;
+const SLID_MOST = 0.0085;
 /** what of the room's isn't read where it first stood: he and his chair, the books in his hands */
 const MOVES = ['scholar root', 'scholar chair', HELD, 'library open held book', STACKED];
 /** the beat he carries the stack's book in, stood up by then */
@@ -35,6 +49,18 @@ export interface PileSeen {
   crossedAt: string;
   /** the deepest anything went into it (m), what, and in which beat */
   through: Through & { doing: string };
+  /** the deepest any of his clothes was in it (m), which, and in which beat */
+  worn: Through & { doing: string };
+  /** each thing of the room his arms went through: which arm, what, and in which beat */
+  armsThrough: Set<string>;
+  /** the deepest a sleeve of his was in it (m) */
+  sleeves: number;
+  /** the farthest he went in a frame as he took a book or put one away, stepping to the case (m), and in which beat */
+  slid: number;
+  slidAt: string;
+  /** how far his right hand was bent to its side at the wrist as he held a book (deg), and in which beat */
+  bent: number;
+  bentAt: string;
   /** each planted fault, and whether it was seen */
   planted: Map<string, boolean>;
 }
@@ -62,20 +88,44 @@ function pastEachOther([leftPalm, rightPalm]: Vec3[], yaw: number): number {
 export class PileWatch {
   readonly seen: PileSeen = {
     carried: 0, leans: 0, shelved: null, crossed: -Infinity, crossedAt: '', through: { deep: 0, into: '', doing: '' },
+    worn: { deep: 0, into: '', doing: '' }, armsThrough: new Set(), slid: 0, slidAt: '', sleeves: 0, bent: 0, bentAt: '',
     planted: new Map(),
   };
   private last: Mesh | null = null;
   private readonly room = builtRoom('library').group;
   private readonly standing = standingFaces(this.room, (node) => MOVES.includes(node.name));
 
+  /** what he wears, his hands aside */
+  private readonly clothes: Mesh[] = [];
+  private readonly sleeves: Mesh[] = [];
+
+  constructor(private readonly s: Scholar) {
+    s.root.traverse((node: Node) => {
+      const mesh = node as Mesh & { isSkinnedMesh?: boolean };
+      if (!mesh.isMesh || mesh.isSkinnedMesh || NOT_WORN.test(mesh.name)) return;
+      (SLEEVES.test(mesh.name) ? this.sleeves : this.clothes).push(mesh);
+    });
+  }
+
   /** A frame of him: what he carries, his palms (left, right) and the way he faces. */
   read(rounds: Rounds, palms: Vec3[], yaw: number): void {
     const book = rounds.carried as Mesh | null;
+    if (!this.s.act.sit) this.readArms(rounds.doing);
+    this.readSteps(rounds.doing);
     if (this.last && !book) this.seen.shelved = offStanding(this.last);
     this.last = ofStack(book) ? book : null;
     if (!book?.visible || !(ofStack(book) || book.name === HELD)) return;
     const through = bookThrough(book, this.standing, this.stacked(book));
     if (through.deep > this.seen.through.deep) this.seen.through = { ...through, doing: rounds.doing };
+    const worn = pointsInBook(book, this.clothes.filter((mesh) => mesh.visible));
+    if (worn.deep > this.seen.worn.deep) this.seen.worn = { ...worn, doing: rounds.doing };
+    const sleeves = pointsInBook(book, this.sleeves.filter((mesh) => mesh.visible));
+    this.seen.sleeves = Math.max(this.seen.sleeves, sleeves.deep);
+    const bent = this.wristBent();
+    if (bent > this.seen.bent) {
+      this.seen.bent = bent;
+      this.seen.bentAt = rounds.doing;
+    }
     const crossed = pastEachOther(palms, yaw);
     if (crossed > this.seen.crossed) {
       this.seen.crossed = crossed;
@@ -85,6 +135,49 @@ export class PileWatch {
     if (!this.seen.carried) this.plant(book, palms, yaw);
     this.seen.carried++;
     this.seen.leans = Math.max(this.seen.leans, offStanding(book));
+  }
+
+  /** where he was a frame ago */
+  private was: Vec3 | null = null;
+
+  /** How far he goes in a frame as he reaches to a case or his stack. */
+  private readSteps(doing: string): void {
+    const at = this.s.root.getWorldPosition(new Vec3());
+    const slid = this.was && AT_CASE.test(doing) ? at.distanceTo(this.was) : 0;
+    this.was = at;
+    if (slid > this.seen.slid) {
+      this.seen.slid = slid;
+      this.seen.slidAt = doing;
+    }
+  }
+
+  /** Each arm from its elbow to its farthest fingertip, against the room. */
+  private readArms(doing: string): void {
+    this.s.hands.forEach((hand, k) => {
+      const side = k ? 'R' : 'L';
+      const elbow = this.jointAt(`scholar elbow${side}`);
+      const wrist = this.jointAt(`scholar hand${side}`);
+      const tips = hand.skin.skeleton.bones.map((bone) => bone.getWorldPosition(new Vec3()));
+      const farthest = tips.reduce((a, b) => (b.distanceTo(wrist) > a.distanceTo(wrist) ? b : a));
+      const into = limbThrough([elbow, wrist, farthest], this.standing);
+      if (into) this.seen.armsThrough.add(`his ${k ? 'right' : 'left'} arm through ${into}, ${doing}`);
+    });
+  }
+
+  /** How far his right hand is bent to its side off his forearm's line (deg). */
+  private wristBent(): number {
+    const wrist = this.jointAt('scholar handR');
+    const forearm = wrist.clone().sub(this.jointAt('scholar elbowR'));
+    // (across his hand: from his first finger's knuckle to his last's, each finger three joints after the wrist's)
+    const joints = this.s.hands[1].skin.skeleton.bones.map((bone) => bone.getWorldPosition(new Vec3()));
+    const across = joints[10].clone().sub(joints[1]).normalize();
+    // (what's left of his forearm's line once it's out of the plane his hand opens and closes in)
+    return Math.asin(Math.min(1, Math.abs(forearm.normalize().dot(across)))) * 180 / Math.PI;
+  }
+
+  /** Where a joint of his is (world). */
+  private jointAt(name: string): Vec3 {
+    return this.s.root.getObjectByName(name)!.getWorldPosition(new Vec3());
   }
 
   /** The other books of his table's stack. */
@@ -108,6 +201,11 @@ export class PileWatch {
     book.parent!.worldToLocal(others[others.length - 1].getWorldPosition(book.position));
     const sunk = bookThrough(book, this.standing, others);
     this.seen.planted.set('the book down in the stack', sunk.deep > THROUGH_MOST);
+    const breast = this.jointAt('scholar chest').add(new Vec3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(0.12));
+    book.position.copy(book.parent!.worldToLocal(breast));
+    this.seen.planted.set('the book in his chest', pointsInBook(book, this.clothes).deep > WORN_MOST);
+    const wrist = this.jointAt('scholar handR');
+    this.seen.planted.set('his arm through the floor', limbThrough([wrist, wrist.clone().setY(-1)], this.standing) !== '');
     book.position.copy(at);
     book.updateWorldMatrix(true, false);
     this.seen.planted.set('his hands swapped', pastEachOther([palms[1], palms[0]], yaw) > CROSSED_MOST);
@@ -122,6 +220,12 @@ export function pileLine(seen: PileSeen): string {
     parts.push(`his left palm ${by} cm ${seen.crossed > 0 ? 'past' : 'clear of'} his right (${seen.crossedAt})`);
     const { deep, into, doing } = seen.through;
     parts.push(`${into || 'nothing'} ${(deep * 1000).toFixed(1)} mm into the book${doing ? ` (${doing})` : ''}`);
+    const { worn } = seen;
+    parts.push(`${worn.into || 'none of his clothes'} ${(worn.deep * 1000).toFixed(1)} mm into it${worn.doing ? ` (${worn.doing})` : ''}`);
+    parts.push(`his sleeves ${(seen.sleeves * 1000).toFixed(1)} mm`);
+    parts.push(`his right wrist bent ${seen.bent.toFixed(0)}° to its side (${seen.bentAt})`);
+    parts.push(`${(seen.slid * 1000).toFixed(1)} mm a frame at most as he stepped to a case (${seen.slidAt})`);
+    parts.push(seen.armsThrough.size ? [...seen.armsThrough].join(', ') : 'his arms through nothing');
   }
   if (seen.carried) parts.push(`the stack's book ${seen.leans.toFixed(0)}° off standing as he carried it`);
   if (seen.shelved !== null) parts.push(`${seen.shelved.toFixed(0)}° in its gap`);
@@ -139,6 +243,17 @@ export function pileProblems(name: string, seen: PileSeen): string[] {
   const { deep, into, doing } = seen.through;
   if (deep > THROUGH_MOST) {
     say(`${into} ${(deep * 1000).toFixed(1)} mm into the book he holds, ${doing} (at most ${THROUGH_MOST * 1000})`);
+  }
+  const { worn } = seen;
+  if (worn.deep > WORN_MOST) {
+    say(`${worn.into} ${(worn.deep * 1000).toFixed(1)} mm into the book he holds, ${worn.doing} (at most ${WORN_MOST * 1000})`);
+  }
+  for (const through of seen.armsThrough) say(through);
+  if (seen.slid > SLID_MOST) {
+    say(`he slid ${(seen.slid * 1000).toFixed(0)} mm in a frame, ${seen.slidAt} (at most ${SLID_MOST * 1000})`);
+  }
+  if (seen.bent > BENT_MOST) {
+    say(`his right wrist bent ${seen.bent.toFixed(0)}° to its side, ${seen.bentAt} (at most ${BENT_MOST})`);
   }
   if (seen.leans > LEANS_MOST.carried) {
     say(`the stack's book carried ${seen.leans.toFixed(0)}° off standing (at most ${LEANS_MOST.carried})`);
