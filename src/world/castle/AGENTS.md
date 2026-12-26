@@ -203,7 +203,10 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
   builds. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
   Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
-  Keep yields inside the earth sheets and between ridges. The room budget only applies between generator steps.
+  Keep yields inside the earth sheets, turf rows, trees and horses. The room budget only applies between generator
+  steps. In CKQT-P4E1 one opening task took 1.4 s. The ward's grass alone used to run in a single step.
+  `roomBuildShare` reports milestones through the hold and opening. Keep them in order as the build changes.
+  The worker paints the ward's surfaces with the page's recipes. Keep fallback paints one per step.
 - `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.
   Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
   boxes into the wall and culled nothing: give it to what stirs alone.

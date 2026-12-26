@@ -11,7 +11,7 @@ import { Sculpt, taperTube } from '../../entities/models/shapes';
 import { clamp, damp, mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import { muscled, muscleLight } from './horseMuscle';
-import { surface } from './surfaces';
+import { surface } from './surfaceMaps';
 
 const COATS = {
   // sorted
@@ -44,7 +44,7 @@ function filled(rows: number[][], between: number): number[][] {
 }
 
 /** One horse, its hooves on the floor and its middle at its root, looking along +z. */
-function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
+function* buildHorse(coat: keyof typeof COATS, seed: number): Generator<void, Horse> {
   const { coat: hide, dark, sock, muzzle, blaze } = COATS[coat];
   const material = (color: number, roughness = 0.62): LitMaterial => new LitMaterial({ color, roughness });
   const M = { brass: new LitMaterial({ color: 0xd5a75e, metalness: 0.62, roughness: 0.36 }),
@@ -107,6 +107,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
         [0.09, 0.02, 0.061, 0.064], [0.102, 0.02, 0.046, 0.05]], true), M.muzzle, root, [x, 0, z]);
     }
   }
+  yield;
   // --- its neck, crest and mane ---
   body.add(sections([
     [-0.34, -0.1, 0.17, 0.22], [-0.12, -0.026, 0.238, 0.265], [0.08, 0.04, 0.213, 0.25],
@@ -148,6 +149,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     }
   }
   body.add(fall.geometry(), M.dark, neck);
+  yield;
   // Poll to lips. The blaze and noseband follow these very rings, even where the face narrows.
   const skull = [[-0.13, 0, 0.01, 0.015], [-0.09, -0.01, 0.091, 0.093], [-0.02, -0.026, 0.12, 0.147],
     [0.055, -0.043, 0.132, 0.167], [0.12, -0.065, 0.123, 0.157], [0.17, -0.08, 0.11, 0.135],
@@ -219,6 +221,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       V(x * 1.2 + 0.016, 0.113, 0.118), V(x + 0.045, 0.056 - strand() * 0.034, 0.18 + strand() * 0.028)],
       (u) => 0.018 * (1 - u ** 2 * 0.96), 7, 6), M.dark, head);
   }
+  yield;
   // --- its tail ---
   for (let k = 0; k < 9; k++) {
     const angle = (TAU * k) / 9;
@@ -226,14 +229,17 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     body.add(taperTube([V(x * 0.4, 0, 0), V(x, -0.16, -0.1 + z), V(x * 1.7, -0.5, -0.11 + z), V(x * 1.2, -0.86, -0.06 + z)],
       (s) => 0.032 * (1 - s * 0.7), 10, 6), M.dark, tail);
   }
+  yield;
   // Wash the coat towards the points and under the belly. Work on merged vertices in
   // their joint's coordinates so the colour stays on the animal when the neck bends.
   const base = new Color(hide), point = new Color(muzzle);
   const built = body.build();
   const hides = built.filter((mesh) => mesh.material === M.hide);
+  yield;
   muscled(hides, barrel, neck);
   muscled(hides.filter(mesh => mesh.parent === root), root, neck);
   for (const mesh of built) {
+    yield;
     if (mesh.material !== M.hide) continue;
     const { position } = mesh.geometry.attributes;
     const uv = new Float32Array(position.count * 2);
@@ -345,15 +351,18 @@ function shoulders(hides: readonly Mesh[], root: Node, neck: Node): void {
 }
 
 /** The horses in their stalls. */
-export function buildHorses(parent: Node): Horse[] {
-  return STALLS.flatMap((stall, k) => {
-    if (!stall.coat) return [];
-    const horse = buildHorse(stall.coat, k + 3);
+export function* buildHorses(parent: Node): Generator<void, Horse[]> {
+  const horses: Horse[] = [];
+  for (const [k, stall] of STALLS.entries()) {
+    if (!stall.coat) continue;
+    const horse = yield* buildHorse(stall.coat, k + 3);
     horse.root.name = `horse ${stall.name}`;
     const { x, z, turn } = within(PLACES.stable, stall.left, STABLE_DEEP - 1.22);
     horse.root.position.set(x, groundAt(x, z), z);
     horse.root.rotation.y = turn;
     parent.add(horse.root);
-    return [horse];
-  });
+    horses.push(horse);
+    yield;
+  }
+  return horses;
 }

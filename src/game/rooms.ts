@@ -45,7 +45,7 @@ import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
 import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
-import { markRoom } from '../world/roomMarks';
+import { markRoom, roomBuildShare } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
 import { finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
 import type { Profile } from '../types';
@@ -183,9 +183,16 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   };
   markRoom(at, 'its bar asked for');
   const build = async (progress: Progress): Promise<void> => {
-    progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-    await sayingStep(SAYS.room, () => finishRoom(at, painted, sliceOf(at)));
+    // The ward can spend several seconds building after the hold. Advance as pieces finish,
+    // leaving the last part of the build for the folk. Other rooms keep their timed glide.
+    const measured = at === 'castle';
+    const report = (): void => progress(0.55 * (roomBuildShare.get(at) ?? 0), 250);
+    if (measured) report();
+    else progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
+    const pause = measured ? () => { report(); return painted(); } : painted;
+    await sayingStep(SAYS.room, () => finishRoom(at, pause, sliceOf(at)));
     timed('built');
+    if (measured) progress(ROOM_BUILT.share, 900);
     await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
     timed('folk seated');
     progress(ROOM_COMPILED.from);
@@ -200,9 +207,10 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   // and all 45 MB of the keep handed over again in the first frame of it, `lab rust --room castleKeep`)
   roomOpening(at, true);
   // (its work begun at once, the bar told how far it is once it's up: the last share told before is told it then)
-  const told: { to: Progress | null; share: number } = { to: null, share: 0 };
+  const told: { to: Progress | null; share: number; glideMs?: number } = { to: null, share: 0 };
   const working = build((share, glideMs) => {
     told.share = share;
+    told.glideMs = glideMs;
     told.to?.(share, glideMs);
   });
   // (under the bar, shown full for a moment before the room: gone the moment its work was done, a short wait's bar was
@@ -210,7 +218,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const shown = async (progress: Progress): Promise<void> => {
     if (ROOM_BAR.reports) {
       told.to = progress;
-      progress(told.share);
+      progress(told.share, at === 'castle' ? told.glideMs : undefined);
     }
     await working;
     if (!ROOM_BAR.reports) return;

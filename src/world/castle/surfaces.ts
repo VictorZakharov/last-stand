@@ -1,18 +1,17 @@
-// Painted surfaces shared by both rooms. Keep one copy per design, independent of the number of props.
-import { readCtx2d } from '../../core/textures';
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
+// The same seeded recipes for an offscreen worker canvas or the page's fallback.
 import { mulberry, TAU } from '../../util';
 
 export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'weave' | 'wine';
-const painted = new Map<Surface, CanvasTexture>();
 
-export function surface(kind: Surface): CanvasTexture {
-  const kept = painted.get(kind);
-  if (kept) return kept;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' || kind === 'pool' || kind === 'burnish' ? 256 : 512;
-  // (read back for its grain: from a canvas of the GPU's, each waited for all it had been handed as the place opened)
-  const ctx = readCtx2d(canvas);
+/** The six maps used immediately by castleMats, then the stable and the uniforms. */
+export const WARD_PAINT: readonly Surface[] = [
+  'oak', 'sand', 'gravel', 'straw', 'firebrick', 'pool', 'bay', 'chestnut', 'grey', 'weave', 'burnish',
+];
+
+export const surfaceSize = (kind: Surface): number =>
+  kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' || kind === 'pool' || kind === 'burnish' ? 256 : 512;
+
+export function surfacePixels(kind: Surface, ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): ImageData {
   const random = mulberry(385);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
     ctx.fillStyle = colour;
@@ -378,16 +377,11 @@ export function surface(kind: Surface): CanvasTexture {
     star(413, 402, 38, '#e4ba68', 4);
     ring(413, 402, 35, '#714633', 2);
   }
-  const size = canvas.width;
+  const size = ctx.canvas.width;
   const image = ctx.getImageData(0, 0, size, size);
   for (let offset = 0; offset < image.data.length; offset += 4) {
     const grain = (random() - 0.5) * 19;
     for (let c = 0; c < 3; c++) image.data[offset + c] += grain;
   }
-  ctx.putImageData(image, 0, 0);
-  const map = new CanvasTexture(canvas);
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.colorSpace = SRGBColorSpace;
-  painted.set(kind, map);
-  return map;
+  return image;
 }

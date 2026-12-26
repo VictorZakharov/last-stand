@@ -273,6 +273,7 @@ function lamps(yard: Yard): PointLight[] {
 /** Everything that stands in the ward built into `group`: nine of its ten lights (the arch's is room.ts'). Its lamps, to be lit by the hour. */
 export function* buildYard(yard: Yard, ward: Ward): Generator<void, PointLight[], undefined> {
   watchFire(yard);
+  yield;
   well(yard);
   yield;
   smithy(yard);
@@ -280,10 +281,13 @@ export function* buildYard(yard: Yard, ward: Ward): Generator<void, PointLight[]
   stable(yard);
   yield;
   training(yard);
+  yield;
   kitchen(yard);
   yield;
   mews(yard);
+  yield;
   castellansTable(yard);
+  yield;
   banners(yard, ward);
   return lamps(yard);
 }

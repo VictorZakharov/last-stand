@@ -136,7 +136,7 @@ function slab(corners: readonly WardSpot[], tall: number): Geometry {
 }
 
 /** The garden's edge: the tall hedge, the balustrade, and what stands before them: the statue, benches and urns. */
-function edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, rng: () => number): void {
+function* edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, rng: () => number): Generator<void> {
   const { group, mats, obstacles } = yard;
   // (each line's outward side, a corner's between its two stretches', so what's laid out from it has no gap)
   const outwards = (line: readonly WardSpot[], by: number): WardSpot[] => line.map(([x, z], k) => {
@@ -158,15 +158,17 @@ function edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, 
   shut('garden hedge', HEDGE_LINE, high);
   const rail = piece(group, 'garden balustrade');
   const posts = outwards(RAIL_LINE, 0.16);
-  posts.forEach(([x, z], k) => {
+  for (const [k, [x, z]] of posts.entries()) {
     newel(rail, mats, x, 0, z);
     if (k) balustrade(rail, mats, new Vec3(posts[k - 1][0], 0, posts[k - 1][1]), new Vec3(x, 0, z));
-  });
+    yield;
+  }
   shut('garden balustrade', RAIL_LINE, RAIL.high);
   for (const corners of bedPieces()) ward.solids.push({ name: 'garden bed', at: new Mat4(), aloft: false, geometry: slab(corners, EDGING.high) });
   // --- the statues, on plinths ---
   for (const [east, south, tall] of [[0, -15.7, 1.45], [-6.6, -12.75, 1.05], [6.6, -12.55, 1.05]]) {
     const [x, z] = byFountain(east, south);
+    yield;
     const node = at(yard, 'warden statue', x, z, Math.atan2(-east, -south));
     plinth(node, mats);
     const figure = new Node();
@@ -210,12 +212,13 @@ const WOODS = 6;
 
 /** Woods in clumps on the hillside round the walls, thinner towards the haze: crowns, trunks and leaves, each one mesh a
  *  way round. */
-function woods(yard: Yard, green: GreenMats): void {
+function* woods(yard: Yard, green: GreenMats): Generator<void> {
   const rng = mulberry(145);
   const ways = Array.from({ length: WOODS }, (_, k) => ({
     parts: [] as Geometry[], stems: [] as Geometry[], leaves: new Planting(146 + k),
   }));
   for (let k = 0; k < 96; k++) {
+    if (k % 4 === 0) yield;
     const way = rng() * TAU, out = 50 + rng() * 36;
     if (!onLand(LAND.x + Math.sin(way) * out, LAND.z + Math.cos(way) * out)) continue;
     const { parts, stems, leaves } = ways[Math.floor((way / TAU) * WOODS)];
@@ -238,6 +241,7 @@ function woods(yard: Yard, green: GreenMats): void {
     stems.push(shapes.cylinder(0.14, 0.32, size * 1.2 + 3, 7).translate(x, y + size * 0.6 - 1.5, z));
   }
   for (const { parts, stems, leaves } of ways) {
+    yield;
     const node = piece(yard.group, 'woods');
     // (the garden is lifted onto the court: the land lies by the ward's own zero)
     node.position.y = -COURT;
@@ -273,16 +277,20 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   }
   rotunda(yard);
   yield;
-  edges(yard, ward, clipped, planting, rng);
+  yield* edges(yard, ward, clipped, planting, rng);
+  yield;
   climbers(yard, planting, rng);
   const lanterns = dressing(yard, planting);
   yield;
-  TREES.forEach(([east, south], k) => blossomTree(yard, green, east, south, 71 + k * 13));
-  woods(yard, green);
+  for (const [k, [east, south]] of TREES.entries()) {
+    blossomTree(yard, green, east, south, 71 + k * 13);
+    yield;
+  }
+  yield* woods(yard, green);
   yield;
   hedgeLeaves(planting);
   yield;
-  lawnGrass(piece(group, 'garden turf'), planting, green, obstacles);
+  yield* lawnGrass(piece(group, 'garden turf'), planting, green, obstacles);
   yield;
   const hedges = piece(group, 'garden hedges');
   hedges.add(clippedMesh(clipped, green));

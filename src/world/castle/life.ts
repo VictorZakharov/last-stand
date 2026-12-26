@@ -25,11 +25,11 @@ export interface CastleLife {
 export type Gone = (x: number, y: number, z: number) => boolean;
 
 /** The life of the ward built into `group`: whoever's on what's `gone` is left out with it. */
-export function castleLife(built: Built, gone: Gone, perches: readonly Vec3[]): CastleLife {
+export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]): Generator<void, CastleLife> {
   const beasts = new Node();
   beasts.name = 'castle beasts';
   built.group.add(beasts);
-  const horses = buildHorses(beasts);
+  const horses = yield* buildHorses(beasts);
   const birds = buildBirds(beasts, gone, perches);
   keepApart(beasts);
   const company = new Company({ ...built, horses });

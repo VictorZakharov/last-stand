@@ -30,7 +30,7 @@ const BOX = [-34, 34, -56, 25] as const;
 
 /** The grass and weeds that come up where nobody treads: thick along the walls' feet, thinner about what stands in the ward,
  *  and in worn islands between the ways. */
-export function verges(parent: Node, planting: Planting, green: GreenMats, obstacles: readonly Obstacle[]): void {
+export function* verges(parent: Node, planting: Planting, green: GreenMats, obstacles: readonly Obstacle[]): Generator<void> {
   const rng = mulberry(4711);
   const stood = standingOn(obstacles);
   const bare = (x: number, z: number): boolean => isBuilt(x, z) || stood.on(x, z, 0.03) || isCovered(x, z) || isPaved(x, z);
@@ -55,6 +55,7 @@ export function verges(parent: Node, planting: Planting, green: GreenMats, obsta
   // --- about what stands in it, and in islands ---
   const [x0, x1, z0, z1] = BOX;
   for (let tries = 0; tries < 13000; tries++) {
+    if (tries % 512 === 0) yield;
     const [x, z] = [x0 + rng() * (x1 - x0), z0 + rng() * (z1 - z0)];
     if (fromWalls(x, z) < 0.1) continue;
     const near = stood.nearest(x, z);
@@ -62,7 +63,7 @@ export function verges(parent: Node, planting: Planting, green: GreenMats, obsta
     if (rng() < Math.max(0.75 * Math.exp(-near / 0.12), island)) grow(x, z);
   }
   // --- and short grass where it's green ---
-  turf(parent, green.turf, BOX, (x, z) => {
+  yield* turf(parent, green.turf, BOX, (x, z) => {
     const inside = fromWalls(x, z);
     if (inside < 0.02 || bare(x, z)) return null;
     const thick = Math.max(turfAt(x, z), (1 - inside / 1.3) * 0.8);

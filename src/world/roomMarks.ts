@@ -7,6 +7,10 @@
 /** the marks' names begin so */
 export const ROOM_MARK = 'room ';
 
+/** A room can report real milestones while its builder advances, including during the door hold.
+ *  Only the opening bar reads these. A new build starts its own count from zero. */
+export const roomBuildShare = new Map<string, number>();
+
 /** Room `id`'s opening marked as having reached `what` now. */
 export function markRoom(id: string, what: string): void {
   if (typeof performance === 'undefined' || !performance.mark) return;

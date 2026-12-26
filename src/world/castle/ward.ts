@@ -45,8 +45,9 @@ export const bareX = (nth: number, share: number): number => (
   STRETCHES[nth] / 2 - bareAt(nth, share, LEANT.filter(([on]) => on === nth).map(([, from, to]) => [from, to])));
 
 /** Highwarden's walls and ground built under `group`. */
-export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[]): Generator<void, Ward, undefined> {
+export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void): Generator<void, Ward, undefined> {
   yield* ground(group, mats);
+  reached(0.2);
   yield;
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
   const glass = leadedGlass();
@@ -55,14 +56,17 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   for (let nth = 0; nth < RING.length; nth++) stretches.push(yield* stretch(raising, nth));
   for (let nth = 0; nth < RING.length; nth++) {
     if (nth !== GATE_AT) cornerTower(raising, nth);
-    if (nth % 3 === 2) yield;
+    yield;
   }
+  reached(0.27);
   gatehouse(raising);
+  yield;
   slide(framed(kept(raising, 'castle slide', { x: GATE.x, z: GATE.z + GATE.deep - 1.7, turn: Math.PI }), 0, 0, 0), mats);
   posternTower(raising);
   yield;
   const windings = yield* buildClimbs(raising, obstacles);
   terrace(raising);
+  yield;
   barracks(raising);
   yield;
   const keep = yield* keepOutside(raising, glass, updaters);

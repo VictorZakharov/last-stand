@@ -3,7 +3,7 @@
 import { valueNoise3 } from '../../core/patterns';
 import { CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, WAY_BACK, type WardSpot } from '../../data/castle';
 import {
-  alongLine, earthAt, FRONT, FRONT_FOOT, fromFrame, fromWalls, GATE, inFrame, KEEP, RAMP, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, type Frame,
+  alongLine, earthAt, FRONT, FRONT_FOOT, fromWalls, GATE, inFrame, KEEP, RAMP, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, type Frame,
 } from '../../data/castlePlan';
 import { apron, onPaving, way, type Paved } from './paving';
 import { within } from './plots';
@@ -27,19 +27,25 @@ export const LAID = [0.012, 0.0135, 0.02, 0.018, 0.0085, 0.0065, 0.005, 0.004];
 export const SAND = apron(SAND_R + 0.5, 0.12, 3, ...spotOf(PLACES.sand));
 
 /** A box on the ground in a frame of its own: x and z from and to (m). */
-interface Plot { frame: Frame; x: readonly [number, number]; z: readonly [number, number] }
-const plot = (frame: Frame, x0: number, x1: number, z0: number, z1: number): Plot => ({ frame, x: [x0, x1], z: [z0, z1] });
-const onPlot = ({ frame, x: [x0, x1], z: [z0, z1] }: Plot, x: number, z: number, past: number): boolean => {
-  const [left, out] = fromFrame(frame, x, z);
-  return left > x0 - past && left < x1 + past && out > z0 - past && out < z1 + past;
-};
+// Sampled for every candidate tuft. The seven frames stay fixed throughout the build.
+const plot = ({ x, z, turn }: Frame, x0: number, x1: number, z0: number, z1: number) =>
+  ({ x, z, cos: Math.cos(turn), sin: Math.sin(turn), x0, x1, z0, z1 });
 /** what's roofed over or matted, where nothing grows: the smithy, the stable, the barracks, the stores' lean-to, the mews, the
  *  kitchen's table and the castellan's */
-const COVERED: readonly Plot[] = [
+const COVERED = [
   plot(PLACES.smithy, -5.2, 5.2, 0, 6.4), plot(PLACES.stable, -7.4, 7.4, 0, 6.6), plot(PLACES.barracks, -5.8, 5.8, 0, 5), plot(PLACES.stores, -3, 3, 0, 3),
   plot(PLACES.mews, -2.6, 2.6, 0, 3), plot(PLACES.cauldron, -2.4, 2.4, -2.2, 2.8), plot(PLACES.table, -2, 2, -1.6, 1.6),
 ];
-export const isCovered = (x: number, z: number, past = 0): boolean => COVERED.some((one) => onPlot(one, x, z, past));
+export function isCovered(x: number, z: number, past = 0): boolean {
+  for (const p of COVERED) {
+    const dx = x - p.x, dz = z - p.z;
+    const left = dx * p.cos - dz * p.sin;
+    if (left <= p.x0 - past || left >= p.x1 + past) continue;
+    const out = dx * p.sin + dz * p.cos;
+    if (out > p.z0 - past && out < p.z1 + past) return true;
+  }
+  return false;
+}
 
 /** Whether a wall, a stair or a building stands on the ground at a spot, so nothing's laid on it. */
 export function isBuilt(x: number, z: number, past = 0.1): boolean {

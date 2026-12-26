@@ -40,7 +40,7 @@ export function* dressWard(yard: Yard, green: GreenMats): Generator<void, void, 
     }
   }
   yield;
-  verges(group, planting, green, yard.obstacles);
+  yield* verges(group, planting, green, yard.obstacles);
   yield;
   herbBeds(yard, planting);
   planting.build(group, green);

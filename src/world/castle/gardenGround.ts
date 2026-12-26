@@ -151,13 +151,14 @@ function threshold(parent: Node, mats: CastleMats): void {
 
 /** Grass standing in the lawn, thickest where the shears don't reach (along the kerbs, the beds, what stands on it), with
  *  daisies in drifts. */
-export function lawnGrass(parent: Node, planting: Planting, green: GreenMats, obstacles: readonly Obstacle[]): void {
+export function* lawnGrass(parent: Node, planting: Planting, green: GreenMats, obstacles: readonly Obstacle[]): Generator<void> {
   const rng = mulberry(907);
   const edge = [...HEDGE_LINE, ...RAIL_LINE.slice(1)].map(([x, z]) => byFountain(x, z));
   const beds = BEDS.map((line) => line.map(([x, z]) => byFountain(x * 1.03, z * 1.03)));
   const kerbs = standingOn([...beds, ...WALKS.flatMap((one) => one.kerbs)].flat().map(([x, z]) => ({ x, z, r: 0, h: 0 })));
   const stood = standingOn(obstacles);
   for (let tries = 0; tries < 5200; tries++) {
+    if (tries % 512 === 0) yield;
     const [x, z] = [GARDEN.x0 + rng() * (GARDEN.x1 - GARDEN.x0), GARDEN.z0 + rng() * (GARDEN.z1 - GARDEN.z0)];
     if (!within(edge, x, z) || WALKS.some((paved) => onPaving(paved, x, z)) || beds.some((line) => within(line, x, z))) continue;
     if (stood.on(x, z, 0.02)) continue;
@@ -168,7 +169,7 @@ export function lawnGrass(parent: Node, planting: Planting, green: GreenMats, ob
     if (rng() < drift * 0.6) for (let k = 0; k < 2; k++) planting.flower(x + (rng() - 0.5) * 0.35, 0.1 + rng() * 0.03, z + (rng() - 0.5) * 0.35, 0.045,
       k ? 0xc9c4b2 : 0xd9b23a);
   }
-  turf(parent, green.turf, [GARDEN.x0, GARDEN.x1, GARDEN.z0, GARDEN.z1], (x, z) => {
+  yield* turf(parent, green.turf, [GARDEN.x0, GARDEN.x1, GARDEN.z0, GARDEN.z1], (x, z) => {
     if (!within(edge, x, z) || WALKS.some((paved) => onPaving(paved, x, z)) || beds.some((line) => within(line, x, z))) return null;
     if (stood.on(x, z, 0)) return null;
     const dry = valueNoise3(x * 0.4, 7.2, z * 0.4, 53), light = 0.86 + 0.34 * valueNoise3(x * 1.7, 1.3, z * 1.7, 54);

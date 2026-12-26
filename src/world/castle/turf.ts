@@ -82,24 +82,27 @@ function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number
 }
 
 /** Short grass over the box from (x0, z0) to (x1, z1), as `sward` has it, on ground `floor` high. */
-export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: readonly [number, number, number, number], sward: Sward, seed: number,
-  floor: (x: number, z: number) => number = () => 0): void {
+export function* turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: readonly [number, number, number, number], sward: Sward, seed: number,
+  floor: (x: number, z: number) => number = () => 0): Generator<void> {
   const rng = mulberry(seed), more = mulberry(seed + 1);
   const cells = new Map<string, { laid: Laid; colours: number[] }>();
   for (let row = 0; row < (z1 - z0) / SHEET.apart; row++) {
+    if (row % 3 === 0) yield;
     for (let column = 0; column < (x1 - x0) / SHEET.apart; column++) {
       const [across, on] = [rng(), rng()];
       const [x, z] = [x0 + (column + across) * SHEET.apart, z0 + (row + on) * SHEET.apart];
-      const [pick, ...drawn] = [rng(), rng(), rng(), rng(), rng()];
+      const pick = rng(), firstTurn = rng(), firstLean = rng(), firstAlong = rng(), firstTall = rng();
       const grown = sward(x, z);
       if (!grown) continue;
       const sheets = grown.sheets ?? grown.thick;
+      if (pick >= sheets) continue;
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-      if (pick < sheets && !cells.has(key)) cells.set(key, { laid: new Laid(), colours: [] });
+      if (!cells.has(key)) cells.set(key, { laid: new Laid(), colours: [] });
       // (what stands beside the first is drawn from a stream of its own, so no other blade moves for it, and is dealt evenly over
       //  the spot: drawn round the first, ten sheets were one clump with bare earth to the next)
       for (let k = 0; pick + k < sheets; k++) {
-        const [turn, lean, along, tall] = k ? [more(), more(), more(), more()] : drawn;
+        const turn = k ? more() : firstTurn, lean = k ? more() : firstLean;
+        const along = k ? more() : firstAlong, tall = k ? more() : firstTall;
         const [dealtX, dealtZ] = [(across + k * 0.7549) % 1, (on + k * 0.5698) % 1];
         // (every third lies low among the others where they close, in their shade: all upright, they're seen edge on from above,
         //  the earth between)
@@ -111,6 +114,7 @@ export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: read
     }
   }
   for (const { laid, colours } of cells.values()) {
+    yield;
     const made = laid.geometry();
     made.setAttribute('color', new Attribute(new Float32Array(colours), 3));
     const mesh = put(parent, made, material, 0, 0, 0);

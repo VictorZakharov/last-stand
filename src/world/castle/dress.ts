@@ -7,7 +7,7 @@ import {
   Bone, Color, DoubleSide, floats, Geometry, indexOf, LitMaterial, mergeGeometries, mergeVertices, Node, Skeleton, SkinnedMesh, Vec3,
   type Mesh,
 } from '../../engine/api/index.ts';
-import { surface } from './surfaces';
+import { surface } from './surfaceMaps';
 
 /** what a piece is made of */
 export type Stuff = 'cloth' | 'metal' | 'skin';

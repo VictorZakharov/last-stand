@@ -14,6 +14,7 @@ import { showUpper, standAt, standsAloft } from '../ground';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
+import { roomBuildShare } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
 import { sunHeight } from '../skyClock';
@@ -31,6 +32,8 @@ import { castleMats } from './mats';
 import { dressWard } from './provisions';
 import { buildWard, climbing } from './ward';
 import { marbleAhead } from './marble';
+import { paintAhead, surface } from './surfaceMaps';
+import { WARD_PAINT } from './surfaces';
 import { wardRelief } from './wardFloors';
 import { prepare } from './wardPrep';
 import { cullAcross } from './wardSight';
@@ -56,19 +59,28 @@ const LIT_THERE = 4;
 /** Highwarden built into `group`. */
 export function* buildCastle(group: Node, workers = false): Generator<void | PromiseLike<unknown>, Room, undefined> {
   // The studio also drives this generator synchronously. In play overlap both floors with the scenery.
+  const reached = (share: number): void => { roomBuildShare.set('castle', share); };
+  reached(0);
   const floors = workers ? prepare('floors') : null;
-  yield workers ? Promise.all([stoneAhead(), marbleAhead()]) : stoneAhead();
+  yield workers ? Promise.all([stoneAhead(), marbleAhead(), paintAhead()]) : stoneAhead();
+  if (workers) for (const kind of WARD_PAINT) {
+    surface(kind);
+    yield;
+  }
   const mats = castleMats();
+  reached(0.08);
   yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
-  const ward = yield* buildWard(group, mats, obstacles, updaters);
+  const ward = yield* buildWard(group, mats, obstacles, updaters, reached);
+  reached(0.33);
   // (the turrets' newels stand on both floors: all the rest is the ground's)
   const newels = new Set(obstacles);
   yield;
   const seats: Room['seats'] = [];
   const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
   const lamps = yield* buildYard(yard, ward);
+  reached(0.41);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
   arch.position.set(WAY_BACK.x, 0, WAY_BACK.z);
@@ -81,6 +93,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   yield;
   const green = greenMats();
   yield* dressWard(yard, green);
+  reached(0.62);
   climbing(ward, green);
   yield;
   // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
@@ -93,7 +106,9 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   let prepared: Room['relief'] | null = null;
   if (floors) yield floors.then((grid) => { prepared = grid; });
   const relief = prepared ?? (yield* wardRelief());
+  reached(0.8);
   onlyLargeCast(group);
+  yield;
   // (merged in cells, so what's behind him isn't drawn)
   for (const place of [group, grounds]) {
     place.userData.mergeCell = CELL.size;
@@ -109,14 +124,18 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft);
   }
-  wall.seal();
+  yield;
+  yield* wall.sealing(128);
+  yield;
   const sky = buildHourSky();
   group.add(sky.mesh);
   keepApart(sky.mesh);
   updaters.push(sky.update);
   for (const obstacle of obstacles) if (!newels.has(obstacle)) obstacle.aloft ??= false;
   const cutting = new CutAway(ward.cuts);
-  const life = castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
+  yield;
+  const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
+  reached(0.9);
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
   const across = cullAcross(group, walls, () => !cutting.now().length);
