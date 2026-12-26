@@ -10,6 +10,7 @@ import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower }
 import { climbing, watchmanNow } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
 import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
+import { houseDoor } from '../../../src/data/houses';
 import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
 import { tableTalk } from '../../../src/game/farmInn';
 import { updateFloaters } from '../../../src/ui/floaters';
@@ -329,6 +330,35 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         problems.push(`villagelife: the archers were never built (queued: ${queuedBehind().join('; ') || 'nothing'}; stood: ${posts().map((node) => node.name).join(', ')})`);
       }
     }
+    if (wants('farm') || wants('farmRoutes')) {
+      for (const id of WORKERS) {
+        let worst = 0, where = '', carried = 0;
+        const { rise, supper, bed } = FARM[id];
+        const door = houseDoor(id === 'stockman' ? 'apiary' : 'dyehouse');
+        let departure = Infinity, arrival = Infinity;
+        for (const start of [rise, 11, 11.5, supper, bed]) {
+          for (let k = 0; k < 1200; k++) {
+            const visit = whereabouts(id, start + k / 14400, k / 4, false);
+            if (visit.place !== 'outside') continue;
+            // The first and last visible steps must reach the same door, even on the longer mill walk.
+            if (start === rise && k === 0) departure = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
+            if (start === bed) arrival = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
+            if (visit.chore === 'carry') carried++;
+            const [a, b] = options.canary && k === 0 ? [GARDEN.x - 3.7, GARDEN.z - 1.55] : visit.at;
+            const pushed = new Vec3(a, 0, b);
+            resolveWorld(pushed, 0.25);
+            const d = Math.hypot(pushed.x - a, pushed.z - b);
+            if (d > worst) { worst = d; where = [start, k / 4, a, b].map(n => n.toFixed(2)).join(' '); }
+          }
+        }
+        lines.push(id + ' carrying ' + carried / 4 + 's, worst push ' + worst.toFixed(3) + 'm at ' + where);
+        lines.push(id + ' doorstep at dawn ' + departure.toFixed(2) + 'm, after supper ' + arrival.toFixed(2) + 'm');
+        if (departure > 1 || arrival > 1.1) problems.push(id + ' missed home');
+        if (worst > 0.06) problems.push(id + ' into an obstacle at ' + where);
+        if (id === 'marketGardener' && carried < 100) problems.push('no delivery');
+        if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
+      }
+    }
     if (wants('farm')) {
       G.player.place(new Vec3(-44, 0, -25), 0);
       holdHour(11);
@@ -343,24 +373,6 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         const { moment, line } = seen(lab, id, eye, at);
         moments.push(moment);
         lines.push(line);
-        let worst = 0, where = '', carried = 0;
-        const { rise, supper, bed } = FARM[id];
-        for (const start of [rise, 11, 11.5, supper, bed]) {
-          for (let k = 0; k < 1200; k++) {
-            const visit = whereabouts(id, start + k / 14400, k / 4, false);
-            if (visit.place !== 'outside') continue;
-            if (visit.chore === 'carry') carried++;
-            const [a, b] = options.canary && k === 0 ? [GARDEN.x - 3.7, GARDEN.z - 1.55] : visit.at;
-            const pushed = new Vec3(a, 0, b);
-            resolveWorld(pushed, 0.25);
-            const d = Math.hypot(pushed.x - a, pushed.z - b);
-            if (d > worst) { worst = d; where = [start, k / 4, a, b].map(n => n.toFixed(2)).join(' '); }
-          }
-        }
-        lines.push(id + ' carrying ' + carried / 4 + 's, worst push ' + worst.toFixed(3) + 'm at ' + where);
-        if (worst > 0.06) problems.push(id + ' into an obstacle at ' + where);
-        if (id === 'marketGardener' && carried < 100) problems.push('no delivery');
-        if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
         for (const chore of ['fill', 'pour'] as const) {
           let time = 0;
           while (time < 150 && whereabouts(id, 11, time, false).chore !== chore) time += 0.05;
@@ -395,6 +407,11 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         await lab.step(12);
       }
       farmStudy.seconds = null;
+      holdHour(FARM.stockman.rise + 0.6 / 3600);
+      await lab.step(8);
+      const millDoor = houseDoor('apiary');
+      moments.push(seen(lab, 'hob-at-home', new Vec3(millDoor.x + 6, 2.1, millDoor.z - 3),
+        new Vec3(millDoor.x + 0.5, 1.25, millDoor.z)).moment);
       holdHour(11.5 + 16 / 3600);
       await lab.step(8);
       const box = farmCamera('marketGardener');
@@ -584,7 +601,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     const caught = options.only.includes('pets')
       ? problems.includes('Fear missing dog') && problems.includes('Fear missing cat')
         && problems.includes('Dog or hand stayed still') && problems.length === 3
-      : options.only.includes('farm')
+      : options.only.includes('farm') || options.only.includes('farmRoutes')
       ? problems.some(line => line.includes('into an obstacle'))
       : options.only.includes('shadows')
       ? KINDS.every((kind) => problems.some((line) => line.includes(`the ${kind}'s shadow comes and goes`)))
