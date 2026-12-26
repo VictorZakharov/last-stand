@@ -1,5 +1,6 @@
 // A process of `lab sitmotions`: a class's hero built in Node, sat by the game's own code (`Player.update`,
 // `entities/sitting.ts`) on each kind of seat with each thing he can hold, and up again, read frame by frame.
+import { planStep } from './chairPlan.mjs';
 import { buildHero } from './hero.mjs';
 import { gameHost } from './host.mjs';
 import { SEAT_KINDS, stageSeat } from './seatStage.mjs';
@@ -44,7 +45,7 @@ const IN_HAND = 0.3;
  *  passed through the first way as it settled into the second) */
 const BACK = { off: 1, turned: 22, leftTurned: 32 };
 
-const { classId, only, seats: kinds, deal: [mine, among], canary } = JSON.parse(process.argv[2]);
+const { classId, only, seats: kinds, deal: [mine, among], canary, plan, tries } = JSON.parse(process.argv[2]);
 const host = await gameHost({ width: 1280, height: 720 });
 const { load } = host;
 await paintNothing(load);
@@ -56,6 +57,7 @@ const { SLOT_INFO } = await load('/src/data/items.ts');
 const { bodyShape, breaches, measureBody } = await load('/src/entities/models/anatomy.ts');
 const { armsInLegs } = await load('/tools/lab/page/armsInLegs.ts');
 const { armsInBody } = await load('/tools/lab/page/armsIn.ts');
+const { InChair } = await load('/tools/lab/page/inChair.ts');
 const { motionNamed } = await load('/src/entities/sitMotions.ts');
 const { seatSpotAt } = await load('/src/world/seats.ts');
 const { beltShape, depthInBody, depthInSolids, pointsOver } = await load('/tools/pose/touch.ts');
@@ -114,6 +116,12 @@ const degrees = (radians) => radians * 180 / Math.PI;
 /** Keeps the worst of each thing read, and when. */
 class Worst {
   found = {};
+  said = [];
+  /** A fault said whole, read elsewhere. */
+  say(fault) {
+    this.said.push(fault);
+  }
+
   see(what, by, limit, at) {
     if (by <= limit) return;
     const had = this.found[what];
@@ -124,8 +132,8 @@ class Worst {
     }
   }
   lines(unit = 'cm') {
-    return Object.entries(this.found).map(([what, { by, at, frames }]) => (
-      `${what} ${by.toFixed(0)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`));
+    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, frames }]) => (
+      `${what} ${by.toFixed(0)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`))];
   }
 }
 
@@ -209,7 +217,7 @@ class ComesBack {
 }
 
 /** He sits on a seat of `kind` with `holding`, and up again. */
-async function play(holding, kind) {
+async function play(holding, kind, words = '') {
   const seat = await stageSeat(load, kind);
   const into = kind === 'bed' ? INTO.bedding : INTO.seat;
   const hides = !!SEAT_KINDS[kind].highBacked;
@@ -250,6 +258,8 @@ async function play(holding, kind) {
   const worst = new Worst(), last = new Map(), inSeat = [];
   const took = {};
   let by = hides ? UNSEEN : LAP, at = 'walking', since = 0, sat = 0, frames = 0;
+  const inChair = hides ? new InChair(model, seat) : null, steps = [];
+  let missed = false;
   const read = () => {
     const pose = hero.sitting.pose;
     if (pose?.motion) by = pose.motion;
@@ -284,6 +294,10 @@ async function play(holding, kind) {
         worst.see(`${name}'s far end goes`, most * 100, by === LAP ? JUMP.lapEndGoes : JUMP.endGoes, when);
       }
       last.set(points, ends);
+    }
+    if (unseen) {
+      inChair.observe(when, pose?.w ?? 0);
+      if (plan) steps.push(planStep(joints, seat, when, hero.sitting.u));
     }
     if (at === 'walking' || !pose || frames++ % READS_DEPTH) return;
     for (const { name, by } of breaches(measureBody(joints, { L: hands.L.vis, R: hands.R.vis }))) {
@@ -335,6 +349,7 @@ async function play(holding, kind) {
   until('walking', () => hero.sitting.phase === 'down');
   until('down', () => hero.sitting.phase === 'sat');
   until('sat', () => (sat += STEP) > SITS);
+  missed = !!inChair && !inChair.caught();
   hero.sitting.stand();
   // (hurried, as a key or a foe gets him up: what's flung then is flung only then)
   hero.sitting.hurries = true;
@@ -364,12 +379,17 @@ async function play(holding, kind) {
     worst.see(`${name} off his fist, up again,`, back[k].off, BACK.off, 'the end');
     worst.see(`${name} in his fist, up again, turned`, back[k].turned, left ? BACK.leftTurned : BACK.turned, 'the end');
   });
+  for (const said of inChair?.problems() ?? []) worst.say(said);
+  if (missed) worst.say('the canary (his elbow put in the middle of the chair\'s back) was missed');
+  // (drawn by the process that asked: no canvas is painted here)
+  if (plan && hides) process.send({ plan: { name: `${classId} ${holding.name} ${words}`.trim(), steps } });
   const lasts = `down ${(took.down ?? 0).toFixed(1)} s, up ${(took.up ?? 0).toFixed(1)} s`;
+  const notes = [inChair?.summary(), ...(plan ? inChair?.listed ?? [] : [])].filter(Boolean);
   const wrong = worst.lines();
   for (const said of canary && hangs ? ['into his belt', 'off its hook'] : []) {
     if (!wrong.some((line) => line.includes(said))) throw new Error(`the canary (${holding.name} ${said}) was missed`);
   }
-  return { name: `${holding.name} on the ${kind}`, by, lasts, wrong };
+  return { name: `${holding.name} on the ${kind}`, by, lasts, notes, wrong };
 }
 
 /** Every motion's file at hand, as his walk to a seat fetches it in play. */
@@ -382,16 +402,24 @@ async function fetchMotions() {
 await fetchMotions();
 const named = ({ name }) => !only || only.some((each) => name.toLowerCase().includes(each.toLowerCase()));
 const asked = holdings().filter(named).filter((_, k) => k % among === mine);
-for (const holding of asked) {
-  for (const kind of kinds) {
-    try {
-      const { name, by, lasts, wrong } = await play(holding, kind);
-      const line = `${wrong.length ? 'WRONG' : 'clear'} ${name}: ${by}, ${lasts}`;
-      process.send({ line, wrong: wrong.map((each) => `${name}: ${each}`) });
-    } catch (error) {
-      const name = `${holding.name} on the ${kind}`;
-      process.send({ line: `WRONG ${name}`, wrong: [`${name}: ${error.stack}`] });
-    }
+/** each set of values asked for (`--tries`), or the game's own alone */
+const sets = tries ?? [{ words: '', tunes: {} }];
+/** every value the sets change as the game has it, put back before each */
+const paths = [...new Set(sets.flatMap(({ tunes }) => Object.keys(tunes)))];
+const untuned = paths.map((path) => [path, globalThis.__tuned(path)]);
+const cases = sets.flatMap((set) => asked.flatMap((holding) => kinds.map((kind) => ({ ...set, holding, kind }))));
+for (const { words, tunes, holding, kind } of cases) {
+  try {
+    for (const [path, value] of [...untuned, ...Object.entries(tunes)]) globalThis.__tune(path, value);
+    const began = performance.now();
+    const { name: sits, by, lasts: took, notes = [], wrong } = await play(holding, kind, words);
+    const name = [sits, words].filter(Boolean).join(' with ');
+    const lasts = `${took} (read in ${((performance.now() - began) / 1000).toFixed(1)} s)`;
+    const line = [`${wrong.length ? 'WRONG' : 'clear'} ${name}: ${by}, ${lasts}`, ...notes].join('\n    ');
+    process.send({ line, wrong: wrong.map((each) => `${name}: ${each}`) });
+  } catch (error) {
+    const name = `${holding.name} on the ${kind}`;
+    process.send({ line: `WRONG ${name}`, wrong: [`${name}: ${error.stack}`] });
   }
 }
 // (what it said is on its way: ended at once, Node on Windows fails closing its pipe)

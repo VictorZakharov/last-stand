@@ -92,7 +92,7 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), 
   A pose part-way between standing and sat puts them under the floor: Bertram's and Odo's shoes went 10 cm into it
   halfway down to their boards. And a seat is come to on his own steps before he goes down: Bertram comes round his
   stool from behind (`stoolPose` in `world/chessVisit.ts`), and going down as he stepped, the pose had his legs with a
-  foot still 20 cm behind him and both feet glided round with him. He gets up by the seat's own pose (`chairPose`):
+  foot still 20 cm behind him and both feet glided round with him. He gets up by the seat's own pose (`chairPlace`):
   the way down played back left a foot half a metre behind him.
 - **A step a standing body takes goes from rest to rest** (`fromRest`, `standingStep`). Up 2 cm in its first frame, as
   a stride's is, it bent a straight knee 16 to 34 degrees. It lands flat, as it then stands: tipped onto its heel, it

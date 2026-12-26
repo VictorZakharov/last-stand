@@ -30,6 +30,19 @@ outside the body's own shape: his idle turns a wand a few degrees in his fist, s
 studio went 6 cm into his coat in the game, half a metre from his hand, and every reading passed it. Its canary puts what he
 holds through the middle of his belt for a frame; missed, either canary throws.
 
+On the `chesschair`, and the `homechair` he comes to from 14 cm further out, how deep he goes into the chair and the table is read too, every frame from the first of his way in to
+the last of his way out (`page/inChair.ts`, which `lab sit` runs on the game's own chairs): his arms, his legs and his
+trunk by the capsules and ellipsoids round his bones, and what's drawn of him by its points, one frame in three. A
+line says the deepest of each in the chair's back, its seat and the table; a limb over 1.5 cm in, or what's drawn of
+him over 2 (3 for a hem brushing the table's edge), is wrong. His thighs and what he sits on may press into the cushion
+once he's down on it, his back into the chair's, and his hands hold its rail and the seat's edges, but the skin of one no more than 1 cm into a knob on the rail's end (laid on the rail, it stood through his palm by 1.4 to 1.7 cm on 18 frames read). What hangs from his hips is judged
+against the seat on his feet alone: as he sits it hangs straight down through any seat, on `main` too. Its canary stands him with his right elbow in the middle of
+the back, then his right hand's skin in the middle of each knob.
+
+`--plan` draws each such sit from above and from the side, a picture in `out/sitmotions/` (`headless/chairPlan.mjs`), and
+lists every frame he's in the chair, with how high his hips are and how far his knees bend as he walks (a half-squat shows there). `--tries "roundChair.out=0.4 | roundChair.out=0.36;roundChair.stands=0.42"` runs the
+same sits once for each set of values in one boot, some 10 seconds a sit.
+
 The floor is level and at 0 (`stageSeat` throws if it isn't). It was the arena's own at first, whose dais stands 35 cm
 high in its middle, right where the seats were: he sat 35 cm over every seat and nothing ever met one, or the floor.
 Asked for a holding none has (`--only "Axe and shield"`; it's `Axe+shield`), it throws: it read no sit and passed. The

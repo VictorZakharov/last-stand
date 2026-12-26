@@ -4,7 +4,6 @@ import { addressing, hush } from '../audio/speech';
 import { clamp, damp } from '../util';
 import { Box3, Mesh, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SatOn } from '../entities/models/person/worn';
-import type { SeatSpot } from './seatKit';
 import { CHESS_WALK_PACE, PLAYERS, setAway, type Villager } from '../chess/villagers';
 import { G } from '../state';
 import { WALK, TURN_ON_SPOT } from '../data/tavern';
@@ -13,8 +12,8 @@ import { sitPose } from '../entities/models/sit';
 import { boardWorld, chessSpot, chessTable } from './chessTable';
 import { chessReach } from './chessReach';
 import { walkPath } from './walkPath';
-import { beat, chairFacing, chairHands, chairPose } from '../entities/chair';
-import { seatTaken } from './seats';
+import { beat, chairFacing, chairHands, chairPlace, ROUND_CHAIR, type ChairPlace } from '../entities/chair';
+import { seatTaken, type SeatSpot } from './seats';
 import { other, type Colour } from '../chess/rules';
 
 /** Bertram onto his stool at the board: how long he takes (s), how far on he's come round it, and how far on he starts
@@ -23,10 +22,11 @@ const ONTO_STOOL = { takes: 1.5, there: 0.6, down: 0.42 };
 /**
  * Bertram onto his stool, `u` of the way: he comes round it from behind on his own steps, then goes down. (Down from
  * 0.3 as he stepped, the pose had his legs with one foot still 20 cm behind him, and both glided round with him. He
- * gets up as `chairPose` has it: back off it this fast, a foot was left half a metre behind him.)
+ * gets up as `chairPlace` has it: back off it this fast, a foot was left half a metre behind him.)
  */
-function stoolPose(u: number): { down: number; back: number; out: number } {
-  return { down: beat(u, ONTO_STOOL.down, 1), back: beat(u, 0, ONTO_STOOL.there), out: 0 };
+function ontoStool(s: SeatSpot, from: Vec3, u: number): ChairPlace {
+  const back = beat(u, 0, ONTO_STOOL.there);
+  return { x: from.x + (s.x - from.x) * back, z: from.z + (s.z - from.z) * back, down: beat(u, ONTO_STOOL.down, 1), foot: s.foot };
 }
 
 /** The seat at `spot` as drawn, for what hangs on whoever sits there: its top's middle, its turn and its half sizes. */
@@ -44,6 +44,12 @@ function seatUnder({ seat, yaw }: SeatSpot): SatOn | undefined {
   const middle = box.getCenter(new Vec3()).setY(box.max.y).applyQuaternion(turn), size = box.getSize(new Vec3());
   return [middle.x, middle.y, middle.z, yaw, size.x / 2, size.z / 2];
 }
+
+/** how much longer than a hero Odo takes over his chair, down and up: at a hero's pace he went round it at 1.9 m/s, his
+ *  legs, used to 1.2, trailed behind him, and he came round it crouched */
+const ODO_SITS = 1.5;
+/** how far ahead of their hips a villager's feet stand once he's sat (m) */
+const SAT_FOOT = 0.28;
 
 /** `mine`: he comes to this game's own hero (else to a partner's, who alone hears him). */
 function visit(id: Villager, side: Colour, mine: boolean) {
@@ -80,8 +86,12 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   const gait = player?.gait;
   let settled: SatOn | undefined;
   let elapsed = 0, sit = 0, pace = 0, progress = 0, returning = false;
+  // (how far ahead of his hips his feet stand: Odo's stay put as he sits back and draws his chair in)
+  let foot = odo ? 0 : SAT_FOOT;
+  const feet = new Vec3(), feetWere = new Vec3();
+  let goal: { x: number; z: number } | null = null;
   // (one way down and another up, which meet sat: turned back on his way down, he goes back up as he came)
-  let seatPose = keeper ? stoolPose : (u: number) => chairPose(spot!, u);
+  let seatPlace = keeper ? ontoStool : chairPlace;
   // Restoring a quaternion after a visit can leave x and z at half turns.
   // Turning just the middle Euler angle then turns him the other way.
   const facing = new Vec3(0, 0, 1).applyQuaternion(rotation);
@@ -108,7 +118,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   function leave() {
     if (returning) return;
     returning = true;
-    if (progress === 1) seatPose = u => chairPose(spot!, u);
+    if (progress === 1) seatPlace = chairPlace;
     if (mine) hush('approach');
     if (!scholar) {
       const at = progress > 0 ? edge : root.position;
@@ -161,9 +171,10 @@ function visit(id: Villager, side: Colour, mine: boolean) {
       scholar.page.visible = false;
     } else if (player && gait) {
       let speed = 0;
+      goal = null;
       const rising = returning && progress > 0;
       if (returning && progress > 0) {
-        progress = Math.max(0, progress - dt / (odo ? 2.1 : 1.1));
+        progress = Math.max(0, progress - dt / (odo ? ROUND_CHAIR.takes[1] * ODO_SITS : 1.1));
       } else if (route.length) {
         const [x, z] = route[0], dx = x - root.position.x, dz = z - root.position.z;
         const dist = Math.hypot(dx, dz);
@@ -181,15 +192,23 @@ function visit(id: Villager, side: Colour, mine: boolean) {
         pace = 0;
         if (progress > 0 || turn(returning ? workYaw : chairFacing(spot!, 0), dt) < 0.08) {
           if (returning) return true;
-          progress = Math.min(1, progress + dt / (odo ? 2.35 : ONTO_STOOL.takes));
+          progress = Math.min(1, progress + dt / (odo ? ROUND_CHAIR.takes[0] * ODO_SITS : ONTO_STOOL.takes));
         }
       }
       if (progress > 0 || rising) {
         heading = chairFacing(spot!, progress);
-        const { down, back, out } = seatPose(progress);
-        sit = down;
-        root.position.set(edge.x + (spot!.x - edge.x) * back, 0, edge.z + (spot!.z - edge.z) * back)
-          .addScaledVector(forward, -out);
+        const place = seatPlace(spot!, edge, progress);
+        sit = place.down;
+        feetWere.copy(root.position).addScaledVector(forward, foot);
+        if (odo) foot = place.foot;
+        root.position.set(place.x, 0, place.z);
+        // (his legs walk him round the chair as anywhere, by how the place of his feet moves, which stays put as he
+        // sits back)
+        if (odo) {
+          feet.copy(root.position).addScaledVector(forward, foot).sub(feetWere).divideScalar(dt);
+          speed = feet.length();
+          if (speed > 0.01) goal = { x: feet.x, z: feet.z };
+        }
       }
       // The four-player setup can use Bertram's stool as soon as he is clear of it.
       if (keeper && returning && !progress) spot!.seat.reserved = false;
@@ -209,9 +228,9 @@ function visit(id: Villager, side: Colour, mine: boolean) {
         j.neck.rotation.x = sit * (0.23 + 0.06 * Math.sin(elapsed * 1.4));
         gait.cycle();
         gait.standOrWalk(gait.stands(speed));
-        const weight = sitPose(j, { w: sit, hip, foot: 0.28, before: 0, after: 0 }, elapsed);
+        const weight = sitPose(j, { w: sit, hip, foot, before: 0, after: 0 }, elapsed);
         // (sat too, at no weight: left out there, his legs were still a little the solver's in the last frame before)
-        gait.plant(dt, null, weight);
+        gait.plant(dt, goal, weight);
         // Keep the stride on the route. Share a glance between the neck and head, easing back to the board.
         if (hero) root.worldToLocal(listener);
         const yaw = hero ? Math.atan2(listener.x, listener.z) : 0;
@@ -242,7 +261,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
     spot!.seat.reserved = false;
     actor!.worn.satOn = null;
     actor!.worn.restsAs = 'calm';
-    chairPose(spot!, 0);
+    chairPlace(spot!, edge, 0);
     scholarTrip?.restore();
     root.position.copy(position);
     if (scholar) root.quaternion.copy(rotation);

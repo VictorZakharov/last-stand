@@ -2,6 +2,7 @@
 // then both hands pull on the seat. Run the same motion backwards on exit.
 import { type Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SeatSpot } from '../world/seats';
+import type { Knobs } from '../world/seatKit';
 import { reachArm } from './models/rig';
 import { poseHand, type Hand } from './models/hands';
 import { clampWrist } from './models/anatomy';
@@ -9,7 +10,43 @@ import { tunable } from '../core/tuning';
 
 /** how far out and up his hands go round his thighs on their way between his lap and the seat's edges (m): straight
  *  there, a hand went 12 cm into the thigh coming up under it */
-const ROUND_LEGS = tunable('chairHands', { out: 0.1, up: 0.06 });
+const ROUND_LEGS = tunable('chairHands', { out: 0.12, up: 0.08 });
+
+/**
+ * His way into a chess chair, and backwards out of it: beside it with a hand on its rail he draws it out, walks round
+ * its front corner into the gap before the table, turning to face it, then sits back onto the seat and draws the chair
+ * in. (Straight across the seat as he turned, his arm went 9 cm into its back and his legs 16 into its seat.)
+ * Places are in the drawn-out chair's own frame, from where he sits: across to the side he comes from, ahead to the table (m).
+ */
+export const ROUND_CHAIR = tunable('roundChair', {
+  /** how long he takes down, and up (s) */
+  takes: [3, 2.65],
+  /** how far the chair is drawn out (m): room for him to step in between its seat and the table, his heels lifting
+   *  behind him (at 0.33 a heel went 8 cm into the seat) */
+  out: 0.48,
+  /** where he stands to draw it out: across, and the share of its way he goes back with it, his arm doing the rest (a
+   *  brisk step sinks his hips as his walk does, 10 cm: going half its way or more he shuffled back crouched) */
+  beside: 0.7, follows: 0.25,
+  /** the way round: where it bends out past the corner (across, ahead), and where it comes in before the seat (the same) */
+  corner: [0.7, 0.75], inward: [0.4, 0.545],
+  /** how far ahead he stands before the seat, to sit back onto it */
+  stands: 0.46,
+  /** when each part of it begins and ends (shares of the way) */
+  steps: [0, 0.1], draws: [0.13, 0.28], walks: [0.29, 0.64], turns: [0.31, 0.46], sits: [0.6, 0.86], tucks: [0.85, 0.98],
+  /** when his hand is on the rail, how long its fingers take to close round it once it's there (they come over it open:
+   *  closing on the way, they swept through the knob), and when both hands are on the seat's edges: coming and gone
+   *  (shares of the way) */
+  rail: [0, 0.145, 0.22, 0.39], closes: 0.05, edges: [0.62, 0.83, 0.88, 1],
+  /** his wrist as he holds the rail: out from the chair's middle and over the rail (m), and past a knob that stands on
+   *  its post, over it: laid on the rail there, his palm had the knob through it */
+  holds: [0.255, 0.044], overKnob: [0.08, 0.031],
+  /** how far out to his side and up his hand goes on its way to the rail and off it (m): straight there, his forearm
+   *  went through the back's corner */
+  overRail: [0.15, 0.12],
+  /** his wrists as he holds the seat by its sides: out from its middle and up (m), and how far his hands are lifted from
+   *  hanging straight down (laid flat on the edges, at 1.1, each wrist was folded back 90 degrees) */
+  grips: [0.285, 0.51, 0.55],
+});
 
 export function beat(u: number, start: number, end: number) {
   const t = Math.max(0, Math.min(1, (u - start) / (end - start)));
@@ -21,34 +58,84 @@ function aisle(s: SeatSpot) {
 }
 
 export function chairFacing(s: SeatSpot, u: number) {
-  return s.seat.entry?.slide ? s.yaw - aisle(s) * Math.PI / 2 * (1 - beat(u, 0.33, 0.62)) : s.yaw;
+  const [start, end] = ROUND_CHAIR.turns;
+  return s.seat.entry?.slide ? s.yaw - aisle(s) * Math.PI / 2 * (1 - beat(u, start, end)) : s.yaw;
 }
 
-export function chairPose(s: SeatSpot, u: number) {
+/** A point of a cubic curve from `a` to `d` that leaves towards `b` and comes in from `c`. */
+function curved(a: number, b: number, c: number, d: number, t: number): number {
+  const left = 1 - t;
+  return left * left * left * a + 3 * left * left * t * b + 3 * left * t * t * c + t * t * t * d;
+}
+
+/** Where he is `u` of the way into the seat from `from`: his place in the world, how far down he is (0..1), and his feet
+ *  ahead of his hips (m). A chess chair is drawn out and in with him. */
+export function chairPlace(s: SeatSpot, from: { x: number; z: number }, u: number): ChairPlace {
   const slide = s.seat.entry?.slide;
-  if (!slide) return { down: beat(u, 0.3, 1), back: beat(u, 0, 0.85), out: 0 };
-  const out = 0.265 * (beat(u, 0.14, 0.3) - beat(u, 0.77, 0.93));
+  if (!slide) {
+    const back = beat(u, 0, 0.85);
+    return { x: from.x + (s.x - from.x) * back, z: from.z + (s.z - from.z) * back, down: beat(u, 0.3, 1), foot: s.foot };
+  }
+  const { out: drawn, beside, follows, corner, inward, stands, steps, draws, walks, sits, tucks } = ROUND_CHAIR;
+  const draw = beat(u, draws[0], draws[1]), tuck = beat(u, tucks[0], tucks[1]), out = drawn * (draw - tuck);
   slide.position.z = -out;
-  const step = 1 - 0.625 / Math.hypot(s.fx - s.x, s.fz - s.z);
-  return { down: beat(u, 0.47, 0.76), back: step * beat(u, 0, 0.14) + (1 - step) * beat(u, 0.35, 0.7), out };
+  const side = aisle(s), sin = Math.sin(s.yaw), cos = Math.cos(s.yaw);
+  const step = beat(u, steps[0], steps[1]), walk = beat(u, walks[0], walks[1]), down = beat(u, sits[0], sits[1]);
+  // (from wherever he stood)
+  const dx = from.x - s.x, dz = from.z - s.z;
+  const startAcross = side * (dx * cos - dz * sin), startAhead = dx * sin + dz * cos;
+  const besideAcross = startAcross + (beside - startAcross) * step;
+  const besideAhead = startAhead * (1 - step) + drawn * draw * (1 - follows);
+  const across = side * curved(besideAcross, corner[0], inward[0], 0, walk);
+  const hips = curved(besideAhead, corner[1], inward[1], stands, walk) - stands * down;
+  // (his feet stay where he stood before the seat as he sits back, and come in under him as he draws the chair in)
+  const foot = stands * down - (stands - s.foot) * tuck;
+  const ahead = hips - out;
+  return { x: s.x + across * cos + ahead * sin, z: s.z - across * sin + ahead * cos, down, foot };
 }
 
+/** Where he is on his way into a chair (`chairPlace`). */
+export interface ChairPlace {
+  x: number;
+  z: number;
+  down: number;
+  foot: number;
+}
+
+/** Where his wrist is as he holds a chair's rail: out from its middle, and over the rail (m). */
+function railHold(knobs?: Knobs): readonly number[] {
+  const { holds, overKnob } = ROUND_CHAIR;
+  return knobs ? [knobs.across + overKnob[0], knobs.high + overKnob[1]] : holds;
+}
+
+/** by which share of his hand's way to the rail his arm follows it whole */
+const RAIL_LED = 0.35;
 const up = new Vec3(0, 1, 0), across = new Vec3(1, 0, 0);
 export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
   const entry = s.seat.entry;
   if (!entry?.slide) return;
   const side = aisle(s);
-  const rail = beat(u, 0, 0.13) - beat(u, 0.31, 0.42);
+  const { rail: [reaches, holds, lets, gone], closes, edges, overRail, grips } = ROUND_CHAIR;
+  const [holdsOut, holdsUp] = railHold(entry.knobs);
+  const rail = beat(u, reaches, holds) - beat(u, lets, gone);
+  const closed = beat(u, holds, holds + closes) - beat(u, lets - closes, lets);
   // (let go of as the chair comes to rest: over the last 0.07, his hands were round his thighs and back in 0.17 s, and
   // both elbows flicked out)
-  const seat = beat(u, 0.55, 0.76) - beat(u, 0.86, 1);
+  const seat = beat(u, edges[0], edges[1]) - beat(u, edges[2], edges[3]);
   for (const h of [left, right]) {
     const k = seat || (h.s === -side ? rail : 0);
     if (!k) continue;
     const wrist = h.vis.parent!, elbow = wrist.parent!, shoulder = elbow.parent!, chest = shoulder.parent!;
-    const round = Math.sin(Math.PI * seat);
-    const aim = rail ? new Vec3(side * 0.255, entry.rail! + 0.044, -0.22)
-      : new Vec3(h.s * (0.24 + ROUND_LEGS.out * round), 0.51 + ROUND_LEGS.up * round, -0.01);
+    const round = Math.sin(Math.PI * k);
+    const aim = rail ? new Vec3(side * (holdsOut + overRail[0] * round), entry.rail! + holdsUp + overRail[1] * round, -0.22)
+      : new Vec3(h.s * (grips[0] + ROUND_LEGS.out * round), grips[1] + ROUND_LEGS.up * round, 0.03);
+    // (to the rail his hand goes by its place from where it hangs, the arm after it: the joints turned there alone, it
+    // came up through the back's side)
+    if (rail) {
+      // (it's as high as the rail before it's there: rising all the way, its palm came in through the knob)
+      const hangs = entry.slide.worldToLocal(wrist.getWorldPosition(new Vec3())), high = aim.y;
+      aim.lerp(hangs, 1 - k).setY(hangs.y + (high - hangs.y) * k * (2 - k));
+    }
     const target = chest.worldToLocal(entry.slide.localToWorld(aim));
     const arm = shoulder.quaternion.clone(), fore = elbow.quaternion.clone();
     const upper = elbow.position.length(), forearm = wrist.position.length();
@@ -61,16 +148,17 @@ export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
     }
     reachArm(shoulder, elbow, upper, forearm, target, new Vec3(h.s * 0.7, -1, -0.65));
     const turn = new Quat().setFromAxisAngle(up, rail ? s.yaw - side * Math.PI / 2 : s.yaw);
-    turn.multiply(new Quat().setFromAxisAngle(across, rail ? -1.38 : -1.1));
+    turn.multiply(new Quat().setFromAxisAngle(across, rail ? -1.38 : -grips[2]));
     turn.premultiply(elbow.getWorldQuaternion(new Quat()).invert());
     clampWrist(turn, h.s > 0, turn);
-    shoulder.quaternion.copy(arm.slerp(shoulder.quaternion, k));
-    elbow.quaternion.copy(fore.slerp(elbow.quaternion, k));
+    const follows = rail ? beat(k, 0, RAIL_LED) : k;
+    shoulder.quaternion.copy(arm.slerp(shoulder.quaternion, follows));
+    elbow.quaternion.copy(fore.slerp(elbow.quaternion, follows));
     wrist.quaternion.slerp(turn, k);
     // (opened and closed from the hand his class has: a fist's palm turned 80 degrees in the frame he let go)
     const own = new Map<Node, Quat>();
     h.vis.traverse((bone) => { own.set(bone, bone.quaternion.clone()); });
-    poseHand(h, 0.18 + k * (rail ? 0.56 : 0.35), 0.14);
+    poseHand(h, 0.18 + (rail ? 0.56 * closed : 0.35 * k), 0.14);
     for (const [bone, was] of own) bone.quaternion.copy(was.slerp(bone.quaternion, k));
   }
 }
