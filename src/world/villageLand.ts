@@ -4,6 +4,7 @@
 // trees, the houses), and one for who walks the roads (`wayHeight`: the bridges' decks over it).
 import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
 import { COTTAGES, ROADS, yardClearance, type Spot } from '../data/village';
+import { DRAW_STEP } from '../data/farmWater';
 import { HOUSES } from '../data/houses';
 
 /** The library's hill: its flat top's middle and half sides in the library's own frame (across its face, out of its
@@ -212,8 +213,14 @@ export const FOOTBRIDGE = (() => {
 export const deckRise = (along: number): number =>
   (Math.abs(along) >= BRIDGE.half ? 0 : BRIDGE.rise * 0.5 * (1 + Math.cos(Math.PI * along / BRIDGE.half)));
 
-/** The deck of a bridge at (x, z) (m), or none. */
+/** The first boards slope down from the path. The last metre stays level above the water. */
+export function boardHeight(x: number) {
+  return (RIVER.water + DRAW_STEP.freeboard) * smooth((x - DRAW_STEP.back) / 1.06);
+}
+
+/** The walkable timber or bridge at (x, z), or none. */
 export function deckAt(x: number, z: number): number | null {
+  if (x >= DRAW_STEP.back && x <= DRAW_STEP.edge && Math.abs(z - DRAW_STEP.z) <= DRAW_STEP.half) return boardHeight(x);
   const [along, across] = inFrame(x, z, bridgeAt);
   if (Math.abs(along) < BRIDGE.half && Math.abs(across) < BRIDGE.wide + BRIDGE.wall) return deckRise(along);
   const [a, b] = inFrame(x, z, FOOTBRIDGE);

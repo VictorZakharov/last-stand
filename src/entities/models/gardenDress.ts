@@ -88,7 +88,7 @@ export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>) {
   const mat = kit.std({ ...pbrMaterialMaps(wool(), [3, 1], 0.55), map: embroidery(), side: DoubleSide, roughness: 0.94 });
   const mesh = part(skirt.geo, mat, j.hips, 0, 0.086);
   mesh.name = 'garden dress';
-  const legs = new SkirtLimbs();
+  const legs = new SkirtLimbs(), floor = new Vec3();
   for (const side of ['L', 'R'] as const) {
     const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
     legs.add([thigh, new Vec3()], [knee, new Vec3()], 0.12, 0.096);
@@ -98,6 +98,12 @@ export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>) {
     legs.place(mesh);
     const l = -j.thighL.rotation.x, r = -j.thighR.rotation.x;
     skirt.update(l, r, Math.min(1, speed), t, dt, legs.list, undefined, Math.min(1, Math.max(0, Math.min(l, r) - 0.45)));
+    // Gather the hem at boot level when she squats, including on the river boards.
+    if (Math.min(l, r) > 0.45) {
+      j.root.getWorldPosition(floor);
+      floor.y += 0.016;
+      skirt.keepAbove(mesh.worldToLocal(floor).y);
+    }
   };
   return Object.assign(drape, { mesh });
 }

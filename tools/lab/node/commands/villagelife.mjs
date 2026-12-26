@@ -32,6 +32,7 @@ export default {
       + '--only eveningWalk,cottage for a staged departure from home. Long walks speed up in the middle. '
       + 'Use --only farmRoutes to see both banks and follow the player into the Gardener’s Cottage. '
       + 'Add --things approach to skip the separate interior tour. '
+      + 'Use --only waterStep for the dry approach, dip and return. '
       + 'Use --only homes for occupied houses by day and night, --things to select their room ids.' },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,

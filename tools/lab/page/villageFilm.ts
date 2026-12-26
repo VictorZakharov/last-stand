@@ -2,6 +2,7 @@
 // the middle of a long walk, where the camera rises and time speeds up to sixfold.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
+import { DRAW_STEP } from '../../../src/data/farmWater';
 import { GARDEN, GATE, SHED } from '../../../src/data/garden';
 import { goInto, placeAt } from './roomsEntered';
 import { HOUSEHOLDS, STREETS } from '../../../src/data/households';
@@ -549,6 +550,26 @@ export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[
         scenes.push(await scene(lab, name, seconds * 60, () => ({ eye: new Vec3(...eye), at: new Vec3(...at) }),
           t => { farmStudy.seconds = start + seconds * t; }));
       }
+      Object.assign(SIZE, full);
+    }
+    if (only.includes('waterStep')) {
+      const full = { ...SIZE }, { x, z } = DRAW_STEP;
+      Object.assign(SIZE, { width: 960, height: 540, quality: 0.87 });
+      holdHour(11);
+      G.player.place(new Vec3(-44, 0, -25), 0);
+      let start = 0;
+      while (start < 150 && whereabouts('marketGardener', 11, start, false).chore !== 'fill') start += 0.01;
+      if (start >= 150) throw new Error('missing water step');
+      farmStudy.seconds = start - 2;
+      await lab.step(40);
+      scenes.push(await scene(lab, 'waterStep', 456, t => {
+        const root = farmActor('marketGardener')!;
+        if (!root.visible || root.position.y < -0.13) throw new Error('lost footing at ' + t);
+        const close = Math.sin(Math.PI * t) ** 2;
+        return { eye: new Vec3(x + 1.44 - close * 1.05, 1.48 - close * 0.82, z - 3.85 + close * 1.36),
+          at: new Vec3(x - 0.55 + close * 0.76, 0.67 - close * 0.31, z) };
+      }, t => { farmStudy.seconds = start - 2 + 7.6 * t; }));
+      farmStudy.seconds = null;
       Object.assign(SIZE, full);
     }
     if (only.includes('farm')) {

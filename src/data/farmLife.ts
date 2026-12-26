@@ -1,6 +1,7 @@
 // The workers on the green across the footbridge. The short rounds run in seconds, the rest of their day by the sun.
 import type { Spot, VillageObject } from './village';
 import type { TowerId } from './watchtowers';
+import { DRAW_STEP } from './farmWater';
 import { evening } from './farmConversation';
 import { BEDS, GARDEN, GATE } from './garden';
 import { WORKERS, type Worker } from './households';
@@ -26,9 +27,9 @@ function water(k: number, tending: number): Task[] {
   const stance: Spot = [plot.at[0], GARDEN.z];
   return [
     bed(k, tending), { ...plot, at: stance, seconds: 2.38, chore: 'look' },
-    toward(aisle, GARDEN.z, 'empty'), toward(aisle, -24.7, 'empty'), toward(-38.5, -26, 'empty'),
-    { at: [-37.17, -25.71], face: 1.67, seconds: 3.6, chore: 'fill' },
-    toward(-38.5, -26, 'full'), toward(aisle, -24.7, 'full'), toward(aisle, GARDEN.z, 'full'),
+    toward(aisle, GARDEN.z, 'empty'), toward(aisle, -24.7, 'empty'), toward(DRAW_STEP.back - 0.3, DRAW_STEP.z, 'empty'),
+    { at: [DRAW_STEP.x, DRAW_STEP.z], face: Math.PI / 2, seconds: 3.6, chore: 'fill' },
+    toward(DRAW_STEP.back - 0.3, DRAW_STEP.z, 'full'), toward(aisle, -24.7, 'full'), toward(aisle, GARDEN.z, 'full'),
     { ...plot, at: stance, chore: 'pour', seconds: 4.85 }, plot,
   ];
 }

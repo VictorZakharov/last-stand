@@ -23,7 +23,8 @@ import { TABLES } from '../../../src/data/tavern';
 import { fistOn, fistReach } from '../../../src/entities/models/hands';
 import { MUG } from '../../../src/entities/models/mugDetail';
 import { waterDeep } from '../../../src/world/river/water';
-import { FOOTBRIDGE } from '../../../src/world/villageLand';
+import { BAIL, DRAW_STEP } from '../../../src/data/farmWater';
+import { FOOTBRIDGE, RIVER } from '../../../src/world/villageLand';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
 import { farmCamera, homeFilms } from './villageFilm';
@@ -101,8 +102,10 @@ function checkDip(lines: string[], problems: string[], canary: boolean) {
   const body = farmGuestBody('marketGardener')!;
   const skirt = body.root.getObjectByName('garden dress') as Mesh;
   const pail = body.root.getObjectByName('river bucket')!;
+  const grip = body.root.getObjectByName('pail grips')!;
+  let hem = Infinity, edge = Infinity, bed = Infinity, lip = Infinity;
   const pos = skirt.geometry.attributes.position, point = new Vec3(), axis = new Vec3(), up = new Vec3(), wrist = new Vec3();
-  const matrix = pail.matrixWorld.clone();
+  const matrix = pail.matrixWorld.clone(), irons = matrix.clone();
   for (const chore of ['fill', 'pour', 'empty'] as const) {
     let least = Infinity, worst = 0, where = 0, gripAt = 0;
     for (let k = 0; k <= 96; k++) {
@@ -111,17 +114,34 @@ function checkDip(lines: string[], problems: string[], canary: boolean) {
       if (!k) for (let n = 0; n < 24; n++) body.pose(1 / 36, 0, 0, chore, t, n === 0);
       body.pose(1 / 36, k / 36, 0, chore, t, false);
       body.root.updateMatrixWorld(true);
-      if (canary && chore === 'fill' && k === 48) {
+      if (canary && chore === 'fill' && k === 67) {
         pail.position.z -= 0.14;
         pail.updateMatrixWorld(true);
       }
+      if (chore === 'fill') {
+        for (const top of [-0.144, 0.144]) for (const side of [-0.166, 0.166]) {
+          pail.localToWorld(point.set(0, top, side));
+          if (top > 0) lip = Math.min(lip, point.y - RIVER.water);
+          if (point.y <= RIVER.water + DRAW_STEP.freeboard) {
+            edge = Math.min(edge, point.x - DRAW_STEP.edge);
+            bed = Math.min(bed, point.y - RIVER.water + waterDeep(point.x, point.z));
+          }
+        }
+      }
       matrix.copy(pail.matrixWorld).invert().multiply(skirt.matrixWorld);
+      irons.copy(grip.matrixWorld).invert().multiply(skirt.matrixWorld);
       for (let i = 0; i < pos.count; i++) {
+        if (chore === 'fill') {
+          point.fromBufferAttribute(pos, i).applyMatrix4(skirt.matrixWorld);
+          hem = Math.min(hem, point.y - RIVER.water);
+        }
         point.fromBufferAttribute(pos, i).applyMatrix4(matrix);
         const r = Math.hypot(point.x, point.z);
         const barrel = Math.max(r - 0.166, Math.abs(point.y) - 0.144);
-        const pin = Math.max(Math.abs(point.x) - 0.292, Math.hypot(point.y, point.z) - 0.033);
-        const gap = Math.min(barrel, pin);
+        point.fromBufferAttribute(pos, i).applyMatrix4(irons);
+        const pin = Math.max(Math.abs(point.x) - 0.292, Math.hypot(point.y - BAIL, point.z) - 0.033);
+        const strap = Math.max(Math.abs(Math.abs(point.x) - 0.175) - 0.01, Math.abs(point.z) - 0.017, -point.y, point.y - BAIL);
+        const gap = Math.min(barrel, pin, strap);
         if (gap < least) { least = gap; where = t; }
       }
       if ((chore === 'pour' && t > 7.08) || (chore === 'empty' && t < 0)) continue;
@@ -131,9 +151,15 @@ function checkDip(lines: string[], problems: string[], canary: boolean) {
         up.set(0, 0.31 + down * 0.93, -1 + 0.57 * down).transformDirection(body.root.matrixWorld);
         (side > 0 ? body.joints.handL : body.joints.handR).getWorldPosition(wrist);
         wrist.add(fistReach(side > 0 ? body.left : body.right, axis, up, 0.016, point));
-        const off = wrist.distanceTo(pail.localToWorld(point.set(0.225 * side, 0, 0)));
+        const off = wrist.distanceTo(grip.localToWorld(point.set(0.225 * side, BAIL, 0)));
         if (off > worst) { worst = off; gripAt = t; }
       }
+    }
+    if (chore === 'fill') {
+      const line = 'dry hem ' + hem.toFixed(3) + 'm, board clearance ' + edge.toFixed(3)
+        + 'm, bed clearance ' + bed.toFixed(3) + 'm, lip below water ' + (-lip).toFixed(3) + 'm';
+      lines.push(line);
+      if (!(hem > 0.025 && edge > 0.02 && bed > 0.015 && lip < -0.025)) problems.push(line);
     }
     const line = chore + ' skirt clearance ' + least.toFixed(3) + 'm at ' + where.toFixed(2)
       + 's, grip error ' + worst.toFixed(3) + 'm at ' + gripAt.toFixed(2) + 's';
@@ -369,7 +395,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       return { text: 'Occupied homes', problems, moments: await homeFilms(lab, options.things) };
     }
     const cottageFilm = options.film && options.only.includes('farmRoutes');
-    const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk'].includes(id)) || (options.film && options.things.includes('farm'));
+    const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk', 'waterStep'].includes(id)) || (options.film && options.things.includes('farm'));
     if (farm || options.only.includes('pets') || (options.film && !cottageFilm) || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
       for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length || (farm && WORKERS.some(id => !farmActor(id)))); f += 20) {
         await lab.step(20);
@@ -513,7 +539,13 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
             const { x, z } = root.position, a = root.rotation.y;
             const deep = waterDeep(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6);
             lines.push(id + ' scoop depth ' + deep.toFixed(2) + 'm, feet at ' + root.position.y.toFixed(2));
-            if (deep < 0.05 || waterDeep(x, z) < 0.2) problems.push(id + ' filled on dry land');
+            if (id === 'marketGardener') {
+              if (deep < 0.25 || waterDeep(x, z) || root.position.y < RIVER.water + 0.05) problems.push('wet water step');
+              for (let k = -45; k <= 45; k++) {
+                const visit = whereabouts(id, 11, time + 1.8 + k / 10, false);
+                if (waterDeep(...visit.at)) { problems.push('wet approach ' + visit.at); break; }
+              }
+            } else if (deep < 0.05 || waterDeep(x, z) < 0.2) problems.push(id + ' filled on dry land');
           } else if (!root.getObjectByName('water falling')?.visible) problems.push(id + ' never poured');
           farmStudy.seconds = time + 3.25;
           await lab.step(3);
