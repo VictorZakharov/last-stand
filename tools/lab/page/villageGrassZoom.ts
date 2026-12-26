@@ -172,30 +172,41 @@ function showBlades(shown: boolean): void {
   });
 }
 
-/** Luminance of a pixel at (x, y) in `canvas`. */
+/** Luminance of an integer pixel at (x, y) in `canvas`. */
 function lumAt(canvas: Canvas, x: number, y: number): number {
   const i = (y * canvas.width + x) * 4;
   return 0.2126 * canvas.pixels[i] + 0.7152 * canvas.pixels[i + 1] + 0.0722 * canvas.pixels[i + 2];
 }
 
-/** Mean luminance of a 3x3 pixel patch centered at (cx, cy). */
-function patchLum(canvas: Canvas, cx: number, cy: number): number {
+/** Bilinearly interpolated luminance at exact floating-point pixel coordinates `(fx, fy)` in `canvas`, eliminating
+ *  nearest-pixel rounding jitter (`+-0.5 px`) so frame-to-frame change isolates true temporal aliasing / shimmer. */
+function lumBilinear(canvas: Canvas, fx: number, fy: number): number {
+  const x0 = Math.floor(fx), y0 = Math.floor(fy);
+  const tx = fx - x0, ty = fy - y0;
+  const l00 = lumAt(canvas, x0, y0), l10 = lumAt(canvas, x0 + 1, y0);
+  const l01 = lumAt(canvas, x0, y0 + 1), l11 = lumAt(canvas, x0 + 1, y0 + 1);
+  return (l00 * (1 - tx) + l10 * tx) * (1 - ty) + (l01 * (1 - tx) + l11 * tx) * ty;
+}
+
+/** Mean bilinear luminance of a 3x3 pixel patch centered at exact `(fx, fy)`. */
+function patchLum(canvas: Canvas, fx: number, fy: number): number {
   let sum = 0;
   for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) sum += lumAt(canvas, cx + dx, cy + dy);
+    for (let dx = -1; dx <= 1; dx++) sum += lumBilinear(canvas, fx + dx, fy + dy);
   }
   return sum / 9;
 }
 
 /** Frame-to-frame shimmer of fixed world points in `WALK_PATCH` while the hero and camera walk smoothly in top-down
  *  view: both per-pixel (`pixel`) and 3x3-pixel patch (`patch`) mean relative luminance change across consecutive
- *  frames. Sub-pixel cutout blades alias in and out as the pixel grid slides over the meadow, spiking both numbers. */
+ *  frames at exact bilinearly tracked screen positions. Sub-pixel cutout blades alias in and out as the pixel grid
+ *  slides over the meadow, spiking both numbers. */
 async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean): Promise<{ pixel: number; patch: number; tracked: number }> {
   setZoom(zoom);
   G.player.walkTo = null;
   G.player.place(STAND, FACING);
   faceCamera(FACING);
-  await lab.step(SETTLE);
+  await lab.step(SETTLE * 2);
   showBlades(bladesShown);
   G.player.obj.visible = false;
   const points: Vec3[] = [];
@@ -214,12 +225,12 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean):
       for (let i = 0; i < points.length; i++) {
         proj.copy(points[i]).project(G.camera);
         if (proj.z < -1 || proj.z > 1) { prevPix[i] = -1; continue; }
-        const px = Math.round((proj.x * 0.5 + 0.5) * frame.width);
+        const fx = (proj.x * 0.5 + 0.5) * frame.width - 0.5;
         // (canvas pixels are bottom-up in drawFrame)
-        const py = Math.round((proj.y * 0.5 + 0.5) * frame.height);
-        if (px < 2 || px >= frame.width - 2 || py < 2 || py >= frame.height - 2) { prevPix[i] = -1; continue; }
-        const p = lumAt(frame, px, py);
-        const p3 = patchLum(frame, px, py);
+        const fy = (proj.y * 0.5 + 0.5) * frame.height - 0.5;
+        if (fx < 2 || fx >= frame.width - 3 || fy < 2 || fy >= frame.height - 3) { prevPix[i] = -1; continue; }
+        const p = lumBilinear(frame, fx, fy);
+        const p3 = patchLum(frame, fx, fy);
         if (prevPix[i] >= 0) {
           pixDiff += Math.abs(p - prevPix[i]);
           pixSum += 0.5 * (p + prevPix[i]);

@@ -368,7 +368,7 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let above_dist = m.c[7].x * 1.25;
   let drop_dist = mix(cam_dist, above_dist, smoothstep(6.0, 9.0, m.c[7].x));
   let pixel_wide = drop_dist * abs(m.c[7].z);
-  (*v).c2 = vec4f(in_band, by_strand, tufted, 0.95 * pixel_wide / max(width, 1e-4));
+  (*v).c2 = vec4f(in_band, by_strand, tufted, 0.75 * pixel_wide / max(width, 1e-4));
   // (no part of it above the lowest solid over where that part is: rooted under a log it lies under it, and leant
   // into a post it's bent down where it meets it; from play, "grass grows through logs". A part reaching in under
   // a solid lower than a blade's room narrows to nothing there, never lying flat on the ground, where it fought the
@@ -383,8 +383,9 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
 }
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
-  // (across the card, a pixel's width: asked before anything is left out)
+  // (across and along the card, a pixel's width: asked before anything is left out)
   let pixel_across = fwidth(in.c1.y);
+  let pixel_along = fwidth(in.c1.x);
   // (a profile's: the blades placed and none shaded)
   if (m.c[5].w > 0.5) { return false; }
   // (a card or a sheet is wide: its corners held under the solids leave its middle slanting up through a log between
@@ -411,19 +412,25 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   if (m.c[5].z > 0.5 && tufted) {
     let card_seed = floor(strands.y * 1024.0 + 0.5) / 1024.0;
     let u = blade.y * 0.5 + 0.5;
-    // (no blade thinner than a pixel: thinner, far tufts broke into single pixels that came and went;
-    // a harness canary sets m.c[7].z < 0 to disable AA and blade thinning)
+    // (integrate all blades overlapping the pixel's 2D footprint so adjacent dark-green and straw blades blend
+    // smoothly as the camera walks instead of snapping per pixel; a harness canary sets m.c[7].z < 0 to disable)
     let no_aa = m.c[7].z < 0.0;
     let base_thin = TUFT_BLADE / TUFT_BINS;
-    let px_wide = base_thin / max(pixel_across * 0.5, 1e-4);
+    let px_u = max(pixel_across * 0.5, 1e-4);
+    let px_v = max(pixel_along, 1e-4);
+    let px_wide = base_thin / px_u;
     let intra_detail = select(smoothstep(0.7, 1.4, px_wide), 1.0, no_aa);
-    let pixel = select(pixel_across * 0.5 * 0.95, 0.0, no_aa);
+    let pixel = select(px_u * 0.75, 0.0, no_aa);
     let drop_pixel = select(in.c2.w, 0.0, no_aa);
     let from_zone = (floor(u * 2.0) + 0.5) * 0.5;
     let came_from = from_zone + (u - from_zone) / (1.0 + TUFT_FAN * min(blade.x / 0.75, 1.0));
     let bin0 = floor(came_from * TUFT_BINS);
-    var nearest = 2.0;
-    var which = 0.0;
+    let u_lo = u - 0.5 * px_u;
+    let u_hi = u + 0.5 * px_u;
+    let v_lo = blade.x - 0.5 * px_v;
+    var sum_cov = 0.0;
+    var union_cov = 0.0;
+    var sum_col = vec3f(0.0);
     for (var j = -2; j <= 2; j++) {
       let bin = bin0 + f32(j);
       if (bin < 0.0 || bin >= TUFT_BINS) { continue; }
@@ -433,40 +440,53 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
         let r2 = fract(r1 * 7.31 + id * 0.618);
         let r3 = fract(r2 * 5.13 + id * 0.37);
         let tall = mix(0.4, 1.0, r1) * mix(1.0, smoothstep(r2 * TUFT_RISE, r2 * TUFT_RISE + TUFT_GROWS, growing.x), growing.y);
-        let a = blade.x / max(tall, 0.01);
-        if (a > 1.0) { continue; }
+        let a = clamp(blade.x / max(tall, 0.01), 0.0, 1.0);
         let root_at = mix(0.08, 0.92, (bin + r3) / TUFT_BINS);
         let zone = (floor(root_at * 2.0) + 0.5) * 0.5;
         let middle = root_at + (root_at - zone) * TUFT_FAN * a + ((r2 - 0.5) * 1.7 * a + (r3 - 0.5) * 2.2 * a * a) / TUFT_BINS;
-        // (as wide most of its length, then to a point; far off, as many blades as widened to a pixel would cover
-        // the card are left out, keeping dark gaps between crisp individual blades)
+        // (as wide most of its length, then to a point; far off, drop excess blades using height-locked drop_pixel
+        // and solve the exact height eff_tall where thin(a) meets drop_h * drop_pixel so blade tips anti-alias
+        // vertically via cov_y instead of hard-chopping mid-blade)
+        let drop_h = fract(r2 * 13.7 + r3 * 7.1);
+        if (base_thin < drop_pixel && drop_h >= base_thin / drop_pixel) { continue; }
+        let cut_share = select(1.0, pow(max(1.0 - drop_h * drop_pixel / base_thin, 0.0), 1.0 / 3.0), drop_pixel > 0.0);
+        let eff_tall = tall * cut_share;
         let thin = base_thin * (1.0 - pow(a, 3.0));
-        if (thin < drop_pixel && fract(r2 * 13.7 + r3 * 7.1) > thin / drop_pixel) { continue; }
         let half_wide = max(thin, pixel);
-        let off = (u - middle) / max(half_wide, 1e-4);
-        if (abs(off) < abs(nearest)) {
-          nearest = off;
-          which = id;
-          along = a;
+        var cov = 0.0;
+        if (no_aa) {
+          cov = select(0.0, 1.0, blade.x <= eff_tall && abs(u - middle) <= half_wide);
+        } else {
+          let ov_x = min(u_hi, middle + half_wide) - max(u_lo, middle - half_wide);
+          let cov_x = clamp(ov_x / px_u, 0.0, 1.0);
+          let cov_y = clamp((eff_tall - v_lo) / px_v, 0.0, 1.0);
+          cov = cov_x * cov_y;
         }
+        if (cov <= 0.0) { continue; }
+        let off = clamp((u - middle) / max(half_wide, 1e-4), -1.0, 1.0);
+        let ac = abs(off);
+        let ss = fract(sin(id * 7.31 + card_seed * 41.7) * 9631.17);
+        let shade_across = mix(0.9, 1.0 - ac * ac * 0.3, intra_detail);
+        var c = in.c0.rgb * mix(0.68, 1.1, smoothstep(0.0, 0.85, a)) * shade_across;
+        // (a blade in six straw, among a tuft's green)
+        c = mix(c, vec3f(0.19, 0.185, 0.07) * mix(0.68, 1.05, smoothstep(0.0, 0.85, a)), step(0.84, ss) * 0.4);
+        c += vec3f(0.02, 0.03, 0.0) * (1.0 - smoothstep(0.04, 0.16, ac)) * smoothstep(0.1, 0.4, a) * intra_detail;
+        c = mix(c, vec3f(0.3, 0.27, 0.11), smoothstep(0.85, 1.0, a) * 0.2);
+        // (folded along its midrib: one half of the V faces the light more than the other; each blade its own shade)
+        let fold_lit = mix(0.98, mix(0.9, 1.06, step(0.0, off)), intra_detail);
+        c *= fold_lit * mix(0.8, 1.12, ss);
+        sum_cov += cov;
+        sum_col += c * cov;
+        union_cov = 1.0 - (1.0 - union_cov) * (1.0 - cov);
       }
     }
-    if (abs(nearest) > 1.0) { return false; }
-    across = abs(nearest);
-    fold = nearest;
-    strand_shade = fract(sin(which * 7.31 + card_seed * 41.7) * 9631.17);
-    // (keep full per-blade straw, strand_shade, and root-to-tip shading, while smoothing intra-blade across/fold
-    // shading when a blade is ~1 px wide so a single pixel blade doesn't flash +-38% as it crosses pixel centers)
-    let shade_across = mix(0.9, 1.0 - across * across * 0.3, intra_detail);
-    var colour = in.c0.rgb * mix(0.68, 1.1, smoothstep(0.0, 0.85, along)) * shade_across;
-    // (a blade in six straw, among a tuft's green)
-    colour = mix(colour, vec3f(0.19, 0.185, 0.07) * mix(0.68, 1.05, smoothstep(0.0, 0.85, along)), step(0.84, strand_shade) * 0.4);
-    colour += vec3f(0.02, 0.03, 0.0) * (1.0 - smoothstep(0.04, 0.16, across)) * smoothstep(0.1, 0.4, along) * intra_detail;
-    colour = mix(colour, vec3f(0.3, 0.27, 0.11), smoothstep(0.85, 1.0, along) * 0.2);
-    // (folded along its midrib: one half of the V faces the light more than the other; each blade its own shade)
-    let fold_lit = mix(0.98, mix(0.9, 1.06, step(0.0, fold)), intra_detail);
-    colour *= fold_lit * mix(0.8, 1.12, strand_shade);
-    (*s).base = vec4f(colour, 1.0);
+    if (sum_cov <= 0.0) {
+      (*s).base = vec4f(0.0, 0.0, 0.0, 0.0);
+    } else {
+      let colour = sum_col / sum_cov;
+      let alpha = select(union_cov, select(0.0, 1.0, union_cov >= 0.5), no_aa);
+      (*s).base = vec4f(colour, alpha);
+    }
     (*s).normal = normalize(in.normal);
     // (matte: a card's face is no blade's, and its shine lit a whole tuft pale)
     (*s).roughness = 1.0;
