@@ -27,9 +27,19 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
     // (rolled, it ends over the elbow: under it, the bend turned its mouth out of the arm, an empty tube)
     const cuff = look.rolled ? -P.upperL + 0.062 : wrist;
     const r = (y: number): number => slim * lerp(0.07, 0.045, clamp(y / wrist, 0, 1) ** 0.8);
-    const sleeve = [0, 0.2, 0.42, 0.56, 0.72, 0.88, 1].map((k) => [lerp(cuff, -0.02, k), r(lerp(cuff, -0.02, k)) + 0.006] as const);
-    dress.add(tube([[cuff, 0.03], ...sleeve, [0.03, 0.058 * slim], [0.055, 0.03], [0.06, 0]]), look.sleeve, shoulder,
-      look.sleeve === MAIL ? 'metal' : 'cloth', weights);
+    if (look.sleeve === MAIL) {
+      // A single tapered tube is almost straight at rest. At a coarser level of detail the
+      // simplifier could drop every elbow ring and stretch mail straight from shoulder to cuff.
+      // End the two rigid sections under the cop, with a rounded joint visible as the arm bends.
+      dress.add(tube([[-P.upperL, 0.058], [-0.19, r(-0.19) + 0.006], [-0.02, r(-0.02) + 0.006],
+        [0.03, 0.058], [0.055, 0.03], [0.06, 0]]), MAIL, shoulder, 'metal');
+      dress.add(tube([[cuff + P.upperL, 0.03], [cuff + P.upperL, 0.051], [-0.12, 0.056], [-0.008, 0.06]]),
+        MAIL, elbow, 'metal');
+      dress.add(shapes.sphere(0.061, 10, 6), MAIL, elbow, 'metal');
+    } else {
+      const sleeve = [0, 0.2, 0.42, 0.56, 0.72, 0.88, 1].map((k) => [lerp(cuff, -0.02, k), r(lerp(cuff, -0.02, k)) + 0.006] as const);
+      dress.add(tube([[cuff, 0.03], ...sleeve, [0.03, 0.058 * slim], [0.055, 0.03], [0.06, 0]]), look.sleeve, shoulder, 'cloth', weights);
+    }
     if (look.rolled) {
       for (const [y, out] of [[0, 0.002], [0.02, 0.0045]]) {
         dress.add(shapes.torus(r(cuff) + out, 0.013, 8, 20).rotateX(Math.PI / 2).translate(0, cuff + y, 0), look.sleeve, shoulder, 'cloth', weights);
