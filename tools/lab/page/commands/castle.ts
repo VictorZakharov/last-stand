@@ -56,7 +56,7 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
         const head = hero.model.joints!.head.getWorldPosition(hero.pos.clone());
         const along = (head.x - bed.ax) * f.z - (head.z - bed.az) * f.x;
         const high = head.y - floor - bed.bed!;
-        if (along < 0.45 || along > 0.94 || high < 0.12 || high > 0.25) {
+        if (along < 0.45 || along > 0.94 || high < 0.165 || high > 0.215) {
           throw Error('Head off pillow on ' + floor + ' by ' + [along, high]);
         }
         await lab.step(1, () => ({ keys: ['e'] }));
