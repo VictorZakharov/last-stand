@@ -2,12 +2,11 @@
 // of long stones set on edge along them. The ward's (wardWays.ts) and the garden's walks (gardenGround.ts).
 import type { WardSpot } from '../../data/castle';
 import { smoothLine } from '../../data/castleGarden';
-import { Attribute, Geometry, Node, Vec3 } from '../../engine/api/index.ts';
+import { Attribute, Geometry, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import type { CastleMats } from './mats';
 import { within, type Line } from './plots';
-import { put } from './wallwork';
 
 /** the ground's height at a spot */
 export type Floor = (x: number, z: number) => number;
@@ -111,7 +110,9 @@ export function kerbs(parent: Node, mats: CastleMats, laidOut: readonly Paved[],
       }
     }
   });
-  put(parent, laid.geometry(), mats.trim, 0, 0, 0).castShadow = false;
+  const kerb = new Mesh(laid.geometry(), mats.trim);
+  kerb.receiveShadow = true;
+  parent.add(kerb);
 }
 
 /** One kerbstone about (x, z), on ground `foot` high, along (dx, dz): its worn top and its four splayed sides. */

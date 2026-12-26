@@ -141,17 +141,18 @@ function weldNormals(geo: Geometry, W: number): void {
 
 const maps = new Map<string, { map: Texture; normalMap: Texture; roughnessMap: Texture }>();
 /** the painted face's textures (painted by the loading workers, see face.ts faceData), made once per face */
-function faceMaps(who: FaceId) {
-  let m = maps.get(who);
+function faceMaps(who: FaceId, size?: 'ward') {
+  const key = size ? `${who}:${size}` : who;
+  let m = maps.get(key);
   if (m) return m;
-  const C = faceCanvases(who);
+  const C = faceCanvases(who, size);
   const tex = (cv: HTMLCanvasElement, srgb: boolean) => {
     const t = new CanvasTexture(cv);
     // round the head the paint wraps; from the crown to the neck it doesn't
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.anisotropy = 8; t.wrapS = RepeatWrapping;
     return t;
   };
-  maps.set(who, (m = { map: tex(C.albedo, true), normalMap: tex(C.normal, false), roughnessMap: tex(C.rough, false) }));
+  maps.set(key, (m = { map: tex(C.albedo, true), normalMap: tex(C.normal, false), roughnessMap: tex(C.rough, false) }));
   return m;
 }
 
@@ -575,7 +576,7 @@ export function buildHead(headJoint: Node, kit: MaterialKit, who: FaceId, o: Hea
 /** `buildHead` a piece at a time (models/steps.ts): its geometry, where no worker made it (`preloadHeads`), is a
  *  piece of its own, 200 to 270 ms on the 4080 for the hair's cap, locks or beard, which held the lobby's frame. */
 export function* headSteps(
-  headJoint: Node, kit: MaterialKit, who: FaceId, o: HeadStyle = {},
+  headJoint: Node, kit: MaterialKit, who: FaceId, o: HeadStyle = {}, size?: 'ward',
 ): Generator<void, Head, undefined> {
   const F: FaceShape = FACES[who];
   const head = new Node();
@@ -584,7 +585,7 @@ export function* headSteps(
   // (its geometry, made once for the face, the hair and the detail: by a worker as the game loads, `preloadHeads`)
   const shapes = headShapes(who, o);
   yield;
-  const M = faceMaps(who);
+  const M = faceMaps(who, size);
   // (its hair's colour moved by a uniform, the paint's share of it in the roughness map's blue: `setHair`)
   const skin = kit.face({ roughness: 1, map: M.map, normalMap: M.normalMap, roughnessMap: M.roughnessMap, normalScale: new Vec2(0.5, 0.5) }, 0x6a2a1c, 0.25);
   const face = part(shapes.skin, skin, head);

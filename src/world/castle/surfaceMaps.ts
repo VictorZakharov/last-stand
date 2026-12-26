@@ -7,11 +7,19 @@ import { prepare } from './wardPrep';
 const painted = new Map<Surface, CanvasTexture>();
 let pending: Promise<void> | undefined;
 const ready = new Map<Surface, ImageData>();
+const waiting = new Map<Surface, (pixels?: ImageData) => void>();
+let finished = false;
 
 /** No worker needed in the studio. A failed or unsupported worker leaves the same paints for the page. */
 export function paintAhead(): Promise<void> {
   return pending ??= prepare('paint').then((images) => {
-    images?.forEach((image, k) => { if (!painted.has(WARD_PAINT[k])) ready.set(WARD_PAINT[k], image); });
+    finished = true;
+    WARD_PAINT.forEach((kind, k) => {
+      const fill = waiting.get(kind), image = images?.[k];
+      if (fill) fill(image);
+      else if (image && !painted.has(kind)) ready.set(kind, image);
+    });
+    waiting.clear();
   });
 }
 
@@ -21,9 +29,15 @@ export function surface(kind: Surface): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = surfaceSize(kind);
   const ctx = readCtx2d(canvas);
-  ctx.putImageData(ready.get(kind) ?? surfacePixels(kind, ctx), 0, 0);
-  ready.delete(kind);
   const map = new CanvasTexture(canvas);
+  const fill = (pixels?: ImageData): void => {
+    ctx.putImageData(pixels ?? surfacePixels(kind, ctx), 0, 0);
+    map.needsUpdate = true;
+  };
+  // Geometry needs the material identity now, the pixels only at upload.
+  if (pending && !finished && WARD_PAINT.includes(kind)) waiting.set(kind, fill);
+  else fill(ready.get(kind));
+  ready.delete(kind);
   map.wrapS = map.wrapT = RepeatWrapping;
   map.colorSpace = SRGBColorSpace;
   painted.set(kind, map);

@@ -20,7 +20,7 @@
 (async () => {
   const asked = new URLSearchParams(location.search);
   const HOUSE = asked.get('house') ?? 'Library';
-  const SECONDS_READ = Number(asked.get('seconds') ?? 12);
+  const SECONDS_READ = Number(asked.get('seconds') ?? (HOUSE === 'Highwarden' ? 30 : 12));
   const MEET = asked.get('meet')?.split('x').map(Number);
   const CLOSER = Number(asked.get('closer') ?? 0);
   const VIEWS = Number(asked.get('views') ?? 0);
@@ -47,7 +47,8 @@
 
   document.querySelector('.tr-skip')?.click();
   await wait(250);
-  const nameOf = (house) => document.querySelector(`.vm-name[aria-label="${house}: go in"]`);
+  const nameOf = (house) => document.querySelector(`.vm-name[aria-label="${house}: go in"]`)
+    ?? [...document.querySelectorAll('.vm-name[data-use="enter"]')].find((item) => item.textContent === house);
   const unnamed = [HOUSE, ...THEN].find((house) => !nameOf(house));
   if (unnamed) return [`the map names no house "${unnamed}"`];
 
@@ -119,6 +120,7 @@
     log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
     frames = 0;
     longest = 0;
+    if (!asked.has('seconds') && second >= 11 && barDown !== null) break;
   }
   // (the game's own marks of its rooms' openings, src/world/roomMarks.ts, each from the click)
   const said = (house) => {
@@ -154,6 +156,9 @@
     if (!mark.startsWith('people ')) continue;
     const parts = detail ? Object.entries(detail).map(([what, ms]) => `${what} ${ms.toFixed(0)} ms`).join(', ') : '';
     log.push(`${((startTime - clicked) / 1000).toFixed(2)} s: ${mark}${parts && ', '}${parts}`);
+  }
+  if (HOUSE === 'Highwarden' && !log.some((line) => line.includes('room castle: compiled'))) {
+    throw new Error(`Highwarden never finished opening: ${log.join(', ')}`);
   }
   return log;
 })()

@@ -7,9 +7,10 @@ import { GARDEN_FOLK } from '../../data/castleGarden';
 import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
 import { readyFolk } from './folk';
 import { marbleAhead } from './marble';
+import { paintAhead } from './surfaceMaps';
 
 /** how many are made at once: a core or two left to the game, and never so many that a small phone holds them all */
-const atOnce = (): number => Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
+const atOnce = (): number => Math.min(9, Math.max(2, Math.floor(((navigator.hardwareConcurrency || 4) - 4) / 2)));
 
 async function made(ids: readonly (CastleSpeaker | Livery)[]): Promise<void> {
   const left = [...new Set(ids)];
@@ -30,6 +31,7 @@ export const stoneAhead = (): Promise<unknown> => (
 export function wardAhead(): Promise<void> {
   void stoneAhead();
   void marbleAhead();
+  void paintAhead();
   if (!ward) {
     ward = made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
     void ward.catch(() => { ward = null; });

@@ -14,6 +14,7 @@ import type { CastleMats } from './mats';
 import { bowyer, dyer, orders, provisions, wagon } from './stalls';
 import { barrel, coopered, crate, sack } from './stores';
 import { verges } from './verges';
+import { turfAhead } from './wardGround';
 import { woodpile } from './yard';
 
 /** where the tubs of flowers stand: by the keep's door and its pillars, at the inner gate, the traders' and the board, and either side of the arch */
@@ -41,7 +42,7 @@ function setDown(casks: Node, goods: Node, mats: CastleMats, nth: number): void 
 }
 
 /** Herbs, marigolds and roses in the ward. Draw all the tufts together and the flowers together. */
-export function* dressWard(yard: Yard, green: GreenMats): Generator<void, void, undefined> {
+export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Generator<void, ReturnType<typeof turfAhead>, undefined> {
   wagon(yard);
   provisions(yard);
   orders(yard);
@@ -79,8 +80,10 @@ export function* dressWard(yard: Yard, green: GreenMats): Generator<void, void, 
     }
   }
   yield;
-  yield* verges(group, planting, green, yard.obstacles);
+  const turf = turfAhead(workers, yard.obstacles);
+  yield* verges(planting, yard.obstacles);
   yield;
   herbBeds(yard, planting);
   planting.build(group, green);
+  return turf;
 }

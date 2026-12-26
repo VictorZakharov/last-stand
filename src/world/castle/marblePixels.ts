@@ -2,7 +2,8 @@
 import { latticeFbm } from '../../core/patterns';
 
 /** the picture's side, and the side of the coarse grid its soft fields are worked out on (px) */
-const SIZE = 1024, COARSE = 256;
+export const MARBLE_SIZE = 1024;
+const SIZE = MARBLE_SIZE, COARSE = 256;
 const WHITE = [229, 220, 204], CLOUD = [206, 197, 182], VEIN = [142, 131, 117];
 
 /** A soft tiling field worked out coarsely, read between its points: the veins' lines are cut from it at full size, so

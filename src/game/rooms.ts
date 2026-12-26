@@ -193,10 +193,15 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     await sayingStep(SAYS.room, () => finishRoom(at, pause, sliceOf(at)));
     timed('built');
     if (measured) progress(ROOM_BUILT.share, 900);
-    await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
-    timed('folk seated');
+    // The ward's people join as new children. Upload the finished scenery while their bodies are
+    // assembled, then send just the additions. Ordinary houses can also add to existing subtrees.
+    const group = G.arena.roomOf(at).group;
+    const scenery = measured && AHEAD.handOver ? new Set(group.children) : null;
+    const upload = scenery ? AHEAD.handOver?.([...scenery]) : undefined;
+    const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
+    await Promise.all([seating.then(() => timed('folk seated')), upload]);
     progress(ROOM_COMPILED.from);
-    await AHEAD.handOver?.([G.arena.roomOf(at).group]);
+    await AHEAD.handOver?.(scenery ? group.children.filter((child) => !scenery.has(child)) : [group]);
     timed('handed over');
     await compiled(progress);
     timed('compiled');

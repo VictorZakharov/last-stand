@@ -4,7 +4,7 @@ import { valueNoise3 } from '../../core/patterns';
 import { PLACES } from '../../data/castle';
 import { GATE, inFrame, type Frame } from '../../data/castlePlan';
 import { Attribute, Geometry, Node, Vec3 } from '../../engine/api/index.ts';
-import { earthworks, SAND_TILE, sandTint, TILE } from './earthworks';
+import { SAND_TILE, sandTint, TILE } from './earthworks';
 import { Laid } from './eased';
 import { PASSAGE } from './gate';
 import { hills } from './hills';
@@ -24,8 +24,7 @@ const PASSAGE_ROWS: readonly Row[] = Array.from({ length: 20 }, (_, k) => Array.
  *  falling away to its ridges. */
 export function* ground(parent: Node, mats: CastleMats): Generator<void> {
   const flat = (geometry: Geometry, material: Parameters<typeof put>[2], y: number): void => { put(parent, geometry, material, 0, y, 0).castShadow = false; };
-  yield* earthworks(parent, mats);
-  yield;
+
   COBBLED.forEach((paved, k) => flat(trampled(paved.rows!), mats.cobbles, LAID[k]));
   flat(trampled(PASSAGE_ROWS), mats.cobbles, 0.006);
   flat(tintedRows(SAND.rows!, SAND_TILE, sandTint, floorOf), mats.sand, 0.014);

@@ -1340,9 +1340,14 @@ export function paintFace(F: FaceShape, L: FaceLook, g: HeadGrid, w: number, h: 
 /** the face maps' size, and the grid they are painted on (any grid of the head shares its uvs) */
 const MAP_W = 1024, MAP_H = 512;
 
-/** A hero's face maps, as the loading workers make them (core/pbr.ts), with the grid they're painted on: the head's at
- *  full detail (models/head.ts), so it's cast once. */
-export function faceData(who: FaceId): PBRData {
-  const F = FACES[who], grid = headGrid(F, ...gridSize(F, 112, 88)), P = paintFace(F, LOOKS[who], grid, MAP_W, MAP_H);
+/** The castle's crowd uses the medium head mesh at most. Its paint and mesh share a ray grid. */
+export const WARD_HEAD_DETAIL = 0.6;
+
+/** Face maps as the loading workers make them, with the grid they're painted on. */
+export function faceData(who: FaceId, size?: 'ward'): PBRData {
+  const scale = size === 'ward' ? 0.5 : 1;
+  const detail = size === 'ward' ? WARD_HEAD_DETAIL : 1;
+  const F = FACES[who], grid = headGrid(F, ...gridSize(F, Math.round(112 * detail), Math.round(88 * detail)));
+  const P = paintFace(F, LOOKS[who], grid, MAP_W * scale, MAP_H * scale);
   return { size: P.w, height: P.h, albedo: P.albedo, normal: P.normal, rough: P.rough, grid };
 }

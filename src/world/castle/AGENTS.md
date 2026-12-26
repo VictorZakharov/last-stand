@@ -206,7 +206,12 @@ match that level of detail here"). What each rule below was learned from is a pi
   Keep yields inside the earth sheets, turf rows, trees and horses. The room budget only applies between generator
   steps. In CKQT-P4E1 one opening task took 1.4 s. The ward's grass alone used to run in a single step.
   `roomBuildShare` reports milestones through the hold and opening. Keep them in order as the build changes.
-  The worker paints the ward's surfaces with the page's recipes. Keep fallback paints one per step.
+  The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
+  building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
+- `wardGround.worker.ts`: make the earth beside the walls and the turf beside the garden. Snapshot the footprints
+  before the herb beds. Transfer the indexed meshes, leaving the materials and scene nodes on the page.
+  `npm run stalls -- --scenario boot --boot-time --before @tools/stalls/walks/house.js --url "this?house=Highwarden" --variants qualityHigh --view third --scale 1.25`
+  records the bar and the phases in `tools/stalls/out/read-1.before.json` (cold) and `read-2.before.json` (return).
 - `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.
   Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
   boxes into the wall and culled nothing: give it to what stirs alone.

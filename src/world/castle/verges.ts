@@ -1,14 +1,11 @@
 // What grows in the ward unasked: grass and weeds along the walls' feet and about what stands in it, short turf in the islands
 // nobody treads (wardWays.ts `turfAt`), more of it behind the keep; and the ivy up the walls.
-import { valueNoise3 } from '../../core/patterns';
-import { PLACES } from '../../data/castle';
 import { byWall, fromWalls, RING, STRETCHES, WALLS } from '../../data/castlePlan';
-import type { Node } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import { mulberry, TAU } from '../../util';
-import type { GreenMats, Planting } from './greenery';
+import type { Planting } from './greenery';
 import { standingOn } from './plots';
-import { turf } from './turf';
+import { BOX } from './wardTurf';
 import { floorOf, isBuilt, isCovered, isPaved, turfAt } from './wardWays';
 
 const GRASSES = [0x54702f, 0x647a38, 0x7f8444, 0x496428], AMONG = [0x7d8a3c, 0x8a9444, 0x74823a, 0x869048];
@@ -25,12 +22,9 @@ export function clump(planting: Planting, x: number, z: number, rng: () => numbe
   }
 }
 
-/** the box the ward's ground is in: x and z from and to (m) */
-const BOX = [-34, 34, -56, 25] as const;
-
 /** The grass and weeds that come up where nobody treads: thick along the walls' feet, thinner about what stands in the ward,
  *  and in worn islands between the ways. */
-export function* verges(parent: Node, planting: Planting, green: GreenMats, obstacles: readonly Obstacle[]): Generator<void> {
+export function* verges(planting: Planting, obstacles: readonly Obstacle[]): Generator<void> {
   const rng = mulberry(4711);
   const stood = standingOn(obstacles);
   const bare = (x: number, z: number): boolean => isBuilt(x, z) || stood.on(x, z, 0.03) || isCovered(x, z) || isPaved(x, z);
@@ -62,19 +56,6 @@ export function* verges(parent: Node, planting: Planting, green: GreenMats, obst
     const island = 0.16 * turfAt(x, z) ** 2;
     if (rng() < Math.max(0.75 * Math.exp(-near / 0.12), island)) grow(x, z);
   }
-  // --- and short grass where it's green ---
-  yield* turf(parent, green.turf, BOX, (x, z) => {
-    const inside = fromWalls(x, z);
-    if (inside < 0.02 || bare(x, z)) return null;
-    const thick = Math.max(turfAt(x, z), (1 - inside / 1.3) * 0.8);
-    if (thick < 0.12) return null;
-    const dry = valueNoise3(x * 0.5, 5.2, z * 0.5, 51), light = 0.7 + 0.35 * valueNoise3(x * 1.9, 3.3, z * 1.9, 52);
-    // (closest round the cook's fire, where one stands to talk to him, and close to its very edge there: elsewhere it's crossed)
-    const byFire = Math.min(1, Math.max(0, (8 - Math.hypot(x - PLACES.cauldron.x, z - PLACES.cauldron.z)) / 3));
-    const closed = Math.min(1, Math.max(0, (thick - 0.12) / 0.3));
-    const sheets = 2 * thick * (1 - byFire) + 10 * closed ** 0.7 * byFire;
-    return { thick: thick + (closed - thick) * byFire, sheets, tint: [light * (0.66 + 0.5 * dry), light * (0.68 + 0.15 * dry), light * (0.7 - 0.08 * dry)] };
-  }, 881, floorOf);
 }
 
 /** Ivy up a wall's face (its frame: x along it, z out of it) from its foot at x, `high` and spreading `wide` each side. */

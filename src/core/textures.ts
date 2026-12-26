@@ -212,9 +212,11 @@ export const bowWood = (): PBRCanvases => pbrCanvases('bowWood');
 /** close-grained cabinet wood, its fibre along v (the chess sets and their boards) */
 export const turnery = (): PBRCanvases => pbrCanvases('turnery');
 /** a hero's painted face (entities/models/face.ts), on its head's ray grid */
-export const faceCanvases = (who: FaceId): PBRCanvases => pbrCanvases('face', who);
+export const faceCanvases = (who: FaceId, size?: 'ward'): PBRCanvases =>
+  size ? pbrCanvases('face', who, size) : pbrCanvases('face', who);
 /** the ray grid a hero's face was painted on, once it has been (models/head.ts builds the head on it) */
-export const faceGrid = (who: FaceId): PBRData['grid'] => grids.get(recipeKey('face', [who]));
+export const faceGrid = (who: FaceId): PBRData['grid'] =>
+  grids.get(recipeKey('face', [who])) ?? grids.get(recipeKey('face', [who, 'ward']));
 
 /** The key of the map `texture` is painted with (`bark()`), where it's one of these canvases. */
 export const mapKeyOf = (texture: Texture): string | undefined => keyOfCanvas.get(texture.image as HTMLCanvasElement);

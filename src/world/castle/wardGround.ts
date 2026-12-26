@@ -1,0 +1,42 @@
+import { Attribute, Geometry } from '../../engine/api/index.ts';
+import type { Obstacle } from '../../types';
+import { earthworks, type EarthPiece } from './earthworks';
+import type { PackedGround } from './wardGround.worker';
+import { wardTurf } from './wardTurf';
+
+/** Start now, join at the point the builder needs the meshes. Keep the stepped local recipe for the studio,
+ *  low core counts, and a worker that failed or took too long. */
+function aside<T, Packed>(enabled: boolean, input: Obstacle[] | null, local: () => Generator<void, T>, unpack: (data: Packed[]) => T) {
+  let result: T | undefined;
+  const pending = enabled && navigator.hardwareConcurrency >= 6 ? new Promise<void>((resolve) => {
+    const worker = new Worker(new URL('./wardGround.worker.ts', import.meta.url), { type: 'module' });
+    const done = (): void => { clearTimeout(timer); worker.terminate(); resolve(); };
+    const timer = setTimeout(done, 6000);
+    worker.onerror = worker.onmessageerror = done;
+    worker.onmessage = ({ data }) => {
+      try { result = unpack(data); } finally { done(); }
+    };
+    worker.postMessage(input);
+  }).catch(() => undefined) : null;
+  return function* (): Generator<void | PromiseLike<unknown>, T> {
+    if (pending && !result) yield pending;
+    return result ?? (yield* local());
+  };
+}
+
+function mesh({ attributes, index }: PackedGround): Geometry {
+  const geometry = new Geometry();
+  for (const { name, array, itemSize } of attributes) geometry.setAttribute(name, new Attribute(array, itemSize));
+  geometry.setIndex(new Attribute(index, 1));
+  return geometry;
+}
+
+export const earthAhead = (enabled: boolean) => aside(enabled, null, earthworks,
+  (pieces: { material: EarthPiece['material']; geometry: PackedGround }[]) => pieces
+    .map(({ material, geometry }) => ({ material, geometry: mesh(geometry) })));
+
+export function turfAhead(enabled: boolean, obstacles: readonly Obstacle[]) {
+  // The herb beds and the garden add obstacles after the turf has been sown. Freeze only the earlier footprints.
+  const footprints = obstacles.map(({ x, z, r, h }) => ({ x, z, r, h }));
+  return aside(enabled, footprints, () => wardTurf(footprints), (pieces: PackedGround[]) => pieces.map(mesh));
+}

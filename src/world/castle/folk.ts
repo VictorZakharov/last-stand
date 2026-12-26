@@ -3,10 +3,11 @@
 // to what they're at (acts.ts). The guards and the recruits wear closed helms, so no face is made for them: a head's
 // paint and hair cost as much as all their clothes.
 import { createKit } from '../../core/materials';
-import { readyFace } from '../../core/textures';
+import { readyMap } from '../../core/textures';
 import type { CastleSpeaker, Livery } from '../../data/castle';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
-import { heroDetail } from '../../entities/models/detail';
+import { atHeroDetail, heroDetail } from '../../entities/models/detail';
+import { WARD_HEAD_DETAIL } from '../../entities/models/face';
 import { FolkGait } from '../../entities/models/folkGait';
 import { bare, buildHand, poseHand, type Hand } from '../../entities/models/hands';
 import { buildNeck, handSkin, headSteps, readyHead, type Head } from '../../entities/models/head';
@@ -65,12 +66,15 @@ export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
   const { head } = LOOKS[id];
   // main.ts already warmed every hand. Preloading per role spun up all those
   // workers again and overwrote the mobile sculpt setting with the desktop one.
-  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who)] : [])])
+  const detail = Math.min(heroDetail(), WARD_HEAD_DETAIL);
+  headDetail.set(id, detail);
+  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, detail), readyMap('face', head.who, 'ward')] : [])])
     .then(() => undefined);
   preparations.set(id, making);
   void making.catch(() => preparations.delete(id));
   return making;
 }
+const headDetail = new Map<CastleSpeaker | Livery, number>();
 const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
 
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
@@ -102,7 +106,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   j.head.name = 'head pivot';
   let head: Head | null = null;
   if (look.head) {
-    head = yield* headSteps(j.head, kit, look.head.who, look.head);
+    head = yield* atHeroDetail(headSteps(j.head, kit, look.head.who, look.head, 'ward'), headDetail.get(id)!);
     buildNeck(j.neck, kit, look.head.who, j.P.neckL, j.head);
     // (drawn whole however far off he is, as it bends with his head: a hero's 2,048 triangles each)
     j.root.traverse((part) => { if (part.name === 'neck') lighten(part); });

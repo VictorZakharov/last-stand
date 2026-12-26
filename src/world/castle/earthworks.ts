@@ -4,11 +4,10 @@
 import { valueNoise3 } from '../../core/patterns';
 import { PLACES, SAND_R, type WardSpot } from '../../data/castle';
 import { COURT, fromWalls, inFrame, insideRing, KEEP, RAMP_GATE, STEPS, terraceAt, type Frame } from '../../data/castlePlan';
-import { Attribute, Bezier2Curve3, Geometry, Vec3, type Node } from '../../engine/api/index.ts';
+import { Attribute, Bezier2Curve3, Geometry, Vec3 } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import type { CastleMats } from './mats';
-import { put } from './wallwork';
 import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, pavedByOne, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
 
 type Tint = readonly [number, number, number];
@@ -332,7 +331,8 @@ function stones(laid: Tinted): void {
 }
 
 /** The ward's earth, all of it. */
-export function* earthworks(parent: Node, mats: CastleMats): Generator<void> {
+export interface EarthPiece { geometry: Geometry; material: keyof Pick<CastleMats, 'ground' | 'litter' | 'sand'> }
+export function* earthworks(): Generator<void, EarthPiece[]> {
   const tint = earthTint;
   const pressed = new Tinted(), dropped = new Tinted(), sand = new Tinted();
   for (const [from, by, to] of DRIVEN) {
@@ -345,10 +345,11 @@ export function* earthworks(parent: Node, mats: CastleMats): Generator<void> {
   scuffed(sand);
   litter(dropped);
   stones(dropped);
-  const laid = [
-    [yield* sheet(tint, false), mats.ground], [yield* sheet(tint, true), mats.ground], [pressed.geometry(), mats.ground], [dropped.geometry(), mats.litter], [sand.geometry(), mats.sand],
-  ] as const;
-  for (const [geometry, material] of laid) {
-    put(parent, geometry, material, 0, 0, 0).castShadow = false;
-  }
+  return [
+    { geometry: yield* sheet(tint, false), material: 'ground' },
+    { geometry: yield* sheet(tint, true), material: 'ground' },
+    { geometry: pressed.geometry(), material: 'ground' },
+    { geometry: dropped.geometry(), material: 'litter' },
+    { geometry: sand.geometry(), material: 'sand' },
+  ];
 }
