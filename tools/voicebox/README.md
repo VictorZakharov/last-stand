@@ -35,7 +35,11 @@ In this fresh server checkout, change `model.repo_id` in `config.yaml` from
 `0.0.0.0` and publish the port on loopback only. For a native server set the host to
 `127.0.0.1` instead. Keep public sharing disabled.
 
+The first command checks the Dockerfile and base image metadata only. The next two
+build and start the actual service. Older Docker versions may lack `--check`.
+
 ```sh
+docker build --check -f Dockerfile.cu128 -t last-stand-chatterbox .
 docker build -f Dockerfile.cu128 -t last-stand-chatterbox .
 docker run --rm --name ls-voices --gpus all -p 127.0.0.1:8004:8004 -v ls-models:/app/hf_cache -v ls-refs:/app/reference_audio last-stand-chatterbox
 ```
@@ -75,7 +79,10 @@ It is never sent to the model.
 | Hollis | `hunt.mp3` | `resign.mp3` | 0.50 | 0.50 | 0.80 |
 | Odo | `self.mp3` | `start.mp3` | 0.62 | 0.55 | 0.72 |
 
-Bertram's reference sets up a joke. Hollis uses a library story. Odo's introduction
+Bertram's reference sets up a joke. Hollis uses a library story. His recipe sets
+`tempo` to 0.8 so FFmpeg slows the finished line by 20% while preserving pitch.
+The reference stays at its recorded speed. Omit `tempo` for normal speed.
+Odo's introduction
 gives him the confident sales pitch. Keep the exclamation mark after the second “gear”
 for his audition. If a line feels flat, try a reference with the right delivery, then
 adjust one setting at a time. Listen for changes in accent, extra syllables and lost words.
