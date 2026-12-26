@@ -48,8 +48,7 @@ function crest(element: Element, w: number, h: number) {
 
 const CARD: Sheet = [
   { at: '#trials .tr-box', box: () => ({ width: Math.min(564, windowShare(1).w - 24), alignItems: 'center',
-    gap: SHORT() ? 3 : 7, padding: SHORT() ? [9, 18] : [22, 24] }),
-    look: { fill: ['#102330', '#090e16'] }, ring: '#987d51', brackets: true },
+    gap: SHORT() ? 3 : 7, padding: SHORT() ? [9, 18] : [22, 24] }) },
   { at: '.tr-kicker', text: { face: 'display', weight: 700, size: 13, line: 1.2, spacing: 2, upper: true,
     color: '#8fe4ff' } },
   { at: '.tr-name', text: () => ({ face: 'display', weight: 900, size: SHORT() ? 22 : 25, line: 1.2,
@@ -80,7 +79,7 @@ const CARD: Sheet = [
     shrink: 0 } },
   { at: '.tr-buttons .btn', box: () => ({ minWidth: 140, minHeight: TOUCH() ? finger(44) : undefined }) },
   { at: '.tr-begin', box: { minWidth: 230 }, look: { fill: ['#88602a', '#472d10'] } },
-  { at: '.tr-leave', look: { fill: ['#263643', '#111c27'] }, ring: '#567181' },
+  { at: '.tr-leave', look: { fill: ['#263643', '#111c27'] } },
 ];
 
 /** The Trials' card drawn by the engine from now on, the page's own out of sight. */

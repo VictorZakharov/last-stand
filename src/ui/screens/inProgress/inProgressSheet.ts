@@ -7,6 +7,7 @@
 import { CONTROLS, SHORT, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { HELP_TEXT } from '../../helpTextSheet';
+import { DIALOG_ART } from '../../dialogArt';
 import { drawModal, finger, windowShare } from '../../modalSheet';
 import { FRAME, INK, INK_DIM } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
@@ -21,6 +22,7 @@ const BUTTON_LAYER = 30;
 
 const POPUP: Sheet = [
   ...HELP_TEXT,
+  ...DIALOG_ART,
   { at: '#in-progress .ip-box', box: () => ({ width: Math.min(500, windowShare(0.94).w), gap: SHORT() ? 6 : 10,
     padding: SHORT() ? [14, 18] : [22, 26] }) },
   { at: '#in-progress .sm-title', when: SHORT, text: { size: 24 } },

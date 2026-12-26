@@ -7,6 +7,9 @@
 // placed where `heroSelect.ts` moves its page element every frame. Sizes are px of the lobby's scale. Not drawn: the arrows' glow and
 // hover colour, the slot's dotted underline, the own hair's ring dashed (a ring is solid).
 import { CONTROLS, SHORT, TOUCH, mediaQuery } from './controlsSheet';
+import { BRASS_BUTTONS } from './coopArt';
+import { recordWell } from './chronicleArt';
+import { bevel } from './pauseArt';
 import { accent } from './diagFrame';
 import { brackets, headLine, heroColour, KEY_DARK, pip, rhombus, shade } from './heroesPaint';
 import { STATS, TABS, css } from './lobbySheet';
@@ -29,11 +32,12 @@ import { HERO_PROGRESS, loadingRule, loadingWidth } from './heroProgress';
 const SCREEN_LAYER = 30;
 /** an upright screen (`@media (orientation: portrait)`) */
 const UPRIGHT = mediaQuery('(orientation: portrait)');
-const SHORT_OR_UPRIGHT = (): boolean => SHORT() || UPRIGHT();
+// Below 900 px the lobby scale stops shrinking. Back needs a separate row from the heroes' names.
+const COMPACT_HEADER = mediaQuery('(max-height: 520px), (orientation: portrait), (max-width: 900px)');
 /** the records' figures */
 const FIGURE = '#f3e1b0';
 /** a raised card's fill (`linear-gradient(135deg, …)`, top to bottom here) */
-const RAISED: [string, string] = ['rgba(40,32,22,.55)', 'rgba(12,10,12,.8)'];
+const RAISED: [string, string] = ['#382412e6', '#160e07ed'];
 
 /** the room round the screen's edges (`--gut`) and the panel's width (`--pw`) */
 const gut = (): number => (SHORT() ? 12 : 22);
@@ -155,6 +159,7 @@ const CHOICE: Sheet = [
 /** The room round the hero: the shade, the title, the arrows, the heroes' names, Back. */
 const ROOM: Sheet = [
   ...CONTROLS,
+  ...BRASS_BUTTONS,
   { at: '#heroes', box: { position: 'absolute', inset: 0 } },
   ...CHOICE,
   ...HERO_PROGRESS,
@@ -166,8 +171,8 @@ const ROOM: Sheet = [
   { at: '.hs-top', flex: true, box: () => ({ position: 'absolute', direction: 'row', alignItems: 'center', gap: 18,
     inset: [gut() * 0.7 + safe().top, 'auto', 'auto', gut() + safe().left] }) },
   { at: '.hs-heading', flex: true, box: { direction: 'column', gap: 3 } },
-  { at: '.hs-title', text: () => ({ face: 'display', weight: 700, size: SHORT_OR_UPRIGHT() ? 19 : 26,
-    spacing: SHORT_OR_UPRIGHT() ? 3 : 5, upper: true, color: accent(), whole: true,
+  { at: '.hs-title', text: () => ({ face: 'display', weight: 700, size: COMPACT_HEADER() ? 19 : 26,
+    spacing: COMPACT_HEADER() ? 3 : 5, upper: true, color: accent(), whole: true,
     shadows: [{ x: 0, y: 0, blur: 14, color: 'rgba(240,190,90,.35)' }, ...OUTLINE] }) },
   { at: '.hs-slot', box: { padding: 0, alignSelf: 'start' },
     text: { face: 'body', size: 15, spacing: 1, color: INK_DIM, shadows: OUTLINE, underline: true } },
@@ -211,15 +216,15 @@ const ROOM: Sheet = [
   { at: '.hs-tabs button:hover .hs-key', text: { color: INK } },
   { at: '.hs-tabs button.active .hs-key', text: { color: KEY_DARK } },
   { at: '.hs-key', when: TOUCH, says: '' },
-  // Back, at the bottom left (at the top of the room on a short or upright screen), with its key
-  { at: '.hs-back', flex: true, box: () => (SHORT_OR_UPRIGHT()
+  // Back with its key, beside the title when the names need the full bottom row.
+  { at: '.hs-back', flex: true, box: () => (COMPACT_HEADER()
     ? { position: 'absolute', padding: [9, 16], inset: [gut() * 0.7 + safe().top, besidePanel(), 'auto', 'auto'] }
     : { position: 'absolute', padding: [9, 16], inset: ['auto', 'auto', gut() + safe().bottom, gut() + safe().left] }),
   text: { size: 15 } },
   { at: '#heroes.first .hs-back', box: { display: 'none' } },
   // (its words' space before it, which a box of its own trims)
   { at: '.hs-long', box: { margin: [0, 0, 0, 4] } },
-  { at: '.hs-long', when: SHORT_OR_UPRIGHT, box: { display: 'none' } },
+  { at: '.hs-long', when: COMPACT_HEADER, box: { display: 'none' } },
   { at: '.hs-back-key', box: { margin: [0, 0, 0, 9], padding: [1, 6], border: 1 },
     look: { border: alpha(HIGHLIGHT, 0.5), fill: alpha(HIGHLIGHT, 0.08), radius: 3 },
     text: { face: 'display', weight: 700, size: 12, line: 1.3, spacing: 0, color: INK } },
@@ -236,11 +241,14 @@ const PANEL: Sheet = [
         inset: ['auto', gut() + safe().right, gut(), gut() + safe().left] };
     }
     return { ...room, position: 'absolute', width: panelWidth(), inset: [gut(), gut() + safe().right, gut(), 'auto'] };
-  }, look: { fill: ['rgba(8,7,9,.82)', 'rgba(8,7,9,.94)'] }, marks: brackets },
+  }, look: { fill: ['#27190de8', '#0a0705f5'], radial: { y: 0, stop: .7 } }, marks: brackets },
   ...TABS,
-  { at: '.hs-pagetabs', box: { shrink: 0, margin: 0, gap: 4 } },
-  { at: '.hs-pagetabs .tab', box: { padding: [8, 6] }, text: { size: 14, spacing: 1 } },
+  // Equipment and Attributes take more room than Hero and Look. Edge each key at its measured width.
+  { at: '.hs-pagetabs', box: { shrink: 0, margin: 0, border: 0 } },
+  { at: '.hs-pagetabs .tab', box: { padding: [8, 4], border: 0 }, paint: bevel,
+    look: { fill: ['#2a1b0f', '#0d0805'], radius: 5 }, text: { size: 14, spacing: .5, color: '#d3bfa2' } },
   { at: '.hs-pagetabs .tab.active', text: (element) => ({ color: heroColour(element) }),
+    look: { fill: ['#603916', '#281407'] },
     marks: [{ inset: [0, 0, 'auto', 0], bar: { height: 2, fill: heroColour } }] },
   { at: '.hs-pages', flex: true, box: { direction: 'column', grow: 1, minHeight: 0 } },
   { at: '.hs-page', flex: true, box: { direction: 'column', grow: 1, basis: 0, minHeight: 0 } },
@@ -315,8 +323,8 @@ const CARD: Sheet = [
   { at: '.hs-records', flex: true, box: (_element, round) => ({ direction: 'row', gap: 6, margin: ['auto', 0, 0, 0],
     width: UPRIGHT() ? widthOf(round) : undefined, shrink: 0 }) },
   { at: '.hs-records div', flex: true, box: { direction: 'column', alignItems: 'center', padding: [6, 2], border: 1,
-    grow: 1, basis: 0, minWidth: 0 }, look: { fill: RAISED, border: alpha(FRAME, 0.3) },
-  text: { size: 10, spacing: 1, upper: true, color: INK_DIM, align: 'center', whole: true } },
+    grow: 1, basis: 0, minWidth: 0 }, paint: recordWell, look: { fill: RAISED, border: alpha(FRAME, 0.3) },
+  text: { size: 10, spacing: 1, upper: true, color: '#d4bc98', align: 'center', whole: true } },
   { at: '.hs-records b', text: { face: 'display', weight: 700, size: 18, spacing: 0, upper: false, color: FIGURE,
     block: true } },
   { at: '.hs-records .hs-new', box: { padding: 8, border: 1, grow: 1 }, look: { border: alpha(FRAME, 0.35), dash: 3 },
@@ -330,7 +338,7 @@ const LOOK: Sheet = [
   { at: '.hl-preset', flex: true, box: (element, round) => ({ direction: 'column', alignItems: 'start', justify: 'start', gap: 3,
     padding: SHORT() ? [6, 9] : [9, 11], border: 1, minHeight: TOUCH() ? css(44) : undefined,
     ...inColumns(UPRIGHT() ? 4 : 2, 8)(element, round) }),
-  look: { fill: RAISED, border: alpha(FRAME, 0.35) }, text: { color: INK_DIM, align: 'start' },
+  look: { fill: RAISED, border: alpha(FRAME, 0.55), radius: 5 }, text: { color: '#cdb99a', align: 'start' },
   hover: { look: { border: alpha(FRAME, 0.8) } } },
   { at: '.hl-preset b', text: { face: 'display', weight: 700, size: 15, spacing: 1, color: INK, block: true } },
   { at: '.hl-preset span', text: { size: 13, line: 1.3, italic: true } },

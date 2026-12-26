@@ -1,0 +1,1 @@
+Village menus, alerts and scores now share the pause menu’s brass trim.

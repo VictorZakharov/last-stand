@@ -6,6 +6,7 @@
 // writes them as before, and the panels here follow them each frame. The note's sizes are px of the HUD (it was
 // scaled by `--hud` whole); the revive button's are css px placed by the touch controls' scale, written divided by it.
 import { Panel, onFrame } from './kit/panel';
+import { HUD_INSET, HUD_KEY } from './hudLook';
 import { pressable, standIn, type PressState } from './kit/press';
 import { safeInsets } from './kit/safeArea';
 import { uiScales } from './scale';
@@ -130,7 +131,7 @@ function makePrompt(page: HTMLElement): Prompt {
   const root = new Panel(null, { position: 'absolute', inset: ['auto', 0, PROMPT_UP, 0], direction: 'column',
     alignItems: 'center' });
   const box = new Panel(root, { direction: 'column', alignItems: 'center', gap: 6, padding: [10, 18], border: 1 }, {
-    fill: 'rgba(10,6,4,.78)', border: 'rgba(255,230,160,.45)', radius: 6,
+    ...HUD_INSET,
     shadow: { blur: 18, color: 'rgba(255,230,160,.25)' },
   });
   const line = new Panel(box, { direction: 'row', alignItems: 'center', gap: 12 });
@@ -192,13 +193,13 @@ function paintChevron(side: number, back: boolean) {
 /** One of the bar's buttons, standing for the page's `mirror`. */
 function watchButton(row: Panel, mirror: HTMLButtonElement): WatchButton {
   const root = new Panel(row, { alignItems: 'center', justify: 'center', border: 1, padding: [0, 8] }, {
-    fill: 'rgba(255,255,255,.08)', border: 'rgba(207,230,255,.25)',
+    ...HUD_KEY,
   });
   const button: WatchButton = { root, state: 'none' };
   pressable({
     panel: root, mirror, shows: (state) => {
       button.state = state;
-      root.look({ fill: state === 'none' ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.16)' });
+      root.look({ fill: state === 'none' ? HUD_KEY.fill : '#71451e' });
     },
   });
   standIn(mirror, root);
@@ -209,7 +210,7 @@ function makeWatch(page: HTMLElement): Watch {
   const root = new Panel(null, { position: 'absolute', inset: [WATCH_TOP, 0, 'auto', 0], direction: 'column',
     alignItems: 'center' });
   const box = new Panel(root, { direction: 'column', alignItems: 'center', gap: 5, padding: [6, 10] },
-    { fill: 'rgba(8,8,14,.72)' });
+    { ...HUD_INSET });
   const row = new Panel(box, { direction: 'row', alignItems: 'center', gap: 6 });
   const mirrors = ['.sp-prev', '.sp-next', '.sp-free'].map((selector) => page.querySelector<HTMLButtonElement>(selector)!);
   const prev = watchButton(row, mirrors[0]);

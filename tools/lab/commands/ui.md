@@ -6,6 +6,11 @@ options every command takes) for its size.
 A state is a module of its own, `page/uiStates/<state>.ts` (`page/AGENTS.md`): adding one touches no shared list, its
 `order` line placing it in the run and in `--states`.
 
+`npm run lab -- ui --states help,heroes --resize 1920x1080@1,1180x820@1,628x545@1.25` boots one page.
+The lab opens, checks and closes Help at each size, then does the same for the hall. Each picture and problem
+names its size. Pick states that can be used again in the same game. A choice like playing a different save
+slot carries over. Use `--screens` for a comparison with a fresh page per side.
+
 It runs as the warrior unless `--class` says otherwise (`attrsLive` and `bagBar` need him): by the hero last used, as
 the other commands default, a whole run stopped at `attrsLive` or passed as whoever ran before it. The contributors'
 pictures are the lab's, a flat colour a login (`node/avatars.mjs`), never GitHub's: fetched, they changed with each

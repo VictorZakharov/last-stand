@@ -9,6 +9,7 @@ import { safeInsets } from '../../kit/safeArea';
 import { runsOnTheClock } from '../../kit/sheetDirty';
 import type { Sheet } from '../../kit/sheet';
 import { POPUP_LOOK, popupBindingLeft } from '../../popupLook';
+import { bevel, bindingMarks } from '../../pauseArt';
 import { uiScales } from '../../scale';
 import { learntLeft, learntTop } from './learnt';
 import { trackPlaced } from './trackPlace';
@@ -48,7 +49,7 @@ export const TRACK: Sheet = [
       const top = placed ? fromCss(placed.top) : fromCss(safeInsets().top) + 10;
       return { position: 'absolute', inset: [top, 'auto', 'auto', left], width: wide, padding: [6, 12], border: 1 };
     },
-    look: { fill: 'rgba(18,12,8,.82)', border: alpha(FRAME, 0.6), radius: 4 },
+    look: POPUP_LOOK, marks: bindingMarks,
     text: { color: GOLD, align: 'start' },
   },
   { at: '#study-track.hidden', box: { display: 'none' } },
@@ -58,7 +59,7 @@ export const TRACK: Sheet = [
   { at: '.st-book', box: { shrink: 0 }, text: { size: 13, color: INK_DIM, whole: true } },
   { at: '.st-stop, .st-act', flex: true, box: () => ({ direction: 'row', alignItems: 'center', justify: 'center',
     shrink: 0, gap: 6, height: TOUCH() ? Math.max(fromCss(36), 24) : 24, padding: [0, 10], border: 1 }),
-  look: { fill: 'rgba(40,28,16,.9)', border: alpha(FRAME, 0.7), radius: 3 },
+  paint: bevel, look: { fill: ['#302013', '#130b05'], border: '#130b05', radius: 5 },
   text: { face: 'display', weight: 700, size: 12, color: GOLD, whole: true } },
   { at: '.st-act', look: { fill: 'rgba(70,48,20,.95)', border: '#e2c07e', radius: 3 } },
   { at: '.st-act.hidden', box: { display: 'none' } },
@@ -129,7 +130,7 @@ export const LEAVE: Sheet = [
     box: () => ({ direction: 'row', alignItems: 'center', justify: 'center', gap: 8, width: 240,
       height: TOUCH() ? Math.max(fromCss(44), 40) : 40, border: 1,
       margin: [0, 0, fromCss(safeInsets().bottom) + 120, 0] }),
-    look: { fill: 'rgba(18,12,8,.86)', border: alpha(FRAME, 0.7), radius: 3,
+    paint: bevel, look: { fill: ['#382312', '#130b05'], border: '#130b05', radius: 6,
       shadow: { blur: 10, color: 'rgba(0,0,0,.7)' } },
     text: { face: 'display', weight: 700, size: 16, spacing: 0.5, color: GOLD, align: 'center', whole: true },
     hover: { look: { fill: 'rgba(40,28,16,.9)', border: '#e2c07e' } },

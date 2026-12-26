@@ -11,10 +11,10 @@ import { uiScales } from './scale';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
 import { cachedId } from './domCache';
+import { HUD_INSET, HUD_KEY } from './hudLook';
 
-const FRAME = '#a07c46';
 const INK = '#e6dcc8';
-const INK_DIM = '#9a8f7c';
+const INK_DIM = '#cdb796';
 /** the score's words' shadows (`text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,.8)`) */
 const SCORE_SHADE: Shadow[] = [{ x: 0, y: 2, blur: 4, color: '#000' }, { x: 0, y: 0, blur: 10, color: 'rgba(0,0,0,.8)' }];
 const SIDE_A: TextStyle = { face: 'display', size: 19, weight: 700, color: '#f0a184', shadows: SCORE_SHADE };
@@ -29,8 +29,7 @@ const RESULT_NOTE: TextStyle = { face: 'body', size: 14, color: INK_DIM };
 const BACK_IN: TextStyle = { face: 'body', size: 16, weight: 700, color: INK };
 const BACK_NOW: TextStyle = { face: 'display', size: 15, spacing: 1, color: '#ffe7b0' };
 /** Back now's fill as the pointer is off it, and over it or pressing it */
-const NOW_FILL = 'rgba(160,124,70,.22)';
-const NOW_LIT = 'rgba(160,124,70,.42)';
+const NOW_LIT: [string, string] = ['#774515', '#341b09'];
 /** the score's top, its middle column, its widest and its share of the window at most, the names' and the middle's
  *  tops (px of the HUD's layout) */
 const SCORE_TOP = 22;
@@ -102,9 +101,9 @@ function makeResult(page: HTMLElement): Result {
     position: 'absolute', inset: [`${RESULT_TOP * 100}%`, 0, 'auto', 0], alignItems: 'center', direction: 'column',
   });
   // (its outline round its border, laid out as if it weren't there)
-  const ring = new Panel(root, { margin: -OUTLINE, border: OUTLINE }, { border: 'rgba(74,54,32,.9)' });
+  const ring = new Panel(root, { margin: -OUTLINE, border: OUTLINE }, { border: '#120b05', radius: 12 });
   const card = new Panel(ring, { border: 1, direction: 'column', alignItems: 'center' }, {
-    fill: ['rgba(8,7,9,.94)', 'rgba(8,7,9,.86)'], border: FRAME,
+    ...HUD_INSET, radius: 9, border: '#e2ad65', fill: ['#321c0dfc', '#0e0905fc'], radial: { y: 0, stop: .7 },
   });
   standIn(page, card);
   const title = new Panel(card);
@@ -115,12 +114,12 @@ function makeResult(page: HTMLElement): Result {
   const foot = new Panel(card, { alignItems: 'center' });
   const back = new Panel(foot);
   const now = new Panel(foot, { alignItems: 'center', justify: 'center', border: 1 }, {
-    fill: NOW_FILL, border: FRAME,
+    ...HUD_KEY,
   });
   const mirror = page.querySelector<HTMLButtonElement>('.dr-now')!;
   pressable({
     panel: now, mirror,
-    shows: (state: PressState) => now.look({ fill: state === 'none' ? NOW_FILL : NOW_LIT }),
+    shows: (state: PressState) => now.look({ fill: state === 'none' ? HUD_KEY.fill : NOW_LIT }),
   });
   standIn(mirror, now);
   // (each line where it's drawn, for what reads the card: the lab's fit of it)

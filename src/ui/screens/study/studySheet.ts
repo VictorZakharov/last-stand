@@ -8,6 +8,8 @@
 // it's flipped, the bars' fill shaded across (one colour), a long name's ellipsis (cut at its box).
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
+import { DIALOG_ART } from '../../dialogArt';
+import { bevel } from '../../pauseArt';
 import { drawModal, windowShare } from '../../modalSheet';
 import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
@@ -26,8 +28,6 @@ const TRACK_LAYER = 37;
 const LEAVE_LAYER = 38;
 const LEARNT_LAYER = 39;
 const GREEN = '#8ae88e';
-/** a card on a panel (`$panel-raised`) */
-const RAISED = 'rgba(22,20,24,.95)';
 /** the menu's box's padding across and its border (the modals' `.modal-box`, px) */
 const BOX_PAD = 26;
 const BOX_BORDER = 2;
@@ -58,6 +58,7 @@ const xSide = (): number => (TOUCH() ? fromCss(44) : 34);
 
 /** The menu's box, its X, its title and tabs on one line along the top, and its note. */
 const BOX: Sheet = [
+  ...DIALOG_ART,
   { at: '.sd-box', box: () => ({ position: 'relative', width: boxWidth(), maxHeight: windowShare(0.94).h, gap: 8 }),
     text: { align: 'start' } },
   {
@@ -67,7 +68,8 @@ const BOX: Sheet = [
     box: () => ({ position: 'absolute', inset: TOUCH() ? [2, 4, 'auto', 'auto'] : [6, 8, 'auto', 'auto'],
       width: xSide(), height: xSide(), minWidth: 0, padding: [0, 0, 2, 0], border: 2, alignItems: 'center',
       justify: 'center' }),
-    look: { fill: '#a3241c', border: '#4a120d', radius: 6, shadow: { blur: 6, y: 2, color: 'rgba(0,0,0,.45)' } },
+    paint: bevel,
+    look: { fill: ['#702718', '#260c06'], border: '#4a120d', radius: 6, shadow: { blur: 6, y: 2, color: 'rgba(0,0,0,.45)' } },
     text: { size: 26, weight: 700, line: 1, color: '#fbf1d6', align: 'center' },
     hover: { look: { fill: '#c02c22' }, text: { color: '#fff' } },
   },
@@ -76,7 +78,7 @@ const BOX: Sheet = [
   look: { border: alpha(FRAME, 0.45) } },
   { at: '.sd-head .sm-title', box: { padding: [0, 0, 4, 0] } },
   // (the modals' title, `.sm-title` in `_modals.scss`)
-  { at: '.sm-title', text: () => ({ face: 'display', size: 32, weight: 900, color: accent() }) },
+  { at: '.sm-title', text: { face: 'display', size: 32, weight: 900 } },
   { at: '.sd-sub', text: () => ({ size: readable(15, 12), italic: true, color: INK, align: 'center' }) },
   { at: '.sd-note', text: () => ({ size: readable(13, 11), color: INK_DIM, align: 'center' }) },
   { at: '.sd-sub', when: SHORT, box: { display: 'none' } },
@@ -87,14 +89,15 @@ const BOX: Sheet = [
     flex: true,
     box: () => ({ direction: 'row', alignItems: 'center', justify: 'center', gap: 8, minWidth: 150,
       minHeight: TOUCH() ? 44 : undefined, padding: [6, 16], margin: [0, 0, -1, 0], border: 1 }),
-    look: { fill: 'rgba(255,255,255,.03)', border: alpha(FRAME, 0.35), radius: [4, 4, 0, 0] },
+    paint: bevel,
+    look: { fill: ['#291b0d', '#0c0805'], border: '#100a05', radius: 6 },
     text: () => ({ face: 'display', weight: 700, size: readable(16, 13), spacing: 0.64, color: INK_DIM,
       whole: true }),
     hover: { look: { border: '#e2c07e' }, text: { color: GOLD } },
   },
   // (the tab shown: raised, its foot open onto the panel, `border-bottom-color` the fill's)
   { at: '.sd-tab[aria-selected="true"]', box: () => ({ border: [1, 1, 0, 1], padding: [6, 16, 7, 16] }),
-    look: { fill: RAISED, border: alpha(FRAME, 0.8) }, text: { color: GOLD } },
+    look: { fill: ['#774513', '#331905'], border: '#9e7136' }, text: { color: GOLD } },
   { at: '.sd-tab .k', box: { minWidth: 18, padding: [0, 4], border: 1 }, look: { border: FRAME, radius: 2 },
     text: () => ({ size: readable(11, 10), color: accent(), align: 'center', whole: true }) },
   { at: '.sd-tab .k', when: TOUCH, box: { display: 'none' } },
@@ -150,11 +153,11 @@ const STUDY_LIST: Sheet = [
     hits: true,
     box: () => ({ direction: 'column', justify: 'center', gap: 2, width: '100%', minHeight: 44,
       padding: [5, 12], border: 1, shrink: 0 }),
-    look: { fill: 'rgba(255,255,255,.05)', border: alpha(FRAME, 0.35), radius: 3 },
+    look: { fill: ['#302013', '#180f08'], border: '#654625', radius: 5 },
     text: { color: INK, align: 'start' },
-    hover: { look: { fill: 'rgba(255,231,176,.08)' } },
+    hover: { lit: 1.24 },
   },
-  { at: '.sd-foe.picked', look: { fill: 'rgba(255,210,122,.12)', border: '#ffd27a' }, ring: '#ffd27a' },
+  { at: '.sd-foe.picked', look: { fill: ['#623715', '#29190a'], border: '#ffd27a' }, ring: '#ffd27a' },
   { at: '.sd-foe.locked', look: { opacity: 0.62 } },
   // (a card's two lines: its name and what's left of it, then its bonus and its time; each the card's whole width, or
   // the name and the time, which grow into what's left, were given none and drawn nowhere)
@@ -197,7 +200,7 @@ const INSIGHTS_LIST: Sheet = [
     maxHeight: SHORT() ? innerHeight * 0.46 : fromCss(innerHeight * 0.5) }) },
   { at: '.in-foe', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: [10, 0],
     minHeight: TOUCH() ? 48 : 40, padding: [4, 10], border: 1, shrink: 0 }),
-  look: { fill: 'rgba(255,255,255,.03)', border: alpha(FRAME, 0.35), radius: 3 }, text: { color: INK } },
+  look: { fill: ['#302013', '#180f08'], border: '#654625', radius: 5 }, text: { color: INK } },
   { at: '.in-foe.on', look: { fill: 'rgba(122,216,126,.06)', border: 'rgba(122,216,126,.55)' } },
   { at: '.in-foe.out', look: { opacity: 0.55 } },
   // (the columns, `$in-cols`: the name takes what's left)
@@ -274,7 +277,7 @@ const CARD_AND_TIP: Sheet = [
       return { position: 'absolute', inset: [y, 'auto', 'auto', x], direction: 'row', gap: 10,
         width: Math.min(330, fromCss(innerWidth - 20)), height: 168, padding: 10, border: 1, overflow: 'hidden' };
     },
-    look: { fill: RAISED, border: alpha(FRAME, 0.7), radius: 4, shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } },
+    look: { fill: ['#2b1e12', '#0d0906'], border: alpha(FRAME, 0.7), radius: 6, shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } },
     text: { color: INK, align: 'start' },
   },
   { at: '#study-card.hidden', box: { display: 'none' } },

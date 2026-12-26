@@ -4,6 +4,7 @@
 import { SHORT } from './controlsSheet';
 import { drawModal, windowShare } from './modalSheet';
 import { CARDS } from './tooltipPanel';
+import { DIALOG_ART } from './dialogArt';
 import type { Sheet } from './kit/sheet';
 
 /** a card's width on a short screen: two side by side across the room (`min(440px, (94vw / --ui - 44px) / 2)`) */
@@ -23,6 +24,7 @@ function boxWidth(box: Element): number {
 
 const SHEET: Sheet = [
   ...CARDS,
+  ...DIALOG_ART,
   // (its cards scroll inside it, the box itself never: its buttons stay in view)
   { at: '#item-sheet .modal-box', box: (element) => ({ width: boxWidth(element), maxWidth: windowShare(0.96).w,
     overflow: 'hidden' }) },

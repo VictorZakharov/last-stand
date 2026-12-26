@@ -3,6 +3,8 @@
 // list) beside the rules (`helpTextSheet.ts`), one column on a narrow window, and its buttons at the box's right. The
 // dialog is `menus.ts`'s markup, written and bound there as before. Sizes are px of the lobby's scale.
 import { CONTROLS_HELP } from './controlsHelpSheet';
+import { KEYCAPS } from './dialogArt';
+import { mouseInlay } from './pauseArt';
 import { HELP_TEXT } from './helpTextSheet';
 import { windowShare } from './modalSheet';
 import { accent } from './diagFrame';
@@ -30,6 +32,9 @@ const LINK_LINE = 22;
 
 export const HELP: Sheet = [
   ...CONTROLS_HELP,
+  ...KEYCAPS,
+  { at: '.ms svg', box: { display: 'none' } },
+  { at: '.ms', paint: mouseInlay },
   ...HELP_TEXT,
   { at: '#help .modal-box:has(.diagrams)', box: { width: BOX_WIDTH } },
   // a box held to the window's height scrolls its columns alone: its title, the tutorial and its buttons stay in it

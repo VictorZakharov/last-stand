@@ -62,8 +62,7 @@ export function paintIcon(element: Element, w: number, h: number) {
 }
 
 const CARD: Sheet = [
-  { at: '#skill-earned .se-box', box: () => ({ width: Math.min(520, windowShare(1).w - 24), padding: SHORT() ? [12, 24] : [22, 26] }),
-    look: { fill: ['#102330', '#090e16'] }, ring: '#987d51', brackets: true },
+  { at: '#skill-earned .se-box', box: () => ({ width: Math.min(520, windowShare(1).w - 24), padding: SHORT() ? [12, 24] : [22, 26] }) },
   ...TRIAL_SEAL,
   { at: '.se-step', flex: true, box: () => ({ direction: 'column', alignItems: 'center', gap: SHORT() ? 4 : 8 }) },
   { at: '.se-kicker', text: { face: 'display', weight: 700, size: 13, line: 1.2, spacing: 2, upper: true,

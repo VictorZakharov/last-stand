@@ -7,6 +7,7 @@ import { skipMargin } from '../../holdToSkip';
 import { uiScales } from '../../scale';
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
+import { DIALOG_ART } from '../../dialogArt';
 import { drawModal, finger } from '../../modalSheet';
 import { INK, INK_DIM } from '../../kit/theme';
 import type { Sheet } from '../../kit/sheet';
@@ -16,8 +17,9 @@ const ART: [number, number] = [240, 144];
 const ART_SHORT: [number, number] = [160, 96];
 
 const CARD: Sheet = [
+  ...DIALOG_ART,
   { at: '#artifact .af-box', box: () => ({ width: 420, alignItems: 'center', gap: SHORT() ? 4 : 8,
-    padding: SHORT() ? [12, 26] : [22, 26] }), ring: 'rgba(255,200,90,.9)' },
+    padding: SHORT() ? [12, 26] : [22, 26] }), look: { fill: ['#452609', '#0d0906'] } },
   { at: '.af-kicker', text: { face: 'display', weight: 700, size: 13, line: 1.2, spacing: 2, upper: true,
     color: '#ffc85a' } },
   { at: '.af-art', picture: () => (SHORT() ? ART_SHORT : ART),

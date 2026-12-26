@@ -108,7 +108,8 @@ function hallHeroes(): Map<string, Node> {
   for (const object of G.scene.children) {
     if (object.visible && object.name.startsWith('hero ')) heroes.set(object.name.slice(5), object);
   }
-  return heroes;
+  // The focused model can finish first. Read the plinths left to right for both drag distance and direction.
+  return new Map([...heroes].sort(([, a], [, b]) => a.position.x - b.position.x));
 }
 
 /** Where `hero` shows on the screen. */
@@ -306,8 +307,11 @@ async function choiceOnHero(lab: Lab, screen: HTMLElement, id: string, canary: b
   await lab.step(1);
   const overHim = screen.classList.contains('over-hero') || noHover;
   const coloured = await labelColoured(lab, choice, id, canary);
-  // (off every hero: well above his head, where no hero's box reaches)
-  await lab.mouseTo({ x: at.x, y: Math.max(4, at.top - tall * 0.4) });
+  // On an upright phone the hover area reaches the top edge, and the neighbours' weapons reach
+  // in from both sides. Aim above the gap between plinths, clear of all three heroes.
+  const gap = at.x - heroSpacing() / 2;
+  const x = innerHeight > innerWidth && gap > 4 ? gap : at.x;
+  await lab.mouseTo({ x, y: Math.max(4, at.top - tall * 0.4) });
   await lab.step(1);
   const away = screen.classList.contains('over-hero') || noHover;
   if (!overHim) problems.push(`heroes: the mouse over the ${id}, and his choice hidden`);

@@ -12,20 +12,20 @@ import { trackPlaced, trackPlant } from '../../../src/ui/screens/study/trackPlac
 import { safeInsets } from '../../../src/ui/kit/safeArea';
 import { uiScales } from '../../../src/ui/scale';
 import type { EnemyId } from '../../../src/data/enemies';
+import { waitForCrest } from './uiCrest';
 import type { Found, Planted } from './uiKit';
 import { boxOf, touchMode } from './uiTouch';
 import type { Lab } from './lab';
 
-/** what the tracker may not lie over (each where it shows; not the crest, blown away 8 s after the village shows,
- *  which the lab's boot keeps) */
+/** what the tracker may not lie over after the village entrance */
 const AROUND = ['#touch-village .tv-use', '#touch-village .tv-bag', '#touch-village .tv-map', '#btn-pause',
   '#btn-full', '#btn-view', '#btn-scores', '#minimap-wrap', '#training', '#party', '#study-leave'];
 /** the foe studied */
 const FOE: EnemyId = 'imp';
 /** Use's words at their longest as the row shows them: a held door's, on the house with the longest name */
 const USE_SAYS = 'Hold · Enter the House of Records';
-/** the most frames the library is waited for */
-const ROOM_FRAMES = 900;
+/** Real time for a first visit to build the room and seat Hollis, as in medallionGift. */
+const ROOM_MS = 30000;
 /** frames for the tracker to be shown and placed, and for Use's words to be laid out */
 const SHOW_FRAMES = 3;
 /** frames he walks on before the tracker's place is read again */
@@ -46,10 +46,16 @@ export async function openTrack(lab: Lab): Promise<void> {
 /** The library walked into, and a study begun there. */
 export async function intoStudy(lab: Lab): Promise<void> {
   if (G.arena.room !== 'library') {
+    await waitForCrest(lab);
     const out = outsideOf('library');
     G.player.pos.set(out.x, G.player.pos.y, out.z);
     enterRoom('library');
-    await lab.until(() => G.arena.room === 'library', ROOM_FRAMES, 'the library never opened');
+  }
+  const deadline = window.__labClock.realNow() + ROOM_MS;
+  while (G.arena.room !== 'library') {
+    if (window.__labClock.realNow() >= deadline) throw new Error('lab: the library never opened');
+    await lab.step(1);
+    await window.__labClock.realFrame();
   }
   if (!beginStudy(FOE)) throw new Error('lab: ui: no study could be begun in the library');
   await lab.step(SHOW_FRAMES);

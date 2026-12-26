@@ -2,7 +2,8 @@
 // reward, as the artifact's. Drawn by the engine (`skillEarnedSheet.ts`); these rules are its page copy's.
 @use 'theme' as *;
 
-.se-box { width: 520px; border-color: #987d51; background: linear-gradient(#102330, #090e16); }
+.se-box { width: 520px; border-color: #987d51; border-radius: 16px; background: radial-gradient(ellipse at top, #14354a, #090e16); }
+.se-box .btn { border-radius: 6px; }
 .se-step { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .se-kicker { font: 700 13px/1.2 $font-display; letter-spacing: .16em; text-transform: uppercase; color: #8fe4ff; }
 .se-icon { width: 92px; height: 92px; border-radius: 50%; }

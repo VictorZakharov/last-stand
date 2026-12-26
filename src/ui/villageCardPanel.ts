@@ -14,7 +14,8 @@ import { fitTable } from './warTableMotion';
 import { bindTableZoom } from './warTableZoom';
 import { bevel, ruleLine, sprigs, titleSprigs, warmEdge } from './pauseArt';
 import { chronicleButtons, recordWell, seal } from './chronicleArt';
-import { binding } from './coopArt';
+import { binding, BRASS_BUTTONS } from './coopArt';
+import { brassSelector, flanked } from './dialogArt';
 import { WAR_REWARD_SHEET } from './warRewardSheet';
 import { cachedId, dataKept, hasKept, idOpen } from './domCache';
 
@@ -44,6 +45,9 @@ function boardWidth(): number {
 /** the window's height in px of the lobby's scale */
 const tall = (): number => innerHeight / uiScales.ui;
 
+// The War Table borrows the portal markup but paints its own map and orders.
+const gate = '#vcard:not([data-war="on"]):is([data-page="portal"], [data-page="pvp"])';
+
 const CARD: Sheet = [
   ...CONTROLS,
   {
@@ -55,7 +59,7 @@ const CARD: Sheet = [
       shadow: { blur: 40, y: 10, color: 'rgba(0,0,0,.8)' } },
     text: { align: 'center' },
   },
-  { at: '#vcard:not([data-war="on"], [data-page="records"], [data-page="chronicle"])', ring: FRAME, brackets: true },
+  { ...binding, at: gate },
   { at: '#vcard', when: SHORT_OR_UPRIGHT, box: { padding: [12, 18, 10, 18], gap: 8 } },
   { at: '.vc-title', text: { face: 'display', size: 24, color: CREAM,
     shadows: [{ x: 0, y: 0, blur: 10, color: alpha('#e2c07e', 0.3) }] } },
@@ -194,6 +198,13 @@ const CARD: Sheet = [
     box: { basis: '100%' } },
   { at: '.vc-page[data-page="pvp"] #pvp-go', when: SHORT, box: { padding: [8, 30] }, text: { size: 17 } },
   { at: '.pvp-side', when: SHORT, box: { padding: [5, 8], gap: 4 } },
+  ...BRASS_BUTTONS.map(rule => ({ ...rule, at: `${gate} ${rule.at}` })),
+  ...brassSelector(`${gate} .seg`),
+  { at: `${gate} .vc-title`, paint: flanked(115), text: { weight: 700 } },
+  { at: `${gate} .vc-sub`, text: { color: '#d5bd99' } },
+  { at: `${gate} .br-label`, text: { color: '#dab886' } },
+  { at: `${gate} #opt-wave button`, text: { color: CREAM } },
+  { at: `${gate} .vc-close`, text: { color: '#d5bd99' } },
   // the war table's custom battle, on the portal's page (ui/warTableSheet.ts)
   ...WAR_TABLE_SHEET,
   // (and the challenges' reward from Hollis under the board, ui/warRewardSheet.ts)
