@@ -1,7 +1,7 @@
 // `npm run check:standards`: the rules the AGENTS.md files state that a script can hold, run on every PR in a few
 // seconds. What's new (`standards/whatsNew.mjs`), shaders' `smoothstep` and `switch` (`shaders.mjs`), the notes' size
-// (`notesSize.mjs`), the paths they name (`notePaths.mjs`) and the binary assets (`assets.mjs`). Each finding names
-// the file and the rule broken.
+// (`notesSize.mjs`), the paths they name (`notePaths.mjs`), the binary assets (`assets.mjs`) and the engine's calls
+// named whole (`engineCalls.mjs`). Each finding names the file and the rule broken.
 //
 // Against a base (`--base`, origin/main by default where there is one) a note over the limit may only shrink. With
 // a PR (`--pr <number>`, `--labels a,b`: the PR checks pass them), What's new's lines are held to the PR's changes.
@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { assetProblem, isBinary } from './standards/assets.mjs';
+import { mayCallEngine, unnamedEngineCalls } from './standards/engineCalls.mjs';
 import { deadPaths, readingsOf, treeOf } from './standards/notePaths.mjs';
 import { isNote, sizeProblem } from './standards/notesSize.mjs';
 import { readsShaders, reversedSmoothsteps, shaderSwitches } from './standards/shaders.mjs';
@@ -67,6 +68,11 @@ function shaderFindings(files) {
     return [...reversedSmoothsteps(file, source), ...shaderSwitches(file, source)]
       .map((problem) => ({ rule: 'shaders', file: `${file}:${problem.line}`, message: problem.message }));
   });
+}
+
+function engineCallFindings(files) {
+  return files.filter(mayCallEngine).flatMap((file) => unnamedEngineCalls(readFileSync(file, 'utf8'))
+    .map((problem) => ({ rule: 'engine-calls', file: `${file}:${problem.line}`, message: problem.message })));
 }
 
 /** Each of `files` as it stood at `commit` (null where it wasn't), read by one `git cat-file`. */
@@ -152,7 +158,8 @@ const files = git('ls-files', '-z').split('\0').filter(Boolean).filter((file) =>
   }
 });
 const findings = [
-  ...whatsNewFindings(files, options), ...shaderFindings(files), ...noteFindings(files, options.base), ...assetFindings(files),
+  ...whatsNewFindings(files, options), ...shaderFindings(files), ...noteFindings(files, options.base),
+  ...assetFindings(files), ...engineCallFindings(files),
 ];
 for (const found of findings) console.log(`${found.file}: [${found.rule}] ${found.message}`);
 const took = `${((performance.now() - started) / 1000).toFixed(1)} s`;
