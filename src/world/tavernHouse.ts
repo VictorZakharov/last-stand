@@ -75,15 +75,15 @@ export function tavernHouse(g: Node, M: TavernMats, h: number, rise: number): Ou
 /** What's open in the ground floor's stone, each side from its foot: the door, and each window with its long stone over it. */
 function groundOpenings(): Partial<Record<Side, Opening[]>> {
   const { w, d } = COTTAGE, course = COURSES[0];
-  const window = (middle: number, half: number): Opening[] => [
+  const lit = (middle: number, half: number): Opening[] => [
     { x0: middle - half, x1: middle + half, y0: course * 2 + 0.14, y1: course * 5 },
     { x0: middle - half - 0.16, x1: middle + half + 0.16, y0: course * 5, y1: course * 6 },
   ];
   const door: Opening = { x0: w / 2 - 0.62, x1: w / 2 + 0.62, y0: 0, y1: course * 6 };
   return {
-    front: [door, ...window(w / 2 - 1.96, 0.56), ...window(w / 2 + 1.96, 0.56)],
-    back: [...window(w / 2 - 1.5, 0.5), ...window(w / 2 + 1.5, 0.5)],
-    left: window(d / 2, 0.56),
+    front: [door, ...lit(w / 2 - 1.96, 0.56), ...lit(w / 2 + 1.96, 0.56)],
+    back: [...lit(w / 2 - 1.5, 0.5), ...lit(w / 2 + 1.5, 0.5)],
+    left: lit(d / 2, 0.56),
   };
 }
 
