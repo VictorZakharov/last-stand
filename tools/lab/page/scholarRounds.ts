@@ -26,6 +26,7 @@ import { study } from '../../../src/world/studyBooks';
 import { SCHOLAR_DOES } from '../../../src/data/houses/library';
 import type { Obstacle } from '../../../src/types';
 import { CHAIR, TABLE_INTO_MOST, chairHandOff, chairRead, intoTable } from './scholarChair';
+import { PileWatch, ofStack, pileLine, pileProblems, type PileSeen } from './scholarPile';
 import { LINEN_OUT_MOST, MOUTH_MOST, linenOut as linenRead, mouthRead } from './scholarSleeves';
 
 /** the canary's sleeves' tip down off the forearm (rad): the wide bell's hang as it was, fallen and tipped from a raised
@@ -383,6 +384,7 @@ interface Followed {
   hipsSpeeds: number; hipsAt: string; jointSpeeds: number; jointAt: string; hoodGap: number; hoodAt: string;
   bookFingers: number; bookSleeves: number; bookAt: string; pageAway: number; pageRight: number; pageAt: string;
   grabSide: number; grabAt: string; grabInto: number; grabIntoAt: string; grabFrames: number; padsOff: number; padsAt: string;
+  pile: PileSeen;
 }
 
 /** A part of him by name, or by its parents' where it has none. */
@@ -451,7 +453,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
    *  down as the wide bell hung, a frame as he looks a book over */
   let mouthOff = 0, mouthAt = '', linenOut = 0, linenAt = '';
   let tableInto = 0, tableAt = '', chairFloor = 0, chairInto = 0, chairAt = '', chairMoved = 0, chairHand = 0, chairHandAt = '', chairOutMost = 0, chairWas = -1;
-  const cases = study.cases;
+  const cases = study.cases, pile = new PileWatch();
   const held = G.scene.getObjectByName('library held book') as Mesh;
   const obstacles = G.arena.obstacles.filter((o) => o !== rounds.body);
   const joints = jointsOf(s), before = joints.map((o) => o.quaternion.clone());
@@ -556,7 +558,8 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     }
     // (his right hand on the shut book as he takes it off the shelf and puts it back: round its spine, his fingers on
     // its boards; the canary's: the book turned round, its spine away, a frame as he draws it out)
-    const shut = G.scene.getObjectByName('library held book');
+    // (or on his stack's, as he takes one up from there and shelves it)
+    const shut = ofStack(rounds.carried) ? rounds.carried : G.scene.getObjectByName('library held book');
     if (shut?.visible && rounds.gripped) {
       const turned = canary && rounds.doing.startsWith('taking a book');
       if (turned) { shut.rotateY(Math.PI); shut.updateMatrixWorld(true); }
@@ -606,6 +609,8 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
       if (furniture > furnitureInto) { furnitureInto = furniture; furnitureAt = rounds.doing; }
     }
     if (frames > 30 && rounds.doing === 'reading at his table' && s.act.sit >= 1) break;
+    const faces = new Vec3(0, 0, 1).applyQuaternion(s.root.getWorldQuaternion(new Quat()));
+    pile.read(rounds, hands(s), Math.atan2(faces.x, faces.z));
     // (the book he carries, but while he reads it open: the closed one waits hidden meanwhile)
     const carried = rounds.carried;
     if (carried?.visible) {
@@ -643,7 +648,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     mouthOff, mouthAt, linenOut, linenAt,
     tableInto, tableAt, chairFloor, chairInto, chairAt, chairMoved, chairHand, chairHandAt, chairOutMost, chairOutAtEnd: chairWas,
     hipsSpeeds, hipsAt, jointSpeeds, jointAt, hoodGap: hoodWorst, hoodAt, bookFingers, bookSleeves, bookAt, pageAway, pageRight, pageAt,
-    grabSide, grabAt, grabInto, grabIntoAt, grabFrames, padsOff, padsAt };
+    grabSide, grabAt, grabInto, grabIntoAt, grabFrames, padsOff, padsAt, pile: pile.seen };
 }
 
 /** What's wrong with a round. */
@@ -659,7 +664,7 @@ function problemsOf(name: string, r: Followed): string[] {
   if (r.cowlInto > COWL_INTO_MOST) problems.push(`rounds (${name}): his cowl ${(r.cowlInto * 100).toFixed(1)} cm into his neck or head, ${r.cowlAt} (at most ${COWL_INTO_MOST * 100})`);
   if (r.cowlGap > COWL_GAP_MOST) problems.push(`rounds (${name}): his cowl's top ${(r.cowlGap * 100).toFixed(1)} cm off his neck, ${r.cowlAt} (at most ${COWL_GAP_MOST * 100}: his neck and back seen down inside it)`);
   if (r.notBook) problems.push(`rounds (${name}): the book in his hands isn't the shelf's: ${r.notBook}`);
-  problems.push(...jumpsOf(name, r));
+  problems.push(...jumpsOf(name, r), ...pileProblems(name, r.pile));
   if (pageWrong(r)) problems.push(`rounds (${name}): the open book reads wrong to him, ${r.pageAt}: its pages' tops ${r.pageAway.toFixed(2)} along his forward (at least ${PAGE_FACING.away}), their lines ${r.pageRight.toFixed(2)} along his right (at least ${PAGE_FACING.right}: "Fix upside down book")`);
   if (r.bookFingers > INTO_BOOK_MOST) problems.push(`rounds (${name}): his fingers ${(r.bookFingers * 1000).toFixed(1)} mm into the open book, ${r.bookAt} (at most ${INTO_BOOK_MOST * 1000}: "fingers go through the book")`);
   if (r.bookSleeves > SLEEVES_INTO_BOOK_MOST) problems.push(`rounds (${name}): his sleeves ${(r.bookSleeves * 100).toFixed(1)} cm into the open book (at most ${SLEEVES_INTO_BOOK_MOST * 100})`);
@@ -689,7 +694,8 @@ const lineOf = (name: string, r: Followed) => `his rounds, ${name}: ${r.beats.jo
   + `at most ${(r.ladderInto * 100).toFixed(1)} cm inside ${LADDER_MARGIN * 100} cm of the ladder, his hands and book ${(r.furnitureInto * 100).toFixed(1)} cm into the other furniture; `
   + `his forearms through their sleeves' mouths at most ${r.mouthOff.toFixed(2)} of their radius from the middle${r.mouthAt ? ` (${r.mouthAt})` : ''}, his undersleeves ${(r.linenOut * 1000).toFixed(0)} mm out through them; `
   + `${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top at most${r.tableAt ? ` (${r.tableAt})` : ''}; his chair drawn out ${(r.chairOutMost * 100).toFixed(0)} cm (moved ${r.chairMoved} frames, his hand at most ${r.chairMoved ? (r.chairHand * 100).toFixed(1) : '-'} cm off it), its feet ${(r.chairFloor * 1000).toFixed(0)} mm off the floor, ${(r.chairInto * 1000).toFixed(0)} mm into what stands by it; `
-  + `${continuity(r)}; his fingers at most ${(r.bookFingers * 1000).toFixed(1)} mm and his sleeves ${(r.bookSleeves * 100).toFixed(1)} cm into the open book; gripping a shut book (${r.grabFrames} frames) his right palm at least ${r.grabFrames ? r.grabSide.toFixed(2) : '-'} of the way to its spine, his fingers ${(r.grabInto * 1000).toFixed(1)} mm into it and his pads at most ${(r.padsOff * 1000).toFixed(1)} mm off it; the hood's edge at most ${(r.hoodGap * 1000).toFixed(1)} mm off what it lies on (${r.hoodAt})`;
+  + `${continuity(r)}; his fingers at most ${(r.bookFingers * 1000).toFixed(1)} mm and his sleeves ${(r.bookSleeves * 100).toFixed(1)} cm into the open book; gripping a shut book (${r.grabFrames} frames) his right palm at least ${r.grabFrames ? r.grabSide.toFixed(2) : '-'} of the way to its spine, his fingers ${(r.grabInto * 1000).toFixed(1)} mm into it and his pads at most ${(r.padsOff * 1000).toFixed(1)} mm off it; the hood's edge at most ${(r.hoodGap * 1000).toFixed(1)} mm off what it lies on (${r.hoodAt}); `
+  + pileLine(r.pile);
 /** how fast his hips' speed and a joint's turning changed, at most */
 const continuity = (r: Followed) => `his hips' speed changing at most ${r.hipsSpeeds.toFixed(1)} m/s a second (${r.hipsAt}), a joint's `
   + `turning ${Math.round(r.jointSpeeds)}°/s a second (${r.jointAt})`;
