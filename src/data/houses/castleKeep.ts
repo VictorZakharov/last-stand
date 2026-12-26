@@ -3,8 +3,9 @@
 // asked for (`later`). Read by data/houses.ts with every other house's file in this folder: its place in `ROOM_IDS` is
 // on the wire (net/protocol.ts' `castle-1`).
 import type { House } from '../houses';
+import { boardObject } from '../../chess/villagers';
 import { folkObjects, KEEP_DOOR } from '../castle';
-import { HALL, INSIDE, KEEP_FOLK, KEEP_NAME } from '../castleKeep';
+import { HALL, INSIDE, KEEP_FOLK, KEEP_NAME, UPPER } from '../castleKeep';
 
 declare module '../houses' {
   interface RoomIds { castleKeep: true }
@@ -16,5 +17,5 @@ export const HOUSE: House = {
   from: 'castle', back: { x: KEEP_DOOR.stand[0], z: KEEP_DOOR.stand[1], facing: KEEP_DOOR.facing },
   later: true,
   out: { name: "The keep's door", verb: 'Out to the ward' },
-  objects: () => folkObjects(KEEP_FOLK, 0),
+  objects: () => [...folkObjects(KEEP_FOLK, 0), { ...boardObject('castleKeep'), floor: UPPER.top }],
 };

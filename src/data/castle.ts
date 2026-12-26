@@ -142,10 +142,10 @@ export const CASTLE_HANDS: readonly Hand[] = [
   { livery: 'guard', round: [{ at: [2.5, -15.5], facing: SOUTH, deed: 'guard', secs: 60 }] },
   // the ward's round
   { livery: 'guard', round: [
-    { at: [6.6, 11.6], facing: NORTH, deed: 'guard', secs: 5 },
+    { at: [6.6, 11.6], facing: NORTH, deed: 'guard', secs: 8 },
     { at: [7.4, -3.6], facing: EAST, deed: 'guard', secs: 5 },
-    { at: [4.4, -11.4], facing: SOUTH, deed: 'guard', secs: 7 },
-    { at: [7.4, -3.6], facing: WEST, deed: 'guard', secs: 3 },
+    { at: [4.4, -11.4], facing: SOUTH, deed: 'guard', secs: 8 },
+    { at: [7.4, -3.6], facing: WEST, deed: 'guard', secs: 5 },
   ] },
   // the walls
   { livery: 'guard', up: WARD.high, round: [{ at: [-WARD.half - 0.7, 4], facing: WEST, deed: 'guard', secs: 60 }] },
@@ -155,10 +155,10 @@ export const CASTLE_HANDS: readonly Hand[] = [
     { at: [12.2, 12.2], facing: EAST, deed: 'survey', secs: 7 },
   ] },
   { livery: 'carrier', round: [
-    { at: [-4.1, 3.4], facing: WEST, deed: 'draw', secs: 9 },
-    { at: [2.4, 5.4], facing: EAST, deed: 'survey', secs: 2 },
-    { at: [10.3, 7.6], facing: EAST + 0.3, deed: 'stand', secs: 5 },
-    { at: [2.4, 5.4], facing: WEST, deed: 'survey', secs: 2 },
+    { at: [-4.1, 3.4], facing: WEST, deed: 'draw', secs: 12 },
+    { at: [2.4, 5.4], facing: EAST, deed: 'survey', secs: 4 },
+    { at: [10.3, 7.6], facing: EAST + 0.3, deed: 'stand', secs: 8 },
+    { at: [2.4, 5.4], facing: WEST, deed: 'survey', secs: 4 },
   ] },
 ];
 

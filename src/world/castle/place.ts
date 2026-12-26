@@ -2,6 +2,7 @@
 // on a wall, hidden with it as the camera cuts the wall away.
 import { Node } from '../../engine/api/index.ts';
 import { standing, walkedPast, type Standing } from '../solids';
+import { registerRest } from './rest';
 import { at, type Yard } from './kit';
 import type { CastleMats } from './mats';
 
@@ -12,7 +13,7 @@ export type Builds = (node: Node, mats: CastleMats) => void;
 export function stood(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds, how?: Standing): void {
   const node = at(yard, name, x, z, turn);
   builds(node, yard.mats);
-  standing(node, yard.group, yard.obstacles, how);
+  registerRest(yard, node, standing(node, yard.group, yard.obstacles, how));
 }
 
 /** A piece on the floor walked over or past: a rug, a stool. */
@@ -20,6 +21,7 @@ export function passed(yard: Yard, name: string, x: number, z: number, turn: num
   const node = at(yard, name, x, z, turn);
   builds(node, yard.mats);
   walkedPast(node);
+  registerRest(yard, node, []);
 }
 
 /** A piece on the face of a wall drawn by `wall`, the face's point (x, z) in the keep's frame and its way out `turn`

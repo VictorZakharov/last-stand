@@ -58,6 +58,12 @@ function partsOf(group: Node): Part[] {
   group.traverse((node) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh) return;
+    // A chess piece lives in a hidden pool until its turn to move. Its visible
+    // triangles already belong to the batched set. Counting both tests each
+    // face against an identical copy and puts spare queens at the board origin.
+    for (let parent: Node | null = mesh; parent && parent !== group; parent = parent.parent) {
+      if (!parent.visible) return;
+    }
     const material = materialOf(mesh);
     if (material.transparent || material.depthWrite === false || material.colorWrite === false) return;
     if ((mesh as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh || mesh.renderOrder >= 100) return;

@@ -684,7 +684,7 @@ function setupPage(open: boolean) {
 function whoList(): HTMLElement[] {
   const guest = visiting();
   if (fourPage) return fourOptions(card);
-  if (G.arena.room === 'home') {
+  if (G.arena.room === 'home' || G.arena.room === 'castleKeep') {
     return [ghostPicker(), line('none', 'Practice only · No rewards or rating changes'), ...friendCards()];
   }
   const id = G.arena.room === 'library' ? 'hollis' : G.arena.room === 'merchant' ? 'odo' : 'bertram';

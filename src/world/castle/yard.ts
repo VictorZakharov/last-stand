@@ -153,6 +153,25 @@ function smithy(yard: Yard): void {
   drum(forge, 0.35, 0.95, 1.3, -0.35, 1.95, 0, mats.stone, 4).rotation.y = Math.PI / 4;
   block(forge, 0.25, 1.05, 1.3, -0.82, 0.95, 0, mats.stone);
   drum(forge, 0.33, 0.33, 3.4, -0.5, 3.2, 0, mats.stone, 10);
+  // Firebrick cheeks support the hood on either side. Open to the smith at +X.
+  for (const sign of [-1, 1]) {
+    for (let row = 0; row < 6; row++) {
+      const n = 3 + row % 2;
+      for (let i = 0; i < n; i++) {
+        const wide = 1.04 / n;
+        block(forge, wide - 0.009, 0.158, 0.193, -0.687 + (i + 0.5) * wide,
+          0.953 + row * 0.166, sign * 0.526, (row + i) % 3 ? mats.clay : mats.stone);
+      }
+    }
+    if (sign === 1) for (const y of [0.11, 0.674, 1.888]) block(forge, 0.037, 0.062, 1.517, y > 1 ? 0.355 : 0.846, y, 0, mats.iron);
+    for (const y of [0.131, 0.705]) add(forge, shapes.sphere(0.025, 8, 5), mats.steel, 0.868, y, sign * 0.682);
+  }
+  for (const y of [3.25, 3.56, 6.18, 6.52]) drum(forge, 0.365, 0.36, 0.084, -0.5, y, 0, mats.iron, 10);
+  for (let i = 0; i < 19; i++) {
+    const a = i * 2.4;
+    add(forge, shapes.sphere(0.084, 6, 4), i % 5 ? mats.dark : mats.hot,
+      0.17 + 0.364 * Math.sin(a), 0.986, 0.342 * Math.cos(a)).scale.y = i % 3 ? 0.45 : 0.85;
+  }
   standing(forge, group, yard.obstacles, { h: 1.8 });
   buildFire(group, {
     at: new Vec3(fx + 0.2, 0.95, fz), radius: 0.42, height: 0.6, dish: 0.05, clearance: 0.95,
@@ -163,6 +182,13 @@ function smithy(yard: Yard): void {
   block(bellows, 0.8, 0.5, 0.12, 0, 0, 0, mats.timber);
   const lung = add(bellows, shapes.sphere(0.4, 14, 10), mats.leather, 0, 0.72, 0.1);
   lung.scale.set(0.85, 0.5, 1.3);
+  for (const y of [0.569, 0.866]) {
+    add(bellows, shapes.cylinder(0.36, 0.36, 0.051, 16), mats.planks, 0, y, 0.099).scale.z = 1.45;
+    block(bellows, 0.083, 0.057, 0.5, 0, y - 0.004, -0.58, mats.timber);
+    for (let k = -3; k <= 3; k++) add(bellows, shapes.sphere(0.014, 7, 5), mats.iron,
+      0.36 * Math.cos(k * 0.39), y + 0.025, 0.099 + 0.517 * Math.sin(k * 0.39));
+  }
+  pole(bellows, new Vec3(0, 0.72, 0.43), new Vec3(0.12, 0.99, 0.97), 0.063, mats.iron);
   standing(bellows, group, yard.obstacles);
   // --- the anvil on its block, a shoe on its face still hot ---
   const [ax, az] = PLACES.anvil;
@@ -342,9 +368,70 @@ function training(yard: Yard): void {
   standing(rack, group, yard.obstacles);
 }
 
-/** The kitchen's yard: the cauldron on its tripod, the bread table, the stores and the herb beds. */
+/** The bakehouse's dome and peel beside the kitchen garden. */
+function breadOven(yard: Yard): void {
+  const { mats, group, obstacles } = yard;
+  const oven = at(yard, 'bread oven', 16.8, 8.98);
+  block(oven, 1.67, 0.86, 1.37, 0, 0, 0, mats.wall);
+  block(oven, 1.82, 0.105, 1.55, 0, 0.86, 0.067, mats.trim);
+  // A clay dome over a brick arch. Stack the split billets in the recess underneath.
+  add(oven, shapes.sphere(0.819, 28, 14, 0, TAU, 0, Math.PI / 2), mats.clay, 0, 0.96, -0.033).scale.set(1, 1.18, 0.88);
+  block(oven, 0.91, 0.575, 0.012, 0, 0.113, 0.689, mats.dark);
+  for (let k = 0; k < 11; k++) {
+    const x = (k % 4 - 1.5) * 0.201, y = 0.206 + Math.floor(k / 4) * 0.184;
+    const z = 0.712 + (k % 3) * 0.036;
+    add(oven, shapes.cylinder(0.088, 0.092, 0.218, 8).rotateX(Math.PI / 2), mats.timber, x, y, z - 0.083);
+    add(oven, shapes.circle(0.071, 8), mats.planks, x, y, z + 0.027);
+  }
+  block(oven, 0.817, 0.252, 0.217, 0, 0.965, 0.628, mats.dark);
+  // Carry the same brick courses from the fire grate into the arched throat.
+  for (const face of [shapes.plane(0.817, 0.252).translate(0, -0.126, 0), shapes.circle(0.413, 26, 0, Math.PI)]) {
+    const { position, uv } = face.attributes;
+    for (let i = 0; i < position.count; i++) {
+      uv.setXY(i, 0.5 + position.getX(i) / 0.84, (position.getY(i) + 0.26) / 0.68);
+    }
+    add(oven, face, mats.firebrick, 0, 1.217, 0.739);
+  }
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 0.067;
+    add(oven, shapes.sphere(1, 8, 5).scale(0.045, 0.023, 0.016), i % 3 ? mats.hot : mats.iron, x, 1.102 + 0.013 * Math.cos(i * 4), 0.747);
+  }
+  for (const y of [1.145, 1.214]) block(oven, 0.816, 0.016, 0.017, 0, y, 0.757, mats.iron);
+  for (const side of [-1, 1]) block(oven, 0.019, 0.27, 0.018, side * 0.319, 1.055, 0.771, mats.iron);
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {
+    block(oven, 0.154, 0.119, 0.4, s * 0.479, 0.969 + k * 0.124, 0.577, k ? mats.clay : mats.stone);
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = Math.PI * (i + 0.5) / 13;
+    add(oven, shapes.box(i === 6 ? 0.224 : 0.167, 0.109, 0.405).rotateZ(a), i % 3 ? mats.clay : mats.trim,
+      0.483 * Math.cos(a), 1.216 + 0.483 * Math.sin(a), 0.576);
+  }
+  block(oven, 0.365, 0.68, 0.366, -0.24, 1.73, -0.18, mats.wall);
+  for (const y of [1.917, 2.368]) block(oven, 0.435, 0.075, 0.436, -0.24, y, -0.18, mats.trim);
+  block(oven, 0.292, 0.018, 0.29, -0.24, 2.44, -0.18, mats.dark);
+  for (const x of [-0.205, 0.185]) {
+    add(oven, shapes.sphere(1, 14, 9).scale(0.157, 0.099, 0.133), mats.bread, x, 1.007, 0.723);
+    for (const dx of [-0.053, 0, 0.053]) {
+      add(oven, shapes.sphere(1, 8, 5).scale(0.012, 0.012, 0.079).rotateY(-0.42), mats.straw, x + dx, 1.098 - Math.abs(dx) * 0.14, 0.733);
+    }
+  }
+  // A floured peel and fire rake propped against the low stone shelf.
+  for (const s of [-1, 1]) {
+    const x = s * 0.813;
+    pole(oven, new Vec3(x, 0.19, 0.924), new Vec3(x, 1.594, 0.743), 0.023, mats.planks);
+    add(oven, shapes.torus(0.036, 0.009, 5, 12), mats.iron, x, 1.615, 0.74);
+    if (s < 0) add(oven, shapes.roundedBox(0.29, 0.39, 0.035, 2, 0.014).rotateX(-0.226), mats.planks, x, 0.199, 0.937);
+    else {
+      block(oven, 0.25, 0.041, 0.036, x, 0.201, 0.923, mats.iron);
+      for (let i = -2; i <= 2; i++) block(oven, 0.02, 0.212, 0.025, x + i * 0.055, 0.001, 0.925, mats.iron);
+    }
+  }
+  standing(oven, group, obstacles);
+}
+
 function kitchen(yard: Yard): void {
   const { mats, group, updaters } = yard;
+  breadOven(yard);
   const [x, z] = PLACES.cauldron;
   const pot = at(yard, 'cauldron', x, z);
   for (let k = 0; k < 3; k++) {

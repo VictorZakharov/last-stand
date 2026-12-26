@@ -11,6 +11,7 @@ import { standing, walkedPast } from '../solids';
 import { balustrade, beam, plate, RAIL, STRING, type KeepOff } from './balustrade';
 import { add, at, block, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { stoneKnight } from './warden';
 import { vessel } from './furniture';
 
 /** a step's rise, and the landing's height (m) */
@@ -275,25 +276,6 @@ function pier(node: Node, mats: CastleMats, x: number, y: number, z: number, sid
   block(node, side, high - 0.01, side, x, y + 0.01, z, mats.marble);
   block(node, side + 0.09, 0.07, side + 0.09, x, y + high - 0.09, z, mats.marble);
   block(node, side + 0.16, 0.07, side + 0.16, x, y + high - 0.02, z, mats.marble);
-}
-
-/** A knight in stone, his hands on his sword's hilt, his face to +z, his foot at 0. */
-export function stoneKnight(node: Node, mats: CastleMats): void {
-  const stone = mats.marble;
-  vessel(node, [[0.25, 0], [0.25, 0.06], [0.2, 0.08], [0.24, 0.12], [0.2, 0.5], [0.155, 0.82], [0.2, 1.05], [0.215, 1.17], [0.13, 1.28], [0.07, 1.31]], 0, 0, 0, stone, 18);
-  add(node, shapes.sphere(0.115, 16, 12), stone, 0, 1.42, 0).scale.set(0.92, 1.2, 1);
-  add(node, shapes.cone(0.12, 0.13, 16), stone, 0, 1.59, 0);
-  block(node, 0.15, 0.022, 0.02, 0, 1.425, 0.108, mats.dark);
-  block(node, 0.022, 0.13, 0.03, 0, 1.31, 0.105, stone);
-  for (const s of [-1, 1]) {
-    add(node, shapes.sphere(0.09, 12, 10), stone, s * 0.22, 1.18, 0);
-    pole(node, new Vec3(s * 0.235, 1.16, 0), new Vec3(s * 0.24, 0.93, 0.1), 0.055, stone, 10);
-    pole(node, new Vec3(s * 0.24, 0.93, 0.1), new Vec3(s * 0.035, 0.96, 0.29), 0.047, stone, 10);
-  }
-  add(node, shapes.sphere(0.065, 10, 8), stone, 0, 0.965, 0.29);
-  block(node, 0.05, 0.84, 0.022, 0, 0.09, 0.29, stone);
-  block(node, 0.28, 0.035, 0.04, 0, 0.88, 0.29, mats.gold);
-  add(node, shapes.sphere(0.035, 10, 8), mats.gold, 0, 1.05, 0.29);
 }
 
 /** The canopy over the Marshal's seat: a gilt crown on the wall and her blue drawn back from under it. */

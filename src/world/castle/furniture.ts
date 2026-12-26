@@ -6,6 +6,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { add, block, drum, pole } from './kit';
 import type { CastleMats } from './mats';
+import { rest } from './rest';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 type Material = CastleMats[keyof CastleMats];
@@ -32,6 +33,14 @@ export const FLASK = [[0, 0], [0.05, 0], [0.06, 0.05], [0.018, 0.13], [0.018, 0.
 /** A table: its top, a frieze under it, four square legs and their stretchers. */
 export function table(node: Node, mats: CastleMats, wide: number, deep: number, high = 0.78): void {
   block(node, wide, 0.06, deep, 0, high - 0.06, 0, mats.planks);
+  for (const s of [-1, 1]) {
+    block(node, wide - 0.09, 0.017, 0.021, 0, high - 0.052, s * (deep / 2 - 0.006), mats.straw);
+    for (const end of [-1, 1]) {
+      const x = end * (wide / 2 - 0.13);
+      block(node, 0.124, 0.101, 0.021, x, high - 0.163, s * (deep / 2 - 0.071), mats.planks);
+      add(node, shapes.box(0.052, 0.052, 0.014).rotateZ(Math.PI / 4), mats.gold, x, high - 0.109, s * (deep / 2 - 0.058));
+    }
+  }
   block(node, wide - 0.14, 0.1, deep - 0.14, 0, high - 0.16, 0, mats.timber);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) block(node, 0.09, high - 0.16, 0.09, sx * (wide / 2 - 0.13), 0, sz * (deep / 2 - 0.13), mats.timber);
@@ -60,6 +69,8 @@ export function chair(node: Node, mats: CastleMats, x: number, z: number, turn: 
   seat.position.set(x, 0, z);
   seat.rotation.y = turn;
   node.add(seat);
+  rest(node, { kind: 'chair', height: cushion ? 0.53 : 0.48, yaw: turn,
+    slide: turn === 0 ? seat : undefined });
   block(seat, 0.5, 0.06, 0.48, 0, 0.42, 0, mats.planks);
   if (cushion) block(seat, 0.42, 0.05, 0.4, 0, 0.48, 0.02, cushion);
   for (const sx of [-1, 1]) {
@@ -76,11 +87,20 @@ export function chair(node: Node, mats: CastleMats, x: number, z: number, turn: 
       add(seat, shapes.sphere(0.026, 7, 5), mats.gold, 0, 0.81, -0.2 + side * 0.039);
     }
   }
+  for (const s of [-1, 1]) {
+    for (const y of [0.51, 1.049, 1.109]) drum(seat, 0.046, 0.046, 0.019, s * 0.21, y, -0.2, mats.gold, 9);
+    for (const face of [-1, 1]) {
+      for (const y of [0.699, 0.81, 0.925]) add(seat, shapes.sphere(0.009, 6, 4), mats.gold, s * 0.109, y, -0.2 + face * 0.029);
+      pole(seat, V(s * 0.175, 1.052, -0.2 + face * 0.02), V(0, 1.134, -0.2 + face * 0.02), 0.019, mats.planks);
+    }
+  }
+  add(seat, shapes.box(0.072, 0.072, 0.042).rotateZ(Math.PI / 4), mats.gold, 0, 1.115, -0.2);
   block(seat, 0.36, 0.07, 0.04, 0, 1.02, -0.2, mats.timber);
 }
 
 /** A three-legged stool. */
 export function stool(node: Node, mats: CastleMats, x: number, z: number, high = 0.46): void {
+  if (x === 0 && z === 0 && node.name !== "a rider's stool") rest(node, { kind: 'stool', height: high });
   drum(node, 0.17, 0.165, 0.045, x, high - 0.045, z, mats.planks, 16);
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * k) / 3 + 0.4;
@@ -122,6 +142,7 @@ export function press(node: Node, mats: CastleMats, wide: number, high: number, 
 
 /** A plain bed for one, its head to -z, made up under `cover`; boots under its foot where `boots`. */
 export function cot(node: Node, mats: CastleMats, cover: Material, boots = false): void {
+  rest(node, { kind: 'bed', height: 0.552 });
   block(node, 0.92, 0.16, 1.94, 0, 0.22, 0, mats.timber);
   for (const sx of [-1, 1]) {
     block(node, 0.08, 0.95, 0.08, sx * 0.45, 0, -0.98, mats.timber);
@@ -167,11 +188,26 @@ export function tapestry(node: Node, mats: CastleMats, x: number, y: number, wid
   };
   const inner = wide / 2 - 0.2;
   if (kind === 'hills') {
-    flat(shapes.circle(0.2, 24), inner * 0.35, long * 0.22, mats.gold);
-    for (const [px, r, material, z] of [[-0.35, 0.55, mats.leaf, 0.0135], [0.4, 0.42, mats.straw, 0.015], [0.02, 0.3, mats.red, 0.0165]] as const) {
-      flat(shapes.circle(r * inner, 24, 0, Math.PI), px * inner, -long * 0.3, material, z);
+    // A panorama in a gilt frame. Apply the whole picture exactly once.
+    const picture = shapes.plane(wide - 0.32, long - 0.34, 48, 12);
+    const p = picture.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const u = p.getX(k), v = p.getY(k);
+      p.setXYZ(k, u, v, 0.025 + 0.016 * Math.sin(14 * u + 0.23 * v));
     }
-    for (let k = 0; k < 4; k++) flat(shapes.circle(0.07, 3, Math.PI / 2), (-0.6 + k * 0.4) * inner, long * (0.02 + (k % 2) * 0.05), mats.page, 0.018);
+    picture.computeVertexNormals();
+    add(hung, picture, field === mats.water ? mats.valley : mats.pass, 0, -long / 2, 0.004);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const x = s * (0.1 + i * 0.25);
+        add(hung, shapes.torus(0.046, 0.009, 5, 10).rotateY(Math.PI / 2), mats.gold, x, -0.018, 0);
+        block(hung, 0.061, 0.12, 0.013, x, -0.17, 0.023, mats.red);
+      }
+      for (let i = 0; i < 21; i++) {
+        const x = s * (0.042 + i * 0.084);
+        add(hung, shapes.cone(0.026, 0.138, 6).rotateZ(Math.PI), i % 3 ? mats.straw : mats.red, x, -long - 0.079, 0);
+      }
+    }
   } else if (kind === 'riders') {
     // (nine riders and one before them)
     for (let k = 0; k < 10; k++) {
@@ -339,6 +375,7 @@ export function lectern(node: Node, mats: CastleMats): void {
 
 /** A bench with a back against a wall (its frame: the wall's face at z = 0), cushioned. */
 export function settle(node: Node, mats: CastleMats, wide: number, cushion: Material = mats.blue): void {
+  rest(node, { kind: 'bench', height: 0.54, span: wide / 2 - 0.33, depth: 0.27 });
   block(node, wide, 0.42, 0.39, 0, 0, 0.265, mats.boards);
   block(node, wide + 0.06, 0.05, 0.47, 0, 0.42, 0.26, mats.planks);
   block(node, wide - 0.2, 0.07, 0.38, 0, 0.47, 0.27, cushion);

@@ -11,7 +11,11 @@ import { standing } from './solids';
 import { joinParts, seatWoods } from './stool';
 import { buildChessTable } from './chessTable';
 
-export function gamesTable(b: Build, room: keyof typeof TABLES): void {
+type TableRoom = Pick<Build, 'g' | 'obstacles' | 'seats'> & {
+  M: Pick<Build['M'], 'oak' | 'timber' | 'pewter' | 'brass'>;
+};
+
+export function gamesTable(b: TableRoom, room: keyof typeof TABLES): void {
   const { M, obstacles } = b;
   // Only the pedestal is rigid. The chairs slide and the board batches its own pieces.
   const g = room === 'home' ? new Node() : b.g;
@@ -21,7 +25,7 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
   const topWood = new LitMaterial({ ...pbrMaterialMaps(grain(), 3, 0.12),
     color: room === 'home' ? 0xbd6742 : room === 'merchant' ? 0xaa5931 : 0xa27655, roughness: 0.56 });
   const merchant = room === 'merchant';
-  const velvet = new LitMaterial({ color: merchant ? 0x164884 : room === 'library' || room === 'home' ? 0x721f24 : 0x483026, roughness: 0.84 });
+  const velvet = new LitMaterial({ color: merchant ? 0x164884 : room === 'castleKeep' ? 0x223e65 : room === 'library' || room === 'home' ? 0x721f24 : 0x483026, roughness: 0.84 });
   const trim = room === 'library' ? M.pewter : M.brass;
   const foot = { x, z, r: 0.425, h: 0.76, aloft: room === 'home' ? false : undefined };
   obstacles.push(foot);
@@ -46,7 +50,7 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
   }
   // Fine concentric lines surround an uninterrupted wood surface.
   for (const radius of [0.379, 0.387]) {
-    part(g, ring(radius - 0.001, radius + 0.001, 96).rotateX(-Math.PI / 2), trim, [x, 0.7606, z]);
+    part(g, ring(radius - 0.001, radius + 0.001, 96).rotateX(-Math.PI / 2), trim, [x, 0.7612, z]);
   }
   if (g !== b.g) keepApart(g, true);
   function chair(turn: number) {
@@ -115,6 +119,7 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
     const [at] = standing(slide, b.g, obstacles, { one: true });
     at.aloft = foot.aloft;
     const seat = chairSeat(at, turn, -0.056, 0, [cushion], [{ root: slide }]);
+    if (room === 'castleKeep') seat.floor = b.g.position.y;
     seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.91 : -0.77), slide, rail: merchant ? 0.96 : 1.137 };
     // The aisle under the stair fits a hero, but the path grid's extra clearance
     // cuts off the far chair. Approach it from the open end beside the board.

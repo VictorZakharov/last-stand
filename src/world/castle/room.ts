@@ -5,7 +5,7 @@
 // the whole ward. Built on the page, not in a worker.
 import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { WARD, WAY_BACK } from '../../data/castle';
-import { GARDEN } from '../../data/castleGarden';
+import { GARDEN, POSTERN } from '../../data/castleGarden';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
@@ -62,7 +62,8 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   const green = greenMats();
   dressWard({ group, mats, obstacles, updaters }, green);
   yield;
-  const garden = yield* buildGarden({ group, mats, obstacles, updaters }, ward, green);
+  const seats: Room['seats'] = [];
+  const garden = yield* buildGarden({ group, mats, obstacles, updaters, seats }, ward, green);
   yield;
   // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const node of [...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node)]) {
@@ -93,19 +94,43 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   /** The sides between the eye and him: in the garden, the east wall alone can be. */
   const eyeOutside = (eye: Vec3): Record<Side, boolean> => {
     const edge = WARD.half - CUT_PAST;
-    if (inGarden()) return { north: false, south: false, west: false, east: eye.x < edge };
-    return { north: -eye.z > edge, south: eye.z > edge, west: -eye.x > edge, east: eye.x > edge };
+    const player = G.player?.pos ?? NOWHERE;
+    const gardenSide = player.x > OUT;
+    let east = gardenSide ? eye.x < edge : eye.x > edge;
+    if (Math.abs(player.z - POSTERN.z) < POSTERN.half + 0.35) {
+      // Keep the wall cut throughout an overhead crossing. In the close view leave the
+      // arch visible if the sightline clears BOTH the near and far edges of the tunnel.
+      const dx = eye.x - player.x;
+      const first = Math.min(player.x, eye.x), last = Math.max(player.x, eye.x);
+      const obscures = (x: number) => {
+        const t = Math.abs(dx) < 0.001 ? 1 : (x - player.x) / dx;
+        const lateral = Math.abs(player.z + (eye.z - player.z) * t - POSTERN.z) + 0.18;
+        if (lateral >= POSTERN.half) return true;
+        const crown = POSTERN.spring + Math.sqrt(POSTERN.half ** 2 - lateral ** 2);
+        return 1.65 + (eye.y - 1.65) * t + 0.18 > crown;
+      };
+      const enter = Math.max(first, WARD.half - 0.24), leave = Math.min(last, WARD.half + WARD.thick + 0.24);
+      east = enter <= leave && (obscures(enter) || obscures(leave));
+      if (eye.y > 3 && Math.abs(player.x - OUT) < WARD.thick / 2 + (shown.east ? 0.4 : 0.84)) east = true;
+    }
+    return { north: !gardenSide && -eye.z > edge, south: !gardenSide && eye.z > edge,
+      west: !gardenSide && -eye.x > edge, east };
   };
-  const inGarden = (): boolean => !!G.player && G.player.pos.x > OUT;
   const homes = lamps.map((lamp) => lamp.position.clone());
-  let lampsOut = false;
-  /** The ward's lamps' lights out by the garden's lanterns while he's there: a place has ten lights, all the ward's. */
-  const lightGarden = (out: boolean): void => {
-    if (out === lampsOut) return;
-    lampsOut = out;
+  let strength = LAMP.intensity;
+  /** A lantern moves only in darkness. Stagger the four handovers along the gravel walk
+   *  so turning round under the arch exactly retraces the same light levels. */
+  const lightGarden = (): void => {
+    const progress = (G.player?.pos.x ?? 0) - OUT;
     lamps.forEach((lamp, k) => {
-      lamp.position.copy(out && k < LIT_THERE ? garden.lanterns[k] : homes[k]);
-      lamp.updateMatrixWorld(true);
+      if (k >= LIT_THERE) { lamp.intensity = strength; return; }
+      const delta = progress + 1.35 - 0.9 * k;
+      const place = delta > 0 ? garden.lanterns[k] : homes[k];
+      lamp.intensity = strength * Maths.smoothstep(Math.abs(delta), 0.03, 2.5);
+      if (!lamp.position.equals(place)) {
+        lamp.position.copy(place);
+        lamp.updateMatrixWorld(true);
+      }
     });
   };
   /** the look at the hour it's asked for: read as the ward is shown (arena.ts' `showRoom`) */
@@ -116,11 +141,12 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     const night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
     mats.window.emissiveIntensity = Maths.lerp(GLOW.day, GLOW.night, night);
     garden.hour(1 - night);
-    for (const lamp of lamps) lamp.intensity = LAMP.intensity * Maths.lerp(GLOW.day, 1, night);
+    strength = LAMP.intensity * Maths.lerp(GLOW.day, 1, night);
+    lightGarden();
     return look;
   };
   return {
-    id: 'castle', group, wall, obstacles, seats: [],
+    id: 'castle', group, wall, obstacles, seats,
     get look() { return lookNow(); },
     byHour: 'sky',
     sun: SUN,
@@ -128,7 +154,7 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     update(dt, t) {
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
-      lightGarden(inGarden());
+      lightGarden();
       garden.butterflies.update(dt, t, G.player?.pos ?? NOWHERE);
     },
     cutAway(eye) {
