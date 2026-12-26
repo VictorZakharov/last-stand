@@ -19,6 +19,13 @@ test('the farm households have distinct doors and a clear lane by the windmill',
   const { builtOf, gapBetween, walkwaysWide, WALKWAY } = await server.ssrLoadModule('/tools/lab/page/villageWalkways.ts');
   const homes = [...STREETS, FARM_HOME];
   assert.equal(homes.length, 5);
+  assert.deepEqual(Object.fromEntries(homes.map(id => [HOUSES[id].cottage, [...(HOMES[id] ?? WORKERS)].sort()])), {
+    1: ['marketGardener', 'stockman'],
+    2: ['ena', 'fenn'],
+    6: ['bram', 'nessa'],
+    7: ['lark', 'orrin'],
+    9: ['mara', 'pip'],
+  });
   assert.equal(new Set([...Object.values(HOMES).flat(), ...WORKERS]).size, 10);
   assert.equal(new Set(homes.map(id => HOUSES[id].cottage)).size, homes.length);
   for (const id of homes) {
