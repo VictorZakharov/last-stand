@@ -3,9 +3,12 @@
 // him. What he carries is read on every frame of it: none of it drawn from the frame he begins to go down until he's
 // up, his quiver with it, and all of it before and after. His coat is followed once he's up, as his gear comes back.
 // On the tavern's stool (`chessstool`) what he carries is drawn on every frame, and he has no chair to draw.
+import { G } from '../../../src/state';
 import type { Seat } from '../../../src/world/seats';
 import { cm, follow, skirtsOf } from './coat';
+import { InChair } from './inChair';
 import type { Lab, Pictured } from './lab';
+import { Vec3 } from './sceneApi.ts';
 import { satWhole } from './sit';
 import { GearSeen, isHighBacked } from './sitHung';
 
@@ -67,10 +70,15 @@ export async function sitHighBacked(
    *  first ones */
   const settling = { nears: false, since: -1, most: 0 };
   const pieces = new PiecesSeen(lab);
+  const inChair = hasBack ? new InChair(lab.model, seat) : null;
+  /** how far the chair was drawn out at most (m) */
+  let drawnOut = 0;
   const until = async (what: string, most: number, done: () => boolean): Promise<boolean> => {
     for (took = 0; took < most * RATE && !done(); took++) {
       await lab.step(1);
       seen.observe(`${what} ${(took / RATE).toFixed(2)} s`);
+      drawnOut = Math.max(drawnOut, -(seat.entry?.slide?.position.z ?? 0));
+      if (sitting.drawingChair) inChair?.observe(`${what} ${(took / RATE).toFixed(2)} s`, sitting.pose?.w ?? 0);
       if (isUp) pieces.observe();
       const settled = isUp && settling.since >= SETTLES;
       const jerked = Math.max(0, ...clothes.map((cloth) => follow(cloth, took, settled, listing, lab.model.joints!)));
@@ -91,6 +99,7 @@ export async function sitHighBacked(
   if (pictured) out.moments.push(lab.picture(`${name}: sat`, ['front', 'left', 'back', 'right'], []));
   if (!await until('drawn in', OPENS_BY, () => sitting.sat && sitting.seat === seat)) return void wrong('he never sat');
   const caught = GearSeen.caught(lab, seen);
+  const chairCaught = !inChair || inChair.caught();
   if (!await until('sat', OPENS_BY, boardOpen)) return void wrong('the board never opened');
   await until('sat at the board', SITS, never);
   document.querySelector<HTMLElement>('#chess .ch-close')!.click();
@@ -103,8 +112,18 @@ export async function sitHighBacked(
 
   out.text.push(`  the ${name}: ${seen.summary()}; up ${rose.toFixed(1)} s after the board was closed`);
   for (const each of seen.problems()) wrong(each);
+  if (inChair) {
+    out.text.push(`    ${inChair.summary()}; its chair drawn out ${cm(drawnOut)} cm`);
+    if (listing) out.text.push(...inChair.listed.map((line) => `      ${line}`));
+    const chairs = G.arena.seats.filter(isHighBacked);
+    out.text.push(`    room behind each of the ${chairs.length} chairs there read, as far as it's drawn out`);
+    const crowded = chairs.flatMap((chair) => standsBehind(chair, drawnOut));
+    for (const each of [...inChair.problems(), ...crowded]) wrong(each);
+  }
+  if (!chairCaught) wrong('the canary (his elbow put in the middle of the chair\'s back) was missed');
   out.text.push(`    his clothes moved off their way by ${cm(drawing.down)} cm in a frame at most `
-    + `as he drew the chair out, ${cm(drawing.up)} as he put it back, ${cm(settling.most)} as he stood up straight from it`);
+    + `as he drew the chair out, ${cm(drawing.up)} as he put it back, `
+    + `${cm(settling.most)} as he stood up straight from it`);
   if (settling.most > SETTLE_JERK) wrong(`his clothes jerked ${cm(settling.most)} cm in a frame as he let go of it`);
   if (hasBack && settling.since < SETTLES) wrong('he was never read letting go of the chair');
   for (const { name: cloth, most, worstAt, listed } of clothes) {
@@ -117,6 +136,31 @@ export async function sitHighBacked(
   if (!pieces.everWhole) wrong('he was never drawn as one once up: his pieces can\'t be read');
   if (pieces.apart) wrong(`he was drawn in pieces on ${pieces.apart} frames as what he carries came back to him`);
   if (!piecesCaught) wrong('the canary (his body taken apart) was missed');
+}
+
+/** how far the wall may push a chair drawn out to it (m): more, and it stands in the wall */
+const IN_WALL = 0.01;
+
+const placeOf = ({ x, z }: { x: number; z: number }): string => `${x.toFixed(2)}, ${z.toFixed(2)}`;
+
+/** What stands where `seat`'s chair is drawn out to, `out` m from its place: a prop on its floor (the home's washstand
+ *  stands on the loft over its chair), another chair or the wall. */
+function standsBehind(seat: Seat, out: number): string[] {
+  const [own] = seat.circles;
+  const drawn = new Vec3(own.x - seat.faces!.x * out, 0, own.z - seat.faces!.z * out);
+  const found: string[] = [];
+  for (const prop of G.arena.obstacles) {
+    const elsewhere = prop.aloft !== undefined && prop.aloft !== !!own.aloft;
+    if (seat.circles.includes(prop) || elsewhere) continue;
+    const into = prop.r + own.r - Math.hypot(prop.x - drawn.x, prop.z - drawn.z);
+    if (into <= 0) continue;
+    found.push(`the chair at ${placeOf(own)} is drawn out ${cm(into)} cm into what stands at ${placeOf(prop)}`);
+  }
+  const kept = drawn.clone();
+  G.arena.wall.keepIn(kept, own.r);
+  const inWall = kept.distanceTo(drawn);
+  if (inWall > IN_WALL) found.push(`the chair at ${placeOf(own)} is drawn out ${cm(inWall)} cm into the wall`);
+  return found;
 }
 
 /** The frames his merged body (`models/heroAsOne.ts`) is taken apart on once he's up: every piece of him drawn on its

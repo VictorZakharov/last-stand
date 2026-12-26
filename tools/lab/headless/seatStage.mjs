@@ -16,6 +16,7 @@ export const SEAT_KINDS = {
   bed: { bed: true },
   armchair: { top: 0.48, half: 0, across: 0.5, armchair: true },
   chesschair: { top: 0.46, half: 0, across: 0.42, highBacked: true },
+  homechair: { top: 0.46, half: 0, across: 0.42, highBacked: true, from: 0.91 },
   fire: { ground: true, across: 1.2 },
 };
 
@@ -50,19 +51,25 @@ function armsOf(Mesh, shapes) {
   });
 }
 
-/** A chessboard's chair with its high back (src/world/chessFurniture.ts), drawn out by its rail from its open side. */
-function chessChairOf({ Mesh, Node }, shapes, seats, top) {
+/** the chessboard's table before its chair: how far ahead of it, its foot's circle, and its top's height (m) */
+const CHESS_TABLE = { ahead: 0.67, r: 0.425, h: 0.76 };
+
+/** A chessboard's chair with its high back (src/world/chessFurniture.ts), drawn out by its rail from its open side,
+ *  and its table's foot, its second circle there too. */
+function chessChairOf({ Mesh, Node }, shapes, seats, { top, from = 0.77 }) {
   const slide = new Node(), rail = 1.137;
   const cushion = new Mesh(shapes.box(0.464, 0.045, 0.406));
   cushion.name = 'flat';
   cushion.position.set(0, top - 0.0225, 0.01);
-  const back = new Mesh(shapes.box(0.454, rail - 0.4, 0.05));
+  // (as wide and as thick as its rail)
+  const back = new Mesh(shapes.box(0.5, rail - 0.4, 0.06));
   back.name = 'flat';
   back.position.set(0, (rail + 0.4) / 2, -0.22);
   slide.add(cushion, back);
   slide.updateMatrixWorld(true);
-  const seat = seats.chairSeat({ x: 0, z: 0, r: 0.3, h: rail }, 0, -0.056, 0, [cushion], [{ root: back }]);
-  seat.entry = { x: 0.8, z: 0, slide, rail };
+  const seat = seats.chairSeat({ x: 0, z: 0, r: 0.3, h: rail }, 0, -0.014, 0, [cushion], [{ root: back }]);
+  seat.entry = { x: from, z: 0, slide, rail, knobs: { across: 0.204, high: 0.045 } };
+  seat.circles.push({ x: 0, z: CHESS_TABLE.ahead, r: CHESS_TABLE.r, h: CHESS_TABLE.h });
   return seat;
 }
 
@@ -71,7 +78,7 @@ function seatOf(api, shapes, seats, kind) {
   const { Mesh } = api;
   const { top, half, across, round, ground, sit, bed, armchair, highBacked } = SEAT_KINDS[kind];
   const r = across / 2;
-  if (highBacked) return chessChairOf(api, shapes, seats, top);
+  if (highBacked) return chessChairOf(api, shapes, seats, SEAT_KINDS[kind]);
   if (bed) return bedOf(Mesh, shapes);
   if (ground) return seats.fireSeat({ x: 0, z: 0, r, h: 0.4 }, []);
   const long = Math.max(half * 2, across);

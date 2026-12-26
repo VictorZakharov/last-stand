@@ -43,8 +43,14 @@ export interface Seat {
    *  table, the table one of its circles, sat on with his feet at the table's edge */
   feet?: number;
   /** Come to the open side, draw the chair out, sit and pull in. */
-  entry?: { x: number; z: number; slide?: Node; rail?: number; via?: readonly [number, number] };
+  entry?: { x: number; z: number; slide?: Node; rail?: number; knobs?: Knobs; via?: readonly [number, number] };
   reserved?: boolean;
+}
+
+/** The knobs on the posts of a chair's back: how far out from its middle, and how high over its rail (m). */
+export interface Knobs {
+  across: number;
+  high: number;
 }
 
 /** Whether a seat is a stool or a chair, sat on at one spot (a bench's or a log's runs along it). */

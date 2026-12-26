@@ -7,7 +7,7 @@
 // gets him up again first, and only a key still held once he's up acts. His look round goes on throughout: sat, he
 // stands idle.
 import { Ray, Vec3 } from '../engine/api/index.ts';
-import { chairFacing, chairPose, chairHands } from './chair';
+import { chairFacing, chairHands, chairPlace, ROUND_CHAIR } from './chair';
 import type { Hand } from './models/hands';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
@@ -582,7 +582,7 @@ export class Sitting {
     // swept through the log behind him)
     const st = this.state, hands = this.handsOf(me);
     if (st.before < 1) st.before = hands.before > 0 ? Math.min(1, st.before + dt / hands.before) : 1;
-    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? 2.35 : hands.down ?? SIT.down));
+    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? ROUND_CHAIR.takes[0] : hands.down ?? SIT.down));
     else st.after = hands.after > 0 ? Math.min(1, st.after + dt / hands.after) : 1;
     if (st.after >= 1) this.phase = 'sat';
     this.place(me, dt);
@@ -676,7 +676,7 @@ export class Sitting {
     const st = this.state, hands = this.handsOf(me), [before, after] = SIT.handsUp;
     if (st.after > 0) st.after = hands.after > 0 ? Math.max(0, st.after - dt / (hands.after * after)) : 0;
     else {
-      if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? 2.1 : hands.up ?? SIT.up));
+      if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? ROUND_CHAIR.takes[1] : hands.up ?? SIT.up));
       const least = this.holdHands ?? 0;
       if (hands.last ? this.u <= 0 : this.u < SIT.handsFrom) st.before = hands.before > 0 ? Math.max(least, st.before - dt / (hands.before * before)) : 0;
     }
@@ -708,13 +708,13 @@ export class Sitting {
     const s = this.spot!, w = smooth(this.u);
     this.state.recline = s.seat.bed ? 0 : undefined;
     if (s.seat.entry) {
-      const { down, back, out } = chairPose(s, this.u);
-      me.pos.x = this.from.x + (s.x - this.from.x) * back - Math.sin(s.yaw) * out;
-      me.pos.z = this.from.z + (s.z - this.from.z) * back - Math.cos(s.yaw) * out;
+      const { x, z, down, foot } = chairPlace(s, this.from, this.u);
+      me.pos.x = x;
+      me.pos.z = z;
       me.facing = turnedTo(me.facing, chairFacing(s, this.u), dt);
       this.state.w = down;
       this.state.hip = s.hip;
-      this.state.foot = s.foot;
+      this.state.foot = foot;
       return;
     }
     // (the hips come back over the seat as he goes down, sooner than they drop: a body sits back onto a seat)

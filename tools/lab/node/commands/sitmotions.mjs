@@ -14,15 +14,27 @@ export default {
     seats: {
       kind: 'list', usage: 'log,fire',
       help: 'these seats alone: bench, log, column, stone, stool, tavern, barstool, tavernbench, bed, '
-        + 'armchair, chesschair, fire',
+        + 'armchair, chesschair, homechair, fire',
+    },
+    plan: {
+      kind: 'switch',
+      help: 'his way into a chessboard\'s chair and out of it drawn from above and from its side, a picture a sit in '
+        + 'out/sitmotions, and each frame he is in the chair listed',
+    },
+    tries: {
+      kind: 'text', usage: '"name.field=v;name.field=v | name.field=v"',
+      help: 'the same sits once for each set of tunable values (src/core/tuning.ts), the sets split by |, all in one '
+        + 'boot: a way or a pose tried a dozen ways in the time of two runs',
     },
     canary: { kind: 'switch', help: 'a piece moved off as he gets up: it must be found' },
   },
   async run(options) {
     // (imported as it runs: the command line reads every command's module on each run)
     const { sitMotions } = await import('../../headless/sitMotions.mjs');
+    const { tunesFrom } = await import('../commandKit.mjs');
+    const tries = options.tries?.split('|').map((set) => ({ words: set.trim(), tunes: tunesFrom(set.trim()) }));
     const began = performance.now();
-    const { read, problems } = await sitMotions(options);
+    const { read, problems } = await sitMotions({ ...options, tries });
     const took = ((performance.now() - began) / 1000).toFixed(0);
     console.log(`${read} sits read, ${problems.length} faults (${took} s)`);
     if (options.canary) return problems.length ? 0 : 1;

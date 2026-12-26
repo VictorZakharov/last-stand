@@ -11,6 +11,9 @@ import { standing } from './solids';
 import { joinParts, seatWoods } from './stool';
 import { buildChessTable } from './chessTable';
 
+/** the knobs on a chair's back posts, but the shop's chairs', whose crest runs over them (m) */
+const KNOBS = { across: 0.204, high: 0.045 };
+
 export function gamesTable(b: Build, room: keyof typeof TABLES): void {
   const { M, obstacles } = b;
   // Only the pedestal is rigid. The chairs slide and the board batches its own pieces.
@@ -71,7 +74,7 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
       box(slide, 0.034, 0.055, 0.36, s * 0.204, 0.31, -0.021, frame);
       box(slide, 0.028, 0.032, 0.36, s * 0.204, 0.135, -0.021, wood);
       box(slide, 0.366, 0.055, 0.038, 0, 0.31, s * 0.201 - 0.021, frame);
-      if (!merchant) drum(slide, 0.012, 0.038, 0.045, s * 0.204, 1.136, -0.22, trim);
+      if (!merchant) drum(slide, 0.012, 0.038, KNOBS.high, s * KNOBS.across, 1.136, -0.22, trim);
     }
     if (merchant) {
       // A padded back with brass beading and a peaked crest, detailed on the aisle side too.
@@ -114,8 +117,8 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
     // out of it, `lab solids`)
     const [at] = standing(slide, b.g, obstacles, { one: true });
     at.aloft = foot.aloft;
-    const seat = chairSeat(at, turn, -0.056, 0, [cushion], [{ root: slide }]);
-    seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.91 : -0.77), slide, rail: merchant ? 0.96 : 1.137 };
+    const seat = chairSeat(at, turn, -0.014, 0, [cushion], [{ root: slide }]);
+    seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.91 : -0.77), slide, rail: merchant ? 0.96 : 1.137, knobs: merchant ? undefined : KNOBS };
     // The aisle under the stair fits a hero, but the path grid's extra clearance
     // cuts off the far chair. Approach it from the open end beside the board.
     if (room === 'home' && at.x > x) seat.entry.via = TABLES.home.stand;

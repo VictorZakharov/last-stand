@@ -2,6 +2,7 @@
 // over a few processes in Node (`sitMotionsShare.mjs`), and what they found put together.
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { drawPlan } from './chairPlan.mjs';
 import { SEAT_KINDS } from './seatStage.mjs';
 
 /** each class's share of the processes: a warrior has the most to hold */
@@ -16,12 +17,16 @@ function readShare(asked) {
     const share = fork(fileURLToPath(new URL('./sitMotionsShare.mjs', import.meta.url)), [JSON.stringify(asked)], {
       silent: true,
     });
-    const problems = [];
+    const problems = [], plans = [];
     let read = 0, said = '';
     share.stderr.on('data', (data) => {
       said += data; if (process.env.SHOW) process.stderr.write(data);
     });
-    share.on('message', ({ line, wrong }) => {
+    share.on('message', ({ line, wrong, plan }) => {
+      if (plan) {
+        plans.push(drawPlan(plan.name, plan.steps).then((drawn) => console.log(drawn)));
+        return;
+      }
       read++;
       problems.push(...wrong);
       console.log([line, ...wrong.map((each) => `    ${each}`)].join('\n'));
@@ -29,20 +34,21 @@ function readShare(asked) {
     share.once('error', reject);
     share.once('exit', (code) => {
       if (code) reject(new Error(`sitmotions: the ${asked.classId} ended with ${code}\n${said.slice(-1200)}`));
-      else resolve({ read, problems });
+      else Promise.all(plans).then(() => resolve({ read, problems }), reject);
     });
   });
 }
 
 /** Every case asked for: how many were read, and what's wrong. */
-export async function sitMotions({ class: classId, only, seats, canary }) {
+export async function sitMotions({ class: classId, only, seats, canary, plan, tries }) {
   const kinds = seats ?? Object.keys(SEAT_KINDS);
   const unknown = kinds.filter((kind) => !SEAT_KINDS[kind]);
   if (unknown.length) {
     throw new Error(`sitmotions: no seat ${unknown.join(', ')} (${Object.keys(SEAT_KINDS).join(', ')})`);
   }
   const shares = SHARES.filter((share) => !classId || share.classId === classId);
-  const reads = await Promise.all(shares.map((share) => readShare({ ...share, only, seats: kinds, canary })));
+  const asked = { only, seats: kinds, canary, plan, tries };
+  const reads = await Promise.all(shares.map((share) => readShare({ ...share, ...asked })));
   const read = reads.reduce((sum, share) => sum + share.read, 0);
   // (a weapon's name spelt another way read none, and passed)
   if (!read) throw new Error(`sitmotions: no sit read (${(only ?? []).join(', ')} on ${kinds.join(', ')})`);
