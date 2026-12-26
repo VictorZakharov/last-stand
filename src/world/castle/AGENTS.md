@@ -76,6 +76,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `acts.ts`, `folk.ts`: reach the wrists first, then turn a tool in the root's frame with `guide` and seat it in
   the closed hand. A handle nearly parallel to the forearm needs a palm direction (Maud's tongs). Check contact
   through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
+  A guard signalling across his body needs room in front of the breastplate. Limit his reach across and
+  up separately from its depth in chest space. A length limit alone let the elbow fold through 160°.
 - `ahead.ts`: heads start in parallel near the arch. Keep `Company.seating` in the room's own opening
   sequence until all the workers and bodies are done. A 1200 ms deadline used to open the ward with missing
   characters and talk targets on cold visits. The studio and live game now take the same path. A map a place alone
@@ -131,7 +133,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   between the eye and him is left out alone. Its stump stays, and where two stretches meet each is mitred to the corner's
   half angle: butted, a wedge of sky stood between them.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
-  data in `looks.ts`. A sleeve or a skirt that must bend is blended between two joints, never hung on one.
+  data in `looks.ts`. Blend fabric across its joints. Mail has separate upper and lower sections meeting
+  under the elbow plate. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
+  shoulder to the wrist. Film `signal --at 24 --film 6 --size 480,300` to see the full bend.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
   turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint. One sheet every 15 cm
   read from standing as combs set on green earth: by the cook's fire up to ten stand at a spot (`Sward.sheets`), narrower each, 2 elsewhere,

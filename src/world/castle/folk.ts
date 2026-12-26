@@ -56,6 +56,7 @@ export interface Body {
 
 /** The way an elbow points as an arm reaches: out and down, a little back. */
 const POLE = { L: V(0.55, -1, -0.45), R: V(-0.55, -1, -0.45) };
+const SIGNAL_POLE = V(0.92, -1, 0.2);
 /** how far a head turns off the chest, and up or down (rad) */
 const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
 /** how high the hips ride over the rig's, its legs nearly straight (folkGait's figures) */
@@ -161,13 +162,20 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     kneeKept.copy(elbow.quaternion);
     j.root.localToWorld(wanted.copy(last[side]));
     j.chest.worldToLocal(wanted);
-    if (onWatch && side === 'L') {
+    const signal = onWatch && side === 'L';
+    if (signal) {
+      // Make room for the vambrace in front of the breastplate. Shortening the entire
+      // reach pulled the wrist through the chest on the return from a high signal.
       wanted.sub(shoulder.position);
-      const distance = wanted.length();
-      if (distance > 0.415) wanted.multiplyScalar(0.415 / distance);
+      const across = Math.hypot(wanted.x, wanted.y);
+      const overPlate = clamp(-wanted.x - 0.095, 0, 0.2);
+      const forward = clamp(wanted.z, 0.282 + 0.16 * overPlate, 0.37);
+      const span = Math.sqrt(0.415 ** 2 - forward ** 2);
+      if (across > span) wanted.multiplyScalar(span / across);
+      wanted.z = forward;
       wanted.add(shoulder.position);
     }
-    reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wanted, POLE[side], 1, 0.06);
+    reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wanted, signal ? SIGNAL_POLE : POLE[side], 1, 0.06);
     shoulder.quaternion.slerp(kept, 1 - reach[side]);
     elbow.quaternion.slerp(kneeKept, 1 - reach[side]);
   }

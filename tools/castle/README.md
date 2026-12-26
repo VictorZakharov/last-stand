@@ -40,7 +40,7 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   everyone on their rounds for 145 seconds. Run it once in each place. It checks ten distinct jobs per
   person. It samples the two wrists and head in ten phases of each assignment. It removes the starting
   position before comparing paths to catch still or repeated motions. It also checks the gate guard's
-  reach, wrist bend throughout each signal, the gallery reveal and the sightline through the postern.
+  reach, elbow and wrist bend, forearm clearance, armour at the elbow, the gallery reveal and the sightline through the postern.
   It checks all ten shield contacts, clips the blade centre and four edges to the opposing rim and tests
   the change of shifts at supper, midnight, 04:00 and 11:00.
 - Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
