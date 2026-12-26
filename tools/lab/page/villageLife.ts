@@ -331,10 +331,10 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       }
     }
     if (wants('farm') || wants('farmRoutes')) {
+      const door = houseDoor('apiary');
       for (const id of WORKERS) {
         let worst = 0, where = '', carried = 0;
         const { rise, supper, bed } = FARM[id];
-        const door = houseDoor(id === 'stockman' ? 'apiary' : 'dyehouse');
         let departure = Infinity, arrival = Infinity;
         for (const start of [rise, 11, 11.5, supper, bed]) {
           for (let k = 0; k < 1200; k++) {

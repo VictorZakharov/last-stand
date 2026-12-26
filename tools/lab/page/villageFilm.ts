@@ -266,7 +266,7 @@ export function farmCamera(id: Worker): ReturnType<Camera> {
   return { eye: new Vec3(x + 3.2 * Math.sin(angle), shore ? 1.42 : 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, shore ? 0.4 : 0.92, z) };
 }
 
-// The clock sends them from the fields to the inn, then from the inn to their own cottages.
+// The clock sends them from the fields to the inn, then home to the Gardener’s Cottage.
 // The optional cottage departure is a blocking study, using the same doorsteps and walk
 // grid. Only the lab stages that leg. Keep both workers' own pace and animate every step.
 async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
