@@ -19,10 +19,12 @@ export function quilt(root: Node, wool: Material, linen: Material) {
 /** The feet are the rig origin. Lay the back down with the face turned towards the aisle. */
 export function asleepPose(j: Joints, cover: Node, time: number) {
   resetPose(j);
-  const breath = 0.008 * Math.sin(1.28 * time + j.root.position.x);
+  const side = j.root.position.x < 0 ? 1 : -1;
+  const phase = time * (j.root.scale.x < 0.8 ? 1.54 : 1.19) + j.root.position.x;
+  const breath = 0.007 * Math.sin(phase) - 0.001 * Math.sin(phase * 2);
   j.body.rotation.x = -Math.PI / 2;
-  j.head.rotation.y = j.root.position.x < 0 ? 0.46 : -0.46;
-  j.head.rotation.x = 0.12;
+  j.head.rotation.y = side * (0.46 + 0.018 * Math.sin(phase * 0.29));
+  j.head.rotation.x = 0.12 - 0.55 * breath;
   j.chest.rotation.x = -0.027 + breath;
   j.elbowL.rotation.x = -0.17;
   j.elbowR.rotation.x = -0.14;

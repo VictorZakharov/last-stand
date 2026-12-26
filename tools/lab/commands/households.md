@@ -2,6 +2,8 @@
 
 Use `--plants --canary` for the worktable flowers. The lab measures the closed hand against the grip, checks the water lands inside the pot and watches both cut stems fall in order. The canary hides the stream. Add `--film` for a 15-second clip per resident under `out/workshop-flowers/film/`, with 8 seconds of watering followed by 7 seconds of pruning. Use `--scenes dyehouse,orchard` to include both children and the tallest adult.
 
+Use `--rounds --canary` to see every cottage resident doing all 27 daytime activities plus sleep. It seeks each person's own scheduled turn in the real room, verifies the visible model and its action and saves a frame per action under `out/resident-rounds/`. The gardeners use the farm clock and are checked by `villagelife --only farm,farmRoutes`.
+
 Use `--portraits` for the cast photos under `out/village-cast/`. They show live models staged in one spot on the square, apart from Hollis at his desk.
 
 Add `--voices` to fetch every resident line through the game's asset table and check that the browser
@@ -11,4 +13,4 @@ can decode it and the mouth opens on the audio. This reads the whole cast even o
 
 `npm run lab -- coop --scenarios households --canary --ping 140 --jitter 24` joins a second player after the lead starts a task. It compares visible people, held objects, chores, clocks and positions on both pages, including an overnight visit.
 
-Restrict to one place with `--scenes dyehouse`, add `--film` for a 20 fps sequence in `out/householdsdyehouse/`. No A/B against commits from before the residents.
+Use `--film --scenes tavern,dyehouse` for the bar, greetings and doors. Use `--scenes square` for deliveries and the fountain, or `--scenes apiary,orchard,pottery` for the remaining indoor chores. Each film runs at 20 fps in `out/resident-motion/film/`. The report identifies the largest wrist displacement between adjacent frames in the resident’s frame, ignoring camera cuts. Review the frames on both sides of that time. No A/B against commits from before the residents.

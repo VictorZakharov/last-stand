@@ -242,8 +242,8 @@ export class FolkGait {
 
   /** how far forward the right leg's side swings against the left's, as the walk has it (-1 to 1, by the cycle's
    *  share: an arm swings with the other side's leg), for a figure that poses its own arms */
-  armSwing(): number {
-    return Math.sin(this.legs.bodyPhase(this.phase)) * this.amt;
+  armSwing(lag = 0): number {
+    return Math.sin(this.legs.bodyPhase(this.phase) - lag) * this.amt;
   }
 
   /** whether each foot (left, right) is planted on the floor */

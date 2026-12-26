@@ -276,7 +276,7 @@ export const WATCHMEN: readonly Watchman[] = TOWERS.map(({ id }) => ({
   look: WATCH_FACES[id], colour: 'white', keeps: [id],
 }));
 /** him built, and his still copy at each tower he keeps */
-interface Posted { player: Player; copies: Map<TowerId, Node> }
+interface Posted { player: Player; copies: Map<TowerId, Node>; look: number; pitch: number }
 const posted: Posted[] = [];
 /** the archers who stand live now, and where: the hero's own first */
 const live: { by: Posted; tower: Tower }[] = [];
@@ -362,7 +362,7 @@ function* watchmanSteps(who: Watchman): Generator<void, Posted, undefined> {
     }
     copies.set(tower.id, node);
   }
-  return { player, copies };
+  return { player, copies, look: 0, pitch: 0 };
 }
 
 let asked = false;
@@ -422,6 +422,7 @@ function liveArcher(dt: number): void {
     if (!live.some((one) => one.tower === tower)) {
       live.push({ by, tower });
       post(by.player, tower);
+      by.look = by.pitch = 0;
       G.scene.add(by.player.obj);
       by.copies.get(tower.id)!.visible = false;
     }
@@ -435,6 +436,17 @@ function liveArcher(dt: number): void {
     player.facing = player.remote.f;
     player.farDetail.update(G.camera.position.distanceTo(player.obj.position));
     player.update(dt);
+    // Pick up the visitor with the head while the feet finish turning.
+    // Keep distant copies batched and leave the bow grip to the ranger.
+    const j = player.model.joints;
+    if (j) {
+      const lead = Math.max(-0.65, Math.min(0.65, wrapped(toward - player.facing)));
+      by.look += (lead - by.look) * (1 - Math.exp(-dt * 11));
+      by.pitch += ((hero ? 0.025 : 0.152) - by.pitch) * (1 - Math.exp(-dt * 6));
+      j.neck.rotation.y = by.look * 0.38;
+      j.head.rotation.y = by.look * 0.62;
+      j.head.rotation.x = by.pitch;
+    }
   }
 }
 

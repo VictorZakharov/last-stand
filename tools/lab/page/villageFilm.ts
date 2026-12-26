@@ -589,7 +589,10 @@ export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[
           while (time < 150 && whereabouts(id, 11, time, false).chore !== chore) time += 0.01;
           farmStudy.seconds = time;
           await lab.step(28);
-          scenes.push(await scene(lab, id + '-' + chore, 210, () => farmCamera(id), t => { farmStudy.seconds = time + 3.5 * t; }));
+          // Include the set-down and release, not just the part with water flowing.
+          const seconds = chore === 'pour' ? 4.85 : 3.6;
+          scenes.push(await scene(lab, id + '-' + chore, seconds * 60, () => farmCamera(id),
+            t => { farmStudy.seconds = time + seconds * t; }));
         }
       }
       farmStudy.seconds = null;

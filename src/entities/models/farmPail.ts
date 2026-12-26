@@ -1,6 +1,6 @@
 // The bucket follows the same clock as the worker. At the river the worker bends both knees to dip it,
 // then carries the weight in both hands. Empty, full and the falling stream all follow from the trip.
-import { Vec3, mergeGeometries, type Material } from '../../engine/api/index.ts';
+import { Quat, Vec3, mergeGeometries, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Chore } from '../../data/farmLife';
 import { BAIL, ease, pailPose, SET_DOWN } from '../../data/farmWater';
@@ -36,6 +36,7 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
     shapes.cylinder(0.024, 0.024, 0.012, 16).rotateZ(Math.PI / 2).translate(s * 0.286, height, 0),
   ])), band, grip);
   const water = pailWater(pail, stream, garden);
+  const loose = new Quat(), hanging = new Quat(), fore = new Quat();
   const wrist = new Vec3(), pole = new Vec3(), axis = new Vec3(), up = new Vec3(), offset = new Vec3();
   // Each hand closes around a side pin. The vessel can rotate around the line between
   // those pins without twisting the wrists upside down or moving the hands off the wood.
@@ -70,8 +71,12 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
     const extend = garden ? dip * dip : 0;
     j.spine.rotation.x = 0.07 + 0.095 * carry + 0.045 * extend + (garden ? 0.787 : 0.62) * down + 0.18 * reach;
     j.chest.rotation.x = 0.035 + (garden ? 0.43 : 0.37) * down + 0.075 * reach;
+    // Check the landing before the water spills, then follow the last drops down.
+    const watching = ease((t - 3.5) / 0.55) * ease((6.6 - t) / 0.74);
     j.neck.rotation.x = 0.15 - (garden ? 0.434 : 0.26) * down;
-    j.head.rotation.x = 0.13 - 0.18 * down + 0.09 * reach;
+    j.head.rotation.x = (0.13 - 0.18 * down + 0.09 * watching) * (1 - release);
+    j.head.rotation.y = (garden ? -0.085 : 0.085) * watching;
+    j.neck.rotation.x *= 1 - release;
     // Carry the pins forward ahead of the knees, then down. Keep the bucket
     // at the same point on the ground while her fingers open and she stands.
     const forward = 0.026 * carry + 0.028 * extend + 0.154 * (down + release) + (garden ? 0.182 * ease((down + release) / 0.83) : 0);
@@ -103,8 +108,17 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
       }
       j.chest.worldToLocal(wrist);
       pole.set(s * 0.6, -1, -0.34);
+      const stand = ease((release - 0.47) / 0.53);
+      hanging.copy(shoulder.quaternion);
+      fore.copy(elbow.quaternion);
       reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wrist, pole);
-      if (!free) hold(hand, axis, 0.016, up);
+      shoulder.quaternion.slerp(hanging, stand);
+      elbow.quaternion.slerp(fore, stand);
+      if (free < 1) {
+        loose.copy(hand.vis.quaternion);
+        hold(hand, axis, 0.016, up);
+        hand.vis.quaternion.slerp(loose, free);
+      }
     }
     water(t, clock);
     return true;

@@ -4,7 +4,8 @@ import { heldHour, holdHour } from '../../../src/game/clock';
 import { mouthOf, takeUrl } from '../../../src/audio/neighbourSpeech';
 import { audioContext } from '../../../src/core/audio';
 import { REMARKS, SAYINGS } from '../../../src/data/neighbourTalk';
-import { showOverlays } from '../../../src/core/renderer';
+import { showOverlays, showPanels } from '../../../src/core/renderer';
+import { tileOf } from './hallGlow';
 import { Vec3 } from './sceneApi.ts';
 import { HOMES, STREETS, type Home } from '../../../src/data/neighbours';
 import { FARM_HOME, WORKERS } from '../../../src/data/farmLife';
@@ -64,7 +65,7 @@ function farmBeds() {
 }
 
 type Scene = Home | 'square' | 'tavern';
-export interface Visits { plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
+export interface Visits { rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
 const part = (scene: Scene) => scene === 'square' ? null : scene;
@@ -109,6 +110,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
     if (!draws || !triangles) problems.push('empty room ' + name);
   };
   const chores = new Map<string, Set<string>>();
+  const pictured = new Set<string>();
   let caught = false;
   try {
     if (options.voices) lines.push(await voices());
@@ -119,6 +121,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       // grid before reading the first route, or a cottage walk is measured on the square's grid.
       await lab.step(1);
       const house = scene === home;
+      const samples = new Map<string, { t: number; home: Home; member: number }>();
       for (const h of house ? [home] : STREETS) {
         const speeds = new Set<string>();
         for (let t = 0; t < 1360; t++) {
@@ -129,6 +132,18 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             n++;
             if (!chores.has(e.id)) chores.set(e.id, new Set());
             chores.get(e.id)!.add(e.task);
+            // Seek each actual participant, not just the first resident on this route.
+            // For a gesture, see the stroke rather than the lead-in or long rest.
+            const key = e.id + ' ' + e.task;
+            if (options.rounds && !samples.has(key) && !pictured.has(key) && !e.door &&
+              (e.task !== 'walk' && e.task !== 'carry' || e.speed > 0.5)) {
+              const sample: Partial<Record<typeof e.task, number>> = {
+                check: 1.5, drink: 1.5, fill: 4, nod: 0.62, point: 0.95, stretch: 1.7, toast: 1.9,
+                trim: 2.7, unload: 1.88, wave: 0.87, water: 4,
+              };
+              const at = sample[e.task] ?? Math.min(2.4, e.duration / 2);
+              samples.set(key, { t: (t - e.at + at + 1360) % 1360, home: h, member: i });
+            }
             if (e.speed && e.at >= 1 && e.duration - e.at >= 1) speeds.add(e.speed.toFixed(2));
             if (!Number.isFinite(e.x + e.z + e.facing)) throw new Error(e.id + ' invalid position');
           }
@@ -140,11 +155,14 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       const times = scene === 'square' ? [0.65, 1.3, 6, 16, 34, 38, 41, 43, 45, 50, 67, 147, 356, 377, 385, 430, 442]
         : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
         : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348, 363, 411, 496, 700];
-      const sequence = (options.film ? filmTimes(scene) : times).map(t => ({
+      if (options.rounds && house) {
+        for (const member of [0, 1]) samples.set(HOMES[home][member] + ' sleep', { t: -1, home, member });
+      }
+      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene) : times).map(t => ({
         t, home, member: house && t >= 340 && t < 700 ? 1 : 0,
       }));
       // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
-      if (!options.film && !house) for (const h of STREETS) for (const member of [0, 1]) {
+      if (!options.film && !options.rounds && !house) for (const h of STREETS) for (const member of [0, 1]) {
         if (h === home && !member) continue;
         const task = room ? 'drink' : 'fill';
         let t = 0;
@@ -158,14 +176,16 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       let index = 0;
       let gap = 0, clearance = Infinity, through = 0;
       const actions = new Set<string>();
+      let last: Vec3[] | undefined, biggest = 0, when = '';
       for (const { t, home, member } of sequence) {
-        const at = house ? (t + 340 - offset) % 340 : t;
-        householdStudy.hour = house && t === 700 ? 2 : 12;
+        const at = options.rounds ? Math.max(0, t) : house ? (t + 340 - offset) % 340 : t;
+        householdStudy.hour = (options.rounds ? t < 0 : house && t >= 700) ? 2 : 12;
         holdHour(householdStudy.hour);
         const name = HOMES[home][member];
         const e = day(home, member, at, room, householdStudy.hour);
         if (!e) throw new Error(name + ' missing from ' + scene + ' at ' + t);
-        if (!index || !options.film || t - sequence[index - 1].t > 0.1) {
+        if (!index || !options.film || Math.abs(t - sequence[index - 1].t) > 0.1) {
+          last = undefined;
           householdStudy.at = at;
           placeAt(scene === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
           await lab.step(2);
@@ -192,6 +212,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (!root) throw new Error(name + ' vanished');
         const body = root.userData.resident as Neighbour;
         actions.add(e.task);
+        if (options.rounds) pictured.add(name + ' ' + root.userData.chore);
         if (e.task === 'drink' && e.at > 1.14 && e.at < 2.08) {
           const lip = body.mouth.getWorldPosition(new Vec3());
           const rim = body.cup.localToWorld(new Vec3(0.108, 0.07, -0.059));
@@ -244,12 +265,15 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           const leaf = G.arena.shownGroup().getObjectByName('cottage hinge ' + e.door.house);
           if (!leaf || Math.abs(leaf.rotation.y + 1.46 * e.door.open) > 0.01) problems.push(name + ' missed door ' + t);
         }
-        const angle = e.door ? (room ? Math.PI : 1.24)
-          : house && Math.abs(e.x) > 2 ? -Math.sign(e.x) * 2.38
-          : scene === 'tavern' ? 0.72 : scene === 'square' ? (t > 370 && t < 400 ? 1.42 : -1.25)
-          : e.task === 'warm' ? 0.99 : Math.sign(e.x) * -0.49;
-        G.player.facing = angle;
-        const label = scene + '-' + (options.film ? String(index).padStart(4, '0') :
+        // A cut or the camera following a turn must never count as a jump of the arm.
+        const hands = [body.j.handL, body.j.handR].map(hand => root.worldToLocal(hand.getWorldPosition(new Vec3())));
+        if (last) for (const [i, p] of hands.entries()) {
+          const jump = p.distanceTo(last[i]);
+          if (!Number.isFinite(jump)) throw new Error(name + ' invalid wrist at ' + t);
+          if (jump > biggest) { biggest = jump; when = name + ' ' + e.task + ' ' + t.toFixed(2); }
+        }
+        last = hands;
+        const label = options.rounds ? name + '-' + e.task : scene + '-' + (options.film ? String(index).padStart(4, '0') :
           name + '-' + e.task + (e.task === 'sit' && (t === 348 || t === 178) ? '' : '-' + t));
         const centre = root.position.clone();
         centre.y += (e.seat ? 0.74 : 0.94) * root.scale.x;
@@ -258,9 +282,42 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         try {
           hero.visible = false;
           showOverlays(false);
-          moments.push(lab.picture(label, ['front'], [], { at: centre, distance: 4.65 * root.scale.x }));
+          showPanels(false);
+          const camera = G.camera, pos = camera.position.clone(), q = camera.quaternion.clone(), fov = camera.fov;
+          try {
+            // Look along the bar from the handle side. The far side hides a child's entire head.
+            const seated = options.rounds ? e.seat : house && t >= 172 && t < 211;
+            const social = options.rounds ? !!e.partner : house && (t >= 152 && t < 158 || t >= 321 && t < 329);
+            const speaker = options.rounds ? e.task === 'listen' || e.task === 'point' : t >= 321;
+            const angle = scene === 'tavern' ? -0.14 : scene === 'square' ?
+              (options.rounds ? e.facing + (e.task === 'fill' || e.task === 'check' ? 1.78 : -1.08)
+                : t < 4 || t > 144 && t < 149 ? 1.24 : t > 370 && t < 400 ? 1.92 : t > 429 ? e.facing - 1.4 : -1.25)
+              : e.task === 'sleep' ? Math.atan2(-e.x, -e.z)
+              : social ? -Math.sign(e.x) * (speaker ? 1.09 : 1.84) : seated ? -Math.sign(e.x) * 0.57
+              : (options.rounds ? e.task === 'warm' : t >= 211 && t < 233) ? -1.17 : Math.abs(e.x) > 2 ? -Math.sign(e.x) * 0.39 : Math.PI;
+            const bar = scene === 'tavern' && (options.film || e.task !== 'walk');
+            const distance = root.scale.x * (bar ? 1.98 : social ? 3.11 : 3.15);
+            if (bar) centre.y += 0.423 * root.scale.x;
+            if (social) centre.z += speaker ? 0.51 : -0.51;
+            if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)), -root.scale.x);
+            const at = root.parent!.localToWorld(centre);
+            camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : 0.86, distance * Math.cos(angle)));
+            camera.fov = 40;
+            camera.updateProjectionMatrix();
+            camera.lookAt(at);
+            camera.updateMatrixWorld(true);
+            const { canvas } = countedFrame(lab);
+            moments.push({ label, tiles: [tileOf(label, canvas, options.film ? 0.85 : undefined)], notes: [] });
+          } finally {
+            camera.position.copy(pos);
+            camera.quaternion.copy(q);
+            camera.fov = fov;
+            camera.updateProjectionMatrix();
+            camera.updateMatrixWorld(true);
+          }
         } finally {
           hero.visible = shown;
+          showPanels(true);
           showOverlays(true);
         }
         if (house && (index === 0 || e.task === 'sleep') && !options.film) {
@@ -292,6 +349,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           lines.push(home + ' ' + hour + 'h ' + visible.map(n => n.name + ' ' + n.userData.chore).join(', '));
         }
       }
+      if (options.film) lines.push(scene + ' largest wrist travel in 50 ms ' + biggest.toFixed(3) + ' m at ' + when);
       lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ') + ' rim clearance ' + clearance.toFixed(3)
         + ' m, lip gap ' + gap.toFixed(3) + ' m');
       if (clearance < 0 || through) problems.push(scene + ' clipped the rim or missed the water ' + through);
@@ -316,6 +374,12 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       }
     }
     if (!options.scenes) {
+      if (options.rounds) {
+        for (const [id, tasks] of chores) for (const task of [...tasks, 'sleep']) {
+          if (!pictured.has(id + ' ' + task)) problems.push(id + ' unseen ' + task);
+        }
+        lines.push(pictured.size + ' resident and action pairs on screen');
+      }
       if (chores.size !== 8) problems.push('expected eight different residents');
       for (const [id, tasks] of chores) if (tasks.size !== 27) problems.push(id + ' did ' + tasks.size + ' activities');
     }
@@ -331,12 +395,12 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
 
 function filmTimes(scene: Scene) {
   const takes = {
-    apiary: [[172, 176], [203, 207], [208, 211], [216, 219]],
-    dyehouse: [[148, 157], [187, 190], [324, 328]],
-    pottery: [[162, 165], [278, 281], [305, 307]],
-    orchard: [[240, 243], [252, 254]],
-    square: [[0, 3], [35, 49], [145, 148], [355, 357], [376, 379], [385, 387], [430, 432], [441, 443]],
-    tavern: [[83, 96]],
+    apiary: [[172, 176], [185, 190], [202, 211], [213, 219], [700, 703]],
+    dyehouse: [[148, 159], [321, 329], [337, 340]],
+    pottery: [[161, 167], [277, 282], [305, 308]],
+    orchard: [[239, 244], [250, 256]],
+    square: [[0, 3], [32, 49], [145, 148], [355, 357], [375, 381], [385, 388], [430, 432], [436, 440]],
+    tavern: [[84, 96]],
   }[scene];
   return takes.flatMap(([from, to]) => Array.from({ length: (to - from) * 20 }, (_, i) => from + i / 20));
 }
