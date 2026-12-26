@@ -129,13 +129,13 @@ export interface ScholarAct {
    *  book's cover under his hands as he opens and reads it */
   flatL?: Board | null;
   flatR?: Board | null;
-  /** how far his right elbow is out to his side as that hand holds something across him (0: down at his side; there, a book
-   *  hugged to his chest folded his wrist 79 degrees) */
-  wingR?: number;
 }
 export interface Pinch { board: number; thick: number; end: number }
-/** how far an elbow goes out to his side at a whole `act.wingR` (his frame, from his shoulder), and how quickly (1/s) */
-const WING = { out: 1, down: -0.4, back: -0.3, rate: 6 };
+/** An elbow swung about the line from his shoulder to his hand, so that his forearm comes in line with his hand at its
+ *  aim: how strongly it's drawn away from the way his fingers point, how high it may be drawn (his frame: under his
+ *  shoulder still) and how far across his body, and how quickly (1/s). Straight down whatever his hand did, his hand was
+ *  folded 70 to 115 degrees off his forearm as he carried, turned over and shelved a book, from the PR's review */
+const ELBOW = { follow: 1.4, high: -0.3, inward: 0.1, rate: 7 };
 
 export interface Scholar {
   /** The current syllable and expression, in the head's frame. */
@@ -476,8 +476,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const lookYaw = { v: 0 }, lookPitch = { v: 0 };
   const hero = new Vec3(), headAt = new Vec3(), tmp = new Vec3();
   const tL = new Vec3(), tR = new Vec3(), poleL = new Vec3(), poleR = new Vec3();
-  /** how far his right elbow is out now (`act.wingR`, followed) */
-  let wing = 0;
+  /** how each elbow is drawn off its place at his side now (left, right; his frame) */
+  const drawn = [new Vec3(), new Vec3()];
   /** the page's edge he holds, the way along the page from it to the spine, and the way its face looks */
   const edge = new Vec3(), inward = new Vec3(), face = new Vec3();
   /** where each elbow rests on the table (his frame) */
@@ -648,7 +648,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     fingersOf.forEach((joints, side) => {
       const h = holdIn[side];
       if (kinds[side] !== h.kind) { h.kind = kinds[side]; h.w = 0; }
-      if (!h.kind) { joints.forEach((o, i) => o.quaternion.copy(followedNow[side][i])); return; }
+      // (its fingers as last held forgotten: kept while his other hand held on, its next hold began from them, 24 degrees
+      // in a frame)
+      if (!h.kind) { joints.forEach((o, i) => { o.quaternion.copy(followedNow[side][i]); heldWas.delete(o); }); return; }
       h.w = Math.min(1, h.w + dt / HOLD_IN);
       const e = smooth(h.w);
       // (and no faster than `HOLD_TURN` a frame from as last drawn: as the open book rose, his hand behind it, the
@@ -834,10 +836,12 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       }
       // (his elbows down at his sides, a little out: out at 0.7 they stood out as wings)
       pole.set(sd * 0.25, -1, -0.35);
-      if (sd < 0) {
-        wing = cut ? act.wingR ?? 0 : damp(wing, act.wingR ?? 0, WING.rate, dt);
-        pole.lerp(tmp.set(sd * WING.out, WING.down, WING.back), wing * k);
-      }
+      const elbowOut = drawn[sd > 0 ? 0 : 1];
+      if (aim) tmp.copy(aim.fingers).applyQuaternion(qp.copy(j.root.getWorldQuaternion(qb)).invert()).multiplyScalar(-ELBOW.follow * k);
+      else tmp.set(0, 0, 0);
+      elbowOut.lerp(tmp, cut ? 1 : 1 - Math.exp(-ELBOW.rate * dt));
+      pole.add(elbowOut);
+      pole.set(sd * Math.max(sd * pole.x, -ELBOW.inward), Math.min(pole.y, ELBOW.high), pole.z);
       reachArm(shoulder, elbow, P.upperL, P.foreL, chestLocal(handAt.clone()), pole, 1, 0.08);
       j.root.updateMatrixWorld(true);
       // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, in his frame)
