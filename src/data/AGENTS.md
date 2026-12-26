@@ -23,6 +23,9 @@ in its alphabetical place (the root's Workflow).
 - `emotes.ts`: the heroes' emotes (#993), each a word, its place on the wheel and how long it plays by itself (none: till he moves); `EMOTE.key` is X, the key beside autopickup's Z, unbound before.
 - `joinery.ts`: the houses' plain furniture (stools, benches, tables, the square's settles), each a table of its parts (`world/propRows.ts`). A new one is held by `tools/lab/test/propFaults.test.mjs`.
 - `talk.ts`: Brother Hollis's talk is one conversation (round 25, Kenneth: "an actual branching conversation... not 2 or 3 separate buttons that all relate to the same quest"): his hub (where his talk opens, and `hub`, which Something else leads back to) offers a way into each thread, the lost pages, the ruins, himself, the village, what's strange; each answer offers the follow-ups that carry on what he just said (by his quests' state, the ruins seen with any hero among it, `ruinsSeen`), the quest's action where the talk reaches it (the hunt taken after what it is, the key after "And the key?"), and Something else. A node's `says` is his voice alone; what's plainly so (what a reward gives, how a quest stands) is its `fact` in gold under them, and a count to fill its `tally`, drawn as gems. No two replies on a card alike or to one node. `Speaker.askLabel` heads what can be asked; a thing offered beside others is a banner in the room, and `TalkReply.order` what the order button says of it. Odo's and Bertram's talks still answer with every choice up. `lab talkthreads` walks every thread (`lab folktalk` takes a threaded answer back by Something else); `lab quest` and `lab trials` walk theirs to the action.
+- `talk.ts`: Hollis's offers are listed as their banners stand across his desk, left to right (`TALK_SHOTS`' pins):
+  the number keys and the arrows take them as listed, and with the hunt listed before the ruins they went 2, 1 past wave
+  15. The one chosen as he speaks is `TalkReply.first`, wherever it stands. `lab talk` holds the numbers as drawn.
 - `tavern.ts`: `KEEPER_WELCOME` times the subtitles of a hero’s first talk with Bertram.
   The camera and his face in `ui/screens/talk/keeperWelcome.ts` follow the recording. The ordinary drink
   choices follow on their own or on Skip. `lab keeperwelcome` checks both paths and the return visit.
@@ -32,7 +35,7 @@ in its alphabetical place (the root's Workflow).
   the terrace, the hall, the yard and its road where they were. It's a module of its own so the places' files
   (`places/contributors.ts`) grow theirs without a cycle through `village.ts`. Each place is laid where it was
   and grown (`grown`, `grownCottage`): the palisade, the gaps, the ways' roads, the cottages, the campfire, the
-  notice board, the signposts' arms, Hollis's outdoor pages and the groves. Three cottages were nudged where the
+  notice board, the signposts' arms, Hollis's outdoor pages (but the one by the yard, which stayed: moved, it lay across its road's end) and the groves. Three cottages were nudged where the
   growth alone left a walkway under 3 m (the house of records' wing against cottage 1, cottage 4 against the hall's
   stair). `lab village --only walkwaysWide` holds the walkways. A street lamp keeps 0.7 m off a curb's middle
   (`STREET.curb` in world/village.ts): the grown Crypt road set one with its circle over the square's curb, and

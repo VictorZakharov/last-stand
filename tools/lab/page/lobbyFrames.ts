@@ -10,14 +10,15 @@ export interface Slice {
 }
 
 /**
- * One frame read (ms): the game's frame less the queue's building, the building, the time the page took to come back
- * once let go after it (`between`: whatever ran then, the warm-ups' slices among it), and those slices, which name what
- * ran (a slice runs from one of a warm-up's waits to its next, an await of a worker's reply in it too, so it may be
- * longer than what held the page).
+ * One frame read (ms): the game's frame less the queue's building, the building and its longest piece's name
+ * (`piece`), the time the page took to come back once let go after it (`between`: whatever ran then, the warm-ups'
+ * slices among it), and those slices, which name what ran (a slice runs from one of a warm-up's waits to its next, an
+ * await of a worker's reply in it too, so it may be longer than what held the page).
  */
 export interface FrameRead {
   frame: number;
   building: number;
+  piece: string;
   between: number;
   slices: Slice[];
 }
@@ -45,7 +46,7 @@ export const behindOf = (read: FrameRead): number => read.building + read.betwee
 /** What `read`'s work behind the lobby was, its largest first. */
 function whatOf(read: FrameRead): string {
   const parts = read.slices.map((s) => ({ name: `${s.need} ${s.part}`, ms: s.ms }));
-  if (read.building) parts.push({ name: 'the queue\'s building', ms: read.building });
+  if (read.building) parts.push({ name: `the queue's building (most: ${read.piece})`, ms: read.building });
   return parts.sort((a, b) => b.ms - a.ms).map((p) => `${p.name} ${p.ms.toFixed(1)}`).join(', ') || 'nothing';
 }
 

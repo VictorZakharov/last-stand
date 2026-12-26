@@ -29,14 +29,21 @@ export interface Rest {
   overNothing: number;
 }
 
+/** Whether what's drawn in `material` is solid: opaque, or a room's wood or plaster, blended only so it can thin round
+ *  the hero (`seeThrough` in src/core/seeThrough.ts; a ghost of it writes no depth). Passed over as blended, the
+ *  trophy cabinet held nothing, and the cushion on its shelf read as floating 835 mm over the floor. */
+function isSolid(material: Material): boolean {
+  if ('seeThrough' in material) return true;
+  return !material.transparent && material.depthWrite;
+}
+
 /** Whether `object` is a surface a page can lie on: a plain mesh shown, drawn solid, not the grass. */
 function isSurface(object: Node): object is Mesh {
   const mesh = object as Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
   if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return false;
   if (mesh.userData.grass || mesh.userData.tree) return false;
-  const material = mesh.material as Material;
-  if (Array.isArray(mesh.material) || material.transparent || !material.depthWrite) return false;
-  return true;
+  if (Array.isArray(mesh.material)) return false;
+  return isSolid(mesh.material as Material);
 }
 
 /** Whether `object` and all it hangs from are shown. */

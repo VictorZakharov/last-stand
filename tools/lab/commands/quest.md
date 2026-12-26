@@ -8,6 +8,8 @@ a different word once done, the circlet on the records' shelf and +2% pace.
 The hunt's own modules are new to the branch, so the measure takes them by a dynamic
 import: on main's side of an `--ab` they are missing and it reports "not in this tree".
 
+- a reply is picked by the number on it (`page/talkReplies.ts`), never by its place in the page: a lone offer
+  is the card's button, written after the questions there and numbered before them.
 - gated: with no wave anywhere, Hollis offers no Quest option (pictured).
 - past wave 10 (bestReached seeded to the crypt's 10): the option
   "A loose page is missing? (Quest)" is offered with its `quest` mark; the briefing
@@ -51,7 +53,8 @@ import: on main's side of an `--ab` they are missing and it reports "not in this
   artifact's card says the circlet, 2%, every hero, the house of records and the quest
   complete, the hunt done only now and its card gone; Enter puts the card away.
 - done: the circlet on its cushion in the house of records, its band at most 6 mm into
-  the plush, the cushion on its stand (pictured close up and on the screen); Hollis
+  the plush, the cushion on its stand (pictured close up and on the screen; a room's wood and
+  plaster count as solid though they're blended, to thin round the hero); Hollis
   answers otherwise and names it; the hero's pace is x1.02.
 - `--canary` unmarks the quest option, hides the drawn card taken up and out of doors, says a longer title on one
   line, has the arrow do nothing, hides the card indoors, forces

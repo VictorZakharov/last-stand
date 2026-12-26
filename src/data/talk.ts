@@ -69,6 +69,8 @@ export interface TalkReply {
   chat?: boolean;
   /** the main thing to do (its edge in gold: buying the curio asked about) */
   main?: boolean;
+  /** the one chosen as he says it, wherever it stands across the room (none: the first) */
+  first?: boolean;
   /** what the talk's order button says with it chosen, its words where they say it already */
   order?: Said;
   /** the way out, added to every talk's list (talkCard.ts), last of what can be asked */
@@ -126,12 +128,14 @@ const pagesFound = (c: TalkContext): Tally | null =>
 const stonesLit = (c: TalkContext): Tally | null =>
   (c.challengeDone || c.challengeReady ? { have: c.challengeCount, need: c.challengeNeed } : null);
 const HOLLIS_HUB: TalkReply[] = [
-  { text: 'What kind of work?', to: 'pages', quest: true, when: huntOffered },
-  { text: 'Where should I look?', to: 'pagesWhere', quest: true, when: huntOn },
-  { text: 'Take the circlet.', to: null, act: 'reward', quest: true, when: (c) => c.questFound && !c.questDone },
+  // (his offers from the left of his desk to the right, as each stands over its scroll, his book or his stack
+  // (`TALK_SHOTS`' pins): numbered as listed, the hunt first, they read 2, 1 across the room and the arrows went back)
   // (the way into the Trials, once wave 15 stands on a battleground: from Kenneth's design; `lab trials` walks it)
   { text: 'The ruins behind the hall?', to: 'ruins', quest: true, when: trialsOffered },
   { text: 'About the ruins.', to: 'ruinsOn', quest: true, when: (c) => c.trialsStarted },
+  { text: 'What kind of work?', to: 'pages', quest: true, first: true, when: huntOffered },
+  { text: 'Where should I look?', to: 'pagesWhere', quest: true, first: true, when: huntOn },
+  { text: 'Take the circlet.', to: null, act: 'reward', quest: true, first: true, when: (c) => c.questFound && !c.questDone },
   TAKE_MEDALLION,
   ask('The challenges', 'challenges'),
   ask('How did you get here?', 'self'),
@@ -151,7 +155,7 @@ export const HOLLIS: Speaker = {
     door: {
       says: ['You found the Sunken Door behind the hall. I keep its key.'],
       replies: [
-        { text: 'How do I open the Sunken Door?', to: 'key', quest: true },
+        { text: 'How do I open the Sunken Door?', to: 'key', quest: true, first: true },
         ...HOLLIS_HUB.filter((r) => r.to !== 'ruins'),
       ],
     },

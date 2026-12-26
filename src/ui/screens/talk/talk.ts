@@ -246,7 +246,7 @@ function go(to: string): void {
   else hush('talk');
 }
 
-/** The replies laid out (talkCard.ts), the first in the keys' focus. A question answered before is shown so, but not a
+/** The replies laid out (talkCard.ts), the first (or `TalkReply.first`) in the keys' focus. A question answered before is shown so, but not a
  *  story with another part to tell, nor the way back to his hub. */
 function offer(): void {
   if (!context) return;
@@ -260,7 +260,7 @@ function offer(): void {
     return { reply, prompt, heard };
   });
   writeReplies($('#talk'), shown, known);
-  setFocus(0);
+  setFocus(Math.max(0, replies.findIndex((reply) => reply.first)));
 }
 
 /** The keys' focus on reply `i`, shown as a hover is. */

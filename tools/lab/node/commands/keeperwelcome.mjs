@@ -4,6 +4,11 @@ import { join } from 'node:path';
 import { asText, picturePairs, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
+/** how long its work on the page may take before it's called hung (ms): it takes some 65 s on a lent laptop with other
+ *  jobs beside it, and went past 110 s with that laptop at 100% of its CPU; at 45 s it was ended there with nothing
+ *  said */
+const WORK_MOST_MS = 240_000;
+
 /** The keeper's first greeting, through the ordinary talk card. */
 export default {
   help: 'Check Bertram’s first greeting and the return to his drinks menu.',
@@ -25,7 +30,7 @@ export default {
       });
     }
     return side.command('keeperWelcome', { film: !!options.film, canary: !!options.canary }, {
-      ms: options.film ? 85_000 : 45_000, at: 'the bar', setBy: 'keeperwelcome.mjs',
+      ms: WORK_MOST_MS, at: 'the bar', setBy: 'keeperwelcome.mjs',
     });
   },
   finish: (results, options, session) => textWithPictureFiles(results, session.outFor('keeperwelcome')),

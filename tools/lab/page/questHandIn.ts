@@ -23,6 +23,7 @@ import { restLine, restOf, restProblems, surfacesOf } from './questRests';
 import { cardLine, cardOnScreen, cardProblems } from './questCard';
 import { questCardDrawn } from '../../../src/ui/questPanel';
 import { builtRoom } from './roomFrame';
+import { replyKey, replyWith } from './talkReplies';
 
 /** What a step of the end found: lines to report, problems, and moments pictured. */
 export interface Found { lines: string[]; problems: string[]; moments: Pictured[] }
@@ -167,13 +168,6 @@ async function revealed(lab: Lab): Promise<boolean> {
   return talkAnswerable();
 }
 
-/** the replies offered now and the index of the first whose words include `words` (-1: none) */
-function replyWith(words: string): { index: number; button: HTMLButtonElement | null } {
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>('#talk .tk-reply')];
-  const index = buttons.findIndex((b) => (b.querySelector('.tx')?.textContent ?? '').includes(words));
-  return { index, button: buttons[index] ?? null };
-}
-
 /** What's wrong with how the circlet lies on Hollis's hands (none when it lies on his palms, level, its front toward
  *  the hero at `hero`), its readings into `lines`. */
 function onHisPalm(gift: Node, folk: Node, hero: Vec3, lines: string[]): string[] {
@@ -232,11 +226,11 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
     return out;
   }
   const hand = replyWith('Take the circlet');
-  if (!hand.button) {
+  if (!hand) {
     out.problems.push('quest: no reply to take the circlet once every page is found');
     return out;
   }
-  if (!hand.button.classList.contains('quest')) out.problems.push('quest: the hand-in reply carries no quest mark');
+  if (!hand.classList.contains('quest')) out.problems.push('quest: the hand-in reply carries no quest mark');
   for (let i = 0; i < OFFER_MOST && (rounds?.offered ?? 0) < 1; i++) await lab.step(1);
   await lab.step(20);
   const gift = room.group.getObjectByName('library circlet');
@@ -269,11 +263,11 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
   // (as the player sees it: the talk's camera on him, the circlet held out to it)
   out.moments.push(await lab.screen('quest-handin', ['the hand-in: Hollis gives the circlet']));
   const take = replyWith('Take the circlet');
-  if (!take.button) {
+  if (!take) {
     out.problems.push('quest: no reply to take the circlet');
     return out;
   }
-  await lab.step(1, () => ({ keys: [String(take.index + 1)] }));
+  await lab.step(1, () => ({ keys: [replyKey(take)] }));
   await lab.step(5);
   const card = document.querySelector('#artifact');
   const cardText = card?.textContent ?? '';

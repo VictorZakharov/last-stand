@@ -2,6 +2,7 @@
 // Ten parchments scattered round the village and its houses' rooms; find them all and
 // the House of Records' shelf bears Hollis's Circlet: +2% movement speed, every hero, forever.
 import type { RoomId } from '../houses';
+import { YARD, yardToWorld } from '../village';
 import { grown } from '../villageGrown';
 
 export interface ParchmentSpot {
@@ -15,6 +16,8 @@ export interface ParchmentSpot {
   stand?: [number, number];
   /** the grass cleared round it out of doors, so it lies on bare earth (world/village.ts's meadow mask) */
   bare?: boolean;
+  /** by what stood as it did as the village grew (the yard and its road): laid there, never moved out with the rest */
+  stays?: boolean;
 }
 
 /** the ten as laid out, before the village grew */
@@ -23,7 +26,8 @@ const LAID: readonly ParchmentSpot[] = [
   // (behind the board on the bare trodden ground by its lamp: in the grass beside it, it was hidden, from play)
   { id: 'notice', hint: 'behind the board that teaches', at: [-8.45, -2.55], stand: [-8.65, -3.15], bare: true },
   { id: 'campfire', hint: 'where parties gather', at: [-8.0, 9.2] },
-  { id: 'yardgate', hint: 'by the yard where shades spar', at: [6.75, 8.25] },
+  // (on the road before the gate: moved out with the village, it lay across the road's end, half of it off the cobbles)
+  { id: 'yardgate', hint: 'by the yard where shades spar', at: yardToWorld(YARD.gateAt - 0.6, -YARD.halfZ - 0.9), stays: true },
   { id: 'cryptway', hint: 'on the road to the crypt', at: [16.0, -6.4] },
   { id: 'forestway', hint: 'on the road to the thornwood', at: [-15.2, 5.4] },
   { id: 'hallstair', hint: 'at the foot of the great stair', at: [2.2, -5.7] },
@@ -33,7 +37,7 @@ const LAID: readonly ParchmentSpot[] = [
 ];
 /** the ten, in a fixed order (the tracker's count is of these: collected of ten): out of doors, each where it was laid
  *  in the village grown (data/villageGrown.ts) */
-export const PARCHMENTS: readonly ParchmentSpot[] = LAID.map((spot) => spot.room ? spot
+export const PARCHMENTS: readonly ParchmentSpot[] = LAID.map((spot) => spot.room || spot.stays ? spot
   : { ...spot, at: grown(spot.at), stand: spot.stand && grown(spot.stand) });
 
 export const HOLLIS_QUEST = {
