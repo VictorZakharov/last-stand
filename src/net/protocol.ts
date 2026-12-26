@@ -36,6 +36,7 @@ const PARTS = [
   'frenzy-1: the Frenzy stacks of a warrior, StateMsg fz (combat/frenzy.ts)',
   'friendly-fire-1: a hero\'s hits on a partner in a run, ctl ffh, and the room\'s share of them in the welcome, ff (game/friendlyFire.ts); foes\' fire on each other, the welcome\'s fff and the fight\'s ff (combat/foeFire.ts)',
   'friends-1: the welcome says the room as its host opened it, kind, name, max and fr (net/friends.ts)',
+  'gardener-1: the cottage by the mill adds a room to ROOM_IDS before the Homestead (StateMsg rm)',
   'hollow-star-1: a foe caught by a mage\'s Hollow Star, enemy fx swallow, its fall into the hole played on every game (entities/swallow.ts)',
   'home-2: invitations, guest lists and display snapshots on ctl, Homestead owner and War Table stance on pl',
   'home-exhibits-1: equipped appearances on the Homestead displays',

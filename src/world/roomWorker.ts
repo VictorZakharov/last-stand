@@ -40,6 +40,7 @@ export interface RoomCrossed {
 export const BUILT_APART: ReadonlySet<RoomId> = new Set<RoomId>([
   'apiary',
   'dyehouse',
+  'gardener',
   'home',
   'library',
   'merchant',

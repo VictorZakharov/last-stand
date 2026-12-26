@@ -261,8 +261,10 @@ export const COTTAGES: readonly Cottage[] = [
   { x: 8.9, z: 26.8, facing: Math.PI + 0.1, size: 0.8, path: [[8.7, 24.4], [3.4, 24.0], [-2.6, 21.6], [-3.9, 14.3]] },
   { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
-  // (last, so no house's cottage moves: the living room's wing behind the house of records)
+  // (index 8: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
+  // The gardeners face the farm lane between the mill and the river, in the same world metres as FARM_WAYS.
+  { x: -42.25, z: -6.9, facing: -3.04, size: 0.76 },
 ];
 
 /** the campfire's middle */
