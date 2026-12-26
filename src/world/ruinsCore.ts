@@ -37,7 +37,7 @@ const HILL: readonly (readonly [number, number, number, number])[] = [
   [2.8, -44.2, 0.6, 79], [-5.6, -44.0, 0.6, 80],
 ];
 const POSTS: readonly (readonly [number, number, number])[] = [
-  [-12.2, -26.8, Math.PI / 2], [-11.7, -33.4, Math.PI / 2], [10.9, -26.8, -Math.PI / 2], [9.2, -33.4, -Math.PI / 2],
+  [-12.2, -26.8, Math.PI / 2], [-11.7, -33.4, Math.PI / 2], [11.2, -23.6, -Math.PI / 2], [9.2, -33.4, -Math.PI / 2],
 ];
 const POST = { side: 0.3, tall: 2.3 };
 const POST_LINES: Moulding = [[0.13, -0.06, 0.6], [0.13, 0.12, 0.95], [0.1, 0.16, 1.06], [0.06, 0.18, 0.5], [0.07, 0.24, 0.95], [0.02, 0.32, 1],

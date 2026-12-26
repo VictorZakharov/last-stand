@@ -33,6 +33,7 @@ npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/st
 npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/stalls/walks/house.js --url "this?seconds=16&meet=0.313x0.39"  # the library walked into, and Brother Hollis talked to
 npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/stalls/walks/house.js --url "this?seconds=8&views=1&then=Ember %26 Oak;Odo's Wares"  # three houses walked into in turn: how long after each door opens its villager's grown head is on
 npm run stalls -- --scenario resolution --variants qualityVerylow --view third --scale 1.25 --seconds 9 --listed 50 --dawn  # first switch to High, then repeated picks
+npm run stalls -- --scenario keys --cpu-slowdown 6 --seconds 8 --url "this,ref:origin/main"  # the first keys on a busy PC
 npm run stalls -- --scenario drag --seconds 14 --js  # the window cut to 2/3 of its width and back, 10 times, fast
 npm run stalls -- --scenario news --seconds 5 --js --listed 30  # What's new opened, then the wheel over its columns
 npm run stalls -- --scenario hall --seconds 12 --listed 60 --js --return  # into the hall of heroes, a hero chosen there

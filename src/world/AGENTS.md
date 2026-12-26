@@ -62,6 +62,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `chessGlass.ts`, `chessKnight.ts`, `chessMitre.ts`, `chessPieces.ts`, `chessShadows.ts`, `chessTable.ts`, `chessTurning.ts` build and animate the four sets. Read [chess.md](../../docs/agents/chess.md) before changing the pieces, their finishes, or how they move.
 - `collision.ts`: the foes are pushed apart `FOE_SPACE.passes` times a frame (`pushApartFrom`; once, a pair pushed apart left the next pressed into another, and a pack closing on one spot stood heaped, half inside each other), each pair by the sum of their bodies' radii, the silhouette's (`EnemyDef.radius`: `lab drag --scenarios bodies` holds each foe 0.85 to 1.2 of its drawn body; every foe's was 1.1 to 1.9 of it, the husk's 1.83, and they stood with gaps between them). 30 husks closing on a hero overlap 0.01 of their room at worst (one pair 0.08 on main), 0.05 ms a frame for 60 foes. A hero's stand-in (a duel's, a partner's) is pushed by nothing.
 - `collision.ts`: a rooted foe stands as a guard that stands does (`stands`): the others are pushed off it and the hero slides round it, as round the dummy. Pushed as any foe, a rooted husk in a pack was moved 10 to 18 cm by those closing round it (`lab snarebloom`, 0 cm now).
+- `cottageRoom.ts` uses `households.ts` bed order and `neighbourMotion.ts` work heights. Use `onWall` for cutaways. In `farmRounds.ts` override `timedWalk`’s outdoor place indoors or workers vanish. Test `lab households --canary --voices`, `lab coop --scenarios households` and `lab villagelife --only farm,farmRoutes`.
 - `cryptCourt.ts`, `rootArch.ts`, `villageWays.ts`: trim sits in front of the shared gates. Index flat reliefs for `mergeStill`. The Thornwood's larger rocks sit behind the smaller ones, each with its own hull. Let the glowcaps' rims and spots glow, as glowing across the dome flattened them at noon. Check both approaches with `lab village --only portalsHold,portalOverAll,portalReturn,walksAcross`. No two parts of the crypt's gate stand at one depth: its crest and its roof's ridge flickered (`--only cryptFaces`).
 - `curiosLectern.ts`, `decor/`, `decorKit.ts`, `decorPieces.ts`, `homeDecor.ts`, `homeDesk.ts`, `homeFurniture.ts`, `registerSketches.ts`, `shopDecor.ts`: Odo's curios, the pieces' models, their rooms and the register's sketches: read [`docs/agents/curios.md`](../../docs/agents/curios.md) before changing any of them.
 - `cutGems.ts`: a gem is cut as a stone (from Victor's review of #1114: "Gems look like candy"; Odo's bowl, his display
@@ -92,6 +93,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   its minimap mark. Typed by hand, the circles left drawn wood outside them where bodies and shots passed through:
   the forest's logs 40 cm at their ends, the crypt's shafts 12 cm at the joints, the bench's back 8 cm over their
   height. `npm run lab -- footprints` holds every such seat's drawn vertices inside its circles.
+- `fountain.ts` shares the spill radii in `LANDINGS` with the pool shader in `engine/looks/water.ts`. Keep the four
+  jet mouths, impact rings and splash cards midway between spills. The smaller indoor fountain has no scallops. Check the
+  outside one with `lab village --only fountainWaterFlows --film --screen 960x720@1`.
 - `gemTray.ts`: Odo's stones lie on a silver salver on his counter, on a burgundy velvet pad, one in the middle and
   six round it, tables up (from Kenneth's play of #1114: "they are a little small, maybe they should be placed on a
   silver plate or something, just laying on the counter"). In a dark wooden bowl sunk in the counter, heaped and half
@@ -108,6 +112,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `heroesHere.ts`, `hearthfinch.ts`, `keeperTold.ts`, `scholarRounds.ts`, `roomLives/merchant.ts`: a villager or an animal does the same on every screen of a party, and any hero can stand in his way: [`docs/agents/place-life.md`](../../docs/agents/place-life.md) before adding or changing one.
 - `hollisVault.ts`, `vaultArt.ts`, `vaultLedger.ts` stage the medallion at Hollis's desk. Read [the vault notes](../../docs/hollis-medallion.md#the-vault) before changing the tray, camera or handover.
 - `homeLoftLive.ts`: the ground floor in Arrange Home keeps the deck and rails at 40% opacity. Bulwark's `see_kept` cubes the share left and combines three layers for `oneLayer`, so a fade of 0.8 kept only 2.4%. Keep the upstairs furniture hidden and pick only downstairs. Keep the gallery railings out of the static shadow bake so their bars cast no stripes across the east wall downstairs. Refresh the lamp maps once at the midpoint of each floor switch. Check both floors with `lab ui --states arrange --screen 1280x720@1` for the round trip at 30 fps.
+- `homesteadHouse.ts`, `homesteadYard.ts`: the oak shutters turn about the outer jambs. The footing shares the
+  fountain's limestone maps but fades with the walls. The steps fade as props. Check `lab houselook --houses records`
+  for the porch, its overhead cutaway and the farm path along the west wall.
 - `houses.ts`, `houses/`: village builders match house ids and use the kit in `rooms.ts`. `Arena.buildRoom` builds a `later` room on demand with its lights and baking. Folk skip it until `roomBuilt`.
   In a worker: [`room-builders.md`](../../docs/agents/room-builders.md) (#1506).
 - `houses/home.ts`, `homeDecor.ts`, `decorCarve.ts`: a long room build can yield between pieces just as the village
@@ -134,6 +141,8 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   for `bakeSwardMap` and `maskWithSolids`. Waiting behind Chrome's GPU work there held the loading screen for
   562 ms on one first visit and 16.7 s on another (`npm run stalls -- --scenario boot --js`).
 - `navigation.ts`: a field's heap holds each entry's cost as it was pushed (`heapCost`), and an entry whose cell has
+- `neighbourPlants.ts` reserves the front right worktop for flowers on fountain rounds. Check `lab households --plants --canary`.
+- `neighbours.ts` uses the shared place clock for outings and the host's hour for sleep. Check cups, pails and beds with `lab households --canary`, two players with `lab coop --scenarios households --canary`. Share `HERO_RADIUS` for the cached `walkPath` grid.
   got cheaper since is passed over as it pops (#1243). Ordered by `cost[cell]`, which a later relaxation lowers in
   place, the heap's order broke: cells popped early, were expanded at a cost not yet final and expanded again, never
   wrong but slow, and the more so the more open floor a field had (a big foe's, which walks through the props, took

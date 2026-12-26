@@ -16,6 +16,7 @@ import {
 import { perfClock } from '../core/perfClock';
 import { shapesOf } from './simpleTrees';
 import type { MeadowMask } from './meadow';
+import { HILL, RIVER, landHeight } from './villageLand';
 
 /** a cell's size (m), and the heights a solid is read over (m: from the ground to past the tallest blade's top) */
 export const SOLID_CELL = 0.125;
@@ -239,12 +240,12 @@ function meetMesh(cells: SolidCells, geometry: Geometry, matrix: Mat4): void {
     const by = m1 * x1 + m5 * y1 + m9 * z1 + m13;
     const x2 = pArr[i2], y2 = pArr[i2 + 1], z2 = pArr[i2 + 2];
     const cy = m1 * x2 + m5 * y2 + m9 * z2 + m13;
-    if ((ay >= SOLID_RANGE && by >= SOLID_RANGE && cy >= SOLID_RANGE) || (ay < 0 && by < 0 && cy < 0)) continue;
-    cells.triangle(
-      m0 * x0 + m4 * y0 + m8 * z0 + m12, ay, m2 * x0 + m6 * y0 + m10 * z0 + m14,
-      m0 * x1 + m4 * y1 + m8 * z1 + m12, by, m2 * x1 + m6 * y1 + m10 * z1 + m14,
-      m0 * x2 + m4 * y2 + m8 * z2 + m12, cy, m2 * x2 + m6 * y2 + m10 * z2 + m14,
-    );
+    const ceiling = SOLID_RANGE + HILL.high;
+    if ((ay >= ceiling && by >= ceiling && cy >= ceiling) || (ay < RIVER.bed && by < RIVER.bed && cy < RIVER.bed)) continue;
+    const ax = m0 * x0 + m4 * y0 + m8 * z0 + m12, az = m2 * x0 + m6 * y0 + m10 * z0 + m14;
+    const bx = m0 * x1 + m4 * y1 + m8 * z1 + m12, bz = m2 * x1 + m6 * y1 + m10 * z1 + m14;
+    const cx = m0 * x2 + m4 * y2 + m8 * z2 + m12, cz = m2 * x2 + m6 * y2 + m10 * z2 + m14;
+    cells.triangle(ax, ay - landHeight(ax, az), az, bx, by - landHeight(bx, bz), bz, cx, cy - landHeight(cx, cz), cz);
   }
 }
 
@@ -350,7 +351,7 @@ export function* solidsOverSteps(root: Node, ground: ReadonlySet<Node>, mask: Me
           placed.copy(mesh.matrixWorld);
           if (instanced.isInstancedMesh) placed.multiply(instanced.getMatrixAt(i, instance) as unknown as Mat4);
           box.copy(geometry.boundingBox!).applyMatrix4(placed);
-          if (box.min.y < SOLID_RANGE && box.max.y >= 0 && cells.grows(box.min.x, box.min.z, box.max.x, box.max.z)) {
+          if (box.min.y < SOLID_RANGE + HILL.high && box.max.y >= RIVER.bed && cells.grows(box.min.x, box.min.z, box.max.x, box.max.z)) {
             meetMesh(cells, geometry, placed);
             if (perfClock.now() - sliceBegan >= 12) {
               yield;

@@ -6,6 +6,7 @@ import {
 } from './page.mjs';
 import { latencyLine, pressInTurn, watchLatency } from './latency.mjs';
 import { drag } from './drag.mjs';
+import { firstKeys } from './firstKeys.mjs';
 import { news } from './news.mjs';
 import { goTo, skipTraining, walks } from './villageWalks.mjs';
 
@@ -613,5 +614,5 @@ async function resolution(page, ms) {
 
 export const SCENARIOS = {
   fight, lobby, firing, firingPast, status, storm, hover, sweep, heroes, switch: switchHero, pause, choosing, hall,
-  walks, latency, openings, resolution, drag, news,
+  walks, latency, openings, resolution, drag, news, keys: firstKeys,
 };

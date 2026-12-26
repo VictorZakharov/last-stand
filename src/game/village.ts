@@ -21,6 +21,8 @@ import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
 import { aloftAt, groundHeight, onStorey } from '../world/ground';
+import { aboard, ladderId, TOWER } from '../data/watchtowers';
+import { cancelLadderWait, downFirst } from './watchtowers';
 import { dialogOpen } from '../ui/dialogs';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
@@ -42,10 +44,11 @@ import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
 import { keepWithHim } from './folkPlaces';
-import { aimScore, type Upright } from './useAim';
+import { aimScore, MISSED, type Upright } from './useAim';
 import { seatPointed, SIT_REACH, type Seat } from '../world/seats';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
+import { nightDoors } from './hostHours';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
 import { bakeLampShadows } from '../world/lampAtlas';
 import { TRIAL } from './trialState';
@@ -303,10 +306,13 @@ export function usedWhileSat(): boolean {
   return !!o && !usedByHolding(o);
 }
 
+/** on touch, how far off the way he faces a thing used only when aimed at may stand (`aimScore`'s: 0.6 rad) */
+const AIMED_TURN = 120;
+
 /** The object the hero is near enough to use (in the close views the one looked at, else the nearest), or null. */
 function nearest(): VillageObject | null {
   let best: VillageObject | null = null, bestD = Infinity;
-  let looked: VillageObject | null = null, lookedBy = LOOKED_CONE;
+  let looked: VillageObject | null = null, lookedBy = LOOKED_CONE, aimed: VillageObject | null = null;
   const close = viewMode() !== 'top';
   if (close) G.camera.getWorldDirection(_facing);
   for (const o of OBJECTS) {
@@ -320,11 +326,19 @@ function nearest(): VillageObject | null {
       }
       continue;
     }
+    if (o.aimed) {
+      // (over the shoulder the crosshair's line runs by him too: what's aimed at is ahead of him, never behind)
+      const ahead = !close || (o.at[0] - G.player.pos.x) * _facing.x + (o.at[1] - G.player.pos.z) * _facing.z > 0;
+      if (ahead && aimScore(columnOf(o)) < MISSED + (input.touchMode ? AIMED_TURN : 0)) aimed = o;
+      continue;
+    }
     if (d < bestD) { best = o; bestD = d; }
     const by = close ? lookedAt(o) : -1;
     if (by > lookedBy) { looked = o; lookedBy = by; }
   }
-  return looked ?? best;
+  const other = looked ?? best;
+  // (narrower than what's round it, and only itself when it's aimed at)
+  return aimed ?? other;
 }
 
 /** How square the view looks at object `o` (the cosine of the angle between the camera's way and the way to its
@@ -335,10 +349,13 @@ function lookedAt(o: VillageObject): number {
   return _lookTo.dot(_facing);
 }
 
+/** how far from its middle a click or the aim on `o` counts (m) */
+const pickWide = (o: VillageObject): number => o.wide ?? Math.min(PICK_MOST, o.reach * PICK_SHARE);
+
 /** `o`'s pick column: round its middle, from its floor to over its top. */
 function columnOf(o: VillageObject): Upright {
   const y0 = floorAt(o);
-  return { x: o.at[0], z: o.at[1], y0, y1: y0 + o.tall + 0.3, rad: Math.min(PICK_MOST, o.reach * PICK_SHARE) };
+  return { x: o.at[0], z: o.at[1], y0, y1: y0 + o.tall + 0.3, rad: pickWide(o) };
 }
 
 /** Whether the eye (`x`, `z`) is behind the house's door `o`, on the far side of the wall it's in from where he stands
@@ -360,7 +377,7 @@ function objectAlong(r: Ray): VillageObject | null {
   for (const o of OBJECTS) {
     if (!here(o)) continue;
     if (o.use === 'parchment' && !parchmentShown(o.id)) continue;
-    const y0 = floorAt(o), rad = Math.min(PICK_MOST, o.reach * PICK_SHARE);
+    const y0 = floorAt(o), rad = pickWide(o);
     // Only the glass itself wins over the much broader column of the table below it.
     if (o.use === 'hourglass') {
       if (cylinder(r, o.at[0], o.at[1], 0.15, y0 + 0.88, y0 + o.tall) < Infinity) return o;
@@ -390,6 +407,14 @@ const GONE_ON = 0.5;
 /** `o` used now if the hero is near it, else walked to and used as he gets there. */
 export function goUse(o: VillageObject): void {
   if (G.player.inScene || G.player.seized) return;
+  // (from up a watchtower, down its ladder first: nothing below is walked to off its platform)
+  cancelLadderWait();
+  const own = aboard.tower;
+  if (own && o.id !== own && o.id !== ladderId(own, true)) {
+    going = null;
+    downFirst(o.id === ladderId(own) ? null : () => goUse(o));
+    return;
+  }
   if (distanceTo(o) < o.reach) { useNow(o); return; }
   going = o;
   goingAt = [o.at[0], o.at[1]];
@@ -431,6 +456,11 @@ export function spotToUse(o: VillageObject): [number, number] {
  *  high (where the place has two: the loft's, clicked from above). */
 export function goTo(x: number, z: number, floor = 0): void {
   going = null;
+  cancelLadderWait();
+  if (aboard.tower && groundHeight(x, z) < TOWER.top - 0.5) {
+    downFirst(() => goTo(x, z, floor));
+    return;
+  }
   G.player.walkTo = new Vec3(x, floor, z);
 }
 
@@ -466,6 +496,9 @@ function stashLeftBehind(): void {
 
 /** The panel or card `o` opened was put away (closed by its own button, Esc or I). */
 export function closedFrom(o?: VillageObject): void { if (!o || opened === o) opened = null; }
+
+/** A walker waits while the hero comes over and through the ensuing conversation. */
+export const calledOver = (id: string): boolean => going?.id === id || opened?.id === id;
 
 /** The object the hero can use now (the touch Use button's, E's). */
 export const objectNear = (): VillageObject | null => (hooks?.active() ? near : null);
@@ -630,6 +663,7 @@ export function tellSight(dt: number): void {
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
+  if (G.mode === 'menu' && !G.arena.room) nightDoors(DOORS);
   lightLamps(dt);
   tellSight(dt);
   hallInside(dt);

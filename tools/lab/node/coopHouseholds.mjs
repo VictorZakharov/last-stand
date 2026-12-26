@@ -1,0 +1,106 @@
+// Real game pages on the delayed lab link. Never set the guest's clock or pose.
+export async function neighboursTogether(pair, call, lines, canary) {
+  const [host, guest] = pair.pages;
+  let hour = 12;
+  const see = (page, options = {}) => call(page, 'coopHousehold', { hour, ...options });
+  await Promise.all(pair.pages.map(page => see(page)));
+  await pair.run(90);
+  const problems = [];
+  const same = (a, b) => a.shown.length === b.shown.length && a.shown.every((r, i) => {
+    const s = b.shown[i];
+    return r.id === s.id && r.action === s.action && r.prop === s.prop;
+  });
+  let caught = false;
+  for (const [enter, seek, who, task] of [
+    ['dyehouse', 314, 'mara', 'point'], ['orchard', 267, 'lark', 'sit'],
+    ['pottery', 188, 'nessa', 'press'], ['apiary', 192, 'fenn', 'sew'],
+    // First jump the clock while both pages are still in Honeycomb. Then
+    // follow across actual thresholds to check a late join during each chore.
+    ['apiary', 287, 'fenn', 'water'], ['dyehouse', 795, 'pip', 'trim'], ['apiary', 289.1, 'fenn', 'water'],
+    ['square', 39, 'fenn', 'fill'], ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
+  ]) {
+    const alreadyInside = enter === (await see(guest)).place;
+    if (task === 'sleep') hour = 2;
+    await see(host, { enter });
+    await pair.resync();
+    await pair.run(24);
+    await see(host, { seek });
+    await pair.run(12);
+    await see(guest, { enter });
+    await pair.resync();
+    let first = false, samples = 0, drift = 0, distance = 0;
+    // In place, the artificial seek skips beats. Allow placeLife's 4 s
+    // lost-beat window before requiring five matches. A join gets a snapshot.
+    for (let i = 0; i < (alreadyInside ? 36 : 22); i++) {
+      await pair.run(9);
+      const [a, b] = await Promise.all([see(host), see(guest)]);
+      const ready = a.lead && a.lead === b.lead && a.known && b.known && a.place === b.place
+        && a.shown.some(r => r.id === 'resident ' + who && r.action === task) && same(a, b);
+      if (!first && (!ready || Math.abs(a.time - b.time) > 0.35)) continue;
+      first = true;
+      if (!ready) {
+        problems.push(enter + ' diverged: ' + JSON.stringify([a, b]));
+        break;
+      }
+      samples++;
+      drift = Math.max(drift, Math.abs(a.time - b.time));
+      for (const [j, p] of a.shown.entries()) {
+        const q = b.shown[j];
+        distance = Math.max(distance, Math.hypot(p.x - q.x, p.z - q.z));
+      }
+      if (canary && !caught) caught = !same(a, await see(guest, { hide: true }));
+      if (samples === 5) {
+        lines.push(enter + ': ' + a.shown.map(r => r.id + ' ' + r.action + ' ' + r.prop).join(', '));
+        break;
+      }
+    }
+    lines.push(enter + ' ' + samples + ' paired samples, worst skew ' + drift.toFixed(3) + 's, separation ' + distance.toFixed(3) + 'm');
+    if (samples < 5 || drift > 0.35 || distance > 0.46) {
+      problems.push(enter + ': ' + JSON.stringify(await Promise.all([see(host), see(guest)])));
+    }
+  }
+  // The farmhouse keeps real hours, independently of the four families' short rounds.
+  // Follow the same door with the guest, then watch Hob leave before Linnet.
+  for (const page of pair.pages) {
+    await see(page, { enter: 'gardener' });
+    await pair.resync();
+    await pair.run(24);
+  }
+  for (const [at, expected] of [[2, ['marketGardener', 'stockman']], [5.25, ['marketGardener']], [6, []]]) {
+    hour = at;
+    await Promise.all(pair.pages.map(page => see(page)));
+    await pair.run(12);
+    const [a, b] = await Promise.all(pair.pages.map(page => see(page)));
+    const rightBeds = a.shown.length === expected.length && expected.every(id =>
+      a.shown.some(r => r.id === 'resident ' + id && r.action === 'sleep'));
+    if (a.place !== 'gardener' || b.place !== a.place || !rightBeds || !same(a, b) ||
+        a.shown.some((p, i) => Math.hypot(p.x - b.shown[i].x, p.z - b.shown[i].z) > 0.03)) {
+      problems.push('farmhouse ' + hour + 'h: ' + JSON.stringify([a, b]));
+    }
+    lines.push('gardener ' + hour + 'h paired beds: ' + a.shown.map(r => r.id).join(', '));
+  }
+  // Hold the same wall-clock appointment, never the guest's route or pose.
+  // These tests deliberately inspect actual farm rigs, including the box inside the inn.
+  for (const [enter, at, id, task] of [
+    ['square', 5 + 13 / 3600, 'stockman', 'walk'],
+    ['square', 5.75 + 12 / 3600, 'marketGardener', 'walk'],
+    ['tavern', 11.5 + 106 / 3600, 'marketGardener', 'carry'],
+    ['tavern', 20.25, 'stockman', 'story'],
+  ]) {
+    hour = at;
+    for (const page of pair.pages) {
+      await see(page, { enter });
+      await pair.resync();
+    }
+    await pair.run(40);
+    const [a, b] = await Promise.all(pair.pages.map(page => see(page)));
+    const who = 'worker ' + id;
+    const p = a.shown.find(r => r.id === who), q = b.shown.find(r => r.id === who);
+    if (!p || !q || p.action !== task || q.action !== task || p.prop !== q.prop ||
+        Math.hypot(p.x - q.x, p.z - q.z) > 0.05) problems.push(enter + ' farm mismatch ' + JSON.stringify([a,b]));
+    lines.push(enter + ' paired ' + who + ' ' + p?.action + ' / ' + q?.action);
+  }
+  if (canary && !caught) problems.push('missed a hidden resident');
+  if (caught) lines.push('caught a resident missing on the guest');
+  return problems;
+}

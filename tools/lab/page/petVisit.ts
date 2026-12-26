@@ -1,0 +1,158 @@
+// lab villagelife --only pets: actual E, menu, kneel and release. No test initializer in the game.
+import { Vec3 } from './sceneApi.ts';
+import { G } from '../../../src/state';
+import { animalsNow, holdAnimalsHome } from '../../../src/game/villageAnimals';
+import { choose, petBusy } from '../../../src/game/petVisits';
+import { familiar, wary } from '../../../src/game/petTrust';
+import { cameraStaged } from '../../../src/core/renderer';
+import { writeSeen } from '../../../src/loot/slotData';
+import { saveKey, saveSlot } from '../../../src/loot/saveSlots';
+import { footing } from '../../../src/world/footing';
+import type { Lab, Pictured } from './lab';
+
+/** What happens on the first visit and when the pet knows the hero. */
+export async function petVisit(lab: Lab, canary: boolean, problems: string[], lines: string[]): Promise<Pictured[]> {
+  const key = 'last-stand.pet-friends';
+  const before = localStorage.getItem(saveKey(key));
+  const p = G.player;
+  const pictures: Pictured[] = [];
+  const pets = animalsNow().filter(a => a.animal.kind === 'dog' || a.animal.kind === 'cat');
+  if (pets.length !== 3) throw Error('Expected a dog and two cats');
+  const picture = async (name: string): Promise<void> => {
+    lab.drawing = true;
+    await lab.step(3);
+    pictures.push(await lab.screen(name, []));
+    lab.drawing = false;
+  };
+  try {
+    writeSeen(key, saveSlot(), '[]');
+    for (const a of pets.slice(0, 2)) {
+      const kind = a.animal.kind;
+      lab.drawing = false;
+      holdAnimalsHome(true);
+      holdAnimalsHome(false);
+      Object.assign(a, { until: G.time + 12, met: false, does: 'look' });
+      const x = a.x, z = a.z + 1.55;
+      p.place(new Vec3(x, footing(x, z), z), Math.PI);
+      await lab.step(170);
+      if (a.bout !== 'day' || familiar(p, a.animal)) problems.push(kind + ' greets a stranger');
+      await picture(kind + ' invitation');
+      await lab.press('KeyE');
+      await picture(kind + ' menu');
+      if (!petBusy()) {
+        problems.push(kind + ' did not offer a visit');
+        continue;
+      }
+      await lab.press('Digit1');
+      for (let i = 0; i < 330 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+      if (kind === 'dog') {
+        const head = a.beast.root.getObjectByName('head')!;
+        const palm = () => head.worldToLocal(p.model.joints!.handR.localToWorld(new Vec3(0, -0.09, 0)));
+        await lab.step(60);
+        const crown = palm(), lifted = head.rotation.x;
+        await lab.step(36);
+        const back = canary ? crown : palm();
+        lines.push('Dog palm relative to head, crown to nape ' + [crown, back]
+          .map(point => point.toArray().map(n => n.toFixed(3)).join(', ')).join(' to '));
+        if (!(lifted < head.rotation.x - 0.05 && crown.z - back.z > 0.045)) problems.push('Dog or hand stayed still');
+        if ([crown, back].some(point => Math.abs(point.x) > 0.045 || point.y < 0.048 || point.y > 0.12)) {
+          problems.push('Palm missed the dog');
+        }
+        await lab.step(6);
+      } else await lab.step(102);
+      const pose = p.scenePose;
+      lines.push(kind + ' at ' + a.x.toFixed(2) + ', ' + a.z.toFixed(2) + ' facing ' + a.facing.toFixed(2)
+        + ' pose ' + pose?.from + ' bond ' + familiar(p, a.animal));
+      if (!cameraStaged() || !pose || !familiar(p, a.animal)) problems.push(kind + ' did not settle into petting');
+      await picture(kind + ' stroke');
+      const palm = p.model.joints?.handR.localToWorld(new Vec3(0, -0.09, 0));
+      if (palm) lines.push(kind + ' palm ' + [palm.x - a.x, palm.y - footing(a.x, a.z), palm.z - a.z]
+        .map(v => v.toFixed(3)).join(', '));
+      await lab.step(24);
+      await picture(kind + ' back');
+      if (petBusy()) await lab.press('Escape');
+      await lab.step(3);
+      if (a.pose.stroke || petBusy() || cameraStaged() || p.inScene || p.seized || p.scenePose) problems.push('Visit did not release ' + kind + [petBusy(), cameraStaged(), p.inScene, p.seized, !!p.scenePose]);
+      if (kind === 'dog') {
+        await lab.step(105);
+        await lab.press('KeyE');
+        await lab.step(3);
+        if (!petBusy()) problems.push('The dog left before the second visit');
+        await lab.press('Digit2');
+        await lab.step(75);
+        await picture('fetch');
+        if (!G.scene.getObjectByName('Fetch ball')) problems.push('No fetch ball');
+        let brought = false;
+        for (let frame = 0; frame < 480 && petBusy(); frame++) {
+          await lab.step(1);
+          const toy = G.scene.getObjectByName('Fetch ball');
+          if (toy && frame > 60 && toy.position.y > footing(a.x, a.z) + 0.38 && toy.position.distanceTo(p.pos) < 2) {
+            brought = true;
+          }
+        }
+        if (!brought) problems.push('The dog never brought the ball back');
+        if (petBusy() || G.scene.getObjectByName('Fetch ball')) problems.push('Fetch did not finish');
+        choose('leave');
+      }
+      holdAnimalsHome(true);
+      holdAnimalsHome(false);
+      Object.assign(a, { met: false, until: G.time + 10, asks: 0 });
+      p.place(new Vec3(x, footing(x, z), z), Math.PI);
+      if (kind === 'dog') {
+        let greeted = false;
+        let gap = Infinity;
+        for (let frame = 0; frame < 205; frame++) {
+          await lab.step(1);
+          if (String(a.bout) === 'come') greeted = true;
+          gap = Math.min(gap, Math.hypot(p.pos.x - a.x, p.pos.z - a.z));
+        }
+        if (!greeted) problems.push('No greeting for a friend');
+        lines.push('Closest greeting ' + gap.toFixed(2) + ' m from the hero');
+        if (gap < 0.91 || gap > 1.28) problems.push('Dog greeting stopped at ' + gap);
+      } else {
+        await lab.step(20);
+        let follows = false;
+        for (let i = 1; i <= 42; i++) {
+          p.place(new Vec3(x, footing(x, z), z + i * 0.046), 0);
+          await lab.step(1);
+          if (String(a.bout) === 'follow') follows = true;
+        }
+        lines.push('Familiar cat followed outside ' + follows + ' (' + a.bout + ', ' + p.pos.z.toFixed(2) + ')');
+        if (!follows) problems.push('Cat did not follow');
+        // A single jump back along the follow path counts as charging the cat. Return at a slow walk.
+        for (let i = 167; i >= 0; i--) {
+          p.place(new Vec3(x, footing(x, z), z + i * 0.0115), Math.PI);
+          await lab.step(1);
+        }
+      }
+      holdAnimalsHome(true);
+      holdAnimalsHome(false);
+      Object.assign(a, { met: false, until: G.time + 10, asks: 0 });
+      p.place(new Vec3(x, footing(x, z), z), Math.PI);
+      await lab.step(30);
+      if (wary(p, a.animal)) problems.push(kind + ' was already afraid before the run');
+      const start = G.time;
+      if (!canary) {
+        for (let i = 1; i <= 15; i++) {
+          p.place(new Vec3(x, footing(x, z), z - i * 0.078), Math.PI);
+          await lab.step(1);
+        }
+      }
+      if (!wary(p, a.animal)) problems.push('Fear missing ' + kind);
+      const now = G.time;
+      G.time = start + 119;
+      if (!canary && !wary(p, a.animal)) problems.push('Fear wore off early');
+      G.time = start + 121;
+      if (wary(p, a.animal)) problems.push('Fear lasted too long');
+      G.time = now;
+      if (!familiar(p, a.animal)) problems.push('Lost friendship ' + kind);
+      lines.push(kind + ' fear at 119 s and recovery by 121 s checked');
+    }
+    if (familiar(p, pets[2].animal)) problems.push('The other cat inherited a friendship');
+    return pictures;
+  } finally {
+    choose('leave');
+    lab.drawing = true;
+    writeSeen(key, saveSlot(), before);
+  }
+}

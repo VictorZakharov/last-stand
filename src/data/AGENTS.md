@@ -21,6 +21,10 @@ in its alphabetical place (the root's Workflow).
 
 - `decor.ts`: keep `SHOP_PACKING` clear of the shop chess chair approach as well as the entrance. At the old position the hero stopped 12 cm from the target, outside the 10 cm limit, and Odo went back to work. Check the walk from the board with `lab chessdemo --reactions --venue merchant`, and to it with `lab ui --states chessOdo`: once the crates and the chair were stood round as drawn (#1637) their circles closed the way between them, and nobody could sit down to Odo's board. They can't go much further from the chair: at a z under 1.2 they stand where he buys from the display table.
 - `emotes.ts`: the heroes' emotes (#993), each a word, its place on the wheel and how long it plays by itself (none: till he moves); `EMOTE.key` is X, the key beside autopickup's Z, unbound before.
+- `farmConversation.ts` times the ten scripts in `farmStories.ts` to five minutes each. The two guests sample the same turn, including when the player walks back in. `?hour=20&story=1` through `10` starts seated on that story and runs through the walk home. For table clearance use `npm run pose -- --farm stockman --from story --seconds 34 --views left --at 1.6,3.3,6.2,7.9,11.7,25.3` and `marketGardener`. The hands are skinned. Refresh `bindInverseNow()` before reading them between drawn frames.
+- `farmLife.ts`: the garden gate and the drinking places are the narrow parts of the workers’ rounds. Keep a whole circuit between each pair of appointments. `lab villagelife --only farm` walks the routes against the live collision map, checks the bucket at the bank and after pouring, and visits the three hosts at night. `npm run pose -- --farm stockman --seconds 7 --views front,left,right` shows the lift and pour alone (also `marketGardener`).
+- `farmSupper.ts` gives both sides of the table one clock. A held `?hour=20` starts the full supper on first entry and continues outside. Other evenings follow the host’s clock. Use `npm run lab -- villagelife --only supper --film --screen 960x540@1` to watch the pegs, bench and exchange. The cups belong to the guests. The fingers close around the staves below the rim and the near lip faces the drinker through the lift. `npm run pose -- --farm marketGardener --from supper --near mug --seconds 7.8 --at 2.9,6.52,6.97` reads grip and rim error (also `stockman`).
+- `households.ts` assigns pairs to rooms. `houses/<room>.ts` puts each room in a building. Keep the farm workers out of the other residents’ errand rotation. Run `node --test tools/lab/test/villageWalkways.test.mjs` to check the five pairs, entrances, exits and riverbanks.
 - `joinery.ts`: the houses' plain furniture (stools, benches, tables, the square's settles), each a table of its parts (`world/propRows.ts`). A new one is held by `tools/lab/test/propFaults.test.mjs`.
 - `moods.ts`: how the village's folk look as they say something, each a mood by name; a line of theirs carries its own
   (`"{worried}The wind tore ten pages… {warm}Bring them back."`), and nothing else is to be done for a new one. From the
@@ -41,7 +45,8 @@ in its alphabetical place (the root's Workflow).
   fixed heights (his head made larger in the model alone, its top was off the screen as the lens came close).
 - `villageGrown.ts`: the village grown to room its houses (from the owner: "will need to make a village larger to
   fit the expanded homestead, and be able to walk around all those houses normally + some extra (not too thin
-  walkways)"): what lay past 8 m from the fountain is pushed out by a quarter of the rest (`GROWN`), the square,
+  walkways)"): what lay past 8 m from the fountain is pushed out by 0.42 of the rest (`GROWN`; a quarter
+  at first, then "Need to expand village a bit", from Kenneth), the square,
   the terrace, the hall, the yard and its road where they were. It's a module of its own so the places' files
   (`places/contributors.ts`) grow theirs without a cycle through `village.ts`. Each place is laid where it was
   and grown (`grown`, `grownCottage`): the palisade, the gaps, the ways' roads, the cottages, the campfire, the

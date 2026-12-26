@@ -99,7 +99,7 @@ export function boxRound(point: Vec3, across: number): CanvasBox {
 }
 
 /** `canvas` (rows from the bottom, encoded channels) as a picture. */
-export function tileOf(view: string, canvas: Canvas): Tile {
+export function tileOf(view: string, canvas: Canvas, jpegQuality?: number): Tile {
   const { width, height, pixels } = canvas;
   const image = new ImageData(width, height);
   for (let y = 0; y < height; y++) {
@@ -116,7 +116,7 @@ export function tileOf(view: string, canvas: Canvas): Tile {
   picture.width = width;
   picture.height = height;
   picture.getContext('2d')!.putImageData(image, 0, 0);
-  return { view, png: picture.toDataURL('image/png'), width, height };
+  return { view, png: jpegQuality ? picture.toDataURL('image/jpeg', jpegQuality) : picture.toDataURL('image/png'), width, height };
 }
 
 /** The gems under `tip` that glow (a physical material with a glow of its own, not a glow alone as the crystal's

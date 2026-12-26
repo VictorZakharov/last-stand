@@ -172,6 +172,12 @@ export class Wall {
    *  field's room, data/houses/chairs.ts); its place's face otherwise */
   constructor(private readonly biome: PlaceId, private readonly outTo = 0) {}
 
+  /** The ground under a part, where the floor isn't flat (the village's, world/villageLand.ts): a body's heights are read
+   *  from it. Read from 0, the library on its hill stood over a head's height with no outline, and was walked through.
+   *  None, the floor is flat: never a function of its own, which can't cross from a room's worker to the page (every
+   *  house's door shut as its room failed to cross: roomPack/pack.ts, wall.test.ts). */
+  groundAt: ((x: number, z: number) => number) | null = null;
+
   /** Every part whose pass test was named `key` given `test` (a room built in a worker: its builder names the test,
    *  the page has it). */
   letPass(key: string, test: () => boolean): void {
@@ -271,7 +277,8 @@ export class Wall {
       this.sort(part, this.bins);
       sorted++;
       if (!part.hullGeometry || part.use === 'beyond') continue;
-      part.outline = outlineOf(part.hullGeometry, part.matrix, HEIGHTS);
+      const floor = this.groundAt?.(part.sphere.center.x, part.sphere.center.z) ?? 0;
+      part.outline = outlineOf(part.hullGeometry, part.matrix, floor ? HEIGHTS.map((y) => y + floor) : HEIGHTS);
       if (!part.outline) continue;
       this.sort(part, this.outlined);
       nearest = Math.min(nearest, Math.hypot(part.sphere.center.x, part.sphere.center.z) - part.sphere.radius);

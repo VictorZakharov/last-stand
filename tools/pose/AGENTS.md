@@ -54,6 +54,7 @@ was waiting for commands. What went wrong, so it isn't done again:
   put back was tuned by its numbers for an hour, from 5 cm in his apron to 13 cm in his chest, and the first strip showed
   why in 36 seconds (its corner was at his right, the broom in his left hand). From a save to the strip takes some 11 s
   with `--watch`.
+- `tableTalk.ts` checks both guests on the long benches. Use `--farm marketGardener --from story --near mug --seconds 34 --views right,above --at 0,9.3,9.63,10.26` and `stockman`. Keep the palm's resting bend and the skinned wrist seam in the check. A rigid sleeve over a ball at the wrist cleared the tabletop but left a step when the palm turned. The wrist has to follow the visible palm after the mug grip has been solved.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio

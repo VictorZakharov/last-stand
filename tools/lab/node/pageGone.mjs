@@ -10,7 +10,8 @@ const HEARD_WITHIN_MS = 1500;
 export function whyGone({ crashed, asked }) {
   if (crashed) return 'its renderer process died';
   if (asked.length > 0) return `the page asked for it (${asked.join(', ')})`;
-  return 'nothing in the page asked for it, nor did its renderer say it died: the browser took it away';
+  return 'nothing in the page asked for it, nor did its renderer say it died: the browser took it away, '
+    + 'or the answer was too big to send (some 500 MB of pictures: ask for fewer at once)';
 }
 
 /** A page's going away watched from now on, by its DevTools session. */

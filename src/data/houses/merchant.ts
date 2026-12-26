@@ -9,8 +9,7 @@ declare module '../houses' {
 }
 
 export const HOUSE: House = {
-  // (the cottage on the Thornwood's road by the campfire, where a party passes on its way to the portal and back: from
-  // play, "add merchant in another house... sell gear in exchange for other gear")
+  // (beside the tavern on the Crypt's road, where a party passes on its way to the portal and back)
   id: 'merchant', cottage: 3, name: "Odo's Wares", half: [4.6, 3.8], high: 3.2,
   // (a shop's door, open to all: its straps scrolled, its latch lifted by the grip)
   door: 'strapped',

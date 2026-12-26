@@ -1,0 +1,203 @@
+// A resident is one model reparented at the door, never two independently ticking figures.
+import { choreSound, remark, silenceNeighbours, updateRemark } from '../audio/neighbourSpeech';
+import type { RoomId } from '../data/houses';
+import { HOMES, STREETS } from '../data/neighbours';
+import type { Remark, Resident } from '../data/neighbourTalk';
+import type { Node } from '../engine/api/index.ts';
+import { G } from '../state';
+import { day, householdClock, householdStudy, type Task } from './neighbourDay';
+import { moveDoors } from './neighbourDoors';
+import { makeNeighbour, type Neighbour } from './neighbourModel';
+import { flowerpot, type Flowerpot } from './neighbourPlants';
+import { moveNeighbour } from './neighbourMotion';
+
+// First contact, then seconds between strokes. Footsteps follow the actual gait instead.
+const beats: Partial<Record<Task, [number, number?]>> = {
+  trim: [2.7, 1.6], water: [2.88, 0.39],
+  drink: [1.37], fill: [1.96, 0.46], press: [0.449, 1.795], scrub: [0.21, 0.425],
+  sew: [1.85, 3.696], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
+};
+const remarks: Partial<Record<Task, Remark>> = {
+  check: 'water', order: 'order', press: 'work', sit: 'rest',
+};
+interface Active {
+  body: Neighbour; distance: number; task: Task; at: number; partner?: Resident; changed: boolean;
+  bump: boolean; hello: boolean; turn: number; question?: number;
+}
+
+/** Attached to one arena. A party member hears their own nearby greetings without changing anyone's path. */
+export function neighbourhood() {
+  const clock = householdClock();
+  const planters = new WeakMap<Node, Flowerpot>();
+  let plants: Flowerpot | undefined;
+  const bodies = new Map<Resident, Neighbour>();
+  const previous = new Map<Resident, { task: Task; at: number; distance: number; swing: number }>();
+  const active: Active[] = [];
+  let loading = false, scene: Node | undefined;
+  let welcome = false, next = 0, bumpAfter = 0;
+  let answer: { body: Neighbour; asks: Resident; index: number; when: number } | undefined;
+  let bumped: { body: Neighbour; until: number } | undefined;
+  function request(id: Resident) {
+    if (loading) return;
+    loading = true;
+    void makeNeighbour(id).then(body => {
+      body.j.root.visible = false;
+      bodies.set(id, body);
+    }).finally(() => { loading = false; });
+  }
+
+  function speak() {
+    updateRemark();
+    if (!active.length) return;
+    active.sort((a, b) => a.distance - b.distance);
+    const nearest = active[0];
+    if (welcome) {
+      const host = active.find(a => a.body.id === 'orrin' || a.body.id === 'nessa') ?? nearest;
+      if (remark(host.body, 'door') === undefined) return;
+      welcome = false;
+      next = G.time + 4;
+      return;
+    }
+    if (nearest.bump && G.time >= bumpAfter) {
+      bumped = { body: nearest.body, until: G.time + 2.7 };
+      bumpAfter = G.time + 5;
+    }
+    if (bumped) {
+      if (bumped.body.j.root.visible && G.time < bumped.until && bumped.body.last.distanceTo(G.player.pos) < 5) {
+        if (remark(bumped.body, 'bump') === undefined) return;
+        answer = undefined;
+        next = G.time + 4;
+      }
+      bumped = undefined;
+    }
+    if (answer && G.time >= answer.when) {
+      const waiting = answer;
+      if (active.some(a => a.body === waiting.body && a.partner === waiting.asks && a.task === 'nod')
+        && answer.body.last.distanceTo(G.player.pos) < 7 && G.time < answer.when + 1) {
+        if (remark(answer.body, 'answer', answer.index) === undefined) return;
+      }
+      answer = undefined;
+    }
+    const order = active.find(a => a.task === 'order' && a.changed && a.distance < 7);
+    if (order && order.at < 0.4 && remark(order.body, 'order', order.turn % 6) !== undefined) {
+      next = G.time + 5;
+      return;
+    }
+    if (G.time < next) return;
+    for (const a of active) {
+      if (a.distance > 6) break;
+      // A question needs a specific listener who has time to hear it and respond.
+      // The returnee greets the worker, then acknowledges a request about the bench.
+      const friend = active.find(b => b.body.id === a.partner && b.partner === a.body.id && b.task === 'wave');
+      if (friend && a.question !== undefined && a.at >= 1.1 && a.at < 1.45) {
+        const index = remark(a.body, 'ask', a.question);
+        if (index !== undefined) {
+          answer = { body: friend.body, asks: a.body.id, index, when: G.time + 3.08 };
+          next = G.time + 12;
+          break;
+        }
+      }
+      const topic = a.changed && a.at < 0.3 ? remarks[a.task] : undefined;
+      if (topic || a.hello && a.task === 'walk') {
+        // Water runs are four rounds apart. Step by visit so all six takes can play.
+        const visit = Math.floor(a.turn / 4);
+        const index = topic === 'water' ? (a.body.id === 'pip' ? [0, 2, 3, 4, 5][visit % 5]
+          : a.body.id === 'lark' ? [1, 2, 4][visit % 3] : visit % 6)
+          : topic ? a.turn % (topic === 'rest' ? 4 : 6) : undefined;
+        if (remark(a.body, topic ?? 'hello', index) !== undefined) next = G.time + (topic === 'order' ? 5 : 8);
+        break;
+      }
+    }
+  }
+
+  const open = new Map<RoomId, number>();
+  return (group: Node | undefined, room: RoomId | null, dt: number, hour: number) => {
+    if (scene !== group) {
+      silenceNeighbours();
+      previous.clear();
+      for (const b of bodies.values()) b.j.root.removeFromParent();
+      answer = undefined;
+      bumped = undefined;
+      bumpAfter = 0;
+      scene = group;
+      next = 0;
+      const home = STREETS.find(id => id === room);
+      welcome = !!home;
+      plants = group && planters.get(group);
+      if (group && home && !plants) {
+        plants = flowerpot(home);
+        group.add(plants.root);
+        planters.set(group, plants);
+      }
+    }
+    if (!group || !G.player) return;
+    const time = clock();
+    hour = householdStudy.hour ?? hour;
+    open.clear();
+    active.length = 0;
+    let tending = false;
+    for (const b of bodies.values()) b.j.root.visible = false;
+    for (const home of STREETS) for (let member = 0; member < 2; member++) {
+      const e = day(home, member, time, room, hour);
+      if (!e) continue;
+      if (e.door) open.set(e.door.house, e.door.open);
+      const distance = Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z);
+      const body = bodies.get(e.id);
+      if (!body) { request(e.id); continue; }
+      const root = body.j.root;
+      if (e.partner) {
+        const peer = day(home, member ? 0 : 1, time, room, hour);
+        if (!peer || peer.task === 'sleep' || !bodies.has(e.partner) || Math.hypot(peer.x - e.x, peer.z - e.z) > 2.4) {
+          e.task = 'rest';
+          e.partner = undefined;
+          e.focus = undefined;
+        }
+      }
+      if (root.parent !== group) group.add(root);
+      root.visible = true;
+      const old = previous.get(e.id);
+      const tool = e.task === 'water' || e.task === 'trim' ? plants?.update(time, e, root.scale.x < 0.8) : undefined;
+      if (tool) tending = true;
+      moveNeighbour(body, e, dt, time, !old, tool);
+      if (import.meta.env.DEV) {
+        root.userData.chore = e.task;
+        root.userData.resident = body;
+        root.userData.carried = tool ? tool.name : body.pail.visible ? (body.water.visible ? 'pail' : 'empty pail') : body.cup.visible ? 'cup'
+          : body.bundle.visible ? 'parcel' : body.note.visible ? 'note'
+          : body.spoon.visible ? 'spoon' : body.rag.visible ? 'cloth' : '';
+      }
+      const changed = old?.task !== e.task;
+      if (e.task === 'sleep') {
+        previous.delete(e.id);
+        continue;
+      }
+      const swing = body.gait.armSwing();
+      if (distance < 6 && old && !changed) {
+        const beat = beats[e.task];
+        if (beat && (e.task !== 'trim' || (e.at >= 2.6 && e.at < 4.55))
+          && (e.task !== 'water' || (e.at >= 2.81 && e.at < 5.42))
+          && (e.task !== 'fill' || (e.at >= 1.94 && e.at < 6.05))) {
+          const [start, period = e.duration] = beat;
+          if (Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance, e.at);
+        } else if (e.speed > 0.25 && (swing < 0) !== (old.swing < 0)) choreSound(e.task, distance);
+      }
+      active.push({
+        body, distance, task: e.task, changed, partner: e.partner, at: e.at, question: e.question,
+        turn: Math.floor(time / 340) + e.id.charCodeAt(0),
+        bump: distance < 0.71 && !!old && old.distance >= 0.71 && !e.door && e.task !== 'drink',
+        hello: distance < 2.3 && !!old && old.distance >= 2.3
+      });
+      previous.set(e.id, { task: e.task, at: e.at, distance, swing });
+    }
+    if (!tending) plants?.update(time);
+    moveDoors(group, room, open);
+    // Get housemates ready before the next threshold crossing. One sliced build at a time.
+    if (!loading && !room) {
+      const pending = STREETS.flatMap(h => HOMES[h]).find(id => !bodies.has(id));
+      if (pending) request(pending);
+    }
+    for (const [id, b] of bodies) if (!b.j.root.visible) previous.delete(id);
+    if (!active.length && previous.size === 0 && hour < 6) welcome = false;
+    speak();
+  };
+}

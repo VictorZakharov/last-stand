@@ -3,7 +3,7 @@
 Use one local [Chatterbox English model](https://huggingface.co/ResembleAI/chatterbox)
 for all three villagers. The game still plays recorded MP3s. Players need no server.
 The folder and command keep their old names so existing instructions still point here.
-The Voicebox app and its Qwen profiles are no longer needed. Leave any old takes alone.
+Those three voices no longer need Voicebox or Qwen profiles. Leave any old takes alone.
 
 ## First run for Ken or his agent
 
@@ -124,3 +124,23 @@ Run `node --test tools/voicebox/test/chatterbox.test.mjs` to verify the three se
 and the server requests offline. Keep model files, generated takes and server data out of Git.
 For an approved in-game line, follow the character's encoding and pose timing notes and check
 the performance in game.
+
+## Cottage residents
+
+This separate workflow still uses Voicebox 0.7.3 on `127.0.0.1:17493` for the eight cottage voices.
+The two residents of each work cottage use original synthetic voices. Install Qwen TTS 1.7B
+VoiceDesign as well as Base for the first step. Keep both models, the local profiles,
+the reference audio and the full-resolution takes on the production machine.
+
+1. Run `node tools/voicebox/households.mjs check` to check the 52 distinct lines per resident.
+2. Run `node tools/voicebox/households.mjs design` once. Listen to each reference WAV in
+   `out/` and check it against the transcript before registering it.
+3. Run `node tools/voicebox/households.mjs record mara 1` for one test line, then
+   `node tools/voicebox/households.mjs record` for the cast. The recording step registers
+   the reference automatically. A second run skips existing takes with the same profile and words.
+   Each request has its own 110 second deadline. Budget several hours for the full cast.
+4. With the same local server, run `node tools/voicebox/households.mjs pack` to convert current
+   takes to mono MP3s in `src/audio/neighbours/`. Listen before shipping. Each command can take
+   a resident's lowercase name after the action to work on that voice alone.
+5. Run `node tools/voicebox/households.mjs verify` to decode each clip and check for missing,
+   duplicate or oversized files. This needs only FFmpeg and the checkout.

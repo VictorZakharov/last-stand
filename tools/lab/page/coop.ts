@@ -65,6 +65,7 @@ export {
   coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
 } from './coopLobby';
 export { coopChess } from './coopChess';
+export { coopHousehold } from './households';
 export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,
   coopLeaveHouse,
@@ -73,6 +74,7 @@ export {
 export { coopOutlineBattle, coopOutlineBlind, coopOutlineCost, coopOutlineFoe, coopOutlineSeen, coopOutlineSetting, coopOutlineStand, coopOutlineWhere } from './coopOutline';
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
 export { coopEmoteDropCopies, coopEmotePlay, coopEmoteStop, coopEmotesSeen } from './coopEmotes';
+export { coopLadderSeen, coopLadderUnheard, coopStandByLadder, coopTakeLadder, coopUseLadder } from './coopLadder';
 export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp } from './coopSeats';
 import { wallTouchInput } from './coopWallTouch';
 import { loadInput, watchLoadFrame } from './coopLoad';

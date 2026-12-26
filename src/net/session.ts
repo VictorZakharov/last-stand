@@ -33,6 +33,7 @@ import { reportMachine } from './machinePower';
 import { ownOffset, setHostOffset } from '../game/clock';
 import { clearPendingRoom, joinInRoom } from '../game/rooms';
 import { aloneIn, atTable, followedInto, inOwnHouse, sharesHome, showCarriedGear, visiting } from '../game/home';
+import { climbSaid, partnerClimbs } from '../game/watchtowers';
 import { homePeerLeft } from './homeVisits';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
 import { Playout, Smoother, Timeline, Track, type Pose } from './timeline';
@@ -73,6 +74,7 @@ import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
 import { placeLife, type LifeMessage } from './placeLife';
 import { setTavernLink } from './tavernLink';
+import { setVillageLink } from './villageLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
 import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, resumePossessions, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
   versusWelcome } from './versus';
@@ -1490,6 +1492,8 @@ interface StateMsg {
   /** how high he's held up or thrown over the ground (m, `Player.lift`: the Stag of Ash's toss, the Bell-Warden's
    *  ghosts), so his partners' copies of him are up there too; none: on the ground */
   hl?: number;
+  /** the watchtower's ladder he's on, how far up its way and how fast he goes (`climbSaid`, game/watchtowers.ts); none: on none */
+  ld?: [number, number, number];
   /** 1 while the player watches a run it joined under way (net/watchJoin.ts): out of it on every game */
   wt?: 1;
   /** on the mob side of a Versus room (net/versus.ts) */
@@ -1599,7 +1603,7 @@ export function playSession(dt: number): void {
     const at = peer.shownAt = peer.clock.advance(stepNow());
     if (peer.id === simulator() && !fight.server) playWorld(at, dt);
     if (peer.track.at(at, _pose)) {
-      playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!);
+      playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!, dt);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
       if (!peer.placed) {
         peer.placed = true;
@@ -1612,7 +1616,7 @@ export function playSession(dt: number): void {
   if (fight.server && fightServer.clock.started) playWorld(fightServer.clock.advance(stepNow()), dt);
 }
 
-function playState(p: Player, pose: Pose, m: StateMsg): void {
+function playState(p: Player, pose: Pose, m: StateMsg, dt: number): void {
   const r = p.remote;
   r.x = pose.x; r.z = pose.z; r.vx = pose.vx; r.vz = pose.vz; r.f = pose.f; r.ax = m.ax; r.az = m.az;
   r.sit.w = m.sw; r.sit.hip = m.sh; r.sit.foot = m.sf; r.sit.before = m.sb; r.sit.after = m.sa;
@@ -1626,6 +1630,7 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
   formOfPartner(p, m.cs ?? 0);
   if (p.colossus && m.ch !== undefined) p.colossus.health = Math.max(0, Math.min(p.colossus.capacity, m.ch));
   p.lift = m.hl ?? 0;
+  partnerClimbs(p, m.ld, dt);
   if (p.alive) p.life = m.l;
 }
 
@@ -1978,6 +1983,12 @@ placeLife.setLink({
   send: (m, to) => send('ctl', m, to),
 });
 onMessages(['life'], (m, from) => { if (session.peers.has(from)) placeLife.heard(m as LifeMessage, from); });
+// Outdoor animals use the lowest slot outside and their own 'vl' messages (net/villageLink.ts).
+setVillageLink({
+  send: (m, to) => { if (to.length) send('ctl', m, to); },
+  slot: villageSlot,
+  outdoors: () => [...session.peers.values()].flatMap(({ id, slot, player, inRun, room }) => (player && !inRun && !room && !occupied(id) ? [{ id, slot, player }] : [])),
+});
 setVersusNet({
   key: () => active?.key ?? '',
   self: selfId,
@@ -2061,6 +2072,7 @@ export function updateSession(dt: number, raising: number): void {
       ...(atTable(p) ? { table: 1 as const } : {}),
       ...readingSaid(),
       ...(p.lift > 0.01 ? { hl: r2(p.lift) } : {}),
+      ...climbSaid(),
       ...(watchingRun() ? { wt: 1 as const } : {}),
       ...versusSaid(),
       ...(fight.server && G.run?.duel ? { duelLife: p.life / s.maxLife } : {}),

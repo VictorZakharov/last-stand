@@ -41,7 +41,7 @@ const STRAIGHT = 1.15;
 /** frames he's left to settle, the most he's given to walk there, and how near counts as there (m) */
 const SETTLE = 20;
 const WALK_MOST = 300;
-const ARRIVED = 0.6;
+export const ARRIVED = 0.6;
 /** frames a held button is dragged over, and the most a frame's way-finding may take as it follows (ms) */
 const DRAG = 30;
 const STEER_MOST_MS = 4;
@@ -53,8 +53,8 @@ const VIEWS_ROUND = 3;
 interface Checked { lines: string[]; problems: string[]; caught: boolean | null }
 
 /** One click's outcome: how far from where it pointed he ended, the notes of the yard it brought, and the left
- *  button's skill cast meanwhile. */
-interface Clicked { left: number; said: number; cast: number; how: string }
+ *  button's skill cast meanwhile, and where the click sent him. */
+interface Clicked { left: number; said: number; cast: number; how: string; sent: Vec3 | null }
 
 /** The canary's hold on the click's walk, where the tree has it (an A/B runs this module on main's game, which
  *  hasn't). */
@@ -64,7 +64,7 @@ function holdWalks(on: boolean, drag = false): void {
 }
 
 /** The game's view made the top one as the player makes it, by V. */
-async function toTopView(lab: Lab): Promise<void> {
+export async function toTopView(lab: Lab): Promise<void> {
   for (let press = 0; press < VIEWS_ROUND && viewMode() !== 'top'; press++) {
     await lab.step(1, () => ({ keys: ['v'] }));
     await lab.step(1);
@@ -73,7 +73,7 @@ async function toTopView(lab: Lab): Promise<void> {
 }
 
 /** The hero stood at (x, z), still, settled. */
-async function standAt(lab: Lab, [x, z]: [number, number]): Promise<void> {
+export async function standAt(lab: Lab, [x, z]: [number, number]): Promise<void> {
   G.player.walkTo = null;
   G.player.place(new Vec3(x, groundHeight(x, z), z), 0);
   await lab.step(SETTLE);
@@ -102,7 +102,7 @@ function onTheView(at: PagePoint): boolean {
 }
 
 /** Whether (x, z) is clear of every object of the village out of doors, by `OFF_OBJECTS`. */
-function clearOfObjects(x: number, z: number): boolean {
+export function clearOfObjects(x: number, z: number): boolean {
   const outdoors = VILLAGE_OBJECTS.filter((object) => !object.room);
   return outdoors.every((object) => Math.hypot(object.at[0] - x, object.at[1] - z) >= OFF_OBJECTS);
 }
@@ -143,8 +143,8 @@ interface Dragged { fromEnd: number; fromStart: number; turns: number; mostMs: n
 
 /** The left button pressed on the ground at one spot, dragged to another over `DRAG` frames and held there while he
  *  walks, then let go: where he ended. */
-async function dragGround(lab: Lab): Promise<Dragged> {
-  const [from, to] = dragSpots();
+export async function dragGround(lab: Lab, spots = dragSpots()): Promise<Dragged> {
+  const [from, to] = spots;
   const aimAt = new Vec3();
   const routing = timeCalls(Player.prototype as unknown as Record<string, unknown>, 'routeStep');
   let walk = G.player.walkTo;
@@ -189,20 +189,23 @@ async function dragCase(lab: Lab, lines: string[], problems: string[]): Promise<
 const placeSaid = (at: Vec3): string => `${at.x.toFixed(1)},${at.z.toFixed(1)}`;
 
 /** The ground at `spot` clicked by the mouse's left button, and he let walk: where he ended against it. */
-async function clickGround(lab: Lab, spot: Vec3): Promise<Clicked> {
+export async function clickGround(lab: Lab, spot: Vec3): Promise<Clicked> {
   const said = G.player.unarmedSaid;
   const casts = castsOfLeftButton();
   const from = G.player.pos.clone();
   await lab.click(onPage(spot));
-  const sent = G.player.walkTo?.clone() ?? null;
+  let sent: Vec3 | null = null;
+  const flat = (): number => Math.hypot(G.player.pos.x - spot.x, G.player.pos.z - spot.z);
+  for (let frame = 0; frame < WALK_MOST && flat() > ARRIVED; frame++) {
+    sent ??= G.player.walkTo?.clone() ?? null;
+    await lab.step(1, () => ({ aim: spot }));
+  }
   const how = `from ${placeSaid(from)} to ${placeSaid(spot)} in the ${viewMode()} view, `
     + `sent ${sent ? `to ${placeSaid(sent)}` : 'nowhere'}`;
-  const flat = (): number => Math.hypot(G.player.pos.x - spot.x, G.player.pos.z - spot.z);
-  for (let frame = 0; frame < WALK_MOST && flat() > ARRIVED; frame++) await lab.step(1, () => ({ aim: spot }));
   await lab.step(SETTLE, () => ({ aim: spot }));
   casts.stop();
   const ended = `${how}, ended at ${placeSaid(G.player.pos)}`;
-  return { left: flat(), said: G.player.unarmedSaid - said, cast: casts.count(), how: ended };
+  return { left: flat(), said: G.player.unarmedSaid - said, cast: casts.count(), how: ended, sent };
 }
 
 /** A count of the left button's skill cast from now (`skillUsed`), and its stop. */

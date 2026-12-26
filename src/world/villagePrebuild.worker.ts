@@ -45,6 +45,7 @@ export interface BannerSpec {
 
 export interface VillagePrebuildAsk {
   banners: readonly BannerSpec[];
+  yards: readonly [number, number, number, number][];
 }
 
 export interface VillageGroundPayload {
@@ -175,7 +176,7 @@ self.onmessage = async ({ data }: MessageEvent<VillagePrebuildAsk>) => {
       const trees = villageTreeSpots(countedRng);
       const rngAfterTrees = (9001 + Math.imul(rngCalls, 0x6d2b79f5)) >>> 0;
 
-      const maskObj = buildVillageMeadowMask(trees);
+      const maskObj = buildVillageMeadowMask(trees, data.yards);
       const mask = maskObj.exportPrebuilt(0.25, [[0.5, 1], [0.5, 1.6]]);
       const swardBytes = bakeSwardPixels(mask.blurredRGBA, mask.size, mask.half);
       const curbs = curbLines();

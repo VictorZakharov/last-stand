@@ -1,0 +1,342 @@
+// Walk through the actual doors. Read the group the engine draws, not just the plan for a house.
+import { G } from '../../../src/state';
+import { heldHour, holdHour } from '../../../src/game/clock';
+import { mouthOf, takeUrl } from '../../../src/audio/neighbourSpeech';
+import { audioContext } from '../../../src/core/audio';
+import { REMARKS, SAYINGS } from '../../../src/data/neighbourTalk';
+import { showOverlays } from '../../../src/core/renderer';
+import { Vec3 } from './sceneApi.ts';
+import { HOMES, STREETS, type Home } from '../../../src/data/neighbours';
+import { FARM_HOME, WORKERS } from '../../../src/data/farmLife';
+import { HOUSES } from '../../../src/data/houses';
+import { farmGuestBody } from '../../../src/game/farmRounds';
+import { day, householdStudy } from '../../../src/world/neighbourDay';
+import type { Lab, Pictured, Report } from './lab';
+import { countedFrame } from './villageHallCull';
+import { goInto, placeAt } from './roomsEntered';
+import { toVillage } from './village';
+import { placeLife } from '../../../src/net/placeLife';
+import type { Neighbour } from '../../../src/world/neighbourModel';
+
+/** Jump the first visitor's clock only, before the second arrives with an unrelated local time. */
+export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number } = {}) {
+  householdStudy.hour = opts.hour ?? 12;
+  holdHour(householdStudy.hour);
+  if (opts.enter) {
+    await goInto(lab, opts.enter === FARM_HOME ? FARM_HOME : part(opts.enter) ?? undefined);
+    placeAt(opts.enter === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
+    await lab.step(2);
+  }
+  if (opts.seek !== undefined) {
+    if (!placeLife.leads) throw new Error('only the lead may set the round');
+    householdStudy.seek!(opts.seek);
+  }
+  const hidden = opts.hide && present()[0];
+  if (hidden) hidden.visible = false;
+  const shown = present().map(n => ({
+    id: n.name, action: n.userData.chore, prop: n.userData.carried, x: n.position.x, z: n.position.z,
+  })).sort((a, b) => a.id.localeCompare(b.id));
+  if (hidden) hidden.visible = true;
+  if (G.arena.room === FARM_HOME) shown.push(...farmBeds());
+  if (!G.arena.room || G.arena.room === 'tavern') for (const id of WORKERS) {
+    const body = farmGuestBody(id);
+    if (!body?.root.visible) continue;
+    const { x, z } = body.root.position;
+    shown.push({ id: 'worker ' + id, action: body.root.userData.chore, prop: body.cup.mug.visible ? 'cup'
+      : body.root.getObjectByName('river bucket')?.visible ? 'pail' : '', x, z });
+  }
+  return { shown, time: householdStudy.time, lead: placeLife.lead, place: placeLife.place, known: placeLife.known };
+}
+
+// The farmers use the host's hour and their own rigs. Read the actual heads against
+// opposite pillows so a swapped bed, two people in one bed or a standing rig fails.
+function farmBeds() {
+  const [hx, hz] = HOUSES[FARM_HOME].half;
+  return WORKERS.flatMap(id => {
+    const worker = farmGuestBody(id);
+    if (!worker?.root.visible || worker.root.parent !== G.arena.shownGroup()) return [];
+    const head = worker.joints.head.getWorldPosition(new Vec3());
+    const { x, y, z } = G.arena.shownGroup().worldToLocal(head);
+    const side = id === 'marketGardener' ? -1 : 1;
+    const onPillow = Math.hypot(x - side * (hx - 0.7), z - (hz - 0.83)) < 0.23 && y > 0.55 && y < 1.03;
+    return [{ id: 'resident ' + id, action: onPillow ? 'sleep' : 'off pillow', prop: '', x, z }];
+  });
+}
+
+type Scene = Home | 'square' | 'tavern';
+export interface Visits { plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
+const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
+const find = (name: string) => present().find(n => n.name === 'resident ' + name);
+const part = (scene: Scene) => scene === 'square' ? null : scene;
+const homeOf = (scene: Scene) => scene === 'square' || scene === 'tavern' ? 'apiary' : scene;
+
+async function voices() {
+  const ctx = audioContext();
+  if (!ctx) throw new Error('households: no audio context');
+  const unique = new Set<string>();
+  let seconds = 0;
+  for (const home of STREETS) for (const id of HOMES[home]) {
+    let count = 0;
+    for (const topic of REMARKS) for (const i of SAYINGS[id][topic].keys()) {
+      const url = takeUrl(id, topic, i);
+      if (!url || unique.has(url)) throw new Error('Missing or duplicate ' + id + ' ' + topic + i);
+      unique.add(url);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Could not load ' + url);
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const pose = mouthOf(buffer);
+      let peak = 0;
+      for (let at = 0; at < buffer.duration; at += 0.02) peak = Math.max(peak, pose(at).open);
+      if (!(peak > 0.1)) throw new Error('Silent or still ' + url);
+      seconds += buffer.duration;
+      count++;
+    }
+    if (count < 51) throw new Error('Only ' + count + ' lines for ' + id);
+  }
+  return unique.size + ' clips decoded with mouth movement, ' + Math.round(seconds) + ' seconds';
+}
+
+export async function visit(lab: Lab, options: Visits): Promise<Report> {
+  if (options.plants) return (await import('./workshopFlowers')).flowers(lab, options);
+  if (options.portraits) return (await import('./villageCast')).portraits(lab);
+  const initialHour = heldHour();
+  householdStudy.hour = 12;
+  await toVillage(lab);
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  const census = (name: string) => {
+    const { draws, triangles } = countedFrame(lab);
+    lines.push(name + ' scene ' + draws + ' draws, ' + triangles + ' triangles');
+    if (!draws || !triangles) problems.push('empty room ' + name);
+  };
+  const chores = new Map<string, Set<string>>();
+  let caught = false;
+  try {
+    if (options.voices) lines.push(await voices());
+    for (const scene of options.scenes ?? ['square', 'tavern', ...STREETS]) {
+      const room = part(scene), home = homeOf(scene);
+      await goInto(lab, room ?? undefined);
+      // enterRoom can finish synchronously. Let arena.update switch placeLife and the navigation
+      // grid before reading the first route, or a cottage walk is measured on the square's grid.
+      await lab.step(1);
+      const house = scene === home;
+      for (const h of house ? [home] : STREETS) {
+        const speeds = new Set<string>();
+        for (let t = 0; t < 1360; t++) {
+          let n = 0;
+          for (let i = 0; i < 2; i++) {
+            const e = day(h, i, t, room);
+            if (!e) continue;
+            n++;
+            if (!chores.has(e.id)) chores.set(e.id, new Set());
+            chores.get(e.id)!.add(e.task);
+            if (e.speed && e.at >= 1 && e.duration - e.at >= 1) speeds.add(e.speed.toFixed(2));
+            if (!Number.isFinite(e.x + e.z + e.facing)) throw new Error(e.id + ' invalid position');
+          }
+          if (house && !n) throw new Error(h + ' empty at ' + t);
+        }
+        lines.push(scene + ' ' + h + ' m/s ' + [...speeds].join(' '));
+      }
+      const offset = [0, 11, 81, 92][STREETS.indexOf(home)];
+      const times = scene === 'square' ? [0.65, 1.3, 6, 16, 34, 38, 41, 43, 45, 50, 67, 147, 356, 377, 385, 430, 442]
+        : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
+        : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348, 363, 411, 496, 700];
+      const sequence = (options.film ? filmTimes(scene) : times).map(t => ({
+        t, home, member: house && t >= 340 && t < 700 ? 1 : 0,
+      }));
+      // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
+      if (!options.film && !house) for (const h of STREETS) for (const member of [0, 1]) {
+        if (h === home && !member) continue;
+        const task = room ? 'drink' : 'fill';
+        let t = 0;
+        for (; t < 1360; t++) {
+          const e = day(h, member, t, room);
+          if (e?.task === task && e.at === (room ? 1 : 4)) break;
+        }
+        if (t >= 1360) throw new Error('no ' + task + ' for ' + HOMES[h][member]);
+        sequence.push({ t: t + 0.5, home: h, member });
+      }
+      let index = 0;
+      let gap = 0, clearance = Infinity, through = 0;
+      const actions = new Set<string>();
+      for (const { t, home, member } of sequence) {
+        const at = house ? (t + 340 - offset) % 340 : t;
+        householdStudy.hour = house && t === 700 ? 2 : 12;
+        holdHour(householdStudy.hour);
+        const name = HOMES[home][member];
+        const e = day(home, member, at, room, householdStudy.hour);
+        if (!e) throw new Error(name + ' missing from ' + scene + ' at ' + t);
+        if (!index || !options.film || t - sequence[index - 1].t > 0.1) {
+          householdStudy.at = at;
+          placeAt(scene === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
+          await lab.step(2);
+          const clock = window.__labClock, start = clock.realNow();
+          while (!find(name) || (e.partner && !find(e.partner)) || (e.task === 'sleep' && present().length < 2)) {
+            if (clock.realNow() - start > 16000) throw new Error('no visible ' + name + ' in ' + scene);
+            await clock.realFrame();
+            await lab.step(1);
+          }
+          if (e.speed && at > 0.48 && e.at > 0.48) {
+            for (let d = 27; d >= 0; d--) {
+              householdStudy.at = at - d / 60;
+              await lab.step(1);
+            }
+          } else await lab.step(28);
+          await clock.realFrame();
+        } else {
+          for (let frame = 2; frame >= 0; frame--) {
+            householdStudy.at = at - frame / 60;
+            await lab.step(1);
+          }
+        }
+        const root = find(name);
+        if (!root) throw new Error(name + ' vanished');
+        const body = root.userData.resident as Neighbour;
+        actions.add(e.task);
+        if (e.task === 'drink' && e.at > 1.14 && e.at < 2.08) {
+          const lip = body.mouth.getWorldPosition(new Vec3());
+          const rim = body.cup.localToWorld(new Vec3(0.108, 0.07, -0.059));
+          if (!body.cup.visible) throw new Error(name + ' missing cup');
+          gap = Math.max(gap, lip.distanceTo(rim));
+        }
+        if (e.task === 'fill' || e.task === 'check') {
+          // Conservative outer bound of the vessel against the octagon's nearest face and trim.
+          const centre = root.position.clone();
+          const pot = body.pail.localToWorld(new Vec3(0, -0.342, 0));
+          G.arena.shownGroup().worldToLocal(pot);
+          const outward = (centre.x * pot.x + centre.z * pot.z) / Math.hypot(centre.x, centre.z);
+          clearance = Math.min(clearance, outward - 0.184 * root.scale.x - 2.85 * Math.cos(Math.PI / 8));
+        }
+        if (body.stream.visible) {
+          const delta = body.pail.position.distanceTo(new Vec3(body.stream.position.x, body.pail.position.y, body.stream.position.z));
+          if (delta > 0.101) through++;
+        }
+        if (house && present().some(n => !HOMES[home].some(id => n.name === 'resident ' + id))) {
+          throw new Error('unexpected guest ' + scene);
+        }
+        if (house && e.task === 'sleep') {
+          if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in ' + home);
+        }
+        if (house && e.task === 'sleep') {
+          const [hx, hz] = HOUSES[home].half;
+          for (const [i, id] of HOMES[home].entries()) {
+            const sleeper = find(id)?.userData.resident as Neighbour | undefined;
+            if (!sleeper) { problems.push(id + ' missing bed'); continue; }
+            const p = G.arena.shownGroup().worldToLocal(sleeper.j.head.getWorldPosition(new Vec3()));
+            const side = i && home !== 'pottery' ? 1 : -1;
+            const short = id === 'pip' || id === 'lark';
+            const x = side * (hx - (home === 'apiary' ? 1.86 : short ? 0.92 : 0.7));
+            const z = (home === 'orchard' ? -1 : 1) * (hz - (home === 'apiary' ? 0.55 : 0.83));
+            const y = home === 'pottery' && i ? 1.785 : 0.715;
+            lines.push(id + ' pillow ' + [p.x, p.y, p.z].map(n => n.toFixed(2)).join(','));
+            if (!sleeper.cover.visible || Math.hypot(p.x - x, p.z - z) > 0.22 || Math.abs(p.y - y) > 0.28)
+              problems.push(id + ' off pillow in ' + home);
+          }
+        }
+        if (options.canary && !caught) {
+          root.visible = false;
+          caught = !find(name);
+          root.visible = true;
+        }
+        const miss = Math.hypot(root.position.x - e.x, root.position.z - e.z);
+        if (miss > 0.01) problems.push(name + ' missed ' + e.task + ' at ' + t + ' by ' + miss.toFixed(4) + 'm');
+        if (root.userData.chore !== e.task) problems.push(name + ' expected ' + e.task + ', saw ' + root.userData.chore);
+        if (e.door) {
+          const leaf = G.arena.shownGroup().getObjectByName('cottage hinge ' + e.door.house);
+          if (!leaf || Math.abs(leaf.rotation.y + 1.46 * e.door.open) > 0.01) problems.push(name + ' missed door ' + t);
+        }
+        const angle = e.door ? (room ? Math.PI : 1.24)
+          : house && Math.abs(e.x) > 2 ? -Math.sign(e.x) * 2.38
+          : scene === 'tavern' ? 0.72 : scene === 'square' ? (t > 370 && t < 400 ? 1.42 : -1.25)
+          : e.task === 'warm' ? 0.99 : Math.sign(e.x) * -0.49;
+        G.player.facing = angle;
+        const label = scene + '-' + (options.film ? String(index).padStart(4, '0') :
+          name + '-' + e.task + (e.task === 'sit' && (t === 348 || t === 178) ? '' : '-' + t));
+        const centre = root.position.clone();
+        centre.y += (e.seat ? 0.74 : 0.94) * root.scale.x;
+        const hero = lab.model.root, shown = hero.visible;
+        // The close-up can otherwise put the player's back between the camera and the resident.
+        try {
+          hero.visible = false;
+          showOverlays(false);
+          moments.push(lab.picture(label, ['front'], [], { at: centre, distance: 4.65 * root.scale.x }));
+        } finally {
+          hero.visible = shown;
+          showOverlays(true);
+        }
+        if (house && (index === 0 || e.task === 'sleep') && !options.film) {
+          G.player.facing = Math.PI;
+          moments.push(await lab.screen(scene + (index ? '-night' : '-room')));
+          census(scene + (index ? '-night' : '-room'));
+          showOverlays(false);
+          if (!index) moments.push(lab.picture(scene + '-floor', ['plan'], [], { at: new Vec3(), distance: 18.5 }));
+          showOverlays(true);
+        }
+        index++;
+      }
+      if (house && !options.film) {
+        for (const hour of [5.95, 6.15, 19.5, 20.5, 23.8]) {
+          householdStudy.hour = hour;
+          holdHour(hour);
+          householdStudy.at = (323 + 340 - offset) % 340;
+          await lab.step(5);
+          const visible = present();
+          const expected = HOMES[home].filter((_, i) => day(home, i, householdStudy.at!, home, hour));
+          if (visible.length !== expected.length || expected.some(id => !find(id))) problems.push(home + ' occupancy at ' + hour);
+          for (const [i, id] of HOMES[home].entries()) {
+            const n = find(id), next = day(home, i, householdStudy.at, home, hour);
+            if (!n || !next) continue;
+            const sleeping = hour < 6 || hour === 23.8 || hour === 20.5 && (id === 'pip' || id === 'lark');
+            if ((n.userData.chore === 'sleep') !== sleeping || Math.hypot(n.position.x - next.x, n.position.z - next.z) > 0.02)
+              problems.push(id + ' wrong pose or position at ' + hour);
+          }
+          lines.push(home + ' ' + hour + 'h ' + visible.map(n => n.name + ' ' + n.userData.chore).join(', '));
+        }
+      }
+      lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ') + ' rim clearance ' + clearance.toFixed(3)
+        + ' m, lip gap ' + gap.toFixed(3) + ' m');
+      if (clearance < 0 || through) problems.push(scene + ' clipped the rim or missed the water ' + through);
+      if (!(gap < 0.022)) problems.push(scene + ' missed the mouth');
+    }
+    if (!options.film && (!options.scenes || options.scenes.includes('apiary'))) {
+      holdHour(2);
+      await goInto(lab, FARM_HOME);
+      placeAt([-0.4, 0.97], Math.PI);
+      await lab.step(30);
+      moments.push(await lab.screen('gardener-night'));
+      census('gardener-night');
+      for (const [hour, expected] of [[2, WORKERS], [5.25, ['marketGardener']], [6, []]] as const) {
+        holdHour(hour);
+        await lab.step(4);
+        const beds = farmBeds();
+        lines.push('gardener ' + hour + 'h ' + JSON.stringify(beds));
+        if (present().length || beds.length !== expected.length ||
+          expected.some(id => !beds.some(b => b.id === 'resident ' + id && b.action === 'sleep'))) {
+          problems.push('wrong farmhouse occupants at ' + hour + 'h');
+        }
+      }
+    }
+    if (!options.scenes) {
+      if (chores.size !== 8) problems.push('expected eight different residents');
+      for (const [id, tasks] of chores) if (tasks.size !== 27) problems.push(id + ' did ' + tasks.size + ' activities');
+    }
+    if (options.canary && !caught) problems.push('missing resident went unnoticed');
+    return { text: lines.join('\n'), problems, moments };
+  } finally {
+    holdHour(initialHour);
+    householdStudy.at = undefined;
+    householdStudy.hour = undefined;
+    showOverlays(true);
+  }
+}
+
+function filmTimes(scene: Scene) {
+  const takes = {
+    apiary: [[172, 176], [203, 207], [208, 211], [216, 219]],
+    dyehouse: [[148, 157], [187, 190], [324, 328]],
+    pottery: [[162, 165], [278, 281], [305, 307]],
+    orchard: [[240, 243], [252, 254]],
+    square: [[0, 3], [35, 49], [145, 148], [355, 357], [376, 379], [385, 387], [430, 432], [441, 443]],
+    tavern: [[83, 96]],
+  }[scene];
+  return takes.flatMap(([from, to]) => Array.from({ length: (to - from) * 20 }, (_, i) => from + i / 20));
+}

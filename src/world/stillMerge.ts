@@ -243,7 +243,8 @@ const _middleOf = new Vec3();
 
 /** The cell of a grid `size` m square on the ground that `mesh`'s middle stands in, or none with no size (a part
  *  merged apart in cells, `userData.mergeCell`: each cell's merge culled on its own, as the hall of heroes hides the
- *  Trials' ruins behind it cell by cell, `behindWalls.ts`). */
+ *  Trials' ruins behind it cell by cell, `behindWalls.ts`; or a material's, whatever it's on: the houses' boards and
+ *  tiles, 85 thousand triangles of them drawn from every stand). */
 function cellOf(mesh: Mesh, size: number | undefined): string {
   if (!size) return '';
   const geometry = mesh.geometry;
@@ -263,7 +264,7 @@ const _whole = new Box3();
 /** The cell `mesh` is merged in, of `root`'s. */
 function placeOf(mesh: Mesh, { mergeCell, mergeDeep }: { mergeCell?: number; mergeDeep?: MergeDeep }): string {
   if (mergeDeep && boundsOf(mesh, _whole).max.y <= mergeDeep.under) return DEEP_CELL;
-  return cellOf(mesh, mergeCell);
+  return cellOf(mesh, mergeCell ?? (mesh.material as Material).userData.mergeCell);
 }
 
 /** How many triangles `meshes` hold. */
