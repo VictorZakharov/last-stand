@@ -185,7 +185,7 @@ yard's back corner, the fence there buried 0.86 m deep and a shot at the corner 
 - **The bed is the village ground's own look** (`engine/looks/shore.ts`, called by the sward's where it lies under the
   village's level): stones of two sizes in sand, wet to a hand over the water. It costs the rest of the ground one compare.
 - **The water** (`engine/looks/river.ts`) takes how far off the bank is from its strip's colour: clear by the edge, greener
-  over the deep, foam round `GREAT`'s stones alone. 
+  over the deep, foam round `GREAT`'s stones alone.
 - **It runs, and it answers who wades** (`world/river/water.ts`): each foot sets off a ring where it comes down, a hero leaves
   a wake drawn off downstream, with splashes and a sound of their own (`core/sounds/wade.ts`).
 - **What grows in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, on the GPU.
