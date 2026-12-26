@@ -13,6 +13,7 @@ import type { Obstacle } from '../../types';
 import { valueNoise3 } from '../../core/patterns';
 import { pbrMaterialMaps, rock } from '../../core/textures';
 import { mulberry } from '../../util';
+import { DRAW_STEP } from '../../data/farmWater';
 import type { Spot } from '../../data/village';
 import { rod } from '../cartKit';
 import { skyOnWater } from '../fountain';
@@ -24,7 +25,7 @@ import { GREYS, weatheredStone } from '../stoneProps';
 import { riverLife, type River } from '../riverLife';
 import { gatesDown, stock } from '../river/fish';
 import { stirWater, stirred } from '../river/water';
-import { BRIDGE, FOOTBRIDGE, RIVER, WATER_GATES, bridgeAt, deckRise, filled, landHeight, riverBend, riverComes, riverGoes, riverLine } from '../villageLand';
+import { BRIDGE, FOOTBRIDGE, RIVER, WATER_GATES, boardHeight, bridgeAt, deckRise, filled, landHeight, riverBend, riverComes, riverGoes, riverLine } from '../villageLand';
 
 /** how the lamps are seen in it: broader and fainter than on the fountain's still basin, on whose terms each crease of
  *  running water held a white scrap of one */
@@ -59,7 +60,11 @@ function edgeAt(k: number, side: number, line = riverLine): number {
 const clearOfBridges = (x: number, z: number, pad: number): boolean => filled(x, z) <= 0.01
   && WATER_GATES.every((gate) => Math.hypot(x - gate.x, z - gate.z) > 1.7 + pad)
   && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > BRIDGE.wide + 1 + pad && Math.hypot(x - FOOTBRIDGE.x, z - FOOTBRIDGE.z) > 2.1 + pad;
-const RUN: River = { points: riverLine.length, at: (k, off) => acrossAt(k, off), way: (k) => runAt(k), edge: (k, side) => edgeAt(k, side), clear: clearOfBridges };
+const RUN: River = {
+  points: riverLine.length, at: (k, off) => acrossAt(k, off), way: (k) => runAt(k), edge: (k, side) => edgeAt(k, side),
+  clear: (x, z, pad) => clearOfBridges(x, z, pad) && (x < DRAW_STEP.back - pad || x > DRAW_STEP.edge + pad
+    || Math.abs(z - DRAW_STEP.z) > DRAW_STEP.half + pad),
+};
 
 const longOf = (line: readonly Spot[]): number => line.reduce((sum, [x, z], k) => (k ? sum + Math.hypot(x - line[k - 1][0], z - line[k - 1][1]) : 0), 0);
 
@@ -278,6 +283,30 @@ function stoneBridge(parent: Node, H: HouseMats, obstacles: Obstacle[]): void {
 }
 
 const PLANKS = [0x8a6b48, 0x7b5e3e, 0x947452, 0x6f5436];
+/** The gardener's water step. Pegs sit flush and the river end has no rail in the way of the pail. */
+function waterStep(parent: Node, H: HouseMats): void {
+  const { back, edge, half, z } = DRAW_STEP, boards = 11, span = (edge - back) / boards;
+  const g = new Node(), rng = mulberry(547);
+  g.name = 'garden water step';
+  g.position.set(back, 0, z);
+  parent.add(g);
+  const b = new Blocks(g);
+  for (let k = 0; k < boards; k++) {
+    const d = (k + 0.5) * span, x = back + d;
+    const board = b.at(d, boardHeight(x), 0, 0);
+    board.g.rotation.z = Math.atan2(boardHeight(x + span / 2) - boardHeight(x - span / 2), span);
+    board.box(span - 0.009, 0.055, half * 2 + rng() * 0.044, 0, -0.055, 0, H.dressed, PLANKS[k * 3 % PLANKS.length]);
+    for (const side of [-1, 1]) {
+      const v = side * (half - 0.135);
+      board.box(0.027, 0.006, 0.027, 0, -0.003, v, H.dressed, 0x433326);
+      if (k % 3 === 1) board.box(0.005, 0.002, 0.14, 0.032, 0, side * (half - 0.061), H.dressed, 0x463625);
+      if (k === 4 || k === 10) board.box(0.12, 0.56, 0.12, 0, -0.615, v, H.dressed, 0x52402f);
+      if (k > 0) rod(b, H, new Vec3(d - span, boardHeight(x - span) - 0.093, v),
+        new Vec3(d, boardHeight(x) - 0.093, v), 0.055, 0x665038);
+    }
+  }
+}
+
 /** The plank footbridge: two trunks across the water, split boards over them, a handrail either side. */
 function footbridge(parent: Node, H: HouseMats, obstacles: Obstacle[]): void {
   const { half, wide, low, rise } = FOOTBRIDGE, rng = mulberry(77), g = new Node();
@@ -320,4 +349,5 @@ export function build(kit: PlaceKit): void {
   updaters.push((dt) => { swim(dt); stirWater(dt); });
   stoneBridge(all, M.house, obstacles);
   footbridge(all, M.house, obstacles);
+  waterStep(all, M.house);
 }

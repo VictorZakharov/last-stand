@@ -29,9 +29,9 @@ import { calledOver } from './village';
 import { feedStock } from './villageAnimals';
 
 const workers = new Map<Worker, FarmBody>();
-// The drinking places are on dry ground. Step down the bank until the bucket rim can submerge.
-function wadeIn(): void {
-  for (const id of WORKERS) for (const stop of FARM[id].round) {
+// Hob still draws water at the ford. Linnet's wooden landing has a fixed dry approach.
+function stockmanFord(): void {
+  for (const stop of FARM.stockman.round) {
     if (stop.chore !== 'fill') continue;
     const [x, z] = stop.at;
     for (let n = 0; n <= 36; n++) {
@@ -50,7 +50,7 @@ let asked = false;
 export function queueWorkers(): void {
   if (asked) return;
   asked = true;
-  wadeIn();
+  stockmanFord();
   const detail = heroDetail();
   for (const id of WORKERS) {
     void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {

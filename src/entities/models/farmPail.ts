@@ -3,7 +3,7 @@
 import { Vec3, mergeGeometries, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Chore } from '../../data/farmLife';
-import { ease, pailPose, SET_DOWN } from '../../data/farmWater';
+import { BAIL, ease, pailPose, SET_DOWN } from '../../data/farmWater';
 import { joint, part, reachArm, type Joints } from './rig';
 import { fistReach, hold, type Hand } from './hands';
 import { pailWater } from './pailWater';
@@ -18,12 +18,23 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
   });
   staves.push(shapes.cylinder(0.143, 0.143, 0.014, 24).translate(0, -0.137, 0));
   part(mergeGeometries(staves), wood, pail);
+  // Linnet's lifting irons swivel on the side bosses. The grips stay level
+  // while the barrel tips into the water and turns back under its load.
+  const grip = garden ? joint(j.root) : pail;
+  const height = garden ? BAIL : 0;
+  if (garden) grip.name = 'pail grips';
   part(mergeGeometries([-1, 1].flatMap(s => [
     shapes.torus(0.154, 0.012, 6, 32).rotateX(Math.PI / 2).translate(0, s * 0.104, 0),
     shapes.cylinder(0.033, 0.033, 0.032, 16).rotateZ(Math.PI / 2).translate(s * 0.157, 0, 0),
-    shapes.cylinder(0.016, 0.016, 0.122, 16).rotateZ(Math.PI / 2).translate(s * 0.224, 0, 0),
-    shapes.cylinder(0.024, 0.024, 0.012, 16).rotateZ(Math.PI / 2).translate(s * 0.286, 0, 0),
   ])), band, pail);
+  part(mergeGeometries([-1, 1].flatMap(s => [
+    ...(garden ? [
+      shapes.box(0.014, height, 0.033).translate(s * 0.175, height * 0.5, 0),
+      shapes.cylinder(0.026, 0.026, 0.019, 12).rotateZ(Math.PI / 2).translate(s * 0.175, height, 0),
+    ] : []),
+    shapes.cylinder(0.016, 0.016, 0.122, 16).rotateZ(Math.PI / 2).translate(s * 0.224, height, 0),
+    shapes.cylinder(0.024, 0.024, 0.012, 16).rotateZ(Math.PI / 2).translate(s * 0.286, height, 0),
+  ])), band, grip);
   const water = pailWater(pail, stream, garden);
   const wrist = new Vec3(), pole = new Vec3(), axis = new Vec3(), up = new Vec3(), offset = new Vec3();
   // Each hand closes around a side pin. The vessel can rotate around the line between
@@ -32,11 +43,12 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
     const walking = chore === 'empty' || chore === 'full';
     const t = walking ? (chore === 'full' ? 3.5 : 0) : phase;
     pail.visible = walking || chore === 'fill' || chore === 'pour';
+    grip.visible = pail.visible;
     stream.visible = false;
     if (!pail.visible) return false;
 
     const { y, z, angle, reach } = pailPose(t);
-    const dip = ease((t - 0.14) / 1.24) - ease((t - 1.98) / 1.4);
+    const dip = ease((t - 0.14) / (garden ? 1.05 : 1.24)) - ease((t - 1.98) / 1.4);
     const lift = chore === 'empty' ? ease(phase) : chore === 'pour' ? ease((SET_DOWN - t) / 0.98) : 1;
     const release = chore === 'empty' ? ease(-phase) : ease((t - 7.08) / 1.24);
     const down = dip + 1 - lift - release;
@@ -65,7 +77,15 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
     const forward = 0.026 * carry + 0.028 * extend + 0.154 * (down + release) + (garden ? 0.182 * ease((down + release) / 0.83) : 0);
     pail.position.set(0, release ? 0.148 : y + j.body.position.y - 0.245 * down * down - 0.056 * (1 - lift),
       z + forward);
-    pail.rotation.x = dip * 0.41 + angle;
+    if (garden) {
+      // Carry below the chest. As she reaches forward to pour, lift to
+      // the height used by the stream's flight calculation.
+      const low = carry * (1 - ease((t - 3.5) / 0.8) + ease((t - 5.9) / 0.7));
+      pail.position.y -= height * dip + 0.186 * low;
+      pail.position.z += 0.051 * dip + 0.055 * low;
+      grip.position.copy(pail.position);
+    }
+    pail.rotation.x = dip * (garden ? 0.61 : 0.41) + angle;
     j.root.updateMatrixWorld(true);
     for (const s of [-1, 1]) {
       const hand = s > 0 ? hands.L : hands.R;
@@ -73,12 +93,12 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
       const elbow = s > 0 ? j.elbowL : j.elbowR;
       axis.set(-s, 0, 0).transformDirection(j.root.matrixWorld);
       up.set(0, 0.31 + down * 0.93, -1 + 0.57 * down).transformDirection(j.root.matrixWorld);
-      pail.localToWorld(wrist.set(s * 0.225, 0, 0));
+      grip.localToWorld(wrist.set(s * 0.225, height, 0));
       wrist.sub(fistReach(hand, axis, up, 0.016, offset));
       const free = ease(release * 2.1);
       if (free > 0) {
         // Open the fingers before leaving the pin and pass outside the bucket on rising.
-        j.root.localToWorld(offset.set(s * (0.285 + 0.085 * Math.sin(Math.PI * free)), 0.866 - 0.56 * down, 0.08 + down * 0.29));
+        j.root.localToWorld(offset.set(s * (0.285 + 0.085 * Math.sin(Math.PI * free)), 0.866 - (0.56 - height) * down, 0.08 + down * 0.29));
         wrist.lerp(offset, free);
       }
       j.chest.worldToLocal(wrist);

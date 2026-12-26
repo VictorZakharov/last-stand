@@ -1,5 +1,8 @@
 // Local time on the river bucket's lift and pour. Keep sound, the waterline and
 // the impact on the same clock, including the flight from the rim to the ground.
+// Stand back from the last board. Only the bucket goes over its edge.
+export const DRAW_STEP = { back: -38.15, x: -36.25, z: -27.35, edge: -35.89, half: 0.71, freeboard: 0.065 };
+export const BAIL = 0.36;
 export const SCOOP = 1.05;
 export const FILL_TIME = 0.93;
 export const SPILL = 4.3;
