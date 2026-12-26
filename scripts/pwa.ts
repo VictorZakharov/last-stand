@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Plugin } from 'vite';
 import { kept, madeBy } from './kept.ts';
+import { PREVIEW_GONE_SOURCE } from './previewGone.ts';
 
 // Pages' page for a missing path (public/404.html): never the game's, so never precached
 const NOT_FOUND = '404.html';
@@ -153,21 +154,28 @@ self.addEventListener('fetch', (e) => {
   const route = url.pathname.slice(SCOPE.length);
   const fallback = route === 'google-signin.html' ? './google-signin.html'
     : route === 'play' || route === 'play.html' ? './play.html' : './';
-  e.respondWith(req.mode === 'navigate' ? page(req, fallback) : file(req));
+  e.respondWith(req.mode === 'navigate' ? page(e, fallback) : file(req));
 });
 
+// what the network answers within PAGE_WAIT, or nothing
+const soon = (net) => Promise.race([net, new Promise((res) => setTimeout(res, PAGE_WAIT))]);
+
 // the page: from the network (revalidated past the HTTP cache), the cached copy when offline or slow
-async function page(req, fallback) {
-  const net = fetch(req, { cache: 'no-cache' });
+async function page(e, fallback) {
+  const net = fetch(e.request, { cache: 'no-cache' });
   net.catch(() => {});
   try {
-    const r = await Promise.race([net, new Promise((res) => setTimeout(res, PAGE_WAIT))]);
+    const r = await soon(net);
     if (r && r.ok) return r;
+    if (r && await previewGone(r)) {
+      e.waitUntil(forgetPreview());
+      return gonePage(r);
+    }
   } catch { /* offline */ }
   const hit = await caches.open(CACHE).then((c) => c.match(fallback));
   return hit || net;
 }
-
+${PREVIEW_GONE_SOURCE}
 // A fixed public name (e.g. loading-shield.webp) may have different bytes in the previous cache.
 // Only content-hashed assets can safely come from an older build.
 async function file(req) {

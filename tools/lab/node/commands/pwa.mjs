@@ -6,22 +6,30 @@ export default {
     + 'page and the fonts, this tree\'s served in its place and reloaded under the old worker, the new one and '
     + 'offline: the game\'s fonts on every load, this tree\'s build on every one after the swap), and the installed '
     + 'app after a PR\'s previews were visited (opened offline, at a pruned preview build and at a closed PR\'s: the '
-    + 'game every time)',
+    + 'game every time), and a preview taken down (404 or 410: the page that says so, nothing of the build left in '
+    + 'the browser; a failing server, no connection and production still the saved game)',
   help: 'a deploy as a returning player meets it, the offline worker and all: another commit\'s production build '
     + 'served as Pages serves the game and loaded in a fresh browser until its worker has the page and its fonts, '
     + 'then this tree\'s served in its place and the page reloaded under the old worker, under the new one and '
-    + 'offline; every load must show the game\'s fonts, and every one after the swap this tree\'s build (runs in '
-    + 'this process, not the server)',
+    + 'offline; every load must show the game\'s fonts, and every one after the swap this tree\'s build; then a '
+    + 'preview taken down, at its own host name (runs in this process, not the server)',
   options: {
     from: {
       kind: 'ref',
       usage: '[=ref]',
       help: 'the commit deployed before (origin/main by default)',
     },
+    part: {
+      kind: 'choice',
+      choices: ['next', 'gone'],
+      usage: 'next|gone',
+      help: 'one part alone, on the builds of this tree it needs: the next deploy taken up by an untouched page, '
+        + 'or the previews taken down',
+    },
     canary: {
       kind: 'switch',
       help: 'a stale page served on the first reload after the swap, the font stylesheet\'s address broken after '
-        + 'it: both must be found',
+        + 'it, production\'s cache deleted, each preview\'s worker with a line wrong: every one must be found',
     },
   },
 };

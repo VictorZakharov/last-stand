@@ -135,21 +135,15 @@ export function apiStandIn(treeRoot, source, importer) {
  * its texture and scene imports, at them, written exactly as this tree's config writes them: a path cased otherwise
  * opens the same file on Windows but is another module to Vite (its lowercased alias bundled ez-tree with a second
  * copy of three, and the two sides drew random numbers apart). A tree from before the scene API is handed the lab's
- * three-backed stand-ins for it (`apiStandIn`), so the lab's measures, written against the API, run there too.
+ * three-backed stand-ins for it (`apiStandIn`), so the lab's measures, written against the API, run there too. A
+ * build bundles each worker with plugins of its own (`worker.plugins`), so it is put among those too: the village's
+ * trees, grown in a worker, asked for three.js itself, and no `lab pwa` could build main's tree.
  */
 export function exportedTreePaths(treeRoot, repoRoot) {
   const ezTree = toSlashes(join(packagesRoot(treeRoot, repoRoot), 'node_modules/@dgreenheck/ez-tree/src/lib/'));
-  return {
+  const paths = {
     name: 'lab-exported-tree-paths',
     enforce: 'pre',
-    config(config) {
-      const alias = config.resolve?.alias;
-      if (Array.isArray(alias)) {
-        for (const entry of alias) if (entry.find === 'ez-tree') entry.replacement = ezTree + 'index.js';
-      } else if (alias?.['ez-tree']) {
-        alias['ez-tree'] = ezTree + 'index.js';
-      }
-    },
     resolveId(source, importer) {
       const standIn = apiStandIn(treeRoot, source, importer);
       if (standIn) return standIn;
@@ -160,6 +154,19 @@ export function exportedTreePaths(treeRoot, repoRoot) {
       // Older revisions without the adapter still need their original dependency.
       const adapter = join(treeRoot, 'src/world/ezTreeThree.ts');
       return source === 'three' && existsSync(adapter) ? adapter : null;
+    },
+  };
+  return {
+    ...paths,
+    config(config) {
+      const alias = config.resolve?.alias;
+      if (Array.isArray(alias)) {
+        for (const entry of alias) if (entry.find === 'ez-tree') entry.replacement = ezTree + 'index.js';
+      } else if (alias?.['ez-tree']) {
+        alias['ez-tree'] = ezTree + 'index.js';
+      }
+      const ofWorkers = config.worker?.plugins;
+      config.worker = { ...config.worker, plugins: () => [paths, ...(ofWorkers?.() ?? [])] };
     },
   };
 }

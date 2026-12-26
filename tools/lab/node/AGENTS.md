@@ -2,7 +2,7 @@
 
 - `coop --scenarios colours` checks colour changes alone, sharing `openTogether`, `Pair.run` and the ordinary delayed links, then a Settings change during a run. Do not use `Pair.until(() => true, N)` to wait N frames: it returns after one turn. The live picker changes, host conflict rejection and Any must agree on every page's actual dyed cloth; the canary introduces an unannounced duplicate. A three-player fixture may already occupy a requested test colour: choose genuinely free palette IDs before deliberately racing for one. It runs alone, not mixed with combat scenarios.
 
-The lab's Node side: the commands, a module each (`commands/`: their options and their work on a side, and what several share, `optionKit.mjs` and `commandKit.mjs`), the command line reading them (`options.mjs`), those that run on a side (`commands.mjs`), COMMANDS.md's list made from them (`commandDocs.mjs`, `lab docs`), the session and its sides (`session.mjs`, `side.mjs`: a tree served by a Vite dev server of the lab's own and booted in a page), the other commit of an A/B and its kept side (`commits.mjs`, `sideCache.mjs`), the browser and the scripts every page runs first (`browser.mjs`), the server and its supervisor (`server.mjs`, `supervisor.mjs`, `serverProcess.mjs`, `client.mjs`, `codeStamp.mjs`), the verdicts (`compare.mjs`, `pictures.mjs`), `--profile` (`profile.mjs`, `sourceMaps.mjs`), co-op's link and judge (`coop.mjs`, `coopJudge.mjs`), `check` (`check.mjs`; the order its sessions take the jobs in and its `--plan`, `checkQueue.mjs`; its reports against another check's, `checkReports.mjs`), the lab code each command runs, for the A/B's kept side (`labCode.mjs`), the commands running in processes of their own that `lab stop` stops (`running.mjs`), `pwa` (`pwa.mjs`, its builds served as Pages serves them by `staticHost.mjs`), `live`'s page kept between steps and its steps (`live.mjs`, `liveLog.mjs`), and the sheet, a probe's files, errors and paths.
+The lab's Node side: the commands, a module each (`commands/`: their options and their work on a side, and what several share, `optionKit.mjs` and `commandKit.mjs`), the command line reading them (`options.mjs`), those that run on a side (`commands.mjs`), COMMANDS.md's list made from them (`commandDocs.mjs`, `lab docs`), the session and its sides (`session.mjs`, `side.mjs`: a tree served by a Vite dev server of the lab's own and booted in a page), the other commit of an A/B and its kept side (`commits.mjs`, `sideCache.mjs`), the browser and the scripts every page runs first (`browser.mjs`), the server and its supervisor (`server.mjs`, `supervisor.mjs`, `serverProcess.mjs`, `client.mjs`, `codeStamp.mjs`), the verdicts (`compare.mjs`, `pictures.mjs`), `--profile` (`profile.mjs`, `sourceMaps.mjs`), co-op's link and judge (`coop.mjs`, `coopJudge.mjs`), `check` (`check.mjs`; the order its sessions take the jobs in and its `--plan`, `checkQueue.mjs`; its reports against another check's, `checkReports.mjs`), the lab code each command runs, for the A/B's kept side (`labCode.mjs`), the commands running in processes of their own that `lab stop` stops (`running.mjs`), `pwa` (`pwa.mjs`, its previews taken down `pwaGone.mjs`, its builds served as Pages serves them by `staticHost.mjs`), `live`'s page kept between steps and its steps (`live.mjs`, `liveLog.mjs`), and the sheet, a probe's files, errors and paths.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab's own [`tools/lab/AGENTS.md`](../AGENTS.md).
 
@@ -36,7 +36,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   named by its place (`picturePairs`, unit tested): by its view alone, every frame was held to the other side's first,
   and `sit --ab` of a commit against itself read its films 80 to 96% apart.
 - `commits.mjs` shares ez-tree with an exported build, so resolve its imports of both textures and Three.js to
-  that build's adapters. The export's own plugin only recognises an importer inside its own node_modules.
+  that build's adapters. The export's own plugin only recognises an importer inside its own node_modules. Vite bundles
+  each worker with `worker.plugins` alone, so the lab's plugin puts itself there too: from the day the village's trees
+  were grown in a worker until then, `lab pwa` stopped at main's build ("Unexpected Three.js dependency").
 - `coop.mjs`: a scenario that steps one page's frames alone (a `callPage` that plays, as `floor-pick`'s views do)
   calls `Pair.resync()` after it: that page's clock on the link ran on alone, and what it sent then came due on the
   others as many frames late. `floor-pick`'s second pick never reached the host within the 150 frames it waits, its
@@ -94,6 +96,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   left out, a hold's 124 ms task read as no stretch at all, and in a task, its time went to the function it stopped.
 - `pwa.mjs` checks the game's actual font fetches on each reload. The page could display both fonts while
   scripts got an opaque response. A later cache lookup saw the readable copy already refreshed by the worker.
+  The next deploy's 60 s run from when the browser asks for its worker, not from the reload: Chrome asked within
+  10 s of it in about half the runs and after 24 to 69 s in the others, whatever the worker (late in 8 of 12 runs of
+  main's, 6 of 11 of a change of it, side by side: four quick ones of main's alone had read as the change's fault), and
+  90 s from the reload ran out on a loaded PC. A build is kept by what it's made from (`pwaBuilds.mjs`), so a canary
+  after a run builds nothing.
+- `pwaGone.mjs`: a page is put at a real host's name by Chrome's `--host-resolver-rules`, over http, with the origin
+  named in `--unsafely-treat-insecure-origin-as-secure` for its worker (`launchBrowser`'s `extraArgs`): no certificate
+  needed. The game is booted at one host of the three; the others' workers are registered from a page with no game.
 - `roomGames.mjs`: what the commands that play several games in one room against a relay of their own share
   (`fightservice`, `hostleaves`): a game's page called by its module's functions (`Game`), the findings with a
   canary's faults (`Findings`), and the games stepped together until a state comes (`until`, `settle`). Each game

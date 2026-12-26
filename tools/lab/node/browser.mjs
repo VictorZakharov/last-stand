@@ -109,13 +109,15 @@ async function launchOnProfile(profile, channel, contextOptions) {
  * or Chrome. (`channel: 'chromium'` is the full browser run headless, not Playwright's separate headless shell, a
  * console program that opened a console window of its own.) On `profile`, a folder kept from run to run, where it
  * can (`launchOnProfile`), its own context there sized by `contextOptions` (`takeKeptContext`); else on a fresh one.
+ * `extraArgs`: Chrome's own switches for a fresh one (`lab pwa` gives a preview's host name to this PC).
  */
-export async function launchBrowser({ profile = null, contextOptions = {}, nativeNavigation = false } = {}) {
+export async function launchBrowser(options = {}) {
+  const { profile = null, contextOptions = {}, nativeNavigation = false, extraArgs = [] } = options;
   const failures = [];
   for (const channel of CHANNELS) {
     try {
       const kept = profile ? await launchOnProfile(profile, channel, contextOptions) : null;
-      const args = gpuArgs();
+      const args = [...gpuArgs(), ...extraArgs];
       // Playwright disables PaintHolding and RenderDocument. With its defaults a cross-document
       // transition never gets pagereveal, even with both pages visible. Use Chrome's normal
       // navigation for that check, overriding the disabled list only on this browser.

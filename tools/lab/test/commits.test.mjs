@@ -34,6 +34,27 @@ test('shared ez-tree sources use the exported revision’s Bulwark adapter only 
   assert.equal(plugin.resolveId('three/examples', importer), null);
 });
 
+test('an exported tree\'s workers find the shared ez-tree\'s adapter too, before their own plugins', t => {
+  const tree = treeOf(false);
+  t.after(tree.done);
+  const repo = join(OUT, 'working-copy');
+  const importer = join(repo, 'node_modules/@dgreenheck/ez-tree/src/lib/tree.js');
+  const adapter = join(tree.root, 'src/world/ezTreeThree.ts');
+  mkdirSync(join(tree.root, 'src/world'), { recursive: true });
+  writeFileSync(adapter, '');
+  const treesOwn = { name: 'bulwark-trees' };
+  const config = { worker: { format: 'es', plugins: () => [treesOwn] } };
+  exportedTreePaths(tree.root, repo).config(config);
+  const [paths, own] = config.worker.plugins();
+  assert.equal(paths.resolveId('three', importer), adapter);
+  assert.equal(own, treesOwn);
+  assert.equal(config.worker.format, 'es');
+  // (a tree from before its workers had plugins)
+  const older = {};
+  exportedTreePaths(tree.root, repo).config(older);
+  assert.equal(older.worker.plugins().length, 1);
+});
+
 test('a tree without the API is handed the stand-ins where sceneApi.ts asks', () => {
   const tree = treeOf(false);
   const importer = join(tree.root, 'tools/lab/page/sceneApi.ts');
