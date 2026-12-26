@@ -3,7 +3,7 @@
 // surround of dressed stones (dressedStone.ts) splayed in to it, its iron bars and a deep sill that sheds to the room.
 import { type Geometry, type LitMaterial, Mesh, type Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { type Arch, archEdge, archRise, dressedStone, Mason, type Section } from './dressedStone';
+import { type Arch, archEdge, archRise, DRESSED, dressedStone, Mason, type Section } from './dressedStone';
 import { outlineOf } from './houseRoof';
 import type { Mats } from './rooms';
 
@@ -17,6 +17,12 @@ const ROUND: Section = [[0.15, -0.02], [0.15, 0.045], [0.125, 0.072], [0.03, 0.0
 export const JAMB_STANDS = 0.145;
 /** its sill, up from its top at the glass: a slope to a rounded nose, a throat under it */
 const SILL: Section = [[-0.13, -0.02], [-0.13, 0.07], [-0.1, 0.12], [-0.045, 0.14], [-0.012, 0.125], [0.014, GLASS]];
+
+/** what lies behind both, a hair within their faces, dark in their joints: the wall's pale plaster showed through them, a
+ *  bright line up the point of each arch */
+const ROUND_BACKING: Section = [[0.135, -0.02], [0.135, 0.036], [0.119, 0.064], [0.033, 0.064], [-0.023, 0.006], [-0.034, GLASS]];
+const SILL_BACKING: Section = [[-0.123, -0.02], [-0.123, 0.066], [-0.096, 0.112], [-0.047, 0.132], [-0.018, 0.118], [0.006, GLASS]];
+const BACKING_TONE = [0.16, 0.16] as const;
 
 /** An arch struck from its opposite sides' tops, its point at `high`. */
 export const pointedArch = (half: number, high: number): Arch => ({ half, spring: high - archRise({ half, spring: 0, lean: 2 }), lean: 2 });
@@ -52,10 +58,14 @@ export function pointedWindow(side: Node, M: Mats, x: number, low: number, arch:
   const foot = half - 0.003;
   put(onePane(shapes.extrude(outlineOf([[-foot, low - 0.004], [foot, low - 0.004], ...edge, ...left, [-foot, low - 0.004]]), { depth: 0.03, bevelEnabled: false })), M.glass, GLASS - 0.015)
     .receiveShadow = true;
-  const mason = new Mason(Math.round(700 + x * 10 + low * 100));
+  const mason = new Mason(Math.round(700 + x * 10 + low * 100), DRESSED, 0.12);
   mason.surround(ROUND, x, low, arch, Math.max(2, Math.round((spring - low) / 0.36)), STONES, STEPS);
   mason.run(SILL, x - half - 0.17, x + half + 0.17, 0.5, (t) => (d, z) => [t, low + d, z]);
   mason.lay(side, dressedStone(M));
+  const backing = new Mason(911, BACKING_TONE);
+  backing.backing(ROUND_BACKING, x, low, arch, STONES * STEPS);
+  backing.run(SILL_BACKING, x - half - 0.16, x + half + 0.16, 9, (t) => (d, z) => [t, low + d, z]);
+  backing.lay(side, dressedStone(M)).castShadow = false;
   // (its upright runs to the point, the bars across it into the stone at either side, thinner than it)
   const bar = (wide: number, tall: number, deep: number, y: number): void => {
     const mesh = put(shapes.box(wide, tall, deep), M.iron, GLASS + 0.035);

@@ -52,7 +52,9 @@ export interface House {
   ownFront?: true;
   /** the corner its front and west walls leave open, for a tower that stands there: they start at this x and end at
    *  this z (m, the room's frame) */
-  corner?: { x: number; z: number };
+  corner?: { x: number; z: number;
+    /** the ceiling's edge round it (m, the room's frame), from the front wall's side to the west wall's */
+    ceiling: readonly (readonly [number, number])[] };
   /** how high a floor over all of it is (m): the windows over that light it, not the room's own boards */
   upper?: number;
   /** the room it's walked into from, through an open doorway in that room's back wall, the two one scene */

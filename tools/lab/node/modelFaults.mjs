@@ -408,7 +408,6 @@ export function flickering(triangles, { alike = false } = {}) {
         if (one.part === two.part || (!alike && one.look === two.look) || apart(one.box, two.box)) continue;
         const first = triangles[one.index], second = triangles[two.index];
         if (first.plain && second.plain && first.material === second.material) continue;
-        if (Math.abs(one.at - two.at) > ONE_PLANE) continue;
         if (one.unit[0] * two.unit[0] + one.unit[1] * two.unit[1] + one.unit[2] * two.unit[2] < SAME_WAY) continue;
         const sizes = one.unit.map(Math.abs), axis = sizes.indexOf(Math.max(...sizes));
         const shape = overlap(flat(first.corners, axis), flat(second.corners, axis));
@@ -422,6 +421,10 @@ export function flickering(triangles, { alike = false } = {}) {
         middle[a] = shape.reduce((sum, point) => sum + point[0], 0) / shape.length;
         middle[b] = shape.reduce((sum, point) => sum + point[1], 0) / shape.length;
         middle[axis] = (one.at - one.unit[a] * middle[a] - one.unit[b] * middle[b]) / one.unit[axis];
+        // (how far apart they lie is read where they overlap: by their planes' distances from the origin, two faces a
+        // hair apart in their lean, 7 m out, met there and stood 15 mm from each other)
+        const gap = Math.abs(two.unit[0] * middle[0] + two.unit[1] * middle[1] + two.unit[2] * middle[2] - two.at);
+        if (gap > ONE_PLANE) continue;
         if (one.unit[1] < -0.9 && middle[1] < ON_FLOOR) continue;
         // (looked at till it's seen, a few places a pair: each asks every triangle)
         if (!patch.seen && patch.tried < SIGHTS) {
