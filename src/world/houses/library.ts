@@ -362,13 +362,14 @@ function scholarDesk(g: Node, M: Mats, b: Build): {
   }
   drum(d, 0.05, 0.06, 0.02, -0.4, 0.76, 0.78, M.brass, 10).name = 'scholar desk candle dish';
   candle(d, M, -0.4, 0.78, 0.78, 0.18, CANDLE);
-  // (his inkwell and its quill in the table's far corner on his left, past his books, the quill leant away from him: by
-  // his book, under where his left forearm rests and his hand goes as he turns a page, the quill stood up through his
-  // sleeve, from play: "fix weird spike sticking through his arm")
-  drum(d, 0.028, 0.032, 0.045, 0.48, 0.76, 0.9, M.dark, 10).name = 'scholar desk inkwell';
+  // (his inkwell and its quill in the table's far corner on his right, past his candle, the quill leant away from him,
+  // 20 cm clear of his arms at the nearest: by his book, under where his left forearm rests, it stood up through his
+  // sleeve as he read, from play: "fix weird spike sticking through his arm"; past his books on his left, it went 3 cm
+  // into the same sleeve as he took a book up off them)
+  drum(d, 0.028, 0.032, 0.045, -0.5, 0.76, 0.88, M.dark, 10).name = 'scholar desk inkwell';
   const quill = new Mesh(shapes.cone(0.011, 0.24, 6), new LitMaterial({ color: 0xf0ece0, roughness: 0.8 }));
-  quill.position.set(0.51, 0.9, 0.94);
-  quill.rotation.set(0.35, 0, -0.3);
+  quill.position.set(-0.53, 0.9, 0.92);
+  quill.rotation.set(0.35, 0, 0.3);
   quill.name = 'scholar desk quill';
   d.add(quill);
   const scroll = new Mesh(shapes.cylinder(0.03, 0.03, 0.36, 10).rotateZ(Math.PI / 2), M.paper);

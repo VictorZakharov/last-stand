@@ -158,6 +158,30 @@ export function limbThrough(joints: readonly Vec3[], standing: readonly Faces[])
   return '';
 }
 
+/** Points along the middle of a slight thing (a quill, a candle), from one end to the other (world). */
+export function pointsAlong(thing: Mesh, count = 13): Vec3[] {
+  thing.updateWorldMatrix(true, false);
+  thing.geometry.computeBoundingBox();
+  const { min, max } = thing.geometry.boundingBox!;
+  const size = max.clone().sub(min);
+  const long = (['x', 'y', 'z'] as const).reduce((a, b) => (size[b] > size[a] ? b : a));
+  const [from, to] = [min.clone().lerp(max, 0.5), min.clone().lerp(max, 0.5)];
+  from[long] = min[long];
+  to[long] = max[long];
+  const at = (share: number) => from.clone().lerp(to, share).applyMatrix4(thing.matrixWorld);
+  return Array.from({ length: count }, (_, k) => at(k / (count - 1)));
+}
+
+/** How deep the deepest of `points` is in a limb `round` thick about the line from `from` to `to` (m; 0 for none). */
+export function deepInLimb(from: Vec3, to: Vec3, round: number, points: readonly Vec3[]): number {
+  const way = to.clone().sub(from);
+  const depths = points.map((point) => {
+    const along = Math.max(0, Math.min(1, point.clone().sub(from).dot(way) / way.lengthSq()));
+    return round - point.distanceTo(from.clone().addScaledVector(way, along));
+  });
+  return Math.max(0, ...depths);
+}
+
 /** Whether the stretch from `from` to `to` goes through the triangle `a`, `b`, `c`, from either side. */
 export function crosses(from: Vec3, to: Vec3, a: Vec3, b: Vec3, c: Vec3): boolean {
   const way = to.clone().sub(from);

@@ -41,6 +41,8 @@ const MIDLINE = 0.1;
 export const ON_BOOK = 0.04;
 /** the beats in which his right hand moves the shut book ungripped: the take off its shelf, the put back */
 const MOVES_IT = ['taking a book from the shelf', 'putting a book back'];
+/** Hollis's beats in which his right hand turns the book's cover, reaching over to it past his middle */
+const TURNS_COVER = ['opening a book', 'closing a book'];
 /** Hollis's beats of a book from his shelf, in his order (world/scholarRounds.ts's `doing`): each must be seen, the
  *  hero's take his rounds' own */
 export const HOLLIS_BEATS = [
@@ -187,7 +189,8 @@ export class BookWatch {
     const right = p.model.root.worldToLocal(j.handR.getWorldPosition(_b)).x;
     // (the wrists swapped, the left right of the right, count as crossed by how far apart)
     const both = (readerOf(p)?.act.reachL ?? 0) > 0.99 && (readerOf(p)?.act.reachR ?? 0) > 0.99;
-    const past = both ? Math.max(-left, right, right - left) : right - left;
+    const reachesOver = TURNS_COVER.includes(readerOf(p)?.rounds.doing ?? '');
+    const past = both && !reachesOver ? Math.max(-left, right, right - left) : right - left;
     if ((s.phase === 'take' || s.phase === 'put') && past > this.crossed) {
       this.crossed = past;
       const swapped = right - left >= Math.max(-left, right);
