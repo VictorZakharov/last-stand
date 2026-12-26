@@ -2,7 +2,7 @@
 // high-backed chair, where none of it is drawn ("for high back chair weapons would just disappear").
 import type { Model } from '../../../src/types';
 import type { Seat } from '../../../src/world/seats';
-import { Mesh, type Node } from './sceneApi.ts';
+import { Mesh, Vec3, type Node } from './sceneApi.ts';
 import type { Lab } from './lab';
 
 /** Whether `node` is drawn: itself and all it hangs from. */
@@ -49,6 +49,38 @@ export function carriedBy(model: Model): Node[] {
   const pieces = (model.stows?.() ?? []).map(({ node }) => node);
   model.root.traverse((node) => { if (node.userData.wornOnStrap) pieces.push(node); });
   return pieces;
+}
+
+/** how far a short weapon may hang from the middle of its hook as he sits (cm) */
+const IN_HOOK = 1.5;
+
+/** What a model has in his hands, as it lists them. */
+export type Held = ReturnType<NonNullable<Model['stows']>>;
+
+/** Whether each short weapon of `held` hangs in its hook on `model`'s belt, the hook drawn; none for one who holds
+ *  anything that doesn't hang there but a shield. (`held` is read before he sits: once it's put by, his model says his
+ *  hands are empty.) */
+export function hangsOnBelt(model: Model, held: Held): boolean[] {
+  const pieces = held.filter(({ node }) => node.name !== 'shield');
+  if (pieces.some(({ belt }) => !belt)) return [];
+  model.root.updateMatrixWorld(true);
+  return pieces.map(({ node, belt }) => {
+    const hangsBy = node.localToWorld(new Vec3(0, belt!.at, 0));
+    const off = hangsBy.distanceTo(belt!.ring.getWorldPosition(new Vec3())) * 100;
+    return off <= IN_HOOK && isDrawn(belt!.ring);
+  });
+}
+
+/** The canary of `hangsOnBelt`: whether the first weapon it reads, taken a hand's length out of its hook, is missed. */
+export function missedOffBelt(model: Model, held: Held): boolean {
+  const piece = held.find(({ belt }) => belt)?.node;
+  if (!piece || !hangsOnBelt(model, held).length) return false;
+  const { x } = piece.position;
+  piece.position.x += 0.1;
+  const missed = hangsOnBelt(model, held).every(Boolean);
+  piece.position.x = x;
+  model.root.updateMatrixWorld(true);
+  return missed;
 }
 
 /** The pieces he held as the sit began (on a high-backed chair, those on his back too), seen on every frame of it: all

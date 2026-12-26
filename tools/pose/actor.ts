@@ -13,10 +13,14 @@ import {
 import { stand, type Stance } from '../../src/entities/models/stance.ts';
 import type { Hand } from '../../src/entities/models/hands.ts';
 import { HoldOn, keepOut } from './holdOn.ts';
+import { turnHook } from '../../src/entities/models/beltHook.ts';
+import type { OnBelt } from '../../src/entities/sitMotions.ts';
 import type { ArmKey, Motion, Place } from './motion.ts';
 import { smooth } from '../../src/util.ts';
-import type { Sample } from './flow.ts';
-import { armOnly, barOf, clearOfSeat, depthInBody, depthInLimb, depthInSeat, pointsOver, throughFace } from './touch.ts';
+import type { Sample, Way } from './flow.ts';
+import {
+  armOnly, barOf, beltShape, clearOfSeat, depthInBody, depthInLimb, depthInSeat, depthInSolids, pointsOver, throughFace,
+} from './touch.ts';
 import { alignTurns, between, listAt, numberAt, swingAt, type Key } from './tracks.ts';
 
 const STEP = 1 / 60;
@@ -58,6 +62,9 @@ export const SEATED_FOOT = 0.45;
 
 type Side = 'L' | 'R';
 
+/** Whether what's put at `place` goes with his body from then on. */
+const onBody = (place: Place): boolean => !!place.chest || !!place.belt || !!place.hook;
+
 /** A piece of his gear: its node, the hand that holds it and how it sits in the drawn hand. */
 interface Piece {
   name: 'weapon' | 'offhand';
@@ -74,6 +81,8 @@ interface Piece {
   front: Vec3;
   /** and the way it pointed */
   up: Vec3;
+  /** its place on his belt, a short weapon's */
+  belt?: OnBelt;
   /** how deep each limb of the arm that holds it is in it as he stands: a shield's strapped to it */
   strapped: Map<string, number>;
   /** what's furthest from its grip, for what it lies on and what it passes through (its own frame) */
@@ -86,8 +95,9 @@ type ArmPose = number[];
 /** Where a joint or a piece is, the way it points (its own +y), and where that is in his chest's frame. */
 export interface Spot { at: number[]; points: number[]; chest: number[] }
 
-/** Where his drawn hands (left, right) and his pieces are at a frame (world). */
-export interface Drawn { hands: Vec3[]; pieces: { at: Vec3; turn: Quat }[] }
+/** Where his drawn hands (left, right), his pieces, his chest and his hips are at a frame (world). */
+export interface Drawn { hands: Vec3[]; pieces: PlaceNow[]; chest: PlaceNow; hips: PlaceNow }
+export interface PlaceNow { at: Vec3; turn: Quat }
 
 /** One of his pieces as a frame has it: where (world, seven numbers: a place and a turn), the drawn hand that holds it,
  *  the place it's at or on its way to, and how high its lowest point is (m). */
@@ -106,6 +116,10 @@ export interface Laid {
   /** how far each empty hand is at rest on his leg, and that thigh as the drawn hand sees it */
   onLeg: Record<Side, { share: number; hand: number[]; thigh: number[] }>;
   chest: number[];
+  hips: number[];
+  /** where each piece's hook on his belt is, and how far up the piece from its grip it hangs */
+  rings: (number[] | null)[];
+  hangs: (number | null)[];
   pieces: Partial<Record<'weapon' | 'offhand', LaidPiece>>;
 }
 
@@ -128,11 +142,15 @@ export interface Read {
   joints: Record<string, { most: number; at: number }>;
   /** each piece, step by step */
   moves: Record<string, Sample[]>;
+  /** and each of his drawn hands */
+  hands: Record<Side, { t: number; at: Way }[]>;
 }
 
 export class Actor {
   readonly model: Model;
-  readonly read: Read = { solved: [], into: {}, twist: {}, raised: {}, hold: {}, load: {}, moves: {}, joints: {} };
+  readonly read: Read = {
+    solved: [], into: {}, twist: {}, raised: {}, hold: {}, load: {}, moves: {}, joints: {}, hands: { L: [], R: [] },
+  };
   private pieces: Piece[] = [];
   private fists: Record<Side, Map<Node, Quat>> = { L: new Map(), R: new Map() };
   private stood: Record<Side, ArmPose> = { L: [], R: [] };
@@ -141,6 +159,8 @@ export class Actor {
   private readonly angles: Record<Side, (ArmAngles | undefined)[]> = { L: [], R: [] };
   private clock = 1;
   private readonly shape: BodyShape;
+  /** his belt, where something goes onto it */
+  private readonly belt: BodyShape;
   /** an archer's quiver, on his back */
   private readonly quiver: Limb | null;
   /** a two-hander as his left hand has it (its own frame) */
@@ -167,6 +187,8 @@ export class Actor {
     const joints = this.model.joints!;
     this.holds = { L: new HoldOn(joints, true, this.drawn('L')), R: new HoldOn(joints, false, this.drawn('R')) };
     this.shape = bodyShape(joints, { L: this.drawn('L'), R: this.drawn('R') });
+    const hangs = Object.values(motion.places).some(({ hook }) => hook);
+    this.belt = beltShape(joints, hangs ? motion.hero : '');
     const quiver = this.model.root.getObjectByName('quiver');
     this.quiver = quiver ? barOf(quiver, 'quiver') : null;
     for (const piece of this.pieces) {
@@ -218,7 +240,8 @@ export class Actor {
     const { pieces, places, seconds } = this.motion;
     const gripped = stretchesHeld(pieces?.[name] ?? [], places, seconds);
     const ways = { front: new Vec3(), up: new Vec3(0, 1, 0) };
-    return { name, side, node, parts, inHand, held, gripped, corners, ...ways, strapped };
+    const belt = this.model.stows?.().find((each) => each.node === node)?.belt;
+    return { name, side, node, parts, inHand, held, gripped, corners, ...ways, strapped, belt };
   }
 
   private drawn(side: Side): Node {
@@ -323,6 +346,14 @@ export class Actor {
     return this.second && both?.length ? nearOf(both, t, FINGERS) : 0;
   }
 
+  /** Where each of his hands is. */
+  private readHands(t: number): void {
+    for (const side of ['L', 'R'] as const) {
+      const at = new Vec3().setFromMatrixPosition(this.drawn(side).matrixWorld).toArray() as unknown as Way;
+      this.read.hands[side].push({ t, at });
+    }
+  }
+
   /** How far his left hand has slid from where it holds the haft, while it does. */
   private readHaft(t: number): void {
     if (!this.second || this.onHaft(t) < 1) return;
@@ -347,7 +378,7 @@ export class Actor {
       const keys = (side === 'L' ? this.motion.armL : this.motion.armR) ?? [];
       const next = keys.findIndex(([at]) => at > t);
       const near = keys.slice(Math.max(0, next - 1), next + 1).map(([, to]) => to);
-      const reaches = near.some((to) => to !== 'stood' && to !== 'rest' && this.placeOf(to).chest);
+      const reaches = near.some((to) => to !== 'stood' && to !== 'rest' && onBody(this.placeOf(to)));
       if (next < 0 || reaches) continue;
       const [shoulder] = armJoints(this.model.joints!, side === 'L');
       const { elevation } = shoulderAngles(shoulder.quaternion, side === 'L');
@@ -391,6 +422,8 @@ export class Actor {
     return {
       hands: [placeOf(this.drawn('L')).at, placeOf(this.drawn('R')).at],
       pieces: this.pieces.map(({ node }) => placeOf(node)),
+      chest: placeOf(this.model.joints!.chest),
+      hips: placeOf(this.model.joints!.hips),
     };
   }
 
@@ -429,6 +462,10 @@ export class Actor {
       handL: row(this.drawn('L')),
       onLeg: { L: onLeg('L'), R: onLeg('R') },
       chest: row(j.chest),
+      hips: row(j.hips),
+      rings: this.pieces.map(({ belt }) => (
+        belt ? [...belt.ring.getWorldPosition(new Vec3()).toArray(), 0, 0, 0, 1] : null)),
+      hangs: this.pieces.map(({ belt }) => belt?.at ?? null),
       elbows: { L: placeOf(j.elbowL).at, R: placeOf(j.elbowR).at },
       pieces: Object.fromEntries(pieces),
     };
@@ -454,7 +491,9 @@ export class Actor {
   private onLeg(side: Side, t: number): number {
     const keys = side === 'L' ? this.motion.armL : this.motion.armR;
     if (!keys?.length) return 0;
-    const rests = ([, to]: Key<ArmKey>) => (this.motion.places[to as string]?.thigh === undefined ? 0 : 1);
+    // (a place said from his hip joint is only on its way by it: held to his thigh there, his hand strayed 11 cm in the
+    // game)
+    const rests = ([, to]: Key<ArmKey>) => (this.motion.places[to as string]?.thigh ? 1 : 0);
     const next = keys.findIndex(([at]) => at > t);
     if (next < 0) return rests(keys.at(-1)!);
     if (next === 0) return rests(keys[0]);
@@ -491,8 +530,9 @@ export class Actor {
   private goalOf(place: Place, piece: Piece): Mat4 {
     const y = vectorOf(place.points).normalize();
     if (place.round && place.faces) {
-      if (place.chest) y.copy(piece.up).transformDirection(this.model.joints!.chest.matrixWorld.clone().invert());
-      else y.copy(piece.up);
+      y.copy(piece.up);
+      const carrier = this.carrierOf(place);
+      if (carrier) y.transformDirection(carrier.matrixWorld.clone().invert());
       y.projectOnPlane(vectorOf(place.faces).normalize()).normalize();
     }
     const front = vectorOf(place.faces ?? (Math.abs(y.y) > 0.9 ? [0, 0, 1] : [0, 1, 0]));
@@ -504,8 +544,36 @@ export class Actor {
       z.negate();
     }
     const out = new Mat4().makeBasis(x, y, z).setPosition(vectorOf(place.grip));
+    if (place.hook) out.setPosition(this.hungAt(piece, y).add(vectorOf(place.grip)));
     if (place.on) out.setPosition(this.laidOn(place, piece, out));
-    return place.chest ? out.premultiply(this.model.joints!.chest.matrixWorld) : out;
+    const carrier = this.carrierOf(place);
+    return carrier ? out.premultiply(carrier.matrixWorld) : out;
+  }
+
+  /** The joint that carries what's put at `place`: his chest what's on his back, his hips what's on his belt. */
+  private carrierOf(place: Place): Node | null {
+    const { chest, hips } = this.model.joints!;
+    if (place.belt || place.hook) return hips;
+    return place.chest ? chest : null;
+  }
+
+  /** Where `piece`'s grip is as it hangs in its hook, pointing along `way` (his hips' frame). */
+  private hungAt(piece: Piece, way: Vec3): Vec3 {
+    const { belt } = piece;
+    if (!belt) throw new Error(`no hook on his belt for his ${piece.name}`);
+    const ring = belt.ring.getWorldPosition(new Vec3());
+    return this.model.joints!.hips.worldToLocal(ring).addScaledVector(way, -belt.at);
+  }
+
+  /** Each hook's ring turned to what lies in it. */
+  private turnHooks(t: number): void {
+    for (const { belt, node, name } of this.pieces) {
+      const goes = this.motion.pieces?.[name] ?? [];
+      if (!belt || !goes.some(([at, where]) => at <= t && this.motion.places[where]?.hook)) continue;
+      const [grip, turn] = [new Vec3(), new Quat()];
+      node.matrixWorld.decompose(grip, turn, new Vec3());
+      turnHook(belt.ring, { grip, turn, at: belt.at });
+    }
   }
 
   /** The grip's place with the piece's lowest point on the ground or the seat, and leaning on the seat if it does. */
@@ -544,7 +612,9 @@ export class Actor {
     this.model.root.position.z = this.ahead * (1 - (sit?.w ?? 0));
     this.animate(sit, () => this.lay(t));
     this.model.root.updateMatrixWorld(true);
+    this.turnHooks(t);
     this.readArms(t);
+    this.readHands(t);
     this.readRaised(t);
     this.readHaft(t);
     for (const piece of this.pieces) {
@@ -773,7 +843,7 @@ export class Actor {
     // (his shoulder bears it as he carries it and as it goes over onto his back; the ground once it's there, not on its
     // way: passed over then, a sword held out at arm's length was never read)
     const landed = at?.on && footOf(piece.corners, piece.node.matrixWorld).y < 0.04;
-    if (!at || landed || at.chest) return;
+    if (!at || landed || onBody(at)) return;
     const middle = new Vec3().setFromMatrixPosition(piece.node.matrixWorld).addScaledVector(points, heft.out);
     const hips = new Vec3().setFromMatrixPosition(this.model.joints!.hips.matrixWorld);
     this.keepWorst(this.read.load, 'his back', Math.hypot(middle.x - hips.x, middle.z - hips.z) * 100, t);
@@ -990,10 +1060,12 @@ export class Actor {
     const where = this.whereIs(piece, t);
     // (his shoulder bears it as he carries it, the ground once it's down)
     // (lying on his back it goes as he does)
-    const onHim = !coming && !!this.motion.places[where]?.chest;
+    const onHim = !coming && !!this.motion.places[where] && onBody(this.motion.places[where]);
     const borne = piece.name === 'weapon' && !!HEFT[this.motion.weapon ?? ''] && where !== 'hand' && !onHim
       && footOf(piece.corners, piece.node.matrixWorld).y > 0.04;
-    (this.read.moves[piece.name] ??= []).push({ t, grip, points, where, coming, borne });
+    // (his arm still goes with it a moment after he lets it go, and before he takes it)
+    const slid = followsAt(piece.gripped, t) > 0.5 ? this.slidAt(piece, t, 'holds') : undefined;
+    (this.read.moves[piece.name] ??= []).push({ t, grip, points, where, coming, borne, slid });
   }
 
   /** The deepest `piece` has been in the ground, the seat and his body. */
@@ -1004,6 +1076,7 @@ export class Actor {
       ['the ground', -Math.min(...points.map(({ y }) => y))],
       ['the seat', depthInSeat(points, this.motion.seat)],
       [`his ${body.part}`, body.depth],
+      ['his belt', depthInSolids(points, this.belt).depth],
       ['his quiver', this.quiver ? depthInLimb(points, this.quiver) : 0],
       ...this.shape.limbs.map((limb): [string, number] => [`his ${limb.name}`, this.limbIn(piece, points, limb, t)]),
     ];
@@ -1056,13 +1129,15 @@ function outlineOf(corners: Vec3[]): Vec3[] {
 
 /** The gear a motion's hero wears, his hands `full` or free. */
 export function gearOf(motion: Motion, full: boolean): Gear {
-  return {
-    weapon: full ? motion.weapon ?? null : null,
-    twoHanded: full && !!motion.twoHanded,
-    shield: full && !!motion.shield,
-    offWeapon: full ? motion.offWeapon ?? null : null,
+  const worn: Gear = {
+    weapon: motion.weapon ?? null,
+    twoHanded: !!motion.twoHanded,
+    shield: !!motion.shield,
+    offWeapon: motion.offWeapon ?? null,
     helm: false, chest: true, hands: true, rarity: {},
   };
+  // (put by, as the game says it: with nothing said, a mage's wand was drawn as his staff)
+  return full ? worn : { ...worn, weapon: null, twoHanded: false, shield: false, offWeapon: null, putBy: worn };
 }
 
 /** An arm's pose with its shoulder said by the way the upper arm goes and its turn about itself (radians), in place:

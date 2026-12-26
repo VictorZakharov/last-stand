@@ -8,7 +8,7 @@ import type { SitOptions } from '../sit';
 export async function sit(lab: Lab, command: SitOptions): Promise<Report> {
   if (command.poses) {
     const { sitPoses } = await import('../sitPoses');
-    return sitPoses(lab, command.seats, command.fixture);
+    return sitPoses(lab, command.seats, command.fixture, command.holdings);
   }
   if (command.film) {
     const { sitClips } = await import('../sitClip');

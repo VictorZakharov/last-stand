@@ -9,7 +9,7 @@ const STEP = 1 / 60;
 /** how long he stands before he's asked, is left sat, and may take over the walk, a way down or a way up (s) */
 const STANDS = 3, SITS = 1.2, MOST = 14;
 /** how deep what he carries may go into him, the seat, a bed's soft bedding and the floor (cm) */
-const INTO = { body: 6, seat: 5, bedding: 7, floor: 3 };
+const INTO = { body: 6, belt: 2, seat: 5, bedding: 7, floor: 3 };
 /** how far a hand or a piece's grip may go in a frame, and an elbow (cm: a blow of his goes 30), and a piece turn
  *  (degrees) */
 const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40, lapTurns: 18 };
@@ -22,6 +22,9 @@ const UNSEEN = 'nothing in his hands';
  *  still turn once it's drawn (degrees: drawn at once, a staff swung up through 90 from behind him; a two-hander settles
  *  12 to 13 as his other hand takes its handle, a one-hander 1), in how long (s) */
 const COMES_BACK = { within: 0.5, turns: 20, over: 0.4 };
+/** on a stool where his hands are needed a short weapon hangs on his belt: how far the point it hangs by may be from
+ *  its hook's middle (cm) */
+const IN_HOOK = 1.5;
 /** his sit's phases from when he begins to go down until he's up */
 const SEATED = ['down', 'sat', 'up'];
 /** how deep things are is read one frame in so many: it is most of what a sit costs to read */
@@ -48,12 +51,14 @@ await paintNothing(load);
 const { Node, PerspectiveCamera, Quat, Vec3 } = await load('/src/engine/api/index.ts');
 const { G } = await load('/src/state.ts');
 const { initLights } = await load('/src/fx/lights.ts');
+const { handsNeeded } = await load('/src/world/seats.ts');
+const { SLOT_INFO } = await load('/src/data/items.ts');
 const { bodyShape, breaches, measureBody } = await load('/src/entities/models/anatomy.ts');
 const { armsInLegs } = await load('/tools/lab/page/armsInLegs.ts');
 const { armsInBody } = await load('/tools/lab/page/armsIn.ts');
 const { motionNamed } = await load('/src/entities/sitMotions.ts');
 const { seatSpotAt } = await load('/src/world/seats.ts');
-const { depthInBody, pointsOver } = await load('/tools/pose/touch.ts');
+const { beltShape, depthInBody, depthInSolids, pointsOver } = await load('/tools/pose/touch.ts');
 G.scene = new Node();
 // (how large he is on the screen: a window 720 high)
 G.renderer = { domElement: { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720 } };
@@ -67,10 +72,10 @@ await stageSeat(load, 'log');
 const hero = await buildHero(load, classId);
 hero.sits = true;
 
-/** What the class can hold, by the weapons its data names. */
+/** What the class can hold, by the weapons its data names (the mage's are the items' own). */
 function holdings() {
   const { bases, twoHanded = [], dualWield } = hero.cls;
-  const weapons = bases?.weapon ?? [hero.gear.weapon];
+  const weapons = bases?.weapon ?? SLOT_INFO.weapon.bases;
   const school = hero.gear.school;
   const alone = (weapon) => ({ name: weapon, gear: { weapon, twoHanded: twoHanded.includes(weapon), school } });
   const all = weapons.map(alone);
@@ -153,6 +158,14 @@ function reachOf(joints, left) {
   return shoulder.distanceTo(hand) / (shoulder.distanceTo(elbow) + elbow.distanceTo(hand));
 }
 
+/** How far a short weapon is from the hook it hangs in (cm), and whether that's drawn. */
+function offHook({ node, belt }) {
+  const { at, turn } = placeOf(node);
+  const way = new Vec3(0, 1, 0).applyQuaternion(turn);
+  const off = at.addScaledVector(way, belt.at).sub(placeOf(belt.ring).at);
+  return { off: off.length() * 100, drawn: isDrawn(belt.ring) };
+}
+
 /** The canary: a piece put off by a hand's length, or drawn where none is. */
 function spoil(node, hides) {
   if (!hides) node?.position.addScalar(0.2);
@@ -160,6 +173,11 @@ function spoil(node, hides) {
     for (let up = node; up && up !== hero.obj; up = up.parent) up.visible = true;
     node.traverse((part) => { part.visible = true; });
   }
+}
+
+/** The belt's canary: a piece put through the middle of his belt for a frame. */
+function sink(node, { solids: [belt] }) {
+  node.position.copy(node.parent.worldToLocal(belt.at.localToWorld(belt.c.clone())));
 }
 
 /** What he carries coming back up from a high-backed chair, read frame by frame once he's on his feet: all of it drawn
@@ -206,10 +224,14 @@ async function play(holding, kind) {
     hero.model.root.updateMatrixWorld(true);
   };
   const { model } = hero, { joints, hands } = model;
-  const pieces = model.stows().map(({ node, left }) => ({
-    node, hand: hands[left ? 'L' : 'R'].vis, points: pointsOver(node), left,
+  const pieces = model.stows().map(({ node, left, belt }) => ({
+    node, hand: hands[left ? 'L' : 'R'].vis, points: pointsOver(node), left, belt,
     name: node.name || (left ? 'offhand' : 'weapon'),
   }));
+  // (all he holds short but his shield, on a stool in a room where he plays or drinks)
+  const { half, room } = SEAT_KINDS[kind];
+  const short = pieces.some(({ belt }) => belt) && pieces.every(({ belt, name }) => belt || name === 'shield');
+  const hangs = short && half === 0 && !hides && handsNeeded(seat, room ?? null);
   // (undrawn with the rest in a high-backed chair, and in no hand: the ranger's quiver)
   const strapped = [];
   model.root.traverse((node) => { if (node.userData.wornOnStrap) strapped.push({ name: node.name, node }); });
@@ -220,6 +242,7 @@ async function play(holding, kind) {
     if (t > STANDS / 2) pieces.forEach(({ node, hand }, k) => stood[k].push(inHand(node, hand)));
   }
   const shape = bodyShape(joints, { L: hands.L.vis, R: hands.R.vis });
+  const belt = beltShape(joints, hangs ? classId : '');
   const spot = seatSpotAt(seat, 0, 0, hero.pos, hero.radius);
   if (!spot) return { name: `${holding.name} on the ${kind}`, wrong: ['no spot on it'], by: 'none' };
   hero.sitting.takeSeat(hero, spot);
@@ -272,6 +295,12 @@ async function play(holding, kind) {
     for (const { limb, solid, depth } of armsInBody(joints)) {
       worst.see(`${limb} into his ${solid}`, depth * 100, IN_TRUNK, when);
     }
+    if (hangs && !by.startsWith('belt-')) worst.see('no motion onto his belt', 1, 0, when);
+    for (const piece of hangs && at === 'sat' ? carried.filter(({ belt }) => belt) : []) {
+      const { off, drawn } = offHook(piece);
+      worst.see(`${piece.name} off its hook`, off, IN_HOOK, when);
+      if (!drawn) worst.see(`${piece.name}'s hook not drawn`, 1, 0, when);
+    }
     for (const { name, node, hand, points, left } of carried) {
       if (!isDrawn(node)) worst.see(`${name} not shown`, 1, 0, when);
       const world = points.map((point) => point.clone().applyMatrix4(node.matrixWorld));
@@ -281,6 +310,7 @@ async function play(holding, kind) {
       }
       const { part, depth } = depthInBody(world, joints, shape);
       worst.see(`${name} into his ${part}`, depth * 100, INTO.body, when);
+      worst.see(`${name} into his belt`, depthInSolids(world, belt).depth * 100, INTO.belt, when);
       inSeat.push({ name, depth: depthInSeat(world, seat), into, when });
       worst.see(`${name} into the floor`, -Math.min(...world.map(({ y }) => y)) * 100, INTO.floor, when);
     }
@@ -291,6 +321,8 @@ async function play(holding, kind) {
       frame();
       // (one frame of it, put off by a hand's length)
       if (canary && name === 'up' && Math.abs(since - 0.5) < STEP / 2) spoil(pieces[0]?.node, hides);
+      if (canary && name === 'sat' && hangs) spoil(pieces.find(({ belt }) => belt).node, false);
+      if (canary && name === 'down' && hangs && Math.abs(since - 1) < STEP / 2) sink(pieces[0].node, belt);
       hero.model.root.updateMatrixWorld(true);
       read();
       if (done()) {
@@ -333,7 +365,11 @@ async function play(holding, kind) {
     worst.see(`${name} in his fist, up again, turned`, back[k].turned, left ? BACK.leftTurned : BACK.turned, 'the end');
   });
   const lasts = `down ${(took.down ?? 0).toFixed(1)} s, up ${(took.up ?? 0).toFixed(1)} s`;
-  return { name: `${holding.name} on the ${kind}`, by, lasts, wrong: worst.lines() };
+  const wrong = worst.lines();
+  for (const said of canary && hangs ? ['into his belt', 'off its hook'] : []) {
+    if (!wrong.some((line) => line.includes(said))) throw new Error(`the canary (${holding.name} ${said}) was missed`);
+  }
+  return { name: `${holding.name} on the ${kind}`, by, lasts, wrong };
 }
 
 /** Every motion's file at hand, as his walk to a seat fetches it in play. */

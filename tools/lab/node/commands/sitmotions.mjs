@@ -13,7 +13,8 @@ export default {
     only: { kind: 'list', usage: 'a,b', help: 'the holdings whose name has any of these' },
     seats: {
       kind: 'list', usage: 'log,fire',
-      help: 'these seats alone: bench, log, column, stone, stool, tavern, tavernbench, bed, armchair, chesschair, fire',
+      help: 'these seats alone: bench, log, column, stone, stool, tavern, barstool, tavernbench, bed, '
+        + 'armchair, chesschair, fire',
     },
     canary: { kind: 'switch', help: 'a piece moved off as he gets up: it must be found' },
   },

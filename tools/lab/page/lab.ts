@@ -459,6 +459,8 @@ export interface Fixture {
   /** with `gear`, the weapon he holds that way, by its base (Maul: a two-hander's grips are its own); the class's first
    *  of the style by default */
   weapon?: string;
+  /** a mage's off-hand item, by its base (Orb), hung at his hip; as the boot rolled it by default */
+  offhand?: string;
   /** the hero built afresh first, as the lobby's class switch builds him, so the run comes out the same whatever ran
    *  before it on the page (set up again over the same hero, a gait scenario's every line moved with the scenarios
    *  run before it: his walk cycle, his leg IK's smoothed speed, turn and twist, his aim's hold all carried over).
@@ -1054,6 +1056,7 @@ export class Lab {
    *  that takes him to the lobby after it, which dresses him in his profile's gear as it shows (`sit`'s village). */
   wield(fixture: Fixture): void {
     if (fixture.gear) this.hold(fixture.gear, fixture.weapon);
+    if (fixture.offhand) this.hang(fixture.offhand);
     if (fixture.wear) this.dress(fixture.wear);
     if (fixture.rarity) this.glowAs(fixture.rarity);
   }
@@ -1071,6 +1074,13 @@ export class Lab {
     this.model.setGear?.(gear);
     // (the hotbar shows the bar the gear brought: left as it was, a fire staff's showed the arcane bolt)
     buildHotbar(this.player);
+  }
+
+  /** The mage with `offhand` at his hip. */
+  private hang(offhand: string): void {
+    const gear = { ...this.player.gear, bases: { ...this.player.gear.bases, offhand } };
+    this.player.gear = gear;
+    this.model.setGear?.(gear);
   }
 
   /** The hero wearing `armour` and nothing else of it, as the player sees him dressed. */

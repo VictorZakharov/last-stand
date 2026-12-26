@@ -21,12 +21,13 @@ export default {
       usage: 'a,b',
       help: 'the seats tried: log, stone, column, fire, brazier, the village\'s bench, and in its '
         + 'houses the records\' stool, the tavern\'s barstool and tavernbench, the library\'s armchair and the '
-        + 'chessboards\' high-backed chairs, chesschair (the library\'s), shopchair and homechair (all by default)',
+        + 'chessboards\' seats: chessstool (the tavern\'s), and the high-backed chesschair (the library\'s), '
+        + 'shopchair and homechair (all by default)',
     },
     poses: {
       kind: 'switch',
-      help: 'no measures: the warrior sat, each way of holding his gear on each seat, numbered pictures from three '
-        + 'sides',
+      help: 'no measures: the hero sat, each way of holding his gear on each seat, numbered pictures from three '
+        + 'sides (with --holdings, those named alone: "Two axes")',
     },
     film: {
       kind: 'switch',

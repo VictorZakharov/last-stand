@@ -35,7 +35,8 @@ export function whereSaid({ t, spots }) {
 
 /** What was read of a motion, a line each: each arm solved, and what's wrong with it (short of a place it only goes by
  *  is no fault: of one where it lets a piece go or takes it, it is). */
-export function saidOf({ solved, into, twist, raised, hold, load, joints, flows, stops }, { pieces = {}, places }) {
+export function saidOf(read, { pieces = {}, places }) {
+  const { solved, into, twist, raised, hold, load, joints, flows, stops, hops, leaps = {} } = read;
   const laid = new Set(Object.values(pieces).flat().map(([, where]) => where));
   const lines = solved.map(({ side, at, to, arm }) => {
     const wrong = [...arm.faults];
@@ -81,6 +82,15 @@ export function saidOf({ solved, into, twist, raised, hold, load, joints, flows,
   }
   const stopped = stops.map((at) => at.toFixed(2)).join(', ');
   if (stopped) lines.push(`LOOK: the weapon stops in the air on its way at ${stopped} s`);
+  for (const [piece, { piece: jumps, fist }] of Object.entries(hops)) {
+    const when = (moments) => moments.map((at) => at.toFixed(2)).join(', ');
+    if (jumps.length) lines.push(`LOOK: the ${piece} jumps from one frame to the next at ${when(jumps)} s`);
+    if (fist.length) lines.push(`LOOK: his fist jumps along the ${piece} at ${when(fist)} s`);
+  }
+  for (const [side, moments] of Object.entries(leaps)) {
+    const when = moments.map((at) => at.toFixed(2)).join(', ');
+    if (when) lines.push(`LOOK: his hand ${side} jumps from one frame to the next at ${when} s`);
+  }
   for (const [piece, stretches] of Object.entries(flows)) {
     for (const { from, to, waved, jerk, at } of stretches) {
       const said = [];

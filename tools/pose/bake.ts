@@ -4,7 +4,7 @@ import { Quat, Vec3, type Node } from '../../src/engine/api/index.ts';
 import { trackOf, type BakedMotion, type BakedPiece, type Track } from '../../src/entities/bakedMotion.ts';
 import { Actor, type Drawn, type Laid, type LaidPiece } from './actor.ts';
 import { nearOf, stretchesHeld, takesOf } from './kept.ts';
-import type { Motion } from './motion.ts';
+import type { Motion, Point } from './motion.ts';
 import { stepsCounted } from './tracks.ts';
 
 const FRAMES = 60;
@@ -135,8 +135,11 @@ function bakePiece(motion: Motion, rows: Laid[], name: 'weapon' | 'offhand'): Ba
   const held = stretchesHeld(keys, motion.places, motion.seconds);
   const gripped = (frame: number) => held.some(([from, to]) => frame >= from * FRAMES - 1 && frame <= to * FRAMES + 1);
   const on = pieces.map((_, frame) => nearOf(held, frame / FRAMES, 0.22));
-  const chest = pieces.map(({ where }, frame) => !!motion.places[where]?.chest && !gripped(frame));
-  const lands = pieces.map(({ where, low }) => where !== 'hand' && !motion.places[where]?.chest && low < ON_GROUND);
+  const onHim = (where: string) => !!motion.places[where]?.chest || !!motion.places[where]?.hook;
+  const belt = keys.some(([, where]) => motion.places[where]?.hook);
+  const carrier = (row: Laid) => placeOfRow(belt ? row.hips : row.chest);
+  const chest = pieces.map(({ where }, frame) => onHim(where) && !gripped(frame));
+  const lands = pieces.map(({ where, low }) => where !== 'hand' && !onHim(where) && low < ON_GROUND);
   const floor = pieces.map((_, frame) => !chest[frame] && (lands[frame] || !gripped(frame)));
   const [byFloor, byChest] = [shareRows(floor), shareRows(chest)];
   const inHand = (frame: number) => byFloor[frame] + byChest[frame] < 1 || on[frame] > 0;
@@ -154,12 +157,20 @@ function bakePiece(motion: Motion, rows: Laid[], name: 'weapon' | 'offhand'): Ba
     })),
     floor: any(byFloor) ? places(pieces.map(({ at }, k) => (byFloor[k] > 0 ? [...at] : null))) : undefined,
     chest: any(byChest) ? places(pieces.map(({ at }, k) => {
-      return byChest[k] > 0 ? numbersOf(seenFrom(placeOfRow(rows[k].chest), placeOfRow(at))) : null;
+      return byChest[k] > 0 ? numbersOf(seenFrom(carrier(rows[k]), placeOfRow(at))) : null;
     })) : undefined,
+    belt: belt ? beltOf(rows[0], name) : undefined,
     held: trackOf(byFloor.map((by, k) => [by, byChest[k], on[k]]), [SHARE, SHARE, SHARE]),
     leans: pieces.some(({ where }) => motion.places[where]?.leans) || undefined,
     lands: stretches,
   };
+}
+
+/** Where the hook `name` hangs in is on his hips, and how far up it from its grip the hook has it. */
+function beltOf(row: Laid, name: 'weapon' | 'offhand'): BakedPiece['belt'] {
+  const k = Object.keys(row.pieces).indexOf(name);
+  const ring = seenFrom(placeOfRow(row.hips), placeOfRow(row.rings[k]!)).at;
+  return { ring: ring.toArray().map((value) => Math.round(value * 1e4) / 1e4) as Point, at: row.hangs[k]! };
 }
 
 /** How many times faster than he was posed he can go at each frame, nothing he carries and no arm of his flung: hurried

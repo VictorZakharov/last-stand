@@ -47,9 +47,9 @@ async function joinAll({ files }) {
 }
 
 /** The motions made into the game's files, or played beside them: whether all went well. */
-async function bake({ files, check, quick }) {
+async function bake({ files, check, quick, told }) {
   const { bakeAll } = await import('./baking.mjs');
-  return bakeAll(files, { check, others: !quick });
+  return bakeAll(files, { check, others: !quick, told });
 }
 
 const words = process.argv.slice(2);

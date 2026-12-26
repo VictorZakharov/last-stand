@@ -10,8 +10,11 @@ export interface BakedPiece {
   hand: Track;
   /** where it is on the floor he sits on or by: from the middle of where he sits, +z the way he faces, its floor 0 */
   floor?: Track;
-  /** where it is in his chest's frame */
+  /** where it is in his chest's frame, or in his hips' where it goes on his belt */
   chest?: Track;
+  /** hung in the hook at his hip: where that hook's ring was as it was posed (his hips' frame, m), and how far up the
+   *  piece from its grip the ring had it */
+  belt?: { ring: [number, number, number]; at: number };
   /** how far the floor has it and how far his chest does, his hand the rest; and how far his fist is on it (0 to 1
    *  each) */
   held: Track;

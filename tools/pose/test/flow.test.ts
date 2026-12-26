@@ -1,7 +1,7 @@
 // How a piece moves in his hand, read (flow.ts): by Node, no page.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flowsOf, stopsOf, type Sample, type Way } from '../flow.ts';
+import { flowsOf, hopsOf, leapsOf, stopsOf, type Sample, type Way } from '../flow.ts';
 
 const STEP = 1 / 60;
 const RAD = Math.PI / 180;
@@ -54,4 +54,31 @@ test('one let down in two moves stops between them, one let down in one does not
   assert.equal(more.length, 0);
   assert.deepEqual(stopsOf(borne(carried((share) => 120 * eased(share)))), []);
   assert.deepEqual(stopsOf(inTwo.map((sample) => ({ ...sample, borne: false }))), []);
+});
+
+test('a piece that hops on its way to a place is said, and when; one that swings there is not', () => {
+  const going = (turned: (share: number) => number) => carried(turned).map((sample) => ({ ...sample, where: 'belt' }));
+  const hopped = hopsOf(going((share) => (share < 0.5 ? 20 * share : 40 + 20 * share)));
+  assert.equal(hopped.piece.length, 1);
+  assert.ok(Math.abs(hopped.piece[0] - 1) < 0.05, `at ${hopped.piece[0]}`);
+  assert.deepEqual(hopsOf(going((share) => 120 * eased(share))), { piece: [], fist: [] });
+  const landed = hopsOf(going((share) => Math.min(60, 240 * share)));
+  assert.deepEqual(landed.piece, [], 'one that lands and stops has not hopped');
+});
+
+test('a hand that is elsewhere a frame later is said, and when; one that goes there fast is not', () => {
+  const hand = (over: (share: number) => number) => (
+    Array.from({ length: 61 }, (_, k) => ({ t: k * STEP, at: [0, over(k / 60), 0] as Way })));
+  const [when, ...more] = leapsOf(hand((share) => (share < 0.5 ? 0.3 * share : 0.23 + 0.3 * share)));
+  assert.ok(Math.abs(when - 0.5) < 0.05 && !more.length, `at ${when}`);
+  assert.deepEqual(leapsOf(hand((share) => 1.6 * eased(share))), []);
+});
+
+test('a fist that hops along what it holds is said, one that slides is not, and none is read once it has let go', () => {
+  const held = (slid: (share: number) => number | undefined) => (
+    carried(() => 0).map((sample, k) => ({ ...sample, slid: slid(k / 120) }))
+  );
+  assert.equal(hopsOf(held((share) => (share < 0.5 ? 0 : -0.09))).fist.length, 1);
+  assert.deepEqual(hopsOf(held((share) => -0.09 * eased(share))).fist, []);
+  assert.deepEqual(hopsOf(held((share) => (share < 0.5 ? -0.09 : undefined))).fist, []);
 });

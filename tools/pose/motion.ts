@@ -57,6 +57,10 @@ export interface Place {
   through?: boolean;
   /** carried by his chest from then on (his back), the numbers measured from his chest */
   chest?: boolean;
+  /** carried by his hips from then on (his belt), the numbers measured from his hips */
+  belt?: boolean;
+  /** on the hook at his left or his right hip (`Stowed.belt`): `grip` how far from where it hangs there, 0 hanging */
+  hook?: 'L' | 'R';
 }
 
 /** An arm at a key: as he stood holding it all, as his body's own pose has it, reaching a place (by its name), or
@@ -69,8 +73,9 @@ export interface Motion {
   twoHanded?: boolean;
   shield?: boolean;
   offWeapon?: string;
-  /** what he sits on: the ground, or a seat with its top so high and so deep; none, he stands */
-  seat?: { kind: 'ground' | 'log' | 'bench'; top?: number; depth?: number };
+  /** what he sits on: the ground, or a seat with its top so high and so deep (a stool as wide as it's deep); none, he
+   *  stands */
+  seat?: { kind: 'ground' | 'log' | 'bench' | 'stool'; top?: number; depth?: number };
   seconds: number;
   /** the stretches his left hand is on a two-hander's haft too (s): he carries it on his shoulder in his right alone */
   both?: [from: number, to: number][];

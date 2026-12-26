@@ -22,6 +22,7 @@ import { groundHeight } from '../../../src/world/ground';
 import { SIT_REACH, seatSpot, seatStands, seatTopAt, type Seat, type SeatSpot } from '../../../src/world/seats';
 // (by its name alone: main hasn't `furtherOut`, and a named import of it stops an A/B's page loading there)
 import * as Seats from '../../../src/world/seats';
+import { chessTable } from '../../../src/world/chessTable';
 import { SIT } from '../../../src/entities/sitting';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
 import type { PlaceId } from '../../../src/data/biomes';
@@ -209,8 +210,9 @@ export interface SeatCase {
   views: ViewName[];
   /** what he's asked to do from it, in turn */
   asks: Ask[];
-  /** a chessboard's high-backed chair, read by `sitHighBacked.ts` alone */
-  highBacked?: true;
+  /** a seat at a chessboard, read by `sitHighBacked.ts` alone: its board opens as he's sat, and closing it gets him
+   *  up */
+  atBoard?: true;
 }
 
 /** An ask: a step or an attack, tapped or held. */
@@ -283,8 +285,14 @@ export const CASES: SeatCase[] = [
   // "for high back chair weapons would just disappear")
   ...([['chesschair', 'library'], ['shopchair', 'merchant'], ['homechair', 'home']] as const).map(([name, room]) => ({
     name, place: 'village' as const, room, pick: (seats: readonly Seat[]) => seats.find(isHighBacked),
-    hangs: false, views: SEAT_VIEWS, asks: [], highBacked: true as const,
+    hangs: false, views: SEAT_VIEWS, asks: [], atBoard: true as const,
   })),
+  // (the tavern's, on a stool: his short weapons hang on his belt there, from the owner, "wands and other short weapons
+  // should be on belt when playing chess")
+  {
+    name: 'chessstool', place: 'village', room: 'tavern', pick: () => chessTable()?.seats.w, hangs: false,
+    views: SEAT_VIEWS, asks: [], atBoard: true,
+  },
 ];
 
 /** A room's first stool. */
@@ -411,8 +419,8 @@ async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
   if (options.reach) return (await import('./sitReach')).sitReach(lab, cases, fixture, !!options.canary);
   if (options.round) return (await import('./sitRound')).sitRound(lab, cases, fixture);
   if (options.holdings) return holdingsOn(lab, cases, fixture, options);
-  // (a high-backed chair's every sit plants its own)
-  if (options.canary && !cases[0].highBacked) return canaryOn(lab, cases[0], fixture, { text, problems, moments });
+  // (every sit at a chessboard plants its own)
+  if (options.canary && !cases[0].atBoard) return canaryOn(lab, cases[0], fixture, { text, problems, moments });
   for (const each of cases) await trySeat(lab, each, fixture, options, { text, problems, moments });
   return { text: text.join('\n'), problems, moments };
 }
@@ -542,7 +550,7 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   unread.on = Boolean(options.holdings);
   const standing = neckOnScreen(lab);
   letSitIdle(lab, seat);
-  if (c.highBacked) {
+  if (c.atBoard) {
     await (await import('./sitHighBacked')).sitHighBacked(lab, c.name, seat, out, {
       pictured: !options.holdings,
       listing: !!options.frames,

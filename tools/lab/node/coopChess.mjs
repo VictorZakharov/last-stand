@@ -108,7 +108,20 @@ async function playFour(pair, callPage, lines, pictures, drag) {
     return false;
   };
   if (!await waitFor(s => s.partners === friends.length, 180)) return ['Party did not converge in the tavern'];
+  await Promise.all(pair.pages.map(page => act(page, 'short')));
   await act(host, teams ? 'teams' : 'free');
+  // Short weapons hang on their belts at the tavern's stools, each hero's on every screen. A partner's copy of a sit
+  // runs behind, so it is given a second. A ranger has none that hangs there.
+  const hangOnBelts = async () => {
+    const hangs = s => s.hung.flat();
+    await waitFor(s => hangs(s).every(Boolean), 60);
+    const screens = await read();
+    if (screens.some(s => s.unhung)) return { problem: 'The canary, a weapon out of its hook, went unread' };
+    const shown = screens.map(hangs);
+    const same = shown.every((each, i) => each.length === screens[i].short && each.every(Boolean));
+    if (!same) return { problem: 'Short weapons not in their hooks on every screen ' + JSON.stringify(shown) };
+    return { line: shown[0].length + ' short weapons hang in their hooks on all ' + humans + ' screens.' };
+  };
   if (pictures) {
     mkdirSync(folder, { recursive: true });
     await callPage(host, 'coopDrawing', { on: true });
@@ -138,6 +151,9 @@ async function playFour(pair, callPage, lines, pictures, drag) {
   }
   if (seats.some(s => s.teams !== teams || s.joined !== humans || s.slider || s.wisps.length !== 4 - humans ||
       s.wisps.some(name => name !== 'Wisp · ' + difficulty))) return ['Wrong mode, Wisp count or difficulty on a client'];
+  const onBelts = await hangOnBelts();
+  if (onBelts.problem) return [onBelts.problem];
+  lines.push(onBelts.line);
   if (pictures) {
     await advance(63);
     await act(host, 'top');

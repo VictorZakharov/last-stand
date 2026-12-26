@@ -1,0 +1,37 @@
+{
+  "hero": "mage",
+  "weapon": "Wand",
+  "seat": { "kind": "stool", "top": 0.5, "depth": 0.34 },
+  "seconds": 7.9,
+  "places": {
+    "across": { "grip": [-0.1, 0.12, 0.46], "points": [0.98, -0.05, -0.16], "belt": true, "through": true, "holds": -0.025 },
+    "acrossUp": { "grip": [-0.16, 0.14, 0.5], "points": [0.98, 0.08, -0.1], "belt": true, "through": true, "holds": -0.025 },
+    "drawn": { "grip": [0.2, 0.2, 0.36], "points": [0.42, -0.4, -0.82], "belt": true, "holds": -0.06, "kept": true, "through": true },
+    "belt": { "grip": [0, 0, 0], "points": [0.3, -0.5, -0.81], "hook": "L", "holds": -0.06, "takes": 0.25, "kept": "here" },
+    "onThighR": { "grip": [-0.02, 0.07, 0], "points": [-0.3, 0.3, -0.9], "faces": [0, 1, 0.3], "thigh": 0.75 },
+    "beltL": { "grip": [0.1, 0.18, 0.04], "points": [0.88, 0.35, -0.35], "faces": [0.55, 0.1, 0.8], "thigh": 0 },
+    "onHilt": { "grip": [0.105, 0.098, 0.15], "points": [0.35, 0.35, -0.87], "faces": [0.1, 0.9, 0.4], "thigh": 0 },
+    "onButt": { "grip": [0.11, 0.07, 0.24], "points": [0.3, 0.45, -0.84], "faces": [0.1, 0.85, 0.5], "thigh": 0 },
+    "hangs": { "grip": [0, 0, 0], "points": [0.27, -0.66, -0.7], "hook": "L", "holds": -0.06, "takes": 0.3 },
+    "sat": { "grip": [0, 0, 0], "points": [0.3, -0.56, -0.77], "hook": "L", "holds": -0.06, "takes": 0.9 },
+    "offR": { "grip": [0.175, 0.17, 0.329], "points": [-0.85, 0.5, -0.1], "faces": [-0.2, 0.3, 0.9], "thigh": 0 },
+    "beside": { "grip": [0.06, 0.08, 0.09], "points": [0.32, -0.42, -0.85], "hook": "L", "holds": -0.06, "kept": true, "through": true }
+  },
+  "sit": [[2.1, 0], [3.3, 1], [4.3, 1], [5.4, 0]],
+  "back": [[0, [0, 0, 0]], [1.05, [8, 14, 0]], [1.5, [9, 20, -3]], [1.7, [8, 18, -3]], [2.3, [0, 0, 0]],
+           [5.2, [0, 0, 0]], [5.85, [9, 20, -3]], [6.05, [9, 20, -3]], [6.45, [8, 14, 0]], [7.9, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.15, "stood"], [0.6, "across"], [1.1, "drawn"], [1.35, "beside"], [1.6, "belt"],
+           [1.65, "belt"], [1.85, "offR"], [2.3, "rest"], [2.9, "onThighR"], [3.1, "onThighR"], [3.3, "onThighR"],
+           [4.3, "onThighR"], [4.45, "onThighR"], [4.6, "onThighR"], [4.75, "onThighR"], [5.25, "rest"],
+           [5.7, "offR"], [5.9, "belt"], [5.95, "belt"], [6.15, "beside"], [6.45, "drawn"], [6.95, "acrossUp"],
+           [7.4, "stood"], [7.9, "stood"]],
+  "armL": [[0, "stood"], [0.05, "stood"], [0.5, "beltL"], [1.65, "beltL"], [2, "onHilt"], [2.14, "onHilt"], [2.29, "onHilt"],
+           [2.43, "onHilt"], [2.58, "onButt"], [2.72, "onButt"], [2.87, "onButt"], [3.01, "onHilt"], [3.16, "onHilt"], [3.3, "onHilt"],
+           [4.3, "onHilt"], [4.45, "onHilt"], [4.6, "onButt"], [4.75, "onButt"], [4.9, "onButt"], [5.05, "onButt"], [5.2, "onHilt"],
+           [5.35, "onHilt"], [5.5, "onHilt"], [5.8, "beltL"], [7.05, "beltL"], [7.65, "stood"], [7.9, "stood"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [0.75, "drawn", 0.35], [1.1, "beside", 0.25], [1.35, "belt", 0.25],
+               [1.63, "hangs", 0.3], [2.3, "sat", 0.9], [5.9, "belt", 0.05], [5.95, "beside", 0.2], [6.15, "drawn", 0.3],
+               [6.45, "hand", 0.3]]
+  }
+}

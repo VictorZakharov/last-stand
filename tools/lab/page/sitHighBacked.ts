@@ -2,16 +2,19 @@
 // opens the moment he's sat and closing it gets him up, so none of the other seats' asks (a step, an attack) reach
 // him. What he carries is read on every frame of it: none of it drawn from the frame he begins to go down until he's
 // up, his quiver with it, and all of it before and after. His coat is followed once he's up, as his gear comes back.
+// On the tavern's stool (`chessstool`) what he carries is drawn on every frame, and he has no chair to draw.
 import type { Seat } from '../../../src/world/seats';
 import { cm, follow, skirtsOf } from './coat';
 import type { Lab, Pictured } from './lab';
-import { GearSeen } from './sitHung';
+import { satWhole } from './sit';
+import { GearSeen, isHighBacked } from './sitHung';
 
 const RATE = 60;
-/** how long he may take to be sat, for the board to open, and to be up once it's closed (s) */
+/** how long he may take to be sat, for the board to open, and to be up once it's closed (s): on the stool he takes what
+ *  he carries off his belt and his back again first, a sword and a shield in about 5 */
 const SAT_BY = 20;
 const OPENS_BY = 1;
-const UP_BY = 4;
+const UP_BY = { chair: 4, stool: 8 };
 /** how long he's read sat with the board open, and on his feet after (s) */
 const SITS = 1;
 const AFTER = 1;
@@ -34,8 +37,9 @@ export interface ChairOut {
 const boardOpen = (): boolean => !!document.querySelector('#chess:not(.hidden)');
 
 /** Whether he's down with the chair drawn in, a few frames before he counts as sat: the board opens then, and he's
- *  looked at through his own eyes, his body out of the picture. */
+ *  looked at through his own eyes, his body out of the picture. On a stool, whether he has put by what he carries. */
 function drawnIn(lab: Lab, seat: Seat): boolean {
+  if (!isHighBacked(seat)) return satWhole(lab.player.sitting.pose);
   const down = (lab.player.sitting.pose?.w ?? 0) > 0.99;
   return down && seat.entry?.slide?.position.z === 0;
 }
@@ -52,7 +56,8 @@ export async function sitHighBacked(
   lab: Lab, name: string, seat: Seat, out: ChairOut, { pictured, listing }: ChairAsked,
 ): Promise<void> {
   const { sitting } = lab.player;
-  const seen = new GearSeen(lab, true);
+  const hasBack = isHighBacked(seat);
+  const seen = new GearSeen(lab, hasBack);
   const wrong = (what: string) => out.problems.push(`sit: by the ${name}, ${what}`);
   const clothes = skirtsOf(lab.player.obj);
   let took = 0, isUp = false;
@@ -89,9 +94,10 @@ export async function sitHighBacked(
   if (!await until('sat', OPENS_BY, boardOpen)) return void wrong('the board never opened');
   await until('sat at the board', SITS, never);
   document.querySelector<HTMLElement>('#chess .ch-close')!.click();
-  isUp = await until('getting up', UP_BY, () => !sitting.under);
+  const upBy = hasBack ? UP_BY.chair : UP_BY.stool;
+  isUp = await until('getting up', upBy, () => !sitting.under);
   const rose = took / RATE;
-  if (!isUp) wrong(`he wasn't up ${UP_BY} s after the board was closed`);
+  if (!isUp) wrong(`he wasn't up ${upBy} s after the board was closed`);
   await until('up', AFTER, never);
   const piecesCaught = await pieces.caught();
 
@@ -100,7 +106,7 @@ export async function sitHighBacked(
   out.text.push(`    his clothes moved off their way by ${cm(drawing.down)} cm in a frame at most `
     + `as he drew the chair out, ${cm(drawing.up)} as he put it back, ${cm(settling.most)} as he stood up straight from it`);
   if (settling.most > SETTLE_JERK) wrong(`his clothes jerked ${cm(settling.most)} cm in a frame as he let go of it`);
-  if (settling.since < SETTLES) wrong('he was never read letting go of the chair');
+  if (hasBack && settling.since < SETTLES) wrong('he was never read letting go of the chair');
   for (const { name: cloth, most, worstAt, listed } of clothes) {
     out.text.push(...listed);
     out.text.push(`    his ${cloth} moved off its way by ${cm(most)} cm in a frame at most, once settled`);

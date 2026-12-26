@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const SWITCHES = {
   '--film': 'film', '--watch': 'watch', '--keep': 'keep', '--stop': 'stop', '--join': 'join', '--where': 'where',
   '--bake': 'bake', '--check': 'check', '--quick': 'quick',
+  '--told': 'told',
 };
 /** the ones that take a word, read as the function says, for a play */
 const TAKES = {
@@ -47,7 +48,7 @@ export function readTries(text) {
 export function readArguments(words) {
   const asked = {
     files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keep: false, stop: false,
-    join: false, where: false, bake: false, check: false, quick: false,
+    join: false, where: false, bake: false, check: false, quick: false, told: false,
     name: null, sets: [], tries: null, keeper: null, scholar: null,
   };
   const folk = { task: '', from: 'walk', after: 0, seconds: 3 };

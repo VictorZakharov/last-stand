@@ -10,14 +10,15 @@ import type { AnimState } from '../types';
 import { clamp, smooth } from '../util.ts';
 import { readTrack, type BakedMotion, type BakedPiece, type Track } from './bakedMotion.ts';
 import { clampWrist, shoulderExcess } from './models/anatomy.ts';
+import { turnHook } from './models/beltHook.ts';
 import { bringArm, turnInWorld } from './models/bringArm.ts';
 import { KeptPlaces } from './keptPlace.ts';
 import type { Hand } from './models/hands';
 import type { Joints } from './models/rig';
 import { stand, type Stance } from './models/stance.ts';
 
-/** a piece he holds as he begins, and which hand has it */
-export interface Held { node: Node; left?: boolean }
+/** a piece he holds as he begins, which hand has it, and its hook on his belt if it has one */
+export interface Held { node: Node; left?: boolean; belt?: { ring: Node; at: number } }
 
 /** where he sits, for what stands on the floor by him: the floor's height, how far he is and his feet are ahead of where
  *  he'll sit (m), and what he sits on, its line so far behind him and so high */
@@ -81,6 +82,8 @@ interface Piece {
   rests?: Rigid;
   /** how much further ahead it leans here than on the seat it was posed on (m), once it's known */
   ahead: number | null;
+  /** its hook on his belt, a short weapon's */
+  belt?: Held['belt'];
   baked: BakedPiece;
 }
 
@@ -165,7 +168,7 @@ export class SitMotion {
       this.fists[side].clear();
       hands[side].vis.traverse((bone) => { this.fists[side].set(bone, bone.quaternion.clone()); });
     }
-    this.pieces = held.flatMap(({ node, left }) => {
+    this.pieces = held.flatMap(({ node, left, belt }) => {
       const baked = motion.pieces[node.name === 'shield' || (left && held.length > 1) ? 'offhand' : 'weapon'];
       if (!baked) return [];
       const inHand = within(undone(rigidOf(hands[left ? 'L' : 'R'].vis, _parent)), rigidOf(node, _want), rigid());
@@ -173,7 +176,7 @@ export class SitMotion {
       node.traverseVisible((part) => {
         drawn.push({ node: part, at: part.position.clone(), turn: part.quaternion.clone() });
       });
-      return [{ node, left: !!left, inHand, drawn, ...shapeOf(node), ahead: null, baked }];
+      return [{ node, left: !!left, inHand, drawn, ...shapeOf(node), ahead: null, belt, baked }];
     });
     if (motion.both) this.closeAsRight(hands);
   }
@@ -195,7 +198,10 @@ export class SitMotion {
       this.easesOut(this.pieces);
     }
     this.motion = null;
-    for (const { node } of this.pieces) node.userData.hung = false;
+    for (const { node, belt } of this.pieces) {
+      node.userData.hung = false;
+      if (belt) turnHook(belt.ring);
+    }
     this.pieces = [];
   }
 
@@ -405,7 +411,8 @@ export class SitMotion {
     within(piece.inHand, placeAt(baked.hand, this.frame, _grip), _grip);
     within(rigidOf(drawn, _parent), _grip, _want);
     if (onChest > 0 && baked.chest) {
-      within(rigidOf(j.chest, _parent), placeAt(baked.chest, this.frame, _other), _other);
+      within(rigidOf(baked.belt ? j.hips : j.chest, _parent), placeAt(baked.chest, this.frame, _other), _other);
+      if (baked.belt && piece.belt) this.intoHook(baked.belt, piece.belt);
       lerped(_want, _other, onChest);
     }
     if (onFloor > 0 && baked.floor) {
@@ -423,9 +430,22 @@ export class SitMotion {
     }
     if (kept > 0.01) this.bringHand(j, drawn, left, _want, _grip, kept);
     put(node, _want);
+    if (baked.belt && piece.belt) {
+      turnHook(piece.belt.ring, onChest > 0 ? { grip: _want.at, turn: _want.turn, at: piece.belt.at } : undefined);
+    }
     // (for the lab: out of his hand on purpose)
     node.userData.hung = Math.max(onFloor, onChest) > 0;
-    if (gripped < 0.01 && onFloor + onChest > 0.99) this.kept.keep(node, onChest > onFloor ? j.chest : null);
+    if (gripped < 0.01 && onFloor + onChest > 0.99) {
+      this.kept.keep(node, onChest > onFloor ? (baked.belt ? j.hips : j.chest) : null);
+    }
+  }
+
+  /** What hangs on his belt (`_other`) moved from the hook it was posed in to his own, `hook`: his is a little wider of him
+   *  with no coat on, and each weapon hangs by a point of its own. */
+  private intoHook({ ring, at }: { ring: [number, number, number]; at: number }, hook: { ring: Node; at: number }): void {
+    const posed = _p.fromArray(ring).applyQuaternion(_parent.turn).add(_parent.at);
+    _other.at.sub(posed).add(hook.ring.getWorldPosition(_size));
+    _other.at.addScaledVector(_p.set(0, 1, 0).applyQuaternion(_other.turn), at - hook.at);
   }
 
   /** What he keeps hold of where it stands (`_want`) brought within his arm's reach: sat higher than he was posed, his

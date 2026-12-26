@@ -13,6 +13,8 @@ export interface Sample {
   borne?: boolean;
   /** taken, and still on its way from where it was to his hand */
   coming?: boolean;
+  /** how far up it his fist is, from where he always holds it (m), while his fist is on it */
+  slid?: number;
 }
 
 /** What a stretch in his hand reads as: how far round it went past what it had to (degrees), and its hardest jerk
@@ -89,6 +91,48 @@ export function stopsOf(samples: readonly Sample[]): number[] {
   });
   return stops;
 }
+
+/** how much longer than the steps before and after it one step may be (m): a piece's, and a fist's along what it holds */
+const HOPS = 0.015;
+const SLIPS = 0.01;
+/** and an empty hand's: it goes faster than what it carries, and by the bend of an arm */
+const LEAPS = 0.06;
+
+/** The moments a piece hops, wherever it is (s): it's in one place, and a frame later in another. A move begun before the
+ *  last one ended does it. And the moments his fist does, along it. (One that lands stops at once, and hops nowhere: its
+ *  last step is as long as the one before.) */
+export function hopsOf(samples: readonly Sample[]): { piece: number[]; fist: number[] } {
+  const piece = samples.map((sample, k) => (k ? wentFar(samples[k - 1], sample) : 0));
+  const fist = samples.map(({ slid }, k) => Math.abs((slid ?? 0) - (samples[k - 1]?.slid ?? slid ?? 0)));
+  const held = (k: number) => samples[k].slid !== undefined;
+  return {
+    piece: spikesOf(samples, piece, HOPS),
+    fist: spikesOf(samples, fist.map((step, k) => (held(k) ? step : 0)), SLIPS),
+  };
+}
+
+/** The moments a hand is in one place, and a frame later in another (s): his arm went round the other way. */
+export function leapsOf(hand: readonly { t: number; at: Way }[]): number[] {
+  const steps = hand.map(({ at }, k) => (k ? Math.hypot(...at.map((v, axis) => v - hand[k - 1].at[axis])) : 0));
+  return spikesOf(hand, steps, LEAPS);
+}
+
+/** How far a piece went between two moments, the end of it that went furthest (m). */
+function wentFar(before: Sample, now: Sample): number {
+  const went = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, axis) => v - b[axis]));
+  return Math.max(went(before.grip, now.grip), went(farEnd(before), farEnd(now)));
+}
+
+/** When a step is longer by `over` than both the one before it and the one after (s). */
+function spikesOf(samples: readonly { t: number }[], steps: readonly number[], over: number): number[] {
+  const at = samples.flatMap(({ t }, k) => (
+    k && k < steps.length - 1 && steps[k] - Math.max(steps[k - 1], steps[k + 1]) > over ? [t] : []
+  ));
+  return apart(at);
+}
+
+/** `moments` with those of one hop said once. */
+const apart = (moments: number[]): number[] => moments.filter((t, k) => !k || t - moments[k - 1] > 0.1);
 
 /** How fast the piece's far end goes at `samples[k]` (m/s). */
 function speedAt(samples: readonly Sample[], k: number): number {

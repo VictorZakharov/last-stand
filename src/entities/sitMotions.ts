@@ -4,12 +4,16 @@ import type { Node } from '../engine/api/index.ts';
 import { G } from '../state';
 import type { Seat, SeatSpot } from '../world/seatKit';
 import { handsNeeded, highBacked, leansOn } from '../world/seats';
-import { drawnTopAt } from '../world/seatKit';
+import { drawnTopAt, onOneSpot, ownCircles } from '../world/seatKit';
 import type { BakedMotion } from './bakedMotion';
+
+/** A short weapon's place on his belt (`models/beltHook.ts`): its hook's ring, how far up the weapon the ring has it
+ *  (m), and what the motions' files call it there (an axe and a mace hang as a sword does, a scepter as a wand). */
+export interface OnBelt { ring: Node; at: number; as: 'sword' | 'wand' }
 
 /** A piece he holds: its node, the hand that holds it, and what the motions' files call it if it's one of a kind, or
  *  long: a two-hander, or one of a pair. */
-export interface Stowed { node: Node; left: boolean; kind?: 'bow' | 'staff'; long?: boolean }
+export interface Stowed { node: Node; left: boolean; kind?: 'bow' | 'staff'; long?: boolean; belt?: OnBelt }
 
 const FILES = import.meta.glob<{ default: BakedMotion }>('../data/sitMotions/*.json');
 const kept = new Map<string, BakedMotion | null>();
@@ -49,6 +53,24 @@ function holdingOf(stows: readonly Stowed[], weapon: string | null): string | nu
   return stows[0].long ? (weapon ?? '').toLowerCase() : 'one';
 }
 
+/** What hangs on his belt, as its motion's file names it: none unless all he holds hangs there, but for a shield, which
+ *  goes on his back. */
+function hangingOf(stows: readonly Stowed[]): string | null {
+  const weapons = stows.filter(({ node }) => node.name !== 'shield').sort((a, b) => Number(a.left) - Number(b.left));
+  if (!weapons.length || weapons.some(({ belt }) => !belt)) return null;
+  const [first, ...rest] = [...weapons.map(({ belt }) => belt!.as), ...(weapons.length < stows.length ? ['shield'] : [])];
+  return first + rest.map((word) => word[0].toUpperCase() + word.slice(1)).join('');
+}
+
+/** the most a stool is, from its middle to its edge (m): wider, or longer, what hangs at his hips would be in it */
+const STOOL = 0.22;
+
+/** Whether `seat` is a stool: one spot, narrower than his hips, nothing behind him or at his sides. */
+const isStool = (seat: Seat): boolean => (
+  onOneSpot(seat) && !seat.bed && !seat.ground && !seat.piano && seat.entry?.rail === undefined
+  && ownCircles(seat).length > 0 && ownCircles(seat).every(({ r }) => r <= STOOL)
+);
+
 /** the kinds of seat the motions are for, each a file's first word */
 const KINDS = ['back', 'bed', 'chair', 'fire', 'log'] as const;
 
@@ -57,6 +79,8 @@ const KINDS = ['back', 'bed', 'chair', 'fire', 'log'] as const;
 export function readyMotions(stows: readonly Stowed[], weapon: string | null): void {
   const holding = holdingOf(stows, weapon);
   if (holding) for (const kind of KINDS) motionNamed(`${kind}-${holding}`);
+  const hanging = hangingOf(stows);
+  if (hanging) motionNamed(`belt-${hanging}`);
 }
 
 /** The motion he sits down at `spot` by, its name; none where he keeps a one-hander on his lap, nor where what he
@@ -68,7 +92,10 @@ export function motionFor(spot: SeatSpot, stows: readonly Stowed[], weapon: stri
   // (lying back needs his hands: all of it leaned, and steep, or his legs went through it as he swung them up)
   if (seat.bed) return `bed-${holding}`;
   if (seat.ground) return `fire-${holding}`;
-  if (handsNeeded(seat, G.arena.room ?? null)) return `back-${holding}`;
+  if (handsNeeded(seat, G.arena.room ?? null)) {
+    const hanging = isStool(seat) && hangingOf(stows);
+    return hanging ? `belt-${hanging}` : `back-${holding}`;
+  }
   if (holding === 'one') return null;
   if (stows.length === 1 && stows[0].long) return `log-${holding}`;
   // (an armchair's arms stand where he'd let it down beside him, sat: held out before them till it's past)
