@@ -14,7 +14,7 @@ import { HOUSES, type RoomId } from '../../data/houses';
 import type { Obstacle } from '../../types';
 import { mulberry } from '../../util';
 import type { ScholarBook } from '../../entities/models/scholar';
-import { COVER, openAsOf, openBook } from '../openBook';
+import { COVER, layRibbon, openAsOf, openBook } from '../openBook';
 import { BOOK_COLOURS, SPINES, bookModel, lieBook, shelfOfBooks, shelve, shelvingOf, spineMaterial, type Shelving } from '../books';
 import { dressGallery, dressRoom } from '../libraryDressing';
 import { Cloths } from '../tavernCloth';
@@ -539,18 +539,12 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const openHeld = new Node();
   openHeld.name = 'library open held book';
   openHeld.position.copy(held.position);
-  const opened = openBook(openHeld, M, 0, -0.02, 0, 0, OPEN_HELD, 4);
-  // (its ribbon: down the gutter from its head, over its foot and hanging past it)
+  const opened = openBook(openHeld, M, 0, -0.02, 0, 0, OPEN_HELD, 4, { hinged: true });
+  // (its ribbon: down the gutter from its head, over its foot and hanging past it, on the half that stays as it shuts)
   const ribbonMat = M.leather.clone();
   ribbonMat.name = 'library ribbon';
   ribbonMat.color.set(0x8a1a14);
-  const ribbon = new Mesh(shapes.box(0.007, 0.0012, opened.shape.depth + 0.05), ribbonMat);
-  ribbon.position.set(0.006, -0.02 + COVER + opened.shape.gutter + 0.002, -0.025);
-  ribbon.name = 'library open held book ribbon';
-  openHeld.add(ribbon);
-  // (the book he took, opened: its cover a material of its own, its colour the book's: `openAsOf`)
-  const openCover = (openHeld.children[0] as Node).children.find((m): m is Mesh => (m as Mesh).isMesh)!;
-  (openCover.material as LitMaterial) = (openCover.material as LitMaterial).clone();
+  layRibbon(openHeld, ribbonMat, opened.shape.gutter);
   openHeld.visible = false;
   g.add(openHeld);
   // (both moved by his rounds, and shown and hidden: out of the room's merge)
@@ -590,9 +584,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
     },
     open: (seed) => {
       const group = new Node();
-      openBook(group, M, 0, -0.02, 0, 0, OPEN_HELD, seed);
-      const cover = (group.children[0] as Node).children.find((m): m is Mesh => (m as Mesh).isMesh)!;
-      (cover.material as LitMaterial) = (cover.material as LitMaterial).clone();
+      openBook(group, M, 0, -0.02, 0, 0, OPEN_HELD, seed, { hinged: true });
       keepApart(group);
       // (opened as Hollis's opens: as wide across as twice its depth, as deep as it's tall, its cover its colour, its
       // pages the very book's)

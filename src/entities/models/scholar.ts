@@ -160,7 +160,7 @@ export interface ScholarAct {
   flatL?: Board | null;
   flatR?: Board | null;
 }
-export interface Pinch { board: number; thick: number; end: number }
+export interface Pinch { board: number; thick: number; end: number; open?: number }
 /** An elbow swung about the line from his shoulder to his hand, so that his forearm comes in line with his hand at its
  *  aim: how strongly it's drawn away from the way his fingers point, how high it may be drawn (his frame: under his
  *  shoulder still) and how far across his body, and how quickly (1/s). Straight down whatever his hand did, his hand was
@@ -667,7 +667,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   });
   const holdIn = [{ kind: '', w: 0 }, { kind: '', w: 0 }];
   /** each held joint as last drawn (its hold's turn a frame is capped from it) */
-  const heldWas = new Map<Node, Quat>();
+  const heldWas = new Map<Node, Quat>(), heldSpin = new Map<Node, Vec3>();
   const heldTurn = new Quat();
   /**
    * His fingers and thumb on what they hold solved again on his arms as drawn, after his pose is followed (his arm a few
@@ -678,13 +678,13 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   function holdAsDrawn(dt: number): void {
     const kinds = [act.pinchL ? 'pinch' : act.flatL ? 'flat' : '', act.pinchR ? 'pinch' : act.flatR ? 'flat' : ''];
     const followedNow = fingersOf.map((joints) => joints.map((o) => o.quaternion.clone()));
-    if (!holdWhatTheyHold()) { for (const h of holdIn) { h.kind = ''; h.w = 0; } heldWas.clear(); return; }
+    if (!holdWhatTheyHold()) { for (const h of holdIn) { h.kind = ''; h.w = 0; } heldWas.clear(); heldSpin.clear(); return; }
     fingersOf.forEach((joints, side) => {
       const h = holdIn[side];
       if (kinds[side] !== h.kind) { h.kind = kinds[side]; h.w = 0; }
       // (its fingers as last held forgotten: kept while his other hand held on, its next hold began from them, 24 degrees
       // in a frame)
-      if (!h.kind) { joints.forEach((o, i) => { o.quaternion.copy(followedNow[side][i]); heldWas.delete(o); }); return; }
+      if (!h.kind) { joints.forEach((o, i) => { o.quaternion.copy(followedNow[side][i]); heldWas.delete(o); heldSpin.delete(o); }); return; }
       h.w = Math.min(1, h.w + dt / HOLD_IN);
       const e = smooth(h.w);
       // (and no faster than `HOLD_TURN` a frame from as last drawn: as the open book rose, his hand behind it, the
@@ -701,10 +701,21 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
             heldTurn.copy(last).invert().multiply(o.quaternion);
             if (heldTurn.w < 0) heldTurn.set(-heldTurn.x, -heldTurn.y, -heldTurn.z, -heldTurn.w);
             const angle = 2 * Math.acos(Math.min(1, heldTurn.w)), sin = Math.sqrt(Math.max(0, 1 - heldTurn.w * heldTurn.w));
-            spin.set(heldTurn.x, heldTurn.y, heldTurn.z).multiplyScalar(sin > 1e-6 ? angle / sin / dt : 0);
+            // (nor its turning changed faster than the follow's: his thumb opening off a book's board turned one way at
+            // its fastest and the next frame the other. From its turning as last drawn: the follow has changed its own
+            // since)
+            spin.copy(heldSpin.get(o) ?? spin);
+            const change = wantSpin.set(heldTurn.x, heldTurn.y, heldTurn.z).multiplyScalar(sin > 1e-6 ? angle / sin / dt : 0).sub(spin);
+            if (change.length() > FOLLOW.speeds * dt) {
+              spin.add(change.setLength(FOLLOW.speeds * dt));
+              const by = spin.length() * dt;
+              o.quaternion.copy(last);
+              if (by > 1e-9) o.quaternion.multiply(heldTurn.setFromAxisAngle(axis.copy(spin).divideScalar(spin.length()), by));
+            } else spin.add(change);
           }
         }
         heldWas.set(o, o.quaternion.clone());
+        heldSpin.set(o, spins.get(o)!.clone());
         was.get(o)?.copy(o.quaternion);
       });
     });
@@ -717,7 +728,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       [handL, act.handL, act.reachL, act.pinchL, act.flatL], [handR, act.handR, act.reachR, act.pinchR, act.flatR],
     ] as const) {
       if (!aimed || reach <= 0.5) continue;
-      if (held) pinch(hand, held.board, held.thick, held.end);
+      if (held) pinch(hand, held.board, held.thick, held.end, held.open);
       else if (board) layOn(hand, board);
       else continue;
       any = true;

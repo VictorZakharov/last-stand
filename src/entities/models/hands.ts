@@ -493,9 +493,10 @@ export function poseHand(h: Hand, curl: number, spread: number, point = 0, t = 0
  * its first two bones to reach round (a tome of 75 mm) has them straight at the corner and the last turned down onto the
  * face, its pad at the top of the near board (laid along the face from there, it stood 18 mm into the book). Each
  * finger is curled till its own pad lies on the far face (one curl for all, the little finger stood off the board as
- * the middle one pressed into it).
+ * the middle one pressed into it). `open` swings the thumb whole at its root off the near face (rad), as a hand lets go
+ * (opened by a thicker book's hold instead, its last bone went 5 mm into the board before it left it).
  */
-export function pinch(h: Hand, board: number, thick: number, end: number): void {
+export function pinch(h: Hand, board: number, thick: number, end: number, open = 0): void {
   layFlat(h, board);
   const k = h.vis.scale.x, t = h.thumb, root = t.j[0].position;
   // (where it goes round: past the end by its own round and a hair, at the near face's level, its pad on it)
@@ -525,6 +526,7 @@ export function pinch(h: Hand, board: number, thick: number, end: number): void 
     t.j[n].quaternion.copy(turned).invert().multiply(want);
     turned.copy(want);
   });
+  if (open) t.j[0].quaternion.premultiply(_q.setFromAxisAngle(_u.set(1, 0, 0), open));
 }
 /** how far a pinching hand's fingers curl (`poseHand`'s): near straight, lying along the board */
 const PINCH_CURL = 0.04;

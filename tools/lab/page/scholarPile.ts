@@ -33,6 +33,8 @@ const BENT_MOST = 45;
 /** how far either hand may be folded up or down off its forearm's line, reaching for a book or holding one (deg: a wrist
  *  goes some 70 either way; 67 at a shelf and 79 at his chest read as limp) */
 const FOLDED_MOST = 62;
+/** how far over what's let a planted bend is (deg) */
+const PLANT_OVER = 12;
 /** how deep a finger may be in a book it only touches: hooked over its top, or pushing it home by its spine (m) */
 const TOUCH_MOST = 0.004;
 /** the beats his hands are at a book in, shut or open */
@@ -83,14 +85,12 @@ export interface PileSeen {
 /** Whether what he carries is the stack's book. */
 export const ofStack = (carried: { name: string } | null): boolean => carried?.name === STACKED;
 
-/** How far off standing a book is (deg): its longest side from upright. */
+/** How far off standing a book is (deg): the way up it (its own y, as every book of the rounds is made) from upright.
+ *  Read by its longest side, a book deeper than it's tall read as lying down where it stood. */
 function offStanding(book: Mesh): number {
   book.updateWorldMatrix(true, false);
-  book.geometry.computeBoundingBox();
-  const size = book.geometry.boundingBox!.getSize(new Vec3()).multiply(book.scale);
-  const long = [size.x, size.y, size.z].indexOf(Math.max(size.x, size.y, size.z));
-  const along = new Vec3().setComponent(long, 1).applyQuaternion(book.getWorldQuaternion(new Quat()));
-  return Math.acos(Math.min(1, Math.abs(along.y))) * 180 / Math.PI;
+  const up = new Vec3(0, 1, 0).applyQuaternion(book.getWorldQuaternion(new Quat()));
+  return Math.acos(Math.max(-1, Math.min(1, up.y))) * 180 / Math.PI;
 }
 
 /** How far his left palm is past his right, to his right (m), as he faces (`yaw`, the world's). */
@@ -204,20 +204,27 @@ export class PileWatch {
     this.seen.touchedAt = `${at}, ${rounds.doing}`;
   }
 
-  /** How far a hand (0 his left, 1 his right) is off its forearm's line (deg): to its side, and folded up or down. */
-  private wristBent(hand = 1): { side: number; fold: number } {
+  /** A hand's lines (0 his left, 1 his right; world): his forearm's down to the wrist, his hand's from there to his
+   *  knuckles, and across it from his first finger's knuckle to his last's. */
+  private handLines(hand: number): { forearm: Vec3; knuckles: Vec3; across: Vec3 } {
     const which = hand ? 'R' : 'L';
     const wrist = this.jointAt(`scholar hand${which}`);
-    const forearm = wrist.clone().sub(this.jointAt(`scholar elbow${which}`));
-    // (across his hand: from his first finger's knuckle to his last's, each finger three joints after the wrist's)
+    // (each finger's three joints after the wrist's)
     const joints = this.s.hands[hand].skin.skeleton.bones.map((bone) => bone.getWorldPosition(new Vec3()));
-    const across = joints[10].clone().sub(joints[1]).normalize();
-    // (what's left of his forearm's line once it's out of the plane his hand opens and closes in, and in that plane how
-    // far it is off the way from his wrist to his knuckles)
-    const side = Math.asin(Math.min(1, Math.abs(forearm.normalize().dot(across))));
-    const knuckles = joints[1].clone().lerp(joints[10], 0.5).sub(wrist);
-    const flat = (way: Vec3) => way.clone().addScaledVector(across, -way.dot(across));
-    return { side: side * 180 / Math.PI, fold: flat(forearm).angleTo(flat(knuckles)) * 180 / Math.PI };
+    return {
+      forearm: wrist.clone().sub(this.jointAt(`scholar elbow${which}`)).normalize(),
+      knuckles: joints[1].clone().lerp(joints[10], 0.5).sub(wrist).normalize(),
+      across: joints[10].clone().sub(joints[1]).normalize(),
+    };
+  }
+
+  /** How far a hand (0 his left, 1 his right) is off its forearm's line (deg): to its side, and in all. (In all, not in
+   *  the plane his hand opens and closes in: bent to its side, there was little of his forearm left in that plane, and
+   *  it read 177 degrees.) */
+  private wristBent(hand = 1): { side: number; fold: number } {
+    const { forearm, knuckles, across } = this.handLines(hand);
+    const side = Math.asin(Math.min(1, Math.abs(forearm.dot(across))));
+    return { side: side * 180 / Math.PI, fold: forearm.angleTo(knuckles) * 180 / Math.PI };
   }
 
   /** Where a joint of his is (world). */
@@ -270,23 +277,27 @@ export class PileWatch {
     return tips.reduce((a, b) => (b.distanceTo(wrist) > a.distanceTo(wrist) ? b : a));
   }
 
-  /** The canaries: his right hand folded, and bent to its side, a quarter turn more than he holds it (each way: one of
-   *  the two is off his forearm's line by that and over). */
+  /** The canaries: his right hand put straight on its forearm, then folded, and bent to its side, by more than a wrist
+   *  goes. (Turned from however he held the book, the bend to its side went unseen where his hand was folded.) */
   private plantWrist(): void {
     const hand = this.s.root.getObjectByName('scholar handR')!;
-    const turnedAbout = (axis: Vec3): { side: number; fold: number }[] => [-1, 1].map((way) => {
+    const parent = hand.parent!.getWorldQuaternion(new Quat());
+    const { forearm, knuckles, across } = this.handLines(1);
+    const straight = new Quat().setFromUnitVectors(knuckles, forearm);
+    const palm = across.clone().applyQuaternion(straight).cross(forearm).normalize();
+    const readTurned = (axis: Vec3, by: number): { side: number; fold: number } => {
       const was = hand.quaternion.clone();
-      hand.quaternion.multiply(new Quat().setFromAxisAngle(axis, way * Math.PI / 2));
+      const turn = new Quat().setFromAxisAngle(axis, by * Math.PI / 180).multiply(straight);
+      hand.quaternion.premultiply(parent).premultiply(turn).premultiply(parent.clone().invert());
       hand.updateWorldMatrix(true, true);
       const read = this.wristBent();
       hand.quaternion.copy(was);
       hand.updateWorldMatrix(true, true);
       return read;
-    });
-    const folds = turnedAbout(new Vec3(1, 0, 0)).map((read) => read.fold);
-    const sides = turnedAbout(new Vec3(0, 0, 1)).map((read) => read.side);
-    this.seen.planted.set('his hand folded over', Math.max(...folds) > FOLDED_MOST);
-    this.seen.planted.set('his hand bent to its side', Math.max(...sides) > BENT_MOST);
+    };
+    const folded = readTurned(across.clone().applyQuaternion(straight), FOLDED_MOST + PLANT_OVER);
+    this.seen.planted.set('his hand folded over', folded.fold > FOLDED_MOST);
+    this.seen.planted.set('his hand bent to its side', readTurned(palm, BENT_MOST + PLANT_OVER).side > BENT_MOST);
   }
 
   /** The canary: he a hand's breadth along in one frame. */
