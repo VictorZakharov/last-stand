@@ -10,10 +10,11 @@ His library is staged as `keeperday`'s tavern is (`headless/stage.mjs`), and eac
 minutes with `--jobs 4` on the owner's PC; `lab scholar` takes 290 s, and reads his looks, his talk and a hero in his
 way as well, so end with it.
 
-It judges seven things `lab scholar` doesn't: a shoe at most 1 cm in the floor, a foot dragged at most 8 cm along it
-in one go while its shoe is on it, a boot or a shoe at most 0.4 cm out through his coat as drawn, his coat's hem at
-most 3 m/s past him, the cord along it at most 1.2 cm off the cloth, a palm on his thigh or his seat all the while he's
-low (neither for at most 0.1 s), and no palm more than 1.5 cm into what it lies on.
+It judges eight things `lab scholar` doesn't: a shoe at most 1 cm in the floor, a foot dragged at most 8 cm along it
+in one go while its shoe is on it, a foot at most 2.6 m/s as he sits down or gets up, a boot or a shoe at most 0.4 cm
+out through his coat as drawn, his coat's hem at most 3 m/s past him, the cord along it at most 1.2 cm off the cloth,
+a palm on his thigh or his seat all the while he's low (neither for at most 0.1 s), and no palm more than 1.5 cm into
+what it lies on.
 
 - `--rounds browse,keep,restock,tidy,globe,uneven`: these alone. `uneven` is a browse on frames of 8, 33, 16 and
   50 ms, judged by how fast his joints and his hips change their speed (a joint's turn a frame is judged on the
@@ -27,10 +28,10 @@ low (neither for at most 0.1 s), and no palm more than 1.5 cm into what it lies 
 - `--tries "scholarCalm.feet=18 | scholarCalm.feet=26"`: the rounds once for each set of values, in the one room, or
   with `--jobs` in rooms of their own.
 - `--canary`: what holds each of these taken away, over a browse alone unless `--rounds` says more. A leg snapping, a
-  foot dragged, a sole in the floor, a boot out of his coat, a hem kicked out, a cord off the cloth and his hands hung
-  in the air must each be found, or it fails. The hem and the hands are planted in a run of their own: with his legs
-  snapping too, the hem wasn't told apart. A leg's joints are read apart from the rest: his hands lie on his thighs, so a
-  leg's snap throws his hand farther, and only the hand was named.
+  foot dragged, a foot flung, a sole in the floor, a boot out of his coat, a hem kicked out, a cord off the cloth and
+  his hands hung in the air must each be found, or it fails. The hem and the hands are planted in a run of their own:
+  with his legs snapping too, the hem wasn't told apart. A leg's joints are read apart from the rest: his hands lie on
+  his thighs, so a leg's snap throws his hand farther, and only the hand was named.
 
 **What it was made for.** `lab scholar` read his knees turning 30 to 54 degrees in a frame as he sat down and got up,
 and his hips' speed changing 36 to 61 m/s in a second as he moved his chair and walked. Each cause has its part in
@@ -50,6 +51,11 @@ Easing the feet alone left the knees jumping: the way each knee points comes fro
 **His feet and his coat.** With the snaps gone, reviewers saw what they had hidden: his soles 2.8 cm in the floor sat
 and 8 cm in it on the way down, and his feet dragged 90 to 270 cm along it with his chair. His feet now stand where
 they come down and go on by small steps (`calmSteps`), to where they stand sat before he's down (`scholarFeet`).
+A step took 0.2 s however far it went. On uneven frames a foot now and then waited for the other while its place went
+on, had 42 cm and more to go where a step has 25 to 30, and was flung there at 3 m/s with his coat's hem on it at 3.4:
+once in some 15 rounds, and only the six run in order showed it. A step past `calmSteps.far` takes as much longer:
+2.4 m/s there now, and the hem 3.0 on `main`, 2.9 in #1724's coat. The room is narrow. At 0.36 m the hem still went at
+3.2 on `main`; at 0.3 his ordinary steps were slowed too, and #1724's coat went at 3.1 on even frames.
 Then his boots came out through his coat, 16.6 cm as he rose: his coat was one of two shapes blended by how far down he
 is. Rules that pushed that shape off his legs (six rounds of them) held his boots in, and it still moved as a board:
 reviewers saw its hem's corner stand out as he rose, a ball round his knee, a tuck at the hem and a broken cord.

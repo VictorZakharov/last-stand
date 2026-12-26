@@ -32,6 +32,8 @@ export interface ScholarAsked {
   sets: { path: string; value: number[] }[];
   /** a part of his looked at close up (`legs`, his `left` or `right` hand) */
   near?: string;
+  /** what's pictured is played on frames of uneven lengths, `lab scholarday`'s, from this one of them (0 to 3) */
+  uneven?: number;
 }
 
 export interface ScholarPlayed {
@@ -76,11 +78,11 @@ export async function playScholar(asked: ScholarAsked): Promise<ScholarPlayed> {
 async function played(asked: ScholarAsked, room: Room, frame: number): Promise<ScholarPlayed> {
   const scholar = room.folk();
   const rounds = room.rounds();
-  const step = (): void => {
-    G.time += frame;
+  const step = (dt = frame): void => {
+    G.time += dt;
     // (his rounds go on by the place's own time, stepped before its room as the arena does: unstepped, he sat on)
-    placeLife.step(frame);
-    room.update(frame, G.time);
+    placeLife.step(dt);
+    room.update(dt, G.time);
   };
   // (home from the round the play before left him on, and none of his own begun)
   rounds.hold = true;
@@ -93,7 +95,14 @@ async function played(asked: ScholarAsked, room: Room, frame: number): Promise<S
     step();
   }
   for (let k = 0; k < asked.after; k++) step();
-  return pictured(asked, scholar, room, rounds, { frame, step });
+  return pictured(asked, scholar, room, rounds, { lengths: await lengthsOf(asked, frame), step });
+}
+
+/** The lengths of the frames pictured (s), in turn. */
+async function lengthsOf({ uneven }: ScholarAsked, frame: number): Promise<readonly number[]> {
+  if (uneven === undefined) return [frame];
+  const { UNEVEN } = await load('/tools/lab/page/scholarRounds.ts');
+  return UNEVEN.map((_: number, k: number) => UNEVEN[(k + uneven) % UNEVEN.length]);
 }
 
 /** The part of his called `name`, or none. */
@@ -107,22 +116,26 @@ function partOf(scholar: Scholar, name?: string): Part | undefined {
 
 /** The moments asked for, from the sides of his table: he comes to it from any way. */
 async function pictured(asked: ScholarAsked, scholar: Scholar, room: Room, rounds: Rounds,
-  { frame, step }: { frame: number; step: () => void }): Promise<ScholarPlayed> {
+  { lengths, step }: { lengths: readonly number[]; step: (dt: number) => void }): Promise<ScholarPlayed> {
   const pictures: Record<string, string[]> = Object.fromEntries(asked.views.map((view) => [view, []]));
   const steps: ScholarPlayed['steps'] = [];
   const left = [...(asked.moments ?? [])].sort((a, b) => a - b);
-  const every = asked.film ? Math.round(1 / frame / asked.film) : 1;
   const near = partOf(scholar, asked.near);
-  const frames = Math.round(asked.seconds / frame);
-  for (let k = 0; k <= frames; k++) {
-    const at = k * frame;
+  const pictureNow = async (): Promise<void> => {
+    for (const view of asked.views) pictures[view].push(await shoot({ root: scholar.root, room }, view, 0, near));
+  };
+  let filmed = 0;
+  for (let k = 0, at = 0; at <= asked.seconds + 1e-6; k++) {
     if (steps.at(-1)?.step !== rounds.doing) steps.push({ at, step: rounds.doing });
-    const due = asked.film ? k % every === 0 : left.length > 0 && at >= left[0] - 1e-6;
-    if (due) {
+    // (a film's pictures come at its own pace, a long frame shown for as many of them as it lasts)
+    for (; asked.film && at >= filmed / asked.film - 1e-6; filmed++) await pictureNow();
+    if (!asked.film && left.length > 0 && at >= left[0] - 1e-6) {
       left.shift();
-      for (const view of asked.views) pictures[view].push(await shoot({ root: scholar.root, room }, view, 0, near));
+      await pictureNow();
     }
-    step();
+    const dt = lengths[k % lengths.length];
+    step(dt);
+    at += dt;
   }
   return { pictures, steps, read: [] };
 }

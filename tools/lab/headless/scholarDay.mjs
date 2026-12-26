@@ -38,6 +38,7 @@ const FOUND_BY = {
   'a cord off his coat': /hem and the cord/,
   'a hand hung in the air': /neither hand/,
   'a hem kicked out': /at its hem/,
+  'a foot flung': /as it steps/,
 };
 
 /** The library staged with him sat in it, and what steps it. */
