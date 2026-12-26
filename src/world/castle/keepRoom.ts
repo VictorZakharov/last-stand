@@ -2,6 +2,7 @@
 // world/houses/castleKeep.ts fetches as it's first asked for: its shell (keep.ts), what stands in it (keepRooms.ts), and
 // its folk and the hound (company.ts, hound.ts). Two floors: a body's on the one his feet are at (`standAt`, each frame). Lit by its fires and candles, and by the hour through its lancets.
 import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
+import { readyMap } from '../../core/textures';
 import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
 import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
@@ -13,14 +14,17 @@ import { G } from '../../state';
 import { ROOM_LOOK, keepApart, type Room } from '../rooms';
 import { dayness } from '../villageSky';
 import { Wall } from '../wall';
-import { keepAhead } from './ahead';
+import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
 import { buildHound } from './hound';
+import { onlyLargeCast } from './kit';
 import { buildShell } from './keep';
 import { dress } from './dressing';
 import { greatStair } from './greatStair';
 import { furnish, LAMPS_UP } from './keepRooms';
 import { castleMats } from './mats';
+import { gatherPlaces } from './roomed';
+import { cullRooms } from './roomSight';
 import { stairFade } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
@@ -28,15 +32,18 @@ import { SIDES, type Side } from './ward';
 
 /** the lancets' glass by night and by day, and the sky's light that comes in with it */
 const GLASS = { night: new Color(0x0a1226), dim: 0.34, bright: 0.4 };
-const SKY = { night: 1.36, day: 2.04 };
+const SKY = { night: 1.8, day: 2.7 };
 /** how far past a wall's inner face the eye stands before it's cut away (m) */
 const OUTSIDE = 0.05;
 /** how high the eye may be in the close views before the upper floor is left out with him under it (m) */
 const EYE_UNDER = 4.0;
+/** how far up the stair he's clear of the upper floor, which then stays whole to an eye behind his shoulder (m) */
+const CLEAR_OF_IT = { from: 0.1, to: 0.8 };
 
 /** The keep's inside built into `group`. */
-export function* buildKeep(group: Node): Generator<void, Room, undefined> {
-  const mats = castleMats();
+export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
+  yield Promise.all([stoneAhead(), readyMap('castleStone', 'slabs')]);
+  const mats = castleMats(true);
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const shell = buildShell(group, mats, obstacles);
@@ -61,6 +68,8 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
     obstacle.aloft = true;
     obstacles.push(obstacle);
   }
+  onlyLargeCast(group);
+  const gathered = [group, up, shell.storey].flatMap(gatherPlaces);
   // (the great chimney's breast rises through the gallery)
   obstacles.push({ x: -HALL.half + 0.12, z: 0, r: 0.6, h: 2, aloft: true });
   yield;
@@ -90,7 +99,10 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   const reveal = stairFade([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
   let roofed = true;
   let storeyed = true;
+  /** whether the upper floor and the walls between the rooms are neither gone nor see-through */
+  let solid = true;
   const roomLights = lamps.map(lamp => ({ lamp, low: lamp.position.y, bright: lamp.intensity }));
+  cullRooms(group, gathered, () => roofed && solid);
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
@@ -117,7 +129,7 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
     }
     return {
       ...ROOM_LOOK, fog: { color: ROOM_LOOK.background, near: 34, far: 70 },
-      hemi: { sky: 0xa3b0c2, ground: 0x8a6d58, intensity: Maths.lerp(SKY.night, SKY.day, day) },
+      hemi: { sky: 0xb4b4b8, ground: 0x9a7a60, intensity: Maths.lerp(SKY.night, SKY.day, day) },
     };
   };
   return {
@@ -147,7 +159,12 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
       // (the roof only from under it; the upper floor with him on it, or from under it too; the walls between the rooms
       // whole on a floor that has its ceiling over it)
       const roof = !!close && eye.y < HALL.high;
-      const storey = reveal(G.player?.obj?.position.y ?? 0, close ? Maths.smoothstep(EYE_UNDER - eye.y, -0.4, 0.4) : 0);
+      const stands = G.player?.obj?.position.y ?? 0;
+      const share = reveal(stands, close ? Math.max(
+        Maths.smoothstep(EYE_UNDER - eye.y, -0.4, 0.4), Maths.smoothstep(stands, CLEAR_OF_IT.from, CLEAR_OF_IT.to),
+      ) : 0);
+      const storey = share > 0;
+      solid = share === 1;
       if (roof !== roofed) showRoof(roof);
       if (storey !== storeyed) showStorey(storey);
       showUpper(storey);
@@ -159,6 +176,7 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
     showAll() {
       for (const side of SIDES) showSide(side, true);
       reveal(UPPER.top, 1);
+      solid = true;
       showRoof(true);
       showStorey(true);
       showWalls(true, true);

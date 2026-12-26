@@ -1,7 +1,7 @@
 // The castle's horses in their stalls (data/castle.ts `STALLS`): each stands with its head out over the half door,
 // looking about, shaking its mane, flicking its ears and its tail. Its body stands still, so only its neck, its head and
 // its tail are parts of their own.
-import { Color, floats, Node, Vec3, type Geometry, LitMaterial } from '../../engine/api/index.ts';
+import { Color, floats, LitMaterial, Node, Vec3, type Geometry, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { PLACES, STALLS } from '../../data/castle';
 import { rowsSurface } from '../../entities/models/merchant';
@@ -11,9 +11,9 @@ import { clamp, damp, mulberry, TAU } from '../../util';
 
 const COATS = {
   // sorted
-  bay: { coat: 0x76391e, dark: 0x17100c, sock: 0x17100c, muzzle: 0x2b1a12, blaze: false },
-  chestnut: { coat: 0xa4532c, dark: 0x502412, sock: 0xd8cbb8, muzzle: 0x7c4527, blaze: true },
-  grey: { coat: 0xaaa79e, dark: 0x494341, sock: 0x6d6e72, muzzle: 0x4a4a4e, blaze: false },
+  bay: { coat: 0x5e3b28, dark: 0x17100c, sock: 0x17100c, muzzle: 0x2b1a12, blaze: false },
+  chestnut: { coat: 0x84543a, dark: 0x4a2a1b, sock: 0xd8cbb8, muzzle: 0x6b4632, blaze: true },
+  grey: { coat: 0xaaa79e, dark: 0x494341, sock: 0x716c67, muzzle: 0x544b44, blaze: false },
 } as const;
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -24,13 +24,28 @@ export interface Horse {
   update(dt: number, t: number, hero: { x: number; z: number }, groom?: Node): void;
 }
 
+/** A form's sections with `between` steps from each to the next, on a smooth line through them. */
+function filled(rows: number[][], between: number): number[][] {
+  if (between < 2) return rows;
+  return rows.slice(1).flatMap((next, k) => {
+    const [before, from, after] = [rows[Math.max(0, k - 1)], rows[k], rows[Math.min(rows.length - 1, k + 2)]];
+    return Array.from({ length: between }, (_, step) => {
+      const t = step / between;
+      return from.map((p, i) => {
+        const [a, b, c] = [before[i], next[i], after[i]];
+        return Math.max(i > 1 ? 0.005 : -Infinity, 0.5 * (2 * p + (b - a) * t + (2 * a - 5 * p + 4 * b - c) * t * t + (3 * p - a - 3 * b + c) * t ** 3));
+      });
+    });
+  }).concat([rows[rows.length - 1]]);
+}
+
 /** One horse, its hooves on the floor and its middle at its root, looking along +z. */
 function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   const { coat: hide, dark, sock, muzzle, blaze } = COATS[coat];
   const material = (color: number, roughness = 0.62): LitMaterial => new LitMaterial({ color, roughness });
   const M = { brass: new LitMaterial({ color: 0xd5a75e, metalness: 0.62, roughness: 0.36 }),
     leather: material(0x38211a), inner: material(0x543a33), hide: material(hide), dark: material(dark, 0.8), sock: material(sock), muzzle: material(muzzle, 0.7),
-    streak: material(coat === 'grey' ? 0x696369 : coat === 'bay' ? 0x30201d : 0x71321a, 0.86),
+    streak: material(coat === 'grey' ? 0x696369 : coat === 'bay' ? 0x30201d : 0x643a26, 0.86),
     eye: material(0x0c0806, 0.12), white: material(0xe6ddd0) };
   const root = new Node();
   const neck = new Node();
@@ -56,9 +71,9 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   }, segments, radial);
   // Cross sections normal to the back or up the neck. Varying depth separately keeps the jaw
   // deep at the throat and the withers high without rounding the breast into a ball.
-  function sections(rows: number[][], upright = false): Geometry {
-    return rowsSurface(rows.map(([along, centre, width, depth]) => Array.from({ length: 21 }, (_, k) => {
-      const a = TAU * k / 20;
+  function sections(rows: number[][], upright = false, between = 1): Geometry {
+    return rowsSurface(filled(rows, between).map(([along, centre, width, depth]) => Array.from({ length: 21 + 8 * (between - 1) }, (_, k) => {
+      const a = TAU * k / (20 + 8 * (between - 1));
       const x = (upright ? width : -width) * Math.sin(a), h = centre + depth * Math.cos(a);
       return upright ? V(x, along, h) : V(x, h, along);
     })));
@@ -68,7 +83,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     [-0.62, 1.23, 0.328, 0.365], [-0.44, 1.24, 0.31, 0.325], [-0.26, 1.2, 0.312, 0.325],
     [0, 1.17, 0.349, 0.362], [0.25, 1.18, 0.337, 0.393], [0.45, 1.21, 0.31, 0.414],
     [0.63, 1.22, 0.275, 0.371], [0.76, 1.2, 0.2, 0.27], [0.835, 1.21, 0.01, 0.01],
-  ]), M.hide, root);
+  ], false, 3), M.hide, root);
   for (const side of [-1, 1]) {
     body.add(shapes.sphere(0.27, 18, 12).scale(0.62, 1.05, 0.95), M.hide, root, [side * 0.15, 1.12, -0.6]);
     body.add(shapes.sphere(0.23, 18, 12).scale(0.6, 1.15, 0.8), M.hide, root, [side * 0.15, 1.12, 0.52]);
@@ -91,7 +106,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     [-0.34, -0.1, 0.17, 0.22], [-0.12, -0.026, 0.238, 0.265], [0.08, 0.04, 0.213, 0.25],
     [0.23, 0.127, 0.172, 0.231], [0.39, 0.214, 0.139, 0.194], [0.54, 0.296, 0.112, 0.169],
     [0.65, 0.37, 0.097, 0.125], [0.71, 0.417, 0.057, 0.075], [0.72, 0.425, 0.01, 0.01],
-  ], true), M.hide, neck);
+  ], true, 2), M.hide, neck);
   const strand = mulberry(seed);
   for (let k = 0; k < 30; k++) {
     const t = k / 29, side = k % 5 ? 1 : -1;
@@ -189,7 +204,8 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   // Wash the coat towards the points and under the belly. Work on merged vertices in
   // their joint's coordinates so the colour stays on the animal when the neck bends.
   const base = new Color(hide), point = new Color(muzzle);
-  for (const mesh of body.build()) {
+  const built = body.build();
+  for (const mesh of built) {
     if (mesh.material !== M.hide) continue;
     const { position } = mesh.geometry.attributes;
     const uv = new Float32Array(position.count * 2);
@@ -197,14 +213,23 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     const p = new Vec3(), colour = new Color();
     for (let i = 0; i < position.count; i++) {
       p.fromBufferAttribute(position, i);
-      uv[2 * i] = p.z * 1.39 + p.x * 0.68;
-      uv[2 * i + 1] = p.y * 1.42 + p.x * 0.38;
+      // (on round the breast and over the back from the flank, each side the other's mirror)
+      uv[2 * i] = (p.z - Math.abs(p.x)) * 1.39;
+      uv[2 * i + 1] = (p.y - Math.abs(p.x) * 0.6) * 1.42;
       const forward = mesh.parent === head;
       const low = mesh.parent === root ? clamp((1.23 - p.y) / 0.92, 0, 1) : 0;
       const shade = forward ? clamp((p.z - 0.19) * 3.9, 0, 1) : low * (coat === 'chestnut' ? 0.42 : 0.88);
-      const fleck = coat === 'grey' && !forward ? Math.sin(p.z * 39 + p.x * 11) * Math.cos(p.y * 33) : 0;
-      const highlight = mesh.parent === neck ? 0.11 * Math.cos(6 * p.z)
-        : mesh.parent === root ? 0.12 * Math.sin((p.y - 1.17) * 5.5) - 0.08 * Math.cos(8 * p.z) : 0;
+      const dapple = Math.sin(p.z * 39 + p.x * 11) * Math.cos(p.y * 33);
+      const fleck = forward ? 0 : coat === 'grey' ? dapple : dapple * 0.3;
+      // (light along the back and the crest, dark in the hollows of the flank, the elbow and the stifle)
+      const hollow = (y: number, z: number, wide: number): number => Math.exp(-((p.y - y) ** 2 + (p.z - z) ** 2) / wide);
+      // (the neck's foot takes the shoulder's own light, so there's no edge between them)
+      const joined = mesh.parent === neck ? clamp((0.36 - p.y) / 0.3, 0, 1) : 0;
+      const ofNeck = 0.14 * Math.cos(6 * p.z) + 0.05 * Math.sin(p.y * 21 + p.z * 9);
+      if (joined) p.add(neck.position);
+      const ofBody = 0.17 * Math.sin((p.y - 1.17) * 5.5) - 0.08 * Math.cos(8 * p.z)
+          - 0.34 * hollow(1.02, -0.34, 0.02) - 0.3 * hollow(0.98, 0.36, 0.016) + 0.16 * hollow(1.3, -0.62, 0.03) + 0.14 * hollow(1.28, 0.5, 0.03);
+      const highlight = mesh.parent === root ? ofBody : mesh.parent === neck ? ofNeck + (ofBody - ofNeck) * joined : 0;
       colour.copy(base).lerp(point, shade).multiplyScalar(1.31 + highlight + 0.095 * fleck - low * 0.28);
       rgb[i * 3] = colour.r;
       rgb[i * 3 + 1] = colour.g;
@@ -213,6 +238,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     mesh.geometry.setAttribute('uv', floats(uv, 2));
     mesh.geometry.setAttribute('color', floats(rgb, 3));
   }
+  shoulders(built.filter((mesh) => mesh.material === M.hide), root, neck);
   M.hide.map = surface(coat);
   M.hide.color.set(0xffffff);
   M.hide.vertexColors = true;
@@ -247,6 +273,38 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       root.scale.x = 1 + 0.009 * Math.sin(t * 1.5 + rest);
     },
   };
+}
+
+/** how near each other's skin the neck and the shoulders are lit as one (m) */
+const BLEND = 0.13;
+
+/** The neck and the body it stands on lit as one skin where they meet: each corner near the other's skin turned towards
+ *  the light it has there, half way on the line itself. Each lit as its own, a hard edge ran round the neck's foot. */
+function shoulders(hides: readonly Mesh[], root: Node, neck: Node): void {
+  const trunk = hides.find((mesh) => mesh.parent === root), crest = hides.find((mesh) => mesh.parent === neck);
+  if (!trunk || !crest) return;
+  const read = (mesh: Mesh, by: Vec3): { at: Vec3; way: Vec3 }[] => {
+    const { position, normal } = mesh.geometry.attributes;
+    return Array.from({ length: position.count }, (_, k) => ({
+      at: new Vec3().fromBufferAttribute(position, k).add(by), way: new Vec3().fromBufferAttribute(normal, k),
+    }));
+  };
+  const [body, up] = [read(trunk, V(0, 0, 0)), read(crest, neck.position)];
+  const near = ({ at: { y, z } }: { at: Vec3 }): boolean => y > 0.95 && y < 1.8 && z > 0.15;
+  const blend = (mesh: Mesh, own: typeof body, other: typeof body): void => {
+    own.forEach(({ at, way }, k) => {
+      if (!near({ at })) return;
+      const mixed = way.clone();
+      for (const { at: there, way: theirs } of other) {
+        const share = 1 - at.distanceTo(there) / BLEND;
+        if (share > 0) mixed.addScaledVector(theirs, share * share);
+      }
+      mixed.normalize();
+      mesh.geometry.attributes.normal.setXYZ(k, mixed.x, mixed.y, mixed.z);
+    });
+  };
+  blend(trunk, body, up.filter(near));
+  blend(crest, up, body.filter(near));
 }
 
 /** The horses in their stalls. */

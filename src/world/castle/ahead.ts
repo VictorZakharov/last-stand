@@ -1,6 +1,7 @@
 // The castle's folk's heads made ahead of them (folk.ts `readyFolk`): each is a worker's, so a few are made side by side
 // off the page, the ward's as the hero comes by its arch (world/roomLives/castle.ts) and the keep's once the ward is
 // peopled (life.ts), in the order they're stood.
+import { readyMap } from '../../core/textures';
 import { CASTLE_FOLK, CASTLE_HANDS, type CastleSpeaker, type Livery } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
@@ -19,8 +20,12 @@ async function made(ids: readonly (CastleSpeaker | Livery)[]): Promise<void> {
 
 let ward: Promise<void> | null = null;
 let keep: Promise<void> | null = null;
-/** The ward's folk's heads begun, once. */
+/** The maps both places wear and no other does, each a worker's: the joiners' carvings and the walls' dressed stone. */
+export const stoneAhead = (): Promise<unknown> => Promise.all([readyMap('carving'), readyMap('castleStone', 'courses')]);
+
+/** The ward's folk's heads begun, once, and its maps. */
 export function wardAhead(): Promise<void> {
+  void stoneAhead();
   return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
 }
 /** A direct entrance into the keep (e.g. in the studio) needs only its own folk. */

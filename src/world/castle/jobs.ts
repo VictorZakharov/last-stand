@@ -184,7 +184,7 @@ const stablehand: Schedule = [
 ];
 
 const valet: Schedule = [
-  [['Check the riders’ blankets', 'measure', 0.27, ['downL', 'spread', 'right', 'close', 'nod']],
+  [['Check the riders’ blankets', 'inspect', -0.27, ['downL', 'spread', 'right', 'close', 'nod']],
     ['Dust the long room ledge', 'dust', -0.25, ['left', 'reachR', 'followR', 'pullR', 'nod']],
     ['Count the empty beds', 'point', -0.45, ['right', 'reachR', 'left', 'reachR', 'highR']],
     ['Inspect the candle line', 'shade', -0.08, ['highR', 'cockL', 'rise', 'right', 'peer']]],

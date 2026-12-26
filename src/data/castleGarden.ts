@@ -37,7 +37,9 @@ const EDGE = {
     [12.8, -7.8], [13.7, -4.6], [16.2, -3.2], [17.4, 0], [16.2, 3.2], [13.7, 4.6], [12.8, 7.8], [9.8, 11.6]],
   rail: [[9.8, 11.6], [5.6, 13.6], [3.2, 16.2], [0, 17.2], [-3.2, 16.2], [-5.6, 13.6], [-9, 13.4], [-11.7, 12.3]],
 } satisfies Record<string, readonly WardSpot[]>;
-export const HEDGE_LINE = smoothLine(EDGE.hedge, 5);
+/** the hedge's line, `each` pieces from one of its corners to the next */
+export const hedgeLine = (each: number): WardSpot[] => smoothLine(EDGE.hedge, each);
+export const HEDGE_LINE = hedgeLine(5);
 export const RAIL_LINE = smoothLine(EDGE.rail, 2);
 
 /** the ring walk's inner and outer edge, round the beds (m from the fountain) */

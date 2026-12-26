@@ -9,13 +9,19 @@ import type { Obstacle } from '../../types';
 import type { Relief } from '../ground';
 import { walkedPast } from '../solids';
 import { balustrade, newel, plate, type KeepOff } from './balustrade';
-import { LANDING, stairHeight, stairWay } from './greatStair';
-import { add, block, drum } from './kit';
+import { stairHeight, stairWay } from './greatStair';
+import { JOISTS } from './hallRoof';
+import { add, block } from './kit';
+import { board, boss, fine, framed, frieze, roundFrieze, SECTIONS, trim } from './joinery';
 import type { CastleMats } from './mats';
+import { runnerRug } from './rugs';
+import { archLine, carvedRose, moulded, MOULDED } from './stonework';
+import { LANDING } from './sweepLine';
+import { vessel } from './wares';
 
 /** the galleries' and the rooms' floors' thickness, and the arches under them: their spring and how deep they are (m) */
 const DECK = 0.2;
-const ARCH = { spring: 2.9, thick: 0.24 };
+const ARCH = { spring: 2.9, thick: 0.24, moulded: 0.2 };
 /** the floor's grid (m) */
 const CELL = 0.125;
 /** The height of the floor at (x, z), on the upper floor (`up`) or under it: the stair's steps on both. */
@@ -54,30 +60,45 @@ function put(parent: Node, geometry: Geometry, material: Material, x = 0, y = 0,
   return add(parent, geometry, material, x, y, z);
 }
 
+/** An arch `wide` from pier to pier: its opening's half width, inside its moulding, and how far it rises. */
+function openingOf(wide: number): { open: number; rise: number } {
+  const open = wide / 2 - ARCH.moulded;
+  return { open, rise: Math.min(open, UPPER.top - DECK - ARCH.spring - 0.26) };
+}
+
 /** The wall over an arch `wide` from its spring up to the floor it bears. */
 function overArch(wide: number): Geometry {
   const high = UPPER.top - DECK;
   const half = wide / 2;
-  const rise = Math.min(half, high - ARCH.spring - 0.24);
+  const { open, rise } = openingOf(wide);
   const outline = new Outline();
   outline.moveTo(-half, high);
   outline.lineTo(-half, ARCH.spring);
+  outline.lineTo(-open, ARCH.spring);
   for (let k = 1; k < 18; k++) {
     const angle = Math.PI * (1 - k / 18);
-    outline.lineTo(Math.cos(angle) * half, ARCH.spring + Math.sin(angle) * rise);
+    outline.lineTo(Math.cos(angle) * open, ARCH.spring + Math.sin(angle) * rise);
   }
+  outline.lineTo(open, ARCH.spring);
   outline.lineTo(half, ARCH.spring);
   outline.lineTo(half, high);
   return plate(outline, ARCH.thick);
 }
 
-/** A blue runner edged in gold on a floor at `y`, its middle at (x, z). */
-export function runner(parent: Node, mats: CastleMats, wide: number, long: number, x: number, y: number, z: number, turned = false): void {
-  for (const [more, high, material] of [[0.16, 0.012, mats.gold], [0, 0.018, mats.blue]] as const) {
-    // (the blue a little short of its edging's ends)
-    const run = more ? long : long - 0.05;
-    const size = turned ? [run, wide + more] : [wide + more, run];
-    put(parent, shapes.box(size[0], high, size[1]), material, x, y + high / 2, z).castShadow = false;
+/** An arch with the wall over it, its moulding on either face, a star on each face's keystone. */
+function arcade(parent: Node, mats: CastleMats, wide: number, x: number, z: number, turn: number): void {
+  const node = framed(parent, x, 0, z, turn);
+  put(node, overArch(wide), mats.plaster);
+  const { open, rise } = openingOf(wide);
+  const line = archLine(open, ARCH.spring, rise);
+  const sides = open > 1 ? 20 : 12;
+  for (const side of [0, Math.PI]) {
+    const face = framed(node, 0, 0, Math.cos(side) * (ARCH.thick / 2), side);
+    put(face, moulded(line, MOULDED.arcade, sides), mats.trim).castShadow = false;
+    fine(board(face, 0.22, 0.27, 0.085, 0, ARCH.spring + rise - 0.03, 0.0425, mats.trim));
+    boss(face, mats, 'star', 0.09, 0, ARCH.spring + rise + 0.105, 0.085, { material: mats.carvedStone });
+    // (a rose in the wall over each pier)
+    if (open > 1) for (const end of [-1, 1]) carvedRose(face, mats, 0.19, end * (wide / 2 - 0.34), UPPER.top - DECK - 0.34);
   }
 }
 
@@ -90,11 +111,12 @@ function columns(parent: Node, mats: CastleMats, obstacles: Obstacle[]): void {
       node.name = 'keep column';
       node.position.set(side * x, 0, at);
       parent.add(node);
-      block(node, 0.44, 0.14, 0.44, 0, 0, 0, mats.trim);
-      drum(node, 0.2, 0.22, 0.08, 0, 0.14, 0, mats.trim, 18);
-      drum(node, r - 0.02, r - 0.01, 2.36, 0, 0.22, 0, mats.trim, 18);
-      drum(node, 0.215, 0.165, 0.2, 0, 2.58, 0, mats.trim, 18);
-      block(node, 0.43, 0.12, 0.43, 0, 2.78, 0, mats.trim);
+      board(node, 0.48, 0.14, 0.48, 0, 0, 0, mats.trim, { ease: 0.012 });
+      vessel(node, [[0.23, 0.14], [0.238, 0.17], [0.222, 0.2], [0.19, 0.215], [0.188, 0.235], [0.208, 0.255], [0.208, 0.275], [r - 0.012, 0.3], [r - 0.006, 1.2],
+        [r - 0.024, 2.45], [0.192, 2.465], [0.196, 2.49], [0.18, 2.51], [0.176, 2.68], [0.225, 2.76], [0.232, 2.78]], 0, 0, 0, mats.trim, 18);
+      roundFrieze(node, mats, 'palmette', 0.186, 0.17, 2.515, 20, mats.carvedStone);
+      trim(node, SECTIONS.rail, 0.4, 0.4, 0.045, 0.12, 0, 2.78, -0.2, mats.trim, false);
+      board(node, 0.42, 0.119, 0.42, 0, 2.7805, 0, mats.trim);
       obstacles.push({ x: side * x, z: at, r: 0.24, h: ARCH.spring, aloft: false });
     }
   }
@@ -108,23 +130,29 @@ function decks(storey: Node, mats: CastleMats): void {
     block(storey, x1 - x0, DECK, z1 - z0, (x0 + x1) / 2, under, (z0 + z1) / 2, mats.floor);
   };
   slab(-edge, edge, near, head);
+  const laid = (x: number, z: number, turn: number, wide: number, long: number): void =>
+    runnerRug(framed(storey, x, top, z, turn), mats, 0, -long / 2, long / 2, wide);
   // (the bridge's two faces, an arch from gallery to gallery)
-  for (const z of [near + ARCH.thick / 2, head - ARCH.thick / 2]) put(storey, overArch(COLUMNS.x * 2 - ARCH.thick), mats.plaster, 0, 0, z);
-  for (const z of [near - 0.03, head + 0.03]) block(storey, edge * 2 - 0.16, DECK + 0.1, 0.1, 0, under - 0.07, z, mats.trim);
+  for (const z of [near + ARCH.thick / 2, head - ARCH.thick / 2]) arcade(storey, mats, COLUMNS.x * 2 - ARCH.thick, 0, z, 0);
+  for (const [z, turn] of [[near - 0.03, Math.PI], [head + 0.03, 0]]) {
+    block(storey, edge * 2 - 0.16, DECK + 0.1, 0.1, 0, under - 0.07, z, mats.trim);
+    frieze(storey, mats, 'vine', edge * 2 - 0.3, 0.17, 0, under + 0.08, z + Math.cos(turn) * 0.05, { turn, material: mats.carvedStone });
+  }
   for (let x = -3; x <= 3; x += 1) block(storey, 0.12, 0.16, head - near - ARCH.thick * 2, x, under - 0.16, (near + head) / 2, mats.timber);
   for (const side of [-1, 1]) {
     const seam = HALL.half + 0.02;
     slab(...(side < 0 ? [-seam, -edge] : [edge, seam]) as [number, number], north, head);
     slab(...(side < 0 ? [-INSIDE.x, -seam] : [seam, INSIDE.x]) as [number, number], -INSIDE.z, INSIDE.z);
     block(storey, 0.1, DECK + 0.1, near - north - 0.01, side * (edge - 0.03), under - 0.07, (near + north + 0.01) / 2, mats.trim);
-    block(storey, HALL.half - edge, DECK + 0.1, 0.1, side * (HALL.half + edge) / 2, under - 0.07, head + 0.03, mats.trim);
+    frieze(storey, mats, 'vine', near - north - 0.1, 0.17, side * (edge - 0.08), under + 0.08, (near + north) / 2, { turn: side * -Math.PI / 2, material: mats.carvedStone });
+    // (from where the bridge's own ends)
+    block(storey, HALL.half - edge + 0.08, DECK + 0.1, 0.1, side * (HALL.half + edge - 0.08) / 2, under - 0.07, head + 0.03, mats.trim);
     // (the floor's line along the hall's wall, where no gallery is)
     const [from, to] = [head + 0.14, INSIDE.z];
     block(storey, 0.1, DECK + 0.1, to - from, side * (HALL.half - 0.02), under - 0.05, (from + to) / 2, mats.trim);
     COLUMNS.z.slice(1).forEach((z, k) => {
       const before = COLUMNS.z[k];
-      const arch = put(storey, overArch(z - before), mats.plaster, side * COLUMNS.x, 0, (z + before) / 2);
-      arch.rotation.y = Math.PI / 2;
+      arcade(storey, mats, z - before, side * COLUMNS.x, (z + before) / 2, Math.PI / 2);
     });
     const inner = COLUMNS.x + ARCH.thick / 2;
     for (let z = north + 0.5; z < head - 0.2; z += 0.95) {
@@ -132,12 +160,12 @@ function decks(storey: Node, mats: CastleMats): void {
     }
     // (the rooms' joists under them, as below)
     const wide = INSIDE.x - HALL.half - INSIDE.thick;
-    for (let z = -10.8; z <= 10.8; z += 1.8) {
+    for (const z of JOISTS) {
       block(storey, wide, 0.22, 0.18, side * (INSIDE.x - wide / 2), under - 0.22, z, mats.timber);
     }
-    runner(storey, mats, 1.5, near - north - 0.2, side * 4.9, top, (near + north) / 2 - 0.1);
+    laid(side * 4.9, (near + north) / 2 - 0.1, 0, 1.5, near - north - 0.2);
   }
-  runner(storey, mats, 1.2, 11.1, 0, top, (near + head) / 2, true);
+  laid(0, (near + head) / 2, Math.PI / 2, 1.2, 11.1);
 }
 
 /** The upper floor's shell: under `group` what always shows, under `storey` what's left out from above. */
@@ -154,7 +182,8 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
     balustrade(rails, mats, new Vec3(ax, top, az), new Vec3(bx, top, bz));
   run(-edge - inset, near + inset, edge + inset, near + inset);
   run(-edge - inset, head - inset, edge + inset, head - inset);
-  const wallAt = HALL.half - 0.08;
+  // (clear of the doorway's case beside it)
+  const wallAt = HALL.half - 0.32;
   for (const side of [-1, 1]) {
     run(side * (edge + inset), north + inset, side * (edge + inset), near + inset);
     run(side * (edge + inset), head - inset, side * wallAt, head - inset);

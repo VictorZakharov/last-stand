@@ -16,7 +16,7 @@ export const CASTLE_NAME = 'Highwarden';
 /** The ward: how far its walls' inner faces are from its middle (m), and the walls' height and thickness. */
 export const WARD = { half: 19, high: 5.4, thick: 1.7 };
 /** the corner towers and the gate's two (m) */
-export const TOWERS = { r: 2.9, high: 8.2, gateR: 2.1, gateHigh: 7.8, gateApart: 4.1 };
+export const TOWERS = { r: 2.9, high: 8.2, gateR: 2.1, gateHigh: 7.8, gateApart: 4.62 };
 /** the keep across the north side: its half width, how far it stands out into the ward past the wall's face, its height */
 export const KEEP = { half: 8.2, out: 2.4, high: 11.5 };
 

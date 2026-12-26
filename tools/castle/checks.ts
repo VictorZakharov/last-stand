@@ -1,8 +1,11 @@
 // The castle's checks (`npm run castle -- check`), on the place as its builders make it, before anything is merged or
-// anyone seated: the floor walked by the game's own collision (walk.ts), its surfaces lying on each other (faces.ts), its
-// cloths followed as the wind moves them, and how hard each light burns what stands nearest it. Each has a canary: a
-// fault put in on purpose, which it must find, or its clean word says nothing.
-import { Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLight } from '../../src/engine/api/index.ts';
+// anyone seated: the floor walked by the game's own collision (walk.ts), its surfaces lying on each other (faces.ts),
+// its cloths followed as the wind moves them, how hard each light burns what stands nearest it, and each seat's height
+// against what's drawn there (seatCheck.ts). Each has a canary:
+// a fault put in on purpose, which it must find, or its clean word says nothing.
+import {
+  Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLight,
+} from '../../src/engine/api/index.ts';
 import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
 import { bedPieces, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
@@ -14,7 +17,9 @@ import { groundHeight, onStorey, setAloft, standAt, upperFloor } from '../../src
 import type { Room } from '../../src/world/rooms';
 import { SOLID_BAND } from '../../src/world/solids';
 import { insideSolid, sharedPlanes, type Faces } from './faces';
+import { seatCheck } from './seatCheck';
 import { walkOver, type Ground } from './walk';
+import type { FloorPoint } from '../lab/page/floorCells';
 
 /** how near one of the folk the hero must get to talk to them (m) */
 const TALK = 1.7;
@@ -29,6 +34,8 @@ interface Part {
   mesh: Mesh;
   /** walked past, or under and over a body: nothing keeps him off it by intent */
   past: boolean;
+  /** a plant, trodden as the floor under it is: it stands in nobody's way */
+  trodden: boolean;
   cloth: boolean;
 }
 
@@ -38,6 +45,8 @@ export interface Checked {
   faces: string[];
   cloth: string[];
   glare: string[];
+  /** the seats whose height isn't where it's drawn */
+  seats: string[];
   /** how much floor there is and how much he got to (m²) */
   floor: [number, number];
   /** the canaries that weren't caught */
@@ -69,7 +78,8 @@ function partsOf(group: Node): Part[] {
     if ((mesh as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh || mesh.renderOrder >= 100) return;
     const names: string[] = [];
     for (let at: Node | null = mesh; at && at !== group; at = at.parent) if (at.name) names.push(at.name);
-    parts.push({ name: names[0] ?? 'the shell', mesh, past: said(mesh, 'walkedPast'), cloth: mesh.name === 'cloth' });
+    parts.push({ name: names[0] ?? 'the shell', mesh, past: said(mesh, 'walkedPast'), trodden: said(mesh, 'trodden'),
+      cloth: mesh.name === 'cloth' });
   });
   return parts;
 }
@@ -100,9 +110,27 @@ function facesOf(parts: readonly Part[]): Faces {
   return { corners: new Float32Array(corners), parts: new Int32Array(owners) };
 }
 
+/** a triangle's side longer than this (m), over a floor of more heights than one, is halved before it's asked about */
+const ONE_FLOOR = 0.4;
+
 /** What of a triangle is at a body's height over the floor under it, seen from above, as triangles. */
-function inBand(corners: Float32Array, face: number): Ground['drawn'] {
-  let points = [0, 3, 6].map((k) => new Vec3().fromArray(corners as unknown as number[], face * 9 + k));
+const inBand = (corners: Float32Array, face: number): Ground['drawn'] => (
+  bandOf([0, 3, 6].map((k) => new Vec3().fromArray(corners as unknown as number[], face * 9 + k)))
+);
+
+/** As `inBand`, of a triangle by its corners: one over a stair and the floor beside it, halved until it's over one. */
+function bandOf(triangle: Vec3[]): Ground['drawn'] {
+  const heights = triangle.map(({ x, z }) => groundHeight(x, z));
+  if (Math.max(...heights) - Math.min(...heights) > ONE_FLOOR) {
+    const sides = triangle.map((from, k) => from.distanceTo(triangle[(k + 1) % 3]));
+    const longest = sides.indexOf(Math.max(...sides));
+    if (sides[longest] > ONE_FLOOR) {
+      const [from, to, apex] = [0, 1, 2].map((k) => triangle[(longest + k) % 3]);
+      const half = from.clone().lerp(to, 0.5);
+      return [...bandOf([from, half, apex]), ...bandOf([half, to, apex])];
+    }
+  }
+  let points = triangle;
   const middle = points.reduce((sum, p) => sum.add(p), new Vec3()).multiplyScalar(1 / 3);
   const floor = groundHeight(middle.x, middle.z);
   for (const [bound, way] of [[floor + SOLID_BAND.low, 1], [floor + SOLID_BAND.high, -1]]) {
@@ -120,6 +148,8 @@ function inBand(corners: Float32Array, face: number): Ground['drawn'] {
 
 const metres = (value: number): string => value.toFixed(2);
 
+/** how near a gap's middle what pinches it is looked for: a body's width and what it should have to spare (m) */
+const PINCH = 0.75;
 /** a cell of an upper floor asked whether there's a floor there at all (m) */
 const HOLE = 0.125;
 
@@ -153,7 +183,7 @@ function walkCheck(room: Room, parts: readonly Part[], inside: boolean): { lines
 /** a body's pace as the stairs are climbed, the most a step may rise, and the most he may be pushed off his way (m) */
 const CLIMB = { pace: 0.05, rise: 0.25, off: 0.15 };
 
-/** Each stair climbed and come down as the hero does it, the floor he's on told by his feet: where he's held or dropped. */
+/** Each stair climbed and come down as the hero does it, his floor told by his feet: where he's held or dropped. */
 function climbed(): string[] {
   const { stair, others = [], top } = upperFloor()!;
   const lines: string[] = [];
@@ -171,24 +201,37 @@ function climbed(): string[] {
         resolveWorld(at, HERO_RADIUS);
         const next = groundHeight(at.x, at.z);
         const where = `${at.x.toFixed(2)}, ${at.z.toFixed(2)} going ${goesUp ? 'up' : 'down'}`;
-        if (Math.hypot(at.x - wantX, at.z - wantZ) > CLIMB.off) return [...lines, `the stair: pushed off his way at ${where}`];
-        if (Math.abs(next - height) > CLIMB.rise) return [...lines, `the stair: ${(next - height).toFixed(2)} m in a step at ${where}`];
+        if (Math.hypot(at.x - wantX, at.z - wantZ) > CLIMB.off) {
+          return [...lines, `the stair: pushed off his way at ${where}`];
+        }
+        if (Math.abs(next - height) > CLIMB.rise) {
+          return [...lines, `the stair: ${(next - height).toFixed(2)} m in a step at ${where}`];
+        }
         height = next;
         standAt(height);
       }
     }
-    if (Math.abs(height - (goesUp ? top : 0)) > 0.01) lines.push(`the stair at ${way[0][0]}: ends ${height.toFixed(2)} m high going ${goesUp ? 'up' : 'down'}`);
+    if (Math.abs(height - (goesUp ? top : 0)) > 0.01) {
+      lines.push(`the stair at ${way[0][0]}: ends ${height.toFixed(2)} m high going ${goesUp ? 'up' : 'down'}`);
+    }
   }
   standAt(0);
   return lines;
 }
 
-/** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who can't be come to. */
-function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: boolean): { lines: string[]; floor: [number, number] } {
+/** What a floor's walk says: what's wrong with it, and how much of its open floor was walked (m²). */
+interface Walked { lines: string[]; floor: [number, number] }
+
+/** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
+function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: boolean): Walked {
   const { corners, parts: owners } = facesOf(parts);
   const drawn: Ground['drawn'] = [];
   const past: Ground['drawn'] = [];
-  for (let face = 0; face < owners.length; face++) (parts[owners[face]].past ? past : drawn).push(...inBand(corners, face));
+  for (let face = 0; face < owners.length; face++) {
+    if (parts[owners[face]].trodden) continue;
+    const into = parts[owners[face]].past ? past : drawn;
+    into.push(...inBand(corners, face));
+  }
   // (in the arch he's away to the village)
   const { x: ax, z: az } = WAY_BACK;
   if (!inside) past.push([{ x: ax, z: az - 1.4 }, { x: ax, z: az + 1.4 }, { x: ax + 0.1, z: az }]);
@@ -211,8 +254,16 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
     },
   });
   const lines = [
-    ...walked.closed.map(({ x, z, area }) => `shut: ${metres(area)} m² of open floor about ${metres(x)}, ${metres(z)}`),
-    ...walked.through.map(({ x, z, area }) => `walked through: ${metres(area)} m² drawn about ${metres(x)}, ${metres(z)}`),
+    ...walked.closed.map(({ x, z, area }) => `shut: ${metres(area)} m² of open floor about ${metres(x)}, ${metres(z)}`
+      + `, by what stands at ${room.obstacles.filter((one) => Math.hypot(one.x - x, one.z - z) - one.r < 1)
+        .map((one) => `${metres(one.x)}, ${metres(one.z)} (${metres(one.r)})`).join('; ')}`),
+    ...walked.through.map(({ x, z, area }) => (
+      `walked through: ${metres(area)} m² drawn about ${metres(x)}, ${metres(z)}`
+    )),
+    ...walked.narrow.map(({ x, z, area, by }) => (
+      `${metres(area)} m² about ${metres(x)}, ${metres(z)} by a gap too narrow to look open, at ${metres(by.x)}, `
+      + `${metres(by.z)}, between ${pinching(parts, by)}`
+    )),
   ];
   if (up) {
     // (no one under it talked to through it: they'd be taken to stand on the hero's own floor)
@@ -237,8 +288,32 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
   return { lines, floor: [walked.open, walked.reached] };
 }
 
-/** Two parts' names, and the materials' colours, so a face is found in the builders. */
-const both = (one: Part, other: Part): string => (one.name === other.name ? one.name : `${one.name} and ${other.name}`);
+/** What's drawn at a body's height within reach of `at`, a name each. */
+function pinching(parts: readonly Part[], at: FloorPoint): string {
+  const { corners, parts: owners } = facesOf(parts);
+  const found = new Set<string>();
+  owners.forEach((owner, face) => {
+    if (parts[owner].trodden) return;
+    for (const triangle of inBand(corners, face)) {
+      if (triangle.some(({ x, z }) => Math.hypot(x - at.x, z - at.z) < PINCH)) found.add(parts[owner].name);
+    }
+  });
+  return [...found].join(', ');
+}
+
+/** A part's colour and its size (cm), which tell it from its neighbours in its builder. */
+function told({ mesh }: Part): string {
+  const [material] = [mesh.material].flat();
+  const { color } = material as { color?: { getHexString(): string } };
+  mesh.geometry.computeBoundingBox();
+  const size = mesh.geometry.boundingBox!.getSize(new Vec3());
+  return `${color ? `#${color.getHexString()} ` : ''}${size.toArray().map((side) => (side * 100).toFixed(1)).join(' × ')}`;
+}
+
+/** Two parts' names, colours and sizes, so a face is found in the builders. */
+const both = (one: Part, other: Part): string => (
+  `${one.name === other.name ? one.name : `${one.name} and ${other.name}`} (${told(one)}; ${told(other)})`
+);
 
 /** The surfaces lying on each other. (What faces down onto the floor, met just under it, is never seen.) */
 function faceCheck(parts: readonly Part[]): string[] {
@@ -251,7 +326,8 @@ function faceCheck(parts: readonly Part[]): string[] {
 /** The cloths followed as the wind moves them: any corner of one inside a wall. */
 function clothCheck(room: Room, parts: readonly Part[], secs = WIND.secs): string[] {
   const cloths = parts.filter(({ cloth }) => cloth);
-  const still = facesOf(parts.filter(({ cloth }) => !cloth));
+  const solid = parts.filter(({ cloth }) => !cloth);
+  const still = facesOf(solid);
   const deepest = new Map<Part, string>();
   if (!cloths.length) return ['no cloth found to follow'];
   for (let time = 0; time < secs; time += WIND.every) {
@@ -267,8 +343,10 @@ function clothCheck(room: Room, parts: readonly Part[], secs = WIND.secs): strin
         // (its top is sewn round its own rod)
         if (position.getY(k) > -0.1) continue;
         point.fromBufferAttribute(position, k).applyMatrix4(part.mesh.matrixWorld);
-        if (!insideSolid(still, [point.x, point.y, point.z], [out.x, out.y, out.z])) continue;
-        deepest.set(part, `${part.name} is in the wall at ${point.toArray().map(metres).join(', ')}, ${time} s on`);
+        const wall = insideSolid(still, [point.x, point.y, point.z], [out.x, out.y, out.z]);
+        if (wall < 0) continue;
+        const where = point.toArray().map(metres).join(', ');
+        deepest.set(part, `${part.name} is in ${solid[wall].name} at ${where}, ${time} s on`);
         break;
       }
     }
@@ -301,7 +379,9 @@ function glareCheck(group: Node, parts: readonly Part[]): string[] {
       most = lays;
       on = `${parts[owners[face]].name}, ${metres(far)} m off`;
     }
-    if (most > BURNS) lines.push(`${most.toFixed(0)} (${BURNS} at most) from the light at ${from.toArray().map(metres).join(', ')} on ${on}`);
+    if (most <= BURNS) continue;
+    const where = from.toArray().map(metres).join(', ');
+    lines.push(`${most.toFixed(0)} (${BURNS} at most) from the light at ${where} on ${on}`);
   }
   if (!lights.length) lines.push('no light found');
   return lines;
@@ -330,22 +410,41 @@ function nearestOn(p: Vec3, a: Vec3, b: Vec3, c: Vec3, out: Vec3): void {
   }
 }
 
-/** Every check of `room`, then each again with a fault put in. */
-export function checkPlace(room: Room, inside: boolean): Checked {
+/** Which checks a page runs: the floor's walk takes as long as all the rest, so each has a page of its own. */
+export type Half = 'walk' | 'rest';
+
+/** Half of the checks of `room`, then each again with a fault put in. */
+export function checkPlace(room: Room, inside: boolean, half: Half): Checked {
   const { group } = room;
   Object.assign(G.arena, { obstacles: room.obstacles, wall: room.wall });
   room.update(0, 0);
   group.updateMatrixWorld(true);
   const parts = partsOf(group);
+  return half === 'walk' ? walked(room, parts, inside) : lookedOver(room, parts);
+}
+
+/** The floor walked; its canary a pillar nobody can see. */
+function walked(room: Room, parts: readonly Part[], inside: boolean): Checked {
   const { lines: walk, floor } = walkCheck(room, parts, inside);
-  const found: Checked = {
-    walk, floor, faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: clothCheck(room, parts), blind: [],
-  };
+  const found: Checked = { walk, floor, faces: [], glare: [], cloth: [], seats: [], blind: [] };
   const spot = inside ? { x: 0, z: 7.5 } : { x: 0, z: 8 };
-  // --- the canaries: a pillar unseen, a light at a wall, a sheet on a wall, a banner pushed back into its wall ---
   room.obstacles.push({ ...spot, r: 1.2, h: 2 });
   if (walkCheck(room, parts, inside).lines.length <= walk.length) found.blind.push('walk');
   room.obstacles.pop();
+  return found;
+}
+
+/** What's drawn looked over; its canaries a light at a wall, a sheet on a wall, a banner pushed back into its wall and
+ *  every seat said to be 6 cm higher than it is. */
+function lookedOver(room: Room, parts: Part[]): Checked {
+  const { group } = room;
+  const found: Checked = {
+    walk: [], floor: [0, 0], blind: [],
+    faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: clothCheck(room, parts),
+    seats: seatCheck(room.seats, facesOf(parts)).lines,
+  };
+  const raised = seatCheck(room.seats, facesOf(parts), 0.06);
+  if (!raised.felt || raised.lines.length < raised.felt - found.seats.length) found.blind.push('seats');
   const big = parts.find(({ name, mesh }) => name.includes('west') && mesh.geometry.type !== '' && !mesh.name)!;
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);
   twin.matrixWorld.copy(big.mesh.matrixWorld);

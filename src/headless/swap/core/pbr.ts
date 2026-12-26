@@ -17,7 +17,7 @@ const NAMES = [
   'cobblestone', 'ashlar', 'flagstone', 'marble', 'slate', 'rock', 'granite', 'limestone', 'moss', 'grunge', 'wood',
   'boards', 'hammered', 'burlap', 'forestFloor', 'soil', 'bark', 'leather', 'oiled', 'skin', 'wool', 'felt', 'mail',
   'cloth', 'steel', 'fur', 'bowWood', 'turnery', 'face', 'driedHide', 'shale', 'herringbone', 'lavaCrust', 'charcoal',
-  'rootWood', 'needles', 'floorboards', 'limewash',
+  'rootWood', 'needles', 'floorboards', 'limewash', 'carving', 'castleStone',
 ] as const satisfies readonly Real.RecipeName[];
 /** no recipe left out: one missing here is no function to the first room that builds what wears it */
 const ALL: Exclude<Real.RecipeName, typeof NAMES[number]> extends never ? true : never = true;

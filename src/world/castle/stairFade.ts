@@ -3,7 +3,7 @@
 import type { Material, Mesh, Node } from '../../engine/api/index.ts';
 import { inLayers } from '../../core/inLayers';
 import { clamp } from '../../util';
-import { LANDING } from './greatStair';
+import { LANDING } from './sweepLine';
 
 export function stairFade(parts: Node[]) {
   const copies = new Map<Material, Material>();
@@ -29,16 +29,17 @@ export function stairFade(parts: Node[]) {
     changed.set(mesh, material);
     mesh.material = copy;
   };
-  return (y: number, below: number): boolean => {
+  /** how much of it shows now: for a hero `y` up the stair, and at least `below` */
+  return (y: number, below: number): number => {
     const u = Math.max(below, clamp((y - LANDING + 1.02) / 1.84, 0, 1));
     const next = u * u * (3 - 2 * u);
-    if (next === share) return next > 0;
+    if (next === share) return share;
     if (next === 0 || next === 1) restore();
     else {
       if (!changed.size) for (const part of parts) part.traverse(blend);
       for (const [solid, copy] of copies) copy.opacity = next * solid.opacity;
     }
     share = next;
-    return share > 0;
+    return share;
   };
 }

@@ -11,10 +11,12 @@ const CELL = 0.05;
 const STEP = 0.1;
 /** how much wider than the body a gap must look to be one it should pass (m) */
 const SPARE = 0.15;
-/** how far from where he got to a floor that looks open may be (m): a circle round a square corner keeps him off this */
+/** how far a floor that looks open may be from where he got to (m): a circle round a square corner keeps him off it */
 const NEAR = 0.3;
 /** a smaller patch than this (m²), half of what he stands on, is a corner cut, not a floor closed */
 const PATCH = 0.32;
+/** clear floor behind a narrow gap, as much of it as is worth coming to (m²) */
+const ROOMY = 2;
 /** how near his middle something drawn may come before he's in it (m) */
 const INTO = 0.12;
 
@@ -49,6 +51,8 @@ export interface Walked {
   closed: Patch[];
   /** what's drawn where he stood */
   through: Patch[];
+  /** clear floor he does get to, by a gap (`by`) that looks too narrow for him: none of it is in `open` */
+  narrow: (Patch & { by: FloorPoint })[];
   /** whether he gets within `near` (m) of a spot */
   comesTo(spot: FloorPoint, near: number): boolean;
 }
@@ -100,6 +104,37 @@ function told(grid: Grid, cells: Uint8Array): Patch[] {
   }).filter(({ area }) => area >= PATCH).sort((one, other) => other.area - one.area);
 }
 
+/** The middle of the gap between `patch`, the cells of floor joined to where it's told of, and the `open` floor. */
+function gapTo(grid: Grid, patch: Patch, clear: Uint8Array, open: Uint8Array): FloorPoint {
+  const { columns, rows } = grid;
+  const behind = joined(grid, patch, clear);
+  // (flooded out from it over whatever stands there, each cell keeping which of its own it was come to from)
+  const origin = new Int32Array(behind.length).fill(-1);
+  const queue: number[] = [];
+  behind.forEach((yes, cell) => {
+    if (!yes) return;
+    origin[cell] = cell;
+    queue.push(cell);
+  });
+  for (let head = 0; head < queue.length; head++) {
+    const cell = queue[head];
+    if (open[cell]) {
+      const [near, far] = [middleOf(grid, origin[cell]), middleOf(grid, cell)];
+      return { x: (near.x + far.x) / 2, z: (near.z + far.z) / 2 };
+    }
+    const column = cell % columns;
+    const beside = [
+      column > 0 ? cell - 1 : -1, column < columns - 1 ? cell + 1 : -1, cell - columns, cell + columns,
+    ];
+    for (const next of beside) {
+      if (next < 0 || next >= columns * rows || origin[next] >= 0) continue;
+      origin[next] = origin[cell];
+      queue.push(next);
+    }
+  }
+  return { x: patch.x, z: patch.z };
+}
+
 /** `ground` walked all over. */
 export function walkOver(ground: Ground): Walked {
   const { half, from, radius } = ground;
@@ -108,7 +143,7 @@ export function walkOver(ground: Ground): Walked {
   for (const [a, b, c] of ground.drawn) markTriangle(fine, marks, a, b, c, 1);
   const drawn = Uint8Array.from(marks);
   for (const [a, b, c] of ground.past ?? []) markTriangle(fine, marks, a, b, c, 1);
-  const clear = grown(fine, Uint8Array.from(marks), radius + SPARE).map((taken) => (taken ? 0 : 1));
+  const clear: Uint8Array = grown(fine, Uint8Array.from(marks), radius + SPARE).map((taken) => (taken ? 0 : 1));
   const open = joined(fine, from, clear);
 
   const coarse = gridOver({ x: -half.x, z: -half.z }, half, STEP);
@@ -127,6 +162,9 @@ export function walkOver(ground: Ground): Walked {
     reached: count(open.map((yes, cell) => yes & got[cell])),
     closed: told(fine, open.map((yes, cell) => (yes && !got[cell] ? 1 : 0))),
     through: told(fine, drawn.map((yes, cell) => yes & into[cell])),
+    narrow: told(fine, clear.map((yes, cell) => (yes && !open[cell] && got[cell] ? 1 : 0)))
+      .filter(({ area }) => area >= ROOMY)
+      .map((patch) => ({ ...patch, by: gapTo(fine, patch, clear, open) })),
     comesTo: ({ x, z }, near) => been.some((yes, cell) => {
       const at = middleOf(coarse, cell);
       return !!yes && Math.hypot(at.x - x, at.z - z) <= near;

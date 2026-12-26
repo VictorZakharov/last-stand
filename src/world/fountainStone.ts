@@ -6,7 +6,8 @@ import { mulberry } from '../util';
 export const FOUNTAIN = { r: 2.75, rim: 0.36, high: 0.72, water: 0.57, floor: 0.08 };
 export const BOWL = { foot: 1.53, r: 1.08, water: 1.92 };
 export const TOP = { foot: 2.49, r: 0.55, water: 2.75, tip: 3.38 };
-export const SPOUT = { y: 0.96, at: 0.39, lands: 1.94 };
+/** its spouts: how high, how far out, how far out their water lands, and (rad) half the way from one curtain to the next */
+export const SPOUT = { y: 0.96, at: 0.39, lands: 1.94, between: Math.PI / 8 };
 export const CORNERS = 8, FIRST_CORNER = Math.PI / CORNERS;
 
 const TAU = Math.PI * 2;
@@ -97,10 +98,19 @@ export function carvedBasin(): Geometry {
   return mergeGeometries(parts);
 }
 
-export function carvedTiers(): Geometry {
-  if (seededTiers) { const g = seededTiers; seededTiers = null; return g; }
+/** a pedestal's foot under the water: the village's plain, and stepped and moulded (the castle garden's) */
+const FOOT = {
+  plain: [[0.68, FOUNTAIN.floor, DEEP], [0.5, 0.35, WET], [0.38, 0.57, DEEP]],
+  moulded: [[0.6, FOUNTAIN.floor, DEEP], [0.6, 0.15, WET], [0.56, 0.18, DEEP], [0.47, 0.2, DEEP], [0.45, 0.24, WET], [0.45, 0.5, WET],
+    [0.44, 0.57, DEEP]],
+} as const satisfies Record<string, readonly Course[]>;
+
+/** The pedestal, its bowls and its spouts; `fine`: a moulded foot, the spouts between the curtains (`buildFountain`). */
+export function carvedTiers(fine = false): Geometry {
+  // (the one made ahead is the village's, plain)
+  if (seededTiers && !fine) { const g = seededTiers; seededTiers = null; return g; }
   const parts = [
-    turned([[0.68, FOUNTAIN.floor, DEEP], [0.5, 0.35, WET], [0.38, 0.57, DEEP], [0.4, 0.66, WET],
+    turned([...(fine ? FOOT.moulded : FOOT.plain), [0.4, 0.66, WET],
       [0.37, 0.7], [0.31, 0.72, SHADE], [0.33, 0.76, OCHRE], [0.31, 0.79, SHADE],
       [0.31, 1.08, SHADE], [0.4, 1.13], [0.4, 1.17], [0.31, 1.21, SHADE],
       [0.27, 1.24, OCHRE], [0.22, 1.32, WET, 0.025], [0.2, BOWL.foot, WET]], 32, 0.17, 16),
@@ -122,7 +132,7 @@ export function carvedTiers(): Geometry {
   for (let k = 0; k < 4; k++) {
     const spout = turned([[0.137, -0.1, WET], [0.12, 0], [0.085, 0.025, OCHRE], [0.057, 0.104, SHADE],
       [0.071, 0.122, OCHRE], [0.066, 0.15], [0.034, 0.15, DEEP], [0.028, 0.1, DEEP], [0, 0.1, DEEP]], 12, k * 0.33);
-    parts.push(spout.rotateX(Math.PI / 2).translate(0, SPOUT.y, SPOUT.at - 0.03).rotateY(k * TAU / 4));
+    parts.push(spout.rotateX(Math.PI / 2).translate(0, SPOUT.y, SPOUT.at - 0.03).rotateY(k * TAU / 4 + (fine ? SPOUT.between : 0)));
   }
   return mergeGeometries(parts);
 }

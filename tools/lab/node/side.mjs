@@ -926,6 +926,15 @@ export class Side {
       if (frame === page.mainFrame()) this.lastLines = [...(this.lastLines ?? []), `(navigated to ${frame.url()})`];
     });
     this.lastLines = [];
+    // (a worker whose module never came says only that it failed to load: what was lost names it)
+    this.lostRequests = [];
+    const lost = (request, why) => {
+      if (request.resourceType() !== 'image') this.lostRequests.push(`${request.url()} (${why})`);
+    };
+    page.on('requestfailed', (request) => lost(request, request.failure()?.errorText));
+    page.on('response', (response) => {
+      if (response.status() >= 400) lost(response.request(), response.status());
+    });
     page.on('console', (message) => {
       if ([GPU_SAID, LAB_SAID].some((said) => message.text().startsWith(said))) console.log(message.text());
       this.lastLines = [...this.lastLines, message.text().slice(0, LINE_KEPT)].slice(-LAST_LINES_KEPT);
@@ -1026,8 +1035,10 @@ export class Side {
       }).catch(() => 'page not responding');
       const errors = this.errors.slice(-4).join(' | ');
       const lines = (this.lastLines ?? []).join(' | ');
+      const lost = (this.lostRequests ?? []).slice(-6).join(' | ') || 'none';
       await page.close().catch(() => undefined);
-      throw labError(`${error.message}; boot stage: ${stage}; page errors: ${errors}; its last lines: ${lines}`);
+      const said = `page errors: ${errors}; requests lost: ${lost}; its last lines: ${lines}`;
+      throw labError(`${error.message}; boot stage: ${stage}; ${said}`);
     } finally {
       this.waitingFor = null;
       failed.stop();

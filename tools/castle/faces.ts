@@ -123,7 +123,14 @@ const CELL = 1;
 const CELLS_MOST = 3000;
 
 /** The faces by the cells their boxes touch, so a ray looks only at those it passes. */
-interface Cells { by: Map<number, number[]>; always: number[]; least: Point; most: Point; seen: Int32Array; casts: number }
+interface Cells {
+  by: Map<number, number[]>;
+  always: number[];
+  least: Point;
+  most: Point;
+  seen: Int32Array;
+  casts: number;
+}
 
 /** the cell at (i, j, k) as one number */
 const cellKey = (i: number, j: number, k: number): number => ((i + 512) * 1024 + j + 512) * 1024 + k + 512;
@@ -183,10 +190,10 @@ function* passed(cells: Cells, from: Point, way: Point, reach: number): Generato
 
 const cellsKept = new WeakMap<Faces, Cells>();
 
-/** Whether a point is inside something closed, where nothing is seen: on its way out, within `reach` (m), it leaves
+/** The part a point is inside of, where nothing is seen, or -1: on its way out, within `reach` (m), it leaves
  *  more than it has entered. (By the first thing met alone, a wall's stump inside a tower's foot made the foot's inside
  *  look open.) */
-function buried(faces: Faces, planes: Planes, from: Point, way: Point, reach = Infinity): boolean {
+function buried(faces: Faces, planes: Planes, from: Point, way: Point, reach = Infinity): number {
   const { corners, parts } = faces;
   const { normals, offsets } = planes;
   const cells = cellsKept.get(faces) ?? cellsOf(corners);
@@ -200,24 +207,26 @@ function buried(faces: Faces, planes: Planes, from: Point, way: Point, reach = I
     const far = off / along;
     if (far <= 0 || far > reach) continue;
     const at: Point = [from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far];
-    if (holds(corners, normals, face, at)) met.push({ far: Math.round(far / TOUCHING), leaves: Math.sign(along), part: parts[face] });
+    if (!holds(corners, normals, face, at)) continue;
+    met.push({ far: Math.round(far / TOUCHING), leaves: Math.sign(along), part: parts[face] });
   }
   // (a box standing on the ground: its foot, left, and the ground, entered, lie at one distance)
   met.sort((one, other) => one.far - other.far || other.leaves - one.leaves || one.part - other.part);
   let left = 0;
   for (let k = 0; k < met.length; k++) {
     // (a ray through the line two of a part's triangles share meets both)
-    if (k && met[k].far === met[k - 1].far && met[k].leaves === met[k - 1].leaves && met[k].part === met[k - 1].part) continue;
+    const last = met[k - 1];
+    if (k && met[k].far === last.far && met[k].leaves === last.leaves && met[k].part === last.part) continue;
     left += met[k].leaves;
-    if (left > 0) return true;
+    if (left > 0) return met[k].part;
   }
-  return false;
+  return -1;
 }
 
 const planesKept = new WeakMap<Faces, Planes>();
 
-/** Whether `point` is inside something closed among `faces`: what it meets first going `way` is met from behind. */
-export function insideSolid(faces: Faces, point: Point, way: Point): boolean {
+/** The part of `faces` that `point` is inside of (what it meets first going `way` is met from behind), or -1. */
+export function insideSolid(faces: Faces, point: Point, way: Point): number {
   const planes = planesKept.get(faces) ?? planesOf(faces);
   planesKept.set(faces, planes);
   return buried(faces, planes, point, way, WALL);
@@ -261,7 +270,7 @@ export function sharedPlanes(faces: Faces): Shared[] {
       point[axis] = (planes.offsets[one] - normal[u] * point[u] - normal[v] * point[v]) / normal[axis];
       return point.map((value, k) => value + normal[k] * (FIGHTS * 2)) as Point;
     });
-    const seen = lifted.find((point) => !buried(faces, planes, point, normal));
+    const seen = lifted.find((point) => buried(faces, planes, point, normal) < 0);
     if (!seen) return;
     const [a, b] = [parts[one], parts[other]].sort((x, y) => x - y);
     const key = `${a} ${b} ${normal.map((n) => Math.round(n * 20))} ${Math.round(planes.offsets[one] * 200)}`;

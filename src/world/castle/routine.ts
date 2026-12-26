@@ -3,7 +3,7 @@
 import { Vec3 } from '../../engine/api/index.ts';
 import type { CastleSpeaker, Deed, Livery, Stop } from '../../data/castle';
 import { clamp, TAU } from '../../util';
-import { act } from './acts';
+import { act, LINEN } from './acts';
 import type { Doing } from './folk';
 import { JOBS, type Action, type Job } from './jobs';
 import { perform, signalPath } from './movement';
@@ -14,6 +14,13 @@ const tools: Partial<Record<Action, Deed>> = {
   groom: 'groom', polish: 'polish', knead: 'knead', falcon: 'falcon', warm: 'warm',
 };
 const engaged = new Set<Action>(['write', 'stir', 'hammer', 'prune', 'fold', 'serve', 'polish', 'knead', 'groom']);
+/** where an idle hand waits between two tasks (its x the other way for the right) */
+const IDLE = new Vec3(0.21, 1.04, 0.18);
+/** who has something in that hand all day, and can't let it hang */
+const HOLDS: Record<'left' | 'right', ReadonlySet<string>> = {
+  left: new Set(['gardener', 'page', 'quartermaster', 'smith']),
+  right: new Set(['castellan', 'chronicler', 'cook', 'gardener', 'quartermaster', 'smith', 'stablehand']),
+};
 const smooth = (t: number) => { const v = clamp(t, 0, 1); return v * v * (3 - 2 * v); };
 
 export class Routine {
@@ -93,6 +100,7 @@ export class Routine {
       this.l.set(0.203, 1.086 + 0.014 * Math.sin(Math.PI * this.u), 0.125);
       this.r.x = clamp(this.r.x, -0.41, -0.04);
       this.r.z = Math.min(this.r.z, 0.34);
+      doing.left = this.l;
       doing.roll! *= 0.52;
     }
     if (action === 'hone' || action === 'sight' || action === 'test') return 'polish';
@@ -136,21 +144,18 @@ export class Routine {
     this.gaze.set(x * 3 + doing.left!.x * 2 + sweep * 0.53, move === 'check' ? y : 1.5 + (y - 1.4) * 1.9, move === 'check' ? 0.4 : 3);
   }
 
-  /** The beam and both wrists rise together. Its ropes still hang under gravity. */
-  shoulder(doing: Doing): void {
+  /** The beam rises and tips, its ropes still hanging under gravity. The fists follow it (`yoke`, acts.ts). */
+  shoulder(): void {
     const load = Math.sin(Math.PI * this.u), a = this.reach;
     this.tilt = this.action === 'tip' ? -0.29 * a * load : this.action === 'checkRope' ? -0.12 * a * load
       : this.action === 'balance' ? a * Math.sin(TAU * this.u) : 0;
     this.lift = this.action === 'lift' ? load * a : this.action === 'lower' ? -load * a : 0;
-    const y = 1.44 + this.lift, dy = 0.42 * Math.sin(this.tilt);
-    doing.left = this.l.set(0.42, y + dy, 0.06);
-    doing.right = this.r.set(-0.42, y - dy, 0.06);
   }
 
   private gesture(action: Action, a: number, doing: Doing): void {
     const p = this.u, hold = smooth(p * 4) * smooth((1 - p) * 4);
     const arc = Math.sin(Math.PI * p), wave = Math.sin(TAU * p), beat = Math.sin(TAU * p * 2);
-    const l = this.l.set(0.21, 1.04, 0.18), r = this.r.set(-0.21, 1.04, 0.18);
+    const l = this.l.copy(IDLE), r = this.r.set(-IDLE.x, IDLE.y, IDLE.z);
     const hand = a < 0 ? r : l;
     this.focus = true;
     this.gaze.set(a, 1.06, 0.49);
@@ -169,7 +174,7 @@ export class Routine {
       case 'stamp':
         l.set(a, 1.28 - 0.218 * hold, 0.42); doing.lean = 0.19 * hold; break;
       case 'dust': case 'wipe':
-        hand.set(a * wave, 1.033 + 0.034 * Math.abs(beat), 0.44 + arc * 0.069); doing.lean = 0.22; break;
+        hand.set(a * wave, (this.id === 'housekeeper' ? LINEN : 1.033) + 0.034 * Math.abs(beat), 0.44 + arc * 0.069); doing.lean = 0.22; break;
       case 'shelve':
         l.set(a, 1.23 + 0.55 * hold, 0.38 + 0.12 * arc); this.gaze.y = l.y; break;
       case 'measure':
@@ -220,7 +225,7 @@ export class Routine {
           l.y + (action === 'sight' ? 0.068 : 0.022 * beat), 0.35);
         doing.turn = 0.13 * wave; this.gaze.copy(r); break;
       case 'press': case 'roll': case 'smooth': case 'pin': case 'flour': {
-        const y = this.id === 'cook' ? 1.107 : 1.058;
+        const y = this.id === 'cook' ? 1.107 : this.id === 'housekeeper' ? LINEN : 1.058;
         const gap = action === 'smooth' ? 0.04 + Math.abs(a) * arc : action === 'pin' ? 0.05 : 0.123;
         const z = action === 'roll' ? 0.49 + 0.073 * beat : 0.461;
         const x = action === 'pin' ? a * wave : 0;
@@ -241,5 +246,8 @@ export class Routine {
         doing.turn = (action === 'balance' ? a * beat : a * 0.16 * hold);
         this.gaze.set(a * 0.55, action === 'rest' ? 1.55 : 0.65, action === 'rest' ? 3 : 0.135); break;
     }
+    // (a hand with nothing to do hangs at their side: held out before them, open, it read as limp)
+    if (l.equals(IDLE) && !HOLDS.left.has(this.id)) doing.left = null;
+    if (r.x === -IDLE.x && r.y === IDLE.y && r.z === IDLE.z && !HOLDS.right.has(this.id)) doing.right = null;
   }
 }

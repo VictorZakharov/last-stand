@@ -4,13 +4,17 @@
 import { Color, DoubleSide, LitMaterial, UnlitMaterial, type Material } from '../../engine/api/index.ts';
 import { seeThrough } from '../../core/seeThrough';
 import {
-  bannerCloth, boards, burlap, cloth, cobblestone, granite, hammered, leather, limestone, pbrMaterialMaps, slate,
-  soil, steel, wood,
+  bannerCloth, bark, boards, burlap, carving, castleStone, cloth, cobblestone, floorboards, fur, granite, hammered, leather, limestone, limewash,
+  mail, pbrMaterialMaps, rock, slate, soil, steel, turnery, wood, wool,
 } from '../../core/textures';
-
-import { masonry } from './masonry';
-import { surface } from './surfaces';
+import { textile } from '../../furniture/world/joinery/joineryArt';
+import { quietEarth, quietLime, stoneShading } from './mapsRedrawn';
 import { marbleMap } from './marble';
+import { PAPER_SHEET } from './papers';
+import { RUG_SHEET } from './rugs';
+import { sheetTexture, type Sheet } from './sheet';
+import { surface, type Surface } from './surfaces';
+import { HANGING_SHEET } from './worked';
 
 /** the Marshal's blue: the castle's banners and its guards' tabards */
 export const LIVERY = 0x2a3f5e;
@@ -20,8 +24,8 @@ export const LIVERY = 0x2a3f5e;
 const MEAN = {
   limestone: [0.468, 0.445, 0.382],
   slate: [0.025, 0.027, 0.034], cobbles: [0.012, 0.013, 0.015], soil: [0.014, 0.009, 0.005],
-  granite: [0.08, 0.076, 0.078], wood: [0.076, 0.041, 0.018], boards: [0.08, 0.044, 0.019],
-  burlap: [0.289, 0.179, 0.071],
+  granite: [0.08, 0.076, 0.078], turnery: [0.63, 0.59, 0.538], boards: [0.08, 0.044, 0.019],
+  burlap: [0.289, 0.179, 0.071], floorboards: [0.115, 0.067, 0.03], limewash: [0.572, 0.554, 0.516],
 } as const;
 /** The colour that brings a map of mean `of` to `wanted` on average. */
 function toned(of: keyof typeof MEAN, wanted: number): Color {
@@ -33,64 +37,166 @@ function toned(of: keyof typeof MEAN, wanted: number): Color {
 /** a prop's material: thinned where it hides him */
 const free = (material: LitMaterial): LitMaterial => seeThrough(material, 'prop');
 
-export function castleMats() {
+/** The painted surfaces both places share (surfaces.ts), each painted as the first thing that shows it is built. */
+const faced = new Map<Surface, LitMaterial>();
+function surfaceMat(kind: Surface, side?: typeof DoubleSide): LitMaterial {
+  let made = faced.get(kind);
+  if (!made) faced.set(kind, made = free(new LitMaterial({ map: surface(kind), roughness: 0.95, side })));
+  return made;
+}
+
+/** The keep's painted sheets, each painted once, as the first thing that shows it is built (the ward shows none). */
+const painted = new Map<Sheet, LitMaterial>();
+function sheetMat(sheet: Sheet, look: { rough: number; back?: boolean }): LitMaterial {
+  let made = painted.get(sheet);
+  if (!made) painted.set(sheet, made = free(new LitMaterial({ map: sheetTexture(sheet), roughness: look.rough, side: look.back ? DoubleSide : undefined })));
+  return made;
+}
+
+/** the dressed stone's map is twice as wide as it's high, and its faces are laid two metres to a repeat (wallwork.ts) */
+const HALF_WIDE = [0.5, 1] as const;
+const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF_WIDE, relief);
+
+/** The castle's materials: the ward's, or the keep's within (`inside`), whose dressed stone is smooth: out in the weather
+ *  it's pitted, and by a fire's light a column of it looked holed. */
+export function castleMats(inside = false) {
+  // (close-grained cabinet wood: in the wood map's hard latewood lines every board was striped like corduroy)
+  const cabinet = { ...pbrMaterialMaps(turnery(), [2, 0.8], 0.8), roughness: 0.95, userData: { grained: true } };
   const oak = { ...pbrMaterialMaps(wood(), 1, 0.35), map: surface('oak'), userData: { grained: true } };
+  const carved = pbrMaterialMaps(carving(), 1, 1);
+  const lime = pbrMaterialMaps(limewash(), 1, 0.7);
+  const trodden = pbrMaterialMaps(soil(), 1, 0.9);
+  const damask = textile('velvet');
   return {
-    wall: new LitMaterial({ ...masonry(false, 1), color: 0xb0aa9e }),
-    keep: new LitMaterial({ ...masonry(false, 1.25), color: 0xc6bba7 }),
-    trim: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c) }),
+    /** the rugs, the tapestries, and what's painted small: shields' faces, books' pages, letters, a globe */
+    get rug() { return sheetMat(RUG_SHEET, { rough: 1 }); },
+    get hanging() { return sheetMat(HANGING_SHEET, { rough: 0.95, back: true }); },
+    get painted() { return sheetMat(PAPER_SHEET, { rough: 0.75 }); },
+    /** two woven landscapes, a written page, two charts and two carpets */
+    get pass() { return surfaceMat('pass'); },
+    get valley() { return surfaceMat('valley'); },
+    get ledger() { return surfaceMat('page'); },
+    get chart() { return surfaceMat('chart'); },
+    get stars() { return surfaceMat('stars'); },
+    get carpet() { return surfaceMat('rug'); },
+    get wine() { return surfaceMat('wine'); },
+    wall: new LitMaterial({ ...courses(1), color: 0xb0aa9e }),
+    keep: new LitMaterial({ ...courses(1.1), color: 0xc6bba7 }),
+    trim: inside ? new LitMaterial({ map: marbleMap(), color: 0xb9ad98, roughness: 0.8 })
+      : new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c) }),
+    /** the trim's stone darkening as it's cut in, by its vertices */
+    recess: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c), vertexColors: true }),
     /** the great stair's stone and the balustrades', dressed smooth */
-    marble: new LitMaterial({ map: marbleMap(), color: 0xc9c4ba, roughness: 0.42 }),
-    slate: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x47536a) }),
+    marble: new LitMaterial({ map: marbleMap(), color: 0xd4c6ac, roughness: 0.5 }),
+    /** the same for a fluted shaft, its hollows darker in its vertices */
+    fluted: new LitMaterial({ map: marbleMap(), color: 0xd4c6ac, roughness: 0.5, vertexColors: true }),
+    /** blue marble, set in a floor of the pale */
+    bluestone: new LitMaterial({ map: marbleMap(), color: 0x2c4877, roughness: 0.55 }),
+    slate: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x474e5b) }),
     cobbles: new LitMaterial({ ...pbrMaterialMaps(cobblestone(), 1, 1.3), color: toned('cobbles', 0x857d72) }),
-    earth: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.9), color: toned('soil', 0x7f6a4c) }),
-    sand: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.35), color: toned('soil', 0xb99c6c) }),
+    earth: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x7f6a4c) }),
+    /** the ward's own earth, tinted by what happens on it, and what's dropped on it (`earthworks.ts`); standing water */
+    ground: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x9a7f5a), vertexColors: true }),
+    litter: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }),
+    puddle: new LitMaterial({ color: 0x3b3327, roughness: 0.24 }),
+    /** the earth where it's wet */
+    damp: new LitMaterial({ ...trodden, color: toned('soil', 0x67543a), roughness: 0.7 }),
+    sand: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.35), map: quietEarth(trodden.map), color: toned('soil', 0xc5a774), vertexColors: true }),
     grass: new LitMaterial({ ...pbrMaterialMaps(soil(), 60, 0.8), color: toned('soil', 0x5c7a3c) }),
+    /** the land outside, in every green (`land.ts`) */
+    pasture: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.8), map: quietEarth(trodden.map), color: toned('soil', 0x74904a), vertexColors: true }),
     lawn: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.7), color: toned('soil', 0x6b9140) }),
-    gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), color: toned('soil', 0xcdbb95) }),
+    gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), map: quietEarth(trodden.map), color: toned('soil', 0xcdbb95) }),
     /** the keep's floors: great slabs, and boards in the rooms off its hall */
-    flags: new LitMaterial({ ...masonry(true, 0.66), color: 0x8e8375 }),
-    floor: new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x6b4a2e) }),
-    /** the keep's inner walls, limewashed over the stone */
-    plaster: new LitMaterial({ ...masonry(false, 0.42), color: 0xddd1b7 }),
+    flags: new LitMaterial({ ...pbrMaterialMaps(castleStone('slabs'), HALF_WIDE, 0.8), color: 0x8e8375 }),
+    floor: new LitMaterial({ ...pbrMaterialMaps(floorboards(), 0.36, 0.7), color: toned('floorboards', 0x6b4a2e) }),
+    /** the keep's inner walls, dressed stone, and the rooms' over their panelling, limewashed */
+    plaster: new LitMaterial({ ...courses(0.7), color: 0xddd1b7 }),
+    limewash: new LitMaterial({ ...lime, map: quietLime(lime.map), color: toned('limewash', 0xcdb992) }),
+    /** the garden's rocks, the Thornwood's own, and the slide's, freshly split: no moss on them yet */
+    boulder: new LitMaterial({ ...pbrMaterialMaps(rock(17), 1, 1.6), color: 0x8c8a7e, roughness: 0.92 }),
+    rubble: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 0.7, 1.5), color: toned('limestone', 0x7b7468) }),
     stone: free(new LitMaterial({ ...pbrMaterialMaps(granite(7), 1, 1), color: toned('granite', 0x8c8780) })),
-    timber: free(new LitMaterial({ ...oak, color: 0x725540 })),
-    planks: free(new LitMaterial({ ...oak, color: 0xa58767 })),
+    timber: free(new LitMaterial(inside ? { ...cabinet, color: toned('turnery', 0x68452c) } : { ...oak, color: 0x725540 })),
+    planks: free(new LitMaterial(inside ? { ...cabinet, color: toned('turnery', 0x92693f) } : { ...oak, color: 0xa58767 })),
+    /** walnut carved and gilt (core/carving.ts), and the same carvings cut in stone */
+    carved: free(new LitMaterial({ ...carved })),
+    carvedStone: free(new LitMaterial({ map: stoneShading(carved.map), normalMap: carved.normalMap, normalScale: carved.normalScale, color: 0xe6d9bf, roughness: 0.85 })),
+    /** damask in the Marshal's blue and in red */
+    velvet: free(new LitMaterial({ map: damask, color: 0x3c5c92, roughness: 0.9 })),
+    crimson: free(new LitMaterial({ map: damask, color: 0x9c2b33, roughness: 0.9 })),
     boards: free(new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x7d6040) })),
-    thatch: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.4), color: toned('burlap', 0x9c8250), side: DoubleSide })),
+    /** a ceiling's boards, their grain laid shallow: lit along them from a lamp it stood out as corrugated iron */
+    ceiling: new LitMaterial({ ...pbrMaterialMaps(boards(), 0.5, 0.2), color: toned('boards', 0x7d6040) }),
+    bark: free(new LitMaterial({ ...pbrMaterialMaps(bark(), [1, 1], 1) })),
+    /** straw combed one way: a roof's, weathered, and what the horses eat and lie on */
+    thatch: free(new LitMaterial({ map: surface('straw'), color: 0xffffff, vertexColors: true, roughness: 1, side: DoubleSide })),
+    get hay() { return surfaceMat('straw'); },
     straw: new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.6), color: toned('burlap', 0xc2a058) }),
     sack: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 2, 1), color: toned('burlap', 0x9a835f) })),
     iron: free(new LitMaterial({ ...pbrMaterialMaps(hammered(), 1, 1), color: 0x5b5d63, metalness: 0.75, roughness: 0.55 })),
+    /** cast iron black from the fire */
+    cast: free(new LitMaterial({ ...pbrMaterialMaps(granite(7), 2, 0.6), color: 0x3a3734, metalness: 0.15, roughness: 0.8 })),
     steel: free(new LitMaterial({ ...pbrMaterialMaps(steel(), 1, 0.5), color: 0xc6ccd4, metalness: 0.85, roughness: 0.35 })),
+    /** riveted mail, and a winter cloak's fur */
+    mail: free(new LitMaterial({ ...pbrMaterialMaps(mail(), 3, 1), color: 0xc4c9d0, metalness: 0.6, roughness: 0.5, side: DoubleSide })),
+    fur: free(new LitMaterial({ ...pbrMaterialMaps(fur(), 2, 1), color: 0xd8ccb4, roughness: 0.95 })),
+    /** a blade's flat from the forge, too broad to be polished: it would throw a lamp back whole */
+    forged: free(new LitMaterial({ ...pbrMaterialMaps(steel(), 1, 0.5), color: 0x868c96, metalness: 0.5, roughness: 0.62 })),
     leather: free(new LitMaterial({ ...pbrMaterialMaps(leather(), 1, 0.7), color: 0x7a4f30 })),
+    /** a bed's blankets, and pewter */
+    blanket: free(new LitMaterial({ ...pbrMaterialMaps(wool(), 2, 0.8), color: 0x3f5c86 })),
+    madder: free(new LitMaterial({ ...pbrMaterialMaps(wool(), 2, 0.8), color: 0xa2402f })),
+    pewter: free(new LitMaterial({ color: 0x9aa0a4, metalness: 0.62, roughness: 0.42 })),
     canvas: free(new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.8), color: 0xd9cba8, side: DoubleSide })),
     blue: free(new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.8), color: LIVERY, side: DoubleSide })),
     banner: free(new LitMaterial({
       map: bannerCloth(256, 512, [36, 58, 92]), alphaTest: 0.5, roughness: 0.9, side: DoubleSide,
     })),
     gold: free(new LitMaterial({ color: 0xc79a3e, metalness: 0.8, roughness: 0.38 })),
-    pass: free(new LitMaterial({ map: surface('pass'), roughness: 0.96 })),
-    valley: free(new LitMaterial({ map: surface('valley'), roughness: 0.96 })),
-    ledger: free(new LitMaterial({ map: surface('page'), roughness: 0.94 })),
-    chart: free(new LitMaterial({ map: surface('chart'), roughness: 0.94 })),
-    stars: free(new LitMaterial({ map: surface('stars'), roughness: 0.92 })),
-    carpet: free(new LitMaterial({ map: surface('rug'), roughness: 0.97 })),
-    wine: free(new LitMaterial({ map: surface('wine'), roughness: 0.97 })),
+    /** gilt handled for years, for what stands close under a lamp: bright, it was one white streak */
+    wornGold: free(new LitMaterial({ color: 0xa67f36, metalness: 0.7, roughness: 0.62 })),
     page: free(new LitMaterial({ color: 0xd8ccac, roughness: 0.9 })),
     /** a carved model's wood, pale but no page: it stands near a lamp */
     lime: free(new LitMaterial({ color: 0x9c8762, roughness: 0.9 })),
     bread: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 0.5), color: toned('burlap', 0xa8682c) })),
-    ham: free(new LitMaterial({ color: 0x8a3f2c, roughness: 0.6 })),
+    /** a loaf's inside, a cheese's rind and copper pans */
+    /** a loaf's crust: baked dark on top, pale in its cuts, in its vertices */
+    crust: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 0.3), map: null, color: 0xffffff, vertexColors: true, roughness: 0.8 })),
+    crumb: free(new LitMaterial({ color: 0xd9bd86, roughness: 0.95 })),
+    cheese: free(new LitMaterial({ color: 0xc08a35, roughness: 0.7 })),
+    glazed: free(new LitMaterial({ color: 0x8fa3a0, roughness: 0.32 })),
+    copper: free(new LitMaterial({ color: 0xb5663c, metalness: 0.8, roughness: 0.36 })),
+    /** a ham's skin, its fat and its flesh are its vertices' (food.ts) */
+    ham: free(new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78 })),
+    turnip: free(new LitMaterial({ color: 0x7d4668, roughness: 0.6 })),
     clay: free(new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0x9a5534), roughness: 0.84 })),
+    /** the oven's daub, smoked where its corners say */
+    daub: free(new LitMaterial({ ...lime, color: toned('limewash', 0xb08a62), vertexColors: true, roughness: 0.95 })),
     firebrick: new UnlitMaterial({ map: surface('firebrick') }),
     wax: new LitMaterial({ color: 0xe8dcb8, roughness: 0.6, emissive: new Color(0x5a3a12), emissiveIntensity: 0.6 }),
     flame: new UnlitMaterial({ color: new Color(0xffc060).multiplyScalar(2.6) }),
+    get cabbage() { return surfaceMat('cabbage', DoubleSide); },
     leaf: free(new LitMaterial({ color: 0x4d7a35, roughness: 0.85, side: DoubleSide })),
     red: free(new LitMaterial({ color: 0xb3341f, roughness: 0.6 })),
-    water: new LitMaterial({ color: 0x1e3c4a, roughness: 0.08, metalness: 0.2 }),
+    water: new LitMaterial({ color: 0x26383c, roughness: 0.08, metalness: 0.2 }),
     dark: new LitMaterial({ color: 0x0d0b0a, roughness: 1 }),
+    /** the council's model: its stone, its hill and its road, painted plaster */
+    modelStone: free(new LitMaterial({ color: 0x776a54, roughness: 0.95 })),
+    modelTurf: free(new LitMaterial({ color: 0x434d29, roughness: 1 })),
+    modelEarth: free(new LitMaterial({ color: 0x7a5f3a, roughness: 1 })),
+    /** what's burning on a bed of coals, and what has burnt */
+    ember: new UnlitMaterial({ color: new Color(0xe8420c).multiplyScalar(1.15) }),
+    char: new LitMaterial({ color: 0x191413, roughness: 1 }),
+    ash: free(new LitMaterial({ color: 0x4d463f, roughness: 1 })),
+    /** a feather's vanes, seen from either side */
+    plume: new LitMaterial({ color: 0xb9b2a2, roughness: 0.9, side: DoubleSide }),
+    /** pale stone in its own shade: what's cut deep in it */
+    stoneShade: new LitMaterial({ color: 0x5b5040, roughness: 1 }),
     /** a lit window's glow, and a lantern's */
     window: new LitMaterial({ color: 0x20150a, emissive: new Color(0xffb860), emissiveIntensity: 0.9, roughness: 0.4 }),
+    /** iron at a forging heat */
+    glowing: new UnlitMaterial({ color: new Color(0xff7420).multiplyScalar(1.25) }),
     hot: new UnlitMaterial({ color: new Color(0xff7a28).multiplyScalar(2.4) }),
   };
 }

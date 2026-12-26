@@ -1,0 +1,56 @@
+// A seat's height as its builder says it against what's drawn there (`npm run castle -- check`): a body sits by the
+// number, so a chair carved anew with a deeper cushion leaves him in the air over it, or sunk in to his belt.
+import { groundHeight } from '../../src/world/ground';
+import type { Seat } from '../../src/world/seatKit';
+import type { Faces } from './faces';
+
+/** how far a seat's height may be from what's drawn there (m) */
+const NEAR = 0.025;
+/** how far over a seat's height it's still looked for, under a chair's arms and a bed's curtains (m) */
+const OVER = 0.2;
+/** where across him a seat is felt (m from his middle): two cushions meet under some, and he's borne by both */
+const FELT = [-0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15];
+
+/** The height a seat's builder gives it over its floor, or none: a fire's floor, a log. */
+const said = (seat: Seat): number | undefined => seat.bed ?? seat.cushion?.height;
+
+/** The highest thing drawn at (x, z) no higher than `under`, or -Infinity. */
+function topAt({ corners }: Faces, x: number, z: number, under: number): number {
+  let top = -Infinity;
+  for (let k = 0; k < corners.length; k += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = corners.subarray(k, k + 9);
+    const twice = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    if (Math.abs(twice) < 1e-9) continue;
+    const toB = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / twice;
+    const toC = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / twice;
+    if (toB < 0 || toC < 0 || toB + toC > 1) continue;
+    const y = ay + toB * (by - ay) + toC * (cy - ay);
+    if (y <= under && y > top) top = y;
+  }
+  return top;
+}
+
+/** Each seat whose height isn't where it's drawn, by `off` more than it says (a canary's), and how many were felt. */
+export function seatCheck(seats: readonly Seat[], faces: Faces, off = 0): { lines: string[]; felt: number } {
+  const lines: string[] = [];
+  let felt = 0;
+  for (const seat of seats) {
+    const height = said(seat);
+    if (height === undefined) continue;
+    felt++;
+    const [middleX, middleZ] = [(seat.ax + seat.bx) / 2, (seat.az + seat.bz) / 2];
+    // (a seat on the great stair's landing stands on what he stands on)
+    const floor = seat.floor || groundHeight(middleX, middleZ);
+    const ahead = seat.bed ? 0 : seat.sit;
+    const way = seat.faces ?? { x: 0, z: 1 };
+    const [x, z] = [middleX + way.x * ahead, middleZ + way.z * ahead];
+    const tops = FELT.map((off) => topAt(faces, x + way.z * off, z - way.x * off, floor + height + OVER) - floor);
+    // (the second highest: one alone may be a button or a hem)
+    const top = tops.sort((one, other) => other - one)[1];
+    const wrong = height + off - top;
+    if (Math.abs(wrong) <= NEAR) continue;
+    lines.push(`${(wrong * 100).toFixed(1)} cm ${wrong > 0 ? 'over' : 'into'} what's drawn at `
+      + `${x.toFixed(2)}, ${(floor + top).toFixed(2)}, ${z.toFixed(2)} (said ${height.toFixed(3)})`);
+  }
+  return { lines, felt };
+}

@@ -9,7 +9,7 @@ import { clamp, mulberry, TAU } from '../../util';
 const COUNT = 48, FIREFLIES = 40;
 /** a wing's length (m), larger than life: they're seen from the game's top view */
 const WING = 0.17;
-const HUES = [0xf08a24, 0xf4d23c, 0x5fa8ee, 0xf6f1e4, 0xc85a9a, 0x7fd0c0];
+const HUES = [0xf08a24, 0xf4d23c, 0x5fa8ee, 0xbfb8a6, 0xc85a9a, 0x7fd0c0];
 /** he's fled from within this (m); their pace (m/s) and how long one rests (s) */
 const SHY = 1.6, PACE = 1.5, RESTS = 7;
 

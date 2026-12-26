@@ -4,18 +4,24 @@ import { CAMERA } from '../../src/data/balance';
 import { PLACES, WARD } from '../../src/data/castle';
 import { byFountain, GARDEN, POSTERN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
+import { LANDING } from '../../src/world/castle/sweepLine';
 
 export interface View { from: [number, number, number]; to: [number, number, number]; fov: number; top?: boolean;
   /** seen with the hero on the upper floor */
-  up?: boolean }
+  up?: boolean;
+  /** how high he stands on the great stair, between the floors (m) */
+  stands?: number }
 
 /** The game's top view of (x, z) at `zoom`. */
 function top(x: number, z: number, zoom: number, floor = 0): View {
   const distance = CAMERA.distance * zoom;
   const pitch = CAMERA.pitch;
   return {
-    from: [x, floor + Math.sin(pitch) * distance, z + Math.cos(pitch) * distance], to: [x, floor + 0.9, z], fov: CAMERA.fov,
-    top: true, up: floor > 0,
+    from: [x, floor + Math.sin(pitch) * distance, z + Math.cos(pitch) * distance],
+    to: [x, floor + 0.9, z],
+    fov: CAMERA.fov,
+    top: true,
+    up: floor > 0,
   };
 }
 
@@ -74,14 +80,14 @@ export const KEEP_VIEWS: Record<string, View> = {
   flight: { from: [2.4, 2.4, -1.6], to: [-0.8, 1.7, -9.6], fov: 62 },
   firebowl: { from: [0.3, 4.6, -6.9], to: [2, 3.7, -9.7], fov: 40 },
   gallery: above([4.9, 2.1, 2.6], [4.4, 0.4, -9]),
-  landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70 },
   hall: { from: [0, 2.6, 11], to: [0, 1.9, -8], fov: 58 },
   hearth: near(KEEP_PLACES.hearth, [5.6, 1.9, 4.2]),
   hound: near(KEEP_PLACES.hound, [-1.2, 1.1, 2.6], 0.3),
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
+  landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70, stands: LANDING },
   longroom: above([-7.3, 2.6, -1.2], [-13.5, 0.4, -8]),
   muniments: { from: [7.4, 2.6, 11], to: [13.4, 1, 4.4], fov: 62 },
-  seat: near(KEEP_PLACES.seat, [2.2, 2, 5.4], 1.6, 45),
+  seat: { from: [1.5, 3.5, -5.4], to: [0, 2.5, -10.4], fov: 45 },
   solar: above([-7.3, 2.6, 1.4], [-13.4, 0.5, 8.2]),
   stairfoot: { from: [0, 1.7, -3], to: [0, 3, -11], fov: 74 },
   stairs: { from: [0, 3.2, 3.4], to: [0, 2.9, -10], fov: 62 },
@@ -89,6 +95,7 @@ export const KEEP_VIEWS: Record<string, View> = {
   top: top(0, 2, 0.72),
   topeast: top(9, 0, 0.6),
   topnear: top(0, -4, 0.4),
+  topstair: { ...top(0, -9, 0.72), stands: LANDING },
   topup: top(0, 0, 0.72, UPPER.top),
   topupeast: top(10, 0, 0.6, UPPER.top),
   topupwest: top(-10, 0, 0.6, UPPER.top),
