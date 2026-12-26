@@ -5,7 +5,8 @@ the command, copy only `tools/lab/node/commands/homecost.mjs` to that checkout. 
 to load the checkout's own game modules without starting a game or a browser.
 
 The hearth rug moves in ten 5 cm steps starting at its original position. The first measurement calls
-the placement check with the starting layout as the previous layout. The second reads each saved layout
+the placement check. The second checks a preview including interaction warnings, with the original layout
+as the previous layout. A collision and an obstructed still must both be detected. The third reads each saved layout
 in exact mode, with no recovery. Every move must be accepted and every saved x position restored. A move
 beyond the wall must fail.
 

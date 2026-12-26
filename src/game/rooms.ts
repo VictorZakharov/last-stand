@@ -509,8 +509,11 @@ export function updateRooms(): void {
   const room = G.arena.roomOf(now);
   // (from above, cut as from the top view's farthest zoom: the wheel brings the eye nearer, never changes what's cut)
   // (a talk's camera flies down into the room: the walls and the ceiling back as it comes inside them)
-  const above = viewMode() === 'top', fromAbove = above && !ROOM_CUT.fromCamera && !talkFilmed();
-  room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !(fromAbove || (above && talkFilmed())));
+  // Furnish cuts from its own camera on each orbit, resize and floor change (arrange/plan.ts).
+  if (!room.arranging) {
+    const above = viewMode() === 'top', fromAbove = above && !ROOM_CUT.fromCamera && !talkFilmed();
+    room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !(fromAbove || (above && talkFilmed())));
+  }
   if (room === G.arena.rooms.home) {
     updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());
     showHomeFloor(room.arranging ? loftInView() : upperSeen());

@@ -31,8 +31,9 @@ const STATE = furnitureState({
         await lab.step(12, () => ({ aim }));
         if (!sit.pointed) throw new Error('Missing stool prompt ' + name);
         await lab.step(1, () => ({ aim, keys: ['e'] }));
-        for (let i = 0; i < 100 && !sit.sat; i++) await lab.step(3);
-        if (!sit.sat || Math.sin(hero.facing) > -.99 || Math.hypot(hero.pos.x - p.x, hero.pos.z - p.z) > .1) {
+        // As in lab sit, allow the approach, turn and gear motion. Sword and shield alone take 306 frames.
+        const down = await lab.until(() => sit.sat, 900, 'Could not sit on ' + name + ' stool');
+        if (Math.sin(hero.facing) > -.99 || Math.hypot(hero.pos.x - p.x, hero.pos.z - p.z) > .1) {
           throw new Error('Missed stool ' + name + ' at ' + hero.pos.toArray());
         }
         stageCamera({ pos: new Vec3(p.x - 1.7, floor + 1.95, p.z + 2.1), look: aim, fov: 43 }, true);
@@ -40,9 +41,8 @@ const STATE = furnitureState({
         pictures.push(await lab.screen('seated-' + name));
         stageCamera(null, true);
         await lab.step(1, () => ({ keys: ['w'] }));
-        for (let i = 0; i < 80 && sit.under; i++) await lab.step(4);
-        if (sit.under) throw new Error('Could not stand from ' + name);
-        found.lines.push(name + ' stool: sat and stood up');
+        const up = await lab.until(() => !sit.under, 600, 'Could not stand from ' + name + ' stool');
+        found.lines.push(`${name} stool: seated in ${down} frames, stood up in ${up}`);
       }
     } finally {
       hero.sits = sits;

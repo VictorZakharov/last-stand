@@ -1,0 +1,1 @@
+Homestead layouts keep more furniture and warn about blocked spots.

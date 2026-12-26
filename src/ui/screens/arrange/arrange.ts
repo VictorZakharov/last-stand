@@ -3,7 +3,7 @@ import { wasPressed } from '../../../core/input';
 import { CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
-import { fitsLoft, level, newHint, position, problem, settleRug } from '../../../furniture/game/furniture';
+import { checkDrop, fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { onClaimPress } from '../../kit/scroll';
 import { closedFrom } from '../../../game/village';
@@ -50,6 +50,8 @@ let leaveView: () => void;
 let angle = 0, orbit: { pointer: number; x: number; start: number } | null = null;
 let step = 0, slot = 0, snap = true;
 let selected: FurnitureId | null = null, ghost: Placement | null = null, warning = '';
+let carriedTurn: number | undefined;
+let checked: Layout | null = null;
 /** what the piece moved leaves unusable, said but never refused */
 let hint = '';
 let drag: { pointer: number; x: number; y: number; height: number; dx: number; dz: number; moved: boolean } | null = null;
@@ -113,6 +115,8 @@ function release(): void {
   held?.release();
   orbit = null;
   held = drag = ghost = null;
+  carriedTurn = undefined;
+  checked = null;
   warning = hint = '';
 }
 
@@ -120,8 +124,7 @@ const leaveDialog = () => root().querySelector('.ar-leave')!;
 const leaving = () => !leaveDialog().classList.contains('hidden');
 
 function promptExit(): void {
-  if (!step && !ghost) return close();
-  if (ghost) place();
+  if (!step) return close();
   select(null);
   leaveDialog().querySelector('span')!.textContent = loose().size
     ? 'Pieces in red will return to their last valid spots or storage when you save.'
@@ -165,7 +168,7 @@ function paint(): void {
   const angleLabel = turn.querySelector('.ar-angle')!;
   if (angleLabel.textContent !== degrees) angleLabel.textContent = degrees;
   button('save').disabled = !!ghost || !!placing();
-  button('record').disabled = button('save').disabled;
+  button('record').disabled = button('save').disabled || n > 0;
   turn.disabled = !selected || (!!placing() && !ghost);
   turn.classList.toggle('hidden', turn.disabled);
   button('undo').disabled = !step && !ghost && !placing();
@@ -175,11 +178,13 @@ function paint(): void {
 function switchFloor(up: boolean): void {
   if (upstairs() === up || drag || orbit) return;
   const transfer = canTransfer();
+  const turn = ghost?.turn ?? carriedTurn;
   G.arena.roomOf('home').arranging = up ? 'loft' : 'ground';
   angle = 0;
   frameHouse(angle, true);
   AHEAD.propsRev++;
   select(transfer ? selected : null);
+  if (transfer) carriedTurn = turn;
 }
 
 const beds: FurnitureId[] = ['bed', ...designs.filter(id => id.endsWith('Bed'))];
@@ -255,11 +260,13 @@ function pickPlan(i: number): void {
   title().value = all[i]?.name ?? '';
   title().placeholder = 'Layout ' + (i + 1);
   button('load').disabled = !all[i];
-  plans().querySelector('.ar-note')!.textContent = all[i] ? 'Save slot replaces the saved layout.' : 'Name this room and save a copy.';
+  plans().querySelector('.ar-note')!.textContent = loose().size ? 'Move the red pieces before saving a slot.'
+    : all[i] ? 'Save slot replaces the saved layout.' : 'Name this room and save a copy.';
 }
 
 function planAction(action: 'load' | 'record'): void {
   if (!allowed() || slot !== saveSlot() || !arranging()) return;
+  if (action === 'record' && button('record').disabled) return;
   const note = plans().querySelector('.ar-note')!;
   if (confirming !== action && plansOf(G.profile)[chosen]) {
     confirming = action;
@@ -361,6 +368,10 @@ function showSection(section: 'furniture' | 'deliveries' | 'finishes' | 'plans')
 function select(id: FurnitureId | null): void {
   if (held) held.move(here());
   release();
+  if (id !== selected || !id) {
+    wheelSum = 0;
+    wheelTurned = -Infinity;
+  }
   selected = id;
   panel(false);
   refresh();
@@ -395,28 +406,44 @@ function commit(next: Layout, id = selected, blocked?: Placement): void {
   show(step + 1, id);
 }
 
+// Check the whole visible arrangement first when a move closes a cycle. If another red piece
+// still clashes, a pair may be able to trade places on its own.
+function drop(id: FurnitureId, at: Placement) {
+  const next = { ...layout(), [id]: at };
+  const result = checkDrop(next, layout(), id);
+  if (result.warning && loose().size) {
+    if (loose().size > 1) {
+      const all = { ...next, ...Object.fromEntries(loose()), [id]: at };
+      const group = checkDrop(all, layout(), id);
+      if (!group.warning) return { next: all, ...group };
+    }
+    for (const [other, pending] of loose()) {
+      if (other === id) continue;
+      const together = { ...next, [other]: pending };
+      const pair = checkDrop(together, layout(), id);
+      if (!pair.warning) return { next: together, ...pair };
+    }
+  }
+  return { next, ...result };
+}
+
 function preview(p: Placement): void {
   if (!selected) return;
   held ??= carry(selected, here());
   held.move(spin ? { ...p, turn: spin.turn } : p);
   ghost = p;
-  const next = { ...layout(), [selected]: p };
-  warning = problem(next);
-  hint = warning ? '' : newHint(next, layout(), selected);
+  const result = drop(selected, p);
+  checked = result.next;
+  warning = result.warning;
+  hint = result.hint;
   paint();
 }
 
 function place(): void {
-  if (!selected || !ghost) return;
-  if (warning && furnishing(selected).stool) {
-    // Keep the blocked preview editable, including after a tap from storage.
-    // A turn may need to pass through several blocked directions before it fits.
-    paint();
-    return;
-  }
+  if (!selected || !ghost || !checked) return;
   const finish = spin, said = hint;
   if (warning) commit(layout(), selected, ghost);
-  else commit({ ...layout(), [selected]: ghost });
+  else commit(checked);
   // (still said once it's down: a tap places a piece with no drag to read it in)
   hint = said;
   paint();
@@ -430,7 +457,9 @@ function rotate(by = 1): void {
   const from = spin?.turn ?? p.turn;
   const to = (spin?.to ?? p.turn) + by;
   spin = reducedMotion() ? null : { from, to, turn: from, t: 0 };
-  preview({ ...p, turn: (p.turn + by + 8) % 8 });
+  const turned = { ...p, turn: (p.turn + by + 8) % 8 };
+  if (furnishing(selected).rug) settleRug(selected, turned);
+  preview(turned);
   if (!drag && !placing()) place();
 }
 
@@ -449,7 +478,7 @@ function turnFrame(dt: number) {
 
 function aim(x: number, z: number): void {
   const round = (v: number) => snap ? Math.round(v / SNAP) * SNAP : Math.round(v * 100) / 100;
-  const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
+  const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: ghost?.turn ?? carriedTurn ?? here().turn };
   if (selected && furnishing(selected).rug) settleRug(selected, p);
   if (selected === 'chess' && !p.turn) {
     const nook = furnishing('chess');
@@ -504,6 +533,21 @@ function move(e: PointerEvent): void {
   aim(x - drag.dx, z - drag.dz);
 }
 
+function resetLayout(): void {
+  // A legacy save can spell out the default Wordwatch spot. Resetting that room must not
+  // truncate the redo stack or create an unsaved edit.
+  const plan = layout();
+  const changed = loose().size || keys.some(key => plan.palette?.[key]) || furnitureIds.some(id => {
+    const p = plan[id];
+    if (!p) return false;
+    const original = position({}, id);
+    return p.x !== original.x || p.z !== original.z || p.turn || p.top ||
+      !!p.stored !== !!original.stored || !!p.loft !== !!original.loft;
+  });
+  if (changed) commit({}, null);
+  else select(null);
+}
+
 export function arrangeKeys(): void {
   if (document.activeElement === title()) return;
   if (leaving()) {
@@ -511,9 +555,9 @@ export function arrangeKeys(): void {
     return;
   }
   if (wasPressed('escape')) {
-    if (step || ghost) promptExit();
-    else if (drag || placing() || selected) select(null);
+    if (drag || placing() || selected) select(null);
     else if (!more().classList.contains('hidden')) panel(false);
+    else if (step) promptExit();
     else close();
   } else if (wasPressed('pageup')) switchFloor(true);
   else if (wasPressed('pagedown')) switchFloor(false);
@@ -577,7 +621,7 @@ screen({
       commit({ ...layout(), [selected]: { ...here(), top } });
       panel(true);
     };
-    button('reset').onclick = () => commit({}, null);
+    button('reset').onclick = resetLayout;
     button('undo').onclick = () => ghost || placing() ? select(null) : show(step - 1, null);
     button('redo').onclick = () => show(step + 1, null);
     button('put').onclick = button('store').onclick = () => {
@@ -598,7 +642,9 @@ screen({
       drag = null;
       place();
     };
-    floor.onpointercancel = () => { if (arranging()) select(null); };
+    floor.onpointercancel = e => {
+      if (drag?.pointer === e.pointerId || orbit?.pointer === e.pointerId) select(null);
+    };
     addEventListener('blur', () => { stopShelf(); pointer = hover = null; if (drag || orbit) select(null); });
     addEventListener('resize', () => { if (arranging()) { frameHouse(angle); refresh(); } });
     onTradeChange(() => { if (arranging()) refresh(); });
@@ -618,6 +664,7 @@ screen({
       }
       e.preventDefault();
       e.stopPropagation();
+      if (!selected || button('rotate').disabled) return;
       const turns = wheelTurns(e);
       if (turns) rotate(turns);
     }, { capture: true, passive: false });
@@ -643,6 +690,6 @@ screen({
     if (!id && loose().size) outline([...loose().keys()].map(furnitureNode), 0xff3030);
     else outline(id ? furnitureNode(id) : null, blocked ? 0xff3030 : colour);
     const stool = selected && furnishing(selected).stool && !crossingFloors() && (ghost || !placing());
-    showStoolFront(stool ? ghost ?? here() : undefined, !!warning);
+    showStoolFront(stool ? ghost ?? here() : undefined, !!warning || !!blocked);
   },
 });
