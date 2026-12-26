@@ -7,13 +7,26 @@ import type { Lab } from '../lab/page/lab';
 import { studioPicture } from '../lab/page/studio';
 
 /** how he's looked at: a turn from the way he faces (rad), how high the eye is over his middle and how far off (m) */
-const SIDES: Record<string, { turn: number; up: number; far: number }> = {
+interface Side {
+  turn: number;
+  up: number;
+  far: number;
+  /** what's looked at instead of his middle: his hands at work, so high and so far ahead of him (m) */
+  hands?: { high: number; ahead: number };
+}
+const HANDS = { high: 1.32, ahead: 0.35 };
+const SIDES: Record<string, Side> = {
   front: { turn: 0, up: 0.25, far: 2.9 },
   left: { turn: Math.PI / 2, up: 0.25, far: 2.9 },
   right: { turn: -Math.PI / 2, up: 0.25, far: 2.9 },
   back: { turn: Math.PI, up: 0.25, far: 2.9 },
   above: { turn: Math.PI, up: 2.6, far: 1.1 },
+  beside: { turn: 1.9, up: 0.3, far: 1.7, hands: HANDS },
+  across: { turn: -1.9, up: 0.3, far: 1.7, hands: HANDS },
+  over: { turn: 2.6, up: 0.75, far: 1.5, hands: HANDS },
 };
+/** Whether `view` looks at his hands past his shoulder, so it's to turn with him wherever he works. */
+export const atHisHands = (view: string): boolean => !!SIDES[view]?.hands;
 /** his middle over the floor (m), the lens (degrees), and how near him the picture begins: what stands between the eye
  *  and him (the bar, a barrel) is cut away (m) */
 const MIDDLE = 0.92;
@@ -66,7 +79,11 @@ export async function shoot({ root, room }: Looked, view: string, facing: number
   const side = SIDES[view];
   if (!side) throw new Error(`no view ${view} (the views: ${Object.keys(SIDES).join(', ')})`);
   const middle = (near?.joint ?? root).getWorldPosition(new Vec3());
-  middle.y += near?.up ?? MIDDLE;
+  middle.y += near?.up ?? side.hands?.high ?? MIDDLE;
+  if (side.hands && !near) {
+    middle.x += Math.sin(facing) * side.hands.ahead;
+    middle.z += Math.cos(facing) * side.hands.ahead;
+  }
   const far = near ? near.far ?? NEAR.far : side.far;
   const turn = facing + side.turn;
   const camera = new PerspectiveCamera(LENS, 1, 0.05, 60);

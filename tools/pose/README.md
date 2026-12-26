@@ -39,9 +39,11 @@ The library's scholar, Brother Hollis, is played at a round of his the same way 
 ```bash
 npm run pose -- --scholar browse --from "getting up from his table" --seconds 6 --views left,right --film
 npm run pose -- --scholar browse --from "drawing his chair out" --seconds 7 --near legs --at 2.6,2.8,3   # sitting down
+npm run pose -- --scholar restock --from "shelving a book" --seconds 6 --views beside,across,over --film   # his hands
 ```
 
-His sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
+His sides are his table's, wherever he turns, but for three that turn with him and look at his hands at work: `beside`
+(from his left), `across` (from his right) and `over` (over his shoulder). `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
 `3`) plays what's pictured on frames of uneven lengths, from that one of the four, as a slow PC draws him. His rounds'
 numbers come from `npm run lab -- scholarday`.
 
