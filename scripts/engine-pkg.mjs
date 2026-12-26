@@ -2,8 +2,9 @@
 // from: `pkg/BUILT_FROM` holds that commit's full id, and a branch that changes the build changes it too. The build's
 // glue is generated (its names are places in the wasm's function table, renumbered by every build), so its diff
 // says nothing and a conflict in it is settled by building again, never by merging its lines: the stamp is what a
-// reviewer reads. Each build's wasm is held to a size too, as every player downloads and compiles one before the game
-// shows. `node scripts/engine-pkg.mjs [base]` (base: origin/main by default).
+// reviewer reads. The WebGL2 build has every call the WebGPU one has (`callsProblems`). Each build's wasm is held to a
+// size too, as every player downloads and compiles one before the game shows. `node scripts/engine-pkg.mjs [base]`
+// (base: origin/main by default).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +78,46 @@ export function webglPackageProblems(jsText, glue = WEBGL_GLUE) {
   return [`${glue} contains WebGPU's requestAdapter: rebuild pkg-webgl with --no-default-features --features webgl`];
 }
 
+/** A build's types, by their path in the repository. */
+export function typesOf({ dir, name }) {
+  return `${dir}${name}.d.ts`;
+}
+
+/** What a build's types let the game call: each exported function, and each exported class's methods and fields as
+ *  `Class.method` (wasm-bindgen writes them one to a line, four spaces in). */
+export function callsOf(types) {
+  const calls = new Set();
+  let within = null;
+  for (const line of types.split(/\r?\n/)) {
+    const exported = /^export (class|function) (\w+)/.exec(line);
+    const member = /^ {4}(?:static )?(?:readonly )?(\w+)\??[(:]/.exec(line);
+    if (exported) {
+      const [, kind, name] = exported;
+      calls.add(name);
+      within = kind === 'class' ? name : null;
+    } else if (line.startsWith('}')) {
+      within = null;
+    } else if (within && member) {
+      calls.add(`${within}.${member[1]}`);
+    }
+  }
+  return calls;
+}
+
+/** What the WebGL2 build's types lack of the WebGPU one's. The game is typed against the WebGPU build and given either
+ *  (`bootWebgl2` in src/engine/index.ts), so the typecheck passes a call the WebGL2 one hasn't got: #1827 vendored the
+ *  WebGPU build alone, and on WebGL2 the game threw "engine.warm_quality_pipelines is not a function" as it drew. */
+export function callsProblems(webgpuTypes, webglTypes, [webgpu, webgl] = PACKAGES) {
+  const wanted = callsOf(webgpuTypes);
+  if (!wanted.has('Engine')) return [`${typesOf(webgpu)} exports no Engine as this check reads it (\`callsOf\`)`];
+  const held = callsOf(webglTypes);
+  const missing = [...wanted].filter((call) => !held.has(call));
+  if (missing.length === 0) return [];
+  return [`${typesOf(webgl)} lacks ${missing.length} of what ${typesOf(webgpu)} has: ${missing.join(', ')}. The game `
+    + 'throws on WebGL2 where it calls one: build both from one Bulwark commit (its scripts/build.sh and '
+    + 'scripts/build-webgl.sh)'];
+}
+
 /** A build's wasm, by its path in the repository. */
 export function wasmOf({ dir, name }) {
   return `${dir}${name}_bg.wasm`;
@@ -122,6 +163,7 @@ function main() {
   const problems = [
     ...PACKAGES.flatMap(({ stamp }) => stampProblems(readFileSync(stamp, 'utf8'), stamp)),
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
+    ...callsProblems(...PACKAGES.map((pkg) => readFileSync(typesOf(pkg), 'utf8'))),
     ...changeProblems(changedSince(base)),
     ...contentsProblems(heldInBuilds()),
     ...PACKAGES.flatMap((pkg) => sizeProblems(pkg, sizes.get(pkg))),

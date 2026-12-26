@@ -1,11 +1,12 @@
 // Dual-package Bulwark build stamp checks (scripts/engine-pkg.mjs): both WebGPU (`pkg/`) and WebGL2 (`pkg-webgl/`)
-// must carry a full 40-char Bulwark commit id and update their stamp whenever their generated files change.
+// must carry a full 40-char Bulwark commit id and update their stamp whenever their generated files change, and the
+// WebGL2 one must have every call the WebGPU one has.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL, sizeOf, sizeProblems, STAMP,
-  STAMP_WEBGL, stampProblems, wasmOf, WEBGL_GLUE, webglPackageProblems,
+  callsOf, callsProblems, changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL,
+  sizeOf, sizeProblems, STAMP, STAMP_WEBGL, stampProblems, typesOf, wasmOf, WEBGL_GLUE, webglPackageProblems,
 } from '../engine-pkg.mjs';
 
 const VALID_ID = '0123456789abcdef0123456789abcdef01234567';
@@ -37,6 +38,50 @@ test('webgl glue containing WebGPU requestAdapter fails', () => {
   const problems = webglPackageProblems('navigator.gpu.requestAdapter()');
   assert.equal(problems.length, 1);
   assert.match(problems[0], new RegExp(WEBGL_GLUE.replaceAll('/', '\\/')));
+});
+
+/** a build's types in wasm-bindgen's form, its Engine with `methods` */
+const typesWith = (methods) => `/* tslint:disable */
+
+export class Engine {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Asks for nothing (see \`Gpu::set_lit_mode\`).
+     */
+    static create(canvas: HTMLCanvasElement, clock: boolean): Promise<Engine>;
+${methods.map((method) => `    ${method}(samples: number): void;\n`).join('')}    readonly rows: number;
+}
+
+export function legs_ground(levels: Float64Array): void;
+
+export interface InitOutput {
+    readonly memory: WebAssembly.Memory;
+}
+`;
+
+test('a build\'s calls are its functions and its classes\' members, not its wasm\'s own', () => {
+  assert.deepEqual([...callsOf(typesWith(['set_quality']))], [
+    'Engine', 'Engine.free', 'Engine.create', 'Engine.set_quality', 'Engine.rows', 'legs_ground',
+  ]);
+});
+
+test('a WebGL2 build without a call the WebGPU build has fails, naming it', () => {
+  const webgpu = typesWith(['set_quality', 'warm_quality_pipelines']);
+  assert.deepEqual(callsProblems(webgpu, webgpu), []);
+  const problems = callsProblems(webgpu, typesWith(['set_quality']));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /pkg-webgl\/bulwark-webgl\.d\.ts lacks 1 of .*: Engine\.warm_quality_pipelines\./);
+  // (the game is typed against the WebGPU build, so it can't call what the WebGL2 one alone has)
+  assert.deepEqual(callsProblems(typesWith(['set_quality']), webgpu), []);
+  assert.match(callsProblems('', webgpu)[0], /exports no Engine/);
+});
+
+test('the builds as the repository holds them have the same calls, each class read', () => {
+  const [webgpu, webgl] = PACKAGES.map((pkg) => readFileSync(typesOf(pkg), 'utf8'));
+  assert.deepEqual(callsProblems(webgpu, webgl), []);
+  for (const call of ['Engine.set_quality', 'Legs.feet', 'legs_ground']) assert.ok(callsOf(webgpu).has(call), call);
 });
 
 test('the builds as wasm-bindgen names them pass', () => {
