@@ -4,6 +4,8 @@ import { showOverlays, showPanels, stageCamera } from '../../../../src/core/rend
 import { type Mechanism, mechanismIds } from '../../../../src/furniture/data/joinery';
 import { furnitureNode } from '../../../../src/furniture/world/furniture';
 import { writeHome } from '../../../../src/game/rooms';
+import { holdHour, heldHour } from '../../../../src/game/clock';
+import { G } from '../../../../src/state';
 import { goUse, villageObject } from '../../../../src/game/village';
 import { standAt } from '../decorStand';
 import { isShown } from '../geometry';
@@ -52,6 +54,26 @@ function frame(id: Mechanism, index: number) {
   pictures.push({ label, tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }], notes: [] });
 }
 
+// Read the two directions on the actual unpacked model, including across XII.
+function checkHands(piece: Node, h: number, m: number) {
+  for (const [name, turns] of [['Hour hand', (h + m / 60) / 12], ['Minute hand', m / 60]] as const) {
+    const dir = new Vec3(0, 1, 0).applyQuaternion(piece.getObjectByName(name)!.quaternion);
+    if (Math.abs(Math.cos(turns * 2 * Math.PI) - dir.y) > .0001 ||
+        Math.abs(Math.sin(turns * 2 * Math.PI) - dir.x) > .0001) throw new Error(name + ' wrong at ' + h + ':' + m);
+  }
+}
+
+async function clockChecks(lab: Lab, piece: Node) {
+  for (const [hour, minute] of [[23, 59], [0, 0], [3, 15], [18, 30], [10, 10]]) {
+    holdHour(hour + minute / 60);
+    await lab.step(2);
+    checkHands(piece, hour, minute);
+  }
+  stageCamera({ pos: at(.37, 2.24, 1.65), look: at(0, 1.985, 0), fov: 33 }, true);
+  await lab.step(3);
+  frame('clock', 200);
+}
+
 async function play(lab: Lab, id: Mechanism, film: boolean) {
   stageCamera(null, true);
   writeHome({ [id]: spot });
@@ -60,22 +82,49 @@ async function play(lab: Lab, id: Mechanism, film: boolean) {
   await standAt(lab, spot.x - 1.12, spot.z + .71, Math.PI - 1.01, 'top');
   const piece = furnitureNode(id);
   if (!isShown(piece) || piece.userData.stored) throw new Error('hidden mechanism ' + id);
+  if (id === 'clock') await clockChecks(lab, piece);
   const parts = joints[id].map(name => track(piece, name));
   const height = { clock: 1.29, beacon: .97, tideGlobe: .76, orrery: .93, voyager: 1 }[id];
   const distance = { clock: 4.03, beacon: 3.26, tideGlobe: 2.27, orrery: 2.94, voyager: 3.41 }[id];
   for (let i = 0; i < 135; i++) {
     const progress = .5 - .5 * Math.cos(Math.PI * i / 134);
-    const yaw = .78 - .6 * progress;
+    const yaw = id === 'clock' ? .53 - .43 * progress : .78 - .6 * progress;
     const range = distance * (1 - .086 * Math.sin(Math.PI * progress));
     const pos = at(range * Math.sin(yaw), height + .64 + .29 * progress, range * Math.cos(yaw));
     stageCamera({ pos, look: at(0, height, 0), fov: 39 }, true);
     if (i === 12 || i === 53) goUse(object);
     await lab.step(2);
+    if (id === 'clock' && i === 65) checkHands(piece, 12, 0);
     for (const part of parts) part.read();
     if (film || [5, 52, 90, 134].includes(i)) frame(id, i);
   }
   for (const part of parts) part.check();
+  if (id === 'clock') {
+    checkHands(piece, 10, 10);
+    goUse(object);
+    await lab.step(90);
+    holdHour(14.75);
+    await lab.step(135);
+    checkHands(piece, 14, 45);
+    stageCamera({ pos: at(.37, 2.24, 1.65), look: at(0, 1.985, 0), fov: 33 }, true);
+    await lab.step(3);
+    frame('clock', 201);
+  }
+  // Interrupt a fresh action while its projection is visible.
+  const count = () => G.scene.children.filter(n => n.name.startsWith('Homestead ')).length;
+  const before = count();
+  goUse(object);
+  await lab.step(90);
+  if (count() <= before) throw new Error('No second action on ' + id);
+  writeHome({ [id]: { ...spot, turn: 1 } });
+  await lab.step(2);
+  if (count() !== before) throw new Error('Effect left behind after moving ' + id);
+  goUse(object);
+  await lab.step(12);
+  if (count() <= before) throw new Error('No action after moving ' + id);
   writeHome({});
+  await lab.step(2);
+  if (count() !== before) throw new Error('Effect left behind after storing ' + id);
   if (!object.away?.()) throw new Error('Stored piece still takes Use ' + id);
 }
 
@@ -85,7 +134,7 @@ export function mechanismsState({ order, screen, film }: { order: number; screen
     order,
     screen,
     run: (lab, found) => inHome(lab, async () => {
-      const drawing = lab.drawing;
+      const drawing = lab.drawing, hour = heldHour();
       try {
         showOverlays(false);
         showPanels(false);
@@ -95,6 +144,7 @@ export function mechanismsState({ order, screen, film }: { order: number; screen
           found.lines.push(id + ' moved, settled and stored');
         }
       } finally {
+        holdHour(hour);
         lab.drawing = drawing;
         showPanels(true);
         showOverlays(true);

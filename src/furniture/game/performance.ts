@@ -3,6 +3,7 @@
 import { Vec3, type Node, type Color } from '../../engine/api/index.ts';
 import { flashFree, release } from '../../fx/lights';
 import { col, particles } from '../../fx/particles';
+import { hourNow } from '../../game/clock';
 import type { Mechanism } from '../data/joinery';
 import { dial, ribbons } from './filigree';
 
@@ -16,8 +17,26 @@ const ease = (x: number) => {
 
 type Pose = (time: number, previous: number) => void;
 
+// Key by unpacked contents. A sale or save change can replace the hands under
+// the same movable root. Quantise to a minute to leave idle transforms alone.
+const faces = new WeakMap<Node, { hour: Node; minute: Node; shown: number }>();
+export function tellTime(owner: Node) {
+  const model = owner.children[0];
+  if (!model || owner.userData.stored) return;
+  let face = faces.get(model);
+  if (!face) {
+    face = { hour: owner.getObjectByName('Hour hand')!, minute: owner.getObjectByName('Minute hand')!, shown: -1 };
+    faces.set(model, face);
+  }
+  const now = Math.floor(hourNow() * 60 + 1e-8) % 720;
+  if (now === face.shown) return;
+  face.hour.rotation.z = -tau * now / 720;
+  face.minute.rotation.z = -tau * (now % 60) / 60;
+  face.shown = now;
+}
+
 // Keep the same density through a slow frame, without replaying a visit's history.
-function samples(last: number, now: number, rate: number, emit: (t: number, i: number) => void) {
+function emitSamples(last: number, now: number, rate: number, emit: (t: number, i: number) => void) {
   for (let i = Math.floor(Math.max(last, now - .1) * rate) + 1; i <= now * rate; i++) emit(i / rate, i);
 }
 
@@ -29,6 +48,8 @@ function glint(frame: Node, x: number, y: number, z: number, color: Color, size:
 
 export function perform(id: Mechanism, owner: Node) {
   const rests: (() => void)[] = [];
+  // A cut-away loft hides the meshes but would leave free particles downstairs.
+  const samples: typeof emitSamples = (...args) => { if (owner.visible) emitSamples(...args); };
   function joint(name: string) {
     const node = owner.getObjectByName(name)!;
     const rotation = node.quaternion.clone(), position = node.position.clone();
@@ -81,13 +102,15 @@ export function perform(id: Mechanism, owner: Node) {
         };
       }
       case 'clock': {
+        tellTime(owner);
         const minute = joint('Minute hand'), hour = joint('Hour hand'), bob = joint('Pendulum');
+        const startMinute = minute.rotation.z, startHour = hour.rotation.z;
         const gear = joint('Great wheel'), pinion = joint('Pinion'), light = glow(0xffbc51, 1.89, .52);
         const sun = dial(owner, rests, 'hours', 1.889, .283);
         return (t, last) => {
           const wind = ease(t / 1.44) * ease((DURATION - t) / 1.35);
-          minute.rotation.z = -(2 * tau - Math.atan2(.096, .14)) * wind;
-          hour.rotation.z = -Math.atan2(.105, .068) * wind;
+          minute.rotation.z = startMinute * (1 - wind) - 2 * tau * wind;
+          hour.rotation.z = startHour * (1 - wind) - tau * wind;
           gear.rotation.z = tau * wind;
           pinion.rotation.z = -gear.rotation.z * 20 / 13;
           bob.rotation.z = .095 * Math.sin(tau * t / 1.44) * ease(t / .21) * ease((DURATION - t) / .6);

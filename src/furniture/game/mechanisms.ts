@@ -7,7 +7,7 @@ import { placeLife } from '../../net/placeLife';
 import { G } from '../../state';
 import { mechanisms, type Mechanism } from '../data/joinery';
 import { furnitureNode } from '../world/furniture';
-import { perform, DURATION } from './performance';
+import { perform, tellTime, DURATION } from './performance';
 
 declare module '../../data/village' {
   interface VillageUses { wind: true }
@@ -19,11 +19,12 @@ const valid = (id: unknown): id is Mechanism => typeof id === 'string' && Object
 
 function wind(id: Mechanism, age: number, audible: boolean) {
   const owner = furnitureNode(id), start = owner.position.clone(), yaw = owner.rotation.y;
+  const model = owner.children[0];
   const show = perform(id, owner);
   const silence = audible ? clockwork[id]() : undefined;
   return {
     get age() { return age; },
-    gone: () => owner.userData.stored || !owner.children.length || !start.equals(owner.position) || owner.rotation.y !== yaw,
+    gone: () => owner.userData.stored || owner.children[0] !== model || !start.equals(owner.position) || owner.rotation.y !== yaw,
     step(dt: number, draw: boolean) {
       const last = age;
       age += dt;
@@ -49,8 +50,9 @@ function clear() {
 
 function advance(dt: number, draw: boolean) {
   for (const action of active.values()) {
-    action.step(dt, draw && !action.gone());
-    if (action.age >= DURATION || action.gone()) {
+    const gone = action.gone();
+    action.step(dt, draw && !gone);
+    if (action.age >= DURATION || gone) {
       action.stop();
       if (!active.size && !placeLife.catchingUp) placeLife.beat(key);
     }
@@ -81,7 +83,10 @@ villageUse('wind', {
 });
 
 export function updateMechanisms() {
-  if (!active.size) return;
-  if (G.mode !== 'menu' || !sameScene(G.arena.room, 'home')) clear();
-  else advance(placeLife.livedBy(key), true);
+  if (G.mode !== 'menu' || !sameScene(G.arena.room, 'home')) {
+    if (active.size) clear();
+    return;
+  }
+  if (active.size) advance(placeLife.livedBy(key), true);
+  if (!active.has('clock')) tellTime(furnitureNode('clock'));
 }
