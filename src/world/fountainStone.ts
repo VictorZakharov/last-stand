@@ -111,7 +111,7 @@ export function carvedTiers(): Geometry {
   for (let k = 0; k < 4; k++) {
     const spout = turned([[0.137, -0.1, WET], [0.12, 0], [0.085, 0.025, OCHRE], [0.057, 0.104, SHADE],
       [0.071, 0.122, OCHRE], [0.066, 0.15], [0.034, 0.15, DEEP], [0.028, 0.1, DEEP], [0, 0.1, DEEP]], 12, k * 0.33);
-    parts.push(spout.rotateX(Math.PI / 2).translate(0, SPOUT.y, SPOUT.at - 0.03).rotateY(k * TAU / 4));
+    parts.push(spout.rotateX(Math.PI / 2).translate(0, SPOUT.y, SPOUT.at - 0.03).rotateY(FIRST_CORNER + k * TAU / 4));
   }
   return mergeGeometries(parts);
 }

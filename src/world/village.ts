@@ -3064,8 +3064,8 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
   const steps = piece(g, 'door steps');
   if (stone) {
     const b = new Blocks(steps), { wide, rise, lower, upper } = DOOR_STEPS;
-    doorstep(b, M.house, wide[0], rise, lower, 0, foot + lower, stone);
-    doorstep(b, M.house, wide[1], rise - 0.005, upper, rise, foot + upper - 0.001, stone);
+    doorstep(b, M.ruinStone, wide[0], rise, lower, 0, foot + lower, stone);
+    doorstep(b, M.ruinStone, wide[1], rise - 0.005, upper, rise, foot + upper - 0.001, stone);
   } else {
     block(steps, DOOR_STEPS.wide[0], DOOR_STEPS.rise, DOOR_STEPS.lower, 0, 0, foot + DOOR_STEPS.lower / 2, M.ashlar);
     block(steps, DOOR_STEPS.wide[1], DOOR_STEPS.rise - 0.005, DOOR_STEPS.upper, 0, DOOR_STEPS.rise, foot + DOOR_STEPS.upper / 2 - 0.001, M.ashlar);

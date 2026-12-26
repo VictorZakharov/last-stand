@@ -246,7 +246,9 @@ export const COTTAGES: readonly Cottage[] = [
   // (the farmer's, on the open grass between the river and the hall with the washing line before it, a step over the
   // footbridge from the animals and the garden. It stood by the mill, the barn and the west tower, a house too many
   // there; from Kenneth: "get rid of house in orange box, too much there already", "add house in this area")
-  { x: -20.79, z: -21.64, facing: 0.3, size: 0.85, path: [[-21.44, -18.37], [-22.36, -15.58], [-22.91, -12.7]] },
+  { x: -20.79, z: -21.64, facing: 0.3, size: 0.85, path: [[-21.44, -18.37], [-22.36, -15.58], [-22.91, -12.7],
+    // Turn south before joining the road, clear of the Homestead’s west wall and flower bed.
+    [-19.4, -5.6], [-18.9, 0.4], [-16.6, 2.3]] },
   // (the farm's barn: behind the house of records it stood hard by two houses and the hall's terrace)
   { x: -37.51, z: -9, facing: 1.2, size: 0.7 },
   // (Odo's shop, a lane between it and the tavern: world/merchantHouse.ts)
