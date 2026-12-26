@@ -100,15 +100,23 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   const family = STREETS.indexOf(home), id = HOMES[home][member];
   const age = time + [0, 11, 81, 92][family] + member * DAYS / 2;
   const t = age % DAYS;
-  // Use the host's hour. Anyone on an errand when curfew falls finishes the trip first.
+  // Finish the current round. At the last indoor fork head to bed instead of the door.
+  // The elapsed time since that fork is shared even with a player arriving mid-walk.
   const since = ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
-  if (since >= 0 && (t >= HOME || since > t)) {
+  const windingDown = (t + DAYS - 334) % DAYS;
+  if (since >= windingDown) {
     if (room !== home) return null;
     const [hx, hz] = HOUSES[home].half, s = member && home !== 'pottery' ? 1 : -1;
     const bunk = home === 'pottery' && member;
     const face = home === 'apiary' ? Math.PI : -s * Math.PI / 2;
     const pillow = (id === 'pip' || id === 'lark' ? 0.51 : 0.73);
     const along = PEOPLE[id].scale * 1.61 - pillow;
+    if (since < windingDown + DAYS && windingDown < 5) {
+      const side = home === 'apiary' || home === 'pottery' ? 1 : -1;
+      const approach = home === 'apiary' ? stop(s * (hx - 2.8), hz - 1.54, s * Math.PI / 2)
+        : stop(s * (hx - 1.65), (home === 'orchard' ? -1 : 1) * (hz - 1.79), home === 'orchard' ? Math.PI : 0);
+      return walk(id, stop(0.89 * side, -0.14, side * 0.39), approach, windingDown, 5, 'walk');
+    }
     return { id, x: s * (hx - (home === 'apiary' ? 1.86 : 1.43)) + along * Math.sin(face),
       z: (home === 'orchard' ? 0.83 - hz : hz - (home === 'apiary' ? 1.28 : 0.83)) + along * Math.cos(face),
       lift: (bunk ? 1.07 : 0) + 0.715, facing: face, task: 'sleep', at: since, duration: 36000, seat: false, speed: 0 };

@@ -2,6 +2,7 @@
 import { LitMaterial, Node, Vec2, Vec3, mergeGeometries, type Geometry, type Material } from '../engine/api/index.ts';
 import { mulberry } from '../util';
 import { speakingMouth } from '../entities/models/speakingMouth';
+import { quilt } from '../entities/models/bedtime';
 import { rowsSurface } from '../entities/models/merchant';
 import * as shape from '../engine/api/shapes/index.ts';
 import { createKit } from '../core/materials';
@@ -206,6 +207,7 @@ function clothing(j: Joints, look: ResidentLook) {
   else if (look.cut === 'woman') head.scale.set(1.03, 1.02, 1.02);
   // The head joint is at chin height. The eyes are 114 mm above it and the crown is at 228 mm.
   const hat = look.hat;
+  const first = head.children.length;
   if (hat !== 'band' && look.cut !== 'woman') {
     const cap = hat === 'straw' ? clothCoat : trim;
     part(puff(0.114, 0.086, 0.135), cap, head, 0, 0.192, -0.031);
@@ -221,7 +223,7 @@ function clothing(j: Joints, look: ResidentLook) {
   const ribbon = hat === 'band' ? trim : clothCoat;
   for (const y of [0.169, 0.18]) part(ring(0.104, 0.009).scale(1, 1, 1.16), ribbon, head, 0, y, -0.023);
   part(puff(0.017, 0.018, 0.012), brass, head, -0.068, 0.175, 0.074);
-  return { brass, boots, linen, trim };
+  return { brass, boots, linen, trim, headwear: head.children.slice(first) };
 }
 
 function* make(id: Resident) {
@@ -312,21 +314,14 @@ function* make(id: Resident) {
   part(shape.cylinder(0.05, 0.05, 0.003, 24), mats.boots, cup, 0.108, 0.045, 0);
   const stream = part(shape.cylinder(0.009, 0.014, 1, 9), new LitMaterial({ color: 0xa1d7db, roughness: 0.12 }), j.root);
   stream.castShadow = false;
-  const cover = part(shape.roundedBox(0.889, 0.344, 1.53, 6, 0.166), mats.trim, j.root);
-  // Drape over both edges of the mattress and fold the lined top back below the chin.
-  for (const s of [-1, 1]) {
-    part(shape.roundedBox(0.14, 0.302, 1.49, 4, 0.062), mats.trim, cover, s * 0.411, -0.11, 0);
-  }
-  part(shape.roundedBox(0.849, 0.113, 0.203, 5, 0.054), mats.linen, cover, 0, 0.134, 0.581);
-  for (let i = -3; i <= 3; i++) {
-    part(puff(0.062, 0.013, 0.54), mats.trim, cover, i * 0.093, 0.164, -0.098);
-  }
+  const cover = quilt(j.root, mats.trim, mats.linen);
   const spoon = part(shape.cylinder(0.009, 0.009, 0.25, 10), mats.boots, j.root);
   part(puff(0.025, 0.044, 0.014), mats.boots, spoon, 0, -0.139, 0);
   const say = speakingMouth(head, id, rowsSurface);
   const mouth = head.group.getObjectByName(id + ' mouth')!;
   return {
-    id, j, head, mouth, gait, left, right, pail, water, stream, cover, rag, cup, spoon, bundle, note, pencil, say, last: new Vec3(),
+    id, j, head, mouth, headwear: mats.headwear, gait, left, right, pail, water, stream, cover,
+    rag, cup, spoon, bundle, note, pencil, say, last: new Vec3(),
     angle: 0, velocity: 0, pace: 0, gaze: 0, attention: 0, pitch: 0, lean: 0, turn: 0, armL: new Vec3(), armR: new Vec3()
   };
 }

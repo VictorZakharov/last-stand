@@ -93,9 +93,10 @@ export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>) {
     legs.add([thigh, new Vec3()], [knee, new Vec3()], 0.12, 0.096);
     legs.add([knee, new Vec3()], [ankle, new Vec3()], 0.096, 0.066);
   }
-  return (dt: number, t: number, speed: number) => {
+  const drape = (dt: number, t: number, speed: number) => {
     legs.place(mesh);
     const l = -j.thighL.rotation.x, r = -j.thighR.rotation.x;
     skirt.update(l, r, Math.min(1, speed), t, dt, legs.list, undefined, Math.min(1, Math.max(0, Math.min(l, r) - 0.45)));
   };
+  return Object.assign(drape, { mesh });
 }
