@@ -15,9 +15,9 @@ import { builtRoom } from './roomFrame';
 /** the name of each book of his table's stack, and of the shelf's book in his hands */
 const STACKED = 'scholar desk books';
 const HELD = 'library held book';
-/** how far off standing the stack's book may be as he carries it (deg: it leans to his chest, some 12) and in its
+/** how far off standing the stack's book may be as he carries it (deg: its top some 23 from him) and in its
  *  gap */
-const LEANS_MOST = { carried: 20, shelved: 1 };
+const LEANS_MOST = { carried: 32, shelved: 1 };
 /** how far his left palm may be past his right, to his right, with a shut book in his hands (m) */
 const CROSSED_MOST = 0.02;
 /** how deep anything may go into the shut book he holds (m): what it stands or lies on touches it */
@@ -30,11 +30,13 @@ const SLEEVES = /sleeve|bell|cuff|lining/;
  *  (deg: a wrist goes some 40 that way) */
 const WORN_MOST = 0.005;
 const BENT_MOST = 45;
-/** how far his hand may be folded up or down off his forearm's line at a case or his stack (deg: a wrist goes some 70
- *  either way; 67 at a shelf and 79 at his chest read as limp) */
+/** how far either hand may be folded up or down off its forearm's line, reaching for a book or holding one (deg: a wrist
+ *  goes some 70 either way; 67 at a shelf and 79 at his chest read as limp) */
 const FOLDED_MOST = 62;
 /** how deep a finger may be in a book it only touches: hooked over its top, or pushing it home by its spine (m) */
 const TOUCH_MOST = 0.004;
+/** the beats his hands are at a book in, shut or open */
+const AT_BOOKS = /book/;
 /** the beats he takes a book or puts one away in, and how far he may go in a frame of one (m: a step to the case, half
  *  a metre a second) */
 const AT_CASE = /^(taking a book|squaring|putting a book back|shelving|laying|picking)/;
@@ -68,8 +70,7 @@ export interface PileSeen {
   /** how far his right hand was bent to its side at the wrist as he held a book (deg), and in which beat */
   bent: number;
   bentAt: string;
-  /** how far that hand was folded up or down off his forearm (deg) as he took a book or put one away, and in which
-   *  beat */
+  /** how far a hand of his was folded up or down off its forearm (deg) at a book, which, and in which beat */
   folded: number;
   foldedAt: string;
   /** the deepest a finger of his was in a book it touched and didn't hold (m), and which, in which beat */
@@ -125,6 +126,7 @@ export class PileWatch {
   read(rounds: Rounds, palms: Vec3[], yaw: number): void {
     const book = rounds.carried as Mesh | null;
     if (!this.s.act.sit) this.readArms(rounds.doing);
+    if (!this.s.act.sit && AT_BOOKS.test(rounds.doing)) this.readWrists(rounds.doing);
     this.readSteps(rounds.doing);
     if (this.last && !book) this.seen.shelved = offStanding(this.last);
     this.last = ofStack(book) ? book : null;
@@ -135,7 +137,6 @@ export class PileWatch {
     if (worn.deep > this.seen.worn.deep) this.seen.worn = { ...worn, doing: rounds.doing };
     const sleeves = pointsInBook(book, this.sleeves.filter((mesh) => mesh.visible));
     this.seen.sleeves = Math.max(this.seen.sleeves, sleeves.deep);
-    this.readWrist(rounds.doing);
     this.readTouch(rounds, book);
     const crossed = pastEachOther(palms, yaw);
     if (crossed > this.seen.crossed) {
@@ -178,16 +179,20 @@ export class PileWatch {
     });
   }
 
-  /** His right wrist, his hand at a book: how far it's bent to its side, and folded up or down. */
-  private readWrist(doing: string): void {
-    const { side, fold } = this.wristBent();
+  /** His wrists, his hands at a book: how far his right is bent to its side, and how far each is folded up or down. */
+  private readWrists(doing: string): void {
+    const { side } = this.wristBent();
     if (side > this.seen.bent) {
       this.seen.bent = side;
       this.seen.bentAt = doing;
     }
-    if (fold <= this.seen.folded || !AT_CASE.test(doing) || this.s.act.reachR < 0.99) return;
-    this.seen.folded = fold;
-    this.seen.foldedAt = doing;
+    const there = [this.s.act.reachL, this.s.act.reachR];
+    for (const hand of [0, 1]) {
+      const { fold } = this.wristBent(hand);
+      if (there[hand] < 0.99 || fold <= this.seen.folded) continue;
+      this.seen.folded = fold;
+      this.seen.foldedAt = `his ${hand ? 'right' : 'left'}, ${doing}`;
+    }
   }
 
   /** His right fingers in a book they touch before he has it or as he lets it go. */
@@ -199,12 +204,13 @@ export class PileWatch {
     this.seen.touchedAt = `${at}, ${rounds.doing}`;
   }
 
-  /** How far his right hand is off his forearm's line (deg): to its side, and folded up or down. */
-  private wristBent(): { side: number; fold: number } {
-    const wrist = this.jointAt('scholar handR');
-    const forearm = wrist.clone().sub(this.jointAt('scholar elbowR'));
+  /** How far a hand (0 his left, 1 his right) is off its forearm's line (deg): to its side, and folded up or down. */
+  private wristBent(hand = 1): { side: number; fold: number } {
+    const which = hand ? 'R' : 'L';
+    const wrist = this.jointAt(`scholar hand${which}`);
+    const forearm = wrist.clone().sub(this.jointAt(`scholar elbow${which}`));
     // (across his hand: from his first finger's knuckle to his last's, each finger three joints after the wrist's)
-    const joints = this.s.hands[1].skin.skeleton.bones.map((bone) => bone.getWorldPosition(new Vec3()));
+    const joints = this.s.hands[hand].skin.skeleton.bones.map((bone) => bone.getWorldPosition(new Vec3()));
     const across = joints[10].clone().sub(joints[1]).normalize();
     // (what's left of his forearm's line once it's out of the plane his hand opens and closes in, and in that plane how
     // far it is off the way from his wrist to his knuckles)
@@ -307,7 +313,7 @@ export function pileLine(seen: PileSeen): string {
     parts.push(`${worn.into || 'none of his clothes'} ${mm(worn.deep)} mm into it${wornAt}`);
     parts.push(`his sleeves ${mm(seen.sleeves)} mm`);
     parts.push(`his right wrist bent ${seen.bent.toFixed(0)}° to its side (${seen.bentAt})`);
-    parts.push(`that hand folded ${seen.folded.toFixed(0)}° (${seen.foldedAt})`);
+    parts.push(`a hand folded ${seen.folded.toFixed(0)}° (${seen.foldedAt})`);
     parts.push(`his fingers ${mm(seen.touched)} mm into a book they only touch (${seen.touchedAt})`);
     parts.push(`${mm(seen.slid)} mm a frame at most as he stepped to a case (${seen.slidAt})`);
     parts.push(seen.armsThrough.size ? [...seen.armsThrough].join(', ') : 'his arms through nothing');
@@ -342,7 +348,7 @@ export function pileProblems(name: string, seen: PileSeen): string[] {
     say(`his right wrist bent ${seen.bent.toFixed(0)}° to its side, ${seen.bentAt} (at most ${BENT_MOST})`);
   }
   if (seen.folded > FOLDED_MOST) {
-    say(`his right hand folded ${seen.folded.toFixed(0)}° off his forearm, ${seen.foldedAt} (at most ${FOLDED_MOST})`);
+    say(`a hand folded ${seen.folded.toFixed(0)}° off its forearm: ${seen.foldedAt} (at most ${FOLDED_MOST})`);
   }
   if (seen.touched > TOUCH_MOST) {
     say(`${mm(seen.touched)} mm of ${seen.touchedAt} in a book he only touches (at most ${TOUCH_MOST * 1000})`);
