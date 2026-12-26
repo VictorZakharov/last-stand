@@ -74,6 +74,7 @@ export class FolkGait {
   constructor(private readonly j: Joints, calm: Calm | null = null) {
     this.calmLegs = calm && new CalmLegs(j, calm);
     this.legs = new LegIK(j);
+    this.legs.measureFeet();
     this.legLong = legLength({ joints: j, root: j.root });
   }
 

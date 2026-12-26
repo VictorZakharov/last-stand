@@ -3,8 +3,8 @@
 These 55 English lines use the requested ElevenLabs voice of the same name (Eleven v4).
 Keep the individual mono MP3s at 24 kHz and 64 kb/s, normalized to −18 LUFS.
 Delivery directions in brackets are omitted from the dialogue card.
-The syllable cues in `poses.ts` are estimates based on the finished audio and text.
-Keep them aligned with the recording. The actual audio envelope drives jaw movement.
+`lips.json` holds when each sound is said, made by `npm run lips -- make` (`tools/lips`): run it after replacing a take
+or its words. `poses.ts` holds each take's brows and mood.
 Playback uses local assets and needs no credentials.
 
 ## Script

@@ -471,14 +471,14 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         finishReply = watchReply(lab, p.name, 'opponent');
       }
       if (side === 'w') {
-        const mouth = id === 'bertram' ? builtRoom('tavern').keeper?.()?.root.getObjectByName('bertram mouth')
-          : id === 'odo' ? builtRoom('merchant').odo?.()?.root.getObjectByName('odo mouth')
-          : builtRoom('library').folk?.()?.root.getObjectByName('scholar mouth');
-        for (let i = 0; i < 60 && !mouth?.visible; i++) {
+        const face = (id === 'bertram' ? builtRoom('tavern').keeper?.() : id === 'odo' ? builtRoom('merchant').odo?.()
+          : builtRoom('library').folk?.())?.worn.face;
+        const speaks = (): boolean => (face?.open ?? 0) > 0.05;
+        for (let i = 0; i < 60 && !speaks(); i++) {
           await realWait(20);
           await lab.step(1);
         }
-        if (!mouth?.visible) throw new Error(p.name + ' never spoke from his chess chair');
+        if (!speaks()) throw new Error(p.name + ' never spoke from his chess chair');
       }
       if (side === 'w') {
         if (!direct) shots = await sleeveViews(lab, id, problems);

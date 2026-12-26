@@ -38,6 +38,9 @@ export interface FootShape {
   heel: number;
 }
 
+/** each rig's feet as they were first read */
+const SHOD = new WeakMap<Joints, FootShape[]>();
+
 /** How a foot's sole hangs below its ankle, and how far it reaches ahead of it and behind it (rig units), from the
  *  bounds of the meshes on its ankle and of the skinned vertices the ankle owns. */
 export function footShape(ankle: Node, root: Node): FootShape {
@@ -991,6 +994,14 @@ export class LegIK {
     this.fresh = true;
   }
 
+  /** Its feet as they're shod, read once a rig, whoever walks it: a man in the harness's body has the boots he was built
+   *  with hidden, and the walker his way to the chess board makes for him read no foot at all (Odo 16 mm in the floor). */
+  measureFeet(): FootShape[] {
+    const { j } = this;
+    if (!this.shape) SHOD.set(j, this.shape = SHOD.get(j) ?? [footShape(j.ankleL, j.root), footShape(j.ankleR, j.root)]);
+    return this.shape;
+  }
+
   /**
    * Take the legs over, after the pose and before anything reads their world matrices. `phase` is the walk
    * cycle's; `dead` the death progress (-1 alive: the fall stays as posed). `weight` blends both legs and the
@@ -1124,9 +1135,7 @@ export class LegIK {
 
   /** Each foot's shape as `readBody` reads it (sole, toe, heel, the left then the right), for the engine. */
   private shapeNumbers(): number[] {
-    const j = this.j;
-    const feet = [footShape(j.ankleL, j.root), footShape(j.ankleR, j.root)];
-    return feet.flatMap((foot) => [foot.sole, foot.toe, foot.heel]);
+    return this.measureFeet().flatMap((foot) => [foot.sole, foot.toe, foot.heel]);
   }
 
   /**
@@ -1206,7 +1215,7 @@ export class LegIK {
     g.scale = _rootScale.setFromMatrixScale(g.rootMatrix).x;
     g.rootX = rootAt.x;
     g.rootZ = rootAt.z;
-    this.shape ??= [footShape(j.ankleL, j.root), footShape(j.ankleR, j.root)];
+    this.measureFeet();
     g.thigh = j.P.thighL;
     g.shin = j.P.shinL;
     g.legReach = (g.thigh + g.shin) * g.scale;

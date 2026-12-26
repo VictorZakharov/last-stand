@@ -7,6 +7,7 @@ import type { Built, Room } from '../rooms';
 import type { MerchantBuilt } from '../houses/merchant';
 import { G } from '../../state';
 import { odoSteps, odoTrading, ODO_FAR, type Odo } from '../../entities/models/merchant';
+import { grownAhead, PuttingOn } from '../../entities/models/person/puttingOn';
 import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
@@ -24,10 +25,11 @@ import '../decor/bust';
 /** The day's stock built on the page alone (the Marble Bust: `ON_PAGE` in decorPieces.ts), as told the room's build. */
 const stockOnPage = () => curiosToTell().filter((id) => ON_PAGE.has(id));
 
-/** The Marble Bust's head and stone begun in their workers as the room's build begins, where the day stocks it
+/** Odo's grown head asked for as the hero nears his door, and the Marble Bust's head and stone begun in their workers as the room's build begins, where the day stocks it
  *  (`beginAhead` in roomFinish.ts; the Homestead's: roomLives/home.ts). */
 export const ahead = (): void => {
   if (stockOnPage().length) void preloadBust();
+  grownAhead('odo');
 };
 
 /** What Odo's day goes by, as the game that leads his shop has it (net/placeLife.ts): the heroes in it, the one he has
@@ -41,11 +43,12 @@ const NO_ONE_IN: Heeds = { in: 0, near: false, far: true, eye: '', talk: '', awa
 export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(room: Room): FinishSteps<void> } {
   const { b, life: { plan, odoUpdaterAt } } = made;
   const g = b.g;
-  // (Odo, stood once the heroes' heads and hands are made; told who is in his shop, each a customer: the hero, and any
+  // (Odo, stood once the heroes' hands are made and his head grown; told who is in his shop, each a customer: the hero, and any
   // partner shown in it)
   let odo: Odo | undefined;
   const odoAt = new Vec3(), dust = new Vec3(), front = plan.counter.front;
   const talks = new Talks('odo');
+  const head = new PuttingOn('odo');
   let heeds: Heeds = { ...NO_ONE_IN };
   /** where a hero stands in the shop (this game's own, as he talks to him, where the talk's camera is, which he looks
    *  into) */
@@ -93,9 +96,10 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
     him.life.onBeat = () => placeLife.beat('odo');
     him.life.onPass = () => placeLife.pass('odo');
   }
-  b.updaters.splice(odoUpdaterAt, 0, () => {
+  b.updaters.splice(odoUpdaterAt, 0, (frameDt) => {
     talks.keep(odoTrading());
     if (!odo) return;
+    head.frame(frameDt, odo);
     const heroes = heroesHere();
     if (placeLife.leads) {
       const now = heedNow(heroes);
@@ -131,6 +135,7 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
       odo = yield* odoSteps(plan);
       g.add(odo.root);
       live(odo);
+      yield* head.beforeShown(odo);
     },
     odo: () => odo,
   };

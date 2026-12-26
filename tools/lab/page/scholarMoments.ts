@@ -102,7 +102,8 @@ function inTheOpen(s: Scholar, close: () => Pictured, shelves = false): Pictured
 const overHim = (s: Scholar, up: number) => s.root.getWorldPosition(new Vec3()).add(new Vec3(0, up, 0));
 const placeOf = (o: Node) => o.getWorldPosition(new Vec3());
 
-export async function scholarMoments(lab: Lab, outfit = false): Promise<Report> {
+/** `lab scholar --moments` (`only`: these of his tasks) and `--outfit`. */
+export async function scholarMoments(lab: Lab, outfit = false, only?: string[]): Promise<Report> {
   await toVillage(lab);
   const room = builtRoom('library');
   if (!room) return { text: 'no library: the lobby is not the village', problems: ['no rooms built'] };
@@ -134,8 +135,10 @@ export async function scholarMoments(lab: Lab, outfit = false): Promise<Report> 
     s.act.walk = 0;
     s.act.handL = s.act.handR = null;
     for (let i = 0; i < 45; i++) s.update(1 / 60, null, false);
-    if (placeOf(s.root.getObjectByName('scholar cap')!).y - overHim(s, 0).y < 1.4 ||
-        !s.parts.some(m => m.name === 'scholar skirt' && m.visible)) problems.push('scholar not standing in his habit');
+    // (his clothes are the grown body's once it's on, and what he was built with is hidden then)
+    const clothed = s.worn?.dressed || s.parts.some((part) => part.name === 'scholar skirt' && part.visible);
+    if (placeOf(s.head).y - overHim(s, 0).y < 1.4) problems.push('scholar not standing');
+    if (!clothed) problems.push('scholar not in his habit');
     // Turn him in the same pool of light. Moving the camera round him
     // put his hood in shadow and the globe in the middle of his profile.
     const facing = G.player.facing, turn = s.root.rotation.y;
@@ -174,7 +177,7 @@ export async function scholarMoments(lab: Lab, outfit = false): Promise<Report> 
     await lab.step(1);
     moments.push(closeHim(lab, s, `page-turn-${t}`, `turning a page, ${t} s into his loop`, ['front', 'right'], s.root.localToWorld(s.book.spine.clone()), FAR.book * 1.3));
   }
-  for (const task of TASKS) {
+  for (const task of TASKS.filter((one) => !only || only.includes(one))) {
     rounds.hold = false;
     rounds.begin(task);
     const beats: string[] = [];

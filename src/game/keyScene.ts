@@ -5,8 +5,9 @@
 // taken. `lab trialscenes --key` reads it frame by frame.
 import { Quat, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { speakingFace } from '../entities/models/scholarSpeech';
-import { HOLLIS_LINES, hollisMouth } from './hollisVoice';
+import { wordsOf } from '../data/moods';
+import type { Staged } from '../entities/models/person/worn';
+import { HOLLIS_LINES, KEY_PART } from './hollisVoice';
 import { hollisScore, readyHollis } from '../core/hollisScore';
 import { on } from '../events';
 import { HOUSE_OBJECTS, sceneBounds } from '../data/houses';
@@ -44,9 +45,9 @@ interface KeyShot { at: number; from: Local; to: Local; look: Local; lookTo?: Lo
  * return to the line between Hollis and the hero for the handoff. */
 export const SHOTS: readonly KeyShot[] = [
   { at: 0, from: [-0.36, 2.95, 0], to: [-0.57, 2.73, 0.04], look: [-0.98, 1.64, 1.36],
-    lookTo: [-0.87, 1.84, 1.48], fov: 35, what: 'Hollis draws a little iron key' },
-  { at: 1.75, from: [-0.31, 2.76, 1.64], to: [-0.16, 2.64, 1.68], look: [-0.87, 1.54, 1.53],
-    fov: 29, what: 'Hollis catches the hero looking at the wrong key' },
+    lookTo: [-0.87, 1.84, 1.5], fov: 41, what: 'Hollis draws a little iron key' },
+  { at: 1.75, from: [-0.31, 2.76, 1.64], to: [-0.16, 2.64, 1.68], look: [-0.87, 1.54, 1.55],
+    fov: 30, what: 'Hollis catches the hero looking at the wrong key' },
   { at: 5.5, from: [0.69, 3.34, 1.42], to: [0.61, 3.19, 1.41], look: [-0.37, 0.86, 0.99],
     fov: 41, what: 'he turns to the library fireplace' },
   { at: 7.29, from: [0.22, 1.55, 1.41], to: [0.13, 1.44, 1.32], look: [-0.64, 1.04, 1.17],
@@ -59,11 +60,14 @@ export const SHOTS: readonly KeyShot[] = [
     what: 'close: the key drifts to the hero\'s open palm' },
   { at: 18.85, from: [0.94, 2.0, 1.85], to: [1.25, 2.35, 2.0], look: [0.7, 0, 1.2], fov: 46, what: 'wide: the key put away, the two of them' },
 ];
+/** The narrowest screen (width over height) the shots are framed for as they stand: on a narrower one, a phone held
+ *  upright, the lens widens to hold as much across (half of Hollis was off a phone's in the last shot). */
+export const KEY_WIDE = { least: 1.05 };
 /** Reduced motion keeps each story beat with a stationary camera. */
 export const STILL_SHOTS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 /** Only spoken lines. Leave the final handoff and wide shot clear. */
-export const CAPTIONS: readonly Caption[] = HOLLIS_LINES.map(({ at, until, text }) => ({ at, until, text: `“${text}”` }));
+export const CAPTIONS: readonly Caption[] = HOLLIS_LINES.map(({ at, until, text }) => ({ at, until, text: `“${wordsOf(text)}”` }));
 
 /** The hero's poses (from when, which, eased in over how long) and the key's times: it shows, rises, drifts to his
  *  palm, rests there, is put away (s) */
@@ -80,7 +84,7 @@ const ease = (t: number, a: number, b: number): number => {
 /** a scene under way */
 interface Playing {
   fire: ReturnType<typeof atHearth>;
-  score: ReturnType<typeof hollisScore>; face: ReturnType<typeof speakingFace>;
+  score: ReturnType<typeof hollisScore>; face: Staged;
   began: number; shot: number; still: boolean; cam: SceneCamera; key: KeyProp; look: Vec3;
   staged: { pos: Vec3; look: Vec3; fov: number }; said: string | null; lights: LightSlot[]; done: Set<string>;
   /** the frame: Hollis's place, the unit way to the hero, and across it */
@@ -188,7 +192,7 @@ export function playKeyScene(): boolean {
   hero.pos.z = stand[1];
   hero.facing = Math.atan2(-along.x, -along.z);
   playing = {
-    fire: atHearth(scholar, cache), score: hollisScore(), face: speakingFace(scholar.head),
+    fire: atHearth(scholar, cache), score: hollisScore(), face: scholar.worn.scene(),
     began: G.time, shot: -1, still: lessMotion(), cam: new SceneCamera(), key, look: new Vec3(),
     staged: { pos: new Vec3(), look: new Vec3(), fov: 46 }, said: null, lights: [], done: new Set(), origin, along, across, held: null,
   };
@@ -235,7 +239,8 @@ function stage(p: Playing, k: number, t: number, dt: number, key: Vec3 | null): 
   // (a shot that follows the key looks mostly at it)
   if (!p.still && s.track && key) p.staged.look.lerp(key, 0.8);
   heldLook(p.staged.pos, p.staged.look);
-  p.staged.fov = s.fov;
+  const wider = Math.max(1, KEY_WIDE.least / G.camera.aspect);
+  p.staged.fov = wider > 1 ? 360 / Math.PI * Math.atan(Math.tan(s.fov * Math.PI / 360) * wider) : s.fov;
   // Keep the near plane clear of the forearms entering from below.
   p.cam.staged.near = k === 0 ? 0.16 : undefined;
   // The merged sleeves are culled at the hero's usual mark. Draw the rig's
@@ -312,8 +317,7 @@ function poseScene(p: Playing, t: number, dt: number): void {
     if (!p.still && t > HEARTH.open) field(keyWhere, t, dt);
   }
   p.score.step(t, p.held !== null);
-  const [open, round] = hollisMouth(t);
-  p.face.pose(open, round);
+  p.face.pose(KEY_PART.pose(t), KEY_PART.mood(t));
   moments(p, t, keyWhere);
   const line = showLine(p, t);
   if (line !== p.said) { p.said = line; if (line) scholarTalk.lines++; }

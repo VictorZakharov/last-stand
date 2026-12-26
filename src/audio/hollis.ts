@@ -1,8 +1,9 @@
 // Only URLs and pose cues ship in the bundle. A missing clip leaves the card and game usable.
-import { articulate, playVoice, speechPose, type Recording } from './speech';
+import { playVoice, speechPose, type Recording } from './speech';
 export { hush, speechPose } from './speech';
 import type { TalkContext } from '../data/talk';
-import { performanceOf } from './hollis/poses';
+import { takes } from './hollis/poses';
+import { said } from './lips';
 
 export const clips = {
   accept: new URL('./hollis/accept.mp3', import.meta.url).href,
@@ -61,9 +62,8 @@ export function reply(node: string, c: TalkContext): HollisLine | null {
   }
 }
 
-export const articulation = (buffer: AudioBuffer, line: HollisLine) => articulate(buffer, performanceOf(line));
 export const mouthOpen = (): number => speechPose().open;
-export const recording = (line: HollisLine): Recording => ({ url: clips[line], pose: buffer => articulation(buffer, line) });
+export const recording = (line: HollisLine): Recording => ({ url: clips[line], mood: takes[line][2], said: said('hollis', line, takes[line]) });
 
 export function speak(scene: 'talk' | 'chess', line: HollisLine | null, after?: HollisLine): void {
   playVoice('scholar', scene, line && recording(line), after && recording(after));

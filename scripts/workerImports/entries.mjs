@@ -23,6 +23,14 @@ export const ENTRIES = {
       'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
     },
   },
+  // Held: Brother Hollis's head, grown by Bulwark's people module, which this worker alone loads.
+  'src/entities/models/person/grow.worker.ts': {
+    held: true,
+    allowed: {
+      // (a wasm of its own, made for a worker: none of the engine that draws)
+      'engine/pkg-people/people.js': 'the people module, loaded here and never by the page',
+    },
+  },
   // Held: the heroes' builders, posed off the page (`entities/poseApart.ts`). It loads its own copy of the engine's
   // module, for the cloth's drape and the legs.
   'src/entities/models/pose.worker.ts': {

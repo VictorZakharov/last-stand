@@ -7,23 +7,25 @@
 // look closer; he breathes all the while. A hero coming near is glanced up at, and while he's talked to he looks up and
 // holds the hero's eye, his reading slowed nearly to a stop.
 import {
-  Attribute, BackSide, CanvasTexture, CatmullRom3, DoubleSide, floats, FrontSide, Geometry, LitMaterial, Mat4, Material,
-  Maths, Mesh, Node, Quat, RepeatWrapping, SRGBColorSpace, Vec2, Vec3,
+  Attribute, BackSide, CatmullRom3, DoubleSide, floats, FrontSide, Geometry, LitMaterial, Mat4, Material,
+  Maths, Mesh, Node, Quat, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { cloth as clothMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
+import { coatChest, coatSkirt, onCoat } from './person/coat';
+import { edgesLaid, frontAt, type Rows } from './person/laid';
 import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
 import type { Seat } from './calmLegs';
-import { coatCloth } from './coatCloth';
+import { coatCloth, seatOf } from './coatCloth';
 import type { CoatShape, TrimLies } from './coatDrawn';
 import { FolkGait } from './folkGait';
 import { stripRig } from './shapes';
-import { buildNeck, hairCard, handSkin, headSteps, toGroup, HEAD_MM, HERO_HEADS, type Head } from './head';
-import { beginSpeech } from './medallionSpeech';
-import { scholarSkin } from './scholarDetail';
+import { handSkin, toGroup, type SkinTone } from './head';
+import type { GrownHead } from './person/growing';
+import { headSpot } from './person/headSpot';
+import { Worn, type Staged } from './person/worn';
 import { vestment } from './scholarVestments';
-import { faceSurface, speakingMouth } from './speakingMouth';
 import { buildHand, bare, layOn, pinch, poseHand, type Board, type Hand } from './hands';
 import { turnedPage, type BookShape } from './book';
 import { built } from './steps';
@@ -33,6 +35,9 @@ import type { SpeechPose } from '../../audio/hollis/poses';
 
 /** how long his reading loop is (s): the page turns, the beard, the spectacles and the lean all come round in it */
 export const SCHOLAR_LOOP = 64;
+/** the skin of his hands, fair, and where the front of his spectacles is on his head's joint (m), which his head is set by */
+const SKIN: SkinTone = [0.77, 0.575, 0.48];
+const SPECTACLES = new Vec3(0, 0.10937, 0.11149);
 /** how long a line takes him to read (s): a whole number of lines in the loop, so it comes round on a line's start */
 const LINE = SCHOLAR_LOOP / 20;
 /** what happens when in the loop (s): a page turned (twice: the book looks the same after two), a pause looking up
@@ -46,9 +51,15 @@ const BEATS = {
  *  glance from afar turns him to the hero (a share of a look up: small), and how fast he walks (m/s) before he glances
  *  at nothing but where he's going (from play: "looking sideways when walking forwards") */
 const GLANCE = { near: 3.6, hold: 2.6, rest: 30, close: 1.8, small: 0.4, walking: 0.25 };
+/** how long his hand takes down from his beard or his spectacles as he looks up at the hero (s) */
+const HAND_DOWN = 1.2;
 /** his nod as he says a line while talked to: how long it takes (s), how far down his head goes at its deepest (rad),
  *  and the neck's share of it */
 const NOD = { time: 0.55, pitch: 0.14, neck: 0.35 };
+/** how far down his head goes on his neck, sat (rad): over the page he reads, his eyes going down the rest of the way;
+ *  over the chess board; and looking up from the page to muse. Bowed over the page as over the board, his brows sloped
+ *  to his nose and he glowered: he reads 14 degrees less bowed (from the owner, by pictures, #1724) */
+const HEAD_DOWN = { page: 0.2 - 14 * Math.PI / 180, board: 0.2, muse: -0.12 };
 /** his walk, on the heroes' gait as every folk figure's (folkGait.ts: its steps as long as his speed asks, his feet
  *  planted by the leg IK): his pace (m/s, from play: "walks a bit too slow"), and how far each hand swings forward and
  *  back at a full walk (m: he poses his arms himself; at his pace, about 10 cm as before). On a cycle of his own, his
@@ -70,19 +81,22 @@ const SAT_LEGS = { thigh: -Math.PI / 2, knee: Math.PI / 2 - 0.02, ankle: 0.02 };
  *  is while he's low (`low`, a share of it) and once he's nearly up (`high`: it slides up as he straightens), how far
  *  to its side (`out`), and how far its fingers turn in. It lies `over` his coat as it stands off the bone there (m; `off`
  *  from the bone with no coat read; eased, `eases` 1/s: at 60 a fold passing under it jerked his
- *  hand). It's let go of between `until` and `gone` (`act.sit`).
- *  `round`: how far out it goes round his lap to his seat, `wide` and `long`: half the cloth it lies on, `near`: how
+ *  hand, and at 30, 2.6 cm over it, the coat came up through his palm as he dropped onto his chair, 1.7 cm deep). It's let go of between `until` and `gone` (`act.sit`).
+ *  Its slope from heel to fingers turns his hand, so that's no steeper than `steep` and comes slower (`turns`, 1/s): a
+ *  fold of the coat he wears come under his fingers turned his wrist 20 degrees in a frame.
+ *  `round`: how far out it goes round his lap to his seat (at 0.08 his fingers came out through his coat's side as he
+ *  dropped onto his chair, a few frames), `wide` and `long`: half the cloth it lies on, `near`: how
  *  near its heel's and its fingers' ends a point of the cloth is read (m).
  *  Set 30 cm over the knee, to clear a coat that stood out there, his hands hung in the air as he rose. */
 const ON_THIGHS = tunable('scholarOnThighs', {
-  low: 0.8, high: 0.45, off: 0.09, over: 0.026, eases: 30, out: 0.01, in: 0.12, palm: 0.085, until: 0.3, gone: 0.06,
-  round: 0.08, wide: 0.05, long: 0.05, near: 0.02,
+  low: 0.8, high: 0.45, off: 0.09, over: 0.028, eases: 45, out: 0.01, in: 0.12, palm: 0.085, until: 0.3, gone: 0.06,
+  round: 0.18, wide: 0.05, long: 0.05, near: 0.02, steep: 0.5, turns: 18,
 });
 /** how much of the rise his sat pose still has a share in (`act.sit` from 1 down to this) */
 const SEAT_BLEND = 0.62;
 /** a harness's planted faults (`lab scholar --canary`): his pose jumped from sat to standing, and not followed; his
- *  cowl's top opened out off his neck, as the old ring stood */
-export const scholarPlant = { noSeatBlend: false, cowlLoose: false };
+ *  cowl's top opened out off his neck, as the old ring stood; his hands laid on his thighs a set way off the bone, his coat unread */
+export const scholarPlant = { noSeatBlend: false, cowlLoose: false, coatUnfelt: false };
 /** how fast his pose follows what it's set to each frame (1/s): on his feet, and sat (his fingers on the page he turns
  *  kept close); how long after he sits it's let go of (s); and the fastest a joint of him turns on his feet (rad/s:
  *  where one hold handed on to another, a hand turned 12 to 37 degrees in a frame). Set straight to it, each new beat
@@ -90,8 +104,9 @@ export const scholarPlant = { noSeatBlend: false, cowlLoose: false };
 /** how far his forearms' sleeves bunch back toward his elbows at most (m) and tip down from them (rad: hanging a little
  *  off the wrist, not round it), from how raised a forearm (its way's rise, 0 level) and over how much more, and how
  *  quickly they go (per s). Fitted, they only bunch: fallen back 6 cm and tipped 17 degrees as the wide bells did, a
- *  raised forearm came out of the side of its sleeve, from play: "the arm/hand is outside of sleeve" */
-const SLEEVE_FALL = { most: 0.02, tip: 0.09, from: 0, over: 0.25, ease: 6 };
+ *  raised forearm came out of the side of its sleeve, from play: "the arm/hand is outside of sleeve". Tipped 5 degrees
+ *  over the coat's measured, closer sleeves, the linen inside came out 1 cm through their tops; at 2 it stays 2 mm in) */
+const SLEEVE_FALL = { most: 0.02, tip: 0.035, from: 0, over: 0.25, ease: 6 };
 export const FOLLOW = { up: 14, settle: 0.8, most: Maths.degToRad(450), speeds: Maths.degToRad(15000) };
 /** how long a hand is drawn into a hold begun or changed, from where his pose's follow has it (s: from a pinch to flat fingers his thumb turns near half round, and over half a second it turned 10 degrees a frame) */
 export const HOLD_IN = 0.9;
@@ -163,15 +178,19 @@ export interface ScholarAct {
 export interface Pinch { board: number; thick: number; end: number }
 
 export interface Scholar {
-  /** The current syllable and expression, in the head's frame. */
+  /** The current syllable and expression. */
   say(pose: SpeechPose): void;
   /** his root: stand it on the chair's seat, facing the table (+z) */
   root: Node;
-  /** Only his own head. The library portrait and the mage share his resting skin. */
-  readonly head: Head;
+  /** the joint his head is on */
+  readonly head: Node;
   /** what he's doing (his rounds set it; sat at his table by default) */
   readonly act: ScholarAct;
-  beginSpeech(): ReturnType<typeof beginSpeech>;
+  beginSpeech(): Staged;
+  /** The head grown for him put on once it's compiled (person/worn.ts); `closeUp`: he's pictured. */
+  wear(grown: GrownHead, closeUp?: boolean): Promise<void>;
+  /** his head once it has come, and his face now */
+  readonly worn: Worn;
   /** his pose for the frame: `hero` where the local hero is (world space) or null, `talking` while he's talked to,
    *  `said` how many lines he's said (each new one a nod, as he's looking up) */
   update(dt: number, hero: Vec3 | null, talking: boolean, said?: number): void;
@@ -268,9 +287,9 @@ const CREASE = { deep: 0.07, rows: 4, from: 0.72 };
  * are sausages, we fixed that for the warrior".
  */
 function upperArm(t: number, out: number, fore: number): number {
-  const delt = 0.09 * gauss(t, 0.18, 0.16) * Math.max(0, out);
-  const biceps = 0.1 * gauss(t, 0.48, 0.18) * Math.max(0, fore) ** 1.5, triceps = 0.08 * gauss(t, 0.4, 0.2) * Math.max(0, -fore) ** 1.5;
-  const above = -0.1 * gauss(t, 0.82, 0.1) * (0.6 + 0.4 * Math.abs(out)), point = 0.08 * gauss(t, 1, 0.06) * Math.max(0, -fore) ** 2;
+  const delt = 0.05 * gauss(t, 0.18, 0.16) * Math.max(0, out);
+  const biceps = 0.04 * gauss(t, 0.48, 0.18) * Math.max(0, fore) ** 1.5, triceps = 0.04 * gauss(t, 0.4, 0.2) * Math.max(0, -fore) ** 1.5;
+  const above = -0.02 * gauss(t, 0.82, 0.1) * (0.6 + 0.4 * Math.abs(out)), point = 0.08 * gauss(t, 1, 0.06) * Math.max(0, -fore) ** 2;
   const crease = -CREASE.deep * Math.max(0, fore) * Math.max(0, Math.sin((t - CREASE.from) / (1 - CREASE.from) * Math.PI * CREASE.rows)) * (t > CREASE.from ? 1 : 0);
   return 1 + delt + biceps + triceps + above + point + crease;
 }
@@ -281,7 +300,7 @@ const UPPER_SLEEVE = { foot: -0.33, top: 0.02 };
  *  narrowing to the wrist. (A wide bell from the elbow, a cone to 25 cm across, was the rest of the sausage.) */
 function foreArm(t: number, out: number, fore: number): number {
   const point = 0.1 * gauss(t, 0.05, 0.08) * Math.max(0, -fore) ** 2;
-  const muscle = 0.08 * gauss(t, 0.3, 0.16) * (0.5 + 0.5 * Math.max(0, out));
+  const muscle = 0.03 * gauss(t, 0.3, 0.16) * (0.5 + 0.5 * Math.max(0, out));
   return 1 + point + muscle;
 }
 /** his forearm's sleeve from its cuff to over the elbow ([radius, y down the elbow joint], m): the forearm's swell,
@@ -289,9 +308,9 @@ function foreArm(t: number, out: number, fore: number): number {
 /** how far under the arm a forearm's sleeve laid on his table may lie at least (m): its undersleeve's round at the wrist
  *  and its cloth's thickness */
 const UNDER_CLEAR = 0.033;
-const FORE_SLEEVE: [number, number][] = [[0.045, -0.25], [0.05, -0.247], [0.052, -0.208], [0.05, -0.2],
-  [0.058, -0.192], [0.061, -0.164], [0.055, -0.14], [0.058, -0.125], [0.061, -0.08], [0.064, -0.02],
-  [0.062, 0.03], [0.04, 0.06], [0, 0.068]];
+const FORE_SLEEVE: [number, number][] = [[0.043, -0.25], [0.0465, -0.247], [0.0475, -0.205], [0.0465, -0.197],
+  [0.0505, -0.186], [0.0525, -0.16], [0.054, -0.13], [0.0555, -0.1], [0.0565, -0.065], [0.056, -0.02],
+  [0.052, 0.015], [0.036, 0.046], [0, 0.058]];
 
 /** A sleeve's piece on a joint (hanging along -y): a lathe through `profile` ([radius, y], bottom to top), folds round
  *  it, dropped by `hang` and laid flat where it would go further down than its floor (a wide bell on a forearm laid on
@@ -318,8 +337,9 @@ function sleeve(profile: [number, number][], hang: Hang, folds: number, seed: nu
 }
 
 /**
- * Brother Hollis, built on `book`'s table. His head and hands are the heroes': build him once their workers have made
- * them (`preloadHeads`, `preloadHands`), or they're sculpted here on the page.
+ * Brother Hollis, built on `book`'s table, without his head: it's grown for him off the page (person/), and he isn't
+ * shown till he has it. His hands are the heroes': build him once their worker has made them (`preloadHands`), or
+ * they're sculpted here on the page.
  */
 /** the book he was first built at (null till he is): his talk's portrait builds another of him on it
  *  (ui/guide/portraits.ts), his look the same as the library's */
@@ -358,10 +378,10 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const garnet = kit.std({ color: 0x982037, roughness: 0.24, metalness: 0.23, side: DoubleSide });
   const pages = kit.std({ map: vestment('pages'), roughness: 0.43, side: DoubleSide });
   yield;
-  const glass = kit.std({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.075, depthWrite: false });
 
   // --- the rig, sat: hips on the seat, thighs ahead, shins down to the floor ---
-  const j: Joints = buildHumanoid({ skin: habit });
+  // (an old scholar's shoulders, where his own were measured: a hero's stood his sleeves 6 cm off his coat's sides)
+  const j: Joints = buildHumanoid({ skin: habit }, { shoulderW: 0.178, shoulderY: 0.31 });
   stripRig(j.root);
   // (each joint named, as a measure names what moved: `lab scholar`)
   for (const [name, o] of Object.entries(j)) if (o instanceof Node && !o.name) o.name = `scholar ${name}`;
@@ -379,38 +399,10 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   legs();
   yield;
 
-  // The librarian shares the base face rig, with his own skin and hair.
-  const head: Head = yield* headSteps(j.head, kit, HERO_HEADS.mage.who, HERO_HEADS.mage);
-  // Fade the painted brow into the skin under his moving white brows. This uniform is his alone.
-  head.setHair([0.68, 0.46, 0.37]);
-  yield;
-  buildNeck(j.neck, kit, 'mage', P.neckL, j.head);
-  // Only the hair cap is shared. His silver locks are fitted below.
-  head.setHair([0.69, 0.66, 0.61]);
-  if (head.hair[1]) head.hair[1].visible = false;
-  (head.hair[0]?.material as LitMaterial | undefined)?.color.setRGB(0.3, 0.29, 0.28);
-  const cards = (head.crop?.material ?? (head.hair[1]?.material)) as LitMaterial;
-  cards.color.setRGB(1.25, 1.22, 1.18);
-  // (his face paler and greyer than the mage's ruddy one)
-  const complexion = head.face.material as LitMaterial;
-  complexion.color.setRGB(0.96, 0.94, 0.92);
-  complexion.map = scholarSkin() ?? complexion.map;
-  yield;
-  const white = cards.clone();
-  white.color.setRGB(1.3, 1.27, 1.22);
-  white.roughness = 0.85;
-  // (a clone loses the kit's looks: the white keeps its card's, so it's drawn as they are)
-  (white as unknown as { litBothSides: boolean }).litBothSides = true;
-  Object.defineProperty(white, 'kitLooks', { value: (cards as unknown as { kitLooks: unknown }).kitLooks, configurable: true });
-  const say = yield* dressHead(head, white, brass, glass);
-  // The room bakes rigid meshes into the chandelier's shadow on entry. The
-  // head moves with the neck, so the reading pose can't stay on his cheek
-  // as he looks up. Keep the desk, chair and room casting as usual.
-  head.group.traverse(part => { part.castShadow = false; });
-  yield;
+  const spot = headSpot(j.head, { front: SPECTACLES });
 
   // --- the hands: the heroes' own, bare and old ---
-  const skin = handSkin(kit, 'mage');
+  const skin = handSkin(kit, SKIN);
   skin.color.multiplyScalar(0.95);
   const handL = buildHand(j.handL, 1, skin, skin, 1, skin), handR = buildHand(j.handR, -1, skin, skin, 1, skin);
   bare(handL, true); bare(handR, true);
@@ -432,7 +424,11 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const coatMoves = coatTails(j, add, M);
   /** what of his habit is drawn blended between how it's cut sat and hanging (his sleeves, once dressed) */
   const morphed: ((up: number) => void)[] = [];
-  const cowlFollow = followNeck(j, parts.find((m) => m.name === 'scholar cowl')!);
+  const cowlMesh = parts.find((m) => m.name === 'scholar cowl')!;
+  const collar = Float32Array.from(cowlMesh.geometry.attributes.position.array as ArrayLike<number>);
+  const worn = new Worn({ who: 'hollis', root: j.root, chest: j.chest, neck: j.neck, head: j.head, spot, collar,
+    body: { joints: j, hands: [handL, handR], parts, keeps: /page/ } });
+  const cowlFollow = followNeck(j, cowlMesh);
 
   // --- the page he turns: the top page of the half on his right (-x), from the spine to its edge and along the whole
   // depth, shaped as the book is (models/book.ts); hidden but while it's turned, the print under it the same page ---
@@ -494,8 +490,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   };
 
   // --- his pose, a frame at a time ---
-  const eyes = head.eyes;
-  let loop = 7, gaze = 0, gazeWant = 0, gazeUntil = -1, nextGlance = 0, clock = 0, holding = 0;
+  const { eyes } = spot;
+  let loop = 7, gaze = 0, gazeWant = 0, minding = 0, gazeUntil = -1, nextGlance = 0, clock = 0, holding = 0;
   /** the lines he'd said at the last frame, and how far into his nod to the last he is (s; past `NOD.time`: none) */
   let saidBefore = 0, nodding = Infinity;
   const lookYaw = { v: 0 }, lookPitch = { v: 0 };
@@ -516,7 +512,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   };
   /** a point on his head (mm in its face's frame) in his frame */
   const onHead = (x: number, y: number, z: number, out: Vec3) =>
-    j.root.worldToLocal(head.group.localToWorld(toGroup(x, y, z, out)));
+    j.root.worldToLocal(spot.place.localToWorld(toGroup(x, y, z, out)));
   /** a hand set to `turn` (his frame) at the end of its posed arm */
   const setHand = (hand: Node, turn: Quat) => {
     hand.parent!.getWorldQuaternion(qp);
@@ -529,6 +525,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   /** his habit (its sleeves too, once dressed) as it sits at `sit` 1 and hangs at 0, between them the one morphed
    *  into the other: what's drawn is the seated pieces, the standing ones their shapes alone (followed by his legs) */
   const dressAs = (sit: number) => {
+    if (worn.dressed) return;
     const up = 1 - smooth(clamp(sit, 0, 1));
     for (const m of morphed) m(up);
   };
@@ -540,9 +537,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       follow(dt, scholarPlant.noSeatBlend ? 0 : FOLLOW.up, 0, scholarPlant.noSeatBlend ? Infinity : FOLLOW.most, true);
       plantHands();
       holdAsDrawn(dt);
-      coatMoves(act.sit, dt, act.chair ?? null);
-      cowlFollow();
-      sleevesFall(dt, true);
+      builtClothes(dt, true);
       satFor = 0;
       return;
     }
@@ -560,18 +555,23 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // turning over as his hand went from his book to his chair's seat came through as a joint 22 degrees in a frame)
     follow(dt, FOLLOW.up, smooth(clamp(satFor / FOLLOW.settle, 0, 1)), act.handL || act.handR ? FOLLOW.most : Infinity);
     gait.sat(dt);
-    coatMoves(act.sit, dt, act.chair ?? null);
     // After the neck settles, each eye converges on the same point in the shot.
     if (act.presenting && act.look) {
-      head.group.updateWorldMatrix(true, false);
+      spot.place.updateWorldMatrix(true, false);
       for (const eye of eyes) {
-        const aim = head.group.worldToLocal(tmp.copy(act.look)).sub(eye.position);
+        const aim = spot.place.worldToLocal(tmp.copy(act.look)).sub(eye.position);
         eye.rotation.set(clamp(-Math.atan2(aim.y, aim.z), -0.32, 0.25),
           clamp(Math.atan2(aim.x, Math.hypot(aim.y, aim.z)), -0.46, 0.46), 0);
       }
     }
+    builtClothes(dt, false);
+  }
+  /** The clothes he was built with, moved as he moves (`up`: off his chair): never seen once he wears his own body. */
+  function builtClothes(dt: number, up: boolean): void {
+    if (worn.dressed) return;
+    coatMoves(act.sit, dt, act.chair ?? null);
     cowlFollow();
-    sleevesFall(dt, false);
+    sleevesFall(dt, up);
   }
   let satFor = 0;
   /** his bells (each with its lining and its cuff's cord) on each forearm, and how far each has fallen back: found
@@ -742,6 +742,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // (and back to his way at once as he sets off: looked back slowly, he walked on still turned to the hero who'd stood
     // in his way)
     gaze = damp(gaze, gazeWant, gazeWant > gaze ? 3.2 : walking ? 14 : 2.2, dt);
+    minding = clamp(minding + (gazeWant === 1 ? dt : -dt) / HAND_DOWN, 0, 1);
   };
 
   let grip = 0;
@@ -952,34 +953,52 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     j.root.updateMatrixWorld(true);
     const { hip, down, out, at } = thighLine(sd, sit), side = V(sd, 0, 0);
     // (laid on the cloth as it slopes there: along the bone, his palm stood off a lap that falls away to the knee)
-    const [heel, tips] = clothUnder[sd], slope = (tips - heel) / (2 * ON_THIGHS.long);
+    const { off, slope } = clothUnder[sd];
     thighFingers.copy(down).addScaledVector(side, -ON_THIGHS.in).normalize().addScaledVector(out, slope).normalize();
     thighPalm.copy(out).multiplyScalar(-1).addScaledVector(down, slope).normalize();
-    return hip.addScaledVector(down, at).addScaledVector(out, (heel + tips) / 2 + ON_THIGHS.over)
+    return hip.addScaledVector(down, at).addScaledVector(out, off + ON_THIGHS.over)
       .addScaledVector(side, ON_THIGHS.out).addScaledVector(thighFingers, -ON_THIGHS.palm);
   };
-  /** how far off each thigh's bone his coat lies under its hand's heel and its fingers (m, by its side) */
-  const clothUnder: Record<number, number[]> = {
-    1: [ON_THIGHS.off, ON_THIGHS.off], [-1]: [ON_THIGHS.off, ON_THIGHS.off],
+  /** how far off each thigh's bone his coat lies under his palm (m, by its side), and its slope from heel to fingers */
+  const clothUnder: Record<number, { off: number; slope: number }> = {
+    1: { off: ON_THIGHS.off, slope: 0 }, [-1]: { off: ON_THIGHS.off, slope: 0 },
   };
+  /** the same as last felt, which that follows: eased once, a fold come under his palm turned his wrist 700°/s at once */
+  const clothFelt = { 1: { ...clothUnder[1] }, [-1]: { ...clothUnder[-1] } } as typeof clothUnder;
   const coatMesh = parts.find((m) => m.name === 'scholar skirt')!;
-  /** Where his coat lies under each hand on his thighs, read as he and it were last drawn, and eased. */
+  /** Where his coat lies under each hand on his thighs, read as he and it were last drawn, and eased: the one he's seen in
+   *  (the coat he was built with is hidden under his own and stands still: read, it jerked his hands, and with none read
+   *  his left was in his coat to the cuff as he pushed himself up). */
   const feelCoat = (dt: number): void => {
-    const toHips = new Mat4().copy(j.hips.matrixWorld).invert().multiply(j.root.matrixWorld);
-    const points = coatMesh.geometry.attributes.position.array as Float32Array;
+    if (scholarPlant.coatUnfelt) {
+      for (const under of [clothUnder[1], clothUnder[-1]]) Object.assign(under, { off: ON_THIGHS.off, slope: 0 });
+      return;
+    }
+    const own = worn.real?.body, toCloth = new Mat4();
+    if (!own) toCloth.copy(j.hips.matrixWorld).invert().multiply(j.root.matrixWorld);
+    const points = own ? own.overLap() : coatMesh.geometry.attributes.position.array as Float32Array;
     for (const sd of [1, -1]) {
       const { hip, down, out, at } = thighLine(sd, act.sit);
-      const from = hip.addScaledVector(V(sd, 0, 0), ON_THIGHS.out).applyMatrix4(toHips);
-      const along = down.clone().transformDirection(toHips), off = out.clone().transformDirection(toHips);
-      const across = new Vec3().crossVectors(along, off), farthest = [0, 0];
+      const from = hip.addScaledVector(V(sd, 0, 0), ON_THIGHS.out).applyMatrix4(toCloth);
+      const along = down.clone().transformDirection(toCloth), off = out.clone().transformDirection(toCloth);
+      const across = new Vec3().crossVectors(along, off), farthest = [0, 0, 0];
       for (let i = 0; i < points.length; i += 3) {
         tmp.set(points[i], points[i + 1], points[i + 2]).sub(from);
-        const past = tmp.dot(along) - at, end = past < 0 ? 0 : 1;
-        if (Math.abs(Math.abs(past) - ON_THIGHS.long) > ON_THIGHS.near) continue;
+        // (under its heel, its fingers, and their tips: read under the first two alone, the tips were in the coat)
+        const past = tmp.dot(along) - at, end = past < 0 ? 0 : past < 1.5 * ON_THIGHS.long ? 1 : 2;
+        if (Math.abs(past - ON_THIGHS.long * (end ? end : -1)) > ON_THIGHS.near) continue;
         if (Math.abs(tmp.dot(across)) > ON_THIGHS.wide) continue;
         farthest[end] = Math.max(farthest[end], tmp.dot(off));
       }
-      clothUnder[sd] = farthest.map((far, end) => damp(clothUnder[sd][end], far || ON_THIGHS.off, ON_THIGHS.eases, dt));
+      const [heel, tips] = farthest.map((far) => far || ON_THIGHS.off), { eases, long, steep, turns } = ON_THIGHS;
+      const ends = farthest[2];
+      const slope = clamp((tips - heel) / (2 * long), -steep, steep), felt = clothFelt[sd], under = clothUnder[sd];
+      felt.slope = damp(felt.slope, slope, turns, dt);
+      under.slope = damp(under.slope, felt.slope, turns, dt);
+      // (as high as clears the cloth at both its ends, turned as it is by now: at their middle, his fingertips were in
+      // the coat as it tipped faster than his hand)
+      felt.off = damp(felt.off, Math.max(heel + under.slope * long, tips - under.slope * long, ends - 2 * under.slope * long), eases, dt);
+      under.off = damp(under.off, felt.off, eases, dt);
     }
   };
   /** `aim` of the hand on side `sd` as it is now: on his thigh its `lap`'s share, out round his lap on its way */
@@ -1020,7 +1039,10 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     const turnA = span(t, ...BEATS.turnA, 0.6), turnB = span(t, ...BEATS.turnB, 0.6);
     const turning = Math.max(turnA, turnB);
     const turnK = turnA > 0 ? along(t, ...BEATS.turnA) : along(t, ...BEATS.turnB);
-    const muse = span(t, ...BEATS.muse, 1.2), beard = span(t, ...BEATS.beard, 1.4), specs = span(t, ...BEATS.specs, 1.5);
+    // (his hand let down from his beard or his spectacles as he looks up at the hero: held there it went up with his
+    // face, its fingers in his mouth as he talked)
+    const up = 1 - smooth(minding);
+    const muse = span(t, ...BEATS.muse, 1.2), beard = up * span(t, ...BEATS.beard, 1.4), specs = up * span(t, ...BEATS.specs, 1.5);
     const lean = span(t, ...BEATS.lean, 1.6);
     const breath = Math.sin((loop / SCHOLAR_LOOP) * Math.PI * 2 * 16);
     // the spread he's reading: from the last turn's middle to the next's, its left page then its right
@@ -1047,7 +1069,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     j.chest.rotation.x = (act.atChess ? STOOP.chest : 0.16 + lean * 0.05) - breath * 0.012;
     // (a turn of the shoulders to the page he reads, and as he reaches across to turn one)
     j.chest.rotation.y = pageYaw * 0.15 * (1 - gaze) - turning * 0.06;
-    let neckX = 0.1 - lean * 0.04, headX = 0.2 + down * 0.1 - muse * 0.32 - specs * 0.08, headY = (pageYaw * 0.6 + across * 0.05) * reading;
+    const bowed = lerp(act.atChess ? HEAD_DOWN.board : HEAD_DOWN.page, HEAD_DOWN.muse, muse);
+    let neckX = 0.1 - lean * 0.04, headX = bowed + down * 0.1 - specs * 0.08, headY = (pageYaw * 0.6 + across * 0.05) * reading;
     headY += muse * 0.12;
     headX -= turning * 0.05;
     // the look up at the hero: where he is from the head, shared between chest, neck and head
@@ -1251,9 +1274,11 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   return {
     root: j.root,
     gait,
-    head,
-    beginSpeech: () => beginSpeech(head),
-    say,
+    head: j.head,
+    beginSpeech: () => worn.scene(),
+    say: (pose) => worn.say(pose),
+    wear: (grown, closeUp) => worn.wear(grown, closeUp),
+    worn,
     act,
     table: book.table,
     book,
@@ -1261,7 +1286,13 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     hands: [handL, handR],
     get holding() { return holding; },
     get calm() { return calm; },
-    update,
+    update(dt, heroAt, talking, said) {
+      update(dt, heroAt, talking, said);
+      // (the chair itself, as he comes down onto it: guessed under him, it was 30 cm ahead of the real one as he backed
+      // into it, came up in his coat's tails and threw them past his hip in spikes)
+      if (worn.dressed) worn.satOn = seatOf(act.chair ?? null, j.root.getWorldPosition(tmp));
+      worn.frame(dt);
+    },
     get loopAt() { return loop; },
     set loopAt(v: number) { loop = ((v % SCHOLAR_LOOP) + SCHOLAR_LOOP) % SCHOLAR_LOOP; },
     parts,
@@ -1317,8 +1348,8 @@ function cowlPoint(t: number, a: number): Vec3 {
 function cowlAt(t: number): [number, number, number] {
   const keys: [number, number, number, number][] = [
     // t, across, deep, height
-    [0, 0.205, 0.112, 0.2], [0.22, 0.19, 0.13, 0.225], [0.45, 0.152, 0.138, 0.262], [0.66, 0.112, 0.114, 0.292],
-    [0.84, 0.089, 0.089, 0.312], [1, 0.076, 0.073, 0.33],
+    [0, 0.142, 0.1, 0.214], [0.22, 0.132, 0.112, 0.234], [0.45, 0.116, 0.113, 0.262], [0.66, 0.098, 0.101, 0.288],
+    [0.84, 0.084, 0.086, 0.312], [1, 0.076, 0.073, 0.33],
   ];
   let k = 0;
   while (k < keys.length - 2 && keys[k + 1][0] < t) k++;
@@ -1351,11 +1382,54 @@ function followNeck(j: Joints, cowl: Mesh): () => void {
   };
 }
 
+/** his shirt front's cuts, from its foot up: height, its inside edge, its depth, his lapel's width */
+const SHIRT_CUTS: readonly (readonly [number, number, number, number])[] = [
+  [-0.109, 0.005, 0.139, 0.012], [-0.015, 0.027, 0.14, 0.033], [0.074, 0.044, 0.139, 0.044],
+  [0.14, 0.057, 0.133, 0.072], [0.19, 0.07, 0.122, 0.079], [0.199, 0.071, 0.12, 0.044],
+  [0.237, 0.067, 0.112, 0.047], [0.274, 0.048, 0.086, 0.016],
+];
+/** where his shirt front is brought in onto him: how far across and from what height to what (m), read every `step`,
+ *  and how far off him it lies */
+const SHIRT_LIES = { across: 0.16, from: 0.07, to: 0.28, step: 0.01, off: 0.004 };
+
+/** How far in a place of his shirt front goes, across and up it, to lie on `under` (his chest and his collar): its cuts
+ *  were drawn for a deeper chest than his measured one, and stood 15 to 35 mm off it, a board with daylight beside it. */
+function shirtIn(under: readonly Rows[]): (x: number, y: number) => number {
+  const { across, from, to, step, off } = SHIRT_LIES;
+  const [wide, high] = [Math.round(across / step), Math.round((to - from) / step)];
+  const gaps = Array.from({ length: high + 1 }, (_, up) => Array.from({ length: wide + 1 }, (_, out) => {
+    const [x, y] = [out * step, from + up * step];
+    let cut = 0;
+    while (cut < SHIRT_CUTS.length - 2 && SHIRT_CUTS[cut + 1][0] < y) cut++;
+    const share = clamp((y - SHIRT_CUTS[cut][0]) / (SHIRT_CUTS[cut + 1][0] - SHIRT_CUTS[cut][0]), 0, 1);
+    const [inside, depth, lapel] = [1, 2, 3].map((k) => lerp(SHIRT_CUTS[cut][k], SHIRT_CUTS[cut + 1][k], share));
+    const front = frontAt(under, x, y);
+    if (front === null) return 0;
+    const turned = clamp((x - inside) / lapel, 0, 1);
+    return Math.max(0, depth - 0.28 * lapel * turned * turned - front - off) * smooth(clamp(up / 4, 0, 1));
+  }));
+  const round = (grid: number[][], up: number, out: number, far: number): number[] => {
+    const near: number[] = [];
+    for (let k = -far; k <= far; k++) for (let side = -1; side <= 1; side++) {
+      near.push(grid[clamp(up + k, 0, high)][clamp(Math.abs(out + side), 0, wide)]);
+    }
+    return near;
+  };
+  // (over the highest of what lies round it, then eased: his collar's foot came through the linen as a dark band)
+  const over = gaps.map((row, up) => row.map((_, out) => Math.min(...round(gaps, up, out, 2))));
+  const eased = over.map((row, up) => row.map((_, out) => round(over, up, out, 1).reduce((sum, gap) => sum + gap, 0) / 9));
+  return (x, y) => {
+    const [out, up] = [clamp(Math.abs(x) / step, 0, wide - 1e-6), clamp((y - from) / step, 0, high - 1e-6)];
+    const [k, row] = [Math.floor(out), Math.floor(up)];
+    return lerp(lerp(eased[row][k], eased[row][k + 1], out - k), lerp(eased[row + 1][k], eased[row + 1][k + 1], out - k), up - row);
+  };
+}
+
 /** The open book on his left lapel. Shape both leaves about the gutter
  * in millimetres, then lay the whole brooch on the slope of the facing. */
-function bookPin(j: Joints, add: Add, M: BodyMats, gold: Geometry[], red: Geometry[]): void {
+function bookPin(j: Joints, add: Add, M: BodyMats, gold: Geometry[], red: Geometry[], inward: number): void {
   const at = (x: number, y: number, z: number) =>
-    V(0.102 + x * 0.001, 0.144 + y * 0.001, 0.143 + (z - 0.23 * x - 0.19 * y) * 0.001);
+    V(0.102 + x * 0.001, 0.144 + y * 0.001, 0.143 - inward + (z - 0.23 * x - 0.19 * y) * 0.001);
   const leaf = (u: number, v: number, w: number, h: number, lift: number) => {
     const d = Math.abs(u);
     return at(w * u, v * h + 4 * Math.sin(d * 2.3) - 3, lift + 3.6 * Math.sin(d * 2.85));
@@ -1397,50 +1471,42 @@ function bookPin(j: Joints, add: Add, M: BodyMats, gold: Geometry[], red: Geomet
 
 /** His coat on the rig. Fit the sleeves after he rests his elbows on the table. */
 function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, undefined> {
-  const N = 40;
-  /** the body's section at a height: across, deep, how deep its folds */
-  const ring = (y: number, w: number, d: number, fold: number, seed: number, p = 2.4) => {
-    const row: Vec3[] = [];
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const [x, z] = oval(a, w, d, p);
-      // (folds falling down the front and sides from the chest, fewer behind where it's pulled over the back)
-      const f = 1 + fold * (Math.sin(a * 7 + seed) * 0.6 + Math.sin(a * 13 + seed * 2) * 0.4) * (0.6 + 0.4 * Math.cos(a));
-      row.push(V(x * f, y, z * f));
-    }
-    return row;
-  };
-  // --- the chest: from under the ribs up over the shoulders to the neck ---
-  const chestRows: [number, number, number, number][] = [
-    // y, across, deep, folds
-    [-0.1, 0.17, 0.13, 0.012], [0.0, 0.178, 0.133, 0.016], [0.08, 0.19, 0.136, 0.016], [0.14, 0.205, 0.132, 0.01],
-    [0.185, 0.238, 0.122, 0.006], [0.219, 0.232, 0.11, 0.003], [0.249, 0.172, 0.094, 0], [0.265, 0.105, 0.08, 0],
-    [0.276, 0.078, 0.074, 0], [0.29, 0.066, 0.066, 0], [0.31, 0.062, 0.062, 0],
-  ];
-  const chest = chestRows.map(([y, w, d, f]) => ring(y, w, d, f, 1.3));
-  // (its foot in under the waist's top behind: as wide, it stood out over it as a ledge as his back bent)
-  for (const p of chest[0]) if (p.z < 0) p.z *= 0.84;
+  const N = 48, K = 24;
+  /** his trunk's coat as it was measured, `inset` in from it (m), from its waist to a share `top` of the way up it */
+  const trunk = (inset: number, top: number, lift: number, rows: number): Vec3[][] => (
+    Array.from({ length: rows + 1 }, (_, k) => Array.from({ length: N + 1 }, (_, i) => {
+      const round = i <= N / 2 ? (2 * i) / N : (2 * i) / N - 2;
+      const at = coatChest(top * (k / rows), round, new Vec3());
+      const kept = 1 - inset / Math.max(Math.hypot(at.x, at.z), 0.02);
+      return at.set(at.x * kept, at.y + lift, at.z * kept);
+    }))
+  );
+  // --- the chest: from the waist up over the shoulders to the neck ---
+  const chest = trunk(0, 1, 0, K);
+  /** its rows as a back the hood lies on: height, across, deep */
+  const chestRows = chest.map((row): [number, number, number, number] => (
+    [row[N / 2].y, Math.max(...row.map((point) => point.x)), -row[N / 2].z, 0]
+  ));
   add(strip(chest, 0, 1, 7), M.habit, j.chest, 'chest');
+  /** his cowl's rows, drawn below and lain on by his shirt front and his hood */
+  const collar = Array.from({ length: COWL.rows + 1 }, (_, k) => (
+    Array.from({ length: COWL.round + 1 }, (_, i) => cowlPoint(k / COWL.rows, (i / COWL.round) * Math.PI * 2))
+  ));
   yield;
-  // --- the waist: from under the coat's top (`coatRows`, sewn on it) up into the chest's; no lower, or its foot came
-  // out through the coat's seat as he bent over ---
-  const waistRows: [number, number, number, number][] = [
-    [-0.055, 0.158, 0.11, 0.01], [-0.025, 0.179, 0.13, 0.012], [0.02, 0.187, 0.14, 0.016],
-    [0.1, 0.172, 0.13, 0.019], [0.2, 0.17, 0.128, 0.02],
-  ];
-  add(strip(waistRows.map(([y, w, d, f]) => ring(y, w, d, f, 2.1)), 0, 1, 7), M.habit, j.spine, 'waist');
+  // --- the waist: from the seat up into the chest's ---
+  // (under the chest's own and the skirt's: what shows between them as he bends)
+  const waist = trunk(0.005, 0.5, 0.225, 8);
+  waist.unshift(waist[0].map((point) => V(point.x * 1.08, point.y - 0.09, point.z * 1.12)));
+  add(strip(waist, 0, 0.4, 7), M.habit, j.spine, 'waist');
   yield;
   // A narrow velvet facing runs down each side of a pleated linen stock.
   // The book pin sits on the left lapel, where it shows above his desk.
   {
     const buttons: Geometry[] = [], red: Geometry[] = [], pleats: Geometry[] = [];
-    const cuts = [
-      // height, inside edge, depth, width
-      [-0.109, 0.005, 0.139, 0.012], [-0.015, 0.027, 0.14, 0.033], [0.074, 0.044, 0.139, 0.044],
-      [0.14, 0.057, 0.133, 0.072], [0.19, 0.07, 0.122, 0.079], [0.199, 0.071, 0.12, 0.044],
-      [0.237, 0.067, 0.112, 0.047], [0.274, 0.048, 0.086, 0.016],
-    ];
-    const stock = cuts.filter((_, i) => i !== 5).map(([y, x, z]) => {
+    const lies = shirtIn([chest, collar]);
+    /** a row of the shirt front brought in onto him */
+    const laid = (row: Vec3[]): Vec3[] => row.map((point) => point.setZ(point.z - lies(point.x, point.y)));
+    const stock = SHIRT_CUTS.filter((_, i) => i !== 5).map(([y, x, z]) => {
       const row: Vec3[] = [];
       for (let k = -8; k <= 8; k++) {
         // Curve the shirt around the breast and tuck its edges under the facings.
@@ -1448,7 +1514,7 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
         row.push(V((x + 0.004) * u, y - 0.005 * (1 - u * u), z - 0.001
           + (crown + 0.0015 * Math.cos(k * Math.PI)) * (1 - u * u)));
       }
-      return row;
+      return laid(row);
     });
     add(rowsSurface(stock.slice(0, 3), 3), M.cowl, j.chest, 'coat inset');
     add(strip(stock.slice(2, -1), 0.16, 1), M.stock, j.chest, 'pleated stock');
@@ -1467,7 +1533,7 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
           const z = 0.147 + 0.002 * (1 - u) - 0.004 * t + 0.002 * crease + 0.001 * Math.sin(Math.PI * t);
           row.push(V(x, y, z));
         }
-        rows.push(side < 0 ? row.reverse() : row);
+        rows.push(laid(side < 0 ? row.reverse() : row));
       }
       tails.push(strip(rows, 0, 1));
     }
@@ -1477,37 +1543,38 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
       const row: Vec3[] = [], t = k / 14;
       for (let i = -18; i <= 18; i++) {
         const u = i / 18;
-        const y = 0.192 + 0.083 * t + 0.008 * u * u;
+        const y = 0.192 + 0.07 * t + 0.004 * u * u;
         const depth = 0.137 - 0.025 * t - 0.016 * t * t;
-        row.push(V(u * (0.076 - 0.022 * t * t), y,
+        row.push(V(u * (0.074 - 0.026 * t * t), y,
           depth - 0.017 * u * u + 0.0015 * Math.sin(5 * Math.PI * t + u)));
       }
-      band.push(row);
+      band.push(laid(row));
     }
     tails.push(strip(band, 0, 1));
     add(mergeAll(tails), M.stock, j.chest, 'embroidered linen', false);
     const knot = add(shapes.sphere(1, 18, 10).scale(0.026, 0.022, 0.011), M.linen, j.chest, 'cravat');
-    knot.position.set(0, 0.161, 0.144);
-    red.push(shapes.sphere(0.011, 12, 8).scale(0.82, 1, 0.6).translate(0, 0.16, 0.155));
+    const knotIn = lies(0, 0.161);
+    knot.position.set(0, 0.161, 0.144 - knotIn);
+    red.push(shapes.sphere(0.011, 12, 8).scale(0.82, 1, 0.6).translate(0, 0.16, 0.155 - knotIn));
     for (const [r, z] of [[0.012, 0.155], [0.016, 0.153]]) {
-      buttons.push(shapes.torus(r, 0.0016, 6, 24).scale(0.82, 1, 1).translate(0, 0.16, z));
+      buttons.push(shapes.torus(r, 0.0016, 6, 24).scale(0.82, 1, 1).translate(0, 0.16, z - knotIn));
     }
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6;
-      buttons.push(shapes.sphere(0.0021, 7, 4).translate(0.0115 * Math.cos(a), 0.16 + 0.014 * Math.sin(a), 0.155));
+      buttons.push(shapes.sphere(0.0021, 7, 4).translate(0.0115 * Math.cos(a), 0.16 + 0.014 * Math.sin(a), 0.155 - knotIn));
     }
     yield;
     for (let i = 0; i < 3; i++) {
       buttons.push(shapes.sphere(0.0048, 10, 6).translate(0, 0.04 - 0.041 * i, 0.148 - i * 0.002));
     }
     for (const side of [-1, 1]) {
-      const fold = cuts.map(([y, x, z, w]) => {
+      const fold = SHIRT_CUTS.map(([y, x, z, w]) => {
         const row: Vec3[] = [];
         for (let i = 0; i <= 5; i++) {
           const u = i / 5;
           row.push(V(side * (x + w * u), y - 0.007 * u, z + 0.005 + 0.007 * Math.sin(Math.PI * u) - 0.28 * w * u * u));
         }
-        return row;
+        return laid(row);
       });
       if (side < 0) for (const row of fold) row.reverse();
       const facing = strip(fold, 0, 1), uv = facing.attributes.uv;
@@ -1518,7 +1585,7 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
         length[Math.floor(i / fold[0].length)] / length[length.length - 1]);
       add(facing, M.lapel, j.chest, 'lapel');
       for (let i = 0; i < 4; i++) {
-        const x = side * (0.064 + 0.013 * i), y = -0.078 + i * 0.053, z = 0.13 - i * 0.001;
+        const { x, y, z } = onCoat(side * (0.064 + 0.013 * i), -0.078 + i * 0.053, 0.003, new Vec3());
         buttons.push(shapes.sphere(0.0092, 14, 7).scale(1, 1, 0.52).translate(x, y, z),
           shapes.torus(0.0087, 0.0015, 5, 16).translate(x, y, z + 0.002),
           shapes.torus(0.005, 0.0008, 4, 12).translate(x, y, z + 0.004));
@@ -1526,52 +1593,39 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
       }
       for (const y of [0.174, 0.185, 0.196]) {
         const z = 0.146 - 0.28 * (y - 0.174);
-        pleats.push(cord([V(0, y - 0.011, z), V(side * 0.034, y + 0.002, z - 0.006),
-          V(side * 0.06, y + 0.012, z - 0.017), V(side * 0.076, y + 0.016, z - 0.035)], 0.0055, false, 14));
+        pleats.push(cord(laid([V(0, y - 0.011, z), V(side * 0.034, y + 0.002, z - 0.006),
+          V(side * 0.06, y + 0.012, z - 0.017), V(side * 0.076, y + 0.016, z - 0.035)]), 0.0055, false, 14));
       }
     }
     add(mergeAll(pleats), M.linen, j.chest, 'linen folds', false);
     yield;
-    bookPin(j, add, M, buttons, red);
+    bookPin(j, add, M, buttons, red, lies(0.102, 0.144));
     add(mergeAll(buttons), M.brass, j.chest, 'book pin and buttons', false);
     add(mergeAll(red), M.garnet, j.chest, 'garnet enamel', false);
   }
   yield;
   // An old watch on a fine chain, from the last button to the welt pocket.
   {
-    // (each pocket's edging lies on his waist, `a` round from its front: set by eye, it stood 5 cm off his side)
-    const onWaist = (a: number, y: number, off: number): Vec3 => {
-      const [x, z] = oval(a, 0.178, 0.135);
-      return V(x + off * Math.sin(a), y, z + off * Math.cos(a));
-    };
-    const path = new CatmullRom3([V(-0.064, 0.147, 0.13), V(-0.083, 0.063, 0.15),
-      onWaist(-0.72, 0.045, 0.012), onWaist(-0.95, 0.07, 0.008)]);
+    const on = (x: number, y: number, off: number) => onCoat(x, y, off, new Vec3());
+    const path = new CatmullRom3([on(-0.064, -0.078, 0.008), on(-0.076, -0.158, 0.009), on(-0.1, -0.172, 0.009),
+      on(-0.122, -0.146, 0.008)]);
     const links: Geometry[] = [];
     for (let i = 0; i <= 40; i++) {
       const p = path.getPointAt(i / 40);
       links.push(shapes.torus(0.0034, 0.0009, 4, 8).rotateY(i % 2 ? 0.9 : -0.45).translate(p.x, p.y, p.z));
     }
-    const seams = [cord([V(0, 0.17, 0.134), V(0, 0.065, 0.142), V(0, -0.012, 0.151)], 0.003, false, 14)];
+    const seams = [cord([on(0, -0.1, 0.001), on(0, -0.15, 0.001), on(0, -0.198, 0.002)], 0.003, false, 14)];
     for (const side of [-1, 1]) {
-      const along = [[0.5, 0.048], [0.68, 0.057], [0.9, 0.067], [1.15, 0.082]];
-      const welt = along.map(([a, y]) => onWaist(side * a, y, 0.003));
-      seams.push(cord(welt, 0.007, false, 20));
+      seams.push(cord([on(side * 0.07, -0.172, 0), on(side * 0.098, -0.158, 0), on(side * 0.122, -0.14, 0)], 0.0065, false, 20));
     }
-    add(mergeAll(seams), M.trim, j.spine, 'pocket welts');
-    add(mergeAll(links), M.brass, j.spine, 'watch chain', false);
+    add(mergeAll(seams), M.trim, j.chest, 'pocket welts');
+    add(mergeAll(links), M.brass, j.chest, 'watch chain', false);
   }
   yield;
   // --- the cowl: his hood down, one cloth from his shoulders up round his neck, rolled over in a soft fold, closing
   // on his neck (its top follows it: `followNeck`), its bag lying on his back. A ring of cord standing off his neck with a
   // trim ring round it, his neck and back showed down inside it, from play: "the Librarian's hoodie is broken" ---
   {
-    const collar: Vec3[][] = [];
-    for (let k = 0; k <= COWL.rows; k++) {
-      const t = k / COWL.rows;
-      const row: Vec3[] = [];
-      for (let i = 0; i <= COWL.round; i++) row.push(cowlPoint(t, (i / COWL.round) * Math.PI * 2));
-      collar.push(row);
-    }
     add(strip(collar, 0, 1, 11), M.cowl, j.chest, 'cowl');
     // (the hood's bag: the cloth swelling out of the cowl's back over his back, its point between his shoulder blades;
     // its edges on him all round, on the cowl at its top and on his back at its sides and point. A half tube hung off
@@ -1594,6 +1648,8 @@ function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, und
       }
       rows.push(row);
     }
+    // (his measured back is no oval: laid on one, the hood's sides stood 1.3 cm off it)
+    edgesLaid(rows, [chest, collar]);
     add(strip(rows, 1, 0, 4), M.cowl, j.chest, 'hood');
   }
   yield;
@@ -1626,10 +1682,10 @@ function dressBells(j: Joints, add: Add, M: BodyMats, upper: { L: Vec3; R: Vec3 
     // lessened, as the creases at the bend are its own)
     const shape: ArmShape = (y, x, z) => upperArm(clamp((UPPER_SLEEVE.top - y) / (UPPER_SLEEVE.top - UPPER_SLEEVE.foot), 0, 1), x * s, z);
     const profile: [number, number][] = [
-      [0.05, -0.33], [0.054, -0.27], [0.058, -0.21], [0.057, -0.185], [0.061, -0.17],
-      [0.062, -0.08], [0.065, -0.028], [0.065, 0.014], [0.056, 0.036], [0.035, 0.049], [0, 0.054],
+      [0.052, -0.33], [0.055, -0.3], [0.0545, -0.25], [0.054, -0.2], [0.056, -0.15],
+      [0.059, -0.09], [0.0625, -0.04], [0.0625, -0.01], [0.056, 0.014], [0.042, 0.031], [0.022, 0.041], [0, 0.044],
     ];
-    const arm = sleeve(profile, hang, 0.038, 5 + s, shape).geo;
+    const arm = sleeve(profile, hang, 0.012, 5 + s, shape).geo;
     const uv = arm.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, 3 * uv.getX(k), uv.getY(k));
     add(arm, M.habit, shoulder, 'sleeve');
@@ -1641,20 +1697,22 @@ function dressBells(j: Joints, add: Add, M: BodyMats, upper: { L: Vec3; R: Vec3 
       // (hung free, fitted, it barely drops off the arm: dropped 2 cm at its cuff, as the bell did, the linen inside came
       // out through its top side)
       : { down: V(0, 0, -1), droop: (y) => 0.005 * smooth(clamp(-y / 0.25, 0, 1)), floor: () => Infinity };
-    const outer = sleeve(bell, hang, 0.056, 9 + s, (y, x, z) => foreArm(clamp((0.04 - y) / 0.29, 0, 1), x * s, z));
+    const outer = sleeve(bell, hang, 0.016, 9 + s, (y, x, z) => foreArm(clamp((0.04 - y) / 0.29, 0, 1), x * s, z));
     const uv = outer.geo.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, 3 * uv.getX(k), (bell[k % bell.length][1] + 0.25) / 0.318);
     add(outer.geo, M.cuff, elbow, 'bell');
     const inner = bell.map(([r, y]) => [r - 0.008, y + 0.004] as [number, number]).filter(([, y]) => y < -0.06);
-    add(sleeve(inner, { ...hang, floor: (y) => hang.floor(y) - 0.006 }, 0.05, 9 + s).geo, M.lining, elbow, 'lining', false);
+    add(sleeve(inner, { ...hang, floor: (y) => hang.floor(y) - 0.006 }, 0.016, 9 + s).geo, M.lining, elbow, 'lining', false);
     add(cord(outer.rim, 0.005, true, 56), M.trim, elbow, 'trim cuff', false);
     // (his undershirt's sleeve down his forearm inside the bell to the wrist, its cuff gathered round it a little over
     // the hand: the hand alone at the end of an empty bell looked cut off at the wrist, from play: "the wrists are
     // floating, add arms continuing after wrists")
     const fore = -j.P.foreL;
-    // (gathered at the wrist to a wrist's round, inside the sleeve's cuff even laid on the table)
+    // (gathered at the wrist to a wrist's round, inside the sleeve's cuff even laid on the table; narrowing over the
+    // elbow with the sleeve over it: 4.7 cm there to its 4.4, the linen showed at the bend as white slits; and slim
+    // half way up, where the sleeve's narrow wrist slides back over it as he raises his arm, `SLEEVE_FALL`)
     add(sleeve([[0.028, fore - 0.016], [0.031, fore - 0.008], [0.032, fore + 0.004], [0.03, fore + 0.016], [0.031, fore + 0.06],
-      [0.041, -0.12], [0.046, -0.03], [0.047, 0.03]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
+      [0.032, -0.17], [0.037, -0.12], [0.042, -0.05], [0.04, -0.005], [0.03, 0.02]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
   }
 }
 
@@ -1706,6 +1764,8 @@ function coatTrimLies(): TrimLies {
 /** how far down the coat (a share) its rings are bent from his waist over his lap and round his seat, as it's cut
  *  sat */
 const COAT_HINGE = 0.35;
+/** half its width and how far it lies behind him at his waist, cut sat: his jacket's own there, as measured (m) */
+const COAT_WAIST = { aside: 0.142, behind: 0.104 };
 /** The long coat's points as it hangs from his waist, or lies over his lap: its opening over the shins, its folds and
  *  its hem's cut in it unless it's `plain`. The same panels both ways, so each seam stays with the cloth. */
 function coatRows(sitting: boolean, plain: boolean): Vec3[][] {
@@ -1722,7 +1782,7 @@ function coatRows(sitting: boolean, plain: boolean): Vec3[][] {
   overLap(COAT_HINGE);
   const ahead = new CatmullRom3([V(0, 0.053, 0.139), V(0, 0.092, 0.163), V(0, 0.112, 0.195),
     centre.clone().addScaledVector(normal, 0.084)]);
-  const behind = new CatmullRom3([V(0, 0.053, -0.133), V(0, -0.008, -0.165), V(0, -0.064, -0.122), V(0, -0.075, -0.02),
+  const behind = new CatmullRom3([V(0, 0.053, -COAT_WAIST.behind), V(0, -0.008, -0.165), V(0, -0.064, -0.122), V(0, -0.075, -0.02),
     centre.clone().addScaledVector(normal, -0.113).setY(-0.075)]);
   const front = new Vec3(), back = new Vec3();
   for (let k = 0; k <= K; k++) {
@@ -1747,16 +1807,17 @@ function coatRows(sitting: boolean, plain: boolean): Vec3[][] {
         if (hinge < 1) {
           const [x, z] = oval(a, 1, 1), round = smooth(hinge), way = lerp(z, c, round);
           const bent = back.clone().lerp(front, (1 + way) / 2);
-          bent.x = lerp(0.184, 0.223, round) * lerp(x, s, round) + fold * s;
+          bent.x = lerp(COAT_WAIST.aside, 0.223, round) * lerp(x, s, round) + fold * s;
           p.lerp(bent, 1 - smooth(clamp(hinge * 2 - 1, 0, 1)));
         }
         p.y += cut;
         row.push(p);
       } else {
-        const flare = smooth(t);
-        const tuck = 0.02 * (1 - smooth(clamp(t * 20, 0, 1)));
-        const [x, z] = oval(a, 0.204 + 0.055 * flare + fold - tuck, 0.159 + 0.04 * flare + fold - tuck);
-        row.push(V(x, 0.053 - 0.761 * t + cut, z + 0.004));
+        // (from his waist's seam, a hair outside the coat over it)
+        const round = Math.atan2(s, c) / Math.PI;
+        const at = coatSkirt(t, round, new Vec3());
+        const out = 1 + 0.002 / Math.max(Math.hypot(at.x, at.z), 0.05);
+        row.push(V(at.x * out, at.y + cut, at.z * out));
       }
     }
     rows.push(row);
@@ -1813,379 +1874,6 @@ function morphInto(seated: Mesh, standing: Mesh): (up: number) => void {
   };
 }
 
-/** Hair, brows, beard and spectacles in the head's own frame (mm). */
-function* dressHead(head: Head, white: Material, brass: Material, glass: Material): Generator<void, Scholar['say'], undefined> {
-  const G = head.group, rng = mulberry(41);
-  const { skin, elAt, skinXY, toG } = faceSurface(head);
-  /** his beard hangs as his head is when he reads (bent down to the page): below the chin it leans forward, so as he
-   *  reads it falls straight, and as he looks up it juts a little, as a beard does */
-  const bend = (p: Vec3) => {
-    const a = -0.42 * smooth(clamp(-p.y / 45, 0, 1)), py = p.y, pz = p.z - 40;
-    return V(p.x, py * Math.cos(a) - pz * Math.sin(a), py * Math.sin(a) + pz * Math.cos(a) + 40);
-  };
-
-  // --- his beard, grown as a beard grows: rooted over the cheeks, jaw, chin and under the lip, lying close on the face,
-  // then falling from the chin as a mass that rests against his throat and comes to a soft point, layered locks all
-  // over it. (From play: "thats not how beards grow": it was a sheet folded off the jaw like a bib, creased, a gap
-  // between it and the chin and neck, and the moustache's ends showing through as a dark tuft.) ---
-  const AZ = 1.75;
-  /** where the beard stops up the face (mm) at azimuth `az`: under the lower lip in front, up to the sideburns, and
-   *  behind the jaw's angle down along the jaw under the ear */
-  const topAt = (az: number) => {
-    const a = Math.abs(az);
-    const chin = 39 + 6 * smooth(clamp(1 - a / 0.28, 0, 1));
-    return a < 1.45 ? lerp(chin, 98, smooth(clamp((a - 0.24) / 0.9, 0, 1))) : lerp(98, 40, smooth((a - 1.45) / 0.3));
-  };
-  /** how far its close layer stands off the skin (mm): sunk under it at its edges (its top, and behind the jaw), so it
-   *  grows out of the face with no rim, thickening down to the chin (its volume below is the mass's). Stopped at a
-   *  line of its own behind the cheek, it ran down from the ear as a straight cut. */
-  const faceLift = (az: number, y: number) => -1.5 + smooth(clamp((topAt(az) - y) / 14, 0, 1)) * smooth(clamp((AZ - Math.abs(az)) / 0.28, 0, 1))
-    * (4.5 + 3.5 * smooth(clamp((40 - y) / 45, 0, 1)));
-  const faceAt = (az: number, y: number, lift: number) => skin(az, elAt(az, y), faceLift(az, y) + lift);
-  const TIP = -83, CHIN = -6;
-  /** the mass's section at height y (mm): half its width, half its depth, its middle's depth; wide under the jaw (its
-   *  top inside the head, so nothing parts it from the chin and throat), narrowing down to the point, drawn forward
-   *  as it falls (a beard's weight swings it out from the throat) */
-  const section = (y: number) => {
-    const t = clamp((CHIN - y) / (CHIN - TIP), 0, 1);
-    const up = smooth(clamp((y - CHIN) / 14, 0, 1));
-    return { a: (54 * (1 - t) ** 0.58 + 13 * t) * (1 - 0.25 * up), b: (40 * (1 - t) ** 0.79 + 7 * t) * (1 - 0.25 * up), z: 48 + 34 * smooth(t) };
-  };
-  /** the mass's outside at angle `th` round it (0 ahead, + to his left) and height y, `lift` out from it (mm), its
-   *  front fuller than its back, and lobed a little where its locks clump */
-  const massAt = (th: number, y: number, lift: number) => {
-    const s = section(y), lobe = 1 + 0.05 * Math.sin(th * 5 + y * 0.06);
-    const front = Math.cos(th) > 0 ? 1.1 : 0.8;
-    return V(Math.sin(th) * (s.a * lobe + lift), y, s.z + Math.cos(th) * (s.b * lobe * front + lift));
-  };
-  // Keep level rows for the grain of the cheeks, but omit faces above the beard line.
-  // Even buried 1.5 mm, those triangles cut through the creases beside the nostrils.
-  const faceRows: Vec3[][] = [];
-  const columns = Array.from({ length: 45 }, (_, i) => lerp(-AZ, AZ, i / 44));
-  const tops = columns.map(topAt), spacing = 5;
-  for (let y = CHIN; y <= 104; y += spacing) {
-    faceRows.push(columns.map(az => toG(faceAt(az, y, 0))));
-    yield;
-  }
-  const backing = rowsSurface(faceRows, 40, (i, j) => CHIN + j * spacing <= Math.max(tops[i], tops[i + 1]));
-  // (the mass, ring by ring from inside the jaw down to its point: each ring closed, round from behind)
-  const rings: Vec3[][] = [];
-  for (let y = 8; y >= TIP; y -= 4) {
-    const ring: Vec3[] = [];
-    for (let i = 0; i <= 40; i++) ring.push(toG(bend(massAt(-Math.PI + (i / 40) * Math.PI * 2, y, 0))));
-    rings.push(ring);
-    yield;
-  }
-  const strands = beardMap();
-  const jaw = new Node();
-  jaw.name = 'scholar jaw';
-  G.add(jaw);
-  const bodyMat = new LitMaterial({ color: 0xc8c4bc, map: strands, roughness: 0.9, side: DoubleSide });
-  for (const [geo, name] of [[backing, 'scholar beard'], [rowsSurface(rings, 40), 'scholar beard mass']] as const) {
-    const m = new Mesh(geo, bodyMat);
-    m.name = name;
-    m.castShadow = true;
-    jaw.add(m);
-    yield;
-  }
-
-  const out: Geometry[] = [];
-  /** a point of the beard (mm) at u (his right -1 to his left 1) and height y, `lift` out from it: on the face's
-   *  layer above the chin, on the mass below, the one eased into the other across the jaw's line */
-  const beardAt = (u: number, y: number, lift: number) => {
-    const onFace = y > CHIN - 4 ? faceAt(u * AZ, Math.max(y, CHIN - 4), lift) : null;
-    const onMass = y < 12 ? bend(massAt(clamp(u, -1, 1) * 1.45, y, lift)) : null;
-    if (!onMass) return onFace!;
-    if (!onFace) return onMass;
-    // (eased from the one to the other, and kept as far out as the further of them: eased alone, a lock dipped under
-    // the face's layer across the jaw and showed as a dark slit round the chin)
-    const axisZ = section(y).z - 12, out = (p: Vec3) => Math.hypot(p.x, p.z - axisZ);
-    const p = onFace.clone().lerp(onMass, smooth(clamp((12 - y) / 20, 0, 1))), r = Math.max(out(onFace), out(onMass));
-    const now = out(p);
-    if (now > 1e-6) { p.x *= r / now; p.z = axisZ + (p.z - axisZ) * (r / now); }
-    return p;
-  };
-  /** A lock's card turned out from the beard all along it: each point's face away from the beard's axis at its height
-   *  (the head's middle on the face, the mass's middle below it). Turned away from one point behind the lock's middle,
-   *  a long lock's top faced up and showed its back, the cool rim light on it a blue-grey fleck round the chin. */
-  const outFromBeard = (ys: number[]) => {
-    const axis = ys.map((y) => toG(bend(V(0, y, y > CHIN ? 10 : section(y).z - 12))));
-    return (t: number, O: Vec3, p: Vec3) => {
-      const f = t * (axis.length - 1), k = Math.min(axis.length - 2, Math.floor(f));
-      O.subVectors(p, axis[k].clone().lerp(axis[k + 1], f - k)).normalize();
-    };
-  };
-  // (the locks, in three layers, the outer longest: each rooted over the face's beard, lying down it, off the chin and
-  // down the mass, drawn in towards the lock it's part of as it goes, its tip lifting a little off the rest)
-  const CLUMPS = 11;
-  for (let layer = 0; layer < 3; layer++) {
-    const n = [150, 130, 110][layer];
-    for (let c = 0; c < n; c++) {
-      const u0 = (rng() * 2 - 1) * 0.95, az0 = u0 * AZ, top = topAt(az0) - 4 - rng() * 10 * clamp((Math.abs(u0) - 0.75) / 0.2, 0, 1);
-      const y0 = lerp(top, CHIN - 20, rng() ** (1.2 + layer * 0.3));
-      const side = clamp((Math.abs(u0) - 0.55) / 0.4, 0, 1);
-      const yEnd = lerp(TIP * (0.45 + 0.15 * layer), TIP - 2, rng() ** 0.7) + side * 31;
-      if (yEnd > y0 - 18) continue;
-      const clump = (Math.round(((u0 + 1) / 2) * (CLUMPS - 1)) / (CLUMPS - 1)) * 2 - 1;
-      const rim = clamp((Math.abs(u0) - 0.78) / 0.17, 0, 1);
-      if (layer > 0 && rng() < rim * 1.4) continue;
-      const lift = (1.2 + layer * 2.2 + rng() * 1.6) * (1 - 0.6 * rim), pts: Vec3[] = [], ys: number[] = [];
-      for (let k = 0; k <= 6; k++) {
-        const s = k / 6, y = lerp(y0, yEnd, s);
-        ys.push(y);
-        const pull = smooth(clamp((26 - y) / 89, 0, 1));
-        const u = lerp(u0, clump * 0.76, pull * 0.69) * (1 - 0.29 * pull * s) + (rng() - 0.5) * 0.02 + 0.054 * Math.sin(u0 * 16 + s * 7) * s;
-        // (rooted inside the close layer and growing out of it: rooted on it, the roots under the lip stood out as dark
-        // flakes, a card's root seen nearly edge on)
-        const out = smooth(Math.min(1, s / 0.3));
-        pts.push(toG(beardAt(u, y, lerp(-1.5, lift + 1.2 * Math.sin(Math.PI * s) + 0.6 * s * s, out))));
-      }
-      const w = (8 + rng() * 6) * HEAD_MM * (1 - 0.45 * rim), shade = (0.74 + rng() * 0.26) * (0.86 + 0.07 * layer);
-      // (barely twisted: a card's back turned to the light took the cool rim light as a blue-grey fleck)
-      out.push(hairCard(pts, (s) => w * (1 - 0.8 * s * s), toG(bend(V(0, (y0 + yEnd) / 2, 20))), 7, (rng() - 0.5) * 0.12,
-        (s) => shade * (0.92 + 0.08 * s), outFromBeard(ys)));
-      yield;
-    }
-    yield;
-  }
-  // (its underside and the sides of its back, as seen from below: locks from under the jaw down its back to the point)
-  for (let c = 0; c < 90; c++) {
-    const side = rng() < 0.5 ? -1 : 1, th = side * lerp(1.35, 2.9, rng()), y0 = lerp(CHIN, CHIN - 30, rng());
-    const yEnd = lerp(-60, TIP + 4, rng()), pts: Vec3[] = [], ys: number[] = [], lift = 1 + rng() * 2;
-    for (let k = 0; k <= 5; k++) {
-      const s = k / 5, y = lerp(y0, yEnd, s);
-      ys.push(y);
-      pts.push(toG(bend(massAt(th * (1 - 0.3 * s), y, lift + 1.5 * s))));
-      yield;
-    }
-    const w = (7 + rng() * 5) * HEAD_MM, shade = 0.62 + rng() * 0.22;
-    out.push(hairCard(pts, (s) => w * (1 - 0.75 * s * s), toG(bend(V(0, (y0 + yEnd) / 2, 40))), 5, 0, (s) => shade * (0.85 + 0.15 * s), outFromBeard(ys)));
-    yield;
-  }
-  // The chin carries the beard, but his moustache and brows stay on the upper face.
-  const beard = new Mesh(mergeAll(out), white);
-  beard.name = 'scholar beard locks';
-  beard.castShadow = true;
-  jaw.add(beard);
-  out.length = 0;
-  yield;
-  // --- the moustache: from under the nose out over the corners of the mouth, its ends down into the beard (under its
-  // close layer: they ran past it and showed below it as a dark tuft) ---
-  for (let c = 0; c < 70; c++) {
-    const side = c % 2 ? 1 : -1, root = rng(), x0 = side * (0.6 + root * 19), y0 = 56 + rng() * 7, pts: Vec3[] = [];
-    const xEnd = side * (27 + root * 12 + rng() * 4), yEnd = 24 + rng() * 15;
-    for (let k = 0; k <= 4; k++) {
-      const s = k / 4, x = lerp(x0, xEnd, smooth(s * 0.8 + 0.2 * s));
-      // Sweep the moustache above the lip until it reaches the corners.
-      const y = Math.max(lerp(y0, yEnd, s * s), 57 - 36 * smooth(clamp((Math.abs(x) - 12) / 16, 0, 1)));
-      const lift = 1 + 8.5 * Math.sin(Math.PI * s) * (1 - 0.35 * root) + rng() * 0.6 - 1.5 * s * s;
-      pts.push(toG(skinXY(x, y, lift)));
-      yield;
-    }
-    const w = (4 + rng() * 4) * HEAD_MM, shade = 0.68 + rng() * 0.38;
-    out.push(hairCard(pts, (s) => w * (1 - 0.8 * s * s), toGroup(0, 60, 20), 4, 0, s => shade * (0.85 + 0.15 * s)));
-    yield;
-  }
-
-  const moustache = new Mesh(mergeAll(out), white);
-  moustache.name = 'scholar moustache';
-  moustache.castShadow = true;
-  G.add(moustache);
-  out.length = 0;
-
-  // Short, fine silver hairs break up the edge of the undercoat along
-  // the jaw. Keep their roots below the lip even at the centre.
-  const whiskers = mulberry(83);
-  for (let i = 0; i < 100; i++) {
-    const az = (i / 99 - 0.5) * 2.15, y = topAt(az) - whiskers() * 7;
-    const length = 14 + whiskers() * 20, shade = 0.65 + whiskers() * 0.39;
-    const pts = [0, 0.25, 0.6, 1].map(t => toG(faceAt(az * (1 - 0.1 * t), y - length * t, 1 + 3 * Math.sin(t * Math.PI) - 3 * t ** 3)));
-    const w = (2 + whiskers() * 2.5) * HEAD_MM;
-    out.push(hairCard(pts, t => w * (0.3 + 0.7 * Math.sin(Math.PI * t)), toGroup(0, y, 10), 4, 0, t => shade * (0.65 + 0.35 * t)));
-    yield;
-  }
-
-  // Comb each lock from its own spot on the hairline to the back of
-  // the head, over the crown. Interpolating the directions keeps the
-  // locks continuous across the pole of the head's surface.
-  head.hair[0].name = 'scholar cap';
-  const crown = toGroup(0, 140, -10), comb = mulberry(195);
-  // Stagger the sweep and leave a few fine flyaways above the ears.
-  for (let i = 0; i < 400; i++) {
-    const a = (comb() - 0.5) * 2.92;
-    const temple = smooth(clamp((Math.abs(a) - 0.37) / 0.77, 0, 1));
-    const root = elAt(a, 179 + 6 * Math.sin(5 * a) ** 2 - 56 * temple + 5 * comb());
-    const pts: Vec3[] = [], start = comb() ** 3 * 0.61;
-    const lift = 4 + comb() * 10 + 3 * Math.cos(a * 15), shade = 0.59 + 0.41 * comb();
-    const curl = 0.05 + 0.045 * Math.sin(18 * a) + 0.04 * comb();
-    for (let j = 0; j <= 10; j++) {
-      const u = lerp(start, 1, j / 10), arch = Math.sin(Math.PI * u);
-      const x = Math.sin(a) * Math.cos(root) * (1 - 0.5 * u) + arch * (0.16 + curl * Math.sin(5 * u));
-      const y = lerp(Math.sin(root), 0.15, u) + arch * (0.62 - 0.42 * temple);
-      const z = lerp(Math.cos(a) * Math.cos(root), -1, u);
-      const az = Math.atan2(x, z), el = Math.atan2(y, Math.hypot(x, z));
-      const h = -1 + smooth(clamp(u / 0.19, 0, 1)) * (7 + lift * arch + 2.5 * Math.sin(6 * u));
-      pts.push(toG(skin(az, el, h)));
-    }
-    const width = (8 + 7 * comb()) * HEAD_MM;
-    out.push(hairCard(pts, t => width * (1 - 0.73 * t * t), crown, 10, (comb() - 0.5) * 0.24, t => shade * (0.86 + 0.14 * t)));
-    yield;
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 46; i++) {
-      const a = side * (1.14 + comb() * 0.64), pts: Vec3[] = [];
-      const top = 147 + comb() * 47, drop = 33 + 26 * comb(), lift = 8 + 10 * comb();
-      for (let k = 0; k <= 6; k++) {
-        const u = k / 6, az = a + side * 0.55 * u;
-        const el = elAt(az, top - drop * u);
-        pts.push(toG(skin(az, el, 2 + lift * Math.sin(2.4 * u))));
-      }
-      out.push(hairCard(pts, t => (6 - 5.5 * t) * HEAD_MM, crown, 6, 0, () => 0.88));
-      yield;
-    }
-  }
-  // Fine white wisps crossing the right temple.
-  for (let i = 0; i < 28; i++) {
-    const pts: Vec3[] = [], root = -0.49 + 0.22 * comb(), drop = 10 + comb() * 17;
-    for (let k = 0; k <= 6; k++) {
-      const t = k / 6, a = root - 0.65 * t;
-      const y = 193 - drop * t - 9 * Math.sin(1.1 * Math.PI * t);
-      pts.push(toG(skin(a, elAt(a, y), 3 + 7 * Math.sin(Math.PI * t))));
-    }
-    out.push(hairCard(pts, t => (4 - 3.6 * t) * HEAD_MM, crown, 6, 0, () => 0.9));
-    yield;
-  }
-  // Layered locks frame each ear and trail into the beard.
-  if (head.crop) head.crop.visible = false;
-  const fringeTop = (az: number) => 185 + 7 * Math.sin(az) ** 2;
-  /** the fringe's lower edge (mm) at azimuth `az`: down the temples into the sideburns, up over the ears, down
-   *  behind them to the nape */
-  const hairLow = (az: number) => {
-    const a = Math.abs(az);
-    if (a < 1.32) return lerp(150, 96, smooth(clamp((a - 1.02) / 0.3, 0, 1)));
-    if (a < 1.95) return lerp(124, 118, smooth((a - 1.32) / 0.63));
-    return lerp(118, 42, smooth(clamp((a - 1.95) / 0.9, 0, 1)));
-  };
-  const skull = toGroup(0, 150, -10);
-  // (under it all, short flat locks over the grey at his temples)
-  for (let a = 1.0; a <= Math.PI + 0.01; a += 0.085) {
-    for (const side of [-1, 1]) {
-      const az0 = side * a, low = hairLow(az0) - 2;
-      for (let y0 = fringeTop(az0) + 4; y0 > low + 6; y0 -= 13) {
-        const yEnd = Math.max(y0 - 24, low - 4), pts: Vec3[] = [];
-        for (let k = 0; k <= 3; k++) {
-          const t = k / 3, y = lerp(y0, yEnd, t), az = az0 + side * 0.03 * t + (rng() - 0.5) * 0.02;
-          pts.push(toG(skin(az, elAt(az, y), 0.7 + 0.4 * Math.sin(Math.PI * t))));
-        }
-        const w = (15 + rng() * 5) * HEAD_MM, shade = 0.62 + rng() * 0.14;
-        out.push(hairCard(pts, (t) => w * (1 - 0.5 * t * t), skull, 3, 0, () => shade));
-      }
-      yield;
-    }
-    yield;
-  }
-  for (let layer = 0; layer < 3; layer++) {
-    const n = [170, 150, 120][layer];
-    for (let c = 0; c < n; c++) {
-      const side = rng() < 0.5 ? -1 : 1, a = lerp(1.06, Math.PI, rng() ** 0.85), az0 = side * a;
-      const low = hairLow(az0), top = fringeTop(az0) + 6;
-      const r = rng(), y0 = lerp(top, low + 6, r ** (0.9 + layer * 0.25));
-      const near = clamp((y0 - low) / 30, 0, 1);
-      const len = (16 + rng() * 22) * (0.55 + 0.45 * near) * (1 + 0.15 * layer);
-      const yEnd = Math.max(y0 - len, low - 10 * rng());
-      if (y0 - yEnd < 8) continue;
-      const lift = 1.2 + layer * 1.7 + rng() * 1.2, pts: Vec3[] = [];
-      for (let k = 0; k <= 4; k++) {
-        const s = k / 4, y = lerp(y0, yEnd, s), az = az0 + side * 0.06 * s;
-        pts.push(toG(skin(az, elAt(az, y), lift + 1.4 * Math.sin(Math.PI * s) + 1.2 * s)));
-      }
-      const w = (6 + rng() * 6) * HEAD_MM * (0.6 + 0.4 * near), shade = (0.7 + rng() * 0.3) * (0.84 + 0.08 * layer);
-      out.push(hairCard(pts, (s) => w * (1 - 0.7 * s * s), skull, 4, (rng() - 0.5) * 0.5, (s) => shade * (0.8 + 0.2 * s)));
-      yield;
-    }
-    yield;
-  }
-  // (the sideburns: before each ear, down from the temple into the beard's top)
-  for (let c = 0; c < 70; c++) {
-    const side = c % 2 ? 1 : -1, az0 = side * lerp(1.08, 1.3, rng()), y0 = lerp(170, 120, rng()), yEnd = lerp(98, 84, rng());
-    const lift = 1.2 + rng() * 2.2, pts: Vec3[] = [];
-    for (let k = 0; k <= 4; k++) {
-      const s = k / 4, y = lerp(y0, yEnd, s), az = az0 - side * 0.05 * s;
-      pts.push(toG(skin(az, elAt(az, y), lift + 1.2 * Math.sin(Math.PI * s))));
-      yield;
-    }
-    const w = (6 + rng() * 4) * HEAD_MM, shade = 0.74 + rng() * 0.24;
-    out.push(hairCard(pts, (s) => w * (1 - 0.6 * s * s), skull, 4, 0, (s) => shade * (0.85 + 0.15 * s)));
-    yield;
-  }
-  const locks = new Mesh(mergeAll(out), white);
-  locks.name = 'scholar hair';
-  locks.castShadow = true;
-  G.add(locks);
-  out.length = 0;
-  // --- the brows: bushy, white, a few long hairs curling out ---
-  // Sit the white locks over the painted brow. A higher, level root left a second
-  // dark arch underneath when his eyebrows rose in the close-up.
-  for (let c = 0; c < 56; c++) {
-    const side = c % 2 ? 1 : -1, x0 = side * (13 + rng() * 37);
-    const y0 = 124.6 + rng() * 5.8 + 5.2 * smooth(clamp((Math.abs(x0) - 13) / 23, 0, 1)), pts: Vec3[] = [];
-    const len = 9 + rng() * (rng() < 0.15 ? 16 : 7);
-    for (let k = 0; k <= 3; k++) {
-      const s = k / 3;
-      pts.push(toG(skinXY(x0 + side * len * s, y0 + 5 * s - 4 * s * s, 1 + 3 * s)));
-      yield;
-    }
-    const w = (3 + rng() * 2) * HEAD_MM, shade = 0.85 + rng() * 0.2;
-    out.push(hairCard(pts, (s) => w * (1 - 0.6 * s), toGroup(0, 120, 0), 3, 0, () => shade));
-    yield;
-  }
-  const brows = new Mesh(mergeAll(out), white);
-  brows.name = 'scholar brows';
-  brows.castShadow = true;
-  G.add(brows);
-
-  // --- the spectacles: round brass rims low on his nose, a bridge, the arms back to his ears ---
-  {
-    const R = 16, y = 105, z = 98, rimGeo = shapes.torus(R * HEAD_MM, 1.05 * HEAD_MM, 8, 32);
-    for (const s of [1, -1]) {
-      const at = toGroup(s * 31, y, z);
-      const rimMesh = new Mesh(rimGeo, brass);
-      rimMesh.position.copy(at);
-      rimMesh.rotation.y = s * 0.1;
-      rimMesh.name = 'scholar spectacles';
-      G.add(rimMesh);
-      const lens = new Mesh(shapes.circle(R * HEAD_MM, 24), glass);
-      lens.position.copy(at); lens.rotation.y = s * 0.1;
-      lens.castShadow = false;
-      lens.name = 'scholar lens';
-      G.add(lens);
-      // (the arm from the rim's outer edge back over the ear)
-      const arm = [V(s * 48, y + 1, z - 2), V(s * 60, y + 4, 60), V(s * 66, y + 4, 20), V(s * 64, y - 8, 2)].map(toG);
-      const pin = shapes.cylinder(1.6 * HEAD_MM, 1.6 * HEAD_MM, 5 * HEAD_MM, 10).translate(arm[0].x, arm[0].y, arm[0].z);
-      const hinge = cord([V(s * 44, y + 1, z - 1), V(s * 48, y + 1, z - 2)].map(toG), 1.4 * HEAD_MM, false, 3);
-      G.add(Object.assign(new Mesh(mergeAll([hinge, pin, cord(arm, 0.9 * HEAD_MM, false, 16)]), brass), { name: 'scholar spectacles arm' }));
-      yield;
-    }
-    const bridge = [V(-17, y + 2, z), V(-6, y + 7, z + 6), V(6, y + 7, z + 6), V(17, y + 2, z)].map(toG);
-    G.add(Object.assign(new Mesh(cord(bridge, 0.9 * HEAD_MM, false, 12), brass), { name: 'scholar spectacles bridge' }));
-  }
-  yield;
-  const say = speakingMouth(head, 'scholar', rowsSurface);
-  return (pose) => {
-    const { open, round, smile, brow } = pose;
-    say(pose);
-    brows.position.y = brow * 4 * HEAD_MM;
-    brows.rotation.z = brow * 0.022;
-    brows.position.x = 132 * HEAD_MM * brows.rotation.z;
-    moustache.position.y = (smile * 1.7 + open * 0.8) * HEAD_MM;
-    moustache.position.z = (round * 1.6 + open * 0.4) * HEAD_MM;
-    // Rotate about ear height. Turning about the base of the head pushed the roots through his cheeks.
-    jaw.rotation.x = open * 0.021;
-    jaw.position.y = -open * 4.2 * HEAD_MM;
-    jaw.position.z = -open * 2.4 * HEAD_MM;
-  };
-}
-
 /** Geometries merged into one (their positions, normals, uvs and colours). */
 export function mergeAll(geos: Geometry[]): Geometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
@@ -2208,33 +1896,4 @@ export function mergeAll(geos: Geometry[]): Geometry {
   out.setAttribute('color', floats(col, 3));
   out.setIndex(idx);
   return out;
-}
-
-let beardTex: CanvasTexture | null = null;
-/** The beard's body: white hair running down it, streaked grey (its uvs run down it, about 40 to a metre). */
-function beardMap(): CanvasTexture {
-  if (beardTex) return beardTex;
-  const W = 128, H = 256, cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  const c = cv.getContext('2d')!, rng = mulberry(17);
-  c.fillStyle = '#b8b4ac';
-  c.fillRect(0, 0, W, H);
-  for (let k = 0; k < 900; k++) {
-    const x = rng() * W, l = 150 + rng() * 105, w = 0.6 + rng() * 1.4, wave = (rng() - 0.5) * 6;
-    c.strokeStyle = `rgb(${l},${l - 3},${l - 8})`;
-    c.lineWidth = w;
-    c.beginPath();
-    const y0 = rng() * H, len = 30 + rng() * 120;
-    for (let y = 0; y <= len; y += 6) {
-      const xx = x + Math.sin((y0 + y) / 30 + k) * wave, yy = (y0 + y) % H;
-      if (y === 0 || yy < 6) c.moveTo(xx, yy); else c.lineTo(xx, yy);
-    }
-    c.stroke();
-  }
-  const t = new CanvasTexture(cv);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.anisotropy = 4;
-  beardTex = t;
-  return t;
 }

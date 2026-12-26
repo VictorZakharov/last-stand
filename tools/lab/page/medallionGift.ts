@@ -15,8 +15,11 @@ import { FILM_SECONDS, handOverOn, lightsAt } from '../../../src/ui/screens/arti
 import { hollisHandInTalkMark } from '../../../src/ui/houseMarks';
 import { heldMedallionAt } from '../../../src/world/trophies/medallion';
 import { shownBox, wordsCut } from '../../../src/ui/kit/press';
-import { Vec3, type Mesh } from './sceneApi.ts';
+import { Vec3, type Mesh, type Node } from './sceneApi.ts';
 import { stand, useByE } from './houses';
+import { headDrawn } from './headDrawn';
+import { HeadRoom } from './headRoom';
+import { Lids } from './lids';
 import { handPoints } from './scholar';
 import { vaultSounds } from '../../../src/core/sounds/vault';
 import { VAULT } from '../../../src/data/vault';
@@ -27,6 +30,7 @@ import { base64Of } from './sound';
 import { drawnCanvas } from './pixels';
 import { frameRect, render } from '../../../src/core/renderer';
 import { builtRoom } from './roomFrame';
+import { wearGrown } from './wearGrown';
 
 /** The subtitles and controls are drawn by the engine. Copy it directly, without asking the browser
  *  to composite and send the whole window through DevTools for every frame. */
@@ -108,9 +112,29 @@ async function soundtrack(count: number) {
   }
 }
 
-/** Walk through the real claim, from the hidden vault to the final energy bonus. */
+/** the moments his face is on the screen, and of those the silences */
+const FACED: readonly string[] = ['forty', 'keeper', 'chuckle', 'chuckleEnd', 'light', 'quiet'];
+const SILENT: readonly string[] = ['keeper', 'chuckleEnd', 'quiet'];
+/** his face there: how far down his lids are between blinks at most, and how far open his mouth is at most in a silence
+ *  and at least in a vowel (a chuckle between the two) */
+const FACE = { lids: 0.5, laughing: 0.65, shut: 0.04, open: 0.35 };
+
+/** What is wrong with his face at the moment `name`. */
+function faceWrong(name: string, { open, blink }: { open: number; blink: number }, blinking: boolean, lines: string[]): string[] {
+  const line = `${name}: mouth ${open.toFixed(2)} open, lids ${blink.toFixed(2)} down`, wrong: string[] = [];
+  lines.push(line);
+  const lowest = name.startsWith('chuckle') ? FACE.laughing : FACE.lids;
+  if (blink > lowest && !blinking) wrong.push(`${line}: his eyes are nearly shut, and he isn't blinking`);
+  if (SILENT.includes(name) ? open > FACE.shut : open < (name === 'chuckle' ? FACE.shut : FACE.open)) {
+    wrong.push(`${line}: not the mouth of what he says`);
+  }
+  return wrong;
+}
+
+/** Walk through the real claim, from the hidden vault to the final energy bonus. `finest`: him in all he's drawn in
+ *  close to on High, as a film of him should be (else the coarsest, which the lab's pages grow by themselves). */
 export async function medallionGift(lab: Lab, count: number, canary: boolean,
-  film = false, skip = false, preview = false): Promise<Report & { score?: string; dialogue?: string; vaultFx?: string; frames?: string[] }> {
+  film = false, skip = false, preview = false, finest = false): Promise<Report & { score?: string; dialogue?: string; vaultFx?: string; frames?: string[] }> {
   if (!Number.isInteger(count) || count < 1 || count > CHALLENGE_IDS.length) {
     throw new Error('Choose a valid number of clears');
   }
@@ -130,6 +154,8 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
   }
   const room = builtRoom('library'), rounds = room.rounds?.();
   if (rounds) rounds.hold = true;
+  // (put on as in the game: as for his picture, he never blinks)
+  if (finest) lines.push(await wearGrown(lab, 'hollis', room.folk!()!.worn, problems) ?? 'no head is grown here');
   if (!preview) {
     const him = villageObject('scholar')!;
     await stand(lab, him.stand, Math.atan2(him.at[0] - him.stand[0], him.at[1] - him.stand[1]));
@@ -149,41 +175,49 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
   const disc = gift.getObjectByName('medallion')!;
   const scholar = room.folk!()!, actor = scholar.root;
   const hands = ['L', 'R'].map(side => actor.getObjectByName('scholar hand' + side)!);
-  const face = actor.getObjectByName('face') as Mesh, original = face.geometry;
-  const beard = (actor.getObjectByName('scholar beard') as Mesh).geometry.attributes.position;
-  const rest = beard.array.slice();
-  const eyes = face.parent!.children.filter(part => part.name === 'eye');
-  face.parent!.traverse(part => {
+  const eyes: Node[] = [];
+  scholar.head.traverse(part => {
+    if (part.name === 'eye') eyes.push(part);
     if ((part as Mesh).isMesh && part.castShadow) problems.push(`moving head in the room's static shadow: ${part.name}`);
   });
-  const brows = (actor.getObjectByName('scholar brows') as Mesh).geometry.attributes.position;
-  const hair = brows.array.slice();
   if (gift.visible || vault.visible) problems.push('vault or gift shown before acceptance');
   const snap = async (name: string) => {
     // Keep the longest subtitles and the reward in high-resolution comparisons. Check every beat below.
     const pixels = innerWidth * innerHeight * devicePixelRatio ** 2;
     if (pixels > 4000000 && !['close', 'blessing', 'card'].includes(name)) return;
-    moments.push(await lab.screen(`gift-${count}-${name}`));
+    // (his face at the moment it's read: a settled picture steps the scene on, and his lids and lips are elsewhere)
+    const label = `gift-${count}-${name}`;
+    moments.push(FACED.includes(name) ? await lab.screenNow(label) : await lab.screen(label));
   };
   await snap('offer');
-  const wasShown = G.player.obj.visible, wasIdle = G.player.idle;
+  // (his head is heavy, and what's read of it is his pose: drawn on every frame, the half minute took over five)
+  const { drawing } = lab;
+  if (!film) lab.drawing = false;
   take.click();
   const start = performance.now();
+  // (his face's: the vowel of "forty", the silence after "winters", the chuckle and the silence after it, the "a" of
+  // "medallion", the vowel of "light" and the silence after his last word, each heard in his recording)
   const shots = [
-    ['forty', 510], ['keeper', 1600], ['ledger', 2500], ['lock', 4100], ['twist', 4680],
-    ['unlocked', 5170], ['pull', 5300], ['swing', 5690], ['tip', 5900], ['vault', 7060], ['chuckle', 7440], ['chuckleEnd', 7600],
-    ['reach', 8900], ['medallion', 10550], ['palms', 10900], ['push', 12300], ['dark', 13700],
+    ['forty', 680], ['keeper', 1830], ['ledger', 2500], ['lock', 4100], ['twist', 4680],
+    ['unlocked', 5170], ['pull', 5300], ['swing', 5690], ['tip', 5900], ['vault', 7060], ['chuckle', 7440], ['chuckleEnd', 8030],
+    ['reach', 8900], ['medallion', 10610], ['palms', 10900], ['push', 12300], ['dark', 13700],
     ['spark', 14850], ['close', 18600], ['blessing', 20800], ['take', 23160],
-    ['extend', 23500], ['offered', 24030], ['give', 24700], ['light', 25180], ['quiet', 25700],
+    ['extend', 23500], ['offered', 24030], ['give', 24700], ['light', 25330], ['quiet', 25800],
   ] as const;
   const overlay = document.getElementById('hollis-scene')!;
   const words = overlay.querySelector('[aria-live]')!;
   const stones = (gift.getObjectByName('medallion lights') as Mesh).geometry;
   const frames: string[] = [];
   const shoot = film ? camera(lab) : null;
+  // (the canary never lets him blink)
+  const lids = new Lids(() => Math.min(scholar.worn.face.blink, canary ? 0.8 : 1));
   const advance = async (until: number) => {
     if (!shoot) {
-      await lab.until(() => performance.now() - start >= until, 400, 'handover stalled');
+      await lab.until(() => {
+        const played = performance.now() - start;
+        lids.read(played / 1000);
+        return played >= until;
+      }, 400, 'handover stalled');
       return;
     }
     while (frames.length * 50 < until) {
@@ -197,8 +231,11 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
   const before = offering.map(() => new Vec3()), lens = new Vec3();
   let seated = 0;
   const firstStone = new Vec3();
+  // (its two shots of his face alone: from the desk on it is his hands and the medallion that are framed)
+  const headRoom = new HeadRoom((shape) => Math.max(1, 0.96 / shape));
   for (const [name, time] of shots) {
     await advance(time);
+    await window.__labProgress?.(`the medallion: ${name}`);
     if (canary && name === 'close') disc.position.y += 0.04;
     if (canary && name === 'give') gift.position.y += 0.012;
     const target = heldMedallionAt(new Vec3())!;
@@ -267,22 +304,8 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
       problems.push(`${name}: gift out of frame`);
     if (time <= 5170 && door.rotation.x !== 0) problems.push('door opened before the wheel turned');
     if (name === 'lock' && wheel.rotation.y !== 0) problems.push('wheel turned before the grip');
-    if (name === 'keeper' || name === 'chuckle') {
-      const p = face.geometry.attributes.position, base = original.attributes.position;
-      let lid = 0, corner = 0, brow = 0;
-      for (let i = 0; i < base.count; i++) {
-        const y = base.getY(i), dy = (p.getY(i) - y) * 1000;
-        if (y > 0.118 && y < 0.131) lid = Math.max(lid, -dy);
-        if (y > 0.046 && y < 0.062) corner = Math.max(corner, dy);
-      }
-      for (let i = 0; i < brows.count; i++) {
-        const y = hair[i * 3 + 1];
-        if (y > 0.13) brow = Math.max(brow, (brows.getY(i) - y) * 1000);
-      }
-      if (name === 'keeper' && lid < 2) problems.push('no blink in the pause after winters');
-      if (name === 'chuckle' && (corner < 2 || brow < 3)) problems.push('no smile or raised brow on the chuckle');
-      lines.push(`${name}: lid ${lid.toFixed(1)}, brow ${brow.toFixed(1)}, smile ${corner.toFixed(1)} mm`);
-    }
+    if (FACED.includes(name)) problems.push(...faceWrong(name, scholar.worn.face, lids.blinking, lines));
+    if (['forty', 'keeper', 'chuckle', 'chuckleEnd'].includes(name)) headRoom.read(headDrawn(scholar.head, scholar.worn), time / 1000);
     if (name === 'chuckle' || name === 'take' || name === 'give') {
       if (eyes.length !== 2) throw new Error('missing eyes');
       for (const eye of eyes) {
@@ -292,24 +315,6 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
         if (Math.abs(pos.x) > 0.85 || Math.abs(pos.y) > 0.85) problems.push(`${name}: eyes out of shot`);
         if (name !== 'chuckle' && !(angle < 0.05)) problems.push(`${name}: missed lens by ${angle.toFixed(3)} rad`);
       }
-    }
-    // The camera sees his face at the opening, the handoff and the last word. Read the
-    // actual gap between his two lip edges, including the pauses after winters and light.
-    if (['forty', 'keeper', 'chuckle', 'chuckleEnd', 'medallion', 'light', 'quiet'].includes(name)) {
-      const mouth = actor.getObjectByName('scholar medallion mouth') as Mesh;
-      if (!mouth || face.geometry === original) throw new Error('no speaking face');
-      const p = face.geometry.attributes.position;
-      let gap = 0;
-      // Each split edge adds a pair of lip vertices to the original face.
-      for (let i = original.attributes.position.count; i < p.count; i += 2)
-        gap = Math.max(gap, 1000 * (p.getY(i) - p.getY(i + 1)));
-      const moved = beard.array.some((v, i) => Math.abs(v - rest[i]) > 0.001);
-      lines.push(`${name} lip gap: ${gap.toFixed(1)} mm`);
-      if (name.startsWith('chuckle')) {
-        if (gap > 0.1 || mouth.visible) problems.push(`${name}: lips parted on the chuckle`);
-      } else if (name === 'keeper' || name === 'quiet') {
-        if (gap > 0.1 || mouth.visible || moved) problems.push(`${name}: moving during a pause`);
-      } else if (gap < 6 || gap > 16 || !mouth.visible || !moved) problems.push(`${name}: missing vowel or jaw motion`);
     }
     if (name === 'twist') {
       wheel.updateWorldMatrix(true, false);
@@ -333,25 +338,21 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
     if (name === 'close' && Math.hypot(at.x, at.y) > 0.26) problems.push('close: medallion off centre');
     if (lit !== (time < 14650 ? 0 : name === 'spark' ? 1 : count)) problems.push(`${name}: wrong lights`);
     if (!film) await snap(name);
-    // Keep the same pose and lighting while separating the sculpt, surface maps
-    // and accessories in the opening close-up. A new frame could move the jaw.
+    // Keep the same pose and lighting while separating the sculpt and the surface maps in the opening close-up. A new
+    // frame could move the jaw.
     if (canary && !film && name === 'forty') {
       const { debug, lampShadows, points } = TUNE;
-      const parts = face.parent!.children.filter(part => part !== face && part.visible);
       try {
         TUNE.debug = 2;
         await snap('normals');
         TUNE.debug = 4;
         await snap('plain');
         TUNE.debug = debug;
-        for (const part of parts) part.visible = false;
-        await snap('skin');
         TUNE.lampShadows = 0;
         await snap('unshadowed');
         TUNE.points = 0;
         await snap('ambient');
       } finally {
-        for (const part of parts) part.visible = true;
         Object.assign(TUNE, { debug, lampShadows, points });
       }
     }
@@ -369,13 +370,14 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
       break;
     }
   }
+  lab.drawing = drawing;
+  headRoom.tell('the medallion', lines, problems);
+  if (!film && !skip) lids.tell('the medallion', lines, problems);
   if (film && !skip) await advance(FILM_SECONDS * 1000);
   if (preview) await lab.until(() => !handOverOn(), skip ? 12 : 240, 'replay did not finish');
   else await lab.until(artifactOpen, skip ? 12 : 240, 'no medallion card');
   await lab.step(35);
-  if (face.geometry !== original || actor.getObjectByName('scholar medallion mouth') ||
-      beard.array.some((v, i) => v !== rest[i]) || brows.array.some((v, i) => v !== hair[i]))
-    problems.push('Hollis kept his speaking pose after the film');
+  if (scholar.worn.face.open > FACE.shut) problems.push('Hollis kept his mouth open after the film');
   if (preview) {
     if (artifactOpen() || challengeEnergyBonus() || G.profile.questChallenges?.done ||
         Object.keys(G.profile.records.trials ?? {}).length) problems.push('replay gave a reward or wrote a clear');
@@ -386,7 +388,8 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
   }
   await lab.step(4);
   if (vault.visible || gift.visible || !overlay.classList.contains('hidden')) problems.push('scene left behind');
-  if (handOverOn() || G.player.obj.visible !== wasShown || G.player.idle !== wasIdle) problems.push('hero not restored');
+  // (the talk it was asked for in hid him: it's over by the scene's end, so he's back and free to walk)
+  if (handOverOn() || !G.player.obj.visible || G.player.idle) problems.push('hero not restored');
   await lab.reduceMotion(reduced);
   const score = film && !skip ? await soundtrack(count) : undefined;
   const vaultFx = score ? await vaultTrack() : undefined;

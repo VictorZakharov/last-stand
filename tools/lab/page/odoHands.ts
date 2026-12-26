@@ -3,6 +3,7 @@
 // The hands are skinned by dual quaternions (models/dualQuaternion.ts, the engine's too), so their points are blended
 // so here. The scholar's read of his book (`bookHold.ts`) reads knuckles and tips as rounds as thick as each finger: a
 // round's foot stands past a bent tip's pad by up to 9 mm, and read so a hand lying on the pages read as into them.
+// In the body grown for him (entities/models/person/dressed.ts), its own hands are read, not the hidden ones they follow.
 import { Mat4, Node, Quat, SkinnedMesh, Vec3, Vec4 } from './sceneApi.ts';
 import type { Odo } from '../../../src/entities/models/merchant';
 import type { Hand } from '../../../src/entities/models/hands';
@@ -91,6 +92,49 @@ function dualSkinned(mesh: SkinnedMesh, duals: Dual[], i: number): Vec3 {
 /** how far from its hand's joint a point of its skin may be (m): past it, the skin wasn't placed as it's drawn */
 const SKIN_REACH = 0.25;
 
+/** One of his body's bones that is of a hand: which hand's, and which digit's segment (the first is his thumb). */
+const OF_A_HAND = /(?:^|\s)(?:hand|finger(\d)-(\d))\.([LR])$/;
+
+/** The points of a mesh of his body that are of his hand on `side`: each its number and the bone that moves it most. */
+interface OwnPoints { mesh: SkinnedMesh; points: { at: number; what: string }[] }
+const ownPoints = new WeakMap<SkinnedMesh, Record<'L' | 'R', OwnPoints>>();
+
+/** Which of `mesh`'s points are of either hand, found once: its body has some 60,000. */
+function pointsOfHands(mesh: SkinnedMesh): Record<'L' | 'R', OwnPoints> {
+  const known = ownPoints.get(mesh);
+  if (known) return known;
+  const found = { L: { mesh, points: [] }, R: { mesh, points: [] } } as Record<'L' | 'R', OwnPoints>;
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  for (let at = 0; at < position.count; at++) {
+    let most = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(at, k) > skinWeight.getComponent(at, most)) most = k;
+    const named = OF_A_HAND.exec(mesh.skeleton.bones[skinIndex.getComponent(at, most)].name);
+    if (!named) continue;
+    const [, digit, segment, side] = named;
+    const part = !digit ? 'palm' : `${digit === '1' ? 'thumb' : `finger ${Number(digit) - 1}`}'s segment ${segment}`;
+    const what = `his ${side === 'L' ? 'left' : 'right'} hand's skin by ${part}`;
+    found[side as 'L' | 'R'].points.push({ at, what });
+  }
+  ownPoints.set(mesh, found);
+  return found;
+}
+
+/** Every point of his own body's hand on `side` as it's drawn (world); none while he wears no body. */
+function bodysHand(odo: Odo, side: 'L' | 'R'): HandPoint[] {
+  const points: HandPoint[] = [], body = odo.worn.real?.body;
+  if (!body) return points;
+  // (as his bones stand now: a frame followed undrawn left them where the last one drawn had them)
+  body.skeleton.update();
+  odo.root.traverse((node) => {
+    const mesh = node as SkinnedMesh;
+    if (mesh.skeleton !== body.skeleton || !shown(mesh)) return;
+    for (const { at, what } of pointsOfHands(mesh)[side].points) {
+      points.push({ at: mesh.getVertexPosition(at, new Vec3()).applyMatrix4(mesh.matrixWorld), what });
+    }
+  });
+  return points;
+}
+
 /** Every point of `hand`'s skin and nails as drawn (world), named by the hand and the bone that moves it most, each
  *  checked to be on the hand (within `SKIN_REACH` of its joint): a read can't pass by points it put elsewhere. */
 function skinPoints(hand: Hand, side: string): HandPoint[] {
@@ -125,10 +169,11 @@ export function handSkin(odo: Odo, hands: 'L' | 'R' | 'both' = 'both'): HandPoin
   const shop = odo.root.parent!;
   shop.updateMatrixWorld(true);
   const toShop = shop.matrixWorld.clone().invert();
-  const read: [Hand, string][] = [];
-  if (hands !== 'R') read.push([odo.hands.L, 'left']);
-  if (hands !== 'L') read.push([odo.hands.R, 'right']);
-  const points = read.flatMap(([hand, side]) => skinPoints(hand, side));
+  const sides = (['L', 'R'] as const).filter((side) => hands === 'both' || hands === side);
+  const points = sides.flatMap((side) => {
+    const own = bodysHand(odo, side);
+    return own.length ? own : skinPoints(odo.hands[side], side === 'L' ? 'left' : 'right');
+  });
   for (const point of points) point.at.applyMatrix4(toShop);
   return points;
 }

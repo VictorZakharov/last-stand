@@ -11,12 +11,14 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `facelab/` | A hero's face against a reference picture (`npm run facelab`) |
 | `foes/` | A foe's sculpt pictured in seconds beside main's and a reference, and a PR's table of them (`npm run foes`) |
 | `icons/` | The skill icons: side by side, their fit in the round buttons, an original made into one (`npm run icons`) |
+| `lips/` | When each sound of the villagers' recordings is said, for their mouths (`npm run lips`) |
 | `music/` | The music's tracks cut from their pieces, their seams checked (`npm run music`) |
 | `new/` | A new foe, boss, house, place, screen or lab command started as a copy of a sibling's files (`npm run new`) |
+| `people/` | A person taken from the owner's sdf-harness into the game, file by file (`npm run people`) |
 | `photos/` | The photos the maps take: a Poly Haven ground made into a recipe's two, their edges checked (`npm run photos`) |
 | `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page, the tavern's keeper at a task and the library's scholar at a round, each in his room (`npm run pose`) |
 | `stalls/` | The browser's own stalls, in the installed Chrome (`npm run stalls`) |
-| `talk/` | A villager's talk pictured or filmed in his room at every screen, no game booted (`npm run talk`) |
+| `talk/` | A villager's talk pictured or filmed in his room at every screen, or a recording said with its voice, no game booted (`npm run talk`) |
 | `voicebox/` | Audition Bertram, Hollis and Odo locally with Chatterbox English (see `voicebox/README.md`) |
 
 - **Every harness is permanent** (the root's Commands): a measure is part of a tool from its first use, never a script in `.tmp`.
@@ -40,7 +42,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
   - `tools/foes/out/`: the foes' pictures and its server's cache, some 20 MB;
   - `tools/pose/out/`: strips, films and its server's cache, some 20 MB;
   - `tools/talk/out/`: the talks' pictures, films and its server's cache, some 20 MB;
-  - `tools/music/out/`, `tools/icons/out/`: a few MB;
+  - `tools/lips/out/`, `tools/music/out/`, `tools/icons/out/`: a few MB;
   - `tools/photos/out/`: the Poly Haven textures it fetched, fetched again by the next `ground` (a few MB each).
 - A profile a browser still holds can't be deleted until that browser is closed: Chrome left running by a run that was killed holds its files for days.
 - **Keep:** `tools/facelab/models/` (downloaded by `npm run facelab -- --setup`; a `tools/facelab/.venv/` left from
@@ -48,4 +50,8 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 
 ## Gotchas
 
+- **A tool's Vite server watches nothing** (`watchingNothing`, `lab/node/watchingNothing.mjs`, a plugin): `watch: null` in
+  a tool's own config is dropped as Vite merges it with `vite.config.ts`'s, and the whole tree was watched, 41 of the 55 s
+  the talk's page took to open. A page that needs few packages names itself in `optimizeDeps.entries`, or every HTML
+  page of the tree is read for them.
 - **Tools (`tools/`) are written to be read**, as code we'd show anyone: one statement per line, lines under 120 characters, named functions and types instead of long inline chains, small modules with one job each, and a doc comment on everything exported. No chains of statements joined by semicolons on one line, no one-letter names beyond loop indices and coordinates. A harness is how the game's quality is judged, so it is held to a higher bar than a quick script.

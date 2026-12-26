@@ -1,5 +1,5 @@
-// Hollis's ink-blue wool. The sleeve turnbacks and the foot of the coat
-// have a woven band of blind arches, like the tops of the library windows.
+// Hollis's navy wool. His collar, his cuffs and the foot of his coat have a dark woven band of gold lozenges between two
+// gold braids.
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry } from '../../util';
 
@@ -53,6 +53,33 @@ function illuminate(c: CanvasRenderingContext2D) {
   c.fillStyle = shadow; c.fillRect(162, 0, 60, 256);
 }
 
+const BAND = '#14121f', GOLD = '#b98d4c', THREAD = '#dcae62';
+
+/** A gold braid across the cloth from `y`, `tall` px, its plait's light and dark. */
+function braid(c: CanvasRenderingContext2D, wide: number, y: number, tall: number) {
+  c.fillStyle = GOLD; c.fillRect(0, y, wide, tall);
+  c.lineWidth = 1.5;
+  for (let x = -tall; x < wide + tall; x += 4) {
+    c.strokeStyle = x % 8 ? 'rgba(74,48,18,0.55)' : 'rgba(255,226,160,0.5)';
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + tall / 2, y + tall / 2); c.lineTo(x, y + tall); c.stroke();
+  }
+}
+
+/** The woven band between two braids, from `from` to `to` (px): gold lozenges, one inside another, four across. */
+function woven(c: CanvasRenderingContext2D, wide: number, from: number, to: number) {
+  const tall = to - from, edge = Math.round(tall * 0.17), middle = (from + to) / 2, half = tall / 2 - edge - 3;
+  c.fillStyle = BAND; c.fillRect(0, from, wide, tall);
+  braid(c, wide, from, edge);
+  braid(c, wide, to - edge, edge);
+  for (let x = 16; x < wide; x += 32) for (const share of [1, 0.42]) {
+    c.strokeStyle = THREAD; c.lineWidth = share === 1 ? 2.4 : 2;
+    c.beginPath();
+    c.moveTo(x - 13 * share, middle); c.lineTo(x, middle - half * share);
+    c.lineTo(x + 13 * share, middle); c.lineTo(x, middle + half * share);
+    c.closePath(); c.stroke();
+  }
+}
+
 export function vestment(piece: Cloth): CanvasTexture {
   const prior = cache.get(piece);
   if (prior) return prior;
@@ -63,42 +90,21 @@ export function vestment(piece: Cloth): CanvasTexture {
   const rect = (x: number, y: number, a: number, b: number, colour: string) => {
     c.fillStyle = colour; c.fillRect(x, y, a, b);
   };
-  rect(0, 0, w, h, piece === 'collar' ? '#263048' : '#394c70');
+  rect(0, 0, w, h, piece === 'collar' ? '#161a28' : '#222a40');
   // Fine herringbone, with differently coloured thread across the warp.
   for (let y = -12; y < h; y += 6) {
     c.beginPath();
     for (let x = 0; x <= w; x += 8) c.lineTo(x, y + (x % 16 ? 6 : 0));
-    c.strokeStyle = 'rgba(167,186,220,0.072)'; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = 'rgba(167,186,220,0.05)'; c.lineWidth = 2; c.stroke();
   }
   if (piece === 'cuff' || piece === 'coat') {
-    const edge = h - (piece === 'cuff' ? 73 : 48);
-    rect(0, edge, w, h - edge, '#192338');
-    for (const y of [edge, h - 8]) {
-      rect(0, y, w, 3, '#9d947c');
-      for (let x = 0; x < w; x += 7) rect(x, y + 4, 4, 1, '#d6c5a2');
-    }
-    for (let x = 0; x < w; x += 32) {
-      c.beginPath(); c.moveTo(x, h - 10);
-      c.bezierCurveTo(x, edge + 21, x + 4, edge + 23, x + 16, edge + 10);
-      c.bezierCurveTo(x + 28, edge + 23, x + 32, edge + 21, x + 32, h - 10);
-      c.strokeStyle = '#65758a'; c.stroke();
-      rect(x + 15, edge + 20, 2, 7, '#bcb196');
-    }
+    if (piece === 'cuff') woven(c, w, h - 66, h - 8);
+    else woven(c, w, h - 42, h - 4);
+    rect(0, h - (piece === 'cuff' ? 8 : 4), w, 8, BAND);
   }
   if (piece === 'collar') {
-    // Small sprays of laurel between two lines of running stitch.
-    rect(0, 22, w, 58, '#182133');
-    for (const y of [22, 76, 292]) {
-      rect(0, y, w, 3, '#9b835e');
-      for (let x = 0; x < w; x += 8) rect(x, y + 4, 5, 2, '#d3b882');
-    }
-    for (let x = 0; x < w; x += 64) {
-      c.fillStyle = '#b09566'; c.beginPath(); c.arc(x, 52, 4, 0, 2 * Math.PI); c.fill();
-      for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
-        c.fillStyle = i === 2 ? '#b6a47f' : '#798ba2';
-        c.beginPath(); c.ellipse(x + 32 + side * (6 + 7 * i), 42 + i * 8, 8, 4, side * 0.86, 0, 2 * Math.PI); c.fill();
-      }
-    }
+    woven(c, w, 6, 78);
+    braid(c, w, 292, 8);
   } else if (piece === 'pages') {
     illuminate(c);
   } else if (piece === 'lapel') {

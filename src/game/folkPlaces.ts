@@ -12,6 +12,13 @@ export function walkerOf(him: VillageObject): Node | undefined {
   return him.id === 'shopCounter' ? room?.odo?.()?.root : him.id === 'keeper' ? room?.keeper?.()?.root : undefined;
 }
 
+/** The joint his head turns on, or none while he isn't in his room. */
+export function headOf(him: VillageObject): Node | null | undefined {
+  const room = him.room ? G.arena.rooms?.[him.room] : undefined;
+  return him.id === 'scholar' ? room?.folk?.()?.head
+    : (him.id === 'shopCounter' ? room?.odo?.() : him.id === 'keeper' ? room?.keeper?.() : undefined)?.joints.head;
+}
+
 /** the place each is met at while he isn't there to follow (at a game of chess, whose board has E there) */
 const usual = new Map<string, readonly [number, number]>();
 

@@ -6,7 +6,9 @@ import { join } from 'node:path';
 /** the pictures of each sheet, ours and then the reference's, and how high its pictures stand (px) */
 const SHEETS = {
   body: { high: 900, ours: ['front', 'quarter', 'side', 'back', 'above'], references: ['quarter', 'sheet'] },
-  head: { high: 860, ours: ['head', 'headside', 'hand'], references: ['head', 'headside'] },
+  head: { high: 860, ours: ['face', 'head', 'headside', 'hand'], references: ['face', 'head', 'headside'] },
+  // (a villager's alone: from the waist up, and his talk's portrait)
+  chest: { high: 860, ours: ['chest', 'portrait'], references: ['chest'] },
 };
 const GAP = 6;
 const LABEL = 30;
@@ -38,7 +40,8 @@ async function row(pictures, high, out) {
  * @returns {Promise<string[]>} the files
  */
 export async function writeSheets(foe, pictures, references, out) {
-  return Promise.all(Object.entries(SHEETS).map(async ([sheet, { high, ours, references: named }]) => {
+  const shown = Object.entries(SHEETS).filter(([, { ours }]) => ours.some((view) => pictures[view]));
+  return Promise.all(shown.map(async ([sheet, { high, ours, references: named }]) => {
     const file = join(out, `${foe}-${sheet}.png`);
     const theirs = named.map((view) => ({ name: `reference: ${view}`, from: join(references, foe, `${view}.png`) }));
     const own = ours.filter((view) => pictures[view]).map((view) => ({ name: view, from: pictures[view] }));

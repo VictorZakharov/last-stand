@@ -40,6 +40,8 @@ export interface UiOptions {
   canary?: boolean;
   /** the bug report states' reports service, the lab's own (node/tracesService.mjs): Send sends there alone */
   reports?: string;
+  /** the houses `roomsHeld` walks into (`--houses`), every one where none is named */
+  houses?: string[];
 }
 
 /** Every state's module, loaded as it runs: one importing game code an A/B's older commit hasn't got stops no other. */
@@ -214,6 +216,7 @@ async function playState(lab: Lab, options: UiOptions): Promise<Report> {
   asked.canary = canary;
   asked.cost = options.cost;
   asked.reports = options.reports;
+  asked.houses = options.houses;
   // (a state's own screen, or the first one again after the last state's)
   await windowStands(lab);
   stepSaid(state, 'opening');

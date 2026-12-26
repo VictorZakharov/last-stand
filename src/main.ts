@@ -107,6 +107,7 @@ import { initTraining, completeStep, restartTraining } from './game/training';
 import { chooseWarTable, choosingChallenge } from './game/warTable';
 import { revealingBattle, stepTableTransition, tableTransition } from './ui/warTableTransition';
 import { talkCamera } from './game/talkCam';
+import { talkDrawnSharp } from './game/talkShare';
 import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { updateTrial } from './game/trialFight';
 import { keyScenePlaying, poseKeyReach } from './game/keyScene';
@@ -2045,7 +2046,8 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
     compiledBefore = compiled;
     // (each of Auto's steps marked in the performance trace: a slow start is Auto walking down from High; a step a
     // fight held comes at its end, under a loading screen too)
-    const stepped = loading ? holdQuality()
+    // (a talk's frames, drawn at more pixels than the level's, say nothing of the level)
+    const stepped = talkDrawnSharp(rawDt, !chessOpen()) || loading ? holdQuality()
       : hallOpen() ? sampleHallQuality(rawDt, warming)
       : sampleQuality(rawDt, warming);
     if (stepped) recorder.mark(`quality auto: ${stepped}`);

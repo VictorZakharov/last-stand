@@ -9,6 +9,7 @@ import { Mat4, Vec3, type Attribute, type Mesh, type Node } from '../../engine/a
 import { tunable } from '../../core/tuning';
 import { clamp, lerp, smooth } from '../../util';
 import { Cords, Drawn, seamLit, type CoatShape, type TrimLies } from './coatDrawn';
+import type { SatOn } from './person/worn';
 import type { Joints } from './rig';
 
 /** How the cloth moves. Lengths in m, times in s.
@@ -27,9 +28,11 @@ const CLOTH = tunable('coatCloth', {
   fastest: 2.4,
 });
 /** What it's kept outside of: each part's half thickness with a finger's room (his boot's turned top is 8 cm round its
- *  bone; his seat as he stands, `hips` as he sits on it). */
+ *  bone; his seat and the top of his thigh as he stands, `hips` and `thigh` as he sits on them). Standing, his hips'
+ *  joints are 11 cm aside and his coat, cut from measurements, is 15 cm wide there: a seat 12.5 cm round them held the
+ *  cloth out to 23, and it stood round his hips as a balloon under a narrow jacket. */
 const BODY = tunable('coatClothBody', {
-  hips: 0.1, seat: 0.125, thigh: 0.088, knee: 0.08, shin: 0.092, ankle: 0.07, toe: 0.05,
+  hips: 0.1, seat: 0.04, thigh: 0.088, thighUp: 0.045, full: 0.3, knee: 0.08, shin: 0.092, ankle: 0.07, toe: 0.05,
 });
 /** His chair's seat, a box in the chair's frame: its middle's `z`, half its width and depth, its top and the foot of
  *  its apron (solid to the floor, it held his coat ahead of his calves as they went in under it). It puts the cloth out
@@ -248,6 +251,14 @@ export function coatCloth(j: Joints, skirt: Mesh, hem: Mesh, lies: TrimLies, sat
   };
 }
 
+/** The seat of `chair` where it is now, or none where it's no stride from `at`: what a coat of his own body lies on. */
+export function seatOf(chair: Node | null, at: Vec3): SatOn | null {
+  if (!chair || !nearBy(chair, at)) return null;
+  const middle = new Vec3(0, SEAT.top, SEAT.z).applyMatrix4(chair.matrixWorld);
+  const ahead = new Vec3(0, 0, 1).transformDirection(chair.matrixWorld);
+  return [middle.x, middle.y, middle.z, Math.atan2(ahead.x, ahead.z), SEAT.wide, SEAT.deep];
+}
+
 /** Whether `chair` stands within a stride of `at`. */
 function nearBy(chair: Node, at: Vec3): boolean {
   chair.updateWorldMatrix(true, false);
@@ -383,9 +394,11 @@ class Limb {
 /** His hips, and each leg's thigh, shin and shoe. `sit`: how far down he is. */
 function limbsOf(j: Joints, sit: () => number): Limb[] {
   const hips = (): number => lerp(BODY.seat, BODY.hips, sit());
+  // (full till his hands have let go of his thighs: they lie on this cloth, and it sank from under them as he rose)
+  const thighTop = (): number => lerp(BODY.thighUp, BODY.thigh, Math.min(1, sit() / BODY.full));
   const toe = new Vec3(0, -0.05, 0.13);
   const leg = (thigh: Node, knee: Node, ankle: Node): Limb[] => [
-    new Limb([thigh, knee], null, () => [BODY.thigh, BODY.knee], null),
+    new Limb([thigh, knee], null, () => [thighTop(), BODY.knee], null),
     new Limb([knee, ankle], null, () => [BODY.knee, BODY.shin], () => [DRAWN.boot, DRAWN.boot]),
     new Limb([ankle, ankle], toe, () => [BODY.ankle, BODY.toe], null),
   ];

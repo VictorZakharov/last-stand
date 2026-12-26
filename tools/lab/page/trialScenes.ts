@@ -8,6 +8,7 @@
 // The victory scene: the trial begun and won; the scene follows the win, its captions (the skill's own line among them),
 // the camera smooth, the Deep's way out reading Ascend, the way back after it; skipped by E held it ends and the way
 // back begins. Each is pictured at its shots. `--canary` leaves the cuts unmarked: both must be caught.
+import { HeadRoom } from './headRoom';
 import type { Lab, Pictured, Report } from './lab';
 import { intoChamber } from './intoChamber';
 import { cameraCanary, cameraFrames, cameraMotion, cameraSaid, cameraWrong, type CameraMotion } from './cutsceneCamera';
@@ -25,7 +26,9 @@ import { villageObject } from '../../../src/game/village';
 import { intoRoomNow, leaveRoom } from '../../../src/game/rooms';
 import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
 import { discovered, forgetDiscovered } from '../../../src/game/discovered';
-import { KEY_SCENE, holdKeyScene, keyScenePlaying, keyShown, CAPTIONS as KEY_CAPTIONS } from '../../../src/game/keyScene';
+import {
+  KEY_SCENE, holdKeyScene, keySceneAt, keyScenePlaying, keySceneShot, keyShown, CAPTIONS as KEY_CAPTIONS,
+} from '../../../src/game/keyScene';
 import { VICTORY, holdVictory, victoryCaptions, victoryPlaying } from '../../../src/game/victoryScene';
 import { SCALING } from '../../../src/data/enemies';
 import { makeItem } from '../../../src/loot/items';
@@ -60,7 +63,7 @@ const realNow = (): number => window.__labClock.realNow();
 
 const MOST = 1700, SETTLE = 30;
 /** the key scene's shots pictured (s) and the victory's */
-const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.2, 4.4, 6.3, 7.4, 8.0, 8.7, 11.4, 13.2, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
+const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.4, 5, 6.3, 7.4, 8.0, 8.7, 11.4, 13.2, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
 
 /** Measure the nearest metal along the fingers from the wrist. Include the
  * compass points beyond the rim, but skip the glow's billboard. */
@@ -151,6 +154,17 @@ function frameLine(name: string, play: Played, problems: string[]): string {
 /** The key scene's captions all seen, in a list of what was said. */
 const unseen = (said: Set<string>, lines: readonly { text: string }[]): string[] => lines.map((l) => l.text).filter((t) => !said.has(t));
 
+/** how the key scene's lens widens on a narrow screen, where the commit has it */
+const KEY_WIDE = Object.values(
+  import.meta.glob<{ KEY_WIDE?: { least: number } }>('../../../src/game/keyScene.ts', { eager: true }),
+)[0]?.KEY_WIDE;
+/** the key scene's shots framed on Hollis's face: drawing the key, catching the hero's look, and the two of them */
+const FACE_SHOTS = [0, 1, 7];
+
+/** his mouth (`Expression` in entities/models/person/worn.ts): which of his face's moves rounds it, how far open it is
+ *  in a vowel and in a laugh at least and in a silence at most, and how round for a "you" */
+const MOUTH = { rounds: 8, open: 0.3, laughs: 0.05, shut: 0.05, round: 0.2 };
+
 async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): Promise<void> {
   const { lines, problems } = seen;
   await inLibrary(lab);
@@ -158,7 +172,7 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   const scholar = G.arena.rooms.library?.folk?.();
   const head = scholar?.head;
   const cache = libraryHearths.get(builtRoom('library').group);
-  const resting = head?.face.geometry;
+  const said = scholar?.worn.face;
   const lateBefore = PIPELINES.late;
   takeTheKey();
   // Sample the live cut, before a held picture could hide a blend from his desk.
@@ -167,11 +181,15 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   const ready = () => cache?.plain.visible && cache.plain.scale.x === 1 && scholarTalk.atFire;
   const drift = hands.map(() => 0);
   let keyReady = !!ready(), frames = 0;
+  const headRoom = new HeadRoom((shape) => Math.max(1, (KEY_WIDE?.least ?? 0) / shape));
   await lab.step(1);
   if (!keyScenePlaying()) { problems.push('key: Hollis\'s reply began no scene'); return; }
   if (talkOpen()) problems.push('key: the card stayed up under the scene');
   stalling = stall;
   const play = await read(lab, keyScenePlaying, () => {
+    // (the shots of his face: in the rest the lens is on the key, the mantel or his hands)
+    const shot = keySceneShot();
+    if (shot !== null && FACE_SHOTS.includes(shot) && frames % 5 === 0) headRoom.read(head!, keySceneAt() ?? 0);
     // His deliberate lift begins at 0.23 s. Both wrists should already be in place.
     if (frames++ < 11) {
       keyReady &&= !!ready();
@@ -180,6 +198,7 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
     return keyShown();
   }, { keys: () => ({ keys: [] }) });
   stalling = false;
+  headRoom.tell('the key scene', lines, problems);
   lines.push(`  opening wrist drift L/R ${drift.map(d => (d * 1000).toFixed(1)).join('/')} mm, iron key ready: ${keyReady}`);
   if (!keyReady || hands.length !== 2 || Math.max(...drift) > 0.02) problems.push('key: Hollis or the iron key settled into place after the cut');
   if (stall) { lines.push(`canary: a ${STALL} ms stall ${play.slowest > FRAME_MOST ? 'seen' : 'missed'} (${play.slowest.toFixed(0)} ms)`); if (play.slowest <= FRAME_MOST) problems.push('canary: the key scene\'s stall went unseen'); await holdToSkip(lab, keyScenePlaying); await lab.step(150); return; }
@@ -200,8 +219,8 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   if (!trialsOf().started || !trialsOf().key) problems.push('key: the quest was not taken up');
   if (!discovered('key')) problems.push('key: the scene was not marked seen');
   lines.push(`  captions ${play.said.size}/${KEY_CAPTIONS.length}, key drawn ${play.keyFrames} frames, quest taken: ${trialsOf().started}`);
-  if (!head || !resting || head.face.geometry !== resting) problems.push('key: no scholar or resting face not restored');
-  // Read the actual lip displacement at the first vowel, rounded "you", and the pause.
+  if (!said || said.open > MOUTH.shut) problems.push('key: no scholar, or his mouth left open');
+  // Read his mouth at the first vowel, rounded "you", and the pause.
   // A still face and a mouth left moving in silence must both fail.
   // (pictured at its shots, the clock held)
   if (!cache || cache.plain.visible || scholarTalk.atFire) problems.push('key: hearth not reset after handoff');
@@ -246,18 +265,14 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
       if (t === 11.4 && (!keyShown() || cache.slab.position.x - shut.x < 0.46)) problems.push('key: hidden compartment stayed shut');
       if (t > 14.3 && (cache.plain.visible || scholarTalk.atFire || !cache.slab.position.equals(shut))) problems.push('key: hearth left open');
     }
-    if (head && resting && (t === 1.9 || t === 2.4 || t === 4.2 || t === 4.4)) {
-      const live = head.face.geometry.attributes.position, rest = resting.attributes.position;
-      let drop = 0, purse = 0;
-      for (let i = 0; i < rest.count; i++) {
-        drop = Math.max(drop, rest.getY(i) - live.getY(i));
-        purse = Math.max(purse, live.getZ(i) - rest.getZ(i));
-      }
-      lines.push(`  Hollis at ${t}s: drop ${(drop * 1000).toFixed(1)} mm, rounding ${(purse * 1000).toFixed(1)} mm`);
-      if (t === 1.9 && drop < 0.005) problems.push('key: mouth never opened for Oh');
-      if (t === 2.4 && purse < 0.001) problems.push('key: no rounding for you');
-      if (t === 4.2 && (drop || purse)) problems.push('key: lips still moving during pause');
-      if (t === 4.4 && drop < 0.002) problems.push('key: no mouth movement during the chuckle');
+    if (said && (t === 1.9 || t === 2.4 || t === 4.4 || t === 5)) {
+      const { open, moves } = said, round = moves[MOUTH.rounds];
+      lines.push(`  Hollis at ${t}s: mouth ${open.toFixed(2)} open, ${round.toFixed(2)} round`);
+      if (t === 1.9 && open < MOUTH.open) problems.push('key: mouth never opened for Oh');
+      if (t === 2.4 && round < MOUTH.round) problems.push('key: no rounding for you');
+      // (half a second said nothing: before the chuckle it's a quarter, and his mouth is on its way to it)
+      if (t === 5 && open > MOUTH.shut) problems.push('key: lips still moving during pause');
+      if (t === 4.4 && open < MOUTH.laughs) problems.push('key: no mouth movement during the chuckle');
     }
     seen.moments.push(await lab.screen(`key-scene-${t.toFixed(1)}`, [`the key scene at ${t.toFixed(1)} s`]));
     if (t !== 11.4 && t !== KEY_PICTURES.at(-1)) continue;
@@ -265,8 +280,8 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
     const skip = await holdToSkip(lab, keyScenePlaying);
     if (cache && shut && (cache.plain.visible || !cache.slab.position.equals(shut) || scholarTalk.atFire)) problems.push('key: skip left the cache open');
     if (!skip.ended) problems.push('key: E held did not end it');
-    if (head?.face.geometry !== resting) problems.push('key: face not restored on skip');
     await lab.step(120);
+    if (said && said.open > MOUTH.shut) problems.push('key: his mouth left open on skip');
     if (t === 11.4) { await inLibrary(lab); takeTheKey(); await lab.step(2); }
   }
   // (skipped by E held)

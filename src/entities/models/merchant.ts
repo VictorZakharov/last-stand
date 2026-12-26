@@ -3,7 +3,8 @@
 // librarian?": both had a grey beard, spectacles, a felt cap and an oxblood front over brown): a saffron shirt with its
 // sleeves rolled to the elbow over bare forearms, a teal waistcoat with brass buttons, a wide belt hung with pouches, a
 // coin purse and a ring of keys, a short tan apron, a broad teal hat with two plumes, and a curled moustache.
-// His fuller face is shaped over the ranger's sculpt. His rig and hands are the heroes' own.
+// His head is grown for him off the page (person/), and he isn't shown till he has it. His rig and hands are the heroes'
+// own.
 // What he does is his day (`odoLife.ts`: his tasks round the shop behind his counter, his glances, serving whoever
 // comes in, where he goes and stands); here he's posed from it each frame: walked on the heroes' gait as every folk
 // figure is (folkGait.ts: the walk cycle swings his body and the leg IK plants his feet), his trunk bent and turned,
@@ -11,7 +12,7 @@
 // are wanted, and the things he handles moved into and out of his hands.
 // A trade made earns a nod (`odoNods`).
 import {
-  CatmullRom3, Color, DoubleSide, Ellipse, floats, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Outline, Quat,
+  CatmullRom3, DoubleSide, Ellipse, floats, Geometry, Mat4, Material, Mesh, Node, Outline, Quat,
   Vec2, Vec3, mergeGeometries,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -19,13 +20,17 @@ import { createKit } from '../../core/materials';
 import { cloth as clothMaps, felt as feltMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, updateJoints, type Joints } from './rig';
 import { FolkGait } from './folkGait';
-import { groomOdo } from './odoFace';
 import { odoBrocade } from './odoBrocade';
+import { hatHolds, hatOn } from './odoHat';
 import type { LegIK } from './ik';
 import { stripRig } from './shapes';
-import { buildNeck, handSkin, headSteps, toGroup, HERO_HEADS, type Head } from './head';
-import { speakingMouth } from './speakingMouth';
+import { handSkin } from './head';
 import type { SpeechPose } from '../../audio/hollis/poses';
+import type { GrownHead } from './person/growing';
+import { collarOf } from './person/collar';
+import { headSpot } from './person/headSpot';
+import { digitsOnRound } from './person/roundHand';
+import { Worn } from './person/worn';
 import { built } from './steps';
 import { buildHand, bare, loosen, poseHand, roundSeat, wrapRound, type Digit, type Hand, type Round } from './hands';
 import { clamp, damp, lerp, mulberry, smooth } from '../../util';
@@ -33,10 +38,11 @@ import { OdoLife, handTurn, ledgerFloor, ledgerHighest, type OdoScene, type OdoS
 
 /** how high his hips ride over the rig's (m: his legs nearly straight over feet on the floor) */
 const BODY_Y = 0.03;
+/** how much larger his head and hat are than they're made, as Bertram's is (keeper.ts), over fuller sleeves */
+const HEAD_SIZE = 1.25;
+
 /** how quickly his hands, his trunk and his gaze follow what his day asks of them (per s) */
 const FOLLOW = { hands: 16, trunk: 8, gaze: 6, things: 12 };
-/** how far apart the points of a hand's skin read against his ledger are kept, on each bone (m: `ledgerPoints`) */
-const SKIN_SPACING = 0.004;
 /** Room for the cuffs and forearms beside his waistcoat as he turns to the stock crate (m). */
 const HANG_OUT = 0.3;
 /** Lowered (`Doing.crouch`), how far forward his hips tip and back they sit over his heels (rad and m a metre lowered):
@@ -48,17 +54,23 @@ const CROUCH = { hinge: 0.8, back: 0.8 };
  *  eyes' (from play, his chin was on his chest over the crate, his neck folded) */
 const NECK_MOST = { down: 0.36, up: 0.3 };
 /** the most he looks down (rad off level: at 0.9 the jars on the crate below him were 20 degrees under his look), and
- *  the most his eyes turn down in their sockets */
-const LOOK_DOWN_MOST = 1.35, EYES_DOWN_MOST = 0.4;
+ *  the most his eyes turn down in their sockets (0.4 with his head as it was made: larger, his eyes further before
+ *  him, the jars were 16 degrees under his look) */
+const LOOK_DOWN_MOST = 1.35, EYES_DOWN_MOST = 0.46;
 /** how near his arm's full length its reach eases short (`reachArm`'s `soft`, a share of the arm) */
 const ARM_SOFT = 0.08;
-/** how many times a hand over his ledger is solved again to lie on it, and how near it's clear (m) */
-const LIFT_PASSES = 4, LIFT_CLEAR = 0.0005;
+/** how many times a hand over his ledger or by a jar is solved again to lie clear of it, and how near it is clear (m): four
+ *  passes left the heel of his own palm 15 mm in a jar on the crate as his arm came down beside it */
+const LIFT_PASSES = 8, LIFT_CLEAR = 0.0005;
 /** past this far from the camera he's posed every other frame (m) */
 export const ODO_FAR = 7;
 
 export interface Odo {
   say(pose: SpeechPose): void;
+  /** the head grown for him put on once it's compiled (person/worn.ts); `closeUp`: he's pictured */
+  wear(grown: GrownHead, closeUp?: boolean): Promise<void>;
+  /** his head once it has come, and his face now */
+  readonly worn: Worn;
   /** his root: the shop's group is its parent, his place and facing his day's */
   root: Node;
   /** Place him at work before the first frame inside, including on a quick re-entry. */
@@ -84,8 +96,9 @@ export interface Odo {
 const UP_Y = new Vec3(0, 1, 0), FACE_Z = new Vec3(0, 0, 1);
 
 /** how near a jar on the crate or the shelf his wrist must be for his hand to be kept out of it, and how far off its
- *  glass it's kept (m: its skin is read at points 4 mm apart, and between them it came 2.2 mm into a jar's neck) */
-const JAR_NEAR = 0.3, JAR_MARGIN = 0.005;
+ *  glass it's kept (m: its skin is read at points 4 mm apart, and between them it came 2.2 mm into a jar's neck); and
+ *  what no jar is as wide as */
+const JAR_NEAR = 0.3, JAR_MARGIN = 0.005, JAR_WIDEST = 0.15;
 /** how near a jar his hand's grip place must be to it for his hand to be let be on it (m) */
 const ON_GRIP = 0.02;
 
@@ -100,37 +113,6 @@ function latheRadius(jar: { obj: Node }, y: number): number {
     r = Math.max(r, b.y === a.y ? Math.max(a.x, b.x) : a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y));
   }
   return y > points[points.length - 1].y && y <= 0.21 ? Math.max(r, 0.03) : r;
-}
-
-/** The points of a hand's skin a bone moves most, in its frame. */
-interface LedgerPoint { bone: Node; at: Vec3[] }
-
-/** `hand`'s drawn skin as points on its bones, no two on a bone nearer than `SKIN_SPACING`: placed by their bones
- *  alone each frame, they're the skin as drawn where one bone moves it (the pads, the palm), to a millimetre where two
- *  share it at a knuckle. */
-function ledgerPoints(hand: Hand): LedgerPoint[] {
-  const points: LedgerPoint[] = [];
-  for (const mesh of [hand.skin, hand.bareSkin, hand.glove]) {
-    if (!mesh?.visible) continue;
-    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
-    const kept = new Map<number, Vec3[]>();
-    const at = new Vec3(), toBone = new Mat4();
-    for (let i = 0; i < position.count; i++) {
-      let best = 0;
-      for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
-      const b = skinIndex.getComponent(i, best);
-      toBone.multiplyMatrices(mesh.skeleton.boneInverses[b], mesh.bindMatrix);
-      at.fromBufferAttribute(position, i).applyMatrix4(toBone);
-      let near = kept.get(b);
-      if (!near) {
-        kept.set(b, near = []);
-        points.push({ bone: mesh.skeleton.bones[b], at: near });
-      }
-      if (near.some((p) => p.distanceTo(at) < SKIN_SPACING)) continue;
-      near.push(at.clone());
-    }
-  }
-  return points;
 }
 
 /** His hand pinching a coin: the thumb's pad against the index and middle fingers' pads, the fingers bent at their
@@ -235,16 +217,6 @@ export function sleeve(profile: [number, number][], folds: number, seed: number)
   return g;
 }
 
-/** A geometry made in the face's frame (mm) moved into the head group's (m). */
-export function inHead(g: Geometry): Geometry {
-  const p = g.attributes.position, v = new Vec3();
-  for (let i = 0; i < p.count; i++) {
-    toGroup(p.getX(i), p.getY(i), p.getZ(i), v);
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
 
 interface Mats {
   shirt: Material; waistcoat: Material; apron: Material; belt: Material; pouch: Material;
@@ -254,8 +226,8 @@ interface Mats {
 type Add = (g: Geometry, m: Material, on: Node, name: string, cast?: boolean) => Mesh;
 
 /**
- * Odo, at work in `shop`. His head and hands are the heroes': build him once their workers have made them
- * (`preloadHeads`, `preloadHands`), or they're sculpted here on the page.
+ * Odo, at work in `shop`. His hands are the heroes': build him once their worker has made them (`preloadHands`), or
+ * they're sculpted here on the page.
  */
 export function buildOdo(shop: OdoShop): Odo {
   return built(odoSteps(shop));
@@ -306,41 +278,10 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   for (const [name, o] of Object.entries(j)) if (o instanceof Node && !o.name) o.name = `odo ${name}`;
   const P = j.P;
 
-  // --- the head: the ranger's bearded face, his hair and beard darkened, his hair under his hat ---
+  // --- his hat, shaped round where his head goes ---
   yield;
-  const head: Head = yield* headSteps(j.head, kit, HERO_HEADS.ranger.who, HERO_HEADS.ranger);
-  yield;
-  buildNeck(j.neck, kit, 'ranger', P.neckL, j.head);
-  const darken = (m: Material | Material[] | undefined, k: number) => {
-    const s = (Array.isArray(m) ? m[0] : m) as LitMaterial | undefined;
-    s?.color.multiplyScalar(k);
-  };
-  // (the locks over the crown under his hat; what shows below its band a dark brown, as his beard's tufts)
-  if (head.hair[1]) head.hair[1].visible = false;
-  darken(head.crop?.material, 0.7);
-  for (const b of head.beards.slice(1)) darken(b.material, 0.7);
-  // (a ruddy, weathered face: a man on the roads)
-  (head.face.material as LitMaterial).color.multiply(new Color(1.04, 0.94, 0.86));
-  yield* groomOdo(head);
-  yield* dressHead(head, hatFelt, silk, feather, gold, stone, thread);
-  yield;
-  seatEars(head);
-  yield;
-  const lips = speakingMouth(head, 'odo', rowsSurface);
-  const jaw = new Node();
-  jaw.name = 'odo jaw';
-  head.group.add(jaw);
-  for (const part of head.beards) jaw.add(part);
-  const whiskers = head.group.getObjectByName('odo whiskers');
-  const say = (pose: SpeechPose) => {
-    lips(pose);
-    jaw.position.y = -0.0038 * pose.open;
-    jaw.rotation.x = 0.019 * pose.open;
-    if (whiskers) {
-      whiskers.position.y = 0.0016 * pose.brow + 0.0007 * pose.smile;
-      whiskers.position.z = 0.001 * pose.round;
-    }
-  };
+  const spot = headSpot(j.head, { size: HEAD_SIZE });
+  const hat = new Set<Node>(yield* hatOn(spot.place, hatFelt, silk, feather, gold, stone, thread));
   yield;
 
   // --- the hands: the heroes' own, bare ---
@@ -361,6 +302,11 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   };
   yield* dressBody(j, add, { shirt, waistcoat, apron, belt, pouch, arm, brass, iron, trousers, boot, bootCuff, sole, thread,
     gold, stone, silk, trim });
+  const worn = new Worn({
+    who: 'odo', root: j.root, chest: j.chest, neck: j.neck, head: j.head, spot,
+    collar: collarOf(parts.filter(({ name }) => name === 'odo neckcloth')), hat: { pieces: hat, holds: hatHolds(spot.place) },
+    body: { joints: j, hands: [handL, handR], parts, keeps: /coin|gem|quill/ },
+  });
 
   yield;
   // --- what he holds of his own: a coin from his scale, a quill as he writes (at no size while not held: a hidden mesh
@@ -461,10 +407,10 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   // crate, from play)
   j.neck.rotation.order = 'YXZ';
   j.head.rotation.order = 'YXZ';
-  const eyes = head.eyes;
+  const { eyes } = spot;
   const sides = [
-    { s: 1, goal: life.doing.L, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, fingers: handL, at: new Vec3(), turn: new Quat(), w: 0, counter: 0, curl: 0.15 },
-    { s: -1, goal: life.doing.R, shoulder: j.shoulderR, elbow: j.elbowR, hand: j.handR, fingers: handR, at: new Vec3(), turn: new Quat(), w: 0, counter: 0, curl: 0.15 },
+    { s: 1, goal: life.doing.L, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, fingers: handL, at: new Vec3(), turn: new Quat(), w: 0, counter: 0, curl: 0.15, onJar: null as number[] | null },
+    { s: -1, goal: life.doing.R, shoulder: j.shoulderR, elbow: j.elbowR, hand: j.handR, fingers: handR, at: new Vec3(), turn: new Quat(), w: 0, counter: 0, curl: 0.15, onJar: null as number[] | null },
   ];
   /** his legs: the heroes' walk, as every folk figure's (folkGait.ts). On a heel-to-toe walker of his own (odoLife.ts's
    *  `Walker`'s feet, his ankles reached to them), from play: "Use the Same Walking Animations as Player Characters for
@@ -499,7 +445,6 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   // cleared the pages and the drawn skin, its pads and the heel of the palm, still went 5 to 9 mm into them)
   const toShop = new Mat4(), onBone = new Mat4(), point = new Vec3(), wristAt = new Vec3();
   const moved = new Vec3(), away = new Vec3();
-  const skinOf = new Map<Hand, LedgerPoint[]>();
   /** How far and which way (`out`, the shop's frame) `hand` (its joint `joint`) must move to lie on his ledger and on
    *  the jars on the crate and the shelf, not in them (m; 0 where it's clear): up off the ledger, out from a jar's axis.
    *  A hand laid on the counter where the ledger lies, or moved from one way of resting to another across it, went in
@@ -521,12 +466,19 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     const jars = shop.stock.jars.filter((jar) => !inHand(jar) && !gripped(jar)
       && Math.hypot(wristAt.x - jar.at.pos.x, wristAt.z - jar.at.pos.z) < JAR_NEAR);
     if (!nearBook && !jars.length) return 0;
-    let points = skinOf.get(hand);
-    if (!points) skinOf.set(hand, points = ledgerPoints(hand));
+    // (his own body's hands: read by the ones he was built with, hidden once he wears it, nothing kept his palm out of
+    // the ledger's pages and his hand went through a jar on the crate)
+    const own = worn.real?.body;
+    if (!own) return 0;
     let most = 0;
     const highest = ledgerHighest(book);
-    for (const { bone, at } of points) {
+    for (const { bone, at, middle, reach } of own.skinOfHand(hand === handL ? 0 : 1)) {
       onBone.multiplyMatrices(toShop, bone.matrixWorld);
+      // (a finger nowhere near either is let by whole)
+      point.copy(middle).applyMatrix4(onBone);
+      const round = reach * own.size, nearJar = (jar: Thing) =>
+        Math.hypot(point.x - jar.at.pos.x, point.z - jar.at.pos.z) < JAR_WIDEST + round;
+      if (!(nearBook && point.y - round < highest) && !jars.some(nearJar)) continue;
       for (const p of at) {
         point.copy(p).applyMatrix4(onBone);
         if (nearBook && point.y < highest) {
@@ -661,6 +613,12 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
       } else if (goal.round > 0 || holdsJar(s)) {
         // (round a jar's belly, as it closes on one, holds one or lets one go)
         wrapRound(side.fingers, jarRound);
+        // (his own hand's digits on it: as they're found once, his own bones standing in his hand's place)
+        const own = worn.real?.body;
+        if (own) {
+          side.onJar ??= digitsOnRound(own, s > 0 ? 0 : 1, side.fingers, side.hand, jarRound);
+          for (const [n, { j: [root] }] of [side.fingers.thumb, ...side.fingers.f].entries()) root.rotation.x += side.onJar[n];
+        }
         if (!holdsJar(s)) loosen(side.fingers, 1 - goal.round);
       } else {
         side.curl = follow(side.curl, lerp(0.18, goal.curl, Math.max(wt, counter)), 24);
@@ -713,6 +671,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     posed = !far || frame % 2 === 0;
     if (!posed) return;
     pose(owed);
+    worn.frame(owed);
     owed = 0;
   }
 
@@ -721,12 +680,14 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     for (const jar of shop.stock.jars) jar.grip.pos.copy(jarGrip);
     life.arrive(lived);
     pose(0);
+    // (his own body stood with him: left as it was, its hands were in the jars at his shelf for a frame)
+    worn.frame(0);
     posed = true;
   }
 
   // An unattached model (including a guide portrait) has no business moving the shop's props.
   pose(0);
-  return { root: j.root, say, openShop, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, gait, get posed() { return posed; } };
+  return { root: j.root, say: (pose) => worn.say(pose), wear: (grown, closeUp) => worn.wear(grown, closeUp), worn, openShop, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, gait, get posed() { return posed; } };
 }
 /** His clothes on the rig: a teal waistcoat over a stocky chest and belly, buttoned in brass, his saffron shirt's
  *  collar bound with a silk cravat; a wide belt with a brass buckle, two pouches, a coin purse and a ring of keys; a short tan
@@ -1105,140 +1066,4 @@ function* dressBody(j: Joints, add: Add, M: Mats): Generator<void, void, undefin
       add(mergeGeometries(studs), M.gold, elbow, 'wrist studs', false);
     }
   }
-}
-
-/** his ear's thickness through it, and how far back its top leans (m, rad) */
-const EAR = { thick: 0.011, tilt: 0.22 };
-
-/**
- * His ears made his own, solid, where the heroes' stand (the heroes' are thin cards flared off the skull, their edges
- * and their join hidden by hair: with Odo's hair under his hat they showed as paper leaves standing off his head, from
- * the front and from behind, from play). Each is a rounded body the size of the hero's ear, `EAR.thick` through, its
- * inner side sunk into the skull so no edge shows from any side: its outline narrowing to a lobe at the bottom, a
- * rolled rim round the top and back, a bowl hollowed in its face, its top leaning back and its back edge standing out
- * a little from the head.
- */
-function seatEars(head: Head): void {
-  const ears: Mesh[] = [];
-  (head.group.parent ?? head.group).traverse((o) => { if ((o as Mesh).isMesh && o.name === 'ear') ears.push(o as Mesh); });
-  for (const ear of ears) {
-    ear.geometry.computeBoundingBox();
-    const box = ear.geometry.boundingBox!;
-    const s = Math.sign(box.min.x + box.max.x);
-    const root = Math.min(Math.abs(box.min.x), Math.abs(box.max.x));
-    const cy = (box.min.y + box.max.y) / 2, cz = (box.min.z + box.max.z) / 2;
-    const hy = (box.max.y - box.min.y) / 2, hz = (box.max.z - box.min.z) / 2;
-    const geo = shapes.sphere(1, 28, 18);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      let x = p.getX(i);
-      const y = p.getY(i), z = p.getZ(i);
-      // (the bowl hollowed in its face, above the middle and toward the front; the rim round it left standing)
-      const bowl = Math.exp(-(((y + 0.05) / 0.48) ** 2) - (((z + 0.1) / 0.42) ** 2));
-      if (x > 0) x = Math.max(-0.25, x * (1 - 1.55 * bowl));
-      // (narrower at the bottom, to a lobe)
-      const across = 0.6 + 0.4 * smooth(clamp((y + 1) / 1.4, 0, 1));
-      const dy = y * hy, dz = z * hz * across;
-      const ty = dy * Math.cos(EAR.tilt) + dz * Math.sin(EAR.tilt), tz = dz * Math.cos(EAR.tilt) - dy * Math.sin(EAR.tilt);
-      // (its inner side sunk in the skull, its back edge standing out from the head)
-      const out = root + EAR.thick * (0.3 + 0.5 * x) + Math.max(0, -tz) * 0.22;
-      p.setXYZ(i, s * out, cy + ty, cz + tz);
-    }
-    geo.computeVertexNormals();
-    // (the skin's colours, as the head's ear has them: its material reads them)
-    geo.setAttribute('color', floats(new Array(p.count * 3).fill(1), 3));
-    // (a mirrored winding on the right: x flipped by the sign keeps the sphere's faces outward on the left only)
-    if (s < 0) {
-      const index = geo.index!;
-      for (let i = 0; i < index.count; i += 3) {
-        const a = index.getX(i + 1);
-        index.setX(i + 1, index.getX(i + 2));
-        index.setX(i + 2, a);
-      }
-      geo.computeVertexNormals();
-    }
-    ear.geometry = geo;
-  }
-}
-
-/** His hat in the face's frame (mm). */
-function* dressHead(head: Head, hatFelt: Material, band: Material, feather: Material,
-  gold: Material, stone: Material, thread: Material): Generator<void> {
-  const G = head.group;
-  const put = (geo: Geometry, mat: Material, name: string, cast = true) => {
-    const m = new Mesh(inHead(geo), mat);
-    m.name = `odo ${name}`;
-    m.castShadow = cast;
-    G.add(m);
-    return m;
-  };
-  // --- the hat: its crown over the head from the band at the brow, its brim turned up a little at the edge ---
-  const CZ = -14, BASE = 186;
-  const crown = shapes.lathe([[92, BASE], [96, BASE + 20], [94, BASE + 50], [86, BASE + 72], [60, BASE + 84], [0, BASE + 86]]
-    .map(([r, y]) => new Vec2(r, y)), 32);
-  crown.scale(1, 1, 1.18).translate(0, 0, CZ);
-  // (a dent down the middle of its top, and pinched in at either side of the front, as a felt hat is shaped by the
-  // hand that puts it on)
-  {
-    const p = crown.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i), x = p.getX(i), z = p.getZ(i) - CZ;
-      if (y > BASE + 60) p.setY(i, y - 10 * Math.exp(-((x / 28) ** 2)) * smooth(clamp((y - BASE - 60) / 26, 0, 1)));
-      const pinch = 0.11 * Math.exp(-(((z - 62) / 42) ** 2)) * smooth(clamp((y - BASE - 32) / 36, 0, 1));
-      p.setX(i, x * (1 - pinch));
-    }
-  }
-  put(crown, hatFelt, 'hat crown');
-  // The front lifts clear of his eyes and the left edge curls up to frame the stone. The braid follows the
-  // very same curve as the brim, even on the underside where his customers see it.
-  const brimAt = (a: number, r: number) => {
-    const t = clamp((r - 89) / 101, 0, 1), side = Math.sin(a), front = Math.cos(a);
-    const curl = (4 + 64 * Math.max(0, side) ** 3 - 8 * front) * t ** 3;
-    return V(r * side, BASE - 2 - 10 * Math.sin(t * Math.PI) + curl, CZ + 1.08 * r * front);
-  };
-  const circle = (r: number) => Array.from({ length: 57 }, (_, i) => brimAt(i * Math.PI / 28, r));
-  put(rowsSurface([89, 110, 135, 150, 165, 174, 182, 187, 190].map(circle), 0.0015), hatFelt, 'hat brim');
-  put(cord(circle(190).slice(0, -1), 3.6, true, 72), band, 'brim welt', false);
-  const trim = [cord(circle(187).slice(0, -1), 1.65, true, 72)];
-  const sash = (r: number, y: number) => Array.from({ length: 49 }, (_, i) => {
-    const a = i * Math.PI / 24;
-    return V(r * Math.sin(a), BASE + y + 3 * Math.sin(a + y * 0.12), CZ + 1.18 * r * Math.cos(a));
-  });
-  put(rowsSurface([[95, 0], [100, 5], [99, 12], [102, 17], [99, 22], [100, 31], [95, 33]]
-    .map(([r, y]) => sash(r, y)), 0.002), band, 'pleated hat silk');
-  for (const y of [5, 30]) trim.push(cord(sash(101, y).slice(0, -1), 1.7, true, 48));
-  const pin = V(70, BASE + 18, 73);
-  const atPin = (g: Geometry) => g.rotateY(0.73).translate(pin.x, pin.y, pin.z);
-  trim.push(atPin(shapes.torus(16, 3, 5, 12)));
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4;
-    trim.push(atPin(shapes.sphere(3.6, 6, 4).translate(19 * Math.sin(a), 19 * Math.cos(a), 1)));
-  }
-  put(atPin(shapes.sphere(13, 8, 5).scale(1, 1, 0.58).translate(0, 0, 3)), stone, 'turquoise hat pin');
-  put(mergeGeometries(trim), gold, 'hat braid and setting', false);
-  yield;
-  // Two swept plumes pinned together. Each vane tapers independently and breaks at a few barbs.
-  const shafts: Geometry[] = [];
-  for (const [i, material] of [feather, thread].entries()) {
-    const spine = new CatmullRom3([pin, V(108, 265, 42), V(150, 322 - i * 29, -5),
-      V(182 + i * 23, 352 - i * 42, -88), V(211 + i * 32, 329 - i * 57, -185 + i * 49)]);
-    const vanes: Geometry[] = [];
-    for (const side of [-1, 1]) {
-      const rows: Vec3[][] = [];
-      for (let k = 0; k <= 44; k++) {
-        const t = k / 44, centre = spine.getPointAt(t);
-        const across = new Vec3().crossVectors(spine.getTangentAt(t), V(0.3, 0.35, 1)).normalize();
-        const notch = (k + side * 2 + i) % 9 === 0 ? 0.48 : 1;
-        const w = side * (22 - 6 * i) * Math.sin(Math.PI * t) ** 0.67;
-        const edge = centre.clone().addScaledVector(across, w * notch).addScaledVector(spine.getTangentAt(t), Math.abs(w) * 0.75);
-        const ridge = centre.clone().lerp(edge, 0.56);
-        ridge.z += 3 * Math.sin(t * Math.PI);
-        rows.push(side === 1 ? [centre, ridge, edge] : [edge, ridge, centre]);
-      }
-      vanes.push(rowsSurface(rows));
-    }
-    put(mergeGeometries(vanes), material, 'plume');
-    shafts.push(shapes.tube(spine, 24, 1.45, 5));
-  }
-  put(mergeGeometries(shafts), gold, 'plume shafts', false);
 }

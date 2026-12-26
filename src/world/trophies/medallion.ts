@@ -208,8 +208,8 @@ const stone = (colour: number, glow: number): LitMaterial => new LitMaterial({
   color: colour, roughness: 0.12, metalness: 0.25, flatShading: true,
   emissive: new Color(colour).multiplyScalar(glow), envMapIntensity: 2.4,
 });
-/** the glowing stones' materials' names, found again on a medallion built in a worker (`adoptMedallion`) */
-const STONE_NAMES = { ruby: 'medallion ruby', sapphire: 'medallion sapphire' };
+/** the glowing stones' materials' names, found again on a medallion built in a worker (`stonesOf`) */
+const STONE_NAMES = { ruby: 'medallion ruby', sapphire: 'medallion sapphire', rim: 'medallion rim' };
 /** `material` named `name` */
 const named = <M extends Material>(material: M, name: string): M => Object.assign(material, { name });
 /** the stones' own glow at rest */
@@ -357,7 +357,7 @@ function medallionParts(): { mat: Material; geo: Geometry }[] {
   merged = [...P.by].map(([mat, geos]) => ({ mat, geo: joined(geos) }));
   // (and the engraved field, its picture's own uvs kept: alone)
   merged.push({ mat: k.engraved, geo: k.field });
-  merged.push({ mat: stone(0x49e8ff, 3.2), geo: stones });
+  merged.push({ mat: named(stone(0x49e8ff, 3.2), STONE_NAMES.rim), geo: stones });
   // The curio preview can close while Hollis and the cabinet still use these meshes.
   for (const { geo } of merged) geo.userData.shared = true;
   return merged;
@@ -497,6 +497,16 @@ export function buildHeldMedallion(): Node {
   return root;
 }
 
+/** The medallion for Hollis's hand as `buildHeldMedallion` built it in a worker, taken up as the page's: the disc his
+ *  hand-over's camera follows and its stones, which the scene lights (world/roomLives/library.ts). Built in the worker
+ *  alone, the page had none: the camera stopped over his hands and no stone lit. */
+export function adoptHeldMedallion(root: Node): void {
+  held = root.getObjectByName('medallion') ?? null;
+  if (!held) throw new Error('no medallion on its salver');
+  adopted.set('hand', stonesOf(held));
+  lightRims();
+}
+
 /** Track the disc itself as the camera comes over Hollis's hands. */
 export function heldMedallionAt(out: Vec3): Vec3 | null {
   if (!held) return null;
@@ -507,11 +517,46 @@ export function heldMedallionAt(out: Vec3): Vec3 | null {
 /** Only the gift is visible when the rim lights. */
 export function glowMedallion(k: number): void {
   lifting = k;
-  const m = made;
-  if (!m) return;
   const power = charge / CHALLENGE_IDS.length;
-  m.rubyMat.emissiveIntensity = 0.3 + power * power * 14 + k * 2.2;
-  m.sapphireMat.emissiveIntensity = 0.5 + power * 6 + k * 1.6;
+  const ruby = 0.3 + power * power * 14 + k * 2.2, sapphire = 0.5 + power * 6 + k * 1.6;
+  if (made) {
+    made.rubyMat.emissiveIntensity = ruby;
+    made.sapphireMat.emissiveIntensity = sapphire;
+  }
+  for (const taken of adopted.values()) {
+    for (const stone of taken.ruby) (stone.material as LitMaterial).emissiveIntensity = ruby;
+    for (const stone of taken.sapphire) (stone.material as LitMaterial).emissiveIntensity = sapphire;
+  }
+}
+
+/** The stones of a medallion built in a worker: those that glow, and the rim's, lit one by one. Kept as meshes, never
+ *  as their materials: a finished room draws its pieces in copies of theirs (world/roomGhosts.ts), made after these are
+ *  taken up, and a glow set on the first ones never showed on the easel. */
+interface Stones { ruby: Mesh[]; sapphire: Mesh[]; rim: Mesh[] }
+/** those of the medallions the page has taken up: the one in Hollis's hand and the one on its easel */
+const adopted = new Map<'hand' | 'easel', Stones>();
+
+/** `medallion`'s stones, found by their materials' names (merged, its parts keep no names of their own). */
+function stonesOf(medallion: Node): Stones {
+  const found: Stones = { ruby: [], sapphire: [], rim: [] };
+  medallion.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    const { name } = part.material as LitMaterial;
+    if (name === STONE_NAMES.ruby) found.ruby.push(part);
+    else if (name === STONE_NAMES.sapphire) found.sapphire.push(part);
+    else if (name === STONE_NAMES.rim) found.rim.push(part);
+  });
+  return found;
+}
+
+/** Every medallion's rim lit as far as it's charged. */
+function lightRims(): void {
+  const rims = [...adopted.values()].flatMap(({ rim }) => rim.map((stone) => stone.geometry));
+  if (stones) rims.push(stones);
+  for (const rim of rims) {
+    rim.setDrawRange(0, ((rim.index ?? rim.attributes.position).count / CHALLENGE_IDS.length) * charge);
+  }
+  glowMedallion(lifting);
 }
 
 // --- on its easel in the Hall of Records ---
@@ -537,18 +582,12 @@ export function placeMedallion(frame: Node, x: number, y: number, z: number, sca
 }
 
 /** The medallion on its easel as `placeMedallion` placed it, taken up as the game's to refresh (the room built in a
- *  worker, its life on the page: world/roomLives/records.ts): its glowing stones' materials made the page's own, which
- *  its glow is set on (`glowMedallion`). Merged within itself, as on main, its parts are its easel's meshes now. */
+ *  worker, its life on the page: world/roomLives/records.ts), its stones with it, which its glow is set on
+ *  (`glowMedallion`). Merged within itself, its parts are its easel's meshes now. */
 export function adoptMedallion(display: Node): void {
   placed = display;
-  const { rubyMat, sapphireMat } = kit();
-  display.traverse((part) => {
-    const mesh = part as Mesh;
-    if (!mesh.isMesh) return;
-    const name = (mesh.material as Material).name;
-    if (name === STONE_NAMES.ruby) mesh.material = rubyMat;
-    else if (name === STONE_NAMES.sapphire) mesh.material = sapphireMat;
-  });
+  adopted.set('easel', stonesOf(display));
+  lightRims();
 }
 
 /** The medallion as the slot's arrangement has it: out on a display spot or not (world/homeDecor.ts, game/rooms.ts). */
@@ -564,11 +603,9 @@ export function medallionPlaced(): Node | null {
 /** show it only while `shows` (the reward taken: the game passes its own) and it isn't out on a display spot */
 export function refreshMedallion(shows: boolean, count: number): void {
   if (placed) placed.visible = shows && !onShow;
-  if (stones && charge !== count) {
-    charge = count;
-    stones.setDrawRange(0, stones.attributes.position.count / CHALLENGE_IDS.length * count);
-    glowMedallion(lifting);
-  }
+  if (charge === count) return;
+  charge = count;
+  lightRims();
 }
 
 /** shown for the room's warm-up's draw, so its pipelines are made with the room's (the next refresh hides it again) */

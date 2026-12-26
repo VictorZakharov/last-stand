@@ -1,11 +1,11 @@
-import { rest, timedPose, type SpeechPose } from '../../audio/hollis/poses';
-import { articulate } from '../../audio/speech';
+import { articulate, timedPose } from '../../audio/heroMouth';
+import { rest, type SpeechPose } from '../../audio/hollis/poses';
 import type { Model } from '../../types';
 import { speakingHeroes } from '../heroEmote';
 import { wholeGeometryOf } from './wholeGeometry';
 import { FACES, faceY, mouthY } from './face';
 import { heroFace } from './head';
-import { beginFaceSpeech } from './keeperSpeech';
+import { beginFaceSpeech } from './faceSpeech';
 
 // Hundredths of a second on the trimmed clips, in GREETINGS and CHEERS order.
 const vowels = {

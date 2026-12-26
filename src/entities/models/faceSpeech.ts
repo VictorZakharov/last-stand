@@ -1,16 +1,17 @@
-// Open the painted crease of Hollis's own face for the duration of a line. The mage and the
-// other scholars all share the original, including its positions, normals and texture coordinates.
+// A hero's mouth as he says an emote (emoteSpeech.ts): his own painted face parted along its lips, his jaw, his beard and
+// his lids moved with it. His head's geometry is shared by every head like it, so only private copies move, and the
+// originals are put back as he's done.
 import { DoubleSide, DynamicDrawUsage, floats, Geometry, LitMaterial, Mesh } from '../../engine/api/index.ts';
 import { clamp, lerp, smooth } from '../../util';
-import { EYE, faceY, FACES, mouthY } from './face';
+import { EYE } from './face';
 import { HEAD_MM as mm, type Head } from './head';
 
 const ramp = (v: number) => smooth(clamp(v, 0, 1));
-const height = (x: number, y: number, z: number) => faceY(y, FACES.mage, x, z) - mouthY(Math.abs(x));
+type Height = (x: number, y: number, z: number) => number;
 
 /** Split only triangles crossing the lips, interpolating the paint to the edge on both sides.
  * Each cut edge contributes one pair of coincident vertices, upper first. */
-function partLips(source: Geometry) {
+function partLips(source: Geometry, height: Height) {
   const { position: p, normal: n, uv } = source.attributes;
   const positions = Array.from(p.array), normals = Array.from(n.array), uvs = Array.from(uv.array);
   const distance = new Float32Array(p.count);
@@ -49,7 +50,7 @@ function partLips(source: Geometry) {
     indices.push(a, ab + side, ac + side, b, c, ac + 1 - side, b, ac + 1 - side, ab + 1 - side);
   }
   const skin = new Geometry();
-  skin.setAttribute('position', floats(positions, 3));
+  skin.setAttribute('position', floats(positions, 3).setUsage(DynamicDrawUsage));
   skin.setAttribute('normal', floats(normals, 3));
   skin.setAttribute('uv', floats(uvs, 2));
   skin.setIndex(indices);
@@ -59,7 +60,7 @@ function partLips(source: Geometry) {
 
 /** Bake displacements from the rest pose. The jaw carries the beard and the smile
  * lifts the corners of the lips, the moustache and a little of each cheek. */
-function motion(geometry: Geometry, first?: number, undercoat = false) {
+function motion(geometry: Geometry, height: Height, first?: number, undercoat = false) {
   const p = geometry.attributes.position;
   const weights: number[] = [], upper: number[] = [];
   for (let i = 0; i < p.count; i++) {
@@ -82,15 +83,14 @@ function motion(geometry: Geometry, first?: number, undercoat = false) {
       continue;
     }
     const h = height(x, y, z);
-    // The moustache hangs across the crease but grows only from the upper lip. Stretching
-    // those hairs to the lower jaw drew a pale curtain over every open vowel.
-    const lower = first === undefined ? ramp((45 - y) / 9) : i >= first ? (i - first) % 2 : Number(h < 0);
+    // Let the short hairs above the mouth ride with the upper lip.
+    const lower = first === undefined ? ramp((-h + 2) / 9) : i >= first ? (i - first) % 2 : Number(h < 0);
     const chin = ramp((48 - y) / 28) * ramp(z / 80) * ramp((65 - Math.abs(x)) / 32);
     const lips = ramp((24 - Math.abs(x)) / 18) * ramp((22 - Math.abs(h)) / 14) * ramp((z - 66) / 19);
     const jaw = lerp(0.66 * chin, lower, lips);
     // The close beard layer extends under the unbroken skin, only 1.5 mm back. Give
     // the mouth room there, otherwise opening it exposes the layer through the gap.
-    const recess = undercoat ? ramp((38 - Math.abs(x)) / 15) * ramp((y - 27) / 12) * ramp((76 - y) / 14) : 0;
+    const recess = undercoat ? ramp((38 - Math.abs(x)) / 15) * ramp((y - 30) / 12) * ramp((76 - y) / 14) : 0;
     const corner = (0.18 + 0.82 * ramp(ax / 22)) * ramp((46 - ax) / 19)
       * ramp((35 - Math.abs(y - 53)) / 23) * ramp((z - 51) / 27);
     if (!jaw && !lips && !recess && !corner) continue;
@@ -135,7 +135,6 @@ function inside(skin: Geometry, rim: number[]) {
   geo.setAttribute('color', floats(colors, 3));
   geo.setIndex(indices);
   const mesh = new Mesh(geo, new LitMaterial({ vertexColors: true, roughness: 1, side: DoubleSide }));
-  mesh.name = 'scholar medallion mouth';
   mesh.visible = false;
   function fit(open: boolean) {
     mesh.visible = open;
@@ -154,17 +153,20 @@ function inside(skin: Geometry, rim: number[]) {
   return { mesh, fit };
 }
 
-export function beginSpeech(head: Head) {
+/** Split the character's own painted skin at its crease. Only the recessed
+ * mouth interior is new. The face and both beard meshes keep their materials. */
+export function beginFaceSpeech(head: Head, height: Height, source: (mesh: Mesh) => Geometry) {
   const shared = head.face.geometry;
-  const { skin, rim, first } = partLips(shared);
+  const { skin, rim, first } = partLips(source(head.face), height);
   const mouth = inside(skin, rim);
-  const move = [motion(skin, first)];
-  // Dialogue splits the facial hair into movable parts, with the beard under the jaw.
-  head.group.traverse(part => {
-    if (part instanceof Mesh && (part.name.startsWith('scholar beard') ||
-        part.name === 'scholar brows' || part.name === 'scholar moustache')) {
-      move.push(motion(part.geometry, undefined, part.name === 'scholar beard'));
-    }
+  const move = [motion(skin, height, first)];
+  const beards = head.beards.map((part, index) => {
+    const original = part.geometry;
+    const copy = source(part).clone();
+    copy.userData = {};
+    part.geometry = copy;
+    move.push(motion(copy, height, undefined, index === 0));
+    return () => { part.geometry = original; copy.dispose(); };
   });
   head.face.geometry = skin;
   head.group.add(mouth.mesh);
@@ -177,12 +179,12 @@ export function beginSpeech(head: Head) {
     mouth.fit(gap > 0.05);
   }
   function stop() {
-    pose(0, 0, 0, 0, 0);
+    for (const restore of beards) restore();
     head.face.geometry = shared;
     head.group.remove(mouth.mesh);
     mouth.mesh.geometry.dispose();
     mouth.mesh.material.dispose();
     skin.dispose();
   }
-  return { pose, stop };
+  return { pose, stop, interior: mouth.mesh };
 }

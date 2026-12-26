@@ -5,7 +5,7 @@
 import { gameHost } from './host.mjs';
 import { startEngine } from './engine.mjs';
 import { BeatJumps, FeetWatch, LegTrail } from './legTrail.mjs';
-import { FRAME_S, stageRoom } from './stage.mjs';
+import { FRAME_S, seatFolk, stageRoom } from './stage.mjs';
 
 /** where the hero stands, off the door and clear of his ways (room m) */
 const AWAY = [1.6, 2.5];
@@ -16,14 +16,15 @@ const READS = 240;
 /** the most frames a round takes (`--legs`) */
 const ROUND_FRAMES = 6000;
 /** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths. (`grips`, asked
- *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
+ *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep;
+ *  `spots`: a browse from each, his hands and his book against the room's furniture) */
 export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
 /** the canary's faults, planted in turn, each set over the one before it: his feet left to wait till their places are
  *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his coat's lengths gone over once a
  *  step, too seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and
  *  those put back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by
- *  his pose, no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, and
- *  its cord let stand off it */
+ *  his pose, no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, its
+ *  cord let stand off it, and it held out round a seat wider than it's cut */
 const CANARY = [{
   'calmSteps.at': [0.3], 'calmSteps.settles': [0.3], 'calmSteps.time': [0.1],
   'calmSteps.away': [0], 'calmSteps.turns': [0],
@@ -32,10 +33,11 @@ const CANARY = [{
   'calmSteps.away': [0.75], 'calmSteps.turns': [0.25],
   'coatCloth.turns': [1], 'coatCloth.fastest': [100], 'scholarOnThighs.over': [0.12],
 }, {
-  'coatCloth.turns': [8], 'coatCloth.fastest': [2.4], 'scholarOnThighs.over': [0.026],
+  'coatCloth.turns': [8], 'coatCloth.fastest': [2.4], 'scholarOnThighs.over': [0.028],
   'scholarCalm.feet': [1000], 'scholarCalm.body': [1000], 'scholarCalm.soft': [0], 'scholarCalm.shoe': [0],
   'calmSteps.at': [0], 'calmSteps.settles': [0], 'calmSteps.time': [0.001],
   'coatClothBody.knee': [0], 'coatClothBody.shin': [0], 'coatClothDrawn.boot': [0], 'coatClothCord.off': [0.02],
+  'coatClothBody.seat': [0.125],
 }];
 /** what each of them must be found by */
 const FOUND_BY = {
@@ -43,6 +45,7 @@ const FOUND_BY = {
   'a foot dragged': /along the floor/,
   'a sole in the floor': /in the floor/,
   'a boot out of his coat': /out through his coat/,
+  'a coat bulging at his hips': /round his hips/,
   'a cord off his coat': /hem and the cord/,
   'a hand hung in the air': /neither hand/,
   'a hem kicked out': /at its hem/,
@@ -62,7 +65,7 @@ async function hisLibrary(tunes, day) {
   const { room, G, api } = await stageRoom(host.load, 'library');
   const { placeLife } = await host.load('/src/net/placeLife.ts');
   placeLife.enter('library');
-  for (const wait of room.seatFolk()) if (wait) await wait;
+  await seatFolk(room);
   G.player.place(room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
   const step = () => {
     G.time += FRAME_S;
@@ -124,7 +127,9 @@ function missedByCanary(problems, say) {
  *  legs' easing and his steps taken away, which must be caught (the problems are then what it missed). */
 export async function scholarDay(options) {
   const { names = ROUNDS, trail = false, justLegs = false, tunes = {}, canary = false, say = console.log } = options;
-  const { tries = canary ? CANARY : [{}], day = 0 } = options;
+  // (the sweep of his spots plants a stand of its own, and answers for it)
+  const sweepAlone = names.length === 1 && names[0] === 'spots';
+  const { tries = canary && !sweepAlone ? CANARY : [{}], day = 0 } = options;
   const { host, step, scholar, rounds } = await hisLibrary(tunes, day);
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
@@ -159,6 +164,13 @@ export async function scholarDay(options) {
           problems.push(...swept.problems);
           say([...swept.lines, ...(tries.length > 1 ? swept.problems : [])].join('\n'));
           say(`-- grips: ${((performance.now() - began) / 1000).toFixed(0)} s`);
+          continue;
+        }
+        if (name === 'spots') {
+          const { spotsSwept } = await host.load('/tools/lab/page/scholarSpots.ts');
+          const swept = await spotsSwept({ step: async (count) => { for (let i = 0; i < count; i++) step(); } }, scholar, rounds, canary);
+          problems.push(...swept.problems);
+          say(`${swept.lines.join('\n')}\n-- spots: ${((performance.now() - began) / 1000).toFixed(0)} s`);
           continue;
         }
         const cost = jumps ? new FrameCost(scholar, rounds) : null;
@@ -199,6 +211,6 @@ export async function scholarDay(options) {
   } finally {
     await host.close();
   }
-  if (canary) return missedByCanary(problems, say);
+  if (canary && !sweepAlone) return missedByCanary(problems, say);
   return problems;
 }

@@ -165,6 +165,20 @@ export class Materials {
     });
   }
 
+  /** `texture` handed to the engine now, ahead of the material that's drawn with it. */
+  handOver(texture: Texture): void {
+    this.maps.textureId(texture);
+  }
+
+  /** The pictures `material` is drawn with that the engine hasn't yet, for a hand-over that gives each a turn of its own
+   *  (`Ahead.handOver`): not one cut out by an alpha map, which is joined with it as the material is made. */
+  *toHandOver(material: AnyMaterial): Generator<Texture> {
+    const look = lookOf(material) ?? kitLookOf(material);
+    const own = [material.alphaMap ? (material.map ? null : material.alphaMap) : material.map,
+      material.normalMap ?? material.bumpMap, material.roughnessMap ?? material.metalnessMap, material.emissiveMap];
+    for (const map of [...own, ...(look?.maps ?? [])]) if (map && !this.maps.has(map)) yield map;
+  }
+
   /** A material's numbers, maps and key written to the scratch arrays; false for one the engine can't draw. */
   private describe(material: AnyMaterial, look?: RustLook): number {
     // (a shader material is drawn by its look alone: unlit, white under whatever its look writes)

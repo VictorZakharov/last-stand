@@ -5,23 +5,32 @@
 // (first: it and the labels' layer import each other, and only this way round is either made in time)
 import '../../src/ui/overlay/glyphs';
 import { TALK_SHOTS } from '../../src/data/talkShots';
-import { HemisphereLight, Vec3, World, type Node } from '../../src/engine/api/index.ts';
+import { HemisphereLight, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
-import { frameRect, initRenderer, overFrame, updateCamera, viewMode } from '../../src/core/renderer';
+import { useQuality } from '../../src/core/quality';
+import { frameRect, initRenderer, levelGrade, overFrame, sceneSize, setCloseShare, updateCamera, viewMode } from '../../src/core/renderer';
+import type { QualityLevel } from '../../src/data/quality';
+import type { Voice } from '../../src/audio/lips';
+import { rest } from '../../src/audio/hollis/poses';
+import { STAGED } from '../../src/audio/speech';
 import { HOUSE_OBJECTS, type RoomId } from '../../src/data/houses';
+import { feelingsOf, MOODS, wordsOf, type Mood } from '../../src/data/moods';
 import { said, SPEAKERS } from '../../src/data/talk';
 import { drawRust } from '../../src/engine';
-import { PLAIN_GRADE } from '../../src/engine/globals';
 import { leftOut, PIPELINES, releaseHeld } from '../../src/engine/pipelinesAside';
 import { odoTrades } from '../../src/entities/models/merchant';
+import { shadersReady } from '../../src/entities/models/person/realHead';
+import { headOf } from '../../src/game/folkPlaces';
 import { frameTalk, talkCamera } from '../../src/game/talkCam';
+import { placeLife } from '../../src/net/placeLife';
 import { G } from '../../src/state';
 import { sendPainted } from '../../src/ui/overlay/atlas';
 import { showId } from '../../src/ui/domCache';
 import { anySheetDeferred } from '../../src/ui/kit/kitCounts';
 import { drawModal } from '../../src/ui/modalSheet';
 import { stillMaking } from '../../src/ui/kit/drawn';
+import { CLEAR, headOnScreen } from '../lab/page/headRoom';
 import { boxOf } from '../lab/page/lab';
 import { webGpuPixels } from '../lab/page/pixels';
 import { liningLoaded } from '../../src/ui/overlay/paint';
@@ -32,12 +41,17 @@ import { scholarTalk } from '../../src/world/houses/library';
 import { talkMugs, type TalkMugs } from '../../src/world/talkMugs';
 import { keeperTalk } from '../../src/world/tavernKeeper';
 import type { Room } from '../../src/world/rooms';
+import { holding, sayingOf } from './saying';
 import { SCENES, type Scene } from './scenes';
 
 declare global { interface Window { stageClock: { on(ms: number): void } } }
 
 /** what the page is asked for: its `room`, and `held` for the canary's */
 const ASKED = new URLSearchParams(location.search);
+/** the quality level it's pictured at, and the share of the screen's pixels each way a talk is drawn at there
+ *  (`game/talkSharp.ts`: all of them where the device holds its frames; `share=0`: the level's own) */
+const LEVEL = (ASKED.get('level') ?? 'high') as QualityLevel;
+const SHARE = Number(ASKED.get('share') ?? 1);
 /** the canary's page (`talk.mjs`): its pipelines held back, so its pictures lack nearly everything */
 const HELD = ASKED.has('held');
 /** a frame's time (ms) */
@@ -72,6 +86,10 @@ const STAYS_WITHIN = 0.6;
 const FACES_WITHIN = 0.6;
 const FACE_HIGH = 1.6;
 const IN_VIEW = 0.8;
+/** the wheel turned all the way in: its notches, the frames the lens then takes, and how much larger he is by then, or
+ *  what share his head has of the height over the words or of the screen's width (Odo's hat, turned or not, spans an
+ *  upright phone's as it is, and an upright tablet's words leave him half the height) */
+const WHEEL = { notches: 16, settles: 60, larger: 1.25, tall: 0.6, wide: 0.58 };
 const metAt = new Vec3();
 /** how much fuller the room's sky lights it than the staged rig: without the game's bounced light its corners are black */
 const FULLER = 3.5;
@@ -92,7 +110,11 @@ async function boot(): Promise<void> {
   const id = ASKED.get('room') as RoomId;
   const { stageRoom } = await load('/tools/lab/headless/stage.mjs');
   room = (await stageRoom(load, id)).room;
+  // (the staged room is set at High: `stageRoom`)
+  useQuality(LEVEL);
+  setCloseShare(SHARE);
   for (const wait of room.seatFolk?.() ?? []) if (wait) await wait;
+  if (!HELD) await shadersReady();
   const rounds = room.rounds?.();
   if (rounds) rounds.hold = true;
   room.odo?.()?.openShop();
@@ -116,6 +138,13 @@ async function boot(): Promise<void> {
   G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.atan2(him.at[0] - x, him.at[1] - z));
   // (a hero at his counter calls Odo to it before the picture: he walks there from wherever he works)
   for (let k = 0; k < SETTLES; k++) run();
+  // (his head on him: he isn't seen till then)
+  if (!HELD) {
+    for (const until = Date.now() + WHOLE_MOST; !wornBy()?.real && Date.now() < until;) {
+      run();
+      await pause();
+    }
+  }
 }
 
 /** A frame of the room and the camera, not drawn. */
@@ -123,6 +152,9 @@ function run(): void {
   const dt = FRAME / 1000;
   window.stageClock.on(FRAME);
   G.time += dt;
+  // (what lives in his room, stepped by the arena in the game: left out, Odo and Hollis stood as they were seated)
+  placeLife.enter(ASKED.get('room')!);
+  placeLife.step(dt, true);
   room.always?.(dt);
   mugs?.step(dt);
   talkCamera(dt);
@@ -137,10 +169,10 @@ function run(): void {
 /** The moment drawn as it stands: how many of its draws were left out, their pipelines not made. */
 function draw(): number {
   const unready = PIPELINES.unready;
-  const { width, height } = frameRect();
+  const { x: width, y: height } = sceneSize(new Vec2());
   overFrame.panels(true);
   sendPainted();
-  drawRust(G.scene, G.camera, G.time, width, height, G.renderer, PLAIN_GRADE);
+  drawRust(G.scene, G.camera, G.time, width, height, G.renderer, levelGrade());
   return PIPELINES.unready - unready;
 }
 
@@ -182,9 +214,9 @@ async function settled(): Promise<string[]> {
   return missing;
 }
 
-function pictured(type: 'image/png' | 'image/jpeg'): string {
+function pictured(type: 'image/png' | 'image/jpeg', part?: { left: number; top: number; width: number; height: number }): string {
   const { width, height } = frameRect();
-  const image = webGpuPixels({ left: 0, top: 0, width, height });
+  const image = webGpuPixels(part ?? { left: 0, top: 0, width, height });
   for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
@@ -200,7 +232,10 @@ function write({ speaker: id, node, hero, focus = 0 }: Scene): void {
   const lines = n.says.map((line) => said(line, hero));
   if (n.takes) lines.unshift(n.takes[0][1]);
   writeSpeaker(screen, speaker.name, speaker.title, speaker.askLabel);
-  writeLines(screen, lines, n.fact ? said(n.fact, hero) : null, n.tally?.(hero) ?? null);
+  // (his face as his first words have it)
+  const him = wornBy();
+  if (him) him.mood = feelingsOf(lines.join(' '))[0]?.mood ?? 'calm';
+  writeLines(screen, lines.map(wordsOf), n.fact ? said(n.fact, hero) : null, n.tally?.(hero) ?? null);
   const shown = repliesAt(n, hero).map((reply) => ({ reply, heard: !!reply.chat && !!reply.to && hero.heard(reply.to) }));
   writeReplies(screen, shown, hero);
   lightReply(screen, focus);
@@ -222,6 +257,55 @@ const shotNow = () => TALK_SHOTS[HOUSE_OBJECTS.find((o) => o.room === G.arena.ro
 
 /** The one the room is for, his root in it. */
 const bodyOf = (): Node => (room.odo?.()?.root ?? room.keeper?.()?.root ?? room.folk?.()?.root)!;
+
+/** The heads he has, and what the one he wears hangs from. */
+const wornBy = () => (room.odo?.() ?? room.keeper?.() ?? room.folk?.())?.worn;
+const headJoint = (): Node => wornBy()?.real?.root ?? headOf(HOUSE_OBJECTS.find((o) => o.room === G.arena.room && SPEAKERS[o.id])!)!;
+
+/** What's wrong with how his head stands in the picture: cut by the screen's edge, or under the words or the questions. */
+function headFaults(when: string): string[] {
+  const head = headOnScreen(headJoint()), found: string[] = [];
+  if (!wornBy()?.real) found.push('he has no head on');
+  if (head.behind) return [...found, `his head is behind the camera ${when}`];
+  const over = Math.min(head.top, innerHeight - head.bottom) / innerHeight;
+  const beside = Math.min(head.left, innerWidth - head.right) / innerWidth;
+  if (over < CLEAR.over) found.push(`his head is ${(over * 100).toFixed(0)}% from the top or foot ${when}`);
+  if (beside < CLEAR.beside) found.push(`his head is ${(beside * 100).toFixed(0)}% from a side ${when}`);
+  for (const part of document.querySelectorAll('#talk .tk-says p, #talk .tk-reply, #talk .tk-order')) {
+    const box = boxOf(part);
+    const across = Math.min(box.right, head.right) - Math.max(box.left, head.left);
+    const down = Math.min(box.bottom, head.bottom) - Math.max(box.top, head.top);
+    if (box.width && across > 1 && down > 1) found.push(`"${part.textContent!.trim().slice(0, 24)}" lies over his head ${when}`);
+  }
+  return found;
+}
+
+/** The wheel turned `notches` (in: less than 0) over the talk's screen. */
+function turnWheel(notches: number): void {
+  for (let k = 0; k < Math.abs(notches); k++) {
+    const turned = new WheelEvent('wheel', { deltaY: 100 * Math.sign(notches), bubbles: true, cancelable: true });
+    document.getElementById('talk')!.dispatchEvent(turned);
+  }
+}
+
+/** The wheel turned all the way in, wherever the pointer is; what's wrong with how he comes nearer. */
+async function wheelIn(): Promise<string[]> {
+  const size = (): { tall: number; wide: number } => {
+    const { left, right, top, bottom } = headOnScreen(headJoint());
+    const over = boxOf(document.querySelector('#talk .tk-says p')!).top;
+    return { tall: (bottom - top) / over, wide: (right - left) / innerWidth };
+  };
+  const before = size();
+  turnWheel(-WHEEL.notches);
+  for (let k = 0; k < WHEEL.settles; k++) run();
+  const missing = await settled();
+  const after = size(), found = [...missing, ...headFaults('with the wheel in')], nearer = after.tall / before.tall;
+  if (nearer < WHEEL.larger && after.tall < WHEEL.tall && after.wide < WHEEL.wide) {
+    found.push(`the wheel brought him ${nearer.toFixed(2)} times nearer, ${(after.tall * 100).toFixed(0)}% of the height over the words`
+      + ` and ${(after.wide * 100).toFixed(0)}% of the width`);
+  }
+  return found;
+}
 
 /** Where he stands on his room's floor. */
 const placeOf = (): Vec3 => room.group.worldToLocal(bodyOf().getWorldPosition(new Vec3()));
@@ -337,11 +421,17 @@ function faults(touch: boolean): string[] {
   return found;
 }
 
-export interface Shown { picture: string; faults: string[] }
+/** A talk's picture, the one with the wheel turned all the way in, and what's wrong with either. */
+export interface Shown { picture: string; near: string; faults: string[] }
 
 async function show(name: string, touch: boolean): Promise<Shown> {
   await booted;
   document.body.classList.toggle('touch', touch);
+  // (the talk before it ended first: talked to still, he never went off to his work)
+  if (G.talkEye) {
+    talks(null);
+    for (let k = 0; k < COMES_IN; k++) run();
+  }
   if (SCENES[name].away) sendOff();
   else comeBack(SCENES[name].speaker);
   // (his talk opened and then written, in the game's order)
@@ -351,14 +441,17 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   for (let k = 0; k < COMES_IN; k++) run();
   const missing = await settled();
   const picture = pictured('image/png');
-  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : [])];
+  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : []), ...headFaults('at rest')];
   if (!cameBack) found.push('he never came back to his place');
-  return { picture, faults: found };
+  found.push(...await wheelIn(), ...faults(touch).map((fault) => `${fault}, with the wheel in`));
+  const near = pictured('image/png');
+  return { picture, near, faults: found };
 }
 
 export interface Filmed { pictures: string[]; faults: string[] }
 
-/** The talk opened, the choice moved along, answered with the second scene and ended, a picture a frame. */
+/** The talk opened, the wheel turned in and out, the choice moved along, answered with the second scene and ended, a
+ *  picture a frame. */
 async function film(from: string, to: string): Promise<Filmed> {
   await show(to, false);
   await show(from, false);
@@ -381,6 +474,13 @@ async function film(from: string, to: string): Promise<Filmed> {
   talks(SCENES[from].speaker);
   write(SCENES[from]);
   await shoot(110);
+  for (const way of [-1, 1]) {
+    for (let k = 0; k < WHEEL.notches / 2; k++) {
+      turnWheel(way);
+      await shoot(4);
+    }
+    await shoot(50);
+  }
   const screen = document.getElementById('talk')!;
   for (let i = 1; i < Math.min(5, screen.querySelectorAll('.tk-reply').length); i++) {
     lightReply(screen, i);
@@ -393,5 +493,103 @@ async function film(from: string, to: string): Promise<Filmed> {
   return { pictures, faults: missing };
 }
 
+/** the frames a look is given to come over his face, and how much of the picture round his head is kept (of its size) */
+const TAKES_ON = 70;
+const ROUND_HEAD = 0.22;
+
+/** he's waited for this long (frames) to look our way with his eyes open, his head turned from us by no more (its cosine):
+ *  half of Odo's looks were of his hat, as he read his ledger */
+const FACES_US = { most: 900, turned: 0.94, shut: 0.35 };
+
+function facesUs(): boolean {
+  const head = headJoint(), him = wornBy()!;
+  const ahead = new Vec3(0, 0, 1).transformDirection(head.matrixWorld);
+  const toUs = G.camera.position.clone().sub(head.getWorldPosition(new Vec3())).normalize();
+  return ahead.dot(toUs) > FACES_US.turned && him.face.blink < FACES_US.shut;
+}
+
+/** who the game has speaking in a talk with each: told so, he looks at the hero, as he does while he speaks */
+const SPEAKING: Record<string, NonNullable<typeof STAGED.speaker>> = {
+  keeper: 'bertram', scholar: 'scholar', shopCounter: 'odo',
+};
+
+/** One look of his, cut round his head. */
+export interface Face { mood: Mood; picture: string }
+
+/** His face in each of `asked` (none: every mood there is), as near as the talk's wheel brings him, holding `sound`
+ *  (`holding`'s names; none: silent), and what a picture lacks. */
+async function faces(
+  name: string, asked: readonly Mood[], sound: string | null,
+): Promise<{ faces: Face[]; faults: string[] }> {
+  await show(name, false);
+  const found: string[] = [], taken: Face[] = [], him = wornBy()!;
+  const pose = sound ? await holding(sound) : rest;
+  STAGED.speaker = SPEAKING[SCENES[name].speaker];
+  for (const mood of asked.length ? asked : Object.keys(MOODS) as Mood[]) {
+    him.mood = mood;
+    for (let k = 0; k < TAKES_ON || (k < FACES_US.most && !facesUs()); k++) {
+      him.say(pose);
+      run();
+    }
+    found.push(...(await settled()).map((fault) => `${mood}: ${fault}`));
+    taken.push({ mood, picture: roundHead() });
+  }
+  him.say(rest);
+  STAGED.speaker = null;
+  return { faces: taken, faults: found };
+}
+
+/** the frames he says a recording in before it and after it, none of them silent for the film's voice, and how much of the
+ *  picture round his head is kept, for a head that moves as he talks */
+const SAYS = { before: 30, after: 60, round: 0.4 };
+
+/** A recording as he said it: a picture every other frame, how long before its sound begins (s), where that is, the line
+ *  of his talk it was taken for, and what a picture lacks. */
+export interface Spoke { pictures: string[]; before: number; url: string; text: string | null; faults: string[] }
+
+/** `voice`'s recording `line`, whose words are `spoken`, said to the hero of the talk `name`, as near as the wheel
+ *  brings him. */
+async function say(name: string, voice: Voice, line: string, spoken: string): Promise<Spoke> {
+  await show(name, false);
+  const him = wornBy()!, { speaker, hero } = SCENES[name];
+  const saying = await sayingOf(voice, line, spoken, speaker, hero);
+  const { duration } = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await (await fetch(saying.url)).arrayBuffer());
+  const last = SAYS.before + Math.ceil(duration * 60) + SAYS.after;
+  const pictures: string[] = [], faults: string[] = [];
+  him.mood = null;
+  STAGED.speaker = SPEAKING[speaker];
+  const part = squareRound(SAYS.round);
+  for (let k = 0; k < last && !faults.length; k++) {
+    const seconds = (k - SAYS.before) / 60;
+    him.say(saying.pose(seconds));
+    him.mood = seconds > -MOOD_FIRST && seconds < duration + MOOD_KEPT ? saying.mood(seconds) : null;
+    run();
+    if (k % 2) continue;
+    faults.push(...await drawnWhole());
+    pictures.push(pictured('image/jpeg', part));
+    await pause();
+  }
+  him.say(rest);
+  him.mood = null;
+  STAGED.speaker = null;
+  return { pictures, before: SAYS.before / 60, url: saying.url, text: saying.text, faults };
+}
+/** how long before his first word he looks as he'll say it, and after the last one still (s: `KEPT` in audio/speech.ts) */
+const MOOD_FIRST = 0.2;
+const MOOD_KEPT = 1.6;
+
+/** The frame as drawn, cut square round his head. */
+const roundHead = (): string => pictured('image/png', squareRound(ROUND_HEAD));
+
+/** The square round his head, `round` of its size kept on every side. */
+function squareRound(round: number): { left: number; top: number; width: number; height: number } {
+  const head = headOnScreen(headJoint()), across = Math.max(head.right - head.left, head.bottom - head.top);
+  const side = Math.round(Math.min(across * (1 + 2 * round), innerHeight));
+  const middle = { x: (head.left + head.right) / 2, y: (head.top + head.bottom) / 2 };
+  const left = Math.round(Math.min(Math.max(middle.x - side / 2, 0), innerWidth - side));
+  const top = Math.round(Math.min(Math.max(middle.y - side / 2, 0), innerHeight - side));
+  return { left, top, width: side, height: side };
+}
+
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film, release: releaseHeld } });
+Object.assign(window, { talkStage: { booted, show, film, faces, say, release: releaseHeld } });

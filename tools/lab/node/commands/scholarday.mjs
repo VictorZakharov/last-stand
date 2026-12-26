@@ -4,8 +4,8 @@ import { tunesFrom } from '../commandKit.mjs';
 import { SETUP_OPTIONS } from '../optionKit.mjs';
 
 const DEFAULT_ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
-/** `grips` takes minutes, so it's run only when asked for */
-const ROUND_NAMES = [...DEFAULT_ROUNDS, 'grips'];
+/** `grips` and `spots` take minutes, so each is run only when asked for */
+const ROUND_NAMES = [...DEFAULT_ROUNDS, 'grips', 'spots'];
 
 /** `lab scholarday`, run by the command line itself: his rounds stepped in Node, no page, no server. */
 export default {
@@ -14,7 +14,7 @@ export default {
     + 'chair where they should be, his shoes neither in the floor nor dragged along it, his boots under his coat, '
     + 'its hem and the cord along it hanging as cloth '
     + '(`--rounds browse,keep,restock,tidy,globe,uneven`, some seconds each, all by default; `grips` a book taken at '
-    + 'every shelf, minutes; `--trail` his legs frame by frame round each jump, `--canary` what holds each of these '
+    + 'every shelf, `spots` a browse from every shelf, minutes; `--trail` his legs frame by frame round each jump, `--canary` what holds each of these '
     + 'taken away). Confirm with `lab scholar`: his looks, his talk and a hero in his way are read there alone',
   help: 'the library\'s scholar through his rounds, read every frame, without a browser',
   options: {

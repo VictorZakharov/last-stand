@@ -8,6 +8,7 @@ import { HOUSE_OBJECTS, HOUSES } from '../../data/houses';
 import type { VillageObject } from '../../data/village';
 import { G } from '../../state';
 import { scholarSteps, type Scholar } from '../../entities/models/scholar';
+import { grownAhead, PuttingOn } from '../../entities/models/person/puttingOn';
 import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
@@ -24,6 +25,7 @@ import { letChartGo } from '../knownLands';
 import { hangPlate, letPlateGo } from '../plateShown';
 import { PLATE_NAME } from '../scrollShelf';
 import { openAsOf } from '../openBook';
+import { adoptHeldMedallion } from '../trophies/medallion';
 import { writingOf } from '../rooms';
 
 /** The vault Hollis's medallion comes out of, once the library is finished (ui/screens/artifact/handOver.ts plays
@@ -66,6 +68,8 @@ function puffIn(g: Node): (at: Vec3) => void {
  *  talks to him, by their games' ids, how many lines he's said to him, whether he holds the circlet out, and whether he's away at a game of chess. */
 interface Heeds { eye: string; talk: string; lines: number; offer: boolean; away: boolean }
 const HEEDS_NO_ONE: Heeds = { eye: '', talk: '', lines: 0, offer: false, away: false };
+/** Hollis's head grown as the hero nears the door, as the tavern's keeper's is. */
+export const ahead = (): void => grownAhead('hollis');
 
 /** The library set to work as built. */
 export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinish').RoomLife> {
@@ -75,16 +79,18 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   const { desk, sat, held, openHeld, cloth, gift, giftMedallion, shelfMeshes, ladder } = built;
   libraryHearths.set(g, built.mantel);
   liveKnownLands(g);
+  adoptHeldMedallion(giftMedallion);
   hangPlate(writingOf(g.getObjectByName(PLATE_NAME) as Mesh));
   const openAs = openAsOf(openHeld, OPEN_HELD);
   const puff = puffIn(g);
-  // (Brother Hollis, seated once the heroes' heads and hands are made: he reads, glances up at a hero come near, and
+  // (Brother Hollis, seated once the heroes' hands are made and his head grown: he reads, glances up at a hero come near, and
   // looks up from his book while he's talked to)
   let scholar: Scholar | undefined, rounds: Rounds | undefined, roundsRoom: RoundsRoom | undefined;
   const vault = buildVault(desk, built.book, giftMedallion, [gift, held, openHeld, cloth], built.ledger);
   hollisVault = vault;
   const hero = new Vec3(), hollisAt = new Vec3();
   const talks = new Talks('hollis');
+  const head = new PuttingOn('hollis');
   let heeds = HEEDS_NO_ONE;
   /** Whom he heeds now, read off the heroes here (the lead's to say), told as it changes. */
   function heedNow(): void {
@@ -126,6 +132,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
     const { talking } = scholarTalk;
     talks.keep(talking, `${scholarTalk.lines}${scholarTalk.offer ? ' offer' : ''}`);
     if (scholar && placeLife.leads && !busyWithOne()) heedNow();
+    if (scholar) head.frame(frameDt, scholar);
     // (his circlet shown by his rounds alone: shown for a warm-up's draw before he's seated, hidden again here)
     if (!scholar || !rounds || !roundsRoom || heeds.away || offDuty('hollis')) {
       gift.visible = giftMedallion.visible = false;
@@ -178,6 +185,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       live(rounds);
       // (posed once now: its first frame drawn, a warm-up's, is as he reads)
       scholar.update(0, null, false);
+      yield* head.beforeShown(scholar);
     },
     folk: () => scholar,
     rounds: () => rounds,

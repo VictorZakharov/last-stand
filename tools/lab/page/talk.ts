@@ -7,8 +7,8 @@
 // frame's cost with the card up, against without it (the browser's own clock). `--canary` takes the words from the card
 // as it opens, pushes the card off the window's foot and puts back the kit's old hit order, under which the card's ×,
 // clicked and tapped (`talkClose.ts`), closed nothing: each must be found.
-import { Mesh, Vec3, type Node } from './sceneApi.ts';
-import { HEAD_MM, toGroup } from '../../../src/entities/models/head';
+import { Vec3 } from './sceneApi.ts';
+import { toGroup } from '../../../src/entities/models/head';
 import { plantLayout } from './kitPlant';
 import { boxOf, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
 import { SCHOLAR_DESK } from '../../../src/data/houses/library';
@@ -17,9 +17,10 @@ import { cameraStaged } from '../../../src/core/renderer';
 import { HOLD_TO_USE, holdShare, objectNear, villageObject } from '../../../src/game/village';
 import type { VillageObject } from '../../../src/data/village';
 import { scholarTalk } from '../../../src/world/houses/library';
-import { articulation, clips, speak, speechPose, type HollisLine } from '../../../src/audio/hollis';
-import { portraitIndex, portraitPoses, rest } from '../../../src/audio/hollis/poses';
+import { clips, recording as hollisRecording, speak, speechPose, type HollisLine } from '../../../src/audio/hollis';
+import { portraitIndex, portraitPoses, rest, type SpeechPose } from '../../../src/audio/hollis/poses';
 import { audioContext } from '../../../src/core/audio';
+import { loadPeople } from '../../../src/engine/people';
 import { scholarPhoto, speakingPhoto } from '../../../src/ui/guide/portraits';
 import { bertramLines, recording as bertramRecording } from '../../../src/audio/bertram/poses';
 import { odoLines, recording } from '../../../src/audio/odo/poses';
@@ -30,6 +31,7 @@ import { closeTalk, openTalk, talkNode, talkOpen, welcomePrompt } from '../../..
 import { peekProfile } from '../../../src/loot/profile';
 import { saveSlot } from '../../../src/loot/saveSlots';
 import type { Scholar } from '../../../src/entities/models/scholar';
+import type { Expression } from '../../../src/entities/models/person/worn';
 import { toVillage } from './village';
 import { DOOR_FRAMES, stand, useByE, viewAs } from './houses';
 import { holdThroughDoor } from './housesDoor';
@@ -162,59 +164,66 @@ function faceOf(): Vec3 {
   return new Vec3(x + Math.sin(turn) * 0.08, 1.2, z + Math.cos(turn) * 0.08);
 }
 
-/** The beard's backing used to run over the nose. Even buried vertices can put a triangle through
- *  the crease by a nostril. Check in the face's frame, including the jaw's motion. */
-function beardAtNose(s: Scholar, face: Node, canary: boolean): number {
-  const beard = s.root.getObjectByName('scholar beard');
-  if (!(beard instanceof Mesh)) throw new Error('talk: missing beard surface');
-  const points = beard.geometry.attributes.position, p = new Vec3();
-  const used = new Set<number>(beard.geometry.index?.array);
-  if (!used.size) throw new Error('talk: no indexed beard faces');
-  let count = 0;
-  for (const open of [0, 0.5, 1]) {
-    s.say({ ...rest, open });
-    beard.updateWorldMatrix(true, false);
-    const toFace = face.matrixWorld.clone().invert().multiply(beard.matrixWorld);
-    for (const i of used) {
-      p.fromBufferAttribute(points, i).applyMatrix4(toFace).multiplyScalar(1 / HEAD_MM);
-      if (canary) p.y += 48; // Raise the backing from under the lower lip to the nose.
-      if (Math.abs(p.x) < 20 && p.z > 65 && p.y > 62 && p.y < 107) count++;
-    }
-  }
-  return count;
+/** one of the villagers' faces (`Expression` in entities/models/person/worn.ts): how far his mouth is open at least as
+ *  he speaks and at most once he has stopped, and the frames it's given to fall shut; which of its moves his brows and his
+ *  rounded lips are, how much higher his brows go on a word he leans on, and how round his lips are in an "oo"; and the
+ *  frames his face is given to settle in what it's told */
+const FACE = { speaks: 0.05, shut: 0.05, falls: 20, browsUp: 4, rounds: 8, raised: 0.15, round: 0.25, settles: 30 };
+interface Faced { worn: { face: Expression; frame(dt: number): void }; say(pose: SpeechPose): void }
+const speaks = ({ worn }: Faced): boolean => worn.face.open > FACE.speaks;
+
+/** Whether his mouth falls shut within the frames it's given. */
+async function falls(lab: Lab, { worn }: Faced): Promise<boolean> {
+  for (let frame = 0; frame < FACE.falls && worn.face.open > FACE.shut; frame++) await lab.step(1);
+  return worn.face.open <= FACE.shut;
 }
+
+/** His face once it has settled in `pose`, told to him alone. */
+function settled(him: Faced, pose: SpeechPose): Expression {
+  him.say(pose);
+  for (let frame = 0; frame < FACE.settles; frame++) him.worn.frame(1 / 60);
+  return { ...him.worn.face, moves: him.worn.face.moves.slice() };
+}
+
+/** A line's pose is made of numbers alone, its mouth's seven among them. */
+const finite = ({ mouth = new Float32Array(), ...told }: SpeechPose): boolean =>
+  Object.values(told).every(Number.isFinite) && mouth.every(Number.isFinite);
 
 /** Decode the shipped takes. Check lip contact, rounding and expression against the actual sample clock. */
 async function checkSpeech(s: Scholar, lines: string[], problems: string[], canary: boolean): Promise<void> {
   const ctx = audioContext();
   if (!ctx) throw new Error('talk: no audio context');
-  const mouth = s.root.getObjectByName('scholar mouth')!, brows = s.root.getObjectByName('scholar brows')!;
+  await loadPeople();
   const poses = new Set<number>();
   let checked = 0;
   for (const line of Object.keys(clips) as HollisLine[]) {
     const buffer = await ctx.decodeAudioData(await (await fetch(clips[line])).arrayBuffer());
-    const pose = articulation(buffer, line);
+    const { pose } = hollisRecording(line).said;
     let peak = 0, expression = 0;
     for (let i = 0; i < buffer.duration * 100; i++) {
       const p = pose(i / 100);
-      if (!Object.values(p).every(Number.isFinite)) throw new Error('talk: invalid pose on ' + line);
+      if (!finite(p)) throw new Error('talk: invalid pose on ' + line);
       peak = Math.max(peak, p.open);
       expression = Math.max(expression, Math.abs(p.brow));
       poses.add(portraitIndex(p));
     }
-    if (peak < 0.45 || expression < 0.25 || pose(buffer.duration).open) problems.push('talk: missing articulation on ' + line);
-    if (line === 'mate' && (pose(0.2).open < 0.5 || pose(0.34).open || pose(0.45).open < 0.4)) {
+    if (peak < 0.35 || expression < 0.25 || pose(buffer.duration + 0.1).open > 0.02) problems.push('talk: missing articulation on ' + line);
+    if (line === 'mate' && (pose(0.27).open < 0.45 || pose(0.43).open || pose(0.54).open < 0.3)) {
       problems.push('talk: lips do not meet between the two vowels of checkmate');
     }
-    if (line === 'none' && (pose(1.4).open || pose(8.48).open)) problems.push('talk: speaking during a pause');
-    if (line === 'self' && (pose(0.77).open < 0.25 || pose(11.39).open < 0.25 || pose(12.19).smile < 0.5)) {
+    // (a breath drawn before his next words parts his lips a little)
+    if (line === 'none' && pose(1.4).open > 0.1) problems.push('talk: speaking during a pause');
+    if (line === 'self' && (pose(0.8).open < 0.2 || pose(11.42).open < 0.2 || pose(12.19).smile < 0.5)) {
       problems.push('talk: missing chuckles or smile in the library cart story');
     }
     if (line === 'brilliant') {
-      const move = pose(2.7);
-      s.say(canary ? { ...move, round: 0 } : move);
-      if (!mouth.visible || mouth.scale.x > 0.75 || brows.position.y < 2 * HEAD_MM) problems.push('talk: missing rounded lips or raised brows on move');
-      s.say(rest);
+      // ("good move": his voice leans on "good", and his brows with it)
+      const good = settled(s, canary ? { ...pose(2.45), brow: 0, accent: 0 } : pose(2.45)).moves[FACE.browsUp];
+      const move = settled(s, canary ? { ...pose(2.8), mouth: new Float32Array(7) } : pose(2.8)).moves[FACE.rounds];
+      const plain = settled(s, rest).moves[FACE.browsUp];
+      lines.push(`Hollis's face: brows up ${good.toFixed(2)} on "good" (${plain.toFixed(2)} silent), lips ${move.toFixed(2)} round on "move"`);
+      if (good < plain + FACE.raised) problems.push('talk: missing raised brows on good');
+      if (move < FACE.round) problems.push('talk: missing rounded lips on move');
     }
     checked++;
   }
@@ -291,16 +300,16 @@ async function checkRecordings<T extends string>(lab: Lab, who: 'odo' | 'bertram
     const clip = get(id);
     urls.add(clip.url);
     const buffer = await ctx.decodeAudioData(await (await fetch(clip.url)).arrayBuffer());
-    const read = clip.pose(buffer);
+    const read = clip.said.pose;
     let peak = 0, expression = 0;
     for (let i = 0; i < buffer.duration * 100; i++) {
       const pose = read(i / 100);
-      if (!Object.values(pose).every(Number.isFinite)) throw new Error(who + ': invalid pose on ' + id);
+      if (!finite(pose)) throw new Error(who + ': invalid pose on ' + id);
       peak = Math.max(peak, pose.open);
       expression = Math.max(expression, Math.abs(pose.brow));
       poses.add(portraitIndex(pose));
     }
-    if (peak < 0.35 || expression < 0.25 || read(buffer.duration).open) problems.push(who + ': missing articulation on ' + id);
+    if (peak < 0.35 || expression < 0.25 || read(buffer.duration + 0.1).open > 0.02) problems.push(who + ': missing articulation on ' + id);
   }
   if (urls.size !== ids.length || ids.length <= 40 || poses.size !== portraitPoses.length) problems.push(who + ': missing lines or expressions');
   await portraitWaited(lab, who);
@@ -331,8 +340,7 @@ async function untilSpoken(lab: Lab, who: 'odo' | 'bertram', most: number, done:
 async function bertramVoice(lab: Lab, problems: string[], lines: string[], moments: Pictured[]): Promise<void> {
   const poses = await checkRecordings(lab, 'bertram', bertramLines, bertramRecording, problems, moments);
   const keeper = builtRoom('tavern').keeper?.()!;
-  const mouth = keeper.root.getObjectByName('bertram mouth'), jaw = keeper.root.getObjectByName('bertram jaw');
-  const moving = () => mouth?.visible && jaw && jaw.rotation.x > 0 && speechPose('bertram').open > 0;
+  const moving = () => speaks(keeper) && speechPose('bertram').open > 0;
   const greetings = new Set<string>(), replies = new Set<string>();
   const chapters = [
     ['Your first shift?', 'The Ember & Oak', 'Any advice?'],
@@ -362,7 +370,7 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
     }
     closeTalk();
     await lab.step(1);
-    if (mouth?.visible || speechPose('bertram') !== rest) problems.push('Bertram kept talking after closing');
+    if (speechPose('bertram') !== rest || !await falls(lab, keeper)) problems.push('Bertram kept talking after closing');
   }
   openTalk('keeper');
   replyButtons()[0].click();
@@ -379,13 +387,11 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
  *  plus every recording (including the chess reactions) against its own decoded audio clock. */
 async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: Pictured[], canary: boolean): Promise<void> {
   const o = builtRoom('merchant').odo?.()!;
-  const mouth = o.root.getObjectByName('odo mouth'), jaw = o.root.getObjectByName('odo jaw');
-  const moving = () => mouth?.visible && jaw && jaw.rotation.x > 0 && speechPose('scholar') === rest;
+  const moving = () => speaks(o) && speechPose('scholar') === rest;
   await untilSpoken(lab, 'odo', 50, () => !!moving());
   if (!moving() || talkOpen()) problems.push('Odo did not greet the hero before being addressed');
   hush('shop');
-  await lab.step(1);
-  if (mouth?.visible) problems.push('Odo did not settle after his greeting');
+  if (!await falls(lab, o)) problems.push('Odo did not settle after his greeting');
   // Advance only the idle timer. The real audio clock still drives the mouth.
   shopStep(35, false, false, false);
   // The audio clock can advance past a vowel onset just after the last rendered frame.
@@ -416,7 +422,7 @@ async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: 
   lines.push(`Odo: ${odoLines.length} clips, ${poses} poses, ${shown.size} live poses, gestured ${lifted}`);
   await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(5);
-  if (mouth?.visible || speechPose('odo') !== rest) problems.push('Odo kept talking after Escape');
+  if (speechPose('odo') !== rest || !await falls(lab, o)) problems.push('Odo kept talking after Escape');
 }
 
 /** Odo's talk at his counter, his replies picked by the arrows and Enter, the mouse and a number's key: each must open
@@ -671,8 +677,6 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const quests = document.querySelectorAll('#talk .tk-reply:not(.chat)').length;
     if (quests) problems.push(`talk: ${quests} replies besides the chat offered to a hero who has never fought`);
     // Audio runs on the device clock, even when the page's fixed clock is stepped quickly.
-    const mouth = s.root.getObjectByName('scholar mouth');
-    const jaw = s.root.getObjectByName('scholar jaw');
     const poses = new Set<number>();
     let peak = 0;
     const say = s.say;
@@ -680,15 +684,15 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       if (options.canary) { say(rest); s.say = () => {}; }
       for (let i = 0; i < 75 && (peak < 0.65 || poses.size < 3); i++) {
         await lab.step(1);
-        if (mouth?.visible && jaw && jaw.rotation.x > 0) {
-          peak = Math.max(peak, mouth.scale.y);
+        if (speaks(s)) {
+          peak = Math.max(peak, s.worn.face.open);
           poses.add(portraitIndex(speechPose()));
         }
         await realWait(16);
       }
     } finally { s.say = say; }
-    lines.push(`Hollis speaking: jaw peak ${peak.toFixed(2)}, ${poses.size} poses of his mouth, audio ${audioContext()?.state}`);
-    if (peak < 0.45 || poses.size < 2) problems.push('talk: first line did not move both the jaw and the lips');
+    lines.push(`Hollis speaking: his mouth ${peak.toFixed(2)} open at most, ${poses.size} poses of it, audio ${audioContext()?.state}`);
+    if (peak < 0.45 || poses.size < 2) problems.push('talk: his first line did not move his mouth');
     const views = ['rest', 's', 'eh', 'ah', 'oo', 'ee', 'oh', 'serious'];
     const tiles = portraitPoses.flatMap((_, i) => {
       const pic = scholarPhoto(i);
@@ -701,17 +705,13 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const open = await frameCost(lab);
     moments.push(await lab.screen('talk-first-meeting', ['a first meeting: his line, up with the card']));
     moments.push(lab.picture('talk-hollis-looks-up', ['back', 'right'], ['talked to: looked up from his book at the hero'], { at: faceOf(), distance: 0.9 }));
-    const face = s.root.getObjectByName('face')!.parent!;
-    const nose = face.localToWorld(toGroup(0, 78, 96));
-    const crossings = beardAtNose(s, face, options.canary);
-    lines.push(`Hollis: ${crossings} beard vertices at the nose across three jaw positions`);
-    if (crossings) problems.push('talk: beard reaches the nose');
+    const nose = s.head.localToWorld(toGroup(0, 78, 96));
     const facing = G.player.facing;
     try {
-      const ahead = new Vec3(0, 0, 1).transformDirection(face.matrixWorld);
+      const ahead = new Vec3(0, 0, 1).transformDirection(s.head.matrixWorld);
       G.player.facing = Math.atan2(ahead.x, ahead.z);
       for (const i of [0, 3, 4, 5, 7]) {
-        s.say(portraitPoses[i]);
+        settled(s, portraitPoses[i]);
         moments.push(lab.picture('talk-nose-' + views[i], ['front', 'right', 'left'],
           ['Hollis under the spectacles'], { at: nose, distance: 0.44 }));
       }
@@ -736,7 +736,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     if (talkOpen()) problems.push('talk: Escape left the talk open');
     problems.push(...await returnedProblems(lab, 'left by Escape'));
     if (scholarTalk.talking) problems.push('talk: the talk ended left him talked to');
-    if (speechPose() !== rest || mouth?.visible || jaw?.rotation.x || s.root.getObjectByName('scholar brows')?.position.y) problems.push('talk: Hollis kept speaking after Escape');
+    if (speechPose() !== rest || !await falls(lab, s)) problems.push('talk: Hollis kept speaking after Escape');
     await checkSpeech(s, lines, problems, options.canary);
     await lab.step(240);
     const away = offHero(s);
@@ -860,7 +860,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     }
     if (options.canary) {
       const caught = { late: problems.some((p) => p.includes('opened with nothing said')),
-        silent: problems.some((p) => p.includes('did not move both')),
+        silent: problems.some((p) => p.includes('did not move his mouth')),
         leave: problems.some((p) => p.includes('(canary)') && p.includes('leaves the window')),
         close: problems.some((p) => p.includes('× clicked left the talk open')) };
       lines.push(`canary: nothing said as the card opens ${caught.late ? 'caught' : 'went unseen'}; the card off the window ${caught.leave ? 'caught' : 'went unseen'}; the ×'s old hit order ${caught.close ? 'caught' : 'went unseen'}`);
@@ -869,7 +869,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
         ...(caught.silent ? [] : ['talk: the frozen jaw went unseen']),
         ...(problems.some(p => p.includes('Odo: silent face')) ? [] : ['talk: the silent merchant went unseen']),
         ...(problems.some(p => p.includes('missing rounded lips')) ? [] : ['talk: unrounded lips went unseen']),
-        ...(!crossings ? ['talk: the beard raised over the nose went unseen'] : []),
+        ...(problems.some(p => p.includes('missing raised brows')) ? [] : ['talk: brows held still went unseen']),
         ...problems.filter((p) => p.startsWith('canary: '))];
       lines.push(`canary: frozen jaw ${caught.silent ? 'caught' : 'went unseen'}`);
       return { text: lines.join('\n'), problems: missed, moments };

@@ -2,7 +2,9 @@
 import { approachBoard } from '../audio/approach';
 import { addressing, hush } from '../audio/speech';
 import { clamp, damp } from '../util';
-import { Vec3 } from '../engine/api/index.ts';
+import { Box3, Mesh, Quat, Vec3 } from '../engine/api/index.ts';
+import type { SatOn } from '../entities/models/person/worn';
+import type { SeatSpot } from './seatKit';
 import { CHESS_WALK_PACE, PLAYERS, setAway, type Villager } from '../chess/villagers';
 import { G } from '../state';
 import { WALK, TURN_ON_SPOT } from '../data/tavern';
@@ -25,6 +27,22 @@ const ONTO_STOOL = { takes: 1.5, there: 0.6, down: 0.42 };
  */
 function stoolPose(u: number): { down: number; back: number; out: number } {
   return { down: beat(u, ONTO_STOOL.down, 1), back: beat(u, 0, ONTO_STOOL.there), out: 0 };
+}
+
+/** The seat at `spot` as drawn, for what hangs on whoever sits there: its top's middle, its turn and its half sizes. */
+function seatUnder({ seat, yaw }: SeatSpot): SatOn | undefined {
+  const point = new Vec3(), box = new Box3(), turn = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), yaw), back = turn.clone().invert();
+  for (const top of seat.meshes) {
+    top.updateWorldMatrix(true, true);
+    top.traverse((piece) => {
+      if (!(piece instanceof Mesh)) return;
+      const { position } = piece.geometry.attributes;
+      for (let n = 0; n < position.count; n++) box.expandByPoint(point.fromBufferAttribute(position, n).applyMatrix4(piece.matrixWorld).applyQuaternion(back));
+    });
+  }
+  if (box.isEmpty()) return undefined;
+  const middle = box.getCenter(new Vec3()).setY(box.max.y).applyQuaternion(turn), size = box.getSize(new Vec3());
+  return [middle.x, middle.y, middle.z, yaw, size.x / 2, size.z / 2];
 }
 
 /** `mine`: he comes to this game's own hero (else to a partner's, who alone hears him). */
@@ -60,6 +78,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   // (his own: with one made here, his legs were another solver's as he left the board and walked off, and turned 54
   // degrees at an ankle in that frame, `lab legturns --moves chessBertram`)
   const gait = player?.gait;
+  let settled: SatOn | undefined;
   let elapsed = 0, sit = 0, pace = 0, progress = 0, returning = false;
   // (one way down and another up, which meet sat: turned back on his way down, he goes back up as he came)
   let seatPose = keeper ? stoolPose : (u: number) => chairPose(spot!, u);
@@ -209,11 +228,20 @@ function visit(id: Villager, side: Colour, mine: boolean) {
     if (!returning && (scholar ? sit === 1 : progress === 1)) reach.update(dt, thinking, worried);
     if (keeper && sit > 0) keeper.dressSeated();
     else root.updateMatrixWorld(true);
+    actor!.worn.satOn = sit > 0.5 ? (settled ??= seatUnder(spot!)) ?? null : null;
+    // (its chair is drawn in with him: measured again till he's settled)
+    if (scholar ? sit < 1 : progress < 1) settled = undefined;
+    actor!.worn.restsAs = sit < 1 ? 'calm' : worried ? 'worried' : thinking ? 'thoughtful' : 'curious';
+    // (his day's work, which steps his head, is stopped: here he stopped blinking, in the head he left it in. Up, Bertram's
+    // own pose steps it: stepped here too, he blinked and his apron swung twice as fast on his way)
+    if (!keeper || sit) player?.worn.frame(dt);
   }
   function end() {
     if (mine) hush('approach');
     if (shoulders) for (const { joint, rest } of shoulders) joint.position.copy(rest);
     spot!.seat.reserved = false;
+    actor!.worn.satOn = null;
+    actor!.worn.restsAs = 'calm';
     chairPose(spot!, 0);
     scholarTrip?.restore();
     root.position.copy(position);

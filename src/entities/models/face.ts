@@ -88,8 +88,6 @@ export interface FaceShape {
   /** how round the ears are (0 as most, 1 round): the top of the rim rounded, the rim rolled round from front to back
    *  (pointed and with a flat band of an edge, the mage's read as an elf's) */
   earRound?: number;
-  /** Sculpt the inner folds on a face that doesn't use the heroes' other features. */
-  earFolds?: boolean;
   /** The shared facial features of the Mage and his alternate looks. */
   mageFeatures?: boolean;
   warriorFeatures?: boolean;
@@ -855,14 +853,6 @@ const VARIANTS = {
   // an elder of the woods: greying, lined, his beard grown long
   'ranger-elder': { base: 'ranger', F: { beardFull: 22, beardUnder: -42 },
     L: { grey: 0.35, age: 1, folds: 0.6, hair: [0.22, 0.2, 0.18], streak: [0.45, 0.43, 0.4], beardHair: [0.3, 0.28, 0.26] } },
-  // the tavern's keeper (entities/models/keeper.ts; from play, his first face "bad... work on his face, mouth"): drawn
-  // from the warrior's fitted skull and mask, older and fuller, a broad, bulbous nose, fuller lips, his eyes a little
-  // narrower under heavy brows, a full beard trimmed short with its moustache over the lip; ruddy, a drinker's nose,
-  // copper hair and beard greying. Not a hero's look: painted and made only where the village is (world/tavern.ts)
-  keeper: { base: 'warrior', F: { warriorFeatures: false, lipFwd: 10.5, lidUp: 1.25, lidLow: 1.03, eyeW: 14, eyeTilt: -0.3, iris: [0.33, 0.316, 0.204], jaw: 50, chin: 7, noseLen: 52, noseW: 16.5, nosePro: 1.75, hump: 0.25, tip: 1.35, lips: 1.0,
-      earIn: 1.7, earFlare: 0.21, earThick: 4.8, earRound: 1, earFolds: true,
-      eyeOpen: 3.15, browDrop: 2.4, cheek: 1.15, beardDepth: 6, beardFull: 13, beardLine: 15, beardUnder: -20, stacheCurve: 10 },
-    L: { skin: [0.84, 0.6, 0.52], hair: [0.31, 0.17, 0.095], streak: [0.56, 0.34, 0.18], ao: 0.55, beardHair: [0.34, 0.18, 0.095], eyeShade: 0.4, flush: 1.7, noseWarm: 0.4, lipGloss: 0.3, grey: 0.24, beard: 1, age: 0.75, folds: 0.35, brows: 1.1, hairDrop: 14, nape: 45, cheekShade: 0.45, stubble: 0.18, beardClump: 1, contour: 0.55, browArch: 0.36, pores: 0.95, lipTint: 1.25, lipColor: [0.72, 0.42, 0.38], nostrils: 1.15, alar: 1.1, browTail: 0, browFill: 0.45, browEven: 1, under: 0.95, browLift: 2.5, browY: -5.5, browIn: 10, templeDrop: 18 } },
 } as const satisfies Record<string, { base: BaseFace; F: Partial<FaceShape>; L: Partial<FaceLook> }>;
 
 /** a face: a hero's own, or one of the other looks (`VARIANTS`) */

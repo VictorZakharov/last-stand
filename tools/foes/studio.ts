@@ -2,7 +2,7 @@
 // foe took a boot of the whole game, 20 to 80 s of each 55 to 95 s round; here the page is up in seconds. It draws
 // through the lab's own studio (tools/lab/page/studio.ts: the same light, lens and cameras as `lab foelook`), so a
 // picture here and one there are the same.
-import { boundsOf, Vec3, World } from '../../src/engine/api/index.ts';
+import { boundsOf, Vec3, World, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { photosFor } from '../../src/core/pbr';
 import { initRenderer } from '../../src/core/renderer';
 import { particles } from '../../src/fx/particles';
@@ -14,7 +14,9 @@ import { giveSculpted, SCULPTED_BOSSES } from '../../src/entities/models/form/sc
 import type { AnimState, Model } from '../../src/types';
 import type { Lab } from '../lab/page/lab';
 import { atEase, BOSS_FRAMES, FRAMES, framedFrom, type Frame } from '../lab/page/foeFrames';
+import { FOLK_FRAMES, folkFramed } from '../lab/page/folkFrames';
 import { bytesOf, countsOf, shoot, studio } from '../lab/page/studio';
+import { FOLK } from './folk';
 import type { Hole } from './holes';
 import { listOf } from './lists';
 import type { PieceAsked, PieceMade } from './pieces.worker';
@@ -190,4 +192,46 @@ export async function picture(kind: string, { without = [], close, acts = [] }: 
   return { pictures, acting, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
 }
 
-Object.assign(window, { foeStudio: { picture, foes: Object.keys(BUILDERS) } });
+/** A villager's triangles by his parts' names (a part nobody named by its joint's), nothing timed or looked for in them. */
+function partsOf(root: Node): FoePictured['pieces'] {
+  const parts = new Map<string, number>();
+  root.traverseVisible((child) => {
+    const mesh = child as Mesh;
+    if (!mesh.isMesh) return;
+    const name = mesh.name || mesh.parent?.name || 'unnamed';
+    const { index, attributes } = mesh.geometry;
+    parts.set(name, (parts.get(name) ?? 0) + (index ?? attributes.position).count / 3);
+  });
+  return [...parts].map(([name, triangles]) => ({ name, triangles, holes: [], faults: [], ms: 0 }));
+}
+
+/** Villager `who` built and pictured from each of his views, and as his talk's card shows him. */
+async function pictureFolk(who: string): Promise<FoePictured> {
+  const began = performance.now();
+  await booted;
+  const engine = performance.now();
+  const { root, portrait } = await FOLK[who]();
+  const model = performance.now();
+  const scene = studio(true);
+  scene.add(root);
+  scene.updateMatrixWorld(true);
+  const lab = { drawing: false } as Lab;
+  const { tiles } = await shoot(lab, scene, folkFramed(FOLK_FRAMES[who]));
+  const { triangles } = countsOf(root);
+  const bytes = bytesOf(root);
+  const size = boundsOf(root).getSize(new Vec3());
+  scene.remove(root);
+  const card = await portrait();
+  tiles.push(...(await shoot(lab, card.scene, [{ name: 'portrait', camera: card.camera }])).tiles);
+  const took = { engine: engine - began, model: model - engine, pictures: performance.now() - model };
+  const pictures = Object.fromEntries(tiles.map(({ view, png }) => [view, png]));
+  return {
+    pictures, acting: {}, triangles, bytes, stands: [size.x, size.y, size.z], pieces: partsOf(root), took,
+  };
+}
+
+const pictured = (kind: string, asked: Asked = {}): Promise<FoePictured> => (
+  kind in FOLK ? pictureFolk(kind) : picture(kind, asked)
+);
+
+Object.assign(window, { foeStudio: { picture: pictured, foes: [...Object.keys(BUILDERS), ...Object.keys(FOLK)] } });

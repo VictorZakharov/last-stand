@@ -10,7 +10,7 @@ import { lookOf } from './custom';
 import { isEffect } from './quarter';
 import type { Geometries } from './geometry';
 import type { AnyMaterial, Materials } from './materials';
-import { AHEAD, ASKING, handOverPaced, PIPELINES } from './pipelinesAside';
+import { AHEAD, ASKING, HANDED, handOverPaced, PIPELINES } from './pipelinesAside';
 import { isLettered } from '../core/lettered';
 
 /** `mesh`'s path up its parents, each by its name or type: what a dev build's census names it by. */
@@ -27,6 +27,12 @@ function meshPath(mesh: Mesh): string {
  *  --read "window.__slowMeshes()"`, `slowMeshes.ts`) */
 const AHEAD_REST = 600;
 const AHEAD_REST_LOADING = 4;
+
+/** What of a mesh has a turn of its own as it's handed over: this much for the GPU, some 2 ms of the page's time. */
+const TURN_BYTES = 1 << 20;
+
+/** Whether `mesh` is one the engine draws in a way of its own, with nothing to hand over. */
+const notPrepared = (mesh: Mesh): boolean => !!mesh.userData.particles || mesh.name === 'dazed stars';
 
 /** Whether `material`'s kind of see-through may be drawn as a layer of which the nearest alone is (`flagsOf` in
  *  seeKinds.ts: a roof's own layers, and a house's part under the houses' rule that isn't a column). */
@@ -190,23 +196,23 @@ export class Ahead {
   /** `prepare` in turns: the GPU's queue waited for every few MB handed over (`handOverPaced`), so the GPU's
    *  process takes them in blocks the compositor draws between, in slices of the page's own time: long ones under a
    *  loading screen, a painted frame between them so its bar goes on, and short ones once the lobby is live
-   *  (`!Number.isFinite(PIPELINES.waitLeft)`), so background warm-ups never hold 144 Hz frames late after load. */
-  async handOver(objects: readonly Node[]): Promise<void> {
+   *  (`!Number.isFinite(PIPELINES.waitLeft)`), so background warm-ups never hold 144 Hz frames late after load. What's
+   *  wanted soon asks for more of each of those frames (`slice`, ms), and waits for one between two. */
+  async handOver(objects: readonly Node[], slice = 0): Promise<void> {
     const meshes: Mesh[] = [];
     for (const object of objects) {
       object.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); });
     }
     const webgl = this.core.engine.backend() === 'webgl2';
     let lastYield = perfClock.now();
-    for (const mesh of meshes) {
-      this.prepareMesh(mesh);
+    for (const mesh of meshes) for (const _ of this.turnsOf(mesh)) {
       const live = !Number.isFinite(PIPELINES.waitLeft) && !(AHEAD.readying?.() ?? false);
       const took = perfClock.now() - lastYield;
-      if (took >= (live ? 1 : 25)) {
+      if (took >= (live ? slice || 1 : 25)) {
         // (under the boot loading screen or a biome/room readying bar, yield to the next painted frame every 25 ms so
         // Chrome paints the loading animation instead of coalescing back-to-back setTimeout(0) slices into one 350 ms
         // LOAF; once the lobby is live, pace both backends to 1 ms per rAF so background warm-ups never miss 144 Hz)
-        const frames = live && took > 2 ? 2 : 1;
+        const frames = live && !slice && took > 2 ? 2 : 1;
         for (let f = 0; f < frames; f++) {
           await new Promise<void>((resolve) => {
             let gone = false;
@@ -219,6 +225,35 @@ export class Ahead {
       }
       if (!webgl) await handOverPaced();
     }
+  }
+
+  /** `mesh` handed over a turn at a time: its shape, each picture it's drawn with, then the rest, what's light together
+   *  (`TURN_BYTES`): a turn may wait a frame. All of it in one turn held the page 146 ms as a villager's head was put on,
+   *  its skin alone four pictures (`lab scholar --grown`). */
+  private *turnsOf(mesh: Mesh): Generator<void> {
+    let from = HANDED.bytes;
+    const heavy = (): boolean => {
+      if (HANDED.bytes - from < TURN_BYTES) return false;
+      from = HANDED.bytes;
+      return true;
+    };
+    const look = Array.isArray(mesh.material) ? undefined : lookOf(mesh.material);
+    const counted = (mesh.geometry as InstancedGeometry).isInstancedGeometry;
+    if (!notPrepared(mesh) && (look || !counted)) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (this.geometries.geometryId(mesh.geometry, look?.position, mesh)) {
+        if (heavy()) yield;
+        for (const material of materials) {
+          if (!material) continue;
+          for (const texture of this.materials.toHandOver(material as AnyMaterial)) {
+            this.materials.handOver(texture);
+            if (heavy()) yield;
+          }
+        }
+      }
+    }
+    this.prepareMesh(mesh);
+    yield;
   }
 
   /**
@@ -256,7 +291,7 @@ export class Ahead {
   /** A mesh's geometry, materials and pipelines made ready, as `addMesh` would meet them; in a dev build, the
    *  pipelines it asks for name it (`ASKING`). */
   private prepareMesh(mesh: Mesh): void {
-    if (mesh.userData.particles || mesh.name === 'dazed stars') return;
+    if (notPrepared(mesh)) return;
     if (!import.meta.env.DEV) {
       this.prepareMeshNow(mesh);
       this.prepared(mesh);

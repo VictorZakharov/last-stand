@@ -15,9 +15,19 @@ import { enterRoom } from '../../../src/game/rooms';
 import { villageObject } from '../../../src/game/village';
 import { drawNow } from './light';
 import { checkPrompt, skipByHold } from './sceneHold';
+import { headDrawn } from './headDrawn';
+import { HeadRoom } from './headRoom';
 import { closeTalk, welcomePrompt as skip, talkAnswerable, talkOpen } from '../../../src/ui/screens/talk/talk';
 
-const mouth = () => builtRoom('tavern').keeper?.()?.root.getObjectByName('keeper mouth');
+/** How the greeting's lens widens on a narrow screen (src/ui/screens/talk/keeperWelcome.ts), where the commit has it. */
+interface Greeting { GREETING_WIDE?: { least: number } }
+const GREETING = import.meta.glob<Greeting>('../../../src/ui/screens/talk/keeperWelcome.ts', { eager: true });
+const GREETING_WIDE = Object.values(GREETING)[0]?.GREETING_WIDE;
+
+/** how far his mouth is open now, and what it is at least as he speaks and at most as he's silent (`Expression` in
+ *  entities/models/person/worn.ts) */
+const mouth = (): number => builtRoom('tavern').keeper?.()?.worn.face.open ?? 0;
+const MOUTH = { speaks: 0.1, silent: 0.05 };
 const caption = () => document.querySelector('#talk .tk-caption div')?.textContent;
 
 /** the frames he's given to finish the task he's on and be sweeping, and then to come to the bar from it */
@@ -83,7 +93,7 @@ function checkGaze(guest: Vec3, when: string, problems: string[], lines: string[
 
 function checkCard(when: string, problems: string[]): void {
   const drinks = document.querySelector('#talk .tk-replies')?.textContent ?? '';
-  if (!talkAnswerable() || skip() || mouth() || !cameraStaged() || !G.player.idle || !G.talkEye
+  if (!talkAnswerable() || skip() || mouth() > MOUTH.silent || !cameraStaged() || !G.player.idle || !G.talkEye
     || !BREW_IDS.every(id => drinks.includes(BREWS[id].def.name))) {
     problems.push(`${when}: missing drinks or the talk's camera`);
   }
@@ -157,11 +167,21 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
   let seen = 0;
   const poses = [[0.56, true], [1.85, false], [3.5, true], [4.4, false], [16.68, true], [20.4, false]] as const;
   let pose = 0;
+  const headRoom = new HeadRoom((shape) => Math.max(1, (GREETING_WIDE?.least ?? 0) / shape));
+  let frame = 0;
   while (G.time - start < KEEPER_WELCOME.end + 1.4) {
     await record();
+    // (his three brews are shown by themselves in the middle of it, 8.35 to 14.84 s: the lens is on the mugs)
+    const t = G.time - start;
+    if (frame++ % 5 === 0 && cameraStaged() && (t < 8.3 || t > 14.9)) {
+      const him = builtRoom('tavern').keeper!()!;
+      headRoom.read(headDrawn(him.joints.head, him.worn), t);
+    }
     if (pose < poses.length && G.time - start >= poses[pose][0]) {
       const [at, speaking] = poses[pose++];
-      if (mouth()?.visible !== speaking) problems.push(`Wrong mouth pose at ${at}s`);
+      const open = mouth(), read = `${at} s: his mouth ${open.toFixed(2)} open`;
+      lines.push(read);
+      if (speaking ? open < MOUTH.speaks : open > MOUTH.silent) problems.push(`${read}, ${speaking ? 'speaking' : 'silent'}`);
     }
     const cue = KEEPER_WELCOME.lines[seen];
     if (cue && G.time - start >= cue.at + 0.65) {
@@ -196,6 +216,7 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
   if (seen !== KEEPER_WELCOME.lines.length || G.player.pos.distanceTo(place) > 0.02) {
     problems.push('Missing cue or hero moved during the welcome');
   }
+  headRoom.tell('the greeting', lines, problems);
   checkCard('natural finish', problems);
   if (!send) moments.push(await lab.screen('drinks'));
   await lab.step(1, () => ({ keys: ['escape'] }));

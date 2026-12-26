@@ -29,7 +29,7 @@ export async function voiceClips(lab: Lab, { id, greetings }: { id: Villager; gr
   const room = builtRoom(home);
   const actor = id === 'odo' ? room.odo!()! : id === 'bertram' ? room.keeper!()! : room.folk!()!;
   const who = id === 'hollis' ? 'scholar' : id;
-  const head = 'joints' in actor ? actor.joints.head : actor.head.face;
+  const head = 'joints' in actor ? actor.joints.head : actor.head;
   const here = () => actor.root.getWorldPosition(new Vec3());
   const range = () => {
     const p = here();

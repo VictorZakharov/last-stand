@@ -2,12 +2,14 @@
 // only once the reward card is put away. No other copy of the artifact is visible in the library.
 import type { Scholar } from '../../../entities/models/scholar';
 import { Vec3 } from '../../../engine/api/index.ts';
+import { wordsOf } from '../../../data/moods';
 import { G } from '../../../state';
 import { holdToSkip } from '../../holdToSkip';
 import { stageCamera } from '../../../core/renderer';
 import { ledgerScore } from '../../../core/ledgerScore';
 import { flashFree, release, type LightSlot } from '../../../fx/lights';
-import { hollisLines, hollisSpeech, takeItAt } from '../../../core/hollisVoice';
+import { hollisSpeech } from '../../../audio/hollisSpeech';
+import { hollisLines, takeItAt } from '../../../core/hollisVoice';
 import { challengeRewardDone, challengeRewardReady, challengesCleared, claimChallengeReward } from '../../../game/challengeReward';
 import { scholarTalk } from '../../../world/houses/library';
 import { hollisVault } from '../../../world/roomLives/library';
@@ -22,7 +24,7 @@ export const FILM_SECONDS = 26;
 
 /** The score and the shared mesh follow the same first clear, then clockwise round the rim. */
 export const lightsAt = (t: number, count: number) => Math.min(count, Math.max(0, 1 + Math.floor((t - 14.65) / 0.42)));
-const lines = hollisLines.map(({ spoken, delay, text }) => ({ at: spoken + delay - 0.1, text }));
+const lines = hollisLines.map(({ spoken, delay, text }) => ({ at: spoken + delay - 0.1, text: wordsOf(text) }));
 const now = () => performance.now() / 1000;
 const caption = () => document.getElementById('hollis-scene')!;
 let scene: {
@@ -175,7 +177,7 @@ function frame(): void {
   const lit = lightsAt(t, scene.count);
   refreshMedallion(false, lit);
   glowMedallion(ease(t, 11.1, 1.8) + 2 * ease(t, 14.2, 1.2));
-  hollisSpeech(t, scene.speech.pose);
+  scene.speech.pose(...hollisSpeech(t));
   scene.score.play(t, lit);
   picture(t, scene.reduced);
 }

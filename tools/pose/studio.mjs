@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { launchBrowser, lowerProcesses, useLocalTemp } from '../lab/node/browser.mjs';
+import { watchingNothing } from '../lab/node/watchingNothing.mjs';
 import { HERE, OUT, ROOT } from './places.mjs';
 
 /** the page's server's port (the next free one where another studio has it) */
@@ -19,7 +20,8 @@ export async function openStudio() {
     root: ROOT,
     logLevel: 'error',
     cacheDir: join(OUT, 'vite'),
-    server: { port: PORT, hmr: false, watch: null, forwardConsole: false },
+    server: { port: PORT, hmr: false, forwardConsole: false },
+    plugins: [watchingNothing()],
   });
   await server.listen();
   useLocalTemp(OUT);

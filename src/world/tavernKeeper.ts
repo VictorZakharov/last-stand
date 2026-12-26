@@ -30,11 +30,8 @@ import { sfx } from '../core/audio';
 import { anchorLabel, floatText, promptArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { particles, col } from '../fx/particles';
-import { GRIPS, keeperSteps, KEEPER_HEAD, KEEPER_MADE, KEEPER_STANCE_HALF, KEEPER_STEADY, RAG_TUCKED, type FootSpot, type HandGoal, type Keeper, type KeeperPose, restingAt } from '../entities/models/keeper';
+import { GRIPS, keeperSteps, KEEPER_STANCE_HALF, KEEPER_STEADY, type FootSpot, type HandGoal, type Keeper, type KeeperPose, restingAt } from '../entities/models/keeper';
 import { FOOT_BALL, FOOT_LAGS, footShape } from '../entities/models/ik';
-import { readyHead } from '../entities/models/head';
-import { heroDetail } from '../entities/models/armor';
-import { readyFace } from '../core/textures';
 import { buildMug, setMugBrew, setMugFill, MUG } from '../entities/models/flask';
 import { fistAxisLocal } from '../entities/models/hands';
 import {
@@ -3935,7 +3932,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       return;
     }
     ragFetch += dt;
-    const pocket = keeper!.joints.hips.localToWorld(RAG_TUCKED.clone());
+    const pocket = keeper!.joints.hips.localToWorld(keeper!.tucksAt.clone());
     keeper!.hands(ragHands);
     // (his hand at his belt: tucked or taken there and then)
     const there = ragHands[1].distanceTo(pocket) < RAG_NEAR;
@@ -4177,11 +4174,6 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   return {
     *seatSteps() {
       if (keeper) return;
-      // (his own head and face asked of the workers now, as he's first needed, and waited for a frame at a time: made
-      // at the boot, they were the boot's to wait on for a house a visit may never open)
-      // (handed to the slices to wait for, `builtInSlices`: spun on a flag, the lab's boot held its page in one task)
-      yield Promise.all([readyHead(KEEPER_HEAD, heroDetail()), readyFace('keeper')]);
-      KEEPER_MADE.head = true;
       const built = yield* keeperSteps();
       if (keeper) return;
       keeper = built;

@@ -5,25 +5,27 @@ import type { Built, Room } from '../rooms';
 import type { TavernBuilt } from '../houses/tavern';
 import { keeperTalk, tavernKeeper } from '../tavernKeeper';
 import { finchFlight } from '../hearthfinch';
-import { KEEPER_HEAD } from '../../entities/models/keeper';
-import { readyHead } from '../../entities/models/head';
-import { heroDetail } from '../../entities/models/armor';
-import { readyFace } from '../../core/textures';
+import { grownAhead, PuttingOn } from '../../entities/models/person/puttingOn';
 
-/** The keeper's head and face asked of their workers as the hero nears the door (`beginAhead` in roomFinish.ts,
- *  `aheadNear` in game/roomsAhead.ts): asked as he was first seated, a first visit's bar waited 1.8 s on their sculpt
- *  in Chrome (`tools/stalls/walks/house.js`), a return's 0.14 s, where they're kept (#1506). */
-export const ahead = (): void => {
-  void readyHead(KEEPER_HEAD, heroDetail());
-  void readyFace('keeper');
-};
+/** The keeper's head grown as the hero nears the door (`beginAhead` in roomFinish.ts, `aheadNear` in
+ *  game/roomsAhead.ts), so his bar has nothing of it to wait for. */
+export const ahead = (): void => grownAhead('bertram');
 
 /** The tavern's keeper set to work in its room as built. */
 export function life(made: Built<TavernBuilt>): Partial<Room> {
   made.b.updaters.push(finchFlight(made.life.finch, () => keeperTalk.talking));
   const keep = tavernKeeper(made.b, () => keeperTalk.talking, made.life.shelved);
+  const head = new PuttingOn('bertram');
+  made.b.updaters.push((dt) => {
+    const him = keep.keeper();
+    if (him) head.frame(dt, him);
+  });
   return {
-    *seatFolk() { yield* keep.seatSteps(); },
+    *seatFolk() {
+      yield* keep.seatSteps();
+      const him = keep.keeper();
+      if (him) yield* head.beforeShown(him);
+    },
     keeper: keep.keeper, serveAle: keep.serve, always: keep.always, tavern: () => keep,
   };
 }

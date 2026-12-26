@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, createServerModuleRunner } from 'vite';
+import { watchingNothing } from '../node/watchingNothing.mjs';
 import { standInPage } from './page.mjs';
 import { servedPage, standInMarkup } from './markup.mjs';
 import { webWorkerClass } from './webWorkers.mjs';
@@ -47,9 +48,9 @@ export async function gameHost(screen) {
     configLoader: 'runner',
     logLevel: 'warn',
     appType: 'custom',
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, include: [] },
-    plugins: [noStyles()],
+    plugins: [noStyles(), watchingNothing()],
   });
   if (screen.markup) {
     standInMarkup(await servedPage(server, ROOT));

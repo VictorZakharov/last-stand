@@ -8,7 +8,7 @@ import { buildHero } from './hero.mjs';
 import { FeetTrail } from './feetTrail.mjs';
 import { HandTrail } from './handTrail.mjs';
 import { drawWays } from './keeperWaysMap.mjs';
-import { FRAME_S, stageRoom } from './stage.mjs';
+import { FRAME_S, seatFolk, stageRoom } from './stage.mjs';
 
 /** the frames given him to reach a task's work, to do it, and to clear one mug from the bar to its shelf */
 const COMES_IN = 1500, WORKS_IN = 900, CLEAR_IN = 2400;
@@ -38,7 +38,7 @@ async function keepersRoom() {
   await host.load('/src/ui/overlay/glyphs.ts');
   await startEngine(host.load);
   const { room, G, api } = await stageRoom(host.load, 'tavern');
-  for (const wait of room.seatFolk()) if (wait) await wait;
+  await seatFolk(room);
   const tv = room.tavern();
   const { Watch } = await host.load('/tools/lab/page/tavern.ts');
   const { BAR, MUG_COUNT } = await host.load('/src/data/tavern.ts');

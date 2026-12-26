@@ -1,0 +1,20 @@
+# `tools/lips`
+
+The recordings' sounds in time (`README.md`): `lips.mjs` the command, `cli.ts` its two verbs.
+
+The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
+
+- How it hears: a recording is a cepstrum a hundredth of a second (`sound.ts`); its words are a path of sounds with
+  every way of saying them and every pause (`path.ts`, `phones.ts`, `words.txt`); each sound is a few bells
+  (`bells.ts`), learnt a speaker at a time, in a thread each (`speaker.ts`), round and round from a rough guess by
+  loudness and hiss (`fit.ts`). `track.ts` writes what the game keeps, `kept.ts` puts it there.
+- What a mouth does on each sound is Bulwark's (`SpokenLine` in its people module), as the game plays it: no shape is
+  written here or in the game. `mouth.ts` asks it for a picture's curves and the tests.
+- **`make` writes nothing whose times are wrong** (`proof.ts`): each voice's sounds moved to and fro against the
+  recordings must agree best where they are (at most 20 ms off), the key's scene's words are held to where the voice's
+  maker said they begin (60 ms in the middle; some of its times are 0.2 s off by the recording itself), and every
+  sound put 100 ms late must be told.
+- A click inside a word (the shutting of a "k") was once heard as a chuckle and cut the word in two: a laugh is looked
+  for only between words (`chuckled` in `track.ts`). The tests count each track's words.
+- `words.txt` is sorted, British (an r only before a vowel), and holds only words the villagers say.
+- The recordings are the owner's and Kenneth's: never send one to a service to be transcribed.

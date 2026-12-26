@@ -265,7 +265,7 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     if (liteWanted !== null) bridge.levels.plainAhead(liteWanted.lite, liteWanted.bare);
     AHEAD.prepare = (objects) => bridge.ahead.prepare(objects);
     farHandOver.prepare = AHEAD.prepare;
-    AHEAD.handOver = (objects) => bridge.ahead.handOver(objects);
+    AHEAD.handOver = (objects, slice) => bridge.ahead.handOver(objects, slice);
     AHEAD.readyQuarters = () => bridge.ahead.readyQuarters();
     AHEAD.useApart = () => bridge.ahead.useApart();
     AHEAD.bakeLamps = (casters, lamps, place) => bridge.bakeLamps(casters, lamps, place);
