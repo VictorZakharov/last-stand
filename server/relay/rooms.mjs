@@ -119,6 +119,10 @@ export function listRooms(rooms, site, app, now = Date.now(), faults = {}) {
     list.push({ code: key.slice(app.length + 1), ...card, players: [...room.peers.values()].filter((peer) => !peer.fight).length, max: meta.max,
       locked: Boolean(meta.lock), since: meta.since });
   }
-  list.sort((a, b) => (b.players - a.players) || (b.since - a.since));
-  return list.slice(0, LIST_MOST);
+  return listedFirst(list);
+}
+
+/** Listed rooms in the list's order, as many as it holds. */
+export function listedFirst(list) {
+  return list.sort((a, b) => (b.players - a.players) || (b.since - a.since)).slice(0, LIST_MOST);
 }

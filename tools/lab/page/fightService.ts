@@ -5,6 +5,7 @@ import { G } from '../../../src/state';
 import { fight, fightRole } from '../../../src/net/role';
 import { fightServer } from '../../../src/net/fightServer';
 import { leaveRoom, session } from '../../../src/net/session';
+import { serverDrops } from '../../../src/net/netlog';
 import { PROTOCOL } from '../../../src/net/protocol';
 import { takeoverFaults } from '../../../src/net/fightTakeover';
 import { roomEventFaults, roomEventsSeen } from '../../../src/stats/roomEvents';
@@ -20,6 +21,8 @@ export interface FightServiceState {
   /** the server's peer id as this game has it, and the service's answer to its host's ask */
   server: string;
   answer: string;
+  /** how often its link to the relay was lost in this room */
+  drops: number;
   /** what the room's view says of its fights */
   kindLine: string;
   /** this run's fight the server's, this game's part in it */
@@ -51,6 +54,7 @@ export function fightServiceState(): FightServiceState {
     partners: session.peers.size,
     server: fightServer.id,
     answer: fightServer.answer,
+    drops: serverDrops(),
     kindLine: lineText.replace(/\s+/g, ' ').trim(),
     onServer: fight.server,
     role: fightRole(),

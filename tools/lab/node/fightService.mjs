@@ -12,6 +12,10 @@
 //   finished: a run fought on the server, then the service stopped as a deploy stops it now (a new one started beside
 //     it, the old one told to finish): the run stays the old server's to its end, then that server leaves the room and
 //     the host's game gets the new one for its next run;
+//   relayed: a run fought on the server, then the relay itself replaced as a deploy replaces it (a new one started
+//     beside it, every new socket the new one's, the old one told to finish): no game's link is lost, the run stays the
+//     server's, a third player's socket by the room's code reaches the room through the new relay, and the old relay
+//     ends once the room is left;
 //   refused: the service started again with its memory full by its headroom: the host told why, its game running the
 //     fights, a run's fight its own.
 // Each step also reads the room events the games counted for the dashboard's Players section (src/stats/roomEvents.ts):
@@ -19,7 +23,9 @@
 // `--canary` starts the relay counting the server among a room's players and the service taking every room whatever
 // its headroom and leaving its rooms at once when stopped, and ends the run on both games as the server goes: the
 // guest turned away from the room for two, the busy room given a server, the run handed over mid-fight and the run
-// ended must all be caught; and drops the host's `took-over` event, which must be caught too.
+// ended must all be caught; stops the old relay at once, as its SIGTERM did before (every link lost); and drops the
+// host's `took-over` event, which must be caught too.
+import { createServer, connect } from 'node:net';
 import { buildFight } from './fightRooms.mjs';
 import { labError } from './errors.mjs';
 import { Findings, Game, STEP_MS, settle, until } from './roomGames.mjs';
@@ -41,6 +47,11 @@ const AFTER_LOST_MS = 6000;
 /** how long a run is watched while the service that holds it finishes (ms): past the worker's once-a-second check,
  *  several times over */
 const WHILE_FINISHING_MS = 6000;
+
+/** how long a run is watched after its relay was told to stop (ms): past a lost link's way back and its grace */
+const AFTER_RELAY_MS = 6000;
+/** the third player's id, let in by the new relay */
+const LATE = 'latecomer';
 
 /** how often the service's own state is read (ms) */
 const SERVICE_READ_MS = 150;
@@ -236,6 +247,81 @@ async function admitted(games, found, relay, service) {
   found.expect(ended, 'the service held its room after everyone had gone');
 }
 
+/** The one address the games know, as the deploy's proxy: each new connection goes to the relay it's on now (`to`). */
+async function openFront(to) {
+  const front = { to };
+  const server = createServer((socket) => {
+    const onward = connect(front.to, '127.0.0.1');
+    socket.pipe(onward).pipe(socket);
+    socket.on('error', () => onward.destroy());
+    onward.on('error', () => socket.destroy());
+    socket.on('close', () => onward.destroy());
+    onward.on('close', () => socket.destroy());
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  front.port = server.address().port;
+  front.close = () => server.close();
+  return front;
+}
+
+/** A player's bare socket into room `code` by the games' own address: the peers its hi says are there, null if none
+ *  came. */
+function lateHi(ws, code, origin) {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(`${ws}/room/last-stand-coop-1/${code}?id=${LATE}`, { headers: { origin } });
+    const done = (peers) => { clearTimeout(late); resolve(peers); socket.close(1000); };
+    const late = setTimeout(() => done(null), SETTLE_MS * 2);
+    socket.addEventListener('message', (event) => {
+      const m = JSON.parse(String(event.data));
+      if (m.t === 'hi') done(m.peers);
+      else if (m.t === 'denied') done(null);
+    });
+    socket.addEventListener('error', () => done(null));
+  });
+}
+
+/** The relay replaced mid-fight as a deploy replaces it. Returns the relay now running. */
+async function relayed(games, found, { startNew, front, old, ws, origin }) {
+  await eventsFrom(games);
+  const states = await fightOnServer(games, found);
+  if (!states) {
+    await bothLeave(games);
+    return old;
+  }
+  const [before] = states;
+  found.say(`a run on the server: wave ${before.wave}, ${before.foes} foes on the host's screen`);
+  const newer = await startNew();
+  front.to = newer.address().port;
+  let done = false;
+  const stop = () => (found.canary ? new Promise((resolve) => old.close(resolve)) : old.finish());
+  const stopped = stop().then(() => { done = true; });
+  await settle(games, AFTER_RELAY_MS);
+  const during = await Promise.all(games.map((game) => game.state()));
+  found.say(`the relay replaced mid-fight, ${AFTER_RELAY_MS / 1000} s on: ${showsLost(during[0], 'the host')}; `
+    + `${showsLost(during[1], 'the guest')}; links lost ${during.map((state) => state.drops).join(' and ')}`);
+  for (const [state, name] of [[during[0], 'host'], [during[1], 'guest']]) {
+    found.expect(state.drops === 0, `the ${name}'s link was lost as the relay was replaced`, 'relayGone');
+    found.expect(state.mode === 'run' && state.onServer && state.role === 'guest',
+      `the ${name}'s run was handed over as the relay was replaced (${state.mode}, the fight's ${state.role})`,
+      'relayGone');
+  }
+  found.expect(!done, 'the old relay ended with its room still played in', 'relayGone');
+  const peers = await lateHi(ws, before.code, origin);
+  const met = peers?.length ?? 0;
+  found.say(`a third player's socket by the room's code, through the new relay: ${met} already there`);
+  found.expect(met === 3, `a joiner through the new relay met ${met} in the room, not the two games and their server`,
+    'relayGone');
+  await bothLeave(games);
+  const ended = await untilService(() => done);
+  found.say(`the room left: the old relay ${ended ? 'ended' : 'still runs'}`);
+  found.expect(ended, 'the old relay runs on with its room left');
+  if (ended) {
+    await stopped;
+    if (!found.canary) await new Promise((resolve) => old.close(resolve));
+  }
+  return newer;
+}
+
 /** The service's memory full by its headroom: the host told why, its game running the fights. */
 async function refused(games, found) {
   const [host] = games;
@@ -269,8 +355,19 @@ export async function runFightService(side, { canary = false } = {}) {
   const origin = new URL(side.url).origin;
   const quiet = () => {};
   const faults = canary ? { counted: true } : {};
-  const server = await startRelay({ port: 0, origins: origin, log: quiet, fightToken: TOKEN, faults });
-  const ws = `ws://127.0.0.1:${server.address().port}`;
+  const relaySettings = { port: 0, origins: origin, log: quiet, fightToken: TOKEN, faults };
+  let server = await startRelay(relaySettings);
+  const front = await openFront(server.address().port);
+  const ws = `ws://127.0.0.1:${front.port}`;
+  const startRelayBeside = async () => {
+    const siblings = async () => [{ host: '127.0.0.1', port: server.address().port }];
+    const newer = await startRelay({ ...relaySettings, siblings });
+    const health = `http://127.0.0.1:${newer.address().port}/health`;
+    for (let answer = null; !answer?.ok; answer = await fetch(health)) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return newer;
+  };
   const relay = { ws };
   const serviceFaults = canary ? { admitAll: true, finishNow: true } : {};
   const startNew = () => startService({ relay: ws, token: TOKEN, log: quiet, emptyS: EMPTY_S, faults: serviceFaults });
@@ -285,15 +382,17 @@ export async function runFightService(side, { canary = false } = {}) {
     await admitted(games, found, relay, service);
     service = await lost(games, found, startNew, service);
     service = await finished(games, found, startNew, service);
+    server = await relayed(games, found, { startNew: startRelayBeside, front, old: server, ws, origin });
     await service.close();
     // (the same machine, its memory all but used: its headroom refuses every room)
     service = await startService({ relay: ws, token: TOKEN, log: quiet, memoryMb: 1, faults: serviceFaults });
     await refused(games, found);
-    found.judgeCanary(['counted', 'admitAll', 'endRun', 'finishNow', 'dropEvent']);
+    found.judgeCanary(['counted', 'admitAll', 'endRun', 'finishNow', 'relayGone', 'dropEvent']);
     return found.report();
   } finally {
     await side.closePartner();
     await service.close();
+    front.close();
     await new Promise((resolve) => server.close(resolve));
   }
 }
