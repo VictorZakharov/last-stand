@@ -26,7 +26,6 @@ import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
 import { bare, buildHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
 import { LegIK } from './ik';
-import { LegsEase } from './legsEase';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
 import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
@@ -834,7 +833,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // (the bow's upper limb's tip, as it bends: the weapon's own, for what follows the weapon and not the shot)
   const limbTip = joint(bow.group);
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
-  const legs = new LegIK(j), sitLegs = new LegsEase(j), root = j.root;
+  const legs = new LegIK(j), root = j.root;
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
   // rise over the supporting foot with a soft knee. Keep both soles planted
   // where the gait put them, including their yaw and pitch.
@@ -1308,7 +1307,6 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       if (aim > 0.4) { legs.stance(0, 0.07, 0.2, -1.1); legs.stance(1, -0.07, -0.22, -1.39); }
       else { legs.stance(0, 0.13, 0.06, 0.2); legs.stance(1, -0.13, -0.04, -0.24); }
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
-      if (!fp) sitLegs.apply(dt, legW * (1 - leapOwn), !!st.sit, st.dead < 0 && st.move < 0.05);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
       groundFeet(j, 0.07);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned

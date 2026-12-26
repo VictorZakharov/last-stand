@@ -23,7 +23,6 @@ import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsul
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
-import { LegsEase } from './legsEase';
 import { buildBoot } from './boot';
 import { fitArm } from './armIK';
 import { WRIST_INSIDE, SKIRT_TUCK, floorUnder, footOutOfFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands } from './sit';
@@ -811,7 +810,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const tunicSkirt = new Mesh(short.geo, charcoal);
   tunicSkirt.position.y = 0.03; tunicSkirt.castShadow = tunicSkirt.receiveShadow = true;
   j.hips.add(tunicSkirt);
-  const legs = new LegIK(j), sitLegs = new LegsEase(j);
+  const legs = new LegIK(j);
   let facing = 0, wheel = 0;
   /** how far his head wanders as he stands or sits idle (0 to 1): none as he watches a chess piece in his hand */
   let wanders = 1;
@@ -1774,7 +1773,6 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const F = feet ?? REST_FEET;
       legs.stance(0, F[0], F[1], F[2]); legs.stance(1, F[3], F[4], F[5]);
       legs.update(dt, st.phase, st.dead, legW, fp ? 0 : 1);
-      if (!fp) sitLegs.apply(dt, legW, !!st.sit, st.dead < 0 && st.move < 0.05);
       // On a quick pivot let the boots turn the last few degrees under him. The shared
       // solver leaves a planted sole fixed until the ankle is 3 degrees beyond its twist.
       if (wheel > 0.01) {

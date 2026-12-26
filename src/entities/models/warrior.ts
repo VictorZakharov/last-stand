@@ -15,7 +15,6 @@ import { buildTrousers, type TrouserCut } from './trousers';
 import { ovalTube, wristBent, wristOf } from './wrist';
 import { FurSway } from './furSway';
 import { LegIK, IK } from './ik';
-import { LegsEase } from './legsEase';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampWrist, GRIPPED_FLEXION, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
@@ -1280,7 +1279,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
 
   yield;
   // the fur sways: a spring on each collar and cuff lags the joint's acceleration (furSway.ts)
-  const legs = new LegIK(j), sitLegs = new LegsEase(j);
+  const legs = new LegIK(j);
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   yield;
@@ -3890,7 +3889,6 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // (a punch turns over his feet where they stand)
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
-      if (!fp) sitLegs.apply(dt, (1 - legOwn) * legW, !!st.sit, st.dead < 0 && st.move < 0.05);
       groundFeet(j, 0.07);
       if (pickKeyed && body.legs > 0) {
         openKnee(j.thighL, j.kneeL, j.ankleL, 1, body.legs);

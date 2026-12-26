@@ -27,7 +27,7 @@ import { RustLegs } from './rustLegs';
 /** `?ik=0` keeps the walk cycle's own legs and its old gait, for A/B comparison */
 export const IK = typeof location === 'undefined' || !/[?&]ik=0/.test(location.search);
 /** the ankle joint's height above the sole, the same as `groundFeet`'s */
-const FOOT_H = 0.07;
+export const FOOT_H = 0.07;
 
 /** A foot's extent from its ankle, in the ankle's own frame (rig units). */
 export interface FootShape {
@@ -119,6 +119,9 @@ const STOPPED_LEAST = 0.08;
 const BRAKE_STEP = 0.12;
 /** a moving body slowing under this stands (m/s) */
 const STAND_SPEED = 0.25;
+/** how far (of the leg's length) a foot given back part way may stand both from its place and out from its hip before
+ *  it steps in all the same */
+const CARRIED_OFF = 0.35;
 /** A run's foot in the air is pitched from its shin as a runner's is: pointed this far down from square to it as it
  *  leaves (rad), square to it by `RUN_TOE_SQUARE` of the swing, and from `RUN_TOE_HOLD` handed back to its pitch in
  *  the world by `RUN_TOE_LEVEL`, to land. Pitched in the world alone, under a knee folded up behind it was bent up
@@ -145,6 +148,13 @@ const FOOT_V = 4, FOOT_VK = 2.5;
 const CLEAR = 0.03, CLEAR_AHEAD = 0.35, CLEAR_STEPS = 7, CLEAR_SLOPE = 1;
 /** how quickly a foot in the air settles once past a higher level (1/s) */
 const CLEAR_DOWN = 12;
+/** the share of its step from which a foot comes down onto the level it lands on */
+const CLEAR_LANDS = 0.75;
+/** A standing body's step from rest is lifted this share of a walk's lift, clears what is under it by this share of a
+ *  stride's margin, and comes down from this share of itself on. (Lifted and held as a stride's, its knee folded, its
+ *  shin tilted past what the ankle gives, its toes hung and it was lifted the more to clear them: 10 cm up three
+ *  quarters through the last step of a rise, then down in three frames, the knee turning 17 degrees in one of them) */
+const STANDING_LIFT = 0.7, STANDING_CLEAR = 0.5, STANDING_LANDS = 0.5;
 /** how far along its stride a moving foot's landing may move to keep its toes off a riser, in steps of (m at a man's
  *  scale) */
 const RISER_SHIFT = 0.3, RISER_STEP = 0.01;
@@ -180,6 +190,29 @@ const BEHIND_SPARE = 1.2;
  *  sit taking them as he goes down had the IK started afresh halfway, its feet, lean and twist reset while it was still
  *  half the pose, and his whole upper body jumped 6 to 9 cm in a frame on every seat) */
 const OWNED_BELOW = 0.05;
+/** a pose taking the legs has them from this share down (its share of them growing, frame by frame): they go from how
+ *  they were last solved to the pose, and the feet step for nothing meanwhile. (Stepped on, the feet went after a stance
+ *  under a body going down onto its seat, and by a fire his thigh turned 56 degrees in a frame, `lab legturns`) */
+const TAKEN_BELOW = 0.95;
+/** a body its pose has turned further than this off the way it faces (rad) is still on its way round: the legs a pose
+ *  gives back stay its own till then. (Planted as Steel Tempest's spin ended, half a turn before he came to rest, his
+ *  feet were left 38 cm out from his hips, his shins crossed for half a second) */
+const TURNED_OFF = 0.35;
+/** a leg this much the solver's is shown as it solved it */
+const WHOLE = 0.999;
+/** a walk cycle turning slower than this (rad/s) is standing still: a body that moves so is moved by its pose */
+const CYCLE_STILL = 1;
+/** how fast the solver's turn of a leg off the pose fades once the pose has it, and shows while the leg is only part
+ *  the solver's (1/s): the second over what's left of the pose's share, so the less of the leg is the solver's the
+ *  softer its own steps come through, and a leg all but its own follows them at once */
+const TURN_FADES = 3;
+const TURN_SHOWS = 2;
+/** and from none as the pose lets a leg go, quicker by this much each second (1/s2), for this long (s): a pose that
+ *  keeps a leg till the solver has all but the whole of it would show its turn in a frame */
+const TURN_GROWS = 300, TURN_GROWN = 0.25;
+const NO_TURN = new Quat();
+/** how far a knee bends at most while its leg is part the pose's (rad) */
+const KNEE_MOST = (ROM['knee.flexion'][1] - 2) * Math.PI / 180;
 /** how fast the pelvis sinks or rises for the legs' reach at most (m/s) */
 const DROP_RATE = 1.5;
 /** the most the pelvis sinks for the stance the gait plans (leg lengths: a stalking walk's bent knees) */
@@ -297,6 +330,8 @@ const EDGE_MARGIN = 0.03;
 /** how far the pelvis is lifted over the pose (rig units) before the reach limit brings it back: the rest pose stands
  *  with bent knees */
 const RISE = 0.03;
+/** how fast it's raised so once the legs are the solver's, and let down as the pose has both (1/s) */
+const RISES = 4;
 /** the share of the body's speed a planted foot moves at during a run */
 const SLIP = +(typeof location === 'undefined' ? '0' : (new URLSearchParams(location.search).get('slip') ?? '0'));
 /** how far ahead of its hip a foot may land, in leg lengths */
@@ -459,6 +494,8 @@ class Foot {
   stance = 0;
   /** a timed step taken at a run: quick, and eased out like a swing, so a foot left behind catches up with the body */
   fast = false;
+  /** a timed step a standing body takes: the foot leaves the ground from rest and comes down to rest */
+  fromRest = false;
   /** how far ahead of its hip (along the way it travels) the foot was when its swing began */
   rel0 = 0;
   /** the ankle's target this frame, in the world */
@@ -489,11 +526,20 @@ class Foot {
    *  to where it will stand as the body stops), and its stroke's share of the body's speed (less as it stops) */
   landOff = 0;
   strokeK = 1;
-  /** the leg as the pose had it, for the blend */
+  /** the leg as the pose had it, for the blend, and how far the solver turns each joint of it from there (in the
+   *  joint's own frame), as it's shown while the leg is part the pose's (`overPose`) */
   fk = { thigh: new Quat(), knee: new Quat(), ankle: new Quat() };
+  turned = { thigh: new Quat(), knee: new Quat(), ankle: new Quat() };
+  /** the leg as last shown before the pose had it, whether that was all but the solver's own, and how long ago the
+   *  pose took it from there (s; Infinity where it was still part the pose's) */
+  was = { thigh: new Quat(), knee: new Quat(), ankle: new Quat() };
+  wasSolved = false;
+  takenFor = Infinity;
   /** this leg's own blend over the pose (`update`'s `legW`), smoothed, and whether the pose owned it last frame */
   lw = 1;
   own = false;
+  /** how long ago the pose let the leg go (s) */
+  sinceOwn = Infinity;
   /** where a standing body wants this foot (`LegIK.stance`): in the root's own frame, and turned out by `syaw`; null
    *  under its hip */
   stand: Vec3 | null = null;
@@ -547,6 +593,9 @@ interface LegJoints {
   ankle: Node;
 }
 
+/** Whether a foot is on a step a standing body takes: from rest, and to rest. */
+const standingStep = (f: Foot): boolean => f.state === 'timed' && f.fromRest;
+
 /** What a frame of the gait works from, worked out at its start and shared by its steps (one, reused: a crowd runs
  *  this every frame). */
 class GaitFrame {
@@ -564,6 +613,8 @@ class GaitFrame {
   /** the way the body faces, and the way the pelvis faces turned towards the way it travels (rad) */
   facing = 0;
   pelvisYaw = 0;
+  /** how far the pose turns the body off the way it faces (rad) */
+  posedYaw = 0;
   /** the pelvis's side axis (towards +x when it faces +z) and its middle, in the world */
   readonly pelvisSide = new Vec3();
   readonly pelvisAt = new Vec3();
@@ -593,7 +644,7 @@ const _airAt = new Vec3(), _peelAt = new Vec3(), _candidate = new Vec3();
 const _hipsForward = new Vec3();
 const _hipsAt = new Vec3(), _hipsScale = new Vec3(), _hipsTurn = new Quat();
 const _hipsInverse = new Mat4();
-const _q = new Quat(), _q2 = new Quat(), _handTurn = new Quat();
+const _q = new Quat(), _q2 = new Quat(), _handTurn = new Quat(), _solved = new Quat();
 const _pole = new Vec3(), _e = new Euler(), _thighDown = new Vec3();
 const _leavesAt = new Vec3(), _hipAt = new Vec3();
 const _hipForward = new Vec3(0, 0, 1), _toes = new Vec3(), _ankleHeld = new Quat();
@@ -608,7 +659,7 @@ const PREDICT_DT = 1 / 60, PREDICT_MOST = 2, RESTED_SPEED = 0.02;
 /** along the foot and across it, both ways: where a standing foot's ball must have its level round it
  *  (`EDGE_MARGIN`) */
 const MARGIN_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-const UP = new Vec3(0, 1, 0);
+const UP = new Vec3(0, 1, 0), KNEE_HINGE = new Vec3(1, 0, 0);
 
 export interface LegOpts {
   /** 0 = the walk cycle's own legs, 1 = fully IK; a fixed share, or (state) a per-frame one */
@@ -650,6 +701,13 @@ export class LegIK {
   private fresh = true;
   /** the pose owned the legs last frame */
   private owned = false;
+  /** the weight the pose left the solver last frame (`update`), and whether it's taking the legs this frame */
+  private asked = 1;
+  private taken = false;
+  /** the pose moves the body along or round as it gives the legs back: they are the pose's till it has stopped */
+  private slid = false;
+  /** how much of its raise the pelvis has (`RISE`, 0 to 1) */
+  private risen = 1;
   /** how far the pelvis is dropped so both feet are in reach (smoothed) */
   private drop = 0;
   private dropWanted = 0;
@@ -951,30 +1009,26 @@ export class LegIK {
     this.goalSeen.lerp(this.intended ? this.goal : this.vNow, 1 - Math.exp(-GOAL_FOLLOW * Math.max(dt, 0)));
     if (!this.restingAt(_rest)) this.stopFrom = 0;
     else if (this.stopFrom === 0) this.stopFrom = Math.max(this.sp, 1e-3);
-    if (dead >= 0 || !this.active) {
-      this.fresh = true;
-      this.w = 0;
-      return;
-    }
+    if (dead >= 0 || !this.active) return this.letGo();
     if (dt <= 0) return;
+    // only the chain down to the hips is brought up to date here (the renderer updates the rest): a crowd pays for
+    // this every frame
+    const root = this.j.root;
+    root.updateWorldMatrix(true, false);
+    // far off the ground (a leap, rising out of it at spawn): nothing to plant a foot on, the pose has the legs (the
+    // body lags the dais steps by up to their height, which the pelvis and dragged feet absorb)
+    const at = _rootAt.setFromMatrixPosition(root.matrixWorld);
+    const aloft = Math.abs(at.y - groundHeight(at.x, at.z)) > 0.5;
+    if (aloft) weight = 0;
     // a pose that owns the legs (a lunge, a charge) takes them from the IK: its own legs show, and the feet follow
     // them (restarting each frame where the pose has them) so the gait picks up from there when it gives them back
     this.w = damp(this.w, weight, 10, dt);
     // (and once more on the frame it gives them back: the pose has changed by then)
     if (weight < OWNED_BELOW || this.owned) this.fresh = true;
     this.owned = weight < OWNED_BELOW;
-    // only the chain down to the hips is brought up to date here (the renderer updates the rest): a crowd pays for
-    // this every frame
-    const root = this.j.root;
-    root.updateWorldMatrix(true, false);
-    // far off the ground (rising out of it at spawn): nothing to plant a foot on, the pose stands (the body lags the
-    // dais steps by up to their height, which the pelvis and dragged feet absorb)
-    const at = _rootAt.setFromMatrixPosition(root.matrixWorld);
-    if (Math.abs(at.y - groundHeight(at.x, at.z)) > 0.5) {
-      this.fresh = true;
-      this.w = 0;
-      return;
-    }
+    this.taken = this.owned || (weight < this.asked && weight < TAKEN_BELOW);
+    this.asked = weight;
+    if (aloft) return this.w < OWNED_BELOW ? this.letGo() : this.fadeAloft(dt);
     const g = this.readBody(dt, phase, at);
     this.leanIntoMotion(g, lean);
     // (how fast the body keeps turning, smoothed over a third of a second: an attack's snap onto its aim doesn't
@@ -998,6 +1052,30 @@ export class LegIK {
     const hipsYaw = Math.atan2(_hipsForward.x, _hipsForward.z);
     for (let i = 0; i < 2; i++) this.solveLeg(g, i, hipsYaw);
     this.followThighs();
+  }
+
+  /** The legs are the pose's alone, at once: the solver starts afresh on them, from none of its share. */
+  private letGo(): void {
+    this.fresh = true;
+    this.w = 0;
+    for (const f of this.feet) {
+      f.turned.thigh.identity();
+      f.turned.knee.identity();
+      f.turned.ankle.identity();
+      f.wasSolved = false;
+    }
+  }
+
+  /** A body off the ground: its legs go to the pose from how they were last solved. (Let go at once as a leap took the
+   *  ranger half a metre up, his thigh turned 16 degrees in that frame, `lab legturns`) */
+  private fadeAloft(dt: number): void {
+    for (let i = 0; i < 2; i++) {
+      const leg = this.legs[i], f = this.feet[i];
+      f.fk.thigh.copy(leg.thigh.quaternion);
+      f.fk.knee.copy(leg.knee.quaternion);
+      f.fk.ankle.copy(leg.ankle.quaternion);
+      this.legOverPose(f, leg, true, dt);
+    }
   }
 
   /**
@@ -1134,6 +1212,7 @@ export class LegIK {
     g.legReach = (g.thigh + g.shin) * g.scale;
     _facing.set(0, 0, 1).transformDirection(g.rootMatrix);
     g.facing = Math.atan2(_facing.x, _facing.z);
+    g.posedYaw = twistAngle(j.body.quaternion, UP);
     return g;
   }
 
@@ -1295,7 +1374,13 @@ export class LegIK {
     const speed = this.sp;
     g.speed = speed;
     const wasMoving = this.moving;
-    this.moving = speed > (this.moving ? STAND_SPEED : 0.55);
+    // (while the pose gives the legs back, a body slower than `WHEEL_SPEED`, or whose cycle stands still, is moved by
+    // its pose, not walking: slid forward off a log as he got up, up to 2 m/s, a hero took two strides in place; and
+    // its feet are the pose's till it has stopped, or planted as he began, they were left 31 cm behind his hips)
+    const still = this.w < WHOLE && this.rate < CYCLE_STILL;
+    const posedAlong = still || (this.asked < WHOLE && speed < WHEEL_SPEED);
+    this.slid = (still && speed > STAND_SPEED) || (this.w < WHOLE && Math.abs(g.posedYaw) > TURNED_OFF);
+    this.moving = !posedAlong && speed > (this.moving ? STAND_SPEED : 0.55);
     this.justStopped = wasMoving && !this.moving;
     if (this.moving) for (const f of this.feet) f.split = f.splitAcross = f.splitTurn = 0;
     this.standK = damp(this.standK, this.moving ? 0 : 1, 6, dt);
@@ -1387,7 +1472,7 @@ export class LegIK {
   /** A leg the pose owns: its foot stays where the pose puts it (and once more as it gives it back), so the gait picks
    *  up from there. Returns whether the pose owns it this frame. */
   private followPose(g: GaitFrame, f: Foot, i: number, legW?: readonly [number, number]): boolean {
-    const share = legW ? legW[i] : 1, own = share < 0.5;
+    const share = legW ? legW[i] : 1, own = this.taken || this.slid || share < 0.5;
     f.lw = damp(f.lw, share, 10, g.dt);
     if (own || f.own) {
       const ankle = this.legs[i].ankle;
@@ -1398,6 +1483,8 @@ export class LegIK {
       f.yaw = g.pelvisYaw;
       f.t = 0;
       f.stance = 0;
+      // (what a swing it takes over had cleared is over with it: left, the next step began 11 cm off the floor)
+      f.clear = 0;
     }
     f.own = own;
     return own;
@@ -1668,6 +1755,8 @@ export class LegIK {
     f.yawA += turnBetween(f.yawA, g.pelvisYaw) * smooth(f.t);
     const ground = this.under(i, f.pos.x, f.pos.z, f.yawA, g.scale);
     f.carry = Math.max(0, f.pos.y - ground - this.shape![i].sole * g.scale);
+    // (its height now holds what it cleared: that added again, a foot stopped in its stride jumped up 10 cm)
+    f.clear = 0;
     f.pitch0 = f.shown;
     f.A.copy(f.pos);
     f.A.y = ground;
@@ -1675,7 +1764,7 @@ export class LegIK {
     // (in the time its swing had left: begun afresh, a stride half done as the body stopped landed 12 frames late)
     f.dur = Math.max(STOPPED_LEAST, Math.min(0.22, (1 - f.t) / Math.max(f.pace, 1e-3)));
     f.t = 0;
-    f.fast = false;
+    f.fast = f.fromRest = false;
   }
 
   /** A planted foot: it creeps at a run, pivots with the body, and steps when it has fallen too far from its spot (a
@@ -1732,7 +1821,14 @@ export class LegIK {
     const faced = Math.abs(turnBetween(this.rootedYaw, g.facing));
     if (faced >= ROOT_TURN && this.yawRate < 0.5 && f.state === 'plant' && other.state === 'plant' && !goes) this.rootedYaw = g.facing;
     const held = this.rooted && !this.moving && faced < ROOT_TURN;
-    if ((this.moving && !wheels) || own || held) return;
+    // (given back a leg by a pose still coming out of a sit or a blow, a standing foot stays where that left it till the
+    // leg is all the solver's: the body is still on its way to where it will stand)
+    // (but one the pose has carried him well away from steps after him all the same: up off a chair he backs away from
+    // as he rises, both feet stood 60 cm out from his hips till they were his own, and he sank between them)
+    const fromHip = Math.hypot(f.P.x - g.hip.x, f.P.z - g.hip.z);
+    const carriedOff = Math.min(dev, fromHip) > CARRIED_OFF * reach;
+    const given = !this.moving && this.w * f.lw < WHOLE && !carriedOff;
+    if ((this.moving && !wheels) || own || held || given) return;
     // (moving, further than the stride's own early start: at a run a foot pushing off stays down till it is well
     // behind, and stepped here first, quickly, it left as a step rather than a stride, out of turn)
     const tooFar = this.moving ? this.farBehind(g) / 0.9 : this.standingSlack(f) * reach;
@@ -1786,6 +1882,9 @@ export class LegIK {
     // step's own pace, turned half round to shoot behind, a foot stood crossed under the pelvis for half a second and
     // the bow arm drew through the string)
     const wheeling = !this.moving && this.yawRate > WHEEL_STEP;
+    // (its foot up at once: from rest, a step over in three frames never got it clear, and Hollis's boot went 15 cm
+    // along the floor as he turned from his table, `lab scholarday --rounds uneven`)
+    f.fromRest = !this.moving && !wheeling;
     const standing = wheeling ? Math.min(0.25, 0.12 + dev * 0.2) : Math.min(0.4, 0.16 + dev * 0.3);
     f.dur = this.moving ? Math.min(0.3, Math.max(0.12, (1 - g.duty) * g.cycle)) : standing;
     // (from where the ankle is: from where the foot was put down, a foot dragged or up on its toes jumped 34 cm in its
@@ -1810,7 +1909,10 @@ export class LegIK {
     // up to 70 degrees in the swing, a runner's 41)
     const runLift = Math.min(0.2, Math.max(0.05, 0.04 + 0.03 * speed));
     const height = (WALK_LIFT + (runLift - WALK_LIFT) * runShare(speed, g.legReach)) * sc;
-    const lifted = height * Math.sin(Math.PI * Math.pow(Math.min(1, f.t), 1 - 0.2 * run));
+    const rise = Math.sin(Math.PI * Math.pow(Math.min(1, f.t), 1 - 0.2 * run));
+    // (a standing step's gently off the ground and onto it: up at a stride's full speed in its first frame, 2 cm, it
+    // bent the straight leg it stood on 16 to 34 degrees at the knee in that frame, and as much in its last)
+    const lifted = height * (standingStep(f) ? STANDING_LIFT * rise * rise : rise);
     // (a run's heel comes up behind the hips before the leg comes through, as a runner's does: `RUN_SWING_*`)
     const runner = f.state === 'swing' ? this.runnersShare(g, f) : 0;
     if (runner > 0) this.runnersSwing(g, f, _runSwing);
@@ -1828,8 +1930,10 @@ export class LegIK {
     const tilt = this.tilt(shape, f.pitch) * sc;
     f.swung = groundA + (groundB - groundA) * e + lift + f.carry * (1 - e) + tilt;
     f.pos.y = f.swung + shape.sole * sc;
-    // toe down as it leaves, up as it lands
-    f.pitch = 0.32 * (1 - smooth(f.t * 2.5)) - 0.2 * smooth((f.t - 0.7) / 0.3);
+    // toe down as it leaves, up as it lands (but a standing step's flat, as it stands: come down on its heel, the foot
+    // was flat a frame later, the ankle turning 11 degrees and the knee 14 in that frame)
+    const heelFirst = standingStep(f) ? 0 : smooth((f.t - 0.7) / 0.3);
+    f.pitch = 0.32 * (1 - smooth(f.t * 2.5)) - 0.2 * heelFirst;
     // (a run's pointed from its shin, as a runner's: its sole's line clears the ground by the pitch it is shown with;
     // posed from the shin after its swing was placed, the toes went into the floor in its first frame up, and the
     // floor's own levelling twisted the ankle 14 degrees past its range)
@@ -1857,7 +1961,9 @@ export class LegIK {
     const shape = this.shape![i], sc = g.scale;
     const toX = f.B.x - f.pos.x, toZ = f.B.z - f.pos.z, way = Math.hypot(toX, toZ);
     const looked = Math.min(way, CLEAR_AHEAD * sc);
-    const margin = CLEAR * sc * smooth(f.t / 0.25) * (1 - smooth((f.t - 0.75) / 0.25));
+    const standing = standingStep(f), lands = standing ? STANDING_LANDS : CLEAR_LANDS;
+    const landing = smooth((f.t - lands) / (1 - lands));
+    const margin = (standing ? STANDING_CLEAR : 1) * CLEAR * sc * smooth(f.t / 0.25) * (1 - landing);
     const across = Math.cos(f.tip) * sc, down = Math.sin(f.tip) * sc;
     let lowest = -Infinity;
     for (let k = 0; k <= CLEAR_STEPS; k++) {
@@ -1868,7 +1974,6 @@ export class LegIK {
         lowest = Math.max(lowest, ground + margin + along * down - ahead * CLEAR_SLOPE);
       }
     }
-    const landing = smooth((f.t - 0.75) / 0.25);
     if (landing > 0) lowest += (this.under(i, f.pos.x, f.pos.z, landYaw, sc) - lowest) * landing;
     const need = Math.max(0, lowest - swung);
     f.clear = need >= f.clear || landing > 0 ? need : damp(f.clear, need, CLEAR_DOWN, g.dt);
@@ -2386,7 +2491,11 @@ export class LegIK {
    *  feet, and the feet then follow it). Leaves the hips' inverse in `_hipsInverse`. */
   private dropPelvis(g: GaitFrame): void {
     const j = this.j;
-    j.body.position.y += RISE * this.w;
+    // (not while both legs are the pose's: raised over them, a hero up from a fire straightened onto his toes, a knee
+    // turning 15 degrees in its last frame, and settled back once the solver had his legs)
+    const posed = this.feet[0].own && this.feet[1].own;
+    this.risen = damp(this.risen, posed ? 0 : 1, RISES, g.dt);
+    j.body.position.y += RISE * this.w * this.risen;
     j.body.updateWorldMatrix(false, false);
     j.hips.updateWorldMatrix(false, false);
     let need = 0;
@@ -2408,8 +2517,10 @@ export class LegIK {
     need = Math.max(need, this.plannedDrop(g));
     this.dropWanted = need;
     const dropped = damp(this.drop, Math.min(need, 0.2 * g.legReach + RISE), need > this.drop ? 30 : 9, g.dt);
-    // (no quicker than a body sinks: a foot far out of reach as a run reversed sank the hips 5 cm in a frame)
-    this.drop += Math.max(-DROP_RATE * g.dt, Math.min(DROP_RATE * g.dt, dropped - this.drop));
+    // (no quicker than a body sinks: a foot far out of reach as a run reversed sank the hips 5 cm in a frame; and from
+    // still as the pose lets the legs go: up from a fire on straight legs, the ranger's fell 3 cm in three frames)
+    const letGo = Math.min(1, Math.min(this.feet[0].sinceOwn, this.feet[1].sinceOwn) / TURN_GROWN);
+    this.drop += Math.max(-DROP_RATE * g.dt, Math.min(letGo * DROP_RATE * g.dt, dropped - this.drop));
     const dip = this.drop * this.w;
     if (dip > 1e-4) {
       j.body.position.y -= dip;
@@ -2539,12 +2650,69 @@ export class LegIK {
       f.hipPast = false;
       f.hipForward = f.hipAside = NaN;
     }
-    const blend = this.w * f.lw;
-    if (blend < 0.999) {
-      thigh.quaternion.copy(f.fk.thigh).slerp(thigh.quaternion, blend);
-      knee.quaternion.copy(f.fk.knee).slerp(knee.quaternion, blend);
-      ankle.quaternion.copy(f.fk.ankle).slerp(ankle.quaternion, blend);
+    this.legOverPose(f, this.legs[i], f.own, g.dt);
+  }
+
+  /** The leg as shown, as much of the way from the pose to the solver's as it is the solver's. */
+  private legOverPose(f: Foot, leg: { thigh: Node; knee: Node; ankle: Node }, own: boolean, dt: number): void {
+    const share = this.w * f.lw;
+    if (own && f.sinceOwn > 0) f.takenFor = f.wasSolved ? 0 : Infinity;
+    f.sinceOwn = own ? 0 : f.sinceOwn + dt;
+    if (own) this.fadeTurn(f, dt);
+    this.overPose(leg.thigh, f.fk.thigh, f.turned.thigh, share, f.sinceOwn, dt);
+    this.overPose(leg.knee, f.fk.knee, f.turned.knee, share, f.sinceOwn, dt);
+    this.overPose(leg.ankle, f.fk.ankle, f.turned.ankle, share, f.sinceOwn, dt);
+    if (share < WHOLE) this.holdKnee(leg.knee, f.fk.knee);
+    f.wasSolved = !own && share >= TAKEN_BELOW;
+    if (own) return;
+    f.was.thigh.copy(leg.thigh.quaternion);
+    f.was.knee.copy(leg.knee.quaternion);
+    f.was.ankle.copy(leg.ankle.quaternion);
+  }
+
+  /** The solver's turn of a leg the pose has, fading. The turn of a leg that was the solver's is to how it was last
+   *  shown, the pose moving under it. (Left as the solver's last turn off the pose, and laid over that as it moved on,
+   *  a pose that begins with a jump showed it whole: 48 degrees at a knee in Pounce's first frames, `lab legturns`) */
+  private fadeTurn(f: Foot, dt: number): void {
+    const { turned, was, fk } = f, held = f.takenFor < Infinity;
+    f.takenFor += dt;
+    const fades = 1 - Math.exp(-TURN_FADES * (held ? f.takenFor : dt));
+    if (held) {
+      turned.thigh.copy(fk.thigh).invert().multiply(was.thigh);
+      turned.knee.copy(fk.knee).invert().multiply(was.knee);
+      turned.ankle.copy(fk.ankle).invert().multiply(was.ankle);
     }
+    turned.thigh.slerp(NO_TURN, fades);
+    turned.knee.slerp(NO_TURN, fades);
+    turned.ankle.slerp(NO_TURN, fades);
+  }
+
+  /** A knee between the pose and the solver bends no further than a knee does, nor backwards, but as far as its pose
+   *  has it. (The solver's turn over a pose folding fast under it took a knee to 169 degrees in a charge) */
+  private holdKnee(knee: Node, posed: Quat): void {
+    const bent = twistAngle(knee.quaternion, KNEE_HINGE), asPosed = twistAngle(posed, KNEE_HINGE);
+    const held = Math.max(Math.min(0, asPosed), Math.min(Math.max(KNEE_MOST, asPosed), bent));
+    if (held !== bent) knee.quaternion.multiply(_solved.setFromAxisAngle(KNEE_HINGE, held - bent));
+  }
+
+  /**
+   * `joint`, as solved, shown `share` of the way from the pose's `posed` to it: `turned` is how far the solver turns it
+   * from there, fading while the pose owns the leg (`fadeTurn`), and eased towards the solver's while the leg is only
+   * part its or the pose let it go only `sinceOwn` ago (s, 0 while it owns it).
+   * (The pose was copied over the solved turn before that was read, so a leg was the pose's whole until its share came
+   * to one, and jumped to the planted leg in that frame: 41 degrees at a thigh as a hero began to sit, `lab legturns`.)
+   */
+  private overPose(joint: Node, posed: Quat, turned: Quat, share: number, sinceOwn: number, dt: number): void {
+    if (sinceOwn > 0) {
+      _solved.copy(posed).invert().multiply(joint.quaternion);
+      if (share >= WHOLE && sinceOwn >= TURN_GROWN) {
+        turned.copy(_solved);
+        return;
+      }
+      const shows = Math.min(TURN_SHOWS / (1 - share), TURN_GROWS * sinceOwn);
+      turned.slerp(_solved, 1 - Math.exp(-shows * dt));
+    }
+    joint.quaternion.copy(posed).multiply(_solved.copy(NO_TURN).slerp(turned, share));
   }
 
   /** Whether a planted leg's hip will be past its range by the next frame, going on as it went this one: the body
@@ -2889,6 +3057,7 @@ export class LegIK {
       f.yaw = f.yawA = g.pelvisYaw;
       f.t = 0;
       f.stance = 0;
+      f.clear = 0;
       f.seen = false;
     }
     this.last.set(g.rootX, 0, g.rootZ);

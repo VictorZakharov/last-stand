@@ -55,6 +55,55 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), 
   planted hip past its range came down to two, by 1 degree. **Read it without a browser**: `lab legtape --scenarios
   walk,reverse,taps,run` writes the calls down, and Bulwark's `legs <tape> --past` says each frame a planted hip is
   past its range on the port as it stands (`--past-every`: every frame's hips), in a second a change.
+- **A leg part the pose's and part the solver's is between the two** (`overPose` in `ik.ts`, `over_pose` in Bulwark's
+  `motion/legs/solve.rs`; `lab legturns`). It was the pose's whole until its share came to one, and jumped to the
+  planted leg in that frame, 34 to 51 degrees at a thigh or a knee in the warrior's lunges, charges and spin, 41 to 64
+  on every sit till #1688 eased those alone: the pose was copied over the solved turn, which the blend then read as
+  its own end. Blended as it stands, the solver's steps showed through legs that were a third its own: its feet went
+  after a stance under a body going down onto its seat. No share of a leg is ever held part-way, only passed through,
+  so two things carry it. While the pose takes the legs (the weight falling, `TAKEN_BELOW`) or has them, the feet
+  stand where the pose has them and step for nothing, and the leg goes to the pose from how it was last shown, held so
+  while it fades (`fadeTurn`, `TURN_FADES`: the solver's last turn off the pose laid over the pose as it moved on
+  instead, a pose that begins with a jump showed it whole, 48 degrees at a knee in Pounce's first frames). While
+  they're given back, a standing foot steps only once its leg is the solver's whole (`WHOLE`), and the solver's turn
+  off the pose is eased in, the more softly the less of the leg it has (`TURN_SHOWS`) and from still as the pose lets
+  go (`sinceOwn`, `TURN_GROWS`: at its pace at once, a thigh turned 16 degrees in that frame). The hips sink from
+  still too (`dropPelvis`: 3 cm in three frames, up from a fire), and are raised with the solver's legs, not the
+  pose's (`RISES`: raised over the pose's straight ones, the mage went up onto his toes and a knee turned 15 degrees).
+  A leg the solver's whole is shown exactly as solved, so a walk is as it was. A body its pose still moves while it
+  gives the legs back isn't walking (`followMotion`: slower than `WHEEL_SPEED`, or its walk cycle standing still,
+  `CYCLE_STILL`: off a log, a hero took two strides in place), and its feet stay the pose's till it stops (`slid`:
+  planted as he began to rise, they were left 31 cm behind his hips), or till it has turned him round (`TURNED_OFF`:
+  planted half a turn before Steel Tempest's spin came to rest, his feet stayed as his body went on round, and he
+  stood with his legs crossed for half a second; no joint had snapped, so `lab legturns` reads how long the feet are
+  crossed too). One foot steps all the same: one the pose has carried him well away from, far both from its place and
+  out from its hip (`CARRIED_OFF`: up off his stool at the chessboard Bertram goes 48 cm back as he rises, and with
+  both feet left 60 cm out from his hips he sank 20 cm between them till they were his own; by its place alone, the
+  feet of a Tempest's spin stepped at two thirds a share, each stood on the other's place with its leg straight under
+  him). A body has one solver: a second one made for a part of its day (Bertram's and Odo's visits to their boards)
+  knows nothing of where the first had the feet, and the legs jumped as the one took over from the other. A figure
+  whose legs its pose has for good (Hollis sat, `FolkGait.sat`) still runs the solver, at no weight: left out, it came
+  back with the share and the turn it had, 43 degrees at a thigh. A foot the pose takes has cleared nothing (`clear`:
+  it came down 7 cm in the frame its step ended). A knee between the two bends no further than a knee does
+  (`holdKnee`: the solver's turn over a pose folding fast under it took one to 169 degrees in Bloodrush). And a body
+  half a metre off the ground hands its legs to the pose the same way (`fadeAloft`: let go at once, Moonleap turned a
+  thigh 16 degrees in a frame).
+- **A villager's feet are kept on the boards while his pose has any of his legs** (`groundFeet` in `FolkGait.plant`).
+  A pose part-way between standing and sat puts them under the floor: Bertram's and Odo's shoes went 10 cm into it
+  halfway down to their boards. And a seat is come to on his own steps before he goes down: Bertram comes round his
+  stool from behind (`stoolPose` in `world/chessVisit.ts`), and going down as he stepped, the pose had his legs with a
+  foot still 20 cm behind him and both feet glided round with him. He gets up by the seat's own pose (`chairPose`):
+  the way down played back left a foot half a metre behind him.
+- **A step a standing body takes goes from rest to rest** (`fromRest`, `standingStep`). Up 2 cm in its first frame, as
+  a stride's is, it bent a straight knee 16 to 34 degrees. It lands flat, as it then stands: tipped onto its heel, it
+  was flat a frame later, 11 degrees at the ankle and 14 at the knee. It's lifted less than a walk's, clears the
+  ground by less and comes down from its middle on (`STANDING_LIFT`, `STANDING_CLEAR`, `STANDING_LANDS`): as a
+  stride's, the lifted foot folded the knee, the shin tilted past what the ankle gives in the air (20 degrees), the
+  toes hung, and `clearStep` lifted it the more to clear them: 10 cm up three quarters through a 13 cm step, then down
+  in three frames, 17 degrees at the knee in one of them, at the end of every rise. One taken wheeling round, over in
+  three frames, lifts at once (from rest it never cleared the floor). **Try such a number on the tape**: `lab legtape`
+  writes a body's calls down and Bulwark's `legs <tape>` replays them on the port as it stands: 66 standing steps in a
+  second a change.
 - **A pose takes the legs from the IK only once the IK's weight is nearly nothing** (`OWNED_BELOW` in `ik.ts`, 0.05): from then on the feet start afresh each frame where the pose has them, the IK's lean and twist reset. A move that takes them at once (a lunge, a charge) passes it in a frame; a sit hands them over as he goes down, and at 0.5 the IK started afresh halfway, still half the pose, and every hero's whole upper body rose 6 to 9 cm in a frame on every seat (`lab sit`'s jerks).
 - **Where a standing body puts its feet is the pose's to say** (`legs.stance(i, x, z, turn)`, in the root's own frame; the heroes' `*_FEET`): a foot further than a few cm from its spot steps there, one at a time, its knee bending over the way it points, so an idle's stance (side-on, the rear foot turned out) and an attack's step in are real steps; moving, the gait ignores it. The pose then moves the pelvis freely (`body.position`, the hips' turn and roll: a weight shift, a lunge, a crouch) and the planted feet hold. A pose that moves the body faster than feet can step (a dash's lunge or charge) or spins faster than they could follow (Steel Tempest) owns the legs: it passes a lower `weight` to `legs.update` (the warrior's `legOwn`), the lean, twist and pelvis fade with it, and the feet restart where the pose has them when it gives them back; one leg alone goes through `legW` (`ownL` / `ownR`), the other staying planted.
 - Enemies skip the leg IK out of the view and, under High, beyond `ikRange` from the player (20 m on Medium, 14 on Low, 6 on Very low) (`LegIK.active`); film a new skill side on with and without `?ik=0`.

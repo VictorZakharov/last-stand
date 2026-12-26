@@ -121,6 +121,11 @@ const AIM_AHEAD = 9;
  *  them (m): under a skill's crouch the knees bend to keep the feet on the floor, up to 12 cm off; a stride frozen
  *  by the pose's fade as a skill began or ended left a foot 39 to 45 cm off */
 const STRIDE_OFF = 0.2;
+/** how long the run takes his legs over from the stance it found him in (s), and how far off its strides a foot may be
+ *  meanwhile (m): out of the shield's wide stance 22 cm off in its first frame, 9 four frames on. Taken over in a
+ *  frame, as the leg solver's blend once had it, a knee turned 50 degrees at once (`lab legturns`) */
+const TAKES_OVER = 0.1;
+const TAKING_OFF = 0.3;
 /** the charge covering less than this share of its range (slowed by all it could carry) fell short */
 const COVERS = 0.95;
 
@@ -260,16 +265,24 @@ function feetOf(hero: Player): Vec3[] {
   });
 }
 
-/** How far `cast`'s feet were off the charge's own strides (`alone`'s) at the same points of it: the furthest (m),
- *  which foot and how far into the charge (s), and over how many frames of the run. */
-function offStrides(cast: Cast, alone: Cast): { off: number; foot: string; at: number; frames: number } {
-  const worst = { off: 0, foot: '', at: 0, frames: 0 };
+/** How far `cast`'s feet were off the charge's own strides (`alone`'s) at the same points of it: the furthest (m)
+ *  once the run has his legs, which foot and how far into the charge (s), the furthest while it takes them over
+ *  (`taking`), and over how many frames of the run. */
+function offStrides(cast: Cast, alone: Cast): {
+  off: number; foot: string; at: number; taking: number; frames: number;
+} {
+  const worst = { off: 0, foot: '', at: 0, taking: 0, frames: 0 };
+  const taken = Math.min(...cast.strides.keys()) + TAKES_OVER / frameTime();
   for (const [into, feet] of cast.strides) {
     const own = alone.strides.get(into);
     if (!own || own.length !== feet.length) continue;
     worst.frames++;
     feet.forEach((foot, i) => {
       const off = foot.distanceTo(own[i]);
+      if (into < taken) {
+        worst.taking = Math.max(worst.taking, off);
+        return;
+      }
       if (off <= worst.off) return;
       worst.off = off;
       worst.foot = i === 0 ? 'left' : 'right';
@@ -532,12 +545,12 @@ function judge(cast: Cast, alone: Cast, legsSeen: boolean): { lines: string[]; p
   }
   if (cast !== alone && !legsSeen) lines.push('    his legs unseen through the eyes (the arms alone drawn)');
   if (cast !== alone && legsSeen) {
-    const { off, foot, at, frames } = offStrides(cast, alone);
+    const { off, foot, at, taking, frames } = offStrides(cast, alone);
     const worst = foot ? ` (the ${foot}, ${seconds(at)} into it)` : '';
-    const over = `over ${frames} frames of its run`;
+    const over = `${centimetres(taking)} as it takes his legs over, over ${frames} frames of its run`;
     const feet = `feet at most ${centimetres(off)} off the charge's own strides${worst}, ${over}`;
     lines.push(`    ${feet}`);
-    if (off > STRIDE_OFF || frames === 0) problems.push(`${combo.name}: ${feet}`);
+    if (off > STRIDE_OFF || taking > TAKING_OFF || frames === 0) problems.push(`${combo.name}: ${feet}`);
   }
   lines.push(`    the charge covering ${metres(cast.covered)} of ${metres(cast.range)}`);
   if (cast.covered < cast.range * COVERS) {

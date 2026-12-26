@@ -344,6 +344,8 @@ export interface Keeper {
   readonly parts: Mesh[];
   /** the heroes' leg IK that walks him (the lab reads its feet as `lab feet` reads a hero's) */
   readonly legs: LegIK;
+  /** his gait: whatever else poses him walks him on it too (a visit to the chessboard), never on one of its own */
+  readonly gait: FolkGait;
 }
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
@@ -1515,6 +1517,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     joints: j,
     parts,
     legs,
+    gait,
   };
 }
 

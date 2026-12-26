@@ -66,17 +66,22 @@ class EasedFoot {
 }
 const NONE = new Vec3();
 
-/** The small steps of a figure whose pose carries its feet over the floor, sat on a chair it draws in or getting up
- *  off it: how far from where it stands its foot's place has gone before it steps after it (m), and once that place
- *  is `still` (m/s); a step's `time` (s) and how `high` its foot goes (m); how `far` it goes in that time at the most
- *  (m), just past his longest on even frames, a longer one taking as much longer (on frames of uneven lengths a foot
- *  that waited for the other had 42 cm and more to go, and went them in the same 0.2 s, his coat's hem flung out with
- *  it at 3.4 m/s); and how far ahead of its place it lands as he sits in his chair, in that place's way of so long
- *  (`lead`, s), as it's soon behind it again: landed on it, Hollis's boots stood 18 cm behind his shins as he drew
- *  his chair in, out of the back of his coat. */
+/** The small steps of a figure whose pose carries its feet over the floor, sat on a chair it draws in or getting up off
+ *  it: how far from where it stands its foot's place has gone before it steps after it (m), and once that place is
+ *  `still` (m/s); a step's `time` (s) and how `high` its foot goes (m); and how far ahead of its place it lands as he
+ *  sits in his chair, in that place's way of so long (`lead`, s), as it's soon behind it again: landed on it, Hollis's
+ *  boots stood 18 cm behind his shins as he drew his chair in, out of the back of his coat. A step that takes its foot
+ *  far or turns it far takes longer, `away` s a metre and `turns` s a radian: come round into his chair, one turned 74
+ *  degrees in the time of any other, 8.5 of them in a frame, and the next went 47 cm in it, through his coat's front.
+ *  Its foot is up sooner and down later than a plain arc has it, `full` of the way to one twice as steep at its ends:
+ *  low enough to keep his boots in his coat, a plain arc's shoe went 9 cm along the floor. */
 const SMALL_STEPS = tunable('calmSteps', {
-  at: 0.05, settles: 0.03, still: 0.03, time: 0.2, far: 0.34, high: 0.04, lead: 0.12,
+  at: 0.05, settles: 0.03, still: 0.03, time: 0.2, away: 0.75, turns: 0.25, high: 0.03, full: 0.5, lead: 0.12,
 });
+/** A foot still on its way to where the IK has it is held off the floor, a `share` of how far behind it is past `from`,
+ *  `most` at the most (m): where the gait hops a foot on 9 cm in two frames as he sets off, his shoe went after it along
+ *  the floor. */
+const BEHIND = tunable('calmBehind', { from: 0.02, share: 0.3, most: 0.02 });
 /** Where a figure sits or gets up from: its root's place there (its parent's x and z), the way it faces (rad), and how
  *  far its feet are to be `there` rather than where its pose has them (0 to 1). */
 export interface Seat { x: number; z: number; yaw: number; there: number }
@@ -92,8 +97,9 @@ class SteppedFoot {
   private readonly was = new Vec3();
   /** how fast its place goes over the floor (m/s), eased */
   private readonly pace = new Vec3();
-  /** how far through its step it is (1: it stands) */
+  /** how far through its step it is (1: it stands), and how long that step takes (s) */
   private through = 1;
+  private takes = 0;
 
   get stands(): boolean { return this.through >= 1; }
   /** whether it's on its way down again, or stands */
@@ -112,6 +118,11 @@ class SteppedFoot {
     this.through = 1;
   }
 
+  private lift(): void {
+    this.through = 0;
+    this.takes = SMALL_STEPS.time;
+  }
+
   /** `to` and `turned`, where the pose has it, made where it is: stood, or on its way there if it `mayLift`, to land
    *  `lead` (s) of its place's pace ahead of it. */
   go(to: Vec3, turned: Quat, mayLift: boolean, lead: number, dt: number): void {
@@ -122,18 +133,20 @@ class SteppedFoot {
     was.copy(to);
     if (this.stands && mayLift) {
       const off = Math.hypot(to.x - stood.x, to.z - stood.z);
-      if (off > (still ? SMALL_STEPS.settles : SMALL_STEPS.at)) this.through = 0;
+      if (off > (still ? SMALL_STEPS.settles : SMALL_STEPS.at)) this.lift();
     }
     const yaw = yawOf(turned);
+    const round = Math.atan2(Math.sin(this.stoodYaw - yaw), Math.cos(this.stoodYaw - yaw));
     let share = 0, high = 0;
     if (!this.stands) {
-      to.addScaledVector(pace, lead);
-      const longer = Math.max(1, Math.hypot(to.x - stood.x, to.z - stood.z) / SMALL_STEPS.far);
-      this.through = Math.min(1, this.through + dt / (SMALL_STEPS.time * longer));
+      const away = Math.hypot(to.x - stood.x, to.z - stood.z);
+      this.takes = Math.max(this.takes, away * SMALL_STEPS.away, Math.abs(round) * SMALL_STEPS.turns);
+      this.through = Math.min(1, this.through + dt / this.takes);
       share = smooth(this.through);
-      high = SMALL_STEPS.high * Math.sin(Math.PI * this.through);
+      const up = Math.sin(Math.PI * this.through);
+      high = SMALL_STEPS.high * up * (1 + SMALL_STEPS.full * (1 - up));
+      to.addScaledVector(pace, lead);
     }
-    const round = Math.atan2(Math.sin(this.stoodYaw - yaw), Math.cos(this.stoodYaw - yaw));
     to.set(stood.x + (to.x - stood.x) * share, to.y + high, stood.z + (to.z - stood.z) * share);
     turned.premultiply(over.setFromAxisAngle(UP, round * (1 - share)));
     if (share >= 1) {
@@ -243,7 +256,11 @@ export class CalmLegs {
       this.steps[i] = !this.fresh && (carried || (this.steps[i] && !stepped[i].isAt(at)));
       const other = stepped[1 - i];
       if (this.steps[i]) stepped[i].go(at, foot, sat ? other.lands : other.stands, sat ? SMALL_STEPS.lead : 0, dt);
-      else stepped[i].put(at, foot);
+      else {
+        stepped[i].put(at, foot);
+        const behind = Math.hypot(at.x - feet[i].at.x, at.z - feet[i].at.z);
+        if (!this.fresh) at.y += Math.min(BEHIND.most, Math.max(0, behind - BEHIND.from) * BEHIND.share);
+      }
       if (this.fresh) feet[i].put(at, foot, pole);
       else feet[i].go(at, foot, pole, calm.feet, dt);
     });

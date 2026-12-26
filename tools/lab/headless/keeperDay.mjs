@@ -73,7 +73,7 @@ class Day {
     if (!this.unread) this.watch.read();
     this.frame++;
     if (!this.unread && this.frame % DRAWN_EVERY === 0) this.readDrawn();
-    this.trail?.read(this.tv);
+    this.trail?.read(this.tv, this.unread);
     if (!this.trace) return;
     const { job, step, where } = this.tv.doing();
     if (this.doing === `${job}: ${step}`) return;
@@ -374,9 +374,11 @@ const PARTS = {
     day.take(fastScreen(day, canary));
     day.watch.forget();
   },
-  async hops(day) {
+  async hops(day, canary) {
     const { keeperHops } = await day.host.load('/tools/lab/page/keeperHops.ts');
-    day.take(await keeperHops(day.tv, day.frames, () => day.watch.forget()));
+    const { turnedOff } = await day.host.load('/tools/lab/page/keeperTurnedOff.ts');
+    if (!canary) day.take(await keeperHops(day.tv, day.frames, () => day.watch.forget()));
+    day.take(await turnedOff(day.tv, day.frames, canary));
   },
   async alewaits(day, canary) {
     const { aleWaits } = await day.host.load('/tools/lab/page/keeperAleWaits.ts');
@@ -426,13 +428,22 @@ const PARTS = {
   },
   // (a hero walking in on him at his work and in mid-stride: his body wasn't posed while nobody was there)
   async seen(day, canary) {
-    const { seenAgain } = await day.host.load('/tools/lab/page/keeperSeen.ts');
+    const { seenAgain, seenAfterTurn } = await day.host.load('/tools/lab/page/keeperSeen.ts');
+    const { FOLK_PLACED } = await day.host.load('/src/entities/models/folkGait.ts');
     const { KEEPER_SEEN } = await day.host.load('/src/world/tavernKeeper.ts');
     KEEPER_SEEN.cold = canary;
     day.take(await seenAgain(day.tv, day.frames, day.alone, () => day.watch.forget()));
     KEEPER_SEEN.cold = false;
-    const sank = day.watch.gait.problems().some((problem) => problem.includes('his hips sank'));
-    if (canary && !sank) day.problems.push('seen canary: his legs begun cold in mid-stride went unseen');
+    const sank = () => day.watch.gait.problems().some((problem) => problem.includes('his hips sank'));
+    if (canary && !sank()) day.problems.push('seen canary: his legs begun cold in mid-stride went unseen');
+    // (his tools put by first: sent off with the broom in his hand, it swung through him)
+    await day.clearUp();
+    // (read afresh: the canary before it left its own sunk hips read)
+    if (canary) day.watch.gait.sunk.value = 0;
+    FOLK_PLACED.asLastStood = canary;
+    day.take(await seenAfterTurn(day.tv, day.frames, day.alone, () => day.watch.forget()));
+    FOLK_PLACED.asLastStood = false;
+    if (canary && !sank()) day.problems.push('seen canary: his feet set to a turn he was last seen in went unseen');
   },
   // (what one hero alone at a steady rate never meets: late frames, his last resort with a tool in his hand, no mug left)
   async awry(day, canary) {
@@ -471,7 +482,7 @@ const PARTS = {
 };
 export const DAY_PARTS = Object.keys(PARTS);
 /** the parts with a planted fault of their own: with `--canary` the watch's other findings are the plant's */
-const PLANTED = new Set(['tasks', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'offcask', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
+const PLANTED = new Set(['tasks', 'hops', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'offcask', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
 
 /** The bar's and the back counter's tops (room m), as a hand's trail reads them. */
 async function counters(host) {
@@ -501,6 +512,7 @@ export async function keeperDay({ parts, canary, trace, trail = null, tasks = nu
         await day.frames(SETTLES_IN);
         day.watch.forget();
       }
+      day.trail?.begin?.();
       await PARTS[name](day, canary);
       const planted = canary && PLANTED.has(name);
       if (name !== 'ways' && !planted) {

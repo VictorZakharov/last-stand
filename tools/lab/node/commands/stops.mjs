@@ -18,13 +18,18 @@ export default {
     },
     frames: { kind: 'switch', help: 'list every stop: where it rested, each step after the keys were let go' },
     trace: { kind: 'switch', help: 'with --frames, each frame of each stop along the way from where it rested' },
+    every: {
+      kind: 'switch',
+      help: 'let go on every frame from a scenario\'s earliest to its latest, not on a few of them (how often a fault '
+        + 'comes, where one stop with it says little)',
+    },
     only: { kind: 'text', usage: 'name', help: 'only the stops whose names contain this (d 23, 12 cm out)' },
     tune: SETUP_OPTIONS.tune,
     ...COMMON_OPTIONS,
   },
   keepsPage: true,
   each(side, options) {
-    const listed = { frames: Boolean(options.frames), trace: Boolean(options.trace) };
+    const listed = { frames: Boolean(options.frames), trace: Boolean(options.trace), every: Boolean(options.every) };
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     return side.command('stops', { scenarios: options.scenarios, only: options.only, ...listed, tune });
   },

@@ -40,6 +40,12 @@ export default {
       help: '`lab range`\'s walks in place of the walk among foes, a body each on the tape: Bulwark\'s `legs -- <tape> '
         + '--past` says where a planted leg went past its hip\'s range, so a change to the port is tried in seconds',
     },
+    moves: {
+      kind: 'list',
+      usage: 'charge,sitLog',
+      help: '`legturns`\' moves in place of the walk (the hero\'s lunges, leaps and sits): his legs handed over between '
+        + 'his pose and the leg IK and back, which no walk does',
+    },
     canary: {
       kind: 'switch',
       help: 'plant a fault the replay must catch: one update\'s joints given back turned by 0.01',
@@ -56,6 +62,7 @@ export default {
     return side.command('legTape', {
       frames: options.frames,
       scenarios: options.scenarios,
+      moves: options.moves,
       canary: Boolean(options.canary),
       engine: Boolean(options.engine),
     });

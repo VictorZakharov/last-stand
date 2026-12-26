@@ -1,7 +1,7 @@
 // His feet put where a motion has them and his hips let down over them, for a load that his legs lift: each leg solved
 // from hip to ankle (two bones, the knee bending ahead and out over the foot), its sole left level.
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
-import { clampAnkle } from './anatomy.ts';
+import { clampAnkle, clampAnkleRoll } from './anatomy.ts';
 import type { Joints } from './rig.ts';
 
 /** How he stands to a load: his hips so far down and back (m), bent forward at them (degrees), each foot so far out
@@ -64,10 +64,12 @@ export function stand(joints: Joints, stance: Stance, stepping: number): void {
     for (let round = 0; round < HEEL_ROUNDS; round++) {
       setLeg(leg, at, front);
       const flat = leg.ankle.quaternion.clone();
-      if (!clampAnkle(leg.ankle.quaternion, leg.side > 0, true, true)) return;
+      if (!clampAnkle(leg.ankle.quaternion, leg.side > 0, true, true)) break;
       leg.ankle.updateMatrixWorld(true);
       if (round < HEEL_ROUNDS - 1) at.y += BALL * Math.sin(flat.angleTo(leg.ankle.quaternion));
     }
+    // (and under a shin leant out further than an ankle rolls, the foot lies on its edge, as the solver's does)
+    clampAnkleRoll(leg.ankle.quaternion, leg.side > 0);
   });
 }
 

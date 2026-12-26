@@ -25,8 +25,10 @@ at landed against the charge's run and what it struck, what the charge's own blo
 dash steps: every foe on its line, or a problem), the frames of its run a held skill was held in, the frames the
 skill and the charge ran together and those the charge was shown in instead (a lunge riding on the charge's dash is
 the skill), each foot where the hips have it against the charge alone's at the same point of it (more than 20 cm
-off is a problem: under a skill's crouch the knees bend to keep the feet on the floor, up to 12 cm off; a stride
-frozen by the pose's fade as a skill began or ended left a foot 39 to 45 cm off, the Tempest's wide stance under
+off is a problem, or 30 in the run's first 0.1 s, as it takes his legs over from the stance it found them in: out of
+the shield's wide stance a foot is 22 cm off in its first frame, 9 four on: under a skill's crouch the knees bend to
+keep the feet on the floor, up to 12 cm off; a stride frozen by the pose's fade as a skill began or ended left a foot
+39 to 45 cm off, the Tempest's wide stance under
 the charge 27 cm; through the eyes the legs aren't drawn, nor judged), and how far the charge took him. On main
 every skill pressed with the charge was refused, and #255 refused the charge over a held Tempest and Twin Fangs in
 it. (A guest's charge on both screens is `coop`'s `rush` and `strike`.) Then its blows by the weapons held

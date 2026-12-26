@@ -599,8 +599,9 @@ export interface CaptureOptions {
   /** the joint a close-up is framed on (the whole body by default) */
   focus?: keyof Joints;
   /** a place in the world a close-up is framed on instead of the hero (a foe's body fallen there), from `distance` m
-   *  (its turn still the hero's facing's) */
+   *  (its turn the hero's facing's, or `facing`, rad) */
   at?: Vec3;
+  facing?: number;
   distance?: number;
   /** Keep a ground-level close-up's camera at least this far above the terrain (m). */
   aboveGround?: number;
@@ -1708,7 +1709,7 @@ export class Lab {
     const centre = options.at?.clone() ?? target.getWorldPosition(new Vec3());
     const distance = options.distance ?? (focus ? JOINT_DISTANCE : BODY_DISTANCE);
     if (closeUp.down) return this.aimDown(centre, distance);
-    const angle = this.player.facing + closeUp.turn;
+    const angle = (options.facing ?? this.player.facing) + closeUp.turn;
     camera.position.set(
       centre.x + Math.sin(angle) * distance,
       centre.y + closeUp.rise * distance / BODY_DISTANCE,
