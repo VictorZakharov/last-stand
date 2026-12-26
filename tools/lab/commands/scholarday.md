@@ -16,6 +16,9 @@ out through his coat as drawn, his coat's hem at most 3 m/s past him, the cord a
 a palm on his thigh or his seat all the while he's low (neither for at most 0.1 s), and no palm more than 1.5 cm into
 what it lies on.
 
+Last, it reads what one who comes into the library late is told of it (`headless/lateComer.mjs`): put back to how his
+books were before the rounds and then to how they are after them, each must stand or lie where he left it.
+
 - `--rounds browse,keep,restock,tidy,globe,uneven`: these alone. `uneven` is a browse on frames of 8, 33, 16 and
   50 ms, judged by how fast his joints and his hips change their speed (a joint's turn a frame is judged on the
   game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
