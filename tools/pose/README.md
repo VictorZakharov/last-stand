@@ -24,6 +24,9 @@ The tavern's keeper is posed by his own code, so he is played at a task of his i
 npm run pose -- --keeper sweep --from "put back broom" --seconds 1.1 --views back,left,right   # a strip of ten moments
 npm run pose -- --keeper stoke --from "fetch poker" --watch                      # played again on each save of his code
 npm run pose -- --keeper sweep --from sweep --after 30 --then stoke --film       # called off his sweep, an mp4
+npm run pose -- --farm stockman --seconds 7 --views front,left,right --film       # the river bucket, drawn and poured
+npm run pose -- --farm stockman --from supper --seconds 7.8 --near mug --views front,left --at 2.9,6.31,6.78 # peg, order, bench and sip, condensed
+npm run pose -- --farm marketGardener --from story --seconds 34 --views front,left --at 1.6,3.3,6.2,7.9,11.7,25.3 # hands and forearms over the long table
 ```
 
 `--from` is the step it begins at (`npm run lab -- keeperday --trace` names them), `--after` frames into it, and

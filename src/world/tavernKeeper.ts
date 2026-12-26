@@ -64,6 +64,7 @@ import { HOUSES } from '../data/houses';
 import { addressing } from '../audio/speech';
 import { offDuty } from '../chess/villagers';
 import { KeeperTold, type KeeperFrame } from './keeperTold';
+import { hostAsleep } from '../game/hostHours';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, damp, lerp, smooth } from '../util';
@@ -75,6 +76,7 @@ export const KEEPER_WAYS = { planned: true, stopToTurn: false };
 /** the keeper talked to: he looks into the talk's camera (main.ts sets it as the talk opens and closes) */
 export const keeperTalk = {
   talking: false,
+  supper: false,
   /** called to the tap (his welcome's film, a harness's): a talk alone finds him where he is */
   toBar: false,
 };
@@ -2228,7 +2230,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** whether anyone calls him to the bar now: a talk with him opened (this game's, or a partner's told), or a hero at its
    *  front not yet given an ale */
   function callsHim(): boolean {
-    if ((keeperTalk.toBar || partnerCalled > 0 || (stays === false && talker())) && !KEEPER_CALLS.talkUnheard) return true;
+    if ((keeperTalk.toBar || keeperTalk.supper || partnerCalled > 0 || (stays === false && talker())) && !KEEPER_CALLS.talkUnheard) return true;
     return heroes().some((h) => atBar(h.player) && (KEEPER_CALLS.servedCalls || !served.has(h.id)));
   }
   /** a partner's welcome told (s left that it calls him), and a partner's talk with him (whose, and s left of it) */
@@ -4204,6 +4206,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         else if (guestFrame) [me.x, me.z, me.facing] = guestFrame.me;
         return;
       }
+      if (!isGuest() && hostAsleep('tavern') && !heroes().length && !service.snapshot().length) return;
       if (isGuest()) followHost(dt);
       else tick(dt);
       keeper.root.position.set(me.x, 0, me.z);

@@ -55,7 +55,7 @@ async function playFolkOnce({ page, errors }, asked, say) {
   const began = performance.now();
   errors.length = 0;
   const { views, sets, goesOn } = asked;
-  const who = asked.keeper ? 'keeper' : 'scholar';
+  const who = asked.farm ? 'farm' : asked.keeper ? 'keeper' : 'scholar';
   const folk = asked[who];
   const even = Array.from({ length: MOMENTS }, (_, k) => folk.seconds * k / (MOMENTS - 1));
   const moments = asked.moments ?? even;
