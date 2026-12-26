@@ -326,7 +326,10 @@ export function meadowHandOver(wide: boolean): void {
  *  `combed`, its blades cut into strands, a program of its own (a discard in it would hold the depth test back to
  *  after the shading for the first ring's dense blades too, which never cut). */
 function bladeMaterial(u: RingUniforms, combed: boolean, ring: string): LitMaterial {
-  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide });
+  // (combed grass cuts fine blades out of cards: alphaTest 1.5 opts into Bulwark's analytical 4x MSAA sample-mask
+  // coverage (`cut_mask` with `cut > 1`), mapping pre-integrated blade coverage straight to 0..4 samples without
+  // `fwidth` resharpening—and falling back cleanly to `alpha >= 0.5` at 1 sample)
+  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide, alphaTest: combed ? 1.5 : 0 });
   // (a material of its own: sharing the first's, a ring drew with that ring's uniforms, its tiles listed for that
   // ring's view, whole tiles of the lawn bare)
   m.name = `meadow blades ${ring}`;
