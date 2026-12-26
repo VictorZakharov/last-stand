@@ -14,6 +14,8 @@ npm run pose -- my.json --join                                  # the film of fr
 npm run pose -- a.json b.json c.json                            # several ways of one motion, a second each
 npm run pose -- my.json --bake                                  # made into the game's own file (src/data/sitMotions)
 npm run pose -- my.json --check                                 # that file played beside the studio's motion
+npm run pose -- tools/pose/motions/pair-axe.json --views eyes --every 0.0833 --high 170   # his strikes, as he sees them
+npm run pose -- my-strikes.json --fx --views back                # his strikes on real foes, trails, marks and wounds drawn
 npm run pose:test
 ```
 
@@ -57,11 +59,12 @@ npm run pose -- --keeper mug --table 0 --from collect --set "keeperPicks.crouch=
 npm run pose -- --stop
 ```
 
-`--tries` takes whole sets too (`a.b=1;c.d=2|a.b=3`). `--near left` (or `right`) also says that wrist's bends and its
+`--tries` takes whole sets too (`a.b=1;c.d=2|a.b=3`), and both it and `--set` work for a hero's motion as well. `--near left` (or `right`) also says that wrist's bends and its
 forearm's turn as they go, where they're past a man's range, and how far his fists are off his broom's handle.
 `--near` takes `elbowL`, `elbowR`, `chest`, `collar`, `apron` and `feet` too. `--name` names the pictures.
 
-The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above.
+The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above, and `eyes` (his own,
+for strikes). `--every s` pictures a moment every so often, `--high px` sets a picture's height.
 
 ## A motion's file
 
@@ -78,7 +81,17 @@ Metres and seconds. Sat, his hips are at the middle; he faces +z, his left is +x
 | `back` | his back over that, degrees: bent forward, turned left, leaned right |
 | `stance` | how he stands to a load: hips down and back (m), bent forward at them (degrees), feet further apart (m) and turned out (degrees) |
 | `armL`, `armR` | where each arm is: `stood` (as he held it all), `rest` (his body's own pose) or a place |
+| `offWeapon`, `strikes` | the warrior's held strikes, none of the rest said: `[[0.2, "right", 0.8, 0.25]]`, when each is pressed, which (`right`, `left`, `overhead`, `low`), how long it's held and when the mouse has told it (s) |
+| `taps` | the chain tapped, `[from, how many]`: pressed from that moment, each press in time with the last |
+| `drawn` | the chain's first tap is a lone Sword's cut straight out of the sheath |
+| `misses` | `true`: nobody is met, so nothing is held in a body |
+| `block` | when the shield is up: `[[0.5, 1.5]]` |
+| `foes` | where bodies stand, metres to his left and ahead of him |
 | `pieces` | when each piece (`weapon`, `offhand`) leaves the `hand` for a place, and comes back: `[2, "planted"]`, or `[2, "planted", 0.6]` with how long that way takes |
+
+A strike says its power on a line: how far it is wound, how fast the head is at its most, as it lands, in the body and
+after it, how far it goes on, and how long his hips lead. A two-hander's `LOOK` lines say where a blow is weak. `--steps`
+writes every step's place and beat to `out/<name>.steps.json`.
 
 An arm is never typed as angles. The studio solves it: of the arms that take the piece there, the one furthest from the
 joints' stops, in front of the body, and clear of it. Each is said on a line, with its angles for the game's code and

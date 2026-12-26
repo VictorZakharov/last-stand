@@ -367,7 +367,8 @@ export class LabSession {
   async bootNext() {
     await this.keepBrowser();
     await this.otherSide?.closePage();
-    const heroClass = this.repoSide.heroClass ?? DEFAULT_CLASS;
+    // (a server just started has had no command yet: the hero its session works on, LAB_CLASS, or it boots twice)
+    const heroClass = this.repoSide.heroClass ?? process.env.LAB_CLASS ?? DEFAULT_CLASS;
     const how = this.repoSide.bootedAs ?? LAB_BOOT;
     const started = Date.now();
     if (!(await this.repoSide.ready(heroClass, how))) return null;

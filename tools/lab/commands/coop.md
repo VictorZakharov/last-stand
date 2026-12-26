@@ -517,6 +517,10 @@ both; the match's score and winner the same on every game, "Victory", "Defeat" o
 own, no hero of the side that struck down, and every game back in the village with no hero left out
 (`out/coop/duel3-*.png`, `duel4-*.png`: the host's and the guest's screens).
 
+`duel-feint` runs alone, `--class warrior` (`node/coopDuelFeint.mjs`, `page/coopDuelFeint.ts`): in a duel the host,
+with a Sword and then with a Greataxe, holds a strike, lets it go and holds again before it lands. The rival's game must show the sword raised twice and
+lose no life to the feint, then lose some to the strike let go last. `--canary` asks for a blow from the feint, which must be reported missing.
+
 `duel-spawns` runs alone, `--party 3` (`node/coopDuelSpawns.mjs`, `page/coopDuelSpawns.ts`): two fight and the
 third watches. Every frame each game draws from the host's Begin to the first round's fight is read (its round, its
 turn, whether the waiting screen hides the arena, each hero drawn and where): before the first round is called the

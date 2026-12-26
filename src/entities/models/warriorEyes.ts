@@ -199,7 +199,24 @@ const SWINGS = tunable('warriorSwings', {
   // weapon". Built more gently than the two-hander's and carried on to the cut's very end: in a third of its time,
   // its speed jumped 42% in a frame into the blow and died away in 100 ms)
   dualPlane: [0.22, -0.3, -0.22, 208],
+  // (kept near the frame at both ends: wound up to 46 and carried on to -48, one weapon was still out of it as the next
+  // left it, and the view was empty between two cuts)
   dual: [
+    0, 28, 0.5, 0, 0, 40,
+    0.12, 30, 0.47, -5, 20, 10,
+    0.25, 32, 0.46, -10, 30, 0,
+    0.34, 31, 0.46, -12, 30, 0,
+    0.42, 27, 0.49, -18, 35, 0,
+    0.5, 16, 0.55, -25, 40, 0,
+    0.56, 0, 0.62, -30, 45, 0,
+    0.64, -12, 0.62, -30, 55, 0,
+    0.72, -20, 0.61, -30, 55, 0,
+    0.8, -25, 0.6, -30, 55, 0,
+    0.9, -28, 0.59, -30, 55, 0,
+    1, -30, 0.58, -30, 55, 0,
+  ],
+  // (Twin Fangs' cuts, wound up further out: from a tapped cut's closer wind-up each swept 33 degrees of its 74)
+  fang: [
     0, 50, 0.5, 0, 0, 40,
     0.12, 55, 0.42, -5, 20, 10,
     0.25, 60, 0.36, -10, 30, 0,
@@ -304,7 +321,7 @@ const SWINGS = tunable('warriorSwings', {
 }, {
   oneFore: SWING_KEY, oneForeRow: SWING_KEY, oneBack: SWING_KEY, oneOutBack: SWING_KEY, twoRest: SWING_KEY,
   twoRestHead: SWING_KEY, twoFore: SWING_KEY, twoForeRow: SWING_KEY, twoBack: SWING_KEY, twoBackOut: SWING_KEY,
-  dual: SWING_KEY,
+  dual: SWING_KEY, fang: SWING_KEY,
   onePower: SWING_KEY, twoSpin: SWING_KEY,
   twoPower: SWING_KEY, twoSmite: SWING_KEY, smiteLand: SWING_KEY, smiteLandHead: SWING_KEY, smiteOut: SWING_KEY,
 });
@@ -349,6 +366,12 @@ export const TWO_SPIN: ViewSwing = {
 };
 export const DUAL_CUT: ViewSwing = {
   plane: SWINGS.dualPlane, keys: SWINGS.dual,
+  get slant() { return SWINGS.cutSlant; },
+  get hit() { return SWINGS.cutHit; },
+};
+/** Twin Fangs' cut, in a dual wielder's plane */
+export const FANG_CUT: ViewSwing = {
+  plane: SWINGS.dualPlane, keys: SWINGS.fang,
   get slant() { return SWINGS.cutSlant; },
   get hit() { return SWINGS.cutHit; },
 };
@@ -470,7 +493,7 @@ export const TWO_SMITES = new Map([TWO_REST, TWO_REST_HEAD].map((guard) => {
 export const SWINGS_NAMED: Readonly<Record<string, ViewSwing>> = {
   oneFore: ONE_FORE_CUT, oneForeRow: ONE_FORE_ROW, oneBack: ONE_BACK_CUT, oneOutBack: ONE_BACK_OUT, twoRest: TWO_REST,
   twoRestHead: TWO_REST_HEAD, twoFore: TWO_FORE_CUT, twoForeRow: TWO_FORE_ROW, twoBack: TWO_BACK_CUT,
-  twoOutFore: TWO_OUTS.get(TWO_REST)!.fore, twoOutBack: TWO_OUTS.get(TWO_REST)!.back, dual: DUAL_CUT,
+  twoOutFore: TWO_OUTS.get(TWO_REST)!.fore, twoOutBack: TWO_OUTS.get(TWO_REST)!.back, dual: DUAL_CUT, fang: FANG_CUT,
   onePower: ONE_POWER, twoSpin: TWO_SPIN, twoSpinIn: TWO_SPINS.get(TWO_REST)!.into,
   twoSpinOut: TWO_SPINS.get(TWO_REST)!.out,
   twoPower: TWO_POWERS.get(TWO_REST)!.blow, twoPowerBack: TWO_POWERS.get(TWO_REST)!.back,

@@ -21,7 +21,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 
 - **Every harness is permanent** (the root's Commands): a measure is part of a tool from its first use, never a script in `.tmp`.
 - **A harness runs below normal priority** unless what it measures is the machine's own timing: the lab and facelab lower themselves as they start (`lab/node/priority.mjs`, `lowerPriority`), and what they start inherits it; `stalls` stays at the priority it's started at, since it times the browser's own stalls, and says which as it starts.
-- What a tool writes stays in its own `out/` (ignored by git), never the user's temp folder. Scratch files go in `.tmp` in the repo.
+- A tool writes to its ignored `out/`, scratch to `.tmp/`. For a checkout on C: keep the files on the game drive under the main repo's `.tmp/worktrees/<worktree-name>/` (root Workflow). Before first use, for each **absent** output path, create its dedicated target and use PowerShell `New-Item -ItemType Junction -Path $output -Target $target`. Verify the target with `Get-Item -Force -LiteralPath $output`. This covers the lab's profiles, caches and individual takes. Keep targets separate across checkouts, including any local dependency or build caches. Leave existing directories intact until their contents are accounted for and copied and verified. Never recursively remove a junction's target as part of checkout cleanup.
 - No tool runs Python (the root's Style; every one was ported in #975), and none is written in it. Their tests:
   `node --test "tools/<tool>/test/*.test.mjs"` (icons, photos, handref; `*.test.ts` for the music's, its
   TypeScript run by Node itself: `npm run music:test`, in the PR checks), and facelab checks itself with

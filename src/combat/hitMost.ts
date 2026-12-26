@@ -4,21 +4,26 @@
 // (net/sync.ts `onGuestHits`): every game judges its own hero's hits, so a game patched to report more was believed.
 import { CLASSES } from '../data/classes/index';
 import { COLOSSUS } from '../data/colossusForm';
-import { FRENZY, POUNCE } from '../data/balance';
+import { BACKSTAB, FRENZY, POUNCE } from '../data/balance';
 import { LEGAL } from '../data/legal';
 import { G } from '../state';
 import { DAMAGE_ROLL } from './damage';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import type { ClassDef, SkillDef } from '../types';
+import { BRACE } from './heldStrikes';
 
 /** A skill's biggest base for a hit: its damage (two-handed, where it has one), each Frenzy stack it can spend at its
  *  most and a leap's slam behind it, a drawn shot's full-draw bonus. */
 function skillMost(def: SkillDef): number {
-  const damage = Math.max(def.damage ?? 0, def.both?.damage ?? 0);
+  const variants = [def, ...Object.values(def.styles ?? {}), ...Object.values(def.weapons ?? {})];
+  const damage = Math.max(def.both?.damage ?? 0, ...variants.map(v => v.damage ?? 0));
+  const combo = Math.max(1, ...variants.flatMap(v => v.combo?.cuts.map(cut => cut.damage) ?? []));
   const stacks = def.perStack ? def.perStack * FRENZY.unchained : 0;
   const slam = def.perStack ? 1 + POUNCE.slam : 1;
-  return (damage + stacks) * slam * (1 + (def.fullBonus ?? 0));
+  // (the Sword's poke from behind, held as long as it gains by)
+  const stab = def.impl === 'cleave' ? BACKSTAB.damage * (1 + BRACE.power) : 1;
+  return (damage * combo + stacks) * slam * stab * (1 + (def.fullBonus ?? 0));
 }
 
 const baseMosts = new Map<string, number>();

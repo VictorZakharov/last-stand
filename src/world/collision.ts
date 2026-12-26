@@ -1,7 +1,7 @@
 // Circle-vs-world collision: static obstacles and the arena's wall as it's drawn (`world/wall.ts`).
 import { Geometry, Mat4, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { FOE_SPACE } from '../data/balance';
+import { FOE_SPACE, SWORD_ROOM } from '../data/balance';
 import { foeGridMaxRadius, queryFoeBox, separateFoeGrid, trackFoeGridStep } from './foeGrid';
 import { wasmSeparatedThisTick } from '../entities/swarmWasm';
 import { groundHeight, standsAloft } from './ground';
@@ -270,6 +270,8 @@ const placedHere = (e: Enemy): boolean => e.carried !== null || e.ownFor >= 0;
  *  from where the host threw it; kept off each other alone, one ran into a copy not yet met and was shoved out of
  *  it 73 cm in a frame as it was met). */
 const _playerNearFoes: Enemy[] = [];
+/** How much further than their bodies a hero's lone Sword keeps foes from him (m). */
+const roomOf = (p: Player): number => (p.weaponStyle === 'oneHanded' && p.gear.weapon === 'Sword' ? SWORD_ROOM : 0);
 
 export function separateEnemies(ownOnly = false): void {
   const list = G.enemies;
@@ -305,7 +307,7 @@ export function separateEnemies(ownOnly = false): void {
       }
       if (!moves(a)) continue;
       const dx = a.pos.x - p.pos.x, dz = a.pos.z - p.pos.z;
-      const min = a.radius + p.radius;
+      const min = a.radius + p.radius + (a.def.dummy || a.rooted > 0 || a.carried ? 0 : roomOf(p));
       const d2 = dx * dx + dz * dz;
       if (d2 < min * min && d2 > 1e-6) {
         const d = Math.sqrt(d2);

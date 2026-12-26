@@ -4,12 +4,14 @@ import { resolve } from 'node:path';
 /** the switches that take nothing, by the field each sets */
 const SWITCHES = {
   '--film': 'film', '--watch': 'watch', '--keep': 'keep', '--stop': 'stop', '--join': 'join', '--where': 'where',
-  '--bake': 'bake', '--check': 'check', '--quick': 'quick',
+  '--bake': 'bake', '--check': 'check', '--quick': 'quick', '--steps': 'steps', '--fx': 'fx',
 };
 /** the ones that take a word, read as the function says, for a play */
 const TAKES = {
   '--views': ['views', (word) => word.split(',')],
   '--at': ['moments', (word) => word.split(',').map(Number)],
+  '--every': ['every', Number],
+  '--high': ['high', Number],
   '--name': ['name', String],
   '--set': ['sets', readSets],
   '--tries': ['tries', readTries],

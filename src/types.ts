@@ -84,6 +84,11 @@ export interface SkillDef {
   cooldown: number;
   /** the cast's length; for a drawn shot (`draw`) what follows the release: the follow-through and the next arrow */
   castTime: number;
+  /** A chain of attacks. Times scale the weapon's cast time, damage scales one hit. */
+  combo?: {
+    buffer: number; grace: number; turn: number;
+    cuts: readonly { time: number; fireAt: number; damage: number; arc: number; knock: number; step: number }[];
+  };
   channel?: boolean;
   /** made to tear through a crowd (a charge, a blink, a leap over it): the foes in the hero's way don't slow him as
    *  it moves him, cast or held (`CROWD_DRAG`, entities/crowdDrag.ts), where every other skill's movement is slowed */
@@ -224,6 +229,8 @@ export interface SkillDef {
   /** its tuning with the weapons held one way, over its own (a two-hander's slower, heavier blows, two blades' quicker,
    *  lighter ones): `loot/loadout.ts` `forStyle` */
   styles?: Partial<Record<HeldStyle, StyleTuning>>;
+  /** Tuning particular to a weapon base within a style. */
+  weapons?: Record<string, StyleTuning>;
   /** set by a style's tuning: what that way of holding the weapons does to its damage, in a few words, which its
    *  tooltip adds to what its figures are made of (Bull Rush's shield, #398) */
   styleNote?: string;
@@ -272,7 +279,7 @@ export interface HallDef {
 }
 
 /** What a weapon style may change of a skill. */
-export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy'>>;
+export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
 
 export interface ClassDef {
   id: string;
@@ -662,11 +669,15 @@ export interface BossLook {
  *  or at once without one). */
 export interface ActionState {
   name: string; t: number; hit?: number; time?: number; open?: number;
+  /** a pair's press that may yet be a tap or a hold: through the eyes nothing is shown of it till it's known */
+  undecided?: boolean;
+  /** a pair's quick cut through the eyes: how far on it is (0 its wind-up, 1 its blow, 2 settled), `t` being eased */
+  cutBeat?: number;
   /** a drink of the tavern's ale (`name` 'drink'): its beats and its mug, not the draught's (models/flask.ts) */
   ale?: import('./data/tavern').BrewId;
   /** a channel cast with no weapon held: the hands it's cast from (`Player.hands`) */
   hands?: CastHands;
-  /** a spin: how far round the body has turned since it began (rad, to the left) */
+  /** A spin's rotation so far or the turn into a cut (rad, to the left). */
   turn?: number;
   /** a bow: how far it is drawn (0..1, of the full draw's time) and, once loosed, the seconds since, and the arrow's
    *  angle above level for the target */
@@ -679,6 +690,8 @@ export interface ActionState {
    *  1 a slam, 2 a quake), and a flurry's blows so far with the share of the next thrown (Rampage's: 2.4 the third
    *  blow two fifths out) */
   form?: number; beat?: number;
+  /** An armed basic attack, including the strides leading to contact. */
+  cleave?: import('./combat/cleaveMotion').CleaveBeat;
   /** a punch's hand where its skill chose it: +1 the lead hand's jab, -1 the rear hand's cross (else they take turns) */
   hand?: number;
   /** Height in the world for a punch meeting a bolt, seen from outside. */
@@ -703,6 +716,21 @@ export interface AnimState {
   lean?: number;
   action: ActionState | null;
   hit: number;
+  /** Incoming blow in the hero's frame, aged on the simulation clock. */
+  flinch?: { age: number; angle: number; heavy: boolean };
+  /** Weight taken on the knees and shoulders by a heavy impact. */
+  recoil?: number;
+  /** Signed turn and downward compression during a paired hit. */
+  twist?: number;
+  crush?: number;
+  /** A foe bracing, then taking weight on the legs and trailing the chest. */
+  brace?: number;
+  load?: number;
+  trail?: number;
+  catchStep?: number;
+  back?: number;
+  /** Remaining weight of a cancelled enemy attack. */
+  attackWeight?: number;
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them
    *  (the wrists, the sleeves): the map held in both hands through the eyes (entities/heldMap.ts) */
   over?: (() => void) & { legs?: (stride?: number) => void };
@@ -716,6 +744,8 @@ export interface AnimState {
   blockHit?: number;
   /** the warrior with both hands empty: his fists held up in their guard (foes on him, hurt or striking a moment ago) */
   guard?: boolean;
+  /** Lone Sword travelling from the belt (0) into the right hand (1). */
+  swordDraw?: number;
   /** -1 = alive, otherwise 0..1 death progress */
   dead: number;
   /** a boss with a fight in phases (`EnemyDef.bossKit`): what its model shows of it */
@@ -730,6 +760,8 @@ export interface AnimState {
   strike?: Struck | null;
   /** he watches a chess piece in his hand: his head wanders nowhere */
   watches?: boolean;
+  /** Running into the wind-up of a combo attack. */
+  approach?: boolean;
   /** turns the chest, neck and head onto what the character looks at: a model with cloth calls it before
    *  the leg IK and the cloth step, so the sleeves follow the arms the turn moves; `weight` 0 eases the look back
    *  ahead (a drawn bow's aim: left uncalled, a glance's eyes stayed turned and its head snapped back) */
@@ -825,7 +857,7 @@ export interface Model {
    *  a headshot (combat/strikes.ts `onHead`; with `joints`, theirs) */
   head?: Node;
   /** A horizontal impact in world space for models that physically react to a hit. */
-  impact?(x: number, z: number): void;
+  impact?(x: number, z: number, knock?: number): void;
   /** a hero's hands (models/hands.ts: the lab's `hands` builds one alone from them) */
   readonly hands?: { L: Hand; R: Hand };
   /** its arms' build, where what dresses its forearms is sized on it (models/build.ts) */
@@ -841,6 +873,8 @@ export interface Model {
    *  of their own over the world's (core/renderer.ts `drawArms`); none: by the world's. Null: by their own camera at the
    *  world's lens this frame (drawn over the world, as large as the world would draw them) */
   armsFov?(): number | null;
+  /** whether the arms are out of his own sight now (nothing in his hands to show); they still cast his shadow */
+  armsAway?(): boolean;
   /** cloth simulated on the model's own joints (a sleeve; models/sleeve.ts): stepped in `animate` */
   readonly cloths?: { update(dt: number): void; reset(): void }[];
   /** re-settle simulated parts after a teleport */
@@ -856,6 +890,8 @@ export interface Model {
   /** the weapons a strike is swinging this frame (none between strikes): what the swing's trail follows
    *  (fx/swingTrail.ts) */
   readonly swung?: readonly Blade[];
+  /** Final visual constraints that depend on other actors' completed poses. */
+  finishPose?(): void;
   /** through the eyes, the arm a swing keyed this frame (camera space, m; null when none did): what the lab holds the
    *  drawn arm to */
   readonly swingKeyed?: KeyedArm | null;
@@ -903,7 +939,11 @@ export interface KeyedArm {
 
 /** a held weapon's striking part, by two points on its grip: from near a blade's root to its point, or a head's lower
  *  end to its top */
-export interface Blade { from: Node; to: Node }
+export interface Blade { from: Node; to: Node; /** a pair's cool or warm edge (-1, 1), or a strike held to its full strength (2) */ trail?: -1 | 0 | 1 | 2;
+  /** its trail stays longer and stands out more: a cut whose blade goes edge-on to the eye behind him */ long?: boolean;
+  /** thrust, not swung: its point leaves a thin streak, turned to the eye */ thrust?: boolean;
+  /** it may strike, but leaves no trail yet: he is only raising it */ quiet?: boolean;
+  /** how wide its trail is laid across its path where that is seen edge on (m), if not `long` */ laid?: number }
 
 export interface XZ { x: number; z: number }
 export interface XYZ { x: number; y: number; z: number }

@@ -84,7 +84,7 @@ const lastIn = (cast: RowCast) => cast.frames.filter((frame) => frame.inCast).po
  * the first press, `rest`) the forehand; each straight after another (begun away from rest) not back at rest before
  * its blow; and the last one's end held at least `HELD_LEAST`. Its lines and problems.
  */
-export function rowOfCuts(casts: RowCast[], rest: RestBlades, frameMs: number):
+export function rowOfCuts(casts: RowCast[], rest: RestBlades, frameMs: number, ofChain = false):
   { lines: string[]; problems: string[] } {
   const lines: string[] = [];
   const problems: string[] = [];
@@ -115,7 +115,8 @@ export function rowOfCuts(casts: RowCast[], rest: RestBlades, frameMs: number):
   const held = heldAfter(casts[casts.length - 1], frameMs);
   if (held !== null) {
     lines.push(`the last cut's end held ${held.toFixed(0)} ms before the arms went back`);
-    if (held < HELD_LEAST) problems.push(`the last cut's end is held ${held.toFixed(0)} ms (at least ${HELD_LEAST}: `
+    // (a chain's next cut is taken up from wherever his arms have got to on their way back)
+    if (held < HELD_LEAST && !ofChain) problems.push(`the last cut's end is held ${held.toFixed(0)} ms (at least ${HELD_LEAST}: `
       + 'a while for another attack to follow it)');
   }
   return { lines, problems };

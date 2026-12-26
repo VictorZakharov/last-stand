@@ -1,6 +1,6 @@
 // One shared mesh per shape. The middle ridge catches the light, the two
 // sides fall away at different rates. No extra lights or shader variants.
-import { floats, Geometry, Mesh, type Vec3 } from '../engine/api/index.ts';
+import { floats, Geometry, Mesh, Vec3, type Node } from '../engine/api/index.ts';
 import { additive } from '../core/materials';
 import type { Player } from '../entities/player';
 import { G } from '../state';
@@ -85,7 +85,7 @@ export function warLight(shape: Shape, tint = 0xffffff) {
 // Bound concurrent contact flashes even if a sweep finds an entire wave.
 let contacts = 0;
 type Point = Pick<Vec3, 'x' | 'z'>;
-export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: number, size: number, heading = 0, height?: number) {
+export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: number, size: number, heading = 0, height?: number, on?: Node) {
   const touch = height !== undefined;
   if (touch && contacts >= 6) return;
   if (touch) contacts++;
@@ -93,13 +93,19 @@ export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: numbe
   mesh.position.set(at.x, height ?? groundHeight(at.x, at.z) + 0.055, at.z);
   mesh.rotation.y = heading;
   G.scene.add(mesh);
-  const life = touch ? 0.19 : shape === 'sun' ? 1.12 : shape === 'rage' ? 0.81 : 0.53;
+  // (a blow's mark goes with the body it's on: left where it landed, it hung in the air beside a foe knocked away)
+  const from = on?.getWorldPosition(new Vec3()), now = new Vec3();
+  const life = touch ? 0.14 : shape === 'sun' ? 1.12 : shape === 'rage' ? 0.81 : 0.53;
   let elapsed = 0;
   const effect = addEffect({
     update(dt: number) {
       elapsed += dt;
       const t = Math.min(1, elapsed / life), push = 1 - (1 - t) ** 4;
       const r = size * (0.19 + 0.81 * push);
+      if (on && from && height !== undefined) {
+        on.getWorldPosition(now).sub(from);
+        mesh.position.set(at.x + now.x, height + now.y, at.z + now.z);
+      }
       mesh.scale.set(r, shape === 'rage' ? size * push : r, r);
       if (shape === 'rage') mesh.rotation.y = heading + t * 1.64;
       mesh.material.opacity = shape === 'sun' ? 0.76 * push * (1 - t * t)

@@ -671,6 +671,39 @@ export function noise3(seed: number): (x: number, y: number, z: number) => numbe
   };
 }
 
+/** each geometry's faces and normals turned about, made once */
+const turnedFaces = new WeakMap<Geometry, Geometry>();
+/** The meshes under `node`, which a scale of -1 mirrors, given faces wound the other way and their normals turned
+ *  about, so they face out again and are lit from outside: the engine draws a mirrored part's faces as they're wound, and
+ *  its normals by the model's cofactors, which a mirror turns inwards. The points are the same ones. */
+export function facesOutMirrored(node: Node): void {
+  node.traverse((part) => {
+    if (part instanceof Mesh) part.geometry = turned(part.geometry);
+  });
+}
+function turned(geometry: Geometry): Geometry {
+  const made = turnedFaces.get(geometry);
+  if (made) return made;
+  const { index } = geometry, count = index?.count ?? geometry.attributes.position.count;
+  const order = Array.from({ length: count }, (_, i) => {
+    const corner = i - (i % 3) + [0, 2, 1][i % 3];
+    return index ? index.getX(corner) : corner;
+  });
+  const out = new Geometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) out.setAttribute(name, attribute);
+  const { normal } = geometry.attributes;
+  if (normal) {
+    const about = normal.clone();
+    for (let i = 0; i < about.count; i++) about.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+    out.setAttribute('normal', about);
+  }
+  out.setIndex(order);
+  out.groups = geometry.groups;
+  out.userData = geometry.userData;
+  turnedFaces.set(geometry, out);
+  return out;
+}
+
 /** Mirror a non-indexed geometry across x = 0, keeping its triangles facing out. */
 export function mirrorX<G extends Geometry>(g: G): G {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;

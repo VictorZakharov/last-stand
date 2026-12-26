@@ -5,7 +5,7 @@ export const TIPS: string[] = [
   'You only see the rarity of what you carry. Bank to find out what it is. Is one more wave worth the risk?',
   'Remap keys in the inventory (I): click a key, then a skill from the Spellbook or Arsenal. A skill can sit on several keys, and they share its cooldown.',
   'Each class keeps its own gear, inventory, stash and records. Change hero in the hall of heroes.',
-  "The Warrior's Rending Cleave restores energy for every foe it hits.",
+  "Land two Rending Cleaves, then turn toward a fresh pack for a wide finishing sweep.",
   'Right-click gear to equip it. Shift-click it, or drag it out onto the floor, to throw it there: click its name there to pick it up again. Whatever is left there is lost when a run starts.',
   'The mouse wheel zooms the camera in and out. Hold the middle button and drag to rotate it.',
   'On a phone or tablet, drag a skill button to aim it and let go to cast. A tap casts at the nearest foe.',

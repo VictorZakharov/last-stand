@@ -3,7 +3,7 @@
 // plays a motion's file again as it changes.
 import { Box3, LitMaterial, Mesh, Vec3, World } from '../../src/engine/api/index.ts';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
-import { initRenderer } from '../../src/core/renderer';
+import { frameRect, initRenderer } from '../../src/core/renderer';
 import { preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
 import { G } from '../../src/state';
@@ -11,10 +11,14 @@ import { setRelief } from '../../src/world/ground';
 import { envMap } from '../../src/world/props';
 import type { Lab } from '../lab/page/lab';
 import { cameraOn, studio, studioPicture } from '../lab/page/studio';
+import { ARMS_LAYER } from '../../src/core/layers';
+import { buildHumanoid } from '../../src/entities/models/rig';
 import { Actor, type Read, type Spot } from './actor';
+import { StrikeEffects } from './effects';
 import { flowsOf, stopsOf, type Flow } from './flow';
 import type { KeeperAsked, KeeperPlayed } from './keeper';
 import type { ScholarAsked, ScholarPlayed } from './scholar';
+import { Striker, type Fault } from './striker';
 import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
 import { checkMotion, type Motion } from './motion';
 
@@ -25,12 +29,19 @@ const VIEWS: Record<string, [number, number, number]> = {
   right: [-1, 0.15, 0.25],
   back: [-0.35, 0.2, -1],
   above: [0.1, 1.4, 0.6],
+  /** as the game is seen from above, him going away from the eye */
+  top: [-0.2, 1.15, -1],
 };
 /** what a picture takes in (m): him standing, and what he lays beside him */
 const FRAMED = new Box3(new Vec3(-0.95, -0.05, -0.35), new Vec3(0.95, 1.95, 0.65));
+/** ...and a strike: his foes too */
+const FOUGHT = new Box3(new Vec3(-1.35, -0.05, -0.8), new Vec3(1.35, 2.35, 1.9));
 const LENS = 26;
 /** and what a picture of a hand close up does, from its middle (m) */
 const CLOSE = 0.2;
+/** how far before him a foe stands to be struck (m), and how wide a picture through his eyes is by its height */
+const FOE_AT = 1.75;
+const EYES_SHAPE = 1.25;
 /** and its width by its height */
 const SHAPE = 1;
 /** the game's steps a second */
@@ -45,14 +56,22 @@ export interface Asked {
   film?: number;
   /** where his joints and gear are at each moment, and no pictures */
   where?: boolean;
+  /** the strikes' own effects too (effects.ts) */
+  fx?: boolean;
 }
 
 export interface Played {
   /** each view's pictures in turn, JPEG data URLs */
   pictures: Record<string, string[]>;
-  read: Omit<Read, 'moves'> & { flows: Record<string, Flow[]>; stops: number[] };
+  /** what his eyes would find wrong with his strikes */
+  faults: Fault[];
+  /** how each of his blows is struck */
+  power?: string[];
+  blows?: Striker['blows'][number][];
+  /** what was read of a motion (none of strikes) */
+  read?: Omit<Read, 'moves'> & { flows: Record<string, Flow[]>; stops: number[] };
   /** by moment, where asked for */
-  where: { t: number; spots: Record<string, Spot> }[];
+  where?: { t: number; spots: Record<string, Spot> }[];
   took: { build: number; solve: number; play: number };
 }
 
@@ -102,10 +121,66 @@ function cameraOf(view: string, actor: Actor): ReturnType<typeof cameraOn> {
   return cameraOn(round, VIEWS[side], [0, 1, 0], LENS, SHAPE);
 }
 
+/** Who he strikes: a plain body so far to his left and ahead of him (m), facing him. */
+function foe([left, ahead]: [number, number]): World['children'][number] {
+  const { root } = buildHumanoid({ skin: new LitMaterial({ color: 0x8998a8, roughness: 0.84 }) });
+  root.position.set(left, 0, ahead);
+  root.rotation.y = Math.atan2(-left, -ahead);
+  return root;
+}
+
+/** `motion`'s strikes played, once through his eyes and once as others see him, as `asked`. */
+async function strike(motion: Motion, { views, moments, film, fx }: Asked): Promise<Played> {
+  const began = performance.now();
+  const pictures: Record<string, string[]> = Object.fromEntries(views.map((view) => [view, []]));
+  const faults: Fault[] = [];
+  const power: string[] = [];
+  const blows: Striker['blows'][number][] = [];
+  let build = 0;
+  for (const eyes of [true, false]) {
+    const seen = views.filter((view) => (view === 'eyes') === eyes);
+    if (!seen.length) continue;
+    const from = performance.now();
+    const striker = new Striker(motion, eyes, frameRect().width / frameRect().height);
+    build += performance.now() - from;
+    const scene = studio(true);
+    const foes = motion.foes ?? [[0, FOE_AT]];
+    scene.add(striker.model.root, ...(fx ? [] : foes.map(foe)), ...setting(motion));
+    const effects = fx ? new StrikeEffects(striker, scene, foes) : null;
+    const cameras = seen.map((view) => (eyes ? striker.camera : cameraOn(FOUGHT, VIEWS[view], [0, 1, 0], LENS, SHAPE)));
+    const left = [...(moments ?? [])].sort((a, b) => a - b);
+    let step = 0;
+    const every = film ? Math.round(STEPS / film) : 1;
+    await striker.play(motion.seconds, 1, async (t) => {
+      effects?.step(1 / STEPS, cameras[0]);
+      if (step++ % every) return;
+      if (!film && !(left.length && t >= left[0] - 1e-6)) return;
+      left.shift();
+      scene.updateMatrixWorld(true);
+      for (const [k, view] of seen.entries()) {
+        const arms = eyes ? striker.armsCamera() : null;
+        arms?.layers.set(ARMS_LAYER);
+        const shape = eyes ? EYES_SHAPE : SHAPE;
+        const image = await studioPicture({ drawing: false } as Lab, scene, cameras[k], shape, arms, fx);
+        pictures[view].push(jpegOf(image));
+      }
+    });
+    faults.push(...striker.faults);
+    power.push(...striker.power);
+    blows.push(...striker.blows);
+    effects?.end();
+    scene.remove(striker.model.root);
+    striker.model.dispose();
+  }
+  const play = performance.now() - began - build;
+  return { pictures, faults, power, blows, took: { build, solve: 0, play } };
+}
+
 /** `motion` played, pictured as `asked`. */
-async function play(motion: Motion, { views, moments, film, where: asksWhere }: Asked): Promise<Played> {
+async function play(motion: Motion, { views, moments, film, fx, where: asksWhere }: Asked): Promise<Played> {
   await booted;
   checkMotion(motion);
+  if (motion.strikes || motion.taps || motion.block) return strike(motion, { views, moments, film, fx });
   const marks = [performance.now()];
   const actor = new Actor(motion);
   marks.push(performance.now());
@@ -123,7 +198,7 @@ async function play(motion: Motion, { views, moments, film, where: asksWhere }: 
   const pictures: Record<string, string[]> = Object.fromEntries(views.map((view) => [view, []]));
   const left = [...(moments ?? [])].sort((a, b) => a - b);
   const every = film ? Math.round(STEPS / film) : 1;
-  const where: Played['where'] = [];
+  const where: NonNullable<Played['where']> = [];
   await actor.play(motion.seconds, every, async (t) => {
     if (!film && !(left.length && t >= left[0] - 1e-6)) return;
     left.shift();
@@ -144,7 +219,7 @@ async function play(motion: Motion, { views, moments, film, where: asksWhere }: 
   const { moves, ...read } = actor.read;
   const flows = Object.fromEntries(Object.entries(moves).map(([piece, samples]) => [piece, flowsOf(samples)]));
   const stops = stopsOf(moves.weapon ?? []);
-  return { pictures, read: { ...read, flows, stops }, where, took: { build, solve, play: played } };
+  return { pictures, faults: [], read: { ...read, flows, stops }, where, took: { build, solve, play: played } };
 }
 
 function jpegOf(image: ImageData): string {

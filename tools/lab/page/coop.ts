@@ -87,6 +87,9 @@ export { coopHeroFireRooted, coopHeroFireSnare } from './coopHeroFireVines';
 export {
   coopColossusHits, coopColossusHusk, coopColossusHuskHere, coopColossusReady, coopColossusSeen, coopColossusStep,
 } from './coopColossus';
+export { coopStumbleHusk, coopStumbleSeen, coopStumbleThrow } from './coopStumble';
+export { coopDuelFeintBegin, coopDuelFeintSeen, coopDuelArm } from './coopDuelFeint';
+import { feintInput } from './coopDuelFeint';
 export { coopMarksReady, coopMarksSeen } from './coopMarks';
 export {
   coopHeroFireDeal, coopHeroFireFramed, coopHeroFireHead, coopHeroFireHold, coopHeroFireShare, coopHeroFireTaken,
@@ -1649,6 +1652,8 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
   const inputOf = (frame: number): Frame => {
     const end = endInput();
     if (end) return end;
+    const feint = feintInput();
+    if (feint) return feint;
     const duel = duelInput(play.frame + frame);
     if (duel) return duel;
     const lobby = lobbyCastInput(play.frame + frame);

@@ -4,6 +4,7 @@
 // legs -- <tape>`): there the port is held to the page's joints call for call, and timed natively.
 import { LegIK } from '../../../src/entities/models/ik';
 import { LEGS_RUST } from '../../../src/entities/models/rustLegs';
+import { QUICK, type Footing } from '../../../src/entities/movement';
 import type { Joints } from '../../../src/entities/models/rig';
 import type { Node } from '../../../src/engine/api/index.ts';
 import { GROUND_EDGES, GROUND_LEVELS, reliefNow } from '../../../src/world/ground';
@@ -214,9 +215,10 @@ class Recorder {
   /** Every call the game makes wrapped. */
   install(): void {
     const num = (value: unknown, otherwise: number): number => (typeof value === 'number' ? value : otherwise);
-    this.method('intend', KIND.intend, ([goal, facesWay]) => {
+    this.method('intend', KIND.intend, ([goal, facesWay, footing]) => {
       const at = goal as Vec3;
-      return [at.x, at.z, facesWay ? 1 : 0];
+      const feet = (footing ?? QUICK) as Footing;
+      return [at.x, at.z, facesWay ? 1 : 0, feet.push, feet.brake];
     });
     this.method('stance', KIND.stance, ([i, x, z, yaw]) => [
       num(i, 0), x === null ? 1 : 0, num(x, 0), num(z, 0), num(yaw, 0),

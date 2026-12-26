@@ -14,7 +14,7 @@
 
 - `cloud` opens the save slots as the village has them (`cloudAtChronicle` in `cloud.ts`): the Save slot button is on the chronicle's card, so the hero is stood at the chronicle with its card open first. Clicked where the village hides it, `cloud` and `cloud --google` stopped at their first step.
 
-The lab inside the game's page: TypeScript, typechecked with the game (`tsconfig.json` includes it) and imported as the game imports its modules, so there's one copy of each. `lab.ts` is the lab a measure is given (the clock, input, set-ups, pictures), `commands/` the functions the session calls by name (a module each: `commands/AGENTS.md`), and each command's measure has a module of its own (`gait.ts`, `spawns.ts`...), with the pieces measures share (`geometry.ts`, `corners.ts`, `screenCells.ts`, `flashes.ts`, `legTrace.ts`...), the pictures' looks (`looks.ts`: wireframe, faces, parts, skeleton) and the drawing buffer read back (`pixels.ts`), and `live`'s steps (`live.ts`).
+The game's TypeScript build includes the lab page. `lab.ts` provides the clock, input, fixtures and pictures. Each command has an entry point in `commands/` (see `commands/AGENTS.md`) and a measure here such as `gait.ts`. Measures share helpers including `geometry.ts`, `corners.ts`, `screenCells.ts`, `flashes.ts` and `legTrace.ts`. `looks.ts` selects wireframe, faces, parts or skeleton, `pixels.ts` reads the drawing buffer and `live.ts` handles interactive steps.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab's own [`tools/lab/AGENTS.md`](../AGENTS.md) (what the lab gives a measure, and what keeps it repeatable).
 
@@ -66,6 +66,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
+- `cleaveShowcase.ts` records the game with the inputs it received. `stage.ts` renders the isolated Warrior on a white floor in Bulwark. See the recording instructions in `../AGENTS.md`.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw
   at its first draw; a canary of a three material of its own (sheen, iridescence) makes no pipeline of its own there,

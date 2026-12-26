@@ -3,6 +3,7 @@
 // strapped boots. Carries the equipped weapon and shield, and wears only the armour
 // equipped: without a chest item the quilted gambeson, trousers and boots under it, without a hands item
 // bare hands below the gambeson's sleeves. Fully procedural.
+import { ShieldInView } from './shieldEyes';
 import { Euler, Geometry, Mat4, Maths, Mesh, Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -10,15 +11,38 @@ import { leather as leatherMaps, mail as mailMaps, cloth as clothMaps, steel as 
 import { engravedSteel, projectUV, steelRegion } from '../../core/engraving';
 import { WRIST_INSIDE, footToFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands, type RestTurn } from './sit';
 import { buildHumanoid, joint, resetPose, walkCycle, idle, heroFall, pulse, ramp, reachArm, groundFeet, runShareOf, disposeGeometries } from './rig';
-import { Sculpt, stripRig, lathe, fighterWrapSteps } from './shapes';
+import { facesOutMirrored, Sculpt, stripRig, lathe, fighterWrapSteps } from './shapes';
 import { buildTrousers, type TrouserCut } from './trousers';
 import { ovalTube, wristBent, wristOf } from './wrist';
 import { FurSway } from './furSway';
+import { Carriage } from './carriage';
 import { LegIK, IK } from './ik';
 import { LegsEase } from './legsEase';
-import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
-import { bodyShape, clampWrist, GRIPPED_FLEXION, twistAngle } from './anatomy';
+import { fitArm, forgetArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
+import { bodyShape, clampAnkle, clampWrist, drawnHand, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle, wristAngles, wristTurn } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
+import { cleavePose, CutGrip, CutRoll, PairGuard } from './cleavePose';
+import { CUT, isGreat, kindOf } from '../../combat/chainLinks';
+import { pairStrikes, STRIKES as STRIKES_HELD } from '../../combat/heldStrikes';
+import { eyesHeld, turnedOnto } from './chainEyes';
+import { foreSleeve } from './foreSleeve';
+import { pairArm, type PairMove } from './pairEyes';
+import { bothStrike, PAIR_HOME, PairLink, pairBody, pairFeet, pairHeld, pairHome, pairLink, pairStruck, pairWay, lunged, SQUARED_UP, squareUp } from './pairChain';
+import { chainBody, chainFeet, chainHeld, comesRound, READIED } from './swordChain';
+import { handsFor, heaved, ownBody, hungLow, ownWay } from './greatOwn';
+import { inItsPlane } from './greatPlane';
+import { heldBetween, heldOver, READY, coiledIn, readyFeet, struckFeet, struckHeld } from './swordReadyPose';
+import { meetStroke } from './swordPose';
+import type { CleaveBeat } from '../../combat/cleaveMotion';
+import { BRACE as BRACE_HOLD, gathered, settling, type Brace, type Strike } from '../../combat/heldStrikes';
+import { HEW_BACK, hewBack, type Held } from '../../combat/swordHew';
+import { SWORD_CARRY } from '../../data/sword';
+import { SwordCarry } from './swordCarry';
+import { clearMace, meetMace } from './macePose';
+import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
+import { silhouette } from './cleaveBody';
+import type { CutBody } from '../../combat/cleaveProfile';
+import { syncCrowdUnder } from './crowdSync';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
@@ -29,7 +53,6 @@ import { sheetHeld } from './sheetHold';
 import { axe, greataxe, greatsword, mace, maul, sword, STRIKES_WITH, type WeaponMaterials } from './weapons';
 import { clamp, lerp, mulberry, damp } from '../../util';
 import { groundHeight } from '../../world/ground';
-import { propTopAt, wallTopAt } from '../../world/tops';
 import {
   fromEyes, dirFromEyes, intoEyes, dirIntoEyes, fromScreen, turnTowards, ViewFade,
 } from '../eyesFrame';
@@ -38,7 +61,7 @@ import {
 } from '../viewSwing';
 import { tunable } from '../../core/tuning';
 import { armSection, FIGHTER_FOREARM, HEAVY, type ArmBuild } from './build';
-import { FANGS } from '../../data/balance';
+import { CLEAVE, FANGS } from '../../data/balance';
 import {
   FIST, fistGuard, fistStance, fistPunch, fistRampage, fistPounce, fistRush, fistWrath, fistLine, fistsLens,
 } from './warriorFists';
@@ -46,14 +69,46 @@ import type { Hand } from './hands';
 import { reachForGrip } from './colossusHands';
 import {
   TWO_FORE_CUT, TWO_FORE_ROW, TWO_BACK_CUT, TWO_OUTS, twoRestOf, ONE_FORE_CUT, ONE_FORE_ROW, ONE_BACK_CUT, ONE_BACK_OUT,
-  CUT_TURN, TWO_CUT_TURN, DUAL_CUT, DUAL_CUT_TURN,
+  CUT_TURN, TWO_CUT_TURN, DUAL_CUT, DUAL_CUT_TURN, FANG_CUT,
   ONE_POWER,
   TWO_SPINS, TWO_POWERS, TWO_SMITES,
 } from './warriorEyes';
 import { built, type ModelSteps } from './steps';
 import { Dye } from './dye';
+import { LegEase } from './legEase';
 import { ItemGlows } from './itemGlow';
 import type { ActionState, AnimState, Blade, Fist, Gear, KeyedArm, LowerGrip, Model, SitHands, SitTurn, Struck } from '../../types';
+
+/** how fast his elbow comes round the line from shoulder to hand in a cut of the chain (rad/s) */
+const ROLLS_AT = 14;
+/** how far round in his palm a thrust's handle may lie (rad), diagonal as in a handshake: held as for a cut, the wrist
+ *  couldn't lay the blade along the arm, and at full reach the point swung 40 degrees aside */
+const POKE_SLANT = 0.85;
+/** The chain through his eyes: his chest's joint this far under them and further ahead (m), and the arm's reach. */
+const SHIELD_EYES = tunable('warriorShieldEyes', { shoulder: [-0.46, -0.5, 0] as [number, number, number], arm: [-0.35, 0, 0.1] as [number, number, number], elbow: -1.15 });
+const CHAIN_EYES = tunable('warriorChainEyes', { up: 0, out: 0, arm: 0.56, back: 24, flexed: 26, thumb: 16, little: 12, drawn: 2.5, below: 0.12, over: -0.35, across: -0.14, returns: -0.14, under: 0.5, low: 0.5, rolls: 85, bend: 20, folds: 50, eases: 3, slant: 17, swing: 70, lets: 0.09, thrust: 72 });
+/** how long a cut that starts from a guard takes to be on its own way (s) */
+const OUT_OF_GUARD = 0.17;
+/** ...and one that follows straight from another */
+const RUNS_ON = 0.06;
+/** ...and into a chain's first cut, whose keys begin at the low carry (s): straight up to its raise from where the last cut
+ *  ended. Over the time above, the blade dropped to the carry in three frames, a metre each, and was hauled up again */
+const STRAIGHT_UP = tunable('straightUp', { takes: 0.36 });
+/** a cut begun within this of the last leaves from where that one had the sword (s) */
+const CUT_AFTER = 0.1;
+/** ...and how long his arm takes to be all the guard's again after it (s) */
+const HEW_OUT = 0.36;
+/** an arm turned further than this in a frame has turned over (rad) */
+const FLIP = 0.35;
+/** how fast a joint of his arm turns in a strike before it lands and after (rad/s) */
+const ARM_TURN = 14, ARM_TURN_LIGHT = 20;
+/** how fast that elbow moves at most (m/s), and how far past its range the arm may be while it's on its way (degrees);
+ *  `drawn`: as fast, out of the sheath. (Its hand is up from the belt in a sixth of a second: the elbow left behind came over in
+ *  the blow itself, and the blade went back on its way.) */
+const HEW_ELBOW = tunable('hewElbow', { moves: 5, slack: 60, drawn: 9 });
+/** the beat a trail goes dark at over the shoulder, a lone one-hander's and one beside a shield: before the point comes back
+ *  and kinks it, after the blow (dark sooner, its end is left behind a blade still cutting: `lab trail`) */
+const TRAIL_DARK = tunable('trailDark', { one: 1.4, shield: 1.5 });
 
 /** sat, how a hand that holds a weapon turns as it goes down to his thigh (`models/sit.ts`, `restHands`), the left's
  *  and the right's, the weapon pointing down to where it's stood; an empty hand rests palm down. The small rise keeps
@@ -396,8 +451,23 @@ const _hangUp = new Vec3(), _hangRow = new Vec3();
 const WALK_BEND = 0.35;
 /** both hands empty: how much of a runner's pump his arms have at a run (of 1: bent near a right angle) */
 const BARE_PUMP = 0.12;
+// (his Sword at his belt, that arm pumps with the other: at the bare arms' share it hung still beside it as he ran)
+const SHEATHED_PUMP = 1.05;
 const alternates = (name: string | undefined): boolean => name === 'swing' || name === 'punch';
 /** both hands empty: the moves with the hands shut as fists */
+/** how much of his chest's turn into a wind-up his shield arm gives back */
+/** where the view sees least of an upper arm: down and behind the eyes */
+const OUT_OF_VIEW = new Vec3(0, -0.6, 0.8);
+/** how long his body goes on turning as it was when he's told another strike (s) */
+const GOES_ON = 0.05;
+/** The turn from `was` to `is`, in its own frame: its axis, as long as its angle (rad). */
+function turning(was: Quat, is: Quat): Vec3 {
+  const by = was.clone().invert().multiply(is);
+  if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
+  const sin = Math.hypot(by.x, by.y, by.z);
+  return new Vec3(by.x, by.y, by.z).multiplyScalar(sin > 1e-6 ? 2 * Math.atan2(sin, by.w) / sin : 2);
+}
+const SHIELD_STAYS = 0.85, UPRIGHT = new Vec3(0, 1, 0);
 const FISTED = new Set(['punch', 'rampage', 'pounce', 'bloodrush', 'wrath', 'block']);
 /** Through the eyes, a cut's end held this long (s) for another attack to follow it, the way back to rest after it
  *  (s), and a cut begun within the hold the next of a row: the other way round, from where the last left the blade;
@@ -405,15 +475,47 @@ const FISTED = new Set(['punch', 'rampage', 'pounce', 'bloodrush', 'wrath', 'blo
  *  rest swung left to right; and the arms went back to rest as each cut ended: "strikes feel fake and having no
  *  momentum") */
 const SWING_HOLD = 0.7, SWING_OUT = 0.4;
+/** a two-hander's lower hand run up the haft: how near the other it may come (m), and how fast it goes (a second) */
+const APART = 0.14, RUNS_UP = 16;
 /** Through the eyes, a two-hander's way back to its guard from where a cut's held end left it (s): keyed as a swing
  *  from there, its plane turned into the guard's (`TWO_OUTS`), then the guard faded in from its end (`OUT_REST`).
  *  (Faded straight there, the grip went straight across, the fist turned on its own, and the right wrist bent 11 to
  *  18 degrees past its range and the left shoulder 22.) And a one-hander's after its backhand, keyed so to where a
  *  forehand from rest starts (`ONE_BACK_OUT`) */
 const TWO_OUT = 0.45, ONE_OUT = 0.3, OUT_REST = 0.2;
+/** how long a pair's hand stays where its cut left it, under the view (s): as long as a lone weapon's, he seemed to have
+ *  lost one of the two for most of a second */
+const PAIR_HOLD = 0.12;
 /** Through the eyes, how long a dual wielder's cut takes to come from where its hand was, and its other hand to go
  *  back to rest from where its own cut left it (s) */
-const DUAL_BEGIN = 0.08, DUAL_BACK = 0.22;
+const DUAL_BEGIN = 0.1, DUAL_BACK = 0.1;
+/** a pair's hand goes back to its own side over this long, low across the view with its arm behind it (s). (Sent under the
+ *  view, a weapon left it at one corner and came up at the other with no arm on it.) */
+const PAIR_BACK = 0.23;
+/** ...low along the foot of the view, its head still in sight (m): straight back, it stood up across the foe as the
+ *  other hand cut */
+const PAIR_SAG = 0.12;
+/** Whether what a pair holds is only what a press makes by itself, his mouse still on its way to say another (his eyes alone:
+ *  both weapons came up for it each time, and one went down again as he pulled for the other's cut). */
+const untold = ({ pulled, strike, held }: Brace): boolean => !pulled && (strike === 'poke' || strike === 'under') && held < TOLD_BY;
+const TOLD_BY = 0.32;
+/** ...and one's back to its own side from a cut that ended on the other: it comes round under the view, not across it */
+const PAIR_WAY = tunable('warriorPairWay', { under: 0.85, out: -0.04, up: 0.16, back: 0.02 });
+/** (and `out`, `up`, `back`: how far the hand that waits is raised out of the way, over the other's cut as it comes across
+ *  low to that side (m), ready for its own: left where it was, the two weapons went through each other, and drawn down out
+ *  of the view, he had no weapons between two cuts) */
+/** ...how fast it goes, and comes back once the other's is spent (a second) */
+const PAIR_CLEARS = [26, 12] as const;
+/** how far a pair's handles lie across his palms through his eyes (degrees): as far as a lone weapon's (42), the heel of
+ *  the hand hung under the fist as a lump, his fingers hooked over the handle one by one */
+const PAIR_SLANT = 27;
+/** how long each hand takes back up from an overhead as the next cut begins (s): in 0.1 the weapon was up in two frames */
+const CHOP_LEFT = 0.15;
+/** the moves that pose the shield themselves through his eyes: run in behind, spun round with him, hung from the
+ *  arm that drinks */
+const OFF_VIEW_SHIELD = new Set(['charge', 'spin', 'drink']);
+/** a pair's weapons in an overhead: each this far to its own side (m) and turned out by this much (rad) */
+const PAIR_APART = tunable('warriorPairApart', { out: 0.03, turn: 0.17 });
 /** Through the eyes, how long a one-hander takes back to its rest out of Steel Tempest's spin (s): a body settling out
  *  of a second's spin, slower than out of a cut (as fast, 0.3 s, its blade swept up through the view at 15 m/s, as
  *  fast as a blow and unlit, after the trail) */
@@ -432,6 +534,10 @@ const BACK_DIP = [0.6, 1.4] as const;
  *  strike's own light, glinted where its hand had swept down and the ground had glowed: three flashes in a second
  *  there (lab `cast powerStrike --gear dual --views first`) */
 const POWER_RISE = 0.5;
+/** the share of the Sword's draw from which it comes up into his own view (later, it was there in two frames) */
+const DRAW_SEEN = 0.4;
+/** how far under where he holds it a weapon comes up from, out of his view (m) */
+const UNDER_VIEW = 0.5;
 const _dipAxis = new Vec3();
 /** A one-handed rest (`at`, the weapon's way `dir`, its flat `flat`) for a hand going back to it with `fading` of
  *  its last place still held: aimed below it by that much, the weapon turned down with its flat (`BACK_DIP`). */
@@ -443,8 +549,36 @@ function dipUnder(at: Vec3, dir: Vec3, flat: Vec3, fading: number): void {
   dir.applyAxisAngle(_dipAxis, BACK_DIP[1] * fading);
   flat.applyAxisAngle(_dipAxis, BACK_DIP[1] * fading);
 }
+/** A pair's waiting hand (`at`, on the right of the view) drawn out of the way of the other's blow by `share`. */
+function drawnBack(at: Vec3, share: number): void {
+  at.x += PAIR_WAY.out * share;
+  at.y += PAIR_WAY.up * share;
+  at.z += PAIR_WAY.back * share;
+}
 /** a blade's turn in the fist about its own length (third person): its flats along the palm, its edge (an axe's bit) out over the knuckles, as a real one is held */
 const MOUNT = -Math.PI / 2;
+/** a pair's held strikes before his eyes: each one's keys and the beat it waits at */
+const PAIR_MOVES: Record<Strike, { move: PairMove; waits: number }> = {
+  right: { move: 'cut', waits: 0.5 }, left: { move: 'cut', waits: 0.5 }, overhead: { move: 'smite', waits: 0.66 },
+  poke: { move: 'poke', waits: 0.62 }, under: { move: 'upswing', waits: 0.62 },
+};
+/** the beat a pair's overhead waits at as others see it, how far both weapons are drawn back before his eyes at a strike's
+ *  strongest (m), and how long they take up to their place there (s) */
+const PAIR_WAITS = { raised: 0.7, back: 0.05, raise: 0.25 };
+/** how much further he winds up behind each held strike at its strongest: his chest turned and leant (rad), his body sunk
+ *  and the hand drawn back and up (m) */
+const WOUND: Record<Strike, { turn: number; lean: number; sink: number; back: number; up: number }> = {
+  right: { turn: -0.2, lean: 0, sink: 0.05, back: 0.03, up: 0 },
+  left: { turn: 0.2, lean: 0, sink: 0.05, back: 0.03, up: 0 },
+  overhead: { turn: -0.14, lean: -0.2, sink: 0.07, back: 0.08, up: 0.03 },
+  poke: { turn: -0.16, lean: 0.04, sink: 0.05, back: 0.07, up: 0 },
+  under: { turn: -0.16, lean: 0.08, sink: 0.06, back: 0.04, up: -0.02 },
+};
+/** how long after his last blow, with no foe near, his guard comes down (s), and how he stands then: his feet under his
+ *  hips, his weight on both */
+/** a strike of this much power or more leaves the hot trail (held to its full, 1.5) */
+const FULL_TRAIL = 1.35;
+const EASES_AFTER = 2.5, EASE_FEET = [0.12, 0.03, 0.2, -0.13, -0.04, -0.3];
 const REST_FEET = [0.13, 0.09, 0.15, -0.14, -0.1, -0.55], FIGHT_FEET = [0.13, 0.22, 0.15, -0.14, -0.15, -0.55];
 // Step into a squat with the toes turned out so both hands can pass between the knees.
 const PICK_FEET = [0.25, -0.04, 0.62, -0.25, -0.04, -0.62];
@@ -477,6 +611,16 @@ function joltOf(blockHit: number, fp: boolean): number {
   return smooth(ramp(u, 0, JOLT_IN)) * (1 - smooth(ramp(u, JOLT_IN, 1))) * (fp ? FP_JOLT : 1);
 }
 const WIDE_FEET = [0.2, 0.08, 0.35, -0.2, -0.06, -0.45];
+/** Cleave: feet outside the hips, catching the weight on the side he turned to.
+ *  Keep the lead through a return cut. Flipping the stance every blow crosses both feet. */
+const _hewAt = new Vec3(), _hewBase = new Vec3(), _hewBlade = new Vec3(), _hewPalm = new Vec3();
+const DRAW_FEET = [0.31, 0.2, 0.32, -0.23, -0.12, -0.48];
+const CUT_LEFT = [0.23, 0.26, 0.15, -0.24, -0.18, -0.57];
+const CUT_RIGHT = [0.24, -0.18, 0.57, -0.23, 0.26, -0.15];
+const CUT_DOWN = [0.26, 0.17, 0.32, -0.26, -0.13, -0.45];
+const CUT_PIVOT = [0.2, 0.04, 0.32, -0.2, -0.04, -0.32];
+const CATCH_LEFT = [0.29, -0.23, 0.42, -0.2, 0.14, -0.29];
+const CATCH_RIGHT = [0.2, 0.14, 0.29, -0.29, -0.23, -0.42];
 const CHOP_FEET = [0.12, 0.36, 0.1, -0.15, -0.2, -0.6], GUARD_FEET = [0.13, 0.26, 0.3, -0.13, -0.2, -0.7];
 const SW_TIP: Keys = [[0, -1.3], [0.3, -1.25], [0.5, -1.35], [0.55, -1], [0.85, 1], [0.95, 1.3], [1, 1.35]];
 /** the upper arm's pitch: raised as it winds, level through the blow, dropping as it carries on */
@@ -506,7 +650,7 @@ const SW_ROLL = Math.PI / 2, SW_BACK = 0.75, FANG_ROLL = -0.8;
  *  pulled the lower grip out of reach), the palm up on a forehand and down on a backhand so the edge leads; the
  *  trunk's turn sweeps it wide. (Keyed by the right arm's turns, the arm swung 90 degrees each way: the lower grip
  *  went out of the left arm's reach and back through the chest, and the left hand let go of it on every swing.) */
-const SW2_ROUND = 0.75, SW2_OUT = 0.47, SW2_IN = 0.32, SW2_LOW = -0.12, SW2_HIGH = 0.15, SW2_LEAD = 2, SW2_LEVEL = 0.5, SW2_RISE = 0.9;
+const SW2_ROUND = 0.64, SW2_OUT = 0.47, SW2_IN = 0.32, SW2_LOW = -0.12, SW2_HIGH = 0.15, SW2_LEAD = 2, SW2_LEVEL = 0.5, SW2_RISE = 0.9;
 const SW2_POLE = new Vec3(-0.5, -1, -0.2);
 /** the edge leads through the cut, and past it the wrists roll back over (the swing's turn, `SW_TIP`, rad: easing off
  *  from the first to none at the second). Led with the edge to the end of the follow-through, the forearm was asked to
@@ -682,7 +826,7 @@ export const buildWarrior = (): Model => built(warriorSteps());
 
 /** buildWarrior's pieces one at a time (`ModelSteps`): built behind the lobby, a piece a frame. */
 /** `look`: his head (his look's face and hair; the one picked in the slot in play where none's given). */
-export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
+export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = groundHeight): ModelSteps {
   const kit = createKit(0xffa040);
   const rng = mulberry(11);
   const tex = (maps: ReturnType<typeof steelMaps>, rep: number, ns = 1) => { const m = pbrMaterialMaps(maps, rep, ns); return { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, normalScale: m.normalScale }; };
@@ -907,32 +1051,44 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (the straps lying on the arm as it's shaped there: round rings stood off it where it's hollow)
     for (const h of [0.13, 0.21]) S.add(strap(Array.from({ length: 16 }, (_, k) => { const phi = (k / 16) * Math.PI * 2, r = sleeveR(h, phi) + 0.001; return V(s * Math.cos(phi) * r, -h, Math.sin(phi) * r); }), 0.024, 0.006, true), leather, sh);
     H.add(yield* furTuftsSteps(rng, 40, (i, o) => { const a = (i / 40) * Math.PI * 2; o.p.set(Math.sin(a) * 0.06, -0.035, Math.cos(a) * 0.06); o.d.set(Math.sin(a), 0.6, Math.cos(a)); }, 0.035, 0.009), furM, el);
-    H.add(scaleUV(lathe([[0.052, -0.26], [0.06, -0.2], [0.066, -0.1], [0.07, -0.05], [0.068, -0.035]], 16), 2, 1), leather, el);
+    H.add(scaleUV(lathe([[0.04, -0.252], [0.049, -0.262], [0.052, -0.26], [0.06, -0.2], [0.066, -0.1], [0.07, -0.05], [0.068, -0.035]], 16), 2, 1), leather, el);
     // its top closed under the elbow's fur (through the eyes, with the fur hidden, it would show open)
     H.add(shapes.circle(0.069, 16).rotateX(-Math.PI / 2), leather, el, [0, -0.037, 0]);
     for (const y of [-0.09, -0.2]) H.add(belt(0.072, 0.072, y, 0.018, 0.006, 0, 14), leatherDark, el);
     // the glove's cuff: from under the bracer down over the wrist into the palm, following the hand, so the hand joins the forearm (the bracer ends above the wrist)
-    // (flattened as the palm is, its end inside it: round, a 7 cm tube's rim stood out of a 3 cm palm)
-    H.skinChain(wristBent(scaleUV(ovalTube([[-0.298, 0.034, 0.016], [-0.285, 0.04, 0.025], [-0.265, 0.043, 0.032], [-0.235, 0.047, 0.042], [-0.2, 0.052, 0.052]], 16), 2, 1), j.P.foreL), leather, el, wrist.chain);
+    // (flattened as the palm is, its end inside it: round, a 7 cm tube's rim stood out of a 3 cm palm. Sized on his
+    // wrist, `ARM`: cut for a plain hand, the bare rim of a heavy one stood through it and the wrist pinched in)
+    // (and turned wholly with the hand by its rim, up inside the bracer: a quarter turned there, it lay across the rim)
+    const [cuffX, cuffZ] = armSection(ARM, j.P.foreL, 0);
+    H.skinChain(wristBent(scaleUV(ovalTube([[-0.302, cuffX - 0.006, cuffZ - 0.008], [-0.294, cuffX + 0.004, cuffZ + 0.005],
+      [-0.275, cuffX + 0.007, cuffZ + 0.009], [-0.25, 0.049, 0.043], [-0.2, 0.052, 0.052]], 16), 2, 1), j.P.foreL, 0.07, 0.056), leather, el, wrist.chain);
     // The gambeson ends in a turned-back cuff. The old cuff hid the winding up the forearm.
     // (sized on the forearm under it, `ARM`, its open end over the wrap: "its a warrior dude")
-    const open = armSection(ARM, j.P.foreL, j.P.foreL + BARE_CUFF)[0] + SLEEVE_EASE;
-    const foreSleeve = lathe([[open, BARE_CUFF], [open + 0.01, -0.12], [open + 0.0155, -0.045], [open + 0.013, 0]], 16);
+    const [cuffWide, cuffDeep] = armSection(ARM, j.P.foreL, j.P.foreL + BARE_CUFF), open = cuffWide + SLEEVE_EASE;
+    // (as flat as the arm in it)
+    const flat: [number, number, number] = [1, 1, (cuffDeep + SLEEVE_EASE) / open];
     const cuff = lathe([[open - 0.002, 0.001], [open + 0.005, 0], [open + 0.007, 0.005], [open + 0.01, 0.029],
       [open + 0.007, 0.040]], 16);
-    B.add(scaleUV(foreSleeve, 2, 1), cloth, el);
+    B.add(scaleUV(foreSleeve(ARM, j.P.foreL, BARE_CUFF, SLEEVE_EASE), 2, 1), cloth, el);
     // (and its inside, from the open end's rim up and in to the arm: with one-sided cloth the eyes looked into the
     // open end past the forearm and saw the world through the sleeve's far wall, from play: "seeing through the
     // sleeves". Its profile runs top to bottom, so its faces point in, `lathe`)
     const lining = lathe([[0.016, BARE_CUFF + 0.1], [open + 0.004, BARE_CUFF + 0.07], [open - 0.001, BARE_CUFF + 0.002]], 16);
-    B.add(scaleUV(lining, 2, 1), cloth, el);
-    B.add(scaleUV(cuff, 2, 0.3), cloth, el, [0, BARE_CUFF, 0]);
+    B.add(scaleUV(lining, 2, 1), cloth, el, [0, 0, 0], [0, 0, 0], flat);
+    B.add(scaleUV(cuff, 2, 0.3), cloth, el, [0, BARE_CUFF, 0], [0, 0, 0], flat);
     yield;
   }
   const handL = buildHand(j.handL, 1, leather, bareSkin, ARM.k, bareSkin, ARM.hand);
   yield;
   const handR = buildHand(j.handR, -1, leather, bareSkin, ARM.k, bareSkin, ARM.hand);
   yield;
+  // (the glove's end closed over the hand's, on the hand: bent far on its forearm, its flat cut end and the bare rim
+  // round it stood out past the cuff)
+  const [heelX, heelZ] = armSection(ARM, j.P.foreL, 0);
+  for (const { vis } of [handL, handR]) {
+    H.add(shapes.sphere(1, lod(18, 10), lod(12, 7)), leather, vis, [0, 0.004, 0], [0, 0, 0],
+      [heelX / ARM.k + 0.0055, 0.026, heelZ / ARM.k + 0.0065]);
+  }
   // (the skin each pose draws: a heavy hand's shut sculpt in its fist; pre-warmed in pieces before the wrap shuts it)
   const skinOf = (h: Hand) => () => [drawnSkin(h)];
   // (laid over the hand as it holds the map too, the hand at rest last)
@@ -1025,25 +1181,51 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   const cuffR = () => (gloved ? [0.075, 0.055] : [0.058, 0.053]);
   const fores = ([[j.elbowL, j.handL], [j.elbowR, j.handR]] as const).map(([el, hd]) => handBodies.add([el, new Vec3(0, -0.5 * j.P.foreL, 0)], [hd, O()], 0));
   yield;
+  // (his empty arms as he runs turn no faster than a man swings them: as he came round or began to stop, the way they were
+  // posed changed at once, and a hand went 11 cm in a frame)
+  const FREE_ARM = 8, freeArms = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR], freeWas = freeArms.map(() => new Quat());
+  let wasFree = false;
+  const steadyArms = (free: boolean, dt: number) => {
+    if (free) freeArms.forEach((joint, i) => {
+      if (wasFree) joint.quaternion.copy(freeWas[i].rotateTowards(joint.quaternion, FREE_ARM * dt));
+      freeWas[i].copy(joint.quaternion);
+    });
+    wasFree = free;
+  };
+  /** how fast an arm goes out from what it hangs by and comes back in (rad/s), and how far out at most (rad) */
+  const ARM_OUT = 2, ARM_IN = 0.15, ARM_MOST = 0.36;
   // When a hand hangs free, move the whole arm only as far as the mail over its own thigh requires.
+  // (off his skirt and his scabbard he carries an arm wide for as long as it swings: cleared a frame at a time, a hand coming
+  // past from inside the case was rolled out through it, up to 20 cm in a frame, once a stride)
   const freeArm = (caps: typeof capsL, shoulder: Node, elbow: Node, hand: Node, side: number, thigh: number) => {
     const pts = caps.flatMap(([a, b, r]) => [[a, r], [b, r]] as [JointPoint, number][]);
     const fore: [JointPoint, number] = [[elbow, new Vec3(0, -0.5 * j.P.foreL, 0)], 0];
     const wrist: [JointPoint, number] = [[hand, O()], 0];
     pts.push(fore, wrist);
-    return (ra: number, rb: number, weight: number) => {
+    let wide = 0;
+    return (ra: number, rb: number, weight: number, dt: number) => {
       fore[1] = ra; wrist[1] = rb;
+      shoulder.rotation.z += side * wide * weight;
+      shoulder.updateMatrixWorld(true);
+      const stood = shoulder.rotation.z;
       armOffThigh(skirtMesh, shoulder, side, legBodies.list[thigh], HAND_GAP, pts, weight);
+      if (side === 1 && carry.tube.visible && carry.steady < 1) {
+        armOffThigh(carry.tube, shoulder, side, carry.caseBody, HAND_GAP, pts, weight * (1 - carry.steady));
+      }
+      const more = Math.min((shoulder.rotation.z - stood) * side, ARM_OUT * dt);
+      shoulder.rotation.z = stood + side * more;
+      shoulder.updateMatrixWorld(true);
+      wide = clamp(wide + (more > 0 ? more : -ARM_IN * dt), 0, ARM_MOST);
     };
   };
   const clearLeft = freeArm(capsL, j.shoulderL, j.elbowL, j.handL, 1, 0);
   const clearRight = freeArm(capsR, j.shoulderR, j.elbowR, j.handR, -1, 2);
-  const placeBodies = (left: number, right: number) => {
+  const placeBodies = (left: number, right: number, dt: number) => {
     const [ra, rb] = cuffR();
     for (const f of fores) { f.ra = ra + HAND_GAP; f.rb = rb + HAND_GAP; }
     legBodies.place(skirtMesh);
-    if (left) clearLeft(ra, rb, left);
-    if (right) clearRight(ra, rb, right);
+    if (left) clearLeft(ra, rb, left, dt);
+    if (right) clearRight(ra, rb, right, dt);
     handBodies.place(skirtMesh);
   };
   const tassets: { g: Node; s: number; sn: number; cs: number; length: number }[] = [];
@@ -1184,13 +1366,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   add('Greatsword', 1.62, -0.24, 0.026, [0.6, 1.47], (w, g) => greatsword(w, g, M));
   add('Greataxe', 1.12, -0.3, 0.028, [0.62, 1.2], (w, g) => greataxe(w, g, M));
   add('Maul', 1.1, -0.28, 0.029, [0.88, 1.12], (w, g) => maul(w, g, M));
+  const carry = new SwordCarry(j, grip, M);
   const tip = joint(grip, 0, 1.12, 0);
   /** each hand's weapon's striking part, as a swing's trail follows it (`swung`; placed by `setGear`) */
-  const bladeR = { from: joint(grip, 0, 0, 0), to: joint(grip, 0, 0, 0) };
+  const bladeR: Blade = { from: joint(grip, 0, 0, 0), to: joint(grip, 0, 0, 0) };
   yield;
   // where the left hand holds a two-handed weapon
   const offGrip = joint(grip, 0, -0.24, 0);
   let held: Weapon | null = null;
+  /** ...and its name */
+  let wielded = '';
 
   yield;
   // dual-wielding: a one-hander in the left fist too, the mirror image of the right grip (the
@@ -1202,13 +1387,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   for (const [name, w] of weapons) {
     if (w.off != null) continue;   // two-handers
     const g = w.group.clone();
+    facesOutMirrored(g);
     gripL.add(g);
     offWeapons.set(name, { ...w, group: g });
     yield;
   }
   let offHeld: Weapon | null = null;
   const tipL = joint(gripL, 0, 1, 0);
-  const bladeL = { from: joint(gripL, 0, 0, 0), to: joint(gripL, 0, 0, 0) };
+  const bladeL: Blade = { from: joint(gripL, 0, 0, 0), to: joint(gripL, 0, 0, 0) };
   /** the weapons a strike swings this frame (`swung`): every one in a hand, none between strikes */
   const struck: Blade[] = [];
   /** Seen through its own eyes (entities/viewModel.ts) the weapons are posed to be seen but keep the middle
@@ -1281,6 +1467,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   yield;
   // the fur sways: a spring on each collar and cuff lags the joint's acceleration (furSway.ts)
   const legs = new LegIK(j), sitLegs = new LegsEase(j);
+  const carriage = new Carriage();
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   yield;
@@ -1349,6 +1536,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   /** through the eyes, the trunk's turn a two-hander's last cut left (rad), faded out as its place is: let go of in a
    *  frame, the shoulders and the whole swing they carry jumped back under the eyes */
   let twoTurnHeld = 0;
+  /** how far each of a pair's hands is out of the other's way (`PAIR_WAY`) */
+  let clearR = 0, clearL = 0;
+  /** how much further round in his left palm and his right a pair's handle lies than for the blow (rad) */
+  const pairSlant = [0, 0];
   const keyedArm = { hand: 'right' as 'right' | 'left', shoulder: new Vec3(), elbow: new Vec3(), grip: new Vec3(), dir: new Vec3(), flat: new Vec3(), weight: 0, armShare: 1 };
   const keyArm = (hand: 'right' | 'left', shoulder: Vec3, elbow: Vec3, grip: Vec3, dir: Vec3, flat: Vec3, weight: number, armShare = 1): void => {
     keyedArm.hand = hand;
@@ -1366,12 +1557,81 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   };
   /** when the last attack was: the feet keep the fighting stance a while after it */
   let fightT = -9;
+  let cutT = -9, cutFeet: readonly number[] = CUT_LEFT;
+  const cutR = new CutGrip(), cutL = new CutGrip();
+  /** how hard the lone Sword's fist is still shut after its cut (0..1) */
+  let hewFirm = 0;
+  /** how far his feet are the recorded swordsman's: his own as he steps (0..1) */
+  let hewPlanted = 1;
+  const legEase = new LegEase();
+  let now = 0;
+  /** where that cut last had the weapon, and how far it is on its way back from there (0..1, 1 back at rest) */
+  let hewLast: Held | null = null;
+  let hewHome = 1;
+  /** the arm and body of the lone Sword as last posed, as they were when he began for the strike he holds ready (or let it
+   *  go), which strike and from which, how far he is there, and how much of it a cut let go still has */
+  /** `ways`: how each part of his body was turning (rad/s); `since`: how long he has been coming from this pose (s) */
+  interface Braced { held: Held; turns: Quat[]; place: Vec3; ways?: Vec3[]; since?: number }
+  /** his arm and body as the cut out of the draw had them last */
+  /** how long a cut takes to go over from where the arm was to its own way (s): longer out of a guard */
+  let leavesIn = 0.07;
+  /** the last of a pair's held strikes made before his eyes */
+  let keyedLast: Strike | undefined;
+  let armsAway = false, chainedLast = false, pairCutLast = false;
+  /** when a pair's last cut was last drawn, and how long its end is held for the next (s) */
+  let pairEndAt = -9;
+  /** a pair's cut now, and the one it followed (third person: pairChain.ts) */
+  let pairNow: PairLink | undefined, pairBefore: PairLink | undefined;
+  /** how far the hand that cut last has gone back to its own side, no cut having followed; and as the cut now began */
+  let pairHomeK = 1, pairFrom = 0, pairRound = false;
+  const PAIR_GAP = 0.045;
+  /** him as last drawn before a cut began out of a guard */
+  let guardLast: Braced | null = null;
+  /** when a cut of the chain last had his arm (s) */
+  let hewnAt = -9;
+  /** a strike held begins this frame with his hand out of his own view */
+  let fromUnder = false;
+  let braced: Braced | null = null, bracedFrom: Braced | null = null;
+  let bracedAs: Strike | undefined, bracedWas: Strike | undefined, bracedK = 0, bracedLeft = 0, bracedFor = 0;
+  /** the sword arm as that way back left it, eased from there into the pose */
+  const hewArm = [new Quat(), new Quat(), new Quat()];
+  let hewEase = 0;
+  /** what the arm's solve remembered as he stood before the chain: from the cut's own it settled on another roll */
+  let restArm: ArmMemory | undefined, restArmL: ArmMemory | undefined;
+  /** how far his free hand is let hang, its palm to his thigh (0..1) */
+  let leftHang = 0;
+  /** how far his free hand has closed to a loose fist for it (0..1) */
+  let hewFree = 0;
+  const paired = new PairGuard();
+  let closeBodies: { neighbours: (typeof j)[]; bodies: CutBody[]; dt: number; sword?: { singleHit?: boolean } } | undefined;
+  function finishPose(pre = false) {
+    if (!closeBodies || !held) return;
+    const { neighbours, bodies, dt, sword } = closeBodies;
+    const links = new Map([[j, silhouette(j)]]);
+    for (const other of neighbours) {
+      syncCrowdUnder(other.root);
+      links.set(other, silhouette(other));
+    }
+    if (!pre || held.off != null) closeBodies = undefined;
+    finishArm(j, held.group, false, links, bodies, dt, pre, !!sword?.singleHit, handR.vis.quaternion, !!sword);
+    if (offHeld) {
+      links.set(j, silhouette(j));
+      finishArm(j, offHeld.group, true, links, bodies, dt, pre, false);
+    }
+  }
+  let pairEnd: ActionState | null = null;
+  let wasPair = false;
+  const rollR = new CutRoll(), rollL = new CutRoll(true);
+  let lastCut = false;
+  let lastYaw = 0, pivotLoad = 0, support = 0, gaze = 0, pivotSpin = 0;
   /** both hands empty: how far the fists are up in their guard */
   let fistsUp = 0;
+  /** how far he has let his guard down with nobody to fight */
+  let atEase = 1;
   /** where an action puts the feet this frame (standing): the left foot's spot and turn, then the right's (LegIK.stance); null the fighting stance */
   let feet: readonly number[] | null = null;
   /** through the eyes, how far Power Strike's blow is still held after the cast (1 at the end, fading) */
-  let chopTail = 0, gripSlide = 0;
+  let chopTail = 0, chopEnd = 1, gripSlide = 0;
   /** a two-hander's way back to its guard out of a move, faded by the weapon (`backOut`), in the chest's frame: the
    *  grip, the weapon's turn (its way and its flat's) and the elbow as drawn last frame, where the way back left from,
    *  and where the pose holds them now. Each model's own: shared by every warrior, the hall of heroes' copy went back
@@ -1386,6 +1646,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   /** and a two-hander's way back from it to its guard (`TWO_POWERS`, `TWO_SMITES`) */
   let chopBack: ViewSwing | null = null;
 
+  /** The feet of the guard, or once he's at his ease under his hips. */
+  const restFeet = (guarded: readonly number[]): readonly number[] => (atEase > 0.5 ? EASE_FEET : guarded);
+
   /** `CHOP_FEET` taken `k` of the way to a two-hander's landing stance (`LAND_FEET`: the left foot's step in). */
   function landFeet(k: number): readonly number[] {
     for (let i = 0; i < 6; i++) _landFeet[i] = CHOP_FEET[i];
@@ -1399,8 +1662,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   }
 
   function setGear(gear: Gear): void {
+    carry.release();
+    carry.pose(undefined);
+    rollR.reset(); rollL.reset();
     for (const w of weapons.values()) w.group.visible = false;
     held = gear.weapon ? weapons.get(gear.weapon) ?? weapons.get('Sword')! : null;
+    wielded = held?.group.name ?? '';
     if (held) held.group.visible = true;
     if (held?.off != null) offGrip.position.y = held.off;
     shield.visible = gear.shield;
@@ -1442,7 +1709,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   function restGear(node: Node, amount: number, reach: number): void {
     const buckler = node === shield, left = node === gripL;
     const item = left ? offHeld : held;
-    if (!node.parent || !node.visible || (!buckler && (!item || item.off != null || (left && sheathed)))) return;
+    if (node === carry.tube || !node.parent || !node.visible || (!buckler && (!item || item.off != null || (left && sheathed)))) return;
     root.localToWorld(restAt.set(buckler ? 0.7 : left ? 0.46 : -0.46, 0, buckler ? 0.38 : 0.12));
     const sword = !buckler && item?.group.name === 'Sword' ? swordOnFloor(item) : undefined;
     const high = buckler ? 0.015 * node.scale.y : sword?.height ?? (item?.group.name === 'Mace' ? 0.085 : 0.037);
@@ -1498,7 +1765,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
    *  else the floor, a prop's top or the arena's wall's. */
   function landHeight(x: number, z: number): number {
     const on = strikeOn;
-    const floor = Math.max(groundHeight(x, z), propTopAt(x, z), wallTopAt(x, z));
+    const floor = surface(x, z);
     if (on && Math.hypot(x - on.x, z - on.z) < on.r) return Math.max(on.top, floor);
     return floor;
   }
@@ -1624,7 +1891,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
    *  as it would on the ground, along the line the blow came down. (Stopped by its tip alone, an axe's or a maul's
    *  head went into the floor to its middle; by its lowest point, turned each its own way, the haft's end behind
    *  the hands was pulled down to the floor as the blow landed, and the lower hand let go.) */
-  function groundStop(k: number, landed: boolean, downK = k): number {
+  function groundStop(k: number, landed: boolean, downK = k, brace = false): number {
     const at = tip.getWorldPosition(_gs1), sh = j.shoulderR.getWorldPosition(_gs2);
     const dx = at.x - sh.x, dz = at.z - sh.z, out = Math.hypot(dx, dz);
     if (out < 1e-3) return 0;
@@ -1650,6 +1917,20 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const parent = j.shoulderR.parent!.getWorldQuaternion(_gsq).invert();
     _gs3.set(-dz / out, 0, dx / out).applyQuaternion(parent);
     const by = turn < 0 ? downK : k;
+    // A Maul can meet a tall foe on its front. Stop lifting when the
+    // shoulder runs out of room instead of levering it over the top.
+    if (brace && turn > 0) {
+      const fits = (angle: number) => shoulderExcess(_gsq.setFromAxisAngle(_gs3, angle).multiply(j.shoulderR.quaternion), false) <= 0;
+      if (!fits(turn)) {
+        let lo = 0, hi = turn;
+        for (let n = 0; n < STOP_ROUNDS; n++) {
+          const mid = (lo + hi) / 2;
+          if (fits(mid)) lo = mid;
+          else hi = mid;
+        }
+        turn = lo;
+      }
+    }
     j.shoulderR.quaternion.premultiply(_gsq.setFromAxisAngle(_gs3, turn * by));
     return turn * by;
   }
@@ -1720,6 +2001,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   yield;
   // the healing draught, in the left fist while it is drunk
   const flask = buildFlask(kit); flask.name = 'flask'; j.handL.add(flask);
+  const shieldInView = new ShieldInView();
+  const shieldArm = { root, neck: j.neck, chest: j.chest, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, upper: j.P.upperL, fore: j.P.foreL };
   let flaskOut = 0, shieldHang = 0, drinkOn = 0;
   /** which way the shield hangs as it eases off: out beside his leg from a sit, else before his chest from a draught
    *  (from which is the more now, it turned from out to ahead as the sit ended, eased 5% on, and went 50 cm) */
@@ -1739,6 +2022,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   const twoHold = { at: new Vec3(), dir: new Vec3(), flat: new Vec3(), pole: SW2_POLE, k: 0, flatK: 0 };
   /** how surely the left hand holds a two-hander's lower grip: it lets go of one no turn of the hand keeps the arm within its ranges for */
   let twoGood = 1;
+  /** how far that hand has run up the haft to the other in a cut (0 at the butt, 1 a palm's breadth from it) */
+  let runsUp = 0;
   // (his left arm faded over `LEFT_SWITCH` s from as it was drawn, as he sits or stands, when how it's placed changes:
   // its own pose fitted, eased towards a two-hander's lower grip, or on it. Solved each its own way, its elbow went 13 to
   // 25 cm in the frame it changed)
@@ -1821,13 +2106,18 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
 
   const _dv = [new Vec3(), new Vec3(), new Vec3()];
   /** Where the weapon in grip `g` is drawn in the view (its grip's place, its way and its flat, as `holdInView` takes
-   *  them), told to `fade` for its next cut to fade from. */
-  function drawnInView(fade: ViewFade, g: Node): void {
+   *  them), told to `fade` for its next cut to fade from; `whole`, his elbow and the fist's hold too. */
+  function drawnInView(fade: ViewFade, g: Node, whole = false): void {
     root.updateMatrixWorld(true);
     intoEyes(root, j.neck, g.getWorldPosition(_cur), _dv[0]);
     dirIntoEyes(root, _cur.set(0, 1, 0).transformDirection(g.matrixWorld), _dv[1]);
     dirIntoEyes(root, _cur.copy(FLAT_IN_GRIP).applyQuaternion(g.getWorldQuaternion(_pq)), _dv[2]);
-    fade.shown(_dv[0], _dv[1], _dv[2]);
+    if (!whole) {
+      fade.shown(_dv[0], _dv[1], _dv[2]);
+      return;
+    }
+    const bend = j.elbowR.getWorldPosition(_cur).sub(j.shoulderR.getWorldPosition(_hw1)).normalize();
+    fade.shown(_dv[0], _dv[1], _dv[2], dirIntoEyes(root, bend, _hw2), 1);
   }
 
   const _fwd = new Vec3(), _ax = new Vec3(), _pv = new Vec3();
@@ -1886,6 +2176,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
    *  jumped 35 cm and the blade 60 degrees in a frame). Returns the slant the fist holds its handle at. */
   function fitInView(left: boolean, g: Node, vis: Quat, slant?: number, hold = 0): number {
     const hd = left ? j.handL : j.handR, el = left ? j.elbowL : j.elbowR, sh = left ? j.shoulderL : j.shoulderR;
+    if (hold > 0) forgetArm(sh);
     if (hold >= 1) return 0;
     root.updateMatrixWorld(true);
     _fitQ[0].copy(sh.quaternion); _fitQ[1].copy(el.quaternion); _fitQ[2].copy(hd.quaternion);
@@ -2049,6 +2340,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   /** how far his left elbow may go in a frame as his hand eases on or off a two-hander far from its grip (m): free, from one
    *  side of a fire it went to its other side in a frame as he let go, his hand 41 cm */
   const EASE_ELBOW = 0.05;
+  /** ...and in a frame of his walk or run, his hand empty: free, it went over from before the hilt to behind him in one */
+  const FREE_ELBOW = 0.045;
+  /** ...and in a cut through his eyes (m a frame): free, it went over to its other side between two frames, 47 cm */
+  const EYES_ELBOW = 0.08;
+  /** ...and his left hand round the haft (rad): a third of the way, his forearm was wrung 88 degrees past its range */
+  const EYES_ROUND = 2.4;
   /** how far ahead of the straight way his left hand goes at most as it eases on or off a two-hander (rig units) */
   const EASE_AHEAD = 0.15;
   const TWO_FLOOR_HANDS = { before: 2.6, after: 0.6, up: 1.4, last: true };
@@ -2249,11 +2546,60 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   function openKnee(thigh: Node, knee: Node, ankle: Node, side: number, weight: number): void {
     const room = 0.42 - side * root.worldToLocal(knee.getWorldPosition(squatKnee)).x;
     if (room <= 0) return;
+    const angle = Math.min(0.38, 3 * room) * weight;
+    swivelKnee(thigh, knee, ankle, -side * angle);
+  }
+  function swivelKnee(thigh: Node, knee: Node, ankle: Node, angle: number): void {
     j.hips.worldToLocal(ankle.getWorldPosition(squatAxis)).sub(thigh.position).normalize();
     ankle.getWorldQuaternion(squatBoot);
-    const angle = Math.min(0.38, 3 * room) * weight;
-    thigh.quaternion.premultiply(squatTurn.setFromAxisAngle(squatAxis, -side * angle));
+    thigh.quaternion.premultiply(squatTurn.setFromAxisAngle(squatAxis, angle));
     ankle.quaternion.copy(knee.getWorldQuaternion(squatTurn).invert()).multiply(squatBoot);
+  }
+  // At the end of the first push the trailing leg can be straight behind the
+  // runner for a frame. Tip the pelvis forward around the line through both
+  // hip sockets, preserving both leg chains and the direction of the chest.
+  const backLimit = Maths.degToRad(ROM['hip.flexion'][0] + 1);
+  const twistLimit = Maths.degToRad(ROM['hip.rotation'][1] - 1);
+  const wideLimit = Math.sin(Maths.degToRad(ROM['hip.abduction'][1] - 1));
+  const insideLimit = Math.sin(Maths.degToRad(ROM['hip.abduction'][0] + 1));
+  const tuck = new Quat(), socket = new Vec3(), thighLine = new Vec3();
+  function trailingAngle(thigh: Node): number {
+    thighLine.set(0, -1, 0).applyQuaternion(thigh.quaternion);
+    return Math.atan2(thighLine.z, -thighLine.y);
+  }
+  function unwind(thigh: Node, knee: Node, ankle: Node): void {
+    const twist = twistAngle(thigh.quaternion, Y_AXIS);
+    if (Math.abs(twist) > twistLimit) swivelKnee(thigh, knee, ankle, twist - clamp(twist, -twistLimit, twistLimit));
+  }
+  // At the end of a sidestep the pelvis follows the support leg sideways.
+  // Roll around that socket so the foot under load stays exactly in place.
+  function followStep(thigh: Node, side: number): void {
+    thighLine.set(0, -1, 0).applyQuaternion(thigh.quaternion);
+    const spread = thighLine.x * side;
+    if (spread >= insideLimit && spread <= wideLimit) return;
+    const across = Math.hypot(thighLine.x, thighLine.y);
+    const roll = Math.atan2(thighLine.x, -thighLine.y) - side * Math.asin(clamp(spread, insideLimit, wideLimit) / across);
+    tiltHips(thigh, thighLine.set(0, 0, 1), clamp(roll, -0.2, 0.2));
+  }
+  function tiltHips(stance: Node, axis: Vec3, by: number): void {
+    tuck.setFromAxisAngle(axis, by);
+    socket.copy(stance.position).applyQuaternion(tuck).sub(stance.position);
+    j.body.position.sub(socket.applyQuaternion(j.hips.quaternion).applyQuaternion(j.body.quaternion));
+    j.hips.quaternion.multiply(tuck);
+    tuck.invert();
+    j.thighL.quaternion.premultiply(tuck);
+    j.thighR.quaternion.premultiply(tuck);
+    j.spine.quaternion.premultiply(tuck);
+  }
+  function pushThrough(): void {
+    followStep(j.thighL, 1);
+    followStep(j.thighR, -1);
+    const extension = Math.min(trailingAngle(j.thighL), trailingAngle(j.thighR));
+    // Start leaning into the stride before reaching the stop.
+    const by = Math.max(backLimit - extension, clamp((backLimit + 0.31 - extension) * 0.42, 0, 0.21));
+    if (by > 0) tiltHips(j.thighL, thighLine.set(1, 0, 0), by);
+    unwind(j.thighL, j.kneeL, j.ankleL);
+    unwind(j.thighR, j.kneeR, j.ankleR);
   }
   const _pickHeld = new Vec3(), _pickSeatedAt = new Vec3(), _pickSeatedQ = new Quat();
   /** how far the weapon is still eased from where the keyed pick-up left it in the world (1 to 0, over `PICK_OFF` s) */
@@ -2909,6 +3255,437 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     holdInWorld(arm, j.chest.localToWorld(_hw1.copy(at)), _hw2.copy(dir).transformDirection(j.chest.matrixWorld), pole, k, flatW, flatK);
   }
 
+  const roundOf = { link: -1, beat: 0, came: false };
+  const _bracedParts = [j.hips, j.spine, j.chest, j.neck, j.head, j.shoulderL, j.elbowL];
+  /** how far his shield is let down at his side: as a blow goes by over it, and until the blade has gone from that side. (Up
+   *  again as the cut ended, it came up through the sword still held out over it.) */
+  let shieldDown = 0;
+  const _down = new Quat(), _bent = new Quat(), _euler = new Euler();
+  function letShieldDown(goesBy: boolean, dt: number): void {
+    const over = shieldDown > 0.3 && !!hewLast && hewHome < 0.5 && hewLast.blade.x > 0.3;
+    shieldDown = damp(shieldDown, goesBy || over ? 1 : 0, goesBy ? 22 : 11, dt);
+    if (shieldDown < 0.005) return;
+    j.shoulderL.quaternion.slerp(_down.setFromEuler(_euler.set(-0.02, 0, 0.5)), shieldDown);
+    j.elbowL.quaternion.slerp(_bent.setFromEuler(_euler.set(-0.4, 0, 0)), shieldDown);
+  }
+  /** The chain's cut posed, or the strike he holds ready: brought into its pose from wherever the arm was, breathing in it.
+   *  `leaves`: it begins this frame, from the pose he was drawn in (`bracedFrom`) */
+  function braceArm(cleave: CleaveBeat, link: number, beat: number, dt: number, leaves = false): void {
+    const { brace, move } = cleave, ready = brace && READY[brace.strike];
+    // (told as the cut begins: his feet leave that stance partway through it)
+    if (link !== roundOf.link || beat < roundOf.beat) roundOf.came = comesRound(link, cutFeet);
+    roundOf.link = link; roundOf.beat = beat;
+    if (!fp) chainBody(j, ready ? ready.link : link, ready ? ready.beat : beat, hewPlanted, !ready && !move.strike && roundOf.came,
+      coiledIn(brace?.strike ?? move.strike, ready ? ready.beat : beat, isGreat(link)));
+    /** a pair's strike: which it is, and whether both make it */
+    const ofPair = offHeld ? brace?.strike ?? move.strike : undefined, both = !!ofPair && bothStrike(ofPair);
+    if (ofPair === 'overhead') pairBody(j, PairLink.Both, brace ? PAIR_WAITS.raised : Math.max(PAIR_WAITS.raised, beat), hewPlanted, false);
+    else if (both && !fp) squareUp(j);
+    const great = fp || isGreat(link);
+    // (the left's cut is the right's own, mirrored)
+    const form = brace?.strike ?? move.strike, made: Strike | undefined = ofPair === 'left' ? 'right' : form;
+    const seen = brace ? STRIKES_HELD[brace.strike] : { link, beat };
+    thrusting = damp(thrusting, kindOf(seen.link) === STRIKES_HELD.poke.link ? 1 : 0, 16, dt);
+    let held = fp ? eyesHeld(kindOf(seen.link), seen.beat, isGreat(link), !!brace)
+      : ofPair === 'overhead' ? pairHeld(PairLink.Both, false, brace ? PAIR_WAITS.raised : Math.max(PAIR_WAITS.raised, beat), false)
+      : ofPair === 'poke' ? lunged(brace ? STRIKES_HELD.poke.beat : beat) : made ? struckHeld(made, brace ? STRIKES_HELD[made].beat : beat, isGreat(link)) : chainHeld(link, beat);
+    if (isGreat(link)) {
+      if (!fp && !brace) held = hungLow(handsFor(held, wielded, seen.link, seen.beat), wielded, seen.link, seen.beat);
+      held = ownWay(held, wielded, seen.link, seen.beat, fp ? 0.5 : 1);
+      if (!fp) ownBody(j, wielded, seen.link, seen.beat, hewPlanted);
+    } else if (!fp && !made && !ofPair) {
+      held = heaved(held, wielded, link, beat);
+    }
+    let share = 1;
+    /** the left hand's own part, once the strike is parted between them */
+    let left: Held | undefined;
+    const parted = (): void => {
+      if (ofPair) [held, left] = pairStruck(ofPair, held, brace ? 0 : beat);
+    };
+    if (leaves && fromUnder && bracedFrom) {
+      bracedFrom = { ...bracedFrom, held: { ...held, at: held.at.clone().add(_hewAt.set(0, -UNDER_VIEW, 0)) } };
+    }
+    if (brace) {
+      if (brace.strike !== bracedAs || (brace.since < bracedFor && !brace.changed)) {
+        bracedWas = brace.changed ? bracedAs : undefined;
+        bracedAs = brace.strike;
+        if (!leaves) bracedFrom = braced;
+        if (ofPair) leftComes();
+        bracedK = 0;
+      }
+      bracedFor = brace.since;
+      bracedK = Math.min(1, bracedK + dt / settling(brace));
+      const breath = Math.sin(brace.held * 2.4) * Math.min(1, brace.since * 2);
+      held = { ...held, at: held.at.clone().add(_hewAt.set(0, 0.008 * breath, 0)) };
+      j.chest.rotation.x -= 0.018 * breath;
+      j.body.position.y += 0.005 * breath;
+      // (the longer it's held the further he winds up behind it, and at its strongest his arms strain to hold it)
+      const strength = smooth(gathered(brace.held)), wound = WOUND[brace.strike];
+      const strain = 0.004 * Math.max(0, strength - 0.6) / 0.4;
+      // (less through his eyes: raised by as much, the head went out over the top of the view)
+      // (nor so far with one in each hand: a fist drawn on behind its shoulder, its wrist gave out and the sword drooped)
+      const winds = strength * (fp || both ? 0.35 : 1);
+      _hewAt.set(Math.sin(brace.held * 51) * strain, Math.sin(brace.held * 43) * strain + wound.up * winds, -wound.back * winds);
+      held = { ...held, at: held.at.clone().add(_hewAt) };
+      if (!fp) {
+        j.chest.rotation.y += wound.turn * strength * (both ? SQUARED_UP : 1);
+        j.chest.rotation.x += wound.lean * strength;
+        j.body.position.y -= wound.sink * strength * (both ? 0.4 : 1);
+      }
+      parted();
+      if (bracedFrom) {
+        held = ofPair ? pairWay(bracedFrom.held, held, smooth(bracedK), false) : heldOver(bracedFrom.held, held, brace.strike, bracedWas, bracedK, great, fp);
+      }
+      share = smooth(bracedK);
+      bracedLeft = 1;
+    } else {
+      if (bracedAs) {
+        // (soon, a tap's cut being on its way)
+        leavesIn = 0.07;
+        bracedFrom = braced;
+        if (!fp) leftFromHeld = leftHeld;
+        bracedAs = undefined;
+        bracedFor = 0;
+      }
+      bracedLeft = Math.max(0, bracedLeft - dt / leavesIn);
+      // (all of it the cut's own before it lands: still easing out of the raised pose there, the overhead came down four
+      // frames behind its own blow, and slid off the foe as it was held in it)
+      share = Math.max(leavesIn > 0.07 ? smooth(1 - bracedLeft) : 1 - bracedLeft, isGreat(link) && !fp ? smooth(ramp(beat, 0.5, 0.97)) : smooth(ramp(beat, 0.7, 0.9)));
+      parted();
+      if (fp && cleave.aside) {
+        held = turnedOnto(held, cleave.aside, beat);
+        if (left) left = turnedOnto(left, cleave.aside, beat);
+      }
+      if (bracedFrom && share < 1) held = heldBetween(bracedFrom.held, held, share);
+      // (no room for the lunge: he strikes from where he stands)
+      j.body.position.z *= lerp(0.3, 1, cleave.room ?? 1);
+    }
+    if (bracedFrom && share < 1) {
+      // (his body goes on a moment as it was turning: told another strike partway through a raise, it stopped dead and set off
+      // again, 9 degrees from one frame to the next)
+      const on = bracedFrom.since = (bracedFrom.since ?? 0) + dt, goes = GOES_ON * (1 - Math.exp(-on / GOES_ON));
+      _bracedParts.forEach((part, i) => {
+        const from = bracedFrom!.turns[i].clone(), way = bracedFrom!.ways?.[i];
+        if (way) from.multiply(_pq.setFromAxisAngle(_side.set(way.x, way.y, way.z).normalize(), way.length() * goes));
+        part.quaternion.copy(from.slerp(part.quaternion, share));
+      });
+      j.body.position.copy(bracedFrom.place.clone().lerp(j.body.position, share));
+    }
+    const planed = !fp && !brace && !ofPair && isGreat(link), keyed = held;
+    if (planed) held = inItsPlane(keyed, wielded, link, beat, j.chest, root);
+    const turns = _bracedParts.map(part => part.quaternion.clone());
+    const ways = braced && dt > 0 ? turns.map((turn, i) => turning(braced!.turns[i], turn).divideScalar(dt)) : undefined;
+    braced = { held, turns, place: j.body.position.clone(), ways };
+    if (left && !fp) {
+      leftHeld = leftFromHeld && share < 1 ? pairWay(leftFromHeld, left, share, true) : left;
+      leftAt = now;
+      holdHewIn(ARM_L, leftHeld, 1);
+    }
+    holdHew(held, 1);
+    // (his arm at its full reach leaves the hand short of where it's keyed, and the head off its line by as much)
+    if (planed) {
+      const reached = hewHeld();
+      if (reached.at.distanceTo(held.at) > 0.01) holdHew(inItsPlane({ ...keyed, at: reached.at }, wielded, link, beat, j.chest, root), 1);
+    }
+  }
+
+  /** a pair's left hand in a held strike: where it was last put, when, and where it comes from; and its joints as last drawn */
+  let leftHeld: Held | undefined, leftAt = -9, leftFromHeld: Held | undefined;
+  const leftDrawn = [new Quat(), new Quat(), new Quat()];
+  /** ...told to come from where it is now */
+  function leftComes(): void {
+    if (fp) {
+      eyesL.cut(0.2);
+    } else if (now - leftAt < 0.1) {
+      leftFromHeld = leftHeld;
+    } else {
+      _leftJoints.forEach((joint, i) => joint.quaternion.copy(leftDrawn[i]));
+      leftFromHeld = hewHeld(ARM_L);
+    }
+  }
+  /** A pair's held strike before his eyes, each hand by its own keys. */
+  function pairInView(strike: Strike, cleave: CleaveBeat, pairCut: (left: boolean, move: PairMove, beat: number, back?: number) => void): void {
+    const { brace } = cleave, { move, waits } = PAIR_MOVES[strike];
+    const beat = brace ? waits : Math.max(waits, cleave.stroke?.beat ?? cleave.beat);
+    if (strike !== inViewAs || now - inViewAt > 0.1) {
+      eyesR.cut(PAIR_WAITS.raise);
+      eyesL.cut(PAIR_WAITS.raise);
+    }
+    inViewAs = strike;
+    inViewAt = now;
+    const back = move === 'cut' ? 1 - smooth(ramp(beat, waits, 0.8)) : 0;
+    // (the one that rests makes way as the other comes across)
+    if (strike === 'left') pairCut(false, 'guard', beat);
+    else pairCut(false, move, beat, back);
+    if (strike === 'right') pairCut(true, 'guard', beat);
+    else pairCut(true, move, beat, back);
+    if (!brace) return;
+    // (drawn back the longer it is held, and straining at its strongest)
+    const strength = smooth(gathered(brace.held)), strain = 0.01 * Math.max(0, strength - 0.6);
+    for (const at of strike === 'left' ? [_la] : strike === 'right' ? [_ra] : [_ra, _la]) {
+      at.z += PAIR_WAITS.back * strength;
+      at.x += Math.sin(brace.held * 51) * strain;
+      at.y += Math.sin(brace.held * 43) * strain;
+    }
+  }
+  let inViewAs: Strike | undefined, inViewAt = -9;
+  /** His shoulder taken down with a hand on its way back up from `sunk` m under the view. (Left where it was, his reach
+   *  held the hand up, and the blade stood in the view in one frame.) */
+  function sinkShoulder(shoulder: Node, sunk: number): void {
+    if (sunk <= 0) return;
+    intoEyes(root, j.neck, shoulder.getWorldPosition(_from), _cur).y -= sunk;
+    shoulderTo(shoulder, _cur, 1);
+  }
+  function strikeFit(body: Parameters<typeof fitArm>[3], shoulderW: number | undefined, strike: Strike | undefined, dt: number): number {
+    const vis = gripTurn(handL, gripL, _vl);
+    return solveArm(j, true, {
+      wrist: j.handL.getWorldPosition(_cur), hand: j.handL.getWorldQuaternion(_fq).multiply(vis), vis,
+      pole: j.elbowL.getWorldPosition(_pw).sub(j.shoulderL.getWorldPosition(_hw1)),
+      roll: { axis: _hd.set(0, 1, 0).transformDirection(gripL.matrixWorld), at: gripL.getWorldPosition(_gw), range: 0.165 },
+      slant: strike === 'poke' ? POKE_SLANT : SLANT, slantOnHandle: true, glide: 1,
+      body, shoulderW, flexion: [-35, 26], inside: 4, wristW: 0.7,
+      maxMove: HEW_ELBOW.moves * dt / j.root.scale.x, slack: HEW_ELBOW.slack,
+    }).slant;
+  }
+  const _leftJoints = [j.shoulderL, j.elbowL, j.handL];
+  const _hewJoints = [j.shoulderR, j.elbowR, j.handR];
+  /** the arm as last drawn, and how far that was from where his guard would have it as the cut let go */
+  const armLast = [new Quat(), new Quat(), new Quat()], armOff = [new Quat(), new Quat(), new Quat()];
+  /** ...as his guard alone would have had it last frame, and how long since the cut let go (s) */
+  const armRaw = [new Quat(), new Quat(), new Quat()];
+  let hewWas = false, armOffK = 0, leftFor = 9;
+  const armTurned = [new Quat(), new Quat(), new Quat()], _wristWas = new Quat(), _askedHand = new Quat();
+  let wasHewing = false;
+  /** His arm in a strike, turned from as last drawn no faster than `ARM_TURN`, its three joints by one share. (Between two
+   *  poses his elbow can lie to either side, and it went over in a frame, the weapon with it by up to 70 degrees.) */
+  function turnArm(hewing: boolean, beat: number, ready: boolean, dt: number, lone = false): void {
+    // (through his eyes the hand keeps to its place and the arm turns round it, `forearmBehindHand`: its joints held back
+    // one by one, the weapon was thrown across the view for a frame)
+    if (hewing && wasHewing && !fp) {
+      // (free as the blow lands: the edge is where the strike puts it)
+      // (and from the wind-up on: held back there, a one-handed axe's wrist hadn't turned over in time and it landed flat)
+      const free = ready ? 0 : smooth(ramp(beat, 0.2, 0.5)) * (1 - smooth(ramp(beat, 1.4, 1.8)));
+      const most = lerp(held?.off != null ? ARM_TURN : ARM_TURN_LIGHT, 60, free) * dt;
+      const turned = Math.max(..._hewJoints.map((joint, i) => joint.quaternion.angleTo(armTurned[i])));
+      if (turned > most) {
+        const asked = lone && !ready && beat < 0.2 ? j.handR.getWorldQuaternion(_askedHand) : undefined;
+        _hewJoints.forEach((joint, i) => {
+          _pq.copy(joint.quaternion);
+          joint.quaternion.copy(armTurned[i]).slerp(_pq, most / turned);
+        });
+        // (the lone sword's chain begun again: its blade goes the way it's asked while the arm comes after. Each joint a
+        // share of its own way, the blade went round behind his legs and out on his other side)
+        if (asked) {
+          j.elbowR.updateWorldMatrix(true, false);
+          j.handR.quaternion.copy(j.elbowR.getWorldQuaternion(_pq).invert().multiply(asked));
+        }
+      }
+    }
+    wasHewing = hewing;
+    _hewJoints.forEach((joint, i) => armTurned[i].copy(joint.quaternion));
+  }
+
+  /** Out of the chain's cut into the guard: what the arm was off it by as the cut ended is given back over `HEW_OUT`. (Each
+   *  fits its elbow its own way: at once, the arm turned over by 86 degrees in a frame.) */
+  function leaveCut(letGo: boolean, hewing: boolean, dt: number): void {
+    leftFor = letGo ? 0 : leftFor + dt;
+    // (and wherever his guard's own fit turns the arm over on the way there: out of the overhead it did, half way)
+    const flips = !hewing && leftFor < 1 && _hewJoints.some((joint, i) => joint.quaternion.angleTo(armRaw[i]) > FLIP);
+    _hewJoints.forEach((joint, i) => armRaw[i].copy(joint.quaternion));
+    if (letGo || flips) {
+      _hewJoints.forEach((joint, i) => armOff[i].copy(joint.quaternion).invert().premultiply(armLast[i]));
+      armOffK = 1;
+    } else armOffK = Math.max(0, armOffK - dt / (hewing ? OUT_OF_GUARD : HEW_OUT));
+    if (armOffK > 0) _hewJoints.forEach((joint, i) => joint.quaternion.premultiply(_pq.identity().slerp(armOff[i], smooth(armOffK))));
+    _hewJoints.forEach((joint, i) => armLast[i].copy(joint.quaternion));
+  }
+  const _reach = new Vec3(), _side = new Vec3(), _cross = new Vec3();
+  /** the elbow's side of the reach as last drawn (the chest's frame), and when */
+  const elbowSide = new Vec3();
+  let elbowAt = -9;
+  /** `pole`, the elbow brought round the reach to `place` no faster than a shoulder rolls. (Between two keys on either side
+   *  of the arm it went over in a frame, 70 degrees: the arm popped in every cut, and a thrust read as an elbow's blow.) */
+  function rolledPole(place: Vec3, pole: Vec3): Vec3 {
+    const since = now - elbowAt;
+    _reach.copy(j.chest.worldToLocal(_side.copy(place))).sub(j.shoulderR.position).normalize();
+    _side.copy(pole).projectOnPlane(_reach).normalize();
+    if (since > 0 && since < 0.1) {
+      elbowSide.projectOnPlane(_reach).normalize();
+      const angle = Math.atan2(_cross.crossVectors(elbowSide, _side).dot(_reach), elbowSide.dot(_side)), most = ROLLS_AT * since;
+      if (Math.abs(angle) > most) _side.copy(elbowSide).applyAxisAngle(_reach, Math.sign(angle) * most);
+    }
+    if (since) { elbowSide.copy(_side); elbowAt = now; }
+    return _side;
+  }
+  /** `holdHew` through his eyes: the same hold turned to face the way he looks, lifted before them (`CHAIN_EYES`), the arm's
+   *  shoulder, out of the view, brought up as far as the hand needs. */
+  function holdBeforeEyes(hold: Held): void {
+    const turned = (v: Vec3, out: Vec3) => out.set(-v.x, v.y, -v.z);
+    const place = turned(hold.at, _hewAt).multiplyScalar(root.scale.x);
+    place.y += CHAIN_EYES.up;
+    place.z -= CHAIN_EYES.out;
+    shoulderNear(j.shoulderR, place);
+    fromEyes(root, j.neck, place, _reach);
+    const pole = rolledPole(_reach.clone(), hold.elbow);
+    holdInView(ARM_R, place, turned(hold.blade, _hewBlade), pole, 1, turned(hold.palm, _hewPalm), 1);
+    forearmBehindHand();
+    if (held?.off == null) return;
+    root.updateMatrixWorld(true);
+    shoulderNear(j.shoulderL, intoEyes(root, j.neck, offGrip.getWorldPosition(_reach), _hewBase));
+  }
+  /** The right forearm swung round its wrist, the hand and the weapon left where they are, until the wrist is bent no
+   *  further than a strike bends it (`CHAIN_EYES`, degrees), and coming up to the hand from under it (`below`, its slope),
+   *  or down to one low in the view (`over`), as an arm that has just struck down does.
+   *  Its shoulder, out of the view, goes low behind it. (Its elbow kept to one side whatever the hand held, the wrist stood
+   *  bent back by up to 90 degrees: the forearm ended in a stump beside the hand.) */
+  function forearmBehindHand(left = false): void {
+    root.updateMatrixWorld(true);
+    const upperArm = left ? j.shoulderL : j.shoulderR, foreArm = left ? j.elbowL : j.elbowR, wristJoint = left ? j.handL : j.handR, lay = left ? layL : layR;
+    // (his lower hand's turn in its fist is its own; the upper's is the handle's in his palm)
+    const vis = left ? wristJoint.getWorldQuaternion(new Quat()).invert().multiply(drawnHand(wristJoint).getWorldQuaternion(_pq)) : gripTurn(handR, grip, _vr, chainSlant());
+    const hand = wristJoint.getWorldQuaternion(_armTurns[0]), scale = root.scale.x;
+    // (the forearm as the arm's reach has it, drawn on down and behind the view: his wrist gives the way as far as it bends.
+    // Bent 20 degrees at most, his arm lay level across the view as a cut ended)
+    const grasp = hand.clone().multiply(vis), along = _side.set(0, 1, 0).applyQuaternion(foreArm.getWorldQuaternion(_pq));
+    const wanted = dirIntoEyes(root, along, along).normalize().addScaledVector(OUT_OF_VIEW, CHAIN_EYES.drawn * smooth(ramp(-intoEyes(root, j.neck, wristJoint.getWorldPosition(_from), _from).y, -0.02, 0.08)));
+    dirFromEyes(root, wanted, wanted).normalize();
+    const lies = new Quat().setFromUnitVectors(new Vec3(0, 1, 0).applyQuaternion(grasp), wanted).multiply(grasp);
+    const { pronation, flexion, radial } = wristAngles(_pq.copy(lies).invert().multiply(grasp), left);
+    const bent = Maths.clamp(flexion, -CHAIN_EYES.back, CHAIN_EYES.flexed), aside = Maths.clamp(radial, -CHAIN_EYES.little, CHAIN_EYES.thumb);
+    const wrist = intoEyes(root, j.neck, wristJoint.getWorldPosition(_from), _from);
+    const shoulder = intoEyes(root, j.neck, upperArm.getWorldPosition(_to), _to);
+    const fore = _armTurns[1].copy(hand).multiply(vis).multiply(wristTurn(pronation, bent, aside, left, _pq).invert());
+    // (a forehand, which ends low on his far side, has its elbow lower still: let down onto the hand too, his sleeve stood over the whole view)
+    // (and a return's comes up to the hand from well under it: from its side, his whole upper arm swung over the view for a frame as it ended)
+    const cut = kindOf(roundOf.link), low = cut === CUT.open ? CHAIN_EYES.across : cut === CUT.back ? CHAIN_EYES.returns : CHAIN_EYES.over;
+    const back = sloped(dirIntoEyes(root, _side.set(0, 1, 0).applyQuaternion(fore), _side).normalize(), lerp(CHAIN_EYES.below, low, smooth(ramp(-wrist.y, CHAIN_EYES.lets, 0.22))));
+    const since = now - lay.at, most = since > 0 && since < 0.1 ? CHAIN_EYES.swing * since : Infinity;
+    // (swung round from one side of the hand to the other, his elbow goes under it: over it, it came up into his eyes)
+    if (swungTo(lay.fore, back, most)) lay.fore.copy(sloped(back, CHAIN_EYES.under));
+    const elbow = wrist.clone().addScaledVector(back, j.P.foreL * scale);
+    const upper = sloped(shoulder.clone().sub(elbow).normalize(), CHAIN_EYES.low);
+    const inChest = (at: Vec3) => j.chest.worldToLocal(fromEyes(root, j.neck, at, at));
+    /** the arm laid from `way` (elbow to shoulder), and how far its forearm is rolled for the hand as it is (degrees) */
+    const laid = (way: Vec3): number => {
+      upperArm.position.copy(inChest(elbow.clone().addScaledVector(way, j.P.upperL * scale)));
+      reachArm(upperArm, foreArm, j.P.upperL, j.P.foreL, inChest(wrist.clone()), inChest(elbow.clone()).sub(upperArm.position));
+      root.updateMatrixWorld(true);
+      wristJoint.quaternion.copy(foreArm.getWorldQuaternion(_pq).invert().multiply(hand));
+      wristJoint.updateMatrixWorld(true);
+      return wristAngles(_pq.copy(wristJoint.quaternion).multiply(vis), left).pronation;
+    };
+    // (the upper arm runs on behind the forearm, nearly in its line, and its elbow is bent whichever way keeps the forearm's
+    // turn within its range, from the way it was bent last. With the shoulder hung low under the elbow the hinge faced the
+    // wrong way, and the forearm was wrung round by up to 89 degrees too much; both are out of the view)
+    const bend = Maths.degToRad(CHAIN_EYES.bend);
+    const behind = (way: Vec3) => way.projectOnPlane(back).normalize().multiplyScalar(Math.sin(bend)).addScaledVector(back, Math.cos(bend)).normalize();
+    behind(upper);
+    if (since > 0 && since < 0.1) {
+      const last = behind(lay.upper.clone()), round = Math.atan2(_cross.crossVectors(last, upper).dot(back) / Math.sin(bend) ** 2, last.clone().projectOnPlane(back).dot(upper) / Math.sin(bend) ** 2);
+      upper.copy(last.applyAxisAngle(back, Maths.clamp(round, -CHAIN_EYES.eases * since, CHAIN_EYES.eases * since)));
+    }
+    const turned = laid(upper), past = Math.abs(turned) - CHAIN_EYES.rolls;
+    if (past > 0) {
+      const ways = [1, -1].map((round) => upper.clone().applyAxisAngle(back, round * Maths.degToRad(past)));
+      const [one, other] = ways.map((way) => Math.abs(laid(way)));
+      upper.copy(ways[one <= other ? 0 : 1]);
+    }
+    // (and bent in that plane as far as takes the upper arm down behind the view: straight on, his sleeve crossed it as a cut ended)
+    const plane = upper.clone().projectOnPlane(back).normalize();
+    const fold = Maths.clamp(Math.atan2(plane.dot(OUT_OF_VIEW), back.dot(OUT_OF_VIEW)), bend, Maths.degToRad(CHAIN_EYES.folds));
+    upper.copy(back).multiplyScalar(Math.cos(fold)).addScaledVector(plane, Math.sin(fold));
+    lay.upper.copy(upper);
+    lay.at = now;
+    shouldersMoved = true;
+    laid(upper);
+  }
+  /** how far the handle lies across his palm in a chained strike: further than in a swing on its own, as a blade is held out
+   *  along the arm; and furthest in a thrust, which the forearm goes in behind (held as for a cut, his wrist stood bent 61
+   *  degrees and his arm lay level across the view) */
+  function chainSlant(): number {
+    const cut = (held?.off != null ? TWO_FORE_CUT : ONE_FORE_CUT).slant + CHAIN_EYES.slant;
+    return Maths.degToRad(lerp(cut, CHAIN_EYES.thrust, smooth(thrusting)));
+  }
+  /** how far his hand has turned on the hilt for a thrust */
+  let thrusting = 0;
+  /** `way` (the view's, whole) going down by at least `least`. */
+  function sloped(way: Vec3, least: number): Vec3 {
+    if (way.y <= -least) return way;
+    const level = Math.hypot(way.x, way.z) || 1, across = Math.sqrt(1 - least * least) / level;
+    return way.set(way.x * across, -least, way.z * across);
+  }
+  /** `way` swung from `last` (as last drawn) by `most` at the furthest (rad), and `last` brought along: whether it was held. */
+  function swungTo(last: Vec3, way: Vec3, most: number): boolean {
+    const angle = last.angleTo(way);
+    if (angle > most) way.copy(last.applyQuaternion(_pq.identity().slerp(_armTurns[1].setFromUnitVectors(last, way), most / angle)));
+    last.copy(way);
+    return angle > most;
+  }
+  /** which way his forearm lay from the wrist and his upper arm from the elbow as last drawn (the eyes' view), and when */
+  const layR = { fore: new Vec3(0, -1, 0), upper: new Vec3(0, -1, 0), at: -9 }, layL = { fore: new Vec3(0, -1, 0), upper: new Vec3(0, -1, 0), at: -9 };
+  /** One of a pair's weapons (`side`, 1 the right's) brought down beside the other in an overhead: both down one line,
+   *  they went through each other and ended on each other's side. */
+  function apart(side: number, at: Vec3, ...ways: Vec3[]): void {
+    at.x += side * PAIR_APART.out;
+    for (const way of ways) way.applyAxisAngle(UPWARD, -side * PAIR_APART.turn);
+  }
+  const UPWARD = new Vec3(0, 1, 0);
+  /** how far a pair's left hand was from its rest as last placed in the view (m), and how far it has made way */
+  let leftFromRest = 0;
+  const _armTurns = [new Quat(), new Quat()];
+  const _from = new Vec3(), _to = new Vec3();
+  /** where a cut last had his shoulders (the eyes' view), given back as the weapon goes to its rest */
+  const cutShoulders = [new Vec3(), new Vec3()];
+  /** ...and which way his right elbow lay from its shoulder */
+  const cutElbow = new Vec3();
+  /** A shoulder moved towards `hand` (the eyes' view) until the arm reaches it with its elbow a little bent. */
+  function shoulderNear(shoulder: Node, hand: Vec3): void {
+    root.updateMatrixWorld(true);
+    intoEyes(root, j.neck, shoulder.getWorldPosition(_from), _from);
+    const far = _from.distanceTo(hand), most = CHAIN_EYES.arm * root.scale.x;
+    if (far > most) shoulderTo(shoulder, _to.copy(_from).lerp(hand, 1 - most / far), 1);
+  }
+
+  /** The lone sword held where its cut from the shoulder keys it, in his own axes about the chest's joint, by `k`. */
+  function holdHew(hold: Held, k: number): void {
+    if (fp) holdBeforeEyes(hold);
+    else holdHewIn(ARM_R, hold, k);
+  }
+
+  /** ...and either hand's. */
+  function holdHewIn(arm: typeof ARM_R, hold: Held, k: number): void {
+    root.updateMatrixWorld(true);
+    const along = (v: Vec3, out: Vec3) => out.copy(v).transformDirection(root.matrixWorld);
+    const place = along(hold.at, _hewAt).multiplyScalar(hold.at.length() * root.scale.x).add(j.chest.getWorldPosition(_hewBase));
+    holdInWorld(arm, place, along(hold.blade, _hewBlade), arm === ARM_R ? rolledPole(place, hold.elbow) : hold.elbow, k, along(hold.palm, _hewPalm));
+  }
+
+  /** The sword as his arm has it now, in `holdHew`'s terms (as others see him, either hand's). */
+  function hewHeld({ shoulder, elbow: joint, grip: hilt } = ARM_R): Held {
+    root.updateMatrixWorld(true);
+    if (fp) {
+      const back = (v: Vec3) => v.set(-v.x, v.y, -v.z), way = (v: Vec3) => back(dirIntoEyes(root, v, v));
+      const place = intoEyes(root, j.neck, grip.getWorldPosition(new Vec3()), new Vec3());
+      place.y -= CHAIN_EYES.up;
+      place.z += CHAIN_EYES.out;
+      const bend = j.elbowR.getWorldPosition(new Vec3()).sub(j.shoulderR.getWorldPosition(_hewBase)).normalize();
+      return {
+        at: back(place).divideScalar(root.scale.x),
+        blade: way(new Vec3(0, 1, 0).transformDirection(grip.matrixWorld)),
+        palm: way(FLAT_IN_GRIP.clone().transformDirection(grip.matrixWorld)),
+        elbow: bend.applyQuaternion(j.chest.getWorldQuaternion(new Quat()).invert()),
+      };
+    }
+    const inRoot = (v: Vec3) => v.applyQuaternion(root.getWorldQuaternion(new Quat()).invert());
+    const along = (axis: Vec3) => inRoot(axis.transformDirection(hilt.matrixWorld));
+    const elbow = joint.getWorldPosition(new Vec3()).sub(shoulder.getWorldPosition(_hewBase)).normalize();
+    return {
+      at: inRoot(hilt.getWorldPosition(new Vec3()).sub(j.chest.getWorldPosition(_hewBase))).divideScalar(root.scale.x),
+      blade: along(new Vec3(0, 1, 0)), palm: along(FLAT_IN_GRIP.clone()),
+      elbow: elbow.applyQuaternion(j.chest.getWorldQuaternion(new Quat()).invert()),
+    };
+  }
+
   /** `holdInChest` with the grip's place, the weapon's way and its flat's in the world (the elbow's `pole` in the
    *  chest's frame). */
   function holdInWorld(arm: typeof ARM_R, at: Vec3, dir: Vec3, pole: Vec3, k: number, flat?: Vec3, flatK = k): void {
@@ -2942,8 +3719,30 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     q.premultiply(_fr.setFromAxisAngle(_dw, angle * k));
   }
 
-  function animate(st: AnimState): void {
+
+  function animate(given: AnimState): void {
+    // (through his own eyes a pair's press shows nothing till it's known for a tap or a hold: its cut begun and dropped, the
+    // blade came up into the view, fell out of it and came up again)
+    // (nothing of a press shows before his eyes till it's known for a tap or a hold, nor of a pair's hold till its strike is)
+    const asked = given.action, holds = asked?.cleave?.brace;
+    const waits = fp && (asked?.undecided || (!!offHeld && !!holds && (!holds.chosen || untold(holds)) && !asked!.cleave!.move.strike));
+    const st = waits ? { ...given, action: null } : given;
+    closeBodies = undefined;
+    carry.release();
     const { t, dt } = st;
+    now = t;
+    // (as he was last drawn, before this frame's pose: a cut leaves from there, out of his guard or out of the cut before
+    // it. Kept from the first alone, each later cut set off from where that one had: the weapon crossed the view in a frame)
+    // (and as a pair's tap turns out to be a hold, half way through a cut of its own)
+    // (a pair's held strike before his eyes, made by its own keys)
+    const keyedNow = fp && offHeld ? st.action?.cleave?.brace?.strike ?? st.action?.cleave?.move.strike : undefined;
+    if (st.action) keyedLast = keyedNow;
+    const cutBegins = !!st.action?.cleave?.chained && !keyedNow && (!chainedLast || st.action.name !== lastName || st.action.t < lastK - 0.2);
+    // (a pair's cut leaves its hand under the view: a strike held next is raised into it from there)
+    fromUnder = cutBegins && fp && !!offHeld && tailT > 0;
+    if (cutBegins && held && st.dead < 0) {
+      guardLast = { held: hewHeld(), turns: _bracedParts.map(part => part.quaternion.clone()), place: j.body.position.clone() };
+    } else guardLast = null;
     resetPose(j);
     const move = st.move;
     const dir = st.moveDir ?? 1;
@@ -2953,7 +3752,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (and the sword hand empty, whatever the other holds: with a shield alone, his right arm hangs and swings free
     // and punches. Posed as a sword arm, its forearm stood out before him at the waist and its wrist was cocked,
     // gripping nothing: from play, "the hand looks weird with no sword ... wrist up and zombie like walking")
-    const freeR = !held;
+    const lone = held?.group.name === 'Sword' && !shield.visible && !offHeld;
+    const draw = lone && !st.action && !st.sit && !st.over && st.dead < 0 ? st.swordDraw ?? 1 : 1;
+    const freeR = !held || draw < 0.28;
+    if (held && lone) held.group.visible = !fp || draw >= DRAW_SEEN;
+    // (a sheathed Sword: nothing in the view, from the owner, "should not display anything, not an empty hand")
+    armsAway = lone && draw < DRAW_SEEN;
     fistLine.L.set(0, 0, 0); fistLine.R.set(0, 0, 0);
     twoHold.k = 0;
     // (what a sit chose kept until he's up)
@@ -2985,13 +3789,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (both hands empty, the arms hang and swing from the shoulders, nearly straight: pumped as a runner's, bent to a
     // right angle, from play, "the arms are at a 90 degree angle when walking, they should be relaxed, since he is not
     // holding anything")
-    const pump = fp || two ? 0 : freeR ? BARE_PUMP : RUN_PUMP, pumpL = fp ? 0 : bare ? BARE_PUMP : two ? shouldered : shield.visible ? RUN_SHIELD_PUMP : offHeld ? RUN_PUMP : 1;
+    const pump = fp || two ? 0 : bare ? BARE_PUMP : freeR ? SHEATHED_PUMP : RUN_PUMP, pumpL = fp ? 0 : bare ? BARE_PUMP : two ? shouldered : shield.visible ? RUN_SHIELD_PUMP : offHeld ? RUN_PUMP : 1;
     // (a hand round a grip or a shield's is held steady by its wrist; a free one flops)
     // (both hands empty, they're loose fists held in line with the forearms: flopping open on the wrists as he ran,
     // from play, "his writs are not relaxed, they are up ... like a vampire walk")
-    const looseR = 0, looseL = shield.visible || offHeld || bare ? 0 : 1;
-    const swung = walkCycle(j, st.phase, move, { stride: 0.55, knee: 1.0, arm: armR, armL, bob: 0.08, dir, run: true, pump, pumpL, looseR, looseL });
+    const looseR = 0, looseL = shield.visible || offHeld || bare || freeR ? 0 : 1;
+    const swung = walkCycle(j, st.phase, move, { stride: 0.55, knee: 1.0, arm: armR, armL, bob: 0.08, dir, run: true, pump, pumpL, looseR, looseL, counter: two ? 1 : lone && freeR ? 2.4 : 1.7, drive: two || fp ? 0 : 1, setsOff: fp ? 0 : carriage.setsOff, steadies: dt });
     const runK = fp ? 0 : runShareOf(move);
+    if (!fp && !st.sit && !st.over && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null);
     // (the wrists against each forearm's swing, the shoulder's and the elbow's together)
     const wrist = WRIST * (1 - (1 - RUN_WRIST) * runK), levelR = held && !two ? RUN_LEVEL * runK : 0, levelL = offHeld ? RUN_LEVEL * runK : 0;
     if (!fp) {
@@ -2999,6 +3804,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       j.handR.rotation.x += -swung.forearmR * (1 - levelR) * wrist;
       if (shield.visible || offHeld) j.handL.rotation.x += -swung.forearmL * (1 - levelL) * wrist;
     }
+    steadyArms(!fp && freeR && !st.action && !st.sit && st.dead < 0, dt);
     if (fp) {
       const k = 0.2;
       j.chest.rotation.y = cy0 + (j.chest.rotation.y - cy0) * k; j.hips.rotation.y = hy0 + (j.hips.rotation.y - hy0) * k;
@@ -3024,6 +3830,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (!fp) {
       const ia = 1 - Math.min(1, move * 2), sway = Math.sin(t * 0.7) * 0.03;
       if (two) { j.shoulderR.rotation.x += (REST_TWO[0] + sway) * ia; j.elbowR.rotation.x += REST_TWO[1] * ia; j.handR.rotation.x += REST_TWO[2] * ia; j.shoulderR.rotation.y += REST_TWO[3] * ia; }
+      else if (lone && !freeR && !st.action) {
+        // Keep the hand low on a walk. The stride adds its own swing.
+        const low = 1 - 0.33 * move;
+        j.shoulderR.rotation.x += (0.46 + sway * 0.5) * low;
+        j.shoulderR.rotation.y -= 0.85 * low;
+        // Give the bracer room past the belt as his stride opens
+        // again, before the elbow comes up to start the return.
+        // The rear knee comes out under the hand as the feet close
+        // out of the cut. Leave room for that step before relaxing.
+        const since = t - cutT;
+        const gather = smooth(ramp(since, 0.3, 0.65)) * (1 - smooth(ramp(since, 1.1, 1.6)));
+        j.shoulderR.rotation.z -= (0.13 * move + 0.055 * gather * ia) * smooth(ramp(draw, 0.72, 0.92));
+        j.elbowR.rotation.x += 0.63 * low;
+        j.handR.rotation.x += 0.06 * ia;
+      }
       else if (!freeR) { j.shoulderR.rotation.x += (REST_ARM[0] + sway) * ia; j.shoulderR.rotation.z += 0.08 * ia; j.elbowR.rotation.x += REST_ARM[1] * ia; j.handR.rotation.x += REST_ARM[2] * ia; }
       if (shield.visible) { j.shoulderL.rotation.x += (-0.3 - sway) * ia; j.shoulderL.rotation.z += -0.12 * ia; j.elbowL.rotation.x += -0.95 * ia; guard = 0.45 * ia; }
       else if (offHeld) { j.shoulderL.rotation.x += (REST_ARM[0] - sway) * ia; j.shoulderL.rotation.z += -0.08 * ia; j.elbowL.rotation.x += REST_ARM[1] * ia; j.handL.rotation.x += REST_ARM[2] * ia; }
@@ -3033,17 +3854,35 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     j.body.rotation.z += (st.lean || 0) * 0.12;
     j.kneeL.rotation.x += 0.1 * (1 - move); j.kneeR.rotation.x += 0.1 * (1 - move);
 
-    const raw = st.action;
+    // The cast expires one tick before held input starts the next one.
+    // Finish its arc on that tick. A real release fades from this pose.
+    // (or a tick or two after: his guard drawn for the one between, both arms jumped there and back)
+    const bridge = !st.action && !st.flinch?.heavy && !fp && st.dead < 0 && t - pairEndAt < PAIR_GAP && pairEnd?.cleave;
+    const raw: ActionState | null = bridge ? { ...pairEnd!, t: 1, cleave: { ...bridge, beat: 2 } } : st.action;
+    if (st.action) {
+      pairEnd = !fp && st.action.cleave?.move.style === 'dual' ? st.action : null;
+      pairEndAt = t;
+    } else if (!bridge) pairEnd = null;
     // (the tail: the last move's end pose held a moment after it, unless the body moves off or another action starts;
     // through the eyes, a cut's alone, held as the hero walks on)
-    const tailFor = (name: string) => (fp ? (name === 'swing' ? SWING_HOLD : 0) : TAIL[name] ?? 0);
+    if (st.action) {
+      chainedLast = !!st.action.cleave?.chained;
+      pairCutLast = !!offHeld && st.action.cutBeat !== undefined;
+    }
+    // (a pair's last cut goes home as each before it did, under the view: held at its end as an older swing is, the arm
+    // jumped 40 cm in a frame to that swing's end, and came back up the middle of the view)
+    const tailFor = (name: string) => (fp ? (name === 'swing' && !chainedLast && !pairCutLast ? (offHeld ? PAIR_HOLD : SWING_HOLD) : 0)
+      : lastCut ? 0 : TAIL[name] ?? 0);
     if (!raw && lastName !== '' && tailFor(lastName) > 0) { tailName = lastName; tailT = tailFor(lastName); }
     if (raw || (move > 0.3 && !fp)) { if (tailT > 0 && !raw) { fade.cut(0.25); if (!fp && two) backFrom(); } tailT = 0; }
     if (raw || !fp) outT = 0;
     let inTail = !raw && tailT > 0;
     // (the foe a blow comes down on, kept through its end held and its way back, which no action names: read only as
     // it was cast, the end held after it fell to the floor through the foe)
-    if (st.strike) strikeOn = Object.assign(_strikeOn, st.strike);
+    // The Greataxe's Cleave passes through a foe and finishes on the ground. Props, steps
+    // and walls are still solid. A maul and Power Strike still stop on the body.
+    if (raw?.name === 'chop' && raw.form === CLEAVE.DRIVE && held?.group.name === 'Greataxe') strikeOn = null;
+    else if (st.strike) strikeOn = Object.assign(_strikeOn, st.strike);
     else if (raw || (!inTail && !backOut)) strikeOn = null;
     // (over on the frame its cut fades from it: held a frame longer, a blow turned to the floor and stopped by it
     // after the fade was turned and stopped again over the arms it had drawn, which the cut fades from, and the
@@ -3059,8 +3898,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // (a one-hander's forehand goes back to rest from where it left the blade out of the frame by way of under the
         // frame, as a dual wielder's hand does: `dipUnder`; its backhand keyed back to where a forehand starts,
         // `ONE_BACK_OUT`, and a two-hander's cut into its guard, `TWO_OUTS`)
-        backR = !two && tailName === 'swing' && side > 0;
-        backL = !!offHeld && tailName === 'swing' && side < 0;
+        backR = !two && !offHeld && tailName === 'swing' && side > 0;
+        backL = false;
         const keyedOut = fp && tailName === 'swing' && (two || (!offHeld && side < 0));
         if (keyedOut) outT = outLong = two ? TWO_OUT : ONE_OUT;
         else eyesR.cut(out);
@@ -3074,6 +3913,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (outT === 0) eyesR.cut(OUT_REST);
     }
     const outP = outing ? 1 - outT / outLong : 0;
+    // Flow straight out of a moving release. The charged chop alone needs
+    // its held landing, where the hands stay on the haft at the floor.
+    const cleave = !!raw?.cleave;
+    if (lastCut && (!cleave || fp || st.dead >= 0)) {
+      rollR.reset(); rollL.reset();
+      mountAll();
+    }
+    lastCut = cleave;
     const a: ActionState | null = raw ?? (inTail ? { name: tailName, t: 1 } : outing ? { name: 'swing', t: 1 } : null);
     // a two-hander through the eyes: how far a move posed in the hero's own space takes over from holding it
     // in the view
@@ -3095,9 +3942,28 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // its handle as it has it (`fitInView`)
     _mr.copy(FACE_EYES); _ml.copy(FACE_EYES);
     let edgeR = 0, edgeL = 0, holdR = 0, holdL = 0;
+    /** One hand's quick cut of a pair (or its share of their overhead) at `beat` through his eyes, weighed in as it begins. */
+    const pairCut = (left: boolean, move: PairMove, beat: number, back = 0, weight = smooth(ramp(beat, 0, 0.35))): void => {
+      const arm = pairArm(move, left, beat, root.scale.x, j.P.foreL * root.scale.x, j.P.upperL * root.scale.x, back);
+      // (the handle goes round in his palm and back at a hand's pace: back at once as the next move began, his blade's tip
+      // stood up before the foe for a frame)
+      const palm = left ? 0 : 1;
+      pairSlant[palm] = damp(pairSlant[palm], arm.slant, arm.slant > pairSlant[palm] ? 60 : 12, dt);
+      const slant = Maths.degToRad(PAIR_SLANT) + pairSlant[palm];
+      if (left) {
+        _la.copy(arm.at); _ld.copy(arm.blade); _ml.copy(arm.flat); _sl.copy(arm.shoulder); _pl.copy(arm.elbow);
+        wL = edgeL = weight; flatL = 1; swingSlantL = -slant;
+      } else {
+        _ra.copy(arm.at); _rd.copy(arm.blade); _mr.copy(arm.flat); _sr.copy(arm.shoulder); _pr.copy(arm.elbow);
+        wR = edgeR = weight; flatR = 1; swingSlantR = slant;
+      }
+      keyArm(left ? 'left' : 'right', arm.shoulder, arm.elbow, arm.at, arm.blade, arm.flat, weight);
+    };
     // and how far each hand's one-handed rest is dipped under the frame for a way back from a blow (`dipUnder`: Power
     // Strike's, Bull Rush's, each of Twin Fangs')
     let dipR = 0, dipL = 0;
+    // how far a pair's waiting hand is drawn back against the other's blow (`PAIR_WAY`)
+    let counterR = 0, counterL = 0;
     // how far the pose owns the legs (a lunge, a charge: the body leaves its feet behind at a dash's speed, so the leg IK would kneel): the pose's own legs show until the dash is over, and the feet start again under the hips
     let legOwn = 0;
     // how far a blow driven into the ground is stopped by it (groundStop), and its blade turned to the floor ahead
@@ -3121,11 +3987,45 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
     // (the weapons in his hands are swung through a strike and its follow-through, for the trail they leave)
     struck.length = 0;
-    if (a && STRIKES.has(a.name)) {
+    const pair = a?.cleave?.move.style === 'dual' && !a.cleave.chained;
+    const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword';
+    const twinAxes = !fp && held?.group.name === 'Axe' && offHeld?.group.name === 'Axe';
+    const swords = pair && twinSwords, pairKeyed = pair && !fp && !!offHeld;
+    const singleSword = a?.cleave?.move.style === 'single' && held?.group.name === 'Sword';
+    const strong = (a?.cleave?.move.power ?? 1) >= FULL_TRAIL;
+    bladeR.trail = pair ? 1 : strong ? 2 : 0;
+    bladeR.long = !fp && !!a?.cleave;
+    bladeR.thrust = !fp && a?.cleave?.move.strike === 'poke';
+    if (bladeR.thrust) bladeR.long = true;
+    bladeL.long = bladeR.long && !bladeR.thrust;
+    bladeL.trail = pair ? -1 : 0;
+    // (nothing is struck as he raises it, or brings it from one ready pose to another)
+    // (what may hit is not what leaves a trail: a cut is only planned if his weapon is among those that strike)
+    const winding = !!a?.cleave?.brace || (a?.cleave?.stroke?.hew ? a.cleave.stroke.beat < 0.5 : false);
+    // (nor as it drops into the blow: lit there, a one-hander's trail hung straight down behind him and turned a corner)
+    bladeR.quiet = bladeL.quiet = !!a?.cleave && (a.cleave.stroke?.beat ?? a.cleave.beat) < (a.cleave.move.cut === 'overhead' ? 0.9 : pair ? 0.66 : two ? 0.68 : fp ? 0.5 : 0.7);
+    // (nor once the cut is spent and he brings it back)
+    if (a?.cleave && (a.cleave.stroke?.beat ?? a.cleave.beat) > (fp || two ? 1.35 : pair ? 1.5 : a.cleave.move.style === 'shield' ? TRAIL_DARK.shield : TRAIL_DARK.one)) bladeR.quiet = bladeL.quiet = true;
+    // (through his eyes the band is seen nearly edge on: a wire drawn from the tip)
+    bladeR.laid = bladeL.laid = fp && a?.cleave ? 0.5 : undefined;
+    // (of a pair, the hand that rests or goes back to its own side strikes nothing)
+    if (offHeld && a?.cleave && (a.cleave.move.strike || a.cleave.move.cut !== 'overhead')) {
+      const hands = a.cleave.move.strike ? pairStrikes(a.cleave.move.strike) : a.cleave.move.side > 0 ? [0] : [1];
+      if (!hands.includes(1)) bladeL.quiet = true;
+      if (!hands.includes(0)) bladeR.quiet = true;
+    }
+    // (a pair tapped through his eyes has its beat alone: the other hand's way back under the view drew a beam across it)
+    if (fp && offHeld && a && !a.cleave && a.cutBeat !== undefined) {
+      const cuts = a.cutBeat > 0.6 && a.cutBeat < 1.35, both = a.name === 'chop', hand = a.hand ?? side;
+      bladeR.quiet = !cuts || (!both && hand < 0);
+      bladeL.quiet = !cuts || (!both && hand > 0);
+      bladeR.laid = bladeL.laid = 0.09;
+    }
+    if (a && STRIKES.has(a.name) && !winding) {
       if (held) struck.push(bladeR);
       if (offHeld) struck.push(bladeL);
     }
-    if (chopTail > 0) chopTail = Math.max(0, chopTail - dt / 0.3);
+    if (chopTail > 0) chopTail = Math.max(0, chopTail - dt / (raw?.name === 'swing' ? CHOP_LEFT : 0.3));
     const began = !!raw && (raw.name !== lastName || raw.t < lastK - 0.2), ended = !raw && lastName !== '';
     if ((ended || began) && alternates(lastName)) swingEnd = t;
     if (began && alternates(raw.name)) {
@@ -3144,9 +4044,19 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // flicked the axe off the shoulder into its raise, its tip's way turning 37 cm in a frame)
     // (a fist's move fades in fast: its punch was 0.24 s, less with Frenzy, and faded in over 0.14 s from arms hanging,
     // both arms were half raised and reaching at its blow, the guard nowhere, an adversarial review's "zombie")
-    const fadeIn = !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
-    if (began) fade.cut(fadeIn, legsFade);
-    else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : 0.3, legsFade); if (!fp && two) backFrom(); }
+    const fadeIn = swords ? 0.104 : raw?.cleave?.move.style === 'dual' ? 0.065
+      : raw?.cleave?.stroke?.hew ? !fp && t - hewnAt < CUT_AFTER ? 0.018 : 0.17 : raw?.cleave?.stroke ? 0.045 : singleSword ? 0.08 : raw?.cleave && held?.group.name === 'Mace' ? 0.082
+      : !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
+    if (began && pair && raw.cleave) {
+      pairBefore = wasPair || pairHomeK < 1 ? pairNow : undefined;
+      pairFrom = wasPair ? 0 : pairHomeK;
+      pairRound = comesRound(0, cutFeet);
+      pairNow = pairLink(raw.cleave.move);
+    }
+    if (began) fade.cut(pair && wasPair ? 0.08 : fadeIn, legsFade);
+    else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : hewHome < 1 ? 0.45 : 0.3, legsFade, !fp && hewHome < 1); if (!fp && two) backFrom(); }
+    const wasPairCut = wasPair;
+    wasPair = pair;
     if (raw) backOut = false;
     // (through the eyes a move goes on from where the last ended, its hands seen the whole way; a dual wielder's cut,
     // a third of a second, from its rest sooner: faded in 0.14 s, it was still fading as the blow came, and an axe's
@@ -3156,18 +4066,29 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       const dualCut = !!offHeld && raw.name === 'swing';
       const leftCuts = dualCut && side < 0;
       // (in a row, the other hand cut last: it goes back from there)
-      backR = dualCut && leftCuts && inRow;
-      backL = dualCut && !leftCuts && inRow;
-      eyesR.cut(dualCut ? (leftCuts ? DUAL_BACK : DUAL_BEGIN) : 0.14);
-      eyesL.cut(dualCut ? (leftCuts ? DUAL_BEGIN : DUAL_BACK) : 0.14);
+      const pairs = fp && !!offHeld && !raw.cleave?.chained, overheads = pairs && raw.name === 'chop';
+      backR = dualCut && leftCuts && inRow && !pairs;
+      // (not one at its rest already: sent back there by way of under the view, it dropped out of it and popped up again)
+      backL = dualCut && !leftCuts && inRow && leftFromRest > 0.05 && !pairs;
+      // (a pair's hand still under the view from its last blow comes up from there, `rise`; its overhead ends in view, and
+      // each hand goes on from there, with no tail of its own: let run, the left went down and came up again)
+      const landed = pairs && dualCut && chopTail > 0;
+      if (landed) chopTail = 0;
+      eyesR.cut(landed ? CHOP_LEFT : dualCut ? (leftCuts ? (pairs ? PAIR_BACK : DUAL_BACK) : DUAL_BEGIN) : overheads ? PAIR_BACK : 0.14, pairs && dualCut && leftCuts ? (landed ? PAIR_SAG : PAIR_WAY.under) : 0);
+      eyesL.cut(dualCut ? (leftCuts ? DUAL_BEGIN : pairs ? PAIR_BACK : DUAL_BACK) : overheads ? PAIR_BACK : 0.14, landed && !leftCuts ? PAIR_SAG : overheads || (pairs && dualCut && !leftCuts) ? PAIR_WAY.under : 0);
     }
     else if (ended && !inTail) {
       // (out of Steel Tempest's spin a one-hander goes back to rest slower, by way of under the frame as from a cut; a
       // two-hander keyed back to its guard, `TWO_SPINS`)
-      const spun = lastName === 'spin';
+      const spun = lastName === 'spin', cutBy = fp && !!offHeld && lastName === 'swing';
+      // (a cut across goes back under the view, by the hand that made it, and an upswing by both, its edge turned back
+      // there; what else both make ends where they stand ready)
+      const both = keyedLast === 'under';
+      const spentR = cutBy && (keyedLast ? both || keyedLast === 'right' : side > 0);
+      const spentL = cutBy && (keyedLast ? both || keyedLast === 'left' : side < 0);
       if (spun && two && fp) spinOutT = SPIN_BACK;
-      else eyesR.cut(spun ? SPIN_BACK : 0.3);
-      eyesL.cut(spun ? SPIN_BACK : 0.3);
+      else eyesR.cut(spun ? SPIN_BACK : 0.3, spentR ? PAIR_WAY.under : 0);
+      eyesL.cut(spun ? SPIN_BACK : 0.3, spentL ? PAIR_WAY.under : 0);
       if (spun && !two) { backR = true; backL = !!offHeld; }
       // (Twin Fangs' left blade held where its cut left it to the end, and back to rest from there under the frame)
       if (lastName === 'flurry' && offHeld) backL = true;
@@ -3216,11 +4137,33 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (a?.name !== 'chop') chopStuck = 1;
     if (a) {
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
-      if (a.name === 'swing' && !fp) {
+      if (a.cleave && pairKeyed && pairNow !== undefined) {
+        hewPlanted = began && !wasPairCut ? still : damp(hewPlanted, still, 16, dt);
+        pairBody(j, pairNow, a.cleave.beat, hewPlanted, pairRound);
+        stop = 0;
+        strikeOn = null;
+      } else if (a.cleave && (!fp || a.cleave.chained)) {
+        cleavePose(j, a.cleave, move, st.phase, cutR, cutL, held?.group.name);
+        if (a.cleave.surface || (a.cleave.bodies?.length && !a.cleave.neighbours?.length)) braceLoad(j, t, !!offHeld);
+        if (!a.cleave.sweep) {
+          cutR.gather(pivotSpin, a.cleave.beat, two);
+          if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
+        }
+        if (a.cleave.pivot && !a.cleave.sweep) {
+          cutR.turn(a.cleave.pivot, -1, a.cleave.move.style, held?.group.name);
+          if (offHeld) cutL.turn(a.cleave.pivot, 1, a.cleave.move.style, offHeld.group.name);
+        }
+        if (a.cleave.chained && !lone) stop = 0;
+        else if (a.name === 'chop' || a.cleave.move.style === 'maul') {
+          stop = 1;
+          strikeOn = null;
+        }
+      } else if (a.name === 'swing' && !fp) {
         // the arm and weapon sweep the damage arc, led by the body: see the keys (SW_*)
         const s = side, w = chain ? 1 : ramp(k, 0, 0.25), U = curve(SW_TIP, k), theta = s * 1.2 * U;
         // (a two-hander turns more with the body, keeping the grip before the chest in the left hand's reach)
-        const share = two ? 1.3 : 1, hy = s * 0.3 * share * curve(SW_TIP, k + 0.07), sy = s * 0.14 * share * curve(SW_TIP, k + 0.04), cy = s * 0.26 * share * curve(SW_TIP, k + 0.02);
+        const share = two ? 1.3 : 1, hips = 0.2 - 0.1 * move;
+        const hy = s * hips * share * curve(SW_TIP, k + 0.07), sy = s * 0.17 * share * curve(SW_TIP, k + 0.04), cy = s * 0.3 * share * curve(SW_TIP, k + 0.02);
         j.hips.rotation.y += hy * w; j.spine.rotation.y += sy * w; j.chest.rotation.y += cy * w;
         const body = hy + sy + cy;
         if (two) {
@@ -3239,7 +4182,19 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
           edgeOn(hand, left ? gripL : grip, s * SW_ROLL * ((left ? s < 0 : s > 0) ? 1 : SW_BACK) * w);
         }
         // the weight: back onto the rear foot, then forward and down into the blow (less while moving: the legs are stepping)
-        const ws = w * (0.4 + 0.6 * still), bend = curve(SW_BEND, k);
+        // Sink below the return cut, then drive back up through the turning finisher.
+        const wheel = a.form === CLEAVE.WHEEL, low = a.form === CLEAVE.RETURN || wheel;
+        // Gather over the outside leg, push off, then follow the edge across the new front foot.
+        // An axe comes down across the body. A maul scoops up from the low end of its first blow.
+        const axe = held?.group.name === 'Greataxe', maul = held?.group.name === 'Maul';
+        const load = Math.sin(Math.PI * k) * w, push = ramp(k, 0.4, 0.75);
+        const pivot = clamp((a.turn ?? 0) / 1.4, -1, 1) * load;
+        const ws = w * (0.45 + 0.55 * still), bend = curve(SW_BEND, k) + load * (two ? 0.14 : 0.08);
+        j.body.position.x += s * (push * 2 - 1) * load * (two ? 0.14 : 0.105) * ws;
+        j.body.position.y -= load * (wheel ? 0.12 : two ? 0.1 : low ? 0.075 : 0.054);
+        j.body.position.z += load * (push * (two ? 0.21 : 0.16) - 0.07) * ws;
+        j.spine.rotation.z -= 0.15 * pivot;
+        j.chest.rotation.z += s * load * (axe ? 0.31 : maul ? -0.21 : wheel ? 0.22 : 0.09);
         j.body.position.z += curve(SW_FWD, k) * ws; j.body.position.y += curve(SW_DIP, k) * ws;
         j.spine.rotation.x += bend * w; j.chest.rotation.z += -s * curve(SW_TILT, k) * w;
         // the head stays on the foe through it all
@@ -3290,7 +4245,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // `TWO_FORE_ROW`, `ONE_FORE_ROW`. Its keys from rest, faded from there, a one-hander's blade turned 151 degrees
         // in the fade, 111 m/s)
         const fore = side > 0;
-        if (left) {
+        if (dual && a.cutBeat !== undefined) {
+          pairCut(left, 'cut', a.cutBeat);
+          // (gone before the cut comes across, and back once it has left: back sooner, it stood up where the other went out,
+          // as if the one weapon had changed hands)
+          const against = smooth(ramp(a.cutBeat, 0.1, 0.7));
+          if (left) counterR = against;
+          else counterL = against;
+        }
+        else if (left) {
           swingAt(DUAL_CUT, k, armBones(offHeld), _la, _ld, _ml, _pl, true); swingShoulder(DUAL_CUT, _sl, true);
           spineUnder(_sl, _sp);
           turnWithTrunk(theta, _sp, _la, _ld, _ml, _pl);
@@ -3371,24 +4334,24 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
             if (k > fang.lunge) feet = FANG_FEET;
           }
         }
-        // (through the eyes each blade is swung as a dual wielder's cut is, `DUAL_CUT`: down across the view from high on
+        // (through the eyes each blade is swung as a dual wielder's cut is, `FANG_CUT`: down across the view from high on
         // its own side, through the aim as its strike lands (`fangShares`), the left the right's mirror image, faded into
         // from rest; the right back to rest by way of under the frame as the left cuts (`dipUnder`), the left as the
         // cast's fade ends it. Placed between two places in the view, each blade's flat led its cut, 78 and 80 degrees
         // off its edge, the right's met the aim with its inner quarter and the left's never crossed it)
         if (fp && !two && held) {
-          const cutOf = (hit: number) => clamp(DUAL_CUT.hit + (k - hit) / FANG_EYES.cut, 0, 1);
+          const cutOf = (hit: number) => clamp(FANG_CUT.hit + (k - hit) / FANG_EYES.cut, 0, 1);
           const right = cutOf(rightAt), left = cutOf(leftAt);
-          const rightEnd = rightAt + (1 - DUAL_CUT.hit) * FANG_EYES.cut;
+          const rightEnd = rightAt + (1 - FANG_CUT.hit) * FANG_EYES.cut;
           const back = smooth(ramp(k, rightEnd, rightEnd + FANG_EYES.back));
-          swingAt(DUAL_CUT, right, armBones(held), _ra, _rd, _mr, _pr); swingShoulder(DUAL_CUT, _sr);
+          swingAt(FANG_CUT, right, armBones(held), _ra, _rd, _mr, _pr); swingShoulder(FANG_CUT, _sr);
           wR = smooth(ramp(right, 0, FANG_EYES.in)) * (1 - back); flatR = 1; edgeR = wR;
-          swingSlantR = Maths.degToRad(DUAL_CUT.slant);
+          swingSlantR = Maths.degToRad(FANG_CUT.slant);
           if (k > rightEnd) dipR = wR;
           if (offHeld) {
-            swingAt(DUAL_CUT, left, armBones(offHeld), _la, _ld, _ml, _pl, true); swingShoulder(DUAL_CUT, _sl, true);
+            swingAt(FANG_CUT, left, armBones(offHeld), _la, _ld, _ml, _pl, true); swingShoulder(FANG_CUT, _sl, true);
             wL = smooth(ramp(left, 0, FANG_EYES.in)); flatL = 1; edgeL = wL;
-            swingSlantL = -Maths.degToRad(DUAL_CUT.slant);
+            swingSlantL = -Maths.degToRad(FANG_CUT.slant);
           }
           // (the arm the lab holds to its keys: the one cutting)
           if (k < fang.between) keyArm('right', _sr, _pr, _ra, _rd, _mr, wR);
@@ -3397,7 +4360,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       } else if (a.name === 'chop' && !fp) {
         // Power Strike (PS_*): the arms raise the weapon overhead and tremble while the charge builds, then bring it down
         const w = ramp(k, 0, 0.1), blow = ramp(k, 0.9, 0.97), lift = ramp(k, 0, 0.3);
-        const shake = (1 - blow) * lift * Math.sin(t * 45) * 0.02 * (0.5 + ramp(k, 0.3, 0.88));
+        const shake = a.form !== undefined ? 0 : (1 - blow) * lift * Math.sin(t * 45) * 0.02 * (0.5 + ramp(k, 0.3, 0.88));
         // Keep the elbows in front of the ears under the load. Reaching vertically
         // across the head twisted the upper arm past its limit. Take the last
         // part of the lift at the elbow so the grip still comes up over the brow.
@@ -3431,6 +4394,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const hipsK = two ? 0 : 1;
         j.hips.rotation.y += curve(PS_HIPS, k) * w * hipsK; j.chest.rotation.y -= 0.6 * curve(PS_HIPS, k) * w * hipsK;
         j.body.position.z += curve(PS_FWD, k) * ws;
+        if (a.form !== undefined) {
+          const heave = w * lift * (1 - blow);
+          j.body.position.z -= 0.1 * heave;
+          j.body.position.y += 0.06 * heave;
+          j.spine.rotation.z -= clamp((a.turn ?? 0) / 1.4, -1, 1) * 0.14 * heave;
+        }
         // (a two-hander's whole drop as shallow as its landing's: dropped `PS_DIP`'s 0.2 on the way down, it was in a
         // squat as the head met the floor, the pelvis 25 to 35 cm under a chopper's)
         const dip = two && held ? curve(PS_DIP, k) * (LAND_BODY.dip / PS_DIP_MOST) : curve(PS_DIP, k);
@@ -3490,8 +4459,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const o = OVERHEAD[a.name];
         const w = ramp(k, 0, 0.12);
         const lift = ramp(k, 0, o.lift), blow = ramp(k, o.from, o.to);
-        const shake = (1 - blow) * lift * Math.sin(t * 45) * o.shake;
-        if (blow > 0) chopTail = 1;
+        const shake = a.form !== undefined ? 0 : (1 - blow) * lift * Math.sin(t * 45) * o.shake;
+        if (blow > 0) {
+          chopTail = 1;
+          chopEnd = k;
+        }
         if (two && held) {
           // (a two-hander's from its guard, by its upper hand, the lower following on its grip)
           const power = (a.name === 'chop' ? TWO_POWERS : TWO_SMITES).get(twoRestOf(held.group.name))!;
@@ -3503,14 +4475,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         } else if (held) {
           // (one-handed, swung as a cut is, `ONE_POWER`: its flat the plane's, so its edge leads; two weapons both rise
           // and come down together, the left the mirror image of the right)
+          if (offHeld && a.cutBeat !== undefined) {
+            pairCut(false, 'overhead', a.cutBeat);
+            pairCut(true, 'overhead', a.cutBeat);
+          } else {
           swingAt(ONE_POWER, k, armBones(held), _ra, _rd, _mr, _pr); swingShoulder(ONE_POWER, _sr);
           _ra.x += shake * 0.5; _ra.y += shake;
+          if (offHeld) apart(1, _ra, _rd, _mr);
           keyArm('right', _sr, _pr, _ra, _rd, _mr, w);
           wR = w; flatR = 1; edgeR = w; swingSlantR = Maths.degToRad(ONE_POWER.slant);
           if (offHeld) {
             swingAt(ONE_POWER, k, armBones(offHeld), _la, _ld, _ml, _pl, true); swingShoulder(ONE_POWER, _sl, true);
             _la.x -= shake * 0.5; _la.y += shake;
+            apart(-1, _la, _ld, _ml);
             wL = w; flatL = 1; edgeL = w; swingSlantL = -Maths.degToRad(ONE_POWER.slant);
+          }
           }
         }
         j.body.position.y += -0.16 * blow * w;
@@ -3660,6 +4639,31 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         R.x += -1.2 * w; j.chest.rotation.y += 0.3 * w;
       }
     }
+    // The walk solver owns the feet throughout. A pivot steps round, a run alternates
+    // support, then the leading foot plants outside the shoulders and the hips turn over it.
+    if (!fp && a?.form !== undefined && !a.under && (a.name === 'swing' || a.name === 'chop')) {
+      if (began && !a.cleave?.stroke?.hew && !pairKeyed) {
+        if (a.name === 'chop' || a.form === CLEAVE.DRIVE) cutFeet = CUT_DOWN;
+        else if (Math.abs(a.turn ?? 0) >= 0.6 || a.form === CLEAVE.OPEN || cutFeet === CUT_DOWN) cutFeet = side > 0 ? CUT_LEFT : CUT_RIGHT;
+      }
+      if (a.cleave?.brace) cutFeet = readyFeet(a.cleave.brace.strike, 1);
+      else if (a.cleave?.move.strike) cutFeet = (a.cleave.room ?? 1) < 0.5 ? READIED : struckFeet(a.cleave.move.strike, a.cleave.stroke?.beat ?? a.cleave.beat);
+      else if (pairKeyed && pairNow !== undefined && a.cleave) cutFeet = pairFeet(pairNow, a.cleave.beat, cutFeet);
+      else if (a.cleave?.stroke?.hew) cutFeet = chainFeet(a.cleave.stroke.hew.link, a.cleave.stroke.beat, cutFeet);
+      cutT = t;
+      feet = cutFeet;
+    } else if (!fp && !raw && t - cutT < 0.65 && move < 0.25) feet = cutFeet;
+    else if (lone && !fp && !raw && st.swordDraw && move < 0.25 && !st.sit && st.dead < 0) {
+      // Set the feet during the reach. A step ordered at the cut
+      // would lift the front boot as the upper body follows through.
+      feet = DRAW_FEET;
+      const ready = smooth(ramp(draw, 0, 0.55)) * (1 - smooth(ramp(draw, SWORD_CARRY.clear, 1)));
+      j.body.position.y -= 0.096 * ready;
+      j.body.position.z -= 0.104 * ready;
+      j.spine.rotation.x += 0.075 * ready;
+      j.hips.rotation.y += 0.14 * ready;
+      j.neck.rotation.y -= 0.12 * ready;
+    }
     // (a skill cast as the charge runs: the charge's legs under its arms, as they are under the charge's own, both
     // legs its own; posed by the skill alone, the legs stepped at a walk's pace as the body sped off at 26 m/s)
     if (a?.under?.name === 'charge') { legOwn = Math.max(legOwn, chargeLegs(a.under.t)); ownL = ownR = 0; }
@@ -3667,6 +4671,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // pump), let down to hang once the fight has left him
     // (and up while the player says so: foes on him, or hurt a moment ago, `Player.guarding`. Standing idle with foes
     // striking him, his arms hung at his sides)
+    atEase = damp(atEase, st.guard || a || t - fightT < EASES_AFTER ? 0 : 1, st.guard || a ? 9 : 2.2, dt);
     fistsUp = bare ? damp(fistsUp, t - fightT < FISTS_UP || st.guard ? 1 : 0, 6, dt) : 0;
     // (through the eyes the fists are always up in the view, as a brawler's in a first-person game: lower out of a
     // fight; let down out of the view, the screen showed no hands at all)
@@ -3675,6 +4680,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       fistGuard(j, fp ? 1 : fistsUp * (1 - runK), t, fp, false, fp ? 1 - fistsUp : 0);
     }
     if (bare && !feet && (fistsUp > 0.5 || a?.name === 'punch')) feet = BOX_FEET;
+    hewFree = damp(hewFree, a?.cleave?.stroke?.hew ? 0.8 : 0, 12, dt);
     const fisting = a && FISTED.has(a.name) ? 1 : a ? 0 : fp && bare ? 1 : Math.max(fistsUp, WALK_FIST * Math.min(1, move * 2));
     const fisted = bare ? fisting : 0, fistedR = freeR ? fisting : 0;
     // (and as he moves the wrists let the hands hang a little, the knuckles down)
@@ -3683,7 +4689,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       j.handR.rotation.x += droop; j.elbowR.rotation.x -= WALK_BEND * going;
       if (bare) { j.handL.rotation.x += droop; j.elbowL.rotation.x -= WALK_BEND * going; }
     }
-    if (st.hit > 0) { j.spine.rotation.x += -0.2 * st.hit; j.neck.rotation.x += -0.15 * st.hit; }
+    if (st.hit > 0 && (fp || !st.flinch)) { j.spine.rotation.x += -0.2 * st.hit; j.neck.rotation.x += -0.15 * st.hit; }
     // a two-hander at a run, carried at high port
     // (out of a fight on the shoulder, at a run too; in one, at high port)
     const onShoulder = shouldered;
@@ -3745,8 +4751,83 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       shoulderArc.z += 0.16 * Math.sin(Math.PI * onShoulder);
       holdInChest(ARM_R, shoulderArc, SHOULDER_DIR, SHOULDER_POLE, onShoulder, SHOULDER_FLAT);
     }
+    // Use the same grips as the cuts so the fade picks up the actual
+    // guard, including the lead foot and the phase of the arm swing.
+    if ((twinSwords || twinAxes) && !a && st.dead < 0) {
+      const k = st.sit ? 1 - smooth(ramp(satBy(st.sit), 0, 0.25)) : 1;
+      if (k > 0) {
+        if (!feet && !st.sit && move < 0.25) feet = restFeet(CUT_LEFT);
+        paired.guard(j, cutR, cutL, t, move, swung.forearmR, swung.forearmL, k, twinAxes, atEase);
+        holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, k);
+        holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, k);
+      }
+    }
     // (a two-handed move placed by the weapon)
     if (!fp && two && twoHold.k > 0 && st.dead < 0) holdInChest(ARM_R, twoHold.at, twoHold.dir, twoHold.pole, twoHold.k, twoHold.flat, twoHold.flatK);
+    /** the chain's cut (or the strike held ready), whichever weapon he holds */
+    const chainArm = (): void => {
+      const cleave = a!.cleave!, stroke = cleave.stroke!;
+      if (!stroke.hew) return;
+      hewPlanted = began && !stroke.hew.link ? still : damp(hewPlanted, still, 16, dt);
+      let leaves = false;
+      // (and the lone sword's next chain straight out of its last cut: faded there joint by joint, the blade went round
+      // behind his legs and out on his other side in a sixth of a second)
+      if ((!lone || fp || t - hewnAt < CUT_AFTER) && guardLast) {
+        leaves = true;
+        // (the chain's next straight out of the last: its keys run on, and so does he. Left from a still pose over the time a
+        // guard takes, he froze for a twentieth of a second between his blows)
+        const runsOn = !fp && !isGreat(stroke.hew.link) && roundOf.beat > 1.8 && t - hewnAt < CUT_AFTER;
+        bracedFrom = runsOn ? { ...guardLast, ways: braced?.ways } : guardLast;
+        bracedLeft = 1;
+        leavesIn = !runsOn ? OUT_OF_GUARD : stroke.beat < -0.3 ? STRAIGHT_UP.takes : RUNS_ON;
+      }
+      braceArm(cleave, stroke.hew.link, stroke.beat, dt, leaves);
+      if (shield.visible && !fp) {
+        // (kept on his left as he winds up away from it: gone round with his chest it stood across the line of the blow,
+        // and a sword held for a thrust ran through it)
+        const wound = Math.min(0, j.chest.rotation.y + j.spine.rotation.y + j.hips.rotation.y);
+        j.shoulderL.rotation.set(-0.82, 0, 0.3);
+        j.shoulderL.quaternion.premultiply(_pq.setFromAxisAngle(UPRIGHT, -SHIELD_STAYS * wound));
+        j.elbowL.rotation.set(-1.1, 0, 0);
+        const goesBy = stroke.beat > 0.75 && stroke.beat < 1.5;
+        letShieldDown(goesBy, dt);
+      }
+      hewLast = hewHeld();
+      hewHome = 0;
+      hewnAt = t;
+    };
+    if (pairKeyed && a?.cleave && pairNow !== undefined && st.dead < 0) {
+      const beat = a.cleave.beat;
+      holdHewIn(ARM_R, pairHeld(pairNow, false, beat, pairBefore === PairLink.Right, pairFrom), 1);
+      holdHewIn(ARM_L, pairHeld(pairNow, true, beat, pairBefore === PairLink.Left, pairFrom), 1);
+    } else if (!fp && a?.cleave && st.dead < 0) {
+      // When the crossed blades pass, let each forearm carry its own roll.
+      const align = offHeld || held?.group.name === 'Mace' ? 0
+        : smooth(ramp(a.cleave.beat, 0.35, 0.92)) * (1 - smooth(ramp(a.cleave.beat, 1.2, 1.75)));
+      const stroke = a.cleave.stroke;
+      if (!stroke && !a.cleave.surface && (!a.cleave.bodies?.length || a.cleave.neighbours?.length)) {
+        if (held) weigh(j, cutR, held.group.name, t);
+        if (offHeld) weigh(j, cutL, offHeld.group.name, t, true);
+      }
+      if (a.cleave.surface) meetMace(j, a.cleave, cutR);
+      if (a.cleave.bodies) {
+        if (held && !stroke && (offHeld || (singleSword && a.cleave.neighbours?.length))) drawIn(j, cutR, held.group.name, a.cleave.bodies);
+        if (offHeld && !a.cleave.chained) drawIn(j, cutL, offHeld.group.name, a.cleave.bodies);
+      }
+      if (stroke?.hew && held) {
+        chainArm();
+        meetStroke(j, grip, a.cleave);
+      } else if (stroke && held) {
+        // The prop inherits the palm's transform. The arm is never
+        // pointed at an independently animated grip during this cut.
+        j.shoulderR.quaternion.copy(stroke.upper);
+        j.elbowR.rotation.set(-stroke.elbow, 0, 0);
+        j.handR.quaternion.copy(stroke.palm).multiply(gripTurn(handR, grip, _vr, stroke.cant).invert());
+        seat(handR, grip, held.r, stroke.cant);
+        meetStroke(j, grip, a.cleave);
+      } else holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
+      if (offHeld && !a.cleave.chained) holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, 1, cutL.flat, align);
+    }
     // (a two-hander's way back to its guard out of a move, placed by the weapon: its grip and way eased from where the
     // move left them to where the pose holds them, the arm reaching them. Faded joint by joint, the greataxe swung up
     // through the face's way out of Power Strike's end, the right elbow flared: every joint within its range, the arm
@@ -3754,6 +4835,44 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const backing = backOut && !fp && two && !a && st.dead < 0;
     if (backing) weaponNow(GUARD_AT, GUARD_TURN, GUARD_POLE);
     if (st.dead < 0) fade.apply(dt); else fade.reset();
+    // (the hand a pair's last cut left across him goes home round before him: faded there joint by joint, it went through
+    // his hip)
+    if (pairKeyed) pairHomeK = 0;
+    else if (a || fp || !offHeld || st.dead >= 0 || st.sit) pairHomeK = 1;
+    else if (pairHomeK < 1) {
+      pairHomeK = Math.min(1, pairHomeK + dt / PAIR_HOME);
+      const left = pairNow === PairLink.Left;
+      if (pairNow !== undefined && pairNow !== PairLink.Both) {
+        const joints = left ? [j.shoulderL, j.elbowL, j.handL] : _hewJoints, eased = joints.map(joint => joint.quaternion.clone());
+        holdHewIn(left ? ARM_L : ARM_R, pairHome(left, pairHomeK), 1);
+        const lets = smooth(ramp(pairHomeK, 0.55, 1));
+        joints.forEach((joint, i) => joint.quaternion.slerp(eased[i], lets));
+      }
+    }
+    // Out of the cut from the shoulder the sword is drawn back on a path of its own. Faded joint by joint, it swung
+    // flat-on across both his knees.
+    if (!a?.cleave?.stroke?.hew && shieldDown > 0) {
+      if (fp || !shield.visible || st.dead >= 0) shieldDown = 0;
+      else letShieldDown(false, dt);
+    }
+    if (a || fp || st.dead >= 0 || !lone || move > 0.25) {
+      if (!a?.cleave?.stroke?.hew) hewHome = 1;
+      hewEase = 0;
+    } else if (hewLast && hewHome < 1) {
+      hewHome = Math.min(1, hewHome + dt / HEW_BACK);
+      holdHew(hewBack(hewLast, hewHome), 1);
+      _hewJoints.forEach((joint, i) => hewArm[i].copy(joint.quaternion));
+      hewEase = 1;
+      if (hewHome === 1 && restArm) {
+        recall(j.shoulderR, restArm);
+        recall(j.shoulderL, restArmL!);
+      }
+    } else if (hewEase > 0) {
+      // (faded out by the path's own share, its elbow was still the path's as it let go: the wrist's limits had the
+      // blade in his thigh, and it came out of it in a frame)
+      hewEase = Math.max(0, hewEase - dt / 0.2);
+      _hewJoints.forEach((joint, i) => joint.quaternion.slerp(hewArm[i], smooth(hewEase)));
+    }
     if (backOut && fade.weight === 0) backOut = false;
     if (backing && backOut) {
       backToGuard(fade.weight);
@@ -3836,6 +4955,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     _sitTurn.out![0] = shield.visible ? (floorSit ? SIT_HANDS.floorShieldOut : SIT_HANDS.shieldOut) : 0;
     _sitTurn.low![0] = shield.visible && floorSit ? SIT_HANDS.floorShieldLow : 0;
     st.look?.();
+    // A glance at the next target can add to the counter-turn of a sweep.
+    gaze = damp(gaze, clamp((a?.cleave?.next ?? 0) * 0.8, -1, 1), 26, dt);
+    if (cleave && !fp) {
+      j.neck.rotation.y += 0.37 * gaze;
+      const turn = twistAngle(_hq.copy(j.neck.quaternion).multiply(j.head.quaternion), Y_AXIS);
+      const extra = turn - clamp(turn, -1.35, 1.35);
+      if (extra) j.neck.quaternion.premultiply(_hq.setFromAxisAngle(Y_AXIS, -extra));
+    }
     _lifted.length = 0;
     _lifted.push(1);
     _lifted.push(0);
@@ -3882,20 +5009,114 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (st.dead >= 0) { heroFall(j, st.dead, -1); legs.reset(); }
     else {
       // the legs: planted feet, a pelvis that follows them (ik.ts); then a crouch bends the knees instead of sinking the feet
+      // Turn on a short base. Settle over the boot still on the ground, then
+      // extend that leg into the run as the other boot steps round.
+      const yaw = root.rotation.y, turned = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw));
+      lastYaw = yaw;
+      const pivoting = !fp && (st.approach || t - cutT < 0.65) && (!raw || raw.form !== undefined) && !a?.under;
+      // Spot the new foe before the base rotates. The ribs follow,
+      // then the belt catches up over the planted leg. Keep this on
+      // the rig so crossing a combo boundary never restarts the turn.
+      const spin = pivoting ? clamp(turned / Math.max(0.001, dt * 11), -1, 1) : 0;
+      pivotSpin = damp(pivotSpin, spin, 17, dt);
+      if (pivoting) {
+        j.chest.rotation.y += 0.17 * gaze - 0.07 * pivotSpin;
+        j.spine.rotation.y += 0.08 * gaze;
+        if (!swords) j.hips.rotation.y -= 0.13 * pivotSpin;
+        j.spine.rotation.z -= 0.075 * pivotSpin;
+      } else gaze = pivotSpin = 0;
+      const load = pivoting ? ramp(Math.abs(turned) / Math.max(dt, 0.001), 2, 8) * (1 - ramp(move, 0, 0.5)) : 0;
+      pivotLoad = pivoting ? damp(pivotLoad, load, load > pivotLoad ? 22 : 13, dt) : 0;
+      const planted = Number(legs.feet[0].state === 'plant') - Number(legs.feet[1].state === 'plant');
+      support = damp(support, planted, 16, dt);
+      if (!swords && pivotLoad > 0.01) {
+        j.body.position.x = lerp(j.body.position.x, support * 0.06, pivotLoad);
+        j.body.position.z *= 1 - pivotLoad;
+        j.body.position.y -= 0.085 * pivotLoad;
+        j.spine.rotation.x += 0.12 * pivotLoad;
+      }
+      const step = raw?.cleave?.pivot;
+      if (step && !swords) {
+        // The belt passes the ribs halfway round. Sit over the loaded
+        // boot, then extend into the first stride as the chest catches up.
+        const { side, phase, weight } = step;
+        const twist = side * weight * (phase - 0.5);
+        j.hips.rotation.y -= 0.95 * twist;
+        j.chest.rotation.y += 1.65 * twist;
+        // Trace the arc in the frame at takeoff. On a running entry
+        // locomotion is still cancelling the old forward momentum.
+        j.body.position.x = lerp(j.body.position.x, 0.05 * support + 0.135 * side * Math.cos(step.angle), weight);
+        j.body.position.z = lerp(j.body.position.z, 0.135 * Math.sin(step.angle), weight);
+        if (!raw?.cleave?.sweep) j.body.position.y -= (step.carry ? 0.047 : 0.09) * weight;
+        j.spine.rotation.z -= side * weight * 0.09;
+      }
+      // After the action fade, before the foot solve. The chest gives
+      // first, then the knees take the weight while the head catches up.
+      if (!fp && st.flinch) {
+        const { angle, age, heavy } = st.flinch;
+        const peak = heavy ? 0.075 : 0.05, end = heavy ? 0.38 : 0.24;
+        const give = (1 - 0.8 * (1 - ramp(age, 0, peak)) ** 2) * (1 - smooth(ramp(age, peak, end)));
+        const sink = smooth(ramp(age, 0, peak * 1.6)) * (1 - smooth(ramp(age, peak * 1.6, end)));
+        const side = Math.sin(angle) * give, front = Math.cos(angle) * give;
+        j.body.position.y -= (heavy ? 0.21 : 0.05) * sink;
+        j.body.position.z -= (heavy ? 0.095 : 0.025) * front;
+        j.spine.rotation.z += (heavy ? 0.31 : 0.19) * side;
+        j.spine.rotation.x += (heavy ? 0.44 : 0.12) * sink - (heavy ? 0.52 : 0.22) * front;
+        j.chest.rotation.y += (heavy ? 0.45 : 0.24) * side;
+        j.neck.rotation.x += (heavy ? 0.33 : 0.13) * (sink - front);
+        j.neck.rotation.z += 0.16 * side;
+        if (heavy) {
+          // Catch the lean with the rear boot. Keep the new base
+          // through recovery, including the restart from held input.
+          if (age < 0.32 && move < 0.35) {
+            cutFeet = Math.sin(angle) < 0 ? CATCH_LEFT : CATCH_RIGHT;
+            cutT = t;
+            feet = cutFeet;
+          }
+          j.shoulderR.rotation.z -= 0.39 * give;
+          j.shoulderL.rotation.z += 0.39 * give;
+          j.elbowR.rotation.x -= 0.4 * sink;
+          j.elbowL.rotation.x -= 0.4 * sink;
+        }
+      }
       if (!fp) legs.captureArms();
       _legW[0] = 1 - ownL; _legW[1] = 1 - ownR;
       // the feet: side-on, the left forward and the right back and turned out; fighting, the left steps further in
-      const F = pickKeyed && pickK < 0.74 ? PICK_FEET : feet ?? (t - fightT < 1.6 ? FIGHT_FEET : REST_FEET);
-      legs.stance(0, F[0], F[1], F[2]); legs.stance(1, F[3], F[4], F[5]);
+      const F = pickKeyed && pickK < 0.74 ? PICK_FEET : feet ?? restFeet(t - fightT < 1.6 ? FIGHT_FEET : REST_FEET);
+      // Shorten the base progressively. Switching both foot goals on
+      // one frame could pull the support foot under the turning hips.
+      const gather = Math.max(smooth(ramp(pivotLoad, 0, 0.65)), step?.weight ?? 0);
+      const open = step ? step.side * step.weight : 0;
+      legs.stance(0, lerp(F[0], CUT_PIVOT[0], gather), lerp(F[1], CUT_PIVOT[1], gather) + open * 0.1, lerp(F[2], CUT_PIVOT[2], gather) + open * 0.24);
+      legs.stance(1, lerp(F[3], CUT_PIVOT[3], gather), lerp(F[4], CUT_PIVOT[4], gather) - open * 0.1, lerp(F[5], CUT_PIVOT[5], gather) + open * 0.24);
       // (a punch turns over his feet where they stand)
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
       if (!fp) sitLegs.apply(dt, (1 - legOwn) * legW, !!st.sit, st.dead < 0 && st.move < 0.05);
       groundFeet(j, 0.07);
+      // Keep the same pelvic support while stepping out of the wide
+      // guard. The first stride can already be behind the hip.
+      const carryingPair = (twinSwords || twinAxes) && !a && !st.sit && move > 0;
+      if ((pivoting || carryingPair) && ROM_ON && IK) {
+        pushThrough();
+        if (swords) {
+          // A bent leg swivels about the boot, not the thigh axis.
+          // Resolve the residual twist without moving the ankle.
+          unwind(j.thighL, j.kneeL, j.ankleL);
+          unwind(j.thighR, j.kneeR, j.ankleR);
+        }
+        // The knee swivel keeps the boot in world space. Its angle
+        // against the new shin can now exceed the loaded joint limit.
+        if (swords || carryingPair) {
+          clampAnkle(j.ankleL.quaternion, true, true);
+          clampAnkle(j.ankleR.quaternion, false, true);
+        }
+      }
       if (pickKeyed && body.legs > 0) {
         openKnee(j.thighL, j.kneeL, j.ankleL, 1, body.legs);
         openKnee(j.thighR, j.kneeR, j.ankleR, -1, body.legs);
       }
+      legEase.update(j, dt, !fp && (lone || chainedLast) && t - cutT < 1);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (a?.ale ? drinkLift : 0));
@@ -3916,15 +5137,49 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // (held where its swing ended, `ONE_POWER`, and back to rest from there under the frame, `dipUnder`: blended
         // straight from the blade down ahead to it upright, the forearm turned over in a frame and the blade jumped
         // 133 cm)
-        swingAt(ONE_POWER, 1, armBones(held), _ra, _rd, _mr, _pr); swingShoulder(ONE_POWER, _sr);
-        wR = u; flatR = 1; edgeR = u; dipR = dipL = smooth(ramp(u, 0, POWER_RISE));
-        if (offHeld) {
-          swingAt(ONE_POWER, 1, armBones(offHeld), _la, _ld, _ml, _pl, true); swingShoulder(ONE_POWER, _sl, true);
-          wL = u; flatL = 1; edgeL = u;
+        // (not the hand that cuts next: held through a cut begun straight after, it struck unseen under the view, came
+        // back to rest in the middle of it and was at its end in a frame, its arm turned 107 degrees)
+        const cutsNext = a?.name === 'swing', dip = offHeld ? 0 : smooth(ramp(u, 0, POWER_RISE));
+        if (!cutsNext || left) {
+          if (offHeld) pairCut(false, 'overhead', 2, 0, u);
+          else {
+            swingAt(ONE_POWER, chopEnd, armBones(held), _ra, _rd, _mr, _pr); swingShoulder(ONE_POWER, _sr);
+            wR = u; flatR = 1; edgeR = u;
+          }
+          dipR = dip;
+        }
+        if (offHeld && !(cutsNext && left)) {
+          dipL = dip;
+          pairCut(true, 'overhead', 2, 0, u);
         }
       }
     }
-    if (fp && two && st.dead < 0 && held) {
+    // (a cut of the chain, or a strike held ready: the same as the others see, before his eyes, his weapon out of the
+    // view's own places till it's done)
+    const linked = !!held && st.dead < 0 && !!a?.cleave?.chained && !!a.cleave.stroke?.hew;
+    const chained = fp && linked && !keyedNow;
+    if (linked && keyedNow) {
+      wR = wL = edgeR = edgeL = 0;
+      pairInView(keyedNow, a!.cleave!, pairCut);
+      bracedAs = undefined;
+    }
+    if (chained) {
+      armsFromBelow(true, two);
+      if (!two && !offHeld) {
+        // (held low on his left, out of the cut's way: an empty fist swung up over the foe's face; a shield, `shieldEyes.ts`)
+        shoulderTo(j.shoulderL, _from.set(...SHIELD_EYES.shoulder), 1);
+        j.shoulderL.rotation.set(...SHIELD_EYES.arm);
+        j.elbowL.rotation.set(SHIELD_EYES.elbow, 0, 0);
+      }
+      chainArm();
+      root.updateMatrixWorld(true);
+      [j.shoulderR, j.shoulderL].forEach((shoulder, i) => intoEyes(root, j.neck, shoulder.getWorldPosition(_from), cutShoulders[i]));
+      intoEyes(root, j.neck, j.elbowR.getWorldPosition(_from), cutElbow).sub(cutShoulders[0]).normalize();
+      wR = 0;
+      holdR = 1;
+      swingSlantR = chainSlant();
+    }
+    if (fp && two && st.dead < 0 && held && !chained) {
       // (at rest in its guard, keyed as a swing is, `TWO_REST`: its right hand the upper one, the left following on the
       // lower grip; a swing over it by its weight, as a one-hander's over its rest; the elbow towards `FP_TWO_POLE`,
       // the shoulder where `armsFromBelow` put it. Held from the shoulder
@@ -3976,6 +5231,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (turned !== 0) carryRound(turned, [_sr, _sl], []);
       shoulderTo(j.shoulderR, _sr, 1);
       shoulderTo(j.shoulderL, _sl, 1);
+      if (chainedLast && eyesR.fading > 0) {
+        shoulderTo(j.shoulderR, cutShoulders[0], eyesR.fading);
+        shoulderTo(j.shoulderL, cutShoulders[1], eyesR.fading);
+      }
       holdInView(ARM_R, _ra, _rd, swingPole(_pr, FP_TWO_POLE, holdR, _qr), viewHold, _rf, flatR, SOFT_REACH * (1 - holdR));
       wR = 1;
     }
@@ -3985,10 +5244,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // (and its flat turned as the rest has it, a move's to the eyes over it by the move's weight)
       // (held out through Steel Tempest's spin instead, `spinRest`)
       const restOf = a?.name === 'spin' ? spinRest : oneRest;
-      if (held) {
+      if (held && !chained) {
         const k = restOf(held, _er, _ed, _ef);
+        clearR = damp(clearR, counterR, counterR > clearR ? PAIR_CLEARS[0] : PAIR_CLEARS[1], dt);
+        drawnBack(_er, clearR);
         if (backR && wR === 0) dipUnder(_er, _ed, _ef, eyesR.fading);
         if (dipR > 0) dipUnder(_er, _ed, _ef, dipR);
+        // (drawn from the belt, it comes up into the view from under it)
+        if (draw < 1) dipUnder(_er, _ed, _ef, 1.6 * (1 - smooth(ramp(draw, DRAW_SEEN, 1))));
         _ra.lerpVectors(_er, _ra, wR); _rd.lerpVectors(_ed, _rd.normalize(), wR);
         // (a swing's flat as it is: its knuckles lead, its forearm in its plane)
         turnTowards(_ef, edgeR > 0 ? _mr : sameSide(held, _ef, _mr), wR, _rf); flatR = lerp(k, flatR, wR); wR = 1;
@@ -3996,10 +5259,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (offHeld) {
         // (mirrored across the view: its place and way flip in x, its flat, a cross of two ways, in y and z, as
         // `swingAt` mirrors one; flipped in x like a way, the fist turned over on the handle and the blade left the frame)
-        const k = restOf(offHeld, _er, _ed, _ef); _er.x = -_er.x; _ed.x = -_ed.x; _ef.set(_ef.x, -_ef.y, -_ef.z);
+        const k = restOf(offHeld, _er, _ed, _ef); clearL = damp(clearL, counterL, counterL > clearL ? PAIR_CLEARS[0] : PAIR_CLEARS[1], dt); drawnBack(_er, clearL); _er.x = -_er.x; _ed.x = -_ed.x; _ef.set(_ef.x, -_ef.y, -_ef.z);
         if (backL && wL === 0) dipUnder(_er, _ed, _ef, eyesL.fading);
         if (dipL > 0) dipUnder(_er, _ed, _ef, dipL);
         _la.lerpVectors(_er, _la, wL); _ld.lerpVectors(_ed, _ld.normalize(), wL);
+        leftFromRest = _la.distanceTo(_er);
         turnTowards(_ef, edgeL > 0 ? _ml : sameSide(offHeld, _ef, _ml), wL, _lf); flatL = lerp(k, flatL, wL); wL = 1;
       }
       // (carried round with the body as it turns under the camera, Steel Tempest's spin, as a person spinning holds the
@@ -4015,15 +5279,25 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // (and its shoulder where the swing puts it, as long as that hold lasts)
       if (held && wR > 0) {
         holdR = eyesR.apply(_ra, _rd, dt, _rf, edgeR);
+        // (a strike of the chain keys no swing of its own: left unset, his shoulder went to the middle of his eyes as the
+        // strike ended, and his sleeve filled the view)
+        if (chainedLast && !keyedLast) {
+          _sr.copy(cutShoulders[0]);
+          _pr.copy(cutElbow);
+        }
+        if (offHeld) eyesR.carryArm(_sr, _pr, edgeR > 0);
         if (keyed?.hand === 'right') keyedArm.weight *= 1 - eyesR.fading;
         if (holdR > 0) shoulderTo(j.shoulderR, _sr, holdR);
+        else if (offHeld) sinkShoulder(j.shoulderR, eyesR.sunk);
         const pole = holdR > 0 ? swingPole(_pr, POLE_VR, holdR, _qr) : POLE_VR;
         holdInView(ARM_R, _ra, _rd, pole, wR, _rf, flatR, SOFT_REACH * (1 - holdR));
       }
       if (offHeld && wL > 0) {
         holdL = eyesL.apply(_la, _ld, dt, _lf, edgeL);
+        eyesL.carryArm(_sl, _pl, edgeL > 0);
         if (keyed?.hand === 'left') keyedArm.weight *= 1 - eyesL.fading;
         if (holdL > 0) shoulderTo(j.shoulderL, _sl, holdL);
+        else sinkShoulder(j.shoulderL, eyesL.sunk);
         const pole = holdL > 0 ? swingPole(_pl, POLE_VL, holdL, _ql) : POLE_VL;
         holdInView(ARM_L, _la, _ld, pole, wL, _lf, flatL, SOFT_REACH * (1 - holdL));
       }
@@ -4038,6 +5312,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // ahead and shifted towards the elbow, the face and the flask clear above it
     // (and sat, from the forearm resting on his thigh, beside his leg facing out)
     const sat = st.sit?.w ?? 0;
+    if (fp && shield.visible && st.dead < 0) {
+      const elsewhere = sat > 0 || (a && OFF_VIEW_SHIELD.has(a.name));
+      shieldInView.hold(shieldArm, shield, !elsewhere, chained && _hewAt.x < 0, dt, a?.name === 'block', joltOf(st.blockHit ?? 0, fp));
+    } else shieldInView.reset();
     shieldHang = damp(shieldHang, Math.max(drinkLift, sat), 12, dt); drinkOn = damp(drinkOn, a?.name === 'drink' ? 1 : 0, 12, dt);
     regrip = drinkOn >= 0.5 ? TAKE_HOLD : Math.max(0, regrip - dt);
     // (eased off to nothing: cut off at 1%, the shield went 10 cm in that frame as he stood up)
@@ -4062,6 +5340,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       shield.position.lerp(j.handL.worldToLocal(_s1), shieldHang);
     }
 
+    // Keep the same shoulder preference while the wrist is returning to guard.
+    const cutShoulder = !fp && (a?.cleave || (!a && t - cutT < 0.65 && (!lone || hewHome < 1))) ? 12 : undefined;
     // the weapon arm within a body's ranges, its hand where the pose put it (armIK.ts); first, as a two-hander's lower
     // grip goes wherever it takes the weapon. A two-hander's upper hand holds it square (slanted, it moved the lower
     // grip and that wrist bent further). (Not through the eyes, where the arms are placed where they're seen: fitted,
@@ -4098,7 +5378,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // A punch sends its shoulder forward: its arm is fitted from there (Codex's find), or the solver took the shoulder
     // back to rest with the fist still out ahead, and every punch in third person was thrown with the elbow locked
     const punching = !fp && st.dead < 0 && bare && (a?.name === 'punch' || a?.name === 'rampage');
-    const gripped = !!held;
+    if (lone && !fp && draw > 0 && draw < 0.67) {
+      const reach = smooth(ramp(draw, 0, 0.24)) * (1 - smooth(ramp(draw, 0.32, 0.67)));
+      j.chest.rotation.y += 0.43 * reach;
+      j.chest.rotation.x += 0.1 * reach;
+      j.neck.rotation.y -= 0.29 * reach;
+      j.chest.updateWorldMatrix(true, true);
+    }
+    carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined, a ? 0 : carriage.clasps);
+    const gripped = !!held && !freeR;
     if (twoSits) {
       // (up to the port, then let down onto what takes its weight)
       // (lifted off his shoulder to the port before his body goes down, as a weight is, and let down as he sits: both in
@@ -4247,13 +5535,69 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       held!.group.userData.stuckIn = stuck ? SIT_HANDS.stuckIn + twoSit.lower * SIT_HANDS.sinkBy : 0;
     }
     else if (punching && shoulderForward(false)) punchArm(false, body);
+    else if (held && carry.reaching) {
+      slantR = carry.reach(handR, held.r, body, move);
+    }
     else if (!fp && st.dead < 0) {
       // (sat, kept near the slant he stood with: free, the weapon went 10 cm along his fist; held to it, the wrist went
       // 12 degrees past its range)
       const stood = st.sit ? standR?.slant : undefined;
       const slant: number | [number, number] = stood === undefined ? SLANT : [stood - SIT_HANDS.slant, stood + SIT_HANDS.slant];
-      slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined, sitInside).slant;
-      slantR = slantEased(1, slantR, dt, !!a);
+      // At the end of a cut let the blade turn in the grip before the upper
+      // arm rolls beyond the socket trying to keep the edge aligned.
+      const hewing = !!a?.cleave?.stroke?.hew;
+      const letGo = hewWas !== hewing && !lone;
+      hewWas = hewing;
+      let eases = false;
+      if (lone && gripped && a?.cleave?.stroke && !a.cleave.stroke.hew) {
+        slantR = a.cleave.stroke.cant;
+      } else if ((lone || hewing) && gripped && cutShoulder !== undefined) {
+        // Let the forearm roll about the prop before bending the wrist.
+        // Fit the visible hand through the exit back to the low carry.
+        const vis = gripTurn(handR, grip, _vr);
+        // (a cut that follows another has the grip turned already: eased in anew, the blade lagged, then snapped)
+        const turn = a?.cleave ? (!lone || a.cleave.stroke?.hew?.link ? 1 : a.cleave.enter) : fade.weight;
+        // At rest the handle moves with the wrist. Putting the centre
+        // of rotation at the grip in a single tick straightened the
+        // elbow and flipped the palm on the first held attack.
+        const wrist = j.handR.getWorldPosition(_cur);
+        const at = grip.getWorldPosition(_gw).lerp(wrist, 1 - turn);
+        // Blending the arm joints takes a shortcut through the belt
+        // on the way back to low carry. Bow that path away from the
+        // turning chest, leaving the strike and both end poses alone.
+        if (!a && turn > 0) {
+          const out = _dw.set(0, 0, 1).transformDirection(j.chest.matrixWorld).multiplyScalar(0.04 * 4 * turn * (1 - turn));
+          wrist.add(out);
+          at.add(out);
+        }
+        // The fist is shut hard on the handle while the edge is cutting.
+        // Free to roll there, it laid the flat 45 degrees into the blow.
+        // Let go of over a quarter of a second: at once, the blade turned 50 degrees in a frame.
+        hewFirm = Math.max(a?.cleave?.stroke?.hew ? 1 : 0, hewFirm - dt * (hewHome < 0.5 ? 0.8 : 4));
+        const loose = 1 - 0.9 * hewFirm;
+        const elbowMoves = a?.cleave?.move.fromDraw ? HEW_ELBOW.drawn : HEW_ELBOW.moves;
+        slantR = solveArm(j, false, {
+          wrist, hand: j.handR.getWorldQuaternion(_fq).multiply(vis), vis,
+          pole: j.elbowR.getWorldPosition(_pw).sub(j.shoulderR.getWorldPosition(_hw1)),
+          roll: { axis: _hd.set(0, 1, 0).transformDirection(grip.matrixWorld), at, range: 1.65 * turn * loose },
+          slant: a?.cleave?.move.strike === 'poke' ? POKE_SLANT : SLANT, slantOnHandle: true, glide: 1,
+          body, shoulderW: cutShoulder, flexion: [-35, 26], inside: 4, wristW: 0.7,
+          // (his elbow comes round to the side the wrist needs over a few frames: at once, it was 70 degrees in one)
+          maxMove: elbowMoves * dt / j.root.scale.x, slack: HEW_ELBOW.slack,
+        }).slant;
+      } else {
+        slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
+          sitInside, cutShoulder).slant;
+        eases = true;
+      }
+      slantR = slantEased(1, slantR, dt, !!a || !eases);
+      turnArm(hewing, a?.cleave?.stroke?.beat ?? 0, !!a?.cleave?.brace, dt, lone);
+      if (!lone) leaveCut(letGo, hewing, dt);
+      if (lone && !st.action) carry.rememberLow(handR, slantR);
+      if (lone && !a && !fp && st.swordDraw === 1 && move < 0.05 && hewHome === 1 && !hewEase) {
+        restArm = remembered(j.shoulderR);
+        restArmL = remembered(j.shoulderL);
+      }
       // (the arm as it's drawn standing still, which it's lifted from as he sits and carried in as he's taken it up
       // again: kept as he walked to the seat, his arm caught mid-swing, the pick-up ended on another carry than the one he
       // stood in once up, and the weapon turned a metre at its tip in a frame)
@@ -4282,7 +5626,20 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // toward the little finger, and faded back into the view's place and way, 14 past; held in the view, its swings
     // keep it within, so the clamp has nothing left to do once the view's fade back from it is over)
     const posed = viewHold < 1 || eyesR.fading > 0;
-    if (fp && st.dead < 0 && held && (!two || posed)) wristInGrip(false, gripTurn(handR, grip, _vr, slantR));
+    // (never a two-hander's on its way from a cut of the chain to its guard, both held in the view: kept within his wrist's
+    // range for the length of the fade alone, a maul's head was thrown up out of the view and dropped back)
+    const homeward = two && chainedLast && viewHold === 1;
+    if (fp && st.dead < 0 && held && !chained && !homeward && (!two || posed)) {
+      _wristWas.copy(j.handR.quaternion);
+      wristInGrip(false, gripTurn(handR, grip, _vr, slantR));
+      // (out of a strike as the weapon goes back to its rest: at once, the blade turned 85 degrees in a frame)
+      if (chainedLast && !keyedLast && eyesR.fading > 0) j.handR.quaternion.slerp(_wristWas, eyesR.fading);
+    }
+    // (back to his rest through the eyes too: past what a forearm turns, the fist went half round in a frame)
+    // (a two-hander's arm goes on round its hand as in the cut: left to the pose's own, it came in from the hand's far side, the
+    // wrist bent 76 degrees before his eyes)
+    if (homeward && fp && !chained && held && st.dead < 0 && eyesR.fading > 0.05) forearmBehindHand();
+    else if (fp && held && st.dead < 0) turnArm(chained || (chainedLast && !keyedLast), a?.cleave?.stroke?.beat ?? 0, !chained || !!a?.cleave?.brace, dt);
     if (held && !twoSit.stood && !twoSit.laid && !twoSit.upright && !pickKeyed) seat(handR, grip, held.r, slantR);
     // (taken up by the keys, eased from how they left it in his fist into how he holds it standing: his arm fitted
     // afresh once he's up picks its turn in his fist from the keyed arm, and it turned 25 degrees in a frame)
@@ -4323,15 +5680,28 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       offGrip.position.y = held.off + 0.42 * by;
     }
     if (stop > 0 && held && st.dead < 0) {
-      const lifted = groundStop(stop, fall >= 1, settle < 0 ? stop : settle);
+      const lifted = groundStop(stop, fall >= 1, settle < 0 ? stop : settle, a?.cleave?.move.style === 'maul');
       // (lifted off something standing high, a pillar's face, a stone, a foe's top, before the blow reached the floor
       // ahead: the swing stops there, as a blow does on what it hits, and holds that moment's pose. Lifted about the
       // shoulder alone from a pillar close before him, the shoulder went 83 to 111 degrees past its raise)
       const t = a?.t ?? 0;
-      if (two && a?.name === 'chop' && chopStuck === 1 && t >= PS_FALL[0] && t < PS_LAND.from && lifted > STUCK_LIFT) {
+      if (two && !cleave && a?.name === 'chop' && chopStuck === 1 && t >= PS_FALL[0] && t < PS_LAND.from && lifted > STUCK_LIFT) {
         tip.getWorldPosition(_hw1);
         const feet = root.getWorldPosition(_hw2);
         if (_hw1.y - groundHeight(feet.x, feet.z) > HIGH_ON[0] * root.scale.x) chopStuck = t;
+      }
+    }
+
+    if (a?.cleave?.surface && st.dead < 0) clearMace(j, a.cleave, grip);
+    // (never the chain's nor a strike held ready, which go through whoever they meet: held off the foe in front of him, the
+    // axe went round by his far side as he raised it, and through the eyes the sword was pushed out of the view)
+    if (two && a?.cleave?.bodies && !a.cleave.chained && held && st.dead < 0) {
+      const { neighbours = [], bodies } = a.cleave;
+      const fixed = bodies.length && !neighbours.length ? bodies : undefined;
+      skim(j, held.group, t, dt, handR.vis.quaternion, fixed);
+      if (!fixed) {
+        closeBodies = { neighbours, bodies, dt };
+        finishPose(true);
       }
     }
 
@@ -4351,9 +5721,23 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         j.handL.quaternion.identity();
       }
       root.updateMatrixWorld(true);
-      offGrip.getWorldPosition(_grip);
-      j.chest.worldToLocal(_grip);
-      const fore = j.P.foreL + j.P.handR, out = _grip.distanceTo(j.shoulderL.position) - (j.P.upperL + fore);
+      const fore = j.P.foreL + j.P.handR;
+      const shortBy = () => j.chest.worldToLocal(offGrip.getWorldPosition(_grip)).distanceTo(j.shoulderL.position) - (j.P.upperL + fore);
+      // (his lower hand runs up the haft to the other as a cut carries the butt out of its reach, as a person's does: kept
+      // at the butt, it was left open in the air beside the axe)
+      if (held?.off != null && !fp && !twoSits && gripSlide === 0 && (linked || runsUp > 0)) {
+        const most = Math.max(0, -held.off - APART);
+        let wants = 0;
+        for (offGrip.position.y = held.off; linked && wants < 1 && shortBy() > 0; offGrip.position.y = held.off + most * wants) {
+          wants = Math.min(1, wants + 0.1);
+          offGrip.updateMatrixWorld(true);
+        }
+        runsUp = damp(runsUp, wants, RUNS_UP, dt);
+        if (runsUp < 0.01) runsUp = 0;
+        offGrip.position.y = held.off + most * runsUp;
+        offGrip.updateMatrixWorld(true);
+      }
+      const out = shortBy();
       // (a few cm short doesn't show: the stances hold it at full stretch; drinking, it lets go halfway to the flask,
       // and the arm eases back from the grip after; and it lets go as the right hand lifts the weapon onto the
       // shoulder, easing back to hang on the way. Eased back while still holding, the hand slid off the grip and the
@@ -4361,8 +5745,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // Reach ahead of the knee as he descends. Waiting for the handle to be within reach
       // brought the hand across the thigh in the last few frames of the squat.
       const reaching = pickKeyed && pickK < 0.55;
-      let k = (reaching ? 1 : 1 - ramp(out, 0.07, 0.2)) * Math.min(1, 2 * (1 - drinkOn)) * (1 - leftAway);
-      const reach = out < 0.07 && drinkOn < 0.5 && leftAway === 0;
+      // (through the eyes a strike of the chain, and the way back from it, keeps both hands on: let go of for two frames as a
+      // thrust came back, his fist was seen loose before him)
+      // (and seen from outside: judged by what a pose lets it reach, it let go as he drew back for a thrust, and a greatsword
+      // was held and driven in with one hand)
+      const strikes = linked || (fp && chainedLast && eyesR.fading > 0);
+      let k = (reaching || strikes ? 1 : 1 - ramp(out, 0.07, 0.2)) * Math.min(1, 2 * (1 - drinkOn)) * (1 - leftAway);
+      const reach = (strikes || out < 0.07) && drinkOn < 0.5 && leftAway === 0;
       // (sat or getting up, coming onto it or letting go: his hand goes from where the pose has it to the grip, the arm
       // solved for each place on the way. Blended by the joints' turns between the two arms, his hand went 50 cm along
       // a crooked path in 6 frames as he let go by a fire, 13 to 17 cm a frame off its line)
@@ -4414,7 +5803,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
           // into his chest, and its elbow went over to its other side in a frame, his hand 41 cm)
           _cur.add(_letS.set(0, 0, 1).transformDirection(root.matrixWorld).multiplyScalar(EASE_AHEAD * j.root.scale.x * Math.sin(Math.PI * k)));
         }
-        const fit = easing && k < 0.5 ? solveArm(j, true, { wrist: _cur, hand: _fq, pole: _pw, body, maxMove: EASE_ELBOW / j.root.scale.x }) : solveArm(j, true, { wrist: _cur, hand: _fq, roll: { axis: _hd, range: easing ? 1.1 * k : 1.1, at: _gw }, pole: _pw, body: fp ? undefined : body, slant: SLANT, slantOnHandle: true, glide: 1, shoulder, flexion: GRIPPED_FLEXION, maxMove: pickKeyed ? EASE_ELBOW / j.root.scale.x : undefined });
+        const fit = easing && k < 0.5 ? solveArm(j, true, { wrist: _cur, hand: _fq, shoulderW: cutShoulder, pole: _pw, body, maxMove: EASE_ELBOW / j.root.scale.x }) : solveArm(j, true, { wrist: _cur, hand: _fq, shoulderW: cutShoulder, roll: { axis: _hd, range: fp && strikes ? EYES_ROUND : easing ? 1.1 * k : 1.1, at: _gw }, pole: _pw, body: fp ? undefined : body, slant: SLANT, slantOnHandle: true, glide: fp && strikes ? 0.4 : 1, shoulder, flexion: GRIPPED_FLEXION, maxMove: pickKeyed ? EASE_ELBOW / j.root.scale.x : fp && strikes ? EYES_ELBOW / j.root.scale.x : undefined, slack: fp && strikes ? 60 : undefined });
         slantL = fit.slant;
         _up.applyAxisAngle(_hd, fit.roll);
         // (a grip out of reach for a frame or two is held through: a hand doesn't let go for 50 ms; and while the hand
@@ -4422,12 +5811,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // (nor does it let go while the right goes round: nothing else has the weapon then)
         // (and while his left comes onto it as he sits or stands, `leftHelps`, eased by it alone: counted as holding
         // only once fully on, it eased from nothing, and the arm went 37 cm onto the haft in a frame as it got there)
-        twoGood = takingHold > 0 || leftHelps > 0 ? 1 : damp(twoGood, reach && fit.excess < 15 && fit.depth < 0.03 ? 1 : 0, 6, dt);
+        twoGood = takingHold > 0 || leftHelps > 0 || strikes ? 1 : damp(twoGood, reach && fit.excess < 15 && fit.depth < 0.03 ? 1 : 0, 6, dt);
         twoHeld = reach && twoGood > 0.5;
         grasp.past = fit.excess; grasp.into = fit.depth;
         // (the arm eases back to the pose's own only once the hand has let go: easing it back while still holding bent the wrist)
         if (!twoHeld) k *= Math.min(1, 2 * twoGood);
         if (k < 1 && !easing) { j.shoulderL.quaternion.slerp(_sq, 1 - k); j.elbowL.quaternion.slerp(_eq, 1 - k); j.handL.quaternion.slerp(_wq, 1 - k); }
+        if (fp && linked && twoHeld) forearmBehindHand(true);
       } else { grasp.past = 0; grasp.into = 0; }
       // (coming back onto it off the flask, it's taking hold too: counted as let go, the hand on its way back read as off
       // the grip for 4 frames after every draught)
@@ -4437,14 +5827,42 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // the other arm within a body's ranges too, its hand where the pose put it
     const grippedL = offHeld && !sheathed;
     if (punching && shoulderForward(true)) punchArm(true, body);
+    else if (carry.steady) {
+      carry.alignCase();
+      carry.braceCase(handL, body);
+    }
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
+      // The free hand hangs with its palm to his thigh. As the pose left it, its back faced forwards.
+      leftHang = damp(leftHang, lone && !a && !grippedL && !st.sit && draw === 1 ? 1 - Math.min(1, move * 2) : 0, 9, dt);
+      if (leftHang > 0.01) {
+        j.handL.updateWorldMatrix(true, false);
+        const axis = _hd.set(0, 1, 0).transformDirection(j.handL.matrixWorld);
+        const palm = _hw3.set(0, 0, -1).transformDirection(j.handL.matrixWorld);
+        const thigh = _hw4.set(-1, 0, 0.12).transformDirection(root.matrixWorld);
+        thigh.addScaledVector(axis, -thigh.dot(axis)).normalize();
+        const turn = Math.atan2(_cur.crossVectors(palm, thigh).dot(axis), palm.dot(thigh));
+        j.handL.quaternion.multiply(_fq.setFromAxisAngle(_cur.set(0, 1, 0), turn * leftHang));
+      }
       const stoodL = st.sit ? standL?.slant : undefined;
       const slantRange: number | [number, number] = stoodL === undefined ? SLANT : [stoodL - SIT_HANDS.slant, stoodL + SIT_HANDS.slant];
-      slantL = fitArm(j, true, grippedL ? gripTurn(handL, gripL, _vl) : undefined, body, grippedL ? slantRange : undefined, sitInside).slant;
-      slantL = slantEased(0, slantL, dt, !!a);
+      // (in a held strike it's fitted as the right's is, to where the strike has it: by the rest's own fit its elbow kept to
+      // the side it was on, and a sword raised with the other's stayed by his knee)
+      if (grippedL && leftAt === now) slantL = strikeFit(body, cutShoulder, a?.cleave?.brace?.strike ?? a?.cleave?.move.strike, dt);
+      else slantL = fitArm(j, true, grippedL ? gripTurn(handL, gripL, _vl) : undefined, body, grippedL ? slantRange : undefined,
+        sitInside, cutShoulder, grippedL || a || st.sit ? undefined : FREE_ELBOW / j.root.scale.x).slant;
+      slantL = slantEased(0, slantL, dt, !!a || leftAt === now);
+      // (the hand's turn is the forearm's: left to the wrist, the bracer still faced forwards over a turned hand)
+      if (leftHang > 0.01 && !grippedL) {
+        const { w, y } = j.handL.quaternion;
+        const turn = 2 * Math.atan2(y, w);
+        const share = 0.8 * leftHang * Math.atan2(Math.sin(turn), Math.cos(turn));
+        j.elbowL.quaternion.multiply(_fq.setFromAxisAngle(_cur.set(0, 1, 0), share));
+        j.handL.quaternion.premultiply(_fq.setFromAxisAngle(_cur, -share));
+      }
     }
     else if (fp && st.dead < 0 && offHeld && !sheathed) slantL = fitInView(true, gripL, gripTurn(handL, gripL, _vl), SLANT, holdL) + holdL * swingSlantL;
     if (fp && st.dead < 0 && offHeld && !sheathed) wristInGrip(true, gripTurn(handL, gripL, _vl, slantL));
+    if (offHeld) leftDrawn.forEach((turn, i) => turn.copy(_leftJoints[i].quaternion));
     fadeLeftSwitch(st.sit && !fp && st.dead < 0 && two ? leftMode : -1, twoHeld, dt);
     // Bring the left hand down inside the knee. The usual off-hand reach lets it hang
     // outside until the grip is in range, then takes it through the thigh.
@@ -4479,10 +5897,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (!fp && st.dead < 0 && two && held) weaponNow(DRAWN_AT, DRAWN_TURN, DRAWN_POLE);
     // (and through the eyes, where the arms are placed after the fade, from the arms as drawn: a one-handed swing over,
     // the arm was back in the stance in a frame)
-    if (fp && st.dead < 0) fade.drawnArms();
+    // Ease from the visible low carry. The preliminary arm orientation
+    // used before fitting the carry can have a completely different roll.
+    if ((fp || lone) && st.dead < 0) fade.drawnArms();
     // (and a two-hander a move posed in the hero's own space took over from the view, where it was drawn, for the fade
     // back to the view's hold)
-    if (fp && st.dead < 0 && two && held && viewHold < 1) drawnInView(eyesR, grip);
+    if (fp && st.dead < 0 && held && (chained || (two && viewHold < 1))) {
+      drawnInView(eyesR, grip, chained);
+    }
 
     // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
     st.puts?.body(a?.name === 'drink' ? 'L' : undefined);
@@ -4493,7 +5915,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     root.updateMatrixWorld(true);
     // (sat, the free hand rests on the thigh)
     const standing = !fp && st.dead < 0 ? 1 - satBy(st.sit) : 0;
-    placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing : 0, freeR && !a ? standing * (1 - fistsUp) * (st.puts?.freeR ?? 1) : 0);
+    placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing * (1 - carry.steady) : 0, freeR && !a ? standing * (1 - fistsUp) * (st.puts?.freeR ?? 1) : 0, dt);
+    if (freeR && carry.tube.visible) carry.finishSwing();
     // (through the eyes the body isn't drawn, nor its shadow: the mail swings undraped)
     skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp ? undefined : handBodies.list, satBy(st.sit));
 
@@ -4521,6 +5944,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // it was first held, it lay the way the last drink left it, 70 degrees off, for that frame)
     flaskOut = damp(flaskOut, flaskWant, 16, dt); flask.visible = flaskOut > 0.02; flask.scale.setScalar(Math.max(0.02, flaskOut));
     // fists round whatever they hold; an empty hand hangs loosely curled
+    carry.seat();
     const along = (g: Node) => _hd.set(0, 1, 0).transformDirection(g.matrixWorld);
     // The pose sets the knuckle line. `closeFist` keeps it square to the forearm even on a slanted grip line.
     // (an empty hand hanging at his side is turned on its forearm so its palm lies along his thigh, as a man's hangs:
@@ -4553,11 +5977,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // arms to old positions")
         : fp ? along(g) : _hd.copy(hangLine(hand));
     // (each handle diagonal across its palm by the slant the arm took, the weapon seated in that fist)
-    if (held && twoSits && twoSit.stood) holdStood(held, slantR);
+    if (held && freeR) {
+      poseHand(handR, 0.53 + 0.64 * (1 - carry.free), 0.1);
+      if (!fp && !carry.reaching) palmIn(handR, -1, carry.free);
+    }
+    else if (held && twoSits && twoSit.stood) holdStood(held, slantR);
     else if (held) {
       hold(handR, along(grip), held.r, undefined, slantR);
       // (reaching for it as it lies, his hand open until it's on it: closed, his fist was 90 cm off its handle)
       if (pickKeyed && pickOpen > 0) loosen(handR, SIT_HANDS.offOpen * smooth(pickOpen));
+      if (carry.free > 0) loosen(handR, 0.6 * carry.free);
       // (off what he laid down, its hand as an empty one lies on his knee)
       if (twoSit.laid) {
         const off = smooth(st.sit?.after ?? 0);
@@ -4573,13 +6002,20 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (!fp && bare) wristInGrip(false, handR.vis.quaternion);
     }
     else {
-      poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, fistedR), lerp(0.1, FIST.spread, fistedR));
+      poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, Math.max(fistedR, freeR ? 0.95 * Math.max(runShareOf(move), carriage.runs, carriage.brakes) : 0)), lerp(0.1, FIST.spread, fistedR));
       if (freeR && !fp) palmIn(handR, -1, hanging);
       // The palm turns after the arm fit while he lowers himself into the chair.
       if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
     }
     if (offHeld && !sheathed) { seat(handL, gripL, offHeld.r, slantL); hold(handL, along(gripL), offHeld.r, undefined, slantL); }
-    else if (twoHeld && held) hold(handL, along(grip), held.r, _up, slantL);
+    else if (twoHeld && held) {
+      hold(handL, along(grip), held.r, _up, slantL);
+      // Closing the lower fist squares it to the haft after the fit. At the turn into a return
+      // this bent it another 11 degrees toward the little finger.
+      if (!fp && (a?.name === 'swing' || cleave || st.approach || (two && t - cutT < 0.65))) {
+        wristInGrip(true, handL.vis.quaternion);
+      }
+    }
     else if (flaskOut > 0.01) holdFlask(handL, flask, flaskOut);
     else if (fisted > FIST.from) {
       if (fp) rollForearm(handL, j.elbowL, j.handL, fistLine.L);
@@ -4587,7 +6023,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (!fp && bare) wristInGrip(true, handL.vis.quaternion);
     }
     else {
-      poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, fisted), lerp(0.08, FIST.spread, fisted));
+      poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, Math.max(fisted, carry.steady, hewFree, 0.95 * runShareOf(move))), lerp(0.08, FIST.spread, fisted));
       if (bare && !fp) palmIn(handL, 1, hanging);
       if (st.sit && bare && !fp && !st.over) wristInGrip(true, handL.vis.quaternion);
     }
@@ -4621,18 +6057,48 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     wrists.R.bend(handR.vis);
     if (!gloved) { wrapL(); wrapR(); }
 
+    if (!fp && a?.cleave && st.dead < 0) {
+      if (held) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
+      if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
+      if (a.cleave.bodies) {
+        const { neighbours = [], bodies } = a.cleave;
+        // A Mace tracks a specific point on the target. Let the arm
+        // pursue that point without bypassing load or the foe's limbs.
+        const fixed = bodies.length && !neighbours.length ? bodies : undefined;
+        const pass = a.cleave.sweep;
+        const fold = pass?.tight && pass.t > 0.96;
+        if (held && !two) {
+          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, a.cleave.surface || a.cleave.stroke ? a.cleave : undefined);
+          // The guided cut already sweeps against the moving rig at
+          // 240 Hz. A second sweep against the last render's pose
+          // caught the point on a shoulder that had already turned.
+          if (!fixed) closeBodies = { neighbours, bodies, dt, sword: singleSword && !a.cleave.stroke ? a.cleave.response : undefined };
+        }
+        if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold);
+        if (!two) finishPose(true);
+      }
+    }
     if (dt > 0) for (const f of furs) f.update(dt);
 
     // the blade's fuller glows while a skill charges
-    edge.emissiveIntensity = (st.charge || 0) * 1.5;
+    const ready = st.action?.cleave?.brace;
+    if (ready) {
+      const strength = gathered(ready.held), past = ready.held - BRACE_HOLD.full;
+      const heat = strength * 0.7 + (past >= 0 ? 0.3 + 0.9 * Math.max(0, 1 - past / 0.35) : 0);
+      edge.emissiveIntensity = heat * 3;
+      glows.heatWeapon(heat);
+    } else {
+      edge.emissiveIntensity = (st.charge || 0) * 1.5;
+      glows.heatWeapon(0);
+    }
   }
 
   return {
-    root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, tip, palm, height: 2.05, setGear, dye,
+    root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, finishPose, tip, palm, height: 2.05, setGear, dye,
     // (his longest weapon's reach and his arm's, rounded up: `landHeight`)
     readsTops: 3.5,
     ...heads,
-    carried: [grip, gripL, shield],
+    carried: [grip, gripL, shield, carry.tube],
     stows: () => [
       // (a pair is put by as a two-hander is: on a low seat no arm lays two across his lap within its range, and they
       // went through each other)
@@ -4676,16 +6142,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     get fists() {
       const fists: Fist[] = [];
       // (a weapon stood or laid down as he sits isn't held by its grip: his palm on its top, or his hand on a knee)
-      if (held && !twoSit.laid && !(pickKeyed && pickOpen > 0.01)) fists.push({ hand: 'right', ...fistOn(handR, grip, held.r) });
+      if (held && !carry.free && !twoSit.laid && !(pickKeyed && pickOpen > 0.01)) fists.push({ hand: 'right', ...fistOn(handR, grip, held.r) });
       if (offHeld && !sheathed) fists.push({ hand: 'left', ...fistOn(handL, gripL, offHeld.r) });
       else if (held?.off != null && grasp.held) fists.push({ hand: 'left', ...fistOn(handL, offGrip, held.r) });
       return fists;
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { legs.reset(); fade.reset(); fightT = -9; fistsUp = 0; lastName = ''; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0; },
+    reset: () => { atEase = 1; legs.reset(); legEase.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+      pairEnd = null; wasPair = false;
+      carry.release(); carry.pose(undefined);
+      rollR.reset(); rollL.reset(); mountAll();
+    },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view
     // (bare, the arms are drawn at the world's own lens, as large as he is: `bareEyes`)
+    armsAway: () => armsAway,
     armsFov: () => (bareEyes ? null : EYES.fov),
     firstPerson: (on) => { fp = on; for (const f of elbowFur) f.visible = !on && gloved; },
     dispose() {

@@ -35,6 +35,7 @@ import { coreSamples } from '../combat/projectiles';
 import { sporeOrbSample } from '../fx/sporeOrb';
 import { riftBoltSamples } from '../fx/riftBolts';
 import { vineSamples } from '../fx/vine';
+import { strikeMarkSamples } from '../fx/strikeMark';
 import { swingTrailSamples } from '../fx/swingTrail';
 import { groundSamples } from './groundItems';
 import { compileOutline, warmOutline } from '../ui/overlay/outline';
@@ -836,7 +837,7 @@ async function yardSkills(models: readonly string[], shared: boolean): Promise<v
   const pause = (): Promise<void> => isAsked('fight') ? inSlices() : step();
   if (shared) {
     await pause();
-    await AHEAD.handOver?.([...named('cores', coreSamples()), ...named('swing trail', swingTrailSamples())]);
+    await AHEAD.handOver?.([...named('cores', coreSamples()), ...named('swing trail', swingTrailSamples()), ...named('strike marks', strikeMarkSamples())]);
   }
   for (const model of models) {
     await pause();

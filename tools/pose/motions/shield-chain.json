@@ -1,0 +1,2 @@
+{ "hero": "warrior", "weapon": "Sword", "shield": true, "seconds": 2.6, "places": {},
+  "taps": [0.2, 3], "foes": [[0, 1.75], [1.1, 1.35], [-1.1, 1.35]] }

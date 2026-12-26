@@ -320,9 +320,15 @@ function fastestIn(frames: (StrikeFrame | null)[], from: number, to: number): nu
  * The strike among `frames` (a cast's, null where no weapon was held): the blow that lands as the skill fires (the
  * fastest frame within `LANDS_BEFORE` before the frame `fires` to `LANDS_AFTER` after it), or with no firing the
  * fastest of all, and the frames round it; and the fastest frame outside it, if that's faster (a wind-up outrunning
- * the blow, a weapon jumping between two moves). `frameMs`: a frame's length.
+ * the blow, a weapon jumping between two moves), of those the player sees (`shown`, by index: a pair's weapon crosses
+ * to its own side under the view). `frameMs`: a frame's length.
  */
-export function strikeIn(frames: (StrikeFrame | null)[], fires: number, frameMs: number): Strike | null {
+export function strikeIn(
+  frames: (StrikeFrame | null)[],
+  fires: number,
+  frameMs: number,
+  shown: (index: number) => boolean = () => true,
+): Strike | null {
   const fastest = fires < 0
     ? fastestIn(frames, 0, frames.length - 1)
     : fastestIn(frames, fires - LANDS_BEFORE, fires + LANDS_AFTER);
@@ -335,7 +341,8 @@ export function strikeIn(frames: (StrikeFrame | null)[], fires: number, frameMs:
   let to = fastest;
   while (to < frames.length - 1 && fast(to + 1)) to++;
   const strike = frames.slice(from, to + 1) as StrikeFrame[];
-  const elsewhere = [fastestIn(frames, 0, from - 1), fastestIn(frames, to + 1, frames.length - 1)]
+  const drawn = frames.map((frame, i) => (shown(i) ? frame : null));
+  const elsewhere = [fastestIn(drawn, 0, from - 1), fastestIn(drawn, to + 1, drawn.length - 1)]
     .filter((i) => i >= 0 && frames[i]!.speed > top.speed)
     .sort((a, b) => frames[b]!.speed - frames[a]!.speed);
   const outrun = elsewhere.length ? { at: elsewhere[0], speed: frames[elsewhere[0]]!.speed } : null;

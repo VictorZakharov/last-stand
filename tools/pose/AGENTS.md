@@ -60,6 +60,18 @@ was waiting for commands. What went wrong, so it isn't done again:
   puts each piece where the motion has it. How the game itself carries it over is the game's code.
 - This PC too busy (a page over 20 s to come up): film on a lent PC (`loaner run ... npm run -s pose -- x.json --film`),
   which keeps its frames in `out/x-frames` as it has no ffmpeg; `loaner get` them, then `--join` here.
+- `power.ts` reads whether a blow is sure of itself: wound far enough, at its fastest as it lands, checked in the body,
+  then driven on. The two-handers were "weak and unsure" to the owner while every check passed: each braked before its
+  blow and was fastest in the empty air past it (a Greataxe landed at 16 m/s and left at 31). Read this before tuning keys.
+- `shieldFaults.ts` reads a weapon passing through his own shield, and how much of his view a shield covers.
+- The forearms are read by the hand as drawn (`drawnHand`), never the hand's joint, which is turned otherwise.
+- `strikeFaults.ts` is what the strikes' `LOOK` lines are told from, each fault planted in its test.
+- `sleeve flashes across his eyes` is told for a single frame (`readSleeve`, `striker.ts`): a mean over the strike hid it.
+- `--fx` draws a strike's trail, marks and wounds on real foes at night (`effects.ts`); `arc.ts` reads whether a heavy head
+  keeps to one plane from its wind-up till it's spent.
+- `striker.ts` plays the warrior's strikes by the game's own clock and model: a strike's keys are the game's
+  (`pairEyes.ts`, `pairChain.ts`), never a copy. Give a strike a late pull (0.25 s) as well: past 0.16 s he has begun
+  the low one, and what is shown on the way from it was missed with a pull told at once.
 - The strip and film are of the model's own pose: no wind, no other animation, no terrain.
 - **What the studio doesn't read, it must not be said to pass.** The owner saw two faults in a clip it had called fine
   but for small drops: his arm through his shield (arms were left out of the clipping, "as they hold it") and the axe

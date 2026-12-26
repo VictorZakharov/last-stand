@@ -30,7 +30,7 @@ export default {
         'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike', 'throws', 'wave', 'ping',
         'down-touch',
         'chess', 'chess-drag',
-        'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'outline', 'seats',
+        'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'duel-feint', 'emotes', 'ends', 'houses', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',
         'inspect',
@@ -43,6 +43,7 @@ export default {
         'colossus',
         'marks',
         'raised',
+        'stumble',
         'restore',
         'server', 'server-duel', 'server-versus',
         'belt', 'choir',
@@ -97,6 +98,7 @@ export default {
         + 'choir alone: the Ossuary Cantor\'s choir\'s '
         + 'ring and rising graves on both screens alike (the ring\'s place and radius by its age, each stone\'s spot), '
         + 'in the crypt; duel-damage alone: fixed hits verify duel damage in both directions; '
+        + 'duel-feint alone (--class warrior): a held Sword strike called back, as the rival sees it; '
         + 'duel-spawns alone (--party 3): a duel\'s start read every frame (the arena hidden till the first round, no '
         + 'hero by the middle and the sides across the map through each count, the watcher never drawn), and back '
         + 'at the rack no one ready, the host\'s Begin dead till the fighter readies again; '
@@ -106,6 +108,8 @@ export default {
         + 'colossus alone (a warrior): the guest\'s Colossus Form in the run\'s countdown, grown to its size on '
         + 'both games, a step of his striking a husk once on the host, the shell crumbling on both (its canary the '
         + 'host\'s copy dealing its step itself); '
+        + 'stumble alone (a warrior): a husk the guest\'s Maul sends off its balance, as far and stunned on both '
+        + 'games (its canary one nobody threw); '
         + 'marks alone (a mage): the guest\'s Glacial Nova in the run\'s countdown, its frost mark laid on each game '
         + 'where that game shows him (its canary the host\'s marks laid 2 m east); '
         + 'hero-fire alone: a hit on a partner in a run, the room\'s share of it taken on his own game, both ways; '

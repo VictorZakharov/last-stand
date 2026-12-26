@@ -364,7 +364,14 @@ export function onGuestHits(p: Player, hits: HitReport[]): void {
     dealtUpTo.set(p.slot, Math.max(dealtUpTo.get(p.slot) ?? 0, seq));
     const e = G.enemies.find((q) => q.id === id);
     if (!e || !e.alive) continue;
-    if (daze) { e.daze(daze); continue; }
+    // (a daze alone carries how far it knocked the foe round in the carry's place)
+    // (thrown off its balance, dazed or not: how far in the knock's place, its way in where it came from's)
+    if (daze || (!amount && knock)) {
+      if (daze) e.daze(daze);
+      if (wayX) e.twist(wayX);
+      if (knock) e.stumble({ x: ox, z: oz }, knock);
+      continue;
+    }
     if (burn) { e.burning = Math.max(e.burning, burn); continue; }
     if (root) { e.root(root); continue; }
     if (carry) {
@@ -399,11 +406,11 @@ function onDealt(e: Enemy, hit: DealtHit): void {
   if (fightRole() !== 'guest' || G.mode !== 'run') return;
   hitSeq++;
   pending.push({ seq: hitSeq, id: e.id, amount: hit.amount });
-  const from = hit.from ?? { x: 0, z: 0 };
+  const from = hit.stumble?.way ?? hit.from ?? { x: 0, z: 0 };
   outgoing.push([
     hitSeq, e.id, r2(hit.roll ?? hit.amount), hit.crit ? 1 : 0, DAMAGE_TYPES.indexOf(hit.type),
-    r2(hit.knock ?? 0), r2(from.x), r2(from.z), r2(hit.chill ?? 0), r2(hit.freeze ?? 0), r2(hit.daze ?? 0),
-    r2(hit.carry?.seconds ?? 0), r2(hit.carry?.way.x ?? 0), r2(hit.carry?.way.z ?? 0),
+    r2(hit.stumble?.metres ?? hit.knock ?? 0), r2(from.x), r2(from.z), r2(hit.chill ?? 0), r2(hit.freeze ?? 0), r2(hit.daze ?? 0),
+    r2(hit.carry?.seconds ?? 0), r2(hit.carry?.way.x ?? hit.turn ?? 0), r2(hit.carry?.way.z ?? 0),
     hit.evade?.how ?? 0, r2(hit.evade?.x ?? 0), r2(hit.evade?.z ?? 0), r2(hit.burn ?? 0), r2(hit.root ?? 0),
     ...(hit.fling ? flingRow(hit.fling) : hit.carry?.move ? [hit.carry.move === 'grip' ? 1 : 2] : []),
   ]);

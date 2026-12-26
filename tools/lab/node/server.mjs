@@ -131,7 +131,8 @@ export async function serve(port, stamp) {
   const live = new LiveSession(session);
   const queue = new Queue();
   const changes = new Changes();
-  const bootNext = () => queue.add(() => session.bootNext()).then(
+  // A modelling session needs the Vite server, without a game page waiting beside it.
+  const bootNext = () => process.env.LAB_STAGE_ONLY === '1' ? Promise.resolve() : queue.add(() => session.bootNext()).then(
     (message) => message && log(message),
     (error) => log(`booting the next page failed: ${describeError(error)}`),
   );

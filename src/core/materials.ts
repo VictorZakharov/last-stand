@@ -17,8 +17,10 @@ export { additive, nearGlow };
  * its rougher grime left as dark blots across it. There the highlights on his materials are eased from half of
  * `eyes` (light, HDR) towards it, as the eye stops down for a glint that near (`kit.u.uShine`, set each frame by his
  * player; 0 elsewhere, as they are). Measure with `npm run lab -- haze --class warrior --gear dual`.
+ * (`pair`: with a weapon in each hand. Two axes crossing
+ * a corner of the view in the moon flashed there three times a second.)
  */
-export const SHINE = tunable('shine', { eyes: 0.7 });
+export const SHINE = tunable('shine', { eyes: 0.7, pair: 0.3 });
 
 /**
  * Effect glows dim with their distance from the camera, the way a light up close dazzles and the eye stops
@@ -117,7 +119,9 @@ export function tickItemGlow(time: number): void {
 /** A kit material's looks as the engine reads them: the kit's uniforms, and the
  *  material's own near glow and rim. */
 export interface KitLooks {
-  u: Record<'uDissolve' | 'uFrozen' | 'uChar' | 'uHit' | 'uShine', { value: number }> & { uEdge: { value: Color } };
+  u: Record<'uDissolve' | 'uFrozen' | 'uChar' | 'uHit' | 'uShine', { value: number }> & { uEdge: { value: Color };
+    /** the wound a strike left on it (fx/wound.ts): where it is in the world, and what it is; none, zeros */
+    uWound: { value: Vec4 } };
   near: { value: number };
   rim: { value: Color };
   /** the hood's shade (`Head.shade`): how deep, where up the mesh it's full, where it's gone, how much more aside */
@@ -141,6 +145,7 @@ export function createKit(edgeColor: ColorRepresentation = 0x66ffcc) {
     uEdge: { value: new Color(edgeColor).multiplyScalar(3) },
     /** the most light a highlight reflects, eased into from half of it (`SHINE`); 0: as it is */
     uShine: { value: 0 },
+    uWound: { value: new Vec4() },
   };
   const mats: Material[] = [];
 
