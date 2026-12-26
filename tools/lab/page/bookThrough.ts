@@ -1,7 +1,8 @@
 // What goes into a shut book in Brother Hollis's hands (#1799): every drawn face of the room (a shelf's board, his
-// table, the ladder) and every other book of his table's stack, against the book's own box, each frame. The rounds'
-// other readings hold the book to his hands alone: laid down, its low corner went through the book under it, and put
-// in a gap, its foot went through the board's edge, and nothing said so.
+// table, the ladder) and every other book of his table's stack, against the book's own box, each frame; his clothes in it
+// too; and the room's faces his arms go through as they reach. The rounds' other readings hold the book to his hands
+// alone: laid down, its low corner went through the book under it, put in a gap, its foot went through the board's edge,
+// his lapels stood through it, and his hand went out through the case's side, and nothing said so.
 import { InstancedMesh, Mat4, Mesh, Node, Vec3 } from './sceneApi.ts';
 
 /** A drawn mesh's triangles where they stand (world, nine numbers each), and the box round them. */
@@ -107,6 +108,71 @@ export function bookThrough(book: Mesh, standing: readonly Faces[], others: read
     }
   }
   return worst;
+}
+
+/** How deep any point of `meshes` is in a book (his clothes, as they're posed now), and whose. */
+export function pointsInBook(book: Mesh, meshes: readonly Mesh[]): Through {
+  book.updateWorldMatrix(true, false);
+  const box = book.geometry.boundingBox!;
+  const scale = new Vec3().setFromMatrixScale(book.matrixWorld);
+  const intoBook = book.matrixWorld.clone().invert();
+  const worst: Through = { deep: 0, into: '' };
+  const toBook = new Mat4();
+  const point = new Vec3();
+  for (const mesh of meshes) {
+    toBook.multiplyMatrices(intoBook, mesh.matrixWorld);
+    const { position } = mesh.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(toBook);
+      if (!box.containsPoint(point)) continue;
+      const depths = [0, 1, 2].map((k) => scale.getComponent(k)
+        * Math.min(point.getComponent(k) - box.min.getComponent(k), box.max.getComponent(k) - point.getComponent(k)));
+      const deep = Math.min(...depths);
+      if (deep <= worst.deep) continue;
+      worst.deep = deep;
+      worst.into = nameOf(mesh);
+    }
+  }
+  return worst;
+}
+
+/** The first of `standing` a limb goes through, its joints given from the shoulder's end to the fingertip: each stretch
+ *  between two of them against every face near it. Empty for none. */
+export function limbThrough(joints: readonly Vec3[], standing: readonly Faces[]): string {
+  const [a, b, c] = [new Vec3(), new Vec3(), new Vec3()];
+  for (let k = 1; k < joints.length; k++) {
+    const middle = joints[k - 1].clone().lerp(joints[k], 0.5);
+    const far = joints[k - 1].distanceTo(joints[k]) / 2;
+    for (const faces of standing) {
+      if (apart(faces, middle, far)) continue;
+      const { corners } = faces;
+      for (let i = 0; i < corners.length; i += 9) {
+        if (triangleApart(corners, i, middle, far)) continue;
+        a.fromArray(corners, i);
+        b.fromArray(corners, i + 3);
+        c.fromArray(corners, i + 6);
+        if (crosses(joints[k - 1], joints[k], a, b, c)) return faces.name;
+      }
+    }
+  }
+  return '';
+}
+
+/** Whether the stretch from `from` to `to` goes through the triangle `a`, `b`, `c`, from either side. */
+export function crosses(from: Vec3, to: Vec3, a: Vec3, b: Vec3, c: Vec3): boolean {
+  const way = to.clone().sub(from);
+  const [ab, ac] = [b.clone().sub(a), c.clone().sub(a)];
+  const turned = way.clone().cross(ac);
+  const facing = ab.dot(turned);
+  if (Math.abs(facing) < 1e-12) return false;
+  const start = from.clone().sub(a);
+  const u = start.dot(turned) / facing;
+  if (u < 0 || u > 1) return false;
+  const swept = start.cross(ab);
+  const v = way.dot(swept) / facing;
+  if (v < 0 || u + v > 1) return false;
+  const along = ac.dot(swept) / facing;
+  return along >= 0 && along <= 1;
 }
 
 /** Whether a mesh's box is past `far` of a point. */

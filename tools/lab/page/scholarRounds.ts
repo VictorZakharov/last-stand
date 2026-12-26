@@ -27,6 +27,7 @@ import { SCHOLAR_DOES } from '../../../src/data/houses/library';
 import type { Obstacle } from '../../../src/types';
 import { CHAIR, TABLE_INTO_MOST, chairHandOff, chairRead, intoTable } from './scholarChair';
 import { PileWatch, ofStack, pileLine, pileProblems, type PileSeen } from './scholarPile';
+import { HeroAtShelf } from './scholarWaits';
 import { LINEN_OUT_MOST, MOUTH_MOST, linenOut as linenRead, mouthRead } from './scholarSleeves';
 
 /** the canary's sleeves' tip down off the forearm (rad): the wide bell's hang as it was, fallen and tipped from a raised
@@ -453,7 +454,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
    *  down as the wide bell hung, a frame as he looks a book over */
   let mouthOff = 0, mouthAt = '', linenOut = 0, linenAt = '';
   let tableInto = 0, tableAt = '', chairFloor = 0, chairInto = 0, chairAt = '', chairMoved = 0, chairHand = 0, chairHandAt = '', chairOutMost = 0, chairWas = -1;
-  const cases = study.cases, pile = new PileWatch();
+  const cases = study.cases, pile = new PileWatch(s);
   const held = G.scene.getObjectByName('library held book') as Mesh;
   const obstacles = G.arena.obstacles.filter((o) => o !== rounds.body);
   const joints = jointsOf(s), before = joints.map((o) => o.quaternion.clone());
@@ -718,6 +719,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
   // (in the room's front half, off the door and clear of his ways)
   const away = new Vec3(1.6, 0, 2.5);
   hero.place(away, Math.PI);
+  const atShelf = new HeroAtShelf(s, away);
   const programs = G.renderer.info.programs!.length;
   const sat = await frameCost(lab);
   rounds.hold = false;
@@ -934,6 +936,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
       hero.place(blockedAt, 0);
     }
     if (blockedAt && walkFrames === 400) hero.place(away, Math.PI);
+    atShelf.note(rounds.doing);
     if (blockedAt && walkFrames < 400 && me.distanceTo(blockedAt) > 1.3) wentRound = true;
   });
   lines.push(lineOf('keep', keep));
@@ -944,9 +947,10 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
   if (!blockedAt) problems.push('rounds: the hero never stood in his way (nothing measured)');
   const gaps = rounds.gaps;
   rounds.begin('restock');
-  const restock = await follow(lab, s, rounds, canary);
+  const restock = await follow(lab, s, rounds, canary, () => atShelf.frame(rounds.doing));
   lines.push(lineOf('restock', restock));
-  problems.push(...problemsOf('restock', restock));
+  lines.push(atShelf.line());
+  problems.push(...problemsOf('restock', restock), ...atShelf.problems());
   lines.push(`books off their shelves: ${gaps} after he kept one, ${rounds.gaps} after he restocked`);
   // (his other tasks: a case dusted, a row squared, the globe set turning)
   const cloth = G.scene.getObjectByName('library dusting cloth')!, ball = G.scene.getObjectByName('library globe')!;
