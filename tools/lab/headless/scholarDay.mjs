@@ -4,6 +4,7 @@
 // drawn, a talk or a hero in his way.
 import { gameHost } from './host.mjs';
 import { startEngine } from './engine.mjs';
+import { LateComer } from './lateComer.mjs';
 import { BeatJumps, FeetWatch, LegTrail } from './legTrail.mjs';
 import { FRAME_S, stageRoom } from './stage.mjs';
 
@@ -70,7 +71,7 @@ async function hisLibrary(tunes, day) {
     placeLife.step(FRAME_S);
     room.update(FRAME_S, G.time);
   };
-  return { host, step, scholar: room.folk(), rounds: room.rounds() };
+  return { host, step, scholar: room.folk(), rounds: room.rounds(), group: room.group };
 }
 
 /** What his rounds and his pose take of a frame: sat reading, and through a round, sat and up apart. */
@@ -125,7 +126,7 @@ function missedByCanary(problems, say) {
 export async function scholarDay(options) {
   const { names = ROUNDS, trail = false, justLegs = false, tunes = {}, canary = false, say = console.log } = options;
   const { tries = canary ? CANARY : [{}], day = 0 } = options;
-  const { host, step, scholar, rounds } = await hisLibrary(tunes, day);
+  const { host, step, scholar, rounds, group } = await hisLibrary(tunes, day);
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
   const { jointsOf } = await host.load('/tools/lab/page/scholar.ts');
@@ -144,6 +145,7 @@ export async function scholarDay(options) {
     },
   };
   const problems = [];
+  const late = justLegs || canary ? null : new LateComer(rounds, group);
   try {
     for (const [at, set] of tries.entries()) {
       for (const [path, numbers] of Object.entries(set)) globalThis.__tune(path, numbers);
@@ -196,6 +198,9 @@ export async function scholarDay(options) {
         if (legs) say(legs.take().join('\n'));
       }
     }
+    const told = late?.read();
+    if (told) say(told.line);
+    problems.push(...told?.problems ?? []);
   } finally {
     await host.close();
   }

@@ -114,7 +114,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       agrees(a, b) {
         const [mine] = a as [HollisWhole], [theirs] = b as [HollisWhole];
         return mine.seed === theirs.seed && mine.n === theirs.n && mine.does === theirs.does
-          && JSON.stringify(mine.books) === JSON.stringify(theirs.books);
+          && JSON.stringify([mine.books, mine.squared]) === JSON.stringify([theirs.books, theirs.squared]);
       },
       cue(what) {
         const { heeds: seen } = what as { heeds?: Heeds };

@@ -103,6 +103,8 @@ export interface HollisWhole {
   /** what he's done with the library's books since it was built: each kept on his stack (its slot, how it lies turned),
    *  each of the stack's shelved (its slot) */
   books: ([slot: number, turned: number] | [slot: number])[];
+  /** the books that stood out of line on their shelves and no longer do (their slots): the rows he's squared */
+  squared: number[];
   /** how often he's gone to each spot at the cases */
   used: number[];
 }
@@ -685,6 +687,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   }
   // (some left out of line, for him to square)
   if (!as.reader) leaveUneven(room.shelves, inReach.filter(amid));
+  /** those, and by how much each stood out as the library was built (its slot's number, m) */
+  const leftOut = everySlot.map((slot, at) => [at, standsOut(room.shelves, slot)] as const).filter(([, by]) => by > 0);
   // (the stretches of the cases' fronts he stands at, from the room's own books: those he can walk to from his table)
   const spots: Spot[] = [];
   for (const slot of slots) {
@@ -1929,6 +1933,13 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   const gapFor = (slot: Slot, book: Mesh) => ({
     into: slot.at.clone().setY(slot.at.y - slot.size.y / 2 + (book.userData.size as Vec3).x / 2), upright: slot.turn.clone(),
   });
+  /** The rows as they are once the books in `squared` stand in line, and no other. */
+  function rowsAs(squared: readonly number[]): void {
+    const home = new Set(squared);
+    for (const [at, by] of leftOut) setOut(room.shelves, everySlot[at], home.has(at) ? 0 : by);
+    // (a gap's book hidden still: `setOut` shows it)
+    for (const slot of gaps) showSlot(slot, false);
+  }
   /** The library's books as the day they were built, whatever he held let go of, and then `done` with them at once. */
   function booksAs(done: HollisWhole['books']): void {
     if (lifted) {
@@ -2460,9 +2471,11 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     whole: () => ({
       seed, n: beats, ...beat, loop: Math.round((s.loopAt ?? 0) * 100) / 100, spin: Math.round(spin * 100) / 100,
       books: books.map((one) => [...one] as [number]), used: spots.map((spot) => spot.used),
+      squared: leftOut.filter(([at]) => !standsOut(room.shelves, everySlot[at])).map(([at]) => at),
     }),
     take(from) {
       // (whatever he was at let go of: he's sat at his table as every beat begins)
+      rowsAs(from.squared);
       booksAs(from.books);
       out = null; carried = null; carry = null; alongside = null;
       shown.held = shown.openHeld = shown.cloth = false;
