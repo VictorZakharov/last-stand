@@ -67,8 +67,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   const box = joint(root, 0, 1.122, 0.39);
   box.rotation.set(0.045, Math.PI, 0, 'YXZ');
   const wood = cloth(0xffdeb0, boards);
-  const bucket = farmPail(j, wood, kit.std({ color: 0x71655a, metalness: 0.54, roughness: 0.46 }),
-    kit.std({ color: 0x76c4d3, roughness: 0.14, metalness: 0.12 }), her, hands);
+  const bucket = farmPail(j, wood, kit.std({ color: 0x71655a, metalness: 0.54, roughness: 0.46 }), her, hands);
   part(shapes.box(0.48, 0.025, 0.32), wood, box, 0, -0.007);
   for (const s of [-1, 1]) {
     for (const y of [0.04, 0.117]) {
@@ -114,7 +113,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
       poseHand(hands.L, 0.37, 0.17);
       poseHand(hands.R, 0.37, 0.17);
       box.visible = chore === 'carry';
-      bucket(chore, reach);
+      bucket(chore, reach, t);
       guest(supper, t);
       if (box.visible) {
         box.getWorldPosition(aim);
