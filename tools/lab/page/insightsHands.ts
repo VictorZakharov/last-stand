@@ -12,6 +12,7 @@ import { G } from '../../../src/state';
 import { goTo } from '../../../src/game/village';
 import { leaveStudy, studying } from '../../../src/game/study';
 import { readerOf, standWorld } from '../../../src/game/studyBooks';
+import { openScale } from '../../../src/world/openBook';
 import { study } from '../../../src/world/studyBooks';
 import { OPEN_SIZE, holdPlant } from '../../../src/entities/models/bookHold';
 import { intoView } from './insightsEyes';
@@ -24,7 +25,8 @@ import { builtRoom } from './roomFrame';
 const CENTRED = { off: 0.15, apart: 0.12 };
 /** the frames the hold is read over (every `EVERY`th), once he's settled into reading, and the frames he settles */
 const READ = { frames: 90, every: 6, settle: 40 };
-/** the most frames a walk to the book, its take, or Hollis's way to reading standing may take */
+/** the most frames a walk to the book or its take may take (Hollis's way to reading standing, twice that: some 2,400,
+ *  and more where a hero stands in it, who he waits for) */
 const WAIT = 3000;
 /** the frames the arms are given to ease onto the hands' other places (the arm's solve glides to a new aim: at 2
  *  frames the old places still read as the new) */
@@ -60,10 +62,11 @@ function alongLines(hand: Hand, open: Node): number {
   return open.worldToLocal(palmMiddle(hand)).x;
 }
 
-/** Where `hand` is across `open` (its x the book's lines, its spine at x 0, a half `OPEN_SIZE.x / 2` wide). */
+/** Where `hand` is across `open` (its x the book's lines, its spine at x 0, a half `OPEN_SIZE.x / 2` wide by the
+ *  book's own scale: it's as large as the shut one he took). */
 function acrossOf(hand: Hand, open: Node): Across {
   const x = alongLines(hand, open);
-  return { share: Math.abs(x) / (OPEN_SIZE.x / 2), side: x < 0 ? 'left' : 'right' };
+  return { share: Math.abs(x) / (OPEN_SIZE.x * openScale(open).x / 2), side: x < 0 ? 'left' : 'right' };
 }
 
 /** The mean of each hand's place over several reads. */
@@ -173,7 +176,7 @@ async function hollisHands(lab: Lab, lines: string[], problems: string[], canary
   rounds.hold = false;
   await lab.until(() => rounds.doing === 'reading at his table', WAIT * 2, 'Hollis never sat at his table');
   rounds.begin('browse');
-  await lab.until(() => rounds.doing === 'reading a book standing', WAIT, 'Hollis never read a book standing');
+  await lab.until(() => rounds.doing === 'reading a book standing', WAIT * 2, 'Hollis never read a book standing');
   await lab.step(READ.settle);
   // (his hands found by side: his list's order isn't the hero's)
   const sorted = (): Hand[] => [...scholar.hands].sort((a, b) => alongLines(a, open) - alongLines(b, open));
