@@ -54,6 +54,7 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   look across the stable doors. Use `signal` for the sentry at the keep.
   Both `grooming` and the ward's `motion` cast rays through three rows of bristles into the actual head meshes.
   A negative gap measures compressed bristles. They also check the whole middle of the feeding gesture.
+  `grooming` also checks all twelve hooves stay planted while the horses breathe.
 - `serve` finds the maps made and reads again only what changed, so a picture is seconds. It keeps the tool's own Node
   code (`castle.mjs`, `runs.mjs`, `serve.mjs`) as it started: `stop` it and serve again after changing those.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

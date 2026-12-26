@@ -1,7 +1,7 @@
 // A full visit to both horses, using the same rig, brush, animation clock and head meshes as the ward.
 import { CASTLE_FOLK } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
-import { Node, Raycaster, Vec3, World } from '../../src/engine/api/index.ts';
+import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -77,6 +77,55 @@ export class Grooming {
   }
 }
 
+/** Follow a sole vertex on each of the four hooves. The old breathing motion scaled the whole horse,
+ *  so even a horse standing still slid its feet apart without lifting them off the floor. */
+function footing(root: Node) {
+  const soles = new Map<number, { mesh: Mesh; vertex: Vec3; start: Vec3 }>();
+  const local = new Vec3(), world = new Vec3();
+  root.updateWorldMatrix(true, true);
+  root.traverse(node => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      world.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      if (Math.abs(world.y - root.position.y) > 0.0001) continue;
+      root.worldToLocal(local.copy(world));
+      const foot = Number(local.x > 0) + 2 * Number(local.z > 0);
+      if (!soles.has(foot)) soles.set(foot, { mesh, vertex: new Vec3().fromBufferAttribute(positions, i), start: world.clone() });
+    }
+  });
+  if (soles.size !== 4) throw new Error(root.name + ' missing a hoof');
+  const slip = () => {
+    let worst = 0;
+    for (const { mesh, vertex, start } of soles.values()) {
+      mesh.localToWorld(world.copy(vertex));
+      worst = Math.max(worst, world.distanceTo(start), Math.abs(world.y - groundAt(world.x, world.z)));
+    }
+    return worst;
+  };
+  const limit = 0.0005;
+  const width = root.scale.x;
+  root.scale.x *= 1.009;
+  const canary = slip();
+  root.scale.x = width;
+  if (!(canary > limit)) throw new Error(root.name + ' missed sliding hooves');
+  const barrel = root.getObjectByName('horse barrel')!;
+  let drift = 0, low = Infinity, high = -Infinity;
+  return {
+    sample() {
+      drift = Math.max(drift, slip());
+      low = Math.min(low, barrel.scale.x);
+      high = Math.max(high, barrel.scale.x);
+    },
+    check(measured: string[], faults: string[]) {
+      measured.push(root.name + ' four hooves, max displacement ' + (drift * 1000).toFixed(2) + ' mm');
+      if (!(drift < limit)) faults.push(root.name + ' moved a hoof');
+      if (!(high - low > 0.015)) faults.push(root.name + ' did not take a full breath');
+    },
+  };
+}
+
 /** The stablehand alone with the horses. No renderer, room, other workers or fire. */
 export async function grooming(): Promise<{ measured: string[]; faults: string[] }> {
   G.scene = new World();
@@ -87,6 +136,7 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
   await preloadHands();
   const group = new Node();
   const horses = complete(buildHorses(group));
+  const feet = horses.map(horse => footing(horse.root));
   const company = new Company({ group, horses, mats: castleMats(), obstacles: [], floorAt: groundAt });
   for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'stablehand'))) await wait;
   const groom = group.getObjectByName('castle stablehand')!;
@@ -104,8 +154,10 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
       if (last) measured.push(`${G.time.toFixed(2)} s  ${last}`);
     }
     contact.sample();
+    for (const stance of feet) stance.sample();
   }
   contact.check(measured, faults);
+  for (const stance of feet) stance.check(measured, faults);
   return { measured, faults };
 }
 
