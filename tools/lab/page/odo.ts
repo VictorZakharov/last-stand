@@ -31,10 +31,10 @@ import { toVillage } from './village';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import type { Waiting } from '../../../src/entities/models/odoLife';
 import { INTO_LEDGER_MOST, handsIntoLedger } from './odoLedger';
-import { handSkin, type HandPoint, type Into as IntoLedger } from './odoHands';
+import { handSkin, legSkin, type HandPoint, type Into as IntoLedger } from './odoHands';
 import { freshPosture, judgePosture, readPosture, stoopCaught, type Posture } from './odoPosture';
 import {
-  PADS_OFF_MOST, PAD_ON_GLASS, TOUCH_MOST, intoBowl, intoJar, intoScale, padsOnJar, stickIntoShelves,
+  PADS_OFF_MOST, PAD_ON_GLASS, TOUCH_MOST, intoBowl, intoCrates, intoJar, intoScale, padsOnJar, stickIntoShelves,
 } from './odoTouch';
 import { builtRoom } from './roomFrame';
 
@@ -114,15 +114,19 @@ const TILT_MOST = 12, TILT_CANARY = 0.6;
 const HELD_STEADY = 20;
 
 /** what his hands and the duster are read against */
-type Touched = 'jar' | 'scale' | 'bowl' | 'stick';
+type Touched = 'jar' | 'crate' | 'legs' | 'scale' | 'bowl' | 'stick';
 const TOUCHED: Record<Touched, string> = {
-  jar: 'his hand into a jar', scale: 'his hand into the scale', bowl: 'his hand into the gems\' tray',
+  jar: 'his hand into a jar', crate: 'his hand into the crate', legs: 'his legs into the crate', scale: 'his hand into the scale', bowl: 'his hand into the gems\' tray',
   stick: 'the duster\'s stick into a shelf',
 };
 /** the canary's plant: the jars and the scale read this much wider (m), the gems' tray's velvet this much higher (his
  *  hand comes no lower over it than 3.4 cm, taking a stone by its top: 1.5 and 3 cm higher reached nothing), the
  *  shelves 5 cm out past their edges (the stick's top stands 3 cm short of them) */
-const TOUCH_CANARY: Record<Touched, number> = { jar: 0.015, scale: 0.015, bowl: 0.05, stick: 0.05 };
+const TOUCH_CANARY: Record<Touched, number> = {
+  jar: 0.015, crate: 0.015, legs: 0.15, scale: 0.015, bowl: 0.05, stick: 0.05,
+};
+/** how near the crates he must stand for his legs to be read against them (m) */
+const BY_CRATE = 0.95;
 /** how near a hand's wrist must be to a thing for its skin to be read against it (m) */
 const TOUCH_NEAR = 0.4;
 
@@ -240,8 +244,9 @@ function touch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
     deeper(kept, into.depth, `${life.now}, ${into.at}; ${hands}`);
     if (canary || into.depth < before + 0.003) return;
     const notes = [`${TOUCHED[what]} by ${mm(into.depth)} mm (${life.now}, ${into.at})`];
-    const framing = { joint: what === 'jar' ? 'odo handL' : 'odo handR', distance: what === 'stick' ? 1.1 : 0.6 };
-    const sides = what === 'stick' || what === 'jar' ? [OVER_RIGHT, RIGHT, LEFT] : [FRONT, SIDE];
+    const framing = what === 'legs' ? { joint: 'kneeR', distance: 1.6 } : { joint: what === 'jar' ? 'odo handL' : 'odo handR', distance: what === 'stick' ? 1.1 : 0.6 };
+    const atCrate = what === 'jar' || what === 'crate' || what === 'legs';
+    const sides = what === 'stick' || atCrate ? [OVER_RIGHT, RIGHT, LEFT] : [FRONT, SIDE];
     kept.worst = pictureOdo(lab, odo, `odo-into-${what}`, sides, notes, framing);
   };
   const wide = (what: Touched) => (canary ? TOUCH_CANARY[what] : 0);
@@ -251,8 +256,14 @@ function touch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
         read('jar', intoJar(odo, jar, skinOf(hand), wide('jar')));
       }
     }
+    const { crates } = shop.stock, lid = crates[1];
+    if (near(hand, new Vec3(lid.x, lid.y + lid.h, lid.z))) read('crate', intoCrates(crates, skinOf(hand), wide('crate')));
     if (near(hand, shop.scale.drums[0].at)) read('scale', intoScale(shop.scale, skinOf(hand), wide('scale')));
     if (near(hand, shop.bowl.at)) read('bowl', intoBowl(shop.bowl, skinOf(hand), wide('bowl')));
+  }
+  const { crates } = shop.stock, { x, z } = life.walker;
+  if (odo.worn.real?.body && Math.hypot(x - crates[0].x, z - crates[0].z) < BY_CRATE) {
+    read('legs', intoCrates(crates, legSkin(odo), wide('legs')));
   }
   const duster = shop.dust.duster;
   if (!duster.held) return;
@@ -919,7 +930,7 @@ export async function odo(lab: Lab, options: OdoOptions): Promise<Report> {
   const none = (): Deepest => ({ depth: 0, at: 'none' });
   const seen: Watch = {
     slip: 0, slipAt: '', costs: [], bodies: [], counter: none(), body: none(), quill: none(), blade: none(),
-    touched: { jar: none(), scale: none(), bowl: none(), stick: none() },
+    touched: { jar: none(), crate: none(), legs: none(), scale: none(), bowl: none(), stick: none() },
     tilt: none(), pads: { ...none(), read: 0 }, posture: freshPosture(),
   };
   watch(lab, odo, seen, options.canary);

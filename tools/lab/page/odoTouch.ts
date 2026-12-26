@@ -5,7 +5,7 @@
 // "his hand goes through the scale several times". Each solid can be read `wider` than it is, the canary's plant.
 import { Box3, Geometry, Mat4, Mesh, Node, Vec2, Vec3 } from './sceneApi.ts';
 import type { Odo } from '../../../src/entities/models/merchant';
-import type { ScaleParts, Thing } from '../../../src/entities/models/odoLife';
+import type { CrateOf, ScaleParts, Thing } from '../../../src/entities/models/odoLife';
 import { boxDepth } from './bookHold';
 import { segmentDistance } from './geometry';
 import { deepestOf, intoNothing, type HandPoint, type Into } from './odoHands';
@@ -142,6 +142,21 @@ export function intoBowl(bowl: { at: Vec3; r: number; floor: number }, points: H
     const under = bowl.at.y + bowl.floor + wider - at.y;
     return radial < bowl.r + wider && under > 0 && under < UNDER_SHELL ? under : 0;
   }, () => ' (the tray)');
+}
+
+/** How far `points` go into the crates the jars stand on (each as a whole, its slats and what's between them), read
+ *  `wider` than they are. */
+export function intoCrates(crates: CrateOf[], points: HandPoint[], wider = 0): Into {
+  const inside = (crate: CrateOf, at: Vec3): number => {
+    const x = at.x - crate.x, z = at.z - crate.z, cos = Math.cos(crate.turn), sin = Math.sin(crate.turn);
+    const aside = crate.w / 2 - Math.abs(x * cos - z * sin), ahead = crate.d / 2 - Math.abs(x * sin + z * cos);
+    return Math.min(aside, ahead, crate.y + crate.h - at.y, at.y - crate.y) + wider;
+  };
+  const cm = (m: number) => (m * 100).toFixed(0);
+  return deepestOf(points, (at) => Math.max(...crates.map((crate) => inside(crate, at))), (at) => {
+    const low = crates[0], high = crates.at(-1)!;
+    return ` (${cm(high.y + high.h - at.y)} cm under the lid, ${cm(at.x - low.x)},${cm(at.z - low.z)} cm from its middle)`;
+  });
 }
 
 /** How far his duster's stick goes into the shelves (`boards`, the shop's frame), each read `wider` than it is. */
