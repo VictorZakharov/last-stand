@@ -257,8 +257,8 @@ export function verges(parent: Node, planting: Planting, green: GreenMats, obsta
     const dry = valueNoise3(x * 0.5, 5.2, z * 0.5, 51), light = 0.7 + 0.35 * valueNoise3(x * 1.9, 3.3, z * 1.9, 52);
     // (closest round the cook's fire, where one stands to talk to him, and close to its very edge there: elsewhere it's crossed)
     const byFire = Math.min(1, Math.max(0, (8 - Math.hypot(x - PLACES.cauldron[0], z - PLACES.cauldron[1])) / 3));
-    const closed = Math.min(1, Math.max(0, (thick - 0.12) / 0.26));
-    const sheets = 1.7 * thick * (1 - byFire) + 10 * closed * byFire;
+    const closed = Math.min(1, Math.max(0, (thick - 0.12) / 0.3));
+    const sheets = 2 * thick * (1 - byFire) + 10 * closed ** 0.7 * byFire;
     return { thick: thick + (closed - thick) * byFire, sheets, tint: [light * (0.66 + 0.5 * dry), light * (0.68 + 0.15 * dry), light * (0.7 - 0.08 * dry)] };
   }, 881);
 }

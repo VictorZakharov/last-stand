@@ -106,8 +106,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   data in `looks.ts`. A sleeve or a skirt that must bend is blended between two joints, never hung on one.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
   turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint. One sheet every 15 cm
-  read from standing as combs set on green earth: by the cook's fire up to ten stand at a spot (`Sward.sheets`), narrower each, 1.7 elsewhere,
-  dealt evenly over it: drawn round one point they stood in clumps, however many.
+  read from standing as combs set on green earth: by the cook's fire up to ten stand at a spot (`Sward.sheets`), narrower each, 2 elsewhere,
+  dealt evenly over it: drawn round one point they stood in clumps, however many. Every third lies low where they close, or
+  the earth shows between them from above. The blades are rooted at heights of their own in their picture: all on one line, a
+  sheet leaning at the edge ended in a cut bar.
   The earth is green only where they close over it (`tintOf`): green under the thin of it, it read as paint.
 - `eased.ts`, `joinery.ts`: `Laid` (faces laid corner by corner), `sawnOut` (an outline cut from a board), `moulded` runs.
   `fine(mesh)` is for detail that casts nothing.

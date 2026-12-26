@@ -11,7 +11,7 @@ import { Laid } from './eased';
 import { put } from './wallwork';
 
 /** the picture of blades: its size (px) and how many stand in it */
-const STRIP = { wide: 512, high: 96, blades: 150 };
+const STRIP = { wide: 512, high: 96, blades: 172 };
 /** how far apart the sheets are rooted, how much of the picture one shows, its width and its height at the thickest (m) */
 const SHEET = { apart: 0.155, share: 0.17, wide: 0.17, high: 0.12 };
 const UP = new Vec3(0, 1, 0);
@@ -28,6 +28,8 @@ function bladesMap(): CanvasTexture {
     const x = ((k + rng()) / STRIP.blades) * STRIP.wide, high = STRIP.high * (0.4 + 0.48 * rng() ** 1.4);
     const lean = (rng() - 0.5) * 26, half = 2.6 + rng() * 1.8;
     const light = 0.62 + 0.38 * rng(), dry = rng() < 0.05 ? 0.7 : 0;
+    // (each rooted at a height of its own: all on one line, a sheet leaning at the turf's edge ended in a cut bar)
+    const foot = STRIP.high * (1 - 0.2 * rng());
     const shade = g.createLinearGradient(0, STRIP.high, 0, STRIP.high - high);
     const ink = (by: number): string => `rgb(${[170 + dry * 60, 208, 112].map((part) => Math.round(part * light * by)).join(',')})`;
     shade.addColorStop(0, ink(0.5));
@@ -36,9 +38,9 @@ function bladesMap(): CanvasTexture {
     g.fillStyle = shade;
     for (const off of [-STRIP.wide, 0, STRIP.wide]) {
       g.beginPath();
-      g.moveTo(x + off - half, STRIP.high);
-      g.quadraticCurveTo(x + off - half * 0.7 + lean * 0.2, STRIP.high - high * 0.6, x + off + lean, STRIP.high - high);
-      g.quadraticCurveTo(x + off + half * 0.7 + lean * 0.2, STRIP.high - high * 0.6, x + off + half, STRIP.high);
+      g.moveTo(x + off - lean * 0.12, foot);
+      g.quadraticCurveTo(x + off - half * 1.2 + lean * 0.2, STRIP.high - high * 0.5, x + off + lean, STRIP.high - high);
+      g.quadraticCurveTo(x + off + half * 1.2 + lean * 0.2, STRIP.high - high * 0.5, x + off - lean * 0.12, foot);
       g.fill();
     }
   }
@@ -58,11 +60,11 @@ export type Sward = (x: number, z: number) => { thick: number; tint: readonly [n
 
 /** One sheet of blades rooted at (x, z), laid from both sides. */
 function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number, z: number, grown: NonNullable<ReturnType<Sward>>,
-  { turn, lean, along, tall }: { turn: number; lean: number; along: number; tall: number }): void {
-  const { thick, tint } = grown;
-  const high = SHEET.high * (0.4 + 0.6 * Math.min(1, thick)) * (0.6 + 0.8 * tall);
+  { turn, lean, along, tall, light }: { turn: number; lean: number; along: number; tall: number; light: number }): void {
+  const { thick } = grown, tint = grown.tint.map((part) => part * light);
+  const high = SHEET.high * (0.3 + 0.7 * Math.min(1, thick)) * (0.6 + 0.8 * tall);
   // (narrower the closer they stand: a straight row of blades as wide as a hand reads as a comb)
-  const wide = SHEET.wide * (0.8 + 0.4 * tall) * Math.min(1, 0.42 + thick) * Math.min(1, (2 / (grown.sheets ?? 1)) ** 0.4);
+  const wide = SHEET.wide * (0.8 + 0.4 * tall) * Math.min(1, 0.26 + thick) * Math.min(1, (2 / (grown.sheets ?? 1)) ** 0.4);
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   // (paler and drier where it's sparse, as what's trodden is)
   const worn = 1 - Math.min(1, thick * 1.6);
@@ -98,7 +100,11 @@ export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: read
       for (let k = 0; pick + k < sheets; k++) {
         const [turn, lean, along, tall] = k ? [more(), more(), more(), more()] : drawn;
         const [dealtX, dealtZ] = [(across + k * 0.7549) % 1, (on + k * 0.5698) % 1];
-        sheetAt(cells.get(key)!, x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart, grown, { turn: turn * TAU, lean: 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5), along, tall });
+        // (every third lies low among the others where they close, in their shade: all upright, they're seen edge on from above,
+        //  the earth between)
+        const low = k % 3 === 2 && sheets > 5;
+        sheetAt(cells.get(key)!, x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart, grown,
+          { turn: turn * TAU, lean: low ? 1.05 + lean * 0.3 : 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5), along, tall, light: low ? 0.74 : 1 });
       }
     }
   }

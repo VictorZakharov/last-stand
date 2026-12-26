@@ -166,10 +166,13 @@ function clearMarks(): (mark: readonly WardSpot[], clear: number) => boolean {
   };
 }
 
-/** A shoe's or a sole's print: a strip round an arc, or an oval, dark in the earth, at (x, z) facing `turn`. */
+/** A shoe's or a sole's print at (x, z) facing `turn`: a strip round an arc, or an oval dark in its middle and the earth's
+ *  own `tint` at its rim (dark to a hard rim, it read as a stain). */
 function print(laid: Tinted, x: number, z: number, turn: number, tint: Tint, hoof: boolean, y = 0.0045): void {
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const spot = (across: number, along: number): number => laid.corner(new Vec3(x + across * c + along * s, y, z - across * s + along * c), tint);
+  const spot = (across: number, along: number, by = 0.5): number => (
+    laid.corner(new Vec3(x + across * c + along * s, y, z - across * s + along * c), darker(tint, by))
+  );
   if (hoof) {
     let last: [number, number] | null = null;
     for (let k = 0; k <= 9; k++) {
@@ -181,8 +184,9 @@ function print(laid: Tinted, x: number, z: number, turn: number, tint: Tint, hoo
     return;
   }
   for (const [middle, wide, long] of [[0.045, 0.043, 0.085], [-0.1, 0.034, 0.038]]) {
-    const round = Array.from({ length: 8 }, (_, k) => spot(Math.cos((k / 8) * TAU) * wide, middle + Math.sin((k / 8) * TAU) * long));
-    for (let k = 1; k < 7; k++) laid.triangle(round[0], round[k], round[k + 1]);
+    const heart = spot(0, middle, 0.56);
+    const round = Array.from({ length: 10 }, (_, k) => spot(Math.cos((k / 10) * TAU) * wide * 1.15, middle + Math.sin((k / 10) * TAU) * long * 1.15, 1));
+    for (let k = 0; k < 10; k++) laid.triangle(heart, round[k], round[(k + 1) % 10]);
   }
 }
 
@@ -191,7 +195,7 @@ function prints(laid: Tinted, legs: readonly (readonly [WardSpot, WardSpot])[], 
   const rng = mulberry(607);
   const clear = clearMarks();
   const mark = (x: number, z: number, turn: number, hoof: boolean): void => {
-    if (!covered(x, z) && clear([[x, z]], hoof ? 0.17 : 0.27)) print(laid, x, z, turn, darker(tint(x, z), hoof ? 0.5 : 0.66), hoof);
+    if (!covered(x, z) && clear([[x, z]], hoof ? 0.17 : 0.27)) print(laid, x, z, turn, tint(x, z), hoof);
   };
   for (const [from, by, to] of DRIVEN) {
     const line = new Bezier2Curve3(new Vec3(from[0], 0, from[1]), new Vec3(by[0], 0, by[1]), new Vec3(to[0], 0, to[1]));
