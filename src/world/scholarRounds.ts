@@ -2196,9 +2196,21 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     yield* step(back);
   }
 
-  /** the books standing out of line that he could square from where he stands to take `slot`'s */
-  const uneven = (slot: Slot) => rowBeside(inReach, slot, rightAlong(slot), SQUARE.wide).filter(({ book }) => standsOut(room.shelves, book) > 0)
-    .sort((a, b) => Math.abs(a.far) - Math.abs(b.far)).slice(0, SQUARE.most).sort((a, b) => a.far - b.far);
+  /** The books standing out of line that he could square from where he stands to take `slot`'s, how far each is to his
+   *  right, and the book his other hand steadies meanwhile: well apart from it and on that hand's own side (by a case's
+   *  end some have none: both his hands were sent to the one book there, 15 mm into each other). */
+  function uneven(slot: Slot): { book: Slot; far: number; other: Slot }[] {
+    const row = rowBeside(inReach, slot, rightAlong(slot), SQUARE.wide + SQUARE.apart);
+    const pushes = row.filter(({ book, far }) => Math.abs(far) < SQUARE.wide && standsOut(room.shelves, book) > 0)
+      .sort((a, b) => Math.abs(a.far) - Math.abs(b.far)).slice(0, SQUARE.most).sort((a, b) => a.far - b.far);
+    const still = row.filter(({ book }) => amid(book) && !pushes.some((push) => push.book === book));
+    return pushes.flatMap(({ book, far }) => {
+      const side = far < 0 ? 1 : -1, best = side * Math.max(SQUARE.side, side * far + SQUARE.apart);
+      const [other] = still.filter((one) => side * (one.far - far) >= SQUARE.side)
+        .sort((a, b) => Math.abs(a.far - best) - Math.abs(b.far - best));
+      return other ? [{ book, far, other: other.book }] : [];
+    });
+  }
   /** how many books stand out of line */
   const outOfLine = () => inReach.filter((slot) => standsOut(room.shelves, slot) > 0).length;
   /** whether `slot`'s book stands where he has a row to square: three books at least out of line */
@@ -2212,16 +2224,11 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     doing = 'walking to a case';
     yield* toCase(slot);
     doing = 'squaring the books on a shelf';
-    const row = rowBeside(inReach, slot, rightAlong(slot), SQUARE.wide + SQUARE.apart), pushes = uneven(slot);
     // (where a book's spine is touched, `before` it: his palms on the spines, his forearms went through the shelf's edge)
     const touch = (book: Slot, before = 0) => onCase(book, 0, book.size.y * PUSH_AT, standsOut(room.shelves, book) + before);
-    /** the book in line nearest `far` along the row, for a hand to steady */
-    const steady = (far: number) => row.filter(({ book }) => amid(book) && !pushes.some((push) => push.book === book))
-      .reduce<Slot>((best, { book, far: at }) => (Math.abs(at - far) < Math.abs(best.at.clone().sub(slot.at).dot(rightAlong(slot)) - far) ? book : best), slot);
-    /** his hands' places for the push `n`: which hand pushes, and the book each is on */
-    const places = pushes.map(({ book, far }) => {
+    /** his hands' places for each push: which hand pushes, and the book each is on */
+    const places = uneven(slot).map(({ book, far, other }) => {
       const leftPushes = far < 0;
-      const other = leftPushes ? steady(Math.max(SQUARE.side, far + SQUARE.apart)) : steady(Math.min(-SQUARE.side, far - SQUARE.apart));
       return { book, by: standsOut(room.shelves, book), leftPushes, left: leftPushes ? book : other, right: leftPushes ? other : book };
     });
     if (!places.length) return;
