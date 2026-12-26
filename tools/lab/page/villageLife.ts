@@ -366,12 +366,25 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
             const { x, z } = root.position, a = root.rotation.y;
             const deep = waterDeep(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6);
             lines.push(id + ' scoop depth ' + deep.toFixed(2) + 'm, feet at ' + root.position.y.toFixed(2));
-            if (deep <= 0) problems.push(id + ' filled on dry land');
+            if (deep < 0.05 || waterDeep(x, z) < 0.2) problems.push(id + ' filled on dry land');
           } else if (!root.getObjectByName('water falling')?.visible) problems.push(id + ' never poured');
           farmStudy.seconds = time + 3.25;
           await lab.step(3);
           if (!!root.getObjectByName('water level')?.visible !== (chore === 'fill')) problems.push(id + ' wrong water level after ' + chore);
         }
+      }
+      farmStudy.seconds = 1;
+      if (options.only.includes('farm')) for (const id of WORKERS) {
+        await lab.step(5);
+        const o = villageObject(id)!;
+        G.player.place(new Vec3(o.at[0] + 0.85, 0, o.at[1]), -Math.PI / 2);
+        await lab.step(3);
+        goUse(o);
+        await lab.step(40);
+        lines.push(id + ' talk ' + talkOpen());
+        if (!talkOpen()) problems.push(id + ' missing conversation');
+        closeTalk();
+        await lab.step(12);
       }
       farmStudy.seconds = null;
       holdHour(11.5 + 16 / 3600);
@@ -472,6 +485,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       }
     }
   } finally {
+    farmStudy.seconds = null;
     holdHour(null);
   }
   if (options.canary) {

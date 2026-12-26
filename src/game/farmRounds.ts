@@ -3,7 +3,7 @@
 import { LitMaterial, Mesh, Vec3 } from '../engine/api/index.ts';
 import { sphere } from '../engine/api/shapes/index.ts';
 import { farmSound } from '../core/sounds/farm';
-import { ripple, splash } from '../world/river/water';
+import { ripple, splash, waterDeep } from '../world/river/water';
 import { particles, col } from '../fx/particles';
 import { FARM, WORKERS, farmObjects, onFarm, type Chore, type Worker } from '../data/farmLife';
 import { HERO_RADIUS } from '../data/balance';
@@ -24,6 +24,19 @@ import { calledOver } from './village';
 import { feedStock } from './villageAnimals';
 
 const workers = new Map<Worker, FarmBody>();
+// The drinking places are on dry ground. Step down the bank until the bucket rim can submerge.
+function wadeIn(): void {
+  for (const id of WORKERS) for (const stop of FARM[id].round) {
+    if (stop.chore !== 'fill') continue;
+    const [x, z] = stop.at;
+    for (let n = 0; n <= 36; n++) {
+      const sx = x + Math.sin(stop.face) * n * 0.05, sz = z + Math.cos(stop.face) * n * 0.05;
+      if (waterDeep(sx, sz) < 0.215) continue;
+      stop.at = [sx, sz];
+      break;
+    }
+  }
+}
 export const farmActor = (id: Worker) => workers.get(id)?.root;
 /** The lab can hold a particular moment in a round, independently of the daylight. */
 export const farmStudy = { seconds: null as number | null };
@@ -31,6 +44,7 @@ let asked = false;
 export function queueWorkers(): void {
   if (asked) return;
   asked = true;
+  wadeIn();
   const detail = heroDetail();
   for (const id of WORKERS) {
     void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {

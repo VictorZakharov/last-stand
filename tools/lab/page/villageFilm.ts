@@ -254,8 +254,9 @@ async function garden(lab: Lab): Promise<Pictured> {
 
 export function farmCamera(id: Worker): ReturnType<Camera> {
   const root = farmActor(id)!;
-  const { x, z } = root.position, angle = root.rotation.y + (id === 'marketGardener' ? -1.06 : 0.92);
-  return { eye: new Vec3(x + 3.2 * Math.sin(angle), 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, 0.92, z) };
+  const { x, z } = root.position, shore = x > -38;
+  const angle = root.rotation.y + (shore ? -0.59 : id === 'stockman' ? 0.92 : x > -47 && z > -23 ? -0.54 : -1.06);
+  return { eye: new Vec3(x + 3.2 * Math.sin(angle), shore ? 1.42 : 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, shore ? 0.4 : 0.92, z) };
 }
 
 /** Every scene, one after another, or only those named in `only`. */
