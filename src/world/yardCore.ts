@@ -529,8 +529,10 @@ function standing(of: Node): Mesh[] {
   of.traverse((node) => {
     if (!(node as Mesh).isMesh) return;
     const mesh = new Mesh((node as Mesh).geometry, (node as Mesh).material);
+    // (its own matrix, with nothing over it, is its place in the world, and is what crosses from the worker: written to
+    // matrixWorld alone, all of them stood at the village's middle on the page and arrows flew through every one)
     mesh.matrixAutoUpdate = false;
-    mesh.matrixWorld.copy(node.matrixWorld);
+    mesh.matrix.copy(node.matrixWorld);
     meshes.push(mesh);
   });
   return meshes;
