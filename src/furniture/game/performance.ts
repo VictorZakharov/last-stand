@@ -5,7 +5,7 @@ import { flashFree, release } from '../../fx/lights';
 import { col, particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
 import type { Mechanism } from '../data/joinery';
-import { dial, ribbons } from './filigree';
+import { dial, ribbons, ribbonSteps } from './filigree';
 
 export const DURATION = 3.6;
 const tau = Math.PI * 2;
@@ -16,6 +16,16 @@ const ease = (x: number) => {
 };
 
 type Pose = (time: number, previous: number) => void;
+
+// All twelve petals trace the same curve. Rotate its samples as a group, varying
+// just the height of each whorl and the reach of each petal.
+const petals = Array.from({ length: ribbonSteps + 1 }, (_, j) => {
+  const u = j / ribbonSteps, arc = Math.sin(Math.PI * u), bend = Math.sin(tau * u);
+  return {
+    x: arc * Math.sin(.46 * bend), z: arc * Math.cos(.46 * bend),
+    low: .26 * arc ** 3 - .19 * bend - .16, high: .63 * arc ** 3 - .19 * bend,
+  };
+});
 
 // Key by unpacked contents. A sale or save change can replace the hands under
 // the same movable root. Quantise to a minute to leave idle transforms alone.
@@ -67,7 +77,9 @@ export function perform(id: Mechanism, owner: Node) {
     switch (id) {
       case 'voyager': {
         const hull = joint('Keel'), light = glow(0x4fcfff, .54, .32);
-        const waves = ribbons(owner, rests, 'surf', 6);
+        const waves = ribbons(owner, rests, 6, () => 'surf');
+        // The port and starboard breakers mirror one another in hull space.
+        const crest = Array.from({ length: ribbonSteps + 1 }, () => new Vec3());
         return (t, last) => {
           const lift = ease(t / .53) * ease((DURATION - t) / .61);
           const wave = tau * (t - .22) / 1.04;
@@ -79,13 +91,17 @@ export function perform(id: Mechanism, owner: Node) {
           // the downstroke and falls off the bow under gravity.
           for (let j = 0; j < 6; j++) {
             const row = j >> 1, side = j % 2 ? 1 : -1;
-            waves(j, [.107, .06, .031][row] * lift, .64 * lift, (p, u) => {
-              const x = (u - .5) * (1.72 + .08 * row);
-              const a = 7.8 * x - wave + row * .73;
-              const shape = Math.sin(Math.PI * u);
-              const crest = (.062 * Math.sin(a) + .018 * Math.sin(2 * a)) * shape;
-              p.set(x + .02 * Math.sin(a), .205 + lift * (.247 + crest - .048 * row - .085 * (1 - shape)),
-                side * (.02 + .24 * shape + .059 * row + .028 * Math.cos(a)));
+            waves(j, [.107, .06, .031][row] * lift, .64 * lift, (p, u, k) => {
+              if (side < 0) {
+                const x = (u - .5) * (1.72 + .08 * row);
+                const a = 7.8 * x - wave + row * .73, sin = Math.sin(a);
+                const shape = Math.sin(Math.PI * u);
+                const height = (.062 * sin + .018 * Math.sin(2 * a)) * shape;
+                crest[k].set(x + .02 * sin, .205 + lift * (.247 + height - .048 * row - .085 * (1 - shape)),
+                  .02 + .24 * shape + .059 * row + .028 * Math.cos(a));
+              }
+              p.copy(crest[k]);
+              p.z *= side;
             });
           }
           samples(last, t, 168, (s, i) => {
@@ -135,7 +151,7 @@ export function perform(id: Mechanism, owner: Node) {
         });
         const meridian = joint('Meridian'), start = meridian.rotation.y, drive = joint('Sun gear');
         const light = glow(0xffac46, 1.21, .14);
-        const hot = ribbons(owner, rests, 'ember', 2), cool = ribbons(owner, rests, 'ice', 3);
+        const trails = ribbons(owner, rests, 5, i => i % 2 ? 'ember' : 'ice');
         const corona = dial(owner, rests, 'corona', 1.146, 0);
         return (t, last) => {
           const turn = tau * ease(t / DURATION), shine = Math.sin(turn / 2);
@@ -147,7 +163,7 @@ export function perform(id: Mechanism, owner: Node) {
           planets.forEach(({ arm, phase, speed }, i) => {
             arm.rotation.y = phase + turn * speed;
             const r = .24 + i * .08;
-            (i % 2 ? hot : cool)(i >> 1, .068 * shine, 1.16 * shine, (p, u) => {
+            trails(i, .068 * shine, 1.16 * shine, (p, u) => {
               const behind = (tau * ease(Math.max(0, t - u * .39) / DURATION) - turn) * speed;
               p.set(r * Math.sin(behind), 0, r * Math.cos(behind));
             }, arm);
@@ -159,7 +175,7 @@ export function perform(id: Mechanism, owner: Node) {
       case 'tideGlobe': {
         const globe = joint('Charted seas'), light = glow(0x6ddfff, 1.08, .49);
         const compass = dial(owner, rests, 'compass', .87, 0);
-        const course = ribbons(owner, rests, 'ember', 1);
+        const course = ribbons(owner, rests, 1, () => 'ember');
         function trace(p: Vec3, s: number) {
           const progress = ease(s / 3.02);
           const lon = 1.22 * Math.sin(tau * progress - 1.2);
@@ -188,7 +204,7 @@ export function perform(id: Mechanism, owner: Node) {
       case 'beacon': {
         const gem = joint('Vesper crystal'), rings = Array.from({ length: 4 }, (_, i) => joint('Vesper ring ' + i));
         const light = glow(0x9d8aff, 1.24, .16);
-        const outer = ribbons(owner, rests, 'iris', 6), inner = ribbons(owner, rests, 'ice', 6);
+        const whorls = ribbons(owner, rests, 12, i => i < 6 ? 'iris' : 'ice');
         return (t, last) => {
           const turn = tau * ease(t / DURATION);
           const bloom = ease((t - .14) / 1.05) * ease((3.41 - t) / .97);
@@ -204,12 +220,12 @@ export function perform(id: Mechanism, owner: Node) {
             const low = i < 6;
             const angle = i * tau / 6 + (low ? .33 * turn : .52 - .21 * turn);
             const pulse = .051 * Math.sin(t * 5 + 2 * angle);
-            (low ? outer : inner)(i % 6, .071 * bloom, .77 * bloom, (p, u) => {
-              const arc = Math.sin(Math.PI * u);
-              const r = bloom * arc * ((low ? .684 : .448) + pulse);
-              const a = angle + .46 * Math.sin(tau * u);
-              const h = (low ? .26 : .63) * arc ** 3 - .19 * Math.sin(tau * u) - (low ? .16 : 0);
-              p.set(r * Math.sin(a), 1.16 + bloom * h, r * Math.cos(a));
+            const reach = bloom * ((low ? .684 : .448) + pulse);
+            const sin = reach * Math.sin(angle), cos = reach * Math.cos(angle);
+            whorls(i, .071 * bloom, .77 * bloom, (p, _, j) => {
+              const petal = petals[j];
+              p.set(cos * petal.x + sin * petal.z, 1.16 + bloom * (low ? petal.low : petal.high),
+                cos * petal.z - sin * petal.x);
             });
           }
           samples(last, t, 68, (s, i) => {
