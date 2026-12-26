@@ -25,7 +25,8 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 export interface Horse {
   root: Node;
   head: Node;
-  update(dt: number, t: number, hero: { x: number; z: number }, groom?: Node): void;
+  /** `seenFrom`: where a talk with its groom is watched from, while he's talked to */
+  update(dt: number, t: number, hero: { x: number; z: number }, groom?: Node, seenFrom?: Vec3 | null): void;
 }
 
 /** A form's sections with `between` steps from each to the next, on a smooth line through them. */
@@ -42,6 +43,9 @@ function filled(rows: number[][], between: number): number[][] {
     });
   }).concat([rows[rows.length - 1]]);
 }
+
+/** how far round it looks away while its groom talks (rad) */
+const ALOOF = 0.75;
 
 /** One horse, its hooves on the floor and its middle at its root, looking along +z. */
 function* buildHorse(coat: keyof typeof COATS, seed: number): Generator<void, Horse> {
@@ -282,27 +286,33 @@ function* buildHorse(coat: keyof typeof COATS, seed: number): Generator<void, Ho
   const rest = seed * 1.7;
   /** its stall's frame, as it's stood in it */
   const stood = { x: 0, z: 0, turn: 0 };
-  let turn = 0, nod = 0, attention = 0, relaxed = 0, still = 0;
+  let turn = 0, nod = 0, attention = 0, relaxed = 0, still = 0, aloof = 0;
   return {
     root, head,
-    update(dt, t, hero, groom) {
+    update(dt, t, hero, groom, seenFrom) {
       Object.assign(stood, { x: root.position.x, z: root.position.z, turn: root.rotation.y });
       const [aside, before] = groom ? fromFrame(stood, groom.position.x, groom.position.z) : [Infinity, Infinity];
       const brushed = groom && groom.userData.action && Math.abs(aside) < 0.4 && before > 0 && before < 2.4;
       const pet = brushed && (groom.userData.action === 'pat' || groom.userData.action === 'bridle');
       const combed = brushed && groom.userData.action === 'groom';
       const eating = brushed && groom.userData.action === 'feed';
+      // (let go as its groom turned from it to the hero, it looked round at him too, its head across the groom's face: it
+      // looks off to the other side of him till they're done)
+      const talkedBy = groom && seenFrom && Math.abs(aside) < 1.7 && before > 0 && before < 3.2;
+      if (!talkedBy) aloof = 0;
+      else if (!aloof) aloof = fromFrame(stood, seenFrom.x, seenFrom.z)[0] > aside ? -1 : 1;
       relaxed = damp(relaxed, pet || eating ? 1 : 0, 6, dt);
-      still = damp(still, brushed ? 1 : 0, 8, dt);
+      still = damp(still, brushed || aloof ? 1 : 0, 8, dt);
       const slow = Math.sin(t * 0.23 + rest) + 0.6 * Math.sin(t * 0.61 + rest * 2);
       const dx = hero.x - root.position.x, dz = hero.z - root.position.z;
       const off = Math.atan2(dx, dz) - root.rotation.y;
       const side = Math.atan2(Math.sin(off), Math.cos(off));
-      const near = Math.hypot(dx, dz) < 5 && Math.abs(side) < 1.2;
+      const near = !aloof && Math.hypot(dx, dz) < 5 && Math.abs(side) < 1.2;
       attention = damp(attention, near ? 1 : 0, 4, dt);
       const blink = Math.max(0, Math.cos(t * (1.28 + seed * 0.024) + rest) - 0.985) / 0.015;
       eyes.scale.y = 1 - 0.96 * blink;
-      turn = damp(turn, brushed ? 0.015 : near ? clamp(side, -0.55, 0.55) : slow * 0.2, 2, dt);
+      const looked = brushed ? 0.015 : near ? clamp(side, -0.55, 0.55) : slow * 0.2;
+      turn = damp(turn, aloof ? ALOOF * aloof + slow * 0.03 : looked, aloof ? 3.5 : 2, dt);
       const waiting = near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest);
       const offered = pet ? 0.219 + Math.sin(t * 2.6) * 0.022 : combed ? 0.298 + 0.008 * slow : waiting;
       nod = damp(nod, eating ? 0.31 : offered, combed ? 4 : 2, dt);

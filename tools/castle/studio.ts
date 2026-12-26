@@ -49,6 +49,9 @@ Object.assign(window, {
 /** whether it's the keep's inside that's up (`?place=keep`), not the ward */
 const INSIDE = new URLSearchParams(location.search).get('place') === 'keep';
 
+/** what the castle wears that takes its colours from a photo: without them its recipe draws another stone than the game's */
+const PHOTOGRAPHED = ['bark', 'cobblestone'] as const;
+
 let room: Room;
 /** whether where the hero stands was asked for */
 let placed = false;
@@ -58,7 +61,7 @@ const marks: Record<string, number> = {};
 async function engineUp(): Promise<object> {
   G.scene = new World();
   G.camera = new PerspectiveCamera(45, 1, 0.05, 500);
-  await Promise.all([initRenderer(document.getElementById('game')!, false, G.scene), photosFor('bark')]);
+  await Promise.all([initRenderer(document.getElementById('game')!, false, G.scene), ...PHOTOGRAPHED.map(photosFor)]);
   particles.init(G.scene);
   const arena = {
     place: 'village', room: INSIDE ? 'castleKeep' : 'castle', roomOutdoors: !INSIDE, hallShown: false, obstacles: [],
@@ -180,7 +183,7 @@ async function pixels(grade: Grade): Promise<ImageData> {
 
 /** The place built and nothing more: what the checks read, no engine started and no one seated. */
 async function builtAlone(): Promise<Room> {
-  await photosFor('bark');
+  await Promise.all(PHOTOGRAPHED.map(photosFor));
   G.scene = new World();
   G.camera = new PerspectiveCamera(45, 1, 0.05, 500);
   G.player = { pos: { x: 0, y: 0, z: 13 } } as unknown as typeof G.player;

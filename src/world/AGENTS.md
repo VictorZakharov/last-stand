@@ -84,6 +84,8 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   material a tint (`GemMaterials`), 80 to 96 triangles a stone where a lathe's was 64. `lab odogems` reads each.
 - `destructible.ts`, `risenGraves.ts`: the breakable props (what tramples them, the yard's fence) and the Ossuary Cantor's risen gravestones: read [`docs/agents/props.md`](../../docs/agents/props.md) before changing one.
 - `door.ts`, `doorFaces.ts`, `doorGlow.ts`, `doorIron.ts`, `doorKit.ts`, `doorLook.ts`: the houses' doors, both faces, each house's style, their own look and their glow near the hero: read [`docs/agents/doors.md`](../../docs/agents/doors.md) before changing a door (what shone through or off it, what each part costs, `lab doors`).
+- `drawnNear.ts`: the first thing drawn between two points (`gatherNear`, `firstBetween`): a box's triangles gathered once, then met by many rays.
+  Rays at all of Highwarden, merged as wide as the ward, made a talk's shot a stall of 350 ms; it's 17 now.
 - `foeEngraving.ts`, `foePlate.ts`, `plateShown.ts`: the library's bestiary plate (#964), engraved from the
   guide's picture of each foe: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's
   pictures. `lab foeplates`.
@@ -195,8 +197,8 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `walkPath.ts`: a house's room's walk grid (quarter-metre cells, a 0.08 m margin), where a walk starts
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.
 - `wall.ts`: `roomOut` predicts braking along a ray from the map centre. At the Hall of Heroes, a ray from the
-  right shoulder met the open door beside the hero and brought him to a stop with W held. Free layouts use
-  the centre ray for braking. `keepIn` still slides the whole body along the door. Check with
+  right shoulder met the open door beside the hero and brought him to a stop with W held. A free
+  layout brakes only for a face before him (`faceAhead`). `keepIn` still slides the whole body along the door. Check with
   `lab village --only hallDoorWalk` (approach, restart beside either leaf, walk out, stop against both leaves).
 - `wall.ts`: a ray enters a part where it enters the part's box (`Part.box`, the world's axes; its sphere first, quicker
   to miss), and the parts are met in that order until the next is entered past a surface met. By the sphere alone, a

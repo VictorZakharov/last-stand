@@ -100,8 +100,9 @@ function runs(half: number, broken = 0): (readonly [mid: number, long: number])[
 function face(node: Node, mats: CastleMats, { half, broken, spouts, dressed }: Face, glass: LitMaterial): void {
   // (a vine cut along the string over the lowest windows, the front's broken where the portal's gable stands)
   for (const [mid, long] of runs(half, broken && PORTAL.half * 0.3)) {
-    board(node, long, 0.42, 0.06, mid, STRINGS[0] - 0.42, 0.02, mats.trim, { ease: 0.012, texel: TEXEL });
-    frieze(node, mats, 'vine', long - 0.06, 0.32, mid, STRINGS[0] - 0.23, 0.05, { material: mats.carvedStone });
+    // (both on into the tower or the turret they end at: square to a round one, they stopped short of it)
+    board(node, long + 0.4, 0.42, 0.06, mid, STRINGS[0] - 0.42, 0.02, mats.trim, { ease: 0.012, texel: TEXEL });
+    frieze(node, mats, 'vine', long + 0.4, 0.32, mid, STRINGS[0] - 0.23, 0.05, { material: mats.carvedStone });
     trim(node, SECTIONS.cornice, long, 0.08, 0.13, 0.22, mid, STRINGS[0], 0, mats.trim);
   }
   for (const [mid, long] of runs(half, broken)) {

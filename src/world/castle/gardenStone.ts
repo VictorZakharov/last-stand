@@ -9,7 +9,7 @@ import { starOf } from './arms';
 import { Laid, newOutline, sawnOut } from './eased';
 import { cage } from './fittings';
 import { board, boss, fine, framed, relief, roundFrieze, SECTIONS, trim, turned } from './joinery';
-import { add, at, type Yard } from './kit';
+import { add, at, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { registerRest, rest } from './rest';
 import { domeSlates } from './roofing';
@@ -72,11 +72,13 @@ function column(node: Node, mats: CastleMats, high: number): void {
   fluted(node, mats, 0.142, head - foot, foot);
   // --- its capital: a ring, two rounds of leaves, a scroll at each corner under a hollowed slab ---
   vessel(node, [[0.12, -0.02], [0.142, -0.005], [0.12, 0.012], [0.115, 0.03], [0.13, 0.2], [0.165, 0.26], [0, 0.262]], 0, head, 0, mats.marble, 14);
-  for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * k) / 8) * 0.114, head + 0.02, Math.cos((TAU * k) / 8) * 0.114, (TAU * k) / 8), mats, 0.12, 0.085);
-  for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * (k + 0.5)) / 8) * 0.118, head + 0.09, Math.cos((TAU * (k + 0.5)) / 8) * 0.118,
+  for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * k) / 8) * 0.134, head + 0.02, Math.cos((TAU * k) / 8) * 0.134, (TAU * k) / 8), mats, 0.12, 0.085);
+  for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * (k + 0.5)) / 8) * 0.14, head + 0.09, Math.cos((TAU * (k + 0.5)) / 8) * 0.14,
     (TAU * (k + 0.5)) / 8), mats, 0.13, 0.08);
   for (let k = 0; k < 4; k++) {
     const corner = framed(node, 0, head + 0.225, 0, Math.PI / 4 + (Math.PI / 2) * k);
+    // (borne up by a stem from the bell: under the slab's corner alone, it hung there by nothing)
+    fine(pole(corner, V(0, -0.075, 0.12), V(0, -0.02, 0.178), 0.017, mats.marble, 6));
     fine(add(corner, shapes.torus(0.034, 0.014, 6, 12).rotateY(Math.PI / 2), mats.marble, 0, 0, 0.2));
     fine(add(corner, shapes.sphere(0.016, 7, 5), mats.marble, 0, 0, 0.2));
   }

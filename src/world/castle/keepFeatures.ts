@@ -140,6 +140,9 @@ export function gallery(node: Node, mats: CastleMats, x: number, y: number, long
   const doors = bays % 2 ? [0] : [-pitch / 2];
   for (const at of doors) {
     fine(put(one, opening(0.42, 1.3), mats.dark, at, y, 0.012));
+    // (shut: open, all that showed of it over the parapet was a black hole in the wall)
+    fine(put(one, opening(0.42, 1.3), mats.planks, at, y, 0.03));
+    for (const high of [0.34, 1.12]) fine(board(one, 0.7, 0.07, 0.016, at, y + high, 0.04, mats.iron, { ease: 0.003 }));
     put(one, moulded(archLine(0.44, 1.3), [[0, 0], [0, 0.08], [0.12, 0.1], [0.15, 0]], 12), mats.trim, at, y, 0);
   }
   trim(front, SECTIONS.cornice, long, 0.1, 0.08, 0.14, 0, top, -0.05, mats.trim);

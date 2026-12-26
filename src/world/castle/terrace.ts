@@ -64,10 +64,12 @@ function length(raising: Raising, [[ax, az], [bx, bz]]: [Spot, Spot], nth: numbe
 function pier(node: Node, mats: CastleMats, wide: number, high: number): void {
   board(node, wide + 0.18, 0.42, wide + 0.18, 0, -0.02, 0, mats.trim, { ease: 0.05, texel: TEXEL });
   board(node, wide, high - 0.4, wide, 0, 0.4, 0, mats.wall, { ease: 0.03, texel: TEXEL });
-  for (const turn of [0, Math.PI]) {
-    const face = framed(node, 0, 0, 0, turn);
-    trim(face, SECTIONS.cornice, wide, 0.08, 0.08, 0.14, 0, high - 0.02, wide / 2, mats.trim);
-    frieze(face, mats, 'braid', wide - 0.12, 0.13, 0, high - 0.16, wide / 2 + 0.008, { material: mats.carvedStone });
+  for (let side = 0; side < 4; side++) {
+    const face = framed(node, 0, 0, 0, (side * Math.PI) / 2);
+    // (those of its sides a hair in and under the others', which run on over their ends)
+    const under = side % 2 ? 0.004 : 0;
+    trim(face, SECTIONS.cornice, wide + (under ? 0 : 0.16), 0.08, 0.08, 0.14, 0, high - 0.02 - under, wide / 2 - under, mats.trim);
+    frieze(face, mats, 'braid', wide + 0.014, 0.13, 0, high - 0.16, wide / 2 + 0.008, { material: mats.carvedStone });
   }
   board(node, wide + 0.24, 0.14, wide + 0.24, 0, high, 0, mats.trim, { ease: 0.045, texel: TEXEL });
   board(node, wide - 0.02, 0.12, wide - 0.02, 0, high + 0.14, 0, mats.trim, { ease: 0.05, texel: TEXEL });

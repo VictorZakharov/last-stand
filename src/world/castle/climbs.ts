@@ -34,7 +34,7 @@ function wedge(from: number, to: number, y: number, thick: number): Geometry {
 }
 
 /** A door's case in the drum's face at `way` round, its sill at y. */
-function doorway(node: Node, raising: Raising, y: number, way: number): void {
+function doorway(node: Node, raising: Raising, y: number, way: number, leafed = true): void {
   const { mats } = raising;
   const half = Math.sin(DOOR.half) * TURRET.r;
   const face = framed(node, 0, y, 0, way);
@@ -44,7 +44,8 @@ function doorway(node: Node, raising: Raising, y: number, way: number): void {
   for (const side of [-1, 1]) {
     board(face, 0.2, spring, 0.34, side * (half + 0.07), 0, TURRET.r * Math.cos(DOOR.half) - 0.02, mats.trim, { ease: 0.025, texel: TEXEL });
   }
-  // (its leaf folded back along the drum outside, clear of whoever goes by)
+  // (its leaf folded back along the drum outside, clear of whoever goes by; none on the walk, where it stood out over it)
+  if (!leafed) return;
   const leaf = framed(face, half + 0.1, 0, TURRET.r * Math.cos(DOOR.half) + 0.2, 0.2);
   for (let k = 0; k < 4; k++) board(leaf, half / 2 - 0.012, spring + 0.1, 0.045, half * (0.25 + k * 0.5), 0.03, 0, mats.planks, { ease: 0.008 });
   for (const at of [0.3, spring - 0.3]) {
@@ -78,7 +79,7 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
   wall(shell, sill, walk + DOOR.high, Math.PI);
   wall(shell, walk + DOOR.high, top);
   doorway(shell, raising, foot, 0);
-  doorway(shell, raising, walk, Math.PI);
+  doorway(shell, raising, walk, Math.PI, false);
   band(shell, mats, r, foot + DOOR.high + 0.55, 0.07, 0.17);
   roundCorbels(shell, mats, r, top + 0.02, 0.2);
   put(shell, ringWall(room, r + 0.22, top, top + 0.3), mats.wall, 0, 0, 0);

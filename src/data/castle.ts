@@ -73,7 +73,7 @@ export const PLACES = {
   stable: against(5, 9.9),
   /** the traders by the way up from the gate */
   provisions: standing(13.6, 6.4, -Math.PI / 2 + 0.12),
-  dyer: standing(14.2, 10.8, -Math.PI / 2 - 0.1),
+  dyer: standing(13.4, 11.2, -0.12),
   bowyer: standing(-4.2, 14.8, 0.55 + Math.PI / 2),
   /** the watch's board by the gate */
   orders: standing(2.5, 19.3, 2.1),
@@ -205,7 +205,7 @@ export const CASTLE_HANDS: readonly Hand[] = [
   post(standing(-20.9, -2.2)),
   // the ward's round
   { livery: 'guard', round: [
-    { at: [10.2, 15.4], facing: NORTH, deed: 'guard', secs: 8 },
+    { at: [8.6, 13.2], facing: NORTH, deed: 'guard', secs: 8 },
     { at: [9.4, 4.4], facing: WEST, deed: 'guard', secs: 5 },
     { at: [0.6, 5.2], facing: NORTH, deed: 'guard', secs: 8 },
     { at: [9.4, 4.4], facing: SOUTH, deed: 'guard', secs: 5 },

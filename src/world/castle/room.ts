@@ -48,6 +48,8 @@ import { prepare } from './wardPrep';
 import { cullAcross } from './wardSight';
 import { buildYard, LAMP } from './yard';
 
+/** how far off the air hides what's seen from its walls (m): the farther ridge's crest is at 196 */
+const CLEAR_TO = 260;
 /** the way back's light: its glass's blue */
 const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
 /** the lit windows' and lanterns' glow by day and by night */
@@ -217,7 +219,9 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   /** the look at the hour it's asked for: read as the ward is shown (arena.ts' `showRoom`) */
   const lookNow = (): BiomeLook => {
     const hour = hourNow();
-    const look = { ...lookAt(hour), env: VILLAGE_ENV };
+    const seen = lookAt(hour);
+    // (the air clearer than in the hollow: with the village's, the hills over the walls were one pale shape on the sky)
+    const look = { ...seen, env: VILLAGE_ENV, fog: { ...seen.fog, far: CLEAR_TO } };
     sky.set(hour, look);
     const night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
     mats.window.emissiveIntensity = Maths.lerp(GLOW.day, GLOW.night, night);

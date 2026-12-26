@@ -69,11 +69,12 @@ export function ivy(planting: Planting, x: number, high: number, wide: number, s
     for (let step = 0; y < top; step++) {
       const share = y / top;
       y += 0.11 + rng() * 0.05;
-      at += (lean / (top / 0.13)) * 0.8 + (rng() - 0.5) * 0.16;
-      const leaves = share < 0.8 ? 3 : 2;
+      at += (lean / (top / 0.13)) * 0.8 + (rng() - 0.5) * 0.3;
+      // (thin at its foot, where its stems are old and bare: as thick there as above, it was one dark mass)
+      const leaves = share < 0.25 ? 1 : share < 0.8 ? 3 : 2;
       for (let leaf = 0; leaf < leaves; leaf++) {
         const px = at + (rng() - 0.5) * (0.34 - share * 0.16);
-        planting.tuft(px, y + (rng() - 0.5) * 0.1, face(px, y) + 0.045 + rng() * 0.05, 0.36 - share * 0.13, [0x4a6a34, 0x587a3c, 0x426030, 0x6f7f3e][(step + leaf) % 4]);
+        planting.tuft(px, y + (rng() - 0.5) * 0.1, face(px, y) + 0.045 + rng() * 0.05, 0.36 - share * 0.13, [0x64883f, 0x76984a, 0x587a3a, 0x93a24e][(step + leaf) % 4]);
       }
     }
   }

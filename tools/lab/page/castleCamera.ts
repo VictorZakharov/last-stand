@@ -14,7 +14,7 @@ import {
 import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 import { roomHere } from '../../../src/game/rooms';
 import { gateWalks } from './castleGateWalks';
-import { firstBetween, gatherNear, type Near } from './drawnNear';
+import { firstBetween, gatherNear, type Near } from '../../../src/world/drawnNear';
 import { goInto } from './roomsEntered';
 import { undrawn } from './unposed';
 import { noSpotsRead, readSpot } from './villageCameraWall';
@@ -83,6 +83,9 @@ function checkStood({ name, floor }: Stand, ground: number): void {
   throw new Error(`lab: castlecamera: ${name}: he stands at ${y.toFixed(2)} m, not ${(floor || ground).toFixed(2)}`);
 }
 
+/** how far about where he stands what could hide him is gathered (m) */
+const ABOUT_HIM = { aside: 5, under: 0.5, over: 7 };
+
 /** What's drawn between the camera and all of him that's looked for, or null with some of him in sight. */
 function hiddenBy(near: Near): string | null {
   const eye = G.camera.getWorldPosition(new Vec3());
@@ -118,7 +121,7 @@ export async function castleCamera(lab: Lab, { canary, walks: only }: CastleCame
   const read = noSpotsRead();
   const hidden: string[] = [];
   const stands = standsOf();
-  const drawn = gatherNear(G.arena.roomOf('castle').group, stands.map(spotOf));
+  const drawn = gatherNear(G.arena.roomOf('castle').group, stands.map(spotOf), ABOUT_HIM);
   const toPicture: { stand: Stand; facing: number; label: string }[] = [];
   let faultsPictured = 0;
   // (no frame drawn while he's read: drawn, 124 views took the lent laptop past eight minutes)

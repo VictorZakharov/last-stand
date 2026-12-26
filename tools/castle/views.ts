@@ -72,7 +72,7 @@ export const VIEWS: Record<string, View> = {
   fire: at(PLACES.fire, [3.4, 2.4, 4.2]),
   fountain: near(byFountain(0, 0), [4.6, COURT + 2.5, 4.2], COURT + 1.3, 50),
   garden: {
-    from: [GARDEN.x0 + 1.4, COURT + 3.4, GARDEN.z + 0.9], to: [GARDEN.x1, COURT + 0.6, GARDEN.z - 0.6], fov: 66,
+    from: [GARDEN.x0 + 3.4, COURT + 3.0, GARDEN.z + 0.9], to: [GARDEN.x1, COURT + 0.6, GARDEN.z - 0.6], fov: 66,
   },
   gardenback: {
     from: [GARDEN.x1 - 1.2, COURT + 3.6, GARDEN.z + 4.6], to: [GARDEN.x0, COURT + 3.4, GARDEN.z - 3], fov: 66,

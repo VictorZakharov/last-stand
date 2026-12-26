@@ -37,7 +37,9 @@ function slateAt(laid: Laid, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], up
   };
   const down = d.clone().sub(a).normalize(), across = b.clone().sub(a).normalize();
   const drop = up.clone().multiplyScalar(-under);
-  edge(d, c, down, [drop, drop]);
+  // (its tail lit half as the roof is: lit as it faces, down the slope, each course was a dark line by a light one, and
+  // from across the yard the lines closed up into broad bands)
+  edge(d, c, down.clone().multiplyScalar(0.55).add(up).normalize(), [drop, drop]);
   edge(b, c, across, [thick, drop]);
   edge(a, d, across.negate(), [thick, drop]);
 }

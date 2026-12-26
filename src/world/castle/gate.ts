@@ -140,10 +140,9 @@ export function gatehouse(raising: Raising): Node {
     // (a buttress either side of the arch, and a loop from the guardroom past it)
     board(face, 0.7, 4.6, 0.36, s * (half + 1.05), 0, 0.12, mats.trim, { ease: 0.05, texel: TEXEL });
     board(face, 0.78, 0.16, 0.44, s * (half + 1.05), 4.6, 0.12, mats.trim, { ease: 0.05, texel: TEXEL });
-    loop(framed(face, s * (half + 2.7), 0, -0.06), mats, 0, 1.5, 0);
-    loop(framed(face, s * (half + 2.7), 0, -0.06), mats, 0, 5.0, 0);
+    for (const high of [1.5, 5.0]) loop(framed(face, s * (half + 2.1), 0, -0.06), mats, 0, high, 0);
   }
-  frieze(face, mats, 'braid', wide - 0.5, 0.16, 0, top + 0.5, -0.04, { material: mats.carvedStone });
+  frieze(face, mats, 'braid', wide - 0.01, 0.16, 0, top + 0.5, -0.04, { material: mats.carvedStone });
   // --- its roof: the crown on its corbels, open where the walk comes in, the drums' floors one with it ---
   corbelTable(parent, mats, wide - 0.1, floor - 0.1, 0, 0.3);
   block(parent, wide + 0.02, 0.5, LONG + 0.66, 0, floor - 0.503, -LONG / 2, mats.wall);
@@ -193,7 +192,8 @@ export function posternTower(raising: Raising): Node {
     surround(framed(face, 0, 0, deep + 0.02), half, spring, 0.02, mats);
     trim(face, SECTIONS.cornice, side * 2, 0.08, 0.1, 0.18, 0, crownAt + 0.72, deep, mats.trim);
     corbelTable(face, mats, side * 2 - 0.1, floor - COURT - 0.1, deep, 0.26);
-    shield(framed(face, 0, 0, deep), mats, 0, crownAt + 0.4, 0.03, 0.2, 'star');
+    // (on the keystone: hung on the wall behind it, only its rim showed over it)
+    shield(framed(face, 0, 0, deep), mats, 0, crownAt + 0.25, 0.255, 0.17, 'star');
     battlement(framed(node, 0, 0, 0, turn), -side - 0.1, side + 0.1, floor, deep + 0.1, mats, mats.wall);
     meetBox(raising, { ...POSTERN_AT, turn: POSTERN_AT.turn + turn }, `${name} parapet`, { x: [-side - 0.1, side + 0.1], y: [0, floor + 1.2], z: [deep - 0.14, deep + 0.34] }, { aloft: true, line: true });
   }

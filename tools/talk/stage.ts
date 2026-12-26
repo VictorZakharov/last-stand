@@ -5,7 +5,7 @@
 // (first: it and the labels' layer import each other, and only this way round is either made in time)
 import '../../src/ui/overlay/glyphs';
 import { TALK_SHOTS } from '../../src/data/talkShots';
-import { HemisphereLight, Raycaster, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
+import { HemisphereLight, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
 import { useQuality } from '../../src/core/quality';
@@ -41,6 +41,7 @@ import { lightReply, repliesAt, writeLines, writeReplies, writeSpeaker } from '.
 import { TALK } from '../../src/ui/screens/talk/talkSheet';
 import { scholarTalk } from '../../src/world/houses/library';
 import { castleBodies, castleHeads, castleTalk } from '../../src/world/castle/talking';
+import { firstBetween, gatherNear } from '../../src/world/drawnNear';
 import { talkMugs, type TalkMugs } from '../../src/world/talkMugs';
 import { keeperTalk } from '../../src/world/tavernKeeper';
 import type { Room } from '../../src/world/rooms';
@@ -156,18 +157,29 @@ async function boot(): Promise<void> {
   for (let k = 0; k < SETTLES; k++) run();
   // (his head on him: he isn't seen till then)
   doing('waiting for his head');
-  if (!HELD) {
-    for (const until = Date.now() + WHOLE_MOST; !wornBy()?.real && !castleHeads.size && Date.now() < until;) {
-      run();
-      await pause();
-    }
+  if (!HELD) await headComes();
+}
+
+/** The room run on till his head is on him, or for as long as that may take. */
+async function headComes(): Promise<void> {
+  for (const until = Date.now() + WHOLE_MOST; !wornBy()?.real && !castleHeads.size && Date.now() < until;) {
+    run();
+    await pause();
   }
 }
 
+/** The canary's page let go: its pipelines made, and his head with them (on a busy PC it came after the picture). */
+async function release(): Promise<void> {
+  releaseHeld();
+  await shadersReady();
+  await headComes();
+}
+
 /** A frame of the room and the camera, not drawn. */
-function run(): void {
-  const dt = FRAME / 1000;
-  window.stageClock.on(FRAME);
+let eyeUntold = false;
+function run(ms = FRAME): void {
+  const dt = ms / 1000;
+  window.stageClock.on(ms);
   G.time += dt;
   // (what lives in his room, stepped by the arena in the game: left out, Odo and Hollis stood as they were seated)
   placeLife.enter(ASKED.get('room')!);
@@ -177,6 +189,7 @@ function run(): void {
   talkCamera(dt);
   updateCamera(dt, G.player.pos, G.player.framedHeight());
   G.camera.updateMatrixWorld();
+  if (eyeUntold) G.talkEye = null;
   room.update(dt, G.time);
   room.cutAway?.(G.camera.getWorldPosition(new Vec3()), viewMode() !== 'top');
   particles.update(dt);
@@ -423,22 +436,74 @@ function awayFaults(): string[] {
 /** The body of the one talked to: whoever goes their round, or the one the room is for. */
 const talkedTo = (id: string): Node => castleBodies.get(id) ?? bodyOf();
 
+/** how far about a face what could come before it is gathered (m) */
+const ABOUT_FACE = { aside: 3, under: 0.2, over: 0.2 };
+
+/** a face's middle and its two cheeks, across the camera's way (m): with its middle alone asked, a horse's nose over
+ *  half of it went by */
+const FACE_ACROSS = [0, 0.085, -0.085];
+
 /** What of the room stands between the camera and the face of the one talked to. */
 function hiddenFaults(id: string): string[] {
   const eye = G.camera.getWorldPosition(new Vec3());
   const face = headJoint().getWorldPosition(new Vec3()).add(OVER_NECK);
-  const sight = new Raycaster(eye, face.clone().sub(eye).normalize(), 0.05, face.distanceTo(eye) - 0.25);
-  const others = room.group.children.filter((child) => child.visible && !holds(child, talkedTo(id)));
-  const before = sight.intersectObjects(others, true)[0];
-  if (!before) return [];
-  const name = before.object.name || before.object.parent?.name || 'something';
-  return [`"${name}" stands before his face, ${before.distance.toFixed(2)} m from the camera`];
+  const [near] = gatherNear(room.group, [face], ABOUT_FACE, talkedTo(id));
+  const across = new Vec3(face.z - eye.z, 0, eye.x - face.x).normalize();
+  const before = FACE_ACROSS.map((beside) => firstBetween(near, eye, face.clone().addScaledVector(across, beside), 0.25))
+    .find(Boolean);
+  return before ? [`"${before.name || before.parent?.name || 'something'}" stands before his face`] : [];
 }
 
-/** Whether `node` is `within`, or holds it. */
-function holds(node: Node, within: Node): boolean {
-  for (let up: Node | null = within; up; up = up.parent) if (up === node) return true;
-  return false;
+/** `onRound`'s: how many moments of their round they're met at, how far apart (s), the ways round them the hero comes
+ *  from, how far off he stands (m), how long the camera takes to come and the talk is then watched (s), and the steps
+ *  it's all run in (ms) */
+const MET = { moments: 10, apart: 11.3, ways: 4, off: 1.3, comes: 2, watched: 3.2, step: 50 };
+
+/** the browser's own clock (the page's is held to the frames), ms */
+const realNow = (): number => Performance.prototype.now.call(performance);
+
+/** Whether a body could stand on `side` of the one at `at`: nothing of the room between them at his waist. */
+function standsAt(id: string, at: Vec3, side: number): boolean {
+  const waist = at.clone().setY(at.y + 1);
+  const there = waist.clone().add(new Vec3(Math.sin(side), 0, Math.cos(side)).multiplyScalar(MET.off + 0.2));
+  const [near] = gatherNear(room.group, [waist], ABOUT_FACE, talkedTo(id));
+  return !firstBetween(near, waist, there, 0);
+}
+
+/** Highwarden's `id` met at one moment of their round after another, the hero come from every side he can: how many
+ *  talks there were, how long the longest took to begin (its camera looks for a clear side), ms, and what came before
+ *  their face in any of them (a horse turned its head to the hero as its groom
+ *  talked). `untold`, the canary's: the room isn't told where the talk is seen from, so the horse looks round again. */
+function onRound(id: string, untold = false): { talks: number; longest: number; faults: string[] } {
+  const faults: string[] = [];
+  let [held, longest] = [0, 0];
+  eyeUntold = untold;
+  endLast();
+  lastTo = id;
+  for (let moment = 0; moment < MET.moments; moment++) {
+    for (let k = 0; k < (MET.apart * 1000) / MET.step; k++) run(MET.step);
+    const at = talkedTo(id).getWorldPosition(new Vec3());
+    for (let nth = 0; nth < MET.ways; nth++) {
+      const side = (nth / MET.ways) * Math.PI * 2;
+      if (!standsAt(id, at, side)) continue;
+      held++;
+      G.player.place(new Vec3(at.x + Math.sin(side) * MET.off, at.y, at.z + Math.cos(side) * MET.off), side + Math.PI);
+      const began = realNow();
+      talks(id);
+      longest = Math.max(longest, realNow() - began);
+      for (let k = 0; k < (MET.comes * 1000) / MET.step; k++) run(MET.step);
+      const seen = new Set<string>();
+      for (let k = 0; k < (MET.watched * 1000) / MET.step; k++) {
+        run(MET.step);
+        if (k % 4 === 0) for (const fault of hiddenFaults(id)) seen.add(fault);
+      }
+      const where = `at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}, the hero ${Math.round((side * 180) / Math.PI)} degrees round`;
+      faults.push(...[...seen].map((fault) => `${fault}, ${where}`));
+      talks(null);
+    }
+  }
+  eyeUntold = false;
+  return { talks: held, longest, faults };
 }
 
 /** What leaves the window or lies over something else, and a reply too small for a finger. */
@@ -672,4 +737,4 @@ function squareRound(round: number): { left: number; top: number; width: number;
 }
 
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film, faces, say, misframed, release: releaseHeld, step: () => step } });
+Object.assign(window, { talkStage: { booted, show, film, faces, say, onRound, misframed, release, step: () => step } });

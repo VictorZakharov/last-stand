@@ -53,10 +53,11 @@ export function fruitTree(yard: Yard, green: GreenMats, x: number, z: number, se
     const out = (0.75 + rng() * 0.95) * (1.08 - tier * 0.2), up = 2.35 + tier * 0.4 + rng() * 0.35;
     const tip = V(Math.sin(way) * out, up, Math.cos(way) * out);
     const mid = fork.clone().lerp(tip, 0.45).add(V(Math.sin(way + 1) * 0.12, -0.08, Math.cos(way + 1) * 0.12));
-    bent(trunk, [fork.clone().add(V(0, -0.1, 0)), mid, tip], 0.058, mats.bark, 7, 6);
+    // (a tree in flower's boughs in a paler bark: through its petals the dark one read as holes)
+    bent(trunk, [fork.clone().add(V(0, -0.1, 0)), mid, tip], 0.058, fruit ? mats.bark : mats.timber, 7, 6);
     for (const turn of [-0.7, 0.8]) {
       const twig = tip.clone().add(V(Math.sin(way + turn) * 0.5, 0.3, Math.cos(way + turn) * 0.5));
-      fine(pole(trunk, mid, twig, 0.02, mats.bark, 5));
+      fine(pole(trunk, mid, twig, 0.02, fruit ? mats.bark : mats.timber, 5));
     }
     crowns.push([tip, 0.5 + rng() * 0.26]);
   }

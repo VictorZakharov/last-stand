@@ -6,11 +6,12 @@ import { cameraStaged, stageCamera, stagedOn, takeZoom, viewSettled, type Shot }
 import { CAMERA } from '../data/balance';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
-import { PerspectiveCamera, Raycaster, Vec3, type Node } from '../engine/api/index.ts';
+import { PerspectiveCamera, Vec3, type Node } from '../engine/api/index.ts';
 import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
 import { damp } from '../util';
+import { firstBetween, gatherNear, type Near } from '../world/drawnNear';
 import { headOf, walkerOf } from './folkPlaces';
 import { broughtNearer, nearest, settledIn } from './talkZoom';
 
@@ -67,20 +68,15 @@ let shown: Shot | null = null;
 
 const roomOf = (o: VillageObject) => (o.room && G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined);
 
-const ray = new Raycaster();
+/** what of the room could come between a talk's camera and the face: this far about it (m), at its height alone, as the
+ *  camera is at the face's own */
+const ABOUT_FACE = { aside: 2.1, under: 0.01, over: 0.01 };
 /** how far to either side of his face nothing may stand either (m): a horse beside the groom swings its head that far */
 const ROOM_BESIDE = [0, 0.26, -0.26];
-/** Whether nothing of his room stands between his face and an eye at `eye`, nor close by the way. */
-function clearTo(group: Node, his: Node | undefined, face: Place, eye: Place, sides = ROOM_BESIDE): boolean {
-  const from = group.localToWorld(new Vec3(...face)), way = group.localToWorld(new Vec3(...eye)).sub(from);
-  const others = group.children.filter((child) => child !== his && child.visible);
-  ray.far = way.length();
-  way.normalize();
-  const across = new Vec3(way.z, 0, -way.x).normalize();
-  return sides.every((beside) => {
-    ray.set(from.clone().addScaledVector(across, beside), way);
-    return !ray.intersectObjects(others, true).length;
-  });
+/** Whether nothing `near` stands between his face at `from` and an eye at `to` (the world's), nor close by the way. */
+function clearTo(near: Near, from: Vec3, to: Vec3, sides = ROOM_BESIDE): boolean {
+  const across = new Vec3(to.z - from.z, 0, from.x - to.x).normalize();
+  return sides.every((beside) => !firstBetween(near, from.clone().addScaledVector(across, beside), to.clone().addScaledVector(across, beside), 0));
 }
 
 /** His shot: his own at his place, or away from it (and for one with no place of his own, as Highwarden's folk) one from before him, from the hero's side as far as his room lets it. */
@@ -105,8 +101,10 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
       pins: {} };
   }));
   const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
-  const near = shots.filter((shot) => off(shot) > NEARER - 0.05);
-  return near.find((shot) => clearTo(group, root, face, shot.eye)) ?? near.find((shot) => clearTo(group, root, face, shot.eye, [0])) ?? shots[0];
+  const far = shots.filter((shot) => off(shot) > NEARER - 0.05), from = group.localToWorld(new Vec3(...face));
+  const [near] = gatherNear(group, [from], ABOUT_FACE, root);
+  const clear = (sides?: number[]) => far.find(({ eye }) => clearTo(near, from, group.localToWorld(new Vec3(...eye)), sides));
+  return clear() ?? clear([0]) ?? shots[0];
 }
 
 /** The shot for the screen as it is: opened up on a narrower one, so what's framed across it stays, and on an upright

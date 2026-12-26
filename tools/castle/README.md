@@ -15,7 +15,7 @@ npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several 
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole
-npm run castle -- culls                              # the same of what's across the ward's east wall
+npm run castle -- culls                              # the same of what the ward's walls hide
 npm run castle -- fewer garden roses                 # fewer triangles beside all of them, and how far apart
 npm run castle -- pieces anvil "feed trough" design:masterBed --tag feed  # props alone, on one sheet, by name
 npm run castle -- count well                         # triangles, draws, casters and sizes, by piece
@@ -28,6 +28,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 
 - `--empty` pictures the place with nobody in it, in a third of the time. `--at <s>` how far into its day, `--hero <x,z>` where the hero stands (who looks up at him), `--talk <id>` one of them
   talked to, `--task <name>` a `doer` view at that job, `--size <w,h>`, `--tag <name>` put after each file's name (`keep` for the keep).
+- What takes its colours from a photo waits for it (`PHOTOGRAPHED`, `studio.ts`): without the cobbles' the studio drew grey stones no
+  player sees, and a review failed them.
 - `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
   `walk.ts`), and looks for faces on one plane (`faces.ts`), cloths through walls, lights too near, and seats drawn
   at another height than they're sat on or with their way in shut (`seatCheck.ts`), each with a canary it must catch.

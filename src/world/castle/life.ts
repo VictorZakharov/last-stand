@@ -6,6 +6,7 @@ import { duty } from '../../data/castleHours';
 import { KEEP } from '../../data/castlePlan';
 import { Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
+import { G } from '../../state';
 import { markRoom } from '../roomMarks';
 import { keepApart } from '../rooms';
 import { practiceArms } from './acts';
@@ -16,7 +17,7 @@ import { folkSteps, type Body } from './folk';
 import { buildHorses } from './horse';
 import { PRACTICE } from './outfit';
 import { Sparring } from './spar';
-import { castleBodies, castleHeads } from './talking';
+import { castleBodies, castleHeads, castleTalk } from './talking';
 
 /** What the ward's day gives the room. */
 export interface CastleLife {
@@ -79,7 +80,8 @@ export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]):
         void keepAhead();
       }
       const groom = castleBodies.get('stablehand');
-      for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined);
+      const seenFrom = castleTalk.with === 'stablehand' ? G.talkEye : null;
+      for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined, seenFrom);
       birds.update(dt, t, hero);
       company.update(dt, t, birds.needle);
       showGuards();

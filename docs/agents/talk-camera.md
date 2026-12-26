@@ -8,6 +8,10 @@ One of the village's folk talked to: `src/game/talkCam.ts` (the flight and the s
   narrower screen opens the shot up, an upright one stands before his face.
 - **Met away from his place** (`TalkShot.met`), he stays there and is seen from the hero's side, past what stands
   between; E and his name go with him (`folkPlaces.ts`). `pinnedAt` is where what he offers is on the screen.
+- **Nothing stands before his face** (`clearTo`): of the sides he can be seen from, the one with nothing drawn between the eye and
+  him is taken as the talk begins, met by `world/drawnNear.ts`. What moves can still come across afterwards (from the owner, of
+  a horse's head over its groom's face: "this is a bug right ?"), so what stands by a speaker keeps off while he talks.
+  `npm run talk -- <who> --rounds` meets Highwarden's folk all along their rounds, from every side.
 - **The wheel or a pinch brings him nearer**, wherever the pointer is (from the owner: "mouse wheel should zoom in",
   "when talk is active", "because it has no other use"). The lens narrows on his face, and he moves in from an edge only
   as far as his head needs. It stops as his head fills its part of the screen (`nearest`), so it has no figure to tune.
