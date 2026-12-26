@@ -1,12 +1,13 @@
 // What `lab rustcheck`'s checks share: a check's outcome, and the page's pixels as the browser pictures them (the
 // engine's frame is on a canvas of its own, which no read of three's drawing buffer sees).
-import type { Clip, Lab } from './lab';
+import type { Clip, Lab, Pictured } from './lab';
 import { holdAdaptation, showOverlays, showPanels } from '../../../src/core/renderer';
 
-/** A check's outcome: a line for the report, and what it found wrong. */
+/** A check's outcome: a line for the report, what it found wrong, and what it pictured. */
 export interface Checked {
   line: string;
   problems: string[];
+  moments?: Pictured[];
 }
 
 export const passed = (line: string): Checked => ({ line: `  ok: ${line}`, problems: [] });
