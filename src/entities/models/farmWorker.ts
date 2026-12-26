@@ -8,6 +8,7 @@ import type { Chore, Worker } from '../../data/farmLife';
 import type { Supper } from '../../data/farmSupper';
 import { buildHumanoid, idle, joint, part, resetPose, type Joints } from './rig';
 import { stripRig } from './shapes';
+import { asleepPose, quilt } from './bedtime';
 import { bare, buildHand, poseHand } from './hands';
 import { bareForearm } from './keeperForearm';
 import { buildNeck, handSkin, headSteps, readyHead, type HeadSpec } from './head';
@@ -33,6 +34,7 @@ export interface FarmBody {
   cup: ReturnType<typeof farmCup>;
   left: ReturnType<typeof buildHand>;
   hat: Node;
+  sleep(t: number): void;
   pose(dt: number, t: number, speed: number, chore: Chore, reach: number, reset: boolean, supper?: Supper): void;
 }
 
@@ -83,9 +85,26 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   wrist.board = null;
   const cup = farmCup(j, kit, hands.R, head, her);
   const guest = farmGuest(j, her, head, spec.who, hat, cup, hands.L);
+  const cover = quilt(root, cloth(her ? 0x47614c : 0x924326), cloth(0xe6c48c));
   return {
     root, joints: j, hand: j.handR, cup, hat, left: hands.L,
+    sleep(t) {
+      if (!cover.visible) {
+        guest(undefined, t);
+        bucket('look', 0);
+        box.visible = hat.visible = false;
+        if (drape) drape.mesh.visible = false;
+        for (const eye of head.eyes) eye.visible = false;
+      }
+      asleepPose(j, cover, t);
+    },
     pose(dt, t, speed, chore, reach, reset, supper) {
+      if (cover.visible) {
+        cover.visible = false;
+        hat.visible = true;
+        if (drape) drape.mesh.visible = true;
+        for (const eye of head.eyes) eye.visible = true;
+      }
       if (reset) gait.place();
       resetPose(j);
       gait.advance(dt, speed);

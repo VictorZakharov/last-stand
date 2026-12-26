@@ -1,5 +1,6 @@
 // Walk through the actual doors. Read the group the engine draws, not just the plan for a house.
 import { G } from '../../../src/state';
+import { heldHour, holdHour } from '../../../src/game/clock';
 import { mouthOf, takeUrl } from '../../../src/audio/neighbourSpeech';
 import { audioContext } from '../../../src/core/audio';
 import { REMARKS, SAYINGS } from '../../../src/data/neighbourTalk';
@@ -68,6 +69,7 @@ async function voices() {
 }
 
 export async function visit(lab: Lab, options: Visits): Promise<Report> {
+  const initialHour = heldHour();
   householdStudy.hour = 12;
   await toVillage(lab);
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
@@ -124,6 +126,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       for (const { t, home, member } of sequence) {
         const at = house ? (t + 340 - offset) % 340 : t;
         householdStudy.hour = house && t === 700 ? 2 : 12;
+        holdHour(householdStudy.hour);
         const name = HOMES[home][member];
         const e = day(home, member, at, room, householdStudy.hour);
         if (!e) throw new Error(name + ' missing from ' + scene + ' at ' + t);
@@ -174,6 +177,13 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         if (house && present().some(n => !HOMES[home].some(id => n.name === 'resident ' + id))) {
           throw new Error('unexpected guest ' + scene);
+        }
+        if (house && e.task === 'sleep') {
+          if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in ' + home);
+          if (home === 'apiary') for (const id of ['stockman', 'marketGardener']) {
+            const worker = G.arena.shownGroup().getObjectByName(id);
+            if (!worker?.visible || worker.position.y < 1.7) problems.push(id + ' missing from the upper bunk');
+          }
         }
         if (options.canary && !caught) {
           root.visible = false;
@@ -227,6 +237,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
     if (options.canary && !caught) problems.push('missing resident went unnoticed');
     return { text: lines.join('\n'), problems, moments };
   } finally {
+    holdHour(initialHour);
     householdStudy.at = undefined;
     householdStudy.hour = undefined;
     showOverlays(true);
@@ -235,11 +246,11 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
 
 function filmTimes(scene: Scene) {
   const takes = {
-    apiary: [[171, 177], [203, 211], [216, 221]],
-    dyehouse: [[148, 158], [187, 192], [321, 329]],
-    pottery: [[155, 158], [161, 166], [278, 282], [305, 309]],
-    orchard: [[240, 244], [252, 255]],
-    square: [[0, 5], [30, 51], [144, 148]],
+    apiary: [[172, 176], [203, 207], [208, 211], [216, 219]],
+    dyehouse: [[148, 157], [187, 190], [324, 328]],
+    pottery: [[162, 165], [278, 281], [305, 307]],
+    orchard: [[240, 243], [252, 254]],
+    square: [[0, 3], [35, 49], [145, 148], [355, 357], [376, 379], [385, 387], [430, 432], [441, 443]],
     tavern: [[83, 96]],
   }[scene];
   return takes.flatMap(([from, to]) => Array.from({ length: (to - from) * 20 }, (_, i) => from + i / 20));

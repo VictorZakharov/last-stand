@@ -11,7 +11,7 @@ import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
 import { HERO_RADIUS } from '../data/balance';
 import type { Spot } from '../data/village';
-import { houseDoor, outsideOf } from '../data/houses';
+import { HOUSES, houseDoor, outsideOf } from '../data/houses';
 import { BEDS, GARDEN, GATE, SHED } from '../data/garden';
 import { farmBody, prepareWorker, type FarmBody } from '../entities/models/farmWorker';
 import { atHeroDetail, heroDetail } from '../entities/models/detail';
@@ -253,6 +253,21 @@ export function updateFarm(dt: number): void {
     const id = o.id as Worker, body = workers.get(id);
     if (!body) continue;
     const { root } = body;
+    // Use the same rig after the walk back. The two lower beds are Fenn's and Ena's.
+    const shift = FARM[id];
+    if (room === 'apiary' && G.mode === 'menu' && !G.arena.hallShown
+      && (hour < shift.rise || (hour - shift.bed) * 3600 > SUPPER_IN)) {
+      const parent = G.arena.rooms.apiary!.group;
+      if (root.parent !== parent) parent.add(root);
+      const [hx, hz] = HOUSES.apiary.half;
+      root.visible = true;
+      root.position.set((id === 'marketGardener' ? -1 : 1) * (hx - 1.86), 1.785, hz - 0.55 - 1.61 * root.scale.x);
+      root.rotation.y = Math.PI;
+      body.sleep(t);
+      onFarm.delete(id);
+      lastCue.delete(id);
+      continue;
+    }
     const called = calledOver(id) && onFarm.has(id);
     if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
     const delay = pause.get(id) ?? 0;

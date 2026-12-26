@@ -1,6 +1,7 @@
 // Every action has a reason, a look, an approach and a release. The gait owns the joints unless
 // a hand has a job. Targets are in the standing frame, scaled to meet furniture in world units.
 import { Quat, Vec3 } from '../engine/api/index.ts';
+import { asleepPose } from '../entities/models/bedtime';
 import { fistAxisLocal, hold, layOn, poseHand } from '../entities/models/hands';
 import { idle, reachArm, resetPose, updateJoints } from '../entities/models/rig';
 import { restHands, sitPose } from '../entities/models/sit';
@@ -55,23 +56,15 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const y = groundHeight(e.x, e.z) + (e.lift ?? 0);
   root.position.set(e.x, y, e.z);
   root.rotation.y = e.facing;
-  resetPose(j);
   for (const item of [pail, rag, cup, spoon, stream, bundle, note, pencil, cover]) item.visible = false;
   for (const eye of body.head.eyes) eye.visible = task !== 'sleep';
+  for (const piece of body.headwear) piece.visible = task !== 'sleep';
   if (task === 'sleep') {
-    const breath = 0.008 * Math.sin(1.28 * time);
-    j.body.rotation.x = -Math.PI / 2;
-    j.head.rotation.y = -0.46;
-    j.head.rotation.x = 0.12;
-    j.chest.rotation.x = -0.027 + breath;
-    j.elbowL.rotation.x = -0.17;
-    j.elbowR.rotation.x = -0.14;
-    j.shoulderR.rotation.z = -0.13;
-    cover.visible = true;
-    cover.position.set(0, 0.067 + breath, -0.69);
+    asleepPose(j, cover, time);
     body.last.copy(root.position);
     return;
   }
+  resetPose(j);
   if (arrived) {
     gait.place();
     body.velocity = body.angle = 0;
