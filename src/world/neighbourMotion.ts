@@ -252,11 +252,22 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       look = (slip ? 0.04 : 0.15) * Math.sin(0.85 * t) * weight;
       break;
     }
-    case 'rest':
-      wl = wr = 0;
-      twist = 0.063 * slow;
+    case 'rest': {
+      // Let one shoulder settle lower, with a soft bend in that arm.
+      // Ease back to the travelling pose before the next chore starts.
+      const side = (e.id.charCodeAt(1) % 2 ? 1 : -1);
+      const settle = weight * (0.82 + 0.18 * slow);
+      const easy = side > 0 ? j.elbowL : j.elbowR;
+      const shoulder = side > 0 ? j.shoulderL : j.shoulderR;
+      j.spine.rotation.z -= side * settle * 0.048;
+      j.neck.rotation.z += side * settle * 0.028;
+      shoulder.rotation.x += 0.13 * settle;
+      easy.rotation.x -= (child ? 0.51 : 0.37) * settle;
+      easy.rotation.z -= side * 0.17 * settle;
+      twist = 0.063 * slow + 0.083 * side * settle;
       look = 0.18 * Math.sin(phase * 0.67);
       break;
+    }
   }
   // A free hand can open the inn while the other keeps the bucket. Stay with
   // the latch side until it clears the step, even as it crosses the centreline.

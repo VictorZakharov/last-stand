@@ -159,14 +159,28 @@ export function wearLivery(model: Model, post: TowerId): void {
   piece.add(shapes.torus(0.027, 0.005, 6, 18).rotateY(-0.72), brass, joints!.chest, [-0.107, 0.235, 0.104]);
   for (const s of [-1, 1]) {
     const arm = s > 0 ? joints!.shoulderL : joints!.shoulderR;
-    // Layered leather guards over the archer's upper sleeves, above his bracers.
+    // A fitted shoulder guard. The plates overlap on the outside and
+    // climb at the armpit to clear the arm as it turns toward the bow.
+    const breadth = post === 'westWatch' ? 0.93 : post === 'eastWatch' ? 1.04 : 1;
     for (let i = 0; i < 2; i++) {
-      const y = -0.089 + i * 0.043, r = 0.091 + 0.006 * i;
-      piece.add(shapes.lathe([new Vec2(r, y), new Vec2(r + 0.003, y + 0.008),
-        new Vec2(r, y + 0.036), new Vec2(r - 0.003, y + 0.048)], 20).scale(1, 1, 1.1), i ? scarf : steel, arm);
-      piece.add(shapes.torus(r, 0.003, 6, 24).rotateX(Math.PI / 2).scale(1, 1, 1.1), brass, arm, [0, y, 0]);
+      const y = -0.098 + i * 0.046, r = (0.085 + i * 0.007) * breadth;
+      const plate = shapes.lathe([new Vec2(r, 0), new Vec2(r + 0.003, 0.009),
+        new Vec2(r + 0.003, 0.038), new Vec2(r, 0.054),
+        ...(i ? [new Vec2(r * 0.86, 0.071), new Vec2(r * 0.55, 0.082), new Vec2(0, 0.086)] : [])], 24);
+      const hem = shapes.torus(r, 0.003, 6, 24).rotateX(Math.PI / 2);
+      for (const shape of [plate, hem]) {
+        const p = shape.attributes.position;
+        for (let v = 0; v < p.count; v++) {
+          const x = p.getX(v), rise = p.getY(v);
+          p.setXYZ(v, x - s * Math.max(0, rise - 0.026) * 0.56,
+            y + rise - s * x * 0.29, p.getZ(v) * 1.13);
+        }
+        shape.computeVertexNormals();
+      }
+      piece.add(plate, i ? scarf : steel, arm);
+      piece.add(hem, brass, arm);
       for (const a of [-0.93, 0, 0.93]) piece.add(shapes.sphere(0.005, 7, 5), brass, arm,
-        [s * (r + 0.002) * Math.cos(a), y + 0.018, (r + 0.002) * 1.1 * Math.sin(a)]);
+        [s * (r + 0.003) * Math.cos(a), y + 0.018 - r * Math.cos(a) * 0.29, (r + 0.003) * 1.13 * Math.sin(a)]);
     }
   }
   for (const mesh of piece.build()) mesh.castShadow = false;
