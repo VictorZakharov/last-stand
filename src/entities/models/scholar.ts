@@ -1678,9 +1678,11 @@ function dressBells(j: Joints, add: Add, M: BodyMats, upper: { L: Vec3; R: Vec3 
     // the hand: the hand alone at the end of an empty bell looked cut off at the wrist, from play: "the wrists are
     // floating, add arms continuing after wrists")
     const fore = -j.P.foreL;
+    // (narrow under the bell: as wide as it but for a few millimetres, it came out through it in white patches as the bell
+    // fell back on a raised arm)
     // (gathered at the wrist to a wrist's round, inside the sleeve's cuff even laid on the table)
-    add(sleeve([[0.028, fore - 0.016], [0.031, fore - 0.008], [0.032, fore + 0.004], [0.03, fore + 0.016], [0.031, fore + 0.06],
-      [0.041, -0.12], [0.046, -0.03], [0.047, 0.03]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
+    add(sleeve([[0.028, fore - 0.016], [0.031, fore - 0.008], [0.032, fore + 0.004], [0.03, fore + 0.016], [0.03, fore + 0.06],
+      [0.034, -0.12], [0.038, -0.03], [0.038, 0.03]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
   }
 }
 
