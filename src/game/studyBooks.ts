@@ -263,8 +263,12 @@ export function showLit(p: Player, src: Source): Vec3 {
 
 /** the place to stand for `src` (world), in `out` (a frame's caller passes its own, so nothing is made a frame) */
 export function standWorld(src: Source, out = new Vec3()): Vec3 {
-  const s = standOf(src);
-  return study.group!.localToWorld(out.set(s.x, 0, s.y));
+  return placeWorld(standOf(src), out);
+}
+
+/** `place` on the library's floor (the room's frame) in the world. */
+export function placeWorld(place: Vec2, out: Vec3): Vec3 {
+  return study.group!.localToWorld(out.set(place.x, 0, place.y));
 }
 
 /** Where a reader is in his book's beats, by what his rounds say he's doing: `read` once he reads it, `put` after it,

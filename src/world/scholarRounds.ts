@@ -18,8 +18,8 @@ import { WALK, type HandAim, type Pinch, type Scholar, type ScholarAct } from '.
 import { clamp, lerp, mulberry, smooth } from '../util';
 import { SCHOLAR_DOES } from '../data/houses/library';
 import { OPEN_SIZE, OPEN_UNDER, PALM_UNDER, newBookHand, openBookHands } from '../entities/models/bookHold';
-import { foldBook, openScale } from './openBook';
-import { claimPlant, heroNear, leaveUneven, rightAlong, rowBeside, setOut, shelfClaims, shelfSlots, showSlot as showShelfSlot, standsOut, type ShelfSlot } from './shelfSlots';
+import { foldBook, hingeHigh, openScale } from './openBook';
+import { claimPlant, heroNear, leaveUneven, rightAlong, rowBeside, setOut, shelfClaims, shelfSlots, showSlot as showShelfSlot, standsOut, type ShelfSlot, type Shelving } from './shelfSlots';
 
 /** The room as his rounds need it, every place in the room's frame (`g`'s). */
 export interface RoundsRoom {
@@ -37,7 +37,7 @@ export interface RoundsRoom {
   cases: readonly Obstacle[];
   /** each spine's books on the shelves: its covers' instanced mesh, every book's pages' mesh and where this spine's begin
    *  in it, and each book's matrix and colour */
-  shelves: { mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[] }[];
+  shelves: Shelving[];
   /** the stack of books on his table, bottom first, in its frame (each book's box size in its `userData.size`) */
   stack: Mesh[];
   /** his chair (in his table's frame, tucked in at its place: he draws it out back along -z) */
@@ -126,6 +126,8 @@ export interface Rounds {
   /** how many of them stand out of line, for him to square */
   readonly outOfLine: number;
   readonly at: { readonly p: Vec2; readonly yaw: number };
+  /** where his last half step at a case brings him (the room's frame): a reader's game moves him there */
+  readonly stepsTo: Vec2 | null;
   /** a reader's (`RoundsAs.reader`): the book in `slot` taken, read `reading` s and put back, Hollis's beats, from
    *  facing `yaw` (the room's frame); and the shut book kept in his hand, once his pose is made */
   readBook(slot: ShelfSlot, reading: number, yaw: number): void;
@@ -193,7 +195,7 @@ const LET_GO = 0.5;
 const ASIDE = { turned: 1.9, ahead: 0.35, arm: 0.3, clear: 0.05 };
 /** the thickest book his hand goes round by its spine (m: his thumb stood 4 mm off a tome of 74 mm, 2.5 off one of 69) */
 const HAND_SPANS = 0.066;
-/** how far to each side of a book he takes its row goes on, at least (m, from its middle) */
+/** how far from a book he takes its case's sides are, at least (m, from its middle) */
 const ROW_ON = 0.095;
 /** how far through a book's way from his hands to a shelf it's at its height (a share: raised first and then taken there,
  *  his forearm stood upright under it and his hand was bent 51 degrees to its side) */
@@ -208,16 +210,23 @@ const READ_TILT = 0.96;
 /** how far over a shut book in his hands he holds an open one to read (m), and Hollis's own over that: lower, his hands
  *  were folded 71 degrees up behind it from level forearms */
 const READ_UP = 0.03, READ_HIGHER = 0.05;
-/** as he opens a book: how far through his hands' going round behind it his right hand has slid off its spine (a share),
- *  and how far (m: past a thumb's length) */
-const OPEN_OFF = 0.45, OPEN_SLIDE = 0.12;
-/** the book swung open or shut about its spine: how long it takes (a share of `BEAT.open`), and how far round his right
- *  hand goes with the half that swings (rad: past that it falls shut by itself, and his hand goes to its spine, from
- *  `free` round it), how far off its cover his palms are kept meanwhile (`off`), and his fingers' pads as it moves (m:
- *  laid on it, they went into the half as it turned) */
-const SWING = { takes: 1.4, hand: 0.6, free: 2, off: 0.025, pads: 0.008, ahead: 0.06 };
-/** how long his hands take from behind a book he has shut to holding it (of `BEAT.open`) */
-const CLOSING = 1.7;
+/** as he opens a book: how far his right hand slides out from its spine before it comes round to its cover (m: past a
+ *  thumb's length), and how far back his left goes from under its foot before it rises behind it (m) */
+const OPEN_SLIDE = 0.17, OPEN_BACK = 0.09;
+/** The book swung open or shut about its spine by his right hand, laid on the cover that turns: how long it takes (a
+ *  share of `BEAT.open`); how his hand lies on it shut, its fingers slanted to its fore-edge (rad from up the spine),
+ *  their tips `over` that edge and his wrist `low` under its middle (m); between which turns of the cover from open it
+ *  goes over to how he holds the open book (rad); how far off the cover his palm and his fingers' pads are kept (m: laid
+ *  on it, they went into it as it turned), and how long before the cover his hand goes (s: his arm follows its pose that
+ *  far behind, and the cover came into it); how much further before him he holds the book the while (m); and by where
+ *  his hand comes round from its spine to its cover: how far out to his right and toward him (m). */
+const SWING = {
+  takes: 1.6, slant: 0.7, over: -0.008, low: 0.05, from: 0.7, to: 2.2, off: 0.028, pads: 0.01, leads: 0.035, ahead: 0.06,
+  by: { side: 0.12, near: 0.13 },
+};
+/** how long his left hand takes from under a book's foot to behind it, and his right from its spine to its cover (each
+ *  of `BEAT.open`) */
+const BEHIND = 1.1, TO_COVER = 1.3;
 /** his chair: how far he draws it out from the table to sit or get up (m), and how long it takes him each way (s). Risen
  *  where he sat, tucked in, his lap and his sleeves came up through the table's top, from play: "when he sits, he
  *  overlaps the table lots, I think he needs to pull the chair, sit and then fix the chair position" */
@@ -232,7 +241,7 @@ const SEAT_LET_GO = 0.45;
 /** his chair's seat's sides and its back's rail, where his hands hold it (its frame, m) */
 const CHAIR_AT = { seatX: 0.25, seatY: 0.455, seatZ: -0.04, railX: 0.2, railY: 1.23, railZ: -0.25 };
 /** how far he leans over to lay a book on his table's stack (as his bend to a low aim, `scholar.ts` `act.lean`) */
-const LAY_LEAN = 0.3;
+const LAY_LEAN = 0.38;
 /** the open book's turn in the shut one's frame as it opens: its pages (+y) toward him, the shut one's front (-x), its
  *  lines (+x) to his right along the shut one's spine (+z), its pages' tops (-z) up the shut one (+y), as `readPose`
  *  holds it */
@@ -255,16 +264,17 @@ const UNDER = { from: 0.45, slant: 0.5, palm: 0.08 };
  *  folds round it) */
 const LOOK_TURN = { out: 0.25, in: 0.5 };
 /** how near its aim his wrist must be (m), and for how many frames, for his pinch to have closed on a book */
-const IN_HAND = { near: 0.01, settle: 3 };
+const IN_HAND = { near: 0.01, settle: 6 };
 const KNUCKLES = { out: 0.095 };
 export const GRIP_SHUT = 0.1;
 /** a hand about a book it doesn't hold yet, or has let go of */
 const GRIP_OPEN = GRIP_SHUT * 0.99;
 /** His left hand under a book on its way to the stack: how far down it starts from under its foot, is under its board and
  *  starts to be drawn out (of the way; `up`, on its way up from it), how far its wrist is back from the board's middle and
- *  how far it's drawn out (m), and how far his fingers go ahead for each part to his right,
- *  and how far his palm is tipped to the board as it turns (a share) */
-const BEAR = { from: 0.05, on: 0.4, off: 0.74, up: 0.74, back: 0.1, out: 0.2, ahead: 0.8, tips: 0.45 };
+ *  how far it's drawn out (m), and how far his fingers go ahead for each part to his right, how far his palm is tipped
+ *  to the board as it turns (a share), and from what slope of the book's sides it's under their edge (their dot with his
+ *  palm's way) */
+const BEAR = { from: 0.05, on: 0.4, off: 0.74, up: 0.74, back: 0.1, out: 0.2, ahead: 0.8, tips: 0.45, edge: 0.35 };
 /** a book carried before his chest: how high its middle is and how far ahead of his its near board is there (m), how far
  *  its top is tipped from him, and how far it's turned, its spine nearer him (rad) */
 const CARRY = { high: 1.18, ahead: 0.27, tilt: 0.4, turned: 0.5 };
@@ -578,11 +588,11 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     const back = REACH.back + Math.max(0, slot.at.y - REACH.high) * REACH.up;
     return slot.stand.clone().add(new Vec2(slot.out.x, slot.out.z).multiplyScalar(back));
   };
-  /** whether `slot`'s book has others to each side of it in its row, his hands clear of the case's sides there */
+  /** whether his hands are clear of the case's sides round `slot`'s book */
   const amid = (slot: Slot): boolean => Math.min(...slot.beside) > ROW_ON;
   /** whether a book in `slot` is one he takes: thin enough for his thumb to come round onto it, and with room over it for
-   *  his fingers to tip it out by its top (under a shelf close over it, they went up into its board), and books to each
-   *  side of it (at its row's end, his hand went through the case's side) */
+   *  his fingers to tip it out by its top (under a shelf close over it, they went up into its board), and its
+   *  case's sides clear of his hand (at its row's end, it went through one) */
   const handy = (slot: Slot): boolean => slot.size.x <= HAND_SPANS && slot.over >= DRAW.over + TIP.spare + TIP.fingers.over && amid(slot);
   // (those he takes, all he could stand at, and every one at his hands' height)
   const slots: Slot[] = [], inReach: Slot[] = [], everySlot: Slot[] = [];
@@ -678,6 +688,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   const shown = { held: false, openHeld: false, cloth: false };
   let out: ShelfBookOut | null = null;
   const pose = { at: new Vec3(), turn: new Quat() };
+  let stepsTo: Vec2 | null = null;
   /** what keeps what he carries in his hands as he walks and turns, each frame (null: he carries nothing that way) */
   let carry: (() => void) | null = null;
   /** where a book is held before him to look it over: its cover to him, its top tilted from him */
@@ -836,9 +847,12 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   }
   let heroAt: Vec3 | null = null;
   function* walkTo(to: Vec2, pace = 1): Generator<void, void, void> {
-    let path = route(me.p, to), speed = 0, waited = 0, spin = 0, onWay = 1;
+    let path = route(me.p, to), speed = 0, waited = 0, spin = 0, onWay = 1, home = 0;
     for (let q = 0; q < path.length; q++) {
       const target = path[q], last = q === path.length - 1;
+      // (how far his way goes on past it)
+      let past = 0;
+      for (let r = q + 1; r < path.length; r++) past += path[r].distanceTo(path[r - 1]);
       for (;;) {
         const d = target.clone().sub(me.p), dist = d.length();
         if (dist < (last ? 0.05 : CORNER)) break;
@@ -854,7 +868,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         me.yaw += spin * dt;
         // (slowed as the way turns, near still for a sharp turn, and to the end of the way: stopped dead for each turn
         // and set off again, he moved as a machine does)
-        let want = WALK.speed * pace * clamp(1.15 - Math.abs(off) / 1.1, 0, 1) * (last ? clamp(dist / SLOWS.from, SLOWS.least, 1) : 1);
+        let want = WALK.speed * pace * clamp(1.15 - Math.abs(off) / 1.1, 0, 1) * clamp((dist + past) / SLOWS.from, SLOWS.least, 1);
         // (the hero in his way: he waits for him a moment, then goes round him; waiting on, he stood there for good while
         // a hero stood in his way)
         if (hero2) {
@@ -878,7 +892,9 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         // come to it turning round it)
         const step = Math.min(dist, speed * dt), ahead = new Vec2(Math.sin(me.yaw), Math.cos(me.yaw));
         onWay = lerp(onWay, Math.max(0, Math.cos(off)), clamp(dt * STEER, 0, 1));
-        const home = last ? smooth(clamp((0.25 - dist) / 0.2, 0, 1)) : 0;
+        // (drawn in to it: round a last corner close before his way's end, he was turned 40 degrees in a frame, and stopped
+        // from a walk in another)
+        home = lerp(home, last ? smooth(clamp((0.25 - dist) / 0.2, 0, 1)) : 0, clamp(dt * STEER, 0, 1));
         me.p.addScaledVector(ahead.lerp(d.normalize(), home).normalize(), step * onWay);
         act.walk = Math.max(speed, Math.abs(off) > 0.5 ? 0.12 : 0);
         // (what he carries with him: left where he picked it up, a book stayed in the air across the room)
@@ -1231,9 +1247,18 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     const up = new Vec3(0, 1, 0).lerp(board.y < 0 ? board.negate() : board, BEAR.tips).normalize();
     const fingers = left().negate().addScaledVector(fwd(), BEAR.ahead);
     fingers.addScaledVector(up, -fingers.dot(up)).normalize();
-    const low = [0, 1, 2].reduce((sum, i) => sum + Math.abs(new Vec3().setComponent(i, 1).applyQuaternion(p.turn).dot(up)) * size.getComponent(i) / 2, 0);
-    const wrist = p.at.clone().addScaledVector(up, -low - PALM_UNDER).addScaledVector(fingers, -BEAR.back);
-    return { lower: dirWorld(up.clone().negate()), fingers: dirWorld(fingers), aim: flatOn(wrist, up, fingers) };
+    // (under the edge that's lowest as it turns: under its middle, his palm was 10 cm off it halfway, the book turning
+    // upright on nothing)
+    const rests = p.at.clone();
+    let low = 0;
+    for (const i of [0, 1, 2]) {
+      const side = new Vec3().setComponent(i, 1).applyQuaternion(p.turn), rise = side.dot(up), half = size.getComponent(i) / 2;
+      low += Math.abs(rise) * half;
+      rests.addScaledVector(side, -half * clamp(rise / BEAR.edge, -1, 1));
+    }
+    rests.addScaledVector(up, p.at.clone().sub(rests).dot(up) - low);
+    const wrist = rests.addScaledVector(up, -PALM_UNDER).addScaledVector(fingers, -BEAR.back);
+    return { fingers: dirWorld(fingers), aim: flatOn(wrist, up, fingers) };
   };
   /** His hands on a book on its way between his chest and the stack, `down` of the way there: his right on its spine all
    *  along; his left goes from under its foot to under its lower board as it turns flat, bears it, and is drawn out from
@@ -1246,12 +1271,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     const under = clamp((down - BEAR.from) / (BEAR.on - BEAR.from), 0, 1);
     if (!under) return;
     act.flatL = null;
-    // (round the edge between its foot and its board, out past the board first: straight across, it cut the corner)
-    const foot = act.handL!, board = underBoard(asHeld(p), size), way = board.aim.at.clone().sub(foot.at);
-    const past = board.lower.clone().multiplyScalar(way.dot(board.lower)), along = way.clone().sub(past);
-    act.handL = mixAim(foot, board.aim, smooth(under));
-    act.handL.at.copy(foot.at).addScaledVector(past, smooth(clamp(under / 0.5, 0, 1)))
-      .addScaledVector(along, smooth(clamp((under - 0.3) / 0.7, 0, 1)));
+    const board = underBoard(asHeld(p), size);
+    act.handL = mixAim(act.handL!, board.aim, smooth(under));
     act.handL.at.addScaledVector(board.fingers, -BEAR.out * smooth(clamp((down - off) / 0.2, 0, 1)));
     act.reachL = 1 - smooth(clamp((down - off - 0.12) / 0.23, 0, 1));
   };
@@ -1273,6 +1294,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   /** A step of his to `to`, taken over a beat of what his hands do (`k` of it). */
   const stepping = (to: Vec2) => {
     const from = me.p.clone();
+    stepsTo = to;
     return (k: number) => {
       me.p.copy(from).lerp(to, smooth(k));
       act.walk = k < 1 ? 0.15 * Math.sin(Math.PI * k) : 0;
@@ -1456,7 +1478,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       // (the open book under his hands: no pinch on the shut one; kept, his hold was taken again as he read)
       act.pinchL = act.pinchR = null;
     };
-    // (opened: his hands round behind the closed book first, then it's open in them and brought up to read)
+    // (opened: his left hand round behind the shut book, his right from its spine onto its cover, the cover turned over
+    // by it, and the open book brought up to read)
     const shut = holdPose({ at: new Vec3(), turn: new Quat() });
     /** the open book where the shut one at `shut` opens to: its pages to him, its spine up and down, its cover's
      *  underside where the shut one's back board is, so his hands round behind the shut book lie on the open one's
@@ -1470,8 +1493,6 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       return out;
     };
     const first = { at: new Vec3(), turn: new Quat() };
-    // (his hands off its front and round behind it before it opens out over them: opened as they left it, his thumb and
-    // fingers were in its pages a quarter of a second)
     // (raised to where he reads as his hands go round behind it: held low there, they folded 71 degrees up from level
     // forearms)
     const raised = (k: number) => {
@@ -1489,61 +1510,82 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       act.pinchR = openPinch(slot.size, smooth(clamp(e * 1.3, 0, 1)));
       act.flatR = null;
     };
-    const roundBehind = (k: number, up = k) => {
+    /** the shut book raised `up` of the way, his right hand holding it by its spine as his left goes `k` of the way from
+     *  under its foot to behind its back board. Let go of by both at once, it stayed up on nothing. */
+    const leftBehind = (k: number, up = k) => {
       raised(up);
       putCarried(shut);
-      readHands(opened(shut, first), OPEN_UNDER + PALM_UNDER + 0.012);
-      // (still holding the shut one, his fingers on it, not on the board behind it: laid on that from under its bottom,
-      // his left fingers curled up into the shut book)
-      if (k < 0.2) { handsOn(shut, slot.size, 1); act.flatR = null; }
-      else {
-        // (his right hand slid off its spine, its pinch kept, before its thumb comes round behind: let go where it
-        // held it, his thumb swung from the front cover through the book, 33 mm into it. Not quite all the way there,
-        // the book stays where it is as his hand goes, `bookInHand`)
-        const e = smooth(clamp((k - 0.2) / (OPEN_OFF - 0.2), 0, 1));
-        offSpine(e);
-        act.reachR = 0.99;
-        if (k >= OPEN_OFF) { look(shut.at); return; }
-        // (and his left from under its bottom back past its back board before it rises behind it: straight from under
-        // it to behind it, its fingers swept through the book's bottom corner, 15 mm into it)
-        act.handL = underBottom(shut, slot.size);
-        act.handL.at.addScaledVector(dirWorld(new Vec3(1, 0, 0).applyQuaternion(shut.turn)), (slot.size.x + OPEN_SLIDE) * e);
-        act.flatL = null;
-      }
+      readHands(opened(asHeld(shut), first), OPEN_UNDER + PALM_UNDER + 0.012);
+      const behind = act.handL!, board = act.flatL!;
+      handsOn(shut, slot.size, 1);
+      // (back past its back board before it rises behind it: straight from under it to behind it, its fingers swept
+      // through the book's bottom corner, 15 mm into it)
+      const under = act.handL!, past = { ...under, at: under.at.clone().addScaledVector(dirWorld(new Vec3(1, 0, 0).applyQuaternion(shut.turn)), slot.size.x + OPEN_BACK) };
+      if (k > 0) act.handL = mixAim(mixAim(under, past, k), mixAim(past, behind, k), k);
+      act.flatL = k <= 0 ? act.flatL : k > 0.7 ? board : null;
+      look(shut.at);
+    };
+    /** His right hand on the cover that turns, `turned` from open (rad; pi shut), `off` it (m), his arm led to where
+     *  the cover is at `led` as his fingers lie on it where it is: its palm on it all the
+     *  way, from the slant his arm comes at with the book shut to how he holds it open. Turned with the cover the last
+     *  third of the way alone, the book opened by itself before that, from the PR's review. */
+    const onCover = (q: typeof pose, turned: number, off = 0, led = turned) => {
+      const hinge = hingeHigh(room.openHeld, turned / Math.PI, slot.size.x);
+      readHands(q, OPEN_UNDER + PALM_UNDER + SWING.off);
+      const y = new Vec3(0, 1, 0).applyQuaternion(q.turn), out = new Vec3(1, 0, 0).applyQuaternion(q.turn), up = new Vec3(0, 0, -1).applyQuaternion(q.turn);
+      const pivot = q.at.clone().addScaledVector(y, hinge - OPEN_UNDER), hinged = up.clone().negate(), by = new Quat().setFromAxisAngle(hinged, led);
+      const { wrist, fingers } = bookHands.R, from = wrist.clone().sub(pivot);
+      const shutBy = smooth(clamp((led - SWING.from) / (SWING.to - SWING.from), 0, 1));
+      const slant = lerp(Math.atan2(fingers.dot(out), fingers.dot(up)), SWING.slant, shutBy);
+      const across = lerp(from.dot(out), slot.size.z + SWING.over - (as.reader?.hand ?? TIPS.along) * Math.sin(SWING.slant), shutBy);
+      const at = out.clone().multiplyScalar(across).addScaledVector(up, lerp(from.dot(up), -SWING.low, shutBy)).addScaledVector(y, from.dot(y) - off);
+      const along = up.clone().multiplyScalar(Math.cos(slant)).addScaledVector(out, Math.sin(slant));
+      act.handR = aim(at.applyQuaternion(by).add(pivot), y.clone().applyQuaternion(by), along.applyQuaternion(by));
+      const pads = SWING.pads * smooth(clamp(turned / SWING.from, 0, 1));
+      by.setFromAxisAngle(hinged, turned);
+      act.flatR = { at: toWorld(new Vec3().addScaledVector(y, -hinge - pads).applyQuaternion(by).add(pivot)), normal: dirWorld(y.clone().negate().applyQuaternion(by)) };
+      act.pinchR = null;
+    };
+    /** his right hand from the shut book's spine to its cover, `k` of the way: slid off its spine, then round before it */
+    const rightToCover = (k: number) => {
+      raised(1);
+      putCarried(shut);
+      onCover(opened(shut, first), Math.PI, 0.03 * (1 - k));
+      const cover = act.handR!, board = act.flatR!;
+      // (off it before it turns: turning as it slid, his fingertips swept 2 cm into the book)
+      const slid = clamp(k / 0.45, 0, 1), round = smooth(clamp((k - 0.42) / 0.58, 0, 1));
+      offSpine(smooth(slid));
+      const right = left().negate();
+      const by: HandAim = {
+        at: cover.at.clone().addScaledVector(dirWorld(right), SWING.by.side).addScaledVector(dirWorld(fwd()), -SWING.by.near),
+        palm: dirWorld(left()), fingers: dirWorld(new Vec3(0, 1, 0).addScaledVector(fwd(), 0.5).normalize()),
+      };
+      act.handR = mixAim(mixAim(act.handR!, by, round), mixAim(by, cover, round), round);
+      // (not quite there, the book staying where it is as his hand goes: `bookInHand`)
+      act.reachR = 0.99;
+      if (round > 0.8) { act.flatR = board; act.pinchR = null; }
       look(shut.at);
     };
     /** the book swung open about its spine, `k` of the way: its left half on his left hand where the shut one was, its
-     *  right half over it swung out to his right, his right hand taking it on its way. (Shown shut in one frame and open
-     *  in the next, it opened and closed by itself) */
-    const swing = (k: number) => {
-      const shutBy = 1 - smooth(k), turned = Math.PI * shutBy;
+     *  right half over it turned out to his right by his right hand. (Shown shut in one frame and open in the next, it
+     *  opened and closed by itself) */
+    const swing = (k: number, leads: number) => {
       raised(1);
       opened(shut, r);
       // (held further before him the while: its half came round through his coat's lapel)
-      const ahead = SWING.ahead * Math.sin(Math.PI * k);
-      r.at.addScaledVector(fwd(), ahead);
+      r.at.addScaledVector(fwd(), SWING.ahead * Math.sin(Math.PI * k));
       room.openHeld.position.copy(r.at);
       room.openHeld.quaternion.copy(r.turn);
-      const hinge = foldBook(room.openHeld, shutBy, slot.size.x);
-      readHands(r, OPEN_UNDER + PALM_UNDER + SWING.off);
-      const y = new Vec3(0, 1, 0).applyQuaternion(r.turn), by = new Quat().setFromAxisAngle(new Vec3(0, 0, 1).applyQuaternion(r.turn), Math.min(turned, SWING.hand));
-      const pivot = r.at.clone().addScaledVector(y, hinge - OPEN_UNDER), round = (p: Vec3) => p.sub(pivot).applyQuaternion(by).add(pivot);
-      const { wrist, palm, fingers } = bookHands.R;
-      const onHalf = aim(round(wrist), palm.applyQuaternion(by), fingers.applyQuaternion(by));
-      const board = { at: toWorld(round(r.at.clone().addScaledVector(y, -OPEN_UNDER - SWING.pads * smooth(clamp(turned / SWING.hand, 0, 1))))), normal: dirWorld(y.clone().negate().applyQuaternion(by)) };
-      const free = smooth(clamp((turned - SWING.free) / (Math.PI - SWING.free), 0, 1));
-      if (free > 0) {
-        offSpine(1);
-        act.handR!.at.addScaledVector(dirWorld(fwd()), ahead);
-      }
-      act.handR = free > 0 ? mixAim(onHalf, act.handR!, free) : onHalf;
-      if (free <= 0.5) { act.flatR = board; act.pinchR = null; }
+      foldBook(room.openHeld, 1 - smooth(k), slot.size.x);
+      const at = (by: number) => Math.PI * (1 - smooth(clamp(by, 0, 1)));
+      onCover(r, at(k), 0, at(k + leads / (BEAT.open * SWING.takes)));
       look(r.at);
     };
-    yield* over(BEAT.open * 1.2, roundBehind);
+    yield* over(BEAT.open * BEHIND, leftBehind);
+    yield* over(BEAT.open * TO_COVER, rightToCover);
     shown.held = false;
     shown.openHeld = true;
-    yield* over(BEAT.open * SWING.takes, swing);
+    yield* over(BEAT.open * SWING.takes, (k) => swing(k, SWING.leads));
     const from = opened(shut, { at: new Vec3(), turn: new Quat() });
     const broughtUp = (k: number) => {
       readPose(r);
@@ -1574,11 +1616,11 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     // in a frame, it was gone from between his hands and there before him, they still behind where it had been)
     opened(raised(1), from);
     yield* over(BEAT.open, (k) => broughtUp(1 - k));
-    yield* over(BEAT.open * SWING.takes, (k) => swing(1 - k));
+    yield* over(BEAT.open * SWING.takes, (k) => swing(1 - k, -SWING.leads));
     shown.openHeld = false;
     shown.held = true;
-    // (his right hand straight in to its spine: led back as it had come, it hung in the air where the open board had been)
-    yield* over(BEAT.open * CLOSING, (k) => roundBehind(OPEN_OFF * 0.999 * (1 - k), 1 - clamp(k / 0.5, 0, 1)));
+    yield* over(BEAT.open * TO_COVER, (k) => rightToCover(1 - k));
+    yield* over(BEAT.open * BEHIND, (k) => leftBehind(1 - k));
     act.grip = GRIP_SHUT;
   }
 
@@ -1719,7 +1761,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     });
     act.grip = GRIP_SHUT;
     // (his hand closed on it before it lifts, as `putBack`'s)
-    yield* over(BEAT.settle / 3, () => takingUp(p, size, 1));
+    yield* over(BEAT.settle * 0.8, () => takingUp(p, size, 1));
     // (brought up to his chest, as it was laid down from it)
     const from = { at: p.at.clone(), turn: p.turn.clone() };
     yield* over(BEAT.lift * 1.5, (k) => {
@@ -2206,8 +2248,10 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     get slots() { return slots; },
     get outOfLine() { return outOfLine(); },
     get at() { return me; },
+    get stepsTo() { return stepsTo; },
     readBook(slot, reading, yaw) {
       me.yaw = yaw;
+      stepsTo = null;
       // (his beat said afresh: his turn to the case says none, and the last book's "reading a book standing" read on
       // to a hero's study as this book's read, its next beat as his putting it back)
       doing = 'turning to the case';

@@ -71,7 +71,10 @@ export function telescope(g: Node, M: Mats, up: number): void {
   // (each outline from its foot up: turned from its head down, a piece is inside out, and the eye looked into its back)
   turned(tube, [[0, -0.44], [0.034, -0.44], [0.034, -0.41], [0.028, -0.4], [0.03, -0.29], [0.045, -0.28], [0.045, -0.25], [0.04, -0.24], [0.042, 0.01], [0.056, 0.02], [0.056, 0.05],
     [0.05, 0.06], [0.052, 0.49], [0.062, 0.5], [0.062, 0.61], [0.057, 0.622], [0.047, 0.622], [0.046, 0.6], [0, 0.6]], 0, 0, 0, M.brass, 20);
-  turned(tube, [[0.0515, 0.11], [0.0535, 0.12], [0.0535, 0.43], [0.0515, 0.44]], 0, 0, 0, M.leather, 20);
+  // (by its own name: the room's leather is what the old books' boxes wore, and `lab scholar` counts what wears it)
+  const leather = M.leather.clone();
+  leather.name = 'library telescope leather';
+  turned(tube, [[0.0515, 0.11], [0.0535, 0.12], [0.0535, 0.43], [0.0515, 0.44]], 0, 0, 0, leather, 20);
   // (its object glass bowed out in its cell)
   // (dull, with a little blue of its own: smooth, it threw the nearest candle back and read as brass)
   const glass = new LitMaterial({ color: 0x0c1620, roughness: 0.85, emissive: 0x24486a, emissiveIntensity: 0.12, name: 'library lens' });

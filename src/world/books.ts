@@ -112,8 +112,8 @@ export const shelvingOf = (): Shelving => Array.from({ length: SPINES }, () => (
 
 /** A wall's books drawn (`bookModel`), into `g`: an instanced mesh of covers for each spine, every book its own matrix
  *  and colour, and one of the wall's every book's pages, uncoloured, each spine's books from its `offset` on. Returns
- *  each spine's covers with their books (none for a spine no book of the wall's has). */
-export function shelve(g: Node, shelving: Shelving, paper: Material): ShelfMesh[] {
+ *  each spine's covers with their books (none for a spine no book of the wall's has), and the `rows` they stand in. */
+export function shelve(g: Node, shelving: Shelving, paper: Material, rows: readonly ShelfRow[] = []): ShelfMesh[] {
   const { cover, pages: leaves } = bookModel();
   const meshes: ShelfMesh[] = [];
   const pages = new InstancedMesh(leaves, paper, shelving.reduce((n, s) => n + s.matrices.length, 0));
@@ -122,7 +122,7 @@ export function shelve(g: Node, shelving: Shelving, paper: Material): ShelfMesh[
     if (!matrices.length) return;
     const mesh = new InstancedMesh(cover, spineMaterial(design), matrices.length);
     matrices.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, colours[i]); pages.setMatrixAt(at + i, m); });
-    meshes.push({ mesh, pages, offset: at, matrices, colours });
+    meshes.push({ mesh, pages, offset: at, matrices, colours, rows });
     at += matrices.length;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = `library books ${design}`;
@@ -135,8 +135,12 @@ export function shelve(g: Node, shelving: Shelving, paper: Material): ShelfMesh[
 }
 
 /** a spine's books on a wall's shelves: their covers' instanced mesh, the wall's pages' and where theirs begin in it,
- *  and each one's matrix (the room's) and colour */
-export interface ShelfMesh { mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[] }
+ *  and each one's matrix (the room's) and colour; and the wall's rows of books */
+export interface ShelfMesh {
+  mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[]; rows: readonly ShelfRow[];
+}
+/** A shelf's row of books: its two ends on the shelf's top, at its case's sides (the room's frame). */
+export interface ShelfRow { from: Vec3; to: Vec3 }
 
 /** A book put on the room's shelving: in `frame`'s space at `at`, sized `size` (thick, tall, deep), turned by `turn`. */
 export function addBook(shelving: Shelving, frame: Node, at: Vec3, size: Vec3, turn: Euler,

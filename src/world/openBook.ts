@@ -70,12 +70,18 @@ export function layRibbon(group: Node, material: LitMaterial, gutter: number): v
   left.add(ribbon);
 }
 
+/** how far over its cover's underside `group`'s hinge is, `shut` of the way (0 open), `thick` once shut (m) */
+export function hingeHigh(group: Node, shut: number, thick: number): number {
+  const { high } = hingeOf(group)!;
+  return high * lerp(1, thick / (2 * high), shut);
+}
+
 /** The hinged book in `group` `shut` of the way (0 lying open, 1 shut, `thick` through): its right half swung about its
  *  spine over onto its left, its boards' backs joined by its spine as it goes. How far over its cover's underside it
  *  turns (m), for a hand that goes with it. */
 export function foldBook(group: Node, shut: number, thick: number): number {
   const hinged = hingeOf(group)!, { left, right, spine, high, depth } = hinged;
-  const flat = lerp(1, thick / (2 * high), shut), hinge = high * flat, turn = Math.PI * shut;
+  const hinge = hingeHigh(group, shut, thick), flat = hinge / high, turn = Math.PI * shut;
   left.scale.y = right.scale.y = flat;
   right.rotation.z = turn;
   right.position.set(hinge * Math.sin(turn), hinge * (1 - Math.cos(turn)), 0);
