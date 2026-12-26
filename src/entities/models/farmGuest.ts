@@ -10,7 +10,7 @@ import type { farmCup } from './farmCup';
 import { MUG } from './mugDetail';
 import { poseHand, type Hand } from './hands';
 import type { Head } from './head';
-import { beginFaceSpeech } from './keeperSpeech';
+import { beginFaceSpeech } from './farmSpeech';
 import type { Joints } from './rig';
 
 const ease = (k: number) => smooth(clamp(k, 0, 1));

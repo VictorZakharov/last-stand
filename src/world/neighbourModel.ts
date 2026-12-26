@@ -3,7 +3,7 @@ import { LitMaterial, Node, Vec3, mergeGeometries, type Geometry } from '../engi
 import { clothing } from '../entities/models/cottageWear';
 import { gardenDress } from '../entities/models/gardenDress';
 import { villageHair } from '../entities/models/villageHair';
-import { speakingMouth } from '../entities/models/speakingMouth';
+import { speakingMouth } from '../entities/models/neighbourMouth';
 import { quilt } from '../entities/models/bedtime';
 import { rowsSurface } from '../entities/models/merchant';
 import * as shape from '../engine/api/shapes/index.ts';

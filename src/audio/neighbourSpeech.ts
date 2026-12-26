@@ -9,12 +9,37 @@ import { OUTLINE } from '../ui/overlay/paint';
 import type { Task } from '../world/neighbourDay';
 import type { Neighbour } from '../world/neighbourModel';
 import { rest } from './hollis/poses';
-import { articulate, speaking } from './speech';
+import { speaking } from './speech';
 
 const clips = import.meta.glob<string>('./neighbours/*.mp3', { eager: true, query: '?url&no-inline', import: 'default' });
 export const takeUrl = (id: Resident, topic: Remark, index: number) => clips['./neighbours/' + id + '-' + topic + index + '.mp3'];
-export const mouthOf = (buffer: AudioBuffer) =>
-  articulate(buffer, (_, open) => ({ open, round: open * 0.21, smile: 0, brow: 0 }));
+// Sample voiced energy every 20 ms. Low-pass first so a hiss doesn't open the jaw like a vowel.
+// Smooth across neighbouring windows to lead each vowel slightly and settle into quiet gaps.
+const RATE = 50;
+export function mouthOf(buffer: AudioBuffer) {
+  const pcm = buffer.getChannelData(0);
+  const hop = Math.round(buffer.sampleRate / RATE);
+  const frames = new Float32Array(Math.ceil(pcm.length / hop) + 2);
+  const alpha = 1 - Math.exp(-2 * Math.PI * 1200 / buffer.sampleRate);
+  let bass = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    bass += alpha * (pcm[i] - bass);
+    frames[1 + Math.floor(i / hop)] += bass * bass;
+  }
+  for (let i = 1; i < frames.length - 1; i++) {
+    const rms = Math.sqrt(frames[i] / hop);
+    frames[i] = Math.min(1, Math.max(0, Math.log10(Math.max(0.01, rms) * 100) / 1.3));
+  }
+  const jaw = new Float32Array(frames.length);
+  for (let i = 1; i < frames.length - 1; i++) {
+    jaw[i] = 0.25 * frames[i - 1] + 0.45 * frames[i] + 0.3 * frames[i + 1];
+  }
+  return (seconds: number) => {
+    const t = seconds * RATE + 0.5, i = Math.floor(t);
+    const open = (jaw[i] ?? 0) * (1 - t + i) + (jaw[i + 1] ?? 0) * (t - i);
+    return { open, round: open * 0.21, smile: 0, brow: 0 };
+  };
+}
 const bags = new Map<string, number[]>();
 const last = new Map<string, number>();
 function choose(id: Resident, topic: Remark) {
@@ -41,7 +66,7 @@ let line: {
   body: Neighbour; until: number; abort: AbortController;
   sound?: {
     source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; start: number;
-    pose: ReturnType<typeof articulate>
+    pose: ReturnType<typeof mouthOf>
   };
 } | null = null;
 
