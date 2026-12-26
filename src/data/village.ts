@@ -249,7 +249,7 @@ export const COTTAGES: readonly Cottage[] = [
   { x: -20.79, z: -21.64, facing: 0.3, size: 0.85, path: [[-21.44, -18.37], [-22.36, -15.58], [-22.91, -12.7],
     // Turn south before joining the road, clear of the Homestead’s west wall and flower bed.
     [-19.4, -5.6], [-18.9, 0.4], [-16.6, 2.3]] },
-  // (the farm's barn: behind the house of records it stood hard by two houses and the hall's terrace)
+  // Honeycomb Cottage, Fenn and Ena's home and the only dwelling on the mill bank.
   { x: -37.51, z: -9, facing: 1.2, size: 0.7 },
   // (Odo's shop, a lane between it and the tavern: world/merchantHouse.ts)
   { x: 24.0, z: 2.2, facing: Math.PI + 0.16, size: 0.9, path: [[23.3, -1.0], [20.6, -3.4], [17.4, -4.7]] },
@@ -257,8 +257,9 @@ export const COTTAGES: readonly Cottage[] = [
   { x: -10.8, z: 18.3, facing: Math.PI - 0.53, size: 1, loft: 0.3, path: [[-9.5, 15.4], [-6.9, 11.5], [-4.3, 6.8]] },
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
   { x: 16.4, z: 2.1, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[16.2, -0.7], [15.6, -3.2], [15.3, -4.4]] },
-  // (the woodcutter's, at the little forest's edge, its path round behind the training yard)
+  // Kiln End, at the little forest's edge, its path round behind the training yard.
   { x: 8.9, z: 26.8, facing: Math.PI + 0.1, size: 0.8, path: [[8.7, 24.4], [3.4, 24.0], [-2.6, 21.6], [-3.9, 14.3]] },
+  // Pippin House, north of the tavern.
   { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
   // (index 8: the living room's wing behind the house of records)

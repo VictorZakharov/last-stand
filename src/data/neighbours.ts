@@ -1,15 +1,8 @@
-// Who shares each cottage and the colours, cut and head to prepare for them.
+// The colours, cut and head to prepare for each neighbour.
 import type { Resident } from './neighbourTalk';
 import type { HeadSpec } from '../entities/models/head';
 
-export const HOMES = {
-  apiary: ['fenn', 'ena'],
-  dyehouse: ['mara', 'pip'],
-  orchard: ['orrin', 'lark'],
-  pottery: ['nessa', 'bram'],
-} as const satisfies Record<string, readonly [Resident, Resident]>;
-export type Home = keyof typeof HOMES;
-export const STREETS = Object.keys(HOMES) as Home[];
+export { HOMES, STREETS, type Home } from './households';
 export interface ResidentLook {
   spec: HeadSpec; scale: number; cut: 'child' | 'woman' | 'man'; hat: 'hood' | 'straw' | 'cap' | 'band';
   coat: number; shirt: number; edge: number; pants: number; apron?: number;
