@@ -8,6 +8,7 @@ import {
 import { Attribute } from '../../engine/api/geometry/attribute.ts';
 import { pbrMapsOf, pbrMaterialMaps } from '../../core/textures';
 import { waterSurface } from './furnitureWater';
+import { artwork } from '../game/filigreeArt';
 import { paint } from './joinery/joineryKit';
 import type { PackedGeometry, PackedMaterial, PackedPicture, PackedPiece, PackedTexture } from './furniturePack';
 
@@ -86,6 +87,7 @@ function geometryFrom(packed: PackedGeometry): Geometry {
  *  order they were packed, for an animation sent by index (`furniture/world/furnitureWorker.ts`). */
 export function unpackPiece(packed: PackedPiece, root: Node): Node[] {
   const textures = packed.textures.map(textureFrom);
+  for (const [key, index] of packed.filigree ?? []) artwork.set(key, textures[index]);
   const materials = packed.materials.map((m) => materialFrom(m, textures));
   const geometries = packed.geometries.map(geometryFrom);
   const nodes: Node[] = [];

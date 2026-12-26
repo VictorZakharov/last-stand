@@ -77,7 +77,7 @@ export function perform(id: Mechanism, owner: Node) {
     switch (id) {
       case 'voyager': {
         const hull = joint('Keel'), light = glow(0x4fcfff, .54, .32);
-        const waves = ribbons(owner, rests, 6, () => 'surf');
+        const waves = ribbons(owner, rests, 'surf');
         // The port and starboard breakers mirror one another in hull space.
         const crest = Array.from({ length: ribbonSteps + 1 }, () => new Vec3());
         return (t, last) => {
@@ -151,7 +151,7 @@ export function perform(id: Mechanism, owner: Node) {
         });
         const meridian = joint('Meridian'), start = meridian.rotation.y, drive = joint('Sun gear');
         const light = glow(0xffac46, 1.21, .14);
-        const trails = ribbons(owner, rests, 5, i => i % 2 ? 'ember' : 'ice');
+        const trails = ribbons(owner, rests, 'orbits');
         const corona = dial(owner, rests, 'corona', 1.146, 0);
         return (t, last) => {
           const turn = tau * ease(t / DURATION), shine = Math.sin(turn / 2);
@@ -175,7 +175,7 @@ export function perform(id: Mechanism, owner: Node) {
       case 'tideGlobe': {
         const globe = joint('Charted seas'), light = glow(0x6ddfff, 1.08, .49);
         const compass = dial(owner, rests, 'compass', .87, 0);
-        const course = ribbons(owner, rests, 1, () => 'ember');
+        const course = ribbons(owner, rests, 'course');
         function trace(p: Vec3, s: number) {
           const progress = ease(s / 3.02);
           const lon = 1.22 * Math.sin(tau * progress - 1.2);
@@ -204,7 +204,7 @@ export function perform(id: Mechanism, owner: Node) {
       case 'beacon': {
         const gem = joint('Vesper crystal'), rings = Array.from({ length: 4 }, (_, i) => joint('Vesper ring ' + i));
         const light = glow(0x9d8aff, 1.24, .16);
-        const whorls = ribbons(owner, rests, 12, i => i < 6 ? 'iris' : 'ice');
+        const whorls = ribbons(owner, rests, 'petals');
         return (t, last) => {
           const turn = tau * ease(t / DURATION);
           const bloom = ease((t - .14) / 1.05) * ease((3.41 - t) / .97);

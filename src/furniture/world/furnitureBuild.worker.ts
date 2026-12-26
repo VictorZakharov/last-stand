@@ -7,7 +7,7 @@
 // as their parts' places (`moving`: the parts any age of it moves, found by trying a minute of ages).
 import { keepAll, kept, useStore } from '../../core/kept';
 import { mapsAsRecipes } from '../../core/textures';
-import { mechanisms, type Design } from '../data/joinery';
+import { mechanisms, type Design, type Mechanism } from '../data/joinery';
 import type { Node } from '../../engine/api/index.ts';
 import type { PackedPiece } from './furniturePack';
 import type { Animate } from './joinery/joineryBuilt';
@@ -35,8 +35,7 @@ OffscreenCanvas.prototype.getContext = function getContext(
 
 /** the version of a design's pack: kept under it (a change to the pack's form makes every design again) */
 const KEY = (id: Design) => {
-  if (id === 'clock') return 'furniture9:clock';
-  return `${Object.hasOwn(mechanisms, id) ? 'furniture8' : 'furniture7'}:${id}`;
+  return `${Object.hasOwn(mechanisms, id) ? 'furniture10' : 'furniture7'}:${id}`;
 };
 /** the ages tried to find what a design's animation moves (s): its longest cycle and more, a twentieth of a second
  *  apart (a blink is a tenth of a second) */
@@ -101,7 +100,7 @@ async function build(id: Design): Promise<{ packed: PackedPiece; moves: number[]
   spent.load = lap();
   const { contents, animate } = builtPiece(id);
   spent.build = lap();
-  const packed = packPiece(contents);
+  const packed = packPiece(contents, Object.hasOwn(mechanisms, id) ? id as Mechanism : undefined);
   spent.pack = lap();
   spent.read = PACK_SPENT.read;
   spent.hash = PACK_SPENT.hash;
