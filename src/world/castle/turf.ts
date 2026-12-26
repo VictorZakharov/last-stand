@@ -14,6 +14,7 @@ import { put } from './wallwork';
 const STRIP = { wide: 512, high: 96, blades: 150 };
 /** how far apart the sheets are rooted, how much of the picture one shows, its width and its height at the thickest (m) */
 const SHEET = { apart: 0.155, share: 0.17, wide: 0.17, high: 0.12 };
+const UP = new Vec3(0, 1, 0);
 /** how wide the squares are the sheets are laid as one mesh in (m) */
 const CELL = 7;
 
@@ -51,38 +52,54 @@ function bladesMap(): CanvasTexture {
 /** What short grass is drawn in. One side only: a sheet is laid from both, each lit from above. */
 export const turfMat = (): LitMaterial => seeThrough(new LitMaterial({ map: bladesMap(), alphaTest: 0.42, roughness: 0.9, vertexColors: true }), 'prop');
 
-/** How thick grass stands at a spot, 0 for none, and its colour there. */
-export type Sward = (x: number, z: number) => { thick: number; tint: readonly [number, number, number] } | null;
+/** How thick grass stands at a spot, 0 for none, and its colour there. `sheets` is how many stand at a spot,
+ *  as many as it's thick unless said: one alone every 15 cm reads from standing as combs set on green earth. */
+export type Sward = (x: number, z: number) => { thick: number; tint: readonly [number, number, number]; sheets?: number } | null;
+
+/** One sheet of blades rooted at (x, z), laid from both sides. */
+function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number, z: number, grown: NonNullable<ReturnType<Sward>>,
+  { turn, lean, along, tall }: { turn: number; lean: number; along: number; tall: number }): void {
+  const { thick, tint } = grown;
+  const high = SHEET.high * (0.4 + 0.6 * Math.min(1, thick)) * (0.6 + 0.8 * tall);
+  // (narrower the closer they stand: a straight row of blades as wide as a hand reads as a comb)
+  const wide = SHEET.wide * (0.8 + 0.4 * tall) * Math.min(1, 0.42 + thick) * Math.min(1, (2 / (grown.sheets ?? 1)) ** 0.4);
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  // (paler and drier where it's sparse, as what's trodden is)
+  const worn = 1 - Math.min(1, thick * 1.6);
+  const corner = (across: number, share: number): number => {
+    const out = Math.sin(lean) * high * share;
+    colours.push(tint[0] * (1 + worn * 0.12), tint[1] * (1 - worn * 0.16), tint[2] * (1 - worn * 0.1));
+    const at = new Vec3(x + c * across * wide / 2 + s * out, -0.004 + Math.cos(lean) * high * share, z - s * across * wide / 2 + c * out);
+    // (short of the picture's top: there it wraps to the blades' feet, a line of black dots over every tuft)
+    return laid.corner(at, UP, along + (across / 2) * SHEET.share * (wide / SHEET.wide), 0.02 + share * 0.9);
+  };
+  const [a, b, d, e] = [corner(-1, 0), corner(1, 0), corner(1, 1), corner(-1, 1)];
+  const face = new Vec3(s, 0.6, c);
+  laid.quad(a, b, d, e, face);
+  laid.quad(a, b, d, e, face.clone().negate());
+}
 
 /** Short grass over the box from (x0, z0) to (x1, z1), as `sward` has it. */
 export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: readonly [number, number, number, number], sward: Sward, seed: number): void {
-  const rng = mulberry(seed);
+  const rng = mulberry(seed), more = mulberry(seed + 1);
   const cells = new Map<string, { laid: Laid; colours: number[] }>();
-  const up = new Vec3(0, 1, 0);
   for (let row = 0; row < (z1 - z0) / SHEET.apart; row++) {
     for (let column = 0; column < (x1 - x0) / SHEET.apart; column++) {
-      const [x, z] = [x0 + (column + rng()) * SHEET.apart, z0 + (row + rng()) * SHEET.apart];
-      const [pick, turn, lean, along, tall] = [rng(), rng() * TAU, 0.12 + rng() * 0.42, rng(), rng()];
+      const [across, on] = [rng(), rng()];
+      const [x, z] = [x0 + (column + across) * SHEET.apart, z0 + (row + on) * SHEET.apart];
+      const [pick, ...drawn] = [rng(), rng(), rng(), rng(), rng()];
       const grown = sward(x, z);
-      if (!grown || pick > grown.thick) continue;
+      if (!grown) continue;
+      const sheets = grown.sheets ?? grown.thick;
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-      if (!cells.has(key)) cells.set(key, { laid: new Laid(), colours: [] });
-      const { laid, colours } = cells.get(key)!;
-      const high = SHEET.high * (0.4 + 0.6 * Math.min(1, grown.thick)) * (0.7 + 0.6 * tall), wide = SHEET.wide * (0.8 + 0.4 * tall) * Math.min(1, 0.42 + grown.thick);
-      const [c, s] = [Math.cos(turn), Math.sin(turn)];
-      const corner = (across: number, share: number): number => {
-        const out = Math.sin(lean) * high * share;
-        // (paler and drier where it's sparse, as what's trodden is)
-        const worn = 1 - Math.min(1, grown.thick * 1.6);
-        colours.push(grown.tint[0] * (1 + worn * 0.12), grown.tint[1] * (1 - worn * 0.16), grown.tint[2] * (1 - worn * 0.1));
-        const at = new Vec3(x + c * across * wide / 2 + s * out, -0.004 + Math.cos(lean) * high * share, z - s * across * wide / 2 + c * out);
-        // (short of the picture's top: there it wraps to the blades' feet, a line of black dots over every tuft)
-        return laid.corner(at, up, along + (across / 2) * SHEET.share * (wide / SHEET.wide), 0.02 + share * 0.9);
-      };
-      const [a, b, d, e] = [corner(-1, 0), corner(1, 0), corner(1, 1), corner(-1, 1)];
-      const face = new Vec3(s, 0.6, c);
-      laid.quad(a, b, d, e, face);
-      laid.quad(a, b, d, e, face.clone().negate());
+      if (pick < sheets && !cells.has(key)) cells.set(key, { laid: new Laid(), colours: [] });
+      // (what stands beside the first is drawn from a stream of its own, so no other blade moves for it, and is dealt evenly over
+      //  the spot: drawn round the first, ten sheets were one clump with bare earth to the next)
+      for (let k = 0; pick + k < sheets; k++) {
+        const [turn, lean, along, tall] = k ? [more(), more(), more(), more()] : drawn;
+        const [dealtX, dealtZ] = [(across + k * 0.7549) % 1, (on + k * 0.5698) % 1];
+        sheetAt(cells.get(key)!, x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart, grown, { turn: turn * TAU, lean: 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5), along, tall });
+      }
     }
   }
   for (const { laid, colours } of cells.values()) {

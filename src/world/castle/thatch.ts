@@ -43,7 +43,8 @@ const blend = (from: Tone, to: Tone, share: number): Tone => [0, 1, 2].map((k) =
 
 /** Thatch over a roof `wide` by `long`, its head at z = 0 and its eave at `long`, laid on y = 0. */
 export function thatch(node: Node, mats: CastleMats, wide: number, long: number, seed = 8): void {
-  const rng = mulberry(seed);
+  // (the eave's tuck and the cut ends draw from a stream of their own, or every loose straw moves for them, two onto one plane)
+  const rng = mulberry(seed), more = mulberry(seed + 9);
   const [columns, rows] = [Math.round(wide / REED.hank), Math.round(long / REED.stretch)];
   const hanks = Array.from({ length: columns + 1 }, () => ({ rag: (rng() - 0.5) * 0.26, tone: 0.8 + rng() * 0.36, high: (rng() - 0.5) * 0.022 }));
   const coat = new Combed();
@@ -55,9 +56,12 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
     return { high: REED.thick + high + swell + 0.05 * within ** 1.6, shade: tone * (within < 0.24 ? 0.5 + within * 2.1 : 1) };
   };
   let before: number[] = [];
+  /** each hank's own line, from the head over the eave to its lowest straw */
+  const lines: Vec3[][] = [];
   for (let k = 0; k <= columns; k++) {
     const x = (k / columns - 0.5) * wide;
     const line: number[] = [];
+    const spots: Vec3[] = [];
     for (let row = 0; row <= rows; row++) {
       const down = (row / rows) * (long - 0.05);
       const { high, shade } = top(k, down);
@@ -68,35 +72,52 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
       const tone = blend(worn, TONES.moss, Math.min(0.75, Math.max(0, patch * 1.1)));
       // (the straw's picture bent as it goes, so it doesn't come round again every metre)
       const [aside, along] = [valueNoise3(x * 0.7, 5.5, down * 0.6, seed + 3), valueNoise3(x * 0.9, 6.5, down * 0.4, seed + 4)];
-      line.push(coat.corner(V(x, high, down), tone, shade * (0.93 + rng() * 0.14), x * 0.9 + aside * 0.9, down * 0.55 + along * 0.8));
+      spots.push(V(x, high, down));
+      line.push(coat.corner(spots[row], tone, shade * (0.93 + rng() * 0.14), x * 0.9 + aside * 0.9, down * 0.55 + along * 0.8));
     }
-    // (the eave, cut thick: rounded over, then back in under, darker as it goes)
+    // (the eave, cut thick: rounded over, back in under, darker as it goes, and tucked up to the boards)
     const lip = top(k, long).high;
-    for (const [y, z, shade, v] of [[lip - 0.03, long + 0.01, 0.9, 0.05], [lip * 0.4, long + 0.02, 0.72, 0.16], [-0.12, long - 0.05, 0.42, 0.32]]) {
-      line.push(coat.corner(V(x, y, z + (rng() - 0.5) * 0.02), TONES.straw, hanks[k].tone * shade, x * 0.9, long * 0.55 + v));
+    for (const [y, z, shade, v, draw] of [[lip - 0.03, long + 0.01, 0.9, 0.05, rng()], [lip * 0.4, long + 0.02, 0.72, 0.16, rng()],
+      [-0.12, long - 0.05, 0.42, 0.32, rng()], [-0.07, long - 0.18, 0.3, 0.46, more()]]) {
+      const spot = V(x, y, z + (draw - 0.5) * 0.02);
+      spots.push(spot);
+      line.push(coat.corner(spot, TONES.straw, hanks[k].tone * shade, x * 0.9, long * 0.55 + v));
     }
     for (let step = 1; k && step < line.length; step++) {
-      coat.quad(before[step - 1], line[step - 1], line[step], before[step], step > rows ? V(0, 0.1, 1) : V(0, 1, 0));
+      const out = step === line.length - 1 ? V(0, -1, 0) : step > rows ? V(0, 0.1, 1) : V(0, 1, 0);
+      coat.quad(before[step - 1], line[step - 1], line[step], before[step], out);
     }
+    lines.push(spots.slice(0, -1));
     before = line;
   }
   coat.build(node, mats);
-  // (its two ends, cut)
-  for (const side of [-1, 1]) {
-    const end = new Combed();
-    for (let row = 0; row < rows; row++) {
-      const [down, next] = [(row / rows) * long, ((row + 1) / rows) * long];
-      const x = side * (wide / 2 - 0.004);
-      const [a, b] = [top(side < 0 ? 0 : columns, down).high, top(side < 0 ? 0 : columns, next).high];
-      const tone = 0.62 + rng() * 0.2;
-      const round = [[a, down, tone], [b, next, tone], [-0.07, next, tone * 0.55], [-0.07, down, tone * 0.55]] as const;
-      const [p, q, r, s] = round.map(([y, z, shade]) => end.corner(V(x, y, z), TONES.straw, shade, y * 0.9, z * 0.55));
-      end.quad(p, q, r, s, V(side, 0, 0));
-    }
-    end.build(node, mats, false);
-  }
+  for (const side of [-1, 1]) cutEnd(node, mats, side, lines[side < 0 ? 0 : columns], more);
+  for (let k = 0; k < rows * 2; k++) rng();
   fringe(node, mats, wide, long, rng);
   ridge(node, mats, wide);
+}
+
+/** One of its ends, cut along `rim`, the outermost hank's line from the head over the eave: a face down to its foot, which
+ *  drops to the eave's own lowest straw at the corner, and an underside in to the roof's edge. A flat face that stopped at
+ *  the eave left the corner open under its curl, the sky through it. */
+function cutEnd(node: Node, mats: CastleMats, side: number, rim: readonly Vec3[], rng: () => number): void {
+  const end = new Combed();
+  const lowest = rim[rim.length - 1];
+  const footOf = ({ x, z }: Vec3): Vec3 => {
+    const nearEave = Math.min(1, Math.max(0, (z - lowest.z + 0.22) / 0.22));
+    return V(x, -0.07 + (lowest.y + 0.07) * nearEave, Math.min(z, lowest.z));
+  };
+  for (let step = 1; step < rim.length; step++) {
+    const [from, to] = [rim[step - 1], rim[step]];
+    const [fromFoot, toFoot] = [footOf(from), footOf(to)];
+    const tone = 0.62 + rng() * 0.2;
+    const at = (spot: Vec3, shade: number): number => end.corner(spot, TONES.straw, shade, spot.y * 0.9, spot.z * 0.55);
+    end.quad(at(from, tone), at(to, tone), at(toFoot, tone * 0.55), at(fromFoot, tone * 0.55), V(side, 0, 0));
+    // (as light as the face's own foot: darker, it read as a slit along the board it lies on)
+    const inward = (foot: Vec3): Vec3 => V(foot.x - side * 0.06, foot.y + 0.012, foot.z);
+    end.quad(at(fromFoot, tone * 0.62), at(toFoot, tone * 0.62), at(inward(toFoot), tone * 0.56), at(inward(fromFoot), tone * 0.56), V(0, -1, 0));
+  }
+  end.build(node, mats, false);
 }
 
 /** The loose ends along the eave and up both ends: a straw each, thin to its tip. */

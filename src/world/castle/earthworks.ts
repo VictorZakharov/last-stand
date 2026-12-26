@@ -22,6 +22,8 @@ export const TILE = 2;
 const WET = [[-5.6, 3.4, 3.1], [13.3, -6.3, 1.7], [-14.5, -1.6, 1.0], [13.7, 11.2, 1.3], [16.6, 9.0, 1.0]] as const;
 /** where it's black: the forge and its coal, the watch-fire's ring, the kitchen's fire */
 const SOOTY = [[-16.2, -5.4, 2.7], [-17.8, -7.2, 1.9], [0, -7.6, 5.4], [12.4, 9.4, 1.5]] as const;
+/** the cook's table, from end to end: nothing green under it nor where he stands to it */
+const TABLE: readonly [WardSpot, WardSpot] = [[14.8, 9.05], [14.8, 10.55]];
 /** the cart's way in, from the road to where the wagon stands, and the hay's to the stable: from, by way of, to */
 const DRIVEN: readonly (readonly [WardSpot, WardSpot, WardSpot])[] = [
   [[-1.5, 1.5], [-5.2, 0], [-9.1, -4.5]], [[1.6, -2.6], [6.6, -3.4], [11.6, -5.4]],
@@ -84,7 +86,7 @@ export function turfAt(x: number, z: number): number {
   const away = LEGS.reduce((least, leg) => Math.min(least, legAway(x, z, leg)), Infinity);
   const hot = SOOTY.reduce((least, [sx, sz, r]) => Math.min(least, Math.hypot(x - sx, z - sz) - r), Infinity);
   const patch = valueNoise3(x * 0.3, 9.2, z * 0.3, 11) * 0.7 + valueNoise3(x * 1.1, 4.4, z * 1.1, 12) * 0.3;
-  return eased((patch - 0.42) * 5) * eased((away - 0.75) / 0.9) * eased(hot / 1.2 + 0.4);
+  return eased((patch - 0.42) * 5) * eased((away - 0.75) / 0.9) * eased(hot / 1.2 + 0.4) * eased((legAway(x, z, TABLE) - 0.5) / 0.6);
 }
 
 const eased = (share: number): number => { const at = Math.min(1, Math.max(0, share)); return at * at * (3 - 2 * at); };
@@ -107,9 +109,10 @@ function tintOf(legs: readonly (readonly [WardSpot, WardSpot])[], covered: Cover
     value *= (1 - 0.4 * wet) * (1 - 0.42 * soot);
     // (nor does anything green over under a roof)
     const roofed = COVERED.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) ? 0 : 1;
-    const foot = Math.max(turf, roofed * eased(1 - (WARD.half - Math.max(Math.abs(x), Math.abs(z)) + ragged * 1.4) / 1.9)) * (1 - soot);
+    // (green only where the blades close over it: as green under the thin of it, it read as paint)
+    const foot = Math.max(turf ** 1.8, roofed * eased(1 - (WARD.half - Math.max(Math.abs(x), Math.abs(z)) + ragged * 1.4) / 1.9)) * (1 - soot);
     // (the walls' feet green over, and soot is greyer than earth)
-    return [value * (1 - 0.5 * foot), value * (0.99 - 0.12 * foot), value * (0.95 - 0.45 * foot + 0.1 * soot)];
+    return [value * (1 - 0.47 * foot), value * (0.99 - 0.2 * foot), value * (0.95 - 0.47 * foot + 0.1 * soot)];
   };
 }
 

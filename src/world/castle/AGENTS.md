@@ -90,7 +90,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   a shape for afar (`userData.afar`), fewer and wider petals, which the ladder (`roomLadder.ts`) swaps in.
 - `breadOven.ts`, `kitchenYard.ts`, `forge.ts`, `smithy.ts`, `hearths.ts`: a fire's flames are kept under what's over it
   (`buildFire`'s `clearance`), and its own coals inside its bowl's width. Coals are `coalBed` or `bowlOfCoals`, not
-  balls. A flue in the wall's own stone reads as a hole: it's another stone or it's capped.
+  balls. A flue in the wall's own stone reads as a hole: it's another stone or it's capped. What's smoothed on by hand is one
+  skin (`clay`): a shoulder let into the dome as a piece of its own showed a hard edge all round, its picture at another scale.
+  Its picture goes down a ring at a time: by each spoke's own length, its cracks met in a V down the steep side.
 - `canopy.ts`, `curtains.ts`, `drapery.ts`: hung cloth stands still. What stirs is `banner` in `fittings.ts`, and `check` keeps
   it out of the walls.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
@@ -103,7 +105,10 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
   data in `looks.ts`. A sleeve or a skirt that must bend is blended between two joints, never hung on one.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
-  turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint.
+  turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint. One sheet every 15 cm
+  read from standing as combs set on green earth: by the cook's fire up to ten stand at a spot (`Sward.sheets`), narrower each, 1.7 elsewhere,
+  dealt evenly over it: drawn round one point they stood in clumps, however many.
+  The earth is green only where they close over it (`tintOf`): green under the thin of it, it read as paint.
 - `eased.ts`, `joinery.ts`: `Laid` (faces laid corner by corner), `sawnOut` (an outline cut from a board), `moulded` runs.
   `fine(mesh)` is for detail that casts nothing.
 - `furniture.ts` (and `casework.ts`, `hallPieces.ts`, `kitchenPieces.ts`, `chamberPieces.ts`, `solarPieces.ts`,
@@ -178,7 +183,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   during the reveal. The actors, seats and chess pieces keep their positions.
 - `stalls.ts`, `roofing.ts`, `thatch.ts`: an awning's cloth, a slate and a coat of straw each lap the one below, as a step
   does the next: met edge to edge, a line of light shows through. A slate's
-  thickness is seen at the eave.
+  thickness is seen at the eave. A piece added to the thatch draws from its own stream (`more`): a moved straw can lie on another.
 - `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the

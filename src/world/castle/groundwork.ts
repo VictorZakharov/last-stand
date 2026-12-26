@@ -199,7 +199,9 @@ function kerbstone(laid: Laid, x: number, z: number, dx: number, dz: number, rng
   }
 }
 
-const GRASSES = [0x54702f, 0x647a38, 0x7f8444, 0x496428], WEEDS = [0x5f7d3a, 0x6b8542, 0x4f6d33];
+const GRASSES = [0x54702f, 0x647a38, 0x7f8444, 0x496428], AMONG = [0x7d8a3c, 0x8a9444, 0x74823a, 0x869048];
+/** the weeds' own, over their picture's: a green already, so a green here came out emerald */
+const WEEDS = [0xa0935a, 0xac9d62, 0x8f8650];
 
 /** A clump of grass about (x, z), thickest at its middle, a weed or a flower among it now and then. */
 export function clump(planting: Planting, x: number, z: number, rng: () => number, tall = 0.27, greens: readonly number[] = GRASSES): void {
@@ -222,9 +224,11 @@ export function verges(parent: Node, planting: Planting, green: GreenMats, obsta
   const grow = (x: number, z: number): void => {
     if (bare(x, z)) return;
     const kind = rng();
-    if (kind < 0.8) clump(planting, x, z, rng);
+    // (among the turf a clump is as low and as green as it is, or it reads as set on it)
+    const among = turfAt(x, z) > 0.3;
+    if (kind < 0.8) clump(planting, x, z, rng, among ? 0.07 : undefined, among ? AMONG : undefined);
     else for (const off of [0, 0.09]) planting.tuft(x + off, 0.05, z + off, 0.2 + rng() * 0.16, WEEDS[Math.floor(rng() * 3)]);
-    if (rng() < 0.12) planting.flower(x + 0.05, 0.19 + rng() * 0.07, z, 0.06, rng() < 0.55 ? 0xd9a92c : 0xb9b3a2);
+    if (rng() < 0.12) planting.flower(x + 0.05, 0.13 + rng() * 0.06, z, 0.06, rng() < 0.55 ? 0xd9a92c : 0xb9b3a2);
   };
   // --- along the walls' feet, in drifts ---
   for (const [turn, from, to, out] of [[0, -reach, reach, reach], [1, -reach, reach, reach], [2, -reach, reach, reach], [3, -reach, -10.4, reach],
@@ -251,7 +255,11 @@ export function verges(parent: Node, planting: Planting, green: GreenMats, obsta
     const thick = Math.max(turfAt(x, z), foot * 0.8);
     if (thick < 0.12) return null;
     const dry = valueNoise3(x * 0.5, 5.2, z * 0.5, 51), light = 0.7 + 0.35 * valueNoise3(x * 1.9, 3.3, z * 1.9, 52);
-    return { thick, tint: [light * (0.66 + 0.5 * dry), light * (0.72 + 0.16 * dry), light * (0.62 - 0.1 * dry)] };
+    // (closest round the cook's fire, where one stands to talk to him, and close to its very edge there: elsewhere it's crossed)
+    const byFire = Math.min(1, Math.max(0, (8 - Math.hypot(x - PLACES.cauldron[0], z - PLACES.cauldron[1])) / 3));
+    const closed = Math.min(1, Math.max(0, (thick - 0.12) / 0.26));
+    const sheets = 1.7 * thick * (1 - byFire) + 10 * closed * byFire;
+    return { thick: thick + (closed - thick) * byFire, sheets, tint: [light * (0.66 + 0.5 * dry), light * (0.68 + 0.15 * dry), light * (0.7 - 0.08 * dry)] };
   }, 881);
 }
 
