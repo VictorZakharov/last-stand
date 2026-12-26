@@ -16,8 +16,9 @@ import { AT_COUNTER_WITHIN } from '../../data/talkShots';
 import { clamp, damp, mulberry, seedOfBeat, smooth } from '../../util';
 import { bookShape, pageHeight, type BookShape } from './book';
 
-/** A place he stands, facing `yaw` (0 faces +z, the shop's door, over his counter). */
-export interface Spot { x: number; z: number; yaw: number }
+/** A place he stands, facing `yaw` (0 faces +z, the shop's door, over his counter); `faced`: sidestepped to, facing
+ *  that way all the way there. */
+export interface Spot { x: number; z: number; yaw: number; faced?: boolean }
 
 /** A thing he handles: lying in the shop (its parent the shop's group) or in one of his hands. */
 export interface Thing {
@@ -48,8 +49,9 @@ export interface OdoShop {
    *  counter, its rim's radius and its velvet's top over its foot) */
   gem: { obj: Node; at: Vec3 };
   bowl: { at: Vec3; r: number; floor: number };
-  /** the jars on the crate, the shelf's places they go to, and where he stands between them */
-  stock: { stand: Spot; jars: Thing[]; slots: Vec3[]; hold: JarHold };
+  /** the jars on the crate, the shelf's places they go to, where he stands to look along it, and the crate's corner
+   *  he goes round to its front */
+  stock: { stand: Spot; corner: Spot; crates: CrateOf[]; jars: Thing[]; slots: Vec3[]; hold: JarHold };
   /** the line along the middle of the way behind the counter (z) he walks along, clear of the counter and the shelves */
   aisle: number;
   /** the duster in its pot, where he stands to take it, and where he dusts from (the shelves' front, its rows) */
@@ -57,6 +59,10 @@ export interface OdoShop {
   /** the dagger lying on the counter, and where he stands to take it */
   blade: { dagger: Thing; stand: Spot };
 }
+
+/** A crate of the two his jars stand on, one on the other: the middle of its foot, its size and its turn (m, the shop's
+ *  frame). */
+export interface CrateOf { x: number; y: number; z: number; w: number; h: number; d: number; turn: number }
 
 /** How he holds a jar round its belly: its widest `belly` over its foot, across his palm `cy` down his hand and `gap`
  *  off its plane (his hand's own units: models/hands.ts `wrapRound`). */
@@ -316,7 +322,7 @@ export class Walker {
     // (toward his goal, slowing to stop on it; never faster than his feet keep up, and turned to his way before he
     // sets off along it: walked off at once, a foot was left half a metre behind his body)
     const behind = Math.max(this.error(this.feet[0], 1, 0), this.error(this.feet[1], -1, 0));
-    const offWay = d > 0.3 ? Math.abs(wrap(Math.atan2(dx, dz) - this.yaw)) : 0;
+    const offWay = d > 0.3 && !g.faced ? Math.abs(wrap(Math.atan2(dx, dz) - this.yaw)) : 0;
     const keepUp = clamp(1 - (behind - 0.22) / 0.15, 0.15, 1) * clamp(1 - (offWay - 0.5) / 1.0, 0.15, 1);
     const want = d > 0.004 ? Math.min(GAIT.speed * keepUp, Math.sqrt(2 * GAIT.accel * 0.7 * d)) : 0;
     this.wantX = d > 0.004 ? (dx / d) * want : 0;
@@ -327,8 +333,9 @@ export class Walker {
     this.vx += ax; this.vz += az;
     this.x += this.vx * dt; this.z += this.vz * dt;
     if (d < 0.004 && this.speed < 0.02) { this.x = g.x; this.z = g.z; this.vx = this.vz = 0; }
-    // (he faces the way he walks, turning to his goal's facing as he comes to it; he sidesteps a short way)
-    const travel = Math.atan2(dx, dz), k = smooth(clamp((d - 0.3) / 0.4, 0, 1));
+    // (he faces the way he walks, turning to his goal's facing as he comes to it; he sidesteps a short way, and all
+    // of it where he's to go `faced`)
+    const travel = Math.atan2(dx, dz), k = g.faced ? 0 : smooth(clamp((d - 0.3) / 0.4, 0, 1));
     const face = g.yaw + wrap(travel - g.yaw) * k;
     const turn = clamp(wrap(face - this.yaw) * 4, -GAIT.turn, GAIT.turn);
     this.yaw = wrap(this.yaw + turn * dt);
@@ -679,10 +686,11 @@ export class OdoLife {
       this.nextGlance -= dt;
       if (this.nextGlance <= 0 && this.glancing <= 0) { this.glancing = 1.6 + this.rng() * 0.8; this.nextGlance = 7 + this.rng() * 7; }
     }
-    if (this.glancing > 0 && nearest) {
+    // (never while he's bent to the crate: he looked back over his shoulder with his hand going round a jar)
+    if (this.glancing > 0 && nearest && d.crouch === 0) {
       this.glancing -= dt;
       this.toMe(this.glanceAt.copy(nearest).setY(1.55), d.look);
-    } else this.glancing = Math.max(0, this.glancing - dt);
+    } else if (d.crouch === 0) this.glancing = Math.max(0, this.glancing - dt);
   }
   private scene: OdoScene = { customers: [], trading: false };
 
@@ -763,16 +771,29 @@ export class OdoLife {
    *  (`OdoShop.aisle`) when it's more than a step along it, stepping back to it first and in from it at the end.
    *  Walked straight along by the counter, his swinging arm went through its edge, from play. */
   private *walk(spot: Spot, carry?: () => void): Act {
-    const w = this.walker, aisle = this.shop.aisle;
-    if (Math.abs(spot.x - w.x) > 0.6) {
-      const way = spot.x > w.x ? Math.PI / 2 : -Math.PI / 2;
-      if (Math.abs(w.z - aisle) > 0.05) yield* this.walkTo({ x: w.x, z: aisle, yaw: way }, true, carry);
-      yield* this.walkTo({ x: spot.x, z: aisle, yaw: way }, true, carry);
-    }
-    yield* this.walkTo(spot, false, carry);
+    const { corner } = this.shop.stock, w = this.walker, atCrate = (at: { x: number }): boolean => at.x < corner.x;
+    // (sidestepped, facing the crate: the gap between it and the counter's end is narrower than he is as he walks, and
+    // turned to his way there his thigh and his thumb went into the crate and his other hand into the counter, from the
+    // studio)
+    const round = atCrate(w) !== atCrate(spot), beside = { ...corner, faced: true };
+    const out = { ...beside, x: corner.x + OUT_OF_GAP, z: this.shop.aisle };
+    if (round && atCrate(spot)) yield* this.along(out, carry);
+    if (round) yield* this.walkTo(beside, true, carry);
+    if (round && !atCrate(spot)) yield* this.walkTo(out, true, carry);
+    if (!atCrate(spot)) yield* this.along(spot, carry);
+    yield* this.walkTo({ ...spot, faced: round && atCrate(spot) }, false, carry);
     this.onPass?.();
   }
-  /** walked to `goal`: on as soon as he's near it (`passing`), or till he stands on it settled */
+  /** the way to `spot` between his counter and his shelves, down their middle */
+  private *along(spot: { x: number }, carry?: () => void): Act {
+    const w = this.walker, { aisle } = this.shop;
+    if (Math.abs(spot.x - w.x) <= 0.6) return;
+    const way = spot.x > w.x ? Math.PI / 2 : -Math.PI / 2;
+    if (Math.abs(w.z - aisle) > 0.05) yield* this.walkTo({ x: w.x, z: aisle, yaw: way }, true, carry);
+    yield* this.walkTo({ x: spot.x, z: aisle, yaw: way }, true, carry);
+  }
+  /** walked to `goal`: on as soon as he's near it (`passing`), and turned as he's to go on (`faced`), or till he stands
+   *  on it settled */
   private *walkTo(goal: Spot, passing: boolean, carry?: () => void): Act {
     this.onPass?.();
     this.walker.goal = { ...goal };
@@ -780,23 +801,19 @@ export class OdoLife {
       this.ahead();
       carry?.();
       const near = Math.hypot(goal.x - this.walker.x, goal.z - this.walker.z) < 0.12;
-      if (passing ? near : this.walker.arrived) return;
+      const turned = !goal.faced || Math.abs(wrap(goal.yaw - this.walker.yaw)) < 0.3;
+      if (passing ? near && turned : this.walker.arrived) return;
       yield;
     }
   }
   /** looking ahead as he walks */
   private ahead(): void { this.doing.look.set(0, 1.3, 2.2); }
 
-  /** Where he stands to take `jar` from the crate: facing it, `STOCKING.from` off it toward `stand`, the jar a little
-   *  to his left (his left hand takes it). Reached for from beside the crate, his arm fell 7 cm short of a jar low
-   *  in it, from the lab. */
-  private takeSpot(jar: Thing, stand: Spot): Spot {
-    const away = _p.set(stand.x - jar.at.pos.x, 0, stand.z - jar.at.pos.z).normalize();
-    const yaw = Math.atan2(-away.x, -away.z);
-    // (his left, for his facing: +x when he faces +z)
-    const left = _p2.set(Math.cos(yaw), 0, -Math.sin(yaw));
-    const at = _p3.copy(jar.at.pos).addScaledVector(away, STOCKING.from).addScaledVector(left, -STOCKING.left);
-    return { x: at.x, z: at.z, yaw };
+  /** Where he stands to take `jar` from the crate: square to the crate's front, `STOCKING.from` off the jar, the jar a
+   *  little to his left (his left hand takes it). From the crate's corner his right leg stood in it and his right hand
+   *  hung through its lid, from play. */
+  private takeSpot(jar: Thing): Spot {
+    return { x: jar.home.pos.x + STOCKING.left, z: jar.home.pos.z + STOCKING.from, yaw: Math.PI };
   }
 
   /** `jar` set down at `at` (the shop's frame) turned `turn` (his frame), let go, and his hand drawn back toward him off
@@ -858,7 +875,7 @@ export class OdoLife {
       // (the far place first: his hand round a jar's belly is on its side toward the near place, and set second
       // beside the first, his hand went into the first, from the lab)
       const jar = jars[n], slot = slots[slots.length - 1 - n];
-      yield* this.walk(this.takeSpot(jar, stand));
+      yield* this.walk(this.takeSpot(jar));
       // (facing it, he bends to it and reaches down, his fingers opening round the jar)
       // (his hand settled on it before it's taken: taken the moment the reach ended, his hand still on its way, the
       // jar was held 3 cm nearer his palm than meant and lay in it, from the lab)
@@ -869,7 +886,9 @@ export class OdoLife {
         this.aim(d.R, _p2.copy(HANG_BENT), V(0, -1, 0.15), V(1, 0, 0.1), e * 0.9, 0.3);
         // (round, a jar is taken by its side toward his middle whichever way it stands: reached for by its own turn on
         // the crate, his hand came at it from whichever side that turn gave, round its back and into it, from the lab)
-        this.hold(d.L, jar, this.toMe(jar.at.pos, _p), _q.identity(), e);
+        // (over the lid's edge and down to it: straight there from his side, his fingertips passed through the lid)
+        const over = STOCKING.over * Math.sin(Math.PI * e);
+        this.hold(d.L, jar, this.toMe(jar.at.pos, _p).addScaledVector(Y, over), _q.identity(), e);
         // (his hand open as it comes, and closing round its belly once it's there: his hand comes a centimetre or two
         // behind where it's sent, and closed as it was sent there, his fingertips went into the jar, from the lab)
         d.L.round = smooth(clamp((k * (1 + STOCKING.settle) - 1) / STOCKING.settle, 0, 1));
@@ -1244,7 +1263,7 @@ export class OdoLife {
     }
     // Only a forced change in the lab can pre-empt the jar's trip to its shelf.
     const turn = new Quat();
-    yield* this.walk(this.takeSpot(held, this.shop.stock.stand), () => this.carryJar(held, turn));
+    yield* this.walk(this.takeSpot(held), () => this.carryJar(held, turn));
     yield* this.over(0.9, (k) => {
       const there = this.toMe(held.home.pos, _p6), e = smooth(along(k, 0, 0.7));
       this.hold(d.L, held, _p5.lerpVectors(JAR_CARRY, there, e), turn);
@@ -1371,14 +1390,15 @@ export class OdoLife {
   shopWorld = new Mat4();
 }
 
-
 /** Stocking (m, rad): his chest turned, bent and his hips lowered to take a jar from the crate, the jar lifted out
- *  before he turns away; where he stands to take it (facing it, `from` it toward where he stocks from and it `left`
- *  of him) and to set it on the shelf (its place `aside` to his left and `back` before him); how long his hand rests
- *  on it before he takes it (s) */
-const STOCKING = { twist: 0.05, bend: 0.2, crouch: 0.34, lift: 0.22, aside: 0.14, back: 0.42, from: 0.42, left: 0.1, settle: 0.3 };
+ *  before he turns away; where he stands to take it (square to the crate's front, `from` it and it `left` of
+ *  him) and to set it on the shelf (its place `aside` to his left and `back` before him); how long his hand rests
+ *  on it before he takes it (s), and how far `over` the straight way there it goes */
+const STOCKING = { twist: 0.05, bend: 0.2, crouch: 0.34, lift: 0.22, aside: 0.14, back: 0.42, from: 0.45, left: 0.1, settle: 0.3, over: 0.08 };
+/** how far past the crate's corner he's out of the gap, and turns to go on along the counter (m) */
+const OUT_OF_GAP = 0.3;
 /** his right hand hanging as he bends to the crate (his frame: its wrist), under his shoulder as it comes forward */
-const HANG_BENT = new Vec3(-0.24, 0.86, 0.24);
+const HANG_BENT = new Vec3(-0.24, 0.86, 0.21);
 /** a jar carried in his left hand (his frame: its foot) */
 const JAR_CARRY = new Vec3(0.24, 0.92, 0.38);
 

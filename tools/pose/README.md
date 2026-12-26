@@ -42,7 +42,18 @@ npm run pose -- --scholar browse --from "getting up from his table" --seconds 6 
 npm run pose -- --scholar browse --from "drawing his chair out" --seconds 7 --near legs --at 2.6,2.8,3   # sitting down
 ```
 
-His sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
+The shop's merchant, Odo, is played at a task of his (`stock`, `dust`, `weigh`, `write`...), from his `walk` to it, or
+from where he bends for his `first jar` or his `second jar`; how deep his hands and his legs went into the crates he
+stocks from and into his counter is said with it:
+
+```bash
+npm run pose -- --merchant stock --from "first jar" --seconds 2.4 --views back,left,right --at 0.4,0.8,1.2,1.5,1.9
+npm run pose -- --merchant stock --from walk --seconds 26 --views right --film      # both jars, crate to shelf
+```
+
+His `--near` takes `left`, `right` (his hands) and `crate`. His whole day's numbers come from `npm run lab -- odo`.
+
+Hollis's sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
 `3`) plays what's pictured on frames of uneven lengths, from that one of the four, as a slow PC draws him. His rounds'
 numbers come from `npm run lab -- scholarday`.
 

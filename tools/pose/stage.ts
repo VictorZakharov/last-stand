@@ -14,6 +14,7 @@ import { cameraOn, studio, studioPicture } from '../lab/page/studio';
 import { Actor, type Read, type Spot } from './actor';
 import { flowsOf, hopsOf, leapsOf, stopsOf, type Flow } from './flow';
 import type { KeeperAsked, KeeperPlayed } from './keeper';
+import type { MerchantAsked, MerchantPlayed } from './merchant';
 import type { ScholarAsked, ScholarPlayed } from './scholar';
 import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
 import { checkMotion, type Motion } from './motion';
@@ -182,6 +183,13 @@ async function keeper(asked: KeeperAsked): Promise<KeeperPlayed> {
   return playKeeper(asked);
 }
 
+/** The shop's merchant at a task (merchant.ts), his shop fetched only when he's asked for. */
+async function merchant(asked: MerchantAsked): Promise<MerchantPlayed> {
+  await booted;
+  const { playMerchant } = await import('./merchant');
+  return playMerchant(asked);
+}
+
 /** The library's scholar on a round of his (scholar.ts), his room fetched only when he's asked for. */
 async function scholar(asked: ScholarAsked): Promise<ScholarPlayed> {
   await booted;
@@ -196,4 +204,4 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
-Object.assign(window, { poseStudio: { play, keeper, scholar, stage, booted } });
+Object.assign(window, { poseStudio: { play, keeper, merchant, scholar, stage, booted } });

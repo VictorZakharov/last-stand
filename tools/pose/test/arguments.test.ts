@@ -39,6 +39,12 @@ test('the scholar\'s round is read as the keeper\'s task is', () => {
   assert.equal(asked.keeper, null);
 });
 
+test('the merchant\'s task is read as the keeper\'s is', () => {
+  const asked = readArguments(['--merchant', 'stock', '--from', 'first jar', '--seconds', '2.4']);
+  assert.deepEqual(asked.merchant, { task: 'stock', from: 'first jar', after: 0, seconds: 2.4 });
+  assert.equal(asked.scholar, null);
+});
+
 test('a studio is kept up or stopped with nothing to play; anything else needs a motion', () => {
   assert.equal(readArguments(['--keep']).keep, true);
   assert.equal(readArguments(['--stop']).stop, true);

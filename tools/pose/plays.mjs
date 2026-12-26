@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { joined } from '../foes/joined.mjs';
+import { FOLK } from './arguments.mjs';
 import { readMotion } from './like.mjs';
 import { OUT, ROOT } from './places.mjs';
 import { saidOf, whereSaid } from './said.mjs';
@@ -41,7 +42,8 @@ export async function playFile({ page, errors }, file, asked, say = console.log)
   say(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)} (${times})`);
 }
 
-/** The tavern's keeper at the task asked for (keeper.ts), or the library's scholar on a round (scholar.ts), once for each of the values tried, his strip or film written. */
+/** One of the rooms' folk at the task asked for (keeper.ts, merchant.ts, scholar.ts), once for each of the values tried,
+ *  his strip or film written. */
 export async function playFolk(studio, asked, say = console.log) {
   const tries = asked.tries ?? [[]];
   for (const [k, tried] of tries.entries()) {
@@ -55,7 +57,7 @@ async function playFolkOnce({ page, errors }, asked, say) {
   const began = performance.now();
   errors.length = 0;
   const { views, sets, goesOn } = asked;
-  const who = asked.keeper ? 'keeper' : 'scholar';
+  const who = FOLK.find((one) => asked[one]);
   const folk = asked[who];
   const even = Array.from({ length: MOMENTS }, (_, k) => folk.seconds * k / (MOMENTS - 1));
   const moments = asked.moments ?? even;

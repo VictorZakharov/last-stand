@@ -119,6 +119,48 @@ function pointsOfHands(mesh: SkinnedMesh): Record<'L' | 'R', OwnPoints> {
   return found;
 }
 
+/** Which of his body's bones are of a leg. */
+const OF_A_LEG = /(?:^|\s)(thigh|shin|foot|toes?)\.([LR])$/;
+/** one in so many of a leg's points is read: they stand a few millimetres apart */
+const LEG_EVERY = 5;
+const legPoints = new WeakMap<SkinnedMesh, { at: number; what: string }[]>();
+
+/** Which of `mesh`'s points are of either leg, one in `LEG_EVERY` of them, found once. */
+function pointsOfLegs(mesh: SkinnedMesh): { at: number; what: string }[] {
+  const known = legPoints.get(mesh);
+  if (known) return known;
+  const found: { at: number; what: string }[] = [];
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  for (let at = 0; at < position.count; at += LEG_EVERY) {
+    let most = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(at, k) > skinWeight.getComponent(at, most)) most = k;
+    const named = OF_A_LEG.exec(mesh.skeleton.bones[skinIndex.getComponent(at, most)].name);
+    if (named) found.push({ at, what: `his ${named[2] === 'L' ? 'left' : 'right'} ${named[1]}` });
+  }
+  legPoints.set(mesh, found);
+  return found;
+}
+
+/** His legs as drawn now, breeches and boots, in the shop's frame. */
+export function legSkin(odo: Odo): HandPoint[] {
+  const points: HandPoint[] = [], body = odo.worn.real?.body;
+  if (!body) throw new Error('he wears no body of his own: no legs to read');
+  const shop = odo.root.parent!;
+  shop.updateMatrixWorld(true);
+  body.skeleton.update();
+  const toShop = shop.matrixWorld.clone().invert(), toWhere = new Mat4();
+  odo.root.traverse((node) => {
+    const mesh = node as SkinnedMesh;
+    if (mesh.skeleton !== body.skeleton || !shown(mesh)) return;
+    toWhere.multiplyMatrices(toShop, mesh.matrixWorld);
+    for (const { at, what } of pointsOfLegs(mesh)) {
+      points.push({ at: mesh.getVertexPosition(at, new Vec3()).applyMatrix4(toWhere), what });
+    }
+  });
+  if (!points.length) throw new Error('no point of his legs was found to read');
+  return points;
+}
+
 /** Every point of his own body's hand on `side` as it's drawn (world); none while he wears no body. */
 function bodysHand(odo: Odo, side: 'L' | 'R'): HandPoint[] {
   const points: HandPoint[] = [], body = odo.worn.real?.body;

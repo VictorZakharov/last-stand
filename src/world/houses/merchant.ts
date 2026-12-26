@@ -20,7 +20,7 @@ import {
 import { standing } from '../solids';
 import { blockGeometry, bookShape, pageHeight, printGeometry } from '../../entities/models/book';
 import { coinGeometry } from '../../entities/models/coin';
-import { gripOf, handTurn, type Ledger, type OdoShop, type ScaleParts, type Thing } from '../../entities/models/odoLife';
+import { gripOf, handTurn, type CrateOf, type Ledger, type OdoShop, type ScaleParts, type Thing } from '../../entities/models/odoLife';
 import { mulberry } from '../../util';
 import { lathe } from '../../entities/models/shapes';
 import { pbrMaterialMaps, wood } from '../../core/textures';
@@ -663,10 +663,14 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   // --- what Odo handles behind his counter (entities/models/odoLife.ts): jars on a crate to stock the shelf with, a
   // feather duster in a pot at the counter's end, a dagger on the counter to look over ---
   const top = 1.06, near = cz - 0.35;
-  const [kx, kz] = [-2.5, -hz + 0.45];
+  // (as far from the counter's end as from the curio's stand: 18 cm nearer the counter, he hadn't the room to pass
+  // between, and his hand swung into its end)
+  const [kx, kz] = [-2.68, -hz + 0.45];
   const stock = piece(g, 'stock crates');
-  crate(stock, M, kx, 0, kz, 0.56, 0.42, 0.46, 0.05);
-  crate(stock, M, kx, 0.42, kz, 0.5, 0.38, 0.42, -0.08);
+  const crates: CrateOf[] = [
+    { x: kx, y: 0, z: kz, w: 0.56, h: 0.42, d: 0.46, turn: 0.05 }, { x: kx, y: 0.42, z: kz, w: 0.5, h: 0.38, d: 0.42, turn: -0.08 },
+  ];
+  for (const { x, y, z, w, h, d, turn } of crates) crate(stock, M, x, y, z, w, h, d, turn);
   standing(stock, g, b.obstacles, { one: true });
   // (a jar held round its belly from the side: his left hand's palm against it, its belly's widest before his palm's
   // middle, his fingers round its front curled only as far as its round. Laid out in his frame, the jar came on the
@@ -677,14 +681,14 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   // palm, as `wrapRound` wraps round it; its place in his hand is set as he's built, by his hand's size)
   const jarHand = handTurn(V3(0, 0, 1), V3(-1, 0, 0), new Quat());
   const jarGrip = { pos: new Vec3(), turn: jarHand.clone().invert() };
-  // (in the order he takes them, each stepped up to: the third stays on the crate, and none stands on the side of the
-  // one he takes where his hand goes round it. Reached for from one spot, the far one first, his hand went through the
-  // near ones, from play: "fingers through the glass")
-  const jars = ([[-2.68, 0.12], [-2.32, -0.1], [-2.68, -0.17]] as const).map(([x, dz], i) => {
+  // (in the order he takes them, each stepped up to: the two he takes by the crate's front, where he stands clear of
+  // it, the third staying at its back; none on the side of the one he takes where his hand goes round it. Reached for
+  // from one spot, the far one first, his hand went through the near ones, from play: "fingers through the glass")
+  const jars = ([[-0.18, 0.13], [0.02, 0.13], [-0.18, -0.17]] as const).map(([dx, dz], i) => {
     const mesh = new Mesh(jarGeo(), new LitMaterial({ color: [0x6a2a14, 0x8a6a2a, 0x2a5a3a][i], roughness: 0.6 }));
     mesh.castShadow = true;
     dressJar(mesh, M);
-    return thing(g, mesh, V3(x, 0.8, kz + dz), new Quat(), jarGrip, new Quat(), 0.45);
+    return thing(g, mesh, V3(kx + dx, 0.8, kz + dz), new Quat(), jarGrip, new Quat(), 0.45);
   });
   // (the shelf's bare places, on the lowest shelf's left end over the crate's side of the counter)
   const slots = [0, 1].map((n) => V3(-1.25 - 1.7 / 2 + 0.18 + n * 0.16, 1.19, -hz + 0.15));
@@ -706,8 +710,8 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
     bowl: { at: tray.position.clone(), r: TRAY_R, floor: TRAY_FLOOR },
     ledger: ledger.page,
     book: ledger.book,
-    // (where he stocks from, beside the crate: he steps up to each jar from there)
-    stock: { stand: { x: -2.05, z: oz - 0.1, yaw: Math.PI }, jars, slots, hold: JAR_HOLD },
+    // (he goes round the crate's corner from beside it, midway between it and the counter)
+    stock: { stand: { x: -2.05, z: oz - 0.1, yaw: Math.PI }, corner: { x: kx + 0.62, z: kz + 0.55, yaw: Math.PI }, crates, jars, slots, hold: JAR_HOLD },
     aisle: -hz + 0.72,
     dust: {
       duster: theDuster, take: { x: 2.02, z: oz, yaw: 0 },

@@ -7,7 +7,8 @@ page's server and browser, `kept.mjs` and `askKept.mjs` the studio kept up, `wat
 was read as words, `kept.ts` when his fist is on a piece and his arm going with it, `like.mjs` a motion said as
 another's changes,
 `motion.ts` a motion's file, `tracks.ts` its keys, `keeper.ts` the tavern's keeper at a task (`--keeper`),
-`scholar.ts` the library's scholar at a round (`--scholar`), `looking.ts` how both are staged alone in their room and
+`merchant.ts` the shop's merchant at a task (`--merchant`), `scholar.ts` the library's scholar at a round
+(`--scholar`), `looking.ts` how they are staged alone in their room and
 pictured.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
@@ -54,6 +55,11 @@ was waiting for commands. What went wrong, so it isn't done again:
   put back was tuned by its numbers for an hour, from 5 cm in his apron to 13 cm in his chest, and the first strip showed
   why in 36 seconds (its corner was at his right, the broom in his left hand). From a save to the strip takes some 11 s
   with `--watch`.
+- **Odo greets the hero before he takes up a task**: a hero in his shop is a customer who has just come in, and a task
+  asked for at once was dropped for the greeting (`CALLED_IN` in `merchant.ts`). What he goes into is read against boxes
+  (`stock.crates`, his counter as one), as `lab odo` reads it: hand `crateReader` one more box to read one more thing.
+  Its counter is read by his hands' skin, where `lab odo` reads his arms' joints: his hand was 10 cm in it as his wrist
+  was 3. A play that starts at his desk breaks his work off, his fingers through its edge for a frame: not his day's.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio
