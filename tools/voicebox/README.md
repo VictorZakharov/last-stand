@@ -1,95 +1,110 @@
-# Village dialogue in Voicebox
+# Village dialogue with Chatterbox English
 
-Use this offline production tool to audition a written line as Bertram, Brother Hollis or Odo.
-Players download no speech model. The game keeps playing its existing recordings.
+Use one local [Chatterbox English model](https://huggingface.co/ResembleAI/chatterbox)
+for all three villagers. The game still plays recorded MP3s. Players need no server.
+The folder and command keep their old names so existing instructions still point here.
+The Voicebox app and its Qwen profiles are no longer needed. Leave any old takes alone.
 
 ## First run for Ken or his agent
 
-1. From the repository root, use Node 24 and put FFmpeg on PATH. Run
-   `node tools/voicebox/voicebox.mjs check`. This verifies the reference MP3 hashes and decodes
-   each clip in memory, even if Voicebox isn't installed.
-2. Install [Voicebox 0.7.3](https://github.com/jamiepine/voicebox/releases/tag/v0.7.3)
-   for the host OS and start it. See the [installation guide](https://docs.voicebox.sh/overview/installation).
-   Use a local backend on `127.0.0.1:17493`. Pick a drive with space for the model, cache and
-   backend before downloading. Enable CUDA on a supported NVIDIA machine.
-3. In Models, download **Qwen TTS 1.7B** (engine `qwen`, Base for cloning).
-   Allow about 4.6 GB for the model alone. VoiceDesign and CustomVoice serve different purposes.
-   With the server running, an agent can instead request the same download once using PowerShell.
+1. In the Last Stand checkout, use Node 24 with FFmpeg on PATH.
+   Run `node tools/voicebox/voicebox.mjs check`. This works offline, without a server.
+   It verifies the MP3s and prints the filenames the server will receive.
+2. Use [Chatterbox TTS Server](https://github.com/devnen/Chatterbox-TTS-Server/tree/915ae289340e10c6047f27f47e22eae9bf350c32)
+   on `127.0.0.1:8004`. Select **Original Chatterbox** in its settings and reload the model.
+   The client rejects Turbo and Multilingual. If you already have the server, skip the installation below.
+3. Run the verification and generation commands below from Last Stand. Keep the server open
+   while generating. Only the local server receives the reference WAVs and dialogue.
 
-```powershell
-$base = 'http://127.0.0.1:17493'
-Invoke-RestMethod "$base/health"
-$models = (Invoke-RestMethod "$base/models/status").models
-$model = $models | Where-Object model_name -eq 'qwen-tts-1.7B'
-if ($model -and !$model.downloaded -and !$model.downloading) {
-  Invoke-RestMethod "$base/models/download" -Method Post -ContentType application/json -Body '{"model_name":"qwen-tts-1.7B"}'
-}
+### Installing the server with Docker
+
+Keep the server checkout, Docker storage and model cache on a drive with room for several GB
+each. On Windows, check Docker Desktop's disk image location before building.
+Use a separate working directory outside the game. The example uses the upstream NVIDIA
+CUDA 12.8 build for a compatible GPU with Docker GPU access. For CPU, use `Dockerfile.cpu`
+and omit `--gpus all`. CPU renders can exceed the client's timeout.
+
+```sh
+git clone https://github.com/devnen/Chatterbox-TTS-Server.git
+cd Chatterbox-TTS-Server
+git checkout --detach 915ae289340e10c6047f27f47e22eae9bf350c32
 ```
 
-Repeat the models query until `downloaded` and `available` are true. For a standalone server,
-set `VOICEBOX_MODELS_DIR` and `HF_HUB_CACHE` to the same absolute models folder before launch.
-Set `HF_HOME`, `TEMP` and `TMP` on the same roomy drive. Start the installed backend with
-`--host 127.0.0.1 --port 17493 --data-dir <absolute-data-folder>`. Use only one backend.
-After downloading, the tested server also runs with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
+In this fresh server checkout, change `model.repo_id` in `config.yaml` from
+`chatterbox-turbo` to `chatterbox` before building. Keep the container's internal host
+`0.0.0.0` and publish the port on loopback only. For a native server set the host to
+`127.0.0.1` instead. Keep public sharing disabled.
 
-## Build profiles and speak
+```sh
+docker build -f Dockerfile.cu128 -t last-stand-chatterbox .
+docker run --rm --name ls-voices --gpus all -p 127.0.0.1:8004:8004 -v ls-models:/app/hf_cache -v ls-refs:/app/reference_audio last-stand-chatterbox
+```
 
-Run these commands from the repo root. Setup prepares every profile in the recipe. For one voice,
-`say` also handles setup on its own. Pass the entire new line as one quoted argument.
+The first start downloads the model. Wait for [model info](http://127.0.0.1:8004/api/model-info)
+to show `"loaded": true` and `"type": "original"`. In a second terminal, return to the game
+checkout. Stop your container with `docker stop ls-voices` when finished. The named volumes
+keep model files and reference clips between runs.
+
+## Generate dialogue
 
 ```sh
 node tools/voicebox/voicebox.mjs setup
 node tools/voicebox/voicebox.mjs say bertram "Mind the foam! There's ale under there, I promise."
 node tools/voicebox/voicebox.mjs say hollis "We'll put a bookmark there, shall we?"
-node tools/voicebox/voicebox.mjs say odo "Gear for gear. What will it be?"
+node tools/voicebox/voicebox.mjs say odo "Gear for gear! What will it be?"
 ```
 
-Run one short line at a time. The first can take a minute to load the model.
-The helper requests cancellation after 110 seconds of polling. If interrupted, check Voicebox
-history for an active job before retrying. Stop a standalone server you started when done.
+Replace the quoted words with the new line. `setup` prepares all voices or just one
+(`setup odo`). Each `say` also prepares its speaker. The server reuses identical references
+by filename. Each take prints its own WAV path under `tools/voicebox/out/`. No manual JSON
+import, transcript, speaker ID from another machine or training step is needed.
 
-Each successful take prints the path of a new WAV under `tools/voicebox/out/`.
-Listen there or in Voicebox history. Adjust punctuation for pauses and spell tricky names
-phonetically in the spoken text if needed. Leave the reference transcript verbatim.
-The MP3s below let you compare the same words without feeding the test line to the synthesizer.
+Run one short line at a time. The helper requests a single continuous performance.
+If a request times out after 110 seconds, check the server log before retrying.
+The server may still be rendering after the client disconnects.
 
-| Speaker | Reference in src/audio | Original for comparison in src/audio |
-| --- | --- | --- |
-| Bertram | `bertram/house2.mp3` | `bertram/ale2.mp3` |
-| Brother Hollis | `hollis/hunt.mp3` | `hollis/resign.mp3` |
-| Odo | `odo/village.mp3` | `odo/start.mp3` |
+## Selected takes
+
+[The recipe](village-voices.json) uses seed `1547`. Filenames below are relative to each
+speaker's directory under `src/audio/`. Use the comparison clip to judge the same words.
+It is never sent to the model.
+
+| Character | Reference | Comparison | Exaggeration | CFG weight | Temperature |
+| --- | --- | --- | ---: | ---: | ---: |
+| Bertram | `bitter1.mp3` | `ale2.mp3` | 0.50 | 0.50 | 0.80 |
+| Hollis | `hunt.mp3` | `resign.mp3` | 0.50 | 0.50 | 0.80 |
+| Odo | `self.mp3` | `start.mp3` | 0.62 | 0.55 | 0.72 |
+
+Bertram's reference sets up a joke. Hollis uses a library story. Odo's introduction
+gives him the confident sales pitch. Keep the exclamation mark after the second “gear”
+for his audition. If a line feels flat, try a reference with the right delivery, then
+adjust one setting at a time. Listen for changes in accent, extra syllables and lost words.
+
+The auditions used Chatterbox 0.1.7 and [these model weights](https://huggingface.co/ResembleAI/chatterbox/tree/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18).
+The server controls its own dependencies and downloads. The client checks the loaded model
+type. The revision in the recipe records provenance. Hardware and server versions can change a take.
 
 ## Clone another character
 
-1. Choose an English recording you have permission to use for voice cloning. Start with
-   roughly 6–12 seconds of clean speech in the character's usual accent and delivery.
-   Listen for music, sound effects, echo or a second speaker and choose a cleaner take if
-   you hear any. Save a different line for comparison.
-2. Use an approved MP3 at `src/audio/<speaker>/<clip>.mp3`. The folder accepts lowercase
-   letters only. The filename stem accepts letters, digits, underscores and hyphens.
-   For a new asset, check the [audio rules](../../src/audio/AGENTS.md) and permission
-   to publish the recording before committing it.
-3. From the repo root, replace the example path below with the actual MP3 path. Hash the
-   final MP3 before Voicebox converts it. PowerShell prints the lowercase SHA-256 digest.
+1. Pick a clean, single-speaker recording with permission to clone the voice and publish
+   the reference. Start with 4–10 seconds in the intended mood. Avoid music, echo and
+   overlapping dialogue. Keep another line aside for comparison.
+2. Follow the [audio rules](../../src/audio/AGENTS.md) for an approved MP3 under
+   `src/audio/<speaker>/<clip>.mp3`. Use lowercase letters for the folder and speaker ID,
+   and letters, digits, underscores or hyphens for the filename stem.
+3. From the game root, hash the final MP3. Substitute the real path in this PowerShell command.
 
 ```powershell
 (Get-FileHash -Algorithm SHA256 -LiteralPath 'src/audio/mira/greeting.mp3').Hash.ToLowerInvariant()
 ```
 
-4. In [village-voices.json](village-voices.json), copy one object inside `voices`.
-   Separate adjacent objects with a comma. Change all five fields and leave the shared
-   generation settings alone.
-
-| Field | What to enter |
-| --- | --- |
-| `id` | A unique command-line name using lowercase letters only, such as `mira` |
-| `name` | A unique local Voicebox profile name, such as `Mira - Greeting reference` |
-| `reference` | The same repo-relative MP3 path you hashed, using forward slashes |
-| `sha256` | The 64 lowercase hexadecimal characters from the command |
-| `transcript` | Exactly what the speaker says in the reference, including repeats and contractions. Punctuate the pauses you hear. |
-
-5. Replace `mira` below with the new ID. Run `check` offline first. Then start Voicebox,
-   run `setup` for that speaker and use `say` with the words from the separate comparison line.
+4. Copy Odo's object inside `voices` in the recipe, separating entries with a comma.
+   Set a unique `id`, the repo-relative `reference` with forward slashes and the lowercase
+   `sha256` from step 3. Start with `exaggeration` and `cfg_weight` at 0.5 and `temperature` at 0.8.
+   Omit `prepare` on new recordings. Bertram and Hollis alone use it to recreate the
+   exact earlier reference samples. Its start and exclusive end are sample indices at
+   24 kHz, offset is in signed 16-bit PCM units, and pad is silence in samples on each side.
+5. Replace `mira` and the example text below. Compare the result against the held-out line.
 
 ```sh
 node tools/voicebox/voicebox.mjs check mira
@@ -97,29 +112,8 @@ node tools/voicebox/voicebox.mjs setup mira
 node tools/voicebox/voicebox.mjs say mira "Will you be staying for supper?"
 ```
 
-Compare the generated WAV with the second recording for accent, pace, emphasis and missing
-words. If the voice sounds wrong, check the transcript against the reference first. If you
-switch clips, update the path, hash and transcript together and use a fresh profile name.
-
-## What travels with the checkout
-
-[The recipe](village-voices.json) points to Ken's ElevenLabs recordings and stores their
-transcripts, checksums and generation settings. The helper reads it directly. There is no
-JSON import step in the app. A profile pairs a mono 24 kHz PCM16 WAV with its transcript.
-Qwen uses that pair at generation time without training new weights. The profile ID, sample
-copy, model and generated history stay on each machine. Use the recordings only within the
-rights granted for the project.
-
-The recipe records the [tested model snapshot](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base/tree/fd4b254389122332181a7c3db7f27e918eec64e3).
-The helper checks the installed model ID, without enforcing the snapshot. Even with the same
-seed, versions and hardware can change the delivery.
-
-Setup reuses a matching cloned profile by name, single transcript and source hash when recorded.
-It cannot verify the audio in a manually edited profile. If the reference changes, review the
-hash and words together and give the new recipe a fresh profile name. If setup stopped during
-upload or a name collides, inspect and rename the local profile in Voicebox, then rerun setup.
-The helper never deletes profiles.
-
-Keep takes and exports out of Git. To ship an approved line, follow the speaker's
-[recording instructions](../../src/audio/AGENTS.md) and the notes in their audio folder for
-encoding, dialogue text and pose timing. Check the performance against the new audio in game.
+When changing an existing reference, review the checksum and any preparation settings together.
+Run `node --test tools/voicebox/test/chatterbox.test.mjs` to verify the three selected recipes
+and the server requests offline. Keep model files, generated takes and server data out of Git.
+For an approved in-game line, follow the character's encoding and pose timing notes and check
+the performance in game.

@@ -1,34 +1,43 @@
 {
-  "voicebox": "0.7.3",
-  "engine": "qwen",
-  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
-  "language": "en",
+  "model": "ResembleAI/chatterbox",
+  "revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
   "seed": 1547,
-  "normalize": true,
-  "referenceFormat": "Decode the repository MP3 to mono PCM16 WAV at 24000 Hz with ffmpeg.",
   "voices": [
     {
       "id": "bertram",
-      "name": "Bertram - Tavern reference",
-      "reference": "src/audio/bertram/house2.mp3",
-      "sha256": "c2b347f8a45cfafeda3becf6a34933d6c4a7ca79ef55c610671c38915f4a15f9",
-      "transcript": "Folks say this fire's never gone out. True enough. The winter the roof fell in, Mum carried the last coal to the bakehouse in a soup ladle."
+      "reference": "src/audio/bertram/bitter1.mp3",
+      "sha256": "431189422557d27162a37421fd1f34b2834eb648da94336a6d66fc1c96f16bf0",
+      "prepare": {
+        "start": 1536,
+        "end": 82944,
+        "offset": 13,
+        "pad": 2400
+      },
+      "exaggeration": 0.5,
+      "cfg_weight": 0.5,
+      "temperature": 0.8
     },
     {
       "id": "hollis",
-      "name": "Brother Hollis - Library reference",
       "reference": "src/audio/hollis/hunt.mp3",
       "sha256": "9ca7b5d662f46e54e774f7873a1f59128c3f71a87b76b637db1a38243a4ea935",
-      "transcript": "I asked Bertram if he'd seen a page. He lifted his mug to check. Look indoors as well. One blew straight back into my own library."
+      "prepare": {
+        "start": 0,
+        "end": 217600,
+        "offset": 11,
+        "pad": 1600
+      },
+      "exaggeration": 0.5,
+      "cfg_weight": 0.5,
+      "temperature": 0.8
     },
     {
       "id": "odo",
-      "name": "Odo - Village reference",
-      "reference": "src/audio/odo/village.mp3",
-      "sha256": "d44c99494d5466416fc60a974264e8ae992e3ccd447ff07ccdaa05faf8381439",
-      "transcript": "Good people, plain shelves. Hollis has books, Bertram has beer, and I have everything worth looking at."
+      "reference": "src/audio/odo/self.mp3",
+      "sha256": "608343466465be2cb8dfd637eb570af4daff0da3f66e11ececd67459629247b3",
+      "exaggeration": 0.62,
+      "cfg_weight": 0.55,
+      "temperature": 0.72
     }
-  ],
-  "modelSize": "1.7B"
+  ]
 }
