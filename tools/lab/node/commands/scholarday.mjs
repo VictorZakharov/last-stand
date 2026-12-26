@@ -3,7 +3,7 @@
 import { tunesFrom } from '../commandKit.mjs';
 import { SETUP_OPTIONS } from '../optionKit.mjs';
 
-const DEFAULT_ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
+const DEFAULT_ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven', 'loop'];
 /** `grips` takes minutes, so it's run only when asked for */
 const ROUND_NAMES = [...DEFAULT_ROUNDS, 'grips'];
 
@@ -13,7 +13,7 @@ export default {
     + 'measure: no joint and no speed of his jumping as he sits, rises, turns and walks, his hands, his book and his '
     + 'chair where they should be, his shoes neither in the floor nor dragged along it, his boots under his coat, '
     + 'its hem and the cord along it hanging as cloth '
-    + '(`--rounds browse,keep,restock,tidy,globe,uneven`, some seconds each, all by default; `grips` a book taken at '
+    + '(`--rounds browse,keep,restock,tidy,globe,uneven,loop`, some seconds each, all by default; `grips` a book taken at '
     + 'every shelf, minutes; `--trail` his legs frame by frame round each jump, `--canary` what holds each of these '
     + 'taken away). Confirm with `lab scholar`: his looks, his talk and a hero in his way are read there alone',
   help: 'the library\'s scholar through his rounds, read every frame, without a browser',

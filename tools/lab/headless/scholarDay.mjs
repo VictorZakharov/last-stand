@@ -16,9 +16,10 @@ const SITS_IN = 600;
 const READS = 240;
 /** the most frames a round takes (`--legs`) */
 const ROUND_FRAMES = 6000;
-/** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths. (`grips`, asked
- *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
-export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
+/** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths, and `loop` his
+ *  reading at his table, all 64 seconds of it, last, as it leaves his place in it changed. (`grips`, asked for by
+ *  name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
+export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven', 'loop'];
 /** the canary's faults, planted in turn, each set over the one before it: his feet left to wait till their places are
  *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his coat's lengths gone over once a
  *  step, too seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and
@@ -142,7 +143,7 @@ export async function scholarDay(options) {
   const { host, step, scholar, rounds, group, away } = await hisLibrary(tunes, day);
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
-  const { jointsOf } = await host.load('/tools/lab/page/scholar.ts');
+  const { jointsOf, walkLoop } = await host.load('/tools/lab/page/scholar.ts');
   const jumps = justLegs ? new BeatJumps(scholar, rounds, jointsOf(scholar)) : null;
   const legs = trail ? new LegTrail(scholar, rounds) : null;
   const feet = new FeetWatch(scholar, rounds);
@@ -172,6 +173,15 @@ export async function scholarDay(options) {
         for (let f = 0; f < SITS_IN && scholar.act.sit < 1; f++) step();
         step();
         if (name === 'restock' && !rounds.gaps) bookKept(step, scholar, rounds, atShelf);
+        if (name === 'loop') {
+          if (justLegs) continue;
+          const read = walkLoop(scholar, false);
+          problems.push(...read.problems.map((problem) => `loop: ${problem}`));
+          say(`his reading: ${read.lines.join('\n  ')}`);
+          if (tries.length > 1) say(read.problems.map((problem) => `  ${problem}`).join('\n'));
+          say(`-- loop: ${((performance.now() - began) / 1000).toFixed(0)} s`);
+          continue;
+        }
         if (name === 'grips') {
           if (justLegs) continue;
           const swept = await gripsSwept(lab, scholar, rounds);
