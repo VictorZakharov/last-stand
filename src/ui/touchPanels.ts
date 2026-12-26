@@ -16,9 +16,8 @@ import { FACE, artLoaded, faceKey, paintFace } from './slotFace';
 import type { TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
 import { badgeWords, whatsNewUnseen } from './whatsNew';
+import { HUD_ROUND } from './hudLook';
 
-const ROUND_FILL = 'rgba(10,9,11,.75)';
-const ROUND_LINE = 'rgba(160,124,70,.6)';
 const HIGHLIGHT = '#f0c860';
 /** the skill buttons' look: their opacity, an empty one's, the cooldown's shade, the seconds left */
 const SLOT_OPACITY = 0.92;
@@ -79,7 +78,6 @@ function followRound(round: Round): void {
     if (count) round.badge.words.say(badgeWords(count), BADGE);
   }
   const k = scale();
-  round.button.look({ radius: 999, border: ROUND_LINE });
   round.button.style({ border: 1 / k });
   const svg = [...page!.querySelectorAll('svg')].find((icon) => icon.checkVisibility()) ?? null;
   if (!svg) return;
@@ -189,7 +187,7 @@ let pills: Pill[] = [];
 
 function makePill(page: HTMLElement): Pill {
   const root = new Panel(rootOf(), { position: 'absolute', border: 1, overflow: 'hidden', alignItems: 'center',
-    justify: 'center' }, { fill: 'rgba(8,7,9,.78)', radius: 24 });
+    justify: 'center' }, { ...HUD_ROUND, radius: 24 });
   const fill = new Panel(root, { position: 'absolute', inset: [0, 'auto', 0, 0] });
   const words = new Panel(root);
   standIn(page, root);
@@ -248,7 +246,7 @@ function follow(): void {
   if (!rounds.length) {
     for (const [id, side] of ROUND) {
       const button = new Panel(rootOf(), { position: 'absolute', alignItems: 'center', justify: 'center' },
-        { fill: ROUND_FILL });
+        HUD_ROUND);
       const icon = new Panel(button, { width: side, height: side });
       // (over the pause button's corner: a number new in What's new, as on its tab)
       const badge = id === 'btn-pause' ? pauseBadge(button) : undefined;

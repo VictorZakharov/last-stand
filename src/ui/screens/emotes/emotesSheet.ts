@@ -1,5 +1,6 @@
 // The wheel and its touch opener, drawn by the engine. The brass dial is a cached kit picture.
 import { accent } from '../../diagFrame';
+import { HUD_ROUND } from '../../hudLook';
 import { cachedId } from '../../domCache';
 import { HUB_SHARE, sliceAngle, wheelArt } from './wheelArt';
 import { easeOut } from '../../kit/motion';
@@ -81,10 +82,10 @@ const OPENER: Sheet = [
     hits: true,
     box: () => ({ position: 'absolute', inset: [buttonTop(), 'auto', 'auto', LEFT_CSS / uiScales.touch], width: BUTTON,
       height: BUTTON, alignItems: 'center', justify: 'center', border: 1 }),
-    look: { fill: 'rgba(10,9,11,.75)', border: 'rgba(160,124,70,.6)', radius: BUTTON / 2 },
+    look: HUD_ROUND,
     text: () => ({ size: 24, color: accent(), align: 'center', whole: true }),
   },
-  { at: '#emote-btn.on', look: () => ({ fill: 'rgba(10,9,11,.75)', border: accent(), radius: BUTTON / 2 }) },
+  { at: '#emote-btn.on', look: () => ({ border: accent() }) },
   { at: '#emote-btn.hidden', box: { display: 'none' } },
 ];
 

@@ -10,3 +10,9 @@ export const HUD_INSET: PanelLook = {
 export const HUD_KEY: PanelLook = {
   fill: ['#4a2d12', '#1a1008'], border: '#bb8c52', radius: 5,
 };
+
+/** The small buttons around the edges of the screen, lit above the icon. */
+export const HUD_ROUND: PanelLook = {
+  fill: ['#513317ee', '#100a06de'], radial: { y: .24, stop: .84 },
+  radius: 999, border: '#c3945b', shadow: { blur: 5, y: 2, color: 'rgba(0,0,0,.6)' },
+};

@@ -14,7 +14,7 @@ import { reducedMotion } from './kit/motion';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import { accent } from './diagFrame';
-import { HUD_INSET, HUD_KEY } from './hudLook';
+import { HUD_INSET, HUD_KEY, HUD_ROUND } from './hudLook';
 import { cachedId, hasKept, idOpen } from './domCache';
 import { cornerKept } from './statusRowAt';
 import { statusRowSpan, type RowSpan } from './statusRowPanels';
@@ -320,7 +320,7 @@ function followButton(): void {
   if (!chatButton) {
     const root = new Panel(null, { position: 'absolute', inset: 0 }, {}, 'touch');
     const button = new Panel(root, { position: 'absolute', width: BUTTON, height: BUTTON, alignItems: 'center',
-      justify: 'center', border: 1 }, { fill: 'rgba(10,9,11,.75)', radius: BUTTON / 2 });
+      justify: 'center', border: 1 }, HUD_ROUND);
     new Panel(button, { width: 20, height: 20 });
     pressable({ panel: button, mirror: page, keepsFocus: true });
     standIn(page, button);
@@ -332,7 +332,7 @@ function followButton(): void {
   const leftCss = beside > 0 ? beside + BUTTON_BESIDE_CSS : BUTTON_LEFT_CSS;
   chatButton.button.style({ inset: [BUTTON_TOP, 'auto', 'auto', css(leftCss, 'touch')] });
   const on = hasKept(page, 'on');
-  chatButton.button.look({ border: on ? accent() : 'rgba(160,124,70,.6)' });
+  chatButton.button.look({ border: on ? accent() : HUD_ROUND.border });
   const colour = accent();
   chatButton.button.inside[0].picture(`chat bubble ${colour}`, 20, 20, paintBubble(20, colour));
 }
