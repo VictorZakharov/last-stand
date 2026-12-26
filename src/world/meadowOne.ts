@@ -16,9 +16,10 @@ import { tunable } from '../core/tuning';
  *  as they were counted, each half as wide) */
 // (all of it within 16 m: the lobby's view from above stands 12 to 16 m off the grass it shows, and kept to 10 m
 // it showed half of it there, the ground bare between the tufts)
-// (`leastTufts`: where the level draws tufts, High's: half of them however far, the grass still a meadow from the
-// furthest zoom out)
-export const ONE_GRASS = tunable('oneGrass', { reach: 16, fall: 2, least: 0.25, leastTufts: 0.5 });
+// (`leastTufts`: where the level draws tufts, High's: keep 100% of tufts across the whole top-down view at every
+// zoom, and out to 24 m in close views before thinning gently to 0.48 past the cottages so third-person stays under
+// the 1M-triangle High frame budget)
+export const ONE_GRASS = tunable('oneGrass', { reach: 16, fall: 2, least: 0.25, leastTufts: 0.48 });
 
 /** the eye's distance the blades are drawn in four segments within (m), and how far the last ring goes on the
  *  ground (m) */

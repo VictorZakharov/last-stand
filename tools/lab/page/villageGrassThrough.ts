@@ -96,9 +96,12 @@ interface Maps {
 function readMaps(): Maps {
   const meadow = G.arena.village!.meadow;
   const half = (meadow.userData.mask as { half: number }).half;
-  const canvas = (meadow.userData.maskTexture as CanvasTexture).image as HTMLCanvasElement;
-  const maskSide = canvas.width;
-  const pixels = canvas.getContext('2d')!.getImageData(0, 0, maskSide, maskSide).data;
+  const img = (meadow.userData.maskTexture as CanvasTexture | DataTexture).image as
+    HTMLCanvasElement | { width: number; data: Uint8Array };
+  const maskSide = img.width;
+  const pixels = 'data' in img && img.data
+    ? img.data
+    : (img as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, maskSide, maskSide).data;
   const mask = new Float32Array(maskSide * maskSide);
   for (let i = 0; i < mask.length; i++) mask[i] = pixels[i * 4] / 255;
   const solidsTexture = meadow.userData.solids as DataTexture;

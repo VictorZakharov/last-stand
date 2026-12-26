@@ -15,7 +15,8 @@ import { Light, Node, Ray, Vec2, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
-import { faceCamera, viewMode } from '../../../src/core/renderer';
+import { faceCamera, setZoom, viewMode } from '../../../src/core/renderer';
+import { CAMERA } from '../../../src/data/balance';
 import {
   focusOf, moveMeadowFocus,
 } from '../../../src/world/meadow';
@@ -281,21 +282,25 @@ export async function grassRingsGentle(lab: Lab, canary: boolean): Promise<Light
   return { lines: [line], problems, caught: null, moments: [] };
 }
 
-/** the most of a band's light that may change in a stride from above (the frame's a share of a blade's pixel) */
-const MOST_ABOVE = 0.03;
+/** the most of a band's light that may change in a walk from above (a share of its light) */
+const MOST_ABOVE = 0.01;
+/** how far the rings' middle moves from above (m): wide enough that any distance-thinning circle sweeps across the
+ *  frame (a 0.5 m nudge changed only 0.3% even while High thinned from 100% to 50% across the hero at lobby zoom) */
+const ABOVE_WALK = 6;
 /** a band read from above: its blades' pixels (a band there is small on the screen), and the share of it they cover
  *  (roads and roofs lie across every band) */
 const ABOVE_FEWEST = 100;
 const ABOVE_COVER = 0.2;
 
-/** From above, no band's light changes as he walks a stride (from play, "in top down, grass is visibly redrawing as I'm
- *  moving around": the rings' hand-overs lay in the frame). `canary` draws the rings as they were. */
+/** From above, no band's light changes as he walks across the meadow (from play, "grass on high has a circle of
+ *  change as I move around... top down view, most visible"). `canary` thins the far grass in the second frame. */
 export async function grassStillFromAbove(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const kept = viewMode();
   holdHour(HOUR);
   let bands: [number, number][];
   try {
     await viewBy(lab, 'top');
+    setZoom(CAMERA.lobbyZoom);
     G.player.walkTo = null;
     G.player.place(STAND, FACING);
     await lab.step(SETTLE);
@@ -303,7 +308,7 @@ export async function grassStillFromAbove(lab: Lab, canary: boolean): Promise<Li
     try {
       const focus = focusOf(G.camera, new Vec2());
       const sight = G.camera.getWorldDirection(new Vec3());
-      const ahead = new Vec2(sight.x, sight.z).normalize().multiplyScalar(STRIDE);
+      const ahead = new Vec2(sight.x, sight.z).normalize().multiplyScalar(ABOVE_WALK);
       bands = pixelsChanged(...bladesAlone(lab, ahead, canary), focus, ABOVE_FEWEST, ABOVE_COVER);
     } finally {
       G.player.obj.visible = true;
@@ -315,7 +320,7 @@ export async function grassStillFromAbove(lab: Lab, canary: boolean): Promise<Li
   if (bands.length < 5) throw new Error(`lab: village: only ${bands.length} bands of grass from above`);
   const [worstAt, worst] = bands.reduce((a, b) => (b[1] > a[1] ? b : a));
   const percent = (v: number): string => `${(v * 100).toFixed(1)}%`;
-  const line = `grass from above in a ${STRIDE} m stride: the most of a band's light changed ${percent(worst)} `
+  const line = `grass from above in a ${ABOVE_WALK} m walk: the most of a band's light changed ${percent(worst)} `
     + `(${worstAt} m out; at most ${percent(MOST_ABOVE)}); by band: `
     + bands.map(([at, share]) => `${at}:${percent(share)}`).join(' ');
   const seen = worst > MOST_ABOVE;
