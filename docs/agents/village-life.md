@@ -66,10 +66,11 @@ and says where a plot fits).
 - **Getting out of the way** (`stepsAside`): look ahead 0.52 s and share an escape path. Pushing an animal's root
   away from boots every frame made the animal slide sideways without taking a step. Chickens flee an approach
   sooner and sometimes flap clear. Each game derives the bound from the shared destination and distance left.
-  After two seconds still, a hero can be greeted by a familiar dog or a cat. A hen pecks beside the hero.
+  After two seconds still, a hero can be greeted by a familiar dog or cat. A hen pecks beside the hero.
 - `petVisits.ts` offers a first visit after a quiet wait nearby. The leader steers the animal. Its visitor owns
-  the camera and the hand reaching down to the dog's head. `petTrust.ts` remembers the dog across heroes in a save slot.
-  Check with `npm run lab -- villagelife --only pets` (also `--canary`).
+  the camera, the ball and the hand reaching down to its head. `petTrust.ts` saves the dog and each cat separately
+  in the slot's shared lists. The cat's following route uses its own retry time because a greeting may already be
+  pending as the hero walks off. Check with `npm run lab -- villagelife --only pets` (also `--canary`).
 - `beasts/dog.ts` and `beasts/dogFace.ts` use the same head joint for the skull, eyes and the visitor's palm target.
   Keep the body's box past the nape. Ending it at z = 0.31 cut through the ruff and left daylight under the chin.
   `petVisits.ts` moves the palm over the crown in head space and lifts it for the return. `villagelife --only pets`
