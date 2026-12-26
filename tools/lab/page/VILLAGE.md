@@ -29,6 +29,10 @@ place, never at the end.
   `chestHoard`'s `redraw`). It showed as the sweep reading the Homestead's rooms 56,256 triangles apart by what
   ran before it. A reading that moves by one exact number between runs is one thing drawn or not: name it.
 - `villageClickWalk.ts`: a spot it clicks keeps 2 m from every object out of doors (`OFF_OBJECTS`), and off the panels the engine draws on its canvas (`overPanels`, which the page's own lookup takes for the canvas): with the training yard made larger, the first open way round the square was 0.6 m from the ghost by the yard's gate, and a click there walked him to the ghost, 1.3 m short of it; with the bag open that way's spot lay under the bag's panel and walked him nowhere.
+- `villageCryptFaces.ts`: the crypt's way built once more, unmerged, in materials told apart by name, read by
+  `coplanar.ts` within 5 mm (a curio's 0.3 mm is for a hand's reach; the crest's 4 mm flickered from the square).
+  Faces looking straight down are left out: what stands on a step meets it by those, unseen. Its canary's slab went
+  unseen, and so would a small part on a large one: each pair is read from both sides (`eachPairOnce`).
 - `villageCullBoxes.ts`: the canary reads every box before it moves its stone: read after, the box was where the
   stone had been moved to, and it was "caught" by the chest's hoard alone. It asks for that stone by itself now.
   Where the stone lies is read once the ruins sleep: in the suite a check before it had left them awake, and it read

@@ -12,7 +12,7 @@ import { uiScales } from './scale';
 import { WAR_TABLE_SHEET } from './warTableSheet';
 import { fitTable } from './warTableMotion';
 import { bindTableZoom } from './warTableZoom';
-import { bevel, ruleLine, sprigs, titleSprigs, warmEdge } from './pauseArt';
+import { bevel, divider, ruleLine, sprigs, titleSprigs, warmEdge } from './pauseArt';
 import { chronicleButtons, recordWell, seal } from './chronicleArt';
 import { binding, BRASS_BUTTONS } from './coopArt';
 import { brassSelector, flanked } from './dialogArt';
@@ -204,6 +204,8 @@ const CARD: Sheet = [
   { at: `${gate} .vc-sub`, text: { color: '#d5bd99' } },
   { at: `${gate} .br-label`, text: { color: '#dab886' } },
   { at: `${gate} #opt-wave button`, text: { color: CREAM } },
+  // (its own dark ground and edges covered the selector's brass frame over the wave's whole width)
+  { at: `${gate} #opt-wave .wv-val`, paint: divider, look: { fill: 'transparent', border: 'transparent' }, box: { border: 0, padding: [6, 9] } },
   { at: `${gate} .vc-close`, text: { color: '#d5bd99' } },
   // the war table's custom battle, on the portal's page (ui/warTableSheet.ts)
   ...WAR_TABLE_SHEET,

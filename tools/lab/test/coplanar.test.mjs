@@ -1,7 +1,7 @@
 // Surfaces drawn over each other (page/coplanar.ts): faces of two parts in one plane, facing the same way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { overlapsOf } from '../page/coplanar.ts';
+import { eachPairOnce, overlapsOf } from '../page/coplanar.ts';
 
 /** a square 1 cm a side at height `y`, facing up (`up`) or down, as two triangles */
 function square(y, up = true) {
@@ -37,4 +37,13 @@ test('squares back to back do not', () => {
 test('one part\'s own faces do not', () => {
   const [triangles] = scene(square(0), square(0));
   assert.equal(overlapsOf(triangles, [0, 0, 0, 0]).length, 0);
+});
+
+test('a small part on a large one is found, whichever comes first', () => {
+  const large = square(0).map((v, i) => (i % 3 === 1 ? v : v * 100));
+  const small = square(0.0001).map((v, i) => (i % 3 === 1 ? v : v + 0.2));
+  const onlyOneWay = overlapsOf(...scene(large, small));
+  assert.deepEqual(onlyOneWay.map(({ a, b }) => [a, b]), [[1, 0]]);
+  assert.equal(eachPairOnce(onlyOneWay).length, 1);
+  assert.equal(eachPairOnce(overlapsOf(...scene(square(0), square(0.0001)))).length, 1);
 });

@@ -437,6 +437,7 @@ place, never at the end.
 - `uiTouch.ts`: after each state closes, `ui.ts` gives the mouse back (`mouseBack`: a move that moves, out of
   touch mode): a touch state left the game in touch mode, and the states after it read the touch layout, the
   skill bar hidden.
+- `uiVillageCard.ts`: the wave selector's frame is read off the drawn frame, over a key and over the number.
 - `uiVillageHud.ts`: the tracker's canary is read a few frames after its height is set: the engine follows the
   page's `#training` a frame later (`trainingPanel.ts`), and read at once it went unseen at every screen.
 - `uiVillageMapArms.ts`: the world seen through his arms as he holds the map, in the `faces` look with the sheet

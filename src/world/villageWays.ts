@@ -145,7 +145,8 @@ function buildTomb(g: Node, wall: Wall, M: WayMats, stone: Material, slate: Mate
     const wide = podiumHalf - doorHalf;
     boxOut(tomb, wide, 0, P, door, back + 0.7, s * (doorHalf + wide / 2), stone);
   }
-  boxOut(tomb, doorHalf * 2, 0, P, door + well, back + 0.7, 0, stone);
+  // (behind the dark at the stair's foot: level with it, the two flickered)
+  boxOut(tomb, doorHalf * 2, 0, P, back - 0.1, back + 0.7, 0, stone);
   // the body: its walls either side of the stair down, over it, and behind its foot (dark, where it goes on down)
   for (const s of [-1, 1]) boxOut(tomb, half - doorHalf, P, eave - P, door, back, s * (doorHalf + (half - doorHalf) / 2), stone);
   boxOut(tomb, doorHalf * 2, P + doorHigh, eave - P - doorHigh, door, back, 0, stone);
@@ -202,7 +203,8 @@ function buildTomb(g: Node, wall: Wall, M: WayMats, stone: Material, slate: Mate
     slab.position.set(s * span / 2, eave + roof / 2 + 0.12, -(from + to) / 2);
     slab.rotation.z = -s * slope;
   }
-  boxOut(tomb, 0.36, eave + roof, 0.3, from, to, 0, M.coping, 0.4);
+  // (past the slabs' ends: level with them, the roof's peak flickered over the gate)
+  boxOut(tomb, 0.36, eave + roof, 0.3, from - 0.08, to + 0.08, 0, M.coping, 0.4);
   const gable = new Outline();
   gable.moveTo(-span + 0.15, 0);
   gable.lineTo(span - 0.15, 0);

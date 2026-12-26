@@ -98,6 +98,20 @@ export function overlapsOf(triangles: ArrayLike<number>, parts: ArrayLike<number
   return [...found.values()];
 }
 
+/**
+ * `overlaps` with each two parts once, whichever lies on the other: the reading with the larger area. A small part's
+ * samples all lie on a large one, whose own few miss it, so the pair is often found from the small one's side alone.
+ */
+export function eachPairOnce(overlaps: readonly Overlap[]): Overlap[] {
+  const pairs = new Map<string, Overlap>();
+  for (const overlap of overlaps) {
+    const key = `${Math.min(overlap.a, overlap.b)} ${Math.max(overlap.a, overlap.b)}`;
+    const kept = pairs.get(key);
+    if (!kept || kept.area < overlap.area) pairs.set(key, overlap);
+  }
+  return [...pairs.values()];
+}
+
 /** the samples a triangle is read at */
 const SAMPLES = 4;
 

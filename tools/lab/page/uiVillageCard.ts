@@ -8,6 +8,8 @@ import { selectTraining } from '../../../src/ui/menus';
 import { drawnFor } from '../../../src/ui/kit/press';
 import { VILLAGE_OBJECTS, type VillageObject, type VillageUse } from '../../../src/data/village';
 import { boxOf, seenOf, type Lab } from './lab';
+import { drawNow } from './light';
+import { drawnCanvas, webGpuPixels } from './pixels';
 import { caught, type Found } from './uiKit';
 
 /** frames for the card to be written and drawn */
@@ -57,10 +59,43 @@ const PLANT_FRAMES = 2;
 const within = (inner: DOMRect, outer: DOMRect): boolean => inner.left >= outer.left - 0.5
   && inner.right <= outer.right + 0.5 && inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5;
 
+/** how far down from the selector's top its brass is looked for (css px), and the least of its light over a key that the
+ *  value between the keys must show too */
+const FRAME_DEEP = 3;
+const FRAME_KEPT = 0.6;
+/** where the canary reads instead: this far down, on the card's bare ground over the selector (css px) */
+const OFF_FRAME = -7;
+
+/** The wave selector's brass frame read along its top off the frame drawn: over the wave's own number it's as bright as
+ *  over the key before it (from play: the number's dark ground covered the frame over its whole width). */
+function frameChecked(lab: Lab, canary: boolean): Found {
+  const selector = boxOf(document.getElementById('opt-wave')!);
+  const [key, value] = ['button', '.wv-val'].map((each) => boxOf(document.querySelector(`#opt-wave ${each}`)!));
+  drawNow(lab);
+  const scale = drawnCanvas().width / innerWidth;
+  const brightest = (over: DOMRect, down: number): number => {
+    const left = over.left + over.width * 0.4;
+    const area = { left, top: selector.top + down, width: over.width * 0.2, height: FRAME_DEEP };
+    const { data } = webGpuPixels({
+      left: area.left * scale, top: area.top * scale, width: area.width * scale, height: area.height * scale,
+    });
+    let most = 0;
+    for (let i = 0; i < data.length; i += 4) most = Math.max(most, data[i] + data[i + 1] + data[i + 2]);
+    return most / 3;
+  };
+  const over = [brightest(key, 0), brightest(value, canary ? OFF_FRAME : 0)];
+  const [onKey, onValue] = over.map((light) => light.toFixed(0));
+  const lines = [`  the selector's frame: ${onKey} of 255 over a key, ${onValue} over the wave`];
+  const broken = over[1] < over[0] * FRAME_KEPT;
+  return { lines, problems: broken ? [`card portal: the selector's frame is broken over the wave (${onValue} of ${onKey})`] : [] };
+}
+
 /** The card within the window, its title and its page's control shown. */
 export async function cardChecked(lab: Lab, page: CardPage, canary: boolean): Promise<Found> {
   const control = CONTROL[page];
   const controlElement = document.querySelector(`#vcard ${control.selector}`);
+  // (read before the plant: the card laid out without its control has the selector elsewhere)
+  const frame = page === 'portal' ? frameChecked(lab, canary) : undefined;
   if (canary) controlElement?.classList.add('hidden');
   // (the plant drawn by the UI kit in its next frames: read at once, the card still showed the control)
   if (canary) await lab.step(PLANT_FRAMES);
@@ -94,8 +129,14 @@ export async function cardChecked(lab: Lab, page: CardPage, canary: boolean): Pr
     }
   }
   if (canary) controlElement?.classList.remove('hidden');
+  if (frame) {
+    lines.push(...frame.lines);
+    problems.push(...frame.problems);
+  }
   return { lines, problems };
 }
 
-/** What the canary must raise. */
-export const cardCanary = caught({ name: 'shown', what: 'the page\'s control hidden' });
+/** What the canary must raise; a portal's, its selector's frame read off the frame too. */
+const HIDDEN = { name: 'shown', what: 'the page\'s control hidden' };
+export const cardCanary = caught(HIDDEN);
+export const portalCanary = caught(HIDDEN, { name: 'frame is broken', what: 'the selector read where it has no frame' });
