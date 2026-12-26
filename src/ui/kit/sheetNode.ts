@@ -69,6 +69,8 @@ export interface Node {
   lively?: boolean;
   /** whether it and everything in it were followed and none is lively: passed by in such a frame */
   settled?: boolean;
+  /** the round of paced follows that last got to its end (`SheetTree.paceRound`) */
+  pacedIn?: number;
   /** what it was last followed with, to follow it again alone */
   /** told a mutation in it: followed whole the next time it's followed, what's in it too (`SheetTree.changed`) */
   wholeAgain?: boolean;
