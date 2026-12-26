@@ -3,7 +3,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { rustLook } from '../../engine/custom';
 import { fallingLook, waterLook } from '../../engine/looks/water';
 import { skyOnWater, WATER_LIT } from '../../world/fountain';
-import { ease, EMPTY, flow, landing, release, SCOOP, SPILL } from '../../data/farmWater';
+import { ease, EMPTY, flow, landing, LAST_DROPS, release, SCOOP, SPILL } from '../../data/farmWater';
 
 // Both the open surface and the closed jet reuse their vertex buffers. Reserve the
 // whole sweep for culling, even if the very first draw is just a bead on the rim.
@@ -43,10 +43,11 @@ export function pailWater(pail: Node, stream: Node, garden: boolean) {
   const fall = sheet(stream, jet, lengths, sides, true);
   fall.mesh.name = 'pouring water';
   const bead = shapes.sphere(1, 7, 5);
+  const drips = LAST_DROPS.map(() => new Mesh(bead, jet));
   const spray = Array.from({ length: 14 }, () => new Mesh(bead, jet));
   const ring = shapes.torus(1, 0.024, 4, 32).rotateX(Math.PI / 2);
   const rings = garden ? [] : [new Mesh(ring, jet), new Mesh(ring, jet)];
-  stream.add(...spray, ...rings);
+  stream.add(...spray, ...rings, ...drips);
   const ground = landing(garden);
 
   // Cut a horizontal plane through the tilted cylinder, one chord at a time.
@@ -100,10 +101,21 @@ export function pailWater(pail: Node, stream: Node, garden: boolean) {
       }
       fall.finish();
     }
+    // Water clinging to the rim breaks off just as the worker rights the pail.
+    for (const [k, drip] of drips.entries()) {
+      const born = EMPTY + LAST_DROPS[k], age = t - born;
+      const p = release(born, garden);
+      drip.visible = age >= 0 && age <= p.flight;
+      if (!drip.visible) continue;
+      const r = 0.009 - 0.0013 * k;
+      drip.position.set(0.012 * Math.sin(k * 5), p.y - 4.9 * age * age, p.z + p.speed * age);
+      drip.scale.set(r, r * (1 + 3 * age), r);
+      drip.rotation.x = -Math.atan2(p.speed, 9.8 * age);
+    }
     // Rebound only after a parcel of water actually hits the trough or soil.
     for (const [k, drop] of spray.entries()) {
       const life = garden ? 0.155 : 0.245;
-      const age = ((t + k * 0.137) % life);
+      const age = (t + k * 0.137) % life;
       const born = oldest - age, p = release(born, garden);
       const strength = flow(born), u = (t - born - p.flight) / life;
       drop.visible = strength > 0 && u > 0 && u < 1;

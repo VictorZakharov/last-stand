@@ -1,6 +1,6 @@
 // Cache short, procedurally generated takes. Hundreds of bubbles and splashes
 // cost one source per pour, with the same effects slider and budget as the river.
-import { ease, EMPTY, flow, release, SPILL } from '../../data/farmWater';
+import { ease, EMPTY, flow, LAST_DROPS, release, SPILL } from '../../data/farmWater';
 import { mulberry } from '../../util';
 import { blowAt, glide, guard, playClip, thump, voice } from '../audio';
 
@@ -57,8 +57,9 @@ function water(what: Water) {
     for (const t of [0.02, 0.19, 0.39, 0.67, 0.98]) {
       pop(t, 208 + 212 * random(), 0.016, (scoop ? 0.16 : 0.072) * (1 - 0.58 * t), 0.086);
     }
-    for (const t of [0.014, 0.079, 0.221, 0.327]) {
-      pop((scoop ? 1.03 : EMPTY - SPILL + end) + t, 760 + 1480 * random(), 0.009,
+    for (const t of LAST_DROPS) {
+      const at = scoop ? 1.03 : EMPTY - SPILL + release(EMPTY + t, garden).flight;
+      pop(at + t, 760 + 1480 * random(), 0.009,
         (garden ? 0.043 : 0.105) * (1 - 2 * t), 0.11);
     }
   }
