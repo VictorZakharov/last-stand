@@ -137,7 +137,9 @@ export function* settleAsideSteps(pieces: readonly RubblePiece[], place: Node, l
   lying.min.y -= 1;
   yield* settleOntoSteps(meshes, solidsIn(place, lying, new Set<Node>([...meshes, ...leave])));
   for (const piece of pieces) piece.from.at.copy(piece.mesh.position);
-  const waiting = new Set<Node>(meshes);
+  // Collect static ground candidates once over the union box of all resting spots instead of traversing the whole
+  // village scene once per rubble piece.
+  const union = new Box3();
   for (const piece of pieces) {
     const { mesh, to } = piece;
     mesh.position.copy(to.at);
@@ -146,13 +148,22 @@ export function* settleAsideSteps(pieces: readonly RubblePiece[], place: Node, l
     mesh.updateWorldMatrix(true, false);
     const area = boundsOf(mesh);
     area.min.y -= 2;
-    const gap = gapUnder(mesh, solidsIn(place, area, new Set([...waiting, ...leave])));
+    union.union(area);
+  }
+  const grounds = solidsIn(place, union, new Set<Node>([...meshes, ...leave]));
+  for (const piece of pieces) {
+    const { mesh, to } = piece;
+    mesh.position.copy(to.at);
+    mesh.rotation.copy(to.turn);
+    mesh.updateMatrix();
+    mesh.updateWorldMatrix(true, false);
+    const gap = gapUnder(mesh, grounds);
     if (gap !== null) to.at.y -= gap;
     mesh.position.y = to.at.y;
     mesh.updateMatrix();
     mesh.updateWorldMatrix(true, false);
     // (laid there, for the piece laid next)
-    waiting.delete(mesh);
+    grounds.push(mesh);
     yield;
   }
   for (const piece of pieces) {

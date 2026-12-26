@@ -355,10 +355,13 @@ export function coinsPile(): Relief {
     for (let k = 0; k < 900; k++) {
       const x = rng() * side, y = rng() * side, r = 13 + rng() * 6, squash = 0.45 + rng() * 0.55, turn = rng() * Math.PI;
       for (const [dx, dy] of [[0, 0], [side, 0], [-side, 0], [0, side], [0, -side]]) {
+        const alpha = 0.45 + rng() * 0.55;
+        const cx = x + dx, cy = y + dy;
+        if (cx + r < 0 || cx - r > side || cy + r < 0 || cy - r > side) continue;
         g.beginPath();
-        g.ellipse(x + dx, y + dy, r, r * squash, turn, 0, TAU);
+        g.ellipse(cx, cy, r, r * squash, turn, 0, TAU);
         g.fillStyle = high;
-        g.globalAlpha = 0.45 + rng() * 0.55;
+        g.globalAlpha = alpha;
         g.fill();
         g.globalAlpha = 1;
         g.strokeStyle = low;

@@ -26,7 +26,7 @@ import { mulberry, TAU } from '../../util';
 import type { Stair } from './stair';
 import { gapUnder, solidsIn } from './settle';
 import { KEY_GLOW, KEY_SIZE, keyMetal, keyParts } from './sunkenKey';
-import { boundsOf, type LitMaterial } from '../../engine/api/index.ts';
+import { boundsOf, Box3, type LitMaterial } from '../../engine/api/index.ts';
 import { emblem, joinStone } from './orderStone';
 import { raisedBorder, type WornOptions } from './worn';
 
@@ -113,16 +113,31 @@ export const LOST_STONES = 3 + LOST.lastArch - LOST.firstArch + 2;
  *  rocks seem floaty"). The stair's node stands level, so a world gap is a gap in its frame. */
 export function* settleFallenSteps(w: StairWake, place: Node): Generator<void, void, undefined> {
   const all = new Set<Node>(w.lost.flatMap((s) => [s.mesh, s.glow]));
+  // Collect static ground candidates once over the union box of all fallen/home stones instead of re-traversing the
+  // entire village scene 20 times.
+  const union = new Box3();
   for (const s of w.lost) {
-    settle(s, s.fallen, place, all);
+    for (const where of s.rests ? [s.fallen, s.home] : [s.fallen]) {
+      s.mesh.position.copy(where.at);
+      s.mesh.rotation.set(where.turn.x, where.turn.y, where.turn.z);
+      s.mesh.updateMatrix();
+      s.mesh.updateWorldMatrix(true, false);
+      const b = boundsOf(s.mesh);
+      b.min.y -= 1;
+      union.union(b);
+    }
+  }
+  const baseGrounds = solidsIn(place, union, all);
+  for (const s of w.lost) {
+    settleWith(s, s.fallen, baseGrounds);
     yield;
   }
   // (home, the drums and the cap each onto the pillar's top and the stone laid under it, in the order they're laid:
   // each drum built 2 cm short of its course stood 1 to 2 cm over the one under it)
-  const laid = new Set<Node>(all);
+  const homeGrounds = [...baseGrounds];
   for (const s of w.lost.filter((stone) => stone.rests)) {
-    settle(s, s.home, place, laid);
-    laid.delete(s.mesh);
+    settleWith(s, s.home, homeGrounds);
+    homeGrounds.push(s.mesh);
     yield;
   }
 }
@@ -131,16 +146,13 @@ export function settleFallen(w: StairWake, place: Node): void {
   for (const _ of settleFallenSteps(w, place)) { /* run synchronously */ }
 }
 
-/** Stone `s` laid at `where` (its fallen or home place and turn), then `where`'s height moved by its gap to what's
- *  under it in `place`, `leave`'s left out. */
-function settle(s: LostStone, where: { at: Vec3; turn: Vec3 }, place: Node, leave: ReadonlySet<Node>): void {
+/** Stone `s` laid at `where` (its fallen or home place and turn), then `where`'s height moved by its gap to `grounds`. */
+function settleWith(s: LostStone, where: { at: Vec3; turn: Vec3 }, grounds: readonly Mesh[]): void {
   s.mesh.position.copy(where.at);
   s.mesh.rotation.set(where.turn.x, where.turn.y, where.turn.z);
   s.mesh.updateMatrix();
   s.mesh.updateWorldMatrix(true, false);
-  const box = boundsOf(s.mesh);
-  box.min.y -= 1;
-  const gap = gapUnder(s.mesh, solidsIn(place, box, leave));
+  const gap = gapUnder(s.mesh, grounds);
   if (gap === null) return;
   where.at.y -= gap;
   // (laid there, for the stone laid on it next)

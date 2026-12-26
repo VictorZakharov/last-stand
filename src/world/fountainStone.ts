@@ -63,8 +63,18 @@ function carving(parts: Geometry[], z: number, angle: number): void {
   }
 }
 
+let seededBasin: Geometry | null = null;
+let seededTiers: Geometry | null = null;
+
+/** Seed prebuilt fountain basin and tier geometries (from a boot worker). */
+export function seedFountainStone(basin: Geometry, tiers: Geometry): void {
+  seededBasin = basin;
+  seededTiers = tiers;
+}
+
 /** Each stretch between corner posts is a separate cut, with a darker waterline on the inside. */
 export function carvedBasin(): Geometry {
+  if (seededBasin) { const g = seededBasin; seededBasin = null; return g; }
   const { r, high, rim, floor, water } = FOUNTAIN;
   const parts: Geometry[] = [], random = mulberry(181);
   const inner = r - rim;
@@ -88,6 +98,7 @@ export function carvedBasin(): Geometry {
 }
 
 export function carvedTiers(): Geometry {
+  if (seededTiers) { const g = seededTiers; seededTiers = null; return g; }
   const parts = [
     turned([[0.68, FOUNTAIN.floor, DEEP], [0.5, 0.35, WET], [0.38, 0.57, DEEP], [0.4, 0.66, WET],
       [0.37, 0.7], [0.31, 0.72, SHADE], [0.33, 0.76, OCHRE], [0.31, 0.79, SHADE],

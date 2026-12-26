@@ -160,40 +160,45 @@ export function rockPiece(seed: number, size: number, turn: number, kind: RockKi
  *  every face, round 6's first pieces read as soap; flat, round 5's as crumpled paper). The faces round each point
  *  are read off the index (by their places, keyed as strings, the chamber's pieces held its build up). */
 export function creased(g: Geometry, angle: number): Geometry {
-  const p = g.attributes.position, index = g.index!.array, faces = index.length / 3;
+  const p = g.attributes.position, pArr = p.array, index = g.index!.array, iLen = index.length, faces = (iLen / 3) | 0;
   const fx = new Float32Array(faces), fy = new Float32Array(faces), fz = new Float32Array(faces);
-  const a = new Vec3(), b = new Vec3(), c = new Vec3();
   for (let f = 0; f < faces; f++) {
-    a.fromBufferAttribute(p, index[f * 3]);
-    b.fromBufferAttribute(p, index[f * 3 + 1]).sub(a);
-    c.fromBufferAttribute(p, index[f * 3 + 2]).sub(a);
-    b.cross(c);
-    const len = b.length() || 1;
-    fx[f] = b.x / len;
-    fy[f] = b.y / len;
-    fz[f] = b.z / len;
+    const i0 = index[f * 3] * 3, i1 = index[f * 3 + 1] * 3, i2 = index[f * 3 + 2] * 3;
+    const ax = pArr[i0], ay = pArr[i0 + 1], az = pArr[i0 + 2];
+    const bx = pArr[i1] - ax, by = pArr[i1 + 1] - ay, bz = pArr[i1 + 2] - az;
+    const cx = pArr[i2] - ax, cy = pArr[i2 + 1] - ay, cz = pArr[i2 + 2] - az;
+    const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
+    const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    const inv = 1 / len;
+    fx[f] = nx * inv;
+    fy[f] = ny * inv;
+    fz[f] = nz * inv;
   }
   // (each point's faces, packed: `start[v]` to `start[v + 1]` in `around`)
   const start = new Uint32Array(p.count + 1);
-  for (let i = 0; i < index.length; i++) start[index[i] + 1]++;
+  for (let i = 0; i < iLen; i++) start[index[i] + 1]++;
   for (let v = 0; v < p.count; v++) start[v + 1] += start[v];
-  const around = new Uint32Array(index.length), filled = start.slice(0, p.count);
-  for (let i = 0; i < index.length; i++) around[filled[index[i]]++] = (i / 3) | 0;
-  const normals = new Float32Array(index.length * 3), most = Math.cos(angle);
-  for (let i = 0; i < index.length; i++) {
+  const around = new Uint32Array(iLen), filled = start.slice(0, p.count);
+  for (let i = 0; i < iLen; i++) around[filled[index[i]]++] = (i / 3) | 0;
+  const normals = new Float32Array(iLen * 3), most = Math.cos(angle);
+  for (let i = 0; i < iLen; i++) {
     const own = (i / 3) | 0, v = index[i];
+    const ox = fx[own], oy = fy[own], oz = fz[own];
     let nx = 0, ny = 0, nz = 0;
-    for (let k = start[v]; k < start[v + 1]; k++) {
+    for (let k = start[v], end = start[v + 1]; k < end; k++) {
       const other = around[k];
-      if (fx[own] * fx[other] + fy[own] * fy[other] + fz[own] * fz[other] < most) continue;
-      nx += fx[other];
-      ny += fy[other];
-      nz += fz[other];
+      const ux = fx[other], uy = fy[other], uz = fz[other];
+      if (ox * ux + oy * uy + oz * uz < most) continue;
+      nx += ux;
+      ny += uy;
+      nz += uz;
     }
-    const len = Math.hypot(nx, ny, nz) || 1;
-    normals[i * 3] = nx / len;
-    normals[i * 3 + 1] = ny / len;
-    normals[i * 3 + 2] = nz / len;
+    const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    const inv = 1 / len;
+    const o = i * 3;
+    normals[o] = nx * inv;
+    normals[o + 1] = ny * inv;
+    normals[o + 2] = nz * inv;
   }
   const flat = g.toNonIndexed();
   flat.setAttribute('normal', floats(normals, 3));
@@ -275,29 +280,43 @@ function planes(rng: () => number, form: KindForm, more = 0): Cut[] {
  *  where `fresh` gives a point (0 to 1), a new fracture face, paler and bare. */
 function paint(g: Geometry, seed: number, high: number, dust: number, fresh?: Float32Array): void {
   g.computeVertexNormals();
-  const p = g.attributes.position, nrm = g.attributes.normal, colour = new Float32Array(p.count * 3), s = seed * 0.37;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = nrm.getY(i);
+  const p = g.attributes.position, pArr = p.array, nArr = g.attributes.normal.array, pCount = p.count;
+  const colour = new Float32Array(pCount * 3), s = seed * 0.37;
+  const invHigh3 = 1 / (high * 0.3), highSink = high * SINK, invHigh12 = 12 / high;
+  for (let i = 0; i < pCount; i++) {
+    const o = i * 3;
+    const x = pArr[o], y = pArr[o + 1], z = pArr[o + 2], up = nArr[o + 1];
     const blotch = 0.51 + 0.84 * valueNoise3(x * 1.8 + s, y * 1.8, z * 1.8, 901);
     const speck = 0.92 + 0.16 * valueNoise3(x * 14 + s, y * 14, z * 14, 905);
+    const upPos = up > 0 ? up : 0;
     // (streaks down its sides: noise long in y, where water ran)
-    const streak = Math.max(0, valueNoise3(x * 6 + s, y * 0.6, z * 6, 902) - 0.55) * 1.8 * (1 - Math.max(0, up));
+    const st = valueNoise3(x * 6 + s, y * 0.6, z * 6, 902) - 0.55;
+    const streak = st > 0 ? st * 1.8 * (1 - upPos) : 0;
     // (seams: a thin ridge of noise through it, dark)
-    const seam = Math.max(0, 1 - Math.abs(valueNoise3(x * 2.4 + s, y * 2.4, z * 2.4, 903) - 0.5) / 0.025);
+    const sn = 1 - Math.abs(valueNoise3(x * 2.4 + s, y * 2.4, z * 2.4, 903) - 0.5) * 40;
+    const seam = sn > 0 ? sn : 0;
     // (moss on what faces up, in patches)
     const bare = fresh ? fresh[i] : 0;
-    const moss = Math.max(0, up - 0.45) * Math.max(0, valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.42) * 3.2
-      * (1 - bare);
-    const foot = 1 - (1 - FOOT) * Math.max(0, 1 - (y + high * SINK) / (high * 0.3));
-    const bed = (y + 0.23 * x + 0.06 * z) * 12 / high + blotch;
-    const shelf = 0.82 + 0.18 * Math.sin(bed) + 0.28 * Math.max(0, up);
+    let moss = 0;
+    if (up > 0.45) {
+      const mn = valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.42;
+      if (mn > 0) moss = (up - 0.45) * mn * 3.2 * (1 - bare);
+    }
+    const fT = 1 - (y + highSink) * invHigh3;
+    const foot = 1 - (1 - FOOT) * (fT > 0 ? fT : 0);
+    const bed = (y + 0.23 * x + 0.06 * z) * invHigh12 + blotch;
+    const shelf = 0.82 + 0.18 * Math.sin(bed) + 0.28 * upPos;
     let k0 = GREY * shelf * blotch * speck * (1 - 0.45 * streak) * foot * (1 + FRESH.pale * bare);
     k0 = k0 * (1 - seam) + SEAM * seam;
-    const m = Math.min(1, moss) * (1 - dust);
+    const m = (moss < 1 ? moss : 1) * (1 - dust);
     // (dust settled on what faces up, where rock fell and broke: its own pale fawn over the grey)
-    const d = dust * Math.max(0, up) ** 1.2 * (0.7 + 0.6 * valueNoise3(x * 5 + s, y * 5, z * 5, 906));
-    k0 = k0 * (1 - d) + DUST * d;
-    colour.set([k0 * (1 - 0.5 * m) + 0.04 * m, k0 * (1 - 0.1 * m) + 0.09 * m, k0 * (0.97 - 0.5 * m) + 0.03 * m], i * 3);
+    if (dust > 0 && upPos > 0) {
+      const d = dust * upPos ** 1.2 * (0.7 + 0.6 * valueNoise3(x * 5 + s, y * 5, z * 5, 906));
+      k0 = k0 * (1 - d) + DUST * d;
+    }
+    colour[o] = k0 * (1 - 0.5 * m) + 0.04 * m;
+    colour[o + 1] = k0 * (1 - 0.1 * m) + 0.09 * m;
+    colour[o + 2] = k0 * (0.97 - 0.5 * m) + 0.03 * m;
   }
   g.setAttribute('color', floats(colour, 3));
   g.deleteAttribute('normal');

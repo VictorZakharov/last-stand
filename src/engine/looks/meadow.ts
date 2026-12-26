@@ -14,7 +14,8 @@ import { LANTERN_POOLS, type LanternPools } from './lanternPools';
 import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../custom';
 import { TUNE } from '../globals';
 import { ONE_GRASS } from '../../world/meadowOne';
-import { noiseTable, noiseWgsl, sampleNoiseTable } from './noiseTable';
+import { noiseTable, noiseWgsl } from './noiseTable';
+import { bakeSwardPixels } from '../../core/groundBakes';
 import { SOLID_RANGE } from '../../world/meadowSolids';
 
 /** each mask with the solids' map in its green, made the first time it's asked for (both are made once, at build) */
@@ -26,26 +27,73 @@ const packed = new WeakMap<Texture, DataTexture>();
  * lowest, so it holds a blade under anything a finer read would. As big on the GPU as the mask alone (512 x 512, 1 MB),
  * where a map of its own would add one the stages placing a blade can't read.
  */
-function maskWithSolids(mask: CanvasTexture, solids: DataTexture): DataTexture {
+/** Cached RGBA pixels read once from a mask canvas so `bakeSwardMap` and `maskWithSolids` never call `getImageData` twice. */
+const maskPixelsCache = new WeakMap<Texture, Uint8ClampedArray | Uint8Array>();
+
+/** Seed precomputed blurred mask pixels (e.g. from a worker) for `mask` so `maskWithSolids` never reads back a canvas. */
+export function seedMaskPixels(mask: Texture, pixels: Uint8ClampedArray | Uint8Array): void {
+  maskPixelsCache.set(mask, pixels);
+}
+
+/** Seed precomputed sward splat map bytes (e.g. from a worker) for `mask` so `bakeSwardMap` is O(1) on the main thread. */
+export function seedSwardMap(mask: Texture, bytes: Uint8Array, side: number): void {
+  const tex = new DataTexture(bytes, side, side, RGBAFormat);
+  tex.colorSpace = NoColorSpace;
+  tex.minFilter = tex.magFilter = LinearFilter;
+  tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  swardBaked.set(mask, tex);
+}
+
+function maskPixelsOf(mask: Texture): Uint8ClampedArray | Uint8Array {
+  let cached = maskPixelsCache.get(mask);
+  if (!cached) {
+    const img = mask.image as HTMLCanvasElement | DataImage;
+    if ('data' in img && img.data) {
+      cached = img.data as Uint8Array;
+    } else {
+      const canvas = img as HTMLCanvasElement;
+      cached = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    }
+    maskPixelsCache.set(mask, cached);
+  }
+  return cached;
+}
+
+function maskWithSolids(mask: Texture, solids: DataTexture): DataTexture {
   let made = packed.get(mask);
   if (made) return made;
-  const canvas = mask.image as HTMLCanvasElement;
-  const side = canvas.width;
-  const bytes = new Uint8Array(canvas.getContext('2d')!.getImageData(0, 0, side, side).data);
+  const img = mask.image as { width: number };
+  const side = img.width;
+  const bytes = new Uint8Array(maskPixelsOf(mask));
   const image = solids.image as DataImage;
   const data = image.data as Uint8Array, width = image.width;
   const ratio = width / side;
+  const wMax = width - 1;
+  const c0s = new Int32Array(side);
+  const c1s = new Int32Array(side);
+  for (let col = 0; col < side; col++) {
+    c0s[col] = Math.floor(col * ratio);
+    const c1 = Math.ceil((col + 1) * ratio) - 1;
+    c1s[col] = c1 < wMax ? c1 : wMax;
+  }
   for (let row = 0; row < side; row++) {
     const r0 = Math.floor(row * ratio);
-    const r1 = Math.min(width - 1, Math.ceil((row + 1) * ratio) - 1);
+    const r1Raw = Math.ceil((row + 1) * ratio) - 1;
+    const r1 = r1Raw < wMax ? r1Raw : wMax;
+    const rowOut = row * side;
     for (let col = 0; col < side; col++) {
-      const c0 = Math.floor(col * ratio);
-      const c1 = Math.min(width - 1, Math.ceil((col + 1) * ratio) - 1);
+      const c0 = c0s[col], c1 = c1s[col];
       let lowest = 255;
       for (let r = r0; r <= r1; r++) {
-        for (let c = c0; c <= c1; c++) lowest = Math.min(lowest, data[r * width + c]);
+        const rOff = r * width;
+        for (let c = c0; c <= c1; c++) {
+          const v = data[rOff + c];
+          if (v < lowest) lowest = v;
+        }
       }
-      bytes[(row * side + col) * 4 + 1] = lowest;
+      bytes[(rowOut + col) * 4 + 1] = lowest;
     }
   }
   made = new DataTexture(bytes, side, side, RGBAFormat);
@@ -436,51 +484,10 @@ const swardBaked = new WeakMap<Texture, DataTexture>();
 function bakeSwardMap(mask: Texture, half: number): DataTexture {
   let made = swardBaked.get(mask);
   if (made) return made;
-  const canvas = (mask as CanvasTexture).image as HTMLCanvasElement;
-  const side = canvas.width;
-  const src = canvas.getContext('2d')!.getImageData(0, 0, side, side).data;
-  const out = new Uint8Array(side * side * 4);
-  const span = half * 2;
-  const readMaskBilinear = (u: number, v: number): number => {
-    const cu = u < 0 ? 0 : u > 1 ? 1 : u;
-    const cv = v < 0 ? 0 : v > 1 ? 1 : v;
-    const gx = cu * side - 0.5;
-    const gy = cv * side - 0.5;
-    const x0 = Math.max(0, Math.min(side - 1, Math.floor(gx)));
-    const y0 = Math.max(0, Math.min(side - 1, Math.floor(gy)));
-    const x1 = Math.min(side - 1, x0 + 1);
-    const y1 = Math.min(side - 1, y0 + 1);
-    const fx = Math.max(0, Math.min(1, gx - x0));
-    const fy = Math.max(0, Math.min(1, gy - y0));
-    const m00 = src[(y0 * side + x0) * 4];
-    const m10 = src[(y0 * side + x1) * 4];
-    const m01 = src[(y1 * side + x0) * 4];
-    const m11 = src[(y1 * side + x1) * 4];
-    const a = m00 + (m10 - m00) * fx;
-    const b = m01 + (m11 - m01) * fx;
-    return (a + (b - a) * fy) / 255;
-  };
-  for (let row = 0; row < side; row++) {
-    const v = (row + 0.5) / side;
-    const wz = (v - 0.5) * span;
-    for (let col = 0; col < side; col++) {
-      const u = (col + 0.5) / side;
-      const wx = (u - 0.5) * span;
-      const sx = sampleNoiseTable(wx * 0.45, wz * 0.45, 1) - 0.5;
-      const sy = sampleNoiseTable(wx * 0.45 + 17.3, wz * 0.45 + 17.3, 1) - 0.5;
-      const qx = (sampleNoiseTable(wx * 1.7 + 5.1, wz * 1.7 + 5.1, 1) - 0.5) * 0.4;
-      const qy = (sampleNoiseTable(wx * 1.7 + 41.7, wz * 1.7 + 41.7, 1) - 0.5) * 0.4;
-      const warped = readMaskBilinear((wx + (sx + qx) * 1.4) / span + 0.5, (wz + (sy + qy) * 1.4) / span + 0.5);
-      const p0 = sampleNoiseTable(wx * 0.15, wz * 0.15, 0);
-      const p1 = sampleNoiseTable(wx * 0.9 + 4.0, wz * 0.9 + 4.0, 0);
-      const at = (row * side + col) * 4;
-      out[at] = Math.round(warped * 255);
-      out[at + 1] = Math.round((p0 * 0.6 + p1 * 0.4) * 255);
-      const rock = sampleNoiseTable(wx * 0.52 + 19, wz * 0.48 - 3, 1);
-      out[at + 2] = Math.round((rock * 0.72 + p1 * 0.28) * 255);
-      out[at + 3] = src[at];
-    }
-  }
+  const img = mask.image as { width: number };
+  const side = img.width;
+  const src = maskPixelsOf(mask);
+  const out = bakeSwardPixels(src, side, half);
   made = new DataTexture(out, side, side, RGBAFormat);
   made.colorSpace = NoColorSpace;
   made.minFilter = made.magFilter = LinearFilter;

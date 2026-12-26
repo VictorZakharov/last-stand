@@ -4,64 +4,27 @@ import { RELIEF, reliefNumbers } from './relief';
 import { LANTERN_POOLS, type LanternPools } from './lanternPools';
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, NoColorSpace, RGBAFormat } from '../api/index.ts';
 import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../custom';
-import { noiseTable, noiseWgsl, sampleNoiseTable } from './noiseTable';
+import { noiseTable, noiseWgsl } from './noiseTable';
+import { bakePavingTintPixels, PAVING_SCALE, PAVING_SIDE, PAVING_SPAN } from '../../core/groundBakes';
 import type { Spot } from '../../data/village';
 
 /** Static village paving variation map (512x512 RGBA8 = 1 MB covering [-56, +56] m):
  *  RGB = combined 3-octave broad shade * stain tint divided by 1.25, replacing 4 textureGather fetches per pixel. */
-const PAVING_SPAN = 112;
-const PAVING_SIDE = 512;
-const PAVING_SCALE = 1.25;
 let pavingTintTex: DataTexture | null = null;
 
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-}
-
-/** Stamp a broken band of earth and moss into the unused alpha along exposed curb runs. No decals
- *  across intersections, and no transparent geometry to sort against the roads or the grass. */
-function vergeDecals(data: Uint8Array, edges: readonly Spot[][]): void {
-  const scale = PAVING_SIDE / PAVING_SPAN;
-  for (const line of edges) for (let i = 1; i < line.length; i++) {
-    const [x, z] = line[i - 1], [endX, endZ] = line[i];
-    const count = Math.ceil(Math.hypot(endX - x, endZ - z) * scale * 2);
-    for (let j = 0; j < count; j++) {
-      const wx = x + (endX - x) * j / count, wz = z + (endZ - z) * j / count;
-      const cx = (wx + PAVING_SPAN / 2) * scale, cy = (wz + PAVING_SPAN / 2) * scale;
-      const damp = sampleNoiseTable(wx * 0.95, wz * 0.95, 1);
-      const r = scale * (0.23 + 0.58 * damp);
-      for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(PAVING_SIDE, cy + r); y++) {
-        for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(PAVING_SIDE, cx + r); x++) {
-          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-          const at = (y * PAVING_SIDE + x) * 4 + 3;
-          data[at] = Math.max(data[at], Math.round(255 * (1 - smoothstep(0, r, d))));
-        }
-      }
-    }
-  }
+/** Seed precomputed paving tint map bytes (e.g. from a worker) so `pavingTintMap` is O(1) on the main thread. */
+export function seedPavingTintMap(data: Uint8Array, side = PAVING_SIDE): void {
+  pavingTintTex = new DataTexture(data, side, side, RGBAFormat);
+  pavingTintTex.colorSpace = NoColorSpace;
+  pavingTintTex.minFilter = pavingTintTex.magFilter = LinearFilter;
+  pavingTintTex.wrapS = pavingTintTex.wrapT = ClampToEdgeWrapping;
+  pavingTintTex.generateMipmaps = false;
+  pavingTintTex.needsUpdate = true;
 }
 
 function pavingTintMap(edges: readonly Spot[][]): DataTexture {
   if (pavingTintTex) return pavingTintTex;
-  const data = new Uint8Array(PAVING_SIDE * PAVING_SIDE * 4);
-  for (let row = 0; row < PAVING_SIDE; row++) {
-    const wz = ((row + 0.5) / PAVING_SIDE - 0.5) * PAVING_SPAN;
-    for (let col = 0; col < PAVING_SIDE; col++) {
-      const wx = ((col + 0.5) / PAVING_SIDE - 0.5) * PAVING_SPAN;
-      const broad = sampleNoiseTable(wx * 0.11, wz * 0.11, 0) * 0.55
-        + sampleNoiseTable(wx * 0.37 + 4.0, wz * 0.37 + 4.0, 0) * 0.3
-        + sampleNoiseTable(wx * 1.3 + 9.0, wz * 1.3 + 9.0, 0) * 0.15;
-      const stained = smoothstep(0.55, 0.85, sampleNoiseTable(wx * 0.21 + 17.0, wz * 0.21 + 17.0, 0));
-      const shade = 0.72 + (1.18 - 0.72) * broad;
-      const s = stained * 0.6;
-      const at = (row * PAVING_SIDE + col) * 4;
-      data[at] = Math.min(255, Math.round((shade * (1 - s + 0.78 * s) / PAVING_SCALE) * 255));
-      data[at + 1] = Math.min(255, Math.round((shade * (1 - s + 0.74 * s) / PAVING_SCALE) * 255));
-      data[at + 2] = Math.min(255, Math.round((shade * (1 - s + 0.66 * s) / PAVING_SCALE) * 255));
-    }
-  }
-  vergeDecals(data, edges);
+  const data = bakePavingTintPixels(edges, PAVING_SIDE, PAVING_SPAN, PAVING_SCALE);
   pavingTintTex = new DataTexture(data, PAVING_SIDE, PAVING_SIDE, RGBAFormat);
   pavingTintTex.colorSpace = NoColorSpace;
   pavingTintTex.minFilter = pavingTintTex.magFilter = LinearFilter;

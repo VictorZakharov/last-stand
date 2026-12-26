@@ -27,10 +27,29 @@ export function smoothstep(e0: number, e1: number, x: number): number {
  *  `salt` a lattice of its own. For shapes (a rock's lumps), where nothing need tile. */
 export function valueNoise3(x: number, y: number, z: number, salt: number): number {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
-  const sx = smoothstep(0, 1, x - ix), sy = smoothstep(0, 1, y - iy), sz = smoothstep(0, 1, z - iz);
-  const at = (dx: number, dy: number, dz: number): number => hash3(ix + dx, iy + dy, iz + dz + 977 * salt);
-  const row = (dy: number, dz: number): number => mix(at(0, dy, dz), at(1, dy, dz), sx);
-  return mix(mix(row(0, 0), row(1, 0), sy), mix(row(0, 1), row(1, 1), sy), sz);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz);
+  const z0 = iz + 977 * salt;
+  const qx0 = Math.imul((ix + 1048576) | 0, 1597334673);
+  const qx1 = Math.imul((ix + 1048577) | 0, 1597334673);
+  const qy0 = Math.imul((iy + 1048576) | 0, 3812015801 | 0);
+  const qy1 = Math.imul((iy + 1048577) | 0, 3812015801 | 0);
+  const qz0 = Math.imul((z0 + 1048576) | 0, 2798796415 | 0);
+  const qz1 = Math.imul((z0 + 1048577) | 0, 2798796415 | 0);
+  const inv = 1 / 16777216;
+  const c000 = ((Math.imul(qx0 ^ qy0 ^ qz0, 1597334673) >>> 0) >>> 8) * inv;
+  const c100 = ((Math.imul(qx1 ^ qy0 ^ qz0, 1597334673) >>> 0) >>> 8) * inv;
+  const c010 = ((Math.imul(qx0 ^ qy1 ^ qz0, 1597334673) >>> 0) >>> 8) * inv;
+  const c110 = ((Math.imul(qx1 ^ qy1 ^ qz0, 1597334673) >>> 0) >>> 8) * inv;
+  const c001 = ((Math.imul(qx0 ^ qy0 ^ qz1, 1597334673) >>> 0) >>> 8) * inv;
+  const c101 = ((Math.imul(qx1 ^ qy0 ^ qz1, 1597334673) >>> 0) >>> 8) * inv;
+  const c011 = ((Math.imul(qx0 ^ qy1 ^ qz1, 1597334673) >>> 0) >>> 8) * inv;
+  const c111 = ((Math.imul(qx1 ^ qy1 ^ qz1, 1597334673) >>> 0) >>> 8) * inv;
+  const r00 = c000 * (1 - sx) + c100 * sx;
+  const r10 = c010 * (1 - sx) + c110 * sx;
+  const r01 = c001 * (1 - sx) + c101 * sx;
+  const r11 = c011 * (1 - sx) + c111 * sx;
+  return (r00 * (1 - sy) + r10 * sy) * (1 - sz) + (r01 * (1 - sy) + r11 * sy) * sz;
 }
 
 /** A value at a map's (u, v), 0..1. */

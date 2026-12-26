@@ -53,9 +53,6 @@ const PANEL = { flat: 0.1, ease: 0.06, row: 0.09, most: 10 };
 /** the raised border carved round a dressed panel: how far off the panel it runs, how wide and how proud it is (m) */
 const BORDER = { off: 0.026, wide: 0.034, proud: 0.013 } as const;
 
-/** How near a point is to a face, by how far in from it (1 on it, 0 past `EDGE.reach`). */
-const nearFace = (half: number, at: number): number => 1 - Math.min(1, (half - Math.abs(at)) / EDGE.reach);
-
 /** An old block `w` by `h` by `d` (m) about its middle, from `seed`, its UVs `texel` a metre (as `boxWithUV`'s),
  *  unindexed, creased where its faces meet; one long enough cracked through now and then. */
 export function wornBox(w: number, h: number, d: number, seed: number, texel = 0.5, opts: WornOptions = {}): Geometry {
@@ -99,56 +96,108 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
-  const half = [w / 2, h / 2, d / 2], round = Math.min(opts.round ?? EDGE.round, w * 0.12, h * 0.12, d * 0.12);
-  const inner = half.map((v) => v - round);
+  const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+  const round = Math.min(opts.round ?? EDGE.round, w * 0.12, h * 0.12, d * 0.12);
+  const ix = hx - round, iy = hy - round, iz = hz - round;
+  const wear = opts.wear ?? 1;
   // (its dents: each on a face, at a spot on it, its reach and depth)
-  const dents: { axis: number; sign: number; at: Vec3; reach: number; deep: number }[] = [];
-  for (let k = Math.floor(rng() * (DENT.most + 1)); k > 0; k--) {
-    const axis = Math.floor(rng() * 3), sign = rng() < 0.5 ? -1 : 1, at = new Vec3();
-    at.set((rng() - 0.5) * w, (rng() - 0.5) * h, (rng() - 0.5) * d);
-    at.setComponent(axis, sign * half[axis]);
-    dents.push({ axis, sign, at, reach: DENT.reach[0] + rng() * (DENT.reach[1] - DENT.reach[0]),
-      deep: DENT.deep[0] + rng() * (DENT.deep[1] - DENT.deep[0]) });
+  const dentCount = Math.floor(rng() * (DENT.most + 1));
+  const dAxis = new Int8Array(dentCount), dSign = new Int8Array(dentCount);
+  const dX = new Float64Array(dentCount), dY = new Float64Array(dentCount), dZ = new Float64Array(dentCount);
+  const dInvReach = new Float64Array(dentCount), dDeep = new Float64Array(dentCount);
+  for (let k = 0; k < dentCount; k++) {
+    const axis = Math.floor(rng() * 3), sign = rng() < 0.5 ? -1 : 1;
+    let ax = (rng() - 0.5) * w, ay = (rng() - 0.5) * h, az = (rng() - 0.5) * d;
+    if (axis === 0) ax = sign * hx; else if (axis === 1) ay = sign * hy; else az = sign * hz;
+    dAxis[k] = axis; dSign[k] = sign;
+    dX[k] = ax; dY[k] = ay; dZ[k] = az;
+    dInvReach[k] = 1 / (DENT.reach[0] + rng() * (DENT.reach[1] - DENT.reach[0]));
+    dDeep[k] = (DENT.deep[0] + rng() * (DENT.deep[1] - DENT.deep[0])) * wear;
   }
   // (a corner broken off: the plane cutting it, by its normal out through the corner and how far in it stands)
-  const corner = rng() < BROKEN.share ? new Vec3(rng() < 0.5 ? -1 : 1, rng() < 0.6 ? 1 : -1, rng() < 0.5 ? -1 : 1) : null;
-  // (a dressed face breaks none of its corners: the corner off its back instead)
-  if (corner && panel) corner.z = -1;
-  const into = BROKEN.most * (0.4 + rng() * 0.6) * (opts.wear ?? 1);
-  const cornerAt = corner ? corner.clone().multiply(new Vec3(half[0], half[1], half[2])) : null;
-  const cutN = corner ? corner.clone().multiply(new Vec3(1 + rng() * 0.6, 1 + rng() * 0.6, 1 + rng() * 0.6)).normalize() : null;
-  const p = g.attributes.position, v = new Vec3(), out = new Vec3(), s = seed * 0.71;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
+  const hasCorner = rng() < BROKEN.share;
+  let cx = 0, cy = 0, cz = 0;
+  if (hasCorner) {
+    cx = rng() < 0.5 ? -1 : 1;
+    cy = rng() < 0.6 ? 1 : -1;
+    cz = rng() < 0.5 ? -1 : 1;
+    if (panel) cz = -1;
+  }
+  const into = BROKEN.most * (0.4 + rng() * 0.6) * wear;
+  let catX = 0, catY = 0, catZ = 0, cnx = 0, cny = 0, cnz = 0;
+  if (hasCorner) {
+    catX = cx * hx; catY = cy * hy; catZ = cz * hz;
+    const rx = cx * (1 + rng() * 0.6), ry = cy * (1 + rng() * 0.6), rz = cz * (1 + rng() * 0.6);
+    const invN = 1 / Math.sqrt(rx * rx + ry * ry + rz * rz);
+    cnx = rx * invN; cny = ry * invN; cnz = rz * invN;
+  }
+  const p = g.attributes.position, pArr = p.array, pCount = p.count;
+  const lay = opts.lay, v = lay ? new Vec3() : null;
+  const s = seed * 0.71, invReach = 1 / EDGE.reach;
+  for (let i = 0; i < pCount; i++) {
+    const o = i * 3;
+    let vx = pArr[o], vy = pArr[o + 1], vz = pArr[o + 2];
     // (its edges rounded: the point laid onto a rounded box)
-    const qx = Math.max(-inner[0], Math.min(inner[0], v.x)), qy = Math.max(-inner[1], Math.min(inner[1], v.y));
-    const qz = Math.max(-inner[2], Math.min(inner[2], v.z));
-    out.set(v.x - qx, v.y - qy, v.z - qz);
-    const len = out.length();
-    if (len > 1e-6) v.set(qx, qy, qz).addScaledVector(out, round / len);
+    const qx = vx < -ix ? -ix : vx > ix ? ix : vx;
+    const qy = vy < -iy ? -iy : vy > iy ? iy : vy;
+    const qz = vz < -iz ? -iz : vz > iz ? iz : vz;
+    const dx = vx - qx, dy = vy - qy, dz = vz - qz;
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len > 1e-6) {
+      const k = round / len;
+      vx = qx + dx * k; vy = qy + dy * k; vz = qz + dz * k;
+    }
     // (worn back along its edges and chipped where it was knocked, deepest at a corner; grained all over)
-    const fx = nearFace(half[0], v.x), fy = nearFace(half[1], v.y), fz = nearFace(half[2], v.z);
-    const edge = Math.min(1, fx * fy + fy * fz + fz * fx);
-    const chip = Math.max(0, valueNoise3(v.x * 4.4 + s, v.y * 4.4, v.z * 4.4, seed) - 0.5) * 2.4;
-    const lump = valueNoise3(v.x * 2.2 + s, v.y * 2.2, v.z * 2.2, seed + 3) - 0.5;
-    let push = (edge * (WEAR.all + WEAR.knock * chip) + 0.005 * lump) * (opts.wear ?? 1);
+    const tx = (hx - Math.abs(vx)) * invReach; const fx = 1 - (tx < 1 ? tx : 1);
+    const ty = (hy - Math.abs(vy)) * invReach; const fy = 1 - (ty < 1 ? ty : 1);
+    const tz = (hz - Math.abs(vz)) * invReach; const fz = 1 - (tz < 1 ? tz : 1);
+    const eSum = fx * fy + fy * fz + fz * fx;
+    const edge = eSum < 1 ? eSum : 1;
+    const nChip = valueNoise3(vx * 4.4 + s, vy * 4.4, vz * 4.4, seed) - 0.5;
+    const chip = nChip > 0 ? nChip * 2.4 : 0;
+    const lump = valueNoise3(vx * 2.2 + s, vy * 2.2, vz * 2.2, seed + 3) - 0.5;
+    let push = (edge * (WEAR.all + WEAR.knock * chip) + 0.005 * lump) * wear;
     // (its dents, each a soft pit in its face)
-    for (const dent of dents) {
-      const off = Math.hypot(v.x - dent.at.x, v.y - dent.at.y, v.z - dent.at.z) / dent.reach;
-      if (off < 1) push += dent.deep * (opts.wear ?? 1) * (1 - off * off) ** 2 * (Math.sign(v.getComponent(dent.axis)) === dent.sign ? 1 : 0);
+    for (let k = 0; k < dentCount; k++) {
+      const axis = dAxis[k];
+      const coord = axis === 0 ? vx : axis === 1 ? vy : vz;
+      if ((coord > 0 ? 1 : coord < 0 ? -1 : 0) !== dSign[k]) continue;
+      const ddx = vx - dX[k], ddy = vy - dY[k], ddz = vz - dZ[k];
+      const offSq = (ddx * ddx + ddy * ddy + ddz * ddz) * dInvReach[k] * dInvReach[k];
+      if (offSq < 1) {
+        const u = 1 - offSq;
+        push += dDeep[k] * u * u;
+      }
     }
     // (a dressed face kept flat under its panel: its wear eased out of it)
-    if (panel && v.z > half[2] - 1e-4) push *= wearKept(panel, v.x, v.y);
-    out.set(Math.sign(v.x) * fx, Math.sign(v.y) * fy, Math.sign(v.z) * fz);
-    if (out.lengthSq() < 1e-6) out.set(Math.sign(v.x) * 0.3, Math.sign(v.y), Math.sign(v.z) * 0.3);
-    v.addScaledVector(out.normalize(), -push);
-    // (the corner broken off: what stands past its plane laid back onto it, roughened)
-    if (cornerAt && cutN) {
-      const past = out.subVectors(v, cornerAt).dot(cutN) + into;
-      if (past > 0) v.addScaledVector(cutN, -past + 0.008 * (valueNoise3(v.x * 9, v.y * 9, v.z * 9, seed + 5) - 0.5));
+    if (panel && vz > hz - 1e-4) push *= wearKept(panel, vx, vy);
+    const sx = vx > 0 ? 1 : vx < 0 ? -1 : 0;
+    const sy = vy > 0 ? 1 : vy < 0 ? -1 : 0;
+    const sz = vz > 0 ? 1 : vz < 0 ? -1 : 0;
+    let ox = sx * fx, oy = sy * fy, oz = sz * fz;
+    let oLenSq = ox * ox + oy * oy + oz * oz;
+    if (oLenSq < 1e-6) {
+      ox = sx * 0.3; oy = sy; oz = sz * 0.3;
+      oLenSq = ox * ox + oy * oy + oz * oz;
     }
-    opts.lay?.(v);
-    p.setXYZ(i, v.x, v.y, v.z);
+    if (oLenSq > 0) {
+      const k = -push / Math.sqrt(oLenSq);
+      vx += ox * k; vy += oy * k; vz += oz * k;
+    }
+    // (the corner broken off: what stands past its plane laid back onto it, roughened)
+    if (hasCorner) {
+      const past = (vx - catX) * cnx + (vy - catY) * cny + (vz - catZ) * cnz + into;
+      if (past > 0) {
+        const shift = -past + 0.008 * (valueNoise3(vx * 9, vy * 9, vz * 9, seed + 5) - 0.5);
+        vx += cnx * shift; vy += cny * shift; vz += cnz * shift;
+      }
+    }
+    if (lay && v) {
+      v.set(vx, vy, vz);
+      lay(v);
+      vx = v.x; vy = v.y; vz = v.z;
+    }
+    pArr[o] = vx; pArr[o + 1] = vy; pArr[o + 2] = vz;
   }
   const flat = aged(creased(g, EDGE.crease), { seed, tone: opts.tone, moss: opts.moss ?? 0.55, foot: 0.02 }, texel);
   return panel ? mergeGeometries([flat, raisedBorder(panel, d / 2, opts.tone ?? 1, opts.lost, seed)]) : flat;

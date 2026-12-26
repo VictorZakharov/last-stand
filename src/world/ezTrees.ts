@@ -121,6 +121,25 @@ function footOf(bark: Geometry, trunk: Rings): number {
 /** each kind grown, by how it was asked for: the forest's and the village's trees grown once */
 const grown = new Map<string, TreeKind>();
 
+/** Seed a pre-grown `TreeKind` (from a boot worker) into `growTree`'s cache. */
+export function seedGrownTree(g: Grow, kind: TreeKind): void {
+  grown.set(JSON.stringify(g), kind);
+}
+
+/** A tree kind as grown by the forest and village (`bark`: bark texture repeat round the trunk). */
+export interface TreeGrow extends Grow {
+  bark: number;
+}
+
+/** The five tree kinds shared by the village (first 3) and the Thornwood. */
+export const TREE_KINDS: TreeGrow[] = [
+  { preset: 'Oak Medium', seed: 4021, sections: [7, 4, 3], segments: [7, 4, 3], leaves: 0.4, leafSize: 1.6, levels: 2, bark: 6 },
+  { preset: 'Ash Medium', seed: 717, sections: [7, 4, 3], segments: [7, 4, 3], leaves: 0.4, leafSize: 1.6, levels: 2, bark: 7 },
+  { preset: 'Oak Small', seed: 99, sections: [7, 4, 3], segments: [7, 4, 3], leaves: 0.6, leafSize: 1.5, levels: 2, bark: 5 },
+  { preset: 'Aspen Large', seed: 1312, sections: [7, 4, 3], segments: [6, 4, 3], leaves: 0.25, leafSize: 1.8, levels: 2, bark: 4 },
+  { preset: 'Oak Large', seed: 23399, sections: [10, 5, 3], segments: [8, 4, 3], leaves: 0.7, leafSize: 2.2, trunk: 3.2, crownStart: 0.85, girth: 2.4, levels: 2, bark: 14 },
+];
+
 /** A kind grown (once for each way of growing it: the village shares the forest's). */
 export function growTree(g: Grow): TreeKind {
   const key = JSON.stringify(g);
@@ -209,10 +228,22 @@ function ourGeometry(grown: GrownGeometry): Geometry {
 const CARD_CORNERS = 4;
 const CARD_INDICES = 6;
 
+const thinnedCache = new WeakMap<Geometry, Map<string, Geometry>>();
+
+/** Seed a pre-thinned leaf geometry (from a boot worker) for `(leaves, keep, grow, seed)`. */
+export function seedThinnedLeaves(leaves: Geometry, keep: number, grow: number, seed: number, thin: Geometry): void {
+  let map = thinnedCache.get(leaves);
+  if (!map) thinnedCache.set(leaves, map = new Map());
+  map.set(`${keep}|${grow}|${seed}`, thin);
+}
+
 /** The leaves of a kind with `keep` of its cards kept, picked by `seed`, each `grow` times as wide about its middle: a
  *  card stood at the same place as the next (ez-tree's crossed pair) goes with it. Fewer layers of cards shade fewer pixels,
  *  each pixel of a card lit whether or not another hides it (a test on its alpha holds back the depth test). */
 export function thinnedLeaves(leaves: Geometry, keep: number, grow: number, seed: number): Geometry {
+  const key = `${keep}|${grow}|${seed}`;
+  const cached = thinnedCache.get(leaves)?.get(key);
+  if (cached) return cached;
   const position = leaves.attributes.position as Attribute;
   const cards = position.count / CARD_CORNERS;
   const middle = (card: number): Vec3 => {

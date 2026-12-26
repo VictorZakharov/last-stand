@@ -17,49 +17,71 @@ const EDGE = { reach: 0.14, round: 0.045, crease: 0.55 };
 /** a face's division: a row every so many metres, between these counts */
 const ROW = { every: 0.11, least: 2, most: 12 };
 
-/** How near a point is to a face, by how far in from it (1 on it, 0 past `EDGE.reach`). */
-const nearFace = (half: number, at: number): number => 1 - Math.min(1, (half - Math.abs(at)) / EDGE.reach);
-
 /** Where a block's point goes once cut: moved in place from about its middle to where it's laid (a voussoir's taper,
  *  a spandrel's face cut to the arch), before it's painted and its normals made. */
 export type Lay = (v: Vec3) => void;
 
 /** A dressed block `w` by `h` by `d` (m) about its middle, worn by `wear` (0 fresh from the mason, 1 old and knocked
  *  about), coloured by `tint` (times its grey), from `seed`, laid by `lay` (none: about its middle), its edges
- *  rounded by `edge` m at the most (`EDGE.round`). Use wider row spacing (m) on distant courses. */
+ *  rounded by `edge` m at the most (`EDGE.round`). Use wider row spacing (m) on distant courses; pass `skipPaint` when
+ *  the caller replaces vertex colours (e.g. `aged` in `ruinWall.ts`). */
 export function dressedBlock(seed: number, w: number, h: number, d: number, wear = 0.5, tint = 1, lay?: Lay,
-  edge: number = EDGE.round, spacing = ROW.every): Geometry {
+  edge: number = EDGE.round, spacing = ROW.every, skipPaint = false): Geometry {
   const rows = (long: number): number => Math.max(ROW.least, Math.min(ROW.most, Math.round(long / spacing)));
   let g = shapes.box(w, h, d, rows(w), rows(h), rows(d));
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
-  const half = [w / 2, h / 2, d / 2], round = Math.min(edge, w * 0.12, h * 0.12, d * 0.12);
-  const inner = half.map((v) => v - round);
-  const p = g.attributes.position, v = new Vec3(), out = new Vec3(), s = seed * 0.53;
-  const edgeOf = new Float32Array(p.count), up = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
+  const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+  const round = Math.min(edge, w * 0.12, h * 0.12, d * 0.12);
+  const ix = hx - round, iy = hy - round, iz = hz - round;
+  const p = g.attributes.position, pArr = p.array, pCount = p.count;
+  const v = lay ? new Vec3() : null;
+  const s = seed * 0.53;
+  const edgeOf = skipPaint ? null : new Float32Array(pCount);
+  const up = skipPaint ? null : new Float32Array(pCount);
+  const invReach = 1 / EDGE.reach;
+  for (let i = 0; i < pCount; i++) {
+    const o = i * 3;
+    let vx = pArr[o], vy = pArr[o + 1], vz = pArr[o + 2];
     // (its edges rounded: the point laid onto a rounded box)
-    const qx = Math.max(-inner[0], Math.min(inner[0], v.x)), qy = Math.max(-inner[1], Math.min(inner[1], v.y));
-    const qz = Math.max(-inner[2], Math.min(inner[2], v.z));
-    out.set(v.x - qx, v.y - qy, v.z - qz);
-    const len = out.length();
-    if (len > 1e-6) v.set(qx, qy, qz).addScaledVector(out, round / len);
+    const qx = vx < -ix ? -ix : vx > ix ? ix : vx;
+    const qy = vy < -iy ? -iy : vy > iy ? iy : vy;
+    const qz = vz < -iz ? -iz : vz > iz ? iz : vz;
+    const dx = vx - qx, dy = vy - qy, dz = vz - qz;
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len > 1e-6) {
+      const k = round / len;
+      vx = qx + dx * k; vy = qy + dy * k; vz = qz + dz * k;
+    }
     // (worn back along its edges, chipped where it was knocked: deeper where two faces meet, deepest at a corner)
-    const fx = nearFace(half[0], v.x), fy = nearFace(half[1], v.y), fz = nearFace(half[2], v.z);
-    const edge = Math.min(1, fx * fy + fy * fz + fz * fx);
-    const chip = Math.max(0, valueNoise3(v.x * 4.2 + s, v.y * 4.2, v.z * 4.2, seed) - 0.48) * 2.2;
-    const grain = valueNoise3(v.x * 13 + s, v.y * 13, v.z * 13, seed + 1) - 0.5;
-    const into = wear * edge * (0.012 + 0.07 * chip) + 0.004 * grain;
-    out.set(Math.sign(v.x) * fx, Math.sign(v.y) * fy, Math.sign(v.z) * fz);
-    if (out.lengthSq() > 1e-6) v.addScaledVector(out.normalize(), -into);
-    edgeOf[i] = edge * (0.4 + 0.6 * chip);
-    up[i] = v.y + half[1];
-    lay?.(v);
-    p.setXYZ(i, v.x, v.y, v.z);
+    const tx = (hx - Math.abs(vx)) * invReach; const fx = 1 - (tx < 1 ? tx : 1);
+    const ty = (hy - Math.abs(vy)) * invReach; const fy = 1 - (ty < 1 ? ty : 1);
+    const tz = (hz - Math.abs(vz)) * invReach; const fz = 1 - (tz < 1 ? tz : 1);
+    const eSum = fx * fy + fy * fz + fz * fx;
+    const edgeW = eSum < 1 ? eSum : 1;
+    const nChip = valueNoise3(vx * 4.2 + s, vy * 4.2, vz * 4.2, seed) - 0.48;
+    const chip = nChip > 0 ? nChip * 2.2 : 0;
+    const grain = valueNoise3(vx * 13 + s, vy * 13, vz * 13, seed + 1) - 0.5;
+    const into = wear * edgeW * (0.012 + 0.07 * chip) + 0.004 * grain;
+    const ox = (vx > 0 ? 1 : vx < 0 ? -1 : 0) * fx;
+    const oy = (vy > 0 ? 1 : vy < 0 ? -1 : 0) * fy;
+    const oz = (vz > 0 ? 1 : vz < 0 ? -1 : 0) * fz;
+    const oLenSq = ox * ox + oy * oy + oz * oz;
+    if (oLenSq > 1e-6) {
+      const k = -into / Math.sqrt(oLenSq);
+      vx += ox * k; vy += oy * k; vz += oz * k;
+    }
+    if (edgeOf) edgeOf[i] = edgeW * (0.4 + 0.6 * chip);
+    if (up) up[i] = vy + hy;
+    if (lay && v) {
+      v.set(vx, vy, vz);
+      lay(v);
+      vx = v.x; vy = v.y; vz = v.z;
+    }
+    pArr[o] = vx; pArr[o + 1] = vy; pArr[o + 2] = vz;
   }
-  paintDressed(g, seed, h, wear, tint, edgeOf, up);
+  if (!skipPaint) paintDressed(g, seed, h, wear, tint, edgeOf!, up!);
   const flat = creased(g, EDGE.crease);
   flat.setAttribute('uv', floats(new Float32Array(flat.attributes.position.count * 2), 2));
   boxUVs(flat);
@@ -71,18 +93,30 @@ export function dressedBlock(seed: number, w: number, h: number, d: number, wear
 function paintDressed(g: Geometry, seed: number, h: number, wear: number, tint: number, edgeOf: Float32Array,
   up: Float32Array): void {
   g.computeVertexNormals();
-  const p = g.attributes.position, normal = g.attributes.normal, colour = new Float32Array(p.count * 3);
+  const p = g.attributes.position, pArr = p.array, nArr = g.attributes.normal.array, pCount = p.count;
+  const colour = new Float32Array(pCount * 3);
   const s = seed * 0.29;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), faceUp = normal.getY(i);
+  const footDiv = 1 / Math.max(0.2, h * 0.4);
+  for (let i = 0; i < pCount; i++) {
+    const o = i * 3;
+    const x = pArr[o], y = pArr[o + 1], z = pArr[o + 2], faceUp = nArr[o + 1];
     const blotch = 0.78 + 0.4 * valueNoise3(x * 1.6 + s, y * 1.6, z * 1.6, 911);
     const speck = 0.9 + 0.2 * valueNoise3(x * 17 + s, y * 17, z * 17, 912);
-    const streak = Math.max(0, valueNoise3(x * 5 + s, y * 0.5, z * 5, 913) - 0.58) * 1.6 * (1 - Math.max(0, faceUp));
-    const moss = Math.max(0, faceUp - 0.5) * Math.max(0, valueNoise3(x * 3.4 + s, y * 3.4, z * 3.4, 914) - 0.5) * 3 * wear;
-    const foot = 0.72 + 0.28 * Math.min(1, up[i] / Math.max(0.2, h * 0.4));
+    const st = valueNoise3(x * 5 + s, y * 0.5, z * 5, 913) - 0.58;
+    const streak = st > 0 ? st * 1.6 * (1 - (faceUp > 0 ? faceUp : 0)) : 0;
+    const upM = faceUp - 0.5;
+    let moss = 0;
+    if (upM > 0) {
+      const mn = valueNoise3(x * 3.4 + s, y * 3.4, z * 3.4, 914) - 0.5;
+      if (mn > 0) moss = upM * mn * 3 * wear;
+    }
+    const fRatio = up[i] * footDiv;
+    const foot = 0.72 + 0.28 * (fRatio < 1 ? fRatio : 1);
     const k = GREY * tint * blotch * speck * (1 + 0.35 * edgeOf[i]) * (1 - 0.4 * streak) * foot;
-    const m = Math.min(1, moss);
-    colour.set([k * (1 - 0.5 * m) + 0.035 * m, k * (1 - 0.15 * m) + 0.08 * m, k * (1.04 - 0.5 * m) + 0.03 * m], i * 3);
+    const m = moss < 1 ? moss : 1;
+    colour[o] = k * (1 - 0.5 * m) + 0.035 * m;
+    colour[o + 1] = k * (1 - 0.15 * m) + 0.08 * m;
+    colour[o + 2] = k * (1.04 - 0.5 * m) + 0.03 * m;
   }
   g.setAttribute('color', floats(colour, 3));
   g.deleteAttribute('normal');

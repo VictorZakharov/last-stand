@@ -141,29 +141,38 @@ export const turnedStone = (r: number, lines: Moulding, weather: Weather, wear =
  */
 export function aged(g: Geometry, weather: Weather, texel = 0.5): Geometry {
   const p = g.attributes.position, normal = g.attributes.normal, had = g.attributes.color, s = weather.seed * 0.37;
+  const pArr = p.array, nArr = normal.array, count = p.count;
+  const hadArr = had ? had.array : null, hadSize = had ? had.itemSize : 0;
   const own = 0.88 + 0.24 * valueNoise3(s, 1.7, 4.1, 71), warm = 0.05 * (valueNoise3(4.3, s, 2.2, 72) - 0.5);
-  const tone = (weather.tone ?? 1) * own, mossy = weather.moss ?? 0.6, foot = weather.foot ?? 0.3;
-  const colour = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = normal.getY(i);
+  const tone = (weather.tone ?? 1) * own, mossy = weather.moss ?? 0.6, invFoot = 1 / (weather.foot ?? 0.3);
+  const w0 = 1 + warm, w2 = 1 - warm;
+  const mossR = tone * MOSS[0], mossG = tone * MOSS[1], mossB = tone * MOSS[2];
+  const colour = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const b = i * 3;
+    const x = pArr[b], y = pArr[b + 1], z = pArr[b + 2], up = nArr[b + 1];
     const blotch = 0.76 + 0.46 * valueNoise3(x * 1.4 + s, y * 1.4, z * 1.4, 921);
     const speck = 0.9 + 0.2 * valueNoise3(x * 15 + s, y * 15, z * 15, 922);
-    const streak = Math.max(0, valueNoise3(x * 5.5 + s, y * 0.5, z * 5.5, 923) - 0.55) * 1.7 * (1 - Math.max(0, up));
+    const streak = Math.max(0, valueNoise3(x * 5.5 + s, y * 0.5, z * 5.5, 923) - 0.55) * 1.7 * (1 - (up > 0 ? up : 0));
     const lichen = Math.max(0, valueNoise3(x * 2.7 - s, y * 2.7, z * 2.7, 924) - 0.66) * 1.6;
-    const low = Math.max(0, 1 - Math.max(0, y) / foot);
+    const low = y <= 0 ? 1 : Math.max(0, 1 - y * invFoot);
     const patch = Math.max(0, valueNoise3(x * 3.1 + s, y * 3.1, z * 3.1, 925) - 0.44) * 3;
     const moss = Math.min(0.92, mossy * patch * (Math.max(0, up - 0.35) * 1.5 + low * 0.55));
     const k = tone * blotch * speck * (1 - 0.42 * streak) * (1 - 0.34 * low * low) * (1 + 0.3 * lichen);
-    for (let c = 0; c < 3; c++) {
-      const base = (had ? had.array[i * had.itemSize + c] : 1) * k * (c === 0 ? 1 + warm : c === 2 ? 1 - warm : 1);
-      colour[i * 3 + c] = base * (1 - moss) + tone * MOSS[c] * (0.7 + 0.5 * speck * blotch) * moss;
-    }
+    const invMoss = 1 - moss, mossShade = (0.7 + 0.5 * speck * blotch) * moss;
+    const hb = hadArr ? i * hadSize : 0;
+    const r0 = (hadArr ? hadArr[hb] : 1) * k * w0;
+    const g0 = (hadArr ? hadArr[hb + 1] : 1) * k;
+    const b0 = (hadArr ? hadArr[hb + 2] : 1) * k * w2;
+    colour[b] = r0 * invMoss + mossR * mossShade;
+    colour[b + 1] = g0 * invMoss + mossG * mossShade;
+    colour[b + 2] = b0 * invMoss + mossB * mossShade;
   }
   g.setAttribute('color', floats(colour, 3));
-  if (!g.attributes.uv) g.setAttribute('uv', floats(new Float32Array(p.count * 2), 2));
+  if (!g.attributes.uv) g.setAttribute('uv', floats(new Float32Array(count * 2), 2));
   boxUVs(g);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * texel, uv.getY(i) * texel);
+  const uvArr = g.attributes.uv.array;
+  for (let i = 0; i < uvArr.length; i++) uvArr[i] *= texel;
   return g;
 }
 
@@ -247,24 +256,60 @@ const LEAF = [[0.2, 0.34, 0.1], [0.3, 0.5, 0.14], [0.44, 0.62, 0.2], [0.52, 0.42
  *  let go, its corners' normals and shades kept: a giant's carving at a man's size, whose folds and fingers were
  *  triangles smaller than a pixel. */
 export function thinned(g: Geometry, cell: number): Geometry {
-  const p = g.attributes.position, met = new Map<string, number>(), first: number[] = [], keep: number[] = [];
-  for (let i = 0; i < p.count; i++) {
-    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / cell)).join();
-    const at = met.get(key) ?? i;
-    if (at === i) met.set(key, i);
-    first.push(at);
+  const p = g.attributes.position, pArr = p.array, count = p.count, invCell = 1 / cell;
+  let cap = 16;
+  while (cap < count * 2) cap <<= 1;
+  const mask = cap - 1;
+  const buckets = new Int32Array(cap).fill(-1);
+  const qx = new Int32Array(count), qy = new Int32Array(count), qz = new Int32Array(count);
+  const first = new Int32Array(count);
+  for (let i = 0; i < count; i++) {
+    const b = i * 3;
+    const kx = Math.round(pArr[b] * invCell) | 0;
+    const ky = Math.round(pArr[b + 1] * invCell) | 0;
+    const kz = Math.round(pArr[b + 2] * invCell) | 0;
+    let slot = (Math.imul(kx, 73856093) ^ Math.imul(ky, 19349663) ^ Math.imul(kz, 83492791)) & mask;
+    for (;;) {
+      const id = buckets[slot];
+      if (id < 0) {
+        buckets[slot] = i;
+        qx[i] = kx; qy[i] = ky; qz[i] = kz;
+        first[i] = i;
+        break;
+      }
+      if (qx[id] === kx && qy[id] === ky && qz[id] === kz) {
+        first[i] = id;
+        break;
+      }
+      slot = (slot + 1) & mask;
+    }
   }
-  for (let i = 0; i + 2 < p.count; i += 3) {
-    const [a, b, c] = [first[i], first[i + 1], first[i + 2]];
-    if (a !== b && b !== c && c !== a) keep.push(i, i + 1, i + 2);
+  const keep = new Int32Array(count);
+  let kept = 0;
+  for (let i = 0; i + 2 < count; i += 3) {
+    const a = first[i], b = first[i + 1], c = first[i + 2];
+    if (a !== b && b !== c && c !== a) { keep[kept++] = i; keep[kept++] = i + 1; keep[kept++] = i + 2; }
   }
   const out = new Geometry();
   for (const name of Object.keys(g.attributes)) {
-    const { array, itemSize } = g.attributes[name], data = new Float32Array(keep.length * itemSize);
-    keep.forEach((from, to) => {
-      const at = name === 'position' ? first[from] : from;
-      for (let k = 0; k < itemSize; k++) data[to * itemSize + k] = array[at * itemSize + k];
-    });
+    const { array, itemSize } = g.attributes[name], data = new Float32Array(kept * itemSize);
+    const useFirst = name === 'position';
+    if (itemSize === 3) {
+      for (let to = 0; to < kept; to++) {
+        const at = (useFirst ? first[keep[to]] : keep[to]) * 3, d = to * 3;
+        data[d] = array[at]; data[d + 1] = array[at + 1]; data[d + 2] = array[at + 2];
+      }
+    } else if (itemSize === 2) {
+      for (let to = 0; to < kept; to++) {
+        const at = (useFirst ? first[keep[to]] : keep[to]) * 2, d = to * 2;
+        data[d] = array[at]; data[d + 1] = array[at + 1];
+      }
+    } else {
+      for (let to = 0; to < kept; to++) {
+        const at = (useFirst ? first[keep[to]] : keep[to]) * itemSize, d = to * itemSize;
+        for (let k = 0; k < itemSize; k++) data[d + k] = array[at + k];
+      }
+    }
     out.setAttribute(name, floats(data, itemSize));
   }
   return out;

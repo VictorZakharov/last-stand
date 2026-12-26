@@ -458,20 +458,41 @@ export function textureFromCanvas(c: HTMLCanvasElement, srgb = true): CanvasText
 const VELVET = { base: [106, 20, 32], pile: 0.12 };
 const THREAD = '#c99a48', THREAD_SHADE = '#4a2c10';
 
+const bannerCache = new Map<string, CanvasTexture>();
+
+function bannerKey(width: number, height: number, base: readonly number[]): string {
+  return `${width}x${height}:${base[0]},${base[1]},${base[2]}`;
+}
+
+/** Seed a pre-painted banner cloth texture (from `villagePrebuild.worker.ts`) so `bannerCloth` hits cache on the page. */
+export function seedBannerCloth(width: number, height: number, base: readonly number[], texture: CanvasTexture): void {
+  bannerCache.set(bannerKey(width, height, base), texture);
+}
+
 /**
  * A banner's cloth: deep red velvet (or `base`, its colour 0-255), its pile a fine mottle, a gold border sewn round its
  * edges and the order's sigil embroidered over its upper half (a ring round a crescent, a blade down through both, a star over it), the same on
  * every banner. The canvas is the banner's u across and v down from its top (`bannerGeo` in `world/crypt.ts`).
  */
 export function bannerCloth(width = 256, height = 512, base: readonly number[] = VELVET.base): CanvasTexture {
+  const key = bannerKey(width, height, base);
+  const cached = bannerCache.get(key);
+  if (cached) return cached;
   const c = canvasOf(width, height);
   const g = ctx2d(c);
   const rng = mulberry(31);
   const img = g.createImageData(width, height);
-  for (let i = 0; i < width * height; i++) {
-    const shade = 1 + (rng() - 0.5) * 2 * VELVET.pile;
-    for (let ch = 0; ch < 3; ch++) img.data[i * 4 + ch] = Math.min(255, base[ch] * shade);
-    img.data[i * 4 + 3] = 255;
+  const data = img.data;
+  const r0 = base[0], g0 = base[1], b0 = base[2];
+  const pile2 = 2 * VELVET.pile;
+  const total = width * height;
+  for (let i = 0, o = 0; i < total; i++, o += 4) {
+    const shade = 1 + (rng() - 0.5) * pile2;
+    const r = r0 * shade, gr = g0 * shade, b = b0 * shade;
+    data[o] = r > 255 ? 255 : r;
+    data[o + 1] = gr > 255 ? 255 : gr;
+    data[o + 2] = b > 255 ? 255 : b;
+    data[o + 3] = 255;
   }
   g.putImageData(img, 0, 0);
   const thread = (draw: () => void, line: number): void => {
@@ -519,6 +540,7 @@ export function bannerCloth(width = 256, height = 512, base: readonly number[] =
   }, 4);
   const t = textureFromCanvas(c);
   t.anisotropy = 4;
+  bannerCache.set(key, t);
   return t;
 }
 

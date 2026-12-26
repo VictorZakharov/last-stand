@@ -9,7 +9,7 @@ import { Attribute, Geometry, mergeGeometries, Mesh, Quat, Vec3 } from '../engin
 import * as shapes from '../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../util';
 import type { TreeKind } from './ezTrees';
-import { lumpy } from './props';
+import { lumpy } from './propKit';
 
 /** the rings kept up a branch and the sides round it: the trunk's, a first limb's */
 const TRUNK = { rings: 4, round: 5 };
@@ -138,33 +138,64 @@ function waysUp(count: number): Vec3[] {
   });
 }
 
-/** How far a ray from `from` along `way` (a unit) goes through `lump`'s ball. */
-function wayThrough(from: Vec3, way: Vec3, { at, across, up }: Lump): number {
-  const ox = (from.x - at.x) / across, oy = (from.y - at.y) / up, oz = (from.z - at.z) / across;
-  const dx = way.x / across, dy = way.y / up, dz = way.z / across;
-  const a = dx * dx + dy * dy + dz * dz, b = ox * dx + oy * dy + oz * dz, c = ox * ox + oy * oy + oz * oz - 1;
-  const inside = b * b - a * c;
-  if (inside <= 0) return 0;
-  const root = Math.sqrt(inside);
-  return Math.max(0, (-b + root) / a) - Math.max(0, (-b - root) / a);
-}
-
 /**
  * The shade of a crown's own leaves at each vertex of `part`, as its colour (a grey the leaf material multiplies its
  * picture by): the grown crown's cards shade each other through the sun's map and are lit each by its own facing, and
  * a lump is one closed ball lit as a soft mass, its underside and the hollows between two lumps as bright as its top.
  */
 function shade(part: Geometry, lumps: Lump[], ways: Vec3[], width: number): void {
-  const p = part.attributes.position, from = new Vec3();
-  const colour = new Float32Array(p.count * 3);
-  for (let k = 0; k < p.count; k++) {
-    from.fromBufferAttribute(p, k);
-    let seen = 0;
-    for (const way of ways) {
-      const leaves = lumps.reduce((sum, lump) => sum + wayThrough(from, way, lump), 0);
-      seen += Math.exp(-SHADE.thick * leaves / width) / ways.length;
+  const p = part.attributes.position, pArr = p.array, count = p.count;
+  const nLumps = lumps.length, nWays = ways.length;
+  const invWays = 1 / nWays, kThick = -SHADE.thick / width, least = SHADE.least, span = 1 - least;
+  const lAx = new Float64Array(nLumps), lAy = new Float64Array(nLumps), lAz = new Float64Array(nLumps);
+  const lInvAc = new Float64Array(nLumps), lInvUp = new Float64Array(nLumps);
+  for (let l = 0; l < nLumps; l++) {
+    const lump = lumps[l];
+    lAx[l] = lump.at.x; lAy[l] = lump.at.y; lAz[l] = lump.at.z;
+    lInvAc[l] = 1 / lump.across; lInvUp[l] = 1 / lump.up;
+  }
+  // Precompute (dx, dy, dz, a) per (way, lump) since rays are constant directions across all vertices.
+  const totalWL = nWays * nLumps;
+  const wDx = new Float64Array(totalWL), wDy = new Float64Array(totalWL), wDz = new Float64Array(totalWL);
+  const wA = new Float64Array(totalWL), wInvA = new Float64Array(totalWL);
+  for (let w = 0; w < nWays; w++) {
+    const way = ways[w];
+    for (let l = 0; l < nLumps; l++) {
+      const idx = w * nLumps + l;
+      const dx = way.x * lInvAc[l], dy = way.y * lInvUp[l], dz = way.z * lInvAc[l];
+      const a = dx * dx + dy * dy + dz * dz;
+      wDx[idx] = dx; wDy[idx] = dy; wDz[idx] = dz; wA[idx] = a; wInvA[idx] = 1 / a;
     }
-    colour.fill(SHADE.least + (1 - SHADE.least) * seen, k * 3, k * 3 + 3);
+  }
+  const oxArr = new Float64Array(nLumps), oyArr = new Float64Array(nLumps), ozArr = new Float64Array(nLumps);
+  const cArr = new Float64Array(nLumps);
+  const colour = new Float32Array(count * 3);
+  for (let k = 0; k < count; k++) {
+    const b3 = k * 3;
+    const fx = pArr[b3], fy = pArr[b3 + 1], fz = pArr[b3 + 2];
+    for (let l = 0; l < nLumps; l++) {
+      const ox = (fx - lAx[l]) * lInvAc[l], oy = (fy - lAy[l]) * lInvUp[l], oz = (fz - lAz[l]) * lInvAc[l];
+      oxArr[l] = ox; oyArr[l] = oy; ozArr[l] = oz;
+      cArr[l] = ox * ox + oy * oy + oz * oz - 1;
+    }
+    let seen = 0;
+    for (let w = 0; w < nWays; w++) {
+      let leaves = 0;
+      const wOff = w * nLumps;
+      for (let l = 0; l < nLumps; l++) {
+        const idx = wOff + l;
+        const b = oxArr[l] * wDx[idx] + oyArr[l] * wDy[idx] + ozArr[l] * wDz[idx];
+        const inside = b * b - wA[idx] * cArr[l];
+        if (inside > 0) {
+          const root = Math.sqrt(inside), invA = wInvA[idx];
+          const t1 = (-b + root) * invA, t0 = (-b - root) * invA;
+          leaves += (t1 > 0 ? t1 : 0) - (t0 > 0 ? t0 : 0);
+        }
+      }
+      seen += Math.exp(kThick * leaves) * invWays;
+    }
+    const v = least + span * seen;
+    colour[b3] = v; colour[b3 + 1] = v; colour[b3 + 2] = v;
   }
   part.setAttribute('color', new Attribute(colour, 3));
 }
@@ -394,6 +425,12 @@ export function shapesOf(mesh: Mesh): Geometry[] {
 /** each kind's simple bark and crown, made the first time a level asks for them (the forest's kinds are the village's) */
 const barks = new WeakMap<TreeKind, Geometry>();
 const crowns = new WeakMap<TreeKind, Geometry>();
+
+/** Seed prebuilt simple bark and crown geometries (from a boot worker) for `kind`. */
+export function seedSimpleTree(kind: TreeKind, bark: Geometry, crown: Geometry): void {
+  barks.set(kind, bark);
+  crowns.set(kind, crown);
+}
 
 /**
  * A kind's trees as drawn, `bark` and `leaves` (each a mesh and what casts its shadow, all of one geometry: a list of

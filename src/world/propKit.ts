@@ -2,7 +2,7 @@
 // the portals, the skies, the shadows' bakes: what reaches the engine, the particles and the fight): the arena's
 // radius, boxes with their UVs in metres, instances placed, a point light casting the still shadows. A room's
 // builder loads this, and a worker may build a room (#1506): it names nothing of the page.
-import { Euler, type Geometry, type InstancedMesh, Mat4, type PointLight, Quat, Vec3 } from '../engine/api/index.ts';
+import { Euler, type Geometry, type InstancedMesh, Mat4, type Node, type PointLight, Quat, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 
 export type Updater = (dt: number, t: number) => void;
@@ -62,6 +62,30 @@ export function boxWithUV(w: number, h: number, d: number, texel = 0.5, grained 
     if (grained && sw > sh) uv.setXY(i, b, a);
     else uv.setXY(i, a, b);
   }
+  return g;
+}
+
+/** `object` and all under it standing still for good: their matrices made once, never again each frame. */
+export function standStill(object: Node): void {
+  object.updateMatrixWorld(true);
+  object.traverse((part) => { part.matrixAutoUpdate = false; });
+  object.matrixWorldAutoUpdate = false;
+  // (never written again: what doesn't move isn't, `engine/stage.ts`)
+  object.userData.standsStill = true;
+}
+
+/** Nudge every vertex along its direction from the origin by a hash of its position, so
+ * duplicated (non-indexed) corners move together and the surface stays closed. */
+export function lumpy(g: Geometry, amount: number, seed: number): Geometry {
+  const pos = g.attributes.position, v = new Vec3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const k = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719 + seed) * 43758.5453;
+    const n = (k - Math.floor(k)) * 2 - 1;
+    v.multiplyScalar(1 + n * amount);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
   return g;
 }
 

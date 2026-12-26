@@ -149,6 +149,7 @@ export default defineConfig({
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
     bulwarkTrees(), buildStamp(), buildVersion(), landingArt(), pwa()],
   resolve: { alias: treeAliases },
+  worker: { plugins: () => [bulwarkTrees()] },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },
   // (served from its source as it is, not pre-bundled: the dev server's pre-bundling is esbuild's and never meets the

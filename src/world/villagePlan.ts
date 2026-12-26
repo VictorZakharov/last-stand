@@ -8,6 +8,7 @@ import {
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { BACK_GROUND, BACK_WAYS } from '../data/sunkenTrials';
+import { mulberry } from '../util';
 
 /** a cottage's size: its walls (across, deep, tall: to their plate), its roof's rise over them, its overhang and its
  *  slates' thickness */
@@ -200,3 +201,24 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
 
 /** Whether a body may come to (x, z) through the palisade: inside it, or in a way out's ground beyond its gap. */
 export const withinVillage = (x: number, z: number): boolean => insidePalisade(x, z) || inWay(x, z) || fromGap(x, z) < GAP_HALF;
+
+const GROVE_FROM = 4.5;
+
+/** The grove's trees (x, z in the village's frame, and whether it grows there): close round the path either side and
+ *  behind the gate. */
+export function groveTrees(): [number, number, boolean][] {
+  const rng = mulberry(4501);
+  const { gap, out } = ENTRANCES.forest;
+  const spots: [number, number, boolean][] = [];
+  const place = (x: number, zOut: number): void => {
+    const at: [number, number] = [gap[0] + out[0] * zOut + out[1] * x, gap[1] + out[1] * zOut - out[0] * x];
+    if (at[1] > gap[1] + out[1] * zOut + 2 && zOut < WAY.forest.out) return;
+    spots.push([at[0], at[1], zOut >= GROVE_FROM]);
+  };
+  for (let k = 0; k < 12; k++) {
+    const s = k % 2 ? 1 : -1;
+    place(s * (6.2 + rng() * 3.2), 1 + k * 1.1 + rng() * 0.8);
+  }
+  for (let k = 0; k < 6; k++) place(-6 + k * 2.4 + rng() * 0.8, WAY.forest.out + 1.5 + rng() * 2.5);
+  return spots;
+}

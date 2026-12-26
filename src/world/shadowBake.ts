@@ -50,10 +50,16 @@ const BAKE_MS = 1;
 export function* bakeStaticShadowsSteps(group: Node, cut = false): Generator<void, void, undefined> {
   group.updateMatrixWorld(true);
   const casters: Mesh[] = [];
-  group.traverse((o) => {
+  const stack: Node[] = [group];
+  while (stack.length) {
+    const o = stack.pop()!;
+    // Subtrees built & settled in a worker (`stillDone`) already baked their own shadow casters.
+    if (o !== group && o.userData.stillDone) continue;
     const m = o as Mesh;
     if (m.isMesh && m.castShadow && !(m as InstancedMesh).isInstancedMesh && !m.userData.noBake) casters.push(m);
-  });
+    const kids = o.children;
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+  }
   const pieces: Piece[] = [];
   let since = perfClock.now();
   for (const m of casters) {
