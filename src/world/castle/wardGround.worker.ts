@@ -23,6 +23,7 @@ function finish<T>(steps: Generator<void, T>): T {
 }
 
 self.onmessage = ({ data }: MessageEvent<Obstacle[] | null>) => {
+  self.postMessage('started');
   const pieces = data ? finish(wardTurf(data)).map(pack)
     : finish(earthworks()).map(({ material, geometry }) => ({ material, geometry: pack(geometry) }));
   self.postMessage(pieces, { transfer: buffers });

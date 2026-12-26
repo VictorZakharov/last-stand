@@ -276,12 +276,14 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   const { out } = ARCHES;
   for (const [east, south, turn, colour] of [[-out, 0, Math.PI / 2, ROSE], [out, 0, Math.PI / 2, ROSE], [0, -out, 0, BLUSH], [0, out, 0, BLUSH]]) {
     roseArch(yard, planting, ...byFountain(east, south), turn, colour, rng);
+    yield;
   }
   rotunda(yard);
   yield;
   yield* edges(yard, ward, clipped, planting, rng);
   yield;
   climbers(yard, planting, rng);
+  yield;
   const lanterns = dressing(yard, planting);
   yield;
   for (const [k, [east, south]] of TREES.entries()) {
@@ -297,7 +299,7 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   const hedges = piece(group, 'garden hedges');
   hedges.add(clippedMesh(clipped, green));
   const planted = piece(group, 'garden flowers');
-  planting.build(planted, green);
+  yield* planting.steps(planted, green);
   walkedPast(planted);
   yield;
   // --- the fountain, built about its own middle ---

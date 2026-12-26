@@ -1,5 +1,6 @@
 // What the player does while the stalls are measured (tools/stalls), with the page's own controls alone (real key
 // presses and mouse moves sent to the page, its buttons clicked): a production build has no dev hooks to drive it.
+import { readFileSync } from 'node:fs';
 import {
   chooseIfAsked, choiceClosed, deciding, focusHero, inRun, itemBoxes, markPhase,
   runOver, scoresShown,
@@ -615,5 +616,11 @@ async function resolution(page, ms) {
 /** Named scenarios available to the trace runner. */
 export const SCENARIOS = {
   fight, lobby, firing, firingPast, status, storm, hover, sweep, heroes, switch: switchHero, pause, choosing, hall,
+  async house(page) {
+    const walk = readFileSync(new URL('./walks/house.js', import.meta.url), 'utf8');
+    const log = await page.evaluate(walk);
+    if (!log.some((line) => line.includes(': shown'))) throw new Error(`Room never shown: ${log.join(', ')}`);
+    return log;
+  },
   walks, latency, openings, resolution, drag, news,
 };

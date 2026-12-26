@@ -81,8 +81,12 @@ async function openGame(context, url, options) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await slowCpu(page, options.cpuSlowdown);
-  await page.goto(url, { waitUntil: 'load' });
-  await waitLoaded(page);
+  await page.goto(url, { waitUntil: 'load', timeout: options.scenario === 'house' ? LOAD_TIMEOUT_MS : undefined });
+  // A house can open straight from the map, before a fight is warm or the inventory has been opened.
+  if (options.scenario === 'house') {
+    await page.waitForFunction(loaded, null, { timeout: LOAD_TIMEOUT_MS, polling: 250 });
+    if (await page.evaluate(chooseIfAsked)) await page.waitForTimeout(HERO_BUILT_MS);
+  } else await waitLoaded(page);
   return { page, errors };
 }
 

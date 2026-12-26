@@ -308,11 +308,12 @@ function stone(laid: Tinted, x: number, z: number, r: number, tint: Tint, rng: (
 }
 
 /** Stones kicked out along the ways' edges and lying at the walls' feet, and what the forge's fire left. */
-function stones(laid: Tinted): void {
+function* stones(laid: Tinted): Generator<void> {
   const rng = mulberry(337);
   const [x0, x1, z0, z1] = SHEET;
   let left = 1300;
   for (let tries = 0; tries < 34000 && left; tries++) {
+    if (tries % 512 === 0) yield;
     const [x, z] = [x0 + rng() * (x1 - x0), z0 + rng() * (z1 - z0)];
     const inside = fromWalls(x, z);
     if (inside < 0.2 || covered(x, z)) continue;
@@ -343,8 +344,9 @@ export function* earthworks(): Generator<void, EarthPiece[]> {
   prints(pressed, LEGS, tint);
   yield;
   scuffed(sand);
+  yield;
   litter(dropped);
-  stones(dropped);
+  yield* stones(dropped);
   return [
     { geometry: yield* sheet(tint, false), material: 'ground' },
     { geometry: yield* sheet(tint, true), material: 'ground' },

@@ -103,7 +103,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   const green = greenMats();
   const turf = yield* dressWard(yard, green, workers);
   reached(0.62);
-  climbing(ward, green);
+  yield* climbing(ward, green);
   yield;
   // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
   const grounds = new Node();

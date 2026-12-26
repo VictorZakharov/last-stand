@@ -5,7 +5,7 @@ import { seeThrough } from '../../core/seeThrough';
 import { GARDEN } from '../../data/castleGarden';
 import {
   Attribute, CanvasTexture, Color, DoubleSide, Euler, InstancedMesh, LitMaterial, Mat4, mergeGeometries, Mesh, Node, Quat,
-  SRGBColorSpace, Vec3, type Geometry,
+  SRGBColorSpace, Vec3, Geometry,
 } from '../../engine/api/index.ts';
 import { meshOf } from '../../engine/api/shapes/build.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -157,28 +157,51 @@ const LEAVES_CELL = 6.5;
  * of a crown dapple the ground under it, the rest cast nothing: what they grow on does.
  */
 function leavesLaid(list: readonly Planted[], material: LitMaterial): Mesh[] {
-  const cells = new Map<string, Geometry[]>();
-  const shape = tuftShape();
-  const tint = new Color();
-  list.forEach((plant, k) => {
-    const [x, y, z] = plant.at;
-    _placed.compose(_spot.set(x, y, z), _turned.setFromEuler(_angles.set(...plant.turn)), _scaled.setScalar(plant.size));
-    const sheaf = shape.clone().applyMatrix4(_placed);
-    const { count } = sheaf.attributes.position;
-    if (plant.middle) roundFrom(sheaf, plant.middle);
-    ownColour(plant, k, tint);
-    const colours = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) colours.set([tint.r, tint.g, tint.b], i * 3);
-    sheaf.setAttribute('color', new Attribute(colours, 3));
-    const cell = `${Math.floor(x / LEAVES_CELL)},${Math.floor(z / LEAVES_CELL)}${plant.shades ? ' shades' : ''}`;
+  if (!list.length) return [];
+  const cells = new Map<string, number[]>();
+  list.forEach(({ at: [x, , z], shades }, k) => {
+    const cell = `${Math.floor(x / LEAVES_CELL)},${Math.floor(z / LEAVES_CELL)}${shades ? ' shades' : ''}`;
     if (!cells.has(cell)) cells.set(cell, []);
-    cells.get(cell)!.push(sheaf);
+    cells.get(cell)!.push(k);
   });
-  return [...cells].map(([cell, sheaves]) => {
-    const mesh = new Mesh(mergeGeometries(sheaves)!, material);
+  // Lay each cell directly into its final buffers. Keep one scratch tuft for the crown's winding
+  // and normals instead of cloning and merging thousands of short-lived geometries.
+  const shape = tuftShape(), sheaf = shape.clone();
+  const vertices = shape.attributes.position.count, indices = shape.index!.count;
+  const tint = new Color();
+  return [...cells].map(([cell, plants]) => {
+    const count = plants.length * vertices;
+    const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
+    const colours = new Float32Array(count * 3), uv = new Float32Array(count * 2);
+    const index = count > 65535 ? new Uint32Array(plants.length * indices) : new Uint16Array(plants.length * indices);
+    plants.forEach((k, slot) => {
+      const plant = list[k], base = slot * vertices;
+      _placed.compose(_spot.set(...plant.at), _turned.setFromEuler(_angles.set(...plant.turn)), _scaled.setScalar(plant.size));
+      sheaf.attributes.position.array.set(shape.attributes.position.array);
+      sheaf.attributes.normal.array.set(shape.attributes.normal.array);
+      sheaf.index!.array.set(shape.index!.array);
+      sheaf.applyMatrix4(_placed);
+      if (plant.middle) roundFrom(sheaf, plant.middle);
+      positions.set(sheaf.attributes.position.array, base * 3);
+      normals.set(sheaf.attributes.normal.array, base * 3);
+      uv.set(shape.attributes.uv.array, base * 2);
+      ownColour(plant, k, tint);
+      for (let i = base * 3; i < (base + vertices) * 3; i += 3) {
+        colours[i] = tint.r;
+        colours[i + 1] = tint.g;
+        colours[i + 2] = tint.b;
+      }
+      for (let i = 0; i < indices; i++) index[slot * indices + i] = base + sheaf.index!.array[i];
+    });
+    const geometry = new Geometry();
+    geometry.setAttribute('position', new Attribute(positions, 3));
+    geometry.setAttribute('normal', new Attribute(normals, 3));
+    geometry.setAttribute('uv', new Attribute(uv, 2));
+    geometry.setAttribute('color', new Attribute(colours, 3));
+    geometry.setIndex(new Attribute(index, 1));
+    const mesh = new Mesh(geometry, material);
     mesh.name = 'garden leaves';
     trodden(mesh);
-    // (never baked, which would cast each card whole: the engine cuts its leaves out as it casts them)
     mesh.receiveShadow = mesh.userData.leafShade = cell.endsWith('shades');
     return mesh;
   });
@@ -276,12 +299,21 @@ export class Planting {
     ...[...this.clumps.values()].flatMap(({ list }) => list.map((one) => ({ at: [one.at[0], one.at[1] + 0.36, one.at[2]] as Planted['at'] })))].map(({ at }) => at); }
 
   build(parent: Node, mats: GreenMats): void {
+    // Individual trees are already one step each.
+    for (const _ of this.steps(parent, mats)) { /* finish this tree */ }
+  }
+
+  *steps(parent: Node, mats: GreenMats): Generator<void> {
     for (const mesh of leavesLaid(this.tufts, mats.tuft)) parent.add(mesh);
-    bed(parent, 'flowers', this.flowers, flowerShape(), mats.petal);
-    bed(parent, 'grass', this.blades, grassShape(), mats.petal);
-    patches(parent, 'roses', this.roses, roseHead(), roseHead(true), mats.bloom);
-    [...this.clumps.values()].forEach(({ kind, dye, list }, k) => {
-      patches(parent, kind, list, bloomClump(kind, dye, 31 + k), bloomClump(kind, dye, 31 + k, true), mats.bloom);
-    });
+    yield;
+    if (this.flowers.length) bed(parent, 'flowers', this.flowers, flowerShape(), mats.petal);
+    if (this.blades.length) bed(parent, 'grass', this.blades, grassShape(), mats.petal);
+    if (this.roses.length) patches(parent, 'roses', this.roses, roseHead(), roseHead(true), mats.bloom);
+    let seed = 31;
+    for (const { kind, dye, list } of this.clumps.values()) {
+      yield;
+      patches(parent, kind, list, bloomClump(kind, dye, seed), bloomClump(kind, dye, seed, true), mats.bloom);
+      seed++;
+    }
   }
 }

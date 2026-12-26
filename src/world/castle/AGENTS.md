@@ -204,13 +204,17 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
   builds. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
   Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
-  Keep yields inside the earth sheets, turf rows, trees and horses. The room budget only applies between generator
+  Build leaves directly in each cell's buffers. Reuse a single tuft, restoring its indices before each crown
+  turns the faces outwards. Skip building flowers and both rose shapes on trees and ivy that have none.
+  Keep yields inside the earth sheets, turf rows, trees, ivy, flower beds and horses. The room budget only applies between generator
   steps. In CKQT-P4E1 one opening task took 1.4 s. The ward's grass alone used to run in a single step.
   `roomBuildShare` reports milestones through the hold and opening. Keep them in order as the build changes.
   The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
   building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
 - `wardGround.worker.ts`: make the earth beside the walls and the turf beside the garden. Snapshot the footprints
   before the herb beds. Transfer the indexed meshes, leaving the materials and scene nodes on the page.
+  Signal when the worker begins. If the page needs it and it still hasn't begun after 250 ms, use the stepped
+  recipe. Start heads and maps independently of the builder download in `roomLives/castle.ts`.
   `npm run stalls -- --scenario boot --boot-time --before @tools/stalls/walks/house.js --url "this?house=Highwarden" --variants qualityHigh --view third --scale 1.25`
   records the bar and the phases in `tools/stalls/out/read-1.before.json` (cold) and `read-2.before.json` (return).
 - `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.

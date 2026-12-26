@@ -8,18 +8,37 @@ import { wardTurf } from './wardTurf';
  *  low core counts, and a worker that failed or took too long. */
 function aside<T, Packed>(enabled: boolean, input: Obstacle[] | null, local: () => Generator<void, T>, unpack: (data: Packed[]) => T) {
   let result: T | undefined;
+  let joining: (() => void) | undefined;
   const pending = enabled && navigator.hardwareConcurrency >= 6 ? new Promise<void>((resolve) => {
     const worker = new Worker(new URL('./wardGround.worker.ts', import.meta.url), { type: 'module' });
-    const done = (): void => { clearTimeout(timer); worker.terminate(); resolve(); };
+    let startup: ReturnType<typeof setTimeout> | undefined;
+    const done = (): void => {
+      joining = undefined;
+      clearTimeout(startup);
+      clearTimeout(timer);
+      worker.terminate();
+      resolve();
+    };
     const timer = setTimeout(done, 6000);
+    // If Chrome hasn't even started the worker by the time we need its result, give it one
+    // short grace period, then build in slices. Never interrupt an active job for this deadline.
+    joining = () => { startup = setTimeout(done, 250); };
     worker.onerror = worker.onmessageerror = done;
     worker.onmessage = ({ data }) => {
+      if (data === 'started') {
+        joining = undefined;
+        clearTimeout(startup);
+        return;
+      }
       try { result = unpack(data); } finally { done(); }
     };
     worker.postMessage(input);
   }).catch(() => undefined) : null;
   return function* (): Generator<void | PromiseLike<unknown>, T> {
-    if (pending && !result) yield pending;
+    if (pending && !result) {
+      joining?.();
+      yield pending;
+    }
     return result ?? (yield* local());
   };
 }

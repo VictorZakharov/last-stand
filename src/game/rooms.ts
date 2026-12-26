@@ -135,7 +135,8 @@ const ROOM_SLICE_MS = 4;
  *  Highwarden: "its a bit slow to load from village"), as its hand-over's slices are (engine/ahead.ts). At 12 the keep's
  *  2.6 s of work was some 7 s of frames painted between, `lab rust --village --room castleKeep --cold` */
 const PLACE_SLICE_MS = 25;
-const sliceOf = (id: RoomId): number => (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
+// In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
+const sliceOf = (id: RoomId): number => id === 'castle' ? 15 : (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
 /** the longest the bar waits for a room's pipelines (ms), as a warm-up's wait (core/shaders.ts) */
 const ROOM_PIPELINES_MOST = 15000;
 /** what a harness holds (`lab housebar --canary`): false keeps a house from telling the bar how far it is */

@@ -81,8 +81,8 @@ const ON_KEEP: readonly (readonly [turn: number, out: number, x: number, high: n
 ];
 
 /** Ivy on the walls' inner faces, each growth on its own stretch's node so it goes with it, and up the keep. */
-export function climbing({ stretches, keep }: Ward, green: GreenMats): void {
-  ON_KEEP.forEach(([turn, out, x, high, wide], k) => {
+export function* climbing({ stretches, keep }: Ward, green: GreenMats): Generator<void> {
+  for (const [k, [turn, out, x, high, wide]] of ON_KEEP.entries()) {
     const planting = new Planting(k * 13 + 71);
     // (rooted before the plinth, laid back over its top onto the wall; its older growth low and broad, and one shoot aside)
     const face = (_: number, y: number): number => 0.38 - 0.36 * Math.min(1, Math.max(0, (y - KEEP.floor + 0.05) / 0.3));
@@ -90,7 +90,8 @@ export function climbing({ stretches, keep }: Ward, green: GreenMats): void {
     ivy(planting, x + 0.3, high * 0.62, wide * 1.35, 703 + k * 11, face);
     ivy(planting, x - 0.5, high * 0.8, wide * 0.7, 707 + k * 11, face);
     planting.build(framed(keep, Math.sin(turn) * out, COURT, Math.cos(turn) * out, turn), green);
-  });
+    yield;
+  }
   const growths: readonly (readonly [nth: number, share: number, high: number, wide: number])[] = [
     [0, 0.5, 4.4, 1.4], [1, 0.2, 3.9, 1.3], [2, 0.86, 3.4, 1.1], [3, 0.9, 3.6, 1.1], [5, 0.2, 4.0, 1.3], [6, 0.85, 4.6, 1.5], [7, 0.5, 4.2, 1.4], [8, 0.4, 3.4, 1.2],
     [9, 0.8, 4.5, 1.3],
@@ -99,5 +100,6 @@ export function climbing({ stretches, keep }: Ward, green: GreenMats): void {
     const planting = new Planting(nth * 17 + 3);
     ivy(planting, bareX(nth, share), Math.min(high, WALLS.walk - 0.9), wide, 900 + nth * 7, () => 0.02);
     planting.build(stretches[nth].node, green);
+    yield;
   }
 }

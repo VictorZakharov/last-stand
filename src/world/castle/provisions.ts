@@ -44,9 +44,12 @@ function setDown(casks: Node, goods: Node, mats: CastleMats, nth: number): void 
 /** Herbs, marigolds and roses in the ward. Draw all the tufts together and the flowers together. */
 export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Generator<void, ReturnType<typeof turfAhead>, undefined> {
   wagon(yard);
+  yield;
   provisions(yard);
+  yield;
   orders(yard);
   dyer(yard);
+  yield;
   bowyer(yard);
   yield;
   const { mats: m, group } = yard;
@@ -60,8 +63,11 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Gene
   const wood = at(yard, 'kitchen wood', ...WOOD);
   woodpile(wood, m);
   stand(yard, wood);
-  ORCHARD.forEach(([x, z], k) => fruitTree(yard, green, x, z, 31 + k * 17, APPLES));
   yield;
+  for (const [k, [x, z]] of ORCHARD.entries()) {
+    fruitTree(yard, green, x, z, 31 + k * 17, APPLES);
+    yield;
+  }
   const planting = new Planting(734);
   const rng = mulberry(184);
   const [gold, scarlet, cream] = [{ foot: 0xb8640f, lip: 0xd9992a, heart: 0x7d3a0c }, { foot: 0x7d1018, lip: 0xb8262f, heart: 0xb98a1c },
@@ -84,6 +90,7 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Gene
   yield* verges(planting, yard.obstacles);
   yield;
   herbBeds(yard, planting);
-  planting.build(group, green);
+  yield;
+  yield* planting.steps(group, green);
   return turf;
 }
