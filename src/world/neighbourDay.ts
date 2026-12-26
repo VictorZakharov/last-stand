@@ -128,7 +128,15 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
     : Math.abs(t - HOME) < 2 ? passage(id, home, t - HOME, true)
     : innDay && Math.abs(t - INN) < 2 ? passage(id, 'tavern', t - INN, true)
     : innDay && Math.abs(t - BACK) < 2 ? passage(id, 'tavern', t - BACK, false) : null;
-  if (threshold) return threshold;
+  if (threshold) {
+    // Keep what the player sees in the resident's hands across the entire street,
+    // including the steps between the sill and the start or end of the route.
+    if (!room && t < 2 && outing === 1) return { ...threshold, task: 'deliver' };
+    if (!room && outing === 0 && (t < 2 || t < INN && threshold.door?.house === 'tavern')) {
+      return { ...threshold, task: 'carry', empty: t < 2 };
+    }
+    return threshold;
+  }
   const act = (spot: Stop, task: Task, start: number, end: number, seat = false): Errand =>
     ({ ...spot, id, task, at: t - start, duration: end - start, speed: 0, seat });
   const go = (a: Stop, b: Stop, start: number, end: number, task: Task = 'walk') =>

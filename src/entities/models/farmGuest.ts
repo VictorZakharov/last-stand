@@ -37,7 +37,7 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
     const height = 0.074 - (her ? 0.032 : 0.028) * down + 0.006 * nearCup;
     const forward = 0.304 - (her ? 0.065 : 0.105) * nearCup;
     hand.set(s * (0.319 + 0.08 * wide - 0.094 * tell - 0.148 * chest + 0.056 * shrug - 0.04 * accent),
-      top + height + 0.233 * wide + 0.253 * tell + 0.299 * chest + 0.22 * shrug + 0.082 * accent,
+      top + height + 0.142 * wide + 0.204 * tell + 0.226 * chest + 0.105 * shrug + 0.022 * accent,
       forward + 0.064 * wide + 0.14 * tell * tell - 0.148 * chest - 0.056 * shrug + 0.024 * lean - 0.018 * shy);
     if (settle < 1) hand.lerp(start.set(s * 0.32, 1.04, 0.14), 1 - settle);
     root.localToWorld(hand);
@@ -139,8 +139,9 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
     const seated = v.stop === 'sit' || v.stop === 'story' || v.stop === 'rise';
     if (seated) tableHand(v, 1, k);
     else if (v.stop === 'order') {
-      arm(true, hand.set(0.31, 0.911 + 0.445 * order, 0.095 + 0.235 * order));
-      poseHand(left, 0.48 - 0.33 * order, 0.23);
+      j.head.rotation.x += 0.114 * order;
+      arm(true, hand.set(0.31, 0.911 + 0.044 * order, 0.095 + 0.043 * order));
+      poseHand(left, 0.38, 0.17);
     }
     cup.mug.visible = v.cup !== 'none';
     if (!cup.mug.visible) return;
