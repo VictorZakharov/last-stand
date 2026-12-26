@@ -1,5 +1,5 @@
-// A shelf's books as Brother Hollis's and a hero's hands meet them (src/world/shelfSlots.ts): how far the row beside a
-// book goes, how much room there is over it, and the books left standing out of line.
+// A shelf's books as Brother Hollis's and a hero's hands meet them (src/world/shelfSlots.ts): how far a book is from its
+// case's sides, how much room there is over it, and the books left standing out of line.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Color, InstancedMesh, Mat4, Quat, Vec3 } from '../../../src/engine/api/index.ts';
@@ -13,13 +13,16 @@ const ACROSS = new Vec3(1, 0, 0);
 const booksAt = (places, foot = 1.2) => places.map((x) =>
   new Mat4().compose(new Vec3(x, foot + 0.12, 0), new Quat(), new Vec3(0.04, 0.24, 0.18)));
 
-/** The slot of the first of `matrices`, on a shelf of them all. */
-const slotOf = (matrices) => shelfSlots([{ matrices }], 1, 2, 0.5)[0];
+/** A case's row from `from` to `to` along a shelf whose top is at `foot`. */
+const rowFrom = (from, to, foot = 1.2) => ({ from: new Vec3(from, foot, 0.1), to: new Vec3(to, foot, 0.1) });
+
+/** The slot of the first of `matrices`, on a shelf of them all, in `rows`. */
+const slotOf = (matrices, rows = []) => shelfSlots([{ matrices, rows }], 1, 2, 0.5)[0];
 
 /** A shelf of `matrices` as it's drawn: its covers' mesh and its pages', and its slots. */
 const drawnShelf = (matrices) => {
-  const [mesh, pages] = [new InstancedMesh(undefined, undefined, matrices.length), new InstancedMesh(undefined, undefined, matrices.length)];
-  const shelves = [{ mesh, pages, offset: 0, matrices, colours: matrices.map(() => new Color()) }];
+  const [mesh, pages] = [0, 1].map(() => new InstancedMesh(undefined, undefined, matrices.length));
+  const shelves = [{ mesh, pages, offset: 0, matrices, colours: matrices.map(() => new Color()), rows: [] }];
   return { shelves, slots: shelfSlots(shelves, 1, 2, 0.5) };
 };
 
@@ -32,20 +35,21 @@ const drawnOut = (shelves, index) => {
 
 const near = (read, wanted) => assert.ok(Math.abs(read - wanted) < 1e-6, `${read}, not ${wanted}`);
 
-test('a row goes book by book to its last on each side', () => {
-  const [left, right] = slotOf(booksAt([0, 0.05, 0.1, -0.05])).beside;
-  near(left, 0.07);
-  near(right, 0.12);
+test('a book is as far from its case\'s sides as its row\'s ends are, a gap in the row or none', () => {
+  const [left, right] = slotOf(booksAt([0, 0.05, 0.3]), [rowFrom(-0.1, 0.5)]).beside;
+  near(left, 0.1);
+  near(right, 0.5);
 });
 
-test('a case\'s side ends a row, and the shelf over it isn\'t in it', () => {
-  const [left, right] = slotOf([...booksAt([0, 0.05, 0.18]), ...booksAt([-0.05], 1.56)]).beside;
-  near(left, 0.02);
-  near(right, 0.07);
+test('the case beside it and the shelf over it aren\'t its row', () => {
+  const rows = [rowFrom(0.3, 0.9), rowFrom(-0.4, 0.2, 1.56), rowFrom(0.2, -0.05)];
+  const [left, right] = slotOf(booksAt([0]), rows).beside;
+  near(left, 0.05);
+  near(right, 0.2);
 });
 
 test('the books of a row are given in order along it, as far as asked', () => {
-  const slots = shelfSlots([{ matrices: booksAt([0, 0.1, -0.05, 0.4]) }], 1, 2, 0.5);
+  const slots = shelfSlots([{ matrices: booksAt([0, 0.1, -0.05, 0.4]), rows: [] }], 1, 2, 0.5);
   const row = rowBeside(slots, slots[0], ACROSS, 0.2);
   assert.deepEqual(row.map(({ far }) => Math.round(far * 100)), [-5, 0, 10]);
 });

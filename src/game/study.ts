@@ -24,7 +24,7 @@ import { shelfClaims } from '../world/shelfSlots';
 import { standsAloft } from '../world/ground';
 import {
   beatOf, bookAt, dropReaders, heroSlots, letBook, pickSource, readerKept, readerOf, relaxedFor, roomYaw, showLit,
-  standOf, standWorld, worldYaw, type BookBeat, type Reader, type Source,
+  placeWorld, standOf, standWorld, worldYaw, type BookBeat, type Reader, type Source,
 } from './studyBooks';
 import { BEATS, codeOf, dropGonePartners, partners } from './studyPartners';
 import { glassEyes } from './hourglass';
@@ -109,10 +109,12 @@ export const studyNews = { learnt: null as EnemyId | null, left: false, askOff: 
  *  (`swingStays`), the view through the eyes turning his body as it did before the free look (`lookTurnsBody`, with
  *  core/renderer.ts's `lookFreeWhileHeld(false)`), the shelf's marker held at the screen's edge (`markerClamps`),
  *  the book taken up as he comes to it with no E (`readsItself`, as it was) and E with a book up doing nothing
- *  (`putIgnored`), and a book read through put back by itself (`endsItself`, as it was) */
+ *  (`putIgnored`), a book read through put back by itself (`endsItself`, as it was), and the hero stood still through
+ *  the half steps his arms count on (`standsStill`) */
 export const studyPlant = {
   promptStays: false, shelfStays: false, snap: false, armed: false, cameraAsks: false, blind: false, swingStays: false,
   lookTurnsBody: false, markerClamps: false, readsItself: false, putIgnored: false, endsItself: false,
+  standsStill: false,
 };
 
 /** the lab playing the player (not a fault): E pressed for him as each book is read through (`readThrough`), as a
@@ -348,8 +350,10 @@ function step(p: Player, dt: number, reader: Reader): void {
   const wasWalking = s.phase === 'walk';
   if (wasWalking) walkToBook(s, p, reader);
   if (!wasWalking) {
-    // (eased onto Hollis's stand for the book, where his beats are made from: his keys move him nowhere meanwhile)
-    const at = standWorld(s.src, _stand), k = Math.min(1, ARRIVE.ease * dt);
+    // (eased onto Hollis's stand for the book, or to where his last half step took him, where his beats are made from:
+    // his keys move him nowhere meanwhile)
+    const steps = reader.rounds.stepsTo;
+    const at = steps ? placeWorld(steps, _stand) : standWorld(s.src, _stand), k = Math.min(1, ARRIVE.ease * dt);
     p.pos.x += (at.x - p.pos.x) * k;
     p.pos.z += (at.z - p.pos.z) * k;
     if (studyPlant.snap && s.phase === 'take') p.pos.x += Math.floor(s.t * 60) % 2 ? 0.1 : -0.1;
@@ -357,6 +361,13 @@ function step(p: Player, dt: number, reader: Reader): void {
     // (his beats, Hollis's, from where he stands: they turn him, and his facing is theirs)
     reader.rounds.update(dt, _hero.set(p.pos.x, 0, p.pos.z), false, 0);
     p.facing = worldYaw(reader.rounds.at.yaw);
+    // (and his half steps, back to draw a book out and in again to put it up: stood still through them, his hands were
+    // 20 cm short of the book, `lab insights --reach`)
+    if (steps && !studyPlant.standsStill) {
+      placeWorld(reader.rounds.at.p, _stand);
+      p.pos.x = _stand.x;
+      p.pos.z = _stand.z;
+    }
     // (over the shoulder or through the eyes, the camera swings round behind him once as he takes it, to look over
     // his shoulder at the book, and is the player's from then: held behind him every frame, it couldn't be orbited
     // round him till he read, from Kenneth's play)

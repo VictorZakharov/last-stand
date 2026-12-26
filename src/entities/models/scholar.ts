@@ -166,6 +166,17 @@ export interface Pinch { board: number; thick: number; end: number; open?: numbe
  *  shoulder still) and how far across his body, and how quickly (1/s). Straight down whatever his hand did, his hand was
  *  folded 70 to 115 degrees off his forearm as he carried, turned over and shelved a book, from the PR's review */
 const ELBOW = { follow: 1.4, high: -0.3, inward: 0.1, rate: 7 };
+const elbowTo = new Vec3();
+/** `pole`, his elbow's on his `side` (1 his left), swung so for a hand `k` of the way to its aim, its fingers along
+ *  `fingers` there (his frame); `drawn` how far it's drawn now, moved `ease` of the way on (a hero's too, actPose.ts). */
+export function drawElbow(pole: Vec3, drawn: Vec3, fingers: Vec3 | null, k: number, side: number, ease: number): void {
+  if (fingers) elbowTo.copy(fingers).multiplyScalar(-ELBOW.follow * k);
+  else elbowTo.set(0, 0, 0);
+  pole.add(drawn.lerp(elbowTo, ease));
+  pole.set(side * Math.max(side * pole.x, -ELBOW.inward), Math.min(pole.y, ELBOW.high), pole.z);
+}
+/** how much of the way an elbow is drawn on in `dt` (s) */
+export const elbowEase = (dt: number): number => 1 - Math.exp(-ELBOW.rate * dt);
 
 export interface Scholar {
   /** The current syllable and expression, in the head's frame. */
@@ -885,12 +896,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       }
       // (his elbows down at his sides, a little out: out at 0.7 they stood out as wings)
       pole.set(sd * 0.25, -1, -0.35);
-      const elbowOut = drawn[sd > 0 ? 0 : 1];
-      if (aim) tmp.copy(aim.fingers).applyQuaternion(qp.copy(j.root.getWorldQuaternion(qb)).invert()).multiplyScalar(-ELBOW.follow * k);
-      else tmp.set(0, 0, 0);
-      elbowOut.lerp(tmp, cut ? 1 : 1 - Math.exp(-ELBOW.rate * dt));
-      pole.add(elbowOut);
-      pole.set(sd * Math.max(sd * pole.x, -ELBOW.inward), Math.min(pole.y, ELBOW.high), pole.z);
+      if (aim) tmp.copy(aim.fingers).applyQuaternion(qp.copy(j.root.getWorldQuaternion(qb)).invert());
+      drawElbow(pole, drawn[sd > 0 ? 0 : 1], aim && tmp, k, sd, cut ? 1 : elbowEase(dt));
       reachArm(shoulder, elbow, P.upperL, P.foreL, chestLocal(handAt.clone()), pole, 1, 0.08);
       j.root.updateMatrixWorld(true);
       // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, in his frame)

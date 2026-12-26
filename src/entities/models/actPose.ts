@@ -14,7 +14,7 @@
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { layOn, pinch, poseHand, type Hand } from './hands';
 import { reachArm, type Joints } from './rig';
-import { BEND, FOLLOW, HOLD_IN, HOLD_TURN, STOOP, type ScholarAct } from './scholar';
+import { BEND, FOLLOW, HOLD_IN, HOLD_TURN, STOOP, drawElbow, elbowEase, type ScholarAct } from './scholar';
 import { readPlant } from './readPose';
 import { clamp, damp, lerp, smooth } from '../../util';
 
@@ -37,6 +37,8 @@ export interface ActState {
   grip: number;
   holdIn: { kind: string; w: number }[];
   heldWas: Map<Node, Quat>;
+  /** how each elbow is drawn off its place at his side (left, right: `drawElbow`) */
+  drawn: [Vec3, Vec3];
   /** how far his pose is Hollis's (1) or his model's own (0) */
   on: number;
   /** his breath's clock (s) */
@@ -46,7 +48,7 @@ export interface ActState {
 }
 export const newActState = (): ActState => ({
   joints: null, was: new Map(), spins: new Map(), following: false, look: { yaw: 0, pitch: 0 }, grip: 0,
-  holdIn: [{ kind: '', w: 0 }, { kind: '', w: 0 }], heldWas: new Map(), on: 0, t: 0, reading: 0,
+  holdIn: [{ kind: '', w: 0 }, { kind: '', w: 0 }], heldWas: new Map(), drawn: [new Vec3(), new Vec3()], on: 0, t: 0, reading: 0,
 });
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
@@ -143,6 +145,8 @@ export function poseByAct(j: Joints, hands: { L: Hand; R: Hand }, eyes: readonly
       _handAt.add(_tmp.set(sd * 0.1, 0, 0.08).multiplyScalar(Math.sin(Math.PI * k)));
     }
     _pole.set(sd * 0.25, -1, -0.35);
+    if (aim) _tmp.copy(aim.fingers).applyQuaternion(inv);
+    drawElbow(_pole, st.drawn[sd > 0 ? 0 : 1], aim && _tmp, k, sd, st.following ? elbowEase(dt) : 1);
     reachArm(shoulder, elbow, P.upperL, P.foreL, j.chest.worldToLocal(j.root.localToWorld(_reachTo.copy(_handAt))), _pole, 1, 0.08);
     j.root.updateMatrixWorld(true);
     // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, by way of a hand held out, palm
@@ -227,7 +231,8 @@ function holdAsDrawn(j: Joints, hands: { L: Hand; R: Hand }, act: ScholarAct, st
   fingersOf.forEach((joints, side) => {
     const h = st.holdIn[side];
     if (kinds[side] !== h.kind) { h.kind = kinds[side]; h.w = 0; }
-    if (!h.kind) { joints.forEach((o, i) => o.quaternion.copy(followedNow[side][i])); return; }
+    // (its fingers as last held forgotten, as his are: its next hold would begin from them)
+    if (!h.kind) { joints.forEach((o, i) => { o.quaternion.copy(followedNow[side][i]); st.heldWas.delete(o); }); return; }
     h.w = Math.min(1, h.w + dt / HOLD_IN);
     const e = smooth(h.w);
     joints.forEach((o, i) => {

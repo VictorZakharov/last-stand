@@ -47,7 +47,7 @@ import { learntSeen, learntShown } from '../../../src/ui/screens/study/learnt';
 import { studyBarPlant } from '../../../src/ui/screens/study/studyHudSheet';
 import { shelfMarkerFollows } from './insightsShelfMarker';
 import {
-  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, readAlone, shakeAlone,
+  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, reachAlone, readAlone, shakeAlone,
 } from './insightsAlone';
 import {
   FOE, intoLibrary, placeSaid, readAtBook, routeSaid, SETTLE, stand, trail, WALK_MOST, whereHe,
@@ -60,7 +60,7 @@ import { builtRoom } from './roomFrame';
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
 export interface InsightsOptions {
   canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
-  hands: boolean; look: boolean; shake: boolean; read: boolean;
+  hands: boolean; look: boolean; shake: boolean; read: boolean; reach: boolean;
 }
 
 /** the study's reading shortened for the run (s, all its books: its own is `INSIGHT_DEFS`'s) */
@@ -365,6 +365,7 @@ function plant(on: boolean): void {
   insightsPlant.everyFoe = insightsPlant.everyKind = insightsPlant.neverEnds = insightsPlant.noCap = on;
   studyPlant.promptStays = studyPlant.shelfStays = studyPlant.snap = studyPlant.armed = studyPlant.cameraAsks = on;
   studyPlant.markerClamps = studyPlant.readsItself = studyPlant.putIgnored = studyPlant.endsItself = on;
+  studyPlant.standsStill = on;
   studyBarPlant.whole = on;
   sourcePlant.sharedSpots = sourcePlant.besideHollis = sourcePlant.oneSpot = on;
   sourcePlant.leaveOnShelf = on;
@@ -416,7 +417,8 @@ function judgePops(shown: readonly EnemyId[], study: string, want: number, lines
 /** `lab insights`. */
 export async function insights(lab: Lab, options: InsightsOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
-  plant(options.canary && !options.eyes && !options.gap && !options.hands && !options.look && !options.shake);
+  const part = options.eyes || options.gap || options.hands || options.look || options.shake || options.reach;
+  plant(options.canary && !part);
   // (E pressed for him as each book is read through, as a player puts it back: insightsReadKey.ts holds one)
   studyLab.putWhenRead = true;
   try {
@@ -426,6 +428,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     if (options.look) return await lookAlone(lab, options.canary);
     if (options.shake) return await shakeAlone(lab, options.canary);
     if (options.read) return await readAlone(lab);
+    if (options.reach) return await reachAlone(lab, options.canary);
     if (options.pose) return await poseAlone(lab);
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);

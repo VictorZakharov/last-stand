@@ -3,16 +3,16 @@
 // again as it's put back, and who is at which books now. Brother Hollis's rounds (world/scholarRounds.ts) and a hero's
 // studies (game/study.ts) take their books by it alike, and keep out of each other's way by its claims (from Kenneth:
 // "Hollis must not go to a spot or book a hero is reading at, and the hero is never sent to one Hollis is at").
-import { Color, InstancedMesh, Mat4, Quat, Vec2, Vec3 } from '../engine/api/index.ts';
+import { Mat4, Quat, Vec2, Vec3 } from '../engine/api/index.ts';
+import type { ShelfMesh, ShelfRow } from './books';
 
 /** One spine's books on the shelves: its covers' instanced mesh, every book's pages' mesh and where this spine's begin
- *  in it, and each book's matrix and colour. */
-export interface Shelving { mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[] }
+ *  in it, each book's matrix and colour, and the rows the wall's books stand in. */
+export type Shelving = ShelfMesh;
 
 /** A book on a shelf: its spine's mesh and instance, where it stands, how it's turned, its size, the way its spine faces
  *  (out of the case) and where one stands to take it (the room's frame); the room over it to the shelf above (m), and how
- *  far its row goes on from its middle to its left and its right as one faces it (m, looked for `ROW_LOOK` along): book by
- *  book, to a jar, a stack or its case's side. */
+ *  far its case's sides are from its middle, to its left and its right as one faces it (m). */
 export interface ShelfSlot {
   shelf: number; index: number; at: Vec3; turn: Quat; size: Vec3; out: Vec3; stand: Vec2; over: number; beside: [number, number];
 }
@@ -21,10 +21,8 @@ export interface ShelfSlot {
 const BOARD = 0.032;
 /** the least room there is over a book on its shelf (m: `shelfOfBooks` in world/books.ts) */
 const ROOM_LEAST = 0.028;
-/** how far along its row a book's neighbours are looked for (m) */
-const ROW_LOOK = 0.2;
-/** the widest gap between two books of one row (m: two cases' end books, their sides between them, stand further apart) */
-const ROW_GAP = 0.05;
+/** how far from its row's line a book of it may be (m: its depth) */
+const ROW_DEEP = 0.4;
 
 /** Every book standing upright on `shelves` between heights `low` and `high` (m), each with where one stands `off` m
  *  past its spine to take it, in the shelves' own order (Hollis's rounds draw from them by index). */
@@ -44,21 +42,21 @@ export function shelfSlots(shelves: readonly Shelving[], low: number, high: numb
     let above = Infinity;
     for (const { x, y, z } of feet) if (y >= top && y < above && Math.hypot(x - slot.at.x, z - slot.at.z) <= 0.6) above = y;
     if (above < Infinity) slot.over = Math.max(ROOM_LEAST, above - BOARD - top);
-    const row = rowBeside(slots, slot, rightAlong(slot), ROW_LOOK);
-    slot.beside = [endOf([...row].reverse(), slot, -1), endOf(row, slot, 1)];
+    slot.beside = sidesOf(slot, shelves[slot.shelf].rows);
   }
   return slots;
 }
 
-/** How far `row` (in order that way) goes on from `slot`'s middle to one `side` (1 its right), book by book (m). */
-function endOf(row: readonly { book: ShelfSlot; far: number }[], slot: ShelfSlot, side: number): number {
-  let end = slot.size.x / 2;
-  for (const { book, far } of row) {
-    if (far * side <= 0) continue;
-    if (far * side - book.size.x / 2 - end > ROW_GAP) break;
-    end = Math.max(end, far * side + book.size.x / 2);
+/** How far the sides of the case `slot`'s book stands in are from its middle, to its left and its right (m): the ends of
+ *  the one of `rows` it stands in. */
+function sidesOf(slot: ShelfSlot, rows: readonly ShelfRow[]): [number, number] {
+  const right = rightAlong(slot), foot = slot.at.y - slot.size.y / 2;
+  for (const { from, to } of rows) {
+    if (Math.abs(from.y - foot) > BOARD || Math.abs(from.clone().sub(slot.at).dot(slot.out)) > ROW_DEEP) continue;
+    const [left, far] = [from, to].map((end) => end.clone().sub(slot.at).dot(right)).sort((a, b) => a - b);
+    if (left <= 0 && far >= 0) return [-left, far];
   }
-  return end;
+  return [0, 0];
 }
 
 /** The way to one's right along the case `slot`'s book stands in, as one faces it. */

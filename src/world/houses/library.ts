@@ -15,7 +15,7 @@ import type { Obstacle } from '../../types';
 import { mulberry } from '../../util';
 import type { ScholarBook } from '../../entities/models/scholar';
 import { COVER, layRibbon, openAsOf, openBook } from '../openBook';
-import { BOOK_COLOURS, SPINES, bookModel, lieBook, shelfOfBooks, shelve, shelvingOf, spineMaterial, type Shelving } from '../books';
+import { BOOK_COLOURS, SPINES, bookModel, lieBook, shelfOfBooks, shelve, shelvingOf, spineMaterial, type ShelfRow, type Shelving } from '../books';
 import { dressGallery, dressRoom } from '../libraryDressing';
 import { Cloths } from '../tavernCloth';
 import { LIBRARY_GALLERY, SCHOLAR_DESK, SCHOLAR_DOES } from '../../data/houses/library';
@@ -67,9 +67,9 @@ function beforePost(matrices: readonly Mat4[], frame: Node, post: number): void 
 }
 
 /** A tall bookcase against a wall (its frame, facing +z) at x, `w` wide and `high`: a plinth, a carved crown, its
- *  carcass and back, shelves every 36 cm, filled. */
+ *  carcass and back, shelves every 36 cm, filled. Returns its rows of books. */
 function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, w: number, high: number,
-  rng: () => number, obstacles: Obstacle[], cases: Obstacle[], aloft?: boolean, post?: number): void {
+  rng: () => number, obstacles: Obstacle[], cases: Obstacle[], aloft?: boolean, post?: number): ShelfRow[] {
   // (shallower up on the gallery, to leave its walk clear)
   const D = aloft ? 0.32 : 0.4;
   const carcass = piece(frame, 'bookcase');
@@ -82,7 +82,8 @@ function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, 
   box(carcass, w - 0.08, high, 0.02, x, 0, 0.012, M.timber);
   box(carcass, w + 0.14, 0.08, D + 0.1, x, high + lift, D / 2 + 0.02, M.timber);
   box(carcass, w + 0.08, 0.06, D + 0.06, x, high - 0.06 + lift, D / 2 + 0.01, M.panel);
-  const shelves = Math.floor((high - 0.2) / 0.36);
+  const shelves = Math.floor((high - 0.2) / 0.36), rows: ShelfRow[] = [];
+  frame.updateMatrix();
   for (let k = 0; k < shelves; k++) {
     const y = 0.12 + k * ((high - 0.18) / shelves);
     box(carcass, w - 0.1, 0.03, D - 0.02, x, y, D / 2, M.panel);
@@ -91,12 +92,15 @@ function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, 
     const before = shelving.map(({ matrices }) => matrices.length);
     shelfOfBooks(g, M, shelving, frame, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.03, (high - 0.18) / shelves - 0.04, rng);
     if (post) shelving.forEach(({ matrices }, spine) => beforePost(matrices.slice(before[spine]), frame, post));
+    const [from, to] = [-1, 1].map((sx) => new Vec3(x + sx * (w / 2 - 0.06), y + 0.03, D / 2).applyMatrix4(frame.matrix));
+    rows.push({ from, to });
   }
   // (stood round as drawn, where it stands in the room: a body is kept off the shelves, the wall behind them being the
   // room's own; a row of circles along its front left its plinth's and crown's ends walked through, `lab solids`)
   const round = standing(carcass, g, obstacles, { floor: aloft ? LIBRARY_GALLERY.top : 0 });
   if (aloft !== undefined) for (const o of round) o.aloft = aloft;
   cases.push(...round);
+  return rows;
 }
 
 /** A rolling ladder leaning on a case (the case's frame), its foot `out` from the wall: two rails and rungs, a rail
@@ -435,6 +439,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   M.glass.emissiveIntensity = 0.55;
   // (a wall's books shelved apart from the others', so they go with their wall as the camera cuts it away)
   const shelves = { back: shelvingOf(), west: shelvingOf(), east: shelvingOf() };
+  const rows: Record<keyof typeof shelves, ShelfRow[]> = { back: [], west: [], east: [] };
   // (under the gallery, world/libraryTower.ts)
   const caseHigh = 2.5;
   // --- the back wall: cases either side of an alcove with the Codex before it, its name over it, sconces ---
@@ -443,7 +448,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   // (the two beside the Codex stand round the wall's posts, a quarter of its length either side of its middle:
   // world/rooms.ts)
   for (const [x, w, post] of [[-4.82, 1.3], [-2.44, 1.2, -2.8], [2.44, 1.2, 2.8], [4.82, 1.3]] as const) {
-    bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles, cases, undefined, post);
+    rows.back.push(...bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles, cases, undefined, post));
   }
   // (its name board and leaf hung as one, clear of the wainscot rail below and the ceiling's beams above: the
   // leaf's foot stood 25 cm behind the rail, #990)
@@ -455,8 +460,9 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.44, 4.75, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 7 });
   // --- the west wall: a case either side of its window, the ladder on the long one; past them the tower ---
   const west = onWall(g, id, 'west');
-  bookcase(g, M, shelves.west, west, 0.05, 2.5, caseHigh, rng, b.obstacles, cases);
-  bookcase(g, M, shelves.west, west, 3.15, 1.1, caseHigh, rng, b.obstacles, cases);
+  for (const [x, w] of [[0.05, 2.5], [3.15, 1.1]]) {
+    rows.west.push(...bookcase(g, M, shelves.west, west, x, w, caseHigh, rng, b.obstacles, cases));
+  }
   const ladderFoot = ladder(west, M, -0.75, caseHigh, LADDER_OUT, b.obstacles);
   // --- the east wall: the hearth between its two windows, a case by the back, the study corner by the front ---
   const fireAt = new Vec3(hx, 0, 0);
@@ -473,7 +479,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
     } });
   const mantel = hearthKey(g, fireAt, M);
   const east = onWall(g, id, 'east');
-  bookcase(g, M, shelves.east, east, -2.95, 1.5, caseHigh, rng, b.obstacles, cases);
+  rows.east.push(...bookcase(g, M, shelves.east, east, -2.95, 1.5, caseHigh, rng, b.obstacles, cases));
   // (the study corner, #964: the scroll shelf a foe is studied from, dressed as the place for it: world/scrollShelf.ts;
   // on the west wall by the front until the tower stood there)
   buildScrollShelf(east, M, 3.1, 1, mulberry(964), b.obstacles,
@@ -522,7 +528,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
     const books = new Node();
     againstWall(books, side);
     g.add(books);
-    return shelve(books, shelves[side], M.paper);
+    return shelve(books, shelves[side], M.paper, rows[side]);
   });
   // (the dust by the windows and Brother Hollis: the life's, world/roomLives/library.ts, its updaters here)
   const updatersAt = b.updaters.length;
