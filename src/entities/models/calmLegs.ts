@@ -66,12 +66,17 @@ class EasedFoot {
 }
 const NONE = new Vec3();
 
-/** The small steps of a figure whose pose carries its feet over the floor, sat on a chair it draws in or getting up off
- *  it: how far from where it stands its foot's place has gone before it steps after it (m), and once that place is
- *  `still` (m/s); a step's `time` (s) and how `high` its foot goes (m); and how far ahead of its place it lands as he
- *  sits in his chair, in that place's way of so long (`lead`, s), as it's soon behind it again: landed on it, Hollis's
- *  boots stood 18 cm behind his shins as he drew his chair in, out of the back of his coat. */
-const SMALL_STEPS = tunable('calmSteps', { at: 0.05, settles: 0.03, still: 0.03, time: 0.2, high: 0.04, lead: 0.12 });
+/** The small steps of a figure whose pose carries its feet over the floor, sat on a chair it draws in or getting up
+ *  off it: how far from where it stands its foot's place has gone before it steps after it (m), and once that place
+ *  is `still` (m/s); a step's `time` (s) and how `high` its foot goes (m); how `far` it goes in that time at the most
+ *  (m), just past his longest on even frames, a longer one taking as much longer (on frames of uneven lengths a foot
+ *  that waited for the other had 42 cm and more to go, and went them in the same 0.2 s, his coat's hem flung out with
+ *  it at 3.4 m/s); and how far ahead of its place it lands as he sits in his chair, in that place's way of so long
+ *  (`lead`, s), as it's soon behind it again: landed on it, Hollis's boots stood 18 cm behind his shins as he drew
+ *  his chair in, out of the back of his coat. */
+const SMALL_STEPS = tunable('calmSteps', {
+  at: 0.05, settles: 0.03, still: 0.03, time: 0.2, far: 0.34, high: 0.04, lead: 0.12,
+});
 /** Where a figure sits or gets up from: its root's place there (its parent's x and z), the way it faces (rad), and how
  *  far its feet are to be `there` rather than where its pose has them (0 to 1). */
 export interface Seat { x: number; z: number; yaw: number; there: number }
@@ -122,10 +127,11 @@ class SteppedFoot {
     const yaw = yawOf(turned);
     let share = 0, high = 0;
     if (!this.stands) {
-      this.through = Math.min(1, this.through + dt / SMALL_STEPS.time);
+      to.addScaledVector(pace, lead);
+      const longer = Math.max(1, Math.hypot(to.x - stood.x, to.z - stood.z) / SMALL_STEPS.far);
+      this.through = Math.min(1, this.through + dt / (SMALL_STEPS.time * longer));
       share = smooth(this.through);
       high = SMALL_STEPS.high * Math.sin(Math.PI * this.through);
-      to.addScaledVector(pace, lead);
     }
     const round = Math.atan2(Math.sin(this.stoodYaw - yaw), Math.cos(this.stoodYaw - yaw));
     to.set(stood.x + (to.x - stood.x) * share, to.y + high, stood.z + (to.z - stood.z) * share);

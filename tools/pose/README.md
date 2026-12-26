@@ -41,8 +41,9 @@ npm run pose -- --scholar browse --from "getting up from his table" --seconds 6 
 npm run pose -- --scholar browse --from "drawing his chair out" --seconds 7 --near legs --at 2.6,2.8,3   # sitting down
 ```
 
-His sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). His rounds' numbers
-come from `npm run lab -- scholarday`.
+His sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
+`3`) plays what's pictured on frames of uneven lengths, from that one of the four, as a slow PC draws him. His rounds'
+numbers come from `npm run lab -- scholarday`.
 
 Trying one pose after another, keep the studio up: its page and his room stay built, and a try takes one to three seconds.
 Values the code names with `tunable` are set live, so nothing is loaded again; a save of the code loads the page again by

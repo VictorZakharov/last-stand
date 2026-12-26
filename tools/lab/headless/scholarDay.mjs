@@ -38,6 +38,7 @@ const FOUND_BY = {
   'a cord off his coat': /hem and the cord/,
   'a hand hung in the air': /neither hand/,
   'a hem kicked out': /at its hem/,
+  'a foot flung': /as it steps/,
 };
 
 /** The library staged with him sat in it, and what steps it. */
@@ -49,10 +50,14 @@ async function hisLibrary(tunes) {
   await host.load('/src/world/scholarRounds.ts');
   for (const [path, numbers] of Object.entries(tunes)) globalThis.__tune(path, numbers);
   const { room, G, api } = await stageRoom(host.load, 'library');
+  const { placeLife } = await host.load('/src/net/placeLife.ts');
+  placeLife.enter('library');
   for (const wait of room.seatFolk()) if (wait) await wait;
   G.player.place(room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
   const step = () => {
     G.time += FRAME_S;
+    // (his rounds go on by the place's own time, stepped before its room as the arena does: unstepped, he sat on)
+    placeLife.step(FRAME_S);
     room.update(FRAME_S, G.time);
   };
   return { host, step, scholar: room.folk(), rounds: room.rounds() };

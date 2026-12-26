@@ -25,6 +25,8 @@ const BEFORE = 4;
 const AFTER = 3;
 /** how high over the floor his ankle is with his shoe on it, at most (m: 8 cm flat) */
 const ON_FLOOR = 0.088;
+/** how fast a foot of his goes at the most as he sits down or gets up (m/s): his steps on even frames go at 2.1 */
+const FOOT_FASTEST = 2.6;
 /** the most jumps said a round */
 const JUMPS_SAID = 6;
 
@@ -99,9 +101,32 @@ export class FeetOnFloor {
   }
 }
 
+/** How fast each of his feet goes past him between his feet and his seat, sitting down or getting up. */
+class FeetSpeed {
+  constructor(scholar, floor) {
+    this.act = scholar.act;
+    this.floor = floor;
+    this.start();
+  }
+
+  /** Read afresh from here. */
+  start() {
+    this.was = null;
+  }
+
+  /** The frame just stepped, `dt` long (s): each foot's speed (m/s), 0 sat or on his feet. */
+  read(dt) {
+    const { was } = this;
+    this.was = this.floor.placesInRoot();
+    const between = this.act.sit > 0 && this.act.sit < 1;
+    return this.was.map((at, i) => (was && between ? at.distanceTo(was[i]) / dt : 0));
+  }
+}
+
 /** the most a shoe of his may stand in the floor, and slide along it in one go as it stands on it, the most a boot of
- *  his may stand out through his coat and the coat's cord lie off its hem (m), and the fastest that hem may go (m/s) */
-const FEET_MOST = { sunk: 0.01, slid: 0.08, out: 0.004, speed: 3, off: 0.012 };
+ *  his may stand out through his coat and the coat's cord lie off its hem (m), and the fastest that hem may go, and a
+ *  foot of his as he sits down or gets up (m/s) */
+const FEET_MOST = { sunk: 0.01, slid: 0.08, out: 0.004, speed: 3, off: 0.012, step: FOOT_FASTEST };
 
 /** His feet, his coat and his hands through a followed round: the deepest a shoe went in the floor, the farthest one
  *  was dragged, the farthest a boot came out through his coat, how the coat hung, and what his hands bore on as he sat
@@ -112,6 +137,7 @@ export class FeetWatch {
     this.rounds = rounds;
     this.floor = new FeetOnFloor(scholar);
     this.slides = new FloorSlides(scholar);
+    this.speeds = new FeetSpeed(scholar, this.floor);
     this.coat = new CoatCover(scholar);
     this.hang = new CoatHang(scholar);
     this.hands = new HandRests(scholar, rounds);
@@ -122,6 +148,7 @@ export class FeetWatch {
   start() {
     this.worst = Object.fromEntries(Object.keys(FEET_MOST).map((kind) => [kind, { value: 0, at: '' }]));
     this.slides.start();
+    this.speeds.start();
     this.hang.start();
     this.hands.start();
   }
@@ -130,6 +157,7 @@ export class FeetWatch {
   read(dt) {
     this.note('sunk', this.floor.sunk());
     this.note('slid', this.slides.read());
+    this.note('step', this.speeds.read(dt));
     this.note('out', this.coat.out());
     const { speed, off, at } = this.hang.read(dt);
     this.keep('speed', speed, `his coat, ${at}`);
@@ -152,6 +180,7 @@ export class FeetWatch {
     const kinds = ['sunk', 'slid', 'out', 'off'];
     const [sunk, slid, out, off] = kinds.map((kind) => (this.worst[kind].value * 100).toFixed(1));
     return `  his shoes ${sunk} cm in the floor at most, dragged ${slid} cm, his boots ${out} cm out of his coat\n`
+      + `  a foot at ${this.worst.step.value.toFixed(1)} m/s at most as he sits down or gets up\n`
       + `  his coat's hem at ${this.worst.speed.value.toFixed(1)} m/s at most, its cord ${off} cm off it\n`
       + this.hands.line();
   }
@@ -164,6 +193,7 @@ export class FeetWatch {
       ['out', 'cm out through his coat', 100],
       ['off', 'cm between its hem and the cord', 100],
       ['speed', 'm/s at its hem', 1],
+      ['step', 'm/s as it steps', 1],
     ].filter(([kind]) => this.worst[kind].value > FEET_MOST[kind]);
     const said = over.map(([kind, what, times]) => {
       const { value, at } = this.worst[kind];

@@ -24,6 +24,7 @@ const FOLK_TAKES = {
   '--table': ['table', Number],
   '--seconds': ['seconds', Number],
   '--near': ['near', String],
+  '--uneven': ['uneven', Number],
 };
 
 /** `name.field=1,2;other.field=3` as each path and its numbers. */

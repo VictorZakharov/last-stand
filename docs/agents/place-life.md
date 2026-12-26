@@ -25,4 +25,6 @@ Read before adding or changing anyone who lives in the village: a villager, an a
 
 **What goes wrong:** randomness drawn in a pose or a sound shifts every later draw (use another generator); a test of `G.player` alone (use `heroesHere()`); a beat that never ends (cues pile up in what a late joiner is sent); a spring or a pose stepped whole by a long frame (at ten frames a second Bertram's lean swung wider each time until he folded in half: `spring` in `entities/models/keeper.ts` goes in short steps); a villager who works while his room isn't shown anywhere (a place nobody stands in stands still).
 
+**A tool that stages a room without the arena steps the clock itself:** `placeLife.enter(place)` before its folk are seated, then `placeLife.step(dt)` each frame before `room.update`. Unstepped, no time goes by for them: Hollis sat "getting up from his table" for all 6,000 frames of each of `lab scholarday`'s rounds and of the pose studio's `--scholar`, from the day his rounds went onto this clock (#1791). `lab scholarday` says so as "not back at his table in 6000 frames", and its canary finds none of its faults.
+
 `npm run net:test` plays four games over links of 30 to 210 ms at their own frame rates (`net/placeLife.test.ts`): one place on every screen, a block, a late joiner, the lead leaving, the cost.
