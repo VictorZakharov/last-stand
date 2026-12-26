@@ -144,27 +144,30 @@ export function loom(g: Node, m: Paint) {
   }
 }
 
-export function wheel(g: Node, m: Paint) {
+export function wheel(g: Node, m: Paint, live = false) {
   for (const s of sides) for (const t of sides) leg(g, .434 * s, .214 * t, .33);
   soft(g, m.walnut, 0, .343, 0, 1.147, .084, .527, .02);
   panel(g, m.inlay, 0, .343, .266, 1.076, .062);
   const hub = group(g, -.227, .819, 0);
+  const fly = group(g, -.227, .819, 0);
+  fly.name = 'Flywheel';
   for (const s of sides) {
     bar(hub, m.oak, .032, [0, -.438, s * .164], [0, .092, s * .141]);
     bead(hub, m.brass, 0, .111, s * .14, .041);
-    hoop(hub, 0, 0, s * .041, .364, .018);
-    hoop(hub, 0, 0, s * .042, .392, .011);
+    hoop(fly, 0, 0, s * .041, .364, .018);
+    hoop(fly, 0, 0, s * .042, .392, .011);
   }
   bar(hub, m.walnut, .058, [0, 0, -.2], [0, 0, .201]);
-  flower(hub, 0, 0, .206, .051);
+  flower(fly, 0, 0, .206, .051);
   for (let i = 0; i < 14; i++) {
-    const spoke = group(hub, 0, 0, 0);
+    const spoke = group(fly, 0, 0, 0);
     spoke.rotation.z = tau * i / 14;
     turned(spoke, m.oak, 0, 0, 0, [[.019, .046], [.013, .111], [.025, .157], [.012, .214], [.01, .364], [.022, .391]]);
     for (const y of [.115, .169, .332]) rim(spoke, y, y === .169 ? .024 : .012, .003);
     bead(spoke, m.jade, 0, .378, .056, .014);
     bar(spoke, m.walnut, .019, [0, .377, -.049], [0, .377, .049]);
   }
+  if (live) keepApart(fly, true);
   for (const x of [.214, .484]) {
     turned(g, m.oak, x, .38, 0, [[.047, 0], [.028, .085], [.024, .506], [.036, .541], [.019, .68]]);
     bead(g, m.brass, x, 1.058, 0, .034);
@@ -188,13 +191,16 @@ export function wheel(g: Node, m: Paint) {
   bar(g, m.brass, .012, [-.269, .097, .249], [-.227, .819, .229]);
 }
 
-export function ship(g: Node, m: Paint) {
+export function ship(g: Node, m: Paint, live = false) {
   plinth(g, 1.46, .602);
   for (const s of sides) {
     soft(g, m.walnut, s * .446, .219, 0, .099, .224, .426, .022);
     flower(g, s * .446, .192, .22, .039);
   }
   for (let j = -1; j <= 1; j++) panel(g, m.enamel, j * .429, .042, .303, .429, .054);
+  const keel = group(g, 0, .42, 0);
+  keel.name = 'Keel';
+  g = group(keel, 0, -.42, 0);
   const hull = group(g, 0, .247, 0);
   hull.scale.set(3.01, 1, 1);
   turned(hull, m.oak, 0, 0, 0, [[.118, 0], [.198, .132], [.245, .269], [.241, .327], [0, .327]]);
@@ -245,6 +251,7 @@ export function ship(g: Node, m: Paint) {
     for (const s of sides) panel(mast, m.brocade, -.086, h - .063, 0, .174, .083).rotation.y = s > 0 ? 0 : Math.PI;
   }
   bar(g, m.walnut, .018, [-.584, .547, 0], [-.828, .747, 0]);
+  if (live) keepApart(keel, true);
 }
 
 export function chart(g: Node, m: Paint) {
@@ -324,13 +331,16 @@ function dialWheel(g: Node, m: Paint, r: number, teeth: number) {
   }
 }
 
-export function orrery(g: Node, m: Paint) {
+export function orrery(g: Node, m: Paint, live = false) {
   turned(g, m.walnut, 0, 0, 0, [[.319, 0], [.32, .063], [.201, .116], [.081, .216], [.058, .435], [.121, .553], [.291, .636], [.299, .706]]);
   for (const [y, r] of [[.058, .321], [.112, .221], [.429, .069], [.641, .298], [.694, .308]]) rim(g, y, r);
   disk(g, m.compass, 0, .708, 0, .294).rotation.x = -tau / 4;
   turned(g, m.bronze, 0, .708, 0, [[.081, 0], [.081, .021], [.047, .045], [.029, .095],
     [.029, .248], [.052, .263], [.052, .286], [.022, .309], [.022, .438]]);
-  dialWheel(group(g, 0, .783, 0), m, .115, 24);
+  const drive = group(g, 0, .783, 0);
+  drive.name = 'Sun gear';
+  dialWheel(drive, m, .115, 24);
+  if (live) keepApart(drive, true);
   for (const y of [.805, .861, .917, .957]) rim(g, y, .031, .006);
   drum(g, .302, .296, .044, 0, .65, 0, m.enamel, 48);
   for (let k = 0; k < 6; k++) {
@@ -365,6 +375,7 @@ export function orrery(g: Node, m: Paint) {
     rim(arm, 0, r, .005);
     const spoke = group(arm, 0, 0, 0);
     spoke.rotation.y = phase;
+    spoke.name = 'Planet ' + i;
     bar(spoke, m.bronze, .006, [0, 0, 0], [0, 0, r]);
     const globe = group(spoke, 0, 0, r);
     globe.rotation.z = .32;
@@ -382,6 +393,7 @@ export function orrery(g: Node, m: Paint) {
       bar(globe, m.gilt, .003, [0, 0, 0], [.067, .094, 0]);
       bead(globe, m.pearl, .067, .094, 0, .021);
     }
+    if (live) keepApart(spoke, true);
   });
   const meridian = group(sun, 0, 0, 0);
   meridian.rotation.y = -.24;
@@ -395,6 +407,8 @@ export function orrery(g: Node, m: Paint) {
       hoop(mark, 0, .464, .013, .026, .004);
     }
   }
+  meridian.name = 'Meridian';
+  if (live) keepApart(meridian, true);
   for (let i = 0; i < 16; i++) {
     const ray = group(sun, 0, 0, 0);
     ray.rotation.z = tau * i / 16;

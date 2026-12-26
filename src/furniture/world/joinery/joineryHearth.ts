@@ -258,7 +258,7 @@ export function fountain(g: Node, m: Paint) {
   return animate;
 }
 
-export function music(g: Node, m: Paint) {
+export function music(g: Node, m: Paint, live = false) {
   for (const s of sides) for (const t of sides) leg(g, s * .34, t * .196, .687);
   plinth(g, .89, .568, .675);
   soft(g, m.walnut, 0, .884, 0, .733, .228, .441, .022);
@@ -288,7 +288,8 @@ export function music(g: Node, m: Paint) {
     bead(g, m.bronze, x, 1.099, .06 + .022 * (i % 3), .009);
   }
   const bird = group(g, .188, 1.037, .038);
-  drum(bird, .056, .087, .083, 0, -.047, 0, m.brass);
+  drum(g, .056, .087, .083, .188, .99, .038, m.brass);
+  bird.name = 'Gold lark';
   bead(bird, m.gilt, 0, .084, 0, .076).scale.x = 1.29;
   bead(bird, m.gilt, -.064, .155, 0, .049);
   bead(bird, m.ebony, -.084, .169, .04, .008);
@@ -302,7 +303,10 @@ export function music(g: Node, m: Paint) {
       const plume = bead(wing, i % 2 ? m.jade : m.teal, .018 * i, .037 - .019 * i, .034 * s, .012);
       plume.scale.set(4, 1, .7);
     }
+    wing.name = 'Feathers ' + s;
+    if (live) keepApart(wing, true);
   }
+  if (live) keepApart(bird, true);
 }
 
 function drawerFront(g: Node, m: Paint) {

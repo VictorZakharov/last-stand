@@ -1,5 +1,5 @@
 /** Observe the native Web Audio calls independently of the game's admission and cleanup bookkeeping. */
-export function tapAudio(ctx: AudioContext) {
+export function tapAudio(ctx: AudioContext, onStart?: (node: AudioScheduledSourceNode) => void) {
   const sources = new Set<AudioScheduledSourceNode>();
   const feedback = new Set<DelayNode>();
   let peak = 0;
@@ -14,6 +14,7 @@ export function tapAudio(ctx: AudioContext) {
     sources.add(node);
     peak = Math.max(peak, sources.size);
     started++;
+    onStart?.(node);
     node.addEventListener('ended', () => sources.delete(node), { once: true });
   }
 

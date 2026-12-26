@@ -9,7 +9,9 @@
 // (`furnitureLeft`, game/rooms.ts). Built on the page, each design was still a frame of 40 to 80 ms while he held E
 // (from the owner: "unacceptable"): the furniture's worker builds them (furniture/world/furnitureWorker.ts), and the page makes
 // each again from what it sends, a few meshes a frame. A design bought later is built as Arrange first places it.
-import { designs, type Design } from '../data/joinery';
+import { designs, mechanisms, type Design, type Mechanism } from '../data/joinery';
+import { patterns } from './filigreeArt';
+import { prepareLayer } from './filigree';
 import type { Mesh, Node } from '../../engine/api/index.ts';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
@@ -96,6 +98,12 @@ function* steps(owned: readonly Design[]): Generator<void, void, undefined> {
     const start = perfClock.now();
     unpackFurniture(id);
     FURNITURE_BUILT.push({ id, ms: perfClock.now() - start });
+    if (Object.hasOwn(mechanisms, id)) {
+      for (const layer of patterns[id as Mechanism]) {
+        yield;
+        prepareLayer(layer);
+      }
+    }
     const meshes: Node[] = [];
     furnitureNode(id).traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part); });
     for (let from = 0; from < meshes.length; from += HANDED_A_PIECE) {

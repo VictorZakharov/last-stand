@@ -220,7 +220,11 @@ export async function decodeClip(bytes: ArrayBuffer): Promise<AudioBuffer | null
 
 /** How a clip plays: its level (1 as recorded), its rate (pitch and pace together), the stretch it loops (s, its
  *  file's own: it starts there), its fade in (s), its share sent to the hall, and how long after now it starts (s). */
-export interface ClipPlay { gain?: number; rate?: number; loop?: [number, number]; fadeIn?: number; wet?: number; delay?: number }
+export interface ClipPlay {
+  gain?: number; rate?: number; loop?: [number, number]; fadeIn?: number; wet?: number; delay?: number;
+  /** A prepared voice follows the same pause fade as its live version. */
+  combat?: boolean;
+}
 /** A clip playing: when it starts by the context's clock (s), and `end`, its fade out over `fade` s, stopped after. */
 export interface ClipPlaying { at: number; end(fade: number): void }
 
@@ -232,7 +236,7 @@ export function playClip(buffer: AudioBuffer, o: ClipPlay = {}): ClipPlaying | n
   const t = c.currentTime + (o.delay ?? 0), gain = o.gain ?? 1, rate = o.rate ?? 1;
   const out = c.createGain();
   if (o.fadeIn) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(gain, t + o.fadeIn); } else out.gain.value = gain;
-  out.connect(master);
+  out.connect(o.combat ? combatOutput() : master);
   const send = c.createGain(); send.gain.value = o.wet ?? 0.2;
   out.connect(send).connect(space());
   const src = c.createBufferSource(); src.buffer = buffer; src.playbackRate.value = rate;
@@ -335,14 +339,19 @@ export function drive(k: number): WaveShaperNode {
 
 /** A small graph for a layered sound: an output (faded in over `fadeIn` s, at once for 0), sent dry and to the
  *  hall, and its oscillators and loops, all started and stopped together. */
-export function voice(fadeIn: number, wet: number) {
-  const c = ctx!;
+export function voice(fadeIn: number, wet: number, dry?: OfflineAudioContext) {
+  const c = dry ?? ctx!;
   const t = c.currentTime;
   const out = c.createGain();
   if (fadeIn > 0) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(1, t + fadeIn); }
-  out.connect(combatOutput());
+  // Render only the voice when preparing a clip. Its hall send, compressor
+  // and volume stay live, applied exactly once at playback.
   const send = c.createGain(); send.gain.value = wet;
-  out.connect(send).connect(space());
+  if (dry) out.connect(dry.destination);
+  else {
+    out.connect(combatOutput());
+    out.connect(send).connect(space());
+  }
   const oscs: OscillatorNode[] = [], srcs: AudioBufferSourceNode[] = [];
   const delays: DelayNode[] = [];
   let playing: ReturnType<AudioBudget['add']> | undefined;

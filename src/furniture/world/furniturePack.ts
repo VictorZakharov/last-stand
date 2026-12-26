@@ -9,6 +9,8 @@ import { LitMaterial, Mesh, type Box3, type Geometry, type Material, type Node, 
 import { FIELDS } from '../../engine/api/material/index.ts';
 import { mapRecipeOf, type MapRecipe } from '../../core/textures';
 import { kitKeyOf, type Paint } from './joinery/joineryKit';
+import { artFor, patterns, type Pattern } from '../game/filigreeArt';
+import type { Mechanism } from '../data/joinery';
 
 type Floats = Float32Array<ArrayBuffer>;
 type Indices = Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
@@ -80,6 +82,8 @@ export interface PackedPiece {
   geometries: PackedGeometry[];
   materials: PackedMaterial[];
   textures: PackedTexture[];
+  /** Indices of the pictures used only when winding this design. */
+  filigree?: [Pattern, number][];
   /** the pictures its textures name by hash */
   pictures: PackedPicture[];
 }
@@ -103,7 +107,7 @@ function userDataOf(userData: Record<string, unknown>): string {
 const rgbOf = (color: { r: number; g: number; b: number }): [number, number, number] => [color.r, color.g, color.b];
 
 /** Packs a built piece (in the worker): its nodes in walk order (the order `unpackPiece` makes them in again). */
-export function packPiece(root: Node): PackedPiece {
+export function packPiece(root: Node, mechanism?: Mechanism): PackedPiece {
   const piece: PackedPiece = { nodes: [], geometries: [], materials: [], textures: [], pictures: [] };
   const nodeIndex = new Map<Node, number>();
   const geometryIndex = new Map<Geometry, number>();
@@ -117,6 +121,7 @@ export function packPiece(root: Node): PackedPiece {
     textureIndex.set(map, at = piece.textures.length - 1);
     return at;
   };
+  if (mechanism) piece.filigree = patterns[mechanism].map(key => [key, texture(artFor(key))]);
   const material = (m: Material): number => {
     let at = materialIndex.get(m);
     if (at !== undefined) return at;
