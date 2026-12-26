@@ -186,7 +186,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `profile`: the game's own profiler, the pause menu's Profile this spot, run where the hero stands (`--biome`, `--view`, `--at`, `--level`, `--device`): each part of the frame taken out in turns by the browser's clock, as a player's device times itself (`--village` stood in the lobby's village), the programs it compiled (over 8 fails; WebGPU's pipelines, over 24), a run cancelled midway, its result sent and read back as `lab trace` reports it, and the whole profile on a phone's pace held to a minute, the time left it says as it goes held to what it takes; `--canary` the frame drawn twice, the parts given no time, the old count of time left
 - `profileread <file>`: a profile `--profile` kept (`tools/lab/out/profile/<command>-<side>.cpuprofile`) read again: its busiest functions, `--within` one function alone, `--against` another kept profile laid beside it function by function, `--callers` who calls a function and `--callees` what it calls, by the time under each, `--tree` all it called in turn (from `--least` ms), `--from`, `--to` and `--after` a window of it alone (a phase of a run: a cast, from the first sample in the skill on); in a second, where asking again of a run took the run again (places by where they ran: no source maps)
 - `programs`: the engine's scene pipelines and what sets them apart (by kind, by shader, by targets, depth, samples, culling; those never drawn; the fragment stages the browser compiles whole, held to a budget; the performance report's count of those first asked for in play against the engine's); `--cost`: each compiled again alone, its shaders salted so no cache answers, and timed (by kind, by shader, by samples, the longest), and again as the game asks, a module's pipelines sharing its compile; `--limits`: what the engine's device uses of WebGPU's limits against what every device gives
-- `pwa`: a deploy as a returning player meets it (main's production build loaded until its offline worker has the page and the fonts, this tree's served in its place and reloaded under the old worker, the new one and offline: the game's fonts on every load, this tree's build on every one after the swap), and the installed app after a PR's previews were visited (opened offline, at a pruned preview build and at a closed PR's: the game every time)
+- `pwa`: a deploy as a returning player meets it (main's production build loaded until its offline worker has the page and the fonts, this tree's served in its place and reloaded under the old worker, the new one and offline: the game's fonts on every load, this tree's build on every one after the swap), and the installed app after a PR's previews were visited (opened offline, at a pruned preview build and at a closed PR's: the game every time), and a preview taken down (404 or 410: the page that says so, nothing of the build left in the browser; a failing server, no connection and production still the saved game) (in full: [`commands/pwa.md`](commands/pwa.md))
 - `quest`: Hollis’s lost-parchment hunt (issue #929): the quest offered only past wave 10, its option marked, its briefing naming title, objective and reward, the side-panel count ticking to 10 of 10 as each page is taken by E, each page resting on what it lies on, progress kept across a reload, a different word once done, the circlet on the records’ shelf and +2% pace; the card inside a house and never in a run or the training grounds, nothing complete before the hand-in, Hollis holding the circlet out on his palms and the artifact's card, the circlet on its cushion; `--canary` unmarks the quest option, hides the tracker and the card indoors, forces the card on in a run and in the training grounds, lifts a page 3 cm, says complete early and turns the circlet round and off his palms, each of which must be found; the quest panel laid out inside the screen, folded by its arrow (a click) and opened (a tap), its fold kept; `--card` checks the panel alone at a screen, in seconds (in full: [`commands/quest.md`](commands/quest.md))
 - `quickdraw`: Nockshot's quick arrows (#1004): the ranger's left click tapped and drawn to full for 8 s each at a Hollow Husk held 9 m off, every shot caught as it's loosed and every hit as it lands (no crits, aimed clear of the head); the first tapped arrow later than 0.26 s, a full draw slower than 0.82 s, a quick arrow under 0.45 of a full one, tapping under 0.75 of full draws' damage a second and a missed shot are problems (`--canary`: the least draw back to half and the damage the pull's square) (in full: [`commands/quickdraw.md`](commands/quickdraw.md))
 - `rainboss`: Hailfletch held on every boss (#1520): each stood alone where the rain is aimed, its arrows counted a volley; more than its own ground's share of a shower (its radius and an arrow's strike over the area's) is a problem, and so is none at all (`--canary`: arrows strike wherever their point meets a body, as they did, and a tall boss catches a whole shower before it spreads)
@@ -1717,37 +1717,8 @@ the game draws in front of him (a leaf card cut out by its texture, a prop disso
 (Drawn flat, the forest's leaf cards were whole squares, and one by a close-up's camera filled its frame.) A
 part's cut-out (a hair card's) keeps its texture's alpha. A pixel is found as a part by its colour within 2 levels
 a channel, looked up once (matched against every part's colour, a picture took 10 s).
-- `pwa`: a deploy as a returning player meets it, the offline worker and all, which the lab's dev server never has
-  (every load must also end without the loading screen's failure, #856's "Failed to fetch dynamically imported
-  module")
-  (`node/pwa.mjs`; it runs in this process, not the server). Another commit's production build (`--from[=ref]`,
-  origin/main by default, exported as `--ab` exports it) and this tree's are built with Vite into `out/pwa/`, and
-  served in turn on 127.0.0.1 under `/last-stand/` as Pages serves the game (`node/staticHost.mjs`: `max-age=600`,
-  revalidated by ETag, what it serves swapped at once, as a deploy swaps it). A fresh browser loads the old build
-  twice (its worker installed, then the page and its fonts fetched through it); then this tree's build is served in
-  its place and the page reloaded as a player reloads it: under the old worker, again once the new one has taken
-  over, and offline. Each load is known by the worker that served it (asked as the page starts, before a new one
-  takes it over: a load under another than it's for measured nothing, a problem). Every load must show the game's
-  fonts (a face of Cinzel and of Alegreya Sans loaded), every load after the swap this tree's build (its entry
-  script: a plain reload must show a new deploy), and each of this tree's loads the labels' lining twin
-  (`overlay/paint.ts`). The game's script requests for the page's font stylesheet must succeed on each new build
-  load too. A worker can serve a copy the page can display but scripts cannot read.
-  Then the installed app: this tree built twice more as a PR's preview builds (another commit stamped in each, so
-  another bundle and worker's cache, as a PR's are), served in their folders under the site
-  (`pr-preview/pr-1/aaaaaaa/`, `bbbbbbb/`) and visited in turn, each its worker installed; then the app opened
-  offline at its start (production's cache must have outlived the previews' workers), at the first preview's
-  folder pruned (a game must show: its worker's cached build, or this tree's by the 404 page) and at a closed PR's
-  build never served (the build's `404.html` answering it, as Pages does, must send it to the game at
-  `/last-stand/play`). Under main's worker the offline start fails.
-  (The previews were served under production's origin by Pages until #352, so players' browsers may still hold
-  their workers there; Dokci serves each now at a host of its own, `server/game-preview`.)
-  `--canary` serves a stale page on the first reload after the swap and the font stylesheet's address broken after
-  it, deletes production's cache before the offline start, answers a missing path with a plain 404: all four must be found. About 40 s to 100 s (the canary's two and a half minutes: its waits run out). (The owner's
-  installed app on their phone opened Pages' plain 404: it was left on a PR preview's build, pruned since, and the
-  previews' workers had deleted the caches that would have shown it.) (The owner, of #263's preview:
-  the page's font stylesheet had been asked for with CORS, and the previous deploy's worker answered with the copy
-  it kept from a request without, which can't answer one with; the stylesheet failed, and the lobby showed the
-  system's fonts, wider, its links wrapping: "increasing font size had unintended side effects".)
+- `pwa`: a deploy as a returning player meets it, the offline worker and all, and a preview taken down: in full in
+  [`commands/pwa.md`](commands/pwa.md).
 - `check`: every hero's checks of a change to how they move, side by side: in full in [`commands/check.md`](commands/check.md).
 
 Options every command run on a page takes:

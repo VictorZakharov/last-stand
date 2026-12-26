@@ -6,7 +6,7 @@
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, sep } from 'node:path';
+import { basename, extname, join, normalize, sep } from 'node:path';
 
 /** what each kind of file is served as */
 const TYPES = {
@@ -39,12 +39,37 @@ export class StaticHost {
     this.base = base;
     this.root = null;
     this.rewrite = null;
+    this.rewriteWorker = null;
     this.server = null;
     /** builds served in folders under the base (a PR preview's), by their folder's path under it */
     this.folders = new Map();
     this.notFoundPage = true;
     /** how long a page (an .html file) is held back before it's answered (ms): a slow network's */
     this.pageDelay = 0;
+    /** the status every request is answered with in the build's place (404, 503...), null while the build is served */
+    this.status = null;
+    this.countFrom();
+  }
+
+  /** Counts what it's asked for afresh from now on (`lastAsked`), and when it's first asked for its worker. */
+  countFrom() {
+    this.countedFrom = Date.now();
+    this.requests = 0;
+    this.lastRequest = null;
+    this.workerAskedAt = null;
+  }
+
+  /** How many files it was asked for since `countFrom`, and the last with how long after: how far an install got. */
+  lastAsked() {
+    if (!this.lastRequest) return 'nothing asked of the host';
+    const after = ((this.lastRequest.at - this.countedFrom) / 1000).toFixed(1);
+    return `${this.requests} files asked of the host, the last ${this.lastRequest.url} after ${after} s`;
+  }
+
+  /** Every request answered with `status` alone from now on, as the proxy in front answers for a build taken down (404)
+   *  or failing (503); null serves the build again. */
+  answerAll(status) {
+    this.status = status;
   }
 
   /** Holds every page back `ms` before answering it from now on (0: at once), as a slow network does. */
@@ -67,10 +92,12 @@ export class StaticHost {
     this.notFoundPage = on;
   }
 
-  /** Serves the build in `root` from now on; `rewrite(text)`, when given, changes its page as it's served. */
-  serve(root, rewrite = null) {
+  /** Serves the build in `root` from now on; `rewrite(text)`, when given, changes its page as it's served, and
+   *  `rewriteWorker(text)` its worker. */
+  serve(root, rewrite = null, rewriteWorker = null) {
     this.root = root;
     this.rewrite = rewrite;
+    this.rewriteWorker = rewriteWorker;
   }
 
   /** Starts answering on a free port of 127.0.0.1; resolves to the build's address. */
@@ -105,14 +132,23 @@ export class StaticHost {
     return this.notFoundPage ? fileIn(this.root, '404.html') : null;
   }
 
-  /** Its body as served: the page rewritten when asked. */
+  /** Its body as served: the page and the worker rewritten when asked. */
   bodyOf(file) {
     const body = readFileSync(file);
-    if (!this.rewrite || extname(file) !== '.html') return body;
-    return Buffer.from(this.rewrite(body.toString()));
+    let rewrite = null;
+    if (extname(file) === '.html') rewrite = this.rewrite;
+    if (basename(file) === 'sw.js') rewrite = this.rewriteWorker;
+    return rewrite ? Buffer.from(rewrite(body.toString())) : body;
   }
 
   answer(request, response) {
+    this.requests += 1;
+    if (request.url.endsWith('/sw.js')) this.workerAskedAt ??= Date.now();
+    this.lastRequest = { url: request.url, at: Date.now() };
+    if (this.status !== null) {
+      this.answerStatus(response, this.status);
+      return;
+    }
     const file = this.root ? this.fileOf(request.url) : null;
     if (!file) {
       this.answerMissing(response);
@@ -134,6 +170,15 @@ export class StaticHost {
     };
     if (this.pageDelay && extname(file) === '.html') setTimeout(send, this.pageDelay);
     else send();
+  }
+
+  /** `status` and nothing of a build, after a slow network's wait when there's one. */
+  answerStatus(response, status) {
+    setTimeout(() => {
+      if (response.destroyed) return;
+      response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('no build here');
+    }, this.pageDelay);
   }
 
   answerMissing(response) {

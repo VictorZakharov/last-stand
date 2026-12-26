@@ -9,75 +9,47 @@
 // had unintended side effects".) Then the next deploy met as #578 met it: its page slower than the worker waits (4 s),
 // so the worker serves this tree's cached page, and the page, the player not having touched it, must reload onto the
 // next build by itself (from play: "reloading or reopening the game does not always load the latest version").
+// Last, the previews taken down (pwaGone.mjs). `--part next|gone` runs one of these two alone, on the builds it needs.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser } from './browser.mjs';
-import { exportCommit, exportedTreePaths } from './commits.mjs';
+import { exportCommit } from './commits.mjs';
 import { describeError } from './errors.mjs';
 import { OUT, REPO } from './paths.mjs';
+import { buildTree } from './pwaBuilds.mjs';
+import { goneCanaryCaught, previewsGone } from './pwaGone.mjs';
+import { bootProgress, POLL, sleep, waitForWorker } from './pwaPage.mjs';
 import { StaticHost } from './staticHost.mjs';
 
 /** where the builds go */
 const PWA_DIR = join(OUT, 'pwa');
+/** the page of a preview taken down, as the lab met it */
+const GONE_PICTURE = join(PWA_DIR, 'gone.png');
 /** the path the builds are served under, as Pages serves production */
 const BASE = '/last-stand/';
 /** the game's fonts, which a page that lost its font stylesheet shows the system's in place of */
 const FAMILIES = ['Cinzel', 'Alegreya Sans'];
-/** how long a load may take to show its fonts, and a worker to take the page (ms) */
+/** how long a load may take to show its fonts (ms) */
 const FONTS_WAIT = 15_000;
-const WORKER_WAIT = 60_000;
 /** how long this tree's page may take to load the labels' lining twin: until the lobby's first label (ms) */
 const TWIN_WAIT = 30_000;
-/** how often a wait looks again (ms) */
-const POLL = 250;
 /** the page's font stylesheet's address as it's written, and as the canary breaks it */
 const FONT_SHEET = 'fonts.googleapis.com/css2?';
 const BROKEN_SHEET = 'fonts.googleapis.com/css2-lab-canary?';
 /** the next deploy's page held back this long (ms): past the worker's wait for the network (`PAGE_WAIT`, 4 s) */
 const SLOW_PAGE = 6000;
-/** how long a page untouched may take to reload onto the next deploy by itself (ms): the worker installed and taken
- *  over, then the reload, its page held back again */
-const NEXT_WAIT = 90_000;
+/** how long the browser may take to ask for the next deploy's worker (ms): Chrome asks within some 10 s of the reload in
+ *  half the runs, and about a minute later in the others */
+const ASK_WAIT = 120_000;
+/** how long a page untouched may take from then to reload onto the next deploy by itself (ms): the worker installed and
+ *  taken over, then the reload, its page held back again */
+const NEXT_WAIT = 60_000;
 /** the commit the next deploy says it is: this tree built again, another bundle and another worker's cache */
 const NEXT_SHA = 'feedface'.padEnd(40, '0');
 /** two builds of one PR's preview, visited in turn (each a worker of its own, its caches beside production's) */
 const PREVIEWS = ['pr-preview/pr-1/aaaaaaa/', 'pr-preview/pr-1/bbbbbbb/'];
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const seconds = (since) => `${((Date.now() - since) / 1000).toFixed(1)} s`;
-
-/**
- * Builds the game in `root` for production into `outDir`; an exported tree finds its packages in this one's. `sha`,
- * when given, is the commit the build says it is (a preview's: its bundle and its worker's cache another build's).
- */
-async function buildTree(root, outDir, exported, sha = null) {
-  const { build } = await import('vite');
-  const buildSha = process.env.BUILD_SHA;
-  if (sha) process.env.BUILD_SHA = sha;
-  // (in the tree's own folder: an older commit's PWA plugin read `public/` from the working directory, and built
-  // there from another tree listed that one's files to precache, its worker never installing for a file it lacked)
-  const workingDir = process.cwd();
-  process.chdir(root);
-  try {
-    await build({
-      root,
-      configFile: join(root, 'vite.config.ts'),
-      configLoader: 'runner',
-      logLevel: 'error',
-      ...(exported ? { plugins: [exportedTreePaths(root, REPO)] } : {}),
-      build: { outDir, emptyOutDir: true },
-    });
-  } finally {
-    process.chdir(workingDir);
-    if (sha) restoreEnv('BUILD_SHA', buildSha);
-  }
-}
-
-/** Puts an environment variable back as it was (`value` undefined: it wasn't set). */
-function restoreEnv(name, value) {
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
-}
 
 /** A build: its name, folder, its page's entry script (which a load shows it by) and its worker's cache's name. */
 function buildOf(name, dir) {
@@ -105,30 +77,18 @@ async function buildAll(from) {
   const exported = exportCommit(REPO, OUT, from);
   const oldDir = join(PWA_DIR, 'from');
   const newDir = join(PWA_DIR, 'this');
-  await buildTree(exported.dir, oldDir, true);
-  await buildTree(REPO, newDir, false);
+  await buildTree(exported.dir, oldDir, { exported: exported.sha });
+  await buildTree(REPO, newDir);
   const previews = new Map();
   for (const [index, folder] of PREVIEWS.entries()) {
     const dir = join(PWA_DIR, `preview-${index + 1}`);
-    await buildTree(REPO, dir, false, previewSha(folder));
+    await buildTree(REPO, dir, { sha: previewSha(folder) });
     previews.set(folder, buildOf(`the preview at ${folder}`, dir));
   }
   const nextDir = join(PWA_DIR, 'next');
-  await buildTree(REPO, nextDir, false, NEXT_SHA);
+  await buildTree(REPO, nextDir, { sha: NEXT_SHA });
   const old = buildOf(`${from} (${exported.sha.slice(0, 7)})`, oldDir);
   return { old, now: buildOf('this tree', newDir), next: buildOf('the next deploy', nextDir), previews };
-}
-
-/** The cache the page's worker serves (run in the page): its answer to 'cache', null with no worker. */
-function workerCache() {
-  const worker = navigator.serviceWorker.controller;
-  if (!worker) return null;
-  return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = (event) => resolve(event.data);
-    worker.postMessage('cache', [channel.port2]);
-    setTimeout(() => resolve(null), 1000);
-  });
 }
 
 /**
@@ -172,6 +132,12 @@ function noteWorkerAtLoad() {
   });
 }
 
+/** The page marked as just reloaded onto a new version (run in it): it does so at most once a minute, so a page of an
+ *  old build stays where it is. The canary's: its stale page went off by itself (#578) as it was read or reloaded. */
+function keepOldBuild() {
+  sessionStorage.setItem('last-stand.updated-at', String(Date.now() + 3_600_000));
+}
+
 /** The page's state once it has loaded: what it shows, and the cache of the worker that served it. */
 async function stateOf(page, load, fontRequests) {
   const twinWait = load.shows === 'now' ? TWIN_WAIT : 0;
@@ -183,22 +149,11 @@ async function stateOf(page, load, fontRequests) {
   return { ...shown, reads: reads.length, readable, cache: await page.evaluate(() => window.__labWorkerAtLoad) };
 }
 
-/** Waits until the page's worker is the one with `cache` (null: any worker at all); throws after `WORKER_WAIT`. */
-async function waitForWorker(page, cache, what) {
-  const started = Date.now();
-  while (Date.now() - started < WORKER_WAIT) {
-    const now = await page.evaluate(workerCache);
-    if (now && (cache === null || now === cache)) return;
-    await sleep(POLL);
-  }
-  throw new Error(`lab: pwa: ${what} never took the page in ${WORKER_WAIT / 1000} s`);
-}
-
 /** Which of the builds `value` (an entry script or a cache's name) is, by `key`, for a line. */
 function whichBuild(builds, key, value) {
   if (value === builds.now[key]) return 'this tree\'s';
   if (builds.next && value === builds.next[key]) return 'the next deploy\'s';
-  if (value === builds.old[key]) return 'the old';
+  if (builds.old && value === builds.old[key]) return 'the old';
   return value ? 'an unknown' : 'no';
 }
 
@@ -394,6 +349,7 @@ async function playLoads(builds, canary) {
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await context.addInitScript(noteWorkerAtLoad);
+    if (canary) await context.addInitScript(keepOldBuild);
     const page = await context.newPage();
     page.on('pageerror', (error) => console.error(error.message));
     page.on('response', (response) => {
@@ -463,47 +419,112 @@ async function nextDeploy(builds, canary) {
     await page.goto(url + 'play');
     await waitForWorker(page, builds.now.cache, 'this tree\'s worker, before the next deploy');
     host.serve(builds.next.dir);
+    host.countFrom();
     host.slowPages(SLOW_PAGE);
-    if (canary) await page.evaluate(() => sessionStorage.setItem('last-stand.updated-at', String(Date.now())));
+    if (canary) await page.evaluate(keepOldBuild);
     const started = Date.now();
-    await page.reload({ timeout: NEXT_WAIT });
+    await page.reload({ timeout: ASK_WAIT });
     const first = await entryNow(page);
     let entry = first;
-    while (entry !== builds.next.entry && Date.now() - started < NEXT_WAIT) {
+    const timeUp = () => Date.now() > (host.workerAskedAt ? host.workerAskedAt + NEXT_WAIT : started + ASK_WAIT);
+    while (entry !== builds.next.entry && !timeUp()) {
       await sleep(POLL);
       entry = (await entryNow(page)) ?? entry;
     }
+    const asked = () => ` (its worker asked for after ${((host.workerAskedAt - started) / 1000).toFixed(1)} s)`;
     const firstShown = whichBuild(builds, 'entry', first);
+    const lastShown = whichBuild(builds, 'entry', entry);
     const reached = entry === builds.next.entry;
+    const outcome = reached
+      ? `the next deploy's after ${seconds(started)}, by itself${asked()}`
+      : `still ${lastShown} after ${seconds(started)}`;
     const line = `  the next deploy, its page ${SLOW_PAGE / 1000} s slow, the page untouched: first ${firstShown} build`
-      + ` (served from the worker's cache), ${reached ? `the next deploy's after ${seconds(started)}, by itself` : `still ${whichBuild(builds, 'entry', entry)} after ${seconds(started)}`}`;
-    const problems = reached ? [] : [`the page never reloaded onto the next deploy by itself (${whichBuild(builds, 'entry', entry)} build after ${NEXT_WAIT / 1000} s)`];
-    return { lines: [line], problems };
+      + ` (served from the worker's cache), ${outcome}`;
+    if (reached) return { lines: [line], problems: [] };
+    const kept = `${lastShown} build after ${seconds(started)}`;
+    const at = `${await page.evaluate(bootProgress).catch(() => 'no page')}; ${host.lastAsked()}`;
+    const problem = `the page never reloaded onto the next deploy by itself (${kept}, at "${at}")`;
+    return { lines: [line], problems: [problem] };
   } finally {
     await browser.close();
     await host.close();
   }
 }
 
-/** The canary's verdict: the stale page, the broken font stylesheet, the lost cache and the plain 404 each found. */
-function canaryVerdict(problems) {
+/** The next deploy's fault planted by the canary, with whether a problem says it. */
+const nextCanaryCaught = (problems) => [
+  'old build kept on the next deploy',
+  problems.some((problem) => problem.startsWith('the page never reloaded onto the next deploy')),
+];
+
+/** What the loads' and the next deploy's faults planted by the canary are, each with whether a problem says it. */
+function loadsCanaryCaught(problems) {
   const stale = problems.some((problem) => problem.includes('not this tree'));
   const fonts = problems.some((problem) => problem.includes('the system\'s fonts'));
   const reads = problems.some((problem) => problem.includes('font sheet fetches'));
   const offline = problems.some((problem) => problem.startsWith('the app started offline'));
   const gone = problems.some((problem) => problem.startsWith('the app at a closed PR'));
-  const kept = problems.some((problem) => problem.startsWith('the page never reloaded onto the next deploy'));
-  const caught = [
+  return [
     ['stale page', stale],
-    ['old build kept on the next deploy', kept],
+    nextCanaryCaught(problems),
     ['broken font stylesheet', fonts],
     ['unreadable font stylesheet', reads],
     ['deleted production cache', offline],
     ['plain 404', gone],
   ];
+}
+
+/** The canary's verdict: a line for each of its faults (`caught`), and those no problem said. */
+function canaryVerdict(caught) {
   const lines = caught.map(([what, seen]) => `canary: the ${what} ${seen ? 'caught' : 'went unseen'}`);
   const missed = caught.filter(([, seen]) => !seen).map(([what]) => `the canary's ${what} went unseen`);
   return { lines, missed };
+}
+
+/** This tree's build and, for the next deploy, the same tree as its commit: all that `--part`'s parts need. */
+async function buildForPart(part) {
+  mkdirSync(PWA_DIR, { recursive: true });
+  const dir = join(PWA_DIR, 'this');
+  await buildTree(REPO, dir);
+  const now = buildOf('this tree', dir);
+  if (part !== 'next') return { now };
+  const nextDir = join(PWA_DIR, 'next');
+  await buildTree(REPO, nextDir, { sha: NEXT_SHA });
+  return { now, next: buildOf('the next deploy', nextDir) };
+}
+
+/** One part alone (`--part`): the next deploy, or the previews taken down. */
+async function onePart(part, canary) {
+  const started = Date.now();
+  const builds = await buildForPart(part);
+  console.log(`built ${Object.values(builds).map((build) => build.name).join(' and ')} (${seconds(started)})`);
+  if (part === 'next') {
+    const { lines, problems } = await nextDeploy(builds, canary);
+    return { lines: ['the next deploy (#578):', ...lines], problems, caught: [nextCanaryCaught(problems)] };
+  }
+  const { lines, problems } = await previewsGone(builds.now, GONE_PICTURE, canary);
+  return { lines: ['previews taken down:', ...lines], problems, caught: goneCanaryCaught(problems) };
+}
+
+/** Every part: the loads and the installed app, the next deploy, the previews taken down. */
+async function everyPart(from, canary) {
+  const started = Date.now();
+  const builds = await buildAll(from);
+  console.log(`built ${builds.old.name}, this tree and its previews (${seconds(started)})`);
+  const loads = await playLoads(builds, canary);
+  console.log(`checking the next deploy (${seconds(started)})`);
+  // (one after the other: each boots the game afresh, and side by side on a loaded PC the next deploy's 90 s ran out)
+  const next = await nextDeploy(builds, canary);
+  console.log(`checking the previews taken down (${seconds(started)})`);
+  const gone = await previewsGone(builds.now, GONE_PICTURE, canary);
+  const lines = [
+    `from ${builds.old.name} to this tree:`, ...loads.lines,
+    'the next deploy (#578):', ...next.lines,
+    'previews taken down:', ...gone.lines,
+  ];
+  const deployed = [...loads.problems, ...next.problems];
+  const caught = [...loadsCanaryCaught(deployed), ...goneCanaryCaught(gone.problems)];
+  return { lines, problems: [...deployed, ...gone.problems], caught };
 }
 
 /** `lab pwa`: prints the loads and their problems; returns the exit code. */
@@ -512,15 +533,10 @@ export async function runPwa(options) {
   const canary = Boolean(options.canary);
   const started = Date.now();
   try {
-    const builds = await buildAll(from);
-    console.log(`built ${builds.old.name}, this tree and its previews (${seconds(started)})`);
-    const { lines, problems } = await playLoads(builds, canary);
-    console.log('checking the next deploy');
-    const next = await nextDeploy(builds, canary);
-    lines.push('the next deploy (#578):', ...next.lines);
-    problems.push(...next.problems);
-    console.log([`from ${builds.old.name} to this tree:`, ...lines].join('\n'));
-    const missed = canary ? canaryVerdict(problems) : { lines: [], missed: problems };
+    const played = options.part ? await onePart(options.part, canary) : await everyPart(from, canary);
+    const { lines, problems, caught } = played;
+    console.log(lines.join('\n'));
+    const missed = canary ? canaryVerdict(caught) : { lines: [], missed: problems };
     if (missed.lines.length) console.log(missed.lines.join('\n'));
     if (missed.missed.length) console.log(`FAILED: ${missed.missed.join('; ')}`);
     console.log(`(${seconds(started)})`);

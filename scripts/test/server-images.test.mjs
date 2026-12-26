@@ -1,6 +1,8 @@
 // The server images' check (scripts/server-images.mjs): every module an image runs, and every package it imports,
 // is in the image. Each rule on a planted image, and the real ones read whole.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { test } from 'node:test';
 import { allProblems, buildsOf, COMPOSE_FILES, imageProblems, wantsOf } from '../server-images.mjs';
 
@@ -94,6 +96,20 @@ test('compose builds resolve their context and Dockerfile from the root', () => 
     { context: '.', dockerfile: 'server/x/Dockerfile' },
     { context: 'server/t', dockerfile: 'server/t/Dockerfile' },
   ]);
+});
+
+test("the preview's build gets every script it imports past the root's .dockerignore", () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  const letIn = read('.dockerignore').split(/\r?\n/).filter((line) => line.startsWith('!')).map((line) => line.slice(1));
+  const imported = ['vite.config.ts'];
+  for (const path of imported) {
+    for (const want of wantsOf(read(path)).relative) {
+      const target = posix.join(posix.dirname(path), want);
+      if (target.startsWith('scripts/') && !imported.includes(target)) imported.push(target);
+    }
+  }
+  assert.ok(imported.includes('scripts/pwa.ts'), 'the build\'s scripts are followed');
+  assert.deepEqual(imported.filter((path) => !letIn.includes(path)), []);
 });
 
 test('the real images: every one Dokci builds is read, and holds what it runs', () => {

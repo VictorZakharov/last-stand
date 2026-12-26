@@ -13,6 +13,7 @@
 !scripts/ezTree.ts
 !scripts/kept.ts
 !scripts/landing.ts
+!scripts/previewGone.ts
 !scripts/pwa.ts
 !server/game-preview/nginx.conf
 !server/game-preview/presence.js
