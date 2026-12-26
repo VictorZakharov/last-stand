@@ -258,7 +258,7 @@ export const AIM_AHEAD = 7;
 export async function fightScene(lab: Lab, fight: Fight): Promise<void> {
   G.arena.restoreProps();
   const { biome, view, at, zoom, facing = 0 } = fight;
-  await standIn(lab, { biome, view, at, zoom, facing, rarity: 'legendary' } as never);
+  await standIn(lab, { biome, view, at, zoom, facing, rarity: 'legendary' });
   const run = G.run!;
   run.wave = fight.wave;
   await foesAhead(lab, fight.biome, fight.foes);
@@ -316,7 +316,7 @@ const BAG: RarityId[] = ['legendary', 'epic', 'epic', 'rare', 'rare', 'rare', 'm
 
 /** The choice after a wave, the bag's spoils counted by rarity and unseen. */
 async function choice(lab: Lab): Promise<Pictured> {
-  await standIn(lab, { biome: 'crypt', view: 'top', rarity: 'legendary', ...CRYPT, zoom: 0.5 } as never);
+  await standIn(lab, { biome: 'crypt', view: 'top', rarity: 'legendary', ...CRYPT, zoom: 0.5 });
   const run = G.run!;
   run.wave = 3;
   lab.letWavesCome();

@@ -10,6 +10,7 @@ import { Camera, Maths, Mesh, Node, PerspectiveCamera, Vec3 } from './sceneApi.t
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine/index';
 import { engineThrew, noteEngineHeld, watchEngineThrows } from './engineThrew';
+import { buildsAfresh } from './freshHero';
 import { holdSlowAsk } from './slowAsk';
 import { unread } from './unposed';
 import { input } from '../../../src/core/input';
@@ -954,7 +955,7 @@ export class Lab {
     // (the hero built afresh unless the command asks for the boot's own (`compiles`): the boot steps the lobby by the
     // browser's time while its warm-ups run, and the boot's hero came to each command in a state of its own, `lab
     // poses` giving other digests run to run, #852)
-    const fixture = this.afresh ? { ...given, fresh: true } : { fresh: true, ...given };
+    const fixture = { ...given, fresh: buildsAfresh(given.fresh, this.afresh) };
     // (a page's first set-up starts its run from the lobby the boot showed; afresh, a later one starts its own)
     if (this.afresh && this.setUpBefore) await this.runAfresh();
     else await this.enterRun();

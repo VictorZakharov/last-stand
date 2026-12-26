@@ -81,11 +81,11 @@ function nearestOfEachKind(): Prop[] {
 }
 
 /** In `biome`, a prop of every kind broken in turn, each one's frames drawn; its lines and problems. */
-async function breakEachKind(lab: Lab, biome: BiomeId, { view, gear, weapon }: Fight): Promise<Report> {
+async function breakEachKind(lab: Lab, biome: BiomeId, { view, gear, weapon, fresh }: Fight): Promise<Report> {
   G.arena.restoreProps();
   // (from before the set-up: its frames are the game's, the view entered and the hero rebuilt among them)
   const since = compilesFromNow();
-  await standIn(lab, { biome, view, gear, weapon, facing: 0 });
+  await standIn(lab, { biome, view, gear, weapon, fresh, facing: 0 });
   const props = nearestOfEachKind();
   for (const prop of props) {
     // (worn down first, as a fight wears it: its gauge shown over it and chips knocked off, then broken)
@@ -183,9 +183,9 @@ async function fightFirstWave(lab: Lab, biome: BiomeId, fight: Fight): Promise<R
 
 /** In `biome`, a Cinder Brute and a Barkhide Hulk throwing at the hero from afar, until each piece of their throws has
  *  been drawn and its effects played out; its lines and problems. */
-async function throwsDrawn(lab: Lab, biome: BiomeId, { view, gear, weapon }: Fight): Promise<Report> {
+async function throwsDrawn(lab: Lab, biome: BiomeId, { view, gear, weapon, fresh }: Fight): Promise<Report> {
   const since = compilesFromNow();
-  await standIn(lab, { biome, view, gear, weapon, facing: 0 });
+  await standIn(lab, { biome, view, gear, weapon, fresh, facing: 0 });
   const hero = G.player.pos;
   // (towards the arena's middle, side by side: out the other way they stood beyond the wall, and rose inside it 6 m
   // from him, too near to throw)
