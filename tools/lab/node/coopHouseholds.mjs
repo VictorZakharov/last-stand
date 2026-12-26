@@ -14,9 +14,12 @@ export async function neighboursTogether(pair, call, lines, canary) {
   for (const [enter, seek, who, task] of [
     ['dyehouse', 314, 'mara', 'point'], ['orchard', 267, 'lark', 'sit'],
     ['pottery', 188, 'nessa', 'press'], ['apiary', 192, 'fenn', 'sew'],
-    ['apiary', 289.1, 'fenn', 'water'], ['dyehouse', 795, 'pip', 'trim'],
+    // First jump the clock while both pages are still in Honeycomb. Then
+    // follow across actual thresholds to check a late join during each chore.
+    ['apiary', 287, 'fenn', 'water'], ['dyehouse', 795, 'pip', 'trim'], ['apiary', 289.1, 'fenn', 'water'],
     ['square', 39, 'fenn', 'fill'], ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
   ]) {
+    const alreadyInside = enter === (await see(guest)).place;
     if (task === 'sleep') hour = 2;
     await see(host, { enter });
     await pair.resync();
@@ -26,7 +29,9 @@ export async function neighboursTogether(pair, call, lines, canary) {
     await see(guest, { enter });
     await pair.resync();
     let first = false, samples = 0, drift = 0, distance = 0;
-    for (let i = 0; i < 22; i++) {
+    // In place, the artificial seek skips beats. Allow placeLife's 4 s
+    // lost-beat window before requiring five matches. A join gets a snapshot.
+    for (let i = 0; i < (alreadyInside ? 36 : 22); i++) {
       await pair.run(9);
       const [a, b] = await Promise.all([see(host), see(guest)]);
       const ready = a.lead && a.lead === b.lead && a.known && b.known && a.place === b.place
