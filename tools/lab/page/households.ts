@@ -11,7 +11,8 @@ import { HOMES, STREETS, type Home } from '../../../src/data/neighbours';
 import { FARM_HOME, WORKERS } from '../../../src/data/farmLife';
 import { HOUSES } from '../../../src/data/houses';
 import { farmGuestBody } from '../../../src/game/farmRounds';
-import { day, householdStudy } from '../../../src/world/neighbourDay';
+import { day, householdStudy, offsets, type Errand } from '../../../src/world/neighbourDay';
+import { TAP } from '../../../src/world/fountainTap';
 import type { Lab, Pictured, Report } from './lab';
 import { countedFrame } from './villageHallCull';
 import { goInto, placeAt } from './roomsEntered';
@@ -35,7 +36,8 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   const hidden = opts.hide && present()[0];
   if (hidden) hidden.visible = false;
   const shown = present().map(n => ({
-    id: n.name, action: n.userData.chore, prop: n.userData.carried, x: n.position.x, z: n.position.z,
+    id: n.name, action: n.userData.waitingBehind ? 'waiting behind ' + n.userData.waitingBehind : n.userData.chore,
+    prop: n.userData.carried, x: n.position.x, z: n.position.z,
   })).sort((a, b) => a.id.localeCompare(b.id));
   if (hidden) hidden.visible = true;
   if (G.arena.room === FARM_HOME) shown.push(...farmBeds());
@@ -64,12 +66,47 @@ function farmBeds() {
   });
 }
 
-type Scene = Home | 'square' | 'tavern';
+type Scene = Home | 'square' | 'queue' | 'tavern';
 export interface Visits { rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
-const part = (scene: Scene) => scene === 'square' ? null : scene;
-const homeOf = (scene: Scene) => scene === 'square' || scene === 'tavern' ? 'apiary' : scene;
+const part = (scene: Scene) => scene === 'square' || scene === 'queue' ? null : scene;
+const homeOf = (scene: Scene) => scene === 'square' || scene === 'queue' || scene === 'tavern' ? 'apiary' : scene;
+
+function checkQueue() {
+  const taps: string[] = [];
+  G.arena.shownGroup().traverse(n => { if (n.name === 'fountain tap') taps.push(n.name); });
+  if (taps.length !== 1) throw new Error('expected one fountain tap, saw ' + taps.length);
+  const served = new Set<string>(), queued = new Set<string>();
+  let gap = Infinity, closest = '';
+  for (let frame = 0; frame < 1360 * 10; frame++) {
+    const t = frame / 10;
+    const near: Errand[] = [];
+    for (const home of STREETS) for (const i of [0, 1]) {
+      const e = day(home, i, t, null);
+      if (!e || Math.hypot(e.x, e.z - 4) > 2.35) continue;
+      near.push(e);
+      if (e.task === 'fill') served.add(e.id);
+    }
+    if (near.filter(e => e.task === 'fill' || e.task === 'check').length > 1) throw new Error('double booking at ' + t);
+    for (const a of near) {
+      if (a.waitingBehind) {
+        const b = near.find(n => n.id === a.waitingBehind);
+        if (!b || !a.empty || a.speed || a.z < 5 || Math.abs(a.x) > 0.01) throw new Error('bad line at ' + t);
+        queued.add(a.id);
+      }
+      for (const b of near) if (a !== b && a.task === 'carry' && (b.task === 'carry' || b.task === 'fill' || b.task === 'check')) {
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        if (d < gap) { gap = d; closest = a.id + '/' + b.id + ' at ' + t; }
+      }
+    }
+  }
+  if (served.size !== 8 || queued.size !== 4 || gap < 0.94 || !Number.isFinite(gap)) throw new Error(
+    'served ' + served.size + ', waited ' + queued.size + ', closest ' + closest + ' ' + gap);
+  // Pip has gone to bed. Ena must use the empty tap straight away.
+  if (day('apiary', 1, 881, null, 21)?.task !== 'fill') throw new Error('waiting behind a sleeping child');
+  return 'One tap, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3) + ' m ' + closest;
+}
 
 async function voices() {
   const ctx = audioContext();
@@ -121,6 +158,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       // grid before reading the first route, or a cottage walk is measured on the square's grid.
       await lab.step(1);
       const house = scene === home;
+      if (!room) lines.push(checkQueue());
       const samples = new Map<string, { t: number; home: Home; member: number }>();
       for (const h of house ? [home] : STREETS) {
         const speeds = new Set<string>();
@@ -151,8 +189,9 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         lines.push(scene + ' ' + h + ' m/s ' + [...speeds].join(' '));
       }
-      const offset = [0, 11, 81, 92][STREETS.indexOf(home)];
-      const times = scene === 'square' ? [0.65, 1.3, 6, 16, 34, 38, 41, 43, 45, 50, 67, 147, 356, 377, 385, 430, 442]
+      const offset = offsets[STREETS.indexOf(home)];
+      const times = scene === 'queue' ? [25, 28, 31, 34, 35.8, 37, 42, 47]
+        : scene === 'square' ? [0.65, 1.3, 6, 16, 28, 34, 38, 41, 43, 45, 47, 50, 67, 147, 356, 377, 385, 430, 442]
         : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
         : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348, 363, 411, 496, 700];
       if (options.rounds && house) {
@@ -168,7 +207,10 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         let t = 0;
         for (; t < 1360; t++) {
           const e = day(h, member, t, room);
-          if (e?.task === task && e.at === (room ? 1 : 4)) break;
+          if (e?.task !== task) continue;
+          // Advancing one place in the line need not end on a whole second.
+          t += (room ? 1 : 4) - e.at;
+          break;
         }
         if (t >= 1360) throw new Error('no ' + task + ' for ' + HOMES[h][member]);
         sequence.push({ t: t + 0.5, home: h, member });
@@ -190,7 +232,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           placeAt(scene === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
-          while (!find(name) || (e.partner && !find(e.partner)) || (e.task === 'sleep' && present().length < 2)) {
+          while (!find(name) || (e.partner && !find(e.partner)) || (e.task === 'sleep' && present().length < 2)
+            || (scene === 'queue' && t < 34 && !find('mara'))) {
             if (clock.realNow() - start > 16000) throw new Error('no visible ' + name + ' in ' + scene);
             await clock.realFrame();
             await lab.step(1);
@@ -211,6 +254,11 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         const root = find(name);
         if (!root) throw new Error(name + ' vanished');
         const body = root.userData.resident as Neighbour;
+        if (e.waitingBehind) {
+          const first = find(e.waitingBehind);
+          if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < 5)
+            throw new Error(name + ' failed to wait with an empty pail at ' + t);
+        }
         actions.add(e.task);
         if (options.rounds) pictured.add(name + ' ' + root.userData.chore);
         if (e.task === 'drink' && e.at > 1.14 && e.at < 2.08) {
@@ -235,6 +283,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           clearance = Math.min(clearance, outward - 0.184 * root.scale.x - 2.85 * Math.cos(Math.PI / 8));
         }
         if (body.stream.visible) {
+          const top = root.parent!.worldToLocal(body.stream.localToWorld(new Vec3(0, 0.5, 0)));
+          if (top.distanceTo(new Vec3(TAP.x, TAP.y, TAP.z)) > 0.01) throw new Error(name + ' stream missed tap ' + top.toArray());
           const delta = body.pail.position.distanceTo(new Vec3(body.stream.position.x, body.pail.position.y, body.stream.position.z));
           if (delta > 0.101) through++;
         }
@@ -296,14 +346,15 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             const seated = options.rounds ? e.seat : house && t >= 172 && t < 211;
             const social = options.rounds ? !!e.partner : house && (t >= 152 && t < 158 || t >= 321 && t < 329);
             const speaker = options.rounds ? e.task === 'listen' || e.task === 'point' : t >= 321;
-            const angle = scene === 'tavern' ? -0.14 : scene === 'square' ?
+            const angle = scene === 'queue' ? -1.19 : scene === 'tavern' ? -0.14 : scene === 'square' ?
               (options.rounds ? e.facing + (e.task === 'fill' || e.task === 'check' ? 1.78 : -1.08)
                 : t < 4 || t > 144 && t < 149 ? 1.24 : t > 370 && t < 400 ? 1.92 : t > 429 ? e.facing - 1.4 : -1.25)
               : e.task === 'sleep' ? Math.atan2(-e.x, -e.z)
               : social ? -Math.sign(e.x) * (speaker ? 1.09 : 1.84) : seated ? -Math.sign(e.x) * 0.57
               : (options.rounds ? e.task === 'warm' : t >= 211 && t < 233) ? -1.17 : Math.abs(e.x) > 2 ? -Math.sign(e.x) * 0.39 : Math.PI;
             const bar = scene === 'tavern' && (options.film || e.task !== 'walk');
-            const distance = root.scale.x * (bar ? 1.98 : social ? 3.11 : 3.15);
+            const distance = scene === 'queue' ? 4.24 : root.scale.x * (bar ? 1.98 : social ? 3.11 : 3.15);
+            if (scene === 'queue') centre.set(0, 0.92, 4.15);
             if (bar) centre.y += 0.423 * root.scale.x;
             if (social) centre.z += speaker ? 0.51 : -0.51;
             if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)), -root.scale.x);
@@ -406,6 +457,7 @@ function filmTimes(scene: Scene) {
     apiary: [[172, 176], [185, 190], [202, 211], [213, 219], [700, 703]],
     dyehouse: [[148, 159], [321, 329], [337, 340]],
     pottery: [[161, 167], [277, 282], [305, 308]],
+    queue: [[24, 49]],
     orchard: [[239, 244], [250, 256]],
     square: [[0, 3], [32, 49], [145, 148], [355, 357], [375, 381], [385, 388], [430, 432], [436, 440]],
     tavern: [[84, 96]],

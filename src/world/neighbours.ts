@@ -161,6 +161,7 @@ export function neighbourhood() {
       moveNeighbour(body, e, dt, time, !old, tool);
       if (import.meta.env.DEV) {
         root.userData.chore = e.task;
+        root.userData.waitingBehind = e.waitingBehind;
         root.userData.resident = body;
         root.userData.carried = tool ? tool.name : body.pail.visible ? (body.water.visible ? 'pail' : 'empty pail') : body.cup.visible ? 'cup'
           : body.bundle.visible ? 'parcel' : body.note.visible ? 'note'

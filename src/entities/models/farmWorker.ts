@@ -14,7 +14,7 @@ import { bareForearm } from './keeperForearm';
 import { buildNeck, handSkin, headSteps, readyHead, type HeadSpec } from './head';
 import { workWear } from './farmWear';
 import { FolkGait } from './folkGait';
-import { villageStride } from './villageStride';
+import { VILLAGE_WALK, villageStride } from './villageStride';
 import type { Crossing } from '../../world/neighbourDoors';
 import { farmPail } from './farmPail';
 import { farmCup } from './farmCup';
@@ -83,7 +83,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   for (const x of [-0.142, 0, 0.142]) for (const z of [-0.065, 0.065]) {
     part(shapes.sphere(0.073, 10, 8), cabbage, box, x, 0.105, z);
   }
-  const gait = new FolkGait(j), pole = new Vec3(), aim = new Vec3(), turn = new Quat(), size = new Vec3(0.48, 0.03, 0.32);
+  const gait = new FolkGait(j, VILLAGE_WALK), pole = new Vec3(), aim = new Vec3(), turn = new Quat(), size = new Vec3(0.48, 0.03, 0.32);
   const hanging = new Quat(), relaxed = new Quat();
   // Start the reach from the actual pose, including any remaining walk swing.
   function workArm(left: boolean, weight: number) {

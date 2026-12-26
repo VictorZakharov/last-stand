@@ -1,5 +1,7 @@
 # households
 
+Use `--scenes queue --canary --film` to watch Mara fill her pail, Fenn wait and then take her place. The lab checks all eight visitors over a full cycle for double bookings, gaps between bodies and callers skipping their turn. It also checks the rendered stream starts at the single tap. A late guest joins during the wait in `coop --scenarios households`.
+
 Use `--plants --canary` for the worktable flowers. The lab measures the closed hand against the grip, checks the water lands inside the pot and watches both cut stems fall in order. The canary hides the stream. Add `--film` for a 15-second clip per resident under `out/workshop-flowers/film/`, with 8 seconds of watering followed by 7 seconds of pruning. Use `--scenes dyehouse,orchard` to include both children and the tallest adult.
 
 Use `--rounds --canary` to see every cottage resident doing all 27 daytime activities plus sleep. It seeks each person's own scheduled turn in the real room, verifies the visible model and its action and saves a frame per action under `out/resident-rounds/`. The gardeners use the farm clock and are checked by `villagelife --only farm,farmRoutes`.

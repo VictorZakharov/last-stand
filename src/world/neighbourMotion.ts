@@ -9,6 +9,7 @@ import { restHands, sitPose } from '../entities/models/sit';
 import { damp } from '../util';
 import { G } from '../state';
 import { groundHeight } from './ground';
+import { TAP, tapReach } from './fountainTap';
 import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
 import type { Neighbour } from './neighbourModel';
@@ -135,6 +136,14 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       twist = -0.06 + 0.11 * filling;
       pitch = task === 'check' ? 0.42 * weight : task === 'fill' ? 0.32 * pulse(t, 0, 0.87, 6.63, 7.91) : 0;
       look = task === 'check' ? 0.58 * weight : 0.21 * filling;
+      if (e.waitingBehind) {
+        // Watch the other pail, relax the carrying arm, then look up to step in.
+        const watch = pulse(t, 0, 1.2, e.duration - 1.8, e.duration - 0.35);
+        pitch = 0.24 * watch;
+        look = 0.13 * watch;
+        j.spine.rotation.z += 0.034 * watch;
+        left.y -= 0.024 * watch;
+      }
       break;
     }
     case 'water':
@@ -318,6 +327,10 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   // A free hand can open the inn while the other keeps the bucket. Stay with
   // the latch side until it clears the step, even as it crosses the centreline.
   const d = e.door;
+  if (e.glance) {
+    look += e.glance * 0.74;
+    twist += e.glance * 0.26;
+  }
   if (d && !(d.left ? wl : wr)) {
     const x = (d.x - e.x) * Math.cos(e.facing) - (d.z - e.z) * Math.sin(e.facing);
     const z = (d.x - e.x) * Math.sin(e.facing) + (d.z - e.z) * Math.cos(e.facing);
@@ -355,7 +368,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   j.head.rotation.y += body.gaze;
   updateJoints(root);
   gait.standOrWalk(gait.stands(speed));
-  gait.plant(dt, { x: speed * Math.sin(e.facing), z: speed * Math.cos(e.facing) });
+  const direction = e.direction ?? e.facing;
+  gait.plant(dt, { x: speed * Math.sin(direction), z: speed * Math.cos(direction) });
   if (crouch) {
     const a = crouch * 1.42, b = crouch * 1.03;
     j.body.position.y -= j.P.thighL * (1 - Math.cos(a)) + j.P.shinL * (1 - Math.cos(b));
@@ -474,9 +488,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     water.rotation.z = -pail.rotation.x * 0.75 * filling;
     water.rotation.x = -pail.rotation.x * 0.75 * (1 - filling);
     if (task === 'fill' && t > 1.94 && t < 6.1) {
-      const length = Math.max(0.01, 0.864 / scale - pail.position.y - water.position.y);
+      const length = Math.max(0.01, TAP.y / scale - pail.position.y - water.position.y);
       stream.visible = true;
-      stream.position.set(0.263 / scale, 0.864 / scale - length / 2, (child ? 0.476 : 0.626) / scale);
+      stream.position.set(-TAP.x / scale, TAP.y / scale - length / 2, tapReach(child) / scale);
       stream.scale.y = length;
     }
   }

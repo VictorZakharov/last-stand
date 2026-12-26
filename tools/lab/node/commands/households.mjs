@@ -8,7 +8,7 @@ export default {
     + '--film with --scenes records the selected action at 20 fps. --voices checks all 416 clips.',
   options: {
     canary: { kind: 'switch', help: 'prove a missing resident is caught' },
-    scenes: { kind: 'list', usage: 'a,b', choices: ['apiary', 'dyehouse', 'orchard', 'pottery', 'square', 'tavern'],
+    scenes: { kind: 'list', usage: 'a,b', choices: ['apiary', 'dyehouse', 'orchard', 'pottery', 'queue', 'square', 'tavern'],
       help: 'visit only these places' },
     film: { kind: 'switch', help: 'picture the full sequence of chores in a place at 20 fps' },
     rounds: { kind: 'switch', help: 'picture all 27 activities and sleeping on each of the eight cottage rigs' },

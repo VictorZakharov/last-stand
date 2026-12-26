@@ -7,6 +7,7 @@ import { HOMES, PEOPLE, STREETS, type Home } from '../data/neighbours';
 import type { Resident } from '../data/neighbourTalk';
 import { placeLife } from '../net/placeLife';
 import { walkPath } from './walkPath';
+import { TAP, tapReach } from './fountainTap';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
@@ -15,16 +16,24 @@ export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
   door?: Crossing; partner?: Resident; focus?: Stop; lift?: number; empty?: boolean; question?: number;
+  waitingBehind?: Resident; direction?: number; glance?: number;
 }
 type Point = [number, number];
 interface Route { path: Point[]; lengths: number[]; length: number }
 const routes = new Map<string, Route>();
 const DAYS = 340;
 export const PLANT_END = 0.732;
-const offsets = [0, 11, 81, 92];
+export const offsets = [0, 11, 81, 92];
+// Pair the water rounds, leaving the other visits staggered. The second house in
+// each pair sets out eleven seconds earlier. At most two callers share the lane.
+const waterRound = (family: number) => family - family % 2;
+function outingOf(family: number, round: number) {
+  const trip = (round + family) % 4;
+  return family % 2 && trip < 2 ? 1 - trip : trip;
+}
 export const WATER_START = 287;
 export function sinceWatering(home: Home, time: number) {
-  const family = STREETS.indexOf(home), round = time + offsets[family] + family * DAYS - WATER_START;
+  const family = STREETS.indexOf(home), round = time + offsets[family] + waterRound(family) * DAYS - WATER_START;
   return Math.min((round + DAYS * 4) % (4 * DAYS), (round + DAYS * 5.5) % (4 * DAYS));
 }
 const INN = 79;
@@ -92,16 +101,64 @@ function along(route: Route, distance: number): Point {
 /** Fixed paths computed in the active place only, with eased starts, ends and turns. */
 function walk(id: Resident, from: Stop, to: Stop, at: number, duration: number, task: Task): Errand {
   const route = road(from, to);
-  const edge = Math.min(0.75, duration * 0.25), left = duration - at, speed = route.length / (duration - edge);
-  const distance = (time: number) => speed * (time < edge ? time * time / (2 * edge) : time - edge / 2);
-  const d = at < left ? distance(at) : route.length - distance(left);
+  const edge = Math.min(0.86, duration * 0.25), left = duration - at;
+  // Integrate eased acceleration so speed, planted steps and arrival agree. On long
+  // routes let the pace drift over several strides without moving either endpoint.
+  const ramp = Math.min(1, at / edge, left / edge);
+  const near = Math.min(at, left), span = duration - edge;
+  const elapsed = near < edge ? edge * ramp ** 3 * (1 - 0.5 * ramp) : near - edge / 2;
+  const fraction = (at < left ? elapsed : span - elapsed) / span;
+  const cycles = Math.round(duration / (6 + id.charCodeAt(0) % 4));
+  const phase = id.charCodeAt(1), stride = cycles * 2 * Math.PI;
+  const change = duration >= 8 ? (task === 'carry' ? 0.046 : 0.073) : 0;
+  const pace = phase + stride * fraction;
+  const d = route.length * (fraction + (change ? change * (Math.sin(pace) - Math.sin(phase)) / stride : 0));
+  const speed = route.length / span * ease(ramp) * (1 + change * Math.cos(pace));
   const [x, z] = along(route, d), [x0, z0] = along(route, d - 0.44), [x1, z1] = along(route, d + 0.52);
   const yaw = Math.atan2(x1 - x0, z1 - z0);
   const facing = at < edge ? turn(from.facing, yaw, ease(at / edge)) : left < edge ? turn(to.facing, yaw, ease(left / edge)) : yaw;
-  return { id, x, z, facing, task, at, duration, seat: false, speed: speed * Math.min(1, at / edge, left / edge) };
+  const [aheadX, aheadZ] = along(route, d + 1.28);
+  const heading = left < edge ? to.facing : Math.atan2(aheadX - x, aheadZ - z);
+  const glance = Math.atan2(Math.sin(heading - facing), Math.cos(heading - facing));
+  return { id, x, z, facing, task, at, duration, seat: false, speed, direction: yaw,
+    glance: Math.max(-0.54, Math.min(0.54, glance)) * ease(ramp) };
 }
 
 const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22.25, orrin: 22.75, bram: 23.25 };
+
+const sinceBedtime = (id: Resident, hour: number) => ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
+const waterArrival = { fenn: 27, ena: 28, mara: 32, pip: 31, nessa: 31, bram: 32, orrin: 27, lark: 26 };
+const line = stop(0, 5.12, Math.PI);
+const fillSeconds = 8, checkSeconds = 3;
+
+/** Reserve by arrival on the shared round, never by model load order. A late join
+ * or a return from indoors sees the same place in line. Skip a sleeping caller. */
+function fetchWater(family: number, member: number, t: number, hour: number, door: Stop, inn: Stop): Errand {
+  const id = HOMES[STREETS[family]][member], arrival = waterArrival[id];
+  const tap = stop(0, TAP.z + tapReach(PEOPLE[id].cut === 'child'), Math.PI);
+  let ahead: Resident | undefined, advance = arrival;
+  if (family === waterRound(family)) {
+    const first = HOMES[STREETS[family + 1]][member];
+    const lead = offsets[family + 1] - offsets[family];
+    // The earlier caller left the evening fork six seconds before the door,
+    // and passed the morning fork 24 seconds before it.
+    if (sinceBedtime(first, hour) < t + lead + 6 && (hour - 6) * 3600 >= t + lead + 24) {
+      ahead = first;
+      advance = waterArrival[first] - lead + 1 + fillSeconds + checkSeconds + 1.65;
+    }
+  }
+  const atTap = ahead ? advance + 2.25 : arrival;
+  const fill = atTap + 1, check = fill + fillSeconds, leave = check + checkSeconds;
+  const hold = (at: Stop, task: Task, start: number, end: number): Errand =>
+    ({ ...at, id, task, at: t - start, duration: end - start, speed: 0, seat: false });
+  if (t < arrival) return { ...walk(id, door, ahead ? line : tap, t - 2, arrival - 2, 'carry'), empty: true };
+  if (t < advance) return { ...hold(line, 'carry', arrival, advance), empty: true, waitingBehind: ahead };
+  if (t < atTap) return { ...walk(id, line, tap, t - advance, atTap - advance, 'carry'), empty: true };
+  if (t < fill) return { ...hold(tap, 'carry', atTap, fill), empty: true };
+  if (t < check) return hold(tap, 'fill', fill, check);
+  if (t < leave) return hold(tap, 'check', check, leave);
+  return walk(id, tap, { ...inn, facing: inn.facing + Math.PI }, t - leave, INN - 2 - leave, 'carry');
+}
 
 export function day(home: Home, member: number, time: number, room: RoomId | null, hour = 12): Errand | null {
   const family = STREETS.indexOf(home), id = HOMES[home][member];
@@ -109,7 +166,7 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   const t = age % DAYS;
   // Finish the current round. At the last indoor fork head to bed instead of the door.
   // The elapsed time since that fork is shared even with a player arriving mid-walk.
-  const since = ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
+  const since = sinceBedtime(id, hour);
   const windingDown = (t + DAYS - 334) % DAYS;
   // Waking at 06:00 must not drop a sleeper into the middle of an outing.
   // Rejoin at the next indoor walk towards the hearth, staggered by household.
@@ -134,7 +191,7 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
       z: (home === 'orchard' ? 0.83 - hz : hz - (home === 'apiary' ? 1.28 : 0.83)) + along * Math.cos(face),
       lift: (bunk ? 1.07 : 0) + 0.715, facing: face, task: 'sleep', at: since, duration: 36000, seat: false, speed: 0 };
   }
-  const outing = (Math.floor(age / DAYS) + family + member) % 4;
+  const outing = outingOf(family, Math.floor(age / DAYS) + member);
   const innDay = outing === 0 || outing === 3;
   if (room !== (t >= HOME ? home : !innDay || t < INN || t >= BACK ? null : 'tavern')) return null;
   const threshold = t < 2 || t >= DAYS - 2 ? passage(id, home, t < 2 ? t : t - DAYS, false)
@@ -157,9 +214,7 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   if (!room) {
     const door = outsideOf(home), inn = outsideOf('tavern');
     const back = { ...door, facing: door.facing + Math.PI };
-    const yaw = [0, -Math.PI / 4, Math.PI / 2, Math.PI / 4][family];
-    const radius = PEOPLE[id].cut === 'child' ? 3.4 : 3.55;
-    const well = stop(radius * Math.sin(yaw), radius * Math.cos(yaw), yaw + Math.PI);
+    if (t < INN && outing === 0) return fetchWater(family, member, t, hour, door, inn);
     const notice = stop(NOTICE.x + Math.sin(NOTICE.facing) * 1.36, NOTICE.z + Math.cos(NOTICE.facing) * 1.36,
       NOTICE.facing + Math.PI);
     const fire = stop(CAMPFIRE[0] + 1.73, CAMPFIRE[1] + 0.25, -1.71);
@@ -179,17 +234,10 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
       return go(b, back, 104, 146);
     }
     if (t < INN) {
-      const water = outing === 0, at = water ? well : notice;
-      if (t < arrive) return water ? { ...go(door, at, 2, arrive, 'carry'), empty: true } : go(door, at, 2, arrive);
-      if (!water) {
-        if (t < arrive + 9) return act(at, 'read', arrive, arrive + 9);
-        if (t < arrive + 14) return act(at, 'draw', arrive + 9, arrive + 14);
-      } else {
-        if (t < arrive + 3) return { ...act(at, 'carry', arrive, arrive + 3), empty: true };
-        if (t < arrive + 11) return act(at, 'fill', arrive + 3, arrive + 11);
-        if (t < arrive + 14) return act(at, 'check', arrive + 11, arrive + 14);
-      }
-      return go(at, { ...inn, facing: inn.facing + Math.PI }, arrive + 14, 77, water ? 'carry' : 'walk');
+      if (t < arrive) return go(door, notice, 2, arrive);
+      if (t < arrive + 9) return act(notice, 'read', arrive, arrive + 9);
+      if (t < arrive + 14) return act(notice, 'draw', arrive + 9, arrive + 14);
+      return go(notice, { ...inn, facing: inn.facing + Math.PI }, arrive + 14, 77);
     }
     if (family >= 2) {
       const corner = family === 2 ? stop(5.6, -4.2, 2.8) : stop(5.2, 3.5, 0.8);

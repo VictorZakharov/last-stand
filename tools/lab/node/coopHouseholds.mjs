@@ -16,8 +16,9 @@ export async function neighboursTogether(pair, call, lines, canary) {
     ['pottery', 188, 'nessa', 'press'], ['apiary', 192, 'fenn', 'sew'],
     // First jump the clock while both pages are still in Honeycomb. Then
     // follow across actual thresholds to check a late join during each chore.
-    ['apiary', 287, 'fenn', 'water'], ['dyehouse', 795, 'pip', 'trim'], ['apiary', 289.1, 'fenn', 'water'],
-    ['square', 39, 'fenn', 'fill'], ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
+    ['apiary', 287, 'fenn', 'water'], ['dyehouse', 1135, 'pip', 'trim'], ['apiary', 289.1, 'fenn', 'water'],
+    ['square', 27.1, 'fenn', 'waiting behind mara'], ['square', 38.15, 'fenn', 'fill'],
+    ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
   ]) {
     const alreadyInside = enter === (await see(guest)).place;
     if (task === 'sleep') hour = 2;
