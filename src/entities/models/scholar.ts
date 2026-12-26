@@ -129,8 +129,13 @@ export interface ScholarAct {
    *  book's cover under his hands as he opens and reads it */
   flatL?: Board | null;
   flatR?: Board | null;
+  /** how far his right elbow is out to his side as that hand holds something across him (0: down at his side; there, a book
+   *  hugged to his chest folded his wrist 79 degrees) */
+  wingR?: number;
 }
 export interface Pinch { board: number; thick: number; end: number }
+/** how far an elbow goes out to his side at a whole `act.wingR` (his frame, from his shoulder), and how quickly (1/s) */
+const WING = { out: 1, down: -0.4, back: -0.3, rate: 6 };
 
 export interface Scholar {
   /** The current syllable and expression, in the head's frame. */
@@ -471,6 +476,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const lookYaw = { v: 0 }, lookPitch = { v: 0 };
   const hero = new Vec3(), headAt = new Vec3(), tmp = new Vec3();
   const tL = new Vec3(), tR = new Vec3(), poleL = new Vec3(), poleR = new Vec3();
+  /** how far his right elbow is out now (`act.wingR`, followed) */
+  let wing = 0;
   /** the page's edge he holds, the way along the page from it to the spine, and the way its face looks */
   const edge = new Vec3(), inward = new Vec3(), face = new Vec3();
   /** where each elbow rests on the table (his frame) */
@@ -827,6 +834,10 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       }
       // (his elbows down at his sides, a little out: out at 0.7 they stood out as wings)
       pole.set(sd * 0.25, -1, -0.35);
+      if (sd < 0) {
+        wing = cut ? act.wingR ?? 0 : damp(wing, act.wingR ?? 0, WING.rate, dt);
+        pole.lerp(tmp.set(sd * WING.out, WING.down, WING.back), wing * k);
+      }
       reachArm(shoulder, elbow, P.upperL, P.foreL, chestLocal(handAt.clone()), pole, 1, 0.08);
       j.root.updateMatrixWorld(true);
       // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, in his frame)

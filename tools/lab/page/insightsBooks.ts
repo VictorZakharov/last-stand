@@ -45,7 +45,7 @@ const MOVES_IT = ['taking a book from the shelf', 'putting a book back'];
  *  hero's take his rounds' own */
 export const HOLLIS_BEATS = [
   'looking for a book', 'taking a book from the shelf', 'looking a book over', 'opening a book',
-  'reading a book standing', 'putting a book back',
+  'reading a book standing', 'closing a book', 'putting a book back',
 ];
 /** how far his chest's tip and his eyes' turn must range as he reads (rad): his breath, his eyes along the lines */
 const LIFE = { chest: 0.01, eyes: 0.05 };

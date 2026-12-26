@@ -49,6 +49,32 @@ export function roomOver(shelves: readonly Shelving[], slot: ShelfSlot): number 
   return above === Infinity ? ROOM_LEAST : Math.max(ROOM_LEAST, above - BOARD - top);
 }
 
+/** the widest gap between two books of one row (m: past it is a jar, or a case's side) */
+const ROW_GAP = 0.12;
+
+/** How far the row `slot`'s book stands in goes to each side of it along its shelf (m, negative the one way), `along` it:
+ *  book beside book, to a gap or its case's side. */
+export function rowOf(shelves: readonly Shelving[], slot: ShelfSlot, along: Vec3): [number, number] {
+  const beside: [number, number][] = [];
+  const at = new Vec3(), turn = new Quat(), size = new Vec3();
+  for (const { matrices } of shelves) {
+    for (const matrix of matrices) {
+      matrix.decompose(at, turn, size);
+      const foot = at.y - size.y / 2 - (slot.at.y - slot.size.y / 2), way = at.sub(slot.at);
+      if (Math.abs(foot) > BOARD || Math.abs(way.dot(slot.out)) > slot.size.z) continue;
+      beside.push([way.dot(along) - size.x / 2, way.dot(along) + size.x / 2]);
+    }
+  }
+  let from = -slot.size.x / 2, to = slot.size.x / 2;
+  for (const [left, right] of beside.filter(([start]) => start < 0).sort((a, b) => b[1] - a[1])) {
+    if (right > from - ROW_GAP) from = Math.min(from, left);
+  }
+  for (const [left, right] of beside.filter(([, end]) => end > 0).sort((a, b) => a[0] - b[0])) {
+    if (left < to + ROW_GAP) to = Math.max(to, right);
+  }
+  return [from, to];
+}
+
 const HIDDEN = new Mat4().makeScale(0, 0, 0);
 
 /** `slot`'s book shown on its shelf, or hidden (out of it: in someone's hands, or lying elsewhere). */

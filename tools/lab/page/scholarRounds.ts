@@ -927,6 +927,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
   // the browse, it used up his glance just before the hero stood close)
   rounds.begin('keep');
   const keep = await follow(lab, s, rounds, canary, () => {
+    atShelf.note(rounds.doing);
     if (rounds.doing !== 'walking to a case') return;
     walkFrames++;
     const me = s.root.getWorldPosition(new Vec3());
@@ -936,7 +937,6 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
       hero.place(blockedAt, 0);
     }
     if (blockedAt && walkFrames === 400) hero.place(away, Math.PI);
-    atShelf.note(rounds.doing);
     if (blockedAt && walkFrames < 400 && me.distanceTo(blockedAt) > 1.3) wentRound = true;
   });
   lines.push(lineOf('keep', keep));
@@ -1039,6 +1039,8 @@ export async function gripsSwept(lab: Lab, s: Scholar, rounds: Rounds): Promise<
         const r = await follow(lab, s, rounds, false);
         const where = `spot ${i} ${high ? 'high' : 'low'}`;
         takes++;
+        // (and all that's read of the books in his hands: each case and each height of shelf has its own faults)
+        problems.push(...pileProblems(`grips, ${where}`, r.pile));
         if (!r.grabFrames) { missed++; problems.push(`grips: at ${where} his pinch never closed on the book`); continue; }
         if (r.padsOff > pads) { pads = r.padsOff; padsAt = `${where}: ${r.padsAt}`; }
         if (r.grabInto > into) { into = r.grabInto; intoAt = `${where}: ${r.grabIntoAt}`; }
