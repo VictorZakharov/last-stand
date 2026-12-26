@@ -182,6 +182,11 @@ export class PileWatch {
   /** where he was a frame ago */
   private was: Vec3 | null = null;
 
+  /** Frames stepped unread (a picture's): how far he goes in one is read again from here. */
+  skipped(): void {
+    this.was = null;
+  }
+
   /** How far he goes in a frame as he reaches to a case or his stack. */
   private readSteps(doing: string): void {
     const slid = AT_CASE.test(doing) ? this.stepped() : 0;

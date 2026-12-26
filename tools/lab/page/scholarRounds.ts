@@ -479,7 +479,10 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     // (a picture's frames stepped in `each` break the run of frames: the speeds are read again from here. Told by the
     // game's time: told by his hips having moved, his arm pictured as it reached for a book, his hips still, read as a
     // cut at his elbow)
-    if (G.time !== time) fresh = 0;
+    if (G.time !== time) {
+      fresh = 0;
+      pile.skipped();
+    }
     dtWas = dt;
     dt = dts ? dts[frames % dts.length] : 1 / 60;
     // (read from here: what `each` stepped (a picture's frames) isn't this frame's turn)
