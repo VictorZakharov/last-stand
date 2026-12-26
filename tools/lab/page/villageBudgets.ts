@@ -151,6 +151,10 @@
 // midnight on the way back from the forest too, 27 thousand, under its old budget still). From above before cottage 7,
 // 8 thousand: the upper cells of the ruins' stair, showing nothing there either. Those are drawn unseen still: cut in
 // quarters, the ruins' six heaviest cells would be up to 18 draws more wherever the ruins are in plain view.
+// Raised on 2026-12-26 for the Wayfarer's Arch on the green (#1771): 13 entries, 7 or 8 draws and 2 to 4 thousand
+// triangles more where it's in view. Highwarden's ward and keep are read from then on (24 entries, `castle` and
+// `castleKeep`), each once its ladder of fewer triangles has settled (`roomLadder.ts`): over the shoulder at High,
+// facing in, the ward 619 to 672 draws and the keep 1,100 or so.
 
 /** draws, triangles, materials switched, programs switched */
 export type Budget = [number, number, number, number];

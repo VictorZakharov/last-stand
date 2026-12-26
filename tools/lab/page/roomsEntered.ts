@@ -7,7 +7,7 @@ import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { groundHeight } from '../../../src/world/ground';
 import { faceCamera } from '../../../src/core/renderer';
-import { enterRoom, leaveRoom, roomHere } from '../../../src/game/rooms';
+import { enterRoom, everyRoomReady, leaveRoom, readyEveryRoom, roomHere } from '../../../src/game/rooms';
 import { HOUSES, type RoomId } from '../../../src/data/houses';
 import { AHEAD, pipelinesReady } from '../../../src/engine/pipelinesAside';
 import { builtRoom } from './roomFrame';
@@ -25,9 +25,35 @@ const DOOR_FRAMES = 600;
 /** how long a room built for a stand may wait for its pipelines (ms), as the trial's fight waits for the Deep's */
 const BUILT_PIPELINES_MOST = 15000;
 
+/** the longest a place built for a stand is waited for, by the browser's clock (ms): Highwarden's ward and keep one
+ *  after the other, 21 s of it on the lent 4080 */
+const READIED_BY = 120_000;
+
+/** Highwarden's rooms, which the lab's boot leaves unbuilt (`LAB_READIES`, game/roomsAhead.ts) */
+const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleKeep']);
+
+/** `room` of Highwarden's made ready as its first visit makes it: built, its folk seated and its pipelines come, the
+ *  lab's frames run meanwhile (its steps are tasks of the browser's, let go between them). */
+async function castleReady(lab: Lab, room: RoomId): Promise<void> {
+  if (everyRoomReady([room])) return;
+  const until = window.__labClock.realNow() + READIED_BY;
+  // (the keep with the ward he comes to it through)
+  const rooms: readonly RoomId[] = room === 'castleKeep' ? ['castle', room] : [room];
+  void readyEveryRoom(rooms);
+  while (!everyRoomReady(rooms)) {
+    if (window.__labClock.realNow() > until) throw new Error(`lab: the ${room} wasn't ready in ${READIED_BY / 1000} s`);
+    await lab.step(1);
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+}
+
 /** `room` built where it's built only as it's first needed (the Guardian's Deep, as a trial first needs it), and its
  *  pipelines handed over and waited for, as the trial's fight readies it (game/trialFight.ts) */
-async function builtFirst(room: RoomId): Promise<void> {
+export async function builtFirst(lab: Lab, room: RoomId): Promise<void> {
+  if (LEFT_UNBUILT.has(room)) {
+    await castleReady(lab, room);
+    return;
+  }
   // (a commit before the Deep builds every room at boot, and has no way to ask: an A/B's other side)
   const arena: Partial<typeof G.arena> = G.arena;
   if (!arena.roomIsBuilt || arena.roomIsBuilt(room)) return;
@@ -62,7 +88,7 @@ export async function goInto(lab: Lab, room: RoomId | undefined): Promise<void> 
   // awake for this page, as the lab's other pages that go down take it, game/trialsQuest.ts)
   TRIALS_QUEST?.openRuinsForPage();
   TRIALS_QUEST?.wakeChamberForPage();
-  await builtFirst(room);
+  await builtFirst(lab, room);
   enterRoom(room);
   for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) await lab.step(1);
   if (roomHere() !== room) throw new Error(`lab: the ${room}'s door never opened`);

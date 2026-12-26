@@ -21,6 +21,8 @@ village's green is the only way up, **till the road is dug**.
 - **Two places, one behind the other.** The keep is a house reached `from` the castle: the ward is held while he's inside
   (`keptHeld`, `game/roomsAhead.ts`), and `House.back` is where in it he comes out. Neither is built in the rooms' worker
   (`roomBuild.worker.ts` leaves them out): their folk and fires are the page's.
+- **The lab's boot leaves both unbuilt** (`LAB_READIES`, `game/roomsAhead.ts`): with them every lab page took 13 to 16 s
+  more of some 55. A measure that goes in uses `goInto`, or `builtFirst` before `enterRoom` (`tools/lab/page/roomsEntered.ts`).
 - **Built late:** both are `later`, nothing of them in the main bundle or made at boot. Keep `data/` and `talking.ts`
   free of imports from the rest of this folder, as the page loads those.
 

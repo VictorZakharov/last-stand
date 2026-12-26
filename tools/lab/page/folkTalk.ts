@@ -17,6 +17,7 @@ import { askAbout, shopShows } from '../../../src/game/decorShop';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { toVillage } from './village';
 import { stand, useByE, viewAs } from './houses';
+import { builtFirst } from './roomsEntered';
 import { touchMode } from './uiTouch';
 import { goTo } from '../../../src/game/village';
 import type { RoomId } from '../../../src/data/houses';
@@ -168,7 +169,10 @@ export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Repo
     // Time the ordinary card here. The first conversation and the transition to it are in keeperwelcome.
     if (f.id === 'keeper') G.profile.talk = { keeper: { visits: 1, heard: ['start'] } };
     Object.assign(G.profile.records, { runs: 3, bestWave: f.wave, banked: 1, bestReached: {} });
-    if (G.arena.room !== f.room) enterRoom(f.room);
+    if (G.arena.room !== f.room) {
+      await builtFirst(lab, f.room);
+      enterRoom(f.room);
+    }
     await lab.until(() => G.arena.room === f.room, 600, `${f.room} never opened`);
     await lab.step(30);
     const rounds = G.arena.rooms.library?.rounds?.();

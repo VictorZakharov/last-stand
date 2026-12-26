@@ -7,6 +7,7 @@
 // `canary` shows a cut wall's things again after the cut, which must be found.
 import { Vec3 } from './sceneApi.ts';
 import { HOUSES, ROOM_IDS, type RoomId } from '../../../src/data/houses';
+import { G } from '../../../src/state';
 import { ownCutNow, roomGroup } from './roomFrame';
 import { builtRoom } from './roomFrame';
 
@@ -38,7 +39,8 @@ export function wallFurnitureCut(canary: boolean): Checked {
   const lines: string[] = [];
   const problems: string[] = [];
   let planted = false;
-  for (const id of ROOM_IDS) {
+  // (the rooms built: Highwarden's stand nothing against a wall this way, and the lab's boot leaves them unbuilt)
+  for (const id of ROOM_IDS.filter((each) => G.arena.rooms[each])) {
     const room = builtRoom(id);
     room.showAll();
     const cut: string[] = [];

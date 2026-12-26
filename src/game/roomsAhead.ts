@@ -315,6 +315,11 @@ export function roomOpening(id: RoomId, on: boolean): void {
 /** For the lab's boot, which readies every room and reads them anywhere (`on`), or a harness's walk of letting go
  *  (off): every built room kept, never let go. */
 export function pinRooms(on: boolean): void { pinned = on; }
+/** The rooms the lab's boot readies (`readyEveryRoom`): all but Highwarden's ward and keep, a place of their own beyond
+ *  the arch that few measures go to. Built with the rest they added 13 to 16 s to each boot of some 55 on the lent 4080,
+ *  and a measure that goes in has them built first (`builtFirst`, tools/lab/page/roomsEntered.ts). */
+export const LAB_READIES: readonly RoomId[] = ROOM_IDS.filter((id) => id !== 'castle' && id !== 'castleKeep');
+
 /** Whether every built room is kept (`pinRooms`). */
 export const roomsPinned = (): boolean => pinned;
 

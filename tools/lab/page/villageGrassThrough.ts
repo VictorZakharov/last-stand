@@ -10,7 +10,7 @@
 // board, the grass growing up to each, and the campfire's ring of stones close to by day and by night. `canary` takes one prop out of the map,
 // which must be found.
 import {
-  Box3, CanvasTexture, DataTexture, InstancedMesh, Mat4, Mesh, Node, Raycaster, SkinnedMesh, Vec2, Vec3,
+  Box3, DataTexture, InstancedMesh, Mat4, Mesh, Node, Raycaster, SkinnedMesh, Texture, Vec2, Vec3,
 } from './sceneApi.ts';
 import type { Hit } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
@@ -92,13 +92,19 @@ interface Maps {
   half: number;
 }
 
+/** The mask's pixels: a canvas where the page painted it, bytes where the worker did (`MeadowMask.fromPrebuilt`). */
+function maskPixels(texture: Texture): { side: number; pixels: ArrayLike<number> } {
+  const image = texture.image as HTMLCanvasElement | { width: number; data: Uint8Array };
+  if ('data' in image) return { side: image.width, pixels: image.data };
+  const side = image.width;
+  return { side, pixels: image.getContext('2d')!.getImageData(0, 0, side, side).data };
+}
+
 /** The meadow's two maps, read once. */
 function readMaps(): Maps {
   const meadow = G.arena.village!.meadow;
   const half = (meadow.userData.mask as { half: number }).half;
-  const canvas = (meadow.userData.maskTexture as CanvasTexture).image as HTMLCanvasElement;
-  const maskSide = canvas.width;
-  const pixels = canvas.getContext('2d')!.getImageData(0, 0, maskSide, maskSide).data;
+  const { side: maskSide, pixels } = maskPixels(meadow.userData.maskTexture as Texture);
   const mask = new Float32Array(maskSide * maskSide);
   for (let i = 0; i < mask.length; i++) mask[i] = pixels[i * 4] / 255;
   const solidsTexture = meadow.userData.solids as DataTexture;
