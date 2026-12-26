@@ -313,7 +313,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
-    const farm = wants('farm') || options.only.includes('farm') || options.only.includes('supper') || (options.film && options.things.includes('farm'));
+    const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk'].includes(id)) || (options.film && options.things.includes('farm'));
     if (farm || options.only.includes('pets') || options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
       for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length || (farm && WORKERS.some(id => !farmActor(id)))); f += 20) {
         await lab.step(20);
@@ -527,12 +527,12 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       await viewBy(lab, 'third');
     }
     if (wants('far')) moments.push(...await archersFar(lab, options.canary, problems, lines));
-    if (options.film && options.only.includes('supper')) {
+    if (options.film && (options.only.includes('supper') || options.only.includes('benches'))) {
       void readyEveryRoom(['tavern']);
       await lab.until(() => everyRoomReady(['tavern']), BUILT_WITHIN, 'supper: tavern to open');
       holdHour(20);
       intoRoomNow('tavern');
-      moments.push(...await villageFilmed(lab, ['supper']));
+      moments.push(...await villageFilmed(lab, options.only.includes('benches') ? ['benches'] : ['supper']));
       leaveRoom(true);
       farmStudy.seconds = null;
       holdHour(options.hour);

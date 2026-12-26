@@ -1,5 +1,5 @@
-// `lab villagelife --film`: the village's life at the speed it's played at, for a PR's description: a tower climbed to
-// its archer, each kind of animal about its day, the garden walked into. Every second frame is kept (30 a second).
+// `lab villagelife --film`: the village's life at play speed (30 frames a second), except for
+// the middle of a long walk, where the camera rises and time speeds up to sixfold.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { GARDEN, GATE, SHED } from '../../../src/data/garden';
@@ -13,9 +13,13 @@ import { YARD } from '../../../src/data/village';
 import { goUse, villageObject } from '../../../src/game/village';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
-import { conversations, TO_BENCH } from '../../../src/data/farmConversation';
-import { farmActor, farmStudy, whereabouts } from '../../../src/game/farmRounds';
-import type { Worker } from '../../../src/data/farmLife';
+import { conversations, SUPPER_SECONDS, TO_BENCH } from '../../../src/data/farmConversation';
+import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
+import { TABLES } from '../../../src/data/tavern';
+import { FARM, WORKERS, type Worker } from '../../../src/data/farmLife';
+import { HERO_RADIUS } from '../../../src/data/balance';
+import { walkPath } from '../../../src/world/walkPath';
+import { groundHeight } from '../../../src/world/ground';
 import { countedFrame } from './villageHallCull';
 import { updateFloaters } from '../../../src/ui/floaters';
 
@@ -262,10 +266,145 @@ export function farmCamera(id: Worker): ReturnType<Camera> {
   return { eye: new Vec3(x + 3.2 * Math.sin(angle), shore ? 1.42 : 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, shore ? 0.4 : 0.92, z) };
 }
 
+// The clock sends them from the fields to the inn, then from the inn to their cottage.
+// The optional cottage departure is a blocking study, using the same doorsteps and walk
+// grid. Only the lab stages that leg. Keep both workers' own pace and animate every step.
+async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
+  const cottage = leg === 'cottage', home = leg === 'home';
+  if (!cottage && !home && leg !== 'fields') throw new Error('Use cottage, fields or home');
+  const { rise, bed, supper } = FARM.stockman;
+  holdHour(11);
+  await lab.step(12);
+  const [ax, az] = whereabouts('stockman', rise, 0, false).at;
+  const [bx, bz] = whereabouts('stockman', bed + 0.001 / 3600, 0, false).at;
+  const route = [[ax, az], ...walkPath(ax, az, bx, bz, HERO_RADIUS)];
+  const start = home ? bed - 5.5 / 3600 : supper;
+  function outside(id: Worker, t: number) {
+    if (!cottage) {
+      const visit = whereabouts(id, start + (t + 0.001) / 3600, t, false);
+      return visit.place === 'outside' ? visit : null;
+    }
+    let left = (t - (id === 'stockman' ? 5.5 : 0)) * FARM[id].pace;
+    if (left < 0) return null;
+    for (let i = 1; i < route.length; i++) {
+      const [x, z] = route[i - 1], dx = route[i][0] - x, dz = route[i][1] - z;
+      const metres = Math.hypot(dx, dz);
+      if (left < metres) return { at: [x + dx * left / metres, z + dz * left / metres], face: Math.atan2(dx, dz) };
+      left -= metres;
+    }
+    return null;
+  }
+  // Find each arrival without assuming the walk grid sends them along the same lane.
+  const ends = WORKERS.map(id => {
+    let t = 6;
+    while (t < 110 && outside(id, t)) t += 1 / 30;
+    if (t < 12 || t >= 110) throw new Error(leg + ': no arrival for ' + id);
+    return t;
+  });
+  const length = Math.max(...ends) - 0.05;
+  const tracked = (t: number) => {
+    const at = new Vec3();
+    for (const [i, id] of WORKERS.entries()) {
+      const spot = outside(id, Math.max(home || cottage ? (id === 'stockman' ? 5.51 : 0.01) : 0.01, Math.min(t, ends[i] - 0.05)))!;
+      const [x, z] = spot.at;
+      at.add(new Vec3(x, groundHeight(x, z), z));
+    }
+    return at.multiplyScalar(0.5);
+  };
+  const tiles: Pictured['tiles'] = [];
+  const visible = new Set<Worker>();
+  const earlier = G.player.obj.visible;
+  const placed = new Vec3(1000, 0, 1000);
+  const full = { ...SIZE };
+  Object.assign(SIZE, { width: 960, height: 540, quality: 0.82 });
+  try {
+    if (cottage) {
+      // Keep both regular rounds offstage. Their walking rigs will be placed on the direct path.
+      holdHour(20);
+      farmStudy.seconds = 0;
+    }
+    let tick = 0, next = 0;
+    while (tick / 60 < length) {
+      const t = tick / 60, at = tracked(t);
+      if (placed.distanceTo(at) > 2) {
+        placed.copy(at);
+        G.player.place(new Vec3(at.x, 0, at.z + 2), 0);
+      }
+      if (!cottage) holdHour(start + (t + 0.001) / 3600);
+      await lab.step(1);
+      G.player.obj.visible = false;
+      for (const id of WORKERS) {
+        const body = farmGuestBody(id)!, root = body.root, stop = outside(id, t);
+        if (cottage && stop) {
+          const [x, z] = stop.at;
+          root.visible = true;
+          root.position.set(x, groundHeight(x, z), z);
+          const turn = stop.face - root.rotation.y;
+          root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (visible.has(id) ? 0.16 : 1);
+          body.pose(1 / 60, t, FARM[id].pace, 'walk', 0, !visible.has(id));
+        }
+        if (stop && root.visible) visible.add(id);
+      }
+      if (tick++ < next) continue;
+      const near = Math.min(t - (cottage || home ? 3 : 0), length - t);
+      const k = Math.max(0, Math.min(1, (near - 3.8) / 6));
+      const high = k * k * (3 - 2 * k);
+      next += 2 * (1 + Math.round(high * 5));
+      // Look along the clotheslines at the cottage. At the farm the two start a pen apart.
+      const progress = t / length;
+      const angle = Math.PI * (home ? 1 - progress : progress);
+      const offset = new Vec3(0.45 - 3 * Math.sin(angle), 3.15 + 8 * high, 5.6 * Math.cos(angle));
+      if (angle < Math.PI / 2) {
+        const side = leg === 'fields' ? new Vec3(-7, 6.9, 0) : new Vec3(-5.4, 4.5, 2.5);
+        offset.lerp(side, 1 - high);
+      }
+      const eye = at.clone().add(offset);
+      at.y += 0.86;
+      const png = frameOf(lab, { eye, at });
+      tiles.push({ view: 'screen', png, width: SIZE.width, height: SIZE.height });
+    }
+    if (visible.size !== 2) throw new Error(leg + ': one guest missed the walk');
+    return { label: leg + '-0', tiles, notes: [] };
+  } finally {
+    G.player.obj.visible = earlier;
+    farmStudy.seconds = null;
+    Object.assign(SIZE, full);
+  }
+}
+
 /** Every scene, one after another, or only those named in `only`. */
 export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[]> {
   if (only.length) {
     const scenes: Pictured[] = [];
+    if (only.includes('eveningWalk')) scenes.push(await eveningWalk(lab, only.find(id => id !== 'eveningWalk') ?? 'home'));
+    if (only.includes('benches')) {
+      const full = { ...SIZE };
+      Object.assign(SIZE, { width: 960, height: 540, quality: 0.87 });
+      const { x, z } = TABLES.longTable;
+      // Run the actual clock in both directions of travel, including the second guest.
+      // Face the open ends on arrival so the legs stay in shot as they lower onto the benches.
+      for (const [name, start, seconds] of [['sitting', 23.25, 12], ['standing', SUPPER_SECONDS - 31, 13]] as const) {
+        const sit = name === 'sitting';
+        farmStudy.seconds = start;
+        await lab.step(24);
+        const shown = new Set<string>();
+        scenes.push(await scene(lab, name, seconds * 60, t => {
+          for (const id of ['marketGardener', 'stockman'] as const) {
+            const body = farmGuestBody(id)!;
+            if (!body.root.visible) throw new Error(name + ': missing ' + id);
+            const y = body.joints.hips.getWorldPosition(new Vec3()).y;
+            if ((sit ? t < 0.05 : t > 0.95) && y > 0.8) shown.add(id + ' standing');
+            if ((sit ? t > 0.95 : t < 0.05) && y < 0.65) shown.add(id + ' sitting');
+          }
+          const ease = t * t * (3 - 2 * t);
+          const eye = sit ? new Vec3(x + 0.43 - 0.69 * ease, 1.74 - 0.22 * ease, -1.72 + 0.26 * ease)
+            : new Vec3(x - 0.24 + 0.67 * ease, 1.68 + 0.21 * ease, 3.86);
+          return { eye, at: new Vec3(x, sit ? 0.98 - 0.1 * ease : 0.96 + 0.11 * ease, z - 0.38) };
+        }, t => { farmStudy.seconds = start + seconds * t; }));
+        if (shown.size !== 4) throw new Error(name + ': saw only ' + [...shown].join(', '));
+      }
+      Object.assign(SIZE, full);
+    }
     if (only.includes('supper')) {
       const full = { ...SIZE };
       Object.assign(SIZE, { width: 960, height: 540, quality: 0.83 });

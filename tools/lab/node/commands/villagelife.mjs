@@ -26,7 +26,9 @@ export default {
     hour: { kind: 'number', usage: 'h', help: 'the hour it is there (11 by default)' },
     canary: { kind: 'switch', help: 'the hero dropped off the ladder half way up, or an animal\'s '
       + 'shadow drawn where it isn\'t (--only shadows): the check must say so' },
-    film: { kind: 'switch', help: 'film the climb, the animals and the garden at 30 fps, and measure nothing' },
+    film: { kind: 'switch', help: 'film the climb, animals and garden at 30 fps. Use --only benches for sitting and '
+      + 'standing, --only eveningWalk,fields or --only eveningWalk,home for the scheduled walks, or '
+      + '--only eveningWalk,cottage for a staged departure from home. Long walks speed up in the middle.' },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },
