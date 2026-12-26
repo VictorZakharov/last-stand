@@ -1,6 +1,6 @@
 // Cache short, procedurally generated takes. Hundreds of bubbles and splashes
 // cost one source per pour, with the same effects slider and budget as the river.
-import { ease, EMPTY, flow, LAST_DROPS, release, SPILL } from '../../data/farmWater';
+import { ease, EMPTY, FILL_TIME, flow, LAST_DROPS, release, SPILL } from '../../data/farmWater';
 import { mulberry } from '../../util';
 import { blowAt, glide, guard, playClip, thump, voice } from '../audio';
 
@@ -30,6 +30,34 @@ function water(what: Water) {
     pop(0.004, 367, 0.026, 0.23, -0.02);
     pop(0.037, 910, 0.014, 0.065, 0.01);
   }
+  if (scoop) {
+    // A dipped pail gulps in bursts as air escapes. Excite its shrinking air
+    // cavity with the water noise. The pitch tracks the drawn water surface.
+    let low = 0, previous = 0, older = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate, full = ease(t / FILL_TIME);
+      const n = random() * 2 - 1;
+      low += 0.22 * (n - low);
+      const rush = ease(t / 0.045) * ease((FILL_TIME - t) / 0.31);
+      const force = rush * (0.79 + 0.15 * Math.sin(31 * t) + 0.1 * Math.cos(53 * t));
+      const w = 2 * Math.PI * (183 / (1 - 0.65 * full) + 6 * Math.sin(20 * t)) / rate;
+      const ring = 1.972 * Math.cos(w) * previous - 0.986 ** 2 * older + 0.041 * n * force;
+      out[i] = (ring - older) * 0.38 + low * force * 0.18;
+      older = previous;
+      previous = ring;
+    }
+    pop(0.008, 143, 0.039, 0.26, -0.048);
+    for (const at of [0.039, 0.124, 0.27, 0.46, 0.55, 0.72, 0.815]) {
+      const full = ease(at / FILL_TIME);
+      pop(at, 169 + 270 * full + 50 * random(), 0.024, 0.235 - 0.11 * full, 0.19);
+      for (let k = 0; k < 9; k++) {
+        pop(at + 0.106 * random(), 510 + 470 * full + 1820 * random() ** 2, 0.006, 0.04 + 0.065 * random(), 0.115);
+      }
+    }
+    for (const t of LAST_DROPS) pop(FILL_TIME + 0.15 + t, 1250 + 1160 * random(), 0.008, 0.075, 0.083);
+    takes.set(what, clip);
+    return clip;
+  }
   // The rush at the lip starts first. Delay the grainier landing by the
   // flight time, which gets shorter as the rim rolls down.
   const start = release(SPILL, garden).flight, end = release(EMPTY, garden).flight;
@@ -41,24 +69,24 @@ function water(what: Water) {
     mid += 0.35 * (n - mid);
     high += 0.84 * (n - high);
     turbulence += 0.009 * (n - turbulence);
-    const rush = scoop ? ease(t / 0.13) * ease((1.05 - t) / 0.71) : flow(t + SPILL);
-    const hit = scoop ? rush : flow(arrival(t));
+    const rush = flow(t + SPILL);
+    const hit = flow(arrival(t));
     const wash = (mid - low) * (0.13 * rush + (garden ? 0.083 : 0.19) * hit);
     const spray = (high - mid) * (garden ? 0.17 : 0.096) * hit;
     out[i] += wood ? 0.5 * mid * Math.exp(-t * 96) : (wash + spray) * (1 + 3.9 * turbulence);
   }
   if (!wood) {
-    for (let t = scoop ? 0 : start; t < 1.6; t += 0.0018 + random() * 0.005) {
-      const strength = scoop ? ease(t / 0.08) * ease((1.09 - t) / 0.81) : flow(arrival(t));
+    for (let t = start; t < 1.6; t += 0.0018 + random() * 0.005) {
+      const strength = flow(arrival(t));
       if (!strength) continue;
-      const r = random(), hz = garden ? 1250 + r * 3400 : 345 + 3100 * r * r + (scoop ? 285 * t : 0);
+      const r = random(), hz = garden ? 1250 + r * 3400 : 345 + 3100 * r * r;
       pop(t, hz, 0.002 + 3.4 / hz, strength * (0.025 + random() * (garden ? 0.052 : 0.134)), 0.066);
     }
     for (const t of [0.02, 0.19, 0.39, 0.67, 0.98]) {
-      pop(t, 208 + 212 * random(), 0.016, (scoop ? 0.16 : 0.072) * (1 - 0.58 * t), 0.086);
+      pop(t, 208 + 212 * random(), 0.016, 0.072 * (1 - 0.58 * t), 0.086);
     }
     for (const t of LAST_DROPS) {
-      const at = scoop ? 1.03 : EMPTY - SPILL + release(EMPTY + t, garden).flight;
+      const at = EMPTY - SPILL + release(EMPTY + t, garden).flight;
       pop(at + t, 760 + 1480 * random(), 0.009,
         (garden ? 0.043 : 0.105) * (1 - 2 * t), 0.11);
     }

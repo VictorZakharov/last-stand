@@ -52,12 +52,19 @@ export function farmPail(j: Joints, wood: Material, band: Material, garden: bool
         j[`ankle${side}`].rotation.x = -b;
       }
     }
-    j.spine.rotation.x = 0.07 + 0.62 * down + 0.18 * reach;
-    j.chest.rotation.x = 0.035 + 0.37 * down + 0.075 * reach;
-    j.neck.rotation.x = 0.15 - 0.26 * down;
+    // Keep a little room for the skirt before the knees start to fold.
+    const carry = garden ? (1 - reach) * (1 - down - release) ** 2 : 0;
+    // Reach a little farther when the bottom swings back towards the apron.
+    const extend = garden ? dip * dip : 0;
+    j.spine.rotation.x = 0.07 + 0.095 * carry + 0.045 * extend + (garden ? 0.787 : 0.62) * down + 0.18 * reach;
+    j.chest.rotation.x = 0.035 + (garden ? 0.43 : 0.37) * down + 0.075 * reach;
+    j.neck.rotation.x = 0.15 - (garden ? 0.434 : 0.26) * down;
     j.head.rotation.x = 0.13 - 0.18 * down + 0.09 * reach;
+    // Carry the pins forward ahead of the knees, then down. Keep the bucket
+    // at the same point on the ground while her fingers open and she stands.
+    const forward = 0.026 * carry + 0.028 * extend + 0.154 * (down + release) + (garden ? 0.182 * ease((down + release) / 0.83) : 0);
     pail.position.set(0, release ? 0.148 : y + j.body.position.y - 0.245 * down * down - 0.056 * (1 - lift),
-      z + 0.154 * (down + release));
+      z + forward);
     pail.rotation.x = dip * 0.41 + angle;
     j.root.updateMatrixWorld(true);
     for (const s of [-1, 1]) {

@@ -33,6 +33,7 @@ export interface FarmBody {
   hand: Node;
   cup: ReturnType<typeof farmCup>;
   left: ReturnType<typeof buildHand>;
+  right: ReturnType<typeof buildHand>;
   hat: Node;
   sleep(t: number): void;
   pose(dt: number, t: number, speed: number, chore: Chore, reach: number, reset: boolean, supper?: Supper): void;
@@ -85,7 +86,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   const guest = farmGuest(j, her, head, spec.who, hat, cup, hands.L);
   const cover = quilt(root, cloth(her ? 0x47614c : 0x924326), cloth(0xe6c48c));
   return {
-    root, joints: j, hand: j.handR, cup, hat, left: hands.L,
+    root, joints: j, hand: j.handR, cup, hat, left: hands.L, right: hands.R,
     sleep(t) {
       if (!cover.visible) {
         guest(undefined, t);

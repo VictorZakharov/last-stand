@@ -3,7 +3,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { rustLook } from '../../engine/custom';
 import { fallingLook, waterLook } from '../../engine/looks/water';
 import { skyOnWater, WATER_LIT } from '../../world/fountain';
-import { ease, EMPTY, flow, landing, LAST_DROPS, release, SCOOP, SPILL } from '../../data/farmWater';
+import { ease, EMPTY, FILL_TIME, flow, landing, LAST_DROPS, release, SCOOP, SPILL } from '../../data/farmWater';
 
 // Both the open surface and the closed jet reuse their vertex buffers. Reserve the
 // whole sweep for culling, even if the very first draw is just a bead on the rim.
@@ -55,7 +55,7 @@ export function pailWater(pail: Node, stream: Node, garden: boolean) {
   // the lip. The front edge never rises through the rim.
   function level(t: number, clock: number) {
     const c = Math.cos(pail.rotation.x), s = Math.sin(pail.rotation.x);
-    const h = Math.min(-0.124 + 0.225 * ease((t - SCOOP) / 0.93), 0.144 * c - radius * s + 0.006 * flow(t));
+    const h = Math.min(-0.124 + 0.225 * ease((t - SCOOP) / FILL_TIME), 0.144 * c - radius * s + 0.006 * flow(t));
     const back = Math.max(-radius, (-0.129 * c - h) / Math.max(0.001, s));
     const front = Math.min(radius, (0.144 * c - h) / Math.max(0.001, s));
     surface.mesh.visible = t > SCOOP && t < EMPTY && front > back;

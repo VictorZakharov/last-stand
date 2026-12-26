@@ -1,6 +1,7 @@
 // Local time on the river bucket's lift and pour. Keep sound, the waterline and
 // the impact on the same clock, including the flight from the rim to the ground.
 export const SCOOP = 1.05;
+export const FILL_TIME = 0.93;
 export const SPILL = 4.3;
 export const EMPTY = 5.45;
 export const LAST_DROPS = [0.014, 0.079, 0.221, 0.327];
