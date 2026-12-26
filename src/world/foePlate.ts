@@ -22,10 +22,11 @@ export const PAGE = {
   number: 84, title: 836, rule: 862, line: 902, lineGap: 34,
 };
 /** the ink, its line weights (px of the page) */
-const INK = '#2e1d0c';
+const INK = '#22140a';
 /** the parts' names: their size (px), the gap from the figure's box to their words, how close two may stand, the
- *  dot at a line's start, and how far into the figure that dot sits (px) */
-const PART = { size: 30, gap: 16, apart: 60, dot: 3, into: 3, lineHeight: 31, wide: 178 };
+ *  dot at a line's start, how far into the figure that dot sits, and the longest a line runs before its name comes in
+ *  to it, off the figure by `clear` (px) */
+const PART = { size: 30, gap: 16, apart: 60, dot: 3, into: 3, lineHeight: 31, wide: 178, longest: 200, clear: 26 };
 /** the title's size (px) and the most it may spread across, the line's under it (px) */
 const TITLE = { size: 50, wide: 760 };
 const LINE = { size: 27, wide: 720 };
@@ -231,12 +232,23 @@ export interface PartLaid {
 }
 
 /** A part laid as it's named: its line's end by its words, and their box. */
-function partLaid(cx: Ctx, laid: Laid): PartLaid {
+function partLaid(cx: Ctx, source: Source, at: Placed, laid: Laid): PartLaid {
   const left = laid.part.side === 'left';
-  const textX = left ? PAGE.figure.left - PART.gap : PAGE.figure.right + PART.gap;
-  const end = textX + (left ? 6 : -6);
+  const way = left ? -1 : 1;
+  const margin = left ? PAGE.figure.left - PART.gap : PAGE.figure.right + PART.gap;
   const wide = Math.max(...laid.lines.map((line) => cx.measureText(line).width));
   const tall = laid.lines.length * PART.lineHeight;
+  // (a head far in from the margin, the figure's arm or chain held out under it: its name stands by it)
+  let textX = margin;
+  if ((margin - laid.from[0]) * way > PART.longest) {
+    let out = laid.from[0] + way * PART.longest;
+    for (let row = laid.y - tall / 2 - 4; row <= laid.y + tall / 2 + 4; row += 4) {
+      const edge = edgeOnRow(source, at.scale, PAD, row - at.y, left);
+      if (edge !== null) out = way * Math.max(way * out, way * (at.x + edge + way * PART.clear));
+    }
+    textX = way * Math.min(way * margin, way * out);
+  }
+  const end = textX - way * 6;
   const box = {
     left: left ? textX - wide : textX, right: left ? textX : textX + wide,
     top: laid.y - tall / 2, bottom: laid.y + tall / 2,
@@ -290,7 +302,7 @@ export function plateLayout(cx: Ctx, foe: EnemyId, source: Source | null): Plate
   const figure = placed(source);
   const laid = laidParts(cx, source, figure, FOE_PLATES[foe]?.parts ?? []);
   cx.font = `italic 700 ${PART.size}px ${BODY}`;
-  return { title, line, figure, parts: laid.map((l) => partLaid(cx, l)) };
+  return { title, line, figure, parts: laid.map((l) => partLaid(cx, source, figure, l)) };
 }
 
 /** How the figure of `source` is engraved for a plate `w` px wide: its scale and its pad (plate px). */

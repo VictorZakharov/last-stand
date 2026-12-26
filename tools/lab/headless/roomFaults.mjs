@@ -1,13 +1,14 @@
 // `lab roomfaults`: a house's room built in Node by the game's own builder, before anything of it is merged, and read
 // from its triangles: two surfaces in one plane where they can be seen, which flicker as the view moves (from Kenneth's
 // play of the library: "The stairs and frames have overlapping/glitchy materials"; `node/modelFaults.mjs`), a piece
-// through something else, and a window with something before its glass (`roomClear.mjs`). Each is told by what it's
-// part of and where it is. What's drawn many times over (the shelves' books) is left out of the first.
+// through something else, a window with something before its glass (`roomClear.mjs`), and a part built inside out
+// (`roomWinding.mjs`). Each is told by what it's part of and where it is. What's drawn many times over (the shelves' books) is left out of the first.
 import { flickering } from '../node/modelFaults.mjs';
 import { gameHost } from './host.mjs';
 import { covered, throughs } from './roomClear.mjs';
 import { PIECES } from './roomPieces.mjs';
 import { trianglesOf } from './roomTriangles.mjs';
+import { insideOut, plantedInsideOut } from './roomWinding.mjs';
 
 /** two surfaces of one material flicker only as their pictures differ: a patch is a fault from this size (m²) */
 const ALIKE_LEAST = 0.0012;
@@ -86,25 +87,29 @@ export async function roomFaults({ room, canary, most }) {
     for (let step = steps.next(); !step.done; step = steps.next()) if (step.value) await step.value;
     const triangles = trianglesOf(group, { Vec3, Mat4 });
     const all = trianglesOf(group, { Vec3, Mat4 }, { instances: true });
+    const winding = await host.load('/tools/lab/page/windingParts.ts');
     const built = performance.now();
     if (canary) {
-      triangles.push(...planted({}));
+      triangles.push(...planted({ side: 0 }), ...plantedInsideOut());
       all.push(...plantedInTheWay(all, Object.keys(PIECES[room].clear)));
     }
     const met = inTheWay(all, room);
     const cleared = performance.now();
+    const turned = insideOut(triangles, winding);
     const patches = flickering(triangles, { alike: true })
       .filter((patch) => (patch.unlike || patch.area > ALIKE_LEAST) && !looksOut(patch, HOUSES[room].half))
       .sort((one, two) => two.area - one.area);
     const lines = [`${room}: ${triangles.length} triangles, built in ${((built - began) / 1000).toFixed(0)} s and read in ${
       ((performance.now() - built) / 1000).toFixed(0)} s, ${patches.length} places flicker`,
     `${Object.keys(PIECES[room]?.clear ?? {}).length} pieces and every window met with ${all.length} triangles in ${
-      ((cleared - built) / 1000).toFixed(0)} s, ${met.length} in the way`];
+      ((cleared - built) / 1000).toFixed(0)} s, ${met.length} in the way`,
+    `${turned.length} parts are inside out`];
     if (canary) {
       const caught = {
         'two squares in one plane': patches.some(({ looks }) => looks.includes('planted')),
         'a pane across a piece': met.some((line) => line.includes('planted across')),
         'a board before a window': met.some((line) => line.includes('planted before a window')),
+        'a box inside out': turned.some(({ look }) => look === 'planted inside out'),
       };
       const missed = Object.keys(caught).filter((plant) => !caught[plant]);
       const told = Object.keys(caught).map((plant) => `canary: ${plant}, ${caught[plant] ? 'caught' : 'missed'}`);
@@ -115,6 +120,8 @@ export async function roomFaults({ room, canary, most }) {
     const problems = told.slice(0, most).map((line) => `${room}: ${line}`);
     if (told.length > most) problems.push(`${room}: ${told.length - most} more (--most)`);
     problems.push(...met.map((line) => `${room}: ${line}`));
+    problems.push(...turned.map(({ look, at, size }) =>
+      `${room}: a part of ${look} at (${metres(at)}), ${size.toFixed(2)} m, is inside out`));
     return { lines, problems };
   } finally {
     await host.close();

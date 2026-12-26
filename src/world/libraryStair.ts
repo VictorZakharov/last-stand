@@ -104,7 +104,9 @@ function closet(g: Node, planked: LitMaterial, framed: LitMaterial): void {
   for (const y of [0.32, high * 0.52]) box(boards, long, 0.13, 0.092, 0, y, 0, framed);
   box(boards, long + 0.02, 0.12, 0.11, 0, high - 0.121, 0, framed);
   box(boards, long + 0.02, 0.1, 0.1, 0, 0, 0, framed);
-  for (const x of [-long / 2 + 0.03, long / 2 - 0.03]) box(boards, 0.09, high - 0.004, 0.12, x, 0.002, 0, framed);
+  // (the one at the wall wide enough to stand clear of the doorway's stones before it: half in them, its edge was a
+  // splinter up the jamb)
+  for (const [x, w] of [[-long / 2 + 0.03, 0.09], [long / 2 - 0.06, 0.15]]) box(boards, w, high - 0.004, 0.12, x, 0.002, 0, framed);
 }
 
 /** The rope up the wall: one line from ring to ring on its way up, each ring's staple into the stone behind it. */
@@ -141,13 +143,12 @@ export function windingStair(b: Build, g: Node): void {
   const { M } = b, { post } = WINDING;
   const oak = stairWood(0x8a6440, 'library stair oak'), framed = stairWood(0x54392a, 'library stair timber');
   // (its post laid in drums, its moulded foot)
-  const round: Section = Array.from({ length: 20 }, (_, k) => [Math.cos((k / 20) * Math.PI * 2) * post, Math.sin((k / 20) * Math.PI * 2) * post]);
   const drums = new Mason(21, [0.72, 0.9]), core = new Mason(22, [0.2, 0.2]);
   // (a dark core a hair within its joints: the lantern on it shone out of them on its far side, and deeper in, the
   // edges they left lay in the candles' light as a bright ring round a post in shade)
-  core.block(round.map(([x, z]): [number, number] => [x * 0.996, z * 0.996]), [(x, z) => [T.x + x, 0, T.z + z], (x, z) => [T.x + x, T.high - 0.03, T.z + z]], true);
+  core.drums(T.x, T.z, post * 0.996, 0, T.high - 0.03, T.high, 24);
   core.lay(g, dressedStone(M));
-  drums.run(round, 0, T.high, 0.62, (y) => (x, z) => [T.x + x, y, T.z + z], true);
+  drums.drums(T.x, T.z, post, 0, T.high, 0.62, 24);
   drums.lay(g, dressedStone(M));
   const foot: Section = [[0, -0.02], [0, 0.1], [0.09, 0.1], [0.12, 0.07], [0.16, 0.03], [0.16, -0.02]], base = new Mason(20);
   base.ring(foot, T.x, T.z, post, 6);

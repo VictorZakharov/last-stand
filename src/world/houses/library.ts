@@ -466,7 +466,8 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const [chairAt] = standing(chair.group, g, b.obstacles, { one: true });
   b.seats.push(chairSeat(chairAt, CHAIR_TURN, CHAIR.sit, CHAIR.near, [chair.top], [{ root: chair.group }], CHAIR.reach));
   // --- the floor: rugs, the Codex, two reading desks, the globe, stacks of books, the chandelier ---
-  rug(g, M, 0, -1.6, 3.2, 2.0, ['#4a1414', '#c09a50', '#1e2a40'], 41, 2);
+  // (under the Codex's dais, its one great star's points round it: laid half under it, the dais cut across its medallions)
+  rug(g, M, 0, -hz + 2.2, 3.4, 3.0, ['#4a1414', '#c09a50', '#1e2a40'], 47, 2);
   rug(g, M, 0, 1.6, 3.4, 2.4, ['#1e2a3a', '#b08a40', '#5a1a14'], 43, 2);
   codex(g, M, b, 0, -hz + 2.2);
   gamesTable(b, 'library');

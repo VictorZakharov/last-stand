@@ -2,10 +2,11 @@
 // of the Ember & Oak's small one it took the place of.
 import { valueNoise3 } from '../core/patterns';
 import { mulberry } from '../util';
+import { ferryman, goneOver, swan } from './oilFigures';
 import { W, H, TAU, abbey, type Rgb, type Rng, type Pen, type Scene, rgb, clamp, rise, blend, css, ramp, cloudy, stroke, lay, filled, glow, varnished } from './oilBrush';
 
 /** A sailing boat with its ferryman and a lantern at its prow, (0, 0) the middle of its waterline, some 110 px long. */
-function boat(cx: Pen): void {
+function boat(cx: Pen, rng: Rng): void {
   stroke(cx, 2, -10, 2, -112, 2.6, '#38231a');
   // (its sail, bellied by the wind, its seams following it)
   const cloth = cx.createLinearGradient(2, 0, 58, 0);
@@ -35,20 +36,12 @@ function boat(cx: Pen): void {
   cx.quadraticCurveTo(-16, -50, -44, -18);
   cx.quadraticCurveTo(-20, -20, 0, -26);
   cx.fill();
-  // (the ferryman at the stern in his hood, his hand on the oar)
-  cx.fillStyle = '#2c2530';
-  cx.beginPath();
-  cx.moveTo(34, -8);
-  cx.quadraticCurveTo(34, -30, 40, -36);
-  cx.quadraticCurveTo(46, -42, 50, -34);
-  cx.quadraticCurveTo(54, -24, 53, -8);
-  cx.fill();
-  stroke(cx, 51, -31, 53, -12, 1.6, '#c4764c');
-  cx.fillStyle = '#c89470';
-  cx.beginPath();
-  cx.ellipse(41.6, -33, 2.4, 3, 0, 0, TAU);
-  cx.fill();
-  stroke(cx, 44, -22, 66, 6, 1.6, '#4a3022');
+  // (the ferryman at the stern in his hood, his hands on the oar)
+  cx.save();
+  cx.translate(45, -10);
+  cx.scale(1.12, 1.12);
+  ferryman(cx, rng);
+  cx.restore();
   // (its hull, a strake at a time)
   for (const [k, tone] of ['#5e3826', '#4a2b1e', '#352018', '#241612'].entries()) {
     cx.fillStyle = tone;
@@ -165,6 +158,7 @@ export function paintLake(cx: Pen): void {
     for (let k = 0; k < 16; k++) stroke(cx, -70 + k * 9, 1 + (k % 3), -64 + k * 9, 0 + (k % 3), 1.6, k > 9 ? '#8a5a50' : '#40364a');
   });
   for (const [x, y] of [[126, 249], [136, 249], [147, 249], [158, 249], [189, 215]]) glow(cx, x + 1, y + 22, 16, [255, 200, 110], 0.3);
+  goneOver(cx, rng, [48, 150, 200, 156], 2);
   // (birds going to roost)
   cx.strokeStyle = '#2c2a44';
   for (let k = 0; k < 11; k++) {
@@ -176,30 +170,18 @@ export function paintLake(cx: Pen): void {
     cx.quadraticCurveTo(x + s * 0.4, y - s * 0.7, x + s, y - s * 0.4);
     cx.stroke();
   }
-  onWater(cx, rng, 344, 372, 1.18, 118, 130, () => boat(cx));
+  onWater(cx, rng, 344, 372, 1.18, 118, 130, () => boat(cx, rng));
   glow(cx, 344 - 53 * 1.18, 372 - 28 * 1.18, 34, [255, 206, 120], 0.75);
   // (its wake)
   for (let k = 0; k < 26; k++) {
     const t = rng(), x = 408 + t * 118, y = 374 + (rng() - 0.3) * (6 + t * 26);
     stroke(cx, x, y, x + 8 + rng() * 22, y + 0.6, 1 + rng(), css(rgb(k % 3 ? '#e8b487' : '#2a3354'), 0.5));
   }
-  // (the near bank, its reeds, a heron)
+  // (the near bank, its reeds, a swan come out from them)
   filled(cx, [[0, H], [0, 446], [38, 440], [88, 452], [130, 470], [190, 486], [230, H]], '#1a1c22');
   filled(cx, [[W, H], [W, 462], [604, 468], [560, 484], [520, H]], '#1a1c22');
   reeds(cx, rng, -10, 200, 30, 130, ['#1c211e', '#2c3226', '#4a4430', '#7d5a38']);
   reeds(cx, rng, 520, 650, 630, 80, ['#1c211e', '#2c3226', '#574a32', '#93683e']);
-  cx.fillStyle = '#9aa0ac';
-  cx.beginPath();
-  cx.ellipse(534, 436, 15, 7.5, -0.35, 0, TAU);
-  cx.fill();
-  cx.strokeStyle = '#b8bcc4';
-  cx.lineWidth = 3;
-  cx.beginPath();
-  cx.moveTo(522, 432);
-  cx.bezierCurveTo(508, 424, 524, 412, 514, 400);
-  cx.stroke();
-  stroke(cx, 514, 400, 500, 404, 1.8, '#c98a48');
-  stroke(cx, 516, 399, 526, 402, 1.4, '#20232c');
-  for (const x of [533, 539]) stroke(cx, x, 442, x - 1, 476, 1.4, '#4a3a30');
+  onWater(cx, rng, 498, 432, 1.05, 48, 74, () => swan(cx, rng));
   varnished(cx);
 }

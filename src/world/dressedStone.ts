@@ -26,6 +26,9 @@ const JOINT = 0.005, UNEVEN = 0.0025;
  *  block showed the one crack), and the share of its tone a face in a joint has, as its mortar (lit as the stone, the
  *  joints were bright lines) */
 const TILES = 0.95, MORTAR = 0.3;
+/** how near two faces of a block turn to each other to be one worked curve, a drum's or an arch's (cos): lit as flat
+ *  faces, a post's twenty sides each showed */
+const CURVED = Math.cos(0.42);
 /** how far a block's tone is from the next's: a moulding's, and a wall's, darker than what frames its openings */
 export const DRESSED = [0.86, 1.04] as const, WALLING = [0.5, 0.74] as const;
 
@@ -79,11 +82,14 @@ export class Mason {
   private readonly spots: number[] = [];
   private readonly tones: number[] = [];
   private readonly rng: () => number;
-  constructor(seed: number, private readonly range: readonly [number, number] = DRESSED) { this.rng = mulberry(seed); }
+  /** the axis of each face cut round one (`drums`), by the face's number */
+  private readonly about = new Map<number, { x: number; z: number; tiles: number }>();
+  /** `joint`: the share of its tone the end of a block has, in its joint */
+  constructor(seed: number, private readonly range: readonly [number, number] = DRESSED, private readonly joint = MORTAR) { this.rng = mulberry(seed); }
 
   /** One block: `section` carried through `stations`, its two ends closed, `ends` their share of its tone (a joint's
    *  unless said); `closed`: the section goes all round (its back seen, or a shaft), else its back lies in the wall. */
-  block(section: Section, stations: readonly Station[], closed = false, ends: readonly [number, number] = [MORTAR, MORTAR]): void {
+  block(section: Section, stations: readonly Station[], closed = false, ends: readonly [number, number] = [this.joint, this.joint]): void {
     const rng = this.rng, off = (rng() - 0.5) * 2 * UNEVEN;
     const [u, v] = [rng() * 7, rng() * 7], tone = this.tone();
     // (only what stands out from a wall is uneven: a point at or behind its face stays where it's cut, and a block cut
@@ -101,6 +107,15 @@ export class Mason {
       }
     }
     [rows[0], rows[rows.length - 1]].forEach((row, e) => { for (let k = 2; k < row.length; k++) put(row[0], row[k - 1], row[k], ends[e]); });
+  }
+
+  /** A round post about (x, z) from `y0` to `y1`, in drums some `long` high: the stone's picture laid round each, whole
+   *  tiles of it (from the side a face looks to, its cracks and its tone broke off along an upright line). */
+  drums(x: number, z: number, radius: number, y0: number, y1: number, long: number, sides: number): void {
+    const round: Section = Array.from({ length: sides }, (_, k) => [Math.cos((k / sides) * Math.PI * 2) * radius, Math.sin((k / sides) * Math.PI * 2) * radius]);
+    const first = this.at.length / 9, axis = { x, z, tiles: Math.max(1, Math.round(Math.PI * 2 * radius * TILES)) };
+    this.run(round, y0, y1, long, (y) => (dx, dz) => [x + dx, y, z + dz], true);
+    for (let k = first; k < this.at.length / 9; k++) this.about.set(k, axis);
   }
 
   /** A block with level faces from `y0` to `y1`, `outline` its corners seen from above (x, z). */
@@ -124,8 +139,10 @@ export class Mason {
     put(front[0], front[2], front[3], 1);
     for (let k = 0; k < 4; k++) {
       const next = (k + 1) % 4;
-      put(back[k], back[next], front[next], 0.8);
-      put(back[k], front[next], front[k], 0.8);
+      // (an end mitred to its neighbour's lies in their joint: lit, its corners were pale shards in the wall's corner)
+      const share = (k === 1 && ends[1]) || (k === 3 && ends[0]) ? MORTAR * 0.7 : 0.8;
+      put(back[k], back[next], front[next], share);
+      put(back[k], front[next], front[k], share);
     }
   }
 
@@ -171,12 +188,13 @@ export class Mason {
     }
   }
 
-  /** A run of blocks from `from` to `to` (m along it) of about `long` each, `station(t)` the run's at `t`. */
-  run(section: Section, from: number, to: number, long: number, station: (t: number) => Station, closed = false): void {
+  /** A run of blocks from `from` to `to` (m along it) of about `long` each, `station(t)` the run's at `t`; `last`: the
+   *  share of its tone its last block's end has (1 where it's seen). */
+  run(section: Section, from: number, to: number, long: number, station: (t: number) => Station, closed = false, last = 1): void {
     const count = Math.max(1, Math.round((to - from) / long)), each = (to - from) / count;
     for (let k = 0; k < count; k++) {
       const [a, b] = [from + k * each + (k ? JOINT / 2 : 0), from + (k + 1) * each - (k < count - 1 ? JOINT / 2 : 0)];
-      this.block(section, [station(a), station(b)], closed, [k ? MORTAR : 1, k < count - 1 ? MORTAR : 1]);
+      this.block(section, [station(a), station(b)], closed, [k ? this.joint : 1, k < count - 1 ? this.joint : last]);
     }
   }
 
@@ -185,7 +203,7 @@ export class Mason {
   surround(section: Section, x: number, foot: number, arch: Arch, courses: number, stones: number, steps: number, closed = false): void {
     const { half, spring, lean } = arch, reach = half * lean, back = reach - half, end = archEnd(arch);
     for (const s of [-1, 1]) {
-      this.run(section, foot, spring - JOINT / 2, (spring - foot) / courses, (y) => (d, z) => [x + s * (half + d), y, z], closed);
+      this.run(section, foot, spring - JOINT / 2, (spring - foot) / courses, (y) => (d, z) => [x + s * (half + d), y, z], closed, this.joint);
       const round = (turn: number): Station => (d, z) => [x + s * (Math.cos(turn) * (reach + d) - back), spring + Math.sin(turn) * (reach + d), z];
       // (its last stone cut upright through the point, where it meets its twin)
       const point: Station = (d, z) => [x + s * JOINT / 2, spring + Math.sqrt((reach + d) ** 2 - back ** 2), z];
@@ -199,20 +217,58 @@ export class Mason {
     }
   }
 
+  /** What lies behind the stones of a `surround`, in one piece: `section` a hair within theirs, no joint in it. With none,
+   *  the light of the room past a doorway shone out of its joints. */
+  backing(section: Section, x: number, foot: number, arch: Arch, steps: number): void {
+    const { half, spring, lean } = arch, reach = half * lean, back = reach - half, end = archEnd(arch);
+    for (const s of [-1, 1]) {
+      const curve = Array.from({ length: steps }, (_, k): Station => (d, z) => {
+        const turn = (k / steps) * end;
+        return [x + s * (Math.cos(turn) * (reach + d) - back), spring + Math.sin(turn) * (reach + d), z];
+      });
+      const all: Station[] = [(d, z) => [x + s * (half + d), foot, z], ...curve, (d, z) => [x, spring + Math.sqrt((reach + d) ** 2 - back ** 2), z]];
+      // (a span at a time: turned out from the middle of the whole half of an arch, its reveal looked into the stone)
+      for (let k = 1; k < all.length; k++) this.block(section, [all[k - 1], all[k]]);
+    }
+  }
+
   /** What was cut, laid in `into` as one mesh. */
   lay(into: Node, material: LitMaterial): Mesh {
     const geometry = new Geometry();
     const normals: number[] = [], uvs: number[] = [];
-    const { at, spots } = this;
+    const { at, spots, about } = this;
+    /** the faces that meet at each point, and which way each looks */
+    const meet = new Map<string, number[][]>(), key = (i: number): string => `${at[i]},${at[i + 1]},${at[i + 2]}`;
+    const looks: number[][] = [];
     for (let i = 0; i < at.length; i += 9) {
       const e = [at[i + 3] - at[i], at[i + 4] - at[i + 1], at[i + 5] - at[i + 2]];
       const f = [at[i + 6] - at[i], at[i + 7] - at[i + 1], at[i + 8] - at[i + 2]];
       const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
-      const long = Math.hypot(n[0], n[1], n[2]) || 1;
-      const [nx, ny, nz] = n.map((c) => Math.abs(c / long));
+      const long = Math.hypot(n[0], n[1], n[2]) || 1, look = n.map((c) => c / long);
+      looks.push(look);
       for (let k = 0; k < 3; k++) {
-        normals.push(n[0] / long, n[1] / long, n[2] / long);
+        const met = meet.get(key(i + k * 3));
+        if (met) met.push(look);
+        else meet.set(key(i + k * 3), [look]);
+      }
+    }
+    for (let i = 0; i < at.length; i += 9) {
+      const look = looks[i / 9], [nx, ny, nz] = look.map(Math.abs), axis = ny < 0.5 ? about.get(i / 9) : undefined;
+      const faces = axis && Math.atan2(at[i + 2] + at[i + 5] + at[i + 8] - axis.z * 3, at[i] + at[i + 3] + at[i + 6] - axis.x * 3);
+      for (let k = 0; k < 3; k++) {
+        const sum = [0, 0, 0];
+        for (const other of meet.get(key(i + k * 3)) ?? []) {
+          if (other[0] * look[0] + other[1] * look[1] + other[2] * look[2] > CURVED) other.forEach((c, j) => { sum[j] += c; });
+        }
+        const whole = Math.hypot(sum[0], sum[1], sum[2]) || 1;
+        normals.push(sum[0] / whole, sum[1] / whole, sum[2] / whole);
         const [x, y, z] = [at[i + k * 3], at[i + k * 3 + 1], at[i + k * 3 + 2]];
+        if (axis && faces !== undefined) {
+          // (round the axis from the face's own middle, so no face runs back round the post)
+          const turn = Math.atan2(z - axis.z, x - axis.x) - faces, near = faces + turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
+          uvs.push((near / (Math.PI * 2)) * axis.tiles + spots[(i / 9) * 2], y * TILES + spots[(i / 9) * 2 + 1]);
+          continue;
+        }
         const [u, v] = ny >= nx && ny >= nz ? [x, z] : nx >= nz ? [z, y] : [x, y];
         uvs.push(u * TILES + spots[(i / 9) * 2], v * TILES + spots[(i / 9) * 2 + 1]);
       }

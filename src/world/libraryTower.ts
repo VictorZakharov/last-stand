@@ -7,7 +7,7 @@ import { DoubleSide, Mesh, Node, Outline, Path, Vec3 } from '../engine/api/index
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
 import { LIBRARY_GALLERY } from '../data/houses/library';
-import { archEdge, archRise, type Arch, dressedStone, Mason, mortared, type Section, WALLING } from './dressedStone';
+import { archEdge, type Arch, DRESSED, dressedStone, Mason, mortared, type Section, WALLING } from './dressedStone';
 import type { Relief } from './ground';
 import { beam, cameraCeiling, FLOOR, intoWall, keepOff, railing } from './homeLoft';
 import {
@@ -32,9 +32,10 @@ const RELIEF = { half: 7.4, cell: 0.07 };
 /** where the gallery's posts stand (m), clear of the windows, the cases and the Codex, and of the ways into the back's
  *  corners; its sides' front ends rest in the walls, the west's in the tower's (a post there closed the way by the
  *  ladder) and the east's in the front wall (one there stood before a window), and the east's own stands beside the
- *  hearth (before its middle, it hid the fire) */
+ *  hearth (before its middle, it hid the fire), a body's room from the desk and from the back's last post both: 5 cm
+ *  nearer the desk, no one could walk up to the fire (`lab librarygallery`) */
 const POSTS: readonly (readonly [number, number])[] = [
-  [-side + 0.3, back], [-1.45, back], [1.45, back], [side - 0.3, back], [side, -1.15],
+  [-side + 0.3, back], [-1.45, back], [1.45, back], [side - 0.3, back], [side, -1.2],
 ];
 
 function relief(): Relief {
@@ -60,9 +61,17 @@ function relief(): Relief {
 /** the stones of a doorway through the tower's wall: its two faces a chamfer in from its arris, and its reveal */
 const DOOR_STONES: Section = [[0.17, -0.02], [0.17, 0.04], [0.15, 0.058], [0.035, 0.058], [-0.03, 0], [-0.03, -STONE], [0.035, -STONE - 0.058],
   [0.15, -STONE - 0.058], [0.17, -STONE - 0.04], [0.17, -STONE + 0.02]];
+/** what lies behind them, a hair within their faces: dark in their joints */
+const DOOR_BACKING: Section = [[0.15, -0.02], [0.15, 0.034], [0.138, 0.052], [0.036, 0.052], [-0.027, -0.002], [-0.027, -STONE + 0.002],
+  [0.036, -STONE - 0.052], [0.138, -STONE - 0.052], [0.15, -STONE - 0.034], [0.15, -STONE + 0.02]];
 /** a string course round the tower inside, and how high its two stand (m): under the windows' sills, and under the roof */
 const COURSE: Section = [[0, -0.02], [0, 0.024], [0.03, 0.05], [0.085, 0.05], [0.12, 0.022], [0.12, -0.02]];
 const COURSES = [top + 1.21, T.high - 0.16];
+/** the cornice round it in the room, which the ceiling's beams come down on: its section, and its foot (m; the beams'
+ *  underside is 0.26 under the ceiling, `shell`). With none a beam ran into the bare wall and its stone broke off there. Its
+ *  points from its head down: a block's end is laid as a fan from the first, which must see all the others */
+const CORNICE: Section = [[0.128, -0.02], [0.128, 0.092], [0.086, 0.092], [0.07, 0.075], [0.028, 0.03], [0, 0.022], [0, -0.02]];
+const CORNICE_FOOT = HOUSES.library.high - 0.26 - 0.13;
 /** the foot of the hole the way out onto the gallery is cut by: under the deck, clear of its underside's plane */
 const GATE_FOOT = top - 0.074;
 /** a shaft up each corner of it, eight-sided, its foot and its head */
@@ -70,9 +79,10 @@ const SHAFT = { r: 0.05, foot: 0.085, high: 0.17 };
 /** the stones round its high windows */
 const HIGH_WINDOWS: Arch = { half: 0.29, spring: top + 2.17, lean: 2 }, HIGH_SILL = top + 1.45;
 /** The courses its walls are laid in, one on all its faces: a joint over each opening's point and at the gallery's foot,
- *  so each opening's stones cover where the blocks beside them are cut. */
+ *  so each opening's stones cover where the blocks beside them are cut, and one behind the string course's middle and
+ *  the cornice's (at the edge of one, a joint was a black slot along it). */
 const ROWS = ((): [number, number][] => {
-  const breaks = [0, DOORWAY.high + 0.08, GATE_FOOT, top + GATE.high + 0.08, HIGH_WINDOWS.spring + archRise(HIGH_WINDOWS) + 0.08, T.high];
+  const breaks = [0, DOORWAY.high + 0.08, GATE_FOOT, COURSES[0] + 0.06, top + GATE.high + 0.08, CORNICE_FOOT + 0.09, T.high];
   return breaks.slice(1).flatMap((to, k) => {
     const from = breaks[k], count = Math.max(1, Math.round((to - from) / 0.36));
     return Array.from({ length: count }, (_, r): [number, number] => [from + ((to - from) * r) / count, from + ((to - from) * (r + 1)) / count]);
@@ -118,13 +128,20 @@ function face(g: Node, M: Mats, k: number, within: boolean, hole?: { x: number; 
   blocks.courses(half, ROWS, 0, 1, -slope, open);
   if (within) blocks.courses(half + STONE * slope, ROWS, -STONE, -1, slope, open);
   blocks.lay(frame, dressedStone(M)).castShadow = false;
-  const mason = new Mason(400 + k), past = hole ? hole.arch.half + 0.17 : 0;
+  // (a course broken by a doorway runs in under its stones)
+  const mason = new Mason(400 + k), past = hole ? hole.arch.half + 0.15 : 0;
   for (const y of COURSES) {
     const broken = hole && hole.low < y + 0.12 && hole.arch.spring > y - 0.12;
     const along = (t: number) => (d: number, z: number): [number, number, number] => [Math.max(-half + z * slope, Math.min(half - z * slope, t)), y + d, z];
     for (const [from, to] of broken ? [[-half, hole.x - past], [hole.x + past, half]] : [[-half, half]]) {
       if (to - from > 0.03) mason.run(COURSE, from, to, 0.42, along);
     }
+  }
+  if (within) {
+    const wide = half + STONE * slope;
+    const along = (t: number) => (d: number, z: number): [number, number, number] => [t * (1 + (z * slope) / wide), CORNICE_FOOT + d, -STONE - z];
+    // (its ends a hair short of the mitre, the plane the wall's own end lies in)
+    mason.run(CORNICE, -wide + 0.0006, wide - 0.0006, 0.5, along);
   }
   // (the shaft up its corner, its middle a hair in from the corner; none where the two doorways' stones run into it)
   if (k === OUT) {
@@ -153,8 +170,13 @@ function paleStone(M: Mats): Mats {
 
 /** The dressed stones of a doorway, both sides of its wall and through it, and on the upper floor the step it stands on. */
 function archStones(frame: Node, M: Mats, arch: Arch, foot: number, x: number): void {
-  const mason = new Mason(900 + Math.round(foot)), wide = arch.half + 0.02;
+  // (their joints near black: the stair's candles, which cast no shadow, lit the ends of the stones from within, and on
+  // the room's dim side each joint was a bright line)
+  const mason = new Mason(900 + Math.round(foot), DRESSED, 0.04), wide = arch.half + 0.02;
   mason.surround(DOOR_STONES, x, foot, arch, 5, 4, 3);
+  const backing = new Mason(910, [0.18, 0.18]);
+  backing.backing(DOOR_BACKING, x, foot + 0.008, arch, 12);
+  backing.lay(frame, dressedStone(M)).castShadow = false;
   if (foot) for (const s of [-1, 1]) {
     const [from, to] = [x + (s < 0 ? -wide : 0.003), x + (s < 0 ? -0.003 : wide)];
     mason.solid([[from, 0.035], [to, 0.035], [to, -STONE - 0.035], [from, -STONE - 0.035]], foot - 0.05, foot + 0.012);
@@ -260,7 +282,7 @@ function rose(wall: Node, M: Mats, y: number, r: number): void {
   const mason = new Mason(1212), at = (turn: number, radius: number) => (d: number, z: number): [number, number, number] =>
     [Math.sin(turn) * (radius + d), Math.cos(turn) * (radius + d), z];
   const hoop = (section: Section, radius: number, stones: number, bends: number): void => {
-    const each = (Math.PI * 2) / stones, gap = 0.0025 / radius;
+    const each = (Math.PI * 2) / stones, gap = stones > 1 ? 0.0025 / radius : 0;
     for (let k = 0; k < stones; k++) mason.block(section, Array.from({ length: bends + 1 }, (_, i) => at(k * each + gap + ((each - gap * 2) * i) / bends, radius)));
   };
   hoop(RIM, r, 16, 3);
@@ -307,9 +329,9 @@ function gallery(b: Build, g: Node): void {
   // (its posts, a turned column on a plinth with a brace either way; the room's own, seen with the gallery gone)
   for (const [x, z] of POSTS) {
     drum(b.g, 0.075, 0.09, foot - bh - 0.3, x, 0.18, z, M.timber, 14);
-    box(b.g, 0.26, 0.18, 0.26, x, 0, z, M.oak);
-    box(g, 0.24, 0.12, 0.24, x, foot - bh - 0.12, z, M.oak);
-    b.obstacles.push({ x, z, r: 0.15, h: foot - bh, aloft: false });
+    box(b.g, 0.22, 0.18, 0.22, x, 0, z, M.oak);
+    box(g, 0.22, 0.12, 0.22, x, foot - bh - 0.12, z, M.oak);
+    b.obstacles.push({ x, z, r: 0.12, h: foot - bh, aloft: false });
     const ways: [number, number][] = z === back ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
     for (const [ax, az] of ways) {
       if (Math.abs(x + ax * 0.5) > side + 0.1 || z + az * 0.5 > hz) continue;

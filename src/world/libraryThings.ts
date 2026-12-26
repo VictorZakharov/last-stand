@@ -2,7 +2,7 @@
 // the gallery, a tall clock by the door, a trolley of books put back, scrolls in their rack,
 // sconces up the tower's stair. Each built in a frame of its own, its back at z 0,
 // facing +z, but the orrery and the telescope, which stand free round their middles.
-import { type LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { mulberry } from '../util';
 import { box, drum, heldCandle, type Mats } from './rooms';
@@ -53,15 +53,28 @@ export function telescope(g: Node, M: Mats, up: number): void {
     leg.quaternion.setFromUnitVectors(new Vec3(0, 1, 0), top.clone().sub(foot).normalize());
     add(g, shapes.sphere(0.018, 8, 6), M.brass, foot.x, 0.016, foot.z);
   }
-  drum(g, 0.05, 0.055, 0.07, 0, head - 0.02, 0, M.brass, 14);
+  // (its fork: two cheeks up from a turntable to the pin the tube swings on, a wing nut on one end of it)
+  drum(g, 0.042, 0.052, 0.045, 0, head - 0.055, 0, M.brass, 18);
+  box(g, 0.15, 0.018, 0.05, 0, head - 0.016, 0, M.brass);
+  for (const s of [-1, 1]) {
+    box(g, 0.013, 0.108, 0.036, s * 0.0685, head - 0.01, 0, M.brass);
+    add(g, shapes.cylinder(0.018, 0.018, 0.013, 16).rotateZ(Math.PI / 2), M.brass, s * 0.0685, head + 0.09, 0);
+  }
+  add(g, shapes.cylinder(0.008, 0.008, 0.17, 10).rotateZ(Math.PI / 2), M.iron, 0, head + 0.09, 0);
+  for (const s of [-1, 1]) add(g, shapes.sphere(0.011, 10, 8), M.brass, 0.088, head + 0.09 + s * 0.012, 0);
   const tube = new Node();
   tube.position.set(0, head + 0.09, 0);
   tube.rotation.x = Math.PI / 2 - up;
   tube.scale.setScalar(TUBE);
   g.add(tube);
-  turned(tube, [[0, 0.6], [0.05, 0.6], [0.054, 0.62], [0.062, 0.61], [0.062, 0.5], [0.052, 0.49], [0.05, 0.06], [0.056, 0.05], [0.056, 0.02], [0.042, 0.01], [0.04, -0.24], [0.045, -0.25],
-    [0.045, -0.28], [0.03, -0.29], [0.028, -0.4], [0.034, -0.41], [0.034, -0.44], [0, -0.44]], 0, 0, 0, M.brass, 20);
-  turned(tube, [[0.0515, 0.44], [0.0535, 0.43], [0.0535, 0.12], [0.0515, 0.11]], 0, 0, 0, M.leather, 20);
+  // (each outline from its foot up: turned from its head down, a piece is inside out, and the eye looked into its back)
+  turned(tube, [[0, -0.44], [0.034, -0.44], [0.034, -0.41], [0.028, -0.4], [0.03, -0.29], [0.045, -0.28], [0.045, -0.25], [0.04, -0.24], [0.042, 0.01], [0.056, 0.02], [0.056, 0.05],
+    [0.05, 0.06], [0.052, 0.49], [0.062, 0.5], [0.062, 0.61], [0.057, 0.622], [0.047, 0.622], [0.046, 0.6], [0, 0.6]], 0, 0, 0, M.brass, 20);
+  turned(tube, [[0.0515, 0.11], [0.0535, 0.12], [0.0535, 0.43], [0.0515, 0.44]], 0, 0, 0, M.leather, 20);
+  // (its object glass bowed out in its cell)
+  // (dull, with a little blue of its own: smooth, it threw the nearest candle back and read as brass)
+  const glass = new LitMaterial({ color: 0x0c1620, roughness: 0.85, emissive: 0x24486a, emissiveIntensity: 0.12, name: 'library lens' });
+  turned(tube, [[0.046, 0.604], [0.034, 0.61], [0.018, 0.614], [0, 0.616]], 0, 0, 0, glass, 20);
 }
 
 /** A tall clock: its moon-faced dial, its pendulum behind glass, a stepped hood. */
