@@ -31,6 +31,12 @@ export default {
     trail: { kind: 'switch', help: 'his legs frame by frame round each jump of a knee or a hip' },
     tune: SETUP_OPTIONS.tune,
     jobs: { kind: 'number', usage: 'n', help: 'so many rounds at once, each in a process of its own (1 by default)' },
+    day: { kind: 'number', usage: 'n', help: 'his day n: other books, other cases (0 by default)' },
+    days: {
+      kind: 'number',
+      usage: 'n',
+      help: 'his first n days, each in a process of its own (`--jobs` so many at once): what one day\'s picks hide',
+    },
     tries: {
       kind: 'text',
       usage: '"name.field=v;name.other=v | name.field=w"',
@@ -43,22 +49,30 @@ export default {
     const names = options.rounds ?? (options.canary ? ['browse'] : DEFAULT_ROUNDS);
     const tuned = options.tune ? ['--tune', options.tune] : [];
     const trail = ['trail', 'legs', 'canary'].filter((name) => options[name]).map((name) => `--${name}`);
+    if (options.days) {
+      const { sideBySide } = await import('../../headless/sideBySide.mjs');
+      const days = Array.from({ length: options.days }, (_, day) => ['--day', String(day)]);
+      const runs = days.map((day) => ['scholarday', '--rounds', names.join(','), ...trail, ...tuned, ...day]);
+      return await sideBySide(runs, options.jobs ?? 1) ? 1 : 0;
+    }
+    const onDay = options.day ? ['--day', String(options.day)] : [];
     const tries = options.tries?.split('|').map((set) => set.trim());
     if (tries && options.jobs > 1) {
       const { sideBySide } = await import('../../headless/sideBySide.mjs');
       const sets = tries.map((set) => [options.tune, set].filter(Boolean).join(';'));
-      const runs = sets.map((set) => ['scholarday', '--rounds', names.join(','), ...trail, '--tune', set]);
+      const runs = sets.map((set) => ['scholarday', '--rounds', names.join(','), ...trail, ...onDay, '--tune', set]);
       return await sideBySide(runs, options.jobs) ? 1 : 0;
     }
     if (options.jobs > 1 && names.length > 1) {
       const { sideBySide } = await import('../../headless/sideBySide.mjs');
-      const runs = names.map((name) => ['scholarday', '--rounds', name, ...trail, ...tuned]);
+      const runs = names.map((name) => ['scholarday', '--rounds', name, ...trail, ...onDay, ...tuned]);
       return await sideBySide(runs, options.jobs) ? 1 : 0;
     }
     // (imported as it runs: the command line reads every command's module on each run)
     const { scholarDay } = await import('../../headless/scholarDay.mjs');
     const problems = await scholarDay({
       names,
+      day: options.day ?? 0,
       trail: Boolean(options.trail),
       justLegs: Boolean(options.legs),
       canary: Boolean(options.canary),

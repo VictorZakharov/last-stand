@@ -131,8 +131,8 @@ player sees it (`seat: pointed at, outlined`); E then must set him off at once, 
 must get him up.
 
 His knees and ankles are read for jerks too, from when he starts down till a second after he's up: a leg changing its
-move by over 12 cm in a frame fails (the leg IK letting go of his legs was 27.7), and `--canary` takes out the ease that
-keeps them from it (`src/entities/models/legsEase.ts`).
+move by over 12 cm in a frame fails (the leg IK letting go of his legs was 27.7), and `--canary` puts back the blend
+that did it, the pose's leg whole till the solver has all of it (`page/legsLetGo.ts`).
 
 `--canary` raises his body 12 cm off the log as he sits: it must be read as sitting on air; pushes what he holds out
 of his hand, 15 cm and a centimetre further each frame for half a second as he sits, read on its own by a `Carried`

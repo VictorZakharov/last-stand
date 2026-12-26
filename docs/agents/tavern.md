@@ -374,11 +374,23 @@ for 24 frames): read that before a guess.
   others' never). He lives his next second and a half before he's drawn (`SEEN_AGAIN`, `liveOn`), his work and his body
   together, 20 to 50 ms once in Node; stood still for it instead, he was brought on into the tables. In co-op with a partner in
   the room before the host he still begins cold. `lab keeperday --parts seen` walks in on him 60 times (#1689).
+  Set down there as he walks, his feet let go of the stance he was last given (`FolkGait.advance`, `FOLK_PLACED`): last seen half way round a turn, one stepped slowly off that stance as he already walked, landed 43 cm
+  behind him, and round the bar's end his hips sank to 0.80 m. `seen` walks in on him 5 times so (#1821).
 - `tavernKeeper.ts`: what one hero alone at a steady rate never meets, found by reading and held by `lab keeperday
   --parts awry`. A party's late frame is stepped undrawn, and only a room not shown (`unseen`) counts as nobody there:
   by the time gone alone, a hitch threw him 1.5 s ahead. Put back at his stand, a tool is let go of before it's leant
   in its corner, and his feet are set on two frames (`putBack`). An ale asked for with every mug out waits: it broke
-  his work off afresh every frame. How his feet catch up with the late frame itself isn't read (#1689).
+  his work off afresh every frame. How his feet catch up with the late frame itself isn't read (#1689). Past a second
+  undrawn (`SEEN_AGAIN.hitch`: a host's tab hidden and shown again) nobody saw him, in the room or not, and he lives on
+  before he's drawn: begun cold in mid-pivot or mid-sweep, he stood 25 cm to a side of both feet, his hips 15 cm low and
+  the broom through them. `awry` draws him again at 60 moments (#1821).
+- `tavernKeeper.ts`: through a pivot his feet's places are turned ahead of his hips (`KEEPER_PIVOT.feetAhead`), but a
+  planted foot's no further from the foot than his legs let it lag (`stepsAhead`). His legs keep a foot turned as a
+  walk's end left it till its place moves in his own frame (`keepSplit` in ik.ts): half way round, and the planted foot
+  then swung 33 degrees in a frame, its ankle to 9.8 cm from the other. The place falls back a little as the foot does
+  (`LAGS.behind`), so the kept turn is let go of at once: level, it was kept till his hips had left it 57 degrees
+  behind. `lab keeperday --parts hops` turns him off at the end
+  of 20 walks (`keeperTurnedOff.ts`), and his walk's watch reads a planted foot's turn all his day (#1821).
 - `tavernKeeper.ts`: a window open over the room has E (`ePointedElsewhere` asks `dialogOpen`). With a mug in hand
   the open card lay under the pointer, so E was the drink's again: one press opened Bertram's talk and drank the ale,
   and the next drank behind the card and left it up. `lab tavern --parts talke` (#1689).

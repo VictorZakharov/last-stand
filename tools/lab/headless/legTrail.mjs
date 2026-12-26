@@ -16,6 +16,8 @@ const SLIDE_SAID = 0.1;
 const SUNK_SAID = 0.015;
 /** how far apart his feet are before it's said (m) */
 const APART_SAID = 0.55;
+/** how far a boot or a shoe of his comes out through his coat before it's said (m): what's judged of it */
+const OUT_SAID = 0.004;
 /** how far down he is (`act.sit`) as his coat takes its sat shape */
 const NEARLY_SAT = 0.85;
 /** a frame (s) */
@@ -27,8 +29,8 @@ const AFTER = 3;
 const ON_FLOOR = 0.088;
 /** how fast a foot of his goes at the most as he sits down or gets up (m/s): his steps on even frames go at 2.1 */
 const FOOT_FASTEST = 2.6;
-/** the most jumps said a round */
-const JUMPS_SAID = 6;
+/** the most jumps said a beat of a round (said a round, uneven frames' first beat took them all) */
+const JUMPS_SAID = 3;
 
 const degrees = (radians) => (radians * 180) / Math.PI;
 
@@ -325,11 +327,13 @@ export class LegTrail {
     this.hips = scholar.root.getObjectByName('scholar hips');
     this.slides = new FloorSlides(scholar);
     this.floor = new FeetOnFloor(scholar);
+    this.coat = new CoatCover(scholar);
     this.frame = 0;
     this.kept = [];
     this.lines = [];
     this.after = 0;
-    this.jumps = 0;
+    /** how many were said of each beat */
+    this.jumps = new Map();
   }
 
   /** The frame just stepped, `dt` long (s). */
@@ -343,18 +347,22 @@ export class LegTrail {
     const slid = Math.max(...this.slides.read());
     const sunk = Math.max(...this.floor.sunk());
     const apart = this.floor.apart();
-    const feet = [slid, sunk, apart].map((far) => (far * 100).toFixed(1));
-    kept.push(`${this.said(rounds.doing, scholar)}; slid ${feet[0]} cm, ${feet[1]} in the floor, ${feet[2]} apart`);
+    const outs = this.coat.out();
+    const out = Math.max(...outs);
+    const feet = [slid, sunk, apart, out].map((far) => (far * 100).toFixed(1));
+    const where = out > 0 ? ` (${['left', 'right'][outs.indexOf(out)]}, ${this.coat.at[outs.indexOf(out)]})` : '';
+    kept.push(`${this.said(rounds.doing, scholar)}; slid ${feet[0]} cm, ${feet[1]} in the floor, ${feet[2]} apart,`
+      + ` ${feet[3]} out of his coat${where}; ${(dt * 1000).toFixed(0)} ms`);
     if (kept.length > BEFORE + 1) kept.shift();
     if (this.after > 0) {
       this.lines.push(kept[kept.length - 1]);
       this.after--;
-    } else if (this.jumps < JUMPS_SAID && (turned > (JUMP * dt) / FRAME_S || hips > HIPS_JUMP
-      || slid > SLIDE_SAID || sunk > SUNK_SAID || apart > APART_SAID)) {
+    } else if ((this.jumps.get(rounds.doing) ?? 0) < JUMPS_SAID && (turned > (JUMP * dt) / FRAME_S || hips > HIPS_JUMP
+      || slid > SLIDE_SAID || sunk > SUNK_SAID || apart > APART_SAID || out > OUT_SAID)) {
       const jump = `  a jump of ${turned.toFixed(0)} deg, his hips' speed by ${hips.toFixed(0)} m/s a second:`;
       this.lines.push(jump, ...kept);
       this.after = AFTER;
-      this.jumps++;
+      this.jumps.set(rounds.doing, (this.jumps.get(rounds.doing) ?? 0) + 1);
     }
   }
 
@@ -380,15 +388,15 @@ export class LegTrail {
       + ` thigh, knee L R ${bends}; hips ${high} cm; at ${at}; feet ${feet}`;
   }
 
-  /** What a foot does, and where it is from its root (cm: to its left, ahead). */
+  /** What a foot does, and where it is from its root (cm: to its left, up, ahead). */
   footSaid(foot, root) {
     const away = root.worldToLocal(foot.P.clone());
-    return `${foot.state} ${(away.x * 100).toFixed(0)}, ${(away.z * 100).toFixed(0)}`;
+    return `${foot.state} ${[away.x, away.y, away.z].map((far) => (far * 100).toFixed(0)).join(', ')}`;
   }
 
   /** What was kept since the last taking. */
   take() {
-    this.jumps = 0;
+    this.jumps.clear();
     return this.lines.splice(0);
   }
 }

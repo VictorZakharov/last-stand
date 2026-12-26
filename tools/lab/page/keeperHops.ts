@@ -1,11 +1,11 @@
 // What `lab tavern` reads of the keeper's feet over a fixed set of short hops and turns, each from rest (PC Manager on
 // round 5): his feet judged on the same cases every time, where his day's worst walk was whichever a change threw up.
 // Each case sends him from a fixed place on the open floor (`tv.hop`), lets him settle and turn there, and reads the
-// feet check (`GaitWatch`: crossed across him, too near at all) over it alone, named with who placed his feet at its
-// worst (his footwork's phase or his walk, `doing().foot`).
+// feet check (`GaitWatch`: crossed across him, too near at all, a planted one swung round in a frame) over it alone,
+// named with who placed his feet at its worst (his footwork's phase or his walk, `doing().foot`).
 import type { Spot } from '../../../src/data/tavern';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
-import { FEET_ACROSS_LEAST, FEET_LEAST, GaitWatch } from './keeperGait';
+import { FEET_ACROSS_LEAST, FEET_LEAST, FOOT_SWINGS_MOST, GaitWatch } from './keeperGait';
 import { builtRoom } from './roomFrame';
 
 /** where each case starts on the open floor before the bar (room m), facing along the room (+z) */
@@ -27,9 +27,11 @@ const HOP_IN = 600, STOOD = 30;
 /** What it gives `lab tavern`. */
 export interface Hops { lines: string[]; problems: string[] }
 
-/** Each case from the start, its feet read alone. `frames(most, done)` steps frames the watch reads. */
-export async function keeperHops(tv: TavernKeeper, frames: (most: number, done?: () => boolean) => Promise<number>,
-  forget: () => void): Promise<Hops> {
+/** Steps frames the watch reads: `most` at most, until `done`. */
+type Frames = (most: number, done?: () => boolean) => Promise<number>;
+
+/** Each case from the start, its feet read alone. */
+export async function keeperHops(tv: TavernKeeper, frames: Frames, forget: () => void): Promise<Hops> {
   const lines: string[] = [], problems: string[] = [];
   const keeper = tv.keeper()!, seats = builtRoom('tavern').seats;
   for (const hop of HOPS) {
@@ -89,9 +91,13 @@ export async function keeperHops(tv: TavernKeeper, frames: (most: number, done?:
     }
     lines.push(`hops: ${hop.name}: ${done < 0 ? 'NOT done' : `done in ${(done / 60).toFixed(1)} s`}${turned}, his feet at least `
       + `${Number.isFinite(across) ? (across * 100).toFixed(1) : '-'} cm apart across him (${gait.across.at || '-'}) and `
-      + `${Number.isFinite(near) ? (near * 100).toFixed(1) : '-'} cm apart at all (${gait.near.at || '-'})`);
+      + `${Number.isFinite(near) ? (near * 100).toFixed(1) : '-'} cm apart at all (${gait.near.at || '-'}), a planted one `
+      + `turned at most ${Math.max(0, gait.swung.value).toFixed(0)}° in a frame (${gait.swung.at || '-'})`);
     if (done < 0) problems.push(`hops: ${hop.name} never ended (${tv.doing().job}: ${tv.doing().step}, ${tv.doing().foot})`);
     if (across < FEET_ACROSS_LEAST) problems.push(`hops: his feet crossed in ${hop.name}: ${gait.across.at}`);
+    if (gait.swung.value > FOOT_SWINGS_MOST) {
+      problems.push(`hops: a planted foot swung round in a frame in ${hop.name}: ${gait.swung.at}`);
+    }
     if (near < FEET_LEAST) problems.push(`hops: his feet struck each other in ${hop.name}: ${gait.near.at}`);
   }
   forget();

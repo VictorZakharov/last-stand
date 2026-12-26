@@ -11,7 +11,7 @@ import { tunable } from '../core/tuning';
  *  there, a hand went 12 cm into the thigh coming up under it */
 const ROUND_LEGS = tunable('chairHands', { out: 0.1, up: 0.06 });
 
-function beat(u: number, start: number, end: number) {
+export function beat(u: number, start: number, end: number) {
   const t = Math.max(0, Math.min(1, (u - start) / (end - start)));
   return t * t * (3 - 2 * t);
 }

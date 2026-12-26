@@ -7,14 +7,25 @@ import { CHESS_WALK_PACE, PLAYERS, setAway, type Villager } from '../chess/villa
 import { G } from '../state';
 import { WALK, TURN_ON_SPOT } from '../data/tavern';
 import { resetPose } from '../entities/models/rig';
-import { FolkGait } from '../entities/models/folkGait';
 import { sitPose } from '../entities/models/sit';
 import { boardWorld, chessSpot, chessTable } from './chessTable';
 import { chessReach } from './chessReach';
 import { walkPath } from './walkPath';
-import { chairFacing, chairHands, chairPose } from '../entities/chair';
+import { beat, chairFacing, chairHands, chairPose } from '../entities/chair';
 import { seatTaken } from './seats';
 import { other, type Colour } from '../chess/rules';
+
+/** Bertram onto his stool at the board: how long he takes (s), how far on he's come round it, and how far on he starts
+ *  down (shares of the way) */
+const ONTO_STOOL = { takes: 1.5, there: 0.6, down: 0.42 };
+/**
+ * Bertram onto his stool, `u` of the way: he comes round it from behind on his own steps, then goes down. (Down from
+ * 0.3 as he stepped, the pose had his legs with one foot still 20 cm behind him, and both glided round with him. He
+ * gets up as `chairPose` has it: back off it this fast, a foot was left half a metre behind him.)
+ */
+function stoolPose(u: number): { down: number; back: number; out: number } {
+  return { down: beat(u, ONTO_STOOL.down, 1), back: beat(u, 0, ONTO_STOOL.there), out: 0 };
+}
 
 /** `mine`: he comes to this game's own hero (else to a partner's, who alone hears him). */
 function visit(id: Villager, side: Colour, mine: boolean) {
@@ -46,8 +57,12 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   const props = (keeper?.handBones ?? (odo ? [odo.hands.L, odo.hands.R] : []))
     .flatMap(hand => hand.vis.parent!.children.filter(child => child !== hand.vis && child.visible));
   for (const prop of props) prop.visible = false;
-  const gait = player && new FolkGait(player.joints);
+  // (his own: with one made here, his legs were another solver's as he left the board and walked off, and turned 54
+  // degrees at an ankle in that frame, `lab legturns --moves chessBertram`)
+  const gait = player?.gait;
   let elapsed = 0, sit = 0, pace = 0, progress = 0, returning = false;
+  // (one way down and another up, which meet sat: turned back on his way down, he goes back up as he came)
+  let seatPose = keeper ? stoolPose : (u: number) => chairPose(spot!, u);
   // Restoring a quaternion after a visit can leave x and z at half turns.
   // Turning just the middle Euler angle then turns him the other way.
   const facing = new Vec3(0, 0, 1).applyQuaternion(rotation);
@@ -74,6 +89,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   function leave() {
     if (returning) return;
     returning = true;
+    if (progress === 1) seatPose = u => chairPose(spot!, u);
     if (mine) hush('approach');
     if (!scholar) {
       const at = progress > 0 ? edge : root.position;
@@ -146,12 +162,12 @@ function visit(id: Villager, side: Colour, mine: boolean) {
         pace = 0;
         if (progress > 0 || turn(returning ? workYaw : chairFacing(spot!, 0), dt) < 0.08) {
           if (returning) return true;
-          progress = Math.min(1, progress + dt / (odo ? 2.35 : 1.25));
+          progress = Math.min(1, progress + dt / (odo ? 2.35 : ONTO_STOOL.takes));
         }
       }
       if (progress > 0 || rising) {
         heading = chairFacing(spot!, progress);
-        const { down, back, out } = chairPose(spot!, progress);
+        const { down, back, out } = seatPose(progress);
         sit = down;
         root.position.set(edge.x + (spot!.x - edge.x) * back, 0, edge.z + (spot!.z - edge.z) * back)
           .addScaledVector(forward, -out);
@@ -175,7 +191,8 @@ function visit(id: Villager, side: Colour, mine: boolean) {
         gait.cycle();
         gait.standOrWalk(gait.stands(speed));
         const weight = sitPose(j, { w: sit, hip, foot: 0.28, before: 0, after: 0 }, elapsed);
-        if (weight) gait.plant(dt, null, weight);
+        // (sat too, at no weight: left out there, his legs were still a little the solver's in the last frame before)
+        gait.plant(dt, null, weight);
         // Keep the stride on the route. Share a glance between the neck and head, easing back to the board.
         if (hero) root.worldToLocal(listener);
         const yaw = hero ? Math.atan2(listener.x, listener.z) : 0;

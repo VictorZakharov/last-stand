@@ -10,6 +10,7 @@ import { GROUND_EDGES, GROUND_LEVELS, reliefNow } from '../../../src/world/groun
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import type { EnemyId } from '../../../src/data/enemies';
 import type { Lab, Report } from './lab';
+import { follow, movesAsked } from './legTurns';
 import { rangeWalk } from './range';
 import { TapeWriter, base64Of } from './tapeWriter';
 
@@ -20,6 +21,9 @@ export interface LegTapeOptions {
   /** `lab range`'s scenarios walked in turn, the hero alone, each from a set-up of its own (a body of its own on the
    *  tape), in place of the walk among foes */
   scenarios?: string[];
+  /** `lab legturns`' moves instead (the hero's lunges, leaps and sits, by name): the legs handed over between his pose
+   *  and the leg IK and back, which no walk does */
+  moves?: string[];
   /** the canary: one update's joints given back turned, which the replay must find unlike the port's */
   canary?: boolean;
   /** the game's bodies doing their leg IK by the engine's port (`rustLegs.ts`), the calls as they hand them over: its
@@ -352,6 +356,16 @@ async function walkScenarios(lab: Lab, scenarios: string[]): Promise<void> {
   }
 }
 
+/** `lab legturns`' moves made; what of one never happened is a problem. */
+async function makeMoves(lab: Lab, names: string[]): Promise<string[]> {
+  const problems: string[] = [];
+  for (const move of movesAsked(names)) {
+    const missed = await follow(lab, move, {}, () => {});
+    if (missed) problems.push(`legtape: ${move.name}: ${missed}`);
+  }
+  return problems;
+}
+
 /** `lab legtape`: every leg IK call written as the hero walks. */
 export async function legTape(lab: Lab, options: LegTapeOptions): Promise<LegTapeReport> {
   // (on before the set-up, which builds the hero afresh: his leg IK is on the tape from its first call)
@@ -360,8 +374,10 @@ export async function legTape(lab: Lab, options: LegTapeOptions): Promise<LegTap
   const engineWas = LEGS_RUST.on;
   LEGS_RUST.on = options.engine ? 1 : 0;
   const frames = options.frames ?? FRAMES;
+  let problems: string[] = [];
   try {
-    if (options.scenarios?.length) await walkScenarios(lab, options.scenarios);
+    if (options.moves?.length) problems = await makeMoves(lab, options.moves);
+    else if (options.scenarios?.length) await walkScenarios(lab, options.scenarios);
     else await walkAmongFoes(lab, frames);
   } finally {
     recorder.uninstall();
@@ -371,5 +387,5 @@ export async function legTape(lab: Lab, options: LegTapeOptions): Promise<LegTap
   if (options.canary) plantCanary(recorder);
   const whose = options.engine ? 'the engine\'s port, as the game hands it over' : 'the script\'s own';
   const text = `${summaryOf(recorder)}\nthe leg IK: ${whose}`;
-  return { text, problems: [], tape: base64Of(tapeOf(recorder)) };
+  return { text, problems, tape: base64Of(tapeOf(recorder)) };
 }

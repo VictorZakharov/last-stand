@@ -119,8 +119,8 @@ export const KEEPER_CALLS = { servedCalls: false, talkUnheard: false, unservedBr
 export const KEEPER_BAR_WIPE = { paper: false, fist: false, small: false, edge: false, blink: false, underCask: false, nonstop: false };
 /** his turns: `settleFirst`, his feet settled under him before he turns at a walk's end (he stood a second or two
  *  first); `arcBack`, his way turned back behind him walked round in an arc; `shortTurn`, a half turn on the spot always
- *  the shorter way round */
-export const KEEPER_TURNS = { settleFirst: false, arcBack: false, shortTurn: false, pause: false };
+ *  the shorter way round; `leadsPlanted`, a planted foot's place turned as far ahead of it as a stepping one's */
+export const KEEPER_TURNS = { settleFirst: false, arcBack: false, shortTurn: false, pause: false, leadsPlanted: false };
 /** his ways: `shelfAtKegs`, the plates' shelf looked at from beside the kegs; `sweepByStools`, his sweep along the
  *  stools; `cutCorners`, a point of his way passed before the next is in sight; `oneWay`, every walk the shortest way,
  *  the floor swept down and back past the small table's stool and walked straight home after */
@@ -769,8 +769,9 @@ const STEPS_IN_AT = 0.15;
 const STEPPED_AWAY = 0.06;
 /** not posed for so long (s: nobody in the room), he lives his next so long (s) at once, a frame at a time, before he's
  *  seen: his body begun cold in mid-stride, his hips sank and his fingers were in the wash tub as a hero walked in. (At
- *  1 s his forearm was still in his belly at a wipe's start; at half the frames his hands sank into the tops) */
-const SEEN_AGAIN = { after: 0.25, lives: 1.5, step: 1 / 60 };
+ *  1 s his forearm was still in his belly at a wipe's start; at half the frames his hands sank into the tops.) `hitch`:
+ *  not drawn for longer than this (s: a host's tab hidden and shown again), nobody saw him in the room or not */
+const SEEN_AGAIN = { after: 0.25, lives: 1.5, step: 1 / 60, hitch: 1 };
 /** the lab's canaries: his body begun cold as he's seen again; any late frame taken for one after nobody was there */
 export const KEEPER_SEEN = { cold: false, byTime: false };
 /** how fast his look-ahead lengthens again past a corner (m/s) */
@@ -3048,11 +3049,31 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
    *  landing place. Left out, a quarter turn's second boot landed 8.8 cm from the first (`lab tavern`, #1689). */
   const turnedOnBall = (at: Vec3, yaw: number, facing: number): { x: number; z: number } => {
     bootBall ||= footShape(keeper!.joints.ankleL, keeper!.root).toe * FOOT_BALL;
-    // (his boots' turns are the world's)
-    const ahead = _hipsAhead.set(0, 0, 1).applyQuaternion(g.getWorldQuaternion(_roomQ));
-    const now = yaw - Math.atan2(ahead.x, ahead.z), off = Math.atan2(Math.sin(facing - now), Math.cos(facing - now));
+    const now = inRoomYaw(yaw), off = Math.atan2(Math.sin(facing - now), Math.cos(facing - now));
     const turned = now + Math.sign(off) * Math.max(0, Math.abs(off) - FOOT_LAGS);
     return { x: at.x + bootBall * (Math.sin(now) - Math.sin(turned)), z: at.z + bootBall * (Math.cos(now) - Math.cos(turned)) };
+  };
+  /** the share of a planted foot's most lag its place in a pivot keeps to, and of how far his hips have left it once
+   *  they have by more */
+  const LAGS = { kept: 0.9, behind: 0.98 };
+  /** Foot `i`'s place in a pivot, square under him facing `facing`, a little ahead of his hips: a planted one's turned no
+   *  further from the foot than his legs let it lag, or his hips have left it. Turned ahead whole, the foot a walk's end
+   *  had left along his way swung 33 degrees on its ball in one frame, its ankle 9 to 11 cm and to 9.8 cm from the
+   *  other's: his legs keep it as it lies from his stop till its place moves in his own frame, half way round (`keepSplit`
+   *  in ik.ts; `lab keeperday --parts hops,alewaits`). So its place falls back a little as it does: held level with his
+   *  hips, a walk that ended for his legs a third of the way round left the foot so kept again, and it swung 29 */
+  const stepsAhead = (i: 0 | 1, facing: number): FootSpot => {
+    const spot = stanceAt(i, facing), foot = keeper!.legs.feet[i];
+    if (foot.state !== 'plant' || KEEPER_TURNS.leadsPlanted) return spot;
+    const way = Math.sign(facing - me.facing), now = inRoomYaw(foot.yaw);
+    const from = (yaw: number) => way * Math.atan2(Math.sin(yaw - now), Math.cos(yaw - now));
+    const most = Math.max(FOOT_LAGS * LAGS.kept, from(me.facing) * LAGS.behind);
+    return { ...spot, yaw: facing - way * Math.max(0, from(facing) - most) };
+  };
+  /** a turn of the world's (a boot's as his legs have it) as the room's (rad) */
+  const inRoomYaw = (yaw: number): number => {
+    const ahead = _hipsAhead.set(0, 0, 1).applyQuaternion(g.getWorldQuaternion(_roomQ));
+    return yaw - Math.atan2(ahead.x, ahead.z);
   };
   /** whether foot `i` is down on `spot` */
   const downOn = (i: 0 | 1, spot: FootSpot): boolean => {
@@ -3210,7 +3231,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // roomierWay may choose more than half a turn. Keep that signed arc for both
     // the lead foot and his gaze. Wrapping it to ±π sent them the wrong way first.
     const ahead = clamp(pivot.to - me.facing, -KEEPER_PIVOT.feetAhead, KEEPER_PIVOT.feetAhead);
-    if (KEEPER_PIVOT.feetAhead > 0) footSpots = [stanceAt(0, me.facing + ahead), stanceAt(1, me.facing + ahead)];
+    if (KEEPER_PIVOT.feetAhead > 0) footSpots = [stepsAhead(0, me.facing + ahead), stepsAhead(1, me.facing + ahead)];
     pivot.took += dt;
     if (u < 1) return false;
     pivoted = `${Math.abs(pivot.to - pivot.from).toFixed(2)} rad in ${pivot.took.toFixed(2)} s`;
@@ -4104,8 +4125,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (not with a partner in the room already: his next second and a half at once would throw him along on their screen)
     const watched = isHost() && tavernLink.inTavern().length > 0;
     // (and only once the tavern wasn't shown: in a party a late frame's time is stepped undrawn before it's drawn, and
-    // read by the time gone alone, a hitch of 0.3 s threw him 1.5 s ahead before the hero's eyes, `--parts awry`)
-    const back = (unseen || KEEPER_SEEN.byTime) && unposed > SEEN_AGAIN.after;
+    // read by the time gone alone, a hitch of 0.3 s threw him 1.5 s ahead before the hero's eyes, `--parts awry`; a hitch
+    // no eye bridges is as if he hadn't been seen: a host back at a tab hidden a while met him with both feet 25 cm to a
+    // side of him, his hips 15 cm low and the broom through them)
+    const back = (unseen || KEEPER_SEEN.byTime || unposed > SEEN_AGAIN.hitch) && unposed > SEEN_AGAIN.after;
     if (back && !watched && !KEEPER_SEEN.cold) liveOn();
     else poseFor(Math.min(unposed, 0.1));
     posedAt.set(me.x, 0, me.z);

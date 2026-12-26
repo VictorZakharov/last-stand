@@ -120,10 +120,21 @@ const SCENARIOS: StopScenario[] = [
 /** The scenarios `lab stops` can run, by name. */
 export const STOP_SCENARIOS = SCENARIOS.map((scenario) => scenario.name);
 
+/** A scenario's runs let go on every frame from its earliest to its latest, in place of a few of them. */
+function everyFrame(runs: StopRun[]): StopRun[] {
+  const counts = runs.map((run) => run.frames);
+  const least = Math.min(...counts), most = Math.max(...counts);
+  const named = (run: StopRun, count: number) => ({ ...run, frames: count, name: run.name.replace(/\d+$/, String(count)) });
+  return runs.filter((run) => run.frames === least)
+    .flatMap((run) => Array.from({ length: most - least + 1 }, (_, at) => named(run, least + at)));
+}
+
 /** What `lab stops` is asked for. */
 export interface StopsOptions {
   /** the scenarios to run (all when empty) */
   scenarios?: string[];
+  /** let go on every frame between a scenario's first and last, not on a few of them */
+  every?: boolean;
   /** list every stop: where it stopped, each step after the keys were let go */
   frames?: boolean;
   /** with `frames`, each frame of each stop: the body, the hips and each ankle along the way from where it rested */
@@ -525,7 +536,8 @@ export async function stops(lab: Lab, options: StopsOptions): Promise<StopsRepor
   const lines: string[] = [];
   for (const scenario of SCENARIOS.filter((candidate) => asked.includes(candidate.name))) {
     const results: StopResult[] = [];
-    const runs = scenario.runs.filter((run) => !options.only || run.name.includes(options.only));
+    const laid = options.every ? everyFrame(scenario.runs) : scenario.runs;
+    const runs = laid.filter((run) => !options.only || run.name.includes(options.only));
     if (!runs.length) continue;
     for (const run of runs) results.push(await runStop(lab, run));
     lines.push(...describeScenario(scenario, results, seconds, options));

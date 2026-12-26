@@ -77,6 +77,8 @@ export interface Odo {
   readonly hands: { L: Hand; R: Hand };
   /** the heroes' leg IK that walks him (folkGait.ts: the lab reads his feet as `lab feet` reads a hero's) */
   readonly legs: LegIK;
+  /** his gait: whatever else poses him walks him on it too (a visit to the chessboard), never on one of its own */
+  readonly gait: FolkGait;
 }
 
 const UP_Y = new Vec3(0, 1, 0), FACE_Z = new Vec3(0, 0, 1);
@@ -724,7 +726,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
 
   // An unattached model (including a guide portrait) has no business moving the shop's props.
   pose(0);
-  return { root: j.root, say, openShop, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, get posed() { return posed; } };
+  return { root: j.root, say, openShop, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, gait, get posed() { return posed; } };
 }
 /** His clothes on the rig: a teal waistcoat over a stocky chest and belly, buttoned in brass, his saffron shirt's
  *  collar bound with a silk cravat; a wide belt with a brass buckle, two pouches, a coin purse and a ring of keys; a short tan

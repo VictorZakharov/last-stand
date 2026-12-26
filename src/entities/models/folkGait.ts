@@ -7,7 +7,7 @@
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { damp } from '../../util';
 import { groundFeet, walkCycle, type Joints } from './rig';
-import { gaitRate, legLength, LegIK } from './ik';
+import { FOOT_H, gaitRate, legLength, LegIK } from './ik';
 import { tunable } from '../../core/tuning';
 import { CalmLegs, type Calm, type Seat } from './calmLegs';
 
@@ -22,6 +22,9 @@ export const FOLK_STANCE_HALF = 0.11;
 const SPEED_EASE = 12;
 /** the cycle begun with the first stride as a figure sets off (off, `lab tavern --canary`'s: from wherever it stood) */
 export const FOLK_SETS_OFF = { on: true };
+/** put somewhere as it walks, its feet set where the gait has them (`asLastStood`, `lab keeperday --parts seen
+ *  --canary`'s: to the stance it was last given) */
+export const FOLK_PLACED = { asLastStood: false };
 /** asked to go this fast (m/s, a walk's pace: slower, he only shuffles), a standing figure's feet stay where they are for
  *  its first `hold` s, till its first stride takes one. Going faster than `pace` (m/s), it has set off */
 const SETTING_OFF = { from: 0.7, hold: 0.4, pace: 0.6 };
@@ -92,6 +95,10 @@ export class FolkGait {
     if (moved > PUT_AT_ONCE) this.place();
     if (this.replant) {
       legs.reset();
+      // (walking, the stance it was last given is let go of: last seen half way round a turn, Bertram's feet were set to
+      // that turned stance and one stepped slowly off it as he already walked, landed 43 cm behind him, and his hips
+      // sank 15 cm round the next bend, `lab keeperday --parts seen`)
+      if (asked > 0 && !FOLK_PLACED.asLastStood) this.standOrWalk(false);
       // (settled there at once in one long step, its weight full and its feet planted under it: the gait eases its
       // weight in over a third of a second from a restart, and Bertram's first steps as the tavern opened were the walk
       // cycle's feet blended into the IK's, 27 cm a frame, `lab tavern`)
@@ -199,7 +206,7 @@ export class FolkGait {
     // its own, its share damped as `LegIK.update` damps it: let go of as the pose gave them back, they sank 4 cm again)
     this.solved = damp(this.solved, weight, 10, dt);
     const posed = this.solved < 0.999;
-    if (this.calmLegs && posed) groundFeet(j, this.calmLegs.calm.shoe);
+    if (posed) groundFeet(j, this.calmLegs?.calm.shoe ?? FOOT_H);
     this.calmLegs?.ease(dt, posed, seat);
   }
 
@@ -213,6 +220,12 @@ export class FolkGait {
     const moved = Math.hypot(j.root.position.x - movedFrom.x, j.root.position.z - movedFrom.z);
     if (moved > PUT_AT_ONCE * Math.max(dt, 1 / 60)) calmLegs.reset();
     movedFrom.copy(j.root.position);
+    // (the solver run at no weight, so it lets go of them, and put here sat there's nothing to settle: left to his first
+    // rise, his feet were planted for a standing man's in that frame, 43 degrees at a thigh, `lab scholarday`)
+    if (this.replant) this.legs.reset();
+    this.replant = false;
+    this.legs.update(dt, this.phase, -1, 0);
+    this.solved = damp(this.solved, 0, 10, dt);
     calmLegs.sat(dt);
   }
 

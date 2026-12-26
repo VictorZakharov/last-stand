@@ -33,7 +33,7 @@ import { BladesApart, bladesCanary } from './sitBlades';
 import { HaftSlide, slideCanary } from './sitSlide';
 import { jerkCanary, SitJerks } from './sitJerks';
 import { FaceClear } from './sitFace';
-import { LEGS_EASE } from './legsSwitch';
+import { legsLetGo } from './legsLetGo';
 import { ARM_LIMITS, bodyBreaches, drawnHand, FIST_OPEN, grippingRanges, grippingSides } from './range';
 import { ArmsPinned, describeStrain, pinnedCanary } from './armStrain';
 import { cm as cmOf, follow, JERK_FROM, skirtsOf, type Followed } from './coat';
@@ -438,13 +438,12 @@ function whereHeSits(lab: Lab, spot: SeatSpot): SeatSpot {
 /** The canary on one seat: his body raised off it as he sits must be caught as sitting on air. */
 async function canaryOn(lab: Lab, c: SeatCase, fixture: Fixture, out: Out): Promise<Report> {
   out.canary = { pushed: 0, turned: false, twisted: 0, gripped: false, pinned: false, askew: false, fistOff: false, unheld: false };
-  // (and his legs let go of in a frame, as they were before `legsEase.ts`)
-  const eases = LEGS_EASE.takes;
-  LEGS_EASE.takes = 0;
+  // (and his legs let go of in a frame, as the leg IK had them before its blend was mended)
+  const mend = legsLetGo(lab);
   try {
     await trySeat(lab, { ...c, asks: [{ what: 'step', held: false }] }, fixture, { canary: true }, out);
   } finally {
-    LEGS_EASE.takes = eases;
+    mend();
   }
   out.canary.pinned = pinnedCanary(bodyBreaches(lab.joints).angles, ARM_LIMITS);
   out.canary.askew = askewCanary(lab);
@@ -786,9 +785,8 @@ function pictureOpenFist(lab: Lab, name: string, frame: string, watch: Watch): v
   const at = hand.getWorldPosition(new Vec3());
   const curled = Maths.radToDeg(open.curl).toFixed(0);
   const label = `${name}: his ${open.hand} fist let go of, curled ${curled}° (${frame}), what stands round him hidden`;
-  const hides = (part: string) => FIRE_PARTS.includes(part) || PLANTS.test(part) || AROUND.test(part);
   const options = { at, distance: OPEN_SHOTS.distance, look: 'lit' as const };
-  watch.moments.push(withHidden(hides, () => lab.picture(label, DEEPEST_VIEWS, [], options)));
+  watch.moments.push(withHidden(standsRound, () => lab.picture(label, DEEPEST_VIEWS, [], options)));
 }
 
 /** The fist's drawn hand turned about its length, as a hand closed on a stale way is: the read must see it. */
@@ -876,10 +874,9 @@ function readRegrip(lab: Lab, frame: string, watch: Watch): void {
 function fistClose(lab: Lab, name: string, fist: Fist): Pictured {
   const hand = fist.hand === 'left' ? lab.joints.handL : lab.joints.handR;
   const at = hand.getWorldPosition(new Vec3());
-  const hides = (part: string) => FIRE_PARTS.includes(part) || PLANTS.test(part) || AROUND.test(part);
   const options = { at, distance: FIST_CLOSE, look: 'lit' as const };
   const label = `${name}: sat, his ${fist.hand} fist close`;
-  return withHidden(hides, () => lab.picture(label, DEEPEST_VIEWS, [], options));
+  return withHidden(standsRound, () => lab.picture(label, DEEPEST_VIEWS, [], options));
 }
 
 /** The floor contact of what he's stood or laid down, close: no other picture shows the far end meeting it. */
@@ -921,9 +918,8 @@ function farEndClose(lab: Lab, name: string): Pictured | null {
   // Frame the ground surface, not a point buried by a planted blade: the cameras must remain above the floor.
   const end = lowest as Vec3;
   end.y = Math.max(end.y, groundHeight(end.x, end.z)) + 0.12;
-  const hides = (part: string) => FIRE_PARTS.includes(part) || PLANTS.test(part) || AROUND.test(part);
   const options = { at: end, distance: FAR_END_CLOSE, aboveGround: 0.1, look: 'lit' as const };
-  return withHidden(hides, () => lab.picture(`${name}: sat, the far end on the floor`, DEEPEST_VIEWS, [], options));
+  return withHidden(standsRound, () => lab.picture(`${name}: sat, the far end on the floor`, DEEPEST_VIEWS, [], options));
 }
 
 /** Whether `object` is part of what's marked as stood on the floor (`userData.stoodOn`). */
@@ -1076,6 +1072,11 @@ export const PLANTS = /^(grass \d|ferns|weeds|meadow)$/;
 /** what of the biome stands round him to hide for a close-up of him (a boulder filled the picture from his left) */
 const AROUND = /^(boulders|standing stone|thicket.*|stump|column)$/;
 
+/** Whether a part of the biome (by its name) stands between a seated hero and a camera close to him. */
+export function standsRound(part: string): boolean {
+  return FIRE_PARTS.includes(part) || PLANTS.test(part) || AROUND.test(part);
+}
+
 /** `take` done with the biome's parts `hides` names hidden, shown again after. */
 export function withHidden<T>(hides: (name: string) => boolean, take: () => T): T {
   const hidden: Node[] = [];
@@ -1097,13 +1098,12 @@ export function withHidden<T>(hides: (name: string) => boolean, take: () => T): 
 function closeUp(lab: Lab, label: string, views: ViewName[], bare: boolean): Pictured {
   const at = lab.joints.hips.getWorldPosition(new Vec3());
   at.y += CLOSE.up;
-  const hides = (part: string) => FIRE_PARTS.includes(part) || PLANTS.test(part) || AROUND.test(part);
   const skirts = bare ? skirtsOf(lab.model.root).map((skirt) => skirt.mesh) : [];
   for (const skirt of skirts) skirt.visible = false;
   const options = { at, distance: CLOSE.distance, look: bare ? 'bones' as const : 'lit' as const };
   const said = bare ? 'his skirts and what stands round him hidden' : 'what stands round him hidden';
   try {
-    return withHidden(hides, () => lab.picture(`${label}, ${said}`, views, [], options));
+    return withHidden(standsRound, () => lab.picture(`${label}, ${said}`, views, [], options));
   } finally {
     for (const skirt of skirts) skirt.visible = true;
   }

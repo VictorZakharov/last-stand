@@ -18,12 +18,20 @@ const ROUND_FRAMES = 6000;
 /** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths. (`grips`, asked
  *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
 export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
-/** the canary's faults, planted in turn, each set over the one before it: his coat's lengths gone over once a step, too
- *  seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and those put
- *  back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by his pose,
- *  no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, and its cord
- *  let stand off it */
-const CANARY = [{ 'coatCloth.turns': [1], 'coatCloth.fastest': [100], 'scholarOnThighs.over': [0.12] }, {
+/** the canary's faults, planted in turn, each set over the one before it: his feet left to wait till their places are
+ *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his coat's lengths gone over once a
+ *  step, too seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and
+ *  those put back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by
+ *  his pose, no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, and
+ *  its cord let stand off it */
+const CANARY = [{
+  'calmSteps.at': [0.3], 'calmSteps.settles': [0.3], 'calmSteps.time': [0.1],
+  'calmSteps.away': [0], 'calmSteps.turns': [0],
+}, {
+  'calmSteps.at': [0.05], 'calmSteps.settles': [0.03], 'calmSteps.time': [0.2],
+  'calmSteps.away': [0.75], 'calmSteps.turns': [0.25],
+  'coatCloth.turns': [1], 'coatCloth.fastest': [100], 'scholarOnThighs.over': [0.12],
+}, {
   'coatCloth.turns': [8], 'coatCloth.fastest': [2.4], 'scholarOnThighs.over': [0.026],
   'scholarCalm.feet': [1000], 'scholarCalm.body': [1000], 'scholarCalm.soft': [0], 'scholarCalm.shoe': [0],
   'calmSteps.at': [0], 'calmSteps.settles': [0], 'calmSteps.time': [0.001],
@@ -41,14 +49,16 @@ const FOUND_BY = {
   'a foot flung': /as it steps/,
 };
 
-/** The library staged with him sat in it, and what steps it. */
-async function hisLibrary(tunes) {
+/** The library staged with him sat in it, and what steps it. `day`: which of his days: he seeds it by the page's
+ *  random numbers as he's built, and so many are drawn before. */
+async function hisLibrary(tunes, day) {
   const host = await gameHost({ width: 1920, height: 1080 });
   await host.load('/src/ui/overlay/glyphs.ts');
   await startEngine(host.load);
   // (before he's built: some of what's tuned is read once, as his legs' solver is)
   await host.load('/src/world/scholarRounds.ts');
   for (const [path, numbers] of Object.entries(tunes)) globalThis.__tune(path, numbers);
+  for (let drawn = 0; drawn < day; drawn++) Math.random();
   const { room, G, api } = await stageRoom(host.load, 'library');
   const { placeLife } = await host.load('/src/net/placeLife.ts');
   placeLife.enter('library');
@@ -109,12 +119,13 @@ function missedByCanary(problems, say) {
 }
 
 /** The followed rounds `names` (all by default): each said in a line, the problems of all of them returned. `tries`:
- *  the same rounds once for each of these sets of tunable values, one after another in the one room. `canary`: his
+ *  the same rounds once for each of these sets of tunable values, one after another in the one room. `day`: which of
+ *  his days (`hisLibrary`). `canary`: his
  *  legs' easing and his steps taken away, which must be caught (the problems are then what it missed). */
 export async function scholarDay(options) {
   const { names = ROUNDS, trail = false, justLegs = false, tunes = {}, canary = false, say = console.log } = options;
-  const { tries = canary ? CANARY : [{}] } = options;
-  const { host, step, scholar, rounds } = await hisLibrary(tunes);
+  const { tries = canary ? CANARY : [{}], day = 0 } = options;
+  const { host, step, scholar, rounds } = await hisLibrary(tunes, day);
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
   const { jointsOf } = await host.load('/tools/lab/page/scholar.ts');
@@ -128,7 +139,7 @@ export async function scholarDay(options) {
       for (let i = 0; i < count; i++) {
         step();
         feet.read(frameOf());
-        legs?.read();
+        legs?.read(frameOf());
       }
     },
   };

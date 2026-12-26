@@ -8,11 +8,18 @@ import { KEEPER_CALLS, KEEPER_SEEN, KEEPER_STUCK, KEEPER_TOOLS } from '../../../
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import { KEEPER_FIST_SEAT } from '../../../src/entities/models/keeper';
 import { BACK, BAR } from '../../../src/data/tavern';
+import { ROOM_TASKS } from './keeperTasksWhole';
 
 /** how often a frame comes late, how late (frames stepped undrawn), how far apart, and how long he's let settle after */
 const LATE = { times: 12, by: 24, apart: 150, settles: 45 };
 /** the most he may go in the one frame drawn after them (m: three times his walk's) */
 const LEAP_MOST = 0.08;
+/** how often he's drawn again after a hitch no eye bridges (a host's tab hidden and shown again), how long each lasts
+ *  (frames stepped undrawn: the least, and how far apart they are, off any beat of his work's), and how long he's
+ *  watched then */
+const HITCH = { times: 60, least: 70, more: 131, most: 700, watched: 60 };
+/** the most his body may stand to a side of the middle of his planted feet (m: 16 cm round a bend) */
+const ASIDE_MOST = 0.2;
 /** how far from where it leant a tool put back may stand, and in its corner how far off the floor or in it the broom's
  *  straw, and its handle into the wall (m) */
 const LEANS = { off: 0.03, floor: 0.02, wall: 0.01 };
@@ -27,6 +34,8 @@ const UNSEEN = { most: 9000, by: 60 };
 const TOOLS = [['sweep', 'broom grip', 'his broom'], ['stoke', 'poker', 'his poker']] as const;
 /** where each leans as the check begins (its box's middle, world): read later, a plant before had moved it */
 const leant = new Map<string, Vec3>();
+
+const cm = (metres: number) => (metres * 100).toFixed(1);
 
 /** What it gives `lab keeperday`. */
 export interface Awry { lines: string[]; problems: string[] }
@@ -55,6 +64,7 @@ export async function awry(tv: TavernKeeper, drives: AwryDrives, canary: boolean
     ['from where it leant', putBackHolding, (on) => { KEEPER_STUCK.leansInHand = on; }],
     ['off the floor', putBackHolding, (on) => { KEEPER_TOOLS.hovers = on; }],
     ['used unseen', putAwayUnseen, (on) => { KEEPER_FIST_SEAT.seatsDropped = on; }],
+    ['drawn again', drawnAgain, (on) => { KEEPER_SEEN.cold = on; }],
     ['with every mug out', everyMugOut, (on) => { KEEPER_CALLS.unservedBreaks = on; }],
   ];
   for (const [fault, part, plant] of canary ? parts : parts.filter(([, part], i) => parts[i - 1]?.[1] !== part)) {
@@ -137,6 +147,39 @@ async function putAwayUnseen(tv: TavernKeeper, drives: AwryDrives, found: Awry):
     await drives.frames(60);
     readLeant(tool, room, found, said, 'used unseen');
   }
+}
+
+/** Drawn again after a hitch, each time at another moment of his work: read from its first frame on, by the watch. */
+async function drawnAgain(tv: TavernKeeper, drives: AwryDrives, found: Awry): Promise<void> {
+  const moments: Record<string, number> = {};
+  let most = 0, mostAt = '';
+  const readAside = () => {
+    const aside = asideOfFeet(tv);
+    if (aside > most) [most, mostAt] = [aside, `${tv.doing().job}: ${tv.doing().step} (${tv.doing().foot})`];
+    return false;
+  };
+  for (let time = 0; time < HITCH.times; time++) {
+    tv.setTask(ROOM_TASKS[time % ROOM_TASKS.length]);
+    drives.undrawn(HITCH.least + ((time * HITCH.more) % HITCH.most));
+    drives.forget();
+    const moment = tv.doing().foot.replace(/,.*| of .*/, '');
+    moments[moment] = (moments[moment] ?? 0) + 1;
+    await drives.frames(HITCH.watched, readAside);
+  }
+  const said = Object.entries(moments).map(([moment, times]) => `${times} ${moment}`).join(', ');
+  found.lines.push(`awry: drawn again ${HITCH.times} times after a hitch: ${said}; his body at most ${cm(most)} cm to a side of `
+    + `his feet, ${mostAt}`);
+  if (most > ASIDE_MOST) {
+    found.problems.push(`awry: drawn again after a hitch, his body stood ${cm(most)} cm to a side of his feet, ${mostAt}`);
+  }
+}
+
+/** How far to a side of the middle of his feet his body stands (m), both planted; 0 with one up. */
+function asideOfFeet(tv: TavernKeeper): number {
+  const keeper = tv.keeper()!, { position, rotation } = keeper.root, left = new Vec3(), right = new Vec3();
+  if (!keeper.feet([left, right]).every(Boolean)) return 0;
+  const middle = keeper.root.parent!.worldToLocal(left.add(right).multiplyScalar(0.5));
+  return Math.abs((middle.x - position.x) * Math.cos(rotation.y) - (middle.z - position.z) * Math.sin(rotation.y));
 }
 
 /** Where a tool put away stands against where it leant, the floor and the wall (`when`: what he did with it). */

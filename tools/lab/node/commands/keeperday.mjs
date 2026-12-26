@@ -18,10 +18,10 @@ export default {
         'sweepoff', 'takes', 'starts', 'offcask', 'seen', 'slides', 'awry', 'drawn'],
       help: 'his tasks each to its work, his quiet tasks whole, six mugs cleared, four ales served, an ale in the mug from each place on the shelf and one with every mug dirty, mugs left on every '
         + 'table (in two halves) and ales at each end of the bar, a hero in his way and his work broken off, his ways planned, him talked to 30 times about his work, him called from the bar to a game of chess at 144 to 500 frames a second, '
-        + 'short walks and pivots, his longest way round the bar, called back as he walks, each task broken off all '
+        + 'short walks and pivots and twenty walks turned off at their end, his longest way round the bar, called back as he walks, each task broken off all '
         + 'through it (in two halves), how long an ale asked for in the middle of his work takes, called off his sweep at six moments, a seated hero\'s mug taken up 56 times, the bar wiped and '
         + 'the poker fetched from eight other tasks, him called off the bar\'s cask to each other task, him walked in on 60 times, an ale slid to seven places, and what goes awry in a party (late '
-        + 'frames, no mug left, a tool in his hand as he is put back, his tools used unseen) (all by default)',
+        + 'frames, him drawn again after a hitch, no mug left, a tool in his hand as he is put back, his tools used unseen) (all by default)',
     },
     tasks: { kind: 'list', usage: 'a,b', help: 'the parts `tasks`, `brokenoff` and `offcask` with these alone (sweep, stoke, wipeBar, bottles...), some 20 s: while tuning one' },
     tune: SETUP_OPTIONS.tune,
@@ -32,7 +32,7 @@ export default {
       help: 'the same parts once for each set of tunable values between the bars, over `--tune`, `--jobs` at once',
     },
     trace: { kind: 'switch', help: 'say each step of his as he comes to it, and where he is' },
-    trail: { kind: 'choice', choices: ['left', 'right', 'feet'], usage: 'left|right|feet', help: 'that hand frame by frame round the first time in each step it goes into the bar or the back counter, or against his chest; or his feet up to where they stand too near each other' },
+    trail: { kind: 'choice', choices: ['left', 'right', 'feet'], usage: 'left|right|feet', help: 'that hand frame by frame round the first time in each step it goes into the bar or the back counter, or against his chest; or his feet up to where they stand too near each other or a planted one slides' },
     canary: { kind: 'switch', help: 'plant the faults of his tasks, his turn back, his sweep, his way round, his hands called back, an ale kept waiting for his work, the hero\'s wrist at his mug, his towel at the cask and his arm turned off it, him read nearer the counter than he is: each must be caught' },
   },
   async run(options) {

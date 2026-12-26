@@ -17,6 +17,9 @@ import { furniture, type Circle } from './keeperWays';
 // (both feet planted, his footprints: a swinging foot passes the planted one close in every step, a hero's too, whose
 // footprints `lab gait` holds 10 to 15 cm apart across the way, nearly in a line)
 export const FEET_ACROSS_LEAST = 0.02, FEET_LEAST = 0.1;
+/** the furthest a planted foot may turn on its ball in a frame as he turns about where he stands (degrees: his hips turn
+ *  9 at their quickest, and the foot goes round after them) */
+export const FOOT_SWINGS_MOST = 15;
 /** the least his knees bend walking at his pace: the standing leg's on average, and the swinging leg's at its most
  *  (degrees: a walker's knee takes his weight a little bent and folds to clear the toes) */
 export const STANCE_KNEE_LEAST = 7, SWING_KNEE_LEAST = 38;
@@ -83,6 +86,10 @@ export class GaitWatch {
   /** his quickest turn about where he stands (rad/s) */
   spotTurn = 0;
   readonly near = new Worst();
+  /** the furthest a planted foot turned in a frame, standing or turning on the spot (degrees) */
+  readonly swung = new Worst();
+  /** each foot's turn in the world a frame ago while it's planted (rad), or null */
+  private readonly footYaws: (number | null)[] = [null, null];
   /** this frame set a new worst crossing (the measure pictures it) */
   newWorst = false;
   /** knees walking at pace: the standing leg's bends, and the swinging leg's most */
@@ -121,6 +128,7 @@ export class GaitWatch {
 
   forget(): void {
     this.yawWas = null;
+    this.footYaws.fill(null);
     this.stoppedFor = 0;
     this.wasAtPace = false;
     this.lastTurn = 0;
@@ -168,6 +176,14 @@ export class GaitWatch {
       this.newWorst = this.across.value > was && across < FEET_ACROSS_LEAST;
       this.near.see(-apart, () => `${doing}, his planted ankles ${(apart * 100).toFixed(1)} cm apart, ${where}`);
     }
+    // --- a planted foot, turned on its ball in one frame ---
+    keeper.legs.feet.forEach((foot, side) => {
+      const was = this.footYaws[side], planted = foot.state === 'plant';
+      this.footYaws[side] = planted ? foot.yaw : null;
+      if (was === null || !planted || travel !== null) return;
+      const turned = Maths.radToDeg(Math.abs(Math.atan2(Math.sin(foot.yaw - was), Math.cos(foot.yaw - was))));
+      this.swung.see(turned, () => `his ${side ? 'right' : 'left'} by ${turned.toFixed(0)}°, ${doing}, ${where}`);
+    });
     // --- his knees at pace ---
     const knees = [bendOf(keeper.joints.kneeL), bendOf(keeper.joints.kneeR)];
     if (speed > AT_PACE) {
@@ -227,6 +243,9 @@ export class GaitWatch {
     const out: string[] = [];
     if (-this.across.value < FEET_ACROSS_LEAST) out.push(`his feet crossed: ${this.across.at}`);
     if (-this.near.value < FEET_LEAST) out.push(`his feet struck each other: ${this.near.at}`);
+    if (this.swung.value > FOOT_SWINGS_MOST) {
+      out.push(`a planted foot of his swung round in a frame: ${this.swung.at} (at most ${FOOT_SWINGS_MOST}°)`);
+    }
     if (this.stanceFrames && this.stanceKnee() < STANCE_KNEE_LEAST) out.push(`his standing knee was straight walking (${this.stanceKnee().toFixed(1)}° on average, at least ${STANCE_KNEE_LEAST})`);
     if (this.stanceFrames && this.swing.value < SWING_KNEE_LEAST) out.push(`his swinging knee hardly bent walking (${this.swing.value.toFixed(0)}° at most, at least ${SWING_KNEE_LEAST})`);
     if (this.sunk.value > 0) out.push(`his hips sank as he walked: ${this.sunk.at}`);
@@ -239,7 +258,7 @@ export class GaitWatch {
 
   said(): string {
     return `his walk: his feet at least ${(-this.across.value * 100).toFixed(1)} cm apart across him (${this.across.at}) and `
-      + `${(-this.near.value * 100).toFixed(1)} cm apart at all; his knees walking ${this.stanceKnee().toFixed(1)}° standing on average, `
+      + `${(-this.near.value * 100).toFixed(1)} cm apart at all; a planted foot turned at most ${Math.max(0, this.swung.value).toFixed(0)}° in a frame (${this.swung.at}); his knees walking ${this.stanceKnee().toFixed(1)}° standing on average, `
       + `${this.swing.value.toFixed(0)}° swinging at most; his hips at least ${(-this.hips.value).toFixed(2)} m up; ${this.stops} stops and ${this.zigzags} left-right turns on his ways; `
       + `turned on the spot at up to ${this.spotTurn.toFixed(1)} rad/s (a half turn in ${(Math.PI / Math.max(this.spotTurn, 1e-3)).toFixed(1)} s); `
       + `his middle at least ${(-this.walked.value).toFixed(2)} m from a stool's or table's edge (${this.walked.at})`;

@@ -55,8 +55,10 @@ const NOD = { time: 0.55, pitch: 0.14, neck: 0.35 };
  *  legs swung by its clock alone, his feet slid under him (#933) */
 export const WALK = { speed: 0.68, arm: 0.16 };
 /** where in his rise his legs become the heroes' gait's (`act.sit`: his sat pose's wholly while it's over `from`, the
- *  gait's wholly once it's under `to`), so he rises with his feet planted and sets off on them as he rises */
-const LEGS_UP = { from: 0.7, to: 0.1 };
+ *  gait's wholly once it's under `to`), so he rises with his feet planted and sets off on them as he rises. (From
+ *  0.7, once a leg part the pose's was really part of each, his knee swung wide under his hand as he sat and turned it
+ *  9 degrees in a frame; from 0.55 his coat's hem was thrown past 3 m/s; ended below 0.1 his hands were jerked) */
+const LEGS_UP = tunable('scholarLegsUp', { from: 0.6, to: 0.1 });
 /** how quickly his feet and his body follow where his gait has them (1/s): an old man's, not a fighter's */
 const CALM = tunable('scholarCalm', { feet: 26, body: 12, soft: 0.03, shoe: 0.08 });
 /** how far down he is (`act.sit`) as his feet go from under him to where they stand sat, and back as he rises */
@@ -67,12 +69,13 @@ const SAT_LEGS = { thigh: -Math.PI / 2, knee: Math.PI / 2 - 0.02, ankle: 0.02 };
 /** Where each hand lies as he pushes himself up off his thighs, or lets himself down: how far down the thigh its palm
  *  is while he's low (`low`, a share of it) and once he's nearly up (`high`: it slides up as he straightens), how far
  *  to its side (`out`), and how far its fingers turn in. It lies `over` his coat as it stands off the bone there (m; `off`
- *  from the bone with no coat read; eased, `eases` 1/s). It's let go of between `until` and `gone` (`act.sit`).
+ *  from the bone with no coat read; eased, `eases` 1/s: at 60 a fold passing under it jerked his
+ *  hand). It's let go of between `until` and `gone` (`act.sit`).
  *  `round`: how far out it goes round his lap to his seat, `wide` and `long`: half the cloth it lies on, `near`: how
  *  near its heel's and its fingers' ends a point of the cloth is read (m).
  *  Set 30 cm over the knee, to clear a coat that stood out there, his hands hung in the air as he rose. */
 const ON_THIGHS = tunable('scholarOnThighs', {
-  low: 0.8, high: 0.45, off: 0.09, over: 0.026, eases: 60, out: 0.01, in: 0.12, palm: 0.085, until: 0.3, gone: 0.06,
+  low: 0.8, high: 0.45, off: 0.09, over: 0.026, eases: 30, out: 0.01, in: 0.12, palm: 0.085, until: 0.3, gone: 0.06,
   round: 0.08, wide: 0.05, long: 0.05, near: 0.02,
 });
 /** how much of the rise his sat pose still has a share in (`act.sit` from 1 down to this) */
