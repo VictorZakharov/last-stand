@@ -112,7 +112,7 @@ export function remark(body: Neighbour, topic: Remark, answer?: number): number 
 const up = new Vec3(0, 1, 0);
 
 /** Contact sounds on the stroke, the bail's swing, the step or the first pull of a chair. */
-export const choreSound = guard((task: Task, distance: number) => {
+export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
   if (task === 'sit') {
@@ -121,12 +121,28 @@ export const choreSound = guard((task: Task, distance: number) => {
   if (task === 'walk' || task === 'carry' || task === 'deliver') {
     noise({ dur: 0.13, freq: 1210 * grain, sweep: 362, gain: 0.035 * level, attack: 0.009 });
   }
-  const wash = task === 'fill' || task === 'carry' || task === 'drink';
+  if (task === 'fill') {
+    // Fountain spout. Overlap short washes so walking away cuts the sound
+    // naturally. The empty vessel rings low until the water covers the base.
+    const fraction = Math.max(0, Math.min(1, (at - 2) / 4));
+    const full = fraction * fraction * (3 - 2 * fraction);
+    const pitch = 242 / (1 - 0.64 * full);
+    noise({ dur: 0.57, freq: pitch, sweep: pitch * 1.12, gain: level * 0.098, attack: 0.046, q: 5.1 });
+    noise({ dur: 0.54, freq: 1850 * grain, sweep: 2710, gain: level * 0.033, attack: 0.066, q: 1.3 });
+    const v = voice(0, 0.045);
+    for (let k = 0; k < 9; k++) {
+      const hz = pitch * (1.08 + Math.random() ** 2 * 4.4);
+      thump(v, (k + Math.random()) * 0.05, hz, hz * 1.36, level * (0.011 + Math.random() * 0.021), 0.056);
+    }
+    v.start();
+    v.stopAt(v.t + 0.53);
+    return;
+  }
+  const wash = task === 'carry' || task === 'drink';
   if (wash || task === 'wipe' || task === 'scrub' || task === 'sew') {
-    const wet = task === 'fill';
     noise({
-      dur: wet ? 0.48 : 0.21, freq: grain * (wash ? 620 : 2700), sweep: wash ? 1740 : 880,
-      gain: (wet ? 0.096 : 0.037) * level, attack: 0.042, q: wash ? 2.8 : 0.82
+      dur: 0.21, freq: grain * (wash ? 620 : 2700), sweep: wash ? 1740 : 880,
+      gain: 0.037 * level, attack: 0.042, q: wash ? 2.8 : 0.82
     });
   }
   if (task === 'sew' || task === 'wipe' || task === 'scrub') return;

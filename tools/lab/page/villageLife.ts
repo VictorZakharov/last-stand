@@ -20,7 +20,7 @@ import { updateFloaters } from '../../../src/ui/floaters';
 import { conversations, STORY_SECONDS, SUPPER_SECONDS, TO_BENCH } from '../../../src/data/farmConversation';
 import { pegX, supperAt } from '../../../src/data/farmSupper';
 import { TABLES } from '../../../src/data/tavern';
-import { fistOn } from '../../../src/entities/models/hands';
+import { fistOn, fistReach } from '../../../src/entities/models/hands';
 import { MUG } from '../../../src/entities/models/mugDetail';
 import { waterDeep } from '../../../src/world/river/water';
 import { FOOTBRIDGE } from '../../../src/world/villageLand';
@@ -93,6 +93,53 @@ function seen(lab: Lab, label: string, eye: Vec3, at: Vec3): { moment: Pictured;
   draw();
   const shown = draw();
   return { moment: { label, tiles: [tileOf(label, shown.canvas)], notes: [] }, line: `${label}: ${shown.draws} draws, ${shown.triangles} triangles` };
+}
+
+/** Pose the actual river worker through both descents, including the release.
+ *  Check in pail coordinates so a tilted hoop is measured on its trailing edge. */
+function checkDip(lines: string[], problems: string[], canary: boolean) {
+  const body = farmGuestBody('marketGardener')!;
+  const skirt = body.root.getObjectByName('garden dress') as Mesh;
+  const pail = body.root.getObjectByName('river bucket')!;
+  const pos = skirt.geometry.attributes.position, point = new Vec3(), axis = new Vec3(), up = new Vec3(), wrist = new Vec3();
+  const matrix = pail.matrixWorld.clone();
+  for (const chore of ['fill', 'pour', 'empty'] as const) {
+    let least = Infinity, worst = 0, where = 0, gripAt = 0;
+    for (let k = 0; k <= 96; k++) {
+      const t = chore === 'fill' ? 3.5 * k / 96 : chore === 'pour' ? 5.65 + 2.76 * k / 96 : -1 + k / 48;
+      // Start from this motion, not the previous picture's held crouch.
+      if (!k) for (let n = 0; n < 24; n++) body.pose(1 / 36, 0, 0, chore, t, n === 0);
+      body.pose(1 / 36, k / 36, 0, chore, t, false);
+      body.root.updateMatrixWorld(true);
+      if (canary && chore === 'fill' && k === 48) {
+        pail.position.z -= 0.14;
+        pail.updateMatrixWorld(true);
+      }
+      matrix.copy(pail.matrixWorld).invert().multiply(skirt.matrixWorld);
+      for (let i = 0; i < pos.count; i++) {
+        point.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+        const r = Math.hypot(point.x, point.z);
+        const barrel = Math.max(r - 0.166, Math.abs(point.y) - 0.144);
+        const pin = Math.max(Math.abs(point.x) - 0.292, Math.hypot(point.y, point.z) - 0.033);
+        const gap = Math.min(barrel, pin);
+        if (gap < least) { least = gap; where = t; }
+      }
+      if ((chore === 'pour' && t > 7.08) || (chore === 'empty' && t < 0)) continue;
+      const down = -body.joints.thighL.rotation.x / 1.38;
+      for (const side of [-1, 1]) {
+        axis.set(-side, 0, 0).transformDirection(body.root.matrixWorld);
+        up.set(0, 0.31 + down * 0.93, -1 + 0.57 * down).transformDirection(body.root.matrixWorld);
+        (side > 0 ? body.joints.handL : body.joints.handR).getWorldPosition(wrist);
+        wrist.add(fistReach(side > 0 ? body.left : body.right, axis, up, 0.016, point));
+        const off = wrist.distanceTo(pail.localToWorld(point.set(0.225 * side, 0, 0)));
+        if (off > worst) { worst = off; gripAt = t; }
+      }
+    }
+    const line = chore + ' skirt clearance ' + least.toFixed(3) + 'm at ' + where.toFixed(2)
+      + 's, grip error ' + worst.toFixed(3) + 'm at ' + gripAt.toFixed(2) + 's';
+    lines.push(line);
+    if (!(least > 0.008 && worst < 0.018)) problems.push(line);
+  }
 }
 
 const off = (tower: Tower, x: number, y: number, z: number): Vec3 => {
@@ -422,6 +469,11 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
           moments.push(seen(lab, id + '-' + chore, cam.eye, cam.at).moment);
           if (!root.getObjectByName('river bucket')?.visible) problems.push(id + ' lost the bucket');
           if (chore === 'fill') {
+            if (id === 'marketGardener') {
+              moments.push(seen(lab, 'garden-dip-side', root.localToWorld(new Vec3(2.35, 0.79, 0.54)),
+                root.localToWorld(new Vec3(0, 0.51, 0.27))).moment);
+              checkDip(lines, problems, !!options.canary);
+            }
             const { x, z } = root.position, a = root.rotation.y;
             const deep = waterDeep(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6);
             lines.push(id + ' scoop depth ' + deep.toFixed(2) + 'm, feet at ' + root.position.y.toFixed(2));
@@ -642,6 +694,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         && problems.includes('Dog or hand stayed still') && problems.length === 3
       : options.only.includes('farm') || options.only.includes('farmRoutes')
       ? problems.some(line => line.includes('into an obstacle'))
+        && (!options.only.includes('farm') || problems.some(line => line.startsWith('fill skirt clearance -')))
       : options.only.includes('shadows')
       ? KINDS.every((kind) => problems.some((line) => line.includes(`the ${kind}'s shadow comes and goes`)))
       : options.only.includes('scuffle')

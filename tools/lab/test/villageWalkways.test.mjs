@@ -29,7 +29,10 @@ test('the farm households have distinct doors and a clear lane by the windmill',
   assert.equal(new Set([...Object.values(HOMES).flat(), ...WORKERS]).size, 10);
   assert.equal(new Set(homes.map(id => HOUSES[id].cottage)).size, homes.length);
   for (const id of homes) {
-    assert.ok(COTTAGES[HOUSES[id].cottage]);
+    const plot = COTTAGES[HOUSES[id].cottage];
+    assert.ok(plot);
+    assert.ok(!plot.open && plot.wingOf === undefined, id + ' needs an enclosed, independent home');
+    assert.deepEqual(Object.keys(HOUSES).filter(key => HOUSES[key].cottage === HOUSES[id].cottage), [id]);
     assert.equal(HOUSE_OBJECTS.filter(o => o.use === 'enter' && o.into === id).length, 1);
   }
   assert.equal(walkwaysWide(true).caught, true);

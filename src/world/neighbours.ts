@@ -162,7 +162,7 @@ export function neighbourhood() {
         const beat = beats[e.task];
         if (beat && (e.task !== 'fill' || (e.at >= 1.94 && e.at < 6.05))) {
           const [start, period = e.duration] = beat;
-          if (Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance);
+          if (Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance, e.at);
         } else if (e.speed > 0.25 && (swing < 0) !== (old.swing < 0)) choreSound(e.task, distance);
       }
       active.push({

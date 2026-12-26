@@ -227,7 +227,8 @@ function effects(id: Worker, visit: Visit, body: FarmBody, far: number, t: numbe
   if (cue === 'feed') {
     feedStock(body.hand.getWorldPosition(feed), body.root.rotation.y);
   } else if (cue === 'scoop' && since < 0.32) {
-    const sx = x + Math.sin(face) * 0.62, sz = z + Math.cos(face) * 0.62;
+    const bucket = body.root.getObjectByName('river bucket')!;
+    const { x: sx, z: sz } = bucket.getWorldPosition(feed);
     ripple(sx, sz, 0.78);
     if (far < 14) splash(sx, sz, 0.4);
   } else if (cue === 'soil' && reach < EMPTY) {

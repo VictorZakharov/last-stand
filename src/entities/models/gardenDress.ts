@@ -87,6 +87,7 @@ export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>) {
   }
   const mat = kit.std({ ...pbrMaterialMaps(wool(), [3, 1], 0.55), map: embroidery(), side: DoubleSide, roughness: 0.94 });
   const mesh = part(skirt.geo, mat, j.hips, 0, 0.086);
+  mesh.name = 'garden dress';
   const legs = new SkirtLimbs();
   for (const side of ['L', 'R'] as const) {
     const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
