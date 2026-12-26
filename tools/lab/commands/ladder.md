@@ -9,7 +9,7 @@ the engine's pool draws all his slots at levels of its own, and a slot it draws 
 are drawn with the pool off: with it on, whole was the pool's level there and a rung forced reached the few slots it
 leaves. Each frame's pixels apart from whole by more than 12 levels are counted as a share of him, and both he as played
 and the rung the ladder picks at that height at the game's own lens are held to a limit for his height
-(`page/ladderLimits.ts`): 3% at 400 px and over, 6% from 200, 10% from 100, 13% below. Its canaries: at every height him
+(`page/ladderLimits.ts`): 3% at 400 px and over, 7% from 200, 10% from 100, 13% below. Its canaries: at every height him
 whole but for the two parts of his merged body that show most (taken out of the scene) must read past that height's
 limit, and the coarsest rung at the largest height past 3%. The sheet (`out/ladder/sheet.png`) shows each beside whole
 and where it's apart, in red, and his face in a row of its own.
@@ -30,12 +30,18 @@ What it read (December 2026, the lent 3060), each hero as played, then on the ru
 | His height | Limit | Warrior | Mage | Ranger | The warrior's finest rung (4 mm) |
 | --- | --- | --- | --- | --- | --- |
 | 400 px | 3% | 2.3%, 2.3% | 2.7%, 2.7% | 2.8%, 2.8% | 2.3% |
-| 200 px | 6% | 5.6%, 5.6% | 6.3%, 6.3% | 5.6%, 5.6% | 2.3% |
+| 200 px | 7% | 5.6%, 5.6% | 6.3%, 6.3% | 5.6%, 5.6% | 2.3% |
 | 100 px | 10% | 8.3%, 9.2% | 8.5%, 8.5% | 8.2%, 8.2% | 2.7% |
 | 50 px | 13% | 11.6%, 9.2% | 11.6%, 10.0% | 9.9%, 8.5% | 3.3% |
 
-**The mage fails at 200 px, by 0.3%**: the limits were set from the warrior's pictures. What he loses there is what the
-warrior does, his mouth and brows (pictured in the PR that set the limits); his limit waits for the owner's word on it.
+At 200 px the limit is the mage's: he loses there what the warrior does, his mouth and brows, and the owner, shown him
+too (#1845), chose to leave him as he is. A rung coarser than the one picked still fails there on each of them (8.6% on
+the warrior, 8.3 to 9.4% on the mage, 7.4% on the ranger).
+
+**The mage's rungs aren't the same on every boot**: three runs drew him from 36,492, 22,417, 17,896 and 16,790
+triangles on them, a fourth of the same code from 37,080, 23,061, 18,568 and 17,464 (whole, 135,808 each time), reading
+6.1% at 200 px where the others read 6.3%. Both pass. The warrior and the ranger read alike on every run. Not found yet:
+the difference is as large as a piece of some 700 triangles simplified less or not at all.
 
 The warrior is 164,788 triangles whole and 50,766, 34,232, 25,286 and 15,986 on the rungs, which each line says. One
 limit of 3% for every height failed at 200 px and under, and the limits by height were set from the pictures (#1842),

@@ -23,7 +23,7 @@ export default {
   help: 'the hero framed from the front by the game\'s camera at each height (400, 200, 100 and 50 px tall by '
     + 'default), drawn as the game draws him, whole and on every rung of src/entities/models/heroLadder.ts; he as '
     + 'played and the rung the ladder picks must differ from whole in no more of his pixels than his '
-    + 'height\'s limit (3, 6, 10 and 13%); its canaries: him with two parts not drawn must read past the limit at '
+    + 'height\'s limit (3, 7, 10 and 13%); its canaries: him with two parts not drawn must read past the limit at '
     + 'every height, and the coarsest rung at the largest past 3%; '
     + 'the sheet is a row a height: tools/lab/out/ladder/',
   options: {
