@@ -3,11 +3,72 @@
 import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
-import { add, block, drum, pole } from './kit';
+import { board } from './joinery';
+import { add, drum, pole } from './kit';
 import type { CastleMats } from './mats';
 
 type Office = 'warden' | 'lantern' | 'shield' | 'stair';
 const v = (x: number, y: number, z: number) => new Vec3(x, y, z);
+
+/** a helm (m, from its foot): its skull; its visor below its sight and above it; how far round each comes (radians) */
+const SKULL = [[0.098, -0.03], [0.1, 0], [0.113, 0.05], [0.117, 0.12], [0.112, 0.17], [0.096, 0.215], [0.066, 0.25], [0.03, 0.268], [0, 0.272]] as const;
+const BEVOR = [[0.1, -0.02], [0.116, -0.008], [0.122, 0.03], [0.127, 0.075], [0.1285, 0.108], [0.124, 0.113]] as const;
+const BROW = [[0.124, 0.127], [0.1295, 0.131], [0.13, 0.146], [0.126, 0.152], [0.122, 0.175], [0.117, 0.182]] as const;
+const VISOR = { round: 1.28, beak: 0.05, deep: 1.13 };
+
+/** Where the visor's face is at an angle round from the front and a height, `r` its round's radius there: brought out to
+ *  a beak under the sight. */
+function onVisor(angle: number, r: number, y: number): Vec3 {
+  const beak = VISOR.beak * Math.exp(-((angle / 0.5) ** 2)) * Math.exp(-(((y - 0.085) / 0.075) ** 2));
+  return v(Math.sin(angle) * r, y, Math.cos(angle) * r * VISOR.deep + beak);
+}
+
+/** A closed helm, its foot at y: a visor in two plates hung on it, the sight a gap between them with the dark behind it,
+ *  breaths cut through one cheek, and a comb from brow to nape. */
+function helm(node: Node, mats: CastleMats, y: number, crested: boolean): void {
+  const one = new Node();
+  one.position.y = y;
+  node.add(one);
+  const turned = (profile: readonly (readonly [number, number])[]) => profile.map(([r, up]) => new Vec2(r, up));
+  add(one, shapes.lathe(turned(SKULL), 28).scale(1, 1, VISOR.deep), mats.marble);
+  for (const plate of [BEVOR, BROW]) {
+    const made = shapes.lathe(turned(plate), 26, -VISOR.round, VISOR.round * 2);
+    const { position } = made.attributes;
+    for (let k = 0; k < position.count; k++) {
+      const [x, up, z] = [position.getX(k), position.getY(k), position.getZ(k)];
+      const at = onVisor(Math.atan2(x, z), Math.hypot(x, z), up);
+      position.setXYZ(k, at.x, at.y, at.z);
+    }
+    made.computeVertexNormals();
+    add(one, made, mats.marble);
+  }
+  add(one, shapes.lathe(turned([[0.1195, 0.1], [0.1195, 0.14]]), 20, -1.2, 2.4).scale(1, 1, VISOR.deep), mats.stoneShade).castShadow = false;
+  for (let k = 0; k < 8; k++) {
+    const angle = 0.36 + (k % 4) * 0.13, up = k < 4 ? 0.055 : 0.028;
+    const slot = add(one, shapes.box(0.007, 0.019, 0.004), mats.stoneShade);
+    slot.position.copy(onVisor(angle, 0.1215 + up * 0.065, up));
+    slot.rotation.y = angle * 0.7;
+    slot.castShadow = false;
+  }
+  for (const side of [-1, 1]) {
+    add(one, shapes.cylinder(0.02, 0.024, 0.016, 12).rotateZ(Math.PI / 2), mats.trim, side * 0.122, 0.125, 0.012);
+  }
+  if (!crested) return;
+  const comb = shapes.tube(new shapes.CatmullRom3([v(0, 0.17, 0.128), v(0, 0.262, 0.088), v(0, 0.3, 0), v(0, 0.258, -0.092), v(0, 0.15, -0.134)]), 18, 0.017, 7);
+  add(one, comb.scale(0.55, 1, 1), mats.trim);
+}
+
+/** A sword stood on its point before him, its hilt under his hands: a fullered blade, a guard drawn down at its ends. */
+function restedSword(node: Node, mats: CastleMats, x: number, z: number): void {
+  board(node, 0.064, 0.7, 0.018, x, 0.2, z, mats.trim, { ease: 0.007 });
+  add(node, shapes.cylinder(0.0452, 0.004, 0.11, 4, 1, true, Math.PI / 4).scale(1, 1, 0.3), mats.trim, x, 0.146, z);
+  for (const face of [-1, 1]) board(node, 0.013, 0.52, 0.002, x, 0.36, z + face * 0.0098, mats.stoneShade, { ease: 0 }).castShadow = false;
+  const guard = [v(x - 0.152, 0.888, z), v(x - 0.12, 0.905, z), v(x, 0.915, z), v(x + 0.12, 0.905, z), v(x + 0.152, 0.888, z)];
+  add(node, shapes.tube(new shapes.CatmullRom3(guard), 14, 0.0165, 7), mats.marble);
+  for (const end of [guard[0], guard[4]]) add(node, shapes.sphere(0.024, 9, 7), mats.marble, end.x, end.y, end.z);
+  drum(node, 0.021, 0.022, 0.2, x, 0.922, z, mats.trim, 10);
+  add(node, shapes.sphere(0.039, 12, 9), mats.marble, x, 1.14, z);
+}
 
 export function stoneKnight(node: Node, mats: CastleMats, office: Office = 'stair'): void {
   const ivory = mats.marble, grey = mats.trim, edge = mats.gold;
@@ -47,7 +108,7 @@ export function stoneKnight(node: Node, mats: CastleMats, office: Office = 'stai
     const a = k * 0.38;
     pole(node, v(Math.sin(a) * 0.243, 0.57, Math.cos(a) * 0.19),
       v(Math.sin(a) * 0.175, 0.88, Math.cos(a) * 0.135), 0.012, grey, 6);
-    pip(Math.sin(a) * 0.238, 0.61, Math.cos(a) * 0.19, 0.009);
+    pip(Math.sin(a) * 0.238, 0.61, Math.cos(a) * 0.19, 0.009, grey);
   }
   for (const y of [0.822, 0.884, 0.97]) carved([[y, 0.198], [y + 0.014, 0.202], [y + 0.068, 0.175]], 0.81, grey);
   carved([[0.933, 0.194], [0.96, 0.195]], 0.82, edge);
@@ -58,7 +119,7 @@ export function stoneKnight(node: Node, mats: CastleMats, office: Office = 'stai
     for (let k = 0; k < 3; k++) {
       const x = s * (0.232 + 0.014 * k), y = 1.236 - 0.047 * k;
       add(node, shapes.sphere(1, 12, 8).scale(0.11, 0.102 - k * 0.009, 0.133), k === 1 ? grey : ivory, x, y, 0);
-      pip(x, y, 0.13, 0.012);
+      pip(x, y, 0.13, 0.012, grey);
     }
     curl([v(0, 1.07, 0.165), v(s * 0.105, 1.151, 0.173), v(s * 0.18, 1.232, 0.124)], 0.015, grey);
     curl([v(0, 1.163, 0.198), v(s * 0.091, 1.19, 0.185), v(s * 0.165, 1.249, 0.126)], 0.009, edge);
@@ -73,30 +134,15 @@ export function stoneKnight(node: Node, mats: CastleMats, office: Office = 'stai
     pip(hand.x, hand.y, hand.z, 0.061, ivory);
     for (let k = -1; k <= 1; k++) pip(hand.x, hand.y + 0.023 * k, hand.z + 0.044, 0.018, grey).scale.x = 1.72;
   }
-  // Visor, nasal ridge, flared cheek plates, hinge studs and crest.
-  carved([[1.319, 0.098], [1.371, 0.116], [1.488, 0.124], [1.564, 0.104], [1.608, 0.07], [1.635, 0]], 1.11);
-  for (const s of [-1, 1]) {
-    curl([v(s * 0.006, 1.473, 0.146), v(s * 0.062, 1.484, 0.137), v(s * 0.105, 1.493, 0.084)], 0.012, mats.dark);
-    curl([v(0, 1.501, 0.137), v(s * 0.074, 1.516, 0.108), v(s * 0.115, 1.51, 0.049)], 0.016);
-    pip(s * 0.127, 1.47, 0, 0.018);
-    for (let i = 0; i < 3; i++) pip(s * (0.033 + i * 0.019), 1.416 + i * 0.009, 0.136 - i * 0.006, 0.009, mats.dark);
-  }
-  pole(node, v(0, 1.353, 0.119), v(0, 1.518, 0.136), 0.016, grey, 6);
+  helm(node, mats, 1.366, !captain);
   if (captain) {
     drum(node, 0.129, 0.125, 0.036, 0, 1.531, 0, edge, 16);
     for (let i = 0; i < 8; i++) {
       const a = TAU * i / 8;
       add(node, shapes.cone(0.036, i % 2 ? 0.083 : 0.13, 4), edge, 0.11 * Math.sin(a), 1.588, 0.11 * Math.cos(a));
     }
-  } else {
-    curl([v(0, 1.495, 0.119), v(0, 1.649, 0.019), v(0, 1.58, -0.107)], 0.021, grey);
   }
-  const x = shield ? 0.172 : lamp ? -0.129 : 0;
-  add(node, shapes.octahedron(1, 0).scale(0.047, 0.411, 0.023), ivory, x, 0.501, 0.27);
-  block(node, 0.06, 0.5, 0.026, x, 0.405, 0.27, ivory);
-  block(node, 0.276, 0.035, 0.048, x, 0.898, 0.27, edge);
-  drum(node, 0.021, 0.022, 0.2, x, 0.922, 0.27, grey, 10);
-  pip(x, 1.13, 0.27, 0.039);
+  restedSword(node, mats, shield ? 0.172 : lamp ? -0.129 : 0, 0.27);
   if (shield) {
     const disc = add(node, shapes.cylinder(0.235, 0.235, 0.051, 24).rotateX(Math.PI / 2), grey, -0.2, 0.94, 0.35);
     disc.scale.y = 1.24;

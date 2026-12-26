@@ -10,15 +10,19 @@ import { surface } from './surfaces';
 import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
 
 /** what a piece is made of */
-export type Stuff = 'cloth' | 'metal';
+export type Stuff = 'cloth' | 'metal' | 'skin';
+const STUFFS = ['cloth', 'metal', 'skin'] as const satisfies readonly Stuff[];
 /** which joints a point of a piece follows and by how much, told to `by`; the point's in the body's frame, at rest */
 export type Weights = (at: Vec3, by: (joint: Node, share: number) => void) => void;
+
+/** a piece's attribute saying how much of the light comes to each point of it (0 to 1), if any's lost in its folds */
+export const FOLD_SHADE = 'foldShade';
 
 /** metres a repeat of the weave covers */
 const WEAVE = 0.5;
 
 let stuffs: Record<Stuff, LitMaterial> | null = null;
-/** the two materials every body's clothes are drawn in */
+/** the materials every body's clothes are drawn in, and what of him they leave bare */
 function materials(): Record<Stuff, LitMaterial> {
   const white = { color: 0xffffff, vertexColors: true, side: DoubleSide } as const;
   const weave = pbrMaterialMaps(cloth(), 1, 0.9);
@@ -27,6 +31,8 @@ function materials(): Record<Stuff, LitMaterial> {
     cloth: new LitMaterial({ ...white, map: surface('weave'), normalMap: weave.normalMap, normalScale: weave.normalScale, roughness: 0.92 }),
     metal: new LitMaterial({ ...white, normalMap: plate.normalMap, normalScale: plate.normalScale, roughness: 0.42,
       metalness: 0.72 }),
+    // (in the clothes' weave, a bare arm read as a knitted sleeve)
+    skin: new LitMaterial({ ...white, roughness: 0.62 }),
   });
 }
 
@@ -38,7 +44,7 @@ const point = new Vec3();
 
 /** The clothes of one body, collected piece by piece (all at once, its joints at rest) and then hung on it. */
 export class Dress {
-  private readonly pieces: Record<Stuff, Geometry[]> = { cloth: [], metal: [] };
+  private readonly pieces: Record<Stuff, Geometry[]> = { cloth: [], metal: [], skin: [] };
   private readonly joints: Node[] = [];
 
   constructor(private readonly root: Node) {
@@ -53,6 +59,8 @@ export class Dress {
   /** `geometry` (in `joint`'s frame) hung on `joint` alone, or by `weights`. */
   add(geometry: Geometry, hex: number, joint: Node, stuff: Stuff = 'cloth', weights?: Weights): this {
     const piece = geometry.index ? geometry.toNonIndexed() : geometry;
+    // (how lit each point is by how deep it lies in a fold: tailoring.ts)
+    const folded = piece.attributes[FOLD_SHADE];
     for (const name of Object.keys(piece.attributes)) {
       if (!['position', 'normal', 'uv'].includes(name)) piece.deleteAttribute(name);
     }
@@ -73,7 +81,8 @@ export class Dress {
       uv[i * 2 + 1] = point.y / WEAVE;
       // Soften the underside of cloth folds and darken the hem where it brushes the ground.
       const face = piece.attributes.normal.getY(i);
-      const shade = stuff === 'metal' ? 1 : (0.93 + 0.07 * face) * Math.min(1, 0.77 + point.y * 0.65);
+      const shade = stuff !== 'cloth' ? 1 : (0.93 + 0.07 * face) * Math.min(1, 0.77 + point.y * 0.65)
+        * (folded ? folded.getX(i) : 1);
       colours.set([colour.r * shade, colour.g * shade, colour.b * shade], i * 3);
       if (!weights) {
         bones[i * 4] = own;
@@ -98,7 +107,7 @@ export class Dress {
   /** The clothes hung on the body, a mesh a material; under `kind`, a geometry shared by every body dressed alike. */
   hang(kind?: string): Mesh[] {
     const kept = kind ? MADE.get(kind) : undefined;
-    const made = kept ?? (['cloth', 'metal'] as const).filter((stuff) => this.pieces[stuff].length)
+    const made = kept ?? STUFFS.filter((stuff) => this.pieces[stuff].length)
       .map((stuff) => ({ stuff, geometry: mergeGeometries(this.pieces[stuff])! }));
     if (kind && !kept) MADE.set(kind, made);
     const skeleton = new Skeleton(this.joints as unknown as Bone[]);

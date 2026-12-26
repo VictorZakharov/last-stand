@@ -1,385 +1,265 @@
-// The keep's joinery and its small things, each built once and stood where a room wants it (dressing.ts below stairs,
-// upperRooms.ts above): chairs, stools, chests, presses, beds, tapestries, shields and swords on a wall, and what lies
-// on a table. Each takes its node (its frame: its own middle on the floor, or a wall's face at z = 0, the room to +z).
+// The keep's joined furniture, each piece built once and stood where a room wants it (dressing.ts below stairs,
+// upperRooms.ts above): tables, chairs, stools, chests, presses, settles, beds and a lectern, of eased and turned walnut
+// with carving, gilt and velvet on them (joinery.ts), to the Homestead's furniture's measure (src/furniture). What lies
+// on them is wares.ts'. Each takes its node (its frame: its own middle on the floor, or a wall's face at z = 0, the
+// room to +z).
 import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { mulberry, TAU } from '../../util';
-import { add, block, drum, pole } from './kit';
+import { TAU } from '../../util';
+import { coverlet, pillow, ticking } from './bedding';
+import { boots } from './clothing';
+import {
+  board, boss, crest, cushion, fine, framed, frieze, padded, panel, pull, raked, relief, roundFrieze, SECTIONS, strap, stud, trim,
+  turned, type Paint,
+} from './joinery';
+import { roundMoulding } from './eased';
+import { add, drum } from './kit';
 import type { CastleMats } from './mats';
 import { rest } from './rest';
+import { openBook } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-type Material = CastleMats[keyof CastleMats];
 
-/** A lit candle, its foot at y. */
-export function candle(node: Node, mats: CastleMats, x: number, y: number, z: number, high = 0.16): void {
-  drum(node, 0.018, 0.02, high, x, y, z, mats.wax, 8);
-  const flame = add(node, shapes.sphere(0.013, 8, 6), mats.flame, x, y + high + 0.026, z);
-  flame.scale.y = 2;
-  flame.castShadow = false;
-}
-
-/** A turned vessel from its half profile (radius, height). */
-export function vessel(node: Node, profile: readonly (readonly [number, number])[], x: number, y: number, z: number, material: Material,
-  sides = 16): void {
-  add(node, shapes.lathe(profile.map(([r, high]) => new Vec2(r, high)), sides), material, x, y, z);
-}
-/** a jug's, a bowl's, a cup's and a flask's half profiles */
-export const JUG = [[0, 0], [0.07, 0], [0.095, 0.1], [0.05, 0.21], [0.065, 0.27]] as const;
-export const BOWL = [[0, 0], [0.08, 0], [0.16, 0.08], [0.17, 0.09], [0.075, 0.015], [0, 0.015]] as const;
-export const CUP = [[0, 0], [0.035, 0], [0.012, 0.02], [0.012, 0.06], [0.04, 0.09], [0.036, 0.13]] as const;
-export const FLASK = [[0, 0], [0.05, 0], [0.06, 0.05], [0.018, 0.13], [0.018, 0.18], [0.026, 0.19]] as const;
-
-/** A table: its top, a frieze under it, four square legs and their stretchers. */
+/** A table: a moulded top, a carved arcade under it, four turned legs and the stretchers between them. */
 export function table(node: Node, mats: CastleMats, wide: number, deep: number, high = 0.78): void {
-  block(node, wide, 0.06, deep, 0, high - 0.06, 0, mats.planks);
-  for (const s of [-1, 1]) {
-    block(node, wide - 0.09, 0.017, 0.021, 0, high - 0.052, s * (deep / 2 - 0.006), mats.straw);
+  const lip = 0.02;
+  board(node, wide - lip * 2, 0.045, deep - lip * 2, 0, high - 0.045, 0, mats.planks);
+  trim(node, SECTIONS.rail, wide - lip * 2, deep - lip * 2, lip, 0.042, 0, high - 0.044, -deep / 2 + lip, mats.timber, false);
+  const [halfX, halfZ] = [wide / 2 - 0.09, deep / 2 - 0.09];
+  const under = high - 0.045;
+  for (const side of [-1, 1]) {
+    board(node, halfX * 2 - 0.05, 0.1, 0.024, 0, under - 0.1, side * halfZ, mats.timber);
+    board(node, 0.024, 0.1, halfZ * 2 - 0.05, side * halfX, under - 0.1, 0, mats.timber);
+    frieze(node, mats, 'arcade', halfX * 2 - 0.08, 0.082, 0, under - 0.05, side * (halfZ + 0.012), { turn: side < 0 ? Math.PI : 0 });
+    frieze(node, mats, 'arcade', halfZ * 2 - 0.08, 0.082, side * (halfX + 0.012), under - 0.05, 0, { turn: side * Math.PI / 2 });
     for (const end of [-1, 1]) {
-      const x = end * (wide / 2 - 0.13);
-      block(node, 0.124, 0.101, 0.021, x, high - 0.163, s * (deep / 2 - 0.071), mats.planks);
-      add(node, shapes.box(0.052, 0.052, 0.014).rotateZ(Math.PI / 4), mats.gold, x, high - 0.109, s * (deep / 2 - 0.058));
-    }
-  }
-  block(node, wide - 0.14, 0.1, deep - 0.14, 0, high - 0.16, 0, mats.timber);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) block(node, 0.09, high - 0.16, 0.09, sx * (wide / 2 - 0.13), 0, sz * (deep / 2 - 0.13), mats.timber);
-    for (const sz of [-1, 1]) {
-      for (const y of [0.045, high - 0.238]) {
-        block(node, 0.114, 0.049, 0.114, sx * (wide / 2 - 0.13), y, sz * (deep / 2 - 0.13), mats.planks);
+      const [x, z] = [side * halfX, end * halfZ];
+      board(node, 0.075, 0.13, 0.075, x, under - 0.13, z, mats.timber);
+      for (const [turn, dx, dz] of [[side * Math.PI / 2, side, 0], [end < 0 ? Math.PI : 0, 0, end]]) {
+        boss(node, mats, 'rosette', 0.028, x + dx * 0.0375, under - 0.055, z + dz * 0.0375, { turn });
       }
+      turned(node, 'leg', 0.043, under - 0.13 - 0.12, x, 0.12, z, mats.timber, 10);
+      board(node, 0.07, 0.075, 0.07, x, 0.05, z, mats.timber);
+      turned(node, 'bun', 0.042, 0.05, x, 0, z, mats.timber, 9);
     }
-    block(node, 0.05, 0.06, deep - 0.35, sx * (wide / 2 - 0.13), 0.14, 0, mats.timber);
+    fine(board(node, 0.045, 0.04, halfZ * 2 - 0.07, side * halfX, 0.068, 0, mats.timber));
   }
+  if (wide > 0.8) fine(board(node, halfX * 2 - 0.045, 0.04, 0.06, 0, 0.068, 0, mats.timber));
 }
 
-/** A round table on its turned foot. */
+/** A round table: a moulded top, a carved band under it, and a turned pillar on four sawn feet. */
 export function roundTable(node: Node, mats: CastleMats, r: number, high = 0.78): void {
-  drum(node, r, r - 0.02, 0.06, 0, high - 0.06, 0, mats.planks, 36);
-  for (const offset of [0.045, 0.075]) {
-    add(node, shapes.torus(r - offset, 0.007, 4, 48).rotateX(Math.PI / 2), mats.timber, 0, high + 0.001, 0);
-  }
-  drum(node, r - 0.12, r - 0.14, 0.08, 0, high - 0.14, 0, mats.timber, 28);
-  vessel(node, [[0.3, 0], [0.3, 0.06], [0.14, 0.14], [0.19, 0.3], [0.11, 0.46], [0.2, high - 0.14]], 0, 0, 0, mats.timber, 14);
+  const sides = r > 1 ? 44 : 30;
+  drum(node, r - 0.022, r - 0.022, 0.045, 0, high - 0.045, 0, mats.planks, sides);
+  add(node, roundMoulding(r - 0.022, SECTIONS.rail, 0.022, 0.042, sides), mats.timber, 0, high - 0.044, 0);
+  drum(node, r - 0.14, r - 0.14, 0.1, 0, high - 0.145, 0, mats.timber, sides);
+  roundFrieze(node, mats, 'arcade', r - 0.137, 0.086, high - 0.138, sides);
+  const stout = Math.min(0.24, 0.1 + r * 0.09);
+  turned(node, 'pillar', stout, high - 0.145 - 0.09, 0, 0.09, 0, mats.timber, 16);
+  roundFoot(node, mats, Math.min(r - 0.2, 0.85), stout);
 }
 
-/** A high-backed chair, its cushion where `cushion` says. */
-export function chair(node: Node, mats: CastleMats, x: number, z: number, turn: number, cushion: Material | null = mats.blue): void {
-  const seat = new Node();
-  seat.position.set(x, 0, z);
-  seat.rotation.y = turn;
-  node.add(seat);
-  rest(node, { kind: 'chair', height: cushion ? 0.53 : 0.48, yaw: turn,
-    slide: turn === 0 ? seat : undefined });
-  block(seat, 0.5, 0.06, 0.48, 0, 0.42, 0, mats.planks);
-  if (cushion) block(seat, 0.42, 0.05, 0.4, 0, 0.48, 0.02, cushion);
-  for (const sx of [-1, 1]) {
-    block(seat, 0.06, 0.42, 0.06, sx * 0.21, 0, 0.2, mats.timber);
-    block(seat, 0.06, 1.12, 0.06, sx * 0.21, 0, -0.2, mats.timber);
-    add(seat, shapes.sphere(0.04, 10, 8), mats.timber, sx * 0.21, 1.14, -0.2);
-    block(seat, 0.04, 0.04, 0.34, sx * 0.21, 0.16, 0, mats.timber);
+/** Four feet sawn to a curve under a pillar, each reaching `reach` out. */
+function roundFoot(node: Node, mats: CastleMats, reach: number, stout: number): void {
+  drum(node, stout * 0.9, stout, 0.06, 0, 0.06, 0, mats.timber, 16);
+  for (let k = 0; k < 4; k++) {
+    const foot = framed(node, 0, 0, 0, (TAU * k) / 4 + Math.PI / 4);
+    raked(foot, 'post', 0.045, V(0, 0.09, reach * 0.1), V(0, 0.055, reach * 0.92), mats.timber);
+    board(foot, 0.1, 0.05, 0.16, 0, 0.035, reach * 0.9, mats.timber);
+    turned(foot, 'bun', 0.045, 0.036, 0, 0, reach * 0.92, mats.timber, 9);
   }
-  block(seat, 0.36, 0.42, 0.03, 0, 0.6, -0.2, mats.planks);
-  if (cushion) {
-    for (const side of [-1, 1]) {
-      block(seat, 0.275, 0.322, 0.015, 0, 0.65, -0.2 + side * 0.021, cushion);
-      add(seat, shapes.box(0.103, 0.103, 0.014).rotateZ(Math.PI / 4), mats.straw, 0, 0.81, -0.2 + side * 0.031);
-      add(seat, shapes.sphere(0.026, 7, 5), mats.gold, 0, 0.81, -0.2 + side * 0.039);
-    }
-  }
-  for (const s of [-1, 1]) {
-    for (const y of [0.51, 1.049, 1.109]) drum(seat, 0.046, 0.046, 0.019, s * 0.21, y, -0.2, mats.gold, 9);
-    for (const face of [-1, 1]) {
-      for (const y of [0.699, 0.81, 0.925]) add(seat, shapes.sphere(0.009, 6, 4), mats.gold, s * 0.109, y, -0.2 + face * 0.029);
-      pole(seat, V(s * 0.175, 1.052, -0.2 + face * 0.02), V(0, 1.134, -0.2 + face * 0.02), 0.019, mats.planks);
-    }
-  }
-  add(seat, shapes.box(0.072, 0.072, 0.042).rotateZ(Math.PI / 4), mats.gold, 0, 1.115, -0.2);
-  block(seat, 0.36, 0.07, 0.04, 0, 1.02, -0.2, mats.timber);
 }
 
-/** A three-legged stool. */
+/** A high-backed chair, its velvet where `velvet` says: turned in front, posts to its back, a carved crest over it. */
+export function chair(node: Node, mats: CastleMats, x: number, z: number, turn: number, velvet: Paint | null = mats.velvet): void {
+  const seat = framed(node, x, 0, z, turn);
+  rest(node, { kind: 'chair', height: velvet ? 0.52 : 0.46, yaw: turn, slide: turn === 0 ? seat : undefined });
+  board(seat, 0.52, 0.045, 0.49, 0, 0.415, 0, mats.planks);
+  if (velvet) cushion(seat, mats, 0.45, 0.075, 0.41, 0, 0.452, 0.025, velvet);
+  for (const side of [-1, 1]) {
+    const post = side * 0.215;
+    turned(seat, 'short', 0.034, 0.35, post, 0, 0.2, mats.timber, 8);
+    board(seat, 0.056, 0.07, 0.056, post, 0.345, 0.2, mats.timber);
+    boss(seat, mats, 'rosette', 0.022, post, 0.38, 0.228);
+    board(seat, 0.048, 0.5, 0.048, post, 0, -0.2, mats.timber);
+    turned(seat, 'post', 0.027, 0.55, post, 0.5, -0.2, mats.timber, 8);
+    turned(seat, 'finial', 0.032, 0.1, post, 1.05, -0.2, mats.timber, 8);
+    fine(board(seat, 0.03, 0.035, 0.36, post, 0.15, 0, mats.timber));
+    fine(board(seat, 0.022, 0.065, 0.36, post, 0.35, 0, mats.timber));
+    frieze(seat, mats, 'braid', 0.33, 0.045, side * 0.226, 0.382, 0, { turn: side * Math.PI / 2 });
+  }
+  fine(board(seat, 0.4, 0.035, 0.03, 0, 0.15, 0.02, mats.timber));
+  fine(board(seat, 0.385, 0.068, 0.022, 0, 0.347, 0.205, mats.timber));
+  frieze(seat, mats, 'vine', 0.37, 0.052, 0, 0.381, 0.216);
+  // --- its back: a panel carved behind, padded before, and a crest on two rails ---
+  board(seat, 0.385, 0.045, 0.034, 0, 0.555, -0.2, mats.timber);
+  board(seat, 0.385, 0.045, 0.034, 0, 0.945, -0.2, mats.timber);
+  board(seat, 0.36, 0.35, 0.016, 0, 0.598, -0.2, mats.timber);
+  relief(seat, mats, 'lozenge', 0.33, 0.33, 0, 0.773, -0.208, { turn: Math.PI });
+  if (velvet) {
+    padded(seat, 0.34, 0.325, 0, 0.773, -0.187, velvet);
+    for (let k = 0; k < 7; k++) for (const side of [-1, 1]) stud(seat, side * 0.17, 0.63 + k * 0.047, -0.187, 0.006, mats.gold);
+  } else relief(seat, mats, 'lozenge', 0.33, 0.33, 0, 0.773, -0.192);
+  crest(seat, 0.385, 0.15, 0.03, 0, 0.985, -0.2, mats.timber);
+  for (const side of [0, Math.PI]) boss(seat, mats, 'rosette', 0.05, 0, 1.067, side ? -0.215 : -0.185, { turn: side });
+}
+
+/** A three-legged stool: a dished seat on turned legs, a rung between each two. */
 export function stool(node: Node, mats: CastleMats, x: number, z: number, high = 0.46): void {
-  if (x === 0 && z === 0 && node.name !== "a rider's stool") rest(node, { kind: 'stool', height: high });
-  drum(node, 0.17, 0.165, 0.045, x, high - 0.045, z, mats.planks, 16);
-  for (let k = 0; k < 3; k++) {
+  const at = framed(node, x, 0, z);
+  // (a rider's isn't sat on: his bed is made and his stool stands by it, as he left them)
+  if (x === 0 && z === 0 && node.name !== "a rider's stool") rest(node, { kind: 'stool', height: high - 0.008 });
+  const seat = [[0, 0], [0.13, 0], [0.165, 0.012], [0.172, 0.026], [0.166, 0.04], [0.15, 0.045], [0.08, 0.036], [0, 0.034]] as const;
+  add(at, shapes.lathe(seat.map(([r, y]) => new Vec2(r, y)), 20), mats.planks, 0, high - 0.045, 0);
+  const feet = [0, 1, 2].map((k) => {
     const angle = (TAU * k) / 3 + 0.4;
-    pole(node, V(x + Math.cos(angle) * 0.18, 0, z + Math.sin(angle) * 0.18), V(x + Math.cos(angle) * 0.09, high - 0.04, z + Math.sin(angle) * 0.09), 0.018,
-      mats.timber, 6);
-  }
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const [foot, head] = [V(cos * 0.18, 0, sin * 0.18), V(cos * 0.09, high - 0.035, sin * 0.09)];
+    raked(at, 'short', 0.024, foot, head, mats.timber);
+    return foot.lerp(head, 0.32);
+  });
+  feet.forEach((from, k) => fine(raked(at, 'post', 0.011, from, feet[(k + 1) % 3], mats.timber, 6)));
 }
 
-/** A round-lidded chest banded in iron, its front to +z. */
+/** A round-lidded chest, its front to +z: three carved panels, a staved lid, iron straps, a lock and a ring at each end. */
 export function chest(node: Node, mats: CastleMats, x: number, z: number, wide = 0.95, turn = 0): void {
-  const box = new Node();
-  box.position.set(x, 0, z);
-  box.rotation.y = turn;
-  node.add(box);
-  block(box, wide, 0.42, 0.5, 0, 0, 0, mats.boards);
-  add(box, shapes.cylinder(0.25, 0.25, wide, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), mats.boards, 0, 0.42, 0);
-  for (const s of [-1, 1]) block(box, 0.05, 0.43, 0.53, s * wide * 0.36, 0, 0, mats.iron);
-  for (const side of [-1, 1]) {
-    const strap = side * wide * 0.36;
-    add(box, shapes.torus(0.253, 0.016, 5, 16, Math.PI).rotateY(Math.PI / 2), mats.iron, strap, 0.42, 0);
-    for (const y of [0.06, 0.35]) add(box, shapes.sphere(0.014, 6, 4), mats.gold, strap, y, 0.267);
+  const box = framed(node, x, 0, z, turn);
+  const [deep, high] = [0.5, 0.42];
+  trim(box, SECTIONS.foot, wide - 0.03, deep - 0.03, 0.026, 0.07, 0, 0.018, -deep / 2 + 0.015, mats.timber, false);
+  for (const side of [-1, 1]) for (const end of [-1, 1]) turned(box, 'bun', 0.045, 0.035, side * (wide / 2 - 0.06), 0, end * 0.18, mats.timber, 9);
+  board(box, wide - 0.03, high - 0.03, deep - 0.03, 0, 0.03, 0, mats.planks);
+  frieze(box, mats, 'braid', wide - 0.06, 0.04, 0, high - 0.03, deep / 2 - 0.015);
+  const strapAt = wide * 0.27;
+  const [mid, side] = [strapAt * 2 - 0.08, wide / 2 - strapAt - 0.07];
+  relief(box, mats, 'palmette', mid, 0.2, 0, 0.225, deep / 2 - 0.015);
+  for (const end of [-1, 1]) {
+    relief(box, mats, 'lozenge', Math.min(side, 0.2), 0.2, end * (strapAt + 0.035 + side / 2), 0.225, deep / 2 - 0.015);
+    relief(box, mats, 'lozenge', 0.24, 0.24, end * (wide / 2 - 0.015), 0.225, 0, { turn: end * Math.PI / 2 });
+    pullRing(box, mats, end * (wide / 2 - 0.012), 0.24, end);
   }
-  add(box, shapes.torus(0.034, 0.008, 5, 12), mats.iron, 0, 0.348, 0.285);
-  block(box, 0.13, 0.15, 0.02, 0, 0.3, 0.262, mats.gold);
+  chestLid(box, mats, wide, deep, high);
+  for (const end of [-1, 1]) {
+    const at = end * strapAt;
+    fine(board(box, 0.045, high - 0.05, 0.01, at, 0.05, deep / 2 - 0.011, mats.iron));
+    fine(add(box, shapes.torus(deep / 2 + 0.006, 0.02, 4, 14, Math.PI).scale(1, 1, 1).rotateY(Math.PI / 2), mats.iron, at, high + 0.012, 0));
+    for (const y of [0.09, 0.19, 0.29, 0.38]) stud(box, at, y, deep / 2 - 0.006, 0.009, mats.gold);
+  }
+  // (its lock)
+  fine(board(box, 0.12, 0.13, 0.012, 0, 0.3, deep / 2 - 0.006, mats.gold));
+  fine(board(box, 0.05, 0.12, 0.016, 0, 0.37, deep / 2 + 0.006, mats.iron));
+  fine(add(box, shapes.circle(0.011, 8), mats.dark, 0, 0.335, deep / 2 + 0.0145));
+}
+/** A ring hung on a chest's end. */
+function pullRing(box: Node, mats: CastleMats, x: number, y: number, end: number): void {
+  pull(framed(box, x, 0, 0, end * Math.PI / 2), mats, 0, y, 0, 0.042);
+}
+/** A chest's lid, coopered of nine staves between two arched ends. */
+function chestLid(box: Node, mats: CastleMats, wide: number, deep: number, high: number): void {
+  const staves = 9, r = deep / 2 - 0.004;
+  for (let k = 0; k < staves; k++) {
+    const angle = Math.PI * ((k + 0.5) / staves);
+    const stave = board(box, wide - 0.05, 0.022, 2 * r * Math.sin(Math.PI / staves / 2) + 0.004, 0, 0, 0, k % 2 ? mats.planks : mats.boards);
+    stave.position.set(0, high + 0.012 + Math.sin(angle) * (r - 0.012), Math.cos(angle) * (r - 0.012));
+    stave.rotation.x = Math.PI / 2 - angle;
+  }
+  for (const end of [-1, 1]) {
+    const arch = add(box, shapes.cylinder(r + 0.006, r + 0.006, 0.03, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), mats.timber, end * (wide / 2 - 0.02), high + 0.01, 0);
+    arch.name = 'lid end';
+  }
+  trim(box, SECTIONS.rail, wide - 0.03, deep - 0.02, 0.02, 0.028, 0, high - 0.008, -deep / 2 + 0.01, mats.timber, false);
 }
 
-/** A tall press against a wall: two panelled doors under a cornice. */
+/** A tall press against a wall: two carved doors over two drawers, turned columns at its corners, a vine under its cornice. */
 export function press(node: Node, mats: CastleMats, wide: number, high: number, deep = 0.55): void {
-  block(node, wide, 0.1, deep, 0, 0, deep / 2, mats.timber);
-  block(node, wide - 0.06, high - 0.2, deep - 0.05, 0, 0.1, (deep - 0.05) / 2, mats.boards);
-  block(node, wide + 0.1, 0.1, deep + 0.06, 0, high - 0.1, (deep + 0.06) / 2, mats.timber);
+  const [inner, front] = [wide - 0.08, deep - 0.05];
+  board(node, inner, high - 0.1, front, 0, 0.05, front / 2, mats.timber);
+  trim(node, SECTIONS.foot, inner, front, 0.045, 0.12, 0, 0, 0, mats.timber);
+  trim(node, SECTIONS.cornice, inner, front, 0.085, 0.15, 0, high - 0.15, 0, mats.timber);
+  frieze(node, mats, 'vine', inner - 0.02, 0.1, 0, high - 0.215, front);
   for (const side of [-1, 1]) {
-    const x = side * (wide - 0.1) / 4;
-    block(node, (wide - 0.16) / 2, high - 0.34, 0.03, x, 0.17, deep - 0.04, mats.timber);
-    for (const y of [0.25, high / 2 + 0.02]) block(node, (wide - 0.16) / 2 - 0.16, high / 2 - 0.32, 0.03, x, y, deep - 0.025, mats.planks);
-    add(node, shapes.sphere(0.025, 10, 8), mats.gold, side * 0.05, high * 0.52, deep - 0.005);
+    frieze(node, mats, 'vine', front - 0.04, 0.1, side * inner / 2, high - 0.215, front / 2, { turn: side * Math.PI / 2 });
+    relief(node, mats, 'tracery', front - 0.1, (front - 0.1) * 1.47, side * inner / 2, high * 0.62, front / 2, { turn: side * Math.PI / 2 });
+    relief(node, mats, 'lozenge', front - 0.1, front - 0.1, side * inner / 2, 0.42, front / 2, { turn: side * Math.PI / 2 });
   }
-}
-
-/** A plain bed for one, its head to -z, made up under `cover`; boots under its foot where `boots`. */
-export function cot(node: Node, mats: CastleMats, cover: Material, boots = false): void {
-  rest(node, { kind: 'bed', height: 0.552 });
-  block(node, 0.92, 0.16, 1.94, 0, 0.22, 0, mats.timber);
-  for (const sx of [-1, 1]) {
-    block(node, 0.08, 0.95, 0.08, sx * 0.45, 0, -0.98, mats.timber);
-    block(node, 0.08, 0.62, 0.08, sx * 0.45, 0, 0.98, mats.timber);
-  }
-  for (const sx of [-1, 1]) {
-    for (const z of [-0.98, 0.98]) {
-      const y = z < 0 ? 0.95 : 0.62;
-      drum(node, 0.064, 0.064, 0.034, sx * 0.45, y - 0.044, z, mats.iron, 8);
-      add(node, shapes.sphere(0.055, 8, 6), mats.planks, sx * 0.45, y + 0.025, z);
-    }
-  }
-  block(node, 0.84, 0.42, 0.04, 0, 0.42, -0.98, mats.planks);
-  block(node, 0.84, 0.16, 0.04, 0, 0.36, 0.98, mats.planks);
-  block(node, 0.82, 0.15, 1.88, 0, 0.38, 0, mats.canvas);
-  block(node, 0.88, 0.09, 1.3, 0, 0.462, 0.27, cover);
-  add(node, shapes.box(0.894, 0.014, 0.26), cover === mats.red ? mats.wine : mats.carpet, 0, 0.558, 0.356);
-  for (const z of [0.565, 0.68]) block(node, 0.879, 0.009, 0.034, 0, 0.549, z, mats.straw);
+  const [sill, head] = [0.36, high - 0.285];
+  fine(trim(node, SECTIONS.rail, inner, front, 0.018, 0.03, 0, sill - 0.03, 0, mats.timber));
+  fine(trim(node, SECTIONS.rail, inner, front, 0.018, 0.03, 0, head, 0, mats.timber));
   for (const side of [-1, 1]) {
-    block(node, 0.026, 0.008, 0.87, side * 0.36, 0.548, 0.118, mats.canvas);
-  }
-  block(node, 0.89, 0.095, 0.22, 0, 0.464, -0.4, mats.canvas);
-  add(node, shapes.sphere(0.2, 14, 10), mats.canvas, 0, 0.57, -0.72).scale.set(1.5, 0.4, 0.8);
-  if (!boots) return;
-  for (const s of [-1, 1]) {
-    drum(node, 0.06, 0.05, 0.3, s * 0.09, 0.03, 1.2, mats.leather, 10);
-    add(node, shapes.sphere(0.055, 10, 8), mats.leather, s * 0.09, 0.045, 1.27).scale.set(0.75, 0.7, 1.7);
-  }
-}
-
-/** A tapestry on a wall, its rod at `y`: a field in one colour bordered in gold, and what's worked on it. */
-export function tapestry(node: Node, mats: CastleMats, x: number, y: number, wide: number, long: number, field: Material, kind: 'hills' | 'riders' | 'star'): void {
-  const hung = new Node();
-  hung.position.set(x, y, 0.07);
-  node.add(hung);
-  pole(hung, V(-wide / 2 - 0.12, 0, 0), V(wide / 2 + 0.12, 0, 0), 0.03, mats.timber);
-  for (const s of [-1, 1]) add(hung, shapes.sphere(0.05, 10, 8), mats.gold, s * (wide / 2 + 0.14), 0, 0);
-  block(hung, wide, long, 0.012, 0, -long - 0.02, 0, field);
-  for (const s of [-1, 1]) block(hung, 0.07, long - 0.3, 0.012, s * (wide / 2 - 0.12), -long + 0.13, 0.008, mats.gold);
-  for (const up of [-0.2, -long + 0.1]) block(hung, wide - 0.19, 0.07, 0.014, 0, up, 0.009, mats.gold);
-  const flat = (shape: ReturnType<typeof shapes.circle>, px: number, py: number, material: Material, z = 0.012): void => {
-    add(hung, shape, material, px, py - long / 2, z).castShadow = false;
-  };
-  const inner = wide / 2 - 0.2;
-  if (kind === 'hills') {
-    // A panorama in a gilt frame. Apply the whole picture exactly once.
-    const picture = shapes.plane(wide - 0.32, long - 0.34, 48, 12);
-    const p = picture.attributes.position;
-    for (let k = 0; k < p.count; k++) {
-      const u = p.getX(k), v = p.getY(k);
-      p.setXYZ(k, u, v, 0.025 + 0.016 * Math.sin(14 * u + 0.23 * v));
-    }
-    picture.computeVertexNormals();
-    add(hung, picture, field === mats.water ? mats.valley : mats.pass, 0, -long / 2, 0.004);
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
-        const x = s * (0.1 + i * 0.25);
-        add(hung, shapes.torus(0.046, 0.009, 5, 10).rotateY(Math.PI / 2), mats.gold, x, -0.018, 0);
-        block(hung, 0.061, 0.12, 0.013, x, -0.17, 0.023, mats.red);
-      }
-      for (let i = 0; i < 21; i++) {
-        const x = s * (0.042 + i * 0.084);
-        add(hung, shapes.cone(0.026, 0.138, 6).rotateZ(Math.PI), i % 3 ? mats.straw : mats.red, x, -long - 0.079, 0);
-      }
-    }
-  } else if (kind === 'riders') {
-    // (nine riders and one before them)
-    for (let k = 0; k < 10; k++) {
-      const px = k === 9 ? 0 : ((k % 3) - 1) * inner * 0.6;
-      const py = k === 9 ? long * 0.27 : long * (0.1 - Math.floor(k / 3) * 0.17);
-      const by = k === 9 ? mats.gold : mats.canvas;
-      flat(shapes.circle(0.075, 14).scale(1.5, 0.75, 1), px, py, by);
-      flat(shapes.circle(0.035, 12), px, py + 0.1, by);
-      flat(shapes.plane(0.016, 0.24), px + 0.07, py + 0.12, by, 0.013);
-    }
-  } else {
-    flat(shapes.ring(inner * 0.62, inner * 0.7, 40), 0, 0, mats.gold);
-    for (let k = 0; k < 8; k++) {
-      const angle = (TAU * k) / 8;
-      const r = k % 2 ? inner * 0.32 : inner * 0.52;
-      flat(shapes.circle(0.09, 3, angle), Math.cos(angle) * r * 0.75, Math.sin(angle) * r * 0.75, k % 2 ? mats.canvas : mats.gold);
-    }
-    flat(shapes.circle(inner * 0.2, 24), 0, 0, mats.gold, 0.014);
+    const leaf = inner / 2 - 0.085;
+    const x = side * (leaf / 2 + 0.006);
+    // (a drawer, and over it a door: linenfold below, tracery above)
+    fine(board(node, leaf, 0.17, 0.022, x, 0.14, front + 0.011, mats.planks));
+    frieze(node, mats, 'braid', leaf - 0.05, 0.05, x, 0.262, front + 0.022);
+    for (const along of [-0.25, 0.25]) pull(node, mats, x + leaf * along, 0.215, front + 0.022);
+    const low = (head - sill) * 0.36;
+    for (const half of [-1, 1]) panel(node, mats, 'linen', leaf / 2, low, x + half * leaf / 4, sill, front, { wide: 0.035 });
+    panel(node, mats, 'tracery', leaf, head - sill - low, x, sill + low, front, { wide: 0.055, deep: 0.026 });
+    for (const y of [sill + low * 0.5, sill + low + 0.03, head - 0.04]) strap(node, leaf * 0.42, side * (leaf + 0.004), y, front + 0.026, -side, mats.iron);
+    pull(node, mats, side * 0.036, sill + low + 0.2, front + 0.026, 0.022);
+    turned(node, 'post', 0.036, head - sill - 0.03, side * (inner / 2 - 0.038), sill, front + 0.03, mats.timber, 9);
   }
 }
 
-/** A round shield, its face to +z. */
-export function shield(node: Node, mats: CastleMats, x: number, y: number, z: number, r = 0.36, face: Material = mats.blue): void {
-  add(node, shapes.cylinder(r, r, 0.035, 28).rotateX(Math.PI / 2), face, x, y, z);
-  add(node, shapes.torus(r, 0.018, 6, 32), mats.iron, x, y, z + 0.015);
-  add(node, shapes.sphere(0.08, 14, 8), mats.steel, x, y, z + 0.02).scale.z = 0.7;
-  block(node, 0.035, r * 1.7, 0.012, x, y - r * 0.85, z + 0.018, mats.gold);
-}
-
-/** A sword against a wall, its middle at (x, y), turned `turn` from hanging point down. */
-export function sword(node: Node, mats: CastleMats, x: number, y: number, z: number, turn = 0): void {
-  const one = new Node();
-  one.position.set(x, y, z);
-  one.rotation.z = turn;
-  node.add(one);
-  block(one, 0.05, 0.82, 0.012, 0, -0.62, 0, mats.steel);
-  block(one, 0.22, 0.032, 0.035, 0, 0.2, 0, mats.gold);
-  block(one, 0.032, 0.15, 0.03, 0, 0.232, 0, mats.leather);
-  add(one, shapes.sphere(0.03, 10, 8), mats.gold, 0, 0.4, 0);
-}
-
-/** A sconce on a wall, its two candles lit (they burn, and light nothing: the place's ten lights are its lamps'). */
-export function sconce(node: Node, mats: CastleMats, x: number, y: number): void {
-  block(node, 0.12, 0.34, 0.03, x, y - 0.12, 0.015, mats.iron);
-  for (const s of [-1, 1]) {
-    pole(node, V(x, y - 0.02, 0.03), V(x + s * 0.13, y, 0.17), 0.012, mats.iron, 6);
-    drum(node, 0.045, 0.025, 0.03, x + s * 0.13, y, 0.17, mats.iron, 10);
-    candle(node, mats, x + s * 0.13, y + 0.03, 0.17, 0.13);
-  }
-}
-
-/** A tall iron stand of five candles. */
-export function candelabrum(node: Node, mats: CastleMats): void {
-  drum(node, 0.05, 0.24, 0.08, 0, 0, 0, mats.iron, 6);
-  drum(node, 0.022, 0.028, 1.4, 0, 0.08, 0, mats.iron, 8);
-  for (let k = 0; k < 5; k++) {
-    const x = (k - 2) * 0.15, y = 1.5 - Math.abs(k - 2) * 0.07;
-    pole(node, V(0, 1.2, 0), V(x, y, 0), 0.011, mats.iron);
-    drum(node, 0.04, 0.03, 0.02, x, y, 0, mats.iron, 10);
-    candle(node, mats, x, y + 0.02, 0);
-  }
-}
-
-/** A pile of books lying one on another, each turned a little. */
-export function bookPile(node: Node, mats: CastleMats, x: number, y: number, z: number, count: number, seed: number): void {
-  const rng = mulberry(seed);
-  let up = y;
-  for (let k = 0; k < count; k++) {
-    const thick = 0.035 + rng() * 0.04;
-    const book = new Node();
-    book.position.set(x, up, z);
-    book.rotation.y = (rng() - 0.5) * 0.9;
-    node.add(book);
-    const cover = [mats.red, mats.blue, mats.leather, mats.leaf][Math.floor(rng() * 4)];
-    block(book, 0.2, thick, 0.27, 0, 0, 0, cover);
-    block(book, 0.19, thick - 0.012, 0.27, 0.012, 0.006, 0.004, mats.page);
-    up += thick;
-  }
-}
-
-/** Rolls of parchment lying in a heap `wide` across. */
-export function rolls(node: Node, mats: CastleMats, x: number, y: number, z: number, count: number, long = 0.36): void {
-  for (let k = 0; k < count; k++) {
-    const row = k >= Math.ceil(count * 0.6) ? 1 : 0;
-    const along = (row ? k - Math.ceil(count * 0.6) + 0.5 : k) * 0.052;
-    add(node, shapes.cylinder(0.024, 0.024, long + (k % 3) * 0.03, 8).rotateZ(Math.PI / 2), mats.page, x + (k % 2) * 0.02, y + 0.024 + row * 0.043, z + along);
-  }
-}
-
-/** A rug on the floor at `y`: a field, a border and a lozenge or three. */
-export function rug(node: Node, mats: CastleMats, x: number, y: number, z: number, wide: number, deep: number, field: Material, border: Material): void {
-  add(node, shapes.box(wide, 0.01, deep), border, x, y + 0.005, z).castShadow = false;
-  const cloth = shapes.box(wide - 0.3, 0.014, deep - 0.3);
-  const uv = cloth.attributes.uv;
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(wide / 2)), uv.getY(i) * Math.max(1, Math.round(deep / 2)));
-  }
-  add(node, cloth, field === mats.red ? mats.wine : mats.carpet, x, y + 0.007, z).castShadow = false;
-  // Fine inner border and a knotted fringe on the two short ends.
-  const along = wide >= deep;
-  const length = Math.max(wide, deep), breadth = Math.min(wide, deep);
-  for (const sign of [-1, 1]) {
-    const offset = sign * (breadth / 2 - 0.208);
-    add(node, shapes.box(along ? length - 0.39 : 0.024, 0.006, along ? 0.024 : length - 0.39), border,
-      x + (along ? 0 : offset), y + 0.015, z + (along ? offset : 0)).castShadow = false;
-    for (let i = 0; i < 18; i++) {
-      const across = (i - 8.5) * (breadth - 0.14) / 18;
-      const at = sign * (length / 2 + 0.037);
-      add(node, shapes.box(along ? 0.085 : 0.038, 0.006, along ? 0.038 : 0.085), border,
-        x + (along ? at : across), y + 0.006, z + (along ? across : at)).castShadow = false;
+/** A bed for one, its head to -z, made up under `cover`; its rider's boots by it where `shod`. */
+export function cot(node: Node, mats: CastleMats, cover: Paint, shod = false): void {
+  rest(node, { kind: 'bed', height: 0.545 });
+  for (const side of [-1, 1]) {
+    board(node, 0.045, 0.16, 1.9, side * 0.43, 0.24, 0, mats.timber);
+    frieze(node, mats, 'braid', 1.8, 0.07, side * 0.4525, 0.32, 0, { turn: side * Math.PI / 2 });
+    for (const [z, high] of [[-0.98, 0.95], [0.98, 0.62]]) {
+      board(node, 0.066, 0.4, 0.066, side * 0.44, 0.03, z, mats.timber);
+      turned(node, 'bun', 0.038, 0.032, side * 0.44, 0, z, mats.timber, 8);
+      turned(node, 'post', 0.032, high - 0.43, side * 0.44, 0.43, z, mats.timber, 8);
+      turned(node, 'finial', 0.034, 0.09, side * 0.44, high, z, mats.timber, 8);
     }
   }
-  const count = Math.max(1, Math.floor(Math.max(wide, deep) / 1.1));
-  for (let k = 0; k < count; k++) {
-    const at = (k - (count - 1) / 2) * 0.95;
-    add(node, shapes.cylinder(0.3, 0.3, 0.018, 4), border, x + (along ? at : 0), y + 0.009, z + (along ? 0 : at)).castShadow = false;
-    add(node, shapes.cylinder(0.17, 0.17, 0.022, 4), field, x + (along ? at : 0), y + 0.011, z + (along ? 0 : at)).castShadow = false;
-  }
+  board(node, 0.82, 0.36, 0.03, 0, 0.4, -0.98, mats.timber);
+  frieze(node, mats, 'arcade', 0.76, 0.14, 0, 0.665, -0.965);
+  crest(node, 0.82, 0.16, 0.03, 0, 0.76, -0.98, mats.timber);
+  boss(node, mats, 'star', 0.055, 0, 0.845, -0.965);
+  board(node, 0.82, 0.22, 0.03, 0, 0.28, 0.98, mats.timber);
+  frieze(node, mats, 'arcade', 0.76, 0.14, 0, 0.4, 0.995);
+  ticking(node, mats, 0.8, 0.16, 1.88, 0.36, 0);
+  coverlet(node, mats, cover, 0.815, 0.53, 1.32, 0.29, 0.12);
+  pillow(node, mats, 0.56, 0.13, 0.34, 0, 0.53, -0.74);
+  if (shod) boots(framed(node, 0.68, 0, 0.45, 1.1), mats, 0, 0, 0.3);
 }
 
-/** A stack of split logs, `rows` high against a wall. */
-export function logs(node: Node, mats: CastleMats, wide: number, rows: number): void {
-  const across = Math.floor(wide / 0.17);
-  for (let row = 0; row < rows; row++) {
-    for (let k = 0; k < across - (row % 2); k++) {
-      const x = (k - (across - 1 - (row % 2)) / 2) * 0.17;
-      add(node, shapes.cylinder(0.083, 0.08, 0.5 + ((k + row) % 3) * 0.03, 9).rotateX(Math.PI / 2), k % 3 ? mats.timber : mats.planks, x, 0.085 + row * 0.15, 0.32);
-    }
-  }
-}
-
-/** A wicker basket heaped with `what`. */
-export function basket(node: Node, mats: CastleMats, x: number, y: number, z: number, what: Material, size = 1): void {
-  vessel(node, [[0, 0], [0.17, 0], [0.24, 0.2], [0.25, 0.22], [0.225, 0.2], [0.16, 0.03]].map(([r, h]) => [r * size, h * size] as const), x, y, z, mats.straw, 14);
-  for (let k = 0; k < 9; k++) {
-    const angle = k * 2.4, r = Math.sqrt(k / 9) * 0.17 * size;
-    add(node, shapes.sphere(0.06 * size, 10, 8), what, x + Math.cos(angle) * r, y + (0.2 + (k < 4 ? 0.05 : 0)) * size, z + Math.sin(angle) * r);
-  }
-}
-
-/** A globe in its stand, tilted. */
-export function globe(node: Node, mats: CastleMats): void {
-  vessel(node, [[0.24, 0], [0.24, 0.05], [0.06, 0.12], [0.05, 0.5], [0.1, 0.56]], 0, 0, 0, mats.timber, 12);
-  const ball = add(node, shapes.sphere(0.27, 22, 16), mats.water, 0, 0.88, 0);
-  ball.rotation.z = 0.4;
-  for (const [a, b, r] of [[0.3, 0.4, 0.13], [1.7, 0.1, 0.17], [2.9, 0.7, 0.11], [4.2, -0.2, 0.15], [5.3, 0.3, 0.1]]) {
-    const land = add(node, shapes.sphere(r, 10, 8), mats.leaf, Math.cos(a) * Math.cos(b) * 0.155, 0.88 + Math.sin(b) * 0.155, Math.sin(a) * Math.cos(b) * 0.155);
-    land.castShadow = false;
-  }
-  add(node, shapes.torus(0.31, 0.014, 6, 32), mats.gold, 0, 0.88, 0);
-  add(node, shapes.torus(0.33, 0.022, 6, 32).rotateX(Math.PI / 2), mats.timber, 0, 0.88, 0);
-}
-
-/** A lectern, an open book on its slope (read from +z). */
+/** A lectern: a turned pillar on a stepped foot, a carved slope and an open book on it (read from +z). */
 export function lectern(node: Node, mats: CastleMats): void {
-  vessel(node, [[0.25, 0], [0.25, 0.05], [0.07, 0.13], [0.06, 1.0]], 0, 0, 0, mats.timber, 10);
-  const slope = new Node();
-  slope.position.set(0, 1.08, 0);
+  for (const [r, y, high] of [[0.25, 0, 0.045], [0.2, 0.045, 0.04]]) drum(node, r, r + 0.012, high, 0, y, 0, mats.timber, 8);
+  roundFrieze(node, mats, 'braid', 0.207, 0.036, 0.047, 24);
+  turned(node, 'pillar', 0.12, 0.92, 0, 0.085, 0, mats.timber, 12);
+  const slope = framed(node, 0, 1.08, 0);
   slope.rotation.x = 0.5;
-  node.add(slope);
-  block(slope, 0.62, 0.04, 0.46, 0, 0, 0, mats.planks);
-  block(slope, 0.62, 0.05, 0.04, 0, 0.04, 0.21, mats.timber);
-  for (const s of [-1, 1]) add(slope, shapes.box(0.25, 0.03, 0.34), mats.page, s * 0.128, 0.066, -0.02).rotation.z = s * -0.09;
+  board(slope, 0.64, 0.035, 0.46, 0, 0, 0, mats.planks);
+  board(slope, 0.64, 0.055, 0.03, 0, 0.012, 0.225, mats.timber);
+  frieze(slope, mats, 'vine', 0.6, 0.046, 0, 0.04, 0.24);
+  for (const side of [-1, 1]) turned(slope, 'knob', 0.026, 0.05, side * 0.3, 0.064, 0.225, mats.gold, 9);
+  openBook(slope, mats, 0.52, 0.36, 0, 0.036, -0.02);
 }
 
-/** A bench with a back against a wall (its frame: the wall's face at z = 0), cushioned. */
-export function settle(node: Node, mats: CastleMats, wide: number, cushion: Material = mats.blue): void {
+/** A bench with a back against a wall (its frame: the wall's face at z = 0): linenfold behind, turned arms, velvet squabs. */
+export function settle(node: Node, mats: CastleMats, wide: number, velvet: Paint = mats.velvet): void {
   rest(node, { kind: 'bench', height: 0.54, span: wide / 2 - 0.33, depth: 0.27 });
-  block(node, wide, 0.42, 0.39, 0, 0, 0.265, mats.boards);
-  block(node, wide + 0.06, 0.05, 0.47, 0, 0.42, 0.26, mats.planks);
-  block(node, wide - 0.2, 0.07, 0.38, 0, 0.47, 0.27, cushion);
-  block(node, wide - 0.02, 1.07, 0.05, 0, 0.3, 0.035, mats.boards);
-  block(node, wide + 0.08, 0.07, 0.1, 0, 1.37, 0.055, mats.timber);
-  for (const s of [-1, 1]) block(node, 0.07, 0.72, 0.42, s * (wide / 2 + 0.005), 0, 0.255, mats.timber);
+  const bays = Math.max(2, Math.round(wide / 0.55));
+  const bay = (wide - 0.1) / bays;
+  board(node, wide - 0.06, 0.32, 0.36, 0, 0.1, 0.25, mats.timber);
+  trim(node, SECTIONS.foot, wide - 0.04, 0.43, 0.03, 0.11, 0, 0, 0.005, mats.timber);
+  board(node, wide + 0.04, 0.045, 0.47, 0, 0.42, 0.26, mats.planks);
+  board(node, wide - 0.02, 0.9, 0.03, 0, 0.44, 0.02, mats.timber);
+  for (let k = 0; k < bays; k++) {
+    const x = (k - (bays - 1) / 2) * bay;
+    panel(node, mats, 'linen', bay, 0.56, x, 0.62, 0.035, { wide: 0.045 });
+    relief(node, mats, 'palmette', bay - 0.07, 0.19, x, 0.27, 0.43);
+    cushion(node, mats, bay - 0.02, 0.095, 0.38, x, 0.455, 0.27, velvet);
+  }
+  frieze(node, mats, 'vine', wide - 0.06, 0.12, 0, 1.25, 0.035);
+  trim(node, SECTIONS.cornice, wide - 0.02, 0.05, 0.065, 0.1, 0, 1.34, 0, mats.timber);
+  for (const side of [-1, 1]) {
+    const x = side * (wide / 2 - 0.02);
+    turned(node, 'short', 0.03, 0.26, x, 0.465, 0.43, mats.timber, 9);
+    board(node, 0.075, 0.04, 0.46, x, 0.725, 0.25, mats.timber);
+    boss(node, mats, 'rosette', 0.032, x, 0.745, 0.48);
+  }
 }

@@ -2,14 +2,14 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 
-type Surface = 'firebrick' | 'bay' | 'chestnut' | 'grey' | 'pass' | 'valley' | 'oak' | 'rug' | 'wine' | 'page' | 'chart' | 'stars' | 'weave';
+export type Surface = 'bay' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'grey' | 'oak' | 'page' | 'pass' | 'rug' | 'stars' | 'straw' | 'valley' | 'weave' | 'wine';
 const painted = new Map<Surface, CanvasTexture>();
 
 export function surface(kind: Surface): CanvasTexture {
   const kept = painted.get(kind);
   if (kept) return kept;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = kind === 'weave' || kind === 'firebrick' ? 256 : 512;
+  canvas.width = canvas.height = kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' ? 256 : 512;
   const ctx = canvas.getContext('2d')!;
   const random = mulberry(385);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
@@ -112,7 +112,9 @@ export function surface(kind: Surface): CanvasTexture {
       fill('#120a1627', i, 0, 1, 512);
     }
   } else if (kind === 'oak') {
-    // Long fibres deflected around three knots. The grain wraps around the ends of a board.
+    // Long fibres deflected around three knots. They run up the picture, as the relief's do (core/pbr.ts `wood`) and as a
+    // board's v does: painted across it, every plank was woven like a basket.
+    ctx.setTransform(0, 1, 1, 0, 0, 0);
     fill('#d5be9b', 0, 0, 512, 512);
     const knots = [[112, 88], [345, 202], [216, 405]];
     for (let i = 0; i < 690; i++) {
@@ -164,6 +166,40 @@ export function surface(kind: Surface): CanvasTexture {
         ctx.lineTo(x + len * Math.cos(a), y + len * Math.sin(a));
       }
       ctx.stroke();
+    }
+  } else if (kind === 'cabbage') {
+    // A leaf from its white foot (at the picture's foot) to its green edge, ribbed up its middle and out to its sides.
+    const down = ctx.createLinearGradient(0, 128, 0, 0);
+    for (const [at, colour] of [[0, '#d7dfae'], [0.3, '#a3bd6d'], [0.7, '#68943f'], [1, '#4a7831']] as const) down.addColorStop(at, colour);
+    ctx.fillStyle = down;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#d5e0a8b0';
+    for (let k = -4; k <= 4; k++) {
+      for (let n = 0; n < (k ? 5 : 1); n++) {
+        ctx.lineWidth = k ? 1.1 : 4.5;
+        ctx.beginPath();
+        ctx.moveTo(51, 124 - n * 23);
+        ctx.quadraticCurveTo(51 + k * 7, 108 - n * 23, 51 + k * 14, 78 - n * 23 - Math.abs(k) * 5);
+        ctx.stroke();
+      }
+    }
+  } else if (kind === 'straw') {
+    // Stalks combed up the picture, some lying a little across the rest, dark where one looks down between them.
+    fill('#9c7c43', 0, 0, 512, 512);
+    const shades = ['#5d431fd0', '#c8a561', '#b08c4c', '#e2c581', '#8a6a36', '#d3b26c', '#f0d99a'];
+    for (let i = 0; i < 2600; i++) {
+      const [x, y, long] = [512 * random(), 512 * random(), 60 + 150 * random()];
+      const lean = (random() - 0.5) * (random() > 0.86 ? 60 : 12);
+      ctx.strokeStyle = shades[Math.floor(random() ** (1.6 - i / 2600) * shades.length)];
+      ctx.lineWidth = 0.8 + random() * 2;
+      for (const dx of [-512, 0, 512]) {
+        for (const dy of [-512, 0]) {
+          ctx.beginPath();
+          ctx.moveTo(x + dx, y + dy);
+          ctx.quadraticCurveTo(x + dx + lean * 0.3, y + dy + long / 2, x + dx + lean, y + dy + long);
+          ctx.stroke();
+        }
+      }
     }
   } else if (kind === 'weave') {
     // Twill in alternating herringbone bands. Keep the highlights narrow at portrait distances.

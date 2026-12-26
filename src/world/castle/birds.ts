@@ -1,9 +1,10 @@
-// The castle's birds: Needle, Wren's falcon, on her block till she's sent up to ring the ward and stoops back to it; and
+// The castle's birds: Needle, Wren's falcon, on Wren's fist till she's sent up to ring the ward and comes back to it; and
 // the ravens, who peck about the ward, hop off from whoever walks near, and take to the walls when he comes too close.
-import { DoubleSide, LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
+import { DoubleSide, Euler, LitMaterial, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { PLACES, WARD, type WardSpot } from '../../data/castle';
 import { Sculpt, taperTube } from '../../entities/models/shapes';
+import { FIST } from './fist';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -105,6 +106,11 @@ function buildBird(plumage: Plumage): Bird {
   return { root, body, head, wings, tail, feet };
 }
 
+/** a folded wing: turned back along her, a little in over the tail, and down her flank (rad) */
+const FOLDED = { back: 1.68, down: 1.12 };
+const ALONG = new Vec3(0, 0, 1), UPWARD = new Vec3(0, 1, 0);
+const _turn = new Quat(), _open = new Euler();
+
 /** The wings folded along the body (`open` 0) or spread and beating (1), `beat` their stroke's angle (rad). */
 function wing(bird: Bird, open: number, beat: number, lag = 0, brake = 0): void {
   const lift = clamp((open - 0.23) * 1.38, 0, 1);
@@ -113,14 +119,17 @@ function wing(bird: Bird, open: number, beat: number, lag = 0, brake = 0): void 
   bird.tail.rotation.x = 0.11 + (0.13 + 0.53 * brake - beat * 0.17) * open;
   bird.tail.scale.z = 0.71 + open * 0.29;
   for (const { near, far, side } of bird.wings) {
-    near.scale.x = 0.54 + open * 0.46;
-    near.rotation.set(lerp(0.38, lag * 0.14, open), side * lerp(1.44, 0.1, open), side * lerp(-0.15, beat, open));
+    near.scale.set(0.54 + open * 0.46, 1, lerp(0.58, 1, open));
+    // (folded, a wing lies down her flank with its tip over the tail: laid flat on her back, two stood out behind her)
+    near.position.set(side * lerp(0.084, 0.055, open), lerp(0.006, 0.035, open), lerp(0.052, 0.07, open));
+    near.quaternion.setFromAxisAngle(ALONG, side * -FOLDED.down).multiply(_turn.setFromAxisAngle(UPWARD, side * FOLDED.back))
+      .slerp(_turn.setFromEuler(_open.set(lag * 0.14, side * 0.1, side * beat)), open);
     far.rotation.set(-0.08 * lag, side * lerp(0.18, 0.21 + Math.max(0, lag) * 0.44, open),
       side * (0.4 * beat - lag * 0.53) * open);
     far.scale.x = lerp(0.7, 1 - Math.max(0, lag) * 0.16, open);
   }
   bird.body.position.y = 0.17 - 0.025 * lift;
-  bird.body.rotation.x = lerp(-0.64, -0.045 - 0.4 * brake, open);
+  bird.body.rotation.x = lerp(-0.82, -0.045 - 0.4 * brake, open);
 }
 
 /** what the birds are told each frame: where he stands */
@@ -130,38 +139,46 @@ export interface Birds { update(dt: number, t: number, hero: Hero): void; /** wh
 
 /** Needle's day (s): how long she sits, and how long a ring of the ward takes her */
 const NEEDLE = { sits: 21, flies: 13, high: 9.5, wide: 12.5 };
-/** her block's top (m) */
-const BLOCK_TOP = 1.105;
+/** her block's top (m), where she sits till Wren's there, and how far round from the way Wren faces she looks (rad) */
+const BLOCK_TOP = 1.105, LOOKS = -0.35;
 
-/** Needle on her block, and up over the ward and back to it. */
+/** Needle on the fist, and up over the ward and back to it. */
 function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 } {
   const bird = buildBird(PEREGRINE);
   bird.root.name = 'Needle';
   parent.add(bird.root);
+  // (`home`: the fist, wherever Wren has walked with it)
+  FIST.held = false;
+  FIST.call = 0;
+  FIST.away = false;
   const block = V(PLACES.mews[0], BLOCK_TOP, PLACES.mews[1]);
-  const at = block.clone();
+  const home = block.clone();
+  const at = home.clone();
   const place = (k: number, out: Vec3): Vec3 => {
-    // (up in a widening ring round the ward's middle, and down again; off her block and back onto it)
-    const ring = k * TAU + Math.atan2(block.z, block.x);
+    // (up in a widening ring round the ward's middle, and down again; off the fist and back onto it)
+    const ring = k * TAU + Math.atan2(home.z, home.x);
     const up = Math.sin(Math.PI * k) ** 0.7;
     const off = Math.min(1, k / 0.16, (1 - k) / 0.16);
     const ease = off * off * (3 - 2 * off);
-    const wide = lerp(Math.hypot(block.x, block.z), NEEDLE.wide, up);
-    return out.set(lerp(block.x, Math.cos(ring) * wide, ease), block.y + NEEDLE.high * up * ease, lerp(block.z, Math.sin(ring) * wide, ease));
+    const wide = lerp(Math.hypot(home.x, home.z), NEEDLE.wide, up);
+    return out.set(lerp(home.x, Math.cos(ring) * wide, ease), home.y + NEEDLE.high * up * ease, lerp(home.z, Math.sin(ring) * wide, ease));
   };
   const ahead = V(0, 0, 0);
-  bird.root.position.copy(block);
+  bird.root.position.copy(home);
   let facing = -0.9;
   return {
     at,
     update(t, dt) {
       const day = t % (NEEDLE.sits + NEEDLE.flies);
       const flying = day > NEEDLE.sits;
+      home.copy(FIST.held ? FIST.at : block);
+      FIST.away = flying && day < NEEDLE.sits + NEEDLE.flies * 0.7;
+      FIST.call = flying ? clamp(Math.min((day - NEEDLE.sits - NEEDLE.flies * 0.7) / 1.2, 1), 0, 1) : damp(FIST.call, 0, 3, dt);
       if (!flying) {
-        at.copy(block);
-        const back = -0.9 - facing;
+        at.copy(home);
+        const back = (FIST.held ? FIST.facing + LOOKS : -0.9) - facing;
         facing += damp(0, Math.atan2(Math.sin(back), Math.cos(back)), 6, dt);
-        bird.root.position.copy(block);
+        bird.root.position.copy(home);
         bird.root.rotation.set(0, facing, 0);
         // (a rouse of her feathers now and then)
         const rouse = Math.max(0, Math.sin(t * 0.7) - 0.94) / 0.06;

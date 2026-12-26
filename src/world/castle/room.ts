@@ -17,21 +17,27 @@ import { sunHeight } from '../skyClock';
 import { buildHourSky } from '../villageSky';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
 import { Wall } from '../wall';
+import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
 import { greenMats } from './greenery';
 import { dressWard } from './provisions';
 import { buildGarden } from './garden';
+import { onlyLargeCast } from './kit';
 import { castleLife } from './life';
 import { castleMats } from './mats';
-import { buildWard, SIDES, type Side } from './ward';
+import { buildWard, climbing, SIDES, type Side } from './ward';
 import { buildYard, LAMP } from './yard';
 
 /** the way back's light: its glass's blue */
 const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
 /** the lit windows' and lanterns' glow by day and by night */
 const GLOW = { day: 0.12, night: 1.1 };
+/** the keep's leaded windows seen from the ward: the sky in them by day, its lamps behind them by night */
+const GLASS = { day: 0.07, night: 1.5 };
 /** how far past the walls' outer faces the eye must stand for a side to be cut away (m) */
 const CUT_PAST = -0.4;
+/** how wide the cells its still parts are merged in are (m), and the fewest triangles of a material worth a cell's draw */
+const CELL = { size: 13, least: 3000 };
 /** where he is with no hero in the game (the studio) */
 const NOWHERE = { x: 0, z: 0 };
 /** how far out what bounds the floor may be (m: the corners' towers) */
@@ -42,7 +48,8 @@ const SUN = { x: 13, z: 1, reach: 40 };
 const OUT = WARD.half + WARD.thick / 2, LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
-export function* buildCastle(group: Node): Generator<void, Room, undefined> {
+export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
+  yield stoneAhead();
   const mats = castleMats();
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
@@ -61,10 +68,15 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   yield;
   const green = greenMats();
   dressWard({ group, mats, obstacles, updaters }, green);
+  climbing(ward, green);
   yield;
   const seats: Room['seats'] = [];
   const garden = yield* buildGarden({ group, mats, obstacles, updaters, seats }, ward, green);
   yield;
+  onlyLargeCast(group);
+  // (merged in cells, so what's behind him isn't drawn)
+  group.userData.mergeCell = CELL.size;
+  group.userData.mergeCellLeast = CELL.least;
   // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const node of [...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node)]) {
     node.userData.mergeApart = true;
@@ -140,6 +152,7 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     sky.set(hour, look);
     const night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
     mats.window.emissiveIntensity = Maths.lerp(GLOW.day, GLOW.night, night);
+    ward.glass.emissiveIntensity = Maths.lerp(GLASS.day, GLASS.night, night);
     garden.hour(1 - night);
     strength = LAMP.intensity * Maths.lerp(GLOW.day, 1, night);
     lightGarden();

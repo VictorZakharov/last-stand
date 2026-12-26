@@ -9,12 +9,18 @@ import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import type { Obstacle } from '../../types';
 import { TAU } from '../../util';
 import { boxWithUV } from '../propKit';
+import { windowCurtains } from './curtains';
+import { leadedGlass, leadedWindow } from './glazing';
+import { ceilings } from './hallRoof';
+import { board, panel, pull, SECTIONS, strap, trim } from './joinery';
 import { block } from './kit';
 import type { CastleMats } from './mats';
 import type { KeepOff } from './balustrade';
-import { glaze, lancetMap } from './glass';
+import { dressWalls } from './roomWalls';
 import { buildStorey } from './storey';
-import { opening, SIDES, surround, type Side } from './ward';
+import { doorCase } from './stonework';
+import { opening } from './wallwork';
+import { SIDES, type Side } from './ward';
 
 /** how high the courses left of an inner wall are, seen from above, and of an outer one (m) */
 const LEFT = { inner: 1.0, outer: 0.35 };
@@ -97,54 +103,6 @@ function put(parent: Node, geometry: Geometry, material: LitMaterial, x = 0, y =
   return mesh;
 }
 
-/** A lancet in a wall's inner face (its frame: the face at z = 0, the room to +z), its sill at `y`. */
-function lancet(parent: Node, x: number, y: number, half: number, high: number, mats: CastleMats, glass: LitMaterial): void {
-  // A pair of tied wool curtains upstairs. Fold each strip in the wall's frame, including
-  // the braid at its foot, so the whole treatment vanishes with the wall when seen from above.
-  if (y > UPPER.top) {
-    const rod = y + high + half + 0.23;
-    const fabric = parent.name.endsWith('north') || parent.name.endsWith('west') ? mats.blue : mats.wine;
-    put(parent, shapes.cylinder(0.023, 0.023, 1.98, 8).rotateZ(Math.PI / 2), mats.timber, x, rod, 0.21);
-    for (const sign of [-1, 1]) {
-      put(parent, shapes.sphere(0.06, 9, 6), mats.gold, x + sign, rod, 0.21);
-      const fold = (top: number, bottom: number, lift: number) => {
-        const cloth = shapes.plane(1, 1, 12, 12);
-        const p = cloth.attributes.position;
-        for (let k = 0; k < p.count; k++) {
-          const across = p.getX(k), f = top + (bottom - top) * (0.5 - p.getY(k));
-          const tied = Math.exp(-(((f - 0.65) * 5) ** 2));
-          p.setXYZ(k, sign * (0.548 + 0.16 * tied) + across * (0.58 - 0.41 * tied),
-            -f * 2.23 + 0.019 * f * Math.cos(across * 19), 0.23 + lift + 0.058 * Math.sin(across * 20) * (1 - 0.68 * tied));
-        }
-        cloth.computeVertexNormals();
-        return cloth;
-      };
-      put(parent, fold(0, 1, 0), fabric, x, rod, 0);
-      put(parent, fold(0.944, 0.969, 0.008), mats.straw, x, rod, 0);
-      put(parent, shapes.torus(0.095, 0.025, 5, 12).rotateX(Math.PI / 2), mats.straw, x + sign * 0.71, rod - 1.45, 0.231);
-      put(parent, shapes.cone(0.041, 0.164, 8), mats.straw, x + sign * 0.71, rod - 1.548, 0.319);
-    }
-  }
-  put(parent, glaze(opening(half, high), parent.name, x, half, high, y > UPPER.top), glass, x, y, 0.03).castShadow = false;
-  block(parent, half * 2 + 0.36, 0.14, 0.26, x, y - 0.14, 0.1, mats.trim);
-  for (const side of [-1, 1]) block(parent, 0.16, high, 0.16, x + side * (half + 0.08), y, 0.07, mats.trim);
-  put(parent, shapes.torus(half + 0.08, 0.085, 6, 16, Math.PI), mats.trim, x, y + high, 0.07);
-  // A second order of stone inside the arch and a leaded roundel at its spring.
-  put(parent, shapes.torus(half - 0.01, 0.024, 5, 18, Math.PI), mats.marble, x, y + high, 0.14);
-  for (const side of [-1, 1]) {
-    const jamb = x + side * (half + 0.075);
-    block(parent, 0.21, 0.07, 0.206, jamb, y + high - 0.055, 0.088, mats.marble);
-    block(parent, 0.2, 0.12, 0.19, jamb, y, 0.084, mats.marble);
-    block(parent, 0.038, high - 0.18, 0.042, jamb, y + 0.12, 0.151, mats.marble);
-    block(parent, 0.11, 0.155, 0.143, jamb, y - 0.294, 0.095, mats.trim);
-  }
-  put(parent, shapes.torus(half * 0.42, 0.016, 5, 16), mats.iron, x, y + high, 0.087);
-  put(parent, shapes.box(0.12, 0.12, 0.03).rotateZ(Math.PI / 4), mats.blue, x, y + high, 0.101);
-  put(parent, shapes.sphere(0.036, 8, 5), mats.gold, x, y + high, 0.124);
-  // Two narrow saddle bars leave the central emblem unobstructed.
-  for (const bar of [0.215, 0.707]) block(parent, half * 2, 0.016, 0.024, x, y + bar * (high + half), 0.06, mats.iron);
-}
-
 /** The floors: the hall's and the west rooms' slabs, the east rooms' boards. */
 function floors(group: Node, mats: CastleMats): void {
   const wide = INSIDE.x - HALL.half;
@@ -156,13 +114,19 @@ function floors(group: Node, mats: CastleMats): void {
   slab(wide, INSIDE.z * 2, HALL.half + wide / 2, 0, mats.floor);
 }
 
-/** The way out in the south wall's inner face: the keep's two leaves, shut, their straps and their rings. */
+/** The way out in the south wall's inner face: the keep's two great leaves, shut, each framed and carved, on straps of iron. */
 function wayOut(face: Node, mats: CastleMats): void {
-  put(face, opening(DOOR.half, DOOR.spring), mats.planks, 0, 0.02, 0.05);
-  surround(face, DOOR.half, DOOR.spring, 0.1, mats);
-  block(face, 0.05, DOOR.spring + DOOR.half, 0.04, 0, 0, 0.07, mats.dark);
-  for (const y of [0.54, 1.45, 2.35]) block(face, DOOR.half * 2 - 0.05, 0.12, 0.05, 0, y, 0.08, mats.iron);
-  for (const side of [-1, 1]) put(face, shapes.torus(0.12, 0.022, 6, 16), mats.iron, side * 0.26, 1.2, 0.14);
+  const { half, spring } = DOOR;
+  put(face, opening(half, spring), mats.planks, 0, 0.02, 0.05);
+  doorCase(face, mats, half, spring);
+  board(face, 0.09, spring + half - 0.03, 0.06, 0, 0.02, 0.08, mats.timber);
+  for (const side of [-1, 1]) {
+    for (const [name, y0, high] of [['lozenge', 0.1, 0.52], ['linen', 0.68, 0.86], ['tracery', 1.6, 0.86]] as const) {
+      for (const column of [0, 1]) panel(face, mats, name, 0.55, high, side * (0.34 + column * 0.57), y0, 0.054, { wide: 0.05 });
+    }
+    for (const y of [0.65, 1.57, 2.49]) strap(face, 1.08, side * (half - 0.02), y, 0.088, -side, mats.iron);
+    pull(face, mats, side * 0.14, 1.2, 0.092, 0.075);
+  }
 }
 
 /** The outer walls, each a node with its inner face at z = 0 and the room to +z. */
@@ -186,19 +150,9 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
     if (along === halfX) {
       stretch(-halfX - thick, halfX + thick, HALL.high);
     } else stretch(-halfZ, halfZ, HALL.high);
-    // (a string course round the rooms, open at the way out)
-    const end = along === halfX ? halfX : halfZ - 0.075;
-    const door = side === 'south' ? DOOR.half + 0.45 : 0;
-    for (const [begins, ends] of door ? [[-end, -door], [door, end]] : [[-end, end]]) {
-      const length = ends - begins, centre = (begins + ends) / 2;
-      block(node, length - 0.14, 0.112, 0.081, centre, 0.045, 0.043, mats.timber);
-      block(node, length - 0.14, 0.05, 0.102, centre, 1.059, 0.044, mats.timber);
-      for (let k = begins + 0.35; k < ends - 0.3; k += 0.82) {
-        if (side === 'east' && k > 0) continue; // behind the library shelves
-        block(node, 0.058, 0.76, 0.059, k, 0.148, 0.028, mats.timber);
-      }
-      block(node, ends - begins, 0.16, 0.09, (begins + ends) / 2, 0.9, 0.03, mats.trim);
-    }
+    // (a string course round the kitchen; the other rooms are panelled or boarded: roomWalls.ts)
+    const course = side === 'west' ? [thick / 2, halfZ] : side === 'south' ? [HALL.half + thick, halfX] : null;
+    if (course) trim(node, SECTIONS.rail, course[1] - course[0], 0.02, 0.05, 0.13, (side === 'west' ? -1 : 1) * (course[0] + course[1]) / 2, 0.9, 0, mats.trim);
     const at = new Mat4().makeRotationY(turn).setPosition(x, 0, z);
     solids.push({ geometry: boxWithUV((along + thick) * 2, HALL.high, thick, TEXEL).translate(0, HALL.high / 2, -thick / 2), at,
       name: `keep ${side}` });
@@ -210,50 +164,28 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
   };
   // (the hall's great lancets over the seat, and the rooms')
   for (const s of [-1, 1]) {
-    lancet(sides.north, s * 3.7, 2.7, 0.42, 2.4, mats, glass);
-    lancet(sides.north, s * 11, 1.75, 0.34, 1.2, mats, glass);
-    lancet(sides.south, s * 3.6, 2.7, 0.42, 2.4, mats, glass);
-    lancet(sides.south, s * 11, 1.75, 0.34, 1.2, mats, glass);
-    lancet(sides.west, s * 8.6, 1.75, 0.34, 1.2, mats, glass);
-    lancet(sides.east, s * 3.4, 2.72, 0.34, 0.95, mats, glass);
+    leadedWindow(sides.north, mats, s * 3.7, 2.7, 0.42, 2.4, glass);
+    leadedWindow(sides.north, mats, s * 11, 1.75, 0.34, 1.2, glass);
+    leadedWindow(sides.south, mats, s * 3.6, 2.7, 0.42, 2.4, glass);
+    leadedWindow(sides.south, mats, s * 11, 1.75, 0.34, 1.2, glass);
+    leadedWindow(sides.west, mats, s * 8.6, 1.75, 0.34, 1.2, glass);
+    // (over what stands under it, its arch under the plate its joists rest on)
+    leadedWindow(sides.east, mats, s * 3.4, 2.72, 0.34, 0.48, glass);
     // (upstairs, two to a room's end and two along it)
-    for (const x of [9.4, 12.8]) {
-      lancet(sides.north, s * x, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
-      lancet(sides.south, s * x, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
-    }
-    for (const z of [3.4, 8.6]) {
-      lancet(sides.west, s * z, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
-      lancet(sides.east, s * z, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
+    const [sill, half, high] = [UPPER.top + 1.05, 0.38, 1.4];
+    for (const [side, places, wool] of [
+      [sides.north, [9.4, 12.8], mats.blue], [sides.south, [9.4, 12.8], mats.madder],
+      [sides.west, [3.4, 8.6], mats.blue], [sides.east, [3.4, 8.6], mats.madder],
+    ] as const) {
+      for (const at of places) {
+        leadedWindow(side, mats, s * at, sill, half, high, glass);
+        windowCurtains(side, mats, s * at, sill + high + half + 0.23, wool);
+      }
     }
   }
   wayOut(sides.south, mats);
   rose(sides.south, 6.75, mats, stained);
   return sides;
-}
-
-/** A woven landscape on a brass-ended rail. Folds are in the mesh to catch passing light. */
-function arras(wall: Node, mats: CastleMats, x: number, y: number, z: number, reverse: boolean, moon: boolean): void {
-  const frame = new Node();
-  frame.position.set(x, y, z);
-  frame.rotation.y = reverse ? Math.PI : 0;
-  wall.add(frame);
-  const cloth = shapes.plane(2.14, 1.89, 48, 8);
-  const p = cloth.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i), v = p.getY(i);
-    p.setXYZ(i, u, v - 0.038 * Math.cos(u * 4), 0.079 + 0.038 * Math.cos(u * 17 + v * 0.33));
-  }
-  cloth.computeVertexNormals();
-  put(frame, cloth, moon ? mats.pass : mats.valley, 0, 0, 0);
-  put(frame, shapes.cylinder(0.031, 0.031, 2.52, 10).rotateZ(Math.PI / 2), mats.timber, 0, 1.024, 0.073);
-  for (const sign of [-1, 1]) {
-    put(frame, shapes.sphere(0.072, 10, 7), mats.gold, sign * 1.26, 1.024, 0.073);
-    block(frame, 0.072, 0.15, 0.12, sign * 1.14, 0.936, 0.038, mats.iron);
-  }
-  for (let k = -3; k <= 3; k++) {
-    block(frame, 0.088, 0.19, 0.022, k * 0.32, 0.875, 0.079, mats.straw);
-    put(frame, shapes.cone(0.035, 0.132, 6).rotateZ(Math.PI), mats.straw, k * 0.32, -0.997 - 0.038 * Math.cos(k * 1.28), 0.077);
-  }
 }
 
 /** The walls between the hall and the rooms, and between the rooms: their lowest courses, and the rest over them. */
@@ -299,19 +231,6 @@ function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['
       }
       for (const at of along) {
         solid(half * 2, at, floor + spring + half * 0.8, high, 'keep doorway');
-        const frame = new Node();
-        frame.position.set(at, floor, 0);
-        node.add(frame);
-        surround(frame, half, spring, 0, mats);
-      }
-      // The backs of the gallery walls face the private rooms. Cut the hangings away with the masonry.
-      for (const z of [-2.15, 7.68]) {
-        arras(node, mats, side * z, floor + 2.32, -thick, true, (z < 0) !== aloft);
-      }
-      for (const { middle, long } of lengths(-halfZ, halfZ, along)) {
-        if (long < 0.5) continue;
-        block(node, long - 0.092, 0.13, 0.12, middle, high - 0.36, -thick, mats.timber);
-        block(node, long - 0.13, 0.026, 0.075, middle, high - 0.401, -thick - 0.023, mats.gold);
       }
       // --- between the two rooms off it ---
       const long = halfX - HALL.half - thick;
@@ -319,19 +238,6 @@ function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['
       const [from, to] = [middle - long / 2, middle + long / 2];
       put(stump, courses(from, to, floor, cut, thick), mats.plaster);
       put(nodes.between, courses(from, to, cut, high, thick), mats.plaster);
-      // Painted frieze and carved corbels on both faces of the central partition.
-      for (const sign of [-1, 1]) {
-        const z = sign * (thick / 2 + 0.022);
-        block(nodes.between, long - 0.12, 0.25, 0.056, middle, high - 0.59, z, aloft ? mats.blue : mats.timber);
-        for (const h of [0.578, 0.389]) block(nodes.between, long - 0.17, 0.02, 0.032, middle, high - h, z + sign * 0.025, mats.straw);
-        for (let k = -8; k <= 8; k++) {
-          const x = middle + k * 0.51;
-          put(nodes.between, shapes.box(0.09, 0.09, 0.021).rotateZ(Math.PI / 4), mats.gold, x, high - 0.47, z + sign * 0.039);
-          if (k % 4) continue;
-          block(nodes.between, 0.204, 0.23, 0.208, x, high - 0.33, z + sign * 0.064, mats.timber);
-          put(nodes.between, shapes.box(0.136, 0.35, 0.143).rotateX(sign * 0.56), mats.planks, x, high - 0.7, z + sign * 0.073);
-        }
-      }
       solids.push({ geometry: shapes.box(long, solidHigh - solidLow, thick), aloft,
         at: new Mat4().makeTranslation(middle, (solidLow + solidHigh) / 2, 0), name: 'keep between', inner: true });
     }
@@ -366,47 +272,17 @@ function rose(face: Node, y: number, mats: CastleMats, [blue, red, gold]: Staine
   }
 }
 
-/** The ceilings: the hall's great beams and their braces, the rooms' joists. */
-function ceilings(group: Node, mats: CastleMats): Node {
-  const ceiling = new Node();
-  ceiling.name = 'keep ceiling';
-  group.add(ceiling);
-  const { x: halfX, z: halfZ } = INSIDE;
-  block(ceiling, HALL.half * 2 + 1, 0.12, halfZ * 2 + 1, 0, HALL.high, 0, mats.boards).castShadow = false;
-  for (let z = -10; z <= 10; z += 4) {
-    block(ceiling, HALL.half * 2 - 0.004, 0.34, 0.3, 0, HALL.high - 0.36, z, mats.timber);
-    for (const side of [-1, 1]) {
-      // Seat the heel against the wall and the head under the transverse beam.
-      const x = side * (HALL.half - 0.14);
-      block(ceiling, 0.31, 1.54, 0.35, x, HALL.high - 1.87, z, mats.timber);
-      block(ceiling, 0.36, 0.092, 0.40, x, HALL.high - 1.79, z, mats.gold);
-      block(ceiling, 0.39, 0.13, 0.41, x, HALL.high - 1.92, z, mats.timber);
-      const brace = block(ceiling, 0.19, 1.79, 0.18, side * (HALL.half - 0.81), HALL.high - 1.862, z, mats.timber);
-      brace.rotation.z = side * 0.78;
-    }
-  }
-  const wide = halfX - HALL.half;
-  for (const side of [-1, 1]) {
-    const x = side * (HALL.half + wide / 2);
-    block(ceiling, wide, 0.12, halfZ * 2 + 1, x + side * 0.5, HALL.high, 0, mats.boards).castShadow = false;
-    for (let z = -10.8; z <= 10.8; z += 1.8) block(ceiling, wide - 0.04, 0.22, 0.18, x, HALL.high - 0.22, z, mats.timber);
-  }
-  return ceiling;
-}
-
 /** The keep's shell built under `group`; what stands on its floor told in `obstacles`. */
 export function buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]): Shell {
   const pane = (day: number): Shell['glass'][number] =>
     ({ material: new LitMaterial({ color: 0x20242c, roughness: 0.4 }), day: new Color(day) });
-  const [clear, ...stained] = [0xb8d4ff, 0x3f74ff, 0xff3a2c, 0xffb43a].map(pane);
+  const stained = [0x3f74ff, 0xff3a2c, 0xffb43a].map(pane);
+  const clear: Shell['glass'][number] = { material: leadedGlass(), day: new Color(0xfff4e1) };
   const solids: Shell['solids'] = [];
   floors(group, mats);
   const storey = new Node();
   storey.name = 'keep upper floor';
   group.add(storey);
-  clear.material.emissiveMap = clear.material.map = lancetMap();
-  clear.material.color.set(0x85796f);
-  clear.day.set(0xfff4e1);
   const sides = outerWalls(group, mats, clear.material, stained.map(({ material }) => material), solids);
   const { inner, above } = innerWalls(group, storey, mats, solids);
   const offs = buildStorey(group, storey, mats, obstacles);
@@ -414,5 +290,7 @@ export function buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[])
   for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ...Object.values(above), storey, ceiling]) {
     node.userData.mergeApart = true;
   }
-  return { sides, inner, above, storey, ceiling, glass: [clear, ...stained], solids, offs };
+  const shell: Shell = { sides, inner, above, storey, ceiling, glass: [clear, ...stained], solids, offs };
+  dressWalls(shell, group, mats);
+  return shell;
 }

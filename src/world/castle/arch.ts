@@ -11,15 +11,17 @@ import { seeThrough, seeThroughFade } from '../../core/seeThrough';
 import { particles } from '../../fx/particles';
 import { rand, TAU } from '../../util';
 import { membraneMaterial, spillMaterial } from '../portalNodes';
-import { boxWithUV, GATE_W, type Updater } from '../propKit';
+import { boxWithUV, type Updater } from '../propKit';
 
 /** the opening: its half width, where its round top springs from, and how thick its blocks are (m) */
 const OPENING = { half: 0.92, spring: 1.72 };
 const BLOCK = { high: 0.24, deep: 0.3, sides: 3, round: 9 };
 /** the frame's posts: how far out from the middle, how thick, how high (m) */
 const POST = { x: 1.42, thick: 0.17, high: 2.95 };
-/** the membrane as the portal's shader draws it (props.ts' `portalMembrane`): a plane this high */
-const PLANE_HIGH = 4.4;
+/** how the portal's shader draws an arched light over its plane, whose half is one: its sides, its foot and its crown */
+const LIT = { half: 0.8, foot: 0.92, crown: 0.88 };
+/** how far in among the blocks the light goes, or it stood as a bright door of its own inside the ring (m) */
+const TUCKED = 0.12;
 /** the swirl's colours: the blue glass's */
 const GLOW = { a: [0.02, 0.05, 0.16], b: [0.2, 0.55, 1.5], core: [1.1, 1.5, 2.1] } as const;
 /** a mote every so often (s), drawn in from the ring */
@@ -51,8 +53,39 @@ function boardMaterial(lines: readonly string[]): LitMaterial {
   return seeThrough(new LitMaterial({ map, roughness: 0.85 }), 'prop');
 }
 
-/** The ring's glass blocks, up both sides and round the top, each a little askew. */
-function blocks(glass: Material): Mesh[] {
+/** The blocks' glass, a block a tile: deep blue, paler where it's thin at the edges, with the streaks and the bubbles it was
+ *  poured with. */
+function pouredGlass(): CanvasTexture {
+  const canvas = canvasOf(128, 128);
+  const ctx = ctx2d(canvas);
+  const deep = ctx.createRadialGradient(58, 70, 8, 64, 64, 92);
+  deep.addColorStop(0, '#173f7c');
+  deep.addColorStop(0.55, '#2a5fa6');
+  deep.addColorStop(1, '#86b9ea');
+  ctx.fillStyle = deep;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let k = 0; k < 9; k++) {
+    ctx.strokeStyle = k % 3 ? 'rgba(12, 38, 86, 0.35)' : 'rgba(176, 218, 255, 0.4)';
+    ctx.lineWidth = 1.5 + (k * 5) % 4;
+    ctx.beginPath();
+    ctx.moveTo(-8, (k * 37) % 140);
+    ctx.bezierCurveTo(30, (k * 61) % 128, 84, (k * 23) % 128, 136, (k * 47) % 140);
+    ctx.stroke();
+  }
+  for (let k = 0; k < 26; k++) {
+    ctx.fillStyle = k % 4 ? 'rgba(198, 229, 255, 0.5)' : 'rgba(10, 30, 70, 0.4)';
+    ctx.beginPath();
+    ctx.arc((k * 53) % 128, (k * 79 + 11) % 128, 0.8 + (k * 7) % 5 * 0.5, 0, TAU);
+    ctx.fill();
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+/** The ring's glass blocks, up both sides and round the top, each a little askew, an iron cramp over every joint. */
+function blocks(glass: Material, iron: Material): Mesh[] {
   const { half, spring } = OPENING;
   const mid = half + BLOCK.high / 2;
   const made: Mesh[] = [];
@@ -64,9 +97,24 @@ function blocks(glass: Material): Mesh[] {
     block.castShadow = true;
     made.push(block);
   };
+  const cramp = (x: number, y: number, turn: number): void => {
+    for (const side of [-1, 1]) {
+      const plate = new Mesh(shapes.roundedBox(0.05, 0.19, 0.014, 1, 0.006), iron);
+      plate.position.set(x, y, side * (BLOCK.deep / 2 + 0.014));
+      plate.rotation.z = turn;
+      made.push(plate);
+    }
+  };
   const long = spring / BLOCK.sides;
   for (const side of [-1, 1]) {
     for (let k = 0; k < BLOCK.sides; k++) lay(side * mid, long * (k + 0.5), 0, long - 0.02);
+  }
+  for (const side of [-1, 1]) {
+    for (let k = 1; k < BLOCK.sides; k++) cramp(side * mid, long * k, 0);
+  }
+  for (let k = 0; k <= BLOCK.round; k++) {
+    const angle = (Math.PI * k) / BLOCK.round;
+    cramp(Math.cos(angle) * mid, spring + Math.sin(angle) * mid, angle);
   }
   for (let k = 0; k < BLOCK.round; k++) {
     const angle = Math.PI * (k + 0.5) / BLOCK.round;
@@ -101,10 +149,11 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
     arch.add(lashing);
   }
   beam(x * 2 + 0.7, 0.18, 0.2, 0, high - 0.14, 0, new Vec3(0, 0, 0.014));
+  const poured = pouredGlass();
   const glass = seeThrough(new LitMaterial({
-    color: 0x4f86c8, emissive: new Color(0x1b4f9a), emissiveIntensity: 0.55, roughness: 0.22, metalness: 0.1,
+    map: poured, emissive: new Color(0x2f6fc4), emissiveMap: poured, emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.1,
   }), 'prop');
-  arch.add(...blocks(glass));
+  arch.add(...blocks(glass, iron));
   const board = new Mesh(shapes.box(1.25, 0.46, 0.04), boardMaterial(lines));
   board.position.set(0.05, high + 0.16, 0.12);
   board.rotation.z = -0.045;
@@ -116,10 +165,10 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
     uA: { value: new Color(...GLOW.a) }, uB: { value: new Color(...GLOW.b) }, uCore: { value: new Color(...GLOW.core) },
   };
   const top = OPENING.spring + OPENING.half;
-  const swirl = new Mesh(shapes.plane(GATE_W, PLANE_HIGH), seeThroughFade(membraneMaterial(uniforms), 'prop'));
+  const wide = (OPENING.half + TUCKED) / LIT.half, tall = (top + TUCKED * 1.25) / (LIT.foot + LIT.crown);
+  const swirl = new Mesh(shapes.plane(wide * 2, tall * 2), seeThroughFade(membraneMaterial(uniforms), 'prop'));
   swirl.name = 'arch swirl';
-  swirl.scale.set((OPENING.half * 2 + 0.06) / GATE_W, (top + 0.03) / PLANE_HIGH, 1);
-  swirl.position.set(0, top / 2, 0);
+  swirl.position.set(0, tall * LIT.foot - TUCKED * 0.25, 0);
   arch.add(swirl);
   const spill = new Mesh(shapes.plane(3, 2.4).rotateX(-Math.PI / 2).rotateY(Math.PI), spillMaterial(uniforms));
   spill.position.set(0, 0.04, 1.2);

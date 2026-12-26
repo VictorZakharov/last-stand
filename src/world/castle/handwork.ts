@@ -54,7 +54,7 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     const point = (action === 'point' && main) || (action === 'trace' && left);
     const fine = action && pinch.has(action);
     const press = action && (flat.has(action) || (left && (action === 'write' || action === 'read')));
-    const open = press || action === 'halt' || action === 'wave' || action === 'feed' || action === 'salute';
+    const open = press || (main && (action === 'halt' || action === 'wave' || action === 'feed' || action === 'salute'));
     const curl = action === 'stamp' || action === 'polish' ? 0.73 : open ? 0.105 : fine ? 0.46 : 0.29;
     poseHand(hand, curl + 0.045 * Math.sin(TAU * u + k), open ? 0.23 : 0.115);
     if (!action || !active) continue;

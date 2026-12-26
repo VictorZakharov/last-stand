@@ -51,3 +51,30 @@ test('a spot he can come to and one he cannot', () => {
   assert.ok(walked.comesTo({ x: 1, z: 3 }, 0.5));
   assert.ok(!walked.comesTo({ x: 4, z: 3 }, 0.5));
 });
+
+/** A wall across the room's south, 2 m in, with a gap `wide` in its middle, kept off as it's drawn. */
+function halved(wide: number): Ground {
+  const [near, far] = [2, 2.2];
+  const side = (x0: number, x1: number): Ground['drawn'] => [
+    [{ x: x0, z: near }, { x: x1, z: near }, { x: x1, z: far }],
+    [{ x: x0, z: near }, { x: x1, z: far }, { x: x0, z: far }],
+  ];
+  const table = kept();
+  const resolve = (at: Spot): void => {
+    table(at);
+    const across = Math.abs(at.x) > wide / 2 - RADIUS;
+    if (across && at.z > near - RADIUS && at.z < far + RADIUS) at.z = near - RADIUS;
+  };
+  const base = ground(resolve);
+  return { ...base, drawn: [...base.drawn, ...side(-HALF, -wide / 2), ...side(wide / 2, HALF)] };
+}
+
+test('a gap a body squeezes through, too narrow to look open, is told with where it is', () => {
+  const { narrow } = walkOver(halved(1));
+  assert.equal(narrow.length, 1);
+  assert.ok(Math.abs(narrow[0].by.x) < 0.3 && Math.abs(narrow[0].by.z - 2.1) < 0.4);
+});
+
+test('a gap wide enough to look open is no fault', () => {
+  assert.deepEqual(walkOver(halved(1.5)).narrow, []);
+});

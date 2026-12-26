@@ -103,12 +103,13 @@ export function lancetMap(): CanvasTexture {
   return glass;
 }
 
-export function glaze(shape: Geometry, wall: string, x: number, half: number, high: number, upper: boolean): Geometry {
+/** A light's shape glazed with its room's emblem by the `wall` it's in, or with the emblem of a number (`symbols`). */
+export function glaze(shape: Geometry, wall: string | number, x: number, half: number, high: number, upper: boolean): Geometry {
   const north = wall === 'keep north', south = wall === 'keep south';
   const westWing = north ? x < 0 : south ? x > 0 : wall === 'keep west';
   const northWing = north || (!south && (westWing ? x > 0 : x < 0));
   const hall = (north || south) && Math.abs(x) < 6;
-  const cell = hall ? 0 : (upper ? 5 : 1) + (westWing ? 0 : 1) + (northWing ? 0 : 2);
+  const cell = typeof wall === 'number' ? wall : hall ? 0 : (upper ? 5 : 1) + (westWing ? 0 : 1) + (northWing ? 0 : 2);
   const positions = shape.attributes.position, uv = new Float32Array(positions.count * 2);
   for (let i = 0; i < positions.count; i++) {
     const u = 0.5 + 0.484 * positions.getX(i) / half;

@@ -16,6 +16,7 @@ import { onStorey, standsAloft } from '../ground';
 import type { Obstacle } from '../../types';
 import { damp, rand } from '../../util';
 import { keepApart } from '../rooms';
+import { falconHeld } from './fist';
 import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import { Routine } from './routine';
@@ -23,6 +24,8 @@ import { doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts'
 import { folkSteps, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
 import { castleBodies, castleTalk } from './talking';
+import { NAPKIN } from './serving';
+import { YOKE } from './yoke';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
 export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[]; storey?: Node; horses?: Horse[]; dough?: Node; linen?: Node }
@@ -215,13 +218,17 @@ class Walker {
     }
     if (this.shift === 'work' && this.id === 'page' && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
+    if (this.shift === 'work' && this.id === 'page' && !doing.right) doing.right = NAPKIN;
     if (this.shift === 'work' && this.id === 'gardener' && deed !== 'prune') {
       doing.left = SHEARS.left;
       doing.right = SHEARS.right;
     }
+    if (this.shift === 'work' && this.id === 'falconer') falconHeld(doing, routine, dt);
     if (this.shift === 'work' && this.id === 'guard') doing.right = SPEAR.wrist;
     if (this.shift === 'work' && this.id === 'carrier') {
-      routine.shoulder(doing);
+      routine.shoulder();
+      doing.left = YOKE.left;
+      doing.right = YOKE.right;
     }
     doing.look = this.looks(t, near, talked, settled ? stop : null, watched);
     if (routine.focus && !talked) doing.look = body.root.localToWorld(this.lookAt.copy(routine.gaze));
@@ -279,7 +286,7 @@ class Walker {
 }
 
 /** The gardener, page and carrier still have their hands full on the way to the next stop. */
-const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04, 0.29) };
+const SHEARS = { left: new Vec3(0.1, 1.04, 0.29), right: new Vec3(-0.1, 1.04, 0.29) };
 const PITCHER = new Vec3(0.29, 1.07, 0.21);
 
 /** Those of the castle's folk who are in one place. */
