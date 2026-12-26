@@ -6,6 +6,8 @@ import { farmSound } from '../core/sounds/farm';
 import { ripple, splash, waterDeep } from '../world/river/water';
 import { particles, col } from '../fx/particles';
 import { FARM, WORKERS, farmObjects, onFarm, type Chore, type Worker } from '../data/farmLife';
+import { SHORT_SUPPER, supperAt, type Supper } from '../data/farmSupper';
+import { guestAtSupper, openSupper, showSupper } from './farmInn';
 import { HERO_RADIUS } from '../data/balance';
 import { COTTAGES, type Spot } from '../data/village';
 import { outsideOf } from '../data/houses';
@@ -38,6 +40,7 @@ function wadeIn(): void {
   }
 }
 export const farmActor = (id: Worker) => workers.get(id)?.root;
+export const farmGuestBody = (id: Worker) => workers.get(id);
 /** The lab can hold a particular moment in a round, independently of the daylight. */
 export const farmStudy = { seconds: null as number | null };
 let asked = false;
@@ -55,7 +58,7 @@ export function queueWorkers(): void {
 }
 
 interface Stop { at: Spot; chore: Chore; seconds: number; face: number }
-interface Visit { place: 'outside' | 'tavern' | 'bed'; at: Spot; face: number; chore: Chore; reach: number }
+interface Visit { place: 'outside' | 'tavern' | 'bed'; at: Spot; face: number; chore: Chore; reach: number; supper?: Supper }
 const distance = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const heading = (a: Spot, b: Spot) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -126,6 +129,7 @@ function working(id: Worker, t: number, span: number): Visit {
 
 const SUPPER_IN = 110; // seconds allowed to cross from the far side of the farm
 const delivery = 11.5;
+let evening: number | undefined;
 
 /** The street legs are computed only outdoors. Indoors the same time determines who's at the bar. */
 export function whereabouts(id: Worker, hour: number, t: number, indoors: boolean): Visit {
@@ -133,17 +137,23 @@ export function whereabouts(id: Worker, hour: number, t: number, indoors: boolea
   const since = (start: number) => (hour - start) * 3600;
   const her = id === 'marketGardener';
   if (hour < rise || since(bed) > SUPPER_IN) return asleep;
-  const atBar: Visit = { place: 'tavern', at: [2.03, her ? -1.65 : -0.68], face: her ? 0.55 : 2.58, chore: 'talk', reach: 0 };
-  if (indoors) return since(supper) >= SUPPER_IN && hour < bed ? atBar : asleep;
+  const preview = heldHour() === 20 && hour === 20;
+  const atInn = preview ? t : since(supper) - SUPPER_IN;
+  const duration = preview ? SHORT_SUPPER : (bed - supper) * 3600 - SUPPER_IN;
+  const fromInn = atInn - duration + (her ? 5.5 : 0);
+  if (indoors) {
+    const guest = supperAt(id, atInn, duration);
+    return guest ? { place: 'tavern', at: guest.at, face: guest.face, chore: 'talk', reach: 0, supper: guest } : asleep;
+  }
   const first = FARM[id].round[0].at;
   const startWork = rise + SUPPER_IN / 3600;
   const lunchEnd = delivery + 300 / 3600;
   const picked: Visit = { place: 'outside', ...FARM[id].round[0], reach: 0 };
   const lane = her ? [first, ...rowToGate(first).slice(0, -1)] : [];
-  if (hour >= bed) return along(road(inn, home), since(bed) * pace) ?? asleep;
+  if (fromInn >= 0) return fromInn <= SUPPER_IN ? along(road(inn, home), fromInn * pace) ?? asleep : asleep;
   if (hour >= supper) {
-    if (since(supper) >= SUPPER_IN) return atBar;
-    return along([...lane, ...road(her ? gate : first, inn)], since(supper) * pace) ?? atBar;
+    if (since(supper) >= SUPPER_IN) return asleep;
+    return along([...lane, ...road(her ? gate : first, inn)], since(supper) * pace) ?? asleep;
   }
   if (since(rise) < SUPPER_IN) {
     const trip = [...road(home, her ? gate : first), ...lane.reverse()];
@@ -218,6 +228,13 @@ function effects(id: Worker, visit: Visit, body: FarmBody, far: number, t: numbe
 export function updateFarm(dt: number): void {
   if (!workers.size) return;
   const room = G.arena.room, hour = hourNow(), t = villageClock();
+  const inside = room === 'tavern';
+  // A held eight o'clock lets the player see a whole evening, starting on first entry. Keep time on leaving.
+  if (heldHour() !== 20) evening = undefined;
+  else if (inside) evening ??= t;
+  const seconds = farmStudy.seconds ?? (heldHour() === 20 ? t - (evening ?? t) : t);
+  openSupper(inside ? G.arena.rooms.tavern?.group : undefined);
+  let occupied = false;
   for (const { patch, when } of watered.values()) {
     const age = t - when, scale = Math.min(1, Math.max(0, age - 0.3), Math.max(0, (135 - age) / 50));
     patch.visible = scale > 0;
@@ -231,10 +248,9 @@ export function updateFarm(dt: number): void {
     if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
     const delay = pause.get(id) ?? 0;
     if (!called) pause.set(id, Math.max(0, delay - dt * 0.2));
-    const inside = room === 'tavern';
     const visit = G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? asleep
       : called ? { place: 'outside', at: o.at, face: heading(o.at, [G.player.pos.x, G.player.pos.z]), chore: 'talk', reach: 0 } as Visit
-      : whereabouts(id, hour - delay / 3600, farmStudy.seconds ?? t - delay, inside);
+      : whereabouts(id, hour - (inside ? 0 : delay) / 3600, seconds - (inside ? 0 : delay), inside);
     const parent = inside ? G.arena.rooms?.tavern?.group : roamers.node;
     const here = parent && visit.place === (inside ? 'tavern' : 'outside');
     if (here && !inside) onFarm.add(id); else onFarm.delete(id);
@@ -244,7 +260,11 @@ export function updateFarm(dt: number): void {
     if (root.parent !== parent) parent.add(root);
     root.visible = true;
     root.position.set(x, inside ? 0 : groundHeight(x, z), z);
-    root.rotation.y += wrap(visit.face - root.rotation.y) * (reset ? 1 : 1 - Math.exp(-7 * dt));
+    root.rotation.y += wrap(visit.face - root.rotation.y) * (reset ? 1 : 1 - Math.exp(-(inside ? 12 : 7) * dt));
+    if (visit.supper) {
+      guestAtSupper(visit.supper, body.joints.head);
+      occupied ||= visit.supper.seat > 0 || visit.supper.stop === 'carry';
+    }
     const dx = G.player.pos.x - x, dz = G.player.pos.z - z, far = Math.hypot(dx, dz);
     o.at[0] = x;
     o.at[1] = z;
@@ -254,7 +274,8 @@ export function updateFarm(dt: number): void {
     if (!reset && time < (far > 25 ? 0.3 : far > 10 ? 0.08 : 0)) { spent.set(id, time); continue; }
     spent.set(id, 0);
     body.pose(Math.min(time, 0.1), t, !reset && dt > 0 ? Math.min(FARM[id].pace, moved / dt) : 0,
-      visit.chore, visit.reach, reset);
+      visit.chore, visit.reach, reset, visit.supper);
     effects(id, visit, body, far, t);
   }
+  showSupper(occupied);
 }

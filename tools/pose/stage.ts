@@ -176,11 +176,11 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
-async function farm(asked: KeeperAsked): Promise<KeeperPlayed> {
+async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promise<KeeperPlayed> {
   await booted;
   const { farmStudy } = await import('./farm');
   const scene = studio(true);
-  const study = await farmStudy(asked.task, scene);
+  const study = await farmStudy(asked.task, scene, asked.from);
   const pictures: KeeperPlayed['pictures'] = Object.fromEntries(asked.views.map(v => [v, []]));
   const left = [...(asked.moments ?? [])];
   for (let n = 0; n <= asked.seconds * STEPS; n++) {
@@ -189,12 +189,16 @@ async function farm(asked: KeeperAsked): Promise<KeeperPlayed> {
     if (asked.film ? n % Math.round(STEPS / asked.film) : !left.length || t < left[0] - 1e-6) continue;
     left.shift();
     scene.updateMatrixWorld(true);
+    const grip = asked.near === 'mug' && 'cup' in study ? study.cup.getWorldPosition(new Vec3()) : null;
+    const span = new Vec3(0.224, 0.224, 0.224);
+    const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
     for (const view of asked.views) {
-      const camera = cameraOn(FRAMED, VIEWS[view], [0, 1, 0], LENS, SHAPE);
+      const camera = cameraOn(frame, VIEWS[view], [0, 1, 0], LENS, SHAPE);
       pictures[view].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
     }
   }
-  return { pictures, steps: study.steps, read: [] };
+  const read = 'read' in study ? study.read() : [];
+  return { pictures, steps: study.steps, read };
 }
 
 Object.assign(window, { poseStudio: { play, keeper, scholar, farm, stage, booted } });

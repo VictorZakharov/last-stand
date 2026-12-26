@@ -16,6 +16,7 @@ import { holdHour } from '../../../src/game/clock';
 import { farmActor, farmStudy, whereabouts } from '../../../src/game/farmRounds';
 import type { Worker } from '../../../src/data/farmLife';
 import { countedFrame } from './villageHallCull';
+import { updateFloaters } from '../../../src/ui/floaters';
 
 /** a kept frame's width and height (px), and how it's packed */
 const SIZE = { width: 1280, height: 720, quality: 0.9 };
@@ -34,6 +35,7 @@ function frameOf(lab: Lab, { eye, at }: ReturnType<Camera>): string {
   G.camera.position.copy(eye);
   G.camera.lookAt(at);
   G.camera.updateMatrixWorld(true);
+  if (G.arena.room === 'tavern') updateFloaters(0);
   const { canvas } = countedFrame(lab);
   const { width, height } = SIZE;
   const small = document.createElement('canvas');
@@ -263,6 +265,21 @@ export function farmCamera(id: Worker): ReturnType<Camera> {
 export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[]> {
   if (only.length) {
     const scenes: Pictured[] = [];
+    if (only.includes('supper')) {
+      const full = { ...SIZE };
+      Object.assign(SIZE, { width: 960, height: 540, quality: 0.83 });
+      for (const [name, start, seconds, eye, at] of [
+        ['pegs', 7.8, 3, [1.7, 1.68, 1.31], [1.37, 1.24, 3.43]],
+        ['bench', 30.5, 4, [-3.68, 1.66, 3.79], [-3.68, 1, 1.4]],
+        ['supper', 44.8, 10, [-3.68, 1.57, 3.6], [-3.68, 1, 1.4]],
+      ] as const) {
+        farmStudy.seconds = start;
+        await lab.step(26);
+        scenes.push(await scene(lab, name, seconds * 60, () => ({ eye: new Vec3(...eye), at: new Vec3(...at) }),
+          t => { farmStudy.seconds = start + seconds * t; }));
+      }
+      Object.assign(SIZE, full);
+    }
     if (only.includes('farm')) {
       // Seven beats in one page reply. Keep them at the farm check's screen size.
       const full = { ...SIZE };

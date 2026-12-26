@@ -10,7 +10,13 @@ import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower }
 import { climbing, watchmanNow } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
 import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
-import { farmActor, farmStudy, whereabouts } from '../../../src/game/farmRounds';
+import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
+import { tableTalk } from '../../../src/game/farmInn';
+import { updateFloaters } from '../../../src/ui/floaters';
+import { SHORT_SUPPER, pegX, supperAt } from '../../../src/data/farmSupper';
+import { TABLES } from '../../../src/data/tavern';
+import { fistOn } from '../../../src/entities/models/hands';
+import { MUG } from '../../../src/entities/models/mugDetail';
 import { waterDeep } from '../../../src/world/river/water';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
@@ -75,6 +81,7 @@ function seen(lab: Lab, label: string, eye: Vec3, at: Vec3): { moment: Pictured;
     G.camera.position.copy(eye);
     G.camera.lookAt(at);
     G.camera.updateMatrixWorld(true);
+    if (G.arena.room === 'tavern') updateFloaters(0);
     return countedFrame(lab);
   };
   draw();
@@ -305,7 +312,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
-    const farm = wants('farm') || options.only.includes('farm') || (options.film && options.things.includes('farm'));
+    const farm = wants('farm') || options.only.includes('farm') || options.only.includes('supper') || (options.film && options.things.includes('farm'));
     if (farm || options.only.includes('pets') || options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
       for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length || (farm && WORKERS.some(id => !farmActor(id)))); f += 20) {
         await lab.step(20);
@@ -413,10 +420,58 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         }
         holdHour(20);
         intoRoomNow('tavern');
-        await lab.step(6);
-        if (WORKERS.some(id => !farmActor(id)?.visible)) problems.push('missing guests');
-        moments.push(seen(lab, 'supper', new Vec3(4.6, 1.82, -1.2), new Vec3(2, 1.1, -1.2)).moment);
+        const { x, z } = TABLES.longTable;
+        const speech = new Set<string>();
+        for (const [when, name, eye, at] of [
+          [10.97, 'hats', [0.61, 1.69, 2.14], [1.51, 1.43, 3.83]],
+          [12.1, 'order', [1.26, 1.82, -2.55], [3.64, 1.29, -0.62]],
+          [36.55, 'supper', [x, 1.66, 3.79], [x, 1, z]],
+          [41.68, 'reply', [x, 1.49, -0.98], [x, 1, z]],
+          [47.2, 'cider', [x + 0.73, 1.5, 2.33], [x - 0.65, 1.08, z]],
+          [52.2, 'ale', [x - 0.7, 1.5, 0.31], [x + 0.66, 1.05, z]],
+          [60.25, 'second-story', [x, 1.59, 3.64], [x, 1.03, z]],
+          [113.1, 'coats', [1.6, 1.73, 1.36], [1.4, 1.24, 3.47]],
+        ] as const) {
+          farmStudy.seconds = when;
+          await lab.step(22);
+          moments.push(seen(lab, name, new Vec3(...eye), new Vec3(...at)).moment);
+          for (const id of WORKERS) {
+            const { root, hat, cup, joints } = farmGuestBody(id)!;
+            const v = supperAt(id, when, SHORT_SUPPER);
+            if (root.visible !== !!v) problems.push(id + ' wrong room at ' + when);
+            if (!v) continue;
+            if (v.line) {
+              if (tableTalk.line !== v.line || tableTalk.speaker !== joints.head) problems.push('silent guest ' + id);
+              speech.add(v.line);
+              lines.push(name + ' ' + id + ' says ' + tableTalk.line);
+            }
+            if (v.seat === 1) {
+              const p = hat.getWorldPosition(new Vec3());
+              if (Math.abs(p.x - pegX(id === 'marketGardener')) > 0.02 || Math.abs(p.z - 3.816) > 0.02) problems.push(id + ' lost hat');
+              const hips = joints.hips.getWorldPosition(new Vec3());
+              if (Math.abs(hips.y - 0.56) > 0.042 || Math.abs(Math.abs(hips.x - x) - 0.74) > 0.02) problems.push(id + ' off bench');
+              if (!cup.mug.visible) problems.push(id + ' no drink');
+              if (v.lift > 0.99) {
+                const grip = fistOn(cup.right, cup.grip, MUG.gripR);
+                const rim = cup.mug.localToWorld(new Vec3(0, MUG.up, -MUG.rimR));
+                const gap = rim.distanceTo(cup.mouth.getWorldPosition(new Vec3()));
+                lines.push(id + ' drinking, rim ' + (gap * 1000).toFixed(1) + ' mm');
+                if (grip.off > 0.002 || grip.curl < 0.34 || gap > 0.012) problems.push(id + ' lost grip');
+              }
+            }
+          }
+        }
+        if (speech.size < 6) problems.push('missing conversation');
+        farmStudy.seconds = SHORT_SUPPER + 1;
+        await lab.step(4);
+        if (WORKERS.some(id => farmActor(id)?.visible) || tableTalk.line) problems.push('guests left behind');
         leaveRoom(true);
+        await lab.step(5);
+        if (WORKERS.some(id => !farmActor(id)?.visible || farmGuestBody(id)!.cup.mug.visible)) problems.push('missing walk home');
+        farmStudy.seconds = SHORT_SUPPER + 112;
+        await lab.step(3);
+        if (onFarm.size) problems.push('did not go home');
+        farmStudy.seconds = null;
       }
       holdHour(options.hour);
     }
@@ -446,7 +501,16 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       await viewBy(lab, 'third');
     }
     if (wants('far')) moments.push(...await archersFar(lab, options.canary, problems, lines));
-    if (options.film) moments.push(...await villageFilmed(lab, options.only.length ? options.only : options.things));
+    if (options.film && options.only.includes('supper')) {
+      void readyEveryRoom(['tavern']);
+      await lab.until(() => everyRoomReady(['tavern']), BUILT_WITHIN, 'supper: tavern to open');
+      holdHour(20);
+      intoRoomNow('tavern');
+      moments.push(...await villageFilmed(lab, ['supper']));
+      leaveRoom(true);
+      farmStudy.seconds = null;
+      holdHour(options.hour);
+    } else if (options.film) moments.push(...await villageFilmed(lab, options.only.length ? options.only : options.things));
     if (options.only.includes('ground')) {
       lines.push(...await openGround([[11, 8], [10, 7], [9, 6]]));
     }

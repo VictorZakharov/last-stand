@@ -29,7 +29,7 @@ function water(k: number): Task[] {
 
 export const FARM: Record<Worker, Day> = {
   marketGardener: {
-    name: 'Linnet Vale', rise: 5.75, supper: 18.5, bed: 21.25, pace: 1.08,
+    name: 'Linnet Vale', rise: 5.75, supper: 19, bed: 20.75, pace: 1.08,
     round: [bed(0, 15), bed(1, 11), ...water(1), bed(3, 14), bed(2, 15), ...water(2),
       bed(0, 12), ...water(0), bed(1, 13), bed(3, 14), ...water(3), bed(2, 10)],
   },

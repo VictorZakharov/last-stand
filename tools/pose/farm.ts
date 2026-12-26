@@ -6,11 +6,12 @@ import { heroDetail } from '../../src/entities/models/detail';
 import { built } from '../../src/entities/models/steps';
 import { part } from '../../src/entities/models/rig';
 
-export async function farmStudy(id: string, scene: World) {
+export async function farmStudy(id: string, scene: World, from: string) {
   if (id !== 'stockman' && id !== 'marketGardener') throw new Error('Use stockman or marketGardener');
   await prepareWorker(id, heroDetail());
   const body = built(farmBody(id));
   scene.add(body.root);
+  if (from === 'supper') return (await import('./supper')).supperStudy(body);
   part(shapes.cylinder(1.55, 1.55, 0.05, 48), new LitMaterial({ color: 0x6a7254 }), scene, 0, -0.026);
   return {
     steps: [{ at: 0, step: 'lower' }, { at: 1.25, step: 'fill' }, { at: 2, step: 'lift' }, { at: 3.9, step: 'pour' }, { at: 6, step: 'empty' }],
