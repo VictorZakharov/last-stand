@@ -27,8 +27,9 @@ const DRAWN = 90;
 const FLIES = 150;
 const RAINS = 300;
 const RAIN_LANDS = 150;
-/** how far from its middle an arrow stopped by the fountain may lie, a glance off it included (m) */
-const STOPPED_WITHIN = FOUNTAIN.r + 2;
+/** how far on past its middle, the way it flew, an arrow stopped by the fountain may lie (m): one that glances off its
+ *  top lands 6 m to the side */
+const PAST = FOUNTAIN.r + 0.5;
 /** how far a point standing on the basin's floor may be from it (m), the fewest a rain must leave there, the rain's
  *  stand */
 const ON_FLOOR = 0.06;
@@ -58,16 +59,19 @@ async function standAt(lab: Lab, [x, z]: [number, number]): Promise<void> {
   await lab.step(SETTLE);
 }
 
-/** Each shot's arrows: how far from the fountain's middle the furthest ended, and how many there were. */
-async function shoot(lab: Lab, shot: Shot): Promise<{ furthest: number; arrows: number }> {
+/** Each shot's arrows: how far on past the fountain's middle the furthest ended and where, how many there were. */
+async function shoot(lab: Lab, shot: Shot): Promise<{ past: number; arrows: number; ended: string }> {
   clearSpent();
   await standAt(lab, shot.stand);
   const aim = new Vec3(...shot.aim);
   await lab.step(DRAWN, () => ({ m0: true, aim }));
   await lab.step(FLIES, () => ({ aim }));
   const spent = spentPoints();
-  const furthest = spent.reduce((most, arrow) => Math.max(most, Math.hypot(arrow.tip.x, arrow.tip.z)), 0);
-  return { furthest, arrows: spent.length };
+  const [x, z] = shot.stand, off = Math.hypot(x, z);
+  const pastBy = (tip: { x: number; z: number }): number => -(tip.x * x + tip.z * z) / off;
+  const last = spent.map((arrow) => arrow.tip).sort((one, two) => pastBy(two) - pastBy(one))[0];
+  const ended = last ? [last.x, last.y, last.z].map((value) => value.toFixed(2)).join(', ') : 'nowhere';
+  return { past: last ? pastBy(last) : -Infinity, arrows: spent.length, ended };
 }
 
 /** A rain over the fountain: the arrows left, by where their points stand. */
@@ -114,12 +118,10 @@ export async function fountainStopsArrows(lab: Lab, canary: boolean): Promise<Li
     // (from above: the close views aim at the crosshair, whatever point the frame's input says)
     await viewBy(lab, 'top');
     for (const shot of SHOTS) {
-      const { furthest, arrows } = await shoot(lab, shot);
-      lines.push(`${shot.name}: ${arrows} arrow(s), the furthest ${furthest.toFixed(1)} m from its middle`);
+      const { past, arrows, ended } = await shoot(lab, shot);
+      lines.push(`${shot.name}: ${arrows} arrow(s), the furthest ${past.toFixed(1)} m past its middle (${ended})`);
       if (!arrows) problems.push(`${shot.name}: no arrow left anywhere`);
-      if (furthest > STOPPED_WITHIN) {
-        problems.push(`${shot.name}: an arrow ended ${furthest.toFixed(1)} m out, past it`);
-      }
+      if (past > PAST) problems.push(`${shot.name}: an arrow ended ${past.toFixed(1)} m past it`);
     }
     const { onFloor, underFloor, outOfWater, all } = await rain(lab);
     lines.push(`a rain over it: ${all} arrows, ${onFloor} on the basin's floor, ${underFloor} under it, `
