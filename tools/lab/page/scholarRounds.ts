@@ -27,6 +27,7 @@ import { study } from '../../../src/world/studyBooks';
 import { SCHOLAR_DOES } from '../../../src/data/houses/library';
 import type { Obstacle } from '../../../src/types';
 import { CHAIR, TABLE_INTO_MOST, chairHandOff, chairRead, intoTable } from './scholarChair';
+import { booksOpened } from './scholarOpens';
 import { PileWatch, ofStack, pileLine, pileProblems, type PileSeen } from './scholarPile';
 import { pushedCanary, pushedLine, pushedProblems, rowsSquared } from './scholarRows';
 import { HeroAtShelf } from './scholarWaits';
@@ -1073,10 +1074,18 @@ export async function gripsSwept(lab: Lab, s: Scholar, rounds: Rounds): Promise<
   if (pads > PADS_MOST) problems.push(`grips: his pad ${(pads * 1000).toFixed(1)} mm off the book he holds at ${padsAt} (at most ${PADS_MOST * 1000})`);
   if (into > GRAB.into) problems.push(`grips: his fingers ${(into * 1000).toFixed(1)} mm into the book he holds at ${intoAt} (at most ${GRAB.into * 1000})`);
   if (side < GRAB.spine) problems.push(`grips: his palm ${side.toFixed(2)} of the way to the spine at ${sideAt} (at least ${GRAB.spine})`);
+  const opened = await booksOpened(rounds, async () => {
+    rounds.hold = false;
+    rounds.begin('browse');
+    return follow(lab, s, rounds, false);
+  });
   const rows = await rowsSquared(rounds, async () => {
     rounds.hold = false;
     rounds.begin('tidy');
     return follow(lab, s, rounds, false);
   });
-  return { lines: [...lines, ...rows.lines], problems: [...problems, ...rows.problems] };
+  return {
+    lines: [...lines, ...opened.lines, ...rows.lines],
+    problems: [...problems, ...opened.problems, ...rows.problems],
+  };
 }
