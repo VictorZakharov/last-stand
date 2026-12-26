@@ -36,7 +36,7 @@ import { GARDEN, GATE } from '../../../src/data/garden';
 import { toLobby } from './hallMoves';
 import { closeHeroSelect, heroSelectOpen } from '../../../src/ui/heroSelect';
 import { tileOf } from './hallGlow';
-import { villageFilmed } from './villageFilm';
+import { cottageFilms, villageFilmed } from './villageFilm';
 import { viewsFrom } from './villageViews';
 import { propSheet } from './villageSheet';
 import { petVisit } from './petVisit';
@@ -317,8 +317,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
+    const cottageFilm = options.film && options.only.includes('farmRoutes');
     const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk'].includes(id)) || (options.film && options.things.includes('farm'));
-    if (farm || options.only.includes('pets') || options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
+    if (farm || options.only.includes('pets') || (options.film && !cottageFilm) || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
       for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length || (farm && WORKERS.some(id => !farmActor(id)))); f += 20) {
         await lab.step(20);
         // (built behind the lobby on the browser's own time: their faces come from workers)
@@ -362,7 +363,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
       }
     }
-    if (!options.film && options.only.includes('farmRoutes')) {
+    if (options.only.includes('farmRoutes')) {
       // A cold page needs real time for the room worker, even if hundreds of simulated frames fit in a second.
       const rooms = ['gardener'] as const;
       const ready = readyEveryRoom(rooms);
@@ -378,6 +379,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       }
       if (!everyRoomReady(rooms)) throw new Error('farmRoutes: cottage worker did not finish');
       await ready;
+      if (cottageFilm) return { text: 'Gardener’s Cottage and the mill lane', problems, moments: await cottageFilms(lab) };
       problems.push(...await holdThroughDoor(lab, door, moments, 'gardener-door'));
       if (G.arena.room !== 'gardener') throw new Error('farmRoutes: wrong room');
       await lab.step(24);
