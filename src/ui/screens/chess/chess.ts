@@ -1348,6 +1348,7 @@ function peerHand(seat: Seat, id: string | undefined) {
   // from a different stool, or leave a half-finished grip blocking a reset.
   const spot = previous?.spot ?? (player && seatSpot(seat));
   const seated = player && spot && player.remote.sit.w > 0.98 &&
+    (G.arena.room !== 'castleKeep' || player.remote.upper) &&
     Math.hypot(player.pos.x - spot.x, player.pos.z - spot.z) < 0.25;
   if (seated && previous?.player === player) return;
   if (previous) {

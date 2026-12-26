@@ -26,7 +26,7 @@ import { bakingThings, cauldron, hangingRail, workbench } from './kitchenPieces'
 import type { CastleMats } from './mats';
 import { stood } from './place';
 import { deedBoxes, pigeonholes } from './records';
-import { registerRest } from './rest';
+import { registerRest, rest } from './rest';
 import { ridersBench, ridersPlaces } from './ridersPlaces';
 import { rug, runnerRug } from './rugs';
 import { barrel, bucket, crate, sack } from './stores';
@@ -76,7 +76,10 @@ function seat(yard: Yard, shell: Shell): void {
 function longTable(yard: Yard, name: string, [x, z]: readonly [number, number], seed: number): void {
   const long = 6.4;
   stood(yard, name, x, z, 0, (node, mats) => hallTable(node, mats, long, seed));
-  for (const side of [-1, 1]) stood(yard, 'hall bench', x + side * 0.92, z, 0, (node, mats) => hallBench(node, mats, long - 0.3));
+  for (const side of [-1, 1]) stood(yard, 'hall bench', x + side * 0.92, z, 0, (node, mats) => {
+    hallBench(node, mats, long - 0.3);
+    rest(node, { kind: 'bench', height: 0.48, span: long / 2 - 0.39, yaw: side * Math.PI / 2 });
+  });
 }
 
 /** A ring of candles hung from the hall's beams at z, its light under it. */

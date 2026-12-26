@@ -107,8 +107,8 @@ export const CASTLE_FOLK: readonly CastleFolk[] = [
   ] },
   { id: 'stablehand', name: 'Tobin Reed', title: 'Stable Hand', round: [
     { at: [12.63, -2.58], facing: EAST, deed: 'groom', secs: 18 },
-    { at: [10.9, 2.0], facing: EAST, deed: 'stand', secs: 7 },
-    { at: [12.63, 0.22], facing: EAST, deed: 'groom', secs: 15 },
+    { at: [10.9, 2.0], facing: EAST, deed: 'stand', secs: 3.5 },
+    { at: [12.63, 0.22], facing: EAST, deed: 'groom', secs: 18.5 },
     { at: [10.9, 0.2], facing: WEST, deed: 'survey', secs: 6 },
   ] },
 ];

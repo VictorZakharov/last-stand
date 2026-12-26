@@ -8,9 +8,9 @@ import type { CastleSpeaker, Livery } from '../../data/castle';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { heroDetail } from '../../entities/models/detail';
 import { FolkGait } from '../../entities/models/folkGait';
-import { bare, buildHand, poseHand, preloadHands, type Hand } from '../../entities/models/hands';
+import { bare, buildHand, poseHand, type Hand } from '../../entities/models/hands';
 import { buildNeck, handSkin, headSteps, readyHead, type Head } from '../../entities/models/head';
-import { buildHumanoid, idle, reachArm, resetPose, updateJoints, type Joints } from '../../entities/models/rig';
+import { buildHumanoid, idle, reachArm, resetPose, type Joints } from '../../entities/models/rig';
 import { stripRig } from '../../entities/models/shapes';
 import { clamp, damp, TAU } from '../../util';
 import { Dress } from './dress';
@@ -63,9 +63,12 @@ export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
   const pending = preparations.get(id);
   if (pending) return pending;
   const { head } = LOOKS[id];
-  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who), preloadHands()] : [])])
+  // main.ts already warmed every hand. Preloading per role spun up all those
+  // workers again and overwrote the mobile sculpt setting with the desktop one.
+  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who)] : [])])
     .then(() => undefined);
   preparations.set(id, making);
+  void making.catch(() => preparations.delete(id));
   return making;
 }
 const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
@@ -127,19 +130,19 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   dress.hang(look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   yield;
-  return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant');
+  return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', post + (practiceColour === 0x912f2b ? 1 : 0));
 }
 
 const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new Vec3();
 
 /** The body's posing, over its joints. */
-function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean): Body {
+function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number): Body {
   const gait = new FolkGait(j);
   const gaze = { turn: 0, pitch: 0 };
   const reach = { L: 0, R: 0 };
   const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
   let lean = 0, turn = 0, roll = 0, nod = 0, glance = 0;
-  const phase = (j.root.scale.x * 313) % TAU;
+  const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
 
   /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
   function arm(side: 'L' | 'R', target: Vec3 | null, dt: number): void {
@@ -173,7 +176,8 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       const from = j.head.getWorldPosition(aim);
       const dx = at.x - from.x, dy = at.y - (from.y + 0.1), dz = at.z - from.z;
       const facing = j.root.rotation.y + turn;
-      const away = Math.atan2(Math.sin(Math.atan2(dx, dz) - facing), Math.cos(Math.atan2(dx, dz) - facing));
+      const relative = Math.atan2(dx, dz) - facing;
+      const away = Math.atan2(Math.sin(relative), Math.cos(relative));
       // (one behind them isn't looked round at: the head comes back ahead)
       toTurn = Math.abs(away) > 2.2 ? 0 : clamp(away, -NECK.turn, NECK.turn);
       toPitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -NECK.up, NECK.down);
@@ -218,11 +222,11 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     j.head.rotation.x += nod;
     j.head.rotation.y += glance;
     j.head.rotation.z -= roll * 0.54;
-    updateJoints(j.root);
+    // These rigs have no manually written matrices. Each solver updates its
+    // chain on demand. Avoid walking every finger and costume joint twice.
     if (walks) {
       gait.standOrWalk(gait.stands(doing.speed));
       gait.plant(dt, doing.goal);
-      updateJoints(j.root);
     }
     arm('L', doing.left, dt);
     arm('R', doing.right, dt);

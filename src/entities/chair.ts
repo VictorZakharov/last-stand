@@ -2,7 +2,8 @@
 // then both hands pull on the seat. Run the same motion backwards on exit.
 import { type Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SeatSpot } from '../world/seats';
-import { reachArm } from './models/rig';
+import { reachArm, type Joints } from './models/rig';
+import { fitArm } from './models/armIK';
 import { poseHand, type Hand } from './models/hands';
 import { clampWrist } from './models/anatomy';
 import { tunable } from '../core/tuning';
@@ -34,16 +35,19 @@ export function chairPose(s: SeatSpot, u: number) {
 }
 
 const up = new Vec3(0, 1, 0), across = new Vec3(1, 0, 0);
-export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
+export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand, joints?: Joints) {
   const entry = s.seat.entry;
   if (!entry?.slide) return;
   const side = aisle(s);
+  // Council chairs are approached diagonally from behind. While facing across the
+  // chair, the shoulder on the table side lines up with the near end of the rail.
+  const lead = s.seat.tap ? side : -side;
   const rail = beat(u, 0, 0.13) - beat(u, 0.31, 0.42);
   // (let go of as the chair comes to rest: over the last 0.07, his hands were round his thighs and back in 0.17 s, and
   // both elbows flicked out)
   const seat = beat(u, 0.55, 0.76) - beat(u, 0.86, 1);
   for (const h of [left, right]) {
-    const k = seat || (h.s === -side ? rail : 0);
+    const k = seat || (h.s === lead ? rail : 0);
     if (!k) continue;
     const wrist = h.vis.parent!, elbow = wrist.parent!, shoulder = elbow.parent!, chest = shoulder.parent!;
     const round = Math.sin(Math.PI * seat);
@@ -71,6 +75,8 @@ export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
     const own = new Map<Node, Quat>();
     h.vis.traverse((bone) => { own.set(bone, bone.quaternion.clone()); });
     poseHand(h, 0.18 + k * (rail ? 0.56 : 0.35), 0.14);
+    // Keep the wrist on the rail while the arm blends in and out of the reach.
+    if (joints && s.seat.tap) fitArm(joints, h.s > 0);
     for (const [bone, was] of own) bone.quaternion.copy(was.slerp(bone.quaternion, k));
   }
 }

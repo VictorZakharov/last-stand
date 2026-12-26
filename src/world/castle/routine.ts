@@ -38,7 +38,7 @@ export class Routine {
   focus = false;
   tilt = 0;
   lift = 0;
-  point = false;
+  sign: WatchTask[1] | null = null;
   palm = 0;
   curl = 0.32;
   /** how far a hand is laid to the brow, flat under the hat's brim (0 to 1) */
@@ -54,7 +54,8 @@ export class Routine {
   pose(stop: Stop, index: number, time: number, active: boolean, base: Deed, doing: Doing): Deed {
     this.name = '';
     this.action = null;
-    this.focus = this.point = false;
+    this.sign = null;
+    this.focus = false;
     this.curl = 0.32;
     this.palm = this.brow = this.cup = 0;
     doing.roll = doing.nod = doing.glance = 0;
@@ -108,22 +109,21 @@ export class Routine {
       doing.left = this.l;
       doing.roll! *= 0.52;
     }
-    if (this.id === 'page') {
+    if (this.id === 'page' && (this.jobs !== JOBS.valet || action === 'toast')) {
       // (one hand has the jug and the other arm the napkin: he does all of it with a nod and a turn of that arm)
       this.r.lerp(NAPKIN, 0.82);
       doing.right = this.r;
       this.curl = 0.58;
-      this.point = false;
     }
     if (action === 'hone' || action === 'sight' || action === 'test') return 'polish';
     if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
-    if (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin') return 'knead';
+    if (this.id === 'cook' && (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin')) return 'knead';
     return 'stand';
   }
 
   private signal([name, move, x, y, z, path]: WatchTask, doing: Doing, t: number): void {
     this.name = name;
-    this.point = move === 'point';
+    this.sign = move;
     act('guard', t, doing);
     const p = this.u, hold = smooth(p * 4) * smooth((1 - p) * 4);
     const beat = Math.sin(TAU * p * 2), sweep = Math.sin(TAU * p);
@@ -180,16 +180,16 @@ export class Routine {
     doing.right = r;
     switch (action) {
       case 'dip':
-        r.set(a, 1.17 - 0.117 * arc, 0.34 + 0.07 * arc); doing.lean = 0.17; break;
+        r.set(-0.323, 1.222 - 0.142 * arc, 0.405 + 0.064 * arc); doing.lean = 0.17; break;
       case 'read':
         doing.lean = 0.26; this.gaze.x = a * wave; l.set(0.12 + wave * a * 0.55, 1.07, 0.43);
         r.set(-0.28, 1.26, 0.23); break;
       case 'trace':
-        l.set(a * wave, 1.065, 0.41 + 0.07 * arc); doing.lean = 0.25; doing.turn = wave * 0.14; break;
+        l.set(this.id === 'castellan' ? 0.37 + 0.112 * wave : a * wave, 1.042, 0.46 + 0.124 * arc); doing.lean = 0.25; doing.turn = wave * 0.14; break;
       case 'turnPage':
-        l.set(a * Math.cos(p * Math.PI), 1.067 + arc * 0.19, 0.435); doing.lean = 0.24; break;
+        l.set(0.213 * Math.cos(p * Math.PI), 1.064 + arc * 0.216, this.inside ? 0.521 : 0.472); doing.lean = 0.24; break;
       case 'stamp':
-        l.set(a, 1.28 - 0.218 * hold, 0.42); doing.lean = 0.19 * hold; break;
+        r.set(a, 1.285 - 0.202 * hold, 0.486); doing.lean = 0.19 * hold; break;
       case 'dust': case 'wipe':
         hand.set(a * wave, (this.id === 'housekeeper' ? LINEN : 1.033) + 0.034 * Math.abs(beat), 0.44 + arc * 0.069); doing.lean = 0.22; break;
       case 'shelve':
@@ -250,12 +250,12 @@ export class Routine {
         doing.turn = 0.13 * wave; this.gaze.copy(r); break;
       case 'press': case 'roll': case 'smooth': case 'pin': case 'flour': {
         const y = this.id === 'cook' ? 1.107 : this.id === 'housekeeper' ? LINEN : 1.058;
-        const gap = action === 'smooth' ? 0.04 + Math.abs(a) * arc : action === 'pin' ? 0.05 : 0.123;
-        const z = action === 'roll' ? 0.49 + 0.073 * beat : 0.461;
+        const gap = action === 'roll' ? 0.2 : action === 'smooth' ? 0.04 + Math.abs(a) * arc : action === 'pin' ? 0.05 : 0.123;
+        const z = action === 'roll' ? 0.537 + 0.092 * beat : 0.461;
         const x = action === 'pin' ? a * wave : 0;
         l.set(x + gap, y + 0.022 * beat, z); r.set(x - gap, y + 0.02 * wave, z); doing.lean = 0.27 + 0.041 * hold;
-        if (action === 'flour') l.set(0.12 * wave, 1.31 + beat * 0.04, 0.38);
-        if (action === 'press') { l.y += (1 - hold) * a; r.y = l.y; }
+        if (action === 'flour') l.set(0.12 * wave, 1.31 + beat * 0.04, 0.508);
+        if (action === 'press') { l.y += (1 - hold) * a - hold * 0.039; r.y = l.y; }
         if (this.id === 'chronicler') r.set(-0.28, 1.24, 0.22);
         break;
       }

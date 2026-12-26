@@ -50,6 +50,7 @@ import { SCHOOLS } from '../data/schools';
 import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
+import { onStorey } from '../world/ground';
 import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
@@ -231,7 +232,7 @@ export function setActionSink(fn: ((a: PlayerAction) => void) | null): void { ac
 export interface HitResult { taken: number; blocked: number; broke: boolean; absorbed: number }
 
 /** A remote player as its owner's reports have it at the moment shown (position, velocity, facing, aim: net/timeline). */
-export interface RemoteState { x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState }
+export interface RemoteState { upper?: boolean; x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState }
 
 /** Out of a co-op run for the rest of it: banked, or dead for good. */
 /** out of the run: banked, fallen, or watching one joined under way (net/watchJoin.ts) */
@@ -1938,7 +1939,11 @@ export class Player {
       if (d.t >= d.dur + d.hold) this.dashOver(d);
     }
     this.tickVitals(dt);
-    this.animateBody(dt, t, Math.hypot(r.vx, r.vz), draw);
+    // A partner in the keep can be on the bridge while we walk underneath.
+    // Foot planting and the root must sample the same relief for the whole pose.
+    const speed = Math.hypot(r.vx, r.vz);
+    if (G.arena.room === 'castleKeep') onStorey(!!r.upper, () => this.animateBody(dt, t, speed, draw));
+    else this.animateBody(dt, t, speed, draw);
   }
 
   /** A remote player moves (and lies, when down) where its game's reports have it at the moment shown (net/timeline:
@@ -2299,7 +2304,7 @@ export class Player {
         watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),
         over: resting ?? (chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
-          ? () => this.sitting.drawChair(this.model.hands!)
+          ? () => this.sitting.drawChair(this.model.hands!, this.model.joints)
           : heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
       }, dead, idle, owed);
       // (a book held and read in the library: game/study.ts)

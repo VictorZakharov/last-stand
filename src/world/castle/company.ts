@@ -155,22 +155,28 @@ class Walker {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
-      if (left < 0.04) {
+      const blocked = this.blocked(way);
+      if (left < 1e-4) {
         if (this.detour.length && !stop.secs) this.detour.shift();
         else if (this.shift === 'sleep') {
           if (!talked) { this.present(false); return; }
         }
-        else this.walking = false;
+        else {
+          this.walking = false;
+          this.speed = 0;
+          at.x = stop.at[0];
+          at.z = stop.at[1];
+        }
         this.done = 0;
       } else {
         face = way;
         // (turned towards it first, then off; slowing into the stop; held while the hero's in the way or by them)
         const turned = Math.abs(between(this.facing, way)) < 0.7;
-        if (turned && !waits && !this.blocked(way)) wanted = Math.min(PACE.walk, 0.12 + left * 2.2);
+        if (turned && !waits && !blocked) wanted = Math.min(PACE.walk, 0.12 + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
       this.speed = damp(this.speed, wanted, PACE.ease, dt);
-      const step = Math.min(this.speed * dt, left);
+      const step = talked || blocked ? 0 : Math.min(this.speed * dt, left);
       if (left > 1e-4) {
         at.x += (dx / left) * step;
         at.z += (dz / left) * step;
@@ -198,8 +204,9 @@ class Walker {
     const settled = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.35;
     const { routine } = this;
     const before = routine.elapsed, previous = routine.name;
-    const busy = settled && !talked && this.shift === 'work' && stop === this.round[this.stop];
-    const deed = routine.pose(stop, this.stop, this.done, busy, settled && !talked ? stop.deed : 'stand', doing);
+    const completed = this.round.length > 1 && this.done >= stop.secs;
+    const busy = !completed && settled && !talked && this.shift === 'work' && stop === this.round[this.stop];
+    const deed = routine.pose(stop, this.stop, this.done, busy, settled && !talked && !completed ? stop.deed : 'stand', doing);
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
     body.root.userData.action = routine.action;
@@ -210,15 +217,17 @@ class Walker {
     }
     if (this.id === 'cook' && this.built.dough) {
       const dough = this.built.dough;
-      const push = deed === 'knead' ? doughPress(routine.elapsed) : 0;
+      const push = routine.action === 'knead' ? doughPress(routine.elapsed)
+        : routine.action === 'press' ? Math.min(1, Math.sin(Math.PI * routine.u) * 2)
+        : routine.action === 'roll' ? 0.6 * Math.cos(routine.u * Math.PI * 4) ** 2 : 0;
       const height = damp(dough.scale.y, 0.5 - 0.13 * push, 16, dt);
       const spread = Math.sqrt(0.5 / height);
       dough.scale.set(1.15 * spread, height, 0.95 * spread);
       dough.position.y = 0.92 + height * 0.06;
     }
-    if (this.shift === 'work' && this.id === 'page' && deed !== 'lay'
+    if (this.shift === 'work' && this.id === 'page' && (!this.up || routine.action === 'toast') && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
-    if (this.shift === 'work' && this.id === 'page' && !doing.right) doing.right = NAPKIN;
+    if (this.shift === 'work' && this.id === 'page' && (!this.up || routine.action === 'toast') && !doing.right) doing.right = NAPKIN;
     if (this.shift === 'work' && this.id === 'gardener' && deed !== 'prune') {
       doing.left = SHEARS.left;
       doing.right = SHEARS.right;
@@ -232,11 +241,14 @@ class Walker {
     }
     doing.look = this.looks(t, near, talked, settled ? stop : null, watched);
     if (routine.focus && !talked) doing.look = body.root.localToWorld(this.lookAt.copy(routine.gaze));
-    const horse = this.id === 'stablehand' && (routine.action === 'pat' || routine.action === 'bridle')
+    const horse = this.id === 'stablehand' && (routine.action === 'pat' || routine.action === 'bridle' || routine.action === 'feed')
       ? this.built.horses?.find(h => Math.abs(h.root.position.z - this.at.z) < 0.35) : undefined;
     if (horse) strokeHorse(horse.head, body, routine, doing);
     body.pose(dt, t + this.up, doing, !!this.built.storey || this.up === 0);
-    handwork(body, routine, doing, horse?.head);
+    // These jobs already pose both hands in their grip solver every work frame.
+    if (this.shift !== 'work' || (this.id !== 'carrier' && this.id !== 'gardener')) {
+      handwork(body, routine, doing, horse?.head);
+    }
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (speaks) this.tellWhere();
   }
@@ -279,7 +291,12 @@ class Walker {
     now.at[1] = this.at.z;
     // (on his own side of them, so he never walks round someone at their work)
     const dx = heroAt.x - this.at.x, dz = heroAt.z - this.at.z;
-    const far = Math.hypot(dx, dz) || 1;
+    const far = Math.hypot(dx, dz);
+    if (far < 0.001) {
+      now.stand[0] = this.at.x + Math.sin(this.facing) * TALK_FROM;
+      now.stand[1] = this.at.z + Math.cos(this.facing) * TALK_FROM;
+      return;
+    }
     now.stand[0] = this.at.x + (dx / far) * TALK_FROM;
     now.stand[1] = this.at.z + (dz / far) * TALK_FROM;
   }
@@ -306,9 +323,9 @@ export class Company {
     body.root.name = `castle ${id}`;
     const second = round.length > 1 || round[0].at[0] > 0;
     // Tools added by equip stay at work when their owners leave for supper or bed.
-    const mounts = [body.j.handL, body.j.handR, body.j.chest, body.root];
+    const mounts = [body.j.hips, body.j.handL, body.j.handR, body.hands.L.vis, body.hands.R.vis, body.j.chest, body.root];
     const worn = new Set(mounts.flatMap((node) => node.children));
-    const carried = equip(id, body, this.built.mats, !!this.built.storey);
+    const carried = equip(id, body, this.built.mats, !!this.built.storey, !!up);
     const tools = mounts.flatMap((node) => node.children).filter((node) => !worn.has(node));
     const walker = new Walker(body, id, round, up, carried, start, this.built, second, tools,
       new Routine(id, post, !!this.built.storey));
@@ -341,6 +358,11 @@ export class Company {
       yield* this.speaker(one);
       yield;
     }
+  }
+
+  /** Update the animals before the reaching arms, even on the first frame. */
+  heroPosition(): Vec3 {
+    return heroAt.set(G.player.pos.x, 0, G.player.pos.z);
   }
 
   /** A frame of their day; the falconer's eyes on `watched`. Gives where the hero is, on their floor. */

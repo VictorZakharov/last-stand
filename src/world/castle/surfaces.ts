@@ -3,14 +3,14 @@ import { readCtx2d } from '../../core/textures';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 
-export type Surface = 'bay' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'weave' | 'wine';
+export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'weave' | 'wine';
 const painted = new Map<Surface, CanvasTexture>();
 
 export function surface(kind: Surface): CanvasTexture {
   const kept = painted.get(kind);
   if (kept) return kept;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' || kind === 'pool' ? 256 : 512;
+  canvas.width = canvas.height = kind === 'cabbage' ? 128 : kind === 'weave' || kind === 'firebrick' || kind === 'pool' || kind === 'burnish' ? 256 : 512;
   // (read back for its grain: from a canvas of the GPU's, each waited for all it had been handed as the place opened)
   const ctx = readCtx2d(canvas);
   const random = mulberry(385);
@@ -118,6 +118,12 @@ export function surface(kind: Surface): CanvasTexture {
     // board's v does: painted across it, every plank was woven like a basket.
     ctx.setTransform(0, 1, 1, 0, 0, 0);
     fill('#d5be9b', 0, 0, 512, 512);
+    // Medullary rays catch the light in little bands between the growth rings.
+    for (let i = 0; i < 960; i++) {
+      const x = random() * 512, y = random() * 512;
+      const long = 1 + random() ** 3 * 15;
+      for (const u of [x, x - 512]) fill(i % 3 ? '#ffefc83c' : '#66371630', u, y, long, 0.45 + random());
+    }
     const knots = [[112, 88], [345, 202], [216, 405]];
     for (let i = 0; i < 690; i++) {
       const y = 512 * random();
@@ -144,7 +150,7 @@ export function surface(kind: Surface): CanvasTexture {
   } else if (kind === 'grey' || kind === 'bay' || kind === 'chestnut') {
     // A seamless coat with soft dapples underneath short guard hairs. The nap
     // turns round the shoulder and the flecks are smaller on the two warm coats.
-    fill(kind === 'grey' ? '#d1cecd' : '#e3dbd3', 0, 0, 512, 512);
+    fill(kind === 'grey' ? '#d1cecd' : kind === 'bay' ? '#e1d8d0' : '#ecd6bd', 0, 0, 512, 512);
     for (let k = 0; k < 126; k++) {
       const a = 512 * random(), b = 512 * random(), size = 6 + random() ** 1.6 * (kind === 'grey' ? 34 : 15);
       for (const x of [a, a < 256 ? a + 512 : a - 512]) for (const y of [b, b < 256 ? b + 512 : b - 512]) {
@@ -156,16 +162,26 @@ export function surface(kind: Surface): CanvasTexture {
         ctx.fillRect(x - size, y - size, 2 * size, 2 * size);
       }
     }
-    for (const tint of ['#fffbe951', '#4b352736', '#fff7ec64']) {
+    // Keep each hair continuous where the coat tiles. Follow the local nap
+    // with a separate highlight colour for each coat.
+    const glint = kind === 'grey' ? '#fffefe73' : kind === 'bay' ? '#fff1d563' : '#ffddb776';
+    for (const tint of ['#fffbe951', '#4b352736', glint]) {
       ctx.strokeStyle = tint;
       ctx.lineWidth = 0.85;
       ctx.beginPath();
       for (let k = 0; k < 10300; k++) {
-        const x = random() * 524 - 6, y = random() * 524 - 6;
+        const x = random() * 512, y = random() * 512;
         const a = 0.24 + 0.37 * Math.sin(TAU * x / 256) + 0.31 * Math.cos(TAU * y / 512) + random() * 0.22;
         const len = 2 + 5 * random();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + len * Math.cos(a), y + len * Math.sin(a));
+        const dx = len * Math.cos(a), dy = len * Math.sin(a);
+        const ox = x + dx > 512 ? -512 : 0;
+        const oy = y + dy > 512 ? -512 : y + dy < 0 ? 512 : 0;
+        for (let k = 0; k < 4; k++) {
+          if (((k & 1) && !ox) || ((k & 2) && !oy)) continue;
+          const u = x + ((k & 1) ? ox : 0), v = y + ((k & 2) ? oy : 0);
+          ctx.moveTo(u, v);
+          ctx.lineTo(u + dx, v + dy);
+        }
       }
       ctx.stroke();
     }
@@ -275,6 +291,25 @@ export function surface(kind: Surface): CanvasTexture {
         }
       }
     }
+  } else if (kind === 'burnish') {
+    // Directional polishing marks and isolated nicks on a field of planished metal.
+    fill('#f3f2f0', 0, 0, 256, 256);
+    for (let i = 0; i < 1580; i++) {
+      const x = random() * 256, y = random() * 256;
+      const span = 1 + 26 * random() ** 3, dy = (random() - 0.5) * span * 0.42;
+      ctx.strokeStyle = i % 4 ? '#40332321' : '#83664658';
+      ctx.lineWidth = 0.45 + random() * 0.48;
+      ctx.beginPath();
+      for (const a of [x, x - 256]) for (const b of [y, y + (y < 128 ? 256 : -256)]) {
+        ctx.moveTo(a, b);
+        ctx.lineTo(a + span, b + dy);
+      }
+      ctx.stroke();
+      if (i % 8 === 0) {
+        fill('#68472954', x, y, 1, 1.5);
+        fill('#ffffffb8', x, y + 1.5, 1, 1);
+      }
+    }
   } else if (kind === 'weave') {
     // Twill in alternating herringbone bands. Keep the highlights narrow at portrait distances.
     fill('#e5ddcf', 0, 0, 256, 256);
@@ -291,6 +326,12 @@ export function surface(kind: Surface): CanvasTexture {
       star(x, y, 21, '#85705625', 4);
       star(x, y, 15, '#fffef97a', 4);
       ring(x, y, 5, '#78665038', 2);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) {
+        for (let i = 4; i <= 12; i += 4) {
+          fill('#69503b48', x + i * s - 1, y + (16 - i) * t, 2.5, 1.5);
+          fill('#fff8dc99', x + i * s, y + (16 - i) * t + 1.5, 2.5, 1);
+        }
+      }
     }
   } else if (kind === 'rug' || kind === 'wine') {
     const ground = kind === 'rug' ? '#243b57' : '#772f2b';

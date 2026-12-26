@@ -4,7 +4,7 @@
 // alike, share a geometry and are drawn together.
 import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
 import {
-  Bone, Color, DoubleSide, floats, Geometry, LitMaterial, mergeGeometries, mergeVertices, Node, Skeleton, SkinnedMesh, Vec3,
+  Bone, Color, DoubleSide, floats, Geometry, indexOf, LitMaterial, mergeGeometries, mergeVertices, Node, Skeleton, SkinnedMesh, Vec3,
   type Mesh,
 } from '../../engine/api/index.ts';
 import { surface } from './surfaces';
@@ -20,6 +20,40 @@ export const FOLD_SHADE = 'foldShade';
 
 /** metres a repeat of the weave covers */
 const WEAVE = 0.5;
+const REPEATS = 3;
+
+/** Keep a triangle crossing the back seam from interpolating through the entire
+ * coat. Only the shared vertices along that seam need a second UV. They carry
+ * the same normals and skin weights, including on a bent shoulder. */
+function sew(piece: Geometry): Geometry {
+  const { index, attributes: { uv } } = piece;
+  if (!index) return piece;
+  const copies = new Map<number, number>();
+  const indices = index.array;
+  let joined: number[] | undefined;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = uv.getX(indices[i]), b = uv.getX(indices[i + 1]), c = uv.getX(indices[i + 2]);
+    if (Math.max(a, b, c) - Math.min(a, b, c) < REPEATS / 2) continue;
+    for (let k = i; k < i + 3; k++) {
+      const old = indices[k];
+      if (uv.getX(old) >= 0) continue;
+      if (!copies.has(old)) copies.set(old, uv.count + copies.size);
+      (joined ??= Array.from(indices))[k] = copies.get(old)!;
+    }
+  }
+  if (!joined) return piece;
+  for (const [name, attr] of Object.entries(piece.attributes)) {
+    const size = attr.itemSize;
+    const data = new Float32Array((uv.count + copies.size) * size);
+    data.set(attr.array);
+    for (const [old, copy] of copies) {
+      data.copyWithin(copy * size, old * size, (old + 1) * size);
+      if (attr === uv) data[copy * size] += REPEATS;
+    }
+    piece.setAttribute(name, floats(data, size));
+  }
+  return piece.setIndex(indexOf(joined));
+}
 
 let stuffs: Record<Stuff, LitMaterial> | null = null;
 /** the materials every body's clothes are drawn in, and what of him they leave bare */
@@ -29,7 +63,7 @@ function materials(): Record<Stuff, LitMaterial> {
   const plate = pbrMaterialMaps(steel(), 1, 0.4);
   return (stuffs ??= {
     cloth: new LitMaterial({ ...white, map: surface('weave'), normalMap: weave.normalMap, normalScale: weave.normalScale, roughness: 0.92 }),
-    metal: new LitMaterial({ ...white, normalMap: plate.normalMap, normalScale: plate.normalScale, roughness: 0.42,
+    metal: new LitMaterial({ ...white, map: surface('burnish'), normalMap: plate.normalMap, normalScale: plate.normalScale, roughness: 0.42,
       metalness: 0.72 }),
     // (in the clothes' weave, a bare arm read as a knitted sleeve)
     skin: new LitMaterial({ ...white, roughness: 0.62 }),
@@ -78,11 +112,11 @@ export class Dress {
     const own = this.boneOf(joint);
     for (let i = 0; i < count; i++) {
       point.fromBufferAttribute(position, i);
-      uv[i * 2] = (Math.atan2(point.x, point.z) * 0.25 + point.z * 0.3) / WEAVE;
+      uv[i * 2] = (Math.atan2(point.x, point.z) * REPEATS * WEAVE / (2 * Math.PI) + point.z * 0.3) / WEAVE;
       uv[i * 2 + 1] = point.y / WEAVE;
       // Soften the underside of cloth folds and darken the hem where it brushes the ground.
       const face = piece.attributes.normal.getY(i);
-      const shade = stuff !== 'cloth' ? 1 : (0.93 + 0.07 * face) * Math.min(1, 0.77 + point.y * 0.65)
+      const shade = stuff === 'metal' ? 1.12 + 0.13 * face : stuff === 'skin' ? 1 : (0.93 + 0.07 * face) * Math.min(1, 0.77 + point.y * 0.65)
         * (folded ? folded.getX(i) : 1);
       colours.set([colour.r * shade, colour.g * shade, colour.b * shade], i * 3);
       if (!weights) {
@@ -109,7 +143,10 @@ export class Dress {
   hang(kind?: string): Mesh[] {
     const kept = kind ? MADE.get(kind) : undefined;
     const made = kept ?? STUFFS.filter((stuff) => this.pieces[stuff].length)
-      .map((stuff) => ({ stuff, geometry: mergeGeometries(this.pieces[stuff])! }));
+      .map((stuff) => {
+        const geometry = mergeGeometries(this.pieces[stuff])!;
+        return { stuff, geometry: stuff === 'skin' ? geometry : sew(geometry) };
+      });
     if (kind && !kept) MADE.set(kind, made);
     const skeleton = new Skeleton(this.joints as unknown as Bone[]);
     const meshes = made.map(({ stuff, geometry }) => {

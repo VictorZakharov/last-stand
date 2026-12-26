@@ -6,6 +6,7 @@ import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../sr
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
+import { countsOf } from '../lab/page/studio';
 import { Gestures } from './gestures';
 
 /** the day's step (s) */
@@ -269,8 +270,66 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const tasks = new Map([...assigned, ...fighters].map((node) => [node, new Set<string>()] as const));
   const contacts = new Set<string>();
   const gestures = new Gestures();
+  // Keep measurements outside the time charged to the simulation. Time ten steps at
+  // a time to keep the clock resolution from obscuring small changes on faster hosts.
+  const batches: number[] = [];
+  let cost = 0;
+  const scene = countsOf(room.group);
+  const desk = named(inside ? 'castle chronicler' : 'castle castellan');
+  const sheet = named('turning leaf', desk);
+  const work = inside ? named('castle cook') : named('castle stablehand');
+  const roller = inside ? named('rolling pin') : null;
+  const shoe = inside ? null : named('hot shoe');
+  const sorrel = inside ? null : named('horse head', named('horse Sorrel'));
+  const oats = inside ? null : named('oats');
+  const upperJug = page && named('serving pitcher', page);
+  const bucketStreams: Node[] = [];
+  room.group.traverse(n => { if (n.name === 'bucket stream') bucketStreams.push(n); });
+  const poured = new Set<Node>();
+  const point = new Vec3(), target = new Vec3();
+  let dip = Infinity, feed = Infinity, seal = Infinity, lift = 0, turned = 0;
+  let rolled = 0, stamped = false;
+  const incorrect = new Set<string>();
   for (let frame = 0; frame < ROUND * 30; frame++) {
+    const before = performance.now();
     run(STEP);
+    cost += performance.now() - before;
+    if (frame % 10 === 9) {
+      batches.push(cost / 10);
+      cost = 0;
+    }
+    if (sheet.visible) turned = Math.max(turned, sheet.rotation.z);
+    const action = work.userData.action;
+    if (inside) {
+      if (desk.userData.action === 'dip') {
+        pen.localToWorld(point.set(0, 0.16, 0));
+        dip = Math.min(dip, point.distanceTo(target.set(11.77, 0.963, 6.69)));
+      }
+      if (roller!.visible) {
+        rolled++;
+        record('roller height', roller!.getWorldPosition(point).y);
+      }
+      if (action === 'flour' && work.userData.phase > 0.3 && dough!.scale.y < 0.497) incorrect.add('Flour compressing dough');
+      if ((action === 'fan' || action === 'season') && ladle.visible) incorrect.add('Ladle while fanning or seasoning');
+      if (upperJug!.visible && page!.userData.action !== 'toast') incorrect.add('Pitcher blocking gallery chores');
+      if (cloth!.visible && polished!.visible && !['polish', 'hone'].includes(named('castle quartermaster').userData.action)) {
+        incorrect.add('Oiling cloth blocking free hand');
+      }
+    } else {
+      if (desk.userData.action === 'inspect' && pen.visible) incorrect.add('Quill in hand inspecting keys');
+      if (desk.userData.action === 'stamp') {
+        const stamp = named('signet', desk);
+        stamped ||= stamp.visible;
+        seal = Math.min(seal, stamp.localToWorld(point.set(0, 0.084, 0)).y);
+      }
+      if (oats!.visible) {
+        oats!.getWorldPosition(point);
+        sorrel!.localToWorld(target.set(-0.027, -0.357, 0.466));
+        feed = Math.min(feed, point.distanceTo(target));
+      }
+      lift = Math.max(lift, shoe!.getWorldPosition(point).y - 0.855);
+      for (const stream of bucketStreams) if (stream.visible) poured.add(stream);
+    }
     if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
     for (const [node, seen] of tasks) {
       const name = node.userData.task;
@@ -307,6 +366,25 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (reached.size === round.length) continue;
     faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
   }
+  faults.push(...incorrect);
+  if (turned < 3) faults.push('Page failed to turn');
+  if (inside) {
+    measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');
+    if (!(dip < 0.012)) faults.push('Missed inkwell');
+    if (rolled < 20) faults.push('Roller missing');
+    range('roller height', 0.97, 1.16);
+  } else {
+    measured.push('Oats to muzzle ' + feed.toFixed(3) + ' m, signet height ' + seal.toFixed(3)
+      + ' m, shoe lift ' + lift.toFixed(3) + ' m, buckets tipped ' + poured.size);
+    if (!(feed < 0.055)) faults.push('Feed out of reach');
+    if (!stamped || !(seal >= 0.918 && seal < 0.974)) faults.push('Signet off page');
+    if (!(lift > 0.1)) faults.push('Shoe stayed on anvil');
+    if (poured.size !== 2) faults.push('Pails stayed full');
+  }
+  batches.sort((a, b) => a - b);
+  measured.push('Simulation ms/step, median ' + batches[Math.floor(batches.length / 2)].toFixed(2)
+    + ', p95 ' + batches[Math.floor(batches.length * .95)].toFixed(2)
+    + ', geometry ' + JSON.stringify(scene));
   gestures.check(faults, measured);
   const unique = new Set<string>();
   for (const [node, seen] of tasks) {

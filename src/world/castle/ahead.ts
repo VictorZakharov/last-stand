@@ -26,7 +26,11 @@ export const stoneAhead = (): Promise<unknown> => Promise.all([readyMap('carving
 /** The ward's folk's heads begun, once, and its maps. */
 export function wardAhead(): Promise<void> {
   void stoneAhead();
-  return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
+  if (!ward) {
+    ward = made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
+    void ward.catch(() => { ward = null; });
+  }
+  return ward;
 }
 /** The keep's floor's map. */
 export const slabsAhead = (): Promise<void> => readyMap('castleStone', 'slabs');
@@ -36,6 +40,10 @@ export function keepAhead(): Promise<void> {
   void slabsAhead();
   // (after the ward's where those are begun: the lab's boot, which readies every room at once, made both places' side by
   // side, and with every other room's workers Chrome refused their files, `ERR_INSUFFICIENT_RESOURCES`)
-  return keep ??= (ward ?? Promise.resolve())
-    .then(() => made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]));
+  if (!keep) {
+    keep = (ward ?? Promise.resolve())
+      .then(() => made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]));
+    void keep.catch(() => { keep = null; });
+  }
+  return keep;
 }

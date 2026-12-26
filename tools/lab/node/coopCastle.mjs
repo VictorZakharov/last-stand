@@ -14,6 +14,34 @@ async function missingFolk(page, room) {
   }, room);
 }
 
+// Put both players at the same X/Z under and on the gallery. Each page has to
+// draw the other player on the opposite storey after state playout catches up.
+async function bridge(pair, lines, problems) {
+  for (const swap of [false, true]) {
+    await Promise.all(pair.pages.map((page, k) => page.evaluate(async upper => {
+      const { G } = await import('/src/state.ts');
+      const { standAt } = await import('/src/world/ground.ts');
+      const { UPPER } = await import('/src/data/castleKeep.ts');
+      const floor = upper ? UPPER.top : 0;
+      standAt(floor);
+      G.player.place(G.player.pos.clone().set(0, floor, 4), 0);
+      G.player.walkTo = null;
+    }, (k === 0) !== swap)));
+    await pair.run(HEARD);
+    const heights = await Promise.all(pair.pages.map(page => page.evaluate(async () => {
+      const { G } = await import('/src/state.ts');
+      return [G.player, ...G.players.filter(p => !p.local)].map(p => p.obj.position.y);
+    })));
+    lines.push('Bridge heights local/remote ' + heights.map(row => row.map(y => y.toFixed(2)).join('/')).join(', '));
+    for (const [k, row] of heights.entries()) {
+      const expected = (k === 0) !== swap ? 4.5 : 0;
+      if (Math.abs(row[0] - expected) > 0.05 || !row.slice(1).some(y => Math.abs(y - (4.5 - expected)) < 0.05)) {
+        problems.push('Wrong floor across the link for player ' + k);
+      }
+    }
+  }
+}
+
 export async function castleTogether(pair, callPage, lines, { canary, pictures }) {
   const problems = [];
   await Promise.all(pair.pages.map(page => page.evaluate(async () => {
@@ -41,6 +69,7 @@ export async function castleTogether(pair, callPage, lines, { canary, pictures }
     if (arrived.size !== pair.pages.length) return [...problems, step + ': only ' + arrived.size + ' arrived'];
     await pair.run(HEARD);
     if (pictures) lines.push((await pair.picture('castle-' + step)).join(', '));
+    if (step === 'keep') await bridge(pair, lines, problems);
     if (canary && step === 'keep') {
       await pair.guest.evaluate(async () => {
         const { G } = await import('/src/state.ts');
