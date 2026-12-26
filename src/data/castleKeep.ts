@@ -107,4 +107,3 @@ export const KEEP_HANDS: readonly Hand[] = [
     { at: [-4.9, -4.5], facing: WEST, deed: 'stand', secs: 2.8 },
   ] },
 ];
-
