@@ -2034,17 +2034,20 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   // (the developer mode's time: frozen, slowed, a step)
   const simDt = dev ? dev.simDt(dt) : dt;
   if (!leaving && !G.paused && revealed && simDt > 0) {
-    // (the loading's frames aren't the device's: a warm-up, the loading bar, a program
-    // compiled at a draw; Auto starts again a settle after them)
+    // (the loading's frames aren't the device's: a loading bar or a program compiled at a draw holds Auto; during
+    // background warm-ups Auto still withholds step-downs but allows GPU-timed upward startup jumps within `< 1 s`)
     const compiled = programsCompiledInGame();
+    const warming = isWarming();
     const loading = loadingFrame({
-      warming: isWarming(), readying: isReadying() || fightCovered(),
+      warming: false, readying: isReadying() || fightCovered(),
       compiled: compiled !== compiledBefore || rustSwitching(),
     });
     compiledBefore = compiled;
     // (each of Auto's steps marked in the performance trace: a slow start is Auto walking down from High; a step a
     // fight held comes at its end, under a loading screen too)
-    const stepped = loading ? holdQuality() : hallOpen() ? sampleHallQuality(rawDt) : sampleQuality(rawDt);
+    const stepped = loading ? holdQuality()
+      : hallOpen() ? sampleHallQuality(rawDt, warming)
+      : sampleQuality(rawDt, warming);
     if (stepped) recorder.mark(`quality auto: ${stepped}`);
     // (in a room, a slow frame steps the real time since the last step: core/steadySteps.ts)
     const now = performance.now();

@@ -5,8 +5,11 @@ import type { LookMaterial } from './api/index.ts';
 import { NEAR_GLOW } from '../core/materials';
 import { rustLook, rustShader, type RustLook } from './custom';
 
-/** the effects' shared noise, as `wgslNoise` has it for three's nodes (`fx_` before each name) */
+/** the effects' shared noise, as `wgslNoise` has it for three's nodes (`fx_` before each name). Every effect is
+ *  unlit (`LookMaterial`) and never cover-thinned, so Bulwark strips PBR lighting and thinning from the joined module. */
 export const FX_NOISE = /* wgsl */ `
+const LIGHTS_ITSELF = true;
+const NEVER_THINNED = true;
 fn fx_hash2(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 fn fx_noise2(p: vec2f) -> f32 {
   let i = floor(p);

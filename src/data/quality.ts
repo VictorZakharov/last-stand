@@ -186,6 +186,9 @@ export const AUTO_QUALITY = {
   // where the device shows fewer frames than its screen's, read over `roomWindow` s at its level first, and a frame
   // rate under the target there is the device slowed, not its screen showing fewer frames)
   gpuRoom: 0.5, roomWindow: 1,
+  // (startup GPU-timed upward jump window: fast GPUs jump from Low to High/Medium in under a second instead of
+  // waiting out `settle` + `roomWindow` + background warm-ups; step-downs still wait the full `settle`)
+  fastJumpWindow: 0.35,
   // (the frame rate Auto holds: this share of the best the device shows, which is the lowest level's, read over
   // `probeWindows` quick windows there once every `probeDays` days and whenever Auto is at the bottom; 0 windows:
   // never read, `minFps` the target as it was)

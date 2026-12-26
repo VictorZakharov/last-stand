@@ -5,8 +5,10 @@ import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../c
 
 type Uniforms = Record<string, Uniform>;
 
-/** a dome's place handed to its pixels, and the far plane */
+/** a dome's place handed to its pixels, and the far plane; every sky is unlit and never cover-thinned */
 const DOME_VERTEX = /* wgsl */ `
+const LIGHTS_ITSELF = true;
+const NEVER_THINNED = true;
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   (*v).c0 = vec4f((*v).position, 0.0);
   (*v).far = 1.0;

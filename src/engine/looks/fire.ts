@@ -47,7 +47,7 @@ let shader: RustShader | null = null;
 function flameShader(shape: FlameShape): RustShader {
   shader ??= {
     name: 'fire-flames',
-    hooks: flameWgsl(shape) + /* wgsl */ `
+    hooks: 'const LIGHTS_ITSELF = true;\nconst NEVER_THINNED = true;\n' + flameWgsl(shape) + /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {

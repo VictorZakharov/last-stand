@@ -6,7 +6,7 @@ import { PIPELINES, pipelinesOf } from './pipelinesAside';
 import type { Core } from './core';
 import { directWhy } from './directWhy';
 import { TUNE, type Grade } from './globals';
-import { PlainSet, type Making } from './plainSet';
+import { PlainSet, sameMaking, type Making } from './plainSet';
 import { SightFog } from './sightFog';
 
 type Size = { width: number; height: number };
@@ -33,8 +33,8 @@ export class Levels {
   private bloomShare = 1;
   /** the share the engine was last told (the level's, by a dense screen's) */
   private bloomSent = 1;
-  /** the samples wanted while the others are drawn, and whether their pipelines are all made (`quality`) */
-  private samplesPending: { want: number; ready: () => boolean } | null = null;
+  /** the combined `(samples, making)` wanted while the current mode keeps drawing, and whether its pipelines are ready */
+  private switchPending: { samples: number; making: Making; ready: () => boolean } | null = null;
   /** whether the engine was last told to read the scene's maps plainly (the barest level's) */
   private plainMaps = false;
   /** whether the scene's size the frame asks for is the screen's, which drawing straight onto the screen needs */
@@ -139,45 +139,54 @@ export class Levels {
   }
 
   /**
-   * The engine told the quality level's samples and shadow map, when they change: it drew 4 samples a pixel
-   * and a map of 2048 at every level, a phone's Very low among them (26 ms a frame on its GPU, from play). New
-   * samples make every pipeline the engine has met again; in play they're made aside first, as the plain making's
-   * are (`plainSet.ts`), the scene drawn on at the samples before until each is ready: switched at once, stepping
-   * High to Very low left 3276 draws out while its 120 pipelines compiled (`lab rustcheck`).
+   * The engine told the quality level's samples, shadow map, and lit mode together: in play, pre-warms the exact
+   * final `(samples, making)` via `warm_quality_pipelines` without tearing down render targets or wiping
+   * `spare_pipelines`, then commits both atomically via `set_quality_and_mode` once every pipeline is ready.
    */
-  private quality(samples: number, shadowSize: number): void {
-    if (samples !== this.samples && inPlay() && !this.samplesMade(samples, shadowSize)) {
-      samples = this.samples;
-    } else {
-      this.samplesPending = null;
+  private applyModeAndQuality(samples: number, shadowSize: number, making: Making): void {
+    const modeChanged = !sameMaking(making, this.plain.now);
+    const samplesChanged = samples !== this.samples;
+    if (!samplesChanged && !modeChanged) {
+      this.switchPending = null;
+      this.plain.sync(making);
+      if (shadowSize !== this.shadowSize) {
+        this.shadowSize = shadowSize;
+        this.core.engine.set_quality(samples, shadowSize);
+        this.core.freshViews();
+      }
+      return;
     }
-    if (samples === this.samples && shadowSize === this.shadowSize) return;
+    if (inPlay()) {
+      const samePending = this.switchPending
+        && this.switchPending.samples === samples
+        && sameMaking(this.switchPending.making, making);
+      if (!samePending) {
+        const engine = this.core.engine;
+        const ready = pipelinesOf(() => {
+          engine.warm_quality_pipelines(samples, making.plain, making.direct, false);
+        });
+        this.switchPending = { samples, making: { ...making }, ready };
+      }
+      if (!this.switchPending!.ready()) return;
+    }
+    this.switchPending = null;
     this.samples = samples;
     this.shadowSize = shadowSize;
-    this.core.engine.set_quality(samples, shadowSize);
+    this.core.engine.set_quality_and_mode(samples, shadowSize, making.plain, making.direct, false);
+    this.plain.sync(making);
     this.core.freshViews();
-  }
-
-  /** Whether `samples`' pipelines are all made: asked for aside the first time, the engine switched there and
-   *  straight back (the made ones kept, `pipelinesKept.ts`, so the switch for good asks for each again ready). */
-  private samplesMade(samples: number, shadowSize: number): boolean {
-    if (!this.samplesPending || this.samplesPending.want !== samples) {
-      const engine = this.core.engine;
-      const ready = pipelinesOf(() => {
-        engine.set_quality(samples, shadowSize);
-        engine.set_quality(this.samples, shadowSize);
-      });
-      this.samplesPending = { want: samples, ready };
-    }
-    return this.samplesPending.ready();
   }
 
   /** the scene's pixels each way as a share of the screen's, as last sized (`sceneSize`) */
   private share = 1;
 
-  /** The samples the scene is drawn with, told ahead of the frame that would say so (`rustSamples`). */
+  /** The samples the scene is drawn with, told ahead of the frame during boot (`rustSamples`); in play, `tell`
+   *  warms the final `(samples, making)` together so no intermediate `(new_samples, old_mode)` pipelines are built. */
   samplesAhead(samples: number): void {
-    this.quality(samples, this.shadowSize);
+    if (inPlay() || samples === this.samples) return;
+    this.samples = samples;
+    this.core.engine.set_quality(samples, this.shadowSize);
+    this.core.freshViews();
   }
 
   /** The making of the scene's pipelines told ahead of the frame that would say so (`rustPlain`): the plain levels'
@@ -201,7 +210,7 @@ export class Levels {
 
   /** whether a switch of the lit shaders' making or of the samples waits on its pipelines (Auto judges none of its
    *  frames) */
-  get plainSwitching(): boolean { return this.plain.switching || this.samplesPending !== null; }
+  get plainSwitching(): boolean { return this.plain.switching || this.switchPending !== null; }
 
   /** A harness's: the samples and the shadow map's side the engine draws with, the level's bloom, and the share the
    *  engine was told to draw its bloom at (the level's, halved on a dense screen) and whether it draws it at all. */
@@ -215,7 +224,13 @@ export class Levels {
   /** A frame's settings told, as its `grade` and the sun's map (`shadowSize`, a side; 0 keeps the current size) have them. */
   tell(grade: Grade, shadowSize: number): void {
     const engine = this.core.engine;
-    this.quality(grade.samples ?? 4, shadowSize > 0 ? shadowSize : this.shadowSize);
+    const wantSamples = grade.samples ?? 4;
+    const wantShadow = shadowSize > 0 ? shadowSize : this.shadowSize;
+    const air = (grade.airCells ?? 0) > 0;
+    this.told = { lite: !!grade.lite, bare: !!grade.bare, air, samples: wantSamples };
+    const direct = this.directAsked(!!grade.bare && !air, wantSamples);
+    const making = makingWanted(!!grade.lite, direct);
+    this.applyModeAndQuality(wantSamples, wantShadow, making);
     if ((TUNE.bloom > 0) !== this.bloom) engine.set_bloom(this.bloom = TUNE.bloom > 0);
     this.shadowHeld = !!grade.shadowHeld;
     engine.hold_shadow(this.shadowHeld && TUNE.shadowTurns > 0);
@@ -237,14 +252,6 @@ export class Levels {
     const sharp = TUNE.upscale > 0 ? easedBy(this.share, TUNE.upscaleSharp, 0) : 0;
     engine.set_upscale(cubic, pull, TUNE.upscaleHeld > 0, TUNE.upscaleGrain > 0, TUNE.upscaleFiner, sharp);
     engine.set_sharp_drawn(TUNE.sharpDrawn > 0);
-    // (the making switched once the samples are: made aside at the samples before, its pipelines were made twice)
-    // (straight onto the screen only with no light in the air, which is laid over a frame of light: chosen on at the
-    // barest level, Advanced graphics, it draws into one, that making made aside as any)
-    const air = (grade.airCells ?? 0) > 0;
-    this.told = { lite: !!grade.lite, bare: !!grade.bare, air, samples: grade.samples ?? 4 };
-    const direct = this.directAsked(!!grade.bare && !air, grade.samples ?? 4);
-    const making = makingWanted(!!grade.lite, direct);
-    if (!this.samplesPending) this.plain.tell(making);
     // (the barest level's maps read plainly: a material has both bind groups, so the switch makes nothing)
     const plainMaps = !!grade.bare && TUNE.plainMaps > 0;
     if (plainMaps !== this.plainMaps) engine.set_plain_maps(this.plainMaps = plainMaps);

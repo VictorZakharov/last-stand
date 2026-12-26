@@ -369,6 +369,8 @@ function restart(): void {
   gpuWindow.length = 0;
   aheadFrames.length = gpuAhead.length = 0;
   aheadTime = 0;
+  hallAheadFrames.length = hallGpuAhead.length = 0;
+  hallAheadTime = 0;
 }
 
 /** the most GPU frames a window keeps (its last ones) */
@@ -380,6 +382,7 @@ export function noteGpuFrame(ms: number): void {
   if (gpuQuick.push(ms) > GPU_KEPT) gpuQuick.shift();
   if (gpuWindow.push(ms) > GPU_KEPT) gpuWindow.shift();
   if (aboveNext && gpuAhead.push(ms) > GPU_KEPT) gpuAhead.shift();
+  if (hall && hallGpuAhead.push(ms) > GPU_KEPT) hallGpuAhead.shift();
   if (atBottom() && !trialFrom && gpuBottom.push(ms) > GPU_KEPT) gpuBottom.shift();
 }
 
@@ -725,17 +728,63 @@ on('waveContinued', () => { autoWaveBegins(); });
 // Measure it separately. Its three staged heroes don't predict a village or a
 // fight. Never run the Very low probe here or change the prepared heroes' LOD.
 let hall: { base: QualityLevel; target: number; reduced: boolean } | null = null;
+const hallAheadFrames: number[] = [];
+const hallGpuAhead: number[] = [];
+let hallAheadTime = 0;
 
-export function sampleHallQuality(dt: number): string | null {
+/** Clear only the step-down accumulators and hold `settle`, keeping the upward startup GPU window intact. */
+function holdStepDown(): void {
+  frames = time = 0;
+  quick.length = 0;
+  quickTime = 0;
+  gpuQuick.length = 0;
+  gpuWindow.length = 0;
+  settle = AUTO_QUALITY.settle;
+}
+
+export function sampleHallQuality(dt: number, warming = false): string | null {
   if (setting !== 'auto' || !inVillage()) return null;
   if (!hall) {
     hall = { base: level, target: 0, reduced: false };
     return holdQuality();
   }
   if (dt > AUTO_QUALITY.longestFrame) return holdQuality();
+  // Fast GPU-timed upward preview in the hall (runs even during `settle` or background `warming` so fast GPUs show
+  // High heroes within `< 1 s` instead of waiting 3-6 s; never steps down here).
+  if (!hall.reduced && level !== QUALITY_ORDER[0] && AUTO_QUALITY.fastJumpWindow > 0) {
+    hallAheadFrames.push(dt);
+    hallAheadTime += dt;
+    if (hallAheadTime >= AUTO_QUALITY.fastJumpWindow && hallGpuAhead.length >= AUTO_QUALITY.gpuFrames) {
+      const fps = 1 / median([...hallAheadFrames]);
+      const gpu = median([...hallGpuAhead]);
+      const rate = Math.max(autoTarget(), refreshHz > 0 ? refreshHz * AUTO_QUALITY.holdBest : 0,
+        warming ? 0 : fps * AUTO_QUALITY.holdBest);
+      const to = jumpTarget(level, gpu, rate);
+      const up = QUALITY_ORDER.indexOf(to) < QUALITY_ORDER.indexOf(level);
+      const atScreen = refreshHz > 0 && 1000 / fps <= 1000 / (refreshHz * AUTO_QUALITY.holdBest);
+      const hasRoom = gpu <= AUTO_QUALITY.gpuShare * 1000 / rate
+        && (warming || atScreen || gpu <= AUTO_QUALITY.gpuRoom * 1000 / fps);
+      if (up && hasRoom) {
+        if (!hall.target) hall.target = rate;
+        const from = level;
+        apply(to, budget);
+        return `hall preview ${level} from ${from} (GPU ${gpu.toFixed(2)} ms)`;
+      }
+      hallAheadFrames.length = hallGpuAhead.length = 0;
+      hallAheadTime = 0;
+    }
+  }
+  if (warming) {
+    holdStepDown();
+    return null;
+  }
   if (settle > 0) {
     settle -= dt;
-    restart();
+    frames = time = 0;
+    quick.length = 0;
+    quickTime = 0;
+    gpuQuick.length = 0;
+    gpuWindow.length = 0;
     return null;
   }
   quick.push(dt);
@@ -777,17 +826,62 @@ export function endHallQuality(): void {
 export const loadingFrame = (s: { warming: boolean; readying: boolean; compiled: boolean }): boolean =>
   s.warming || s.readying || s.compiled;
 
+/** Sub-second GPU-timed upward startup jump from Low: lets fast GPUs reach High/Medium in `< 1 s` even during the
+ *  initial `settle` or background `warming` (GPU timestamps measure actual GPU render time and never look faster
+ *  under CPU warming). Never steps down and never drops to `verylow` to probe. */
+function fastJumpUp(dt: number, warming: boolean): string | null {
+  if (!AUTO_QUALITY.jump || !(AUTO_QUALITY.fastJumpWindow > 0) || !aboveNext || noJump || trialFrom || probeFrom
+    || comeBack || jumpMissed || !mayTry()) return null;
+  aheadFrames.push(dt);
+  aheadTime += dt;
+  if (aheadTime < AUTO_QUALITY.fastJumpWindow || gpuAhead.length < AUTO_QUALITY.gpuFrames) return null;
+  const gpu = median([...gpuAhead]);
+  const shown = median([...aheadFrames]) * 1000;
+  const rate = Math.max(autoTarget(), refreshHz > 0 ? refreshHz * AUTO_QUALITY.holdBest : 0);
+  const to = jumpTarget(level, gpu, rate);
+  if (QUALITY_ORDER.indexOf(to) >= QUALITY_ORDER.indexOf(level) || (!warming && roomAbove())) {
+    if (warming) {
+      aheadFrames.length = gpuAhead.length = 0;
+      aheadTime = 0;
+    }
+    return null;
+  }
+  aboveNext = false;
+  aheadFrames.length = gpuAhead.length = 0;
+  aheadTime = 0;
+  if (probeDue() && refreshHz > 0 && shown <= 1000 / (refreshHz * AUTO_QUALITY.holdBest)) {
+    keepBest(1000 / shown);
+  }
+  const from = level;
+  trialFrom = from;
+  jumpTrial = true;
+  apply(to);
+  return `jumping to ${level} (the GPU ${gpu.toFixed(1)} ms at ${from}; trying ${level})`;
+}
+
 /** Feed the real (unclamped) frame delta each frame while the game is running. Returns Auto's step, if it took one
  *  (`low`), for the performance trace to mark. */
-export function sampleQuality(dt: number): string | null {
+export function sampleQuality(dt: number, warming = false): string | null {
   if (setting !== 'auto') return null;
   // (a step decided in this fight waits for its end, nothing judged meanwhile)
   if (held !== null) return heldNow();
   if (dt > AUTO_QUALITY.longestFrame) return null;   // tab switch, breakpoint: not a performance signal
+  if (warming) {
+    holdStepDown();
+    return fastJumpUp(dt, true);
+  }
   if (settle > 0) {
-    // let a level change take effect first (the GPU's frames still coming back drawn at the level before)
+    // let a level change take effect first (the GPU's frames still coming back drawn at the level before), while
+    // allowing an initial GPU-timed upward jump from Low within `fastJumpWindow`
     settle -= dt;
     gpuQuick.length = gpuWindow.length = 0;
+    const jumped = fastJumpUp(dt, false);
+    if (jumped) return jumped;
+    // If settle ended without a fast upward jump, clear the settle-period window so normal `roomWindow` reads fresh frames.
+    if (settle <= 0) {
+      aheadFrames.length = gpuAhead.length = 0;
+      aheadTime = 0;
+    }
     return null;
   }
   heldFor += dt;
@@ -851,7 +945,7 @@ export function sampleQuality(dt: number): string | null {
   const gpuFine = gpuHeld(gpuWindow);
   restart();
   if (fps < autoTarget() && !gpuFine) return step(false);
-  return trialFrom ? keepTrial() : null;
+  return trialFrom ? keepTrial(fps) : null;
 }
 
 /**
@@ -884,7 +978,8 @@ function comeBackNow(dt: number): void {
 }
 
 /** The level tried above the settled one kept: it held the target for a window. What it kept, for the trace. */
-function keepTrial(): string {
+function keepTrial(fps: number): string {
+  if (probeDue() && refreshHz > 0 && fps >= refreshHz * AUTO_QUALITY.holdBest) keepBest(fps);
   trialFrom = null;
   writeAuto();
   writeCookie(TRIAL_COOKIE, '0/0');
