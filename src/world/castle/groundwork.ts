@@ -22,9 +22,10 @@ const PASSAGE_ROWS: readonly Row[] = Array.from({ length: 20 }, (_, k) => Array.
 
 /** The ground: the trodden earth, its cobbled ways, the recruits' sand, a wet patch by the trough, and the hill outside
  *  falling away to its ridges. */
-export function ground(parent: Node, mats: CastleMats): void {
+export function* ground(parent: Node, mats: CastleMats): Generator<void> {
   const flat = (geometry: Geometry, material: Parameters<typeof put>[2], y: number): void => { put(parent, geometry, material, 0, y, 0).castShadow = false; };
-  earthworks(parent, mats);
+  yield* earthworks(parent, mats);
+  yield;
   COBBLED.forEach((paved, k) => flat(trampled(paved.rows!), mats.cobbles, LAID[k]));
   flat(trampled(PASSAGE_ROWS), mats.cobbles, 0.006);
   flat(tintedRows(SAND.rows!, SAND_TILE, sandTint, floorOf), mats.sand, 0.014);
@@ -35,8 +36,10 @@ export function ground(parent: Node, mats: CastleMats): void {
     flat(standingWater(apron(r, 0.42, seed, x, z), x, z), mats.puddle, 0.0085);
   }
   kerbs(parent, mats, COBBLED, 203, floorOf, (x, z) => isBuilt(x, z, 0));
+  yield;
   land(parent, mats);
-  hills(parent);
+  yield;
+  yield* hills(parent);
 }
 
 /** a puddle's colour where the mud shows through at its edge, and where the sky lies on it */

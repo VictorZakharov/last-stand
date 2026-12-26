@@ -46,7 +46,7 @@ export const bareX = (nth: number, share: number): number => (
 
 /** Highwarden's walls and ground built under `group`. */
 export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[]): Generator<void, Ward, undefined> {
-  ground(group, mats);
+  yield* ground(group, mats);
   yield;
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
   const glass = leadedGlass();

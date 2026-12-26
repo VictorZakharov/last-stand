@@ -81,6 +81,20 @@ export const LEGS: readonly Leg[] = [
   [[24, -37], [26, -24]], [[-25, -4], [-24, -8]],
 ];
 
+/** The walks never move. Skip a leg when its enclosing box is already farther than the nearest walk. */
+const WALKS = LEGS.map((leg) => {
+  const [[x, z], [u, v]] = leg;
+  return { leg, left: Math.min(x, u), right: Math.max(x, u), top: Math.min(z, v), bottom: Math.max(z, v) };
+});
+export function walkDistance(x: number, z: number): number {
+  let nearest = Infinity;
+  for (const walk of WALKS) {
+    if (x < walk.left - nearest || x > walk.right + nearest || z < walk.top - nearest || z > walk.bottom + nearest) continue;
+    nearest = Math.min(nearest, legAway(x, z, walk.leg));
+  }
+  return nearest;
+}
+
 /** How far (x, z) is from the leg between two spots (m). */
 export function legAway(x: number, z: number, [[ax, az], [bx, bz]]: Leg): number {
   const [dx, dz] = [bx - ax, bz - az];
@@ -91,9 +105,9 @@ export const eased = (share: number): number => { const at = Math.min(1, Math.ma
 
 /** How green the ward's floor is at a spot, 0 to 1: turf in ragged islands, away from where its folk walk and work. More of
  *  it behind the keep, where few come. */
-export function turfAt(x: number, z: number): number {
+export function turfAt(x: number, z: number, distance?: number): number {
   if (isCovered(x, z, 0.5)) return 0;
-  const away = LEGS.reduce((least, leg) => Math.min(least, legAway(x, z, leg)), Infinity);
+  const away = distance ?? walkDistance(x, z);
   const hot = SOOTY.reduce((least, [sx, sz, r]) => Math.min(least, Math.hypot(x - sx, z - sz) - r), Infinity);
   const patch = valueNoise3(x * 0.3, 9.2, z * 0.3, 11) * 0.7 + valueNoise3(x * 1.1, 4.4, z * 1.1, 12) * 0.3;
   const behind = 0.14 * eased((-26 - z) / 12);

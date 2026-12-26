@@ -9,7 +9,7 @@ import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import type { CastleMats } from './mats';
 import { put } from './wallwork';
-import { eased, floorOf, isBuilt, isCovered, isPaved, legAway, LEGS, SOOTY, turfAt, type Leg } from './wardWays';
+import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
 
 type Tint = readonly [number, number, number];
 /** Whether a spot is paved, sanded or built over: nothing's laid on it. */
@@ -58,33 +58,32 @@ class Tinted {
 }
 
 /** The earth's colour at a spot, by what's done there. */
-function tintOf(legs: readonly Leg[]): (x: number, z: number) => Tint {
-  return (x, z) => {
-    const [broad, near, fine] = [valueNoise3(x * 0.23, 3.1, z * 0.23, 5), valueNoise3(x * 0.95, 7.7, z * 0.95, 6), valueNoise3(x * 2.6, 1.3, z * 2.6, 7)];
-    const ragged = (near - 0.5) * 0.7 + (fine - 0.5) * 0.3;
-    let value = 0.62 + 0.26 * (broad - 0.5) + 0.2 * (near - 0.5) + 0.12 * (fine - 0.5);
-    const worn = legs.reduce((most, leg) => Math.max(most, 1 - (legAway(x, z, leg) + ragged) / 0.95), 0);
-    value += 0.26 * eased(worn);
-    const turf = turfAt(x, z);
-    const beside = [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]].some(([dx, dz]) => covered(x + dx, z + dz));
-    if (beside) value *= 0.84;
-    const within = (spots: readonly (readonly [number, number, number])[]): number => (
-      spots.reduce((most, [sx, sz, r]) => Math.max(most, eased((1 - (Math.hypot(x - sx, z - sz) + ragged) / r) * 2.2)), 0)
-    );
-    const [wet, soot] = [within(WET), within(SOOTY)];
-    value *= (1 - 0.4 * wet) * (1 - 0.42 * soot);
-    // (nor does anything green over under a roof)
-    const roofed = isCovered(x, z) ? 0 : 1;
-    // (green only where the blades close over it: as green under the thin of it, it read as paint)
-    const foot = Math.max(turf ** 1.8, roofed * eased(1 - (fromWalls(x, z) + ragged * 1.4) / 1.9)) * (1 - soot);
-    // (the walls' feet green over, and soot is greyer than earth)
-    return [value * (1 - 0.47 * foot), value * (0.99 - 0.2 * foot), value * (0.95 - 0.47 * foot + 0.1 * soot)];
-  };
+function earthTint(x: number, z: number): Tint {
+  const [broad, near, fine] = [valueNoise3(x * 0.23, 3.1, z * 0.23, 5), valueNoise3(x * 0.95, 7.7, z * 0.95, 6), valueNoise3(x * 2.6, 1.3, z * 2.6, 7)];
+  const ragged = (near - 0.5) * 0.7 + (fine - 0.5) * 0.3;
+  let value = 0.62 + 0.26 * (broad - 0.5) + 0.2 * (near - 0.5) + 0.12 * (fine - 0.5);
+  const away = walkDistance(x, z);
+  const worn = Math.max(0, 1 - (away + ragged) / 0.95);
+  value += 0.26 * eased(worn);
+  const turf = turfAt(x, z, away);
+  const beside = [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]].some(([dx, dz]) => covered(x + dx, z + dz));
+  if (beside) value *= 0.84;
+  const within = (spots: readonly (readonly [number, number, number])[]): number => (
+    spots.reduce((most, [sx, sz, r]) => Math.max(most, eased((1 - (Math.hypot(x - sx, z - sz) + ragged) / r) * 2.2)), 0)
+  );
+  const [wet, soot] = [within(WET), within(SOOTY)];
+  value *= (1 - 0.4 * wet) * (1 - 0.42 * soot);
+  // (nor does anything green over under a roof)
+  const roofed = isCovered(x, z) ? 0 : 1;
+  // (green only where the blades close over it: as green under the thin of it, it read as paint)
+  const foot = Math.max(turf ** 1.8, roofed * eased(1 - (fromWalls(x, z) + ragged * 1.4) / 1.9)) * (1 - soot);
+  // (the walls' feet green over, and soot is greyer than earth)
+  return [value * (1 - 0.47 * foot), value * (0.99 - 0.2 * foot), value * (0.95 - 0.47 * foot + 0.1 * soot)];
 }
 
 /** One court's sheet, left out where paving or a building covers it whole: the upper one's (`up`) runs in under the terrace's
  *  wall from behind, the lower one's from before it. */
-function sheet(tint: (x: number, z: number) => Tint, up: boolean): Geometry {
+function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<void, Geometry> {
   const made = new Laid();
   const colours: number[] = [];
   const [x0, x1, z0, z1] = SHEET;
@@ -110,6 +109,7 @@ function sheet(tint: (x: number, z: number) => Tint, up: boolean): Geometry {
   const unseen = ({ x, z }: { x: number; z: number }): boolean => !insideRing(x, z, 0.3) || isPaved(x, z)
     || (Math.abs(x - KEEP.x) < KEEP.half && Math.abs(z - KEEP.z) < KEEP.deep);
   for (let row = 0; row < down; row++) {
+    if (row % 4 === 0) yield;
     for (let column = 0; column < across; column++) {
       const first = row * (across + 1) + column;
       const four = [first, first + 1, first + across + 2, first + across + 1];
@@ -326,19 +326,21 @@ function stones(laid: Tinted): void {
 }
 
 /** The ward's earth, all of it. */
-export function earthworks(parent: Node, mats: CastleMats): void {
-  const tint = tintOf(LEGS);
+export function* earthworks(parent: Node, mats: CastleMats): Generator<void> {
+  const tint = earthTint;
   const pressed = new Tinted(), dropped = new Tinted(), sand = new Tinted();
   for (const [from, by, to] of DRIVEN) {
     const line = new Bezier2Curve3(new Vec3(from[0], 0, from[1]), new Vec3(by[0], 0, by[1]), new Vec3(to[0], 0, to[1]));
     for (const side of [-1, 1]) rut(pressed, line, side, tint);
   }
+  yield;
   prints(pressed, LEGS, tint);
+  yield;
   scuffed(sand);
   litter(dropped);
   stones(dropped);
   const laid = [
-    [sheet(tint, false), mats.ground], [sheet(tint, true), mats.ground], [pressed.geometry(), mats.ground], [dropped.geometry(), mats.litter], [sand.geometry(), mats.sand],
+    [yield* sheet(tint, false), mats.ground], [yield* sheet(tint, true), mats.ground], [pressed.geometry(), mats.ground], [dropped.geometry(), mats.litter], [sand.geometry(), mats.sand],
   ] as const;
   for (const [geometry, material] of laid) {
     put(parent, geometry, material, 0, 0, 0).castShadow = false;

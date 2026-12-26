@@ -8,5 +8,5 @@ export function* build(group: Node): Generator<void | PromiseLike<unknown>, Room
   const got: { module?: typeof import('../castle/room') } = {};
   yield import('../castle/room').then((module) => { got.module = module; });
   if (!got.module) throw new Error("Highwarden: built before its module's come");
-  return yield* got.module.buildCastle(group);
+  return yield* got.module.buildCastle(group, true);
 }

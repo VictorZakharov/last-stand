@@ -6,6 +6,7 @@ import { CASTLE_FOLK, CASTLE_HANDS, type CastleSpeaker, type Livery } from '../.
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
 import { readyFolk } from './folk';
+import { marbleAhead } from './marble';
 
 /** how many are made at once: a core or two left to the game, and never so many that a small phone holds them all */
 const atOnce = (): number => Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
@@ -28,6 +29,7 @@ export const stoneAhead = (): Promise<unknown> => (
 /** The ward's folk's heads begun, once, and its maps. */
 export function wardAhead(): Promise<void> {
   void stoneAhead();
+  void marbleAhead();
   if (!ward) {
     ward = made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
     void ward.catch(() => { ward = null; });

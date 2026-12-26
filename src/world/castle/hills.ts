@@ -85,9 +85,10 @@ function firs(ridge: Ridge): Geometry {
 }
 
 /** The ridges, one behind the other. */
-export function hills(parent: Node): void {
+export function* hills(parent: Node): Generator<void> {
   const ground = new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 1 });
   for (const ridge of RIDGES) {
+    yield;
     for (const part of [slope(ridge), firs(ridge)]) {
       const mesh = put(parent, part, ground, 0, 0, 0);
       mesh.castShadow = mesh.receiveShadow = false;

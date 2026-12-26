@@ -1,0 +1,24 @@
+import type { Relief } from '../ground';
+
+interface Prepared { marble: ImageData; floors: Relief }
+
+/** One short-lived worker per job. On a cold offline visit or a refused worker, use the page's own recipe. */
+export async function prepare<K extends keyof Prepared>(job: K): Promise<Prepared[K] | null> {
+  let worker: Worker | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    worker = new Worker(new URL('./wardPrep.worker.ts', import.meta.url), { type: 'module' });
+    const running = worker;
+    return await new Promise<Prepared[K] | null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 5000);
+      running.onerror = running.onmessageerror = () => resolve(null);
+      running.onmessage = (event: MessageEvent<Prepared[K]>) => resolve(event.data);
+      running.postMessage(job);
+    });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    worker?.terminate();
+  }
+}
