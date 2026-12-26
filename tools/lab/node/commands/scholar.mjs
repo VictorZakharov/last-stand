@@ -34,7 +34,7 @@ export default {
     film: { kind: 'switch', help: 'a picture for each moment in order (film-N.png), not one sheet: the frames of a clip' },
     outfit: { kind: 'switch', help: 'just the standing scholar from cap to hem, hands free, seen from five angles' },
     canary: { kind: 'switch', help: 'jump his loop on 20 s mid-way and raise the table 8 cm, both of which must be found' },
-    grips: { kind: 'switch', help: 'instead, his grip on a book swept over every spot he can walk to, at its lowest and highest book: the take, a look and the shelving, his pads on the book he holds every frame' },
+    grips: { kind: 'switch', help: 'instead, his grip on a book swept over every spot he can walk to, at its lowest and highest book: the take, a look and the shelving, his pads on the book he holds every frame; and every row with books out of line squared' },
     moments: { kind: 'switch', help: 'instead, him pictured close (through the eyes of a hero stood by him) at each beat of each of his tasks: a browse, a keep, a restock, a dusting, a row squared, the globe turned; and mid-way as he gets up and sits down' },
     ...COMMON_OPTIONS,
   },
