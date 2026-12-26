@@ -439,7 +439,7 @@ export class Bridge {
     // (the meshes drawn as clusters: their cut asked for with this frame's view, `clustered.ts`)
     clusteredCut(core.engine, core.globals, apart ? null : world,
       (material) => this.materials.materialId(material));
-    this.air.tell(grade.airCells ?? 0, apart, G.arena.place, outdoors && !grade.lite, daylight);
+    this.air.tell(grade.airCells ?? 0, apart, G.arena?.place, outdoors && !grade.lite, daylight);
     this.marks.tell(apart);
     this.frameLook.tell(grade);
     this.particles.send();

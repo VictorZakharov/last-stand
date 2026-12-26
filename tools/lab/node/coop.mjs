@@ -23,6 +23,7 @@ import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
 import { heroesStrikeEachOther } from './coopHeroFire.mjs';
 import { colossusOnBothScreens } from './coopColossus.mjs';
+import { stumbleOnBothScreens } from './coopStumble.mjs';
 import { marksOnBothScreens } from './coopMarks.mjs';
 import { aleBesidePartner, drinkTogether, tavernRecovery } from './coopTavern.mjs';
 import { fightDuel } from './coopDuel.mjs';
@@ -849,6 +850,17 @@ async function heroCostLines(pair) {
 /** the canary's problem: the wave came while the guest readied */
 const SLOW_GUEST_CANARY = 'the host\'s wave came while the guest readied the run';
 
+/** the scenarios that play the warrior's own strikes: another hero has nothing they could measure */
+const WARRIORS = ['duel-feint', 'stumble'];
+
+/** Refuses a scenario of the warrior's strikes on another hero's page. */
+async function refuseOthersThanWarrior(side, scenarios) {
+  const his = scenarios?.find((name) => WARRIORS.includes(name));
+  if (!his) return;
+  const played = await side.page.evaluate(() => window.__G.profile.classId);
+  if (played !== 'warrior') throw labError(`coop: ${his} is the warrior's, not the ${played}'s: --class warrior`);
+}
+
 /**
  * Runs `scenarios` (names of page/coop.ts's) on a side as host, a partner page as guest, over a link of `ping` and
  * `jitter` (ms). Returns the report: each scenario judged, and the problems found.
@@ -863,7 +875,10 @@ export async function runCoop(side, options) {
   if (watch && scenarios.length !== 1) throw labError('coop: wordwatch runs alone');
   const swarm = scenarios?.find((name) => name === 'swarm' || name === 'outline-battle');
   if (swarm && (scenarios.length !== 1 || party !== 2)) throw labError(`coop: ${swarm} runs alone, on a pair`);
+  await refuseOthersThanWarrior(side, scenarios);
   const duelDamage = scenarios?.includes('duel-damage');
+  const duelFeinted = scenarios?.includes('duel-feint');
+  if (duelFeinted && (scenarios.length !== 1 || party !== 2)) throw labError('coop: duel-feint runs alone, on a pair');
   if (scenarios?.includes('colours') && scenarios.length !== 1) {
     throw labError('coop: colours runs alone, without combat');
   }
@@ -886,6 +901,9 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('choir') && scenarios.length !== 1) throw labError('coop: choir runs alone, in the crypt');
   if (scenarios?.includes('colossus') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: colossus runs alone, on a pair (--class warrior)');
+  }
+  if (scenarios?.includes('stumble') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: stumble runs alone, on a pair (--class warrior)');
   }
   if (scenarios?.includes('marks') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: marks runs alone, on a pair');
@@ -1015,12 +1033,12 @@ export async function runCoop(side, options) {
       problems.push(...await duelSpawns(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
-    if (duelDamage || scenarios?.[0] === 'duel') {
+    if (duelDamage || duelFeinted || scenarios?.[0] === 'duel') {
       // (a duel is a run of its own, set up at the weapons rack: node/coopDuel.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       // (a party's: three games, one of them watching a 1 v 1; four, a 2 v 2)
       if (party > 2) problems.push(...await fightPartyDuel(pair, callPage, lines, { pictures }));
-      else problems.push(...await fightDuel(pair, callPage, lines, { canary, pictures, damageOnly: duelDamage }));
+      else problems.push(...await fightDuel(pair, callPage, lines, { canary, pictures, damageOnly: duelDamage, feintOnly: duelFeinted }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'looks') {
@@ -1106,7 +1124,7 @@ export async function runCoop(side, options) {
     // The hidden-host canary needs the ordinary startup to reach an unheld countdown, and hero-fire's a countdown no
     // wave has come in yet.
     const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks')
-      && !scenarios?.includes('colossus');
+      && !scenarios?.includes('colossus') && !scenarios?.includes('stumble');
     const start = await startTogether(pair, { ping, jitter }, lines, startCanary);
     const casting = start.free ? 'free casting' : 'a run\'s costs and cooldowns';
     lines.push(`the guest practising in its lobby as the host started; in the run: ${casting}`);
@@ -1129,6 +1147,11 @@ export async function runCoop(side, options) {
     if (scenarios?.length === 1 && scenarios[0] === 'colossus') {
       // (the guest's Colossus Form on both screens, in the run's countdown: node/coopColossus.mjs)
       problems.push(...await colossusOnBothScreens(pair, callPage, lines, { canary }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'stumble') {
+      // (a foe the guest's Maul sends off its balance, in the run's countdown: node/coopStumble.mjs)
+      problems.push(...await stumbleOnBothScreens(pair, callPage, lines, { canary }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'marks') {

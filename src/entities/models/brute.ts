@@ -1,6 +1,7 @@
 // Cinder Brute (and the Hollow Colossus boss variant): a hulking stone giant split by molten fissures, on one rig and
 // moving alike. Their pieces are sculpts/brute/pieces.ts and sculpts/bosses/colossus/pieces.ts, the Colossus's materials
 // colossusBody.ts; here are the Brute's and how both move.
+import { fallPose } from './fallPose';
 import { LitMaterial, Material, Vec2, type Node } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { grunge, hammered, lavaCrust, leather as leatherMaps, pbrMaterialMaps } from '../../core/textures';
@@ -16,6 +17,7 @@ import { Sculpt, stripRig } from './shapes';
 import type { AnimState, Model } from '../../types';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
+import { balance, balancePose, catchFoot, catchPose } from './reactionPose';
 
 type Variant = 'brute' | 'colossus';
 /** each one's molten light, and its size against the rig's */
@@ -34,7 +36,7 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
     for (let i = 0; i < links; i++) {
       const first = i === 0 ? '-arm' : '0';
       lines.push(`chain${side}${i}.rx = (${first}) + sin(t * 2.4 - ${i} * 0.6 + ${s}) * 0.1 + move * 0.2`);
-      lines.push(`chain${side}${i}.rz = sin(t * 1.9 - ${i} * 0.5 + ${s}) * 0.08`);
+      lines.push(`chain${side}${i}.rz = sin(t * 1.9 - ${i} * 0.5 + ${s}) * 0.08 + (hitTrail - recoil) * ${0.32 / (1 + i)}`);
     }
   });
   if (orbiters !== null) {
@@ -62,14 +64,15 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       let k = actionT
       if (action == slam || action == attack) {
         let h = either(actionHit, 0.55)
-        let up = ramp(k, 0, h - 0.12) * (1 - ramp(k, h - 0.1, h))
-        let down = ramp(k, h - 0.1, h) * (1 - ramp(k, h + 0.08, 1))
+        let drive = ramp(k, h - 0.16, h)
+        let up = attackWeight * ramp(k, 0, h - 0.2) * (1 - drive * drive)
+        let down = attackWeight * drive * drive * (1 - ramp(k, h + 0.08, 1))
         shoulderL.rx += -2.9 * up - 0.9 * down
         shoulderR.rx += -2.9 * up - 0.9 * down
         elbowL.rx += -0.5 * up
         elbowR.rx += -0.5 * up
         spine.rx += -0.35 * up + 0.7 * down
-        body.py += -0.12 * down
+        body.py -= 0.21 * down
         kneeL.rx += 0.5 * down
         kneeR.rx += 0.5 * down
         thighL.rx += -0.4 * down
@@ -106,7 +109,35 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
     if (hit > 0) {
       spine.rx += -0.15 * hit
     }
-    ${script.fallOrLegs(1)}
+    if (recoil > 0) {
+      spine.rx += 0.59 * crush
+      neck.rx += -0.32 * recoil + 0.67 * crush
+      jaw.rx += 0.43 * recoil
+      shoulderL.rx += 0.29 * recoil
+      shoulderR.rx += 0.29 * recoil
+      kneeL.rx += 0.45 * recoil
+      kneeR.rx += 0.45 * recoil
+      thighL.rx -= 0.23 * recoil
+      thighR.rx -= 0.23 * recoil
+      body.py -= 0.13 * crush
+      shoulderL.py -= 0.066 * crush
+      shoulderR.py -= 0.066 * crush
+      chest.ry -= 0.76 * twist
+      spine.rz += 0.34 * twist
+      neck.ry -= 0.29 * twist
+      shoulderL.rx += 0.83 * twist
+      shoulderR.rx -= 0.83 * twist
+      shoulderL.rz += 0.45 * recoil
+      shoulderR.rz -= 0.45 * recoil
+      elbowL.rx -= 0.58 * crush
+      elbowR.rx -= 0.58 * crush
+      chest.rx += 0.21 * crush
+      kneeL.rx += 0.25 * crush
+      kneeR.rx += 0.25 * crush
+    }
+    ${balancePose}
+    ${script.fallOrLegs(j, 1)}
+    ${catchPose}
     // the molten heart beats; the chains hang down from the swinging arms
     out heat = 3.2 + max(0, sin(t * 2.6)) ** 4 * 3
     ${lines.join('\n')}`;
@@ -178,12 +209,13 @@ export function* bruteSteps(variant: Variant = 'brute'): ModelSteps {
     if (a) {
       const k = a.t;
       if (a.name === 'slam' || a.name === 'attack') {
-        const h = a.hit ?? 0.55, up = ramp(k, 0, h - 0.12) * (1 - ramp(k, h - 0.1, h));
-        const down = ramp(k, h - 0.1, h) * (1 - ramp(k, h + 0.08, 1));
+        const h = a.hit ?? 0.55, drive = ramp(k, h - 0.16, h);
+        const up = (st.attackWeight ?? 1) * ramp(k, 0, h - 0.2) * (1 - drive * drive);
+        const down = (st.attackWeight ?? 1) * drive * drive * (1 - ramp(k, h + 0.08, 1));
         j.shoulderL.rotation.x += -2.9 * up - 0.9 * down; j.shoulderR.rotation.x += -2.9 * up - 0.9 * down;
         j.elbowL.rotation.x += -0.5 * up; j.elbowR.rotation.x += -0.5 * up;
         j.spine.rotation.x += -0.35 * up + 0.7 * down;
-        j.body.position.y += -0.12 * down;
+        j.body.position.y -= 0.21 * down;
         j.kneeL.rotation.x += 0.5 * down; j.kneeR.rotation.x += 0.5 * down;
         j.thighL.rotation.x += -0.4 * down; j.thighR.rotation.x += -0.4 * down;
         jaw.rotation.x += 0.35 * up;
@@ -208,13 +240,49 @@ export function* bruteSteps(variant: Variant = 'brute'): ModelSteps {
       }
     }
     if (st.hit > 0) j.spine.rotation.x += -0.15 * st.hit;
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    const recoil = st.recoil ?? 0;
+    if (recoil) {
+      const twist = st.twist ?? 0, crush = st.crush ?? 0;
+      j.spine.rotation.x += 0.59 * crush;
+      j.neck.rotation.x += -0.32 * recoil + 0.67 * crush;
+      jaw.rotation.x += 0.43 * recoil;
+      j.shoulderL.rotation.x += 0.29 * recoil;
+      j.shoulderR.rotation.x += 0.29 * recoil;
+      j.kneeL.rotation.x += 0.45 * recoil;
+      j.kneeR.rotation.x += 0.45 * recoil;
+      j.thighL.rotation.x -= 0.23 * recoil;
+      j.thighR.rotation.x -= 0.23 * recoil;
+      // A lateral blow takes one shoulder back. An overhead folds the
+      // belt and knees instead. Mirror these on the crowd rig above.
+      j.body.position.y -= 0.13 * crush;
+      j.shoulderL.position.y -= 0.066 * crush;
+      j.shoulderR.position.y -= 0.066 * crush;
+      j.chest.rotation.y -= 0.76 * twist;
+      j.spine.rotation.z += 0.34 * twist;
+      j.neck.rotation.y -= 0.29 * twist;
+      j.shoulderL.rotation.x += 0.83 * twist;
+      j.shoulderR.rotation.x -= 0.83 * twist;
+      j.shoulderL.rotation.z += 0.45 * recoil;
+      j.shoulderR.rotation.z -= 0.45 * recoil;
+      j.elbowL.rotation.x -= 0.58 * crush;
+      j.elbowR.rotation.x -= 0.58 * crush;
+      j.chest.rotation.x += 0.21 * crush;
+      j.kneeL.rotation.x += 0.25 * crush;
+      j.kneeR.rotation.x += 0.25 * crush;
+    }
+    balance(j, st);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    catchFoot(j, st.catchStep);
     // the molten heart beats; the chains hang down from the swinging arms
     heat.emissiveIntensity = 3.2 + Math.max(0, Math.sin(t * 2.6)) ** 4 * 3;
     chains.forEach((list, s) => {
       const sh = s === 0 ? j.shoulderL : j.shoulderR, el = s === 0 ? j.elbowL : j.elbowR;
       const arm = sh.rotation.x + el.rotation.x + j.spine.rotation.x + j.chest.rotation.x;
-      list.forEach((c, i) => { c.rotation.x = (i === 0 ? -arm : 0) + Math.sin(t * 2.4 - i * 0.6 + s) * 0.1 + st.move * 0.2; c.rotation.z = Math.sin(t * 1.9 - i * 0.5 + s) * 0.08; });
+      list.forEach((c, i) => {
+        c.rotation.x = (i === 0 ? -arm : 0) + Math.sin(t * 2.4 - i * 0.6 + s) * 0.1 + st.move * 0.2;
+        c.rotation.z = Math.sin(t * 1.9 - i * 0.5 + s) * 0.08 + ((st.trail ?? 0) - recoil) * (0.32 / (1 + i));
+      });
     });
     if (orbitRing) {
       orbitRing.rotation.y = t * 0.9;

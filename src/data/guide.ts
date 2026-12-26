@@ -1,3 +1,5 @@
+import { SWORD_CARRY } from './sword';
+
 // The guide's words (ui/guide/): what a figure can't say, how to fight each foe, how to play each hero. No figure is
 // written here: the guide takes every number from the game's data as it renders (life, damage, cooldowns...), so
 // these notes say how and why, never how much. A foe without a note fails the typecheck (its file in data/foes/, `FoeEntry`); a skill,
@@ -66,19 +68,19 @@ export const STYLE_NOTES: Record<string, StyleNote> = {
   },
   twoHanded: {
     name: 'Two-handed weapon',
-    how: 'Slow, heavy swings and Thunder Crescent on right click: a line of lightning that tears through a whole pack.',
+    how: 'Greatswords sweep from side to side. Greataxes rise into a shorter arc and dip as they land. A Greataxe can deal impact and cutting damage in one hit. Mauls deal impact damage alone, and throw small foes off balance the way they swing: they stagger off a few steps and stand stunned, longer the harder the blow. Right click sends Thunder Crescent through a line of foes.',
     strengths: ['Each blow hits much harder.', 'Thunder Crescent reaches far down a line.', 'A two-hander rolls a much bigger damage bonus.'],
     weaknesses: ['No block at all.', 'Slower swings leave you open between them.'],
   },
   dual: {
     name: 'A weapon in each hand',
-    how: 'Fast, light swings, and Twin Fangs on right click: a lunge and two quick cuts.',
+    how: 'Alternate fast cuts, then cross both blades on one foe or turn to sweep. Right click to lunge and strike twice with Twin Fangs.',
     strengths: ['The quickest attacks, and the most Energy back over time.', 'Twin Fangs closes a gap instantly.'],
     weaknesses: ['No block.', 'Light blows knock foes back less.'],
   },
   oneHanded: {
     name: 'A lone one-handed weapon',
-    how: 'Nothing in the off-hand: right click is empty until you bind a skill to it in the loadout. Usually a step on the way to a shield or a second weapon.',
+    how: `Leave the other hand empty and bind any skill to right click. With a Sword, tap left click to draw. Tap again to attack, or hold from the start to draw and attack. You walk with the sword out. After ${SWORD_CARRY.idle} seconds without attacking you put it away and can run again.`,
     strengths: ['A free key for any skill you like.'],
     weaknesses: ['No block, no right-click attack of its own.'],
   },
@@ -154,13 +156,13 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'With empty hands, never stop hitting: Frenzy drains once you go two seconds without landing a blow or taking one. Hits from Bloodrush do not count.',
     ],
     skills: {
-      cleave: 'Your Energy engine. Hit as many foes as possible with each swing.',
+      cleave: 'Tap or hold. With a lone Sword, the first tap draws it and cuts as it clears the sheath. Tap in rhythm for a cut across, one back, then an overhead blow, over and over. Hold to raise the weapon and release to strike, up to half as hard again after a second. Held straight ahead, a sword pokes and an axe, mace or maul swings up from below. Pull the mouse left or right as you hold to cut from the side, or look up above the horizon for an overhead blow. From above, drag from where you clicked: the weapon travels the way you drag, and a drag back towards you brings it down from overhead. With a weapon in each hand, a side cut comes from the hand on that side, and a poke, an upswing or an overhead blow from both together. Hold again before a strike lands to call it back. A side cut held for half a second turns a foe round, pushes it back and stuns it for a moment. A poke or an upswing in the back is a backstab for three times the damage, whoever turned the foe. Bosses can’t be turned or backstabbed. He steps in to reach a foe close by. Swords do more damage as the edge travels across a foe. A touch alone deals no damage. With a lone Sword, aim during the windup. Once the swing starts, moving the pointer sets up the next cut. Face a Brute up close for a planted opener. Heavy weapons pull the Warrior’s arms lower as he reaches. Axes dip into a shorter arc. The head can deal impact damage and only the curved edge can add a cut. Maces and mauls deal impact damage alone. With a lone Sword or paired swords, a faster swing hits harder. Each hit slows that sword, so aim at the foe you want to hit first. Aim at the next foe as you hit to close a gap. Sidestep to cut that way or pick which way to turn on a foe behind you. Backpedal to stay out. After two hits, stay on line for an overhead blow or a crossing cut with two weapons. Turn to sweep. A miss breaks the chain of two weapons, but no other. Follow-up hits can reverse a reeling foe’s lean and wear down poise, especially heavy blows and hits from behind. Break a foe’s poise to interrupt it. Elites and bosses stand firm. Slams and crushes break your chain. Strikes and bolts slow you and can break your poise too. Block or step clear to recover. Both sides resist repeat staggers.',
       raiseShield: 'Turn to face the danger: only blows from the front are blocked.',
       crescent: 'Line up a pack before you loose it: it hits everything along its path.',
       twinFangs: 'Instant: use it to close a gap or finish a caster.',
       tempest: 'Walk into a pack while spinning. Stop before your Energy runs dry.',
       bullRush: 'A gap closer, an escape and a crowd-gatherer: everything swept up is thrown together where you stop.',
-      powerStrike: 'Start it before the foe arrives: the blow lands after the wind-up.',
+      powerStrike: 'Hold your attack until the second ring round the cursor closes, then let go when the pack is where you want it: you can walk, turn and change direction while you hold. The ground shows where it will land and who it will hit. Off your bar or short of Energy, a held strike stays an ordinary strong one. Brutes, elites and bosses are not knocked down.',
       ironBellow: 'Use it when surrounded, or just before a hit you cannot avoid.',
       potion: 'You can move while drinking. Drink early rather than late.',
       savageFists: 'Click for short punches, or hold to charge one for up to 2 s and let go: a full charge hits four times as hard and stuns for half a second. Short reach: step right up to the foe, a punch landing hardest at full stretch. Walk into the foe as you punch and it lands harder; swing your aim across with the punching hand (right to left for the right hand, left to right for the left) and it lands harder still. While you are turning, a clicked punch is thrown with the hand that turn is behind, so the same hand may strike again and again; a charged punch keeps the hand it started with. A punch at arm\'s length, a step in and a swing each add to its chance of a critical hit too, and a punch that lands on a foe\'s head is always a critical hit. Each punch refills Energy and builds Frenzy.',
@@ -173,18 +175,17 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     },
     loadouts: [
       { name: 'The bulwark', keys: { mouse0: 'cleave', mouse2: 'raiseShield', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'Sword and shield: block the big hits, spin through packs, and keep Iron Bellow for emergencies. The easiest way to survive deep waves.' },
-      { name: 'The executioner', keys: { mouse0: 'cleave', mouse2: 'crescent', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'A two-handed weapon: rush in, Power Strike the gathered pack, and clean up with Thunder Crescent.' },
-      { name: 'The whirlwind', keys: { mouse0: 'cleave', mouse2: 'twinFangs', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'Two weapons: quick swings keep Energy topped up for Steel Tempest, Twin Fangs to reach the casters.' },
+      { name: 'The executioner', keys: { mouse0: 'cleave', mouse2: 'crescent', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'A two-handed weapon: rush in, hold a Power Strike for the gathered pack, and clean up with Thunder Crescent.' },
+      { name: 'The whirlwind', keys: { mouse0: 'cleave', mouse2: 'twinFangs', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'With two weapons, sweep through the pack. Each foe your swing reaches gives Energy once per cut. Use Twin Fangs to reach the casters.' },
       { name: 'The berserker', keys: { mouse0: 'savageFists', mouse2: 'rampage', '1': 'pounce', '2': 'bloodrush', '3': 'wrath', '4': 'unchained' }, why: 'Bare hands: pounce in, build Frenzy with clicked punches, stun with a charged one, and spend it all with Wrath, best of all out of a Pounce or a Bloodrush.' },
-      { name: 'The shieldbearer', keys: { mouse0: 'savageFists', mouse2: 'raiseShield', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'A shield and no weapon: punch for Energy, block the big hits, and let Bull Rush and Iron Bellow do the heavy work.' },
+      { name: 'The shieldbearer', keys: { mouse0: 'savageFists', mouse2: 'raiseShield', '1': 'tempest', '2': 'bullRush', '4': 'ironBellow' }, why: 'A shield and no weapon: punch for Energy, block the big hits, and let Bull Rush and Iron Bellow do the heavy work.' },
     ],
     combos: [
-      { name: 'Rush and crush', steps: ['powerStrike', 'bullRush'], how: 'Start Power Strike, then Bull Rush while it winds up: you charge in carrying the pack, and the blow lands on them as the charge ends.' },
+      { name: 'Rush and crush', steps: ['powerStrike', 'bullRush'], how: 'Hold Rending Cleave until it is a Power Strike, then Bull Rush and let go on the way: you charge in carrying the pack, and the blow lands on them as the charge ends.' },
       { name: 'Spinning charge', steps: ['tempest', 'bullRush'], how: 'Hold Steel Tempest, then Bull Rush: you charge through the pack still spinning.' },
       { name: 'Gather and sweep', steps: ['bullRush', 'cleave'], how: 'Bull Rush throws everything it swept up together where you stop: turn and Cleave the whole heap, refilling your Energy.' },
       { name: 'Breathing room', steps: ['ironBellow', 'potion'], how: 'Surrounded and low: Iron Bellow hurls them back and wards you, then drink while they come back.' },
       { name: 'Into the pack', steps: ['bloodrush', 'wrath'], how: 'Bare hands: at full Frenzy, Bloodrush through a line of foes again and again with no cooldown while your Energy lasts (each dash costs twice the last), then turn and spend it all with Wrath.' },
-      { name: 'Walking quake', steps: ['colossusForm', 'powerStrike'], how: 'Turn into the Colossus, walk into the pack as your steps scatter it, and bring Power Strike down as a slam with a far wider shockwave.' },
       { name: 'Unchained wrath', steps: ['unchained', 'rampage', 'wrath'], how: 'Bare hands: Unchained, then Rampage through the pack to climb past 10 Frenzy, and end it with the strongest Wrath there is.' },
     ],
   },

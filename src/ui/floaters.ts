@@ -4,7 +4,7 @@ import { Color, Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { Label, ORDER, layoutLabels } from './overlay/layer';
 import {
-  headshotFloatParts, isNumericFloater, numericFloatParts, readyDigits, readyHeadshot,
+  isNumericFloater, labelledFloatParts, numericFloatParts, readyDigits, readyLabelled,
 } from './overlay/glyphs';
 import { drawText, measure, roundRect, type Shadow, type TextStyle } from './overlay/paint';
 import { uiScales } from './scale';
@@ -13,7 +13,7 @@ import type { Player } from '../entities/player';
 import { qualityLevel } from '../core/quality';
 
 type WorldPos = { x: number; y: number; z: number };
-export type FloatKind = 'dmg' | 'crit' | 'head' | 'heal' | 'player' | 'info';
+export type FloatKind = 'dmg' | 'crit' | 'head' | 'back' | 'heal' | 'player' | 'info';
 /** the colours of what the hero on this screen takes and is healed */
 export const FLOAT_COLOR = { taken: '#ff4a3a', healed: '#6dff7a' } as const;
 
@@ -102,6 +102,7 @@ const FLOAT_STYLE: Record<FloatKind, Omit<TextStyle, 'color'>> = {
   dmg: { face: 'display', weight: 700, size: 17, shadows: FLOAT_SHADOWS },
   crit: { face: 'display', weight: 700, size: 26, shadows: FLOAT_SHADOWS },
   head: { face: 'display', weight: 700, size: 32, shadows: FLOAT_SHADOWS },
+  back: { face: 'display', weight: 700, size: 32, shadows: FLOAT_SHADOWS },
   player: { face: 'display', weight: 700, size: 20, shadows: FLOAT_SHADOWS },
   heal: { face: 'display', weight: 700, size: 18, shadows: FLOAT_SHADOWS },
   info: { face: 'body', weight: 500, size: 16, shadows: FLOAT_SHADOWS },
@@ -116,24 +117,30 @@ export function textArt(text: string, s: TextStyle): { w: number; h: number; pai
 /** a headshot's label over its number: small capitals in a pale gold, whatever the damage's colour, with the
  *  numbers' weight and shadows (#750); about half the number's digits' height, so it reads on a phone too */
 const HEADSHOT_LABEL: TextStyle = { face: 'display', weight: 700, size: 17, shadows: FLOAT_SHADOWS, color: '#ffe08a' };
+/** a backstab's, told from a headshot's by its colour as well as its word: a pale blood red */
+const BACKSTAB_LABEL: TextStyle = { ...HEADSHOT_LABEL, color: '#ff9a8a' };
+/** the kinds whose number has a word over it */
+const LABELLED: Partial<Record<FloatKind, readonly [string, TextStyle]>> = {
+  head: ['HEADSHOT', HEADSHOT_LABEL], back: ['BACKSTAB', BACKSTAB_LABEL],
+};
 /** the display face's capitals' and digits' height, as a share of its size: the label's ink is set on the number's */
 const CAPS = 0.7;
 /** the clear space between the label's ink and the number's, as a share of the label's size */
 const HEADSHOT_GAP = 0.35;
 
-/** Art for a headshot's number in style `s` (a crit's, larger) with HEADSHOT over it, both centred, the label's ink
+/** Art for a headshot's or a backstab's number in style `s` (a crit's, larger) with its `word` over it, both centred, the label's ink
  *  set a little over the number's (each line's box holds the font's whole ascent, and boxes stacked left a gap
  *  larger than the label: an adversarial review's FAIL). Drawn once as the number appears, as every number is:
  *  nothing flashes. The canvas is already scaled to its ratio, so every place here is px of the art. */
-function headshotArt(text: string, s: TextStyle): { w: number; h: number; paint(c: CanvasRenderingContext2D, scale: number): void } {
-  const top = measure('HEADSHOT', HEADSHOT_LABEL), number = measure(text, s);
+function labelledArt(word: string, label: TextStyle, text: string, s: TextStyle): { w: number; h: number; paint(c: CanvasRenderingContext2D, scale: number): void } {
+  const top = measure(word, label), number = measure(text, s);
   const pad = Math.ceil(Math.max(...FLOAT_SHADOWS.map((sh) => sh.blur + Math.abs(sh.y))));
   const w = Math.max(top.w, number.w) + pad * 2;
-  const labelBase = pad + 2 + HEADSHOT_LABEL.size * CAPS;
-  const numberBase = labelBase + HEADSHOT_LABEL.size * HEADSHOT_GAP + s.size * CAPS;
+  const labelBase = pad + 2 + label.size * CAPS;
+  const numberBase = labelBase + label.size * HEADSHOT_GAP + s.size * CAPS;
   const h = numberBase + (number.h - number.ascent) + pad;
   const paint = (c: CanvasRenderingContext2D, scale: number): void => {
-    drawText(c, top, (w - top.w) / 2, labelBase - top.ascent, HEADSHOT_LABEL, scale);
+    drawText(c, top, (w - top.w) / 2, labelBase - top.ascent, label, scale);
     drawText(c, number, (w - number.w) / 2, numberBase - number.ascent, s, scale);
   };
   return { w, h, paint };
@@ -191,14 +198,15 @@ export const floatRatio = (): number => G.renderer.getPixelRatio() * uiScales.hu
 /** A step of readying `kind`'s numbers in `color` before one shows (`readyDigits`); whether it was the last. */
 export function readyFloat(kind: FloatKind, color: number | string, ratio: number): boolean {
   const style = floatStyleOf(kind, hexOf(color));
-  return kind === 'head' ? readyHeadshot(style, HEADSHOT_LABEL, ratio) : readyDigits(style, ratio);
+  const labelled = LABELLED[kind];
+  return labelled ? readyLabelled(labelled[0], style, labelled[1], ratio) : readyDigits(style, ratio);
 }
 
 export function floatText(x: number, y: number, z: number, text: string | number, kind: FloatKind = 'dmg', color: number | string = 0xffffff): void {
   const col = hexOf(color);
   const style = floatStyleOf(kind, col);
-  const formatted = kind === 'head' || kind === 'crit' ? `${text}!` : String(text);
-  const life = kind === 'head' ? 1.3 : kind === 'crit' ? 1.1 : 0.85;
+  const formatted = kind === 'head' || kind === 'back' || kind === 'crit' ? `${text}!` : String(text);
+  const life = kind === 'head' || kind === 'back' ? 1.3 : kind === 'crit' ? 1.1 : 0.85;
   const fx = x + (Math.random() - 0.5) * 0.6;
   const fz = z + (Math.random() - 0.5) * 0.6;
   const vx = (Math.random() - 0.5) * 40;
@@ -226,12 +234,13 @@ export function floatText(x: number, y: number, z: number, text: string | number
     slot.text = formatted;
   }
 
+  const labelled = LABELLED[kind];
   if (isNumericFloater(formatted)) {
-    slot.label.showParts(kind === 'head'
-      ? headshotFloatParts(formatted, style, HEADSHOT_LABEL, CAPS, HEADSHOT_GAP)
+    slot.label.showParts(labelled
+      ? labelledFloatParts(labelled[0], formatted, style, labelled[1], CAPS, HEADSHOT_GAP)
       : numericFloatParts(formatted, style));
   } else {
-    slot.label.show(kind === 'head' ? headshotArt(formatted, style) : textArt(formatted, style));
+    slot.label.show(labelled ? labelledArt(labelled[0], labelled[1], formatted, style) : textArt(formatted, style));
   }
   slot.label.shown = true;
 }

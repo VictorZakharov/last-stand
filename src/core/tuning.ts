@@ -17,6 +17,10 @@ interface Registered {
 
 const registry = new Map<string, Registered>();
 
+/** whether values are registered: a dev build, or a PR preview (its Dev panel's Fine tune, src/dev/tune.ts) */
+declare const __DEV_TOOLS__: boolean;
+const TUNES = import.meta.env.DEV || (typeof __DEV_TOOLS__ !== 'undefined' && __DEV_TOOLS__);
+
 /** Registers `values` under `name` (dev builds) and returns them: read their fields where they're used, each frame.
  *  `keyed`: the fields that are lists of keys, by the numbers a key takes (a key can be added or taken out as they're
  *  tuned; every other list keeps its length, a point's three numbers). Registered again under the same name (declared
@@ -26,7 +30,7 @@ export function tunable<T extends Record<string, Value>>(
   name: string, values: T, keyed: Partial<Record<keyof T, number>> = {},
   named: Partial<Record<keyof T, readonly string[]>> = {},
 ): T {
-  if (!import.meta.env.DEV) return values;
+  if (!TUNES) return values;
   const had = registry.get(name);
   const copies = had ? had.copies.filter((copy) => copy.deref()) : [];
   const set = had?.set ?? new Map<string, Value>();
@@ -53,15 +57,36 @@ function fieldOf(path: string): { values: Record<string, Value>; field: string; 
   return { values, field, now, key: keyed[field] };
 }
 
-/** The value of `path` (`name.field`) now, as a list (the lab's `match --fit` starts from it). */
-function tuned(path: string): number[] {
+/** Every field of `name` that is one number, as it is now; none if nothing is registered under it. */
+export function dialsOf(name: string): Record<string, number> {
+  const found = registry.get(name)?.values ?? {};
+  return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, number] => typeof entry[1] === 'number'));
+}
+
+/** `name.field.3.turn`: the third key's `turn` in a list of keys with named numbers; null for a whole field's path. */
+function keyOf(path: string): { field: string; row: number; column: string } | null {
+  const [name, field, row, column] = path.split('.');
+  return column === undefined ? null : { field: `${name}.${field}`, row: Number(row), column };
+}
+
+/** The value of `path` (`name.field`, or a key's `name.field.3.turn`) now, as a list (the lab's `match --fit` starts from
+ *  it). */
+export function tuned(path: string): number[] {
+  const one = keyOf(path);
+  if (one) {
+    const { names, key, now } = namedKeys(one.field), column = names.indexOf(one.column);
+    if (column < 0 || !(one.row >= 1 && one.row <= now.length / key)) throw new Error(`${path}: keys 1 to ${now.length / key} of ${names.join(', ')}`);
+    return [now[(one.row - 1) * key + column]];
+  }
   const { now } = fieldOf(path);
   return typeof now === 'number' ? [now] : [...now];
 }
 
-/** Sets `path` (`name.field`) to `value`, a number or a list of as many as the field holds (a list of keys: any number
+/** Sets `path` (`name.field`, or a key's `name.field.3.turn`) to `value`, a number or a list of as many as the field holds (a list of keys: any number
  *  of whole keys). */
-function tune(path: string, value: number[]): void {
+export function tune(path: string, value: number[]): void {
+  const one = keyOf(path);
+  if (one) return tuneKey(one.field, one.row, { [one.column]: value[0] });
   const { field, now, key } = fieldOf(path);
   if (typeof now === 'number') {
     if (value.length !== 1) throw new Error(`${path} is one number`);
@@ -128,4 +153,4 @@ declare global {
 
 // (on the global scope, the page's or a worker's: the workers import the models, which read tunables, and a worker
 // that poses the heroes is tuned through its own, entities/models/poseWorker.ts)
-if (import.meta.env.DEV) Object.assign(globalThis, { __tune: tune, __tuned: tuned, __keyTable: keyTable, __tuneKey: tuneKey });
+if (TUNES) Object.assign(globalThis, { __tune: tune, __tuned: tuned, __keyTable: keyTable, __tuneKey: tuneKey });

@@ -12,6 +12,9 @@ import { mulberry } from '../../util';
 import { part, joint } from './rig';
 
 const STIFFNESS = 70, DAMPING = 5;
+/** How fast its post is sent leaning (rad/s) by a blow that would knock a foe back at `knock` (m/s): a tap rocks it some
+ *  ten degrees, a strike held to its strongest over thirty-five, and none lays it down. */
+export const kickOf = (knock: number): number => Math.min(9.5, 2 + 0.95 * Math.max(0, knock));
 /** how little of a lean and its speed (rad, rad/s) the spring is let go at, standing still */
 const AT_REST = 1e-4;
 /** the stream its straw is drawn from: every dummy alike */
@@ -180,11 +183,11 @@ export function buildDummy(): Model {
   // Spring wobble around the base; at rest it stands still (a sway of 0.01 rad, 2 cm
   // at its head, moved every part each frame: on WebGPU each moved part's draw is refreshed in full)
   let lean = 0, leanV = 0, tilt = 0, tiltV = 0;
-  function impact(x: number, z: number): void {
+  function impact(x: number, z: number, knock = 2.5): void {
     const length = Math.hypot(x, z);
     if (length < 1e-6) return;
     const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
-    const kick = 2.2 / length;
+    const kick = kickOf(knock) / length;
     // Convert the world vector to the post's axes. Tilting around Z moves its head towards negative X.
     leanV = (x * sin + z * cos) * kick;
     tiltV = (z * sin - x * cos) * kick;

@@ -2,7 +2,7 @@
 import { damageTaken, spotTaken } from '../entities/bossKit';
 import type { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { NUMBER_COLORS, ROOTED } from '../data/balance';
+import { BACKSTAB, NUMBER_COLORS, ROOTED } from '../data/balance';
 import { floatText } from '../ui/floaters';
 import { dealsDamage } from '../net/role';
 import { countDealt } from '../game/stats';
@@ -10,6 +10,7 @@ import { landed, struck } from './frenzy';
 import { missesAloft } from './aloft';
 import { rand } from '../util';
 import { yardBinds, yardHarmAt } from '../game/yardBounds';
+import type { Carry } from '../entities/carry';
 import type { Enemy } from '../entities/enemy';
 import type { HitResult, Player } from '../entities/player';
 import type { DamageType, DerivedStats, FightStats, SkillDef, XZ } from '../types';
@@ -64,9 +65,15 @@ export interface HitOpts {
   /** it struck the foe's head (combat/strikes.ts `onHead`: an arrow, #750): a critical hit but on a boss, its number
    *  labelled a headshot */
   head?: boolean;
+  /** a stab: from behind the foe it's a backstab (`BACKSTAB`), its number labelled so */
+  stab?: boolean;
+  /** how many times a backstab's damage this one deals (none: `BACKSTAB.damage`) */
+  stabbed?: number;
   tags?: readonly string[];
   type?: DamageType;
   knock?: number;
+  /** the way the knock drives it along the ground, in place of straight away from `from` (a blade's own way) */
+  push?: XZ;
   from?: XZ;
   /** Horizontal projectile velocity at contact, when the impact follows its flight. */
   flight?: XZ;
@@ -92,8 +99,14 @@ export interface DealtHit {
   burn?: number;
   /** rooted by vines for this long (s), which deals nothing itself (`rootEnemy`) */
   root?: number;
+  /** knocked round by so much as it is dazed (rad) */
+  turn?: number;
+  /** sent this way off its balance, so far (m), as it is dazed or on its feet (`throwOffBalance`) */
+  stumble?: { way: XZ; metres: number };
+  /** knocked flat, the way the blow went (`fellEnemy`) */
+  felled?: XZ;
   /** a charge's carry: how long (s) and its way (`carryEnemy`) */
-  carry?: { seconds: number; way: XZ; move?: 'grip' | 'quake' };
+  carry?: { seconds: number; way: XZ; move?: Carry['move'] };
   /** a kill's throw */
   fling?: Fling;
   /** it got out of the hero's attack (entities/evade.ts): how (`EVADE_HOW`), and where to for a blink */
@@ -114,7 +127,7 @@ export interface Attacker { foe: Enemy | null; attack: EnemyAttack }
 
 /** A hit as the battle log lists it (ui/battleLog): one the local hero dealt a foe, or one he took. */
 export type LoggedHit =
-  | { dealt: true; skill: SkillDef; foe: Enemy; amount: number; type: DamageType; crit: boolean; kill: boolean; head: boolean }
+  | { dealt: true; skill: SkillDef; foe: Enemy; amount: number; type: DamageType; crit: boolean; kill: boolean; head: boolean; back?: boolean }
   | { dealt: false; by: Attacker | null; type: DamageType; armor: number; r: HitResult };
 let logSink: ((hit: LoggedHit) => void) | null = null;
 /** Where the hits go for the battle log (null while it's off: nothing is made for it). */
@@ -125,9 +138,9 @@ let sparSink: ((p: Player, from: Vec3 | null, foe: Enemy | null) => void) | null
  *  game/tutorial.ts). */
 export function setSparSink(fn: typeof sparSink): void { sparSink = fn; }
 
-/** A damage number over an enemy (a headshot's larger, labelled so). */
-export function damageNumber(enemy: Enemy, amount: number, crit: boolean, type: DamageType, head = false): void {
-  const p = enemy.pos, kind = head ? 'head' : crit ? 'crit' : 'dmg';
+/** A damage number over an enemy (a headshot's and a backstab's larger, labelled so). */
+export function damageNumber(enemy: Enemy, amount: number, crit: boolean, type: DamageType, head = false, back = false): void {
+  const p = enemy.pos, kind = back ? 'back' : head ? 'head' : crit ? 'crit' : 'dmg';
   floatText(p.x, enemy.height * 0.9 + 0.3, p.z, Math.round(amount), kind, NUMBER_COLORS[type]);
 }
 
@@ -143,27 +156,31 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   // (a headshot is always a critical hit, whatever his chance; a boss's head is struck as any other part of it, from
   // the owner: "no headshot for bosses")
   const head = !!opts.head && !enemy.boss;
+  const back = !!opts.stab && !enemy.boss && !enemy.inFront(by.pos.x, by.pos.z, Math.PI - BACKSTAB.arc);
   const { amount: rolled, crit } = rollPlayerDamage(by, base, tags, head ? HEADSHOT_SHARP : opts.sharp);
   // (a marked foe takes more from everyone: the largest of the marks on it)
   // (and a boss in its weak-spot window, `taken` times as much, more where a shot struck its weak spot:
   // entities/bossKit.ts)
   // (and a rooted one, `ROOTED.taken` more: as its dealer's game sees it, a guest's copy rooted by the host's reports)
   const amount = (enemy.marks.length ? rolled * (1 + Math.max(...enemy.marks)) : rolled) * damageTaken(enemy)
-    * spotTaken(enemy, opts.at, opts.from) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1) * insightShare(by, enemy);
+    * spotTaken(enemy, opts.at, opts.from) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1) * insightShare(by, enemy)
+    * (back ? opts.stabbed ?? BACKSTAB.damage : 1);
   // (a class whose blows knock back the small foes alone leaves the bigger standing: the warrior's, `knocksUpTo`)
   const shove = opts.skill.impl === 'colossusGrip' && !enemy.boss && !enemy.def.dummy;
   const knock = !shove && (enemy.def.heft ?? 1) > (by.cls.knocksUpTo ?? Infinity) ? undefined : opts.knock;
-  const dealt = enemy.takeDamage(amount, { type, crit, knock, from: opts.from, flight: opts.flight, chill: opts.chill, freeze: opts.freeze, by, blow: opts.blow });
+  // (co-op tells a knock by where it came from, so a push of its own way is one from the other side of the foe)
+  const from = knock && opts.push ? { x: enemy.pos.x - opts.push.x, z: enemy.pos.z - opts.push.z } : opts.from;
+  const dealt = enemy.takeDamage(amount, { type, crit, knock, from, flight: opts.flight, chill: opts.chill, freeze: opts.freeze, by, blow: opts.blow });
   const fling = enemy.alive ? undefined : enemy.fling ?? undefined;
   // (a duel's rival is no foe of the host's: its hits go to the hero it stands for, entities/rival.ts)
   // The host calls takeDamage too. Send the roll before armour or Glass Cannon, so each applies only once.
-  if (!enemy.standIn) dealtSink?.(enemy, { amount: dealt, roll: amount, crit, type, knock, from: opts.from, chill: opts.chill, freeze: opts.freeze, fling });
-  logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head });
+  if (!enemy.standIn) dealtSink?.(enemy, { amount: dealt, roll: amount, crit, type, knock, from, chill: opts.chill, freeze: opts.freeze, fling });
+  logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head, back });
   if (!enemy.ally) countDealt(dealt, !enemy.alive);
   // (what he dealt it uses up his Insight of it, and the foe is met: game/insights.ts)
   if (dealt > 0) insightStruck(by, enemy, dealt);
   // everyone sees their own numbers (a rival's is the struck hero's own, as his game worked the hit out)
-  if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, head);
+  if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, head, back);
   // (a partner struck by friendly fire feeds none of it: game/friendlyFire.ts)
   if (enemy.ally) return dealt;
   if (by.stats.leech > 0 && by.alive) by.heal(dealt * by.stats.leech / 100, true);
@@ -173,12 +190,34 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
 }
 
 /** Daze a foe for `seconds` with a player's skill (`Enemy.daze`), judged as hits are: only by its own game, which on a
+ *  (`turn`: knocked round by so much with it, rad)
  *  co-op guest shows it on the copy at once and tells the host, whose snapshots show it on every other game. */
-export function dazeEnemy(enemy: Enemy, seconds: number, by: Player): void {
+export function dazeEnemy(enemy: Enemy, seconds: number, by: Player, turn = 0): void {
   if (!enemy.alive || !dealsDamage(by)) return;
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
   enemy.daze(seconds);
-  if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'arcane', daze: seconds });
+  if (turn) enemy.twist(turn);
+  if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'arcane', daze: seconds, turn });
+}
+
+/** Send a foe `metres` along `way` off its balance with a player's blow (`Enemy.stumble`), dazed for `seconds` (none: shoved on
+ *  its feet) and turned by `turn` (rad) as it goes, judged as `dazeEnemy`'s are. */
+export function throwOffBalance(enemy: Enemy, way: XZ, metres: number, seconds: number, by: Player, turn = 0): void {
+  if (!enemy.alive || !dealsDamage(by)) return;
+  if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
+  if (seconds) enemy.daze(seconds);
+  if (turn) enemy.twist(turn);
+  enemy.stumble(way, metres);
+  if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', daze: seconds, turn, stumble: { way, metres } });
+}
+
+/** Knock a foe flat with a player's blow going `way` (`Enemy.fell`), judged as `dazeEnemy`'s are: whether it went down. */
+export function fellEnemy(enemy: Enemy, way: XZ, by: Player): boolean {
+  if (!enemy.alive || !dealsDamage(by)) return false;
+  if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return false;
+  if (!enemy.fell(way)) return false;
+  dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', felled: way });
+  return true;
 }
 
 /** Root a foe in vines for `seconds` with a player's skill (`Enemy.root`), judged as hits are: only by its own game,
@@ -194,7 +233,7 @@ export function rootEnemy(enemy: Enemy, seconds: number, by: Player): boolean {
 /** Carry a foe before a player's charge along `way` for `seconds` (`Enemy.carry`), judged as hits are: only by its
  *  own game, which on a co-op guest carries the copy at once and tells the host, whose reports show it on every other
  *  game. */
-export function carryEnemy(enemy: Enemy, by: Player, way: XZ, seconds: number, move?: 'grip' | 'quake'): void {
+export function carryEnemy(enemy: Enemy, by: Player, way: XZ, seconds: number, move?: Carry['move']): void {
   if (!enemy.alive || !dealsDamage(by)) return;
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
   enemy.carry(by, way, seconds, move);
@@ -224,7 +263,11 @@ export function hurtPlayer(
   const s = p.stats;
   const reduce = type === 'physical' ? s.armor : s.resist;
   // (held by a partner's vines, he takes more: `Player.snare`)
-  const r = p.takeDamage(amount * (1 - reduce / 100) * (1 + p.snaredShare), type, from);
+  // Only direct blows can break a chain. A pool ticking underfoot can't.
+  const attack = by?.attack;
+  const blow = attack === 'slam' || attack === 'crush' ? 'heavy'
+    : attack === 'strike' || attack === 'bolt' ? 'light' : undefined;
+  const r = p.takeDamage(amount * (1 - reduce / 100) * (1 + p.snaredShare), type, from, blow);
   if (r && r.taken > 0) by?.foe?.revealOnDamage();
   if (r) logSink?.({ dealt: false, by, type, armor: amount * reduce / 100, r });
   // (a blow that reached him builds a stack of his Frenzy whatever it dealt, blocked, warded or none: combat/frenzy.ts)

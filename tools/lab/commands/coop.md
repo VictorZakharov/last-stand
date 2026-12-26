@@ -258,8 +258,8 @@ finger on the revive button the engine draws (`#btn-revive`, `followRevive`), ne
 comes in reach, his finger on it and the game counting it held, the guest raised on both screens. Its canary lets
 the button go before every frame (`holdRevive(false)`), and the guest must stay down; `blink`, played only by a
 hero with a blink, `--class mage`: the guest blinking between two spots as foes close on it; `rush`, played only by a hero with
-Bull Rush, `--class warrior`: the guest charging through three dazed foes once; `strike`, the same but for a Power Strike charged first and the
-charge cast over it 0.35 s from its blow; `throws`: a Cinder Brute 15.5 m off and a Barkhide Hulk 11 m off
+Bull Rush, `--class warrior`: the guest charging through three dazed foes once; `strike`, the same but for a strike held till it's a Power
+Strike first, the charge cast over it and the strike let go in it; `throws`: a Cinder Brute 15.5 m off and a Barkhide Hulk 11 m off
 throwing at the guest, which stands, walking only while a vine holds it, the host far off: the Brute's first chunk
 lands in the settling, and from there it throws again before it walks into slamming range); `stag`
 (`page/coopStag.ts`, `node/coopStag.mjs`): the Stag of Ash with the guest before its head and a log behind the guest,
@@ -517,6 +517,10 @@ watching bar up) and no other foe; in a 2 v 2 the round must go on with one of t
 both; the match's score and winner the same on every game, "Victory", "Defeat" or "The duel is over" each player's
 own, no hero of the side that struck down, and every game back in the village with no hero left out
 (`out/coop/duel3-*.png`, `duel4-*.png`: the host's and the guest's screens).
+
+`duel-feint` runs alone, `--class warrior` (`node/coopDuelFeint.mjs`, `page/coopDuelFeint.ts`): in a duel the host,
+with a Sword and then with a Greataxe, holds a strike, lets it go and holds again before it lands. The rival's game must show the sword raised twice and
+lose no life to the feint, then lose some to the strike let go last. `--canary` asks for a blow from the feint, which must be reported missing.
 
 `duel-spawns` runs alone, `--party 3` (`node/coopDuelSpawns.mjs`, `page/coopDuelSpawns.ts`): two fight and the
 third watches. Every frame each game draws from the host's Begin to the first round's fight is read (its round, its

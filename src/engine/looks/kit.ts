@@ -6,6 +6,7 @@
 // (entities/models/furSway.ts), and a hand's maps read triplanar (entities/models/triplanar.ts). A held blade's highlights through the eyes are held to a most (`kit.u.uShine`).
 import type { LitMaterial, Material, Vec3 } from '../api/index.ts';
 import { ITEM_GLOW, NEAR_GLOW, itemGlowUniforms, type KitLooks } from '../../core/materials';
+import { WOUND_FROM, WOUND_WGSL } from '../../fx/wound';
 import { CRUST_WGSL } from './lavaCrust';
 import { rustLook, rustShader, type RustLook, type RustShader } from '../custom';
 
@@ -37,7 +38,7 @@ interface Fur { lag: { value: Vec3 }; time: { value: number } }
 
 const KIT: RustShader = rustShader({
   name: 'kit',
-  hooks: /* wgsl */ `${CRUST_WGSL}
+  hooks: /* wgsl */ `${CRUST_WGSL}${WOUND_WGSL}
 fn kit_hash(start: vec3f) -> f32 {
   var p = fract(start * 0.3183099 + 0.1);
   p *= 17.0;
@@ -91,6 +92,10 @@ fn aura_tendrils(at: vec3f, c: f32, shape: vec4f, looping: vec4f) -> f32 {
   let tex = aura_fbm(p + vec3f(warped.x, warped.y, warped.x) * 2.2, w, per);
   let strand = smoothstep(0.0, 1.0, 1.0 - abs(tex - shape.z) / shape.w);
   return looping.z + strand * mix(0.4, 1.0, smoothstep(0.3, 0.5, warped.x));
+}
+
+fn near_wound(depth: f32) -> f32 {
+  return clamp(pow(depth / ${NEAR_GLOW.ref.toFixed(1)}, ${NEAR_GLOW.pow.toFixed(2)}), 0.45, 1.0);
 }
 
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
@@ -154,14 +159,16 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let dissolve = in.own0.x;
   let frozen = in.own0.y;
   let char = in.own0.z;
-  let hit = in.own0.w;
+  // (a body with a wound shows there that it was struck: lit whole as well, the skull before his eyes was a white blank)
+  let hit = in.own0.w * select(1.0, 0.15, in.own1.w <= ${WOUND_FROM.toFixed(1)});
   let at = in.c0.xyz;
   var dn = 0.0;
   if (max(dissolve, char) > 0.0) { dn = kit_noise3(at * 7.0) * 0.65 + kit_noise3(at * 19.0) * 0.35; }
   if (dissolve > 0.0 && dn < dissolve) { return false; }
   // Invisible Threat. Reveal the actual skin one pixel at a time, using the same grain on every
   // layer and frame. Only the still-cloaked pixels can show the faint travelling glints.
-  if (in.own1.w < 0.0) {
+  let wounded = in.own1.w <= ${WOUND_FROM.toFixed(1)};
+  if (in.own1.w < 0.0 && !wounded) {
     let shown = 1.0 + in.own1.w;
     let grain = fract(52.982 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))));
     if (grain >= shown) {
@@ -206,6 +213,25 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
       + vec3f(0.25, 0.55, 0.9) * frozen * 0.35) * (1.0 - 0.7 * char)
     + vec3f(1.0, 0.32, 0.06) * char * smoothstep(0.6, 0.78, dn) * 1.6 * near
     + vec3f(1.0, 0.9, 0.85) * hit * 0.45 * near;
+  // (a strike's wound on it: hot as it's opened, then a dark scar that closes, fx/wound.ts)
+  if (wounded) {
+    let w = wound_of(in.own1.w);
+    let off = in.world - in.own1.xyz;
+    if (dot(off, off) < w.reach * w.reach) {
+      // (on skin the blade crossed alone: where it lies along the cut's own plane, the slit was a patch over half a skull)
+      let skin = normalize(in.normal);
+      let crossed = 1.0 - smoothstep(0.72, 0.92, abs(dot(skin, w.facing)));
+      let within = wound_at(w, off, skin, in.depth, kit_noise3(at * 23.0), kit_noise3(at * 61.0 + 3.7)) * crossed;
+      let heat = pow(1.0 - w.age, 5.0);
+      let scar = 1.0 - smoothstep(0.55, 1.0, w.age);
+      (*s).base = vec4f(mix((*s).base.rgb, vec3f(0.030, 0.012, 0.010), within.x * scar), (*s).base.a);
+      (*s).roughness = mix((*s).roughness, 0.95, within.x * scar);
+      let hot = mix(vec3f(1.0, 0.17, 0.025), vec3f(1.0, 0.72, 0.36), heat * heat * heat);
+      // (it cools from its middle out: a dark cut between glowing lips. Lit alike all over, it was a band of paint)
+      let lips = mix(within.x, 4.0 * within.x * (1.0 - within.x), smoothstep(0.01, 0.06, w.age));
+      (*s).emissive += (hot * lips * heat * 3.8 + vec3f(1.0, 0.24, 0.05) * within.y * within.y * heat * 0.35) * near_wound(in.depth);
+    }
+  }
   // (the most a highlight on it gives: a blade held before the eyes)
   (*s).shine_most = max(0.0, in.own1.w);
   // (a worn item's glow in its rarity's colour, black for none)

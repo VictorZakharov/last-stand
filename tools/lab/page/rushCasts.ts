@@ -1,5 +1,5 @@
-// Skills cast with Bull Rush (tools/lab `rush`): one being cast as the charge is cast goes on through it and lands as
-// it runs (Power Strike charged, the charge cast, the strike landed in its run), one held goes on through it (Steel
+// Skills cast with Bull Rush (tools/lab `rush`): one being cast as the charge is cast goes on through it and lands
+// (a strike held till it is a Power Strike, the charge cast, the strike let go in it and landed at its end), one held goes on through it (Steel
 // Tempest spinning, the shield raised, the charge cast over them), one pressed as it runs is cast at once (a cleave,
 // and Twin Fangs, whose lunge rides on the charge), and one pressed at its stop too. Each is followed frame by frame
 // on a fresh set-up, dazed foes standing on the charge's line: whether each skill was cast as it was pressed, when the
@@ -45,6 +45,8 @@ interface Combo {
   then: string | null;
   when: (hero: Player) => boolean;
   holds: boolean;
+  /** the first held on till the second is pressed and let go then: a strike gathered, landing at the charge's end */
+  letGo?: boolean;
   lands: string | null;
   inRun: boolean;
   strikes: boolean;
@@ -55,9 +57,6 @@ interface Combo {
 const CHARGE = 'bullRush';
 /** the charge's run: the hero going this many times his walk's speed in a dash */
 const RUN_SPEED = 1.5;
-/** Power Strike's charge-up this long from its blow as the charge is cast (s): about the charge's brace and half its
- *  run, so the blow lands in the run */
-const LEAD = 0.35;
 /** a held skill under way this long as the charge is cast over it (s): Steel Tempest up to its speed */
 const SETTLED = 0.4;
 
@@ -65,10 +64,7 @@ const running = (hero: Player): boolean => {
   const speed = Math.hypot(hero.vel.x, hero.vel.z);
   return hero.dash !== null && speed > hero.stats.moveSpeed * RUN_SPEED;
 };
-const strikeDue = (hero: Player): boolean => {
-  const cast = hero.casting;
-  return cast !== null && cast.fireAt - cast.t <= LEAD;
-};
+const peaked = (hero: Player): boolean => hero.casting?.brace?.peak === true;
 const stopped = (hero: Player): boolean => hero.dash !== null && hero.dash.t >= hero.dash.dur;
 const settled = (hero: Player): boolean => (hero.channel?.t ?? 0) >= SETTLED;
 
@@ -78,20 +74,16 @@ const COMBOS: Combo[] = [
     lands: null, inRun: false, strikes: false, plant: 'harmless',
   },
   {
-    name: 'Power Strike charged, the charge cast over it', first: 'powerStrike', then: CHARGE, when: strikeDue,
-    holds: false, lands: 'powerStrike', inRun: true, strikes: true, plant: 'hidden',
+    name: 'a Power Strike held, the charge cast over it', first: 'cleave', then: CHARGE, when: peaked,
+    holds: false, letGo: true, lands: 'cleave', inRun: false, strikes: true, plant: 'hidden',
   },
   {
     name: 'a cleave in the charge', first: CHARGE, then: 'cleave', when: running, holds: false,
     lands: 'cleave', inRun: true, strikes: true, plant: 'legless',
   },
   {
-    name: 'Power Strike charged in the charge', first: CHARGE, then: 'powerStrike', when: running, holds: false,
-    lands: 'powerStrike', inRun: false, strikes: false, plant: null,
-  },
-  {
-    name: 'Power Strike at the charge\'s stop', first: CHARGE, then: 'powerStrike', when: stopped, holds: false,
-    lands: 'powerStrike', inRun: false, strikes: false, plant: null,
+    name: 'a cleave at the charge\'s stop', first: CHARGE, then: 'cleave', when: stopped, holds: false,
+    lands: 'cleave', inRun: false, strikes: false, plant: null,
   },
   {
     name: 'the charge cast as Steel Tempest spins', first: 'tempest', then: CHARGE, when: settled, holds: true,
@@ -126,6 +118,10 @@ const STRIDE_OFF = 0.2;
  *  frame, as the leg solver's blend once had it, a knee turned 50 degrees at once (`lab legturns`) */
 const TAKES_OVER = 0.1;
 const TAKING_OFF = 0.3;
+/** a strike held through the charge is struck off a planted foot as it stops: its last frames of run are that step's,
+ *  not the charge's strides, and as it lands his feet are at least this far apart (m) */
+const PLANTS_FOR = 5;
+const PLANTED_APART = 0.45;
 /** the charge covering less than this share of its range (slowed by all it could carry) fell short */
 const COVERS = 0.95;
 
@@ -173,6 +169,10 @@ interface Cast {
   range: number;
   planted: boolean;
   moment: Pictured | null;
+  /** how he rode over his strides at the same points: his hips' height (m), his body's and his hips' pitch and turn (rad) */
+  rides: Map<number, number[]>;
+  /** how far apart his feet were as the strike held through the charge landed (m; -1: none was) */
+  apart: number;
 }
 
 /** The cast's skills, pressed in turn, landed and struck as the hero's `fire` lands them. */
@@ -265,18 +265,38 @@ function feetOf(hero: Player): Vec3[] {
   });
 }
 
+/** His hips' height over his root (m), and his body's and his hips' pitch and turn (rad). */
+function ridesAt(hero: Player): number[] {
+  const joints = hero.model.joints;
+  if (!joints) return [];
+  const { body, hips, root, thighL } = joints;
+  const high = hips.getWorldPosition(new Vec3()).y - root.getWorldPosition(new Vec3()).y;
+  return [high, body.rotation.x, body.rotation.y, hips.rotation.x, hips.rotation.y, thighL.rotation.x, thighL.rotation.y];
+}
+
+/** How far apart the hero's feet are over the floor (m). */
+function feetApart(hero: Player): number {
+  const joints = hero.model.joints;
+  if (!joints) return 0;
+  const [left, right] = [joints.ankleL, joints.ankleR].map((ankle) => ankle.getWorldPosition(new Vec3()));
+  return Math.hypot(left.x - right.x, left.z - right.z);
+}
+
 /** How far `cast`'s feet were off the charge's own strides (`alone`'s) at the same points of it: the furthest (m)
  *  once the run has his legs, which foot and how far into the charge (s), the furthest while it takes them over
- *  (`taking`), and over how many frames of the run. */
+ *  (`taking`), over how many frames of the run, and both feet's at every one of them (`each`). */
 function offStrides(cast: Cast, alone: Cast): {
-  off: number; foot: string; at: number; taking: number; frames: number;
+  off: number; foot: string; at: number; taking: number; frames: number; each: string;
 } {
-  const worst = { off: 0, foot: '', at: 0, taking: 0, frames: 0 };
+  const worst = { off: 0, foot: '', at: 0, taking: 0, frames: 0, each: '' };
   const taken = Math.min(...cast.strides.keys()) + TAKES_OVER / frameTime();
+  const last = Math.max(...cast.strides.keys()) - (cast.combo.letGo ? PLANTS_FOR : 0);
   for (const [into, feet] of cast.strides) {
+    if (into > last) continue;
     const own = alone.strides.get(into);
     if (!own || own.length !== feet.length) continue;
     worst.frames++;
+    worst.each += ` ${feet.map((foot, i) => (foot.distanceTo(own[i]) * 100).toFixed(0)).join('/')}`;
     feet.forEach((foot, i) => {
       const off = foot.distanceTo(own[i]);
       if (into < taken) {
@@ -362,8 +382,8 @@ async function castWith(lab: Lab, options: RushOptions, combo: Combo): Promise<C
   const charge = skillNamed(CHARGE).def;
   const aim = () => hero.pos.clone().addScaledVector(forward, AIM_AHEAD);
   const cast: Cast = {
-    combo, skills, runFrom: -1, runTo: -1, runFrames: 0, heldIn: 0, together: 0, hidden: 0, strides: new Map(),
-    covered: 0, range: reachWith(charge, foes), planted: false, moment: null,
+    combo, skills, runFrom: -1, runTo: -1, runFrames: 0, heldIn: 0, together: 0, hidden: 0, strides: new Map(), rides: new Map(),
+    covered: 0, range: reachWith(charge, foes), planted: false, moment: null, apart: -1,
   };
   const watch: Watch = { frame: 0, striking: null, shown: null };
   // (the hooks go with the next set-up's hero, the foes with the next set-up)
@@ -407,6 +427,7 @@ async function follow(lab: Lab, cast: Cast, { aim, watch, pictures, canary }: Fo
     }
     if (canary) cutShort(hero, cast, frame);
     lookAt(hero, cast, frame, watch.shown);
+    if (cast.combo.letGo && first.landedAt === frame) cast.apart = feetApart(hero);
     if (pictures && !cast.moment && looked?.landedAt === frame) cast.moment = await picture(lab, cast, looked);
     // (done once the charge and every cast are over, the first skill landed and the second pressed)
     const waiting = !over(first) || (then !== undefined && then.pressedAt < 0);
@@ -436,6 +457,7 @@ function pressFor(hero: Player, cast: Cast, frame: number): Followed | null {
 function keysOf(hero: Player, cast: Cast, press: Followed | null, canary: boolean): SkillKey[] {
   const keys = press ? [skillNamed(press.impl).key] : [];
   const [first, then] = cast.skills;
+  if (cast.combo.letGo && then && then.pressedAt < 0) return [...new Set([...keys, skillNamed(first.impl).key])];
   if (!cast.combo.holds || !then) return keys;
   const done = then.landedAt >= 0 && hero.dash === null;
   const dropped = canary && cast.combo.plant === 'dropped' && then.pressedAt >= 0;
@@ -461,7 +483,9 @@ function lookAt(hero: Player, cast: Cast, frame: number, shown: ActionState | nu
     cast.runTo = frame;
     cast.runFrames++;
     if (cast.combo.holds && hero.channel?.skill.def.impl === cast.skills[0].impl) cast.heldIn++;
-    cast.strides.set(Math.round(dash.t / frameTime()), feetOf(hero));
+    const into = Math.round(dash.t / frameTime());
+    cast.strides.set(into, feetOf(hero));
+    cast.rides.set(into, ridesAt(hero));
   }
   const under = underWay(hero);
   if (!dash || !under) return;
@@ -545,12 +569,23 @@ function judge(cast: Cast, alone: Cast, legsSeen: boolean): { lines: string[]; p
   }
   if (cast !== alone && !legsSeen) lines.push('    his legs unseen through the eyes (the arms alone drawn)');
   if (cast !== alone && legsSeen) {
-    const { off, foot, at, taking, frames } = offStrides(cast, alone);
+    const { off, foot, at, taking, frames, each } = offStrides(cast, alone);
     const worst = foot ? ` (the ${foot}, ${seconds(at)} into it)` : '';
     const over = `${centimetres(taking)} as it takes his legs over, over ${frames} frames of its run`;
     const feet = `feet at most ${centimetres(off)} off the charge's own strides${worst}, ${over}`;
     lines.push(`    ${feet}`);
-    if (off > STRIDE_OFF || taking > TAKING_OFF || frames === 0) problems.push(`${combo.name}: ${feet}`);
+    if (off > STRIDE_OFF || taking > TAKING_OFF || frames === 0) {
+      problems.push(`${combo.name}: ${feet}`);
+      lines.push(`    left/right, frame by frame (cm):${each}`);
+      const rode = [...cast.rides].filter(([into]) => alone.rides.has(into)).map(([into, now]) => (
+        now.map((value, i) => ((value - alone.rides.get(into)![i]) * 100).toFixed(0)).join('/')));
+      lines.push(`    hips' height (cm), body's pitch and turn, hips', left thigh's (rad/100) against the charge's own: ${rode.join(' ')}`);
+    }
+    if (combo.letGo) {
+      const planted = `his feet ${centimetres(cast.apart)} apart as the strike landed`;
+      lines.push(`    ${planted}`);
+      if (cast.apart < PLANTED_APART) problems.push(`${combo.name}: ${planted}`);
+    }
   }
   lines.push(`    the charge covering ${metres(cast.covered)} of ${metres(cast.range)}`);
   if (cast.covered < cast.range * COVERS) {

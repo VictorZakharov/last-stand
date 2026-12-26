@@ -27,6 +27,21 @@ export function breath(v: Voice, delay: number, span: number, gain: number, base
   high.connect(out); low.connect(out);
 }
 
+/** A thrust, its point going in `lead` s on: a narrow hiss drawn tight and cut off, straight ahead, with none of a cut's
+ *  air crossing from ear to ear. A great blade's is lower. */
+export function thrust(lead: number, great: boolean) {
+  const v = voice(0, 0.1);
+  const at = Math.max(0.05, lead), from = Math.max(0, at - 0.11);
+  const k = (0.94 + Math.random() * 0.12) * (great ? 0.62 : 1);
+  const air = glide(v, 'bandpass', 3.4, [[0, 1300 * k], [from, 1300 * k], [at, 5200 * k], [at + 0.05, 3000 * k]]);
+  v.loop(air);
+  air.connect(swellAt(v, from, at, great ? 0.62 : 0.5, 0.07));
+  const weight = glide(v, 'lowpass', 0.8, [[0, 180], [from, 180], [at, great ? 620 : 480], [at + 0.08, 160]]);
+  v.loop(weight);
+  weight.connect(swellAt(v, from, at, great ? 0.4 : 0.24, 0.1));
+  v.start(); v.stopAt(v.t + at + 0.4);
+}
+
 export function drawSteel(v: Voice, time: number) {
   // The two pitches resolve just as the hands pull down.
   for (const side of [-1, 1]) {

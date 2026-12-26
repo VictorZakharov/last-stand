@@ -1,5 +1,6 @@
 // Mossback: a hulking, hunched, grumpy forest beast that the wood has half grown over. Its body and the moss on it are
 // sculpted whole on its rig (sculpts/mossback/pieces.ts); here are its materials and how it moves.
+import { fallPose } from './fallPose';
 import { DoubleSide, Vec2 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { driedHide, grunge, moss as mossMaps, pbrMaterialMaps } from '../../core/textures';
@@ -47,7 +48,7 @@ function mossbackPose(j: Parameters<typeof script.resetPose>[0]): string {
     if (hit > 0) {
       spine.rx += -0.3 * hit
     }
-    ${script.fallOrLegs(1)}`;
+    ${script.fallOrLegs(j, 1)}`;
 }
 
 export const buildMossback = (): Model => built(mossbackSteps());
@@ -109,7 +110,8 @@ export function* mossbackSteps(): ModelSteps {
       jaw.rotation.x += 0.35 * pulse(k, 0.3, 0.8);
     }
     if (st.hit > 0) j.spine.rotation.x += -0.3 * st.hit;
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
   }
 
   const pose = foePose(mossbackPose(j), { ...jointsByName(j), jaw }, legs, ['attack']);

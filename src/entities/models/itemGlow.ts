@@ -41,6 +41,9 @@ export function drawnIn(mesh: Mesh, materials: Material[]): boolean {
   return [mesh.material].flat().some((m) => !isDualQuaternionSkinned(m) && isCopy(m));
 }
 
+/** a held strike's heat in a weapon at its strongest */
+const HEAT = new Color(1, 0.42, 0.1).multiplyScalar(9);
+
 export class ItemGlows {
   private readonly auras = new Map<GlowSlot, Color[]>();
   /** each slot's glowing materials, told as their glow is set (`noteChanged`: the engine asks them only then) */
@@ -94,6 +97,19 @@ export class ItemGlows {
     return this;
   }
 
+  /** what the weapons' own glow is, under a held strike's heat, and the heat shown now */
+  private cool: Color[] = [];
+  private heat = 0;
+
+  /** The weapons in his hands heated by a strike held ready, 0 to 1 and past it for a moment as it's at its strongest. */
+  heatWeapon(heat: number): void {
+    const step = Math.round(heat * 24) / 24;
+    if (step === this.heat) return;
+    this.heat = step;
+    this.auras.get('weapon')?.forEach((aura, i) => { aura.copy(HEAT).multiplyScalar(step).add(this.cool[i]); });
+    for (const material of this.glowing.get('weapon') ?? []) noteChanged(material);
+  }
+
   /** Each slot's parts glow as the rarity of the item worn there has it (`Gear.rarity`). */
   set(gear: Gear): void {
     for (const [slot, auras] of this.auras) {
@@ -101,6 +117,7 @@ export class ItemGlows {
       const share = rarity ? WEAPON_SHARE[rarity] ?? 1 : 1;
       const scale = slot === 'weapon' ? ITEM_GLOW.weapon * share : 1;
       for (const aura of auras) glowOf(rarity, aura).multiplyScalar(scale);
+      if (slot === 'weapon') { this.cool = auras.map((aura) => aura.clone()); this.heat = 0; }
       for (const material of this.glowing.get(slot) ?? []) noteChanged(material);
     }
   }

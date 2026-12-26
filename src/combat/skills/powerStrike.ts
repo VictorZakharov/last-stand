@@ -1,5 +1,7 @@
 // Power Strike: a second and a half of gathering strength around the weapon, then a crushing overhead blow.
 import { warBurst, warCharge, warLight } from '../../fx/warriorLight';
+import { groundSamples } from '../../fx/strikeGround';
+import { thrustSamples } from '../../fx/thrustLane';
 import { Vec3 } from '../../engine/api/index.ts';
 import { addEffect, glowRing, groundFlash, crackDecal } from '../../fx/effects';
 import { scorchMark } from '../../fx/marks';
@@ -40,7 +42,7 @@ function reachBefore(p: Vec3, dir: Vec3): number {
 
 const skill: InstantSkill = {
   anim: 'chop',
-  warm: () => [warLight('gather'), warLight('quake')],
+  warm: () => [warLight('gather'), warLight('quake'), ...groundSamples(), ...thrustSamples()],
   hits: (def) => [{ per: 'foe', base: (def as Def).damage, type: 'physical' }],
   charging(player, rawDef, k, dt) {
     const def = rawDef as Def;

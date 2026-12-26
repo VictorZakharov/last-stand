@@ -1,7 +1,8 @@
 // Procedural sound effects with WebAudio (no audio files; the music is `music.ts`), and the volumes the settings set.
 import { draughtBuffer } from './sounds/draught';
 import { descending, featherSong, lanceTail, strawCall } from './sounds/ranger';
-import { breath, bronze, drawSteel, leap, pulseRush } from './sounds/warrior';
+import { breath, bronze, drawSteel, leap, pulseRush, thrust } from './sounds/warrior';
+import { CLEAVE } from '../data/balance';
 import { stormGather, stormLand, stormLeap } from './sounds/stormcall';
 import { readCookie, writeCookie } from './cookies';
 import { AudioBudget, type SoundPriority } from './audioBudget';
@@ -981,12 +982,16 @@ function crossing(v: ReturnType<typeof voice>, from: number, to: number, start: 
 /** Rending Cleave's swing, its blade passing `lead` s in (as the blow lands), sweeping `way` (+1 from the right ear
  *  to the left): a one-hander's cut of air; a great weapon's lower and longer, with the weight of it moving under;
  *  a blade of two quick and thin. Each a little apart, as a held button swings again and again. */
-function cleaveSwing(lead: number, heft: Heft, way: number): void {
+function cleaveSwing(lead: number, heft: Heft, way: number, pair?: number): void {
   const v = voice(0, 0.12);
-  const k = 0.92 + Math.random() * 0.16;
-  const at = Math.max(0.06, lead), from = Math.max(0, at - [0.14, 0.2, 0.3][heft]), tail = [0.13, 0.18, 0.28][heft];
+  // A short answering cut leaves air between the contacts. Give the
+  // crossing finish two converging passes and the wheel a lower arc.
+  const k = (0.92 + Math.random() * 0.16) * (pair === CLEAVE.RETURN ? 1.24 : pair === CLEAVE.WHEEL ? 0.68 : 1);
+  const at = Math.max(0.06, lead), from = Math.max(0, at - [0.14, 0.2, 0.3][heft]), tail = pair === CLEAVE.RETURN ? 0.064 : [0.13, 0.18, 0.28][heft];
   const across = crossing(v, way * 0.5, -way * 0.5, from, at + tail);
-  bladeAir(v, from, at, tail, [900, 600, 300][heft] * k, [3200, 2200, 1200][heft] * k, [6000, 4500, 3000][heft], [0.5, 0.6, 0.65][heft], across);
+  bladeAir(v, from, at, tail, [900, 600, 300][heft] * k, [3200, 2200, 1200][heft] * k, [6000, 4500, 3000][heft], [0.33, 0.6, 0.65][heft], across);
+  if (pair === CLEAVE.DRIVE) bladeAir(v, from + 0.024, at + 0.022, tail, 550, 2200, 5200, 0.26,
+    crossing(v, -way * 0.7, way * 0.7, from, at + tail));
   // the weapon's weight moving the air: a great weapon's most
   const body = glide(v, 'lowpass', 0.8, [[0, 220], [from, 220], [at, [700, 600, 520][heft]], [at + tail, 200]]);
   v.loop(body); body.connect(drive(3.5)).connect(swellAt(v, from, at, [0.14, 0.24, 0.42][heft], tail * 1.8, across));
@@ -995,14 +1000,51 @@ function cleaveSwing(lead: number, heft: Heft, way: number): void {
 
 /** Rending Cleave biting: the blow's weight, the blade's steel on armour and bone, a tear. A great weapon's is a
  *  heavier, duller blow; a light blade's a sharp one. */
-function cleaveBite(heft: Heft): void {
+type ContactMaterial = 'stone' | 'armour' | 'body';
+function cleaveBite(heft: Heft, form: number, head?: 'maul' | 'mace' | 'axe', material?: ContactMaterial): void {
   const v = voice(0, 0.3);
   const lane = v.lane(1, Math.random() * 0.4 - 0.2);
+  // A dry splintering tail on an actual hit. Let the first cut die
+  // quickly, then leave the return audible under the next windup.
+  if (!heft && material === 'body') {
+    const back = form === CLEAVE.RETURN;
+    grit(v, back ? 5 : 3, 0.019, back ? 0.095 : 0.056, 670, 3650, 0.23);
+    iron(v, 0.014, 2, back ? 1900 : 1140, back ? 4300 : 2800, 0.052, back ? 0.32 : 0.14, lane);
+  }
+  if (!heft && (form === CLEAVE.DRIVE || form === CLEAVE.WHEEL)) {
+    smash(v, 0.004, 0.16, 0.055, lane);
+    whump(v, 0.009, 0.23, 0.19, lane);
+  }
   crack(v, 0, [0.2, 0.24, 0.28][heft], lane, 2000);
   thump(v, 0, [1300, 1000, 750][heft], 60, [0.36, 0.46, 0.6][heft], [0.32, 0.42, 0.6][heft], lane, 4);
   crunch(v, 0, [0.16, 0.2, 0.26][heft], [0.12, 0.15, 0.2][heft], lane);
-  bronze(v, [665, 438, 292][heft], 0.068, 0.54, lane, 0.009);
-  iron(v, 0, 3, [1700, 1200, 650][heft], [6500, 5000, 3000][heft], 0.09, [0.35, 0.45, 0.6][heft], lane);
+  // One voice per sweep. A short break and a trail of loose grit on
+  // stone, a damped second thud on a body. Only plate rings out.
+  if (material === 'stone') {
+    smash(v, 0, 0.21 + 0.035 * heft, 0.085, lane);
+    grit(v, 5, 0.019, 0.17, 370, 1850, 0.11);
+    whump(v, 0.014, 0.23, 0.24, lane);
+  } else if (material === 'body') {
+    whump(v, 0.013, 0.18 + 0.05 * heft, 0.15, lane);
+    crunch(v, 0.027, 0.12, 0.09, lane);
+  }
+  if (head === 'maul') {
+    whump(v, 0, 0.32, 0.38);
+    rumble(v, 0.018, 0.23, 0.47);
+    crunch(v, 0.048, 0.22, 0.22, lane);
+  } else if (head === 'mace') {
+    whump(v, 0.004, 0.24, 0.22);
+    crunch(v, 0.024, 0.18, 0.15, lane);
+    if (material === 'armour') bronze(v, 318, 0.045, 0.22, lane, 0.008);
+  } else {
+    if (material === 'armour') bronze(v, [665, 438, 292][heft] * (form === CLEAVE.RETURN ? 1.35 : 1), 0.068, 0.54, lane, 0.009);
+    if (head === 'axe' && material === 'armour') iron(v, 0.012, 4, 810, 4300, 0.18, 0.42, crossing(v, 0.65, -0.65, 0, 0.16));
+  }
+  // A high scrape on the return cues the finisher. The overhead drives into earth, the wheel rings across the ears.
+  if (material === 'armour' && form === CLEAVE.RETURN) iron(v, 0.032, 2, 2800, 6100, 0.076, 0.26, lane);
+  if (form === CLEAVE.DRIVE && head !== 'maul') { whump(v, 0.022, 0.38, 0.29); rumble(v, 0.04, 0.14, 0.54); }
+  if (material === 'armour' && form === CLEAVE.WHEEL) iron(v, 0.046, 4, 920, 3600, 0.13, 0.47, crossing(v, 0.55, -0.55, 0, 0.21));
+  if (material === 'armour') iron(v, 0, 3, [1700, 1200, 650][heft], [6500, 5000, 3000][heft], 0.09, [0.35, 0.45, 0.6][heft], lane);
   v.start(); v.stopAt(v.t + 1.1);
 }
 
@@ -1394,6 +1436,16 @@ function strikeGather(dur: number): () => void {
     const n = v.end(0.35);
     for (const f of closing) { const now = f.frequency.value; f.frequency.cancelScheduledValues(n); f.frequency.setValueAtTime(now, n); f.frequency.setTargetAtTime(200, n, 0.09); }
   };
+}
+
+/** A held strike become a Power Strike: the weapon ringing low under its load, the grip drawn tight. */
+function strikePeaked(): void {
+  const v = voice(0.05, 0.3);
+  bronze(v, 196, 0.13, 0.9, v.out, 0.006);
+  whump(v, 0, 0.16, 0.4);
+  const grip = v.c.createBiquadFilter(); grip.type = 'bandpass'; grip.frequency.value = 900; grip.Q.value = 2;
+  v.crackle(grip, 0.25); grip.connect(blowAt(v, 0, 0.3, 0.3, v.out, 0.02));
+  v.start(); v.stopAt(v.t + 1);
 }
 
 /** Power Strike landed, his heaviest blow (`size`: 1, or less stopped short on a wall): a smash, the floor
@@ -2209,8 +2261,16 @@ export const sfx = {
   swing: guard(() => { if (throttle('swing', 70)) return; noise({ dur: 0.2, freq: 900, sweep: 2600, q: 1.4, gain: 0.2, attack: 0.03 }); }),
   clang: guard(() => { if (throttle('clang', 60)) return; noise({ dur: 0.15, freq: 3200, q: 3, gain: 0.14 }); tone({ freq: 1180, to: 900, dur: 0.18, type: 'triangle', gain: 0.04 }); tone({ freq: 220, to: 110, dur: 0.12, type: 'square', gain: 0.04 }); }),
   /** Rending Cleave swung, the blade passing `lead` s on, sweeping `way` (+1 right to left) */
-  cleave: guard((lead: number, heft: Heft, way: number) => { if (throttle('cleave', 70)) return; cleaveSwing(lead, heft, way); }),
-  cleaveBite: guard((heft: Heft) => { if (throttle('cleaveBite', 60)) return; cleaveBite(heft); }),
+  cleave: guard((lead: number, heft: Heft, way: number, pair?: number) => {
+    if (!throttle('cleave', 70)) cleaveSwing(lead, heft, way, pair);
+  }),
+  /** a sword thrust, its point going in `lead` s on */
+  cleaveThrust: guard((lead: number, great: boolean) => {
+    if (!throttle('cleave', 70)) thrust(lead, great);
+  }),
+  cleaveBite: guard((heft: Heft, form: number = 0, head?: 'maul' | 'mace' | 'axe', material?: ContactMaterial) => {
+    if (!throttle('cleaveBite', 60)) cleaveBite(heft, form, head, material);
+  }),
   /** Twin Fangs cast: its lunge and its two cuts, `first` s on and `apart` s after */
   fangs: guard((first: number, apart: number) => { fangs(first, apart); }),
   /** a fang biting: the right blade's (0) or the left's (1) */
@@ -2239,6 +2299,7 @@ export const sfx = {
   /** Power Strike gathered over `dur` s (returns its stop(), for a cast cut short), and landed (`size`: 1, less stopped short) */
   strikeCharge: guard((dur: number) => strikeGather(dur), 'cue'),
   strike: guard((size: number) => { strikeLand(size); }),
+  strikePeak: guard(() => strikePeaked(), 'cue'),
   /** Iron Bellow's cry, and a blow taken on its shields */
   bellow: guard(() => { bellow(); }),
   wardHit: guard(() => { if (throttle('wardHit', 60)) return; wardHit(); }),

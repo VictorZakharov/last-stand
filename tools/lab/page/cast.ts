@@ -79,6 +79,8 @@ const FOES_WAVE = 3;
 const FOE_KINDS = 2;
 /** a held skill's key held this long before it's let go, and a channel's (s) */
 const AIM_HOLD = 0.4;
+/** ...and one gathered in another's held strike, past its gathering: the press begins that strike first (s) */
+const GATHERED = 0.6;
 const CHANNEL_HOLD = 3;
 /** the effect looked at past the skill's own time: its cast, its duration and its fading (s) */
 const AFTER = 1;
@@ -164,7 +166,8 @@ export function earnTrialSkill(impl: string): void {
 /** The frame's input holding `key` over `aim` (nothing held when `held` is false). */
 export function pressing(key: SkillKey, aim: Vec3, held: boolean): Frame {
   if (!held) return { aim };
-  if (key === 'mouse0') return { m0: true, aim };
+  // (a skill another gathers into has no key of its own: Power Strike is Rending Cleave's, held)
+  if (key === 'mouse0' || G.player.skillAt(key)?.def.charged) return { m0: true, aim };
   if (key === 'mouse2') return { m2: true, aim };
   return { keys: [key], aim };
 }
@@ -187,6 +190,7 @@ export function holdingAll(keys: SkillKey[], aim: Vec3): Frame {
  */
 export function holdFor(def: SkillDef): number {
   if (def.channel) return CHANNEL_HOLD;
+  if (def.charged) return (def.castTime ?? 0) + GATHERED;
   if (def.draw) return (G.player.cls.quiver?.fetch ?? 0) + def.draw + AIM_HOLD;
   if (def.aimed) return AIM_HOLD;
   return 0;
