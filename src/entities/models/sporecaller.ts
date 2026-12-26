@@ -1,6 +1,7 @@
 // Sporecaller: a stooped old mushroom wizard, a broad spotted cap over his tired face and long beard, in robes grown over
 // with moss, a staff caging a pod of light (the cast origin). His pieces are sculpts/sporecaller/pieces.ts; here are his
 // materials and how he moves.
+import { fallPose } from './fallPose';
 import { DoubleSide, Vec2, Vec3, type Node } from '../../engine/api/index.ts';
 import { syncCrowdUnder } from '../../engine/crowd';
 import { createKit } from '../../core/materials';
@@ -61,7 +62,7 @@ function sporecallerPose(j: Parameters<typeof script.resetPose>[0]): string {
     if (hit > 0) {
       spine.rx += -0.4 * hit
     }
-    ${script.fallOrLegs(1)}`;
+    ${script.fallOrLegs(j, 1)}`;
 }
 
 export const buildSporecaller = (): Model => built(sporecallerSteps());
@@ -128,7 +129,8 @@ export function* sporecallerSteps(): ModelSteps {
     pod.emissiveIntensity = 0.3 * glow;
     spots.emissiveIntensity = 0.08 + Math.sin(t * 1.8) * 0.03;
     if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
     sporesFall(st);
   }
 

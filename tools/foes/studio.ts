@@ -11,6 +11,7 @@ import { envMap } from '../../src/world/props';
 import { bossList, piecesReady } from '../../src/entities/models/form/lay';
 import type { PackedPieces } from '../../src/entities/models/form/packed';
 import { giveSculpted, SCULPTED_BOSSES } from '../../src/entities/models/form/sculpts';
+import { FALL } from '../../src/entities/models/fallPose';
 import type { AnimState, Model } from '../../src/types';
 import type { Lab } from '../lab/page/lab';
 import { atEase, BOSS_FRAMES, FRAMES, framedFrom, type Frame } from '../lab/page/foeFrames';
@@ -19,6 +20,7 @@ import { bytesOf, countsOf, shoot, studio } from '../lab/page/studio';
 import { FOLK } from './folk';
 import type { Hole } from './holes';
 import { listOf } from './lists';
+import { scriptApart } from './scriptApart';
 import type { PieceAsked, PieceMade } from './pieces.worker';
 
 /** Each foe's builder, its module loaded as it's asked for: the models' registry would load every hero with it. */
@@ -65,6 +67,8 @@ export interface FoePictured {
   bytes: number;
   /** how wide, high and deep it stands as pictured (m) */
   stands: [number, number, number];
+  /** how its script's fall differs from its hand pose's, if it does */
+  apart: string[];
   pieces: { name: string; triangles: number; holes: Hole[]; faults: string[]; ms: number }[];
   took: Record<string, number>;
 }
@@ -127,6 +131,8 @@ export interface Asked { without?: string[]; close?: Frame['hand'] | null; acts?
 
 /** the moments of an action pictured (its shares; a blow lands on its `hit`), how long one is played (s), its step */
 const MOMENTS = [0.1, 0.3, 0.45, 0.55, 0.7, 0.92];
+/** ...and of a fall and the getting up from it, film enough to see how it goes */
+const FALLING = Array.from({ length: 24 }, (_, k) => (k + 1) / 25);
 const HIT = 0.55;
 const PLAYED = 1.8;
 const STEP = 1 / 60;
@@ -135,10 +141,11 @@ const AT_REST = 0.6;
 /** how much more than its body an action's frame takes in */
 const REACHING = 1.35;
 
-/** `model` through action `act`, a picture a moment: an attack's name, `walk` (a stride and a half), `die` or `open` (a
+/** `model` through action `act`, a picture a moment: an attack's name, `walk` (a stride and a half), `fell` and `facedown` (knocked down
+ *  and up again), `die` or `open` (a
  *  boss's weak spot bared); of the close-up asked for where `near`. */
 async function acted(
-  scene: World, model: Model, frame: Frame, act: string, near: boolean,
+  scene: World, model: Model, frame: Frame, act: string, near: boolean, apart: string[],
 ): Promise<Record<string, string>> {
   const wider = near ? 1 : REACHING;
   const shot = framedFrom({ ...frame, wide: frame.wide * wider, high: frame.high * wider })
@@ -150,12 +157,22 @@ async function acted(
   };
   for (let k = 0; k < AT_REST / STEP; k++) step({});
   let share = 0;
-  for (const moment of MOMENTS) {
+  const falls = act === 'fell' || act === 'facedown';
+  for (const moment of falls ? FALLING : MOMENTS) {
     for (; share < moment; share += STEP / PLAYED) {
       if (act === 'walk') step({ move: 1, phase: share * Math.PI * 3 });
-      else if (act === 'die') step({ dead: share });
+      else if (act === 'fell' || act === 'facedown') {
+        step({ felled: share * FALL.stands, felledWay: act === 'fell' ? 1 : -1 });
+      } else if (act === 'die') step({ dead: share });
       else if (act === 'open') step({ boss: { phase: 0, weak: 1, warded: false } });
       else step({ action: { name: act, t: share, hit: HIT } });
+    }
+    if (falls) {
+      const told = scriptApart(model, {
+        t, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1,
+        felled: share * FALL.stands, felledWay: act === 'fell' ? 1 : -1,
+      });
+      if (told) apart.push(`${act}: ${told}`);
     }
     scene.updateMatrixWorld(true);
     pictures[`${act} ${moment}`] = (await shoot({ drawing: false } as Lab, scene, shot)).tiles[0].png;
@@ -186,10 +203,11 @@ export async function picture(kind: string, { without = [], close, acts = [] }: 
   const { triangles } = countsOf(model.root);
   const bytes = bytesOf(model.root);
   const size = boundsOf(model.root).getSize(new Vec3());
-  for (const act of acts) acting[act] = await acted(scene, model, frame, act, !!close);
+  const apart: string[] = [];
+  for (const act of acts) acting[act] = await acted(scene, model, frame, act, !!close, apart);
   scene.remove(model.root);
   model.dispose();
-  return { pictures, acting, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
+  return { pictures, acting, apart, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
 }
 
 /** A villager's triangles by his parts' names (a part nobody named by its joint's), nothing timed or looked for in them. */
@@ -227,6 +245,7 @@ async function pictureFolk(who: string): Promise<FoePictured> {
   const pictures = Object.fromEntries(tiles.map(({ view, png }) => [view, png]));
   return {
     pictures, acting: {}, triangles, bytes, stands: [size.x, size.y, size.z], pieces: partsOf(root), took,
+    apart: [],
   };
 }
 

@@ -696,7 +696,7 @@ function describeCasts(seen: Seen[], name: string): string[] {
 
 /** Each cast's strike (page/strike.ts) as a line, and its problems (led by its flat, outrun by another motion); with
  *  the strikes. */
-function describeStrikes(seen: Seen[], skill: { name: string; arc?: number; spin?: number }):
+function describeStrikes(seen: Seen[], skill: { name: string; arc?: number; spin?: number; impl?: string }):
   { lines: string[]; problems: string[]; strikes: (Strike | null)[] } {
   const lines: string[] = [];
   const problems: string[] = [];
@@ -714,8 +714,11 @@ function describeStrikes(seen: Seen[], skill: { name: string; arc?: number; spin
   return { lines, problems, strikes };
 }
 
+/** Whether a skill's cuts are the warrior's chain (src/combat/chainLinks.ts), judged by limits of its own. */
+const ofChain = ({ impl }: { impl?: string }): boolean => impl === 'cleave';
+
 /** One blow's strike among `frames` (a cast's, or one hand's run of it), as a line and its problems. */
-function describeBlow(frames: Seen[], skill: { arc?: number; spin?: number }):
+function describeBlow(frames: Seen[], skill: { arc?: number; spin?: number; impl?: string }):
   { strike: Strike | null; line: string; problems: string[] } {
   const strike = strikeOf(frames);
   const at = (index: number) => `frame ${frames[index].frame} (${shareOf(frames[index])})`;
@@ -725,7 +728,7 @@ function describeBlow(frames: Seen[], skill: { arc?: number; spin?: number }):
   const wrists = holding.map((wrist) => `; at its fastest the ${describeWrist(wrist)}`).join('');
   const landing = landingOf(frames, strike, skill);
   const line = `${describeStrike(strike, at)}; ${describeLanding(landing)}${wrists}`;
-  return { strike, line, problems: [...strikeProblems(strike, at), ...landingProblems(landing, strike.weapon)] };
+  return { strike, line, problems: [...strikeProblems(strike, at), ...landingProblems(landing, strike.weapon, ofChain(skill))] };
 }
 
 /** the fewest frames of a cast its tip is on one hand's weapon for to be judged as that hand's blow (the frame or
@@ -772,9 +775,16 @@ const strikeOf = (frames: Seen[]) => strikeReadAs(frames, (strikes) => strikes);
 /** and with its frames as `read` reads them; none for a cast that swings no weapon in a strike (`Seen.striking`) */
 const strikeReadAs = (frames: Seen[], read: (strikes: (StrikeFrame | null)[]) => (StrikeFrame | null)[]) => (
   struckIn(frames)
-    ? strikeIn(read(frames.map((frame) => frame.strike)), frames.findIndex((f) => f.fires), window.__labClock.frame)
+    ? strikeIn(
+      read(frames.map((frame) => frame.strike)),
+      frames.findIndex((frame) => frame.fires),
+      window.__labClock.frame,
+      (i) => nearView(frames[i]) || (i > 0 && nearView(frames[i - 1])),
+    )
     : null
 );
+/** Whether a frame's weapon is in or near the view (as its jumps are read, `jumpFrame`). */
+const nearView = (now: Seen): boolean => now.tip.near || now.blade.near;
 /** Whether any of `frames` swings a weapon in a strike. */
 const struckIn = (frames: Seen[]) => frames.some((frame) => frame.striking);
 
@@ -804,7 +814,7 @@ function cutsOf(followed: Followed, strikes: (Strike | null)[], skill: BoundSkil
     frames: frames.map(cutOf),
     strikeFrom: strikes[i]?.from ?? frames.length,
   }));
-  return rowOfCuts(casts, followed.blades, window.__labClock.frame);
+  return rowOfCuts(casts, followed.blades, window.__labClock.frame, ofChain(skill.def));
 }
 
 /** Whether a cast follows on from the one before it as the next cut of a row: begun as the same hand's other cut
@@ -850,7 +860,7 @@ function swingsOf(seen: Seen[], strikes: (Strike | null)[], skill: BoundSkill):
     if (!whole) continue;
     const at = (index: number) => `frame ${frames[index].frame} (${shareOf(frames[index])})`;
     lines.push(`${skill.def.name} ${i + 1}: ${describeMomentum(whole, at)}`);
-    for (const problem of momentumProblems(whole, at)) problems.push(`cast ${i + 1}: ${problem}`);
+    for (const problem of momentumProblems(whole, at, ofChain(skill.def))) problems.push(`cast ${i + 1}: ${problem}`);
     if (last && chained(frames)) {
       const row = rowOfSwings(last, whole, i + 1);
       lines.push(`${skill.def.name}: ${row.line}`);
@@ -1304,7 +1314,7 @@ async function liftCanary(lab: Lab, options: EyesOptions, skill: BoundSkill, fol
 /** A frame as its jumps are read (page/jumps.ts): the tip's place in the camera's space, the hand whose weapon it's on,
  *  and that weapon in or near the frame. */
 function jumpFrame(now: Seen): JumpFrame {
-  return { frame: now.frame, tip: now.tip.at, weapon: now.hand, near: now.tip.near || now.blade.near };
+  return { frame: now.frame, tip: now.tip.at, weapon: now.hand, near: nearView(now) };
 }
 
 /** How long a frame lasts on the lab's clock (s). */

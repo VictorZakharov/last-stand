@@ -1,6 +1,7 @@
 // Barkhide Hulk (and the Elder Thornheart boss variant): a giant of living wood, on one rig and moving alike. The Hulk's
 // pieces are sculpts/barkhulk/pieces.ts, the Thornheart's sculpts/bosses/thornheart/pieces.ts; here are their materials
 // and how both move.
+import { fallPose } from './fallPose';
 import { Color, DoubleSide, LitMaterial, Material, Vec2, type Node } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { bark, bowWood, pbrMaterialMaps, veins } from '../../core/textures';
@@ -102,7 +103,7 @@ string {
     if (hit > 0) {
       spine.rx += -0.15 * hit
     }
-    ${script.fallOrLegs(1)}
+    ${script.fallOrLegs(j, 1)}
     out sap = 2.2 * ${script.num(glow)} * (0.85 + sin(t * 1.4) * 0.15)
     ${lines.join('\n')}`;
 }
@@ -213,7 +214,8 @@ export function* treantSteps(variant: Variant = 'barkhulk'): ModelSteps {
       }
     }
     if (st.hit > 0) j.spine.rotation.x += -0.15 * st.hit;
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
     sap.emissiveIntensity = 2.2 * C.glow * (0.85 + Math.sin(t * 1.4) * 0.15);
     if (heart && heartMat) {
       const beat = Math.max(0, Math.sin(t * 3.2)) ** 4;

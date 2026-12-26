@@ -150,6 +150,7 @@ const rig = {
   zoom: 1,
   targetZoom: 1,
   shake: 0,
+  impulse: new Vec3(), impulseAt: -Infinity,
   /** the field of view's widening for speed (kickFov), and what it eases to this frame */
   kick: 0, kickTo: 0,
   /** the view's roll through the eyes (rollView, rad), and what it eases to this frame */
@@ -536,8 +537,13 @@ export function setRenderQuality(p: QualityPreset, budget = Infinity): void {
   fitSamples();
 }
 
-export function addShake(amount: number): void {
+export function addShake(amount: number, direction?: number): void {
   if (!screenShakeOn()) return;
+  if (direction !== undefined) {
+    rig.impulseAt = G.time;
+    rig.impulse.set(Math.sin(direction), -0.32, Math.cos(direction)).multiplyScalar(Math.min(0.34, amount));
+    amount *= 0.55;
+  }
   rig.shake = Math.min(1.2, rig.shake + amount);
 }
 /** The camera's shake now (a harness reads it: `lab ui --states pauseAdvancedGraphics`). */
@@ -845,9 +851,30 @@ export function frameShoulderOf(body: { radius: number; height: number } | null)
   const side = Math.max(CAMERA.third.side, body.radius * framing.past + framing.more);
   shoulderOf = { side, boom: Math.max(1, body.height / framing.heroHeight) };
 }
+/** In a fight the view stands further out past his shoulder, clear of him: how far (m), how quickly it goes there and comes
+ *  back (1/s), and how long after his last blow it stays (s). (From `CAMERA.third.side` his own back hid the foe he struck:
+ *  where a thrust went in and an overhead came down.) */
+const FIGHTING = { side: 1.05, goes: 5, returns: 1.6, stays: 1.6 };
+/** ...and further out and up (m) while he makes a strike that lands straight ahead of him, for this long after (s): a thrust and an
+ *  overhead land where his back is */
+const SEES_PAST = { side: 1.38, up: 0.26, stays: 0.5, /** how far before him the spot is that it keeps looking at (m) */ at: 1.8 };
+let fightLeft = 0, fightSide: number = CAMERA.third.side, pastLeft = 0, fightUp = 0;
+/** The hero this screen follows strikes, or holds a strike ready: `ahead`, one that lands straight ahead of him. */
+export function fightsNow(ahead = false): void {
+  fightLeft = FIGHTING.stays;
+  if (ahead) pastLeft = SEES_PAST.stays;
+}
+/** The shoulder's side this frame, moved on by `dt`. */
+function sideNow(dt: number): number {
+  fightLeft = Math.max(0, fightLeft - dt);
+  pastLeft = Math.max(0, pastLeft - dt);
+  fightUp = damp(fightUp, pastLeft > 0 ? SEES_PAST.up : 0, pastLeft > 0 ? FIGHTING.goes : FIGHTING.returns, dt);
+  fightSide = damp(fightSide, pastLeft > 0 ? SEES_PAST.side : fightLeft > 0 ? FIGHTING.side : CAMERA.third.side, fightLeft > 0 ? FIGHTING.goes : FIGHTING.returns, dt);
+  return shoulderOf?.side ?? fightSide;
+}
 /** The third view's shoulder side and boom scale now, for the lab. */
 export const shoulderNow = (): { side: number; boom: number } =>
-  shoulderOf ?? { side: CAMERA.third.side, boom: 1 };
+  shoulderOf ?? { side: fightSide, boom: 1 };
 /** The boom's scale now (1 out of the Colossus Form), for the lab. */
 export const boomScaleNow = (): number => boomScale;
 
@@ -865,6 +892,7 @@ export function settleCamera(focus: Vec3): void {
   rig.focus.set(focus.x, 0, focus.z);
   rig.zoom = rig.targetZoom; rig.yaw = rig.targetYaw; rig.boom = boomNow = rig.targetBoom;
   rig.shake = rig.kick = rig.kickTo = rig.roll = rig.rollTo = rig.hurt = 0;
+  rig.impulseAt = -Infinity;
   rig.lift = rig.liftTo = rig.tip = rig.tipTo = 0;
   rig.soar = rig.soarTo = rig.pull = rig.pullTo = 0;
   shift.x = shift.tx; shift.y = shift.ty;
@@ -1467,14 +1495,14 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     if (rig.view === 'third') {
       fov = CAMERA.third.fov;
       rig.boom = damp(rig.boom, rig.targetBoom * boomScale * (shoulderOf?.boom ?? 1), 6, dt);
-      const side = shoulderOf?.side ?? CAMERA.third.side;
+      const side = sideNow(dt);
       // the shoulder the camera looks over, then back along the view. Props in the way dissolve (core/seeThrough.ts);
       // in the village it stands on his side of what's built behind him: dissolved, a palisade left him in a small window
       // of black, "being behind obstacle - this is not useful... I should see more"
       // (the boom read from his shoulder as it stands with the camera out: read from where the camera's nearness had
       // moved it, the boom changed where it stands, which changed the boom, and in the doorway it jerked 0.65 m a frame,
       // "camera starts to jerk back and forth, never settling")
-      _pivot.set(focus.x + cy * side, floor + height * 0.82, focus.z - sy * side);
+      _pivot.set(focus.x + cy * side, floor + height * 0.82 + (shoulderOf ? 0 : fightUp), focus.z - sy * side);
       if (BOOM_SAID.on) BOOM_SAID.steps.length = 0;
       shoulderClear(_pivot, focus.x, focus.z);
       saidStep('pivot', _pivot);
@@ -1501,6 +1529,13 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
       // cameraBeforeWalls`)
       cameraClear(cam.position, focus.x, floor + height * 0.7, focus.z);
       cam.position.y = Math.max(floorLimit(cam.position.x, cam.position.z), cam.position.y);
+      // (further out and up it looks at the same spot before him: moved alone, the crosshair went off a foe standing close, and
+      // he turned 32 degrees aside of the dummy he held an upswing for)
+      const past = shoulderOf ? 0 : Math.max(0, side - FIGHTING.side), up = shoulderOf ? 0 : fightUp;
+      if (past > 0 || up > 0) {
+        _fwd.multiplyScalar(boom + SEES_PAST.at);
+        _fwd.set(_fwd.x - cy * past, _fwd.y - up, _fwd.z + sy * past).normalize();
+      }
     } else {
       fov = CAMERA.first.fov; near = 0.08;
       cam.position.set(focus.x - sy * 0.12, floor + height * 0.9, focus.z - cy * 0.12);
@@ -1574,6 +1609,11 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     cam.position.z += Math.sin(t * 1.1 + 2) * s;
   }
   rig.shake = Math.max(0, rig.shake - dt * 2.2);
+  const age = G.time - rig.impulseAt;
+  if (age >= 0 && age < 0.16 && screenShakeOn()) {
+    const k = age / 0.16;
+    cam.position.addScaledVector(rig.impulse, Math.sin(2 * Math.PI * k) * (1 - k) ** 2 * (rig.view === 'top' ? 0.46 : 0.14));
+  }
   rig.roll = damp(rig.roll, rig.rollTo, Math.abs(rig.rollTo) > Math.abs(rig.roll) ? 30 : 12, dt); rig.rollTo = 0;
   rig.lift = damp(rig.lift, rig.liftTo, rig.liftTo !== 0 ? 40 : 10, dt); rig.liftTo = 0;
   rig.tip = damp(rig.tip, rig.tipTo, rig.tipTo !== 0 ? 22 : 7, dt); rig.tipTo = 0;

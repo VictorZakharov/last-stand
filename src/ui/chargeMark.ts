@@ -6,12 +6,16 @@
 //   its lit art filling it from the bottom up; where the browser's was and as large (from play: drawn half as
 //   large again, and its place scaled with it, "the cursor teleports to another location", "it also changes size").
 // - The close views: a ring round the crosshair, drawn clockwise from the top.
+// - A weapon's strike held ready (`Brace`), in every view: a ring round the aim (the cursor from above) filling from
+//   the side the blow comes from, an arrowhead there (`strikeMark.ts`).
 // Each moved by transforms alone, its parts painted once (ui/styles/AGENTS.md), written only while a charge is held; nothing of it on touch in the top-down view,
 // which has no cursor.
 import { G } from '../state';
 import { input } from '../core/input';
-import { viewMode } from '../core/renderer';
+import { cameraYaw, viewMode } from '../core/renderer';
+import { onScreen } from '../core/screenWays';
 import { cachedId } from './domCache';
+import type { Strike } from '../combat/heldStrikes';
 
 /** a charge is shown once held this long (s): a tap's swapped no cursor and drew no ring for a frame or two */
 const SHOWN_AFTER = 0.12;
@@ -24,6 +28,21 @@ let right: HTMLElement | null = null, left: HTMLElement | null = null;
 let shown: 'cursor' | 'ring' | null = null;
 /** the ring's charge now, 0 to 1: the engine draws the ring (`aimMarks.ts`) */
 export const chargeRing = { share: 0 };
+/** the strike held ready, how strong it has grown (0 to 1) and where its mark stands (css px; null: the screen's middle) */
+export const heldStrike: { strike: Strike | null; share: number; /** how far on into a Power Strike (0 to 1: it is one) */ peak: number; at: { x: number; y: number } | null;
+  /** from above, the side of the mark the blow comes from (rad, clockwise from the right); else by the strike's kind */
+  from?: number } = { strike: null, share: 0, peak: 0, at: null };
+/** how far round from his line to the cursor each strike goes (rad, to his left) */
+const GOES: Record<Strike, number> = { poke: 0, under: 0, right: Math.PI / 2, left: -Math.PI / 2, overhead: Math.PI };
+
+/** The mark from above: at the cursor, the blow going the way of the drag. */
+function markClicked(strike: Strike, share: number): void {
+  const { pos, casting, aim } = G.player;
+  if (!casting?.clicked) { Object.assign(heldStrike, { strike, share, at: input.mouse, from: undefined }); return; }
+  const way = Math.atan2(aim.x - pos.x, aim.z - pos.z) + GOES[strike];
+  const { x, y } = onScreen(Math.sin(way), Math.cos(way), cameraYaw());
+  Object.assign(heldStrike, { strike, share, at: input.mouse, from: Math.atan2(-y, -x) });
+}
 
 /** The mark shown as `want` (none: put away). */
 function show(want: typeof shown): void {
@@ -39,9 +58,17 @@ function show(want: typeof shown): void {
 /** Each frame: the local hero's charge, shown as the view has it. */
 export function updateChargeMark(): void {
   const charge = G.mode === 'run' || G.mode === 'menu' ? G.player.charge : null;
+  heldStrike.strike = null;
   if (!charge || charge.held < SHOWN_AFTER) { show(null); return; }
   const top = viewMode() === 'top', full = charge.share >= 1;
   if (top && input.touchMode) { show(null); return; }
+  if (charge.strike) {
+    heldStrike.peak = charge.peak ?? 0;
+    show(null);
+    if (top) markClicked(charge.strike, charge.share);
+    else Object.assign(heldStrike, { strike: charge.strike, share: charge.share, at: null, from: undefined });
+    return;
+  }
   show(top ? 'cursor' : 'ring');
   if (top) {
     const el = cursor();

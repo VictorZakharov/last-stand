@@ -7,7 +7,7 @@ import { WEAPON_STYLES, SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
  *  weapons, each other by a way it's swung (Thunder Crescent's two-hander, Twin Fangs' two blades); Bull Rush strikes
  *  with the body, its weapons unswung */
 const TRAIL_STRIKES = [
-  'cleave@oneHanded', 'cleave@shield', 'cleave@twoHanded', 'cleave@dual', 'powerStrike@twoHanded',
+  'cleave@oneHanded', 'cleave@shield', 'cleave@twoHanded', 'cleave@dual',
   'crescent@twoHanded', 'tempest@shield', 'twinFangs@dual',
 ];
 
@@ -20,11 +20,11 @@ function strikeFrom(written) {
 /** `lab trail`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the trail a swung weapon leaves (each strike in each view, every frame drawn with it and without: its '
-    + 'light where the weapons swept over the last 0.15 s, lit through every blow, its newest end on the blade, '
+    + 'light where the weapons swept for as long as a trail is seen, lit through every blow, its newest end on the blade, '
     + 'nothing while the weapons are still)',
   help: 'the trail a swung weapon leaves, as the player sees it: each strike cast in each view, every frame from '
     + 'the press until the weapons are still drawn with the trail and without, and the pixels it lit told apart; '
-    + 'pixels outside where the weapons swept over the last 0.15 s (each weapon placed from its grip to its far '
+    + 'pixels outside where the weapons swept for as long as a trail is seen (each weapon placed from its grip to its far '
     + 'end by its own meshes, in the hero\'s frame, as the camera drawing his arms sees it), a blow in the frame '
     + 'with no trail, its newest end off the blade and a trail while the weapons are still are problems; the frame '
     + 'each strike lit most pictured: tools/lab/out/trail (--class warrior)',

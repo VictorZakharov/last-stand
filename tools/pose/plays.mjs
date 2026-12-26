@@ -11,31 +11,60 @@ import { saidOf, whereSaid } from './said.mjs';
 /** how many moments a strip shows, and how high each picture of it is (px) */
 const MOMENTS = 10;
 const TILE_HIGH = 430;
+/** how many pictures lie across a sheet before its next row */
+const ACROSS = 12;
 /** a film's pictures a second */
 const FILM_RATE = 30;
 const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 
-/** The motion `file` says played, its strip or film written, and what was read of it said. */
-export async function playFile({ page, errors }, file, asked, say = console.log) {
+/** The motion `file` says played, once for each of the values tried, its strip or film written. */
+export async function playFile(studio, file, asked, say = console.log) {
+  const tries = asked.tries ?? [[]];
+  for (const [k, tried] of tries.entries()) {
+    const sets = [...(asked.sets ?? []), ...tried];
+    if (sets.length) say(saidSets(sets));
+    await playFileOnce(studio, file, { ...asked, sets, end: tries.length > 1 ? `-${k + 1}` : '' }, say);
+  }
+}
+
+const saidSets = (sets) => sets.map(({ path, value }) => `${path}=${value.join(',')}`).join(' ');
+
+async function playFileOnce({ page, errors }, file, asked, say) {
   const began = performance.now();
   errors.length = 0;
   const motion = readMotion(file);
-  const name = basename(file, '.json');
+  const name = `${basename(file, '.json')}${asked.end}`;
   const even = Array.from({ length: MOMENTS }, (_, k) => motion.seconds * k / (MOMENTS - 1));
-  const moments = asked.moments ?? even;
-  const command = { views: asked.views, moments, film: asked.film ? FILM_RATE : undefined, where: asked.where };
-  const { pictures, read, where, took } = await page.evaluate(
-    ([motionSaid, how]) => window.poseStudio.play(motionSaid, how), [motion, command],
+  const steps = asked.every ? Math.floor(motion.seconds / asked.every) + 1 : 0;
+  const stepped = asked.every && Array.from({ length: steps }, (_, k) => k * asked.every);
+  const moments = asked.moments ?? (stepped || even);
+  const command = { views: asked.views, moments, film: asked.film ? FILM_RATE : undefined, fx: asked.fx,
+    where: asked.where };
+  const { pictures, read, where, faults, power = [], blows = [], took } = await page.evaluate(
+    async ([motionSaid, how, sets]) => {
+      const were = sets.map(({ path }) => ({ path, value: window.__tuned(path) }));
+      for (const { path, value } of sets) window.__tune(path, value);
+      try {
+        return await window.poseStudio.play(motionSaid, how);
+      } finally {
+        for (const { path, value } of were) window.__tune(path, value);
+      }
+    },
+    [motion, command, asked.sets],
   );
   const rows = asked.views.map((view) => pictures[view].map(bytesOf));
-  for (const line of saidOf(read, motion)) say(`  ${line}`);
+  if (read) for (const line of saidOf(read, motion)) say(`  ${line}`);
   if (asked.where) {
     for (const moment of where) say(whereSaid(moment));
     return;
   }
   const written = asked.film ? filmed(name, rows) : join(OUT, `${name}.jpg`);
-  if (!asked.film) await joined(rows.flat(), { high: TILE_HIGH, across: moments.length }, written);
+  const across = Math.min(moments.length, ACROSS);
+  if (!asked.film) await joined(rows.flat(), { high: asked.high ?? TILE_HIGH, across }, written);
+  if (asked.steps) writeFileSync(join(OUT, `${name}.steps.json`), JSON.stringify(blows));
+  for (const line of power) say(`  ${line}`);
+  for (const { at, said } of faults) say(`  LOOK at ${at.toFixed(2)} s: ${said}`);
   for (const error of errors) say(`  FAILED: ${error}`);
   const times = `built ${seconds(took.build)}, arms ${seconds(took.solve)}, played ${seconds(took.play)}`;
   say(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)} (${times})`);
@@ -46,7 +75,7 @@ export async function playFolk(studio, asked, say = console.log) {
   const tries = asked.tries ?? [[]];
   for (const [k, tried] of tries.entries()) {
     const sets = [...asked.sets, ...tried];
-    if (sets.length) say(`${sets.map(({ path, value }) => `${path}=${value.join(',')}`).join(' ')}`);
+    if (sets.length) say(saidSets(sets));
     await playFolkOnce(studio, { ...asked, sets, end: tries.length > 1 ? `-${k + 1}` : '', goesOn: k > 0 }, say);
   }
 }

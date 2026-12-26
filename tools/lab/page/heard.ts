@@ -55,7 +55,6 @@ const EXPECTED: Record<string, string[]> = {
   crescent: ['crescentSwing', 'crescent'],
   ironBellow: ['bellow'],
   pounce: ['pounce'],
-  powerStrike: ['strikeCharge', 'strike'],
   rampage: ['punch'],
   savageFists: ['punch'],
   tempest: ['tempest'],

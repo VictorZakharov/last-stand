@@ -19,6 +19,7 @@ const shown = new WeakSet<Model>();
 const bodyHidden = new WeakSet<Model>();
 /** what each model has put by, unseen with his body: on his back, it hung in the air without him */
 const gearHidden = new WeakMap<Model, Node[]>();
+const armsHidden = new WeakSet<Model>();
 const _neckWorld = new Vec3();
 /** The pose's own placement of the root, and ours over it: a frame with no new pose (paused) starts again
  *  from the pose's, or the neck would be measured where we put the hero last time */
@@ -119,6 +120,11 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPla
     for (const o of armsOf(m)) o.layers.set(ownCamera ? ARMS_LAYER : WORLD_LAYER);
     if (on) shown.add(m); else shown.delete(m);
     m.firstPerson?.(on);
+  }
+  const away = on && !!m.armsAway?.();
+  if (away !== armsHidden.has(m)) {
+    for (const o of armsOf(m)) { o.layers.set(away ? HIDDEN_LAYER : ownCamera ? ARMS_LAYER : WORLD_LAYER); o.userData.castsUnseen = away; }
+    if (away) armsHidden.add(m); else armsHidden.delete(m);
   }
   const armsLens = ownCamera ? m.armsFov!() ?? (cam as PerspectiveCamera).fov : null;
   drawArms(armsLens);

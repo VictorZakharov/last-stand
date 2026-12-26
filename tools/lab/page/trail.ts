@@ -12,6 +12,7 @@ import type { ViewMode } from '../../../src/core/renderer';
 import type { BiomeId } from '../../../src/data/biomes';
 import * as renderer from '../../../src/core/renderer';
 import { TUNE } from '../../../src/engine/globals';
+import * as swingTrail from '../../../src/fx/swingTrail';
 import { G } from '../../../src/state';
 import { bindKnown, holdFor, pressing, skillNamed, type BoundSkill } from './cast';
 import { lookAlong } from './light';
@@ -39,8 +40,9 @@ export interface TrailOptions {
   canary: boolean;
 }
 
-/** how far back the weapons' sweep is where the trail may be (s): its life, a tenth of a second, and a few frames */
-const WINDOW = 0.15;
+/** how far back the weapons' sweep is where the trail may be (s): as long as it's seen, and a few frames. (Written here, it stayed
+ *  a tenth of a second's when the trail was made to last three times as long, and its tail was called stray.) */
+const WINDOW = (swingTrail.trailLasts?.() ?? 0.1) + 0.05;
 /** a pixel the trail lit: risen this much in some channel (as stored, 0 to 255) */
 const LIT_RISE = 16;
 /** the margin round where the weapons swept, a share of the screen's height: the glow round the trail's edge */
@@ -65,6 +67,8 @@ const BLOW_LEAST = 0.0002;
 const BLOW_FRAMES = 3;
 /** the furthest the trail's newest column may be from the weapon through a blow (m, in the hero's frame) */
 const NEWEST_MOST = 0.03;
+/** the points along a weapon it is measured to */
+const BLADE_POINTS = 40;
 /** frames let pass after the set-up, and measured before the press; the most measured from it */
 const SETTLE_FRAMES = 30;
 const BEFORE_FRAMES = 6;
@@ -354,6 +358,10 @@ interface TrailFrame {
   speed: number;
   /** whether a weapon's far end is in the frame, ahead of the camera */
   framed: boolean;
+  /** a weapon that may strike leaves its trail now: neither only raised nor brought back (`Blade.quiet`) */
+  trailing: boolean;
+  /** every weapon that may strike is only raised or brought back: its speed is no blow's */
+  quiet: boolean;
 }
 
 /** A strike as it was seen, frame by frame, and the frame its trail lit most. */
@@ -429,8 +437,10 @@ function seeFrame(lab: Lab, placed: Placed[], mask: SweptMask, screen: Screen): 
   const speed = Math.max(0, ...speeds.values());
   const framed = [...now.places.values()].some((place) => isFramed(place.far, root, lens));
   const newest = newestOff(now, root);
+  const swung = lab.model.swung ?? [];
+  const trailing = swung.some((blade) => !blade.quiet);
   const frame: TrailFrame = { at: now.at, lit: 0, outside: 0, light: 0, outsideLight: 0, rise: 0, head: null, newest,
-    speed, framed };
+    speed, framed, trailing, quiet: swung.length > 0 && !trailing };
   const drawn = trailDrawn(lab, screen);
   if (!drawn || !drawn.lit.pixels.length) return { frame, kept: null };
   const from = placed.findIndex((each) => each.at >= now.at - WINDOW);
@@ -454,9 +464,10 @@ function seeFrame(lab: Lab, placed: Placed[], mask: SweptMask, screen: Screen): 
   return { frame, kept: { frame, shown: drawn.shown, lit: drawn.lit.pixels, mask: mask.copy() } };
 }
 
-/** The newest column of each trail shown, as its geometry has it (the hero's frame): its two ends. */
-function newestColumns(root: Node): Vec3[][] {
-  const columns: Vec3[][] = [];
+/** The newest column of each trail shown, as its geometry has it (the hero's frame): its edge's end. (Its other end is
+ *  laid across its path where that is seen edge on, off the blade.) */
+function newestEdges(root: Node): Vec3[] {
+  const edges: Vec3[] = [];
   for (const object of trailMeshes()) {
     const mesh = object as Mesh;
     if (!mesh.visible) continue;
@@ -464,21 +475,24 @@ function newestColumns(root: Node): Vec3[][] {
     const last = mesh.geometry.drawRange.count / 6;
     const end = (vertex: number) => root.worldToLocal(new Vec3().fromBufferAttribute(position, vertex)
       .applyMatrix4(mesh.matrixWorld));
-    columns.push([end(last * 2), end(last * 2 + 1)]);
+    edges.push(end(last * 2 + 1));
   }
-  return columns;
+  return edges;
 }
 
-/** How far the trails' newest columns are from the weapons as they are now (m, in the hero's frame): the worst
- *  column's, its further end from the weapon nearest it; none while no trail is shown. */
+/** How far the trails' newest edges are from the weapons as they are now (m, in the hero's frame), as the eye sees them:
+ *  a long trail is drawn nearer the eye along its line of sight, over the body it cuts. The worst's, from the weapon
+ *  nearest it; none while no trail is shown. */
 function newestOff(now: Placed, root: Node): number | null {
-  const columns = newestColumns(root);
-  if (!columns.length) return null;
+  const edges = newestEdges(root);
+  if (!edges.length) return null;
+  const eye = root.worldToLocal(G.camera.position.clone());
   const blades = [...now.places.values()].map((place) => new Line3(place.near, place.far));
-  const offBlade = (point: Vec3) => Math.min(...blades.map((blade) => blade.closestPointToPoint(point, true,
-    new Vec3()).distanceTo(point)));
+  const offSight = (sight: Line3, on: Vec3) => sight.closestPointToPoint(on, false, new Vec3()).distanceTo(on);
+  const offBlade = (edge: Vec3) => Math.min(...blades.flatMap((blade) => Array.from({ length: BLADE_POINTS + 1 },
+    (_, point) => offSight(new Line3(eye, edge), blade.at(point / BLADE_POINTS, new Vec3())))));
   const scale = root.scale.x;
-  return Math.max(...columns.map((column) => Math.max(...column.map(offBlade)) * scale));
+  return Math.max(...edges.map(offBlade)) * scale;
 }
 
 /** Whether a point of the hero's frame is in the frame `lens` draws, ahead of it. */
@@ -523,7 +537,9 @@ async function followStrike(lab: Lab, options: TrailOptions, strike: Strike, vie
   let still = 0;
   let after = 0;
   for (let f = -BEFORE_FRAMES; f < MOST_FRAMES; f++) {
-    await lab.step(1, () => pressing(skill.key, aim, f >= 0 && f < held));
+    // (held till the strike begins: a tap with the Sword still on his belt only draws it)
+    const starting = !cast;
+    await lab.step(1, () => pressing(skill.key, aim, f >= 0 && (starting || f < held)));
     plant?.each?.();
     placed.push({ at: f * frameTime, places: placesNow(lab) });
     const { frame, kept } = seeFrame(lab, placed, mask, screen);
@@ -542,14 +558,19 @@ async function followStrike(lab: Lab, options: TrailOptions, strike: Strike, vie
 
 // --- what a strike's frames came to
 
+/** The fastest his weapons went while they trailed (m/s); over every frame, where none ever did. */
+function fastestOf(frames: TrailFrame[]): number {
+  const trailing = frames.filter((frame) => frame.trailing);
+  return Math.max(0, ...(trailing.length ? trailing : frames).map((frame) => frame.speed));
+}
+
 /** The runs of frames whose weapons moved at a blow's speed: a blow each. */
 function blowsOf(frames: TrailFrame[]): TrailFrame[][] {
-  const fastest = Math.max(0, ...frames.map((frame) => frame.speed));
-  const least = Math.max(BLOW_SPEED, BLOW_SHARE * fastest);
+  const least = Math.max(BLOW_SPEED, BLOW_SHARE * fastestOf(frames));
   const blows: TrailFrame[][] = [];
   let blow: TrailFrame[] = [];
   for (const frame of frames) {
-    if (frame.speed >= least) {
+    if (frame.speed >= least && !frame.quiet) {
       blow.push(frame);
       continue;
     }
@@ -599,9 +620,11 @@ function median(values: number[]): number | null {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-/** How far the trail's newest end was from the blade through the blows (px): the median and the worst. */
+/** How far the trail's newest end was from the blade through the blows (px): the median and the worst. (While a blade
+ *  draws one alone: let go of, a trail fades where it was as the blade goes on, and its frames turned the median.) */
 function headsOf(run: StrikeRun): { median: number | null; worst: number | null } {
-  const heads = run.frames.flatMap((frame) => (frame.head === null ? [] : [frame.head]));
+  const drawing = blowsOf(run.frames).flat().filter((frame) => frame.trailing);
+  const heads = drawing.flatMap((frame) => (frame.head === null ? [] : [frame.head]));
   return { median: median(heads), worst: heads.length ? Math.max(...heads) : null };
 }
 
@@ -645,6 +668,8 @@ function judged(run: StrikeRun, everyFrame: boolean): { lines: string[]; problem
     problems.push(`${percent(outside)} of the trail's light outside where the weapons swept over the last `
       + `${WINDOW} s (at most ${percent(OUTSIDE_MOST)})`);
   }
+  // (a weapon silenced through the whole strike would leave nothing to judge)
+  if (!blows.some((blow) => blow.some((frame) => frame.trailing && frame.lit))) problems.push('no blow left a trail');
   for (const blow of unlitBlows(run)) problems.push(`no trail through the blow at ${seconds(blow[0].at)}`);
   const margin = marginOf(screen);
   if (heads.median !== null && heads.median > margin) {
@@ -657,7 +682,7 @@ function judged(run: StrikeRun, everyFrame: boolean): { lines: string[]; problem
 
 /** The furthest the trail's newest column was from the weapon over the blows' frames (m), none if never shown. */
 function newestThrough(blows: TrailFrame[][]): number | null {
-  const offs = blows.flat().flatMap((frame) => (frame.newest === null ? [] : [frame.newest]));
+  const offs = blows.flat().flatMap((frame) => (frame.newest === null || !frame.trailing ? [] : [frame.newest]));
   return offs.length ? Math.max(...offs) : null;
 }
 
@@ -773,12 +798,32 @@ function hasTrail(): boolean {
   }
 }
 
-/** The faults the checks must catch: a trail that lasts a second, one never lit, and one drawn through the eyes by the
+/** a trail that lasts a second, whichever kind, and goes out by its age alone */
+const LASTING = {
+  'swingTrail.life': [1], 'swingTrail.longLife': [1], 'swingTrail.stops': [0],
+  // (nor narrowed away once the blade lets it go)
+  'swingTrail.letGo': [100], 'swingTrail.letGoFar': [100],
+};
+
+/** how far over its blade a trail is planted (m) */
+const PLANTED_OFF = 0.4;
+
+/** The trails as they are drawn this frame, moved up off their blades. */
+function liftTrails(): void {
+  for (const mesh of trailMeshes()) {
+    mesh.matrix.elements[13] += PLANTED_OFF;
+    mesh.matrixWorldNeedsUpdate = true;
+  }
+}
+
+/** The faults the checks must catch: a trail that lasts a second, one never lit, one off its blade, and one drawn through the eyes by the
  *  world's camera instead of the arms' own (where the weapon isn't seen). */
 function plants(): Plant[] {
   const moved = (run: StrikeRun) => outsideShare(run) > OUTSIDE_MOST || litStill(run).length > 0;
+  const offBlade = (run: StrikeRun) => (headsOf(run).median ?? 0) > marginOf(run.screen);
   return [
-    { name: 'the trail lasting a second', tune: { 'swingTrail.life': [1] }, caught: moved },
+    { name: 'the trail 40 cm off its blade', view: 'third', each: liftTrails, caught: offBlade },
+    { name: 'the trail lasting a second', tune: LASTING, caught: moved },
     { name: 'the trail never lit', tune: { 'swingTrail.glow': [0] }, caught: (run) => unlitBlows(run).length > 0 },
     {
       name: 'through the eyes, the trail drawn by the world\'s camera',

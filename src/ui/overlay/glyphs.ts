@@ -149,10 +149,10 @@ export function readyDigits(style: TextStyle, ratio: number): boolean {
   return laidOut;
 }
 
-/** The same for a headshot's word over its digits. */
-export function readyHeadshot(style: TextStyle, headStyle: TextStyle, ratio: number): boolean {
+/** The same for a labelled number: its `word` over its digits. */
+export function readyLabelled(word: string, style: TextStyle, headStyle: TextStyle, ratio: number): boolean {
   if (!readyDigits(style, ratio)) return false;
-  paintAhead(cachedWord('HEADSHOT', headStyle).label, ratio);
+  paintAhead(cachedWord(word, headStyle).label, ratio);
   return true;
 }
 
@@ -205,8 +205,9 @@ export function numericFloatParts(text: string, style: TextStyle): LabelParts {
   return { w, h: strip.h, quads, refresh: () => numericFloatParts(text, style) };
 }
 
-/** Composed quads for a headshot number: cached `HEADSHOT` header over glyph-strip digits. */
-export function headshotFloatParts(
+/** Composed quads for a labelled number (a headshot's, a backstab's): its cached `word` over glyph-strip digits. */
+export function labelledFloatParts(
+  word: string,
   text: string,
   style: TextStyle,
   headStyle: TextStyle,
@@ -214,7 +215,7 @@ export function headshotFloatParts(
   gap: number,
 ): LabelParts {
   const strip = stripFor(style);
-  const top = cachedWord('HEADSHOT', headStyle);
+  const top = cachedWord(word, headStyle);
   let numW = 0;
   for (let i = 0; i < text.length; i++) numW += strip.cells.get(text[i])!.advance;
   const pad = Math.max(strip.pad, top.pad);
@@ -250,5 +251,5 @@ export function headshotFloatParts(
     });
     cursor += cell.advance;
   }
-  return { w, h, quads, refresh: () => headshotFloatParts(text, style, headStyle, caps, gap) };
+  return { w, h, quads, refresh: () => labelledFloatParts(word, text, style, headStyle, caps, gap) };
 }

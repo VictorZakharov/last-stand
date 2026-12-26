@@ -1,9 +1,31 @@
 // Warrior: armoured blade and shield, fighting up close.
 // Same shape as mage.ts: base stats, a skill loadout, a model id and starter gear.
-import type { ClassDef } from '../../types.ts';
+import type { ClassDef, SkillDef } from '../../types.ts';
 import { COLOSSUS as C } from '../colossusForm.ts';
 
 const pct = (k: number): number => Math.round(k * 100);
+
+
+/** Open and return, then drive down or turn through a new pack. A great weapon loads its weight
+ *  before the cut. The axe travels through a wider arc, the maul drops squarely over one lane. */
+function cuts(weapon?: 'Greatsword' | 'Greataxe' | 'Maul'): NonNullable<SkillDef['combo']> {
+  const maul = weapon === 'Maul', axe = weapon === 'Greataxe';
+  // (a two-hander's return comes straight out of the cut before it, which ends wound up for it, and its overhead is raised
+  // no longer than its weight asks: held between blows for a third of a second and more, he looked unsure of them. Each
+  // blow does less by as much, so a chain's damage over its time is what it was)
+  return {
+    buffer: weapon ? 0.23 : 0.18, grace: 0.44, turn: Math.PI / 4,
+    cuts: [
+      { time: 1, fireAt: maul ? 0.64 : weapon ? 0.6 : 0.55, damage: weapon ? 0.9 : 1,
+        arc: maul ? 2.4 : axe ? 2.8 : 2.2, knock: maul ? 4 : weapon ? 2.4 : 1.6, step: 3.2 },
+      { time: maul ? 0.76 : weapon ? 0.68 : 0.82, fireAt: weapon ? 0.52 : 0.53, damage: weapon ? 0.86 : 1,
+        arc: axe ? 2.95 : 2.5, knock: weapon ? 2.3 : 1.2, step: 6.7 },
+      { time: weapon ? 1.08 : 1.34, fireAt: 0.64, damage: weapon ? 1.6 : 1.85, arc: axe ? 1.7 : 1.35,
+        knock: maul ? 8 : weapon ? 6 : 5, step: 6.7 },
+      { time: 1.22, fireAt: weapon ? 0.6 : 0.55, damage: 1.45, arc: axe ? 4 : 3.5, knock: weapon ? 6 : 4, step: 6.7 },
+    ],
+  };
+}
 
 const warrior: ClassDef = {
   id: 'warrior',
@@ -132,12 +154,26 @@ const warrior: ClassDef = {
     },
     {
       key: 'mouse0', impl: 'cleave', name: 'Rending Cleave',
-      desc: 'A wide sweep of the weapon that strikes every foe in front of you. Each hit restores Energy. A two-handed weapon swings slower and hits harder, a blade in each hand quicker and lighter.',
+      desc: 'Tap to chain cuts into an overhead blow. Hold to raise your weapon and release to strike harder.',
       tags: ['physical'], cost: 0, cooldown: 0, castTime: 0.42,
       damage: 62, range: 3.3, arc: 2.2, knock: 2.2, gain: 4,
+      combo: cuts(),
       needs: 'weapon', fallback: { bare: 'savageFists' },
-      // (each about as much damage and energy a second: a great weapon's weight in each blow, two blades' pace)
-      styles: { twoHanded: { castTime: 0.6, damage: 92, gain: 6 }, dual: { castTime: 0.3, damage: 45, gain: 3 } },
+      styles: {
+        dual: { castTime: 0.3, damage: 45, gain: 3,
+          desc: 'Alternate hands. Paired swords reward fast, long cuts. After two hits, cross or turn to sweep.' },
+        twoHanded: { castTime: 0.6, damage: 106, gain: 6, combo: cuts('Greatsword') },
+      },
+      weapons: {
+        Greataxe: {
+          castTime: 0.66, damage: 117, combo: cuts('Greataxe'),
+          desc: 'The edge adds a cut to the impact. After two hits, chop down or turn to sweep.',
+        },
+        Maul: {
+          castTime: 0.76, damage: 142, gain: 8, combo: cuts('Maul'),
+          desc: 'Deal impact damage with a slam and a return swing. Stay on line to crush or turn to sweep.',
+        },
+      },
       color: 0xffd9a0,
       icon: { glyph: '⚔', color: '#ffd9a0' },
     },
@@ -204,10 +240,17 @@ const warrior: ClassDef = {
     },
     {
       key: '3', impl: 'powerStrike', name: 'Power Strike',
-      desc: 'Gather your strength for a moment and a half, then bring your weapon down in a crushing overhead blow.',
-      tags: ['physical'], cost: 35, cooldown: 5, castTime: 1.5, fireAt: 0.9,
+      // (from the owner: "it should be embedded in the LMB... a charged strike becomes power strike (from any direction)", then
+      // "keep power strike as a skill, but remove its key binding... but it still needs to show cooldown", and "you still need
+      // power strike skill on the bar somewhere, for it to trigger". What each way does: data/powerStrike.ts)
+      charged: 'cleave',
+      desc: 'Keep it on your bar and hold Rending Cleave for a second and a half: the held strike becomes a Power Strike, whichever way you swing. From above it breaks the ground, from the side it cuts wide, a sword\'s thrust runs through a whole line, and an upswing throws foes into the air. Smaller foes are knocked flat.',
+      // (no recharge, from the owner: "remove cooldown for power strike... its well balanced, because the charge is removed when
+      // player is hit")
+      tags: ['physical'], cost: 35, cooldown: 0, castTime: 1.5, fireAt: 0.9,
       damage: 520, range: 3.9, arc: 1.2, knock: 9,
-      needs: 'armed', fallback: { bare: 'wrath' },
+      // (a shield alone strikes with the fist, and there's no strike of his weapon to hold)
+      needs: 'weapon', fallback: { bare: 'wrath' },
       color: 0xffc070,
       icon: { glyph: '⚒', color: '#ffc070' },
     },

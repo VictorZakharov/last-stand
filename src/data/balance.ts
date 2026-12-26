@@ -90,6 +90,10 @@ export const STRIKE_MOVING = { upTo: 0.6, pace: 0.85, keep: 0.7 };
  *  `margin` m clear, as round a prop: a pack comes round the front ones and closes on the hero from the sides. */
 export const FOE_SPACE = { passes: 3, look: 3, gives: 0.7, margin: 0.1 };
 
+/** The lone Sword keeps a foe this much further off than its body (m): chest to chest, there was no room to swing it, and
+ *  a skeleton's ribs stood inside his. */
+export const SWORD_ROOM = 0.65;
+
 /** Foes' fire is friendly to no one (entities/enemyAI.ts; from the owner: "enemy friendly fire on... this includes
  *  bosses"): a foe's bolt that meets another foe on its way strikes it, and a slam strikes every other foe in its
  *  ring, for `share` of what it would deal a hero; dealt where the fight is simulated. A shooter fires only with its
@@ -278,6 +282,40 @@ export const CARRY = {
   gap: 0.1, throw: 6, lift: 5, fan: 0.35, tilt: 1.1, skid: 0.5, daze: 0.7, shove: 4,
   reach: 1.1, wide: 1.6, high: 2.4, grip: 30, ahead: 1.5, late: 0.5,
 };
+
+/** Rending Cleave's cuts in class data and on the wire. The pose and sound follow the same choice. */
+export const CLEAVE = { OPEN: 0, RETURN: 1, DRIVE: 2, WHEEL: 3 } as const;
+/** Cleave can break an ordinary foe's attack. Leave time for it to fight back. */
+export const CLEAVE_STAGGER = {
+  light: 0.22, finish: 0.35, heavy: 0.44,
+  lightRecovery: 1.55, heavyRecovery: 3.6,
+} as const;
+
+/** A stab from behind (`HitOpts.stab`, the Sword's poke): `damage` times as much, from anywhere within `arc` (radians)
+ *  either side of straight behind the foe, whatever it was doing (from the owner: "permanent not specific to a chained
+ *  attack, will help in coop"). None on a boss, as no headshot is. */
+export const BACKSTAB = { damage: 3, arc: (70 * Math.PI) / 180 };
+
+/** A side cut of the Sword held `held` seconds or more knocks a foe round by `turn` (rad), enough that a poke from where
+ *  the hero stands is in its back, throws it `push` times as hard and stuns it for `stun` s. One heavier than he can throw
+ *  turns `heavy` as far. Not the same foe again for `again` s. Stabbed in the back while stunned, it's stunned `after` s
+ *  more. A poke throws `stab` times as hard as a cut. */
+export const OPENED = { held: 0.5, turn: 2.6, stun: 1.2, heavy: 0.5, again: 3.6, push: 3.1, after: 0.7, stab: 2.8 } as const;
+
+/** Pressure is a fraction of the defender's poise. A Brute can absorb
+ *  two ordinary Mace blows. A Husk can be staggered by an opening cut. */
+export const POISE = {
+  recover: 0.21, light: 0.34, heavy: 1.32, warrior: 1,
+  dual: 0.36, blade: 0.42, mace: 0.51, great: 0.57, maul: 0.68,
+  finish: 1.65, rear: 1.24, strike: 0.46,
+} as const;
+
+/** A slam breaks the chain. Glancing blows cost at most 60 ms of attack
+ *  time each. Count recovery from contact so a pack can't chain the effect. */
+export const CLEAVE_HURT = {
+  interrupt: 0.32, brace: 1.25,
+  slow: 0.2, lostPace: 0.6, slowRecovery: 0.52,
+} as const;
 
 /** Twin Fangs' timing (s), the skill's (combat/skills/twinFangs: its lunge and its two strikes) and the warrior's cuts
  *  keyed to it (entities/models/warrior): the lunge, the follow-through standing after it (with none, the two cuts

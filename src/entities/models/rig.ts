@@ -134,7 +134,14 @@ export interface WalkOpts { stride?: number; knee?: number; arm?: number; /** th
   looseL?: number; looseR?: number;
   /** how much of a walk's bend of the elbow as the arm comes forward each arm keeps (1; a staff carried steady, less),
    *  the right's and the left's */
-  elbowSwing?: number; elbowSwingL?: number }
+  elbowSwing?: number; elbowSwingL?: number;
+  /** how many times a runner's turn of the shoulders against the hips (1) */
+  counter?: number;
+  /** how far a pumping arm is thrown as a sprinter's (0 to 1: further, and further back), and how hard he is setting
+   *  off (0 to 1): his arms drive from the first push, not once he is up to speed */
+  drive?: number; setsOff?: number;
+  /** the frame's time (s), for arms that swing on from where they were as the feet are planned anew (`steadySwing`) */
+  steadies?: number }
 export const IK_ON = typeof location === 'undefined' || !/[?&]ik=0/.test(location.search);
 /** What the walk cycle reads from a model's leg IK (`LegIK` in ik.ts): where the feet are in their strides and how
  *  far each thigh points forward. */
@@ -156,6 +163,7 @@ export const RUN_ARM = 0.62, RUN_ARM_BACK = 0.14, RUN_ELBOW = 1.5, RUN_ELBOW_SWI
 /** A loose arm whips: its forearm follows the upper arm this late (rad of the cycle), and a pumping arm's relaxed hand
  *  later still, flopping on its wrist this share of the forearm's swing (bent in step with the shoulder and the hand
  *  held still on the wrist, the arms pumped as a machine's) */
+const DRIVE_ARM = 0.3, DRIVE_BACK = 0.2;
 export const RUN_FOREARM_LAG = 0.35, RUN_HAND_LAG = 0.8, RUN_HAND_LOOSE = 0.35;
 /** a run's rise and fall a step, a share of the model's `bob` */
 export const RUN_BOB = 0.75;
@@ -181,6 +189,17 @@ export const runShareOf = (amt: number): number => (IK_ON ? Math.min(1, Math.max
 /** What the walk cycle swung each arm by this frame: each forearm's turn back from the middle of its swing (rad, the
  *  shoulder's and the elbow's together), for a model holding what a hand carries steady against it. */
 export interface ArmSwings { forearmL: number; forearmR: number }
+/** how fast an arm's share of its swing may change (1/s): a run's own goes at 10 at the most */
+const SWINGS_AT = 14;
+const swungLast = new WeakMap<Joints, number[]>();
+/** The arms' shares of their swings, no further from the last frame's than an arm swings: as his feet were planned anew,
+ *  turning back or stopping, both forearms went 7 to 10 cm in a frame. */
+function steadySwing(j: Joints, dt: number, shares: number[]): number[] {
+  const last = swungLast.get(j), most = SWINGS_AT * dt;
+  const now = last ? shares.map((share, i) => last[i] + Math.min(most, Math.max(-most, share - last[i]))) : shares;
+  swungLast.set(j, now);
+  return now;
+}
 export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpts = {}): ArmSwings {
   // (where the feet are in their strides, as the leg IK has them: the body swings with its legs, each arm and leg by
   // its own side's, not by the cycle's clock)
@@ -195,8 +214,14 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   const run = IK_ON && o.run ? runShareOf(amt) : 0;
   const thighL = legs?.thighForward?.(0), thighR = legs?.thighForward?.(1);
   const thighs = stride + (RUN_THIGHS - stride) * run;
-  const apart = thighL === undefined || thighR === undefined ? undefined : armSwing((thighL - thighR) / 2, thighs);
-  const armSL = apart ?? sL, armSR = apart ?? sR;
+  // (setting off, thrown further than the first short steps would swing them, and bent only as they're thrown: both
+  // elbows bent at once, both forearms came up together before his first step)
+  const setsOff = IK_ON && o.run ? o.setsOff ?? 0 : 0;
+  const apart = thighL === undefined || thighR === undefined ? undefined
+    : armSwing((thighL - thighR) / 2, thighs * (1 - 0.45 * setsOff));
+  let armSL = apart ?? sL, armSR = apart ?? sR;
+  let forearmLate = [Math.sin(phaseL - RUN_FOREARM_LAG) * dir, Math.sin(phaseR - RUN_FOREARM_LAG) * dir];
+  if (o.steadies) [armSL, armSR, ...forearmLate] = steadySwing(j, o.steadies, [armSL, armSR, ...forearmLate]);
   j.thighL.rotation.x += -sL * stride * amt;
   j.thighR.rotation.x += sR * stride * amt;
   j.kneeL.rotation.x += (Math.max(0, cL * dir) * knee + 0.08) * amt;
@@ -206,22 +231,24 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   // the arms: a walk's hang nearly straight and swing from the shoulder; a run's pump, bent near a right angle, as far
   // as what each carries lets it (a loaded arm the model poses itself). +x swings an arm back; armSL is the left's
   // share of its swing back, -armSR the right's
-  const pumpL = (o.pumpL ?? o.pump ?? 1) * run, pumpR = (o.pump ?? 1) * run;
+  const armRun = Math.max(run, setsOff * Math.min(1, 0.45 + Math.abs(apart ?? 1))), armAmt = Math.max(amt, 0.8 * setsOff);
+  const pumpL = (o.pumpL ?? o.pump ?? 1) * armRun, pumpR = (o.pump ?? 1) * armRun;
+  const thrown = RUN_ARM + DRIVE_ARM * (o.drive ?? 0), backBy = RUN_ARM_BACK + DRIVE_BACK * (o.drive ?? 0);
   // (what an arm doesn't pump of a runner's it swings as at a walk: a carried bow follows its arm's walking swing)
-  const swingL = armL * (1 - pumpL) + RUN_ARM * pumpL, swingR = arm * (1 - pumpR) + RUN_ARM * pumpR;
-  j.shoulderL.rotation.x += (armSL * swingL + RUN_ARM_BACK * pumpL) * amt;
-  j.shoulderR.rotation.x += (-armSR * swingR + RUN_ARM_BACK * pumpR) * amt;
+  const swingL = armL * (1 - pumpL) + thrown * pumpL, swingR = arm * (1 - pumpR) + thrown * pumpR;
+  j.shoulderL.rotation.x += (armSL * swingL + backBy * pumpL) * armAmt;
+  j.shoulderR.rotation.x += (-armSR * swingR + backBy * pumpR) * armAmt;
   // (and in a little towards the middle as it comes forward, out as it goes back)
   j.shoulderL.rotation.z += 0.08 * armSL * pumpL * amt;
   j.shoulderR.rotation.z += 0.08 * armSR * pumpR * amt;
   const bendL = o.elbowSwingL ?? o.elbowSwing ?? 1, bendR = o.elbowSwing ?? 1;
   const walkElbowL = 0.25 + Math.max(0, -armSL) * 0.4 * bendL, walkElbowR = 0.25 + Math.max(0, armSR) * 0.4 * bendR;
   // (the forearm a little late, by the cycle's own phase: the thighs' swing apart has none)
-  const lateL = run ? Math.sin(phaseL - RUN_FOREARM_LAG) * dir : armSL;
-  const lateR = run ? Math.sin(phaseR - RUN_FOREARM_LAG) * dir : armSR;
+  const lateL = armRun ? forearmLate[0] : armSL;
+  const lateR = armRun ? forearmLate[1] : armSR;
   const runElbowL = RUN_ELBOW - RUN_ELBOW_SWING * lateL, runElbowR = RUN_ELBOW + RUN_ELBOW_SWING * lateR;
-  j.elbowL.rotation.x += -(walkElbowL + (runElbowL - walkElbowL) * pumpL) * amt;
-  j.elbowR.rotation.x += -(walkElbowR + (runElbowR - walkElbowR) * pumpR) * amt;
+  j.elbowL.rotation.x += -(walkElbowL + (runElbowL - walkElbowL) * pumpL) * armAmt;
+  j.elbowR.rotation.x += -(walkElbowR + (runElbowR - walkElbowR) * pumpR) * armAmt;
   // (and a pumping arm's free hand flops on its wrist after it, back as the arm comes forward and forward as it goes
   // back; a loaded one's the model holds)
   const forearmSwing = (RUN_ARM + RUN_ELBOW_SWING) * RUN_HAND_LOOSE * amt;
@@ -250,7 +277,7 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   const shoulders = shouldersWalk + (shouldersRun - shouldersWalk) * runs;
   const turn = -s * pelvis * amt;
   j.hips.rotation.y += turn;
-  j.chest.rotation.y += s * (pelvis + shoulders) * amt;
+  j.chest.rotation.y += s * (pelvis + shoulders * (1 + ((o.counter ?? 1) - 1) * runs)) * amt;
   j.hips.rotation.z += -c * drop * amt;
   j.spine.rotation.z += c * drop * dropHeld * amt;
   // (both about the hip it stands on, as a body's pelvis turns and drops over its stance hip: about its middle, that
@@ -490,6 +517,39 @@ export function reachArm(shoulder: Node, elbow: Node, upper: number, fore: numbe
     _q.premultiply(_q2.setFromAxisAngle(_t, ang));
   }
   shoulder.quaternion.copy(_q);
+}
+
+const _toeAt = new Vec3(), _footWas = new Quat(), _footNow = new Quat(), _hipsBack = new Mat4();
+const _kneeAhead = new Vec3(), _across = new Vec3();
+
+/**
+ * Lift a standing foot's heel to `pitch` (rad), its toe kept where it stands, and bend the leg to it: the push off
+ * the back foot in a lunge. The leg IK lifts a standing heel only once the ankle has run out of bend, after the blow.
+ * One already up as far is left. Runs after the leg IK, and turns the foot about the same edge (`shape`'s toe): about
+ * the ball, the whole foot rose 5 cm as the IK's own lift took over.
+ */
+export function rollOntoToe(j: Joints, side: 'L' | 'R', pitch: number, shape: { sole: number; toe: number }): void {
+  const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
+  ankle.updateWorldMatrix(true, false);
+  ankle.getWorldQuaternion(_footWas);
+  _toe.set(0, 0, 1).applyQuaternion(_footWas);
+  const more = pitch - Math.asin(Math.max(-1, Math.min(1, -_toe.y)));
+  if (more <= 0) return;
+  _across.set(1, 0, 0).applyQuaternion(_footWas);
+  _footNow.setFromAxisAngle(_across, more).multiply(_footWas);
+  _toeAt.set(0, -shape.sole, shape.toe).applyMatrix4(ankle.matrixWorld);
+  const scale = j.root.scale.y;
+  _toe.set(0, shape.sole, -shape.toe).multiplyScalar(scale).applyQuaternion(_footNow).add(_toeAt);
+  // (the knee stays over the way it was bent)
+  knee.getWorldPosition(_kneeAhead);
+  _hipsBack.copy(j.hips.matrixWorld).invert();
+  _kneeAhead.applyMatrix4(_hipsBack).sub(thigh.position);
+  _toe.applyMatrix4(_hipsBack);
+  _kneeAhead.z += 0.1;
+  reachArm(thigh, knee, j.P.thighL, j.P.shinL, _toe, _kneeAhead, -1);
+  knee.updateWorldMatrix(true, false);
+  ankle.quaternion.copy(knee.getWorldQuaternion(_footWas).invert().multiply(_footNow));
+  ankle.updateWorldMatrix(false, true);
 }
 
 const _a = new Vec3(), _hip = new Vec3(), _k = new Quat(), _r = new Quat();

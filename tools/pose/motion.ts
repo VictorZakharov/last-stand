@@ -88,6 +88,26 @@ export interface Motion {
   back?: Key<Point>[];
   armL?: Key<ArmKey>[];
   armR?: Key<ArmKey>[];
+  /** the warrior's held strikes, none of the rest said: when each is pressed, which it is (`right`, `left`,
+   *  `overhead`, or `low`, a thrust or an upswing by what he holds), how long the button is down, and when in that the
+   *  mouse has been pulled far enough to tell (s; 0.12 with none said: past 0.16 he has begun the low one by then) */
+  strikes?: [number, 'right' | 'left' | 'overhead' | 'low', number, number?][];
+  /** the warrior's tapped chain: when its first tap comes, and how many follow in rhythm */
+  taps?: [number, number];
+  /** when Twin Fangs is cast (s) */
+  fangs?: number[];
+  /** when Steel Tempest is held, from and to (s), and how fast he turns (rad/s) */
+  spin?: [number, number, number];
+  /** the chain's first cut is the one straight out of the sheath (a lone Sword's), the chain's own three after it */
+  drawn?: boolean;
+  /** the chain meets nobody: no weapon is checked in a body */
+  misses?: boolean;
+  /** foes are about: his guard is up between his strikes */
+  guard?: boolean;
+  /** his shield raised, from when to when */
+  block?: [number, number][];
+  /** who stands before him: how far to his left and ahead (m; one 1.75 m ahead with none said) */
+  foes?: [number, number][];
   /** where each piece is from a moment on: `hand`, or a place by its name */
   pieces?: { weapon?: PieceKey[]; offhand?: PieceKey[] };
 }

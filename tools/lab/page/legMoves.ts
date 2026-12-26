@@ -75,9 +75,9 @@ const CASTS: Record<string, CastMove[]> = {
   warrior: [
     { name: 'fangs', skill: 'twinFangs', gear: 'dual', frames: 60 + EASED },
     { name: 'cleave', skill: 'cleave', gear: 'oneHanded', frames: 40 + EASED },
-    { name: 'power', skill: 'powerStrike', gear: 'oneHanded', frames: 80 + EASED },
-    { name: 'powerDual', skill: 'powerStrike', gear: 'dual', frames: 80 + EASED },
-    { name: 'powerTwo', skill: 'powerStrike', gear: 'twoHanded', frames: 80 + EASED },
+    { name: 'power', skill: 'powerStrike', gear: 'oneHanded', frames: 200 + EASED },
+    { name: 'powerDual', skill: 'powerStrike', gear: 'dual', frames: 200 + EASED },
+    { name: 'powerTwo', skill: 'powerStrike', gear: 'twoHanded', frames: 200 + EASED },
     { name: 'tempest', skill: 'tempest', gear: 'shield', frames: 120 + EASED, held: 90 },
     { name: 'tempestTwo', skill: 'tempest', gear: 'twoHanded', frames: 120 + EASED, held: 90 },
     { name: 'charge', skill: 'bullRush', gear: 'shield', frames: 90 + EASED },
@@ -157,7 +157,9 @@ async function beginCast(lab: Lab, cast: CastMove, fixture: Fixture): Promise<Be
     frames: cast.frames,
     input: (frame) => {
       if (foe?.alive) holdFoe(foe);
-      acted ||= Boolean(hero.casting || hero.channel || hero.dash);
+      // (a charged skill has come only once the strike it's gathered in has all his strength)
+      const going = Boolean(hero.casting || hero.channel || hero.dash);
+      acted ||= def.charged ? Boolean(hero.casting?.motion?.peak) : going;
       return pressing(key, aim, frame < held);
     },
     over: () => false,

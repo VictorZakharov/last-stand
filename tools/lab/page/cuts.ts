@@ -17,6 +17,10 @@ const MEETS_LEAST = 0.6;
 const MEETS_MOST = 1.05;
 /** a cut sweeps at least this share of the skill's arc with its striking part (it strikes every foe in it) */
 const SWEEP_LEAST = 0.6;
+/** ...a chain's (the warrior's): its foes are struck by the edge as it reaches them, over the whole of the swing and not
+ *  its fast part alone, and its tip passes a hand under the mark where nobody stands to turn it onto */
+const CHAIN_SWEEP_LEAST = 0.4;
+const CHAIN_MEETS_MOST = 1.15;
 /** and a weapon with a head (page/heads.ts: a maul, an axe, a mace) shows at least this share of it at rest
  *  (Vermintide 2's hammer about three quarters, cut by the frame's right edge; the owner, of a maul showing 14%:
  *  "should be lowered to see more of its head") */
@@ -102,23 +106,25 @@ export function describeLanding(landing: Landing): string {
  *  asked to meet the aim: it strikes all round, and whether its passes may be seen through the eyes is the flashes'
  *  to say (lab cast: Steel Tempest's one-hander held across the view, 2.4 turns a second, lit the crypt's lower right
  *  3 times a second; held under the frame, it never crosses the aim). */
-export function landingProblems(landing: Landing, weapon: string): string[] {
-  const problems = landing.turns === null ? aimProblems(landing.meets, weapon) : [];
-  if (landing.arc !== null && landing.swept < landing.arc * SWEEP_LEAST) {
+export function landingProblems(landing: Landing, weapon: string, ofChain = false): string[] {
+  const farthest = ofChain ? CHAIN_MEETS_MOST : MEETS_MOST;
+  const least = ofChain ? CHAIN_SWEEP_LEAST : SWEEP_LEAST;
+  const problems = landing.turns === null ? aimProblems(landing.meets, weapon, farthest) : [];
+  if (landing.arc !== null && landing.swept < landing.arc * least) {
     problems.push(`the ${weapon}'s blow sweeps ${landing.swept.toFixed(0)}° of the skill's ${landing.arc.toFixed(0)}°`
-      + ` arc (at least ${SWEEP_LEAST * 100}%: it strikes every foe in it)`);
+      + ` arc (at least ${least * 100}%: it strikes every foe in it)`);
   }
   return problems;
 }
 
 /** Where a cut met the aim, as problems: not at all, with its middle, or short of it. */
-function aimProblems(meets: Landing['meets'], weapon: string): string[] {
+function aimProblems(meets: Landing['meets'], weapon: string, farthest: number): string[] {
   if (!meets) return [`the ${weapon}'s blade never crosses the aim through its blow`];
   if (meets.share < MEETS_LEAST) {
     return [`the ${weapon} meets the aim with its blade's inner part, ${(meets.share * 100).toFixed(0)}% of `
       + `the way to its tip (at least ${MEETS_LEAST * 100}%: a cut lands with its tip's part)`];
   }
-  if (meets.share > MEETS_MOST) {
+  if (meets.share > farthest) {
     const out = (meets.share * 100).toFixed(0);
     return [`the ${weapon}'s tip falls short of the aim: it passed ${out}% of its length out`];
   }

@@ -78,6 +78,13 @@
 .dv-stats strong, .dv-perf-info strong { color: #f6fff9; font-weight: 700; }
 .dv-stats strong:first-child, .dv-perf-info span:nth-child(2) strong { color: #b5f3cc; }
 .dv-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin: 4px 0; }
+.dv-dials { display: grid; gap: 4px; margin: 4px 0; }
+#dev-panel .dv-dial { display: flex; gap: 6px; font-size: 13px;
+  .dv-dial-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  input[type=range] { width: 120px; flex: none; }
+  output { width: 34px; flex: none; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+}
+.dv-tune-note:empty { display: none; }
 .dv-part { text-align: left; min-width: 0; input { flex: none; }
   .dv-part-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   // (a part's time from Profile this spot, at the cell's right end)

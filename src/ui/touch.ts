@@ -299,7 +299,8 @@ export function buildTouchSkills(): void {
       e.preventDefault();
       e.stopPropagation();
       const def = G.player.skillAt(key)?.def;
-      if (!def) return;
+      // (one cast by holding the attack is there for its recharge alone)
+      if (!def || def.charged) return;
       // A shield finger can stay down while another skill is aimed or held; other skill presses stay exclusive.
       if ([...presses.values()].some((p) => !!G.player.skillAt(p.key)?.def.block === !!def.block)) return;
       el.setPointerCapture(e.pointerId);

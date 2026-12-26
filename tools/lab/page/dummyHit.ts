@@ -21,6 +21,10 @@ const FROM_SIDES = [
 ] as const;
 const ATTACKS = { warrior: 'cleave', ranger: 'nockShot', mage: 'starfall' } as const;
 
+/** How nearly the dummy is to tip straight away from the blow (1: exactly). A cut across takes it the way the weapon goes, so
+ *  it's only never to tip towards him. */
+const AWAY = { shot: 0.93, cut: 0.1 } as const;
+
 /** Launch a known skill and return the horizontal direction the dummy should move. */
 function strike(lab: Lab, dummy: Enemy, outward: Vec3, attack: string): Vec3 {
   const hero = lab.player;
@@ -42,6 +46,14 @@ function strike(lab: Lab, dummy: Enemy, outward: Vec3, attack: string): Vec3 {
   other.y = groundHeight(other.x, other.z);
   hero.place(other, hero.facing);
   return flight;
+}
+
+/** Tap the Warrior's blow at the dummy, as a player does: told to fire with no button pressed, he never cuts. */
+async function tap(lab: Lab, dummy: Enemy): Promise<void> {
+  const aim = dummy.pos.clone();
+  aim.y = dummy.obj.position.y + dummy.height * 0.56;
+  await lab.step(3, () => ({ m0: true, aim }));
+  await lab.step(1, () => ({ aim }));
 }
 
 /** Play four attacks on the middle yard dummy and measure the first swing, rebound and settling. */
@@ -77,7 +89,8 @@ export async function measureDummyHit(lab: Lab, { canary, pictures }: DummyHitOp
       await lab.step(3);
       const atRest = head.getWorldPosition(new Vec3());
       const before = meter.burst;
-      const expected = strike(lab, dummy, outward, attack);
+      const expected = attack === ATTACKS.warrior ? outward : strike(lab, dummy, outward, attack);
+      if (attack === ATTACKS.warrior) await tap(lab, dummy);
       await lab.until(() => meter.burst.hits !== before.hits || meter.burst.total !== before.total, 90,
         `the attack from ${side} never registered on the dummy's damage meter`);
       if (attack === 'glacialNova' && dummy.frozen <= 0) problems.push(`${label}: the dummy never froze`);
@@ -93,7 +106,7 @@ export async function measureDummyHit(lab: Lab, { canary, pictures }: DummyHitOp
       const first = swing.find((offset) => flat(offset) > 0.03);
       if (!first) problems.push(`${label}: the hit did not visibly tip the dummy`);
       const alignment = first ? first.dot(expected) / flat(first) : 0;
-      if (first && alignment < 0.93) {
+      if (first && alignment < (attack === ATTACKS.warrior ? AWAY.cut : AWAY.shot)) {
         wrongWays++;
         if (!canary) problems.push(`${label}: the dummy did not tip away from the blow`);
       }

@@ -41,10 +41,10 @@ export function ovalTube(rings: [number, number, number][], segs: number): Geome
 const BEND_FROM = 0.03, BEND_OVER = 0.058;
 
 /** `tube` (in the forearm's space) told how far along a wrist's joints each of its points is, for `Sculpt.skinChain` */
-export function wristBent(tube: Geometry, foreL: number): Geometry {
+export function wristBent(tube: Geometry, foreL: number, from = BEND_FROM, over = BEND_OVER): Geometry {
   const p = tube.attributes.position;
   if (!p) return tube;
-  const shares = Float32Array.from({ length: p.count }, (_, i) => smooth(clamp((-p.getY(i) - (foreL - BEND_FROM)) / BEND_OVER, 0, 1)));
+  const shares = Float32Array.from({ length: p.count }, (_, i) => smooth(clamp((-p.getY(i) - (foreL - from)) / over, 0, 1)));
   tube.setAttribute('skinK', new Attribute(shares, 1));
   return tube;
 }

@@ -10,6 +10,16 @@ const EASE = 9;
 export const PUSH = 14;
 /** the most they can slow it, or turn it across the way it goes (m/s²: a planted, braking foot's) */
 export const BRAKE = 20;
+/** How hard a body's feet push it on and brake or turn it (m/s²). */
+export interface Footing {
+  push: number;
+  brake: number;
+}
+/** a hero's, and every strike's planned steps' */
+export const QUICK: Footing = { push: PUSH, brake: BRAKE };
+/** the Warrior's as he runs, a big man in armour: what boots on stone hold (a sprinter starts at 8 to 10), so he takes a
+ *  few steps to get up to a run and to stop from one */
+export const WEIGHTY: Footing = { push: 8.5, brake: 9.8 };
 /** the step the prediction moves on by (s: the game's own frame) */
 const PREDICT_STEP = 1 / 60;
 
@@ -19,22 +29,24 @@ export interface Flat {
   z: number;
 }
 
-const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 
 /** Moves velocity `v` on by `dt` (s) towards `goal`, as the feet can push it (in place). */
-export function stepVelocity(v: Flat, goal: Flat, dt: number): void {
+export function stepVelocity(v: Flat, goal: Flat, dt: number, { push, brake }: Footing = QUICK): void {
   const k = 1 - Math.exp(-EASE * dt);
   let dx = (goal.x - v.x) * k, dz = (goal.z - v.z) * k;
   const speed = Math.hypot(v.x, v.z);
   if (speed > 1e-3) {
     // (along the way it goes, pushed on or braked; across it, turned as a braking foot turns it)
     const ux = v.x / speed, uz = v.z / speed;
-    const along = clamp(dx * ux + dz * uz, -BRAKE * dt, PUSH * dt);
-    const across = clamp(dz * ux - dx * uz, -BRAKE * dt, BRAKE * dt);
-    dx = along * ux - across * uz;
-    dz = along * uz + across * ux;
+    // (one grip for both: held each to its own, a drift of 10 cm/s swung a run turned back round in an arc)
+    const along = dx * ux + dz * uz, across = dz * ux - dx * uz;
+    const asked = Math.hypot(along / ((along > 0 ? push : brake) * dt), across / (brake * dt));
+    if (asked > 1) {
+      dx /= asked;
+      dz /= asked;
+    }
   } else {
-    const change = Math.hypot(dx, dz), most = PUSH * dt;
+    const change = Math.hypot(dx, dz), most = push * dt;
     if (change > most) {
       dx *= most / change;
       dz *= most / change;
@@ -46,7 +58,7 @@ export function stepVelocity(v: Flat, goal: Flat, dt: number): void {
 
 /** Where a body moving at `v` and steered towards `goal` will be after `time` (s), from where it is now, and its
  *  velocity then (`out`), moved on a frame at a time as the game moves it. */
-export function predictMotion(v: Flat, goal: Flat, time: number, out: { at: Flat; v: Flat }): void {
+export function predictMotion(v: Flat, goal: Flat, time: number, out: { at: Flat; v: Flat }, footing = QUICK): void {
   out.at.x = 0;
   out.at.z = 0;
   out.v.x = v.x;
@@ -54,7 +66,7 @@ export function predictMotion(v: Flat, goal: Flat, time: number, out: { at: Flat
   let left = Math.max(0, time);
   while (left > 1e-6) {
     const dt = Math.min(PREDICT_STEP, left);
-    stepVelocity(out.v, goal, dt);
+    stepVelocity(out.v, goal, dt, footing);
     out.at.x += out.v.x * dt;
     out.at.z += out.v.z * dt;
     left -= dt;
@@ -63,13 +75,13 @@ export function predictMotion(v: Flat, goal: Flat, time: number, out: { at: Flat
 
 /** How long a body moving at `v` and steered towards `goal` takes to slow to `speed` (m/s), and where it is then from
  *  where it is now (`at`); `most` (s) if it never does that soon. */
-export function timeToSlow(v: Flat, goal: Flat, speed: number, most: number, at: Flat): number {
+export function timeToSlow(v: Flat, goal: Flat, speed: number, most: number, at: Flat, footing = QUICK): number {
   const now = { x: v.x, z: v.z };
   at.x = 0;
   at.z = 0;
   let time = 0;
   while (time < most && Math.hypot(now.x, now.z) > speed) {
-    stepVelocity(now, goal, PREDICT_STEP);
+    stepVelocity(now, goal, PREDICT_STEP, footing);
     at.x += now.x * PREDICT_STEP;
     at.z += now.z * PREDICT_STEP;
     time += PREDICT_STEP;

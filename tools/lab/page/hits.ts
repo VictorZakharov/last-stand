@@ -1,6 +1,6 @@
 // A skill's blows as they land (tools/lab `hits`): foes stand dazed where it strikes (as `death` stands them), living
 // past every blow, and it is cast at them on a fresh set-up as the player casts it (held through for a channel, drawn
-// to full for a drawn shot), `--than`'s skill held down for a row of its blows. Every hit is caught as it lands: its
+// to full for a drawn shot), `--than`'s skill tapped for a row of its blows. Every hit is caught as it lands: its
 // frame from the press, the foe, how much and how (`log` holds the battle log to them, cast as here). A blow is the
 // hits landing within a frame of each other (one cut
 // striking three foes); each blow's time, the gaps between them, when the hero was free again and the damage a second
@@ -22,7 +22,7 @@ export interface HitsOptions {
   skills: string[];
   /** the most a skill's blows may be apart (s) */
   apart?: number;
-  /** a skill whose blows each skill's must come quicker than (the basic attack: `cleave`), held down for a row */
+  /** a skill whose blows each skill's must come quicker than (the basic attack: `cleave`), tapped for a row */
   than?: string;
   /** plant the fault the checks must catch: a late blow after each skill's own (with `apart` or `than`), or else the
    *  foes kept from harm */
@@ -39,8 +39,11 @@ const SETTLE = 10;
 /** frames followed from the press, at most, and once the hero is free again with the key up */
 const MOST_FRAMES = 600;
 const AFTER = 10;
-/** how long `--than`'s skill is held down (s): a row of its blows */
+/** how long `--than`'s skill is tapped (s): a row of its blows. (Held down, the Warrior's raises one strike and waits
+ *  for the key to be let go: it struck once, and every skill read as slower.) */
 const ROW_HOLD = 1.2;
+/** a tap every so many frames, and how many of them the key is down */
+const TAP = { every: 16, down: 5 };
 /** hits this many frames or fewer apart are one blow */
 const BLOW_FRAMES = 1;
 /** where foes stand for a skill `death` doesn't stand them for */
@@ -110,13 +113,17 @@ function catchHits(foes: Enemy[], frameNow: () => number): Hit[] {
   return hits;
 }
 
-/** `hits` as blows: those landing within `BLOW_FRAMES` of the last one in it are one. */
+/** A blade swept over several foes meets each as it comes to it: a foe not struck yet, this soon, is the same blow's. */
+const SWEEP_FRAMES = 6;
+
+/** `hits` as blows: those landing within `BLOW_FRAMES` of the last one in it are one, and those of one sweep. */
 function blowsOf(hits: Hit[]): Blow[] {
   const blows: Blow[] = [];
   let last = -Infinity;
   let struck = new Set<number>();
   for (const hit of hits) {
-    if (hit.frame - last > BLOW_FRAMES) {
+    const swept = !struck.has(hit.foe) && hit.frame - last <= SWEEP_FRAMES;
+    if (hit.frame - last > BLOW_FRAMES && !swept) {
       blows.push({ at: hit.frame * frameTime(), foes: 0, amount: 0 });
       struck = new Set<number>();
     }
@@ -190,10 +197,10 @@ function frenzyFor(skill: BoundSkill): number {
  *  `holding` says for it (s; a frame at least), followed until the hero is free again (and `plant` has planted), and
  *  for `lasting` s from the press at least (an effect that strikes on after it: a zone's ticks). `prepare` is run on
  *  the hero as the cast's set-up built him, before anything is cast: a set-up builds him afresh (#852), so stats set
- *  on him before `castAt` are gone by the cast. */
+ *  on him before `castAt` are gone by the cast. `tapped`: the key is tapped through its hold, not kept down. */
 export async function castAt(
   lab: Lab, fixture: Fixture, wanted: string, holding: (skill: BoundSkill) => number, plant: Planting | null,
-  lives = LIVING, lasting = 0, prepare?: () => void,
+  lives = LIVING, lasting = 0, prepare?: () => void, tapped = false,
 ): Promise<Cast> {
   G.arena.restoreProps();
   const set = await clearSetup(lab, fixture);
@@ -217,11 +224,15 @@ export async function castAt(
   const frenzy = frenzyFor(skill);
   // (a key held longer than the frames looked at most is followed through and a little after)
   const lastFrame = Math.max(MOST_FRAMES, holdFrames + AFTER * 6);
+  const down = () => frame < holdFrames && (!tapped || frame % TAP.every < TAP.down);
   for (; frame < lastFrame; frame++) {
     hero.frenzy = frenzy;
-    await lab.step(1, () => pressing(skill.key, aim, frame < holdFrames));
+    await lab.step(1, () => pressing(skill.key, aim, down()));
     cast.planted ||= plant?.(frame, cast) ?? false;
-    const busy = hero.casting || hero.channel || hero.dash || frame < holdFrames;
+    // (a lone Sword is drawn first, its cut owed: read by a cast alone, he was free before it had begun. Main's
+    // sword owes none)
+    const draws = (hero.sword as { owes?: boolean } | undefined)?.owes;
+    const busy = hero.casting || hero.channel || hero.dash || draws || frame < holdFrames;
     freeFor = busy ? 0 : freeFor + 1;
     if (busy) cast.free = -1;
     else if (cast.free < 0) cast.free = frame * frameTime();
@@ -271,7 +282,7 @@ export async function hits(lab: Lab, options: HitsOptions): Promise<Report> {
   const canary: string[] = [];
   let row: Cast | null = null;
   if (options.than) {
-    row = await castAt(lab, options.fixture, options.than, () => ROW_HOLD, null);
+    row = await castAt(lab, options.fixture, options.than, () => ROW_HOLD, null, LIVING, 0, undefined, true);
     lines.push(castLine(row, gear()));
     if (!row.blows.length) problems.push(`${row.skill.def.name} struck nothing`);
   }

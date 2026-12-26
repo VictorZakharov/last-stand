@@ -68,6 +68,14 @@ function witchPose(j: Parameters<typeof script.resetPose>[0], ribbons: number): 
     if (dead >= 0) {
       body.py *= 1 - dead
       body.rx = dead * 0.8
+    }
+    if (felled >= 0) {
+      let down = ramp(felled, 0, 0.4) * (1 - ramp(felled, 1.3, 2.3))
+      let drop = down * down * (3 - 2 * down)
+      body.py -= 0.2 * drop
+      body.rx = body.rx * (1 - drop) - felledWay * 1.35 * drop
+      shoulderL.rz += 0.9 * drop
+      shoulderR.rz -= 0.9 * drop
     }`;
 }
 
@@ -134,6 +142,14 @@ export function* witchSteps(): ModelSteps {
     hem.emissiveIntensity = 1.6 + Math.sin(t * 2) * 0.4;
     if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
     if (st.dead >= 0) { j.body.position.y *= 1 - st.dead; j.body.rotation.x = st.dead * 0.8; }
+    if ((st.felled ?? -1) >= 0) {
+      // (she floats: knocked out of the air onto the ground, she drifts up off it again)
+      const down = ramp(st.felled!, 0, 0.4) * (1 - ramp(st.felled!, 1.3, 2.3)), drop = down * down * (3 - 2 * down);
+      j.body.position.y -= 0.2 * drop;
+      j.body.rotation.x = j.body.rotation.x * (1 - drop) - (st.felledWay ?? 1) * 1.35 * drop;
+      j.shoulderL.rotation.z += 0.9 * drop;
+      j.shoulderR.rotation.z -= 0.9 * drop;
+    }
     wisps(st);
   }
 

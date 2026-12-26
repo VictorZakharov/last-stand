@@ -1,7 +1,7 @@
 // `npm run pose -- --bake` and `--check`: the motions agreed made into the game's (`src/data/sitMotions/`), or the
 // ones kept there played against the studio's, shared out over a few processes in Node (bakeShare.mjs).
 import { fork } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,10 +10,17 @@ const SHARE = fileURLToPath(new URL('./bakeShare.mjs', import.meta.url));
 /** how many processes at once: a third starts in some 20 s, and more load the PC for little */
 const AT_ONCE = 3;
 
-/** Every motion the game plays: one tried out (`try-...`) is none of them. */
+/** whether `file` is the warrior's strikes: the game's own keys played, nothing to bake */
+function strikes(file) {
+  const said = JSON.parse(readFileSync(file, 'utf8'));
+  return !!(said.strikes || said.taps || said.block || said.fangs || said.spin);
+}
+
+/** Every motion the game plays: one tried out (`try-...`) is none of them, nor are his strikes. */
 export const gameMotions = () => readdirSync(MOTIONS)
   .filter((name) => name.endsWith('.json') && !name.startsWith('try-'))
-  .map((name) => join(MOTIONS, name));
+  .map((name) => join(MOTIONS, name))
+  .filter((file) => !strikes(file));
 
 /** One process's motions: whether all went well, each one's lines said as it's done. */
 function shareOf(files, options) {

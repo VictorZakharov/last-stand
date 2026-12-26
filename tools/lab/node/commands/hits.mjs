@@ -18,7 +18,7 @@ export default {
     than: {
       kind: 'text',
       usage: 'skill',
-      help: 'a skill held down for a row of its blows (the basic attack: cleave), whose pace each skill\'s blows '
+      help: 'a skill tapped for a row of its blows (the basic attack: cleave), whose pace each skill\'s blows '
         + 'must be quicker than',
     },
     canary: {

@@ -1,0 +1,174 @@
+// A run filmed as the player sees it, over the shoulder: from standing, straight on, a bend, a square turn, a reversal
+// and a stop. `gait`, `form` and `stops` judge the feet and the joints; this shows the whole body in the player's view,
+// and says how the body carries itself through each part.
+import { cameraYaw, settleCamera, turnBy } from '../../../src/core/renderer';
+import { CleaveInputs } from './cleaveInputs';
+import { capture } from './cleaveShowcase';
+import type { Lab, Pictured, Report } from './lab';
+import { clearLane, waysOf } from './lanes';
+import { Vec3 } from './sceneApi';
+
+/** One part of the run: the keys held and for how many frames (60 a second). */
+interface Part {
+  name: string;
+  keys: string[];
+  frames: number;
+}
+
+const PARTS: Part[] = [
+  { name: 'standing', keys: [], frames: 16 },
+  { name: 'off and running', keys: ['w'], frames: 64 },
+  { name: 'a bend', keys: ['w', 'd'], frames: 28 },
+  { name: 'square to the right', keys: ['d'], frames: 46 },
+  { name: 'back the other way', keys: ['a'], frames: 110 },
+  { name: 'let go', keys: [], frames: 50 },
+];
+
+/** The keys of a course seen from his right: the same ways over the ground, the camera a quarter round. */
+const FROM_THE_SIDE: Record<string, string> = { w: 'd', d: 's', a: 'w' };
+
+export interface RunTake {
+  weapon: 'Sword' | 'none';
+  /** seen from his side as he sets off, where his lean shows, and not from behind */
+  side?: boolean;
+  /** the game's tunable values, set before he runs */
+  tune?: Record<string, number[]>;
+}
+
+const DEGREES = 180 / Math.PI;
+
+/** how often a part's speed and lean are said (frames) */
+const COURSE_EVERY = 4;
+
+/** an elbow or a hand going further than this against his chest in a frame, and twice its frames' either side, popped (m:
+ *  those seen on film, round the scabbard's hilt, were 11 to 20 cm; 8 to 10 read as swinging) */
+const POPS = 0.105;
+
+/** An angle brought within a half turn either way (rad). */
+const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/** How the body went through a part: its speed, its fastest turn, and its trunk's most lean ahead and aside. */
+class Carriage {
+  private readonly speeds: number[] = [];
+  private readonly turns: number[] = [];
+  private readonly leans: number[] = [];
+  private ahead = 0;
+  private back = Infinity;
+  private aside = 0;
+  private readonly was = new Vec3();
+  private facing: number;
+
+  constructor(private readonly lab: Lab) {
+    this.was.copy(lab.player.pos);
+    this.facing = lab.player.facing;
+  }
+
+  read(): void {
+    const hero = this.lab.player;
+    this.speeds.push(Math.hypot(hero.pos.x - this.was.x, hero.pos.z - this.was.z) * 60);
+    this.turns.push(Math.abs(wrap(hero.facing - this.facing)) * 60 * DEGREES);
+    this.was.copy(hero.pos);
+    this.facing = hero.facing;
+    const joints = hero.model.joints!;
+    const hips = joints.hips.getWorldPosition(new Vec3());
+    const trunk = joints.neck.getWorldPosition(new Vec3()).sub(hips);
+    const { forward, left } = waysOf(hero.facing);
+    const ahead = Math.atan2(trunk.dot(forward), trunk.y) * DEGREES;
+    const aside = Math.atan2(trunk.dot(left), trunk.y) * DEGREES;
+    this.leans.push(ahead);
+    this.ahead = Math.max(this.ahead, ahead);
+    this.back = Math.min(this.back, ahead);
+    if (Math.abs(aside) > Math.abs(this.aside)) this.aside = aside;
+  }
+
+  line(name: string): string {
+    const last = this.speeds.at(-1) ?? 0;
+    const settled = this.speeds.findIndex((speed) => Math.abs(speed - last) < 0.3) + 1;
+    return `${name}: ${this.speeds[0].toFixed(1)} to ${last.toFixed(1)} m/s, there in ${settled} frames; `
+      + `turning up to ${Math.max(...this.turns).toFixed(0)} deg/s; the trunk leant up to `
+      + `${this.ahead.toFixed(0)} deg ahead (${this.back.toFixed(0)} at the least), ${this.aside.toFixed(0)} to his left`;
+  }
+
+  /** His speed (m/s) and his trunk's lean ahead (degrees), every few frames. */
+  course(): string {
+    const every = this.speeds.map((_, frame) => frame).filter((frame) => frame % COURSE_EVERY === 0);
+    return `  speed/lean every ${COURSE_EVERY} frames: `
+      + every.map((frame) => `${this.speeds[frame].toFixed(1)}/${this.leans[frame].toFixed(0)}`).join(' ');
+  }
+}
+
+/** An arm's elbow and hand against his chest, a frame to the next: one that goes over in a frame is a pop. */
+class ArmJumps {
+  private readonly was = new Map<string, Vec3>();
+  private readonly jumps: { part: string; frame: number; by: number }[] = [];
+
+  constructor(private readonly lab: Lab) {}
+
+  read(frame: number): void {
+    const joints = this.lab.player.model.joints!;
+    const parts = { 'left elbow': joints.elbowL, 'left hand': joints.handL, 'right elbow': joints.elbowR,
+      'right hand': joints.handR };
+    for (const [part, joint] of Object.entries(parts)) {
+      const at = joints.chest.worldToLocal(joint.getWorldPosition(new Vec3()));
+      const last = this.was.get(part);
+      // (his first frame is the one he was stood there in)
+      if (last && frame > 1) this.jumps.push({ part, frame, by: at.distanceTo(last) });
+      this.was.set(part, at);
+    }
+  }
+
+  /** The frames an arm jumped on: far more than on the frames either side of it. */
+  popped(): string[] {
+    const byOf = (part: string, frame: number): number =>
+      this.jumps.find((jump) => jump.part === part && jump.frame === frame)?.by ?? 0;
+    return this.jumps
+      .filter(({ part, frame, by }) => by > POPS && by > 2 * Math.max(byOf(part, frame - 1), byOf(part, frame + 1)))
+      .map(({ part, frame, by }) => `his ${part} went ${(by * 100).toFixed(0)} cm in frame ${frame}`);
+  }
+}
+
+/** `lab runfilm`: the run filmed at 60 frames a second, a line for each part. */
+export async function runShowcase(lab: Lab, take: RunTake): Promise<Report> {
+  await lab.showOn({ width: 1280, height: 720, ratio: 1 });
+  const worn = { wear: ['chest', 'hands'], rarity: 'legendary', view: 'third' } as const;
+  await lab.setup({ gear: 'oneHanded', weapon: 'Sword', ...worn, wear: [...worn.wear], tune: take.tune });
+  const lane = clearLane([-14, 14], 0, { long: 15, wide: 6 });
+  const { forward } = waysOf(lane.facing);
+  const hero = lab.player;
+  hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
+  turnBy(lane.facing - Math.PI - cameraYaw() + (take.side ? Math.PI / 2 : 0));
+  settleCamera(hero.pos);
+  const controls = new CleaveInputs(`Running  /  ${take.weapon}`, false, true);
+  const moments: Pictured[] = [];
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const arms = new ArmJumps(lab);
+  let tick = 0;
+  // (a Sword drawn: a tap well before he sets off, the film begun once it's out)
+  if (take.weapon === 'Sword') {
+    await lab.step(70, (frame) => ({ keys: [], m0: frame < 5, aim: ahead(hero.pos, forward) }));
+  }
+  for (const part of PARTS) {
+    const carriage = new Carriage(lab);
+    for (let frame = 0; frame < part.frames; frame++, tick++) {
+      const keys = take.side ? part.keys.map((key) => FROM_THE_SIDE[key]) : part.keys;
+      const input = { keys, m0: false, aim: ahead(hero.pos, forward) };
+      await lab.step(1, () => input);
+      carriage.read();
+      arms.read(tick);
+      controls.read(tick, input, lab, false);
+      moments.push(capture(lab, moments.length, controls, true, 0.9));
+    }
+    lines.push(carriage.line(part.name), carriage.course());
+    if (part.name === 'off and running' && carriage.line(part.name).includes('to 0.0 m/s')) {
+      problems.push('he never ran: the keys reached nothing');
+    }
+  }
+  problems.push(...arms.popped());
+  return { text: lines.join('\n'), moments, problems };
+}
+
+/** A spot well ahead of him, for the aim. */
+function ahead(from: Vec3, forward: Vec3): Vec3 {
+  return from.clone().addScaledVector(forward, 8);
+}

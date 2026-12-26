@@ -40,14 +40,18 @@ function memoryOf(shoulder: Node): EngineMemory | null {
   if (!memory) {
     memory = new calls.ArmMemory();
     memories.set(shoulder, memory);
-    FREED.register(shoulder, memory);
+    FREED.register(shoulder, memory, memory);
   }
   return memory;
 }
 
 /** The engine's arm `shoulder` remembering nothing, as at its first solve. */
 export function engineForget(shoulder: Node): void {
-  memories.get(shoulder)?.free();
+  const memory = memories.get(shoulder);
+  if (!memory) return;
+  // (off the collector's list first: freed again with its shoulder, it threw "null pointer passed to rust")
+  FREED.unregister(memory);
+  memory.free();
   memories.delete(shoulder);
 }
 

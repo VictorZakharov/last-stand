@@ -21,7 +21,7 @@ import { angleDamp, damp } from '../../util';
 import { ROM, ROM_ON, clampAnkle, clampAnkleRoll, twistAngle } from './anatomy';
 import { curve, type Keys } from './motion';
 import { Glance } from './glance';
-import { predictMotion, stepVelocity, timeToSlow, type Flat } from '../movement';
+import { predictMotion, QUICK, stepVelocity, timeToSlow, type Flat, type Footing } from '../movement';
 import { RustLegs } from './rustLegs';
 
 /** `?ik=0` keeps the walk cycle's own legs and its old gait, for A/B comparison */
@@ -312,6 +312,9 @@ const GAP = 0.05, CROSS = 0.08;
  *  a walker's 10 to 15 (landed under their hips, a hero's were 23 cm apart running straight on, 36 to 42 strafing,
  *  and he ran with his legs apart) */
 const WALK_TRACK = 0.07, RUN_TRACK = 0.05, SWING_GAP = 0.08;
+/** a heavy body sent back against its way lands its feet this much further out (m at a man's scale, for one with no grip at
+ *  all), less below this speed (m/s): on a runner's line, the whole of him came round over one boot's width, knees together */
+const BRACED_OUT = 0.3, BRACED_SPEED = 1;
 /** the feet keep to their track only as the body goes within this of the way it faces (the cosine of the angle) */
 const TRACK_FACING = 0.7;
 /** standing, a planted foot out of reach steps only to a spot at least this far off (a share of the leg): one landing
@@ -736,6 +739,8 @@ export class LegIK {
   /** the goal as the landings follow it (`GOAL_FOLLOW`) */
   private readonly goalSeen = new Vec3();
   private goalSaid = false;
+  /** how hard the body's feet push and brake it, as the game moves it */
+  private footing = QUICK;
   /** how far ahead of the hip along its way the stride last aimed at its neutral point lands (m, `neutralPoint`) */
   private neutralAhead = 0;
   /** where a stopping body rests, from where it is (m), for the motion it was worked out from (`restingAt`) */
@@ -788,13 +793,14 @@ export class LegIK {
    * comes to rest (read from the body's own slowing, a co-op copy's, it is known only a few frames later: the last
    * stride landed where the body would have been at speed, 40 to 60 cm past where it stopped).
    */
-  intend(goal: Vec3, facesWay = false): void {
+  intend(goal: Vec3, facesWay = false, footing: Footing = QUICK): void {
     if (this.rust) {
-      this.rust.intend(goal.x, goal.z, facesWay);
+      this.rust.intend(goal.x, goal.z, facesWay, footing);
       return;
     }
     this.goal.set(goal.x, 0, goal.z);
     this.goalSaid = true;
+    this.footing = footing;
     this.facesWay = facesWay;
   }
 
@@ -923,6 +929,8 @@ export class LegIK {
    *  stepped the rear foot round after the pelvis, in the air through the whole blow, where a boxer's turns on its
    *  ball, the heel free). */
   rooted = false;
+  /** Each foot's shape, once the legs have first been solved. */
+  soles: FootShape[] | null = null;
 
   stance(i: number, x: number | null, z = 0, yaw = 0): void {
     if (this.rust) {
@@ -1135,7 +1143,8 @@ export class LegIK {
 
   /** Each foot's shape as `readBody` reads it (sole, toe, heel, the left then the right), for the engine. */
   private shapeNumbers(): number[] {
-    return this.measureFeet().flatMap((foot) => [foot.sole, foot.toe, foot.heel]);
+    this.soles = this.measureFeet();
+    return this.soles.flatMap((foot) => [foot.sole, foot.toe, foot.heel]);
   }
 
   /**
@@ -1215,7 +1224,7 @@ export class LegIK {
     g.scale = _rootScale.setFromMatrixScale(g.rootMatrix).x;
     g.rootX = rootAt.x;
     g.rootZ = rootAt.z;
-    this.measureFeet();
+    this.soles = this.measureFeet();
     g.thigh = j.P.thighL;
     g.shin = j.P.shinL;
     g.legReach = (g.thigh + g.shin) * g.scale;
@@ -1554,7 +1563,8 @@ export class LegIK {
     if (((((inWindow && once) || late) && settled) || early || closing) && f.state === 'plant' && !held) {
       this.beginStride(g, f, early || closing ? toCome : where, early || closing);
       // (as quick as a first stride from standing: paced by a cycle winding down with the body, it took half a second)
-      if (closing) f.pace = Math.max(f.pace, 1 / FIRST_STRIDE);
+      // (a heavy body's slower, by the grip it brakes with: whipped in under him in five frames, it looked blended)
+      if (closing) f.pace = Math.max(f.pace, Math.sqrt(this.footing.brake / QUICK.brake) / FIRST_STRIDE);
       const why = early ? `early: ${behind}` : late ? 'late, past its window' : 'its window';
       f.leftFor = closing ? 'closing the stop' : why;
     } else if (f.state === 'swing') {
@@ -2076,7 +2086,7 @@ export class LegIK {
       if (settle > 0) this.settleSideways(f.B, g.travel, settle);
     }
     if (this.moving && !resting) this.drawToTrack(g, f.B);
-    this.keepToSide(f.B, 1, resting ? EDGE_GAP : GAP);
+    this.keepToSide(f.B, 1, resting ? EDGE_GAP : GAP + this.bracedOut());
     if (this.moving) f.landShift = damp(f.landShift, this.offRiser(g, f, i, landYaw), 20, g.dt);
     // (a stopping body's stride lands on its landing, as far from the hip as that is now, not as far ahead of where
     // the hip will be: the hips come back over the body as its lean comes off, and the foot aimed by them landed 15 to
@@ -2097,9 +2107,9 @@ export class LegIK {
    * turn came round.) Within the legs' reach ahead (`AHEAD`, a walk's `WALK_AHEAD`).
    */
   private neutralPoint(g: GaitFrame, f: Foot, landIn: number): void {
-    predictMotion(this.vNow, this.goalSeen, landIn, _predicted);
+    predictMotion(this.vNow, this.goalSeen, landIn, _predicted, this.footing);
     const landX = _predicted.at.x, landZ = _predicted.at.z;
-    predictMotion(this.vNow, this.goalSeen, landIn + g.duty * g.cycle, _predicted);
+    predictMotion(this.vNow, this.goalSeen, landIn + g.duty * g.cycle, _predicted, this.footing);
     let halfX = (_predicted.at.x - landX) / 2, halfZ = (_predicted.at.z - landZ) / 2;
     const half = Math.hypot(halfX, halfZ);
     const most = (WALK_AHEAD + (AHEAD - WALK_AHEAD) * runShare(g.speed, g.legReach)) * g.legReach;
@@ -2115,7 +2125,7 @@ export class LegIK {
    *  towards its goal (`intend`, the goal followed smoothly: `goalSeen`), beyond where its velocity now would take it. */
   private easedOff(out: Vec3, time: number): void {
     if (!this.intended) return;
-    predictMotion(this.vNow, this.goalSeen, time, _predicted);
+    predictMotion(this.vNow, this.goalSeen, time, _predicted, this.footing);
     out.x += _predicted.at.x - this.vNow.x * time;
     out.z += _predicted.at.z - this.vNow.z * time;
   }
@@ -2124,7 +2134,7 @@ export class LegIK {
   private brakingNow(out: Vec3): Vec3 {
     _stepped.x = this.vNow.x;
     _stepped.z = this.vNow.z;
-    stepVelocity(_stepped, this.goal, PREDICT_DT);
+    stepVelocity(_stepped, this.goal, PREDICT_DT, this.footing);
     return out.set((_stepped.x - this.vNow.x) / PREDICT_DT, 0, (_stepped.z - this.vNow.z) / PREDICT_DT);
   }
 
@@ -2159,7 +2169,7 @@ export class LegIK {
    *  speed now, as the game moves it towards its goal (`intend`), from the frame it starts. */
   private easedOver(g: GaitFrame, time: number): { covered: number; share: number } {
     const now = Math.max(0, this.vNow.x * g.travel.x + this.vNow.z * g.travel.z);
-    predictMotion(this.vNow, this.goal, time, _predicted);
+    predictMotion(this.vNow, this.goal, time, _predicted, this.footing);
     const covered = Math.max(0, _predicted.at.x * g.travel.x + _predicted.at.z * g.travel.z);
     if (now < 1e-3) return { covered, share: 1 };
     const then = Math.max(0, _predicted.v.x * g.travel.x + _predicted.v.z * g.travel.z);
@@ -2174,7 +2184,7 @@ export class LegIK {
     const speed = Math.hypot(this.vNow.x, this.vNow.z);
     const landBy = Math.max(STAND_SPEED, STOP_LAND * this.stopFrom * runShare(this.stopFrom, g.legReach));
     if (speed <= landBy) return 0;
-    return timeToSlow(this.vNow, this.goal, landBy, PREDICT_MOST, _slowedAt);
+    return timeToSlow(this.vNow, this.goal, landBy, PREDICT_MOST, _slowedAt, this.footing);
   }
 
   /** Whether the game is bringing a moving body to a stop (`intend`), and if so where it comes to rest from where it
@@ -2186,7 +2196,7 @@ export class LegIK {
     const seen = this.restFor;
     const same = seen.vx === this.vNow.x && seen.vz === this.vNow.z && seen.gx === this.goal.x && seen.gz === this.goal.z;
     if (!same) {
-      timeToSlow(this.vNow, this.goal, RESTED_SPEED, PREDICT_MOST, _slowedAt);
+      timeToSlow(this.vNow, this.goal, RESTED_SPEED, PREDICT_MOST, _slowedAt, this.footing);
       this.restFound.set(_slowedAt.x, 0, _slowedAt.z);
       seen.vx = this.vNow.x;
       seen.vz = this.vNow.z;
@@ -2387,11 +2397,19 @@ export class LegIK {
     return ((q.x - g.pelvisAt.x) * g.pelvisSide.x + (q.z - g.pelvisAt.z) * g.pelvisSide.z) * g.legSide;
   }
 
+  /** How much further out a heavy body's feet land as it's sent back against its way (m at a man's scale). */
+  private bracedOut(): number {
+    const speed = Math.hypot(this.vNow.x, this.vNow.z), sent = Math.hypot(this.goal.x, this.goal.z);
+    if (speed < 1e-3 || sent < 1e-3) return 0;
+    const against = Math.max(0, -(this.vNow.x * this.goal.x + this.vNow.z * this.goal.z) / (speed * sent));
+    return BRACED_OUT * Math.max(0, 1 - this.footing.brake / QUICK.brake) * against * Math.min(1, speed / BRACED_SPEED);
+  }
+
   /** Moves a moving foot's landing `q` in towards the pelvis's middle to a walk's or a run's track, if it is further
    *  out, as far as the body goes the way it faces (sideways, a person's feet aren't in a line: drawn in strafing
    *  with a shot drawn, a foot landed by the middle was across it once the pelvis turned, and went again early). */
   private drawToTrack(g: GaitFrame, q: Vec3): void {
-    const track = (WALK_TRACK + (RUN_TRACK - WALK_TRACK) * runShare(g.speed, g.legReach)) * g.scale;
+    const track = (WALK_TRACK + (RUN_TRACK - WALK_TRACK) * runShare(g.speed, g.legReach) + this.bracedOut()) * g.scale;
     const ahead = _trackAhead.set(0, 0, 1).transformDirection(g.rootMatrix);
     const facing = Math.max(0, ahead.x * g.travel.x + ahead.z * g.travel.z);
     const over = (this.lateral(q) - track) * smooth((facing - TRACK_FACING) / (1 - TRACK_FACING));

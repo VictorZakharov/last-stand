@@ -73,6 +73,8 @@ interface Limits {
 /** a two-hander's: a sword's ceiling over the square root of its head's several times the inertia; its speed built
  *  over five frames and died away over a fifth of a second, carried half a right angle on */
 const HEAVY: Limits = { turnMost: 1200, riseLeast: 80, fallLeast: 200, carryLeast: 45 };
+/** ...in a chain, where the way on is the next cut's wind-up, and out of the view's side */
+const HEAVY_CHAINED: Limits = { ...HEAVY, fallLeast: 75, carryLeast: 30 };
 /** a one-hander's: the sword cuts' ceiling */
 const LIGHT: Limits = { turnMost: 2000, riseLeast: 50, fallLeast: 120, carryLeast: 30 };
 /** its speed built from this share of its fastest, and died away to this share */
@@ -290,8 +292,9 @@ export function describeMomentum(swing: Momentum, at: (i: number) => string): st
 }
 
 /** A swing's problems against its weight's limits (`at` says a frame's index as words). */
-export function momentumProblems(swing: Momentum, at: (i: number) => string): string[] {
-  const limits = swing.heavy ? HEAVY : LIGHT;
+export function momentumProblems(swing: Momentum, at: (i: number) => string, ofChain = false): string[] {
+  const heavy = ofChain ? HEAVY_CHAINED : HEAVY;
+  const limits = swing.heavy ? heavy : LIGHT;
   const weight = swing.heavy ? 'a two-hander' : 'a one-hander';
   const problems: string[] = [];
   if (swing.turn > limits.turnMost) {

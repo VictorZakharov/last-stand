@@ -15,6 +15,17 @@ export interface GuardOptions {
 const blocking = (hero: Player): boolean => Boolean(hero.channel?.skill.def.block);
 const shieldHeld = () => ({ m2: true });
 
+/** what a blow meant for the shield would take (health) */
+const CONTROL_HIT = 40;
+
+/** Why a blow got through: how much of it did, and what the hero and his shield hold after it. */
+function told(hero: Player, through: number): string {
+  const { blockAmount, armor } = hero.stats;
+  const raised = hero.channel?.skill.def.block ?? 0;
+  return `${through} of ${CONTROL_HIT} got through, the shield ${hero.gear.shield ? 'on' : 'off'} his arm, `
+    + `holding ${blockAmount} times ${raised}, armour ${armor}`;
+}
+
 type Check = (condition: boolean, message: string) => void;
 type GuardView = 'third' | 'first';
 
@@ -39,12 +50,15 @@ async function checkAttackWindow(scenario: ViewCase): Promise<void> {
   await lab.step(20, shieldHeld);
   check(blocking(hero), `${view}: shield was never raised`);
   moments.push(await lab.screen(`${view}-guard`));
-  check(hurtPlayer(hero, 40) === 0, `${view}: raised guard did not block the frontal control hit`);
+  // (a picture steps the game with nothing held, and the shield comes down)
+  await lab.step(5, shieldHeld);
+  const through = hurtPlayer(hero, CONTROL_HIT);
+  check(through === 0, `${view}: raised guard did not block the frontal control hit: ${told(hero, through)}`);
 
   await lab.step(1, () => ({ m0: true, m2: true }));
   check(hero.casting?.skill.def.impl === 'cleave', `${view}: attack could not begin while blocking`);
   check(!blocking(hero), `${view}: raised block remained active during the swing`);
-  check(hurtPlayer(hero, 40) === 40, `${view}: swing did not expose the hero to a frontal hit`);
+  check(hurtPlayer(hero, CONTROL_HIT) === CONTROL_HIT, `${view}: swing did not expose the hero to a frontal hit`);
   let protectedSwingFrames = 0;
   const watchSwing = (): void => {
     if (hero.casting && blocking(hero)) protectedSwingFrames++;
@@ -57,21 +71,23 @@ async function checkAttackWindow(scenario: ViewCase): Promise<void> {
   await lab.step(15, shieldHeld);
   check(protectedSwingFrames === 0, `${view}: shield protected an unfinished swing`);
   moments.push(await lab.screen(`${view}-guard-returned`));
+  await lab.step(5, shieldHeld);
   hero.guardUntil = 0;
-  check(hurtPlayer(hero, 40) === 0, `${view}: resumed guard did not block`);
+  const after = hurtPlayer(hero, CONTROL_HIT);
+  check(after === 0, `${view}: resumed guard did not block: ${told(hero, after)}`);
 }
 
 function checkFailedCasts(scenario: ViewCase): void {
   const { hero, check, view } = scenario;
-  // A failed Power Strike must leave the current channel and its visual ward alone.
-  const power = hero.known.get('powerStrike')!;
+  // A failed Iron Bellow must leave the current channel and its visual ward alone.
+  const bellow = hero.known.get('ironBellow')!;
   const original = hero.channel;
-  hero.cooldowns.set('powerStrike', 5);
-  check(!hero.tryCast(power, '3') && hero.channel === original, `${view}: cooldown failure dropped the guard`);
-  hero.cooldowns.delete('powerStrike');
+  hero.cooldowns.set('ironBellow', 5);
+  check(!hero.tryCast(bellow, '4') && hero.channel === original, `${view}: cooldown failure dropped the guard`);
+  hero.cooldowns.delete('ironBellow');
   const energy = hero.energy;
   hero.energy = 0;
-  check(!hero.tryCast(power, '3') && hero.channel === original, `${view}: energy failure dropped the guard`);
+  check(!hero.tryCast(bellow, '4') && hero.channel === original, `${view}: energy failure dropped the guard`);
   hero.energy = energy;
 }
 

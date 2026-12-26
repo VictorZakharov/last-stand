@@ -17,8 +17,8 @@ import type { SkillDef, SkillKey } from '../../../src/types';
 
 /** The skills cast standing close to what they strike (a blow, a self-cast, a short dash), else from afar. */
 const CLOSE = new Set([
-  'bloodrush', 'bullRush', 'cleave', 'crescent', 'glacialNova', 'ironBellow', 'potion', 'powerStrike', 'raiseShield',
-  'rampage', 'savageFists', 'tempest', 'twinFangs', 'unchained', 'wrath',
+  'bloodrush', 'bullRush', 'cleave', 'crescent', 'glacialNova', 'ironBellow', 'potion', 'raiseShield', 'rampage',
+  'savageFists', 'tempest', 'twinFangs', 'unchained', 'wrath',
 ]);
 /** The shots: where their first volley's projectiles end is how they land, read across the aim's line (not the
  *  Splintering Bolt's, which home on the nearest foe by design: aimed at an empty spot they turn to a dummy). */
