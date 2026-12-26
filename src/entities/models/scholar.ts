@@ -1158,7 +1158,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // upright, his hand turned round 180 degrees letting it go, 7.8 degrees a frame)
     // (and kept beyond its edge, where he let it go, till it's over upright, then back to his page: going back at once, his
     // hand went in under the page still lifted over his right page, through it)
-    const reach = smooth(span(turnK, 0.02, 0.84, 0.24)) * turning;
+    // (there and back over a quarter of the turn and a little: over 0.24 of it, his hand turned 5.2 degrees in a frame
+    // on its way back)
+    const reach = smooth(span(turnK, 0.02, 0.84, 0.26)) * turning;
     // (in his hand till he lets it go)
     holding = pageK <= LET_GO ? reach : 0;
     // (his hand follows the edge only as far as he lifts it, then goes back from there: following it as it fell over, his
