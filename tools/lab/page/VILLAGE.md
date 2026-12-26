@@ -52,6 +52,9 @@ place, never at the end.
   branch alike, on frames of 59 to 114 ms (up to 94 of them the engine's draw) where the chest open and still read 61,
   and passed on the other lent PC. What a first swap alone would pay is counted, not timed (the pipelines made, the
   panels made again). Its canary holds every frame 40 ms.
+- `villageDragTimed.ts`, `panelsTaken.ts`: the panels a swap had taken away are named by the element that held them,
+  as it stood before the drop (one written afresh is off the page by the time it's named). A count alone said 303, and
+  the bag, the stash and the skill bar were each suspected: 299 were the closed pause menu's keyboard and mouse.
 - `villageFires.ts`: "1 of 28 fires' shaders told elsewhere" was the Hall of Records' hearth, dark in play since
   #1076: its room is built at the world's middle and then set 7.8 m before the living room, and its fire kept the place
   it was built at (`firesMoved` in `src/world/fire.ts` tells it again). The fires are the whole scene's (a room's

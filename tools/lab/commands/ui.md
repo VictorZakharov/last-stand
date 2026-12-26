@@ -215,6 +215,10 @@ clicked, the menu closed and opened again on Settings, the cookie `last-stand-pa
 likewise; `--canary` loses the cookie before it opens again, which must be caught; the cookie taken away after),
 the tabs switched in turn (`pauseTabSwitch`, `page/uiTabSwitch.ts`: each page read off the engine's canvas the frame
 it's switched to and once settled, the two alike; `--canary` hides the page its first frame, which must be caught),
+the hero's keys given other skills while the menu is closed (`pauseRebound`: every key another skill, then none on the
+right button and 1, then his own again; each time the Controls page it opens on held to the same page written from
+nothing, its markup and its pixels, with the panels each change made again; `--canary` leaves a key saying a skill it
+no longer has),
 the way out of a run (To Village) held as a player holds it
 (`pauseAbandon`, `page/uiAbandonHeld.ts`: clicked, it says to hold and stays, in its label's own font, on its line and
 with room either side (`page/uiHoldWords.ts`); then clicked, held 0.9 s, let go for

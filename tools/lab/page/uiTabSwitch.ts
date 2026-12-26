@@ -26,7 +26,7 @@ const CHANGED_MOST = 0.005;
 const firstSwitch: ImageData[] = [];
 
 /** The pages' cell as it's drawn on the engine's canvas, this frame. */
-function pagesNow(): ImageData {
+export function pagesNow(): ImageData {
   const cell = document.querySelector('#pause .pb-pages');
   if (!cell) throw new Error('pauseTabSwitch: the pause menu has no pages\' cell');
   const box = boxOf(cell);
@@ -34,7 +34,7 @@ function pagesNow(): ImageData {
 }
 
 /** Frames stepped until no text is left to paint (`labelsWaiting`), at most `SETTLE_MOST`; how many. */
-async function settle(lab: Lab): Promise<number> {
+export async function settle(lab: Lab): Promise<number> {
   let frames = 0;
   do {
     await lab.step(1);

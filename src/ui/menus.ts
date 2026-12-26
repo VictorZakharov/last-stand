@@ -68,6 +68,7 @@ import { QUALITY, type QualitySetting } from '../data/quality';
 import { BIOMES } from '../data/biomes';
 import { bestStart, type Bests } from '../game/biome';
 import { cachedId, classNameKept, idOpen, showId, idHas, setIdClass, readWhenWritten } from './domCache';
+import { morphInto } from './morph';
 import { heldHour, holdHour, hourNow } from '../game/clock';
 import { isCoop, isGuest, isHost, runsOthersFight } from '../net/role';
 import { sideOf, versusOn, versusRoom } from '../net/versus';
@@ -131,12 +132,14 @@ const newIds = new Set<string>();
 /** Gear given up in the lobby is thrown on the floor, where it can be picked up again. */
 const toss = (it: Item | undefined, at?: { x: number; z: number } | null): void => { if (it) throwItem(it, at ?? undefined); };
 
-// Replacing identical diagrams discards the panels and SVGs prepared for the first Escape.
+// Replacing identical diagrams discards the panels and SVGs prepared for the first Escape. Where a skill changed, its
+// key alone is written (`morph.ts`): written afresh, a weapon taken off in the bag had all 299 panels of the closed
+// pause menu's diagrams made again, 25 ms of the frame after the drop.
 const controlsMarkup = new WeakMap<Element, string>();
 function setControlsHelp(el: Element, html: string, diagrams: boolean): void {
   if (controlsMarkup.get(el) === html) return;
   el.classList.toggle('diagrams', diagrams);
-  el.innerHTML = html;
+  morphInto(el, html);
   controlsMarkup.set(el, html);
 }
 
@@ -255,10 +258,11 @@ function mouseDiagram(id: string): string {
   const btn = (k: SkillKey, side: string): string => {
     const sk = skillOn(k);
     return `<div class="ms-label ${side}" style="--c:${sk?.color ?? 'var(--ink-dim)'}"><span class="ms-what">${side === 'lb' ? 'Left' : 'Right'} click${sk?.hold ? ' <em>hold</em>' : ''}</span>` +
-      `<span class="ms-do">${sk ? `${sk.icon}${sk.name}` : '—'}</span></div>`;
+      `<span class="ms-do${sk?.art ? ' art' : ''}">${sk ? `${sk.icon}${sk.name}` : '—'}</span></div>`;
   };
   const l = skillOn('mouse0')?.color ?? '#555', r = skillOn('mouse2')?.color ?? '#555';
-  return `<div class="ms" aria-label="Mouse controls">
+  // (keyed for the kit: its drawing, made again as a button's colour changes, leaves the callouts' panels as they are)
+  return `<div class="ms" data-kit-keyed="" aria-label="Mouse controls">
     <svg viewBox="0 0 460 170" aria-hidden="true">
       <defs>
         <linearGradient id="${id}-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3026"/><stop offset="1" stop-color="#110d0a"/></linearGradient>
