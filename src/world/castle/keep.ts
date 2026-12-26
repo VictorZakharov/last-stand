@@ -20,7 +20,10 @@ import { dressWalls } from './roomWalls';
 import { doorCase } from './stonework';
 import { buildStorey } from './storey';
 import { opening } from './wallwork';
-import { SIDES, type Side } from './ward';
+
+/** the keep's outer walls */
+export const SIDES = ['north', 'south', 'west', 'east'] as const;
+export type Side = (typeof SIDES)[number];
 
 /** how high the courses left of an inner wall are, seen from above, and of an outer one (m) */
 const LEFT = { inner: 1.0, outer: 0.35 };

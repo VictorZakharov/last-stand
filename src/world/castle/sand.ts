@@ -1,14 +1,14 @@
 // The recruits' sand: its kerb of logs staked down, two pells dressed as men to strike at, the archery butt, and the
 // racks along the west wall under their pentice.
-import { PLACES, SAND_R, WARD } from '../../data/castle';
+import { PLACES, SAND_R } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { piece, standing } from '../solids';
+import { piece } from '../solids';
 import { butt, openHelm, spearRack } from './armouryPieces';
 import { log } from './hearths';
 import { board, fine, framed, stud, turned } from './joinery';
-import { add, at, pole, type Yard } from './kit';
+import { add, at, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { slates, SMALL_SLATE } from './roofing';
 import { bucket, coopered } from './stores';
@@ -116,7 +116,8 @@ function rack(node: Node, mats: CastleMats): void {
 /** The training ground: a low kerb of logs round the sand, pells to strike at, an archery butt and the arms. */
 export function training(yard: Yard): void {
   const { mats, group } = yard;
-  const [x, z] = PLACES.sand;
+  const { x, z } = PLACES.sand;
+  const here = nook(yard, PLACES.sand);
   const kerb = piece(group, 'sand kerb');
   kerb.position.set(x, 0, z);
   const logs = 18, r = SAND_R + 0.35;
@@ -137,22 +138,27 @@ export function training(yard: Yard): void {
   for (const [px, pz, turn] of [[-3.1, -2.3, 0.7], [-3.7, 0.9, 1.4]]) {
     const dummy = at(yard, 'pell', x + px, z + pz, turn);
     pell(dummy, mats, px < -3.5 ? 4 : 7);
-    standing(dummy, group, yard.obstacles, { h: 1.9, one: true });
+    stand(yard, dummy, { h: 1.9, one: true });
   }
-  const target = at(yard, 'archery butt', x + 1.2, WARD.half - 1.2, Math.PI);
-  const large = framed(target, 0, 0, 0);
-  large.scale.setScalar(1.28);
-  butt(large, mats);
-  standing(target, group, yard.obstacles);
-  const spears = at(yard, 'arms rack', -WARD.half + 0.42, z + 1.4, Math.PI / 2);
+  // (the archers shoot behind the keep, where nobody crosses)
+  const range = nook(yard, PLACES.range);
+  for (const left of [-1.1, 1.1]) {
+    const target = range.at('archery butt', left, 0, left * 0.03);
+    const large = framed(target, 0, 0, 0);
+    large.scale.setScalar(1.28);
+    butt(large, mats);
+    stand(yard, target);
+  }
+  const arms = nook(yard, PLACES.arms);
+  const spears = arms.at('arms rack', 0, 0.42);
   rack(spears, mats);
-  standing(spears, group, yard.obstacles);
-  const tub = at(yard, 'wasters', -WARD.half + 0.95, z + 3.45);
+  stand(yard, spears);
+  const tub = arms.at('wasters', -1.5, 1.7);
   wasters(tub, mats);
-  standing(tub, group, yard.obstacles);
-  const rest = at(yard, 'recruits bench', -WARD.half + 0.85, z - 1.6, Math.PI / 2);
+  stand(yard, tub);
+  const rest = here.at('recruits bench', 5.9, 0.4, -Math.PI / 2);
   bench(rest, mats, 1.7);
   bucket(rest, mats, 1.1, 0, 0.05);
   stud(rest, 0, 0.46, 0.176, 0.008, mats.iron);
-  standing(rest, group, yard.obstacles);
+  stand(yard, rest);
 }

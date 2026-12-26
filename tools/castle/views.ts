@@ -1,9 +1,12 @@
 // The castle studio's cameras (tools/castle): each a place it stands, what it looks at (m, the ward's frame) and its
 // field of view. `top` ones stand where the game's top view does, so the south wall is cut away as it is in play.
 import { CAMERA } from '../../src/data/balance';
-import { PLACES, WARD } from '../../src/data/castle';
-import { byFountain, GARDEN, POSTERN } from '../../src/data/castleGarden';
+import { ANVIL_AT, ARRIVE, PLACES, WAY_BACK } from '../../src/data/castle';
+import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
+import {
+  byWall, COURT, groundAt, KEEP, KEEP_FLOOR, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
+} from '../../src/data/castlePlan';
 import { LANDING } from '../../src/world/castle/sweepLine';
 
 export interface View { from: [number, number, number]; to: [number, number, number]; fov: number; top?: boolean;
@@ -12,8 +15,8 @@ export interface View { from: [number, number, number]; to: [number, number, num
   /** how high he stands on the great stair, between the floors (m) */
   stands?: number }
 
-/** The game's top view of (x, z) at `zoom`. */
-function top(x: number, z: number, zoom: number, floor = 0): View {
+/** The game's top view of (x, z) at `zoom`, him on a floor `floor` up, `up` stairs or not. */
+function top(x: number, z: number, zoom: number, floor = 0, up = floor > 0): View {
   const distance = CAMERA.distance * zoom;
   const pitch = CAMERA.pitch;
   return {
@@ -21,7 +24,8 @@ function top(x: number, z: number, zoom: number, floor = 0): View {
     to: [x, floor + 0.9, z],
     fov: CAMERA.fov,
     top: true,
-    up: floor > 0,
+    up,
+    stands: floor,
   };
 }
 
@@ -30,6 +34,24 @@ const near = ([x, z]: readonly [number, number], off: [number, number, number], 
   from: [x + off[0], off[1], z + off[2]], to: [x, look, z], fov,
 });
 
+/** The game's top view of the ward, him at (x, z) on the ground there, or on the walls. */
+const over = (x: number, z: number, zoom: number, floor = groundAt(x, z)): View => top(x, z, zoom, floor, floor > 3);
+/** A view of what's stood in `frame`, from `off` it (its left, up, out), its heights from the ground there. */
+function at(frame: Frame, off: [number, number, number], look = 1.1, fov = 40): View {
+  const spot = within(frame, off[0], off[2]);
+  const ground = groundAt(frame.x, frame.z);
+  return { from: [spot.x, ground + off[1], spot.z], to: [frame.x, ground + look, frame.z], fov };
+}
+/** A view by a face's height, `eye` over the ground at each end. */
+const seen = (from: Spot, to: Spot, eye = 1.7, look = 1.7, fov = 62): View => ({
+  from: [from[0], groundAt(...from) + eye, from[1]], to: [to[0], groundAt(...to) + look, to[1]], fov,
+});
+/** A view from the walk by the `nth` stretch, `along` it, to a spot. */
+function walk(nth: number, along: number, to: [number, number, number], fov = 66): View {
+  const { x, z } = byWall(nth, along, 0.2);
+  return { from: [x, WALLS.walk + 1.7, z], to, fov, stands: WALLS.walk, up: true };
+}
+
 /** A view upstairs, its heights from that floor. */
 const above = (from: [number, number, number], to: [number, number, number], fov = 62): View => ({
   from: [from[0], from[1] + UPPER.top, from[2]], to: [to[0], to[1] + UPPER.top, to[2]], fov, up: true,
@@ -37,35 +59,67 @@ const above = (from: [number, number, number], to: [number, number, number], fov
 
 export const VIEWS: Record<string, View> = {
   // sorted
-  anvil: near(PLACES.anvil, [3.6, 2.3, 2.4]),
-  arch: { from: [-9.4, 2.4, 6.4], to: [-16.9, 1.6, 2.9], fov: 48 },
-  arrive: { from: [-14.6, 2.6, 3.6], to: [0, 2.6, -3], fov: 62 },
-  east: { from: [2, 5, 3], to: [16, 1.2, -1], fov: 55 },
-  fire: near(PLACES.fire, [3.4, 2.4, 4.2]),
-  fountain: near(byFountain(0, 0), [4.6, 2.5, 4.2], 1.3, 50),
-  garden: { from: [GARDEN.x0 + 1.4, 3.4, GARDEN.z + 0.9], to: [GARDEN.x1, 0.6, GARDEN.z - 0.6], fov: 66 },
-  gardenback: { from: [GARDEN.x1 - 1.2, 3.6, GARDEN.z + 4.6], to: [GARDEN.x0, 3.4, GARDEN.z - 3], fov: 66 },
-  gardener: near(byFountain(1.3, 9.4), [2.5, 1.7, -0.9], 1.1, 46),
-  gardenover: { from: [GARDEN.x + 5, 25, GARDEN.z + 27], to: [GARDEN.x - 5, 0, GARDEN.z - 3], fov: 52 },
-  gate: { from: [-1.6, 2.2, 10.4], to: [0.2, 2.4, 19], fov: 58 },
-  keep: { from: [0, 4.2, 9], to: [0, 6.8, -17], fov: 62 },
-  kitchen: near(PLACES.cauldron, [-4.2, 3, 3.4]),
-  mews: near(PLACES.mews, [-3.4, 2.2, 3]),
-  over: { from: [16, 26, 38], to: [0, 0, -3], fov: 45 },
-  postern: { from: [12.6, 2.7, 7.6], to: [WARD.half, 1.5, POSTERN.z], fov: 52 },
-  roses: near(byFountain(5.9, 0), [-3.6, 1.8, 1.6], 1.5, 55),
-  butterflies: near(byFountain(5.6, 5.8), [-2.3, 1.0, -2.1], 0.75, 52),
-  rotunda: near(byFountain(14.6, 0), [-5.6, 2.1, 3], 1.9, 50),
-  sand: near(PLACES.sand, [6.2, 3.4, 3.2]),
-  stable: { from: [8.6, 2.2, 0.6], to: [14.5, 1.3, -1.6], fov: 55 },
-  table: near(PLACES.table, [3.6, 2.6, 3.6]),
-  top: top(0, 2, 1),
-  topfar: top(0, 0, 1.15),
-  topgarden: top(GARDEN.x, GARDEN.z + 1, 1),
-  topgardennear: top(GARDEN.x + 4, GARDEN.z + 7, 0.5),
-  topnear: top(-9, 6, 0.6),
-  well: near(PLACES.well, [3.4, 2.4, 3.4]),
-  west: { from: [-3, 5, 3], to: [-17, 1.2, -4], fov: 55 },
+  anvil: at(ANVIL_AT, [2.6, 2.3, 3.4]),
+  arch: at({ ...WAY_BACK, turn: WAY_BACK.facing }, [2.4, 2.2, 7], 1.7, 52),
+  arrive: seen([ARRIVE.x + 1, ARRIVE.z + 1.4], [-3, -8], 2.6, 4.4, 70),
+  barracks: at(PLACES.barracks, [4, 2.4, 9], 1.8, 58),
+  bird: { from: [58, 62, 52], to: [2, 0, -14], fov: 48 },
+  birdback: { from: [-62, 58, -82], to: [0, 0, -18], fov: 48 },
+  birdhigh: { from: [2, 118, -14], to: [2, 0, -15], fov: 48 },
+  butterflies: near(byFountain(5.6, 5.8), [-2.3, COURT + 1.0, -2.1], COURT + 0.75, 52),
+  court: seen([12, -5], [-14, -13], 2.6, 2.6, 66),
+  fire: at(PLACES.fire, [3.4, 2.4, 4.2]),
+  fountain: near(byFountain(0, 0), [4.6, COURT + 2.5, 4.2], COURT + 1.3, 50),
+  garden: { from: [GARDEN.x0 + 1.4, COURT + 3.4, GARDEN.z + 0.9], to: [GARDEN.x1, COURT + 0.6, GARDEN.z - 0.6], fov: 66 },
+  gardenback: { from: [GARDEN.x1 - 1.2, COURT + 3.6, GARDEN.z + 4.6], to: [GARDEN.x0, COURT + 3.4, GARDEN.z - 3], fov: 66 },
+  gardener: near(byFountain(1.3, 9.4), [2.5, COURT + 1.7, -0.9], COURT + 1.1, 46),
+  gardenover: { from: [GARDEN.x + 5, 26, GARDEN.z + 27], to: [GARDEN.x - 5, COURT, GARDEN.z - 3], fov: 52 },
+  gate: seen([2.4, 11], [7, 24], 2.2, 3.2, 62),
+  gateout: { from: [7, 2.4, 41], to: [7, 4.4, 26], fov: 66 },
+  inner: seen([-4, 12.6], [-5, 1.2], 2.2, 2.6, 62),
+  keep: seen([0.6, 4], [0, -16], 2.2, 7.6, 70),
+  keepback: { from: [14, 9, -58], to: [-2, 7, -40], fov: 66 },
+  keepdoor: seen([3.4, -8], [0, -16], 1.9, 3.4, 62),
+  keepeast: { from: [30, 8, -8], to: [14, 7, -30], fov: 66 },
+  kitchen: at(PLACES.cauldron, [-4.2, 3, 4.4]),
+  marshal: seen([24.4, -14], [21.6, -34], 2.4, 2, 66),
+  mews: at(PLACES.mews, [-3.4, 2.2, 4]),
+  over: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 },
+  postern: at(POSTERN_AT, [-3.4, 2.6, 9], 2.6, 56),
+  posternout: at(within(POSTERN_AT, 0, 0, Math.PI), [3.4, 2.6, 10], 2.8, 58),
+  ramp: seen([-9, 8.6], [-22, 0.4], 2.4, 1.4, 58),
+  roses: near(byFountain(5.9, 0), [-3.6, COURT + 1.8, 1.6], COURT + 1.5, 55),
+  rotunda: near(byFountain(14.6, 0), [-5.6, COURT + 2.1, 3], COURT + 1.9, 50),
+  sand: at(PLACES.sand, [6.2, 3.4, 3.2]),
+  smithy: at(PLACES.smithy, [-3, 2.4, 6.4], 1.5, 58),
+  spiral: seen([12.6, 9.6], [SPIRALS[0].at.x, SPIRALS[0].at.z], 2.2, 3, 60),
+  stable: at(PLACES.stable, [5, 2.4, 8], 1.5, 58),
+  stalls: at(PLACES.provisions, [2, 2.2, 6], 1.4, 58),
+  steps: seen([-10, 9], [-5, 2], 1.9, 2.2, 60),
+  table: at(PLACES.table, [3.6, 2.6, 3.6]),
+  top: over(-4, 9, 1),
+  topclimb: over(24, -10, 1, 3.8),
+  topcourt: over(-3, -5, 1),
+  topfar: over(0, 6, 1.15),
+  topgarden: over(GARDEN.x, GARDEN.z + 1, 1),
+  topgardennear: over(GARDEN.x + 4, GARDEN.z + 7, 0.5),
+  topgate: over(6.6, 17, 1),
+  topkeep: over(4, -12, 1),
+  topkitchen: over(-25, -20, 1),
+  topnear: over(-9, 9, 0.6),
+  topnorth: over(6, -48.6, 1),
+  topwalkeast: over(byWall(5, 11, 0.2).x, byWall(5, 11, 0.2).z, 1, WALLS.walk),
+  topwalknorth: over(byWall(8, 11, 0.2).x, byWall(8, 11, 0.2).z, 1, WALLS.walk),
+  topwalksouth: over(byWall(3, 12, 0.2).x, byWall(3, 12, 0.2).z, 1, WALLS.walk),
+  topwalkwest: over(byWall(2, 12, 0.2).x, byWall(2, 12, 0.2).z, 1, WALLS.walk),
+  topwest: over(-24, 6, 1),
+  walkeast: walk(5, 9, [31, 5, -34]),
+  walknorth: walk(8, 6, [-20, 6, -52]),
+  walksouth: walk(3, 9, [22, 4, 14]),
+  walkwest: walk(2, 20, [0, KEEP_FLOOR + 3, KEEP.z]),
+  well: at(PLACES.well, [3.4, 2.4, 3.4]),
+  west: seen([-4, 14], [-24, 8], 3.6, 1.6, 62),
+  yard: seen([5.4, 19], [-6, 0], 2.4, 5, 70),
 };
 
 /** The keep's inside. */

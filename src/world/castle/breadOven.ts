@@ -3,18 +3,16 @@
 import { Attribute, Vec3, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { standing } from '../solids';
 import { Laid } from './eased';
 import { loaf } from './food';
 import { log } from './hearths';
 import { board, fine, framed, SECTIONS, trim } from './joinery';
-import { add, at, pole, type Yard } from './kit';
+import { PLACES } from '../../data/castle';
+import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { bent } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-/** where it stands in the ward (m) */
-const AT = [16.8, 8.98] as const;
 /** its base's top, the arch's spring over it and the arch's radius (m) */
 const TOP = 0.965, SPRING = 1.216, ARCH = 0.483;
 
@@ -102,8 +100,8 @@ const liftAt = (sx: number, sy: number, sz: number): number => Math.sin(sy * 21 
 
 /** The oven, and its keep-off circles. */
 export function breadOven(yard: Yard): void {
-  const { mats, group, obstacles } = yard;
-  const oven = at(yard, 'bread oven', AT[0], AT[1]);
+  const { mats } = yard;
+  const oven = nook(yard, PLACES.oven).at('bread oven', 0, 0);
   const rng = mulberry(71);
   // --- its base: two piers of dressed stone and a back, a lintel over the recess the billets are in ---
   for (const side of [-1, 1]) {
@@ -176,5 +174,5 @@ export function breadOven(yard: Yard): void {
       for (let k = -2; k <= 2; k++) fine(bent(rake, [V(k * 0.056, 0.01, 0), V(k * 0.056, -0.07, 0.012), V(k * 0.056, -0.135, 0.055)], 0.008, mats.iron, 5, 5));
     }
   }
-  standing(oven, group, obstacles);
+  stand(yard, oven);
 }

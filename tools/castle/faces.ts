@@ -10,6 +10,9 @@ export const SEEN_AREA = 0.0004;
 
 /** a wall's thickness and more (m): how far off a way out of one is looked for */
 const WALL = 2.5;
+/** thicker than anything built, the keep from turret to turret the most (m): a way out isn't looked for past it, over a
+ *  kilometre of hills */
+const THICKEST = 45;
 /** two faces this near one another (m) are met at once */
 const TOUCHING = 1e-4;
 
@@ -29,6 +32,8 @@ export interface Shared {
 export interface Faces {
   corners: Float32Array;
   parts: Int32Array;
+  /** the parts nothing can be inside of: plants and turf, sheets every one */
+  sheets?: ReadonlySet<number>;
 }
 
 /** The faces' planes: their ways and how far along them each lies. */
@@ -108,14 +113,28 @@ function clipped(one: Flat, other: Flat): Flat {
   return left;
 }
 
-/** Whether two faces' boxes meet. */
-function near(corners: Float32Array, one: number, other: number): boolean {
-  for (let axis = 0; axis < 3; axis++) {
-    const [a, b, c] = [corners[one * 9 + axis], corners[one * 9 + 3 + axis], corners[one * 9 + 6 + axis]];
-    const [d, e, f] = [corners[other * 9 + axis], corners[other * 9 + 3 + axis], corners[other * 9 + 6 + axis]];
-    if (Math.max(a, b, c) < Math.min(d, e, f) - FIGHTS || Math.min(a, b, c) > Math.max(d, e, f) + FIGHTS) return false;
+/** Two faces found lying on each other: how much of them, and the spots just over it that say whether it's seen. */
+interface Lying { one: number; other: number; area: number; lifted: Point[]; way: Point }
+
+/** Each face's box: its least and its most along each axis, six numbers a face. */
+function boxesOf(corners: Float32Array): Float32Array {
+  const boxes = new Float32Array((corners.length / 9) * 6);
+  for (let face = 0; face < corners.length / 9; face++) {
+    for (let axis = 0; axis < 3; axis++) {
+      const [a, b, c] = [corners[face * 9 + axis], corners[face * 9 + 3 + axis], corners[face * 9 + 6 + axis]];
+      boxes[face * 6 + axis] = Math.min(a, b, c);
+      boxes[face * 6 + 3 + axis] = Math.max(a, b, c);
+    }
   }
-  return true;
+  return boxes;
+}
+
+/** Whether two faces' boxes meet. */
+function near(boxes: Float32Array, one: number, other: number): boolean {
+  const [a, b] = [one * 6, other * 6];
+  return boxes[a + 3] >= boxes[b] - FIGHTS && boxes[a] <= boxes[b + 3] + FIGHTS
+    && boxes[a + 4] >= boxes[b + 1] - FIGHTS && boxes[a + 1] <= boxes[b + 4] + FIGHTS
+    && boxes[a + 5] >= boxes[b + 2] - FIGHTS && boxes[a + 2] <= boxes[b + 5] + FIGHTS;
 }
 
 /** the cells the faces are looked up in (m), and the most of them one face is told in: a larger is looked at always */
@@ -136,12 +155,13 @@ interface Cells {
 const cellKey = (i: number, j: number, k: number): number => ((i + 512) * 1024 + j + 512) * 1024 + k + 512;
 const cellOf = (value: number): number => Math.max(-512, Math.min(511, Math.floor(value / CELL)));
 
-function cellsOf(corners: Float32Array): Cells {
+function cellsOf({ corners, parts, sheets }: Faces): Cells {
   const count = corners.length / 9;
   const by = new Map<number, number[]>();
   const always: number[] = [];
   const [least, most]: [Point, Point] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
   for (let face = 0; face < count; face++) {
+    if (sheets?.has(parts[face])) continue;
     const bounds = [0, 1, 2].map((axis) => {
       const values = [0, 3, 6].map((k) => corners[face * 9 + k + axis]);
       const [low, high] = [Math.min(...values), Math.max(...values)];
@@ -164,7 +184,8 @@ function cellsOf(corners: Float32Array): Cells {
   return { by, always, least, most, seen: new Int32Array(count), casts: 0 };
 }
 
-/** Every face whose cells a ray from `from` going `way` passes within `reach`, each once. */
+/** Every face whose cells a ray from `from` going `way` passes within `reach`, each once; and after each cell, how far off its
+ *  far side is, as −1 less it. */
 function* passed(cells: Cells, from: Point, way: Point, reach: number): Generator<number, void, undefined> {
   const { by, always, least, most, seen } = cells;
   const cast = ++cells.casts;
@@ -180,6 +201,8 @@ function* passed(cells: Cells, from: Point, way: Point, reach: number): Generato
       seen[face] = cast;
       yield face;
     }
+    // (all that's met nearer than the cell's far side has been told of)
+    yield -1 - Math.min(next[0], next[1], next[2]);
     const axis = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1 : 2;
     far = next[axis];
     next[axis] += across[axis];
@@ -190,16 +213,40 @@ function* passed(cells: Cells, from: Point, way: Point, reach: number): Generato
 
 const cellsKept = new WeakMap<Faces, Cells>();
 
+/** A face a ray meets: how far off, whether it goes out through it (1) or in (-1), and whose it is. */
+interface Met { far: number; leaves: number; part: number }
+
+/** The part first left more than anything was entered, of what's met within `reach` (m), or -1. */
+function leftOf(met: Met[], reach: number): number {
+  // (a box standing on the ground: its foot, left, and the ground, entered, lie at one distance)
+  met.sort((one, other) => one.far - other.far || other.leaves - one.leaves || one.part - other.part);
+  let left = 0;
+  for (let k = 0; k < met.length && met[k].far * TOUCHING <= reach; k++) {
+    // (a ray through the line two of a part's triangles share meets both)
+    const last = met[k - 1];
+    if (k && met[k].far === last.far && met[k].leaves === last.leaves && met[k].part === last.part) continue;
+    left += met[k].leaves;
+    if (left > 0) return met[k].part;
+  }
+  return -1;
+}
+
 /** The part a point is inside of, where nothing is seen, or -1: on its way out, within `reach` (m), it leaves
  *  more than it has entered. (By the first thing met alone, a wall's stump inside a tower's foot made the foot's inside
  *  look open.) */
 function buried(faces: Faces, planes: Planes, from: Point, way: Point, reach = Infinity): number {
   const { corners, parts } = faces;
   const { normals, offsets } = planes;
-  const cells = cellsKept.get(faces) ?? cellsOf(corners);
+  const cells = cellsKept.get(faces) ?? cellsOf(faces);
   cellsKept.set(faces, cells);
-  const met: { far: number; leaves: number; part: number }[] = [];
+  const met: Met[] = [];
   for (const face of passed(cells, from, way, reach)) {
+    if (face < 0) {
+      // (out of something already, by what's met so far: nothing further off changes that)
+      const inside = met.length > 1 || met[0]?.leaves > 0 ? leftOf(met, -1 - face - TOUCHING * 2) : -1;
+      if (inside >= 0) return inside;
+      continue;
+    }
     const k = face * 3;
     const along = normals[k] * way[0] + normals[k + 1] * way[1] + normals[k + 2] * way[2];
     if (Math.abs(along) < 1e-4) continue;
@@ -210,17 +257,7 @@ function buried(faces: Faces, planes: Planes, from: Point, way: Point, reach = I
     if (!holds(corners, normals, face, at)) continue;
     met.push({ far: Math.round(far / TOUCHING), leaves: Math.sign(along), part: parts[face] });
   }
-  // (a box standing on the ground: its foot, left, and the ground, entered, lie at one distance)
-  met.sort((one, other) => one.far - other.far || other.leaves - one.leaves || one.part - other.part);
-  let left = 0;
-  for (let k = 0; k < met.length; k++) {
-    // (a ray through the line two of a part's triangles share meets both)
-    const last = met[k - 1];
-    if (k && met[k].far === last.far && met[k].leaves === last.leaves && met[k].part === last.part) continue;
-    left += met[k].leaves;
-    if (left > 0) return met[k].part;
-  }
-  return -1;
+  return leftOf(met, Infinity);
 }
 
 const planesKept = new WeakMap<Faces, Planes>();
@@ -247,13 +284,42 @@ function holds(corners: Float32Array, normals: Float32Array, face: number, point
   return true;
 }
 
+/** The faces that look one way, in their planes' order, parted where the next plane is too far off to fight the last. */
+function levelsOf(way: readonly number[], offsets: Float32Array): number[][] {
+  const levels: number[][] = [];
+  way.forEach((face, k) => {
+    if (!k || offsets[face] - offsets[way[k - 1]] > FIGHTS) levels.push([]);
+    levels[levels.length - 1].push(face);
+  });
+  return levels.filter(({ length }) => length > 1);
+}
+
+/** Every two of a level's faces near enough to fight, told to `pair`: swept along the axis they reach furthest on, or a
+ *  floor's thousands were each held against every other. */
+function sweep(
+  level: number[], offsets: Float32Array, boxes: Float32Array, pair: (one: number, other: number) => void,
+): void {
+  const reach = [0, 1, 2].map((axis) => (
+    level.reduce((most, face) => Math.max(most, boxes[face * 6 + 3 + axis]), -Infinity)
+    - level.reduce((least, face) => Math.min(least, boxes[face * 6 + axis]), Infinity)));
+  const axis = reach.indexOf(Math.max(...reach));
+  level.sort((one, other) => boxes[one * 6 + axis] - boxes[other * 6 + axis]);
+  for (let k = 0; k < level.length; k++) {
+    const ends = boxes[level[k] * 6 + 3 + axis] + FIGHTS;
+    for (let j = k + 1; j < level.length && boxes[level[j] * 6 + axis] <= ends; j++) {
+      if (Math.abs(offsets[level[j]] - offsets[level[k]]) <= FIGHTS) pair(level[k], level[j]);
+    }
+  }
+}
+
 /** Every two parts of `faces` that share a plane where it's seen, the largest first. */
 export function sharedPlanes(faces: Faces): Shared[] {
   const { corners, parts } = faces;
   const planes = planesOf(faces);
-  const found = new Map<string, Shared>();
+  const boxes = boxesOf(corners);
+  const lying = new Map<string, Lying[]>();
   const pair = (one: number, other: number): void => {
-    if (!near(corners, one, other)) return;
+    if (!near(boxes, one, other)) return;
     const normal: Point = [0, 1, 2].map((k) => planes.normals[one * 3 + k]) as Point;
     const axis = [0, 1, 2].reduce((most, k) => (Math.abs(normal[k]) > Math.abs(normal[most]) ? k : most), 0);
     const both = clipped(flattened(corners, one, axis), flattened(corners, other, axis));
@@ -270,20 +336,27 @@ export function sharedPlanes(faces: Faces): Shared[] {
       point[axis] = (planes.offsets[one] - normal[u] * point[u] - normal[v] * point[v]) / normal[axis];
       return point.map((value, k) => value + normal[k] * (FIGHTS * 2)) as Point;
     });
-    const seen = lifted.find((point) => buried(faces, planes, point, normal) < 0);
-    if (!seen) return;
     const [a, b] = [parts[one], parts[other]].sort((x, y) => x - y);
     const key = `${a} ${b} ${normal.map((n) => Math.round(n * 20))} ${Math.round(planes.offsets[one] * 200)}`;
-    const shared = found.get(key) ?? { one: a, other: b, area: 0, at: seen, way: normal };
-    shared.area += area;
-    found.set(key, shared);
+    const list = lying.get(key) ?? [];
+    list.push({ one: a, other: b, area, lifted, way: normal });
+    lying.set(key, list);
   };
   for (const way of byWay(planes)) {
-    for (let k = 0; k < way.length; k++) {
-      for (let j = k + 1; j < way.length && planes.offsets[way[j]] - planes.offsets[way[k]] <= FIGHTS; j++) {
-        pair(way[k], way[j]);
-      }
-    }
+    for (const level of levelsOf(way, planes.offsets)) sweep(level, planes.offsets, boxes, pair);
   }
-  return [...found.values()].filter(({ area }) => area >= SEEN_AREA).sort((a, b) => b.area - a.area);
+  const found: Shared[] = [];
+  for (const list of lying.values()) {
+    // (too little of it to be seen wherever it lies: not looked for)
+    if (list.reduce((sum, { area }) => sum + area, 0) < SEEN_AREA) continue;
+    let shared: Shared | null = null;
+    for (const { one, other, area, lifted, way } of list) {
+      const at = lifted.find((point) => buried(faces, planes, point, way, THICKEST) < 0);
+      if (!at) continue;
+      shared ??= { one, other, area: 0, at, way };
+      shared.area += area;
+    }
+    if (shared && shared.area >= SEEN_AREA) found.push(shared);
+  }
+  return found.sort((a, b) => b.area - a.area);
 }

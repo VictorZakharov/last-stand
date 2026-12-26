@@ -4,66 +4,100 @@
 // the watch-fire burns till she does. A slide took the pass road, so till it's dug out the way up is a Wayfarer's
 // Arch: the one on the village's green is temporary (data/places/castle.ts says how to take it down).
 //
-// The ward's frame: x east, z south, the keep along its north side, the gate in its south wall.
+// Its plan (the ring of walls, the two courts, the keep) is data/castlePlan.ts: x east, z south, y up from the lower ward.
 
+import {
+  byWall, FRONT, GATE, GATE_AT, inFrame, KEEP, onWatch, RING, ROOFED, WALLS, within, type Frame, type Spot,
+} from './castlePlan';
 import type { VillageObject } from './village';
 
 /** a point of the ward's floor (x, z) */
-export type WardSpot = readonly [number, number];
+export type WardSpot = Spot;
 
 export const CASTLE_NAME = 'Highwarden';
 
-/** The ward: how far its walls' inner faces are from its middle (m), and the walls' height and thickness. */
-export const WARD = { half: 19, high: 5.4, thick: 1.7 };
-/** the corner towers and the gate's two (m) */
-export const TOWERS = { r: 2.9, high: 8.2, gateR: 2.1, gateHigh: 7.8, gateApart: 4.62 };
-/** the keep across the north side: its half width, how far it stands out into the ward past the wall's face, its height */
-export const KEEP = { half: 8.2, out: 2.4, high: 11.5 };
+/** the keep's door: where it's used, where he stands to use it on the landing before it, and how he comes out of it */
+export const KEEP_DOOR = { at: [KEEP.x, FRONT.wall - 0.1] as WardSpot, stand: [KEEP.x, FRONT.wall + 1.15] as WardSpot, facing: 0 };
 
-/** the keep's door: where it's used, where he stands to use it, and how he comes out of it */
-export const KEEP_DOOR = { at: [0, -15.9] as WardSpot, stand: [0, -14.9] as WardSpot, facing: 0 };
+const { thick } = WALLS;
+/** against the wall's inner face by the `nth` stretch of the ring, `along` it, turned to the ward */
+const against = (nth: number, along: number, off = 0): Frame => byWall(nth, along, thick / 2 + off);
 
-/** the Wayfarer's Arch back to the village: its middle, against the west wall between the smithy and the sand, clear of
- *  the gate, facing the ward */
-export const WAY_BACK = { x: -16.9, z: 2.9, facing: Math.PI / 2 };
+/** the Wayfarer's Arch back to the village: its middle, against the wall east of the gate and clear of it */
+export const ARCH = against(4, 12.1, 1.1);
+export const WAY_BACK = { x: ARCH.x, z: ARCH.z, facing: ARCH.turn };
 /** where he arrives, his back to it */
-export const ARRIVE = { x: -14.4, z: 2.9, facing: Math.PI / 2 };
+export const ARRIVE = ((): { x: number; z: number; facing: number } => {
+  const [x, z] = inFrame(ARCH, 0, 2.5);
+  return { x, z, facing: ARCH.turn };
+})();
 
 /** The village's arch: on the green east of the square, facing it (rad about y: its front to -x). */
 export const VILLAGE_ARCH = { x: 13.6, z: 3, facing: -Math.PI / 2 };
 
-/** what stands in the ward, by its middle (x, z) */
+const standing = (x: number, z: number, turn = 0): Frame => ({ x, z, turn });
+/** What stands in the ward, each by its own frame: its middle and the way it faces, or where its back is to the wall. */
 export const PLACES = {
+  // --- the upper court, before the keep ---
   /** the watch-fire, lit the night the Marshal rode out */
-  fire: [0, -7.6],
-  well: [-5.6, 3.4],
-  /** the smithy's lean-to against the west wall, its forge and its anvil out in front */
-  smithy: [-16.7, -4.2],
-  forge: [-17, -5.4],
-  anvil: [-13.3, -3.6],
-  /** the stable against the east wall: the front of its stalls */
-  stable: [13.4, -1.2],
-  /** the training ground's sand */
-  sand: [-11.6, 10.4],
-  /** the kitchen's cauldron and the herb beds */
-  cauldron: [12.4, 9.4],
-  garden: [15.4, 14.4],
-  /** the mews' perches */
-  mews: [12.6, -12.6],
+  fire: standing(0, -7.4),
   /** the castellan's table */
-  table: [-11.2, -12.2],
-} as const satisfies Record<string, WardSpot>;
+  table: standing(-9.4, -11.3),
+  // --- the kitchen's court, at the keep's kitchen door ---
+  well: standing(-25.6, -9.4),
+  /** the kitchen's cauldron, its oven, the store against the wall and the herb beds */
+  cauldron: standing(-24.6, -23.6),
+  oven: standing(-22.6, -29.4),
+  stores: against(1, 12.4),
+  herbs: standing(-26.6, -35.4),
+  /** the wagon that brings what they can't grow, by the head of the carts' ramp */
+  wagon: standing(-26.7, -4.8, 0.42),
+  // --- the Marshal's own court, on the way to her garden ---
+  /** the mews against the wall, and Wren's block before it */
+  mews: against(6, 22.4),
+  orchard: standing(25.4, -40.4),
+  /** the archers' range behind the keep: the butts at its east end, shot at from the west */
+  range: standing(18.4, -49.6, -Math.PI / 2),
+  // --- the lower ward ---
+  /** the smithy's lean-to against the west wall */
+  smithy: against(2, 13.6),
+  /** the training ground's sand, and the arms and the bench by it against the wall */
+  sand: standing(-12.2, 10),
+  arms: against(3, 5.7),
+  /** the garrison's quarters */
+  barracks: against(3, 13.4),
+  /** the stable against the east wall */
+  stable: against(5, 9.9),
+  /** the traders by the way up from the gate */
+  provisions: standing(13.6, 6.4, -Math.PI / 2 + 0.12),
+  dyer: standing(14.2, 11.4, -Math.PI / 2 - 0.1),
+  bowyer: standing(-4.2, 14.8, 0.55 + Math.PI / 2),
+  /** the watch's board by the gate */
+  orders: standing(2.5, 19.3, 2.1),
+} as const satisfies Record<string, Frame>;
+
+/** where the walls are taken by what's built or stood against them: a stretch, and from where to where along it (m) */
+export const LEANT: readonly (readonly [nth: number, from: number, to: number])[] = [
+  [1, 8.4, 16.6], [2, 6.8, 20.4], [3, 3.4, 20], [4, 9.6, 14.6], [5, 3.6, 16.2], [6, 19.2, 25.6],
+];
+
+/** the smith's anvil, out before the forge, and Wren's falcon's block, before the mews: how far along the wall and out from it */
+export const ANVIL = { left: -0.6, out: 5.7 };
+export const FALCON = { left: -2.6, out: 4.2 };
+export const ANVIL_AT = within(PLACES.smithy, ANVIL.left, ANVIL.out), FALCON_AT = within(PLACES.mews, FALCON.left, FALCON.out);
 
 /** the training ground's radius (m) */
 export const SAND_R = 4.4;
-/** the horses' stalls along the stable: each one's middle (z), the horse in it and its coat */
+/** the horses' stalls along the stable: how far each one's middle is along it, the horse in it and its coat */
 export const STALLS = [
-  { z: -5.4, name: 'Bramble', coat: 'bay' },
-  { z: -2.6, name: 'Old Pepper', coat: 'grey' },
-  { z: 0.2, name: 'Sorrel', coat: 'chestnut' },
+  { left: -4.2, name: 'Bramble', coat: 'bay' },
+  { left: -1.4, name: 'Old Pepper', coat: 'grey' },
+  { left: 1.4, name: 'Sorrel', coat: 'chestnut' },
   // (the Marshal's own mare's: its straw kept fresh)
-  { z: 3.0, name: 'Lantern', coat: null },
+  { left: 4.2, name: 'Lantern', coat: null },
 ] as const;
+/** how far the stable's front is from the wall it's built against (m) */
+export const STABLE_DEEP = 5.6;
 /** a stall's width (m) */
 export const STALL_WIDE = 2.8;
 
@@ -72,6 +106,11 @@ export type Deed = 'stand' | 'guard' | 'hammer' | 'ledger' | 'groom' | 'falcon' 
   | 'fold' | 'knead' | 'lay' | 'polish' | 'prune';
 /** A stop of someone's round: where, facing which way (rad), doing what for how long (s). */
 export interface Stop { at: WardSpot; facing: number; deed: Deed; secs: number }
+/** A stop in `frame`, `left` and `out` of it, facing `turn` from its own way. */
+const by = (frame: Frame, left: number, out: number, turn: number, deed: Deed, secs: number): Stop => {
+  const { x, z, turn: facing } = within(frame, left, out, turn);
+  return { at: [x, z], facing, deed, secs };
+};
 
 /** Those who are talked to: each one's id is their object's and their talk's (data/castleTalk.ts). */
 export type CastleSpeaker = 'castellan' | 'chronicler' | 'falconer' | 'gardener' | 'gateSergeant' | 'housekeeper' | 'quartermaster'
@@ -88,28 +127,28 @@ const EAST = Math.PI / 2, WEST = -Math.PI / 2, SOUTH = 0, NORTH = Math.PI;
 /** The castle's own who are out in the ward, sorted by id (those inside: data/castleKeep.ts). A round's legs are straight: every stop is seen from the one before. */
 export const CASTLE_FOLK: readonly CastleFolk[] = [
   { id: 'castellan', name: 'Isolde Marrin', title: 'Castellan of Highwarden', round: [
-    { at: [-10.82, -11.46], facing: NORTH, deed: 'ledger', secs: 26 },
-    { at: [-7.6, -9.2], facing: SOUTH + 0.5, deed: 'survey', secs: 9 },
-    { at: [-2, -8.6], facing: EAST + 0.4, deed: 'warm', secs: 12 },
-    { at: [-7.6, -9.2], facing: SOUTH, deed: 'survey', secs: 5 },
+    by(PLACES.table, 0.38, 0.74, NORTH, 'ledger', 26),
+    { at: [-5.8, -8.8], facing: SOUTH + 0.5, deed: 'survey', secs: 9 },
+    { at: [-2, -8.4], facing: EAST + 0.4, deed: 'warm', secs: 12 },
+    { at: [-5.8, -8.8], facing: SOUTH, deed: 'survey', secs: 5 },
   ] },
   { id: 'falconer', name: 'Wren Tallis', title: 'Falconer', round: [
-    { at: [11.2, -11.2], facing: SOUTH - 0.6, deed: 'falcon', secs: 24 },
-    { at: [9.4, -9.6], facing: WEST + 0.5, deed: 'falcon', secs: 14 },
+    by(PLACES.mews, -4, 5.6, -0.6, 'falcon', 24),
+    by(PLACES.mews, -5.6, 7, WEST + 0.5, 'falcon', 14),
   ] },
   { id: 'gateSergeant', name: 'Joss Carrow', title: 'Gate Sergeant', round: [
-    { at: [3.4, 14.2], facing: WEST - 0.7, deed: 'stand', secs: 22 },
-    { at: [4.6, 9.4], facing: NORTH + 0.4, deed: 'survey', secs: 10 },
+    { at: [9.6, 18.2], facing: WEST - 0.5, deed: 'stand', secs: 22 },
+    { at: [8.6, 13.4], facing: NORTH + 0.4, deed: 'survey', secs: 10 },
   ] },
   { id: 'smith', name: 'Maud Ferrier', title: 'Smith and Farrier', round: [
-    { at: [-13.95, -3.6], facing: EAST, deed: 'hammer', secs: 30 },
-    { at: [-15.6, -5.2], facing: WEST, deed: 'warm', secs: 7 },
+    by(PLACES.smithy, -0.6, 5.05, SOUTH, 'hammer', 30),
+    by(PLACES.smithy, 1, 3.4, NORTH, 'warm', 7),
   ] },
   { id: 'stablehand', name: 'Tobin Reed', title: 'Stable Hand', round: [
-    { at: [12.63, -2.58], facing: EAST, deed: 'groom', secs: 18 },
-    { at: [10.9, 2.0], facing: EAST, deed: 'stand', secs: 3.5 },
-    { at: [12.63, 0.22], facing: EAST, deed: 'groom', secs: 18.5 },
-    { at: [10.9, 0.2], facing: WEST, deed: 'survey', secs: 6 },
+    by(PLACES.stable, -1.38, STABLE_DEEP + 0.77, NORTH, 'groom', 18),
+    by(PLACES.stable, 3.2, STABLE_DEEP + 2.5, NORTH, 'stand', 3.5),
+    by(PLACES.stable, 1.42, STABLE_DEEP + 0.77, NORTH, 'groom', 18.5),
+    by(PLACES.stable, 1.4, STABLE_DEEP + 2.5, SOUTH, 'survey', 6),
   ] },
 ];
 
@@ -134,33 +173,56 @@ export const folkObjects = (folk: readonly CastleFolk[], floor?: number): Omit<V
 
 /** The rest of the garrison and the household, unnamed: what each wears and their round. */
 export type Livery = 'carrier' | 'cook' | 'guard' | 'page' | 'recruit';
-export interface Hand { livery: Livery; round: readonly Stop[]; /** how high they stand, on the wall-walk (m) */ up?: number }
+export interface Hand {
+  livery: Livery;
+  round: readonly Stop[];
+  /** how high they stand, on the walls or in the keep (m) */
+  up?: number;
+  /** a guard who watches with a bow */
+  bow?: boolean;
+}
+
+/** one who keeps a post, looking out from `frame` */
+const post = ({ x, z, turn }: Frame, up?: number, bow = false): Hand =>
+  ({ livery: 'guard', up, bow, round: [{ at: [x, z], facing: turn, deed: 'guard', secs: 60 }] });
+/** where the walk is kept: a stretch of the ring, and how far along it */
+const WATCH = [[0, 9.5], [1, 13], [2, 12.6], [3, 14], [5, 11.6], [6, 22.5], [7, 9], [8, 12], [9, 19]] as const;
+/** the archers' towers: every one that's open, out by its parapet */
+const LOOKOUTS: readonly Frame[] = RING.flatMap(([x, z], nth) => {
+  if (nth === GATE_AT || ROOFED.has(nth)) return [];
+  const turn = byWall(nth, 0).turn + Math.PI;
+  return [within({ x, z, turn }, -0.6, 1.9)];
+});
 
 export const CASTLE_HANDS: readonly Hand[] = [
-  // the keep's door
-  { livery: 'guard', round: [{ at: [-2.5, -15.5], facing: SOUTH, deed: 'guard', secs: 60 }] },
-  { livery: 'guard', round: [{ at: [2.5, -15.5], facing: SOUTH, deed: 'guard', secs: 60 }] },
+  // the keep's door, the inner gate and the ramp's
+  post(standing(-2.75, FRONT.edge - 0.75)),
+  post(standing(2.75, FRONT.edge - 0.75)),
+  post(standing(-9.4, -0.9)),
+  post(standing(-20.9, -2.2)),
   // the ward's round
   { livery: 'guard', round: [
-    { at: [6.6, 11.6], facing: NORTH, deed: 'guard', secs: 8 },
-    { at: [7.4, -3.6], facing: EAST, deed: 'guard', secs: 5 },
-    { at: [4.4, -11.4], facing: SOUTH, deed: 'guard', secs: 8 },
-    { at: [7.4, -3.6], facing: WEST, deed: 'guard', secs: 5 },
+    { at: [10.2, 15.4], facing: NORTH, deed: 'guard', secs: 8 },
+    { at: [9.4, 4.4], facing: WEST, deed: 'guard', secs: 5 },
+    { at: [0.6, 5.2], facing: NORTH, deed: 'guard', secs: 8 },
+    { at: [9.4, 4.4], facing: SOUTH, deed: 'guard', secs: 5 },
   ] },
-  // the walls
-  { livery: 'guard', up: WARD.high, round: [{ at: [-WARD.half - 0.7, 4], facing: WEST, deed: 'guard', secs: 60 }] },
-  { livery: 'guard', up: WARD.high, round: [{ at: [WARD.half + 0.7, 7], facing: EAST, deed: 'guard', secs: 60 }] },
+  // the walls, and the gatehouse's roof
+  ...WATCH.map(([nth, along]) => post(onWatch(nth, along), WALLS.walk)),
+  post(standing(GATE.x, GATE.z + 2.6), WALLS.top),
+  ...LOOKOUTS.map((frame) => post(frame, WALLS.top, true)),
+  ...[-1, 1].map((side) => post(standing(GATE.x + side * GATE.drum.apart, GATE.drum.z + 1.1, side * 0.4), WALLS.top, true)),
   { livery: 'cook', round: [
-    { at: [11.43, 9.4], facing: EAST, deed: 'stir', secs: 24 },
-    { at: [12.2, 12.2], facing: EAST, deed: 'survey', secs: 7 },
+    by(PLACES.cauldron, -0.97, 0, EAST, 'stir', 24),
+    by(PLACES.cauldron, 0.6, 2.8, EAST, 'survey', 7),
   ] },
   { livery: 'carrier', round: [
-    { at: [-4.1, 3.4], facing: WEST, deed: 'draw', secs: 12 },
-    { at: [2.4, 5.4], facing: EAST, deed: 'survey', secs: 4 },
-    { at: [10.3, 7.6], facing: EAST + 0.3, deed: 'stand', secs: 8 },
-    { at: [2.4, 5.4], facing: WEST, deed: 'survey', secs: 4 },
+    by(PLACES.well, 1.5, 0, WEST, 'draw', 12),
+    { at: [-22.3, -14.6], facing: EAST, deed: 'survey', secs: 4 },
+    by(PLACES.cauldron, -2.1, 1.8, EAST + 0.6, 'stand', 8),
+    { at: [-22.3, -14.6], facing: SOUTH, deed: 'survey', secs: 4 },
   ] },
 ];
 
 /** the two recruits sparring on the sand (world/castle/spar.ts): their middle, and how far apart they stand (m) */
-export const SPAR = { at: PLACES.sand, apart: 2.239 };
+export const SPAR = { at: [PLACES.sand.x, PLACES.sand.z] as WardSpot, apart: 2.239 };

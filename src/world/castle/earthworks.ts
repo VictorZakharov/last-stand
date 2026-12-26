@@ -1,32 +1,34 @@
-// The ward's trodden earth: one sheet of it tinted by what happens on it (paler where its folk walk their rounds, dark by
+// The ward's trodden earth: a sheet of it on either court, tinted by what happens on it (paler where its folk walk their rounds, dark by
 // the water, black by the forge, green at the walls' feet), the ruts a cart's wheels pressed, hooves' and boots' prints, and
 // what's dropped on it: straw by the horses, chips by the wood, clinker by the forge, stones along the ways' edges.
 import { valueNoise3 } from '../../core/patterns';
-import { CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, WARD, type WardSpot } from '../../data/castle';
+import { PLACES, SAND_R, type WardSpot } from '../../data/castle';
+import { COURT, fromWalls, inFrame, insideRing, KEEP, STEPS, terraceAt, type Frame } from '../../data/castlePlan';
 import { Attribute, Bezier2Curve3, Geometry, Vec3, type Node } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import type { CastleMats } from './mats';
 import { put } from './wallwork';
+import { eased, floorOf, isBuilt, isCovered, isPaved, legAway, LEGS, SOOTY, turfAt, type Leg } from './wardWays';
 
 type Tint = readonly [number, number, number];
-/** Whether a spot is paved or sanded over. */
-type Covered = (x: number, z: number) => boolean;
+/** Whether a spot is paved, sanded or built over: nothing's laid on it. */
+const covered = (x: number, z: number): boolean => isPaved(x, z) || isBuilt(x, z);
 
 const UP = new Vec3(0, 1, 0);
-/** the sheet's cell (m) */
+/** the sheets' cell, and the box they're laid over: x and z from and to (m) */
 const CELL = 0.4;
+const SHEET = [-34.4, 34.4, -56.8, 25.6] as const;
 /** how much ground one tile of the earth's picture covers (m) */
 export const TILE = 2;
 /** where it's wet: by the well, the trough and its puddle, where the smith quenches and where the kitchen throws its water */
-const WET = [[-5.6, 3.4, 3.1], [13.3, -6.3, 1.7], [-14.5, -1.6, 1.0], [13.7, 11.2, 1.3], [16.6, 9.0, 1.0]] as const;
-/** where it's black: the forge and its coal, the watch-fire's ring, the kitchen's fire */
-const SOOTY = [[-16.2, -5.4, 2.7], [-17.8, -7.2, 1.9], [0, -7.6, 5.4], [12.4, 9.4, 1.5]] as const;
-/** the cook's table, from end to end: nothing green under it nor where he stands to it */
-const TABLE: readonly [WardSpot, WardSpot] = [[14.8, 9.05], [14.8, 10.55]];
-/** the cart's way in, from the road to where the wagon stands, and the hay's to the stable: from, by way of, to */
+const WET: readonly (readonly [number, number, number])[] = [
+  [PLACES.well.x, PLACES.well.z, 3.1], [...inFrame(PLACES.stable, -4.8, 6.4), 1.7], [...inFrame(PLACES.smithy, -2.6, 4.5), 1.0],
+  [...inFrame(PLACES.cauldron, 1.8, -1.6), 1.3], [...inFrame(PLACES.oven, 1.6, 1.4), 1.0],
+];
+/** the carts' ways in: from the gate's road to the ramp's foot and to the stable's hay: from, by way of, to */
 const DRIVEN: readonly (readonly [WardSpot, WardSpot, WardSpot])[] = [
-  [[-1.5, 1.5], [-5.2, 0], [-9.1, -4.5]], [[1.6, -2.6], [6.6, -3.4], [11.6, -5.4]],
+  [[5.4, 15.4], [-2, 4.2], [-9.6, 3.4]], [[8, 17.8], [14, 13], inFrame(PLACES.stable, 1.5, 7.4)], [[-24.3, -3.4], [-24.6, -6], [-26.6, -8.4]],
 ];
 /** half the way between a cart's wheels (m) */
 const GAUGE = 0.8;
@@ -40,7 +42,8 @@ class Tinted {
 
   corner(at: Vec3, tint: Tint, way = UP, metres = TILE): number {
     this.colours.push(...tint);
-    return this.laid.corner(at, way, at.x / metres, -at.z / metres);
+    // (what's laid is told how far over the ground it is, not how high)
+    return this.laid.corner(at.setY(at.y + floorOf(at.x, at.z)), way, at.x / metres, -at.z / metres);
   }
 
   quad(a: number, b: number, c: number, d: number, out = UP): void { this.laid.quad(a, b, c, d, out); }
@@ -54,45 +57,8 @@ class Tinted {
   }
 }
 
-/** The legs of every round walked in the ward, from a stop to the next. */
-function trodden(): [WardSpot, WardSpot][] {
-  const legs: [WardSpot, WardSpot][] = [];
-  for (const { round } of [...CASTLE_FOLK, ...CASTLE_HANDS]) {
-    round.forEach(({ at }, k) => {
-      const next = round[(k + 1) % round.length].at;
-      if (round.length > 1 && Math.hypot(next[0] - at[0], next[1] - at[1]) > 1) legs.push([at, next]);
-    });
-  }
-  // (and the ways everyone takes: from the arch's cobbles to the sand, from the fire to the smithy, the stable and the mews)
-  legs.push([[-12.4, 5.2], [-11.6, 7]], [[-3.6, -6.6], [-12.6, -3.8]], [[3.8, -6.2], [11.4, -3.4]], [[3.6, -9.2], [10.4, -11.4]], [[1.8, 9.8], [9.6, 13.2]]);
-  return legs;
-}
-
-const LEGS = trodden();
-
-/** How far (x, z) is from the leg between two spots (m). */
-function legAway(x: number, z: number, [[ax, az], [bx, bz]]: readonly [WardSpot, WardSpot]): number {
-  const [dx, dz] = [bx - ax, bz - az];
-  const share = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(x - ax - dx * share, z - az - dz * share);
-}
-
-/** what's roofed over or matted, where nothing grows: x and z from and to (m) */
-export const COVERED = [[-19, -13.4, -8.6, 0.6], [10.4, 19, -7.2, 5.0], [13.0, 17.4, -17.2, -13.9], [-13.2, -9.2, -14.4, -11.4], [13, 18, 12, 18]] as const;
-
-/** How green the ward's floor is at a spot, 0 to 1: turf in ragged islands, away from where its folk walk and work. */
-export function turfAt(x: number, z: number): number {
-  if (COVERED.some(([x0, x1, z0, z1]) => x > x0 - 0.5 && x < x1 + 0.5 && z > z0 - 0.5 && z < z1 + 0.5)) return 0;
-  const away = LEGS.reduce((least, leg) => Math.min(least, legAway(x, z, leg)), Infinity);
-  const hot = SOOTY.reduce((least, [sx, sz, r]) => Math.min(least, Math.hypot(x - sx, z - sz) - r), Infinity);
-  const patch = valueNoise3(x * 0.3, 9.2, z * 0.3, 11) * 0.7 + valueNoise3(x * 1.1, 4.4, z * 1.1, 12) * 0.3;
-  return eased((patch - 0.42) * 5) * eased((away - 0.75) / 0.9) * eased(hot / 1.2 + 0.4) * eased((legAway(x, z, TABLE) - 0.5) / 0.6);
-}
-
-const eased = (share: number): number => { const at = Math.min(1, Math.max(0, share)); return at * at * (3 - 2 * at); };
-
 /** The earth's colour at a spot, by what's done there. */
-function tintOf(legs: readonly (readonly [WardSpot, WardSpot])[], covered: Covered): (x: number, z: number) => Tint {
+function tintOf(legs: readonly Leg[]): (x: number, z: number) => Tint {
   return (x, z) => {
     const [broad, near, fine] = [valueNoise3(x * 0.23, 3.1, z * 0.23, 5), valueNoise3(x * 0.95, 7.7, z * 0.95, 6), valueNoise3(x * 2.6, 1.3, z * 2.6, 7)];
     const ragged = (near - 0.5) * 0.7 + (fine - 0.5) * 0.3;
@@ -108,37 +74,59 @@ function tintOf(legs: readonly (readonly [WardSpot, WardSpot])[], covered: Cover
     const [wet, soot] = [within(WET), within(SOOTY)];
     value *= (1 - 0.4 * wet) * (1 - 0.42 * soot);
     // (nor does anything green over under a roof)
-    const roofed = COVERED.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) ? 0 : 1;
+    const roofed = isCovered(x, z) ? 0 : 1;
     // (green only where the blades close over it: as green under the thin of it, it read as paint)
-    const foot = Math.max(turf ** 1.8, roofed * eased(1 - (WARD.half - Math.max(Math.abs(x), Math.abs(z)) + ragged * 1.4) / 1.9)) * (1 - soot);
+    const foot = Math.max(turf ** 1.8, roofed * eased(1 - (fromWalls(x, z) + ragged * 1.4) / 1.9)) * (1 - soot);
     // (the walls' feet green over, and soot is greyer than earth)
     return [value * (1 - 0.47 * foot), value * (0.99 - 0.2 * foot), value * (0.95 - 0.47 * foot + 0.1 * soot)];
   };
 }
 
-/** The sheet itself, left out where paving covers it whole. */
-function sheet(tint: (x: number, z: number) => Tint, covered: Covered): Geometry {
-  const laid = new Tinted();
-  const count = Math.ceil((WARD.half * 2 + 0.4) / CELL);
-  const at = (k: number): number => (k / count - 0.5) * (WARD.half * 2 + 0.4);
-  const corners = Array.from({ length: (count + 1) ** 2 }, (_, k) => {
-    const [x, z] = [at(k % (count + 1)), at(Math.floor(k / (count + 1)))];
-    return laid.corner(new Vec3(x, 0, z), tint(x, z));
+/** One court's sheet, left out where paving or a building covers it whole: the upper one's (`up`) runs in under the terrace's
+ *  wall from behind, the lower one's from before it. */
+function sheet(tint: (x: number, z: number) => Tint, up: boolean): Geometry {
+  const made = new Laid();
+  const colours: number[] = [];
+  const [x0, x1, z0, z1] = SHEET;
+  const [across, down] = [Math.ceil((x1 - x0) / CELL), Math.ceil((z1 - z0) / CELL)];
+  // (where its edge under the terrace is at x: the court's stops at the head of its steps)
+  const edgeAt = (x: number): number => (up ? (Math.abs(x - STEPS.x) < STEPS.half + 0.4 ? STEPS.head : terraceAt(x) + 0.35) : terraceAt(x) - 0.35);
+  const spots = Array.from({ length: (across + 1) * (down + 1) }, (_, k): { x: number; z: number; past: boolean } => {
+    const [x, z] = [x0 + (k % (across + 1)) * CELL, z0 + Math.floor(k / (across + 1)) * CELL];
+    const edge = edgeAt(x);
+    return { x, z: up ? Math.min(z, edge) : Math.max(z, edge), past: up ? z > edge : z < edge };
   });
-  for (let row = 0; row < count; row++) {
-    for (let column = 0; column < count; column++) {
-      if ([[0, 0], [1, 0], [1, 1], [0, 1]].every(([right, down]) => covered(at(column + right), at(row + down)))) continue;
-      const first = row * (count + 1) + column;
-      laid.quad(corners[first], corners[first + 1], corners[first + count + 2], corners[first + count + 1]);
+  const corners = new Map<number, number>();
+  const cornerOf = (k: number): number => {
+    let corner = corners.get(k);
+    if (corner === undefined) {
+      const { x, z } = spots[k];
+      colours.push(...tint(x, z));
+      corner = made.corner(new Vec3(x, up ? COURT : 0, z), UP, x / TILE, -z / TILE);
+      corners.set(k, corner);
+    }
+    return corner;
+  };
+  const unseen = ({ x, z }: { x: number; z: number }): boolean => !insideRing(x, z, 0.3) || isPaved(x, z)
+    || (Math.abs(x - KEEP.x) < KEEP.half && Math.abs(z - KEEP.z) < KEEP.deep);
+  for (let row = 0; row < down; row++) {
+    for (let column = 0; column < across; column++) {
+      const first = row * (across + 1) + column;
+      const four = [first, first + 1, first + across + 2, first + across + 1];
+      if (four.every((k) => spots[k].past) || four.every((k) => unseen(spots[k]))) continue;
+      const [a, b, c, d] = four.map(cornerOf);
+      made.quad(a, b, c, d, UP);
     }
   }
-  return laid.geometry();
+  const geometry = made.geometry();
+  geometry.setAttribute('color', new Attribute(new Float32Array(colours), 3));
+  return geometry;
 }
 
 const darker = (tint: Tint, by: number): Tint => [Math.min(1, tint[0] * by), Math.min(1, tint[1] * by), Math.min(1, tint[2] * by)];
 
 /** A wheel's rut along `line`, `side` of its middle, gone where the ground's hard. */
-function rut(laid: Tinted, line: Bezier2Curve3, side: number, tint: (x: number, z: number) => Tint, covered: Covered): void {
+function rut(laid: Tinted, line: Bezier2Curve3, side: number, tint: (x: number, z: number) => Tint): void {
   const steps = Math.round(line.getLength() / 0.24);
   let last: number[] | null = null;
   for (let k = 0; k <= steps; k++) {
@@ -191,7 +179,7 @@ function print(laid: Tinted, x: number, z: number, turn: number, tint: Tint, hoo
 }
 
 /** Where they rode and walked: hooves along the way to the stable, soles along the folk's rounds. */
-function prints(laid: Tinted, legs: readonly (readonly [WardSpot, WardSpot])[], tint: (x: number, z: number) => Tint, covered: Covered): void {
+function prints(laid: Tinted, legs: readonly Leg[], tint: (x: number, z: number) => Tint): void {
   const rng = mulberry(607);
   const clear = clearMarks();
   const mark = (x: number, z: number, turn: number, hoof: boolean): void => {
@@ -223,7 +211,7 @@ const SAND_TINT: Tint = [0.86, 0.86, 0.86];
 
 /** The sand's tint at a spot: damp where it's shaded and by its kerb, pale and dry where it's kicked over most. */
 export function sandTint(x: number, z: number): Tint {
-  const out = Math.hypot(x - PLACES.sand[0], z - PLACES.sand[1]) / SAND_R;
+  const out = Math.hypot(x - PLACES.sand.x, z - PLACES.sand.z) / SAND_R;
   const [broad, near] = [valueNoise3(x * 0.45, 3.3, z * 0.45, 61), valueNoise3(x * 1.1, 8.1, z * 1.1, 62)];
   const damp = Math.min(1, Math.max(0, (out - 0.72) * 2.1 + (broad - 0.52) * 2.2)), light = 1.02 + 0.2 * (near - 0.5) - 0.3 * damp;
   return [SAND_TINT[0] * light, SAND_TINT[1] * light * (1 - 0.05 * damp), SAND_TINT[2] * light * (1 - 0.12 * damp)];
@@ -233,7 +221,7 @@ export function sandTint(x: number, z: number): Tint {
 function scuffed(laid: Tinted): void {
   const rng = mulberry(4021);
   const clear = clearMarks();
-  const [sx, sz] = PLACES.sand;
+  const { x: sx, z: sz } = PLACES.sand;
   const spot = (): [number, number] => {
     const [angle, out] = [rng() * TAU, Math.sqrt(rng()) * (SAND_R - 0.4)];
     return [sx + Math.cos(angle) * out, sz + Math.sin(angle) * out];
@@ -260,28 +248,29 @@ function scuffed(laid: Tinted): void {
   }
 }
 
-/** what's dropped about the ward: how many of it, the box it's in (x, z from and to), the colours it comes in, and how long
- *  and wide a piece is (m) */
-interface Dropped { count: number; box: readonly [number, number, number, number]; colours: readonly Tint[]; long: number; wide: number }
+/** what's dropped about the ward: how many of it, about where and how far from there along x and z, the colours it comes in,
+ *  and how long and wide a piece is (m) */
+interface Dropped { count: number; frame: Frame; at: readonly [left: number, out: number]; reach: readonly [number, number]; colours: readonly Tint[]; long: number;
+  wide: number }
 const STRAWS: readonly Tint[] = [[0.62, 0.45, 0.17], [0.72, 0.56, 0.25], [0.5, 0.35, 0.12]];
 const CHIPS: readonly Tint[] = [[0.6, 0.37, 0.17], [0.7, 0.47, 0.25], [0.42, 0.24, 0.1]];
 const LITTER: readonly Dropped[] = [
-  { count: 330, box: [10.2, 13.2, -7.2, 7.4], colours: STRAWS, long: 0.17, wide: 0.007 },
-  { count: 120, box: [11.2, 15, 5.2, 7.2], colours: STRAWS, long: 0.19, wide: 0.008 },
-  { count: 90, box: [10.6, 14.6, -14.6, -10.6], colours: STRAWS, long: 0.14, wide: 0.007 },
-  { count: 60, box: [-10.6, -6.4, -5.8, -2], colours: STRAWS, long: 0.15, wide: 0.007 },
-  { count: 120, box: [1.8, 4.6, -11.2, -8.6], colours: CHIPS, long: 0.06, wide: 0.022 },
-  { count: 110, box: [-8.2, -5.2, 13.8, 15.8], colours: CHIPS, long: 0.05, wide: 0.013 },
+  { count: 330, frame: PLACES.stable, at: [0, 6.4], reach: [7, 1.3], colours: STRAWS, long: 0.17, wide: 0.007 },
+  { count: 120, frame: PLACES.stable, at: [5.4, 7.2], reach: [1.6, 1.4], colours: STRAWS, long: 0.19, wide: 0.008 },
+  { count: 90, frame: PLACES.provisions, at: [0, 0.6], reach: [2, 1.8], colours: STRAWS, long: 0.14, wide: 0.007 },
+  { count: 60, frame: PLACES.wagon, at: [0, 0], reach: [2.1, 2], colours: STRAWS, long: 0.15, wide: 0.007 },
+  { count: 120, frame: PLACES.fire, at: [3.2, -2], reach: [1.4, 1.3], colours: CHIPS, long: 0.06, wide: 0.022 },
+  { count: 110, frame: PLACES.bowyer, at: [0, 0.8], reach: [1.5, 1], colours: CHIPS, long: 0.05, wide: 0.013 },
 ];
 
 /** Straw and chips, each a sliver lying as it fell, one end a little up. */
-function litter(laid: Tinted, covered: Covered): void {
+function litter(laid: Tinted): void {
   const rng = mulberry(919);
-  for (const { count, box: [x0, x1, z0, z1], colours, long, wide } of LITTER) {
+  for (const { count, frame, at: [left, out], reach, colours, long, wide } of LITTER) {
     for (let k = 0; k < count; k++) {
       // (thickest in the middle of where it's dropped)
-      const [x, z] = [x0 + (x1 - x0) * (rng() + rng()) / 2, z0 + (z1 - z0) * rng()];
-      const [turn, size, up] = [rng() * TAU, 0.6 + rng() * 0.7, covered(x, z) ? 0.024 : 0.008];
+      const [x, z] = inFrame(frame, left + reach[0] * (rng() + rng() - 1), out + reach[1] * (rng() * 2 - 1));
+      const [turn, size, up] = [rng() * TAU, 0.6 + rng() * 0.7, isPaved(x, z) ? 0.024 : 0.008];
       const [ax, az] = [Math.cos(turn) * long * size / 2, Math.sin(turn) * long * size / 2];
       const [wx, wz] = [-Math.sin(turn) * wide * size / 2, Math.cos(turn) * wide * size / 2];
       const [tint, lift] = [darker(colours[k % colours.length], 0.8 + rng() * 0.4), rng() * 0.012];
@@ -314,42 +303,42 @@ function stone(laid: Tinted, x: number, z: number, r: number, tint: Tint, rng: (
 }
 
 /** Stones kicked out along the ways' edges and lying at the walls' feet, and what the forge's fire left. */
-function stones(laid: Tinted, covered: Covered): void {
+function stones(laid: Tinted): void {
   const rng = mulberry(337);
-  const reach = WARD.half - 0.3;
-  let left = 900;
-  for (let tries = 0; tries < 16000 && left; tries++) {
-    const [x, z] = [(rng() * 2 - 1) * reach, (rng() * 2 - 1) * reach];
-    if (covered(x, z)) continue;
+  const [x0, x1, z0, z1] = SHEET;
+  let left = 1300;
+  for (let tries = 0; tries < 34000 && left; tries++) {
+    const [x, z] = [x0 + rng() * (x1 - x0), z0 + rng() * (z1 - z0)];
+    const inside = fromWalls(x, z);
+    if (inside < 0.2 || covered(x, z)) continue;
     const angle = rng() * TAU;
-    const edge = covered(x + Math.cos(angle) * 0.45, z + Math.sin(angle) * 0.45);
-    const foot = reach - Math.max(Math.abs(x), Math.abs(z)) < 0.7;
-    if (!edge && !foot && rng() > 0.12) continue;
+    const edge = isPaved(x + Math.cos(angle) * 0.45, z + Math.sin(angle) * 0.45);
+    if (!edge && inside > 0.7 && rng() > 0.12) continue;
     left--;
     stone(laid, x, z, 0.009 + rng() ** 4 * 0.05, darker(STONES[left % STONES.length], 0.8 + rng() * 0.4), rng);
   }
-  const [fx, fz] = PLACES.forge;
+  const [fx, fz] = inFrame(PLACES.smithy, -2.4, 3);
   for (let k = 0; k < 70; k++) {
-    const [out, angle] = [0.9 + rng() * 1.7, (rng() - 0.5) * 2.6];
+    const [out, angle] = [0.7 + rng() * 1.7, rng() * TAU];
     const [x, z] = [fx + Math.cos(angle) * out, fz + Math.sin(angle) * out];
     stone(laid, x, z, 0.012 + rng() * 0.022, CLINKER[k % 2], rng);
   }
 }
 
 /** The ward's earth, all of it. */
-export function earthworks(parent: Node, mats: CastleMats, covered: Covered): void {
-  const tint = tintOf(LEGS, covered);
+export function earthworks(parent: Node, mats: CastleMats): void {
+  const tint = tintOf(LEGS);
   const pressed = new Tinted(), dropped = new Tinted(), sand = new Tinted();
   for (const [from, by, to] of DRIVEN) {
     const line = new Bezier2Curve3(new Vec3(from[0], 0, from[1]), new Vec3(by[0], 0, by[1]), new Vec3(to[0], 0, to[1]));
-    for (const side of [-1, 1]) rut(pressed, line, side, tint, covered);
+    for (const side of [-1, 1]) rut(pressed, line, side, tint);
   }
-  prints(pressed, LEGS, tint, covered);
+  prints(pressed, LEGS, tint);
   scuffed(sand);
-  litter(dropped, covered);
-  stones(dropped, covered);
+  litter(dropped);
+  stones(dropped);
   const laid = [
-    [sheet(tint, covered), mats.ground], [pressed.geometry(), mats.ground], [dropped.geometry(), mats.litter], [sand.geometry(), mats.sand],
+    [sheet(tint, false), mats.ground], [sheet(tint, true), mats.ground], [pressed.geometry(), mats.ground], [dropped.geometry(), mats.litter], [sand.geometry(), mats.sand],
   ] as const;
   for (const [geometry, material] of laid) {
     put(parent, geometry, material, 0, 0, 0).castShadow = false;

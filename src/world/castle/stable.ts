@@ -1,15 +1,15 @@
 // The stable against the ward's east wall: four stalls under thatch, each behind its half doors, and what a stable keeps
 // about it: hay, water, saddles, a barrow.
 import { valueNoise3 } from '../../core/patterns';
-import { PLACES, STALL_WIDE, STALLS, WARD } from '../../data/castle';
+import { PLACES, STABLE_DEEP, STALL_WIDE, STALLS } from '../../data/castle';
 import { Mesh, Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { standing, walkedPast } from '../solids';
+import { walkedPast } from '../solids';
 import { Laid, newOutline, sawnOut } from './eased';
 import { cage } from './fittings';
 import { board, fine, framed, stud, strap } from './joinery';
-import { add, at, pole, type Yard } from './kit';
+import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { EAVES, leanTo } from './roofing';
 import { bridle, saddle } from './saddlery';
@@ -261,16 +261,16 @@ function barrow(node: Node, mats: CastleMats): void {
 
 /** The stable built, its horses to come (life.ts). */
 export function stable(yard: Yard): void {
-  const { mats, group } = yard;
-  const [x, z] = PLACES.stable;
-  const deep = WARD.half - x;
+  const { mats } = yard;
+  const here = nook(yard, PLACES.stable);
+  const deep = STABLE_DEEP;
   const wide = STALLS.length * STALL_WIDE;
-  const node = at(yard, 'stable', WARD.half, z, -Math.PI / 2);
+  const node = here.at('stable', 0, 0);
   leanTo(node, mats, wide + 0.4, deep, 'thatch', STALLS.length + 1);
   const signs = new Signs(STALLS.map(({ name }) => name));
-  // (its frame: the wall at z = 0, its front at +deep; along x, the stalls from north to south)
+  // (its frame: the wall at z = 0, its front at +deep; along x, the stalls)
   STALLS.forEach((stall, k) => {
-    const mid = stall.z - z;
+    const mid = stall.left;
     for (const side of [-1, 1]) halfDoor(node, mats, mid + side * 0.66, deep - 0.13, 1.3, side);
     // (the strip the second leaf shuts against)
     board(node, 0.07, DOOR.high - 0.05, 0.022, mid, DOOR.foot + 0.005, deep - 0.158, mats.timber, { ease: 0.005 });
@@ -318,25 +318,25 @@ export function stable(yard: Yard): void {
   // (its front as a body meets it: a row of circles, as its whole footprint is shut)
   const steps = Math.ceil((wide + 0.4) / 0.5);
   for (let k = 0; k <= steps; k++) {
-    yard.obstacles.push({ x: x + 0.45, z: z + (k / steps - 0.5) * (wide + 0.2), r: 0.45, h: 2.3 });
+    here.keepOff((k / steps - 0.5) * (wide + 0.2), deep - 0.45, 0.45, 2.3);
   }
   for (const end of [-1, 1]) {
-    for (let k = 1; k <= 5; k++) yard.obstacles.push({ x: x + 0.45 + k, z: z + end * (wide / 2 - 0.2), r: 0.45, h: 2.3 });
+    for (let k = 1; k <= 5; k++) here.keepOff(end * (wide / 2 - 0.2), deep - 0.45 - k, 0.45, 2.3);
   }
   // --- hay for them, water, their saddles, and the barrow ---
-  const hay = at(yard, 'hay', x - 0.2, z + wide / 2 + 0.78, 0.12);
+  const hay = here.at('hay', wide / 2 + 0.7, deep - 0.75, Math.PI / 2 + 0.12);
   truss(hay, mats, -0.6, 0, 0, 0, 1);
   truss(hay, mats, 0.6, 0, 0.1, 0.05, 2);
   truss(hay, mats, 0, 0.52, 0.05, -0.06, 3);
   heap(hay, mats, 1.9, 0.8, 0.1, 0.1, 0, 0.12, 9);
-  standing(hay, group, yard.obstacles);
-  const trough = at(yard, 'water trough', x - 0.75, z - wide / 2 - 1.1, 0);
+  stand(yard, hay);
+  const trough = here.at('water trough', wide / 2 + 0.9, deep + 1.0, Math.PI / 2 - 0.2);
   stoneTrough(trough, mats);
-  standing(trough, group, yard.obstacles);
-  const saddles = at(yard, 'saddles', x + 2.1, z - wide / 2 - 1.05, Math.PI / 2);
+  stand(yard, trough);
+  const saddles = here.at('saddles', -wide / 2 - 1.05, deep - 2.1, Math.PI);
   tack(saddles, mats);
-  standing(saddles, group, yard.obstacles);
-  const pushed = at(yard, 'barrow', x + 4.4, z - wide / 2 - 1.1, 2.2);
+  stand(yard, saddles);
+  const pushed = here.at('barrow', -wide / 2 - 1.1, deep - 4.4, Math.PI / 2 + 2.2);
   barrow(pushed, mats);
-  standing(pushed, group, yard.obstacles);
+  stand(yard, pushed);
 }

@@ -1,13 +1,13 @@
-// Highwarden's royal garden (world/castle/garden.ts builds it): a walled terrace east of the ward, reached by a postern
-// through the ward's east wall between the stable and the kitchen. The Marshal's mother laid it out; Alder Quince has
-// kept it since, with one rose planted for each season the Marshal's been away. In the ward's frame (data/castle.ts).
-import { WARD, type CastleFolk, type WardSpot } from './castle';
+// Highwarden's royal garden (world/castle/garden.ts builds it): a walled terrace east of the ring, reached from the Marshal's
+// own court by a barred way under a tower of the east wall (`POSTERN`, data/castlePlan.ts). The Marshal's mother laid it
+// out; Alder Quince has kept it since, with one rose planted for each season the Marshal's been away. In the ward's frame.
+import type { CastleFolk, WardSpot } from './castle';
+import { POSTERN_AT, WALLS } from './castlePlan';
 
-/** the postern through the east wall: its middle (z), its half width and its height to the arch's spring (m) */
-export const POSTERN = { z: WARD.half / 3, half: 1.2, spring: 1.75 };
-
-/** The garden's reach (m), from the ward's wall to its eastern alcove, and its middle, the fountain's. */
-export const GARDEN = { x0: WARD.half + WARD.thick, x1: 51.2, z0: POSTERN.z - 17.2, z1: POSTERN.z + 17.2, x: 33.8, z: POSTERN.z };
+/** the garden's middle, the fountain's: the way to it from the postern runs straight */
+const [MIDDLE_X, MIDDLE_Z] = [47.6, -19.8];
+/** The garden's reach (m), from the ring's wall to its eastern alcove, and its middle. */
+export const GARDEN = { x0: POSTERN_AT.x + WALLS.thick / 2, x1: MIDDLE_X + 17.4, z0: MIDDLE_Z - 17.2, z1: MIDDLE_Z + 17.2, x: MIDDLE_X, z: MIDDLE_Z };
 
 /** a spot by how far it is from the fountain (east, south) */
 export const byFountain = (east: number, south: number): WardSpot => [GARDEN.x + east, GARDEN.z + south];
@@ -29,13 +29,13 @@ export function smoothLine(through: readonly WardSpot[], steps: number): WardSpo
   return line;
 }
 
-/** The garden's edge from the fountain, an oval let out into an alcove north, east and south: its hedge from the ward's
- *  wall round to the south east, and its balustrade over the hills from there to the ward's south east tower. (From the
+/** The garden's edge from the fountain, an oval let out into an alcove north, east and south: its hedge from the ring's
+ *  wall round to the south east, and its balustrade over the hills from there to the ring's eastern tower. (From the
  *  owner, of the square it was: "can we not have rectangular regions? it looks boring", "I mean outer edges".) */
 const EDGE = {
-  hedge: [[-13.4, -10.9], [-9.9, -13.7], [-5.6, -13.5], [-3.2, -16.2], [0, -17.2], [3.2, -16.2], [5.6, -13.6], [9.8, -11.6],
+  hedge: [[-13.9, -11.3], [-9.9, -13.7], [-5.6, -13.5], [-3.2, -16.2], [0, -17.2], [3.2, -16.2], [5.6, -13.6], [9.8, -11.6],
     [12.8, -7.8], [13.7, -4.6], [16.2, -3.2], [17.4, 0], [16.2, 3.2], [13.7, 4.6], [12.8, 7.8], [9.8, 11.6]],
-  rail: [[9.8, 11.6], [5.6, 13.6], [3.2, 16.2], [0, 17.2], [-3.2, 16.2], [-5.6, 13.6], [-9, 13.4], [-11.7, 12.3]],
+  rail: [[9.8, 11.6], [5.6, 13.6], [3.2, 16.2], [0, 17.2], [-3.2, 16.2], [-5.6, 13.6], [-9, 13.4], [-14.2, 12.4]],
 } satisfies Record<string, readonly WardSpot[]>;
 /** the hedge's line, `each` pieces from one of its corners to the next */
 export const hedgeLine = (each: number): WardSpot[] => smoothLine(EDGE.hedge, each);

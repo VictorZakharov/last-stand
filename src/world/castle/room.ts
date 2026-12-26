@@ -3,12 +3,14 @@
 // (arch.ts) and its folk and beasts (life.ts), under the village's own sky at the village's own hour. Lit as a place
 // is (ten point lights, two casting: arena.ts' `checkLights`) and by the place's shared sun, whose shadow box takes in
 // the whole ward. Built on the page, not in a worker.
-import { WARD, WAY_BACK } from '../../data/castle';
-import { GARDEN, POSTERN } from '../../data/castleGarden';
+import { WAY_BACK } from '../../data/castle';
+import { GARDEN } from '../../data/castleGarden';
+import { COURT, groundAt, POSTERN_AT, TURRET } from '../../data/castlePlan';
 import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
+import { showUpper, standAt, standsAloft } from '../ground';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
@@ -23,10 +25,12 @@ import { archObstacles, buildArch } from './arch';
 import { buildGarden } from './garden';
 import { greenMats } from './greenery';
 import { onlyLargeCast } from './kit';
+import { CutAway } from './cutaway';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { dressWard } from './provisions';
-import { buildWard, climbing, SIDES, type Side } from './ward';
+import { buildWard, climbing } from './ward';
+import { wardRelief } from './wardFloors';
 import { cullAcross } from './wardSight';
 import { buildYard, LAMP } from './yard';
 
@@ -36,18 +40,16 @@ const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
 const GLOW = { day: 0.12, night: 1.1 };
 /** the keep's leaded windows seen from the ward: the sky in them by day, its lamps behind them by night */
 const GLASS = { day: 0.07, night: 1.5 };
-/** how far past the walls' outer faces the eye must stand for a side to be cut away (m) */
-const CUT_PAST = -0.4;
 /** how wide the cells its still parts are merged in are (m), and the fewest triangles of a material worth a cell's draw */
 const CELL = { size: 13, least: 3000 };
 /** where he is with no hero in the game (the studio) */
-const NOWHERE = { x: 0, z: 0 };
+const NOWHERE = new Vec3();
 /** how far out what bounds the floor may be (m: the corners' towers) */
 const BOUND = Math.hypot(GARDEN.x1 + 3, GARDEN.z1 + 3);
 /** the sun's shadows drawn over the ward and the garden both */
-const SUN = { x: 13, z: 1, reach: 40 };
-/** how far past the east wall's middle he's in the garden (m), and how many of the ward's lamps' lights go with him */
-const OUT = WARD.half + WARD.thick / 2, LIT_THERE = 4;
+const SUN = { x: 14, z: -14, reach: 56 };
+/** how many of the ward's lamps' lights go with him to the garden */
+const LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
 export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
@@ -56,10 +58,15 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
-  const ward = buildWard(group, mats);
+  const relief = yield* wardRelief();
+  yield;
+  const ward = yield* buildWard(group, mats, obstacles, updaters);
+  // (the turrets' newels stand on both floors: all the rest is the ground's)
+  const newels = new Set(obstacles);
   yield;
   const seats: Room['seats'] = [];
-  const lamps = yield* buildYard({ group, mats, obstacles, updaters, seats }, ward);
+  const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
+  const lamps = yield* buildYard(yard, ward);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
   arch.position.set(WAY_BACK.x, 0, WAY_BACK.z);
@@ -67,16 +74,17 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   keepApart(arch, true);
   obstacles.push(...archObstacles(WAY_BACK));
   const archLight = new PointLight(ARCH_LIGHT.color, ARCH_LIGHT.intensity, ARCH_LIGHT.reach, 2);
-  archLight.position.set(WAY_BACK.x + 1.3, 2.3, WAY_BACK.z);
+  archLight.position.set(WAY_BACK.x + Math.sin(WAY_BACK.facing) * 1.3, 2.3, WAY_BACK.z + Math.cos(WAY_BACK.facing) * 1.3);
   group.add(archLight);
   yield;
   const green = greenMats();
-  yield* dressWard({ group, mats, obstacles, updaters }, green);
+  yield* dressWard(yard, green);
   climbing(ward, green);
   yield;
   // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
   const grounds = new Node();
   grounds.name = 'castle garden';
+  grounds.position.y = COURT;
   group.add(grounds);
   const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green);
   yield;
@@ -87,70 +95,41 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
     place.userData.mergeCellLeast = CELL.least;
   }
   grounds.userData.mergeApart = true;
-  // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
-  for (const node of [...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node)]) {
-    node.userData.mergeApart = true;
-  }
+  // (each stretch and tower merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
+  for (const { node } of ward.cuts) node.userData.mergeApart = true;
+  for (const { upper } of ward.windings) upper.userData.mergeApart = true;
   const wall = new Wall('village', BOUND);
-  // (each stood round by its outline: there's floor on both sides of the east wall)
-  for (const { geometry, at, name } of ward.solids) {
+  // (each stood round by its outline: there's floor on both sides of the walls)
+  for (const { geometry, at, name, aloft, line } of ward.solids) {
     const hull = hullOf(geometry);
-    wall.addGeometry(hull.geometry, at, false, 'wall', hull.planes, name);
+    wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft);
   }
   wall.seal();
   const sky = buildHourSky();
   group.add(sky.mesh);
   keepApart(sky.mesh);
   updaters.push(sky.update);
-  const life = castleLife({ group, mats, obstacles });
+  for (const obstacle of obstacles) if (!newels.has(obstacle)) obstacle.aloft ??= false;
+  const cutting = new CutAway(ward.cuts);
+  const life = castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
   const ladder = new RoomLadder(group);
-  const walls = new Set<Node>([...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node), sky.mesh]);
-  const across = cullAcross(group, walls, () => SIDES.every((side) => shown[side]));
+  const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
+  const across = cullAcross(group, walls, () => !cutting.now().length);
   yield;
 
-  const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
-  const showSide = (side: Side, on: boolean): void => {
-    shown[side] = on;
-    ward.sides[side].visible = on;
-    for (const corner of ward.corners) corner.node.visible = corner.sides.every((name) => shown[name]);
-    life.showWalls(shown);
-  };
-  const cutNow = (): Side[] => SIDES.filter((side) => !shown[side]);
-  /** The sides between the eye and him: in the garden, the east wall alone can be. */
-  const eyeOutside = (eye: Vec3): Record<Side, boolean> => {
-    const edge = WARD.half - CUT_PAST;
-    const player = G.player?.pos ?? NOWHERE;
-    const gardenSide = player.x > OUT;
-    let east = gardenSide ? eye.x < edge : eye.x > edge;
-    if (Math.abs(player.z - POSTERN.z) < POSTERN.half + 0.35) {
-      // Keep the wall cut throughout an overhead crossing. In the close view leave the
-      // arch visible if the sightline clears BOTH the near and far edges of the tunnel.
-      const dx = eye.x - player.x;
-      const first = Math.min(player.x, eye.x), last = Math.max(player.x, eye.x);
-      const obscures = (x: number) => {
-        const t = Math.abs(dx) < 0.001 ? 1 : (x - player.x) / dx;
-        const lateral = Math.abs(player.z + (eye.z - player.z) * t - POSTERN.z) + 0.18;
-        if (lateral >= POSTERN.half) return true;
-        const crown = POSTERN.spring + Math.sqrt(POSTERN.half ** 2 - lateral ** 2);
-        return 1.65 + (eye.y - 1.65) * t + 0.18 > crown;
-      };
-      const enter = Math.max(first, WARD.half - 0.24), leave = Math.min(last, WARD.half + WARD.thick + 0.24);
-      east = enter <= leave && (obscures(enter) || obscures(leave));
-      if (eye.y > 3 && Math.abs(player.x - OUT) < WARD.thick / 2 + (shown.east ? 0.4 : 0.84)) east = true;
-    }
-    return { north: !gardenSide && -eye.z > edge, south: !gardenSide && eye.z > edge,
-      west: !gardenSide && -eye.x > edge, east };
-  };
   const homes = lamps.map((lamp) => lamp.position.clone());
+  const lanterns = garden.lanterns.map((spot) => spot.clone().setY(spot.y + COURT));
   let strength = LAMP.intensity;
+  /** where he stands, his feet's height among it */
+  const himAt = (): Vec3 => G.player?.obj?.position ?? NOWHERE;
   /** A lantern moves only in darkness. Stagger the four handovers along the gravel walk
    *  so turning round under the arch exactly retraces the same light levels. */
   const lightGarden = (): void => {
-    const progress = (G.player?.pos.x ?? 0) - OUT;
+    const progress = (G.player?.pos.x ?? 0) - POSTERN_AT.x;
     lamps.forEach((lamp, k) => {
       if (k >= LIT_THERE) { lamp.intensity = strength; return; }
       const delta = progress + 1.35 - 0.9 * k;
-      const place = delta > 0 ? garden.lanterns[k] : homes[k];
+      const place = delta > 0 ? lanterns[k] : homes[k];
       lamp.intensity = strength * Maths.smoothstep(Math.abs(delta), 0.03, 2.5);
       if (!lamp.position.equals(place)) {
         lamp.position.copy(place);
@@ -176,22 +155,33 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
     get look() { return lookNow(); },
     byHour: 'sky',
     sun: SUN,
-    relief: { half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false },
+    relief,
     update(dt, t) {
+      standAt(himAt().y);
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
       lightGarden();
       garden.butterflies.update(dt, t, G.player?.pos ?? NOWHERE);
       ladder.step();
     },
-    cutAway(eye) {
-      const outside = eyeOutside(eye);
-      for (const side of SIDES) if (shown[side] === outside[side]) showSide(side, !outside[side]);
+    cutAway(eye, close) {
+      const him = himAt();
+      // (near him the camera keeps clear of the walls by itself; the stair over his head is in its way in any view)
+      if (close) cutting.whole();
+      else cutting.look(eye, him);
+      for (const { spiral: { at: { x, z } }, upper } of ward.windings) {
+        upper.visible = close || standsAloft() || Math.hypot(him.x - x, him.z - z) > TURRET.r;
+      }
+      showUpper(standsAloft() || !cutting.now().length);
     },
-    cutNow,
+    cutNow: () => cutting.now(),
     ghostNow: () => [],
     showSide() {},
-    showAll() { for (const side of SIDES) showSide(side, true); },
+    showAll() {
+      cutting.whole();
+      for (const { upper } of ward.windings) upper.visible = true;
+      showUpper(true);
+    },
     *seatFolk() {
       yield* life.seatFolk();
       yield* ladder.find();

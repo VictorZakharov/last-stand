@@ -2,7 +2,8 @@
 // looking about, shaking its mane, flicking its ears and its tail. Its body stands still, so only its neck, its head and
 // its tail are parts of their own.
 import { valueNoise3 } from '../../core/patterns';
-import { PLACES, STALLS } from '../../data/castle';
+import { PLACES, STABLE_DEEP, STALLS } from '../../data/castle';
+import { fromFrame, groundAt, within } from '../../data/castlePlan';
 import { Color, floats, LitMaterial, Node, Vec3, type Geometry, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { rowsSurface } from '../../entities/models/merchant';
@@ -273,11 +274,15 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   M.hide.vertexColors = true;
 
   const rest = seed * 1.7;
+  /** its stall's frame, as it's stood in it */
+  const stood = { x: 0, z: 0, turn: 0 };
   let turn = 0, nod = 0, attention = 0, relaxed = 0, still = 0;
   return {
     root, head,
     update(dt, t, hero, groom) {
-      const brushed = groom && groom.userData.action && Math.abs(groom.position.z - root.position.z) < 0.4 && groom.position.x > 12.5;
+      Object.assign(stood, { x: root.position.x, z: root.position.z, turn: root.rotation.y });
+      const [aside, before] = groom ? fromFrame(stood, groom.position.x, groom.position.z) : [Infinity, Infinity];
+      const brushed = groom && groom.userData.action && Math.abs(aside) < 0.4 && before > 0 && before < 2.4;
       const pet = brushed && (groom.userData.action === 'pat' || groom.userData.action === 'bridle');
       const eating = brushed && groom.userData.action === 'feed';
       relaxed = damp(relaxed, pet || eating ? 1 : 0, 6, dt);
@@ -345,8 +350,9 @@ export function buildHorses(parent: Node): Horse[] {
     if (!stall.coat) return [];
     const horse = buildHorse(stall.coat, k + 3);
     horse.root.name = `horse ${stall.name}`;
-    horse.root.position.set(PLACES.stable[0] + 1.22, 0, stall.z);
-    horse.root.rotation.y = -Math.PI / 2;
+    const { x, z, turn } = within(PLACES.stable, stall.left, STABLE_DEEP - 1.22);
+    horse.root.position.set(x, groundAt(x, z), z);
+    horse.root.rotation.y = turn;
     parent.add(horse.root);
     return [horse];
   });

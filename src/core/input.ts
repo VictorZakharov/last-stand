@@ -7,7 +7,7 @@ import { G } from '../state';
 import { ARENA, CAMERA } from '../data/balance';
 import { FENCE_IN, yardAcross, yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
-import { GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
+import { aloftAt, GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
 import { queryFoeRay } from '../world/foeGrid';
 import { castSolid } from '../fx/stuckArrows';
 import { onHead } from '../combat/strikes';
@@ -154,8 +154,16 @@ function floorHit(r: Ray, out: Vec3): boolean {
     }
   }
   for (const y of storey?.landings ?? []) {
+    // (one of the upper floor's own levels, a castle's walk under its towers' tops, is met wherever he stands)
+    const up = aloftAt(y);
+    if (up && !upperSeen()) continue;
     plane.constant = -y;
-    if (r.intersectPlane(plane, hit) && Math.abs(groundHeight(hit.x, hit.z) - y) < 1e-3) { out.set(hit.x, 0, hit.z); return true; }
+    if (!r.intersectPlane(plane, hit)) continue;
+    const high = up ? onStorey(true, () => groundHeight(hit.x, hit.z)) : groundHeight(hit.x, hit.z);
+    if (Math.abs(high - y) >= 1e-3) continue;
+    out.set(hit.x, 0, hit.z);
+    hitFloor = up ? y : 0;
+    return true;
   }
   for (const y of GROUND_LEVELS) {
     plane.constant = -y;

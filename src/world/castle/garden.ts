@@ -1,10 +1,11 @@
-// Highwarden's royal garden (data/castleGarden.ts: its plan): a terrace east of the ward, through the postern. An oval let out
+// Highwarden's royal garden (data/castleGarden.ts: its plan): a terrace east of the ring, through the tower in its wall. An oval let out
 // into alcoves, its tall hedge open to the south on a marble balustrade over the hills. Gravel walks cross at a fountain
 // (the village's own, world/fountain.ts, in the castle's stone) under four rose arches; round it four beds curve, their
 // flowers in ribbons of colour, and round those a ring walk. A rotunda stands in the eastern alcove and a warden's statue in
 // the northern one, with blossom trees, and roses climbing the castle's wall. What it grows is greenery.ts', its
 // butterflies butterflies.ts'.
 import type { WardSpot } from '../../data/castle';
+import { COURT } from '../../data/castlePlan';
 import { ARCHES, BED, bedPieces, BEDS, byFountain, GARDEN, HEDGE_LINE, hedgeLine, RAIL_LINE, TREES } from '../../data/castleGarden';
 import { Mat4, Node, Outline, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -23,7 +24,7 @@ import { bench, gardenLantern, plinth, rotunda, urn } from './gardenStone';
 import { gardenersThings } from './gardenWork';
 import { greenMats, Planting, type GreenMats } from './greenery';
 import { add, at, type Yard } from './kit';
-import { LAND, landHigh, roughGround } from './land';
+import { LAND, landHigh, onLand, roughGround } from './land';
 import { depthIn } from './plots';
 import { blossomTree, BLUSH, bush, climbers, ROSE, roseArch, standardRose } from './roses';
 import type { Ward } from './ward';
@@ -128,9 +129,10 @@ function hedgeLeaves(planting: Planting): void {
   for (const line of BEDS) for (const side of [-1, 1]) along([...line, line[0]], EDGING.high, side * EDGING.thick * 0.42, 0.13, 0.17);
 }
 
-/** The upright slab standing on `corners` (convex, in the ward's frame), `tall` (m): what keeps a body off. */
+/** The upright slab standing on `corners` (convex, in the ward's frame), `tall` over the garden's ground (m): what keeps a body
+ *  off. It runs from the lower ward's level, as all that's met does. */
 function slab(corners: readonly WardSpot[], tall: number): Geometry {
-  return shapes.extrude(new Outline(corners.map(([x, z]) => new Vec2(x, -z))), { depth: tall, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  return shapes.extrude(new Outline(corners.map(([x, z]) => new Vec2(x, -z))), { depth: tall + COURT, bevelEnabled: false }).rotateX(-Math.PI / 2);
 }
 
 /** The garden's edge: the tall hedge, the balustrade, and what stands before them: the statue, benches and urns. */
@@ -145,7 +147,7 @@ function edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, 
   const shut = (name: string, line: readonly WardSpot[], tall: number): void => {
     const inner = outwards(line, 0), outer = outwards(line, 1.6);
     for (let k = 1; k < line.length; k++) {
-      ward.solids.push({ name, at: new Mat4(), geometry: slab([inner[k - 1], inner[k], outer[k], outer[k - 1]], tall) });
+      ward.solids.push({ name, at: new Mat4(), aloft: false, geometry: slab([inner[k - 1], inner[k], outer[k], outer[k - 1]], tall) });
     }
   };
   const { high, thick } = TALL;
@@ -161,7 +163,7 @@ function edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, 
     if (k) balustrade(rail, mats, new Vec3(posts[k - 1][0], 0, posts[k - 1][1]), new Vec3(x, 0, z));
   });
   shut('garden balustrade', RAIL_LINE, RAIL.high);
-  for (const corners of bedPieces()) ward.solids.push({ name: 'garden bed', at: new Mat4(), geometry: slab(corners, EDGING.high) });
+  for (const corners of bedPieces()) ward.solids.push({ name: 'garden bed', at: new Mat4(), aloft: false, geometry: slab(corners, EDGING.high) });
   // --- the statues, on plinths ---
   for (const [east, south, tall] of [[0, -15.7, 1.45], [-6.6, -12.75, 1.05], [6.6, -12.55, 1.05]]) {
     const [x, z] = byFountain(east, south);
@@ -213,10 +215,11 @@ function woods(yard: Yard, green: GreenMats): void {
   const ways = Array.from({ length: WOODS }, (_, k) => ({
     parts: [] as Geometry[], stems: [] as Geometry[], leaves: new Planting(146 + k),
   }));
-  for (let k = 0; k < 74; k++) {
-    const way = rng() * TAU, out = 46 + rng() * 32;
+  for (let k = 0; k < 96; k++) {
+    const way = rng() * TAU, out = 50 + rng() * 36;
+    if (!onLand(LAND.x + Math.sin(way) * out, LAND.z + Math.cos(way) * out)) continue;
     const { parts, stems, leaves } = ways[Math.floor((way / TAU) * WOODS)];
-    const x = LAND.x + Math.sin(way) * out, z = Math.cos(way) * out;
+    const x = LAND.x + Math.sin(way) * out, z = LAND.z + Math.cos(way) * out;
     const size = 1.7 + rng() * 2, y = landHigh(x, z);
     const lumps = out < 60 ? 5 : 3;
     for (let n = 0; n < lumps; n++) {
@@ -236,6 +239,8 @@ function woods(yard: Yard, green: GreenMats): void {
   }
   for (const { parts, stems, leaves } of ways) {
     const node = piece(yard.group, 'woods');
+    // (the garden is lifted onto the court: the land lies by the ward's own zero)
+    node.position.y = -COURT;
     node.userData.mergeApart = true;
     node.add(clippedMesh(parts, green));
     for (const stem of stems) add(node, stem, yard.mats.bark);
@@ -244,6 +249,7 @@ function woods(yard: Yard, green: GreenMats): void {
     node.traverse((one) => { one.castShadow = false; });
   }
   const rough = piece(yard.group, 'rough ground');
+  rough.position.y = -COURT;
   rough.userData.mergeApart = true;
   const tussocks = new Planting(145);
   roughGround(rough, tussocks, yard.mats);

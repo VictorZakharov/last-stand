@@ -1,14 +1,14 @@
 // Wren's mews: a slated frame open to the yard, the perches and the nesting boxes in it, her gloves and hoods on their
 // pegs, and the block Needle sits on out before it (birds.ts puts her there).
-import { PLACES } from '../../data/castle';
+import { FALCON, PLACES } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { standing, walkedPast } from '../solids';
+import { walkedPast } from '../solids';
 import { glove } from './clothing';
 import { Laid, newOutline, sawnOut } from './eased';
 import { board, fine, framed, stud, turned } from './joinery';
-import { add, at, pole, type Yard } from './kit';
+import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { slates, SMALL_SLATE } from './roofing';
 import { bent, vessel } from './wares';
@@ -176,13 +176,13 @@ function box(node: Node, mats: CastleMats): void {
 
 /** The mews built. */
 export function mews(yard: Yard): void {
-  const { mats, group } = yard;
-  const [x, z] = PLACES.mews;
-  const [mx, mz] = [x + 2.6, z - 2.9];
-  const shed = at(yard, 'mews', mx, mz);
-  const posts = at(yard, 'mews posts', mx, mz);
+  const { mats } = yard;
+  const here = nook(yard, PLACES.mews);
+  const out = 1.3;
+  const shed = here.at('mews', 0, out);
+  const posts = here.at('mews posts', 0, out);
   frame(shed, posts, mats);
-  for (const px of [-1.7, 1.7]) for (const pz of [-0.8, 0.8]) yard.obstacles.push({ x: mx + px, z: mz + pz, r: 0.1, h: 2.4 });
+  for (const px of [-1.7, 1.7]) for (const pz of [-0.8, 0.8]) here.keepOff(px, out + pz, 0.1, 2.4);
   walkedPast(posts);
   const boxes = framed(shed, 0, 0, -0.83);
   for (let k = -2; k <= 2; k++) nest(boxes, mats, k * 0.6, 1.68);
@@ -191,12 +191,12 @@ export function mews(yard: Yard): void {
   for (let k = 0; k < 5; k++) hood(shed, mats, -1.36 + k * 0.17, 1.4, -0.79, ([0, 1, 2, 0, 1] as const)[k]);
   lure(shed, mats, 0.95, 1.4, -0.79);
   lure(shed, mats, 1.22, 1.4, -0.79);
-  standing(shed, group, yard.obstacles);
-  const kept = at(yard, 'mews box', x + 3.7, z - 1.55, -0.3);
+  stand(yard, shed);
+  const kept = here.at('mews box', 1.1, out + 1.35, -0.3);
   box(kept, mats);
-  standing(kept, group, yard.obstacles);
-  const perch = at(yard, 'falcon block', x, z);
+  stand(yard, kept);
+  const perch = here.at('falcon block', FALCON.left, FALCON.out);
   falconBlock(perch, mats);
-  yard.obstacles.push({ x, z, r: 0.24, h: 1.1 });
+  here.keepOff(FALCON.left, FALCON.out, 0.24, 1.1);
   walkedPast(perch);
 }

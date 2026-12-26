@@ -1,14 +1,14 @@
 // The traders and the watch in the ward: the supply wagon in from the village, the provisions counter by the gate, the
 // dyer's stall facing the arch, the bowyer's bench by the sand, and the board of the watch's orders.
+import { PLACES } from '../../data/castle';
 import { Node, Vec2, Vec3, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { standing } from '../solids';
 import { arrow } from './armouryPieces';
 import { valance } from './drapery';
 import { apple, cabbage, cheese, ham, loaf, onions } from './food';
 import { board, fine, framed, panel, stud, turned, type Paint } from './joinery';
-import { add, at, pole, type Yard } from './kit';
+import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { slates, SMALL_SLATE } from './roofing';
 import { cartWheel } from './smithy';
@@ -31,8 +31,8 @@ function lapped(bolt: Mesh): void {
 
 /** A supply wagon, its shafts resting on their props. */
 export function wagon(yard: Yard): void {
-  const { mats: m, group, obstacles } = yard;
-  const cart = at(yard, 'supply wagon', -8.35, -3.75, 0.81);
+  const { mats: m } = yard;
+  const cart = nook(yard, PLACES.wagon).at('supply wagon', 0, 0);
   for (let k = 0; k < 6; k++) board(cart, 0.226, 0.05, 2.35, (k - 2.5) * 0.232, 0.72, 0, m.planks);
   for (const z of [-0.95, 0, 0.95]) board(cart, 1.36, 0.08, 0.09, 0, 0.64, z, m.timber);
   board(cart, 1.5, 0.12, 0.13, 0, 0.53, 0, m.timber, { ease: 0.016 });
@@ -82,7 +82,7 @@ export function wagon(yard: Yard): void {
   // (hung from a hook under the bed by two turns of rope)
   fine(add(cart, shapes.torus(0.03, 0.007, 5, 12), m.cast, 0, 0.72, -0.86));
   for (const x of [-1, 1]) fine(pole(cart, V(x * 0.15, 0.5, -0.86), V(x * 0.012, 0.7, -0.86), 0.01, m.sack, 5));
-  standing(cart, group, obstacles);
+  stand(yard, cart);
 }
 
 /** A stall's striped cloth over its frame: `strips` widths sewn together, `wide` across, from `back` to `front` (z) and
@@ -128,8 +128,8 @@ function scales(node: Node, mats: CastleMats, x: number, y: number, z: number): 
 
 /** The provisions counter, its fly well above the hero. */
 export function provisions(yard: Yard): void {
-  const { group, obstacles, mats: m } = yard;
-  const counter = at(yard, 'provisions', 9.55, 14.65, Math.PI + 0.22);
+  const { mats: m } = yard;
+  const counter = nook(yard, PLACES.provisions).at('provisions', 0, 0);
   const top = 0.9;
   for (let k = 0; k < 5; k++) board(counter, 3.2, 0.05, 0.198, 0, top - 0.05, (k - 2) * 0.202, m.planks);
   for (const s of [-1, 1]) {
@@ -190,13 +190,13 @@ export function provisions(yard: Yard): void {
     else for (let n = 0; n < 9; n++) fine(add(counter, shapes.sphere(0.036, 8, 6), n % 3 ? m.bread : m.straw, x + Math.sin(n * 2.4) * 0.036, 2.02 - n * 0.046,
       -0.8 + Math.cos(n * 2.4) * 0.036));
   }
-  standing(counter, group, obstacles, { h: 1.1 });
+  stand(yard, counter, { h: 1.1 });
 }
 
 /** The order to keep the pass closed and the pinned map of the road, under a little slate roof. */
 export function orders(yard: Yard): void {
-  const { group, obstacles, mats: m } = yard;
-  const node = at(yard, 'watch orders', -4.16, 9.35, 2.22);
+  const { mats: m } = yard;
+  const node = nook(yard, PLACES.orders).at('watch orders', 0, 0);
   for (const x of [-1, 1]) {
     board(node, 0.3, 0.2, 0.3, x, 0, 0, m.trim, { ease: 0.03 });
     board(node, 0.13, 2.1, 0.13, x, 0.18, 0, m.timber, { ease: 0.016 });
@@ -237,13 +237,13 @@ export function orders(yard: Yard): void {
   pinned('letter', 0.28, 0.42, 0.6, 1.54, -0.06, true);
   pinned('letter', 0.24, 0.36, 0.76, 1.22, 0.08, false);
   pinned('letter', 0.2, 0.28, -0.42, 1.08, -0.1, false);
-  standing(node, group, obstacles, { h: 2.2 });
+  stand(yard, node, { h: 2.2 });
 }
 
 /** The dyer's stall facing the arch: bolts of cloth on their spindles, skeins hung to dry, a vat steeping. */
 export function dyer(yard: Yard): void {
-  const { mats: m, obstacles, group } = yard;
-  const frame = at(yard, 'cloth merchant', 4.75, 1.12, -1.36);
+  const { mats: m } = yard;
+  const frame = nook(yard, PLACES.dyer).at('cloth merchant', 0, 0);
   const top = 0.94;
   for (const s of [-1, 1]) {
     board(frame, 0.22, 0.1, 0.22, 1.46 * s, 0, -0.46, m.trim, { ease: 0.02 });
@@ -292,13 +292,13 @@ export function dyer(yard: Yard): void {
   fine(add(vat, shapes.circle(0.33, 18).rotateX(-Math.PI / 2), m.wine, 0, 0.47, 0));
   pole(vat, V(-0.44, 0.565, 0.06), V(0.46, 0.565, -0.06), 0.016, m.planks, 7);
   for (const [x, z] of [[-0.08, 0.03], [0.1, 0.0]]) fine(add(vat, shapes.torus(0.05, 0.02, 5, 10).scale(1.4, 1, 1), m.wine, x, 0.555, z));
-  standing(frame, group, obstacles, { h: 2.12 });
+  stand(yard, frame, { h: 2.12 });
 }
 
 /** The bowyer's bench outside the sand: bows strung and unstrung, staves seasoning, a sheaf being fletched. */
 export function bowyer(yard: Yard): void {
-  const { group, mats: m, obstacles } = yard;
-  const bench = at(yard, 'bowyer', -6.62, 15.56, Math.PI - 0.35);
+  const { mats: m } = yard;
+  const bench = nook(yard, PLACES.bowyer).at('bowyer', 0, 0);
   const top = 0.9;
   for (let k = 0; k < 4; k++) board(bench, 2.56, 0.07, 0.196, 0, top - 0.07, (k - 1.5) * 0.2, m.planks, { ease: 0.012 });
   for (const s of [-1, 1]) {
@@ -357,5 +357,5 @@ export function bowyer(yard: Yard): void {
     arrow(quiver, m, foot, V(foot.x * 1.9, 0.68 + (k % 3) * 0.03, foot.z * 1.9), k % 2 ? m.canvas : m.red);
   }
   for (let k = 0; k < 5; k++) pole(bench, V(-1.42 - k * 0.05, 0, -0.3 + k * 0.03), V(-1.24 + k * 0.012, 1.76, -0.4), 0.02, k % 2 ? m.lime : m.planks, 6);
-  standing(bench, group, obstacles);
+  stand(yard, bench);
 }

@@ -70,6 +70,8 @@ function joined(grid: Grid, from: FloorPoint, open: Uint8Array): Uint8Array {
 /** The cells he gets to from `from`, a step at a time. */
 function walkedOver(ground: Ground, grid: Grid): Uint8Array {
   const been = new Uint8Array(grid.columns * grid.rows);
+  // (a cell he's pushed off from one side he's pushed off from every other)
+  const asked = new Uint8Array(been.length);
   const queue = [cellAt(grid, ground.from.x, ground.from.z)];
   been[queue[0]] = 1;
   while (queue.length) {
@@ -78,7 +80,8 @@ function walkedOver(ground: Ground, grid: Grid): Uint8Array {
       const column = (cell % grid.columns) + dx;
       const row = Math.floor(cell / grid.columns) + dz;
       const next = row * grid.columns + column;
-      if (column < 0 || row < 0 || column >= grid.columns || row >= grid.rows || been[next]) continue;
+      if (column < 0 || row < 0 || column >= grid.columns || row >= grid.rows || asked[next]) continue;
+      asked[next] = 1;
       const wanted = middleOf(grid, next);
       const at = { ...wanted };
       ground.resolve(at);

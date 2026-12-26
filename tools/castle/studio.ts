@@ -9,8 +9,8 @@ import { drawRust, RUST } from '../../src/engine';
 import { PLAIN_GRADE, type Grade } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { preloadHands } from '../../src/entities/models/hands';
-import { WARD } from '../../src/data/castle';
 import { UPPER } from '../../src/data/castleKeep';
+import { groundAt } from '../../src/data/castlePlan';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -64,7 +64,7 @@ async function engineUp(): Promise<object> {
     get villageDaylight() { return villageDaylight(hourNow()); },
   };
   G.arena = arena as unknown as typeof G.arena;
-  G.player = { pos: { x: 0, y: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
+  G.player = { pos: new Vec3(0, 0, 13), obj: { position: new Vec3(0, 0, 13) } } as unknown as typeof G.player;
   preloadFlames();
   return arena;
 }
@@ -127,8 +127,14 @@ function aimed(view: View): Grade {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // (the hero on the floor it's seen from, and in the garden if it's seen from there: the wall between stood cut away)
-  G.player.obj.position.y = view.stands ?? (view.up ? UPPER.top : 0);
-  if (!placed && !INSIDE) G.player.pos.x = view.from[0] > WARD.half && !view.top ? view.from[0] : 0;
+  if (INSIDE) G.player.obj.position.y = view.stands ?? (view.up ? UPPER.top : 0);
+  else {
+    // (before him from above, where he'd stand to see it from beside)
+    const [x, , z] = view.top ? view.to : view.from;
+    if (!placed) G.player.pos.set(x, 0, z);
+    const { pos } = G.player;
+    G.player.obj.position.set(pos.x, view.stands ?? groundAt(pos.x, pos.z), pos.z);
+  }
   room.update(0, G.time);
   room.cutAway(camera.position, !view.top);
   const { small, large } = GRADES[view.top ? 'top' : 'close'];

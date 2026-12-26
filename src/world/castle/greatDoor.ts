@@ -1,26 +1,21 @@
-// The keep's front over the ward: its splayed plinth, strings and pilasters, its leaded windows in carved cases, the
-// portal's gable with the Marshal's arms over the great door, and a crown on its corbels with the great tower behind.
-import { KEEP } from '../../data/castle';
-import { LitMaterial, Mesh, Node, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
+// The keep's great door: its two leaves strapped in iron, and the portal it stands in, a gabled block of dressed stone between
+// clustered piers, the Marshal's arms over the arch.
+import { LitMaterial, Node, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TAU } from '../../util';
 import { arms } from './arms';
-import { Laid, newOutline, sawnOut } from './eased';
+import { newOutline, sawnOut } from './eased';
 import { cage } from './fittings';
-import { leadedWindow } from './glazing';
-import { board, boss, fine, framed, frieze, relief, SECTIONS, stud, trim, turned } from './joinery';
-import { pole } from './kit';
+import { board, boss, fine, framed, relief, stud, turned } from './joinery';
 import type { CastleMats } from './mats';
 import { archLine, doorCase, moulded } from './stonework';
-import { tower } from './towers';
-import { battlement, block, corbelTable, put, TEXEL } from './wallwork';
+import { put, TEXEL } from './wallwork';
 import { bent } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** the keep's door: its half width and its height to the spring (m) */
 const DOOR = { half: 1.25, spring: 2.3 };
-/** the portal it stands in: how far out of the wall, its half width, its eaves and its gable's top (m) */
-const PORTAL = { out: 0.54, half: 2.62, eaves: 4.05, top: 6.0 };
+/** The portal it stands in: how far out of the wall, its half width, its eaves and its gable's top (m) */
+export const PORTAL = { out: 0.54, half: 2.62, eaves: 4.05, top: 6.0 };
 
 /** One of the great door's leaves, hung at its outer edge (`side` of the middle), its foot at y = 0 and its face to +z. */
 function leaf(node: Node, mats: CastleMats, side: number): void {
@@ -118,7 +113,7 @@ function pier(node: Node, mats: CastleMats, x: number, z: number): void {
 }
 
 /** The portal: a gabled block of dressed stone out of the wall, the door's moulded arch in it, her arms over that. */
-function portal(node: Node, mats: CastleMats): void {
+export function portal(node: Node, mats: CastleMats): void {
   const { half, spring } = DOOR;
   const { out, half: wide, eaves, top } = PORTAL;
   const face = framed(node, 0, 0, out);
@@ -173,109 +168,4 @@ function portal(node: Node, mats: CastleMats): void {
     fine(bent(arm, [V(side * 0.2, 0.1, -0.1), V(side * 0.12, 0.22, 0.02), V(0, 0.3, 0.12), V(-side * 0.02, 0.24, 0.2), V(0, 0.16, 0.18)], 0.014, mats.iron, 12, 6));
     cage(arm, mats, 0, -0.26, 0.18);
   }
-}
-
-/** the lancets' emblems the front shows, by their place on the glass's sheet (glass.ts) */
-const EMBLEM = { tower: 0, blades: 1, sheaf: 3, horseshoe: 5, crown: 7, star: 8 };
-
-/** The keep's front (its frame: x across, its face at z = 0, the ward to +z), `glass` in its windows. */
-export function keepFront(parent: Node, mats: CastleMats, glass: LitMaterial): void {
-  const { half, high, out } = KEEP;
-  const deep = out + 4;
-  const wide = half * 2;
-  // (its foot, open at the portal: run across the doorway it walled the door up to its hinges)
-  block(parent, PORTAL.half * 2, 1.1, deep, 0, 0, -deep / 2, mats.keep);
-  for (const side of [-1, 1]) {
-    const [from, to] = [PORTAL.half - 0.2, half];
-    const [middle, long] = [side * (from + to) / 2, to - from];
-    // (its back just short of the wall's over it and of the portal's)
-    block(parent, long, 1.1, deep + 0.49, middle, 0, -deep / 2 + 0.255, mats.wall);
-    trim(parent, SECTIONS.cornice, long, 0.42, 0.1, 0.24, middle, 1.08, 0.1, mats.trim);
-  }
-  block(parent, wide, high - 1.1, deep, 0, 1.1, -deep / 2, mats.keep);
-  // --- a string over the lower windows with a vine cut along it, another under the upper ones ---
-  for (const side of [-1, 1]) {
-    const [from, to] = [PORTAL.half * 0.42, half - 1.4];
-    const [mid, long] = [side * (from + to) / 2, to - from];
-    board(parent, long, 0.42, 0.06, mid, 4.86, 0.02, mats.trim, { ease: 0.012, texel: TEXEL });
-    frieze(parent, mats, 'vine', long - 0.06, 0.32, mid, 5.05, 0.05, { material: mats.carvedStone });
-  }
-  trim(parent, SECTIONS.cornice, wide - 0.2, 0.08, 0.13, 0.22, 0, 5.28, 0, mats.trim);
-  // (pilasters between the windows, each set back as it goes up)
-  for (const x of [-5.15, 5.15]) {
-    for (const [foot, top, w, d] of [[1.3, 4.84, 0.52, 0.2], [5.5, 8.3, 0.48, 0.16], [8.42, high - 0.9, 0.42, 0.11]]) {
-      board(parent, w, top - foot, d, x, foot, d / 2 - 0.02, mats.keep, { ease: 0.02, texel: TEXEL });
-      const cap = board(parent, w + 0.06, 0.1, d + 0.06, x, top, d / 2 - 0.02, mats.trim, { ease: 0.03, texel: TEXEL });
-      cap.castShadow = false;
-    }
-  }
-  // --- its crown ---
-  corbelTable(parent, mats, wide - 3.0, high + 0.02, 0, 0.32);
-  block(parent, wide + 0.1, 0.5, deep + 0.4, 0, high, -deep / 2 + 0.16, mats.keep);
-  battlement(parent, -half, half, high + 0.5, 0.16, mats, mats.keep);
-  for (const x of [-4.4, -1.5, 1.5, 4.4]) spout(framed(parent, x, high + 0.3, 0.34), mats);
-  // (a great tower rising behind)
-  block(parent, 7, 7.5, 5, 0, high, -4.6, mats.keep);
-  corbelTable(framed(parent, 0, high + 7.5, -2.1), mats, 7, 0, 0, 0.26);
-  for (const side of [-1, 1]) corbelTable(framed(parent, side * 3.5, high + 7.497, -4.6, (side * Math.PI) / 2), mats, 5, 0, 0, 0.26);
-  block(parent, 7.6, 0.3, 5.6, 0, high + 7.5, -4.6, mats.trim);
-  battlement(parent, -3.6, 3.6, high + 7.8, -2.05, mats, mats.keep);
-  trim(parent, SECTIONS.cornice, 7, 0.08, 0.1, 0.18, 0, high + 2.1, -2.1, mats.trim);
-  // (the emblems of all her house over the ward, a pair of each either side of the tower's: one the same in every light)
-  for (const [x, emblem] of [[-1.7, EMBLEM.star], [0, EMBLEM.tower], [1.7, EMBLEM.star]]) leadedWindow(framed(parent, x, 0, -2.1), mats, 0, high + 2.6, 0.36,
-    1.8, glass, emblem);
-  // --- its windows and its door ---
-  for (const side of [-1, 1]) {
-    for (const [x, emblem] of [[6.1, EMBLEM.sheaf], [4.2, EMBLEM.blades]]) leadedWindow(framed(parent, side * x, 0, 0), mats, 0, 2.5, 0.36, 1.45, glass, emblem);
-    for (const [x, emblem] of [[6.1, EMBLEM.crown], [3.2, EMBLEM.horseshoe]]) leadedWindow(framed(parent, side * x, 0, 0), mats, 0, 6.65, 0.46, 2.1, glass, emblem);
-  }
-  leadedWindow(framed(parent, 0, 0, 0), mats, 0, 7.05, 0.52, 2.3, glass, EMBLEM.tower);
-  portal(parent, mats);
-  // --- a turret at each of its front corners ---
-  for (const side of [-1, 1]) tower(framed(parent, side * (half + 0.2), 0, -0.7), 1.75, high + 1.2, mats, true);
-}
-
-/** a spout's wing from its shoulder (0, 0), out and up: its long finger, and the scallops between its bones back to the body */
-const WING = [[0.05, 0.3], [0.2, 0.52], [0.24, 0.36], [0.36, 0.34], [0.33, 0.2], [0.42, 0.1], [0.26, 0.05], [0.22, -0.08]] as const;
-
-/** A dragon stretched out from the crown, its wings half open, the rain off the roof let go at its jaws (its frame: out along +z). */
-function spout(node: Node, mats: CastleMats): void {
-  const stone = (geometry: Geometry, x: number, y: number, z: number): Mesh => put(node, geometry, mats.trim, x, y, z);
-  // (its body and its neck, thick at the wall and slim behind the jaws)
-  const spine = [[-0.1, 0.17, -0.05], [-0.06, 0.18, 0.16], [0.0, 0.14, 0.36], [0.07, 0.095, 0.55], [0.1, 0.08, 0.7]] as const;
-  const laid = new Laid();
-  let before: number[] = [];
-  spine.forEach(([y, r, z], row) => {
-    const ring = Array.from({ length: 11 }, (_, k) => {
-      const angle = (TAU * k) / 10;
-      return laid.corner(V(Math.sin(angle) * r, y + Math.cos(angle) * r * 1.1, z), V(Math.sin(angle), Math.cos(angle), 0.1), k / 10, row / 4);
-    });
-    if (row) for (let k = 1; k <= 10; k++) laid.quad(before[k - 1], before[k], ring[k], ring[k - 1], V(Math.sin((TAU * (k - 0.5)) / 10),
-      Math.cos((TAU * (k - 0.5)) / 10), 0));
-    before = ring;
-  });
-  stone(laid.geometry(), 0, 0, 0);
-  // (its head: the brow, a jaw above and one dropped below, the dark between them)
-  stone(shapes.sphere(1, 10, 7).scale(0.092, 0.085, 0.12), 0, 0.12, 0.76);
-  fine(stone(shapes.cylinder(0.035, 0.078, 0.2, 7).scale(1, 1, 0.62).rotateX(Math.PI / 2 - 0.02), 0, 0.125, 0.9));
-  fine(stone(shapes.cylinder(0.026, 0.06, 0.18, 7).scale(1, 1, 0.42).rotateX(Math.PI / 2 + 0.4), 0, 0.025, 0.86));
-  fine(put(node, shapes.sphere(1, 7, 5).scale(0.045, 0.03, 0.08), mats.dark, 0, 0.068, 0.87));
-  for (const side of [-1, 1]) {
-    fine(stone(shapes.cone(0.032, 0.3, 6).rotateX(-0.95).rotateY(side * 0.3), side * 0.085, 0.26, 0.64));
-    fine(put(node, shapes.sphere(0.014, 6, 4), mats.dark, side * 0.075, 0.15, 0.82));
-    // (a wing held up and back, its bones standing out of it)
-    const wing = framed(node, side * 0.13, 0.03, 0.24, side * 0.5);
-    wing.rotation.z = -side * 0.32;
-    wing.scale.setScalar(1.55);
-    const outline = newOutline();
-    outline.moveTo(0, 0);
-    for (const [out, up] of WING) outline.lineTo(side * out, up);
-    outline.lineTo(0, 0);
-    put(wing, shapes.extrude(outline, { depth: 0.022, bevelEnabled: false }), mats.trim, 0, 0, 0);
-    [WING[1], WING[3], WING[5]].forEach(([out, up], k) => fine(pole(wing, V(0, 0, 0.011), V(side * out, up, 0.011), 0.0155 + k * 0.0018, mats.trim, 5)));
-    // (a haunch, and the foot it grips the corbel with)
-    stone(shapes.sphere(1, 8, 6).scale(0.065, 0.12, 0.1), side * 0.15, -0.14, 0.2);
-    fine(stone(shapes.sphere(1, 7, 5).scale(0.045, 0.035, 0.09), side * 0.15, -0.25, 0.27));
-  }
-  for (let k = 0; k < 5; k++) fine(stone(shapes.cone(0.022, 0.075 - k * 0.006, 4), 0, 0.12 + k * 0.012, 0.1 + k * 0.125));
 }

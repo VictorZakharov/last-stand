@@ -1,18 +1,18 @@
 // The kitchen's corner of the ward: the pot over its fire, the cook's table, the stores by the wall, and the herb beds in
 // their woven edging.
-import { PLACES, WARD } from '../../data/castle';
+import { PLACES } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { boulderGeo } from '../props';
-import { standing, walkedPast } from '../solids';
+import { walkedPast } from '../solids';
 import { breadOven } from './breadOven';
 import { cabbage, cheese, ham, herbs, loaf, onions } from './food';
 import type { Planting } from './greenery';
 import { log } from './hearths';
 import { board, fine, framed } from './joinery';
-import { add, at, light, pole, type Yard } from './kit';
+import { add, at, nook, pole, stand, type Yard } from './kit';
 import { workbench } from './kitchenPieces';
 import type { CastleMats } from './mats';
 import { barrel, openSack, sack } from './stores';
@@ -111,11 +111,12 @@ function wattle(node: Node, mats: CastleMats, wide: number, deep: number, high: 
 /** The herb beds planted: lavender and sage, cabbages and leeks, thyme and marigolds under a wigwam of beans. */
 export function herbBeds(yard: Yard, planting: Planting): void {
   const { mats } = yard;
-  const [gx, gz] = PLACES.garden;
+  const { x: gx, z: gz } = PLACES.herbs;
   const rng = mulberry(41);
   for (let bed = 0; bed < 3; bed++) {
     const z = gz - 1.5 + bed * 1.55;
     const node = at(yard, 'herb bed', gx, z);
+    const floor = node.position.y;
     wattle(node, mats, 4.2, 1.04, 0.27);
     // (the earth, drawn up in ridges for the rows)
     const earth = add(node, shapes.plane(4.14, 0.98, 20, 12).rotateX(-Math.PI / 2), mats.earth, 0, 0.2, 0);
@@ -134,10 +135,10 @@ export function herbBeds(yard: Yard, planting: Planting): void {
         } else {
           const [colour, size] = [[0x7f9268, 0.3], [0x8fa07c, 0.26], [0x5f8a3c, 0.32], , , , [0x54803a, 0.24], [0x6f9a4a, 0.34],
             [0x4f7a34, 0.28]][kind] ?? [0x5f8a3c, 0.3];
-          planting.tuft(gx + x, 0.3, z + pz, size, colour);
-          planting.tuft(gx + x + 0.05, 0.26, z + pz + 0.04, size * 0.8, colour);
+          planting.tuft(gx + x, floor + 0.3, z + pz, size, colour);
+          planting.tuft(gx + x + 0.05, floor + 0.26, z + pz + 0.04, size * 0.8, colour);
           const bloom = { 0: 0x8a6fc4, 2: 0xcfd8b0, 7: 0xf09a2c, 8: 0xc9527a }[kind];
-          if (bloom) for (let n = 0; n < 3; n++) planting.flower(gx + x + (rng() - 0.5) * 0.17, 0.42 + rng() * 0.09, z + pz + (rng() - 0.5) * 0.15,
+          if (bloom) for (let n = 0; n < 3; n++) planting.flower(gx + x + (rng() - 0.5) * 0.17, floor + 0.42 + rng() * 0.09, z + pz + (rng() - 0.5) * 0.15,
             kind ? 0.075 : 0.05, bloom, rng() * 0.5, rng() * TAU);
         }
       }
@@ -155,8 +156,8 @@ export function herbBeds(yard: Yard, planting: Planting): void {
           pole(node, foot, top.clone().add(V(-Math.cos(angle) * 0.05, 0.12, -Math.sin(angle) * 0.05)), 0.011, mats.planks, 5);
           for (let n = 1; n < 8; n++) {
             const on = foot.clone().lerp(top, n / 8.4);
-            planting.tuft(gx + on.x, on.y, z + on.z, 0.2 + 0.05 * rng(), n % 2 ? 0x5f8f38 : 0x6fa544);
-            if (n > 2 && k % 2) planting.flower(gx + on.x * 1.0 + Math.cos(angle) * 0.07, on.y, z + on.z + Math.sin(angle) * 0.07, 0.06, 0xd0382c, 1.2, angle);
+            planting.tuft(gx + on.x, floor + on.y, z + on.z, 0.2 + 0.05 * rng(), n % 2 ? 0x5f8f38 : 0x6fa544);
+            if (n > 2 && k % 2) planting.flower(gx + on.x * 1.0 + Math.cos(angle) * 0.07, floor + on.y, z + on.z + Math.sin(angle) * 0.07, 0.06, 0xd0382c, 1.2, angle);
           }
         }
         fine(add(node, shapes.torus(0.03, 0.012, 5, 10).rotateX(Math.PI / 2), mats.sack, x, 1.5, 0));
@@ -170,19 +171,19 @@ export function herbBeds(yard: Yard, planting: Planting): void {
 /** The kitchen's yard: the cauldron on its tripod, the bread table and the stores. The herb beds are `herbBeds`. */
 export function kitchen(yard: Yard): void {
   const { mats, group, updaters } = yard;
-  const [x, z] = PLACES.cauldron;
-  const hung = at(yard, 'cauldron', x, z);
+  const here = nook(yard, PLACES.cauldron);
+  const hung = here.at('cauldron', 0, 0);
   pot(hung, mats);
-  standing(hung, group, yard.obstacles, { h: 0.95, one: true });
+  stand(yard, hung, { h: 0.95, one: true });
   buildFire(group, {
-    at: V(x, 0.05, z), radius: 0.3, height: 0.26, dish: 0.02, clearance: 0.4,
-    light: light(yard, COOK_LIGHT, x, 1.9, z - 0.5), intensity: COOK_LIGHT.intensity, smoke: 1.1, smokeColour: 0xb8b2aa, embers: 0.8,
+    at: here.spot(0, 0.05, 0), radius: 0.3, height: 0.26, dish: 0.02, clearance: 0.4,
+    light: here.light(COOK_LIGHT, 0, 1.9, -0.5), intensity: COOK_LIGHT.intensity, smoke: 1.1, smokeColour: 0xb8b2aa, embers: 0.8,
   }, updaters);
-  const table = at(yard, 'kitchen table', x + 2.4, z + 0.4, Math.PI / 2);
+  const table = here.at('kitchen table', 2.4, 0.4, Math.PI / 2);
   workbench(table, mats, 2.3, 0.95, 0.87, 0);
   prepared(table, mats, 0.87);
-  standing(table, group, yard.obstacles);
-  const stores = at(yard, 'stores', WARD.half - 1.1, z + 1.2);
+  stand(yard, table);
+  const stores = nook(yard, PLACES.stores).at('stores', 1.6, 1.2, Math.PI / 2);
   barrel(stores, mats, 0.2, -0.5);
   barrel(stores, mats, 0.35, 0.3, 0.92);
   barrel(stores, mats, -0.4, -0.05, 0.85);
@@ -195,7 +196,7 @@ export function kitchen(yard: Yard): void {
   for (const side of [-1, 1]) pole(stores, V(0.55, 0, side * 1.25 + 0.3), V(0.55, 2.1, side * 1.25 + 0.3), 0.034, mats.timber, 7);
   fine(bent(stores, [V(0.55, 2.02, -0.95), V(0.55, 1.93, 0.3), V(0.55, 2.02, 1.55)], 0.007, mats.sack, 10, 4));
   for (let k = 0; k < 6; k++) herbs(framed(stores, 0.55, 0, -0.65 + k * 0.38, Math.PI / 2), mats, 0, 1.94 - 0.02 * Math.sin((k / 5) * Math.PI), 0);
-  standing(stores, group, yard.obstacles);
+  stand(yard, stores);
   breadOven(yard);
 }
 

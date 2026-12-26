@@ -1,16 +1,16 @@
 // Maud's smithy against the ward's west wall: the forge of dressed stones under its hood and its stack, the great bellows
 // on their lever, the anvil out in front, what she quenches in, her bench and her tools, coal, bar iron and the wheel.
-import { PLACES, WARD } from '../../data/castle';
+import { ANVIL, PLACES } from '../../data/castle';
 import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
-import { standing, walkedPast } from '../solids';
+import { walkedPast } from '../solids';
 import { grindstone, vice } from './armouryPieces';
 import { newOutline, sawnOut } from './eased';
 import { bellows, forge } from './forge';
 import { board, fine, framed, stud, turned, type Paint } from './joinery';
-import { add, at, block, light, pole, type Yard } from './kit';
+import { add, block, nook, pole, stand, type Yard } from './kit';
 import { workbench } from './kitchenPieces';
 import type { CastleMats } from './mats';
 import { leanTo } from './roofing';
@@ -223,51 +223,51 @@ function sign(node: Node, mats: CastleMats): void {
 
 /** The smithy built, its fire lit: the forge's light is one of the ward's two that cast. */
 export function smithy(yard: Yard): void {
-  const { mats, group, updaters, obstacles } = yard;
-  const z = PLACES.smithy[1];
-  const roof = at(yard, 'smithy', -WARD.half, z, Math.PI / 2);
+  const { mats, group, updaters } = yard;
+  const here = nook(yard, PLACES.smithy);
+  const roof = here.at('smithy', 0, 0);
   leanTo(roof, mats, 7.4, 4.1, 'slates', 4);
   sign(framed(roof, -2.36, 2.36, 4.1 + 0.12), mats);
   walkedPast(roof);
-  for (const post of [-3.55, -1.18, 1.18, 3.55]) obstacles.push({ x: -WARD.half + 3.95, z: z - post, r: 0.17, h: 2.5 });
-  const [fx, fz] = PLACES.forge;
-  const hearth = at(yard, 'forge', fx, fz);
+  for (const post of [-3.55, -1.18, 1.18, 3.55]) here.keepOff(post, 3.95, 0.17, 2.5);
+  // (what's at the forge faces along the wall, as its smith does)
+  const [left, out, along] = [1.2, 2, -Math.PI / 2];
+  const hearth = here.at('forge', left, out, along);
   forge(hearth, mats);
-  standing(hearth, group, obstacles, { h: 1.8 });
+  stand(yard, hearth, { h: 1.8 });
   buildFire(group, {
-    at: V(fx + 0.2, 0.95, fz), radius: 0.42, height: 0.6, dish: 0.05, clearance: 0.95,
-    light: light(yard, FORGE_LIGHT, fx + 1.62, 1.72, fz + 0.95, true), intensity: FORGE_LIGHT.intensity, smoke: 0.4,
+    at: here.spot(left, 0.95, out + 0.2), radius: 0.42, height: 0.6, dish: 0.05, clearance: 0.95,
+    light: here.light(FORGE_LIGHT, left - 0.95, 1.72, out + 1.62, true), intensity: FORGE_LIGHT.intensity, smoke: 0.4,
     smokeColour: 0x3a3634, embers: 2.5, glow: 0.8,
   }, updaters);
-  const lung = at(yard, 'bellows', fx - 0.1, fz - 1.68, 0);
+  const lung = here.at('bellows', left + 1.68, out - 0.1, along);
   bellows(lung, mats);
-  standing(lung, group, obstacles);
-  const [ax, az] = PLACES.anvil;
-  const struck = at(yard, 'anvil', ax, az);
+  stand(yard, lung);
+  const struck = here.at('anvil', ANVIL.left, ANVIL.out, along);
   anvil(struck, mats);
-  standing(struck, group, obstacles, { h: 0.84, one: true });
-  const trough = at(yard, 'quenching trough', ax - 1.2, az + 2.0, 0.15);
+  stand(yard, struck, { h: 0.84, one: true });
+  const trough = here.at('quenching trough', ANVIL.left - 2, ANVIL.out - 1.2, along + 0.15);
   plankTrough(trough, mats, 1.2, 0.5, 0.52);
   // (a pair laid across its rims)
   const laid = framed(trough, 0.31, 0.575, 0.3, 0.16);
   laid.rotation.x = Math.PI / 2;
   tongs(laid, mats, 0.6);
-  standing(trough, group, obstacles);
-  const along = at(yard, 'smith bench', -WARD.half + 0.55, z + 2.2, Math.PI / 2);
-  bench(along, mats);
-  standing(along, group, obstacles, { h: 0.95 });
-  const wheel = at(yard, 'smith grindstone', -15.9, z + 2.75, 0.1);
+  stand(yard, trough);
+  const worktop = here.at('smith bench', -2.2, 0.55);
+  bench(worktop, mats);
+  stand(yard, worktop, { h: 0.95 });
+  const wheel = here.at('smith grindstone', -2.75, 3.1, along + 0.1);
   grindstone(wheel, mats);
-  standing(wheel, group, obstacles);
-  const bay = at(yard, 'coal', -WARD.half + 0.62, z - 3.05, Math.PI / 2);
+  stand(yard, wheel);
+  const bay = here.at('coal', 3.05, 0.62);
   coals(bay, mats);
-  standing(bay, group, obstacles);
-  const bars = at(yard, 'bar iron', -WARD.half + 0.02, z + 0.35, Math.PI / 2);
+  stand(yard, bay);
+  const bars = here.at('bar iron', -0.35, 0.02);
   stock(bars, mats);
-  standing(bars, group, obstacles);
-  const spare = at(yard, 'a wheel to be tyred', -WARD.half + 0.24, z + 4.35, Math.PI / 2);
+  stand(yard, bars);
+  const spare = here.at('a wheel to be tyred', -4.35, 0.24);
   const leant = framed(spare, 0, 0.6, 0);
   leant.rotation.x = -0.2;
   cartWheel(leant, mats, 0.6);
-  standing(spare, group, obstacles);
+  stand(yard, spare);
 }

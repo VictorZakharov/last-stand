@@ -20,8 +20,10 @@ async function made(ids: readonly (CastleSpeaker | Livery)[]): Promise<void> {
 
 let ward: Promise<void> | null = null;
 let keep: Promise<void> | null = null;
-/** The maps both places wear and no other does, each a worker's: the joiners' carvings and the walls' dressed stone. */
-export const stoneAhead = (): Promise<unknown> => Promise.all([readyMap('carving'), readyMap('castleStone', 'courses')]);
+/** The maps both places wear and no other does, each a worker's: the joiners' carvings, the walls' dressed stone, and the
+ *  slabs of the towers' tops and the keep's floors. */
+export const stoneAhead = (): Promise<unknown> => (
+  Promise.all([readyMap('carving'), readyMap('castleStone', 'courses'), readyMap('castleStone', 'slabs')]));
 
 /** The ward's folk's heads begun, once, and its maps. */
 export function wardAhead(): Promise<void> {
@@ -32,12 +34,10 @@ export function wardAhead(): Promise<void> {
   }
   return ward;
 }
-/** The keep's floor's map. */
-export const slabsAhead = (): Promise<void> => readyMap('castleStone', 'slabs');
-/** The keep's folk's heads begun, once, and its floor's map before them: asked for as the keep was built, it waited 4 s
+/** The keep's folk's heads begun, once, and its maps before them: asked for as the keep was built, its floor's waited 4 s
  *  behind the heads. A direct entrance into the keep (e.g. in the studio) needs only its own folk. */
 export function keepAhead(): Promise<void> {
-  void slabsAhead();
+  void stoneAhead();
   // (after the ward's where those are begun: the lab's boot, which readies every room at once, made both places' side by
   // side, and with every other room's workers Chrome refused their files, `ERR_INSUFFICIENT_RESOURCES`)
   if (!keep) {
