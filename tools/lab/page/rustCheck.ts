@@ -7,6 +7,7 @@ import { plantedFaults } from './rustFaults';
 import { blankCanvas, lookPaintedLate, lookTakesItsMapAgain, mapPaintedLate, mapWrittenAgain } from './rustMaps';
 import { grassPlacedOnce } from './rustFields';
 import { goneWholeLeftOut } from './rustGone';
+import { holdsMoreKeepsItsAir } from './rustGrown';
 import { rangeReachesTheEngine } from './rustRange';
 import { houseRuleHolds } from './rustHouseRule';
 import { doorwaysLeaveTheFrame, stillSameFrame } from './rustStill';
@@ -342,6 +343,7 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
       await held('grassPlacedOnce', () => grassPlacedOnce(lab, bridge));
       await held('sunCastsShadows', () => sunCastsShadows(lab));
       await held('airAsTheLevelAsks', () => airAsTheLevelAsks(lab));
+      await held('holdsMoreKeepsItsAir', () => holdsMoreKeepsItsAir(lab));
       await held('glowGoneInTheFog', () => glowGoneInTheFog(lab));
       await held('photoLookDrawn', () => photoLookDrawn(lab));
       await held('frameShotHoldsTheFrame', () => frameShotHoldsTheFrame(lab));
@@ -400,5 +402,6 @@ async function report(lab: Lab, checks: Checked[], said: string[]): Promise<Repo
   for (const line of new Set(said)) problems.push(`said while drawing: ${line.slice(0, 600)}`);
   const pictured = await lab.screen(`the ${G.player.cls.id}'s fight as the check left it`);
   const head = `the Rust engine's check, as the ${G.player.cls.id}: ${checks.length - problems.length} of ${checks.length} hold`;
-  return { text: [head, ...checks.map((check) => check.line)].join('\n'), problems, moments: [pictured] };
+  const moments = [...checks.flatMap((check) => check.moments ?? []), pictured];
+  return { text: [head, ...checks.map((check) => check.line)].join('\n'), problems, moments };
 }

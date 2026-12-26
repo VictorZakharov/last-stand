@@ -102,7 +102,7 @@ function pickedAt(distance: number): number {
 }
 
 /** `frame` as a sheet's picture, made larger pixel for pixel up to `TILE_TALL`, rows from the top. */
-function tileOf(frame: Canvas, view: string): Tile {
+export function tileOf(frame: Canvas, view: string): Tile {
   const image = new ImageData(frame.width, frame.height);
   for (let y = 0; y < frame.height; y++) {
     for (let x = 0; x < frame.width; x++) {

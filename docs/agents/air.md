@@ -30,6 +30,12 @@ lamp's light a glow in the mist round it. Read this before changing the air's lo
   "some lights flicker in the fog of war when changing views"). A fog that greys (the village's, `sight[3].w` 0)
   leaves the air as it was. The WebGL2 build's air (`volume_webgl.wgsl`) isn't fogged. `lab trialtunnel --fog`
   reads it.
+- **A frame that suddenly holds more keeps its air** (Bulwark 8018421). The engine makes its rows'
+  buffer larger for a frame of more things than any before it, which lets go of what binds it; the air was readied
+  ahead of that, so that one frame was drawn with no haze and no contact shade, on WebGPU and WebGL2 alike, and the
+  next was right again. It's readied after now. `lab rustcheck --only holdsMoreKeepsItsAir` holds it (`--webgl2` for
+  that build), and `lab air` in Bulwark. A single frame that reads wrong and is right when drawn again is a fault of
+  this kind: what was let go, and when, before any second reading is taken for the truth.
 - **The game's** (`src/engine/air.ts`): the look, `AIR`, a tunable (`--tune air.thick=0.05`, `air.on=0` leaves it
   out), told the engine each frame by the bridge (`Air.tell`) and only when its numbers change. The air lies low:
   thickest on the ground and halving every `halves` m up, so the camera over the hero looks down through thin air.

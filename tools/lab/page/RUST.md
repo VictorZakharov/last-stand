@@ -37,6 +37,12 @@ in its alphabetical place, never at the end.
   (`perf/consent.ts`), which a slow boot brings up on the browser's own time: 440 px at 1080p's scale, 587 px
   centred at the top, the very box the pictures parted in (665,1 to 1252,231). A picture that parts only on a slow
   PC is first read for where it parts.
+- `rustGrown.ts`: 16,000 small boxes added to a paused village in one frame, and the first frame that holds them held
+  to the next, each read off the canvas as it's drawn (a picture taken by the browser is of a later frame, and never
+  saw it). The engine made its rows' buffer larger after it had readied the air, and let the air go: 48% of that
+  frame's pixels differed, with no haze and no contact shade in it, and none of the next's. Its canary draws the frame
+  with no air. The buffer grows by half again each time, so what's added must be more than half of the most any frame
+  before held: raise `BLOCK` if the village ever holds more. `--webgl2` runs it on that build.
 - `rustLook.ts`: photo mode's look is read at saturation 0 and 2, each 8 px block's colour apart from the frame's
   mean tint, over the screen's middle: the engine draws the HUD's panels on its canvas, the grain is coloured pixel
   by pixel, and the grade tints shadows cool and highlights warm after the look, so on the village's square

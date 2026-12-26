@@ -809,6 +809,10 @@ export class Engine {
      */
     set_quality(samples: number, shadow_size: number): void;
     /**
+     * Commit both `(samples, shadow_size)` and `(plain, direct, bare)` in one step with no intermediate mode rebuild.
+     */
+    set_quality_and_mode(samples: number, shadow_size: number, plain: boolean, direct: boolean, bare: boolean): void;
+    /**
      * What a game marks as bearing lettering (its records' `SHARP` flag, 8192: a sign's painted face, a label)
      * drawn again at the screen's pixels where the scene is drawn at a share of them and laid onto the screen
      * (`Gpu::set_sharp_drawn`): a far sign's letters, a few of the scene's pixels tall, are no laying's to bring
@@ -982,6 +986,11 @@ export class Engine {
      * The materials asked for apart drawn by their looks' own pipelines from now on (`Gpu::use_apart`).
      */
     use_apart(): void;
+    /**
+     * Pre-warm every already-met scene, layer, quarter, sharp and pool pipeline for `(samples, plain, direct, bare)`
+     * without resizing or tearing down render targets or wiping `spare_pipelines`.
+     */
+    warm_quality_pipelines(samples: number, plain: boolean, direct: boolean, bare: boolean): void;
     /**
      * A field drawn onto `canvas` (laid over the page by the page), its points `places` (two floats each, a place
      * in the letters' box, 0 to 1 across it), `colors` and `randoms` (four bytes each). The canvas keeps its size.
@@ -1451,6 +1460,7 @@ export interface InitOutput {
     readonly engine_set_pool_pixels: (a: number, b: number) => void;
     readonly engine_set_pulled_rows: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_quality: (a: number, b: number, c: number) => void;
+    readonly engine_set_quality_and_mode: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly engine_set_sharp_drawn: (a: number, b: number) => void;
     readonly engine_set_sight: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_sight_roofs: (a: number, b: number, c: number, d: number) => void;
@@ -1489,6 +1499,7 @@ export interface InitOutput {
     readonly engine_ui_unsplit: (a: number, b: number) => void;
     readonly engine_ui_update: (a: number) => void;
     readonly engine_use_apart: (a: number) => void;
+    readonly engine_warm_quality_pipelines: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_wind_field: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly legs_body_phase: (a: number, b: number, c: number) => number;
     readonly legs_cadence: (a: number) => number;
@@ -1614,8 +1625,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6928: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6956: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6936: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6964: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
