@@ -104,18 +104,24 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   // The elapsed time since that fork is shared even with a player arriving mid-walk.
   const since = ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
   const windingDown = (t + DAYS - 334) % DAYS;
-  if (since >= windingDown) {
+  // Waking at 06:00 must not drop a sleeper into the middle of an outing.
+  // Rejoin at the next indoor walk towards the hearth, staggered by household.
+  const dawn = (hour - 6) * 3600, waking = (t + DAYS - 316) % DAYS;
+  const morning = dawn >= 0 && dawn < DAYS && dawn >= waking && waking < 5;
+  if (since >= windingDown || (dawn >= 0 && dawn < waking) || morning) {
     if (room !== home) return null;
     const [hx, hz] = HOUSES[home].half, s = member && home !== 'pottery' ? 1 : -1;
     const bunk = home === 'pottery' && member;
     const face = home === 'apiary' ? Math.PI : -s * Math.PI / 2;
     const pillow = (id === 'pip' || id === 'lark' ? 0.51 : 0.73);
     const along = PEOPLE[id].scale * 1.61 - pillow;
-    if (since < windingDown + DAYS && windingDown < 5) {
+    if (morning || (since >= windingDown && since < windingDown + DAYS && windingDown < 5)) {
       const side = home === 'apiary' || home === 'pottery' ? 1 : -1;
       const approach = home === 'apiary' ? stop(s * (hx - 2.8), hz - 1.54, s * Math.PI / 2)
         : stop(s * (hx - 1.65), (home === 'orchard' ? -1 : 1) * (hz - 1.79), home === 'orchard' ? Math.PI : 0);
-      return walk(id, stop(0.89 * side, -0.14, side * 0.39), approach, windingDown, 5, 'walk');
+      const hearth = stop(0.89 * side, -0.14, side * 0.39);
+      if (morning) return walk(id, { ...approach, facing: approach.facing + Math.PI }, hearth, waking, 5, 'walk');
+      return walk(id, hearth, approach, windingDown, 5, 'walk');
     }
     return { id, x: s * (hx - (home === 'apiary' ? 1.86 : 1.43)) + along * Math.sin(face),
       z: (home === 'orchard' ? 0.83 - hz : hz - (home === 'apiary' ? 1.28 : 0.83)) + along * Math.cos(face),

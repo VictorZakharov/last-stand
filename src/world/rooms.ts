@@ -577,7 +577,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       }, 3 + ROOM_IDS.indexOf(id));
       side.add(door.group);
       if (round) { door.group.userData.straight = true; door.group.position.z += 0.075; }
-      if (door.leaf && ['apiary', 'dyehouse', 'orchard', 'pottery', 'tavern'].includes(id)) {
+      if (door.leaf && ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'tavern'].includes(id)) {
         door.leaf.name = 'cottage hinge ' + id;
         keepApart(door.leaf);
       }

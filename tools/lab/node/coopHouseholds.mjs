@@ -73,6 +73,27 @@ export async function neighboursTogether(pair, call, lines, canary) {
     }
     lines.push('gardener ' + hour + 'h paired beds: ' + a.shown.map(r => r.id).join(', '));
   }
+  // Hold the same wall-clock appointment, never the guest's route or pose.
+  // These tests deliberately inspect actual farm rigs, including the box inside the inn.
+  for (const [enter, at, id, task] of [
+    ['square', 5 + 13 / 3600, 'stockman', 'walk'],
+    ['square', 5.75 + 12 / 3600, 'marketGardener', 'walk'],
+    ['tavern', 11.5 + 106 / 3600, 'marketGardener', 'carry'],
+    ['tavern', 20.25, 'stockman', 'story'],
+  ]) {
+    hour = at;
+    for (const page of pair.pages) {
+      await see(page, { enter });
+      await pair.resync();
+    }
+    await pair.run(40);
+    const [a, b] = await Promise.all(pair.pages.map(page => see(page)));
+    const who = 'worker ' + id;
+    const p = a.shown.find(r => r.id === who), q = b.shown.find(r => r.id === who);
+    if (!p || !q || p.action !== task || q.action !== task || p.prop !== q.prop ||
+        Math.hypot(p.x - q.x, p.z - q.z) > 0.05) problems.push(enter + ' farm mismatch ' + JSON.stringify([a,b]));
+    lines.push(enter + ' paired ' + who + ' ' + p?.action + ' / ' + q?.action);
+  }
   if (canary && !caught) problems.push('missed a hidden resident');
   if (caught) lines.push('caught a resident missing on the guest');
   return problems;

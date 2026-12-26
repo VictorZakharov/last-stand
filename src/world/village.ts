@@ -2509,7 +2509,7 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
     frame: true,
   }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
-  if (door.leaf && ['apiary', 'dyehouse', 'orchard', 'pottery', 'tavern'].includes(id)) {
+  if (door.leaf && ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'tavern'].includes(id)) {
     door.leaf.name = 'cottage hinge ' + id;
     door.leaf.traverse(n => { n.userData.noMerge = true; });
   }

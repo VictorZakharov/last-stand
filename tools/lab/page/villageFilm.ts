@@ -3,6 +3,10 @@
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { GARDEN, GATE, SHED } from '../../../src/data/garden';
+import { goInto, placeAt } from './roomsEntered';
+import { HOUSEHOLDS, STREETS } from '../../../src/data/households';
+import { householdStudy } from '../../../src/world/neighbourDay';
+import { showOverlays } from '../../../src/core/renderer';
 import { houseDoor, outsideOf } from '../../../src/data/houses';
 import { roomHere } from '../../../src/game/rooms';
 import { HABITS, type AnimalKind } from '../../../src/data/villageAnimals';
@@ -374,6 +378,70 @@ async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
   } finally {
     G.player.obj.visible = earlier;
     farmStudy.seconds = null;
+    Object.assign(SIZE, full);
+  }
+}
+
+/** Five addresses, two sides of each threshold. Use the actors on the
+ *  game's clock and wait for cold builds before recording either shift. */
+export async function homeFilms(lab: Lab, only: string[]) {
+  const full = { ...SIZE }, visible = G.player.obj.visible, shots: Pictured[] = [];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  Object.assign(SIZE, { width: 960, height: 540, quality: 0.86 });
+  try {
+    for (const id of [...STREETS, 'gardener'] as const) {
+      if (only.length && !only.includes(id)) continue;
+      const door = houseDoor(id), yaw = door.facing, farm = id === 'gardener';
+      const offset = farm ? 0 : [0, 11, 81, 92][STREETS.indexOf(id)];
+      await goInto(lab, undefined);
+      placeAt([door.x + 2 * Math.sin(yaw), door.z + 2 * Math.cos(yaw)], yaw + Math.PI);
+      holdHour(11);
+      householdStudy.hour = 11;
+      householdStudy.at = 153 - offset;
+      await lab.step(16);
+      G.player.obj.visible = false;
+      showOverlays(false);
+      shots.push(await scene(lab, id, 102, t => {
+        const a = yaw + 0.23 - 0.32 * ease(t), r = 7.9 - 1.4 * ease(t);
+        return { eye: new Vec3(door.x + r * Math.sin(a), 3.58, door.z + r * Math.cos(a)),
+          at: new Vec3(door.x, 1.69, door.z) };
+      }));
+      await goInto(lab, id);
+      placeAt([0, 0.4], Math.PI);
+      for (const night of [false, true]) {
+        const hour = night ? 2 : farm ? 5 - 5 / 3600 : 11;
+        holdHour(hour);
+        householdStudy.hour = hour;
+        householdStudy.at = 152 - offset;
+        await lab.step(12);
+        const ready = () => HOUSEHOLDS[id].every(who => {
+          const group = G.arena.shownGroup();
+          const actor = group.getObjectByName(farm ? who : 'resident ' + who);
+          return actor?.visible && (farm || !night || actor.userData.chore === 'sleep');
+        });
+        const clock = window.__labClock, start = clock.realNow();
+        while (!ready()) {
+          if (clock.realNow() - start > 20000) throw new Error(id + ' missing household on camera');
+          await clock.realFrame();
+          await lab.step(3);
+        }
+        G.player.obj.visible = false;
+        const sign = night && id !== 'orchard' ? -1 : 1;
+        shots.push(await scene(lab, id, night ? 102 : 144, t => ({
+          eye: new Vec3(-0.94 + 1.88 * ease(t), night ? 3.04 : 2.15, sign * (night ? 2.32 : 3.22)),
+          at: new Vec3(0, night ? 0.62 : 1.1, sign * (night ? -2.35 : -0.81)),
+        }), t => {
+          if (!night && farm) holdHour(5 + (-5 + t * 2.4) / 3600);
+          else if (!night) householdStudy.at = 152 + t * 2.4 - offset;
+        }));
+      }
+    }
+    if (!shots.length) throw new Error('Choose a cottage from the household roster');
+    return shots;
+  } finally {
+    G.player.obj.visible = visible;
+    showOverlays(true);
+    householdStudy.hour = householdStudy.at = undefined;
     Object.assign(SIZE, full);
   }
 }

@@ -26,7 +26,7 @@ import { waterDeep } from '../../../src/world/river/water';
 import { FOOTBRIDGE } from '../../../src/world/villageLand';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
-import { farmCamera } from './villageFilm';
+import { farmCamera, homeFilms } from './villageFilm';
 import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
 import { goUse, villageObject } from '../../../src/game/village';
 import { talkOpen, closeTalk } from '../../../src/ui/screens/talk/talk';
@@ -365,6 +365,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
   const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
+    if (options.film && options.only.includes('homes')) {
+      return { text: 'Occupied homes', problems, moments: await homeFilms(lab, options.things) };
+    }
     const cottageFilm = options.film && options.only.includes('farmRoutes');
     const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk'].includes(id)) || (options.film && options.things.includes('farm'));
     if (farm || options.only.includes('pets') || (options.film && !cottageFilm) || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
@@ -388,16 +391,25 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         let worst = 0, where = '', carried = 0;
         const { rise, supper, bed } = FARM[id];
         let departure = Infinity, crossing = Infinity, arrival = Infinity;
+        // Read the live schedule. Holding the hour makes t a preview offset
+        // into the chores, which would skip 110 seconds at the work gate.
+        holdHour(null);
         for (const start of [rise, 11, 11.5, supper, bed]) {
+          let previous: [number, number] | undefined;
           for (let k = 0; k < 1200; k++) {
             const visit = whereabouts(id, start + k / 14400, k / 4, false);
-            if (visit.place !== 'outside') continue;
+            if (visit.place !== 'outside') { previous = undefined; continue; }
+            if (previous && Math.hypot(visit.at[0] - previous[0], visit.at[1] - previous[1]) > 0.66)
+              problems.push(id + ' jumped on route ' + start + ' at ' + k / 4);
+            previous = visit.at;
             // The first and last visible steps must reach the same door. Both workers cross the bridge at dawn.
             if (start === rise && k === 0) departure = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
             if (start === rise) crossing = Math.min(crossing, Math.hypot(visit.at[0] - FOOTBRIDGE.x, visit.at[1] - FOOTBRIDGE.z));
             if (start === bed) arrival = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
             if (visit.chore === 'carry') carried++;
             const [a, b] = options.canary && k === 0 ? [GARDEN.x - 3.7, GARDEN.z - 1.55] : visit.at;
+            // The closed player collider covers the sill even with the leaf swung open.
+            if (visit.door?.open && !(options.canary && k === 0)) continue;
             const pushed = new Vec3(a, 0, b);
             resolveWorld(pushed, 0.25);
             const d = Math.hypot(pushed.x - a, pushed.z - b);
@@ -410,6 +422,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         if (crossing > 0.25) problems.push(id + ' missed the footbridge');
         if (worst > 0.06) problems.push(id + ' into an obstacle at ' + where);
         if (id === 'marketGardener' && carried < 100) problems.push('no delivery');
+        holdHour(options.hour);
         if (whereabouts(id, 20, 0, true).place !== 'tavern') problems.push(id + ' missed supper');
       }
     }
@@ -434,6 +447,29 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       if (G.arena.room !== 'gardener') throw new Error('farmRoutes: wrong room');
       await lab.step(24);
       moments.push(await lab.screen('gardener-inside'));
+      for (const id of WORKERS) {
+        for (const [index, when] of [FARM[id].rise - 0.8 / 3600,
+          FARM[id].bed + (76.8 - (id === 'marketGardener' ? 5.5 : 0)) / 3600].entries()) {
+          // Catch a rig still assigned to the outdoor group between bed and door.
+          for (const dt of [5.7, 4.4, 3.1, 1.8, 0.5]) {
+            holdHour(when + (index ? dt : -dt) / 3600);
+            await lab.step(3);
+            const body = farmActor(id);
+            if (!body?.visible || body.parent !== G.arena.shownGroup() || body.userData.chore !== 'walk')
+              problems.push(id + ' missing on the way between door and bed at ' + dt);
+          }
+          holdHour(when);
+          await lab.step(12);
+          const actor = farmActor(id), door = G.arena.shownGroup().getObjectByName('cottage hinge gardener');
+          if (!actor?.visible || actor.parent !== G.arena.shownGroup() || actor.userData.chore !== 'walk'
+            || !door || Math.abs(door.rotation.y) < 0.4 || Math.abs(actor.position.x) > 0.4 || actor.position.z < 2.1)
+            problems.push(id + ' missed the inside of the farmhouse door ' + index);
+          if (!index) moments.push(seen(lab, id + '-leaving', new Vec3(-1.76, 1.92, -0.6),
+            new Vec3(0, 1.06, 2.72)).moment);
+        }
+      }
+      holdHour(11);
+      await lab.step(4);
       await viewBy(lab, 'top');
       moments.push(await lab.screen('gardener-above'));
       const exit = villageObject('gardenerOut')!;
@@ -527,8 +563,14 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
           leaveRoom(true);
           if (hostAsleep(id)) problems.push(id + ' went straight back to sleep');
         }
-        holdHour(20);
+        holdHour(11.5 + 106 / 3600);
         intoRoomNow('tavern');
+        await lab.step(12);
+        const courier = farmActor('marketGardener');
+        if (!courier?.visible || courier.parent !== G.arena.shownGroup() || courier.userData.chore !== 'carry'
+          || farmActor('stockman')?.visible) problems.push('wrong produce delivery inside the tavern');
+        moments.push(seen(lab, 'delivery-inside', new Vec3(-0.74, 2.08, 2.2), new Vec3(2.34, 1.02, 0.58)).moment);
+        holdHour(20);
         const { x, z } = TABLES.longTable;
         const spoken = new Set<string>();
         if (conversations.length !== 10 || STORY_SECONDS !== 300) problems.push('supper needs ten five-minute conversations');
