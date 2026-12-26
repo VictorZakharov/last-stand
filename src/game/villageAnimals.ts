@@ -37,6 +37,7 @@ import { Scuffle } from './roosterScuffle';
 import { footing } from '../world/footing';
 import { groundHeight } from '../world/ground';
 import { ripple } from '../world/river/water';
+import { particles, col } from '../fx/particles';
 
 /** What an animal is about: its own day, stepping out of a hero's way, coming up to one, playing round him, rubbing by
  *  his legs, on its way to the river, drinking, on its way back; the rabbit's: off to its burrow, in it, and looking out. */
@@ -114,6 +115,36 @@ function stops(a: Roaming, does: Rest, s: number, faces: number | null = null): 
   a.until = villageClock() + s;
   a.faces = faces;
   a.minds++;
+}
+
+/** Grain scattered out from Hob's hand. The leading game routes the stock as on an ordinary walk.
+ * A drink, a scuffle or a visit to the hero takes precedence. */
+export function feedStock(hand: Vec3, facing: number): void {
+  const sx = Math.sin(facing), cz = Math.cos(facing);
+  if (Math.hypot(G.player.pos.x - hand.x, G.player.pos.z - hand.z) < 14) {
+    for (let k = 0; k < 14; k++) {
+      const v = 1.4 + (k % 5) * 0.34, aside = Math.sin(k * 13.7) * 1.3;
+      particles.glow.spawn({
+        x: hand.x, y: hand.y - 0.05, z: hand.z, vx: sx * v + cz * aside, vz: cz * v - sx * aside, vy: 0.55,
+        life: 0.55, size: 0.024, sizeEnd: 0.014, color: col(0xe6b34a, 0.85), colorEnd: col(0xb38136, 0.65),
+        gravity: 9.8, drag: 0.4,
+      });
+    }
+  }
+  if (!leadsVillage() || heldHome) return;
+  const feedX = hand.x + sx, feedZ = hand.z + cz;
+  for (const [k, a] of roaming.entries()) {
+    const goat = a.animal.kind === 'goat';
+    if ((!goat && a.animal.kind !== 'hen') || a.bout !== 'day' || scuffle?.holds(a)) continue;
+    if (Math.hypot(a.x - feedX, a.z - feedZ) > 4.6) continue;
+    const side = goat ? (a.animal.coat ? 0.67 : -0.67) : (k - 1) * 0.52;
+    const x = feedX + cz * side, z = feedZ - sx * side;
+    if (Math.hypot(x - a.x, z - a.z) < 0.45) stops(a, 'feed', 4, facing + Math.PI);
+    else if (!a.way.length || Math.hypot(a.way.at(-1)![0] - x, a.way.at(-1)![1] - z) > 0.5) {
+      const path = wayRound(a.x, a.z, x, z, a.habits.body);
+      if (path) minds(a, 'day', path, 1);
+    }
+  }
 }
 
 /** Its next walk: a clear way to somewhere on its ground, or off away from `from`; none, it stays. */

@@ -831,6 +831,12 @@ const BASE_LOOKS: Record<BaseFace, FaceLook> = {
  * a first visit paints each class's chosen face alone.
  */
 const VARIANTS = {
+  // Linnet, the village gardener. Sun on her cheeks, freckles and chestnut hair.
+  linnet: { base: 'mage', F: { jaw: 40, lowerW: 55, chin: 8, chinFwd: 3, brow: 0.5, browFwd: 3.6, browDrop: 0.6,
+    browFrown: 0, lips: 1.28, noseW: 11.4, noseLen: 47, eyeOpen: 3.7, eyeTilt: 1.25, iris: [0.25, 0.41, 0.32],
+    neckW: 44, neckCol: [47, 56], neckCords: 0.8, hollow: 0, cheek: 1.18 },
+    L: { skin: [0.78, 0.54, 0.41], hair: [0.24, 0.09, 0.05], streak: [0.46, 0.21, 0.1], age: 0.22, brows: 0.65,
+      freckles: 1, browArch: 1.4, lipTint: 1.22, flush: 1.38 } },
   // a scarred veteran (PR #551, the owner's "Warrior: a scarred veteran's face"): a broad jaw, a heavy jutting brow drawn
   // into a frown over narrowed deep-set eyes, a nose broken once, weathered and ruddy, lined, a little grey in the
   // stubble, and an old scar down through the left brow onto the cheekbone
