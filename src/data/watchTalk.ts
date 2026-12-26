@@ -75,6 +75,7 @@ export const FARM_TALK = {
       ['What grows here?', 'Cabbages, beans, roots and a pumpkin that’s making a bid for the other three beds.'],
       ['Where does it all go?', 'Bertram takes a box for the pot. He pays me in supper and brings the box back full of peelings for the heap.'],
       ['How do you keep the goats out?', 'I shut the gate. Then Hob shuts it properly.'],
+      ['Where do you live?', 'In the Gardener’s Cottage by the windmill. Fenn and Ena keep bees, so my beans never go short of visitors.'],
     ],
   }),
   stockman: speakerOf('stockman', {
@@ -84,7 +85,7 @@ export const FARM_TALK = {
     asks: [
       ['What do they eat?', 'A little grain for the hens. The goats get the good green ends from Linnet’s rows. They’d have the whole garden if I let them.'],
       ['Do the roosters get along?', 'Fine, so long as each thinks the other one’s gone.'],
-      ['When do you finish?', 'One last round, then supper at the Ember & Oak. I can find my way home to Honeycomb Cottage in the dark by the sound of the mill.'],
+      ['When do you finish?', 'One last round, then supper at the Ember & Oak. I can find my way home to the Gardener’s Cottage in the dark by the sound of the mill.'],
     ],
   }),
 };

@@ -11,7 +11,7 @@ import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
 import { HERO_RADIUS } from '../data/balance';
 import type { Spot } from '../data/village';
-import { houseDoor, outsideOf, type RoomId } from '../data/houses';
+import { houseDoor, outsideOf } from '../data/houses';
 import { BEDS, GARDEN, GATE, SHED } from '../data/garden';
 import { farmBody, prepareWorker, type FarmBody } from '../entities/models/farmWorker';
 import { atHeroDetail, heroDetail } from '../entities/models/detail';
@@ -64,12 +64,9 @@ const heading = (a: Spot, b: Spot) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const gate: Spot = [GARDEN.x + GATE.x, GARDEN.z - GARDEN.halfZ - 1];
 const shed: Spot = [GARDEN.x + SHED.x - 0.5, GARDEN.z];
-function atHome(room: RoomId): Visit {
-  const { x, z, facing } = houseDoor(room);
-  const at: Spot = [x + Math.sin(facing) * 0.75, z + Math.cos(facing) * 0.75];
-  return { place: 'bed', at, face: facing, chore: 'look', reach: 0 };
-}
-const homes: Record<Worker, Visit> = { marketGardener: atHome('dyehouse'), stockman: atHome('apiary') };
+const door = houseDoor('apiary');
+const home: Spot = [door.x + Math.sin(door.facing) * 0.75, door.z + Math.cos(door.facing) * 0.75];
+const asleep: Visit = { place: 'bed', at: home, face: door.facing, chore: 'look', reach: 0 };
 const bar = outsideOf('tavern'), inn: Spot = [bar.x, bar.z];
 
 /** The last metre at the garden gate is narrower than the pathfinder's margin. Walk down the middle of the path. */
@@ -138,7 +135,6 @@ let evening: number | undefined;
 /** The street legs are computed only outdoors. Indoors the same time determines who's at the bar. */
 export function whereabouts(id: Worker, hour: number, t: number, indoors: boolean): Visit {
   const { rise, bed, supper, pace } = FARM[id];
-  const asleep = homes[id], home = asleep.at;
   const since = (start: number) => (hour - start) * 3600;
   const her = id === 'marketGardener';
   if (hour < rise || since(bed) > SUPPER_IN) return asleep;
@@ -254,7 +250,7 @@ export function updateFarm(dt: number): void {
     if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
     const delay = pause.get(id) ?? 0;
     if (!called) pause.set(id, Math.max(0, delay - dt * 0.2));
-    const visit = G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? homes[id]
+    const visit = G.mode !== 'menu' || (room && !inside) || G.arena.hallShown ? asleep
       : called ? { place: 'outside', at: o.at, face: heading(o.at, [G.player.pos.x, G.player.pos.z]), chore: 'talk', reach: 0 } as Visit
       : whereabouts(id, hour - (inside ? 0 : delay) / 3600, seconds - (inside ? 0 : delay), inside);
     const parent = inside ? G.arena.rooms?.tavern?.group : roamers.node;
