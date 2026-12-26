@@ -2041,7 +2041,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     yield* over(BEAT.reach * 1.5, (k) => {
       takingUp(p, size, 1);
       act.handR!.at.addScaledVector(dirWorld(off), ONTO * (1 - smooth(clamp((k - 0.62) / 0.22, 0, 1))));
-      act.handR!.at.y += ONTO * 2 * (1 - smooth(clamp((k - 0.4) / 0.27, 0, 1)));
+      act.handR!.at.y += ONTO * 3 * (1 - smooth(clamp((k - 0.4) / 0.27, 0, 1)));
       act.pinchR = openPinch(size, 1 - smooth(clamp((k - 0.84) / 0.16, 0, 1)));
       act.grip = GRIP_OPEN;
       act.reachL = act.reachR = smooth(clamp(k / 0.65, 0, 1));
