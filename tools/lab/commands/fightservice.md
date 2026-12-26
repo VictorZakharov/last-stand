@@ -25,6 +25,11 @@ driven by their own clicks (`page/rooms.ts`'s steps).
   the old server's (each game the fight's guest, `fight.server`) and the old service still holds the room; then both
   heroes leave the run (the pause menu's Leave the run, the room kept), the run is over, and the old service must leave
   its room and end, and the host's game get the new server (its answer yes, another server's id).
+- **relayed**: a room fought on the server, then the relay itself replaced as a deploy replaces it: a new one started
+  beside it, every new connection sent to the new one (the games' address is a small proxy of the command's), the old
+  one told to finish (`finish`, as its first SIGTERM does). 6 s on, neither game's link was ever lost (`serverDrops`),
+  both games' run is still the server's, the old relay still runs, and a third player's socket by the room's code
+  meets the two games and their server through the new relay. Once the room is left, the old relay must end.
 - **refused**: the service started again with 1 MB of memory by its headroom, so it refuses every room: the host
   told why (`busy: N MB free`), its view saying "Your game runs the fights", a run's fight its own (the host's game
   the fight's host, no foe a copy).
@@ -36,7 +41,8 @@ guest's none.
 
 `--canary` starts the relay with its `counted` fault (the server counted among the room's players, so the room for
 two is full to the guest), the service with `admitAll` (every room taken whatever its headroom) and `finishNow` (a
-stopping service's rooms left at once, as main's SIGTERM closed it) and both games with `endRun` (the run ended as the
+stopping service's rooms left at once, as main's SIGTERM closed it), the old relay closed at once instead of finishing,
+as its SIGTERM did before, and both games with `endRun` (the run ended as the
 server goes, as before the takeover, `takeoverFaults`) and the host's `took-over` event dropped (`roomEventFaults`):
 the guest turned away, the busy service's yes, the run handed over mid-fight, the runs ended and the missing event
 must all be caught. About a minute after the boot, the server's build a few seconds

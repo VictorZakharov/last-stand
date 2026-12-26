@@ -35,6 +35,9 @@ export function serverState(state: 'connecting' | 'open' | 'closed'): void {
   server.state = state;
 }
 
+/** How often the room's link to the server was lost since it began. */
+export const serverDrops = (): number => server?.dropped ?? 0;
+
 /** A round trip to the server and back (ms), from its pings. */
 export function serverRtt(ms: number): void {
   if (!server) return;

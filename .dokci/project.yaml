@@ -67,9 +67,9 @@ spec:
           link:
             hidden: true
           # A deploy starts the new relay beside the old one and drops the old one from the proxy once the new one is
-          # healthy, then stops it (Dokci ADR 0152), so a new connection never meets a gap. Co-op rooms live in the old
-          # relay's memory and still end when it stops, as before. It mounts no volume. The fight service (no route)
-          # reconnects to the relay on its own once the old one stops.
+          # healthy, then stops it (Dokci ADR 0152), so a new connection never meets a gap. The old relay
+          # finishes the co-op rooms it holds, and the new one passes their players on to it (server/relay/siblings.mjs).
+          # It mounts no volume. The fight service (no route) comes over to the new relay as the old one is stopped.
           replace: startFirst
         - service: traces
           port: 8080

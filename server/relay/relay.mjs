@@ -12,9 +12,12 @@
 //   GET /rooms?app=<app>                          the public rooms of the page's site (rooms.mjs)
 //   ws(s)://host/agent/open, /agent/join          an agent invited into a preview's game (agents.mjs): never co-op's
 //   ws://host/fight/service, /room/...&fs=1       our fight server's socket and its room peers (fights.mjs)
+//   ws://host/relay/link                          the relay taking over from this one in a deploy (siblings.mjs)
 // A peer whose socket drops and comes back with the same id within GRACE is the same peer: the others never see it go.
 // One whose game closed it on purpose (`LEFT`) is gone at once.
+import { lookup } from 'node:dns/promises';
 import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { agentRooms, DEFAULT_AGENT_ORIGINS } from './agents.mjs';
@@ -22,9 +25,10 @@ import { fightRooms } from './fights.mjs';
 import { framed, Gather } from './gather.mjs';
 import { heirAmong, powerOf } from './heirs.mjs';
 import {
-  addressOf, cardOf, hashPassword, LISTS_PER_MINUTE, listRooms, openingOf, passwordFits, passwordOf, PerMinute, siteOf,
+  addressOf, cardOf, hashPassword, LISTS_PER_MINUTE, listedFirst, listRooms, openingOf, passwordFits, passwordOf, PerMinute, siteOf,
   TRIES_PER_MINUTE,
 } from './rooms.mjs';
+import { siblingRelays } from './siblings.mjs';
 
 /** what this relay can do, said in its hi: 2 has hosts, public rooms and passwords (rooms.mjs), 3 a fight server
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
@@ -69,18 +73,43 @@ const LEFT = new Set([1000, 1005]);
  * pages that may invite an agent (agents.mjs: previews and dev builds, never production's), `agentTtl` how long an invitation's code is good unjoined (ms), `fightToken` the
  * token our fight server proves itself with (fights.mjs; '' none, no server let in), `ping` how often every socket is
  * pinged, one that answered none since the last closed (ms), `hold` how long what a peer of a crowded room is sent
- * is gathered (ms).
- * Resolves to the HTTP server once it listens.
+ * is gathered (ms), `siblings` finds the relays already running that this one takes over from (siblings.mjs).
+ * Resolves to the HTTP server once it listens, its `finish()` a deploy's stop: no new room, settled once the last one
+ * it holds is left.
  */
 export function startRelay({
   port = 0, origins = DEFAULT_ORIGINS, grace = 8000, faults = {}, log = defaultLog,
-  agentOrigins = DEFAULT_AGENT_ORIGINS, agentTtl, fightToken = '', ping = PING, hold = HOLD,
+  agentOrigins = DEFAULT_AGENT_ORIGINS, agentTtl, fightToken = '', ping = PING, hold = HOLD, siblings: find,
 } = {}) {
   const ORIGINS = originsFrom(origins);
   const agents = agentRooms({ origins: originsFrom(agentOrigins), ttl: agentTtl, faults, log });
-  const fights = fightRooms({ token: fightToken, log, faults });
+  const fights = fightRooms({ token: fightToken, log, faults, changed: () => news() });
   /** room key -> { peers: peer id -> peer, meta: the host's room (rooms.mjs) or null for a room opened by no host } */
   const rooms = new Map();
+  const siblings = siblingRelays({
+    token: fightToken, find, log, changed: () => settle(),
+    held: () => [...rooms.keys()],
+    state: () => ({ finishing: finished !== null, service: fights.here }),
+    ask: (key, n, reply) => fights.ask({ meta: {} }, key, reply, n),
+  });
+  /** stopping, once `finish` is called: what to call as the last room is left */
+  let finished = null;
+  /** the relays already running have said their rooms: healthy from then on */
+  let ready = false;
+  function news() { siblings.say({ t: 'state', finishing: finished !== null, service: fights.here }); }
+  /** A stopping relay's fight service sent to the one taking over, and its stop settled once nothing is left here. */
+  function settle() {
+    if (!finished) return;
+    if (fights.here && siblings.next()) fights.move();
+    if (!rooms.size && !siblings.passing) finished();
+  }
+  function openRoom(key) {
+    const room = { peers: new Map(), meta: null };
+    rooms.set(key, room);
+    siblings.say({ t: 'room', key, held: true });
+    return room;
+  }
+
   const tries = new PerMinute(TRIES_PER_MINUTE), lists = new PerMinute(LISTS_PER_MINUTE);
 
   const http = createServer((req, res) => {
@@ -89,19 +118,24 @@ export function startRelay({
     const cors = ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {};
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/health') {
-      res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store', ...cors });
-      res.end('ok');
+      res.writeHead(ready ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store', ...cors });
+      // (what it's still finishing, in the line Dokci reads from the health check, Dokci's ADR 0185)
+      res.end(finished ? `ok\ndokci-finishing: ${rooms.size} rooms\n` : ready ? 'ok' : 'starting');
       return;
     }
     if (url.pathname === '/rooms' && req.method === 'GET') {
       const app = url.searchParams.get('app') ?? '';
       if (!ORIGINS.has(origin) || !NAME.test(app)) { res.writeHead(403, cors); res.end(); return; }
-      if (!lists.spend(addressOf(req))) { res.writeHead(429, { 'retry-after': '60', ...cors }); res.end(); return; }
+      const handed = siblings.handed(req);
+      if (!handed && !lists.spend(addressOf(req))) { res.writeHead(429, { 'retry-after': '60', ...cors }); res.end(); return; }
       // (`most`: how many a room may be opened for, so a game asks for no more; one before rooms of 64 said none)
       const listed = listRooms(rooms, siteOf(origin), app, Date.now(), faults);
-      const body = JSON.stringify({ rooms: listed, most: ROOM_MOST });
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors });
-      res.end(body);
+      // (the rooms of the relay it takes over from, or that takes over from it, are the page's to find too)
+      void (handed ? Promise.resolve([]) : siblings.listed(req.url, origin)).then((others) => {
+        const body = JSON.stringify({ rooms: listedFirst([...listed, ...others]), most: ROOM_MOST });
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors });
+        res.end(body);
+      });
       return;
     }
     res.writeHead(404); res.end();
@@ -112,8 +146,20 @@ export function startRelay({
     const url = new URL(req.url ?? '/', 'http://x'), [, path, app, code] = url.pathname.split('/');
     // (an agent's room is no co-op room: its own origins, codes and messages, agents.mjs)
     if (path === 'agent') { agents.upgrade(req, socket, head, app); return; }
+    const handed = siblings.handed(req);
+    // (a relay started beside this one by a deploy, proved by the same token: siblings.mjs)
+    if (path === 'relay' && app === 'link' && siblings.on) {
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        ws.alive = true;
+        ws.on('pong', () => { ws.alive = true; });
+        fights.prove(ws, (m) => siblings.accept(ws, m, req.socket.remoteAddress ?? ''));
+      });
+      return;
+    }
     // (our fight server's own socket: no page's, proved by its token, fights.mjs)
     if (path === 'fight' && app === 'service' && fights.on) {
+      const next = finished && !handed ? siblings.next() : null;
+      if (next) { siblings.pass(next, req, socket, head, false); return; }
       wss.handleUpgrade(req, socket, head, (ws) => {
         // (pinged as every socket is: never marked alive, the service was closed at every ping, every 20 s, and
         // reconnected 2 s later, a room's host asking meanwhile told the server was off)
@@ -127,6 +173,9 @@ export function startRelay({
     // (the fight server's peer of a room: no page's, so no origin; only into a room whose host asked for it)
     const fight = url.searchParams.get('fs') === '1';
     const key = `${app}/${code}`, room = rooms.get(key);
+    // (another relay's room, or a new one while this relay is only finishing its own: passed on, checked there)
+    const other = path === 'room' && !room && !handed ? siblings.holder(key) ?? (finished && siblings.next()) : null;
+    if (other) { siblings.pass(other, req, socket, head); return; }
     const unasked = fight && (!fights.on || !fights.expected(room));
     const bad = path !== 'room' || !NAME.test(app ?? '') || !NAME.test(code ?? '') || !NAME.test(id)
       || (!fight && !ORIGINS.has(origin)) || unasked;
@@ -176,11 +225,11 @@ export function startRelay({
       // (a host takes a room nobody holds: its own, opened afresh after the relay restarted and a guest came back first)
       const owner = room?.meta ? room.peers.get(room.meta.owner) : null;
       if (owner?.ws) { deny(ws, 'taken'); return; }
-      if (!room) rooms.set(key, (room = { peers: new Map(), meta: null }));
+      room ??= openRoom(key);
       room.meta = { site, owner: id, pub: opening.pub, max: opening.max, lock: opening.lock ? 'pending' : null,
         card: null, cardAt: 0, since: room.meta?.since ?? Date.now() };
     }
-    if (!room) rooms.set(key, (room = { peers: new Map(), meta: null }));
+    room ??= openRoom(key);
     const max = room.meta?.table ?? room.meta?.max ?? ROOM_MAX;
     if (!known && fights.players(room) >= max) { deny(ws, 'full'); dropIfEmpty(key, room); return; }
     const lock = room.meta?.lock;
@@ -220,7 +269,23 @@ export function startRelay({
     return heirAmong(players, { serverFights, byJoin: Boolean(faults.heirByJoin) });
   }
 
-  function dropIfEmpty(key, room) { if (!room.peers.size && rooms.get(key) === room) rooms.delete(key); }
+  function dropIfEmpty(key, room) {
+    if (room.peers.size || rooms.get(key) !== room) return;
+    rooms.delete(key);
+    siblings.say({ t: 'room', key, held: false });
+    settle();
+  }
+
+  /** A room's host's ask for our fight server: this relay's, else a sibling's, which has it while a deploy goes on. */
+  function askFights(room, key, reply, n) {
+    const sibling = fights.here ? null : siblings.withService();
+    if (!sibling) { fights.ask(room, key, reply, n); return; }
+    const meta = room.meta;
+    siblings.ask(sibling, key, n === 1 ? 1 : 0, (ok, why) => {
+      if (ok) meta.fightAsked = true;
+      reply({ t: 'fight', ok, ...(ok ? {} : { why: why || 'busy' }) });
+    });
+  }
 
   /** What a room's host alone may say of it: its password (once, as it opens) and its card. */
   async function fromHost(room, id, m) {
@@ -280,7 +345,7 @@ export function startRelay({
       // (the host's ask for its fights on our server, answered by the service: fights.mjs)
       if (m?.t === 'fight?') {
         const reply = (answer) => send(peer, JSON.stringify({ ...answer, ...(m.n === 1 ? { n: 1 } : {}) }));
-        if (room.meta?.owner === id) fights.ask(room, key, reply, m.n);
+        if (room.meta?.owner === id) askFights(room, key, reply, m.n);
         return;
       }
       if (typeof m?.ch !== 'string') return;
@@ -330,11 +395,20 @@ export function startRelay({
     for (const ws of wss.clients) ws.terminate();
     agents.close();
     fights.close();
+    siblings.close();
     for (const room of rooms.values()) for (const peer of room.peers.values()) clearTimeout(peer.gone);
     return closeHttp(done);
   };
 
+  http.finish = () => new Promise((resolve) => {
+    finished = resolve;
+    log('stopping: finishing', rooms.size, 'rooms');
+    news();
+    settle();
+  });
+
   return new Promise((resolve) => http.listen(port, () => {
+    void siblings.start(http.address().port).then(() => { ready = true; });
     log(`co-op relay on :${http.address().port}, origins ${ORIGINS.names.join(' ')}`);
     resolve(http);
   }));
@@ -342,12 +416,28 @@ export function startRelay({
 
 function defaultLog(...a) { console.log(new Date().toISOString(), ...a); }
 
+/** The other relays `name` stands for in the deploy's network: every address it has but this machine's own. */
+async function relaysNamed(name, port) {
+  const own = new Set(Object.values(networkInterfaces()).flat().map((face) => face.address));
+  const found = await lookup(name, { all: true, family: 4 });
+  return found.filter(({ address }) => !own.has(address)).map(({ address }) => ({ host: address, port }));
+}
+
 // run as the deploy's process (not when the tests or the lab import it)
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  void startRelay({
-    port: Number(process.env.PORT ?? 8080), origins: process.env.ORIGINS ?? DEFAULT_ORIGINS,
+  const port = Number(process.env.PORT ?? 8080), name = process.env.SIBLINGS ?? '';
+  const started = startRelay({
+    port, siblings: name ? () => relaysNamed(name, port) : undefined, origins: process.env.ORIGINS ?? DEFAULT_ORIGINS,
     agentOrigins: process.env.AGENT_ORIGINS ?? DEFAULT_AGENT_ORIGINS,
     fightToken: process.env.FIGHT_TOKEN ?? '',
   });
-  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { defaultLog('stopping'); process.exit(0); });
+  let signals = 0;
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.on(signal, async () => {
+      // (the first SIGTERM, a deploy's, lets the rooms here finish; another signal leaves them now)
+      if (signal === 'SIGTERM' && ++signals === 1) await (await started).finish();
+      defaultLog('stopping');
+      process.exit(0);
+    });
+  }
 }

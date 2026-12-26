@@ -16,13 +16,15 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 /** how long a service's socket has to prove itself (ms), and a room's ask to be answered */
 const AUTH_WAIT = 5000;
 const ANSWER_WAIT = 8000;
+/** how a relay that's finishing closes the service's socket, for it to come back to the relay taking over */
+const MOVED = { code: 1012, reason: 'moved' };
 /** how the relay closes a service's socket: taken over by a service started later, or turned away as started earlier
  *  than the one it holds (server/fight/service.mjs reads both) */
 export const REPLACED = { code: 1000, reason: 'replaced' };
 export const OLDER = { code: 4009, reason: 'older' };
 
 /** Whether `given` is `token` (compared in constant time: hashed alike first, so its length tells nothing). */
-function tokenFits(token, given) {
+export function tokenFits(token, given) {
   if (!token || typeof given !== 'string') return false;
   const digest = (text) => createHash('sha256').update(text).digest();
   return timingSafeEqual(digest(token), digest(given));
@@ -30,9 +32,10 @@ function tokenFits(token, given) {
 
 /**
  * The relay's fights: `token` the service proves itself with ('' none: no service), `log` the relay's. `faults` are
- * the lab's canaries alone: `counted` counts the server among a room's players.
+ * the lab's canaries alone: `counted` counts the server among a room's players. `changed` hears the service come and
+ * go.
  */
-export function fightRooms({ token = '', log = () => {}, faults = {} } = {}) {
+export function fightRooms({ token = '', log = () => {}, faults = {}, changed = () => {} } = {}) {
   /** the service's socket, once it has proved itself, and when that service started (ms; 0 for one that never said) */
   let service = null;
   let serviceStarted = 0;
@@ -72,6 +75,7 @@ export function fightRooms({ token = '', log = () => {}, faults = {} } = {}) {
       service = ws;
       serviceStarted = started;
       log('fight service in');
+      changed();
       ws.on('message', (raw) => {
         let m;
         try { m = JSON.parse(raw.toString()); } catch { return; }
@@ -81,6 +85,7 @@ export function fightRooms({ token = '', log = () => {}, faults = {} } = {}) {
         if (service !== ws) return;
         service = null;
         log('fight service gone');
+        changed();
         for (const ask of [...waiting.keys()]) answered(ask, false, 'gone');
       });
     });
@@ -108,6 +113,10 @@ export function fightRooms({ token = '', log = () => {}, faults = {} } = {}) {
   return {
     /** whether a service may be let in at all */
     get on() { return token !== ''; },
+    /** whether the service holds its socket here now */
+    get here() { return service?.readyState === 1; },
+    /** The service sent to the relay taking over from this one. */
+    move() { service?.close(MOVED.code, MOVED.reason); },
     serve,
     prove,
     ask,

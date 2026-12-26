@@ -14,6 +14,8 @@ services:
       # (the secret the fight service proves itself with: Dokci's configuration, never in the repo; unset, no room is
       # offered a dedicated server and every host runs its own fight)
       FIGHT_TOKEN: ${LS_FIGHT_TOKEN:-}
+      # (the name both relays answer to while a deploy replaces one: the new one finds the old by it, siblings.mjs)
+      SIBLINGS: relay
     expose:
       - "8080"
     healthcheck:
@@ -22,6 +24,9 @@ services:
       timeout: 2s
       retries: 12
     restart: unless-stopped
+    # (stopped by a deploy, the old relay keeps its rooms until the last is left, sockets for them passed on to it by
+    # the new one: Dokci gives it this long, at most an hour, without holding the deploy, Dokci's ADR 0179)
+    stop_grace_period: 1h
     cpus: "0.5"
     mem_limit: 128MiB
   fight:
