@@ -61,6 +61,7 @@ where an entry's imports first cross into the page.
 The owner's bar: no piece of a hold over a 144 Hz frame (6.9 ms on the 4070 Ti). Each was found by
 `npm run lab -- ui --states roomsHeld --cold --profile` (its longest stretches) and `--ab` (each house's longest
 piece, all its pieces, the longest task, the hold and the worker's times; the meshes the engine took slowly, by name).
+`--houses library` walks into that house alone: two minutes on a lent laptop, where every house takes ten.
 
 - **Pieces of 4 ms** (`ROOM_SLICE_MS` in `game/rooms.ts`), the unpack reading the clock every 4 things
   (`READ_EVERY`: every 32, one slice ran to 9 ms), its pictures 3 ms of copies a task (`picturesOf`), let go by a
@@ -88,9 +89,9 @@ piece, all its pieces, the longest task, the hold and the worker's times; the me
   click (`markRoom`, `roomMarks.ts`: on the browser's timeline, kept in production). The lab's `roomsHeld --cold`
   still has the GPU's programs and what the workers keep across visits, plays no hold and runs the dev server: it read
   the tavern 0.94 s from the press while a first visit's bar stood 2.47 s in Chrome, 1.78 s of it Bertram's head and
-  face sculpted as he was first seated (the owner: "its easily between 2 and 3 sec total time for the tavern"). His
-  head and face are asked of their workers as the hero nears the door now (`ahead` in `roomLives/tavern.ts`): the
-  bar 0.75 s on a first visit here, 0.55 on the lent 4080. Odo and Hollis wear heroes' heads, made at the boot.
+  face sculpted as he was first seated (the owner: "its easily between 2 and 3 sec total time for the tavern"). Each
+  of the three's heads is grown as the hero nears his door now (`grownAhead` in `entities/models/person/puttingOn.ts`),
+  and put on as he's seated, before his room shows.
 - **A room is begun in its worker as he stands at its door** (`roomAtDoor` in `game/roomsAhead.ts`, from
   `game/village.ts`: its E prompt shown), nothing of it on the page till the hold takes it up; walked off past
   `LET_GO_FAR` first, its worker is stopped (`letGoApart` in `world/roomWorker.ts`). Begun at the press, the

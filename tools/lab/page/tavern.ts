@@ -94,10 +94,13 @@ import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { tavernTouch } from './tavernTouch';
 import { boostThroughRun } from './keeperBoostRun';
 import { builtRoom } from './roomFrame';
+import { wearGrown } from './wearGrown';
 
 /** `--canary`: the ale made a cast he may walk through; `--looks`: him pictured from Kenneth's angles alone. */
 export interface TavernOptions {
   film?: 'barWipe' | 'carry' | 'turn' | 'eyesDrink' | WorkFilm;
+  /** with `film`: him in the head and body made for him */
+  finest?: boolean;
   canary: boolean;
   looks?: boolean;
   parts?: ('eyes' | 'seated' | 'talke' | 'touch' | 'cost' | 'boost' | 'ways' | 'turnback' | 'pickups' | 'broomback' | 'hops' | 'sweepoff' | 'tasks')[];
@@ -653,6 +656,8 @@ async function tavernDay(lab: Lab, options: TavernOptions): Promise<Report> {
   const room = builtRoom('tavern'), tv = room.tavern?.(), keeper = tv?.keeper();
   if (!tv || !keeper) return { text: 'no keeper', problems: ['the tavern has no keeper seated'], moments };
   if (options.film) {
+    if (options.finest) await wearGrown(lab, 'bertram', keeper.worn, problems, true);
+    if (problems.length) return { text: 'not filmed', problems, moments };
     if (options.film === 'eyesDrink') return (await import('./heroAleFilm')).eyesDrinkFilm(lab, tv);
     const work = await import('./keeperWorkFilm');
     if (options.film in work.WORK_FILMS) return work.workFilm(lab, tv, keeper, options.film as WorkFilm);

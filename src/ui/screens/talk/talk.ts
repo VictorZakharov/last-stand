@@ -14,6 +14,8 @@ import { sfx } from '../../../core/audio';
 import { hush, reply, speak } from '../../../audio/hollis';
 import { nextTake, serve, tell } from '../../../audio/bertram';
 import { answer } from '../../../audio/odo';
+import { tells } from '../../../audio/speech';
+import { wordsOf } from '../../../data/moods';
 import { BREW_IDS, type BrewId } from '../../../data/tavern';
 import { wasPressed } from '../../../core/input';
 import { G } from '../../../state';
@@ -48,6 +50,9 @@ import { showMerchant } from '../merchant/merchant';
 import { showCurioCard, showCurioList, showFurnitureList } from '../decor/decor';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
+
+/** whose voice each speaker's is */
+const VOICES: Record<string, Parameters<typeof tells>[0]> = { keeper: 'bertram', scholar: 'scholar', shopCounter: 'odo' };
 
 let speaker: Speaker | null = null;
 let replay: (() => void) | undefined;
@@ -199,6 +204,7 @@ export function closeTalk(): void {
   showId('talk', false);
   const id = speaker?.id ?? '';
   hush('talk');
+  tells('scholar', null);
   speaker = null;
   scholarTalk.offer = false;
   frameTalk(null);
@@ -234,10 +240,12 @@ function go(to: string): void {
   const lines = (before && n.again ? n.again : n.says).map((s) => said(s, context!));
   const take = n.takes?.[nextTake(memory, to, n.takes.length)];
   if (take) lines.unshift(take[1]);
+  // (his face goes by the moods marked in his words: data/moods.ts)
+  tells(VOICES[speaker.id] ?? 'scholar', lines.join(' '));
   replies = repliesAt(n, context).filter((r) => !replay || r.act === 'challengeReward' || r.leave);
   if (!before) memory.heard.push(to);
   if (!replay && (!before || take)) saveProfile(G.profile);
-  writeLines($('#talk'), lines, n.fact ? said(n.fact, context) : null, n.tally?.(context) ?? null);
+  writeLines($('#talk'), lines.map(wordsOf), n.fact ? said(n.fact, context) : null, n.tally?.(context) ?? null);
   offer();
   spoke();
   if (speaker.id === 'scholar') speak('talk', reply(to, context));

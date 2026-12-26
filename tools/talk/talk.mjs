@@ -1,12 +1,16 @@
 // `npm run talk`: a talk pictured in his own room on a page with the engine and it alone (stage.ts), at every screen
-// the UI is held to, in seconds, or filmed as it opens and answers (`--film`). README.md says how.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+// the UI is held to, in seconds, or filmed as it opens and answers (`--film`) or as he says a recording (`--say`).
+// README.md says how.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { launchBrowser, lowerProcesses, useLocalTemp } from '../lab/node/browser.mjs';
 import { lowerPriority } from '../lab/node/priority.mjs';
+import { watchingNothing } from '../lab/node/watchingNothing.mjs';
+import { bytesOf, FILM_RATE, joined } from './film.mjs';
+import { filmSaid, recordingsOf } from './said.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -15,8 +19,6 @@ const OUT = join(HERE, 'out');
 const MOST = 90_000;
 /** how many screens are pictured side by side */
 const AT_ONCE = 2;
-/** a film's pictures a second */
-const FILM_RATE = 30;
 /** the screens the UI is held to (src/ui/AGENTS.md): css px, the device's ratio, whether it's touched */
 const SCREENS = {
   desktop: { width: 1920, height: 1080, ratio: 1, touch: false },
@@ -27,6 +29,9 @@ const SCREENS = {
   'tablet-upright': { width: 820, height: 1180, ratio: 1, touch: true },
 };
 
+/** the quality levels (src/data/quality.ts) */
+const LEVELS = ['high', 'medium', 'low', 'verylow'];
+
 /** the talks shown, each in its room (what each holds: `scenes.ts`) */
 const SCENES = {
   bertram: 'tavern', shift: 'tavern', 'bertram-away': 'tavern', hollis: 'library', 'hollis-away': 'library',
@@ -34,23 +39,33 @@ const SCENES = {
 };
 
 function readArguments(words) {
-  const asked = { scenes: [], screens: Object.keys(SCREENS), film: false, canary: false };
+  const asked = {
+    scenes: [], screens: Object.keys(SCREENS), film: false, canary: false, faces: null, sound: null, say: null, level: 'high', share: 1,
+  };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--film') asked.film = true;
     else if (words[k] === '--canary') asked.canary = true;
+    else if (words[k] === '--faces') asked.faces = (words[k + 1]?.startsWith('-') ?? true) ? [] : words[++k].split(',');
+    else if (words[k] === '--sound') asked.sound = words[++k];
+    else if (words[k] === '--say') asked.say = recordingsOf(words[++k]);
+    else if (words[k] === '--level') asked.level = words[++k];
+    else if (words[k] === '--share') asked.share = Number(words[++k]);
     else if (words[k] === '--screens') asked.screens = words[++k].split(',');
     else if (words[k].startsWith('--')) throw new Error(`talk: no option ${words[k]} (README.md lists them)`);
     else asked.scenes.push(words[k]);
   }
   const unknown = asked.screens.filter((name) => !SCREENS[name]);
   if (unknown.length) throw new Error(`talk: no screen ${unknown.join(', ')} (${Object.keys(SCREENS).join(', ')})`);
+  if (!LEVELS.includes(asked.level)) throw new Error(`talk: no level ${asked.level} (${LEVELS.join(', ')})`);
   const lost = asked.scenes.filter((name) => !SCENES[name]);
   if (lost.length) throw new Error(`talk: no talk ${lost.join(', ')} (${Object.keys(SCENES).join(', ')})`);
   return asked;
 }
 
-const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+
+/** A picture's name for the level and share it's of, where they aren't High's. */
+const asLevel = () => (asked.level === 'high' ? '' : `-${asked.level}${asked.share === 1 ? '' : `-share${asked.share}`}`);
 
 /** Each of `faults` said; how many there are. */
 function sayFaults(faults) {
@@ -68,7 +83,8 @@ async function openStage(browser, address, screen, room, held = false) {
   // (a module that doesn't load says so at once: waited out, it took the whole time to say nothing)
   const broken = new Promise((_, fail) => { page.once('pageerror', fail); });
   broken.catch(() => {});
-  await page.goto(`${address}tools/talk/stage.html?room=${room}${held ? '&held' : ''}`, { timeout: MOST });
+  const look = `level=${asked.level}&share=${asked.share}`;
+  await page.goto(`${address}tools/talk/stage.html?room=${room}&${look}${held ? '&held' : ''}`, { timeout: MOST });
   await Promise.race([page.waitForFunction(() => window.talkStage, null, { timeout: MOST }), broken])
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   await page.evaluate(() => window.talkStage.booted);
@@ -87,8 +103,10 @@ async function pictureAt(browser, address, { screen, room, scenes }) {
   let faults = 0;
   for (const scene of scenes) {
     const shown = await page.evaluate(([name, touch]) => window.talkStage.show(name, touch), [scene, SCREENS[screen].touch]);
-    const file = join(OUT, `${scene}-${screen}.png`);
+    const name = `${scene}-${screen}${asLevel()}`;
+    const file = join(OUT, `${name}.png`);
     writeFileSync(file, bytesOf(shown.picture));
+    writeFileSync(join(OUT, `${name}-near.png`), bytesOf(shown.near));
     console.log(`${relative(ROOT, file)}`);
     faults += sayFaults([...shown.faults, ...errors.splice(0)]);
   }
@@ -101,16 +119,63 @@ async function filmed(browser, address, screen, [from = 'bertram', to = from]) {
   const { page, errors } = await openStage(browser, address, screen, SCENES[from]);
   const film = await page.evaluate(([one, other]) => window.talkStage.film(one, other), [from, to]);
   const { pictures: frames, faults } = film;
-  const folder = join(OUT, 'frames');
-  mkdirSync(folder, { recursive: true });
-  frames.forEach((frame, k) => writeFileSync(join(folder, `${String(k).padStart(4, '0')}.jpg`), bytesOf(frame)));
   const file = join(OUT, `${from}-${screen}.mp4`);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FILM_RATE), '-i', join(folder, '%04d.jpg'),
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', file]);
-  rmSync(folder, { recursive: true, force: true });
+  joined(frames, file);
   await page.close();
   console.log(`${relative(ROOT, file)}: ${seconds((frames.length / FILM_RATE) * 1000)}`);
   return sayFaults([...faults, ...errors]);
+}
+
+/** Each of `recordings` (`recordingsOf`) said to the camera, filmed with his voice; how many faults were found. */
+async function saidAll(browser, address, recordings) {
+  let faults = 0;
+  for (const scene of new Set(recordings.map((one) => one.scene))) {
+    const { page, errors } = await openStage(browser, address, 'desktop', SCENES[scene]);
+    for (const recording of recordings.filter((one) => one.scene === scene)) {
+      const said = await filmSaid(page, recording, OUT);
+      console.log(`${relative(ROOT, said.file)}: ${said.inTalk ? 'as in his talk' : 'no line of his talk, its take\'s mood'}`);
+      faults += sayFaults([...said.faults, ...errors.splice(0)]);
+    }
+    await page.close();
+  }
+  return faults;
+}
+
+/** each look's side in a sheet of them, how many to a row, and the height of its name (px) */
+const FACE = { side: 420, across: 5, name: 30 };
+
+/** Each of `scenes`' man in each of `moods` (none: every one there is), a sheet a man; how many faults were found. */
+async function pictureFaces(browser, address, scenes, moods) {
+  let faults = 0;
+  for (const scene of scenes) {
+    const { page, errors } = await openStage(browser, address, 'desktop', SCENES[scene]);
+    const shown = await page.evaluate((args) => window.talkStage.faces(...args), [scene, moods, asked.sound]);
+    const file = join(OUT, `${scene}-faces${asked.sound ? `-${asked.sound}` : ''}${asLevel()}.png`);
+    writeFileSync(file, await sheetOf(shown.faces));
+    console.log(relative(ROOT, file));
+    faults += sayFaults([...shown.faults, ...errors]);
+    await page.close();
+  }
+  return faults;
+}
+
+/** `faces` side by side, each under its mood's name. */
+async function sheetOf(faces) {
+  const { side, across, name } = FACE;
+  const rows = Math.ceil(faces.length / across);
+  const sheet = createCanvas(Math.min(faces.length, across) * side, rows * (side + name));
+  const pen = sheet.getContext('2d');
+  pen.fillStyle = '#16181c';
+  pen.fillRect(0, 0, sheet.width, sheet.height);
+  pen.font = '20px sans-serif';
+  for (const [at, { mood, picture }] of faces.entries()) {
+    const x = (at % across) * side;
+    const y = Math.floor(at / across) * (side + name);
+    pen.fillStyle = '#ffffff';
+    pen.fillText(mood, x + 10, y + 21);
+    pen.drawImage(await loadImage(bytesOf(picture)), x, y + name, side, side);
+  }
+  return sheet.toBuffer('image/png');
 }
 
 /** The check of what a picture lacks, checked: Bertram pictured with every pipeline held back, which must be said as
@@ -140,7 +205,10 @@ mkdirSync(OUT, { recursive: true });
 useLocalTemp(OUT);
 const began = performance.now();
 const server = await createServer({
-  root: ROOT, logLevel: 'error', cacheDir: join(OUT, 'vite'), server: { port: 5291, hmr: false, watch: null, forwardConsole: false },
+  root: ROOT, logLevel: 'error', cacheDir: join(OUT, 'vite'), server: { port: 5291, hmr: false, forwardConsole: false },
+  plugins: [watchingNothing()],
+  // (its own page alone looked through for packages: every page in the tree, scratch among them, took 40 s)
+  optimizeDeps: { entries: ['tools/talk/stage.html'] },
 });
 await server.listen();
 const browser = await launchBrowser();
@@ -149,6 +217,9 @@ let faults = 0;
 try {
   await lowerProcesses(browser);
   if (asked.canary) faults = await canary(browser, address);
+  else if (asked.faces) {
+    faults = await pictureFaces(browser, address, asked.scenes.length ? asked.scenes : ['bertram', 'odo', 'hollis'], asked.faces);
+  } else if (asked.say) faults = await saidAll(browser, address, asked.say);
   else if (asked.film) faults = await filmed(browser, address, asked.screens[0], asked.scenes);
   else {
     const scenes = asked.scenes.length ? asked.scenes : Object.keys(SCENES);

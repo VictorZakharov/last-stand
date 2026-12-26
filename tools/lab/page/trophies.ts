@@ -29,6 +29,7 @@ import { countedFrame, viewBy } from './villageHallCull';
 import { toVillage } from './village';
 import { cardsRead, cardTextsRead, circletCardRead, hidePlaque, plaquePictures, plaquesRead } from './trophyLabels';
 import { livesRead } from './trophyLives';
+import { medallionLit } from './trophyMedallion';
 import { builtRoom } from './roomFrame';
 
 /** Select the display checks or the earned trophy lifecycle, and whether to plant a fault. */
@@ -404,6 +405,10 @@ export async function trophies(lab: Lab, options: TrophiesOptions): Promise<Repo
     const circlet = await circletCardRead(lab, circletStand, moments, options.canary);
     lines.push(...circlet.lines);
     problems.push(...circlet.problems);
+    // (the medallion Hollis gave on its easel, a stone lit for each challenge cleared)
+    const medallion = await medallionLit(lab, circletStand, moments, options.canary);
+    lines.push(...medallion.lines);
+    problems.push(...medallion.problems);
   }
   const pipelines = PIPELINES.made - made;
   lines.push(`the room from the back wall, over the shoulder: ${unbeaten.draws} draws and ${unbeaten.triangles} `
@@ -419,11 +424,12 @@ export async function trophies(lab: Lab, options: TrophiesOptions): Promise<Repo
   const still = problems.some((p) => p.includes('life never ran'));
   const unpaired = problems.some((p) => p.includes("aren't straight across"));
   const texted = problems.some((p) => p.startsWith('card text wrong'));
-  const caught = texted && shown && moved && unlabelled && misnamed('hover') && misnamed('tap') && still && unpaired;
+  const unlit = problems.some((p) => p.startsWith('medallion: 0 stones lit'));
+  const caught = unlit && texted && shown && moved && unlabelled && misnamed('hover') && misnamed('tap') && still && unpaired;
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (a trophy shown unbeaten: ${found(shown)}; `
     + `a card whose words are another foe's: ${found(texted)}; one set ${PLANT_OFF * 100} cm off its place: ${found(moved)}; a beaten trophy with no label: `
     + `${found(unlabelled)}; a card naming another boss on hover: ${found(misnamed('hover'))}, on tap: `
-    + `${found(misnamed('tap'))}; the live trophies held still: ${found(still)}; a shield `
+    + `${found(misnamed('tap'))}; the live trophies held still: ${found(still)}; the medallion's rim put out: ${found(unlit)}; a shield `
     + `${PAIR_CANARY * 100} cm along the room from its partner: ${found(unpaired)})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }

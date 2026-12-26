@@ -2,7 +2,8 @@
 
 These short English lines were requested for Odo and generated with the named ElevenLabs voice.
 They follow the Hollis recording exception. Each is a local mono MP3 at 24 kHz and 64 kb/s,
-normalized to −18 LUFS. Keep the matching cue track with each take. Playback needs no credentials.
+normalized to −18 LUFS. Their mouths' tracks (`lips.json`) are made by
+`npm run lips -- make` (`tools/lips`): run it after replacing a take or its words. Playback needs no credentials.
 
 ## Script
 

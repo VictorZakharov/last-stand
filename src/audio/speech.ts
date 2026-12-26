@@ -1,37 +1,12 @@
 import { audioContext, effectsOutput } from '../core/audio';
 import type { RoomId } from '../data/houses';
+import { feelingsOf, moodAt, wordsOf, type Feeling, type Mood } from '../data/moods';
 import { Vec3 } from '../engine/api/index.ts';
 import { on } from '../events';
 import { G } from '../state';
-import { rest, type performanceOf, type SpeechPose } from './hollis/poses';
+import { rest, type SpeechPose } from './hollis/poses';
+import { feltIn, type Said } from './lips';
 import { VoiceRoom } from './voiceRoom';
-
-// Sample voiced energy every 20 ms. Low-pass first so a hiss doesn't open the jaw like a vowel.
-// Smooth across neighbouring windows to lead each vowel slightly and settle into quiet gaps.
-const RATE = 50;
-export function articulate(buffer: AudioBuffer, pose: ReturnType<typeof performanceOf>): (seconds: number) => SpeechPose {
-  const pcm = buffer.getChannelData(0);
-  const hop = Math.round(buffer.sampleRate / RATE);
-  const frames = new Float32Array(Math.ceil(pcm.length / hop) + 2);
-  const alpha = 1 - Math.exp(-2 * Math.PI * 1200 / buffer.sampleRate);
-  let bass = 0;
-  for (let i = 0; i < pcm.length; i++) {
-    bass += alpha * (pcm[i] - bass);
-    frames[1 + Math.floor(i / hop)] += bass * bass;
-  }
-  for (let i = 1; i < frames.length - 1; i++) {
-    const rms = Math.sqrt(frames[i] / hop);
-    frames[i] = Math.min(1, Math.max(0, Math.log10(Math.max(0.01, rms) * 100) / 1.3));
-  }
-  const jaw = new Float32Array(frames.length);
-  for (let i = 1; i < frames.length - 1; i++) {
-    jaw[i] = 0.25 * frames[i - 1] + 0.45 * frames[i] + 0.3 * frames[i + 1];
-  }
-  return seconds => {
-    const t = seconds * RATE + 0.5, i = Math.floor(t);
-    return pose(seconds, (jaw[i] ?? 0) * (1 - t + i) + (jaw[i + 1] ?? 0) * (t - i));
-  };
-}
 
 /** Draw each line once before refilling, without repeating the last draw across refills. */
 export function lineBag<T extends string>(...lines: T[]): () => T {
@@ -51,7 +26,9 @@ export interface Recording {
   url: string;
   prepared?: Promise<AudioBuffer | null>;
   fits?: (duration: number) => boolean;
-  pose: (buffer: AudioBuffer) => (seconds: number) => SpeechPose;
+  /** how he looks as he says it (a talk's own line says so in its words: data/moods.ts) */
+  mood?: Mood;
+  said: Said;
 }
 interface Speech {
   room: RoomId;
@@ -60,9 +37,11 @@ interface Speech {
   abort: AbortController;
   line: Recording;
   after?: Recording;
-  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; long: number; pose: (seconds: number) => SpeechPose };
+  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; long: number };
 }
 let current: Speech | null = null;
+/** Who the talk's stage has speaking, by its own clock and with nothing played (tools/talk). */
+export const STAGED: { speaker: Speaker | null } = { speaker: null };
 let space: VoiceRoom | null = null;
 
 // A new room may already have started its greeting in another listener.
@@ -83,6 +62,7 @@ export const speaking = (sceneOrUrl?: string): boolean =>
  *  stopped (no output, or the browser holding sound back) nothing is heard and no line ever ends, and Bertram worked at
  *  the pace of a man mid-sentence for good, his mugs never cleared (#1689). */
 export function addressing(who: Speaker): boolean {
+  if (STAGED.speaker) return STAGED.speaker === who;
   const sound = current?.speaker === who && current.sound;
   if (!sound || sound.source.context.state !== 'running') return false;
   const now = sound.source.context.currentTime;
@@ -94,19 +74,65 @@ function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
   const rooms = G.arena.rooms;
   const actor = who === 'odo' ? rooms.merchant?.odo?.() : who === 'bertram' ? rooms.tavern?.keeper?.() : rooms.library?.folk?.();
   if (!actor || !G.player) return;
-  const head = 'joints' in actor ? actor.joints.head : actor.head.face;
+  const head = 'joints' in actor ? actor.joints.head : actor.head;
   head.getWorldPosition(atSpeaker).sub(G.player.pos);
   right.set(1, 0, 0).applyQuaternion(G.camera.quaternion).setY(0).normalize();
   space.place(atSpeaker.x, atSpeaker.y - (G.player.sitting.sat ? 1.15 : 1.55), atSpeaker.z, right.x, right.z, start);
 }
 
-export function stepVoice(): void {
+/** A frame of whoever speaks here: where his voice comes from, and how he looks. */
+export function stepVoice(dt: number): void {
   if (space && current?.sound) placeVoice(space, current.speaker, false);
+  feel(dt);
+}
+
+/** The line someone tells in his talk: its moods, how long it takes to read, and how far into it he is (s). `heard`:
+ *  its moods as they come in his voice, and which recording's that is. */
+let telling: {
+  who: Speaker; line: string; feelings: Feeling[]; long: number; t: number; heard?: { of: Said; felt: Feeling[] };
+} | null = null;
+/** how whoever spoke last looks, and for how much longer (s) */
+const looks: { who: Speaker | null; mood: Mood; left: number } = { who: null, mood: 'calm', left: 0 };
+/** how long a letter takes to read, and how long he keeps his look once he has said it (s) */
+const READ = 0.055, KEPT = 1.6;
+
+/** `who` tells `line`, its moods marked in it (null: his talk is over). Said before its voice is asked for. */
+export function tells(who: Speaker, line: string | null): void {
+  telling = line === null ? null : { who, line, feelings: feelingsOf(line), long: Math.max(1, wordsOf(line).length * READ), t: 0 };
+}
+
+/** How `who` looks for what he's saying or has just said (null: for nothing he said). */
+export const moodOf = (who: Speaker): Mood | null => (looks.who === who && looks.left > 0 ? looks.mood : null);
+
+/** His look follows his voice through the line, each mood a moment ahead of its words, or the time the line takes to
+ *  read where nothing is heard. */
+function feel(dt: number): void {
+  looks.left -= dt;
+  const sound = current?.sound, clock = sound?.source.context;
+  const heard = current && sound && clock?.state === 'running' ? { at: clock.currentTime - sound.at, long: sound.long, of: current.line.said } : null;
+  if (telling && (!current || (current.scene === 'talk' && current.speaker === telling.who))) {
+    if (heard) telling.t = Math.max(0, heard.at / heard.long) * telling.long;
+    else if (!current || sound) telling.t += dt;
+    if (telling.t < telling.long) {
+      const mood = (heard && moodHeard(telling, heard.of, heard.at)) ?? moodAt(telling.feelings, telling.t / telling.long);
+      Object.assign(looks, { who: telling.who, mood, left: KEPT });
+    }
+  } else if (current?.line.mood && heard && heard.at >= 0) Object.assign(looks, { who: current.speaker, mood: current.line.mood, left: KEPT });
+}
+
+/** His mood so many seconds into `of` (null: when its words are said isn't known yet). */
+function moodHeard(told: NonNullable<typeof telling>, of: Said, seconds: number): Mood | null {
+  if (told.heard?.of !== of) {
+    const felt = feltIn(told.feelings, told.line, of);
+    if (!felt) return null;
+    told.heard = { of, felt };
+  }
+  return moodAt(told.heard.felt, seconds);
 }
 
 export function speechPose(who: Speaker = 'scholar'): SpeechPose {
   const s = current?.speaker === who && current.sound;
-  return s ? s.pose(s.source.context.currentTime - s.at) : rest;
+  return s ? current!.line.said.pose(s.source.context.currentTime - s.at) : rest;
 }
 
 export function hush(scene?: Scene): void {
@@ -174,8 +200,8 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
         current = null;
         if (speech.after) playVoice(speaker, speech.scene, speech.after, undefined, 0.55);
       };
-      const pose = line.pose(buffer), at = ctx.currentTime + delay;
-      speech.sound = { source, gain, at, long: buffer.duration, pose };
+      const at = ctx.currentTime + delay;
+      speech.sound = { source, gain, at, long: buffer.duration };
       source.start(at);
     } catch {
       if (current === speech) current = null;

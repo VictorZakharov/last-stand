@@ -2,16 +2,20 @@
 // His rounds continue even when another player has called him away from the bar.
 import { stageCamera, type Shot } from '../../../core/renderer';
 import { bertramVoice } from '../../../audio/bertramVoice';
-import { sayWelcome } from '../../../audio/bertramSpeech';
+import { WELCOME_PART } from '../../../audio/bertramSpeech';
 import { createKit } from '../../../core/materials';
 import { buildMug, MUG, setMugBrew, setMugFill } from '../../../entities/models/flask';
 import { eyesOf } from '../../../entities/models/readPose';
 import { disposeGeometries } from '../../../entities/models/rig';
-import { BAR, BREW_IDS, KEEPER_SPOT, KEEPER_WELCOME } from '../../../data/tavern';
+import { BAR, BREW_IDS, KEEPER_HEAD_SIZE, KEEPER_SPOT, KEEPER_WELCOME } from '../../../data/tavern';
 import { Vec3 } from '../../../engine/api/index.ts';
 import { G } from '../../../state';
 import { clamp, smooth } from '../../../util';
 import { holdToSkip } from '../../holdToSkip';
+
+/** the narrowest screen (width over height) his greeting is framed for as it stands: on a narrower one, a phone held
+ *  upright, the lens widens so his whole head keeps its room to the sides (a third of it was off a phone's) */
+export const GREETING_WIDE = { least: 0.92 };
 
 const { lines, end } = KEEPER_WELCOME;
 const ease = (t: number, from: number, to: number): number => smooth(clamp((t - from) / (to - from), 0, 1));
@@ -75,7 +79,7 @@ export function welcomeKeeper(caption: HTMLElement) {
       if (t >= end || skip.update(dt)) return true;
       const first = line < 0;
       while (line + 1 < lines.length && t >= lines[line + 1].at) caption.textContent = lines[++line].words;
-      sayWelcome(t, speech.pose);
+      speech.pose(WELCOME_PART.pose(t), WELCOME_PART.mood(t));
 
       keeper.root.getWorldPosition(here);
       const near = 1 - ease(here.distanceTo(atBar), 0.15, 2.3);
@@ -99,8 +103,12 @@ export function welcomeKeeper(caption: HTMLElement) {
         shot.pos.lerpVectors(last ? across : wide, close, push);
         shot.pos.lerp(middle, 1 - near);
         shot.look.copy(here);
-        shot.look.y += (last ? 1.5 : 1.4) + push * (last ? 0.075 : 0.175);
-        shot.fov = 42 - near * (last ? 7 + push * 5 : push * 10);
+        shot.look.y += (last ? 1.5 : 1.4) + push * ((last ? 0.075 : 0.175) + KEEPER_HEAD_SIZE.higher);
+        const lens = 42 - near * (last ? 7 + push * 5 : push * 10);
+        // (as much wider as his head is larger once the lens is close, so it keeps its room to the edges)
+        const wider = Math.max(1, GREETING_WIDE.least * innerHeight / innerWidth)
+          * (1 + (KEEPER_HEAD_SIZE.times - 1) * push);
+        shot.fov = 360 / Math.PI * Math.atan(Math.tan(lens * Math.PI / 360) * wider);
       }
       if (first || cut) stageCamera(shot, true);
 

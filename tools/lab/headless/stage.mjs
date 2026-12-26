@@ -116,3 +116,13 @@ export async function stageRoom(load, id) {
   }
   return { room, step, G, api, renderer };
 }
+
+/**
+ * A staged room's villager seated in it. No head is grown for him here, where no web worker runs, and the game hides a
+ * man with none: he's shown all the same, for what's read here is his joints, his hands and what the game dressed him in.
+ */
+export async function seatFolk(room) {
+  for (const wait of room.seatFolk()) if (wait) await wait;
+  const him = room.keeper?.() ?? room.odo?.() ?? room.folk?.();
+  him.root.visible = true;
+}

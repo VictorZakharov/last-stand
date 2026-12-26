@@ -59,6 +59,8 @@ export const asked: {
   canary: boolean;
   /** the bug report states' reports service, the lab's own (node/tracesService.mjs): Send sends there alone */
   reports?: string;
+  /** the houses `roomsHeld` walks into (`--houses`), every one where none is named */
+  houses?: string[];
 } = { canary: false };
 
 /** Whether this page's run is set up for the run's states (each command's page is booted for it: false at first). */

@@ -92,7 +92,7 @@ export class RagWatch {
     this.tuckedWas = now;
     if (was === null || was === now) return;
     keeper.hands(this.beltHands);
-    const off = this.beltHands[1].distanceTo(keeper.joints.hips.localToWorld(RAG_TUCKED.clone()));
+    const off = this.beltHands[1].distanceTo(keeper.joints.hips.localToWorld((keeper.tucksAt ?? RAG_TUCKED).clone()));
     this.belt.see(off, () => `${now ? 'put to' : 'taken from'} it, ${doing}`);
   }
 

@@ -17,20 +17,24 @@ import { faceCamera, saveCamera, settleCamera } from '../../../src/core/renderer
 import { objectNear } from '../../../src/game/village';
 import { closeTalk, talkOpen } from '../../../src/ui/screens/talk/talk';
 import type { Scholar } from '../../../src/entities/models/scholar';
-import type { Rounds } from '../../../src/world/scholarRounds';
-import { jointsOf, offHero } from './scholar';
+import type { Rounds, Task } from '../../../src/world/scholarRounds';
+import { handsOnCoat } from './scholarPalms';
+import { cornersOf } from './scholarSpots';
+import { BUILT_HIDDEN, inBuiltClothes, jointsOf, offHero } from './scholar';
 import { HOOD, scholarPlant } from '../../../src/entities/models/scholar';
 import { GRIP_SHUT, roundsPlant } from '../../../src/world/scholarRounds';
 import type { LadderPart } from '../../../src/world/houses/library';
 import { study } from '../../../src/world/studyBooks';
 import { SCHOLAR_DOES } from '../../../src/data/houses/library';
 import type { Obstacle } from '../../../src/types';
-import { CHAIR, TABLE_INTO_MOST, chairHandOff, chairRead, intoTable } from './scholarChair';
+import { CHAIR, TABLE_INTO_MOST, chairHandOff, chairRead, intoTable, outSaid, outThroughTop } from './scholarChair';
 import { LINEN_OUT_MOST, MOUTH_MOST, linenOut as linenRead, mouthRead } from './scholarSleeves';
 
 /** the canary's sleeves' tip down off the forearm (rad): the wide bell's hang as it was, fallen and tipped from a raised
  *  forearm (`SLEEVE_FALL` once: 0.3) and more, as Kenneth saw it hang apart from his arm */
 const MOUTH_CANARY_TIP = 0.6;
+/** and how much more its sleeves tip for his linen's (rad): what they tipped before they were cut close to his arms */
+const LINEN_CANARY_TIP = 0.055;
 import { GRAB, INTO_BOOK_MOST, PADS_MOST, PAGE_FACING, SLEEVES_INTO_BOOK_MOST, bookRead, fingerPoints, grabRead, intoBook, padsRead, pageFacing, printsOf, turnedRound } from './bookHold';
 import { CoatCover } from './coatCover';
 import { builtRoom } from './roomFrame';
@@ -184,7 +188,7 @@ export function hoodGap(s: Scholar): { gap: number; at: string } {
  *  not go through the ladder when standing/walking", and "he often stands near the ladder, and book goes through the
  *  ladder, he should not stand there"), how wide the margin is, and how wide an elbow; and his body's rounds: where
  *  (m over his feet, or a joint's) and how wide */
-const LADDER_INTO_MOST = 0.005, LADDER_MARGIN = 0.03, ELBOW_R = 0.07;
+export const LADDER_INTO_MOST = 0.005, LADDER_MARGIN = 0.03, ELBOW_R = 0.07;
 /** him as he stands at a spot, as rounds (m: ahead toward the case and up from his feet, to his left, and how wide):
  *  his body, his elbows out at his sides, the book he holds out to read */
 const AT_A_SPOT: { ahead: number; up: number; left: number; r: number }[] = [
@@ -216,30 +220,43 @@ const BODY_ROUNDS: { joint?: string; up: number; r: number }[] = [
 /** how far his palms and the corners of the book in his hands may go into the room's other furniture (m past a circle
  *  of it, below its top: its tables, chairs, hearth and stands; not the cases he reaches into for their books, nor the
  *  globe he turns by hand) */
-const FURNITURE_INTO_MOST = 0.01;
+export const FURNITURE_INTO_MOST = 0.01;
 /** how far from his table's group's place its own circles (his table's and his chair's) lie, at most (m) */
 const OWN_DESK = 1.2;
 
+/** Whether what stands at a place is the ladder: it's read by its rails and rungs (`intoLadder`), and as the one circle
+ *  the hero walks round it was found 11 cm into a book opened beside it, clear of them all. */
+function ladderStands(): (x: number, z: number) => boolean {
+  const footprint = new Box3();
+  for (const { inverse, box } of ladderParts()) footprint.union(box.clone().applyMatrix4(inverse.clone().invert()));
+  return (x, z) => x > footprint.min.x && x < footprint.max.x && z > footprint.min.z && z < footprint.max.z;
+}
+
 /** How far his palms and the book in his hands go into what stands in the room but its cases (m past its circle, below
- *  its top). */
-export function intoFurniture(s: Scholar, obstacles: readonly Obstacle[]): number {
+ *  its top), and which. */
+export function intoFurniture(s: Scholar, obstacles: readonly Obstacle[]): { into: number; what: string } {
   s.root.updateMatrixWorld(true);
   const points = [...hands(s)];
   for (const name of ['library held book', 'library open held book']) {
     const book = G.scene.getObjectByName(name);
     if (!book?.visible) continue;
-    const box = boundsOf(book);
-    for (let k = 0; k < 8; k++) points.push(new Vec3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+    points.push(...cornersOf(book));
   }
-  let into = 0;
+  let into = 0, what = '';
   const globe = G.scene.getObjectByName('library globe')!.getWorldPosition(new Vec3());
   // (his own table and chair aside: he handles his chair, drawing it out and pushing it in)
   const desk = s.root.parent!.getWorldPosition(new Vec3());
+  const isLadder = ladderStands();
   for (const o of obstacles) {
-    if (study.cases.includes(o) || Math.hypot(o.x - globe.x, o.z - globe.z) < 0.1 || Math.hypot(o.x - desk.x, o.z - desk.z) < OWN_DESK) continue;
-    for (const p of points) if (p.y < o.h - 0.01) into = Math.max(into, o.r - Math.hypot(p.x - o.x, p.z - o.z));
+    if (study.cases.includes(o) || isLadder(o.x, o.z) || Math.hypot(o.x - globe.x, o.z - globe.z) < 0.1 || Math.hypot(o.x - desk.x, o.z - desk.z) < OWN_DESK) continue;
+    for (const p of points) {
+      const depth = o.r - Math.hypot(p.x - o.x, p.z - o.z);
+      if (p.y >= o.h - 0.01 || depth <= into) continue;
+      into = depth;
+      what = `what stands at ${o.x.toFixed(2)}, ${o.z.toFixed(2)} (${o.r.toFixed(2)} m round, ${o.h.toFixed(2)} high)`;
+    }
   }
-  return into;
+  return { into, what };
 }
 
 /** what keeps the ladder's parts (the library's room, found once) */
@@ -375,7 +392,7 @@ function readHold(s: Scholar): { tilt: number; off: number; palms: number[]; tip
   book.updateMatrixWorld(true);
   const normal = new Vec3(0, 1, 0).transformDirection(book.matrixWorld);
   const at = book.getWorldPosition(new Vec3());
-  const eyes = s.root.getObjectByName('scholar cap')!.parent!.getWorldPosition(new Vec3());
+  const eyes = s.head.getWorldPosition(new Vec3());
   const tilt = 90 - Maths.radToDeg(Math.asin(Math.min(1, normal.y)));
   const off = Maths.radToDeg(normal.angleTo(eyes.sub(at).normalize()));
   // (its boards' outline in its own frame: halves along x either side of the spine, z its height, its pages +y)
@@ -408,10 +425,18 @@ export interface Followed {
   frames: number; beats: string[]; farthest: number; farAt: string; tightest: number; tightAt: string; gapsAtEnd: number; satAtEnd: number;
   turned: number; turnedAt: string; legsTurned: number; legsAt: string;
   headOff: number; shoeOut: number; shoeAt: string;
+  /** seen in the clothes he's built with, which his cowl, hood, sleeves and robe are read on (`inBuiltClothes`) */
+  built: boolean;
   cowlInto: number; cowlGap: number; cowlAt: string; bookFrames: number; notBook: string; backInPlace: boolean;
   ladderInto: number; ladderAt: string; furnitureInto: number; furnitureAt: string;
   mouthOff: number; mouthAt: string; linenOut: number; linenAt: string;
-  tableInto: number; tableAt: string; chairFloor: number; chairInto: number; chairAt: string; chairMoved: number; chairHand: number; chairHandAt: string;
+  /** what of the clothes grown for him came out through his table's upper face the furthest in, when, in how many
+   *  readings (one in `OUT_READ` frames), and him pictured then */
+  tableOut: string; tableOutIn: number; tableOutReads: number; tableOutSeen: Pictured | null;
+  tableInto: number; tableAt: string;
+  /** how far any of him is in his table's top between sat and stood, his chair out from it by then, and what and when:
+   *  sat, his lap in his new clothes is pressed into it from under, where the wood hides it */
+  offCoat: number; offCoatAt: string; underCoat: number; underCoatAt: string; underCoatSeen: Pictured | null; risingInto: number; risingAt: string; chairFloor: number; chairInto: number; chairAt: string; chairMoved: number; chairHand: number; chairHandAt: string;
   chairOutMost: number; chairOutAtEnd: number;
   hipsSpeeds: number; hipsAt: string; jointSpeeds: number; jointAt: string; hoodGap: number; hoodAt: string;
   bookFingers: number; bookSleeves: number; bookAt: string; pageAway: number; pageRight: number; pageAt: string;
@@ -446,6 +471,9 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
   /** his forearms through their sleeves' mouths (`scholarSleeves.ts`), at their worst; the canary's: each sleeve tipped
    *  down as the wide bell hung, a frame as he looks a book over */
   let mouthOff = 0, mouthAt = '', linenOut = 0, linenAt = '';
+  let tableOut = '', tableOutIn = 0, tableOutReads = 0, tableOutSeen: Pictured | null = null;
+  let risingInto = 0, risingAt = '', underCoat = 0, underCoatAt = '';
+  let underCoatSeen: Pictured | null = null, offCoat = 0, offCoatAt = '';
   let tableInto = 0, tableAt = '', chairFloor = 0, chairInto = 0, chairAt = '', chairMoved = 0, chairHand = 0, chairHandAt = '', chairOutMost = 0, chairWas = -1;
   const cases = study.cases;
   const held = G.scene.getObjectByName('library held book') as Mesh;
@@ -574,6 +602,20 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     }
     // (his body, his hands and the book he holds against the ladder, while he's up)
     if (s.act.sit < 1) {
+      const under = handsOnCoat(s);
+      if (under.off > offCoat) {
+        offCoat = under.off;
+        offCoatAt = `his ${under.offHand} hand, ${rounds.doing} (sat ${s.act.sit.toFixed(2)})`;
+      }
+      if (under.share > underCoat) {
+        underCoat = under.share;
+        underCoatAt = `his ${under.hand} hand, ${rounds.doing} (sat ${s.act.sit.toFixed(2)})`;
+        if (underCoat > UNDER_COAT_MOST) {
+          const hand = s.root.getObjectByName(under.hand === 'left' ? 'scholar handL' : 'scholar handR')!;
+          const at = hand.getWorldPosition(new Vec3());
+          underCoatSeen = lab.picture('scholar-hand-under-coat', ['front', 'left', 'right', 'above'], [underCoatAt], { at, distance: 0.9 });
+        }
+      }
       const into = intoLadder(s);
       if (into > ladderInto) { ladderInto = into; ladderAt = rounds.doing; }
     }
@@ -582,13 +624,25 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     if (mouth.off > mouthOff) { mouthOff = mouth.off; mouthAt = `his ${mouth.side} forearm, ${rounds.doing}`; }
     // (and his undersleeve's linen inside its sleeve above the cuff, a few frames apart)
     if (frames % 4 === 0) {
-      const linen = linenRead(s);
+      const linen = linenRead(s, canary ? LINEN_CANARY_TIP : 0);
       if (linen.out > linenOut) { linenOut = linen.out; linenAt = `his ${linen.side} undersleeve ${(linen.at * 100).toFixed(0)} cm above the mouth, ${rounds.doing}`; }
     }
     // (him against his table's top, sat or half sat, a few frames apart; his chair each frame)
     if (s.act.sit > 0 && frames % 3 === 0) {
       const table = intoTable(s);
       if (table.into > tableInto) { tableInto = table.into; tableAt = `${table.what}, ${rounds.doing} (sat ${s.act.sit.toFixed(2)})`; }
+      if (s.act.sit < SAT_DOWN && table.into > risingInto) {
+        risingInto = table.into;
+        risingAt = `${table.what}, ${rounds.doing} (sat ${s.act.sit.toFixed(2)})`;
+      }
+      const [out] = inBuiltClothes(s) || frames % OUT_READ ? [] : outThroughTop(s);
+      if (out) tableOutReads++;
+      if (out && out.inBy > tableOutIn) {
+        tableOutIn = out.inBy;
+        tableOut = `${outSaid(out)}, ${rounds.doing} (sat ${s.act.sit.toFixed(2)}, frame ${frames})`;
+        const edge = s.root.parent!.localToWorld(new Vec3(0, 0.78, 0.4));
+        tableOutSeen = lab.picture('scholar-out-through-table', ['front', 'left', 'right', 'above'], [tableOut], { at: edge, distance: 1.1 });
+      }
     }
     const chair = chairRead(s, cases);
     chairFloor = Math.max(chairFloor, chair.floor);
@@ -603,7 +657,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     // (his hands and that book against the rest, while he's up and clear of his own table and chair)
     if (s.act.sit <= 0) {
       const furniture = intoFurniture(s, obstacles);
-      if (furniture > furnitureInto) { furnitureInto = furniture; furnitureAt = rounds.doing; }
+      if (furniture.into > furnitureInto) { furnitureInto = furniture.into; furnitureAt = `${furniture.what}, ${rounds.doing}`; }
     }
     if (frames > 30 && rounds.doing === 'reading at his table' && s.act.sit >= 1) break;
     // (the book he carries, but while he reads it open: the closed one waits hidden meanwhile)
@@ -639,9 +693,9 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
     backInPlace = m.elements.every((e, i) => Math.abs(e - lastOut!.matrix.elements[i]) < 1e-5) || hiddenAt(m);
   }
   return { frames, beats, farthest, farAt, tightest, tightAt, gapsAtEnd: rounds.gaps, satAtEnd: s.act.sit, turned, turnedAt, legsTurned, legsAt, headOff, shoeOut, shoeAt,
-    cowlInto, cowlGap, cowlAt, bookFrames, notBook, backInPlace, ladderInto, ladderAt, furnitureInto, furnitureAt,
+    built: inBuiltClothes(s), cowlInto, cowlGap, cowlAt, bookFrames, notBook, backInPlace, ladderInto, ladderAt, furnitureInto, furnitureAt,
     mouthOff, mouthAt, linenOut, linenAt,
-    tableInto, tableAt, chairFloor, chairInto, chairAt, chairMoved, chairHand, chairHandAt, chairOutMost, chairOutAtEnd: chairWas,
+    offCoat, offCoatAt, underCoat, underCoatAt, underCoatSeen, risingInto, risingAt, tableOut, tableOutIn, tableOutReads, tableOutSeen, tableInto, tableAt, chairFloor, chairInto, chairAt, chairMoved, chairHand, chairHandAt, chairOutMost, chairOutAtEnd: chairWas,
     hipsSpeeds, hipsAt, jointSpeeds, jointAt, hoodGap: hoodWorst, hoodAt, bookFingers, bookSleeves, bookAt, pageAway, pageRight, pageAt,
     grabSide, grabAt, grabInto, grabIntoAt, grabFrames, padsOff, padsAt };
 }
@@ -660,41 +714,105 @@ export function problemsOf(name: string, r: Followed): string[] {
     problems.push(`rounds (${name}): a leg's joint turned ${turned}`);
   }
   if (r.headOff > HEAD_OFF_MOST) problems.push(`rounds (${name}): his head ${r.headOff.toFixed(0)}° off the way he walked (at most ${HEAD_OFF_MOST})`);
-  if (r.cowlInto > COWL_INTO_MOST) problems.push(`rounds (${name}): his cowl ${(r.cowlInto * 100).toFixed(1)} cm into his neck or head, ${r.cowlAt} (at most ${COWL_INTO_MOST * 100})`);
-  if (r.cowlGap > COWL_GAP_MOST) problems.push(`rounds (${name}): his cowl's top ${(r.cowlGap * 100).toFixed(1)} cm off his neck, ${r.cowlAt} (at most ${COWL_GAP_MOST * 100}: his neck and back seen down inside it)`);
+  if (r.built && r.cowlInto > COWL_INTO_MOST) problems.push(`rounds (${name}): his cowl ${(r.cowlInto * 100).toFixed(1)} cm into his neck or head, ${r.cowlAt} (at most ${COWL_INTO_MOST * 100})`);
+  if (r.built && r.cowlGap > COWL_GAP_MOST) problems.push(`rounds (${name}): his cowl's top ${(r.cowlGap * 100).toFixed(1)} cm off his neck, ${r.cowlAt} (at most ${COWL_GAP_MOST * 100}: his neck and back seen down inside it)`);
   if (r.notBook) problems.push(`rounds (${name}): the book in his hands isn't the shelf's: ${r.notBook}`);
   problems.push(...jumpsOf(name, r));
   if (pageWrong(r)) problems.push(`rounds (${name}): the open book reads wrong to him, ${r.pageAt}: its pages' tops ${r.pageAway.toFixed(2)} along his forward (at least ${PAGE_FACING.away}), their lines ${r.pageRight.toFixed(2)} along his right (at least ${PAGE_FACING.right}: "Fix upside down book")`);
   if (r.bookFingers > INTO_BOOK_MOST) problems.push(`rounds (${name}): his fingers ${(r.bookFingers * 1000).toFixed(1)} mm into the open book, ${r.bookAt} (at most ${INTO_BOOK_MOST * 1000}: "fingers go through the book")`);
-  if (r.bookSleeves > SLEEVES_INTO_BOOK_MOST) problems.push(`rounds (${name}): his sleeves ${(r.bookSleeves * 100).toFixed(1)} cm into the open book (at most ${SLEEVES_INTO_BOOK_MOST * 100})`);
+  if (r.built && r.bookSleeves > SLEEVES_INTO_BOOK_MOST) problems.push(`rounds (${name}): his sleeves ${(r.bookSleeves * 100).toFixed(1)} cm into the open book (at most ${SLEEVES_INTO_BOOK_MOST * 100})`);
   if (r.grabFrames && r.grabSide < GRAB.spine) problems.push(`rounds (${name}): his right hand ${r.grabSide.toFixed(2)} of the way to the spine of the book he grips, ${r.grabAt} (at least ${GRAB.spine}: "have him grab from other side of book")`);
   if (r.padsOff > PADS_MOST) problems.push(`rounds (${name}): his pad ${(r.padsOff * 1000).toFixed(1)} mm off the book he holds, ${r.padsAt} (at most ${PADS_MOST * 1000}: the book a thing in his hand)`);
   if (r.grabInto > GRAB.into) problems.push(`rounds (${name}): his fingers ${(r.grabInto * 1000).toFixed(1)} mm into the book he grips, ${r.grabIntoAt} (at most ${GRAB.into * 1000})`);
-  if (r.hoodGap > HOOD_GAP_MOST) problems.push(`rounds (${name}): the hood's edge ${(r.hoodGap * 100).toFixed(1)} cm off what it lies on, ${r.hoodAt} (at most ${HOOD_GAP_MOST * 100})`);
+  if (r.built && r.hoodGap > HOOD_GAP_MOST) problems.push(`rounds (${name}): the hood's edge ${(r.hoodGap * 100).toFixed(1)} cm off what it lies on, ${r.hoodAt} (at most ${HOOD_GAP_MOST * 100})`);
   if (!r.backInPlace) problems.push(`rounds (${name}): the shelf's book not back in its place as it stood`);
   if (r.ladderInto > LADDER_INTO_MOST) problems.push(`rounds (${name}): he comes ${(r.ladderInto * 100).toFixed(1)} cm inside ${LADDER_MARGIN * 100} cm of the ladder, ${r.ladderAt} (at most ${LADDER_INTO_MOST * 100})`);
-  if (r.mouthOff > MOUTH_MOST) problems.push(`rounds (${name}): ${r.mouthAt} crosses its sleeve's mouth ${r.mouthOff.toFixed(2)} of its radius from its middle (at most ${MOUTH_MOST}: "the arm/hand is outside of sleeve")`);
-  if (r.linenOut > LINEN_OUT_MOST) problems.push(`rounds (${name}): ${r.linenAt} ${(r.linenOut * 1000).toFixed(0)} mm out through its sleeve above the cuff (at most ${LINEN_OUT_MOST * 1000}: "the arm/hand is outside of sleeve")`);
-  if (r.tableInto > TABLE_INTO_MOST) problems.push(`rounds (${name}): ${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top, ${r.tableAt} (at most ${TABLE_INTO_MOST * 1000}: "he overlaps the table lots")`);
+  if (r.built && r.mouthOff > MOUTH_MOST) problems.push(`rounds (${name}): ${r.mouthAt} crosses its sleeve's mouth ${r.mouthOff.toFixed(2)} of its radius from its middle (at most ${MOUTH_MOST}: "the arm/hand is outside of sleeve")`);
+  if (r.built && r.linenOut > LINEN_OUT_MOST) problems.push(`rounds (${name}): ${r.linenAt} ${(r.linenOut * 1000).toFixed(0)} mm out through its sleeve above the cuff (at most ${LINEN_OUT_MOST * 1000}: "the arm/hand is outside of sleeve")`);
+  if (r.tableOut) problems.push(`rounds (${name}): he comes out through his table's upper face in ${r.tableOutReads} of its readings: ${r.tableOut} ("he overlaps the table lots")`);
+  if (r.offCoat > OFF_COAT_MOST) {
+    problems.push(`rounds (${name}): ${r.offCoatAt} ${(r.offCoat * 100).toFixed(1)} cm over his coat (at most ${OFF_COAT_MOST * 100})`);
+  }
+  if (r.underCoat > UNDER_COAT_MOST) {
+    problems.push(`rounds (${name}): ${percent(r.underCoat)} of ${r.underCoatAt}, under his coat (at most ${percent(UNDER_COAT_MOST)})`);
+  }
+  if (!r.built && r.risingInto > TABLE_INTO_MOST) {
+    problems.push(`rounds (${name}): ${(r.risingInto * 1000).toFixed(0)} mm of him into his table's top as he gets up or sits down, ${r.risingAt} (at most ${TABLE_INTO_MOST * 1000})`);
+  }
+  if (r.built && r.tableInto > TABLE_INTO_MOST) problems.push(`rounds (${name}): ${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top, ${r.tableAt} (at most ${TABLE_INTO_MOST * 1000}: "he overlaps the table lots")`);
   if (r.chairFloor > CHAIR.floor) problems.push(`rounds (${name}): his chair's feet ${(r.chairFloor * 1000).toFixed(0)} mm off the floor or into it (at most ${CHAIR.floor * 1000})`);
   if (r.chairInto > CHAIR.into) problems.push(`rounds (${name}): his chair ${(r.chairInto * 1000).toFixed(0)} mm into ${r.chairAt} (at most ${CHAIR.into * 1000})`);
   if (r.chairMoved && r.chairHand > CHAIR.hand) problems.push(`rounds (${name}): his chair moved with ${r.chairHand === Infinity ? 'no hand on it' : `his hand ${(r.chairHand * 100).toFixed(1)} cm off where it holds it`}, ${r.chairHandAt} (at most ${CHAIR.hand * 100})`);
   if (r.chairOutAtEnd > 0.01) problems.push(`rounds (${name}): his chair left ${(r.chairOutAtEnd * 100).toFixed(0)} cm out from his table at the end ("the chair is left pushed in")`);
   if (r.furnitureInto > FURNITURE_INTO_MOST) problems.push(`rounds (${name}): his hands or book ${(r.furnitureInto * 100).toFixed(1)} cm into the room's furniture, ${r.furnitureAt} (at most ${FURNITURE_INTO_MOST * 100})`);
-  if (r.shoeOut > SHOE_OUT_MOST) problems.push(`rounds (${name}): a shoe ${(r.shoeOut * 100).toFixed(1)} cm out through his robe above its hem, ${r.shoeAt} (at most ${SHOE_OUT_MOST * 100})`);
+  if (r.built && r.shoeOut > SHOE_OUT_MOST) problems.push(`rounds (${name}): a shoe ${(r.shoeOut * 100).toFixed(1)} cm out through his robe above its hem, ${r.shoeAt} (at most ${SHOE_OUT_MOST * 100})`);
   return problems;
 }
 
+/** as far down as he's sat (`act.sit`) */
+const SAT_DOWN = 0.995;
+/** how much of a hand laid on his thigh his coat may lie over, a share of its skin: at 20% (his left, for a moment as he
+ *  sits) three fingertips press into the cloth, looked at close; laid with the coat unread it's 58 to 64% */
+const UNDER_COAT_MOST = 0.25;
+/** how far over his coat a hand laid on his thigh may hang, where it's nearest (m) */
+const OFF_COAT_MOST = 0.04;
+const percent = (share: number): string => `${(share * 100).toFixed(0)}%`;
 /** A round in a line: what he did, and each reading at its worst. */
-export const lineOf = (name: string, r: Followed) => `his rounds, ${name}: ${r.beats.join(' > ')}; ${r.frames} frames; a held book at most `
+/** how often what comes out through his table is read (frames) */
+const OUT_READ = 12;
+
+export const lineOf = (name: string, r: Followed) => `his rounds, ${name}: ${r.beats.join(' > ')}${r.built ? '' : BUILT_HIDDEN}; ${r.frames} frames; a held book at most `
   + `${r.farthest.toFixed(2)} m from his nearer hand; his middle at least ${r.tightest.toFixed(2)} m clear of what stands in the room; `
   + `a joint at most ${r.turned.toFixed(1)}° in a frame (${r.turnedAt}); his head at most ${r.headOff.toFixed(0)}° off his way walking; `
   + `a shoe at most ${(r.shoeOut * 100).toFixed(1)} cm out through his robe; his cowl at most ${(r.cowlInto * 100).toFixed(1)} cm into his neck `
   + `or head and its top ${(r.cowlGap * 100).toFixed(1)} cm off his neck; the shelf's own book in his hands ${r.bookFrames} frames${r.notBook ? ` (not: ${r.notBook})` : ''}; `
   + `at most ${(r.ladderInto * 100).toFixed(1)} cm inside ${LADDER_MARGIN * 100} cm of the ladder, his hands and book ${(r.furnitureInto * 100).toFixed(1)} cm into the other furniture; `
   + `his forearms through their sleeves' mouths at most ${r.mouthOff.toFixed(2)} of their radius from the middle${r.mouthAt ? ` (${r.mouthAt})` : ''}, his undersleeves ${(r.linenOut * 1000).toFixed(0)} mm out through them; `
-  + `${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top at most${r.tableAt ? ` (${r.tableAt})` : ''}; his chair drawn out ${(r.chairOutMost * 100).toFixed(0)} cm (moved ${r.chairMoved} frames, his hand at most ${r.chairMoved ? (r.chairHand * 100).toFixed(1) : '-'} cm off it), its feet ${(r.chairFloor * 1000).toFixed(0)} mm off the floor, ${(r.chairInto * 1000).toFixed(0)} mm into what stands by it; `
+  + (r.built ? '' : `${percent(r.underCoat)} of a hand on his thigh under his coat at most${r.underCoatAt ? ` (${r.underCoatAt})` : ''}, ${(r.offCoat * 100).toFixed(1)} cm over it at most${r.offCoatAt ? ` (${r.offCoatAt})` : ''}; `)
+  + `${(r.tableInto * 1000).toFixed(0)} mm of him into his table's top at most${r.tableAt ? ` (${r.tableAt})` : ''}${r.built ? '' : `, ${r.tableOut || 'nothing of him'} out through its upper face, ${(r.risingInto * 1000).toFixed(0)} mm in it as he gets up or sits down`}; his chair drawn out ${(r.chairOutMost * 100).toFixed(0)} cm (moved ${r.chairMoved} frames, his hand at most ${r.chairMoved ? (r.chairHand * 100).toFixed(1) : '-'} cm off it), its feet ${(r.chairFloor * 1000).toFixed(0)} mm off the floor, ${(r.chairInto * 1000).toFixed(0)} mm into what stands by it; `
   + `${continuity(r)}; his fingers at most ${(r.bookFingers * 1000).toFixed(1)} mm and his sleeves ${(r.bookSleeves * 100).toFixed(1)} cm into the open book; gripping a shut book (${r.grabFrames} frames) his right palm at least ${r.grabFrames ? r.grabSide.toFixed(2) : '-'} of the way to its spine, his fingers ${(r.grabInto * 1000).toFixed(1)} mm into it and his pads at most ${(r.padsOff * 1000).toFixed(1)} mm off it; the hood's edge at most ${(r.hoodGap * 1000).toFixed(1)} mm off what it lies on (${r.hoodAt})`;
+/** the tasks `tasksFollowed` takes: a restock needs a book left on a stack, by a keep before it */
+const FOLLOWED_TASKS: readonly Task[] = ['browse', 'keep', 'restock', 'dust', 'tidy', 'globe'];
+
+/** Some of his tasks followed alone, one after another and undrawn, each judged as in his whole rounds: a change to him
+ *  is checked in the tasks it touches, and a few runs side by side follow them all. With `canary`, what `follow` plants
+ *  (a book off his hands, his sleeves tipped off his forearms and off his linen) must be found instead. */
+export async function tasksFollowed(lab: Lab, s: Scholar, rounds: Rounds, tasks: string[], canary: boolean):
+  Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const moments: Pictured[] = [];
+  const unknown = tasks.filter((task) => !FOLLOWED_TASKS.includes(task as Task));
+  if (unknown.length) return { lines, moments, problems: [`no task of his called ${unknown.join(', ')} (${FOLLOWED_TASKS.join(', ')})`] };
+  G.player.place(new Vec3(1.6, 0, 2.5), Math.PI);
+  const drawing = lab.drawing;
+  lab.drawing = false;
+  for (const task of tasks as Task[]) {
+    rounds.hold = false;
+    rounds.begin(task);
+    const read = await follow(lab, s, rounds, canary);
+    rounds.hold = true;
+    if (read.tableOutSeen) moments.push(read.tableOutSeen);
+    if (read.underCoatSeen) moments.push(read.underCoatSeen);
+    if (!canary) {
+      lines.push(lineOf(task, read));
+      problems.push(...problemsOf(task, read));
+      continue;
+    }
+    const inBuilt: [string, boolean][] = [
+      [`his sleeves tipped off his forearms (${read.mouthOff.toFixed(2)} of a mouth's radius)`, read.mouthOff > MOUTH_MOST],
+      [`his sleeves tipped 5 degrees over his linen (${(read.linenOut * 1000).toFixed(1)} mm out)`, read.linenOut > LINEN_OUT_MOST],
+    ];
+    const offHands: [string, boolean] = [`a book held off his hands (${read.farthest.toFixed(2)} m)`, read.farthest > HAND_MOST];
+    for (const [what, caught] of read.built ? [offHands, ...inBuilt] : [offHands]) {
+      lines.push(`canary, ${task}: ${what} ${caught ? 'caught' : 'went unseen'}`);
+      if (!caught) problems.push(`rounds (${task}): the canary's ${what} went unseen`);
+    }
+  }
+  lab.drawing = drawing;
+  return { lines, problems, moments };
+}
+
 /** how fast his hips' speed and a joint's turning changed, at most */
 const continuity = (r: Followed) => `his hips' speed changing at most ${r.hipsSpeeds.toFixed(1)} m/s a second (${r.hipsAt}), a joint's `
   + `turning ${Math.round(r.jointSpeeds)}°/s a second (${r.jointAt})`;
@@ -726,6 +844,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
     const drawingC = lab.drawing;
     lab.drawing = false;
     scholarPlant.noSeatBlend = true;
+    scholarPlant.coatUnfelt = true;
     scholarPlant.cowlLoose = true;
     roundsPlant.otherBook = true;
     roundsPlant.underLadder = true;
@@ -738,6 +857,7 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
     roundsPlant.underLadder = false;
     roundsPlant.cut = false;
     scholarPlant.noSeatBlend = false;
+    scholarPlant.coatUnfelt = false;
     scholarPlant.cowlLoose = false;
     roundsPlant.otherBook = false;
     lab.drawing = drawingC;
@@ -747,10 +867,12 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
     lines.push(`canary: his pose jumped from sat to standing, not followed, ${jumped ? 'caught' : 'went unseen'} (${planted.turned.toFixed(1)}° in a frame, ${planted.turnedAt})`);
     if (!caught) problems.push('rounds: the canary\'s book off his hands went unseen');
     if (!jumped) problems.push('rounds: the canary\'s jump from sat to standing went unseen');
+    // (his cowl's and his sleeves' are planted in the clothes he was built with: seen in his new ones, `scholarday
+    // --canary` alone finds them)
     const loose = planted.cowlGap > COWL_GAP_MOST, other = planted.notBook !== '';
-    lines.push(`canary: his cowl's top opened off his neck ${loose ? 'caught' : 'went unseen'} (${(planted.cowlGap * 100).toFixed(1)} cm)`);
+    if (planted.built) lines.push(`canary: his cowl's top opened off his neck ${loose ? 'caught' : 'went unseen'} (${(planted.cowlGap * 100).toFixed(1)} cm)`);
     lines.push(`canary: another book in his hands than the shelf's ${other ? `caught (${planted.notBook})` : 'went unseen'}`);
-    if (!loose) problems.push('rounds: the canary\'s loose cowl went unseen');
+    if (planted.built && !loose) problems.push('rounds: the canary\'s loose cowl went unseen');
     if (!other) problems.push('rounds: the canary\'s other book went unseen');
     const ladder = planted.ladderInto > LADDER_INTO_MOST;
     lines.push(`canary: his spot under the ladder ${ladder ? 'caught' : 'went unseen'} (${(planted.ladderInto * 100).toFixed(1)} cm into it, ${planted.ladderAt})`);
@@ -765,15 +887,23 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
     lines.push(`canary: the book he takes turned round, its spine away ${wrongSide ? 'caught' : 'went unseen'} (his palm ${planted.grabSide.toFixed(2)} of the way to its spine)`);
     if (!wrongSide) problems.push('rounds: the canary\'s book turned round in his hand went unseen');
     const outOfSleeve = planted.mouthOff > MOUTH_MOST;
-    lines.push(`canary: his sleeves tipped down off his forearms as the wide bells hung ${outOfSleeve ? 'caught' : 'went unseen'} (${planted.mouthOff.toFixed(2)} of a mouth's radius, ${planted.mouthAt})`);
-    if (!outOfSleeve) problems.push('rounds: the canary\'s sleeves tipped off his forearms went unseen');
+    const linenSeen = planted.linenOut > LINEN_OUT_MOST;
+    if (planted.built) lines.push(`canary: his sleeves tipped 5 degrees over his linen ${linenSeen ? 'caught' : 'went unseen'} (${(planted.linenOut * 1000).toFixed(1)} mm out, ${planted.linenAt})`);
+    if (planted.built && !linenSeen) problems.push('rounds: the canary\'s sleeves tipped off his linen went unseen');
+    if (planted.built) lines.push(`canary: his sleeves tipped down off his forearms as the wide bells hung ${outOfSleeve ? 'caught' : 'went unseen'} (${planted.mouthOff.toFixed(2)} of a mouth's radius, ${planted.mouthAt})`);
+    if (planted.built && !outOfSleeve) problems.push('rounds: the canary\'s sleeves tipped off his forearms went unseen');
     // (dusting switched on, a day's drawing of his tasks must find it: the check that he never dusts reads something)
     const dusted = dustInDay(rounds).planted;
     lines.push(`canary: dusting switched on, drawn over a day ${dusted ? 'caught' : 'went unseen'} (${dusted} times of ${DAY_TASKS})`);
     if (!dusted) problems.push('rounds: the canary\'s dusting switched on went unseen');
-    const overlapped = planted.tableInto > TABLE_INTO_MOST;
-    lines.push(`canary: his chair left where it stands as he gets up and sits ${overlapped ? 'caught' : 'went unseen'} (${(planted.tableInto * 1000).toFixed(0)} mm of him into his table's top, ${planted.tableAt})`);
+    const overlapped = (planted.built ? planted.tableInto : planted.risingInto) > TABLE_INTO_MOST;
+    lines.push(`canary: his chair left where it stands as he gets up and sits ${overlapped ? 'caught' : 'went unseen'} (${((planted.built ? planted.tableInto : planted.risingInto) * 1000).toFixed(0)} mm of him into his table's top, ${planted.built ? planted.tableAt : planted.risingAt})`);
     if (!overlapped) problems.push('rounds: the canary\'s chair left where it stands went unseen');
+    if (!planted.built) {
+      const buried = planted.underCoat > UNDER_COAT_MOST;
+      lines.push(`canary: his hands laid on his thighs with his coat unread ${buried ? 'caught' : 'went unseen'} (${percent(planted.underCoat)} of ${planted.underCoatAt})`);
+      if (!buried) problems.push('rounds: the canary\'s hands laid with his coat unread went unseen');
+    }
     const upsideDown = pageWrong(planted);
     lines.push(`canary: the open book turned half round in his hands ${upsideDown ? 'caught' : 'went unseen'} (its pages' tops ${planted.pageAway.toFixed(2)} along his forward, their lines ${planted.pageRight.toFixed(2)} along his right)`);
     if (!upsideDown) problems.push('rounds: the canary\'s book turned round went unseen');
@@ -1010,11 +1140,17 @@ export async function roundsChecked(lab: Lab, s: Scholar, rounds: Rounds, canary
  * His grip swept over every spot at the cases he can walk to, at its lowest book and its highest (`roundsPlant.takeAt`,
  * the browse cut short to the take, a look and the shelving): each followed a frame at a time as his rounds are, his pads
  * on the book he holds, his fingers out of it and his palm at its spine. From play: "have him grab from other side of
- * book" (at some shelves his hand hung off the book, at others it went into it).
+ * book" (at some shelves his hand hung off the book, at others it went into it). `share` (`k/n`) sweeps every nth spot
+ * from the kth: the whole is over seven minutes on a lent laptop.
  */
-export async function gripsSwept(lab: Lab, s: Scholar, rounds: Rounds): Promise<{ lines: string[]; problems: string[] }> {
+export async function gripsSwept(
+  lab: Lab, s: Scholar, rounds: Rounds, share = '1/1',
+): Promise<{ lines: string[]; problems: string[] }> {
+  const [part, parts] = share.split('/').map(Number);
+  if (!(part >= 1 && part <= parts)) throw new Error(`--share ${share}: give it as 1/3, 2/3 or 3/3`);
   const lines: string[] = [], problems: string[] = [];
-  const reachable = rounds.spots.map((sp, i) => ({ sp, i })).filter(({ sp }) => sp.reachable);
+  const reachable = rounds.spots.map((sp, i) => ({ sp, i })).filter(({ sp }) => sp.reachable)
+    .filter((_, k) => k % parts === part - 1);
   let takes = 0, pads = 0, padsAt = '', into = 0, intoAt = '', side = Infinity, sideAt = '', missed = 0;
   roundsPlant.quick = true;
   try {
@@ -1036,7 +1172,7 @@ export async function gripsSwept(lab: Lab, s: Scholar, rounds: Rounds): Promise<
     roundsPlant.quick = false;
     roundsPlant.takeAt = null;
   }
-  lines.push(`grips swept: ${takes} takes at ${reachable.length} spots, each at its lowest and highest book; his pads at most `
+  lines.push(`grips swept: ${takes} takes at ${reachable.length} spots (share ${share} of them), each at its lowest and highest book; his pads at most `
     + `${(pads * 1000).toFixed(1)} mm off the book he holds (${padsAt}), his fingers ${(into * 1000).toFixed(1)} mm into it (${intoAt}), `
     + `his palm at least ${side.toFixed(2)} of the way to its spine (${sideAt})${missed ? `; his pinch never closed at ${missed}` : ''}`);
   if (pads > PADS_MOST) problems.push(`grips: his pad ${(pads * 1000).toFixed(1)} mm off the book he holds at ${padsAt} (at most ${PADS_MOST * 1000})`);

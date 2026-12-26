@@ -1,6 +1,7 @@
 // Where the talk's screen stands its parts, in px of the lobby's scale: the margins, the questions' column down its
 // right, the order button under it, and each banner over what it offers in the room (game/talkCam.ts `pinnedAt`).
-import { pinnedAt, sinceLanding, talkFollows } from '../../../game/talkCam';
+import { pinnedAt, sinceLanding, talkFollows, talkNearer } from '../../../game/talkCam';
+import { lerp } from '../../../util';
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { safeInsets } from '../../kit/safeArea';
 import { easeOut } from '../../kit/motion';
@@ -48,14 +49,24 @@ function sized(pin: HTMLElement): Pin {
   return { x: 0, y: 0, w, h: (note ? HIGH.both : HIGH.name) + FOOT, tip: w / 2 };
 }
 
-/** Every banner's place: its point on what it offers, held on the screen clear of the questions, and none over another. */
+/** Every banner's place: its point on what it offers, or in a row as he's brought nearer and that leaves the picture. */
 function places(pins: HTMLElement[]): Pin[] {
+  const pinned = placed(pins, (offer) => pinnedAt(offer)), near = talkNearer();
+  if (!near) return pinned;
+  const row = placed(pins, () => null);
+  return pinned.map((pin, i) => ({ ...pin, x: lerp(pin.x, row[i].x, near), y: lerp(pin.y, row[i].y, near),
+    tip: lerp(pin.tip, row[i].tip, near) }));
+}
+
+/** Each banner with its point `at` its place, or in the row where that's none: held on the screen clear of the
+ *  questions, and none over another. */
+function placed(pins: HTMLElement[], pointAt: typeof pinnedAt): Pin[] {
   const { left } = margins(), right = wide() - rail() - margins().right - 16;
   const all = pins.map(sized);
   const points: (number | null)[] = [];
   let row = left;
   all.forEach((pin, i) => {
-    const at = pinnedAt(pins[i].dataset.offer!);
+    const at = pointAt(pins[i].dataset.offer!);
     points.push(at && at.x / uiScales.ui);
     pin.x = at ? at.x / uiScales.ui - pin.w / 2 : row;
     pin.y = (at ? at.y / uiScales.ui : tall() * ROW) - pin.h;

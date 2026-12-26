@@ -18,6 +18,7 @@ import { enterRoom } from '../../../src/game/rooms';
 import { portraitAlone, portraitMade, stepPortraits } from '../../../src/ui/guide/portraits';
 import { groundHeight } from '../../../src/world/ground';
 import type { Odo } from '../../../src/entities/models/merchant';
+import { BODY_COST } from '../../../src/entities/models/person/dressed';
 import type { OdoTask } from '../../../src/entities/models/odoLife';
 import { bodyShape, overlaps } from '../../../src/entities/models/anatomy';
 import { handCapsules, type Hand } from '../../../src/entities/models/hands';
@@ -56,8 +57,9 @@ const PLANTED = 0.13;
 const GREET_WITHIN = 9;
 const BACK_WITHIN = 16;
 const TASK_WITHIN = 40;
-/** the most his update may cost a frame at its 90th percentile (ms) */
-const COST = 0.5;
+/** the most a frame of him may cost at its 90th percentile (ms): his day, his pose and his face, and his own body and
+ *  what hangs on it */
+const COST = { pose: 0.5, body: 1.2 };
 /** the lab's frames a second */
 const FPS = 60;
 /** where the hero stands in the shop, by its door, out of reach of the counter (its frame) */
@@ -85,6 +87,8 @@ interface Watch {
   slip: number;
   slipAt: string;
   costs: number[];
+  /** and what his own body and what hangs on it took of the frame besides */
+  bodies: number[];
   counter: Deepest;
   body: Deepest;
   quill: Deepest;
@@ -303,9 +307,11 @@ function watch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
   odo.update = (dt, scene, far) => {
     if (canary) dragFeet(odo);
     const arrivals = life.arrivals;
-    const start = realNow();
+    const start = realNow(), bodyWas = BODY_COST.joints + BODY_COST.cloth;
     update(dt, scene, far);
-    seen.costs.push(realNow() - start);
+    const body = BODY_COST.joints + BODY_COST.cloth - bodyWas;
+    seen.costs.push(realNow() - start - body);
+    seen.bodies.push(body);
     // (stood in his place as the shop opens: no step)
     if (life.arrivals !== arrivals) stood.fill(false);
     if (!odo.posed) return;
@@ -762,9 +768,6 @@ function coinInFingers(odo: Odo, lines: string[], problems: string[]): void {
 
 /** The watch's verdicts: his feet, the programs, his cost (its figure returned for a picture's notes). */
 function judge(seen: Watch, compiled: number, lines: string[], problems: string[], stocked = true): string {
-  const sorted = [...seen.costs].sort((a, b) => a - b);
-  const mean = sorted.reduce((sum, cost) => sum + cost, 0) / Math.max(1, sorted.length);
-  const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
   lines.push(`feet: a planted foot moved at most ${mm(seen.slip)} mm a frame (${seen.slipAt || 'none'})`);
   lines.push(`programs compiled in the shop: ${compiled}`);
   const checks: [string, Deepest, number][] = [
@@ -792,8 +795,15 @@ function judge(seen: Watch, compiled: number, lines: string[], problems: string[
   if (stocked) judgePosture(seen.posture, lines, problems);
   if (seen.slip > SLIP) problems.push(`a planted foot slid ${mm(seen.slip)} mm in a frame (${seen.slipAt})`);
   if (compiled) problems.push(`${compiled} programs compiled in the shop`);
-  if (p90 > COST) problems.push(`his update took ${p90.toFixed(3)} ms a frame at its 90th percentile, over ${COST}`);
-  return `his update: ${mean.toFixed(3)} ms a frame on average, ${p90.toFixed(3)} at the 90th percentile`;
+  const spent = ([['his pose', seen.costs, COST.pose], ['his own body', seen.bodies, COST.body]] as const).map(([what, costs, most]) => {
+    const sorted = [...costs].sort((a, b) => a - b);
+    const mean = sorted.reduce((sum, cost) => sum + cost, 0) / Math.max(1, sorted.length);
+    const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
+    if (p90 > most) problems.push(`${what} took ${p90.toFixed(3)} ms a frame at its 90th percentile, over ${most}`);
+    return `${what}: ${mean.toFixed(3)} ms a frame on average, ${p90.toFixed(3)} at the 90th percentile`;
+  });
+  lines.push(...spent);
+  return spent.join('; ');
 }
 
 /** Open the real shop on each task, read the hands before another update, then through the greeting.
@@ -908,7 +918,7 @@ export async function odo(lab: Lab, options: OdoOptions): Promise<Report> {
   }
   const none = (): Deepest => ({ depth: 0, at: 'none' });
   const seen: Watch = {
-    slip: 0, slipAt: '', costs: [], counter: none(), body: none(), quill: none(), blade: none(),
+    slip: 0, slipAt: '', costs: [], bodies: [], counter: none(), body: none(), quill: none(), blade: none(),
     touched: { jar: none(), scale: none(), bowl: none(), stick: none() },
     tilt: none(), pads: { ...none(), read: 0 }, posture: freshPosture(),
   };

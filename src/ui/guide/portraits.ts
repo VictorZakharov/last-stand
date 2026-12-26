@@ -34,7 +34,7 @@ import { gearOf, makeItem } from '../../loot/items';
 import { buildFirst, buildLater, buildOnly, finishNow, queued } from '../../game/behind';
 import { perfClock } from '../perfHud';
 import type { Model, Profile } from '../../types';
-import { FOLK, folkStaged, isFolk, type FolkId } from './folkPortraits';
+import { FOLK, folkReady, folkStaged, isFolk, type FolkId } from './folkPortraits';
 import type { DecorId } from '../../data/decor';
 import { curioPiece } from '../../world/homeDecor';
 import { shopDecor } from '../../world/shopDecor';
@@ -200,7 +200,8 @@ function startAlone(id: Who): void {
   if (made.has(id) || pending.includes(id) || making.some((m) => m.id === id)) return;
   // (the pictures the browser kept read first, once: the curios menu's cards were all made again each visit, some
   // 25 frames a picture, while each was kept as it was made)
-  void readKept().then(() => {
+  void readKept().then(async () => {
+    if (!made.has(id) && isFolk(id)) await folkReady(id);
     if (made.has(id) || pending.includes(id) || making.some((m) => m.id === id)) return;
     pending.unshift(id);
     requeue();

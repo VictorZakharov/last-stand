@@ -10,16 +10,20 @@ His library is staged as `keeperday`'s tavern is (`headless/stage.mjs`), and eac
 minutes with `--jobs 4` on the owner's PC; `lab scholar` takes 290 s, and reads his looks, his talk and a hero in his
 way as well, so end with it.
 
-It judges eight things `lab scholar` doesn't: a shoe at most 1 cm in the floor, a foot dragged at most 8 cm along it
+It judges nine things `lab scholar` doesn't: a shoe at most 1 cm in the floor, a foot dragged at most 8 cm along it
 in one go while its shoe is on it, a foot at most 2.6 m/s as he sits down or gets up, a boot or a shoe at most 0.4 cm
 out through his coat as drawn, his coat's hem at most 3 m/s past him, the cord along it at most 1.2 cm off the cloth,
-a palm on his thigh or his seat all the while he's low (neither for at most 0.1 s), and no palm more than 1.5 cm into
-what it lies on.
+the coat on his feet at most 4 cm wider to a side at his hips than at his waist, a palm on his thigh or his seat all
+the while he's low (neither for at most 0.1 s), and no palm more than 1.5 cm into what it lies on.
 
 - `--rounds browse,keep,restock,tidy,globe,uneven`: these alone. `uneven` is a browse on frames of 8, 33, 16 and
   50 ms, judged by how fast his joints and his hips change their speed (a joint's turn a frame is judged on the
   game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
   rounds run alone hid a knee's jump. `grips`, asked for by name, takes a book at every spot of the cases: minutes.
+  `spots` (80 s) browses from every spot he can walk to, his hands and the open book against the room's furniture and
+  its ladder: which one a day's round takes is chance, and `lab scholar` failed on a laptop with what it had passed
+  here (the ladder, read as one wide circle: it's read by its rails and rungs alone now). With `--canary`, a stand is
+  put where he reads.
 - `--legs`: the worst of each beat in a few seconds: his joints' turning, his hips, his feet's sliding, how deep they
   stand in the floor, how far apart they are and how far off his sat pose, his boots out of his coat and where, how fast
   its hem goes and on which side of him, and what a frame of his takes. It judges nothing.
@@ -33,10 +37,10 @@ what it lies on.
 - `--tries "scholarCalm.feet=18 | scholarCalm.feet=26"`: the rounds once for each set of values, in the one room, or
   with `--jobs` in rooms of their own.
 - `--canary`: what holds each of these taken away, over a browse alone unless `--rounds` says more. A leg snapping, a
-  foot dragged, a foot flung, a sole in the floor, a boot out of his coat, a hem kicked out, a cord off the cloth and
-  his hands hung in the air must each be found, or it fails. The hem and the hands are planted in a run of their own:
-  with his legs snapping too, the hem wasn't told apart. A leg's joints are read apart from the rest: his hands lie on
-  his thighs, so a leg's snap throws his hand farther, and only the hand was named.
+  foot dragged, a foot flung, a sole in the floor, a boot out of his coat, a hem kicked out, a coat bulging at his
+  hips, a cord off the cloth and his hands hung in the air must each be found, or it fails. The hem and the hands are
+  planted in a run of their own: with his legs snapping too, the hem wasn't told apart. A leg's joints are read apart
+  from the rest: his hands lie on his thighs, so a leg's snap throws his hand farther, and only the hand was named.
 
 **What it was made for.** `lab scholar` read his knees turning 30 to 54 degrees in a frame as he sat down and got up,
 and his hips' speed changing 36 to 61 m/s in a second as he moved his chair and walked. Each cause has its part in
@@ -92,7 +96,14 @@ lent 3060's laptop; the cloth takes 0.74, and 0.18 while he sits reading, when i
 **Sewn to his jacket.** His sat coat was a tube laid along his thighs, open behind him: a pouch stood over his seat and
 a ledge ran round his hips. It's cut bent over his lap and round his seat (`COAT_HINGE` in `scholar.ts`), only its top
 row is held, at the jacket's foot, and its first rows follow his spine as it bends (`BENDS`). His pocket's welts and his
-watch's chain are laid on the jacket (`onWaist`): one welt stood 5 cm off his side as a stick.
+watch's chain are laid on the jacket (`onCoat`): one welt stood 5 cm off his side as a stick.
+
+**Its body fits its cut.** Under a coat cut from his own measurements (#1724), narrower than the one the cloth was made
+for, the seat it's kept off stood 8 cm out past the cloth on each side: his skirt went round his hips as a balloon under
+a narrow jacket, dented where an arm hung, and every reading here passed. `coatClothBody`'s `seat` and `thighUp` lie
+inside the coat as he stands, and `COAT_WAIST` (`scholar.ts`) is the jacket's own waist: a coat cut anew wants both read
+again. His palms lie on this cloth as he pushes up, so his thighs stay `full` till they've let go (`act.sit` 0.3): thinned
+all the way up, the cloth sank from under his right hand and it jerked, which `uneven` alone found.
 
 **His hands.** They pointed at the floor as he pushed up and went in through his coat, so they were held 30 cm over his
 knees, and there they hung in the air, his weight carried by nothing. Each palm lies on its thigh now
@@ -103,7 +114,9 @@ its thigh, each of which left it 2 to 6 cm in the air or 3 cm in his leg until i
 
 - It's put there last (`plantHands`), after his pose is eased toward where it's wanted: his arms are a moment behind his
   body, and a blend of two arms that both reach a place doesn't reach it.
-- It lies on his coat as that was last drawn, sloped as the cloth is there (`feelCoat`), not a set way off the bone.
+- It lies on his coat as that was last drawn, sloped as the cloth is there (`feelCoat`), not a set way off the bone. In
+  the game that's the coat of his own body, which only `lab scholar` can show: how much of a hand it lies over is read
+  there (`page/scholarPalms.ts`), here he's in the clothes he was built with.
 - Its share of the hold turns its joints, never moves its goal: moved, his elbow jumped 11 degrees in a frame.
 
 Bertram and Odo walk on the same `FolkGait` without any of this, and move as they did.

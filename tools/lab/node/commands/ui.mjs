@@ -164,6 +164,12 @@ export default {
         + 'to a reports service of the lab\'s own, failed once and sent again, then read back; the canary makes '
         + 'its box twice the window\'s height and drops the report\'s picture on its way)',
     },
+    houses: {
+      kind: 'list',
+      usage: 'a,b',
+      choices: ['library', 'merchant', 'records', 'tavern'],
+      help: 'roomsHeld: the houses walked into (every one by default: ten minutes on a lent laptop, one alone two)',
+    },
     hdr: { kind: 'switch', help: 'HDR on, as on a display in HDR mode (the pause menu shows its levels)' },
     cost: {
       kind: 'switch',
@@ -208,7 +214,8 @@ export default {
           break;
         }
         const hdr = Boolean(options.hdr);
-        const command = { state, hdr, cost: Boolean(options.cost), canary, reports: service?.url, tune, wear };
+        const { houses } = options;
+        const command = { state, hdr, cost: Boolean(options.cost), canary, reports: service?.url, tune, wear, houses };
         // (a state's own screen where none is given: `--screen` and `--screens` picture every state on theirs)
         const own = options.screen || options.screens || size ? undefined : UI_STATE_SCREENS.get(state);
         if (own) await side.showOn(own);

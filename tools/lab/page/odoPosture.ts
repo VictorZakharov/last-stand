@@ -22,6 +22,8 @@ export interface Posture {
   shoulder: Most;
   /** where the jars stood on the crate as the shop opened (the shop's frame) */
   crate?: Vec3[];
+  /** frames since he last glanced at the hero */
+  sinceGlance: number;
 }
 
 /** the most his spine may lean, his neck bend and his eyes look off the jar (degrees) */
@@ -35,10 +37,13 @@ const REACH_SENT = 0.5;
 /** how near the jar his left hand must be sent for it to be the one he reaches for (m, his frame: to its wrist) */
 const SENT_NEAR = 0.25;
 
+/** how many frames after a glance at the hero his eyes are back on the jar he reaches for */
+const BACK_ON_JAR = 45;
+
 /** A posture read of nothing yet. */
 export function freshPosture(): Posture {
   const none = (): Most => ({ depth: 0, at: 'none' });
-  return { lean: none(), neck: none(), gaze: { ...none(), read: 0 }, shoulder: none() };
+  return { lean: none(), neck: none(), gaze: { ...none(), read: 0 }, shoulder: none(), sinceGlance: 0 };
 }
 
 /** `depth` kept in `most` if it's more */
@@ -99,12 +104,15 @@ export function readPosture(odo: Odo, posture: Posture, canary: boolean): void {
   // (and his hand empty: carrying one past the crate, the one left on it lay where his hand was sent)
   const carrying = odo.life.shop.stock.jars.some((held) => held.obj.parent === odo.joints.handL);
   const reaching = odo.life.doing.L.w > REACH_SENT && !carrying;
+  // (glancing at the hero as he reaches, he looks at them, and for a moment after his eyes are on their way back)
+  posture.sinceGlance = odo.life.glancing > 0 ? 0 : posture.sinceGlance + 1;
   const jar = reaching ? jarReached(odo, posture.crate) : undefined;
   if (!jar) return;
   const crateTop = odo.root.parent!.localToWorld(jar.at.pos.clone()).y;
   for (const [side, shoulder] of [['left', shoulderL], ['right', shoulderR]] as const) {
     more(posture.shoulder, crateTop - shoulder.getWorldPosition(new Vec3()).y, `his ${side} shoulder, ${at}`);
   }
+  if (posture.sinceGlance < BACK_ON_JAR) return;
   const eyes = eyesOf(odo);
   const belly = jar.obj.localToWorld(new Vec3(0, odo.life.shop.stock.hold.belly, 0));
   posture.gaze.read++;

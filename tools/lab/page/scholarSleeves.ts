@@ -64,6 +64,9 @@ export function mouthRead(s: Scholar, tip = 0): { off: number; side: string } {
  *  above the mouth the cuff is (m: the linen shows inside the mouth, at the wrist) */
 export const LINEN_OUT_MOST = 0.002;
 const CUFF = 0.03;
+/** the linen read between two of its rings at these shares of the way: its rings are up to 9 cm apart, and read at them
+ *  alone 3 mm of it was found out where 10 were, half way between two */
+const BETWEEN_RINGS = [0, 1 / 3, 2 / 3];
 
 /** how far a point (in a lathe sleeve's own frame) lies outside its cloth at its height (m, 0 inside or off its ends) */
 function outsideOf(lathe: Mesh, q: Vec3): number {
@@ -92,22 +95,35 @@ function outsideOf(lathe: Mesh, q: Vec3): number {
 
 /** How far his undersleeve's linen comes out through his forearm's sleeve above its cuff (m), at the worst, and which:
  *  its points read in the sleeve's own frame against its rings; `at` how far above the mouth the worst is (m). From play: "the arm/hand is outside of sleeve", the white
- *  undersleeve running out beside the cloth. */
-export function linenOut(s: Scholar): { out: number; side: string; at: number } {
+ *  undersleeve running out beside the cloth. With `tip`, each sleeve tipped down by that much more about its elbow for
+ *  the reading (a canary: its tip as it was over the wide bells). */
+export function linenOut(s: Scholar, tip = 0): { out: number; side: string; at: number } {
   s.root.updateMatrixWorld(true);
   let out = 0, side = '', at = 0;
-  const q = new Vec3(), m = new Mat4();
+  const q = new Vec3(), next = new Vec3(), m = new Mat4();
+  const tipped = new Mat4().makeRotationX(-tip);
   for (const arm of sleevesShown(s)) {
     const linen = arm.elbow.children.find((o) => o.name === 'scholar undersleeve') as Mesh | undefined;
     if (!linen) continue;
     const mouth = (arm.sleeve.geometry as Geometry).parameters.points[0].y;
     m.copy(arm.sleeve.matrixWorld).invert().multiply(linen.matrixWorld);
+    if (tip) m.premultiply(tipped);
     const pos = linen.geometry.attributes.position;
+    const rings = (linen.geometry as Geometry).parameters.points.length;
     for (let i = 0; i < pos.count; i += 2) {
-      q.fromBufferAttribute(pos, i).applyMatrix4(m);
-      if (q.y < mouth + CUFF) continue;
-      const d = outsideOf(arm.sleeve, q);
-      if (d > out) { out = d; side = arm.side; at = q.y - mouth; }
+      const last = i % rings === rings - 1;
+      for (const share of last ? [0] : BETWEEN_RINGS) {
+        q.fromBufferAttribute(pos, i);
+        if (share) q.lerp(next.fromBufferAttribute(pos, i + 1), share);
+        q.applyMatrix4(m);
+        if (q.y < mouth + CUFF) continue;
+        const d = outsideOf(arm.sleeve, q);
+        if (d > out) {
+          out = d;
+          side = arm.side;
+          at = q.y - mouth;
+        }
+      }
     }
   }
   return { out, side, at };

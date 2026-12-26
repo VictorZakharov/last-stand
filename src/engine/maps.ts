@@ -106,6 +106,11 @@ export class Maps {
     return { width, height, data: new Uint8Array(data.buffer) };
   }
 
+  /** Whether the engine has a picture of `texture`'s, as it is now or was. */
+  has(texture: Texture): boolean {
+    return this.textures.has(texture);
+  }
+
   /** A map's id in the engine, handed over the first time it's met and again when its version moves on; 0: none. */
   textureId(texture: Texture | null | undefined): number {
     if (!texture) return 0;

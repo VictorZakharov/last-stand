@@ -24,7 +24,7 @@ import { heldNow, largestLines, ledgerKept, megabytes, sumLine, sumOf } from '..
 import { watchSlowMeshes } from '../heldMeshes';
 import { type Lab } from '../lab';
 import { slowestFrames, walkLine, walkUp } from '../walkUpFrames';
-import type { Found, Steps } from '../uiKit';
+import { asked, type Found, type Steps } from '../uiKit';
 
 /** the rooms built in a worker as last timed, where the commit builds them so (`APART_TIMED` in
  *  src/world/roomWorker.ts: read through a glob, as main hasn't the module) */
@@ -265,7 +265,7 @@ const openingNow = (): boolean => (roomsGame as { roomOpeningNow?: () => boolean
 
 /** The houses walked into from the village: one door a scene. */
 const houses = (): RoomId[] => [...new Set(ROOM_IDS.filter((id) => !HOUSES[id].later && !HOUSES[id].from)
-  .filter((id) => !HOUSES[id].within).map((id) => id))];
+  .filter((id) => !HOUSES[id].within && (asked.houses?.includes(id) ?? true)))];
 
 /** Each house walked into, read, left and walked off from, and read again. */
 async function walkHouses(found: Found, lab: Lab): Promise<void> {

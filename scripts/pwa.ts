@@ -18,6 +18,9 @@ const VERSION = 'version.json';
 // the music (src/core/musicStream.ts): its chunks fetched as they play and its whole MP3s where Opus can't be decoded,
 // never all at install (the music was half of what a first visit downloaded); each kept once fetched, for offline
 const MUSIC = /\.(webm|mp3)$/;
+// the people grown from files (src/entities/models/person/people/) and the module that grows them: asked for as the hero
+// nears one's house, kept from then on
+const HEADS = /\/people\.(base|face)-[^/]*\.bin$|\.(person|dress)-[^/]*\.bin$|\/people_bg-[^/]*\.wasm$/;
 const TOUCH_ICON = 'sword-180.png';
 const ICONS: [file: string, size: number][] = [[TOUCH_ICON, 180], ['sword-192.png', 192], ['sword-512.png', 512]];
 
@@ -82,7 +85,8 @@ export function pwa(): Plugin {
         // sounds, `assets/sfx-`, fetched as a hero first has the skill: `src/core/clips.ts`)
         // The gallery and the social card (share.jpg) are never needed to play.
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
-          && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)).sort();
+          && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)
+          && !HEADS.test(f)).sort();
       hash.update(files.join('\n'));
       for (const name of publicFiles) {
         if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
@@ -175,7 +179,7 @@ async function file(req) {
   // but remain available offline once requested on a device that needs them (the music: once heard).
   const pathname = new URL(req.url).pathname;
   const onDemand = pathname.includes('/assets/gear-') || pathname.includes('/assets/portrait-') || pathname.includes('/assets/foe-') || pathname.includes('/assets/bulwark-webgl')
-    || ${MUSIC}.test(pathname);
+    || ${MUSIC}.test(pathname) || ${HEADS}.test(pathname);
   if (response.ok && onDemand) {
     const cache = await caches.open(CACHE);
     await cache.put(req, response.clone());

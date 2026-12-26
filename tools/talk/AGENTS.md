@@ -1,7 +1,8 @@
 # `tools/talk`
 
 The talk's stage (`README.md`): `talk.mjs` the command, `stage.html` and `stage.ts` its page, `scenes.ts` the talks it
-shows, each a node of `src/data/talk.ts` as a hero meets it.
+shows, each a node of `src/data/talk.ts` as a hero meets it. `film.mjs` joins a film's frames, with a voice where it has
+one; `said.mjs` films a recording said (`--say`), `saying.ts` finds the talk's line it is, for its moods.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -28,4 +29,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   when they ran out: on a busy PC Bertram's and Hollis's rooms came out black, Odo missing from his shop, with "no
   faults". `--canary` holds every pipeline back (`PIPELINES.hold`) and must be told so: run it after a change to the
   wait.
+- Nothing is played for `--say`: the page's clock is the tool's, so his mouth is asked for by the frame and the voice is
+  laid under the film after. The game is told who speaks (`STAGED` in `src/audio/speech.ts`), or he'd look away from the
+  hero as he does between lines.
 - `stage.html`'s `<!-- screens -->` keeps its two leading spaces: `vite.config.ts` finds the line by them.

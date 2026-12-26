@@ -6,6 +6,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser, lowerProcesses, useLocalTemp } from '../lab/node/browser.mjs';
 import { lowerPriority } from '../lab/node/priority.mjs';
+import { watchingNothing } from '../lab/node/watchingNothing.mjs';
 import { joined } from './joined.mjs';
 import { writeOutlines } from './outlines.mjs';
 import { writeSheets } from './sheets.mjs';
@@ -42,6 +43,8 @@ const BOSSES = [
 const FOES = readdirSync(SCULPTS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name !== 'bosses')
   .map(({ name }) => name);
+/** the village's folk (folk.ts), pictured only where they're asked for by name */
+const FOLK = ['keeper', 'scholar'];
 
 /** The command line: the foes named, and its switches (README.md). */
 function readArguments(words) {
@@ -65,9 +68,10 @@ function readArguments(words) {
     else if (words[k] === '--act') asked.acts = words[++k].split(',');
     else if (words[k] === '--close') asked.close = words[++k].split(',').map(Number);
     else if (words[k] === 'bosses') asked.foes.push(...BOSSES);
-    else if ([...FOES, ...BOSSES].includes(words[k])) asked.foes.push(words[k]);
+    else if ([...FOES, ...BOSSES, ...FOLK].includes(words[k])) asked.foes.push(words[k]);
     else {
-      const known = `foes: ${FOES.join(', ')}; bosses: ${BOSSES.join(', ')}`;
+      const known = `foes: ${FOES.join(', ')}; bosses: ${BOSSES.join(', ')}; `
+        + `folk: ${FOLK.join(', ')}`;
       throw new Error(`foes: no foe or option "${words[k]}" (${known}; the options: README.md)`);
     }
   }
@@ -85,9 +89,10 @@ async function openStudio({ foes, watch, webgl2 }) {
     server: {
       port: 5190,
       hmr: false,
-      watch: watch ? { ignored: ['**/.tmp/**', '**/.claude/worktrees/*/.claude/**', '**/out/**', '**/dist/**'] } : null,
+      watch: { ignored: ['**/.tmp/**', '**/.claude/worktrees/*/.claude/**', '**/out/**', '**/dist/**'] },
       forwardConsole: false,
     },
+    plugins: watch ? [] : [watchingNothing()],
   });
   await server.listen();
   useLocalTemp(OUT);

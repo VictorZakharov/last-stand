@@ -2,14 +2,17 @@
 // the war table's is to its map (ui/warTableMotion.ts), and back as the talk ends. The hero stands where he stood, out
 // of the picture while the camera is by him, and the one talked to looks into it (`G.talkEye`).
 import { smoother } from '../core/flight';
-import { cameraStaged, stageCamera, stagedOn, viewSettled, type Shot } from '../core/renderer';
+import { cameraStaged, stageCamera, stagedOn, takeZoom, viewSettled, type Shot } from '../core/renderer';
+import { CAMERA } from '../data/balance';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
 import { PerspectiveCamera, Raycaster, Vec3, type Node } from '../engine/api/index.ts';
 import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
-import { walkerOf } from './folkPlaces';
+import { damp } from '../util';
+import { headOf, walkerOf } from './folkPlaces';
+import { broughtNearer, nearest, settledIn } from './talkZoom';
 
 /** the flights in and out (s), and the glide that takes up what the view moved by meanwhile */
 const FLIGHT = { in: 1.1, out: 0.9, settle: 0.25 } as const;
@@ -20,9 +23,10 @@ const GONE = 3;
 /** the shape of screen the shots are framed for, and the widest a narrower one may open them (degrees) */
 const FRAMED = 16 / 9;
 const WIDEST = 58;
-/** upright: how far off his face the camera stands (m), how high up the screen his face is (of half its height) and
- *  the field of view (degrees) */
-const UPRIGHT = { far: 1.55, high: 0.5, fov: 52 };
+/** upright: how far off his face the camera stands (m), or as far as his head needs to be `beside` it from both edges (m:
+ *  Odo leans as he talks, and his hat's brim came 1% from a phone's), how high up the screen his face is (of half its height), or
+ *  lower for his hat's top to be no higher than `crown`, and the field of view (degrees) */
+const UPRIGHT = { far: 1.55, beside: 0.055, high: 0.5, crown: 0.9, fov: 52 };
 /** the hero is left out of the picture with the camera this near him (m), across the floor */
 const BESIDE = 1.15;
 /** a partner this near the way from the camera to the one talked to is in it, his staff held out with him (m) */
@@ -32,14 +36,18 @@ const PAST_HIM = 0.55;
 /** one who walks about his work (Odo, Bertram) is followed once he's this far from where his shot has him (m), as he
  *  comes to a stand, the camera turned after him this fast (`damp`'s rate); `close`, on an upright screen, which his face fills */
 const FOLLOW = { slack: 0.25, close: 0.04, rate: 5 };
-/** one talked to away from his place (Hollis at his shelves, Bertram sweeping): seen from this far before him, this far to his side, the
- *  eye and what it looks at this high (m) */
-const AWAY = { far: 1.75, side: 0.35, eye: 1.62, at: 1.4 };
+/** one talked to away from his place (Hollis at his shelves, Bertram sweeping): seen from this far before him, this far to
+ *  his side, the eye as high as his face and what it looks at this far under it, his face this far over the joint his
+ *  head turns on, or this high where he has none yet (m) */
+const AWAY = { far: 1.75, side: 0.35, under: 0.22, face: 0.09, high: 1.62 };
 /** the ways round him tried for that, off the way to the hero (rad), and how near it may stand, for one with nothing
  *  between; and how far in from the room's walls it's kept (m) */
 const ROUND = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
 const NEARER = 1.35;
 const OFF_WALL = 0.3;
+
+/** how fast the lens comes in on him as the wheel turns (`damp`'s rate), and how near its mark it's there */
+const NEARING = { rate: 9, there: 0.002 };
 
 const RAD = Math.PI / 180;
 
@@ -76,13 +84,15 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
   const hero = group.worldToLocal(G.player.pos.clone());
   const toHero = Math.atan2(hero.x - x, hero.z - z);
   const [hx, hz] = HOUSES[him.room!].half;
-  const face: Place = [x, AWAY.eye, z];
+  const joint = headOf(him);
+  const high = joint ? group.worldToLocal(joint.getWorldPosition(new Vec3())).y + AWAY.face : AWAY.high;
+  const face: Place = [x, high, z];
   const kept = (v: number, half: number): number => Math.max(OFF_WALL - half, Math.min(half - OFF_WALL, v));
   const shots = [AWAY.far, NEARER].flatMap((far) => ROUND.map((round): TalkShot => {
     const fx = Math.sin(toHero + round), fz = Math.cos(toHero + round);
     const beside = (d: number, y: number): Place => [x + fx * d + fz * AWAY.side, y, z + fz * d - fx * AWAY.side];
-    const [ex, ey, ez] = beside(far, AWAY.eye);
-    return { ...own, eye: [kept(ex, hx), ey, kept(ez, hz)], at: beside(0, AWAY.at), fov: 42, face, pins: {} };
+    const [ex, ey, ez] = beside(far, high);
+    return { ...own, eye: [kept(ex, hx), ey, kept(ez, hz)], at: beside(0, high - AWAY.under), fov: 42, face, pins: {} };
   }));
   const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
   return shots.find((shot) => off(shot) > NEARER - 0.05 && clearTo(group, root, face, shot.eye)) ?? shots[0];
@@ -90,14 +100,16 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
 
 /** The shot for the screen as it is: opened up on a narrower one, so what's framed across it stays, and on an upright
  *  one his face over the words. */
-function fitted({ eye, at, fov, face }: TalkShot, aspect: number): { eye: Vec3; at: Vec3; fov: number } {
+function fitted({ eye, at, fov, face, reach }: TalkShot, aspect: number): { eye: Vec3; at: Vec3; fov: number } {
   if (aspect >= 1) {
     const open = 2 * Math.atan((Math.tan((fov / 2) * RAD) * FRAMED) / aspect) / RAD;
     return { eye: new Vec3(...eye), at: new Vec3(...at), fov: Math.min(WIDEST, Math.max(fov, open)) };
   }
   const his = new Vec3(...face), from = new Vec3(...eye);
-  const pos = from.sub(his).normalize().multiplyScalar(UPRIGHT.far).add(his);
-  const down = Math.tan((UPRIGHT.fov / 2) * RAD) * UPRIGHT.far * UPRIGHT.high;
+  const open = Math.tan((UPRIGHT.fov / 2) * RAD), far = Math.max(UPRIGHT.far, (reach.side + UPRIGHT.beside) / (open * aspect));
+  const pos = from.sub(his).normalize().multiplyScalar(far).add(his);
+  const half = open * far;
+  const down = Math.min(half * UPRIGHT.high, half * UPRIGHT.crown - reach.up);
   return { eye: pos, at: his.setY(his.y - down), fov: UPRIGHT.fov };
 }
 
@@ -122,7 +134,8 @@ function follow(dt: number | null): boolean {
   const root = framed && walkerOf(framed.him);
   const [x, , z] = framed?.shot.face ?? [0, 0, 0];
   const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
-  const off = Math.hypot(dx, dz), slack = innerWidth < innerHeight ? FOLLOW.close : FOLLOW.slack;
+  // (less of it the nearer he's brought: up close it put his hat under the questions)
+  const off = Math.hypot(dx, dz), slack = (innerWidth < innerHeight ? FOLLOW.close : FOLLOW.slack) * (1 - talkNearer());
   const share = off > slack ? 1 - slack / off : 0;
   const by = dt === null ? 1 : 1 - Math.exp(-FOLLOW.rate * dt);
   const mx = (dx * share - strayed.x) * by, mz = (dz * share - strayed.z) * by;
@@ -134,6 +147,32 @@ function follow(dt: number | null): boolean {
 /** `place` as far off as he has strayed. */
 const after = ([x, y, z]: Place): Place => [x + strayed.x, y, z + strayed.z];
 
+/** how many times nearer than his shot he's brought by the wheel or a pinch, now and as asked, and the most he may be */
+const closer = { now: 1, to: 1, most: 1 };
+
+/** The wheel's or a pinch's `notches` (in: less than 0), wherever the pointer is: nothing else on the screen takes them. */
+function zoomOnHim(notches: number): void {
+  closer.to = Math.min(closer.most, Math.max(1, closer.to / CAMERA.zoomStep ** notches));
+}
+function onWheel(e: WheelEvent): void {
+  e.preventDefault();
+  e.stopPropagation();
+  zoomOnHim(Math.sign(e.deltaY));
+}
+function zooms(on: boolean): void {
+  takeZoom(on ? zoomOnHim : null);
+  if (on) window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+  else window.removeEventListener('wheel', onWheel, { capture: true });
+}
+
+/** The lens brought on toward where the wheel has it; whether it moved. */
+function comeNearer(dt: number): boolean {
+  if (closer.now === closer.to) return false;
+  closer.now = reducedMotion() ? closer.to : damp(closer.now, closer.to, NEARING.rate, dt);
+  if (Math.abs(closer.now - closer.to) < NEARING.there) closer.now = closer.to;
+  return true;
+}
+
 /** His shot in the world, for the screen as it is and where he is: the camera turned after him, or on an upright screen
  *  moved with him, his face filling it. */
 function landing(): View | null {
@@ -143,7 +182,10 @@ function landing(): View | null {
   framed.h = innerHeight;
   const { shot } = framed, upright = innerWidth < innerHeight;
   const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: upright ? after(shot.eye) : shot.eye };
-  const { eye, at, fov } = fitted(seen, innerWidth / innerHeight);
+  const aspect = innerWidth / innerHeight, whole = fitted(seen, aspect), face = new Vec3(...seen.face);
+  closer.most = nearest(whole, face, seen.reach, aspect);
+  closer.to = Math.min(closer.to, closer.most);
+  const { eye, at, fov } = broughtNearer(whole, face, seen.reach, closer.now, aspect);
   const view = { pos: group.localToWorld(eye), look: group.localToWorld(at), fov };
   G.talkEye = view.pos.clone();
   lens.fov = fov;
@@ -161,7 +203,7 @@ const lens = new PerspectiveCamera(40, 1, 0.3, 100);
 /** The view as it is now kept to come back to: a film of `him` is to have the camera before his talk does. */
 export function leaveView(him: VillageObject): void {
   const group = roomOf(him);
-  if (group) left = { view: viewNow(group.localToWorld(new Vec3(him.at[0], AWAY.at, him.at[1]))), hero: G.player.pos.clone() };
+  if (group) left = { view: viewNow(group.localToWorld(new Vec3(him.at[0], AWAY.high - AWAY.under, him.at[1]))), hero: G.player.pos.clone() };
 }
 
 /** A talk with `him` begun, the camera flown to him (`cut`: there at once, from a film's last shot), or none (null). */
@@ -171,6 +213,7 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
     if (!framed) return;
     const { hero, idle } = framed;
     framed = null;
+    zooms(false);
     hero.idle = idle;
     hero.show(true);
     if (reducedMotion() || !stagedOn(shown)) {
@@ -186,6 +229,8 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
   if (framed || !roomOf(him)) return;
   const hero = G.player;
   framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };
+  closer.now = closer.to = 1;
+  zooms(true);
   hero.walkTo = null;
   hero.vel.set(0, 0, 0);
   hero.idle = true;
@@ -241,8 +286,10 @@ export function pinnedAt(offer: string): { x: number; y: number } | null {
   return { x: ((_at.x + 1) * innerWidth) / 2, y: ((1 - _at.y) * innerHeight) / 2 };
 }
 
-/** Whether the one talked to may walk, and the camera and what's pinned to his room with him. */
-export const talkFollows = (): boolean => !!framed && !!walkerOf(framed.him);
+/** How far he's been brought nearer than his shot by the wheel (0 to 1): what's pinned to his room leaves the picture. */
+export const talkNearer = (): number => settledIn(closer.now, closer.most);
+/** Whether the one talked to may walk or be brought nearer, and the camera and what's pinned to his room with him. */
+export const talkFollows = (): boolean => !!framed;
 /** Whether a hero at `pos` stands between the talk's camera and the one talked to, or his staff may: a partner there is
  *  left out of the picture as this game's own hero is, what he holds and its light with him. */
 export function inTalkShot(pos: Vec3): boolean {
@@ -271,7 +318,8 @@ export function talkCamera(dt: number): void {
     }
   }
   if (framed && stagedOn(shown)) {
-    const to = follow(dt) ? landing() : null;
+    const strays = follow(dt), nearing = comeNearer(dt);
+    const to = strays || nearing ? landing() : null;
     if (to && flight) flight.to = to;
     else if (to) hold(to);
     fly(dt);

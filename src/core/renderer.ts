@@ -406,7 +406,7 @@ export function screenPixels(): number {
 }
 /** The most pixels the scene renders now: the screen's, within the quality's and Auto's budget. */
 export const scenePixels = (): number =>
-  Math.min(screenPixels() * resolutionShare * resolutionShare, pixelCap, pixelBudget);
+  Math.max(Math.min(screenPixels() * resolutionShare * resolutionShare, pixelCap, pixelBudget), screenPixels() * closeShare * closeShare);
 /**
  * The share of the screen's pixels each way the scene renders, set by `setRenderQuality` from the preset's
  * `sceneShare`: the quality level's (data/quality.ts), or the player's Resolution where it isn't Auto (`apply` in
@@ -417,6 +417,9 @@ export const scenePixels = (): number =>
  * an Auto option, which will be the default"). Nothing lowers a share the player chose: no cap, no level, not Auto.
  */
 let resolutionShare = 1;
+/** the least share each way while someone is looked at close (a talk: game/talkSharp.ts), over the level's and Auto's
+ *  budget; 0: none */
+let closeShare = 0;
 /** The share of the screen's pixels each way the scene renders: all of them, or as many as `scenePixels` gives. */
 function sceneShare(): number {
   const most = Math.min(pixelCap, pixelBudget);
@@ -424,13 +427,20 @@ function sceneShare(): number {
   const budgeted = most >= screen ? 1 : Math.sqrt(most / screen);
   const share = budgeted * resolutionShare;
   if (share >= 1) return 1;
-  return Math.max(SHARE_STEP, Math.floor(share / SHARE_STEP) * SHARE_STEP);
+  return Math.max(SHARE_STEP, closeShare, Math.floor(share / SHARE_STEP) * SHARE_STEP);
 }
 /** The scene drawn at `share` of the screen's pixels each way, live: the scene's targets sized again, no shader
  *  changed. A harness's: the game sets it through `setRenderQuality` alone (the level's or the player's), which
  *  undoes it. */
 export function setResolutionShare(share: number): void {
   resolutionShare = Math.min(1, Math.max(SHARE_STEP, share));
+  if (applySceneRatio()) fitSceneTarget();
+}
+/** The scene drawn at `share` of the screen's pixels each way at the least from here on, live as a level's own is, its
+ *  samples the level's: 0 for the level's share alone. */
+export function setCloseShare(share: number): void {
+  if (share === closeShare) return;
+  closeShare = share;
   if (applySceneRatio()) fitSceneTarget();
 }
 /** The scene's pixels per css px (the last pass scales it up to the canvas). */
@@ -639,7 +649,12 @@ export function setLens(allowed: boolean, mouse: boolean): void {
 /** How far the lens is narrowed now (1: not at all; a harness reads it). */
 export const lensNow = (): number => lens;
 
+/** Who takes the wheel's and a pinch's notches in the views' place (a talk's camera, game/talkCam.ts): null for none. */
+let zoomTaker: ((notches: number) => void) | null = null;
+export function takeZoom(taker: ((notches: number) => void) | null): void { zoomTaker = taker; }
+
 export function zoomBy(notches: number): void {
+  if (zoomTaker) { zoomTaker(notches); return; }
   // (through the eyes where the lens may zoom, the wheel forward or a pinch outwards zooms it in, back or inwards out)
   if (rig.view === 'first' && lensAllowed && notches !== 0) { lensByStep = notches < 0; return; }
   // over the shoulder the wheel pulls the camera in or out; through the eyes it does nothing
@@ -1860,10 +1875,12 @@ function frameKey(pixels: { width: number; height: number }, graded: object): st
 /** The village alone, before there are HUD panels to draw. Use the preset the visible
  *  frame will use so its sample count and lighting pipelines stay the same. */
 export function drawVillageAhead(): void {
-  RUST.bridge?.draw(G.scene, G.camera, G.time, gl, {
-    ...PLAIN_GRADE, samples: sceneSamples(), lite: liteLevel, bare: bareLevel, casterLeast, airCells, bloomShare,
-  });
+  RUST.bridge?.draw(G.scene, G.camera, G.time, gl, levelGrade());
 }
+/** A frame of the level in use, graded plainly (a harness's too: `tools/talk`). */
+export const levelGrade = (): Grade => ({
+  ...PLAIN_GRADE, samples: sceneSamples(), lite: liteLevel, bare: bareLevel, casterLeast, airCells, bloomShare,
+});
 
 export function render(): void {
   const renderBegan = perfClock.now();

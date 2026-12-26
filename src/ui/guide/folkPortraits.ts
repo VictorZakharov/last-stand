@@ -11,7 +11,9 @@ import {
 } from '../../engine/api/index.ts';
 import { scholarBook, scholarSteps, type Scholar } from '../../entities/models/scholar';
 import { odoShop, odoSteps } from '../../entities/models/merchant';
-import { keeperSteps, KEEPER_MADE } from '../../entities/models/keeper';
+import { grownHead, grownNow, type GrownHead } from '../../entities/models/person/growing';
+import type { Who } from '../../entities/models/person/who';
+import { keeperSteps } from '../../entities/models/keeper';
 import { KEEPER_PORTRAIT } from '../../data/tavern';
 
 /** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper. */
@@ -28,7 +30,7 @@ export interface Sitter {
 }
 
 /** How each is pictured: his model built a slice at a time (null where it can't be yet: the room he's built from never
- *  built), and the room behind him. */
+ *  built, or his head not grown), and the room behind him. */
 export interface Folk {
   sitter(): Generator<void, Sitter, undefined> | null;
   backdrop: Backdrop;
@@ -37,14 +39,33 @@ export interface Folk {
 /** the room behind one of the folk: its glow's colours (inner, middle, outer) and its shelves' (a book's or a jar's) */
 interface Backdrop { glow: [string, string, string]; shelf: (x: number) => string }
 
+/** Whose grown head each is pictured in. */
+const GROWN: Record<FolkId, Who> = { scholar: 'hollis', odo: 'odo', bertram: 'bertram' };
+
+/** What `id` is pictured in come: his head, and what it's drawn with. Waited for in the queue, every other picture stood
+ *  behind it. */
+export async function folkReady(id: FolkId): Promise<void> {
+  if (!await grownHead(GROWN[id])) return;
+  const { shadersReady } = await import('../../entities/models/person/realHead');
+  await shadersReady().catch(() => undefined);
+}
+
+/** `him` in `grown`. */
+function* inHead(grown: GrownHead, him: { wear(grown: GrownHead, closeUp: boolean): Promise<void> }): Generator<void, void> {
+  let on = false;
+  void him.wear(grown, true).catch(() => undefined).finally(() => { on = true; });
+  while (!on) yield;
+}
+
 export const FOLK: Record<FolkId, Folk> = {
   // (his model built on the library's book, posed as he's talked to)
   scholar: {
     sitter() {
-      const book = scholarBook();
-      if (!book) return null;
+      const book = scholarBook(), grown = grownNow('hollis');
+      if (!book || !grown) return null;
       return (function* () {
         const s = yield* scholarSteps(book);
+        yield* inHead(grown, s);
         return { root: s.root, head: joint(s.root, 'scholar head'), eyes: eyesOf(s.root), say: s.say,
           look: (dt, at) => s.update(dt, at, true, 0) };
       })();
@@ -54,22 +75,25 @@ export const FOLK: Record<FolkId, Folk> = {
   // The staging squares his head to the camera. Never start a second day on the live shop's props.
   odo: {
     sitter() {
-      const shop = odoShop();
-      if (!shop) return null;
+      const shop = odoShop(), grown = grownNow('odo');
+      if (!shop || !grown) return null;
       return (function* () {
         const o = yield* odoSteps(shop);
+        yield* inHead(grown, o);
         return { root: o.root, head: o.joints.head, eyes: eyesOf(o.root), say: o.say, look: () => {} };
       })();
     },
     backdrop: { glow: ['#5a4a26', '#22180c', '#0a0806'], shelf: (x) => `rgba(${120 + ((x * 11) % 70)}, ${90 + ((x * 5) % 50)}, ${50 + ((x * 3) % 40)}, .14)` },
   },
-  // (built once his room has made his head and face, posed stood at rest looking at the camera: his neck and head as
+  // (posed stood at rest looking at the camera: his neck and head as
   // `KEEPER_PORTRAIT` holds them, the staging squaring them to it; the bar's bottles behind him, green and amber)
   bertram: {
     sitter() {
-      if (!KEEPER_MADE.head) return null;
+      const grown = grownNow('bertram');
+      if (!grown) return null;
       return (function* () {
         const b = yield* keeperSteps();
+        yield* inHead(grown, b);
         b.placed();
         const look = (dt: number, at: Vec3) => {
           b.pose(Math.max(dt, 1e-3), { speed: 0, bend: 0, crouch: 0, look: at, left: null, right: null });
@@ -101,7 +125,7 @@ function joint(root: Node, name: string): Node {
   return found;
 }
 
-/** His eyes (the head's eye meshes: models/head.ts names them). */
+/** His eyes (person/headSpot.ts names them). */
 function eyesOf(root: Node): Node[] {
   const eyes: Node[] = [];
   root.traverse((o) => { if (o.name === 'eye') eyes.push(o); });

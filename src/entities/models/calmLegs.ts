@@ -269,7 +269,9 @@ export class CalmLegs {
       this.moved.copy(target);
       this.moving.set(0, 0, 0);
     } else easeOn(this.moved, this.moving, target, calm.body, dt);
-    this.fresh = false;
+    // (still fresh posed at no time, as a scene cuts to him: the IK lifts his body as time goes on alone, and eased to
+    // from what the cut had, he sank 3 cm on the next frame and rose again)
+    this.fresh = dt <= 0;
     j.body.position.addVectors(posed, this.moved);
     this.stand();
   }

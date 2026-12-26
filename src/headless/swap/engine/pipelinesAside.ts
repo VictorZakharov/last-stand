@@ -17,12 +17,14 @@ export const LATE_PIPELINES: typeof Real.LATE_PIPELINES = [];
 export const PIPELINES_ASKED: typeof Real.PIPELINES_ASKED = [];
 export const DEVICE_ASKED: typeof Real.DEVICE_ASKED = { limits: {}, features: [], gpu: undefined };
 export const releaseHeld: typeof Real.releaseHeld = () => undefined;
+export const refuseHeld: typeof Real.refuseHeld = () => undefined;
 export const engineDevice: typeof Real.engineDevice = () => null;
 export const engineWorkDone: typeof Real.engineWorkDone = () => Promise.resolve();
 export const pipelinesOf: typeof Real.pipelinesOf = (work) => {
   work();
   return () => true;
 };
+export const pipelinesBeside: typeof Real.pipelinesBeside = (work) => ({ done: pipelinesOf(work), refused: () => false });
 export const asideOn: typeof Real.asideOn = () => undefined;
 export const pipelinesAside: typeof Real.pipelinesAside = (boot) => boot();
 export const pipelinesReady: typeof Real.pipelinesReady = () => Promise.resolve();

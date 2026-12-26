@@ -272,7 +272,10 @@ function letGoAtDoor(): void {
  *  that his walk could have covered (#1522). */
 export function roomWhileGoing(into: RoomId | null): void {
   goingInto = into ? sceneOf(into) : null;
-  if (into) roomWhileHeld(into);
+  if (into) {
+    aheadNear(sceneOf(into));
+    roomWhileHeld(into);
+  }
 }
 
 /** A frame of a hold on the door into `into`: its house's scene's next pieces built, or its meshes handed over. */

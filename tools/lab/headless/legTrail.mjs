@@ -126,9 +126,10 @@ class FeetSpeed {
 }
 
 /** the most a shoe of his may stand in the floor, and slide along it in one go as it stands on it, the most a boot of
- *  his may stand out through his coat and the coat's cord lie off its hem (m), and the fastest that hem may go, and a
- *  foot of his as he sits down or gets up (m/s) */
-const FEET_MOST = { sunk: 0.01, slid: 0.08, out: 0.004, speed: 3, off: 0.012, step: FOOT_FASTEST };
+ *  his may stand out through his coat and the coat's cord lie off its hem (m), the fastest that hem may go, and a
+ *  foot of his as he sits down or gets up (m/s), and the farthest the coat may stand out to a side of his hips past his
+ *  waist, on his feet (m) */
+const FEET_MOST = { sunk: 0.01, slid: 0.08, out: 0.004, speed: 3, off: 0.012, step: FOOT_FASTEST, flare: 0.04 };
 
 /** His feet, his coat and his hands through a followed round: the deepest a shoe went in the floor, the farthest one
  *  was dragged, the farthest a boot came out through his coat, how the coat hung, and what his hands bore on as he sat
@@ -161,9 +162,10 @@ export class FeetWatch {
     this.note('slid', this.slides.read());
     this.note('step', this.speeds.read(dt));
     this.note('out', this.coat.out());
-    const { speed, off, at } = this.hang.read(dt);
+    const { speed, off, flare, at } = this.hang.read(dt);
     this.keep('speed', speed, `his coat, ${at}`);
     this.keep('off', off, 'his coat');
+    this.keep('flare', flare, 'his coat');
     this.hands.read(dt);
   }
 
@@ -177,13 +179,14 @@ export class FeetWatch {
     this.worst[kind] = { value, at: `${what}, ${this.rounds.doing} (sit ${this.scholar.act.sit.toFixed(2)})` };
   }
 
-  /** The round in three lines. */
+  /** The round in four lines. */
   line() {
-    const kinds = ['sunk', 'slid', 'out', 'off'];
-    const [sunk, slid, out, off] = kinds.map((kind) => (this.worst[kind].value * 100).toFixed(1));
+    const kinds = ['sunk', 'slid', 'out', 'off', 'flare'];
+    const [sunk, slid, out, off, flare] = kinds.map((kind) => (this.worst[kind].value * 100).toFixed(1));
     return `  his shoes ${sunk} cm in the floor at most, dragged ${slid} cm, his boots ${out} cm out of his coat\n`
       + `  a foot at ${this.worst.step.value.toFixed(1)} m/s at most as he sits down or gets up\n`
-      + `  his coat's hem at ${this.worst.speed.value.toFixed(1)} m/s at most, its cord ${off} cm off it\n`
+      + `  his coat's hem at ${this.worst.speed.value.toFixed(1)} m/s at most, its cord ${off} cm off it, `
+      + `${flare} cm wider aside at his hips than his waist\n`
       + this.hands.line();
   }
 
@@ -194,6 +197,7 @@ export class FeetWatch {
       ['slid', 'cm along the floor in one go, standing on it', 100],
       ['out', 'cm out through his coat', 100],
       ['off', 'cm between its hem and the cord', 100],
+      ['flare', 'cm out round his hips past his waist', 100],
       ['speed', 'm/s at its hem', 1],
       ['step', 'm/s as it steps', 1],
     ].filter(([kind]) => this.worst[kind].value > FEET_MOST[kind]);

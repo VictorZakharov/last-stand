@@ -29,6 +29,7 @@ export default {
         + 'off, his step along the bar, the bottles looked over, a walk begun, the poker put back, and the hero\'s ale '
         + 'through his eyes',
     },
+    finest: { kind: 'switch', help: 'with --film: him in his finest, as close to on High' },
     canary: { kind: 'switch', help: 'the ale made a cast he may walk through, which must be caught' },
     looks: { kind: 'switch', help: 'the keeper pictured from the angles of Kenneth\'s round 3 alone (page/keeperLooks.ts)' },
     moments: {
@@ -63,7 +64,8 @@ export default {
     },
     ...COMMON_OPTIONS,
   },
-  check({ parts, looks, moments, canary, scenarios, film }) {
+  check({ parts, looks, moments, canary, scenarios, film, finest }) {
+    if (finest && !film) throw labError('tavern: --finest is how he is filmed: give --film');
     if (film && (parts || looks || canary)) throw labError('tavern: --film runs on its own');
     if (scenarios && !parts?.includes('pickups')) throw labError('tavern: --scenarios names pickups\' spots: give --parts pickups');
     if (parts && (looks || moments)) throw labError('tavern: --parts cannot be combined with --looks or --moments');
@@ -72,7 +74,7 @@ export default {
   },
   async each(side, options) {
     const { canary, looks, moments, parts, scenarios } = options;
-    if (options.film) return filmed(side, options.film);
+    if (options.film) return filmed(side, options.film, Boolean(options.finest));
     return side.command('tavern', { canary: Boolean(canary), looks: Boolean(looks), moments, parts, scenarios });
   },
   // (its moments written: the keeper's tasks, the talk, the steps of a mug's round, the drink and its first person)
@@ -91,9 +93,9 @@ export default {
 };
 
 /** Each move named filmed in turn on one page, every clip from its own start. */
-async function filmed(side, names) {
+async function filmed(side, names, finest) {
   const films = [];
-  for (const name of names) films.push({ name, ...await side.command('tavern', { film: name }) });
+  for (const name of names) films.push({ name, ...await side.command('tavern', { film: name, finest }) });
   return { text: films.map((film) => film.text).join('; '), problems: films.flatMap((film) => film.problems), films };
 }
 

@@ -35,6 +35,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - **By a portal the village is asked for nothing more** (`atPortal` in `game/biomeReady.ts`, `PORTAL_AT` 12 m): the
   houses not looked at yet, handed over as the hero stood at a portal, had their pipelines compiling at the press, and
   the forest's bar waited 2.2 s for them.
+- **A thing that comes on some time after its place shows asks for its pipelines by `pipelinesBeside`** and waits for
+  its own: `pipelinesReady` waits for every other one compiling, whoever asked, and Brother Hollis's head, asked for
+  as the hero neared the library, held its door 2 s.
 - **A wait on the GPU's process tells how far it is** (`pipelinesReady`'s `tell`, `WAITED` the count the line under
   the bar reads). Told nothing, the fight's bar stood at 52% for 2 to 4 s (from play: "main issue is that progress bar
   froze up for a couple of sec in the middle, it should not happen"). Counting isn't enough alone: pipelines that share

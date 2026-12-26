@@ -1,9 +1,7 @@
 // Bertram Tunwell, keeper of the Ember & Oak (world/tavern.ts stands him behind the tavern's bar; data/tavern.ts):
 // an innkeeper of fifty, drawn to read as his own man beside the library's Brother Hollis (brown wool, a long white
-// beard, a cap) and Odo the merchant (saffron and teal, a plumed hat, a dark beard). His own face (face.ts
-// `FACES.keeper`, from the warrior's skull: older, a broad bulbous nose, fuller lips, flushed cheeks) with the head's
-// own short crop and full beard in ginger going grey (`LOOKS.keeper`), made by the head workers as the heroes' are; a
-// normal build; a cream shirt striped in bottle green, its placket buttoned and its sleeves rolled in cuffs above the
+// beard, a cap) and Odo the merchant (saffron and teal, a plumed hat, a dark beard). His head, ruddy with a full ginger
+// beard going grey, is grown for him off the page (person/), and he isn't shown till he has it; a normal build; a cream shirt striped in bottle green, its placket buttoned and its sleeves rolled in cuffs above the
 // elbow; a red neckerchief knotted at the throat; a long apron of oiled leather on straps, stitched round its edges, a
 // pocket on its front; a striped linen towel over his left shoulder; grey-blue trousers and boots.
 // His idle is a loop that never snaps (`KEEP_LOOP` long: every motion a pulse still at both its ends): he breathes,
@@ -16,20 +14,23 @@
 // face, mouth, textures. What the hell is happening with his hands": a barrel of a man on the warrior's head, its
 // hair taken off and cards stuck on a bare shell, claws for hands, a fist through his mug.)
 import {
-  Attribute, CanvasTexture, CatmullRom3, DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Quat,
+  Attribute, CanvasTexture, CatmullRom3, DoubleSide, Euler, Geometry, Mat4, Material, Mesh, Node, Quat,
   RepeatWrapping, SRGBColorSpace, Vec3, mergeGeometries,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
+import { KEEPER_HEAD_SIZE } from '../../data/tavern';
 import { cloth as clothMaps, oiled as oiledMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
 import { type LegIK } from './ik';
 import { FolkGait, FOLK_STANCE_HALF } from './folkGait';
-import { speakingMouth } from './speakingMouth';
 import type { SpeechPose } from '../../audio/hollis/poses';
-import { beginKeeperSpeech } from './keeperSpeech';
 import { stripRig } from './shapes';
-import { buildNeck, handSkin, headSteps, type Head, type HeadSpec } from './head';
+import { handSkin, type SkinTone } from './head';
+import type { GrownHead } from './person/growing';
+import { collarOf } from './person/collar';
+import { headSpot } from './person/headSpot';
+import { Worn, type Staged } from './person/worn';
 import { built } from './steps';
 import { buildHand, bare, fistAxisLocal, poseHand, seatHeld, type Hand } from './hands';
 import { BroughtOnto, closeOnCarried, CLOSES, DigitsEased, digitsBetween, shutAt, type Arm } from './keeperCloses';
@@ -45,9 +46,14 @@ import { ElbowSwing, HANGING, KEEPER_WRISTS, TURN_STEP, handHangs, comesFlat, ea
 import { tunable } from '../../core/tuning';
 import { clamp, damp, lerp, mulberry, smooth } from '../../util';
 
-/** his head: his own face (face.ts `VARIANTS.keeper`), a short crop and a full beard; made by the head workers and
- *  its face painted by the maps' workers where the village is, asked for before he's seated (main.ts) */
-export const KEEPER_HEAD: HeadSpec = { who: 'keeper', hair: 'short', crop: true };
+/** how much larger his head is than it's made: on the heroes' shoulders, 46 cm from joint to joint, a head of a man's own
+ *  size looked a boy's (from play: "heads are too small for their bodies") */
+const HEAD_SIZE = KEEPER_HEAD_SIZE.times;
+/** how far his head's joint is over his neck's (m): shorter, his jaw went into his neckerchief as he looked down */
+const NECK = 0.09;
+
+/** the skin of his hands and forearms, fair and ruddy */
+const SKIN: SkinTone = [0.84, 0.6, 0.52];
 
 /** the rag's radius where his fist closes round it bunched (m) */
 const RAG_R = 0.022;
@@ -156,7 +162,12 @@ const HIPS_RATE = 0.3;
 /** where his rag hangs tucked in his apron's tie at his right hip while his right hand needs no rag (the hips' frame,
  *  x to his left): in the pocket at his front's left, his right forearm crossed his belly to reach it, `lab tavern` */
 export const RAG_TUCKED = new Vec3(-0.19, -0.05, 0.12);
-const TUCKED = RAG_TUCKED;
+/** and in the body made for him: through his belt, higher up, hanging outside his apron down his hip, flat to it and
+ *  leaning out as it widens (rad). Where it hung before was inside the leather, a white shard of it showing */
+const TUCKED = {
+  built: { at: RAG_TUCKED, turn: new Quat() },
+  dressed: { at: new Vec3(-0.2, 0.11, 0.05), turn: new Quat().setFromEuler(new Euler(0, Math.PI / 2, -0.24, 'ZYX')) },
+};
 /** the most his rag turns in his hand in a 60th of a second (rad) */
 const RAG_TURN_MOST = 0.1;
 /** how many times a thing laid to the floor is read and laid again (`HandGoal.floor`) */
@@ -172,9 +183,6 @@ export const BODY_GROWN = { chest: [0.005, 0, 0.03], belly: [0.03, 0, 0.06] } as
 /** his hips in his trousers, as drawn: between his belly's solid and his thighs', where none of the heroes' solids is
  *  (anatomy.ts), his left hand came down from a table's edge to hang and went 5 cm through them (`lab tavern`, #1689) */
 export const hipsSolid = (j: Joints): Solid => ({ name: 'hips', at: j.hips, c: new Vec3(0, -0.02, 0), r: new Vec3(0.2, 0.3, 0.15) });
-/** whether his head and face are made (by their workers, as his room is first built: world/tavernKeeper.ts), so
- *  another of him can be built in slices with nothing to wait for (his talk card's portrait, ui/guide/folkPortraits.ts) */
-export const KEEPER_MADE = { head: false };
 
 /** whether his arms keep out of his body, and his hands off his hips (`offHips`): `lab tavern --canary` turns each off,
  *  which its check must catch */
@@ -311,7 +319,11 @@ interface WelcomeGaze { at: Vec3; nod: number }
 
 export interface Keeper {
   say(pose: SpeechPose): void;
-  beginWelcome(gaze: WelcomeGaze): ReturnType<typeof beginKeeperSpeech>;
+  /** the head grown for him put on once it's compiled (person/worn.ts); `closeUp`: he's pictured */
+  wear(grown: GrownHead, closeUp?: boolean): Promise<void>;
+  /** his head once it has come, and his face now */
+  readonly worn: Worn;
+  beginWelcome(gaze: WelcomeGaze): Staged;
   /** his root: the brain stands it on the floor and turns it */
   root: Node;
   /** his body posed for the frame */
@@ -324,6 +336,8 @@ export interface Keeper {
   /** his rag: in his right hand, or tucked in his apron's pocket (`tuckRag`) while that hand holds something else */
   readonly rag: Node;
   tuckRag(tucked: boolean): void;
+  /** where it's tucked, in his hips' frame */
+  readonly tucksAt: Vec3;
   /** whether the rag is in his apron's pocket */
   readonly ragTucked: boolean;
   /** he was put somewhere at once (stood behind the bar as he's seated): his feet set under him again there */
@@ -379,9 +393,8 @@ interface Mats {
 export const buildKeeper = (): Keeper => built(keeperSteps());
 
 /**
- * The keeper, built a piece at a time (models/steps.ts): his rig, his head, his hands, his clothes, each a step. His
- * head and hands are made as the heroes' are: build him once their workers have made them (`readyHead`, `readyFace`,
- * `preloadHands`), or they're sculpted here on the page.
+ * The keeper, built a piece at a time (models/steps.ts): his rig, his hands, his clothes, each a step. His hands are the
+ * heroes': build him once their worker has made them (`preloadHands`), or they're sculpted here on the page.
  */
 export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const kit = createKit(0xffc27a);
@@ -411,30 +424,17 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   // --- the rig: a man of an ordinary build, a little thick at the waist; his legs planted by the leg IK as he walks ---
   // (his neck 2.5 cm shorter than the rig's: "slightly too long neck, just does not look right from some angles,
   // especially when he looks down")
-  const j: Joints = buildHumanoid({ skin: shirt }, { chestW: 0.21, chestD: 0.14, waistW: 0.17, neckL: 0.075 });
+  const j: Joints = buildHumanoid({ skin: shirt }, { chestW: 0.21, chestD: 0.14, waistW: 0.17, neckL: NECK });
   stripRig(j.root);
   for (const [name, o] of Object.entries(j)) if (o instanceof Node && !o.name) o.name = `keeper ${name}`;
   const P = j.P;
   const hipY = j.hips.position.y;
 
-  // --- the head: his own face, short crop and full beard, all the head's own (face.ts, head.ts) ---
   yield;
-  const head: Head = yield* headSteps(j.head, kit, KEEPER_HEAD.who, KEEPER_HEAD);
-  // His whiskers catch the light over a ginger base. At the scalp's shade they read as
-  // scattered black patches against the lighter paint on his jaw.
-  for (const tuft of head.beards.slice(1)) (tuft.material as LitMaterial).color.multiplyScalar(2.1);
-  // (his head's last piece, his neck and his mouth each a step: in one they were 48 ms of the frame he was seated in)
-  yield;
-  buildNeck(j.neck, kit, 'keeper', P.neckL, j.head);
-  yield;
-  const lips = speakingMouth(head, 'bertram', rowsSurface);
-  const jaw = new Node();
-  jaw.name = 'bertram jaw';
-  head.group.add(jaw);
-  for (const part of head.beards) jaw.add(part);
+  const spot = headSpot(j.head, { size: HEAD_SIZE });
 
   // --- the hands: the heroes' own, bare, his forearms in his own skin ---
-  const skin = handSkin(kit, 'keeper');
+  const skin = handSkin(kit, SKIN);
   yield;
   const handL = buildHand(j.handL, 1, skin, skin, 1.06, skin), handR = buildHand(j.handR, -1, skin, skin, 1.06, skin);
   bare(handL, true); bare(handR, true);
@@ -451,6 +451,13 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   };
   yield;
   const apronSkirt = dressBody(j, add, { shirt, apron, strap, thread, scarf, towel, brass, bone, trousers, boot, sole: soleMat });
+  // (his collar and his neckerchief are what his grown head's neck is tucked into)
+  const round = parts.filter(({ name }) => name === 'keeper shirt collar' || name === 'keeper neckerchief');
+  const worn = new Worn({
+    who: 'bertram', root: j.root, chest: j.chest, neck: j.neck, head: j.head, spot,
+    collar: collarOf(round),
+    body: { joints: j, hands: [handL, handR], parts, keeps: /rag/ },
+  });
   // (his dress and its cloth each a step of their own, its pieces carried a step each: in one step they were 48 ms of
   // the frame he was seated in, near the door as the hero came to it; `lab walkup --houses tavern`)
   yield;
@@ -475,6 +482,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const hips = hipsSolid(j), kept = [...trunk.filter((solid) => solid.name === 'chest' || solid.name === 'belly'), hips];
   yield;
   const rag = add(ragGeometry(), towel, j.handR, 'rag', false);
+  const tuckedNow = () => TUCKED[worn.dressed ? 'dressed' : 'built'];
+  const tuckIn = (): void => {
+    rag.position.copy(tuckedNow().at);
+    rag.quaternion.copy(tuckedNow().turn);
+  };
   /** the rag's turn in his hand at rest, each frame's own begun from (`easeWrist` turns what a hand holds by the frame's
    *  ease: begun from the last frame's, its turns added up and it spun round in his fist, "the wipe does a bunch of turns
    *  in his hand like 360s", Kenneth's round 4) */
@@ -1106,7 +1118,8 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // (the canary's straight legs: his knees locked after the gait has placed them)
     if (KEEPER_GAIT.flat && speed > 0.3) { j.kneeL.quaternion.identity(); j.kneeR.quaternion.identity(); }
     j.root.updateMatrixWorld(true);
-    if (!KEEPER_STEADY.apronStill) apronCloth.lay();
+    if (!KEEPER_STEADY.apronStill && !worn.dressed) apronCloth.lay();
+    if (ragTucked) tuckIn();
     // --- the body: leaning over his work, the head on what he looks at ---
     j.spine.rotation.x += 0.03 + (bend + lean) * 0.42 + (crouch + knees) * 0.2;
     j.chest.rotation.x += (bend + lean) * 0.18;
@@ -1132,22 +1145,23 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       lookPitch.v = damp(lookPitch.v, pitch, 6, dt);
     }
     j.chest.rotation.y += lookYaw.v * 0.2 * gaze;
-    // (his eyes do some of the looking down: his neck and head bend a little of it, never folded to his chest)
-    j.neck.rotation.set(-lookPitch.v * 0.18 * gaze, lookYaw.v * 0.15 * gaze, 0);
-    j.head.rotation.set(-lookPitch.v * 0.4 * gaze, lookYaw.v * 0.6 * gaze, 0);
+    // (his eyes do some of the looking down: his neck and head bend a little of it, never folded to his chest. At 0.58 of
+    // it in all, his brow hid his eyes from whoever stood at his bar)
+    j.neck.rotation.set(-lookPitch.v * 0.11 * gaze, lookYaw.v * 0.15 * gaze, 0);
+    j.head.rotation.set(-lookPitch.v * 0.24 * gaze, lookYaw.v * 0.6 * gaze, 0);
     if (welcome) {
       // Let his eyes finish the turn while his head follows, and hold contact as he nods.
       j.head.rotation.x += welcome.nod;
-      head.group.worldToLocal(at.copy(welcome.at));
-      for (const eye of head.eyes) {
+      spot.place.worldToLocal(at.copy(welcome.at));
+      for (const eye of spot.eyes) {
         tmp.subVectors(at, eye.position);
         const pitch = -Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z));
         const yaw = Math.atan2(tmp.x, tmp.z);
         eye.rotation.set(clamp(pitch, -0.35, 0.4), clamp(yaw, -0.45, 0.45), 0, 'YXZ');
       }
-    } else for (const e of head.eyes) e.rotation.set(0.05 - Math.min(0, lookPitch.v) * 0.25 * gaze, 0, 0);
+    } else for (const e of spot.eyes) e.rotation.set(0.05 - Math.min(0, lookPitch.v) * 0.25 * gaze, 0, 0);
     // (his shirt's belly turned with his chest's twist from his waist up, so its stripes meet the chest's: shirt twist)
-    for (const layer of layers) layer.lay();
+    if (!worn.dressed) for (const layer of layers) layer.lay();
     j.root.updateMatrixWorld(true);
     // --- the arms: each to its goal, eased there, or swinging with his walk; between the two blended ---
     for (const left of [true, false]) {
@@ -1446,17 +1460,18 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
 
   return {
     root: j.root,
-    say(speech) {
-      lips(speech);
-      jaw.position.y = -0.004 * speech.open;
-      jaw.rotation.x = 0.02 * speech.open;
-    },
+    say: (speech) => worn.say(speech),
+    wear: (grown, closeUp) => worn.wear(grown, closeUp),
+    worn,
     beginWelcome(target) {
-      const speech = beginKeeperSpeech(head);
+      const speech = worn.scene();
       welcome = target;
       return { pose: speech.pose, stop() { welcome = null; speech.stop(); } };
     },
-    pose,
+    pose(dt, how) {
+      pose(dt, how);
+      worn.frame(dt);
+    },
     dressSeated() {
       for (const layer of layers) layer.lay();
       j.root.updateMatrixWorld(true);
@@ -1477,13 +1492,13 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       if (seating?.thing === thing && !KEEPER_FIST_SEAT.seatsDropped) seating = null;
     },
     rag,
+    get tucksAt() { return tuckedNow().at; },
     tuckRag(tucked) {
       if (tucked === ragTucked) return;
       ragTucked = tucked;
       if (tucked) {
         j.hips.add(rag);
-        rag.position.copy(TUCKED);
-        rag.quaternion.identity();
+        tuckIn();
       } else j.handR.add(rag);
     },
     get ragTucked() { return ragTucked; },

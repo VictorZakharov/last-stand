@@ -24,7 +24,7 @@ export const AHEAD = {
   prepare: null as ((objects: readonly Node[]) => void) | null,
   /** `prepare`'s work in turns: the GPU's queue waited for every `HAND_OVER_MOST` bytes handed over
    *  (`handOverPaced`) */
-  handOver: null as ((objects: readonly Node[]) => Promise<void>) | null,
+  handOver: null as ((objects: readonly Node[], slice?: number) => Promise<void>) | null,
   /** the effects' pipelines at a quarter of the screen's pixels asked for (`Ahead.readyQuarters`): those met so
    *  far, and each met from now on as it's met */
   readyQuarters: null as (() => void) | null,
@@ -66,8 +66,9 @@ export const PIPELINES = {
    *  a frame (`sceneReady` reads a frame's) */
   unready: 0,
   /** a harness's: pipelines asked for from now on stay unready until `releaseHeld` (`lab rustcheck`: a frame
-   *  drawn with pipelines still compiling, as a busy GPU's process leaves one) */
-  hold: false,
+   *  drawn with pipelines still compiling, as a busy GPU's process leaves one); 'beside', those alone that no
+   *  loading bar waits for (`pipelinesBeside`: a villager's head) */
+  hold: false as boolean | 'beside',
   /** a harness's: pipelines asked for from now on are made there and then (`createRenderPipeline`), still counted
    *  as made and as late, so no frame leaves a draw out for one compiling (`lab village`: with 8 sessions on one GPU
    *  the pipelines a check's frames asked for came a varying number of frames late, and checks that passed alone
@@ -90,13 +91,19 @@ export const LATE_PIPELINES: string[] = [];
  *  the lobby on. */
 const inPlay = (): boolean => PIPELINES.waitLeft === Infinity && !PIPELINES.behind;
 
-/** the pipelines compiled and held back (`PIPELINES.hold`): each made ready by its call */
-let held: { kind: string; ready: () => void }[] = [];
+/** the pipelines compiled and held back (`PIPELINES.hold`): each made ready, or refused, by its call */
+let held: { kind: string; ready: () => void; refuse: () => void }[] = [];
 
 /** A harness's: every pipeline held back made ready (`PIPELINES.hold`, which this ends). */
 export function releaseHeld(): void {
   PIPELINES.hold = false;
   for (const { ready } of held.splice(0)) ready();
+}
+
+/** A harness's: every pipeline held back refused, as a device that can't make it does (`PIPELINES.hold`, which this ends). */
+export function refuseHeld(): void {
+  PIPELINES.hold = false;
+  for (const { refuse } of held.splice(0)) refuse();
 }
 
 /** A harness's: those of one kind held back made ready (`kindOf`), the rest held on: how many. A depth's small
@@ -318,7 +325,7 @@ export const PIPELINES_ASKED: PipelineAsked[] = [];
 export const MADE_AT_ONCE: string[] = [];
 
 /** What's compiling aside, as a report names it: a pipeline of WebGPU's, or a program of WebGL2's (`countAside`). */
-interface Compiling { what: string; label?: string; asked: { drawn: boolean } }
+interface Compiling { what: string; label?: string; asked: { drawn: boolean }; beside?: boolean; refused?: boolean }
 /** the pipelines still compiling */
 const compiling = new Set<Compiling>();
 
@@ -340,10 +347,11 @@ export async function keptPipelinesReady(label: string, maxMs = 4000): Promise<v
 let programsAsked = 0;
 
 /** A program of WebGL2's linked aside (`webglAside.ts`), counted as a pipeline compiled aside is: among those the
- *  loading screens wait for, those left out of a frame, those first asked for in play and the refused. */
+ *  loading screens wait for (but one asked for beside them, `pipelinesBeside`), those left out of a frame, those first
+ *  asked for in play and the refused. */
 export function countAside(kept: boolean): AsideCount {
   const what = `program ${++programsAsked}${ASKING.mesh ? ` (${ASKING.mesh})` : ''}`;
-  const program: Compiling = { what, asked: { drawn: false } };
+  const program: Compiling = { what, asked: { drawn: false }, beside };
   const at = performance.now();
   compiling.add(program);
   PIPELINES.compiling++;
@@ -359,6 +367,7 @@ export function countAside(kept: boolean): AsideCount {
       PIPELINES.compiling--;
       if (why !== undefined) {
         PIPELINES.refused++;
+        program.refused = true;
         fault(`the ${what} was refused`, why);
       }
       performance.measure(`link ${what}`, { start: at });
@@ -409,9 +418,44 @@ export function pipelinesOf(work: () => void): () => boolean {
   return () => mine.every((pipeline) => !compiling.has(pipeline));
 }
 
+/** what's asked for now is asked for beside the loading bars (`pipelinesBeside`) */
+let beside = false;
+
+/** What was asked for beside the loading bars: whether it's all done compiling (made or refused), and whether this device
+ *  refused any of what draws. */
+export interface Beside { done(): boolean; refused(): boolean }
+
+/** `work` run, and a test of whether all it asked for is done compiling, on WebGPU and WebGL2, no loading bar waiting for
+ *  it (`pipelinesReady`): for a thing that comes on some time after its place shows, and waits for its own (Brother
+ *  Hollis's grown head: 3 to 5 s of compiling, which held the library's door). */
+export function pipelinesBeside(work: () => void): Beside {
+  const before = new Set(compiling);
+  beside = true;
+  try {
+    work();
+  } finally {
+    beside = false;
+  }
+  const mine = [...compiling].filter((pipeline) => !before.has(pipeline));
+  return {
+    done: () => mine.every((pipeline) => !compiling.has(pipeline)),
+    refused: () => mine.some((pipeline) => pipeline.refused),
+  };
+}
+
+/** how many of the pipelines still compiling a loading bar waits for */
+function waitedOn(): number {
+  let left = PIPELINES.compiling;
+  for (const pipeline of compiling) if (pipeline.beside) left--;
+  return left;
+}
+
 /** A pipeline being compiled aside: what the engine holds in its place. */
 class StandIn {
   real: object | null = null;
+  readonly beside = beside;
+  /** what it draws is never drawn here: refused, and no pipeline of the depth drawn first, which is done without */
+  refused = false;
   asked: PipelineAsked;
   /** what it draws is kept (`KEPT`): never left out, made on the spot if needed before it's ready */
   readonly kept: boolean;
@@ -447,7 +491,7 @@ class StandIn {
       PIPELINES.late++;
       LATE_PIPELINES.push(`a ${this.asked.kind} pipeline: ${this.asked.what}`);
     }
-    if (PIPELINES.atOnce && !PIPELINES.hold) {
+    if (PIPELINES.atOnce && !this.isHeld()) {
       this.real = makeNow(descriptor);
       compiling.delete(this);
       PIPELINES.compiling--;
@@ -457,6 +501,23 @@ class StandIn {
     const compile = (): Promise<object> => (compute
       ? device.createComputePipelineAsync(descriptor)
       : device.createRenderPipelineAsync(descriptor));
+    const refuse = (refused?: { reason?: string; message?: string }): void => {
+      if (!compiling.delete(this)) return;   // (made on the spot already: `now`)
+      // (refused by this device: its draws stay left out, and the refusal is a fault with what the GPU said of
+      // it. Made the plain way instead, it was an invalid pipeline, and a pass drawing with one made the whole
+      // frame invalid: a phone's village all black)
+      PIPELINES.compiling--;
+      PIPELINES.refused++;
+      this.refused = this.asked.kind !== 'depth first';
+      // (a pipeline of the depth drawn first, which shades nothing: the pass after it draws only where that
+      // depth is, so with it left out nothing opaque was drawn at all. A phone's Adreno refuses every one of
+      // them, VK_ERROR_UNKNOWN, on some loads: the frame goes back to one pass, `bridge.ts`)
+      if (this.asked.kind === 'depth first') PIPELINES.depthRefused = true;
+      // (and the device asked which kind of such a pipeline it refuses, for the report: `depthProbe.ts`)
+      if (descriptor.fragment && !descriptor.fragment.targets?.length) void probeDepthOnly(device, descriptor);
+      fault(`the pipeline "${descriptor.label ?? ''}" was refused (${refused?.reason ?? 'no reason'})`,
+        `${refused?.message || 'the GPU said nothing'} | ${described(descriptor)}`);
+    };
     afterItsFirst(descriptor.fragment, descriptor.label === 'pool', compile).then((real) => {
       const ready = (): void => {
         if (!compiling.has(this)) return;   // (made on the spot already: `now`)
@@ -466,24 +527,14 @@ class StandIn {
         // (what a loading bar waited for: `npm run stalls -- --scenario boot` lists those from Start to the run)
         performance.measure(`pipeline ${this.asked.kind}: ${this.asked.what}`, { start: this.asked.at });
       };
-      if (PIPELINES.hold) held.push({ kind: this.asked.kind, ready });
+      if (this.isHeld()) held.push({ kind: this.asked.kind, ready, refuse });
       else ready();
-    }, (refused: { reason?: string; message?: string }) => {
-      if (!compiling.delete(this)) return;   // (made on the spot already: `now`)
-      // (refused by this device: its draws stay left out, and the refusal is a fault with what the GPU said of
-      // it. Made the plain way instead, it was an invalid pipeline, and a pass drawing with one made the whole
-      // frame invalid: a phone's village all black)
-      PIPELINES.compiling--;
-      PIPELINES.refused++;
-      // (a pipeline of the depth drawn first, which shades nothing: the pass after it draws only where that
-      // depth is, so with it left out nothing opaque was drawn at all. A phone's Adreno refuses every one of
-      // them, VK_ERROR_UNKNOWN, on some loads: the frame goes back to one pass, `bridge.ts`)
-      if (this.asked.kind === 'depth first') PIPELINES.depthRefused = true;
-      // (and the device asked which kind of such a pipeline it refuses, for the report: `depthProbe.ts`)
-      if (descriptor.fragment && !descriptor.fragment.targets?.length) void probeDepthOnly(device, descriptor);
-      fault(`the pipeline "${descriptor.label ?? ''}" was refused (${refused?.reason ?? 'no reason'})`,
-        `${refused?.message || 'the GPU said nothing'} | ${described(descriptor)}`);
-    });
+    }, refuse);
+  }
+
+  /** Whether a harness holds it back (`PIPELINES.hold`). */
+  private isHeld(): boolean {
+    return PIPELINES.hold === 'beside' ? this.beside : PIPELINES.hold;
   }
 
   /** Made there and then, on the GPU's process's main thread, as a pipeline the engine can't do without now. */
@@ -654,12 +705,12 @@ const NOTED_FROM = 400;
 export async function pipelinesReady(most: number, tell?: (share: number) => void): Promise<void> {
   const began = performance.now();
   const until = began + Math.min(most, PIPELINES.waitLeft);
-  const { made, compiling: compilingThen } = PIPELINES;
+  const { made } = PIPELINES, compilingThen = waitedOn();
   WAITED.done = 0;
   WAITED.of = compilingThen;
   await new Promise<void>((done) => {
     const look = (): void => {
-      const left = PIPELINES.compiling;
+      const left = waitedOn();
       const compiled = Math.max(WAITED.done, WAITED.of - left);
       const moved = compiled !== WAITED.done;
       WAITED.done = compiled;
@@ -678,7 +729,7 @@ export async function pipelinesReady(most: number, tell?: (share: number) => voi
   PIPELINES.waitLeft = Math.max(0, PIPELINES.waitLeft - waited);
   if (PIPELINES.booting && PIPELINES.compiling === 0) PIPELINES_ASKED.forEach((asked) => { asked.waitedFor = true; });
   if (waited < NOTED_FROM) return;
-  const left = PIPELINES.compiling;
+  const left = waitedOn();
   const note: [number, string] = [Math.round(began), `(pipelines: ${made} made, ${compilingThen} compiling; waited `
     + `${Math.round(waited)} ms, ${left} left)`];
   PIPELINES.notes.push(note);

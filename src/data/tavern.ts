@@ -11,6 +11,10 @@ import type { SkillDef } from '../types';
 /** the keeper's name, and what he is (the talk's, the guide's and the village object's) */
 export const KEEPER = { name: 'Bertram Tunwell', title: 'Keeper of the Ember & Oak' } as const;
 
+/** how much larger his head is than it's made (from play: "too small" for his body), and how much higher its middle
+ *  stands for it and his longer neck (m): his model's, and what the greeting's lens is framed for */
+export const KEEPER_HEAD_SIZE = { times: 1.22, higher: 0.035 } as const;
+
 /** The first welcome. Seconds in the final MP3, including the pauses between takes. */
 export const KEEPER_WELCOME = {
   lines: [

@@ -15,6 +15,8 @@ away with it. For `turn` the camera follows him through a half turn, a 1.2 m wal
 The lab captures every other 60 Hz game frame for normal playback at 30 fps. Every recorded frame
 checks the apron against both legs, including the first step and the pivots. Look at the shin in
 `--film turn` around 2.2 s. It cut through the leather between mesh points on the way across the room.
+`--finest` films him in his finest, as close to on High: without it he's in the coarsest, the lab's own (`GROWING` in
+`src/entities/models/person/growing.ts`).
 Run the matching `--looks --moments barWipe,carry` separately for the contact and clearance checks.
 
 `--film aisle`, `sweepOff`, `sidle`, `bottles`, `setOff`, `poker`, `takeMug`, `shelveMug` and `slideMug`

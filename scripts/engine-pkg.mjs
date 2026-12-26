@@ -13,15 +13,22 @@ import { gzipSync } from 'node:zlib';
 /** the engine's builds, as the repository holds them */
 export const PKG = 'src/engine/pkg/';
 export const PKG_WEBGL = 'src/engine/pkg-webgl/';
+/** the people it grows from small files, a module of its own that a worker loads as the hero nears one */
+export const PKG_PEOPLE = 'src/engine/pkg-people/';
 /** the files that name the Bulwark commit each build was made from */
 export const STAMP = `${PKG}BUILT_FROM`;
 export const STAMP_WEBGL = `${PKG_WEBGL}BUILT_FROM`;
+export const STAMP_PEOPLE = `${PKG_PEOPLE}BUILT_FROM`;
 export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
 /** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`), and its wasm's size as last
  *  agreed to, in bytes as it is (what a device compiles) and gzipped (what it downloads): `GROWTH_ALLOWED` */
 export const PACKAGES = [
   { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_428_771, gzip: 524_312 } },
   { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_169_256, gzip: 1_481_615 } },
+  // Built with opt-level=3 (+simd128) for 2–4x faster growing and per-group shader hooks (`people_look_of`); lazy-loaded
+  // in a worker only when approaching a villager's house (never downloaded on boot). 32 KB more zipped since a face's
+  // mouth shapes and changes of expression are its own (`SpokenLine`, `ActingFace`), any game's.
+  { dir: PKG_PEOPLE, stamp: STAMP_PEOPLE, name: 'people', size: { raw: 734_401, gzip: 289_628 } },
 ];
 /** how far a wasm may grow past its size in `PACKAGES`, as a share of it: room for some ten builds' ordinary work (the
  *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */
@@ -163,7 +170,8 @@ function main() {
   const problems = [
     ...PACKAGES.flatMap(({ stamp }) => stampProblems(readFileSync(stamp, 'utf8'), stamp)),
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
-    ...callsProblems(...PACKAGES.map((pkg) => readFileSync(typesOf(pkg), 'utf8'))),
+    // (the engine's two builds: the people module is another thing)
+    ...callsProblems(...PACKAGES.slice(0, 2).map((pkg) => readFileSync(typesOf(pkg), 'utf8'))),
     ...changeProblems(changedSince(base)),
     ...contentsProblems(heldInBuilds()),
     ...PACKAGES.flatMap((pkg) => sizeProblems(pkg, sizes.get(pkg))),
