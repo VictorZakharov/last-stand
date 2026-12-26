@@ -1,6 +1,7 @@
 # Highwarden voices
 
-The nine people in [castleTalk.ts](../../data/castleTalk.ts) have a take per greeting, return greeting and answer.
+The nine people in [castleTalk.ts](../../data/castleTalk.ts) have a take per greeting and return greeting.
+Answers without a matching recording stay text-only.
 Keep the display text as the script. [line.ts](line.ts) names a take from the speaker id and that exact caption,
 including punctuation. Reordering the replies is safe. If the words change, record the new line and replace the old
 pair. The card still works without audio. From the repository root, get the stem for a line with Node:
