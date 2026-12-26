@@ -160,12 +160,16 @@ export function padsRead(s: Scholar, held: Node): { off: number; at: string } {
  *  running left to right to his eyes (along his right). From play: "Fix upside down book": he read it upside down. */
 export const PAGE_FACING = { away: 0.2, right: 0.5 };
 
-/** An open book's printed pages (the meshes laid on its halves' tops). */
+/** how far a half of an open book may be swung about its spine and its page still be there to read (rad) */
+const READS_TILL = 0.5;
+/** An open book's printed pages (the meshes laid on its halves' tops), but for one swung over as he opens or shuts it. */
 export function printsOf(book: Node): Mesh[] {
   const prints: Mesh[] = [];
   book.traverse((o) => {
     const m = o as Mesh;
-    if (m.isMesh && m.parent?.name === 'open book half' && m.name !== 'open book half') prints.push(m);
+    if (!m.isMesh || m.parent?.name !== 'open book half' || m.name === 'open book half') return;
+    const swung = m.parent.parent!.name === 'open book right' ? m.parent.parent!.rotation.z : 0;
+    if (swung < READS_TILL) prints.push(m);
   });
   return prints;
 }

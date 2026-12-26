@@ -22,11 +22,15 @@ export const BOOK_COLOURS = [0x7a1e16, 0x2a4a2a, 0x24304e, 0x6a4418, 0x4a1c3a, 0
 /** Every book of the room: a matrix and a colour for each of the spine designs (one instanced mesh each). */
 export type Shelving = { matrices: Mat4[]; colours: Color[] }[];
 
+/** the pale leather each book's colour is laid on: its boards' and its spine's ground, and an open one's cover
+ *  (`openAsOf`) */
+export const BOOK_LEATHER = '#d8d0c4';
+
 /** A spine's canvas: a pale leather the book's colour tints, its bands, ribs, label and title, by its design. */
 function spineCanvas(design: number, seed: number): HTMLCanvasElement {
   const { w, h } = SPINE_PX;
   const c = canvasOf(w, h), cx = ctx2d(c), rng = mulberry(seed);
-  cx.fillStyle = '#d8d0c4';
+  cx.fillStyle = BOOK_LEATHER;
   cx.fillRect(0, 0, w, h);
   // (leather's grain, and its spine rounded: darker to its edges; the strip at u 0 left plain for the other faces)
   for (let k = 0; k < 500; k++) {

@@ -182,7 +182,7 @@ function holdWhatTheyHold(hands: { L: Hand; R: Hand }, act: ScholarAct): boolean
     [hands.L, act.handL, act.reachL, act.pinchL, act.flatL], [hands.R, act.handR, act.reachR, act.pinchR, act.flatR],
   ] as const) {
     if (!aimed || reach <= 0.5) continue;
-    if (held) pinch(hand, held.board, held.thick, held.end);
+    if (held) pinch(hand, held.board, held.thick, held.end, held.open);
     else if (board) layOn(hand, board);
     else continue;
     any = true;
