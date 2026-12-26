@@ -38,9 +38,13 @@ export interface RoomCrossed {
 /** the houses whose rooms are built in a worker (each builder held by the worker-imports gate) */
 // sorted
 export const BUILT_APART: ReadonlySet<RoomId> = new Set<RoomId>([
+  'apiary',
+  'dyehouse',
   'home',
   'library',
   'merchant',
+  'orchard',
+  'pottery',
   'records',
   'tavern',
   'trials',

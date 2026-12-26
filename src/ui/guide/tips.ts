@@ -313,6 +313,7 @@ export const TIPS_PAGES: Tip[] = [
       'In the village, E uses what you are near and I opens the inventory. G opens this guide and Esc pauses.',
       'Press M (or Tab when playing alone) to open the map of the village or Highwarden. Use the wheel or pinch to zoom, and drag to move the map.',
       'Click or tap a spot or a name to walk there. In Highwarden, use the arrows above the keep to choose a floor first. Your hero takes the stairs and opens doors along the way. Move with the keys or stick to take over.',
+      'Hold <b>E</b> or Use at a cottage door to visit your neighbours. Watch the weavers at Madder House, the beekeepers at Honeycomb Cottage, the potters at Kiln End and the cider makers at Pippin House. Some welcome visitors more warmly than others. Follow them to the fountain or the Ember & Oak to hear the village news.',
       'In the village, hold X to open the emote wheel, flick the mouse towards one (wave, cheer, clap, dance, or sit down) and let go to play it; the keys 1 to 5 pick one too, a quick tap of X leaves the wheel open to click, and on touch the smiling button opens it for a tap. Moving or attacking ends one, and in co-op your party sees it.',
       'Outside the training yard your skills rest: there, over the shoulder or through the eyes, hold the right button to look closer.',
       'On touch: the left half of the screen is a stick; drag a skill button to aim it, let go to cast; a tap casts at the nearest foe.',

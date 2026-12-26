@@ -105,6 +105,10 @@ const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
   { id: 'library', view: 'third' },
   { id: 'library', view: 'top' },
   { id: 'merchant', view: 'third' },
+  { id: 'apiary', view: 'third' },
+  { id: 'dyehouse', view: 'top' },
+  { id: 'orchard', view: 'third' },
+  { id: 'pottery', view: 'top' },
 ];
 
 /** Which of the canary's faults a visit has planted in it. */
