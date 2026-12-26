@@ -28,10 +28,13 @@ function buildBird(plumage: Plumage): Bird {
   root.add(body);
   head.position.set(0, 0.03, 0.15);
   body.add(head);
-  const sculpt = new Sculpt();
+  const sculpt = new Sculpt().shareCorners();
   sculpt.add(shapes.sphere(0.085, 18, 14).scale(0.86, 0.9, 1.75), M.back, body);
   sculpt.add(shapes.sphere(0.08, 18, 14).scale(0.84, 0.88, 1.6), M.breast, body, [0, -0.013, 0.018]);
-  sculpt.add(shapes.box(0.075, 0.012, 0.2), M.back, body, [0, 0.012, -0.2], [0.06, 0, 0]);
+  for (let i = -3; i <= 3; i++) {
+    const feather = shapes.sphere(1, 8, 5).scale(0.013, 0.005, 0.108 - 0.006 * Math.abs(i));
+    sculpt.add(feather, i % 2 ? M.crown : M.back, body, [i * 0.012, 0.012, -0.2], [0.06, -i * 0.051, 0]);
+  }
   sculpt.add(shapes.sphere(0.05, 16, 12), M.crown, head, [0, 0.01, 0.01]);
   sculpt.add(shapes.sphere(0.043, 14, 10), M.breast, head, [0, -0.008, 0.016]);
   sculpt.add(shapes.cone(0.016, 0.055, 8), M.beak, head, [0, 0.0, 0.068], [1.85, 0, 0]);
@@ -45,7 +48,21 @@ function buildBird(plumage: Plumage): Bird {
     sculpt.add(shapes.sphere(0.1, 14, 8).scale(1.6, 0.07, 0.6), M.back, far, [side * 0.13, 0, -0.045], [0, side * 0.22, 0]);
     sculpt.add(shapes.sphere(0.008, 8, 6), M.eye, head, [side * 0.036, 0.016, 0.036]);
     sculpt.add(shapes.cylinder(0.007, 0.007, 0.11, 6), M.feet, root, [side * 0.03, 0.055, 0]);
-    sculpt.add(shapes.box(0.03, 0.01, 0.07), M.feet, root, [side * 0.03, 0.005, 0.015]);
+    for (const i of [-1, 0, 1]) {
+      sculpt.add(shapes.sphere(1, 6, 4).scale(0.004, 0.005, 0.035), M.feet, root,
+        [side * 0.03 + i * 0.009, 0.005, 0.018], [0, i * 0.38, 0]);
+    }
+    for (let i = 0; i < 6; i++) {
+      const length = 0.132 - i * 0.009;
+      sculpt.add(shapes.sphere(1, 8, 4).scale(length, 0.004, 0.013), i % 2 ? M.back : M.crown, far,
+        [side * (length + 0.04), -0.002, -0.026 - 0.018 * i], [0, side * (0.09 + i * 0.063), 0]);
+    }
+    if (plumage === PEREGRINE) {
+      sculpt.add(shapes.sphere(1, 8, 5).scale(0.011, 0.025, 0.013), M.crown, head,
+        [side * 0.033, -0.003, 0.037], [0.15, 0, side * 0.2]);
+      sculpt.add(shapes.torus(0.009, 0.002, 4, 10), M.feet, head,
+        [side * 0.038, 0.016, 0.038], [0, side * 0.87, 0]);
+    }
     return { near, far, side };
   });
   sculpt.build();
@@ -98,13 +115,15 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
       const flying = day > NEEDLE.sits;
       if (!flying) {
         at.copy(block);
-        facing = damp(facing, -0.9, 6, dt);
+        const back = -0.9 - facing;
+        facing += damp(0, Math.atan2(Math.sin(back), Math.cos(back)), 6, dt);
         bird.root.position.copy(block);
         bird.root.rotation.set(0, facing, 0);
         // (a rouse of her feathers now and then)
         const rouse = Math.max(0, Math.sin(t * 0.7) - 0.94) / 0.06;
         wing(bird, rouse * 0.22, 0.3);
-        bird.head.rotation.set(0.75, 0.7 * Math.round(Math.sin(t * 0.9) * 1.4) * 0.6, 0);
+        bird.head.rotation.set(-bird.body.rotation.x, damp(bird.head.rotation.y,
+          0.42 * Math.round(Math.sin(t * 0.9) * 1.4), 18, dt), 0);
         return;
       }
       const k = (day - NEEDLE.sits) / NEEDLE.flies;
@@ -112,13 +131,16 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
       place(Math.min(1, k + 0.012), ahead);
       bird.root.position.copy(at);
       const dx = ahead.x - at.x, dz = ahead.z - at.z;
-      if (Math.hypot(dx, dz) > 1e-4) facing = Math.atan2(dx, dz);
+      if (Math.hypot(dx, dz) > 1e-4) {
+        const change = Math.atan2(dx, dz) - facing;
+        facing += damp(0, Math.atan2(Math.sin(change), Math.cos(change)), 9, dt);
+      }
       const open = clamp(Math.min(k / 0.03, (1 - k) / 0.03), 0, 1);
       // (she beats as she climbs, and holds her wings out as she comes round and down)
-      const works = k < 0.45 || k > 0.93 ? 1 : 0.12;
+      const works = 0.12 + 0.88 * clamp(Math.max(0.49 - k, k - 0.89) / 0.06, 0, 1);
       wing(bird, open, 0.1 + 0.55 * works * Math.sin(t * 15));
       bird.root.rotation.set(0, facing, 0.35 * open * (1 - Math.abs(2 * k - 1)));
-      bird.head.rotation.set(0.05, 0, 0);
+      bird.head.rotation.set(-bird.body.rotation.x, damp(bird.head.rotation.y, 0, 10, dt), 0);
     },
   };
 }
@@ -138,7 +160,7 @@ function raven(parent: Node, seed: number): (dt: number, t: number, hero: Hero) 
   parent.add(bird.root);
   const at = V(...lift(PECKS[seed % PECKS.length], 0));
   const from = at.clone(), to = at.clone();
-  const goal = at.clone();
+  const goal = at.clone(), jumpedFrom = at.clone();
   let facing = rng() * TAU, flown = 1, waits = 2 + rng() * 6, hop = 1, up = false;
   const wallSpot = (): Vec3 => {
     const along = (rng() - 0.5) * 24;
@@ -150,6 +172,7 @@ function raven(parent: Node, seed: number): (dt: number, t: number, hero: Hero) 
     from.copy(at);
     to.copy(place);
     flown = 0;
+    hop = 1;
     facing = Math.atan2(to.x - from.x, to.z - from.z);
   };
   return (dt, t, hero) => {
@@ -181,19 +204,21 @@ function raven(parent: Node, seed: number): (dt: number, t: number, hero: Hero) 
         const way = near < SHY.hops ? Math.atan2(at.x - hero.x, at.z - hero.z) : facing + (rng() - 0.5) * 2.2;
         const far = 0.22 + rng() * 0.12;
         facing = way;
+        jumpedFrom.copy(at);
         goal.set(at.x + Math.sin(way) * far, 0, at.z + Math.cos(way) * far);
         hop = 0;
       }
       if (hop < 1) {
         hop = Math.min(1, hop + dt / 0.24);
-        at.lerp(goal, hop);
+        at.lerpVectors(jumpedFrom, goal, hop * hop * (3 - 2 * hop));
         at.y = up ? at.y : Math.sin(Math.PI * hop) * 0.09;
       }
       wing(bird, 0, 0);
       const pecks = !up && hop >= 1 && Math.sin(t * 0.8 + seed * 2) > 0.1;
       const peck = pecks ? Math.max(0, Math.sin(t * 5.5 + seed)) : 0;
       bird.body.rotation.x = -0.45 + peck * 0.75;
-      bird.head.rotation.set(0.4 + peck * 0.5, pecks ? 0 : 0.6 * Math.round(Math.sin(t * 1.3 + seed) * 1.3), 0);
+      const watch = pecks ? 0 : 0.6 * Math.round(Math.sin(t * 1.3 + seed) * 1.3);
+      bird.head.rotation.set(0.4 + peck * 0.5, damp(bird.head.rotation.y, watch, 16, dt), 0);
     }
     bird.root.position.copy(at);
     const turn = Math.atan2(Math.sin(facing - bird.root.rotation.y), Math.cos(facing - bird.root.rotation.y));

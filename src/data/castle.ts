@@ -88,7 +88,7 @@ const EAST = Math.PI / 2, WEST = -Math.PI / 2, SOUTH = 0, NORTH = Math.PI;
 /** The castle's own who are out in the ward, sorted by id (those inside: data/castleKeep.ts). A round's legs are straight: every stop is seen from the one before. */
 export const CASTLE_FOLK: readonly CastleFolk[] = [
   { id: 'castellan', name: 'Isolde Marrin', title: 'Castellan of Highwarden', round: [
-    { at: [-11.2, -11.1], facing: NORTH, deed: 'ledger', secs: 26 },
+    { at: [-10.82, -11.46], facing: NORTH, deed: 'ledger', secs: 26 },
     { at: [-7.6, -9.2], facing: SOUTH + 0.5, deed: 'survey', secs: 9 },
     { at: [-2, -8.6], facing: EAST + 0.4, deed: 'warm', secs: 12 },
     { at: [-7.6, -9.2], facing: SOUTH, deed: 'survey', secs: 5 },
@@ -106,9 +106,9 @@ export const CASTLE_FOLK: readonly CastleFolk[] = [
     { at: [-15.6, -5.2], facing: WEST, deed: 'warm', secs: 7 },
   ] },
   { id: 'stablehand', name: 'Tobin Reed', title: 'Stable Hand', round: [
-    { at: [11.75, -2.2], facing: EAST, deed: 'groom', secs: 18 },
+    { at: [12.63, -2.58], facing: EAST, deed: 'groom', secs: 18 },
     { at: [10.9, 2.0], facing: EAST, deed: 'stand', secs: 7 },
-    { at: [11.75, 0.6], facing: EAST, deed: 'groom', secs: 15 },
+    { at: [12.63, 0.22], facing: EAST, deed: 'groom', secs: 15 },
     { at: [10.9, 0.2], facing: WEST, deed: 'survey', secs: 6 },
   ] },
 ];
@@ -151,7 +151,7 @@ export const CASTLE_HANDS: readonly Hand[] = [
   { livery: 'guard', up: WARD.high, round: [{ at: [-WARD.half - 0.7, 4], facing: WEST, deed: 'guard', secs: 60 }] },
   { livery: 'guard', up: WARD.high, round: [{ at: [WARD.half + 0.7, 7], facing: EAST, deed: 'guard', secs: 60 }] },
   { livery: 'cook', round: [
-    { at: [11.3, 9.4], facing: EAST, deed: 'stir', secs: 24 },
+    { at: [11.43, 9.4], facing: EAST, deed: 'stir', secs: 24 },
     { at: [12.2, 12.2], facing: EAST, deed: 'survey', secs: 7 },
   ] },
   { livery: 'carrier', round: [

@@ -10,17 +10,17 @@ import { perfClock } from '../../core/perfClock';
 import { builtInSlices } from '../../entities/models/steps';
 import { particles } from '../../fx/particles';
 import { G } from '../../state';
-import { standsAloft } from '../ground';
+import { onStorey, standsAloft } from '../ground';
 import type { Obstacle } from '../../types';
 import { damp, rand } from '../../util';
 import { keepApart } from '../rooms';
-import { act, equip, SPEAR, struck } from './acts';
+import { act, doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
 import { folkMade, folkSteps, readyFolk, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
 import { castleBodies, castleTalk } from './talking';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
-export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[] }
+export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[]; storey?: Node; dough?: Node; linen?: Node }
 /** building that gives the frame back between its steps, and what it waits for */
 export type Seating<T = void> = Generator<void | PromiseLike<unknown>, T, undefined>;
 
@@ -57,7 +57,7 @@ class Walker {
   private readonly goal = { x: 0, z: 0 };
 
   constructor(readonly body: Body, private readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
-    private readonly up: number, private readonly carried: ((t: number, speed: number) => void) | null, start: number) {
+    readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built) {
     const [first] = round;
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
@@ -80,6 +80,7 @@ class Walker {
     const waits = speaks && (talked || near < HERO.waits);
     const stop = this.round[this.stop];
     let wanted = 0, face = stop.facing;
+    let impact = false;
     if (this.walking) {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
@@ -100,14 +101,14 @@ class Walker {
         at.x += (dx / left) * step;
         at.z += (dz / left) * step;
       }
-      this.goal.x = left > 1e-4 ? (dx / left) * this.speed : 0;
-      this.goal.z = left > 1e-4 ? (dz / left) * this.speed : 0;
+      this.goal.x = left > 1e-4 ? (dx / left) * wanted : 0;
+      this.goal.z = left > 1e-4 ? (dz / left) * wanted : 0;
     } else {
       this.speed = damp(this.speed, 0, PACE.ease * 2, dt);
       this.goal.x = this.goal.z = 0;
       const before = this.done;
       this.done += dt;
-      if (stop.deed === 'hammer' && !talked && struck(before, this.done)) this.sparks();
+      impact = stop.deed === 'hammer' && struck(before, this.done);
       if (this.done > stop.secs && this.round.length > 1 && !waits) {
         this.stop = (this.stop + 1) % this.round.length;
         this.walking = true;
@@ -117,21 +118,40 @@ class Walker {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
     }
-    this.facing += between(this.facing, face) * Math.min(1, dt * PACE.turn);
+    this.facing = damp(this.facing, this.facing + between(this.facing, face), PACE.turn, dt);
     body.root.position.set(at.x, this.up, at.z);
     body.root.rotation.y = this.facing;
     doing.speed = this.speed;
     doing.goal = this.goal;
     const settled = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.35;
-    act(settled && !talked ? stop.deed : 'stand', this.done, doing);
+    const deed = settled && !talked ? stop.deed : 'stand';
+    if (impact && deed === 'hammer') this.sparks();
+    act(deed, this.done, doing, !!this.built.storey);
+    if (this.id === 'housekeeper' && this.built.linen) {
+      const corner = this.built.linen;
+      corner.rotation.z = damp(corner.rotation.z, deed === 'fold' ? linenTurn(this.done) : 0, 16, dt);
+    }
+    if (this.id === 'cook' && this.built.dough) {
+      const dough = this.built.dough;
+      const push = deed === 'knead' ? doughPress(this.done) : 0;
+      const height = damp(dough.scale.y, 0.5 - 0.13 * push, 16, dt);
+      const spread = Math.sqrt(0.5 / height);
+      dough.scale.set(1.15 * spread, height, 0.95 * spread);
+      dough.position.y = 0.92 + height * 0.06;
+    }
+    if (this.id === 'page') doing.left = PITCHER;
+    if (this.id === 'gardener' && deed !== 'prune') {
+      doing.left = SHEARS.left;
+      doing.right = SHEARS.right;
+    }
     if (this.id === 'guard') doing.right = SPEAR.wrist;
     if (this.id === 'carrier' && !doing.left) {
       doing.left = YOKE.left;
       doing.right = YOKE.right;
     }
     doing.look = this.looks(t, near, talked, settled ? stop : null, watched);
-    body.pose(dt, t + this.up, doing, this.up === 0);
-    this.carried?.(t, this.speed);
+    body.pose(dt, t + this.up, doing, !!this.built.storey || this.up === 0);
+    this.carried?.(t, this.speed, deed, dt);
     if (speaks) this.tellWhere();
   }
 
@@ -141,8 +161,9 @@ class Walker {
     const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish', 'prune'].includes(stop.deed);
     // (into the talk's camera, as it stands in the hero's place)
     if (talked && G.talkEye) return lookAt.copy(G.talkEye);
-    if (talked || (near < HERO.looked && !busy && this.id !== 'guard')) return lookAt.set(heroAt.x, FACE, heroAt.z);
+    if (talked || (near < HERO.looked && !busy && this.id !== 'guard')) return lookAt.set(heroAt.x, this.up + FACE, heroAt.z);
     if (stop?.deed === 'falcon' && watched) return lookAt.copy(watched);
+    if (stop?.deed === 'groom') return lookAt.set(at.x + 0.58, 1.58, at.z - 0.02);
     const about = busy || !stop ? 0 : 0.55 * Math.sin(t * 0.31 + this.up + at.x);
     const down = busy ? 0.75 : 1.55;
     const far = busy ? 0.75 : 6;
@@ -173,7 +194,9 @@ class Walker {
   }
 }
 
-/** the carrier's hands on his yoke */
+/** The gardener, page and carrier still have their hands full on the way to the next stop. */
+const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04, 0.29) };
+const PITCHER = new Vec3(0.29, 1.07, 0.21);
 const YOKE = { left: new Vec3(0.42, 1.44, 0.06), right: new Vec3(-0.42, 1.44, 0.06) };
 
 const nextFrame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()); });
@@ -190,8 +213,8 @@ export class Company {
   private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number): Seating {
     const body = yield* folkSteps(id);
     body.root.name = `castle ${id}`;
-    const walker = new Walker(body, id, round, up, equip(id, body, this.built.mats), start);
-    this.joins(body);
+    const walker = new Walker(body, id, round, up, equip(id, body, this.built.mats, !!this.built.storey), start, this.built);
+    this.joins(body, up ? this.built.storey : undefined);
     this.walkers.push(walker);
     castleBodies.set(id, body.root);
     if (up) this.raised.push(body);
@@ -200,9 +223,9 @@ export class Company {
   }
 
   /** `body` stood in the place, drawn apart from what's still there */
-  joins(body: Body): void {
+  joins(body: Body, parent = this.built.group): void {
     keepApart(body.root);
-    this.built.group.add(body.root);
+    parent.add(body.root);
   }
 
   /** one of the castle's own, there to be talked to from then on */
@@ -246,9 +269,18 @@ export class Company {
   /** A frame of their day; the falconer's eyes on `watched`. Gives where the hero is, on their floor. */
   update(dt: number, t: number, watched: Vec3 | null = null): Vec3 {
     // (on the floor over theirs he's nowhere near them)
-    if (standsAloft()) heroAt.set(0, 0, 1e3);
-    else heroAt.set(G.player.pos.x, 0, G.player.pos.z);
-    for (const walker of this.walkers) walker.update(dt, t, watched);
+    const above = standsAloft();
+    const floor = (up: boolean) => {
+      if (above === up) heroAt.set(G.player.pos.x, 0, G.player.pos.z);
+      else heroAt.set(0, 0, 1e3);
+      for (const walker of this.walkers) {
+        if ((walker.up > 0) === up) walker.update(dt, t, watched);
+      }
+    };
+    // The foot solver samples the walker's floor even with the hero on the other one.
+    // Finish downstairs for Barley and the horses.
+    onStorey(true, () => floor(true));
+    onStorey(false, () => floor(false));
     return heroAt;
   }
 }

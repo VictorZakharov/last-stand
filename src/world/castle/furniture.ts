@@ -61,6 +61,13 @@ export function chair(node: Node, mats: CastleMats, x: number, z: number, turn: 
     block(seat, 0.04, 0.04, 0.34, sx * 0.21, 0.16, 0, mats.timber);
   }
   block(seat, 0.36, 0.42, 0.03, 0, 0.6, -0.2, mats.planks);
+  if (cushion) {
+    for (const side of [-1, 1]) {
+      block(seat, 0.275, 0.322, 0.015, 0, 0.65, -0.2 + side * 0.021, cushion);
+      add(seat, shapes.box(0.103, 0.103, 0.014).rotateZ(Math.PI / 4), mats.straw, 0, 0.81, -0.2 + side * 0.031);
+      add(seat, shapes.sphere(0.026, 7, 5), mats.gold, 0, 0.81, -0.2 + side * 0.039);
+    }
+  }
   block(seat, 0.36, 0.07, 0.04, 0, 1.02, -0.2, mats.timber);
 }
 
@@ -83,6 +90,12 @@ export function chest(node: Node, mats: CastleMats, x: number, z: number, wide =
   block(box, wide, 0.42, 0.5, 0, 0, 0, mats.boards);
   add(box, shapes.cylinder(0.25, 0.25, wide, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), mats.boards, 0, 0.42, 0);
   for (const s of [-1, 1]) block(box, 0.05, 0.43, 0.53, s * wide * 0.36, 0, 0, mats.iron);
+  for (const side of [-1, 1]) {
+    const strap = side * wide * 0.36;
+    add(box, shapes.torus(0.253, 0.016, 5, 16, Math.PI).rotateY(Math.PI / 2), mats.iron, strap, 0.42, 0);
+    for (const y of [0.06, 0.35]) add(box, shapes.sphere(0.014, 6, 4), mats.gold, strap, y, 0.267);
+  }
+  add(box, shapes.torus(0.034, 0.008, 5, 12), mats.iron, 0, 0.348, 0.285);
   block(box, 0.13, 0.15, 0.02, 0, 0.3, 0.262, mats.gold);
 }
 
@@ -110,6 +123,11 @@ export function cot(node: Node, mats: CastleMats, cover: Material, boots = false
   block(node, 0.84, 0.16, 0.04, 0, 0.36, 0.98, mats.planks);
   block(node, 0.82, 0.15, 1.88, 0, 0.38, 0, mats.canvas);
   block(node, 0.88, 0.09, 1.3, 0, 0.462, 0.27, cover);
+  for (const z of [0.565, 0.68]) block(node, 0.879, 0.009, 0.034, 0, 0.549, z, mats.straw);
+  for (const side of [-1, 1]) {
+    add(node, shapes.sphere(0.052, 8, 6), mats.planks, side * 0.45, 0.97, -0.98);
+    block(node, 0.026, 0.008, 0.87, side * 0.36, 0.548, 0.118, mats.canvas);
+  }
   block(node, 0.89, 0.095, 0.22, 0, 0.464, -0.4, mats.canvas);
   add(node, shapes.sphere(0.2, 14, 10), mats.canvas, 0, 0.57, -0.72).scale.set(1.5, 0.4, 0.8);
   if (!boots) return;
@@ -232,7 +250,20 @@ export function rolls(node: Node, mats: CastleMats, x: number, y: number, z: num
 export function rug(node: Node, mats: CastleMats, x: number, y: number, z: number, wide: number, deep: number, field: Material, border: Material): void {
   add(node, shapes.box(wide, 0.01, deep), border, x, y + 0.005, z).castShadow = false;
   add(node, shapes.box(wide - 0.3, 0.014, deep - 0.3), field, x, y + 0.007, z).castShadow = false;
+  // Fine inner border and a knotted fringe on the two short ends.
   const along = wide >= deep;
+  const length = Math.max(wide, deep), breadth = Math.min(wide, deep);
+  for (const sign of [-1, 1]) {
+    const offset = sign * (breadth / 2 - 0.208);
+    add(node, shapes.box(along ? length - 0.39 : 0.024, 0.006, along ? 0.024 : length - 0.39), border,
+      x + (along ? 0 : offset), y + 0.015, z + (along ? offset : 0)).castShadow = false;
+    for (let i = 0; i < 18; i++) {
+      const across = (i - 8.5) * (breadth - 0.14) / 18;
+      const at = sign * (length / 2 + 0.037);
+      add(node, shapes.box(along ? 0.085 : 0.038, 0.006, along ? 0.038 : 0.085), border,
+        x + (along ? at : across), y + 0.006, z + (along ? across : at)).castShadow = false;
+    }
+  }
   const count = Math.max(1, Math.floor(Math.max(wide, deep) / 1.1));
   for (let k = 0; k < count; k++) {
     const at = (k - (count - 1) / 2) * 0.95;

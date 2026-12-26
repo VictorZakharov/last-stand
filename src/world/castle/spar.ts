@@ -2,6 +2,7 @@
 import { Vec3 } from '../../engine/api/index.ts';
 import { SPAR } from '../../data/castle';
 import { clamp } from '../../util';
+import type { Carry } from './acts';
 import type { Body, Doing } from './folk';
 
 /** an exchange of the recruits' (s): one strikes, the other wards, then the other way about */
@@ -15,7 +16,7 @@ export class Sparring {
   private readonly right = [new Vec3(), new Vec3()];
   private readonly look = [new Vec3(), new Vec3()];
 
-  constructor(private readonly bodies: readonly Body[]) {}
+  constructor(private readonly bodies: readonly Body[], private readonly weapons: readonly Carry[]) {}
 
   update(dt: number, t: number): void {
     const circle = t * 0.09;
@@ -43,14 +44,15 @@ export class Sparring {
       body.root.position.set(x, 0, z);
       body.root.rotation.y = way + Math.PI;
       const up = ease(raise), down = ease(land);
+      const defend = ease(clamp(through / 0.4, 0, 1)) * (1 - ease(clamp((through - 0.64) / 0.31, 0, 1)));
       doing.lean = 0.1 + (strikes ? 0.2 * down - 0.08 * up : 0.06 * down);
       doing.turn = strikes ? 0.35 * down - 0.3 * up : 0.22 * down;
       doing.right = strikes ? this.right[k].set(-0.22 + 0.16 * down, 1.16 + 0.4 * up + 0.06 * down, 0.27 - 0.16 * up + 0.22 * down)
-        : this.right[k].set(-0.27, 1.08, 0.22);
+        : this.right[k].set(-0.22 - 0.05 * defend, 1.16 - 0.08 * defend, 0.27 - 0.05 * defend);
       doing.left = this.left[k].set(0.12 - (strikes ? 0 : 0.1 * down), 1.2 + (strikes ? 0 : 0.2 * down), 0.32 + (strikes ? -0.06 : 0.06) * down);
-      const other = this.bodies[1 - k].root.position;
-      doing.look = this.look[k].set(other.x, 1.45, other.z);
+      doing.look = this.look[k].set(SPAR.at[0] - Math.sin(way) * out, 1.45, SPAR.at[1] - Math.cos(way) * out);
       body.pose(dt, t + k * 1.3, doing);
+      this.weapons[k](t, doing.speed, 'stand', dt);
     });
   }
 }

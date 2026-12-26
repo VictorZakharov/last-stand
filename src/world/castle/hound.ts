@@ -19,7 +19,7 @@ export interface Hound { root: Node; update(dt: number, t: number, hero: { x: nu
 export function buildHound(parent: Node, obstacles: Obstacle[]): Hound {
   const material = (color: number, roughness = 0.88): LitMaterial => new LitMaterial({ color, roughness });
   const M = { back: material(COAT.back), belly: material(COAT.belly), grey: material(COAT.grey), dark: material(COAT.dark, 0.5),
-    collar: material(0x27466e) };
+    collar: material(0x27466e), brass: material(0xc09852, 0.4) };
   const root = new Node();
   root.name = 'Barley';
   root.position.set(KEEP_PLACES.hound[0], 0, KEEP_PLACES.hound[1]);
@@ -39,7 +39,10 @@ export function buildHound(parent: Node, obstacles: Obstacle[]): Hound {
     head.add(ear);
     return ear;
   });
-  const sculpt = new Sculpt();
+  const sculpt = new Sculpt().shareCorners();
+  const eyes = new Node();
+  head.add(eyes);
+  eyes.position.y = 0.032;
   const tube = (points: Vec3[], radii: number[], segments = 18, radial = 12) => taperTube(points, (t) => {
     const at = clamp(t, 0, 1) * (radii.length - 1);
     const k = Math.min(radii.length - 2, Math.floor(at));
@@ -58,15 +61,28 @@ export function buildHound(parent: Node, obstacles: Obstacle[]): Hound {
     sculpt.add(tube([V(side * 0.125, 0.09, 0.25), V(side * 0.12, 0.045, 0.4), V(side * 0.1, 0.036, 0.6)], [0.052, 0.04, 0.036], 12, 10),
       M.belly, trunk);
     sculpt.add(shapes.sphere(0.045, 12, 8).scale(1, 0.72, 1.35), M.grey, trunk, [side * 0.1, 0.034, 0.64]);
+    for (let toe = -1; toe <= 1; toe++) {
+      sculpt.add(shapes.sphere(0.018, 8, 6).scale(0.82, 1, 1.35), M.grey, trunk,
+        [side * 0.1 + toe * 0.023, 0.022, 0.69 - Math.abs(toe) * 0.006]);
+    }
   }
   // --- his neck and his head, grey about the muzzle ---
   sculpt.add(tube([V(0, -0.05, -0.08), V(0, 0.0, 0.08), V(0, 0.05, 0.22)], [0.13, 0.1, 0.075], 12, 14), M.back, neck);
   sculpt.add(shapes.torus(0.093, 0.014, 6, 20), M.collar, neck, [0, 0.022, 0.12], [-0.35, 0, 0]);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const a = 0.48 + i * 0.52;
+      sculpt.add(shapes.sphere(0.008, 7, 5), M.brass, neck,
+        [side * 0.106 * Math.sin(a), 0.022 + 0.1 * Math.cos(a), 0.12 - 0.036 * Math.cos(a)]);
+    }
+  }
   sculpt.add(shapes.sphere(0.087, 18, 14).scale(0.9, 0.86, 1.1), M.back, head, [0, 0.012, 0.03]);
   sculpt.add(tube([V(0, -0.005, 0.07), V(0, -0.022, 0.15), V(0, -0.03, 0.225)], [0.062, 0.045, 0.034], 10, 12), M.grey, head);
   sculpt.add(shapes.sphere(0.019, 10, 8).scale(1.1, 0.8, 0.8), M.dark, head, [0, -0.012, 0.255]);
   for (const side of [-1, 1]) {
-    sculpt.add(shapes.sphere(0.0125, 10, 8), M.dark, head, [side * 0.042, 0.032, 0.103]);
+    sculpt.add(shapes.sphere(0.014, 10, 8), M.dark, eyes, [side * 0.042, 0, 0.103]);
+    sculpt.add(shapes.sphere(0.003, 6, 4), M.grey, eyes, [side * 0.046, 0.005, 0.115]);
+    sculpt.add(shapes.sphere(0.034, 10, 7).scale(0.76, 0.85, 1.4), M.grey, head, [side * 0.019, -0.039, 0.206]);
     sculpt.add(shapes.sphere(0.02, 10, 6).scale(1, 0.45, 0.8), M.grey, head, [side * 0.042, 0.049, 0.097]);
     sculpt.add(shapes.sphere(0.06, 12, 8).scale(0.3, 1.25, 0.75), M.back, ears[side < 0 ? 0 : 1], [side * 0.022, -0.055, 0]);
   }
@@ -84,11 +100,13 @@ export function buildHound(parent: Node, obstacles: Obstacle[]): Hound {
       const off = Math.atan2(dx, dz) - root.rotation.y;
       up = damp(up, near ? 1 : 0, 2.4, dt);
       turn = damp(turn, near ? clamp(Math.atan2(Math.sin(off), Math.cos(off)), -1.1, 1.1) : 0.12, 2.4, dt);
+      const blink = clamp((Math.sin(t * 1.18) - 0.981) * 54, 0, 1);
+      eyes.scale.y = 0.1 + up * 0.9 * (1 - blink);
       const breath = Math.sin(t * 1.5);
       trunk.scale.set(1 + 0.014 * breath, 1 + 0.02 * breath, 1);
       // (his chin on his paws, or his head up)
-      neck.rotation.set(lerp(0.42, -0.42, up), turn * 0.55, 0);
-      head.rotation.set(lerp(-0.4, 0.3, up), turn * 0.45, 0.16 * up * Math.max(0, Math.sin(t * 0.6)));
+      neck.rotation.set(lerp(0.63, -0.42, up), turn * 0.55, 0);
+      head.rotation.set(lerp(-0.59, 0.3, up), turn * 0.45, 0.16 * up * Math.max(0, Math.sin(t * 0.6)));
       ears.forEach((ear, k) => {
         const twitch = Math.max(0, Math.sin(t * (0.5 + k * 0.17) + k * 2) - 0.96) / 0.04;
         ear.rotation.set(-0.1 * up, 0, (k ? 1 : -1) * (0.1 + 0.4 * twitch + 0.12 * up));
