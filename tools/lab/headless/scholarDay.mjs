@@ -74,6 +74,15 @@ async function hisLibrary(tunes, day) {
   return { host, step, scholar: room.folk(), rounds: room.rounds(), group: room.group };
 }
 
+/** A book of the shelves kept on his table's stack, nothing judged: what a restock played first in a room has to shelve. */
+function bookKept(step, scholar, rounds) {
+  rounds.hold = false;
+  rounds.begin('keep');
+  const kept = () => rounds.gaps > 0 && scholar.act.sit >= 1 && rounds.doing === 'reading at his table';
+  for (let f = 0; f < ROUND_FRAMES && !kept(); f++) step();
+  rounds.hold = true;
+}
+
 /** What his rounds and his pose take of a frame: sat reading, and through a round, sat and up apart. */
 class FrameCost {
   constructor(scholar, rounds) {
@@ -155,6 +164,7 @@ export async function scholarDay(options) {
         rounds.hold = true;
         for (let f = 0; f < SITS_IN && scholar.act.sit < 1; f++) step();
         step();
+        if (name === 'restock' && !rounds.gaps) bookKept(step, scholar, rounds);
         if (name === 'grips') {
           if (justLegs) continue;
           const swept = await gripsSwept(lab, scholar, rounds);

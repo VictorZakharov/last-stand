@@ -11,7 +11,8 @@ import { climbing, watchmanNow } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
 import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
 import { goUse, villageObject } from '../../../src/game/village';
-import { talkOpen, closeTalk } from '../../../src/ui/screens/talk/talk';
+import { talkOpen, closeTalk, talkOffered } from '../../../src/ui/screens/talk/talk';
+import { choicesIn } from '../../../src/ui/screens/talk/talkLayout';
 import { holdHour } from '../../../src/game/clock';
 import { resolveWorld } from '../../../src/world/collision';
 import { GARDEN, GATE } from '../../../src/data/garden';
@@ -53,8 +54,8 @@ export interface VillageLifeOptions {
 const KINDS = ['cat', 'dog', 'goat', 'hen', 'rooster'] as const;
 /** the frames the archers and animals are given to be built behind the lobby, and a climb to end */
 const BUILT_WITHIN = 6000, CLIMB_WITHIN = 560;
-/** the frames his face is given to come on his card */
-const PICTURED_WITHIN = 900;
+/** the frames what he can be asked is given to show whole */
+const OFFERED_WITHIN = 180;
 /** the furthest his body may move in a frame of a climb (m: at 60 a second, 2.4 m/s up is 0.04) */
 const JUMP = 0.16;
 /** how long the animals are watched (frames), how far they must walk between them (m), and how far into a thing one
@@ -145,13 +146,11 @@ async function climbed(lab: Lab, tower: Tower, canary: boolean, problems: string
   take('archer', off(tower, 0.95, TOWER.top + 1.6, -0.7), off(tower, POST[0], TOWER.top + 1.3, POST[1]));
   take('the view', off(tower, 0.6, TOWER.top + 1.7, -0.9), new Vec3(0, 1, 0));
   goUse(villageObject(tower.id)!);
-  const pictured = (): boolean => !!document.querySelector('#talk .folk-face.pictured');
-  for (let f = 0; f < PICTURED_WITHIN && !pictured(); f += 10) {
-    await lab.step(10);
-    await new Promise((done) => setTimeout(done, 20));
-  }
+  // (what can be asked shows once the talk's camera has come to him: none comes up here. The canary's never does)
+  const shows = (): number => (talkOffered().length && !canary ? choicesIn() : 0);
+  for (let f = 0; f < OFFERED_WITHIN && shows() < 1; f += 10) await lab.step(10);
   await lab.step(20);
-  if (!pictured()) say('the archer has no face on his card');
+  if (shows() < 1) say(`what the archer can be asked shows ${(shows() * 100).toFixed(0)}%`);
   if (!talkOpen()) say('the archer has nothing to say');
   else moments.push({ label: `${tower.id} talk`, tiles: [tileOf('talk', countedFrame(lab).canvas)], notes: [] });
   closeTalk();
@@ -399,7 +398,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       ? problems.some((line) => line.includes('nothing held'))
       : options.only.includes('ladder')
       ? ladder.every((fault) => problems.some((line) => line.includes(fault)))
-      : problems.some((line) => line.includes('jumps'));
+      : ['jumps', 'can be asked shows'].every((fault) => problems.some((line) => line.includes(fault)));
     return { text: [...lines, `canary: ${caught ? 'caught' : 'missed'}`].join('\n'), problems: caught ? [] : ['villagelife: the canary was missed'], moments };
   }
   return { text: lines.join('\n'), problems, moments };

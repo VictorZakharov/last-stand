@@ -2,8 +2,9 @@
 // `whole`, taken up by his `take`): every book then stands and lies where it does for those who saw him move it, the ones
 // he kept on his stack, the ones he shelved and the rows he squared.
 
-/** how far off a number of a book's placing may be from the other game's (m, or a turn's share) */
-const SAME = 1e-4;
+/** how far off a number of a book's placing may be from the other game's (m, or a turn's share: how a book lies is told
+ *  to a thousandth of a radian) */
+const SAME = 6e-4;
 /** what stands on his table's stack, by its meshes' name (world/scholarRounds.ts) */
 const STACKED = 'scholar desk books';
 
@@ -18,11 +19,16 @@ function booksOf(group) {
   return placed;
 }
 
-/** How many of a placing's numbers differ between `a` and `b` (every one, where one has more books than the other). */
+/** How far apart the placings `a` and `b` are: how many of their numbers differ, and by how much at most (all of them,
+ *  where one has more books than the other). */
 function apart(a, b) {
-  if (a.length !== b.length) return Math.max(a.length, b.length);
-  return a.filter((value, at) => Math.abs(value - b[at]) > SAME).length;
+  if (a.length !== b.length) return { count: Math.max(a.length, b.length), most: Infinity };
+  const gaps = a.map((value, at) => Math.abs(value - b[at])).filter((gap) => gap > SAME);
+  return { count: gaps.length, most: Math.max(0, ...gaps) };
 }
+
+/** `gap` in words. */
+const saidOf = ({ count, most }) => `${count} numbers of its books are off, by ${(most * 1000).toFixed(1)} mm or thousandths`;
 
 /** His rounds' books told to one who comes in: made before the rounds, read after them. */
 export class LateComer {
@@ -48,16 +54,19 @@ export class LateComer {
   read() {
     const after = { whole: this.said(), books: booksOf(this.group) };
     const moved = apart(this.before.books, after.books);
-    if (!moved) return { line: 'one who comes in late: no book moved, nothing to tell', problems: [] };
+    if (!moved.count) return { line: 'one who comes in late: no book moved, nothing to tell', problems: [] };
     const problems = [];
     const back = apart(this.told(this.before.whole), this.before.books);
-    if (back) problems.push(`late: told of the library before his rounds, ${back} numbers of its books are off`);
-    const unsaid = after.whole.squared.length ? apart(this.told({ ...after.whole, squared: [] }), after.books) : 1;
-    if (!unsaid) problems.push('late: the rows he squared left out of what is told, and nothing found it (the canary)');
+    if (back.count) problems.push(`late: told of the library before his rounds, ${saidOf(back)}`);
+    // (a book squared as he took it off its shelf, and still off it, shows nothing)
+    const gone = new Set(after.whole.books.map(([slot]) => slot));
+    const plain = after.whole.squared.some((slot) => !gone.has(slot));
+    const heedless = plain && !apart(this.told({ ...after.whole, squared: [] }), after.books).count;
+    if (heedless) problems.push('late: the rows he squared left out of what is told, and nothing found it (the canary)');
     const off = apart(this.told(after.whole), after.books);
-    if (off) problems.push(`late: told of the library after his rounds, ${off} numbers of its books are off`);
+    if (off.count) problems.push(`late: told of the library after his rounds, ${saidOf(off)}`);
     const { books, squared } = after.whole;
     const line = `one who comes in late: ${books.length} books kept or shelved and ${squared.length} squared are told`;
-    return { line: `${line}, ${off + back} numbers of them off`, problems };
+    return { line: `${line}, ${off.count + back.count} numbers of them off`, problems };
   }
 }
