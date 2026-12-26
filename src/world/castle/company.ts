@@ -16,6 +16,8 @@ import { onStorey, standsAloft } from '../ground';
 import type { Obstacle } from '../../types';
 import { damp, rand } from '../../util';
 import { keepApart } from '../rooms';
+import { handwork, strokeHorse } from './handwork';
+import type { Horse } from './horse';
 import { Routine } from './routine';
 import { doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
 import { folkSteps, type Body, type Doing } from './folk';
@@ -23,7 +25,7 @@ import type { CastleMats } from './mats';
 import { castleBodies, castleTalk } from './talking';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
-export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[]; storey?: Node; dough?: Node; linen?: Node }
+export interface Built { group: Node; mats: CastleMats; obstacles: Obstacle[]; storey?: Node; horses?: Horse[]; dough?: Node; linen?: Node }
 /** building that gives the frame back between its steps, and what it waits for */
 export type Seating<T = void> = Generator<void | PromiseLike<unknown>, T, undefined>;
 
@@ -196,6 +198,8 @@ class Walker {
     const busy = settled && !talked && this.shift === 'work' && stop === this.round[this.stop];
     const deed = routine.pose(stop, this.stop, this.done, busy, settled && !talked ? stop.deed : 'stand', doing);
     body.root.userData.task = routine.name;
+    body.root.userData.phase = routine.u;
+    body.root.userData.action = routine.action;
     if (deed === 'hammer' && previous === routine.name && struck(before, routine.elapsed)) this.sparks();
     if (this.id === 'housekeeper' && this.built.linen) {
       const corner = this.built.linen;
@@ -221,7 +225,11 @@ class Walker {
     }
     doing.look = this.looks(t, near, talked, settled ? stop : null, watched);
     if (routine.focus && !talked) doing.look = body.root.localToWorld(this.lookAt.copy(routine.gaze));
+    const horse = this.id === 'stablehand' && (routine.action === 'pat' || routine.action === 'bridle')
+      ? this.built.horses?.find(h => Math.abs(h.root.position.z - this.at.z) < 0.35) : undefined;
+    if (horse) strokeHorse(horse.head, body, routine, doing);
     body.pose(dt, t + this.up, doing, !!this.built.storey || this.up === 0);
+    handwork(body, routine, doing, horse?.head);
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (speaks) this.tellWhere();
   }

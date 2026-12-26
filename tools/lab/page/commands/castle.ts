@@ -27,6 +27,53 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     if (near !== id) problems.push('Expected ' + id + ' in reach, got ' + (near ?? 'nothing'));
   }
 
+  async function furniture() {
+    const { seatSpot } = await import('../../../../src/world/seats');
+    const { standAt } = await import('../decorStand');
+    const hero = G.player, sitting = hero.sitting;
+    const beds = G.arena.seats.filter(s => s.bed);
+    const chairs = G.arena.seats.filter(s => s.tap && s.entry);
+    if (beds.length !== 10 || chairs.length < 10) throw Error('Missing Castle seats or beds');
+    for (const floor of [0, beds.find(b => b.floor)!.floor!]) {
+      const row = beds.filter(b => b.floor === floor);
+      const first = row[0];
+      await standAt(lab, first.ax + first.faces!.x, first.az + first.faces!.z, 0, 'top', floor);
+      for (const bed of row) {
+        const f = bed.faces!;
+        const side = [1, -1].find(sign => seatSpot(bed, bed.ax + sign * f.x, bed.az + sign * f.z, hero.radius));
+        if (!side) throw Error('Blocked bed at ' + [bed.ax, bed.az]);
+        if (bed !== first) continue;
+        const away = bed.sit + 0.5;
+        await standAt(lab, bed.ax + side * f.x * away, bed.az + side * f.z * away, 0, 'top', floor);
+        if (!sitting.useAt(hero, bed)) throw Error('Could not use bed on floor ' + floor);
+        const trace: string[] = [];
+        await lab.until(() => {
+          const phase = sitting.walking ? 'walk' : sitting.placed ? 'on bed' : sitting.asking ? 'sit' : 'idle';
+          if (!trace.at(-1)?.startsWith(phase)) trace.push(phase + ' ' + hero.pos.toArray().join(','));
+          return Math.abs(sitting.pose?.recline ?? 0) === 1;
+        }, 650, 'Did not lie down on ' + floor)
+          .catch(e => { throw Error(e.message + ' ' + trace.join(' → ')); });
+        const head = hero.model.joints!.head.getWorldPosition(hero.pos.clone());
+        const along = (head.x - bed.ax) * f.z - (head.z - bed.az) * f.x;
+        const high = head.y - floor - bed.bed!;
+        if (along < 0.45 || along > 0.94 || high < 0.12 || high > 0.25) {
+          throw Error('Head off pillow on ' + floor + ' by ' + [along, high]);
+        }
+        await lab.step(1, () => ({ keys: ['e'] }));
+        await lab.until(() => !sitting.under, 450, 'Did not get off the bed');
+      }
+    }
+    const chair = chairs[0], from = chair.entry!;
+    await standAt(lab, from.x, from.z, 0, 'top', chair.floor);
+    if (!sitting.useAt(hero, chair)) throw Error('Chair rejected tap');
+    await lab.until(() => sitting.sat, 560, 'Could not sit in the council chamber');
+    if (sitting.pose?.recline !== undefined || sitting.seat !== chair) throw Error('Wrong chair pose');
+    await lab.step(1, () => ({ keys: ['e'] }));
+    await lab.until(() => !sitting.under, 340, 'Could not leave the chair');
+    lines.push(beds.length + ' accessible beds, lay down on both floors and used a council chair');
+    await standAt(lab, 0, 8, 0, 'top', 0);
+  }
+
   for (const [door, room] of [
     ['castleArch', 'castle'], ['keepDoor', 'castleKeep'], ['castleKeepOut', 'castle'], ['castleOut', null],
   ] as const) {
@@ -56,6 +103,13 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     }
     lines.push('Speakers present ' + (speakers.length - missing.length) + '/' + speakers.length);
     await lab.step(20);
+    if (room === 'castleKeep') {
+      // The lab normally suppresses sitting on every hero to keep unrelated scenes still.
+      const hero = G.player, couldSit = hero.sits;
+      hero.sits = true;
+      try { await furniture(); }
+      finally { hero.sits = couldSit; }
+    }
     if (door !== 'castleKeepOut') for (const speaker of speakers) await approach(speaker.id);
   }
   return { text: lines.join('\n'), problems };

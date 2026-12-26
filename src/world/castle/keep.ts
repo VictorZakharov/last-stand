@@ -12,6 +12,7 @@ import { boxWithUV } from '../propKit';
 import { block } from './kit';
 import type { CastleMats } from './mats';
 import type { KeepOff } from './balustrade';
+import { glaze, lancetMap } from './glass';
 import { buildStorey } from './storey';
 import { opening, SIDES, surround, type Side } from './ward';
 
@@ -124,7 +125,7 @@ function lancet(parent: Node, x: number, y: number, half: number, high: number, 
       put(parent, shapes.cone(0.041, 0.164, 8), mats.straw, x + sign * 0.71, rod - 1.548, 0.319);
     }
   }
-  put(parent, opening(half, high), glass, x, y, 0.03).castShadow = false;
+  put(parent, glaze(opening(half, high), parent.name, x, half, high, y > UPPER.top), glass, x, y, 0.03).castShadow = false;
   block(parent, half * 2 + 0.36, 0.14, 0.26, x, y - 0.14, 0.1, mats.trim);
   for (const side of [-1, 1]) block(parent, 0.16, high, 0.16, x + side * (half + 0.08), y, 0.07, mats.trim);
   put(parent, shapes.torus(half + 0.08, 0.085, 6, 16, Math.PI), mats.trim, x, y + high, 0.07);
@@ -140,8 +141,8 @@ function lancet(parent: Node, x: number, y: number, half: number, high: number, 
   put(parent, shapes.torus(half * 0.42, 0.016, 5, 16), mats.iron, x, y + high, 0.087);
   put(parent, shapes.box(0.12, 0.12, 0.03).rotateZ(Math.PI / 4), mats.blue, x, y + high, 0.101);
   put(parent, shapes.sphere(0.036, 8, 5), mats.gold, x, y + high, 0.124);
-  block(parent, 0.045, high + half, 0.03, x, y, 0.06, mats.iron);
-  for (let bar = 0.45; bar < high; bar += 0.45) block(parent, half * 2, 0.03, 0.024, x, y + bar, 0.06, mats.iron);
+  // Two narrow saddle bars leave the central emblem unobstructed.
+  for (const bar of [0.215, 0.707]) block(parent, half * 2, 0.016, 0.024, x, y + bar * (high + half), 0.06, mats.iron);
 }
 
 /** The floors: the hall's and the west rooms' slabs, the east rooms' boards. */
@@ -375,8 +376,13 @@ function ceilings(group: Node, mats: CastleMats): Node {
   for (let z = -10; z <= 10; z += 4) {
     block(ceiling, HALL.half * 2 - 0.004, 0.34, 0.3, 0, HALL.high - 0.36, z, mats.timber);
     for (const side of [-1, 1]) {
-      const brace = block(ceiling, 0.2, 2.1, 0.2, side * (HALL.half - 0.72), HALL.high - 2.0, z, mats.timber);
-      brace.rotation.z = side * -0.72;
+      // Seat the heel against the wall and the head under the transverse beam.
+      const x = side * (HALL.half - 0.14);
+      block(ceiling, 0.31, 1.54, 0.35, x, HALL.high - 1.87, z, mats.timber);
+      block(ceiling, 0.36, 0.092, 0.40, x, HALL.high - 1.79, z, mats.gold);
+      block(ceiling, 0.39, 0.13, 0.41, x, HALL.high - 1.92, z, mats.timber);
+      const brace = block(ceiling, 0.19, 1.79, 0.18, side * (HALL.half - 0.81), HALL.high - 1.862, z, mats.timber);
+      brace.rotation.z = side * 0.78;
     }
   }
   const wide = halfX - HALL.half;
@@ -398,6 +404,9 @@ export function buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[])
   const storey = new Node();
   storey.name = 'keep upper floor';
   group.add(storey);
+  clear.material.emissiveMap = clear.material.map = lancetMap();
+  clear.material.color.set(0x85796f);
+  clear.day.set(0xfff4e1);
   const sides = outerWalls(group, mats, clear.material, stained.map(({ material }) => material), solids);
   const { inner, above } = innerWalls(group, storey, mats, solids);
   const offs = buildStorey(group, storey, mats, obstacles);

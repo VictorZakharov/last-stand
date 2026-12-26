@@ -6,6 +6,7 @@ import { clamp, TAU } from '../../util';
 import { act } from './acts';
 import type { Doing } from './folk';
 import { JOBS, type Action, type Job } from './jobs';
+import { perform, signalPath } from './movement';
 import { WATCH, type WatchTask } from './watch';
 
 const tools: Partial<Record<Action, Deed>> = {
@@ -30,6 +31,8 @@ export class Routine {
   tilt = 0;
   lift = 0;
   point = false;
+  palm = 0;
+  curl = 0.32;
 
   constructor(private readonly id: CastleSpeaker | Livery, post: number, private readonly inside: boolean) {
     if (id === 'guard') this.sentry = WATCH[post];
@@ -40,6 +43,9 @@ export class Routine {
     this.name = '';
     this.action = null;
     this.focus = this.point = false;
+    this.curl = 0.32;
+    this.palm = 0;
+    doing.roll = doing.nod = doing.glance = 0;
     this.elapsed = time;
     this.u = this.reach = 0;
     const tasks = this.jobs?.[index];
@@ -64,7 +70,7 @@ export class Routine {
       : stop.secs / list.length;
     const slot = (stop.secs - first) / Math.max(1, list.length - 1);
     const n = phase < first ? 0 : Math.min(list.length - 1, 1 + Math.floor((phase - first) / slot));
-    const [name, action, amount = 0] = list[n];
+    const [name, action, amount, marks] = list[n];
     this.name = name;
     this.action = action;
     this.elapsed = n === 0 ? phase : phase - first - slot * (n - 1);
@@ -75,17 +81,27 @@ export class Routine {
       if (engaged.has(action) && amount) this.elapsed *= amount;
       act(deed, this.elapsed, doing, this.inside);
       if (action === 'warm') doing.turn += amount;
+      perform(marks, this.u, action, doing);
       return deed;
     }
     act('stand', 0, doing);
     this.gesture(action, amount, doing);
+    perform(marks, this.u, action, doing);
+    if (this.id === 'gateSergeant') {
+      // Joss rests the left hand at the ring of keys. Give the orders with the right
+      // and turn towards the road instead of reaching across the player.
+      this.l.set(0.203, 1.086 + 0.014 * Math.sin(Math.PI * this.u), 0.125);
+      this.r.x = clamp(this.r.x, -0.41, -0.04);
+      this.r.z = Math.min(this.r.z, 0.34);
+      doing.roll! *= 0.52;
+    }
     if (action === 'hone' || action === 'sight' || action === 'test') return 'polish';
     if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
     if (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin') return 'knead';
     return 'stand';
   }
 
-  private signal([name, move, x, y, z]: WatchTask, doing: Doing, t: number): void {
+  private signal([name, move, x, y, z, path]: WatchTask, doing: Doing, t: number): void {
     this.name = name;
     this.point = move === 'point';
     act('guard', t, doing);
@@ -104,10 +120,20 @@ export class Routine {
       case 'report': this.l.y += 0.024 * beat; break;
       case 'brace': this.l.y += 0.08 * sweep; break;
     }
-    doing.left!.lerp(this.l, hold);
+    signalPath(path, p, this.l, doing.left!, doing);
+    // Keep the watch at ease with the elbow tucked. The folds of the cloak and the
+    // breastplate leave room for a short signal, not a straight arm at shoulder height.
+    const wrist = doing.left!;
+    wrist.x = 0.19 + (wrist.x - 0.19) * 0.67;
+    wrist.z = 0.139 + (wrist.z - 0.139) * 0.47;
+    wrist.y = 1.11 + (wrist.y - 1.11) * 0.91;
+    this.curl = move === 'brace' ? 0.81 : move === 'beckon' ? 0.45 + beat * 0.36
+      : move === 'check' ? 0.54 : move === 'point' ? 0.82 : 0.11;
+    this.palm = 0.55 * hold * (move === 'halt' ? -0.94 : move === 'wave' ? -0.61 + 0.37 * beat
+      : move === 'beckon' ? 0.54 + 0.35 * beat : move === 'salute' ? -0.41 : 0.09);
     doing.turn += hold * x * 0.6;
     this.focus = true;
-    this.gaze.set(x * 5 + sweep * 0.53, move === 'check' ? y : 1.5 + (y - 1.4) * 1.9, move === 'check' ? 0.4 : 3);
+    this.gaze.set(x * 3 + doing.left!.x * 2 + sweep * 0.53, move === 'check' ? y : 1.5 + (y - 1.4) * 1.9, move === 'check' ? 0.4 : 3);
   }
 
   /** The beam and both wrists rise together. Its ropes still hang under gravity. */

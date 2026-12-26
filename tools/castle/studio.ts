@@ -9,8 +9,8 @@ import { drawRust } from '../../src/engine';
 import { PLAIN_GRADE } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { preloadHands } from '../../src/entities/models/hands';
-import { GARDEN_FOLK } from '../../src/data/castleGarden';
-import { CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
+import { GARDEN_FOLK, POSTERN } from '../../src/data/castleGarden';
+import { CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, WARD, type Stop } from '../../src/data/castle';
 import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
@@ -27,6 +27,7 @@ import { villageDaylight } from '../../src/world/villageLook';
 import { webGpuPixels } from '../lab/page/pixels';
 import { countsOf } from '../lab/page/studio';
 import { checkPlace, type Checked } from './checks';
+import { Gestures } from './gestures';
 import { KEEP_VIEWS, VIEWS, type View } from './views';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
@@ -205,7 +206,8 @@ function viewOf(name: string): View {
   if (n.length !== 7 || n.some(Number.isNaN)) {
     throw new Error(`castle: no view "${name}" (${Object.keys(views).join(', ')})`);
   }
-  return { from: [n[0], n[1], n[2]], to: [n[3], n[4], n[5]], fov: n[6] };
+  return { from: [n[0], n[1], n[2]], to: [n[3], n[4], n[5]], fov: n[6],
+    up: INSIDE && n[1] >= UPPER.top && n[4] >= UPPER.top };
 }
 
 /** One frame of a clip from view `name`: the day stepped on by `step` seconds, then drawn. */
@@ -350,6 +352,19 @@ async function motion() {
     range('stream at lip', 0, 0.004);
     range('linen corner height', 0.86, 1.15, 0.23);
     range('dough height', 0.99, 1.04, 0.02);
+    // On the landing the upper floor is being revealed, in either direction.
+    for (const y of [0, 2.2, UPPER.top, 2.2]) {
+      G.player.obj.position.y = y;
+      room.update(0, G.time);
+      room.cutAway(new Vec3(0, 14, 8), false);
+      const upper = named('keep upper floor');
+      let fading = false;
+      upper.traverse(n => {
+        const material = (n as Mesh).material;
+        if (!Array.isArray(material) && material?.userData.inLayers && material.opacity > 0 && material.opacity < 1) fading = true;
+      });
+      if (fading !== (y === 2.2)) faults.push('Incorrect gallery fade at ' + y);
+    }
     for (const up of [false, true]) {
       G.player.obj.position.y = up ? UPPER.top : 0;
       room.update(0, G.time);
@@ -357,6 +372,19 @@ async function motion() {
       if (named('keep upper floor').visible !== up) faults.push('Wrong floor visible');
     }
   } else {
+    const hero = G.player.pos;
+    const { x, z } = hero;
+    for (const sign of [-1, 1]) for (let k = -8; k <= 8; k++) {
+      hero.x = WARD.half + WARD.thick / 2 + 0.13 * k * sign;
+      hero.z = POSTERN.z;
+      room.cutAway(new Vec3(hero.x - sign * 2, 1.63, hero.z), true);
+      if (room.cutNow?.().includes('east')) faults.push('Arch cut in the tunnel');
+      room.cutAway(new Vec3(hero.x - sign * 4, 12, hero.z), false);
+      if (Math.abs(k) < 6 && !room.cutNow?.().includes('east')) faults.push('Arch hiding the hero from above');
+    }
+    hero.x = x;
+    hero.z = z;
+    room.showAll?.();
     for (let k = 0; k < 2; k++) {
       range('supporting foot ' + k, -0.005, 0.006);
       range('stepping foot ' + k, -0.005, 0.08, 0.047);
@@ -397,12 +425,16 @@ async function motion() {
   G.player.obj.position.y = 0;
   const tasks = new Map([...assigned, ...fighters].map(node => [node, new Set<string>()] as const));
   const contacts = new Set<string>();
+  const gestures = new Gestures();
   for (let frame = 0; frame < 145 * 30; frame++) {
     run(STEP);
     if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
     for (const [node, seen] of tasks) {
       const name = node.userData.task;
-      if (name) seen.add(name);
+      if (name) {
+        seen.add(name);
+        gestures.sample(node, name);
+      }
     }
     if (frame < 660) for (const [k, blade] of blades.entries()) {
       const tip = blade.localToWorld(new Vec3(0, 0.86, 0));
@@ -429,6 +461,7 @@ async function motion() {
   for (const { node, round, reached } of walkers) {
     if (reached.size < round.length) faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
   }
+  gestures.check(faults, measured);
   const unique = new Set<string>();
   for (const [node, seen] of tasks) {
     if (seen.size !== 10) faults.push(node.name + ' performed ' + seen.size + ' tasks: ' + [...seen].join(', '));

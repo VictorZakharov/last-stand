@@ -61,28 +61,34 @@ village's green is the only way up, **till the road is dug**.
   stood here first (from the owner: "this is very lame stairs", "like a king's place").
 - `keep.ts`: an inner wall is two pieces, its lowest metre always drawn and the rest hidden from above with the ceiling and
   all that hangs on it. Put what hangs on a wall on that wall's node, or it's left in the air.
-- `keepRoom.ts`: the lancets' glass glows at 0.55 by day (`GLASS`): at 1.5 it bloomed over its own leading (from the
-  owner: "windows bloom too much").
+- `glass.ts` and `keepRoom.ts` share an atlas across the stained windows. Keep the day glow at 0.4 so the leading
+  survives the bloom. The softer lanterns sit above head height, with reflected light filling the stacks.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
+- `handwork.ts` uses the horse head's current transform. Set the wrist before solving the arm, then place the
+  fingers on the tangent to the cheek or blaze. The final grip on a carried object belongs to `acts.ts`.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
 - `provisions.ts`: the supply wagon, dyer, bowyer, counter, orders and flower tubs use the ward's solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
+- `rest.ts` registers the chairs and beds with the same seat system as Homestead. A seat keeps the actual obstacle
+  references for its approach. Keep the floor in world units and hip height relative to that floor.
+  The solar uses the shared chess table and two chairs. Exercise it with `lab chessdemo --reactions --venue castleKeep --cold`.
 - `routine.ts` divides each worker's stop among the actions in `jobs.ts`. Each watch in `watch.ts` belongs to
   one of the eight posts assigned in `company.ts`. Keep the task clock paused during a conversation, and use
   the same local time for the tool, material and hands. The studio records the tasks actually reached
   in each room, including separate copies of each livery.
 - `spar.ts`: pose both shields before targeting either blade. Check the ten hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
+- `stairFade.ts` reveals the gallery through the landing independently of the collision floor. Swap materials only
+  during the reveal. The actors, seats and chess pieces keep their positions.
 - `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
   cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.
 - `surfaces.ts`: the cloth, grain, rugs, illuminated sheets and charts are shared repeatable maps.
-  Eight 512² designs and a 256² weave use 8.25 MiB as RGBA8. With masonry's two 512² colour and
-  normal pairs this comes to 12.25 MiB, at most 16.34 MiB with mipmaps. Reuse the maps across visits.
+  Eleven 512² designs including three coats and two 256² maps use 11.5 MiB as RGBA8 before mipmaps. Reuse the maps across visits.
   A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre).
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by

@@ -2,14 +2,14 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 
-type Surface = 'pass' | 'valley' | 'oak' | 'rug' | 'wine' | 'page' | 'chart' | 'stars' | 'weave';
+type Surface = 'firebrick' | 'bay' | 'chestnut' | 'grey' | 'pass' | 'valley' | 'oak' | 'rug' | 'wine' | 'page' | 'chart' | 'stars' | 'weave';
 const painted = new Map<Surface, CanvasTexture>();
 
 export function surface(kind: Surface): CanvasTexture {
   const kept = painted.get(kind);
   if (kept) return kept;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = kind === 'weave' ? 256 : 512;
+  canvas.width = canvas.height = kind === 'weave' || kind === 'firebrick' ? 256 : 512;
   const ctx = canvas.getContext('2d')!;
   const random = mulberry(385);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
@@ -33,7 +33,26 @@ export function surface(kind: Surface): CanvasTexture {
     ctx.fillStyle = colour;
     ctx.fill();
   };
-  if (kind === 'pass' || kind === 'valley') {
+  if (kind === 'firebrick') {
+    // The inside of the bakehouse oven, lit from the sill. Mortar darkens towards the flue.
+    fill('#180e0b', 0, 0, 256, 256);
+    for (let row = 0; row < 9; row++) {
+      for (let x = row % 2 ? -24 : 0; x < 256; x += 48) {
+        const brick = ctx.createLinearGradient(0, row * 29, 0, row * 29 + 28);
+        brick.addColorStop(0, random() < 0.5 ? '#351711' : '#241210');
+        brick.addColorStop(1, '#813625');
+        ctx.fillStyle = brick;
+        ctx.fillRect(x, row * 29, 46, 27);
+      }
+    }
+    const glow = ctx.createRadialGradient(128, 207, 9, 128, 207, 197);
+    glow.addColorStop(0, '#ffa23a');
+    glow.addColorStop(0.31, '#e94d10d9');
+    glow.addColorStop(0.64, '#350e0177');
+    glow.addColorStop(1, '#0d0807');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 256, 256);
+  } else if (kind === 'pass' || kind === 'valley') {
     // A pair of woven landscapes. Lay the mountains and pines in bands behind the watchtower.
     const moon = kind === 'pass';
     fill(moon ? '#293650' : '#9e4c35', 0, 0, 512, 512);
@@ -118,6 +137,34 @@ export function surface(kind: Surface): CanvasTexture {
       for (let r = 1; r < 12; r += 2) ring(0, 0, r, '#723c2096', 1.6);
       ctx.restore();
     }
+  } else if (kind === 'grey' || kind === 'bay' || kind === 'chestnut') {
+    // A seamless coat with soft dapples underneath short guard hairs. The nap
+    // turns round the shoulder and the flecks are smaller on the two warm coats.
+    fill(kind === 'grey' ? '#d1cecd' : '#e3dbd3', 0, 0, 512, 512);
+    for (let k = 0; k < 126; k++) {
+      const a = 512 * random(), b = 512 * random(), size = 5 + random() * (kind === 'grey' ? 27 : 13);
+      for (const x of [a, a < 256 ? a + 512 : a - 512]) for (const y of [b, b < 256 ? b + 512 : b - 512]) {
+        const daub = ctx.createRadialGradient(x, y, 1, x, y, size);
+        daub.addColorStop(0, kind === 'grey' ? '#fffcefda' : '#fffbde52');
+        daub.addColorStop(0.68, kind === 'grey' ? '#655f6938' : '#5929101a');
+        daub.addColorStop(1, '#7a777000');
+        ctx.fillStyle = daub;
+        ctx.fillRect(x - size, y - size, 2 * size, 2 * size);
+      }
+    }
+    for (const tint of ['#fffbe951', '#4b352736', '#fff7ec64']) {
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      for (let k = 0; k < 10300; k++) {
+        const x = random() * 524 - 6, y = random() * 524 - 6;
+        const a = 0.24 + 0.37 * Math.sin(TAU * x / 256) + 0.31 * Math.cos(TAU * y / 512) + random() * 0.22;
+        const len = 2 + 5 * random();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len * Math.cos(a), y + len * Math.sin(a));
+      }
+      ctx.stroke();
+    }
   } else if (kind === 'weave') {
     // Twill in alternating herringbone bands. Keep the highlights narrow at portrait distances.
     fill('#e5ddcf', 0, 0, 256, 256);
@@ -128,6 +175,12 @@ export function surface(kind: Surface): CanvasTexture {
         fill('#ae9e895f', j, y, 4, 1);
         fill('#fffdf4bf', j, y + 1, 2, 1);
       }
+    }
+    for (let x = 0; x <= 256; x += 32) for (let y = 0; y <= 256; y += 32) {
+      if ((x + y) % 64) continue;
+      star(x, y, 21, '#85705625', 4);
+      star(x, y, 15, '#fffef97a', 4);
+      ring(x, y, 5, '#78665038', 2);
     }
   } else if (kind === 'rug' || kind === 'wine') {
     const ground = kind === 'rug' ? '#243b57' : '#772f2b';

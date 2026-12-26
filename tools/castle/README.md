@@ -25,9 +25,14 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth
   and sword, and both blades and shields. It checks that the supporting foot stays on the sand, then follows
   everyone on their rounds for 145 seconds. Run it once in each place. It checks ten distinct jobs per
-  person, all ten shield contacts and the change of shifts at supper, midnight, 04:00 and 11:00.
+  person. It samples the two wrists and head in ten phases of each assignment. It removes the starting
+  position before comparing paths to catch still or repeated motions. It also checks the gate guard's
+  reach, the gallery reveal, the sightline through the postern, all ten shield contacts and the change of shifts at supper, midnight, 04:00 and 11:00.
 - Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
   through all four doors, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
-  both players on arrival. Both use the day shift so every speaker should be available.
+  both players on arrival. The first test checks approaches to all ten beds, reclining and waking
+  on both floors and sitting at the council table. Both use the day shift so every speaker should be available.
+- Run `npm run lab -- chessdemo --reactions --venue castleKeep --cold` to enter through the ward,
+  sit at the solar board and play the six reactions in a practice match.
 - The views' names are in `views.ts`. The pictures and films are in `out/`.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

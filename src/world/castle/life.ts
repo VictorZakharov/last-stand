@@ -32,7 +32,7 @@ export function castleLife(built: Built): CastleLife {
   const horses = buildHorses(beasts);
   const birds = buildBirds(beasts);
   keepApart(beasts);
-  const company = new Company(built);
+  const company = new Company({ ...built, horses });
   let shown: Record<Side, boolean> | null = null;
   let sparring: Sparring | null = null;
   const showGuards = (): void => {

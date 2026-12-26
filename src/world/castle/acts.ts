@@ -1,10 +1,10 @@
 // What the castle's folk do at each stop of their day (data/castle.ts `Deed`): where their hands go and how they lean,
 // a moment at a time, and the tools in their hands. A hand's place is in the body's own frame: x to its left, z ahead.
-import { Mesh, Node, Quat, Vec2, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
+import { Mat4, Mesh, Node, Quat, Vec2, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
 import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
-import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
+import { fistAxisLocal, hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp, TAU } from '../../util';
 import type { Routine } from './routine';
@@ -217,13 +217,17 @@ export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
   return {
     shield,
     block(tilt: number) { brace(0, 1, tilt); },
-    strike(other: Node, wind: number, cut: number, side: number, kick: number) {
+    strike(other: Node, wind: number, cut: number, side: number, kick: number, line = 0, release = 0) {
       // The hand moves slightly as the grip turns. Refine the direction from the seated hilt.
       for (let pass = 0; pass < 2; pass++) {
         body.root.worldToLocal(sword.getWorldPosition(grip));
         other.localToWorld(towards.set(0, 0, 0.078));
         body.root.worldToLocal(towards).sub(grip).normalize();
         guard.set(-0.17 - side * wind * 0.74, 0.92 - 0.26 * wind, 0.36 - 0.88 * wind).normalize();
+        if (line > 0) guard.lerp(towards, wind * 0.85);
+        if (line < 0) guard.y -= 1.25 * wind;
+        guard.x -= release * side * 0.55;
+        guard.y -= release * 0.25;
         guard.lerp(towards, cut);
         point(guard.x - kick * side * 0.14, guard.y + kick * 0.33, guard.z);
       }
@@ -243,7 +247,8 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const align = guide(body, hands.R, held, 0.018);
     const shaft = held.children[0];
     return (_t, speed, _deed, _dt, routine) => {
-      poseHand(hands.L, routine.point ? 0.8 : 0.24, 0.21, routine.point ? 1 : 0);
+      j.handL.rotation.x += routine.palm;
+      poseHand(hands.L, routine.curl, 0.21, routine.point ? 1 : 0);
       align(0, 1, 0);
       const grip = body.root.worldToLocal(held.getWorldPosition(aim));
       shaft.position.y = 0.09 * Math.min(speed, 1) - grip.y;
@@ -264,8 +269,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     return (_t, _speed, deed, _dt, { action }) => {
       hammerGrip.visible = deed === 'hammer' || action === 'weigh' || action === 'tongs';
       tongs.visible = deed === 'hammer' || action === 'tongs' || action === 'temper';
-      if (!hammerGrip.visible) poseHand(hands.R, 0.26, 0.18);
-      if (!tongs.visible) poseHand(hands.L, 0.25, 0.2, action === 'point' ? 1 : 0);
       const h = body.root.worldToLocal(j.handR.getWorldPosition(aim)).y;
       const lift = Math.min(1, Math.max(0, (h - 1.027) / 0.448));
       if (hammerGrip.visible) strike(0.35 - 0.5 * lift, -0.732 + 1.942 * lift, 1 - 0.68 * lift);
@@ -280,7 +283,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const pen: Carry = (_t, _speed, deed, _dt, { action }) => {
       quill.visible = deed === 'ledger' || action === 'dip' || action === 'read' || action === 'inspect';
       if (quill.visible) write(0.35, -1, 0.39);
-      else poseHand(hands.R, 0.24, 0.17, action === 'point' ? 1 : 0);
     };
     if (id === 'chronicler') return pen;
     const keys = new Node();
@@ -356,7 +358,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     return (_t, _speed, deed, _dt, { action }) => {
       brush.visible = deed === 'groom' || action === 'brush' || action === 'inspect';
       if (brush.visible) comb(0, 1, -0.2);
-      else poseHand(hands.R, 0.21, 0.18);
     };
   } else if (id === 'cook') {
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);
@@ -369,8 +370,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       const skim = action === 'sample' ? Math.sin(Math.PI * u) : 0;
       ladle.visible = deed === 'stir' || action === 'sample' || action === 'season' || action === 'fan';
       working = damp(working, ladle.visible ? 1 : 0, 9, dt);
-      if (!ladle.visible) poseHand(hands.R, 0.25, 0.2);
-      else stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + (inside ? 1.23 : 0.59) * working);
+      if (ladle.visible) stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + (inside ? 1.23 : 0.59) * working);
     };
   } else if (id === 'gardener') {
     // Both blades pivot about one pin. Rest the handles together while carrying them.
@@ -385,20 +385,28 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       return blade;
     });
     put(shears, shapes.cylinder(0.018, 0.018, 0.024, 10), mats.gold);
-    const l = new Vec3(), r = new Vec3(), axis = new Vec3();
+    // Solve together from the palm centres. The wrist is several centimetres behind
+    // each wooden handle and moving the pivot also changes both fist orientations.
+    const l = new Vec3(), r = new Vec3(), axis = new Vec3(), across = new Vec3(), along = new Vec3();
+    const normal = new Vec3(), straight = V(0, 0, 1);
+    const frame = new Mat4();
+    let half = 0.1;
     return () => {
-      body.root.worldToLocal(j.handL.getWorldPosition(l));
-      body.root.worldToLocal(j.handR.getWorldPosition(r));
-      const half = Math.min(0.175, (l.x - r.x) / 2);
-      const reach = Math.sqrt(0.235 ** 2 - half ** 2);
-      shears.position.lerpVectors(l, r, 0.5);
-      shears.position.z += reach + 0.069;
-      shears.position.y -= 0.045;
-      for (let i = 0; i < 2; i++) {
-        const angle = (i ? 1 : -1) * Math.atan2(half, reach);
-        blades[i].rotation.y = angle;
-        axis.set(Math.sin(angle), 0, Math.cos(angle)).transformDirection(body.root.matrixWorld);
-        hold(i ? hands.R : hands.L, axis, 0.014);
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < 2; i++) {
+          const hand = i ? hands.R : hands.L, centre = i ? r : l;
+          const angle = (i ? 1 : -1) * Math.asin(half / 0.213);
+          axis.set(Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(shears.quaternion).transformDirection(body.root.matrixWorld);
+          hold(hand, axis, 0.015);
+          body.root.worldToLocal(hand.vis.localToWorld(fistAxisLocal(hand, 0.015, centre)));
+          blades[i].rotation.y = angle;
+        }
+        half = Math.min(0.207, l.distanceTo(r) * 0.5);
+        across.subVectors(l, r).normalize();
+        normal.crossVectors(straight, across).normalize();
+        along.crossVectors(across, normal);
+        shears.position.lerpVectors(l, r, 0.5).addScaledVector(along, Math.sqrt(0.213 ** 2 - half ** 2));
+        shears.quaternion.setFromRotationMatrix(frame.makeBasis(across, normal, along));
       }
     };
   } else if (id === 'falconer') {

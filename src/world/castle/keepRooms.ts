@@ -14,16 +14,17 @@ import { canopy, LANDING } from './greatStair';
 import { add, at, banner, barrel, block, bucket, cage, crate, drum, light, pole, sack, type Yard } from './kit';
 import type { Shell } from './keep';
 import type { CastleMats } from './mats';
+import { registerRest, rest } from './rest';
 
-const HEARTH_LIGHT = { color: 0xff9148, intensity: 22, reach: 12 };
+const HEARTH_LIGHT = { color: 0xff9148, intensity: 17, reach: 12 };
 const OVEN_LIGHT = { color: 0xff9a54, intensity: 14, reach: 9 };
 const COALS_LIGHT = { color: 0xff8238, intensity: 12, reach: 7 };
-const CANDLES = { color: 0xffc682, intensity: 30, reach: 14 };
-const LAMP = { color: 0xffc27c, intensity: 22, reach: 12 };
+const CANDLES = { color: 0xffc682, intensity: 20, reach: 14 };
+const LAMP = { color: 0xffd69d, intensity: 13, reach: 14 };
 /** how high a room's lantern hangs, and its light under it, far enough from it and the joists not to burn them white (m) */
-const LANTERN = { cage: 3.6, light: 2.7 };
+const LANTERN = { cage: 3.6, light: 2.84 };
 /** how much higher the rooms' lamps burn with him upstairs (m) */
-export const LAMPS_UP = UPPER.top - 0.1;
+export const LAMPS_UP = UPPER.top - 0.35;
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -86,7 +87,8 @@ function seat(yard: Yard, shell: Shell): void {
     const glove = add(node, shapes.sphere(0.05, 10, 8).scale(0.9, 0.3, 1.9), mats.leather, gx, 0.815, gz);
     glove.rotation.y = turn;
   }
-  standing(node, group, yard.obstacles, { h: 2, one: true, floor });
+  rest(node, { kind: 'chair', height: 0.52, depth: 0.1 });
+  registerRest(yard, node, standing(node, group, yard.obstacles, { h: 2, one: true, floor }));
   // --- a tall candlestand either side of it ---
   for (const side of [-1, 1]) {
     const stand = at(yard, 'candlestand', side * 1.45, z - 0.05);
@@ -221,7 +223,7 @@ function hall(yard: Yard, shell: Shell): void {
       shell.storey.add(edge);
       banner(edge, 0, UPPER.top - 0.3, 0.04, 0.8, 1.35, mats, yard.updaters);
     }
-    for (const z of [-10, 8]) {
+    for (const z of [-8, 8]) {
       banner(side < 0 ? shell.above.west : shell.above.east, side * z, 7.9, 0.12, 1.25, 2.7, mats, yard.updaters);
     }
   }
@@ -308,7 +310,6 @@ function kitchen(yard: Yard, shell: Shell): Node {
   bucket(pail, mats, 0, 0, 0);
   bucket(pail, mats, 0.42, 0, 0.15);
   standing(pail, group, yard.obstacles, { one: true });
-  lamp(yard, LAMP, -10.2, LANTERN.light, 6.8);
   return dough;
 }
 
@@ -397,7 +398,6 @@ function armoury(yard: Yard, shell: Shell): void {
     at: V(cx, 0.78, cz), radius: 0.26, height: 0.5, dish: 0.05, light: lamp(yard, COALS_LIGHT, cx + 0.2, 1.7, cz + 0.4),
     intensity: COALS_LIGHT.intensity, smoke: 0.25, smokeColour: 0x3a3634, embers: 1.5, glow: 0.8, bowl: [[-0.12, 0.05], [0, 0.26], [0.06, 0.36]],
   }, yard.updaters);
-  lamp(yard, LAMP, -10.4, LANTERN.light, -6.8);
   const chests = at(yard, 'chests of points', -10.8, -0.85);
   for (const [x, turn] of [[-1.2, 0.05], [0, -0.04], [1.25, 0.08]]) {
     const chest = new Node();
@@ -491,7 +491,6 @@ function muniments(yard: Yard): void {
   for (const side of [-1, 1]) pole(table, V(0.59, 0.839, -0.24), V(0.59 + side * 0.078, 0.839, 0.078), 0.011, mats.steel);
   drum(table, 0.022, 0.022, 0.023, 0.59, 0.83, -0.24, mats.gold, 10);
   standing(table, group, yard.obstacles, { one: true });
-  lamp(yard, LAMP, dx, LANTERN.light, dz + 0.2);
 }
 
 /** The Marshal's chamber: her bed turned down under its blue canopy, her chest, her other boots by the hearth, the table
@@ -531,7 +530,8 @@ function chamber(yard: Yard): Node {
     for (const sz of [-1, 1]) drum(bed, 0.07, 0.13, 2.0, s * 0.95, 0.45, sz * 1.0, mats.blue, 9);
   }
   for (const sz of [-1, 1]) block(bed, 2.04, 0.24, 0.05, 0, 2.3, sz * 1.18, mats.blue);
-  standing(bed, group, yard.obstacles);
+  rest(bed, { kind: 'bed', height: 0.706 });
+  registerRest(yard, bed, standing(bed, group, yard.obstacles));
   const chest = at(yard, 'her chest', bx - 2.1, bz, -Math.PI / 2);
   block(chest, 1.1, 0.48, 0.52, 0, 0, 0, mats.boards);
   block(chest, 1.16, 0.08, 0.58, 0, 0.48, 0, mats.timber);
@@ -571,12 +571,11 @@ function chamber(yard: Yard): Node {
   const rug = add(group, shapes.box(3.2, 0.014, 2.4), mats.carpet, 11.2, 0.007, -7.6);
   rug.castShadow = false;
   add(group, shapes.box(3.4, 0.01, 2.6), mats.straw, 11.2, 0.005, -7.6).castShadow = false;
-  lamp(yard, LAMP, 11, LANTERN.light, -6.6);
   return corner;
 }
 
 /** where a lantern hangs in each of the rooms off the hall, and over it in the one above (x, z) */
-const LANTERNS = [[-10.2, 6.8], [-10.4, -6.8], [KEEP_PLACES.desk[0], KEEP_PLACES.desk[1] + 0.2], [11, -6.6]] as const;
+const LANTERNS = [[-10.2, 6.8], [-10.4, -6.8], [KEEP_PLACES.desk[0] - 0.32, KEEP_PLACES.desk[1] - 0.24], [11, -6.6]] as const;
 
 /** The lamps hung from the rooms' joists, over their lights, cut away with them: below, and above in the same places. */
 function lanterns(shell: Shell, mats: CastleMats): void {
@@ -603,7 +602,6 @@ export function* furnish(yard: Yard, shell: Shell): Generator<void, { lamps: Poi
   const linen = chamber(yard);
   lanterns(shell, yard.mats);
   walkedPast(shell.ceiling);
-  const lamps = yard.group.children.filter((node): node is PointLight =>
-    (node as PointLight).isPointLight && LANTERNS.some(([x, z]) => Math.hypot(node.position.x - x, node.position.z - z) < 0.01));
+  const lamps = LANTERNS.map(([x, z]) => lamp(yard, LAMP, x, LANTERN.light, z));
   return { lamps, dough, linen };
 }
