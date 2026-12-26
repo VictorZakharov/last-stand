@@ -11,6 +11,7 @@ import { chair, chest, table } from './furniture';
 import { board, fine, framed, stud, turned } from './joinery';
 import { add, at, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { registerRest } from './rest';
 import { barrel, crate, sack } from './stores';
 import { bent, rolls, sheetOf, vessel } from './wares';
 
@@ -124,9 +125,9 @@ export function castellansTable(yard: Yard): void {
   table(desk, mats, 2.5, 1.05, TOP);
   papers(desk, mats);
   standing(desk, group, yard.obstacles);
-  const seat = at(yard, 'castellan chair', x - 0.1, z - 1.25);
+  const seat = at(yard, 'castellan chair', x - 0.22, z - 1.83, 0.34);
   chair(seat, mats, 0, 0, 0);
-  standing(seat, group, yard.obstacles, { one: true });
+  registerRest(yard, seat, standing(seat, group, yard.obstacles, { one: true }));
   const mat = at(yard, 'castellan carpet', x, z - 0.75);
   board(mat, 3.0, 0.014, 2.0, 0, 0, 0, mats.carpet, { front: { u0: 0, u1: 1, v0: 0, v1: 1 }, ease: 0 });
   for (const side of [-1, 1]) for (let k = 0; k < 24; k++) fine(board(mat, 0.07, 0.006, 0.02, side * 1.53, 0.001, ((k + 0.5) / 24 - 0.5) * 1.96, mats.straw,

@@ -58,7 +58,8 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   const updaters: Updater[] = [];
   const ward = buildWard(group, mats);
   yield;
-  const lamps = yield* buildYard({ group, mats, obstacles, updaters }, ward);
+  const seats: Room['seats'] = [];
+  const lamps = yield* buildYard({ group, mats, obstacles, updaters, seats }, ward);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
   arch.position.set(WAY_BACK.x, 0, WAY_BACK.z);
@@ -73,7 +74,6 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   yield* dressWard({ group, mats, obstacles, updaters }, green);
   climbing(ward, green);
   yield;
-  const seats: Room['seats'] = [];
   // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
   const grounds = new Node();
   grounds.name = 'castle garden';

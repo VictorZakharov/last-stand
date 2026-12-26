@@ -45,7 +45,7 @@ export function pitcher(jug: Node, mats: CastleMats): void {
 }
 
 /** A napkin over his right forearm, hanging straight down before and behind it: call what's given once he's posed. */
-export function napkin(body: Body, mats: CastleMats): () => void {
+export function napkin(body: Body, mats: CastleMats): (shown: boolean) => void {
   const { elbowR } = body.j;
   const long = body.j.P.foreL;
   const over = new Node();
@@ -79,7 +79,9 @@ export function napkin(body: Body, mats: CastleMats): () => void {
   fine(add(over, linen.geometry(), mats.canvas)).name = 'napkin';
   fine(add(over, hem.geometry(), mats.blue));
   const at = new Vec3(), along = new Vec3(), upright = new Quat();
-  return () => {
+  return shown => {
+    over.visible = shown;
+    if (!shown) return;
     // (over the forearm's middle, its length along the arm and its drop plumb)
     body.root.worldToLocal(elbowR.localToWorld(at.set(0, -long * 0.62, 0)));
     body.root.worldToLocal(elbowR.localToWorld(along.set(0, -long, 0))).sub(at).setY(0);

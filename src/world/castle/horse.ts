@@ -8,6 +8,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { rowsSurface } from '../../entities/models/merchant';
 import { Sculpt, taperTube } from '../../entities/models/shapes';
 import { clamp, damp, mulberry, TAU } from '../../util';
+import { Laid } from './eased';
 import { muscled, muscleLight } from './horseMuscle';
 import { surface } from './surfaces';
 
@@ -64,7 +65,9 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     head.add(ear);
     return ear;
   });
-  root.add(neck, tail);
+  const barrel = new Node();
+  barrel.name = 'horse barrel';
+  root.add(neck, tail, barrel);
   const body = new Sculpt().shareCorners();
   const tube = (points: Vec3[], radii: number[], segments = 24, radial = 16): Geometry => taperTube(points, (t) => {
     const at = clamp(t, 0, 1) * (radii.length - 1);
@@ -85,7 +88,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     [-0.62, 1.23, 0.328, 0.365], [-0.44, 1.24, 0.31, 0.325], [-0.26, 1.2, 0.312, 0.325],
     [0, 1.17, 0.349, 0.362], [0.25, 1.18, 0.337, 0.393], [0.45, 1.21, 0.31, 0.414],
     [0.63, 1.22, 0.275, 0.371], [0.76, 1.2, 0.2, 0.27], [0.835, 1.21, 0.01, 0.01],
-  ], false, 3), M.hide, root);
+  ], false, 3), M.hide, barrel);
   for (const side of [-1, 1]) {
     body.add(shapes.sphere(0.27, 18, 12).scale(0.62, 1.05, 0.95), M.hide, root, [side * 0.15, 1.12, -0.6]);
     body.add(shapes.sphere(0.23, 18, 12).scale(0.6, 1.15, 0.8), M.hide, root, [side * 0.15, 1.12, 0.52]);
@@ -110,21 +113,40 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     [0.65, 0.37, 0.097, 0.125], [0.71, 0.417, 0.057, 0.075], [0.72, 0.425, 0.01, 0.01],
   ], true, 2), M.hide, neck);
   const strand = mulberry(seed);
-  for (let k = 0; k < 30; k++) {
-    const t = k / 29, side = k % 5 ? 1 : -1;
-    const y = 0.08 + t * 0.62, z = -0.204 + t * 0.48 + t ** 6 * 0.066;
-    const down = (0.16 + strand() * 0.13) * (side > 0 ? 1 : 0.55);
-    const w = (0.222 - t * 0.105) * side;
-    if (k % 2 === 0) {
-      // Short wisps crossing the longer locks, with a lighter edge where the crest catches the sun.
-      body.add(taperTube([V(0, y + 0.018, z), V(w * 0.49, y, z - 0.025),
-        V(w * 0.93, y - down * 0.48, z - 0.014), V(w * 1.12, y - down * 0.84, z - 0.01)],
-        (u) => 0.015 * (1 - u ** 1.5 * 0.95), 7, 5), M.streak, neck);
+  // A continuous fall of hair on each side of the crest. Its lower edge
+  // follows the neck's widening base, with shorter locks on the off side.
+  const fall = new Laid();
+  for (const side of [-1, 1]) {
+    let prev: number[] = [];
+    const wind = V(side, 0.54, -0.69);
+    for (let k = 0; k <= 46; k++) {
+      const t = k / 46;
+      const y = 0.062 + t * 0.62, z = -0.22 + t * 0.48 + t ** 6 * 0.068;
+      const long = (side > 0 ? 0.225 : 0.107) * (0.88 + 0.12 * Math.sin(18 * t) + 0.19 * strand())
+        * (0.55 + 0.45 * Math.sin(t * Math.PI));
+      const comb = 0.007 * Math.sin(3.9 * k), wave = 0.021 * Math.cos(1.48 * k);
+      const path: Vec3[] = [];
+      const row: number[] = [];
+      for (let j = 0; j <= 7; j++) {
+        const u = j / 7;
+        const drop = u * u * long;
+        const wide = (0.222 - t * 0.12 + 0.19 * drop + comb) * side;
+        const sweep = Math.sin(u * Math.PI / 2);
+        const at = V(wide * sweep, y + 0.035 * (1 - u) - drop,
+          z - 0.024 + u * (0.042 + wave) + u ** 2 * (0.06 - t * 0.024));
+        path.push(at);
+        const n = V(side * sweep, 0.57 * (1 - u) + 0.19 * Math.cos(k * 2.6), -1 + u * 0.93 + 0.18 * Math.sin(k * 2.6)).normalize();
+        row.push(fall.corner(at, n, t, u));
+        if (k && j) fall.quad(prev[j - 1], prev[j], row[j], row[j - 1], wind);
+      }
+      if (k % 3 === 1) {
+        const wisp = [path[0], path[2], path[4], path[6], path[7].clone().add(V(side * 0.01, -0.025 - strand() * 0.047, -0.012))];
+        body.add(taperTube(wisp, u => (k % 2 ? 0.006 : 0.012) * (1 - 0.95 * u ** 2), 8, 5), k % 2 ? M.streak : M.dark, neck);
+      }
+      prev = row;
     }
-    body.add(taperTube([V(0, y, z), V(w * 0.45, y + 0.01, z - 0.016),
-      V(w * 0.88, y - down * 0.48, z + 0.014), V(w * 1.16, y - down, z + strand() * 0.058)],
-      (u) => 0.037 * (1 - u ** 2 * 0.96), 8, 6), M.dark, neck);
   }
+  body.add(fall.geometry(), M.dark, neck);
   // Poll to lips. The blaze and noseband follow these very rings, even where the face narrows.
   const skull = [[-0.13, 0, 0.01, 0.015], [-0.09, -0.01, 0.091, 0.093], [-0.02, -0.026, 0.12, 0.147],
     [0.055, -0.043, 0.132, 0.167], [0.12, -0.065, 0.123, 0.157], [0.17, -0.08, 0.11, 0.135],
@@ -208,7 +230,8 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   const base = new Color(hide), point = new Color(muzzle);
   const built = body.build();
   const hides = built.filter((mesh) => mesh.material === M.hide);
-  muscled(hides, root, neck);
+  muscled(hides, barrel, neck);
+  muscled(hides.filter(mesh => mesh.parent === root), root, neck);
   for (const mesh of built) {
     if (mesh.material !== M.hide) continue;
     const { position } = mesh.geometry.attributes;
@@ -221,7 +244,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       uv[2 * i] = (p.z - Math.abs(p.x)) * 1.39;
       uv[2 * i + 1] = (p.y - Math.abs(p.x) * 0.6) * 1.42;
       const forward = mesh.parent === head;
-      const low = mesh.parent === root ? clamp((1.23 - p.y) / 0.92, 0, 1) : 0;
+      const low = mesh.parent === root || mesh.parent === barrel ? clamp((1.23 - p.y) / 0.92, 0, 1) : 0;
       const shade = forward ? clamp((p.z - 0.19) * 3.9, 0, 1) : low * (coat === 'chestnut' ? 0.42 : 0.88);
       const dapple = 3 * (valueNoise3(p.x * 13, p.y * 13, p.z * 13, seed) - 0.5);
       const fleck = forward ? 0 : coat === 'grey' ? dapple : dapple * 0.3;
@@ -235,7 +258,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
           - 0.34 * hollow(1.02, -0.34, 0.02) - 0.3 * hollow(0.98, 0.36, 0.016) + 0.16 * hollow(1.3, -0.62, 0.03) + 0.14 * hollow(1.28, 0.5, 0.03);
       const own = mesh.parent === neck ? neck.position : null;
       const muscle = forward ? 0 : own && !joined ? muscleLight(p.x + own.x, p.y + own.y, p.z + own.z) : muscleLight(p.x, p.y, p.z);
-      const highlight = (mesh.parent === root ? ofBody : mesh.parent === neck ? ofNeck + (ofBody - ofNeck) * joined : 0) + muscle;
+      const highlight = (mesh.parent === root || mesh.parent === barrel ? ofBody : mesh.parent === neck ? ofNeck + (ofBody - ofNeck) * joined : 0) + muscle;
       colour.copy(base).lerp(point, shade).multiplyScalar(1.31 + highlight + 0.095 * fleck - low * 0.28);
       rgb[i * 3] = colour.r;
       rgb[i * 3 + 1] = colour.g;
@@ -244,18 +267,21 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     mesh.geometry.setAttribute('uv', floats(uv, 2));
     mesh.geometry.setAttribute('color', floats(rgb, 3));
   }
-  shoulders(hides, root, neck);
+  shoulders(hides, barrel, neck);
   M.hide.map = surface(coat);
   M.hide.color.set(0xffffff);
   M.hide.vertexColors = true;
 
   const rest = seed * 1.7;
-  let turn = 0, nod = 0, attention = 0;
+  let turn = 0, nod = 0, attention = 0, relaxed = 0, still = 0;
   return {
     root, head,
     update(dt, t, hero, groom) {
-      const brushed = groom && Math.abs(groom.position.z - root.position.z) < 0.4 && groom.position.x > 12.5;
+      const brushed = groom && groom.userData.action && Math.abs(groom.position.z - root.position.z) < 0.4 && groom.position.x > 12.5;
       const pet = brushed && (groom.userData.action === 'pat' || groom.userData.action === 'bridle');
+      const eating = brushed && groom.userData.action === 'feed';
+      relaxed = damp(relaxed, pet || eating ? 1 : 0, 6, dt);
+      still = damp(still, brushed ? 1 : 0, 8, dt);
       const slow = Math.sin(t * 0.23 + rest) + 0.6 * Math.sin(t * 0.61 + rest * 2);
       const dx = hero.x - root.position.x, dz = hero.z - root.position.z;
       const off = Math.atan2(dx, dz) - root.rotation.y;
@@ -265,18 +291,18 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       const blink = Math.max(0, Math.cos(t * (1.28 + seed * 0.024) + rest) - 0.985) / 0.015;
       eyes.scale.y = 1 - 0.96 * blink;
       turn = damp(turn, brushed ? 0.015 : near ? clamp(side, -0.55, 0.55) : slow * 0.2, 2, dt);
-      nod = damp(nod, pet ? 0.219 + Math.sin(t * 2.6) * 0.022 : brushed ? 0.072 + 0.012 * slow : near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest), 2, dt);
+      nod = damp(nod, eating ? 0.34 : pet ? 0.219 + Math.sin(t * 2.6) * 0.022 : brushed ? 0.072 + 0.012 * slow : near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest), 2, dt);
       // (a shake of the head now and then)
-      const shake = brushed ? 0 : Math.max(0, Math.sin(t * 0.29 + rest * 3) - 0.965) / 0.035;
+      const shake = (1 - still) * Math.max(0, Math.sin(t * 0.29 + rest * 3) - 0.965) / 0.035;
       neck.rotation.set(0.12 + nod, turn * 0.6, 0);
       head.rotation.set(0.1 + nod * 0.8, turn * 0.4, Math.sin(t * 16) * 0.13 * shake);
       ears.forEach((ear, k) => {
         const flick = Math.max(0, Math.sin(t * (0.8 + k * 0.23) + rest * (k + 1)) - 0.9) / 0.1;
-        ear.rotation.set(-0.12 + (pet ? -0.33 : attention * 0.3) + flick * 0.22, (k ? -1 : 1) * flick * 0.8, (k ? -1 : 1) * (0.31 - attention * 0.15 + flick * 0.19));
+        ear.rotation.set(-0.12 + (attention * 0.3 * (1 - relaxed) - 0.33 * relaxed) + flick * 0.22, (k ? -1 : 1) * flick * 0.8, (k ? -1 : 1) * (0.31 - attention * 0.15 + flick * 0.19));
       });
       tail.rotation.set(0.1, 0, 0.1 * Math.sin(t * 1.1 + rest) + 0.3 * Math.max(0, Math.sin(t * 0.5 + rest)) * Math.sin(t * 5.2));
       // A slow breath through the barrel, keeping the feet planted at ground level.
-      root.scale.x = 1 + 0.009 * Math.sin(t * 1.5 + rest);
+      barrel.scale.x = 1 + 0.009 * Math.sin(t * 1.5 + rest);
     },
   };
 }

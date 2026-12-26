@@ -40,10 +40,17 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     add(rope, shapes.torus(0.027, 0.005, 6, 16).rotateY(Math.PI / 2), mats.iron, 0, 0, 0);
     add(rope, shapes.torus(0.014, 0.004, 5, 12), mats.iron, 0, -0.042, 0);
     add(rope, shapes.cylinder(0.007, 0.007, 0.47, 6), mats.sack, 0, -0.288, 0);
-    bucket(rope, mats, 0, -BEAM.drop, 0);
-    return rope;
+    const hook = new Node();
+    hook.position.y = 0.442 - BEAM.drop;
+    rope.add(hook);
+    const pail = bucket(hook, mats, 0, -0.442, 0);
+    const water = pail.getObjectByName('bucket water')!;
+    const spill = add(body.root, shapes.cylinder(0.011, 0.018, 1, 6), mats.water, 0, 0, 0);
+    spill.castShadow = false;
+    spill.name = 'bucket stream';
+    return { rope, hook, water, side, spill, full: 0 };
   });
-  const across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
+  const lip = new Vec3(), across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
   const level = new Quat(), swung = new Quat();
   const swing = new Node();
   const { j } = body;
@@ -74,10 +81,29 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     }
     // (what the back and the beam are turned by undone, but for the way he faces: the ropes hang by their own weight)
     beam.getWorldQuaternion(level).invert().multiply(body.root.getWorldQuaternion(swung));
-    pails.forEach((pail, k) => {
+    pails.forEach((entry, k) => {
+      const { rope, hook, water, spill, side } = entry;
       const wide = 0.03 + 0.06 * Math.min(1, speed);
       swing.rotation.set(Math.sin(t * 4.1 + k) * wide, 0, Math.sin(t * 2.9 + k * 2) * wide * 0.6);
-      pail.quaternion.copy(level).multiply(swing.quaternion);
+      rope.quaternion.copy(level).multiply(swing.quaternion);
+      const pouring = routine.action === 'tip' && routine.reach === side;
+      const tilt = pouring ? Math.sin(Math.PI * routine.u) : 0;
+      hook.rotation.z = side * tilt * 1.47;
+      if (routine.action === 'lift') entry.full = Math.min(1, routine.u * 2);
+      if (pouring) entry.full = Math.min(entry.full, Math.max(0, 1 - (routine.u - 0.18) * 2));
+      const fill = Math.min(entry.full, Math.max(0, 1 - 1.2 * tilt));
+      water.visible = fill > 0.025;
+      water.position.y = 0.016 + 0.204 * fill;
+      water.scale.setScalar(0.84 + 0.16 * fill);
+      // Undo both the rope swing and the bail tilt, leaving only his heading.
+      water.quaternion.multiplyQuaternions(swing.quaternion, hook.quaternion).invert();
+      spill.visible = pouring && tilt > 0.52 && entry.full > 0;
+      if (spill.visible) {
+        body.root.worldToLocal(hook.localToWorld(lip.set(-0.16 * side, -0.172, 0)));
+        const width = Math.min(1, (tilt - 0.52) * 5, entry.full * 6);
+        spill.position.set(lip.x, lip.y / 2, lip.z);
+        spill.scale.set(width, lip.y, width);
+      }
     });
   };
 }

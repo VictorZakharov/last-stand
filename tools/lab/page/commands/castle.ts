@@ -31,6 +31,27 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const { seatSpot } = await import('../../../../src/world/seats');
     const { standAt } = await import('../decorStand');
     const hero = G.player, sitting = hero.sitting;
+    const { breaches, drawnHand, measureBody } = await import('../../../../src/entities/models/anatomy');
+    const extension = new Map<string, number>();
+    function pose(label: string, done: boolean) {
+      const joints = hero.model.joints!;
+      const angles = measureBody(joints, { L: drawnHand(joints.handL), R: drawnHand(joints.handR) });
+      if (sitting.drawingChair) {
+        const bad = breaches(angles, 5).find(({ name }) => /^(shoulder|elbow|wrist)/.test(name));
+        if (bad) throw Error(label + ' ' + bad.name + ' out of range by ' + bad.by.toFixed(1) + ' degrees');
+      }
+      const low = Math.min(angles['hipL.flexion'], angles['hipR.flexion']);
+      extension.set(label, Math.min(extension.get(label) ?? Infinity, low));
+      return done;
+    }
+    const benches = G.arena.seats.filter(s => s.outline.some(part => part.root.name === 'hall bench'));
+    if (benches.length !== 4) throw Error('Missing great hall benches');
+    for (const bench of benches) {
+      if (!seatSpot(bench, (bench.ax + bench.bx) / 2, (bench.az + bench.bz) / 2, hero.radius)) {
+        throw Error('Blocked hall bench at ' + [bench.ax, bench.az]);
+      }
+    }
+    lines.push('Four great hall benches reachable');
     const beds = G.arena.seats.filter(s => s.bed);
     const chairs = G.arena.seats.filter(s => s.tap && s.entry);
     if (beds.length !== 10 || chairs.length < 10) throw Error('Missing Castle seats or beds');
@@ -50,7 +71,7 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
         await lab.until(() => {
           const phase = sitting.walking ? 'walk' : sitting.placed ? 'on bed' : sitting.asking ? 'sit' : 'idle';
           if (!trace.at(-1)?.startsWith(phase)) trace.push(phase + ' ' + hero.pos.toArray().join(','));
-          return Math.abs(sitting.pose?.recline ?? 0) === 1;
+          return pose('bed ' + phase, Math.abs(sitting.pose?.recline ?? 0) === 1);
         }, 650, 'Did not lie down on ' + floor)
           .catch(e => { throw Error(e.message + ' ' + trace.join(' → ')); });
         const head = hero.model.joints!.head.getWorldPosition(hero.pos.clone());
@@ -60,17 +81,18 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
           throw Error('Head off pillow on ' + floor + ' by ' + [along, high]);
         }
         await lab.step(1, () => ({ keys: ['e'] }));
-        await lab.until(() => !sitting.under, 450, 'Did not get off the bed');
+        await lab.until(() => pose('leave bed', !sitting.under), 450, 'Did not get off the bed');
       }
     }
     const chair = chairs[0], from = chair.entry!;
     await standAt(lab, from.x, from.z, 0, 'top', chair.floor);
     if (!sitting.useAt(hero, chair)) throw Error('Chair rejected tap');
-    await lab.until(() => sitting.sat, 560, 'Could not sit in the chair at ' + [chair.ax, chair.az, chair.floor]
+    await lab.until(() => pose('chair entry', sitting.sat), 560, 'Could not sit in the chair at ' + [chair.ax, chair.az, chair.floor]
       + ' from ' + [from.x, from.z] + ': ' + (sitting.walking ? 'still walking' : 'not walking'));
     if (sitting.pose?.recline !== undefined || sitting.seat !== chair) throw Error('Wrong chair pose');
     await lab.step(1, () => ({ keys: ['e'] }));
-    await lab.until(() => !sitting.under, 340, 'Could not leave the chair');
+    await lab.until(() => pose('chair exit', !sitting.under), 340, 'Could not leave the chair');
+    lines.push('Minimum hip flexion in degrees ' + [...extension].map(([key, v]) => key + ' ' + v.toFixed(1)).join(', '));
     lines.push(beds.length + ' accessible beds, lay down on both floors and used a chair');
     await standAt(lab, 0, 8, 0, 'top', 0);
   }
@@ -104,6 +126,13 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     }
     lines.push('Speakers present ' + (speakers.length - missing.length) + '/' + speakers.length);
     await lab.step(20);
+    if (door === 'castleArch') {
+      const { seatSpot } = await import('../../../../src/world/seats');
+      const chair = G.arena.seats.find(s => s.outline.some(part => part.root.name === 'castellan chair'));
+      if (!chair) throw Error('Castellan chair missing from ' + G.arena.seats.map(s => s.outline[0]?.root.name));
+      if (!seatSpot(chair, chair.ax, chair.az, G.player.radius)) throw Error('Blocked castellan chair');
+      lines.push('Castellan chair reachable');
+    }
     if (room === 'castleKeep') {
       // The lab normally suppresses sitting on every hero to keep unrelated scenes still.
       const hero = G.player, couldSit = hero.sits;

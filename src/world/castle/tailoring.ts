@@ -284,14 +284,8 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
   fitting(shapes.box(0.04, 0.075, 0.038), look.belt);
   fitting(shapes.torus(0.021, 0.005, 5, 12).translate(0, -0.023, 0.024), 0xce9c53, true);
   if (id === 'housekeeper' || id === 'gateSergeant' || id === 'castellan') {
-    // Ring of warded keys.
-    for (let i = -1; i <= 1; i++) {
-      const a = i * 0.33, l = 0.107 + 0.014 * i, c = i ? 0xb68849 : 0xe8c36e;
-      fitting(shapes.torus(0.015, 0.004, 5, 10).translate(i * 0.016, -0.051, 0.038), c, true);
-      for (const [w, h, x, y] of [[0.008, l, 0, -l / 2], [0.018, 0.021, 0.01, 0.013 - l]]) {
-        fitting(shapes.box(w, h, 0.009).translate(x, y, 0).rotateZ(a).translate(i * 0.016, -0.063, 0.041), c, true);
-      }
-    }
+    // The ring lifts off this leather loop for inspection (acts.ts keyRing).
+    fitting(shapes.torus(0.012, 0.0025, 5, 9).rotateY(Math.PI / 2).translate(0, -0.048, 0.022), thread, true);
   } else if (id === 'chronicler' || id === 'page' || id === 'gardener') {
     // Waxed leather slip with feather pens or freshly cut sprigs.
     fitting(shapes.cylinder(0.048, 0.039, 0.146, 10).translate(0, -0.084, 0.03), 0x6e4029);

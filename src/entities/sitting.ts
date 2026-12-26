@@ -9,6 +9,7 @@
 import { Ray, Vec3 } from '../engine/api/index.ts';
 import { chairFacing, chairHands, chairPlace, ROUND_CHAIR } from './chair';
 import type { Hand } from './models/hands';
+import type { Joints } from './models/rig';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { chairGoesTo } from './partnerChair';
@@ -145,8 +146,8 @@ export class Sitting {
   get chairShare(): number { return this.drawingChair ? this.u : 0; }
   /** Whether `seat`'s chair is his to move here: drawn by him, or sat on. */
   holdsChair(seat: Seat): boolean { return this.seat === seat && (this.drawingChair || this.sat); }
-  drawChair(hands: { L: Hand; R: Hand }): void {
-    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R, this.size);
+  drawChair(hands: { L: Hand; R: Hand }, joints?: Joints): void {
+    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R, this.size, joints);
   }
 
   /** A game takes the same route and seat as E on its chair. */

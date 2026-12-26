@@ -27,6 +27,27 @@ function shutBook(node: Node, mats: CastleMats, wide: number, thick: number, dee
   fine(board(book, wide * 0.5, 0.0012, 0.006, 0.01, thick, -deep * 0.28, mats.gold, { ease: 0 }));
 }
 
+/** A loose leaf lifted from the gutter. Each face samples its half of the illuminator's spread. */
+export function turningLeaf(parent: Node, mats: CastleMats, wide: number, deep: number): Node {
+  const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED.pages);
+  const laid = new Laid();
+  for (const side of [1, -1]) {
+    let edge: number[] = [];
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8, bow = Math.sin(Math.PI * t) * 0.012;
+      const normal = V(-side * Math.cos(Math.PI * t) * 0.038 / wide, side, 0).normalize();
+      const u = (u0 + u1 + side * t * (u1 - u0)) / 2;
+      const line = [laid.corner(V(t * wide, bow, deep / 2), normal, u, v1),
+        laid.corner(V(t * wide, bow, -deep / 2), normal, u, v0)];
+      if (edge.length) laid.quad(edge[0], edge[1], line[1], line[0], V(0, side, 0));
+      edge = line;
+    }
+  }
+  const leaf = add(parent, laid.geometry(), mats.painted);
+  leaf.name = 'turning leaf';
+  return leaf;
+}
+
 /** A pile of books lying one on another, each turned a little. */
 export function bookPile(node: Node, mats: CastleMats, x: number, y: number, z: number, count: number, seed: number): void {
   const rng = mulberry(seed);

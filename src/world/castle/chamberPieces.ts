@@ -11,7 +11,7 @@ import { board, boss, crest, cushion, fine, framed, frieze, padded, relief, SECT
 import { add, drum } from './kit';
 import type { CastleMats } from './mats';
 import { rest } from './rest';
-import { BOWL, candle, casket, chamberstick, FLASK, jug, rolls, sheetOf, vessel } from './wares';
+import { bent, BOWL, candle, casket, chamberstick, jug, rolls, sheetOf, vessel } from './wares';
 import { foldedUp, overAnEdge, wovenPatch } from './woollens';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -77,6 +77,24 @@ export function linenThings(node: Node, mats: CastleMats, y: number): void {
     stalk.rotation.y = (k - 3) * 0.05;
     fine(add(node, shapes.sphere(0.008, 6, 4), mats.blanket, 0.51 - Math.abs(k - 3) * 0.004, y + 0.256, 0.044 + k * 0.009)).scale.set(2.6, 1, 1);
   }
+  // A mending kit beside the finished pile, with a thread left trailing to the pin cushion.
+  const sewing = framed(node, 0.612, y, -0.232, 0.09);
+  for (const side of [-1, 1]) {
+    const spool = framed(sewing, side * 0.045, 0, 0);
+    for (const h of [0, 0.074]) fine(drum(spool, 0.038, 0.037, 0.009, 0, h, 0, mats.timber, 11));
+    fine(drum(spool, 0.026, 0.03, 0.065, 0, 0.009, 0, side < 0 ? mats.madder : mats.canvas, 11));
+    fine(drum(spool, 0.007, 0.007, 0.004, 0, 0.083, 0, mats.dark, 8));
+  }
+  const pad = framed(sewing, -0.146, 0.034, 0);
+  fine(add(pad, shapes.sphere(0.055, 10, 6), mats.velvet)).scale.y = 0.63;
+  for (let k = -1; k <= 1; k++) {
+    const pin = framed(pad, k * 0.017, 0.018, k * k * 0.015);
+    pin.rotation.z = -k * 0.38;
+    fine(drum(pin, 0.0016, 0.0016, 0.05, 0, 0, 0, mats.steel, 4));
+    fine(add(pin, shapes.sphere(0.005, 6, 4), k ? mats.gold : mats.page, 0, 0.05, 0));
+  }
+  fine(bent(sewing, [V(-0.045, 0.038, 0.029), V(-0.088, 0.012, 0.059), V(-0.129, 0.003, 0.056),
+    V(-0.159, 0.017, 0.036)], 0.0018, mats.madder, 10, 4));
   const iron = framed(node, -0.62, y, 0.12, 0.5);
   add(iron, shapes.cylinder(0.055, 0.058, 0.035, 3), mats.iron, 0, 0.018, 0).scale.set(0.85, 1, 1.6);
   for (const end of [-1, 1]) fine(drum(iron, 0.006, 0.006, 0.05, 0, 0.034, end * 0.04, mats.iron, 6));
@@ -120,7 +138,14 @@ export function writingDesk(node: Node, mats: CastleMats, y: number): void {
   bookPile(node, mats, 0.72, y + 0.002, -0.24, 3, 6);
   sheetOf(node, mats, 'letter', 0.2, 0.28, -0.52, y + 0.003, 0.2, 0.3);
   sheetOf(node, mats, 'letter', 0.2, 0.28, -0.5, y + 0.005, 0.17, 0.08);
-  vessel(node, FLASK.map(([r, up]) => [r * 0.7, up * 0.42] as const), 0.42, y + 0.002, 0.16, mats.dark, 11);
+  // A low, broad inkstand with a bronze lip. The working nib clears the rim on both strokes.
+  const well = framed(node, 0.37, y, 0.29, 0);
+  vessel(well, [[0, 0], [0.058, 0], [0.059, 0.007], [0.048, 0.014], [0.052, 0.045], [0.043, 0.059],
+    [0.039, 0.073], [0.03, 0.079], [0.027, 0.078], [0.026, 0.05], [0, 0.049]], 0, 0, 0, mats.glazed, 14);
+  fine(add(well, shapes.torus(0.035, 0.006, 5, 14).rotateX(Math.PI / 2), mats.copper, 0, 0.076, 0));
+  add(well, shapes.circle(0.027, 14).rotateX(-Math.PI / 2), mats.dark, 0, 0.073, 0);
+  for (let k = 0; k < 8; k++) fine(stud(well, Math.sin(k * Math.PI / 4) * 0.051, 0.041,
+    Math.cos(k * Math.PI / 4) * 0.051, 0.004, mats.copper));
   vessel(node, [[0, 0], [0.034, 0], [0.036, 0.01], [0.026, 0.02], [0.03, 0.06], [0.026, 0.06], [0, 0.03]], 0.42, y + 0.002, -0.02, mats.gold, 11);
   for (const [lean, back] of [[0.05, -0.03], [-0.035, -0.05]]) {
     feather(node, mats, [V(0.42, y + 0.022, -0.02), V(0.42 + lean * 0.4, y + 0.07, -0.02 + back * 0.4), V(0.42 + lean, y + 0.13, -0.02 + back),

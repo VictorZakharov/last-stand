@@ -2,11 +2,12 @@
 // a moment at a time, and the tools in their hands. A hand's place is in the body's own frame: x to its left, z ahead.
 import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
 import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
-import { Mat4, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
+import { Mat4, mergeGeometries, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
+import { fistAxisLocal, hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp, TAU } from '../../util';
+import { turningLeaf } from './bound';
 import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD } from './fist';
 import type { Body, Doing } from './folk';
@@ -14,6 +15,7 @@ import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher } from './serving';
 import { tongsOf } from './smithTools';
+import { shield as paintedShield } from './wares';
 import { yoke } from './yoke';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -145,6 +147,30 @@ function put(parent: Node, geometry: Geometry, material: Material, x = 0, y = 0,
   return mesh;
 }
 
+/** Small metal fittings stay rigid in their parent's frame. Merge them at build
+ *  time just like the still room, leaving named contact points and hinges intact. */
+function fittings(part: Node): void {
+  const sets = new Map<Material, Mesh[]>();
+  for (const child of part.children) {
+    const mesh = child as Mesh;
+    if (!mesh.isMesh || mesh.name || Array.isArray(mesh.material)) continue;
+    const set = sets.get(mesh.material) ?? [];
+    set.push(mesh);
+    sets.set(mesh.material, set);
+  }
+  for (const [material, set] of sets) {
+    if (set.length < 2) continue;
+    const indexed = set.every(mesh => mesh.geometry.index);
+    const pieces = set.map(mesh => {
+      mesh.updateMatrix();
+      part.remove(mesh);
+      const g = mesh.geometry;
+      return (!indexed && g.index ? g.toNonIndexed() : g).applyMatrix4(mesh.matrix);
+    });
+    put(part, mergeGeometries(pieces), material);
+  }
+}
+
 /** A tool's handle in `hand`'s fist, `tilt` (rad) off the forearm's line towards straight ahead: its node, +y along it
  *  from where it's held. */
 function gripped(joint: Node, hand: Hand, r: number, tilt: number, aside = 0): Node {
@@ -190,6 +216,11 @@ function spear(body: Body, mats: CastleMats): Node {
   blade.scale.z = 0.35;
   put(node, shapes.cylinder(0.022, 0.026, 0.12, 8), mats.iron, 0, SPEAR.high - 0.05, 0);
   for (const y of [0.04, 1.07, 1.31, 2.12]) put(node, shapes.cylinder(0.023, 0.023, 0.033, 10), mats.gold, 0, y, 0);
+  for (const y of [0.101, SPEAR.high - 0.147]) {
+    put(node, shapes.cylinder(0.02, 0.021, 0.058, 10), mats.iron, 0, y);
+    put(node, shapes.torus(0.021, 0.003, 4, 10).rotateX(Math.PI / 2), mats.gold, 0, y + 0.019);
+  }
+  fittings(node);
   return grip;
 }
 
@@ -213,30 +244,30 @@ export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
   shield.name = 'practice shield';
   shield.position.z = 0.076;
   handle.add(shield);
-  put(shield, shapes.cylinder(0.31, 0.31, 0.028, 28).rotateX(Math.PI / 2), mats.boards);
-  put(shield, shapes.torus(0.303, 0.017, 6, 28), mats.iron);
-  for (const side of [-1, 1]) {
-    put(shield, shapes.circle(0.286, 12, side > 0 ? 0 : Math.PI, Math.PI / 2), colour, 0, 0, 0.015);
+  // Match the armoury's painted shields. The boss crown is 78 mm ahead
+  // of the grip's shield frame, the point the opposing blade meets.
+  paintedShield(shield, mats, 0, 0, -0.008, 0.304, blue ? 'star' : 'bars');
+  put(shield, shapes.circle(0.302, 24).rotateY(Math.PI), mats.boards, 0, 0, -0.027);
+  for (const y of [-0.1, 0.1]) {
+    put(shield, shapes.roundedBox(0.478, 0.036, 0.013, 1, 0.004), mats.timber, 0, y, -0.032);
+    for (const side of [-1, 1]) put(shield, shapes.sphere(0.009, 6, 4), mats.iron, side * 0.204, y, -0.038);
   }
-  put(shield, shapes.torus(0.228, 0.006, 4, 28), mats.straw, 0, 0, 0.016);
-  put(shield, shapes.sphere(0.082, 14, 8).scale(1, 1, 0.78), mats.iron, 0, 0, 0.011);
-  put(shield, shapes.torus(0.084, 0.009, 5, 18), mats.gold, 0, 0, 0.02);
-  for (let i = 0; i < 10; i++) {
-    const a = TAU * i / 10;
-    put(shield, shapes.sphere(0.011, 6, 4), mats.gold, Math.cos(a) * 0.262, Math.sin(a) * 0.262, 0.017);
-  }
+  fittings(shield);
+  fittings(handle);
+  fittings(sword);
   const point = guide(body, body.hands.R, sword, 0.016, V(1, 0, 0));
   const brace = guide(body, body.hands.L, handle, 0.017);
-  const grip = new Vec3(), towards = new Vec3(), guard = new Vec3();
+  const grip = new Vec3(), towards = new Vec3(), target = new Vec3(), guard = new Vec3();
   return {
     shield,
     block(tilt: number) { brace(0, 1, tilt); },
     strike(other: Node, wind: number, cut: number, side: number, kick: number, line = 0, release = 0) {
+      other.localToWorld(target.set(0, 0, 0.078));
+      body.root.worldToLocal(target);
       // The hand moves slightly as the grip turns. Refine the direction from the seated hilt.
       for (let pass = 0; pass < 2; pass++) {
         body.root.worldToLocal(sword.getWorldPosition(grip));
-        other.localToWorld(towards.set(0, 0, 0.078));
-        body.root.worldToLocal(towards).sub(grip).normalize();
+        towards.subVectors(target, grip).normalize();
         guard.set(-0.17 - side * wind * 0.74, 0.92 - 0.26 * wind, 0.36 - 0.88 * wind).normalize();
         if (line > 0) guard.lerp(towards, wind * 0.85);
         if (line < 0) guard.y -= 1.25 * wind;
@@ -250,34 +281,29 @@ export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
 }
 
 const aim = new Vec3();
-/** a hand's turn, kept while its fingers are posed */
-const laid = new Quat();
 
 /** What `id` carries, put in their hands: called with the body at rest, before it's first posed. Gives what must be moved
  *  each frame, by the time and the speed it's walked at. */
-export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, inside = false): Carry | null {
+export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, inside = false, upper = false): Carry | null {
   const { j, hands } = body;
   updateJoints(j.root);
   if (id === 'guard') {
     const held = spear(body, mats);
     const align = guide(body, hands.R, held, 0.018);
     const shaft = held.children[0];
-    return (_t, speed, _deed, _dt, routine) => {
-      j.handL.rotation.x += routine.palm * (1 - routine.brow);
-      // (as `handwork` has turned it to his brow: posing the fingers squares the hand to the wrist again)
-      laid.copy(hands.L.vis.quaternion);
-      poseHand(hands.L, routine.curl, 0.21, routine.point ? 1 : 0);
-      if (routine.brow) hands.L.vis.quaternion.copy(laid);
+    return (_t, speed) => {
       align(0, 1, 0);
       const grip = body.root.worldToLocal(held.getWorldPosition(aim));
       shaft.position.y = 0.09 * Math.min(speed, 1) - grip.y;
     };
   }
+  if (id === 'gateSergeant' || id === 'housekeeper') return keyRing(body, mats, id === 'gateSergeant');
   if (id === 'smith') {
     const hammerGrip = gripped(j.handR, hands.R, 0.015, 1.05);
     put(hammerGrip, shapes.cylinder(0.013, 0.015, 0.36, 8), mats.planks, 0, 0.12, 0);
     for (let i = 0; i < 4; i++) put(hammerGrip, shapes.cylinder(0.017, 0.017, 0.025, 8), mats.leather, 0, i * 0.03 - 0.048);
     put(hammerGrip, shapes.roundedBox(0.082, 0.078, 0.15, 2, 0.008), mats.cast, 0, 0.29, 0).name = 'hammer head';
+    fittings(hammerGrip);
     const tongs = gripped(j.handL, hands.L, 0.014, 1.0);
     tongs.name = 'smith tongs';
     const work = tongsOf(tongs, mats);
@@ -304,19 +330,38 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     feather(plume, mats, [V(-0.02, 0, 0), V(0.09, 0.006, 0), V(0.18, 0.022, 0), V(0.27, 0.052, 0)], 0.017);
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
     const write = guide(body, hands.R, quill, 0.004);
-    const pen: Carry = (_t, _speed, deed, _dt, { action }) => {
-      quill.visible = deed === 'ledger' || action === 'dip' || action === 'read' || action === 'inspect';
-      if (quill.visible) write(0.35, -1, 0.39);
+    const leaf = turningLeaf(body.root, mats, inside ? 0.295 : 0.246, inside ? 0.41 : 0.35);
+    const scale = body.root.scale.y;
+    leaf.position.set(0, (inside ? 0.926 : 0.933) / scale, (inside ? 0.7 : 0.64) / scale);
+    const ink = V(-0.37, 0.963, 0.61).multiplyScalar(1 / scale), nib = new Vec3();
+    const pen: Carry = (_t, _speed, deed, _dt, { action, u }) => {
+      quill.visible = deed === 'ledger' || action === 'dip' || action === 'read' || (inside && action === 'inspect');
+      leaf.visible = action === 'turnPage';
+      if (leaf.visible) leaf.rotation.z = u * Math.PI;
+      if (quill.visible) {
+        if (action === 'dip') {
+          for (let pass = 0; pass < 3; pass++) {
+            body.root.worldToLocal(quill.getWorldPosition(nib)).sub(ink);
+            write(-nib.x, -nib.y, -nib.z);
+          }
+        } else if (action === 'inspect') write(0.25, 0.94, 0.25);
+        else write(0.35, -1, 0.39);
+      }
     };
     if (id === 'chronicler') return pen;
-    const keys = new Node();
-    keys.position.set(0.17, 0.02, 0.05);
-    j.hips.add(keys);
-    put(keys, shapes.torus(0.035, 0.004, 5, 16), mats.steel);
-    for (let k = -2; k <= 2; k++) {
-      put(keys, shapes.box(0.008, 0.075, 0.004), mats.steel, k * 0.011, -0.07, 0).rotation.z = k * 0.12;
-    }
-    return pen;
+    const stamp = gripped(j.handR, hands.R, 0.017, 0.2);
+    stamp.name = 'signet';
+    put(stamp, shapes.cylinder(0.017, 0.018, 0.142, 10), mats.timber);
+    put(stamp, shapes.sphere(0.024, 10, 7), mats.leather, 0, -0.073);
+    put(stamp, shapes.cylinder(0.03, 0.023, 0.024, 12), mats.gold, 0, 0.072);
+    const seal = guide(body, hands.R, stamp, 0.017, V(1, 0, 0));
+    const inspect = keyRing(body, mats, false);
+    return (t, speed, deed, dt, routine) => {
+      pen(t, speed, deed, dt, routine);
+      stamp.visible = routine.action === 'stamp';
+      if (stamp.visible) seal(0.03, -1, 0.14);
+      inspect(t, speed, deed, dt, routine);
+    };
   } else if (id === 'quartermaster') {
     // (the sword he's at, held across him by its hilt)
     const sword = gripped(j.handL, hands.L, 0.014, 1.2, 1.1);
@@ -324,13 +369,22 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(sword, shapes.box(0.19, 0.024, 0.026), mats.iron, 0, 0.09, 0);
     put(sword, shapes.cylinder(0.014, 0.014, 0.15, 8), mats.leather);
     put(sword, shapes.sphere(0.022, 10, 8), mats.iron, 0, -0.09, 0);
+    fittings(sword);
     const cloth = put(j.handR, shapes.sphere(0.055, 10, 8).scale(1.2, 0.74, 1), mats.canvas, 0, -0.1, -0.03);
     cloth.name = 'oiling cloth';
     sword.name = 'polished sword';
     const lay = guide(body, hands.L, sword, 0.014);
     const at = new Vec3(), hilt = new Vec3();
     let working = 0;
-    return (_t, _speed, deed, dt) => {
+    return (_t, _speed, deed, dt, { action, u }) => {
+      cloth.visible = action === 'hone' || action === 'polish';
+      sword.visible = action !== 'warm';
+      if (!sword.visible) return;
+      if (action === 'weigh' || action === 'sight') {
+        const tilt = Math.sin(TAU * u) * (action === 'weigh' ? 0.32 : 0.08);
+        lay(-0.32, tilt, 1);
+        return;
+      }
       working = damp(working, deed === 'polish' ? 1 : 0, 12, dt);
       for (let pass = 0; pass < 2; pass++) {
         body.root.worldToLocal(sword.getWorldPosition(hilt));
@@ -341,6 +395,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
   } else if (id === 'page') {
     const jug = gripped(j.handL, hands.L, 0.013, Math.PI / 2 + 0.05);
     pitcher(jug, mats);
+    fittings(jug);
     const cloth = napkin(body, mats);
     const stream = put(body.root, shapes.cylinder(0.009, 0.006, 1, 6), mats.water);
     stream.name = 'pouring water';
@@ -350,12 +405,14 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const level = guide(body, hands.L, jug, 0.013);
     jug.name = 'serving pitcher';
     let tilt = 0;
-    return (_t, _speed, deed, dt) => {
+    return (_t, _speed, deed, dt, { action }) => {
+      jug.visible = !upper || action === 'toast';
+      stream.visible = false;
+      cloth(jug.visible);
+      if (!jug.visible) { tilt = 0; return; }
       const lift = body.root.worldToLocal(j.handL.getWorldPosition(aim)).y - 1.12;
       tilt = damp(tilt, deed === 'lay' ? 1.24 * Math.max(0, Math.min(1, lift / 0.12)) : 0, 13, dt);
       level(0, Math.cos(tilt), Math.sin(tilt));
-      cloth();
-      stream.visible = false;
       if (deed !== 'lay' || tilt < 0.93) return;
       const [x, z] = body.root.position.x < 0 ? KEEP_PLACES.tableWest : KEEP_PLACES.tableEast;
       jug.localToWorld(lip.set(0, 0.13, 0.16));
@@ -374,21 +431,31 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     brush.name = 'grooming brush';
     put(brush, shapes.roundedBox(0.06, 0.15, 0.03, 2, 0.01), mats.planks, 0, 0, 0.02);
     for (let i = -3; i <= 3; i++) put(brush, shapes.box(0.05, 0.015, 0.028), mats.straw, 0, i * 0.019, 0.046);
+    for (const side of [-1, 1]) put(brush, shapes.box(0.006, 0.137, 0.011), mats.leather, side * 0.029, 0, 0.029);
+    fittings(brush);
+    const morsel = put(hands.L.vis, shapes.sphere(0.03, 9, 6).scale(1, 1.2, 0.72), mats.straw, 0, -0.09, -0.041);
+    morsel.name = 'oats';
+    const pad = put(j.handL, shapes.roundedBox(0.119, 0.132, 0.033, 2, 0.01), mats.leather, 0, -0.084, -0.038);
     const comb = guide(body, hands.R, brush, 0.02);
-    return (_t, _speed, deed, _dt, { action }) => {
+    return (_t, _speed, deed, _dt, { action, u }) => {
+      morsel.visible = action === 'feed' && u < 0.74;
+      if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
+      pad.visible = action === 'brush';
       brush.visible = deed === 'groom' || action === 'brush' || action === 'inspect';
-      if (brush.visible) comb(0, 1, -0.2);
+      if (brush.visible) comb(action === 'inspect' ? 0.56 : 0, 1, action === 'brush' ? 0.22 : -0.2);
     };
   } else if (id === 'cook') {
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);
     ladle.name = 'cook ladle';
     put(ladle, shapes.cylinder(0.011, 0.013, 0.71, 8), mats.planks, 0, 0.26, 0);
     put(ladle, shapes.sphere(0.05, 12, 8), mats.planks, 0, 0.61, 0).scale.y = 0.6;
+    const rolling = inside ? rollingPin(body, mats) : undefined;
     const stir = guide(body, hands.R, ladle, 0.013);
     let working = 0;
     return (_t, _speed, deed, dt, { action, u }) => {
+      rolling?.(action === 'roll', u);
       const skim = action === 'sample' ? Math.sin(Math.PI * u) : 0;
-      ladle.visible = deed === 'stir' || action === 'sample' || action === 'season' || action === 'fan';
+      ladle.visible = deed === 'stir' || action === 'sample';
       working = damp(working, ladle.visible ? 1 : 0, 9, dt);
       if (ladle.visible) stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + (inside ? 1.23 : 0.59) * working);
     };
@@ -461,4 +528,68 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     };
   } else if (id === 'carrier') return yoke(body, mats);
   return null;
+}
+
+/** Only one ring per uniform. The gate sergeant inspects two different objects. */
+function keyRing(body: Body, mats: CastleMats, gate: boolean): Carry {
+  const { j, hands } = body;
+  const keys = new Node();
+  keys.name = 'warded keys';
+  keys.position.set(0.168, 1.002 - j.P.hipY, 0.144);
+  j.hips.add(keys);
+  put(keys, shapes.torus(0.035, 0.004, 5, 16), mats.steel);
+  for (let k = -2; k <= 2; k++) {
+    const a = k * 0.31;
+    put(keys, shapes.torus(0.009, 0.0025, 4, 8).rotateY(Math.PI / 2).translate(0, -0.034, 0).rotateZ(a), mats.gold);
+    put(keys, shapes.box(0.006, 0.062, 0.005).translate(0, -0.073, 0).rotateZ(a), mats.steel);
+    put(keys, shapes.box(0.015, 0.012, 0.005).translate(0.005, -0.099, 0).rotateZ(a), mats.gold);
+  }
+  fittings(keys);
+  const belt = keys.position.clone(), offered = new Vec3();
+  const token = gate ? put(hands.R.vis, shapes.cylinder(0.025, 0.025, 0.006, 10).rotateX(Math.PI / 2),
+    mats.gold, 0, -0.088, -0.036) : null;
+  const hand = gate ? hands.R : hands.L;
+  return (t, _speed, _deed, _dt, { action, reach, u }) => {
+    const checking = action === 'inspect';
+    const coin = checking && gate && reach < -0.2;
+    if (token) token.visible = coin;
+    keys.position.copy(belt);
+    keys.rotation.z = 0;
+    if (!checking) return;
+    const lifted = Math.min(1, Math.sin(Math.PI * u) * 2.9);
+    poseHand(hand, coin ? 0.47 : 0.3 + 0.34 * lifted, 0.1);
+    if (coin) return;
+    hand.vis.localToWorld(offered.set(0, -0.121, -0.028));
+    keys.position.lerp(j.hips.worldToLocal(offered), lifted);
+    keys.rotation.z = Math.sin(t * 6) * 0.16 * lifted;
+  };
+}
+
+/** A maple roller. Each hand closes around its own end, then the axle is fitted
+ *  through the two grips. The barrel turns by the distance rolled on the board. */
+function rollingPin(body: Body, mats: CastleMats) {
+  const axle = new Node();
+  axle.name = 'rolling pin';
+  body.root.add(axle);
+  put(axle, shapes.cylinder(0.015, 0.015, 0.51, 10), mats.planks);
+  const drum = put(axle, shapes.cylinder(0.042, 0.042, 0.304, 16), mats.timber);
+  for (const side of [-1, 1]) put(axle, shapes.cylinder(0.034, 0.034, 0.01, 12), mats.gold, 0, side * 0.153);
+  fittings(axle);
+  const left = new Vec3(), right = new Vec3(), axis = V(1, 0, 0), up = V(0, 1, 0), world = new Vec3();
+  return (rolling: boolean, phase: number) => {
+    axle.visible = rolling;
+    if (!rolling) return;
+    for (let pass = 0; pass < 2; pass++) {
+      world.copy(axis).transformDirection(body.root.matrixWorld);
+      for (const hand of [body.hands.L, body.hands.R]) {
+        hold(hand, world, 0.015);
+        const at = hand.s > 0 ? left : right;
+        body.root.worldToLocal(hand.vis.localToWorld(fistAxisLocal(hand, 0.015, at)));
+      }
+      axis.subVectors(left, right).normalize();
+    }
+    axle.position.lerpVectors(left, right, 0.5);
+    axle.quaternion.setFromUnitVectors(up, axis);
+    drum.rotation.y = -0.092 * Math.sin(phase * TAU * 2) / 0.042;
+  };
 }

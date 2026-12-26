@@ -94,7 +94,11 @@ export function bucket(node: Node, mats: CastleMats, x: number, y: number, z: nu
   node.add(pail);
   coopered(pail, mats, [[0.128, 0], [0.145, 0.14], [0.16, 0.27]], 0, 0, 0, { hoops: [0.05, 0.215], broad: 0.026, wood: mats.planks, iron: mats.iron,
     staves: 13, thick: 0.014 });
-  add(pail, shapes.circle(0.142, 14).rotateX(-Math.PI / 2), mats.pool, 0, 0.21, 0);
+  // The tipped pail shows its lower staves and the underside of the floor.
+  add(pail, shapes.lathe([new Vec2(0, 0.002), new Vec2(0.127, 0.002), new Vec2(0.114, 0.016),
+    new Vec2(0, 0.016)], 13), mats.timber);
+  add(pail, shapes.lathe([new Vec2(0.145, 0.17), new Vec2(0.132, 0.14), new Vec2(0.114, 0.016)], 13), mats.planks);
+  add(pail, shapes.circle(0.142, 14).rotateX(-Math.PI / 2), mats.pool, 0, 0.21, 0).name = 'bucket water';
   for (const side of [-1, 1]) board(pail, 0.016, 0.075, 0.045, side * 0.157, 0.235, 0, mats.timber, { ease: 0.004 });
   add(pail, shapes.torus(0.157, 0.006, 5, 14, Math.PI), mats.iron, 0, 0.285, 0);
   fine(add(pail, shapes.cylinder(0.014, 0.014, 0.1, 8).rotateZ(Math.PI / 2), mats.planks, 0, 0.442, 0));

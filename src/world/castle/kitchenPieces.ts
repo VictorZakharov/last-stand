@@ -45,15 +45,31 @@ export function bakingThings(node: Node, mats: CastleMats, y: number): void {
   vessel(node, BOWL.map(([r, up]) => [r * 1.15, up * 1.25] as const), 0.84, y, -0.14, mats.glazed, 22);
   for (let k = 0; k < 6; k++) apple(node, mats, 0.84 + Math.cos(k * 2.4) * (k ? 0.085 : 0), y + (k ? 0.052 : 0.1),
     -0.14 + Math.sin(k * 2.4) * (k ? 0.085 : 0), k % 2 ? mats.red : mats.leaf, 0.045);
-  // (a rolling pin, a scraper, the flour's crock with its scoop, a jug of water)
-  const pin = framed(node, 0.45, y + 0.032, -0.1, Math.PI / 2 + 0.2);
-  fine(add(pin, shapes.cylinder(0.031, 0.031, 0.32, 12).rotateZ(Math.PI / 2), mats.planks));
-  for (const side of [-1, 1]) turned(pin, 'knob', 0.017, 0.085, side * 0.16, 0, 0, mats.timber, 8).rotation.z = -side * (Math.PI / 2);
+  // Flour sieve with a pegged rim and tensioned wires. Leave the space over
+  // the flour clear for the baker's moving pin.
+  const sieve = framed(node, 0.464, y, -0.146, 0.27);
+  vessel(sieve, [[0.134, 0], [0.14, 0], [0.143, 0.07], [0.14, 0.078], [0.133, 0.078], [0.134, 0]],
+    0, 0, 0, mats.planks, 20);
+  for (const dy of [0.012, 0.062]) fine(add(sieve, shapes.torus(0.142, 0.004, 4, 20).rotateX(Math.PI / 2), mats.copper, 0, dy, 0));
+  for (let i = -6; i <= 6; i++) {
+    const d = i * 0.02, end = Math.sqrt(0.135 ** 2 - d * d);
+    fine(pole(sieve, V(d, 0.018, -end), V(d, 0.018, end), 0.0016, mats.lead, 4));
+    fine(pole(sieve, V(-end, 0.021, d), V(end, 0.021, d), 0.0016, mats.lead, 4));
+  }
+  fine(add(sieve, shapes.sphere(0.082, 10, 5), mats.canvas, -0.028, 0.027, 0.019)).scale.set(1, 0.24, 0.78);
   board(node, 0.13, 0.003, 0.09, -0.4, y, -0.32, mats.steel, { ease: 0 }).rotation.y = 0.4;
   fine(board(node, 0.135, 0.022, 0.022, -0.42, y, -0.365, mats.timber)).rotation.y = 0.4;
   vessel(node, [[0, 0], [0.11, 0], [0.125, 0.04], [0.125, 0.16], [0.135, 0.17], [0.12, 0.17], [0.11, 0.12], [0, 0.125]], -0.98, y, -0.27, mats.clay, 16);
+  const flour = framed(node, -0.98, y + 0.13, -0.27);
+  fine(add(flour, shapes.sphere(0.107, 13, 6), mats.canvas)).scale.y = 0.32;
+  const scoop = framed(flour, -0.018, 0.027, 0, -0.34);
+  scoop.rotation.x = -0.62;
+  vessel(scoop, [[0, 0], [0.024, 0.004], [0.043, 0.03], [0.039, 0.03], [0.021, 0.009], [0, 0.005]],
+    0, 0, 0, mats.planks, 11);
+  fine(pole(scoop, V(0, 0.023, 0.028), V(0, 0.029, 0.228), 0.01, mats.timber));
+  fine(add(scoop, shapes.torus(0.015, 0.004, 4, 9).rotateX(Math.PI / 2), mats.timber, 0, 0.029, 0.237));
   jug(node, -0.68, y, -0.32, mats.clay, 0.8);
-  fine(add(node, shapes.cylinder(0.28, 0.3, 0.0015, 22), mats.canvas, 0.02, y + 0.001, -0.26));
+  fine(add(node, shapes.circle(0.264, 22).rotateX(-Math.PI / 2), mats.canvas, 0.02, y + 0.002, -0.245));
   basket(node, mats, -0.75, 0.205, 0.0, mats.bread, 0.95);
   for (const [x, z, r] of [[0.0, -0.1, 0.1], [0.2, 0.1, 0.085], [-0.18, 0.16, 0.09]]) cabbage(node, mats, x, 0.205, z, r);
   vessel(node, [[0, 0], [0.2, 0], [0.23, 0.05], [0.24, 0.21], [0.25, 0.22], [0.232, 0.22], [0.22, 0.05], [0, 0.03]], 0.72, 0.205, 0, mats.copper, 22);

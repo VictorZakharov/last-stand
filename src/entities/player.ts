@@ -59,6 +59,7 @@ import type { CleaveMove, Finish } from '../combat/cleaveMotion';
 import { powerReady } from '../combat/powerStrike';
 import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
 import { groundHeight } from '../world/arena';
+import { onStorey } from '../world/ground';
 import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
@@ -282,6 +283,7 @@ export interface HitResult { taken: number; blocked: number; broke: boolean; abs
 
 /** A remote player as its owner's reports have it at the moment shown (position, velocity, facing, aim: net/timeline). */
 export interface RemoteState {
+  upper?: boolean;
   x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState;
   /** how far he is into a chess chair as he draws it out and in (0..1, `Sitting.chairShare`); none: 0 */
   chair: number;
@@ -2216,7 +2218,12 @@ export class Player {
       if (d.t >= d.dur + d.hold) this.dashOver(d);
     }
     this.tickVitals(dt);
-    this.animateBody(dt, t, Math.hypot(r.vx, r.vz), draw || !!this.casting?.skill.def.combo);
+    // A partner in the keep can be on the bridge while we walk underneath.
+    // Foot planting and the root must sample the same relief for the whole pose.
+    const speed = Math.hypot(r.vx, r.vz);
+    const pose = draw || !!this.casting?.skill.def.combo;
+    if (G.arena.room === 'castleKeep') onStorey(!!r.upper, () => this.animateBody(dt, t, speed, pose));
+    else this.animateBody(dt, t, speed, pose);
     const cast = this.casting;
     if (cast && !cast.skill.impl.channel && this.obj.visible) cast.skill.impl.followThrough?.(this);
   }
@@ -2614,7 +2621,7 @@ export class Player {
         watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),
         over: resting ?? (chess ? () => chess(owed) : this.sitting.drawingChair && this.model.hands
-          ? () => this.sitting.drawChair(this.model.hands!)
+          ? () => this.sitting.drawChair(this.model.hands!, this.model.joints)
           : this.chair.hold(this.model.hands) ?? heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
       }, dead, idle, owed);
       // (a book held and read in the library: game/study.ts)

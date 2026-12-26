@@ -69,13 +69,15 @@ export function castleLife(built: Built): CastleLife {
     showWalls(now) {
       shown = now;
       showGuards();
+      birds.showWalls(now);
     },
     update(dt, t) {
-      const hero = company.update(dt, t, birds.needle);
-      showGuards();
+      const hero = company.heroPosition();
       const groom = castleBodies.get('stablehand');
       for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined);
       birds.update(dt, t, hero);
+      company.update(dt, t, birds.needle);
+      showGuards();
       sparring?.update(dt, t);
     },
   };

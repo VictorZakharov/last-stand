@@ -114,6 +114,21 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
       dress.add(shapes.box(0.03, 0.022, 0.01).translate(0, h, h > -0.2 ? 0.079 : 0.056), 0xa97e48, knee, 'metal');
     }
     if (look.helm || look.sleeve === MAIL) {
+      // A fluted cuisse opens behind the knee. Keep it on the thigh so
+      // the lower lip rides over the kneecap when the recruit lunges.
+      const lap = -P.thighL + 0.052;
+      const guard = shapes.lathe([[0.073, lap], [0.082, lap + 0.017], [0.089, lap + 0.139],
+        [0.093, lap + 0.167], [0.084, lap + 0.175]].map(([r, y]) => new Vec2(r, y)), 14, -1.94, 3.88);
+      const pos = guard.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const angle = Math.atan2(pos.getX(k), pos.getZ(k));
+        const flute = 1 + 0.038 * Math.cos(11.3 * angle);
+        pos.setXYZ(k, pos.getX(k) * flute, pos.getY(k), pos.getZ(k) * flute + 0.004);
+      }
+      guard.computeVertexNormals();
+      dress.add(guard, 0x566579, thigh, 'metal');
+      dress.add(tube([[lap + 0.022, 0.083], [lap + 0.033, 0.085]]), 0xbc9655, thigh, 'metal');
+      for (const sign of [-1, 1]) dress.add(shapes.sphere(0.007, 6, 4).translate(sign * 0.066, lap + 0.124, 0.063), 0xe2bb71, thigh, 'metal');
       dress.add(shapes.sphere(1, 12, 9).scale(0.078, 0.084, 0.051).translate(0, -0.021, 0.048), MAIL, knee, 'metal');
       dress.add(shapes.box(0.045, 0.045, 0.012).rotateZ(Math.PI / 4).translate(0, -0.02, 0.098), 0xd0ac62, knee, 'metal');
       dress.add(tube([[-0.31, 0.059], [-0.19, 0.074], [-0.10, 0.084], [-0.08, 0.075]]), 0x485666, knee, 'metal');
