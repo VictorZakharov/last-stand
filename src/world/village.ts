@@ -2865,7 +2865,7 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   for (const sx of [-1, 1]) {
     const endX = sx * (w / 2 + 0.02);
     for (const z of [-(d / 2 - 0.09), 0, d / 2 - 0.09]) block(g, 0.06, h - 0.51, 0.18, endX, 0.5, z, M.timber);
-    for (const y of [0.5, h - 0.18]) block(g, 0.08, 0.16, d, endX, y, 0, M.timber);
+    for (const y of [0.5, h - 0.18]) block(g, 0.08, 0.16, d + 0.024, endX, y, 0, M.timber);
   }
   // (a loft's floor: a rail round the house at its height, the walls over it a storey's; and a window up in each
   // gable end, toward the back where the loft is, lit within by night as the others are)
