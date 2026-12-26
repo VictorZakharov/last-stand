@@ -58,7 +58,7 @@ function bootBannerSpecs(): BannerSpec[] {
 }
 
 /** Start both village prebuild workers (`ruinsBuild.worker.ts` + `villagePrebuild.worker.ts`) at `boot()` start. */
-export function preloadVillageAssets(): void {
+export function preloadVillageAssets(yards: VillagePrebuildAsk['yards']): void {
   preloadRuins();
   if (groundInFlight || typeof Worker === 'undefined') return;
   const worker = new Worker(new URL('./villagePrebuild.worker.ts', import.meta.url), { type: 'module' });

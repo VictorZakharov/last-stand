@@ -10,6 +10,7 @@ import { flagLook } from '../../engine/looks/flag';
 import type { PlaceKit } from '../placeKit';
 import { FLAGS_AT, yardPicture } from '../yardPicture';
 import { buildYardCoreSteps, DRESSING, YARD_FLAG, type BuiltYard, type YardLooks, type YardMatKey } from '../yardCore';
+import { keepYardWood } from '../yardFence';
 import { takePrebuiltYard } from '../villagePrebuild';
 
 export { DRESSING };
@@ -54,6 +55,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   } else {
     built = yield* buildYardCoreSteps(looks(yardPicture()));
   }
+  keepYardWood(built.fence);
   kit.scene.add(built.root);
   kit.wall.take(built.wall, IDENTITY);
   kit.obstacles.push(...built.obstacles);
