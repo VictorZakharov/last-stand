@@ -126,6 +126,7 @@ import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queue
   updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { queueWatchmen, updateWatchtowers } from './game/watchtowers';
+import { petBusy, petKeys } from './game/petVisits';
 import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
 import { updateBirds } from './game/villageBirds';
 import { folkInTime } from './game/villageFolk';
@@ -1570,9 +1571,9 @@ function syncView(): void {
   const look = view !== 'top' && !G.menuOpen && !summaryUp && (inRun || inLobby) && !gearOpenBetweenWaves()
     && !dev?.wantsCursor();
   // (a finger looks by dragging over the world: no pointer to lock, ui/touch.ts)
-  wantPointerLock(look && !input.touchMode);
-  followClass(crosshair, 'hidden', view === 'top');
-  followClass(lookHint, 'hidden', !look || pointerLocked() || input.touchMode);
+  wantPointerLock(look && !input.touchMode && !petBusy());
+  followClass(crosshair, 'hidden', view === 'top' || petBusy());
+  followClass(lookHint, 'hidden', !look || pointerLocked() || input.touchMode || petBusy());
   updateAltCursor();
 }
 
@@ -1587,6 +1588,7 @@ function showGuide(section?: GuideSection): void {
 
 // --- loop ---------------------------------------------------------------------------
 function handleGlobalKeys() {
+  if (petKeys()) return;
   // the trade window takes the keys: Esc cancels the trade (ui/trade.ts)
   if (tradeOpen()) {
     if (wasPressed('escape')) cancelTrade();
@@ -1776,7 +1778,7 @@ function update(dt: number, draw = true): void {
   updateVillage(dt);
   updateWatchtowers(dt);
   updateBirds(dt);
-  updateAnimals(dt);
+  updateAnimals(dt, villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf());
   updateRooms();
   updateRoomsAhead();
   updateTrial(dt);
@@ -1787,7 +1789,7 @@ function update(dt: number, draw = true): void {
   if (draw) {
     if (revealed && villageActive()) prepareWalks(HERO_RADIUS);
     updateVillageMap(dt);
-    const villageOut = villageActive() && !panelsOpen() && !villageCardOf() && !G.arena.room;
+    const villageOut = villageActive() && !petBusy() && !panelsOpen() && !villageCardOf() && !G.arena.room;
     // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there; and in the
     // player's house, both its rooms: the stash's chest stands in the living room, through the records room)
     updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || inOwnHouseRoom(G.arena.room)), !!panelsOpen(), panelsOpen() === 'chest');

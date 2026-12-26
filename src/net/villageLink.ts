@@ -18,6 +18,12 @@ export interface VillageLink {
 let link: VillageLink = { send: () => {}, slot: () => 0, outdoors: () => [] };
 export function setVillageLink(to: VillageLink): void { link = to; }
 
+/** Share a hero's animal visits only with the other heroes outside. */
+export function tellOutdoors(packet: Record<string, unknown>): void {
+  const to = link.outdoors().map(({ id }) => id);
+  if (to.length) link.send(packet, to);
+}
+
 /** What one creature is told as: its number in its kind's list, then what it's about, in plain numbers. */
 export type Said = readonly number[];
 /** A kind of life shared: what each of its creatures is about now, and one taken from the game that leads. */
