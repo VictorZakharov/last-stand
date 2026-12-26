@@ -642,6 +642,19 @@ export class HeroAsOne {
     this.dirty = true;
   }
 
+  /** Whether his merged body is what's drawn this frame, a change waiting to join it or not (read by `lab sit`). */
+  get drawnAsOne(): boolean {
+    return this.built;
+  }
+
+  /** Something he takes up drawn on its own till changes settle, then merged with him, who stays merged meanwhile:
+   *  taken apart for it, the wraps on his wrists and the shine in his eyes went for those frames. */
+  joins(): void {
+    if (!this.built) return this.invalidate();
+    this.deferFrames = REBUILD_DELAY_FRAMES;
+    this.dirty = true;
+  }
+
   /** Whether he's drawn merged now, with no change waiting out its rebuild's delay (read by `lab village`). */
   get merged(): boolean {
     return this.built && !this.dirty && this.deferFrames === 0;
@@ -698,6 +711,8 @@ export class HeroAsOne {
     }
     if (this.deferFrames > 0) {
       this.deferFrames--;
+      // (still merged as something joins him: a piece of him changed meanwhile is drawn as it is)
+      if (this.built && this.mergedStateChanged()) this.setAside();
       return;
     }
     if (this.dirty || !this.built || this.mergedStateChanged()) {

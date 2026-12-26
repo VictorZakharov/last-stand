@@ -170,6 +170,11 @@ export function whereSat(seats: readonly Seat[], x: number, z: number, reach: nu
   });
 }
 
+/** Whether `seat` is a chair with a high back (the chessboards' in the shop, the library and the Homestead): what he
+ *  carries isn't drawn while he sits there (from the owner: "for high back chair weapons would just disappear"). Hung on
+ *  his back it went through the chair's, a wand stuck up over his shoulder behind it. */
+export const highBacked = (seat: Seat): boolean => seat.entry?.rail !== undefined;
+
 /** Whether a body sat on `seat` needs both hands there, so what he holds is hung on his back first: at a board, a card
  *  table, the spinet or in a bed, and on any seat of the tavern, where a mug is served (`room`: the room he's in).
  *  Anywhere else he keeps a one-hander alone (`entities/models/sit.ts` and the heroes'), and puts by what's long

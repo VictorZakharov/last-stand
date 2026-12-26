@@ -32,7 +32,11 @@ options every command takes) for its size.
 crypt's fallen `column`, the floor by the forest's `fire` and the crypt's `brazier`, and in the village's lobby a
 `bench` round its campfire (its fire itself is never sat on: left to Play together, #902), the square's backed
 benches `fountain1` and `fountain2` facing the water, and in its houses the tavern's `stool` and
-its `tavernbench` and the library's `armchair` (sat facing its way alone, `Seat.faces`), each room gone into as its door
+its `tavernbench` and the library's `armchair` (sat facing its way alone, `Seat.faces`), and the chessboards'
+high-backed chairs in the library, the shop and the Homestead (`chesschair`, `shopchair`, `homechair`: what he carries
+is drawn on none of the frames he's in one and on all the others, but half a second as his arms go back once he's up, `GearSeen` in `page/sitHung.ts`; read by
+`page/sitHighBacked.ts` alone, as the board opens the moment he's sat and closing it gets him up: a step or an attack
+never reaches him there, and he's looked at through his own eyes meanwhile; once he's up his clothes are followed as his gear comes back, no point of them over 12 cm off its way in a frame for the half second after he lets go of the chair (the mage's robe 7.3 to 10.7 on main, 1.2 to 6.6 now), 5 cm after; and his merged body stays whole, `PiecesSeen`; as he draws the chair on his feet that's said alone, up to 23 cm on main), each room gone into as its door
 takes him in (`intoRoom`), the run set up and left for it each case and the hero put off each seat
 there, `showPlace` and `standAt` (nearer than 3 m where a room has no clear floor that far off); the set-up's `--gear`,
 `--weapon` and `--tune` reach it) he's set up 3 m off it on clear floor, facing it, and left idle (the lab's set-ups

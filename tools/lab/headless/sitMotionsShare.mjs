@@ -2,7 +2,7 @@
 // `entities/sitting.ts`) on each kind of seat with each thing he can hold, and up again, read frame by frame.
 import { buildHero } from './hero.mjs';
 import { gameHost } from './host.mjs';
-import { stageSeat } from './seatStage.mjs';
+import { SEAT_KINDS, stageSeat } from './seatStage.mjs';
 import { paintNothing } from './unpainted.mjs';
 
 const STEP = 1 / 60;
@@ -15,6 +15,15 @@ const INTO = { body: 6, seat: 5, bedding: 7, floor: 3 };
 const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40, lapTurns: 18 };
 /** what he sits by with no motion: a one-hander laid on his lap */
 const LAP = 'his own sit';
+/** and in a high-backed chair, where none of what he carries is drawn (the owner's: "for high back chair weapons would
+ *  just disappear") */
+const UNSEEN = 'nothing in his hands';
+/** up from one: how long it may stay out of sight as his arms go back to how he carries it (s), and how far it may
+ *  still turn once it's drawn (degrees: drawn at once, a staff swung up through 90 from behind him; a two-hander settles
+ *  12 to 13 as his other hand takes its handle, a one-hander 1), in how long (s) */
+const COMES_BACK = { within: 0.5, turns: 20, over: 0.4 };
+/** his sit's phases from when he begins to go down until he's up */
+const SEATED = ['down', 'sat', 'up'];
 /** how deep things are is read one frame in so many: it is most of what a sit costs to read */
 const READS_DEPTH = 4;
 /** how far out an arm may be held to what it keeps as he sits (% of its length): straight out, it's held off him */
@@ -28,8 +37,9 @@ const PAST = 8;
 /** how near his hand a piece is while he has hold of it, or reaches for it and falls short (m) */
 const IN_HAND = 0.3;
 /** how far from his fist a piece may be once he's up again (cm, degrees): a one-hander is held one of two ways, 13
- *  degrees apart, whether he sat or not */
-const BACK = { off: 1, turned: 22 };
+ *  degrees apart, whether he sat or not, and a pair's left one of two ways 28 apart (it read less only where his arm
+ *  passed through the first way as it settled into the second) */
+const BACK = { off: 1, turned: 22, leftTurned: 32 };
 
 const { classId, only, seats: kinds, deal: [mine, among], canary } = JSON.parse(process.argv[2]);
 const host = await gameHost({ width: 1280, height: 720 });
@@ -78,6 +88,14 @@ const placeOf = (node) => {
   node.matrixWorld.decompose(at, turn, new Vec3());
   return { at, turn };
 };
+
+/** Whether any of `node` is drawn: a part of it shown, and all it hangs from. */
+function isDrawn(node) {
+  for (let up = node; up && up !== hero.obj; up = up.parent) if (!up.visible) return false;
+  let drawn = false;
+  node.traverseVisible((part) => { drawn ||= !!part.isMesh; });
+  return drawn;
+}
 
 /** `node` as his hand has it. */
 function inHand(node, hand) {
@@ -135,10 +153,48 @@ function reachOf(joints, left) {
   return shoulder.distanceTo(hand) / (shoulder.distanceTo(elbow) + elbow.distanceTo(hand));
 }
 
+/** The canary: a piece put off by a hand's length, or drawn where none is. */
+function spoil(node, hides) {
+  if (!hides) node?.position.addScalar(0.2);
+  else if (node) {
+    for (let up = node; up && up !== hero.obj; up = up.parent) up.visible = true;
+    node.traverse((part) => { part.visible = true; });
+  }
+}
+
+/** What he carries coming back up from a high-backed chair, read frame by frame once he's on his feet: all of it drawn
+ *  again within `COMES_BACK.within`, and in the place he carries it. */
+class ComesBack {
+  constructor(pieces, body, worst) {
+    this.pieces = pieces;
+    this.body = body;
+    this.worst = worst;
+    this.drawn = new Map();
+  }
+
+  read(t) {
+    for (const { name, node } of this.pieces) {
+      const turn = placeOf(this.body).turn.invert().multiply(placeOf(node).turn);
+      const first = this.drawn.get(name);
+      if (first && t - first.at <= COMES_BACK.over) {
+        const turned = degrees(turn.angleTo(first.turn));
+        this.worst.see(`${name} turned into place once drawn`, turned, COMES_BACK.turns, `${t.toFixed(2)} s after`);
+      } else if (!first && isDrawn(node)) {
+        // (the canary: drawn half a radian off)
+        if (canary) turn.multiply(new Quat().setFromAxisAngle(new Vec3(1, 0, 0), 0.5));
+        this.drawn.set(name, { at: t, turn });
+      } else if (!first && t > COMES_BACK.within) {
+        this.worst.see(`${name} not drawn, up again`, 1, 0, `${t.toFixed(2)} s after`);
+      }
+    }
+  }
+}
+
 /** He sits on a seat of `kind` with `holding`, and up again. */
 async function play(holding, kind) {
   const seat = await stageSeat(load, kind);
   const into = kind === 'bed' ? INTO.bedding : INTO.seat;
+  const hides = !!SEAT_KINDS[kind].highBacked;
   Object.assign(hero.gear, NONE, { school: null }, holding.gear);
   hero.model.setGear(hero.gear);
   hero.sitting.clear();
@@ -154,6 +210,9 @@ async function play(holding, kind) {
     node, hand: hands[left ? 'L' : 'R'].vis, points: pointsOver(node), left,
     name: node.name || (left ? 'offhand' : 'weapon'),
   }));
+  // (undrawn with the rest in a high-backed chair, and in no hand: the ranger's quiver)
+  const strapped = [];
+  model.root.traverse((node) => { if (node.userData.wornOnStrap) strapped.push({ name: node.name, node }); });
   // (he turns what he holds in his fist as he idles: each moment of it, once he's settled)
   const stood = pieces.map(() => []);
   for (let t = 0; t < STANDS; t += STEP) {
@@ -167,16 +226,26 @@ async function play(holding, kind) {
   if (!Number.isFinite(spot.x + spot.z + spot.hip + spot.foot)) throw new Error(`the ${kind}'s spot is no place`);
   const worst = new Worst(), last = new Map(), inSeat = [];
   const took = {};
-  let by = LAP, at = 'walking', since = 0, sat = 0, frames = 0;
+  let by = hides ? UNSEEN : LAP, at = 'walking', since = 0, sat = 0, frames = 0;
   const read = () => {
     const pose = hero.sitting.pose;
     if (pose?.motion) by = pose.motion;
     const when = `${at} ${(pose?.at ?? since).toFixed(2)} s`;
+    // (where none of it is drawn, the frame it goes is read too: his arms stand otherwise with empty hands)
+    const seated = SEATED.includes(hero.sitting.phase), unseen = hides && seated;
+    const begun = at !== 'walking' || unseen;
+    if (hides) {
+      for (const { name, node } of [...pieces, ...strapped]) {
+        if (unseen && isDrawn(node)) worst.see(`${name} drawn`, 1, 0, when);
+        if (at === 'walking' && !unseen && !isDrawn(node)) worst.see(`${name} not drawn on his feet`, 1, 0, when);
+      }
+    }
+    const carried = hides ? [] : pieces;
     const moving = [['hand L', hands.L.vis], ['hand R', hands.R.vis], ['elbow L', joints.elbowL],
-      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...pieces.map(({ name, node }) => [name, node])];
+      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...carried.map(({ name, node }) => [name, node])];
     for (const [name, node] of moving) {
       const now = placeOf(node), was = last.get(name);
-      if (was && at !== 'walking') {
+      if (was && begun) {
         const most = JUMP[`${name.split(' ')[0]}Goes`] ?? JUMP.goes;
         worst.see(`${name} goes`, now.at.distanceTo(was.at) * 100, most, when);
         const turned = degrees(now.turn.angleTo(was.turn));
@@ -185,7 +254,7 @@ async function play(holding, kind) {
       }
       last.set(name, now);
     }
-    for (const { name, node, points } of pieces) {
+    for (const { name, node, points } of carried) {
       const ends = points.map((point) => point.clone().applyMatrix4(node.matrixWorld)), were = last.get(points);
       if (were && at !== 'walking') {
         const most = Math.max(...ends.map((end, k) => end.distanceTo(were[k])));
@@ -203,10 +272,8 @@ async function play(holding, kind) {
     for (const { limb, solid, depth } of armsInBody(joints)) {
       worst.see(`${limb} into his ${solid}`, depth * 100, IN_TRUNK, when);
     }
-    for (const { name, node, hand, points, left } of pieces) {
-      let shown = true;
-      for (let up = node; up && up !== hero.obj; up = up.parent) shown &&= up.visible;
-      if (!shown) worst.see(`${name} not shown`, 1, 0, when);
+    for (const { name, node, hand, points, left } of carried) {
+      if (!isDrawn(node)) worst.see(`${name} not shown`, 1, 0, when);
       const world = points.map((point) => point.clone().applyMatrix4(node.matrixWorld));
       const fist = placeOf(hand).at;
       if (at === 'sat' && world.some((point) => point.distanceTo(fist) < IN_HAND)) {
@@ -223,7 +290,7 @@ async function play(holding, kind) {
     for (since = 0; since < MOST; since += STEP) {
       frame();
       // (one frame of it, put off by a hand's length)
-      if (canary && name === 'up' && Math.abs(since - 0.5) < STEP / 2) pieces[0]?.node.position.addScalar(0.2);
+      if (canary && name === 'up' && Math.abs(since - 0.5) < STEP / 2) spoil(pieces[0]?.node, hides);
       hero.model.root.updateMatrixWorld(true);
       read();
       if (done()) {
@@ -249,8 +316,10 @@ async function play(holding, kind) {
   }
   // (had again once it's as he had it at any moment)
   const back = pieces.map(() => ({ off: Infinity, turned: Infinity }));
+  const comesBack = hides ? new ComesBack([...pieces, ...strapped], hero.obj, worst) : null;
   for (let t = 0; t < STANDS; t += STEP) {
     frame();
+    comesBack?.read(t);
     pieces.forEach(({ node, hand }, k) => {
       const now = inHand(node, hand);
       for (const { at, turn } of stood[k]) {
@@ -259,9 +328,9 @@ async function play(holding, kind) {
       }
     });
   }
-  pieces.forEach(({ name }, k) => {
+  pieces.forEach(({ name, left }, k) => {
     worst.see(`${name} off his fist, up again,`, back[k].off, BACK.off, 'the end');
-    worst.see(`${name} in his fist, up again, turned`, back[k].turned, BACK.turned, 'the end');
+    worst.see(`${name} in his fist, up again, turned`, back[k].turned, left ? BACK.leftTurned : BACK.turned, 'the end');
   });
   const lasts = `down ${(took.down ?? 0).toFixed(1)} s, up ${(took.up ?? 0).toFixed(1)} s`;
   return { name: `${holding.name} on the ${kind}`, by, lasts, wrong: worst.lines() };

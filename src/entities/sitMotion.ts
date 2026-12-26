@@ -34,6 +34,9 @@ export const FRAMES = 60;
 const posedFeet = ({ from }: BakedMotion): number => (from.startsWith('fire-') ? 0.62 : 0.45);
 /** how long his pose takes to come out of the motion once he's up, and into it (s) */
 const EASES = 0.4;
+/** the share of that after which what he carries is drawn in them: later, he stood with his fists round nothing, sooner
+ *  a staff swung up from behind him. A two-hander, held at both ends, still swung 43 degrees where a sword turned 15 */
+const NEARLY = { oneHanded: 0.75, twoHanded: 0.95 };
 /** how far from its place a piece begins to be set by his hips and no longer by his feet (m) */
 const SETTLES = 0.6;
 /** how far out he holds what stands by him (of his arm's length) */
@@ -135,11 +138,18 @@ export class SitMotion {
   private readonly fists = { L: new Map<Node, Quat>(), R: new Map<Node, Quat>() };
   private shown: Node[] = [];
   private homes: { node: Node; at: Vec3; turn: Quat }[] = [];
+  /** the hands' bones as his model left them, under the ease */
+  private readonly eased = new Map<Node, Quat>();
   private frame = 0;
   /** what's out of his hands */
   private readonly kept = new KeptPlaces();
 
   get busy(): boolean { return !!this.motion || this.since < EASES; }
+  /** Whether his arms, easing out of what they did, are as good as where he carries what he holds. */
+  nearlyThere(twoHanded: boolean): boolean {
+    const share = twoHanded ? NEARLY.twoHanded : NEARLY.oneHanded;
+    return !this.motion && this.since >= EASES * share;
+  }
 
   /** Begins `motion` with what he holds now, in the pose he's in: call before his gear says he holds nothing. */
   begin(motion: BakedMotion, j: Joints, hands: { L: Hand; R: Hand }, held: readonly Held[]): void {
@@ -182,12 +192,24 @@ export class SitMotion {
   end(): void {
     this.restore();
     if (this.motion) {
-      this.since = 0;
-      this.emptied = (['L', 'R'] as const).filter((side) => !this.pieces.some(({ left }) => left === (side === 'L')));
+      this.easesOut(this.pieces);
     }
     this.motion = null;
     for (const { node } of this.pieces) node.userData.hung = false;
     this.pieces = [];
+  }
+
+  /** His arms and hands eased from the pose he's in into his class's, what he carries just gone or about to be back
+   *  with no motion: his hand went 68 cm in the frame a maul was drawn no more. */
+  easeFrom(j: Joints, hands: { L: Hand; R: Hand }): void {
+    this.remember(j, hands);
+    this.easesOut([]);
+  }
+
+  /** From now on his arms ease out of what they last did, and each hand that holds nothing. */
+  private easesOut(held: readonly { left?: boolean }[]): void {
+    this.since = 0;
+    this.emptied = (['L', 'R'] as const).filter((side) => !held.some(({ left }) => !!left === (side === 'L')));
   }
 
   /** Before his model poses: his pieces as it left them. */
@@ -197,6 +219,8 @@ export class SitMotion {
       node.quaternion.copy(turn);
     }
     this.homes = [];
+    for (const [bone, turn] of this.eased) bone.quaternion.copy(turn);
+    this.eased.clear();
     for (const node of this.shown) node.visible = false;
     this.shown = [];
   }
@@ -252,7 +276,11 @@ export class SitMotion {
     for (const side of this.emptied) {
       hands[side].vis.traverse((bone) => {
         const turn = this.playedHands.get(bone);
-        if (turn) bone.quaternion.slerp(turn, stays);
+        if (!turn) return;
+        // (put back before his model poses again: a hand round a handle is closed once, as he takes it up, not every
+        // frame, and eased over itself it stayed as it was in the chair)
+        this.eased.set(bone, bone.quaternion.clone());
+        bone.quaternion.slerp(turn, stays);
       });
     }
   }

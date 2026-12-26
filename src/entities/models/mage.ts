@@ -847,6 +847,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // (and the free forearm's lower half, as wide as its bracer's cuff or its sleeve's at the wrist: it hangs by the hip)
   const fore = handBodies.add([j.elbowL, new Vec3(0, -0.5 * j.P.foreL, 0)], [j.handL, O()], 0), cuffR = () => (gloved ? 0.074 : 0.05);
   const palmBodies = handBodies.list.filter((body) => body !== fore);
+  // (his right hand's, let go of as it draws a chair)
+  const rightBodies = palmBodies.slice(segsL.length).map((body) => ({ body, r: body.ra }));
+  const leftBodies = handBodies.list.filter((body) => !rightBodies.some((right) => right.body === body));
   yield;
   // (the legs placed first: the free arm is kept off the thigh before the hands are)
   const placeBodies = () => {
@@ -1217,6 +1220,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   let robed = true, gloved = true;
   // (a staff in his right hand until setGear says there's none: both hands free then, #402)
   let armed = true;
+  /** his staff not drawn, by a high-backed chair (`Gear.unseen`) */
+  let unseen = false;
   let school: keyof typeof SCHOOLS = 'arcane';
   for (const o of [...tunic, tunicSkirt]) o.visible = false;
   yield;
@@ -1408,7 +1413,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // (through the eyes a share of it: at its full strength the fingertips, seen edge on, lit up as lamps)
     const breath = 1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate);
     // Chess supplies an arm override too. Let its fade below finish before cutting the palm light.
-    heldGlow.palm = (st.over && !st.chessQuiet) || st.dead >= 0 || fp ? 0 : breath * (1 + 0.65 * charged);
+    // (nor while what he carries is out of sight at a chair: his palm lit up for a frame before he took hold of the
+    // chair, and for one as he was sat)
+    heldGlow.palm = (st.over && !st.chessQuiet) || unseen || st.dead >= 0 || fp ? 0 : breath * (1 + 0.65 * charged);
     handGlow.copy(HAND_GLOW.color).multiplyScalar(fp ? (gloved ? HAND_GLOW.eyes : 0.045) * breath : heldGlow.palm * 1.28);
     // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
@@ -1843,7 +1850,11 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       // (and what he carries put by, not his hands either: they rest over the cloth on his knees, and as one drifted
       // 2 cm with his breath a finger caught the hem and drew it 10 cm along his still leg and back)
       const sat = satBy(st.sit) > 0.5, bare = armed ? handBodies.list : palmBodies;
-      const touching = !sat ? handBodies.list : st.puts ? NO_BODIES : bare;
+      // (what he carries out of sight, he's at a chair he draws, his right hand put on its rail after the robe is laid:
+      // here it hangs at his thigh still, and the robe, pressed in round it, sprang out 28 cm in the frame it left)
+      const right = unseen ? clamp(2 * satBy(st.sit), 0, 1) : 1;
+      for (const { body, r } of rightBodies) body.ra = body.rb = r * right;
+      const touching = !sat ? (right > 0 ? handBodies.list : leftBodies) : st.puts ? NO_BODIES : bare;
       over.update(fL, fR, move, t + 0.4, dt, legBodies.list, touching, satBy(st.sit),
         st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0,
         trailL, trailR, leadL, leadR);
@@ -1978,6 +1989,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       // the staff: none without a weapon, its crystal and splinters in its school's colour (the materials they draw, the
       // item glow's copies; a colour is a value, so it compiles nothing)
       staff.visible = armed = !!gear.weapon;
+      unseen = !!gear.unseen;
       school = (gear.putBy ?? gear).school ?? 'arcane';
       for (const s of stones) {
         for (const m of s.parts) m.visible = s.kind === school;

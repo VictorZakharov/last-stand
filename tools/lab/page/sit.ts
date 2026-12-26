@@ -12,7 +12,7 @@
 // body off the seat as he sits, pushes what he holds out of his hand, turns it in his hand as he gets up, and reads
 // a cloth point at his knee.
 import { motionsFetched } from '../../../src/entities/sitMotions';
-import { GearSeen, putsBy } from './sitHung';
+import { GearSeen, isHighBacked, putsBy } from './sitHung';
 import { motionLeft, motionRises } from './sitTimes';
 import { BAR_STOOL_X, BAR_STOOLS } from '../../../src/data/tavern';
 import type { SitState } from '../../../src/types';
@@ -209,6 +209,8 @@ export interface SeatCase {
   views: ViewName[];
   /** what he's asked to do from it, in turn */
   asks: Ask[];
+  /** a chessboard's high-backed chair, read by `sitHighBacked.ts` alone */
+  highBacked?: true;
 }
 
 /** An ask: a step or an attack, tapped or held. */
@@ -277,6 +279,12 @@ export const CASES: SeatCase[] = [
     name: 'armchair', place: 'village', room: 'library', pick: (seats) => seats.find((s) => s.faces), hangs: false,
     views: SEAT_VIEWS, asks: [{ what: 'step', held: false }],
   },
+  // (the chess boards' high-backed chairs, drawn out by his hands: what he carries isn't drawn in them, from the owner,
+  // "for high back chair weapons would just disappear")
+  ...([['chesschair', 'library'], ['shopchair', 'merchant'], ['homechair', 'home']] as const).map(([name, room]) => ({
+    name, place: 'village' as const, room, pick: (seats: readonly Seat[]) => seats.find(isHighBacked),
+    hangs: false, views: SEAT_VIEWS, asks: [], highBacked: true as const,
+  })),
 ];
 
 /** A room's first stool. */
@@ -403,7 +411,8 @@ async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
   if (options.reach) return (await import('./sitReach')).sitReach(lab, cases, fixture, !!options.canary);
   if (options.round) return (await import('./sitRound')).sitRound(lab, cases, fixture);
   if (options.holdings) return holdingsOn(lab, cases, fixture, options);
-  if (options.canary) return canaryOn(lab, cases[0], fixture, { text, problems, moments });
+  // (a high-backed chair's every sit plants its own)
+  if (options.canary && !cases[0].highBacked) return canaryOn(lab, cases[0], fixture, { text, problems, moments });
   for (const each of cases) await trySeat(lab, each, fixture, options, { text, problems, moments });
   return { text: text.join('\n'), problems, moments };
 }
@@ -534,6 +543,13 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   unread.on = Boolean(options.holdings);
   const standing = neckOnScreen(lab);
   letSitIdle(lab, seat);
+  if (c.highBacked) {
+    await (await import('./sitHighBacked')).sitHighBacked(lab, c.name, seat, out, {
+      pictured: !options.holdings,
+      listing: !!options.frames,
+    });
+    return;
+  }
   const spot = seatSpot(seat, at[0], at[1], lab.player.radius);
   if (!spot) {
     out.problems.push(`sit: the ${c.name} has no spot to sit on from ${at.map((v) => v.toFixed(1))}`);
@@ -551,7 +567,7 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
     fire: new FireClear(seat),
     laid: new LaidStill(),
     aloft: new HeldAloft(),
-    blades: new BladesApart(), clipping: new SitClipping(seat), clipFrame: 0, clipCaught: true, seen: new GearSeen(lab), seenCaught: true,
+    blades: new BladesApart(), clipping: new SitClipping(seat), clipFrame: 0, clipCaught: true, seen: new GearSeen(lab, false), seenCaught: true,
     slide: new HaftSlide(),
     jerks: new SitJerks(),
     face: new FaceClear(),
@@ -564,7 +580,7 @@ async function trySeat(lab: Lab, c: SeatCase, fixture: Fixture, options: SitOpti
   if (!sat) return;
   watch.laid.observe(lab, 'as he sat');
   watch.clipCaught = SitClipping.caught(lab);
-  watch.seenCaught = GearSeen.caught(lab);
+  watch.seenCaught = GearSeen.caught(lab, watch.seen);
   const side = (lab.player.pos.x - meant.x) ** 2 + (lab.player.pos.z - meant.z) ** 2;
   if (side > 0.05 ** 2) out.problems.push(`sit: on the ${c.name} he sat ${Math.sqrt(side).toFixed(2)} m off its spot`);
   out.moments.push(lab.picture(`${c.name}: sat`, c.views));

@@ -1,4 +1,7 @@
-// What a hero carries, never out of sight as he sits (from the owner: "gear should not disappear at all").
+// What a hero carries, never out of sight as he sits (from the owner: "gear should not disappear at all"), but on a
+// high-backed chair, where none of it is drawn ("for high back chair weapons would just disappear").
+import type { Model } from '../../../src/types';
+import type { Seat } from '../../../src/world/seats';
 import { Mesh, type Node } from './sceneApi.ts';
 import type { Lab } from './lab';
 
@@ -9,7 +12,7 @@ function isDrawn(node: Node): boolean {
 }
 
 /** The meshes of `pieces` drawn now. */
-function meshesDrawn(pieces: readonly Node[]): Mesh[] {
+export function meshesDrawn(pieces: readonly Node[]): Mesh[] {
   const meshes: Mesh[] = [];
   for (const piece of pieces) {
     piece.traverse((node) => {
@@ -28,41 +31,115 @@ export function isHung(node: Node): boolean {
   return false;
 }
 
-/** The pieces he held as the sit began, seen on every frame of it. */
+/** Whether `seat` is a chair with a high back, which what he carries would go through (`highBacked` in world/seats.ts,
+ *  which a commit from before it hasn't). */
+export const isHighBacked = (seat: Seat): boolean => seat.entry?.rail !== undefined;
+
+/** Whether he's on his way down into a chair, sat in it or on his way up: it's drawn out and in with him on his feet. */
+function inChair(lab: Lab): boolean {
+  const { phase } = lab.player.sitting as unknown as { phase: string | null };
+  return phase === 'down' || phase === 'sat' || phase === 'up';
+}
+
+/** how long it may stay out of sight once he's up from one, as his arms go back to how he carries it (frames) */
+const COMES_BACK = 30;
+
+/** What `model` has in his hands and slung on his back (the ranger's quiver, `userData.wornOnStrap`). */
+export function carriedBy(model: Model): Node[] {
+  const pieces = (model.stows?.() ?? []).map(({ node }) => node);
+  model.root.traverse((node) => { if (node.userData.wornOnStrap) pieces.push(node); });
+  return pieces;
+}
+
+/** The pieces he held as the sit began (on a high-backed chair, those on his back too), seen on every frame of it: all
+ *  of them drawn, or, on a high-backed chair, none from when he begins to go down until he's up, and all of them before
+ *  and, `COMES_BACK` later, after. */
 export class GearSeen {
   private readonly meshes: Mesh[];
   private readonly pieces: Node[];
+  /** the frames any of it was out of sight and none should be, and those any was drawn over the chair's back */
   private gone = 0;
   private goneAt = '';
+  private shown = 0;
+  private shownAt = '';
+  /** the frames he was seated in, of which all have it hidden on a high-backed chair */
+  private hidden = 0;
+  /** the frames since he was last in it */
+  private upFor = Infinity;
 
-  constructor(lab: Lab) {
-    this.pieces = (lab.model.stows?.() ?? []).map((each) => each.node);
+  constructor(private readonly lab: Lab, private readonly highBacked: boolean) {
+    this.pieces = highBacked ? carriedBy(lab.model) : (lab.model.stows?.() ?? []).map((each) => each.node);
     this.meshes = meshesDrawn(this.pieces);
   }
 
   observe(frame: string): void {
-    if (!this.meshes.some((mesh) => !isDrawn(mesh))) return;
+    if (this.highBacked && inChair(this.lab)) {
+      this.hidden++;
+      this.upFor = 0;
+      if (!this.meshes.some(isDrawn)) return;
+      this.shown++;
+      this.shownAt ||= frame;
+      return;
+    }
+    this.upFor++;
+    if (!this.meshes.some((mesh) => !isDrawn(mesh)) || this.upFor <= COMES_BACK) return;
     this.gone++;
     this.goneAt ||= frame;
   }
 
   summary(): string {
-    return `what he carries (${this.pieces.length} pieces, ${this.meshes.length} meshes) out of sight on ${this.gone} frames`;
+    const carried = `what he carries (${this.pieces.length} pieces, ${this.meshes.length} meshes)`;
+    if (!this.highBacked) return `${carried} out of sight on ${this.gone} frames`;
+    return `${carried} drawn on ${this.shown} of the ${this.hidden} frames he's in the chair, `
+      + `and out of sight on ${this.gone} others`;
   }
 
   problems(): string[] {
-    return this.gone ? [`what he carries vanished on ${this.gone} frames (from ${this.goneAt})`] : [];
+    const problems: string[] = [];
+    if (this.gone) {
+      problems.push(`what he carries vanished on ${this.gone} frames (from ${this.goneAt})`);
+    }
+    if (this.shown) {
+      problems.push(`what he carries drawn over the chair's back on ${this.shown} frames (from ${this.shownAt})`);
+    }
+    if (this.highBacked && !this.hidden) problems.push('never seen in the chair, so what he carries there was not read');
+    return problems;
   }
 
-  /** The canary: a piece hidden for a frame is caught, and is as it was after. True for a hero with nothing. */
-  static caught(lab: Lab): boolean {
-    const seen = new GearSeen(lab);
-    const piece = seen.pieces[0];
+  /** The canary: a piece hidden for a frame is caught, or in a high-backed chair one shown, and is as it was after.
+   *  True for a hero with nothing. (In the chair his model lists nothing in his hands: the pieces are `before`'s.) */
+  static caught(lab: Lab, before: GearSeen): boolean {
+    const seen = new GearSeen(lab, before.highBacked);
+    const piece = before.pieces[0];
     if (!piece) return true;
+    if (before.highBacked) return seen.showing(piece);
+    seen.meshes.push(...meshesDrawn([piece]));
     const was = piece.visible;
     piece.visible = false;
     seen.observe('canary');
     piece.visible = was;
     return seen.gone === 1;
+  }
+
+  /** Whether `piece`, shown for a frame, is caught. */
+  private showing(piece: Node): boolean {
+    withShown(piece, () => {
+      this.meshes.push(...meshesDrawn([piece]));
+      this.observe('canary');
+    });
+    return this.shown === 1;
+  }
+}
+
+/** `read` with `piece` shown, all of it and all it hangs from, and hidden again after as it was. */
+export function withShown<T>(piece: Node, read: () => T): T {
+  const hidden: Node[] = [];
+  for (let at: Node | null = piece; at; at = at.parent) if (!at.visible) hidden.push(at);
+  piece.traverse((part) => { if (!part.visible) hidden.push(part); });
+  for (const part of hidden) part.visible = true;
+  try {
+    return read();
+  } finally {
+    for (const part of hidden) part.visible = false;
   }
 }

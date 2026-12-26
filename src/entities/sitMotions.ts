@@ -3,7 +3,7 @@
 import type { Node } from '../engine/api/index.ts';
 import { G } from '../state';
 import type { Seat, SeatSpot } from '../world/seatKit';
-import { handsNeeded, leansOn } from '../world/seats';
+import { handsNeeded, highBacked, leansOn } from '../world/seats';
 import { drawnTopAt } from '../world/seatKit';
 import type { BakedMotion } from './bakedMotion';
 
@@ -59,11 +59,12 @@ export function readyMotions(stows: readonly Stowed[], weapon: string | null): v
   if (holding) for (const kind of KINDS) motionNamed(`${kind}-${holding}`);
 }
 
-/** The motion he sits down at `spot` by, its name; none where he keeps a one-hander on his lap. */
+/** The motion he sits down at `spot` by, its name; none where he keeps a one-hander on his lap, nor where what he
+ *  carries isn't drawn. */
 export function motionFor(spot: SeatSpot, stows: readonly Stowed[], weapon: string | null): string | null {
   const { seat, fx, fz, yaw } = spot;
   const holding = holdingOf(stows, weapon);
-  if (!holding) return null;
+  if (!holding || highBacked(seat)) return null;
   // (lying back needs his hands: all of it leaned, and steep, or his legs went through it as he swung them up)
   if (seat.bed) return `bed-${holding}`;
   if (seat.ground) return `fire-${holding}`;

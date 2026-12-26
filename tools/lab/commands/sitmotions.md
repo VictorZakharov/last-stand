@@ -17,6 +17,12 @@ A line a sit: the motion he went by and how long down and up took. Under it, wha
 - an arm held straight out to what it keeps, sat (over 99% of its length: the greatsword at the campfire's log, from
   pictures of the game).
 
+On the `chesschair` (a chessboard's, its back 1.14 m high) what he carries isn't drawn, so the reading is the other way
+round: a piece drawn while he goes down, sits or gets up is wrong, and so is one not drawn on his feet. His arms are read
+from the frame it goes. Up again, each piece must be drawn within half a second, his arms gone back first, and turn no
+more than 20 degrees into place once it is (drawn at once, a sword turned 93). Its canary draws a piece half a second
+into his getting up, and reads each one back half a radian off.
+
 The floor is level and at 0 (`stageSeat` throws if it isn't). It was the arena's own at first, whose dais stands 35 cm
 high in its middle, right where the seats were: he sat 35 cm over every seat and nothing ever met one, or the floor.
 Asked for a holding none has (`--only "Axe and shield"`; it's `Axe+shield`), it throws: it read no sit and passed. The
