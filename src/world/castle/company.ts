@@ -24,7 +24,7 @@ import type { Horse } from './horse';
 import type { CastleMats } from './mats';
 import { Routine } from './routine';
 import { NAPKIN } from './serving';
-import { castleBodies, castleTalk } from './talking';
+import { castleBodies, castleHeads, castleTalk } from './talking';
 import { YOKE } from './yoke';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
@@ -356,6 +356,7 @@ export class Company {
     this.joins(body, up ? this.built.storey : undefined);
     this.walkers.push(walker);
     castleBodies.set(id, body.root);
+    castleHeads.set(id, body.j.head);
     if (up) this.raised.push({ body, second });
   }
 

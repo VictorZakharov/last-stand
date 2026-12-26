@@ -1,6 +1,6 @@
 # `src/audio`
 
-The recorded audio here covers music and Hollis’s medallion performance (`music/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Keep other effects synthesized with WebAudio (`core/audio.ts`).
+The recorded audio here covers music and Hollis’s medallion performance (`music/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Highwarden’s conversations (`castle/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Keep other effects synthesized with WebAudio (`core/audio.ts`).
 
 ## Notes by module
 
@@ -12,6 +12,7 @@ The recorded audio here covers music and Hollis’s medallion performance (`musi
   word broke the rhythm. Keep edits in the pauses between passages and update `data/tavern.ts`
   and `bertramSpeech.ts` together when timing changes.
 - `bertram.ts` rotates the [tavern lines](bertram/AGENTS.md) per topic in the save's optional `talk.keeper.next`. Keep the next question with the preceding take in `data/talk.ts`. The accepted order speaks after the card closes, and leaving the tavern cancels it. Check the four visits, voice, beard and portrait in `lab talk` and the seated voice in `lab ui --states chessBertramBoard`.
+- `castle.ts` selects one of Highwarden’s [recordings](castle/AGENTS.md) by speaker and displayed text. Keep both formats out of the install download. Only the URL strings are eager. The ward is open to the sky, so skip the room reflections there.
 - `farewell.ts` cues one goodbye per approach to the inside door, within 0.95 m or as the exit hold starts. Each villager rotates three walk-up lines separately from two short hold lines. Warm the pair on entry and check their decoded length against the remaining hold before starting. A slow fetch used to lose the last word on exit. Check all three doors with `lab talk` and record them with `lab talk --doors`.
 - `hollis.ts` selects the [library replies](hollis/AGENTS.md). The shared lip shapes and timed accents live in `hollis/poses.ts`.
 - `odo.ts` selects the [shop lines](odo/AGENTS.md). Reserve the door remark (`browse3`) for pieces that need the largest delivery crate. Queue only the last item inspected and let Odo finish talking before an aside. Never take his hands away from work or a chess move.
