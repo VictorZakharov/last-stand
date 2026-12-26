@@ -164,6 +164,32 @@ export function bookcase(node: Node, mats: CastleMats, wide: number, low: number
   frieze(node, mats, 'arcade', wide, 0.085, 0, head + 0.045, deep);
   board(node, wide + 0.066, 0.1, deep - 0.01, 0, head, deep / 2 - 0.005, mats.timber);
   trim(node, SECTIONS.cornice, wide + 0.07, deep, 0.075, 0.13, 0, head + 0.09, 0, mats.timber);
+  // Only the tall record cases have room above the cornice. The short
+  // one stands under the arched window, and the astronomer's under a beam.
+  if (count >= 6) archiveCrown(node, mats, wide, head + 0.22, bays);
+}
+
+/** The star of the Marshal flanked by carved vines. The brass marks below
+ * count the bays of rolls from the left, as on a tally stick. */
+function archiveCrown(node: Node, mats: CastleMats, wide: number, y: number, bays: number): void {
+  const centre = Math.min(2.16, wide * 0.4), z = 0.26;
+  board(node, wide - 0.11, 0.154, 0.056, 0, y, z, mats.planks);
+  frieze(node, mats, 'vine', wide - 0.14, 0.126, 0, y + 0.078, z + 0.028);
+  crest(node, centre, 0.61, 0.068, 0, y, z + 0.068, mats.timber);
+  boss(node, mats, 'star', 0.205, 0, y + 0.302, z + 0.102);
+  for (const side of [-1, 1]) {
+    boss(node, mats, 'rosette', 0.078, side * centre * 0.26, y + 0.169, z + 0.102);
+    const x = side * (wide / 2 - 0.14);
+    turned(node, 'knob', 0.074, 0.21, x, y + 0.154, z, mats.timber, 9);
+    fine(add(node, shapes.sphere(0.044, 8, 5), mats.gold, x, y + 0.358, z));
+  }
+  for (let k = 0; k < bays; k++) {
+    const x = wide * ((k + 0.5) / bays - 0.5);
+    fine(board(node, 0.194, 0.09, 0.024, x, y - 0.218, 0.361, mats.cast));
+    for (let mark = 0; mark <= k; mark++) {
+      fine(board(node, 0.009, 0.056, 0.006, x + (mark - k / 2) * 0.025, y - 0.201, 0.375, mats.gold, { ease: 0.002 }));
+    }
+  }
 }
 
 const baysOf = (wide: number): number => Math.max(1, Math.round(wide / 1.6));
