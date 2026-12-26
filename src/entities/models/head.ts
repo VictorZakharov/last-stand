@@ -507,8 +507,11 @@ const headsWanted = (): HeadSpec[] => {
   return [...all.values()];
 };
 
+/** Whether the worker for one head `spec` at `detail` has finished (including the worker-failure fallback). */
+export const headReady = (spec: HeadSpec, detail: number): boolean => !!preloaded.get(`${specKey(spec)}@${detail}`)?.ready;
+
 /** Whether workers have finished preparing every head wanted at this detail (including the worker-failure fallback). */
-export const headsReady = (detail: number): boolean => headsWanted().every((spec) => preloaded.get(`${specKey(spec)}@${detail}`)?.ready);
+export const headsReady = (detail: number): boolean => headsWanted().every((spec) => headReady(spec, detail));
 
 /** Every head wanted made at `detail` by the workers (each hero's chosen one, and any wanted since: `readyHead`). */
 export function preloadHeads(detail: number): Promise<void> {

@@ -69,13 +69,18 @@ export async function sculptAhead(kinds: readonly string[]): Promise<void> {
 /** Whether a build of `kind` now finds its pieces made (or has none to wait for): never a task of a second. */
 export const sculptCome = (kind: string): boolean => come.has(kind) || !isSculpted(kind);
 
-/** Every plain foe's, begun. */
-export const preloadSculpts = (): Promise<void> => Promise.all(SCULPTED_KINDS.map(sculptReady)).then(() => undefined);
+/** Every plain foe's, begun. Optional `maxWorkers` throttles silent post-reveal background sculpting so spawning
+ *  multiple workers never drops live lobby FPS (`hurrySculpts` immediately raises `atOnce` on Start). */
+export const preloadSculpts = (maxWorkers?: number): Promise<void> => {
+  if (maxWorkers !== undefined && atOnce === AT_ONCE) atOnce = Math.max(1, maxWorkers);
+  return Promise.all(SCULPTED_KINDS.map(sculptReady)).then(() => undefined);
+};
 
 /** The foes are waited for, under the fight's bar: every kind still queued begun now, a worker each while the device
  *  has cores for them. Three at a time, the last kinds' pieces came 4.8 s after a first visit's Start. */
 export function hurrySculpts(): void {
   atOnce = Math.min(HURRIED, Math.max(AT_ONCE, (navigator.hardwareConcurrency ?? 0) - 2));
+  for (const kind of SCULPTED_KINDS) void sculptReady(kind);
   while (queue.length && running < atOnce) begin();
 }
 

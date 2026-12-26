@@ -5,8 +5,10 @@
 // a return reads it back without loading the builders at all. The birds and the fountains move: their animation
 // holds the parts it moves, which are here, so it runs here too, posed for the ages the page asks for and sent back
 // as their parts' places (`moving`: the parts any age of it moves, found by trying a minute of ages).
-import { keepAll, kept } from '../../core/kept';
+import { keepAll, kept, useStore } from '../../core/kept';
 import { mapsAsRecipes } from '../../core/textures';
+
+useStore('furniture');
 import type { Design } from '../data/joinery';
 import type { Node } from '../../engine/api/index.ts';
 import type { PackedPiece } from './furniturePack';

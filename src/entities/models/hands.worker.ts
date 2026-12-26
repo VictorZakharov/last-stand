@@ -1,8 +1,10 @@
 // Sculpts a side's hand of a build off the main thread while the game loads (models/hands.ts `preloadHands`): the
 // side and build are the worker's name.
-import { keepAll, kept } from '../../core/kept';
+import { keepAll, kept, useStore } from '../../core/kept';
 import { COARSE_NAMED, sculptSide, sideNamed } from './hands';
 import { packHand, setHandsCoarse, type PackedHand } from './handShape';
+
+useStore('hands');
 
 async function makeHand(): Promise<void> {
   // The worker's name includes side, build, open/shut and detail. The store

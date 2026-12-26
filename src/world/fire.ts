@@ -179,7 +179,6 @@ export function preloadFlames(): void {
   flamesBaked = new Promise((resolve) => {
     const worker = new Worker(new URL('./fireBake.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<BakedFlames>) => {
-      worker.terminate();
       loop = e.data;
       // (a new size: its storage is made again, by every renderer, on its next use)
       flamesVolume.dispose();

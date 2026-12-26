@@ -314,11 +314,11 @@ export async function preloadHands(coarse = false): Promise<void> {
       resolve();
     };
   });
-  // (every build's: each hero is built at boot, `game/warmup.ts`)
+  // (every build's: each hero is built at boot, `game/warmup.ts`; skip dead shut-fist sculpts while `FIST_SCULPT` is off)
   const builds = Object.values(HAND_BUILDS);
   const sides = builds.flatMap((build) => [1, -1].flatMap((s) => [
     side(s, build),
-    ...(build.fist ? [side(s, build, true)] : []),
+    ...(FIST_SCULPT && build.fist ? [side(s, build, true)] : []),
   ]));
   await Promise.all([...sides, simplifier]);
 }

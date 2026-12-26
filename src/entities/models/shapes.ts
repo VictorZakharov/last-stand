@@ -3,8 +3,8 @@
 // of each joint per material into one mesh, so a detailed creature stays a few draw calls. A creature
 // is built once per kind: later ones replay the merged geometry (see Sculpt), so spawning stays cheap.
 import {
-  Attribute, Bone, CatmullRom3, Euler, floats, Geometry, LitMaterial, Mat4, Material, Maths, mergeGeometries,
-  mergeVertices, Mesh, Node, Quat, Raycaster, Skeleton, SkinnedMesh, Vec2, Vec3,
+  Attribute, BackSide, Bone, CatmullRom3, Euler, floats, FrontSide, Geometry, LitMaterial, Mat4, Material, Maths,
+  mergeGeometries, mergeVertices, Mesh, Node, Quat, Raycaster, Skeleton, SkinnedMesh, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
@@ -102,29 +102,34 @@ const ACROSS = [0, 0.53, 1];
 const _ray = new Raycaster(), _rayFrom = new Vec3(), _rayAxis = new Vec3();
 const _rayWay = new Vec3(), _rayHit = new Vec3();
 
+/** a skin as one pose draws it, for rays level in a forearm's frame: tests the slab's triangles directly */
+interface StillSkin {
+  farthestHit(y: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number): number;
+  dispose(): void;
+}
+
 /**
  * How far out the skin is under a point of a wrap, as a share of the point's own distance from the forearm's axis
  * (1 where no skin is under it). `axis` and `at` are in `elbow`'s frame. A ray from outside in along the point's way
  * out from the axis, its innermost hit: under the thumb's web the palm, not the thumb over it.
  */
-function skinShare(elbow: Node, axis: Vec3, at: Vec3, skin: readonly Node[]):
-  number {
+function skinShare(elbow: Node, axis: Vec3, at: Vec3, skin: readonly StillSkin[]): number {
   const reach = at.distanceTo(axis);
   if (!skin.length || reach < 1e-4) return 1;
   elbow.localToWorld(_rayAxis.copy(axis));
   elbow.localToWorld(_rayFrom.copy(at).sub(axis).multiplyScalar(RAY_OUT / reach).add(axis));
   _rayWay.subVectors(_rayAxis, _rayFrom);
-  _ray.set(_rayFrom, _rayWay.normalize());
-  _ray.far = _rayFrom.distanceTo(_rayAxis);
-  const hits = _ray.intersectObjects(skin as Node[], false);
-  if (!hits.length) return 1;
-  return elbow.worldToLocal(_rayHit.copy(hits[hits.length - 1].point)).distanceTo(axis) / reach;
-}
-
-/** a skin as one pose draws it, for rays level in a forearm's frame: what a ray at height `y` there can meet */
-interface StillSkin {
-  slab(y: number): readonly Node[];
-  dispose(): void;
+  const far = _rayWay.length();
+  if (far < 1e-6) return 1;
+  _rayWay.divideScalar(far);
+  let best = -1;
+  for (const s of skin) {
+    const t = s.farthestHit(axis.y, _rayFrom.x, _rayFrom.y, _rayFrom.z, _rayWay.x, _rayWay.y, _rayWay.z, far);
+    if (t > best) best = t;
+  }
+  if (best < 0) return 1;
+  _rayHit.copy(_rayFrom).addScaledVector(_rayWay, best);
+  return elbow.worldToLocal(_rayHit).distanceTo(axis) / reach;
 }
 
 /** how thick a slab of a still skin is (m, up the forearm): a ray meets only its own slab's triangles */
@@ -151,12 +156,23 @@ function posedVertex(skin: SkinnedMesh, boneMatrices: readonly Mat4[], i: number
 /**
  * `skin` as it's drawn now, for the rays a wrap's lay casts at it, which run level in `elbow`'s frame: a skinned
  * mesh's every point where its bones put it (three's own, as its ray test poses them), kept in the world's frame, and
- * its triangles sorted into slabs up the forearm, so a ray meets the few that cross its own height. Cast at the
- * skinned mesh, each ray posed every vertex again; at one plain mesh of it all, each still met every triangle, and
- * the two wrists' thousand rays were 1.2 s of a boot's task. A mesh that isn't skinned is met whole, as it was.
+ * its triangles sorted into slabs up the forearm, so a ray meets the few that cross its own height directly without
+ * per-slab `Mesh` / `computeBoundingSphere` overhead (which scanned all 12.5k vertices per slab, ~260 ms per warrior).
+ * A mesh that isn't skinned is met whole via `_ray`, as it was.
  */
 function stillSkin(skin: Node, elbow: Node): StillSkin {
-  if (!(skin instanceof SkinnedMesh)) return { slab: () => [skin], dispose: () => {} };
+  if (!(skin instanceof SkinnedMesh)) {
+    return {
+      farthestHit(_y, ox, oy, oz, dx, dy, dz, far) {
+        _ray.ray.origin.set(ox, oy, oz);
+        _ray.ray.direction.set(dx, dy, dz);
+        _ray.far = far;
+        const hits = _ray.intersectObjects([skin], false);
+        return hits.length ? hits[hits.length - 1].distance : -1;
+      },
+      dispose: () => {},
+    };
+  }
   const from = skin.geometry.attributes.position, count = from.count;
   const at = new Float32Array(count * 3), heights = new Float32Array(count);
   const skeleton = skin.skeleton;
@@ -171,36 +187,65 @@ function stillSkin(skin: Node, elbow: Node): StillSkin {
   }
   const corners = skin.geometry.index?.array;
   const slabs = new Map<number, number[]>();
+  const mat = Array.isArray(skin.material) ? skin.material[0] : skin.material;
+  const side = mat?.side ?? FrontSide;
+  const back = side === BackSide;
+  const cull = side === FrontSide || back;
   for (let n = 0; n + 2 < (corners ? corners.length : count); n += 3) {
-    const a = corners ? corners[n] : n, b = corners ? corners[n + 1] : n + 1, c = corners ? corners[n + 2] : n + 2;
+    const a = corners ? corners[n] : n;
+    const b = corners ? corners[n + (back ? 2 : 1)] : n + (back ? 2 : 1);
+    const c = corners ? corners[n + (back ? 1 : 2)] : n + (back ? 1 : 2);
     const low = Math.floor(Math.min(heights[a], heights[b], heights[c]) / STILL_SLAB);
     const high = Math.floor(Math.max(heights[a], heights[b], heights[c]) / STILL_SLAB);
     for (let slab = low; slab <= high; slab++) {
-      const held = slabs.get(slab) ?? [];
-      held.push(a, b, c);
-      slabs.set(slab, held);
+      let held = slabs.get(slab);
+      if (!held) slabs.set(slab, held = []);
+      held.push(a * 3, b * 3, c * 3);
     }
   }
-  const points = new Attribute(at, 3);
-  const meshes = new Map<number, Mesh>();
-  const none: readonly Node[] = [];
   return {
-    slab(y) {
-      const slab = Math.floor(y / STILL_SLAB), held = slabs.get(slab);
-      if (!held) return none;
-      let mesh = meshes.get(slab);
-      if (!mesh) {
-        const geometry = new Geometry();
-        geometry.setAttribute('position', points);
-        geometry.setIndex(new Attribute(new Uint32Array(held), 1));
-        mesh = new Mesh(geometry, skin.material);
-        meshes.set(slab, mesh);
+    farthestHit(y, ox, oy, oz, dx, dy, dz, far) {
+      const held = slabs.get(Math.floor(y / STILL_SLAB));
+      if (!held) return -1;
+      let best = -1;
+      for (let i = 0; i < held.length; i += 3) {
+        const ai = held[i], bi = held[i + 1], ci = held[i + 2];
+        const ax = at[ai], ay = at[ai + 1], az = at[ai + 2];
+        const e1x = at[bi] - ax, e1y = at[bi + 1] - ay, e1z = at[bi + 2] - az;
+        const e2x = at[ci] - ax, e2y = at[ci + 1] - ay, e2z = at[ci + 2] - az;
+        const nx = e1y * e2z - e1z * e2y;
+        const ny = e1z * e2x - e1x * e2z;
+        const nz = e1x * e2y - e1y * e2x;
+        let facing = dx * nx + dy * ny + dz * nz;
+        let sign: number;
+        if (facing > 0) {
+          if (cull) continue;
+          sign = 1;
+        } else if (facing < 0) {
+          sign = -1;
+          facing = -facing;
+        } else {
+          continue;
+        }
+        const fx = ox - ax, fy = oy - ay, fz = oz - az;
+        const bx = fy * e2z - fz * e2y;
+        const by = fz * e2x - fx * e2z;
+        const bz = fx * e2y - fy * e2x;
+        const alongB = sign * (dx * bx + dy * by + dz * bz);
+        if (alongB < 0) continue;
+        const cx = e1y * fz - e1z * fy;
+        const cy = e1z * fx - e1x * fz;
+        const cz = e1x * fy - e1y * fx;
+        const alongC = sign * (dx * cx + dy * cy + dz * cz);
+        if (alongC < 0 || alongB + alongC > facing) continue;
+        const dist = -sign * (fx * nx + fy * ny + fz * nz);
+        if (dist < 0) continue;
+        const t = dist / facing;
+        if (t <= far && t > best) best = t;
       }
-      return [mesh];
+      return best;
     },
-    dispose() {
-      for (const mesh of meshes.values()) mesh.geometry.dispose();
-    },
+    dispose() { /* plain typed arrays: GC collects */ },
   };
 }
 
@@ -288,18 +333,6 @@ export function* fighterWrapSteps(sculpt: Sculpt, leather: Material, elbow: Node
     palm.updateWorldMatrix(true, true);
     elbow.updateWorldMatrix(true, false);
     const axis = new Vec3(), at = new Vec3();
-    // (each of a row's edges and its middle on the skin under it, eased back to its oval above the hand, never under
-    // the skin: eased in under it, a bump of the wrist came through the strip as a hole. A row laid at the most any of
-    // them needed stood an edge off the skin where it dipped under it, and the wrist was seen through under the strip's
-    // edge, on the little finger's side most: `lab hands`' seen through, 1.9% of the hand from that side)
-    const needed = (angle: number, y: number, gap: number): number | null => {
-      const x = flatOval(Math.sin(angle)), z = flatOval(Math.cos(angle));
-      const [rx, rz] = radii(y, angle, z);
-      axis.set(wrist.position.x, y + wrist.position.y, wrist.position.z);
-      at.set(towardThumb * x * rx, y, z * rz).add(wrist.position);
-      const reach = at.distanceTo(axis), out = skinShare(elbow, axis, at, under.flatMap((still) => still.slab(axis.y)));
-      return out === 1 ? null : Maths.clamp(out + gap / reach, 0.6, 1.4);
-    };
     // (the skin as each pose draws it, posed once and kept for every ray of the lay, `stillSkin`. Cast at the skinned
     // meshes themselves, each ray had three pose every vertex of the hand by its bones, and each of a row's six points
     // put the hand in each pose again: about 500 such rays a wrist, one task of 48 s as the warrior's pieces were
@@ -313,15 +346,19 @@ export function* fighterWrapSteps(sculpt: Sculpt, leather: Material, elbow: Node
       stills.push(skinNow().map((shown) => stillSkin(shown, elbow)));
       yield;
     }
-    let under: readonly StillSkin[] = [];
-    const posed = (angle: number, y: number, gap: number): number | null => {
-      let most: number | null = null;
+    // Cast each (angle, y) ray once across all poses; both EDGE_GAP and WRAP_GAP share the same raw hit share.
+    const castAt = (angle: number, y: number): { out: number; reach: number } | null => {
+      const x = flatOval(Math.sin(angle)), z = flatOval(Math.cos(angle));
+      const [rx, rz] = radii(y, angle, z);
+      axis.set(wrist.position.x, y + wrist.position.y, wrist.position.z);
+      at.set(towardThumb * x * rx, y, z * rz).add(wrist.position);
+      const reach = at.distanceTo(axis);
+      let most = -1;
       for (const still of stills) {
-        under = still;
-        const share = needed(angle, y, gap);
-        if (share !== null) most = Math.max(most ?? 0, share);
+        const out = skinShare(elbow, axis, at, still);
+        if (out !== 1 && out > most) most = out;
       }
-      return most;
+      return most < 0 ? null : { out: most, reach };
     };
     shares = [];
     for (let row = 0; row < path.length; row++) {
@@ -331,9 +368,11 @@ export function* fighterWrapSteps(sculpt: Sculpt, leather: Material, elbow: Node
         continue;
       }
       const ys = ACROSS.map((across) => centre + (across - 0.5) * wide);
-      const found = ys.map((y, k) => posed(angle, y, ACROSS[k] === 0 || ACROSS[k] === 1 ? EDGE_GAP : WRAP_GAP));
-      const middles = ys.map((y) => posed(angle, y, WRAP_GAP));
-      const known = middles.filter((s) => s !== null);
+      const hits = ys.map((y) => castAt(angle, y));
+      const found = hits.map((h, k) => h === null ? null
+        : Maths.clamp(h.out + (ACROSS[k] === 0 || ACROSS[k] === 1 ? EDGE_GAP : WRAP_GAP) / h.reach, 0.6, 1.4));
+      const known = hits.filter((h): h is { out: number; reach: number } => h !== null)
+        .map((h) => Maths.clamp(h.out + WRAP_GAP / h.reach, 0.6, 1.4));
       if (!known.length) {
         shares.push(ACROSS.map(() => 1));
       } else {

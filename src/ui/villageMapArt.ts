@@ -4,7 +4,7 @@
 // its paint sunk into the paper and fading out to a bare margin, an inked border round it, a title on a ribbon, a
 // compass rose and a scale, and over it all the creases of its folding (villageMapPaper.ts). One picture, drawn once
 // a size.
-import { canvasOf, ctx2d } from '../core/textures';
+import { canvasOf, readCtx2d } from '../core/textures';
 import type { Spot } from '../data/village';
 import { drawVillagePlan } from './villageMinimap';
 import { warmMinimapTilesSteps } from './villageMinimapDetail';
@@ -63,7 +63,9 @@ function asWashBand(paint: CanvasRenderingContext2D, w: number, y0: number, bh: 
 function* paintVillageSteps(g: CanvasRenderingContext2D, w: number, h: number, border: Box): Generator<void, void, undefined> {
   yield* warmMinimapTilesSteps();
   const metre = w / (VIEW.x1 - VIEW.x0);
-  const paint = ctx2d(canvasOf(w, h));
+  // CPU-backed (`readCtx2d`) because `drawVillagePlan` reads CPU pattern tiles and `asWashBand` calls `getImageData`
+  // on every row; GPU-backed `ctx2d` forced 64–145 ms synchronous GPU Finish stalls in `mottleGround`.
+  const paint = readCtx2d(canvasOf(w, h));
   paint.translate(-VIEW.x0 * metre, -VIEW.z0 * metre);
   drawVillagePlan(paint, metre);
   paint.resetTransform();

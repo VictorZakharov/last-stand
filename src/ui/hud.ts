@@ -23,7 +23,7 @@ import { skillArt } from './skillArt';
 import { readyBiomeFloor, readyBiomeArena } from './minimapArena';
 import { readCtx2d } from '../core/textures';
 import { MINIMAP_METRES } from './minimapHooks';
-import { drawVillageOnMinimap, readyVillagePlan, villageMinimapScale } from './villageMinimap';
+import { drawVillageOnMinimap, readyVillagePlan, readyVillagePlanSteps, villageMinimapScale } from './villageMinimap';
 import { zoomFor } from './minimapZoom';
 import { initMinimapColumn, minimapSide } from './minimapColumn';
 import { initTrainingPanel } from './trainingPanel';
@@ -223,6 +223,27 @@ export function readyMinimap(): void {
   c.scale(pixels, pixels);
   c.translate(W / 2, W / 2);
   readyVillagePlan(W);
+  drawVillageOnMinimap(c, W, zoom, G.player.pos);
+  c.restore();
+}
+
+/** Paced boot version of `readyMinimap`: yields only once a 12 ms slice is spent across tree stamps and plan sizes
+ *  so `Warming the hearth` never stalls 300+ ms in one task and a warm second call yields zero frames. */
+export async function readyMinimapPaced(yieldStep: () => Promise<void>): Promise<void> {
+  const W = 200;
+  let sliceStart = performance.now();
+  for (const _ of readyVillagePlanSteps(W)) {
+    if (performance.now() - sliceStart >= 12) {
+      await yieldStep();
+      sliceStart = performance.now();
+    }
+  }
+  const c = mmCtx;
+  c.save();
+  const zoom = zoomFor(W / villageMinimapScale(W));
+  const pixels = G.renderer.getPixelRatio() * uiScales.hud * (minimapSide(c.canvas) / W) * zoom;
+  c.scale(pixels, pixels);
+  c.translate(W / 2, W / 2);
   drawVillageOnMinimap(c, W, zoom, G.player.pos);
   c.restore();
 }

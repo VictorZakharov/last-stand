@@ -62,7 +62,7 @@ import { beginIntro, endIntro, introPlaying, pauseIntro, previewIntro, updateBio
 import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave, restartTrial } from './game/run';
 import { updateFloaters } from './ui/floaters';
 import { noteBank } from './ui/choiceLesson';
-import { initHud, showHud, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimap, renderSpoils } from './ui/hud';
+import { initHud, showHud, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimapPaced, renderSpoils } from './ui/hud';
 import { minimapBesideBag } from './ui/minimapColumn';
 import { roomMapped } from './ui/roomMinimap';
 import { releaseVillagePause } from './ui/pauseSheet';
@@ -181,7 +181,7 @@ import { programsCompiledInGame } from './core/shaders';
 import { BIOMES, BIOME_IDS } from './data/biomes';
 import { CLASSES, CLASS_IDS } from './data/classes/index';
 import { startLoading, loadingStep, loadingDone, loadingFailed, loadingLeft, lobbyLaidOut, prepareExit } from './ui/loading';
-import { preloadTextures } from './core/textures';
+import { preloadTextures, startDeferredTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
 import { preloadSculpts } from './entities/models/form/sculpts';
@@ -245,16 +245,17 @@ async function boot() {
   const selected = savedClass();
   const faces = chooseLooks(saveSlot(), selected);
   const returning = hasSavedClass();
-  const openingHeads = (quality: number): Promise<void> => returning
-    ? preloadHead(headFor(CLASSES[selected].model), quality) : preloadHeads(quality);
-  const textures = preloadTextures(faces[0], faces);
+  const selectedHead = (quality: number): Promise<void> => preloadHead(headFor(CLASSES[selected].model), quality);
+  const textures = preloadTextures(faces[0], faces, !returning);
   // (coarse at Very low's detail: a hand is 12,500 triangles otherwise, whatever the level)
   const detail = heroDetailAtBoot();
   const hands = preloadHands(detail <= COARSE_HANDS_UNDER);
-  // A saved hero's own head first, then the two he finds in the hall. On a first visit the hall needs the full row.
-  if (returning) void openingHeads(detail).then(() => preloadHeads(detail));
+  // Start the active hero's head worker immediately on both first visits and returns so `buildHero`
+  // never waits behind the other two hall heroes' heads; kick off the remaining two heads next.
+  const firstHead = selectedHead(detail);
+  if (returning) void firstHead.then(() => preloadHeads(detail));
   const headsIdle = !returning && navigator.hardwareConcurrency >= 16 && typeof requestIdleCallback === 'function'
-    ? requestIdleCallback(deadline => { if (deadline.timeRemaining() >= 3) void openingHeads(detail); })
+    ? requestIdleCallback(deadline => { if (deadline.timeRemaining() >= 3) void preloadHeads(detail); })
     : undefined;
   preloadFlames();
   preloadVillageAssets();
@@ -314,7 +315,7 @@ async function boot() {
   // (built on the maps' canvases as the workers paint them: nothing is drawn till all have come)
   // The selected faces and boot detail are known before the village is built.
   const earlyDetail = heroDetailAtBoot();
-  const earlyHeads = openingHeads(earlyDetail);
+  if (!returning) void preloadHeads(earlyDetail);
   const engraving = textures.ready('steel').then(preloadEngraving);
   G.arena = await buildArena(scene, renderer);
   G.arena.setHour(hourNow());
@@ -323,11 +324,15 @@ async function boot() {
   initQuality();
   // (every hero's head and the engraved steel made in workers meanwhile, at the detail the heroes are built at: on a
   // phone they froze the loading screen for 4.9 s in the hero's build, "phone has freezes during loading")
-  const heads = earlyDetail === heroDetail() ? earlyHeads : openingHeads(heroDetail());
+  const liveDetail = heroDetail();
+  const myHead = earlyDetail === liveDetail ? firstHead : selectedHead(liveDetail);
+  if (earlyDetail !== liveDetail) void myHead.then(() => preloadHeads(liveDetail));
   let waitingForHero = true;
-  const heroParts = Promise.all([hands, heads, engraving]).then(() => { waitingForHero = false; });
-  // (the foes' bodies in workers after them, for the fight's warm-up behind the lobby)
-  void heroParts.then(preloadSculpts);
+  const heroParts = Promise.all([hands, myHead, engraving]).then(() => { waitingForHero = false; });
+  // On a return visit, foe sculpts and the forest stump are already cached in their own IndexedDB stores
+  // (`sculpts` / `stumps`), so reading them back after `heroParts` costs almost no CPU and keeps them ready before
+  // Start without waking workers during the live lobby. On a cold first visit they wait until after `loadingLeft`.
+  if (returning) void heroParts.then(() => { void preloadSculpts(1); preloadStump(); });
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);
@@ -510,6 +515,9 @@ async function boot() {
   const prepareFirstScene = async (): Promise<void> => {
     if (scenePrepared) return;
     scenePrepared = true;
+    // Warm the village minimap stamps and plans in yielded steps BEFORE `warmPanelsBoot` so the first panel paint
+    // hits the cached 1536 px plan instead of building all tree stamps + plan synchronously in one 376 ms frame.
+    await readyMinimapPaced(painted);
     // Split initial panel layout, hero-as-one merge, lamp-caster uploads, stage entry, and doorway culling
     // across separate painted frames so they never stack into a single 500–800 ms stall on frame 1 of sceneReady.
     await warmPanelsBoot();
@@ -592,9 +600,16 @@ async function boot() {
   // (and the bottom bar's sculpted pieces, made in a worker since the boot began: shown as they came, the bar
   // stood in pieces for the lobby's first second)
   await barPiecesReady();
-  readyMinimap();
-  // Only the forest uses these. Let the hands, faces and village finish first.
-  preloadStump();
+  await readyMinimapPaced(painted);
+  // On a cold first visit, pace fight-only foe sculpts, non-lobby PBR maps, and forest stumps after the loading
+  // screen has left so their workers never compete for CPU cores with boot, the logo-wind reveal, or the first live
+  // lobby frames (`hurrySculpts` and `mapsArrived` / `everyMapCome` start them immediately if requested earlier).
+  if (!returning) {
+    void loadingLeft.then(() => {
+      const maps = startDeferredTextures(2);
+      setTimeout(() => { void preloadSculpts(1).then(() => maps).then(preloadStump); }, 600);
+    });
+  }
   const invitation = launchRoom ? await launchRoom : null;
   // (where frames are slow, the hall's other two heroes too, 6 s at the most: `slowRowStood`)
   if (firstVisit) await slowRowStood(6000);

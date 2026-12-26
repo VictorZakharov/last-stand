@@ -52,10 +52,12 @@ function showBadge(): void {
   badge.setAttribute('aria-label', `${unseen} new`);
 }
 
+const DAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
 /** `2026-12-11` as the player's own way of writing a day (a local date: parsed as UTC it was a day early west of it). */
 function dayWords(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  return DAY_FMT.format(new Date(y, m - 1, d));
 }
 
 const escape = (text: string): string =>
@@ -82,10 +84,11 @@ function writeList(): void {
   for (const [day, lines] of byDay) {
     // (a day with any line new since the last look is marked too: its heading lit and saying New)
     const fresh = lines.some((line) => !was.has(line.id));
+    const dayEscaped = escape(dayWords(day));
     lines.forEach((line, index) => {
       const again = index === 0 ? '' : ' again';
       const marked = `wn-day${fresh ? ' fresh' : ''}${again}`;
-      const heading = `<div class="${marked}" data-day="${day}">${escape(dayWords(day))}</div>`;
+      const heading = `<div class="${marked}" data-day="${day}">${dayEscaped}</div>`;
       const marks = `${was.has(line.id) ? '' : ' fresh'}${row % 2 === 0 ? ' odd' : ''}` +
         `${index === lines.length - 1 ? ' last' : ''}`;
       const cell = index === lines.length - 1 ? 'wn-cell end' : 'wn-cell';

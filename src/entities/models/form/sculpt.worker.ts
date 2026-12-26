@@ -1,10 +1,12 @@
 // Makes one foe's sculpted pieces off the main thread as the game loads (form/sculpts.ts): the worker's name is the
 // foe's, whose list of pieces is models/sculpts/<foe>/pieces.ts, or a boss's sculpts/bosses/<boss>/pieces.ts. Kept
 // across visits (core/kept.ts). A boss is made by several of these at once, each asking the page which piece is next.
-import { keepAll, kept } from '../../../core/kept';
+import { keepAll, kept, useStore } from '../../../core/kept';
 import { readyForms } from './bodyForm';
 import { packed, type PackedPiece, type PackedPieces } from './packed';
 import type { Pieces } from './pieces';
+
+useStore('sculpts');
 
 const LISTS = import.meta.glob<{ sculpt: () => Pieces }>(['../sculpts/*/pieces.ts', '../sculpts/bosses/*/pieces.ts']);
 const isBoss = !(`../sculpts/${self.name}/pieces.ts` in LISTS);
