@@ -45,7 +45,7 @@ function loom(node: Node, mats: CastleMats): void {
     const x = -0.7 + k * 0.0483;
     pole(node, V(x, 0.9, 0.44), V(x, 1.74, -0.4), 0.003, mats.canvas, 3).castShadow = false;
   }
-  const cloth = add(node, shapes.box(1.42, 0.012, 0.5), mats.blue, 0, 1.075, 0.27);
+  const cloth = add(node, shapes.box(1.42, 0.012, 0.5), mats.carpet, 0, 1.075, 0.27);
   cloth.rotation.x = 0.785;
   for (const x of [-0.62, -0.54, -0.31, 0, 0.31, 0.54, 0.62]) {
     const stripe = add(node, shapes.box(0.034, 0.006, 0.492), Math.abs(x) < 0.4 ? mats.red : mats.straw, x, 1.083, 0.278);
@@ -108,6 +108,11 @@ function solar(yard: Yard, shell: Shell): void {
   stood(yard, "the solar's sideboard", -8.0, BETWEEN, SOUTH, (node) => {
     node.position.z += 0.32;
     table(node, mats, 1.5, 0.55, 0.82);
+    for (let i = 0; i < 3; i++) {
+      const x = 0.27 + i * 0.095;
+      drum(node, 0.032, 0.032, 0.092, x, 0.82, -0.164, i === 1 ? mats.blue : mats.red, 10);
+      for (const y of [0.824, 0.908]) drum(node, 0.041, 0.041, 0.009, x, y, -0.164, mats.planks, 10);
+    }
     vessel(node, BOWL, -0.4, 0.82, 0, mats.clay, 18);
     for (let k = 0; k < 4; k++) add(node, shapes.sphere(0.05, 10, 8), k % 2 ? mats.red : mats.leaf, -0.45 + (k % 2) * 0.09, 0.89, (k > 1 ? 0.05 : -0.05));
     vessel(node, JUG, 0.15, 0.82, 0, mats.steel);
@@ -200,7 +205,7 @@ function council(yard: Yard, shell: Shell): void {
   const [x, z] = KEEP_PLACES.council;
   passed(yard, "the council's carpet", x, z, 0, (node) => {
     add(node, shapes.cylinder(2.75, 2.75, 0.01, 44), mats.straw, 0, 0.005, 0).castShadow = false;
-    add(node, shapes.cylinder(2.6, 2.6, 0.016, 44), mats.red, 0, 0.008, 0).castShadow = false;
+    add(node, shapes.cylinder(2.6, 2.6, 0.016, 44), mats.wine, 0, 0.008, 0).castShadow = false;
   });
   stood(yard, "the council's table", x, z, 0, (node) => {
     roundTable(node, mats, 1.5);
@@ -210,8 +215,9 @@ function council(yard: Yard, shell: Shell): void {
       const [px, pz] = [Math.sin(angle) * 1.18, Math.cos(angle) * 1.18];
       if (k % 2) candle(node, mats, px, 0.78, pz, 0.15);
       else {
-        const sheet = add(node, shapes.box(0.3, 0.006, 0.22), mats.page, px, 0.783, pz);
+        const sheet = add(node, shapes.box(0.3, 0.006, 0.22), mats.ledger, px, 0.783, pz);
         sheet.rotation.y = angle;
+        drum(node, 0.024, 0.024, 0.009, px, 0.787, pz, mats.red, 8);
       }
     }
   });
@@ -305,7 +311,7 @@ function starRoom(yard: Yard, shell: Shell): void {
   const [ox, oz] = KEEP_PLACES.orrery;
   passed(yard, "the star room's carpet", ox, oz, 0, (node) => {
     add(node, shapes.cylinder(1.95, 1.95, 0.01, 40), mats.straw, 0, 0.005, 0).castShadow = false;
-    add(node, shapes.cylinder(1.8, 1.8, 0.016, 40), mats.blue, 0, 0.008, 0).castShadow = false;
+    add(node, shapes.cylinder(1.8, 1.8, 0.016, 40), mats.carpet, 0, 0.008, 0).castShadow = false;
     for (let k = 0; k < 8; k++) {
       const angle = (TAU * k) / 8;
       add(node, shapes.cylinder(0.14, 0.14, 0.02, 3), mats.straw, Math.sin(angle) * 1.45, 0.01, Math.cos(angle) * 1.45).castShadow = false;
@@ -332,7 +338,11 @@ function starRoom(yard: Yard, shell: Shell): void {
   hungOn(shell.above.east, 'the chart of the sky', INNER, 8.3, EAST, top, mats, (node) => tapestry(node, mats, 0, 3.2, 2.3, 2.3, mats.blue, 'star'));
   stood(yard, "the watcher's desk", 11.1, 11.55, NORTH, (node) => {
     table(node, mats, 2.2, 0.75);
-    block(node, 0.8, 0.006, 0.5, -0.2, 0.78, 0.02, mats.page);
+    add(node, shapes.box(0.8, 0.006, 0.5), mats.stars, -0.2, 0.783, 0.02);
+    for (const s of [-1, 1]) {
+      pole(node, V(0.68, 0.792, 0.154), V(0.96, 0.792, 0.15 + 0.103 * s), 0.01, mats.gold);
+    }
+    drum(node, 0.024, 0.024, 0.028, 0.68, 0.781, 0.154, mats.iron, 10);
     add(node, shapes.torus(0.13, 0.008, 5, 24).rotateX(Math.PI / 2), mats.gold, -0.2, 0.795, 0.02);
     rolls(node, mats, 0.6, 0.78, -0.2, 8);
     bookPile(node, mats, -0.85, 0.78, 0, 4, 21);

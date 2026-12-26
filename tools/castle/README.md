@@ -8,9 +8,9 @@ npm run castle                                       # the ward from above, from
 npm run castle -- smith carrier recruit              # some of its folk, wherever their round has them
 npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
-npm run castle -- --keep topup stairs bridge solar   # its upper floor
-npm run castle -- motion                             # measure the ward's tools through their strokes
-npm run castle -- --keep motion                      # writing, kneading, the gallery page and the floor cut
+npm run castle -- --keep topup stairs bridge solar page-up   # its upper floor
+npm run castle -- motion                             # measure the tools, shield contacts and full patrols
+npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- check                              # both walked and looked over for faults
 npm run castle -- sand --film 6 --at 9               # six seconds of it, as an mp4, from its ninth second
 npm run castle -- arrive --hour 21                   # by night
@@ -22,5 +22,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
   `walk.ts`), and looks for faces on one plane (`faces.ts`), cloths through walls and lights too near, each with a canary
   it must catch. It fails with where each fault is. `npm run castle:test` tests its parts.
+- `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth
+  and sword, and both blades and shields. It checks that the supporting foot stays on the sand, then follows
+  everyone on their rounds for 130 seconds. Run it once in each place.
 - The views' names are in `views.ts`. The pictures and films are in `out/`.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

@@ -4,8 +4,8 @@ import { Node } from '../../engine/api/index.ts';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { keepApart } from '../rooms';
-import { equip } from './acts';
-import { keepAhead } from './ahead';
+import { practiceArms } from './acts';
+import { keepAhead, wardAhead } from './ahead';
 import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
 import { folkSteps, type Body } from './folk';
@@ -37,19 +37,22 @@ export function castleLife(built: Built): CastleLife {
     for (const { root } of company.raised) root.visible = !shown || shown[root.position.x < 0 ? 'west' : 'east'];
   };
 
-  function* seatFolk(whole = false): Seating {
+  function* seatFolk(): Seating {
+    void wardAhead();
     const pair: Body[] = [];
     const weapons = [];
     for (let k = 0; k < 2; k++) {
-      const body = yield* folkSteps('recruit');
+      const body = yield* folkSteps('recruit', k === 0 ? 0x2c5278 : 0x912f2b);
       body.root.name = 'castle recruit';
-      weapons.push(equip('recruit', body, built.mats)!);
+      body.j.ankleL.name = 'lead boot';
+      body.j.ankleR.name = 'rear boot';
+      weapons.push(practiceArms(body, built.mats, k === 0));
       pair.push(body);
       yield;
     }
     for (const body of pair) company.joins(body);
     sparring = new Sparring(pair, weapons);
-    yield* company.seating(CASTLE_HANDS, [...CASTLE_FOLK, ...GARDEN_FOLK], whole);
+    yield* company.seating(CASTLE_HANDS, [...CASTLE_FOLK, ...GARDEN_FOLK]);
     showGuards();
     // (the keep's own, while he's in the ward)
     void keepAhead();

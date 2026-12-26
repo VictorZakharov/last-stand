@@ -9,8 +9,9 @@ import { drawRust } from '../../src/engine';
 import { PLAIN_GRADE } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { preloadHands } from '../../src/entities/models/hands';
-import { PLACES } from '../../src/data/castle';
-import { UPPER } from '../../src/data/castleKeep';
+import { GARDEN_FOLK } from '../../src/data/castleGarden';
+import { CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
+import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -178,14 +179,14 @@ async function picture(names: string[], asked: Asked = {}): Promise<Record<strin
 
 /** One of the castle's folk or beasts from before them, `round` rad about them: whole, or their face alone. */
 function portrayed(body: Node, face: boolean, round: number): View {
-  const { x, y, z } = body.position;
+  const { x, y, z } = body.getWorldPosition(new Vec3());
   const from = body.rotation.y + round;
   const far = face ? 1.3 : 3.6;
   const high = y + (face ? 1.62 : 1.0);
   return {
     from: [x + Math.sin(from) * far, high + (face ? 0.05 : 0.5), z + Math.cos(from) * far],
     to: [x, high, z],
-    fov: face ? 26 : 36,
+    fov: face ? 26 : 36, up: INSIDE && y >= UPPER.top - 0.1,
   };
 }
 
@@ -195,7 +196,9 @@ function viewOf(name: string): View {
   const views = INSIDE ? KEEP_VIEWS : VIEWS;
   if (views[name]) return views[name];
   const one = name.split('-');
-  const body = room.group.getObjectByName(`castle ${one[0]}`) ?? room.group.getObjectByName(one[0]);
+  const title = 'castle ' + one[0];
+  const parent = one.includes('up') ? room.group.getObjectByName('keep upper floor') : room.group;
+  const body = one[0] && (parent?.children.find(child => child.name === title) ?? parent?.getObjectByName(title) ?? parent?.getObjectByName(one[0]));
   if (body) return portrayed(body, one[1] === 'face', one.includes('side') ? 1.5 : one.includes('back') ? 2.9 : 0.45);
   const n = name.split(',').map(Number);
   if (n.length !== 7 || n.some(Number.isNaN)) {
@@ -260,12 +263,21 @@ async function motion() {
   const dough = INSIDE ? named('dough') : null;
   const page = INSIDE ? named('castle page', named('keep upper floor')) : null;
   const start = page?.position.clone();
+  const polished = INSIDE ? named('polished sword') : null;
+  const cloth = INSIDE ? named('oiling cloth') : null;
+  const stream = INSIDE ? named('pouring water', room.group.children.find(n => n.name === 'castle page')) : null;
+  const pitcher = INSIDE ? named('serving pitcher', room.group.children.find(n => n.name === 'castle page')) : null;
+  const fighters = room.group.children.filter(node => node.name === 'castle recruit');
+  const boots = fighters.map(f => [named('lead boot', f), named('rear boot', f)]);
+  const blades = fighters.map(node => named('practice sword', node));
+  const shields = fighters.map(node => named('practice shield', node));
+  if (!INSIDE && fighters.length !== 2) throw new Error('Missing one of the recruits');
   const samples = new Map<string, number[]>();
   function record(name: string, n: number) {
     if (!samples.has(name)) samples.set(name, []);
     samples.get(name)!.push(n);
   }
-  for (let frame = 0; frame < 135; frame++) {
+  for (let frame = 0; frame < (INSIDE ? 135 : 225); frame++) {
     run(STEP);
     const tip = pen.localToWorld(new Vec3(0, 0.16, 0));
     record('nib height', tip.y);
@@ -273,10 +285,35 @@ async function motion() {
     record('nib depth', tip.z);
     record('spear foot', spear.getWorldPosition(new Vec3()).y - (INSIDE ? UPPER.top : 0));
     if (INSIDE) {
+      const polish = polished!.worldToLocal(cloth!.getWorldPosition(new Vec3()));
+      record('oil along blade', polish.y);
+      record('oil from blade', Math.hypot(polish.x, polish.z));
+      const lip = pitcher!.localToWorld(new Vec3(0, 0.13, 0.1));
+      record('pitcher lip', lip.y);
+      record('pitcher reach', lip.z);
+      const rim = pitcher!.localToWorld(new Vec3(0, 0.13, 0.16));
+      if (rim.y < lip.y - 0.047) {
+        const [x, z] = KEEP_PLACES.tableWest;
+        record('pitcher over cup', Math.hypot(rim.x - (x - SERVING_CUP.x), rim.z - (z + SERVING_CUP.z)));
+      }
+      if (stream!.visible) {
+        const flow = stream!.localToWorld(new Vec3(0, 0.5, 0));
+        record('stream at lip', flow.distanceTo(rim));
+      }
       record('linen corner height', linen!.localToWorld(new Vec3(0.26, 0, 0)).y);
       record('dough height', dough!.localToWorld(new Vec3(0, 0.17, 0)).y);
       if (ladle.visible && !faults.length) faults.push('Cook kneading with a ladle');
     } else {
+      for (let k = 0; k < 2; k++) {
+        const soles = boots[k].map(ankle => ankle.localToWorld(new Vec3(0, -0.034, 0)));
+        record('supporting foot ' + k, Math.min(soles[0].y, soles[1].y));
+        record('stepping foot ' + k, Math.max(soles[0].y, soles[1].y));
+        const tip = blades[k].localToWorld(new Vec3(0, 0.86, 0));
+        const boss = shields[1 - k].localToWorld(new Vec3(0, 0, 0.078));
+        record('blade ' + k + ' to boss', tip.distanceTo(boss));
+        const local = shields[1 - k].worldToLocal(tip);
+        if (Math.hypot(local.x, local.y) < 0.3) record('blade ' + k + ' clearance', local.z);
+      }
       const bowl = ladle.localToWorld(new Vec3(0, 0.61, 0));
       record('ladle height', bowl.y);
       record('ladle radius', Math.hypot(bowl.x - PLACES.cauldron[0], bowl.z - PLACES.cauldron[1]));
@@ -304,6 +341,12 @@ async function motion() {
   range('nib across', INSIDE ? 11.12 : -11.07, INSIDE ? 11.68 : -10.57, 0.08);
   range('nib depth', INSIDE ? 6.4 : -12.29, INSIDE ? 6.8 : -11.91);
   if (page && start) {
+    range('oil along blade', 0.1, 0.82, 0.2);
+    range('oil from blade', 0, 0.045);
+    range('pitcher reach', 3.06, 3.74, 0.07);
+    range('pitcher lip', 0.94, 1.41, 0.06);
+    range('pitcher over cup', 0, SERVING_CUP.radius);
+    range('stream at lip', 0, 0.004);
     range('linen corner height', 0.86, 1.15, 0.23);
     range('dough height', 0.99, 1.04, 0.02);
     if (page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
@@ -314,6 +357,15 @@ async function motion() {
       if (named('keep upper floor').visible !== up) faults.push('Wrong floor visible');
     }
   } else {
+    for (let k = 0; k < 2; k++) {
+      range('supporting foot ' + k, -0.005, 0.006);
+      range('stepping foot ' + k, -0.005, 0.08, 0.047);
+      range('blade ' + k + ' to boss', 0, 3.6, 1.2);
+      range('blade ' + k + ' clearance', 0.015, 2.5);
+      const gaps = samples.get('blade ' + k + ' to boss')!;
+      const hits = gaps.filter((gap, i) => gap < 0.06 && (!i || gaps[i - 1] >= 0.06));
+      if (hits.length !== 2) faults.push('Expected two shield contacts for recruit ' + k + ', got ' + hits.length);
+    }
     range('ladle height', 0.49, 0.81);
     range('ladle radius', 0, 0.31, 0.08);
     range('hammer height', 0.91, 1.95, 0.765);
@@ -324,6 +376,46 @@ async function motion() {
     range('brush height', -0.45, 0.03, 0.07);
     range('brush depth', 0.18, 0.50);
   }
+  // Play an entire round, including departures and the walk back. Each copy of a livery
+  // is a separate walker, including the guards on the wall and both pages.
+  const speakers = INSIDE ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
+  const hands = INSIDE ? KEEP_HANDS : CASTLE_HANDS;
+  const walkers: { node: Node; round: readonly Stop[]; reached: Set<Stop>; last: Vec3 }[] = [];
+  const assigned = new Set<Node>();
+  function follow(id: string, round: readonly Stop[], upper: boolean) {
+    const parent = upper ? named('keep upper floor') : room.group;
+    const node = parent.children.find(child => child.name === 'castle ' + id && !assigned.has(child));
+    if (!node) throw new Error('Missing walker ' + id);
+    assigned.add(node);
+    walkers.push({ node, round, reached: new Set(), last: node.position.clone() });
+  }
+  for (const { id, round } of speakers) {
+    if (!FOLK_THERE.has(id)) faults.push('No talk target for ' + id);
+    follow(id, round, false);
+  }
+  for (const { livery, round, up } of hands) follow(livery, round, INSIDE && !!up);
+  G.player.obj.position.y = 0;
+  for (let frame = 0; frame < 130 * 30; frame++) {
+    run(STEP);
+    for (const { node, round, reached, last } of walkers) {
+      const p = node.position;
+      if (!(last.distanceTo(p) <= 0.04)) throw new Error(node.name + ' jumped or lost its position at ' + G.time);
+      last.copy(p);
+      for (const stop of round) {
+        if (Math.hypot(stop.at[0] - p.x, stop.at[1] - p.z) < 0.075) reached.add(stop);
+      }
+    }
+    if (frame % 30 === 0) {
+      room.group.updateMatrixWorld(true);
+      for (const { node } of walkers) node.traverse(part => {
+        if (!part.matrixWorld.elements.every(Number.isFinite)) throw new Error('Invalid pose in ' + node.name + ' at ' + G.time);
+      });
+    }
+  }
+  for (const { node, round, reached } of walkers) {
+    if (reached.size < round.length) faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
+  }
+  measured.push(walkers.length + ' walkers over 130 s');
   return { measured, faults };
 }
 

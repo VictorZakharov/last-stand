@@ -44,6 +44,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   time is waited for with the pair stepped together (`untilHall`, `pressBack`): the hall of heroes' screen came after
   its 180 frames on the lent laptops, Back was pressed on nothing, and "Host's lobby showed no name on its floor to
   drag from" failed there, on main too.
+- `coopCastle.mjs`: run `npm run lab -- coop --scenarios castle --cold --boot low@518400` to exercise both room builds.
+  Check the speakers on each arrival before giving the link time to deliver the partner's new room.
 - `coopLoad.mjs`: a room's frames are timed with its pages stepped one at a time (`Pair.oneByOne`), and each turn's
   first frame left out: stepped together, 8 pages fought for the CPU and every page read the same mean (38 ms, then
   97), a turn's first frame holding the wait for the others. Pages past the fourth draw `Math.random` apart before

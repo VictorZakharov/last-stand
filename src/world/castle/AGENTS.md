@@ -29,10 +29,9 @@ village's green is the only way up, **till the road is dug**.
 - `acts.ts`, `folk.ts`: reach the wrists first, then turn a tool in the root's frame with `guide` and seat it in
   the closed hand. A handle nearly parallel to the forearm needs a palm direction (Maud's tongs). Check contact
   through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
-- `ahead.ts`: the way in waited on the folk's heads, each with a painted face, made in a worker one after another: 45 of 49 s
-  into the ward on a first visit, in a container with no GPU. They're begun `House.ahead` m from the arch, a few at once, and
-  `Company.seating` waits `HEADS_MOST` for them all told: whoever's head hasn't come walks in when it does (`FOLK_THERE`; till
-  then they aren't talked to). The same visit is 8 to 9 s now. A harness has everyone there from the start (`whole`).
+- `ahead.ts`: heads start in parallel near the arch. Keep `Company.seating` in the room's own opening
+  sequence until all the workers and bodies are done. A 1200 ms deadline used to open the ward with missing
+  characters and talk targets on cold visits. The studio and live game now take the same path.
 - `arch` (`ward.ts`): the Wayfarer's Arch stands by the west wall, never before the gate (from the owner: "portal
   blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
@@ -66,10 +65,17 @@ village's green is the only way up, **till the road is dug**.
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
+- `provisions.ts`: the supply wagon, counter, orders and flower tubs use the ward's solids. The planting
+  uses the garden's materials in a separate batch so butterflies stay in the garden.
+- `spar.ts`: pose both shields before targeting either blade. Check the four hits with the studio's `motion`
+  after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
 - `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
   cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.
+- `surfaces.ts`: the cloth, grain, rugs, illuminated sheets and charts are shared repeatable maps.
+  Six 512² designs and one 128² weave cost 6.06 MiB as RGBA8, about 8.08 MiB with mipmaps.
+  A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre).
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
   `castleBodies`. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.

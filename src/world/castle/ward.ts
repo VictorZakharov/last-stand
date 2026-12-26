@@ -332,6 +332,15 @@ function lancet(parent: Node, x: number, y: number, half: number, high: number, 
   const arch = put(parent, shapes.torus(half + 0.07, 0.08, 6, 14, Math.PI), mats.trim, x, y + high, 0.07);
   arch.castShadow = false;
   block(parent, 0.05, high + half, 0.04, x, y, 0.08, mats.iron);
+  for (let bar = 0.39; bar < high; bar += 0.39) {
+    block(parent, half * 2, 0.032, 0.024, x, y + bar, 0.079, mats.iron);
+  }
+  put(parent, shapes.torus(half * 0.52, 0.022, 5, 16), mats.gold, x, y + high, 0.105);
+  put(parent, shapes.box(0.16, 0.16, 0.035).rotateZ(Math.PI / 4), mats.blue, x, y + high, 0.113);
+  for (const sign of [-1, 1]) {
+    block(parent, 0.21, 0.093, 0.202, x + sign * (half + 0.07), y + high - 0.065, 0.076, mats.trim);
+    block(parent, 0.085, 0.206, 0.174, x + sign * (half + 0.02), y - 0.32, 0.087, mats.trim);
+  }
 }
 
 /** The keep's front (its frame: x across, its face at z = 0, the ward to +z). */
