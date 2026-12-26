@@ -1,5 +1,6 @@
 // Voidling: a small, fast, cheeky demon. Its body is sculpted whole on its rig (sculpts/imp/pieces.ts); here are its
 // materials and how it moves.
+import { fallPose } from './fallPose';
 import { DoubleSide, Node, Vec2 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { driedHide, grunge, pbrMaterialMaps, veins } from '../../core/textures';
@@ -69,7 +70,7 @@ function impPose(j: Parameters<typeof script.resetPose>[0], tail: number): strin
       spine.rx += -0.5 * hit
       jaw.rx += 0.4 * hit
     }
-    ${script.fallOrLegs(1)}`;
+    ${script.fallOrLegs(j, 1)}`;
 }
 
 export const buildImp = (): Model => built(impSteps());
@@ -138,7 +139,8 @@ export function* impSteps(): ModelSteps {
     const flap = Math.sin(t * (st.move > 0.5 ? 9 : 3)) * (0.08 + st.move * 0.15);
     wingL.rotation.set(0.2, -0.9 + spread, 0.3 + flap); wingR.rotation.set(0.2, 0.9 - spread, -0.3 - flap);
     if (st.hit > 0) { j.spine.rotation.x += -0.5 * st.hit; jaw.rotation.x += 0.4 * st.hit; }
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
   }
 
   const named: Record<string, Node> = { ...jointsByName(j), jaw, wingL, wingR };

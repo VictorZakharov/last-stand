@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readRgb } from './image.mjs';
 import { line, page, pastePicture, rectangle, roundedRectangle, text, textLength, upperHalf } from './draw.mjs';
-import { MOUSE_KEYS, NOTES, ROW_KEYS, classKeys } from './keyData.mjs';
+import { BY_ATTACK, MOUSE_KEYS, NOTES, ROW_KEYS, classKeys } from './keyData.mjs';
 import { resizeLanczos } from './resample.mjs';
 import { ART } from './skills.mjs';
 
@@ -163,8 +163,11 @@ async function drawKey(context, at, key, bound) {
   pastePicture(context, await iconOf(bound.impl, KEY_ICON), middle - KEY_ICON / 2, top);
   const capTop = top + KEY_ICON + 12;
   const cap = [middle - KEY_CAP / 2, capTop, middle + KEY_CAP / 2, capTop + KEY_CAP];
-  roundedRectangle(context, cap, { radius: 9, fill: PANEL, outline: GOLD, width: 2 });
-  text(context, [middle, capTop + KEY_CAP / 2], key.toUpperCase(), { size: 24, fill: TEXT, anchor: 'mm' });
+  // (a skill cast by holding the attack answers no key of its own)
+  if (!BY_ATTACK.has(bound.impl)) {
+    roundedRectangle(context, cap, { radius: 9, fill: PANEL, outline: GOLD, width: 2 });
+    text(context, [middle, capTop + KEY_CAP / 2], key.toUpperCase(), { size: 24, fill: TEXT, anchor: 'mm' });
+  }
   if (bound.held) {
     heldTag(context, middle + KEY_CAP / 2 + 52, capTop + 13);
   }

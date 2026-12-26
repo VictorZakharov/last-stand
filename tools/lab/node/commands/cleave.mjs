@@ -4,7 +4,7 @@ import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SCENES = ['study', 'near', 'angles', 'chain', 'yard', 'fight', 'push', 'lift', 'ready', 'sides', 'village', 'steer', 'backstab', 'feint', 'gather', 'drag', 'block', 'all'];
+const SCENES = ['study', 'near', 'angles', 'chain', 'yard', 'fight', 'push', 'lift', 'ready', 'sides', 'village', 'steer', 'backstab', 'feint', 'gather', 'drag', 'block', 'power', 'all'];
 
 /** What to film: the one the options name, or each of `--shots` in turn on the one page. */
 function shotsOf({ shots, gear, weapon, encounter = 'study', eyes }) {

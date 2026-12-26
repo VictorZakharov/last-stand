@@ -7,7 +7,7 @@ import { WEAPON_STYLES, SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
  *  weapons, each other by a way it's swung (Thunder Crescent's two-hander, Twin Fangs' two blades); Bull Rush strikes
  *  with the body, its weapons unswung */
 const TRAIL_STRIKES = [
-  'cleave@oneHanded', 'cleave@shield', 'cleave@twoHanded', 'cleave@dual', 'powerStrike@twoHanded',
+  'cleave@oneHanded', 'cleave@shield', 'cleave@twoHanded', 'cleave@dual',
   'crescent@twoHanded', 'tempest@shield', 'twinFangs@dual',
 ];
 

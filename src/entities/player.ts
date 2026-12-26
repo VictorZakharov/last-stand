@@ -54,7 +54,8 @@ import { SCHOOLS } from '../data/schools';
 import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import type { CleaveMove, Finish } from '../combat/cleaveMotion';
-import { BRACE, bracing, gathered, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
+import { powerReady } from '../combat/powerStrike';
+import { BRACE, bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
 import { groundHeight } from '../world/arena';
 import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
@@ -247,7 +248,8 @@ export type PlayerAction =
   /** it was stunned for `d` s, as its own game judged it (a charge that rammed a crowd: `Player.stun`) */
   | { t: 'stun'; d: number }
   /** a cut stopped in its wind-up, this strike held ready; let go, it is cast again with its strike (`CleaveMove.strike`) */
-  | { t: 'brace'; k: Strike }
+  /** (`p`: it has become a Power Strike) */
+  | { t: 'brace'; k: Strike; p?: 1 }
   /** the strike it held ready is dropped, never let go (a stun, a hold, a dash) */
   | { t: 'lower' }
   /** its dash stopped short where it was (a charge its load or a boss stopped: `Player.haltDash`) */
@@ -1125,10 +1127,11 @@ export class Player {
 
   /** a drawn skill being held and not yet let go (ui/chargeMark.ts shows it at the aim): how far it's drawn (0..1,
    *  1 from `FULL_DRAW` of its time on) and how long it has been held (s); null with none */
-  get charge(): { share: number; held: number; strike?: Strike } | null {
+  get charge(): { share: number; held: number; strike?: Strike; /** ...and how far on into a Power Strike (1: it is one) */ peak?: number } | null {
     const c = this.casting;
     // (a weapon's strike held ready: how strong it has grown, and which one it is)
-    if (c?.brace && !c.fired) return { share: gathered(c.brace.held), held: c.brace.held, strike: c.brace.strike };
+    if (c?.brace && !c.fired) return { share: gathered(c.brace.held), held: c.brace.held, strike: c.brace.strike,
+      peak: c.brace.peak ? 1 : powerReady(this) ? Math.min(0.99, peaking(c.brace.held)) : 0 };
     if (!c?.drawT || c.fired || c.skill.impl.channel) return null;
     return { share: Math.min(1, drawShare(c) / FULL_DRAW), held: Math.max(0, c.t - (c.nockT ?? 0)) };
   }
@@ -1414,6 +1417,8 @@ export class Player {
    *  aim by default) */
   tryCast(s: KnownSkill, key?: SkillKey, at: Vec3 = this.aim): boolean {
     this.refused = null;
+    // (held into, never pressed: combat/powerStrike.ts)
+    if (s.def.charged) return false;
     if (!this.armed && !s.def.ale) return false;
     if (this.staggered || !this.alive) return false;
     if (!this.noCooldowns && this.cooldownLeft(s.def.impl) > 0) { this.refused = 'cooldown'; return false; }
@@ -1592,7 +1597,7 @@ export class Player {
     if (a.t === 'died') { if (this.alive) this.die(); return; }
     if (a.t === 'stun') { this.stun(a.d); return; }
     if (a.t === 'halt') { this.haltDash(); return; }
-    if (a.t === 'brace') { this.holdReady(a.k); return; }
+    if (a.t === 'brace') { if (a.p) this.reachPeak(); else this.holdReady(a.k); return; }
     if (a.t === 'lower') { if (this.casting?.brace) this.casting = null; return; }
     if (a.t === 'held') { this.heldUntil = G.time + a.s; this.heldFrozen = a.f === 1; return; }
     const s = this.skillOf(a.s);
@@ -1640,6 +1645,17 @@ export class Player {
     brace.shown = true;
     this.raised = true;
     this.tell({ t: 'brace', k: strike });
+  }
+
+  /** The strike he holds has become a Power Strike: told to the other games, seen on his weapon and heard. */
+  reachPeak(): void {
+    const brace = this.casting?.brace;
+    if (!brace || brace.peak) return;
+    brace.peak = true;
+    if (this.driven) this.tell({ t: 'brace', k: brace.strike, p: 1 });
+    const at = this.castPoint;
+    warBurst('steel', at, 0xffc070, this.eyes ? 0.35 : 0.8, this.facing, at.y);
+    sfx.strikePeak();
   }
 
   /** Whether the others were told of a strike held ready that he still holds, or let go. */
@@ -2105,7 +2121,7 @@ export class Player {
       const swung = this.obj.visible && c.skill.impl.strike(this);
       if (swung || c.t >= c.fireAt) {
         c.fired = true;
-        if (swung) this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form);
+        if (swung || c.motion?.peak) this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form);
       }
     }
   }

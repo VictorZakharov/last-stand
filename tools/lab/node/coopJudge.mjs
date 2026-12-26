@@ -648,8 +648,8 @@ function describeRush(host, guest) {
   return { line: lines.join('\n'), problems };
 }
 
-/** the skill the guest in `strike` charges before its charge, as each game names it */
-const STRIKE = 'powerStrike';
+/** the skill the guest in `strike` holds till it's a Power Strike before its charge, as each game names it */
+const STRIKE = 'cleave';
 
 /**
  * The guest's Power Strike cast as its charge runs over it, on one screen (`who`: the guest's own hero on its own

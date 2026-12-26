@@ -29,9 +29,9 @@ let shown: 'cursor' | 'ring' | null = null;
 /** the ring's charge now, 0 to 1: the engine draws the ring (`aimMarks.ts`) */
 export const chargeRing = { share: 0 };
 /** the strike held ready, how strong it has grown (0 to 1) and where its mark stands (css px; null: the screen's middle) */
-export const heldStrike: { strike: Strike | null; share: number; at: { x: number; y: number } | null;
+export const heldStrike: { strike: Strike | null; share: number; /** how far on into a Power Strike (0 to 1: it is one) */ peak: number; at: { x: number; y: number } | null;
   /** from above, the side of the mark the blow comes from (rad, clockwise from the right); else by the strike's kind */
-  from?: number } = { strike: null, share: 0, at: null };
+  from?: number } = { strike: null, share: 0, peak: 0, at: null };
 /** how far round from his line to the cursor each strike goes (rad, to his left) */
 const GOES: Record<Strike, number> = { poke: 0, under: 0, right: Math.PI / 2, left: -Math.PI / 2, overhead: Math.PI };
 
@@ -63,6 +63,7 @@ export function updateChargeMark(): void {
   const top = viewMode() === 'top', full = charge.share >= 1;
   if (top && input.touchMode) { show(null); return; }
   if (charge.strike) {
+    heldStrike.peak = charge.peak ?? 0;
     show(null);
     if (top) markClicked(charge.strike, charge.share);
     else Object.assign(heldStrike, { strike: charge.strike, share: charge.share, at: null, from: undefined });

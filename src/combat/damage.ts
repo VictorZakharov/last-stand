@@ -10,6 +10,7 @@ import { landed, struck } from './frenzy';
 import { missesAloft } from './aloft';
 import { rand } from '../util';
 import { yardBinds, yardHarmAt } from '../game/yardBounds';
+import type { Carry } from '../entities/carry';
 import type { Enemy } from '../entities/enemy';
 import type { HitResult, Player } from '../entities/player';
 import type { DamageType, DerivedStats, FightStats, SkillDef, XZ } from '../types';
@@ -66,6 +67,8 @@ export interface HitOpts {
   head?: boolean;
   /** a stab: from behind the foe it's a backstab (`BACKSTAB`), its number labelled so */
   stab?: boolean;
+  /** how many times a backstab's damage this one deals (none: `BACKSTAB.damage`) */
+  stabbed?: number;
   tags?: readonly string[];
   type?: DamageType;
   knock?: number;
@@ -100,8 +103,10 @@ export interface DealtHit {
   turn?: number;
   /** sent this way off its balance, so far (m), as it is dazed or on its feet (`throwOffBalance`) */
   stumble?: { way: XZ; metres: number };
+  /** knocked flat, the way the blow went (`fellEnemy`) */
+  felled?: XZ;
   /** a charge's carry: how long (s) and its way (`carryEnemy`) */
-  carry?: { seconds: number; way: XZ; move?: 'grip' | 'quake' };
+  carry?: { seconds: number; way: XZ; move?: Carry['move'] };
   /** a kill's throw */
   fling?: Fling;
   /** it got out of the hero's attack (entities/evade.ts): how (`EVADE_HOW`), and where to for a blink */
@@ -159,7 +164,7 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   // (and a rooted one, `ROOTED.taken` more: as its dealer's game sees it, a guest's copy rooted by the host's reports)
   const amount = (enemy.marks.length ? rolled * (1 + Math.max(...enemy.marks)) : rolled) * damageTaken(enemy)
     * spotTaken(enemy, opts.at, opts.from) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1) * insightShare(by, enemy)
-    * (back ? BACKSTAB.damage : 1);
+    * (back ? opts.stabbed ?? BACKSTAB.damage : 1);
   // (a class whose blows knock back the small foes alone leaves the bigger standing: the warrior's, `knocksUpTo`)
   const shove = opts.skill.impl === 'colossusGrip' && !enemy.boss && !enemy.def.dummy;
   const knock = !shove && (enemy.def.heft ?? 1) > (by.cls.knocksUpTo ?? Infinity) ? undefined : opts.knock;
@@ -206,6 +211,15 @@ export function throwOffBalance(enemy: Enemy, way: XZ, metres: number, seconds: 
   if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', daze: seconds, turn, stumble: { way, metres } });
 }
 
+/** Knock a foe flat with a player's blow going `way` (`Enemy.fell`), judged as `dazeEnemy`'s are: whether it went down. */
+export function fellEnemy(enemy: Enemy, way: XZ, by: Player): boolean {
+  if (!enemy.alive || !dealsDamage(by)) return false;
+  if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return false;
+  if (!enemy.fell(way)) return false;
+  dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', felled: way });
+  return true;
+}
+
 /** Root a foe in vines for `seconds` with a player's skill (`Enemy.root`), judged as hits are: only by its own game,
  *  which on a co-op guest roots the copy at once and tells the host, whose snapshots show it on every other game. */
 export function rootEnemy(enemy: Enemy, seconds: number, by: Player): boolean {
@@ -219,7 +233,7 @@ export function rootEnemy(enemy: Enemy, seconds: number, by: Player): boolean {
 /** Carry a foe before a player's charge along `way` for `seconds` (`Enemy.carry`), judged as hits are: only by its
  *  own game, which on a co-op guest carries the copy at once and tells the host, whose reports show it on every other
  *  game. */
-export function carryEnemy(enemy: Enemy, by: Player, way: XZ, seconds: number, move?: 'grip' | 'quake'): void {
+export function carryEnemy(enemy: Enemy, by: Player, way: XZ, seconds: number, move?: Carry['move']): void {
   if (!enemy.alive || !dealsDamage(by)) return;
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
   enemy.carry(by, way, seconds, move);

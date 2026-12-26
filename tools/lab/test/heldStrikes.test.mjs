@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BRACE, bracing, draggedTo, gathered, heldPower, looksHigh, lowStrike, pairStrikes, paceOf, pullBy, pulledTo, settling, steppedTo, trailed,
+  BRACE, bracing, draggedTo, gathered, heldPower, looksHigh, lowStrike, pairStrikes, paceOf, peaking, pullBy, pulledTo, settling, steppedTo, trailed,
 } from '../../../src/combat/heldStrikes.ts';
 import { onGround, onScreen } from '../../../src/core/screenWays.ts';
 
@@ -105,4 +105,11 @@ test('from above the drag is read from behind the cursor, no further off than a 
   // (a long drag taken back asks for the other side at once)
   trailed(from, 500 - BRACE.most - BRACE.pull, 100);
   assert.ok(from.x > 500 - BRACE.most - BRACE.pull);
+});
+
+test('a strike held on past its strongest gathers into a Power Strike', () => {
+  assert.equal(peaking(BRACE.full), 0);
+  assert.ok(peaking((BRACE.full + BRACE.peak) / 2) > 0.4);
+  assert.equal(peaking(BRACE.peak), 1);
+  assert.equal(heldPower(BRACE.peak), heldPower(BRACE.full));
 });

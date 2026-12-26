@@ -1,6 +1,7 @@
 // Cinder Brute (and the Hollow Colossus boss variant): a hulking stone giant split by molten fissures, on one rig and
 // moving alike. Their pieces are sculpts/brute/pieces.ts and sculpts/bosses/colossus/pieces.ts, the Colossus's materials
 // colossusBody.ts; here are the Brute's and how both move.
+import { fallPose } from './fallPose';
 import { LitMaterial, Material, Vec2, type Node } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { grunge, hammered, lavaCrust, leather as leatherMaps, pbrMaterialMaps } from '../../core/textures';
@@ -135,7 +136,7 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       kneeR.rx += 0.25 * crush
     }
     ${balancePose}
-    ${script.fallOrLegs(1)}
+    ${script.fallOrLegs(j, 1)}
     ${catchPose}
     // the molten heart beats; the chains hang down from the swinging arms
     out heat = 3.2 + max(0, sin(t * 2.6)) ** 4 * 3
@@ -270,7 +271,8 @@ export function* bruteSteps(variant: Variant = 'brute'): ModelSteps {
       j.kneeR.rotation.x += 0.25 * crush;
     }
     balance(j, st);
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
     catchFoot(j, st.catchStep);
     // the molten heart beats; the chains hang down from the swinging arms
     heat.emissiveIntensity = 3.2 + Math.max(0, Math.sin(t * 2.6)) ** 4 * 3;

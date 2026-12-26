@@ -44,6 +44,8 @@ export interface Brace {
   chosen?: boolean;
   /** he looks up over the horizon (`looksHigh`) */
   high?: boolean;
+  /** it has become a Power Strike (data/powerStrike.ts) */
+  peak?: boolean;
 }
 
 export const BRACE = {
@@ -65,6 +67,8 @@ export const BRACE = {
   looks: 10, lower: 2,
   /** a strike held this long hits hardest (s), by this much more */
   full: 1, power: 0.5,
+  /** ...and one held this long becomes a Power Strike, once he has the Energy for it and it has recharged (s) */
+  peak: 1.5,
   /** over the shoulder, how far a strike let go turns him in to the foe it's meant for (rad) */
   turns: 0.95,
 };
@@ -73,6 +77,8 @@ export const bracing = (strike: Strike, pace = 1): Brace => ({ strike, pace, cha
 
 /** How far a strike held `held` seconds has gathered its strength, 0 to 1: nothing for one hardly held. */
 export const gathered = (held: number): number => Math.min(1, Math.max(0, held - 0.2) / (BRACE.full - 0.2));
+/** How far past its strongest it has gathered into a Power Strike, 0 to 1. */
+export const peaking = (held: number): number => Math.min(1, Math.max(0, held - BRACE.full) / (BRACE.peak - BRACE.full));
 /** How much harder it hits. */
 export const heldPower = (held: number): number => 1 + BRACE.power * gathered(held);
 

@@ -7,6 +7,7 @@ import {
   BRACE, STRIKES, bracing, heldPower, lowStrike, paceOf, settling, type Brace, type Strike,
 } from '../../src/combat/heldStrikes.ts';
 import { SwordStroke } from '../../src/combat/swordStroke.ts';
+import { FANGS } from '../../src/data/balance.ts';
 import { viewArms } from '../../src/entities/viewModel.ts';
 import { ROM, drawnHand, measureBody, wristAngles } from '../../src/entities/models/anatomy.ts';
 import { buildModel } from '../../src/entities/models/index.ts';
@@ -40,6 +41,9 @@ const ALONG = 0.6;
 const RAISES = 0.14;
 const SHIELD_ROUND = 0.34;
 const RIM = 24;
+
+/** how long Steel Tempest takes to come up to its speed (s) */
+const SPINS_UP = 0.2;
 
 type Hand = 'right' | 'left';
 const HANDS: readonly Hand[] = ['right', 'left'];
@@ -155,11 +159,12 @@ export class Striker {
     const held = this.cast && this.actionOf(this.cast);
     if (!held) this.cast = null;
     const tapped = this.chain?.at(t - this.motion.taps![0]);
-    const action = held ?? tapped?.action ?? this.blocking(t);
+    const fangs = this.fangsAt(t) ?? this.spinAt(t);
+    const action = fangs?.action ?? held ?? tapped?.action ?? this.blocking(t);
     const up = this.cast?.strike === 'overhead' ? LOOKS_UP : 0;
     this.pitch += Math.max(-LOOK_SPEED * STEP, Math.min(LOOK_SPEED * STEP, up - this.pitch));
     this.animate(action);
-    this.beat = tapped ? tapped.beat : this.cast?.let === undefined ? 0 : action?.cleave?.stroke?.beat ?? 2;
+    this.beat = fangs ? fangs.beat : tapped ? tapped.beat : this.cast?.let === undefined ? 0 : action?.cleave?.stroke?.beat ?? 2;
     if (this.eyes) this.read(t);
     else this.readTrunk(t);
     this.readShield(t);
@@ -168,6 +173,27 @@ export class Striker {
     // (a thrust goes along its own line: how far it is wound up and carried on isn't an angle round him)
     if (this.eyes) this.readForearms(t, struck);
     if (!this.eyes && struck !== 'poke') this.readPower(t, struck);
+  }
+
+  /** Steel Tempest held: sped up into over its first fifth of a second, as the skill does. */
+  private spinAt(t: number): { action: ActionState; beat: number } | null {
+    const [from, to, speed] = this.motion.spin ?? [0, 0, 0];
+    if (t < from || t >= to) return null;
+    const since = t - from;
+    const turn = speed * (since < SPINS_UP ? since * since / (2 * SPINS_UP) : since - SPINS_UP / 2);
+    // (each half turn is a blow of its own)
+    return { action: { name: 'spin', t: 1, turn }, beat: 0.5 + (turn / Math.PI) % 1 };
+  }
+
+  /** Twin Fangs under way: how his model is told of it, and its beat, over again for the second blow. */
+  private fangsAt(t: number): { action: ActionState; beat: number } | null {
+    const all = FANGS.lunge + FANGS.hold;
+    const from = this.motion.fangs?.find((at) => t >= at && t < at + all);
+    if (from === undefined) return null;
+    const since = t - from;
+    const second = FANGS.first + FANGS.apart;
+    const beat = since < FANGS.first + FANGS.apart / 2 ? since / FANGS.first : 1 + (since - second) / FANGS.first;
+    return { action: { name: 'flurry', t: since / all }, beat };
   }
 
   /** His shield raised, eased up and down as the game does; none once it's down. */

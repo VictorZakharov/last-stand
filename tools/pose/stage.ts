@@ -180,7 +180,7 @@ async function strike(motion: Motion, { views, moments, film, fx }: Asked): Prom
 async function play(motion: Motion, { views, moments, film, fx, where: asksWhere }: Asked): Promise<Played> {
   await booted;
   checkMotion(motion);
-  if (motion.strikes || motion.taps || motion.block) return strike(motion, { views, moments, film, fx });
+  if (motion.strikes || motion.taps || motion.fangs || motion.spin || motion.block) return strike(motion, { views, moments, film, fx });
   const marks = [performance.now()];
   const actor = new Actor(motion);
   marks.push(performance.now());

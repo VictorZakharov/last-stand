@@ -111,6 +111,9 @@ export interface SkillDef {
   /** aimed while its key is held, where it would land shown (`InstantSkill.aim`), and cast as the key is let go (touch
    *  casts its buttons' skills on release already) */
   aimed?: boolean;
+  /** cast by holding the attack named (Power Strike by Rending Cleave), never by its key: on the bar it shows no key, and
+   *  off the bar holding the attack doesn't become it */
+  charged?: string;
   /** whether it draws the foes about it off the hero (an AI hero low on Health covers his retreat with it) */
   lures?: boolean;
   icon: { glyph: string; color: string };
@@ -729,6 +732,9 @@ export interface AnimState {
   trail?: number;
   catchStep?: number;
   back?: number;
+  /** A foe off its feet: how long since it was knocked down (s, none: standing), and onto its back (1) or its face (-1). */
+  felled?: number;
+  felledWay?: number;
   /** Remaining weight of a cancelled enemy attack. */
   attackWeight?: number;
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them

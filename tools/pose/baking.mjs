@@ -13,7 +13,7 @@ const AT_ONCE = 3;
 /** whether `file` is the warrior's strikes: the game's own keys played, nothing to bake */
 function strikes(file) {
   const said = JSON.parse(readFileSync(file, 'utf8'));
-  return !!(said.strikes || said.taps || said.block);
+  return !!(said.strikes || said.taps || said.block || said.fangs || said.spin);
 }
 
 /** Every motion the game plays: one tried out (`try-...`) is none of them, nor are his strikes. */

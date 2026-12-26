@@ -115,7 +115,7 @@ export const EYES_ROWS = {
  * check said so (#252)
  */
 export const EYES_SKILLS = {
-  powerStrike: null, bullRush: null, tempest: null, ironBellow: null, potion: null,
+  bullRush: null, tempest: null, ironBellow: null, potion: null,
   crescent: ['twoHanded'], twinFangs: ['dual'], raiseShield: ['shield'],
 };
 /**
@@ -194,7 +194,7 @@ export function eyesParts() {
 }
 
 /**
- * The warrior's skills cast through the eyes for their light, a part each (`dual-powerStrike`): the basic attack and
+ * The warrior's skills cast through the eyes for their light, a part each (`dual-bullRush`): the basic attack and
  * `EYES_SKILLS`, by the ways of holding them, each on its way's first weapon, the frame's light and its flashes as
  * the player sees them. With the swings alone checked, a dual wielder's Power Strike flashed three times a second
  * where the left hand swept down, the ground glowed and the blade came back glinting, and Bull Rush stood the camera

@@ -1438,6 +1438,16 @@ function strikeGather(dur: number): () => void {
   };
 }
 
+/** A held strike become a Power Strike: the weapon ringing low under its load, the grip drawn tight. */
+function strikePeaked(): void {
+  const v = voice(0.05, 0.3);
+  bronze(v, 196, 0.13, 0.9, v.out, 0.006);
+  whump(v, 0, 0.16, 0.4);
+  const grip = v.c.createBiquadFilter(); grip.type = 'bandpass'; grip.frequency.value = 900; grip.Q.value = 2;
+  v.crackle(grip, 0.25); grip.connect(blowAt(v, 0, 0.3, 0.3, v.out, 0.02));
+  v.start(); v.stopAt(v.t + 1);
+}
+
 /** Power Strike landed, his heaviest blow (`size`: 1, or less stopped short on a wall): a smash, the floor
  *  breaking under it, a broad whump driven hard over a boom, a blast of dust closing to dark, the floor splitting and
  *  its rubble settling, the ground rumbling after. Earth and stone alone: its steel ringing on the stone and a narrow
@@ -2289,6 +2299,7 @@ export const sfx = {
   /** Power Strike gathered over `dur` s (returns its stop(), for a cast cut short), and landed (`size`: 1, less stopped short) */
   strikeCharge: guard((dur: number) => strikeGather(dur), 'cue'),
   strike: guard((size: number) => { strikeLand(size); }),
+  strikePeak: guard(() => strikePeaked(), 'cue'),
   /** Iron Bellow's cry, and a blow taken on its shields */
   bellow: guard(() => { bellow(); }),
   wardHit: guard(() => { if (throttle('wardHit', 60)) return; wardHit(); }),

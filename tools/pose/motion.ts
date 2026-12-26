@@ -89,6 +89,10 @@ export interface Motion {
   strikes?: [number, 'right' | 'left' | 'overhead' | 'low', number, number?][];
   /** the warrior's tapped chain: when its first tap comes, and how many follow in rhythm */
   taps?: [number, number];
+  /** when Twin Fangs is cast (s) */
+  fangs?: number[];
+  /** when Steel Tempest is held, from and to (s), and how fast he turns (rad/s) */
+  spin?: [number, number, number];
   /** the chain's first cut is the one straight out of the sheath (a lone Sword's), the chain's own three after it */
   drawn?: boolean;
   /** the chain meets nobody: no weapon is checked in a body */

@@ -240,10 +240,15 @@ const warrior: ClassDef = {
     },
     {
       key: '3', impl: 'powerStrike', name: 'Power Strike',
-      desc: 'Gather your strength for a moment and a half, then bring your weapon down in a crushing overhead blow.',
+      // (from the owner: "it should be embedded in the LMB... a charged strike becomes power strike (from any direction)", then
+      // "keep power strike as a skill, but remove its key binding... but it still needs to show cooldown", and "you still need
+      // power strike skill on the bar somewhere, for it to trigger". What each way does: data/powerStrike.ts)
+      charged: 'cleave',
+      desc: 'Keep it on your bar and hold Rending Cleave for a second and a half: the held strike becomes a Power Strike, whichever way you swing. From above it breaks the ground, from the side it cuts wide, a sword\'s thrust runs through a whole line, and an upswing throws foes into the air. Smaller foes are knocked flat.',
       tags: ['physical'], cost: 35, cooldown: 5, castTime: 1.5, fireAt: 0.9,
       damage: 520, range: 3.9, arc: 1.2, knock: 9,
-      needs: 'armed', fallback: { bare: 'wrath' },
+      // (a shield alone strikes with the fist, and there's no strike of his weapon to hold)
+      needs: 'weapon', fallback: { bare: 'wrath' },
       color: 0xffc070,
       icon: { glyph: '⚒', color: '#ffc070' },
     },

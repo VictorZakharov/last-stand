@@ -23,6 +23,8 @@ export interface CleaveMove {
   /** A held strike let go (strikes.ts), and how much harder it hits for the time it was held. */
   strike?: Strike;
   power?: number;
+  /** It was held till it became a Power Strike. */
+  peak?: boolean;
   /** In a crowded lane keep the arms inside the turn. */
   tight?: boolean;
 }

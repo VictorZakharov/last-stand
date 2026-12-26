@@ -85,7 +85,9 @@ export function warLight(shape: Shape, tint = 0xffffff) {
 // Bound concurrent contact flashes even if a sweep finds an entire wave.
 let contacts = 0;
 type Point = Pick<Vec3, 'x' | 'z'>;
-export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: number, size: number, heading = 0, height?: number, on?: Node) {
+/** A burst of light from `at`, thrown on along `heading`, `across` its share of its width and height (a line's, little). */
+export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: number, size: number, heading = 0, height?: number, on?: Node,
+  across = 1) {
   const touch = height !== undefined;
   if (touch && contacts >= 6) return;
   if (touch) contacts++;
@@ -106,7 +108,7 @@ export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: numbe
         on.getWorldPosition(now).sub(from);
         mesh.position.set(at.x + now.x, height + now.y, at.z + now.z);
       }
-      mesh.scale.set(r, shape === 'rage' ? size * push : r, r);
+      mesh.scale.set(r * across, shape === 'rage' ? size * push : r * across, r);
       if (shape === 'rage') mesh.rotation.y = heading + t * 1.64;
       mesh.material.opacity = shape === 'sun' ? 0.76 * push * (1 - t * t)
         : (touch ? 0.61 : 0.94) * (1 - t) * (0.52 + 0.48 * push);

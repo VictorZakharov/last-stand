@@ -1,5 +1,6 @@
 // Thornling: a small, quick, mischievous goblin of braided roots. Its body is sculpted whole on its rig
 // (sculpts/thornling/pieces.ts); here are its materials and how it moves.
+import { fallPose } from './fallPose';
 import { DoubleSide, Node, Vec2 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { bark, pbrMaterialMaps } from '../../core/textures';
@@ -57,7 +58,7 @@ function thornlingPose(j: Parameters<typeof script.resetPose>[0], tail: number):
       spine.rx += -0.5 * hit
       jaw.rx += 0.3 * hit
     }
-    ${script.fallOrLegs(1)}`;
+    ${script.fallOrLegs(j, 1)}`;
 }
 
 export const buildThornling = (): Model => built(thornlingSteps());
@@ -121,7 +122,8 @@ export function* thornlingSteps(): ModelSteps {
       jaw.rotation.x += 0.45 * pulse(k, 0.3, 0.85);
     }
     if (st.hit > 0) { j.spine.rotation.x += -0.5 * st.hit; jaw.rotation.x += 0.3 * st.hit; }
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
   }
 
   const named: Record<string, Node> = { ...jointsByName(j), jaw, crown };

@@ -2,6 +2,7 @@
 // `animate` did: `resetPose`, `idle`, `deathFall`, and `walkCycle` as a walking foe calls it (its legs' IK on, no run).
 // Each returns the script's text; its locals are named for it (`idle_`, `walk_`, `fall_`) so a foe's own don't meet them.
 import type { Joints } from '../rig';
+import { fallScript } from '../fallPose';
 import {
   IK_ON, RUN_ARM, RUN_ARM_BACK, RUN_BOB, RUN_ELBOW, RUN_ELBOW_SWING, RUN_HAND_LAG, RUN_HAND_LOOSE, RUN_THIGHS, TRUNK,
 } from '../rig';
@@ -57,10 +58,13 @@ export function deathFall(k: string, dirSign = -1): string {
 }
 
 /** A walking foe's last lines: fallen, `deathFall` and its legs let go; else its legs' IK takes them over. */
-export function fallOrLegs(dirSign = -1): string {
+export function fallOrLegs(j: Joints, dirSign = -1): string {
   return `
     if (dead >= 0) {
       ${deathFall('dead', dirSign)}
+      legsReset()
+    } else if (felled >= 0) {
+      ${fallScript(j)}
       legsReset()
     } else {
       legsUpdate(dt, phase, dead)

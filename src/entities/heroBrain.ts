@@ -9,6 +9,7 @@ import { HeroAim } from './heroAim';
 import { HeroFeet } from './heroFeet';
 import { BrainKeys } from './heroKeys';
 import { areaWorth, fightable, foesRound, volleysAfar, HeroSight } from './heroSight';
+import { powerReady } from '../combat/powerStrike';
 import { holdFor, isArea, rangeOf, rollOf, useOf } from './heroUses';
 import { controlFor } from './possessed';
 import { widestSwing } from '../combat/blowReach';
@@ -83,7 +84,8 @@ export class HeroBrain {
         this.held.set(key, until + dt);
         continue;
       }
-      if (G.time < until) continue;
+      // (a strike held to be a Power Strike goes as soon as it is one)
+      if (G.time < until && !(key === 'mouse0' && p.casting?.brace?.peak)) continue;
       this.release(key);
     }
     this.thinkIn -= dt;
@@ -235,7 +237,7 @@ export class HeroBrain {
       // was held on and never loosed)
       if (key === 'mouse0' || this.held.has(key) || this.letGo.has(key)) continue;
       const skill = p.skillAt(key);
-      if (!skill || !this.ready(skill)) continue;
+      if (!skill || skill.def.charged || !this.ready(skill)) continue;
       // (a key tried a moment ago is let be: its cast may have been refused, and holding it again wastes the time)
       if (G.time - (this.triedAt.get(key) ?? -Infinity) < AI_HERO.retryAfter) continue;
       const use = useOf(skill.def);
@@ -395,7 +397,9 @@ export class HeroBrain {
       if (this.held.size > 0) return;
     }
     if (this.sight.distanceTo(foe) > rangeOf(first.def) * 1.05 + foe.radius) return;
-    this.press('mouse0', holdFor(first.def, this.hero.haste, this.rand, this.level));
+    // (held on till it's a Power Strike wherever it can be one, as a player's: its own key casts nothing)
+    const gathers = first.def.impl === 'cleave' && powerReady(this.hero);
+    this.press('mouse0', gathers ? AI_HERO.gatherFor : holdFor(first.def, this.hero.haste, this.rand, this.level));
   }
 
   /** A partner down nearby raised, where the level does and no foe is close: walked to, then the revive held. */

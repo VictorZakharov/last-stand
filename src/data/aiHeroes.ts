@@ -113,6 +113,8 @@ export const AI_HERO = {
   swingReach: 4,
   /** how far either side of where he faces he sees a blow coming (rad) */
   sight: Math.PI / 3,
+  /** the longest a strike is held to be a Power Strike (s): let go before, as it becomes one */
+  gatherFor: 3.5,
   /** how long a guard is held for a blow seen coming (s) */
   guardFor: 0.5,
   /** a guard is raised only under this share of his Health: higher, a blow blocked cost a blow struck */

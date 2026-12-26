@@ -9,10 +9,12 @@ import { facingFault, turnedFrom, type Point3 } from '../../pose/strikeFaults';
 /** the least a Maul's held side cut sends a husk (m) */
 const THROWN = 0.6;
 
-export type Script = 'lift' | 'ready' | 'village' | 'backstab' | 'feint' | 'steer' | 'gather' | 'drag' | 'block';
-export const SCRIPTED: readonly string[] = ['lift', 'ready', 'village', 'backstab', 'feint', 'steer', 'gather', 'drag', 'block'] satisfies Script[];
+export type Script = 'lift' | 'ready' | 'village' | 'backstab' | 'feint' | 'steer' | 'gather' | 'drag' | 'block' | 'power';
+export const SCRIPTED: readonly string[] = ['lift', 'ready', 'village', 'backstab', 'feint', 'steer', 'gather', 'drag', 'block', 'power'] satisfies Script[];
 /** a press: when, how long, the strike wanted and the mouse's pull that asks for it (px a frame, none: the cut's own) */
 interface Press { strike: Strike; at: number; held: number; x: number; y: number;
+  /** the mouse brought back where it was once the strike is let go, the camera with it */
+  back?: boolean;
   /** pressed again before it lands: it must not */
   feint?: boolean;
   /** from above: how far the mouse is dragged from where it was pressed (m: to his left, on past the foe) */
@@ -31,6 +33,12 @@ const SCRIPTS: Record<Script, Press[]> = {
     { strike: 'poke', at: 370, held: 48, x: 0, y: 38 },
   ],
   // (what a hold is by default, on a foe free to be moved: how far it goes)
+  // (each held on till it is a Power Strike, with time after it for what it knocked down to get up)
+  power: [
+    { strike: 'right', at: 40, held: 140, x: 20, y: 0, back: true },
+    { strike: 'overhead', at: 400, held: 140, x: 0, y: -62, back: true },
+    { strike: 'poke', at: 760, held: 140, x: 0, y: 62, back: true },
+  ],
   lift: [{ strike: 'poke', at: 40, held: 80, x: 0, y: 0 }],
   // (each held to its strongest and past it, with the player's own screen over the game: what says how strong it is)
   gather: [
@@ -88,6 +96,8 @@ const PULL_FROM = 22, PULL_FRAMES = 4, WATCHED = 100;
 const MOVED_WITHIN = 30;
 /** a strike must be raised by then after its press, and land by then after the button is up */
 const RAISED_BY = 40, LANDS_BY = 32;
+/** ...and what a Power Strike threw up is on its feet again by then after it lands */
+const UP_AGAIN = 200;
 
 interface Turn { strike?: Strike; raisedAt?: number; went?: Strike; hitAt?: number; dealt: number; braced: number;
   /** how far its way was off the hero's as it was struck (degrees: 0 its back to him) */
@@ -109,7 +119,7 @@ interface Turn { strike?: Strike; raisedAt?: number; went?: Strike; hitAt?: numb
 /** The frames of a script. */
 export const heldLength = (script: Script): number => {
   const { at, held } = SCRIPTS[script].at(-1)!;
-  return at + Math.max(WATCHED, held + LANDS_BY + 20);
+  return at + Math.max(WATCHED, held + LANDS_BY + (script === 'power' ? UP_AGAIN : 20));
 };
 
 /** how far off the cursor he may face as he holds a strike (degrees), and how long he has to come round to it (s) */
@@ -164,6 +174,10 @@ export class HeldStrikes {
     if (into >= PULL_FROM && into < PULL_FROM + PULL_FRAMES) {
       input.look.x += turn.x;
       input.look.y += turn.y;
+    }
+    if (turn.back && into >= turn.held + 2 && into < turn.held + 2 + PULL_FRAMES) {
+      input.look.x -= turn.x;
+      input.look.y -= turn.y;
     }
     for (const { at, frames, x, y } of turn.pulls ?? []) {
       if (into < at || into >= at + frames) continue;

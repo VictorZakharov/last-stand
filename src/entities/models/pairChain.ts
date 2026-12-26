@@ -9,7 +9,7 @@ import { pairStrikes, type Strike } from '../../combat/heldStrikes';
 import type { Joints } from './rig';
 import { chainBody, chainFeet, chainHeld, downBy, read } from './swordChain';
 
-type Rows = readonly (readonly number[])[];
+export type Rows = readonly (readonly number[])[];
 const deg = Math.PI / 180, cm = 0.01;
 
 /** which cut of the pair's it is: the chain's link whose steps and weight he moves with too */
@@ -77,14 +77,14 @@ const BOTH_BODY: Rows = [
 /** how far behind the right his left comes down (of the beat): together to the frame, the two moved as one thing */
 const AFTER = 0.05;
 
-function placed(rows: Rows, beat: number): Held {
+export function placed(rows: Rows, beat: number): Held {
   const v = read(rows, Math.max(0, Math.min(2, beat)));
   const way = (i: number) => new Vec3(v[i], v[i + 1], v[i + 2]);
   return { at: way(0).multiplyScalar(cm), blade: way(3).normalize(), elbow: way(6).normalize(), palm: way(9).normalize() };
 }
 /** The left hand's as the right's. (Its grip is the right's turned over: the palm's side of it is the other one. Given
  *  the right's, his wrist went to its stop and the blade hung down behind him.) */
-function mirrored(held: Held): Held {
+export function mirrored(held: Held): Held {
   for (const way of [held.at, held.blade, held.elbow, held.palm]) way.x = -way.x;
   held.palm.negate();
   return held;

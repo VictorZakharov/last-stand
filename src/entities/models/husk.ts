@@ -1,5 +1,6 @@
 // Hollow Husk: a gruff old skeleton woken by the crystals growing in it. Its body is sculpted whole on its rig
 // (sculpts/husk/pieces.ts); here are its materials and how it moves.
+import { fallPose } from './fallPose';
 import { Color, DoubleSide, Node, Vec2 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { driedHide, grunge, herringbone, pbrMaterialMaps } from '../../core/textures';
@@ -88,7 +89,7 @@ function huskPose(j: Parameters<typeof script.resetPose>[0], chain: number): str
     body.py -= 0.18 * crush
     spine.rx += 0.42 * crush
     ${balancePose}
-    ${script.fallOrLegs(1)}
+    ${script.fallOrLegs(j, 1)}
     ${catchPose}
     let arm = shoulderL.rx + elbowL.rx + spine.rx + chest.rx
     ${lines.join('\n')}
@@ -185,7 +186,8 @@ export function* huskSteps(): ModelSteps {
     j.body.position.y -= 0.18 * crush;
     j.spine.rotation.x += 0.42 * crush;
     balance(j, st);
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
+    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
     catchFoot(j, st.catchStep);
 
     // the chain hangs from the wrist: undo the arm's swing so it keeps pointing down, and trail it

@@ -26,7 +26,7 @@ const EFFECTS: Record<string, string> = {
   cleave: 'Sweep your blade across the front line. Each hit restores energy.',
   crescent: 'Slam your weapon down and send lightning tearing through a line of foes.',
   bullRush: 'Charge into a pack and fling the foes you carry ahead of you.',
-  powerStrike: 'Wind up for a crushing overhead blow.',
+  powerStrike: 'Hold your attack for a crushing blow that knocks foes flat.',
   ironBellow: 'Drive foes back with a roar and surround yourself with spectral shields.',
   raiseShield: 'Brace against blows from the front. A heavy hit can break your guard.',
   twinFangs: 'Lunge forward and strike with both blades in quick succession.',

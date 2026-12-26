@@ -36,6 +36,8 @@ import { BladePass, type Contact } from '../bladeContact';
 import { SwingPath } from '../swingPath';
 import { headSeen } from '../../entities/models/chainEyes';
 import { CUT } from '../chainLinks';
+import { POWER } from '../../data/powerStrike';
+import { knockDown, landPower, payPower, powerBlow, powerReady } from '../powerStrike';
 import { BRACE, deep, draggedTo, trailed, looksHigh, lowStrike, pairStrikes, paceOf, settling, type Brace, STRIKES, heldPower, pullBy, pulledTo, steppedTo, type Strike } from '../heldStrikes';
 import { CATCHES, CAUGHT, CROWNED, biteOf, bitten, checkedBeat, dragOf, heldFor } from '../bite';
 import { input } from '../../core/input';
@@ -102,6 +104,8 @@ function stagger(e: Enemy, player: Player, finish: boolean, force: number): numb
   if (pressure === 1) dazeEnemy(e, big ? tune.heavy : finish ? tune.finish : tune.light, player);
   return pressure;
 }
+/** a strike let go in a charge starts down this long before the charge stops (s) */
+const RUSH_LEAD = 0.16;
 /** when each foe was last knocked round (game time) */
 const opened = new WeakMap<Enemy, number>();
 /** A strong side cut knocks the foe round the way the blade went, its back to him, and stuns it: for longer with a slower
@@ -713,6 +717,8 @@ const goesRight = (move: CleaveMove) => cutKind(move) === CUT.back || cutKind(mo
 interface SweepOpts {
   /** a thrust with the point: from behind it's a backstab */
   stab?: boolean;
+  /** ...of this many times the damage (`HitOpts.stabbed`) */
+  stabbed?: number;
   knock?: number;
   /** a blade's share of the knock by how fast it met the foe, driven the way it was going (none: straight away from him) */
   drive?: (contact: Contact) => number;
@@ -756,7 +762,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     const drive = contact ? opts.drive?.(contact) : undefined;
     const knock = drive === undefined ? opts.knock : (opts.knock ?? 0) * drive;
     const dealt = hitEnemy(e, def.damage * k, { by: player, skill: def, sharp, tags: def.tags, type: opts.type ?? 'physical', knock,
-      push: contact && opts.way ? blow.dir : undefined, from: p, blow, stab: opts.stab });
+      push: contact && opts.way ? blow.dir : undefined, from: p, blow, stab: opts.stab, stabbed: opts.stabbed });
     opts.dealt?.(dealt);
     if (opts.mark) opts.mark(e, k, dealt, contact, blow);
     else {
@@ -1122,6 +1128,7 @@ const skill: InstantSkill = {
     }
     brace.held += dt;
     brace.since += dt;
+    if (player.driven && !brace.peak && !brace.let && brace.held >= BRACE.peak && powerReady(player)) player.reachPeak();
     if (!player.driven) return true;
     if (player.local) fightsNow(landsAhead(brace.strike));
     const held = !!c.key && player.keys.down(c.key);
@@ -1141,10 +1148,12 @@ const skill: InstantSkill = {
     }
     if (!brace.shown && brace.held >= BRACE.tap) player.showReady(brace.strike);
     if (!brace.let || brace.since < settling(brace)) return true;
+    // (let go in a charge, it waits for the end of it and lands on what the charge gathered)
+    if (player.dash?.open && player.dash.t < player.dash.dur - RUSH_LEAD) return true;
     const { strike } = brace, reach = (c.skill.def as Def).range;
     const foe = meant(player, reach + 0.6);
     const motion: CleaveMove = { style: c.motion.style, cut: strike === 'overhead' ? 'overhead' : 'hew', side: strike === 'left' ? -1 : 1,
-      strike, power: heldPower(brace.held) };
+      strike, power: heldPower(brace.held), ...brace.peak ? { peak: true } : {} };
     const target = foe?.pos.clone() ?? player.aim.clone();
     player.letStrike(c.skill, motion, target, strike === 'overhead' ? DRIVE : strike === 'left' ? RETURN : OPEN, foe);
     swings.set(target, { foe, side: motion.side, landed: false });
@@ -1441,7 +1450,9 @@ const skill: InstantSkill = {
     const replay = player.casting;
     if (player.driven) {
       const swing = replay && swings.get(replay.target);
-      if (!swing?.confirmed) return;
+      // (a Power Strike that met nobody still breaks the ground, and is paid for)
+      if (!swing?.confirmed && !replay?.motion?.peak) return;
+      if (!swing) return;
       swing.confirmed = false;
     }
     if (replay?.replay && replay.motion && replay.t < replay.fireAt) replay.t = replay.fireAt;
@@ -1479,12 +1490,18 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   const pathOf = (edge: Contact) => (!paired || edge.hand === (swing < 0 ? 1 : 0) ? stroke?.path : stroke?.crossing)?.momentum;
   const strike = active?.motion?.strike, power = active?.motion?.power ?? 1;
   const strong = !!active?.motion && strongCut(active.motion);
-  const hits = sweep(player, { ...def, damage: def.damage * power, arc: arcOf(strike) ?? cut.arc }, middle, {
-    stab: deep(strike),
+  const peak = !!active?.motion?.peak && !!strike;
+  if (peak && player.driven && !follow) payPower(player);
+  const blow = peak ? { ...def, damage: powerBlow(player, strike).damage, arc: arcOf(strike) ?? cut.arc + (deep(strike) || strike === 'overhead' ? 0 : POWER.each.wider) }
+    : { ...def, damage: def.damage * power, arc: arcOf(strike) ?? cut.arc };
+  const struckNow = new Set<Enemy>();
+  const hits = sweep(player, blow, middle, {
+    stab: deep(strike), stabbed: peak ? POWER.each.back : undefined,
     contacts: (!player.driven && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [],
     follow,
-    knock: (cut.knock ?? 0) * power * (strong && !maul ? OPENED.push : deep(strike) ? OPENED.stab : 1), swing, lift: strike === 'under' ? 1.1 : heavy ? 0.56 : 0.23,
+    knock: (peak ? powerBlow(player, strike).knock : (cut.knock ?? 0) * power) * (strong && !maul ? OPENED.push : deep(strike) ? OPENED.stab : 1), swing, lift: strike === 'under' ? 1.1 : heavy ? 0.56 : 0.23,
     scale: (_gap, edge) => {
+      if (peak) return 1;
       if (!edge) return cut.damage;
       // (a thrust is driven by his weight: weighed by its swing's speed, it dealt a third)
       if (deep(strike)) return cut.damage;
@@ -1508,6 +1525,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
       ? edge => pathOf(edge)?.single(edge.fraction, strike === 'under' ? paceOf(player.gear.weapon) ** 2 : strike === 'poke' && !player.gear.twoHanded ? BEHIND_POKE : 1) ?? 1 : undefined,
     dealt(amount) { if (amount > 0) landed++; },
     mark(e, scale, dealt, edge, blow) {
+      struckNow.add(e);
       if (edge && player.driven && !dealt) return;
       if (player.driven ? dealt > 0 : !e.invulnerable) {
         e.struckAt = G.time;
@@ -1537,7 +1555,10 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           const windup = e.action;
           if (dealt > 0 && deep(strike) && e.dazed > 0) dazeEnemy(e, OPENED.after, player);
           // (the way of the weapon itself: a strong cut's knock goes nearly straight back)
-          const pressure = dealt > 0 && maul && active?.motion
+          // (a Power Strike's own: flat on the ground, but off an upswing, which throws it up)
+          const downed = dealt > 0 && peak && strike !== 'under' && active?.motion && !(yardBinds() && e.def.dummy)
+            && knockDown(player, e, deep(strike) || strike === 'overhead' ? { x: Math.sin(facing), z: Math.cos(facing) } : cutWay(active.motion, facing, false));
+          const pressure = downed ? 1 : dealt > 0 && maul && active?.motion
             ? topple(e, player, cutWay(active.motion, facing, false), (power - 1) / BRACE.power, form === DRIVE || form === WHEEL, force)
             : dealt > 0 && strong && open(e, player, strike === 'left' ? -1 : 1) ? 1 : dealt > 0 ? stagger(e, player, form === DRIVE || form === WHEEL, force) : 0;
           const weight = (deep(strike) ? OPENED.stab : 1) * (heavy ? paired ? 1.6 : player.gear.twoHanded ? 2 : 1.6 : maul || mace ? 1.15 : paired ? 0.9 : 1) * (0.88 + 0.22 * pressure);
@@ -1602,7 +1623,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         // (only where it goes the strike's own way: told as a return cut set off, it was the blade's drop into place, down a skull)
         const line = blunt ? undefined : swept && swept.way.dot(told ?? way) > 0.6 ? cutLine(swept.way, into, swept.length) : cutLine(told ?? way, into);
         strikeMark({ form: blunt ? 'crush' : 'cut', at, way, line, colour, on, chips: 0x8f887a,
-          size: size * (0.8 + 0.4 * (power - 1)) * (player.eyes ? player.gear.twoHanded ? 0.75 : 0.6 : 1) });
+          size: size * (0.8 + 0.4 * (power - 1)) * (peak ? 1.25 : 1) * (player.eyes ? player.gear.twoHanded ? 0.75 : 0.6 : 1) });
         // (a blade leaves its wound; a maul moves the body it meets instead: thrown)
         if (line && dealt > 0) {
           // (the body turns with the blow: opened straight before him, the wound was carried round out of his sight)
@@ -1615,6 +1636,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
       else mark();
     },
   });
+  if (peak) for (const foe of landPower(player, def, strike, struckNow, !follow)) (stroke && (stroke.struck ??= new Set()))?.add(foe);
   const cast = player.casting;
   if (cast && player.driven && !follow && leadsOn(form, cast.motion) && chains(player, cast.motion)) {
     player.combo = { form, facing, until: G.time + (cast.dur - cast.t) + def.combo.grace, finish: cast.motion && finishOf(cast.motion) };

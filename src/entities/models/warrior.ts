@@ -27,6 +27,8 @@ import { pairStrikes, STRIKES as STRIKES_HELD } from '../../combat/heldStrikes';
 import { eyesHeld, turnedOnto } from './chainEyes';
 import { foreSleeve } from './foreSleeve';
 import { pairArm, type PairMove } from './pairEyes';
+import { FANG_MOVE, fangBody, fangHeld } from './fangsPose';
+import { spinBody, spinHeld } from './spinPose';
 import { bothStrike, PAIR_HOME, PairLink, pairBody, pairFeet, pairHeld, pairHome, pairLink, pairStruck, pairWay, lunged, SQUARED_UP, squareUp } from './pairChain';
 import { chainBody, chainFeet, chainHeld, comesRound, READIED } from './swordChain';
 import { handsFor, heaved, ownBody, hungLow, ownWay } from './greatOwn';
@@ -1420,6 +1422,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   const FACE_EYES = V(0, 0, 1);
   /** Bull Rush: the share of its pose that is the brace before it goes, and where the rush ends (skills/bullRush BRACE, RUN, HOLD); the rest is the follow-through */
   const BRACE = 0.16, RUSH = 0.58, STRIDES = 2.5;
+  /** ...and his legs as a held strike lands at its stop: thigh, knee and ankle, the front one's and the rear one's */
+  const STOP_FRONT = [-0.98, 0.86, 0.02], STOP_BACK = [0.42, 0.5, -0.5];
   /** Bull Rush's charge at `k` of it: how far it is into the brace, the rush and the skid into the stop (0..1), and the
    *  strides' swing (the sine and cosine of their phase) */
   const chargeOf = (k: number) => {
@@ -1563,6 +1567,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   let hewFirm = 0;
   /** how far his feet are the recorded swordsman's: his own as he steps (0..1) */
   let hewPlanted = 1;
+  /** a strike is held as he charges */
+  let rides = false;
   const legEase = new LegEase();
   let now = 0;
   /** where that cut last had the weapon, and how far it is on its way back from there (0..1, 1 back at rest) */
@@ -3330,7 +3336,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       if (!fp) {
         j.chest.rotation.y += wound.turn * strength * (both ? SQUARED_UP : 1);
         j.chest.rotation.x += wound.lean * strength;
-        j.body.position.y -= wound.sink * strength * (both ? 0.4 : 1);
+        j.body.position.y -= wound.sink * strength * (both ? 0.4 : 1) * (rides ? hewPlanted : 1);
       }
       parted();
       if (bracedFrom) {
@@ -3991,6 +3997,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword';
     const twinAxes = !fp && held?.group.name === 'Axe' && offHeld?.group.name === 'Axe';
     const swords = pair && twinSwords, pairKeyed = pair && !fp && !!offHeld;
+    const spinKeyed = a?.name === 'spin' && !fp && !!held && !two ? offHeld ? 'pair' as const : 'one' as const : undefined;
+    const fangsKeyed = a?.name === 'flurry' && !fp && !!offHeld;
     const singleSword = a?.cleave?.move.style === 'single' && held?.group.name === 'Sword';
     const strong = (a?.cleave?.move.power ?? 1) >= FULL_TRAIL;
     bladeR.trail = pair ? 1 : strong ? 2 : 0;
@@ -4053,7 +4061,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       pairRound = comesRound(0, cutFeet);
       pairNow = pairLink(raw.cleave.move);
     }
-    if (began) fade.cut(pair && wasPair ? 0.08 : fadeIn, legsFade);
+    if (began) fade.cut(fangsKeyed ? FANG_MOVE.fades : pair && wasPair ? 0.08 : fadeIn, legsFade);
     else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : hewHome < 1 ? 0.45 : 0.3, legsFade, !fp && hewHome < 1); if (!fp && two) backFrom(); }
     const wasPairCut = wasPair;
     wasPair = pair;
@@ -4131,7 +4139,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       j.thighL.rotation.z = lerp(j.thighL.rotation.z, 0.06, run); j.thighR.rotation.z = lerp(j.thighR.rotation.z, -0.06, run);
       j.body.position.y += -0.12 * skid; j.body.position.z += -0.05 * skid;
       if (skid > 0.2) feet = SKID_FEET;
-      return run;
+      // (a held strike let go into the stop is struck off a planted front foot, the rear leg driving: left to step out of the
+      // run as he slowed, his feet were together under him as it landed)
+      // (and any other cut struck at the stop: his knees were together under him)
+      const lands = a?.cleave && !a.cleave.brace ? ramp(k, RUSH - 0.05, RUSH + 0.02) * (1 - ramp(k, 0.86, 1)) : 0;
+      if (lands <= 0) return run;
+      const [front, back] = [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]];
+      front.forEach((o, i) => { o.rotation.x = lerp(o.rotation.x, STOP_FRONT[i], lands); });
+      back.forEach((o, i) => { o.rotation.x = lerp(o.rotation.x, STOP_BACK[i], lands); });
+      j.thighL.rotation.z = lerp(j.thighL.rotation.z, 0.12, lands); j.thighR.rotation.z = lerp(j.thighR.rotation.z, -0.16, lands);
+      return Math.max(run, lands);
     };
     // (a two-hander's Power Strike that met something high on its way down is held where it met it: `chopStuck`)
     if (a?.name !== 'chop') chopStuck = 1;
@@ -4291,6 +4308,18 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         // the leg opposite the swinging arm steps in
         (left ? j.thighR : j.thighL).rotation.x += -0.3 * w; (left ? j.kneeL : j.kneeR).rotation.x += 0.3 * w;
         if (left) ownR = w * still; else ownL = w * still;
+      } else if (fangsKeyed) {
+        // (Twin Fangs as others see it is keyed whole: fangsPose.ts)
+        const w = ramp(k, 0, 0.06), lunges = a.under?.name !== 'charge';
+        legOwn = lunges ? ramp(k, 0, 0.1) * (1 - ramp(k, fang.lunge, fang.lunge + 0.06)) : 0;
+        fangBody(j, k * (FANGS.lunge + FANGS.hold), lunges ? w : 0);
+        if (lunges) {
+          j.thighL.rotation.x += -0.75 * w; j.kneeL.rotation.x += 0.6 * w;
+          j.thighR.rotation.x += 0.45 * w; j.kneeR.rotation.x += 0.5 * w;
+          if (k > fang.lunge) feet = FANG_FEET;
+        }
+        stop = 0;
+        strikeOn = null;
       } else if (a.name === 'flurry') {
         // Twin Fangs: a low lunge, each blade cutting down across the body from high on its own side,
         // right then left (the left arm mirrors the right: the same pitch, yaw turned over)
@@ -4496,6 +4525,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         j.kneeL.rotation.x += 0.55 * blow * w; j.kneeR.rotation.x += 0.4 * blow * w;
         j.thighL.rotation.x += -0.45 * blow * w;
         ownL = blow * w * still;
+      } else if (spinKeyed) {
+        // (Steel Tempest as others see it: spinPose.ts)
+        const pivots = a.under?.name !== 'charge';
+        aw = 1; legOwn = pivots ? 1 : 0;
+        spinBody(j, a.turn ?? 0, 1, spinKeyed, pivots ? 1 : 0);
+        stop = 0;
+        strikeOn = null;
       } else if (a.name === 'spin') {
         // Steel Tempest: spin with the weapon held out, pivoting on both feet in a wide, low stance (the legs
         // turn with the body: feet can't step at this speed), the trunk leaning out over the blade and the
@@ -4768,7 +4804,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const chainArm = (): void => {
       const cleave = a!.cleave!, stroke = cleave.stroke!;
       if (!stroke.hew) return;
-      hewPlanted = began && !stroke.hew.link ? still : damp(hewPlanted, still, 16, dt);
+      // (a strike held as he charges rides on the charge's strides: sunk into its wind-up, his knees bent under him and a foot
+      // was 27 cm off them)
+      rides = !!cleave.brace && a!.under?.name === 'charge';
+      const stands = rides ? 0 : still;
+      hewPlanted = began && !stroke.hew.link ? stands : damp(hewPlanted, stands, stands < still ? 24 : 16, dt);
       let leaves = false;
       // (and the lone sword's next chain straight out of its last cut: faded there joint by joint, the blade went round
       // behind his legs and out on his other side in a sixth of a second)
@@ -4800,6 +4840,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       const beat = a.cleave.beat;
       holdHewIn(ARM_R, pairHeld(pairNow, false, beat, pairBefore === PairLink.Right, pairFrom), 1);
       holdHewIn(ARM_L, pairHeld(pairNow, true, beat, pairBefore === PairLink.Left, pairFrom), 1);
+    } else if (spinKeyed && a && st.dead < 0) {
+      holdHewIn(ARM_R, spinHeld(false, a.turn ?? 0, spinKeyed), 1);
+      if (offHeld) holdHewIn(ARM_L, spinHeld(true, a.turn ?? 0, spinKeyed), 1);
+    } else if (fangsKeyed && a && st.dead < 0) {
+      const at = a.t * (FANGS.lunge + FANGS.hold);
+      holdHewIn(ARM_R, fangHeld(false, at), 1);
+      holdHewIn(ARM_L, fangHeld(true, at), 1);
     } else if (!fp && a?.cleave && st.dead < 0) {
       // When the crossed blades pass, let each forearm carry its own roll.
       const align = offHeld || held?.group.name === 'Mace' ? 0
@@ -5116,7 +5163,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         openKnee(j.thighL, j.kneeL, j.ankleL, 1, body.legs);
         openKnee(j.thighR, j.kneeR, j.ankleR, -1, body.legs);
       }
-      legEase.update(j, dt, !fp && (lone || chainedLast) && t - cutT < 1);
+      // (never the charge's own strides: so fast that each read as a jump, and a thigh was held 0.6 rad off its stride)
+      legEase.update(j, dt, !fp && (lone || chainedLast) && t - cutT < 1 && a?.under?.name !== 'charge');
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (a?.ale ? drinkLift : 0));
@@ -6084,7 +6132,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const ready = st.action?.cleave?.brace;
     if (ready) {
       const strength = gathered(ready.held), past = ready.held - BRACE_HOLD.full;
-      const heat = strength * 0.7 + (past >= 0 ? 0.3 + 0.9 * Math.max(0, 1 - past / 0.35) : 0);
+      // (a Power Strike burns brighter still, and beats as it waits)
+      const beats = ready.peak ? 0.7 + 0.12 * Math.sin(ready.held * 7) : 0;
+      const heat = strength * 0.7 + (past >= 0 ? 0.3 + 0.9 * Math.max(0, 1 - past / 0.35) : 0) + beats;
       edge.emissiveIntensity = heat * 3;
       glows.heatWeapon(heat);
     } else {

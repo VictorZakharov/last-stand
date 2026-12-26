@@ -33,6 +33,7 @@ import { Openers } from './openers';
 import { HeldChain } from './heldChain';
 import { Shoves } from './shoves';
 import { HeldStrikes, SCRIPTED, heldLength, shieldUp, type Script } from './heldStrikes';
+import { PowerPack } from './powerPack';
 
 export interface Take {
   encounter: 'sides' | 'steer' | 'study' | 'near' | 'angles' | 'chain' | 'yard' | 'fight' | 'push' | Script | 'all';
@@ -81,13 +82,20 @@ function leftOff(hero: Player): number | null {
   return hero.casting && lower && fist ? 100 * lower.distanceTo(fist) : null;
 }
 
+/** how many ticks after his last strike a two-hander goes onto his shoulder */
+const SHOULDERED = 110;
+
 /** Fails a two-hander held in one hand: the ticks his left was off it, once it had come on out of the draw. */
 class BothHands {
   private taken = false;
+  private idle = 0;
   private readonly off: string[] = [];
 
   read(hero: Player, tick: number): void {
     const off = leftOff(hero);
+    // (stood a while with no strike, he has it on his shoulder in one hand: his left comes to it again)
+    this.idle = off === null ? this.idle + 1 : 0;
+    if (this.idle > SHOULDERED) this.taken = false;
     if (off === null) return;
     if (off < LETS_GO) this.taken = true;
     else if (this.taken) this.off.push(`${tick} (${Math.round(off)} cm)`);
@@ -259,7 +267,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
       bindKnown('cleave');
       if (script === 'block') bindKnown('raiseShield');
       if (script === 'village') await yardOf(lab, distance);
-      const foe = script === 'village' ? dummyBy(hero) : lab.spawnFoe(push || script === 'backstab' || script === 'lift' || fight ? 'husk' : yard ? 'dummy' : 'brute', base.clone().addScaledVector(forward, distance), { facing: lane.facing + Math.PI });
+      const foe = script === 'village' ? dummyBy(hero) : lab.spawnFoe(push || script === 'backstab' || script === 'lift' || script === 'power' || fight ? 'husk' : yard ? 'dummy' : 'brute', base.clone().addScaledVector(forward, distance), { facing: lane.facing + Math.PI });
       foe.cd = 20;
       // (a fight: one on either side of the first, all three within a swing)
       const others = !fight ? [] : [-1, 1].map((side) => lab.spawnFoe('husk',
@@ -271,7 +279,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
       }
       const aside = new BesideHits(hero, others, foe);
       if (fight) foe.rooted = 20;
-      if (push || fight || script === 'backstab' || script === 'lift') foe.life = 1e6;
+      if (push || fight || script === 'backstab' || script === 'lift' || script === 'power') foe.life = 1e6;
       else foe.rooted = 20;
       await lab.until(() => !foe.spawning, 180, 'no Brute');
       if (script !== 'village') hero.place(base, start);
@@ -291,6 +299,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
       const body = options.eyes ? undefined : new BodyTurn(hero);
       const steps = yard && !ready && !push && !sides && !options.eyes ? new StepsUnder(hero) : undefined;
       const strikes = new HeldStrikes(hero, foe, script ?? 'ready', !!options.eyes);
+      const pack = script === 'power' ? new PowerPack(lab, hero, foe, { forward, left }, strikes.presses) : undefined;
       for (let tick = 0; tick < length * factor; tick++) {
         await step(at * length * factor + tick);
         const t = tick / factor;
@@ -308,6 +317,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
         steps?.read(t);
         if (!options.eyes) hands.read(hero, t);
         if (options.trace) trails.push(trailNow(hero, t), cutNow(hero, t), woundsNow(t));
+        pack?.step(t);
         if (ready) strikes.read(t, before - foe.life);
         else if (push) {
           shoves.read(t, foe.life < before);
@@ -333,6 +343,10 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
       if (ready) {
         lines.push(`${strikes.report()}. ${limbs.report()}`);
         problems.push(...strikes.problems());
+        if (pack) {
+          lines.push(pack.report());
+          problems.push(...pack.problems());
+        }
       } else if (push) {
         lines.push(shoves.report());
         problems.push(...shoves.problems());

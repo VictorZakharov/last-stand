@@ -30,6 +30,7 @@ import { inVillageYard } from '../game/yardBounds';
 import { burst, debris, smokePuff, col, particles } from '../fx/particles';
 import { flash } from '../fx/lights';
 import { dazedStars } from '../fx/dazed';
+import { FALL, sprawlOf } from './models/fallPose';
 import { burnFlames } from '../combat/burn';
 import { additive } from '../core/materials';
 import { HALO_AT, haloMap } from '../fx/effects';
@@ -212,6 +213,9 @@ const STARRED = 0.5;
  *  made a Brute a grey ghost that hid where the blade went in) */
 const STRUCK_FLASH = { full: 0.15, fades: 0.11, /** a foe wider than this (m) flashes less: over so much of the view it's a grey ghost */ big: 0.6 };
 
+/** a thrown foe is laid out flat this many times sooner than it lands */
+const FLAT_BY = 1.9;
+
 export class Enemy {
   readonly type: EnemyId;
   readonly def: EnemyDef;
@@ -302,6 +306,10 @@ export class Enemy {
   private starred = false;
   /** the way it is being knocked round to, while dazed */
   private twisted?: { from: number; by: number; t: number };
+  /** off its feet (`fell`): how long since it was knocked down (s), and onto its back (1) or its face (-1) */
+  felled: { t: number; way: 1 | -1 } | null = null;
+  /** when it last got up (game time): a co-op copy isn't put down again by reports that come as late as they do */
+  private roseAt = -Infinity;
   /** thrown off its balance, walking it off while dazed (`stumble`) */
   private stumbles?: Stumble;
   /** seconds left alight, flames rising off it (combat/burn.ts: the burn's damage is its lighter's game's) */
@@ -768,6 +776,49 @@ export class Enemy {
     } else if (this.dazed > 0) this.stumbles = new Stumble({ x: way.x, z: way.z }, metres);
   }
 
+  /** Whether a blow can take it off its feet: none too big for it, nothing that isn't a body on two of them. */
+  get falls(): boolean {
+    return this.alive && !this.boss && !this.guard && !this.standIn && !this.def.dummy && !this.def.ownsBody && this.spawning <= 0;
+  }
+
+  /** Knocked flat by a blow going `way` (from the owner: "drop enemies on the ground, and they will get back up"): onto its
+   *  back, or its face where the blow came from behind, thinking of nothing till it has got up again. */
+  fell(way: XZ): boolean {
+    if (!this.falls || this.felled || this.frozen > 0 || this.tossed || this.carried) return false;
+    this.stumbles = this.twisted = undefined;
+    this.felled = { t: 0, way: way.x * Math.sin(this.facing) + way.z * Math.cos(this.facing) > 0.3 ? -1 : 1 };
+    this.lieFor(FALL.stands);
+    return true;
+  }
+
+  /** A copy its host says is down: put down here too, unless its own game has just seen it get up. */
+  fellToo(way: 1 | -1): void {
+    if (!this.felled && this.falls && !this.tossed && !this.carried && G.time - this.roseAt > 1) this.felled = { t: 0, way };
+  }
+
+  /** Kept from acting for `seconds` as it lies, whatever it resists: up on its feet it's free again. */
+  private lieFor(seconds: number): void {
+    this.dazed = Math.max(this.dazed, seconds);
+    if (!this.net) this.cancelAction();
+    for (const drop of this.onDazed.splice(0)) drop();
+  }
+
+  /** Its fall and its getting up moved on: in the air as far as its flight has gone, then down with a thud. */
+  private stepFelled(dt: number): void {
+    const f = this.felled;
+    if (!f) return;
+    const was = f.t;
+    // (laid out by the top of its flight: its fall spread over the whole of it, it sat in the air)
+    f.t = this.tossed ? FALL.lands * 0.96 * Math.min(1, FLAT_BY * this.tossed.t / this.tossed.flight) : f.t + dt;
+    if (was < FALL.lands && f.t >= FALL.lands) {
+      smokePuff({ x: this.pos.x, y: groundHeight(this.pos.x, this.pos.z) + 0.1, z: this.pos.z },
+        { count: 4, color: 0x5a5248, alpha: 0.35, size: 0.5, sizeEnd: 1.5, life: 0.7, speed: 1.3 });
+    }
+    if (f.t < FALL.stands) return;
+    this.felled = null;
+    this.roseAt = G.time;
+  }
+
   /** Rooted by vines for `s` seconds (a player's skill roots through `rootEnemy`, combat/damage): it stands where
    *  it is, still fighting what it can reach. Returns whether it took. */
   root(s: number): boolean {
@@ -831,6 +882,7 @@ export class Enemy {
    *  dummy stands its ground. */
   carry(by: Player, way: XZ, seconds: number, move?: Carry['move']): void {
     if (!this.alive || this.def.dummy) return;
+    this.felled = null;
     if (move && (this.hero || this.guard || this.boss || this.standIn || (this.def.heft ?? 1) > 1)) return;
     this.carried = { by, way: { x: way.x, z: way.z }, until: G.time + seconds, dash: move ? null : by.dash, move,
       grip: move === 'grip' ? { from: this.pos.clone(), start: G.time, lift: 0 } : undefined };
@@ -846,6 +898,7 @@ export class Enemy {
     if (!this.alive || (this.net && (this.carried || this.ownFor >= 0))) return;
     this.carried = null;
     this.tossed = tossOf(vx, vz, vy, height);
+    this.felled = this.falls ? { t: 0, way: 1 } : null;
     this.cancelAction();
   }
 
@@ -880,8 +933,11 @@ export class Enemy {
     if (c) {
       this.carried = null;
       this.ownFor = 0;
-      const { vx, vz, vy } = throwOf(this.pos, this.radius, c);
-      if (!this.hero && !this.boss) this.tossed = tossOf(vx, vz, vy, c.grip?.lift);
+      const { vx, vz, vy } = throwOf(this.pos, this.radius, c, this.id);
+      if (!this.hero && !this.boss) {
+        this.tossed = tossOf(vx, vz, vy, c.grip?.lift);
+        this.felled = this.falls ? { t: 0, way: 1 } : null;
+      }
     }
     if (this.ownFor < 0) return false;
     this.ownFor += dt;
@@ -904,7 +960,7 @@ export class Enemy {
       this.daze(CARRY.daze);
       return;
     }
-    const { vx, vz, vy } = throwOf(this.pos, this.radius, c);
+    const { vx, vz, vy } = throwOf(this.pos, this.radius, c, this.id);
     fx('toss', this.id, vx, vz, vy, c.grip?.lift ?? 0);
   }
 
@@ -921,7 +977,8 @@ export class Enemy {
     this.tossed = null;
     if (!moves) return;
     this.knock.set(f.vx * CARRY.skid, 0, f.vz * CARRY.skid);
-    this.daze(CARRY.daze);
+    if (this.felled) this.lieFor(FALL.stands - this.felled.t);
+    else this.daze(CARRY.daze);
   }
 
   tickAction(dt: number): void {
@@ -979,6 +1036,8 @@ export class Enemy {
     this.ducked = Math.max(0, this.ducked - dt);
     this.forming = Math.max(0, this.forming - dt);
     this.weak = Math.max(0, this.weak - dt);
+    if (!frozen) this.stepFelled(dt);
+    else if (this.felled && !this.net) this.dazed = Math.max(this.dazed, FALL.stands - this.felled.t);
     this.desired.set(0, 0, 0);
     if (!dazed || frozen || rooted) this.stumbles = undefined;
     const stumbles = this.stumbles;
@@ -1222,7 +1281,7 @@ export class Enemy {
         this.fxChar = Math.min(1, this.fxChar + dt * 0.8);
         if (G.enemies.length < 150) burnFlames(this, dt);
       }
-      if (this.stunned() && G.enemies.length < 150) dazedStars(this.pos.x, this.swarmY + this.overHead + 0.25, this.pos.z, t, this.dazed);
+      if (!this.felled && this.stunned() && G.enemies.length < 150) dazedStars(this.pos.x, this.swarmY + this.overHead + 0.25, this.pos.z, t, this.dazed);
       if (this.hero) {
         if (!this.bar) this.createBar();
         if (this.bar && (!this.barComposed || this.life !== this.barPaintedLife)) this.paintBar();
@@ -1241,7 +1300,7 @@ export class Enemy {
     this.fxDissolve = this.model.kit.u.uDissolve.value;
     this.fxChar = this.model.kit.u.uChar.value;
     if (this.burning > 0 && dt > 0) burnFlames(this, dt);
-    if (this.stunned()) dazedStars(this.pos.x, this.obj.position.y + this.overHead + 0.25, this.pos.z, t, this.dazed);
+    if (!this.felled && this.stunned()) dazedStars(this.pos.x, this.obj.position.y + this.overHead + 0.25, this.pos.z, t, this.dazed);
     // Pooled foes skip createBar() at spawn; create it lazily if promoted to a live rig before taking damage.
     if (!this.bar && !this.def.dummy && (!this.boss || this.guard) && (this.hero || this.guard || this.life < this.maxLife)) {
       this.createBar();
@@ -1281,7 +1340,7 @@ export class Enemy {
     if (this.pooled) {
       const wantsLive = this.corpse !== null || (!this.spawning && this.alive && this.deadT < 0 && (
         isFeaturedLive(this.id) || G.time < this.warnedUntil + 0.14 || (this.response && G.time < this.response.until)
-        || !!this.carried?.grip || !!this.tossed || !!this.goneTo || this.forming > 0 || this.ducked > 0
+        || !!this.carried?.grip || !!this.tossed || !!this.felled || !!this.goneTo || this.forming > 0 || this.ducked > 0
       ));
       if (!wantsLive || !this.ensureRig()) {
         if (this.rig) {
@@ -1345,7 +1404,7 @@ export class Enemy {
     }
     // (thrown, tipped back about its own side as it flies: turned first, then tipped)
     const age = G.time - this.interruptionAt;
-    const giving = this.response && G.time < this.response.until && !this.tossed && !this.frozen && this.alive
+    const giving = this.response && G.time < this.response.until && !this.tossed && !this.felled && !this.frozen && this.alive
       ? this.response.sample(G.time, this.facing) : undefined;
     const recoil = giving?.recoil ?? 0;
     const warned = G.time < this.warnedUntil && !this.dazed && !this.frozen && this.alive;
@@ -1355,8 +1414,9 @@ export class Enemy {
     const lean = this.stumbles?.lean ?? 0, sin = Math.sin(this.facing), cos = Math.cos(this.facing);
     const leanOn = lean && lean * (this.stumbles!.way.x * sin + this.stumbles!.way.z * cos);
     const leanAside = lean && lean * (this.stumbles!.way.x * cos - this.stumbles!.way.z * sin);
-    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.095 * back + 0.18 * crush + leanOn, this.facing,
-      0.105 * twist - leanAside, 'YXZ');
+    const sprawl = this.felled && sprawlOf(this.id, this.felled.t, this.tossed ? this.tossed.t / this.tossed.flight : 0);
+    this.model.root.rotation.set(this.tossed && !this.felled ? tipOf(this.tossed) : -0.095 * back + 0.18 * crush + leanOn,
+      this.facing + (sprawl?.turn ?? 0), 0.105 * twist - leanAside + (sprawl?.roll ?? 0), 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
     crowdFar(this.rig ? this.rig.crowdBody : this, camDist);
     // the leg IK only where its feet are seen: in view and (on Low) near the player
@@ -1391,6 +1451,7 @@ export class Enemy {
         : this.interrupted && recoil && age < 0.18 ? this.interrupted : null,
       attackWeight: !this.action && this.interrupted && age < 0.18 ? 1 - smooth(age / 0.18) : 1,
       hit: giving ? 0 : this.hitT, recoil, twist, crush, back, brace: this.brace, load, trail, catchStep,
+      felled: this.felled?.t ?? -1, felledWay: this.felled?.way,
       dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
       kindle: this.brain.kindle,
     };

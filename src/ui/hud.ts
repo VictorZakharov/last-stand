@@ -296,6 +296,7 @@ export function buildHotbar(player: Player): void {
       const prev = slot.def;
       slot.def = def;
       if (!sameSkillFace(prev, def)) setSlotFace(slot.el, def);
+      $('.key', slot.el).textContent = keyShown(def, slot.key);
     }
     if (builtFor === player && !anyDef) return;
     builtFor = player;
@@ -326,10 +327,13 @@ export function cooldownText(left: number, raise: number): string {
   return raise > 1 ? `×${raise}` : '';
 }
 
+/** What a slot says of its key: nothing where the skill on it is held into, not pressed (Power Strike). */
+const keyShown = (def: SkillDef | null, key: SkillKey): string => (def?.charged ? '' : KEY_LABEL[key]);
+
 export function makeSkillSlot(def: SkillDef | null, key?: SkillKey, tooltip: 'hero' | 'base' | 'none' = 'hero'): HTMLElement {
   const el = document.createElement('div');
   el.className = 'slot' + (def ? '' : ' empty');
-  const label = key ? `<span class="key">${KEY_LABEL[key]}</span>` : '';
+  const label = key ? `<span class="key">${keyShown(def, key)}</span>` : '';
   if (!def) {
     el.innerHTML = `<div class="cd"></div><div class="cdt"></div>${label}`;
     return el;
@@ -659,7 +663,8 @@ function writeHeroSlots(p: Player): void {
     setText(slot.cdt, cooldownText(left, p.costOf(sk.def) / sk.def.cost));
     // (a challenge of basic attacks alone: every other skill greyed out as one he can't pay for)
     setClass(slot.el, 'nomana', (basicOnly && slot.key !== 'mouse0') || p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
-    setClass(slot.el, 'active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key);
+    setClass(slot.el, 'active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key
+      || (sk.def.charged === p.casting?.skill.def.impl && !!p.casting?.brace?.peak));
     setClass(slot.el, 'busy', p.heldUp(sk));
   }
 }

@@ -257,8 +257,8 @@ finger on the revive button the engine draws (`#btn-revive`, `followRevive`), ne
 comes in reach, his finger on it and the game counting it held, the guest raised on both screens. Its canary lets
 the button go before every frame (`holdRevive(false)`), and the guest must stay down; `blink`, played only by a
 hero with a blink, `--class mage`: the guest blinking between two spots as foes close on it; `rush`, played only by a hero with
-Bull Rush, `--class warrior`: the guest charging through three dazed foes once; `strike`, the same but for a Power Strike charged first and the
-charge cast over it 0.35 s from its blow; `throws`: a Cinder Brute 15.5 m off and a Barkhide Hulk 11 m off
+Bull Rush, `--class warrior`: the guest charging through three dazed foes once; `strike`, the same but for a strike held till it's a Power
+Strike first, the charge cast over it and the strike let go in it; `throws`: a Cinder Brute 15.5 m off and a Barkhide Hulk 11 m off
 throwing at the guest, which stands, walking only while a vine holds it, the host far off: the Brute's first chunk
 lands in the settling, and from there it throws again before it walks into slamming range); `stag`
 (`page/coopStag.ts`, `node/coopStag.mjs`): the Stag of Ash with the guest before its head and a log behind the guest,

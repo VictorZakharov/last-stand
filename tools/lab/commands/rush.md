@@ -16,9 +16,9 @@ problems: a foe never met, one met and left standing, one carried more than 2 cm
 his middle or level with his body, a living foe left unthrown, and an elite or a boss thrown. On main every foe
 it met ended 0.8 to 5.4 m behind him. Then skills are cast with the charge (`page/rushCasts.ts`), each on a fresh
 set-up, two living foes dazed on its line (`--dummies`: the lobby's training dummies, planted, the first stopping
-the charge), the aim carried along ahead of the hero as a still mouse is: the charge alone, a Power Strike charged
-and the charge cast over it 0.35 s from its blow, a cleave and Twin Fangs pressed as the charge runs, a Power Strike
-pressed as it runs and at its stop, and the charge cast 0.4 s into Steel Tempest and into the shield raised, their
+the charge), the aim carried along ahead of the hero as a still mouse is: the charge alone, a strike held
+till it's a Power Strike with the charge cast over it and the strike let go in it (it lands as the charge ends), a
+cleave and Twin Fangs pressed as the charge runs, a cleave pressed at its stop, and the charge cast 0.4 s into Steel Tempest and into the shield raised, their
 keys held on until it's over; a combo the weapons held don't allow is left out (`check` runs the casts with a
 shield and with two weapons). Each is followed: whether each skill was cast as it was pressed, when the one looked
 at landed against the charge's run and what it struck, what the charge's own blows struck (the foes struck as its

@@ -11,6 +11,7 @@ import { DAMAGE_ROLL } from './damage';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import type { ClassDef, SkillDef } from '../types';
+import { POWER } from '../data/powerStrike';
 import { BRACE } from './heldStrikes';
 
 /** A skill's biggest base for a hit: its damage (two-handed, where it has one), each Frenzy stack it can spend at its
@@ -23,7 +24,9 @@ function skillMost(def: SkillDef): number {
   const slam = def.perStack ? 1 + POUNCE.slam : 1;
   // (the Sword's poke from behind, held as long as it gains by)
   const stab = def.impl === 'cleave' ? BACKSTAB.damage * (1 + BRACE.power) : 1;
-  return (damage * combo + stacks) * slam * stab * (1 + (def.fullBonus ?? 0));
+  // (and a Power Strike's in the back: data/powerStrike.ts)
+  const back = def.charged ? POWER.each.back : 1;
+  return (damage * combo + stacks) * slam * stab * back * (1 + (def.fullBonus ?? 0));
 }
 
 const baseMosts = new Map<string, number>();

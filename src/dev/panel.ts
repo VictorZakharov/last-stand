@@ -25,6 +25,7 @@ import { classOf, emptyStash, slotsOf, stashEveryBase, stashNew, wearKit, wearNe
 import { cheats, flyFree, setFrozen, stepFrozen, time, type DevHooks } from './index';
 import { initDevHelp } from './help';
 import { changeDevBiome } from './biome';
+import { initTune } from './tune';
 import { frameCounts } from './frameCounts';
 import { counted, markOf, measured, panelParts, partKey, partLabel, shownCost, togetherPart } from './panelParts';
 import { partsNote, partsSum, TOGETHER } from './partsTogether';
@@ -128,6 +129,7 @@ export function initPanel(h: DevHooks): void {
       <div class="dv-row"><button data-act="parts">Check all</button></div>
       <div class="dv-note dv-prof-note"></div>
     </details><div class="dv-scroll-cue" aria-hidden="true">Scroll for more ↓</div>`;
+  initTune(panel, panel.querySelector('[data-in=rarity]')!.closest('details')!);
   document.body.append(panel);
 
   tab = document.createElement('button');
