@@ -121,8 +121,12 @@ const IN_THE_ROOM: Stand = { label: 'shop-player-room', at: [0.6, 1.8], facing: 
  *    has it, and every piece apart, hidden till a game is played, 134;
  *  - the held day's curios on their stands 60 thousand and 4.5 MB (#1554, #1617), and 8 to 26 draws by the day;
  *  - the packing crates 25 thousand and 1.6 MB (#1463; 55 and 3.8 as they were built), and their own shadows' draws;
- *  - Odo 166 thousand: some 7 more than at #992, his outfit's (#1447). */
-const SHOP_BUDGET = { draws: 390, triangles: 437_000, roomTriangles: 732_000, roomMegabytes: 40 };
+ *  - Odo 166 thousand: some 7 more than at #992, his outfit's (#1447).
+ *
+ *  Raised again for Odo's grown head, body and clothes (#1724, merged without this being run): he is 213 thousand
+ *  triangles and 13.6 MB, and the shop 294 draws, 462 thousand triangles, the room 772 thousand and 45.0 MB. The
+ *  clothes the game built for him before are among them still, hidden: out, they'd bring it down again. */
+const SHOP_BUDGET = { draws: 390, triangles: 472_000, roomTriangles: 780_000, roomMegabytes: 46 };
 
 /** frames a hero stands before a view is counted: held still, he's merged a slice a frame */
 const STILL_FRAMES = 20;

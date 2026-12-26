@@ -58,11 +58,13 @@ with the feet's.
 Every frame he's posed, his hands' skin as drawn (`page/odoHands.ts`) is read against what he handles
 (`page/odoTouch.ts`, from Kenneth's play on #1068): each jar on the crate and the shelf where a wrist is within 40 cm
 (its lathe's profile and stopper), his scale (its base's drums, its post, fork, beam, pointer's plate and chains as
-rods, its pans' dishes and rims) and the gems' bowl (through its inside under its rim); and while he holds the duster,
+rods, its pans' dishes and rims) and the gems' bowl (through its inside under its rim); the crates the jars stand on, each a whole box (a hand between
+two slats is in it), against his hands and, where he stands within 95 cm of them, his thighs, shins and boots as his
+own body draws them (`legSkin`); and while he holds the duster,
 its stick against the shelves' boards and brackets (`OdoShop.dust.boards`). Each 2 mm at most (`TOUCH_MOST`), its
-worst frame pictured (`odo-into-jar`, `-scale`, `-bowl`, `-stick`). The weighing is seen twice, a coin and then a gem
-(`OdoLife.weighed` set before each). Its canary reads the jars, the scale and the bowl 15 mm wider and the shelves 5 cm
-out, each of which must be caught. Two more every frame (Kenneth's play on #1068): his head's side tilt off his chest's
+worst frame pictured (`odo-into-jar`, `-crate`, `-legs`, `-scale`, `-bowl`, `-stick`). The weighing is seen twice, a coin and then a gem
+(`OdoLife.weighed` set before each). Its canary reads the jars, the crates, the scale and the bowl 15 mm wider, the crates
+15 cm wider for his legs and the shelves 5 cm out, each of which must be caught. Two more every frame (Kenneth's play on #1068): his head's side tilt off his chest's
 up, 12 degrees at most (`TILT_MOST`), and, while he has held a jar 20 frames, his left hand's digits' pads on its glass
 (each digit's last segment's skin within 3 mm of the jar's surface, `PAD_ON_GLASS`; at most one of the five off it,
 `PADS_OFF_MOST`: the thumb's wrap is the loosest); their canaries roll his head 0.6 rad and straighten his fingers off

@@ -6,7 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { basename } from 'node:path';
 import { lowerPriority } from '../lab/node/priority.mjs';
-import { readArguments } from './arguments.mjs';
+import { FOLK, readArguments } from './arguments.mjs';
 import { OUT } from './places.mjs';
 import { askKept } from './askKept.mjs';
 
@@ -19,7 +19,7 @@ async function playAll(studio, asked, say = console.log) {
     say(`FAILED ${[error.message, ...studio.errors].join('\n')}`);
   };
   for (const file of asked.files) await playFile(studio, file, asked, say).catch(fails);
-  if (asked.keeper || asked.scholar) await playFolk(studio, asked, say).catch(fails);
+  if (FOLK.some((who) => asked[who])) await playFolk(studio, asked, say).catch(fails);
   return failed;
 }
 
@@ -32,7 +32,7 @@ async function playAlone(asked) {
   const failed = await playAll(studio, asked);
   if (asked.watch) {
     const { watchFiles, watchFolk } = await import('./watching.mjs');
-    if (asked.keeper || asked.scholar) watchFolk(studio, asked);
+    if (FOLK.some((who) => asked[who])) watchFolk(studio, asked);
     else watchFiles(studio, asked);
     return;
   }

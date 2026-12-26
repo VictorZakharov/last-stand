@@ -62,6 +62,9 @@ const ARM_SOFT = 0.08;
 /** how many times a hand over his ledger or by a jar is solved again to lie clear of it, and how near it is clear (m): four
  *  passes left the heel of his own palm 15 mm in a jar on the crate as his arm came down beside it */
 const LIFT_PASSES = 8, LIFT_CLEAR = 0.0005;
+/** how far over his ledger a hand is laid (m): each point of it is read by the bone that moves it most, and the skin as
+ *  drawn, blended between two, lay up to 2 mm lower as he wrote */
+const LEDGER_MARGIN = 0.001;
 /** past this far from the camera he's posed every other frame (m) */
 export const ODO_FAR = 7;
 
@@ -471,7 +474,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     const own = worn.real?.body;
     if (!own) return 0;
     let most = 0;
-    const highest = ledgerHighest(book);
+    const highest = ledgerHighest(book) + LEDGER_MARGIN;
     for (const { bone, at, middle, reach } of own.skinOfHand(hand === handL ? 0 : 1)) {
       onBone.multiplyMatrices(toShop, bone.matrixWorld);
       // (a finger nowhere near either is let by whole)
@@ -482,7 +485,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
       for (const p of at) {
         point.copy(p).applyMatrix4(onBone);
         if (nearBook && point.y < highest) {
-          const lift = ledgerFloor(book, point.x, point.z) - point.y;
+          const lift = ledgerFloor(book, point.x, point.z) + LEDGER_MARGIN - point.y;
           if (lift > most) { most = lift; out.set(0, 1, 0); }
         }
         for (const jar of jars) {
