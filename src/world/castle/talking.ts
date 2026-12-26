@@ -8,3 +8,5 @@ export const castleTalk: { with: string | null } = { with: null };
 
 /** each of them by id, once they're in their place: the talk's camera follows them (game/folkPlaces.ts) */
 export const castleBodies = new Map<string, Node>();
+/** Voice positions follow the head, including on stairs and while seated. */
+export const castleHeads = new Map<string, Node>();

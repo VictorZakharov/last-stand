@@ -1,11 +1,14 @@
 import { audioContext, effectsOutput } from '../core/audio';
+import type { CastleSpeaker } from '../data/castle';
 import type { RoomId } from '../data/houses';
 import { feelingsOf, moodAt, wordsOf, type Feeling, type Mood } from '../data/moods';
 import { Vec3 } from '../engine/api/index.ts';
 import { on } from '../events';
 import { G } from '../state';
+import { castleHeads } from '../world/castle/talking';
 import { rest, type SpeechPose } from './hollis/poses';
 import { feltIn, type Said } from './lips';
+import { decode } from './voiceDecode';
 import { VoiceRoom } from './voiceRoom';
 
 /** Draw each line once before refilling, without repeating the last draw across refills. */
@@ -21,9 +24,10 @@ export function lineBag<T extends string>(...lines: T[]): () => T {
 }
 
 type Scene = 'approach' | 'farewell' | 'talk' | 'chess' | 'chessFarewell' | 'shop' | 'order';
-type Speaker = 'scholar' | 'odo' | 'bertram';
+type Speaker = 'scholar' | 'odo' | 'bertram' | CastleSpeaker;
 export interface Recording {
   url: string;
+  opus?: string;
   prepared?: Promise<AudioBuffer | null>;
   fits?: (duration: number) => boolean;
   /** how he looks as he says it (a talk's own line says so in its words: data/moods.ts) */
@@ -72,9 +76,10 @@ export function addressing(who: Speaker): boolean {
 const atSpeaker = new Vec3(), right = new Vec3();
 function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
   const rooms = G.arena.rooms;
-  const actor = who === 'odo' ? rooms.merchant?.odo?.() : who === 'bertram' ? rooms.tavern?.keeper?.() : rooms.library?.folk?.();
-  if (!actor || !G.player) return;
-  const head = 'joints' in actor ? actor.joints.head : actor.head;
+  const actor = who === 'odo' ? rooms.merchant?.odo?.() : who === 'bertram' ? rooms.tavern?.keeper?.()
+    : who === 'scholar' ? rooms.library?.folk?.() : undefined;
+  const head = actor ? ('joints' in actor ? actor.joints.head : actor.head) : castleHeads.get(who);
+  if (!head || !G.player) return;
   head.getWorldPosition(atSpeaker).sub(G.player.pos);
   right.set(1, 0, 0).applyQuaternion(G.camera.quaternion).setY(0).normalize();
   space.place(atSpeaker.x, atSpeaker.y - (G.player.sitting.sat ? 1.15 : 1.55), atSpeaker.z, right.x, right.z, start);
@@ -147,16 +152,10 @@ export function hush(scene?: Scene): void {
   }
 }
 
-async function decode(ctx: AudioContext, url: string, signal: AbortSignal): Promise<AudioBuffer> {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(response.statusText);
-  return ctx.decodeAudioData(await response.arrayBuffer());
-}
-
 /** Fetch time-sensitive speech before the cue. A failed preload gets a normal attempt at playback. */
 export function prepareVoice(line: Recording, signal: AbortSignal): Recording {
   const ctx = audioContext();
-  return ctx ? { ...line, prepared: decode(ctx, line.url, signal).catch(() => null) } : line;
+  return ctx ? { ...line, prepared: decode(ctx, line, signal).catch(() => null) } : line;
 }
 
 /** Keep the result audible on a quick exit. Replace any queued rematch invitation
@@ -181,7 +180,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
     try {
       const prepared = line.prepared && await line.prepared;
       if (signal.aborted) return;
-      const buffer = prepared ?? await decode(ctx, line.url, signal);
+      const buffer = prepared ?? await decode(ctx, line, signal);
       if (signal.aborted) return;
       if (line.fits && !line.fits(buffer.duration)) {
         current = null;

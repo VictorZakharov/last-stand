@@ -14,6 +14,7 @@ import { sfx } from '../../../core/audio';
 import { hush, reply, speak } from '../../../audio/hollis';
 import { nextTake, serve, tell } from '../../../audio/bertram';
 import { answer } from '../../../audio/odo';
+import { castleReply } from '../../../audio/castle';
 import { tells } from '../../../audio/speech';
 import { wordsOf } from '../../../data/moods';
 import { BREW_IDS, type BrewId } from '../../../data/tavern';
@@ -270,7 +271,7 @@ function go(to: string): void {
   if (speaker.id === 'scholar') speak('talk', reply(to, context));
   else if (speaker.id === 'shopCounter') answer(to, context.curiosLeft);
   else if (take) tell(take[0]);
-  else hush('talk');
+  else castleReply(speaker.id, lines[0]);
 }
 
 /** The replies laid out (talkCard.ts), the first (or `TalkReply.first`) in the keys' focus. A question answered before is shown so, but not a

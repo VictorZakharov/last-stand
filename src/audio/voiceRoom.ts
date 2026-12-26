@@ -47,12 +47,14 @@ export class VoiceRoom {
     this.stereo = ctx.createStereoPanner();
     this.input.connect(this.tone).connect(this.direct).connect(this.stereo).connect(output);
 
+    this.wet = ctx.createGain();
+    // The open ward's sky clearance is not a ceiling. A closed box here would ring for over five seconds.
+    if (room === 'castle') return;
     const walls = ctx.createBiquadFilter(), echo = ctx.createConvolver();
     walls.frequency.value = 4200;
     walls.Q.value = -3;
     echo.normalize = false;
     echo.buffer = reflections(ctx, room);
-    this.wet = ctx.createGain();
     this.input.connect(walls).connect(echo).connect(this.wet).connect(output);
   }
 
