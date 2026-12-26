@@ -11,10 +11,11 @@ interface Side {
   turn: number;
   up: number;
   far: number;
-  /** what's looked at instead of his middle: his hands at work, so high and so far ahead of him (m) */
-  hands?: { high: number; ahead: number };
+  /** what's looked at instead of his middle: his hands at work, so high and so far ahead of him, and how near them the
+   *  picture begins (a case or a desk beside him is nearer the eye than he is; m) */
+  hands?: { high: number; ahead: number; cleared: number };
 }
-const HANDS = { high: 1.32, ahead: 0.35 };
+const HANDS = { high: 1.32, ahead: 0.35, cleared: 0.8 };
 const SIDES: Record<string, Side> = {
   front: { turn: 0, up: 0.25, far: 2.9 },
   left: { turn: Math.PI / 2, up: 0.25, far: 2.9 },
@@ -90,7 +91,8 @@ export async function shoot({ root, room }: Looked, view: string, facing: number
   camera.position.set(
     middle.x + Math.sin(turn) * far, middle.y + (near ? NEAR.up : side.up), middle.z + Math.cos(turn) * far,
   );
-  camera.near = Math.max(0.05, camera.position.distanceTo(middle) - (near ? near.cleared ?? NEAR.cleared : CLEARED));
+  const cleared = near ? near.cleared ?? NEAR.cleared : side.hands?.cleared ?? CLEARED;
+  camera.near = Math.max(0.05, camera.position.distanceTo(middle) - cleared);
   camera.lookAt(middle);
   camera.updateMatrixWorld();
   room.cutAway(camera.position, true);
