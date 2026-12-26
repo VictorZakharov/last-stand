@@ -8,6 +8,7 @@ import { gameHost } from './host.mjs';
 import { covered, throughs } from './roomClear.mjs';
 import { PIECES } from './roomPieces.mjs';
 import { trianglesOf } from './roomTriangles.mjs';
+import { weighed } from './roomWeight.mjs';
 import { insideOut, plantedInsideOut } from './roomWinding.mjs';
 
 /** two surfaces of one material flicker only as their pictures differ: a patch is a fault from this size (m²) */
@@ -74,8 +75,8 @@ function looksOut({ at, faces }, [halfWide, halfDeep]) {
 
 const metres = (point) => point.map((value) => value.toFixed(2)).join(', ');
 
-/** Room `id` read: what to say and what's wrong. */
-export async function roomFaults({ room, canary, most }) {
+/** Room `id` read: what to say and what's wrong; with `weigh`, its so many heaviest parts said too. */
+export async function roomFaults({ room, canary, most, weigh }) {
   const began = performance.now();
   const host = await gameHost({ width: 1280, height: 720 });
   try {
@@ -104,6 +105,7 @@ export async function roomFaults({ room, canary, most }) {
     `${Object.keys(PIECES[room]?.clear ?? {}).length} pieces and every window met with ${all.length} triangles in ${
       ((cleared - built) / 1000).toFixed(0)} s, ${met.length} in the way`,
     `${turned.length} parts are inside out`];
+    if (weigh) lines.push(...weighed(all, weigh));
     if (canary) {
       const caught = {
         'two squares in one plane': patches.some(({ looks }) => looks.includes('planted')),
