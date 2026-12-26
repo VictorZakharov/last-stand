@@ -18,7 +18,8 @@ import { keepApart } from '../rooms';
 import { piece, standing, walkedPast } from '../solids';
 import { balustrade, newel, RAIL } from './balustrade';
 import { buildButterflies, type Butterflies } from './butterflies';
-import { stoneKnight } from './greatStair';
+import { registerRest, rest } from './rest';
+import { stoneKnight } from './warden';
 import { clippedMesh, greenMats, hedgeAlong, hedgeRing, Planting, topiary, type GreenMats } from './greenery';
 import { add, at, block, bucket, cage, drum, pole, type Yard } from './kit';
 import { LAND, type Ward } from './ward';
@@ -63,10 +64,41 @@ function ground(group: Node, mats: Yard['mats']): void {
   const gravel = (w: number, d: number, x: number, z: number, y: number): void => lay(node, shapes.plane(w, d), mats.gravel, x, y, z, 1.7);
   const west = WARD.half - 0.1, east = GARDEN.x + ROTUNDA.east;
   gravel(east - west, 2.6, (east + west) / 2, mid.z, 0.012);
+  threshold(node, mats);
   gravel(2.6, 28.4, mid.x, mid.z, 0.014);
   for (const s of [-1, 1]) lay(node, shapes.circle(2.35, 40), mats.gravel, mid.x, 0.015, mid.z + s * 14.2, 1.7);
   lay(node, shapes.circle(5.1, 56), mats.gravel, mid.x, 0.016, mid.z, 1.7);
   lay(node, shapes.ring(RING.from, RING.to, 80), mats.gravel, mid.x, 0.018, mid.z, 1.7);
+}
+
+/** The cobbled approach turns into jointed stone through the deep doorway, then
+ *  breaks up into stepping stones, gravel and fallen rose petals at the garden end. */
+function threshold(node: Node, mats: Yard['mats']): void {
+  const random = mulberry(3216), centre = WARD.half + WARD.thick / 2;
+  for (let i = -8; i <= 10; i++) {
+    const x = centre + 0.459 * i;
+    const wear = Math.min(1, Math.max(0, (Math.abs(i) - 3) / 7));
+    for (let k = -2; k <= 2; k++) {
+      if (random() < wear ** 2 * 0.95) continue;
+      const z = POSTERN.z + k * 0.413;
+      const width = 0.44 - wear * random() * 0.15, depth = 0.396 - wear * random() * 0.14;
+      const stone = add(node, shapes.roundedBox(width, 0.051, depth, 1, 0.016),
+        (k + i) % 3 ? mats.trim : mats.marble, x, -0.003 + random() * 0.006, z);
+      stone.rotation.y = wear * (random() - 0.5) * 0.28;
+      stone.castShadow = false;
+    }
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 108; i++) {
+    const x = centre - 3.3 + 8.4 * random();
+    if (Math.abs(x - centre) < 0.86) continue;
+    const z = POSTERN.z + side * (0.8 + random() ** 0.52 * 0.69);
+    const rose = x > centre + 0.9 && i % 3 === 0;
+    const piece = add(node, shapes.icosahedron(1, 0), rose ? mats.red : i % 2 ? mats.trim : mats.stone,
+      x, 0.026, z);
+    piece.scale.set(rose ? 0.041 : 0.018 + random() * 0.044, 0.009, rose ? 0.02 : 0.031);
+    piece.rotation.y = random() * TAU;
+    piece.castShadow = false;
+  }
 }
 
 /** how far inside `line` (x, z) is (m), or less than 0 outside it */
@@ -222,7 +254,17 @@ function bench(yard: Yard, x: number, z: number, turn: number): void {
     block(node, 0.09, 0.42, 0.09, s * 0.7, 0.482, -0.17, mats.marble);
   }
   block(node, 1.6, 0.13, 0.07, 0, 0.84, -0.17, mats.marble);
-  standing(node, group, obstacles);
+  for (const s of [-1, 1]) {
+    drum(node, 0.073, 0.073, 0.025, s * 0.7, 0.963, -0.17, mats.gold);
+    add(node, shapes.sphere(0.065, 10, 8), mats.marble, s * 0.7, 1.038, -0.17);
+    for (let k = 0; k < 3; k++) {
+      const x = s * (0.102 + k * 0.211);
+      block(node, 0.04, 0.37, 0.037, x, 0.477, -0.17, mats.marble);
+      add(node, shapes.box(0.082, 0.082, 0.038).rotateZ(Math.PI / 4), mats.gold, x, 0.664, -0.16);
+    }
+  }
+  rest(node, { kind: 'bench', span: 0.5, height: 0.48 });
+  registerRest(yard, node, standing(node, group, obstacles));
 }
 
 /** A blossom tree: a forked trunk under clouds of flowers. */
@@ -310,7 +352,18 @@ function edges(yard: Yard, ward: Ward, clipped: Geometry[], planting: Planting, 
     figure.position.y = 0.85;
     figure.scale.setScalar(tall);
     node.add(figure);
-    stoneKnight(figure, mats);
+    stoneKnight(figure, mats, east === 0 ? 'warden' : east > 0 ? 'shield' : 'lantern');
+    for (const sign of [-1, 1]) {
+      block(node, 0.058, 0.53, 0.054, sign * 0.27, 0.18, 0.343, mats.marble);
+      for (const y of [0.204, 0.65]) block(node, 0.098, 0.048, 0.074, sign * 0.27, y, 0.349, mats.marble);
+    }
+    block(node, 0.387, 0.37, 0.029, 0, 0.259, 0.35, mats.stone);
+    add(node, shapes.torus(0.139, 0.013, 6, 24), mats.gold, 0, 0.447, 0.374);
+    for (let k = 0; k < 8; k++) {
+      const a = TAU * k / 8;
+      add(node, shapes.sphere(1, 7, 5).scale(0.025, 0.054, 0.017).rotateZ(-a), mats.marble,
+        Math.sin(a) * 0.076, 0.447 + Math.cos(a) * 0.076, 0.38);
+    }
     standing(node, group, obstacles, { one: true });
   }
   // (two by the statue, looking in at the fountain, and two over the hills)

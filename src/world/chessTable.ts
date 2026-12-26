@@ -187,7 +187,7 @@ export function keepTables(kept: readonly [Venue, { table: ChessTable; pool: Map
 }
 
 export function selectTable(room: string | null): void {
-  const id = room === 'library' || room === 'merchant' || room === 'home' ? room : 'tavern';
+  const id = room === 'library' || room === 'merchant' || room === 'home' || room === 'castleKeep' ? room : 'tavern';
   const kit = sets.get(id);
   if (!kit || kit.table === table) return;
   if (held) putBack();
@@ -559,7 +559,7 @@ export function seatSpot(seat: Seat): SeatSpot | null {
   if (!Number.isFinite(top)) return null;
   return {
     seat, x, z, fx: seat.entry!.x, fz: seat.entry!.z, yaw: Math.atan2(f.x, f.z),
-    hip: top + SEAT.hipOver, foot: SAT.feet - SAT.hips,
+    hip: top - (seat.floor ?? 0) + SEAT.hipOver, foot: SAT.feet - SAT.hips,
   };
 }
 

@@ -48,13 +48,21 @@ async function mix(cues: Cue[], frames: number) {
   }
 }
 
-const boards = { tavern: 'bertram', merchant: 'odo', library: 'hollis', home: 'wisp' } as const satisfies Record<Venue, string>;
+const boards = { tavern: 'bertram', merchant: 'odo', library: 'hollis', home: 'wisp', castleKeep: 'wisp' } as const satisfies Record<Venue, string>;
 type Options = { film: boolean; canary: boolean; venue?: Venue };
 
 async function sitWithOpponent(lab: Lab, room: Venue) {
-  await goInto(lab, room);
+  if (room === 'castleKeep') {
+    const { enterRoom } = await import('../../../src/game/rooms');
+    const { untilInRealTime } = await import('./villageWaits');
+    for (const venue of ['castle', 'castleKeep'] as const) {
+      enterRoom(venue);
+      if (!await untilInRealTime(lab, () => G.arena.room === venue, 3000)) throw Error('Cannot enter ' + venue);
+      await lab.step(18);
+    }
+  } else await goInto(lab, room);
   const board = villageObject(room === 'tavern' ? 'chessTable' : room + 'Chess')!;
-  await standAt(lab, ...board.stand, Math.PI, 'top');
+  await standAt(lab, ...board.stand, Math.PI, 'top', board.floor);
   useOf('chess').use(board);
   await lab.step(42);
   const foe = boards[room];
@@ -69,7 +77,11 @@ async function sitWithOpponent(lab: Lab, room: Venue) {
     if (foe !== 'wisp' && (!visiting() || visiting()?.returning || !G.player.sitting.guided))
       throw Error(foe + ' lost the invitation at ' + JSON.stringify(G.player.pos) + ', elapsed ' + visiting()?.elapsed);
     return chessMatch()?.phase === 'playing' && G.player.sitting.sat;
-  }, 2400, 'No match in ' + room);
+  }, 2400, 'No match in ' + room).catch(e => {
+    const { x, y, z } = G.player.pos;
+    throw Error(e.message + ' at ' + [x, y, z].join(', ') + ' phase ' + chessMatch()?.phase +
+      ' guided ' + G.player.sitting.guided + ' seat height ' + G.player.sitting.seat?.floor);
+  });
   const match = chessMatch()!;
   if (match.venue !== room || (foe === 'wisp' ? !match.practice : match.visitor?.id !== foe || !visiting()?.seated))
     throw Error('Wrong match in ' + room);
@@ -158,5 +170,6 @@ async function playAtBoard(lab: Lab, room: Venue, index: number, record: boolean
     button('.ch-x').click(); // Leave the opponent picker as well as the finished game.
     await lab.until(() => !chessMatch() && !G.player.sitting.under && !visiting(), 2200, 'Still playing in ' + room);
     await goOut(lab);
+    if (room === 'castleKeep') await goOut(lab);
   }
 }

@@ -10,6 +10,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { HALL, INSIDE, KEEP_PLACES, UPPER } from '../../data/castleKeep';
 import { mulberry, TAU } from '../../util';
 import { shelfOfBooks, shelve, shelvingOf } from '../books';
+import { gamesTable } from '../chessFurniture';
 import { keepApart } from '../rooms';
 import {
   basket, bookPile, BOWL, candelabrum, candle, chair, chest, cot, CUP, FLASK, globe, JUG, press, rolls, roundTable, rug,
@@ -20,6 +21,7 @@ import type { Shell } from './keep';
 import { harness } from './keepRooms';
 import type { CastleMats } from './mats';
 import { hungOn, passed, stood } from './place';
+import { rest } from './rest';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
@@ -28,6 +30,7 @@ const { top } = UPPER;
 
 /** A cushioned box under a window (its frame: the wall's face at z = 0). */
 function windowSeat(node: Node, mats: CastleMats, cushion = mats.blue): void {
+  rest(node, { kind: 'bench', height: 0.55, span: 0.42, depth: 0.31 });
   block(node, 1.7, 0.42, 0.55, 0, 0, 0.29, mats.boards);
   block(node, 1.76, 0.05, 0.6, 0, 0.42, 0.31, mats.planks);
   block(node, 1.6, 0.08, 0.5, 0, 0.47, 0.31, cushion);
@@ -87,21 +90,9 @@ function solar(yard: Yard, shell: Shell): void {
   stood(yard, 'harp', hx, hz, -0.6, harp);
   passed(yard, "the harper's stool", hx - 0.55, hz + 0.75, 0, (node) => stool(node, mats, 0, 0, 0.5));
   for (const z of [3.4, 8.6]) stood(yard, 'window seat', -INSIDE.x, z, EAST, (node) => windowSeat(node, mats));
-  // --- a table for four, its game left half played ---
-  stood(yard, "the solar's table", -11.2, 5.9, 0, (node) => {
-    roundTable(node, mats, 0.72);
-    block(node, 0.5, 0.03, 0.5, 0, 0.78, 0, mats.timber);
-    for (let k = 0; k < 16; k++) if ((k + Math.floor(k / 4)) % 2) block(node, 0.1, 0.004, 0.1, -0.165 + (k % 4) * 0.11, 0.81, -0.165 + Math.floor(k / 4) * 0.11, mats.canvas);
-    for (const [x, z, dark] of [[-0.16, -0.05, 0], [0.06, 0.16, 0], [-0.05, 0.06, 1], [0.17, -0.16, 1], [0.05, -0.05, 0], [-0.17, 0.17, 1]]) {
-      vessel(node, [[0.024, 0], [0.012, 0.03], [0.016, 0.06], [0, 0.075]], x, 0.814, z, dark ? mats.dark : mats.page, 10);
-    }
-    vessel(node, CUP, 0.45, 0.78, 0.2, mats.gold, 12);
-    vessel(node, CUP, -0.42, 0.78, -0.25, mats.gold, 12);
-  }, { one: true });
-  for (let k = 0; k < 4; k++) {
-    const angle = (TAU * k) / 4 + 0.4;
-    passed(yard, 'solar chair', -11.2 + Math.sin(angle) * 1.12, 5.9 + Math.cos(angle) * 1.12, angle + Math.PI, (node) => chair(node, mats, 0, 0, 0, mats.red));
-  }
+  // The same board, two chairs and game picker as the village tables, at gallery height.
+  gamesTable({ g: yard.group, M: { oak: mats.planks, timber: mats.timber, pewter: mats.steel, brass: mats.gold },
+    obstacles: yard.obstacles, seats: yard.seats! }, 'castleKeep');
   hungOn(shell.above.between, "the solar's tapestry", -11.6, BETWEEN, SOUTH, top, mats, (node) => tapestry(node, mats, 0, 3.2, 3.8, 2.4, mats.water, 'hills'));
   stood(yard, 'linen press', -14.9, BETWEEN, SOUTH, (node) => press(node, mats, 1.5, 2.2));
   stood(yard, 'settle', -11.1, INSIDE.z, NORTH, (node) => settle(node, mats, 2.2, mats.red));
@@ -133,7 +124,7 @@ function longRoom(yard: Yard, shell: Shell): void {
     // (each one's stool at the head, with what was left on it)
     const by = turn ? -0.86 : 0.86;
     if (x + by > -7) return;
-    stood(yard, "a rider's stool", x + by, z + (turn ? 0.65 : -0.65), 0, (node) => {
+    stood(yard, "a rider's stool", x + by, z + (turn ? 0.76 : -0.76), 0, (node) => {
       stool(node, mats, 0, 0);
       if (number % 3 === 0) bookPile(node, mats, 0, 0.46, 0, 1, number + 2);
       else if (number % 3 === 1) vessel(node, CUP, 0.03, 0.46, 0, mats.steel, 12);

@@ -6,11 +6,12 @@ import type { Obstacle } from '../../types';
 import { TAU } from '../../util';
 import { boxWithUV, staticShadow, type Updater } from '../propKit';
 import { keepApart } from '../rooms';
+import type { Seat } from '../seatKit';
 import { piece } from '../solids';
 import type { CastleMats } from './mats';
 
 /** What a part of the castle is built into. */
-export interface Yard { group: Node; mats: CastleMats; obstacles: Obstacle[]; updaters: Updater[] }
+export interface Yard { group: Node; mats: CastleMats; obstacles: Obstacle[]; updaters: Updater[]; seats?: Seat[] }
 /** a light's colour, how bright it is and how far it reaches (m) */
 export interface LightSpec { color: number; intensity: number; reach: number }
 

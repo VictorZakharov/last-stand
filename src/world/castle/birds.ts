@@ -3,13 +3,13 @@
 import { DoubleSide, LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { PLACES, WARD, type WardSpot } from '../../data/castle';
-import { Sculpt } from '../../entities/models/shapes';
+import { Sculpt, taperTube } from '../../entities/models/shapes';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** A bird's body and wings: the joints it's posed by. */
-interface Bird { root: Node; body: Node; head: Node; wings: { near: Node; far: Node; side: number }[] }
+interface Bird { root: Node; body: Node; head: Node; tail: Node; feet: Node; wings: { near: Node; far: Node; side: number }[] }
 
 /** what a bird's coloured in, and how big she is (m from beak to tail, near enough) */
 interface Plumage { back: number; breast: number; crown: number; beak: number; feet: number; long: number }
@@ -20,9 +20,17 @@ const RAVEN: Plumage = { back: 0x15161c, breast: 0x1a1b22, crown: 0x15161c, beak
 /** One bird, its feet at its root, looking along +z. */
 function buildBird(plumage: Plumage): Bird {
   const material = (color: number, roughness = 0.6): LitMaterial => new LitMaterial({ color, roughness, side: DoubleSide });
+  const falcon = plumage === PEREGRINE;
+  const sheen = material(falcon ? 0x788496 : 0x28344b, 0.36);
+  const ivory = material(falcon ? 0xf1e2c8 : 0x34314c, 0.41);
   const M = { back: material(plumage.back), breast: material(plumage.breast), crown: material(plumage.crown),
     beak: material(plumage.beak, 0.35), feet: material(plumage.feet), eye: material(0x050403, 0.1) };
   const root = new Node(), body = new Node(), head = new Node();
+  const tail = new Node(), feet = new Node();
+  body.add(tail);
+  tail.position.set(0, 0.011, -0.104);
+  feet.position.y = 0.107;
+  root.add(feet);
   body.position.y = 0.17;
   body.rotation.x = -0.75;
   root.add(body);
@@ -33,11 +41,25 @@ function buildBird(plumage: Plumage): Bird {
   sculpt.add(shapes.sphere(0.08, 18, 14).scale(0.84, 0.88, 1.6), M.breast, body, [0, -0.013, 0.018]);
   for (let i = -3; i <= 3; i++) {
     const feather = shapes.sphere(1, 8, 5).scale(0.013, 0.005, 0.108 - 0.006 * Math.abs(i));
-    sculpt.add(feather, i % 2 ? M.crown : M.back, body, [i * 0.012, 0.012, -0.2], [0.06, -i * 0.051, 0]);
+    sculpt.add(feather, i % 2 ? M.crown : M.back, tail, [i * 0.012, 0.003, -0.092], [0.06, -i * 0.051, 0]);
   }
   sculpt.add(shapes.sphere(0.05, 16, 12), M.crown, head, [0, 0.01, 0.01]);
   sculpt.add(shapes.sphere(0.043, 14, 10), M.breast, head, [0, -0.008, 0.016]);
-  sculpt.add(shapes.cone(0.016, 0.055, 8), M.beak, head, [0, 0.0, 0.068], [1.85, 0, 0]);
+  // A cere, lower mandible and hooked upper bill. A raven's bill is heavier and longer.
+  const bill = falcon ? 0.092 : 0.12;
+  sculpt.add(shapes.sphere(1, 10, 7).scale(0.018, 0.013, 0.023), falcon ? M.feet : M.crown, head, [0, 0.004, 0.052]);
+  sculpt.add(taperTube([V(0, 0.007, 0.052), V(0, 0.009, 0.064), V(0, 0.002, bill - 0.006),
+    V(0, falcon ? -0.018 : -0.009, bill)], t => 0.014 * (1 - t ** 2 * 0.94), 10, 8), M.beak, head);
+  sculpt.add(shapes.sphere(1, 9, 6).scale(0.013, 0.006, (bill - 0.045) * 0.45), M.crown, head,
+    [0, -0.007, (0.038 + bill) / 2], [0.046, 0, 0]);
+  // Flecks follow the oval breast. Long hackles catch blue light on a raven's throat.
+  for (let k = 0; k < 6; k++) for (let i = -2; i <= 2; i++) {
+    const a = (i + (k % 2 - 0.5) * 0.49) * 0.43, t = 0.17 * k;
+    const r = Math.sqrt(1 - t * t);
+    sculpt.add(shapes.sphere(1, 7, 4).scale(0.008, 0.0028, falcon ? 0.004 : 0.019),
+      falcon ? M.back : (i % 2 ? sheen : ivory), body, [0.067 * r * Math.sin(a), -0.013 - 0.071 * r * Math.cos(a),
+        0.018 + t * 0.128], [-0.58 * t, 0, a]);
+  }
   const wings = [-1, 1].map((side) => {
     const near = new Node(), far = new Node();
     near.position.set(side * 0.055, 0.035, 0.07);
@@ -47,10 +69,23 @@ function buildBird(plumage: Plumage): Bird {
     sculpt.add(shapes.sphere(0.1, 14, 8).scale(1.15, 0.1, 0.85), M.back, near, [side * 0.1, 0, -0.035]);
     sculpt.add(shapes.sphere(0.1, 14, 8).scale(1.6, 0.07, 0.6), M.back, far, [side * 0.13, 0, -0.045], [0, side * 0.22, 0]);
     sculpt.add(shapes.sphere(0.008, 8, 6), M.eye, head, [side * 0.036, 0.016, 0.036]);
-    sculpt.add(shapes.cylinder(0.007, 0.007, 0.11, 6), M.feet, root, [side * 0.03, 0.055, 0]);
+    sculpt.add(shapes.sphere(0.0024, 6, 4), falcon ? ivory : sheen, head, [side * 0.041, 0.019, 0.041]);
+    sculpt.add(shapes.sphere(0.0028, 6, 4), M.eye, head, [side * 0.013, 0.009, 0.064]);
+    sculpt.add(shapes.sphere(1, 8, 5).scale(0.01, 0.0048, 0.024), sheen, head,
+      [side * 0.036, 0.028, 0.025], [0.12, -side * 0.52, 0]);
+    sculpt.add(shapes.cylinder(0.009, 0.006, 0.107, 7), M.feet, feet, [side * 0.03, -0.052, 0]);
+    sculpt.add(shapes.sphere(1, 8, 5).scale(0.024, 0.046, 0.031), M.breast, feet, [side * 0.031, 0.002, -0.011]);
+    if (falcon) sculpt.add(shapes.cylinder(0.011, 0.011, 0.015, 8), M.beak, feet, [side * 0.03, -0.069, 0]);
+    for (let i = 0; i < 8; i++) {
+      const v = i / 7;
+      sculpt.add(shapes.sphere(1, 8, 4).scale(0.017, 0.006, 0.072 - 0.025 * v),
+        i % 3 ? M.back : sheen, near, [side * (0.035 + i * 0.022), 0.004, -0.067], [0, -side * 0.22, 0.16]);
+      sculpt.add(shapes.sphere(1, 8, 4).scale(0.038, 0.006, 0.019), i % 2 ? sheen : M.crown, near,
+        [side * (0.026 + i * 0.023), 0.01, -0.039 + 0.022 * v], [0, side * 0.62, 0]);
+    }
     for (const i of [-1, 0, 1]) {
-      sculpt.add(shapes.sphere(1, 6, 4).scale(0.004, 0.005, 0.035), M.feet, root,
-        [side * 0.03 + i * 0.009, 0.005, 0.018], [0, i * 0.38, 0]);
+      sculpt.add(shapes.sphere(1, 6, 4).scale(0.004, 0.005, 0.035), M.feet, feet,
+        [side * 0.03 + i * 0.009, -0.102, 0.018], [0, i * 0.38, 0]);
     }
     for (let i = 0; i < 6; i++) {
       const length = 0.132 - i * 0.009;
@@ -67,16 +102,25 @@ function buildBird(plumage: Plumage): Bird {
   });
   sculpt.build();
   root.scale.setScalar(plumage.long / 0.44);
-  return { root, body, head, wings };
+  return { root, body, head, wings, tail, feet };
 }
 
 /** The wings folded along the body (`open` 0) or spread and beating (1), `beat` their stroke's angle (rad). */
-function wing(bird: Bird, open: number, beat: number): void {
+function wing(bird: Bird, open: number, beat: number, lag = 0, brake = 0): void {
+  const lift = clamp((open - 0.23) * 1.38, 0, 1);
+  bird.feet.rotation.x = lift * (1 - brake) * 1.39;
+  bird.tail.scale.x = 0.78 + open * (0.41 + 0.24 * beat + brake * 0.73);
+  bird.tail.rotation.x = 0.11 + (0.13 + 0.53 * brake - beat * 0.17) * open;
+  bird.tail.scale.z = 0.71 + open * 0.29;
   for (const { near, far, side } of bird.wings) {
-    near.rotation.set(0, side * lerp(1.35, 0.1, open), side * lerp(-0.45, beat, open));
-    far.rotation.set(0, side * lerp(0.2, 0.18, open), side * beat * 0.6 * open);
+    near.scale.x = 0.54 + open * 0.46;
+    near.rotation.set(lerp(0.38, lag * 0.14, open), side * lerp(1.44, 0.1, open), side * lerp(-0.15, beat, open));
+    far.rotation.set(-0.08 * lag, side * lerp(0.18, 0.21 + Math.max(0, lag) * 0.44, open),
+      side * (0.4 * beat - lag * 0.53) * open);
+    far.scale.x = lerp(0.7, 1 - Math.max(0, lag) * 0.16, open);
   }
-  bird.body.rotation.x = lerp(-0.75, -0.05, open);
+  bird.body.position.y = 0.17 - 0.025 * lift;
+  bird.body.rotation.x = lerp(-0.64, -0.045 - 0.4 * brake, open);
 }
 
 /** what the birds are told each frame: where he stands */
@@ -121,9 +165,13 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
         bird.root.rotation.set(0, facing, 0);
         // (a rouse of her feathers now and then)
         const rouse = Math.max(0, Math.sin(t * 0.7) - 0.94) / 0.06;
-        wing(bird, rouse * 0.22, 0.3);
+        const crouch = clamp((day - NEEDLE.sits + 0.64) / 0.64, 0, 1);
+        wing(bird, rouse * 0.22 + crouch * 0.1, 0.3);
+        bird.body.position.y += 0.005 * Math.sin(t * 3.1) - 0.029 * Math.sin(crouch * Math.PI);
+        bird.body.rotation.x += 0.19 * crouch + 0.14 * rouse;
+        bird.tail.rotation.y = 0.086 * Math.sin(t * 1.73);
         bird.head.rotation.set(-bird.body.rotation.x, damp(bird.head.rotation.y,
-          0.42 * Math.round(Math.sin(t * 0.9) * 1.4), 18, dt), 0);
+          0.42 * Math.round(Math.sin(t * 0.9) * 1.4), 18, dt), 0.17 * Math.sin(t * 2.1) * rouse);
         return;
       }
       const k = (day - NEEDLE.sits) / NEEDLE.flies;
@@ -138,7 +186,12 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
       const open = clamp(Math.min(k / 0.03, (1 - k) / 0.03), 0, 1);
       // (she beats as she climbs, and holds her wings out as she comes round and down)
       const works = 0.12 + 0.88 * clamp(Math.max(0.49 - k, k - 0.89) / 0.06, 0, 1);
-      wing(bird, open, 0.1 + 0.55 * works * Math.sin(t * 15));
+      const brake = clamp((k - 0.9) * 12, 0, 1);
+      const stroke = t * 15 + 0.23 * Math.sin(t * 15);
+      wing(bird, open, 0.1 + 0.69 * works * Math.sin(stroke), works * Math.cos(stroke), brake);
+      bird.tail.rotation.y = -open * 0.22;
+      bird.body.position.y += 0.019 * open * works * Math.cos(stroke);
+      bird.body.rotation.x += clamp((at.y - ahead.y) * 0.54, -0.28, 0.25) * open;
       bird.root.rotation.set(0, facing, 0.35 * open * (1 - Math.abs(2 * k - 1)));
       bird.head.rotation.set(-bird.body.rotation.x, damp(bird.head.rotation.y, 0, 10, dt), 0);
     },
@@ -181,7 +234,8 @@ function raven(parent: Node, seed: number): (dt: number, t: number, hero: Hero) 
       const ease = flown * flown * (3 - 2 * flown);
       at.lerpVectors(from, to, ease);
       at.y += Math.sin(Math.PI * flown) * 1.6;
-      wing(bird, clamp(Math.min(flown, 1 - flown) / 0.08, 0, 1), 0.15 + 0.6 * Math.sin(t * 17 + seed));
+      wing(bird, clamp(Math.min(flown, 1 - flown) / 0.08, 0, 1), 0.15 + 0.6 * Math.sin(t * 17 + seed),
+        Math.cos(t * 17 + seed), clamp((flown - 0.84) * 7, 0, 1));
       bird.head.rotation.set(0.1, 0, 0);
       goal.copy(at);
     } else {
@@ -213,10 +267,14 @@ function raven(parent: Node, seed: number): (dt: number, t: number, hero: Hero) 
         at.lerpVectors(jumpedFrom, goal, hop * hop * (3 - 2 * hop));
         at.y = up ? at.y : Math.sin(Math.PI * hop) * 0.09;
       }
-      wing(bird, 0, 0);
+      const jump = Math.sin(hop * Math.PI);
+      wing(bird, 0.24 * jump, 0.46);
       const pecks = !up && hop >= 1 && Math.sin(t * 0.8 + seed * 2) > 0.1;
       const peck = pecks ? Math.max(0, Math.sin(t * 5.5 + seed)) : 0;
-      bird.body.rotation.x = -0.45 + peck * 0.75;
+      bird.body.rotation.x = -0.45 + peck * 0.935 + jump * 0.14;
+      bird.body.position.y -= 0.027 * peck;
+      bird.tail.rotation.x += 0.18 * peck;
+      bird.tail.rotation.y = Math.sin(seed + t * 1.9) * 0.092;
       const watch = pecks ? 0 : 0.6 * Math.round(Math.sin(t * 1.3 + seed) * 1.3);
       bird.head.rotation.set(0.4 + peck * 0.5, damp(bird.head.rotation.y, watch, 16, dt), 0);
     }

@@ -6,6 +6,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { PLACES, STALLS } from '../../data/castle';
 import { rowsSurface } from '../../entities/models/merchant';
 import { Sculpt, taperTube } from '../../entities/models/shapes';
+import { surface } from './surfaces';
 import { clamp, damp, mulberry, TAU } from '../../util';
 
 const COATS = {
@@ -19,6 +20,7 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 export interface Horse {
   root: Node;
+  head: Node;
   update(dt: number, t: number, hero: { x: number; z: number }, groom?: Node): void;
 }
 
@@ -143,6 +145,21 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     for (const [x, y, z] of [[0.14, -0.053, 0.045], [0.095, -0.19, 0.326]]) {
       body.add(shapes.torus(0.021, 0.005, 6, 14).rotateY(Math.PI / 2), M.brass, head, [s * x, y, z]);
     }
+    // Tooled browband, brass rosettes at the temple, a curb ring and downy whiskers.
+    strap([V(0, 0.096, 0.137), V(s * 0.073, 0.079, 0.123), V(s * 0.121, 0.032, 0.073),
+      V(s * 0.136, -0.039, 0.044)], 0.013);
+    for (const [x, y, z] of [[0.027, 0.104, 0.137], [0.076, 0.084, 0.131], [0.111, 0.058, 0.101]]) {
+      body.add(shapes.sphere(0.008, 7, 5), M.brass, head, [s * x, y, z]);
+    }
+    body.add(shapes.torus(0.033, 0.005, 6, 18).rotateY(Math.PI / 2), M.brass, head, [s * 0.094, -0.278, 0.381]);
+    strap([V(s * 0.095, -0.19, 0.308), V(s * 0.109, -0.229, 0.337), V(s * 0.091, -0.25, 0.377)], 0.009);
+    body.add(shapes.cylinder(0.021, 0.023, 0.009, 12).rotateZ(Math.PI / 2), M.brass, head, [s * 0.147, -0.053, 0.044]);
+    body.add(shapes.sphere(0.012, 9, 6), M.streak, head, [s * 0.155, -0.053, 0.044]);
+    for (let k = 0; k < 6; k++) {
+      const a = k * 0.182;
+      body.add(shapes.cone(0.0018, 0.038, 4).rotateX(Math.PI * 0.64).rotateY(s * a), M.white, head,
+        [s * (0.022 + k * 0.011), -0.312 + 0.003 * k, 0.512 - 0.006 * k]);
+    }
     // The cheek pieces are doubled back through the buckle and studded.
     strap([V(s * 0.143, -0.052, 0.048), V(s * 0.132, -0.093, 0.131),
       V(s * 0.112, -0.14, 0.231), V(s * 0.101, -0.181, 0.317)], 0.006);
@@ -175,32 +192,38 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   for (const mesh of body.build()) {
     if (mesh.material !== M.hide) continue;
     const { position } = mesh.geometry.attributes;
+    const uv = new Float32Array(position.count * 2);
     const rgb = new Float32Array(position.count * 3);
     const p = new Vec3(), colour = new Color();
     for (let i = 0; i < position.count; i++) {
       p.fromBufferAttribute(position, i);
+      uv[2 * i] = p.z * 1.39 + p.x * 0.68;
+      uv[2 * i + 1] = p.y * 1.42 + p.x * 0.38;
       const forward = mesh.parent === head;
       const low = mesh.parent === root ? clamp((1.23 - p.y) / 0.92, 0, 1) : 0;
       const shade = forward ? clamp((p.z - 0.19) * 3.9, 0, 1) : low * (coat === 'chestnut' ? 0.42 : 0.88);
       const fleck = coat === 'grey' && !forward ? Math.sin(p.z * 39 + p.x * 11) * Math.cos(p.y * 33) : 0;
       const highlight = mesh.parent === neck ? 0.11 * Math.cos(6 * p.z)
         : mesh.parent === root ? 0.12 * Math.sin((p.y - 1.17) * 5.5) - 0.08 * Math.cos(8 * p.z) : 0;
-      colour.copy(base).lerp(point, shade).multiplyScalar(1 + highlight + 0.17 * fleck - low * 0.28);
+      colour.copy(base).lerp(point, shade).multiplyScalar(1.31 + highlight + 0.095 * fleck - low * 0.28);
       rgb[i * 3] = colour.r;
       rgb[i * 3 + 1] = colour.g;
       rgb[i * 3 + 2] = colour.b;
     }
+    mesh.geometry.setAttribute('uv', floats(uv, 2));
     mesh.geometry.setAttribute('color', floats(rgb, 3));
   }
+  M.hide.map = surface(coat);
   M.hide.color.set(0xffffff);
   M.hide.vertexColors = true;
 
   const rest = seed * 1.7;
   let turn = 0, nod = 0, attention = 0;
   return {
-    root,
+    root, head,
     update(dt, t, hero, groom) {
       const brushed = groom && Math.abs(groom.position.z - root.position.z) < 0.4 && groom.position.x > 12.5;
+      const pet = brushed && (groom.userData.action === 'pat' || groom.userData.action === 'bridle');
       const slow = Math.sin(t * 0.23 + rest) + 0.6 * Math.sin(t * 0.61 + rest * 2);
       const dx = hero.x - root.position.x, dz = hero.z - root.position.z;
       const off = Math.atan2(dx, dz) - root.rotation.y;
@@ -210,14 +233,14 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       const blink = Math.max(0, Math.cos(t * (1.28 + seed * 0.024) + rest) - 0.985) / 0.015;
       eyes.scale.y = 1 - 0.96 * blink;
       turn = damp(turn, brushed ? 0.015 : near ? clamp(side, -0.55, 0.55) : slow * 0.2, 2, dt);
-      nod = damp(nod, brushed ? 0.072 + 0.012 * slow : near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest), 2, dt);
+      nod = damp(nod, pet ? 0.219 + Math.sin(t * 2.6) * 0.022 : brushed ? 0.072 + 0.012 * slow : near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest), 2, dt);
       // (a shake of the head now and then)
       const shake = brushed ? 0 : Math.max(0, Math.sin(t * 0.29 + rest * 3) - 0.965) / 0.035;
       neck.rotation.set(0.12 + nod, turn * 0.6, 0);
       head.rotation.set(0.1 + nod * 0.8, turn * 0.4, Math.sin(t * 16) * 0.13 * shake);
       ears.forEach((ear, k) => {
         const flick = Math.max(0, Math.sin(t * (0.8 + k * 0.23) + rest * (k + 1)) - 0.9) / 0.1;
-        ear.rotation.set(-0.12 + attention * 0.3 + flick * 0.22, (k ? -1 : 1) * flick * 0.8, (k ? -1 : 1) * (0.31 - attention * 0.15 + flick * 0.19));
+        ear.rotation.set(-0.12 + (pet ? -0.33 : attention * 0.3) + flick * 0.22, (k ? -1 : 1) * flick * 0.8, (k ? -1 : 1) * (0.31 - attention * 0.15 + flick * 0.19));
       });
       tail.rotation.set(0.1, 0, 0.1 * Math.sin(t * 1.1 + rest) + 0.3 * Math.max(0, Math.sin(t * 0.5 + rest)) * Math.sin(t * 5.2));
       // A slow breath through the barrel, keeping the feet planted at ground level.

@@ -113,6 +113,19 @@ export function bedPose(model: Model, sit: SitState | null, time: number) {
     }
   };
   const arms = () => {
+    // The carry pose can turn the upper body after the legs settle. Support the
+    // head in the final pose, sharing the adjustment between the chest and neck
+    // and keeping the face at the same angle. Leave a little motion for breathing.
+    if (t > .84) {
+      const height = j.root.worldToLocal(j.head.getWorldPosition(palm)).y * k;
+      const above = height - (sit.hip - SEAT.hipOver);
+      const delta = Math.max(.18, Math.min(.2, above)) - above;
+      const span = (j.P.torsoL * .5 + j.P.neckL * 2) * k;
+      const tilt = beat(t, .84, .97) * Math.max(-.1, Math.min(.1, delta / span));
+      j.chest.rotation.x += tilt;
+      j.neck.rotation.x += tilt;
+      j.head.rotation.x -= 2 * tilt;
+    }
     for (const left of [true, false]) {
       const s = left ? 1 : -1;
       // Balance the turn, then set both palms down beside the hips.

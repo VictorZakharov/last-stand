@@ -16,6 +16,10 @@ async function missingFolk(page, room) {
 
 export async function castleTogether(pair, callPage, lines, { canary, pictures }) {
   const problems = [];
+  await Promise.all(pair.pages.map(page => page.evaluate(async () => {
+    const { holdHour } = await import('/src/game/clock.ts');
+    holdHour(11);
+  })));
   const all = (what, args) => Promise.all(pair.pages.map(page => callPage(page, what, args)));
   for (const [step, room, entering] of [
     ['ward', 'castle', true], ['keep', 'castleKeep', true], ['back', 'castle', false], ['village', null, false],

@@ -113,7 +113,7 @@ export const partnerName = (id: string): string => session.peers.get(id)?.tag ||
 export const partnerClass = (id: string): string | null => session.peers.get(id)?.look?.cls ?? null;
 
 const hasBoard = (room: unknown): room is Venue =>
-  room === 'tavern' || room === 'library' || room === 'merchant' || room === 'home';
+  room === 'tavern' || room === 'library' || room === 'merchant' || room === 'home' || room === 'castleKeep';
 const meHere = (): boolean => G.mode !== 'run' && hasBoard(G.arena?.room);
 export function partnerHere(id: string): boolean {
   const room = G.arena?.room;
@@ -166,7 +166,7 @@ export function playAlone(): void {
 export function playGhost(level: GhostLevel, visitor?: Match['visitor'], seated?: Colour): void {
   if (matchBusy()) return;
   const practice = !visitor;
-  if (practice && G.arena.room !== 'home') return;
+  if (practice && G.arena.room !== 'home' && G.arena.room !== 'castleKeep') return;
   if (!practice && tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`${visitor?.id ?? 'ghost'}.${++made}`, '', 'playing');
@@ -637,7 +637,7 @@ function decide(id: string, r: Ruling, m: Record<string, unknown>): void {
 export function updateChessMatch(): void {
   // (the Ghost's game left behind with the tavern: over, nothing won or lost)
   if (match?.ghost && match.phase === 'playing' &&
-    (G.mode === 'run' || G.arena?.room !== (match.practice ? 'home' : match.visitor?.venue ?? 'tavern'))) {
+    (G.mode === 'run' || G.arena?.room !== (match.practice ? match.venue : match.visitor?.venue ?? 'tavern'))) {
     match.phase = 'over';
     // (walked off from the Ghost's game: lost, as if resigned, so leaving can't keep a losing game off the rating)
     if (match.me) rateGame(match, other(match.me));

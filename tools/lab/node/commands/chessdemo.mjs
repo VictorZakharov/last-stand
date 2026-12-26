@@ -12,14 +12,14 @@ export default {
     film: { kind: 'switch', help: 'record numbered JPEGs at 20 fps under out/chessdemo' },
     link: { kind: 'switch', help: 'use a signed-in account and a simulated public profile proof' },
     reactions: { kind: 'switch', help: 'check seated lips and sounds at all four chessboards' },
-    venue: { kind: 'choice', choices: ['tavern', 'merchant', 'library', 'home'], usage: 'tavern|merchant|library|home',
+    venue: { kind: 'choice', choices: ['tavern', 'merchant', 'library', 'home', 'castleKeep'], usage: 'tavern|merchant|library|home|castleKeep',
       help: 'limit --reactions to this board, with --film for a close-up MP4' },
     canary: { kind: 'switch', help: 'forget the rating between visits and require the check to notice' },
   },
   async each(side, options, session) {
     if (options.reactions) {
       const report = await side.command('chessReactions', { film: !!options.film, canary: !!options.canary, venue: options.venue }, {
-        ms: (options.venue ? 20_000 : 65_000) + (options.film ? 45_000 : 0), at: 'playing seated gestures', setBy: 'chessdemo.mjs',
+        ms: (options.venue === 'castleKeep' ? 100_000 : options.venue ? 20_000 : 165_000) + (options.film ? 45_000 : 0), at: 'playing seated gestures', setBy: 'chessdemo.mjs',
       });
       if (report.film) {
         const { frames, fps, wav } = report.film;
