@@ -26,7 +26,7 @@ import type { Profile } from '../types';
 import { BEHIND, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
 import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
-import { preloadHeads } from '../entities/models/head';
+import { headFor, headReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
 import { HALL, TERRACE } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
@@ -175,11 +175,19 @@ function displaySlice(id: string, ms: number): void {
 }
 
 /** A first visit opens on the whole row with the current class in focus. A return leaves its
- *  plinth empty. Queue the displays with their final profiles so openHall can resume the same jobs. */
+ *  plinth empty. Queue the displays with their final profiles so openHall can resume the same jobs.
+ *  Skip any class whose head worker hasn't landed yet so boot never sculpts heads on the main thread. */
 export function prepareDaisBehind(ms: number, firstVisit = false): boolean {
-  const id = firstVisit && !kept.has(G.profile.classId) ? G.profile.classId : nextDisplay();
-  if (id) displaySlice(id, ms);
-  return !!id;
+  const detail = heroDetail();
+  const ready = (id: string): boolean => headReady(headFor(CLASSES[id].model), detail);
+  const id = firstVisit && !kept.has(G.profile.classId)
+    ? G.profile.classId
+    : CLASS_IDS.find(c => c !== G.profile.classId && !kept.has(c) && ready(c));
+  if (id && ready(id)) {
+    displaySlice(id, ms);
+    return true;
+  }
+  return !!(firstVisit && !kept.has(G.profile.classId)) || !!nextDisplay();
 }
 
 /** the pace of the heroes built in the village's frames */

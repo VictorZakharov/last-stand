@@ -608,12 +608,6 @@ function treeStamp(index: number, s: number, density: number): HTMLCanvasElement
     (own) => paintTree(own, index, s, false));
 }
 
-/** Paints every tree's pictures for a minimap `width` px across, before the first zoom needs them. */
-function readyTreeStamps(width: number): void {
-  const s = villageMinimapScale(width);
-  for (const density of TREE_STAMPS) villageTrees.forEach((_tree, index) => treeStamp(index, s, density));
-}
-
 /** Whether (x, z) lies inside the palisade (an even-odd count across its outline). */
 function fenceHolds(x: number, z: number): boolean {
   let inside = false;
@@ -717,8 +711,11 @@ function planFor(width: number, px: number, dark: boolean): HTMLCanvasElement {
   const place = `${villageTrees.length}|${lampsKey()}|${width}|`;
   if (canvas && kept.key.startsWith(place) && canvas.width >= px && canvas.width <= px * PLAN_LARGER
     && !MINIMAP_STAMPS.off) return canvas;
-  return keptAs(kept, `${place}${px}`, px, (own) => {
-    own.scale(px / width, px / width);
+  // Detailed plans always have `px >= 810` (`DETAIL_FROM`), so `MOST_PX` (1536) is within `PLAN_LARGER` (2x)
+  // and satisfies both the first panel paint (`warmPanelsBoot`) and `readyVillagePlan` in one draw instead of two.
+  const builtPx = detail && !MINIMAP_STAMPS.off && MOST_PX <= px * PLAN_LARGER ? Math.max(px, MOST_PX) : px;
+  return keptAs(kept, `${place}${builtPx}`, builtPx, (own) => {
+    own.scale(builtPx / width, builtPx / width);
     own.translate(width / 2, width / 2);
     const s = villageMinimapScale(width);
     drawVillage(own, { s, detail, near: null, night: dark });
@@ -728,11 +725,23 @@ function planFor(width: number, px: number, dark: boolean): HTMLCanvasElement {
 /** Draws the whole village's plans at their largest for the hour it is, under the loading bar: every step of the zoom
  *  that shows the plan then lays this one, where each drew the village again (a frame of up to 137 ms). */
 export function readyVillagePlan(width: number): void {
-  readyTreeStamps(width);
+  for (const _ of readyVillagePlanSteps(width)) { /* synchronous */ }
+}
+
+/** Yielding version of `readyVillagePlan` so boot doesn't stall 300+ ms in one task. */
+export function* readyVillagePlanSteps(width: number): Generator<void, void, undefined> {
+  const s = villageMinimapScale(width);
+  for (const density of TREE_STAMPS) {
+    for (let index = 0; index < villageTrees.length; index++) {
+      treeStamp(index, s, density);
+      if ((index & 31) === 31) yield;
+    }
+    yield;
+  }
   const night = minimapNight();
   for (const px of [PLAN_SMALL, MOST_PX]) {
-    if (night < 1) planFor(width, px, false);
-    if (night > 0) planFor(width, px, true);
+    if (night < 1) { planFor(width, px, false); yield; }
+    if (night > 0) { planFor(width, px, true); yield; }
   }
 }
 

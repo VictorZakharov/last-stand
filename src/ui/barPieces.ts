@@ -126,14 +126,27 @@ const FERN_LOOKS = {
   [METAL.jewel]: { ...METAL_LOOKS[METAL.gold], key: 2, room: 0.29, bounce: 0.55, gloss: 1.75 },
 };
 
+/** Short-lived cache of un-lit symmetrical metal reliefs (`metal` / `neck`) so sculpting `'R'` right after `'L'`
+ *  at the same ratio mirrors the cached relief instead of re-evaluating the SDF heightfield from scratch. */
+const reliefCache = new Map<string, Relief>();
+const RELIEF_CACHE_MOST = 6;
+
 /** `forms` lit as a picture `box` px of the HUD at `ratio` pixels a px, mirrored for the energy's side; `sculpt`
  *  px of the HUD to a px of its art. */
-function metal(box: Size, ratio: number, side: Side, forms: Forms, sculpt = SCULPT, looks = METAL_LOOKS): Piece {
+function metal(box: Size, ratio: number, side: Side, forms: Forms, sculpt = SCULPT, looks = METAL_LOOKS,
+  cacheKey?: string): Piece {
   const w = Math.ceil(box.w * ratio);
   const h = Math.ceil(box.h * ratio);
   const k = ratio * sculpt * FINE;
-  // (a relief of exactly the picture's samples: its size in px of the art, a hair under)
-  const sculpted = forms((w * FINE - 0.5) / k, (h * FINE - 0.5) / k, k);
+  let sculpted = cacheKey ? reliefCache.get(cacheKey) : undefined;
+  if (!sculpted) {
+    // (a relief of exactly the picture's samples: its size in px of the art, a hair under)
+    sculpted = forms((w * FINE - 0.5) / k, (h * FINE - 0.5) / k, k);
+    if (cacheKey) {
+      if (reliefCache.size >= RELIEF_CACHE_MOST) reliefCache.delete(reliefCache.keys().next().value!);
+      reliefCache.set(cacheKey, sculpted);
+    }
+  }
   const turned = side === 'L' ? sculpted : mirrored(sculpted);
   const pixels = lit(turned, looks);
   if (looks === STRIP_LOOKS) reflectRail(turned, pixels);
@@ -171,7 +184,8 @@ function reflectRail(form: Relief, pixels: Uint8ClampedArray): void {
 /** An orb's metalwork in `box`, for `side`; `bare`, with no drop. */
 function orb(box: typeof ORB_PIECE, ratio: number, side: Side, bare: boolean): Piece {
   const cx = box.cx / SCULPT;
-  return metal(box, ratio, side, (w, h, k) => sculptOrb(w, h, k, cx, box.cy / SCULPT, w - cx + 4, bare));
+  return metal(box, ratio, side, (w, h, k) => sculptOrb(w, h, k, cx, box.cy / SCULPT, w - cx + 4, bare),
+    SCULPT, METAL_LOOKS, `orb:${bare ? 1 : 0}:${ratio.toFixed(4)}`);
 }
 
 /** The top of a side's liquid at its widest, `ratio` pixels a px of the HUD. */
@@ -237,7 +251,7 @@ export function sculptPiece(name: PieceName, ratio: number): Piece {
   if (part.kind === 'neck') {
     const { cx, cy } = NECK_PIECE;
     return metal(NECK_PIECE, ratio, part.side,
-      (w, h, k) => fernFrame(w, h, k, cx, cy), 1, FERN_LOOKS);
+      (w, h, k) => fernFrame(w, h, k, cx, cy), 1, FERN_LOOKS, `neck:${ratio.toFixed(4)}`);
   }
   return glass(part.kind, ratio, part.side);
 }

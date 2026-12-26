@@ -3,8 +3,10 @@
 // orders each was made with (its name): the page's main thread passes a worker its messages, so a map handed out
 // by it waited for its long tasks.
 import { RECIPES, photosFor, recipeKey, type PBRData } from './pbr';
-import { keepAll, keepAs, kept, keptKeys } from './kept';
+import { keepAll, keepAs, kept, keptKeys, useStore } from './kept';
 import type { Job, MapMade, MapOrders } from './textures';
+
+useStore('maps');
 
 /** when this script ran, in this worker's clock (`MapMade.up`) */
 const up = performance.timeOrigin + performance.now();

@@ -124,9 +124,10 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   // filter: drop-shadow pass on every frame of the progress transition.
   const rawStrip = document.createElement('canvas');
   rawStrip.width = strip.width; rawStrip.height = strip.height;
-  rawStrip.getContext('2d')!.putImageData(strip, 0, 0);
+  // Keep strip, line, and crystal CPU-backed so `logoWind.prepareBlow` never hits an 80+ ms GPU readback Finish.
+  rawStrip.getContext('2d', { willReadFrequently: true })!.putImageData(strip, 0, 0);
   for (const line of lines) {
-    const lg = line.getContext('2d')!;
+    const lg = line.getContext('2d', { willReadFrequently: true })!;
     lg.clearRect(0, 0, line.width, line.height);
     lg.save();
     lg.shadowColor = '#ff7c24a8';
@@ -134,7 +135,7 @@ async function paintLoading(root: HTMLElement): Promise<void> {
     lg.drawImage(rawStrip, 0, 0);
     lg.restore();
   }
-  crystal.getContext('2d')!.putImageData(gem, 0, 0);
+  crystal.getContext('2d', { willReadFrequently: true })!.putImageData(gem, 0, 0);
   ctx.putImageData(art, 0, 0);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const [i, flag] of back.querySelectorAll<HTMLElement>('.ld-flag').entries()) {
@@ -280,7 +281,9 @@ function smokePlumes(back: HTMLElement): void {
   const ctx = cloud.getContext('2d', { willReadFrequently: true })!;
   const noise = document.createElement('canvas');
   noise.width = noise.height = 128;
-  const g = noise.getContext('2d')!;
+  // CPU-backed to match `cloud` (`willReadFrequently: true`): GPU-backed `noise` forced ~890 ms of sync GPU Finish
+  // readbacks during cold Dawn startup on `ctx.drawImage(noise, ...)`.
+  const g = noise.getContext('2d', { willReadFrequently: true })!;
   const grain = g.createImageData(128, 128);
   let seed = 71249;
   for (let i = 0; i < grain.data.length; i += 4) {

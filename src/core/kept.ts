@@ -5,10 +5,19 @@
 // but the lab's pages keep theirs under a name it gives for the maps' code (`keepAs`), as each boot made them anew.
 
 const DB = 'last-stand-kept';
-const STORE = 'made';
+const DB_VERSION = 3;
+const STORES = ['made', 'maps', 'hands', 'heads', 'fire', 'sculpts', 'furniture', 'bar', 'stumps'] as const;
+export type KeptStore = (typeof STORES)[number];
+let activeStore: KeptStore = 'made';
 /** the build reading and keeping: the worker's script, or the name the lab keeps a dev build's under (`keepAs`) */
 let build = self.location.pathname;
 let keeps = !import.meta.env.DEV && typeof indexedDB !== 'undefined';
+
+/** Isolate this worker's reads and writes onto its own object store so cold `keepAll` writes from
+ *  hands/heads/fire/sculpts never serialize `pbr.worker` reads behind unrelated readwrite transactions. */
+export function useStore(store: KeptStore): void {
+  activeStore = store;
+}
 
 /**
  * Kept under `name`, a dev build's too: the lab's pages (tools/lab), which name the maps' code (a hash of the worker's
@@ -25,8 +34,13 @@ let db: IDBDatabase | null = null;
 let opening: Promise<void> | null = null;
 const open = (): Promise<void> => (opening ??= new Promise((resolve) => {
   try {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    const request = indexedDB.open(DB, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const upgraded = request.result;
+      for (const name of STORES) {
+        if (!upgraded.objectStoreNames.contains(name)) upgraded.createObjectStore(name);
+      }
+    };
     request.onsuccess = () => { db = request.result; resolve(); };
     request.onerror = () => resolve();
   } catch { resolve(); }
@@ -35,11 +49,11 @@ const open = (): Promise<void> => (opening ??= new Promise((resolve) => {
 /** Snapshot just the names before painting a batch. A cold worker can skip
  *  absent maps without queuing a read behind each model or fire write.
  *  Only kept() checks the version and returns the actual data. */
-export async function keptKeys(): Promise<Set<IDBValidKey>> {
+export async function keptKeys(store: KeptStore = activeStore): Promise<Set<IDBValidKey>> {
   if (!keeps) return new Set();
   await open();
-  if (!db) return new Set();
-  const request = db.transaction(STORE).objectStore(STORE).getAllKeys();
+  if (!db || !db.objectStoreNames.contains(store)) return new Set();
+  const request = db.transaction(store).objectStore(store).getAllKeys();
   return new Promise(resolve => {
     request.onsuccess = () => resolve(new Set(request.result));
     request.onerror = () => resolve(new Set());
@@ -47,11 +61,11 @@ export async function keptKeys(): Promise<Set<IDBValidKey>> {
 }
 
 /** What `key` was kept as by this build (undefined where it wasn't, or by another build). */
-export async function kept<T>(key: string): Promise<T | undefined> {
+export async function kept<T>(key: string, store: KeptStore = activeStore): Promise<T | undefined> {
   if (!keeps) return undefined;
   await open();
-  if (!db) return undefined;
-  const request = db.transaction(STORE).objectStore(STORE).get(key);
+  if (!db || !db.objectStoreNames.contains(store)) return undefined;
+  const request = db.transaction(store).objectStore(store).get(key);
   return new Promise((resolve) => {
     request.onsuccess = () => resolve(request.result?.build === build ? request.result.value as T : undefined);
     request.onerror = () => resolve(undefined);
@@ -64,12 +78,12 @@ export async function kept<T>(key: string): Promise<T | undefined> {
  * asked first). Keep them once nothing is left to ask for: a read waits for every write asked before it, and a
  * first visit's workers, each keeping a map as it made it, spent 13.8 s of their 22 s waiting on the store.
  */
-export function keepAll(entries: readonly (readonly [string, unknown])[]): Promise<void> {
-  if (!keeps || !db || !entries.length) return Promise.resolve();
+export function keepAll(entries: readonly (readonly [string, unknown])[], store: KeptStore = activeStore): Promise<void> {
+  if (!keeps || !db || !entries.length || !db.objectStoreNames.contains(store)) return Promise.resolve();
   try {
-    const transaction = db.transaction(STORE, 'readwrite');
-    const store = transaction.objectStore(STORE);
-    for (const [key, value] of entries) store.put({ build, value }, key);
+    const transaction = db.transaction(store, 'readwrite');
+    const objectStore = transaction.objectStore(store);
+    for (const [key, value] of entries) objectStore.put({ build, value }, key);
     return new Promise((resolve) => {
       transaction.oncomplete = transaction.onerror = transaction.onabort = () => resolve();
     });

@@ -224,11 +224,11 @@ function geometryOf(stump: PackedStump): Geometry {
 
 /** the stumps a worker sculpted, and the wait for them */
 let sculpted: PackedStump[] | null = null;
-let preloaded: Promise<void> = Promise.resolve();
+let preloaded: Promise<void> | null = null;
 
-/** The pool of stumps sculpted by a worker while the game loads; a worker that fails leaves them to the page. */
+/** The pool of stumps sculpted by a worker (cached in IndexedDB across visits); a worker that fails leaves them to the page. */
 export function preloadStump(): void {
-  if (typeof Worker === 'undefined') return;
+  if (preloaded || typeof Worker === 'undefined') return;
   preloaded = new Promise((resolve) => {
     let worker: Worker;
     try {
@@ -237,9 +237,9 @@ export function preloadStump(): void {
       resolve();
       return;
     }
+    // Worker closes itself after its IndexedDB cache write finishes.
     worker.onmessage = (e: MessageEvent<PackedStump[]>) => {
       sculpted = e.data;
-      worker.terminate();
       resolve();
     };
     worker.onerror = () => {
@@ -250,7 +250,10 @@ export function preloadStump(): void {
 }
 
 /** Waits for the worker's stumps (or its failure): before the forest is built. */
-export const stumpPreloaded = (): Promise<void> => preloaded;
+export const stumpPreloaded = (): Promise<void> => {
+  if (!preloaded) preloadStump();
+  return preloaded ?? Promise.resolve();
+};
 
 /** The pool's geometries: the worker's, else sculpted here. */
 export const buildStumpGeos = (): Geometry[] =>
