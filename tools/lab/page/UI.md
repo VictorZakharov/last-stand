@@ -415,7 +415,8 @@ place, never at the end.
   tracker, the report's prompt asked for as the game asks and the others by their class. A new one joins the game's
   `TOP_CARDS`. `uiStates/cardsTogether.ts` shows every two of them at once: none over another, both in the window.
 - `uiStudyTrack.ts`: give the browser frames on first entry. On a cold boot the library opened after the lab had
-  stepped all 900 frames of its wait, leaving the next check inside the library.
+  stepped all 900 frames of its wait, leaving the next check inside the library. Wait out the village crest before
+  walking in, too. The hero screen restarts its entrance and its SVGs paint on the page during the fade.
 - `uiTouch.ts`: `touchMode` taps the world where the mouse finds nothing of the village's to use (`clearTap`). At a
   phone's size its one spot lay on the campfire he may start beside: Play together opened over `skillTipsTouch`'s book
   and `buttonsTouch`'s buttons (#1632).
