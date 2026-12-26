@@ -33,7 +33,7 @@ export default {
       help: 'the biome (forest by default)',
     },
     view: SETUP_OPTIONS.view,
-    at: SETUP_OPTIONS.at,
+    at: { ...SETUP_OPTIONS.at, help: `${SETUP_OPTIONS.at.help}; with --room, where in the room` },
     frames: { kind: 'number', usage: 'n', help: 'the frames timed a side (60 by default)' },
     foes: { kind: 'number', usage: 'n', help: 'foes stood before the hero (none by default; not in the village)' },
     hour: { kind: 'number', usage: 'h', help: 'with --village, the hour it\'s lit for' },
