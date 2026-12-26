@@ -1,6 +1,5 @@
-// Before the Homestead (`homesteadHouse.ts`): its porch's posts, a bench under a window to sit on, a letter box by the
-// path, a clipped hedge and beds of flowers under the windows, a split-rail fence with a gap for the path, and the
-// winter's logs stacked against its end. In the cottage's own frame, clear of its door and the path from it.
+// Before the Homestead (`homesteadHouse.ts`): its porch's posts, a bench under a window to sit on, a flower bed,
+// a split-rail fence with a gap for the path, and the winter's logs stacked against its end. In the cottage's own frame, clear of its door and the path from it.
 import { Vec3, type Material, type Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { SETTLE } from '../data/joinery';
@@ -16,25 +15,23 @@ import { stackedLogs } from './tavernYard';
 import { COTTAGE } from './villagePlan';
 import { Yard, tub, type Worn } from './yardKit';
 
-const FACE = COTTAGE.d / 2, OAK = 0x7a5432, POST = 0x5f4229;
+const FACE = COTTAGE.d / 2, POST = 0x5f4229;
 const BENCH = { x: 2.15, z: 2.86, turn: 0 };
-/** the letter box, and the fence's runs: where each starts and ends (m, the cottage's frame), clear of its path and
+/** the fence's runs: where each starts and ends (m, the cottage's frame), clear of its path and
  *  short of the road's curb, where grass came up through its corner post */
-const LETTERS = { x: 1.55, z: 5.05, turn: -0.35 };
 const FENCE: readonly [from: [number, number], to: [number, number]][] = [[[1.75, 4.85], [3.6, 4.85]], [[3.6, 4.85], [3.6, 3.1]]];
 const LOGS = { x: COTTAGE.w / 2 + 0.42, z: 0.1, turn: Math.PI / 2, long: 1.9 };
 const BED = { x: -2.25, z: FACE + 0.52, half: 1.0, deep: 0.5 };
 
-/** the ground worn before its porch, its bench and its letter box, and turned for the bed */
+/** the ground worn before its porch and its bench, and turned for the bed */
 export const HOMESTEAD_WORN: readonly Worn[] = [
-  [0, FACE + 1.1, 1.15], [BENCH.x, 3.4, 0.7], [LETTERS.x - 0.4, LETTERS.z, 0.45], [BED.x - 0.5, BED.z, 0.5], [BED.x + 0.5, BED.z, 0.5],
+  [0, FACE + 1.1, 1.15], [BENCH.x, 3.4, 0.7], [BED.x - 0.5, BED.z, 0.5], [BED.x + 0.5, BED.z, 0.5],
 ];
 
 /** The Homestead's front built into `scene` before cottage `c`; its seat returned. */
 export function homesteadYard(scene: Node, c: Cottage, M: OutsideMats & { rackPlanks: Material }, obstacles: Obstacle[]): Seat[] {
   const yard = new Yard(scene, c, obstacles), H = M.house;
   for (const s of [-1, 1]) yard.stand('homestead porch post', { x: s * PORCH.half, z: FACE + PORCH.out, turn: 0 }, (b) => porchPost(b, H, s));
-  yard.stand('homestead letter box', LETTERS, (b) => letterBox(b, H));
   yard.stand('homestead tub', { x: -PORCH.half - 0.42, z: FACE + PORCH.out + 0.1, turn: 0.4 }, (b) => tub(b, H, 0.24, 0.38, 31));
   yard.stand('homestead bed', { x: BED.x, z: BED.z, turn: 0 }, (b) => bed(b, H));
   yard.stand('homestead woodpile', LOGS, (b) => stackedLogs(b, H, { long: LOGS.long, rows: 7, r: 0.075, deep: 0.42 }));
@@ -62,27 +59,6 @@ function fence(b: Blocks, H: HouseMats, long: number, seed: number): void {
     rail.position.copy(from).add(to).multiplyScalar(0.5);
     rail.quaternion.setFromUnitVectors(new Vec3(0, 1, 0), way.normalize());
   }
-}
-
-/** A letter box on its post: a small house of boards with a shingled roof, a slot, and a brass flag up. */
-function letterBox(b: Blocks, H: HouseMats): void {
-  b.box(0.09, 1.02, 0.09, 0, 0, 0, H.dressed, POST);
-  const at = b.at(0, 1.0, 0);
-  at.box(0.34, 0.04, 0.44, 0, 0, 0, H.dressed, OAK);
-  at.box(0.28, 0.2, 0.38, 0, 0.04, 0, H.dressed, 0x5c7553);
-  for (const s of [-1, 1]) {
-    const strut = at.trim(0.04, 0.2, 0.04, s * 0.09, -0.16, 0, H.dressed, POST);
-    strut.rotation.z = -s * 0.7;
-    for (let row = 0; row < 3; row++) {
-      const shingle = at.trim(0.1, 0.018, 0.46, 0, 0, 0, H.dressed, [0xb0793f, 0x9c6a38, 0xbf8a4e][(row + (s > 0 ? 1 : 0)) % 3]);
-      shingle.position.set(s * (0.2 - row * 0.068), 0.235 + row * 0.047 + 0.006, 0);
-      shingle.rotation.z = -s * 0.5;
-    }
-  }
-  at.trim(0.17, 0.035, 0.01, 0, 0.15, 0.191, H.dressed, 0x1b1410);
-  at.trim(0.2, 0.012, 0.02, 0, 0.19, 0.195, H.dressed, 0xc99a3c);
-  at.trim(0.012, 0.17, 0.02, 0.152, 0.1, 0.06, H.dressed, 0xc99a3c);
-  at.trim(0.012, 0.055, 0.1, 0.152, 0.22, 0.09, H.dressed, 0xb23a2c);
 }
 
 /** The bed under the window: a kerb of fieldstones round turned earth, flowers in it and a clipped bush at each end. */

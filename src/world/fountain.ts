@@ -102,8 +102,8 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
   const curtain = fallingWater(streakTexture(), 0.52, 1.6, sunlit);
   const jetMat = fallingWater(jetTexture(), 0.55, -2.4, sunlit);
   const spills: Spill[] = [
-    { r0: BOWL.r, r1: BOWL.r + 0.38, bottom: water, top: BOWL.water + 0.06 },
-    { r0: TOP.r, r1: TOP.r + 0.2, bottom: BOWL.water, top: TOP.water + 0.04 },
+    { r0: BOWL.r, r1: fine ? BOWL.r + 0.38 : LANDINGS.lower, bottom: water, top: BOWL.water + 0.06 },
+    { r0: TOP.r, r1: fine ? TOP.r + 0.2 : LANDINGS.upper, bottom: BOWL.water, top: TOP.water + 0.04 },
   ];
   const curtains: Mesh[] = [];
   for (const spill of spills) {
@@ -122,7 +122,7 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
   const streams: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
     if (fine) yield;
-    const stream = fine ? breakingArc(k * Math.PI / 2 + SPOUT.between, jetMat, k) : arc(k * Math.PI / 2, jetMat);
+    const stream = fine ? breakingArc(k * Math.PI / 2 + SPOUT.between, jetMat, k) : arc(FIRST_CORNER + k * Math.PI / 2, jetMat);
     g.add(stream);
     streams.push(stream);
   }
@@ -130,13 +130,13 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
   if (fine) yield;
   // The white water stays under the spills. Only the round splashes at the ends of the arcs turn.
   const foamMat = new LitMaterial({
-    color: 0xeef6f8, emissive: FALLING_GLOW, roughness: 0.3, alphaMap: foamTexture(), transparent: true, opacity: 0.4,
+    color: 0xeef6f8, emissive: FALLING_GLOW, roughness: 0.3, alphaMap: foamTexture(), transparent: true, opacity: 0.59,
     depthWrite: false, side: DoubleSide,
   });
   seeThrough(foamMat, 'prop');
   const foam: Geometry[] = [];
   for (let k = 0; k < CORNERS; k++) {
-    for (const [out, y, size] of [[BOWL.r + 0.38, water, 0.36], [TOP.r + 0.2, BOWL.water, 0.17]]) {
+    for (const [out, y, size] of [[LANDINGS.lower, water, 0.36], [LANDINGS.upper, BOWL.water, 0.17]]) {
       foam.push(shapes.circle(size, 16).rotateZ(k).rotateX(-Math.PI / 2).scale(1, 1, 0.63)
         .translate(0, y + 0.006, out).rotateY(k * Math.PI * 2 / CORNERS));
     }
@@ -366,7 +366,7 @@ function waterMaterial(colour: number): LitMaterial {
  * shifts as the ripples do (two warped grids of waves, their troughs' meeting lit), on the game's clock.
  */
 function causticFloor(sunlit: { value: number }): LitMaterial {
-  const m = new LitMaterial({ color: 0x8f9a92, roughness: 0.85 });
+  const m = new LitMaterial({ color: 0x608480, roughness: 0.85 });
   rustLook(m, causticsLook(sunlit));
   return seeThrough(m, 'propFoot');
 }
@@ -374,9 +374,10 @@ function causticFloor(sunlit: { value: number }): LitMaterial {
 /** Falling water, see-through between streaks, moving at `speed` tiles per second. */
 function fallingWater(streaks: Texture, opacity: number, speed: number, skyLight: { value: number }): LitMaterial {
   const m = new LitMaterial({
-    color: 0xdfeef2, emissive: FALLING_GLOW, roughness: 0.85, alphaMap: streaks, transparent: true, opacity, depthWrite: false,
+    color: 0xdfeef2, emissive: FALLING_GLOW, roughness: 0.34, alphaMap: streaks, transparent: true, opacity, depthWrite: false,
     side: DoubleSide,
   });
+  m.userData.litMost = GLINT_MOST;
   rustLook(m, fallingLook(skyLight, speed));
   // (a hero behind the fountain showed through its stone, its water left whole over him)
   return seeThrough(m, 'prop');

@@ -1,5 +1,5 @@
 // The Homestead from outside, the hero's own house (from Kenneth: "Homestead could look better, make look better"):
-// a fieldstone foot under cream plaster, framed in pegged oak with curved braces, a roof of honey shingles gone mossy
+// a fieldstone foot under ochre limewash, framed in pegged oak with curved braces, a roof of split shakes gone mossy
 // toward its eaves, a deep gabled porch on oak posts over its door, and window boxes in flower. Behind it stands the
 // taller wing its living room and loft are in, built the same: its windows are the room's own (`House.windows`), where
 // the room has them. Both keep their cottages' footprints, roofs' slopes, chimneys and door. What stands before it is
@@ -13,15 +13,15 @@ import { gableEnds, outlineOf, tiledRoof } from './houseRoof';
 import { layBlock, type Opening } from './stonework';
 import { COTTAGE } from './villagePlan';
 
-const CREAM = 0xd8c6a0, BOARD = 0x6b4527, SAGE = 0x5c7553, UNDER = 0x4a3420;
+const CREAM = 0xcfae79, BOARD = 0x634328, UNDER = 0x38291f;
 const FIELD = [0x8f8778, 0xa1937c, 0x7f7b72, 0xac9c84, 0x94826a, 0x88857d];
-const SHINGLES = [0xb0793f, 0x9c6a38, 0xbf8a4e, 0x8c5f35, 0xc4925a, 0xa4713f], MOSS = new Color(0x5d6b2c);
-const TILING: Tiling = { wide: 0.25, course: 0.24, thick: 0.036, tones: SHINGLES };
+const SHINGLES = [0x926943, 0x76563f, 0x9e7958, 0x745638, 0x937152, 0x796046], MOSS = new Color(0x5d6b2c);
+const TILING: Tiling = { wide: 0.21, course: 0.31, thick: 0.036, tones: SHINGLES };
 /** the fieldstone's courses over the ground, its top's height (m) */
-const FOOT = [0.5, 0.24, 0.2], FOOT_TOP = 0.94;
+const FOOT = [0.31, 0.19, 0.25, 0.19], FOOT_TOP = 0.94;
 /** the porch: half between its posts, how far out they stand from the wall, its beam's height, its roof's half span,
  *  rise and overhang past the posts (m) */
-export const PORCH = { half: 1.22, out: 1.3, beam: 2.62, span: 1.62, rise: 1.0, over: 0.24 };
+export const PORCH = { half: 1.22, out: 1.3, beam: 2.62, span: 1.55, rise: 1.26, over: 0.24 };
 /** an oak frame's timber: how far it stands out of the plaster, and a peg's radius; and the wing's back's posts (its
  *  wall's x), between its windows (`HOUSES.home.windows`) */
 const WING_POSTS = [-0.72, 1.9], PROUD = 0.055, PEG = 0.016;
@@ -69,7 +69,7 @@ function brace(wall: Blocks, H: HouseMats, from: Vec3, to: Vec3, side: number, d
     return sum + x * ny - nx * y;
   }, 0);
   if (area < 0) ring.reverse();
-  const mesh = wall.mesh(shapes.extrude(outlineOf([...ring, ring[0]]), { depth: deep, bevelEnabled: false }), H.render, 0x8a5f38);
+  const mesh = wall.mesh(shapes.extrude(outlineOf([...ring, ring[0]]), { depth: deep, bevelEnabled: false }), H.render, 0x634327);
   mesh.position.z = from.z - deep / 2;
   mesh.castShadow = false;
 }
@@ -79,15 +79,15 @@ function foot(b: Blocks, H: HouseMats, seed: number, front?: Opening[]): Mesh {
   const { w, d } = COTTAGE;
   const core = layBlock(b, {
     w: w + 0.2, d: d + 0.2, x: 0, y: 0, z: 0, courses: FOOT, least: 0.24, most: 0.7, sides: ['front', 'back', 'left', 'right'],
-    quoins: 1.1, splash: 0.7, tones: FIELD, openings: front && { front },
-  }, H.render, seed);
+    quoins: 1.1, splash: 0.58, tones: FIELD, openings: front && { front },
+  }, H.fieldstone, seed);
   const half = w / 2 + 0.08, open = front ? 0.66 : 0;
   for (const s of open ? [-1, 1] : [0]) {
     const wide = open ? half - open : half * 2;
-    b.trim(wide, 0.045, 0.14, open ? s * (open + wide / 2) : 0, FOOT_TOP - 0.01, d / 2 + 0.05, H.render, 0xb0a48d);
+    b.trim(wide, 0.045, 0.14, open ? s * (open + wide / 2) : 0, FOOT_TOP - 0.01, d / 2 + 0.05, H.fieldstone, 0xb0a48d);
   }
-  b.trim(half * 2, 0.045, 0.14, 0, FOOT_TOP - 0.01, -d / 2 - 0.05, H.render, 0xb0a48d);
-  for (const s of [-1, 1]) b.trim(0.14, 0.045, d + 0.1, s * (w / 2 + 0.05), FOOT_TOP - 0.012, 0, H.render, 0xb0a48d);
+  b.trim(half * 2, 0.045, 0.14, 0, FOOT_TOP - 0.01, -d / 2 - 0.05, H.fieldstone, 0xb0a48d);
+  for (const s of [-1, 1]) b.trim(0.14, 0.045, d + 0.1, s * (w / 2 + 0.05), FOOT_TOP - 0.012, 0, H.fieldstone, 0xb0a48d);
   return core;
 }
 
@@ -95,15 +95,23 @@ function foot(b: Blocks, H: HouseMats, seed: number, front?: Opening[]): Mesh {
 export function homesteadHouse(g: Node, M: OutsideMats, h: number, rise: number): Outside {
   const b = new Blocks(g), H = M.house, { w, d, eave } = COTTAGE, atWall = rise * eave / (d / 2 + eave);
   const base = foot(b, H, 611, [{ x0: w / 2 + 0.1 - 0.62, x1: w / 2 + 0.1 + 0.62, y0: 0.5, y1: FOOT_TOP }]);
-  const body = b.box(w, h - 0.5 + atWall, d, 0, 0.5, 0, H.render, shaded(CREAM, -1.4, 0.1, 0.3));
+  const body = b.box(w, h - 0.5 + atWall, d, 0, 0.5, 0, H.render, shaded(CREAM, -1.1, 0.35, 0.34), 1.55);
   const face = b.at(0, 0, d / 2), back = b.at(0, 0, -d / 2, Math.PI);
   framed(face, H, w / 2, FOOT_TOP + 0.02, h, [-0.84, 0.84], []);
   framed(back, H, w / 2, FOOT_TOP + 0.02, h, [-1, 1], []);
   for (const s of [-1, 1]) {
-    casement(face.at(0, 0, 0.01), H, { x: s * 1.98, y: 1.34, lights: 2, wide: 0.42, high: 0.8, shutters: SAGE, flowers: 41 + s });
+    const window = face.at(s * 1.98, 1.34, 0.01);
+    casement(window, H, { x: 0, y: 0, lights: 2, wide: 0.38, high: 0.85, flowers: 41 + s });
+    shutters(window, H, 0.505, 0.85);
+    // The stone door jambs carry a single lintel under the porch.
+    for (let row = 0; row < 5; row++) {
+      face.trim(row % 2 ? 0.17 : 0.21, 0.307, 0.21, s * 0.687, 0.935 + row * 0.318, 0.045,
+        H.fieldstone, FIELD[(row + s + 2) % FIELD.length], 1.12);
+    }
     const end = b.at(s * w / 2, 0, 0, s * Math.PI / 2);
     framed(end, H, d / 2, FOOT_TOP + 0.02, h, [0], []);
   }
+  face.trim(1.69, 0.165, 0.23, 0, 2.527, 0.051, H.fieldstone, 0xad9c7b, 1.1);
   doorLanterns(b, M, d / 2);
   const roof = [...tiledRoof(b, H, h, rise, roofLook(h, rise, 631)), ...porch(b, H)];
   gableEnds(b, H, h, rise, CREAM, (end) => gableFrame(end, H, h, rise));
@@ -140,20 +148,60 @@ function porch(b: Blocks, H: HouseMats): Mesh[] {
     barge.rotation.z = -s * pitch;
   }
   ridgeTiles(b, new Vec3(0, base + P.rise + 0.05, end - long), new Vec3(0, base + P.rise + 0.05, end + 0.02), H.tiles, SHINGLES, 661);
-  // (its gable: plaster behind a king post, two struts and a small round light over the beam)
+  // Limewash behind the truss. Its centre post carries a carved sun above the name.
   const half = P.half + 0.16, low = P.rise * (1 - half / P.span), tri = outlineOf([[-half, 0], [half, 0], [half, low], [0, P.rise - 0.06], [-half, low], [-half, 0]]);
   const front = b.at(0, base + 0.05, wall + P.out);
   const infill = front.mesh(shapes.extrude(tri, { depth: 0.05, bevelEnabled: false }), H.gable, CREAM);
   infill.position.z = -0.03;
   infill.castShadow = false;
-  for (const s of [-1, 1]) brace(front, { ...H, render: H.gable }, new Vec3(s * 1.05, 0.0, 0.03), new Vec3(s * 0.2, 0.62, 0.03), s, 0.05);
+  front.trim(0.15, P.rise - 0.09, 0.11, 0, 0, 0.036, H.gable, BOARD);
+  for (const s of [-1, 1]) {
+    const strut = front.trim(1.02, 0.118, 0.085, 0, 0, 0.035, H.gable, BOARD);
+    strut.position.set(s * 0.47, 0.39, 0.035);
+    strut.rotation.z = -s * 0.68;
+    front.trim(0.11, 0.51, 0.08, s * 0.74, 0, 0.019, H.gable, BOARD);
+  }
+  const sun = front.at(0, 0.675, 0.107);
+  for (const [r, z, tone] of [[0.26, 0, BOARD], [0.222, 0.018, 0xba8747], [0.197, 0.027, UNDER], [0.071, 0.05, 0xd49b50]]) {
+    const disc = sun.mesh(shapes.cylinder(r, r, 0.036, 20).rotateX(Math.PI / 2), H.gable, tone);
+    disc.position.z = z;
+    disc.castShadow = false;
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const ray = sun.trim(0.038, 0.125, 0.037, 0, 0, 0, H.gable, 0xcb944e);
+    ray.position.set(0.116 * Math.sin(a), 0.116 * Math.cos(a), 0.046);
+    ray.rotation.z = -a;
+  }
   return slabs;
+}
+
+/** A pair of boarded oak shutters hung on the outer jambs. The sloping brace bears on the bottom hinge. */
+function shutters(window: Blocks, H: HouseMats, edge: number, high: number): void {
+  for (const s of [-1, 1]) {
+    const leaf = window.at(s * edge, 0, 0.064, -s * 0.32);
+    for (let k = 0; k < 3; k++) {
+      leaf.trim(0.129, high + 0.012 - k * 0.006, 0.042, s * (0.071 + k * 0.134), -0.006, 0, H.oak, undefined, 1.45);
+    }
+    for (const y of [0.08, high - 0.16]) {
+      leaf.trim(0.411, 0.08, 0.034, s * 0.205, y, 0.035, H.oak, undefined, 1.4);
+      leaf.trim(0.29, 0.03, 0.018, s * 0.128, y + 0.023, 0.06, H.render, 0x322a24);
+      for (const x of [0.055, 0.24]) {
+        const pin = leaf.mesh(shapes.cylinder(0.012, 0.015, 0.018, 6).rotateX(Math.PI / 2), H.render, 0xa07d4a);
+        pin.position.set(s * x, y + 0.04, 0.07);
+        pin.castShadow = false;
+      }
+    }
+    const brace = leaf.trim(0.072, Math.hypot(0.31, high - 0.32), 0.028, 0, 0, 0, H.oak, undefined, 1.3);
+    brace.position.set(s * 0.205, high / 2, 0.034);
+    brace.rotation.z = -s * Math.atan2(0.31, high - 0.32);
+  }
 }
 
 /** The wing behind it, a storey and a half: its living room's windows and its loft's where the room has them. */
 export function homesteadWing(g: Node, M: OutsideMats, h: number, rise: number): Outside {
   const b = new Blocks(g), H = M.house, { w, d, eave } = COTTAGE, atWall = rise * eave / (d / 2 + eave), floor = COTTAGE.h - 0.12;
-  const base = foot(b, H, 671), body = b.box(w, h - 0.5 + atWall, d, 0, 0.5, 0, H.render, shaded(CREAM, -1.8, 0.1, 0.3));
+  const base = foot(b, H, 671), body = b.box(w, h - 0.5 + atWall, d, 0, 0.5, 0, H.render, shaded(CREAM, -1.6, 0.3, 0.34), 1.55);
   const room = HOUSES.home, panes = room.windows ?? [], back = b.at(0, 0, -d / 2, Math.PI);
   // (its posts between its windows, clear of their shutters and of the loft's window over them: set by the wall's thirds,
   // each ran through a window, from Kenneth's play)
@@ -164,11 +212,12 @@ export function homesteadWing(g: Node, M: OutsideMats, h: number, rise: number):
     if (pane.side === 'back') {
       // (flowers under the low ones alone: the loft's would hang over the floor's rail)
       // (the room's x to the wall's; the wall's own frame looks out of the back, so its x runs the other way)
-      casement(back.at(0, 0, 0.01), H, { x: -pane.x * (w / 2) / room.half[0], y: low ? 1.32 : floor + 0.27, lights: 2, wide: 0.38, high: low ? 0.74 : 0.6, shutters: low ? SAGE : undefined, flowers: low ? 47 + Math.round(pane.x) : undefined });
+      casement(back.at(0, 0, 0.01), H, { x: -pane.x * (w / 2) / room.half[0], y: low ? 1.32 : floor + 0.27, lights: 2, wide: 0.38, high: low ? 0.74 : 0.6, flowers: low ? 47 + Math.round(pane.x) : undefined });
+      if (low) shutters(back.at(-pane.x * (w / 2) / room.half[0], 1.32, 0.01), H, 0.505, 0.74);
       continue;
     }
     const s = pane.side === 'east' ? 1 : -1;
-    casement(b.at(s * w / 2, 0, 0, s * Math.PI / 2).at(0, 0, 0.01), H, { x: s * d / 4, y: floor + 0.27, lights: 2, wide: 0.4, high: 0.66, shutters: SAGE });
+    casement(b.at(s * w / 2, 0, 0, s * Math.PI / 2).at(0, 0, 0.01), H, { x: s * d / 4, y: floor + 0.27, lights: 2, wide: 0.4, high: 0.66 });
   }
   const roof = tiledRoof(b, H, h, rise, roofLook(h, rise, 681));
   gableEnds(b, H, h, rise, CREAM, (end) => gableFrame(end, H, h, rise));
@@ -180,8 +229,10 @@ export function porchPost(b: Blocks, H: HouseMats, side: number): void {
   const rng = mulberry(691 + side), P = PORCH;
   const stone = b.mesh(shapes.cylinder(0.17, 0.21, 0.26, 9), H.dressed, FIELD[Math.floor(rng() * FIELD.length)]);
   stone.position.y = 0.13;
-  b.box(0.17, P.beam - 0.24, 0.17, 0, 0.24, 0, H.oak);
-  b.trim(0.22, 0.09, 0.22, 0, 0.24, 0, H.oak);
+  b.box(0.195, P.beam - 0.24, 0.19, 0, 0.24, 0, H.oak, undefined, 1.32);
+  for (const y of [0.27, P.beam - 0.26]) {
+    b.trim(0.207, 0.066, 0.204, 0, y, 0, H.render, 0x372f29);
+  }
   b.trim(0.23, 0.1, 0.23, 0, P.beam - 0.11, 0, H.oak);
   brace(b, H, new Vec3(-side * 0.06, P.beam - 0.62, 0), new Vec3(-side * 0.6, P.beam + 0.02, 0), side, 0.09);
 }
