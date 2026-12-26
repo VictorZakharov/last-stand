@@ -7,6 +7,7 @@
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { HELP_TEXT } from '../../helpTextSheet';
+import { DIALOG_ART, flanked } from '../../dialogArt';
 import { drawModal, finger } from '../../modalSheet';
 import { INK, INK_DIM } from '../../kit/theme';
 import type { Painted, Sheet } from '../../kit/sheet';
@@ -50,9 +51,10 @@ function avatar(element: Element, w: number, h: number): Painted | null {
 
 const WINDOW: Sheet = [
   ...HELP_TEXT,
+  ...DIALOG_ART,
   { at: '#contributors .modal-box', box: () => ({ width: 1180, gap: SHORT() ? 6 : 12,
     padding: SHORT() ? [12, 26] : [22, 26] }) },
-  { at: '.cb-box .sm-title', box: { margin: 0 } },
+  { at: '.cb-box .sm-title', box: { margin: 0 }, paint: flanked(156) },
   { at: '.cb-sub', box: () => ({ margin: 0, display: SHORT() ? 'none' : 'flex' }),
     text: { size: 16, line: 1.4, color: INK_DIM, italic: true } },
   // (the cards' grid, `repeat(auto-fit, minmax(340px, 1fr))`: a row that wraps, each card growing from 340)

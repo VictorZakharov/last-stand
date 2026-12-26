@@ -22,7 +22,7 @@ const EDGE = 8;
 const MOST = 240;
 const MOST_SHARE = 0.45;
 /** the panels' fill made whole (`rgb(from $panel r g b / 1)`): the world never shows through a list */
-const OPAQUE_PANEL = 'rgb(12,11,14)';
+const OPAQUE_PANEL: [string, string] = ['#25190e', '#0c0805'];
 
 /** Where it stands (px of the lobby's scale): under its select as drawn, or over it where the window's foot is too
  *  near, inside the window; its size its last frame's as drawn (none on its first: under its select). */
@@ -58,7 +58,7 @@ const LIST: Sheet = [
     hits: true,
     scrolls: 'bar',
     box: placed,
-    look: { fill: OPAQUE_PANEL, border: FRAME, shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } },
+    look: { fill: OPAQUE_PANEL, border: FRAME, radius: 5, shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } },
     text: (menu) => ({ size: optionSize(menu), color: INK }),
   },
   { at: '.alt-select button', flex: true,

@@ -36,6 +36,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   - **A field typed into on a phone** (the sign-in code): the field comes first, and once it has the focus on touch the dialog moves to the top of what the keyboard leaves (`aboveKeyboard`, `#cloud-dialog.typing`, as tall as the visual viewport) and stays there until it closes. A keyboard in full screen lies over the page without shrinking anything, so the top is what's seen. The dialog never moves back on blur, and its backdrop closes it only when pressed and let go there: either way a tap landed where the dialog had moved from (the field's tap closed the dialog, Sign in's missed), both found by `lab cloud`.
   - The privacy page is `public/privacy.html`, linked from the bar.
   - Check with `npm run lab -- cloud`.
+- `dialogArt.ts` shares the brass buttons and binding with Play together. Use `DIALOG_ART` for a standard dialog.
+  Keep `flanked` for short, centred titles with room on both sides. The kit adds marks from every matching rule,
+  so scope a second binding away from the first. The War Table borrows the portal markup and the bank receipt
+  shares the death summary. Check `lab ui --states cardPortal,cardDuel,cardWarTable,summary,summaryItems`.
+  For chat, quests and other compact combat overlays, `hudLook.ts` keeps the corners clear of the text.
 - `popupLook.ts`: the look every small card over the game shares (from Kenneth: "This UI needs to look better, for all the
   pop ups"): the pause menu's binding, bevelled buttons and an octagon badge (`<i class="pop-badge" data-badge>`). A new
   card adds `popup('#its-id')` to its sheet, and to `CARDS` in the lab's `uiPopups.ts`; one the page paints over the

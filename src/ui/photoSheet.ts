@@ -6,6 +6,8 @@
 // panels, and a photo's own frame is drawn with none (`core/renderer.ts`). Sizes are px of the lobby's scale.
 import { CONTROLS, TOUCH, mediaQuery } from './controlsSheet';
 import { accent } from './diagFrame';
+import { binding, BRASS_BUTTONS } from './coopArt';
+import { brassSelector } from './dialogArt';
 import { FRAME, FRAME_DARK, HIGHLIGHT, INK, INK_DIM, alpha } from './kit/theme';
 import { Panel, everyLayer, layer } from './kit/panel';
 import { SheetTree, type Sheet } from './kit/sheet';
@@ -50,19 +52,19 @@ const fingerButton = (): number => finger(Math.max(32 * uiScales.touch, 34));
 
 const SHEET: Sheet = [
   ...CONTROLS,
+  ...BRASS_BUTTONS,
+  ...brassSelector('.ph-filters'),
   { at: '#photo', box: { position: 'absolute', inset: 0 } },
   { at: '#photo .ph-pad', hits: true, box: { position: 'absolute', inset: 0 } },
   { at: '#photo .ph-bar', box: (bar) => ({ position: 'absolute', inset: [bar.classList.contains('ph-top') ? 0 : 'auto',
     0, bar.classList.contains('ph-top') ? 'auto' : 0, 0], height: barHeight(bar) }), look: { fill: '#000' } },
   {
-    at: '#photo .ph-panel',
+    ...binding, at: '#photo .ph-panel',
     flex: true,
     hits: true,
     box: panelBox,
-    // (`@include frame(var(--frame), 0 6px 18px rgba(0,0,0,.7))`)
-    look: { fill: ['rgba(20,17,16,.94)', 'rgba(8,7,8,.94)'], border: FRAME_DARK,
+    look: { ...binding.look, fill: ['#251608f0', '#0a0705f0'],
       shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } },
-    ring: FRAME,
     text: { size: 13, line: 1.35, color: INK },
   },
   { at: '#photo .ph-head', flex: true, box: { direction: 'row', alignItems: 'center', gap: 6, margin: [0, 0, 4, 0] } },

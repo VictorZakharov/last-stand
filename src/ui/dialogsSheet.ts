@@ -8,6 +8,7 @@ import { HELP_TEXT, PARAGRAPH } from './helpTextSheet';
 import { BUG_REPORT } from './bugReportSheet';
 import { CLOUD_DIALOG, SAVE_DELETE } from './cloudSheet';
 import { HELP } from './helpSheet';
+import { DIALOG_ART, flanked } from './dialogArt';
 import type { Sheet } from './kit/sheet';
 
 /** Install: the steps to add the game to the home screen, and Got it. */
@@ -22,11 +23,11 @@ const INSTALL: Sheet = [
 
 /** The dialogs drawn by the engine from now on (after the pause menu: drawn over it). */
 export function drawDialogs(): void {
-  drawModal('install', INSTALL);
-  drawModal('help', HELP);
-  drawModal('bug-report', BUG_REPORT);
-  drawModal('save-delete', SAVE_DELETE);
-  drawModal('cloud-dialog', CLOUD_DIALOG);
+  drawModal('install', [...INSTALL, ...DIALOG_ART]);
+  drawModal('help', [...HELP, ...DIALOG_ART, { at: '.sm-title', paint: flanked(144) }]);
+  drawModal('bug-report', [...BUG_REPORT, ...DIALOG_ART, { at: '.sm-title', paint: flanked(122) }]);
+  drawModal('save-delete', [...SAVE_DELETE, ...DIALOG_ART]);
+  drawModal('cloud-dialog', [...CLOUD_DIALOG, ...DIALOG_ART]);
   drawModal('talk', TALK);
 }
 

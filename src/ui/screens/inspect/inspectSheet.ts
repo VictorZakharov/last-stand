@@ -8,6 +8,7 @@ import { CONTROLS, SHORT, TOUCH } from '../../controlsSheet';
 import { covered } from '../../coopRoomSheet';
 import { accent } from '../../diagFrame';
 import { HELP_TEXT } from '../../helpTextSheet';
+import { DIALOG_ART } from '../../dialogArt';
 import { drawModal, finger } from '../../modalSheet';
 import { INK, INK_DIM, FRAME, alpha, mix } from '../../kit/theme';
 import { Panel, LAYERS, layer } from '../../kit/panel';
@@ -35,6 +36,7 @@ const inspecting = (): boolean => !!document.querySelector('#inspect:not(.hidden
 /** The window: its head, the rows of what he wears, the line and the buttons. */
 const WINDOW: Sheet = [
   ...HELP_TEXT,
+  ...DIALOG_ART,
   { at: '#inspect .modal-box', box: () => ({ width: SHORT() ? 720 : 460, gap: SHORT() ? 6 : 10,
     padding: SHORT() ? [8, 12] : [16, 20] }) },
   // (the head's grid, `auto minmax(0, 1fr) auto`: the portrait, the name taking the rest, the stats)
@@ -56,7 +58,8 @@ const WINDOW: Sheet = [
     whole: true } },
   // (the rows' grid, one column, two on a short screen)
   { at: '.in-gear', flex: true, box: () => ({ direction: 'row', wrap: true, gap: [SHORT() ? 12 : 0, 3], margin: 0,
-    padding: 4, border: 1 }), look: { fill: 'rgba(0,0,0,.35)', border: alpha(FRAME, 0.35) } },
+    padding: 4, border: 1 }), look: { fill: '#0d0906', border: alpha(FRAME, 0.55), radius: 6 } },
+  { at: '.in-slot:nth-child(odd)', look: { fill: '#e5b3640d', radius: 4 } },
   { at: '.in-slot', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 10,
     minHeight: SHORT() ? 30 : 36, width: SHORT() ? '48%' : '100%', shrink: 0 }) },
   {

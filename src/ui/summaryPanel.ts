@@ -6,6 +6,7 @@
 // scale.
 import { drawModal } from './modalSheet';
 import { BANK_SHEET } from './bankSheet';
+import { DIALOG_ART } from './dialogArt';
 import { now } from './kit/motion';
 import { runsOnTheClock } from './kit/sheetDirty';
 import { INK, INK_DIM } from './kit/theme';
@@ -60,6 +61,12 @@ const SHEET: Sheet = [
   // (the fall's wave choices side by side, as the page's own row is: a column left the engine's presses elsewhere)
   { at: '#summary .sm-duo', flex: true, box: { direction: 'row', gap: 12, shrink: 0 } },
   { at: '#summary .sm-duo .btn', box: { grow: 1, basis: 0, minWidth: 0 } },
+  // Marks accumulate. The bank receipt already supplies its own trim and button.
+  ...DIALOG_ART.map(rule => ({ ...rule, at: `#summary:not(.banked) ${rule.at}` })),
+  { at: '#summary:not(.banked) .modal-box:has(.dead)', look: { fill: ['#40170f', '#0d0806'] } },
+  { at: '#summary:not(.banked) .sm-title.dead', text: { color: '#ff9474' } },
+  { at: '#summary:not(.banked) .sm-stats', look: { fill: '#08040266', radius: 6 } },
+  { at: '#summary:not(.banked) .sm-stats b', text: { color: '#ffe6af' } },
   ...BANK_SHEET,
 ];
 

@@ -14,6 +14,7 @@ import { reducedMotion } from './kit/motion';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import { accent } from './diagFrame';
+import { HUD_INSET, HUD_KEY } from './hudLook';
 import { cachedId, hasKept, idOpen } from './domCache';
 import { cornerKept } from './statusRowAt';
 import { statusRowSpan, type RowSpan } from './statusRowPanels';
@@ -22,9 +23,7 @@ import type { Shadow, TextStyle } from './overlay/paint';
 const NAME_BLUE = '#7cc0ff';
 /** the name of one who is no player (src/dev's joined agent), in the badge's gold (`$highlight`, dev.scss) */
 const NAME_ASIDE = '#f0c860';
-const PANEL = 'rgba(12,12,16,.5)';
-const BOX = 'rgba(12,12,16,.8)';
-const BOX_LINE = 'rgba(124,192,255,.45)';
+const PANEL = 'rgba(17,11,7,.68)';
 const SHADE: Shadow[] = [{ x: 0, y: 1, blur: 1, color: '#000' }, { x: 0, y: 0, blur: 3, color: 'rgba(0,0,0,.6)' }];
 const LINE: RunStyle = { face: 'body', size: 15, line: 1.3, color: '#f4f1ea', shadows: SHADE };
 /** the game's own words, and the word after an agent's answer: dimmed, upright (the game ships no italic face, and
@@ -112,13 +111,13 @@ function makeChat(page: HTMLElement, touch: boolean): Chat {
   const form = new Panel(root, { direction: 'row', gap: hud(6, scaled) });
   const inputEl = page.querySelector<HTMLTextAreaElement>('.chat-input')!;
   const fieldPanel = new Panel(form, { grow: 1, minWidth: 0, padding: [hud(6, scaled), hud(10, scaled)],
-    border: css(1, scaled) }, { fill: BOX, border: BOX_LINE });
+    border: css(1, scaled) }, HUD_INSET);
   const fieldSize = touch ? css(16, scaled) : 16;
   const words: TextStyle = { ...LINE, size: fieldSize, shadows: undefined, line: undefined };
   const field = textField(fieldPanel, inputEl, words, { ...words, color: 'rgba(244,241,234,.5)' }, true);
   const sendButton = page.querySelector<HTMLButtonElement>('.chat-send')!;
   const send = new Panel(form, { direction: 'row', alignItems: 'center', justify: 'center', gap: hud(5, scaled),
-    padding: [0, hud(12, scaled)], border: css(1, scaled) }, { fill: BOX, border: BOX_LINE });
+    padding: [0, hud(12, scaled)], border: css(1, scaled) }, HUD_KEY);
   pressable({ panel: send, mirror: sendButton, keepsFocus: true });
   standIn(sendButton, send);
   new Panel(send).say('Send', { face: 'body', size: touch ? css(15, scaled) : 15, color: NAME_BLUE });

@@ -3,7 +3,7 @@
 
 .tr-box { width: 564px; max-width: calc(100vw / var(--ui, 1) - 24px); display: flex; flex-direction: column;
   align-items: center; gap: 7px; padding: 22px 24px; text-align: center; border-color: #987d51;
-  background: linear-gradient(#102330, #090e16); }
+  border-radius: 16px; background: radial-gradient(ellipse at top, #14354a, #090e16); }
 .tr-kicker { font: 700 13px/1.2 $font-display; letter-spacing: 2px; text-transform: uppercase; color: #8fe4ff; }
 .tr-name { font: 900 25px/1.2 $font-display; color: #ffe0a3; }
 .tr-who { font-size: 16px; line-height: 1.3; color: var(--ink); }
@@ -26,7 +26,7 @@
 .tr-shut { margin-top: 2px; padding: 6px 10px; border: 1px solid rgba(111, 216, 255, .4); border-radius: 3px;
   font-size: 13px; line-height: 1.35; color: #cfefff; background: rgba(20, 40, 52, .6); }
 .tr-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
-.tr-buttons .btn { min-width: 140px; }
+.tr-buttons .btn { min-width: 140px; border-radius: 6px; }
 .tr-buttons .tr-begin { min-width: 230px; background: linear-gradient(#88602a, #472d10); }
 .tr-buttons .tr-leave { background: linear-gradient(#263643, #111c27); border-color: #567181; }
 body.touch .tr-buttons .btn { min-height: calc(44px / var(--ui, 1)); }

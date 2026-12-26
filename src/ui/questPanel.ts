@@ -13,6 +13,7 @@ import { minimapColumnPanels, minimapZoom, zoomed } from './minimapColumn';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
 import { hasKept } from './domCache';
+import { HUD_INSET } from './hudLook';
 
 const GOLD = '#ffc85a';
 const SHADE: Shadow[] = [{ x: 0, y: 1, blur: 2, color: '#000' }];
@@ -20,8 +21,6 @@ const TITLE: TextStyle = { face: 'display', size: 13, weight: 700, line: 1.25, s
 const COUNT: TextStyle = { face: 'body', size: 12, weight: 700, line: 1.4, color: '#e6dcc8', shadows: SHADE };
 const HINT: TextStyle = { face: 'body', size: 12, italic: true, line: 1.35, color: '#b3a890', shadows: SHADE };
 const NEXT: TextStyle = { face: 'body', size: 12, weight: 700, line: 1.35, color: GOLD, shadows: SHADE };
-const FILL = 'rgba(16,14,13,.92)';
-const EDGE = 'rgba(160,124,70,.6)';
 const EDGE_FOUND = 'rgba(255,200,90,.9)';
 /** the card's width (px of the HUD's layout): as the training's tracker beside it, and on a short screen the column's */
 const WIDE = 250;
@@ -85,7 +84,7 @@ function build(short: boolean, zoom: number, touch: boolean): Drawn | null {
   const root = new Panel(column.below, {
     width: (short ? WIDE_SHORT : WIDE) * z, margin: [8 * z, short ? 0 : 6 * z, 0, 0], padding: [6 * z, 6 * z, 6 * z, 10 * z],
     border: z, direction: 'column',
-  }, { fill: FILL, border: EDGE, radius: 3 * z }, 'hud');
+  }, { ...HUD_INSET, radius: 6 * z }, 'hud');
   // (the title's own column grows into what the arrow leaves, and its words wrap inside it: a text's words are drawn
   // across its box, so on one line a long title ran past the card's edge)
   const header = new Panel(root, { direction: 'row', alignSelf: 'stretch', alignItems: 'start', gap: 4 * z });
@@ -140,7 +139,7 @@ function follow(): void {
   const next = page.next.textContent ?? '';
   d.next.show(next !== '');
   if (next) d.next.say(`▸ ${next}`, zoomed(NEXT, zoom), 'left');
-  d.root.look({ border: hasKept(page.root, 'found') ? EDGE_FOUND : EDGE });
+  d.root.look({ border: hasKept(page.root, 'found') ? EDGE_FOUND : HUD_INSET.border });
 }
 
 /** The card drawn by the engine from now on, the page's own out of sight. */

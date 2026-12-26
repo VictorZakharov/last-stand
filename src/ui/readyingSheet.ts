@@ -8,7 +8,8 @@ import { Panel, layer, onFrame } from './kit/panel';
 import { SheetTree, type Sheet } from './kit/sheet';
 import { coverFrame } from '../game/fightCover';
 import type { SheetText } from './kit/sheetRules';
-import { FRAME_DARK, INK, PANEL } from './kit/theme';
+import { INK } from './kit/theme';
+import { POPUP_LOOK, popupBinding } from './popupLook';
 import { OUTLINE } from './overlay/paint';
 import { uiScales } from './scale';
 import { hasKept } from './domCache';
@@ -69,8 +70,7 @@ const READYING: Sheet = [
   // (a run's arena till its first frames are drawn, `coverBattle`; the dark alone where no bar led into it)
   { at: '#readying.covers', look: { fill: '#07080b' } },
   { at: '#readying .rd-box', flex: true, box: { direction: 'column', alignItems: 'center', gap: 10, maxWidth: '100%',
-    padding: [16, 24], border: 1 }, look: { fill: PANEL, border: FRAME_DARK,
-    shadow: { blur: 30, y: 8, color: 'rgba(0,0,0,.6)' } }, ring: () => 'rgba(160,124,70,.35)' },
+    padding: [16, 24], border: 1 }, look: POPUP_LOOK, marks: popupBinding },
   { at: '#readying.bare .rd-box', box: { display: 'none' } },
   { at: '#readying .rd-sub', text: LABEL_TEXT,
     box: () => (READYING_HOLD.labelWide ? { width: READYING_HOLD.labelWide } : {}) },

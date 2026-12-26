@@ -8,6 +8,7 @@ import { drawModal, finger, windowShare } from './modalSheet';
 import { holdShare } from './holdButton';
 import { mediaQuery, SHORT, TOUCH } from './controlsSheet';
 import { CONTROLS_HELP } from './controlsHelpSheet';
+import { KEYCAPS } from './dialogArt';
 import { COLOUR_PICKER } from './colourPickerSheet';
 import { WHATS_NEW_SHEET } from './whatsNewSheet';
 import { bevel, bindingMarks, boundTabs, cabochon, costMeter, diagramRule, guideDoor, guideSeal,
@@ -209,8 +210,7 @@ const SHEET: Sheet = [
     text: { size: 16, face: 'display', weight: 600, spacing: 1, color: '#ffda91', align: 'start' } },
   { at: '.pb-diagram', when: SHORT, box: { display: 'none' } },
   { at: '.kb-key', hits: true, marks: warmEdge },
-  { at: '.kb-key.on:not(.art)', paint: bevel, look: { fill: ['#34220d', '#100a04'], border: '#69421c',
-    shadow: { blur: 4, color: '#b65a102e' } } },
+  ...KEYCAPS,
   { at: '.kb-key.on i', when: () => !SHORT(), box: { inset: [13, 0, 'auto', 0] } },
   { at: '.kb-key.on:not(.art) small', when: roomy, text: { size: 10, line: 1 } },
   { at: '.kb-key.on b', when: roomy, text: { size: 12 } },

@@ -7,7 +7,9 @@
 import { Panel, layer } from './kit/panel';
 import { SheetTree, type Painted, type Sheet } from './kit/sheet';
 import { mediaQuery } from './controlsSheet';
-import { ACCENT, DANGER, FRAME, FRAME_DARK, HIGHLIGHT, INK, INK_DIM, PANEL, alpha } from './kit/theme';
+import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from './kit/theme';
+import { binding } from './coopArt';
+import { flanked } from './dialogArt';
 import { uiScales } from './scale';
 
 /** the board's layer (`z-index: 12` among the page's: over the HUD, under the lobby's panels) */
@@ -106,30 +108,32 @@ function graph(element: Element, w: number, h: number): Painted | null {
 const boardWidth = (): number => Math.min(BOARD_WIDTH, (innerWidth * WINDOW_ACROSS) / uiScales.hud);
 
 const SCORES: Sheet = [
-  { at: '#scoreboard', flex: true,
+  { ...binding, at: '#scoreboard', flex: true,
     box: () => ({ direction: 'column', width: boardWidth(), maxHeight: (innerHeight * WINDOW_DOWN) / uiScales.hud,
       padding: [12, 16, 10, 16], border: 1 }),
-    look: { fill: PANEL, border: FRAME, shadow: { blur: 30, y: 8, color: 'rgba(0,0,0,.7)' } },
-    outline: { color: FRAME_DARK, width: 1, offset: 0 }, text: { face: 'body', size: 16, color: INK } },
-  { at: '.sb-head', box: { margin: [0, 0, 8, 0] },
-    text: { face: 'display', size: 20, spacing: 1, color: ACCENT, align: 'center' } },
-  // (the rows are cut off where the board is as tall as it may be, not the board: its outline stands outside it)
+    look: { ...binding.look, shadow: { blur: 30, y: 8, color: 'rgba(0,0,0,.7)' } },
+    text: { face: 'body', size: 16, color: INK } },
+  { at: '.sb-head', box: { margin: [0, 0, 8, 0] }, paint: flanked(165),
+    text: { face: 'display', size: 20, weight: 700, spacing: 1, color: '#ffe5ac', align: 'center' } },
+  // Clip the rows inside the binding on short screens.
   { at: '.sb-table', flex: true, box: { direction: 'column', overflow: 'hidden', shrink: 1, minHeight: 0 } },
   { at: '.sb-row', flex: true, box: { direction: 'row', alignItems: 'stretch', border: [0, 0, 1, 0] },
     look: { border: alpha(FRAME, 0.18) } },
-  { at: '.sb-row.sb-titles', look: { border: alpha(FRAME, 0.45) } },
+  { at: '.sb-row.sb-titles', look: { border: alpha(FRAME, 0.75) } },
+  { at: '.sb-row:nth-child(even)', look: { fill: '#00000040' } },
+  { at: '.sb-row.me', look: { fill: ['#72411366', '#45250b55'], border: '#a07239' } },
   { at: '.sb-row:is(.st-fallen, .st-in, .st-banked)', look: { opacity: 0.6 } },
   // (a cell: its value and what's said under it, at its right edge and half way down the row)
   { at: '.sb-cell', flex: true, box: { direction: 'column', alignItems: 'end', justify: 'center',
     padding: [7, CELL_PAD], width: NUMBER_WIDTH, shrink: 0 }, text: { whole: true } },
   { at: '.sb-titles .sb-cell', box: { padding: [0, CELL_PAD, 6, CELL_PAD] },
-    text: { size: 12, weight: 600, spacing: 0.6, upper: true, color: INK_DIM } },
+    text: { size: 12, weight: 600, spacing: 0.6, upper: true, color: '#d9ba89' } },
   { at: '.sb-cell.sb-who', box: { alignItems: 'start', width: 'auto', grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
   { at: '.sb-cell.sb-ping', box: () => ({ alignItems: 'start', width: pingWidth() }) },
   { at: '.sb-cell.sb-minor', when: NARROW, box: { display: 'none' } },
   { at: '.sb-name', text: { face: 'display', size: 16, weight: 600, color: ALLY_TEXT } },
   { at: '.sb-row.me .sb-name', text: { color: HIGHLIGHT } },
-  { at: '.sb-sub', text: { size: 11, color: INK_DIM } },
+  { at: '.sb-sub', text: { size: 11, color: '#c5b69d' } },
   { at: '.sb-row.st-down .sb-who .sb-sub', text: { color: DANGER } },
   { at: '.sb-rtt', flex: true, box: { direction: 'row', alignItems: 'center', gap: GRAPH_GAP } },
   { at: '.sb-ms', box: { minWidth: LATEST_WIDTH }, text: (element) => ({ color: qualityColour(element) }) },

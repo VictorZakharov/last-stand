@@ -4,6 +4,7 @@ import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { drawModal, finger } from '../../modalSheet';
 import { uiScales } from '../../scale';
 import { TAG } from '../decor/decorSheet';
+import { DIALOG_ART } from '../../dialogArt';
 
 const upright = mediaQuery('(orientation: portrait)');
 const margin = 14;
@@ -21,6 +22,7 @@ export function cardSpace(): { side: number; foot: number } {
 export function drawDecorLook(): void {
   drawModal('decor-look', [
     ...TAG,
+    ...DIALOG_ART,
     { at: '#decor-look', hits: false, look: { fill: 'transparent' }, box: () => ({
       justify: upright() ? 'end' : 'center', alignItems: upright() ? 'center' : 'end', padding: [top(), 0, 0, 0],
     }) },

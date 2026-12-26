@@ -3,6 +3,8 @@
 // with on touch Possess and Let go a finger's height. The markup is `versus.ts`'s, written and listened to there. Sizes
 // are px of the lobby's scale.
 import { CONTROLS, TOUCH } from '../../controlsSheet';
+import { bevel } from '../../pauseArt';
+import { BRASS_BUTTONS } from '../../coopArt';
 import { finger } from '../../modalSheet';
 import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
@@ -12,7 +14,6 @@ import { uiScales } from '../../scale';
 
 /** the bar's layer (`z-index: 30` among the page's) */
 const BAR_LAYER = 30;
-const FILL = 'rgba(18,12,8,.86)';
 
 /** How far up the bar stands (px of its scale): over the bottom bar where a foe played has it (a desktop's), else at
  *  the screen's foot. */
@@ -29,6 +30,7 @@ let footLaid = -1;
 
 const BAR: Sheet = [
   ...CONTROLS,
+  ...BRASS_BUTTONS,
   { at: '#versus-bar', flex: true, box: () => ({ position: 'absolute', inset: ['auto', 0, footRoom(), 0],
     direction: 'column', alignItems: 'center', gap: 6 }) },
   { at: '#versus-bar .vs-moves', flex: true, box: { direction: 'row', gap: 6, wrap: true, justify: 'center' } },
@@ -40,7 +42,8 @@ const BAR: Sheet = [
     hits: true,
     box: () => ({ direction: 'column', alignItems: 'center', justify: 'center', width: 76,
       height: TOUCH() ? Math.max(finger(44), 58) : 58, border: 1, gap: 1 }),
-    look: { fill: FILL, border: alpha(FRAME, 0.7), radius: 3, shadow: { blur: 8, color: 'rgba(0,0,0,.6)' } },
+    paint: bevel,
+    look: { fill: ['#382312', '#130b05'], border: '#130b05', radius: 6, shadow: { blur: 8, color: 'rgba(0,0,0,.6)' } },
     text: { face: 'display', weight: 700, size: 13, color: INK, align: 'center', whole: true },
     hover: { look: { fill: 'rgba(40,28,16,.92)', border: FRAME } },
   },
@@ -51,7 +54,8 @@ const BAR: Sheet = [
     flex: true,
     hits: true,
     box: { direction: 'row', alignItems: 'center', gap: 8, padding: [6, 12], border: 1, maxWidth: '96%' },
-    look: { fill: 'rgba(18,12,8,.82)', border: alpha(FRAME, 0.7), radius: 3, shadow: { blur: 10, color: 'rgba(0,0,0,.7)' } },
+    paint: bevel,
+    look: { fill: ['#2a1a0ff0', '#0d0906f0'], border: '#130b05', radius: 6, shadow: { blur: 10, color: 'rgba(0,0,0,.7)' } },
     text: { face: 'display', weight: 700, size: 14, spacing: 0.4, color: INK, whole: false },
   },
   { at: '#versus-bar .vs-what', box: { shrink: 1, minWidth: 0 } },

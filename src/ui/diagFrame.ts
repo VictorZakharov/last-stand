@@ -5,12 +5,13 @@ import { pressable, standIn } from './kit/press';
 import type { PanelLook } from '../engine/ui';
 import type { TextStyle } from './overlay/paint';
 import { classNameKept } from './domCache';
+import { HUD_INSET } from './hudLook';
 
 /** the overlays' text: `11px/1.35` monospaced, pale green */
 export const MONO: TextStyle = { face: 'mono', size: 11, line: 1.35, color: '#cfe9d8' };
 /** bold and white (`b`) */
 export const BOLD: TextStyle = { ...MONO, weight: 700, color: '#fff' };
-export const INK_DIM = '#9a8f7c';
+export const INK_DIM = '#bdae94';
 export const DIM: TextStyle = { ...MONO, color: INK_DIM };
 /** the frame's line, and the line between a head and what's under it */
 export const FRAME_LINE = 'rgba(160,124,70,.45)';
@@ -18,7 +19,7 @@ export const RULE = 'rgba(160,124,70,.25)';
 
 /** The overlays' frame: a dark box, a thin line round it, a shadow under it. */
 export const FRAME_LOOK: PanelLook = {
-  fill: 'rgba(6,6,8,.86)', border: FRAME_LINE, radius: 4, shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.6)' },
+  ...HUD_INSET, border: FRAME_LINE,
 };
 
 let accentFor = '';
