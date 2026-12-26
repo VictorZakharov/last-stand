@@ -28,6 +28,8 @@ export async function chessTogether(pair, callPage, lines, canary, film, picture
 
 /** the most frames a player may take to walk to his chair, put by what he carries and sit */
 const SITS_WITHIN = 1200;
+/** and to be up again with it all in hand, once the board is left */
+const UP_WITHIN = 240;
 
 // One clock, real pointer picks, only the partner's camera recorded. Swing over
 // both neighbouring files before dropping, so a replay of the ply cannot pass.
@@ -291,6 +293,13 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
     await callPage(guest, 'coopEnterHouse', { id: venue });
     await pair.run(60);
   }
+  const standing = await both('read');
+  // (in his own Homestead the host's board is open, asking his guest in, and he isn't drawn himself while he stands
+  // before it: `showHero` in `ui/screens/chess/chess.ts`)
+  if (!canary && !standing.every(s => s.gear.length === 2 && s.gear.every((meshes, i) => meshes || !s.drawn[i]))) {
+    const read = standing.map(({ gear, drawn }) => ({ gear, drawn }));
+    return ['What they carry not drawn on both screens before they sit in ' + venue + ' ' + JSON.stringify(read)];
+  }
   await act(host, 'invite');
   await pair.run(35);
   const popup = await act(guest, 'read');
@@ -310,6 +319,11 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
   if (!seats.every(s => s.sat && s.partner && s.phase === 'playing') || seats[0].side === seats[1].side) {
     return ['Did not sit on opposite sides ' + JSON.stringify(seats)];
   }
+  // (in a high-backed chair nothing he carries is drawn, on his partner's screen as on his own)
+  if (seats.some(s => s.gear.some(Boolean))) {
+    return ['What they carry drawn in the chairs in ' + venue + ' ' + JSON.stringify(seats.map(s => s.gear))];
+  }
+  if (!seats.every(s => s.planted.every(Boolean))) return ['The canary, a piece shown in the chair, went unread'];
   const white = seats[0].side === 'w' ? host : guest;
   await act(white, 'cheer');
   await pair.run(60);
@@ -357,6 +371,15 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
   if (!(await both('read')).every(s => s.picker)) return ['Lost seat after returning to setup'];
   await both('leave');
   await pair.run(120);
+  let up = await both('read');
+  for (let waited = 0; waited < UP_WITHIN && !up.every(s => s.gear.every(Boolean)); waited += 30) {
+    await pair.run(30);
+    up = await both('read');
+  }
+  if (!up.every(s => s.gear.every(Boolean))) {
+    return ['What they carry not back in their hands in ' + venue + ' ' + JSON.stringify(up.map(s => s.gear))];
+  }
+  lines.push('What they carry: in hand before, none of it drawn in the chairs, back in hand after, on both clients.');
   if (venue === 'merchant') {
     await Promise.all(pair.pages.map(page => callPage(page, 'coopLeaveHouse', {})));
     await pair.run(45);

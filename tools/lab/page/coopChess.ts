@@ -14,8 +14,28 @@ import { Vec3 } from './sceneApi';
 import { villageObject } from '../../../src/game/village';
 import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
+import { carriedBy, meshesDrawn, withShown } from './sitHung';
+import type { Model } from '../../../src/types';
+import type { Node } from './sceneApi';
 import { putAway, setTraceConsent } from '../../../src/perf/consent';
 import { mouse } from './uiStates/chessReach';
+
+/** what each hero carried when last he had anything in his hands: a model lists nothing there once it's hidden */
+const carried = new WeakMap<Model, readonly Node[]>();
+
+/** How many meshes of what each hero carries this game shows, himself and his partner; none for one with nothing. */
+function gearShown(): number[] {
+  return G.players.map(({ model }) => {
+    if (model.stows?.().length) carried.set(model, carriedBy(model));
+    return meshesDrawn(carried.get(model) ?? []).length;
+  });
+}
+
+/** The reading's canary: every hero's first piece shown, as it reads then. */
+function gearPlanted(): number[] {
+  const first = G.players.map(({ model }) => carried.get(model)?.[0]);
+  return first.map((piece, i) => (piece ? withShown(piece, () => gearShown()[i]) : 0));
+}
 
 type Action = 'think' | 'nod' | 'shake' | 'cheer' | 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
   | 'teams' | 'free' | 'hard' | 'expert' | 'inviteAll' | 'pawn';
@@ -143,6 +163,7 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     picker: G.player.sitting.sat && !!document.querySelector('#chess:not(.hidden) .ch-list:not(.hidden) .ch-card'),
     menu: G.menuOpen, paused: G.paused, covered: document.getElementById('chess')!.inert,
     partners: chessPartners().length,
+    gear: gearShown(), planted: gearPlanted(), drawn: G.players.map(p => p.obj.visible),
     partner: chessPartners().some(p => p.id === m?.with && !p.player.away && p.player.obj.visible),
     open: !!document.querySelector('#chess:not(.hidden)'),
   };

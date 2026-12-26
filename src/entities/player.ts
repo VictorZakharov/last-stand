@@ -8,7 +8,7 @@ const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
-import { foeNear, Sitting } from './sitting';
+import { foeNear, NO_HANDS, Sitting } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
 import { SEAT, seatNear, type SeatSpot } from '../world/seats';
 import type { BakedMotion } from './bakedMotion';
@@ -241,7 +241,6 @@ export type PlayerOut = 'banked' | 'dead' | 'watching' | null;
  *  second, the glint at full draw's first moments was lit less than main's) */
 const AURA_EASE = { in: 60, out: 12 };
 /** a model's hands with nothing to do as he sits */
-const NO_HANDS: SitHands = { before: 0, after: 0 };
 /** sat, a weapon's tip low by the floor (between these heights over it, m) moves the aura's light to over his head (`over`, m
  *  over his feet): a blade's point set in the ground lit a hot disc round it, and over it, his hand on the pommel */
 const AURA_LOW = { from: 0.5, to: 1.2, over: 2.9 };
@@ -459,6 +458,10 @@ export class Player {
   /** what he carries, taken through the motion he sits by, and that motion (`putBy`) */
   private readonly sitMotions = new SitMotion();
   private sitsBy: BakedMotion | null = null;
+  /** whether what he carries isn't drawn, as he sits in a high-backed chair (`SitState.hides`) */
+  private gearHidden = false;
+  /** his hands on their way to where he carries it, up from such a chair: it's drawn once they're there */
+  private gearComing = false;
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -824,7 +827,7 @@ export class Player {
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();
     this.giantHands = false;
-    this.model.setGear?.(this.sitsBy ? weaponless(this.gear) : this.gear);
+    this.model.setGear?.(this.drawnGear);
     this.heroAsOne.invalidate();
     this.life = this.stats.maxLife * prevLifePct;
   }
@@ -923,27 +926,42 @@ export class Player {
    *  his partners' alike, as each knows how far he is. His gear then says his
    *  hands are empty, so his class poses a body with free hands. A lone one-hander stays on his lap (from the owner:
    *  "gear should not disappear at all", "he was supposed to rest his gear either on lap, or standing, or on the
-   *  bench/log"). */
+   *  bench/log"), but in a high-backed chair what he carries isn't drawn at all (`highBacked`). */
   private putBy(): void {
     const j = this.model.joints;
     const sit = this.local ? this.sitting.pose : this.remoteSit();
     const motion = sit?.motion ? motionNamed(sit.motion) ?? null : null;
-    if (motion === this.sitsBy) return;
-    const wasBy = this.sitsBy;
-    if (wasBy) this.sitMotions.end();
+    const hides = !!sit?.hides;
+    if (motion === this.sitsBy && hides === this.gearHidden) return;
+    const wasEmpty = this.handsEmpty, comesOrGoes = hides !== this.gearHidden;
+    // (sat again as his hands were on their way: shown after his model hid it, it was drawn in the chair)
+    if (comesOrGoes) this.putAway.bringBack();
+    if (this.sitsBy) this.sitMotions.end();
     this.sitsBy = motion;
-    if (motion && wasBy) this.model.setGear?.(this.gear);
-    const stows = this.model.stows?.() ?? [];
+    this.gearHidden = hides;
+    if (comesOrGoes) this.gearComing = !hides && !motion;
+    if (motion && wasEmpty) this.model.setGear?.(this.gear);
     const { hands } = this.model;
-    if (motion && j && hands) this.sitMotions.begin(motion, j, hands, stows);
-    this.model.setGear?.(this.sitsBy ? weaponless(this.gear) : this.gear);
-    this.heroAsOne.invalidate();
+    if (motion && j && hands) this.sitMotions.begin(motion, j, hands, this.model.stows?.() ?? []);
+    this.model.setGear?.(this.drawnGear);
+    if (comesOrGoes && !motion && j && hands) this.sitMotions.easeFrom(j, hands);
+    // (nothing of him looks any different till it's drawn)
+    if (!this.gearComing) this.heroAsOne.invalidate();
+  }
+
+  /** Whether his model has nothing in its hands as he sits: put by with a motion, or not drawn. */
+  private get handsEmpty(): boolean { return !!this.sitsBy || this.gearHidden; }
+  /** His gear as his model wears it now. */
+  private get drawnGear(): Gear {
+    if (this.gearHidden) return { ...weaponless(this.gear), unseen: true };
+    if (this.gearComing) return { ...this.gear, unseen: true };
+    return this.handsEmpty ? weaponless(this.gear) : this.gear;
   }
 
   /** How far a partner's sit is, as his game says it; none standing. */
   private remoteSit(): SitState | null {
     const { sit } = this.remote;
-    return sit.w > 0 || sit.before > 0 || sit.motion ? sit : null;
+    return sit.w > 0 || sit.before > 0 || sit.motion || sit.hides ? sit : null;
   }
 
   /** How much further from a fire he sits for the weapons he carries (m, `Sitter.sitsBack`). */
@@ -2275,8 +2293,8 @@ export class Player {
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,
         look: (weight) => this.lookAtFoe(owed, dead, idle, weight),
-        // (gone through his sit's motion on his feet, he isn't sat yet)
-        sit: seat?.motion && seat.w <= 0 ? null : seat,
+        // (gone through his sit's motion on his feet, or drawing his chair, he isn't sat yet)
+        sit: (seat?.motion || seat?.hides) && seat.w <= 0 ? null : seat,
         chessQuiet: this.chessQuiet,
         watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),
@@ -2297,6 +2315,13 @@ export class Player {
       if (scenePose && this.model.joints) poseLimbs(this.model.joints, scenePose, this.cls.restArmsOut);
       // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
       const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, scenePose ? poseCalm(scenePose) : 0);
+      // (drawn while his arms still came up from his sides, a staff swung up from behind him)
+      if (this.gearComing && this.sitMotions.nearlyThere(this.gear.twoHanded)) {
+        this.gearComing = false;
+        this.model.setGear?.(this.drawnGear);
+        this.heroAsOne.joins();
+      }
+      if (this.gearComing) this.putAway.hide(this.model.carried ?? [], 1);
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
         openHands(this.model.hands, stowed, t, scenePose ? poseCurl(scenePose) : undefined);
@@ -2348,7 +2373,7 @@ export class Player {
       // The same lights survive class and scene switches. Keep the crystal's spill off the far wall in a cottage.
       this.staffLight.distance = held ? (indoors ? 2.4 : 3) : 6;
       this.staffLight.decay = 2 + (held ? staffSoftness(this.pos, G.arena) : HELD_SOFT);
-      this.staffLight.intensity = shown * (this.gear.weapon && !this.sitsBy ? 1 : 0) * glow * this.auraLit * pulse * (indoors ? 1.32 : held ? 1.7 : 1);
+      this.staffLight.intensity = shown * (this.gear.weapon && !this.handsEmpty && !this.gearComing ? 1 : 0) * glow * this.auraLit * pulse * (indoors ? 1.32 : held ? 1.7 : 1);
     }
     // (the glowing hand lights what's round it, breathing as its glow does; off through the eyes, where a light by the
     // camera floods the view; held off the palm, `HAND_LIGHT`)

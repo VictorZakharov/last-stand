@@ -883,6 +883,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   /** through the eyes, how much the bow sways with the stride (0..1, eased with the pace), and the stride's phase it sways
    *  by: on only, at the gait's pace (the gait's own turns back as the way he goes turns round, and the bow hitched) */
   let swayK = 0, swayPhase = 0, lastPhase = 0;
+  /** his bow and quiver not drawn, by a high-backed chair (`Gear.unseen`) */
+  let unseen = false;
   let fp = false, hasBow = true, aimT = 0, raise = 0, free = 0, flaskOut = 0, lastLoosed = -1;
   /** how far the draw arm pumps at a run: only while its hand is free (eased, from last frame's tasks) */
   let drawPump = 1;
@@ -1635,7 +1637,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     }
     if (st.over) { st.over(); st.puts?.stays(); root.updateMatrixWorld(true); }
     // The skirt follows the hands as drawn, and only what they still hold.
-    const carrying = hasBow && bow.group.visible;
+    // (nor what isn't drawn yet, up from a chair: his bow, on its way with his arm, tore the coat out in spikes)
+    const carrying = hasBow && bow.group.visible && !unseen;
     if (!fp) { handBodies.place(hem); bowBodies.place(hem); arrowBodies.place(hem); }
     // (sat with nothing in them, his hands alone: a forearm carried over his lap as he glanced round pushed the coat 14 cm
     // aside and let it slide back)
@@ -1674,6 +1677,9 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     setGear(gear) {
       hasBow = !!gear.weapon;
       bow.group.visible = hasBow;
+      // (it went through the back of the chair he sits in)
+      unseen = !!gear.unseen;
+      quiver.visible = !unseen;
       if (cap.visible !== gear.helm) head.shade(gear.helm ? brimShade : 0);
       cap.visible = gear.helm;
       for (const h of head.hair.slice(1)) h.visible = !gear.helm;

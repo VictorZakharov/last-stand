@@ -53,6 +53,16 @@ function nearestOn(seat: Seat, at: readonly [number, number]): Vec3 {
   return spot.set(seat.ax, spot.y, seat.az).addScaledVector(along, share);
 }
 
+/** The chess board kept from opening over a chair at it as he sits: open, he's looked at through his own eyes, his body
+ *  out of the picture. (A window of the page's own is open, as the board sees it, till it's taken away.) */
+function boardHeldShut(): HTMLElement {
+  const held = document.createElement('div');
+  held.className = 'modal';
+  held.style.display = 'none';
+  document.body.append(held);
+  return held;
+}
+
 /** One seat's sit, frame by frame. */
 async function filmed(lab: Lab, c: SeatCase, fixture: Fixture): Promise<Tile[]> {
   await showPlace(lab, c, fixture);
@@ -81,8 +91,17 @@ async function filmed(lab: Lab, c: SeatCase, fixture: Fixture): Promise<Tile[]> 
       tiles.push({ view: String(tiles.length), png, width: 0, height: 0 });
     }
   };
+  const shut = c.highBacked ? boardHeldShut() : null;
   await film(SAT_BY * RATE, [], () => satWhole(player.sitting.pose));
   await film(SITS * RATE, [], () => false);
+  if (shut) {
+    // (what closing the board does)
+    player.sitting.stand();
+    await film(SAT_BY * RATE, [], () => !player.sitting.under);
+    await film(AFTER * RATE, [], () => false);
+    shut.remove();
+    return tiles;
+  }
   const hung = putsBy(lab);
   await film((RISES + (hung ? TAKES_BACK : 0)) * RATE, ['w'], () => hung && !player.sitting.under);
   if (hung) await film(AFTER * RATE, [], () => false);

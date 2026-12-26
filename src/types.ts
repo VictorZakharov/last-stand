@@ -337,7 +337,10 @@ export interface Gear { weapon: string | null; twoHanded: boolean; shield: boole
   /** the school of the weapon held (none: no weapon, or a class whose weapons have no schools) */
   school?: School | null;
   /** what he put by to sit, on his back or leaned beside him: out of his hands, it looks as it did in them */
-  putBy?: Gear }
+  putBy?: Gear;
+  /** none of what he carries is drawn, the quiver on his back neither: he's in a high-backed chair (`SitState.hides`),
+   *  or just up from it, his arms on their way to where he carries it */
+  unseen?: true }
 
 /** the slots whose items a hero's model shows */
 export type GlowSlot = Slot;
@@ -772,6 +775,8 @@ export interface SitState {
   /** the motion he sits down and gets up by with what he carries, and how far into it he is (s: `sitMotions.ts`) */
   motion?: string;
   at?: number;
+  /** what he carries isn't drawn, from when he begins to sit until he's up (`highBacked` in `world/seats.ts`) */
+  hides?: boolean;
 }
 
 /** A foe an overhead blow comes down on (`AnimState.strike`): its middle on the ground, its radius and its top (m). */

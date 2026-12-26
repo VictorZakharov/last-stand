@@ -1,10 +1,15 @@
 // A backed chair is approached from the aisle. One hand leads the rail,
 // then both hands pull on the seat. Run the same motion backwards on exit.
-import { Quat, Vec3 } from '../engine/api/index.ts';
+import { type Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SeatSpot } from '../world/seats';
 import { reachArm } from './models/rig';
 import { poseHand, type Hand } from './models/hands';
 import { clampWrist } from './models/anatomy';
+import { tunable } from '../core/tuning';
+
+/** how far out and up his hands go round his thighs on their way between his lap and the seat's edges (m): straight
+ *  there, a hand went 12 cm into the thigh coming up under it */
+const ROUND_LEGS = tunable('chairHands', { out: 0.1, up: 0.06 });
 
 function beat(u: number, start: number, end: number) {
   const t = Math.max(0, Math.min(1, (u - start) / (end - start)));
@@ -34,12 +39,16 @@ export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
   if (!entry?.slide) return;
   const side = aisle(s);
   const rail = beat(u, 0, 0.13) - beat(u, 0.31, 0.42);
-  const seat = beat(u, 0.55, 0.76) - beat(u, 0.93, 1);
+  // (let go of as the chair comes to rest: over the last 0.07, his hands were round his thighs and back in 0.17 s, and
+  // both elbows flicked out)
+  const seat = beat(u, 0.55, 0.76) - beat(u, 0.86, 1);
   for (const h of [left, right]) {
     const k = seat || (h.s === -side ? rail : 0);
     if (!k) continue;
     const wrist = h.vis.parent!, elbow = wrist.parent!, shoulder = elbow.parent!, chest = shoulder.parent!;
-    const aim = rail ? new Vec3(side * 0.255, entry.rail! + 0.044, -0.22) : new Vec3(h.s * 0.24, 0.51, -0.01);
+    const round = Math.sin(Math.PI * seat);
+    const aim = rail ? new Vec3(side * 0.255, entry.rail! + 0.044, -0.22)
+      : new Vec3(h.s * (0.24 + ROUND_LEGS.out * round), 0.51 + ROUND_LEGS.up * round, -0.01);
     const target = chest.worldToLocal(entry.slide.localToWorld(aim));
     const arm = shoulder.quaternion.clone(), fore = elbow.quaternion.clone();
     const upper = elbow.position.length(), forearm = wrist.position.length();
@@ -58,6 +67,10 @@ export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
     shoulder.quaternion.copy(arm.slerp(shoulder.quaternion, k));
     elbow.quaternion.copy(fore.slerp(elbow.quaternion, k));
     wrist.quaternion.slerp(turn, k);
+    // (opened and closed from the hand his class has: a fist's palm turned 80 degrees in the frame he let go)
+    const own = new Map<Node, Quat>();
+    h.vis.traverse((bone) => { own.set(bone, bone.quaternion.clone()); });
     poseHand(h, 0.18 + k * (rail ? 0.56 : 0.35), 0.14);
+    for (const [bone, was] of own) bone.quaternion.copy(was.slerp(bone.quaternion, k));
   }
 }

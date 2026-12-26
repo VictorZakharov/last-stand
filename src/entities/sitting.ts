@@ -12,7 +12,7 @@ import type { Hand } from './models/hands';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { angleDamp } from '../util';
-import { floorFree, furtherOut, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
+import { floorFree, furtherOut, highBacked, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
 import { lineClear, navTarget, steerClear } from '../world/navigation';
 import { queryFoeRadius } from '../world/foeGrid';
@@ -97,6 +97,9 @@ export const SIT = {
   /** after one he can't reach or finds no seat, how long before he looks again (s) */
   retry: 3,
 };
+
+/** his hands with nothing to do before he sits or once he's sat */
+export const NO_HANDS: SitHands = { before: 0, after: 0 };
 
 type Phase = 'walk' | 'turn' | 'down' | 'sat' | 'up';
 
@@ -204,7 +207,7 @@ export class Sitting {
 
   /** The pose's share of the sit this frame, or none. */
   get pose(): SitState | null {
-    return this.state.w > 0 || this.state.before > 0 || this.state.motion ? this.state : null;
+    return this.state.w > 0 || this.state.before > 0 || this.state.motion || this.state.hides ? this.state : null;
   }
 
   /** Whether he's on his way to sit or up from it (walking there, turning, his body or his hands between their
@@ -381,7 +384,13 @@ export class Sitting {
     this.motion = null;
     this.undoes = this.hurries = false;
     this.waited = 0;
-    this.state.motion = this.state.at = undefined;
+    this.state.motion = this.state.at = this.state.hides = undefined;
+  }
+
+  /** What his hands do before he goes down and once he's sat: nothing where what he carries isn't drawn. */
+  private handsOf(me: Sitter): SitHands {
+    const { seat } = this.spot!;
+    return highBacked(seat) ? NO_HANDS : me.sitHands(!!seat.ground);
   }
 
   /**
@@ -514,7 +523,7 @@ export class Sitting {
     }
     // (what he puts by with a motion his hands don't ready on the way, nor while that motion is still being fetched:
     // readied meanwhile, a sword and shield stayed on his lap)
-    const hands = me.sitHands(!!s.seat.ground), keeps = me.sitMotion(s) === null;
+    const hands = this.handsOf(me), keeps = me.sitMotion(s) === null;
     if (hands.onWay && keeps && d < SIT.readies) {
       this.state.before = Math.min(1, this.state.before + dt / hands.before);
     }
@@ -546,6 +555,8 @@ export class Sitting {
       this.phase = 'down';
       this.u = 0;
       this.from.copy(me.pos);
+      // (before his hands go to the chair)
+      this.state.hides = highBacked(s.seat) || undefined;
     }
     return true;
   }
@@ -569,7 +580,7 @@ export class Sitting {
     }
     // (his hands first, standing; then his body; then his hands again, sat: lowered as he went down, a greatsword
     // swept through the log behind him)
-    const st = this.state, hands = me.sitHands(!!this.spot!.seat.ground);
+    const st = this.state, hands = this.handsOf(me);
     if (st.before < 1) st.before = hands.before > 0 ? Math.min(1, st.before + dt / hands.before) : 1;
     else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? 2.35 : hands.down ?? SIT.down));
     else st.after = hands.after > 0 ? Math.min(1, st.after + dt / hands.after) : 1;
@@ -662,7 +673,7 @@ export class Sitting {
     if (this.state.after === 1 && me.gathering()) return true;
     // (each back in turn, his hands quicker, `handsUp`, and readied again near the end of the way up: in turn, a greatsword
     // swung back onto his shoulder in time went 45 cm a frame, and he took 2.6 s to be up)
-    const st = this.state, hands = me.sitHands(!!this.spot!.seat.ground), [before, after] = SIT.handsUp;
+    const st = this.state, hands = this.handsOf(me), [before, after] = SIT.handsUp;
     if (st.after > 0) st.after = hands.after > 0 ? Math.max(0, st.after - dt / (hands.after * after)) : 0;
     else {
       if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? 2.1 : hands.up ?? SIT.up));

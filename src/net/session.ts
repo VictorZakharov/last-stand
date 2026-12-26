@@ -1475,6 +1475,8 @@ interface StateMsg {
   /** the motion he sits by with it and how far into it he is (s: `entities/sitMotions.ts`); none: he has none */
   sm?: string;
   sq?: number;
+  /** 1 while what he carries isn't drawn, in a high-backed chair (`SitState.hides`) */
+  sg?: 1;
   /** the warrior's Frenzy stacks (combat/frenzy.ts), for its look on the partners' screens; none: 0 */
   fz?: number;
   /** 1 while the player is away from the game (net/afk.ts): its page hidden or no input for a minute */
@@ -1616,6 +1618,7 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
   r.sit.w = m.sw; r.sit.hip = m.sh; r.sit.foot = m.sf; r.sit.before = m.sb; r.sit.after = m.sa;
   r.sit.motion = typeof m.sm === 'string' ? m.sm : undefined;
   r.sit.at = typeof m.sq === 'number' && Number.isFinite(m.sq) ? m.sq : undefined;
+  r.sit.hides = m.sg === 1;
   r.sit.recline = typeof m.sr === 'number' && Math.abs(m.sr) <= 1 ? m.sr : undefined;
   p.raising = m.rs ?? -1;
   p.energy = m.e * p.stats.maxEnergy;
@@ -2049,6 +2052,7 @@ export function updateSession(dt: number, raising: number): void {
       run: G.mode === 'run' ? 1 : 0, ...(raising >= 0 ? { rs: raising } : {}), e: r2(p.energy / s.maxEnergy), l: r2(p.life), av: portraitOf(p), rm: roomIndex(),
       sw: r2(sat?.w ?? 0), sh: r2(sat?.hip ?? 0), sf: r2(sat?.foot ?? 0), sb: r2(sat?.before ?? 0), sa: r2(sat?.after ?? 0),
       ...(sat?.motion ? { sm: sat.motion, sq: r2(sat.at ?? 0) } : {}),
+      ...(sat?.hides ? { sg: 1 as const } : {}),
       sr: sat?.recline !== undefined ? r2(sat.recline) : undefined,
       ...(p.frenzy ? { fz: p.frenzy } : {}),
       ...(formLeft(p) > 0 ? { cs: r2(formLeft(p)), ch: r2(p.colossus!.health) } : {}),

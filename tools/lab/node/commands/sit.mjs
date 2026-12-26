@@ -20,7 +20,8 @@ export default {
       kind: 'list',
       usage: 'a,b',
       help: 'the seats tried: log, stone, column, fire, brazier, the village\'s bench, and in its '
-        + 'houses the records\' stool, the tavern\'s barstool and tavernbench and the library\'s armchair (all by default)',
+        + 'houses the records\' stool, the tavern\'s barstool and tavernbench, the library\'s armchair and the '
+        + 'chessboards\' high-backed chairs, chesschair (the library\'s), shopchair and homechair (all by default)',
     },
     poses: {
       kind: 'switch',

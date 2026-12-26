@@ -14,6 +14,7 @@ export const SEAT_KINDS = {
   tavernbench: { top: 0.47, half: 0.8, across: 0.32, sit: 0.03, room: 'tavern' },
   bed: { bed: true },
   armchair: { top: 0.48, half: 0, across: 0.5, armchair: true },
+  chesschair: { top: 0.46, half: 0, across: 0.42, highBacked: true },
   fire: { ground: true, across: 1.2 },
 };
 
@@ -48,10 +49,28 @@ function armsOf(Mesh, shapes) {
   });
 }
 
+/** A chessboard's chair with its high back (src/world/chessFurniture.ts), drawn out by its rail from its open side. */
+function chessChairOf({ Mesh, Node }, shapes, seats, top) {
+  const slide = new Node(), rail = 1.137;
+  const cushion = new Mesh(shapes.box(0.464, 0.045, 0.406));
+  cushion.name = 'flat';
+  cushion.position.set(0, top - 0.0225, 0.01);
+  const back = new Mesh(shapes.box(0.454, rail - 0.4, 0.05));
+  back.name = 'flat';
+  back.position.set(0, (rail + 0.4) / 2, -0.22);
+  slide.add(cushion, back);
+  slide.updateMatrixWorld(true);
+  const seat = seats.chairSeat({ x: 0, z: 0, r: 0.3, h: rail }, 0, -0.056, 0, [cushion], [{ root: back }]);
+  seat.entry = { x: 0.8, z: 0, slide, rail };
+  return seat;
+}
+
 /** Seat `kind` in the middle of the floor, its long way along x. */
-function seatOf(Mesh, shapes, seats, kind) {
-  const { top, half, across, round, ground, sit, bed, armchair } = SEAT_KINDS[kind];
+function seatOf(api, shapes, seats, kind) {
+  const { Mesh } = api;
+  const { top, half, across, round, ground, sit, bed, armchair, highBacked } = SEAT_KINDS[kind];
   const r = across / 2;
+  if (highBacked) return chessChairOf(api, shapes, seats, top);
   if (bed) return bedOf(Mesh, shapes);
   if (ground) return seats.fireSeat({ x: 0, z: 0, r, h: 0.4 }, []);
   const long = Math.max(half * 2, across);
@@ -72,7 +91,7 @@ function seatOf(Mesh, shapes, seats, kind) {
 
 /** The floor with seat `kind` on it shown as the arena: `G.arena`, and the seat. */
 export async function stageSeat(load, kind) {
-  const { Mesh } = await load('/src/engine/api/index.ts');
+  const api = await load('/src/engine/api/index.ts');
   const shapes = await load('/src/engine/api/shapes/index.ts');
   const seats = await load('/src/world/seats.ts');
   const { G } = await load('/src/state.ts');
@@ -81,7 +100,7 @@ export async function stageSeat(load, kind) {
   // on, so nothing he held ever met either)
   setRelief({ ...tubesRelief([], FLOOR), dais: false });
   if (groundHeight(0, 0) !== 0) throw new Error(`the seats' floor is ${groundHeight(0, 0)} m high`);
-  const seat = seatOf(Mesh, shapes, seats, kind);
+  const seat = seatOf(api, shapes, seats, kind);
   const { room = null } = SEAT_KINDS[kind];
   // (no wall near: `Wall` in world/wall.ts)
   const wall = {
