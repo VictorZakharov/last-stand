@@ -30,8 +30,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let d = length(fall);
   let j = length(jet);
   let r = length(ripple);
-  let phase = d * 43.0 - t * 8.3 + 0.6 * sin(ripple.x * 9.0 + t);
-  let arc = j * 51.0 - t * 9.2;
+  // Short crossing wavelets disturb the fronts and break each reflected ring into glints.
+  let chop = sin(dot(ripple, vec2f(39.0, 27.0)) + t * 3.2) * cos(dot(ripple, vec2f(21.0, -46.0)) - t * 2.7);
+  let phase = d * 43.0 - t * 8.3 + dot(spoke, vec2f(3.1, 5.3)) + 0.8 * sin(ripple.x * 11.0 + t) + chop;
+  let arc = j * 51.0 - t * 9.2 + dot(nozzle, vec2f(4.2, 1.7)) - chop;
   let waves = select(0.0, exp(-d * 4.5), m.c[0].x > 0.0 && in.world.y < m.c[0].x);
   let spray = select(0.0, exp(-j * 5.0), basin);
   var slope = fall / (d + 0.001) * (sin(phase) * waves * 0.34);
@@ -48,11 +50,11 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let glance = pow(1.0 - facing, 3.0);
   let sky = m.c[0].y;
   let crest = waves * smoothstep(0.65, 1.0, cos(phase)) + spray * smoothstep(0.62, 1.0, cos(arc));
-  let foam = smoothstep(0.37, 1.0, waves + spray + 0.09 * crossWave * swell);
+  let foam = smoothstep(0.37, 1.0, waves + spray + 0.12 * crossWave * swell + 0.15 * chop);
   let gleam = smoothstep(0.06, 0.64, reflect(-view, normal).y);
   (*s).base = vec4f((*s).base.rgb, mix(0.54, 0.91, glance));
   (*s).emissive += (0.14 + sky * 0.86) * (vec3f(0.22, 0.34, 0.42) * glance * gleam
-    + vec3f(0.45, 0.69, 0.72) * (0.65 * crest + 0.55 * foam));
+    + vec3f(0.45, 0.69, 0.72) * ((0.23 + 0.2 * chop) * crest + 0.32 * foam));
   (*s).mirror = sky;
   (*s).lights = m.c[0].zw;
   return true;
@@ -74,7 +76,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let rim = 1.0 - abs(dot(view, (*s).normal));
   let strand = sin(in.uv.x * 91.0 + sin(in.uv.y * 18.84956));
   let silver = 0.28 * rim * rim + 0.44 * smoothstep(0.58, 1.0, strand);
-  (*s).emissive += vec3f(0.51, 0.72, 0.81) * (0.18 + 0.82 * m.c[0].x) * (0.18 + silver);
+  (*s).emissive += vec3f(0.51, 0.72, 0.81) * (0.18 + 0.82 * m.c[0].x) * (0.12 + silver);
   (*s).mirror = m.c[0].x;
   return true;
 }
