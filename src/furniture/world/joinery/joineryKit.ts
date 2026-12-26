@@ -91,8 +91,11 @@ export function part(g: Node, geometry: Geometry, mat: LitMaterial, x: number, y
   return m;
 }
 
-export function soft(g: Node, m: LitMaterial, x: number, y: number, z: number, w: number, h: number, d: number, r: number) {
-  const face = shapes.roundedBox(w, h, d, 2, r);
+/** A box with its edges rounded by `r`, `cuts` faces to a rounding: 300 triangles at 2, 108 at 1 (a trim's, whose
+ *  rounding of a few millimetres shows no difference). */
+export function soft(g: Node, m: LitMaterial, x: number, y: number, z: number, w: number, h: number, d: number, r: number,
+  cuts = 2) {
+  const face = shapes.roundedBox(w, h, d, cuts, r);
   if (m === paint().velvet || m === paint().peacock) {
     // Match the damask repeat across cushion tops, slim welts and rolled arms.
     const uv = face.attributes.uv;

@@ -37,6 +37,7 @@ import { byPlace, heaviest } from './rustCensus';
 import { drawnApart, drawnByMesh } from './drawnByMesh';
 import { drawnMeshes, unseenLines } from './drawnUnseen';
 import { holdShopClock } from '../../../src/game/decorShop';
+import { SHOP_DAY } from './shopDay';
 import { bladesListed, countSettled } from './grassCount';
 import { goInto, placeAt } from './roomsEntered';
 
@@ -311,14 +312,14 @@ async function readHour(lab: Lab, key: string, canary: boolean): Promise<Read> {
 
 /** The fewer triangles a stand's frames ask for made and drawn with (a chess set's from across its room, asked as it
  *  first comes on screen): read before, the room is counted with them whole. */
-async function detailMade(lab: Lab): Promise<void> {
+export async function detailMade(lab: Lab): Promise<void> {
   const detail = shadowDetail as { detailPending?: () => boolean; makeWaitingNow?: () => boolean };
   await lab.step(2);
   for (let tries = 0; tries < DETAIL_TRIES && detail.detailPending?.(); tries++) {
     detail.makeWaitingNow?.();
     await lab.step(2);
   }
-  if (detail.detailPending?.()) throw new Error('lab: village: sweep: fewer triangles never came');
+  if (detail.detailPending?.()) throw new Error('lab: fewer triangles never came');
 }
 
 /** `readHour`'s reading, the keeper hidden. */
@@ -441,10 +442,6 @@ export function censusStands(asked: string): CensusStand[] {
     return { stand, view: above ? 'top' : 'third' };
   });
 }
-
-/** the day the shop is stocked for as it's counted (ms since the epoch): by the browser's own, the merchant's room
- *  read 441 thousand triangles one evening and 488 thousand past midnight UTC, as the day's lot changed */
-const SHOP_DAY = 20400 * 24 * 60 * 60 * 1000;
 
 /** The village swept: every stand's counts held to its budget, and its culled frame to its frame drawn whole; then
  *  the frame at each stand of `census` by place, if asked (`censusStands`, `censusLast`). */

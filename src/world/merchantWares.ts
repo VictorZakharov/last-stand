@@ -161,14 +161,16 @@ function bowWall(g: Node, M: Mats, A: ArmsMats): void {
 /** Shields hung on the front wall, either side of the door between it and the windows and one past the east window,
  *  each painted planks under an iron rim and a boss, resting on two pegs (shopArms.ts). In the front wall's own group (`front`, its frame:
  *  x along the wall from the room's east, +z into the room), so they're cut away with it: hung in the room's, they
- *  floated over the floor where the camera cut the wall away, and two stood over a window. */
+ *  floated over the floor where the camera cut the wall away, and two stood over a window. The two by the door hang over
+ *  the scroll cabinet's top (1.63 m, `scrollRack`), level with each other: at 1.7 m the east one's foot was behind it
+ *  from the day the cabinet came to stand there (#1378). */
 function doorShields(g: Node, front: Node, M: Mats, A: ArmsMats): void {
   const hung = new Node();
   hung.name = 'door shields';
   front.add(hung);
   const looks: [number, number, ShieldLook][] = [
-    [-1.35, 1.7, { r: 0.3, paint: 'halves', colours: [0x6a1e16, 0xd8c8a0] }],
-    [1.35, 1.7, { r: 0.3, paint: 'stripes', colours: [0x5a4a1a, 0x22261e], brassBoss: true }],
+    [-1.35, 2.05, { r: 0.3, paint: 'halves', colours: [0x6a1e16, 0xd8c8a0] }],
+    [1.35, 2.05, { r: 0.3, paint: 'stripes', colours: [0x5a4a1a, 0x22261e], brassBoss: true }],
     [-3.65, 1.6, { r: 0.26, paint: 'plain', colours: [0x2a4a2a, 0x2a4a2a] }],
   ];
   looks.forEach(([x, y, look], i) => {
