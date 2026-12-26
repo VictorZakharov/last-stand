@@ -47,14 +47,14 @@ const libraryLook = (): typeof ROOM_LOOK =>
 // then)
 
 /** a wall's timber post: half its width, and how much further out a book before it stands (m: `shelfOfBooks` stands one
- *  4 cm off the wall, and the post is 12 deep) */
-const POST = { half: 0.1, out: 0.085 };
+ *  4 cm off the wall, and the post is 12 deep) and higher, on the shelf's lip that it comes over there */
+const POST = { half: 0.1, out: 0.085, up: 0.005 };
 
 /** The books of a shelf that stand where the wall's post at `post` along it is, brought out before it: they stood 8 cm
  *  inside it, and Brother Hollis drew one out through it (#1799). */
 function beforePost(matrices: readonly Mat4[], frame: Node, post: number): void {
   const toFrame = frame.matrix.clone().invert();
-  const out = new Vec3(0, 0, POST.out).applyQuaternion(frame.quaternion);
+  const out = new Vec3(0, POST.up, POST.out).applyQuaternion(frame.quaternion);
   const at = new Vec3(), turn = new Quat(), size = new Vec3(), across = new Vec3();
   for (const matrix of matrices) {
     matrix.decompose(at, turn, size);

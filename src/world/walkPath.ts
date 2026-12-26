@@ -488,11 +488,16 @@ function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radiu
  *  open cells there, on the floor he stands on. Walked to where none was, he walked straight at it into what stood
  *  between (the library's study sent a hero to a shelf no way reached). */
 export function reaches(x: number, z: number, tx: number, tz: number, radius: number, last = 1): boolean {
-  const g = gridFor(radius, standsAloft());
-  const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
-  if (to < 0) return false;
-  if (Math.hypot(middleOf(g, to % g.n) - tx, middleOf(g, Math.floor(to / g.n)) - tz) > last) return false;
-  return !!wayFrom(g, x, z, to, radius);
+  const up = standsAloft();
+  const on = (g: StandGrid): boolean => {
+    const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
+    if (to < 0) return false;
+    if (Math.hypot(middleOf(g, to % g.n) - tx, middleOf(g, Math.floor(to / g.n)) - tz) > last) return false;
+    return !!wayFrom(g, x, z, to, radius);
+  };
+  // (a room looked at closer where none is found, as his walk is, `wayOver`: by the first grid alone the library's east
+  // cases had no way to them, and he walked to them all the same)
+  return on(gridFor(radius, up)) || (!!G.arena.room && CLOSER.on && on(gridFor(radius, up, true)));
 }
 
 /** How long the way `walkPath` finds from (x, z) to (tx, tz) is (m), the spot on a floor `toFloor` high; Infinity

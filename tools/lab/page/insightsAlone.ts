@@ -11,7 +11,7 @@ import { goTo } from '../../../src/game/village';
 import { study } from '../../../src/world/studyBooks';
 import { roundsPlant } from '../../../src/world/scholarRounds';
 import { toVillage } from './village';
-import { judgeHold } from './insightsBooks';
+import { judgeHold, spread } from './insightsBooks';
 import { filmHollis, filmStudy } from './insightsFilm';
 import { besideHollis } from './insightsBeside';
 import { orbitedAtTake, throughTheEyes } from './insightsEyes';
@@ -103,6 +103,7 @@ export async function reachAlone(lab: Lab, canary: boolean): Promise<Report> {
   await toVillage(lab);
   G.profile.insights = { met: [FOE], known: {} };
   await intoLibrary(lab, problems);
+  spread(lines, problems);
   studyPlant.standsStill = canary;
   const moments = await takesEverywhere(lab, FOE, lines, problems);
   return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };

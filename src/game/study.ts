@@ -352,7 +352,7 @@ function step(p: Player, dt: number, reader: Reader): void {
   if (!wasWalking) {
     // (eased onto Hollis's stand for the book, or to where his last half step took him, where his beats are made from:
     // his keys move him nowhere meanwhile)
-    const steps = reader.rounds.stepsTo;
+    const steps = studyPlant.standsStill ? null : reader.rounds.stepsTo;
     const at = steps ? placeWorld(steps, _stand) : standWorld(s.src, _stand), k = Math.min(1, ARRIVE.ease * dt);
     p.pos.x += (at.x - p.pos.x) * k;
     p.pos.z += (at.z - p.pos.z) * k;
@@ -363,7 +363,7 @@ function step(p: Player, dt: number, reader: Reader): void {
     p.facing = worldYaw(reader.rounds.at.yaw);
     // (and his half steps, back to draw a book out and in again to put it up: stood still through them, his hands were
     // 20 cm short of the book, `lab insights --reach`)
-    if (steps && !studyPlant.standsStill) {
+    if (steps) {
       placeWorld(reader.rounds.at.p, _stand);
       p.pos.x = _stand.x;
       p.pos.z = _stand.z;
