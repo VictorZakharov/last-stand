@@ -3,7 +3,7 @@ import { wasPressed } from '../../../core/input';
 import { CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
-import { fitsLoft, level, newHint, position, problem, settleRug } from '../../../furniture/game/furniture';
+import { checkDrop, fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { onClaimPress } from '../../kit/scroll';
 import { closedFrom } from '../../../game/village';
@@ -50,6 +50,8 @@ let leaveView: () => void;
 let angle = 0, orbit: { pointer: number; x: number; start: number } | null = null;
 let step = 0, slot = 0, snap = true;
 let selected: FurnitureId | null = null, ghost: Placement | null = null, warning = '';
+let carriedTurn: number | undefined;
+let checked: Layout | null = null;
 /** what the piece moved leaves unusable, said but never refused */
 let hint = '';
 let drag: { pointer: number; x: number; y: number; height: number; dx: number; dz: number; moved: boolean } | null = null;
@@ -113,6 +115,8 @@ function release(): void {
   held?.release();
   orbit = null;
   held = drag = ghost = null;
+  carriedTurn = undefined;
+  checked = null;
   warning = hint = '';
 }
 
@@ -174,11 +178,13 @@ function paint(): void {
 function switchFloor(up: boolean): void {
   if (upstairs() === up || drag || orbit) return;
   const transfer = canTransfer();
+  const turn = ghost?.turn ?? carriedTurn;
   G.arena.roomOf('home').arranging = up ? 'loft' : 'ground';
   angle = 0;
   frameHouse(angle, true);
   AHEAD.propsRev++;
   select(transfer ? selected : null);
+  if (transfer) carriedTurn = turn;
 }
 
 const beds: FurnitureId[] = ['bed', ...designs.filter(id => id.endsWith('Bed'))];
@@ -400,17 +406,25 @@ function commit(next: Layout, id = selected, blocked?: Placement): void {
   show(step + 1, id);
 }
 
-// Two pieces can trade places even though neither can occupy the other's last legal spot alone.
-function drop(id: FurnitureId, at: Placement): Layout {
+// Check the whole visible arrangement first when a move closes a cycle. If another red piece
+// still clashes, a pair may be able to trade places on its own.
+function drop(id: FurnitureId, at: Placement) {
   const next = { ...layout(), [id]: at };
-  if (loose().size && problem(next)) {
+  const result = checkDrop(next, layout(), id);
+  if (result.warning && loose().size) {
+    if (loose().size > 1) {
+      const all = { ...next, ...Object.fromEntries(loose()), [id]: at };
+      const group = checkDrop(all, layout(), id);
+      if (!group.warning) return { next: all, ...group };
+    }
     for (const [other, pending] of loose()) {
       if (other === id) continue;
       const together = { ...next, [other]: pending };
-      if (!problem(together)) return together;
+      const pair = checkDrop(together, layout(), id);
+      if (!pair.warning) return { next: together, ...pair };
     }
   }
-  return next;
+  return { next, ...result };
 }
 
 function preview(p: Placement): void {
@@ -418,23 +432,18 @@ function preview(p: Placement): void {
   held ??= carry(selected, here());
   held.move(spin ? { ...p, turn: spin.turn } : p);
   ghost = p;
-  const next = drop(selected, p);
-  warning = problem(next);
-  hint = warning ? '' : newHint(next, layout(), selected);
+  const result = drop(selected, p);
+  checked = result.next;
+  warning = result.warning;
+  hint = result.hint;
   paint();
 }
 
 function place(): void {
-  if (!selected || !ghost) return;
-  if (warning && furnishing(selected).stool) {
-    // Keep the blocked preview editable, including after a tap from storage.
-    // A turn may need to pass through several blocked directions before it fits.
-    paint();
-    return;
-  }
+  if (!selected || !ghost || !checked) return;
   const finish = spin, said = hint;
   if (warning) commit(layout(), selected, ghost);
-  else commit(drop(selected, ghost));
+  else commit(checked);
   // (still said once it's down: a tap places a piece with no drag to read it in)
   hint = said;
   paint();
@@ -448,7 +457,9 @@ function rotate(by = 1): void {
   const from = spin?.turn ?? p.turn;
   const to = (spin?.to ?? p.turn) + by;
   spin = reducedMotion() ? null : { from, to, turn: from, t: 0 };
-  preview({ ...p, turn: (p.turn + by + 8) % 8 });
+  const turned = { ...p, turn: (p.turn + by + 8) % 8 };
+  if (furnishing(selected).rug) settleRug(selected, turned);
+  preview(turned);
   if (!drag && !placing()) place();
 }
 
@@ -467,7 +478,7 @@ function turnFrame(dt: number) {
 
 function aim(x: number, z: number): void {
   const round = (v: number) => snap ? Math.round(v / SNAP) * SNAP : Math.round(v * 100) / 100;
-  const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
+  const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: ghost?.turn ?? carriedTurn ?? here().turn };
   if (selected && furnishing(selected).rug) settleRug(selected, p);
   if (selected === 'chess' && !p.turn) {
     const nook = furnishing('chess');
@@ -520,6 +531,21 @@ function move(e: PointerEvent): void {
   drag.moved = true;
   const { x, z } = metres(e, drag.height);
   aim(x - drag.dx, z - drag.dz);
+}
+
+function resetLayout(): void {
+  // A legacy save can spell out the default Wordwatch spot. Resetting that room must not
+  // truncate the redo stack or create an unsaved edit.
+  const plan = layout();
+  const changed = loose().size || keys.some(key => plan.palette?.[key]) || furnitureIds.some(id => {
+    const p = plan[id];
+    if (!p) return false;
+    const original = position({}, id);
+    return p.x !== original.x || p.z !== original.z || p.turn || p.top ||
+      !!p.stored !== !!original.stored || !!p.loft !== !!original.loft;
+  });
+  if (changed) commit({}, null);
+  else select(null);
 }
 
 export function arrangeKeys(): void {
@@ -595,7 +621,7 @@ screen({
       commit({ ...layout(), [selected]: { ...here(), top } });
       panel(true);
     };
-    button('reset').onclick = () => commit({}, null);
+    button('reset').onclick = resetLayout;
     button('undo').onclick = () => ghost || placing() ? select(null) : show(step - 1, null);
     button('redo').onclick = () => show(step + 1, null);
     button('put').onclick = button('store').onclick = () => {
@@ -616,7 +642,9 @@ screen({
       drag = null;
       place();
     };
-    floor.onpointercancel = () => { if (arranging()) select(null); };
+    floor.onpointercancel = e => {
+      if (drag?.pointer === e.pointerId || orbit?.pointer === e.pointerId) select(null);
+    };
     addEventListener('blur', () => { stopShelf(); pointer = hover = null; if (drag || orbit) select(null); });
     addEventListener('resize', () => { if (arranging()) { frameHouse(angle); refresh(); } });
     onTradeChange(() => { if (arranging()) refresh(); });
@@ -662,6 +690,6 @@ screen({
     if (!id && loose().size) outline([...loose().keys()].map(furnitureNode), 0xff3030);
     else outline(id ? furnitureNode(id) : null, blocked ? 0xff3030 : colour);
     const stool = selected && furnishing(selected).stool && !crossingFloors() && (ghost || !placing());
-    showStoolFront(stool ? ghost ?? here() : undefined, !!warning);
+    showStoolFront(stool ? ghost ?? here() : undefined, !!warning || !!blocked);
   },
 });

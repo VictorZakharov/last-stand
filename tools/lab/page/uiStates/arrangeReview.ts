@@ -1,7 +1,7 @@
 // Review the same drops on two revisions with lab ui --states arrangeReview.
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import type { FurnitureId, Layout, Placement } from '../../../../src/furniture/data/furniture';
-import { hints, level, position, problem, readLayout } from '../../../../src/furniture/game/furniture';
+import { fourSeatsFit, hints, level, position, problem, readLayout } from '../../../../src/furniture/game/furniture';
 import { furnitureNode } from '../../../../src/furniture/world/furniture';
 import { everyRoomReady, readyEveryRoom, writeHome } from '../../../../src/game/rooms';
 import { saveProfile } from '../../../../src/loot/profile';
@@ -29,10 +29,10 @@ function start(layout: Layout): void {
   if (button('snap').getAttribute('aria-pressed') === 'true') button('snap').click();
 }
 
-function point(type: string, p: Placement): void {
+function point(type: string, p: Placement, pointerId = 1, pointerType = 'mouse'): void {
   const pos = new Vec3(p.x, level(p), p.z).project(G.camera);
   root().dispatchEvent(new PointerEvent('pointer' + type, {
-    pointerType: 'mouse', pointerId: 1, bubbles: true,
+    pointerType, pointerId, bubbles: true,
     clientX: (1 + pos.x) * innerWidth / 2, clientY: (1 - pos.y) * innerHeight / 2,
   }));
 }
@@ -179,6 +179,113 @@ async function editing(lab: Lab, found: Found): Promise<void> {
   await show(lab, 20, found, arranging() && !prompt && !button('undo').disabled, 'Escape prompted ' + prompt);
 }
 
+async function transfer(lab: Lab, id: FurnitureId, to: Placement): Promise<void> {
+  choose(id, true);
+  button(to.loft ? 'loft' : 'ground').click();
+  await lab.step(3);
+  point('down', to);
+  point('up', to);
+}
+
+async function freePlacement(lab: Lab, found: Found): Promise<void> {
+  const angle = () => button('rotate').querySelector('.ar-angle')!.textContent;
+  // A round top and an eight-chair set have the same outside dimensions after an eighth turn.
+  for (const [number, id, x, z] of [[21, 'round', 4.15, 6], [22, 'wordwatch', 2.75, 5.7]] as const) {
+    if (problem({ [id]: at(x, z) })) throw new Error(id + ' did not fit before turning');
+    start({ [id]: stored(1) });
+    choose(id);
+    await lab.step(3);
+    for (let frame = 0; frame < 12; frame++) {
+      point('move', at(x - (12 - frame) * .035, z));
+      await lab.step(5);
+      pictures.push(await lab.screenNow(label(number) + '-move-' + String(frame).padStart(2, '0')));
+    }
+    point('move', at(x, z));
+    const reason = problem({ [id]: at(x, z, 1) });
+    await show(lab, number, found, angle() === '45°' && !reason && !root().querySelector('[data-blocked]'),
+      id + ' turned ' + angle() + ' ' + status());
+    if (!problem({ [id]: at(4.55, 6, 1) })) found.problems.push(id + ' allowed through the wall');
+  }
+
+  start({ runner: at(2, 10.75) });
+  choose('runner', true);
+  button('rotate').click();
+  await show(lab, 23, found, angle() === '45°' && !status().includes('blocked'), 'rug turn ' + status());
+
+  const chess = at(1.5, 6.85);
+  const lamp = at(1.5, 8.42);
+  const four = { chess, beacon: lamp };
+  start({ chess: stored(), beacon: lamp });
+  choose('chess');
+  await lab.step(3);
+  point('move', chess);
+  const ready = fourSeatsFit(four);
+  await show(lab, 24, found, ready && !problem(four) && !status().includes('chess chairs'),
+    'four seats ' + ready + ' ' + status());
+
+  await tryDrop(lab, found, { number: 25, id: 'lantern', to: at(2, 10.6), expect: 'Firefly lantern' });
+
+  start({ stool: stored() });
+  choose('stool');
+  await lab.step(3);
+  const war = position({}, 'war');
+  point('down', war);
+  point('up', war);
+  await show(lab, 26, found, !button('save').disabled && status().includes('blocked'),
+    'blocked stool, Save disabled ' + button('save').disabled + ' ' + status());
+  button('undo').click();
+  if (!furnitureNode('stool').userData.stored) found.problems.push('Stool did not return on undo');
+
+  const below = at(2, 6);
+  const above = at(.08, -2.15, 0, true);
+  start({ round: stored() });
+  choose('round');
+  await lab.step(3);
+  point('move', below);
+  button('rotate').click();
+  button('loft').click();
+  await lab.step(3);
+  point('move', above);
+  await show(lab, 27, found, upstairs() && angle() === '45°', 'preview after floor change ' + angle());
+
+  start({ round: stored() });
+  choose('round');
+  await lab.step(3);
+  point('down', below, 1, 'touch');
+  point('cancel', below, 2, 'touch');
+  point('up', below, 1, 'touch');
+  await show(lab, 28, found, !furnitureNode('round').userData.stored && !button('undo').disabled,
+    'second pointer interrupted drop ' + !!furnitureNode('round').userData.stored);
+
+  const chest = at(1.85, -3, 0, true);
+  const desk = at(-2, 6.3);
+  const cycle = { blanket: below, round: above, wash: desk, reading: chest };
+  if (problem(cycle)) throw new Error('Cycle does not fit: ' + problem(cycle));
+  start({ blanket: chest, round: below, wash: above, reading: desk });
+  button('loft').click();
+  await transfer(lab, 'blanket', below);
+  await transfer(lab, 'round', above);
+  await transfer(lab, 'wash', desk);
+  if (!status().includes('blocked')) throw new Error('No pending moves before closing the cycle');
+  await transfer(lab, 'reading', chest);
+  await show(lab, 29, found, !status().includes('blocked'), 'four-piece swap ' + status());
+
+  start({});
+  choose('reading', true);
+  button('put').click();
+  button('undo').click();
+  if (button('redo').disabled) throw new Error('No history before reset');
+  button('more').click();
+  button('options').click();
+  button('reset').click();
+  button('more').click();
+  button('options').click();
+  await show(lab, 30, found, !button('redo').disabled && button('undo').disabled,
+    'reset unchanged room, Redo disabled ' + button('redo').disabled);
+  button('redo').click();
+  if (!furnitureNode('reading').userData.stored) found.problems.push('Redo lost the desk change');
+}
+
 const STATE: Steps = {
   order: 198,
   screen: '960x600@1',
@@ -197,7 +304,7 @@ const STATE: Steps = {
     const { furniture, furnitureOrders, homePlans } = G.profile;
     restore = () => Object.assign(G.profile, { furniture, furnitureOrders, homePlans });
     await intoHouse(lab, 'home');
-    G.profile.furnitureOrders = { beacon: 0, kettle: 0, spinet: 0, wing: 0 };
+    G.profile.furnitureOrders = { beacon: 0, kettle: 0, spinet: 0, wing: 0, lantern: 0 };
     G.profile.homePlans = [];
     arrangeHome();
     await lab.step(5);
@@ -213,6 +320,7 @@ const STATE: Steps = {
         await recovery(lab, found);
       }
       await editing(lab, found);
+      if (!canary) await freePlacement(lab, found);
     } finally {
       ARRANGE_WHEEL.notched = true;
       lab.drawing = drawing;

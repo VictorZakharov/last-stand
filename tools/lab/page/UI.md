@@ -344,8 +344,10 @@ place, never at the end.
   the table goes back to its place, the stored drawers and the chosen floor are kept, and what's kept passes
   `problem`; its canary refuses a failing plan whole (`READ_LAYOUT.pieceByPiece` off), as it was.
 - `uiStates/arrangeReview.ts`: `lab ui --states arrangeReview --cold` builds just the Homestead before opening
-  its door. Pairs of runs give the same twenty numbered views of drops, recovery and editing. Read the hint
-  count too, since the status line shows only the first. The two move sequences are five frames apart (12 fps).
+  its door. Pairs of runs give thirty numbered views of drops, recovery and editing. Read the hint count too,
+  since the status line shows only the first. Cases 02, 14, 21 and 22 record moves five frames apart (12 fps).
+  Cases 21–30 cover round footprints, rug turns, seat and flight approaches, blocked stools, a turn across
+  floors, a second touch, a four-piece cycle and a reset after undo.
   With the wheel canary on, even a partial notch turns the War Table after changing selection.
 - `uiStates/bagBar.ts`: the canary is planted and looked for only where the bar is the bag's (`barLayout`).
 - `uiStates/cardWarTable.ts`: the page is given back to the mouse after the map marker's tap (`mouseBack`): in touch

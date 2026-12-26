@@ -57,15 +57,24 @@ function approach(p: Placement, action: string): [number, number] {
   return offset(p, stand[0] - f.x, stand[1] - f.z);
 }
 
-interface Box { x: number; z: number; w: number; d: number; c: number; s: number }
+interface Box { x: number; z: number; w: number; d: number; c: number; s: number; round?: boolean }
 function box(x: number, z: number, w: number, d: number, angle = 0): Box {
   return { x, z, w: w / 2, d: d / 2, c: Math.cos(angle), s: Math.sin(angle) };
 }
+const roundTop = (id: FurnitureId) => id === 'round' || id === 'mosaic' || id === 'posyTable';
+
 function bounds(id: FurnitureId, p: Placement): Box {
   const { w, d } = furnishing(id);
+  // The pedestal tops are circular. Wordwatch has eight equally spaced chairs, including the
+  // four drawn only during play. Every eighth turn occupies the same space.
+  if (roundTop(id) || id === 'wordwatch') return disc(p, w);
   // The stash needs room behind its hinge even when closed.
   const back = id === 'chest' ? HOME_CHEST_BOX.lidBack : 0;
   return box(...offset(p, 0, -back / 2), w, d + back, p.turn * STEP_TURN);
+}
+
+function disc(p: Placement, diameter: number): Box {
+  return { ...box(p.x, p.z, diameter, diameter), round: true };
 }
 
 const stair = LOFT.stair;
@@ -113,6 +122,8 @@ const reserved = [
 ];
 
 function apart(a: Box, b: Box): boolean {
+  if (a.round) return !near(b, a.x, a.z, a.w + .015);
+  if (b.round) return !near(a, b.x, b.z, b.w + .015);
   const x = a.x - b.x, z = a.z - b.z;
   const c = Math.abs(a.c * b.c + a.s * b.s), s = Math.abs(a.s * b.c - a.c * b.s);
   return Math.abs(x * a.c - z * a.s) >= a.w + b.w * c + b.d * s + 0.015
@@ -121,6 +132,7 @@ function apart(a: Box, b: Box): boolean {
 function near(a: Box, x: number, z: number, radius: number): boolean {
   x -= a.x;
   z -= a.z;
+  if (a.round) return x * x + z * z < (radius + a.w) ** 2 - 1e-9;
   const dx = Math.max(0, Math.abs(x * a.c - z * a.s) - a.w);
   const dz = Math.max(0, Math.abs(z * a.c + x * a.s) - a.d);
   // The grid row beside the bed has exactly the planner's clearance.
@@ -150,6 +162,9 @@ function block(grid: Uint8Array, b: Box): void {
 // A pull-out chair and a hero must fit in each direction, including diagonal turns.
 // Use the saved layout of the house being visited, never the guest's private layout.
 export function fourSeatsFit(layout: Layout): boolean {
+  return chessClear(layout);
+}
+function chessClear(layout: Layout, walk?: Walk): boolean {
   const p = position(layout, 'chess');
   if (p.stored || p.loft || inChessNook(p)) return false;
   const clear = box(p.x, p.z, 2.32, 2.32, p.turn * STEP_TURN);
@@ -161,7 +176,7 @@ export function fourSeatsFit(layout: Layout): boolean {
     const other = position(layout, id);
     if (id !== 'chess' && !other.loft && !other.stored && !furnishing(id).rug && blocked(bounds(id, other))) return false;
   }
-  const { grid } = walkable(layout, false);
+  const { grid } = walk ?? walkable(layout, false);
   return [-1.07, 1.07].every(x => [-1.07, 1.07].every(z => grid[index(...offset(p, x, z))] === 2));
 }
 
@@ -169,7 +184,9 @@ export function fourSeatsFit(layout: Layout): boolean {
  *  reserved for furniture alone (counted here, it shut the Reading stool in a home nobody had touched). */
 function body(id: FurnitureId, p: Placement): Box {
   const { w, d } = furnishing(id);
-  return id === 'wordwatch' ? box(p.x, p.z, 1.44, 1.44) : box(p.x, p.z, w, d, p.turn * STEP_TURN);
+  if (id === 'wordwatch') return disc(p, 1.44);
+  if (roundTop(id)) return disc(p, w);
+  return box(p.x, p.z, w, d, p.turn * STEP_TURN);
 }
 
 interface Walk { grid: Uint8Array; reached: Uint16Array; bodies: Box[]; up: boolean }
@@ -213,10 +230,10 @@ type Goal = [string, number, number];
 const unreached = ({ grid }: Walk, goals: Goal[]) => goals.filter(([, x, z]) => grid[index(x, z)] !== 2).map(([name]) => name);
 
 /** The ways a home can't do without: the stairs, and the lectern, which opens Furnish again where there's no H key. */
-function trapped(layout: Layout): string {
+function trapped(ground: Walk, loft: Walk): string {
   const [name] = [
-    ...unreached(walkable(layout, false), [['stairs', -1.35, 2.15], ['curios lectern', -2.65, 2]]),
-    ...unreached(walkable(layout, true), [['stairs', landing.x, landing.z]]),
+    ...unreached(ground, [['stairs', -1.35, 2.15], ['curios lectern', -2.65, 2]]),
+    ...unreached(loft, [['stairs', landing.x, landing.z]]),
   ];
   return name ? 'Leave a path to the ' + name : '';
 }
@@ -265,10 +282,12 @@ function seatShut(layout: Layout, id: FurnitureId, p: Placement, walk: Walk): bo
 }
 
 interface Hint { id?: FurnitureId; text: string }
-function warnings(layout: Layout): Hint[] {
+const flights = [...birds, 'lantern'] as const;
+function warnings(layout: Layout, ground = walkable(layout, false), loft = walkable(layout, true)): Hint[] {
   const found: Hint[] = [];
-  for (const up of [false, true]) {
-    const walk = walkable(layout, up), out = (p?: Placement) => p && !p.stored && !!p.loft === up;
+  for (const walk of [ground, loft]) {
+    const { up } = walk;
+    const out = (p: Placement) => !p.stored && !!p.loft === up;
     for (const id of seats) {
       const p = position(layout, id);
       if (out(p) && seatShut(layout, id, p, walk)) {
@@ -281,6 +300,10 @@ function warnings(layout: Layout): Hint[] {
     const still = position(layout, 'kettle'), chest = position(layout, 'chest');
     if (out(still)) check('copper still', approach(still, 'homeStill'), 'kettle');
     if (out(chest)) check('Stash', approach(chest, 'chest'), 'chest');
+    for (const id of flights) {
+      const p = position(layout, id);
+      if (out(p)) check(furnishing(id).name, approach(p, id), id);
+    }
     if (!up) {
       const war = position(layout, 'war'), watch = position(layout, 'wordwatch'), chess = position(layout, 'chess');
       check('ledger', inScene('records', LEDGER.stand));
@@ -290,7 +313,8 @@ function warnings(layout: Layout): Hint[] {
       check('hourglass', approach(war, 'hourglass'), 'war');
       if (out(watch)) check('Wordwatch table', approach(watch, 'homeWordwatch'), 'wordwatch');
       if (out(chess) && !inChessNook(chess)) {
-        if ([-.76, 0, .67].some(x => !canStand(walk, ...offset(chess, x, 1.12)))) {
+        // The four-seat board is entered from the corners, never through the two-seat front aisle.
+        if ([-.76, 0, .67].some(x => !canStand(walk, ...offset(chess, x, 1.12))) && !chessClear(layout, walk)) {
           found.push({ id: 'chess', text: 'No way to reach the chess chairs' });
         }
       }
@@ -315,7 +339,11 @@ export function hints(layout: Layout): string[] {
 /** What to say as `id` is put down: what of its own can't be used, turned or moved however often, else the first of
  *  `next`'s hints that `before` hadn't (a move is never blamed for what was already so). */
 export function newHint(next: Layout, before: Layout, id: FurnitureId): string {
-  const found = warnings(next);
+  return firstHint(warnings(next), before, id);
+}
+
+function firstHint(found: Hint[], before: Layout, id: FurnitureId): string {
+  if (!found.length) return '';
   const own = found.find(hint => hint.id === id);
   if (own) return own.text;
   const old = new Set(hints(before));
@@ -331,6 +359,19 @@ function inChessNook(p: Placement) {
 /** Why `layout` can't stand, or ''. Only walls, fixtures, pieces inside each other and a hero shut in refuse one
  *  (from play: "not enough freedom, allow less restrictions when placing"): what merely can't be used is a hint. */
 export function problem(layout: Layout): string {
+  return overlap(layout) || trapped(walkable(layout, false), walkable(layout, true));
+}
+
+/** Check the drop and its warnings against one flood per floor. Never reuse a grid after the draft changes. */
+export function checkDrop(next: Layout, before: Layout, id: FurnitureId) {
+  const collision = overlap(next);
+  if (collision) return { warning: collision, hint: '' };
+  const ground = walkable(next, false), loft = walkable(next, true);
+  const warning = trapped(ground, loft);
+  return { warning, hint: warning ? '' : firstHint(warnings(next, ground, loft), before, id) };
+}
+
+function overlap(layout: Layout): string {
   const placed: { id: FurnitureId; b: Box }[] = [];
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
@@ -355,7 +396,7 @@ export function problem(layout: Layout): string {
     }
     placed.push({ id, b });
   }
-  return trapped(layout);
+  return '';
 }
 
 /** A save may be edited in place, for example when a hero trades away a design. */
