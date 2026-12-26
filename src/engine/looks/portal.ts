@@ -28,7 +28,7 @@ fn portal_fbm(start: vec2f) -> f32 {
 
 const MEMBRANE: RustShader = rustShader({
   name: 'portal-membrane',
-  hooks: NOISE + /* wgsl */ `
+  hooks: 'const LIGHTS_ITSELF = true;\n' + NOISE + /* wgsl */ `
 fn portal_membrane(uv: vec2f, time: f32, power: f32, arch: f32, a: vec3f, b: vec3f, core: vec3f) -> vec4f {
   let p = uv * 2.0 - 1.0;
   // rounded rectangle filling the opening: sd < 0 inside
@@ -71,7 +71,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 const SPILL: RustShader = rustShader({
   name: 'portal-spill',
-  hooks: NOISE + /* wgsl */ `
+  hooks: 'const LIGHTS_ITSELF = true;\nconst NEVER_THINNED = true;\n' + NOISE + /* wgsl */ `
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let uv = in.uv;
   let time = g.cam_pos.w;

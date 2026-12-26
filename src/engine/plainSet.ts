@@ -13,7 +13,7 @@ import type { Core } from './core';
  *  straight onto the screen, each pixel tone mapped as it's shaded (the barest level's: no frame of light, no grade). */
 export interface Making { plain: boolean; direct: boolean }
 
-const same = (one: Making, other: Making): boolean => one.plain === other.plain && one.direct === other.direct;
+export const sameMaking = (one: Making, other: Making): boolean => one.plain === other.plain && one.direct === other.direct;
 const keyOf = (making: Making): string => `${making.plain ? 'plain' : 'whole'} ${making.direct ? 'direct' : 'graded'}`;
 
 export class PlainSet {
@@ -36,9 +36,16 @@ export class PlainSet {
   /** whether a switch waits on its pipelines: the frames are still the making's before (Auto judges none of them) */
   get switching(): boolean { return this.pending !== null; }
 
+  /** Record `want` as the active making after an atomic `set_quality_and_mode` switch (`levels.ts`). */
+  sync(want: Making): void {
+    this.drawn = { ...want };
+    this.pending = null;
+    this.drawnOnce.add(keyOf(want));
+  }
+
   /** The making the frame asks for, switched to as soon as it draws whole. */
-  tell(want: Making): void {
-    if (same(want, this.drawn)) {
+  tell(want: Making, samples = 4): void {
+    if (sameMaking(want, this.drawn)) {
       this.pending = null;
       this.drawnOnce.add(keyOf(want));
       return;
@@ -46,7 +53,9 @@ export class PlainSet {
     // Only the boot's sceneReady can wait for a switch made at once. Auto can already be previewing
     // Medium in the visible hall before the logo leaves and waitLeft becomes infinite (TM2G-6JPJ).
     if (PIPELINES.booting) return this.switchTo(want);
-    if (!this.pending || !same(this.pending.want, want)) this.pending = { want, ready: this.makeAside(want) };
+    if (!this.pending || !sameMaking(this.pending.want, want)) {
+      this.pending = { want, ready: this.makeAside(want, samples) };
+    }
     if (this.pending.ready()) this.switchTo(want);
   }
 
@@ -55,15 +64,14 @@ export class PlainSet {
    *  them aside first. Switched at once in play, every draw of the making was left out until its pipeline compiled:
    *  Auto stepping Low to Medium drew the village grey for seconds (ZSW4-FVNM). */
   ahead(want: Making): void {
-    if (PIPELINES.booting && !same(want, this.drawn)) this.switchTo(want);
+    if (PIPELINES.booting && !sameMaking(want, this.drawn)) this.switchTo(want);
   }
 
-  /** The making `want` switched to, and back at once: its pipelines asked for, the scene drawn on as it was. */
-  private makeAside(want: Making): () => boolean {
+  /** Pre-warm `want`'s pipelines aside without mutating the active lit mode or wiping `spare_pipelines`. */
+  private makeAside(want: Making, samples: number): () => boolean {
     const engine = this.core.engine;
     return pipelinesOf(() => {
-      engine.set_lit_mode(want.plain, want.direct, false);
-      engine.set_lit_mode(this.drawn.plain, this.drawn.direct, false);
+      engine.warm_quality_pipelines(samples, want.plain, want.direct, false);
     });
   }
 

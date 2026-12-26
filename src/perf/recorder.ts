@@ -87,7 +87,7 @@ const fixed = Object.fromEntries(FIXED.map((name) => [name, new Float32Array(RIN
 /** the update's stages and the GPU's parts, a column each as they're first seen */
 const named = new Map<string, Float32Array>();
 let head = -1, count = 0;
-let lastFrame = 0, settleUntil = 0, lastJudged = 0, refreshMs = 1000 / 60;
+let lastFrame = 0, settleUntil = 0, lastJudged = 0, refreshMs = 1000 / 60, refreshSeeded = false;
 const marks: { t: number; text: string }[] = [];
 const longFrames: { t: number; row: LongFrameRow }[] = [];
 const boot = { steps: [] as MarkRow[], revealMs: 0, downloadMs: 0, firstVisit: false, stalls: [] as LongFrameRow[] };
@@ -314,6 +314,20 @@ export const recorder = {
     fixed.cpu[head] = cpu; fixed.upd[head] = upd; fixed.rnd[head] = rnd;
     fixed.draws[head] = draws; fixed.tris[head] = tris; fixed.programs[head] = programs;
     fixed.foes[head] = foes; fixed.particles[head] = particles;
+    // Seed Auto's screen refresh estimate as soon as 20 non-hidden frames arrive (~140-330 ms) instead of waiting
+    // a full second for the first `judgeNow`, so sub-second startup Auto jumps know the display rate immediately.
+    if (!refreshSeeded && !framesUncapped() && count >= 20) {
+      const recent: number[] = [];
+      for (let k = 0; k < Math.min(count, 60); k++) {
+        const i = (head - k + RING) % RING;
+        if (fixed.interval[i] > 0 && !(fixed.state[i] & STATE.hidden)) recent.push(fixed.interval[i]);
+      }
+      if (recent.length >= 20) {
+        refreshSeeded = true;
+        refreshMs = refreshOf(recent, refreshMs);
+        noteRefresh(1000 / refreshMs);
+      }
+    }
     if (lastFrame - lastJudged >= JUDGE_EVERY_MS) { lastJudged = lastFrame; judgeNow(lastFrame); }
     if (slowBootAt && lastFrame - slowBootAt >= recorder.bootTailMs) bootTail();
     if (recordingSince !== null && (lastFrame - recordingSince >= recorder.recordingLimitMs

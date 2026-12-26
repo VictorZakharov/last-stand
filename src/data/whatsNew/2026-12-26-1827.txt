@@ -1,0 +1,1 @@
+Auto quality upgrades faster on startup with smoother switches.
