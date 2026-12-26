@@ -181,8 +181,21 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
   }
 }
 
+/** The ladder and guard rail face the aisle in each of the mill cottage's two bays. */
+function upperBunk(alcove: Node, M: Mats, colours: Material[], aisle: number) {
+  const loft = piece(alcove, 'upper bunk');
+  loft.position.y = 1.07;
+  bed(loft, M, colours, false);
+  for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
+    box(alcove, 0.093, 1.16, 0.093, x, 0.43, z, M.oak);
+  }
+  for (const x of [0.39, 0.84]) box(alcove, 0.049, 1.78, 0.054, x, 0, aisle * 0.625, M.oak);
+  for (let n = 1; n <= 6; n++) box(alcove, 0.42, 0.045, 0.052, 0.615, n * 0.26, aisle * 0.625, M.panel);
+  box(alcove, 1.41, 0.059, 0.041, -0.34, 1.87, aisle * 0.51, M.oak);
+}
+
 /** The kilnhouse has bunks to leave room for drying clay. The orchard family sleeps at the back,
- *  away from the deliveries, and the beekeepers have two narrow bays facing the fire. */
+ *  away from the deliveries. */
 function quarters(id: Home, side: number, b: Build, colours: Material[], clay: LitMaterial) {
   const { g, M, obstacles, rng } = b;
   const [hx, hz] = HOUSES[id].half;
@@ -193,15 +206,7 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
   if (id === 'pottery') {
     if (side < 0) {
       bed(alcove, M, quilt, false);
-      const loft = piece(alcove, 'upper bunk');
-      loft.position.y = 1.07;
-      bed(loft, M, colours, false);
-      for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
-        box(alcove, 0.093, 1.16, 0.093, x, 0.43, z, M.oak);
-      }
-      for (const x of [0.39, 0.84]) box(alcove, 0.049, 1.78, 0.054, x, 0, -0.625, M.oak);
-      for (let n = 1; n <= 6; n++) box(alcove, 0.42, 0.045, 0.052, 0.615, n * 0.26, -0.625, M.panel);
-      box(alcove, 1.41, 0.059, 0.041, -0.34, 1.87, -0.51, M.oak);
+      upperBunk(alcove, M, colours, -1);
     } else {
       alcove.name = 'drying shelves';
       worktop(alcove, M, 2.08, 0.92);
@@ -250,6 +255,7 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
       standing(crate, g, obstacles);
     }
     bed(alcove, M, quilt, side > 0 && id !== 'apiary');
+    if (id === 'apiary') upperBunk(alcove, M, [quilt[1], quilt[0], quilt[2]], -side);
     if (id === 'dyehouse' && side < 0) {
       for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
         box(alcove, 0.065, 1.58, 0.065, x, 0.59, z, M.oak);
@@ -265,7 +271,7 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
   standing(alcove, g, obstacles);
 }
 
-/** Two beds, a hearth, places for the family at the fire and a workshop belonging to this household. */
+/** Sleeping quarters, a hearth, places for the family at the fire and a workshop belonging to this household. */
 export function* cottageRoom(id: Home, group: Node) {
   const { half: [hx, hz], high, cottage } = HOUSES[id];
   const seed = 670 + cottage!;
@@ -302,6 +308,17 @@ export function* cottageRoom(id: Home, group: Node) {
         } else if (row < 3 && id === 'dyehouse' && side === handed) {
           for (let k = 0; k < 3; k++) cushion(cupboard, colours[(k + row + n + 3) % 3], x, y + 0.054 + 0.1 * k,
             0.29, 0.315, 0.105, 0.37).rotation.y = rng() * 0.14;
+        } else if (id === 'apiary' && side !== handed && row === 3) {
+          // Linnet starts herbs in clay pots on the high shelf across from the honey jars.
+          drum(cupboard, 0.123, 0.082, 0.16, x, y, 0.28, clay);
+          drum(cupboard, 0.133, 0.133, 0.035, x, y + 0.13, 0.28, clay);
+          drum(cupboard, 0.116, 0.116, 0.008, x, y + 0.16, 0.28, M.dark);
+          for (let k = 0; k < 7; k++) {
+            const a = k * 2.4 + n, r = k < 4 ? 0.074 : 0.037;
+            const leaf = cushion(cupboard, colours[1], x + r * Math.cos(a), y + (k < 4 ? 0.22 : 0.26),
+              0.28 + r * Math.sin(a), 0.056, 0.21, 0.031);
+            leaf.rotation.set(0, -a, k < 4 ? -0.94 : -0.38, 'YXZ');
+          }
         } else if (id === 'apiary' && side === handed) {
           drum(cupboard, 0.105, 0.094, 0.195, x, y, 0.28, M.brass);
           drum(cupboard, 0.113, 0.111, 0.037, x, y + 0.195, 0.28, M.panel);
