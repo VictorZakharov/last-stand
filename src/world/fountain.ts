@@ -50,10 +50,16 @@ const NIGHT_WHITE = 0.25;
 /** the share of the falling water's cover left by night: a sheet's streaks laid dark over what's behind it read as a
  *  brown cone, painted and opaque (a review), where a curtain of water by night is seen through, its streaks caught by
  *  the lamps */
-const NIGHT_COVER = 0.3;
+const NIGHT_COVER = 0.58;
 /** the share of the water's tint and its pale floor's colour left by night: lit by the night's blue sky light, the
  *  basin read as a lit cyan disc (a review: "bright, opaque cyan that looks lit from inside") */
-const NIGHT_POOL = 0.25;
+const NIGHT_POOL = 0.29;
+/** Spill radii shared by the falling sheets, foam and travelling rings. */
+const LANDINGS = {
+  lower: BOWL.r + 0.38, upper: TOP.r + 0.2, jet: SPOUT.lands,
+  jetX: Math.sin(FIRST_CORNER), jetZ: Math.cos(FIRST_CORNER),
+  bowl: (BOWL.water + FOUNTAIN.water) / 2, top: (BOWL.water + TOP.water) / 2,
+};
 
 /** the share of the sky's light the water mirrors: the environment is the day's sky whatever the hour,
  *  and the scene's intensity for it, which three sets on every material taking it, is the village's at night too, so
@@ -100,15 +106,15 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   const floorMat = causticFloor(sunlit);
   flat(g, octagon(inside), floor, floorMat);
   // (one look for the three pools, drawn as one: `asOne` below)
-  const pools = [waterMaterial(0x3d6f78)];
+  const pools = [waterMaterial(0x316e71)];
   const surfaces = [flat(g, octagon(inside), water, pools[0])];
   surfaces.push(flat(g, bowlPool(), BOWL.water, pools[0]), flat(g, circle(0.5), TOP.water, pools[0]));
   // the falling water: curtains over each bowl's rim, the jet from the finial's tip, the spouts' arcs
   const streaks = streakTexture();
-  const curtain = fallingWater(streaks, 0.52, 1.6), jetMat = fallingWater(streaks, 0.5, -2.4);
+  const curtain = fallingWater(streaks, 0.73, 1.6), jetMat = fallingWater(streaks, 0.76, -2.4);
   const curtains = [
-    shell(g, BOWL.r, BOWL.r + 0.38, water, BOWL.water + 0.06, curtain),
-    shell(g, TOP.r, TOP.r + 0.2, BOWL.water, TOP.water + 0.04, curtain),
+    shell(g, BOWL.r, LANDINGS.lower, water, BOWL.water + 0.06, curtain),
+    shell(g, TOP.r, LANDINGS.upper, BOWL.water, TOP.water + 0.04, curtain),
   ];
   const jet = new Mesh(shapes.cylinder(0.015, 0.03, 0.4, 8, 1, true), jetMat);
   jet.position.y = TOP.tip + 0.2;
@@ -117,20 +123,20 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   // curtain and the foam where the jet stands clear over the top bowl)
   const streams: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
-    const stream = arc(k * Math.PI / 2, jetMat);
+    const stream = arc(FIRST_CORNER + k * Math.PI / 2, jetMat);
     g.add(stream);
     streams.push(stream);
   }
   streams.push(jet);
   // The white water stays under the spills. Only the round splashes at the ends of the arcs turn.
   const foamMat = new LitMaterial({
-    color: 0xeef6f8, emissive: FALLING_GLOW, roughness: 0.3, alphaMap: foamTexture(), transparent: true, opacity: 0.4,
+    color: 0xeef6f8, emissive: FALLING_GLOW, roughness: 0.3, alphaMap: foamTexture(), transparent: true, opacity: 0.59,
     depthWrite: false, side: DoubleSide,
   });
   seeThrough(foamMat, 'prop');
   const foam: Geometry[] = [];
   for (let k = 0; k < CORNERS; k++) {
-    for (const [out, y, size] of [[BOWL.r + 0.38, water, 0.36], [TOP.r + 0.2, BOWL.water, 0.17]]) {
+    for (const [out, y, size] of [[LANDINGS.lower, water, 0.36], [LANDINGS.upper, BOWL.water, 0.17]]) {
       foam.push(shapes.circle(size, 16).rotateZ(k).rotateX(-Math.PI / 2).scale(1, 1, 0.63)
         .translate(0, y + 0.006, out).rotateY(k * Math.PI * 2 / CORNERS));
     }
@@ -138,7 +144,7 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   g.add(new Mesh(mergeGeometries(foam), foamMat));
   const splashes: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2 + Math.PI / 4;
+    const a = FIRST_CORNER + k * Math.PI / 2;
     const splash = new Mesh(shapes.circle(0.28, 20).rotateX(-Math.PI / 2), foamMat);
     splash.position.set(Math.sin(a) * SPOUT.lands, water + 0.008, Math.cos(a) * SPOUT.lands);
     g.add(splash);
@@ -283,10 +289,11 @@ function shell(g: Node, r0: number, r1: number, bottom: number, top: number, m: 
 /** A spout's arc of water (the spout facing `a` rad round), out and down into the basin, its streaks along it. */
 function arc(a: number, m: Material): Mesh {
   const dir = (out: number, y: number): Vec3 => new Vec3(Math.sin(a) * out, y, Math.cos(a) * out);
-  const turned = a + Math.PI / 4;
-  const landing = new Vec3(Math.sin(turned) * SPOUT.lands, FOUNTAIN.water, Math.cos(turned) * SPOUT.lands);
-  const curve = new Bezier2Curve3(dir(SPOUT.at + 0.12, SPOUT.y), dir(SPOUT.at + 0.9, SPOUT.y + 0.65), landing);
-  const geometry = shapes.tube(curve, 24, 0.016, 6, false);
+  // The bore, crest and splash all lie in the same vertical plane.
+  const mouth = SPOUT.at + 0.11;
+  const curve = new Bezier2Curve3(dir(mouth, SPOUT.y), dir((mouth + SPOUT.lands) / 2, SPOUT.y + 0.48),
+    dir(SPOUT.lands, FOUNTAIN.water));
+  const geometry = shapes.tube(curve, 24, 0.025, 8, false);
   // (along the tube as v, so the streaks run down it as they do the curtains)
   const uv = geometry.attributes.uv;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k) * 2);
@@ -302,7 +309,7 @@ function waterMaterial(colour: number): LitMaterial {
   const m = new LitMaterial({
     color: colour, roughness: 0.1, metalness: 0.1, transparent: true, depthWrite: false,
   });
-  rustLook(m, waterLook(skyLight, { rough: WATER_LIT_ROUGH, shine: WATER_LIT_SHINE }));
+  rustLook(m, waterLook(skyLight, { rough: WATER_LIT_ROUGH, shine: WATER_LIT_SHINE }, LANDINGS));
   // (each glint held under the bloom's threshold: the engine holds a material's light to it)
   m.userData.litMost = GLINT_MOST;
   return seeThrough(m, 'prop');
@@ -313,7 +320,7 @@ function waterMaterial(colour: number): LitMaterial {
  * shifts as the ripples do (two warped grids of waves, their troughs' meeting lit), on the game's clock.
  */
 function causticFloor(sunlit: { value: number }): LitMaterial {
-  const m = new LitMaterial({ color: 0x8f9a92, roughness: 0.85 });
+  const m = new LitMaterial({ color: 0x608480, roughness: 0.85 });
   rustLook(m, causticsLook(sunlit));
   return seeThrough(m, 'propFoot');
 }
@@ -321,9 +328,10 @@ function causticFloor(sunlit: { value: number }): LitMaterial {
 /** Falling water, see-through between streaks, moving at `speed` tiles per second. */
 function fallingWater(streaks: Texture, opacity: number, speed: number): LitMaterial {
   const m = new LitMaterial({
-    color: 0xdfeef2, emissive: FALLING_GLOW, roughness: 0.85, alphaMap: streaks, transparent: true, opacity, depthWrite: false,
+    color: 0xdfeef2, emissive: FALLING_GLOW, roughness: 0.34, alphaMap: streaks, transparent: true, opacity, depthWrite: false,
     side: DoubleSide,
   });
+  m.userData.litMost = GLINT_MOST;
   rustLook(m, fallingLook(skyLight, speed));
   // (a hero behind the fountain showed through its stone, its water left whole over him)
   return seeThrough(m, 'prop');

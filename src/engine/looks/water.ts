@@ -1,8 +1,6 @@
-// The fountain's water under the Rust engine (once three's `waterNodes` and `causticNodes`, gone, #973): its normal
-// bent by rings out from its middle, two slow swells and wavelets crossing three ways, clearer looked down into; and
-// the basin floor's web of light; what it mirrors of the sky by the hour, and how the lights round it see it
-// (`waterLooks`: rougher, a share of their highlights; its glints' most is the material's `litMost`). The falling
-// water mirrors the sky by the hour alone (`fallingLook`).
+// The square's three pools share one draw. Reconstruct the closest pair of impacts from the
+// spill radii, then mix their ripples with the sky and the moving light on the basin floor.
+// The little indoor fountain has one central ripple and no scallops.
 import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../custom';
 
 const WATER: RustShader = rustShader({
@@ -16,20 +14,46 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let t = g.cam_pos.w;
   let ripple = in.c0.xy;
-  let away = length(ripple) + 1e-4;
-  let rings = cos(away * 11.0 - t * 4.0) * 0.16 * exp(away * -0.35);
-  var slope = ripple / away * rings;
-  slope += vec2f(sin(ripple.y * 2.3 + t * 0.9), cos(ripple.x * 1.9 - t * 0.7)) * 0.05;
-  for (var w = 0; w < 3; w++) {
-    let turn = f32(w) * 2.1 + 0.4;
-    let way = vec2f(cos(turn), sin(turn));
-    slope += way * (sin(dot(ripple, way) * (17.0 + f32(w) * 6.0) + t * (2.3 + f32(w))) * 0.08);
-  }
+  // Fold the surface into one octant. The nearest scallop lies on its axis or diagonal,
+  // and each spout sits halfway between spills, so the arcs clear the curtains.
+  let p = abs(ripple);
+  let axis = select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), p.x > p.y) * sign(ripple);
+  let spoke = select(axis, sign(ripple) * 0.70710678, min(p.x, p.y) > max(p.x, p.y) * 0.41421356);
+  let basin = m.c[1].x > 0.0 && in.world.y < m.c[1].x;
+  let fall = ripple - spoke * select(m.c[1].z, m.c[1].y, basin);
+  let north = m.c[2].xy;
+  let east = vec2f(north.y, -north.x);
+  let along = dot(ripple, north);
+  let across = dot(ripple, east);
+  let nozzle = select(north * sign(along), east * sign(across), abs(across) > abs(along));
+  let jet = ripple - nozzle * m.c[1].w;
+  let d = length(fall);
+  let j = length(jet);
+  let r = length(ripple);
+  let phase = d * 43.0 - t * 8.3 + 0.6 * sin(ripple.x * 9.0 + t);
+  let arc = j * 51.0 - t * 9.2;
+  let waves = select(0.0, exp(-d * 4.5), m.c[0].x > 0.0 && in.world.y < m.c[0].x);
+  let spray = select(0.0, exp(-j * 5.0), basin);
+  var slope = fall / (d + 0.001) * (sin(phase) * waves * 0.34);
+  slope += jet / (j + 0.001) * (sin(arc) * spray * 0.42);
+  slope += ripple / (r + 0.001) * (cos(r * 19.0 - t * 4.0) * 0.045);
+  let swell = sin(dot(ripple, vec2f(6.5, 4.7)) - t * 1.8);
+  let crossWave = cos(dot(ripple, vec2f(-5.1, 8.3)) + t * 2.2);
+  slope += vec2f(swell, crossWave) * 0.065;
+  slope += vec2f(cos(37.0 * ripple.y + swell + t * 2.9), sin(29.0 * ripple.x + crossWave - t * 3.3)) * 0.045;
   let normal = normalize((*s).normal + vec3f(slope.x, 0.0, slope.y));
   (*s).normal = normal;
-  let facing = clamp(dot(normal, normalize(g.cam_pos.xyz - in.world)), 0.0, 1.0);
-  (*s).base = vec4f((*s).base.rgb, mix(0.45, 0.92, pow(1.0 - facing, 3.0)));
-  (*s).mirror = m.c[0].y;
+  let view = normalize(g.cam_pos.xyz - in.world);
+  let facing = clamp(dot(normal, view), 0.0, 1.0);
+  let glance = pow(1.0 - facing, 3.0);
+  let sky = m.c[0].y;
+  let crest = waves * smoothstep(0.65, 1.0, cos(phase)) + spray * smoothstep(0.62, 1.0, cos(arc));
+  let foam = smoothstep(0.37, 1.0, waves + spray + 0.09 * crossWave * swell);
+  let gleam = smoothstep(0.06, 0.64, reflect(-view, normal).y);
+  (*s).base = vec4f((*s).base.rgb, mix(0.54, 0.91, glance));
+  (*s).emissive += (0.14 + sky * 0.86) * (vec3f(0.22, 0.34, 0.42) * glance * gleam
+    + vec3f(0.45, 0.69, 0.72) * (0.65 * crest + 0.55 * foam));
+  (*s).mirror = sky;
   (*s).lights = m.c[0].zw;
   return true;
 }
@@ -45,6 +69,12 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
 }
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
+  // Broken highlights on the threads where the sheet curls away from the stone.
+  let view = normalize(g.cam_pos.xyz - in.world);
+  let rim = 1.0 - abs(dot(view, (*s).normal));
+  let strand = sin(in.uv.x * 91.0 + sin(in.uv.y * 18.84956));
+  let silver = 0.28 * rim * rim + 0.44 * smoothstep(0.58, 1.0, strand);
+  (*s).emissive += vec3f(0.51, 0.72, 0.81) * (0.18 + 0.82 * m.c[0].x) * (0.18 + silver);
   (*s).mirror = m.c[0].x;
   return true;
 }
@@ -79,10 +109,17 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 interface Lit { rough: number; shine: number }
 
 /** A pool's water, on the engine's frame time (`g.cam_pos.w`), mirroring `sky` of the sky, lit as `lit` says. */
-export const waterLook = (sky: { value: number }, lit: Lit): RustLook => movedByNumbers({
+export const waterLook = (sky: { value: number }, lit: Lit,
+  landings?: { bowl: number; top: number; lower: number; upper: number; jet: number; jetX: number; jetZ: number }): RustLook => movedByNumbers({
   shader: WATER,
-  numbersUsed: 4,
-  numbers(out) { out[1] = sky.value; out[2] = lit.rough; out[3] = lit.shine; },
+  numbersUsed: 10,
+  numbers(out) {
+    out[1] = sky.value; out[2] = lit.rough; out[3] = lit.shine;
+    if (!landings) return;
+    out[0] = landings.top;
+    out[4] = landings.bowl; out[5] = landings.lower; out[6] = landings.upper; out[7] = landings.jet;
+    out[8] = landings.jetX; out[9] = landings.jetZ;
+  },
 });
 
 /** The falling water scrolls at `speed` texture repeats per second, mirroring `sky` of the sky. */

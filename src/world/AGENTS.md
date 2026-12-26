@@ -92,6 +92,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   its minimap mark. Typed by hand, the circles left drawn wood outside them where bodies and shots passed through:
   the forest's logs 40 cm at their ends, the crypt's shafts 12 cm at the joints, the bench's back 8 cm over their
   height. `npm run lab -- footprints` holds every such seat's drawn vertices inside its circles.
+- `fountain.ts` shares the spill radii in `LANDINGS` with the pool shader in `engine/looks/water.ts`. Keep the four
+  jet mouths, impact rings and splash cards midway between spills. The smaller indoor fountain has no scallops. Check the
+  outside one with `lab village --only fountainWaterFlows --film --screen 960x720@1`.
 - `gemTray.ts`: Odo's stones lie on a silver salver on his counter, on a burgundy velvet pad, one in the middle and
   six round it, tables up (from Kenneth's play of #1114: "they are a little small, maybe they should be placed on a
   silver plate or something, just laying on the counter"). In a dark wooden bowl sunk in the counter, heaped and half
@@ -108,6 +111,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `heroesHere.ts`, `hearthfinch.ts`, `keeperTold.ts`, `scholarRounds.ts`, `roomLives/merchant.ts`: a villager or an animal does the same on every screen of a party, and any hero can stand in his way: [`docs/agents/place-life.md`](../../docs/agents/place-life.md) before adding or changing one.
 - `hollisVault.ts`, `vaultArt.ts`, `vaultLedger.ts` stage the medallion at Hollis's desk. Read [the vault notes](../../docs/hollis-medallion.md#the-vault) before changing the tray, camera or handover.
 - `homeLoftLive.ts`: the ground floor in Arrange Home keeps the deck and rails at 40% opacity. Bulwark's `see_kept` cubes the share left and combines three layers for `oneLayer`, so a fade of 0.8 kept only 2.4%. Keep the upstairs furniture hidden and pick only downstairs. Keep the gallery railings out of the static shadow bake so their bars cast no stripes across the east wall downstairs. Refresh the lamp maps once at the midpoint of each floor switch. Check both floors with `lab ui --states arrange --screen 1280x720@1` for the round trip at 30 fps.
+- `homesteadHouse.ts`, `homesteadYard.ts`: the oak shutters turn about the outer jambs. The footing shares the
+  fountain's limestone maps but fades with the walls. The steps fade as props. Check `lab houselook --houses records`
+  for the porch, its overhead cutaway and the farm path along the west wall.
 - `houses.ts`, `houses/`: village builders match house ids and use the kit in `rooms.ts`. `Arena.buildRoom` builds a `later` room on demand with its lights and baking. Folk skip it until `roomBuilt`.
   In a worker: [`room-builders.md`](../../docs/agents/room-builders.md) (#1506).
 - `houses/home.ts`, `homeDecor.ts`, `decorCarve.ts`: a long room build can yield between pieces just as the village

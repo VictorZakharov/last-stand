@@ -6,7 +6,7 @@
 // cast is drawn again in every view of the shadows (`chimneyStack` in village.ts).
 import { Color, Geometry, Attribute, LitMaterial, Material, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { grunge, pbrMaterialMaps, wood } from '../core/textures';
+import { grunge, limestone, pbrMaterialMaps, wood } from '../core/textures';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import { flowers } from './flowers';
@@ -18,7 +18,7 @@ import { boxWithUV } from './propKit';
  *  little by day too (`paneGlow`). */
 export interface HouseMats {
   tiles: LitMaterial; gable: LitMaterial; render: LitMaterial; dressed: LitMaterial;
-  metal: LitMaterial; oak: LitMaterial; pane: LitMaterial;
+  fieldstone: LitMaterial; metal: LitMaterial; oak: LitMaterial; pane: LitMaterial;
 }
 
 /** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
@@ -47,13 +47,15 @@ export function houseMats(glass: LitMaterial): HouseMats {
   pane.metalness = 0;
   const mats: HouseMats = {
     tiles: seeThrough(grain(), 'roof'), gable: seeThrough(grain(), 'gable'), render: seeThrough(grain(), 'built'),
+    // The fountain's limestone maps, with the walls' cutaway and each block's own quarry colour.
+    fieldstone: seeThrough(new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), vertexColors: true }), 'built'),
     dressed: seeThrough(grain(), 'prop'),
     metal: seeThrough(new LitMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.75, roughness: 0.34, envMapIntensity: 1.2 }), 'prop'),
     oak: seeThrough(new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xd6a06c, userData: { grained: true } }), 'built'),
     pane: seeThrough(pane, 'built'),
   };
   // (what most of a house is made of, merged a square of the village at a time, each drawn where it's in view)
-  for (const material of [mats.tiles, mats.gable, mats.render, mats.dressed, mats.oak, mats.metal]) material.userData.mergeCell = MERGE_CELL;
+  for (const material of [mats.tiles, mats.gable, mats.render, mats.fieldstone, mats.dressed, mats.oak, mats.metal]) material.userData.mergeCell = MERGE_CELL;
   return mats;
 }
 
@@ -265,17 +267,35 @@ export function footLedge(b: Blocks, H: HouseMats, size: { w: number; d: number 
 
 /** A doorstep `wide` by `deep`, standing `high` on `y` with its front at `front`: blocks of the house's stone, trodden
  *  paler and hollow along the middle of their tread, dark in their joints and with the damp at their foot. */
-export function doorstep(b: Blocks, H: HouseMats, wide: number, high: number, deep: number, y: number, front: number, tones: readonly number[]): void {
-  const cuts = wide > 1.3 ? [0.31, 0.38, 0.31] : [0.54, 0.46];
+export function doorstep(b: Blocks, limestone: Material, wide: number, high: number, deep: number, y: number, front: number, tones: readonly number[]): void {
+  const cuts = wide > 1.3 ? [0.26, 0.46, 0.28] : [0.57, 0.43];
   let x = -wide / 2;
   cuts.forEach((share, k) => {
     const long = wide * share, middle = x + long / 2, base = new Color(tones[(k * 2 + cuts.length) % tones.length]);
-    const block = new Mesh(tinted(shapes.box(long - 0.008, high, deep, 6, 2, 4), (px, py, pz, into) => {
-      const tread = py > high / 2 - 0.001, trod = Math.max(0, 1 - ((px + middle) / 0.42) ** 2), rim = Math.abs(px) > long / 2 - 0.02 || Math.abs(pz) > deep / 2 - 0.02;
-      return into.copy(base).multiplyScalar((tread ? 0.92 + trod * 0.22 : 0.62 + 0.25 * (py / high + 0.5)) * (rim ? 0.82 : 1));
-    }), H.dressed);
-    const at = block.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) if (at.getY(i) > high / 2 - 0.001) at.setY(i, at.getY(i) - 0.012 * Math.max(0, 1 - ((at.getX(i) + middle) / 0.42) ** 2));
+    // The coping's pitted limestone repeats twice per metre. Cut each slab from a different part of it,
+    // keeping the grain the same size across the tread and riser, even on the small end stones.
+    const slab = shapes.box(long - 0.009, high, deep, 6, 3, 4);
+    const { position, normal, uv } = slab.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const px = position.getX(i), py = position.getY(i), pz = position.getZ(i);
+      const top = py > high / 2 - 0.001;
+      const wear = Math.max(0, 1 - ((px + middle) / 0.48) ** 2);
+      const edge = Math.abs(px) > long / 2 - 0.015, nose = pz > deep / 2 - 0.01;
+      const chip = 0.012 + 0.007 * Math.sin(px * 51 + pz * 29 + k);
+      // Pull the second row up close to the lip, then break the arris. Match both copies of every corner.
+      const lift = py > 0 && !top ? high / 2 - 0.037 : py;
+      position.setXYZ(i, px - (edge && top ? Math.sign(px) * chip : 0),
+        lift - (py > 0 ? wear * 0.018 : 0), pz - (nose && top ? chip + wear * 0.012 : 0));
+      const u = Math.abs(normal.getX(i)) > 0.5 ? pz : px;
+      const v = Math.abs(normal.getY(i)) > 0.5 ? pz : py;
+      uv.setXY(i, u + k * 0.37, v + y * 1.7);
+    }
+    slab.computeVertexNormals();
+    const block = new Mesh(tinted(slab, (px, py, pz, into) => {
+      const wear = Math.max(0, 1 - ((px + middle) / 0.48) ** 2);
+      const exposed = Math.min(1, (py / high + 0.5) * 1.6);
+      return into.copy(base).multiplyScalar((0.72 + exposed * 0.95) * (py > high / 2 - 0.03 ? 1 + wear * 0.28 : 1));
+    }), limestone);
     block.position.set(middle, y + high / 2, front - deep / 2);
     block.castShadow = block.receiveShadow = true;
     b.g.add(block);
