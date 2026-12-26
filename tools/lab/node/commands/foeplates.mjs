@@ -1,25 +1,7 @@
 // `npm run lab -- foeplates`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { picturePairs, asText, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { picturePairs, asText, problemsIn, textWithMoments, writeTiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-/** Each picture of each side's moments written whole beside the sheet (the sheet shrinks a plate to a third):
- *  `<moment>-<view>.png`, an A/B's other side's under its prefix. */
-function writeTiles(results, dir) {
-  mkdirSync(dir, { recursive: true });
-  const written = [];
-  for (const [side, result] of results) {
-    for (const moment of result?.moments ?? []) {
-      for (const tile of moment.tiles) {
-        const name = `${side.filePrefix ?? ''}${moment.label}-${tile.view}.png`;
-        writeFileSync(join(dir, name), Buffer.from(tile.png.split(',')[1], 'base64'));
-        written.push(name);
-      }
-    }
-  }
-  return written;
-}
 
 /** `lab foeplates`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {

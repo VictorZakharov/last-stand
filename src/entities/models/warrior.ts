@@ -13,6 +13,7 @@ import { buildHumanoid, joint, resetPose, walkCycle, idle, heroFall, pulse, ramp
 import { Sculpt, stripRig, lathe, fighterWrapSteps } from './shapes';
 import { buildTrousers, type TrouserCut } from './trousers';
 import { ovalTube, wristBent, wristOf } from './wrist';
+import { fineRungs } from './fineRungs';
 import { FurSway } from './furSway';
 import { LegIK, IK } from './ik';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
@@ -1289,6 +1290,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   // two-hander's by its right)
   const eyesR = new ViewFade(), eyesL = new ViewFade();
   const clothes = S.build();
+  // (his sleeves held close on every rung: cut to the first's 4 mm, a sleeve's flats sank under the surface his shadow
+  // is cast from, and a crosshatch of shade stood between its straps)
+  for (const mesh of clothes) {
+    if (mesh.material === cloth && (mesh.parent === j.shoulderL || mesh.parent === j.shoulderR)) fineRungs(mesh.geometry);
+  }
   yield;
   const gloves = H.build();
   yield;

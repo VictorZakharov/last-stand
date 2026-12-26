@@ -23,6 +23,10 @@ import { farDetailOn, farPool } from './farDetail';
 import { wholeGeometryOf } from './wholeGeometry';
 import { clusterSlot, clusterWanted, HERO_CLUSTERS, slotClustered, slotPooled, unclusterSlot } from './heroClusters';
 import { pieceRung, rungAt, rungSettled, shadowPieceRung, shadowRungSettled, sunRung, TOP_RUNG } from './heroLadder';
+import {
+  bonesOf, goneNode, partKey, putBackInSlot, restorePiece, SlotBones, takeOutOfSlot, type HeroPart, type MergedPiece,
+  type SlotPart,
+} from './heroPieces';
 import { coarseIndex, detailSettled, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
 import { speakingHeroes } from '../heroEmote';
@@ -31,27 +35,12 @@ import { speakingHeroes } from '../heroEmote';
  *  `colorMerge=0` merges only identical material instances without vertex-color/UV-repeat collapsing; `keep=0` merges
  *  every slot again at each rebuild; `stale=1`, `lab village --only heroKeptThroughSwap`'s canary, keeps a slot by its
  *  material alone, whatever its pieces now are; `colours=0`, `lab heroshade`'s canary, merges materials with vertex
- *  colours and without into one slot again). */
-export const HERO_AS_ONE = tunable('heroAsOne', { on: 1, colorMerge: 1, keep: 1, stale: 0, colours: 1 });
+ *  colours and without into one slot again; `apart=1`, `lab bothways`' canary, draws him in his pieces whole while a
+ *  gear change waits to be merged). */
+export const HERO_AS_ONE = tunable('heroAsOne', { on: 1, colorMerge: 1, keep: 1, stale: 0, colours: 1, apart: 0 });
 
 /** The slot's signature up to its pieces: what `stale` keeps a slot by. */
 const headOf = (signature: string): string => signature.slice(0, signature.indexOf('#'));
-
-interface HeroPart {
-  mesh: Mesh;
-  casts: boolean;
-  wholeGeo: Geometry;
-  /** rigid joint index into the unified skeleton, or -1 for a SkinnedMesh */
-  joint: number;
-  /** for a SkinnedMesh: maps local bone index -> unified skeleton index */
-  boneMap: Int32Array | null;
-  color: Color;
-  hasVertexColor: boolean;
-  uvRx: number;
-  uvRy: number;
-  uvOx: number;
-  uvOy: number;
-}
 
 interface BuiltSlot {
   mesh: SkinnedMesh;
@@ -60,14 +49,16 @@ interface BuiltSlot {
   /** each rung's geometry of the ladder (`heroLadder.ts`), its vertices under fewer triangles: none at 0 (whole),
    *  nor where no piece has fewer */
   rungs: (Geometry | null)[];
-  parts: readonly { wholeGeo: Geometry; baseVertex: number; vCount: number; mirrored: boolean }[];
+  parts: readonly SlotPart[];
   totalVertices: number;
   alphaTest: number;
   shadowOnly: boolean;
   /** what it was merged from (`partKey`s), by which a rebuild keeps it */
   signature: string;
-  /** its own bones: the joints and skins of its pieces alone */
+  /** its own bones: the joints and skins of its pieces alone, each piece's its own */
   skeleton: Skeleton;
+  /** its bones as built, while a piece of it is taken out (`takeOutOfSlot`) */
+  bonesBuilt: Bone[] | null;
   /** a merged material and its textures, its own */
   materials: Material[];
   textures: Texture[];
@@ -80,8 +71,9 @@ interface BuiltSlot {
 const IDENTITY = new Mat4();
 const SHADOW_MARGIN = 8;
 const REACH_SLACK = 1.5;
-/** Frames to stay on the unmerged hero pieces after `invalidate()` (gear/dye/hair swaps) so rapid stash edits never
- *  trigger a synchronous merged-mesh rebuild and GPU buffer stall on the drop frame (`lab village --only itemsDragged`). */
+/** Frames a gear, dye or hair change's own pieces are drawn on their own after `invalidate()`, the rest of him merged as
+ *  he was, so rapid stash edits never trigger a synchronous merged-mesh rebuild and GPU buffer stall on the drop frame
+ *  (`lab village --only itemsDragged`). */
 const REBUILD_DELAY_FRAMES = 24;
 const scratchPlace = new Mat4();
 const scratchNormal = new Mat3();
@@ -138,13 +130,13 @@ function readsOwnSpace(material: Material): boolean {
 }
 
 /** Why `mesh` can't be merged into a hero's unified skinned meshes, or null where it can (the lab's census says it
- *  beside a piece drawn apart). */
-export function apartBecause(mesh: Mesh): string | null {
+ *  beside a piece drawn apart); `layer`: the one it's to be on. */
+export function apartBecause(mesh: Mesh, layer = WORLD_LAYER): string | null {
   if (!mesh.isMesh || (mesh as unknown as InstancedMesh).isInstancedMesh) return 'instanced';
   if (mesh.onBeforeRender) return 'its own draw hook';
   if (mesh.renderOrder !== 0) return 'a draw order';
   if (mesh.userData.drawsAlone) return 'drawn alone';
-  if (mesh.layers.mask !== (1 << WORLD_LAYER)) return 'its layers';
+  if (mesh.layers.mask !== (1 << layer)) return 'its layers';
   const skinned = mesh as SkinnedMesh;
   if (skinned.isSkinnedMesh && (!skinned.skeleton || skinned.bindMode !== AttachedBindMode)) return 'its skin\'s bind';
   const material = mesh.material;
@@ -250,6 +242,9 @@ function slotKeyOf(mesh: Mesh, material: Material): SlotKeyResult {
   return { key, canColorMerge: true, uvRx: rx, uvRy: ry, uvOx: ox, uvOy: oy };
 }
 
+/** What a piece is merged from: its slot's look and its own part (`partKey`). */
+const pieceKey = (look: SlotKeyResult, part: HeroPart): string => `${look.key}@${partKey(part)}`;
+
 /** Builds a merged index attribute for `parts` using `'whole'`, a rung of the ladder (a number, `pieceRung`), or
  *  `'shadow'` (`coarseIndex`) indices, preserving triangle winding for mirrored rigid parts. Returns `null` for a rung
  *  when no part simplified. */
@@ -323,7 +318,7 @@ function mergeHeroSlotIndexed(
   alphaTest: number,
 ): {
   geometry: Geometry;
-  parts: { wholeGeo: Geometry; baseVertex: number; vCount: number; mirrored: boolean }[];
+  parts: SlotPart[];
   totalVertices: number;
 } {
   let count = 0;
@@ -335,7 +330,7 @@ function mergeHeroSlotIndexed(
   const colour = colourSize ? new Float32Array(count * colourSize) : null;
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
-  const partMeta: { wholeGeo: Geometry; baseVertex: number; vCount: number; mirrored: boolean }[] = [];
+  const partMeta: SlotPart[] = [];
   let at = 0;
 
   for (let n = 0; n < list.length; n++) {
@@ -345,7 +340,7 @@ function mergeHeroSlotIndexed(
     const skin = joint < 0 ? (mesh as SkinnedMesh) : null;
     const place = skin ? scratchPlace.copy(skin.bindMatrix) : scratchPlace.multiplyMatrices(rootInv, mesh.matrixWorld);
     const mirrored = !skin && place.determinant() < 0;
-    partMeta.push({ wholeGeo, baseVertex: at, vCount, mirrored });
+    partMeta.push({ mesh, wholeGeo, baseVertex: at, vCount, mirrored, ...bonesOf(part) });
 
     scratchNormal.getNormalMatrix(place);
     placeAll(wholeGeo.attributes.position, place, position, at);
@@ -444,7 +439,6 @@ const activeHeroes = new Set<HeroAsOne>();
 const castersByRoot = new WeakMap<Node, SkinnedMesh[]>();
 const EMPTY_CASTERS: readonly SkinnedMesh[] = [];
 const scratchHeroPos = new Vec3();
-const scratchJointOff = new Mat4();
 
 /** Syncs every live animated hero merge right before scene/lamp shadow rendering (after `viewArms`, death, remote,
  *  and Hall updates have settled). */
@@ -475,80 +469,6 @@ export function heroCastersOf(root: Node): readonly SkinnedMesh[] {
   return castersByRoot.get(root) ?? EMPTY_CASTERS;
 }
 
-/** A stable number for each skeleton a hero's skinned piece is bound to (for a slot's signature). */
-const skeletonIds = new WeakMap<Skeleton, number>();
-let nextSkeletonId = 0;
-function skeletonId(skeleton: Skeleton): number {
-  let id = skeletonIds.get(skeleton);
-  if (id === undefined) skeletonIds.set(skeleton, id = ++nextSkeletonId);
-  return id;
-}
-
-/** The numbers of `matrix` rounded, for a signature (by `Math.round`, which says -0 as 0: `toFixed` wrote a
- *  rounding's sign, and a piece's place read -0.00000 one frame and 0.00000 the next, so no slot was ever kept). */
-function matrixKey(matrix: Mat4): string {
-  let key = '';
-  for (const value of matrix.elements) key += `${Math.round(value * 1e4)},`;
-  return key;
-}
-
-/** What a piece is merged from, for a slot's signature: the mesh, its geometry, its material, its look in the merge and
- *  where it hangs from its joint (a rigid piece) or its bind (a skinned one). Two slots of the same signatures are the
- *  same vertices, so a slot whose pieces are all still there as they were is kept as it was built. */
-function partKey(part: HeroPart, jointNode: Node | null): string {
-  const { mesh, wholeGeo, color } = part;
-  const mat = mesh.material as Material;
-  let key = `${mesh.id}:${wholeGeo.id}.${wholeGeo.version}:${mat.id}:${part.casts ? 1 : 0}`
-    + `:${color.r.toFixed(4)},${color.g.toFixed(4)},${color.b.toFixed(4)}:${part.hasVertexColor ? 1 : 0}`
-    + `:${part.uvRx},${part.uvRy},${part.uvOx},${part.uvOy}`;
-  const skinned = mesh as SkinnedMesh;
-  if (skinned.isSkinnedMesh) {
-    key += `|s${skeletonId(skinned.skeleton)}.${skinned.skeleton.version}:${matrixKey(skinned.bindMatrix)}`;
-  } else if (jointNode) {
-    scratchJointOff.copy(jointNode.matrixWorld).invert().multiply(mesh.matrixWorld);
-    key += `|r${jointNode.id}:${matrixKey(scratchJointOff)}`;
-  }
-  return key;
-}
-
-/** The bones one slot's vertices are skinned to, gathered as its pieces are: each rigid piece's joint (bound where it
- *  stands now, in the hero root's space) and each skinned piece's own bones. */
-class SlotBones {
-  readonly bones: Bone[] = [];
-  readonly inverses: Mat4[] = [];
-  private readonly rigid = new Map<Node, number>();
-  private readonly skins = new Map<Skeleton, Int32Array>();
-
-  constructor(private readonly rootInv: Mat4) {}
-
-  /** The slot's bone for a rigid piece hanging on `node`. */
-  rigidJoint(node: Node): number {
-    let at = this.rigid.get(node);
-    if (at === undefined) {
-      at = this.bones.length;
-      this.bones.push(node as unknown as Bone);
-      this.inverses.push(new Mat4().multiplyMatrices(this.rootInv, node.matrixWorld).invert());
-      this.rigid.set(node, at);
-    }
-    return at;
-  }
-
-  /** The slot's bones for a skinned piece's skeleton, by the piece's own bone indices. */
-  skinMap(skeleton: Skeleton): Int32Array {
-    let map = this.skins.get(skeleton);
-    if (!map) {
-      map = new Int32Array(skeleton.bones.length);
-      for (let b = 0; b < skeleton.bones.length; b++) {
-        map[b] = this.bones.length;
-        this.bones.push(skeleton.bones[b]);
-        this.inverses.push(skeleton.boneInverses[b].clone());
-      }
-      this.skins.set(skeleton, map);
-    }
-    return map;
-  }
-}
-
 /** Manages the merged Bulwark indexed skinned meshes and unified shadow casters for one animated hero. Each slot has a
  *  skeleton of its own, so a gear change rebuilds only the slots whose pieces changed: merged again whole, a swap of
  *  the worn weapon took 40 to 70 ms of merging and the engine's uploads of every slot in the frame after the drop. */
@@ -556,13 +476,13 @@ export class HeroAsOne {
   private slots: BuiltSlot[] = [];
 
   /** Original hero pieces currently hidden onto `CROWD_LAYER` and represented by `this.slots`. */
-  private mergedPieces: Mesh[] = [];
-  private mergedLayers: number[] = [];
-  private mergedUnplaced: Mesh[] = [];
-  private mergedCasts: boolean[] = [];
-  private mergedMats: Material[] = [];
+  private mergedPieces: MergedPiece[] = [];
+  /** what a piece taken out of his slots hangs on there, made with his first slots */
+  private gone: Node | null = null;
 
   private dirty = true;
+  /** whether a gear change is to be looked for in every merged piece at the next `sync` */
+  private gearChanged = false;
   private deferFrames = 0;
   private paused = false;
   private muted: Set<Node> | null = null;
@@ -625,18 +545,19 @@ export class HeroAsOne {
     return this.obj.getWorldPosition(scratchHeroPos).distanceTo(camPos);
   }
 
-  /** Marks the merge dirty (e.g. gear, dye, or hair change), immediately restoring original pieces so the change
-   *  renders with zero frame stall, then deferring the merged rebuild until edits settle. */
+  /** Marks the merge dirty (e.g. gear, dye, or hair change). What changed is drawn on its own from the next frame,
+   *  found there among his pieces (`takeOutChanged`), and the rest of him goes on as he was merged; he's merged again
+   *  once edits settle, so the change renders with no frame stall. Drawn in his pieces whole till then, he lost the
+   *  rung he's drawn from, and what had nothing to do with the change flickered: his eyes, the wraps on his wrists. */
   invalidate(defer = true): void {
     // A look change keeps the outfit. Reuse its slots at the very next draw:
     // the glow samples local coordinates, which differ on unmerged pieces.
     if (!defer) {
       this.setAside();
       this.deferFrames = 0;
-    } else if (this.built) {
-      this.setAside();
-      this.deferFrames = REBUILD_DELAY_FRAMES;
-    } else if (this.deferFrames > 0) {
+    } else if (this.built || this.deferFrames > 0) {
+      if (HERO_AS_ONE.apart) this.setAside();
+      this.gearChanged = true;
       this.deferFrames = REBUILD_DELAY_FRAMES;
     }
     this.dirty = true;
@@ -647,12 +568,9 @@ export class HeroAsOne {
     return this.built;
   }
 
-  /** Something he takes up drawn on its own till changes settle, then merged with him, who stays merged meanwhile:
-   *  taken apart for it, the wraps on his wrists and the shine in his eyes went for those frames. */
-  joins(): void {
-    if (!this.built) return this.invalidate();
-    this.deferFrames = REBUILD_DELAY_FRAMES;
-    this.dirty = true;
+  /** The pieces of him drawn by his merged body now (a harness's: a gear change takes out what changed alone). */
+  get piecesMerged(): number {
+    return this.built ? this.mergedPieces.length : 0;
   }
 
   /** Whether he's drawn merged now, with no change waiting out its rebuild's delay (read by `lab village`). */
@@ -716,11 +634,8 @@ export class HeroAsOne {
     }
     if (this.deferFrames > 0) {
       this.deferFrames--;
-      // (still merged as something joins him: a piece of him changed meanwhile is drawn as it is)
-      if (this.built && this.mergedStateChanged()) this.setAside();
-      return;
-    }
-    if (this.dirty || !this.built || this.mergedStateChanged()) {
+      if (this.built) this.takeOutChanged();
+    } else if (this.dirty || !this.built || this.mergedPieces.some((piece) => this.pieceChanged(piece))) {
       this.rebuild();
     }
     if (!this.built) return;
@@ -748,20 +663,52 @@ export class HeroAsOne {
     this.clear();
   }
 
-  /** Fast per-frame check that every merged piece still has the visibility, shadow casting, and material instance it
-   *  was built with. (Material property updates on exact-bucket materials flow directly without rebuilding.) */
-  private mergedStateChanged(): boolean {
-    const pieces = this.mergedPieces;
-    const root = this.model.root;
-    const crowdMask = 1 << CROWD_LAYER;
-    for (let i = 0; i < pieces.length; i++) {
-      const piece = pieces[i];
-      if (!shownUnder(piece, root)) return true;
-      if (piece.castShadow !== this.mergedCasts[i]) return true;
-      if (piece.material !== this.mergedMats[i]) return true;
-      if (piece.layers.mask !== crowdMask) return true;
+  /** Fast per-frame check whether a merged piece has the visibility, shadow casting, and material instance it was
+   *  built with no more. (Material property updates on exact-bucket materials flow directly without rebuilding.) */
+  private pieceChanged({ mesh, casts, material }: MergedPiece): boolean {
+    return !shownUnder(mesh, this.model.root) || mesh.castShadow !== casts || mesh.material !== material
+      || mesh.layers.mask !== 1 << CROWD_LAYER;
+  }
+
+  /** The merged pieces that changed drawn on their own (or not at all, a piece taken off), taken out of his slots, which
+   *  go on drawing the rest of him. A gear change's are looked for once by what each was merged from too: one moved to
+   *  another joint, or its geometry another. */
+  private takeOutChanged(): void {
+    const looked = this.gearChanged;
+    this.gearChanged = false;
+    const changed = this.mergedPieces.filter((piece) =>
+      this.pieceChanged(piece) || (looked && this.keyNow(piece.mesh) !== piece.key));
+    if (!changed.length) return;
+    this.mergedPieces = this.mergedPieces.filter((piece) => !changed.includes(piece));
+    for (const piece of changed) {
+      restorePiece(piece);
+      for (const slot of this.slots) takeOutOfSlot(slot, piece.mesh, this.gone!);
     }
-    return false;
+  }
+
+  /** What a merged piece would be merged from now, or none where it couldn't be. */
+  private keyNow(mesh: Mesh): string {
+    if (apartBecause(mesh, CROWD_LAYER)) return '';
+    const look = slotKeyOf(mesh, mesh.material as Material);
+    return pieceKey(look, this.partOf(mesh, look));
+  }
+
+  /** `mesh` as a slot is merged of it, its bones not given yet. */
+  private partOf(mesh: Mesh, look: SlotKeyResult): HeroPart {
+    const mat = mesh.material as Material;
+    return {
+      mesh,
+      casts: mesh.castShadow || !!this.muted?.has(mesh),
+      wholeGeo: wholeGeometryOf(mesh),
+      joint: -1,
+      boneMap: null,
+      color: mat instanceof LitMaterial ? mat.color : new Color(1, 1, 1),
+      hasVertexColor: mat.vertexColors,
+      uvRx: look.uvRx,
+      uvRy: look.uvRy,
+      uvOx: look.uvOx,
+      uvOy: look.uvOy,
+    };
   }
 
   /** whether his slots were last handed to the engine's pool (`HERO_CLUSTERS.on`) */
@@ -880,26 +827,12 @@ export class HeroAsOne {
 
   /** The merged pieces put back on the layers they had and as placed as before they were merged. */
   private restorePieces(): void {
-    const crowdMask = 1 << CROWD_LAYER;
-    for (const piece of this.mergedUnplaced) {
-      delete piece.userData.unplaced;
-      piece.matrixWorldNeedsUpdate = true;
-    }
-    for (let i = 0; i < this.mergedPieces.length; i++) {
-      // Only restore if the piece is still on CROWD_LAYER (avoid clobbering HIDDEN_LAYER/ARMS_LAYER set by viewArms).
-      if (this.mergedPieces[i].layers.mask === crowdMask) {
-        this.mergedPieces[i].layers.mask = this.mergedLayers[i];
-      }
-    }
+    for (const piece of this.mergedPieces) restorePiece(piece);
     this.mergedPieces = [];
-    this.mergedLayers = [];
-    this.mergedUnplaced = [];
-    this.mergedCasts = [];
-    this.mergedMats = [];
   }
 
   /** The pieces drawn on their own again and the merged meshes taken out of the scene, their slots kept for the next
-   *  rebuild to use again (`invalidate`, `pause`): dropped, a gear swap with the inventory open (#1113) left the
+   *  rebuild to use again (`pause`): dropped, a gear swap with the inventory open (#1113) left the
    *  rebuild nothing to keep, and every slot was merged anew. */
   private setAside(): void {
     if (!this.built) return;
@@ -944,7 +877,8 @@ export class HeroAsOne {
     }
   }
 
-  private *slotsFor(pieces: Mesh[]): Generator<BuiltSlot, void, undefined> {
+  /** His slots for his pieces as they are now, each kept from before or made; `pieces` is given those merged. */
+  private *slotsFor(pieces: MergedPiece[]): Generator<BuiltSlot, void, undefined> {
     // (the slots built before kept by their signatures: a slot whose pieces are all as they were is used again)
     const kept = new Map<string, BuiltSlot>();
     for (const slot of this.slots) kept.set(slot.signature, slot);
@@ -960,11 +894,12 @@ export class HeroAsOne {
     this.obj.updateMatrixWorld(true);
     const rootInv = this.obj.matrixWorld.clone().invert();
 
+    const meshes: Mesh[] = [];
     root.traverse((o) => {
       const m = o as Mesh;
-      if (m.isMesh && shownUnder(m, root) && mergeable(m)) pieces.push(m);
+      if (m.isMesh && shownUnder(m, root) && mergeable(m)) meshes.push(m);
     });
-    if (pieces.length < 2) {
+    if (meshes.length < 2) {
       for (const slot of kept.values()) dropSlot(slot);
       castersByRoot.delete(this.obj);
       this.built = false;
@@ -975,8 +910,6 @@ export class HeroAsOne {
       canColorMerge: boolean;
       baseMat: Material;
       parts: HeroPart[];
-      /** each part's joint node (a rigid piece's), null for a skinned piece */
-      joints: (Node | null)[];
       uniqueSignature: string | null;
       multipleLooks: boolean;
       alphaTest: number;
@@ -985,28 +918,18 @@ export class HeroAsOne {
     const sceneBuckets = new Map<string, SceneBucket>();
     // (the casters by side, and the skinned body apart from the rigid pieces: a weapon or a plate swapped makes the rigid
     // one again alone, where merged as one every caster of the body was merged and handed over again)
-    const shadowBuckets = new Map<string, { side: Side; parts: HeroPart[]; joints: (Node | null)[] }>();
+    const shadowBuckets = new Map<string, { side: Side; parts: HeroPart[] }>();
 
-    for (const mesh of pieces) {
+    for (const mesh of meshes) {
       const mat = mesh.material as Material;
       const skinned = mesh as SkinnedMesh;
-      const jointNode = skinned.isSkinnedMesh ? null : mesh.userData.sculpted && mesh.parent ? mesh.parent : mesh;
-
       const sk = slotKeyOf(mesh, mat);
-      const litColor = mat instanceof LitMaterial ? mat.color : new Color(1, 1, 1);
-      const part: HeroPart = {
-        mesh,
-        casts: mesh.castShadow || !!this.muted?.has(mesh),
-        wholeGeo: wholeGeometryOf(mesh),
-        joint: -1,
-        boneMap: null,
-        color: litColor,
-        hasVertexColor: mat.vertexColors,
-        uvRx: sk.uvRx,
-        uvRy: sk.uvRy,
-        uvOx: sk.uvOx,
-        uvOy: sk.uvOy,
-      };
+      const part = this.partOf(mesh, sk);
+      const litColor = part.color;
+      pieces.push({
+        mesh, key: pieceKey(sk, part), layers: mesh.layers.mask, casts: mesh.castShadow, material: mat,
+        unplaced: !!mesh.userData.sculpted && !skinned.isSkinnedMesh,
+      });
 
       let bucket = sceneBuckets.get(sk.key);
       const lookSig = `${litColor.r.toFixed(4)},${litColor.g.toFixed(4)},${litColor.b.toFixed(4)}`
@@ -1016,7 +939,6 @@ export class HeroAsOne {
           canColorMerge: sk.canColorMerge,
           baseMat: mat,
           parts: [part],
-          joints: [jointNode],
           uniqueSignature: lookSig,
           multipleLooks: false,
           alphaTest: mat.alphaTest,
@@ -1024,7 +946,6 @@ export class HeroAsOne {
         sceneBuckets.set(sk.key, bucket);
       } else {
         bucket.parts.push(part);
-        bucket.joints.push(jointNode);
         if (bucket.uniqueSignature !== lookSig) bucket.multipleLooks = true;
       }
 
@@ -1033,29 +954,24 @@ export class HeroAsOne {
       if (part.casts) {
         const shadowKey = `${mat.side}|${skinned.isSkinnedMesh ? 'skinned' : 'rigid'}`;
         let shadow = shadowBuckets.get(shadowKey);
-        if (!shadow) shadowBuckets.set(shadowKey, shadow = { side: mat.side, parts: [], joints: [] });
+        if (!shadow) shadowBuckets.set(shadowKey, shadow = { side: mat.side, parts: [] });
         shadow.parts.push(part);
-        shadow.joints.push(jointNode);
       }
     }
 
-    /** The slot of `signature` kept from before, or made of `parts` now (their joints and bones its own). */
-    const slotOf = (signature: string, parts: HeroPart[], joints: (Node | null)[],
+    /** The slot of `signature` kept from before (what was taken out of it back in), or made of `parts` now. */
+    const slotOf = (signature: string, parts: HeroPart[],
       make: (bones: SlotBones, parts: HeroPart[]) => BuiltSlot): BuiltSlot => {
       const old = HERO_AS_ONE.keep ? kept.get(signature) ?? stale.get(headOf(signature)) : undefined;
       if (old && kept.get(old.signature) === old) {
         kept.delete(old.signature);
         this.lastRebuild.kept++;
+        putBackInSlot(old);
         return old;
       }
       this.lastRebuild.made++;
       const bones = new SlotBones(rootInv);
-      const own = parts.map((part, at) => {
-        const skinned = part.mesh as SkinnedMesh;
-        const joint = joints[at];
-        if (skinned.isSkinnedMesh) return { ...part, joint: -1, boneMap: bones.skinMap(skinned.skeleton) };
-        return { ...part, joint: bones.rigidJoint(joint!), boneMap: null };
-      });
+      const own = parts.map((part) => bones.boned(part));
       const slot = madeAside(() => make(bones, own));
       slot.signature = signature;
       return slot;
@@ -1081,8 +997,8 @@ export class HeroAsOne {
     for (const [key, bucket] of sceneBuckets) {
       const bakeColor = bucket.canColorMerge && bucket.multipleLooks;
       const signature = `scene|${key}|${bakeColor ? 1 : 0}|${bucket.parts[0].mesh.receiveShadow ? 1 : 0}#`
-        + bucket.parts.map((part, at) => partKey(part, bucket.joints[at])).join(';');
-      yield slotOf(signature, bucket.parts, bucket.joints, (bones, parts) => {
+        + bucket.parts.map(partKey).join(';');
+      yield slotOf(signature, bucket.parts, (bones, parts) => {
         let mat = bucket.baseMat;
         const materials: Material[] = [];
         const textures: Texture[] = [];
@@ -1106,8 +1022,8 @@ export class HeroAsOne {
     for (const [shadowKey, shadow] of shadowBuckets) {
       const side = shadow.side;
       const signature = `shadow|${shadowKey}#`
-        + shadow.parts.map((part, at) => partKey(part, shadow.joints[at])).join(';');
-      yield slotOf(signature, shadow.parts, shadow.joints, (bones, parts) => {
+        + shadow.parts.map(partKey).join(';');
+      yield slotOf(signature, shadow.parts, (bones, parts) => {
         const cleanParts = parts.map((p) => ({ ...p, uvRx: 1, uvRy: 1, uvOx: 0, uvOy: 0 }));
         const merged = mergeHeroSlotIndexed(cleanParts, rootInv, false, false, 'shadow', 0);
         const skeleton = new Skeleton(bones.bones, bones.inverses);
@@ -1122,7 +1038,7 @@ export class HeroAsOne {
   }
 
   private rebuild(): void {
-    const pieces: Mesh[] = [];
+    const pieces: MergedPiece[] = [];
     const slots = Array.from(this.slotsFor(pieces));
     if (!slots.length) return;
 
@@ -1140,20 +1056,11 @@ export class HeroAsOne {
       slot.mesh.userData.reach = slot.mesh.castShadow ? shadowReach : sceneReach;
     }
 
-    const layers: number[] = [];
-    const unplaced: Mesh[] = [];
-    const casts: boolean[] = [];
-    const mats: Material[] = [];
-    for (const mesh of pieces) {
-      layers.push(mesh.layers.mask);
-      casts.push(mesh.castShadow);
-      mats.push(mesh.material as Material);
+    for (const { mesh, unplaced } of pieces) {
       mesh.layers.set(CROWD_LAYER);
-      if (mesh.userData.sculpted && !(mesh as SkinnedMesh).isSkinnedMesh) {
-        mesh.userData.unplaced = true;
-        unplaced.push(mesh);
-      }
+      if (unplaced) mesh.userData.unplaced = true;
     }
+    this.gone ??= madeAside(() => goneNode(this.obj));
 
     const holder = holderOf();
     for (const slot of slots) {
@@ -1165,10 +1072,7 @@ export class HeroAsOne {
     else castersByRoot.delete(this.obj);
     this.slots = slots;
     this.mergedPieces = pieces;
-    this.mergedLayers = layers;
-    this.mergedUnplaced = unplaced;
-    this.mergedCasts = casts;
-    this.mergedMats = mats;
+    this.gearChanged = false;
     this.built = true;
     this.refreshIndices(shadowDetailVersion(), shadowsWhole());
   }
@@ -1188,6 +1092,7 @@ function builtSlot(mesh: SkinnedMesh, merged: ReturnType<typeof mergeHeroSlotInd
     shadowOnly,
     signature: '',
     skeleton,
+    bonesBuilt: null,
     materials,
     textures,
     indexVersion: -1,

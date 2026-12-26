@@ -632,7 +632,10 @@ export class Draws {
       // triangle, and left out of these, a hero's were never written again and he cast his whole body for good)
       casterHanded(mesh),
       // (a caster named on the geometry, `userData.caster`: a pooled piece of a hero's names the sun's rung there)
-      this.geometries.idOf((mesh.geometry.userData.caster as Geometry | undefined) ?? mesh.geometry));
+      this.geometries.idOf((mesh.geometry.userData.caster as Geometry | undefined) ?? mesh.geometry),
+      // (hung on other bones, its records name another skin: left out, a hero's gear just taken off stayed in his
+      // merged body till he was merged again)
+      (mesh as SkinnedMesh).skeleton?.hung ?? 0);
     return under;
   }
 
@@ -740,9 +743,11 @@ export class Draws {
     r[at + 3] = count;
     r[at + 4] = set;
     r[at + 5] = bones;
-    // (a body moved by its bones casts only where the game says; the village's still things cast whatever a
-    // level's least caster: `TUNE.castAll`)
-    const still = !(mesh as SkinnedMesh).isSkinnedMesh;
+    // (a body moved by its bones casts only where the game says, a player's rigid pieces too: taken for still things,
+    // the ranger's hat, which casts nothing, shaded his cheek and shoulder whenever it was drawn on its own; the
+    // village's still things cast whatever a level's least caster: `TUNE.castAll`)
+    const mover = movesThroughLamps(mesh);
+    const still = !(mesh as SkinnedMesh).isSkinnedMesh && !mover;
     const casts = cast !== 'none' && (mesh.castShadow || (TUNE.castAll && mesh.receiveShadow && still
       && radiusOf(mesh) >= (grade.casterLeast ?? 0)));
     const sees = this.seeKinds.flagsOf(material);
@@ -759,7 +764,7 @@ export class Draws {
       | (kitOf(material) && bodiesKeptColour() ? KEEPS_COLOUR : 0)
       // (what bears lettering: drawn again at the screen's pixels where the scene is at a share of them)
       | (TUNE.sharpDrawn && isLettered(material) ? SHARP : 0)
-      | (movesThroughLamps(mesh) ? MOVER : 0);
+      | (mover ? MOVER : 0);
     if (flags & SOLID && this.counting) this.solid++;
     // (his arms through his eyes: by their own view, never culled by the world's, casting nothing)
     if (role === 'arms' && cast !== 'only') {

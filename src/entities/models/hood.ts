@@ -10,6 +10,7 @@ import {
   Attribute, CatmullRom3, DynamicDrawUsage, Geometry, Mat4, Material, Mesh, Node, Vec3,
 } from '../../engine/api/index.ts';
 import { isDrapeAfar } from './armor';
+import { fineRungs } from './fineRungs';
 
 /** `?cloth=0` holds the hood at its cut shape, as the sleeves are */
 const CLOTH = typeof location === 'undefined' || !/[?&]cloth=0/.test(location.search);
@@ -207,6 +208,18 @@ export class HoodCloth {
         }
       }
     }
+    this.layAsCut();
+  }
+
+  /** The meshes laid as the cloth is cut. His pieces' fewer triangles are made once, before he's first stepped
+   *  (`farDetail.ts`): of a cloth whose points were all still at nought they came to none, and past 3 m the hood's
+   *  lining, its roll and its cords weren't drawn at all. */
+  private layAsCut(): void {
+    const { joint } = this.o;
+    for (let i = 0; i < this.n; i++) {
+      _p.fromArray(this.rest, i * 3).applyMatrix4(joint.matrixWorld).toArray(this.pos, i * 3);
+    }
+    this.write();
   }
 
   /** the free cloth laid clear of the body as the rig stands at rest, and its rest in the body's space there */
@@ -275,6 +288,7 @@ export class HoodCloth {
     const mesh = new Mesh(g, m);
     mesh.castShadow = shadow; mesh.receiveShadow = true;
     mesh.userData.hoodPart = true;
+    fineRungs(g);   // its cords lie along its cloth, millimetres thick
     mesh.frustumCulled = false;   // it moves off its bind bounds
     this.o.joint.add(mesh);
     this.meshes.push(mesh);

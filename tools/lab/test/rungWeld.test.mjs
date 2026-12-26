@@ -46,7 +46,9 @@ test('welding joins the corners each triangle had of its own', async () => {
   const ball = unindexedBall(16, 24, 0.3);
   const joined = welded(ball.index, ball.positions, ball.looks);
   assert.equal(joined.index.length, ball.index.length - 24 * 2 * 3, 'the poles\' triangles of no size dropped');
-  assert.ok(joined.back.length <= 15 * 24 + 2 + 24, `${joined.back.length} points kept`);
+  // (a point a place, but for the map's seam down one side and the poles, each of whose triangles has its own of it)
+  assert.ok(joined.back.length <= 15 * 25 + 2 * 25, `${joined.back.length} points kept`);
+  assert.equal(new Set(joined.place).size, 15 * 24 + 2, 'a place for each of the ball\'s points');
   assert.equal(joined.positions.length, joined.back.length * 3);
 });
 
