@@ -2,7 +2,8 @@
 
 The rest of the commands are in [`COMMANDS.md`](../COMMANDS.md).
 
-`--village --home` includes one fixed view of Odo's five mechanisms. It times the full 3.6 seconds from each
+`--village --home` includes a fixed view for each set of five mechanisms. The workshop set covers
+Star finder, Lark harp, Spinning wheel, Herbalist’s chest and Songbird box. It times the full 3.6 seconds from each
 press and then all five together. At 1.4 seconds it checks that every expected layer is visible. After the
 tail it checks that the temporary layers are gone. Compare the effects stage and GPU alongside frame time.
 The GPU queue from the untimed settling steps drains before each phase. The Use handler line times the

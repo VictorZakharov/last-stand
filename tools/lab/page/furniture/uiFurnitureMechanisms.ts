@@ -1,4 +1,4 @@
-// The five winding actions. Read the placed joints after Use and after settling back.
+// The winding actions. Read the placed joints after Use and after settling back.
 // Film on the same clock as the checks with the camera just past the hero's shoulder.
 import { showOverlays, showPanels, stageCamera } from '../../../../src/core/renderer';
 import { type Mechanism, mechanismIds } from '../../../../src/furniture/data/joinery';
@@ -17,6 +17,11 @@ import type { Steps } from '../uiKit';
 import { furnitureState, inHome, pictures, pieceHidden } from './uiFurnitureKit';
 
 const joints: Record<Mechanism, string[]> = {
+  apothecary: ['Pestle'],
+  harp: Array.from({ length: 7 }, (_, i) => 'String ' + (1 + i * 3)).flatMap(s => [s + ':1', s + ':-1']),
+  music: ['Gold lark', 'Feathers -1', 'Feathers 1'],
+  telescope: ['Brass tube'],
+  wheel: ['Flywheel'],
   beacon: ['Vesper crystal', 'Vesper ring 0'],
   clock: ['Hour hand', 'Minute hand', 'Pendulum', 'Great wheel', 'Pinion'],
   orrery: ['Meridian', 'Sun gear', ...Array.from({ length: 5 }, (_, i) => 'Planet ' + i)],
@@ -85,8 +90,10 @@ async function play(lab: Lab, id: Mechanism, film: boolean) {
   if (!isShown(piece) || piece.userData.stored) throw new Error('hidden mechanism ' + id);
   if (id === 'clock') await clockChecks(lab, piece);
   const parts = joints[id].map(name => track(piece, name));
-  const height = { clock: 1.29, beacon: .97, tideGlobe: .76, orrery: .93, voyager: 1 }[id];
-  const distance = { clock: 4.03, beacon: 3.26, tideGlobe: 2.27, orrery: 2.94, voyager: 3.41 }[id];
+  const height = { apothecary: 1.14, music: 1.15, harp: 1.05, telescope: 1.4, wheel: .74,
+    clock: 1.29, beacon: .97, tideGlobe: .76, orrery: .93, voyager: 1 }[id];
+  const distance = { apothecary: 3.89, music: 3.56, harp: 3.71, telescope: 4.68, wheel: 2.57,
+    clock: 4.03, beacon: 3.26, tideGlobe: 2.27, orrery: 2.94, voyager: 3.41 }[id];
   for (let i = 0; i < 135; i++) {
     const progress = .5 - .5 * Math.cos(Math.PI * i / 134);
     const yaw = id === 'clock' ? .53 - .43 * progress : .78 - .6 * progress;
@@ -129,7 +136,7 @@ async function play(lab: Lab, id: Mechanism, film: boolean) {
   if (!object.away?.()) throw new Error('Stored piece still takes Use ' + id);
 }
 
-/** Check all five designs or film a selection at 30 fps with Use at 0.4 seconds. */
+/** Check all designs or film a selection at 30 fps with Use at 0.4 seconds. */
 export function mechanismsState({ order, screen, film }: { order: number; screen: string; film?: Mechanism[] }): Steps {
   return furnitureState({
     order,
@@ -157,6 +164,6 @@ export function mechanismsState({ order, screen, film }: { order: number; screen
         showOverlays(true);
       }
     }),
-    canary: pieceHidden('hidden mechanism', film?.[0] ?? 'beacon'),
+    canary: pieceHidden('hidden mechanism', film?.[0] ?? mechanismIds[0]),
   });
 }

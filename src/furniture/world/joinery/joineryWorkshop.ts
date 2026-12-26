@@ -144,27 +144,30 @@ export function loom(g: Node, m: Paint) {
   }
 }
 
-export function wheel(g: Node, m: Paint) {
+export function wheel(g: Node, m: Paint, live = false) {
   for (const s of sides) for (const t of sides) leg(g, .434 * s, .214 * t, .33);
   soft(g, m.walnut, 0, .343, 0, 1.147, .084, .527, .02);
   panel(g, m.inlay, 0, .343, .266, 1.076, .062);
   const hub = group(g, -.227, .819, 0);
+  const fly = group(g, -.227, .819, 0);
+  fly.name = 'Flywheel';
   for (const s of sides) {
     bar(hub, m.oak, .032, [0, -.438, s * .164], [0, .092, s * .141]);
     bead(hub, m.brass, 0, .111, s * .14, .041);
-    hoop(hub, 0, 0, s * .041, .364, .018);
-    hoop(hub, 0, 0, s * .042, .392, .011);
+    hoop(fly, 0, 0, s * .041, .364, .018);
+    hoop(fly, 0, 0, s * .042, .392, .011);
   }
   bar(hub, m.walnut, .058, [0, 0, -.2], [0, 0, .201]);
-  flower(hub, 0, 0, .206, .051);
+  flower(fly, 0, 0, .206, .051);
   for (let i = 0; i < 14; i++) {
-    const spoke = group(hub, 0, 0, 0);
+    const spoke = group(fly, 0, 0, 0);
     spoke.rotation.z = tau * i / 14;
     turned(spoke, m.oak, 0, 0, 0, [[.019, .046], [.013, .111], [.025, .157], [.012, .214], [.01, .364], [.022, .391]]);
     for (const y of [.115, .169, .332]) rim(spoke, y, y === .169 ? .024 : .012, .003);
     bead(spoke, m.jade, 0, .378, .056, .014);
     bar(spoke, m.walnut, .019, [0, .377, -.049], [0, .377, .049]);
   }
+  if (live) keepApart(fly, true);
   for (const x of [.214, .484]) {
     turned(g, m.oak, x, .38, 0, [[.047, 0], [.028, .085], [.024, .506], [.036, .541], [.019, .68]]);
     bead(g, m.brass, x, 1.058, 0, .034);

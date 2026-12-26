@@ -4,8 +4,13 @@ import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import type { Texture } from '../../engine/api/index.ts';
 import type { Mechanism } from '../data/joinery';
 
-export type Dial = 'hours' | 'compass' | 'corona';
+export type Dial = 'hours' | 'compass' | 'corona' | 'whale';
 export const strands = {
+  shoots: ['leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'ember', 'ember', 'ember'],
+  strings: ['rose', 'ember', 'rose', 'ember', 'rose', 'ember', 'rose'],
+  flight: ['ember', 'surf', 'ember'],
+  rays: ['ice', 'iris', 'ice'],
+  silk: ['ember', 'rose', 'ember', 'ember', 'rose', 'ember'],
   surf: ['surf', 'surf', 'surf', 'surf', 'surf', 'surf'],
   orbits: ['ice', 'ember', 'ice', 'ember', 'ice'],
   course: ['ember'],
@@ -14,7 +19,12 @@ export const strands = {
 export type Trail = keyof typeof strands;
 export type Pattern = Dial | Trail;
 export const patterns: Record<Mechanism, Pattern[]> = {
+  apothecary: ['shoots'],
   beacon: ['petals'],
+  harp: ['strings'],
+  music: ['flight'],
+  telescope: ['rays', 'whale'],
+  wheel: ['silk'],
   clock: ['hours'],
   orrery: ['orbits', 'corona'],
   tideGlobe: ['course', 'compass'],
@@ -34,8 +44,10 @@ export function artFor(key: Pattern): Texture {
   return map;
 }
 
-type Ink = 'surf' | 'ember' | 'ice' | 'iris';
+type Ink = 'surf' | 'ember' | 'ice' | 'iris' | 'leaf' | 'rose';
 const colours = {
+  leaf: ['#f6ffc4', '#7bff65', '#00cb75'],
+  rose: ['#ffecdf', '#ff6589', '#cc135f'],
   surf: ['#dbfff8', '#22cfde', '#0757ae'],
   ember: ['#fff6ce', '#ffb238', '#fb4806'],
   ice: ['#f6ffff', '#50e5ff', '#2473ed'],
@@ -87,6 +99,55 @@ const tau = Math.PI * 2;
 function engraving(kind: Dial) {
   const canvas = canvasOf(512), ctx = ctx2d(canvas);
   ctx.translate(256, 256);
+  if (kind === 'whale') {
+    // A cetacean mapped as a constellation. Thin contours between the stars
+    // leave the room visible through its fins, flukes and pleated throat.
+    ctx.shadowColor = '#428bff';
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#70bcff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-212, -21);
+    ctx.bezierCurveTo(-210, -99, -83, -104, 12, -38);
+    ctx.bezierCurveTo(69, 1, 115, 29, 156, -49);
+    ctx.bezierCurveTo(127, -51, 119, -84, 111, -118);
+    ctx.quadraticCurveTo(155, -109, 168, -79);
+    ctx.quadraticCurveTo(192, -108, 227, -93);
+    ctx.quadraticCurveTo(203, -51, 177, -46);
+    ctx.bezierCurveTo(161, 30, 97, 76, 1, 64);
+    ctx.quadraticCurveTo(18, 92, 63, 119);
+    ctx.quadraticCurveTo(-17, 123, -67, 72);
+    ctx.quadraticCurveTo(-202, 63, -212, -21);
+    ctx.fillStyle = '#3831ae61';
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      ctx.moveTo(-207 + i * 4, -12 + i * 9);
+      ctx.quadraticCurveTo(-177, 18 + i * 11, -78, 26 + i * 10);
+    }
+    ctx.moveTo(-67, 72);
+    ctx.lineTo(-84, 43);
+    ctx.lineTo(-25, 33);
+    ctx.lineTo(1, 64);
+    ctx.stroke();
+    const stars = [[-204,-43], [-129,-79], [-114,9], [-31,-58], [-25,33], [55,1],
+      [92,49], [156,-49], [168,-79], [112,-117]];
+    ctx.beginPath();
+    for (const [x, y] of stars) ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.fillStyle = '#fffbdc';
+    for (const [x, y] of [...stars, [-120,-143], [11,-109], [155,94], [-64,113], [215,-89]]) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 ? 3.6 : 13;
+        ctx.lineTo(x + r * Math.cos(i * tau / 8), y + 1.37 * r * Math.sin(i * tau / 8));
+      }
+      ctx.fill();
+    }
+    return textureFromCanvas(canvas);
+  }
   const compass = kind === 'compass', corona = kind === 'corona';
   const steps = compass ? 64 : 60;
   ctx.strokeStyle = compass ? '#75eaff' : '#ffa347';

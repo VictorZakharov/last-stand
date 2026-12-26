@@ -439,11 +439,16 @@ function winding(id: string): Scene {
 }
 
 const SCENES: Record<string, Scene> = {
+  windApothecary: winding('apothecary'),
   windBeacon: winding('beacon'),
   windClock: winding('clock'),
+  windHarp: winding('harp'),
+  windMusic: winding('music'),
   windOrrery: winding('orrery'),
+  windTelescope: winding('telescope'),
   windTideGlobe: winding('tideGlobe'),
   windVoyager: winding('voyager'),
+  windWheel: winding('wheel'),
   lantern: lantern(9.25),
   lanternRecall: lantern(4.9),
   ...Object.fromEntries(Object.entries(songTimes).map(([id, at]) => [id, {

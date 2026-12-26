@@ -75,6 +75,163 @@ export function perform(id: Mechanism, owner: Node) {
   }
   function make(): Pose {
     switch (id) {
+      case 'telescope': {
+        const tube = joint('Brass tube'), light = glow(0x68afff, 1.86, .21);
+        const rays = ribbons(owner, rests, 'rays'), whale = dial(owner, rests, 'whale', 2.21, 0);
+        return (t, last) => {
+          const aim = ease(t / .72) * ease((DURATION - t) / .62);
+          const cast = ease((t - .5) / .39) * ease((3.17 - t) / .32);
+          const swim = ease((t - .71) / 2.16), rise = Math.sin(tau * swim);
+          const x = .61 - .69 * swim, y = .071 * rise;
+          tube.rotation.z = -1.032 + aim * (.46 + .59 * swim);
+          const size = ease((t - .72) / .56) * ease((3.01 - t) / .51);
+          whale(1.51 * size, .14 * Math.cos(tau * swim), size, x, y);
+          light(.46 * cast);
+          const az = -tube.rotation.z, dx = Math.sin(az), dy = Math.cos(az);
+          for (let i = 0; i < 3; i++) {
+            rays(i, .042 * cast, .83 * cast, (p, u) => {
+              const a = tau * i / 3 + 5 * t + u * 1.8, r = .064 + u * .18;
+              const d = .65 + u * cast * (.94 / dy - .65);
+              p.set(dx * d + r * dy * Math.cos(a), 1.281 + dy * d - r * dx * Math.cos(a), r * Math.sin(a));
+            });
+          }
+          samples(last, t, 60, (_, i) => {
+            glint(owner, .65 * dx, 1.281 + .65 * dy, 0, foam, .14 * cast, .12);
+            glint(owner, x + .57 * Math.sin(2.4 * i), 2.21 + y + .34 * Math.cos(i), .03,
+              i % 2 ? lilac : sea, .053 * size, .52, .13);
+          });
+        };
+      }
+      case 'music': {
+        const bird = joint('Gold lark'), left = joint('Feathers -1'), right = joint('Feathers 1');
+        const trails = ribbons(owner, rests, 'flight'), light = glow(0xffc65e, 1.35, .14);
+        // A rising figure eight. Turn through the ends of each sweep and
+        // retrace the same flight at earlier times for the three tail streamers.
+        function fly(p: Vec3, s: number) {
+          const lift = ease(s / .72) * ease((3.48 - s) / .68);
+          const a = tau * (s - .25) / 2.89;
+          p.set(.188 + lift * (-.188 - .52 * Math.sin(a)), 1.037 + lift * (.668 + .116 * Math.sin(2 * a)),
+            .038 + lift * (.18 + .242 * Math.sin(2 * a)));
+        }
+        return (t, last) => {
+          const lift = ease(t / .72) * ease((3.48 - t) / .68);
+          const a = tau * (t - .25) / 2.89;
+          fly(bird.position, t);
+          bird.rotation.y = lift * (Math.PI / 2 - 1.49 * Math.tanh(3 * Math.cos(a)));
+          bird.rotation.z = -.26 * lift * Math.cos(2 * a);
+          const flap = Math.sin(32 * t);
+          left.rotation.x = lift * (.46 + .97 * flap);
+          right.rotation.x = -left.rotation.x;
+          left.rotation.y = lift * 1.16;
+          right.rotation.y = -left.rotation.y;
+          light(.38 * lift);
+          for (let i = 0; i < 3; i++) {
+            trails(i, i === 1 ? .065 : .035, .81 * lift, (p, u) => {
+              fly(p, t - .58 * u);
+              p.y += .083 + (i - 1) * (.041 + u * .09) * Math.sin(8 * t - u * 5);
+              p.z += (i - 1) * .058;
+            });
+          }
+          samples(last, t, 53, (s, i) => {
+            fly(point, s);
+            glint(owner, point.x + .063 * Math.sin(i), point.y + .07, point.z, i % 3 ? gold : foam,
+              .048 * lift, .49, -.16 - .28 * Math.sin(i) ** 2);
+          });
+        };
+      }
+      case 'wheel': {
+        const wheel = joint('Flywheel'), light = glow(0xff9443, .89, .34);
+        const silk = ribbons(owner, rests, 'silk');
+        return (t, last) => {
+          const spin = ease(t / DURATION), turn = 4 * tau * spin;
+          const shine = ease(t / .63) * ease((DURATION - t) / .71);
+          wheel.rotation.z = -turn;
+          light(.37 * shine);
+          for (let i = 0; i < 3; i++) {
+            const phase = i * tau / 3 - turn;
+            silk(i, .049 * shine, .92 * shine, (p, u) => {
+              const a = phase + 3.7 * u, r = .38 + .064 * Math.sin(3 * a + turn * 2);
+              p.set(-.227 + r * Math.cos(a), .819 + r * Math.sin(a), .089 + .064 * Math.cos(3 * a + turn * 2));
+            });
+            // Three fine threads twist together, then wind onto the linen spool.
+            silk(i + 3, .032 * shine, .92 * shine, (p, u) => {
+              const a = phase + u * 14, r = .095 * (1 - .47 * u);
+              p.set(.35 - .58 * u, .927 + .28 * u + r * Math.sin(a), .08 * u + r * Math.cos(a));
+            });
+          }
+          samples(last, t, 82, (s, i) => {
+            const a = i * tau / 3 - 4 * tau * ease(s / DURATION);
+            glint(owner, -.227 + .39 * Math.cos(a), .819 + .39 * Math.sin(a), .102,
+              gold, .042 * shine, .37, -.22);
+          });
+        };
+      }
+      case 'apothecary': {
+        const pestle = joint('Pestle'), light = glow(0x6cff80, 1.36, .21);
+        const leaves = ribbons(owner, rests, 'shoots'), green = col(0x83ff63, 2);
+        return (t, last) => {
+          const stir = ease(t / .29) * ease((2.2 - t) / .84);
+          pestle.rotation.y = tau * 3 * ease(t / 2.13);
+          pestle.position.y = .07 + stir * (.04 + .039 * Math.cos(t * 13));
+          const growth = ease((t - .46) / 1.2) * ease((3.51 - t) / .79);
+          light(.33 * growth + .16 * stir);
+          // A climbing vine. Leaves sprout in opposite pairs as its tip passes.
+          const sway = .09 * Math.sin(3 * t) - .24;
+          leaves(0, .061 * growth, .96 * growth, (p, u) => {
+            const h = (1 - u) * growth;
+            p.set(.18 + sway * h, 1.227 + h * .79, .127 + .046 * Math.sin(h * 8));
+          });
+          for (let i = 1; i <= 8; i++) {
+            const row = (i - 1) >> 1, h = .16 + row * .172, sign = i % 2 ? 1 : -1;
+            const length = (.46 - .061 * row) * ease((growth - h) / .31);
+            leaves(i, .051 * length / .39, .96 * growth, (p, u) => {
+              const reach = Math.sin(Math.PI * u), bow = .133 * Math.sin(u * tau);
+              p.set(.18 + sway * h + sign * length * (reach - .57 * bow),
+                1.227 + .79 * h + length * ((.23 + row * .2) * reach + bow),
+                .127 + .046 * Math.sin(h * 8) + length * reach * .24 * Math.sin(t * 3 + row));
+            });
+          }
+          for (let i = 0; i < 3; i++) {
+            leaves(9 + i, .049 * growth, .96 * growth, (p, u) => {
+              const a = i * tau / 3 + tau * u, r = .119 * Math.sin(Math.PI * u) * ease((growth - .7) / .3);
+              p.set(.18 + sway * growth + r * Math.cos(a), 1.227 + .79 * growth + r * Math.sin(a), .173);
+            });
+          }
+          samples(last, t, 69, (_, i) => {
+            const h = (i * .618 % 1) * growth, a = 2.4 * i + t;
+            glint(owner, .18 + sway * h + (.09 + .21 * h) * Math.cos(a), 1.22 + .71 * h, .127 + .16 * Math.sin(a),
+              i % 3 ? green : gold, .063 * (growth + .33 * stir), .59, .32);
+          });
+        };
+      }
+      case 'harp': {
+        const strings = Array.from({ length: 7 }, (_, i) => {
+          const n = 1 + 3 * i, foot = joint('String ' + n + ':1'), head = joint('String ' + n + ':-1');
+          return { foot, head, x: foot.position.x, y: (foot.position.y + head.position.y) / 2 };
+        });
+        const notes = ribbons(owner, rests, 'strings'), light = glow(0xff7583, 1, .36);
+        return (t, last) => {
+          const shine = ease(t / .24) * ease((3.42 - t) / .72);
+          light(.49 * shine);
+          strings.forEach(({ foot, head, x, y }, i) => {
+            const age = t - (.13 + .31 * i);
+            const pulse = ease((age + .1) / .1) * ease((1.34 - age) / 1.34);
+            foot.rotation.x = .137 * pulse * Math.cos(54 * Math.max(0, age));
+            head.rotation.x = -foot.rotation.x;
+            // A pluck travels up its string, curling out over the neck.
+            function curl(p: Vec3, u: number) {
+              const v = ease((age + .09 - u * .84) / 1.17), a = v * tau * 1.12 + .37 * i;
+              p.set(x + v * .37 * Math.sin(a), y + v * (1.98 - y), .071 + v * (.26 + .19 * Math.cos(a)));
+            }
+            notes(i, .114 * pulse, 1.24 * shine, curl);
+            if (pulse > .1) samples(last, t, 28, (_, k) => {
+              curl(point, 0);
+              glint(owner, point.x, point.y, point.z, i % 2 ? gold : foam, .118 * pulse, .24);
+              glint(owner, x + .024 * Math.sin(k), y, .075, i % 2 ? gold : foam, .064 * pulse, .54, .79);
+            });
+          });
+        };
+      }
       case 'voyager': {
         const hull = joint('Keel'), light = glow(0x4fcfff, .54, .32);
         const waves = ribbons(owner, rests, 'surf');

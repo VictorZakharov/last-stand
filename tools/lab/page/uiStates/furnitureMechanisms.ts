@@ -1,4 +1,4 @@
-// Use each of the five mechanisms twice during a single performance.
+// Use each of the mechanisms twice during a single performance.
 import { mechanismsState } from '../furniture/uiFurnitureMechanisms';
 import type { Steps } from '../uiKit';
 
