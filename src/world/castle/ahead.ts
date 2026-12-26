@@ -1,6 +1,6 @@
 // The castle's folk's heads made ahead of them (folk.ts `readyFolk`): each is a worker's, so a few are made side by side
-// off the page, the ward's as the hero comes by its arch (world/roomLives/castle.ts) and the keep's once the ward is
-// peopled (life.ts), in the order they're stood.
+// off the page, the ward's as the hero comes by its arch (world/roomLives/castle.ts) and the keep's as he
+// approaches it (life.ts), in the order they're stood.
 import { readyMap } from '../../core/textures';
 import { CASTLE_FOLK, CASTLE_HANDS, type CastleSpeaker, type Livery } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';

@@ -91,7 +91,7 @@ function gravelTint(x: number, z: number): readonly number[] {
 
 /** The lawn and its gravel walks: the long one from the postern to the rotunda, the cross walk between the alcoves, the
  *  circle round the fountain and the ring walk round the beds. */
-export function gardenGround({ group, mats }: Yard): void {
+export function* gardenGround({ group, mats }: Yard): Generator<void> {
   const node = piece(group, 'garden ground');
   // (a little out under its hedge and its rail)
   const out = ([x, z]: WardSpot): WardSpot => {
@@ -102,11 +102,14 @@ export function gardenGround({ group, mats }: Yard): void {
   const walked = (rows: readonly Row[], y: number): void => { add(node, tintedRows(rows, GRAVEL, gravelTint), mats.gravel, 0, y, 0).castShadow = false; };
   const west = POSTERN_AT.x + POSTERN.deep - 0.1, east = GARDEN.x + ROTUNDA.east;
   walked(strip([west, mid.z], [east, mid.z], 1.3), 0.012);
+  yield;
   threshold(node, mats);
+  yield;
   walked(strip([mid.x, mid.z - 14.2], [mid.x, mid.z + 14.2], 1.3), 0.014);
   for (const s of [-1, 1]) walked(rounds(0, 2.35, mid.z + s * 14.2), 0.015);
   walked(rounds(0, 5.1, mid.z), 0.016);
   walked(rounds(RING.from, RING.to, mid.z), 0.018);
+  yield;
   kerbs(node, mats, WALKS, 61);
 }
 

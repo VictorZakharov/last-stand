@@ -70,6 +70,12 @@ const opening = new Set<RoomId>();
 /** the scene of the house he walks to now to go in (`roomWhileGoing`), never let go meanwhile */
 let goingInto: RoomId | null = null;
 
+/** Keep optional battle compilation out of the castle's build and upload. Holding E may
+ *  have no walk, and a cancelled hold must let compilation resume on its own. */
+let castleHeldUntil = 0;
+export const buildingWard = (): boolean => opening.has('castle') ||
+  (!ready.has('castle') && (goingInto === 'castle' || perfClock.now() < castleHeldUntil));
+
 /** a generator seating a room's folk (`Room.seatFolk`) */
 type FolkSteps = Generator<void | PromiseLike<unknown>, void, undefined>;
 /** a room's folk being seated: one seating a room, stepped as a walk or a hold goes (`seatSome`) and finished under
@@ -178,7 +184,7 @@ function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   // (its folk seated beside the hand-over, each its share of the frame: seated once all was handed over, the
   // library's Hollis was 0.23 to 0.38 s and the Homestead's hand-over 0.15 s past a door's hold, under its bar: #1522)
   const ms = Math.max(HANDING_MS, budget.ms);
-  handSome(at, ms);
+  if (!G.arena.rooms[at]?.painting) handSome(at, ms);
   const handed = perfClock.now();
   let seated = false;
   for (const room of roomsOfScene(at)) seated = seatSome(room, ms) || seated;
@@ -288,6 +294,7 @@ export function roomWhileHeld(into: RoomId): void {
   // (how things stand in there asked of a partner inside: his Odo is seen at once where he is)
   placeLife.askAhead(sceneOf(into));
   if (!ROOMS_AHEAD.on || ready.has(sceneOf(into))) return;
+  if (into === 'castle') castleHeldUntil = perfClock.now() + 200;
   const did = stepRoom(into, WHILE_HELD);
   HELD_FRAMES.push({ into, ...did });
 }

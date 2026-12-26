@@ -2,7 +2,7 @@
 // in what colours. What it's cut into: tailoring.ts (the trunk), limbwear.ts, headwear.ts.
 import type { CastleSpeaker, Livery } from '../../data/castle';
 import type { HeadSpec } from '../../entities/models/head';
-import { LIVERY } from './mats';
+import { LIVERY } from './livery';
 
 /** What one of them wears and how they're built. Lengths in m; colours as sRGB hex. */
 export interface Look {

@@ -3,22 +3,24 @@
 // to what they're at (acts.ts). The guards and the recruits wear closed helms, so no face is made for them: a head's
 // paint and hair cost as much as all their clothes.
 import { createKit } from '../../core/materials';
-import { readyMap } from '../../core/textures';
 import type { CastleSpeaker, Livery } from '../../data/castle';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { atHeroDetail, heroDetail } from '../../entities/models/detail';
 import { WARD_HEAD_DETAIL } from '../../entities/models/face';
 import { FolkGait } from '../../entities/models/folkGait';
 import { bare, buildHand, poseHand, type Hand } from '../../entities/models/hands';
-import { buildNeck, handSkin, headSteps, readyHead, type Head } from '../../entities/models/head';
+import { buildNeck, handSkin, headSteps, type Head } from '../../entities/models/head';
 import { buildHumanoid, idle, reachArm, resetPose, type Joints } from '../../entities/models/rig';
-import { stripRig } from '../../entities/models/shapes';
 import { clamp, damp, TAU } from '../../util';
 import { Dress } from './dress';
+import { dressMaterials } from './dressMaterials';
+import { takeClothes } from './clothes';
 import { dressHead, dressHelm } from './headwear';
 import { lighten, readyLighter } from './lighter';
 import { dressLimbs } from './limbwear';
-import { DARK, LOOKS, type Look } from './looks';
+import { DARK, LOOKS } from './looks';
+import { outfit, proportions } from './outfit';
+import { portrait } from './portrait';
 import { dressTrunk, V } from './tailoring';
 
 /** What a body does this frame, in its own frame (x to its left, z ahead). */
@@ -68,38 +70,26 @@ export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
   // workers again and overwrote the mobile sculpt setting with the desktop one.
   const detail = Math.min(heroDetail(), WARD_HEAD_DETAIL);
   headDetail.set(id, detail);
-  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, detail), readyMap('face', head.who, 'ward')] : [])])
-    .then(() => undefined);
+  const making = Promise.all([readyLighter(), head && portrait(head, detail)])
+    .then(() => { prepared.add(id); });
   preparations.set(id, making);
   void making.catch(() => preparations.delete(id));
   return making;
 }
 const headDetail = new Map<CastleSpeaker | Livery, number>();
 const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
+const prepared = new Set<CastleSpeaker | Livery>();
 
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
  *  first. */
 export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, post = 0): Generator<void | PromiseLike<unknown>, Body, undefined> {
-  const look: Look = { ...LOOKS[id] };
-  if (practiceColour) {
-    look.tunic = look.sleeve = practiceColour;
-    look.helm = { plate: 0x788693, plume: practiceColour };
-  }
-  if (id === 'guard' && look.helm) {
-    look.helm = { ...look.helm, plume: [0x2f5f9e, 0xb13732, 0xc39a4f, 0x267174, 0x793454, 0xe1ce97, 0x406393, 0x379881][post] };
-    look.belt = post % 2 ? 0x583525 : 0x352d29;
-  }
-  if (post && id === 'page') look.sleeve = 0xb89b63;
-  if (post && id === 'cook') {
-    look.tunic = look.sleeve = 0x465948;
-    look.hat = { kind: 'kerchief', colour: 0x9b553b };
-  }
-  yield readyFolk(id);
+  const look = outfit(id, practiceColour, post);
+  // A resolved promise resumes in the same task, but builtInSlices starts a new time
+  // budget at every await. Keep one budget across the whole row of prepared guards.
+  if (!prepared.has(id)) yield readyFolk(id);
   const kit = createKit(0xffc27a);
   const plain = kit.std({ color: 0xffffff });
-  const j = buildHumanoid({ skin: plain }, { neckL: look.helm ? 0.071 : 0.066,
-    shoulderW: look.woman ? 0.205 : 0.23 * Math.min(1.06, look.broad) });
-  stripRig(j.root);
+  const j = buildHumanoid({ skin: plain }, proportions(look), true);
   j.shoulderL.name = 'left shoulder';
   j.handL.name = 'left wrist';
   j.handR.name = 'right wrist';
@@ -121,17 +111,25 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
   bare(L, true);
   bare(R, true);
+  yield;
   lighten(L.vis);
+  yield;
   lighten(R.vis);
   poseHand(L, fist ? 1.15 : 0.45, fist ? 0 : 0.1);
   poseHand(R, 0.45, 0.1);
   yield;
   const dress = new Dress(j.root);
-  dressTrunk(dress, j, look, id);
-  dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
+  const cut = takeClothes(id, post, practiceColour);
+  if (cut) dress.fromCut(j, cut);
+  else {
+    dressTrunk(dress, j, look, id);
+    yield;
+    dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
+  }
+  yield;
   if (head) dressHead(dress, j, head, look);
   if (look.helm) dressHelm(dress, j, look.helm);
-  dress.hang(look.head || practiceColour ? undefined : id + post);
+  dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   yield;
   return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', post + (practiceColour === 0x912f2b ? 1 : 0));

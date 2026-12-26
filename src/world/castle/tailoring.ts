@@ -3,12 +3,12 @@
 import type { CastleSpeaker, Livery } from '../../data/castle';
 import { floats, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { oval, rowsSurface } from '../../entities/models/merchant';
+import { oval, rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import { FOLD_SHADE, type Dress, type Weights } from './dress';
 import { DARK, LINEN, MAIL, type Look } from './looks';
-import { LIVERY } from './mats';
+import { LIVERY } from './livery';
 
 export const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 export const smooth = (from: number, to: number, x: number): number => {

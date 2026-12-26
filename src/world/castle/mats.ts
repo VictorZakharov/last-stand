@@ -19,8 +19,8 @@ import { WOOLLEN_SHEET } from './woollens';
 import { HANGING_SHEET } from './worked';
 import { STAG_SHEET } from './workedStag';
 
-/** the Marshal's blue: the castle's banners and its guards' tabards */
-export const LIVERY = 0x2a3f5e;
+import { LIVERY } from './livery';
+export { LIVERY } from './livery';
 
 /** each recipe's own mean colour (linear, `mapMeanLinear` in core/textures.ts): the stones and the earth were painted for
  *  the crypt and the woods by night, a fiftieth of the light, and in their own colours the castle stood black by day */

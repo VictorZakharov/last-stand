@@ -2,7 +2,7 @@
 import type { Geometry } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import { earthworks } from './earthworks';
-import { wardTurf } from './wardTurf';
+import { sowWard, wardTurf } from './wardTurf';
 
 const buffers: Transferable[] = [];
 function pack(geometry: Geometry) {
@@ -22,9 +22,14 @@ function finish<T>(steps: Generator<void, T>): T {
   return step.value;
 }
 
-self.onmessage = ({ data }: MessageEvent<Obstacle[] | null>) => {
+let seeds: Parameters<typeof wardTurf>[1];
+self.onmessage = ({ data }: MessageEvent<Obstacle[] | null | 'sow'>) => {
   self.postMessage('started');
-  const pieces = data ? finish(wardTurf(data)).map(pack)
+  if (data === 'sow') {
+    seeds = finish(sowWard());
+    return;
+  }
+  const pieces = data ? finish(wardTurf(data, seeds)).map(pack)
     : finish(earthworks()).map(({ material, geometry }) => ({ material, geometry: pack(geometry) }));
   self.postMessage(pieces, { transfer: buffers });
 };

@@ -7,6 +7,7 @@ import { PLACES, WAY_BACK } from '../../data/castle';
 import { GARDEN } from '../../data/castleGarden';
 import { COURT, groundAt, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
 import { viewMode } from '../../core/renderer';
+import { RUST } from '../../engine';
 import { Maths, Mesh, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
@@ -27,9 +28,10 @@ import { archObstacles, buildArch } from './arch';
 import { forgeMet } from './forge';
 import { buildGarden } from './garden';
 import { greenMats } from './greenery';
-import { onlyLargeCast } from './kit';
+import { castingSteps } from './kit';
 import { CutAway } from './cutaway';
 import { archLanding, LANDING_HIGH } from './archLanding';
+import { cutClothes, finishClothes } from './clothes';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { dressWard } from './provisions';
@@ -40,7 +42,7 @@ import { buildWard, climbing } from './ward';
 import { marbleAhead } from './marble';
 import { paintAhead } from './surfaceMaps';
 import { plantTurf } from './turf';
-import { earthAhead } from './wardGround';
+import { earthAhead, startTurf } from './wardGround';
 import { wardRelief } from './wardFloors';
 import { prepare } from './wardPrep';
 import { cullAcross } from './wardSight';
@@ -71,9 +73,15 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
     if (workers) markRoom('castle', `scenery ${Math.round(share * 100)}%`);
   };
   reached(0);
+  if (workers) startTurf();
+  if (workers) cutClothes();
   const earth = earthAhead(workers);
   const floors = workers ? prepare('floors') : null;
-  const maps = workers ? Promise.all([stoneAhead(), marbleAhead(), paintAhead()]) : null;
+  let painting: Promise<void> | undefined;
+  if (workers) painting = Promise.all([stoneAhead(), marbleAhead(), paintAhead()]).then(() => {
+    painting = undefined;
+    markRoom('castle', 'surfaces painted');
+  });
   if (!workers) yield stoneAhead();
   const mats = castleMats();
   reached(0.08);
@@ -101,8 +109,27 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   group.add(archLight);
   yield;
   const green = greenMats();
+  // Start the grass and flower pipelines before building the garden. Their first use tended
+  // to come after the entire room was merged and handed over.
+  const ahead = workers && RUST.bridge?.ahead;
+  if (ahead) {
+    ahead.readyRigidMaterial(green.turf);
+    yield;
+    ahead.readyRigidMaterial(green.tuft);
+    ahead.readyRigidMaterial(green.blossom);
+    ahead.readyCountedMaterial(green.petal);
+    yield;
+    if (!painting) ahead.readyRigidMaterial(green.hedge);
+    yield;
+  }
   const turf = yield* dressWard(yard, green, workers);
   reached(0.62);
+  if (ahead && !painting) {
+    for (const material of [mats.wall, mats.flags, mats.carved, mats.marble, mats.ground, mats.cobbles, mats.gravel]) {
+      ahead.readyRigidMaterial(material);
+      yield;
+    }
+  }
   yield* climbing(ward, green);
   yield;
   // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
@@ -126,7 +153,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   if (floors) yield floors.then((grid) => { prepared = grid; });
   const relief = prepared ?? (yield* wardRelief());
   reached(0.8);
-  onlyLargeCast(group);
+  yield* castingSteps(group);
   yield;
   // (merged in cells, so what's behind him isn't drawn)
   for (const place of [group, grounds]) {
@@ -140,6 +167,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   const wall = new Wall('village', BOUND);
   // (each stood round by its outline: there's floor on both sides of the walls)
   for (const { geometry, at, name, aloft, line, passes } of ward.solids) {
+    yield;
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft, passes);
   }
@@ -160,10 +188,6 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   const cutting = new CutAway(ward.cuts);
   yield;
   const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
-  if (maps) {
-    markRoom('castle', 'waiting for surfaces');
-    yield maps;
-  }
   reached(0.9);
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
@@ -205,6 +229,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   };
   return {
     id: 'castle', group, wall, obstacles, seats,
+    get painting() { return painting; },
     get look() { return lookNow(); },
     byHour: 'sky',
     sun: SUN,
@@ -243,7 +268,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
       showUpper(true);
     },
     *seatFolk() {
-      yield* life.seatFolk();
+      try { yield* life.seatFolk(); } finally { if (workers) finishClothes(); }
       yield* ladder.find();
       across.changed();
     },

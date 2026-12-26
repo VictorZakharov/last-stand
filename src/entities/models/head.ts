@@ -8,7 +8,7 @@ import {
   RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, Vec2, Vec3, Vec4,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { lod, heroDetail } from './armor';
+import { lod, heroDetail } from './detail';
 import { part } from './rig';
 import { sameKitMaterial } from './kitTwin';
 import { fineRungs } from './fineRungs';
@@ -467,7 +467,7 @@ let keptFromWorkers = 0;
 /** How many heads' pieces the workers made that the page took (a harness's: 0 means every head was made here). */
 export const headsFromWorkers = (): number => keptFromWorkers;
 
-function keepHeadShapes(packed: PackedHeads): void {
+export function keepHeadShapes(packed: PackedHeads): void {
   const unpack = (p: PackedGeometry): Geometry => {
     const geo = new Geometry();
     for (const [name, a] of Object.entries(p.attributes)) {

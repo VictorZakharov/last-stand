@@ -26,7 +26,7 @@ import { greenMats, Planting, type GreenMats } from './greenery';
 import { add, at, type Yard } from './kit';
 import { BLOSSOMING, fruitTree } from './fruitTrees';
 import { LAND, landHigh, onLand, roughGround, wallFeet } from './land';
-import { depthIn } from './plots';
+import { depthIn, within } from './plots';
 import { BLUSH, bush, climbers, ROSE, roseArch, standardRose } from './roses';
 import type { Ward } from './ward';
 import { stoneKnight } from './warden';
@@ -53,11 +53,12 @@ const mid = { x: GARDEN.x, z: GARDEN.z };
 
 /** The parterre: each bed edged in clipped hedge, a ring with a clipped tree in its middle and a standard rose either
  *  side, and the rest flowers, in ribbons of colour that swirl out from the fountain. */
-function parterre(yard: Yard, clipped: Geometry[], planting: Planting): void {
+function* parterre(yard: Yard, clipped: Geometry[], planting: Planting): Generator<void> {
   const rng = mulberry(61);
   const { high, thick } = EDGING;
   const deep = (BED.from + BED.to) / 2;
-  BEDS.forEach((line, bed) => {
+  for (const [bed, line] of BEDS.entries()) {
+    yield;
     const soil = piece(yard.group, 'garden bed');
     lay(soil, shapes.flat(outlineOf(line)), yard.mats.earth, mid.x, 0.1, mid.z, 1.4);
     walkedPast(soil);
@@ -77,7 +78,7 @@ function parterre(yard: Yard, clipped: Geometry[], planting: Planting): void {
     for (let px = -BED.to; px <= BED.to; px += pitch) {
       for (let pz = -BED.to; pz <= BED.to; pz += pitch) {
         const x = px + (rng() - 0.5) * 0.14, z = pz + (rng() - 0.5) * 0.14;
-        if (depthIn(line, x, z) < 0.3 || Math.hypot(x - tree[0], z - tree[1]) < 1.2) continue;
+        if (!within(line, x, z) || depthIn(line, x, z) < 0.3 || Math.hypot(x - tree[0], z - tree[1]) < 1.2) continue;
         if (roses.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < 0.16)) continue;
         // (twelve ribbons to the turn, bent round as it goes out)
         const turn = Math.atan2(z, x) + Math.hypot(x, z) * 0.16;
@@ -87,7 +88,7 @@ function parterre(yard: Yard, clipped: Geometry[], planting: Planting): void {
         planting.clump(kind, dye, wx, 0.1, wz);
       }
     }
-  });
+  }
 }
 
 /** The leaves standing out of a clipped cone or a stack of balls (greenery.ts' `topiary`), so its outline's no line. */
@@ -249,7 +250,7 @@ function* woods(yard: Yard, green: GreenMats): Generator<void> {
     node.userData.mergeApart = true;
     node.add(clippedMesh(parts, green));
     for (const stem of stems) add(node, stem, yard.mats.bark);
-    leaves.build(node, green);
+    yield* leaves.steps(node, green);
     // (too far out for any shadow of theirs to be seen)
     node.traverse((one) => { one.castShadow = false; });
   }
@@ -257,9 +258,11 @@ function* woods(yard: Yard, green: GreenMats): Generator<void> {
   rough.position.y = -COURT;
   rough.userData.mergeApart = true;
   const tussocks = new Planting(145);
+  yield;
   roughGround(rough, tussocks, yard.mats);
+  yield;
   wallFeet(tussocks);
-  tussocks.build(rough, green);
+  yield* tussocks.steps(rough, green);
   rough.traverse((one) => { one.castShadow = false; });
 }
 
@@ -269,9 +272,9 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   const planting = new Planting(311);
   const rng = mulberry(17);
   const clipped: Geometry[] = [];
-  gardenGround(yard);
+  yield* gardenGround(yard);
   yield;
-  parterre(yard, clipped, planting);
+  yield* parterre(yard, clipped, planting);
   yield;
   const { out } = ARCHES;
   for (const [east, south, turn, colour] of [[-out, 0, Math.PI / 2, ROSE], [out, 0, Math.PI / 2, ROSE], [0, -out, 0, BLUSH], [0, out, 0, BLUSH]]) {

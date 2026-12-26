@@ -12,7 +12,7 @@
 // are wanted, and the things he handles moved into and out of his hands.
 // A trade made earns a nod (`odoNods`).
 import {
-  CatmullRom3, DoubleSide, floats, Geometry, Mat4, Material, Mesh, Node, Outline, Quat, Vec3,
+  CatmullRom3, DoubleSide, Geometry, Mat4, Material, Mesh, Node, Outline, Quat, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -170,31 +170,7 @@ export const odoTrading = (): boolean => tradeOpen;
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 
-/** A surface of rows of points (each row the same count, its first and last points the same for a closed one), its
- *  faces wound out when each row runs the way the right hand's fingers curl round the rows' direction (bottom to top). */
-export function rowsSurface(rows: Vec3[][], rep = 1): Geometry {
-  const n = rows[0].length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const down = new Array<number>(n).fill(0);
-  rows.forEach((row, j) => {
-    let across = 0;
-    row.forEach((p, i) => {
-      if (i > 0) across += p.distanceTo(row[i - 1]);
-      if (j > 0) down[i] += p.distanceTo(rows[j - 1][i]);
-      pos.push(p.x, p.y, p.z);
-      uv.push(across * rep, down[i] * rep);
-    });
-  });
-  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) {
-    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-    idx.push(a, b, c, b, d, c);
-  }
-  const g = new Geometry();
-  g.setAttribute('position', floats(pos, 3));
-  g.setAttribute('uv', floats(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
+export { oval, rowsSurface } from './rowSurface';
 
 /** A tube round a curve through `pts` (a cord, a seam), `r` thick. */
 export const cord = (pts: Vec3[], r: number, closed = false, segs = 48) =>

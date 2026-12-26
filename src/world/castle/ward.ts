@@ -62,9 +62,11 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   gatehouse(raising);
   yield;
   slide(framed(kept(raising, 'castle slide', { x: GATE.x, z: GATE.z + GATE.deep - 1.7, turn: Math.PI }), 0, 0, 0), mats);
+  yield;
   posternTower(raising);
   yield;
   const windings = yield* buildClimbs(raising, obstacles);
+  yield;
   terrace(raising);
   yield;
   barracks(raising);
@@ -89,7 +91,7 @@ export function* climbing({ stretches, keep }: Ward, green: GreenMats): Generato
     ivy(planting, x, high, wide, 700 + k * 11, face);
     ivy(planting, x + 0.3, high * 0.62, wide * 1.35, 703 + k * 11, face);
     ivy(planting, x - 0.5, high * 0.8, wide * 0.7, 707 + k * 11, face);
-    planting.build(framed(keep, Math.sin(turn) * out, COURT, Math.cos(turn) * out, turn), green);
+    yield* planting.steps(framed(keep, Math.sin(turn) * out, COURT, Math.cos(turn) * out, turn), green);
     yield;
   }
   const growths: readonly (readonly [nth: number, share: number, high: number, wide: number])[] = [
@@ -99,7 +101,7 @@ export function* climbing({ stretches, keep }: Ward, green: GreenMats): Generato
   for (const [nth, share, high, wide] of growths) {
     const planting = new Planting(nth * 17 + 3);
     ivy(planting, bareX(nth, share), Math.min(high, WALLS.walk - 0.9), wide, 900 + nth * 7, () => 0.02);
-    planting.build(stretches[nth].node, green);
+    yield* planting.steps(stretches[nth].node, green);
     yield;
   }
 }

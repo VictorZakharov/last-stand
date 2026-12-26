@@ -4,13 +4,32 @@ import { earthworks, type EarthPiece } from './earthworks';
 import type { PackedGround } from './wardGround.worker';
 import { wardTurf } from './wardTurf';
 
+let sower: Worker | undefined;
+function groundWorker(): Worker {
+  return new Worker(new URL('./wardGround.worker.ts', import.meta.url), { type: 'module' });
+}
+
+export function startTurf(): void {
+  if (sower || !(navigator.hardwareConcurrency >= 6)) return;
+  try {
+    const worker = sower = groundWorker();
+    const release = (): void => {
+      if (sower === worker) { worker.terminate(); sower = undefined; }
+    };
+    worker.onerror = release;
+    setTimeout(release, 10000);
+    worker.postMessage('sow');
+  } catch { sower?.terminate(); sower = undefined; }
+}
+
 /** Start now, join at the point the builder needs the meshes. Keep the stepped local recipe for the studio,
  *  low core counts, and a worker that failed or took too long. */
 function aside<T, Packed>(enabled: boolean, input: Obstacle[] | null, local: () => Generator<void, T>, unpack: (data: Packed[]) => T) {
   let result: T | undefined;
   let joining: (() => void) | undefined;
   const pending = enabled && navigator.hardwareConcurrency >= 6 ? new Promise<void>((resolve) => {
-    const worker = new Worker(new URL('./wardGround.worker.ts', import.meta.url), { type: 'module' });
+    const worker = input && sower ? sower : groundWorker();
+    if (input) sower = undefined;
     let startup: ReturnType<typeof setTimeout> | undefined;
     const done = (): void => {
       joining = undefined;
@@ -19,10 +38,10 @@ function aside<T, Packed>(enabled: boolean, input: Obstacle[] | null, local: () 
       worker.terminate();
       resolve();
     };
-    const timer = setTimeout(done, 6000);
+    const timer = setTimeout(done, 12000);
     // If Chrome hasn't even started the worker by the time we need its result, give it one
     // short grace period, then build in slices. Never interrupt an active job for this deadline.
-    joining = () => { startup = setTimeout(done, 250); };
+    if (!input) joining = () => { startup = setTimeout(done, 250); };
     worker.onerror = worker.onmessageerror = done;
     worker.onmessage = ({ data }) => {
       if (data === 'started') {

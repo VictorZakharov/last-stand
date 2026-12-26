@@ -48,18 +48,20 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Gene
   provisions(yard);
   yield;
   orders(yard);
+  yield;
   dyer(yard);
   yield;
   bowyer(yard);
   yield;
   const { mats: m, group } = yard;
-  SET_DOWN.forEach(([x, z, turn], nth) => {
+  for (const [nth, [x, z, turn]] of SET_DOWN.entries()) {
     const [casks, goods] = ['barrels set down', 'stores set down'].map((name) => at(yard, name, x, z, turn));
     setDown(casks, goods, m, nth);
     // (stood round apart: as one, the floor before the barrels was shut)
     stand(yard, casks);
     stand(yard, goods);
-  });
+    yield;
+  }
   const wood = at(yard, 'kitchen wood', ...WOOD);
   woodpile(wood, m);
   stand(yard, wood);
@@ -73,6 +75,7 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Gene
   const [gold, scarlet, cream] = [{ foot: 0xb8640f, lip: 0xd9992a, heart: 0x7d3a0c }, { foot: 0x7d1018, lip: 0xb8262f, heart: 0xb98a1c },
     { foot: 0x9a8a62, lip: 0xc2b48c, heart: 0xb97c18 }];
   for (const [x, z] of TUBS) {
+    yield;
     const planter = at(yard, 'flower tub', x, z), ground = planter.position.y;
     coopered(planter, m, [[0.36, 0], [0.42, 0.22], [0.46, 0.45]], 0, 0, 0, { hoops: [0.07, 0.36], wood: m.planks, iron: m.iron, staves: 18 });
     drum(planter, 0.43, 0.42, 0.018, 0, 0.42, 0, m.earth, 14);

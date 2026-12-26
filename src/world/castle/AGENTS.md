@@ -67,7 +67,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   sequence until all the workers and bodies are done. A 1200 ms deadline used to open the ward with missing
   characters and talk targets on cold visits. The studio and live game now take the same path. A map a place alone
   wears is begun here before the heads: the keep's floor's, asked for as the keep was built, came 4 s behind them. The
-  keep's heads wait for the ward's, as the lab's boot readies every room at once.
+  keep's heads wait for the ward's, as the lab's boot readies every room at once. In play start the keep's
+  people near its door so their workers stay off the ward's upload path.
 - `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands by the west wall, never before the gate (from the owner: "portal
   blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole. Only
   its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
@@ -95,6 +96,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   Its picture goes down a ring at a time: by each spoke's own length, its cracks met in a V down the steep side.
 - `canopy.ts`, `curtains.ts`, `drapery.ts`: hung cloth stands still. What stirs is `banner` in `fittings.ts`, and `check` keeps
   it out of the walls.
+- `clothes.worker.ts`: one job per distinct outfit and post. The bare rig has the same hierarchy on the
+  page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
+  skin indices refer to that order. The page dresses any late or missing body itself. The count in the
+  opening marks includes repeated uses of one uniform.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts` poses each group on its own floor with `onStorey`. The gallery's page and guard belong under
@@ -160,6 +165,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `plots.ts`: the ground asked about a blade of grass at a time, some 100,000 times a visit, from plain numbers sorted
   once. Index the circles by cell with 2 m of overlap. For a nearest edge beyond that, check the whole list
   (the weeds use an unbounded distance). `tools/castle/test/plots.test.ts` compares both queries across cell edges.
+- `portrait.worker.ts`: make the paint before the mesh and install it in the worker so both use one ray
+  grid where their detail matches. Cache the pair together. A failed worker uses the individual loaders.
 - `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
 - `rest.ts` registers the chairs and beds with the same seat system as Homestead. A seat keeps the actual obstacle
@@ -167,7 +174,11 @@ match that level of detail here"). What each rule below was learned from is a pi
   chair leaves the spot he steps in from clear (`check` tries every one), and a chair carved anew says its new height.
   The solar uses the shared chess table and two chairs. Exercise it with `lab chessdemo --reactions --venue castleKeep --cold`.
 - `room.ts`, `keepRoom.ts`, `garden.ts`, `yard.ts`: a build is a generator and yields between its pieces, the longest
-  under half a second. `lab rust --village --room castle --cold` says where an opening's time went, phase by phase.
+  under half a second. Keep both upload paths (the walk and the opening) behind the painting promise.
+  The ward bakes indexed casters. Clear receiveShadow on their originals too or Bulwark casts them twice.
+  Keep background battle compiles out of the walk and opening (`game/battleShaders.ts`). The two blended
+  battle pipelines started 6.83 s after a click and kept a finished ward waiting a further 3.14 s.
+  `lab rust --village --room castle --cold` says where an opening's time went, phase by phase.
 - `roomGroups.ts`: what stands away from a room's walls. Keep a doorway's 1.2 m clear and the folk's stops in
   `data/castleKeep.ts` too: `check` names what shuts either.
 - `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen
@@ -211,9 +222,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roomBuildShare` reports milestones through the hold and opening. Keep them in order as the build changes.
   The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
   building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
-- `wardGround.worker.ts`: make the earth beside the walls and the turf beside the garden. Snapshot the footprints
+- `wardGround.worker.ts`: sample the turf alongside the earth. Snapshot the footprints
   before the herb beds. Transfer the indexed meshes, leaving the materials and scene nodes on the page.
-  Signal when the worker begins. If the page needs it and it still hasn't begun after 250 ms, use the stepped
+  Draw the extra blades only after exclusion to keep the same random stream. Signal when the worker begins.
+  If the page needs the earth and its worker still hasn't begun after 250 ms, use the stepped
   recipe. Start heads and maps independently of the builder download in `roomLives/castle.ts`.
   `npm run stalls -- --scenario boot --boot-time --before @tools/stalls/walks/house.js --url "this?house=Highwarden" --variants qualityHigh --view third --scale 1.25`
   records the bar and the phases in `tools/stalls/out/read-1.before.json` (cold) and `read-2.before.json` (return).

@@ -158,6 +158,8 @@ export const OPENING_TIMED: Partial<Record<RoomId, { phase: string; at: number }
  *  readied now (by each scene's room, `sceneOf`) */
 const seated = new Set<RoomId>();
 const readying = new Map<RoomId, Promise<void>>();
+let castleBar = false;
+export const castleBarUp = (): boolean => castleBar;
 
 /**
  * House `id`'s scene readied to show, null where it is: its room built (game/roomsAhead.ts builds it as his hold on its
@@ -196,11 +198,15 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     if (measured) progress(ROOM_BUILT.share, 900);
     // The ward's people join as new children. Upload the finished scenery while their bodies are
     // assembled, then send just the additions. Ordinary houses can also add to existing subtrees.
-    const group = G.arena.roomOf(at).group;
+    const { group, painting } = G.arena.roomOf(at);
     const scenery = measured && AHEAD.handOver ? new Set(group.children) : null;
-    const upload = scenery ? AHEAD.handOver?.([...scenery]) : undefined;
+    const upload = async () => {
+      if (painting) await painting;
+      if (scenery) await AHEAD.handOver?.([...scenery]);
+      if (measured) timed('scenery uploaded');
+    };
     const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
-    await Promise.all([seating.then(() => timed('folk seated')), upload]);
+    await Promise.all([seating.then(() => timed('folk seated')), upload()]);
     progress(ROOM_COMPILED.from);
     await AHEAD.handOver?.(scenery ? group.children.filter((child) => !scenery.has(child)) : [group]);
     timed('handed over');
@@ -236,7 +242,11 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const barLater = async (): Promise<void> => {
     const inTime = await Promise.race([working.then(() => true), wait(ROOM_BAR_AFTER).then(() => false)]);
     if (inTime) timed('ready with no bar');
-    else await readyingWhile(`Opening ${HOUSES[id].name}`, shown);
+    else {
+      if (at === 'castle') castleBar = true;
+      try { await readyingWhile(`Opening ${HOUSES[id].name}`, shown); }
+      finally { if (at === 'castle') castleBar = false; }
+    }
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
   coming = (barred ? barLater() : working).finally(() => {

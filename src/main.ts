@@ -89,7 +89,7 @@ import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import { HOUSES, HOUSE_OBJECTS } from './data/houses';
-import { backToWarTable, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
+import { backToWarTable, castleBarUp, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { updateRoomsAhead } from './game/roomsAhead';
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
@@ -2009,6 +2009,9 @@ function refreshCovered(): void {
   stepGame(0, true);
 }
 
+// Only the dimmed village behind the castle loading bar can reuse a frame. The bar, input,
+// co-op and simulation continue on every callback. Resume full draws as soon as it goes.
+let lastBackdrop = -Infinity;
 function frame(timestamp: number, prepareOnExit: boolean): void {
   framePartsBegin();
   recordInputDelivery();
@@ -2076,10 +2079,13 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   framePart('guide, overlays');
   const t1 = perfClock.now();
   // (its first frames shown watched for a draw left out, which the boot's notes say)
-  if (revealed) revealDrawn(render);
-  else render();
-  // (counted till the GPU says it's done with it: the recorder's frames ahead, perf/gpuAhead.ts)
-  frameSent((engineDevice() as { queue?: Parameters<typeof frameSent>[0] } | null)?.queue);
+  if (!revealed || !castleBarUp() || timestamp - lastBackdrop >= 1000 / 30) {
+    lastBackdrop = timestamp;
+    if (revealed) revealDrawn(render);
+    else render();
+    // (counted till the GPU says it's done with it: the recorder's frames ahead, perf/gpuAhead.ts)
+    frameSent((engineDevice() as { queue?: Parameters<typeof frameSent>[0] } | null)?.queue);
+  }
   framePart('render');
   bugReportAfterRender();
   perfSplit(t1 - t0, perfClock.now() - t1);

@@ -36,11 +36,18 @@ function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number
   laid.quad(a, b, d, e, face.clone().negate());
 }
 
-/** Short grass over the box from (x0, z0) to (x1, z1), as `sward` has it, on ground `floor` high. */
-export function* turfCells([x0, x1, z0, z1]: readonly [number, number, number, number], sward: Sward, seed: number,
-  floor: (x: number, z: number) => number = () => 0): Generator<void, Geometry[]> {
-  const rng = mulberry(seed), more = mulberry(seed + 1);
-  const cells = new Map<string, { laid: Laid; colours: number[] }>();
+type Bounds = readonly [number, number, number, number];
+interface Seed {
+  x: number; z: number; row: number; column: number; across: number; on: number; pick: number;
+  firstTurn: number; firstLean: number; firstAlong: number; firstTall: number;
+  grown: NonNullable<ReturnType<Sward>>;
+}
+
+/** Sample the fixed ground before any buildings have been stood. The extra blades use a separate
+ *  random stream after exclusion, so even their order stays identical to sowing around the buildings. */
+export function* sow([x0, x1, z0, z1]: Bounds, sward: Sward, seed: number): Generator<void, Seed[]> {
+  const rng = mulberry(seed);
+  const seeds: Seed[] = [];
   for (let row = 0; row < (z1 - z0) / SHEET.apart; row++) {
     if (row % 3 === 0) yield;
     for (let column = 0; column < (x1 - x0) / SHEET.apart; column++) {
@@ -51,21 +58,35 @@ export function* turfCells([x0, x1, z0, z1]: readonly [number, number, number, n
       if (!grown) continue;
       const sheets = grown.sheets ?? grown.thick;
       if (pick >= sheets) continue;
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-      if (!cells.has(key)) cells.set(key, { laid: new Laid(), colours: [] });
-      // (what stands beside the first is drawn from a stream of its own, so no other blade moves for it, and is dealt evenly over
-      //  the spot: drawn round the first, ten sheets were one clump with bare earth to the next)
-      for (let k = 0; pick + k < sheets; k++) {
-        const turn = k ? more() : firstTurn, lean = k ? more() : firstLean;
-        const along = k ? more() : firstAlong, tall = k ? more() : firstTall;
-        const [dealtX, dealtZ] = [(across + k * 0.7549) % 1, (on + k * 0.5698) % 1];
-        // (every third lies low among the others where they close, in their shade: all upright, they're seen edge on from above,
-        //  the earth between)
-        const low = k % 3 === 2 && sheets > 5;
-        const [px, pz] = [x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart];
-        sheetAt(cells.get(key)!, px, pz, grown, { turn: turn * TAU, lean: low ? 1.05 + lean * 0.3 : 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5),
-          along, tall, light: low ? 0.74 : 1, y: floor(px, pz) });
-      }
+      seeds.push({ x, z, row, column, across, on, pick, firstTurn, firstLean, firstAlong, firstTall, grown });
+    }
+  }
+  return seeds;
+}
+
+export function* grow([x0, , z0]: Bounds, seeds: Seed[], seed: number, floor: (x: number, z: number) => number,
+  blocked?: (x: number, z: number) => boolean): Generator<void, Geometry[]> {
+  const more = mulberry(seed + 1);
+  const cells = new Map<string, { laid: Laid; colours: number[] }>();
+  let count = 0;
+  for (const { x, z, row, column, across, on, pick, firstTurn, firstLean, firstAlong, firstTall, grown } of seeds) {
+    if (++count % 256 === 0) yield;
+    if (blocked?.(x, z)) continue;
+    const sheets = grown.sheets ?? grown.thick;
+    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    if (!cells.has(key)) cells.set(key, { laid: new Laid(), colours: [] });
+    // (what stands beside the first is drawn from a stream of its own, so no other blade moves for it, and is dealt evenly over
+    //  the spot: drawn round the first, ten sheets were one clump with bare earth to the next)
+    for (let k = 0; pick + k < sheets; k++) {
+      const turn = k ? more() : firstTurn, lean = k ? more() : firstLean;
+      const along = k ? more() : firstAlong, tall = k ? more() : firstTall;
+      const [dealtX, dealtZ] = [(across + k * 0.7549) % 1, (on + k * 0.5698) % 1];
+      // (every third lies low among the others where they close, in their shade: all upright, they're seen edge on from above,
+      //  the earth between)
+      const low = k % 3 === 2 && sheets > 5;
+      const [px, pz] = [x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart];
+      sheetAt(cells.get(key)!, px, pz, grown, { turn: turn * TAU, lean: low ? 1.05 + lean * 0.3 : 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5),
+        along, tall, light: low ? 0.74 : 1, y: floor(px, pz) });
     }
   }
   const result: Geometry[] = [];
@@ -76,4 +97,8 @@ export function* turfCells([x0, x1, z0, z1]: readonly [number, number, number, n
     result.push(made);
   }
   return result;
+}
+
+export function* turfCells(bounds: Bounds, sward: Sward, seed: number, floor: (x: number, z: number) => number = () => 0) {
+  return yield* grow(bounds, yield* sow(bounds, sward, seed), seed, floor);
 }

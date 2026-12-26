@@ -1,7 +1,7 @@
 // What stands still cast as one shadow (`bakeStaticShadows`, out of props.ts): a biome's, the village's and the rooms'
 // still casters merged into one caster a side their faces cast. It names nothing of the page, so a room built in a
 // worker bakes its own there (#1506, roomPack/).
-import { Attribute, Geometry, type InstancedMesh, Mesh, type Node } from '../engine/api/index.ts';
+import { Attribute, Geometry, type InstancedMesh, Mesh, type Node, Vec3 } from '../engine/api/index.ts';
 import { perfClock } from '../core/perfClock';
 import { bySide, casterMaterial, piecesOf, type Piece } from './breakableShadows';
 import { inShadowsOnly } from './culling';
@@ -47,7 +47,7 @@ export function bakeStaticShadows(group: Node, cut = false): void {
 const BAKE_MS = 1;
 
 /** `bakeStaticShadows`, a caster's few pieces a step (a battleground's, built behind the village). */
-export function* bakeStaticShadowsSteps(group: Node, cut = false): Generator<void, void, undefined> {
+export function* bakeStaticShadowsSteps(group: Node, cut = false, indexed = false): Generator<void, void, undefined> {
   group.updateMatrixWorld(true);
   const casters: Mesh[] = [];
   const stack: Node[] = [group];
@@ -60,10 +60,13 @@ export function* bakeStaticShadowsSteps(group: Node, cut = false): Generator<voi
     const kids = o.children;
     for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
   }
+  if (indexed) yield* indexedCasters(group, casters);
   const pieces: Piece[] = [];
   let since = perfClock.now();
   for (const m of casters) {
+    if (!m.castShadow) continue;
     pieces.push(...piecesOf(m));
+    if (indexed) m.receiveShadow = false;
     m.castShadow = false;
     if (perfClock.now() - since < BAKE_MS) continue;
     yield;
@@ -73,6 +76,60 @@ export function* bakeStaticShadowsSteps(group: Node, cut = false): Generator<voi
     const material = casterMaterial(side, shadowSide);
     for (const positions of runsOf(ofSide, cut)) {
       const geometry = new Geometry().setAttribute('position', new Attribute(positions, 3));
+      const caster = new Mesh(geometry, material);
+      caster.castShadow = true;
+      inShadowsOnly(caster);
+      caster.name = `${group.name} static shadow caster`;
+      group.add(caster);
+      yield;
+    }
+  }
+}
+
+/** Bake solid parts straight into indexed runs. A detailed room used to expand every triangle,
+ *  transform the same corner repeatedly and make three more copies before upload. Keep the
+ *  ordinary path for groups of materials and meshes larger than one run. */
+function* indexedCasters(group: Node, casters: Mesh[]): Generator<void> {
+  const sides = new Map<string, Mesh[]>();
+  for (const mesh of casters) {
+    const { material, geometry } = mesh;
+    if (Array.isArray(material) || geometry.attributes.position.count > CASTER_MOST ||
+      (geometry.index?.count ?? 0) > CASTER_MOST) continue;
+    const key = `${material.side} ${material.shadowSide}`;
+    if (!sides.has(key)) sides.set(key, []);
+    sides.get(key)!.push(mesh);
+  }
+  const point = new Vec3();
+  for (const meshes of sides.values()) {
+    const first = meshes[0].material;
+    if (Array.isArray(first)) continue;
+    const material = casterMaterial(first.side, first.shadowSide);
+    for (let start = 0; start < meshes.length;) {
+      let vertices = 0, count = 0, end = start;
+      while (end < meshes.length) {
+        const { attributes, index } = meshes[end].geometry;
+        const n = attributes.position.count, size = index?.count ?? n;
+        if (vertices + n > CASTER_MOST || count + size > CASTER_MOST) break;
+        vertices += n;
+        count += size;
+        end++;
+      }
+      const xyz = new Float32Array(vertices * 3), indices = new Uint16Array(count);
+      let base = 0, write = 0;
+      for (; start < end; start++) {
+        const mesh = meshes[start];
+        const { attributes: { position }, index } = mesh.geometry;
+        for (let i = 0; i < position.count; i++) {
+          point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(xyz, (base + i) * 3);
+        }
+        const n = index?.count ?? position.count;
+        for (let i = 0; i < n; i++) indices[write++] = base + (index ? index.array[i] : i);
+        base += position.count;
+        // Bulwark lights all surfaces. A still receiver would also cast a second time via TUNE.castAll.
+        mesh.castShadow = mesh.receiveShadow = false;
+      }
+      const geometry = new Geometry().setAttribute('position', new Attribute(xyz, 3));
+      geometry.setIndex(new Attribute(indices, 1));
       const caster = new Mesh(geometry, material);
       caster.castShadow = true;
       inShadowsOnly(caster);

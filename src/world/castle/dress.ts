@@ -2,12 +2,11 @@
 // hung on a joint or blended between two, and the lot is one skinned mesh a material (cloth, metal), its colours the
 // vertices'. Built a mesh a piece, the ward's fourteen folk would be some 300 draws; so they're two each, and the guards,
 // alike, share a geometry and are drawn together.
-import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
 import {
-  Bone, Color, DoubleSide, floats, Geometry, indexOf, LitMaterial, mergeGeometries, mergeVertices, Node, Skeleton, SkinnedMesh, Vec3,
-  type Mesh,
+  Attribute, Bone, Color, floats, Geometry, indexOf, mergeGeometries, mergeVertices, Node, Skeleton, SkinnedMesh, Vec3,
+  type LitMaterial, type Mesh,
 } from '../../engine/api/index.ts';
-import { surface } from './surfaceMaps';
+import type { Joints } from '../../entities/models/rig';
 
 /** what a piece is made of */
 export type Stuff = 'cloth' | 'metal' | 'skin';
@@ -55,19 +54,10 @@ function sew(piece: Geometry): Geometry {
   return piece.setIndex(indexOf(joined));
 }
 
-let stuffs: Record<Stuff, LitMaterial> | null = null;
-/** the materials every body's clothes are drawn in, and what of him they leave bare */
-function materials(): Record<Stuff, LitMaterial> {
-  const white = { color: 0xffffff, vertexColors: true, side: DoubleSide } as const;
-  const weave = pbrMaterialMaps(cloth(), 1, 0.9);
-  const plate = pbrMaterialMaps(steel(), 1, 0.4);
-  return (stuffs ??= {
-    cloth: new LitMaterial({ ...white, map: surface('weave'), normalMap: weave.normalMap, normalScale: weave.normalScale, roughness: 0.92 }),
-    metal: new LitMaterial({ ...white, map: surface('burnish'), normalMap: plate.normalMap, normalScale: plate.normalScale, roughness: 0.42,
-      metalness: 0.72 }),
-    // (in the clothes' weave, a bare arm read as a knitted sleeve)
-    skin: new LitMaterial({ ...white, roughness: 0.62 }),
-  });
+type Joint = Exclude<keyof Joints, 'P'>;
+export interface Cut {
+  joints: Joint[];
+  pieces: { stuff: Stuff; index: Attribute['array']; attributes: { name: string; size: number; array: Attribute['array'] }[] }[];
 }
 
 /** the geometries of each kind of dress made once (the guards') */
@@ -140,17 +130,18 @@ export class Dress {
   }
 
   /** The clothes hung on the body, a mesh a material; under `kind`, a geometry shared by every body dressed alike. */
-  hang(kind?: string): Mesh[] {
+  hang(materials: Record<Stuff, LitMaterial>, kind?: string): Mesh[] {
     const kept = kind ? MADE.get(kind) : undefined;
     const made = kept ?? STUFFS.filter((stuff) => this.pieces[stuff].length)
       .map((stuff) => {
-        const geometry = mergeGeometries(this.pieces[stuff])!;
-        return { stuff, geometry: stuff === 'skin' ? geometry : sew(geometry) };
+        const pieces = this.pieces[stuff];
+        const geometry = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces);
+        return { stuff, geometry: stuff === 'skin' || this.prepared.has(geometry) ? geometry : sew(geometry) };
       });
     if (kind && !kept) MADE.set(kind, made);
     const skeleton = new Skeleton(this.joints as unknown as Bone[]);
     const meshes = made.map(({ stuff, geometry }) => {
-      const mesh = new SkinnedMesh(geometry, materials()[stuff]);
+      const mesh = new SkinnedMesh(geometry, materials[stuff]);
       mesh.name = `castle ${stuff}`;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -161,5 +152,33 @@ export class Dress {
     });
     for (const list of Object.values(this.pieces)) list.length = 0;
     return meshes;
+  }
+
+  /** The body in its rest pose. The page adds hats after it has the actual head. */
+  cut(rig: Joints): Cut {
+    const names = new Map(Object.entries(rig).map(([key, joint]) => [joint, key as Joint]));
+    const joints = this.joints.map((joint) => {
+      const name = names.get(joint);
+      if (!name) throw new Error('Clothing attached outside its rig');
+      return name;
+    });
+    const pieces = STUFFS.filter((stuff) => this.pieces[stuff].length).map((stuff) => {
+      const whole = mergeGeometries(this.pieces[stuff]);
+      const geometry = stuff === 'skin' ? whole : sew(whole);
+      const attributes = Object.entries(geometry.attributes).map(([name, a]) => ({ name, size: a.itemSize, array: a.array }));
+      return { stuff, index: geometry.index!.array, attributes };
+    });
+    return { joints, pieces };
+  }
+
+  private readonly prepared = new Set<Geometry>();
+  fromCut(rig: Joints, cut: Cut): void {
+    for (const name of cut.joints) this.joints.push(rig[name]);
+    for (const { stuff, index, attributes } of cut.pieces) {
+      const geometry = new Geometry().setIndex(new Attribute(index, 1));
+      for (const { name, array, size } of attributes) geometry.setAttribute(name, new Attribute(array, size));
+      this.prepared.add(geometry);
+      this.pieces[stuff].push(geometry);
+    }
   }
 }

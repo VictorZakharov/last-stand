@@ -3,12 +3,12 @@
 import { Node, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Head } from '../../entities/models/head';
-import { rowsSurface } from '../../entities/models/merchant';
+import { rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { lerp, TAU } from '../../util';
 import type { Dress } from './dress';
 import { MAIL, type Look } from './looks';
-import { LIVERY } from './mats';
+import { LIVERY } from './livery';
 import { smooth, V } from './tailoring';
 
 /** A shell over the head `lift` mm off its skin, from the crown down to `edge` (the height round it, rad up). */

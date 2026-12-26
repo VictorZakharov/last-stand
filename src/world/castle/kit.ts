@@ -35,17 +35,23 @@ const LEAST_CASTING = 0.095;
  *  says, and takes what's said to receive one for a caster too (`TUNE.castAll`): so what casts nothing says it receives
  *  none, or the garden's every petal was drawn into the shadows. */
 export function onlyLargeCast(root: Node): void {
+  for (const _ of castingSteps(root)) { /* the keep */ }
+}
+
+export function* castingSteps(root: Node): Generator<void> {
   const size = new Vec3();
-  root.traverse((one) => {
-    const mesh = one as Mesh;
-    if (!mesh.isMesh) return;
+  const meshes: Mesh[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((one) => { if ((one as Mesh).isMesh) meshes.push(one as Mesh); });
+  for (const [i, mesh] of meshes.entries()) {
+    if (i % 128 === 0) yield;
     if (mesh.castShadow && !mesh.userData.noMerge && !(mesh as InstancedMesh).isInstancedMesh) {
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-      mesh.getWorldScale(size);
+      size.setFromMatrixScale(mesh.matrixWorld);
       if (mesh.geometry.boundingSphere!.radius * Math.max(size.x, size.y, size.z) < LEAST_CASTING) mesh.castShadow = false;
     }
     if (!mesh.castShadow && !mesh.userData.leafShade) mesh.receiveShadow = false;
-  });
+  }
 }
 
 /** a box standing on y0, its grain along its longest side */

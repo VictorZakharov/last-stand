@@ -290,5 +290,6 @@ export function* buildYard(yard: Yard, ward: Ward): Generator<void, PointLight[]
   castellansTable(yard);
   yield;
   banners(yard, ward);
+  yield;
   return lamps(yard);
 }

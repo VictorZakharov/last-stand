@@ -19,6 +19,7 @@ import { walkPath, walkLength } from '../walkPath';
 import { BOW, doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
 import { falconHeld } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
+import { postOf } from './outfit';
 import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import type { CastleMats } from './mats';
@@ -338,9 +339,7 @@ export class Company {
 
   /** one body built and stood in the place, what it carries in its hands */
   private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number, nth = 0, bow = false): Seating {
-    const x = round[0].at[0];
-    const post = id === 'guard' ? (this.built.storey ? (up ? 7 : x < 0 ? 5 : 6) : up ? (x < 0 ? 3 : 4)
-      : round.length > 1 ? 2 : x < 0 ? 0 : 1) : (up || (id === 'cook' && !this.built.storey) ? 1 : 0);
+    const post = postOf(id, round[0].at[0], up, round.length > 1, !!this.built.storey);
     const body = yield* folkSteps(id, undefined, post);
     body.root.name = `castle ${id}`;
     body.root.userData.post = post;

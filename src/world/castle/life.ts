@@ -3,8 +3,10 @@
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { duty } from '../../data/castleHours';
+import { KEEP } from '../../data/castlePlan';
 import { Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
+import { markRoom } from '../roomMarks';
 import { keepApart } from '../rooms';
 import { practiceArms } from './acts';
 import { keepAhead, wardAhead } from './ahead';
@@ -12,8 +14,9 @@ import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
 import { folkSteps, type Body } from './folk';
 import { buildHorses } from './horse';
+import { PRACTICE } from './outfit';
 import { Sparring } from './spar';
-import { castleBodies } from './talking';
+import { castleBodies, castleHeads } from './talking';
 
 /** What the ward's day gives the room. */
 export interface CastleLife {
@@ -43,11 +46,11 @@ export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]):
   };
 
   function* seatFolk(): Seating {
-    void wardAhead();
+    void wardAhead().then(() => markRoom('castle', 'heads ready'), () => undefined);
     const pair: Body[] = [];
     const weapons = [];
     for (let k = 0; k < 2; k++) {
-      const body = yield* folkSteps('recruit', k === 0 ? 0x2c5278 : 0x912f2b);
+      const body = yield* folkSteps('recruit', PRACTICE[k]);
       body.root.name = 'castle recruit';
       body.j.ankleL.name = 'lead boot';
       body.j.ankleR.name = 'rear boot';
@@ -57,16 +60,24 @@ export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]):
     }
     for (const body of pair) company.joins(body);
     sparring = new Sparring(pair, weapons);
-    yield* company.seating(CASTLE_HANDS, [...CASTLE_FOLK, ...GARDEN_FOLK]);
+    const speakers = [...CASTLE_FOLK, ...GARDEN_FOLK];
+    yield* company.seating(CASTLE_HANDS, speakers);
+    const present = speakers.filter(({ id }) => castleBodies.get(id)?.parent === built.group && castleHeads.get(id)?.children.length);
+    markRoom('castle', `speakers present ${present.length}/${speakers.length}`);
     showGuards();
-    // (the keep's own, while he's in the ward)
-    void keepAhead();
   }
+
+  let nearKeep = false;
 
   return {
     seatFolk,
     update(dt, t) {
       const hero = company.heroPosition();
+      // Don't compete with the ward's uploads and first frames from across the yard.
+      if (!nearKeep && Math.hypot(hero.x - KEEP.x, hero.z - KEEP.z) < KEEP.deep + 15) {
+        nearKeep = true;
+        void keepAhead();
+      }
       const groom = castleBodies.get('stablehand');
       for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined);
       birds.update(dt, t, hero);

@@ -3,6 +3,21 @@ import { readCtx2d } from '../../core/textures';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { surfacePixels, surfaceSize, type Surface, WARD_PAINT } from './surfaces';
 import { prepare } from './wardPrep';
+import { hedgePaint } from './hedgePaint';
+
+let hedge: ImageData[] | undefined;
+let waitingHedge: (() => void) | undefined;
+export function fillHedge(colour: CanvasRenderingContext2D, normal: CanvasRenderingContext2D): void {
+  const fill = () => {
+    if (hedge?.length === 2) {
+      colour.putImageData(hedge[0], 0, 0);
+      normal.putImageData(hedge[1], 0, 0);
+      hedge = undefined;
+    } else hedgePaint(colour, normal);
+  };
+  if (pending && !finished) waitingHedge = fill;
+  else fill();
+}
 
 const painted = new Map<Surface, CanvasTexture>();
 let pending: Promise<void> | undefined;
@@ -20,6 +35,9 @@ export function paintAhead(): Promise<void> {
       else if (image && !painted.has(kind)) ready.set(kind, image);
     });
     waiting.clear();
+    hedge = images?.slice(WARD_PAINT.length);
+    waitingHedge?.();
+    waitingHedge = undefined;
   });
 }
 

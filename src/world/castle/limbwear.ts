@@ -1,12 +1,12 @@
 // What the castle's people wear on their arms and legs: sleeves, cuffs and plate, hose and boots.
 import { Vec2, type Geometry, type Node, type Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { rowsSurface } from '../../entities/models/merchant';
+import { rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import type { Dress, Weights } from './dress';
 import { DARK, MAIL, PLATE, type Look } from './looks';
-import { LIVERY } from './mats';
+import { LIVERY } from './livery';
 import { smooth, V } from './tailoring';
 
 /** The sleeves, the hose and the boots, each limb one piece bent at its middle joint. */

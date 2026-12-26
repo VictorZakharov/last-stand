@@ -10,7 +10,9 @@ export async function prepare<K extends keyof Prepared>(job: K): Promise<Prepare
     worker = new Worker(new URL('./wardPrep.worker.ts', import.meta.url), { type: 'module' });
     const running = worker;
     return await new Promise<Prepared[K] | null>((resolve) => {
-      timer = setTimeout(() => resolve(null), 5000);
+      // Under contention, discarding active workers at five seconds forced all the maps
+      // to be painted synchronously on the page just as it was uploading scenery.
+      timer = setTimeout(() => resolve(null), 12000);
       running.onerror = running.onmessageerror = () => resolve(null);
       running.onmessage = (event: MessageEvent<Prepared[K]>) => resolve(event.data);
       running.postMessage(job);

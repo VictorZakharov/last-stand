@@ -214,6 +214,11 @@ export const turnery = (): PBRCanvases => pbrCanvases('turnery');
 /** a hero's painted face (entities/models/face.ts), on its head's ray grid */
 export const faceCanvases = (who: FaceId, size?: 'ward'): PBRCanvases =>
   size ? pbrCanvases('face', who, size) : pbrCanvases('face', who);
+/** Install the ward worker's paint alongside its head, also used in that worker to share the ray grid. */
+export function keepWardFace(who: FaceId, data: PBRData): void {
+  arrived(recipeKey('face', [who, 'ward']), data);
+}
+
 /** the ray grid a hero's face was painted on, once it has been (models/head.ts builds the head on it) */
 export const faceGrid = (who: FaceId): PBRData['grid'] =>
   grids.get(recipeKey('face', [who])) ?? grids.get(recipeKey('face', [who, 'ward']));

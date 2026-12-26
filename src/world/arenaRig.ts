@@ -8,6 +8,7 @@ import { perfClock } from '../core/perfClock';
 import { setAdaptScale } from '../core/renderer';
 import { trimShadowCasters } from './culling';
 import { bakeStaticShadows, type BiomeLook } from './props';
+import { bakeStaticShadowsSteps } from './shadowBake';
 import { mergeRoomSteps, type Room } from './rooms';
 
 /** The moon's shadow: its map's size, the box it draws round the middle (m) and its biases. */
@@ -79,10 +80,10 @@ export function shadowCameraFor(moon: DirectionalLight, look: BiomeLook, sun?: S
 const MERGE_TURN_MS = 25;
 
 /** `steps` run on, a yield each time `MERGE_TURN_MS` has gone. */
-function* inTurns(steps: Iterable<void>): Generator<undefined, void> {
+function* inTurns(steps: Iterable<void>, budget = MERGE_TURN_MS): Generator<undefined, void> {
   let from = perfClock.now();
   for (const _ of steps) {
-    if (perfClock.now() - from < MERGE_TURN_MS) continue;
+    if (perfClock.now() - from < budget) continue;
     yield;
     from = perfClock.now();
   }
@@ -94,11 +95,12 @@ function* inTurns(steps: Iterable<void>): Generator<undefined, void> {
 export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefined, void> {
   const done = room.group.userData.stillDone === true;
   yield;
-  if (!done) bakeStaticShadows(room.group, true);
+  if (!done && room.id === 'castle') yield* inTurns(bakeStaticShadowsSteps(room.group, true, true), 2);
+  else if (!done) bakeStaticShadows(room.group, true);
   yield;
   trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
   yield;
-  if (!done) yield* inTurns(mergeRoomSteps(room.group));
+  if (!done) yield* inTurns(mergeRoomSteps(room.group), room.id === 'castle' ? 2 : MERGE_TURN_MS);
   yield;
   room.group.visible = false;
   room.group.matrixAutoUpdate = false;

@@ -321,9 +321,11 @@ export function trimShadowCasters(group: Node, camera: OrthoCamera): void {
   camera.updateMatrixWorld();
   _box.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   group.updateMatrixWorld(true);
-  for (const mesh of shadowOnly) {
+  // The shadow set includes every other place. Searching a whole castle once for each village
+  // tree was quadratic. Visit this place just once, in place (no nodes are added or removed).
+  group.traverse((mesh) => {
     const caster = mesh as InstancedMesh;
-    if (!caster.isInstancedMesh || !group.getObjectById(caster.id)) continue;
+    if (!caster.isInstancedMesh || !shadowOnly.has(caster)) return;
     if (!caster.geometry.boundingSphere) caster.geometry.computeBoundingSphere();
     // (kept in order, each moved down over those let go)
     let kept = 0;
@@ -342,7 +344,7 @@ export function trimShadowCasters(group: Node, camera: OrthoCamera): void {
     caster.instanceMatrix.needsUpdate = true;
     if (caster.instanceColor) caster.instanceColor.needsUpdate = true;
     caster.computeBoundingSphere();
-  }
+  });
 }
 
 /** `cullInCells`' cells of one instance each: for few large things (the trees). */

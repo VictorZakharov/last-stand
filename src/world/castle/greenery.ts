@@ -156,8 +156,8 @@ const LEAVES_CELL = 6.5;
  * the engine culled each of the ward's 21,000 on its own every frame, some 5 ms of it, for six triangles apiece. Those
  * of a crown dapple the ground under it, the rest cast nothing: what they grow on does.
  */
-function leavesLaid(list: readonly Planted[], material: LitMaterial): Mesh[] {
-  if (!list.length) return [];
+function* leavesLaid(list: readonly Planted[], material: LitMaterial): Generator<Mesh> {
+  if (!list.length) return;
   const cells = new Map<string, number[]>();
   list.forEach(({ at: [x, , z], shades }, k) => {
     const cell = `${Math.floor(x / LEAVES_CELL)},${Math.floor(z / LEAVES_CELL)}${shades ? ' shades' : ''}`;
@@ -169,7 +169,7 @@ function leavesLaid(list: readonly Planted[], material: LitMaterial): Mesh[] {
   const shape = tuftShape(), sheaf = shape.clone();
   const vertices = shape.attributes.position.count, indices = shape.index!.count;
   const tint = new Color();
-  return [...cells].map(([cell, plants]) => {
+  for (const [cell, plants] of cells) {
     const count = plants.length * vertices;
     const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
     const colours = new Float32Array(count * 3), uv = new Float32Array(count * 2);
@@ -203,8 +203,8 @@ function leavesLaid(list: readonly Planted[], material: LitMaterial): Mesh[] {
     mesh.name = 'garden leaves';
     trodden(mesh);
     mesh.receiveShadow = mesh.userData.leafShade = cell.endsWith('shades');
-    return mesh;
-  });
+    yield mesh;
+  }
 }
 
 /** A plant's mesh: nothing keeps a body off it, and the castle's check takes the floor it grows from for open. */
@@ -304,7 +304,10 @@ export class Planting {
   }
 
   *steps(parent: Node, mats: GreenMats): Generator<void> {
-    for (const mesh of leavesLaid(this.tufts, mats.tuft)) parent.add(mesh);
+    for (const mesh of leavesLaid(this.tufts, mats.tuft)) {
+      parent.add(mesh);
+      yield;
+    }
     yield;
     if (this.flowers.length) bed(parent, 'flowers', this.flowers, flowerShape(), mats.petal);
     if (this.blades.length) bed(parent, 'grass', this.blades, grassShape(), mats.petal);
