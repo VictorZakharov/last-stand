@@ -16,10 +16,11 @@ import type { LanternPools } from '../engine/looks/lanternPools';
 import { ONE_GRASS, oneBand } from './meadowOne';
 import { MeadowWalls, type GrassOccluder } from './meadowWalls';
 import {
-  Box3, Camera, CanvasTexture, ClampToEdgeWrapping, DoubleSide, floats, Frustum,
-  InstancedGeometry, LinearFilter, LitMaterial, Mat4, Mesh, NoColorSpace, Node, Texture, Vec2, Vec3, Vec4,
+  Box3, Camera, DoubleSide, floats, Frustum,
+  InstancedGeometry, LitMaterial, Mat4, Mesh, Node, Texture, Vec2, Vec3, Vec4,
 } from '../engine/api/index.ts';
-import { canvasOf, readCtx2d } from '../core/textures';
+import { MeadowMask } from './meadowMask';
+export { MeadowMask, type PrebuiltMask } from './meadowMask';
 import { asGrass, type Updater } from './props';
 import { hiddenByDoorway } from './doorways';
 import { registerCull } from './culls';
@@ -101,145 +102,8 @@ const SHARP_HAND_OVER = 0.2;
  *  from play "grass a near circle that keeps updating in front of me" */
 const FOCUS_MOST = 24;
 const FOCUS_STEEP = 0.35;
-/** the mask's alpha (0 to 255) under which no blade shows (`meadowAt` under 0.08: `chance` is none) */
-const GRASS_SEEN = 16;
 /** the grid of where any grass grows, read from the mask once: its cells (m), and how far round each it reaches (m) */
 const GRASS_GRID = { cell: 0.5, margin: 1.6 };
-
-/** Where grass grows over a square of the world (1 grass, 0 none, worn between), painted at build. */
-export class MeadowMask {
-  readonly canvas: HTMLCanvasElement;
-  private readonly g: CanvasRenderingContext2D;
-  private readonly perMetre: number;
-
-  /** a mask over (-half..half) on x and z, `size` px a side, grass everywhere until painted out */
-  constructor(readonly half: number, readonly size = 512) {
-    this.canvas = canvasOf(size);
-    // (read back once, on the CPU, for where grass grows at all: `grassCells`)
-    this.g = readCtx2d(this.canvas);
-    this.perMetre = size / (half * 2);
-    this.g.fillStyle = '#fff';
-    this.g.fillRect(0, 0, size, size);
-  }
-
-  private px(v: number): number { return (v + this.half) * this.perMetre; }
-
-  /** no grass (or worn to `left` of it) over the rectangle (x0, z0)..(x1, z1), turned `turn` about its middle */
-  clearRect(x0: number, z0: number, x1: number, z1: number, left = 0, turn = 0): void {
-    const g = this.g;
-    g.save();
-    g.translate(this.px((x0 + x1) / 2), this.px((z0 + z1) / 2));
-    g.rotate(-turn);
-    this.wear(left);
-    const w = (x1 - x0) * this.perMetre, d = (z1 - z0) * this.perMetre;
-    g.fillRect(-w / 2, -d / 2, w, d);
-    g.restore();
-  }
-
-  /** no grass (or worn to `left` of it) within `r` of (x, z) */
-  clearCircle(x: number, z: number, r: number, left = 0): void {
-    const g = this.g;
-    g.save();
-    this.wear(left);
-    g.beginPath();
-    g.arc(this.px(x), this.px(z), r * this.perMetre, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
-
-  /** a ring (between `r0` and `r1` of the middle) worn to `left` */
-  clearRing(r0: number, r1: number, left = 0): void {
-    const g = this.g;
-    g.save();
-    this.wear(left);
-    g.beginPath();
-    g.arc(this.px(0), this.px(0), r1 * this.perMetre, 0, Math.PI * 2);
-    g.arc(this.px(0), this.px(0), r0 * this.perMetre, 0, Math.PI * 2, true);
-    g.fill();
-    g.restore();
-  }
-
-  /** no grass (or worn to `left` of it) along a line through `points` (x, z), `width` m wide, its ends round */
-  clearPath(points: readonly (readonly [number, number])[], width: number, left = 0): void {
-    const g = this.g;
-    g.save();
-    this.wear(left);
-    g.strokeStyle = g.fillStyle;
-    g.lineWidth = width * this.perMetre;
-    g.lineCap = g.lineJoin = 'round';
-    g.beginPath();
-    points.forEach(([x, z], i) => (i ? g.lineTo(this.px(x), this.px(z)) : g.moveTo(this.px(x), this.px(z))));
-    g.stroke();
-    g.restore();
-  }
-
-  /** no grass (or worn to `left` of it) inside the polygon through `points` (x, z) */
-  clearPolygon(points: readonly (readonly [number, number])[], left = 0): void {
-    const g = this.g;
-    g.save();
-    this.wear(left);
-    g.beginPath();
-    points.forEach(([x, z], i) => (i ? g.lineTo(this.px(x), this.px(z)) : g.moveTo(this.px(x), this.px(z))));
-    g.closePath();
-    g.fill();
-    g.restore();
-  }
-
-  /** what's painted next takes away grass, leaving `left` of it */
-  private wear(left: number): void {
-    this.g.globalCompositeOperation = 'destination-out';
-    this.g.fillStyle = `rgba(0,0,0,${1 - left})`;
-  }
-
-  /** Where any grass grows, in cells of `cell` m over the mask's square (row by row from its -x, -z corner), each
-   *  cell grown by `margin` m round it: the grass reads the mask a metre or so aside (`meadowAt`), and its blades lean
-   *  half a metre off their cells. */
-  grassCells(cell: number, margin: number): { has: Uint8Array; n: number; cell: number } {
-    const n = Math.ceil((this.half * 2) / cell);
-    const pixels = this.g.getImageData(0, 0, this.size, this.size).data;
-    const bare = new Uint8Array(n * n);
-    for (let py = 0; py < this.size; py++) {
-      for (let px = 0; px < this.size; px++) {
-        // (grass is the mask's alpha: what clears it paints it out)
-        if (pixels[(py * this.size + px) * 4 + 3] < GRASS_SEEN) continue;
-        const cx = Math.min(n - 1, Math.floor(px / this.perMetre / cell));
-        const cz = Math.min(n - 1, Math.floor(py / this.perMetre / cell));
-        bare[cz * n + cx] = 1;
-      }
-    }
-    const reach = Math.ceil(margin / cell), has = new Uint8Array(n * n);
-    for (let cz = 0; cz < n; cz++) {
-      for (let cx = 0; cx < n; cx++) {
-        if (!bare[cz * n + cx]) continue;
-        for (let dz = -reach; dz <= reach; dz++) {
-          for (let dx = -reach; dx <= reach; dx++) {
-            const x = cx + dx, z = cz + dz;
-            if (x >= 0 && z >= 0 && x < n && z < n) has[z * n + x] = 1;
-          }
-        }
-      }
-    }
-    return { has, n, cell };
-  }
-
-  /** The mask as a texture, its edges softened (`blur` m): read by the grass and by the ground under it. */
-  texture(blur = 0.25): CanvasTexture {
-    // Both bakeSwardMap and maskWithSolids read the blurred pixels back during boot.
-    const soft = canvasOf(this.size), g = readCtx2d(soft);
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, this.size, this.size);
-    g.filter = `blur(${(blur * this.perMetre).toFixed(2)}px)`;
-    g.drawImage(this.canvas, 0, 0);
-    const t = new CanvasTexture(soft);
-    t.colorSpace = NoColorSpace;
-    // (its rows top to bottom as z goes: flipped, as three flips a canvas, the yard read the terrace's clearing)
-    t.flipY = false;
-    t.wrapS = t.wrapT = ClampToEdgeWrapping;
-    t.minFilter = LinearFilter;
-    t.generateMipmaps = false;
-    return t;
-  }
-}
 
 /** The mask's uniforms in a shader that reads it (the grass, the ground under it). */
 export interface MaskUniforms {

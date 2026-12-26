@@ -13,7 +13,7 @@ import {
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { valueNoise3 } from '../core/patterns';
-import { boxUVs } from './props';
+import { boxUVs } from './rockGeo';
 import { mulberry, TAU } from '../util';
 
 /** the ring: how many stones, how far out their middles lie from the fire's (m), and how much either varies */
@@ -177,8 +177,18 @@ function finish(laid: Laid, fire: Vec3, rng: () => number): Geometry {
   return flat;
 }
 
-/** The ring of stones round the fire at (x, z), as one mesh in `material` (coloured by its vertices). */
-export function fireRing(x: number, z: number, material: Material): Mesh {
+const prebuiltRingGeos = new Map<string, Geometry>();
+
+/** Seed a prebuilt campfire stone ring geometry (from a boot worker) for `(x, z)`. */
+export function seedFireRingGeometry(x: number, z: number, geometry: Geometry): void {
+  prebuiltRingGeos.set(`${x}|${z}`, geometry);
+}
+
+/** Build the merged campfire stone ring geometry around `(x, z)` (worker-safe). */
+export function buildFireRingGeometry(x: number, z: number): Geometry {
+  const key = `${x}|${z}`;
+  const seeded = prebuiltRingGeos.get(key);
+  if (seeded) return seeded;
   const rng = mulberry(4243);
   const fire = new Vec3(x, 0, z);
   const stones: Geometry[] = [];
@@ -188,8 +198,14 @@ export function fireRing(x: number, z: number, material: Material): Mesh {
     round.makeRotationY(-angle).premultiply(new Mat4().makeTranslation(x, 0, z));
     for (const one of laid) stones.push(finish({ ...one, matrix: one.matrix.clone().premultiply(round) }, fire, rng));
   }
-  const ring = new Mesh(mergeGeometries(stones), material);
+  const merged = mergeGeometries(stones)!;
   for (const stone of stones) stone.dispose();
+  return merged;
+}
+
+/** The ring of stones round the fire at (x, z), as one mesh in `material` (coloured by its vertices). */
+export function fireRing(x: number, z: number, material: Material): Mesh {
+  const ring = new Mesh(buildFireRingGeometry(x, z), material);
   ring.name = 'campfire stones';
   ring.castShadow = ring.receiveShadow = true;
   return ring;

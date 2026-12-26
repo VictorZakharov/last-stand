@@ -184,28 +184,32 @@ export class Wall {
     return new Set(this.parts.map((part) => part.geometry));
   }
 
-  /** `geometry` placed by `matrix` (in the arena's frame) as a part of the wall (met by `hull`'s planes if given). */
+  /** `geometry` placed by `matrix` (in the arena's frame) as a part of the wall (met by `hull`'s planes if given).
+   *  When `rayOnly` is true, `hull` accelerates raycasts (`meetHull`) without turning the part into a standalone
+   *  `outline`, so outer perimeter walls (e.g. palisade logs) still bound `limit` identically to triangle casts. */
   addGeometry(geometry: Geometry, matrix: Mat4, stone: boolean, use: WallUse = 'wall',
-    hull?: Float32Array, name = '', aloft?: boolean, passes?: Passes): void {
+    hull?: Float32Array, name = '', aloft?: boolean, passes?: Passes, rayOnly = false): void {
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const sphere = geometry.boundingSphere!.clone().applyMatrix4(matrix);
     const box = geometry.boundingBox!.clone().applyMatrix4(matrix);
     const inverse = hull && matrix.clone().invert();
-    const hullGeometry = hull ? geometry : undefined;
+    const hullGeometry = hull && !rayOnly ? geometry : undefined;
     this.parts.push({ geometry, matrix: matrix.clone(), sphere, box, stone, use, name, hull, inverse, hullGeometry, seen: -1, aloft, passes });
   }
 
   /**
    * Every mesh drawing a surface in `object` as it stands now, each instance of an instanced one (before it's culled:
-   * its culling moves them); `hulled`, each by its convex hull (a rock: round enough), or by the hulls of the pieces
+   * its culling moves them); `hulled`, each by its convex hull (a rock: round enough), `'ray'` for convex perimeter
+   * meshes that use hull planes for raycasts while still bounding `limit`, or by the hulls of the pieces
    * it's made of, in its frame (a bush's lumps: one hull round all three spanned the hollows between them, and an
    * arrow stood in the air 0.3 m over the leaves). `aloft`: a body is kept off it on that floor of two alone
    * (`Part.aloft`); `passes`: a cast passes it while this says so (`Part.passes`).
    */
-  add(object: Node, stone: boolean, use: WallUse = 'wall', hulled: boolean | Geometry[] = false, aloft?: boolean,
+  add(object: Node, stone: boolean, use: WallUse = 'wall', hulled: boolean | 'ray' | Geometry[] = false, aloft?: boolean,
     passes?: Passes): void {
     object.updateWorldMatrix(true, true);
+    const rayOnly = hulled === 'ray';
     object.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh || !drawsSurface(mesh.material, use)) return;
@@ -213,7 +217,7 @@ export class Wall {
       const hulls = Array.isArray(hulled) ? hulled.map(hullOf) : hulled ? [hullOf(mesh.geometry)] : undefined;
       const place = (matrix: Mat4) => {
         if (!hulls) this.addGeometry(mesh.geometry, matrix, stone, use, undefined, mesh.name, aloft, passes);
-        else for (const hull of hulls) this.addGeometry(hull.geometry, matrix, stone, use, hull.planes, mesh.name, aloft, passes);
+        else for (const hull of hulls) this.addGeometry(hull.geometry, matrix, stone, use, hull.planes, mesh.name, aloft, passes, rayOnly);
       };
       if (!instanced.isInstancedMesh) {
         place(mesh.matrixWorld);

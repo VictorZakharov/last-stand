@@ -6,7 +6,7 @@
 // ledge, damp and green up from the ground, moss thick on what faces up, pale lichen in spots, the bronze gone green.
 // The caverns below are out of the weather and take none of it. Grass comes up in the paving's joints and at the
 // walls' feet (`grassTufts`), and ivy climbs a pier (`ivyOnPier`).
-import { type Geometry, type Material, type Mesh, type Node, Vec3 } from '../../engine/api/index.ts';
+import { type Geometry, type Material, type Mesh, type Node } from '../../engine/api/index.ts';
 import { perfClock } from '../../core/perfClock';
 import { valueNoise3 } from '../../core/patterns';
 import { mulberry, TAU } from '../../util';
@@ -56,7 +56,7 @@ function under(c: [number, number, number], x: number, y: number, z: number, up:
  *  painting (478 ms synchronously across 117k ruin vertices). */
 export function* centuriesOverSteps(root: Node, stone: Material): Generator<void, void, undefined> {
   root.updateMatrixWorld(true);
-  const at = new Vec3(), out = new Vec3(), done = new Set<Geometry>(), c: [number, number, number] = [0, 0, 0];
+  const done = new Set<Geometry>(), c: [number, number, number] = [0, 0, 0];
   const meshes: Mesh[] = [];
   root.traverse((object) => {
     const mesh = object as Mesh;
@@ -68,15 +68,30 @@ export function* centuriesOverSteps(root: Node, stone: Material): Generator<void
   for (const mesh of meshes) {
     const { position, normal, color } = mesh.geometry.attributes;
     if (!color || !normal) continue;
+    const pArr = position.array, nArr = normal.array, count = position.count;
     const shades = color.array as Float32Array, size = color.itemSize;
-    for (let i = 0; i < position.count; i++) {
-      at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-      out.fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld);
+    const m = mesh.matrixWorld.elements;
+    const m0 = m[0], m1 = m[1], m2 = m[2];
+    const m4 = m[4], m5 = m[5], m6 = m[6];
+    const m8 = m[8], m9 = m[9], m10 = m[10];
+    const m12 = m[12], m13 = m[13], m14 = m[14];
+    for (let i = 0; i < count; i++) {
+      const p3 = i * 3;
+      const px = pArr[p3], py = pArr[p3 + 1], pz = pArr[p3 + 2];
+      const wx = m0 * px + m4 * py + m8 * pz + m12;
+      const wy = m1 * px + m5 * py + m9 * pz + m13;
+      const wz = m2 * px + m6 * py + m10 * pz + m14;
+      const nx = nArr[p3], ny = nArr[p3 + 1], nz = nArr[p3 + 2];
+      const tx = m0 * nx + m4 * ny + m8 * nz;
+      const ty = m1 * nx + m5 * ny + m9 * nz;
+      const tz = m2 * nx + m6 * ny + m10 * nz;
+      const nLen = Math.sqrt(tx * tx + ty * ty + tz * tz);
+      const up = nLen > 0 ? ty / nLen : 0;
       const base = i * size;
       c[0] = shades[base]; c[1] = shades[base + 1]; c[2] = shades[base + 2];
-      under(c, at.x, at.y, at.z, out.y);
+      under(c, wx, wy, wz, up);
       shades[base] = c[0]; shades[base + 1] = c[1]; shades[base + 2] = c[2];
-      if ((i & 511) === 511 && perfClock.now() - sliceBegan >= 12) {
+      if ((i & 1023) === 1023 && perfClock.now() - sliceBegan >= 12) {
         yield;
         sliceBegan = perfClock.now();
       }

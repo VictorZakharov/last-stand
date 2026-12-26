@@ -84,7 +84,14 @@ function paintNote(c: CanvasRenderingContext2D, w: number, h: number, who: Contr
   let size = Math.round(w * (lines.length > 1 ? 0.2 : 0.17));
   c.font = fontAt(size);
   const widest = () => Math.max(...lines.map((line) => c.measureText(line).width));
-  while (widest() > w * 0.84 && size > 8) c.font = fontAt(--size);
+  const limit = w * 0.84;
+  let measured = widest();
+  if (measured > limit && size > 8) {
+    // Jump directly near the target font size via linear scaling instead of stepping down 1 px at a time.
+    size = Math.max(8, Math.min(size - 1, Math.floor(size * (limit / measured)) + 1));
+    c.font = fontAt(size);
+    while (widest() > limit && size > 8) c.font = fontAt(--size);
+  }
   c.lineWidth = size * 0.06;
   c.lineJoin = 'round';
   const first = lines.length > 1 ? h * 0.72 : h * 0.77;

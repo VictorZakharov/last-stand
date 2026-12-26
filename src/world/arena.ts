@@ -30,6 +30,7 @@ import { buildCryptSteps } from './crypt';
 import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
 import { sortColumnsAsOne, villageDaylight, villageSteps, type Village } from './village';
+import { awaitPrebuiltVillageAssets } from './villagePrebuild';
 import { builtInSlices, OpenBuild } from '../entities/models/steps';
 import { buildHeroHallSteps } from './heroHall';
 import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
@@ -183,7 +184,6 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   /** how calm the biomes are (`setCalm`): one built later takes it */
   let calm = 1;
   // (the village is built at boot; a fight's biome as a run first needs it, `buildBiome`)
-  await painted();
   const villageGroup = new Node();
   villageGroup.name = 'village';
   const villageAt = performance.now();
@@ -195,38 +195,41 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     await painted();
     paused += performance.now() - from;
   };
+  await awaitPrebuiltVillageAssets(pause);
   const village: Village = await builtInSlices(villageSteps(villageGroup), pause, VILLAGE_SLICE_MS);
   villageBuildMs = performance.now() - villageAt - paused;
   performance.measure('arena village build', { start: villageAt });
-  await painted();
-  await builtInSlices(village.wall.sealing(), painted, VILLAGE_SLICE_MS);
-  await painted();
-  // (its casters aren't trimmed to a shadow camera: the sun goes round it with the hour)
-  await builtInSlices(bakeStaticShadowsSteps(villageGroup), painted, VILLAGE_SLICE_MS);
-  await painted();
-  await builtInSlices(mergeStillSteps(villageGroup), painted, VILLAGE_SLICE_MS);
-  sortColumnsAsOne(villageGroup);
-  depthOfWhatStaysWhole(villageGroup);
-  countGhosts(villageGroup, GHOST_COUNT_LAYER);
-  villageGroup.visible = false;
-  villageGroup.matrixAutoUpdate = false;
-  scene.add(villageGroup);
-  addDoorway(hallDoorway(village.hallCutaway));
-  for (const cottage of cottageSolids()) addSolid(cottage);
-  cullByDoorways(scene, villageGroup, moon);
-  places.village = { group: villageGroup, b: village };
-  await painted();
-  // (the hall of heroes' room, shown in the village's place while the hero selection screen is up: `showHall`)
+  // Run seal, static shadows, static merge, and hero hall inside one shared slice budget so short stages do not
+  // burn extra full-frame `painted()` waits between them.
   const hallGroup = new Node();
   hallGroup.name = 'hall';
-  const hall = await builtInSlices(buildHeroHallSteps(hallGroup), painted, VILLAGE_SLICE_MS);
-  await painted();
-  await builtInSlices(bakeStaticShadowsSteps(hallGroup), painted, VILLAGE_SLICE_MS);
-  trimShadowCasters(hallGroup, shadowCameraFor(moon, hall.look));
-  hallGroup.visible = false;
-  // (none of the places moves: a matrix made again each frame marks all under it changed, `standStill` in props.ts)
-  hallGroup.matrixAutoUpdate = false;
-  scene.add(hallGroup);
+  function* finishArenaSteps() {
+    yield* village.wall.sealing();
+    yield;
+    yield* bakeStaticShadowsSteps(villageGroup);
+    yield;
+    yield* mergeStillSteps(villageGroup);
+    sortColumnsAsOne(villageGroup);
+    depthOfWhatStaysWhole(villageGroup);
+    countGhosts(villageGroup, GHOST_COUNT_LAYER);
+    villageGroup.visible = false;
+    villageGroup.matrixAutoUpdate = false;
+    scene.add(villageGroup);
+    addDoorway(hallDoorway(village.hallCutaway));
+    for (const cottage of cottageSolids()) addSolid(cottage);
+    cullByDoorways(scene, villageGroup, moon);
+    places.village = { group: villageGroup, b: village };
+    yield;
+    const builtHall = yield* buildHeroHallSteps(hallGroup);
+    yield;
+    yield* bakeStaticShadowsSteps(hallGroup);
+    trimShadowCasters(hallGroup, shadowCameraFor(moon, builtHall.look));
+    hallGroup.visible = false;
+    hallGroup.matrixAutoUpdate = false;
+    scene.add(hallGroup);
+    return builtHall;
+  }
+  const hall = await builtInSlices(finishArenaSteps(), painted, VILLAGE_SLICE_MS);
   // (the village's houses walked into, each a room shown in its place: `showRoom`. None is built at boot: a house's
   // scene is built as it's first wanted, a piece a step (`roomBuild`), and its geometry let go once he's left it and
   // walked off (`letGoRoom`; #1502, from the owner: "we def should not load all interiors at boot, thats dumb", "we

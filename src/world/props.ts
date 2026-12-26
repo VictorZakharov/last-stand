@@ -24,9 +24,9 @@ import { boulderGeo, boxUVs } from './rockGeo';
 
 export { boulderGeo, boxUVs };
 import type { Seat } from './seats';
-import { boxWithUV, GATE_W, setInstance, staticShadow, STILL_SHADOW, WALL_R, type EnvColours, type RGB, type Updater } from './propKit';
+import { boxWithUV, GATE_W, lumpy, setInstance, standStill, staticShadow, STILL_SHADOW, WALL_R, type EnvColours, type RGB, type Updater } from './propKit';
 // (the props' kit a room's builder loads, which names nothing of the page: world/propKit.ts)
-export { boxWithUV, GATE_W, setInstance, staticShadow, WALL_R, type EnvColours, type RGB, type Updater };
+export { boxWithUV, GATE_W, lumpy, setInstance, standStill, staticShadow, WALL_R, type EnvColours, type RGB, type Updater };
 
 /** A spawn gate: where enemies enter and the direction into the arena. */
 export interface Portal { pos: Vec3; dir: Vec3; pulse(): void }
@@ -83,15 +83,6 @@ let sunStill = false;
  */
 export function setSunShadowStill(on: boolean): void { sunStill = on; }
 export const sunShadowStill = (): boolean => sunStill;
-/** `object` and all under it standing still for good: their matrices made once, never again each frame (three makes
- *  every object's again as it renders, still or not: the village's cottages, lamps and walls were most of its 860). */
-export function standStill(object: Node): void {
-  object.updateMatrixWorld(true);
-  object.traverse((part) => { part.matrixAutoUpdate = false; });
-  object.matrixWorldAutoUpdate = false;
-  // (never written again: what doesn't move isn't, `engine/stage.ts`)
-  object.userData.standsStill = true;
-}
 
 /** pooled lights casting still shadows while they're lit at a lamp (`lampShadow`), and how often one has been
  *  asked to be drawn again (`drawLampShadows`) */
@@ -281,21 +272,6 @@ export function treeSpots(rng: () => number, { n, near, far, apart }: TreeSpots,
     }
   }
   return spots;
-}
-
-/** Nudge every vertex along its direction from the origin by a hash of its position, so
- * duplicated (non-indexed) corners move together and the surface stays closed. */
-export function lumpy(g: Geometry, amount: number, seed: number): Geometry {
-  const pos = g.attributes.position, v = new Vec3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const k = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719 + seed) * 43758.5453;
-    const n = (k - Math.floor(k)) * 2 - 1;
-    v.multiplyScalar(1 + n * amount);
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
 }
 
 /** A tuft of thin curved blades with vertex colors (`base` at the root, `tip` at the tips, linear

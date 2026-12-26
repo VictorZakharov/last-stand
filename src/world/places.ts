@@ -6,14 +6,14 @@ import type { PlaceKit } from './placeKit';
 
 interface PlaceModule {
   build: (kit: PlaceKit) => void;
-  buildSteps?: (kit: PlaceKit) => Generator<void, void, undefined>;
+  buildSteps?: (kit: PlaceKit) => Generator<void | PromiseLike<unknown>, void, undefined>;
 }
 
 /** each place's builder, by its file's name */
 const PLACES = import.meta.glob<PlaceModule>('./places/*.ts', { eager: true });
 
 /** Every place built into the village, yielding between places (and within large ones) so the loading screen stays responsive. */
-export function* buildPlacesSteps(kit: PlaceKit): Generator<void, void, undefined> {
+export function* buildPlacesSteps(kit: PlaceKit): Generator<void | PromiseLike<unknown>, void, undefined> {
   for (const place of Object.values(PLACES)) {
     if (place.buildSteps) yield* place.buildSteps(kit);
     else place.build(kit);

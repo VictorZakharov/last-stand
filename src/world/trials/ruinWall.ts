@@ -35,15 +35,15 @@ export interface WindowAt { x: number; half: number; sill: number; spring: numbe
 
 /** A wall `long` m long and `thick` m thick, broken off at `top(x)` m, weathered from `seed`; its window, and how many
  *  runners of ivy hang on each face. */
-export interface RuinWallPlan {
-  long: number; thick: number; top: (x: number) => number; seed: number; window?: WindowAt; ivy?: number; tone?: number;
+export type RuinWallPlan = {
+  long: number; thick: number; top: (x: number) => number; seed: number; ivy?: number; tone?: number;
   /** where a crack runs up through all its courses (m along it, clear of its window), the wall past it leaning */
   crack?: number;
   /** ivy on its front alone: its back stands against the palisade, where nobody goes */
   ivyFront?: boolean;
   /** its stones cut to a line over it (a gable's rake): the line's height along it (m) */
   cutTo?: (x: number) => number;
-}
+} & Partial<{ window: WindowAt }>;
 
 /** How far the window's opening reaches from its middle at height `y`, its ring with it (0 clear of it). */
 function openingAt(w: WindowAt, y: number, ring: number): number {
@@ -92,8 +92,7 @@ export function ruinWall(plan: RuinWallPlan): Geometry {
     // (at the wall's broken edge: cut to the break, finer, and tipped a little on what's under it)
     const broken = [x0, (x0 + x1) / 2, x1].some((x) => breakAt(x, 0) < y1 + 0.04 || breakAt(x, face) < y1 + 0.04);
     const proud = creep() < CREPT.share ? creep() * CREPT.out : 0;
-    const g = laidStone(sides, { seed: ++seed, deep: thick, wear, tint: 1, round: 0.022, spacing: broken ? BROKE.spacing : SPACING, proud }, face, -1);
-    g.deleteAttribute('color');
+    const g = laidStone(sides, { seed: ++seed, deep: thick, wear, tint: 1, round: 0.022, spacing: broken ? BROKE.spacing : SPACING, proud, skipPaint: true }, face, -1);
     const p = g.attributes.position;
     if (plan.cutTo) for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), plan.cutTo(p.getX(i))));
     const old = aged(g, { seed, tone: tone * (0.86 + rng() * 0.26), moss: 0.5, foot: 0.8 });

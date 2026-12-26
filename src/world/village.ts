@@ -25,24 +25,23 @@ import { onTheMove, standsElsewhere } from './behindWalls';
 import { showHoard } from './hoardShown';
 import { villageSkyMaterial } from './skyNodes';
 import {
-  AdditiveBlending, Attribute, BackSide, Box3, boundsOf, CanvasTexture, CatmullRom3, Color, DoubleSide, Euler, floats, Geometry,
+  AdditiveBlending, Attribute, BackSide, Box3, boundsOf, CatmullRom3, Color, DoubleSide, Euler, floats, Geometry,
   InstancedMesh, Light, LitMaterial, Mat4, Material, Maths, mergeGeometries, Mesh, Node, Outline, PointLight, Quat,
-  RepeatWrapping, SRGBColorSpace, Texture, UnlitMaterial, Vec2, Vec3, Vec4,
+  Texture, UnlitMaterial, Vec2, Vec3, Vec4,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import type { SightDoor, SightRoof, SightWall } from '../core/sight';
 import {
-  CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PORTICO, RACK, STEP_RISE, TERRACE, YARD, YARD_DUMMIES, exitPlace, portalPlace,
+  CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, GAP_HALF, HALL, NOTICE, PORTICO, STEP_RISE, TERRACE, YARD, exitPlace, portalPlace,
   yardToWorld, type Cottage, type Spot,
 } from '../data/village';
 import { YARD_DRESSING } from '../data/yardDressing';
-import { grown } from '../data/villageGrown';
 import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
 import { NIGHT, NOON, TWILIGHT, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import {
-  ashlar, bannerCloth, bark, canvasOf, ctx2d, flagstone, granite, limestone, pbrMaterialMaps, slate, soil, textureFromCanvas,
+  ashlar, bannerCloth, bark, flagstone, granite, limestone, pbrMaterialMaps, slate, soil,
   boards, hammered, wood, cobblestone, grunge,
 } from '../core/textures';
 import { COLUMN_SHAFT, IN_HALL_COLUMN, OVER_SHAFT, hallRoomIs, seeThrough, sortByNearest } from '../core/seeThrough';
@@ -57,12 +56,20 @@ import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { BONFIRE_LIGHT, buildBonfire } from './forest';
 import { mergeChildren } from './stillMerge';
 import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type Portal, type RGB, type Updater } from './props';
-import { buildMeadow, meadowGround, MeadowMask, setMeadowOccluders, type MaskUniforms } from './meadow';
+import { buildMeadow, meadowGround, setMeadowOccluders, type MaskUniforms } from './meadow';
 import {
-  barGeometry, chased, CoinBed, coinFaces, coinsPile, crownGeometry, crownPointAngle, crownPoints, gemGeometry,
-  gobletGeometry, keyholeGeometry, lockPlate, mergeCoins, plateGeometry, quiltedLining, type LaidCoin,
-  type PlacedCoin,
+  keyholeGeometry, plateGeometry,
 } from './hoardPieces';
+import { hoardTemplateOf } from './hoardTemplate';
+import { CURB, curbLines, roadEdges, squareOutline, type CurbRun } from './villageCurbs';
+import {
+  buildVillageMeadowMask, LEAVES_FAR, LEAVES_NEAR, VILLAGE_KINDS, VILLAGE_LAMPS, villageTreeSpots,
+  type TreeSpot,
+} from './villageMaskData';
+import {
+  applyPrebuiltVillagePropsSteps, takePrebuiltVillageGround, takePrebuiltVillageMaps, villagePropsPending,
+} from './villagePrebuild';
+import { buildVillageMaterialMaps, GLASS, LANTERN_PANE } from './villageTextures';
 import { growTree, type TreeKind, thinnedLeaves } from './ezTrees';
 import { TREE_KINDS } from './forest';
 import { simpleTree } from './simpleTrees';
@@ -77,21 +84,19 @@ import { cottageTrim } from './cottageTrim';
 import { fireSeat, type Seat } from './seats';
 import { circlesOver, extentOf, seatOver } from './footprint';
 import {
-  COTTAGE, PODIUM, SQUARE_R, TOMB, builtAt, cottageHigh, footpathOf, fromGap, inWay, insidePalisade, toPolyline, palisadeCurve, palisadePolygon, roadLines, solidAt,
+  COTTAGE, SQUARE_R, builtAt, cottageHigh, fromGap, insidePalisade, toPolyline, palisadeCurve, roadLines,
   withinVillage,
 } from './villagePlan';
-import { buildCryptWay, buildForestWay, groveTrees } from './villageWays';
+import { buildCryptWay, buildForestWay } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlacesSteps } from './places';
 import { buildVillageParchments } from './parchments';
-import { PARCHMENTS } from '../data/quests/hollis';
-import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
+import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
 import { buildSignposts, type BuiltArm } from './signposts';
-import { SIGNPOSTS } from '../data/signposts';
 import { HOUSES, ROOM_IDS, type RoomId } from '../data/houses';
 import { solidsOverSteps } from './meadowSolids';
 import { piece, standing, walkedPast } from './solids';
@@ -119,9 +124,6 @@ const COLONNADE = { ...PORTICO, high: 5.2, lintel: 0.55 };
 const COLUMN_IN = { radius: 0.32 };
 /** the windows down the hall's long walls: their sill over its floor, how tall and wide (m) */
 const WINDOWS = { sill: 2.6, high: 2.4, wide: 1.1 };
-/** the hall's windows' glass: how much of what's past it its panes hold back (0 clear, 1 whole), and its tint (old
- *  glass, a little green) */
-const GLASS = { through: 0.12, tint: [70, 84, 76], opacity: 0.99 };
 /** how far a window's sill stands over the wall's course it lies on (m) */
 const SILL_PROUD = 0.015;
 /** how far a window's sill juts out of the wall (m), and into the room: flush, as the window's lining, under what the
@@ -164,15 +166,7 @@ export function palisadeLogFeet(): { foot: Vec3; at: number; count: number }[] {
 /** the groves in the village: each one's middle and how many trees (scattered round it where nothing's built); the
  *  three behind the training yard stand between its back and the palisade, where it grew over the two that stood
  *  behind it (from play: "we had trees behind, lets plant some") */
-const GROVES: readonly [number, number, number][] = ([
-  [-21.5, -13, 3], [-9.5, -8, 1], [-11, 21, 3], [3.0, 26.8, 2], [9.3, 28.7, 2], [24, -3.5, 2], [23.5, 16.5, 2],
-  [-7, -24.5, 2], [6, -24.5, 2], [-25.5, 3, 2], [12.5, -23, 1], [19.4, 25.6, 1],
-] as const).map(([x, z, n]) => [...grown([x, z]), n]);
-/** the wood round the palisade: how many trees, from how far past it to how far, and how tall (m) */
-const WOOD = { n: 130, near: 2.4, far: 30, low: 9, high: 20 };
-/** the lamp posts flanking the stair's foot (x either side, z: on the grass behind the curbs, as at -7 the square's
- *  own edge left one standing on the paving), their lantern's height and light */
-export const LAMPS = { x: 3.5, z: -8.7, high: 3.1, color: 0xffb46a };
+export const LAMPS = VILLAGE_LAMPS;
 /** the street lamps (`buildStreetLamps`): how far apart along a road and the first from its start, how far out past
  *  its side (`builtAt` keeps 0.8 m by a road), how clear of any obstacle, of another lamp and of a curb's middle (its
  *  circle, the curb's width and a hand: in the grown village one stood with its circle over the square's curb, blades
@@ -201,15 +195,8 @@ const UNDER_LID = 0.69;
 const HOARD_TOP = 1.02;
 /** how little of a coin's size counts as nothing (a hidden mesh compiles nothing: all of it stays drawn) */
 const NOTHING = 1e-4;
-/** the coins' metals (each by a shade of its own), and where stacks of them stand and how tall (x, z, coins) */
-const GOLDEN = [0.6, 0.4, 0.13], TARNISHED = [0.42, 0.29, 0.13], SILVER = [0.5, 0.52, 0.54];
-/** the coins in a full chest, how thick each is (m), the spots each is tried at (the lowest taken, to fill the gaps) */
-const COINS = 850, COIN_THICK = 0.007, COIN_TRIES = 6;
-/** the gems' colours */
-const GEM_TINTS = [0xc8142c, 0x10a060, 0x2048c8];
 /** the lining's picture a metre (four diamonds a side a tile: 9 cm a diamond) */
 const QUILT = 2.8;
-const COIN_STACKS = [[-0.12, 0.2, 7], [-0.05, 0.22, 4], [0.24, 0.17, 6], [0.08, -0.2, 5], [-0.37, -0.03, 6], [0.42, -0.14, 4]] as const;
 /** how fast the hoard follows the stash as it's seen open, and the difference it stops at */
 const HOARD_EASE = 6;
 const HOARD_NEAR = 0.002;
@@ -283,6 +270,7 @@ export interface Village extends Biome {
 function markStill(scene: Node, from: number): void {
   for (let i = from; i < scene.children.length; i++) {
     const part = scene.children[i];
+    if (part.userData.stillDone) continue;
     let lit = false;
     part.traverse((object) => { if ((object as Light).isLight) lit = true; });
     if (!lit) standStill(part);
@@ -411,22 +399,12 @@ function unrepeated<M extends LitMaterial>(m: M, pools: LanternPools): M {
 
 function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
   // (the biomes' own recipes, at the same arguments: their maps and their programs are theirs, nothing made afresh)
-  const stoneMaps = ashlar(21, 6, 3), flagMaps = flagstone(47, 5), panes = windowPanes();
-  yield;
-  // (the lid's lining is a half cylinder, a tile round it whole: its picture repeated to the box's diamonds)
-  const lining = quiltedLining(), liningLid = quiltedLining();
+  const stoneMaps = ashlar(21, 6, 3), flagMaps = flagstone(47, 5);
+  const pre = takePrebuiltVillageMaps() ?? buildVillageMaterialMaps();
+  const { panes, lining, paperMap, pagesLeftMap, pagesRightMap, pagesEdgeMap, goldMaps, coinMaps, giltMaps, lockMaps, lanternMap } = pre;
+  // (the lid's lining is a half cylinder, a tile round it whole: share the same canvas source, repeated to the box's diamonds)
+  const liningLid = { map: lining.map.clone(), bumpMap: lining.bumpMap.clone() };
   for (const t of [liningLid.map, liningLid.bumpMap]) t.repeat.set(3, 2);
-  yield;
-  const paperMap = noticePaper();
-  const pagesLeftMap = bookPage(78, false);
-  const pagesRightMap = bookPage(79, true);
-  const pagesEdgeMap = pageEdges();
-  yield;
-  const goldMaps = coinsPile();
-  const coinMaps = coinFaces();
-  const giltMaps = chased();
-  const lockMaps = lockPlate();
-  const lanternMap = lanternPane();
   yield;
   const ashlarStone = new LitMaterial({ ...pbrMaterialMaps(stoneMaps, 1, 1.2), color: 0xd0c4b0 });
   const copingStone = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), color: 0x9c968c });
@@ -606,201 +584,6 @@ function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
   return mats;
 }
 
-/** A page of the chronicle (read from the desk's low edge, its lines running along the canvas's y): a hand's lines of
- *  ink on old paper, a red capital to begin them, and on `drawn` pages a sketch among them. */
-function bookPage(seed: number, drawn: boolean): CanvasTexture {
-  const c = canvasOf(256, 256), g = ctx2d(c), rng = mulberry(seed);
-  g.fillStyle = '#d8c8a0';
-  g.fillRect(0, 0, 256, 256);
-  for (let k = 0; k < 400; k++) {
-    g.fillStyle = `rgba(90,60,30,${0.02 + rng() * 0.05})`;
-    g.fillRect(rng() * 256, rng() * 256, 2 + rng() * 6, 1 + rng() * 3);
-  }
-  // (the page's own way up: x along a line, y down the page)
-  g.translate(256, 0);
-  g.rotate(Math.PI / 2);
-  g.strokeStyle = 'rgba(38,24,14,.85)';
-  g.lineWidth = 1.5;
-  g.lineCap = 'round';
-  const left = 24, right = 232;
-  const scrawl = (x0: number, x1: number, y: number): void => {
-    let x = x0;
-    g.beginPath();
-    while (x < x1) {
-      const end = Math.min(x1, x + 14 + rng() * 26);
-      g.moveTo(x, y);
-      const tall = 1.2 + rng() * 2.2, wave = 1.2 + rng() * 1.4;
-      for (let at = x; at < end; at += 2.4) {
-        // (now and then a stroke up or down out of the line, as a hand's l and g are)
-        const reach = rng() < 0.1 ? (rng() < 0.5 ? -6 : 5) : 0;
-        g.lineTo(at, y + reach + Math.sin(at * wave + rng()) * tall);
-      }
-      x = end + 4 + rng() * 5;
-    }
-    g.stroke();
-  };
-  const sketchFrom = drawn ? 100 : 999, sketchTo = sketchFrom + 78;
-  for (let y = 26, row = 0; y < 236; y += 13, row++) {
-    if (y > sketchFrom && y < sketchTo) continue;
-    scrawl(row < 3 ? left + 36 : left, right - rng() * (row % 5 === 4 ? 90 : 12), y);
-  }
-  g.fillStyle = '#7e1f18';
-  g.fillRect(left, 16, 28, 36);
-  g.strokeStyle = '#d8c8a0';
-  g.lineWidth = 2.5;
-  g.beginPath();
-  g.moveTo(left + 7, 46);
-  g.lineTo(left + 14, 22);
-  g.lineTo(left + 21, 46);
-  g.moveTo(left + 9, 37);
-  g.lineTo(left + 19, 37);
-  g.stroke();
-  if (drawn) {
-    // (a sketch: a ring of runes round a star, a line off it)
-    g.strokeStyle = 'rgba(38,24,14,.85)';
-    g.lineWidth = 1.6;
-    g.beginPath();
-    g.arc(128, 139, 30, 0, Math.PI * 2);
-    g.moveTo(158, 139);
-    g.arc(128, 139, 22, 0, Math.PI * 2);
-    for (let k = 0; k <= 5; k++) {
-      const a = -Math.PI / 2 + (k * 4 * Math.PI) / 5;
-      if (k) g.lineTo(128 + Math.cos(a) * 22, 139 + Math.sin(a) * 22);
-      else g.moveTo(128 + Math.cos(a) * 22, 139 + Math.sin(a) * 22);
-    }
-    g.stroke();
-  }
-  const map = new CanvasTexture(c);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 8;
-  return map;
-}
-
-/** A page block's edge: the leaves' lines, side by side. */
-function pageEdges(): CanvasTexture {
-  const c = canvasOf(8, 32), g = ctx2d(c), rng = mulberry(80);
-  for (let y = 0; y < 32; y++) {
-    const shade = 104 + rng() * 60;
-    g.fillStyle = `rgb(${shade},${shade * 0.88},${shade * 0.68})`;
-    g.fillRect(0, y, 8, 1);
-  }
-  const map = new CanvasTexture(c);
-  map.colorSpace = SRGBColorSpace;
-  return map;
-}
-
-/** The notices pinned to the board: a sheet of rough paper, its lines of ink as a hand writes them, a seal or two. */
-function noticePaper(): CanvasTexture {
-  const c = canvasOf(256, 256), g = ctx2d(c), rng = mulberry(77);
-  g.fillStyle = '#d8c8a0';
-  g.fillRect(0, 0, 256, 256);
-  for (let k = 0; k < 900; k++) {
-    g.fillStyle = `rgba(90,60,30,${0.03 + rng() * 0.05})`;
-    g.fillRect(rng() * 256, rng() * 256, 2 + rng() * 6, 1 + rng() * 3);
-  }
-  g.strokeStyle = 'rgba(40,24,12,.75)';
-  g.lineWidth = 2;
-  for (let y = 28; y < 230; y += 18 + rng() * 6) {
-    g.beginPath();
-    let x = 18 + rng() * 10;
-    g.moveTo(x, y);
-    const end = 200 + rng() * 36;
-    while (x < end) { x += 4 + rng() * 9; g.lineTo(x, y + (rng() - 0.5) * 3); }
-    g.stroke();
-  }
-  g.fillStyle = '#8a1e14';
-  g.beginPath(); g.arc(196, 214, 14, 0, TAU); g.fill();
-  return textureFromCanvas(c);
-}
-
-/** A cottage window's two pictures: its glass as the day shows it (dark panes, a grey sheen, the lead between) and its
- *  light by night (each pane lit warm from a room's candle low in the middle, the mullions' cross and the leads dark).
- *  As one glowing box the windows bloomed into blobs on a dark band: from play, "this is not how windows supposed to
- *  look". */
-/** how bright a street lamp's panes are drawn by day and by night (their picture's colours times these): drawn in
- *  a lit glowing material with the lamp's light 0.25 m off them, they burned white and the bloom hid the whole
- *  lantern ("lights too bright, can't see geometry even"; `lab village`'s lamps check) */
-const LANTERN_PANE = { day: new Color(0.22, 0.2, 0.18), night: new Color(1.15, 0.91, 0.67) };
-
-/** A street lamp's pane as lit from within (one of six round the lantern, `repeat` 6 across): warm and brightest
- *  low in its middle, where the flame burns, amber to its edges, its frame's dark edge round it. */
-function lanternPane(): CanvasTexture {
-  const W = 32, H = 64;
-  const c = canvasOf(W, H), g = ctx2d(c);
-  const glow = g.createRadialGradient(W / 2, H * 0.62, 2, W / 2, H * 0.55, H * 0.6);
-  glow.addColorStop(0, '#ffe7b0');
-  glow.addColorStop(0.35, '#f0a850');
-  glow.addColorStop(1, '#6a3412');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#1a120c';
-  g.lineWidth = 3;
-  g.strokeRect(0, 0, W, H);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = RepeatWrapping;
-  t.repeat.set(6, 1);
-  return t;
-}
-
-function windowPanes(): {
-  glass: CanvasTexture; lit: CanvasTexture; leads: CanvasTexture;
-} {
-  const W = 128, H = 112, bar = 8, lead = 1.5;
-  const draw = (lit: boolean): CanvasTexture => {
-    const c = canvasOf(W, H), g = ctx2d(c), rng = mulberry(lit ? 31 : 37);
-    if (lit) {
-      const glow = g.createRadialGradient(W / 2, H * 0.8, 4, W / 2, H * 0.7, W * 0.75);
-      glow.addColorStop(0, '#fff2d0');
-      glow.addColorStop(0.45, '#e09040');
-      glow.addColorStop(1, '#5a2a10');
-      g.fillStyle = glow;
-    } else {
-      const sheen = g.createLinearGradient(0, 0, W, H);
-      sheen.addColorStop(0, '#5a6066');
-      sheen.addColorStop(0.5, '#262a2e');
-      sheen.addColorStop(1, '#3a3e42');
-      g.fillStyle = sheen;
-    }
-    g.fillRect(0, 0, W, H);
-    // (each pane a shade of its own: old glass is never even)
-    for (let px = 0; px < 2; px++) for (let py = 0; py < 2; py++) {
-      g.fillStyle = `rgba(0,0,0,${rng() * 0.25})`;
-      g.fillRect(px * W / 2, py * H / 2, W / 2, H / 2);
-    }
-    // the leads: small panes in a grid, and the frame's cross and edge over them
-    g.fillStyle = lit ? '#1a0e06' : '#141210';
-    for (let x = W / 6; x < W; x += W / 6) g.fillRect(x - lead / 2, 0, lead, H);
-    for (let y = H / 5; y < H; y += H / 5) g.fillRect(0, y - lead / 2, W, lead);
-    g.fillStyle = '#2a1c12';
-    g.fillRect(W / 2 - bar / 2, 0, bar, H);
-    g.fillRect(0, H / 2 - bar / 2, W, bar);
-    g.lineWidth = bar;
-    g.strokeStyle = '#2a1c12';
-    g.strokeRect(bar / 2, bar / 2, W - bar, H - bar);
-    return textureFromCanvas(c);
-  };
-  return { glass: draw(false), lit: draw(true), leads: leadsAlpha(W, H, bar, lead) };
-}
-
-/** The hall's glass, `W` by `H`, its panes' leads (`lead` wide) and frame (`bar`) dark and whole, the glass between
- *  them tinted and `GLASS.through` of it shown (in its alpha: an alpha map beside no colour map is read as one, a
- *  look the engine never took, and the panes stood whole and pale). */
-function leadsAlpha(W: number, H: number, bar: number, lead: number): CanvasTexture {
-  const c = canvasOf(W, H), g = ctx2d(c);
-  g.fillStyle = `rgba(${GLASS.tint.join(',')},${GLASS.through})`;
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#1a1612';
-  for (let x = W / 6; x < W; x += W / 6) g.fillRect(x - lead / 2, 0, lead, H);
-  for (let y = H / 5; y < H; y += H / 5) g.fillRect(0, y - lead / 2, W, lead);
-  g.fillRect(W / 2 - bar / 2, 0, bar, H);
-  g.fillRect(0, H / 2 - bar / 2, W, bar);
-  g.lineWidth = bar;
-  g.strokeStyle = '#1a1612';
-  g.strokeRect(bar / 2, bar / 2, W - bar, H - bar);
-  return textureFromCanvas(c);
-}
-
 // --- the builder ----------------------------------------------------------------------------------------------------
 
 /**
@@ -809,8 +592,8 @@ function leadsAlpha(W: number, H: number, bar: number, lead: number): CanvasText
  * Built at once, it was one task of 2.2 s in a boot with the CPU 4 times slower, the loading screen still. Nothing
  * between two yields reads what a later piece builds; the pieces draw their random numbers in the same order.
  */
-export function* villageSteps(scene: Node): Generator<void, Village, undefined> {
-  const rng = mulberry(9001);
+export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown>, Village, undefined> {
+  let rng = mulberry(9001);
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const wall = new Wall('village');
@@ -825,11 +608,13 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
 
   const sky = buildDaySky();
   scene.add(sky.mesh);
-  // (where the trees stand first: the meadow's mask leaves their feet bare)
-  const trees = treeSpots(rng);
+  // (where the trees stand first: the meadow's mask leaves their feet bare; prebuilt off-thread when booted in browser)
+  const prebuiltGround = takePrebuiltVillageGround();
+  const trees = prebuiltGround ? prebuiltGround.trees : villageTreeSpots(rng);
+  if (prebuiltGround) rng = mulberry(prebuiltGround.rngAfterTrees);
   seeVillageTrees(trees);
-  const mask = meadowMask(trees);
-  const maskTexture = mask.texture();
+  const mask = prebuiltGround ? prebuiltGround.mask : buildVillageMeadowMask(trees);
+  const maskTexture = prebuiltGround ? prebuiltGround.maskTexture : mask.texture();
   const maskUniforms: MaskUniforms = { uMeadow: { value: maskTexture }, uMeadowHalf: { value: mask.half } };
   yield;
   // (what never moves frozen as it's built, `stillBuilt`: nothing of it is used, struck or animated)
@@ -874,6 +659,9 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   yield;
   // (the stash's chest, built with the village's materials but stood in the player's own house: world/houses/home.ts
   // takes it, `takeStashChest`; from Victor's review of #1076, "the stash moves into the house")
+  const propsWait = villagePropsPending();
+  if (propsWait) yield propsWait;
+  yield* applyPrebuiltVillagePropsSteps();
   const lid = buildChest(M, true);
   // (drawn over the kept maps each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
   // ms of the page, and the first turn of the view by the chest fell to 70 a second)
@@ -921,7 +709,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  for (const _ of buildPlacesSteps({ scene, wall, M, obstacles, updaters })) yield;
+  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters });
   markStill(scene, placesFrom);
   const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles));
   for (const { light } of stair) lights.push(light);
@@ -1116,94 +904,6 @@ function buildGround(scene: Node, M: Mats, mask: MaskUniforms, pools: LanternPoo
   scene.add(curbs(M.freeCoping));
 }
 
-/** the curbs along the roads' and the square's edges: how wide and how high (m); the grass grows up to them (from play,
- *  "no grass on paved road pls, if you want, lets have curb, grass will be up to curb") */
-const CURB = { w: 0.2, h: 0.07 };
-
-/** A road's two edges, each point of `line` its width's half out either side: the left (-1) and the right (1). They
- *  run with its line's curve (a spline, `windingLine`): wandering in and out every 2 m, its curbs were wavy, as
- *  "nobody makes a curb". */
-function roadEdges(line: readonly Spot[], width: number): [Spot[], Spot[]] {
-  const edges: [Spot[], Spot[]] = [[], []];
-  line.forEach(([x, z], i) => {
-    const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)];
-    const len = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / len, nz = (bx - ax) / len;
-    for (const [k, s] of [[0, -1], [1, 1]] as const) edges[k].push([x + (nx * width * s) / 2, z + (nz * width * s) / 2]);
-  });
-  return edges;
-}
-
-/** Whether (x, z) is inside the polygon through `points`. */
-function insidePolygon(points: readonly Spot[], x: number, z: number): boolean {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, zi] = points[i], [xj, zj] = points[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/** A curb's run: its line along the paving's edge, the way out from the paving (1: to its left as it goes, -1: to its
- *  right), whether it closes on itself, and how much higher than a curb it stands (m). */
-interface CurbRun { line: Spot[]; out: 1 | -1; closed: boolean; lift: number }
-
-/** the square's curb stands this much over the roads' (m): where a road's meets it their tops overlap, and at one
- *  height they flickered through each other */
-const SQUARE_CURB_LIFT = 0.006;
-
-/** The parts of `line` (closed: a loop) outside every polygon of `pavings`, each cut where it crosses one's edge. */
-function uncovered(line: readonly Spot[], closed: boolean, pavings: readonly Spot[][]): Spot[][] {
-  // (a curb stops where paving or anything built stands: it ran on into the terrace's front wall)
-  const covered = ([x, z]: Spot): boolean => solidAt(x, z) || pavings.some((p) => insidePolygon(p, x, z));
-  const crossing = (a: Spot, b: Spot): Spot => {
-    // (halved till it's within a millimetre: a's side and b's differ)
-    let lo = 0, hi = 1;
-    const inA = covered(a);
-    for (let k = 0; k < 12; k++) {
-      const t = (lo + hi) / 2;
-      if (covered([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) === inA) lo = t;
-      else hi = t;
-    }
-    const t = (lo + hi) / 2;
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  };
-  const runs: Spot[][] = [];
-  let run: Spot[] | null = covered(line[0]) ? null : [line[0]];
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1], b = line[i], inB = covered(b);
-    if (run && inB) {
-      run.push(crossing(a, b));
-      runs.push(run);
-      run = null;
-    } else if (!run && !inB) run = [crossing(a, b), b];
-    else if (run) run.push(b);
-  }
-  if (run) runs.push(run);
-  // (a loop cut open: its last run goes on into its first)
-  if (closed && runs.length > 1 && !covered(line[0])) runs[0] = [...runs.pop()!, ...runs[0].slice(1)];
-  return runs.filter((r) => r.length > 1);
-}
-
-/** Every edge of the paving as a curb's runs: the square's round it and each road's along its sides, each cut off
- *  where it runs onto other paving (a road's mouth on the square, where two roads meet). */
-function curbLines(): CurbRun[] {
-  const square = squareOutline();
-  const roads = roadLines.map((road) => roadEdges(road.line, road.width));
-  const pavings = [square, ...roads.map(([left, right]) => [...left, ...[...right].reverse()])];
-  const edges: (Omit<CurbRun, 'closed'> & { own: number; closed: boolean })[] = [
-    { line: [...square, square[0]], out: -1, own: 0, closed: true, lift: SQUARE_CURB_LIFT },
-  ];
-  roads.forEach(([left, right], k) => {
-    edges.push({ line: left, out: -1, own: k + 1, closed: false, lift: 0 });
-    edges.push({ line: right, out: 1, own: k + 1, closed: false, lift: 0 });
-  });
-  return edges.flatMap(({ line, out, own, closed, lift }) => {
-    const runs = uncovered(line, closed, pavings.filter((_, i) => i !== own));
-    const whole = runs.length === 1 && runs[0].length === line.length;
-    return runs.map((run): CurbRun => ({ line: run, out, closed: closed && whole, lift }));
-  });
-}
-
 /** Each point's way out of a run, its segments' outward normals met in a mitre (so the curb's outer side is one line
  *  round a bend: square ends on each segment left a notch at every corner of the square), `w` long across. */
 function mitred({ line, out, closed }: CurbRun, w: number): Spot[] {
@@ -1277,27 +977,6 @@ function curbs(m: Material): Mesh {
   return mesh;
 }
 
-/** how far north the square's edge goes (m), short of the stair's foot, so each curb of the stair's road comes straight
- *  up to its cheek: reaching the foot, the square's own curb lay along one cheek's foot, its end at the bottom step */
-const SQUARE_NORTH = TERRACE.stairFoot * -1 - 1.5;
-/** how softly it's held to it (m) */
-const SQUARE_NORTH_EASE = 0.7;
-
-/** `v` held under `most`, easing over to it. */
-function softLeast(v: number, most: number): number {
-  const over = (v - most) / SQUARE_NORTH_EASE;
-  return most - SQUARE_NORTH_EASE * Math.log1p(Math.exp(-over));
-}
-
-/** The square's edge: round the fountain, wandering in and out, held short of the stair's foot. */
-function squareOutline(): Spot[] {
-  return Array.from({ length: 64 }, (_, k): Spot => {
-    const a = (k / 64) * TAU;
-    const r = SQUARE_R * (1 + 0.09 * Math.sin(3 * a + 1.1) + 0.05 * Math.sin(5 * a + 2.3) + 0.03 * Math.sin(9 * a));
-    return [Math.cos(a) * r, -softLeast(-Math.sin(a) * r, SQUARE_NORTH)];
-  });
-}
-
 /** UVs a tile `tile` m in the world's frame (x, z), for a flat geometry lying on the ground. */
 function worldUVs(g: Geometry, tile: number): void {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
@@ -1342,102 +1021,6 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   mesh.position.y = 0.016;
   mesh.receiveShadow = true;
   return mesh;
-}
-
-/** The yard's ground: trodden thin, a tuft left along the fence where no foot comes, worn to the earth where they train
- *  (the way in from the gate to the dummies, round each of them, before the targets and the posts). */
-function wearYard(mask: MeadowMask): void {
-  const { halfX, halfZ, turn, gateAt } = YARD, { butts, pell, quintain, table } = YARD_DRESSING;
-  const over = (inset: number, left: number): void => mask.clearRect(
-    YARD.x - halfX + inset, YARD.z - halfZ + inset, YARD.x + halfX - inset, YARD.z + halfZ - inset, left, turn);
-  over(0, 0.8);
-  over(0.4, 0.5);
-  const worn = (x: number, z: number, r: number, left: number): void => mask.clearCircle(...yardToWorld(x, z), r, left);
-  const way = (points: readonly Spot[], width: number, left: number): void =>
-    mask.clearPath(points.map(([x, z]) => yardToWorld(x, z)), width, left);
-  way([[gateAt, -halfZ], [gateAt + 0.6, -5], [-0.6, -1.2], [0.4, 1.6]], 1.7, 0.45);
-  way([[-0.6, -1.2], [2.6, -2.1], [7.6, -1.8]], 1.2, 0.55);
-  way([[gateAt, -5.6], [table.at[0], -5.9]], 1.0, 0.6);
-  for (const [x, z] of YARD_DUMMIES) {
-    mask.clearCircle(x, z, 1.5, 0.55);
-    mask.clearCircle(x, z, 0.95, 0.3);
-  }
-  for (const { at } of butts) worn(at[0] - 0.5, at[1], 1.0, 0.45);
-  worn(pell.at[0], pell.at[1] - 0.6, 1.0, 0.35);
-  worn(quintain.at[0] + 0.6, quintain.at[1] - 0.6, 1.2, 0.35);
-}
-
-/** Where grass grows: everywhere but the roads, the square, what's built and where feet wear it (the footpaths, the
- *  yard, round the campfire, the trees' feet). */
-function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
-  // (past the grown village's palisade, at the 5.3 px a metre it had at 48 m: data/village.ts `GROWN`)
-  const mask = new MeadowMask(56, 600);
-  // the paving and its curbs, the grass up to them; the footpaths, earth trodden bare down their middles
-  mask.clearPolygon(squareOutline());
-  roadLines.forEach((road, k) => {
-    const [left, right] = roadEdges(road.line, road.width);
-    mask.clearPolygon([...left, ...right.reverse()]);
-  });
-  for (const { line } of curbLines()) mask.clearPath(line, CURB.w * 2 + 0.1);
-  for (const c of COTTAGES) {
-    const path = footpathOf(c);
-    if (!path) continue;
-    // Half a metre of thinning grass either side, on the ground and in the blade mask.
-    mask.clearPath(path, 2.05, 0.81);
-    mask.clearPath(path, 1.54, 0.64);
-    mask.clearPath(path, 1.12, 0.56);
-    mask.clearPath(path, 0.69, 0.23);
-  }
-  const X = TERRACE.x;
-  mask.clearRect(X - TERRACE.half - 0.6, TERRACE.back - 0.6, X + TERRACE.half + 0.6, TERRACE.front + 0.5);
-  // (the hall of heroes' footing past the terrace's back: blades grew under its stone)
-  mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
-  mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
-  wearYard(mask);
-  for (const c of COTTAGES) {
-    const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
-    mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);
-  }
-  // (bare out past where a body sits on its logs or by it, legs and all, `world/seats.ts`: worn alone, its tall
-  // blades stood up through a hero sat on a log)
-  mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE);
-  mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.88, 0.82);
-  mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.57, 0.71);
-  mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.26, 0.51);
-  mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
-  // (the ruins' paved court before the sunken stair and the stair itself bare, the ruins' ground thinned, the ways
-  // to them round either side of the hall trodden: world/places/ruins.ts)
-  for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
-  for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
-  const [hx0, hz0, hx1, hz1] = stairHole();
-  mask.clearRect(hx0 - 0.3, hz0 - 0.3, hx1 + 0.3, hz1 + 0.2, 0, 0);
-  // (the bare ground behind the board where one of Hollis's lost pages lies, issue #929: no blade through it)
-  for (const spot of PARCHMENTS.filter((s) => s.bare)) mask.clearCircle(spot.at[0], spot.at[1], 0.4, 0);
-  // (the rack's foot, and the ground before it trodden by who comes to it)
-  mask.clearRect(RACK.x - RACK.half - 0.2, RACK.z - 0.7, RACK.x + RACK.half + 0.2, RACK.z + 0.7, 0.3, RACK.facing);
-  mask.clearCircle(RACK.x + Math.sin(RACK.facing) * 1.2, RACK.z + Math.cos(RACK.facing) * 1.2, 1.3, 0.45);
-  for (const s of [-1, 1]) mask.clearCircle(TERRACE.x + s * LAMPS.x, LAMPS.z, 0.5);
-  // (the signposts' feet, and the grass round them trodden by who stops to read them)
-  for (const post of SIGNPOSTS) mask.clearCircle(post.at[0], post.at[1], 0.6, 0.4);
-  for (const t of trees) mask.clearCircle(t.x, t.z, 0.9, 0.4);
-  // the palisade's foot; the crypt's court, paved; the trodden path into the grove to its portal
-  const line = palisadePolygon();
-  mask.clearPath([...line, line[0]], 0.9);
-  const court = (across: number, out: number): Spot => wayPoint('crypt', across, out);
-  mask.clearPolygon([court(-GAP_HALF, -1), court(GAP_HALF, -1), court(GAP_HALF + 0.4, PODIUM.front + 0.3),
-    court(TOMB.w / 2 + 1.2, PODIUM.front), court(TOMB.w / 2 + 1.2, TOMB.back + 1.2), court(-TOMB.w / 2 - 1.2, TOMB.back + 1.2),
-    court(-TOMB.w / 2 - 1.2, PODIUM.front), court(-GAP_HALF - 0.4, PODIUM.front + 0.3)]);
-  const forest = portalPlace('forest');
-  const pathIn: Spot[] = [roadLines[1].line[roadLines[1].line.length - 1], wayPoint('forest', 0.4, 2.5), [forest.x, forest.z]];
-  mask.clearPath(pathIn, 1.8, 0.35);
-  mask.clearPath(pathIn, 0.9, 0.1);
-  return mask;
-}
-
-/** A point of way `id`'s frame in the village's: `across` its way (m, to its right going out) and `out` from its gap. */
-function wayPoint(id: BiomeId, across: number, out: number): Spot {
-  const { gap, out: dir } = ENTRANCES[id];
-  return [gap[0] + dir[0] * out - dir[1] * across, gap[1] + dir[1] * out + dir[0] * across];
 }
 
 /** The fountain in the middle of the square (world/fountain.ts). */
@@ -2067,10 +1650,10 @@ function hallRoof(scene: Node, M: Mats, eaves: number, back: number, front: numb
  *  drum as it shuts. Spread over `w` by `d`, the box's rim at `h`; its `userData.show` sets how full it is and how far
  *  the lid stands open. */
 function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void {
+  const tpl = hoardTemplateOf(w, d, h);
   const g = new Node();
   g.name = 'chest-hoard';
   chest.add(g);
-  // (the heap and all that lies on it, raised from the floor as it fills)
   const heaped = new Node();
   g.add(heaped);
   const add = (geo: Geometry, material: Material, x: number, y: number, z: number,
@@ -2080,120 +1663,28 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
     into.add(mesh);
     return mesh;
   };
-  // the heap: corner to corner at the rim's height, rising lumpily over it (the same lumps for what lies on it)
-  const across = w / 2, deep = d / 2, base = h - 0.09, rise = 0.3, rng = mulberry(79);
-  const lump = (u: number, v: number): number => 1 + 0.3 * Math.sin(11 * u + 1) * Math.cos(9 * v) + 0.18 * Math.sin(21 * v + 7 * u);
-  const heapAt = (x: number, z: number): number => {
-    const u = x / across, v = z / deep;
-    // (down to its foot inside the box at every side: flat to the rim, its edge stood over the wood as a slab's, seen from
-    // aside: "stash from side looks a little lame"; rising at once from it, at 0.6, coins dropped from above lay thin on its
-    // steep front, bare between them seen from before it)
-    return base + rise * lump(u, v) * (Math.max(0, 1 - u * u) * Math.max(0, 1 - v * v)) ** 0.9;
-  };
-  const heap = shapes.plane(w - 0.02, d - 0.02, 36, 22).rotateX(-Math.PI / 2);
-  const at = heap.attributes.position;
-  for (let k = 0; k < at.count; k++) at.setY(k, heapAt(at.getX(k), at.getZ(k)));
-  heap.computeVertexNormals();
-  const heapMesh = add(heap, M.gold, 0, 0, 0);
-  // the coins lying every way over it, thick enough that the heap reads as coins, of four designs and sizes, most gold
-  // of its own shade, some tarnished, a few silver
-  const coins: PlacedCoin[] = [];
-  const bed = new CoinBed(w, d, heapAt);
-  const coinOf = ({ x, y, z, turn }: LaidCoin, radius: number): void => {
-    const metal = rng();
-    const tint = metal < 0.08 ? SILVER : metal < 0.26 ? TARNISHED : GOLDEN;
-    const shade = 0.82 + rng() * 0.3;
-    coins.push({
-      design: Math.floor(rng() * 4), radius, thick: COIN_THICK,
-      r: tint[0] * shade, g: tint[1] * shade, b: tint[2] * shade, x, y, z, turn,
-    });
-  };
-  for (let k = 0; k < COINS; k++) {
-    // (each dropped on what's under it: the lowest of a few spots, out to the lining, its edge lost in the box's thick walls;
-    // placed anyhow they cut through each other and hung in the air, the heap's skin bare between them, a review)
-    let x = 0, z = 0, least = Infinity;
-    for (let tries = 0; tries < COIN_TRIES; tries++) {
-      const tryX = (rng() * 2 - 1) * across * 0.97, tryZ = (rng() * 2 - 1) * deep * 0.95;
-      const over = bed.topAt(tryX, tryZ) - heapAt(tryX, tryZ);
-      if (over < least) [x, z, least] = [tryX, tryZ, over];
-    }
-    const radius = 0.03 + rng() * 0.012;
-    coinOf(bed.lay(x, z, radius, COIN_THICK, rng() * TAU, false), radius);
-  }
-  // little stacks of them, as they were counted out, a little askew (a full chest's: last in the draw range)
-  for (const [x, z, tall] of COIN_STACKS) {
-    for (let k = 0; k < tall; k++) {
-      const askew = 0.006 * (rng() - 0.5);
-      coinOf(bed.lay(x + askew, z + askew, 0.032, COIN_THICK, rng() * TAU, true), 0.032);
-    }
-  }
-  const coinCount = coins.length;
-  const coinsMesh = add(mergeCoins(coins), M.coin, 0, 0, 0);
-  const perCoin = coinsMesh.geometry.index!.count / coinCount;
-  // the gems half sunk in it, each cut as a gem is (`gemGeometry`), round and long, large and small
-  const stones = GEM_TINTS.map((tint, k) => gemGeometry(85 + k, tint));
-  const gemsAt: [number, number, number][] = [[-0.3, 0.1, 0.85], [-0.01, -0.17, 0.7], [0.1, 0.17, 0.8], [0.34, -0.05, 0.75],
-    [-0.03, 0.08, 0.85], [-0.17, 0.17, 0.7], [0.27, -0.13, 0.95], [-0.38, -0.13, 0.7], [0.42, 0.14, 0.8], [-0.02, 0.2, 0.6]];
-  const gems = gemsAt.map(([x, z, size], k) => {
-    const gem = add(gemGeometry(90 + k, GEM_TINTS[k % GEM_TINTS.length], k % 3 === 1 ? 1.35 : 1), M.gem, x, 0, z, g);
-    // (tables up, or near: turned anyhow most showed their pavilions, a fan of long facets)
-    gem.rotation.set(0.45 * Math.sin(k * 2.1), k * 1.3, 0.45 * Math.cos(k * 1.7));
-    return { gem, skin: heapAt(x, z), y: bed.topOver(x, z, 0.025) - 0.006, from: (k + 1) / (gemsAt.length + 1), size };
+  const heapMesh = add(tpl.heap, M.gold, 0, 0, 0);
+  // Own thin Geometry wrapper for `coinsMesh` so `setDrawRange` is per-chest while sharing the underlying attribute buffers.
+  const ownCoins = new Geometry();
+  for (const [name, attr] of Object.entries(tpl.coins.attributes)) ownCoins.setAttribute(name, attr);
+  ownCoins.setIndex(tpl.coins.index);
+  ownCoins.boundingSphere = tpl.coins.boundingSphere;
+  ownCoins.boundingBox = tpl.coins.boundingBox;
+  const coinsMesh = add(ownCoins, M.coin, 0, 0, 0);
+  const { coinCount, perCoin, pearlsOverSkin, gobletAt, gobletSkin, gobletY, crownAt, crownSkin, crownY, barsSkin, barsY } = tpl;
+  const gems = tpl.gems.map((spec) => {
+    const gem = add(spec.geo, M.gem, spec.x, 0, spec.z, g);
+    gem.rotation.set(spec.rx, spec.ry, spec.rz);
+    return { gem, skin: spec.skin, y: spec.y, from: spec.from, size: spec.size };
   });
-  // a string of pearls over the heap
-  const pearls: Geometry[] = [];
-  const pearlUnit = shapes.sphere(0.012, 10, 8);
-  let pearlsOverSkin = 0;
-  for (let k = 0; k < 34; k++) {
-    // (before the crown, not over it: on the coins' top under it, it hung in an arc across the crown)
-    const t = k / 33, x = -0.14 + 0.36 * t, z = 0.13 + 0.05 * Math.sin(t * Math.PI * 2.4);
-    const pearlY = bed.topOver(x, z, 0.012) + 0.009;
-    pearlsOverSkin += (pearlY - heapAt(x, z)) / 34;
-    pearls.push(pearlUnit.clone().translate(x, pearlY, z));
-  }
-  pearlUnit.dispose();
-  const pearlsMesh = add(mergeGeometries(pearls)!, M.pearl, 0, 0, 0);
-  for (const p of pearls) p.dispose();
-  // the goblet stood in the heap at one end, leaning, a ring of stones round its cup
-  const gobletAt: [number, number] = [-0.16, -0.05];
-  const gobletSkin = heapAt(gobletAt[0], gobletAt[1]), gobletY = bed.topOver(gobletAt[0], gobletAt[1], 0.03) - 0.006;
-  const goblet = add(gobletGeometry(), M.gilt, gobletAt[0], gobletY, gobletAt[1], g);
-  // (leaning toward the chest's front: stood up, from above it was a plain bowl, its chasing out of sight)
+  const pearlsMesh = add(tpl.pearls, M.pearl, 0, 0, 0);
+  const goblet = add(tpl.gobletGilt, M.gilt, gobletAt[0], gobletY, gobletAt[1], g);
   goblet.rotation.set(0.32, 0, 0.26);
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * TAU;
-    const stone = new Mesh(stones[k % stones.length], M.gem);
-    // (set low: at their full depth, they stood out from the cup like pegs)
-    stone.position.set(Math.sin(a) * 0.049, 0.125, Math.cos(a) * 0.049);
-    stone.rotation.set(Math.PI / 2, a, 0, 'YXZ');
-    stone.scale.set(0.26, 0.12, 0.26);
-    goblet.add(stone);
-  }
-  mergeChildren(goblet);
-  // a crown lying tipped on the heap, a stone in its band over each point
-  const crown = crownGeometry();
-  const crownAt: [number, number] = [0.13, -0.03];
-  const crownMesh = add(crown.band, M.gilt, crownAt[0], 0, crownAt[1], g);
-  // (tipped to the chest's front: level, from above it was a hoop, its points and stones edge on)
+  goblet.add(new Mesh(tpl.gobletGems, M.gem));
+  const crownMesh = add(tpl.crownGilt, M.gilt, crownAt[0], 0, crownAt[1], g);
   crownMesh.rotation.set(0.42, 0.35, -0.16);
-  for (let k = 0; k < crownPoints(); k++) {
-    const a = crownPointAngle(k);
-    const stone = new Mesh(stones[k % stones.length], M.gem);
-    stone.position.set(Math.sin(a) * (crown.size.r + 0.003), crown.size.band * 0.55, Math.cos(a) * (crown.size.r + 0.003));
-    stone.rotation.set(Math.PI / 2, a, 0, 'YXZ');
-    stone.scale.set(0.34, 0.16, 0.34);
-    crownMesh.add(stone);
-  }
-  mergeChildren(crownMesh);
-  const crownSkin = heapAt(crownAt[0], crownAt[1]), crownY = bed.topOver(crownAt[0], crownAt[1], crown.size.r) - 0.002;
-  // gold bars, two with one across them, sunk a little at the other end
-  const bar = barGeometry(), barsSkin = heapAt(0.305, 0.155), barsY = bed.topOver(0.305, 0.155, 0.07) + 0.008;
-  // (one mesh: they come and rise together)
-  const barsLaid = [[0.3, 0.19, 0, 0.3], [0.31, 0.12, 0, 0.42], [0.305, 0.155, 0.03, 1.8]]
-    .map(([x, z, up, turn]) => bar.clone().rotateY(turn).translate(x, up, z));
-  const bars = add(mergeGeometries(barsLaid)!, M.gilt, 0, 0, 0, g);
-  for (const laid of barsLaid) laid.dispose();
-  bar.dispose();
+  crownMesh.add(new Mesh(tpl.crownGems, M.gem));
+  const bars = add(tpl.bars, M.gilt, 0, 0, 0, g);
   const raised = (y: number, full: number): number => CHEST_FLOOR + (y - CHEST_FLOOR) * full;
   g.userData.show = (full: number, open: number): void => {
     showHoard(g, open > 0 && full > 0);
@@ -2686,7 +2177,7 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
     m.compose(at.set(p.x, h, p.z), q, s.set(1, 1, 1));
     tips.setMatrixAt(i, m);
   }
-  wall.add(logs, false);
+  wall.add(logs, false, 'wall', 'ray');
   const backing = palisadeBacking(spots, quats, n, M.palisadeLogs);
   backing.name = FENCE;
   backing.castShadow = backing.receiveShadow = true;
@@ -3119,9 +2610,6 @@ function sightOfThePlace(): { walls: SightWall[]; hall: Vec4; roofs: SightRoof[]
   return { walls, hall: inside, roofs, doors };
 }
 
-/** how far round the campfire no grass grows (m): past its logs' far sides and a sat body's legs off them */
-const CAMPFIRE_BARE = 3.3;
-
 /** the campfire's seat logs (data/village.ts) */
 const BENCH = CAMPFIRE_LOGS;
 
@@ -3356,57 +2844,6 @@ function buildYardLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lantern:
 }
 
 // --- the trees ------------------------------------------------------------------------------------------------------
-
-/** A tree's place: where, its kind (`TREE_KINDS`), its height (m), how it's turned and its crown's colour. */
-interface TreeSpot { x: number; z: number; kind: number; height: number; turn: number; colour: Color }
-
-/** the kinds the village grows (the forest's first three: grown once for both, `growTree`) */
-const VILLAGE_KINDS = [0, 1, 2];
-/** The leaf cards kept and how much wider each (the owner's choice, of the grass or the leaves, for a steady 144 frames
- *  a second): layer on layer of them shaded a pixel over and over, about 3.4 ms of the GPU's frame. Thinned most in the
- *  wood, seen over the palisade from afar. */
-const LEAVES_NEAR = { keep: 0.7, grow: 1.15 };
-const LEAVES_FAR = { keep: 0.5, grow: 1.35 };
-
-/** Where the trees stand: groves in the village wherever nothing's built (`GROVES`), the Thornwood's grove round its way
- *  out, and the wood round the palisade, clear of the ways out. */
-function treeSpots(rng: () => number): TreeSpot[] {
-  const r = (a: number, b: number): number => a + rng() * (b - a);
-  // spring greens, a little apart tree to tree
-  const crown = (): Color => new Color().setRGB(r(0.13, 0.22), r(0.3, 0.42), r(0.06, 0.12)).multiplyScalar(2.1);
-  const spots: TreeSpot[] = [];
-  const clear = (x: number, z: number, apart: number): boolean => spots.every((s) => Math.hypot(s.x - x, s.z - z) >= apart);
-  const add = (x: number, z: number, height: number): void => {
-    spots.push({ x, z, kind: Math.floor(r(0, VILLAGE_KINDS.length)), height, turn: r(0, TAU), colour: crown() });
-  };
-  for (const [cx, cz, n] of GROVES) {
-    for (let placed = 0, tries = 0; placed < n && tries < 40; tries++) {
-      const a = r(0, TAU), d = placed === 0 ? r(0, 1) : r(1.5, 3.4);
-      const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-      if (builtAt(x, z, 1.2) || !insidePalisade(x, z, 1.4) || !clear(x, z, 3.2)) continue;
-      add(x, z, r(6.5, 9.5));
-      placed++;
-    }
-  }
-  // (a grove's spot not grown is rolled and kept among the spots a wood tree keeps clear of all the same, so every
-  // tree after it stands where it stood)
-  const notGrown = new Set<TreeSpot>();
-  for (const [x, z, grows] of groveTrees()) {
-    add(x, z, r(9, 13));
-    if (!grows) notGrown.add(spots[spots.length - 1]);
-  }
-  const line = palisadeCurve.getSpacedPoints(400);
-  for (let tries = 0, n = 0; n < WOOD.n && tries < WOOD.n * 40; tries++) {
-    const p = line[Math.floor(r(0, line.length))], len = Math.hypot(p.x, p.z);
-    const past = WOOD.near + Math.pow(r(0, 1), 1.3) * (WOOD.far - WOOD.near);
-    const x = p.x * (1 + past / len), z = p.z * (1 + past / len);
-    // (a way out's own ground and its sight out kept open, and no two trunks within 3.5 m)
-    if (insidePalisade(x, z) || inWay(x, z, 2.5) || fromGap(x, z) < 8 || !clear(x, z, 3.5)) continue;
-    add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
-    n++;
-  }
-  return spots.filter((spot) => !notGrown.has(spot));
-}
 
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an
  *  obstacle round its trunk's foot, and every trunk is met by what flies. Yielded per kind so growing procedural trees

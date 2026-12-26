@@ -18,7 +18,7 @@ import { CHAMBER, STAIR } from '../../data/sunkenTrials';
 import { nearGlow } from '../../core/effectGlow';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { valueNoise3 } from '../../core/patterns';
-import { boxWithUV } from '../props';
+import { boxWithUV } from '../propKit';
 import { outcropStone } from './crack';
 import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';

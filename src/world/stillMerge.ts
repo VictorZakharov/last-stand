@@ -3,8 +3,9 @@
 // `userData.mergeCell` m, those under `mergeCellLeast` triangles joined) kept to its own merges; and a thing's own
 // parts merged in its space (`mergeChildren`).
 import {
-  Attribute, Box3, boundsOf, Geometry, InstancedMesh, Mat4, Material, mergeGeometries, Mesh, Node, SkinnedMesh, Vec3,
+  Attribute, Box3, boundsOf, Geometry, InstancedMesh, Mat3, Mat4, Material, Mesh, Node, SkinnedMesh, Sphere, Vec3,
 } from '../engine/api/index.ts';
+import { sameKind } from '../engine/api/geometry/attribute.ts';
 import { perfClock } from '../core/perfClock';
 import { keepMiddle, thinsByMiddle } from '../core/seeThroughMarks';
 
@@ -50,12 +51,12 @@ export function* mergeStillSteps(root: Node): Generator<void, void, undefined> {
   // it: merged into the village's, the Trials' ruins behind the hall, 117 thousand triangles, were drawn from every
   // stand that saw any of the village's ashlar or coping)
   const apart: Node[] = [];
-  root.traverse((object) => { if (object !== root && object.userData.mergeApart) apart.push(object); });
+  root.traverse((object) => { if (object !== root && object.userData.mergeApart && !object.userData.stillDone) apart.push(object); });
   for (const part of apart) yield* mergeUnderSteps(part, false);
   // (what's kept out of that merge, a part with materials of its own that's shown and hidden as one, is merged
   // within itself: the hall's roof and front wall were some 100 draws of their rafters, slates and courses)
   const within: Node[] = [];
-  root.traverse((object) => { if (object.userData.mergeWithin) within.push(object); });
+  root.traverse((object) => { if (object.userData.mergeWithin && !object.userData.stillDone) within.push(object); });
   for (const part of within) yield* mergeUnderSteps(part, true);
 }
 
@@ -92,6 +93,138 @@ export function placedPart(geometry: Geometry, matrix: Mat4): Geometry {
     }
   }
   return part;
+}
+
+const _normMat = new Mat3();
+
+/**
+ * Merge `meshes` directly into one geometry in target space (`matrixFor(mesh)`), transforming positions and normals
+ * straight from each source attribute into the single output typed array (zero intermediate `geometry.clone()` /
+ * `applyMatrix4` / `mergeGeometries` copies) and preserving face winding on mirrored transforms (`det < 0`).
+ * When `center` is true, also centers vertices around the bounding-box midpoint and sets `boundingSphere` in one pass.
+ */
+function mergeDirect(
+  meshes: readonly Mesh[], matrixFor: (mesh: Mesh) => Mat4, center: boolean,
+): { geometry: Geometry; middle: Vec3 } | null {
+  const firstGeo = meshes[0].geometry;
+  const indexed = firstGeo.index !== null;
+  const names = Object.keys(firstGeo.attributes);
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (let m = 0; m < meshes.length; m++) {
+    const geo = meshes[m].geometry;
+    if (indexed !== (geo.index !== null)) return null;
+    totalVerts += geo.attributes.position.count;
+    if (indexed) totalIndices += geo.index!.count;
+  }
+  const out = new Geometry();
+  let idxOut: Uint16Array | Uint32Array | null = null;
+  if (indexed) idxOut = totalVerts > 65535 ? new Uint32Array(totalIndices) : new Uint16Array(totalIndices);
+  const attrMeta = names.map((name) => {
+    const firstAttr = firstGeo.attributes[name];
+    return {
+      name,
+      itemSize: firstAttr.itemSize,
+      normalized: firstAttr.normalized,
+      ctor: firstAttr.array.constructor,
+      out: sameKind(firstAttr.array, totalVerts * firstAttr.itemSize),
+    };
+  });
+  let vBase = 0;
+  let iWrite = 0;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let m = 0; m < meshes.length; m++) {
+    const geo = meshes[m].geometry;
+    const mat = matrixFor(meshes[m]);
+    const e = mat.elements;
+    const m0 = e[0], m1 = e[1], m2 = e[2], m4 = e[4], m5 = e[5], m6 = e[6];
+    const m8 = e[8], m9 = e[9], m10 = e[10], m12 = e[12], m13 = e[13], m14 = e[14];
+    const flip = mat.determinant() < 0;
+    const vCount = geo.attributes.position.count;
+    if (idxOut) {
+      const srcIdx = geo.index!.array;
+      const iCount = geo.index!.count;
+      if (!flip) {
+        for (let j = 0; j < iCount; j++) idxOut[iWrite++] = srcIdx[j] + vBase;
+      } else {
+        for (let j = 0; j + 2 < iCount; j += 3) {
+          idxOut[iWrite++] = srcIdx[j] + vBase;
+          idxOut[iWrite++] = srcIdx[j + 2] + vBase;
+          idxOut[iWrite++] = srcIdx[j + 1] + vBase;
+        }
+      }
+    }
+    for (let a = 0; a < attrMeta.length; a++) {
+      const meta = attrMeta[a];
+      const srcAttr = geo.attributes[meta.name];
+      if (!srcAttr || srcAttr.itemSize !== meta.itemSize || srcAttr.array.constructor !== meta.ctor) return null;
+      const src = srcAttr.array;
+      const dst = meta.out;
+      const size = meta.itemSize;
+      const dstOff = vBase * size;
+      if (meta.name === 'position') {
+        for (let i = 0; i < vCount; i++) {
+          const s = i * 3, d = dstOff + s;
+          const x = src[s], y = src[s + 1], z = src[s + 2];
+          const wx = m0 * x + m4 * y + m8 * z + m12;
+          const wy = m1 * x + m5 * y + m9 * z + m13;
+          const wz = m2 * x + m6 * y + m10 * z + m14;
+          dst[d] = wx; dst[d + 1] = wy; dst[d + 2] = wz;
+          if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+          if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+          if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+        }
+      } else if (meta.name === 'normal') {
+        _normMat.getNormalMatrix(mat);
+        const ne = _normMat.elements;
+        const n0 = ne[0], n1 = ne[1], n2 = ne[2], n3 = ne[3], n4 = ne[4], n5 = ne[5], n6 = ne[6], n7 = ne[7], n8 = ne[8];
+        for (let i = 0; i < vCount; i++) {
+          const s = i * 3, d = dstOff + s;
+          const x = src[s], y = src[s + 1], z = src[s + 2];
+          const nx = n0 * x + n3 * y + n6 * z;
+          const ny = n1 * x + n4 * y + n7 * z;
+          const nz = n2 * x + n5 * y + n8 * z;
+          const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (len > 0) { const inv = 1 / len; dst[d] = nx * inv; dst[d + 1] = ny * inv; dst[d + 2] = nz * inv; }
+          else { dst[d] = 0; dst[d + 1] = 0; dst[d + 2] = 0; }
+        }
+      } else {
+        dst.set(src, dstOff);
+      }
+      if (flip && !idxOut) {
+        for (let v = 0; v + 2 < vCount; v += 3) {
+          const b1 = dstOff + (v + 1) * size, b2 = dstOff + (v + 2) * size;
+          for (let k = 0; k < size; k++) {
+            const tmp = dst[b1 + k]; dst[b1 + k] = dst[b2 + k]; dst[b2 + k] = tmp;
+          }
+        }
+      }
+    }
+    vBase += vCount;
+  }
+  const middle = new Vec3();
+  if (center && totalVerts > 0) {
+    const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+    middle.set(cx, cy, cz);
+    const posOut = attrMeta.find((a) => a.name === 'position')!.out;
+    let maxR2 = 0;
+    for (let i = 0; i < totalVerts; i++) {
+      const b = i * 3;
+      const dx = posOut[b] - cx, dy = posOut[b + 1] - cy, dz = posOut[b + 2] - cz;
+      posOut[b] = dx; posOut[b + 1] = dy; posOut[b + 2] = dz;
+      const r2 = dx * dx + dy * dy + dz * dz;
+      if (r2 > maxR2) maxR2 = r2;
+    }
+    out.boundingBox = new Box3(new Vec3(minX - cx, minY - cy, minZ - cz), new Vec3(maxX - cx, maxY - cy, maxZ - cz));
+    out.boundingSphere = new Sphere(new Vec3(0, 0, 0), Math.sqrt(maxR2));
+  }
+  if (idxOut) out.setIndex(new Attribute(idxOut, 1));
+  for (let a = 0; a < attrMeta.length; a++) {
+    const meta = attrMeta[a];
+    out.setAttribute(meta.name, new Attribute(meta.out, meta.itemSize, meta.normalized));
+  }
+  return { geometry: out, middle };
 }
 
 /** The nearest of `object` and what's over it that's merged within itself (`userData.mergeWithin`), if any. */
@@ -176,10 +309,9 @@ function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, unde
       sliceBegan = perfClock.now();
     }
     // (in `root`'s own frame: a room's wall is turned to its side, a trophy set on its mount)
-    const parts = meshes.map((mesh) => placedPart(mesh.geometry, toRoot.multiplyMatrices(fromWorld, mesh.matrixWorld)));
-    const merged = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
-    if (!merged) continue;
+    const built = mergeDirect(meshes, (mesh) => toRoot.multiplyMatrices(fromWorld, mesh.matrixWorld), true);
+    if (!built) continue;
+    const { geometry: merged, middle } = built;
     const first = meshes[0];
     const one = new Mesh(merged, first.material);
     one.name = `${root.name} still: ${(first.material as Material).name || first.name || 'merged'}`;
@@ -191,9 +323,6 @@ function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, unde
     // (its node at its sphere's middle, its vertices about it: the engine culls a record by a sphere round its node's
     // place, `reachOf` in engine/draws.ts, and at its root's place a merge's sphere took in the village, so none was
     // ever culled: the square facing the yard drew all 58 of the village's, main 24, `lab rust --census`)
-    merged.computeBoundingSphere();
-    const middle = merged.boundingSphere!.center.clone();
-    merged.translate(-middle.x, -middle.y, -middle.z);
     one.position.copy(middle);
     root.add(one);
     one.updateMatrixWorld(true);
@@ -235,13 +364,9 @@ export function mergeChildren(parent: Node): void {
   }
   for (const meshes of groups.values()) {
     if (meshes.length < 2) continue;
-    const parts = meshes.map((mesh) => {
-      mesh.updateMatrix();
-      return placedPart(mesh.geometry, mesh.matrix);
-    });
-    const merged = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
-    if (!merged) continue;
+    const built = mergeDirect(meshes, (mesh) => { mesh.updateMatrix(); return mesh.matrix; }, false);
+    if (!built) continue;
+    const merged = built.geometry;
     const first = meshes[0];
     const one = new Mesh(merged, first.material);
     one.name = first.name;

@@ -17,7 +17,7 @@ import { boulderGeo, boxUVs, buildDaySky, boxWithUV, buildGrassTuft, lumpy, plac
 /** the forest's environment's colours */
 export const FOREST_ENV: EnvColours = { sky: [0.55, 0.7, 0.8], panel: [1.3, 1.25, 1.1] };
 import { asClutter, cullInCells, eachInstance, gridCell, ringSector, thinLeaves } from './culling';
-import { growTree, REACH_BANDS, type Grow } from './ezTrees';
+import { growTree, REACH_BANDS, TREE_KINDS, type TreeGrow } from './ezTrees';
 import { simpleTree } from './simpleTrees';
 import { canopyGeo, fernClumpGeo, fernTexture, leafClusterTexture, leafTexture, lightShafts, litterGeo } from './foliage';
 import { bend, rag, taperTube } from '../entities/models/shapes';
@@ -874,19 +874,7 @@ const CANOPY_Y = 24;
  * 8.5), so the repeat makes it about 0.4 m at the foot, the oak photo's plates their own size (a giant's 0.6 m: old
  * bark's plates are coarser), and narrower round thinner branches.
  */
-export interface TreeGrow extends Grow {
-  bark: number;
-}
-
-export const TREE_KINDS: TreeGrow[] = [
-  { preset: 'Oak Medium', seed: 4021, sections: [7, 4, 3], segments: [7, 4, 3], leaves: 0.4, leafSize: 1.6, levels: 2, bark: 6 },
-  { preset: 'Ash Medium', seed: 717, sections: [7, 4, 3], segments: [7, 4, 3], leaves: 0.4, leafSize: 1.6, levels: 2, bark: 7 },
-  { preset: 'Oak Small', seed: 99, sections: [7, 4, 3], segments: [7, 4, 3], leaves: 0.6, leafSize: 1.5, levels: 2, bark: 5 },
-  { preset: 'Aspen Large', seed: 1312, sections: [7, 4, 3], segments: [6, 4, 3], leaves: 0.25, leafSize: 1.8, levels: 2, bark: 4 },
-  // (its crown high on a tall bare bole, from half its height up: as grown, an oak's limbs start low and spread 0.6 of
-  // its height, and narrowed to keep its low limbs outside the wall it stood as a column with no roof over the wall)
-  { preset: 'Oak Large', seed: 23399, sections: [10, 5, 3], segments: [8, 4, 3], leaves: 0.7, leafSize: 2.2, trunk: 3.2, crownStart: 0.85, girth: 2.4, levels: 2, bark: 14 },
-];
+export { TREE_KINDS, type TreeGrow } from './ezTrees';
 
 /** each bark prop's repeat [round, along]: its tile about 0.4 m on it, as on the trees (`lab tiles`: at 1, from 0.3 m
  *  round a bonfire's logs to 9 m along a root) */

@@ -108,7 +108,8 @@ export function* unpackSteps(crossed: PackedValue, bitmaps: ImageBitmap[],
     return made.has(value) ? made.get(value) : value;
   };
 
-  // (deepest first, by a stack of our own: a scene's depth would be a call's)
+  // (deepest first, by a stack of our own: a scene's depth would be a call's; mark visited on expansion, not on push,
+  // so a shared DAG dependency pushed earlier by an ancestor is still expanded before any later sibling that holds it)
   const stack: { value: object; done: boolean }[] = [{ value: crossed.packed as object, done: false }];
   while (stack.length) {
     const top = stack[stack.length - 1];
@@ -117,8 +118,13 @@ export function* unpackSteps(crossed: PackedValue, bitmaps: ImageBitmap[],
       order.push(top.value);
       continue;
     }
-    top.done = true;
     const value = top.value;
+    if (visited.has(value)) {
+      stack.pop();
+      continue;
+    }
+    visited.add(value);
+    top.done = true;
     const walked = import.meta.env.DEV ? perfClock.now() : 0;
     if (isCanvas(value)) {
       const index = value[CANVAS];
@@ -136,7 +142,6 @@ export function* unpackSteps(crossed: PackedValue, bitmaps: ImageBitmap[],
       const plain = held === null || typeof held !== 'object';
       if (plain || ArrayBuffer.isView(held) || held instanceof ArrayBuffer) continue;
       if (visited.has(held)) continue;
-      visited.add(held);
       stack.push({ value: held, done: false });
     }
     if (import.meta.env.DEV) noteSlowest(`walked ${kindOf(value)}`, perfClock.now() - walked);
