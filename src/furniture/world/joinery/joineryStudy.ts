@@ -1,11 +1,36 @@
 // Odo's study furniture and astronomical instruments.
 import { Node } from '../../../engine/api/index.ts';
-import { sphere } from '../../../engine/api/shapes/index.ts';
+import { Outline, sphere } from '../../../engine/api/shapes/index.ts';
+import { carve, outline } from './joineryCarving';
 import { box, drum, keepApart } from '../../../world/rooms';
 import {
   bar, bead, cord, disk, drawer, flower, group, hoop, leg, notes, panel, part, plinth, rim,
   sides, soft, tau, turned, vase, type Paint,
 } from './joineryKit';
+
+// A solid arched hood seated in the top moulding. The two finials have
+// turned sockets, with the same sun in the tympanum as on the dial.
+function clockCrown(g: Node, m: Paint) {
+  const cap = group(g, 0, 2.22, 0);
+  const arch = (w: number, h: number) => new Outline().moveTo(-w, 0)
+    .quadraticCurveTo(-w * .62, h, 0, h)
+    .quadraticCurveTo(w * .62, h, w, 0).lineTo(-w, 0);
+  carve(cap, m.walnut, arch(.248, .135), .346, 0, .006);
+  const inset = arch(.201, .102);
+  carve(cap, m.ebony, inset, .009, .18, .003);
+  outline(cap, m.brass, inset, .188, .004);
+  flower(cap, 0, .049, .189, .041, 12);
+  bead(cap, m.jade, 0, .049, .197, .013);
+  for (const s of sides) {
+    turned(cap, m.brass, s * .264, -.003, .133,
+      [[.034, 0], [.034, .016], [.02, .026], [.016, .048], [.026, .054], [0, .055]]);
+    bead(cap, m.walnut, s * .264, .076, .133, .028).scale.y = 1.16;
+    bead(cap, m.gilt, s * .264, .109, .133, .009);
+    for (let i = 0; i < 3; i++) {
+      bead(cap, m.gilt, s * (.071 + .032 * i), .047 - i * .01, .187, .007 - i * .001);
+    }
+  }
+}
 
 export function clock(g: Node, m: Paint, live = false) {
   plinth(g, .671, .49);
@@ -20,7 +45,6 @@ export function clock(g: Node, m: Paint, live = false) {
     box(g, .009, .892, .011, .164 * s, .62, .201, m.brass);
     drum(g, .034, .034, .21, s * .11, .885 + .164 * s, .233, m.brass);
     drum(g, .004, .004, .57 - .164 * s, s * .11, 1.094 + .164 * s, .233, m.gilt);
-    bead(g, m.brass, s * .245, 2.182, 0, .052);
   }
   // Two toothed wheels are set behind the weights and the pendulum rod.
   for (const [x, y, r, teeth] of [[-.045, 1.39, .091, 20], [.064, 1.266, .057, 13]]) {
@@ -44,17 +68,20 @@ export function clock(g: Node, m: Paint, live = false) {
   plinth(g, .635, .465, 1.547);
   soft(g, m.walnut, 0, 1.882, 0, .59, .535, .422, .041);
   plinth(g, .656, .468, 2.116);
+  clockCrown(g, m);
   for (const s of sides) {
-    cord(g, m.oak, .043, [[s * .3, 2.22, 0], [s * .142, 2.32, 0], [s * .05, 2.287, 0], [s * .09, 2.26, 0]]);
     for (const t of sides) flower(g, s * .246, 1.889 + t * .194, .213, .035);
   }
-  bead(g, m.brass, 0, 2.311, 0, .052);
   disk(g, m.clock, 0, 1.889, .215, .242);
   hoop(g, 0, 1.889, .216, .249, .015);
-  for (const [x, y] of [[-.105, .068], [.096, .14]]) {
-    const hand = group(g, 0, 1.889, x < 0 ? .227 : .246);
-    hand.name = x < 0 ? 'Hour hand' : 'Minute hand';
-    bar(hand, m.ebony, .009, [0, 0, 0], [x, y, 0]);
+  for (const short of [true, false]) {
+    const hand = group(g, 0, 1.889, short ? .227 : .248);
+    hand.name = short ? 'Hour hand' : 'Minute hand';
+    // Both point at XII in local space. The shop portrait shows ten past ten.
+    if (!live) hand.rotation.z = short ? tau * 11 / 72 : -tau / 6;
+    const length = short ? .127 : .196;
+    bar(hand, m.ebony, short ? .011 : .007, [0, -.032, 0], [0, length, 0]);
+    bead(hand, m.ebony, 0, length - .027, 0, short ? .017 : .011).scale.set(1, 1.58, .52);
     if (live) keepApart(hand, true);
   }
   bead(g, m.brass, 0, 1.889, .239, .024);

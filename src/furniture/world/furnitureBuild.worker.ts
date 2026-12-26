@@ -35,6 +35,7 @@ OffscreenCanvas.prototype.getContext = function getContext(
 
 /** the version of a design's pack: kept under it (a change to the pack's form makes every design again) */
 const KEY = (id: Design) => {
+  if (id === 'clock') return 'furniture9:clock';
   return `${Object.hasOwn(mechanisms, id) ? 'furniture8' : 'furniture7'}:${id}`;
 };
 /** the ages tried to find what a design's animation moves (s): its longest cycle and more, a twentieth of a second

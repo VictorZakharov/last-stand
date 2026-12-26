@@ -6,7 +6,11 @@ import type { Frame, Lab } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom } from '../../../src/game/rooms';
 import { builtRoom } from './roomFrame';
-import { showFurniture } from '../../../src/furniture/world/furniture';
+import { showFurniture, furnitureNode } from '../../../src/furniture/world/furniture';
+import { villageObject } from '../../../src/game/village';
+import { useOf } from '../../../src/game/villageUses';
+import { standAt } from './decorStand';
+import { isShown } from './geometry';
 import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 
 /** frames given to a change (a finish's maps, a pipeline) before the next phase is timed */
@@ -47,5 +51,38 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
   took.sort((a, b) => a - b);
   lines.push(`finishes changed: ${took[CHANGES / 2].toFixed(1)} ms (median of ${CHANGES}), `
     + `${took[CHANGES - 1].toFixed(1)} at most`);
+  // Older commits have no winding actions. Leave their original phases comparable.
+  if (villageObject('clock')) {
+    const positions = { clock: 0, voyager: -1.25, orrery: 1.18, tideGlobe: 2.54, beacon: -2.56 };
+    const pieces = Object.entries(positions);
+    const layout = Object.fromEntries(pieces.map(([id, x]) => [id, { x, z: 6.75, turn: 0 }]));
+    showFurniture(room, {});
+    await standAt(lab, 0, 7.86, Math.PI);
+    await lab.step(SETTLE);
+    phases.push(await time('same view, orders stored', () => ({})));
+    showFurniture(room, layout);
+    await lab.step(SETTLE);
+    const effects = () => G.scene.children.filter(n => n.name.startsWith('Homestead ') && n.visible).length;
+    const idle = effects();
+    for (const [id] of pieces) {
+      const piece = furnitureNode(id as keyof typeof positions);
+      if (!isShown(piece) || !piece.children.length || villageObject(id)?.away?.()) throw new Error('Missing ' + id);
+    }
+    phases.push(await time('same view, five orders idle', () => ({})));
+    const use = (id: string) => {
+      const object = villageObject(id)!;
+      useOf(object.use).use(object);
+    };
+    for (const all of [false, true]) {
+      if (all) pieces.forEach(([id]) => use(id));
+      else use('clock');
+      await lab.step(84);
+      if (effects() - idle !== (all ? 9 : 1)) throw new Error('Missing active furniture effects: ' + (effects() - idle));
+      phases.push(await time(all ? 'same view, all five active' : 'same view, clock active', () => ({})));
+      await lab.step(90);
+      if (effects() !== idle) throw new Error('Furniture effects outlived use');
+    }
+    phases.push(await time('same view, five orders settled', () => ({})));
+  }
   return phases;
 }
