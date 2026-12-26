@@ -40,7 +40,7 @@ import { ripple } from '../world/river/water';
 
 /** What an animal is about: its own day, stepping out of a hero's way, coming up to one, playing round him, rubbing by
  *  his legs, on its way to the river, drinking, on its way back; the rabbit's: off to its burrow, in it, and looking out. */
-const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek', 'visit'] as const;
+const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek', 'visit', 'follow'] as const;
 type Bout = typeof BOUTS[number];
 const RESTS: readonly Rest[] = ['drink', 'feed', 'lie', 'look', 'sit', 'stretch', 'wash'];
 type Spot = [number, number];
@@ -380,10 +380,10 @@ function shies(a: Roaming, t: number): void {
 
 const routes = {
   open: openWay,
-  walk(a: Roaming, goal: Spot) {
+  walk(a: Roaming, goal: Spot, run: boolean) {
     const to = a.way.at(-1);
     if (a.bout === 'visit' && to && Math.hypot(to[0] - goal[0], to[1] - goal[1]) < 0.01) return;
-    minds(a, 'visit', [goal], 1);
+    minds(a, 'visit', [goal], run ? 2 : 1);
   },
   wait(a: Roaming, p: Player) {
     if (a.bout === 'visit' && !a.way.length && a.faces !== null) return;
@@ -408,6 +408,22 @@ function threatened(a: Roaming, h: Seen): boolean {
   return on > 0 && on < a.habits.body + 0.1 + SEES * h.speed && across < a.habits.body * 0.94;
 }
 
+// Greeting retries must not delay following a friend who has just started moving.
+const trailAt = new WeakMap<Roaming, number>();
+
+/** A familiar cat trails a moving friend on short clear legs. No path into a room or across the river. */
+function follows(a: Roaming, h: Seen, away: number, t: number): boolean {
+  if (a.animal.kind !== 'cat' || h.walks < 0.22 || away < 1.6 || away > 8 || !familiar(h.who, a.animal)) return false;
+  if (t < (trailAt.get(a) ?? 0)) return a.bout === 'follow';
+  trailAt.set(a, t + 0.48);
+  const x = h.x - h.vx / h.speed * 1.12, z = h.z - h.vz / h.speed * 1.12;
+  const path = wayRound(a.x, a.z, x, z, a.habits.body);
+  if (!path || passes(a.x, a.z, ...path[0], h) < 0.6) return false;
+  a.met = false;
+  minds(a, 'follow', path, 2);
+  return true;
+}
+
 function thinks(a: Roaming, t: number): void {
   if (a.animal.kind === 'rabbit') { shies(a, t); return; }
   const { animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
@@ -422,6 +438,11 @@ function thinks(a: Roaming, t: number): void {
         nextWalk(a, h);
       }
       return;
+    }
+    if (follows(a, h, away, t)) return;
+    if (a.bout === 'follow' && (!a.way.length || away > 8 || away < 1.4 || h.still > 0.3)) {
+      minds(a, 'day', []);
+      stops(a, 'look', 1);
     }
     if ((a.bout === 'come' || a.bout === 'rub' || a.bout === 'play')
         && (h === NOBODY || !familiar(h.who, a.animal) || wary(h.who, a.animal))) {

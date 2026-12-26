@@ -385,8 +385,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     // (the climb's own reading, or the ladder's: his body and his view turned right round off it, each hand off its rung)
     const ladder = ['his body turns', 'the view through his eyes turns', 'cm off its rung'];
     const caught = options.only.includes('pets')
-      ? problems.includes('Fear missing dog')
-        && problems.includes('Dog or hand stayed still') && problems.length === 2
+      ? problems.includes('Fear missing dog') && problems.includes('Fear missing cat')
+        && problems.includes('Dog or hand stayed still') && problems.length === 3
       : options.only.includes('shadows')
       ? KINDS.every((kind) => problems.some((line) => line.includes(`the ${kind}'s shadow comes and goes`)))
       : options.only.includes('scuffle')

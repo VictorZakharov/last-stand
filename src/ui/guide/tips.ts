@@ -110,10 +110,10 @@ export const TIPS_PAGES: Tip[] = [
     ]),
   },
   {
-    id: 'pets', title: 'The village dog',
+    id: 'pets', title: 'Dogs and cats',
     html: () => points('', [
-      'Stand quietly near the dog. Tap its label or press <b>E</b>, then choose <b>Pet</b>. Press Esc or tap Leave to finish.',
-      'The dog remembers you across heroes on the same save and may run over to greet you. Run straight at the dog and it will keep its distance for two minutes.',
+      'Stand quietly a couple of steps from a dog or cat. When it looks your way, tap its label or press <b>E</b>. Choose <b>Pet</b>, or play fetch with the dog on open ground. Leave with Esc or the on-screen button.',
+      'Each animal remembers a kind visit across the heroes on your save. The dog may run up to greet you. A cat may rub against your boots or follow you outside. Run straight at one and it will keep its distance for two minutes, even if you are friends.',
     ]),
   },
   {

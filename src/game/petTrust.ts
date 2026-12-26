@@ -9,15 +9,16 @@ import { onMessages } from '../net/messages';
 import { heroesOutdoors, tellOutdoors } from '../net/villageLink';
 
 const KEY = 'last-stand.pet-friends';
-const names = ['dog'];
+const names = ['dog', 'cat-0', 'cat-1'];
 let loaded = 0;
 let known = new Set<string>();
 const scared = new WeakMap<Player, Map<string, number>>();
 const visitors = new WeakMap<Player, { friends: number; wary: number; expires: number }>();
 let nextNews = 0;
 
+/** Coats distinguish the two cats even if their home or the order of animals changes. */
 export function petId(a: Animal): string {
-  return a.kind === 'dog' ? 'dog' : '';
+  return a.kind === 'dog' ? 'dog' : a.kind === 'cat' ? 'cat-' + a.coat : '';
 }
 
 function friends(): Set<string> {
@@ -35,7 +36,7 @@ addEventListener('storage', (event) => {
   if (event.key === null || (loaded && event.key === saveKey(KEY, loaded))) loaded = 0;
 });
 
-/** Called only once a stroke has actually happened. */
+/** Called only once a stroke or a game of fetch has actually happened. */
 export function befriend(a: Animal): void {
   const id = petId(a), list = friends();
   if (!id || list.has(id)) return;
