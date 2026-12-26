@@ -230,6 +230,31 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
   return sides;
 }
 
+/** A woven landscape on a brass-ended rail. Folds are in the mesh to catch passing light. */
+function arras(wall: Node, mats: CastleMats, x: number, y: number, z: number, reverse: boolean, moon: boolean): void {
+  const frame = new Node();
+  frame.position.set(x, y, z);
+  frame.rotation.y = reverse ? Math.PI : 0;
+  wall.add(frame);
+  const cloth = shapes.plane(2.14, 1.89, 48, 8);
+  const p = cloth.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = p.getY(i);
+    p.setXYZ(i, u, v - 0.038 * Math.cos(u * 4), 0.079 + 0.038 * Math.cos(u * 17 + v * 0.33));
+  }
+  cloth.computeVertexNormals();
+  put(frame, cloth, moon ? mats.pass : mats.valley, 0, 0, 0);
+  put(frame, shapes.cylinder(0.031, 0.031, 2.52, 10).rotateZ(Math.PI / 2), mats.timber, 0, 1.024, 0.073);
+  for (const sign of [-1, 1]) {
+    put(frame, shapes.sphere(0.072, 10, 7), mats.gold, sign * 1.26, 1.024, 0.073);
+    block(frame, 0.072, 0.15, 0.12, sign * 1.14, 0.936, 0.038, mats.iron);
+  }
+  for (let k = -3; k <= 3; k++) {
+    block(frame, 0.088, 0.19, 0.022, k * 0.32, 0.875, 0.079, mats.straw);
+    put(frame, shapes.cone(0.035, 0.132, 6).rotateZ(Math.PI), mats.straw, k * 0.32, -0.997 - 0.038 * Math.cos(k * 1.28), 0.077);
+  }
+}
+
 /** The walls between the hall and the rooms, and between the rooms: their lowest courses, and the rest over them. */
 function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['solids']): Pick<Shell, 'inner' | 'above'> {
   const { thick, x: halfX, z: halfZ } = INSIDE;
@@ -278,12 +303,34 @@ function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['
         node.add(frame);
         surround(frame, half, spring, 0, mats);
       }
+      // The backs of the gallery walls face the private rooms. Cut the hangings away with the masonry.
+      for (const z of [-2.15, 7.68]) {
+        arras(node, mats, side * z, floor + 2.32, -thick, true, (z < 0) !== aloft);
+      }
+      for (const { middle, long } of lengths(-halfZ, halfZ, along)) {
+        if (long < 0.5) continue;
+        block(node, long - 0.092, 0.13, 0.12, middle, high - 0.36, -thick, mats.timber);
+        block(node, long - 0.13, 0.026, 0.075, middle, high - 0.401, -thick - 0.023, mats.gold);
+      }
       // --- between the two rooms off it ---
       const long = halfX - HALL.half - thick;
       const middle = side * (HALL.half + thick + long / 2);
       const [from, to] = [middle - long / 2, middle + long / 2];
       put(stump, courses(from, to, floor, cut, thick), mats.plaster);
       put(nodes.between, courses(from, to, cut, high, thick), mats.plaster);
+      // Painted frieze and carved corbels on both faces of the central partition.
+      for (const sign of [-1, 1]) {
+        const z = sign * (thick / 2 + 0.022);
+        block(nodes.between, long - 0.12, 0.25, 0.056, middle, high - 0.59, z, aloft ? mats.blue : mats.timber);
+        for (const h of [0.578, 0.389]) block(nodes.between, long - 0.17, 0.02, 0.032, middle, high - h, z + sign * 0.025, mats.straw);
+        for (let k = -8; k <= 8; k++) {
+          const x = middle + k * 0.51;
+          put(nodes.between, shapes.box(0.09, 0.09, 0.021).rotateZ(Math.PI / 4), mats.gold, x, high - 0.47, z + sign * 0.039);
+          if (k % 4) continue;
+          block(nodes.between, 0.204, 0.23, 0.208, x, high - 0.33, z + sign * 0.064, mats.timber);
+          put(nodes.between, shapes.box(0.136, 0.35, 0.143).rotateX(sign * 0.56), mats.planks, x, high - 0.7, z + sign * 0.073);
+        }
+      }
       solids.push({ geometry: shapes.box(long, solidHigh - solidLow, thick), aloft,
         at: new Mat4().makeTranslation(middle, (solidLow + solidHigh) / 2, 0), name: 'keep between', inner: true });
     }

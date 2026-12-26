@@ -269,6 +269,56 @@ function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeaker | Liv
     const clasp = sling[4];
     dress.add(shapes.torus(0.022, 0.005, 5, 12).translate(clasp.x, clasp.y, clasp.z + 0.017), thread, at, 'metal', follow);
   }
+  // The second hip carries the tools of the trade. Keep them on the belt through turns and bows.
+  const px = girth * 0.86, pz = deep * 0.69;
+  const fitting = (piece: Geometry, colour: number, metal = false) =>
+    dress.add(piece.translate(px, 1.034, pz), colour, at, metal ? 'metal' : 'cloth', follow);
+  fitting(shapes.box(0.04, 0.075, 0.038), look.belt);
+  fitting(shapes.torus(0.021, 0.005, 5, 12).translate(0, -0.023, 0.024), 0xce9c53, true);
+  if (id === 'housekeeper' || id === 'gateSergeant' || id === 'castellan') {
+    // Ring of warded keys.
+    for (let i = -1; i <= 1; i++) {
+      const a = i * 0.33, l = 0.107 + 0.014 * i, c = i ? 0xb68849 : 0xe8c36e;
+      fitting(shapes.torus(0.015, 0.004, 5, 10).translate(i * 0.016, -0.051, 0.038), c, true);
+      for (const [w, h, x, y] of [[0.008, l, 0, -l / 2], [0.018, 0.021, 0.01, 0.013 - l]]) {
+        fitting(shapes.box(w, h, 0.009).translate(x, y, 0).rotateZ(a).translate(i * 0.016, -0.063, 0.041), c, true);
+      }
+    }
+  } else if (id === 'chronicler' || id === 'page' || id === 'gardener') {
+    // Waxed leather slip with feather pens or freshly cut sprigs.
+    fitting(shapes.cylinder(0.048, 0.039, 0.146, 10).translate(0, -0.084, 0.03), 0x6e4029);
+    for (const y of [-0.024, -0.143]) fitting(shapes.cylinder(0.049, 0.049, 0.011, 10).translate(0, y, 0.03), 0xbe9659, true);
+    for (let i = -1; i <= 1; i++) {
+      const a = -i * 0.25;
+      fitting(shapes.cylinder(0.003, 0.004, 0.13, 5).translate(0, 0.046, 0).rotateZ(a).translate(i * 0.016, 0, 0.034), LINEN);
+      fitting(shapes.sphere(1, 6, 5).scale(0.015, 0.062, 0.005).translate(0, 0.103, 0).rotateZ(a)
+        .translate(i * 0.016, 0, 0.035), id === 'gardener' ? 0x849046 : i ? 0xbd915d : 0xebe0bf);
+    }
+  } else if (id === 'smith' || id === 'quartermaster' || id === 'cook') {
+    // A welted sheath and a carved handle.
+    fitting(shapes.roundedBox(0.066, 0.202, 0.044, 1, 0.015).translate(0, -0.105, 0.026), DARK);
+    fitting(shapes.box(0.082, 0.013, 0.044).translate(0, 0, 0.027), 0xba935b, true);
+    fitting(shapes.cylinder(0.016, 0.018, 0.109, 8).translate(0, 0.06, 0.026), 0x834d2f);
+    for (const y of [-0.184, 0.024, 0.094, 0.117]) fitting(shapes.cylinder(y < 0 ? 0.034 : 0.021,
+      y < 0 ? 0.031 : 0.022, 0.009, 8).translate(0, y, 0.026), 0xd4b973, true);
+  } else if (look.helm) {
+    // Short segmented hip plates ride over the cloth and leave room for the knee.
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const low = 0.872 + 0.055 * k, w = 0.231 * b - k * 0.007;
+        const a = side * Math.PI / 2;
+        dress.add(trunk([[low, w, 0.175, 0], [low + 0.052, w - 0.006, 0.175, 0]], 0, a - 0.43, a + 0.43),
+          k % 2 ? 0x596679 : 0x748191, at, 'metal', follow);
+        for (const sign of [-1, 1]) dress.add(shapes.sphere(0.007, 6, 4).translate(side * w * 0.966, low + 0.025,
+          sign * 0.054), thread, at, 'metal', follow);
+      }
+    }
+  } else {
+    for (let k = 0; k < 4; k++) {
+      fitting(shapes.torus(0.058, 0.007, 5, 16).scale(0.74, 1.2, 1).translate(0, -0.087, 0.02 + 0.01 * k),
+        id === 'falconer' ? 0x9e552a : 0xbf995c);
+    }
+  }
   if (look.over) {
     const { colour, wide, hem: low, bib } = look.over;
     const lifted = body.filter(([y]) => y < (bib ? 1.4 : waist)).map(([y, w, d, front]) =>
@@ -303,6 +353,22 @@ function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeaker | Liv
         dress.add(strap, colour, at, 'cloth', follow);
       }
     }
+  }
+  // Rank braid follows the shoulders and the clasp, even when the wearer leans over the ledger.
+  if (look.cloak || id === 'chronicler' || id === 'gateSergeant') {
+    for (const low of [1.37, 1.391]) {
+      const links: Vec3[] = [];
+      for (let k = -8; k <= 8; k++) {
+        const u = k / 8, x = 0.125 * u;
+        const y = low + (1.453 - low) * u * u, z = 0.144 * b + bust + 0.003 - (0.052 + bust) * u * u;
+        links.push(V(x, y, z));
+        dress.add(shapes.sphere(0.0075, 6, 4).translate(x, y, z), k % 2 ? 0xd5ad57 : 0xf4dc94, at, 'metal', follow);
+      }
+      binding(links, thread, 0.003);
+    }
+    dress.add(shapes.torus(0.021, 0.005, 5, 12).translate(0, 1.345, 0.15 * b + bust), thread, at, 'metal', follow);
+    dress.add(shapes.sphere(1, 10, 6).scale(0.016, 0.017, 0.01).translate(0, 1.345, 0.15 * b + bust),
+      id === 'castellan' ? 0x9c2832 : 0x2c6679, at, 'metal', follow);
   }
   if (look.cloak !== undefined) {
     const rows = [[0.3, 0.33, 0.3], [0.6, 0.31, 0.27], [0.95, 0.285, 0.225], [1.2, 0.27, 0.185], [1.36, 0.268, 0.16],
@@ -530,8 +596,18 @@ const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
 
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
  *  first. */
-export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number): Generator<void | PromiseLike<unknown>, Body, undefined> {
-  const look = practiceColour ? { ...LOOKS[id], tunic: practiceColour, sleeve: practiceColour } : LOOKS[id];
+export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, post = 0): Generator<void | PromiseLike<unknown>, Body, undefined> {
+  const look: Look = { ...LOOKS[id] };
+  if (practiceColour) look.tunic = look.sleeve = practiceColour;
+  if (id === 'guard' && look.helm) {
+    look.helm = { ...look.helm, plume: [0x2f5f9e, 0xb13732, 0xc39a4f, 0x267174, 0x793454, 0xe1ce97, 0x406393, 0x379881][post] };
+    look.belt = post % 2 ? 0x583525 : 0x352d29;
+  }
+  if (post && id === 'page') look.sleeve = 0xb89b63;
+  if (post && id === 'cook') {
+    look.tunic = look.sleeve = 0x465948;
+    look.hat = { kind: 'kerchief', colour: 0x9b553b };
+  }
   yield readyFolk(id);
   const kit = createKit(0xffc27a);
   const plain = kit.std({ color: 0xffffff });
@@ -559,7 +635,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number):
   dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
   if (head) dressHead(dress, j, head, look);
   if (look.helm) dressHelm(dress, j, look.helm);
-  dress.hang(look.head || practiceColour ? undefined : id);
+  dress.hang(look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   yield;
   return bodyOf(j, head, { L, R });
