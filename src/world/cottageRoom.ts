@@ -5,7 +5,7 @@ import { HOUSES } from '../data/houses';
 import { cloth, pbrMaterialMaps } from '../core/textures';
 import {
   barrel, begin, box, built, candle, CANDLE, chandelier, CHANDELIER_DROP, RIDGE_UNDER, drum, hearth, lantern,
-  onWall, piece, rug, stool, type Build, type Mats
+  onWall, piece, rug, stool, writing, type Build, type Mats
 } from './rooms';
 import { beaker, bowl, pitcher, tallJug } from './potForms';
 import { clayMaterial } from './pottery';
@@ -308,6 +308,116 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
   standing(alcove, g, obstacles);
 }
 
+// The hearth tiles use each household's mark. Draw the border and the little botanical
+// studies into the glaze itself, so they survive the room worker and cost one plane.
+function mantel(id: Home, { g, M, rng }: Build, colours: Material[]) {
+  const back = onWall(g, id, 'back');
+  const tile = writing(M, 640, 384, 1.34, 0.804, true);
+  tile.write((c, w, h) => {
+    const palette = dyes[id].map(n => '#' + n.toString(16).padStart(6, '0'));
+    const ivory = '#ffe3a6';
+    c.fillStyle = palette[1]; c.fillRect(0, 0, w, h);
+    c.translate(320, 192);
+    c.strokeStyle = ivory;
+    for (const d of [6, 13, 43]) {
+      c.lineWidth = d === 13 ? 6 : 2;
+      c.strokeRect(d - 320, d - 192, 640 - d * 2, 384 - d * 2);
+    }
+    const oval = (x: number, y: number, a: number, b: number, turn: number, ink: string) => {
+      c.fillStyle = ink; c.beginPath(); c.ellipse(x, y, a, b, turn, 0, 2 * Math.PI); c.fill();
+    };
+    for (const s of [-1, 1]) {
+      for (let x = -280; x <= 280; x += 28) oval(x, s * 162, 9, 5, 0.56 * s, ivory);
+      for (let y = -136; y <= 136; y += 24) oval(s * 290, y, 5, 8, 0.56 * s, ivory);
+      c.lineWidth = 4;
+      c.beginPath(); c.moveTo(s * 64, 129); c.quadraticCurveTo(s * 246, 98, s * 178, -116); c.stroke();
+      for (let n = 0; n < 9; n++) {
+        const t = n / 9, u = 1 - t;
+        const x = s * (64 * u * u + 492 * u * t + 178 * t * t);
+        const y = 129 * u * u + 196 * u * t - 116 * t * t;
+        oval(x + s * 21, y - 6, 29, 9, -s * 0.52, palette[2]);
+        oval(x - s * 14, y - 12, 21, 7, s * 0.91, ivory);
+        if (n % 3 === 0) oval(x + s * 43, y + 11, 12, 12, 0, palette[0]);
+      }
+    }
+    if (id === 'orchard') {
+      for (const s of [-1, 1]) oval(s * 30, 14, 62, 81, s * 0.22, '#d46232');
+      oval(-44, -15, 26, 8, -1, ivory);
+      oval(37, -84, 45, 15, -0.55, '#acbf69');
+      oval(-7, -83, 6, 45, -0.17, '#e69e59');
+    } else if (id === 'apiary') {
+      for (const s of [-1, 1]) for (const n of [-1, 1]) oval(64 * s, 27 * n, 56, 27, s * n * 0.48, ivory);
+      oval(0, 0, 43, 99, 0, '#5b331c');
+      for (const y of [-19, 14, 46]) oval(0, y, 42 - Math.abs(y) * 0.08, 11, 0, '#f7b137');
+    } else if (id === 'pottery') {
+      oval(76, 0, 46, 60, 0.45, ivory); oval(76, 0, 31, 44, 0.45, palette[1]);
+      oval(0, 26, 86, 84, 0, '#6cb1a0'); c.fillStyle = '#6cb1a0'; c.fillRect(-39, -91, 78, 100);
+      for (const y of [-88, 98, 13, 46]) oval(0, y, y > 0 && y < 50 ? 86 : 57, 7, 0, ivory);
+      for (let n = -3; n <= 3; n++) oval(n * 21, 30, 8, 8, 0, palette[1]);
+    } else {
+      for (let n = 0; n < 12; n++) {
+        c.rotate(Math.PI / 6);
+        oval(0, -63, 19, 53, 0, n % 2 ? ivory : palette[0]);
+        oval(0, -63, 4, 42, 0, palette[1]);
+      }
+      oval(0, 0, 31, 31, 0, palette[2]);
+    }
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = rng() < 0.5 ? '#32100224' : '#ffedc625';
+      c.fillRect(rng() * w - 320, rng() * h - 192, 2, 2);
+    }
+  });
+  tile.mesh.position.set(0, 2.15, 0.661);
+  back.add(tile.mesh);
+  box(back, 1.48, 0.947, 0.022, 0, 1.68, 0.644, M.oak);
+  for (const s of [-1, 1]) {
+    box(back, 0.033, 0.89, 0.014, s * 0.698, 1.705, 0.657, M.brass);
+    box(back, 1.442, 0.032, 0.014, 0, 2.13 + s * 0.448, 0.657, M.brass);
+    for (let k = 0; k < 4; k++) {
+      const x = s * (0.93 - 0.093 * k), h = 0.068 + rng() * 0.19;
+      drum(back, 0.038, 0.046, h, x, 1.45, 0.819, k === 0 ? M.brass : M.wax);
+      drum(back, 0.003, 0.005, 0.019, x, 1.45 + h, 0.819, M.dark, 6);
+    }
+    for (const y of [0.11, 0.38, 0.65, 0.92]) {
+      box(back, 0.335, 0.229, 0.043, s * 0.81, y, 0.76, colours[1]);
+      box(back, 0.133, 0.133, 0.013, s * 0.81, y + 0.044, 0.791, colours[2]).rotation.z = 0.785;
+    }
+  }
+}
+
+// Tied linen curtains, folds over the rod, and a pair of herb pots in the window.
+function lightsAndLeaves(side: Node, b: Build, colours: Material[], id: Home) {
+  const { M, rng } = b;
+  const muted = new LitMaterial({ color: id === 'orchard' ? 0x728848 : 0x406e43, roughness: 0.88 });
+  const bright = new LitMaterial({ color: 0x93a64d, roughness: 0.9 });
+  const low = id === 'apiary' ? 1.34 : id === 'pottery' ? 1.57 : 1.09;
+  box(side, 1.97, 0.055, 0.065, 0, 2.473, 0.126, M.oak);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const x = s * (0.43 + i * 0.048), z = 0.125 + (i % 2) * 0.034;
+      const d = (0.675 - Math.abs(x)) * 0.62;
+      const pane = cushion(side, colours[0], x + s * d / 2, 2.125, z, 0.088, 0.81, 0.074);
+      pane.rotation.z = s * d * 1.31;
+      const end = low + i * 0.014;
+      cushion(side, colours[0], x + s * d * 0.6, (1.75 + end) / 2, z, 0.083, 1.83 - end, 0.077).rotation.z = -d * s * 1.6;
+      drum(side, 0.024, 0.026, 0.06, x, 2.46, z, M.brass);
+    }
+    cushion(side, colours[2], 0.643 * s, 1.754, 0.148, 0.301, 0.07, 0.161);
+    drum(side, 0.014, 0.047, 0.104, 0.62 * s, 1.583, 0.222, colours[2]);
+    const x = s * 0.318;
+    box(side, 0.25, 0.043, 0.248, x, 1.129, 0.142, M.oak);
+    drum(side, 0.093, 0.068, 0.129, x, 1.172, 0.144, colours[1]);
+    drum(side, 0.103, 0.104, 0.028, x, 1.283, 0.144, colours[2]);
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.4;
+      const p = new Mesh(shapes.sphere(1, 7, 6).scale(0.028, 0.093 + rng() * 0.064, 0.01), i % 3 ? muted : bright);
+      p.position.set(x + 0.046 * Math.sin(a), 1.36 + rng() * 0.051, 0.159 + 0.048 * Math.cos(a));
+      p.rotation.set(0.51 + rng() * 0.79, a, 0, 'YXZ');
+      side.add(p);
+    }
+  }
+}
+
 /** Sleeping quarters, a hearth, places for the family at the fire and a workshop belonging to this household. */
 export function* cottageRoom(id: Home, group: Node) {
   const { half: [hx, hz], high, cottage } = HOUSES[id];
@@ -324,15 +434,29 @@ export function* cottageRoom(id: Home, group: Node) {
   else if (id === 'orchard') rug(g, M, 0, 0.16, 5.9, 2.16, yarn, seed);
   else rug(g, M, 0, 0.25, hx * 1.02, hz * 1.08, yarn, seed);
   hearth(g, M, new Vec3(0, 0, -hz), 0, high, b.updaters, obstacles);
+  mantel(id, b, colours);
+  M.plaster.color.setHex({ apiary: 0xf1d096, dyehouse: 0xeab6a1, orchard: 0xd7dfad, pottery: 0xc6d8cf }[id]);
   chandelier(g, M, 0, high - CHANDELIER_DROP, 0, high - RIDGE_UNDER);
   yield;
   for (const side of [-1, 1]) {
     quarters(id, side, b, colours, clay);
     if (id !== 'pottery' || side > 0) bedside(id, onWall(g, id, 'front', -side * (hx - 1.43)), M, colours, side);
     const wall = onWall(g, id, side < 0 ? 'west' : 'east');
+    lightsAndLeaves(wall, b, colours, id);
     for (const end of [-1, 1]) lantern(wall, M, end * 1.41, 2.12, 0, 0, 1);
     const cupboard = onWall(g, id, 'back', side * (hx - 1.4));
     cupboard.name = 'pantry';
+    box(cupboard, 2.08, 0.084, 0.54, 0, 2.15, 0.284, M.timber);
+    box(cupboard, 2.04, 0.035, 0.51, 0, 2.107, 0.286, M.oak);
+    for (const u of [-1, 1]) {
+      box(cupboard, 0.072, 0.67, 0.068, 0.813 * u, 2.17, 0.068, M.timber).rotation.z = -0.7 * u;
+      for (let k = 0; k < 3; k++) {
+        const x = (0.84 - k * 0.217) * u;
+        drum(cupboard, 0.09, 0.071, 0.135, x, 2.234, 0.307, colours[(k + 1) % 3]);
+        drum(cupboard, 0.093, 0.09, 0.031, x, 2.37, 0.307, M.brass);
+        drum(cupboard, 0.036, 0.021, 0.039, x, 2.4, 0.307, M.oak);
+      }
+    }
     const first = id === 'orchard' ? 2 : 0;
     for (const x of [-0.93, 0.93]) box(cupboard, 0.075, 2.15 - first * 0.68, 0.42, x, first * 0.68, 0.29, M.oak);
     for (let row = first; row < 4; row++) {
@@ -368,7 +492,8 @@ export function* cottageRoom(id: Home, group: Node) {
           }
           if (!n) box(cupboard, 1.85, 0.052, 0.029, 0, y + 0.032, 0.48, M.panel);
         } else {
-          const pot = new Mesh([beaker, bowl, tallJug, pitcher][Math.floor(rng() * 4)](rng), clay);
+          const pot = new Mesh([beaker, bowl, tallJug, pitcher][Math.floor(rng() * 4)](rng),
+            id === 'pottery' ? colours[(row + n + 3) % 3] : clay);
           pot.position.set(x, y, 0.29);
           pot.rotation.y = rng() * 4;
           cupboard.add(pot);

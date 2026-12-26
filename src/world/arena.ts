@@ -606,7 +606,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       placeLife.step(dt, draw);
       if (!draw) return;
       neighbours(shown === 'village' && !hallShown && (!room || room === 'tavern' || STREETS.some(id => id === room))
-        ? shownGroup() : undefined, room, dt);
+        ? shownGroup() : undefined, room, dt, hour);
       if (room) rooms[room]!.update(dt, t);
       else if (hallShown) hall.update(dt, t); else active.update(dt, t);
       if (shown === 'village' && !hallShown && !room) {

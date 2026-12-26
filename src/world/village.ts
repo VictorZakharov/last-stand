@@ -2511,6 +2511,10 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
     frame: true,
   }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
+  if (door.leaf && ['apiary', 'dyehouse', 'orchard', 'pottery', 'tavern'].includes(id)) {
+    door.leaf.name = 'cottage hinge ' + id;
+    door.leaf.traverse(n => { n.userData.noMerge = true; });
+  }
   g.add(door.group);
   // (the steps out from the footing, 0.1 m past the wall's face; the upper one narrower, on the lower, and its top a
   // hair under the footing's: no two of their faces lie in one plane)

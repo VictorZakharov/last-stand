@@ -10,6 +10,29 @@ import { day, householdStudy } from '../../../src/world/neighbourDay';
 import type { Lab, Pictured, Report } from './lab';
 import { goInto, placeAt } from './roomsEntered';
 import { toVillage } from './village';
+import { placeLife } from '../../../src/net/placeLife';
+import type { Neighbour } from '../../../src/world/neighbourModel';
+
+/** Jump the first visitor's clock only, before the second arrives with an unrelated local time. */
+export async function coopHousehold(lab: Lab, opts: { enter?: Scene; seek?: number; hide?: boolean; hour?: number } = {}) {
+  householdStudy.hour = opts.hour ?? 12;
+  if (opts.enter) {
+    await goInto(lab, part(opts.enter) ?? undefined);
+    placeAt(opts.enter === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
+    await lab.step(2);
+  }
+  if (opts.seek !== undefined) {
+    if (!placeLife.leads) throw new Error('only the lead may set the round');
+    householdStudy.seek!(opts.seek);
+  }
+  const hidden = opts.hide && present()[0];
+  if (hidden) hidden.visible = false;
+  const shown = present().map(n => ({
+    id: n.name, action: n.userData.chore, prop: n.userData.carried, x: n.position.x, z: n.position.z,
+  })).sort((a, b) => a.id.localeCompare(b.id));
+  if (hidden) hidden.visible = true;
+  return { shown, time: householdStudy.time, lead: placeLife.lead, place: placeLife.place, known: placeLife.known };
+}
 
 type Scene = Home | 'square' | 'tavern';
 export interface Visits { scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
@@ -45,6 +68,7 @@ async function voices() {
 }
 
 export async function visit(lab: Lab, options: Visits): Promise<Report> {
+  householdStudy.hour = 12;
   await toVillage(lab);
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const chores = new Map<string, Set<string>>();
@@ -60,7 +84,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       const house = scene === home;
       for (const h of house ? [home] : STREETS) {
         const speeds = new Set<string>();
-        for (let t = 0; t < 340; t++) {
+        for (let t = 0; t < 1360; t++) {
           let n = 0;
           for (let i = 0; i < 2; i++) {
             const e = day(h, i, t, room);
@@ -76,27 +100,49 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         lines.push(scene + ' ' + h + ' m/s ' + [...speeds].join(' '));
       }
       const offset = [0, 11, 81, 92][STREETS.indexOf(home)];
-      const times = scene === 'square' ? [34, 41, 50] : scene === 'tavern' ? [85, 90, 93]
-        : [178, 193, 241, 282, 323, 178 + 170];
-      const sequence = options.film ? filmTimes(scene) : times;
+      const times = scene === 'square' ? [0.65, 1.3, 6, 16, 34, 38, 41, 43, 45, 50, 67, 147, 356, 377, 385, 430, 442]
+        : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
+        : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348, 363, 411, 496, 700];
+      const sequence = (options.film ? filmTimes(scene) : times).map(t => ({
+        t, home, member: house && t >= 340 && t < 700 ? 1 : 0,
+      }));
+      // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
+      if (!options.film && !house) for (const h of STREETS) for (const member of [0, 1]) {
+        if (h === home && !member) continue;
+        const task = room ? 'drink' : 'fill';
+        let t = 0;
+        for (; t < 1360; t++) {
+          const e = day(h, member, t, room);
+          if (e?.task === task && e.at === (room ? 1 : 4)) break;
+        }
+        if (t >= 1360) throw new Error('no ' + task + ' for ' + HOMES[h][member]);
+        sequence.push({ t: t + 0.5, home: h, member });
+      }
       let index = 0;
-      for (const t of sequence) {
-        const at = (t + 340 - offset) % 340;
-        const member = t >= 340 ? 1 : 0;
+      let gap = 0, clearance = Infinity, through = 0;
+      const actions = new Set<string>();
+      for (const { t, home, member } of sequence) {
+        const at = house ? (t + 340 - offset) % 340 : t;
+        householdStudy.hour = house && t === 700 ? 2 : 12;
         const name = HOMES[home][member];
-        const e = day(home, member, at, room);
+        const e = day(home, member, at, room, householdStudy.hour);
         if (!e) throw new Error(name + ' missing from ' + scene + ' at ' + t);
-        if (!index || !options.film || t - sequence[index - 1] > 0.1) {
+        if (!index || !options.film || t - sequence[index - 1].t > 0.1) {
           householdStudy.at = at;
           placeAt(scene === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
-          while (!find(name)) {
+          while (!find(name) || (e.partner && !find(e.partner)) || (e.task === 'sleep' && present().length < 2)) {
             if (clock.realNow() - start > 16000) throw new Error('no visible ' + name + ' in ' + scene);
             await clock.realFrame();
             await lab.step(1);
           }
-          await lab.step(28);
+          if (e.speed && at > 0.48 && e.at > 0.48) {
+            for (let d = 27; d >= 0; d--) {
+              householdStudy.at = at - d / 60;
+              await lab.step(1);
+            }
+          } else await lab.step(28);
           await clock.realFrame();
         } else {
           for (let frame = 2; frame >= 0; frame--) {
@@ -106,6 +152,26 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         const root = find(name);
         if (!root) throw new Error(name + ' vanished');
+        const body = root.userData.resident as Neighbour;
+        actions.add(e.task);
+        if (e.task === 'drink' && e.at > 1.14 && e.at < 2.08) {
+          const lip = body.mouth.getWorldPosition(new Vec3());
+          const rim = body.cup.localToWorld(new Vec3(0.108, 0.07, -0.059));
+          if (!body.cup.visible) throw new Error(name + ' missing cup');
+          gap = Math.max(gap, lip.distanceTo(rim));
+        }
+        if (e.task === 'fill' || e.task === 'check') {
+          // Conservative outer bound of the vessel against the octagon's nearest face and trim.
+          const centre = root.position.clone();
+          const pot = body.pail.localToWorld(new Vec3(0, -0.342, 0));
+          G.arena.shownGroup().worldToLocal(pot);
+          const outward = (centre.x * pot.x + centre.z * pot.z) / Math.hypot(centre.x, centre.z);
+          clearance = Math.min(clearance, outward - 0.184 * root.scale.x - 2.85 * Math.cos(Math.PI / 8));
+        }
+        if (body.stream.visible) {
+          const delta = body.pail.position.distanceTo(new Vec3(body.stream.position.x, body.pail.position.y, body.stream.position.z));
+          if (delta > 0.101) through++;
+        }
         if (house && present().some(n => !HOMES[home].some(id => n.name === 'resident ' + id))) {
           throw new Error('unexpected guest ' + scene);
         }
@@ -116,10 +182,18 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         const miss = Math.hypot(root.position.x - e.x, root.position.z - e.z);
         if (miss > 0.01) problems.push(name + ' missed ' + e.task + ' at ' + t + ' by ' + miss.toFixed(4) + 'm');
-        const angle = house && Math.abs(e.x) > 2 ? -Math.sign(e.x) * 0.15
-          : scene === 'tavern' ? -0.09 : scene === 'square' ? -1.25 : Math.sign(e.x) * -0.49;
+        if (root.userData.chore !== e.task) problems.push(name + ' expected ' + e.task + ', saw ' + root.userData.chore);
+        if (e.door) {
+          const leaf = G.arena.shownGroup().getObjectByName('cottage hinge ' + e.door.house);
+          if (!leaf || Math.abs(leaf.rotation.y + 1.46 * e.door.open) > 0.01) problems.push(name + ' missed door ' + t);
+        }
+        const angle = e.door ? (room ? Math.PI : 1.24)
+          : house && Math.abs(e.x) > 2 ? -Math.sign(e.x) * 2.38
+          : scene === 'tavern' ? 0.72 : scene === 'square' ? (t > 370 && t < 400 ? 1.42 : -1.25)
+          : e.task === 'warm' ? 0.99 : Math.sign(e.x) * -0.49;
         G.player.facing = angle;
-        const label = scene + '-' + (options.film ? String(index).padStart(4, '0') : name + '-' + e.task);
+        const label = scene + '-' + (options.film ? String(index).padStart(4, '0') :
+          name + '-' + e.task + (e.task === 'sit' && (t === 348 || t === 178) ? '' : '-' + t));
         const centre = root.position.clone();
         centre.y += (e.seat ? 0.74 : 0.94) * root.scale.x;
         const hero = lab.model.root, shown = hero.visible;
@@ -132,25 +206,29 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           hero.visible = shown;
           showOverlays(true);
         }
-        if (house && index === 0 && !options.film) {
+        if (house && (index === 0 || e.task === 'sleep') && !options.film) {
           G.player.facing = Math.PI;
-          moments.push(await lab.screen(scene + '-room'));
+          moments.push(await lab.screen(scene + (index ? '-night' : '-room')));
           showOverlays(false);
-          moments.push(lab.picture(scene + '-floor', ['plan'], [], { at: new Vec3(), distance: 18.5 }));
+          if (!index) moments.push(lab.picture(scene + '-floor', ['plan'], [], { at: new Vec3(), distance: 18.5 }));
           showOverlays(true);
         }
         index++;
       }
-      lines.push(scene + ' ' + index + ' moments');
+      lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ') + ' rim clearance ' + clearance.toFixed(3)
+        + ' m, lip gap ' + gap.toFixed(3) + ' m');
+      if (clearance < 0 || through) problems.push(scene + ' clipped the rim or missed the water ' + through);
+      if (!(gap < 0.022)) problems.push(scene + ' missed the mouth');
     }
     if (!options.scenes) {
       if (chores.size !== 8) problems.push('expected eight different residents');
-      for (const [id, tasks] of chores) if (tasks.size !== 20) problems.push(id + ' did ' + tasks.size + ' activities');
+      for (const [id, tasks] of chores) if (tasks.size !== 25) problems.push(id + ' did ' + tasks.size + ' activities');
     }
     if (options.canary && !caught) problems.push('missing resident went unnoticed');
     return { text: lines.join('\n'), problems, moments };
   } finally {
     householdStudy.at = undefined;
+    householdStudy.hour = undefined;
     showOverlays(true);
   }
 }
@@ -158,10 +236,10 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
 function filmTimes(scene: Scene) {
   const takes = {
     apiary: [[171, 177], [203, 211], [216, 221]],
-    dyehouse: [[187, 192], [320, 334]],
+    dyehouse: [[148, 158], [187, 192], [321, 329]],
     pottery: [[155, 158], [161, 166], [278, 282], [305, 309]],
     orchard: [[240, 244], [252, 255]],
-    square: [[32, 51]],
+    square: [[0, 5], [30, 51], [144, 148]],
     tavern: [[83, 96]],
   }[scene];
   return takes.flatMap(([from, to]) => Array.from({ length: (to - from) * 20 }, (_, i) => from + i / 20));

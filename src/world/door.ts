@@ -27,6 +27,7 @@ export interface DoorMats { frame: Material; leaf: Material; iron: Material }
  *  face at z = 0, facing +z). */
 export interface Door {
   group: Node;
+  leaf?: Node;
   /** how high its frame's head stands over its foot (m): a sign goes over it */
   top: number;
 }
@@ -153,7 +154,7 @@ export function buildDoor(M: DoorMats, hang: DoorHang, seed = 1): Door {
   else back(plan, hang.style ?? 'strapped', wood, iron);
   pivot.add(merged(wood, M.leaf, true, DOOR_LOOK.uvs.grain));
   pivot.add(merged(iron, M.iron, true, DOOR_LOOK.uvs.dents));
-  return { group, top: inH + (hang.frame ? head : 0) };
+  return { group, leaf: pivot, top: inH + (hang.frame ? head : 0) };
 }
 
 /** the sign's board (m), its canvas (px a metre), how far off the wall it hangs (m: a cottage's timber plate stands

@@ -1,16 +1,20 @@
 // Routes in metres and seconds. A family shares a clock across the threshold, taking turns on errands.
 import { HOUSES, insideOf, outsideOf, type RoomId } from '../data/houses';
 import { HERO_RADIUS } from '../data/balance';
-import { HOMES, STREETS, type Home } from '../data/neighbours';
+import { CAMPFIRE, NOTICE } from '../data/village';
+import { passage, type Crossing } from './neighbourDoors';
+import { HOMES, PEOPLE, STREETS, type Home } from '../data/neighbours';
 import type { Resident } from '../data/neighbourTalk';
 import { placeLife } from '../net/placeLife';
 import { walkPath } from './walkPath';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
-  'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest';
+  'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
+  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'sleep';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
+  door?: Crossing; partner?: Resident; focus?: Stop; lift?: number; empty?: boolean; question?: number;
 }
 type Point = [number, number];
 interface Route { path: Point[]; lengths: number[]; length: number }
@@ -21,7 +25,7 @@ const BACK = 100;
 const HOME = 148;
 const CLOCK = 'cottageClock';
 /** Hold the clock on one chore while the lab waits for a cold model build. */
-export const householdStudy: { at?: number } = {};
+export const householdStudy: { at?: number; hour?: number; time: number; seek?: (time: number) => void } = { time: 0 };
 
 /** Stay on one round on entering a room, including at a late join to somebody else's scene. */
 export function householdClock() {
@@ -33,13 +37,15 @@ export function householdClock() {
     arrive() { beat = -1; },
   };
   for (const place of ['village', 'tavern', ...STREETS]) placeLife.lives(place, CLOCK, life);
+  if (import.meta.env.DEV) householdStudy.seek = t => { time = t; beat = -1; };
   return () => {
     live(placeLife.livedBy(CLOCK));
     if (Math.floor(time / 12) !== beat) {
       beat = Math.floor(time / 12);
       placeLife.beat(CLOCK);
     }
-    return householdStudy.at ?? time;
+    householdStudy.time = householdStudy.at ?? time;
+    return householdStudy.time;
   };
 }
 
@@ -79,48 +85,98 @@ function along(route: Route, distance: number): Point {
 /** Fixed paths computed in the active place only, with eased starts, ends and turns. */
 function walk(id: Resident, from: Stop, to: Stop, at: number, duration: number, task: Task): Errand {
   const route = road(from, to);
-  const edge = 0.58, left = duration - at, speed = route.length / (duration - edge);
+  const edge = Math.min(0.75, duration * 0.25), left = duration - at, speed = route.length / (duration - edge);
   const distance = (time: number) => speed * (time < edge ? time * time / (2 * edge) : time - edge / 2);
   const d = at < left ? distance(at) : route.length - distance(left);
-  const [x, z] = along(route, d), [x0, z0] = along(route, d - 0.32), [x1, z1] = along(route, d + 0.32);
+  const [x, z] = along(route, d), [x0, z0] = along(route, d - 0.44), [x1, z1] = along(route, d + 0.52);
   const yaw = Math.atan2(x1 - x0, z1 - z0);
   const facing = at < edge ? turn(from.facing, yaw, ease(at / edge)) : left < edge ? turn(to.facing, yaw, ease(left / edge)) : yaw;
   return { id, x, z, facing, task, at, duration, seat: false, speed: speed * Math.min(1, at / edge, left / edge) };
 }
 
-export function day(home: Home, member: number, time: number, room: RoomId | null): Errand | null {
+const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22.25, orrin: 22.75, bram: 23.25 };
+
+export function day(home: Home, member: number, time: number, room: RoomId | null, hour = 12): Errand | null {
   const family = STREETS.indexOf(home), id = HOMES[home][member];
-  const t = (time + [0, 11, 81, 92][family] + member * DAYS / 2) % DAYS;
-  if (room !== (t < INN ? null : t < BACK ? 'tavern' : t < HOME ? null : home)) return null;
+  const age = time + [0, 11, 81, 92][family] + member * DAYS / 2;
+  const t = age % DAYS;
+  // Use the host's hour. Anyone on an errand when curfew falls finishes the trip first.
+  const since = ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
+  if (since >= 0 && (t >= HOME || since > t)) {
+    if (room !== home) return null;
+    const [hx, hz] = HOUSES[home].half, s = member && home !== 'pottery' ? 1 : -1;
+    const bunk = home === 'pottery' && member;
+    const face = home === 'apiary' ? Math.PI : -s * Math.PI / 2;
+    const pillow = (id === 'pip' || id === 'lark' ? 0.51 : 0.73);
+    const along = PEOPLE[id].scale * 1.61 - pillow;
+    return { id, x: s * (hx - (home === 'apiary' ? 1.86 : 1.43)) + along * Math.sin(face),
+      z: (home === 'orchard' ? 0.83 - hz : hz - (home === 'apiary' ? 1.28 : 0.83)) + along * Math.cos(face),
+      lift: (bunk ? 1.07 : 0) + 0.715, facing: face, task: 'sleep', at: since, duration: 36000, seat: false, speed: 0 };
+  }
+  const outing = (Math.floor(age / DAYS) + family + member) % 4;
+  const innDay = outing === 0 || outing === 3;
+  if (room !== (t >= HOME ? home : !innDay || t < INN || t >= BACK ? null : 'tavern')) return null;
+  const threshold = t < 2 || t >= DAYS - 2 ? passage(id, home, t < 2 ? t : t - DAYS, false)
+    : Math.abs(t - HOME) < 2 ? passage(id, home, t - HOME, true)
+    : innDay && Math.abs(t - INN) < 2 ? passage(id, 'tavern', t - INN, true)
+    : innDay && Math.abs(t - BACK) < 2 ? passage(id, 'tavern', t - BACK, false) : null;
+  if (threshold) return threshold;
   const act = (spot: Stop, task: Task, start: number, end: number, seat = false): Errand =>
     ({ ...spot, id, task, at: t - start, duration: end - start, speed: 0, seat });
   const go = (a: Stop, b: Stop, start: number, end: number, task: Task = 'walk') =>
     walk(id, a, b, t - start, end - start, task);
   if (!room) {
     const door = outsideOf(home), inn = outsideOf('tavern');
-    const yaw = [-0.38, -0.88, 1.4, 0.89][family] + member * 0.11;
-    const well = stop(3.08 * Math.sin(yaw), 3.08 * Math.cos(yaw), yaw + Math.PI);
-    if (t < 33) return go(door, well, 0, 33);
-    if (t < 38) return act(well, 'wave', 33, 38);
-    if (t < 44) return act(well, 'fill', 38, 44);
-    if (t < 47) return act(well, 'check', 44, 47);
-    if (t < INN) return go(well, { ...inn, facing: inn.facing + Math.PI }, 47, INN, 'carry');
-    // Return by the square from the two cottages nearest the tavern.
+    const back = { ...door, facing: door.facing + Math.PI };
+    const yaw = [0, -Math.PI / 4, Math.PI / 2, Math.PI / 4][family];
+    const radius = PEOPLE[id].cut === 'child' ? 3.4 : 3.55;
+    const well = stop(radius * Math.sin(yaw), radius * Math.cos(yaw), yaw + Math.PI);
+    const notice = stop(NOTICE.x + Math.sin(NOTICE.facing) * 1.36, NOTICE.z + Math.cos(NOTICE.facing) * 1.36,
+      NOTICE.facing + Math.PI);
+    const fire = stop(CAMPFIRE[0] + 1.73, CAMPFIRE[1] + 0.25, -1.71);
+    const shop = outsideOf('merchant');
+    const delivery = { ...shop, facing: shop.facing + Math.PI };
+    const arrive = { fenn: 33, ena: 29, mara: 29, pip: 24, nessa: 28, bram: 26, orrin: 34, lark: 25 }[id];
+    if (outing === 1 || outing === 2) {
+      // Trade runs and quiet afternoons away from the inn. Stagger the public stands.
+      const trade = outing === 1, a = trade ? delivery : notice, b = trade ? notice : fire;
+      const first = arrive + (family >= 2 ? 15 : 3);
+      if (t < first) return go(door, a, 2, first, trade ? 'deliver' : 'walk');
+      if (t < first + 9) return act(a, trade ? 'unload' : 'read', first, first + 9);
+      if (t < first + 18) return act(a, trade ? 'arrange' : 'draw', first + 9, first + 18);
+      if (t < 86) return go(a, b, first + 18, 86);
+      if (t < 96) return act(b, trade ? 'read' : 'warm', 86, 96);
+      if (t < 104) return act(b, trade ? 'draw' : 'rest', 96, 104);
+      return go(b, back, 104, 146);
+    }
+    if (t < INN) {
+      const water = outing === 0, at = water ? well : notice;
+      if (t < arrive) return water ? { ...go(door, at, 2, arrive, 'carry'), empty: true } : go(door, at, 2, arrive);
+      if (!water) {
+        if (t < arrive + 9) return act(at, 'read', arrive, arrive + 9);
+        if (t < arrive + 14) return act(at, 'draw', arrive + 9, arrive + 14);
+      } else {
+        if (t < arrive + 3) return { ...act(at, 'carry', arrive, arrive + 3), empty: true };
+        if (t < arrive + 11) return act(at, 'fill', arrive + 3, arrive + 11);
+        if (t < arrive + 14) return act(at, 'check', arrive + 11, arrive + 14);
+      }
+      return go(at, { ...inn, facing: inn.facing + Math.PI }, arrive + 14, 77, water ? 'carry' : 'walk');
+    }
     if (family >= 2) {
       const corner = family === 2 ? stop(5.6, -4.2, 2.8) : stop(5.2, 3.5, 0.8);
-      if (t < 121) return go(inn, corner, BACK, 121);
-      if (t < 125) return act(corner, 'wave', 121, 125);
-      return go(corner, { ...door, facing: door.facing + Math.PI }, 125, HOME);
+      if (t < 122) return go(inn, corner, 102, 122);
+      return go(corner, back, 122, 146);
     }
-    return go(inn, { ...door, facing: door.facing + Math.PI }, BACK, HOME);
+    return go(inn, back, 102, 146);
   }
   if (room === 'tavern') {
-    const door = insideOf(room), bar = stop(2.17, family % 2 ? -1.32 : 0.34, Math.PI / 2);
-    if (t < 84) return go(door, bar, INN, 84);
-    if (t < 88) return act(bar, 'order', 84, 88);
+    const door = insideOf(room), bar = stop(id === 'lark' || id === 'pip' ? 3.22 : 3.07,
+      family % 2 ? -1.39 : 0.29, Math.PI / 2);
+    if (t < 85) return go(door, bar, 81, 85);
+    if (t < 88) return act(bar, 'order', 85, 88);
     if (t < 91) return act(bar, 'toast', 88, 91);
     if (t < 95) return act(bar, 'drink', 91, 95);
-    return go(bar, { ...door, facing: 0 }, 95, BACK);
+    return go(bar, { ...door, facing: 0 }, 95, 98);
   }
   const side = home === 'apiary' || home === 'pottery' ? 1 : -1;
   const door = insideOf(home), hx = HOUSES[home].half[0];
@@ -131,9 +187,19 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   const before = stop(chair.x - 0.29 * side, chair.z + 0.17, chair.facing);
   const sit = (amount: number) => stop(before.x + (chair.x - before.x) * amount, before.z + (chair.z - before.z) * amount, chair.facing);
   const fire = stop(0, 1.68 - HOUSES[home].half[1], Math.PI);
-  if (t < 154) return go(door, bench, HOME, 154);
-  if (t < 161) return act(bench, 'wipe', 154, 161);
-  if (t < 166) return act(bench, 'nod', 161, 166);
+  // The returning resident and their housemate actually face one another. The one by the
+  // hearth indicates the workbench once the other has waved back, then waits for their reply.
+  const talk = stop(0.89 * side, -0.14, 0);
+  const greet = stop(1.42 * side, 1.14, 0);
+  talk.facing = Math.atan2(greet.x - talk.x, greet.z - talk.z);
+  greet.facing = talk.facing + Math.PI;
+  const social = (at: Stop, task: Task, start: number, end: number, focus: Stop): Errand =>
+    ({ ...act(at, task, start, end), partner: HOMES[home][1 - member], focus });
+  if (t < 152) return go(door, greet, 150, 152);
+  if (t < 155) return social(greet, 'wave', 152, 155, talk);
+  if (t < 158) return social(greet, 'nod', 155, 158, talk);
+  if (t < 161) return go(greet, bench, 158, 161);
+  if (t < 166) return act(bench, 'wipe', 161, 166);
   if (t < 170) return act(bench, 'rest', 166, 170);
   if (t < 173) return go(bench, before, 170, 173);
   if (t < 186) return act(sit(ease(Math.min(1, (t - 173) / 1.15))), 'sit', 173, 186, true);
@@ -149,9 +215,11 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   if (t < 293) return act(bench, 'press', 277, 293);
   if (t < 304) return act(bench, 'wipe', 293, 304);
   if (t < 316) return act(bench, 'rest', 304, 316);
-  const talk = stop(side, 0.65, side * 1.92);
-  if (t < 320) return go(bench, talk, 316, 320);
-  if (t < 326) return act(talk, 'point', 320, 326);
-  if (t < 337) return act(talk, 'listen', 326, 337);
-  return go(talk, { ...door, facing: 0 }, 337, DAYS);
+  if (t < 321) return go(bench, talk, 316, 321);
+  // Only an offer of help refers to the bench. Keep looking at the listener for small talk.
+  const question = [4, 0, 3, 5][Math.floor(age / DAYS) % 4];
+  if (t < 325) return { ...social(talk, 'listen', 321, 325, greet), question };
+  if (t < 328) return question === 4 ? social(talk, 'point', 325, 328, bench) : social(talk, 'listen', 325, 328, greet);
+  if (t < 334) return act(talk, 'rest', 328, 334);
+  return go(talk, { ...door, facing: 0 }, 334, 338);
 }

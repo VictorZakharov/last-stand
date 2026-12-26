@@ -65,6 +65,7 @@ export {
   coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
 } from './coopLobby';
 export { coopChess } from './coopChess';
+export { coopHousehold } from './households';
 export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,
   coopLeaveHouse,

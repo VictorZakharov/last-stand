@@ -2,7 +2,7 @@ import { asText, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 export default {
-  help: 'Check household occupancy, all twenty activities and the actual models in each place.',
+  help: 'Check household occupancy, 25 daytime activities and the sleeping families.',
   summary: 'visit the four families, check every resident’s round and picture their chores. --canary hides a resident. '
     + '--film with --scenes records the selected action at 20 fps. --voices checks all 416 clips.',
   options: {

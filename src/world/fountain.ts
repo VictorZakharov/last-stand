@@ -99,6 +99,23 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   const wall = new Mesh(carvedBasin(), limestone);
   const tiers = new Mesh(carvedTiers(), limestone);
   g.add(wall, tiers);
+  // Bronze draw taps at the middles of four faces. The outlet pours out over the pavement.
+  const brass = new LitMaterial({ color: 0xa0743d, metalness: 0.72, roughness: 0.37 });
+  const pipes: Geometry[] = [];
+  for (const a of [0, -Math.PI / 4, Math.PI / 2, Math.PI / 4]) {
+    const pipe = (geo: Geometry, z: number, y: number) => pipes.push(geo.translate(-0.263, y, z).rotateY(a));
+    pipe(shapes.cylinder(0.069, 0.097, 0.074, 16), 2.46, 0.75);
+    pipe(shapes.cylinder(0.042, 0.045, 0.26, 16), 2.46, 0.884);
+    pipe(shapes.cylinder(0.033, 0.033, 0.498, 16).rotateX(Math.PI / 2), 2.688, 0.954);
+    for (const z of [2.51, 2.62, 2.86]) pipe(shapes.torus(0.039, 0.008, 6, 16), z, 0.954);
+    pipe(shapes.sphere(0.046, 12, 8), 2.924, 0.954);
+    pipe(shapes.cylinder(0.03, 0.041, 0.077, 14), 2.924, 0.901);
+    pipe(shapes.cylinder(0.017, 0.021, 0.1, 10), 2.46, 1.038);
+    pipe(shapes.torus(0.061, 0.012, 7, 14).rotateX(Math.PI / 2), 2.46, 1.094);
+  }
+  const taps = new Mesh(mergeGeometries(pipes), brass);
+  taps.castShadow = taps.receiveShadow = true;
+  g.add(taps);
   // the floor under the water, its caustics, and the water
   const inside = r - rim;
   const sunlit = { value: 1 };
