@@ -16,7 +16,7 @@ import { perfClock } from '../core/perfClock';
 import { faceAt, pastWall } from './edge';
 import { WALL_R } from './propKit';
 import { entersHull, hullOf } from './hull';
-import { entersOutline, outlineOf, pushOff, type Outline } from './outline';
+import { entersOutline, facesBefore, outlineOf, pushOff, type FaceMet, type Outline } from './outline';
 import { standsAloft } from './ground';
 import { wallShape, type PlaceId } from '../data/biomes';
 
@@ -528,14 +528,13 @@ export class Wall {
   }
 
   /** Braking distance straight out from the middle (m). At an arena rim both shoulders look for the wall too.
-   *  In a building a shoulder can already touch an open door beside him. Brake for what's ahead of his centre
-   *  and let keepIn slide his full circle along the door. */
+   *  Where the layout is free, only the line that bounds it: what's built stands any way round there (`faceAhead`). */
   roomOut(x: number, z: number, radius: number): number {
     const r = Math.hypot(x, z);
     if (r < 1e-6) return Infinity;
     const ux = x / r, uz = z / r;
     let room = this.limitAt(x, z) - radius - r;
-    const sides = wallShape(this.biome) === 'free' ? 0 : 1;
+    if (this.isFree) return room;
     const span = Math.ceil((Math.asin(Math.min(1, radius / Math.max(r, radius))) / TAU) * BINS) + 1;
     const middle = binOf(Math.atan2(z, x));
     const stamp = ++this.casts, up = standsAloft();
@@ -544,13 +543,37 @@ export class Wall {
         if (part.seen === stamp) continue;
         part.seen = stamp;
         if (part.aloft !== undefined && part.aloft !== up) continue;
-        for (let side = -sides; side <= sides; side++) {
+        for (let side = -1; side <= 1; side++) {
           const sx = x - uz * radius * side, sz = z + ux * radius * side;
           room = Math.min(room, entersOutline(part.outline!, sx, sz, ux, uz) - radius);
         }
       }
     }
     return room;
+  }
+
+  /** What's built about a layout of its own (the village, the castle), not a rim round an arena. */
+  private get isFree(): boolean { return wallShape(this.biome) === 'free'; }
+
+  /** The first face a body of `radius` going along (ux, uz) meets within `reach` of it, in `met`; false where nothing's
+   *  before it, or the wall is an arena's rim (`roomOut`). Read out from the middle as a rim is, the side of the castle's
+   *  garden gate stood before whoever walked through it: he was braked and turned aside all the way, his legs thrown. */
+  faceAhead(x: number, z: number, ux: number, uz: number, radius: number, reach: number, met: FaceMet): boolean {
+    if (!this.isFree) return false;
+    const r = Math.hypot(x, z);
+    const span = Math.min(BINS / 2, Math.ceil((Math.asin(Math.min(1, (radius + reach) / Math.max(r, radius + reach))) / TAU) * BINS) + 1);
+    const middle = binOf(Math.atan2(z, x));
+    const stamp = ++this.casts, up = standsAloft();
+    met.along = reach;
+    for (let k = -span; k < span; k++) {
+      for (const part of this.outlined[(middle + k + BINS) % BINS]) {
+        if (part.seen === stamp) continue;
+        part.seen = stamp;
+        if (part.aloft !== undefined && part.aloft !== up) continue;
+        facesBefore(part.outline!, x, z, ux, uz, radius, met);
+      }
+    }
+    return met.along < reach;
   }
 
   /** How far out the line a body is kept inside of is towards (x, z) (m), between the slices' points. */

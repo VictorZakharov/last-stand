@@ -3,9 +3,10 @@
 // (arch.ts) and its folk and beasts (life.ts), under the village's own sky at the village's own hour. Lit as a place
 // is (ten point lights, two casting: arena.ts' `checkLights`) and by the place's shared sun, whose shadow box takes in
 // the whole ward. Built on the page, not in a worker.
-import { WAY_BACK } from '../../data/castle';
+import { PLACES, WAY_BACK } from '../../data/castle';
 import { GARDEN } from '../../data/castleGarden';
-import { COURT, groundAt, POSTERN_AT, TURRET } from '../../data/castlePlan';
+import { COURT, groundAt, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
+import { viewMode } from '../../core/renderer';
 import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
@@ -23,13 +24,18 @@ import { buildHourSky } from '../villageSky';
 import { Wall } from '../wall';
 import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
+import { forgeMet } from './forge';
 import { buildGarden } from './garden';
 import { greenMats } from './greenery';
 import { onlyLargeCast } from './kit';
 import { CutAway } from './cutaway';
+import { archLanding, LANDING_HIGH } from './archLanding';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { dressWard } from './provisions';
+import { roofMet } from './roofing';
+import { FORGE, SMITHY_ROOF } from './smithy';
+import { STABLE_ROOF } from './stable';
 import { buildWard, climbing } from './ward';
 import { marbleAhead } from './marble';
 import { paintAhead, surface } from './surfaceMaps';
@@ -83,7 +89,8 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   reached(0.41);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
-  arch.position.set(WAY_BACK.x, 0, WAY_BACK.z);
+  arch.position.set(WAY_BACK.x, LANDING_HIGH, WAY_BACK.z);
+  archLanding(group, mats);
   arch.rotation.y = WAY_BACK.facing;
   keepApart(arch, true);
   obstacles.push(...archObstacles(WAY_BACK));
@@ -120,9 +127,15 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   for (const { upper } of ward.windings) upper.userData.mergeApart = true;
   const wall = new Wall('village', BOUND);
   // (each stood round by its outline: there's floor on both sides of the walls)
-  for (const { geometry, at, name, aloft, line } of ward.solids) {
+  for (const { geometry, at, name, aloft, line, passes } of ward.solids) {
     const hull = hullOf(geometry);
-    wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft);
+    wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft, passes);
+  }
+  // (a lean-to's roof is the camera's alone: he's under it, and over it the slates were all it saw; and so is the forge's hood)
+  const roofs = [roofMet(PLACES.smithy, ...SMITHY_ROOF), roofMet(PLACES.stable, ...STABLE_ROOF)];
+  for (const { geometry, at } of [...roofs, forgeMet(within(PLACES.smithy, FORGE.left, FORGE.out, FORGE.turn))]) {
+    const hull = hullOf(geometry);
+    wall.addGeometry(hull.geometry, at, false, 'beyond', hull.planes, 'castle lean-to');
   }
   yield;
   yield* wall.sealing(128);
@@ -190,14 +203,21 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
     },
     cutAway(eye, close) {
       const him = himAt();
-      // (near him the camera keeps clear of the walls by itself; the stair over his head is in its way in any view)
-      if (close) cutting.whole();
-      else cutting.look(eye, him);
-      for (const { spiral: { at: { x, z } }, upper } of ward.windings) {
-        upper.visible = close || standsAloft() || Math.hypot(him.x - x, him.z - z) > TURRET.r;
+      const within = close && viewMode() === 'first';
+      for (const winding of ward.windings) {
+        const { spiral: { at: { x, z } }, upper } = winding;
+        const off = Math.hypot(him.x - x, him.z - z);
+        // (a turret he climbs has no room for the camera over his shoulder: it's opened round him, and shut as he's out of it)
+        winding.open = !within && off < (winding.open ? TURRET.r + 0.15 : TURRET.room - 0.1);
+        // (the stair over his head is in the way in any view but his own)
+        upper.visible = within || standsAloft() || off > TURRET.r;
       }
-      showUpper(standsAloft() || !cutting.now().length);
+      // (near him the camera keeps clear of the walls by itself)
+      if (close) cutting.whole(ward.windings.filter(({ open }) => open).map(({ shell }) => shell));
+      else cutting.look(eye, him);
+      showUpper(close || standsAloft() || !cutting.now().length);
     },
+    camera: wall,
     cutNow: () => cutting.now(),
     ghostNow: () => [],
     showSide() {},

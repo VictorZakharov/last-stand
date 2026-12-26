@@ -201,6 +201,9 @@ async function canary(browser, address) {
   await page.evaluate(() => window.talkStage.release());
   const released = await picture('released');
   if (released.length) wrong.push('a picture with every pipeline made is said to be at fault');
+  const misframed = await page.evaluate(() => window.talkStage.misframed());
+  console.log(`the camera at his legs: ${misframed.join('; ') || 'nothing found'}`);
+  if (!misframed.length) wrong.push('a talk with the camera at his legs passed as well framed');
   await page.close();
   return sayFaults(wrong);
 }

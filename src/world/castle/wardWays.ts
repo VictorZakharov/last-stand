@@ -1,40 +1,62 @@
 // The ward's ground by what's on it: the cobbled ways and aprons, the recruits' sand, where a wall, a stair or a roof stands
 // on it, and how green it is (groundwork.ts, earthworks.ts and wardGrass.ts lay it).
 import { valueNoise3 } from '../../core/patterns';
-import { CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, WAY_BACK, type WardSpot } from '../../data/castle';
+import { ARCH, ARCH_FLAGS, CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, type WardSpot } from '../../data/castle';
 import {
-  alongLine, earthAt, FRONT, FRONT_FOOT, fromWalls, GATE, inFrame, KEEP, RAMP, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, type Frame,
+  alongLine, BACK, BACK_FOOT, earthAt, FRONT, FRONT_FOOT, fromWalls, GATE, inFrame, KEEP, POSTERN, RAMP, RAMP_GATE, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, WAYS_UP, type Frame,
 } from '../../data/castlePlan';
 import { apron, onPaving, way, type Paved } from './paving';
 import { within } from './plots';
 
 const spotOf = ({ x, z }: Frame): WardSpot => [x, z];
 
+/** the ground before the foot of each way up to the walls */
+const FEET: readonly WardSpot[] = WAYS_UP.map(([[x, z]]) => [x, z]);
+
 /** The cobbles: from the gate to the court's steps, up from them by the fire to the keep's door, the fire's and the well's
- *  aprons, the way round by the well to the kitchens, the one to the garden's gate, and those to the sand and the arch. */
+ *  aprons, the way round by the well to the kitchens, the one to the garden's gate, those to the sand and the arch, and the
+ *  carts' up to their ramp and on from it. */
 export const COBBLED: readonly Paved[] = [
-  way(1.6, 0.14, [[7, 22.6], [6.2, 17], [1.4, 10.6], [-3.6, 6.2], [-5, STEPS_FOOT - 0.1]]),
-  way(1.7, 0.14, [[-5, STEPS.head + 0.02], [-3.4, -3.4], [-0.6, -6.6], [0, FRONT_FOOT + 0.05]]),
+  way(1.6, 0.14, [[7, 22.6], [6.2, 17], [1.4, 10.6], [-3.9, 6.9], [-5, 5.2], [-5, 3.9], [-5, STEPS_FOOT - 0.1]], { to: STEPS.half + 0.05 }),
+  way(1.7, 0.14, [[-5, STEPS.head - 0.6], [-5, STEPS.head - 1.7], [-5, STEPS.head - 2.7], [-3.6, -4.9], [-0.6, -6.9], [0, FRONT_FOOT + 0.05]], { from: STEPS.half + 0.05 }),
   apron(4.1, 0.22, 5, ...spotOf(PLACES.fire)),
   apron(2.6, 0.2, 9, ...spotOf(PLACES.well)),
-  way(1.2, 0.12, [[-2.6, -7.4], [-9, -7.0], [-18, -7.6], [-22.6, -10.4], [-22.4, -17], [-20.6, -20.8]]),
-  way(1.05, 0.12, [[2.6, -7.4], [12, -7.8], [21.4, -9.8], [25.4, -15], [28, -19.2], [32.6, -20]]),
-  way(0.95, 0.12, [[WAY_BACK.x, WAY_BACK.z], [12.6, 17.2], [6.6, 15.8]]),
-  way(0.8, 0.12, [[-3.4, 5.8], [-6, 7.2], [-8.4, 8.4]]),
+  way(1.2, 0.12, [[-2.6, -7.4], [-9, -7.0], [-18, -7.6], [-22.6, -10.4], [-22.2, -15.4], [-21, -18.6]]),
+  way(1.05, 0.12, [[2.6, -7.4], [12, -7.8], [21.4, -9.8], [25.4, -15], [27.9, -19.4], [30.2, -20.17]], { to: POSTERN.way }),
+  // (straight out from the flags before the arch, then round to the gate's)
+  way(0.95, 0.12, [inFrame(ARCH, 0, ARCH_FLAGS.out - 0.05), inFrame(ARCH, 0, 3.1), [15.7, 14.95], [14.1, 14.5], [11.4, 14.65], [6.6, 15.6]], { from: 1.35 }),
+  way(0.8, 0.12, [[-6.4, 4.9], [-7.1, 6.5], [-8.2, 8.2]]),
+  // (round to the kitchen's steps, between its porch and the cook's table; from the ramp's foot to the way, and on from its head)
+  way(0.72, 0.1, [[-21.3, -17.9], [-20.8, -20.4], [-20.7, -23.4], [-20.2, -24.8], [-19.2, -25.3]], { from: 1.15 }),
+  way(1.3, 0.12, [[RAMP.line[0][0] - 0.5, RAMP.line[0][1] + 0.05], [-7.6, 3.9], [-4.6, 5.6]], { from: RAMP.half + 0.25 }),
+  way(1.3, 0.12, [[-24.15, -1.0], [-24, -4.2], [-22.2, -8.6]], { from: RAMP_GATE.half }),
+  // (where two meet at the foot of the steps, and at the ramp's head; and what's stepped off onto: the kitchen's steps', the
+  // timber steps' and the turrets')
+  apron(2.2, 0.12, 2, -6.7, 4.9),
+  apron(1.95, 0.08, 6, RAMP_GATE.x, RAMP_GATE.z - 0.7),
+  apron(1.3, 0.12, 4, BACK.wall - BACK.out / 2 - 0.1, BACK_FOOT - 0.75),
+  ...FEET.map(([x, z], k) => apron(1.15, 0.12, k + 3, x, z)),
+  way(0.6, 0.08, [[23, -11.4], [27, -9.1], [30.5, -8.7]]),
+  way(0.6, 0.08, [[-22.4, -13.6], [-25, -15.4], [-27.4, -17]]),
+  way(0.6, 0.08, [[3.4, 13], [0.2, 15.4], [-2.6, 16.9]]),
+  // (under the garden gate's flags: nothing grows up through them)
+  way(POSTERN.way, 0, [[30, -20.18], [33.4, -20]]),
 ];
 /** how high each of them lies over the earth, no two in one plane (m) */
-export const LAID = [0.012, 0.0135, 0.02, 0.018, 0.0085, 0.0065, 0.005, 0.004];
+export const LAID = [0.012, 0.0135, 0.02, 0.018, 0.0085, 0.0065, 0.0082, 0.0022, 0.0105, 0.004, 0.0065, 0.0078, 0.0045, 0.0125, 0.0095, 0.0095, 0.0095,
+  0.0095, 0.0035, 0.0055, 0.0035, 0.002];
 export const SAND = apron(SAND_R + 0.5, 0.12, 3, ...spotOf(PLACES.sand));
 
 /** A box on the ground in a frame of its own: x and z from and to (m). */
-// Sampled for every candidate tuft. The seven frames stay fixed throughout the build.
+// Sampled for every candidate tuft. Their frames stay fixed throughout the build.
 const plot = ({ x, z, turn }: Frame, x0: number, x1: number, z0: number, z1: number) =>
   ({ x, z, cos: Math.cos(turn), sin: Math.sin(turn), x0, x1, z0, z1 });
 /** what's roofed over or matted, where nothing grows: the smithy, the stable, the barracks, the stores' lean-to, the mews, the
- *  kitchen's table and the castellan's */
+ *  kitchen's table and the castellan's, and the flags under the arch */
 const COVERED = [
   plot(PLACES.smithy, -5.2, 5.2, 0, 6.4), plot(PLACES.stable, -7.4, 7.4, 0, 6.6), plot(PLACES.barracks, -5.8, 5.8, 0, 5), plot(PLACES.stores, -3, 3, 0, 3),
   plot(PLACES.mews, -2.6, 2.6, 0, 3), plot(PLACES.cauldron, -2.4, 2.4, -2.2, 2.8), plot(PLACES.table, -2, 2, -1.6, 1.6),
+  plot(ARCH, -ARCH_FLAGS.half - 0.3, ARCH_FLAGS.half + 0.3, -ARCH_FLAGS.back - 0.3, ARCH_FLAGS.out + 0.1),
 ];
 export function isCovered(x: number, z: number, past = 0): boolean {
   for (const p of COVERED) {
@@ -55,6 +77,7 @@ export function isBuilt(x: number, z: number, past = 0.1): boolean {
   if (Math.abs(x - KEEP.x) < FRONT.half + 0.5 + past && z > FRONT.wall && z < FRONT_FOOT + past) return true;
   if (Math.abs(z - terraceAt(x)) < TERRACE_WALL.thick / 2 + 0.12 + past) return true;
   if (Math.abs(x - STEPS.x) < STEPS.half + 0.6 + past && z > STEPS.head - past && z < STEPS_FOOT + past) return true;
+  if (x < BACK.wall + past && x > BACK.wall - BACK.out - past && z < BACK.z + BACK.half + past && z > BACK_FOOT - past) return true;
   if (Math.abs(x - GATE.x) < GATE.half && z > GATE.z - GATE.deep - past) return true;
   return onRamp(x, z, past + 0.35);
 }
@@ -63,8 +86,13 @@ const RAMP_BOX = { x: [-29, -7], z: [-4, 7] };
 /** Whether a spot is on the carts' ramp. */
 export const onRamp = (x: number, z: number, past = 0): boolean => x > RAMP_BOX.x[0] && x < RAMP_BOX.x[1] && z > RAMP_BOX.z[0] && z < RAMP_BOX.z[1] && alongLine(RAMP.line, x, z).off < RAMP.half + past && z > terraceAt(x) - 0.4;
 
+export const isSanded = (x: number, z: number): boolean => within(SAND.outline, x, z);
 /** Whether a spot is paved or sanded over. */
-export const isPaved = (x: number, z: number): boolean => within(SAND.outline, x, z) || COBBLED.some((paved) => onPaving(paved, x, z));
+export const isPaved = (x: number, z: number): boolean => isSanded(x, z) || COBBLED.some((paved) => onPaving(paved, x, z));
+/** Whether one paving, or the sand, covers every one of `spots`: two that only near each other leave the ground between bare. */
+export function pavedByOne(spots: readonly { x: number; z: number }[]): boolean {
+  return spots.every(({ x, z }) => isSanded(x, z)) || COBBLED.some((paved) => spots.every(({ x, z }) => onPaving(paved, x, z)));
+}
 
 /** a leg of a way walked, from a spot to another */
 export type Leg = readonly [WardSpot, WardSpot];

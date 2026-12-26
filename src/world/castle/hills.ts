@@ -65,7 +65,7 @@ function slope(ridge: Ridge): Geometry {
   return made;
 }
 
-/** The firs standing in a ridge's woods and along its crest. */
+/** The firs standing in a ridge's woods, in threes: one alone on the crest stood up out of the haze like a spike. */
 function firs(ridge: Ridge): Geometry {
   const rng = mulberry(ridge.seed);
   const trees: Geometry[] = [];
@@ -73,13 +73,16 @@ function firs(ridge: Ridge): Geometry {
   for (let tries = 0; trees.length < ridge.firs && tries < ridge.firs * 14; tries++) {
     const [way, share] = [rng() * TAU, 0.12 + 0.88 * Math.sqrt(rng())];
     if (wooded(ridge, share, way) < 0.7) continue;
-    const out = ridge.foot + (ridge.crest - ridge.foot) * share, high = (1.7 + rng() * 2) * (ridge.crest / 100);
-    const tree = shapes.cone(high * 0.24, high, 5, 1, true).toNonIndexed();
-    tree.translate(LAND.x + Math.sin(way) * out, rise(ridge, share, way) + high * 0.38, LAND.z + Math.cos(way) * out);
-    tone.setHex(ridge.fir).multiplyScalar(0.8 + rng() * 0.5);
-    const { count } = tree.attributes.position;
-    tree.setAttribute('color', new Attribute(new Float32Array(Array.from({ length: count }, () => [tone.r, tone.g, tone.b]).flat()), 3));
-    trees.push(tree);
+    const out = ridge.foot + (ridge.crest - ridge.foot) * share;
+    for (let nth = 0; nth < 3; nth++) {
+      const high = (1.4 + rng() * 1.5) * (ridge.crest / 100), round = way + ((nth - 1) * (0.9 + rng() * 0.5) * high * 0.36) / out;
+      const tree = shapes.cone(high * 0.27, high, 5, 1, true).toNonIndexed();
+      tree.translate(LAND.x + Math.sin(round) * out, rise(ridge, share, round) + high * 0.36, LAND.z + Math.cos(round) * out);
+      tone.setHex(ridge.fir).multiplyScalar(0.8 + rng() * 0.5);
+      const { count } = tree.attributes.position;
+      tree.setAttribute('color', new Attribute(new Float32Array(Array.from({ length: count }, () => [tone.r, tone.g, tone.b]).flat()), 3));
+      trees.push(tree);
+    }
   }
   return mergeGeometries(trees)!;
 }

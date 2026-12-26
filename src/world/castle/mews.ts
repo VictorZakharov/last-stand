@@ -98,7 +98,7 @@ function frame(node: Node, posts: Node, mats: CastleMats): void {
   slates(over, mats, wide + 0.5, long + 0.02, 12, SMALL_SLATE);
   for (const side of [-1, 1]) board(over, 0.035, 0.15, long + 0.02, side * (wide / 2 + 0.24), -0.09, long / 2, mats.timber);
   board(over, wide + 0.5, 0.14, 0.035, 0, -0.08, 0.01, mats.timber);
-  board(over, wide + 0.52, 0.024, 0.2, 0, 0.04, 0.09, mats.iron, { ease: 0.004 });
+  board(over, wide + 0.52, 0.024, 0.23, 0, 0.04, 0.105, mats.iron, { ease: 0.004 });
 }
 
 /** The perches: two rails wound where they're gripped, jesses hung from them, straw under. */

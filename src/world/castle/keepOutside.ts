@@ -1,6 +1,7 @@
-// The keep from outside, free of the walls on every side: a splayed foot that stays when it's cut away, three storeys of
-// leaded windows between pilasters, the great door at the head of its steps, the kitchen's by its own stair in the west, a
-// turret at each corner, and the slated roof within its walk (keepRoof.ts).
+// The keep from outside, free of the walls on every side: a splayed foot that stays when it's cut away, three storeys whose
+// windows (keepWindows.ts) are small and barred below, grand on the first floor and square over that, the great door at the
+// head of its steps under a gable between two turrets, what's built out of each side (keepFeatures.ts), the kitchen's door by
+// its own stair in the west, a tower at each corner, and the slated roof within its walk (keepRoof.ts).
 import { BACK, BACK_FOOT, COURT, FRONT, KEEP, STEP, type Frame } from '../../data/castlePlan';
 import { Node, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -8,6 +9,8 @@ import type { Updater } from '../propKit';
 import { railing } from './curtain';
 import { banner } from './fittings';
 import { leadedWindow } from './glazing';
+import { buttress, chimneyBreast, gallery, oriel, steppedGable, tourelle } from './keepFeatures';
+import { barred, greatWindow, mullioned, twinWindow } from './keepWindows';
 import { PORTAL, portal } from './greatDoor';
 import { board, fine, framed, frieze, SECTIONS, stud, trim, turned } from './joinery';
 import { keepRoof } from './keepRoof';
@@ -22,54 +25,93 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const { half: HALF, deep: DEEP, floor: FOOT } = KEEP;
 /** how high its roof's walk is over the court (m) */
 const HIGH = FOOT + KEEP.roof;
-/** The storeys' windows: their sills, half how wide they are, and their height to the spring; and the strings over the first two. */
-const ROWS = [{ y: FOOT + 1.75, half: 0.42, high: 1.65 }, { y: 7.55, half: 0.5, high: 2.0 }, { y: 11.45, half: 0.38, high: 1.4 }] as const;
+/** The storeys: their windows' sills, and the strings over the first two. */
+const SILL = { ground: FOOT + 1.9, first: 7.05, second: 11.3 };
 const STRINGS = [6.25, 10.75] as const;
-/** the lancets' emblems the outside shows, by their place on the glass's sheet (glass.ts) */
-const EMBLEM = { tower: 0, blades: 1, sheaf: 3, horseshoe: 5, crown: 7, star: 8 };
+/** the emblems the outside shows, by their place on the glass's sheet (glass.ts) */
+const EMBLEM = { tower: 0, blades: 1, moon: 2, sheaf: 3, nib: 4, horseshoe: 5, crown: 6, harp: 7, star: 8 };
 const KEEP_AT: Frame = { x: KEEP.x, z: KEEP.z, turn: 0 };
+const { blades, moon, sheaf, nib, horseshoe, crown, harp, star } = EMBLEM;
 
-/** A face of it (its frame: x across, its wall at z = 0, out to +z) `half` wide each side between its turrets: strings, pilasters
- *  at `piers`, and each storey's windows at their own x, by emblem. */
-interface Face { turn: number; out: number; half: number; piers: readonly number[]; windows: readonly (readonly (readonly [x: number, emblem: number])[])[] }
-const mirrored = (spots: readonly (readonly [number, number])[]): (readonly [number, number])[] => spots.flatMap(([x, emblem]) => [[-x, emblem], [x, emblem]] as const);
-const { tower: TOWER_EMBLEM, blades, sheaf, horseshoe, crown, star } = EMBLEM;
+/** the front's middle: how far to either side of the door its turrets stand, and how far its gable goes (m) */
+const MIDDLE = { turret: 4.35, gable: 3.62 };
+/** A face of it (its frame: x across, its wall at z = 0, out to +z) `half` wide each side between its towers: where its
+ *  crown, its upper string and its lower one are broken, its buttresses, its spouts, and what else is on it. */
+interface Face {
+  turn: number; out: number; half: number; broken?: number; buttresses: readonly number[]; spouts: readonly number[];
+  dressed: (node: Node, mats: CastleMats, glass: LitMaterial) => void;
+}
 const FACES: readonly Face[] = [
-  { turn: 0, out: DEEP, half: HALF - 3.4, piers: [7.5, 11.2], windows: [mirrored([[5.6, blades], [9.35, sheaf], [12.9, blades]]),
-    [[0, TOWER_EMBLEM], ...mirrored([[5.6, horseshoe], [9.35, crown], [12.9, horseshoe]])], [[0, star], ...mirrored([[5.6, sheaf], [9.35, star], [12.9, sheaf]])]] },
-  { turn: Math.PI, out: DEEP, half: HALF - 3.4, piers: [4.2, 9.4], windows: [mirrored([[2.1, sheaf], [6.8, blades]]), mirrored([[2.1, star], [6.8, crown], [12, horseshoe]]),
-    mirrored([[6.8, blades], [12, sheaf]])] },
-  { turn: Math.PI / 2, out: HALF, half: DEEP - 3.4, piers: [3.6], windows: [mirrored([[1.8, blades], [7, sheaf]]), mirrored([[1.8, crown], [7, horseshoe]]), mirrored([[1.8, star], [7, blades]])] },
-  { turn: -Math.PI / 2, out: HALF, half: DEEP - 3.4, piers: [3.6], windows: [[[-7, sheaf], [-1.8, blades], [1.8, blades]], mirrored([[1.8, crown], [7, horseshoe]]),
-    mirrored([[1.8, star], [7, blades]])] },
+  // --- to the court: the great window over the door; the hall's pairs and a gallery to the west, the solar's oriel to the east ---
+  { turn: 0, out: DEEP, half: HALF - 3.4, broken: MIDDLE.gable - 0.1, buttresses: [-9.7, 7.05], spouts: [-13.6, -5.9, 6.2, 11.4], dressed: (node, mats, glass) => {
+    greatWindow(node, mats, 8.75, glass);
+    for (const side of [-1, 1]) tourelle(node, mats, side * MIDDLE.turret);
+    steppedGable(node, mats, MIDDLE.gable);
+    for (const x of [-7.4, -12.1]) barred(node, mats, x, SILL.ground);
+    twinWindow(node, mats, -7.35, SILL.first, 0.98, 2.2, glass, [blades, sheaf, star]);
+    twinWindow(node, mats, -12.05, SILL.first, 0.98, 2.2, glass, [harp, horseshoe, crown]);
+    gallery(node, mats, -9.75, 10.98, 7.6, 6);
+    for (const x of [9.0, 10.2]) loop(node, mats, x, 2.9, -0.008);
+    barred(node, mats, 12.2, SILL.ground);
+    oriel(node, mats, 9.9, 6.6, glass, [moon, crown, nib]);
+    mullioned(node, mats, 6.7, SILL.second, 2, glass);
+    mullioned(node, mats, 11.75, SILL.second, 2, glass);
+    leadedWindow(framed(node, 6.7, 0, 0), mats, 0, SILL.first + 0.5, 0.4, 1.5, glass, moon);
+    chimneyBreast(node, mats, 13.6, 7.3, 1.5, 3.1);
+  } },
+  // --- to the north: two chimneys, the kitchens' small lights under the chambers' ---
+  { turn: Math.PI, out: DEEP, half: HALF - 3.4, buttresses: [-5.2, 5.2], spouts: [-11.6, 0, 11.6], dressed: (node, mats, glass) => {
+    for (const x of [-12.4, -2.6, 2.6, 12.4]) barred(node, mats, x, SILL.ground);
+    for (const x of [-8.6, 8.6]) loop(node, mats, x, 2.9, -0.008);
+    twinWindow(node, mats, 0, SILL.first, 1.05, 2.15, glass, [crown, harp, star]);
+    for (const [x, emblem] of [[-12.4, moon], [-3.4, nib], [3.4, sheaf], [12.4, blades]] as const) leadedWindow(framed(node, x, 0, 0), mats, 0, SILL.first + 0.4, 0.42, 1.6, glass, emblem);
+    mullioned(node, mats, 0, SILL.second, 3, glass);
+    for (const x of [-12.2, -4.4, 4.4, 12.2]) mullioned(node, mats, x, SILL.second, 2, glass);
+    chimneyBreast(node, mats, -8.6, 6.95, 2.0, 2.6);
+    chimneyBreast(node, mats, 8.6, 6.95, 1.6, 3.4);
+  } },
+  // --- to the garden: an oriel over the walks, and a gallery to stand and look at it from ---
+  { turn: Math.PI / 2, out: HALF, half: DEEP - 3.4, buttresses: [-3.6, 9.4], spouts: [-7.4, 7.4], dressed: (node, mats, glass) => {
+    for (const x of [-7.6, 0.4, 6.6]) barred(node, mats, x, SILL.ground);
+    oriel(node, mats, -6.6, 6.6, glass, [sheaf, moon, horseshoe]);
+    twinWindow(node, mats, -0.4, SILL.first, 0.98, 2.2, glass, [moon, nib, star]);
+    twinWindow(node, mats, 6.2, SILL.first, 0.98, 2.2, glass, [sheaf, crown, harp]);
+    gallery(node, mats, 4.4, 10.98, 6.3, 5);
+    mullioned(node, mats, -2.2, SILL.second, 2, glass);
+    mullioned(node, mats, -8.9, SILL.second, 2, glass);
+  } },
+  // --- to the west: the kitchen's door and its great chimney ---
+  { turn: -Math.PI / 2, out: HALF, half: DEEP - 3.4, buttresses: [-9.0], spouts: [-6.4, 6.4], dressed: (node, mats, glass) => {
+    for (const x of [-6.6, -1.4, 4.4]) barred(node, mats, x, SILL.ground);
+    for (const [x, emblem] of [[-8.6, sheaf], [-5.6, horseshoe]] as const) leadedWindow(framed(node, x, 0, 0), mats, 0, SILL.first + 0.4, 0.42, 1.6, glass, emblem);
+    twinWindow(node, mats, 6.2, SILL.first, 0.98, 2.2, glass, [blades, horseshoe, star]);
+    mullioned(node, mats, -6.8, SILL.second, 3, glass);
+    for (const x of [3.0, 7.6]) mullioned(node, mats, x, SILL.second, 2, glass);
+    chimneyBreast(node, mats, -1.4, 6.7, 2.4, 3.6);
+  } },
 ];
 
+/** A course along a face from `from` to `to`, or either side of where it's broken. */
+function runs(half: number, broken = 0): (readonly [mid: number, long: number])[] {
+  return broken ? [-1, 1].map((side) => [side * (broken + half) / 2, half - broken] as const) : [[0, half * 2]];
+}
+
 /** One face over the foot. */
-function face(node: Node, mats: CastleMats, { half, piers, windows }: Face, glass: LitMaterial, front: boolean): void {
-  const wide = half * 2;
+function face(node: Node, mats: CastleMats, { half, broken, spouts, dressed }: Face, glass: LitMaterial): void {
   // (a vine cut along the string over the lowest windows, the front's broken where the portal's gable stands)
-  for (const side of front ? [-1, 1] : [0]) {
-    const [from, to] = front ? [PORTAL.half * 0.3, half] : [-half, half];
-    const [mid, long] = front ? [side * (from + to) / 2, to - from] : [0, wide];
+  for (const [mid, long] of runs(half, broken && PORTAL.half * 0.3)) {
     board(node, long, 0.42, 0.06, mid, STRINGS[0] - 0.42, 0.02, mats.trim, { ease: 0.012, texel: TEXEL });
     frieze(node, mats, 'vine', long - 0.06, 0.32, mid, STRINGS[0] - 0.23, 0.05, { material: mats.carvedStone });
+    trim(node, SECTIONS.cornice, long, 0.08, 0.13, 0.22, mid, STRINGS[0], 0, mats.trim);
   }
-  for (const y of STRINGS) trim(node, SECTIONS.cornice, wide, 0.08, 0.13, 0.22, 0, y, 0, mats.trim);
-  for (const x of piers.flatMap((at) => [-at, at])) {
-    // (each set back as it goes up)
-    for (const [foot, top, w, d] of [[FOOT, STRINGS[0] - 0.44, 0.62, 0.24], [STRINGS[0] + 0.2, STRINGS[1] - 0.05, 0.54, 0.18], [STRINGS[1] + 0.2, HIGH - 1.45, 0.46, 0.12]]) {
-      board(node, w, top - foot, d, x, foot, d / 2 - 0.02, mats.keep, { ease: 0.02, texel: TEXEL });
-      board(node, w + 0.06, 0.1, d + 0.06, x, top, d / 2 - 0.02, mats.trim, { ease: 0.03, texel: TEXEL }).castShadow = false;
-    }
+  for (const [mid, long] of runs(half, broken)) {
+    trim(node, SECTIONS.cornice, long, 0.08, 0.13, 0.22, mid, STRINGS[1], 0, mats.trim);
+    corbelTable(framed(node, mid, 0, 0), mats, long, HIGH - 0.46, 0, 0.32);
   }
-  windows.forEach((row, storey) => {
-    for (const [x, emblem] of row) leadedWindow(framed(node, x, 0, 0), mats, 0, ROWS[storey].y, ROWS[storey].half, ROWS[storey].high, glass, emblem);
-  });
-  // --- its crown ---
-  corbelTable(node, mats, wide, HIGH - 0.46, 0, 0.32);
-  battlement(node, -half - 0.5, half + 0.5, HIGH, 0.16, mats, mats.keep);
-  const spouts = front ? [-11.2, -3.8, 3.8, 11.2] : [-piers[0], piers[0]];
+  if (broken) for (const side of [-1, 1]) battlement(node, side > 0 ? broken : -half - 0.5, side > 0 ? half + 0.5 : -broken, HIGH, 0.16, mats, mats.keep);
+  else battlement(node, -half - 0.5, half + 0.5, HIGH, 0.16, mats, mats.keep);
   for (const x of spouts) spout(framed(node, x, HIGH - 0.22, 0.34), mats);
+  dressed(node, mats, glass);
 }
 
 /** The stair up to the great door: a landing, its steps the width of it, and a cheek each side stepped down to a pier. */
@@ -122,6 +164,8 @@ function backStair(raising: Raising, up: Node): void {
   const risers = Math.round(FOOT / STEP.rise);
   block(node, half * 2, FOOT - 0.1, out, 0, 0, out / 2, mats.wall);
   board(node, half * 2 + 0.03, 0.1, out + 0.03, 0, FOOT - 0.1, out / 2, mats.trim, { ease: 0.016, texel: TEXEL });
+  // (its edge over the steps a step's depth: thinner, the wall under it was a dark slot)
+  board(node, 0.3, 0.215, out + 0.02, -half + 0.13, FOOT - 0.22, out / 2, mats.trim, { ease: 0.012, texel: TEXEL });
   for (let k = 1; k < risers; k++) {
     board(node, going + 0.02, FOOT - k * STEP.rise, out - (k % 2) * 0.004, -(half + (k - 0.5) * going), 0, out / 2, mats.trim, { ease: 0.022, texel: TEXEL });
   }
@@ -146,18 +190,19 @@ function backStair(raising: Raising, up: Node): void {
   for (const side of [-1, 1]) board(door, 0.28, spring, 0.2, side * (wide + 0.12), 0, 0.03, mats.trim, { ease: 0.025, texel: TEXEL });
 }
 
-/** A turret at one of its corners, strings and loops at the storeys, a cone over it where it's `roofed`. */
-function turret(raising: Raising, up: Node, foot: Node, x: number, z: number, roofed: boolean): void {
+/** A tower at one of its corners, `risen` over the others, strings and loops at the storeys, a cone over it where it's
+ *  `roofed`. */
+function turret(raising: Raising, up: Node, foot: Node, x: number, z: number, roofed: boolean, risen: number): void {
   const { mats } = raising;
   const { r } = KEEP.turret;
   const node = framed(up, x, 0, z);
-  tower(node, r, HIGH + 1.4, mats, roofed);
+  tower(node, r, HIGH + 1.4 + risen, mats, roofed);
   for (const y of STRINGS) band(node, mats, r, y, 0.1, 0.2);
   const out = Math.atan2(x, z);
   for (const y of [2.6, 11.9]) for (const off of [-0.95, 0, 0.95]) loop(framed(node, 0, 0, 0, out + off), mats, 0, y, r + (y < 4 ? 0.0 : -0.008));
   put(foot, drumStones(r + 0.36, r + 0.36, FOOT - 0.05), mats.wall, x, FOOT / 2 - 0.025, z);
-  slabbed(foot, mats, shapes.circle(r + 0.34, 28), x, FOOT - 0.045, z);
-  meetDrum(raising, 'castle keep turret', KEEP.x + x, KEEP.z + z, r + 0.36, COURT + HIGH + 2.6);
+  put(foot, drumStones(r + 0.03, r + 0.4, 0.24), mats.trim, x, FOOT + 0.06, z);
+  meetDrum(raising, 'castle keep turret', KEEP.x + x, KEEP.z + z, r + 0.36, COURT + HIGH + 2.6 + risen);
 }
 
 /** The keep. */
@@ -173,7 +218,9 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
   for (const { turn, out, half } of FACES) {
     const side = framed(foot, Math.sin(turn) * out, 0, Math.cos(turn) * out, turn);
     block(side, half * 2 + 0.7, FOOT - 0.28, 0.72, 0, 0, 0, mats.wall);
-    trim(side, SECTIONS.cornice, half * 2 + 0.7, 0.42, 0.1, 0.24, 0, FOOT - 0.3, 0.1, mats.trim);
+    trim(side, SECTIONS.cornice, half * 2 + 0.7, 0.42, 0.1, 0.24, 0, FOOT - 0.3, -0.066, mats.trim);
+    // (its top weathered: what's seen of it from over it, once the keep's cut away)
+    board(side, half * 2 + 0.88, 0.06, 0.45, 0, FOOT - 0.1, 0.226, mats.trim, { ease: 0.012, texel: TEXEL });
   }
   slabbed(foot, mats, shapes.plane(HALF * 2, DEEP * 2), 0, FOOT - 0.028, 0);
   frontSteps(raising);
@@ -181,16 +228,28 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
   block(up, HALF * 2, HIGH - FOOT, DEEP * 2, 0, FOOT, 0, mats.keep);
   yield;
   for (const one of FACES) {
-    face(framed(up, Math.sin(one.turn) * one.out, 0, Math.cos(one.turn) * one.out, one.turn), mats, one, glass, one === FACES[0]);
+    face(framed(up, Math.sin(one.turn) * one.out, 0, Math.cos(one.turn) * one.out, one.turn), mats, one, glass);
+    // (a buttress's foot is met, so it stays with the plinth)
+    const frame: Frame = { x: KEEP.x + Math.sin(one.turn) * one.out, z: KEEP.z + Math.cos(one.turn) * one.out, turn: one.turn };
+    const [low, high] = [foot, up].map((node) => framed(node, Math.sin(one.turn) * one.out, 0, Math.cos(one.turn) * one.out, one.turn));
+    for (const x of one.buttresses) {
+      block(framed(low, x, 0, 0), 1.0, FOOT, 0.92, 0, 0, 0.44, mats.wall);
+      board(low, 1.08, 0.1, 0.94, x, FOOT, 0.474, mats.trim, { ease: 0.03, texel: TEXEL });
+      buttress(high, mats, x, FOOT + 0.1, STRINGS[0] - 0.75);
+      meetBox(raising, frame, 'castle keep', { x: [x - 0.5, x + 0.5], y: [0, COURT + FOOT + 3], z: [-0.1, 0.9] }, { aloft: false });
+    }
     yield;
   }
   block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep);
   const front = framed(up, 0, 0, DEEP);
   portal(framed(front, 0, FOOT, 0), mats);
-  for (const side of [-1, 1]) banner(front, side * 3.5, 10.4, 0.3, 1.1, 3.0, mats, updaters);
+  for (const side of [-1, 1]) banner(front, side * 2.62, 11.7, 0.3, 0.95, 3.0, mats, updaters);
   backStair(raising, up);
   yield;
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) turret(raising, up, foot, x * cornerX, z * cornerZ, x < 0 && z < 0);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    // (no two alike: the one by the garden stands over them all, the kitchens' is slated too)
+    turret(raising, up, foot, x * cornerX, z * cornerZ, x * z > 0, x > 0 && z > 0 ? 2.7 : x < 0 && z > 0 ? -0.35 : 0);
+  }
   yield;
   keepRoof(framed(up, 0, HIGH, 0), mats, glass);
   // --- what's met of it, on the ground and from the walls: its walls, the door shut in its portal, the portal's piers ---

@@ -78,7 +78,7 @@ export function* verges(parent: Node, planting: Planting, green: GreenMats, obst
 }
 
 /** Ivy up a wall's face (its frame: x along it, z out of it) from its foot at x, `high` and spreading `wide` each side. */
-export function ivy(planting: Planting, x: number, high: number, wide: number, seed: number, face: (x: number) => number = () => 0): void {
+export function ivy(planting: Planting, x: number, high: number, wide: number, seed: number, face: (x: number, y: number) => number = () => 0): void {
   const rng = mulberry(seed);
   const stems = 13;
   for (let stem = 0; stem < stems; stem++) {
@@ -92,7 +92,7 @@ export function ivy(planting: Planting, x: number, high: number, wide: number, s
       const leaves = share < 0.8 ? 3 : 2;
       for (let leaf = 0; leaf < leaves; leaf++) {
         const px = at + (rng() - 0.5) * (0.34 - share * 0.16);
-        planting.tuft(px, y + (rng() - 0.5) * 0.1, face(px) + 0.045 + rng() * 0.05, 0.36 - share * 0.13, [0x4a6a34, 0x587a3c, 0x426030, 0x6f7f3e][(step + leaf) % 4]);
+        planting.tuft(px, y + (rng() - 0.5) * 0.1, face(px, y) + 0.045 + rng() * 0.05, 0.36 - share * 0.13, [0x4a6a34, 0x587a3c, 0x426030, 0x6f7f3e][(step + leaf) % 4]);
       }
     }
   }

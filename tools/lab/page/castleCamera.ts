@@ -1,0 +1,162 @@
+// `lab castlecamera`: over the shoulder about Highwarden's ward, on both its floors: up each turret's stair, at the keep's
+// doors, in the gates' passages, under the lean-tos' roofs and on the walls. From play: "I'm inside the tower on the
+// staircase", the camera outside it and the tower whole before him; and at the keep's door the camera stood inside the
+// keep. The camera must stay on his side of what's built and what's drawn must leave him in sight. `canary` lets the
+// boom stand behind the walls, as it did.
+import { Vec3 } from './sceneApi.ts';
+import type { Lab, Report } from './lab';
+import { G } from '../../../src/state';
+import { boomStandsBehind } from '../../../src/core/renderer';
+import { KEEP_DOOR, PLACES } from '../../../src/data/castle';
+import {
+  byWall, GATE, inFrame, POSTERN_AT, SPIRALS, spiralHeight, WALLS, type Spiral,
+} from '../../../src/data/castlePlan';
+import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
+import { roomHere } from '../../../src/game/rooms';
+import { gateWalks } from './castleGateWalks';
+import { firstBetween, gatherNear, type Near } from './drawnNear';
+import { goInto } from './roomsEntered';
+import { undrawn } from './unposed';
+import { noSpotsRead, readSpot } from './villageCameraWall';
+import { viewBy } from './villageHallCull';
+
+/** What `lab castlecamera` takes. */
+export interface CastleCameraOptions { canary: boolean; walks: boolean }
+
+/** where he's stood: `floor` is how high what he stands on is there, of the two floors the ward has (m) */
+interface Stand { name: string; x: number; z: number; floor: number }
+
+/** how far from a turret's middle he climbs (m), and how much of its round lies between two stands (rad) */
+const CLIMBS_AT = 0.86;
+const EACH = Math.PI / 3;
+/** the way round from a turret's lower door to its upper (rad) */
+const ROUND = Math.PI * 3;
+/** the ways he's turned at each stand */
+const FACINGS = 4;
+/** the heights of him that are looked for (m), and how far short of him and of the camera a line between ends (m) */
+const SEEN_AT = [0.95, 1.3, 1.7];
+const SHORT = 0.42;
+/** how far off the floor a stand says he's on his feet may be: a step's rise, and what's laid on it (m) */
+const FLOOR_OFF = 0.25;
+
+/** The stands up `spiral`'s stair, foot to head. */
+function upTurret(spiral: Spiral): Stand[] {
+  const { at, nth } = spiral;
+  const stands: Stand[] = [];
+  for (let way = 0; way <= ROUND + 0.01; way += EACH) {
+    const x = at.x + Math.sin(at.turn + way) * CLIMBS_AT;
+    const z = at.z + Math.cos(at.turn + way) * CLIMBS_AT;
+    stands.push({ name: `turret ${nth}, ${Math.round((way * 180) / Math.PI)} degrees up`, x, z, floor: spiralHeight(spiral, way) });
+  }
+  return stands;
+}
+
+/** Every stand about the ward. */
+function standsOf(): Stand[] {
+  const ground = (name: string, [x, z]: readonly [number, number]): Stand => ({ name, x, z, floor: 0 });
+  const walk = (nth: number, along: number): Stand => {
+    const { x, z } = byWall(nth, along);
+    return { name: `on the walk of stretch ${nth}`, x, z, floor: WALLS.walk };
+  };
+  return [
+    ...SPIRALS.flatMap(upTurret),
+    ground("before the keep's door", KEEP_DOOR.stand),
+    ground("in the garden's gate", [POSTERN_AT.x, POSTERN_AT.z]),
+    ground("before the garden's gate", inFrame(POSTERN_AT, 0, 4.2)),
+    ground('in the gatehouse', [GATE.x, GATE.z - 1.5]),
+    ground('in the smithy', inFrame(PLACES.smithy, -0.6, 2.6)),
+    ground('before the stable', inFrame(PLACES.stable, 1.5, 7)),
+    ground('behind the training ring', inFrame(PLACES.barracks, 0, 6.2)),
+    walk(1, 12),
+    walk(3, 14),
+    walk(6, 8),
+    walk(8, 9),
+  ];
+}
+
+/** He stands in the castle, on the floor `stand` says: the lab's own set-up starts a run, and this once read a
+ *  battleground's empty floor at every stand, all of it clean. */
+function checkStood({ name, floor }: Stand, ground: number): void {
+  if (roomHere() !== 'castle') throw new Error(`lab: castlecamera: he isn't in the castle at ${name}`);
+  const { y } = G.player.obj.position;
+  if (Math.abs(y - (floor || ground)) < FLOOR_OFF) return;
+  throw new Error(`lab: castlecamera: ${name}: he stands at ${y.toFixed(2)} m, not ${(floor || ground).toFixed(2)}`);
+}
+
+/** What's drawn between the camera and all of him that's looked for, or null with some of him in sight. */
+function hiddenBy(near: Near): string | null {
+  const eye = G.camera.getWorldPosition(new Vec3());
+  const feet = G.player.obj.position;
+  let name: string | null = null;
+  for (const high of SEEN_AT) {
+    const met = firstBetween(near, eye, new Vec3(feet.x, feet.y + high, feet.z), SHORT);
+    if (!met) return null;
+    name = met.name || met.parent?.name || 'something';
+  }
+  return name;
+}
+
+/** the ways stood at that are pictured whatever comes of them, and the most pictures of faults */
+const PICTURED = /turret 1, (60|240|420) .*turned 90|keep's door, turned 180|in the garden's gate, turned 90|smithy, turned 0/;
+const FAULTS_PICTURED = 8;
+
+/** He's stood at `stand`, on its floor. */
+function spotOf({ x, z, floor }: Stand): Vec3 {
+  setAloft(aloftAt(floor));
+  return new Vec3(x, groundHeight(x, z), z);
+}
+
+/** `lab castlecamera`: the camera kept on his side of Highwarden's walls, and him in sight. */
+export async function castleCamera(lab: Lab, { canary, walks: only }: CastleCameraOptions): Promise<Report> {
+  await goInto(lab, 'castle');
+  await viewBy(lab, 'third');
+  if (only) {
+    const { lines, faults } = await undrawn(() => gateWalks(lab, canary));
+    return { text: lines.join('\n'), problems: canary && !faults.length ? ['canary: NOT caught'] : canary ? [] : faults, moments: [] };
+  }
+  const read = noSpotsRead();
+  const hidden: string[] = [];
+  const stands = standsOf();
+  const drawn = gatherNear(G.arena.roomOf('castle').group, stands.map(spotOf));
+  const toPicture: { stand: Stand; facing: number; label: string }[] = [];
+  let faultsPictured = 0;
+  // (no frame drawn while he's read: drawn, 124 views took the lent laptop past eight minutes)
+  const walks = await undrawn(() => gateWalks(lab, canary));
+  boomStandsBehind(canary);
+  try {
+    await undrawn(async () => {
+      for (const [nth, stand] of stands.entries()) {
+        for (let turn = 0; turn < FACINGS; turn++) {
+          const facing = (turn / FACINGS) * Math.PI * 2;
+          const label = `${stand.name}, turned ${Math.round((facing * 180) / Math.PI)}`;
+          const at = spotOf(stand);
+          const behindBefore = read.behind;
+          await readSpot(lab, read, at, facing, label, false);
+          checkStood(stand, at.y);
+          const by = hiddenBy(drawn[nth]);
+          if (by) hidden.push(`${label}, by ${by}`);
+          const isFault = Boolean(by) || read.behind > behindBefore;
+          if (PICTURED.test(label) || (isFault && faultsPictured++ < FAULTS_PICTURED)) toPicture.push({ stand, facing, label });
+        }
+      }
+    });
+    for (const { stand, facing, label } of toPicture) {
+      await readSpot(lab, noSpotsRead(), spotOf(stand), facing, label, false);
+      read.moments.push(await lab.screen(label));
+    }
+  } finally {
+    boomStandsBehind(false);
+    setAloft(false);
+  }
+  const spots = `${read.spots} views from ${stands.length} stands`;
+  const line = `the castle over the shoulder, ${spots}: the camera behind a wall ${read.behind}, him hidden ${hidden.length}, `
+    + `the near plane through him ${read.cutting}, his head left out ${read.headHidden}, never settling ${read.unsteady.length}`;
+  const said = [line, ...read.behindAt, ...hidden, ...read.unsteady, ...walks.lines];
+  if (canary) {
+    const caught = read.behind > 0 && hidden.length > 0 && walks.faults.length > 0;
+    const verdict = `canary, the boom behind the walls and him walked into the jamb: ${caught ? 'caught' : 'NOT caught'}`;
+    return { text: [line, ...walks.lines, verdict].join('\n'), problems: caught ? [] : [verdict], moments: [] };
+  }
+  const wrong = read.behind || hidden.length || read.cutting || read.headHidden || read.unsteady.length;
+  return { text: said.join('\n'), problems: [...(wrong ? [line] : []), ...walks.faults], moments: read.moments };
+}

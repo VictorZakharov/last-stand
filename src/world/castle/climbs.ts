@@ -7,7 +7,7 @@ import { Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
 import { TAU } from '../../util';
-import { railing } from './curtain';
+import { RAIL, railing } from './curtain';
 import { cage } from './fittings';
 import { board, fine, framed, stud } from './joinery';
 import { cuttable, kept, meetBox, ringWall, rounded, STUMP, type Raising } from './raising';
@@ -24,8 +24,9 @@ const HEAD = Math.PI * 3;
 /** the lengths its round is met in */
 const MET = 14;
 
-/** A turret's stair, its two turns apart: the upper one is left out with him under it. */
-export interface Winding { spiral: Spiral; upper: Node }
+/** A turret's stair, its two turns apart (the upper one is left out with him under it), its shell, and whether that's open:
+ *  he's on the stair and seen from outside himself. */
+export interface Winding { spiral: Spiral; upper: Node; shell: Node; open: boolean }
 
 /** One step of a spiral, a wedge from the newel to the shell, its top at y. */
 function wedge(from: number, to: number, y: number, thick: number): Geometry {
@@ -62,6 +63,8 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
   const shell = cuttable(raising, name, at, rounded(r + 0.1), top + 3);
   const base = kept(raising, `${name} stair`, at);
   const upper = kept(raising, `${name} stair over`, at);
+  const made: Winding = { spiral, upper, shell, open: false };
+  const passes = (): boolean => made.open;
   // --- the drum: open at its foot's door and at its head's ---
   const wall = (node: Node, y0: number, y1: number, open?: number): void => {
     const geometry = open === undefined ? ringWall(room, r, y0, y1) : ringWall(room, r, y0, y1, open + DOOR.half, open + TAU - DOOR.half);
@@ -93,8 +96,9 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
   // (the first turn is the foot's, the rest over it)
   const over = Math.PI * 2 - landing;
   const parted = Math.min(steps - 1, Math.round((over - landing) / going));
+  // (no taller at its head than a rail: as high as the door it hid whoever climbed the last turn from the camera)
   post(base, 0, spiralHeight(spiral, landing + parted * going) + 0.9);
-  post(upper, spiralHeight(spiral, landing + parted * going) + 0.9, walk + 1.5);
+  post(upper, spiralHeight(spiral, landing + parted * going) + 0.9, walk + 0.6);
   for (let k = 0; k < steps - 1; k++) {
     const [from, to] = [landing + k * going, landing + (k + 1) * going];
     const y = foot + STEP.rise * (k + 1);
@@ -121,13 +125,16 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
     for (let k = 0; k < MET; k++) {
       const way = from + (long * (k + 0.5)) / MET;
       const half = mid * Math.tan(long / MET / 2) + 0.02;
-      meetBox(raising, { ...at, turn: at.turn + way }, name, { x: [-half, half], y: [0, top], z: [mid - thick / 2, mid + thick / 2] }, { aloft, line: aloft });
+      meetBox(raising, { ...at, turn: at.turn + way }, name, { x: [-half, half], y: [0, top], z: [mid - thick / 2, mid + thick / 2] }, { aloft, line: aloft, passes });
     }
     const stop = aloft ? Math.PI + landing - 0.16 : 0.16 - landing;
     meetBox(raising, { ...at, turn: at.turn + stop }, `${name} step`, { x: [-0.03, 0.03], y: [0, top], z: [0, room] }, { aloft, line: true });
   }
+  // (over its lower door, which the camera went in or out by)
+  const across = Math.sin(DOOR.half) * r + 0.1;
+  meetBox(raising, at, name, { x: [-across, across], y: [foot + DOOR.high, top], z: [mid * Math.cos(DOOR.half) - thick / 2, r] }, { aloft: false, passes });
   obstacles.push({ x: at.x, z: at.z, r: newel, h: top });
-  return { spiral, upper };
+  return made;
 }
 
 /** A flight of timber steps up the wall. */
@@ -164,9 +171,12 @@ function flightOf(raising: Raising, flight: Flight): void {
   board(node, 0.28, 0.1, 0.28, -(long + landing * 0.88), foot, half - 0.12, mats.trim, { ease: 0.03 });
   // --- a rail on the yard's side, and across the head ---
   const z = half - 0.03;
-  railing(node, mats, V(-0.05, foot + STEP.rise * 0.6, z), V(-long + 0.15, walk - STEP.rise * 0.75, z));
+  // (to the post the walk's own rail ends in)
+  const post = V(-(long + landing + 0.04), walk, WALLS.thick / 2 + RAIL - FLIGHT.off);
+  node.userData.posts = [post];
+  railing(node, mats, V(-0.05, foot + STEP.rise * 0.6, z), V(-long, walk, z));
   railing(node, mats, V(-long, walk, z), V(-(long + landing), walk, z));
-  railing(node, mats, V(-(long + landing), walk, z), V(-(long + landing), walk, -half + 0.1));
+  railing(node, mats, V(-(long + landing), walk, z), post);
   for (const aloft of [false, true]) {
     meetBox(raising, frame, `castle steps ${nth}`, { x: [-(long + landing + 0.15), 0.05], y: [0, walk + 1.2], z: [half - 0.06, half + 0.1] }, { aloft, line: true });
     meetBox(raising, frame, `castle steps ${nth}`, { x: [-(long + landing + 0.18), -(long + landing)], y: [0, walk + 1.2], z: [-half - 0.1, half] }, { aloft, line: true });

@@ -27,6 +27,8 @@ function lengths(): [Spot, Spot][] {
   });
 }
 
+/** where the ramp climbs along the terrace's foot (x) */
+const RAMP_BURIES = [-27, -11.5];
 /** the lengths lap at the wall's corners, every other one's stones a hair lower and thinner (m) */
 const LAP = 0.004;
 
@@ -46,8 +48,11 @@ function length(raising: Raising, [[ax, az], [bx, bz]]: [Spot, Spot], nth: numbe
   const bays = Math.max(1, Math.round(long / 3.4));
   for (let k = 0; k < bays; k++) {
     const x = ((k + 0.5) / bays - 0.5) * long;
-    board(node, 0.62, COURT - 0.18, 0.3, x, 0, thick / 2 + 0.1, mats.trim, { ease: 0.04, texel: TEXEL });
-    board(node, 0.7, 0.12, 0.38, x, COURT - 0.2, thick / 2 + 0.1, mats.trim, { ease: 0.05, texel: TEXEL });
+    // (none in the ramp's way, which would bury it to its cap)
+    const [bayX] = inFrame(frame, x, 0);
+    if (bayX > RAMP_BURIES[0] && bayX < RAMP_BURIES[1]) continue;
+    board(node, 0.62, COURT - 0.1, 0.3, x, 0, thick / 2 + 0.1, mats.trim, { ease: 0.04, texel: TEXEL });
+    board(node, 0.7, 0.13, 0.38, x, COURT - 0.105, thick / 2 + 0.1, mats.trim, { ease: 0.05, texel: TEXEL });
     board(node, 0.5, over + 0.02, thick - 0.1, x, COURT - 0.03, 0.056, mats.trim, { ease: 0.03, texel: TEXEL });
     board(node, 0.6, 0.12, thick + 0.02, x, TOP - 0.02, 0.05, mats.trim, { ease: 0.045, texel: TEXEL });
   }
@@ -101,7 +106,8 @@ function steps(raising: Raising): void {
         { ease: 0.026, texel: TEXEL });
     }
   }
-  board(node, half * 2, 0.2, 0.62, 0, COURT - 0.198, -0.3, mats.trim, { ease: 0.02, texel: TEXEL });
+  // (down past the top of the step under it, or the light comes through between them)
+  board(node, half * 2, 0.26, 0.62, 0, COURT - 0.258, -0.3, mats.trim, { ease: 0.02, texel: TEXEL });
   const long = STEPS_FOOT - head;
   for (const side of [-1, 1]) {
     // (a cheek stepped down in three)
@@ -116,7 +122,7 @@ function steps(raising: Raising): void {
     const at: Frame = { x: x + side * (half + 0.65), z: 0.9, turn: 0 };
     const post = kept(raising, 'castle inner gate', at);
     pier(post, mats, 0.95, 3.1);
-    shield(framed(post, 0, 0, 0.475), mats, 0, 2.2, 0.03, 0.26, side < 0 ? 'quarters' : 'star');
+    shield(framed(post, 0, 0, 0.475), mats, side * 0.12, 2.34, 0.03, 0.26, side < 0 ? 'quarters' : 'star');
     cage(framed(post, -side * 0.2, 0, 0.7), mats, 0, 1.4, 0);
     meetBox(raising, at, 'castle inner gate', { x: [-0.5, 0.5], y: [0, 3.2], z: [-0.5, 0.5] }, { aloft: false });
     const hung: Frame = { x: at.x - side * 0.5, z: 0.5, turn: side > 0 ? Math.PI / 2 + 0.12 : Math.PI / 2 - 0.12 };

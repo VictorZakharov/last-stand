@@ -3,7 +3,7 @@
 // its courts (terrace.ts), the watch's quarters (barracks.ts) and the keep standing free inside (keepOutside.ts), on the
 // ground (groundwork.ts). Each part is a node of its own, so the one that hides him is left out alone (cutaway.ts).
 import { LEANT } from '../../data/castle';
-import { GATE, GATE_AT, RING, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
+import { COURT, GATE, GATE_AT, KEEP, RING, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
 import type { LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
@@ -73,8 +73,24 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   return { cuts: raising.cuts, solids: raising.solids, perches: raising.perches, stretches, windings, keep, glass };
 }
 
-/** Ivy on the walls' inner faces, each growth on its own stretch's node so it goes with it. */
-export function climbing({ stretches }: Ward, green: GreenMats): void {
+/** where ivy has got up the keep: the face it's on (a turn about y, how far out), its root along that, how high it's grown
+ *  and how wide (m); kept off its windows */
+const ON_KEEP: readonly (readonly [turn: number, out: number, x: number, high: number, wide: number])[] = [
+  [0, KEEP.deep, -13.7, 5.6, 1.5], [0, KEEP.deep, -5.3, 4.1, 1.0], [0, KEEP.deep, 13.6, 4.8, 1.3], [Math.PI / 2, KEEP.half, 3.4, 5.0, 1.6], [Math.PI / 2, KEEP.half, -9.6, 4.6, 1.2],
+  [Math.PI, KEEP.deep, -10.6, 5.2, 1.5], [Math.PI, KEEP.deep, 11.0, 4.4, 1.3], [-Math.PI / 2, KEEP.half, -9.6, 4.8, 1.3],
+];
+
+/** Ivy on the walls' inner faces, each growth on its own stretch's node so it goes with it, and up the keep. */
+export function climbing({ stretches, keep }: Ward, green: GreenMats): void {
+  ON_KEEP.forEach(([turn, out, x, high, wide], k) => {
+    const planting = new Planting(k * 13 + 71);
+    // (rooted before the plinth, laid back over its top onto the wall; its older growth low and broad, and one shoot aside)
+    const face = (_: number, y: number): number => 0.38 - 0.36 * Math.min(1, Math.max(0, (y - KEEP.floor + 0.05) / 0.3));
+    ivy(planting, x, high, wide, 700 + k * 11, face);
+    ivy(planting, x + 0.3, high * 0.62, wide * 1.35, 703 + k * 11, face);
+    ivy(planting, x - 0.5, high * 0.8, wide * 0.7, 707 + k * 11, face);
+    planting.build(framed(keep, Math.sin(turn) * out, COURT, Math.cos(turn) * out, turn), green);
+  });
   const growths: readonly (readonly [nth: number, share: number, high: number, wide: number])[] = [
     [0, 0.5, 4.4, 1.4], [1, 0.2, 3.9, 1.3], [2, 0.86, 3.4, 1.1], [3, 0.9, 3.6, 1.1], [5, 0.2, 4.0, 1.3], [6, 0.85, 4.6, 1.5], [7, 0.5, 4.2, 1.4], [8, 0.4, 3.4, 1.2],
     [9, 0.8, 4.5, 1.3],

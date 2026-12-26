@@ -38,7 +38,7 @@ const PAST_HIM = 0.55;
 const FOLLOW = { slack: 0.25, close: 0.04, rate: 5 };
 /** one talked to away from his place (Hollis at his shelves, Bertram sweeping): seen from this far before him, this far to
  *  his side, the eye as high as his face and what it looks at this far under it, his face this far over the joint his
- *  head turns on, or this high where he has none yet, and how far one with no shot of his own is taken to reach (m) */
+ *  head turns on, or this high over his floor where he has none yet, and how far one with no shot of his own is taken to reach (m) */
 const AWAY = { far: 1.75, side: 0.35, under: 0.22, face: 0.09, high: 1.62, reach: { up: 0.26, side: 0.2 } };
 /** the ways round him tried for that, off the way to the hero (rad), and how near it may stand, for one with nothing
  *  between; and how far in from the room's walls it's kept (m) */
@@ -84,15 +84,17 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
   const hero = group.worldToLocal(G.player.pos.clone());
   const toHero = Math.atan2(hero.x - x, hero.z - z);
   const { half: [hx, hz], bounds: { x0, x1, z0, z1 } = { x0: -hx, x1: hx, z0: -hz, z1: hz } } = HOUSES[him.room!];
+  // (Highwarden's courts, walls and upper floor lie over its rooms' own level: read from that, a talk showed their legs)
+  const floor = root?.position.y ?? him.floor ?? 0;
   const joint = headOf(him);
-  const high = joint ? group.worldToLocal(joint.getWorldPosition(new Vec3())).y + AWAY.face : AWAY.high;
+  const high = joint ? group.worldToLocal(joint.getWorldPosition(new Vec3())).y + AWAY.face : floor + AWAY.high;
   const face: Place = [x, high, z];
   const kept = (v: number, from: number, to: number): number => Math.max(from + OFF_WALL, Math.min(to - OFF_WALL, v));
   const shots = [AWAY.far, NEARER].flatMap((far) => ROUND.map((round): TalkShot => {
     const fx = Math.sin(toHero + round), fz = Math.cos(toHero + round);
     const beside = (d: number, y: number): Place => [x + fx * d + fz * AWAY.side, y, z + fz * d - fx * AWAY.side];
     const [ex, ey, ez] = beside(far, high);
-    return { reach: AWAY.reach, met: [x, 0, z], within: 0, ...own, eye: [kept(ex, x0, x1), ey, kept(ez, z0, z1)], at: beside(0, high - AWAY.under), fov: 42, face,
+    return { reach: AWAY.reach, met: [x, floor, z], within: 0, ...own, eye: [kept(ex, x0, x1), ey, kept(ez, z0, z1)], at: beside(0, high - AWAY.under), fov: 42, face,
       pins: {} };
   }));
   const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
@@ -204,7 +206,8 @@ const lens = new PerspectiveCamera(40, 1, 0.3, 100);
 /** The view as it is now kept to come back to: a film of `him` is to have the camera before his talk does. */
 export function leaveView(him: VillageObject): void {
   const group = roomOf(him);
-  if (group) left = { view: viewNow(group.localToWorld(new Vec3(him.at[0], AWAY.high - AWAY.under, him.at[1]))), hero: G.player.pos.clone() };
+  const high = (walkerOf(him)?.position.y ?? him.floor ?? 0) + AWAY.high - AWAY.under;
+  if (group) left = { view: viewNow(group.localToWorld(new Vec3(him.at[0], high, him.at[1]))), hero: G.player.pos.clone() };
 }
 
 /** A talk with `him` begun, the camera flown to him (`cut`: there at once, from a film's last shot), or none (null). */

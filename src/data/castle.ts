@@ -23,8 +23,11 @@ const { thick } = WALLS;
 /** against the wall's inner face by the `nth` stretch of the ring, `along` it, turned to the ward */
 const against = (nth: number, along: number, off = 0): Frame => byWall(nth, along, thick / 2 + off);
 
-/** the Wayfarer's Arch back to the village: its middle, against the wall east of the gate and clear of it */
-export const ARCH = against(4, 12.1, 1.1);
+/** the Wayfarer's Arch back to the village: against the wall east of the gate and clear of it, midway between the two buttresses
+ *  the wall has from the gatehouse to the tower (curtain.ts) */
+export const ARCH = against(4, 12.17, 1.05);
+/** the flags laid under it and before it: half their width, and how far back and out from its middle they go (m) */
+export const ARCH_FLAGS = { half: 1.75, back: 0.75, out: 2.1 };
 export const WAY_BACK = { x: ARCH.x, z: ARCH.z, facing: ARCH.turn };
 /** where he arrives, his back to it */
 export const ARRIVE = ((): { x: number; z: number; facing: number } => {
@@ -70,7 +73,7 @@ export const PLACES = {
   stable: against(5, 9.9),
   /** the traders by the way up from the gate */
   provisions: standing(13.6, 6.4, -Math.PI / 2 + 0.12),
-  dyer: standing(14.2, 11.4, -Math.PI / 2 - 0.1),
+  dyer: standing(14.2, 10.8, -Math.PI / 2 - 0.1),
   bowyer: standing(-4.2, 14.8, 0.55 + Math.PI / 2),
   /** the watch's board by the gate */
   orders: standing(2.5, 19.3, 2.1),

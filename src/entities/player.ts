@@ -60,6 +60,7 @@ import { powerReady } from '../combat/powerStrike';
 import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
 import { groundHeight } from '../world/arena';
 import { onStorey } from '../world/ground';
+import type { FaceMet } from '../world/outline';
 import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
@@ -166,6 +167,9 @@ const WALL_GRIP = 0.18;
 const WALL_BRAKE = 10;
 /** and never more than this share of what his feet can brake by: a heavy hero eased later ran into it */
 const WALL_SHARE = 0.7;
+/** how much of his girth a wall may be within and be beside him yet, not before him (m) */
+const WALL_BESIDE = 0.03;
+const FACE_AHEAD: FaceMet = { along: 0, off: 0, nx: 0, nz: 0 };
 /** the most a body moves between two tests against the world (m): a dash covers 0.45 m a frame (Bloodrush at 26 m/s),
  *  and in one frame his middle passed the training yard's fence (a slab 0.12 m thick) and was pushed off it on its far
  *  side, out of the yard (#870: "Bloodrush going out of bounds in training grounds") */
@@ -1819,13 +1823,31 @@ export class Player {
    * one slows walking up to a wall): stopped by it in a frame from a run, the legs were thrown past their ranges.
    */
   private slowForWall(goal: Vec3): void {
+    const brake = Math.min(WALL_BRAKE, WALL_SHARE * this.footing.brake);
+    this.slowForRim(goal, brake);
+    const speed = Math.hypot(goal.x, goal.z);
+    if (speed < 1e-3) return;
+    const reach = (speed * speed) / (2 * brake);
+    const { pos, radius } = this;
+    // (a little under his girth: a wall he slides along is beside him, never before him)
+    if (!G.arena.wall.faceAhead(pos.x, pos.z, goal.x / speed, goal.z / speed, radius - WALL_BESIDE, reach, FACE_AHEAD)) return;
+    const { off, nx, nz } = FACE_AHEAD;
+    const into = -(goal.x * nx + goal.z * nz);
+    const most = Math.sqrt(2 * brake * Math.max(0, off - WALL_BESIDE));
+    if (into <= most) return;
+    goal.x += nx * (into - most);
+    goal.z += nz * (into - most);
+  }
+
+  /** The same by an arena's rim, straight out from its middle. */
+  private slowForRim(goal: Vec3, brake: number): void {
     const r = Math.hypot(this.pos.x, this.pos.z);
     if (r < 1e-3) return;
     const ux = this.pos.x / r, uz = this.pos.z / r;
     const out = goal.x * ux + goal.z * uz;
     if (out <= 0) return;
     const room = G.arena.wall.roomOut(this.pos.x, this.pos.z, this.radius);
-    const most = Math.sqrt(2 * Math.min(WALL_BRAKE, WALL_SHARE * this.footing.brake) * Math.max(0, room));
+    const most = Math.sqrt(2 * brake * Math.max(0, room));
     if (out <= most) return;
     goal.x -= ux * (out - most);
     goal.z -= uz * (out - most);

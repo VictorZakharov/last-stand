@@ -132,7 +132,11 @@ export function corbelTable(parent: Node, mats: CastleMats, long: number, y: num
   const pitch = long / bays;
   const arch = corbelArch(pitch, deep);
   for (let k = 0; k < bays; k++) put(parent, arch, mats.trim, (k + 0.5) * pitch - long / 2, y, z + deep / 2).castShadow = false;
-  for (let k = 0; k <= bays; k++) bracket(framed(parent, k * pitch - long / 2, y, z), mats, deep, k > 0 && k < bays ? 1 : 0.985);
+  // (the last at either end drawn in under it: half out past it, one stood up open)
+  for (let k = 0; k <= bays; k++) {
+    const end = k === 0 ? 1 : k === bays ? -1 : 0;
+    bracket(framed(parent, k * pitch - long / 2 + end * 0.17, y, z), mats, deep, end ? 0.985 : 1);
+  }
 }
 
 /** one bay of a corbel table: a band `pitch` wide, a round arch cut up into it */
@@ -185,7 +189,7 @@ export function band(parent: Node, mats: CastleMats, r: number, y: number, out =
 }
 
 /** how far a loop's dressed stones stand off the wall, and the dark at the bottom of its splay (m) */
-const LOOP = { proud: 0.1, dark: 0.006, high: 1.16, slit: 0.026, wide: 0.125, arm: 0.2, cross: 0.78 };
+const LOOP = { proud: 0.066, dark: 0.006, high: 1.16, slit: 0.026, wide: 0.125, arm: 0.2, cross: 0.78 };
 /** how much of the light a splay keeps at its lip, and at the slit */
 const SPLAY_LIT = { lip: 0.86, slit: 0.2 };
 

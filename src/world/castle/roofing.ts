@@ -2,7 +2,8 @@
 // pegged with hazel. And the lean-to that wears either, against a wall: its posts, its plate and its rafters.
 //
 // A roof's own frame: its head along x at z = 0, its eave at z = `long`, y out of it.
-import { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
+import type { Frame } from '../../data/castlePlan';
+import { type Geometry, Mat4, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
@@ -17,24 +18,28 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const SLATE = { wide: 0.28, shows: 0.21, thick: 0.017 };
 /** a small roof's, over a well, a shed or a stall */
 export const SMALL_SLATE = { wide: 0.19, shows: 0.145, thick: 0.013 };
-/** the part of the slates' picture (core/textures.ts `slate`, two slabs by two) one slab fills: no joint of its in it */
-const SLAB = { from: 0.07, across: 0.34, down: 0.36 };
+/** the part of the slates' picture (core/textures.ts `slate`, two slabs by two) one slate is cut from, and where in either of its
+ *  courses one starts clear of the joints, which fall at 0.39 and 0.75 of the first and 0.47 and 0.94 of the other: one of
+ *  them in a slate's tail read as a hole */
+const SLAB = { from: 0.07, across: 0.34, down: 0.36, starts: [[0.77, 0.99], [0.05, 0.57]] };
 
-/** One slate laid from its head `a`,`b` to its tail `d`,`c` (left, right, then right, left), `up` out of the roof: its face, its tail and its two edges. */
-function slateAt(laid: Laid, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], up: Vec3, rng: () => number): void {
-  const [row, column] = [Math.floor(rng() * 2) / 2, Math.floor(rng() * 2) / 2 + rng() * 0.08];
-  const [u, v] = [column + SLAB.from, row + SLAB.from];
+/** One slate laid from its head `a`,`b` to its tail `d`,`c` (left, right, then right, left), `up` out of the roof: its face, its tail and its two edges,
+ *  the tail down to the course `under` it (m): open there, the boards showed in stripes from a man's height. */
+function slateAt(laid: Laid, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], up: Vec3, rng: () => number, under = SLATE.thick): void {
+  const course = Math.floor(rng() * 2);
+  const [u, v] = [SLAB.starts[course][Math.floor(rng() * 2)] + rng() * 0.02, course / 2 + SLAB.from];
   const thick = up.clone().multiplyScalar(-SLATE.thick);
   const place = (point: Vec3, across: number, down: number, way: Vec3): number => laid.corner(point, way, u + across * SLAB.across, v + down * SLAB.down);
   laid.quad(place(a, 0, 1, up), place(b, 1, 1, up), place(c, 1, 0, up), place(d, 0, 0, up), up);
-  const edge = (from: Vec3, to: Vec3, out: Vec3): void => {
-    const [low, high] = [from.clone().add(thick), to.clone().add(thick)];
+  const edge = (from: Vec3, to: Vec3, out: Vec3, by: readonly [Vec3, Vec3]): void => {
+    const [low, high] = [from.clone().add(by[0]), to.clone().add(by[1])];
     laid.quad(place(from, 0, 0, out), place(to, 1, 0, out), place(high, 1, 0.06, out), place(low, 0, 0.06, out), out);
   };
   const down = d.clone().sub(a).normalize(), across = b.clone().sub(a).normalize();
-  edge(d, c, down);
-  edge(b, c, across);
-  edge(a, d, across.negate());
+  const drop = up.clone().multiplyScalar(-under);
+  edge(d, c, down, [drop, drop]);
+  edge(b, c, across, [thick, drop]);
+  edge(a, d, across.negate(), [thick, drop]);
 }
 
 /** Slates over a roof `wide` by `long`, each a little out of true, every other course half a slate along. */
@@ -44,14 +49,19 @@ export function slates(node: Node, mats: CastleMats, wide: number, long: number,
   const rows = Math.round(long / slate.shows), count = Math.round(wide / slate.wide);
   const [shows, broad] = [long / rows, wide / count];
   const up = V(0, 1, 0);
+  // (slate under them all: through their joints the boards showed as bright chips)
+  const under = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([side, down]) => laid.corner(V(side * (wide / 2 - 0.02), 0.013, down * (long - 0.02)), up, 0.6 + side * 0.01, 0.75 + down * 0.01));
+  laid.quad(under[0], under[1], under[2], under[3], up);
   for (let row = 0; row < rows; row++) {
     for (let k = row % 2 ? -1 : 0; k < count; k++) {
-      const left = Math.max(-wide / 2, (k + (row % 2 ? 0.5 : 0)) * broad - wide / 2) + 0.004;
-      const right = Math.min(wide / 2, (k + 1 + (row % 2 ? 0.5 : 0)) * broad - wide / 2) - 0.004;
+      // (each course's ends a little in from the last's: where they lap, their edges were one plane)
+      const ends = wide / 2 - (row % 2) * 0.004;
+      const left = Math.max(-ends, (k + (row % 2 ? 0.5 : 0)) * broad - wide / 2) + 0.004;
+      const right = Math.min(ends, (k + 1 + (row % 2 ? 0.5 : 0)) * broad - wide / 2) - 0.004;
       if (right - left < 0.05) continue;
       const [head, tail] = [row * shows - 0.02, (row + 1) * shows + 0.035 + (rng() - 0.5) * 0.024];
       const lift = 0.05 + rng() * 0.008;
-      slateAt(laid, [V(left, 0.018, head), V(right, 0.018, head), V(right, lift, tail), V(left, lift, tail)], up, rng);
+      slateAt(laid, [V(left, 0.018, head), V(right, 0.018, head), V(right, lift, tail), V(left, lift, tail)], up, rng, lift - 0.022);
     }
   }
   return add(node, laid.geometry(), mats.slate);
@@ -76,7 +86,7 @@ export function coneSlates(node: Node, mats: CastleMats, r: number, high: number
       const mid = (from + to) / 2;
       const up = V(Math.sin(mid) * out.z, out.y, Math.cos(mid) * out.z);
       const lift = 0.055 + rng() * 0.012, low = tail + (rng() - 0.5) * 0.008;
-      slateAt(laid, [at(head, 0.018, from), at(head, 0.018, to), at(low, lift, to), at(low, lift, from)], up, rng);
+      slateAt(laid, [at(head, 0.018, from), at(head, 0.018, to), at(low, lift, to), at(low, lift, from)], up, rng, lift - 0.022);
     }
   }
   // (the cone under them casts for them all)
@@ -106,6 +116,14 @@ function post(node: Node, mats: CastleMats, x: number, z: number, high: number, 
   }
 }
 
+/** What the camera meets of a `leanTo`'s roof stood in `frame`. */
+export function roofMet(frame: Frame, wide: number, deep: number): { geometry: Geometry; at: Mat4 } {
+  const { high, rise } = EAVES;
+  const geometry = shapes.box(wide + 0.5, 0.3, Math.hypot(rise, deep) + 0.6).rotateX(Math.atan2(rise, deep))
+    .translate(0, high + rise / 2 + 0.05, deep / 2 + 0.2);
+  return { geometry, at: new Mat4().makeRotationY(frame.turn).setPosition(frame.x, 0, frame.z) };
+}
+
 /** A lean-to against a wall: posts along its open front, rafters back to the wall, slated or thatched. Its frame: the
  *  wall at z = 0, its front at +deep, `wide` across. */
 export function leanTo(node: Node, mats: CastleMats, wide: number, deep: number, cover: 'slates' | 'thatch', posts: number): void {
@@ -132,7 +150,7 @@ export function leanTo(node: Node, mats: CastleMats, wide: number, deep: number,
     slates(hung, mats, wide + 0.56, long + 0.02);
     board(over, wide + 0.52, 0.12, 0.04, 0, -0.15, long + 0.01, mats.timber, { ease: 0.008 });
     // (the lead where it meets the wall)
-    board(over, wide + 0.56, 0.03, 0.34, 0, 0.0, 0.1, mats.iron, { ease: 0.008 });
+    board(over, wide + 0.572, 0.03, 0.34, 0, 0.0, 0.1, mats.iron, { ease: 0.008 });
   }
 }
 

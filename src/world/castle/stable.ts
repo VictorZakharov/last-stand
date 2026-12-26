@@ -69,7 +69,9 @@ function heap(node: Node, mats: CastleMats, wide: number, deep: number, high: nu
   const [rings, round] = [9, 30];
   const laid = new Laid();
   const up = V(0, 1, 0);
-  const lumps = Array.from({ length: round }, () => 0.86 + rng() * 0.26);
+  const thrown = Array.from({ length: round }, () => 0.86 + rng() * 0.26);
+  // (each eased by the two beside it, or its edge is a row of points)
+  const lumps = thrown.map((out, k) => (thrown[(k + round - 1) % round] + out * 2 + thrown[(k + 1) % round]) / 4);
   /** the wisps it's thrown up in, 0 to 1, longer down the heap than round it */
   const tuft = (angle: number, share: number): number => valueNoise3(Math.sin(angle) * share * 9, Math.cos(angle) * share * 9, share * 3, seed);
   let before: number[] = [];
@@ -78,7 +80,9 @@ function heap(node: Node, mats: CastleMats, wide: number, deep: number, high: nu
     const line = Array.from({ length: round + 1 }, (_, k) => {
       const angle = (TAU * k) / round;
       const out = share * (1 + (lumps[k % round] - 1) * share);
-      const y = high * (Math.cos(share * Math.PI) * 0.5 + 0.5) * (0.85 + 0.3 * lumps[(k + ring * 5) % round] * (share > 0 && share < 1 ? 1 : 0.7)) + (share < 1 ? high * 0.34 * (tuft(angle, share) - 0.5) : 0);
+      const piled = high * (Math.cos(share * Math.PI) * 0.5 + 0.5) * (0.85 + 0.3 * lumps[(k + ring * 5) % round] * (share > 0 && share < 1 ? 1 : 0.7));
+      // (never under the ground it lies on, which cut its edge into points)
+      const y = Math.max(0.022, piled + high * 0.34 * (tuft(angle, share) - 0.5) * (1 - share ** 3));
       const [px, pz] = [(Math.sin(angle) * out * wide) / 2, (Math.cos(angle) * out * deep) / 2];
       return laid.corner(V(px, ring === rings ? 0 : y, pz), up, px * 1.3 + ring * 0.13, pz * 1.3 + share * 0.4);
     });
@@ -165,9 +169,9 @@ function partition(node: Node, mats: CastleMats, x: number, deep: number): void 
 
 /** A stall's inside from its middle at x: its straw, its manger with the hay over it, a ring and a pail. */
 function stallWithin(node: Node, mats: CastleMats, x: number, deep: number, k: number): void {
-  heap(node, mats, STALL_WIDE - 0.3, deep - 0.8, 0.13, x, 0, deep / 2 - 0.1, 300 + k);
+  heap(node, mats, STALL_WIDE - 0.3, deep - 0.7, 0.2, x, 0, deep / 2 - 0.1, 300 + k);
   const rack = framed(node, x - 0.78, 0, 0);
-  // (the manger: a trough of boards on brackets)
+  // (the manger: a trough of boards on four legs, those by the wall going up to bear the rack)
   for (const [z, lean] of [[0.12, 0], [0.5, 0.22]] as const) {
     const side = framed(rack, 0, 0.78, z);
     side.rotation.x = lean;
@@ -176,7 +180,9 @@ function stallWithin(node: Node, mats: CastleMats, x: number, deep: number, k: n
   board(rack, 0.98, 0.03, 0.4, 0, 0.79, 0.3, mats.planks);
   for (const side of [-1, 1]) {
     board(rack, 0.035, 0.32, 0.46, side * 0.48, 0.774, 0.3, mats.timber);
-    fine(pole(rack, V(side * 0.4, 0.4, 0.04), V(side * 0.4, 0.78, 0.44), 0.03, mats.timber, 6));
+    board(rack, 0.07, 2.02, 0.07, side * 0.445, 0, 0.06, mats.timber, { ease: 0.012 });
+    board(rack, 0.07, 0.78, 0.07, side * 0.445, 0, 0.45, mats.timber, { ease: 0.012 });
+    fine(board(rack, 0.045, 0.07, 0.34, side * 0.445, 0.22, 0.255, mats.timber));
   }
   fine(add(rack, tousled(shapes.sphere(0.2, 18, 10).scale(2, 0.32, 0.85), 0.05, k), mats.hay, 0, 0.98, 0.31));
   // (the hayrack: raked bars between two rails, hay stuffed behind them)
@@ -259,6 +265,9 @@ function barrow(node: Node, mats: CastleMats): void {
     mats.steel, 8, 5));
 }
 
+/** its roof's width and depth (m) */
+export const STABLE_ROOF = [STALLS.length * STALL_WIDE + 0.4, STABLE_DEEP] as const;
+
 /** The stable built, its horses to come (life.ts). */
 export function stable(yard: Yard): void {
   const { mats } = yard;
@@ -266,7 +275,7 @@ export function stable(yard: Yard): void {
   const deep = STABLE_DEEP;
   const wide = STALLS.length * STALL_WIDE;
   const node = here.at('stable', 0, 0);
-  leanTo(node, mats, wide + 0.4, deep, 'thatch', STALLS.length + 1);
+  leanTo(node, mats, ...STABLE_ROOF, 'thatch', STALLS.length + 1);
   const signs = new Signs(STALLS.map(({ name }) => name));
   // (its frame: the wall at z = 0, its front at +deep; along x, the stalls)
   STALLS.forEach((stall, k) => {

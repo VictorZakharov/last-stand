@@ -121,11 +121,12 @@ function threshold(parent: Node, mats: CastleMats): void {
   lay(node, shapes.plane(bed.to - bed.from, 2.3), mats.earth, (bed.from + bed.to) / 2, 0.0225, 0, TILE);
   for (const [k, long] of [0.62, 0.74, 0.66].entries()) {
     const z = [-0.7, -0.01, 0.7][k];
-    const stone = add(node, shapes.roundedBox(0.2, 0.09, long, 1, 0.018), mats.trim, sill, -0.004 + k * 0.002, z);
+    const stone = add(node, shapes.roundedBox(0.3, 0.09, long, 1, 0.018), mats.trim, sill, -0.012 + k * 0.002, z);
     stone.castShadow = false;
   }
-  for (let i = -6; i <= 15; i++) {
-    const x = 0.459 * i;
+  for (let i = 0; i <= 22; i++) {
+    // (from the sill on, with no earth between)
+    const x = sill + 0.385 + 0.459 * i;
     const wear = Math.min(1, Math.max(0, (x - 1.8) / 4.6));
     for (let k = -2; k <= 2; k++) {
       if (random() < wear ** 2 * 0.95) continue;

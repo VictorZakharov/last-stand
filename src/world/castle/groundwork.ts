@@ -10,9 +10,9 @@ import { PASSAGE } from './gate';
 import { hills } from './hills';
 import { land } from './land';
 import type { CastleMats } from './mats';
-import { apron, kerbs, tintedRows, type Paved, type Row } from './paving';
+import { apron, kerbs, onPaving, tintedRows, type Paved, type Row } from './paving';
 import { put } from './wallwork';
-import { COBBLED, floorOf, isBuilt, LAID, SAND } from './wardWays';
+import { COBBLED, floorOf, isBuilt, isSanded, LAID, SAND } from './wardWays';
 
 /** The ways' cobbles under the gatehouse: its passage is paved from side to side. */
 const PASSAGE_ROWS: readonly Row[] = Array.from({ length: 20 }, (_, k) => Array.from({ length: 10 }, (_, column) => {
@@ -35,7 +35,7 @@ export function* ground(parent: Node, mats: CastleMats): Generator<void> {
     flat(tintedRows(apron(r * 1.32, 0.42, seed, x, z).rows!, TILE, () => [1, 1, 1], floorOf), mats.damp, 0.0055);
     flat(standingWater(apron(r, 0.42, seed, x, z), x, z), mats.puddle, 0.0085);
   }
-  kerbs(parent, mats, COBBLED, 203, floorOf, (x, z) => isBuilt(x, z, 0));
+  kerbs(parent, mats, COBBLED, 203, floorOf, (x, z) => isBuilt(x, z, 0) || isSanded(x, z));
   yield;
   land(parent, mats);
   yield;
@@ -79,7 +79,9 @@ const TRODDEN = { worn: [1.16, 1.13, 1.08], earthy: [0.78, 0.62, 0.42], mossy: [
 function trampled(rows: readonly Row[]): Geometry {
   const mixed = (from: readonly number[], to: readonly number[], share: number): number[] => from.map((part, k) => part + (to[k] - part) * share);
   const within01 = (share: number): number => Math.min(1, Math.max(0, share));
-  return tintedRows(rows, COBBLES, (x, z, edge) => {
+  return tintedRows(rows, COBBLES, (x, z, along) => {
+    // (nobody treads earth in where one way's edge lies over another)
+    const edge = COBBLED.filter((paved) => onPaving(paved, x, z)).length > 1 ? 0 : along;
     const [broad, near] = [valueNoise3(x * 0.5, 2.7, z * 0.5, 41), valueNoise3(x * 1.7, 6.1, z * 1.7, 42)];
     const earth = within01((edge - 0.66) * 2.4 + (near - 0.5) * 1.5 + (broad - 0.55) * 1.1);
     const moss = within01((edge - 0.5) * 1.2 + (valueNoise3(x * 0.8, 9.4, z * 0.8, 43) - 0.6) * 4) * 0.75;

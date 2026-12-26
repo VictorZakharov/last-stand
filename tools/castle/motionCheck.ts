@@ -152,8 +152,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     record('nib height', tip.y - ground);
     record('nib across', across);
     record('nib depth', deep);
-    // (a guard's body stands on the walls or in the gate, and a bow's end by his foot as a spear's)
-    record('spear foot', spear.getWorldPosition(new Vec3()).y - guard.position.y - (inside ? UPPER.top : 0));
+    // (a guard's body is at its own floor's height, and a bow's end stands by his foot as a spear's)
+    record('spear foot', spear.getWorldPosition(new Vec3()).y - guard.position.y);
     if (inside) {
       const polish = polished!.worldToLocal(cloth!.getWorldPosition(new Vec3()));
       record('oil along blade', polish.y);

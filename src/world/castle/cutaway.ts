@@ -1,7 +1,7 @@
 // What of the walls, the towers and the keep is left out as they come between the eye and him: each a convex outline up to its
 // top (`Cut`, raising.ts), met by the sight lines to him and to either side of him. What he stands on stays, whatever's over
 // him goes, and what's cut stays cut till it's well clear, so nothing blinks as he walks along it.
-import { Vec3 } from '../../engine/api/index.ts';
+import type { Node, Vec3 } from '../../engine/api/index.ts';
 import type { Cut } from './raising';
 
 /** how far each side of him the sight is kept clear, more for what's cut already, and how high the lines to him end (m) */
@@ -75,12 +75,13 @@ export class CutAway {
     return changed;
   }
 
-  /** All of it back. */
-  whole(): boolean {
+  /** All of it back, but for `open`. */
+  whole(open: readonly Node[] = []): boolean {
     let changed = false;
     for (const { cut } of this.walls) {
-      changed ||= !cut.node.visible;
-      cut.node.visible = true;
+      const shown = !open.includes(cut.node);
+      changed ||= cut.node.visible !== shown;
+      cut.node.visible = shown;
     }
     return changed;
   }

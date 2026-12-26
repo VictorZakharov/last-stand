@@ -2,7 +2,7 @@
 // Those of the ring (data/castlePlan.ts) are stood on: an open floor within merlons, where the walk goes over them, or a
 // roofed storey set back from the walk that goes by it.
 import { byWall, outwardAt, RING, ROOFED, STRETCHES, TOWER, WALLS, type Frame } from '../../data/castlePlan';
-import { Node } from '../../engine/api/index.ts';
+import { Node, Vec2 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { boxWithUV } from '../propKit';
@@ -17,7 +17,11 @@ import { block, band, drumStones, loop, MERLON, opening, put, roundCorbels, TEXE
 function merlon(node: Node, mats: CastleMats, long: number, high: number, slit: boolean): void {
   put(node, boxWithUV(long, high, 0.4, TEXEL), mats.wall, 0, high / 2, 0);
   board(node, long + 0.1, 0.1, 0.52, 0, high, 0, mats.trim, { ease: 0.03, texel: TEXEL });
-  if (slit) fine(board(node, 0.09, 0.42, 0.012, 0, high - 0.6, 0.2, mats.dark, { ease: 0 }));
+  if (!slit) return;
+  fine(board(node, 0.06, 0.44, 0.012, 0, high - 0.62, 0.2, mats.dark, { ease: 0 }));
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 2; k++) fine(board(node, 0.13 + ((k + (side > 0 ? 1 : 0)) % 2) * 0.05, 0.232, 0.05, side * (0.1 + ((k + (side > 0 ? 1 : 0)) % 2) * 0.025), high - 0.64 + k * 0.24, 0.19, mats.trim, { ease: 0.01, texel: TEXEL }));
+  }
 }
 
 /** A round tower `r` across its shaft's half and `high` to its crown, `roofed` with a cone of slates: one that's only looked at. */
@@ -51,6 +55,9 @@ export function cone(parent: Node, r: number, y: number, high: number, mats: Cas
   const node = framed(parent, 0, y, 0);
   eaveFeet(node, mats, r + 0.22, 0.05);
   coneSlates(node, mats, r + 0.42, high, 0, Math.round(r * 10));
+  // (boarded under its eaves: looked up at, the sky showed through its slates)
+  const rise = (0.47 * high) / (r + 0.42);
+  put(node, shapes.lathe([[r - 0.05, rise - 0.03], [r + 0.4, -0.012]].map(([out, up]) => new Vec2(out, up)), Math.max(20, Math.round(r * 14))), mats.boards, 0, 0, 0).castShadow = false;
   board(node, 0.03, 0.9, 0.03, 0, high + 0.34, 0, mats.iron, { ease: 0 });
 }
 
@@ -82,7 +89,8 @@ export function drumTo(parent: Node, mats: CastleMats, r: number, floor: number,
   put(parent, drumStones(r, r, floor - 0.5 - foot), mats.wall, 0, (floor - 0.5 + foot) / 2, 0);
   band(parent, mats, r, foot + 0.02, 0.11, 0.22);
   band(parent, mats, r, floor * 0.6);
-  roundCorbels(parent, mats, r, floor - 0.08, 0.3);
+  // (out past the stones they bear, or only their feet show)
+  roundCorbels(parent, mats, r, floor - 0.08, TOWER.over + 0.04);
   put(parent, drumStones(r + TOWER.over, r + TOWER.over, 0.5), mats.wall, 0, floor - 0.255, 0);
   band(parent, mats, r + TOWER.over, floor - 0.2, 0.06, 0.14);
   slabbed(parent, mats, shapes.circle(r + 0.3, 28), 0, floor + 0.003, 0);

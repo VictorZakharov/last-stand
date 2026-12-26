@@ -2,8 +2,8 @@
 // table, the well, the kitchen's cauldron and herb beds, and Wren's mews; on the lower one Maud's smithy, the stable and the
 // recruits' sand with its pells and its rack; the banners and pennants on the walls, and the lamps. Each piece is a node of its own,
 // stood round by what's drawn of it (world/solids.ts), so a body walks between them.
-import { PLACES } from '../../data/castle';
-import { COURT, KEEP, WALLS } from '../../data/castlePlan';
+import { ARCH, PLACES } from '../../data/castle';
+import { COURT, inFrame, KEEP, WALLS } from '../../data/castlePlan';
 import { Node, Vec3, type Geometry, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
@@ -96,20 +96,21 @@ function watchFire(yard: Yard): void {
     intensity: FIRE_LIGHT.intensity, smoke: 1.6, smokeColour: 0x5a544e, embers: 6,
     bowl: [[-0.3, 0.1], [0, 0.8], [0.12, 0.9]],
   }, updaters);
-  const stack = here.at('firewood', 3.1, -2.2, 0.5);
+  const wood = [4.7, 3.3, 0.94] as const;
+  const stack = here.at('firewood', ...wood);
   woodpile(stack, mats);
   stand(yard, stack);
-  const stump = here.at('chopping block', 3.1, -2.2, 0.5);
+  const stump = here.at('chopping block', ...wood);
   choppingBlock(stump, mats);
   stand(yard, stump, { one: true });
   // (what's just been split, still on the ground: stepped over)
-  const fallen = here.at('split logs', 3.1, -2.2, 0.5);
+  const fallen = here.at('split logs', ...wood);
   splits(fallen, mats);
   walkedPast(fallen);
 }
 
 /** The night's wood stacked between stakes. */
-function woodpile(node: Node, mats: CastleMats): void {
+export function woodpile(node: Node, mats: CastleMats): void {
   const wood = framed(node, 0, 0.08, -0.36);
   logs(wood, mats, 1.45, 5);
   for (const z of [-0.2, 0.18]) board(node, 1.6, 0.08, 0.09, 0, 0, z, mats.timber);
@@ -221,7 +222,7 @@ function well(yard: Yard): void {
 const HUNG: readonly (readonly [nth: number, share: number, long: number])[] = [[7, 0.5, 2.3], [9, 0.3, 2.3], [4, 0.8, 1.9],
   [8, 0.3, 2.3], [0, 0.35, 2.3], [1, 0.4, 2.3]];
 /** the ring's open towers a pennant flies from, and the keep's turrets that have one (which side of its middle, x and z) */
-const FLOWN = [0, 3, 5, 8], KEEP_FLOWN = [[-1, 1], [1, 1], [1, -1]] as const;
+const FLOWN = [0, 3, 5, 8], KEEP_FLOWN = [[-1, 1], [1, -1]] as const;
 
 /** A pennant on a pole `high`, its foot at (x, y, z) of `parent`, turning in the wind. */
 function pennant(parent: Node, { mats, updaters }: Yard, x: number, y: number, z: number, high: number): void {
@@ -255,9 +256,9 @@ function banners(yard: Yard, ward: Ward): void {
   for (const [x, z] of KEEP_FLOWN) pennant(ward.keep, yard, x * KEEP.turret.x, COURT + KEEP.floor + KEEP.roof + 1.4, z * KEEP.turret.z, 5.2);
 }
 
-/** where the ward's lamps stand: two at the foot of the keep's steps, two on the way in from the gate, one by the stable and
- *  one on the way to the kitchens */
-const POSTS = [[-4.9, -10.2], [4.9, -10.2], [4.2, 18.2], [-1.6, 4.2], [15.6, 14.6], [-15.2, -9.2]] as const;
+/** where the ward's lamps stand: two at the foot of the keep's steps, two on the way in from the gate, one beside the arch's
+ *  path and one on the way to the kitchens */
+const POSTS = [[-4.9, -10.2], [4.9, -10.2], [4.2, 18.2], [-1.6, 4.2], inFrame(ARCH, -1.95, 2.9), [-15.2, -9.2]] as const;
 
 function lamps(yard: Yard): PointLight[] {
   const { mats, obstacles, floorAt } = yard;

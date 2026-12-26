@@ -24,9 +24,10 @@ import { bench, gardenLantern, plinth, rotunda, urn } from './gardenStone';
 import { gardenersThings } from './gardenWork';
 import { greenMats, Planting, type GreenMats } from './greenery';
 import { add, at, type Yard } from './kit';
-import { LAND, landHigh, onLand, roughGround } from './land';
+import { BLOSSOMING, fruitTree } from './fruitTrees';
+import { LAND, landHigh, onLand, roughGround, wallFeet } from './land';
 import { depthIn } from './plots';
-import { blossomTree, BLUSH, bush, climbers, ROSE, roseArch, standardRose } from './roses';
+import { BLUSH, bush, climbers, ROSE, roseArch, standardRose } from './roses';
 import type { Ward } from './ward';
 import { stoneKnight } from './warden';
 
@@ -257,6 +258,7 @@ function* woods(yard: Yard, green: GreenMats): Generator<void> {
   rough.userData.mergeApart = true;
   const tussocks = new Planting(145);
   roughGround(rough, tussocks, yard.mats);
+  wallFeet(tussocks);
   tussocks.build(rough, green);
   rough.traverse((one) => { one.castShadow = false; });
 }
@@ -283,7 +285,7 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Gener
   const lanterns = dressing(yard, planting);
   yield;
   for (const [k, [east, south]] of TREES.entries()) {
-    blossomTree(yard, green, east, south, 71 + k * 13);
+    fruitTree(yard, green, ...byFountain(east, south), 71 + k * 13, BLOSSOMING);
     yield;
   }
   yield* woods(yard, green);

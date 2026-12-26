@@ -3,7 +3,7 @@
 // where the rock comes through, and the rough grass, thistles and stones nearest the garden.
 import { valueNoise3 } from '../../core/patterns';
 import { byFountain, RAIL_LINE } from '../../data/castleGarden';
-import { alongLine, COURT, fromWalls, insideRing, WALLS, type Spot } from '../../data/castlePlan';
+import { alongLine, byWall, COURT, fromWalls, insideRing, POSTERN_AT, RING, STRETCHES, WALLS, type Spot } from '../../data/castlePlan';
 import { Attribute, Vec3, type Node } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo } from '../props';
@@ -52,14 +52,27 @@ export function landHigh(x: number, z: number): number {
 export const onLand = (x: number, z: number): boolean => fromWalls(x, z) < -10 && alongLine(ROAD, x, z).off > 6 && alongLine(DITCH.line, x, z).off > DITCH.half + 1
   && !within(RAIL_LINE.map(([east, south]) => byFountain(east * 1.4, south * 1.4)), x, z) && Math.hypot(x - byFountain(0, 0)[0], z - byFountain(0, 0)[1]) > 25;
 
+/** How far out of the land's middle the ring's walls are, the way `way` (m): their middle line. */
+function underWall(way: number): number {
+  let [inside, outside] = [0, 80];
+  while (outside - inside > 0.02) {
+    const r = (inside + outside) / 2;
+    if (insideRing(LAND.x + Math.sin(way) * r, LAND.z + Math.cos(way) * r)) inside = r;
+    else outside = r;
+  }
+  return inside;
+}
+
 /** The pasture. */
 export function land(parent: Node, mats: CastleMats): void {
   const laid = new Laid();
   const colours: number[] = [];
   const spots: Vec3[] = [];
   const steep = (x: number, z: number, y: number): number => Math.max(Math.abs(landHigh(x + 0.8, z) - y), Math.abs(landHigh(x, z + 0.8) - y)) / 0.8;
-  const rows = ROUNDS.map((r) => Array.from({ length: AROUND + 1 }, (_, k) => {
-    const way = (TAU * k) / AROUND;
+  // (none of it inside the walls: it lies higher outside them than the lower ward does within)
+  const nearest = Array.from({ length: AROUND + 1 }, (_, k) => underWall((TAU * k) / AROUND));
+  const rows = ROUNDS.map((round) => Array.from({ length: AROUND + 1 }, (_, k) => {
+    const way = (TAU * k) / AROUND, r = Math.max(round, nearest[k]);
     const [x, z] = [LAND.x + Math.sin(way) * r, LAND.z + Math.cos(way) * r];
     const at = new Vec3(x, landHigh(x, z), z);
     const [broad, near] = [valueNoise3(x * 0.07, 8.3, z * 0.07, 31), valueNoise3(x * 0.31, 4.9, z * 0.31, 32)];
@@ -67,7 +80,7 @@ export function land(parent: Node, mats: CastleMats): void {
     const dry = Math.min(1, Math.max(0, (broad - 0.5) * 3.2)), wet = Math.min(1, Math.max(0, (0.42 - broad) * 3.4));
     const light = 0.7 + 0.22 * (near - 0.5);
     const foot = Math.max(0, 1 - Math.abs(-fromWalls(x, z) - WALLS.thick) / 2.4);
-    const green = [light * (0.86 + 0.42 * dry - 0.22 * wet + 0.1 * foot), light * (1 + 0.04 * dry - 0.16 * wet - 0.12 * foot), light * (0.78 - 0.08 * dry - 0.12 * wet)];
+    const green = [light * (0.93 + 0.36 * dry - 0.22 * wet + 0.1 * foot), light * (0.87 + 0.04 * dry - 0.12 * wet - 0.1 * foot), light * (0.76 - 0.08 * dry - 0.12 * wet)];
     // (the rock where it's steep, the road's ruts and its verge)
     const bare = eased((steep(x, z, at.y) - 0.62 + (near - 0.5) * 0.5) * 2.2), road = 1 - eased((alongLine(ROAD, x, z).off - 1.4 + (near - 0.5)) / 1.1);
     const rock = [0.74, 0.62, 0.72].map((part) => part * (0.78 + 0.5 * near)), earth = [1.16, 0.86, 0.72].map((part) => part * (0.72 + 0.2 * near));
@@ -75,7 +88,7 @@ export function land(parent: Node, mats: CastleMats): void {
     spots.push(at);
     return laid.corner(at, new Vec3(0, 1, 0), x / 5, -z / 5);
   }));
-  const covered = (k: number): boolean => insideRing(spots[k].x, spots[k].z, 0.4);
+  const covered = (k: number): boolean => insideRing(spots[k].x, spots[k].z, -0.05);
   for (let row = 1; row < rows.length; row++) {
     for (let k = 1; k <= AROUND; k++) {
       const corners = [rows[row - 1][k - 1], rows[row - 1][k], rows[row][k], rows[row][k - 1]] as const;
@@ -123,6 +136,23 @@ function bridge(parent: Node, mats: CastleMats): void {
   }
   const planks = Math.round(long / 0.34);
   for (let k = 0; k < planks; k++) board(node, half * 2, 0.07, 0.32, 0, -0.06 + (k % 3) * 0.004, ((k + 0.5) / planks - 0.5) * long, mats.planks, { texel: TEXEL });
+}
+
+/** The rough grass along the walls' feet outside, thick against the stone, where nobody scythes. */
+export function wallFeet(planting: Planting): void {
+  const rng = mulberry(808);
+  RING.forEach((_, nth) => {
+    const many = Math.round(STRETCHES[nth] * 5);
+    for (let k = 0; k < many; k++) {
+      const off = 0.1 + rng() ** 2 * 2.6;
+      const { x, z } = byWall(nth, ((k + rng()) / many) * STRETCHES[nth], -WALLS.thick / 2 - off);
+      if (alongLine(ROAD, x, z).off < 3.4 || Math.hypot(x - POSTERN_AT.x, z - POSTERN_AT.z) < 5) continue;
+      const y = landHigh(x, z);
+      planting.grass(x, y - 0.02, z, 0.52 + rng() * 0.3 - off * 0.09, [0x9db75c, 0x86a34c, 0xb0b267, 0x7c9a48][k % 4]);
+      // (a dock or a nettle here and there)
+      if (k % 9 === 0) planting.tuft(x, y + 0.1, z, 0.3 + rng() * 0.2, k % 2 ? 0x8ba35a : 0x7c9450);
+    }
+  });
 }
 
 /** What grows rough and lies about just past the garden's balustrade. */

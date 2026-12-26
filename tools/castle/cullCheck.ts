@@ -40,7 +40,8 @@ export async function cullCheck(names: string[], keep: boolean, { look, viewOf, 
   const pictures: Record<string, string> = {};
   const measured: string[] = [];
   const faults: string[] = [];
-  const stands = names.length ? names.map((name) => ({ name, view: viewOf(name) })) : keep ? sightStands() : wardStands();
+  const asked = names.map((name) => ({ name, view: viewOf(name) }));
+  const stands = asked.length ? asked : keep ? sightStands() : wardStands();
   const seen = (view: View): Promise<Settled> => settledFrame(look, view);
   let [kept, whole] = [0, 0];
   for (const { name, view } of stands) {

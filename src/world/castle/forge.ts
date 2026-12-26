@@ -1,6 +1,7 @@
 // Maud's forge: dressed stones in courses round its ash hole, the hearth's pan under its hood and its stack, and the great
 // bellows on their lever (smithy.ts stands them and lights the fire).
-import { Node, Vec3 } from '../../engine/api/index.ts';
+import type { Frame } from '../../data/castlePlan';
+import { type Geometry, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid, newOutline, sawnOut } from './eased';
@@ -23,6 +24,13 @@ function course(node: Node, mats: CastleMats, from: number, to: number, y: numbe
       { ease: 0.024, texel: TEXEL });
     left = Math.max(left, right);
   }
+}
+
+/** What the camera keeps off at a forge stood in `frame` (`Wall`'s 'beyond'): from its hearth up to its stack. With him a
+ *  stride before the fire it stood under the hood, and the lip was a black bar across his back. */
+export function forgeMet({ x, z, turn }: Frame): { geometry: Geometry; at: Mat4 } {
+  const geometry = shapes.box(2, 2.6, 1.84).translate(-0.02, 2.15, 0);
+  return { geometry, at: new Mat4().makeRotationY(turn).setPosition(x, 0, z) };
 }
 
 /** The forge (its frame: the wall behind it at -x, the fire at x = 0.2): a hearth of stones with its ash hole, a hood on
@@ -88,8 +96,7 @@ export function forge(node: Node, mats: CastleMats): void {
   const stack = framed(node, -0.5, 0, 0);
   block(stack, 0.726, 3.62, 0.726, 0, head - 0.03, 0, mats.wall);
   for (const [y, out] of [[head - 0.04, 0.06], [4.4, 0.05], [6.42, 0.07]]) board(stack, 0.72 + out * 2, 0.13, 0.72 + out * 2, 0, y, 0, mats.trim, { ease: 0.03 });
-  for (const side of [-1, 1]) vessel(stack, [[0.15, 0], [0.135, 0.05], [0.115, 0.3], [0.14, 0.34], [0.14, 0.38], [0.1, 0.38], [0.095, 0.1]], 0, 6.75,
-    side * 0.17, mats.clay, 12);
+  vessel(stack, [[0.23, 0], [0.21, 0.06], [0.17, 0.42], [0.2, 0.47], [0.2, 0.53], [0.145, 0.53], [0.14, 0.12]], 0, 6.545, 0, mats.clay, 16);
 }
 
 /** The great bellows (their nose to +z): two pear-shaped boards, the leather folded between them, on a trestle, a pole

@@ -13,8 +13,8 @@ import { put, TEXEL } from './wallwork';
 export const STUMP = 0.45;
 
 /** Something a body, an arrow or the camera meets, on one floor of the two alone where it's `aloft` or not; a `line` keeps a
- *  body off and nothing else. */
-export interface Solid { geometry: Geometry; at: Mat4; name: string; aloft?: boolean; line?: boolean }
+ *  body off and nothing else, and the camera goes through one while `passes` says so. */
+export interface Solid { geometry: Geometry; at: Mat4; name: string; aloft?: boolean; line?: boolean; passes?: () => boolean }
 
 /** A part left out while it hides him: its outline from above (convex), how high it stands, and what it stands on, with which
  *  it goes. */
@@ -51,7 +51,8 @@ export const rounded = (r: number, x = 0, z = 0): Spot[] =>
   Array.from({ length: 12 }, (_, k) => [x + Math.sin((TAU * k) / 12) * r, z + Math.cos((TAU * k) / 12) * r] as const);
 
 /** What's met of a box in `frame`. */
-export function meetBox({ solids }: Raising, frame: Frame, name: string, { x, y, z }: Reach, how: { aloft?: boolean; line?: boolean } = {}): void {
+export function meetBox({ solids }: Raising, frame: Frame, name: string, { x, y, z }: Reach,
+  how: Pick<Solid, 'aloft' | 'line' | 'passes'> = {}): void {
   const geometry = shapes.box(x[1] - x[0], y[1] - y[0], z[1] - z[0]).translate((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2);
   solids.push({ geometry, at: new Mat4().makeRotationY(frame.turn).setPosition(frame.x, 0, frame.z), name, ...how });
 }

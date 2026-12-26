@@ -312,6 +312,18 @@ function sweep(
   }
 }
 
+/** How far apart two faces of one way lie (m), from the middle of one to the other's by the larger one's plane. A
+ *  small face's own plane is a millimetre or more out by the time it's measured from the place's middle, 50 m off. */
+function apart(corners: Float32Array, normals: Float32Array, boxes: Float32Array, one: number, other: number): number {
+  const size = (face: number): number => [0, 1, 2].reduce((sum, k) => (
+    sum + boxes[face * 6 + 3 + k] - boxes[face * 6 + k]), 0);
+  const larger = size(one) >= size(other) ? one : other;
+  const middle = (face: number, k: number): number => (
+    corners[face * 9 + k] + corners[face * 9 + 3 + k] + corners[face * 9 + 6 + k]) / 3;
+  return Math.abs([0, 1, 2].reduce((sum, k) => (
+    sum + normals[larger * 3 + k] * (middle(one, k) - middle(other, k))), 0));
+}
+
 /** Every two parts of `faces` that share a plane where it's seen, the largest first. */
 export function sharedPlanes(faces: Faces): Shared[] {
   const { corners, parts } = faces;
@@ -319,7 +331,7 @@ export function sharedPlanes(faces: Faces): Shared[] {
   const boxes = boxesOf(corners);
   const lying = new Map<string, Lying[]>();
   const pair = (one: number, other: number): void => {
-    if (!near(boxes, one, other)) return;
+    if (!near(boxes, one, other) || apart(corners, planes.normals, boxes, one, other) > FIGHTS) return;
     const normal: Point = [0, 1, 2].map((k) => planes.normals[one * 3 + k]) as Point;
     const axis = [0, 1, 2].reduce((most, k) => (Math.abs(normal[k]) > Math.abs(normal[most]) ? k : most), 0);
     const both = clipped(flattened(corners, one, axis), flattened(corners, other, axis));

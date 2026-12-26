@@ -24,6 +24,7 @@ import { skyLightLines, turnToSkyLight } from './skyLight';
 import { foesAt } from './death';
 import { crowdPlaces } from './crowd';
 import { Vec3 } from './sceneApi.ts';
+import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 import { setQuality } from '../../../src/core/quality';
 import type { QualityLevel } from '../../../src/data/quality';
 import { bindKnown, pressing, skillNamed } from './cast';
@@ -36,6 +37,8 @@ export interface RustCommand {
   biome: BiomeId;
   view: ViewMode;
   at?: [number, number];
+  /** how high the floor he stands on is, where the room has one over another (m) */
+  floor?: number;
   frames: number;
   /** foes stood before the hero (not in the village) */
   foes: number;
@@ -144,7 +147,8 @@ async function standInRoom(lab: Lab, command: RustCommand, problems: string[]): 
   const said = await inAndOut(lab, command.room as RoomId, problems);
   if (command.at) {
     const [x, z] = command.at;
-    G.player.place(new Vec3(x, 0, z), G.player.facing);
+    setAloft(aloftAt(command.floor ?? 0));
+    G.player.place(new Vec3(x, groundHeight(x, z), z), G.player.facing);
     await lab.step(TURN_FRAMES);
     const { pos } = G.player;
     const off = Math.hypot(pos.x - x, pos.z - z);

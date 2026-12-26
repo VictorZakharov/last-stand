@@ -5,7 +5,7 @@
 // (first: it and the labels' layer import each other, and only this way round is either made in time)
 import '../../src/ui/overlay/glyphs';
 import { TALK_SHOTS } from '../../src/data/talkShots';
-import { HemisphereLight, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
+import { HemisphereLight, Raycaster, Vec2, Vec3, World, type Node } from '../../src/engine/api/index.ts';
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
 import { useQuality } from '../../src/core/quality';
@@ -40,7 +40,7 @@ import { initUIScale } from '../../src/ui/scale';
 import { lightReply, repliesAt, writeLines, writeReplies, writeSpeaker } from '../../src/ui/screens/talk/talkCard';
 import { TALK } from '../../src/ui/screens/talk/talkSheet';
 import { scholarTalk } from '../../src/world/houses/library';
-import { castleBodies, castleTalk } from '../../src/world/castle/talking';
+import { castleBodies, castleHeads, castleTalk } from '../../src/world/castle/talking';
 import { talkMugs, type TalkMugs } from '../../src/world/talkMugs';
 import { keeperTalk } from '../../src/world/tavernKeeper';
 import type { Room } from '../../src/world/rooms';
@@ -81,18 +81,17 @@ const BY_DOOR = 3;
 /** how far off him the hero stands, over Odo's counter and beside the others (m) */
 const ACROSS = 1.75;
 const BESIDE = 1.6;
-/** met away from his place: how far he may go on as he stops (m), how far off the camera he may face (rad), how high
- *  his face is (m) and how far from the picture's middle it may be (of half of it) */
+/** met away from his place: how far he may go on as he stops (m), and how far off the camera he may face (rad) */
 const AWAY_BY = 0.9;
 const AT_HOME = 0.3;
 const STAYS_WITHIN = 0.6;
 const FACES_WITHIN = 0.6;
-const FACE_HIGH = 1.6;
-const IN_VIEW = 0.8;
 /** the wheel turned all the way in: its notches, the frames the lens then takes, and how much larger he is by then, or
  *  what share his head has of the height over the words or of the screen's width (Odo's hat, turned or not, spans an
  *  upright phone's as it is, and an upright tablet's words leave him half the height) */
 const WHEEL = { notches: 16, settles: 60, larger: 1.25, tall: 0.6, wide: 0.58 };
+/** a face's middle over its neck's top (m) */
+const OVER_NECK = new Vec3(0, 0.1, 0);
 const metAt = new Vec3();
 /** how much fuller the room's sky lights it than the staged rig: without the game's bounced light
  *  its corners are black */
@@ -147,7 +146,7 @@ async function boot(): Promise<void> {
   for (let k = 0; k < SETTLES; k++) run();
   // (his head on him: he isn't seen till then)
   if (!HELD) {
-    for (const until = Date.now() + WHOLE_MOST; !wornBy()?.real && Date.now() < until;) {
+    for (const until = Date.now() + WHOLE_MOST; !wornBy()?.real && !castleHeads.size && Date.now() < until;) {
       run();
       await pause();
     }
@@ -270,14 +269,14 @@ const bodyOf = (): Node => (room.odo?.()?.root ?? room.keeper?.()?.root ?? room.
 
 /** The heads he has, and what the one he wears hangs from. */
 const wornBy = () => (room.odo?.() ?? room.keeper?.() ?? room.folk?.())?.worn;
-const headJoint = (): Node => wornBy()?.real?.root ??
+const headJoint = (): Node => castleHeads.get(lastTo) ?? wornBy()?.real?.root ??
   headOf(HOUSE_OBJECTS.find((o) => o.room === G.arena.room && SPEAKERS[o.id])!)!;
 
 /** What's wrong with how his head stands in the picture: cut by the screen's edge, or under the
  *  words or the questions. */
 function headFaults(when: string): string[] {
   const head = headOnScreen(headJoint()), found: string[] = [];
-  if (!wornBy()?.real) found.push('he has no head on');
+  if (!castleHeads.has(lastTo) && !wornBy()?.real) found.push('he has no head on');
   if (head.behind) return [...found, `his head is behind the camera ${when}`];
   const over = Math.min(head.top, innerHeight - head.bottom) / innerHeight;
   const beside = Math.min(head.left, innerWidth - head.right) / innerWidth;
@@ -407,10 +406,28 @@ function awayFaults(): string[] {
   const ahead = new Vec3(0, 0, 1).transformDirection(bodyOf().matrixWorld);
   const off = Math.abs(ahead.angleTo(eye.sub(at).setY(0)));
   if (off > FACES_WITHIN) found.push(`he faces ${off.toFixed(2)} rad off the camera`);
-  const face = bodyOf().getWorldPosition(new Vec3());
-  face.setY(face.y + FACE_HIGH).project(G.camera);
-  if (Math.abs(face.x) > IN_VIEW || Math.abs(face.y) > IN_VIEW) found.push('his face is out of the picture');
   return found;
+}
+
+/** The body of the one talked to: whoever goes their round, or the one the room is for. */
+const talkedTo = (id: string): Node => castleBodies.get(id) ?? bodyOf();
+
+/** What of the room stands between the camera and the face of the one talked to. */
+function hiddenFaults(id: string): string[] {
+  const eye = G.camera.getWorldPosition(new Vec3());
+  const face = headJoint().getWorldPosition(new Vec3()).add(OVER_NECK);
+  const sight = new Raycaster(eye, face.clone().sub(eye).normalize(), 0.05, face.distanceTo(eye) - 0.25);
+  const others = room.group.children.filter((child) => child.visible && !holds(child, talkedTo(id)));
+  const before = sight.intersectObjects(others, true)[0];
+  if (!before) return [];
+  const name = before.object.name || before.object.parent?.name || 'something';
+  return [`"${name}" stands before his face, ${before.distance.toFixed(2)} m from the camera`];
+}
+
+/** Whether `node` is `within`, or holds it. */
+function holds(node: Node, within: Node): boolean {
+  for (let up: Node | null = within; up; up = up.parent) if (up === node) return true;
+  return false;
 }
 
 /** What leaves the window or lies over something else, and a reply too small for a finger. */
@@ -451,6 +468,15 @@ export interface Shown { picture: string; near: string; faults: string[] }
 
 /** who the last scene talked to, and the frames the camera takes back from it */
 let lastTo = '';
+/** the canary's: the camera stood this far lower, at his legs (m) */
+const AT_HIS_LEGS = 1.1;
+
+/** What's found wrong with the camera at his legs, as Highwarden's talks had it on its upper court. */
+function misframed(): string[] {
+  G.camera.position.y -= AT_HIS_LEGS;
+  return headFaults("with the camera at his legs");
+}
+
 const GOES_BACK = 70;
 
 async function show(name: string, touch: boolean): Promise<Shown> {
@@ -476,7 +502,7 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   for (let k = 0; k < COMES_IN; k++) run();
   const missing = await settled();
   const picture = pictured('image/png');
-  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : []), ...headFaults('at rest')];
+  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : []), ...headFaults('at rest'), ...hiddenFaults(SCENES[name].speaker)];
   if (!cameBack) found.push('he never came back to his place');
   found.push(...await wheelIn(), ...faults(touch).map((fault) => `${fault}, with the wheel in`));
   const near = pictured('image/png');
@@ -634,4 +660,4 @@ function squareRound(round: number): { left: number; top: number; width: number;
 }
 
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film, faces, say, release: releaseHeld } });
+Object.assign(window, { talkStage: { booted, show, film, faces, say, misframed, release: releaseHeld } });

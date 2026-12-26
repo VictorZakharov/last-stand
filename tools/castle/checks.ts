@@ -155,7 +155,7 @@ const PINCH = 0.75;
 /** a cell of an upper floor asked whether there's a floor there at all (m) */
 const HOLE = 0.125;
 
-/** Where the upper floor is open to the one under it, a pair of triangles a run of it: no floor of its own to be walked. */
+/** Where the upper floor is open to the one under it, a pair of triangles a run of it: no floor to be walked. */
 function holes(half: { x: number; z: number }): Ground['drawn'] {
   const found: Ground['drawn'] = [];
   const { from } = upperFloor()!;
@@ -189,7 +189,8 @@ function walkCheck(room: Room, parts: readonly Part[], inside: boolean, ground: 
 /** a body's pace as the stairs are climbed, the most it may rise, and the least it must bring him on (m) */
 const CLIMB = { pace: 0.05, rise: 0.25, least: 0.004 };
 
-/** A body walked on to `point` from `at`, which goes with him, aimed again each step: what held or dropped him, if anything. */
+/** A body walked on to `point` from `at`, which goes with him, aimed again each step: what held or dropped him, if
+ *  anything. */
 function climbTo(at: { x: number; z: number }, [x, z]: readonly [number, number], from: number): string | undefined {
   let height = from;
   const spot = (): string => `${at.x.toFixed(2)}, ${at.z.toFixed(2)}, ${height.toFixed(2)} m up`;
@@ -198,7 +199,9 @@ function climbTo(at: { x: number; z: number }, [x, z]: readonly [number, number]
     at.z += ((z - at.z) / far) * CLIMB.pace;
     const [wantX, wantZ] = [at.x, at.z];
     resolveWorld(at, HERO_RADIUS);
-    if (Math.hypot(x - at.x, z - at.z) > far - CLIMB.least) return `held at ${spot()}, pushed from ${wantX.toFixed(2)}, ${wantZ.toFixed(2)}`;
+    if (Math.hypot(x - at.x, z - at.z) > far - CLIMB.least) {
+      return `held at ${spot()}, pushed from ${wantX.toFixed(2)}, ${wantZ.toFixed(2)}`;
+    }
     const next = groundHeight(at.x, at.z);
     if (Math.abs(next - height) > CLIMB.rise) return `${(next - height).toFixed(2)} m in a step at ${spot()}`;
     height = next;
@@ -211,7 +214,10 @@ function climbTo(at: { x: number; z: number }, [x, z]: readonly [number, number]
 function climbed(): string[] {
   const { stair, others = [] } = upperFloor()!;
   const lines: string[] = [];
-  const ways = [stair, ...others].flatMap((up) => [{ way: [...up], goesUp: true }, { way: [...up].reverse(), goesUp: false }]);
+  const ways = [stair, ...others].flatMap((up) => [
+    { way: [...up], goesUp: true },
+    { way: [...up].reverse(), goesUp: false },
+  ]);
   const floorAt = ([x, z]: readonly [number, number], up: boolean): number => onStorey(up, () => groundHeight(x, z));
   for (const { way, goesUp } of ways) {
     const at = { x: way[0][0], z: way[0][1] };
@@ -225,7 +231,9 @@ function climbed(): string[] {
       return met;
     }).find((met) => met);
     if (wrong) lines.push(`${named}: ${wrong}`);
-    else if (Math.abs(height - ends) > 0.01) lines.push(`${named}: ends ${height.toFixed(2)} m high, not ${ends.toFixed(2)}`);
+    else if (Math.abs(height - ends) > 0.01) {
+      lines.push(`${named}: ends ${height.toFixed(2)} m high, not ${ends.toFixed(2)}`);
+    }
   }
   standAt(0);
   return lines;
@@ -258,7 +266,8 @@ function laidOn(parts: readonly Part[], inside: boolean, up: boolean): Laid {
   for (let face = 0; face < owners.length; face++) {
     if (parts[owners[face]].trodden) continue;
     // (what's all under an upper floor is nothing to it)
-    if (up && Math.max(corners[face * 9 + 1], corners[face * 9 + 4], corners[face * 9 + 7]) < upperFloor()!.from) continue;
+    const highest = Math.max(corners[face * 9 + 1], corners[face * 9 + 4], corners[face * 9 + 7]);
+    if (up && highest < upperFloor()!.from) continue;
     const into = parts[owners[face]].past ? past : drawn;
     into.push(...inBand(corners, face));
   }
@@ -280,12 +289,18 @@ function laidOn(parts: readonly Part[], inside: boolean, up: boolean): Laid {
   return { faces, drawn, past };
 }
 
+/** Where a walk of a floor starts: by its door or its arch, on the gallery, on the walls. */
+function startOf(inside: boolean, up: boolean): FloorPoint {
+  if (inside) return up ? { x: 4.9, z: 4 } : { x: 0, z: 10.2 };
+  const { x, z } = up ? byWall(2, 12, 0.2) : ARRIVE;
+  return { x, z };
+}
+
 /** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
 function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boolean, up: boolean): Walked {
   const { faces, drawn, past } = laid;
   const half = reachOf(inside);
-  const onWalk = byWall(2, 12, 0.2);
-  const start = inside ? (up ? { x: 4.9, z: 4 } : { x: 0, z: 10.2 }) : up ? { x: onWalk.x, z: onWalk.z } : { x: ARRIVE.x, z: ARRIVE.z };
+  const start = startOf(inside, up);
   const walked = walkOver({
     drawn, past, half, from: start, radius: HERO_RADIUS,
     resolve: (at) => {
@@ -384,16 +399,18 @@ const EYES = 9.5;
 /** Whether a doubled face as big as `area` at `y` is big enough to be seen from the nearest he comes to it. */
 const bigEnough = (area: number, y: number): boolean => area >= SEEN_AREA * Math.max(1, y - EYES) ** 2;
 
-/** Whether a face turned down at (x, y, z) lies on a floor: the ground, or the walls' walk and what's stepped up from it. */
+/** Whether a face turned down at (x, y, z) lies on a floor: the ground, or the walls' walk and what's stepped up
+ *  from it. */
 function onFloor(x: number, y: number, z: number): boolean {
   const near = [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]];
-  const highest = (up: boolean): number => onStorey(up, () => Math.max(...near.map(([dx, dz]) => groundHeight(x + dx, z + dz))));
+  const highest = (up: boolean): number => (
+    onStorey(up, () => Math.max(...near.map(([dx, dz]) => groundHeight(x + dx, z + dz)))));
   if (y <= highest(false) + 0.004) return true;
   return !!upperFloor() && y > WALLS.walk - 0.01 && y <= highest(true) + 0.004;
 }
 
-/** The surfaces lying on each other. (What faces down onto the ground, or under it, is never seen, and two undersides of one
- *  stone show no seam.) */
+/** The surfaces lying on each other. (What faces down onto the ground, or under it, is never seen, and two
+ *  undersides of one stone show no seam.) */
 function faceCheck(parts: readonly Part[]): string[] {
   return sharedPlanes(facesOf(parts))
     .filter(({ one, other, area, at: [x, y, z], way }) => {
@@ -546,7 +563,8 @@ function lookedOver(room: Room, parts: Part[], inside: boolean): Checked {
   if (!raised.felt || raised.lines.length < raised.felt - found.seats.length) found.blind.push('seats');
   const drawnOut = room.seats.filter(({ entry }) => entry).length;
   if (entryCheck(room.seats, room.obstacles, 3).length < drawnOut) found.blind.push('ways in to the seats');
-  const big = parts.find(({ name, mesh }) => name.includes(inside ? 'west' : 'castle wall 2') && mesh.geometry.type !== '' && !mesh.name)!;
+  const wall = inside ? 'west' : 'castle wall 2';
+  const big = parts.find(({ name, mesh }) => name.includes(wall) && mesh.geometry.type !== '' && !mesh.name)!;
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);
   twin.matrixWorld.copy(big.mesh.matrixWorld);
   if (!faceCheck([big, { ...big, mesh: twin }]).length) found.blind.push('faces');

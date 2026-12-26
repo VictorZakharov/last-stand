@@ -34,8 +34,12 @@ function passage(wide: number, deep: number, { half, spring } = PASSAGE): Geomet
   outline.lineTo(wide / 2, spring + half);
   outline.lineTo(-wide / 2, spring + half);
   const geometry = shapes.extrude(outline, { depth: deep, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -deep / 2);
-  const { uv } = geometry.attributes;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * TEXEL, uv.getY(i) * TEXEL);
+  // (its courses level on every side: as cut, they stood on end round its flanks)
+  const { uv, position, normal } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    const flank = Math.abs(normal.getX(i)) > 0.5;
+    uv.setXY(i, (flank ? position.getZ(i) : position.getX(i)) * TEXEL, position.getY(i) * TEXEL);
+  }
   return vaulted(geometry, 0, half, spring);
 }
 

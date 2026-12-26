@@ -22,19 +22,30 @@ export type Row = readonly { at: WardSpot; edge: number }[];
 /** how many cells a way's paving is laid across in */
 const ACROSS = 9;
 
-/** A way `half` wide each side of its middle, smoothly along `through`, its edges wandering `by`. */
-export function way(half: number, by: number, through: readonly WardSpot[]): Paved {
+/** over how much of a way's end it widens to what it comes to (m) */
+const WIDENS = 2.6;
+
+/** A way `half` wide each side of its middle, smoothly along `through`, its edges wandering `by`; as wide as the steps or the
+ *  gate it leaves (`from`) or comes to (`to`), its edges steady there. */
+export function way(half: number, by: number, through: readonly WardSpot[], { from, to }: { from?: number; to?: number } = {}): Paved {
   const line = smoothLine(through, 24);
   // (its spots half a metre apart, whatever the bends)
   const spots: WardSpot[] = [line[0]];
   for (const spot of line) if (Math.hypot(spot[0] - spots[spots.length - 1][0], spot[1] - spots[spots.length - 1][1]) >= 0.5) spots.push(spot);
-  spots.push(line[line.length - 1]);
+  // (its end in place of a spot right by it: laid twice, the last step had no length, and no way to go)
+  const end = line[line.length - 1], before = spots[spots.length - 1];
+  if (spots.length > 1 && Math.hypot(end[0] - before[0], end[1] - before[1]) < 0.1) spots.pop();
+  spots.push(end);
   const seed = through[0][0];
   const edge = (side: number): WardSpot[] => spots.map(([x, z], k) => {
     const [[ax, az], [bx, bz]] = [spots[Math.max(0, k - 1)], spots[Math.min(spots.length - 1, k + 1)]];
     const long = Math.hypot(bx - ax, bz - az);
     const share = k * 0.5;
-    const across = side * (half + by * Math.sin(share * 0.55 + side * 2) + by * 0.5 * Math.sin(share * 1.3 + side + seed));
+    let wide = half + by * Math.sin(share * 0.55 + side * 2) + by * 0.5 * Math.sin(share * 1.3 + side + seed);
+    for (const [end, away] of [[from, k * 0.5], [to, (spots.length - 1 - k) * 0.5]] as const) {
+      if (end !== undefined && away < WIDENS) wide += (end - wide) * (0.5 + 0.5 * Math.cos((Math.PI * away) / WIDENS));
+    }
+    const across = side * wide;
     return [x - ((bz - az) / long) * across, z + ((bx - ax) / long) * across] as const;
   });
   const [left, right] = [edge(-1), edge(1)];

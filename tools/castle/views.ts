@@ -70,12 +70,15 @@ export const VIEWS: Record<string, View> = {
   court: seen([12, -5], [-14, -13], 2.6, 2.6, 66),
   fire: at(PLACES.fire, [3.4, 2.4, 4.2]),
   fountain: near(byFountain(0, 0), [4.6, COURT + 2.5, 4.2], COURT + 1.3, 50),
-  garden: { from: [GARDEN.x0 + 1.4, COURT + 3.4, GARDEN.z + 0.9], to: [GARDEN.x1, COURT + 0.6, GARDEN.z - 0.6], fov: 66 },
-  gardenback: { from: [GARDEN.x1 - 1.2, COURT + 3.6, GARDEN.z + 4.6], to: [GARDEN.x0, COURT + 3.4, GARDEN.z - 3], fov: 66 },
+  garden: {
+    from: [GARDEN.x0 + 1.4, COURT + 3.4, GARDEN.z + 0.9], to: [GARDEN.x1, COURT + 0.6, GARDEN.z - 0.6], fov: 66,
+  },
+  gardenback: {
+    from: [GARDEN.x1 - 1.2, COURT + 3.6, GARDEN.z + 4.6], to: [GARDEN.x0, COURT + 3.4, GARDEN.z - 3], fov: 66,
+  },
   gardener: near(byFountain(1.3, 9.4), [2.5, COURT + 1.7, -0.9], COURT + 1.1, 46),
   gardenover: { from: [GARDEN.x + 5, 26, GARDEN.z + 27], to: [GARDEN.x - 5, COURT, GARDEN.z - 3], fov: 52 },
   gate: seen([2.4, 11], [7, 24], 2.2, 3.2, 62),
-  gateout: { from: [7, 2.4, 41], to: [7, 4.4, 26], fov: 66 },
   inner: seen([-4, 12.6], [-5, 1.2], 2.2, 2.6, 62),
   keep: seen([0.6, 4], [0, -16], 2.2, 7.6, 70),
   keepback: { from: [14, 9, -58], to: [-2, 7, -40], fov: 66 },

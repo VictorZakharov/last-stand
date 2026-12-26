@@ -251,8 +251,8 @@ function log(node: Node, mats: CastleMats, r: number, long: number, sawn: Materi
   const sides = 10;
   add(node, shapes.cylinder(r, r, long, sides, 1, true).rotateX(Math.PI / 2), mats.bark);
   for (const end of [-1, 1]) {
-    const faces: [Geometry, Material, number][] = [[shapes.circle(r, sides), sawn, 0], [shapes.ring(r * 0.86, r, sides), mats.bark, 0.0015],
-      [shapes.ring(r * 0.46, r * 0.52, sides), mats.timber, 0.0015]];
+    const faces: [Geometry, Material, number][] = [[shapes.circle(r, sides), sawn, 0], [shapes.ring(r * 0.86, r, sides), mats.bark, 0.0026],
+      [shapes.ring(r * 0.46, r * 0.52, sides), mats.timber, 0.0026]];
     for (const [shape, material, proud] of faces) {
       fine(add(node, shape, material, 0, 0, end * (long / 2 + proud))).rotation.y = end < 0 ? Math.PI : 0;
     }

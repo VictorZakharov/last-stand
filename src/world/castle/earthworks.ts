@@ -3,13 +3,13 @@
 // what's dropped on it: straw by the horses, chips by the wood, clinker by the forge, stones along the ways' edges.
 import { valueNoise3 } from '../../core/patterns';
 import { PLACES, SAND_R, type WardSpot } from '../../data/castle';
-import { COURT, fromWalls, inFrame, insideRing, KEEP, STEPS, terraceAt, type Frame } from '../../data/castlePlan';
+import { COURT, fromWalls, inFrame, insideRing, KEEP, RAMP_GATE, STEPS, terraceAt, type Frame } from '../../data/castlePlan';
 import { Attribute, Bezier2Curve3, Geometry, Vec3, type Node } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import type { CastleMats } from './mats';
 import { put } from './wallwork';
-import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
+import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, pavedByOne, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
 
 type Tint = readonly [number, number, number];
 /** Whether a spot is paved, sanded or built over: nothing's laid on it. */
@@ -88,8 +88,12 @@ function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<vo
   const colours: number[] = [];
   const [x0, x1, z0, z1] = SHEET;
   const [across, down] = [Math.ceil((x1 - x0) / CELL), Math.ceil((z1 - z0) / CELL)];
-  // (where its edge under the terrace is at x: the court's stops at the head of its steps)
-  const edgeAt = (x: number): number => (up ? (Math.abs(x - STEPS.x) < STEPS.half + 0.4 ? STEPS.head : terraceAt(x) + 0.35) : terraceAt(x) - 0.35);
+  // (where its edge under the terrace is at x: the court's stops at the head of its steps, and runs out to the ramp's)
+  const edgeAt = (x: number): number => {
+    if (!up) return terraceAt(x) - 0.35;
+    if (Math.abs(x - STEPS.x) < STEPS.half + 0.4) return STEPS.head;
+    return terraceAt(x) + (x > RAMP_GATE.x - RAMP_GATE.half - 0.3 && x < RAMP_GATE.x + 0.4 ? 0.9 : 0.35);
+  };
   const spots = Array.from({ length: (across + 1) * (down + 1) }, (_, k): { x: number; z: number; past: boolean } => {
     const [x, z] = [x0 + (k % (across + 1)) * CELL, z0 + Math.floor(k / (across + 1)) * CELL];
     const edge = edgeAt(x);
@@ -101,19 +105,21 @@ function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<vo
     if (corner === undefined) {
       const { x, z } = spots[k];
       colours.push(...tint(x, z));
-      corner = made.corner(new Vec3(x, up ? COURT : 0, z), UP, x / TILE, -z / TILE);
+      // (its picture pushed about, or the same marks stand in rows over the open yard)
+      const [u, v] = [7.3, 2.6].map((seed) => (valueNoise3(x * 0.17, seed, z * 0.17, 23) - 0.5) * 0.62);
+      corner = made.corner(new Vec3(x, up ? COURT : 0, z), UP, x / TILE + u, -z / TILE + v);
       corners.set(k, corner);
     }
     return corner;
   };
-  const unseen = ({ x, z }: { x: number; z: number }): boolean => !insideRing(x, z, 0.3) || isPaved(x, z)
+  const unseen = ({ x, z }: { x: number; z: number }): boolean => !insideRing(x, z, 0.3)
     || (Math.abs(x - KEEP.x) < KEEP.half && Math.abs(z - KEEP.z) < KEEP.deep);
   for (let row = 0; row < down; row++) {
     if (row % 4 === 0) yield;
     for (let column = 0; column < across; column++) {
       const first = row * (across + 1) + column;
       const four = [first, first + 1, first + across + 2, first + across + 1];
-      if (four.every((k) => spots[k].past) || four.every((k) => unseen(spots[k]))) continue;
+      if (four.every((k) => spots[k].past) || four.every((k) => unseen(spots[k])) || pavedByOne(four.map((k) => spots[k]))) continue;
       const [a, b, c, d] = four.map(cornerOf);
       made.quad(a, b, c, d, UP);
     }
