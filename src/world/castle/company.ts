@@ -210,7 +210,10 @@ export class Company {
 
   /** one body built and stood in the place, what it carries in its hands */
   private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number): Seating {
-    const body = yield* folkSteps(id);
+    const x = round[0].at[0];
+    const post = id === 'guard' ? (this.built.storey ? (up ? 7 : x < 0 ? 5 : 6) : up ? (x < 0 ? 3 : 4)
+      : round.length > 1 ? 2 : x < 0 ? 0 : 1) : (up || (id === 'cook' && !this.built.storey) ? 1 : 0);
+    const body = yield* folkSteps(id, undefined, post);
     body.root.name = `castle ${id}`;
     const walker = new Walker(body, id, round, up, equip(id, body, this.built.mats, !!this.built.storey), start, this.built);
     this.joins(body, up ? this.built.storey : undefined);

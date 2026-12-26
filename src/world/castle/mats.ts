@@ -4,10 +4,11 @@
 import { Color, DoubleSide, LitMaterial, UnlitMaterial, type Material } from '../../engine/api/index.ts';
 import { seeThrough } from '../../core/seeThrough';
 import {
-  ashlar, bannerCloth, boards, burlap, cloth, cobblestone, granite, hammered, leather, limestone, pbrMaterialMaps, slate,
+  bannerCloth, boards, burlap, cloth, cobblestone, granite, hammered, leather, limestone, pbrMaterialMaps, slate,
   soil, steel, wood,
 } from '../../core/textures';
 
+import { masonry } from './masonry';
 import { surface } from './surfaces';
 import { marbleMap } from './marble';
 
@@ -17,7 +18,7 @@ export const LIVERY = 0x2a3f5e;
 /** each recipe's own mean colour (linear, `mapMeanLinear` in core/textures.ts): the stones and the earth were painted for
  *  the crypt and the woods by night, a fiftieth of the light, and in their own colours the castle stood black by day */
 const MEAN = {
-  ashlar: [0.022, 0.023, 0.029], bigAshlar: [0.02, 0.021, 0.026], limestone: [0.468, 0.445, 0.382],
+  limestone: [0.468, 0.445, 0.382],
   slate: [0.025, 0.027, 0.034], cobbles: [0.012, 0.013, 0.015], soil: [0.014, 0.009, 0.005],
   granite: [0.08, 0.076, 0.078], wood: [0.076, 0.041, 0.018], boards: [0.08, 0.044, 0.019],
   burlap: [0.289, 0.179, 0.071],
@@ -35,8 +36,8 @@ const free = (material: LitMaterial): LitMaterial => seeThrough(material, 'prop'
 export function castleMats() {
   const oak = { ...pbrMaterialMaps(wood(), 1, 0.35), map: surface('oak'), userData: { grained: true } };
   return {
-    wall: new LitMaterial({ ...pbrMaterialMaps(ashlar(21, 6, 3), 1, 1.2), color: toned('ashlar', 0x8d877c) }),
-    keep: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 1.2), color: toned('bigAshlar', 0x9c9382) }),
+    wall: new LitMaterial({ ...masonry(false, 1), color: 0xb0aa9e }),
+    keep: new LitMaterial({ ...masonry(false, 1.25), color: 0xc6bba7 }),
     trim: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c) }),
     /** the great stair's stone and the balustrades', dressed smooth */
     marble: new LitMaterial({ map: marbleMap(), color: 0xc9c4ba, roughness: 0.42 }),
@@ -48,10 +49,10 @@ export function castleMats() {
     lawn: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.7), color: toned('soil', 0x6b9140) }),
     gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), color: toned('soil', 0xcdbb95) }),
     /** the keep's floors: great slabs, and boards in the rooms off its hall */
-    flags: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 0.7), color: toned('bigAshlar', 0x6e675c), roughness: 0.8 }),
+    flags: new LitMaterial({ ...masonry(true, 0.66), color: 0x8e8375 }),
     floor: new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x6b4a2e) }),
     /** the keep's inner walls, limewashed over the stone */
-    plaster: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 0.5), color: toned('bigAshlar', 0xb5a88f) }),
+    plaster: new LitMaterial({ ...masonry(false, 0.42), color: 0xddd1b7 }),
     stone: free(new LitMaterial({ ...pbrMaterialMaps(granite(7), 1, 1), color: toned('granite', 0x8c8780) })),
     timber: free(new LitMaterial({ ...oak, color: 0x725540 })),
     planks: free(new LitMaterial({ ...oak, color: 0xa58767 })),
@@ -68,6 +69,8 @@ export function castleMats() {
       map: bannerCloth(256, 512, [36, 58, 92]), alphaTest: 0.5, roughness: 0.9, side: DoubleSide,
     })),
     gold: free(new LitMaterial({ color: 0xc79a3e, metalness: 0.8, roughness: 0.38 })),
+    pass: free(new LitMaterial({ map: surface('pass'), roughness: 0.96 })),
+    valley: free(new LitMaterial({ map: surface('valley'), roughness: 0.96 })),
     ledger: free(new LitMaterial({ map: surface('page'), roughness: 0.94 })),
     chart: free(new LitMaterial({ map: surface('chart'), roughness: 0.94 })),
     stars: free(new LitMaterial({ map: surface('stars'), roughness: 0.92 })),

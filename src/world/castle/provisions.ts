@@ -120,11 +120,90 @@ function board(yard: Yard): void {
   standing(node, group, obstacles, { h: 2.2 });
 }
 
+/** Dyers' stall facing the arch. Cloth bolts sit on spindles with brass finials, a sample
+ * of the valley pattern hangs over the rail and the buyer can compare the skeins. */
+function dyer(yard: Yard): void {
+  const { mats: m, obstacles, group } = yard;
+  const frame = at(yard, 'cloth merchant', 4.75, 1.12, -1.36);
+  for (const side of [-1, 1]) {
+    block(frame, 0.125, 2.59, 0.14, 1.43 * side, 0, -0.39, m.timber);
+    block(frame, 0.135, 0.91, 0.12, 1.34 * side, 0, 0.32, m.timber);
+    pole(frame, v(1.43 * side, 2.58, -0.63), v(1.43 * side, 2.18, 0.98), 0.038, m.timber);
+    pole(frame, v(1.43 * side, 1.5, -0.39), v(1.43 * side, 2.25, 0.62), 0.033, m.timber);
+    add(frame, shapes.sphere(0.08, 10, 6), m.gold, 1.43 * side, 2.15, 1.02);
+  }
+  block(frame, 2.93, 0.76, 0.7, 0, 0.1, 0, m.boards);
+  block(frame, 3.03, 0.079, 0.89, 0, 0.86, 0, m.planks);
+  add(frame, shapes.plane(1.22, 0.754), m.valley, -0.51, 0.49, 0.46);
+  for (let i = 0; i < 9; i++) {
+    const x = (i - 4) * 0.365;
+    const cloth = i % 2 ? m.canvas : m.blue;
+    add(frame, shapes.box(0.364, 0.038, 1.96).rotateX(0.237), cloth, x, 2.41, 0.12);
+    add(frame, shapes.cone(0.215, 0.27, 4).rotateY(Math.PI / 4).rotateZ(Math.PI).scale(1.17, 1, 0.075),
+      cloth, x, 2.046, 1.061);
+    add(frame, shapes.sphere(0.023, 6, 4), m.gold, x, 1.915, 1.062);
+  }
+  const dyes = [m.blue, m.red, m.straw, m.leaf, m.canvas, m.wine, m.carpet];
+  for (let k = 0; k < 7; k++) {
+    const x = -1.14 + 0.376 * k, y = 1.094 + (k % 2) * 0.025;
+    const r = y - 0.939;
+    add(frame, shapes.cylinder(r, r, 0.65, 16).rotateX(Math.PI / 2), dyes[k], x, y, 0.03);
+    for (const z of [-0.185, 0.245]) add(frame, shapes.torus(r, 0.012, 5, 16), m.leather, x, y, z);
+    add(frame, shapes.cylinder(0.052, 0.052, 0.735, 10).rotateX(Math.PI / 2), m.lime, x, y, 0.03);
+    add(frame, shapes.sphere(0.041, 8, 6), m.gold, x, y, 0.398);
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const x = side * (1.22 - i * 0.22);
+      pole(frame, v(x, 2.437, -0.33), v(x, 2.1, -0.33), 0.012, m.sack);
+      add(frame, shapes.torus(0.088, 0.032, 6, 14).scale(0.7, 1.74, 1), dyes[3 + i * side], x, 1.97, -0.33);
+      block(frame, 0.19, 0.057, 0.09, x, 1.945, -0.33, m.canvas);
+    }
+  }
+  standing(frame, group, obstacles, { h: 2.12 });
+}
+
+/** Fletching bench outside the sand. The strung bows, arrows and target belong together. */
+function bowyer(yard: Yard): void {
+  const { group, mats: m, obstacles } = yard;
+  const bench = at(yard, 'bowyer', -6.62, 15.56, Math.PI - 0.35);
+  for (const s of [-1, 1]) {
+    for (const z of [-0.27, 0.27]) block(bench, 0.09, 0.81, 0.1, s * 1.13, 0, z, m.timber);
+    block(bench, 0.094, 1.77, 0.081, s * 1.16, 0, -0.34, m.timber);
+  }
+  block(bench, 2.52, 0.096, 0.795, 0, 0.807, 0, m.planks);
+  block(bench, 2.44, 0.1, 0.079, 0, 1.612, -0.294, m.planks);
+  for (let n = 0; n < 2; n++) {
+    const y = 1.22 + n * 0.37;
+    for (let i = -5; i < 5; i++) {
+      const end = (k: number) => v(k * 0.19, y - k * k * 0.009, -0.212);
+      pole(bench, end(i), end(i + 1), 0.018, Math.abs(i + 0.5) < 1 ? m.leather : m.lime, 7);
+    }
+    pole(bench, v(-0.95, y - 0.225, -0.212), v(0.95, y - 0.225, -0.212), 0.003, m.canvas, 4);
+    for (const sign of [-1, 1]) pole(bench, v(sign * 0.33, 1.666, -0.28), v(sign * 0.33, y - 0.06, -0.212), 0.008, m.sack);
+  }
+  for (let k = 0; k < 6; k++) {
+    const z = -0.009 + k * 0.066;
+    pole(bench, v(-0.72, 0.917, z), v(0.19, 0.917, z), 0.008, m.lime, 5);
+    add(bench, shapes.cone(0.024, 0.092, 4).rotateZ(-Math.PI / 2), m.steel, 0.23, 0.919, z);
+    add(bench, shapes.box(0.11, 0.038, 0.007), k % 2 ? m.blue : m.red, -0.614, 0.933, z);
+  }
+  drum(bench, 0.14, 0.11, 0.26, 0.78, 0.903, 0.14, m.leather);
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4, x = 0.78 + 0.15 * Math.sin(a), z = 0.14 + 0.15 * Math.cos(a), y = 1.61 + i * 0.018;
+    pole(bench, v(0.78, 0.965, 0.14), v(x, y, z), 0.009, m.lime, 5);
+    add(bench, shapes.sphere(1, 6, 4).scale(0.032, 0.089, 0.009).rotateY(a), i % 2 ? m.canvas : m.red, x, y - 0.079, z);
+  }
+  standing(bench, group, obstacles);
+}
+
 /** Herbs, marigolds and roses in the ward. Draw all the tufts together and the flowers together. */
 export function dressWard(yard: Yard, green: GreenMats): void {
   wagon(yard);
   provisions(yard);
   board(yard);
+  dyer(yard);
+  bowyer(yard);
   const { mats: m, group } = yard;
   const planting = new Planting(734);
   const rng = mulberry(184);

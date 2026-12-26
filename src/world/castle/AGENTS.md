@@ -65,7 +65,7 @@ village's green is the only way up, **till the road is dug**.
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
-- `provisions.ts`: the supply wagon, counter, orders and flower tubs use the ward's solids. The planting
+- `provisions.ts`: the supply wagon, dyer, bowyer, counter, orders and flower tubs use the ward's solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
 - `spar.ts`: pose both shields before targeting either blade. Check the four hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
@@ -74,7 +74,8 @@ village's green is the only way up, **till the road is dug**.
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
   cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.
 - `surfaces.ts`: the cloth, grain, rugs, illuminated sheets and charts are shared repeatable maps.
-  Six 512² designs and one 128² weave cost 6.06 MiB as RGBA8, about 8.08 MiB with mipmaps.
+  Eight 512² designs and a 256² weave use 8.25 MiB as RGBA8. With masonry's two 512² colour and
+  normal pairs this comes to 12.25 MiB, at most 16.34 MiB with mipmaps. Reuse the maps across visits.
   A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre).
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by

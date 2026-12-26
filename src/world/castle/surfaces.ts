@@ -2,14 +2,14 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 
-type Surface = 'oak' | 'rug' | 'wine' | 'page' | 'chart' | 'stars' | 'weave';
+type Surface = 'pass' | 'valley' | 'oak' | 'rug' | 'wine' | 'page' | 'chart' | 'stars' | 'weave';
 const painted = new Map<Surface, CanvasTexture>();
 
 export function surface(kind: Surface): CanvasTexture {
   const kept = painted.get(kind);
   if (kept) return kept;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = kind === 'weave' ? 128 : 512;
+  canvas.width = canvas.height = kind === 'weave' ? 256 : 512;
   const ctx = canvas.getContext('2d')!;
   const random = mulberry(385);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
@@ -33,7 +33,66 @@ export function surface(kind: Surface): CanvasTexture {
     ctx.fillStyle = colour;
     ctx.fill();
   };
-  if (kind === 'oak') {
+  if (kind === 'pass' || kind === 'valley') {
+    // A pair of woven landscapes. Lay the mountains and pines in bands behind the watchtower.
+    const moon = kind === 'pass';
+    fill(moon ? '#293650' : '#9e4c35', 0, 0, 512, 512);
+    const gold = '#e2bd76';
+    const poly = (points: number[][], colour: string) => {
+      ctx.beginPath();
+      for (const [x, y] of points) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fillStyle = colour;
+      ctx.fill();
+    };
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(37, 37, 438, 438);
+    ctx.clip();
+    const sun = moon ? 155 : 362;
+    for (let k = 0; k < 42; k++) star(random() * 512, random() * 180, 2 + random() * 4, gold, 4);
+    star(sun, 139, 83, gold, 24);
+    ring(sun, 139, 54, '#f7daa2', 26);
+    if (moon) ring(sun + 16, 121, 31, '#293650', 37);
+    for (let k = 0; k < 6; k++) {
+      const x = k * 105 + 28, y = 126 + random() * 119;
+      poly([[x - 150, 337], [x, y], [x + 146, 337]], k % 2 ? '#716477' : '#956c60');
+      poly([[x, y], [x + 146, 337], [x + 3, 337]], '#51465a');
+      poly([[x - 38, y + 55], [x, y], [x + 41, y + 56], [x, y + 33], [x - 14, y + 57], [x - 14, y + 39]], '#efdab2');
+    }
+    fill('#274d53', 0, 323, 512, 189);
+    for (let i = 0; i < 5; i++) {
+      const x = (moon ? 207 : 92) + i * 40, y = (i === 2 ? 179 : i % 2 ? 260 : 221);
+      fill('#d3a063', x, y, 45, 362 - y);
+      fill('#86543a', x + 32, y, 13, 362 - y);
+      for (let h = y + 13; h < 330; h += 39) fill('#342734', x + 16, h, 6, 18);
+      poly([[x - 6, y + 1], [x + 22, y - 66], [x + 51, y + 1]], '#482938');
+      fill(gold, x + 21, y - 86, 2, 27);
+      poly([[x + 22, y - 86], [x + 49, y - 80], [x + 22, y - 74]], gold);
+    }
+    for (let k = 0; k < 84; k++) {
+      const x = random() * 512, y = 384 + random() * 154;
+      const h = 43 + random() * (x < 94 || x > 419 ? 220 : 72);
+      for (let j = 0; j < 3; j++) {
+        const b = y - j * h * 0.23, w = (0.24 - 0.04 * j) * h;
+        poly([[x - w, b], [x, b - h * 0.58], [x + w, b]], k % 2 ? '#1d3637' : '#416053');
+      }
+    }
+    ctx.restore();
+    for (const edge of [7, 31, 36]) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = gold;
+      ctx.strokeRect(edge, edge, 512 - edge * 2, 512 - edge * 2);
+    }
+    for (let i = 19; i < 501; i += 24) for (const e of [19, 493]) {
+      star(i, e, 9, gold, 4);
+      star(e, i, 9, gold, 4);
+    }
+    for (let i = 0; i < 512; i += 3) {
+      fill('#ffe0a829', 0, i, 512, 1);
+      fill('#120a1627', i, 0, 1, 512);
+    }
+  } else if (kind === 'oak') {
     // Long fibres deflected around three knots. The grain wraps around the ends of a board.
     fill('#d5be9b', 0, 0, 512, 512);
     const knots = [[112, 88], [345, 202], [216, 405]];
@@ -60,11 +119,15 @@ export function surface(kind: Surface): CanvasTexture {
       ctx.restore();
     }
   } else if (kind === 'weave') {
-    fill('#f5efe6', 0, 0, 128, 128);
-    for (let i = 0; i < 128; i += 4) {
-      fill('#c8b89f', i, 0, 1, 128);
-      fill('#dacdbb', 0, i, 128, 1);
-      for (let j = 0; j < 128; j += 8) fill('#fffdf7', j + (i % 8), i, 3, 2);
+    // Twill in alternating herringbone bands. Keep the highlights narrow at portrait distances.
+    fill('#e5ddcf', 0, 0, 256, 256);
+    for (let i = 0; i < 256; i += 2) {
+      for (let j = 0; j < 256; j += 4) {
+        const line = Math.floor(j / 16) % 2 ? 1 : -1;
+        const y = (i + line * (j / 4) + 256) % 256;
+        fill('#ae9e895f', j, y, 4, 1);
+        fill('#fffdf4bf', j, y + 1, 2, 1);
+      }
     }
   } else if (kind === 'rug' || kind === 'wine') {
     const ground = kind === 'rug' ? '#243b57' : '#772f2b';
