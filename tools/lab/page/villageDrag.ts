@@ -34,8 +34,9 @@ import type { Slot } from '../../../src/types';
 /** the frames the panels are given to show the filled stash before a drag */
 const SETTLE = 12;
 /** how many items the inventory holds while it's dragged in: a player's late in a save (54 of 60 in the report,
- *  when the stash was one store), with a slot free for the worn item taken off (a full inventory takes nothing) */
-const STASH_HELD = 39;
+ *  when the stash was one store), with a slot free for the worn item taken off and one for the shield a two-hander
+ *  puts back (a full inventory takes nothing: with one free, the right click took nothing off and timed that) */
+const STASH_HELD = 38;
 
 /** The stash filled to `STASH_HELD` with items of the hero's class; the items added, to take out after. */
 function fillStash(): Set<string> {
@@ -136,6 +137,8 @@ interface SwapRound {
   timed: Record<typeof SWAPS[number], DropTimed | null>;
   cameOff: boolean;
   wentOn: boolean;
+  /** whether the right click took it off (null: nothing worn to click) */
+  clickedOff: boolean | null;
   /** the drag's pictures left on the screen after each drag */
   leftAfterOff: number;
   leftAfterOn: number;
@@ -164,10 +167,11 @@ async function swapRound(lab: Lab, slot: Slot): Promise<SwapRound> {
   const leftAfterOn = dragPictures();
   // (steady-state right-click off and on: the exact action from play that dropped 144 Hz to 70–115 fps)
   const rightOff = nowWorn ? await rightClicked(lab, middleOf(part(slotAt))) : null;
+  const clickedOff = nowWorn ? !G.profile.equipped[slot] : null;
   const rightBack = storedFor(slot);
   const rightOn = rightBack ? await rightClicked(lab, middleOf(rightBack)) : null;
   const timed = { 'taken off': off, 'put on': on, 'right-click off': rightOff, 'right-click on': rightOn };
-  return { timed, cameOff, wentOn, leftAfterOff, leftAfterOn, held };
+  return { timed, cameOff, wentOn, clickedOff, leftAfterOff, leftAfterOn, held };
 }
 
 /** The swaps made in a round, and again while one of them has held a frame past its limit every time
@@ -265,6 +269,9 @@ export async function itemsDragged(lab: Lab, canary: boolean): Promise<LightsChe
       `pipelines made: ${madeOpening} opening the chest, ${madeDragging} by the drops`,
     ];
     const problems = fine ? [] : [line];
+    if (rounds.some((round) => round.clickedOff === false)) {
+      problems.push(`a right click on the worn ${slot} took nothing off, so its frames say nothing`);
+    }
     if (opened.cells < STASH_HELD || opened.outOfOrder > 0 || opened.collapsed > 0) {
       problems.push(`opening the chest left ${opened.outOfOrder} of the stash's ${opened.cells} cells out of order `
         + `and ${opened.collapsed} collapsed under ${CELL_LEAST_PX} px`);

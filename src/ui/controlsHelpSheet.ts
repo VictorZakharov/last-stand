@@ -224,8 +224,9 @@ export const CONTROLS_HELP: Sheet = [
   { at: '.ms-do i', text: (element) => ({ color: keyColour(element),
     shadows: [{ x: 0, y: 0, blur: 4, color: keyColour(element) }] }) },
   // a click's skill's picture beside its name (before it on the right, after it on the left: `row-reverse`)
-  { at: '.ms-do:has(i.art)', flex: true, box: { direction: 'row', alignItems: 'center' } },
-  { at: '.ms-label.lb .ms-do:has(i.art)', box: { direction: 'row-reverse' } },
+  // (told by a class of its own: a `:has()` keeps the answer it first had for an element that stays, `morph.ts`)
+  { at: '.ms-do.art', flex: true, box: { direction: 'row', alignItems: 'center' } },
+  { at: '.ms-label.lb .ms-do.art', box: { direction: 'row-reverse' } },
   { at: '.ms-do i.art', box: (element) => {
     const side = 18 * zoomOf(element);
     return { width: side, height: side, shrink: 0, margin: [0, 5 * zoomOf(element)] };

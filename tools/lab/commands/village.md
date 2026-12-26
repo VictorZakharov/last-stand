@@ -168,7 +168,8 @@ its reach, from play: "stash should autoclose when moving away from chest"; `--c
 (`itemsDragged`: at the chest, with a real mouse, what he wears dragged to the stash comes off and a stash item
 dragged onto its slot goes on, no picture of a drag left on the screen after either; on main after #975 a drop threw
 in the kit, nothing landed and the picture stayed; `--canary` lets the worn item go on its own slot. The inventory holds
-39 items as it's dragged and right-clicked in, and each swap and the slowest frame after it (beside an idle chest
+38 items as it's dragged and right-clicked in (with 39, a two-hander's shield put back filled it, and the right click
+took nothing off: a problem now), and each swap and the slowest frame after it (beside an idle chest
 frame) are timed by the browser's clock, 30 ms at most, with the panels the kit took away for it, 30 at most, and the
 stash's cells held to their order as drawn: an item taken off was a drop of 21 ms and a frame of 26, all 60 cells made
 again on the page and their 378 panels in the kit; with the stash keyed (`followKeyed` in ui/kit/sheet.ts) it was 17 to
@@ -181,7 +182,9 @@ an idle settled chest frame (`picturesLoaded()`) is 3.9–5.5 ms, steady Ranger/
 (`sheets followed` 1.3–2.1 ms), and Warrior's first `twoHanded → bare` transition drops from 20.8–25.3 ms (`texts sent`
 9.6–11.1 ms) to ~14 ms (`texts sent` 1.5–2.0 ms). With his whole body merged again at each swap (`heroAsOne.ts`), the frame
 after a drop was 90 to 110 ms here (December 2026, the engine's draw 80 to 125 of it); with the slots whose
-pieces are all as they were kept, 12 to 27. Pictured after both drops)
+pieces are all as they were kept, 12 to 27. The panels taken away are said by what held them (`page/panelsTaken.ts`):
+from #1808 a weapon taken off or put on had 303 to 311 made again, 299 of them the closed pause menu's controls
+(`div.controls-help in #pause`), written whole as the Warrior's skills changed with his weapon. Pictured after both drops)
 (`heroKeptThroughSwap`: his weapon taken off and put on again, the frame drawn in the rebuild that puts it on held
 to the frame of him merged whole at the same moment, 20 pixels apart at most, and most of his slots kept, not
 merged anew; `--canary` keeps a slot by its material alone, `heroAsOne.stale`, so his weapon stays off as drawn)

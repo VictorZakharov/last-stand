@@ -5,6 +5,7 @@
 // still read 61. So a swap past the limit is made again (`overEveryTime`): the game's own cost is there each time.
 import { boxOf } from './lab';
 import type { Lab, PagePoint } from './lab';
+import { panelsDrawn, takenSaid } from './panelsTaken';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { kitSent, panelsRemoved } from '../../../src/ui/kit/kitCounts';
 
@@ -40,6 +41,8 @@ export interface DropTimed {
    *  look, a picture, a move) */
   removed: number;
   sent: number;
+  /** whose panels those taken away were (`panelsTaken.ts`) */
+  taken: string;
   /** the stash's cells read as drawn, how many stand before the cell before them, and how many are collapsed */
   cells: number;
   outOfOrder: number;
@@ -71,8 +74,8 @@ export function cellsInOrder(): { cells: number; outOfOrder: number; collapsed: 
 export function timedSaid(timed: DropTimed): string {
   return `its drop ${timed.drop.toFixed(1)} ms, the slowest frame after ${timed.slowest.toFixed(1)} ms `
     + `(${timed.parts}); `
-    + `${timed.removed} panels taken away, ${timed.sent} sent to the engine; ${timed.outOfOrder} of the stash's `
-    + `${timed.cells} cells out of their order, ${timed.collapsed} collapsed`;
+    + `${timed.removed} panels taken away (${timed.taken}), ${timed.sent} sent to the engine; `
+    + `${timed.outOfOrder} of the stash's ${timed.cells} cells out of their order, ${timed.collapsed} collapsed`;
 }
 
 /** Time `FRAMES_AFTER` frames after an action (or idle), returning the slowest frame and its named parts, plus the
@@ -105,6 +108,7 @@ export async function dragged(lab: Lab, from: PagePoint, to: PagePoint): Promise
   await lab.mouseTo({ x: from.x + PULL, y: from.y });
   await lab.mouseTo({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
   await lab.mouseTo(to);
+  const drawnBefore = panelsDrawn();
   const removedBefore = panelsRemoved();
   const sentBefore = kitSent();
   const released = realNow();
@@ -116,6 +120,7 @@ export async function dragged(lab: Lab, from: PagePoint, to: PagePoint): Promise
     slowest: frames.slowest,
     parts: frames.parts,
     removed: panelsRemoved() - removedBefore,
+    taken: takenSaid(drawnBefore),
     sent: kitSent() - sentBefore,
     ...cellsInOrder(),
   };
@@ -124,6 +129,7 @@ export async function dragged(lab: Lab, from: PagePoint, to: PagePoint): Promise
 /** A real right-click at `at` (steady-state equip/unequip), timed like `dragged`. */
 export async function rightClicked(lab: Lab, at: PagePoint): Promise<DropTimed> {
   await lab.mouseTo(at);
+  const drawnBefore = panelsDrawn();
   const removedBefore = panelsRemoved();
   const sentBefore = kitSent();
   const began = realNow();
@@ -136,6 +142,7 @@ export async function rightClicked(lab: Lab, at: PagePoint): Promise<DropTimed> 
     slowest: frames.slowest,
     parts: frames.parts,
     removed: panelsRemoved() - removedBefore,
+    taken: takenSaid(drawnBefore),
     sent: kitSent() - sentBefore,
     ...cellsInOrder(),
   };
