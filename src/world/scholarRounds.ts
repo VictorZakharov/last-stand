@@ -285,6 +285,10 @@ const SEAT_WRIST = 0.045;
 const THIGHS_LEFT = 0.4;
 /** his chair's seat's sides and its back's rail, where his hands hold it (its frame, m) */
 const CHAIR_AT = { seatX: 0.25, seatY: 0.455, seatZ: -0.04, railX: 0.2, railY: 1.23, railZ: -0.25 };
+/** how a book lies on his table's stack: how far round from its spine straight to him, and by how much one lies
+ *  differently from the next (rad). Turned the other way, his left arm crosses over his right to get under it: 0.7 cm
+ *  more for every 0.1, 3.4 cm at -0.2. */
+const LAID = tunable('scholarLaid', { turned: 0.22, by: 0.32 });
 /** how far he leans over to lay a book on his table's stack (as his bend to a low aim, `scholar.ts` `act.lean`) */
 const LAY_LEAN = 0.38;
 /** the open book's turn in the shut one's frame as it opens: its pages (+y) toward him, the shut one's front (-x), its
@@ -2000,7 +2004,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     // (its spine, in his right hand, toward him, a little turned: its spine to his side, the far end of a book across his
     // front, it lay 80 cm from his shoulder, past his reach, and the book in his hand stopped 22 cm short of the stack;
     // turned anyhow, one hand reached round to its far side)
-    const turned = me.yaw + Math.PI + (rng() - 0.5) * 0.4, flat = lying(turned);
+    const turned = me.yaw + Math.PI + LAID.turned + (rng() - 0.5) * LAID.by, flat = lying(turned);
     const p = cradlePose({ at: new Vec3(), turn: new Quat() }, slot.size), from = { at: p.at.clone(), turn: p.turn.clone() };
     look(top);
     yield* over(BEAT.put * 2.1, (k) => {
