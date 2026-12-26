@@ -18,6 +18,9 @@ export const OPEN_SIZE = new Vec3(0.26, 0.04, 0.2);
  *  than Hollis's on a shelf's small book ran its fingers past the book's top edge, so its wrist goes lower, its palm
  *  under the book's foot */
 const TIPS_UP = 0.35;
+/** how far down from the page's middle a wrist goes at most for its place on it (m): on a book 31 cm tall his hands were
+ *  so low that they folded back 63 degrees from his forearms */
+const DOWN_MOST = 0.11;
 /** each hand in the middle of its own half, one either side of the spine and mirrored (a half's middle is a quarter
  *  of the whole across from the spine): from Kenneth, of the hands beside the book's middle, the left under the spine
  *  and the right past its half's middle, "centred on the page covers, one on each side of the spine, evenly placed" */
@@ -53,7 +56,7 @@ export function openBookHands(at: Vec3, turn: Quat, open: Vec3, behind: number, 
   _up.set(0, 1, 0).addScaledVector(_y, -_y.y).normalize();
   for (const side of ['L', 'R'] as const) {
     const aim = out[side], place = (holdPlant.offCentre ? OFF_CENTRE : HANDS)[side];
-    const down = Math.max(open.z * place.down, hand - open.z * TIPS_UP);
+    const down = Math.max(Math.min(open.z * place.down, DOWN_MOST), hand - open.z * TIPS_UP);
     aim.wrist.copy(at).addScaledVector(_x, open.x * place.across).addScaledVector(_up, -down).addScaledVector(_y, -behind);
     aim.palm.copy(_y);
     aim.fingers.copy(_up).addScaledVector(_x, place.lean);
