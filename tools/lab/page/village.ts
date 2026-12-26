@@ -231,6 +231,8 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     grassSteady: () => grassSteady(lab, options.canary),
     grassRingsUnseen: () => grassRingsUnseen(lab, options.canary),
     grassRingsGentle: () => grassRingsGentle(lab, options.canary),
+    grassStillAcrossZoom: async () => (await import('./villageGrassZoom')).grassStillAcrossZoom(lab, options.canary),
+    grassSteadyWalkAbove: async () => (await import('./villageGrassZoom')).grassSteadyWalkAbove(lab, options.canary),
     roundCottages: () => unposed(() => roundCottages(lab, options.canary)),
     walksAcross: () => unposed(() => walksAcross(lab, options.canary)),
     lightsNotBlinding: () => lightsNotBlinding(lab, options.canary),
