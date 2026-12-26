@@ -4,8 +4,10 @@ import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { newOutline, sawnOut } from './eased';
+import { arrow } from './arrow';
+export { arrow } from './arrow';
 import { bowlOfCoals } from './hearths';
-import { board, crest, fine, framed, frieze, raked, SECTIONS, stud, trim, turned, type Paint } from './joinery';
+import { board, crest, fine, framed, frieze, raked, SECTIONS, stud, trim, turned } from './joinery';
 import { add, drum, pole } from './kit';
 import { workbench } from './kitchenPieces';
 import type { CastleMats } from './mats';
@@ -209,17 +211,6 @@ export function butt(node: Node, mats: CastleMats): void {
   board(node, 0.72, 0.06, 0.05, 0, 0.2, 0.17, mats.timber);
 }
 
-/** An arrow from its point to its nock, three feathers to it. */
-export function arrow(node: Node, mats: CastleMats, point: Vec3, nock: Vec3, feather: Paint): void {
-  const along = nock.clone().sub(point);
-  const long = along.length();
-  const one = framed(node, point.x, point.y, point.z);
-  one.quaternion.setFromUnitVectors(V(0, 1, 0), along.normalize());
-  fine(add(one, shapes.cylinder(0.0055, 0.0055, long, 5), mats.planks, 0, long / 2, 0));
-  for (let k = 0; k < 3; k++) {
-    fine(add(framed(one, 0, long - 0.135, 0, (TAU * k) / 3), shapes.plane(0.026, 0.115).translate(0.017, 0.058, 0), feather));
-  }
-}
 
 /** A cask of arrows, their feathers up. */
 export function arrowCask(node: Node, mats: CastleMats, x: number, z: number, count: number): void {

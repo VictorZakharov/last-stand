@@ -236,6 +236,14 @@ match that level of detail here"). What each rule below was learned from is a pi
   one of the eight posts assigned in `company.ts`. Keep the task clock paused during a conversation, and use
   the same local time for the tool, material and hands. The studio records the tasks actually reached
   in each room, including separate copies of each livery.
+- `scenery.worker.ts`, `sceneryData.ts`: start walls, towers, market and garden paving in the requested room
+  chunk on six or more logical cores. Keep each static batch under a fixed key in `core/kept` (worker URL hash).
+  Only single-material static meshes with plain metadata belong here. Keep the page recipes for the studio and
+  failures. Rejoin in recipe order before collision, shadows and merging. The full room serializer took 1.5 s
+  just to meet and unpack the ring in a busy Chrome run. Flat parts share shape indices and bind page materials.
+  `tools/castle/test/scenery.test.ts` checks both transferred and cloned buffers and the node references.
+  `wardSight.ts` keeps the postern sightline and skyline in the first upload. In the third-person Highwarden
+  stalls walk, 92 of 212 garden meshes could wait. Check the deferred count and all four cache hits on return.
 - `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
   the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
   elbow.
@@ -265,7 +273,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `terrace.ts`: the wall between the courts, the steps and the carts' ramp. What stands by its foot keeps off the ramp's gate.
 - `towers.ts`: an open tower is stood on, from the steps on the walk outside it; a roofed one (`ROOFED`) is walked round.
 - `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
-  builds. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
+  is requested. Start the grids with the chunk and keep them by worker hash. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
   Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
   Build leaves directly in each cell's buffers. Reuse a single tuft, restoring its indices before each crown
   turns the faces outwards. Skip building flowers and both rose shapes on trees and ivy that have none.

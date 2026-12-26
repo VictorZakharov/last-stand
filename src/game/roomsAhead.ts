@@ -149,7 +149,8 @@ function handSome(at: RoomId, ms: number): boolean {
   if (state.stale) {
     const listed = state.listed;
     const meshes = state.meshes;
-    room.group.traverse((part) => {
+    const roots = room.arrivalUploads?.([...room.group.children]) ?? [room.group];
+    for (const root of roots) root.traverse((part) => {
       if ((part as Mesh).isMesh && !listed.has(part as Mesh)) {
         listed.add(part as Mesh);
         meshes.push(part as Mesh);

@@ -4,7 +4,7 @@
 // ground (groundwork.ts). Each part is a node of its own, so the one that hides him is left out alone (cutaway.ts).
 import { LEANT } from '../../data/castle';
 import { COURT, GATE, GATE_AT, KEEP, RING, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
-import type { LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
+import { type LitMaterial, Node, type Vec3 } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
 import { barracks } from './barracks';
@@ -18,6 +18,7 @@ import { framed } from './joinery';
 import { keepOutside } from './keepOutside';
 import type { CastleMats } from './mats';
 import { kept, type Cut, type Raising, type Solid } from './raising';
+import type { Scenery } from './scenery';
 import { terrace } from './terrace';
 import { cornerTower } from './towers';
 import { ivy } from './verges';
@@ -45,33 +46,54 @@ export const bareX = (nth: number, share: number): number => (
   STRETCHES[nth] / 2 - bareAt(nth, share, LEANT.filter(([on]) => on === nth).map(([, from, to]) => [from, to])));
 
 /** Highwarden's walls and ground built under `group`. */
-export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void): Generator<void, Ward, undefined> {
+export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void,
+  furnish: (parent: Node) => Generator<void>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Ward, undefined> {
   yield* ground(group, mats);
   reached(0.2);
   yield;
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
   const glass = leadedGlass();
   glass.emissive.set(GLASS_LIT);
-  const stretches: Ward['stretches'][number][] = [];
-  for (let nth = 0; nth < RING.length; nth++) stretches.push(yield* stretch(raising, nth));
-  for (let nth = 0; nth < RING.length; nth++) {
-    if (nth !== GATE_AT) cornerTower(raising, nth);
-    yield;
-  }
+  // Build the interior while the ring is in flight. Append in the original order so
+  // cutaways, sentry perches and equal-distance collision ties stay deterministic.
+  const inner: Raising = { group: new Node(), mats, cuts: [], solids: [], perches: [] };
+  gatehouse(inner);
+  yield;
+  slide(framed(kept(inner, 'castle slide', { x: GATE.x, z: GATE.z + GATE.deep - 1.7, turn: Math.PI }), 0, 0, 0), mats);
+  yield;
+  posternTower(inner);
+  yield;
+  const windings = yield* buildClimbs(inner, obstacles);
+  yield;
+  terrace(inner);
+  yield;
+  barracks(inner);
+  yield;
+  const keep = yield* keepOutside(inner, glass, updaters);
   reached(0.27);
-  gatehouse(raising);
-  yield;
-  slide(framed(kept(raising, 'castle slide', { x: GATE.x, z: GATE.z + GATE.deep - 1.7, turn: Math.PI }), 0, 0, 0), mats);
-  yield;
-  posternTower(raising);
-  yield;
-  const windings = yield* buildClimbs(raising, obstacles);
-  yield;
-  terrace(raising);
-  yield;
-  barracks(raising);
-  yield;
-  const keep = yield* keepOutside(raising, glass, updaters);
+  yield* furnish(inner.group);
+  reached(0.33);
+  const stretches: Ward['stretches'][number][] = [];
+  for (const part of ['walls', 'towers'] as const) {
+    const pieces = scenery && (yield* scenery(part, group, mats));
+    if (pieces) {
+      raising.cuts.push(...pieces.cuts);
+      raising.solids.push(...pieces.solids);
+      raising.perches.push(...pieces.perches);
+      stretches.push(...pieces.stretches);
+    } else if (part === 'walls') {
+      for (let nth = 0; nth < RING.length; nth++) stretches.push(yield* stretch(raising, nth));
+    } else {
+      for (let nth = 0; nth < RING.length; nth++) {
+        if (nth !== GATE_AT) cornerTower(raising, nth);
+        yield;
+      }
+    }
+  }
+  for (const child of [...inner.group.children]) group.add(child);
+  raising.cuts.push(...inner.cuts);
+  raising.solids.push(...inner.solids);
+  raising.perches.push(...inner.perches);
   return { cuts: raising.cuts, solids: raising.solids, perches: raising.perches, stretches, windings, keep, glass };
 }
 

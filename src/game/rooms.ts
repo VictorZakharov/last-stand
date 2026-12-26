@@ -198,11 +198,12 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     if (measured) progress(ROOM_BUILT.share, 900);
     // The ward's people join as new children. Upload the finished scenery while their bodies are
     // assembled, then send just the additions. Ordinary houses can also add to existing subtrees.
-    const { group, painting } = G.arena.roomOf(at);
+    const destination = G.arena.roomOf(at);
+    const { group, painting } = destination;
     const scenery = measured && AHEAD.handOver ? new Set(group.children) : null;
     const upload = async () => {
       if (painting) await painting;
-      if (scenery) await AHEAD.handOver?.([...scenery]);
+      if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery]);
       if (measured) timed('scenery uploaded');
     };
     const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });

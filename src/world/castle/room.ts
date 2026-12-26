@@ -2,7 +2,7 @@
 // fetches as the castle is first asked for: its walls and ground (ward.ts), what stands in it (yard.ts), the way back
 // (arch.ts) and its folk and beasts (life.ts), under the village's own sky at the village's own hour. Lit as a place
 // is (ten point lights, two casting: arena.ts' `checkLights`) and by the place's shared sun, whose shadow box takes in
-// the whole ward. Built on the page, not in a worker.
+// the whole ward. Assembled on the page from worker batches and live pieces.
 import { PLACES, WAY_BACK } from '../../data/castle';
 import { GARDEN } from '../../data/castleGarden';
 import { COURT, groundAt, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
@@ -44,9 +44,11 @@ import { paintAhead } from './surfaceMaps';
 import { plantTurf } from './turf';
 import { earthAhead, startTurf } from './wardGround';
 import { wardRelief } from './wardFloors';
-import { prepare } from './wardPrep';
-import { cullAcross } from './wardSight';
-import { buildYard, LAMP } from './yard';
+import { startScenery } from './scenery';
+import { AHEAD } from '../../engine/pipelinesAside';
+import { perfClock } from '../../core/perfClock';
+import { cullAcross, gardenUploads } from './wardSight';
+import { furnishYard, LAMP, lightYard } from './yard';
 
 /** how far off the air hides what's seen from its walls (m): the farther ridge's crest is at 196 */
 const CLEAR_TO = 260;
@@ -68,7 +70,7 @@ const SUN = { x: 14, z: -14, reach: 56 };
 const LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
-export function* buildCastle(group: Node, workers = false): Generator<void | PromiseLike<unknown>, Room, undefined> {
+export function* buildCastle(group: Node, workers = false, floors?: Promise<Room['relief'] | null>): Generator<void | PromiseLike<unknown>, Room, undefined> {
   // The studio also drives this generator synchronously. In play overlap both floors with the scenery.
   const reached = (share: number): void => {
     roomBuildShare.set('castle', share);
@@ -78,7 +80,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   if (workers) startTurf();
   if (workers) cutClothes();
   const earth = earthAhead(workers);
-  const floors = workers ? prepare('floors') : null;
+  const scenery = workers && navigator.hardwareConcurrency >= 6 ? startScenery() : undefined;
   let painting: Promise<void> | undefined;
   if (workers) painting = Promise.all([stoneAhead(), marbleAhead(), paintAhead()]).then(() => {
     painting = undefined;
@@ -90,14 +92,15 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
-  const ward = yield* buildWard(group, mats, obstacles, updaters, reached);
-  reached(0.33);
-  // (the turrets' newels stand on both floors: all the rest is the ground's)
-  const newels = new Set(obstacles);
-  yield;
   const seats: Room['seats'] = [];
   const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
-  const lamps = yield* buildYard(yard, ward);
+  const newels = new Set<Obstacle>();
+  const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
+    // The turrets' newels stand on both floors. Record them before the first yard obstacle.
+    for (const obstacle of obstacles) newels.add(obstacle);
+    return furnishYard({ ...yard, group: parent });
+  }, scenery);
+  const lamps = yield* lightYard(yard, ward);
   reached(0.41);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
@@ -124,7 +127,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
     if (!painting) ahead.readyRigidMaterial(green.hedge);
     yield;
   }
-  const turf = yield* dressWard(yard, green, workers);
+  const turf = yield* dressWard(yard, green, workers, scenery);
   reached(0.62);
   if (ahead && !painting) {
     for (const material of [mats.wall, mats.flags, mats.carved, mats.marble, mats.ground, mats.cobbles, mats.gravel]) {
@@ -139,7 +142,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   grounds.name = 'castle garden';
   grounds.position.y = COURT;
   group.add(grounds);
-  const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green);
+  const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green, scenery);
   yield;
   if (workers) markRoom('castle', 'garden built');
   for (const { geometry, material } of yield* earth()) {
@@ -191,6 +194,7 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   yield;
   const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
   reached(0.9);
+  const later: Mesh[] = [];
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
   const across = cullAcross(group, walls, () => !cutting.now().length);
@@ -234,6 +238,15 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   return {
     id: 'castle', group, wall, obstacles, seats,
     get painting() { return painting; },
+    arrivalUploads(roots) {
+      later.length = 0;
+      if (viewMode() === 'top' || !roots.includes(grounds) || !AHEAD.prepare) return roots;
+      const first = roots.filter((root) => root !== grounds);
+      const immediate = gardenUploads(grounds, later);
+      first.push(...immediate);
+      markRoom('castle', 'garden deferred ' + later.length + '/' + (immediate.length + later.length));
+      return first;
+    },
     get look() { return lookNow(); },
     byHour: 'sky',
     sun: SUN,
@@ -245,6 +258,10 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
       lightGarden();
       garden.butterflies.update(dt, t, G.player?.pos ?? NOWHERE);
       ladder.step();
+      if (later.length) {
+        const until = perfClock.now() + 0.7;
+        for (let i = 0; i < 4 && later.length && perfClock.now() < until; i++) AHEAD.prepare?.([later.pop()!]);
+      }
     },
     cutAway(eye, close) {
       const him = himAt();

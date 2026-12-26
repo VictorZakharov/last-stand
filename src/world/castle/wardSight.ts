@@ -3,6 +3,7 @@
 // however the sight runs, but through the postern and the gate; what's taller shows where it stands over the line from the
 // eye along the east wall's top. The walls themselves, their towers and the keep's front are never left out. Held to the
 // frame drawn whole by `npm run castle -- culls`.
+import { ARRIVE } from '../../data/castle';
 import { COURT, fromWalls, GATE as HOUSE, insideRing, POSTERN, POSTERN_AT, RING, WALLS } from '../../data/castlePlan';
 import { Box3, boundsOf, Vec3, type Camera, type InstancedMesh, type Light, type Mesh, type Node, type SkinnedMesh,
 } from '../../engine/api/index.ts';
@@ -102,6 +103,33 @@ function hidden(box: Box3, inGarden: boolean): boolean {
     }
   }
   return !boxThroughDoor(_shaded);
+}
+
+/** Split only the garden. A low detail behind the curtain can wait, keeping the skyline,
+ *  gate sightline and all casters. This is a scheduling hint, never a visibility change. */
+export function gardenUploads(garden: Node, later: Mesh[]): Node[] {
+  const first: Node[] = [];
+  // From the arch, a ray to the east garden must cross the postern. Keep a wide
+  // corridor round that ray for the shoulder camera, and everything above the wall.
+  const dx = POSTERN_AT.x - ARRIVE.x, dz = POSTERN_AT.z - ARRIVE.z;
+  const margin = POSTERN.way + 5;
+  garden.updateMatrixWorld(true);
+  garden.traverse((node) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    if (!mesh.castShadow && !isCaster(mesh) && !mesh.children.length && !isBody(mesh)) {
+      const { box: { min, max } } = thingOf(mesh);
+      // The corner furthest north and west gives the smallest offset south of the ray.
+      const distance = min.x - ARRIVE.x;
+      if (min.x >= EASTERN && max.y < TOP &&
+          (min.z - ARRIVE.z) * dx > (dz + margin) * distance + margin * Math.abs(dz)) {
+        later.push(mesh);
+        return;
+      }
+    }
+    first.push(mesh);
+  });
+  return first;
 }
 
 /** From now on the frames drawn from the ward, or from the garden, leave out what's hidden in the other, while the ward is

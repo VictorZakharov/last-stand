@@ -14,7 +14,11 @@ export async function prepare<K extends keyof Prepared>(job: K): Promise<Prepare
       // to be painted synchronously on the page just as it was uploading scenery.
       timer = setTimeout(() => resolve(null), 12000);
       running.onerror = running.onmessageerror = () => resolve(null);
-      running.onmessage = (event: MessageEvent<Prepared[K]>) => resolve(event.data);
+      running.onmessage = (event: MessageEvent<Prepared[K]>) => {
+        // The grid worker closes itself once the cache write settles.
+        if (job === 'floors') worker = undefined;
+        resolve(event.data);
+      };
       running.postMessage(job);
     });
   } catch {

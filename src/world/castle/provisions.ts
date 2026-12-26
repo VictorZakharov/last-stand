@@ -11,6 +11,7 @@ import { Planting, type GreenMats } from './greenery';
 import { at, drum, stand, type Yard } from './kit';
 import { herbBeds } from './kitchenYard';
 import type { CastleMats } from './mats';
+import type { Scenery } from './scenery';
 import { bowyer, dyer, orders, provisions, wagon } from './stalls';
 import { barrel, coopered, crate, sack } from './stores';
 import { verges } from './verges';
@@ -42,17 +43,21 @@ function setDown(casks: Node, goods: Node, mats: CastleMats, nth: number): void 
 }
 
 /** Herbs, marigolds and roses in the ward. Draw all the tufts together and the flowers together. */
-export function* dressWard(yard: Yard, green: GreenMats, workers: boolean): Generator<void, ReturnType<typeof turfAhead>, undefined> {
-  wagon(yard);
-  yield;
-  provisions(yard);
-  yield;
-  orders(yard);
-  yield;
-  dyer(yard);
-  yield;
-  bowyer(yard);
-  yield;
+export function* dressWard(yard: Yard, green: GreenMats, workers: boolean, scenery?: Scenery): Generator<void | PromiseLike<unknown>, ReturnType<typeof turfAhead>, undefined> {
+  const market = scenery && (yield* scenery('market', yard.group, yard.mats));
+  if (market) yard.obstacles.push(...market.obstacles);
+  else {
+    wagon(yard);
+    yield;
+    provisions(yard);
+    yield;
+    orders(yard);
+    yield;
+    dyer(yard);
+    yield;
+    bowyer(yard);
+    yield;
+  }
   const { mats: m, group } = yard;
   for (const [nth, [x, z, turn]] of SET_DOWN.entries()) {
     const [casks, goods] = ['barrels set down', 'stores set down'].map((name) => at(yard, name, x, z, turn));

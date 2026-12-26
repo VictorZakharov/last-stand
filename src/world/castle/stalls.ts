@@ -4,14 +4,14 @@ import { PLACES } from '../../data/castle';
 import { Node, Vec2, Vec3, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { arrow } from './armouryPieces';
+import { arrow } from './arrow';
 import { valance } from './drapery';
 import { apple, cabbage, cheese, ham, loaf, onions } from './food';
 import { board, fine, framed, panel, stud, turned, type Paint } from './joinery';
 import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { slates, SMALL_SLATE } from './roofing';
-import { cartWheel } from './smithy';
+import { cartWheel } from './wheel';
 import { barrel, bucket, coopered, crate, sack } from './stores';
 import { basket, bent, chain, jug, sheetOf, vessel } from './wares';
 

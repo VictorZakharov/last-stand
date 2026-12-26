@@ -131,6 +131,8 @@ export interface Room {
   seatFolk?(whole?: boolean): Generator<void | PromiseLike<unknown>, void, undefined>;
   /** A room can finish its geometry and seat folk while its textures are painting. Upload only once ready. */
   readonly painting?: Promise<void>;
+  /** Prioritize the entrance. The room prepares the remaining meshes over its first live frames. */
+  arrivalUploads?(roots: Node[]): Node[];
   /** the library's scholar, once seated (tools/lab `houses`, `scholar`) */
   folk?(): Scholar | undefined;
   /** what a hero sits on in it (from the owner: "dont forget to add sitting in houses, where possible, some houses have

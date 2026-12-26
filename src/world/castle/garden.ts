@@ -19,7 +19,9 @@ import { balustrade, newel, RAIL } from './balustrade';
 import type { Bloom, Dye } from './blooms';
 import { buildButterflies, type Butterflies } from './butterflies';
 import { clippedMesh, crownDark, hedgeAlong, hedgeRing, topiary } from './clipped';
-import { gardenGround, lawnGrass, lay, outlineOf } from './gardenGround';
+import { gardenGround, lay, outlineOf } from './gardenGround';
+import { lawnGrass } from './lawn';
+import type { Scenery } from './scenery';
 import { bench, gardenLantern, plinth, rotunda, urn } from './gardenStone';
 import { gardenersThings } from './gardenWork';
 import { greenMats, Planting, type GreenMats } from './greenery';
@@ -267,12 +269,12 @@ function* woods(yard: Yard, green: GreenMats): Generator<void> {
 }
 
 /** The garden built, a part a step. */
-export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Generator<void, Garden, undefined> {
+export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scenery?: Scenery): Generator<void | PromiseLike<unknown>, Garden, undefined> {
   const { group, mats, obstacles, updaters } = yard;
   const planting = new Planting(311);
   const rng = mulberry(17);
   const clipped: Geometry[] = [];
-  yield* gardenGround(yard);
+  if (!scenery || !(yield* scenery('garden', yard.group, yard.mats))) yield* gardenGround(yard);
   yield;
   yield* parterre(yard, clipped, planting);
   yield;

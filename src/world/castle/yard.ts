@@ -271,8 +271,8 @@ function lamps(yard: Yard): PointLight[] {
   });
 }
 
-/** Everything that stands in the ward built into `group`: nine of its ten lights (the arch's is room.ts'). Its lamps, to be lit by the hour. */
-export function* buildYard(yard: Yard, ward: Ward): Generator<void, PointLight[], undefined> {
+/** The independent yard furnishings, while the ring is being raised. */
+export function* furnishYard(yard: Yard): Generator<void> {
   watchFire(yard);
   yield;
   well(yard);
@@ -289,6 +289,10 @@ export function* buildYard(yard: Yard, ward: Ward): Generator<void, PointLight[]
   yield;
   castellansTable(yard);
   yield;
+}
+
+/** Banners need the wall nodes. The lamps follow them as in the studio. */
+export function* lightYard(yard: Yard, ward: Ward): Generator<void, PointLight[], undefined> {
   banners(yard, ward);
   yield;
   return lamps(yard);

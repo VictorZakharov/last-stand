@@ -1,4 +1,6 @@
 // Transfer the finished height grids and painted pixels once.
+import { kept, keepAll } from '../../core/kept';
+import type { Relief } from '../ground';
 import { CLIPPED, hedgePaint } from './hedgePaint';
 import { marblePixels } from './marblePixels';
 import { surfacePixels, surfaceSize, WARD_PAINT } from './surfaces';
@@ -25,9 +27,28 @@ self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint'>) => {
     self.postMessage(image, { transfer: [image.data.buffer] });
     return;
   }
-  const steps = wardRelief();
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  const relief = step.value;
-  self.postMessage(relief, { transfer: [relief.heights.buffer, relief.upper!.heights.buffer] });
+  void floors();
 };
+
+async function floors(): Promise<void> {
+  // The height grids are deterministic. Save one build's pair, even when the
+  // scaffold and its scenery batches change at different times.
+  try {
+    const key = 'highwarden:floors';
+    let relief = await kept<Relief>(key);
+    let writing: Promise<void> | undefined;
+    if (!relief) {
+      const steps = wardRelief();
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      relief = step.value;
+      writing = keepAll([[key, relief]]);
+    }
+    self.postMessage(relief, { transfer: [relief.heights.buffer, relief.upper!.heights.buffer] });
+    await writing;
+  } catch {
+    self.postMessage(null);
+  } finally {
+    self.close();
+  }
+}
