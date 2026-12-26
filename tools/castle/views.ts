@@ -1,7 +1,7 @@
 // The castle studio's cameras (tools/castle): each a place it stands, what it looks at (m, the ward's frame) and its
 // field of view. `top` ones stand where the game's top view does, so the south wall is cut away as it is in play.
 import { CAMERA } from '../../src/data/balance';
-import { ANVIL_AT, ARRIVE, PLACES, WAY_BACK } from '../../src/data/castle';
+import { ANVIL_AT, ARRIVE, PLACES, STABLE_DEEP, WAY_BACK } from '../../src/data/castle';
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
@@ -67,6 +67,7 @@ export const VIEWS: Record<string, View> = {
   birdback: { from: [-62, 58, -82], to: [0, 0, -18], fov: 48 },
   birdhigh: { from: [2, 118, -14], to: [2, 0, -15], fov: 48 },
   butterflies: near(byFountain(5.6, 5.8), [-2.3, COURT + 1.0, -2.1], COURT + 0.75, 52),
+  chestnut: at(within(PLACES.stable, 1.4, STABLE_DEEP + 0.36), [1.37, 1.77, 0.37], 1.54, 39),
   court: seen([12, -5], [-14, -13], 2.6, 2.6, 66),
   fire: at(PLACES.fire, [3.4, 2.4, 4.2]),
   fountain: near(byFountain(0, 0), [4.6, COURT + 2.5, 4.2], COURT + 1.3, 50),
@@ -79,6 +80,7 @@ export const VIEWS: Record<string, View> = {
   gardener: near(byFountain(1.3, 9.4), [2.5, COURT + 1.7, -0.9], COURT + 1.1, 46),
   gardenover: { from: [GARDEN.x + 5, 26, GARDEN.z + 27], to: [GARDEN.x - 5, COURT, GARDEN.z - 3], fov: 52 },
   gate: seen([2.4, 11], [7, 24], 2.2, 3.2, 62),
+  grey: at(within(PLACES.stable, -1.4, STABLE_DEEP + 0.36), [1.37, 1.77, 0.37], 1.54, 39),
   inner: seen([-4, 12.6], [-5, 1.2], 2.2, 2.6, 62),
   keep: seen([0.6, 4], [0, -16], 2.2, 7.6, 70),
   keepback: { from: [14, 9, -58], to: [-2, 7, -40], fov: 66 },

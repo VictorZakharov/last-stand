@@ -11,6 +11,7 @@ import { turningLeaf } from './bound';
 import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD } from './fist';
 import type { Body, Doing } from './folk';
+import { brushGrip } from './groom';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher } from './serving';
@@ -52,12 +53,8 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.right = right.set(-0.2 + along * 0.13, (inside ? 1.095 : 1.084) + 0.048 * Math.sin(Math.PI * Math.max(0,
       (line - 0.85) / 0.15)) + 0.004 * Math.sin(t * 17), 0.46);
   } else if (deed === 'groom') {
-    const stroke = t * 2.4;
-    doing.lean = 0.14;
-    doing.right = right.set(-0.16 + 0.012 * Math.sin(stroke), 1.68 + 0.085 * Math.cos(stroke),
-      0.479 + 0.042 * Math.cos(stroke) + 0.016 * Math.sin(stroke));
-    doing.left = left.set(0.14, 1.2, 0.63);
-    doing.turn = 0.12 * Math.sin(stroke);
+    // The other wrist follows the moving horse in brushReach.
+    doing.left = left.set(0.19, 1.08 + 0.018 * Math.sin(t * 2.4), 0.19);
   } else if (deed === 'falcon') {
     // (Needle's called in as she comes round, and set down on the fist held out for her)
     const { call } = FIST;
@@ -445,22 +442,37 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       stream.quaternion.setFromUnitVectors(up, lip.sub(water).normalize());
     };
   } else if (id === 'stablehand') {
-    const brush = gripped(j.handR, hands.R, 0.02, 1.5);
+    const brush = gripped(j.handR, hands.R, 0.016, 1.5);
     brush.name = 'grooming brush';
-    put(brush, shapes.roundedBox(0.06, 0.15, 0.03, 2, 0.01), mats.planks, 0, 0, 0.02);
+    put(brush, shapes.cylinder(0.016, 0.016, 0.136, 10), mats.planks);
+    for (const end of [-1, 1]) {
+      put(brush, shapes.cylinder(0.017, 0.017, 0.01, 10), mats.leather, 0, end * 0.059, 0);
+      put(brush, shapes.box(0.022, 0.012, 0.024), mats.planks, 0, end * 0.062, 0.015);
+    }
+    put(brush, shapes.roundedBox(0.06, 0.15, 0.014, 2, 0.006), mats.planks, 0, 0, 0.026);
     for (let i = -3; i <= 3; i++) put(brush, shapes.box(0.05, 0.015, 0.028), mats.straw, 0, i * 0.019, 0.046);
     for (const side of [-1, 1]) put(brush, shapes.box(0.006, 0.137, 0.011), mats.leather, side * 0.029, 0, 0.029);
     fittings(brush);
-    const morsel = put(hands.L.vis, shapes.sphere(0.03, 9, 6).scale(1, 1.2, 0.72), mats.straw, 0, -0.09, -0.041);
+    const morsel = new Node();
+    hands.L.vis.add(morsel);
+    morsel.position.set(0, -0.09, -0.041);
     morsel.name = 'oats';
+    put(morsel, shapes.sphere(1, 9, 6).scale(0.029, 0.034, 0.017), mats.straw, 0, 0, 0.007);
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4, r = Math.sqrt(i / 16);
+      const grain = shapes.sphere(1, 5, 3).scale(0.004, 0.008, 0.004).rotateZ(a);
+      put(morsel, grain, mats.straw, 0.026 * r * Math.sin(a), 0.031 * r * Math.cos(a), -0.01 + 0.012 * r * r);
+    }
+    fittings(morsel);
     const pad = put(j.handL, shapes.roundedBox(0.119, 0.132, 0.033, 2, 0.01), mats.leather, 0, -0.084, -0.038);
-    const comb = guide(body, hands.R, brush, 0.02);
+    const comb = guide(body, hands.R, brush, 0.016);
     return (_t, _speed, deed, _dt, { action, u }) => {
       morsel.visible = action === 'feed' && u < 0.74;
       if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
       pad.visible = action === 'brush';
       brush.visible = deed === 'groom' || action === 'brush' || action === 'inspect';
-      if (brush.visible) comb(action === 'inspect' ? 0.56 : 0, 1, action === 'brush' ? 0.22 : -0.2);
+      if (action === 'groom') brushGrip(hands.R, brush);
+      else if (brush.visible) comb(action === 'inspect' ? 0.56 : 0, 1, action === 'brush' ? 0.22 : -0.2);
     };
   } else if (id === 'cook') {
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);

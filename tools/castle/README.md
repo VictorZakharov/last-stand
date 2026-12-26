@@ -10,6 +10,8 @@ npm run castle -- castellan-face castellan-side      # close on one of them (als
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
 npm run castle -- --keep topup stairs bridge solar page-up   # its upper floor
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
+npm run castle -- grooming                           # Tobin with both horses, without the rest of the ward
+npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole
@@ -45,6 +47,10 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   sit at the solar board and play the six reactions in a practice match.
 - The views' names are in `views.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
   and a field of view. Each says what it drew. The pictures and films are in `out/`.
+- For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
+  Use `--at` for films. The close views `grey` and `chestnut` look across the stable doors.
+  Both `grooming` and the ward's `motion` cast rays through three rows of bristles into the actual head meshes.
+  A negative gap measures compressed bristles. They also check the whole middle of the feeding gesture.
 - `serve` finds the maps made and reads again only what changed, so a picture is seconds. It keeps the tool's own Node
   code (`castle.mjs`, `runs.mjs`, `serve.mjs`) as it started: `stop` it and serve again after changing those.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

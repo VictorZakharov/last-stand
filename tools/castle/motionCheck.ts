@@ -9,6 +9,7 @@ import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
 import { Gestures } from './gestures';
+import { Grooming } from './grooming';
 
 /** the day's step (s) */
 export const STEP = 1 / 30;
@@ -117,10 +118,9 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const guard = named('castle guard', inside ? named('keep upper floor') : room.group);
   const spear = named('spear shaft', guard);
   const ladle = named('cook ladle');
-  const head = inside ? null : named('horse head', named('horse Old Pepper'));
+  const grooming = inside ? null : new Grooming(room.group);
   const hammer = inside ? null : named('hammer head');
   const jaws = inside ? null : named('smith tongs');
-  const brush = inside ? null : named('grooming brush');
   const shearing = inside ? [] : everyNamed('shears blade', 2);
   const palms = inside ? [] : everyNamed('shears palm', 2);
   const yoke = inside ? null : named('yoke beam');
@@ -193,10 +193,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       const tongs = jaws!.localToWorld(new Vec3(0, 0.43, 0));
       record('tongs offset', Math.hypot(tongs.x - ANVIL_AT.x, tongs.z - ANVIL_AT.z));
       record('tongs height', tongs.y);
-      const bristles = head!.worldToLocal(brush!.localToWorld(new Vec3(0, 0, 0.06)));
-      record('brush across', bristles.x);
-      record('brush height', bristles.y);
-      record('brush depth', bristles.z);
+      grooming!.sample();
       for (const [k, blade] of shearing.entries()) {
         const palm = blade.worldToLocal(palms[k].getWorldPosition(new Vec3()));
         record('shears grip', Math.hypot(palm.x, palm.y));
@@ -254,9 +251,6 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     range('strike offset', 0, 0.14);
     range('tongs offset', 0, 0.1);
     range('tongs height', 0.84, 0.888);
-    range('brush across', 0.04, 0.15);
-    range('brush height', -0.45, 0.03, 0.07);
-    range('brush depth', 0.18, 0.50);
     range('shears grip', 0, 0.012);
     range('shears hand along', 0.07, 0.24);
     range('shears open', 0.3, 1.1, 0.25);
@@ -337,6 +331,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         incorrect.add('Oiling cloth blocking free hand');
       }
     } else {
+      grooming!.sample();
       if (desk.userData.action === 'inspect' && pen.visible) incorrect.add('Quill in hand inspecting keys');
       if (desk.userData.action === 'stamp') {
         const stamp = named('signet', desk);
@@ -395,6 +390,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (rolled < 20) faults.push('Roller missing');
     range('roller height', 0.97, 1.16);
   } else {
+    grooming!.check(measured, faults);
     measured.push('Oats to muzzle ' + feed.toFixed(3) + ' m, signet height ' + seal.toFixed(3)
       + ' m, shoe lift ' + lift.toFixed(3) + ' m, buckets tipped ' + poured.size);
     if (!(feed < 0.055)) faults.push('Feed out of reach');

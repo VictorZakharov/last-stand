@@ -140,6 +140,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
   `stairHeight`'s, which the relief is baked from: change `SWEEP` and all of them follow. Two straight flights by the door
   stood here first (from the owner: "this is very lame stairs", "like a king's place").
+- `groom.ts` works back from the horse to the wrist with `fistReach`. Keep the brush's handle and the fist on the
+  same axis when seating it after the arm moves. `npm run castle -- grooming` measures both stops against the meshes.
 - `handwork.ts` uses the horse head's current transform. `poseHand` squares a hand to its forearm, so a wrist turned
   before it is lost. A hand to the brow keeps its wrist by the temple: over the brow, it hid the face from before. Set
   the wrist before solving the arm, then place the fingers on the tangent to the cheek or blaze. The final grip on a carried object belongs to `acts.ts`.

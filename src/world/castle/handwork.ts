@@ -33,27 +33,31 @@ export function strokeHorse(head: Node, body: Body, routine: Routine, doing: Doi
     head.localToWorld(pad.at.set(-0.027, -0.357, 0.466));
     along.set(0, 0, 1).transformDirection(body.root.matrixWorld);
     pad.normal.set(0, -1, 0);
-    wrist.copy(pad.at).addScaledVector(along, -0.09);
-    wrist.y -= 0.042;
+    const scale = body.root.scale.x * body.hands.L.vis.scale.x;
+    wrist.copy(pad.at).addScaledVector(along, -0.09 * scale);
+    wrist.y -= 0.041 * scale;
     const offer = Math.min(1, Math.sin(Math.PI * p) * 2.8);
     doing.left = body.root.worldToLocal(wrist).lerp(rest, 1 - offer);
-    doing.lean = 0.24 * offer;
+    doing.lean = 0.32 * offer;
+    doing.turn = -0.13 * offer;
     doing.look = pad.at;
     return;
   }
   const wave = 0.5 - 0.5 * Math.cos(TAU * p * (rub ? 3 : 2));
   const path = routine.reach < 0 ? 1 - wave : wave;
-  const s = rub ? 0.26 + 0.064 * path : 0.164 + 0.139 * path;
+  const s = rub ? 0.238 + 0.068 * path : 0.17 + 0.127 * path;
   head.updateWorldMatrix(true, false);
-  pad.at.set(rub ? 0.097 : 0.022 + 0.014 * Math.sin(TAU * p), rub ? -0.16 + 0.042 * path : 0.21 - 0.878 * s, s);
+  // Follow the doubled leather down from the temple, then the curve of the blaze on the bare hand pass.
+  if (rub) pad.at.set(0.116 - 0.009 * path, -0.145 - 0.034 * path, s);
+  else pad.at.set(0.016 + 0.009 * Math.sin(TAU * p), -0.004 - 0.85 * (s - 0.24), s);
   head.localToWorld(pad.at);
-  pad.normal.set(rub ? 1 : 0.32, rub ? 0.08 : 0.98, rub ? 0.16 : 0.83).transformDirection(head.matrixWorld);
-  along.set(0, rub ? 0.86 : 0.83, rub ? -0.5 : -1).transformDirection(head.matrixWorld);
+  pad.normal.set(rub ? 1 : 0.23, rub ? 0.04 : 1, rub ? 0.15 : 0.85).transformDirection(head.matrixWorld);
+  along.set(rub ? 0.13 : 0, rub ? 0.5 : 0.85, -1).transformDirection(head.matrixWorld);
   wrist.copy(pad.at).addScaledVector(pad.normal, 0.028).addScaledVector(along, -0.096);
   body.root.worldToLocal(wrist);
   doing.right = wrist;
   doing.lean = 0.22 + 0.1 * (1 - path);
-  doing.turn = -0.09 + 0.08 * path;
+  doing.turn = 0.12 + 0.08 * path;
   doing.look = pad.at;
 }
 

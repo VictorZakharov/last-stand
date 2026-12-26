@@ -290,6 +290,7 @@ function* buildHorse(coat: keyof typeof COATS, seed: number): Generator<void, Ho
       const [aside, before] = groom ? fromFrame(stood, groom.position.x, groom.position.z) : [Infinity, Infinity];
       const brushed = groom && groom.userData.action && Math.abs(aside) < 0.4 && before > 0 && before < 2.4;
       const pet = brushed && (groom.userData.action === 'pat' || groom.userData.action === 'bridle');
+      const combed = brushed && groom.userData.action === 'groom';
       const eating = brushed && groom.userData.action === 'feed';
       relaxed = damp(relaxed, pet || eating ? 1 : 0, 6, dt);
       still = damp(still, brushed ? 1 : 0, 8, dt);
@@ -302,7 +303,9 @@ function* buildHorse(coat: keyof typeof COATS, seed: number): Generator<void, Ho
       const blink = Math.max(0, Math.cos(t * (1.28 + seed * 0.024) + rest) - 0.985) / 0.015;
       eyes.scale.y = 1 - 0.96 * blink;
       turn = damp(turn, brushed ? 0.015 : near ? clamp(side, -0.55, 0.55) : slow * 0.2, 2, dt);
-      nod = damp(nod, eating ? 0.34 : pet ? 0.219 + Math.sin(t * 2.6) * 0.022 : brushed ? 0.072 + 0.012 * slow : near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest), 2, dt);
+      const waiting = near ? 0.05 : 0.1 * Math.sin(t * 0.37 + rest);
+      const offered = pet ? 0.219 + Math.sin(t * 2.6) * 0.022 : combed ? 0.298 + 0.008 * slow : waiting;
+      nod = damp(nod, eating ? 0.31 : offered, combed ? 4 : 2, dt);
       // (a shake of the head now and then)
       const shake = (1 - still) * Math.max(0, Math.sin(t * 0.29 + rest * 3) - 0.965) / 0.035;
       neck.rotation.set(0.12 + nod, turn * 0.6, 0);

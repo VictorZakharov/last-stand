@@ -144,12 +144,13 @@ async function counted(run) {
 /** The views asked for pictured, or filmed. */
 async function pictures(run) {
   const { asked, browser, say } = run;
+  if (asked.film && asked.views.some(name => name.includes('@'))) throw new Error('Film with --at');
   const query = `${asked.keep ? '&place=keep' : ''}${asked.empty ? '&empty=1' : ''}`;
-  const { page, errors } = await pageAt(run, query, asked.size);
+  const { page, errors } = await pageAt(run, asked.grooming ? '&check=1' : query, asked.size);
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk, task } = asked;
-  if (asked.motion || asked.culls || asked.fewer) {
-    const mode = ['motion', 'culls', 'fewer'].find((name) => asked[name]);
+  if (asked.grooming || asked.motion || asked.culls || asked.fewer) {
+    const mode = ['grooming', 'motion', 'culls', 'fewer'].find((name) => asked[name]);
     const result = await page.evaluate(([mode, names, state]) => (
       mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
     ), [mode, views, { hour, at }]).catch((error) => {
@@ -168,7 +169,8 @@ async function pictures(run) {
     [views, { hour, at, hero, talk, task }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => {
     // (a view of one's own by its numbers, so two runs side by side never write over each other's)
-    const name = /^[a-z-]+$/i.test(view) ? view : `view_${view.replaceAll(/[^\d.-]+/g, '_')}`;
+    const named = /^[a-z-]+(@\d+(\.\d+)?)?$/i.test(view);
+    const name = named ? view.replace('@', '-') : `view_${view.replaceAll(/[^\d.-]+/g, '_')}`;
     return name + (tag ? '-' + tag : '');
   };
   for (const [view, url] of Object.entries(taken)) {

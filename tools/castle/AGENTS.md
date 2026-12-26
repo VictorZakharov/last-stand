@@ -8,6 +8,8 @@ alone, `counts.ts` its numbers; `checks.ts` its faults looked for (`walk.ts`, `f
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
 - It boots the engine and one place, never the game. Import nothing on its page that starts the game.
+- `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after
+  reaching and before withdrawal. A single minimum distance passed even with the brush facing away from the horse.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked
   over the middle, his knees bent in the air.
 - `motion` reads each tool through the first strokes, including two shield contacts per recruit and

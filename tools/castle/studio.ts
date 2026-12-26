@@ -28,6 +28,7 @@ import { webGpuPixels } from '../lab/page/pixels';
 import { checkPlace, type Checked, type Half } from './checks';
 import { instanceSets, placeCounts } from './counts';
 import { cullCheck, type Culled } from './cullCheck';
+import { grooming } from './grooming';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
@@ -257,10 +258,22 @@ function untilDoing(task: string): void {
 
 /** The ward pictured from each of the views named. */
 async function picture(names: string[], asked: Asked = {}): Promise<Record<string, string>> {
-  await ready(asked);
+  const timed = names.some(name => name.includes('@'));
+  if (timed && asked.task) throw new Error('Timed views cannot seek by task');
+  await ready(timed ? { ...asked, at: 0 } : asked);
   const pictures: Record<string, string> = {};
   for (const name of names) {
-    pictures[name] = await drawn(viewOf(name));
+    const [view, seconds] = name.split('@');
+    if (timed) {
+      const at = Number(seconds);
+      if (!seconds || !Number.isFinite(at) || at < ran || at > TASK_WAITED) {
+        throw new Error('Give every view a time in ascending order, e.g. grey@2 grey@4');
+      }
+      const steps = Math.round(at / STEP) - Math.round(ran / STEP);
+      run(steps * STEP);
+      ran = at;
+    }
+    pictures[name] = await drawn(viewOf(view));
     frames[name] = { ...RUST.bridge!.stats };
   }
   return pictures;
@@ -349,6 +362,7 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  culls, fewer, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs, room: () => room, G,
+  culls, fewer, grooming, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
+  room: () => room, G,
 };
 Object.assign(window, { castleStudio });
