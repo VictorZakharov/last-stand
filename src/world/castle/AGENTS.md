@@ -158,7 +158,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `panelling.ts`, `roomWalls.ts`, `hallRoof.ts`: walls and ceilings are a mesh a stretch. What hangs over the panelling
   starts at `INNER`, not at the wall.
 - `plots.ts`: the ground asked about a blade of grass at a time, some 100,000 times a visit, from plain numbers sorted
-  once. Asked of the outlines and the obstacles as lists, it was 3 s of the ward's opening.
+  once. Index the circles by cell with 2 m of overlap. For a nearest edge beyond that, check the whole list
+  (the weeds use an unbounded distance). `tools/castle/test/plots.test.ts` compares both queries across cell edges.
 - `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
 - `rest.ts` registers the chairs and beds with the same seat system as Homestead. A seat keeps the actual obstacle

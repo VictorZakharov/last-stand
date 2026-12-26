@@ -69,12 +69,41 @@ export interface Standing {
   nearest(x: number, z: number): number;
 }
 
+// A spot in a cell can only be within HALO of a circle if that circle's expanded box meets the cell.
+// Beyond the halo the full list still gives the exact nearest distance, including on empty ground.
+const CELL = 3, HALO = 2;
+const cell = (v: number): number => Math.floor(v / CELL);
+function closest(circles: readonly number[], x: number, z: number): number {
+  let least = Infinity;
+  for (let k = 0; k < circles.length; k += 3) {
+    const dx = x - circles[k], dz = z - circles[k + 1];
+    least = Math.min(least, Math.sqrt(dx * dx + dz * dz) - circles[k + 2]);
+  }
+  return least;
+}
+
 /** `obstacles` asked about a spot at a time. */
 export function standingOn(obstacles: readonly Obstacle[]): Standing {
-  const circles = new Float64Array(obstacles.length * 3);
-  obstacles.forEach((one, k) => circles.set([one.x, one.z, one.r], k * 3));
+  const all: number[] = [];
+  const rows = new Map<number, Map<number, number[]>>();
+  for (const { x, z, r } of obstacles) {
+    all.push(x, z, r);
+    const reach = Math.max(0, r + HALO) + SLACK;
+    for (let i = cell(z - reach); i <= cell(z + reach); i++) {
+      let row = rows.get(i);
+      if (!row) rows.set(i, row = new Map());
+      for (let j = cell(x - reach); j <= cell(x + reach); j++) {
+        let bucket = row.get(j);
+        if (!bucket) row.set(j, bucket = []);
+        bucket.push(x, z, r);
+      }
+    }
+  }
+  const empty: number[] = [];
+  const nearby = (x: number, z: number) => rows.get(cell(z))?.get(cell(x)) ?? empty;
   return {
     on(x, z, past) {
+      const circles = past <= HALO ? nearby(x, z) : all;
       for (let k = 0; k < circles.length; k += 3) {
         const dx = x - circles[k], dz = z - circles[k + 1], reach = circles[k + 2] + past;
         if (reach > 0 && dx * dx + dz * dz < reach * reach) return true;
@@ -82,12 +111,8 @@ export function standingOn(obstacles: readonly Obstacle[]): Standing {
       return false;
     },
     nearest(x, z) {
-      let least = Infinity;
-      for (let k = 0; k < circles.length; k += 3) {
-        const dx = x - circles[k], dz = z - circles[k + 1];
-        least = Math.min(least, Math.sqrt(dx * dx + dz * dz) - circles[k + 2]);
-      }
-      return least;
+      const near = closest(nearby(x, z), x, z);
+      return near <= HALO ? near : closest(all, x, z);
     },
   };
 }

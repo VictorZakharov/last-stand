@@ -112,12 +112,15 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   group.add(grounds);
   const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green);
   yield;
+  if (workers) markRoom('castle', 'garden built');
   for (const { geometry, material } of yield* earth()) {
     const mesh = new Mesh(geometry, mats[material]);
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  if (workers) markRoom('castle', 'earth laid');
   plantTurf(group, green.turf, yield* turf());
+  if (workers) markRoom('castle', 'turf laid');
   yield;
   let prepared: Room['relief'] | null = null;
   if (floors) yield floors.then((grid) => { prepared = grid; });
@@ -157,7 +160,10 @@ export function* buildCastle(group: Node, workers = false): Generator<void | Pro
   const cutting = new CutAway(ward.cuts);
   yield;
   const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
-  if (maps) yield maps;
+  if (maps) {
+    markRoom('castle', 'waiting for surfaces');
+    yield maps;
+  }
   reached(0.9);
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
