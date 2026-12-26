@@ -2,6 +2,7 @@
 // the palisade and a few things to ask about, answered in a line or two with every choice still up.
 import type { Speaker, TalkNode, TalkReply } from './talk';
 import type { TowerId } from './watchtowers';
+import { FARM } from './farmLife';
 
 /** An archer: his name, what he's called, his post, how he greets the hero the first time and after, and what he's asked with its answer. */
 interface Watch { name: string; calls: string; title: string; hello: string; again: string; asks: readonly (readonly [string, string])[] }
@@ -53,7 +54,7 @@ const WATCH: Record<TowerId, Watch> = {
 export const WATCH_FACES = { watchElder: 'elder', watchTracker: 'tracker' } as const;
 
 /** `w` as the talk's screen has it: a greeting, then each answer with the same things still to ask. */
-function speakerOf(id: TowerId, w: Watch): Speaker {
+function speakerOf(id: string, w: Watch): Speaker {
   const replies: TalkReply[] = w.asks.map(([text], k) => ({ text, to: `ask${k}`, chat: true }));
   const nodes: Record<string, TalkNode> = {
     hello: { says: [w.hello], replies }, again: { says: [w.again], replies },
@@ -64,3 +65,26 @@ function speakerOf(id: TowerId, w: Watch): Speaker {
 
 export const WATCHMEN = Object.fromEntries((Object.keys(WATCH) as TowerId[])
   .map((id) => [id, speakerOf(id, WATCH[id])])) as Record<TowerId, Speaker>;
+
+export const FARM_TALK = {
+  marketGardener: speakerOf('marketGardener', {
+    name: FARM.marketGardener.name, calls: 'Linnet', title: 'Kitchen gardener',
+    hello: 'Mind your heels. Those little green hooks are the first of my beans.',
+    again: 'Come to see how tall they are?',
+    asks: [
+      ['What grows here?', 'Cabbages, beans, roots and a pumpkin that’s making a bid for the other three beds.'],
+      ['Where does it all go?', 'Bertram takes a box for the pot. He pays me in supper and brings the box back full of peelings for the heap.'],
+      ['How do you keep the goats out?', 'I shut the gate. Then Hob shuts it properly.'],
+    ],
+  }),
+  stockman: speakerOf('stockman', {
+    name: FARM.stockman.name, calls: 'Hob', title: 'Farmer',
+    hello: 'Hold still a moment. I’m one hen short and she likes to hide behind boots.',
+    again: 'There she is. I counted her twice yesterday.',
+    asks: [
+      ['What do they eat?', 'A little grain for the hens. The goats get the good green ends from Linnet’s rows. They’d have the whole garden if I let them.'],
+      ['Do the roosters get along?', 'Fine, so long as each thinks the other one’s gone.'],
+      ['When do you finish?', 'Last round before supper. We cross the footbridge home from the Ember & Oak while there’s still light in the windows.'],
+    ],
+  }),
+};

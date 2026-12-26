@@ -52,6 +52,7 @@ import { seatMet, seatPointed, seatStands, SIT_REACH, type Seat } from '../world
 import { chairsAt } from '../world/chessTable';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
+import { nightDoors } from './hostHours';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
 import { bakeLampShadows } from '../world/lampAtlas';
 import { TRIAL } from './trialState';
@@ -631,6 +632,9 @@ export function putCardAway(): boolean {
   return true;
 }
 
+/** A walker waits while the hero comes over and through the ensuing conversation. */
+export const calledOver = (id: string): boolean => going?.id === id || opened?.id === id;
+
 /** The object the hero can use now (the touch Use button's, E's). */
 export const objectNear = (): VillageObject | null => (hooks?.active() ? near : null);
 
@@ -802,6 +806,7 @@ export function tellSight(dt: number): void {
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
+  if (G.mode === 'menu' && !G.arena.room) nightDoors(DOORS);
   lightLamps(dt);
   stepForge(dt);
   tellSight(dt);

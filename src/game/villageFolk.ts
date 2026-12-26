@@ -4,6 +4,7 @@
 // late. Theirs are built ahead of the queue now, a piece at least of every `most` frames, whatever the frame has left.
 import { buildOnly, queued } from './behind';
 import { queueAnimals } from './villageAnimals';
+import { queueWorkers } from './farmRounds';
 import { queueBirds } from './villageBirds';
 import { queueWatchmen, WATCHMEN } from './watchtowers';
 import { G } from '../state';
@@ -13,7 +14,7 @@ import { perfClock } from '../ui/perfHud';
  *  than its share is paid back over. `on`: the lab's canary leaves them to the queue */
 export const FOLK_SOON = { on: true, after: 1, ms: 4, most: 2 };
 
-const KEYS = ['village animals', 'village birds', ...WATCHMEN.map((_, k) => `watchman ${k}`)];
+const KEYS = ['village animals', 'village birds', ...WATCHMEN.map((_, k) => `watchman ${k}`), 'marketGardener', 'stockman'];
 let rest = 0;
 
 /** the last frame's building of them (ms, by `perfClock`): a harness's */
@@ -26,6 +27,7 @@ export function folkInTime(): void {
   queueAnimals();
   queueWatchmen();
   queueBirds();
+  queueWorkers();
   if (rest > 0) { rest--; return; }
   const key = KEYS.find(queued);
   if (!key) return;

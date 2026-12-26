@@ -18,7 +18,7 @@ export default {
       kind: 'list',
       usage: 'a,b',
       help: 'only these parts (climb, ladder, hold, far, cat, dog, goat, hen, rooster, scuffle, animals, garden, ground, '
-        + 'props, shadows, sheet, views, weights)',
+        + 'props, shadows, sheet, views, weights, farm for the working day and night watch)',
     },
     things: { kind: 'list', usage: 'a,b', help: 'with --only sheet, only what has one of these in its name; '
       + 'with --film, only these scenes, as --only (climb, cat, dog, goat, hen, rooster, scuffle)' },
@@ -26,7 +26,9 @@ export default {
     hour: { kind: 'number', usage: 'h', help: 'the hour it is there (11 by default)' },
     canary: { kind: 'switch', help: 'the hero dropped off the ladder half way up, or an animal\'s '
       + 'shadow drawn where it isn\'t (--only shadows): the check must say so' },
-    film: { kind: 'switch', help: 'film the climb, the animals and the garden at 30 fps, and measure nothing' },
+    film: { kind: 'switch', help: 'film the climb, animals and garden at 30 fps. Use --only benches for sitting and '
+      + 'standing, --only eveningWalk,fields or --only eveningWalk,home for the scheduled walks, or '
+      + '--only eveningWalk,cottage for a staged departure from home. Long walks speed up in the middle.' },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },

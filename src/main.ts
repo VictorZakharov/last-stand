@@ -138,6 +138,7 @@ import { petBusy, petKeys } from './game/petVisits';
 import { queueAnimals, queueFarCopies, updateAnimals } from './game/villageAnimals';
 import { updateBirds } from './game/villageBirds';
 import { folkInTime } from './game/villageFolk';
+import { updateFarm } from './game/farmRounds';
 import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { LobbyPace } from './game/rowSlices';
 import { builtInSlices } from './entities/models/steps';
@@ -1823,6 +1824,7 @@ function update(dt: number, draw = true): void {
   stepWalkView(dt);
   updateWatchtowers(dt);
   updateBirds(dt);
+  updateFarm(dt);
   updateAnimals(dt, villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf());
   updateRooms();
   updateRoomsAhead(villageMapOpen() && !G.arena.room);

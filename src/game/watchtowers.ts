@@ -6,6 +6,8 @@
 import { coarsened } from '../entities/models/coarse';
 import { wearLivery } from '../entities/models/watchLivery';
 import { WATCH_FACES } from '../data/watchTalk';
+import { atPost } from '../data/farmLife';
+import { hourNow } from './clock';
 import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES } from '../data/classes';
@@ -397,8 +399,11 @@ function wantedLive(): { tower: Tower; heroes: Player[] }[] {
 /** The archer on a hero's tower himself while he's up it, turned to him; his copy back as he leaves. An archer keeps two
  *  towers: the hero's own has him before a partner's. */
 function liveArcher(dt: number): void {
+  const hour = hourNow();
   const own = aboard.tower ?? climb?.tower.id ?? null, wanted = G.mode === 'menu' && !G.arena.room ? wantedLive() : [];
   const kept = wanted.flatMap(({ tower, heroes }) => {
+    // Finish a visit before handing over the watch.
+    if (!atPost(tower.id, hour) && !live.some((one) => one.tower === tower)) return [];
     const by = posted.find((one) => one.copies.has(tower.id));
     // (not built yet: nobody is there to talk to, `manned`)
     return by ? [{ by, tower, heroes }] : [];
@@ -407,7 +412,7 @@ function liveArcher(dt: number): void {
     const { by, tower } = live[k];
     if (kept.some((one) => one.tower === tower)) continue;
     G.scene.remove(by.player.obj);
-    by.copies.get(tower.id)!.visible = true;
+    by.copies.get(tower.id)!.visible = atPost(tower.id, hour);
     live.splice(k, 1);
   }
   manned.tower = null;
@@ -448,10 +453,11 @@ function lightPlatform(night: number): void {
 
 /** Each archer's copies shown as the camera is now: one of them wherever it stands, none where he's there himself. */
 export function showArchers(): void {
+  const hour = hourNow();
   for (const { copies } of posted) {
     for (const [id, copy] of copies) {
       const far = copy.position.distanceTo(G.camera.position);
-      copy.visible = !live.some(({ tower }) => tower.id === id) && far < archerPlant.gonePast;
+      copy.visible = atPost(id, hour) && !live.some(({ tower }) => tower.id === id) && far < archerPlant.gonePast;
       const shown = LEVELS.findIndex(({ to }) => far < to);
       copy.children.forEach((figure, k) => { figure.visible = k === shown; });
     }
