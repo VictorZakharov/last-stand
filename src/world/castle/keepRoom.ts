@@ -40,7 +40,7 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   const shell = buildShell(group, mats, obstacles);
   yield;
   const yard = { group, mats, obstacles, updaters };
-  const lamps = yield* furnish(yard, shell);
+  const { lamps, dough, linen } = yield* furnish(yard, shell);
   yield;
   yield* dress(yard, shell);
   yield;
@@ -77,7 +77,7 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   }
   wall.seal();
   yield;
-  const company = new Company({ group, mats, obstacles });
+  const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen });
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   let roofed = true;

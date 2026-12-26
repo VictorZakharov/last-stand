@@ -9,6 +9,8 @@ npm run castle -- smith carrier recruit              # some of its folk, whereve
 npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
 npm run castle -- --keep topup stairs bridge solar   # its upper floor
+npm run castle -- motion                             # measure the ward's tools through their strokes
+npm run castle -- --keep motion                      # writing, kneading, the gallery page and the floor cut
 npm run castle -- check                              # both walked and looked over for faults
 npm run castle -- sand --film 6 --at 9               # six seconds of it, as an mp4, from its ninth second
 npm run castle -- arrive --hour 21                   # by night

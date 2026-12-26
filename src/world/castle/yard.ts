@@ -177,8 +177,33 @@ function stable(yard: Yard): void {
     const straw = add(node, shapes.circle(1.25, 18).rotateX(-Math.PI / 2), mats.straw, mid, 0.03, deep / 2);
     straw.scale.z = 1.7;
     straw.castShadow = false;
-    // (the name over its door)
-    block(node, 0.8, 0.24, 0.04, mid, EAVES.high - 0.42, deep - 0.04, mats.planks);
+    // Keep the opening clear of the ears. A shoe over each latch, a bare hook for Lantern.
+    for (const side of [-1, 1]) {
+      const edge = mid + side * 1.24;
+      pole(node, new Vec3(edge, 0.32, deep - 0.048), new Vec3(mid + side * 0.18, 0.94, deep - 0.048),
+        0.05, mats.timber, 4);
+      for (const y of [0.27, 1]) {
+        block(node, 0.38, 0.064, 0.022, edge - side * 0.115, y - 0.032, deep - 0.034, mats.iron);
+        for (const offset of [0, 0.24]) {
+          add(node, shapes.sphere(0.022, 7, 5), mats.steel, edge - side * offset, y, deep - 0.021);
+        }
+      }
+    }
+    block(node, 0.39, 0.07, 0.045, mid, 0.968, deep - 0.019, mats.iron);
+    const peg = mid + 0.82;
+    block(node, 0.48, 0.29, 0.055, peg, EAVES.high - 0.49, deep - 0.04, mats.timber);
+    if (stall.coat) add(node, shapes.torus(0.095, 0.019, 6, 18, 4.75).rotateZ(2.34), mats.gold,
+      peg, EAVES.high - 0.335, deep - 0.005);
+    for (const side of [-1, 1]) {
+      add(node, shapes.sphere(0.019, 7, 5), mats.iron, peg + side * 0.19, EAVES.high - 0.33, deep - 0.01);
+    }
+    const rack = mid - 0.88;
+    block(node, 0.74, 0.12, 0.46, rack, 1.21, 0.38, mats.timber);
+    add(node, shapes.sphere(0.31, 9, 6), mats.straw, rack, 1.45, 0.39).scale.set(1.2, 0.9, 0.82);
+    for (let i = -3; i <= 3; i++) {
+      pole(node, new Vec3(rack + i * 0.11, 1.27, 0.58), new Vec3(rack + i * 0.11, 1.8, 0.8), 0.018, mats.timber);
+    }
+    block(node, 0.75, 0.05, 0.055, rack, 1.78, 0.8, mats.timber);
   });
   for (const s of [-1, 1]) block(node, 0.06, 2.2, deep - 0.2, s * (wide / 2 + 0.1), 0, deep / 2, mats.boards);
   walkedPast(node);
@@ -306,7 +331,7 @@ function kitchen(yard: Yard): void {
   // --- the herb beds, rows of leaves in boarded earth ---
   const [gx, gz] = PLACES.garden;
   const rng = mulberry(41);
-  const leaf = shapes.cone(0.05, 0.2, 5);
+  const leaf = shapes.sphere(1, 6, 4).scale(0.047, 0.112, 0.017);
   const leaves = new InstancedMesh(leaf, mats.leaf, 3 * 60);
   let n = 0;
   for (let bed = 0; bed < 3; bed++) {
@@ -370,10 +395,23 @@ function castellansTable(yard: Yard): void {
   for (const [mx, mz] of [[-0.95, -0.28], [-0.12, -0.3], [-0.98, 0.3], [-0.16, 0.32]]) {
     add(table, shapes.sphere(0.04, 8, 6), mats.stone, mx, 0.93, mz);
   }
+  // The pass road in ink, and the red seals at either end.
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9;
+    const x = -0.92 + 0.72 * t, z = 0.19 * Math.cos(t * 4);
+    if (!i || i === 9) drum(table, 0.028, 0.029, 0.009, x, 0.909, z, mats.red, 8);
+    else add(table, shapes.box(0.058, 0.002, 0.009), mats.timber, x, 0.909, z).rotation.y = Math.sin(t * 4) * 0.82;
+  }
   // (the ledger, open)
   for (const s of [-1, 1]) {
     const page = add(table, shapes.box(0.25, 0.03, 0.36), mats.canvas, 0.38 + s * 0.128, 0.925, 0.2);
     page.rotation.z = s * -0.08;
+    for (let row = 0; row < 8; row++) {
+      const line = add(table, shapes.box(0.145 + (row % 3) * 0.018, 0.002, 0.005),
+        row ? mats.timber : mats.red, 0.38 + s * 0.128, 0.942, 0.076 + row * 0.034);
+      line.rotation.z = page.rotation.z;
+      line.castShadow = false;
+    }
   }
   block(table, 0.56, 0.02, 0.4, 0.38, 0.9, 0.2, mats.leather);
   drum(table, 0.035, 0.045, 0.07, 0.85, 0.9, 0.1, mats.iron, 10);

@@ -2,9 +2,9 @@
 // where he is, so what E, a click and his name are on goes with him.
 import { villagerFor, offDuty } from '../chess/villagers';
 import { visiting } from '../world/chessVisit';
-import { castleBodies } from '../world/castle/talking';
 import type { VillageObject } from '../data/village';
 import type { Node } from '../engine/api/index.ts';
+import { castleBodies } from '../world/castle/talking';
 import { G } from '../state';
 
 /** His body as he goes about his work, or none for one who doesn't, or isn't in his room yet. */
