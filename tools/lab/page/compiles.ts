@@ -27,6 +27,7 @@ import type { Enemy } from '../../../src/entities/enemy';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { holdFor, pressing, type BoundSkill } from './cast';
 import { standIn } from './light';
+import { medianOf } from './gpuTurns';
 import { setOffWave } from './spawnWaves';
 
 export interface CompilesOptions {
@@ -119,6 +120,14 @@ function barSkills(): BoundSkill[] {
   });
 }
 
+/** How a fight that killed nothing went: how far off the nearest foe stood, what was cast, what each foe lost. */
+function fightSaid(foes: Set<Enemy>, pressed: Map<string, number>, nearest: number[]): string {
+  const casts = [...pressed].map(([impl, times]) => `${impl} ${times}`);
+  const lost = [...foes].map((foe) => `${foe.type} ${Math.round(100 * (1 - foe.life / foe.maxLife))}%`);
+  return `the nearest ${medianOf(nearest).toFixed(1)} m off; pressed: ${casts.join(', ') || 'nothing'}; `
+    + `their Health lost: ${lost.join(', ') || 'none came'}`;
+}
+
 /** How a round is played: in the view asked for, the hero's weapons held as asked, and built afresh first or not. */
 interface Fight {
   view: ViewMode;
@@ -143,6 +152,8 @@ async function fightFirstWave(lab: Lab, biome: BiomeId, fight: Fight): Promise<R
   const skills = barSkills();
   const frameTime = window.__labClock.frame / 1000;
   const spawned = new Set<Enemy>();
+  const nearest: number[] = [];
+  const pressed = new Map<string, number>();
   let turn = 0;
   let held = 0;
   let frames = 0;
@@ -155,12 +166,15 @@ async function fightFirstWave(lab: Lab, biome: BiomeId, fight: Fight): Promise<R
       await lab.step(1);
       continue;
     }
-    if (held === 0 && hero.cooldowns.has(skill.def.impl)) {
+    // (a cooldown run out stays listed, at 0: asked whether it's listed, he cast each skill once and never again)
+    if (held === 0 && (hero.cooldowns.get(skill.def.impl) ?? 0) > 0) {
       turn++;
       await lab.step(1, () => ({ aim: foe.pos }));
       continue;
     }
     const hold = Math.max(1, Math.round(holdFor(skill.def) / frameTime));
+    nearest.push(foe.pos.distanceTo(hero.pos));
+    if (held === 0) pressed.set(skill.def.impl, (pressed.get(skill.def.impl) ?? 0) + 1);
     await lab.step(1, () => pressing(skill.key, foe.pos, held < hold));
     held++;
     if (held > hold) {
@@ -177,7 +191,9 @@ async function fightFirstWave(lab: Lab, biome: BiomeId, fight: Fight): Promise<R
   ...lines.map((line) => `  ${line}`)];
   const where = `${biome}${by}`;
   const problems = count > 0 ? [`${where}: ${count} pipelines first asked for as its first wave was fought`] : [];
-  if (!killed) problems.push(`${biome}: the first wave's foes were never killed`);
+  if (!killed) {
+    problems.push(`${biome}: the first wave's foes were never killed (${fightSaid(spawned, pressed, nearest)})`);
+  }
   return { text: text.join('\n'), problems };
 }
 

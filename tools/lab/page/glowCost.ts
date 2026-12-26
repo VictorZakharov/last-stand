@@ -23,10 +23,11 @@ import { Player } from '../../../src/entities/player';
 import { loadProfile } from '../../../src/loot/profile';
 import * as hall from '../../../src/game/hall';
 import type { Gear, GlowSlot, Model, RarityId } from '../../../src/types';
-import { costInTurns, sure, type TurnsCost, type Turns } from './gpuTurns';
+import { costInTurns, drawnWhole, sure, type TurnsCost, type Turns } from './gpuTurns';
 import { RUST } from '../../../src/engine';
 import { drawFrame, standIn, type Canvas } from './light';
 import { openHall, toLobby } from './hallMoves';
+import { meshName } from './seen';
 
 /** the scenes: the hero alone in each view, a party of four close up, the hall of heroes, a fight */
 export type GlowScene = 'top' | 'third' | 'first' | 'party' | 'hall' | 'fight';
@@ -93,12 +94,25 @@ function materialsOf(mesh: Mesh): Material[] {
 /** A kit material's looks, as far as the glow goes: its own glow's colour. */
 type Glowing = Material & { kitLooks?: { aura: { value: Color }; shade?: object } };
 
+/** A mesh's material, or its several, as a line says it: name, colour, roughness and id. */
+const lookOf = (material: Material | Material[]): string => [material].flat().map((one) => {
+  const { color, roughness } = one as Material & { color?: Color; roughness?: number };
+  return `${one.name || one.type} #${color?.getHexString() ?? '-'} r${roughness?.toFixed(2) ?? '-'} id ${one.id}`;
+}).join(' + ');
+
+/** Whether two materials are of one colour, as a glow's copy and its original are. */
+function sameColour(one: Glowing, other: Glowing): boolean {
+  const [colour, others] = [one, other].map((material) => (material as Glowing & { color?: Color }).color?.getHex());
+  return colour === others;
+}
+
 /**
  * The heroes' glow copies (`kitCopy`: a material an item's parts draw in, the kit's own but for its glow's colour)
  * swapped for the materials they copy, and back: the hero as he'd draw with no glow to tell his items apart by. A
  * copy shares its original's mark (`kitLooks.shade`, models/kitTwin.ts: under three, its shader hook said so), and
- * the original is the one made first, its id the lowest; a copy's glow colour
- * is its own. Only right while no gear glows (plain, or the setting off): the frame's pixels say so.
+ * the original is the one made first, its id the lowest; a copy's glow colour is its own. Only right while no gear
+ * glows (plain, or the setting off): the frame's pixels say so. A copy dyed another colour stays as it is: the bow's
+ * green grip, a copy of the brown leather, was drawn brown, 0.18% of the frame through his eyes.
  */
 class OwnMaterials {
   private readonly swaps: { mesh: Mesh; with_: Material | Material[]; without: Material | Material[] }[] = [];
@@ -116,6 +130,7 @@ class OwnMaterials {
     const own = (material: Glowing): Material => {
       const original = material.kitLooks ? first.get(material.kitLooks.shade)! : material;
       if (original === material || original.kitLooks!.aura === material.kitLooks!.aura) return material;
+      if (!sameColour(original, material)) return material;
       this.copies.add(material);
       return original;
     };
@@ -130,6 +145,20 @@ class OwnMaterials {
 
   put(own: boolean): void {
     for (const swap of this.swaps) swap.mesh.material = own ? swap.without : swap.with_;
+  }
+
+  /** The meshes that alone, each in the material its own copies, change the frame `apart` reads: by name. */
+  async changing(apart: () => Promise<Apart>): Promise<string[]> {
+    const named: string[] = [];
+    for (const { mesh, with_, without } of this.swaps) {
+      mesh.material = without;
+      const { share, where } = await apart();
+      mesh.material = with_;
+      if (share === 0) continue;
+      const looks = `${lookOf(with_)} for ${lookOf(without)}`;
+      named.push(`${meshName(mesh)} (${looks}): ${(100 * share).toFixed(3)}% ${where}`);
+    }
+    return named;
   }
 }
 
@@ -350,17 +379,27 @@ export async function glowCost(lab: Lab, command: GlowCostOptions): Promise<Repo
   const problems: string[] = [];
   try {
     const draw = (): void => renderer.render();
-    // what each way draws: the glow seen, and every way without it the same frame
+    // what each way draws: the glow seen, and every way without it the same frame (each drawn whole first: a mesh put
+    // in another material is left out of the frame until its pipeline is ready)
     draws('on');
+    await drawnWhole(draw);
     const lit = drawFrame(lab);
     const counts = { on: drawsOf() } as Record<Way, ReturnType<typeof drawsOf>>;
     const frames = {} as Record<Exclude<Way, 'on'>, Canvas>;
     for (const { way } of WAYS) {
       draws(way);
+      await drawnWhole(draw);
       frames[way] = drawFrame(lab);
       counts[way] = drawsOf();
-      if (way === 'plain') moments.push(await lab.screen(`${scene} ${level}: no glow`, ['plain gear']));
     }
+    // (plain gear read again beside the last: what's still being made of a hero just dressed lands as the browser is let
+    // go, and held to the first reading, 0.05% of the frame over the shoulder read as the materials')
+    draws('plain');
+    await drawnWhole(draw);
+    const beside = { setting: frames.plain, own: drawFrame(lab) };
+    // (pictured once every way's frame is read: a picture steps the game on, and taken between two of them, a third
+    // of the screen's pixels read as the glow's)
+    moments.push(await lab.screen(`${scene} ${level}: no glow`, ['plain gear']));
     draws('on');
     const seen = apartIn(lit, frames.plain).share;
     lines.push(`  the glow changed ${(100 * seen).toFixed(2)}% of the screen's pixels (${glows.count} glowing `
@@ -368,11 +407,22 @@ export async function glowCost(lab: Lab, command: GlowCostOptions): Promise<Repo
     if (glows.count < 1) problems.push(`${scene}: no material of the heroes' glows in ${rarity} gear`);
     if (seen < SEEN_LEAST) problems.push(`${scene}: the glow was never seen: the frame with it is the frame without`);
     for (const way of ['setting', 'own'] as const) {
-      const apart = apartIn(frames[way], frames.plain);
+      const apart = apartIn(frames[way], beside[way]);
       if (apart.share > SAME_MOST) {
         problems.push(`${scene}: ${way}: ${(100 * apart.share).toFixed(2)}% of the pixels differ from the frame on `
           + `plain gear (${apart.where}): one of them drew something else`);
       }
+    }
+    if (apartIn(frames.own, beside.own).share > SAME_MOST) {
+      draws('plain');
+      await drawnWhole(draw);
+      const plain = drawFrame(lab);
+      const changing = await owned.changing(async () => {
+        await drawnWhole(draw);
+        return apartIn(drawFrame(lab), plain);
+      });
+      lines.push(...changing.map((line) => `    in the kit's own material: ${line}`));
+      draws('on');
     }
     lines.push(`  a frame's draws ${counts.on.calls} in ${counts.on.materials} materials with the glow, `
       + `${counts.plain.calls} in ${counts.plain.materials} on plain gear, ${counts.own.calls} in `
