@@ -128,9 +128,9 @@ export function curtains(wall: Node, M: Mats, cloth: LitMaterial, colour: string
       lit: (a, d) => 0.72 + 0.32 * wave(a, d),
     });
     add(wall, sheet, cloth, x + s * outer, y - 0.03, POLE.out);
-    // (a ring at each fold that comes forward)
+    // (a ring at each fold that comes forward, the last ones in from the cloth's edges: on them, they hung beside it)
     for (let k = 0; k <= DRAPE.folds; k++) {
-      add(wall, shapes.torus(0.021, 0.0035, 5, 12).rotateY(Math.PI / 2), M.brass, x + s * (outer - (k / DRAPE.folds) * DRAPE.wide), y - 0.011, POLE.out).castShadow = false;
+      add(wall, shapes.torus(0.021, 0.0035, 5, 12).rotateY(Math.PI / 2), M.brass, x + s * (outer - 0.012 - (k / DRAPE.folds) * (DRAPE.wide - 0.024)), y - 0.011, POLE.out).castShadow = false;
     }
     // (its cord round the gather, drawn to a hook on the wall, two tassels off it)
     const tieY = y - 0.03 - DRAPE.tie * long, middle = outer - DRAPE.tied / 2;
