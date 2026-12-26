@@ -2,6 +2,23 @@
 
 The editor blocks physical overlaps and warns when a piece fits but cannot be used. Named layouts still have to load exactly. Recovery of ordinary saves keeps valid pieces in place.
 
+## Furnish · Dark oak edges and paneled bookcases
+
+The walls used to follow the hero’s gameplay camera while the editor turned independently. Furnish now uses the editor camera for both floors. The oak edge appears where an outside wall is cut away. Each back panel travels with its bookcase. Closing Furnish removes these details and restores the usual room view. Furniture clearance and save data stay the same.
+
+**Full rotation** · The same three swipes on the previous PR head (`7111b93`) and this revision. The six-second turn runs at normal speed with a one-second hold at each end.
+
+[Watch the full turn (MP4)](./homestead-turn.mp4?raw=true)
+
+| View | Before (`7111b93`) | After |
+| --- | --- | --- |
+| **Opening view**<br>A flush strip of dark oak marks the floor edge. The three bookcases now show recessed oak panels from behind. | ![Before Opening view](./before-ground-000.png) | ![After Opening view](./after-ground-000.png) |
+| **Diagonal view**<br>At 45° the two walls nearest the camera clear together. The opposite walls stay up. | ![Before Diagonal view](./before-ground-015.png) | ![After Diagonal view](./after-ground-015.png) |
+| **Opposite view**<br>After half a turn the bookcases face the camera and the east wall opens up. The hearth has a stone back. | ![Before Opposite view](./before-ground-060.png) | ![After Opposite view](./after-ground-060.png) |
+| **Loft from behind**<br>The back wall used to hide the bed and most of the loft. Its edge now follows the deck, leaving the stair and rail in place. | ![Before Loft from behind](./before-loft-012.png) | ![After Loft from behind](./after-loft-012.png) |
+
+Run `npm run lab -- ui --states arrangeWalls --screen 960x600@1 --cold` to replay the turn. The test also checks wall and edge visibility on the loft, turning and storing a bookcase, Undo and cleanup on exit. At `390x844@1` it checks the portrait camera.
+
 ## 01–10 · Placement, interaction points and older saves
 
 **Video 1** · Each comparison runs for four seconds. The two sides show the same inputs on main and this branch. These are captioned screenshot sequences with live placement frames in 02.
