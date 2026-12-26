@@ -89,7 +89,7 @@ const FACES_WITHIN = 0.6;
 /** the wheel turned all the way in: its notches, the frames the lens then takes, and how much larger he is by then, or
  *  what share his head has of the height over the words or of the screen's width (Odo's hat, turned or not, spans an
  *  upright phone's as it is, and an upright tablet's words leave him half the height) */
-const WHEEL = { notches: 16, settles: 60, larger: 1.25, tall: 0.6, wide: 0.58 };
+const WHEEL = { notches: 16, settles: 60, larger: 1.2, tall: 0.6, wide: 0.58 };
 /** a face's middle over its neck's top (m) */
 const OVER_NECK = new Vec3(0, 0.1, 0);
 const metAt = new Vec3();
@@ -102,6 +102,11 @@ const FULLER = 3.5;
 const load = new Function('id', 'return import(id)') as (id: string) => Promise<any>;
 
 let room: Room;
+/** what the page is at, for a run that gives up on it to say */
+let step = 'starting the engine';
+const doing = (what: string): void => {
+  step = what;
+};
 let mugs: TalkMugs | null = null;
 /** whether the talk leaves the hero in the picture */
 let heroShown = true;
@@ -113,13 +118,18 @@ async function boot(): Promise<void> {
   const id = ASKED.get('room') as RoomId;
   // (by day: Highwarden's ward and garden have the hour's sky)
   holdHour(11);
+  doing('building the room');
   const { stageRoom } = await load('/tools/lab/headless/stage.mjs');
   room = (await stageRoom(load, id)).room;
   // (the staged room is set at High: `stageRoom`)
   useQuality(LEVEL);
   setCloseShare(SHARE);
+  doing('seating its folk');
   for (const wait of room.seatFolk?.(true) ?? []) if (wait) await wait;
-  if (!HELD) await shadersReady();
+  doing('compiling its folk\'s looks');
+  // (Highwarden's folk wear the game's own heads: the grown ones' looks are never asked for there, nor come)
+  if (!HELD && !castleHeads.size) await shadersReady();
+  doing('laying out the talk\'s card');
   const rounds = room.rounds?.();
   if (rounds) rounds.hold = true;
   room.odo?.()?.openShop();
@@ -145,6 +155,7 @@ async function boot(): Promise<void> {
   // (a hero at his counter calls Odo to it before the picture: he walks there from wherever he works)
   for (let k = 0; k < SETTLES; k++) run();
   // (his head on him: he isn't seen till then)
+  doing('waiting for his head');
   if (!HELD) {
     for (const until = Date.now() + WHOLE_MOST; !wornBy()?.real && !castleHeads.size && Date.now() < until;) {
       run();
@@ -496,6 +507,7 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   if (SCENES[name].away) sendOff();
   else comeBack(SCENES[name].speaker);
   // (his talk opened and then written, in the game's order)
+  doing(`picturing ${name}`);
   talks(SCENES[name].speaker);
   write(SCENES[name]);
   frame();
@@ -660,4 +672,4 @@ function squareRound(round: number): { left: number; top: number; width: number;
 }
 
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film, faces, say, misframed, release: releaseHeld } });
+Object.assign(window, { talkStage: { booted, show, film, faces, say, misframed, release: releaseHeld, step: () => step } });

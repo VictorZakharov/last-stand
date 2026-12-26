@@ -111,8 +111,9 @@ export async function castleCamera(lab: Lab, { canary, walks: only }: CastleCame
   await goInto(lab, 'castle');
   await viewBy(lab, 'third');
   if (only) {
-    const { lines, faults } = await undrawn(() => gateWalks(lab, canary));
-    return { text: lines.join('\n'), problems: canary && !faults.length ? ['canary: NOT caught'] : canary ? [] : faults, moments: [] };
+    const { lines, faults, pictures } = await undrawn(() => gateWalks(lab, canary));
+    const missed = faults.length ? [] : ['canary, him walked into the jamb: NOT caught'];
+    return { text: lines.join('\n'), problems: canary ? missed : faults, moments: canary ? [] : pictures };
   }
   const read = noSpotsRead();
   const hidden: string[] = [];
@@ -158,5 +159,5 @@ export async function castleCamera(lab: Lab, { canary, walks: only }: CastleCame
     return { text: [line, ...walks.lines, verdict].join('\n'), problems: caught ? [] : [verdict], moments: [] };
   }
   const wrong = read.behind || hidden.length || read.cutting || read.headHidden || read.unsteady.length;
-  return { text: said.join('\n'), problems: [...(wrong ? [line] : []), ...walks.faults], moments: read.moments };
+  return { text: said.join('\n'), problems: [...(wrong ? [line] : []), ...walks.faults], moments: [...read.moments, ...walks.pictures] };
 }

@@ -3,6 +3,7 @@
 // README.md says how.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
@@ -91,8 +92,25 @@ async function openStage(browser, address, screen, room, held = false) {
   await page.goto(`${address}tools/talk/stage.html?room=${room}&${look}${held ? '&held' : ''}`, { timeout: MOST });
   await Promise.race([page.waitForFunction(() => window.talkStage, null, { timeout: MOST }), broken])
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
-  await page.evaluate(() => window.talkStage.booted);
+  await inTime(page, errors, page.evaluate(() => window.talkStage.booted));
   return { page, errors };
+}
+
+/** `work` on `page` waited for no longer than `most`: past it, what the page was at and what it logged is the fault
+ *  (waited for with no end, a room whose folk never came took a whole run's time to say nothing). */
+async function inTime(page, errors, work, most = MOST) {
+  let timer;
+  const late = new Promise((_, fail) => {
+    timer = setTimeout(async () => {
+      const at = await Promise.race([page.evaluate(() => window.talkStage.step()), delay(3000, 'a step it never ends')]);
+      fail(new Error([`the page was still ${at} after ${most / 1000} s`, ...errors].join('\n')));
+    }, most);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** `scenes` with those met away from their places last: sent off first, Hollis was waited for some 60 s of the day. */
@@ -106,8 +124,8 @@ async function pictureAt(browser, address, { screen, room, scenes }) {
   const { page, errors } = await openStage(browser, address, screen, room);
   let faults = 0;
   for (const scene of scenes) {
-    const shown = await page.evaluate(([name, touch]) => window.talkStage.show(name, touch),
-      [scene, SCREENS[screen].touch]);
+    const showing = page.evaluate(([name, touch]) => window.talkStage.show(name, touch), [scene, SCREENS[screen].touch]);
+    const shown = await inTime(page, errors, showing, 2 * MOST);
     const name = `${scene}-${screen}${asLevel()}`;
     const file = join(OUT, `${name}.png`);
     writeFileSync(file, bytesOf(shown.picture));

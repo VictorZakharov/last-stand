@@ -68,12 +68,19 @@ let shown: Shot | null = null;
 const roomOf = (o: VillageObject) => (o.room && G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined);
 
 const ray = new Raycaster();
-/** Whether nothing of his room stands between his face and an eye at `eye`. */
-function clearTo(group: Node, his: Node | undefined, face: Place, eye: Place): boolean {
+/** how far to either side of his face nothing may stand either (m): a horse beside the groom swings its head that far */
+const ROOM_BESIDE = [0, 0.26, -0.26];
+/** Whether nothing of his room stands between his face and an eye at `eye`, nor close by the way. */
+function clearTo(group: Node, his: Node | undefined, face: Place, eye: Place, sides = ROOM_BESIDE): boolean {
   const from = group.localToWorld(new Vec3(...face)), way = group.localToWorld(new Vec3(...eye)).sub(from);
+  const others = group.children.filter((child) => child !== his && child.visible);
   ray.far = way.length();
-  ray.set(from, way.normalize());
-  return !ray.intersectObjects(group.children.filter((child) => child !== his && child.visible), true).length;
+  way.normalize();
+  const across = new Vec3(way.z, 0, -way.x).normalize();
+  return sides.every((beside) => {
+    ray.set(from.clone().addScaledVector(across, beside), way);
+    return !ray.intersectObjects(others, true).length;
+  });
 }
 
 /** His shot: his own at his place, or away from it (and for one with no place of his own, as Highwarden's folk) one from before him, from the hero's side as far as his room lets it. */
@@ -98,7 +105,8 @@ function shotOf(him: VillageObject, group: Node): TalkShot {
       pins: {} };
   }));
   const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
-  return shots.find((shot) => off(shot) > NEARER - 0.05 && clearTo(group, root, face, shot.eye)) ?? shots[0];
+  const near = shots.filter((shot) => off(shot) > NEARER - 0.05);
+  return near.find((shot) => clearTo(group, root, face, shot.eye)) ?? near.find((shot) => clearTo(group, root, face, shot.eye, [0])) ?? shots[0];
 }
 
 /** The shot for the screen as it is: opened up on a narrower one, so what's framed across it stays, and on an upright
