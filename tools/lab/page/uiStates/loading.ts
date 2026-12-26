@@ -4,6 +4,7 @@ import { caught } from '../uiKit';
 import type { Lab, Pictured } from '../lab';
 import type { Found, Steps } from '../uiKit';
 import { GITHUB_CANARY, githubFits } from '../uiGithub';
+import { waitForCrest } from '../uiCrest';
 
 /** how far along its bar is pictured */
 const LOADING_SHARE = '0.4';
@@ -121,7 +122,10 @@ async function loadingShown(canary: boolean, lab: Lab): Promise<Found> {
 
 const STATE: Steps = {
   order: 15,
-  open: openLoading,
+  async open(lab) {
+    await waitForCrest(lab);
+    await openLoading();
+  },
   close: closeLoading,
   check: loadingShown,
   pictures: async () => pictures,

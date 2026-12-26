@@ -1137,7 +1137,13 @@ export class Side {
    * Puts its page on a screen of `screen`'s size (css px) and pixel ratio (`--screen`), as a window moved onto another
    * monitor is: no resize may come with it, and the game fits its canvas to it on its next frame.
    */
-  showOn(screen) {
+  async showOn(screen, resetTouch = false) {
+    // A previous size's drag sets (hover: none). Start each repeat with the original mouse again.
+    if (resetTouch && TOUCHING.has(this.page)) {
+      const devtools = await devtoolsOf(this.page);
+      await devtools.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      TOUCHING.delete(this.page);
+    }
     return screenOf(this.page, screen);
   }
 

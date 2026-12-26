@@ -32,7 +32,8 @@ import { HERO_PROGRESS, loadingRule, loadingWidth } from './heroProgress';
 const SCREEN_LAYER = 30;
 /** an upright screen (`@media (orientation: portrait)`) */
 const UPRIGHT = mediaQuery('(orientation: portrait)');
-const SHORT_OR_UPRIGHT = (): boolean => SHORT() || UPRIGHT();
+// Below 900 px the lobby scale stops shrinking. Back needs a separate row from the heroes' names.
+const COMPACT_HEADER = mediaQuery('(max-height: 520px), (orientation: portrait), (max-width: 900px)');
 /** the records' figures */
 const FIGURE = '#f3e1b0';
 /** a raised card's fill (`linear-gradient(135deg, …)`, top to bottom here) */
@@ -170,8 +171,8 @@ const ROOM: Sheet = [
   { at: '.hs-top', flex: true, box: () => ({ position: 'absolute', direction: 'row', alignItems: 'center', gap: 18,
     inset: [gut() * 0.7 + safe().top, 'auto', 'auto', gut() + safe().left] }) },
   { at: '.hs-heading', flex: true, box: { direction: 'column', gap: 3 } },
-  { at: '.hs-title', text: () => ({ face: 'display', weight: 700, size: SHORT_OR_UPRIGHT() ? 19 : 26,
-    spacing: SHORT_OR_UPRIGHT() ? 3 : 5, upper: true, color: accent(), whole: true,
+  { at: '.hs-title', text: () => ({ face: 'display', weight: 700, size: COMPACT_HEADER() ? 19 : 26,
+    spacing: COMPACT_HEADER() ? 3 : 5, upper: true, color: accent(), whole: true,
     shadows: [{ x: 0, y: 0, blur: 14, color: 'rgba(240,190,90,.35)' }, ...OUTLINE] }) },
   { at: '.hs-slot', box: { padding: 0, alignSelf: 'start' },
     text: { face: 'body', size: 15, spacing: 1, color: INK_DIM, shadows: OUTLINE, underline: true } },
@@ -215,15 +216,15 @@ const ROOM: Sheet = [
   { at: '.hs-tabs button:hover .hs-key', text: { color: INK } },
   { at: '.hs-tabs button.active .hs-key', text: { color: KEY_DARK } },
   { at: '.hs-key', when: TOUCH, says: '' },
-  // Back, at the bottom left (at the top of the room on a short or upright screen), with its key
-  { at: '.hs-back', flex: true, box: () => (SHORT_OR_UPRIGHT()
+  // Back with its key, beside the title when the names need the full bottom row.
+  { at: '.hs-back', flex: true, box: () => (COMPACT_HEADER()
     ? { position: 'absolute', padding: [9, 16], inset: [gut() * 0.7 + safe().top, besidePanel(), 'auto', 'auto'] }
     : { position: 'absolute', padding: [9, 16], inset: ['auto', 'auto', gut() + safe().bottom, gut() + safe().left] }),
   text: { size: 15 } },
   { at: '#heroes.first .hs-back', box: { display: 'none' } },
   // (its words' space before it, which a box of its own trims)
   { at: '.hs-long', box: { margin: [0, 0, 0, 4] } },
-  { at: '.hs-long', when: SHORT_OR_UPRIGHT, box: { display: 'none' } },
+  { at: '.hs-long', when: COMPACT_HEADER, box: { display: 'none' } },
   { at: '.hs-back-key', box: { margin: [0, 0, 0, 9], padding: [1, 6], border: 1 },
     look: { border: alpha(HIGHLIGHT, 0.5), fill: alpha(HIGHLIGHT, 0.08), radius: 3 },
     text: { face: 'display', weight: 700, size: 12, line: 1.3, spacing: 0, color: INK } },

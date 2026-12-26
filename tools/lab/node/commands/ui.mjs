@@ -113,6 +113,10 @@ export default {
     + 'labels\' boxes as shares of the window, the game\'s cursor over all of it and every digit shown on its line: '
     + 'with --screens, whether the UI is the same share of the screen on both (tools/lab/out/ui)',
   options: {
+    resize: {
+      kind: 'screenList', usage: 'WxH[@ratio],...',
+      help: 'reopen each selected state at each size on one page, keeping the same game (use --screens for two fresh boots)',
+    },
     states: {
       kind: 'list',
       usage: 'a,b',
@@ -181,6 +185,11 @@ export default {
   async each(side, options, session) {
     // (a state at a time, in the order they run: a 4K screen's ten pictures sent back at once closed the browser)
     const states = UI_STATES.filter((state) => (options.states ?? UI_STATES).includes(state));
+    if (options.resize && (options.screen || options.screens || !options.states)) {
+      throw labError('ui --resize needs --states and takes the place of --screen or --screens');
+    }
+    // Keep lobby states ahead of combat. Once a run has started we cannot go back to the lobby for another size.
+    const visits = states.flatMap(state => (options.resize ?? [null]).map(size => ({ state, size })));
     const canary = Boolean(options.canary);
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     const wear = options.wear?.filter((piece) => piece !== 'none');
@@ -193,20 +202,36 @@ export default {
     const booting = withAsks({ text: 'boot', problems: [], moments: [] }, 'boot', side.production.take(), false);
     side.production.answersHealth = !canary;
     try {
-      for (const [index, state] of states.entries()) {
+      for (const [index, { state, size }] of visits.entries()) {
         if (!side.page) {
-          reports.push(leftUnrun(states.slice(index)));
+          reports.push(leftUnrun(visits.slice(index).map(visit => visit.state)));
           break;
         }
         const hdr = Boolean(options.hdr);
         const command = { state, hdr, cost: Boolean(options.cost), canary, reports: service?.url, tune, wear };
         // (a state's own screen where none is given: `--screen` and `--screens` picture every state on theirs)
-        const own = options.screen || options.screens ? undefined : UI_STATE_SCREENS.get(state);
+        const own = options.screen || options.screens || size ? undefined : UI_STATE_SCREENS.get(state);
         if (own) await side.showOn(own);
+        if (size) {
+          await side.showOn(size, true);
+          const actual = await side.page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
+          if (actual[0] !== size.width || actual[1] !== size.height || Math.abs(actual[2] - size.ratio) > 0.001) {
+            throw labError(`ui: expected ${size.width}x${size.height}@${size.ratio}, got ${actual.join(', ')}`);
+          }
+          console.error(`ui: ${state} on ${size.width}x${size.height}@${size.ratio}`);
+        }
         const report = await stateReport(side, state, command, session?.pictures);
         if (own && side.page) await side.showOn(BOOT_SCREEN);
         const read = state === 'bugReport' ? await checkReportSent(report, service, canary) : report;
-        reports.push(withAsks(read, state, side.production.take(), canary));
+        const result = withAsks(read, state, side.production.take(), canary);
+        if (size) {
+          const tag = `${size.width}x${size.height}@${size.ratio}`;
+          const prefix = value => `${tag} ${value}`;
+          result.text = prefix(result.text);
+          result.problems = result.problems.map(prefix);
+          result.moments = result.moments.map(moment => ({ ...moment, label: prefix(moment.label) }));
+        }
+        reports.push(result);
       }
     } finally {
       side.production.answersHealth = true;
@@ -215,9 +240,12 @@ export default {
     const lines = [booting.text, ...reports.map((report) => report.text)];
     const problems = [...booting.problems, ...reports.flatMap((report) => report.problems)];
     if (canary) {
-      const verdict = canaryVerdict(states, reports);
-      lines.push(verdict.line);
-      if (verdict.problem) problems.push(verdict.problem);
+      const count = options.resize?.length ?? 1;
+      for (let i = 0; i < count; i++) {
+        const verdict = canaryVerdict(states, reports.filter((_, index) => index % count === i));
+        lines.push(verdict.line);
+        if (verdict.problem) problems.push(verdict.problem);
+      }
     }
     return { text: lines.join('\n'), problems, moments: reports.flatMap((report) => report.moments) };
   },

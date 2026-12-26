@@ -129,6 +129,8 @@ place, never at the end.
   as the tab is looked at again and as a room opens, and each wrote the dialog afresh; out of a room each check
   of the server drew its panes dimmed while it asked (`checkServer` keeps a server found up so while it asks
   again). Its canary turns `COOP_STILL` off, the dialog written and dimmed as before.
+- `uiCrest.ts`: let the village title finish fading before putting the loading screen back or entering the
+  library. The page paints its two SVGs during the fade, even behind an opaque loading screen.
 - `uiDecision.ts`: the choice drawn by the kit is read off its panels (`decisionShown`), its unfolding finished by
   the kit's clock (`unfolded`: `finishMotion` and three frames; 60 frames stepped moved the scene behind it). The
   mouse over Bank is read right after `lab.mouseTo`, before any step: `lab.step` writes the lab's own mouse into
@@ -158,7 +160,9 @@ place, never at the end.
   put back. Its store is read seen by `seenOf` (as `uiExchange.ts`'s): a kit panel's element is out of sight
   and always "visible" to `checkVisibility`.
 - `uiHeroes.ts`, `uiStates/heroes.ts`: read the heroes by their plinths' X. On a cold boot the warrior joined the
-  scene before the mage on his left, which reversed the drag's sign and its expected destination.
+  scene before the mage on his left, which reversed the drag's sign and its expected destination. On upright phones
+  move above the gap between plinths to leave him. The top edge can still be inside the reach above his head,
+  and the neighbouring heroes' reach can extend into the sides.
   The canary names each of its plants it missed (`heroesCanaryMissed`): said
   together as "not all seen", a whole run's miss couldn't be told. The choice off the hero is planted through the
   game's own hold (`CHOICE_PLACE.aside` in `src/ui/heroSelect.ts`, half his height): the game places the choice by

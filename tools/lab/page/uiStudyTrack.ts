@@ -8,11 +8,11 @@ import { G } from '../../../src/state';
 import { outsideOf } from '../../../src/data/houses';
 import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { beginStudy, leaveStudy, studying } from '../../../src/game/study';
-import { crestNow } from '../../../src/ui/crestBlow';
 import { trackPlaced, trackPlant } from '../../../src/ui/screens/study/trackPlace';
 import { safeInsets } from '../../../src/ui/kit/safeArea';
 import { uiScales } from '../../../src/ui/scale';
 import type { EnemyId } from '../../../src/data/enemies';
+import { waitForCrest } from './uiCrest';
 import type { Found, Planted } from './uiKit';
 import { boxOf, touchMode } from './uiTouch';
 import type { Lab } from './lab';
@@ -26,9 +26,6 @@ const FOE: EnemyId = 'imp';
 const USE_SAYS = 'Hold · Enter the House of Records';
 /** Real time for a first visit to build the room and seat Hollis, as in medallionGift. */
 const ROOM_MS = 30000;
-/** As in lab crest, allow the entrance up to 14 seconds of game time, yielding to the real fade. */
-const CREST_FRAMES = 60 * 14;
-const CREST_STEP = 30;
 /** frames for the tracker to be shown and placed, and for Use's words to be laid out */
 const SHOW_FRAMES = 3;
 /** frames he walks on before the tracker's place is read again */
@@ -49,12 +46,7 @@ export async function openTrack(lab: Lab): Promise<void> {
 /** The library walked into, and a study begun there. */
 export async function intoStudy(lab: Lab): Promise<void> {
   if (G.arena.room !== 'library') {
-    // Returning from hero selection starts the crest again. Its SVGs paint during the fade alone.
-    for (let frame = 0; crestNow().state !== 'gone'; frame += CREST_STEP) {
-      if (frame >= CREST_FRAMES) throw new Error('lab: the village crest never faded before entering the library');
-      await lab.step(CREST_STEP);
-      await window.__labClock.realFrame();
-    }
+    await waitForCrest(lab);
     const out = outsideOf('library');
     G.player.pos.set(out.x, G.player.pos.y, out.z);
     enterRoom('library');

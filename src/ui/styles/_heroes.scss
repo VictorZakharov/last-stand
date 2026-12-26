@@ -188,8 +188,8 @@ body.touch .hl-preset { min-height: 44px; }
   body:not(.touch) .hs-tabs { --ks: max(#{ui(26px)}, 24px); }
 }
 
-/* ---------- short and upright screens: Back at the top of the room the panel leaves, the title beside it ---------- */
-@media (max-height: 520px), (orientation: portrait) {
+/* Short, upright or narrow windows need the full bottom row for the heroes' names. */
+@media (max-height: 520px), (orientation: portrait), (max-width: 900px) {
   .hs-back { top: calc(var(--gut) * .7 + env(safe-area-inset-top, 0px)); bottom: auto; left: auto;
     right: calc(var(--pw) + var(--gut) * 2 + env(safe-area-inset-right, 0px)); }
   .hs-long { display: none; }
