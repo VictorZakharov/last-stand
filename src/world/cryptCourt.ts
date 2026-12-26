@@ -60,11 +60,15 @@ export function memorial(g: Node, wall: Wall, M: WayMats, x: number, z: number, 
   votives(g, M, x + side * (near ? -0.24 : 0.16), 0.15, z + 0.16, side);
 }
 
+/** where the crest's wings and its skull's disc stand (m out): the wings before the ledges behind them (1.11), the disc
+ *  before the wings. At one depth with both, they flickered through each other and the top feather was half buried. */
+const WINGS_AT = 0.98, DISC_AT = 1.2;
+
 /** A winged skull over the portcullis. Each feather steps forward over the one above it. */
 function crest(g: Node, M: WayMats): void {
   const bone = M.column;
-  put(g, shapes.cylinder(0.57, 0.57, 0.22, 20).rotateX(Math.PI / 2), M.iron, 0, 5.15, 1.02);
-  put(g, shapes.torus(0.52, 0.055, 6, 20), M.freeBrass, 0, 5.15, 1.13);
+  put(g, shapes.cylinder(0.57, 0.57, 0.22, 20).rotateX(Math.PI / 2), M.iron, 0, 5.15, DISC_AT);
+  put(g, shapes.torus(0.52, 0.055, 6, 20), M.freeBrass, 0, 5.15, DISC_AT + 0.11);
   for (const s of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const tip = s * (2.04 - i * 0.3);
@@ -72,19 +76,19 @@ function crest(g: Node, M: WayMats): void {
         .lineTo(tip, 0.35 - i * 0.07).lineTo(tip * 0.84, 0.13 - i * 0.07)
         .lineTo(s * 0.67, -0.05).lineTo(s * 0.38, -0.16);
       put(g, shapes.extrude(feather, { depth: 0.16, bevelEnabled: false }), i === 0 ? M.freeBrass : M.freeCoping,
-        0, 5.2 - i * 0.13, 0.92 + i * 0.046);
+        0, 5.2 - i * 0.13, WINGS_AT + i * 0.046);
     }
     const socket = new Outline().moveTo(-0.096, 0.035).lineTo(0.07, 0.098).lineTo(0.11, 0.04)
       .lineTo(0.082, -0.058).lineTo(-0.02, -0.086).lineTo(-0.083, -0.054);
-    const eye = put(g, shapes.extrude(socket, { depth: 0.095, bevelEnabled: false }), M.iron, s * 0.11, 5.16, 1.287);
+    const eye = put(g, shapes.extrude(socket, { depth: 0.095, bevelEnabled: false }), M.iron, s * 0.11, 5.16, DISC_AT + 0.267);
     eye.scale.x = s;
     eye.rotation.y = s * 0.32;
-    put(g, shapes.sphere(1, 7, 4).scale(0.12, 0.09, 0.1), bone, s * 0.18, 5.035, 1.23);
+    put(g, shapes.sphere(1, 7, 4).scale(0.12, 0.09, 0.1), bone, s * 0.18, 5.035, DISC_AT + 0.21);
   }
-  put(g, shapes.sphere(1, 12, 8).scale(0.335, 0.32, 0.26), bone, 0, 5.22, 1.12);
-  put(g, shapes.octahedron().scale(0.05, 0.08, 0.04), M.iron, 0, 5.035, 1.33);
+  put(g, shapes.sphere(1, 12, 8).scale(0.335, 0.32, 0.26), bone, 0, 5.22, DISC_AT + 0.1);
+  put(g, shapes.octahedron().scale(0.05, 0.08, 0.04), M.iron, 0, 5.035, DISC_AT + 0.31);
   for (let i = -2; i <= 2; i++) {
-    put(g, shapes.box(0.063, 0.14, 0.14), bone, i * 0.069, 4.965 + i * i * 0.007, 1.215 - i * i * 0.009);
+    put(g, shapes.box(0.063, 0.14, 0.14), bone, i * 0.069, 4.965 + i * i * 0.007, DISC_AT + 0.195 - i * i * 0.009);
   }
 }
 

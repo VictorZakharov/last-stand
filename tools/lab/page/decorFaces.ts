@@ -16,14 +16,14 @@ const SEEN_AREA = 4e-8;
 const NAMED = 4;
 
 /** A piece's parts: their meshes' triangles in its frame (nine numbers each) and each triangle's mesh. */
-interface Drawn {
+export interface Drawn {
   meshes: Mesh[];
   triangles: number[];
   owners: number[];
 }
 
 /** Every mesh of `root` and its triangles in `root`'s frame. */
-function drawnOf(root: Node): Drawn {
+export function drawnOf(root: Node): Drawn {
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
   const drawn: Drawn = { meshes: [], triangles: [], owners: [] };
@@ -122,6 +122,7 @@ function backsShown(root: Node, drawn: Drawn): string[] {
 function overlapping(drawn: Drawn): string[] {
   const found: string[] = [];
   for (const overlap of overlapsOf(drawn.triangles, drawn.owners)) {
+    // (a pair found from the later part's side alone goes unread: 13 curios have some, #1838)
     if (overlap.area < SEEN_AREA || overlap.a > overlap.b) continue;
     const a = drawn.meshes[overlap.a].material as Material;
     const b = drawn.meshes[overlap.b].material as Material;

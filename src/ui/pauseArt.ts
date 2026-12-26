@@ -248,6 +248,12 @@ function brassKey(c: Brush, w: number, h: number, active: boolean, hot: boolean)
   }
 }
 
+/** The line between two of a selector's keys, along the left of what stands after the first and isn't one itself. */
+export const divider = (_: Element, _w: number, h: number): Painted => ({ key: 'switch-divider', shared: true, paint(c) {
+  c.fillStyle = '#73503099';
+  c.fillRect(0, 6, 1, h - 12);
+} });
+
 export function switchKey(element: Element, w: number, h: number): Painted | null {
   const active = element.matches('.active, [aria-pressed=true]');
   const hot = pointerOn(element);

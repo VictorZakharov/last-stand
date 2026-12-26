@@ -69,6 +69,7 @@ export const VILLAGE_COSTS: Readonly<Record<string, number>> = {
   sightBlacksOut: 15,
   freeCamWhole: 7,
   portalReturn: 11,
+  cryptFaces: 5,
   grassOnLow: 4,
   heroCoarseFromAfar: 3,
   grassSteadyInWind: 4,
