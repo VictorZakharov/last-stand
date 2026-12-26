@@ -31,8 +31,7 @@ export function farmCup(j: Joints, kit: ReturnType<typeof createKit>, right: Han
       grip.quaternion.identity();
       setMugFill(mug, fill);
     },
-    grasp(point: Vec3, lift: number, tip: number, fill: number) {
-      returnTo(j.handR);
+    grasp(point: Vec3, lift: number, tip: number, fill: number, approach?: { at: Vec3; turn: Quat; reach: number }) {
       mug.visible = true;
       setMugFill(mug, fill);
       const sc = j.root.scale.x;
@@ -46,11 +45,23 @@ export function farmCup(j: Joints, kit: ReturnType<typeof createKit>, right: Han
       goal.lerp(j.root.localToWorld(wrist.copy(point)), 1 - lift);
       goal.addScaledVector(axis, -above * sc);
       goal.addScaledVector(near.set(0, 0, 1).applyQuaternion(turn), 0.068 * Math.sin(Math.PI * lift));
-      pole.set(-0.59 - 0.31 * lift, -0.91 + 0.44 * lift, -0.25 + 0.62 * lift).applyQuaternion(turn).normalize();
+      pole.set(-0.85 - 0.05 * lift, -0.75 + 0.28 * lift, -0.47 + 0.84 * lift).applyQuaternion(turn).normalize();
       j.shoulderR.getWorldPosition(up).addScaledVector(pole, j.P.upperL * sc).sub(goal).normalize();
       fistReach(right, axis, up, MUG.gripR, wrist);
       fistTurn(right, axis, up, hand);
       wrist.negate().add(goal);
+      // While the fingers close, the mug still stands on the table. Bring the open palm
+      // around its outside before taking its weight, and reverse that path on release.
+      if (approach) {
+        const { at, turn, reach } = approach;
+        this.rest(point, fill);
+        wrist.lerp(at, 1 - reach);
+        near.set(-0.042, 0.044, -0.025).transformDirection(j.root.matrixWorld);
+        wrist.addScaledVector(near, 0.066 * Math.sin(Math.PI * reach));
+        solveArm(j, false, { wrist, hand: hand.slerp(turn, 1 - reach), pole, keep: 88 });
+        return;
+      }
+      returnTo(j.handR);
       const fit = solveArm(j, false, { wrist, hand, pole, keep: 28, roll: { axis, at: goal, range: 0.8 } });
       // Follow the solver's choice of elbow around the grip. The badge stays forward as the wrist turns.
       j.handR.getWorldQuaternion(turn);

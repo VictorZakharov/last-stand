@@ -11,6 +11,7 @@ export async function farmStudy(id: string, scene: World, from: string) {
   await prepareWorker(id, heroDetail());
   const body = built(farmBody(id));
   scene.add(body.root);
+  if (from === 'story') return (await import('./tableTalk')).tableStudy(body);
   if (from === 'supper') return (await import('./supper')).supperStudy(body);
   part(shapes.cylinder(1.55, 1.55, 0.05, 48), new LitMaterial({ color: 0x6a7254 }), scene, 0, -0.026);
   return {

@@ -13,6 +13,7 @@ import { YARD } from '../../../src/data/village';
 import { goUse, villageObject } from '../../../src/game/village';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
+import { conversations, TO_BENCH } from '../../../src/data/farmConversation';
 import { farmActor, farmStudy, whereabouts } from '../../../src/game/farmRounds';
 import type { Worker } from '../../../src/data/farmLife';
 import { countedFrame } from './villageHallCull';
@@ -271,7 +272,7 @@ export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[
       for (const [name, start, seconds, eye, at] of [
         ['pegs', 7.8, 3, [1.7, 1.68, 1.31], [1.37, 1.24, 3.43]],
         ['bench', 30.5, 4, [-3.68, 1.66, 3.79], [-3.68, 1, 1.4]],
-        ['supper', 44.8, 10, [-3.68, 1.57, 3.6], [-3.68, 1, 1.4]],
+        ['supper', TO_BENCH + conversations[0].turns[2].start - 0.2, 14, [-3.68, 1.57, 3.6], [-3.68, 1, 1.4]],
       ] as const) {
         farmStudy.seconds = start;
         await lab.step(26);

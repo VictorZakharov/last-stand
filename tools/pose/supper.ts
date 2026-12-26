@@ -5,11 +5,16 @@ import { MUG } from '../../src/entities/models/mugDetail';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import type { FarmBody } from '../../src/entities/models/farmWorker';
 import { part } from '../../src/entities/models/rig';
-import { SHORT_SUPPER, supperAt } from '../../src/data/farmSupper';
+import { conversations, SUPPER_SECONDS, TO_BENCH } from '../../src/data/farmConversation';
+import { supperAt } from '../../src/data/farmSupper';
 
 export function supperStudy(body: FarmBody) {
   const root = body.root;
   const her = root.name === 'marketGardener';
+  const id = her ? 'marketGardener' : 'stockman';
+  const first = conversations[0];
+  const line = TO_BENCH + first.turns.find(turn => turn.worker === id)!.start;
+  const drink = TO_BENCH + first[id][0];
   const wood = new LitMaterial({ color: 0x825936 });
   const peg = part(shapes.cylinder(0.018, 0.018, 0.19).rotateX(1.57), wood, root, -0.21, 1.44, 0.49);
   const bench = part(shapes.box(1.1, 0.064, 0.32), wood, root, 0, 0.42 / root.scale.x, 0);
@@ -28,8 +33,8 @@ export function supperStudy(body: FarmBody) {
       const offset = her ? 0 : 5.5;
       const at = t < 2.1 ? 2.6 + t + offset : t < 2.8 ? 9.6 + (t - 2.1) * 3 + offset
         : t < 3 ? 16.29 + offset : t < 4.2 ? 25.62 + (t - 3) + offset
-        : t < 5.6 ? (her ? 40 : 35) + t - 4.2 : (her ? 45 : 50) + (t - 5.6) * 1.56 + 0.36;
-      const v = supperAt(her ? 'marketGardener' : 'stockman', at, SHORT_SUPPER)!;
+        : t < 5.6 ? line + t - 4.2 : drink + (t - 5.6) * 1.56 + 0.59;
+      const v = supperAt(id, at, SUPPER_SECONDS)!;
       root.position.set(v.at[0], 0, v.at[1]);
       body.pose(1 / 60, t, 0, 'look', 0, t === 0, v);
       root.position.set(0, 0, 0);

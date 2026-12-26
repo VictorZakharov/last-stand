@@ -1,6 +1,6 @@
 // The studio's reach, seat, storytelling and sip, in metres from the mark under the worker.
 // Hats stay on the room's pegs in room space. The right palm takes the cup, leaving the left free to talk.
-import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { Euler, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { BAR, TABLES } from '../../data/tavern';
 import { pegX, type Supper } from '../../data/farmSupper';
 import { clamp, smooth } from '../../util';
@@ -20,6 +20,37 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
   const world = new Quat(), identity = new Quat(), base = new Vec3(), peg = new Vec3(), hand = new Vec3(), pole = new Vec3();
   const target = new Vec3(), start = new Vec3(), rest = new Vec3();
   const shape = FACES[who];
+  const turn = new Quat(), angles = new Euler();
+  const top = TABLES.longTable.top / sc;
+  // The arm's target is measured from the wood. A shorter sitter needs a higher target
+  // in rig space. Keep the wrist level until the fingers are well clear of the edge.
+  function tableHand(v: Supper, s: number, settle: number) {
+    const { wide, shrug, lean, shy, laugh, side, stress } = v;
+    const tell = side === s ? v.point : 0;
+    const chest = side !== s ? laugh : 0;
+    const accent = side === s ? stress : 0;
+    const open = wide + shrug;
+    hand.set(s * (0.319 + 0.08 * wide - 0.094 * tell - 0.148 * chest + 0.056 * shrug - 0.04 * accent),
+      top + 0.074 + 0.233 * wide + 0.253 * tell + 0.299 * chest + 0.22 * shrug + 0.082 * accent,
+      0.304 + 0.064 * wide + 0.14 * tell * tell - 0.148 * chest - 0.056 * shrug + 0.036 * lean - 0.034 * shy);
+    if (settle < 1) hand.lerp(start.set(s * 0.32, 1.04, 0.14), 1 - settle);
+    root.localToWorld(hand);
+    turn.setFromEuler(angles.set(-1.435 - 0.125 * (wide + tell + chest + shrug) - 0.22 * wide - 0.65 * chest - 0.49 * shrug - 0.19 * accent,
+      s * (0.26 + 0.92 * tell + 1.15 * wide + 0.92 * chest + 1.8 * shrug + 0.24 * shy), -s * 0.76 * chest));
+    turn.premultiply(root.getWorldQuaternion(world));
+    const reach = s < 0 ? v.reach : 0;
+    const fingers = s > 0 ? left : cup.right;
+    poseHand(fingers, 0.21 - 0.1 * open + 0.25 * tell + 0.13 * chest + 0.53 * reach,
+      0.2 + 0.34 * open + 0.11 * accent, tell * 0.8);
+    // poseHand points two fingers together. Let the middle curl back first.
+    if (tell) for (const joint of fingers.f[1].j) joint.rotation.x += 0.73 * tell;
+    if (reach) {
+      cup.grasp(rest, 0, 0, v.fill, { at: hand, turn, reach });
+    } else {
+      pole.set((0.65 + 0.42 * tell) * s, -0.87 + 0.34 * tell, -0.65).transformDirection(root.matrixWorld);
+      solveArm(j, s > 0, { wrist: hand, pole, keep: 135 + 235 * tell, hand: turn });
+    }
+  }
   let face: ReturnType<typeof beginFaceSpeech> | undefined;
   const wear = () => {
     if (hat.parent !== head.group) head.group.add(hat);
@@ -75,43 +106,40 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
       return;
     }
     visiting = true;
-    const { age, say, mood, seat: k, listen, order } = v;
+    const { age, say, seat: k, listen, order, wide, point, shy, laugh, lean, nod, shrug, side, stress } = v;
     const sip = v.cup === 'table' ? v.lift : 0;
     const hook = v.stop === 'hook' ? Math.sin(v.hat * Math.PI / 2.1) : 0;
-    const beat = say * Math.sin(age * (5.6 + mood * 0.67) + mood);
-    const nod = listen * (1 - sip) * Math.sin(5.1 * age);
     const watch = Math.sin(t * 1.76 + (her ? 1 : 4));
     if (k > 0) seat(k);
     if (k || hook || v.stop === 'order') {
-      j.spine.rotation.x = 0.38 * Math.sin(Math.PI * k) + 0.091 * k + 0.049 * beat - 0.12 * sip + 0.032 * listen;
-      j.chest.rotation.y = -0.178 * hook + 0.103 * beat + 0.04 * watch;
-      j.head.rotation.x = 0.17 * hook + 0.067 * beat + 0.086 * nod - 0.145 * sip - 0.16 * v.tip + 0.023 * watch + (her ? -0.045 : 0.024) * k;
-      j.head.rotation.y = (0.06 * watch - 0.097 * beat + 0.055 * listen) * (1 - sip) - 0.137 * hook;
-      j.head.rotation.z = 0.091 * nod + 0.06 * beat;
+      j.spine.rotation.x = 0.38 * Math.sin(Math.PI * k) + 0.093 * k - 0.12 * sip
+        + 0.11 * lean + 0.046 * point - 0.195 * laugh + 0.04 * laugh * Math.cos(15 * age) + 0.038 * stress;
+      j.chest.rotation.y = -0.178 * hook + side * (-0.125 * point + 0.1 * lean + 0.09 * laugh) + 0.028 * watch;
+      j.head.rotation.x = 0.17 * hook + 0.19 * nod - 0.135 * laugh + 0.068 * wide + 0.19 * shy + 0.062 * stress
+        - 0.145 * sip - 0.16 * v.tip + 0.023 * watch + (her ? -0.045 : 0.024) * k;
+      j.head.rotation.y = (0.06 * watch + side * (0.156 * shy - 0.22 * point) + 0.055 * listen) * (1 - sip) - 0.137 * hook;
+      j.head.rotation.z = side * (-0.13 * lean + 0.1 * shrug - 0.08 * shy + 0.04 * stress);
     }
     root.updateWorldMatrix(true, false);
     hang(v.hat);
     if (say || listen || face) {
       face ??= beginFaceSpeech(head, (x, y, z) => faceY(y, shape, x, z) - mouthY(Math.abs(x) / (shape.mouthW ?? 1)), m => m.geometry);
-      const syllable = 0.48 + 0.34 * Math.sin(age * 24) + 0.18 * Math.sin(age * 33);
+      const rhythm = age * (her ? 1.05 : 0.94);
+      const syllable = 0.48 + 0.34 * Math.sin(rhythm * 24) + 0.18 * Math.sin(rhythm * 33);
       const blink = Math.max(0, 1 - Math.abs((t + (her ? 1.2 : 0)) % 4.37 - 2) * 8);
-      face.pose(say * (1.4 + 7 * syllable), say * (1 - syllable), blink, 0.4 * say + 0.26 * listen,
-        (mood === 3 ? 0.95 : 0.45) * (say + listen * (1 - sip)));
+      face.pose(say * (1.4 + 7 * syllable) + 2 * laugh, say * (1 - syllable), blink,
+        0.32 * say + 0.18 * listen + 0.46 * shrug + 0.28 * wide, 0.32 * say + 0.6 * laugh + 0.23 * listen * (1 - sip));
     }
-    if (k || v.stop === 'order') {
-      const y = 0.911 + j.body.position.y;
-      const gesture = say * (1 - order) * k;
-      hand.set(0.31 + beat * 0.081 + gesture * (mood === 1 ? 0.108 : -0.081),
-        y + 0.445 * order + 0.2 * k + gesture * (0.149 + 0.032 * mood) + 0.074 * beat + 0.024 * nod,
-        0.095 + 0.235 * order + 0.156 * k + gesture * (mood === 2 ? 0.18 : 0.099));
-      arm(true, hand);
-      j.handL.rotation.y = (mood === 1 ? -0.7 : 0.7) * gesture;
-      poseHand(left, 0.48 - 0.33 * (gesture + order), 0.23 + 0.39 * gesture, mood === 2 ? gesture * 0.8 : 0, t, 0.03 * say);
+    const seated = v.stop === 'sit' || v.stop === 'story' || v.stop === 'rise';
+    if (seated) tableHand(v, 1, k);
+    else if (v.stop === 'order') {
+      arm(true, hand.set(0.31, 0.911 + 0.445 * order, 0.095 + 0.235 * order));
+      poseHand(left, 0.48 - 0.33 * order, 0.23);
     }
     cup.mug.visible = v.cup !== 'none';
     if (!cup.mug.visible) return;
     const bar = v.stop === 'order' || v.stop === 'return';
-    rest.set(-0.18, (bar ? BAR.top : TABLES.longTable.top) / sc + MUG.foot, (bar ? 0.497 : 0.47) / sc);
+    rest.set(-0.18, (bar ? BAR.top : TABLES.longTable.top) / sc + MUG.foot, (bar ? 0.497 : 0.421) / sc);
     if (v.cup === 'serve' || v.cup === 'return') {
       rest.z += (1 - v.slide) * 0.43;
       cup.rest(rest, v.fill);
@@ -119,12 +147,11 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
     } else if (v.cup === 'carry') {
       target.set(-0.197, 1.16 + j.body.position.y + 0.16 * k + 0.065 * Math.sin(Math.PI * k), 0.366 + 0.103 * k);
       cup.grasp(rest.lerp(target, v.lift), 0, 0, v.fill);
-    } else if (sip > 0) {
+    } else if (v.reach === 1) {
       cup.grasp(rest, sip, v.tip, v.fill);
     } else {
-      cup.rest(rest, v.fill);
-      arm(false, hand.set(-0.295, rest.y - 0.036 + 0.016 * watch, rest.z - 0.102));
-      poseHand(cup.right, 0.56, 0.21);
+      if (!v.reach) cup.rest(rest, v.fill);
+      tableHand(v, -1, k);
     }
   };
 }

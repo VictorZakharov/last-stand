@@ -1,6 +1,7 @@
 // The workers on the green across the footbridge. The short rounds run in seconds, the rest of their day by the sun.
 import type { Spot, VillageObject } from './village';
 import type { TowerId } from './watchtowers';
+import { evening } from './farmConversation';
 import { BEDS, GARDEN, GATE } from './garden';
 
 export type Worker = 'marketGardener' | 'stockman';
@@ -29,12 +30,12 @@ function water(k: number): Task[] {
 
 export const FARM: Record<Worker, Day> = {
   marketGardener: {
-    name: 'Linnet Vale', rise: 5.75, supper: 19, bed: 20.75, pace: 1.08,
+    name: 'Linnet Vale', rise: 5.75, ...evening, pace: 1.08,
     round: [bed(0, 15), bed(1, 11), ...water(1), bed(3, 14), bed(2, 15), ...water(2),
       bed(0, 12), ...water(0), bed(1, 13), bed(3, 14), ...water(3), bed(2, 10)],
   },
   stockman: {
-    name: 'Hob Fenner', rise: 5, supper: 19, bed: 20.75, pace: 1.17,
+    name: 'Hob Fenner', rise: 5, ...evening, pace: 1.17,
     round: [
       { at: [-47.4, -30.1], face: -1.8, seconds: 18, chore: 'feed' },
       { at: [-44.4, -32.4], face: Math.PI, seconds: 6, chore: 'look' },

@@ -30,6 +30,7 @@ export interface FarmBody {
   root: Node;
   hand: Node;
   cup: ReturnType<typeof farmCup>;
+  left: ReturnType<typeof buildHand>;
   hat: Node;
   pose(dt: number, t: number, speed: number, chore: Chore, reach: number, reset: boolean, supper?: Supper): void;
 }
@@ -78,7 +79,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   const cup = farmCup(j, kit, hands.R, head, her);
   const guest = farmGuest(j, her, head, spec.who, hat, cup, hands.L);
   return {
-    root, joints: j, hand: j.handR, cup, hat,
+    root, joints: j, hand: j.handR, cup, hat, left: hands.L,
     pose(dt, t, speed, chore, reach, reset, supper) {
       if (reset) gait.place();
       resetPose(j);

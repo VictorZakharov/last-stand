@@ -189,8 +189,9 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     if (asked.film ? n % Math.round(STEPS / asked.film) : !left.length || t < left[0] - 1e-6) continue;
     left.shift();
     scene.updateMatrixWorld(true);
-    const grip = asked.near === 'mug' && 'cup' in study ? study.cup.getWorldPosition(new Vec3()) : null;
-    const span = new Vec3(0.224, 0.224, 0.224);
+    const grip = asked.near === 'mug' && 'cup' in study ? study.cup.getWorldPosition(new Vec3()) :
+      'focus' in study ? study.focus : null;
+    const span = new Vec3().setScalar('focus' in study ? 0.53 : 0.224);
     const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
     for (const view of asked.views) {
       const camera = cameraOn(frame, VIEWS[view], [0, 1, 0], LENS, SHAPE);

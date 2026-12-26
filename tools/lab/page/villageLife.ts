@@ -13,7 +13,8 @@ import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
 import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
 import { tableTalk } from '../../../src/game/farmInn';
 import { updateFloaters } from '../../../src/ui/floaters';
-import { SHORT_SUPPER, pegX, supperAt } from '../../../src/data/farmSupper';
+import { conversations, STORY_SECONDS, SUPPER_SECONDS, TO_BENCH } from '../../../src/data/farmConversation';
+import { pegX, supperAt } from '../../../src/data/farmSupper';
 import { TABLES } from '../../../src/data/tavern';
 import { fistOn } from '../../../src/entities/models/hands';
 import { MUG } from '../../../src/entities/models/mugDetail';
@@ -421,23 +422,48 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         holdHour(20);
         intoRoomNow('tavern');
         const { x, z } = TABLES.longTable;
+        const spoken = new Set<string>();
+        if (conversations.length !== 10 || STORY_SECONDS !== 300) problems.push('supper needs ten five-minute conversations');
+        for (const [i, story] of conversations.entries()) {
+          const start = TO_BENCH + i * STORY_SECONDS;
+          if (story.turns.length < 45 || story.turns.at(-1)?.end !== 300) problems.push('short story ' + story.title);
+          for (const turn of story.turns) {
+            if (spoken.has(turn.line)) problems.push('repeated line ' + turn.line);
+            spoken.add(turn.line);
+            const at = start + turn.start + turn.duration / 2;
+            for (const id of WORKERS) {
+              const v = supperAt(id, at, SUPPER_SECONDS);
+              if (!v || v.line !== (turn.worker === id ? turn.line : '') || v.say * v.reach > 0)
+                problems.push('wrong turn ' + story.title + ' at ' + at);
+            }
+          }
+          for (const id of WORKERS) for (const at of story[id]) {
+            const before = supperAt(id, start + at, SUPPER_SECONDS)!;
+            const sip = supperAt(id, start + at + 2.8, SUPPER_SECONDS)!;
+            const after = supperAt(id, start + at + 4.9, SUPPER_SECONDS)!;
+            if (sip.say || sip.tip < 0.99 || after.fill >= before.fill || after.reach)
+              problems.push(id + ' missed drink in ' + story.title);
+          }
+        }
+        lines.push(conversations.length + ' five-minute stories, ' + spoken.size + ' distinct lines');
         const speech = new Set<string>();
+        const first = conversations[0];
         for (const [when, name, eye, at] of [
           [10.97, 'hats', [0.61, 1.69, 2.14], [1.51, 1.43, 3.83]],
           [12.1, 'order', [1.26, 1.82, -2.55], [3.64, 1.29, -0.62]],
-          [36.55, 'supper', [x, 1.66, 3.79], [x, 1, z]],
-          [41.68, 'reply', [x, 1.49, -0.98], [x, 1, z]],
-          [47.2, 'cider', [x + 0.73, 1.5, 2.33], [x - 0.65, 1.08, z]],
-          [52.2, 'ale', [x - 0.7, 1.5, 0.31], [x + 0.66, 1.05, z]],
-          [60.25, 'second-story', [x, 1.59, 3.64], [x, 1.03, z]],
-          [113.1, 'coats', [1.6, 1.73, 1.36], [1.4, 1.24, 3.47]],
+          [TO_BENCH + first.turns[2].start + 1.55, 'supper', [x, 1.66, 3.79], [x, 1, z]],
+          [TO_BENCH + first.turns[3].start + 1.68, 'reply', [x, 1.49, -0.98], [x, 1, z]],
+          [TO_BENCH + first.marketGardener[0] + 2.78, 'cider', [x + 0.73, 1.5, 2.33], [x - 0.65, 1.08, z]],
+          [TO_BENCH + first.stockman[0] + 2.78, 'ale', [x - 0.7, 1.5, 0.31], [x + 0.66, 1.05, z]],
+          [TO_BENCH + STORY_SECONDS + 1.25, 'second-story', [x, 1.59, 3.64], [x, 1.03, z]],
+          [SUPPER_SECONDS - 2.9, 'coats', [1.6, 1.73, 1.36], [1.4, 1.24, 3.47]],
         ] as const) {
           farmStudy.seconds = when;
           await lab.step(22);
           moments.push(seen(lab, name, new Vec3(...eye), new Vec3(...at)).moment);
           for (const id of WORKERS) {
             const { root, hat, cup, joints } = farmGuestBody(id)!;
-            const v = supperAt(id, when, SHORT_SUPPER);
+            const v = supperAt(id, when, SUPPER_SECONDS);
             if (root.visible !== !!v) problems.push(id + ' wrong room at ' + when);
             if (!v) continue;
             if (v.line) {
@@ -461,14 +487,14 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
             }
           }
         }
-        if (speech.size < 6) problems.push('missing conversation');
-        farmStudy.seconds = SHORT_SUPPER + 1;
+        if (speech.size < 5) problems.push('missing conversation');
+        farmStudy.seconds = SUPPER_SECONDS + 1;
         await lab.step(4);
         if (WORKERS.some(id => farmActor(id)?.visible) || tableTalk.line) problems.push('guests left behind');
         leaveRoom(true);
         await lab.step(5);
         if (WORKERS.some(id => !farmActor(id)?.visible || farmGuestBody(id)!.cup.mug.visible)) problems.push('missing walk home');
-        farmStudy.seconds = SHORT_SUPPER + 112;
+        farmStudy.seconds = SUPPER_SECONDS + 112;
         await lab.step(3);
         if (onFarm.size) problems.push('did not go home');
         farmStudy.seconds = null;

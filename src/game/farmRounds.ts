@@ -6,7 +6,8 @@ import { farmSound } from '../core/sounds/farm';
 import { ripple, splash, waterDeep } from '../world/river/water';
 import { particles, col } from '../fx/particles';
 import { FARM, WORKERS, farmObjects, onFarm, type Chore, type Worker } from '../data/farmLife';
-import { SHORT_SUPPER, supperAt, type Supper } from '../data/farmSupper';
+import { conversations, FROM_BENCH, STORY_SECONDS, SUPPER_IN, SUPPER_SECONDS, TO_BENCH } from '../data/farmConversation';
+import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
 import { HERO_RADIUS } from '../data/balance';
 import { COTTAGES, type Spot } from '../data/village';
@@ -127,7 +128,8 @@ function working(id: Worker, t: number, span: number): Visit {
   return { place: 'outside', ...round[0], reach: 0 };
 }
 
-const SUPPER_IN = 110; // seconds allowed to cross from the far side of the farm
+// With ?hour=20&story=1..10 open on that conversation, then follow them home.
+const requested = Number(new URLSearchParams(location.search).get('story'));
 const delivery = 11.5;
 let evening: number | undefined;
 
@@ -138,11 +140,12 @@ export function whereabouts(id: Worker, hour: number, t: number, indoors: boolea
   const her = id === 'marketGardener';
   if (hour < rise || since(bed) > SUPPER_IN) return asleep;
   const preview = heldHour() === 20 && hour === 20;
-  const atInn = preview ? t : since(supper) - SUPPER_IN;
-  const duration = preview ? SHORT_SUPPER : (bed - supper) * 3600 - SUPPER_IN;
+  const single = preview && Number.isInteger(requested) && requested > 0 && requested <= conversations.length;
+  const atInn = preview ? t + (single ? TO_BENCH : 0) : since(supper) - SUPPER_IN;
+  const duration = single ? TO_BENCH + STORY_SECONDS + FROM_BENCH : SUPPER_SECONDS;
   const fromInn = atInn - duration + (her ? 5.5 : 0);
   if (indoors) {
-    const guest = supperAt(id, atInn, duration);
+    const guest = supperAt(id, atInn, duration, single ? requested - 1 : 0);
     return guest ? { place: 'tavern', at: guest.at, face: guest.face, chore: 'talk', reach: 0, supper: guest } : asleep;
   }
   const first = FARM[id].round[0].at;
@@ -277,5 +280,5 @@ export function updateFarm(dt: number): void {
       visit.chore, visit.reach, reset, visit.supper);
     effects(id, visit, body, far, t);
   }
-  showSupper(occupied);
+  showSupper(occupied, dt);
 }

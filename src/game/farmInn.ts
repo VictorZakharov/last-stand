@@ -6,9 +6,7 @@ import { pegX, type Supper } from '../data/farmSupper';
 import { TABLES } from '../data/tavern';
 import { keeperTalk } from '../world/tavernKeeper';
 import type { Seat } from '../world/seatKit';
-import { anchorLabel, textArt } from '../ui/floaters';
-import { ORDER, type Label } from '../ui/overlay/layer';
-import { OUTLINE } from '../ui/overlay/paint';
+import { SaidOverhead } from '../ui/saidOverhead';
 import { G } from '../state';
 
 const furnished = new WeakSet<Node>();
@@ -27,32 +25,15 @@ function pegs(room: Node) {
 }
 const benches = new Set<Seat>();
 const anchor = new Vec3();
-let label: Label | undefined, last = '';
-export const tableTalk = { line: '', speaker: null as Node | null };
+let last = '';
+export const tableTalk = { line: '', speaker: null as Node | null, remaining: 0 };
+const words = new SaidOverhead(() => {
+  if (!tableTalk.speaker || G.arena.room !== 'tavern') return null;
+  tableTalk.speaker.getWorldPosition(anchor);
+  anchor.y += 0.42;
+  return anchor;
+});
 
-function saying(line: string) {
-  const words = textArt(line, { face: 'body', size: 19, weight: 600, color: '#fff1d1', shadows: OUTLINE });
-  const w = Math.ceil(words.w) + 16, h = Math.ceil(words.h) + 11;
-  return { w, h, paint(c: CanvasRenderingContext2D, scale: number) {
-    c.save();
-    c.fillStyle = 'rgba(26,15,10,0.89)';
-    c.strokeStyle = '#b68f57';
-    c.lineWidth = 1.25;
-    c.beginPath();
-    c.roundRect(1, 1, w - 2, h - 10, 6);
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#b68f57';
-    c.beginPath();
-    c.moveTo(w / 2 - 6, h - 9);
-    c.lineTo(w / 2, h - 2);
-    c.lineTo(w / 2 + 6, h - 9);
-    c.fill();
-    c.translate(8, 1);
-    words.paint(c, scale);
-    c.restore();
-  } };
-}
 export function openSupper(room?: Node): void {
   tableTalk.line = '';
   tableTalk.speaker = null;
@@ -64,10 +45,11 @@ export function guestAtSupper(visit: Supper, head: Node): void {
   if (visit.stop === 'approach' || visit.stop === 'order') keeperTalk.supper = true;
   if (!visit.line || keeperTalk.talking) return;
   tableTalk.line = visit.line;
+  tableTalk.remaining = visit.remaining;
   tableTalk.speaker = head;
 }
 
-export function showSupper(occupied: boolean): void {
+export function showSupper(occupied: boolean, dt: number): void {
   if (!occupied && benches.size) {
     for (const seat of benches) seat.reserved = false;
     benches.clear();
@@ -81,15 +63,10 @@ export function showSupper(occupied: boolean): void {
     }
   }
   const { line } = tableTalk;
-  if (line === last) return;
-  last = line;
-  if (!line) { if (label) label.shown = false; return; }
-  label ??= anchorLabel(ORDER.tag, () => {
-    if (!tableTalk.speaker || G.arena.room !== 'tavern') return null;
-    tableTalk.speaker.getWorldPosition(anchor);
-    anchor.y += 0.302;
-    return anchor;
-  }, 'fade');
-  label.show(saying(line));
-  label.shown = true;
+  if (line !== last) {
+    last = line;
+    if (line) words.say(line, tableTalk.remaining);
+    else words.hush();
+  }
+  words.step(dt);
 }
