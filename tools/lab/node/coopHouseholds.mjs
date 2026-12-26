@@ -53,6 +53,26 @@ export async function neighboursTogether(pair, call, lines, canary) {
       problems.push(enter + ': ' + JSON.stringify(await Promise.all([see(host), see(guest)])));
     }
   }
+  // The farmhouse keeps real hours, independently of the four families' short rounds.
+  // Follow the same door with the guest, then watch Hob leave before Linnet.
+  for (const page of pair.pages) {
+    await see(page, { enter: 'gardener' });
+    await pair.resync();
+    await pair.run(24);
+  }
+  for (const [at, expected] of [[2, ['marketGardener', 'stockman']], [5.25, ['marketGardener']], [6, []]]) {
+    hour = at;
+    await Promise.all(pair.pages.map(page => see(page)));
+    await pair.run(12);
+    const [a, b] = await Promise.all(pair.pages.map(page => see(page)));
+    const rightBeds = a.shown.length === expected.length && expected.every(id =>
+      a.shown.some(r => r.id === 'resident ' + id && r.action === 'sleep'));
+    if (a.place !== 'gardener' || b.place !== a.place || !rightBeds || !same(a, b) ||
+        a.shown.some((p, i) => Math.hypot(p.x - b.shown[i].x, p.z - b.shown[i].z) > 0.03)) {
+      problems.push('farmhouse ' + hour + 'h: ' + JSON.stringify([a, b]));
+    }
+    lines.push('gardener ' + hour + 'h paired beds: ' + a.shown.map(r => r.id).join(', '));
+  }
   if (canary && !caught) problems.push('missed a hidden resident');
   if (caught) lines.push('caught a resident missing on the guest');
   return problems;

@@ -7,6 +7,9 @@ import { REMARKS, SAYINGS } from '../../../src/data/neighbourTalk';
 import { showOverlays } from '../../../src/core/renderer';
 import { Vec3 } from './sceneApi.ts';
 import { HOMES, STREETS, type Home } from '../../../src/data/neighbours';
+import { FARM_HOME, WORKERS } from '../../../src/data/farmLife';
+import { HOUSES } from '../../../src/data/houses';
+import { farmGuestBody } from '../../../src/game/farmRounds';
 import { day, householdStudy } from '../../../src/world/neighbourDay';
 import type { Lab, Pictured, Report } from './lab';
 import { goInto, placeAt } from './roomsEntered';
@@ -15,10 +18,11 @@ import { placeLife } from '../../../src/net/placeLife';
 import type { Neighbour } from '../../../src/world/neighbourModel';
 
 /** Jump the first visitor's clock only, before the second arrives with an unrelated local time. */
-export async function coopHousehold(lab: Lab, opts: { enter?: Scene; seek?: number; hide?: boolean; hour?: number } = {}) {
+export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number } = {}) {
   householdStudy.hour = opts.hour ?? 12;
+  holdHour(householdStudy.hour);
   if (opts.enter) {
-    await goInto(lab, part(opts.enter) ?? undefined);
+    await goInto(lab, opts.enter === FARM_HOME ? FARM_HOME : part(opts.enter) ?? undefined);
     placeAt(opts.enter === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
     await lab.step(2);
   }
@@ -32,7 +36,23 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene; seek?: numb
     id: n.name, action: n.userData.chore, prop: n.userData.carried, x: n.position.x, z: n.position.z,
   })).sort((a, b) => a.id.localeCompare(b.id));
   if (hidden) hidden.visible = true;
+  if (G.arena.room === FARM_HOME) shown.push(...farmBeds());
   return { shown, time: householdStudy.time, lead: placeLife.lead, place: placeLife.place, known: placeLife.known };
+}
+
+// The farmers use the host's hour and their own rigs. Read the actual heads against
+// opposite pillows so a swapped bed, two people in one bed or a standing rig fails.
+function farmBeds() {
+  const [hx, hz] = HOUSES[FARM_HOME].half;
+  return WORKERS.flatMap(id => {
+    const worker = farmGuestBody(id);
+    if (!worker?.root.visible || worker.root.parent !== G.arena.shownGroup()) return [];
+    const head = worker.joints.head.getWorldPosition(new Vec3());
+    const { x, y, z } = G.arena.shownGroup().worldToLocal(head);
+    const side = id === 'marketGardener' ? -1 : 1;
+    const onPillow = Math.hypot(x - side * (hx - 0.7), z - (hz - 0.83)) < 0.23 && y > 0.55 && y < 1.03;
+    return [{ id: 'resident ' + id, action: onPillow ? 'sleep' : 'off pillow', prop: '', x, z }];
+  });
 }
 
 type Scene = Home | 'square' | 'tavern';
@@ -228,14 +248,20 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
     }
     if (!options.film && (!options.scenes || options.scenes.includes('apiary'))) {
       holdHour(2);
-      await goInto(lab, 'gardener');
+      await goInto(lab, FARM_HOME);
       placeAt([-0.4, 0.97], Math.PI);
       await lab.step(30);
-      for (const id of ['stockman', 'marketGardener']) {
-        const worker = G.arena.shownGroup().getObjectByName(id);
-        if (!worker?.visible || Math.abs(worker.position.y - 0.715) > 0.01) problems.push(id + ' missing from bed');
-      }
       moments.push(await lab.screen('gardener-night'));
+      for (const [hour, expected] of [[2, WORKERS], [5.25, ['marketGardener']], [6, []]] as const) {
+        holdHour(hour);
+        await lab.step(4);
+        const beds = farmBeds();
+        lines.push('gardener ' + hour + 'h ' + JSON.stringify(beds));
+        if (present().length || beds.length !== expected.length ||
+          expected.some(id => !beds.some(b => b.id === 'resident ' + id && b.action === 'sleep'))) {
+          problems.push('wrong farmhouse occupants at ' + hour + 'h');
+        }
+      }
     }
     if (!options.scenes) {
       if (chores.size !== 8) problems.push('expected eight different residents');
