@@ -19,6 +19,7 @@ import { CLASSES, CLASS_IDS } from '../../../src/data/classes/index';
 import { HAIR_COLOURS, looksOf, type HeroLook, type HeroLookDef } from '../../../src/data/heroLooks';
 import { FACES, LOOKS } from '../../../src/entities/models/face';
 import { headFor, headsMadeHere } from '../../../src/entities/models/head';
+import { HERO_CLUSTERS } from '../../../src/entities/models/heroClusters';
 import { heroDetail } from '../../../src/entities/models/armor';
 import { Player } from '../../../src/entities/player';
 import { chooseLooks, lookHead, pickLook, profileLook, readyLook } from '../../../src/game/looks';
@@ -28,6 +29,10 @@ import type { Item } from '../../../src/types';
 import { loadProfile } from '../../../src/loot/profile';
 import { saveSlot } from '../../../src/loot/saveSlots';
 import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders';
+import { pixelsApart } from './changedPixels';
+import { STILL_FRAMES, STILL_LEVELS, changeSaid, heldStill, isSeen, stillClose } from './heldStill';
+import { heroSettled } from './heroSettled';
+import { canvasOf } from './pixels';
 import { cameraOn, countsOf, shoot, studio, studioPicture, type Shot } from './studio';
 
 export interface HeroLooksOptions {
@@ -675,6 +680,25 @@ async function wardrobe(lab: Lab, jewelry: boolean, regalia = false): Promise<Re
 
 /** At the fountain a grazing light used to put a hard jagged band through the cheeks.
  *  Keep the world, including its shadows, in the pictures. The studio has no village sun. */
+/** how many times what he flickers by held still, where that's seen, a panel must change of him to be its doing */
+const FLICKER_ROOM = 4;
+/** how far off he's taken to be, once, so his pieces are shown at another rung and the pool asked of each again (m) */
+const FAR_OFF = 100;
+
+/** The canary's: `beard` drawn by the pool, as it was, his pieces' kept answers of the pool let go. */
+function letIntoPool(lab: Lab, beard: Node): void {
+  beard.userData.crossesItsLook = false;
+  HERO_CLUSTERS.pieces = 0;
+  lab.player.farDetail.update(FAR_OFF);
+  HERO_CLUSTERS.pieces = 1;
+}
+
+/** `image` as a sheet's tile. */
+function tileFrom(image: ImageData, view: string): Tile {
+  const png = canvasOf(image).toDataURL('image/png');
+  return { view, png, width: image.width, height: image.height };
+}
+
 async function brims(lab: Lab, canary: boolean): Promise<Report> {
   if (lab.player.cls.id !== 'ranger') throw new Error('brims needs --class ranger');
   await lab.abandonRun();
@@ -688,6 +712,12 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
   const turns = RUST.tune.shadowTurns;
   RUST.tune.shadowTurns = 0;
   let matches = 0;
+  let stillMost = { pixels: 0, said: 'none', close: [] as Tile[] };
+  // (what each canary's plant must show as: his beard's edge in the pool, him in pieces, a brim's shadow)
+  const flickers: string[] = [], changes: string[] = [], casts: string[] = [];
+  const beard = root.getObjectByName('beard');
+  if (!beard?.userData.crossesItsLook) throw new Error('brims: no beard kept out of the pool');
+  if (canary) letIntoPool(lab, beard);
   try {
     for (const rarity of ['common', 'rare', 'legendary', 'ultimate', null] as const) {
       const head = rarity && makeItem({ cls, slot: 'head', base: basesFor('head', cls)[0], rarity });
@@ -707,28 +737,34 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
         const camera = cameraOn(box, [Math.sin(a), 0.04, Math.cos(a)]);
         // Keep the camera, pose, glow phase and light identical. Only the panel
         // changes. shoot draws the actual village without the UI over it.
-        const capture = async (name: string) => (await shoot(lab, G.scene, [{ name, camera }])).tiles[0];
-        // The first draw after turning to the sun can still use lighting
-        // from the previous view. Require a stable, closed-panel control.
-        let before = await capture(hour + 'h');
-        for (let n = 0; n < 4; n++) {
-          const control = await capture(before.view);
-          if (control.png === before.png) break;
-          if (n === 3) throw new Error('unstable lighting before opening at ' + hour);
-          before = control;
+        const capture = (): Promise<ImageData> => studioPicture(lab, G.scene, camera);
+        const where = (rarity ?? 'bare') + ' at ' + hour + 'h';
+        // The first draws after turning to the sun can still use the lighting of the view before, and he can still be
+        // drawn by his rungs till his clusters are cut: he settles by this camera, then held still he must stay so.
+        await heroSettled(lab, capture, camera.position.distanceTo(centre));
+        const before = await capture();
+        const still = await heldStill(before, capture);
+        const { apart } = still;
+        const said = apart.at.length ? where + ': ' + await changeSaid(lab, apart, before, capture) : '';
+        if (isSeen(apart)) flickers.push(said);
+        if (apart.at.length > stillMost.pixels) {
+          stillMost = { pixels: apart.at.length, said, close: stillClose(before, still) };
         }
         if (!player.heroAsOne.merged) throw new Error('expected merged hero before opening inventory');
-        tiles.push(before);
+        tiles.push(tileFrom(before, hour + 'h'));
         for (const state of ['inventory', null, 'chest', null] as const) {
           const action = state ?? 'closing ' + panelsOpen();
           openPanels(state);
           if (canary && state) player.heroAsOne.pause();
           if (canary && !state) player.heroAsOne.resume();
           if (panelsOpen() !== state) throw new Error('failed to toggle ' + action);
-          const after = await capture(action);
-          if (state === 'inventory') tiles.push(after);
-          if (before.png !== after.png || !player.heroAsOne.merged) {
-            problems.push((rarity ?? 'bare') + ' at ' + hour + 'h: hero changed on ' + action);
+          const after = await capture();
+          if (state === 'inventory') tiles.push(tileFrom(after, action));
+          const changed = pixelsApart(before, after, STILL_LEVELS);
+          const room = isSeen(apart) ? apart.at.length * FLICKER_ROOM : 0;
+          if ((isSeen(changed) && changed.at.length > room) || !player.heroAsOne.merged) {
+            const what = await changeSaid(lab, changed, before, capture);
+            changes.push(where + ': hero changed on ' + action + ', ' + what);
           } else matches++;
         }
       }
@@ -742,7 +778,7 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
         if (!(o instanceof Mesh)) return;
         pieces++;
         if (canary && pieces === 1) o.castShadow = true;
-        if (o.castShadow) problems.push('brim casts on face for ' + rarity);
+        if (o.castShadow) casts.push('brim casts on face for ' + rarity);
       });
       if (!!pieces !== !!head) problems.push('missing or stale hat pieces for ' + rarity);
       player.heroAsOne.resume();
@@ -756,8 +792,24 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
     holdHour(null);
     player.gear = original;
     player.model.setGear?.(original);
+    beard.userData.crossesItsLook = true;
+    player.heroAsOne.invalidate();
   }
-  return { text: 'Ranger at the fountain, noon / dusk / midnight, identical panel toggles: ' + matches, moments, problems };
+  const text = 'Ranger at the fountain, noon / dusk / midnight, held still ' + STILL_FRAMES + ' frames, the most over '
+    + STILL_LEVELS + ' levels: ' + stillMost.said + '; identical panel toggles: ' + matches;
+  if (stillMost.pixels) moments.push({ label: 'Held still, the most he flickers', tiles: stillMost.close, notes: [] });
+  if (!canary) return { text, moments, problems: [...problems, ...flickers, ...changes, ...casts] };
+  const planted = Object.entries({
+    'his beard in the pool': flickers,
+    'him in pieces as a panel opens': changes,
+    'a brim that casts': casts,
+  });
+  const readOf = (found: string[]): string => {
+    return found.length ? `caught ${found.length} times, first ${found[0]}` : 'missed';
+  };
+  const read = planted.map(([fault, found]) => `canary, ${fault}: ${readOf(found)}`);
+  const missed = planted.filter(([, found]) => !found.length).map(([fault]) => `canary missed: ${fault}`);
+  return { text: [text, ...read].join('\n'), moments, problems: missed };
 }
 
 /** Every look of each class read, a moment each, the hair colours on one hero of each, and a pick kept. */

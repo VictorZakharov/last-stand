@@ -134,15 +134,15 @@ function meshOfRows(rows: Float64Array): Map<number, Mesh | null> {
   return meshes;
 }
 
-/** One frame drawn and read, or null where a draw was left out of it, its pipeline still being made. */
-async function frameSeen(lab: Lab, what: keyof typeof LOOK): Promise<Seen | null> {
+/** One frame drawn by `draw` and read, or null where a draw was left out of it, its pipeline still being made. */
+async function frameSeen(draw: () => unknown, what: keyof typeof LOOK): Promise<Seen | null> {
   const engine = RUST.bridge!.handle;
   const kept = TUNE.debug;
   TUNE.debug = LOOK[what];
   let rows: Float64Array;
   PIPELINES.unready = 0;
   try {
-    drawNow(lab);
+    await draw();
     rows = engine.seen_rows();
   } finally {
     TUNE.debug = kept;
@@ -158,10 +158,11 @@ async function frameSeen(lab: Lab, what: keyof typeof LOOK): Promise<Seen | null
 }
 
 /** The game's frame now, by what it shows: with what blends over what's opaque, or another of `LOOK`. Every draw is in
- *  it: a mesh just shown, or its material just changed, waits for its pipeline. */
-export async function seenNow(lab: Lab, what: keyof typeof LOOK = 'all'): Promise<Seen> {
+ *  it: a mesh just shown, or its material just changed, waits for its pipeline. `draw`: another camera's frame. */
+export async function seenNow(lab: Lab, what: keyof typeof LOOK = 'all',
+  draw: () => unknown = () => drawNow(lab)): Promise<Seen> {
   for (let tried = 0; tried < MOST_WAITED; tried++) {
-    const seen = await frameSeen(lab, what);
+    const seen = await frameSeen(draw, what);
     if (seen) return seen;
     await browserFrame();
   }

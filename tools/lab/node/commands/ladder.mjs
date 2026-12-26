@@ -18,11 +18,12 @@ function heightsOf(text) {
 
 /** `lab ladder`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the hero on the ladder of detail at a crowd\'s sizes on the screen: whole, on the rung picked and on '
-    + 'every rung, each held to the whole by its pixels apart (`--heights`)',
+  summary: 'the hero on the ladder of detail at a crowd\'s sizes on the screen: whole, as he\'s played, on the rung '
+    + 'picked and on every rung, each held to the whole by its pixels apart (`--heights`)',
   help: 'the hero framed from the front by the game\'s camera at each height (400, 200, 100 and 50 px tall by '
-    + 'default), drawn whole and on every rung of src/entities/models/heroLadder.ts; the rung the ladder picks must '
-    + 'differ from whole in under 3% of his pixels, and the coarsest at the largest height in more (its canary); '
+    + 'default), drawn as the game draws him, whole and on every rung of src/entities/models/heroLadder.ts; he as '
+    + 'played and the rung the ladder picks must differ from whole in under 3% of his pixels, and the '
+    + 'coarsest at the largest height in more (its canary); '
     + 'the sheet is a row a height: tools/lab/out/ladder/',
   options: {
     heights: { kind: 'text', usage: 'px,px', help: 'the heights he is pictured at, in the canvas\'s pixels' },

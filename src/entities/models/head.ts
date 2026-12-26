@@ -664,6 +664,8 @@ export function* headSteps(
     const beard = shapes.beard!;
     beards.push(part(beard.volume, skin, head));
     fineRungs(beards[0].geometry);
+    // (it sinks through the skin it's lifted off, in the skin's own material: `pieceWanted` in heroClusters.ts)
+    beards[0].userData.crossesItsLook = true;
     // (the tufts in the painted beard's colour, darker than the scalp's locks; their strands dense)
     // (a kit copy: a plain clone took its hood shade's uniform through JSON, a vector no longer, and the sage's hood threw on it)
     tuftMat = Object.assign(kitCopy(cards), { map: strandMap(true), roughness: 0.85, color: hairCol.clone().multiplyScalar(1.2 / hk) });

@@ -7,6 +7,9 @@
 // change waits some frames before it merges him (#1113, `REBUILD_DELAY_FRAMES`), its own pieces out of him meanwhile:
 // each change is waited out till he's merged (`untilMerged`), or the swap merged nothing and its canary went unseen.
 // The wait draws frames at one moment, never steps the game: stepped, the world moved on between the frames compared.
+// Each frame is read once he's drawn as he stays (`heroSettled.ts`): the slots kept were drawn by the engine's pool of
+// clusters where a check before had let the browser go long enough to cut them, and those merged anew by a rung of the
+// ladder till theirs were, so he differed from himself merged whole by 29 pixels, run after other checks alone.
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { HERO_AS_ONE } from '../../../src/entities/models/heroAsOne';
@@ -14,6 +17,7 @@ import { drawFrame, type Canvas } from './light';
 import { drawnWhole } from './gpuTurns';
 import * as renderer from '../../../src/core/renderer';
 import { apartPicture } from './heroApart';
+import { heroSettled, poolSaidOf } from './heroSettled';
 import { tileOf } from './ladderLook';
 import { viewBy } from './villageHallCull';
 import { RUST } from '../../../src/engine';
@@ -58,8 +62,9 @@ function whereApart(a: Canvas, b: Canvas): string {
   return `x ${left}-${right}, y ${bottom}-${top} of ${a.width}x${a.height}, by ${most.toFixed(2)}`;
 }
 
-/** The frame drawn whole now (no pipeline still compiling aside). */
+/** The frame drawn whole now (no pipeline still compiling aside), him drawn as he stays. */
 async function frameWhole(lab: Lab): Promise<Canvas> {
+  await heroSettled(lab);
   let frame: Canvas | null = null;
   await drawnWhole(() => {
     frame = drawFrame(lab);
@@ -104,13 +109,15 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     await wear(lab, { ...equipped, [slot]: null });
     HERO_AS_ONE.stale = canary ? 1 : 0;
     await wear(lab, equipped);
-    const kept = await frameWhole(lab);
     const { kept: slotsKept, made } = hero.lastRebuild;
+    const kept = await frameWhole(lab);
+    const poolKept = poolSaidOf(lab);
     HERO_AS_ONE.stale = 0;
     HERO_AS_ONE.keep = 0;
     hero.invalidate();
     untilMerged(lab);
     const whole = await frameWhole(lab);
+    const poolWhole = poolSaidOf(lab);
     // (merged whole twice: what two merges of the same pieces differ by, nothing kept)
     hero.invalidate();
     untilMerged(lab);
@@ -118,7 +125,7 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     const apart = pixelsApart(kept, whole);
     const line = `his ${slot} taken off and put on: ${slotsKept} slots kept, ${made} merged anew; `
       + `${apart} pixels apart from him merged whole (merged whole twice: ${pixelsApart(whole, again)}; `
-      + `${whereApart(kept, whole)})`;
+      + `${whereApart(kept, whole)}; slots by the pool: ${poolKept} as kept, ${poolWhole} merged whole)`;
     // (seen only where they differ: which of him it is)
     const moments = apart > PIXELS_MOST ? [{
       label: `his ${slot} taken off and put on`,

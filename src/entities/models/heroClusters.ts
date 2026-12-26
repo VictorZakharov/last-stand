@@ -197,11 +197,16 @@ function askClusters(slot: Pick<ClusteredSlot, 'wholeGeo' | 'rungs'>, taken: () 
 }
 
 /** Whether a hero's piece drawn on its own is one the pool can draw: the pool on for pieces, its material drawable,
- *  its points never written as it moves, not his arms through his eyes. */
+ *  its points never written as it moves, not his arms through his eyes; nor one that crosses another piece of its own
+ *  material (`userData.crossesItsLook`: a full beard's volume, sunk through the skin at its rim). The pool draws a
+ *  material's clusters in the order the GPU's threads kept them, another every frame, and where two surfaces cross
+ *  they lie at one depth and the last drawn shows: a dotted line round the beard's edge flickered by up to 30 levels
+ *  with him standing still (`lab herolooks --brims`). Out of the pool it's drawn in its turn, always after the skin. */
 function pieceWanted(mesh: Mesh): boolean {
   const engineTakes = RUST.backend === 'webgpu' && typeof Worker !== 'undefined';
   if (!HERO_CLUSTERS.on || !HERO_CLUSTERS.pieces || !engineTakes) return false;
   if (Array.isArray(mesh.material) || !drawableMaterial(mesh.material as LitMaterial)) return false;
+  if (mesh.userData.crossesItsLook) return false;
   const position = mesh.geometry.attributes.position as Attribute | undefined;
   return !!position && position.usage === StaticDrawUsage;
 }

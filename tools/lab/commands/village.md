@@ -186,8 +186,8 @@ pieces are all as they were kept, 12 to 27. The panels taken away are said by wh
 from #1808 a weapon taken off or put on had 303 to 311 made again, 299 of them the closed pause menu's controls
 (`div.controls-help in #pause`), written whole as the Warrior's skills changed with his weapon. Pictured after both drops)
 (`heroKeptThroughSwap`: his weapon taken off and put on again, the frame drawn in the rebuild that puts it on held
-to the frame of him merged whole at the same moment, 20 pixels apart at most, and most of his slots kept, not
-merged anew; `--canary` keeps a slot by its material alone, `heroAsOne.stale`, so his weapon stays off as drawn)
+to the frame of him merged whole at the same moment, each read once he's drawn as he stays (`page/heroSettled.ts`),
+20 pixels apart at most, and most of his slots kept, not merged anew; `--canary` keeps a slot by its material alone, `heroAsOne.stale`, so his weapon stays off as drawn)
 (`rightClickIsPanels`: a right click on what he wears and on an inventory item, at the chest, takes it off into the
 inventory and moves one into the stash (at the chest a right click moves an item between the stores), and the game
 takes neither as a press on the world: drawn on the game's canvas, every right press on the lobby's panels also told

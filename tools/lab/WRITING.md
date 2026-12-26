@@ -175,6 +175,16 @@ out a level apart in a few pixels, the GPU's own rounding). What it takes:
   the clock is set. A new set-up on one page is the same as the first.
 
 Each of these was found as a cause of runs that differed:
+- a hero read before he was drawn as he stays: a slot of his merged body is drawn by a rung of his ladder till a
+  worker has cut its clusters, and from then on by the engine's pool, at a level of its own. The worker's answer comes
+  only as the browser is let go, so what ran before a measure decided which was drawn: kept slots by the pool and
+  slots merged anew by their rungs read 29 pixels apart at one moment (`village --only heroKeptThroughSwap`), only
+  when run after other checks. By a lamp his own shadow comes later still: its map of what moves is drawn again every
+  12th frame while he stands still. A measure that holds one picture of him to another awaits `heroSettled`
+  (`page/heroSettled.ts`) before each, drawing by the camera it reads him by;
+- a picture held to another byte for byte: the same view comes out a level apart in some 40 to 240 of its pixels on one
+  GPU and in none on another (`herolooks --brims`, which passed or failed by the frame it happened to read). Two
+  levels is the same pixel;
 - something out of sight drawing random numbers at a moment the page's age sets: the tavern's keeper goes on with his
   work whichever place is shown, and a soap bubble's draw as he scrubbed a mug moved that frame's blows in the crypt.
   What isn't seen draws none;
