@@ -349,6 +349,12 @@ function mantel(id: Home, { g, M, rng }: Build, colours: Material[]) {
       for (const s of [-1, 1]) for (const n of [-1, 1]) oval(64 * s, 27 * n, 56, 27, s * n * 0.48, ivory);
       oval(0, 0, 43, 99, 0, '#5b331c');
       for (const y of [-19, 14, 46]) oval(0, y, 42 - Math.abs(y) * 0.08, 11, 0, '#f7b137');
+    } else if (id === 'gardener') {
+      oval(0, 12, 6, 98, 0, ivory);
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+        oval(s * 44, 54 - 50 * i, 56, 18, -s * 0.49, i === 1 ? ivory : palette[2]);
+      }
+      oval(0, -84, 17, 31, 0, palette[0]);
     } else if (id === 'pottery') {
       oval(76, 0, 46, 60, 0.45, ivory); oval(76, 0, 31, 44, 0.45, palette[1]);
       oval(0, 26, 86, 84, 0, '#6cb1a0'); c.fillStyle = '#6cb1a0'; c.fillRect(-39, -91, 78, 100);
@@ -435,7 +441,7 @@ export function* cottageRoom(id: Home, group: Node) {
   else rug(g, M, 0, 0.25, hx * 1.02, hz * 1.08, yarn, seed);
   hearth(g, M, new Vec3(0, 0, -hz), 0, high, b.updaters, obstacles);
   mantel(id, b, colours);
-  M.plaster.color.setHex({ apiary: 0xf1d096, dyehouse: 0xeab6a1, orchard: 0xd7dfad, pottery: 0xc6d8cf }[id]);
+  M.plaster.color.setHex({ apiary: 0xf1d096, dyehouse: 0xeab6a1, gardener: 0xd6cea3, orchard: 0xd7dfad, pottery: 0xc6d8cf }[id]);
   chandelier(g, M, 0, high - CHANDELIER_DROP, 0, high - RIDGE_UNDER);
   yield;
   for (const side of [-1, 1]) {

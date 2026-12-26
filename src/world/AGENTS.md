@@ -141,7 +141,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   for `bakeSwardMap` and `maskWithSolids`. Waiting behind Chrome's GPU work there held the loading screen for
   562 ms on one first visit and 16.7 s on another (`npm run stalls -- --scenario boot --js`).
 - `navigation.ts`: a field's heap holds each entry's cost as it was pushed (`heapCost`), and an entry whose cell has
-- `neighbours.ts` gives each resident one rig across doors. Each pair alternates four outings on the shared place clock. The host's village hour decides who has turned in. `lab households --canary` checks every resident's cup against their speaking mouth and pail against the octagon. Use `--scenes square --film` for the water run and `lab coop --scenarios households --canary` for a late arrival on a second page. `walkPath` caches one grid per place and radius, so share `HERO_RADIUS` to avoid rebuilding the outdoor grid when the hero clicks.
+- `neighbours.ts` uses the shared place clock for outings and the host's hour for sleep. Check cups, pails and beds with `lab households --canary`, two players with `lab coop --scenarios households --canary`. Share `HERO_RADIUS` for the cached `walkPath` grid.
   got cheaper since is passed over as it pops (#1243). Ordered by `cost[cell]`, which a later relaxation lowers in
   place, the heap's order broke: cells popped early, were expanded at a cost not yet final and expanded again, never
   wrong but slow, and the more so the more open floor a field had (a big foe's, which walks through the props, took

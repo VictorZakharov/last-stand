@@ -180,10 +180,6 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         if (house && e.task === 'sleep') {
           if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in ' + home);
-          if (home === 'apiary') for (const id of ['stockman', 'marketGardener']) {
-            const worker = G.arena.shownGroup().getObjectByName(id);
-            if (!worker?.visible || worker.position.y < 1.7) problems.push(id + ' missing from the upper bunk');
-          }
         }
         if (options.canary && !caught) {
           root.visible = false;
@@ -229,6 +225,17 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         + ' m, lip gap ' + gap.toFixed(3) + ' m');
       if (clearance < 0 || through) problems.push(scene + ' clipped the rim or missed the water ' + through);
       if (!(gap < 0.022)) problems.push(scene + ' missed the mouth');
+    }
+    if (!options.film && (!options.scenes || options.scenes.includes('apiary'))) {
+      holdHour(2);
+      await goInto(lab, 'gardener');
+      placeAt([-0.4, 0.97], Math.PI);
+      await lab.step(30);
+      for (const id of ['stockman', 'marketGardener']) {
+        const worker = G.arena.shownGroup().getObjectByName(id);
+        if (!worker?.visible || Math.abs(worker.position.y - 0.715) > 0.01) problems.push(id + ' missing from bed');
+      }
+      moments.push(await lab.screen('gardener-night'));
     }
     if (!options.scenes) {
       if (chores.size !== 8) problems.push('expected eight different residents');

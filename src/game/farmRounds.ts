@@ -253,16 +253,17 @@ export function updateFarm(dt: number): void {
     const id = o.id as Worker, body = workers.get(id);
     if (!body) continue;
     const { root } = body;
-    // Use the same rig after the walk back. The two lower beds are Fenn's and Ena's.
+    // Keep the same rig after the walk back, with the pillow on the window side.
     const shift = FARM[id];
-    if (room === 'apiary' && G.mode === 'menu' && !G.arena.hallShown
+    if (room === FARM_HOME && G.mode === 'menu' && !G.arena.hallShown
       && (hour < shift.rise || (hour - shift.bed) * 3600 > SUPPER_IN)) {
-      const parent = G.arena.rooms.apiary!.group;
+      const parent = G.arena.rooms[FARM_HOME]!.group;
       if (root.parent !== parent) parent.add(root);
-      const [hx, hz] = HOUSES.apiary.half;
+      const [hx, hz] = HOUSES[FARM_HOME].half;
+      const side = id === 'marketGardener' ? -1 : 1;
       root.visible = true;
-      root.position.set((id === 'marketGardener' ? -1 : 1) * (hx - 1.86), 1.785, hz - 0.55 - 1.61 * root.scale.x);
-      root.rotation.y = Math.PI;
+      root.position.set(side * (hx - 0.7 - 1.61 * root.scale.x), 0.715, hz - 0.83);
+      root.rotation.y = -side * Math.PI / 2;
       body.sleep(t);
       onFarm.delete(id);
       lastCue.delete(id);
