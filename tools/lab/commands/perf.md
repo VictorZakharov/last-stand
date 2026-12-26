@@ -2,6 +2,11 @@
 
 The rest of the commands are in [`COMMANDS.md`](../COMMANDS.md).
 
+`--village --home` includes one fixed view of Odo's five mechanisms. It times the full 3.6 seconds from each
+press and then all five together. At 1.4 seconds it checks that every expected layer is visible. After the
+tail it checks that the temporary layers are gone. Compare the effects stage and GPU alongside frame time.
+The GPU queue from the untimed settling steps drains before each phase.
+
 With `--village`, the standing view reports one frame's records, draws and material checks before timing starts.
 Compare the same hour, position, facing and quality. The engine checks a different share of materials each
 frame on its 60-frame sweep, so the total can vary slightly. The breakdown by material type helps separate
@@ -55,7 +60,9 @@ measures skip this count.
   to 47 ms, 24 fps). The Mac in a 4K window (trace 1TME-VCJ0, 2560x1318@2) was set on its own report instead, the
   hall of heroes' screen at Very low (its GPU 27.4 ms, 33 to 35 fps): 17 times. Its window is drawn at 1.44 times its
   pixels, its ratio kept, and the time read taken for the rest (`drawn`, `readTimes`): at 17 times them it passes the
-  largest canvas there is, and another ratio changes the samples a pixel. It's an estimate: a phone's tiled GPU spends its time otherwise than a desktop's, so a scene
+  largest canvas there is, and another ratio changes the samples a pixel. The phone profiles also use partial draws
+  (2.56 times the pixels, 832x384 CSS at DPR 6) to keep the menu labels within the atlas. Their remaining GPU
+  factors are extrapolated. It's an estimate: a phone's tiled GPU spends its time otherwise than a desktop's, so a scene
   far from the lobby may read off; set a new device on its own reports (`lab trace`) the same way. A cast pressed and never made, a shader compiled while it was timed, frames all read 0 ms, and a phase that
   reads the page's storage in more than 2 of its frames (`page/storageReads.ts`, each phase's `storage read` line)
   are problems. A pipeline first asked for in a timed frame is said with its phase and frame, with the materials

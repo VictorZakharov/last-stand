@@ -2,7 +2,7 @@
 // for a visitor who joins halfway through an action. Only spray and dust drift free.
 import { additive } from '../../core/effectGlow';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
-import { Mesh, plane, Vec3, type CanvasTexture, type Node } from '../../engine/api/index.ts';
+import { Mesh, ring, Vec3, type CanvasTexture, type Node } from '../../engine/api/index.ts';
 import { lightStrip } from '../../fx/lightStrip';
 import { G } from '../../state';
 
@@ -16,8 +16,6 @@ const colours = {
 const maps = new Map<string, CanvasTexture>();
 
 function thread(ink: Ink) {
-  const kept = maps.get(ink);
-  if (kept) return kept;
   const canvas = canvasOf(128), ctx = ctx2d(canvas);
   const [core, body, edge] = colours[ink];
   const gradient = ctx.createLinearGradient(0, 0, 0, 128);
@@ -45,31 +43,50 @@ function thread(ink: Ink) {
     ctx.fillStyle = tail;
     ctx.fillRect(0, 0, 128, 128);
   }
+  return canvas;
+}
+
+// Stack the original 128px gradients without resampling. Each strip fades to
+// transparent on both edges. Canvas textures have their v origin at the bottom.
+function threads(key: string, inks: Ink[]) {
+  const kept = maps.get(key);
+  if (kept) return kept;
+  const canvas = canvasOf(128, inks.length * 128), ctx = ctx2d(canvas);
+  inks.forEach((ink, j) => ctx.drawImage(thread(ink), 0, (inks.length - 1 - j) * 128));
   const map = textureFromCanvas(canvas);
-  maps.set(ink, map);
+  maps.set(key, map);
   return map;
 }
 
-export function ribbons(owner: Node, restore: (() => void)[], ink: Ink, count: number) {
-  const path = Array.from({ length: 49 }, () => new Vec3());
-  const strip = lightStrip('Homestead ' + ink, path.length, count, ink !== 'surf', thread(ink));
-  if (ink === 'surf') {
-    // The full-width mode of lightStrip normally samples a fixed column.
-    const uv = strip.mesh.geometry.getAttribute('uv');
-    for (let j = 0; j < count; j++) for (let k = 0; k < path.length; k++) {
-      const i = (j * path.length + k) * 2, u = k / (path.length - 1);
-      uv.setXY(i, u, 0);
-      uv.setXY(i + 1, u, 1);
+export const ribbonSteps = 48;
+// Filled and consumed synchronously. The posed vertices live in each strip's own attribute.
+const path = Array.from({ length: ribbonSteps + 1 }, () => new Vec3());
+
+export function ribbons(owner: Node, restore: (() => void)[], count: number, colour: (index: number) => Ink) {
+  const rows = Array.from({ length: count }, (_, j) => colour(j));
+  const inks = [...new Set(rows)], key = inks.join('+');
+  const strip = lightStrip('Homestead ' + key, path.length, count, key !== 'surf', threads(key, inks));
+  const uv = strip.mesh.geometry.getAttribute('uv');
+  rows.forEach((ink, j) => {
+    const row = inks.indexOf(ink);
+    for (let k = 0; k < path.length; k++) {
+      const i = (j * path.length + k) * 2, u = k / ribbonSteps;
+      uv.setXY(i, u, row / inks.length);
+      uv.setXY(i + 1, u, (row + 1) / inks.length);
     }
-  }
+  });
   G.scene.add(strip.mesh);
   restore.push(strip.dispose);
-  return (index: number, width: number, opacity: number, curve: (p: Vec3, u: number) => void, frame = owner) => {
-    strip.mesh.visible = owner.visible && opacity > .001;
-    strip.mat.opacity = opacity;
+  return (index: number, width: number, opacity: number, curve: (p: Vec3, u: number, j: number) => void, frame = owner) => {
+    if (index === 0) {
+      strip.mesh.visible = owner.visible && opacity > .001;
+      strip.mat.opacity = opacity;
+    }
+    if (!strip.mesh.visible) return;
+    const world = frame.matrixWorld;
     for (let j = 0; j < path.length; j++) {
-      curve(path[j], j / (path.length - 1));
-      frame.localToWorld(path[j]);
+      curve(path[j], j / ribbonSteps, j);
+      path[j].applyMatrix4(world);
     }
     strip.lay(path, index, width, 0);
   };
@@ -126,7 +143,9 @@ function engraving(kind: Dial) {
 export function dial(owner: Node, restore: (() => void)[], kind: Dial, y: number, z: number) {
   const material = additive(0xffffff, 1.65);
   material.map = engraving(kind);
-  const face = new Mesh(plane(), material);
+  // The nearest marks are 118 or 142 px from the centre of the 512px
+  // painting. Leave 30px for the halo, skip the empty middle and corners.
+  const face = new Mesh(ring(kind === 'corona' ? .17 : .215, .5, 48), material);
   face.visible = false;
   face.name = 'Homestead ' + kind;
   owner.localToWorld(face.position.set(0, y, z));

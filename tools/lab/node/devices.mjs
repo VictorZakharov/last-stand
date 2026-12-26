@@ -16,7 +16,7 @@
  * Each device: what it is, its screen as its reports give it (css px and pixel ratio), how many times this GPU's
  * work it does a frame (`gpu`), the page's work a frame its reports read (`pageWork`), the quality its Auto settles
  * on, and the reports its factors were set on. One with `drawn` is drawn here at that many times its pixels alone, its
- * window grown and its pixel ratio kept, and the GPU's time read is multiplied by the rest of its factor
+ * window grown unless keeping a phone layout, and the GPU's time read is multiplied by the rest of its factor
  * (`readTimes`): at the whole of it a 4K window passes the largest canvas a GPU has, and at another ratio the engine
  * draws it otherwise (the scene has 4 samples a pixel from a ratio of 2 up, `samplesOn` in src/core/renderer.ts).
  */
@@ -25,6 +25,9 @@ export const DEVICES = {
     what: 'the owner\'s phone (Galaxy S25 Edge, Adreno 830), the installed app, cool',
     screen: { width: 832, height: 384, ratio: 3.75 },
     gpu: 6,
+    // Multiplying the phone's DPR by sqrt(6) or sqrt(23) also enlarges the pause menu's
+    // glyphs past the 8192px atlas. Keep the phone layout and factor the remaining GPU time.
+    drawn: 2.56, keepLayout: true,
     pageWork: '6 to 11 ms',
     quality: 'medium',
     setOn: 'trace 9JA7-BSSS (main 0e56078, Medium, forest lobby: 65 to 83 fps on its 120 Hz screen, 12 to 15 ms) and '
@@ -34,6 +37,7 @@ export const DEVICES = {
     what: 'the same phone after minutes of play, its GPU slowed down as it heats up',
     screen: { width: 832, height: 384, ratio: 3.75 },
     gpu: 23,
+    drawn: 2.56, keepLayout: true,
     pageWork: '6 to 11 ms',
     quality: 'low',
     setOn: 'trace 6QSC-9SV5 (799853e, forest lobby: 74 to 84 fps on Medium, then 24 to 26 on Low from its 15th s '
@@ -62,12 +66,12 @@ export const DEVICES = {
 /** How many times the GPU's time read here a device's frame takes: 1 where all its work is drawn here. */
 export const readTimes = (device) => (device.drawn ? device.gpu / device.drawn : 1);
 
-/** The screen a device's GPU is played on here: its own, at `gpu` times its pixels (`drawn` times, its ratio kept). */
+/** The screen a device's GPU is played on here: its own, at `drawn` or `gpu` times its pixels. */
 export function screenPlaying(device) {
   const { width, height, ratio } = device.screen;
-  if (device.drawn) {
+  if (device.drawn && !device.keepLayout) {
     const grown = Math.sqrt(device.drawn);
     return { width: Math.round(width * grown), height: Math.round(height * grown), ratio };
   }
-  return { width, height, ratio: Number((ratio * Math.sqrt(device.gpu)).toFixed(2)) };
+  return { width, height, ratio: Number((ratio * Math.sqrt(device.drawn ?? device.gpu)).toFixed(2)) };
 }

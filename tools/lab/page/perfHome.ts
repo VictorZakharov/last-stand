@@ -20,7 +20,7 @@ const CHANGES = 8;
 
 type Shown = Parameters<typeof showFurniture>[1];
 
-export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: number) => Frame) => Promise<P>,
+export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: number) => Frame, count?: number) => Promise<P>,
   lines: string[]): Promise<P[]> {
   const now = window.__labClock.realNow;
   const from = now();
@@ -73,14 +73,23 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
       const object = villageObject(id)!;
       useOf(object.use).use(object);
     };
-    for (const all of [false, true]) {
-      if (all) pieces.forEach(([id]) => use(id));
-      else use('clock');
-      await lab.step(84);
-      if (effects() - idle !== (all ? 9 : 1)) throw new Error('Missing active furniture effects: ' + (effects() - idle));
-      phases.push(await time(all ? 'same view, all five active' : 'same view, clock active', () => ({})));
-      await lab.step(90);
-      if (effects() !== idle) throw new Error('Furniture effects outlived use');
+    // Include the press and the first upload, the peak and the tail. Check at 1.4 s
+    // when even the clock's late projection must be visible.
+    const layers = { clock: 1, voyager: 1, orrery: 2, tideGlobe: 2, beacon: 1 };
+    const ids = Object.keys(layers) as (keyof typeof layers)[];
+    const frameMs = window.__labClock.frame;
+    for (const group of [...ids.map(id => [id]), ids]) {
+      const name = group.length === 1 ? group[0] : 'all five';
+      const expected = group.reduce((sum, id) => sum + layers[id], 0);
+      phases.push(await time('same view, ' + name + ' active', f => {
+        if (f === 0) group.forEach(use);
+        if (f === Math.round(1400 / frameMs) && effects() - idle !== expected) {
+          throw new Error(name + ': expected ' + expected + ' active layers, saw ' + (effects() - idle));
+        }
+        return {};
+      }, Math.round(3600 / frameMs)));
+      await lab.step(45);
+      if (effects() !== idle) throw new Error(name + ': furniture effects outlived use');
     }
     phases.push(await time('same view, five orders settled', () => ({})));
   }

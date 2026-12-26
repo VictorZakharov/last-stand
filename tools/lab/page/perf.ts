@@ -576,6 +576,10 @@ function phaseLines(phase: Phase, device?: Device): string[] {
   }
   const stages = stagesOf(phase).slice(0, STAGES_LISTED).map(([stage, spread]) => `${stage} ${spreadWords(spread)}`);
   lines.push(`  the update by stage: ${stages.join(', ')}`);
+  if (phase.name.startsWith('same view, ')) {
+    lines.push(`  effects stage ${spreadWords(of(frame => frame.stages.effects ?? 0))} ms, `
+      + `first frame ${ms(phase.frames[0].frame)} ms`);
+  }
   lines.push(`  the slowest frames: ${slowestFrames(phase).join('; ')}`);
   return lines;
 }
@@ -1319,8 +1323,13 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     problems.push(...(spun?.problems ?? []));
     const { phases, uncast } = options.parts ? { phases: [], uncast: [] }
       : spun ? { phases: spun.phases, uncast: [] }
-      : options.home ? { phases: await homePhases(lab, (name, input) =>
-        timePhase(lab, name, VILLAGE_FRAMES, input), lines), uncast: [] }
+      : options.home ? { phases: await homePhases(lab, async (name, input, count = VILLAGE_FRAMES) => {
+        // The untimed settling steps can leave dozens of frames queued. Don't
+        // charge that backlog to the press or include its GPU samples.
+        await waitForGpu();
+        perfHud.takeGpuFrames();
+        return timePhase(lab, name, count, input);
+      }, lines), uncast: [] }
       : options.village ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
       : crowdOf && !options.casts.length ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
       : await castPhases(lab, options, aim);
