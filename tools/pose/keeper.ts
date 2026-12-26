@@ -101,6 +101,10 @@ export async function playKeeper(asked: KeeperAsked): Promise<KeeperPlayed> {
 
 async function played(asked: KeeperAsked, { room, frame, watchOf }: Awaited<ReturnType<typeof tavern>>): Promise<KeeperPlayed> {
   const tv = room.tavern();
+  if (asked.task === 'pail') {
+    const { playPail } = await import('./pail');
+    return playPail(asked, room, tv.keeper()!, frame);
+  }
   const step = () => {
     G.time += frame;
     room.always(frame);

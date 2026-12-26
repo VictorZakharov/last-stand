@@ -12,6 +12,8 @@ export const ALLOWED = [
   { where: /^public\//, why: 'the page\'s own files, served as they are', most: 256 * KB },
   { where: /^src\/audio\/(bertram|hollis|odo)\/[a-zA-Z0-9]+\.mp3$/, why: 'village dialogue', most: 100 * KB },
   { where: /^src\/audio\/bertram-welcome\.mp3$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
+  { where: /^src\/audio\/neighbours\/(bram|ena|fenn|lark|mara|nessa|orrin|pip)-(answer|ask|bump|door|hello|order|rest|water|work)[0-5]\.mp3$/,
+    why: 'requested Voicebox cottage dialogue', most: 24 * KB },
   { where: /^src\/audio\/music\//, why: 'the music (npm run check:music holds its files)', most: null },
   { where: /^src\/audio\/sfx\/sfx-dove-(coo|flutter)\.mp3$/, why: 'Dove pavilion effects', most: 12 * KB },
   { where: /^src\/audio\/sfx\/sfx-emote-(cheer|whoop|hurrah|clap|clap-soft|hello-[23]|think-[1-4]|nod-[24]|shake-[1-4])\.mp3$/,

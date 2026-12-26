@@ -11,7 +11,7 @@ lowerPriority();
 const server = 'http://127.0.0.1:17493';
 const out = new URL('./out/', import.meta.url);
 
-async function request(path, body) {
+async function request(path, body, retries = 2) {
   const form = body instanceof FormData;
   const response = await fetch(server + path, {
     redirect: 'error',
@@ -19,12 +19,18 @@ async function request(path, body) {
     method: body ? 'POST' : 'GET',
     headers: form ? {} : { 'Content-Type': 'application/json' },
     body: form ? body : JSON.stringify(body),
+  }).catch(async error => {
+    // A shared backend can drop a pooled socket between polls. Never resubmit a generation.
+    if (body || !retries || !['ECONNRESET', 'UND_ERR_SOCKET'].includes(error.cause?.code)) throw error;
+    await wait(500);
+    return request(path, undefined, retries - 1);
   });
   if (!response.ok) throw new Error(path + ' ' + response.status + ' ' + await response.text());
   return response;
 }
 
-async function api(path, body) {
+/** Talk to the local Voicebox backend. */
+export async function api(path, body) {
   return (await request(path, body)).json();
 }
 
@@ -42,7 +48,8 @@ function reference(voice) {
   ], { input: audio, timeout: 10000, maxBuffer: 4000000 });
 }
 
-async function setup(voice, wav) {
+/** Reuse only a matching, single-sample profile. */
+export async function setup(voice, wav) {
   const matches = (await api('/profiles')).filter(p => p.name === voice.name);
   let profile = matches[0];
   if (!profile) {
@@ -66,14 +73,17 @@ async function setup(voice, wav) {
   return profile.id;
 }
 
-async function render(voice, profile, text) {
+/** Generate one take with the recipe settings or design an original reference. */
+export async function render(voice, profile, text, options = {}) {
+  const engine = options.design ? 'qwen_voice_design' : recipe.engine;
+  const model = options.design ? recipe.model.replace('-Base', '-VoiceDesign') : recipe.model;
   const { models } = await api('/models/status');
-  if (!models.some(m => m.hf_repo_id === recipe.model && m.downloaded && m.available)) {
-    throw new Error('Download and enable ' + recipe.model + ' in Voicebox first.');
+  if (!models.some(m => m.hf_repo_id === model && m.downloaded && m.available)) {
+    throw new Error('Download and enable ' + model + ' in Voicebox first.');
   }
   mkdirSync(out, { recursive: true });
   const job = await api('/generate', {
-    profile_id: profile, text, engine: recipe.engine, model_size: recipe.modelSize, language: recipe.language,
+    profile_id: profile, text, engine, model_size: recipe.modelSize, language: recipe.language,
     normalize: recipe.normalize, seed: recipe.seed, require_downloaded: true,
   });
   console.log('Rendering', job.id);
@@ -81,16 +91,16 @@ async function render(voice, profile, text) {
   let pending = true;
   try {
     while (Date.now() < deadline) {
-      await wait(2000);
+      await wait(700);
       const state = await api('/history/' + job.id);
       if (state.status === 'completed') {
         pending = false;
         const wav = Buffer.from(await (await request('/audio/' + job.id)).arrayBuffer());
         if (wav.toString('ascii', 8, 12) !== 'WAVE') throw new Error('Expected WAV audio');
-        const file = new URL(voice.id + '-' + encodeURIComponent(job.id) + '.wav', out);
+        const file = options.file ?? new URL(voice.id + '-' + encodeURIComponent(job.id) + '.wav', out);
         writeFileSync(file, wav, { flag: 'wx' });
         console.log(fileURLToPath(file));
-        return;
+        return file;
       }
       if (state.error || ['failed', 'cancelled', 'error'].includes(state.status)) {
         pending = false;
@@ -120,7 +130,7 @@ async function main(command, id, line, ...extra) {
   }
 }
 
-main(...process.argv.slice(2)).catch(error => {
+if (import.meta.main) main(...process.argv.slice(2)).catch(error => {
   console.error(error.message, error.cause?.message ?? '');
   process.exitCode = 1;
 });

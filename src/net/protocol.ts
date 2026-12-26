@@ -42,6 +42,7 @@ const PARTS = [
   'home-furniture-5: homeKey includes carpets, interchangeable beds and loft tables',
   'home-wordwatch-1: seven invited guests and house-specific Wordwatch messages',
   'host-handover-1: the room handed on as its host leaves, the relay naming its heir with the leave: the heir hosts the room and its run\'s fight, the others follow it, a host no longer slot 0 (net/hostHandover.ts)',
+  'households-1: four inhabited cottages change the room indices in StateMsg rm',
   'houses-1: a house said by its index in ROOM_IDS, now in the order of its file in data/houses/',
   'invite-version-1: a friend\'s presence says its page\'s build, so a page that says none is of an older version (net/version.ts)',
   'keeper-hands-1: both of Bertram\'s hands and what they hold told to those in the tavern, tv k (world/keeperTold.ts)',
