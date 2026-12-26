@@ -12,11 +12,16 @@ import type { BladeNumbers, BladeUniforms } from '../../world/meadowNodes';
 import { RELIEF, reliefNumbers } from './relief';
 import { LANTERN_POOLS, type LanternPools } from './lanternPools';
 import { movedByNumbers, rustShader, type RustLook, type RustShader } from '../custom';
+import { SHORE } from './shore';
 import { TUNE } from '../globals';
 import { ONE_GRASS } from '../../world/meadowOne';
 import { noiseTable, noiseWgsl } from './noiseTable';
 import { bakeSwardPixels } from '../../core/groundBakes';
 import { SOLID_RANGE } from '../../world/meadowSolids';
+import { landHeight } from '../../world/villageLand';
+
+/** the land's height as the mask's blue holds it: its lowest, and how far over that the blue reaches (m) */
+const LAND = { low: -0.6, span: 2.2 };
 
 /** each mask with the solids' map in its green, made the first time it's asked for (both are made once, at build) */
 const packed = new WeakMap<Texture, DataTexture>();
@@ -25,7 +30,8 @@ const packed = new WeakMap<Texture, DataTexture>();
  * The meadow's softened mask (its red, as the grass reads it) with the lowest solid over each of its texels in its
  * green: the solids' cells (12.5 cm, `SOLID_CELL`) under a texel (the mask's, 18.75 cm over the village's 96 m), their
  * lowest, so it holds a blade under anything a finer read would. As big on the GPU as the mask alone (512 x 512, 1 MB),
- * where a map of its own would add one the stages placing a blade can't read.
+ * where a map of its own would add one the stages placing a blade can't read. Its blue holds how high the land lies there
+ * (`LAND`), which every blade stands on.
  */
 /** Cached RGBA pixels read once from a mask canvas so `bakeSwardMap` and `maskWithSolids` never call `getImageData` twice. */
 const maskPixelsCache = new WeakMap<Texture, Uint8ClampedArray | Uint8Array>();
@@ -61,7 +67,7 @@ function maskPixelsOf(mask: Texture): Uint8ClampedArray | Uint8Array {
   return cached;
 }
 
-function maskWithSolids(mask: Texture, solids: DataTexture): DataTexture {
+function maskWithSolids(mask: Texture, solids: DataTexture, half: number): DataTexture {
   let made = packed.get(mask);
   if (made) return made;
   const img = mask.image as { width: number };
@@ -94,6 +100,8 @@ function maskWithSolids(mask: Texture, solids: DataTexture): DataTexture {
         }
       }
       bytes[(rowOut + col) * 4 + 1] = lowest;
+      const land = landHeight(((col + 0.5) / side - 0.5) * 2 * half, ((row + 0.5) / side - 0.5) * 2 * half);
+      bytes[(rowOut + col) * 4 + 2] = Math.round(Math.min(1, Math.max(0, (land - LAND.low) / LAND.span)) * 255);
     }
   }
   made = new DataTexture(bytes, side, side, RGBAFormat);
@@ -158,6 +166,10 @@ fn solid_at(xz: vec2f, span: f32) -> f32 {
   let cells = vec2f(textureDimensions(t_extra0));
   let at = (floor((xz / (span * 2.0) + 0.5) * cells) + 0.5) / cells;
   return textureSampleLevel(t_extra0, samp, at, 0.0).g * m.c[8].y;
+}
+/// How high the land lies at xz (m: the mask's blue, LAND).
+fn land_at(xz: vec2f, span: f32) -> f32 {
+  return textureSampleLevel(t_extra0, samp, xz / (span * 2.0) + 0.5, 0.0).b * ${LAND.span.toFixed(2)} + ${LAND.low.toFixed(2)};
 }
 fn blade_pcg(start: vec2u) -> vec2u {
   var v = start * 1664525u + 1013904223u;
@@ -271,7 +283,7 @@ fn place_hook(instance: u32, list: u32, p: ptr<function, Placed>) -> bool {
   (*p).c = vec4f(h.z, in_band, tuft, patchy);
   // (lit plainly, below High: lit once, halfway up it, by the pass that places it, its pixels by that, Bulwark's
   // \`Placed.lit\`; each pixel lit, a phone's grass at Very low was 8.3 ms of a 22.5 ms frame, DK0J-JAR4)
-  if (m.c[6].x > 0.5) { (*p).lit = vec4f(root.x, height * 0.5, root.y, -1.0); }
+  if (m.c[6].x > 0.5) { (*p).lit = vec4f(root.x, land_at(root, span) + height * 0.5, root.y, -1.0); }
   return true;
 }
 
@@ -354,7 +366,8 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   (*v).c1 = vec4f(t, side_of, strands, h.x);
   // (a pixel's width across the card where the tuft is rooted, the same at its every corner: which of its
   // blades are left out far off goes by this)
-  let pixel_wide = length(g.cam_pos.xyz - vec3f(root.x, 0.0, root.y)) * m.c[7].z;
+  let land = land_at(root, m.c[4].y);
+  let pixel_wide = length(g.cam_pos.xyz - vec3f(root.x, land, root.y)) * m.c[7].z;
   (*v).c2 = vec4f(in_band, by_strand, tufted, 0.75 * pixel_wide / max(width, 1e-4));
   // (no part of it above the lowest solid over where that part is: rooted under a log it lies under it, and leant
   // into a post it's bent down where it meets it; from play, "grass grows through logs". A part reaching in under
@@ -364,7 +377,7 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let room = m.c[8].x;
   let solid_over = solid_at(at.xz, m.c[4].y);
   at -= across * (side_of * w * 0.5) * (1.0 - clamp((solid_over - 0.04) / max(room - 0.04, 0.001), 0.0, 1.0));
-  at.y = min(at.y, max(solid_over - 0.01, 0.0));
+  at.y = land + min(at.y, max(solid_over - 0.01, 0.0));
   (*v).position = at;
   (*v).color = vec4f(1.0);
 }
@@ -379,7 +392,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   // point of it is held under the lowest solid over where it is)
   if (m.c[5].z > 0.5) {
     let solid_here = solid_at(in.world.xz, m.c[4].y);
-    if (in.world.y > solid_here - 0.005 || solid_here < m.c[8].x) { return false; }
+    if (in.world.y - land_at(in.world.xz, m.c[4].y) > solid_here - 0.005 || solid_here < m.c[8].x) { return false; }
   }
   // (held to the blade: with 4 samples a pixel, a pixel a hair-thin blade covers a sample of is shaded at its
   // middle, off the blade, where its coordinates read many widths past its edge and its colour came out under
@@ -500,7 +513,7 @@ function bakeSwardMap(mask: Texture, half: number): DataTexture {
 
 const SWARD: RustShader = rustShader({
   name: 'meadow-sward',
-  hooks: SHARED + RELIEF + LANTERN_POOLS + /* wgsl */ `
+  hooks: SHARED + RELIEF + LANTERN_POOLS + SHORE + /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
@@ -510,6 +523,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let pool = lantern_wash(xz, m.c[0].y);
   (*s).base = vec4f((*s).base.rgb * vec3f(3.1, 2.85, 2.5) * pool, (*s).base.a);
   let uv = xz / (half * 2.0) + 0.5;
+  // (under the village's level is the river's: its bed and its banks)
+  if (in.world.y < -0.03) { shore(s, xz, in.world.y); }
   // Mask, moisture, exposed rock, plain mask.
   let baked = textureSampleLevel(t_extra0, samp, uv, 0.0);
   let bare = fract(g.shelter_lit.z) > 0.1;
@@ -562,7 +577,7 @@ export function bladeLook(u: BladeUniforms, combed: boolean, numbers: BladeNumbe
     // (the mask with the solids' map in its green: the two maps read where a blade is placed, the compute and
     // vertex stages, are this and the ground's noise table, #849; the look's volume is the pixel stage's alone, and
     // read there it stopped the renderer, "Entry point's stage (Compute) is not in the binding visibility")
-    maps: [maskWithSolids(u.uMeadow.value as CanvasTexture, u.uSolid.value as DataTexture), noiseTable()],
+    maps: [maskWithSolids(u.uMeadow.value as CanvasTexture, u.uSolid.value as DataTexture, u.uMeadowHalf.value), noiseTable()],
     position: 'bv',
     before: true,
     numbers(out) {

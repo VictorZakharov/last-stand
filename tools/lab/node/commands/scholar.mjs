@@ -14,7 +14,10 @@ export default {
     + 'walks, no shoe through his robe, his cowl clear of his neck and head and close round his neck, the book in his '
     + 'hands the shelf\'s own and its gap on the shelf, never into what stands in the room, the ladder or the furniture, '
     + 'his hips and joints never cut from one beat to the next (a browse on uneven frames too), a book in his hands at a '
-    + 'hand, its shelf\'s book hidden while it\'s off it, a hero come close looked up at and his task going on, the '
+    + 'hand, his arms not crossed over it, his stack\'s book standing as he carries it and in its gap, nothing drawn '
+    + 'in the room, his clothes nor the stack\'s other books going into the shut book he holds, neither arm through '
+    + 'the room, his wrist not bent far to its side nor folded over, no finger in a book he only touches, no slide to a '
+    + 'case, a hero stood at his shelf waited for, its shelf\'s book hidden while it\'s off it, a hero come close looked up at and his task going on, the '
     + 'hero in his way gone round, talked to and he stops; nothing compiled over them, the frame sat and walking); '
     + 'pictured at the loop\'s beats close up from each side and over his shoulder, his face, and as the player sees '
     + 'him); `--film` a picture a moment; `--moments` him pictured at each beat of each task; `--canary` jumps his '
@@ -31,7 +34,7 @@ export default {
     film: { kind: 'switch', help: 'a picture for each moment in order (film-N.png), not one sheet: the frames of a clip' },
     outfit: { kind: 'switch', help: 'just the standing scholar from cap to hem, hands free, seen from five angles' },
     canary: { kind: 'switch', help: 'jump his loop on 20 s mid-way and raise the table 8 cm, both of which must be found' },
-    grips: { kind: 'switch', help: 'instead, his grip on a book swept over every spot he can walk to, at its lowest and highest book: the take, a look and the shelving, his pads on the book he holds every frame' },
+    grips: { kind: 'switch', help: 'instead, his grip on a book swept over every spot he can walk to, at its lowest and highest book: the take, a look and the shelving, his pads on the book he holds every frame; the books at each end of their sizes opened, read and shut; and every row with books out of line squared' },
     moments: { kind: 'switch', help: 'instead, him pictured close (through the eyes of a hero stood by him) at each beat of each of his tasks: a browse, a keep, a restock, a dusting, a row squared, the globe turned; and mid-way as he gets up and sits down' },
     ...COMMON_OPTIONS,
   },

@@ -28,7 +28,7 @@ export function windowGlass(): CanvasTexture {
   return glass;
 }
 
-interface WindowWall {
+export interface WindowWall {
   at: Vec3;
   turn: number;
   windows: readonly { x: number; half: number; low: number; high: number }[];
@@ -36,7 +36,7 @@ interface WindowWall {
 
 /** Bake the two-by-two panes and a little scattered light in the boards' vertex colours.
  *  The floor keeps its grain, normals and shadows. No transparent sheet over shoes or rugs. */
-export function windowLight(plane: Geometry, walls: WindowWall[], warm: boolean): void {
+export function windowLight(plane: Geometry, walls: readonly WindowWall[], warm: boolean): void {
   const { position } = plane.attributes;
   const tint = floats(position.count * 3, 3);
   tint.array.fill(1);

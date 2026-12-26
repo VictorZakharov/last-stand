@@ -326,19 +326,19 @@ and claims his place at the shelves. Nothing of the Insights goes over the link.
 The two big pictures the library hangs, each kept on the GPU only while the room is shown.
 
 - `foeEngraving.ts`, `foePlate.ts`, `plateShown.ts`: the library's bestiary plate (#964), one for every foe that can be studied, shown for the study picked (`studyChanged`) on the plate over the scroll shelf. Each figure is engraved from the guide's picture of the foe's own model (`portraitAlone`): an outline placed by the matte's distance from its half, inner edges from the tone's thinned Sobel, three sets of hatching bent by the tone and a faint wash, all drawn per pixel at the plate's scale (from Victor's picture of the old one: "blurry", labels unreadable, "flat blobs, a plain stroke tail"). The picture's alpha is graded, 0.3 to 0.7 inside dark bodies, so it's remapped (`MATTE`) before the cut: cut at 0.5 the stag's legs and antlers went. Pieces under 4% of the largest are stray particles and dropped (`keepTheBody`), and the matte is smoothed once (twice lost the claws). Each part's line starts at the figure's outermost edge on its row (`nearestEdge`) and runs level to its words, its column laid out so none overlap (`laidParts`); the words are `data/foePlates.ts`. The canvas is 896 by 1040: 3.6 MB on the GPU, 4.7 MB with its mips, one plate drawn again for each foe, on the GPU
+- `foePlate.ts`: a part's name stands in the margin, or beside its part where the line to the margin would run past 200 px and nothing of the figure is in the way (`PART.longest`). The bosses' new models (#1690) hold an arm or a chain far out, which left the Cantor's crown and the Twins' helm 270 px from their names.
   only while the library is shown (`letPlateGo`, after the warm-up's draw and as the room is left; `lab foeplates`
   reads it let go). Its figure is engraved a slice of rows a task (`engraveInSlices`): in one task it held the page
   100 to 300 ms as a study began. It shows the foe last studied (`Profile.insights.last`) as the library is walked
   into: hung before any picture was asked for, its first plate had no figure until a study began (the old hand-drawn 600 by 700 was 1.7 MB and read 0.82 texels a pixel at 2160 px). Until a foe's picture is made the old plate stays up. `lab foeplates` judges every plate flat and the plate on the wall where it's read.
-- `knownLands.ts`: the chart of the Known Lands on the library's east wall is Kenneth's own map, a picture shipped
+- `knownLands.ts`: the chart of the Known Lands over the library's mantel is Kenneth's own map, a picture shipped
   as it is (`pictures/known-lands.webp`, the owner's exception to "everything is procedural": `pictures/AGENTS.md`),
   fetched as its module loads and written onto the chart as it comes, the boot never waiting for it.
   It's a `writing` plane, so the engine draws it at the screen's pixels as other lettered things, framed to its own
   shape (0.785 by 1 m, 1024 by 1304: no stretch). Its material is a little lit (0.15) and mostly its own glow (0.95,
   its picture as the glow map): lit by the room alone the hearth drew it dark and orange. Through the eyes it still
   reads warmer and dimmer than the picture with no room light at all (the grade and the eye adapting to a frame it
-  fills); the room's light itself moves it 1 to 3%. Its frame's foot stands 15 cm over the wainscot's rail: at 5 cm a
-  sliver of lit plaster read as a gap under it. `lab knownlands` measures it.
+  fills); the room's light itself moves it 1 to 3%. `lab knownlands` measures it.
 
 ## The walk in a room
 

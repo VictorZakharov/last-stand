@@ -205,11 +205,11 @@ export async function cardShows(lab: Lab, lines: string[], problems: string[], c
   return moments;
 }
 
-/** how far off the west wall's face the plate's picture may hang (m: its frame's depth and a hair), and how far from
+/** how far off its wall's face the plate's picture may hang (m: its frame's depth and a hair), and how far from
  *  facing straight into the room it may turn (its normal's dot with the wall's) */
 const HANG = { near: 0.03, far: 0.08, square: 0.99 };
 
-/** The study corner's plate hung flat on the west wall: its picture just proud of the wall's face, facing the room.
+/** The study corner's plate hung flat on its wall: its picture just proud of the wall's face, facing the room.
  *  The canary moves it 0.3 m off the wall for the reading and back. */
 export function plateHangs(lines: string[], problems: string[], canary: boolean): void {
   const room = builtRoom('library').group;
@@ -226,9 +226,12 @@ export function plateHangs(lines: string[], problems: string[], canary: boolean)
     plate.updateMatrix();
     plate.updateWorldMatrix(true, false);
   }
-  const off = at.x + HOUSES.library.half[0];
-  lines.push(`the plate over the scroll shelf: ${(off * 100).toFixed(1)} cm off the west wall's face, facing the `
-    + `room ${facing.x.toFixed(3)}`);
+  // (hung on whichever side wall the study corner is on)
+  const side = Math.sign(at.x);
+  const off = HOUSES.library.half[0] - Math.abs(at.x);
+  const square = -side * facing.x;
+  lines.push(`the plate over the scroll shelf: ${(off * 100).toFixed(1)} cm off the ${side < 0 ? 'west' : 'east'} wall's face, `
+    + `facing the room ${square.toFixed(3)}`);
   if (off < HANG.near || off > HANG.far) problems.push(`the plate hangs ${(off * 100).toFixed(1)} cm off its wall`);
-  if (facing.x < HANG.square) problems.push('the plate does not face straight into the room');
+  if (square < HANG.square) problems.push('the plate does not face straight into the room');
 }

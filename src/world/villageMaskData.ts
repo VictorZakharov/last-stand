@@ -14,13 +14,25 @@ import { SIGNPOSTS } from '../data/signposts';
 import { TAU } from '../util';
 import {
   builtAt, COTTAGE, footpathOf, fromGap, groveTrees, insidePalisade, inWay, palisadeCurve, palisadePolygon, PODIUM,
-  roadLines, TOMB,
+  roadLines, TOMB, toPolyline, VILLAGE_MEADOW_HALF,
 } from './villagePlan';
 import { CURB, curbLines, roadEdges, squareOutline } from './villageCurbs';
 import { MeadowMask } from './meadowMask';
+import { RIVER, inRiver, riverBend, riverLine, windingLine } from './villageLand';
+import { GARDEN } from '../data/garden';
+import { HOUSES, type RoomId } from '../data/houses';
+import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
+import { WORN } from '../data/villageAnimals';
+import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
+import { TOWERS } from '../data/watchtowers';
+import { HOMESTEAD_WORN } from './homesteadYard';
+import { LIBRARY_WORN } from './libraryYard';
+import { MERCHANT_WORN } from './merchantYard';
+import { TAVERN_WORN } from './tavernYard';
+import { wearGround, type Worn } from './yardKit';
 
-export const VILLAGE_MEADOW_HALF = 56;
-export const VILLAGE_MEADOW_SIZE = 600;
+/** the mask's side in px: the 5.3 px a metre it had at 48 m (data/village.ts `GROWN`) */
+export const VILLAGE_MEADOW_SIZE = 644;
 export const CAMPFIRE_BARE = 3.3;
 export const VILLAGE_LAMPS = { x: 3.5, z: -8.7, high: 3.1, color: 0xffb46a };
 export const VILLAGE_KINDS = [0, 1, 2] as const;
@@ -28,8 +40,10 @@ export const LEAVES_NEAR = { keep: 0.7, grow: 1.15 };
 export const LEAVES_FAR = { keep: 0.5, grow: 1.35 };
 
 const GROVES: readonly [number, number, number][] = ([
-  [-21.5, -13, 3], [-9.5, -8, 1], [-11, 21, 3], [3.0, 26.8, 2], [9.3, 28.7, 2], [24, -3.5, 2], [23.5, 16.5, 2],
-  [-7, -24.5, 2], [6, -24.5, 2], [-25.5, 3, 2], [12.5, -23, 1], [19.4, 25.6, 1],
+  [-9.9, -8.3, 1], [-7.4, 24.2, 2], [-1.5, 28.4, 2], [9.3, 28.7, 2], [23.4, 11.6, 2],
+  [-7, -24.5, 2], [6, -24.5, 2], [12.5, -23, 1],
+  // (the farm's: between the hens and the garden, and by the river past the goats)
+  [-39.39, -15.22, 1], [-29.57, -26.95, 1],
 ] as const).map(([x, z, n]) => [...grown([x, z]), n]);
 
 const WOOD = { n: 130, near: 2.4, far: 30, low: 9, high: 20 };
@@ -54,6 +68,15 @@ export function villageTreeSpots(rng: () => number): TreeSpot[] {
       placed++;
     }
   }
+  // (the little forest in the south-east corner, close set, clear of its ways)
+  for (let placed = 0, tries = 0; placed < LITTLE_WOOD.n && tries < LITTLE_WOOD.n * 40; tries++) {
+    const a = r(0, TAU), d = Math.sqrt(r(0, 1)), { at, reach, apart } = LITTLE_WOOD;
+    const x = at[0] + Math.cos(a) * d * reach[0], z = at[1] + Math.sin(a) * d * reach[1];
+    if (builtAt(x, z, 0.8) || !insidePalisade(x, z, 1.2) || !clear(x, z, apart)) continue;
+    if (WOOD_WAYS.some((way) => toPolyline(x, z, way) < 1.3) || Math.hypot(x - WOOD_CLEARING.x, z - WOOD_CLEARING.z) < WOOD_CLEARING.r) continue;
+    add(x, z, r(6.5, 11));
+    placed++;
+  }
   const notGrown = new Set<TreeSpot>();
   for (const [x, z, grows] of groveTrees()) {
     add(x, z, r(9, 13));
@@ -64,11 +87,22 @@ export function villageTreeSpots(rng: () => number): TreeSpot[] {
     const p = line[Math.floor(r(0, line.length))], len = Math.hypot(p.x, p.z);
     const past = WOOD.near + Math.pow(r(0, 1), 1.3) * (WOOD.far - WOOD.near);
     const x = p.x * (1 + past / len), z = p.z * (1 + past / len);
-    if (insidePalisade(x, z) || inWay(x, z, 2.5) || fromGap(x, z) < 8 || !clear(x, z, 3.5)) continue;
+    if (insidePalisade(x, z) || inRiver(x, z, 0.8) || inWay(x, z, 2.5) || fromGap(x, z) < 8 || !clear(x, z, 3.5)) continue;
     add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
     n++;
   }
-  return spots.filter((spot) => !notGrown.has(spot));
+  const overTower = (s: TreeSpot): boolean => TOWERS.some((t) => Math.hypot(s.x - t.x, s.z - t.z) < SIGHT.near);
+  // (nor one over a watchtower's platform or in what it looks out on, `data/vistas.ts`: left out once every spot is
+  // drawn, so the rest stand where they stood)
+  const kept = spots.filter((spot) => !notGrown.has(spot)
+    && !(inSight(spot.x, spot.z) && (!insidePalisade(spot.x, spot.z) || overTower(spot))));
+  // (what stands out there has trees of its own)
+  const own = TOWERS.flatMap((tower) => VISTA_TREES[VISTAS[tower.id].what].map(([ox, oz, height], k): TreeSpot => {
+    const [x, z] = inVista(tower, [ox, oz]);
+    const colour = new Color(0.17, 0.36 - (k % 3) * 0.03, 0.09).multiplyScalar(2.1);
+    return { x, z, kind: k % VILLAGE_KINDS.length, height, turn: ox + oz, colour };
+  }));
+  return [...kept, ...own];
 }
 
 function wearYard(mask: MeadowMask): void {
@@ -97,6 +131,15 @@ function wayPoint(id: BiomeId, across: number, out: number): Spot {
   return [gap[0] + dir[0] * out - dir[1] * across, gap[1] + dir[1] * out + dir[0] * across];
 }
 
+/** the ground trodden before each house of a look of its own (`DRESSED`, village.ts) */
+const HOUSE_WORN: readonly (readonly [RoomId, readonly Worn[]])[] = [
+  // sorted
+  ['library', LIBRARY_WORN],
+  ['merchant', MERCHANT_WORN],
+  ['records', HOMESTEAD_WORN],
+  ['tavern', TAVERN_WORN],
+];
+
 /** Paint the village's meadow mask from `trees` (worker-safe). */
 export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   const mask = new MeadowMask(VILLAGE_MEADOW_HALF, VILLAGE_MEADOW_SIZE);
@@ -119,6 +162,14 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
   wearYard(mask);
+  // (where the animals go about: soft at the edge)
+  for (const { x, z, r, left } of WORN) {
+    mask.clearCircle(x, z, r, (1 + left) / 2);
+    mask.clearCircle(x, z, r * 0.78, left);
+  }
+  // (the kitchen garden's beds and paths, inside its fence)
+  mask.clearRect(GARDEN.x - GARDEN.halfX, GARDEN.z - GARDEN.halfZ, GARDEN.x + GARDEN.halfX, GARDEN.z + GARDEN.halfZ);
+  for (const [id, worn] of HOUSE_WORN) wearGround(mask, COTTAGES[HOUSES[id].cottage!], worn);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);
@@ -130,6 +181,18 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
   for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
   for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
+  // (the river's bed, and thin down its banks)
+  mask.clearPath(riverLine, RIVER.half * 2 + 1.7, 0.45);
+  mask.clearPath(riverLine, RIVER.half * 2 + 1);
+  riverLine.forEach(([x, z], k) => {
+    const bend = riverBend(k), [ax, az] = riverLine[Math.max(0, k - 1)], [bx, bz] = riverLine[Math.min(riverLine.length - 1, k + 1)];
+    const long = Math.hypot(bx - ax, bz - az), side = Math.sign(bend) * 1.75 / long;
+    if (Math.abs(bend) > 0.25) mask.clearCircle(x - (bz - az) * side, z + (bx - ax) * side, 0.85 * Math.abs(bend), 0.12);
+  });
+  for (const way of [...WOOD_WAYS, ...FARM_WAYS]) {
+    mask.clearPath(windingLine(way), 1.5, 0.6);
+    mask.clearPath(windingLine(way), 0.8, 0.3);
+  }
   const [hx0, hz0, hx1, hz1] = stairHole();
   mask.clearRect(hx0 - 0.3, hz0 - 0.3, hx1 + 0.3, hz1 + 0.2, 0, 0);
   for (const spot of PARCHMENTS.filter((s) => s.bare)) mask.clearCircle(spot.at[0], spot.at[1], 0.4, 0);

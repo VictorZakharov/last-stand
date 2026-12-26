@@ -39,9 +39,11 @@ The library's scholar, Brother Hollis, is played at a round of his the same way 
 ```bash
 npm run pose -- --scholar browse --from "getting up from his table" --seconds 6 --views left,right --film
 npm run pose -- --scholar browse --from "drawing his chair out" --seconds 7 --near legs --at 2.6,2.8,3   # sitting down
+npm run pose -- --scholar restock --from "shelving a book" --seconds 6 --views beside,across,over --film   # his hands
 ```
 
-His sides are his table's, wherever he turns. `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
+His sides are his table's, wherever he turns, but for three that turn with him and look at his hands at work: `beside`
+(from his left), `across` (from his right) and `over` (over his shoulder). `--near` takes `legs`, `left` and `right` (his hands). `--uneven 0` (to
 `3`) plays what's pictured on frames of uneven lengths, from that one of the four, as a slow PC draws him. His rounds'
 numbers come from `npm run lab -- scholarday`.
 
@@ -60,6 +62,15 @@ npm run pose -- --stop
 `--tries` takes whole sets too (`a.b=1;c.d=2|a.b=3`). `--near left` (or `right`) also says that wrist's bends and its
 forearm's turn as they go, where they're past a man's range, and how far his fists are off his broom's handle.
 `--near` takes `elbowL`, `elbowR`, `chest`, `collar`, `apron` and `feet` too. `--name` names the pictures.
+
+A house's room is pictured alone, from the eyes named in `tools/lab/page/roomEyes/<room>.ts`:
+
+```bash
+npm run pose -- --room library --views "telescope,front windows"          # as from over his shoulder, 10 to 45 s
+npm run pose -- --room library --views telescope --as first                # through a hero's eyes (or `top`)
+```
+
+`npm run lab -- roomviews library --ab=<commit>` pictures the same eyes in the whole game, before and after.
 
 The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above.
 

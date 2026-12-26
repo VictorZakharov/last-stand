@@ -160,7 +160,23 @@ export interface ScholarAct {
   flatL?: Board | null;
   flatR?: Board | null;
 }
-export interface Pinch { board: number; thick: number; end: number }
+export interface Pinch { board: number; thick: number; end: number; open?: number }
+/** An elbow swung about the line from his shoulder to his hand, so that his forearm comes in line with his hand at its
+ *  aim: how strongly it's drawn away from the way his fingers point, how high it may be drawn (his frame: under his
+ *  shoulder still) and how far across his body, and how quickly (1/s). Straight down whatever his hand did, his hand was
+ *  folded 70 to 115 degrees off his forearm as he carried, turned over and shelved a book, from the PR's review */
+const ELBOW = { follow: 1.4, high: -0.3, inward: 0.1, rate: 7 };
+const elbowTo = new Vec3();
+/** `pole`, his elbow's on his `side` (1 his left), swung so for a hand `k` of the way to its aim, its fingers along
+ *  `fingers` there (his frame); `drawn` how far it's drawn now, moved `ease` of the way on (a hero's too, actPose.ts). */
+export function drawElbow(pole: Vec3, drawn: Vec3, fingers: Vec3 | null, k: number, side: number, ease: number): void {
+  if (fingers) elbowTo.copy(fingers).multiplyScalar(-ELBOW.follow * k);
+  else elbowTo.set(0, 0, 0);
+  pole.add(drawn.lerp(elbowTo, ease));
+  pole.set(side * Math.max(side * pole.x, -ELBOW.inward), Math.min(pole.y, ELBOW.high), pole.z);
+}
+/** how much of the way an elbow is drawn on in `dt` (s) */
+export const elbowEase = (dt: number): number => 1 - Math.exp(-ELBOW.rate * dt);
 
 export interface Scholar {
   /** The current syllable and expression, in the head's frame. */
@@ -501,6 +517,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const lookYaw = { v: 0 }, lookPitch = { v: 0 };
   const hero = new Vec3(), headAt = new Vec3(), tmp = new Vec3();
   const tL = new Vec3(), tR = new Vec3(), poleL = new Vec3(), poleR = new Vec3();
+  /** how each elbow is drawn off its place at his side now (left, right; his frame) */
+  const drawn = [new Vec3(), new Vec3()];
   /** the page's edge he holds, the way along the page from it to the spine, and the way its face looks */
   const edge = new Vec3(), inward = new Vec3(), face = new Vec3();
   /** where each elbow rests on the table (his frame) */
@@ -660,7 +678,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   });
   const holdIn = [{ kind: '', w: 0 }, { kind: '', w: 0 }];
   /** each held joint as last drawn (its hold's turn a frame is capped from it) */
-  const heldWas = new Map<Node, Quat>();
+  const heldWas = new Map<Node, Quat>(), heldSpin = new Map<Node, Vec3>();
   const heldTurn = new Quat();
   /**
    * His fingers and thumb on what they hold solved again on his arms as drawn, after his pose is followed (his arm a few
@@ -671,11 +689,13 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   function holdAsDrawn(dt: number): void {
     const kinds = [act.pinchL ? 'pinch' : act.flatL ? 'flat' : '', act.pinchR ? 'pinch' : act.flatR ? 'flat' : ''];
     const followedNow = fingersOf.map((joints) => joints.map((o) => o.quaternion.clone()));
-    if (!holdWhatTheyHold()) { for (const h of holdIn) { h.kind = ''; h.w = 0; } heldWas.clear(); return; }
+    if (!holdWhatTheyHold()) { for (const h of holdIn) { h.kind = ''; h.w = 0; } heldWas.clear(); heldSpin.clear(); return; }
     fingersOf.forEach((joints, side) => {
       const h = holdIn[side];
       if (kinds[side] !== h.kind) { h.kind = kinds[side]; h.w = 0; }
-      if (!h.kind) { joints.forEach((o, i) => o.quaternion.copy(followedNow[side][i])); return; }
+      // (its fingers as last held forgotten: kept while his other hand held on, its next hold began from them, 24 degrees
+      // in a frame)
+      if (!h.kind) { joints.forEach((o, i) => { o.quaternion.copy(followedNow[side][i]); heldWas.delete(o); heldSpin.delete(o); }); return; }
       h.w = Math.min(1, h.w + dt / HOLD_IN);
       const e = smooth(h.w);
       // (and no faster than `HOLD_TURN` a frame from as last drawn: as the open book rose, his hand behind it, the
@@ -692,10 +712,21 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
             heldTurn.copy(last).invert().multiply(o.quaternion);
             if (heldTurn.w < 0) heldTurn.set(-heldTurn.x, -heldTurn.y, -heldTurn.z, -heldTurn.w);
             const angle = 2 * Math.acos(Math.min(1, heldTurn.w)), sin = Math.sqrt(Math.max(0, 1 - heldTurn.w * heldTurn.w));
-            spin.set(heldTurn.x, heldTurn.y, heldTurn.z).multiplyScalar(sin > 1e-6 ? angle / sin / dt : 0);
+            // (nor its turning changed faster than the follow's: his thumb opening off a book's board turned one way at
+            // its fastest and the next frame the other. From its turning as last drawn: the follow has changed its own
+            // since)
+            spin.copy(heldSpin.get(o) ?? spin);
+            const change = wantSpin.set(heldTurn.x, heldTurn.y, heldTurn.z).multiplyScalar(sin > 1e-6 ? angle / sin / dt : 0).sub(spin);
+            if (change.length() > FOLLOW.speeds * dt) {
+              spin.add(change.setLength(FOLLOW.speeds * dt));
+              const by = spin.length() * dt;
+              o.quaternion.copy(last);
+              if (by > 1e-9) o.quaternion.multiply(heldTurn.setFromAxisAngle(axis.copy(spin).divideScalar(spin.length()), by));
+            } else spin.add(change);
           }
         }
         heldWas.set(o, o.quaternion.clone());
+        heldSpin.set(o, spins.get(o)!.clone());
         was.get(o)?.copy(o.quaternion);
       });
     });
@@ -708,7 +739,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       [handL, act.handL, act.reachL, act.pinchL, act.flatL], [handR, act.handR, act.reachR, act.pinchR, act.flatR],
     ] as const) {
       if (!aimed || reach <= 0.5) continue;
-      if (held) pinch(hand, held.board, held.thick, held.end);
+      if (held) pinch(hand, held.board, held.thick, held.end, held.open);
       else if (board) layOn(hand, board);
       else continue;
       any = true;
@@ -865,6 +896,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       }
       // (his elbows down at his sides, a little out: out at 0.7 they stood out as wings)
       pole.set(sd * 0.25, -1, -0.35);
+      if (aim) tmp.copy(aim.fingers).applyQuaternion(qp.copy(j.root.getWorldQuaternion(qb)).invert());
+      drawElbow(pole, drawn[sd > 0 ? 0 : 1], aim && tmp, k, sd, cut ? 1 : elbowEase(dt));
       reachArm(shoulder, elbow, P.upperL, P.foreL, chestLocal(handAt.clone()), pole, 1, 0.08);
       j.root.updateMatrixWorld(true);
       // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, in his frame)
@@ -1125,7 +1158,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // upright, his hand turned round 180 degrees letting it go, 7.8 degrees a frame)
     // (and kept beyond its edge, where he let it go, till it's over upright, then back to his page: going back at once, his
     // hand went in under the page still lifted over his right page, through it)
-    const reach = smooth(span(turnK, 0.02, 0.84, 0.24)) * turning;
+    // (there and back over a quarter of the turn and a little: over 0.24 of it, his hand turned 5.2 degrees in a frame
+    // on its way back)
+    const reach = smooth(span(turnK, 0.02, 0.84, 0.26)) * turning;
     // (in his hand till he lets it go)
     holding = pageK <= LET_GO ? reach : 0;
     // (his hand follows the edge only as far as he lifts it, then goes back from there: following it as it fell over, his
@@ -1652,9 +1687,11 @@ function dressBells(j: Joints, add: Add, M: BodyMats, upper: { L: Vec3; R: Vec3 
     // the hand: the hand alone at the end of an empty bell looked cut off at the wrist, from play: "the wrists are
     // floating, add arms continuing after wrists")
     const fore = -j.P.foreL;
+    // (narrow under the bell: as wide as it but for a few millimetres, it came out through it in white patches as the bell
+    // fell back on a raised arm)
     // (gathered at the wrist to a wrist's round, inside the sleeve's cuff even laid on the table)
-    add(sleeve([[0.028, fore - 0.016], [0.031, fore - 0.008], [0.032, fore + 0.004], [0.03, fore + 0.016], [0.031, fore + 0.06],
-      [0.041, -0.12], [0.046, -0.03], [0.047, 0.03]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
+    add(sleeve([[0.028, fore - 0.016], [0.031, fore - 0.008], [0.032, fore + 0.004], [0.03, fore + 0.016], [0.03, fore + 0.06],
+      [0.034, -0.12], [0.038, -0.03], [0.038, 0.03]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
   }
 }
 

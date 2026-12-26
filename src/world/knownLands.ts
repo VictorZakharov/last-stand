@@ -1,5 +1,5 @@
-// The library's framed chart of the Known Lands (world/houses/library.ts hangs it between the hearth and the case by
-// the front): Kenneth's own painting of the lands, the Crypt, the Thornwood and Wardenhollow between them, shipped as
+// The library's framed chart of the Known Lands (world/houses/library.ts hangs it over the
+// mantel): Kenneth's own painting of the lands, the Crypt, the Thornwood and Wardenhollow between them, shipped as
 // it is (world/pictures/known-lands.webp: an exception to "everything is procedural" the owner made, as for the skill
 // icons, world/pictures/AGENTS.md). Its bytes are fetched as this module loads and decoded beside the boot, which
 // never waits for them (the boot's rooms step awaited the decode once); written onto the chart as they come (blank
@@ -9,7 +9,7 @@
 // armchair before it lets him (1 m, through the eyes taller than the screen) it has a texel a pixel (at 768 wide,
 // 0.82: its names soft); 131 KB to download, 5.1 MB on the GPU (6.8 MB with its mip levels) only while the library
 // is shown: let go as it's left (and after the warm-up's draw), handed over again as it's next drawn.
-import type { LitMaterial, Mesh, Node } from '../engine/api/index.ts';
+import type { LitMaterial, Mesh, Node, Texture } from '../engine/api/index.ts';
 import { framed, parchment, writing, type Mats } from './rooms';
 
 /** the picture's file and its size as stored (px: its rounded dark border cropped to its edges) */
@@ -43,13 +43,6 @@ export function hangKnownLands(wall: Node, M: Mats, x: number, y: number): void 
   framed(wall, M, chart, x, y, wide, HIGH);
 }
 
-/** The chart's map let go of on the GPU (the library left, or its warm-up drawn): the engine hands it over again as
- *  it's next drawn. */
-export function letChartGo(): void {
-  const map = (knownLands.mesh?.material as LitMaterial | undefined)?.map;
-  if (!map) return;
-  map.dispose();
-  // (a material asks for its map again only as the map's version moves: let go alone, the chart came back blank)
-  map.needsUpdate = true;
-}
+/** the chart's map, once it's hung */
+export const chartMap = (): Texture | null | undefined => (knownLands.mesh?.material as LitMaterial | undefined)?.map;
 

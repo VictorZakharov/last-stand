@@ -4,6 +4,7 @@
 import { placeLife } from '../net/placeLife';
 import { G } from '../state';
 import type { Player } from '../entities/player';
+import { standsAloft } from './ground';
 import type { Vec3 } from '../engine/api/index.ts';
 
 export interface HeroHere { id: string; player: Player }
@@ -19,6 +20,10 @@ export function heroesHere(): HeroHere[] {
   for (const one of placeLife.partners) if (one.player) here.push({ id: one.id, player: one.player });
   return here;
 }
+
+/** Whether `player` is on the place's upper floor (a loft, the library's gallery): over the heads of those who keep to
+ *  its lower, neither looked up at nor waited for as one in their way. */
+export const overhead = (player: Player): boolean => (player.local ? standsAloft() : player.upstairs);
 
 /** how much nearer another hero must stand to be heeded in the last one's stead (m) */
 const NEARER_BY = 0.4;

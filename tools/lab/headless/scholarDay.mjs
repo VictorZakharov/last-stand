@@ -4,6 +4,7 @@
 // drawn, a talk or a hero in his way.
 import { gameHost } from './host.mjs';
 import { startEngine } from './engine.mjs';
+import { LateComer } from './lateComer.mjs';
 import { BeatJumps, FeetWatch, LegTrail } from './legTrail.mjs';
 import { FRAME_S, stageRoom } from './stage.mjs';
 
@@ -15,9 +16,10 @@ const SITS_IN = 600;
 const READS = 240;
 /** the most frames a round takes (`--legs`) */
 const ROUND_FRAMES = 6000;
-/** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths. (`grips`, asked
- *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
-export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
+/** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths, and `loop` his
+ *  reading at his table, all 64 seconds of it, last, as it leaves his place in it changed. (`grips`, asked for by
+ *  name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep) */
+export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven', 'loop'];
 /** the canary's faults, planted in turn, each set over the one before it: his feet left to wait till their places are
  *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his coat's lengths gone over once a
  *  step, too seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and
@@ -63,14 +65,27 @@ async function hisLibrary(tunes, day) {
   const { placeLife } = await host.load('/src/net/placeLife.ts');
   placeLife.enter('library');
   for (const wait of room.seatFolk()) if (wait) await wait;
-  G.player.place(room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
+  const away = room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1]));
+  G.player.place(away, Math.PI);
   const step = () => {
     G.time += FRAME_S;
     // (his rounds go on by the place's own time, stepped before its room as the arena does: unstepped, he sat on)
     placeLife.step(FRAME_S);
     room.update(FRAME_S, G.time);
   };
-  return { host, step, scholar: room.folk(), rounds: room.rounds() };
+  return { host, step, scholar: room.folk(), rounds: room.rounds(), group: room.group, away };
+}
+
+/** A book of the shelves kept on his table's stack, nothing judged: what a restock played first in a room has to shelve. */
+function bookKept(step, scholar, rounds, atShelf) {
+  rounds.hold = false;
+  rounds.begin('keep');
+  const kept = () => rounds.gaps > 0 && scholar.act.sit >= 1 && rounds.doing === 'reading at his table';
+  for (let f = 0; f < ROUND_FRAMES && !kept(); f++) {
+    step();
+    atShelf.note(rounds.doing);
+  }
+  rounds.hold = true;
 }
 
 /** What his rounds and his pose take of a frame: sat reading, and through a round, sat and up apart. */
@@ -125,10 +140,10 @@ function missedByCanary(problems, say) {
 export async function scholarDay(options) {
   const { names = ROUNDS, trail = false, justLegs = false, tunes = {}, canary = false, say = console.log } = options;
   const { tries = canary ? CANARY : [{}], day = 0 } = options;
-  const { host, step, scholar, rounds } = await hisLibrary(tunes, day);
+  const { host, step, scholar, rounds, group, away } = await hisLibrary(tunes, day);
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
-  const { jointsOf } = await host.load('/tools/lab/page/scholar.ts');
+  const { jointsOf, walkLoop } = await host.load('/tools/lab/page/scholar.ts');
   const jumps = justLegs ? new BeatJumps(scholar, rounds, jointsOf(scholar)) : null;
   const legs = trail ? new LegTrail(scholar, rounds) : null;
   const feet = new FeetWatch(scholar, rounds);
@@ -144,6 +159,10 @@ export async function scholarDay(options) {
     },
   };
   const problems = [];
+  // (a hero stood where he shelves his book: he waits, and goes on as the hero steps off)
+  const { HeroAtShelf } = await host.load('/tools/lab/page/scholarWaits.ts');
+  const atShelf = new HeroAtShelf(scholar, away);
+  const late = justLegs || canary ? null : new LateComer(rounds, group);
   try {
     for (const [at, set] of tries.entries()) {
       for (const [path, numbers] of Object.entries(set)) globalThis.__tune(path, numbers);
@@ -153,6 +172,16 @@ export async function scholarDay(options) {
         rounds.hold = true;
         for (let f = 0; f < SITS_IN && scholar.act.sit < 1; f++) step();
         step();
+        if (name === 'restock' && !rounds.gaps) bookKept(step, scholar, rounds, atShelf);
+        if (name === 'loop') {
+          if (justLegs) continue;
+          const read = walkLoop(scholar, false);
+          problems.push(...read.problems.map((problem) => `loop: ${problem}`));
+          say(`his reading: ${read.lines.join('\n  ')}`);
+          if (tries.length > 1) say(read.problems.map((problem) => `  ${problem}`).join('\n'));
+          say(`-- loop: ${((performance.now() - began) / 1000).toFixed(0)} s`);
+          continue;
+        }
         if (name === 'grips') {
           if (justLegs) continue;
           const swept = await gripsSwept(lab, scholar, rounds);
@@ -187,15 +216,23 @@ export async function scholarDay(options) {
           continue;
         }
         feet.start();
-        const round = await follow(lab, scholar, rounds, false, undefined, uneven ? UNEVEN : undefined);
+        const each = { keep: () => atShelf.note(rounds.doing), restock: () => atShelf.frame(rounds.doing) }[name];
+        const round = await follow(lab, scholar, rounds, false, each, uneven ? UNEVEN : undefined);
         // (a joint's turn a frame is judged on the game's frames alone: a frame of 50 ms turns it three times as far)
         const found = [...(uneven ? jumpsOf(name, round) : problemsOf(name, round)), ...feet.problems(name)];
+        if (name === 'restock') {
+          found.push(...atShelf.problems());
+          say(atShelf.line());
+        }
         problems.push(...found);
         say(`${lineOf(name, round)}\n${feet.line()}\n-- ${name}: ${((performance.now() - began) / 1000).toFixed(0)} s`);
         if (tries.length > 1) say(found.map((problem) => `  ${problem}`).join('\n'));
         if (legs) say(legs.take().join('\n'));
       }
     }
+    const told = late?.read();
+    if (told) say(told.line);
+    problems.push(...told?.problems ?? []);
   } finally {
     await host.close();
   }

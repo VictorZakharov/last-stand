@@ -12,6 +12,7 @@ import { Vec3, type Node } from './sceneApi.ts';
 import { isWeapon } from './strike';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
+import { putAway } from '../../../src/perf/consent';
 import { spawnEnemy } from '../../../src/entities/spawner';
 import { INSIGHTS, INSIGHT_DEFS } from '../../../src/data/insights';
 import { activeInsights, insightShare, insightsPlant, known, learn, switchInsight } from '../../../src/game/insights';
@@ -46,7 +47,7 @@ import { learntSeen, learntShown } from '../../../src/ui/screens/study/learnt';
 import { studyBarPlant } from '../../../src/ui/screens/study/studyHudSheet';
 import { shelfMarkerFollows } from './insightsShelfMarker';
 import {
-  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, readAlone, shakeAlone,
+  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, reachAlone, readAlone, shakeAlone,
 } from './insightsAlone';
 import {
   FOE, intoLibrary, placeSaid, readAtBook, routeSaid, SETTLE, stand, trail, WALK_MOST, whereHe,
@@ -59,7 +60,7 @@ import { builtRoom } from './roomFrame';
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
 export interface InsightsOptions {
   canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
-  hands: boolean; look: boolean; shake: boolean; read: boolean;
+  hands: boolean; look: boolean; shake: boolean; read: boolean; reach: boolean;
 }
 
 /** the study's reading shortened for the run (s, all its books: its own is `INSIGHT_DEFS`'s) */
@@ -250,6 +251,18 @@ async function shelfAfter(lab: Lab, lines: string[], problems: string[]): Promis
   return [await lab.screen('insights-shelf-after', ['after its first use: the shelf plain'])];
 }
 
+/** how near the first book he's walked before its outline is read (m): from across the room it can lie off the screen */
+const OUTLINE_FROM = 2.4;
+/** The hero walked toward `src`'s reading place until it's `OUTLINE_FROM` off, and stopped there. */
+async function nearBook(lab: Lab, src: Source): Promise<void> {
+  const at = standWorld(src);
+  goTo(at.x, at.z);
+  await lab.until(() => Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z) < OUTLINE_FROM, WALK_MOST,
+    'the first book: never neared');
+  G.player.walkTo = null;
+  await lab.step(30);
+}
+
 /** One book of the study: its lit book walked to, taken up and read to its end, each frame read by `watch`. Returns
  *  whether it got there. */
 async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured[], lines: string[],
@@ -261,7 +274,7 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
   const src = s.src;
   taken.push(src);
   if (k === 0) {
-    lab.player.walkTo = null;
+    await nearBook(lab, src);
     outlineRead(lab, `in the ${viewMode()} view`, lines, problems);
     moments.push(await lab.screen('insights-book', ['the first book lit where it is, its marker over it, the '
       + 'tracker at the top']));
@@ -352,6 +365,7 @@ function plant(on: boolean): void {
   insightsPlant.everyFoe = insightsPlant.everyKind = insightsPlant.neverEnds = insightsPlant.noCap = on;
   studyPlant.promptStays = studyPlant.shelfStays = studyPlant.snap = studyPlant.armed = studyPlant.cameraAsks = on;
   studyPlant.markerClamps = studyPlant.readsItself = studyPlant.putIgnored = studyPlant.endsItself = on;
+  studyPlant.standsStill = on;
   studyBarPlant.whole = on;
   sourcePlant.sharedSpots = sourcePlant.besideHollis = sourcePlant.oneSpot = on;
   sourcePlant.leaveOnShelf = on;
@@ -403,7 +417,8 @@ function judgePops(shown: readonly EnemyId[], study: string, want: number, lines
 /** `lab insights`. */
 export async function insights(lab: Lab, options: InsightsOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
-  plant(options.canary && !options.eyes && !options.gap && !options.hands && !options.look && !options.shake);
+  const part = options.eyes || options.gap || options.hands || options.look || options.shake || options.reach;
+  plant(options.canary && !part);
   // (E pressed for him as each book is read through, as a player puts it back: insightsReadKey.ts holds one)
   studyLab.putWhenRead = true;
   try {
@@ -413,10 +428,13 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     if (options.look) return await lookAlone(lab, options.canary);
     if (options.shake) return await shakeAlone(lab, options.canary);
     if (options.read) return await readAlone(lab);
+    if (options.reach) return await reachAlone(lab, options.canary);
     if (options.pose) return await poseAlone(lab);
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);
     await toVillage(lab);
+    // (a slow boot's offer of a report lies over the tracker, its Read button under it)
+    putAway();
     // (a hero who's met the Voidling alone, and seen no boss fall)
     G.profile.insights = { met: ['imp'], known: {} };
     if (G.profile.records.chronicle) G.profile.records.chronicle.bosses = {};

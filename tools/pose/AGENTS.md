@@ -8,7 +8,7 @@ was read as words, `kept.ts` when his fist is on a piece and his arm going with 
 another's changes,
 `motion.ts` a motion's file, `tracks.ts` its keys, `keeper.ts` the tavern's keeper at a task (`--keeper`),
 `scholar.ts` the library's scholar at a round (`--scholar`), `looking.ts` how both are staged alone in their room and
-pictured.
+pictured, `room.ts` a house's room from its named eyes (`--room`).
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -48,6 +48,8 @@ was waiting for commands. What went wrong, so it isn't done again:
   once with it reloading timed out.
 - A second play in one page begins with what the first left him (a mug in his hand, one on the bar): `goesOn` in
   `keeper.ts` drops his tasks and steps on until his hands are his own, before it asks for the next.
+- `room.ts`: judge a picture on a wall `--as third`. Through the eyes and from above the grade adapts to a brightly lit
+  wall and turns its middle tones over, so a painting reads as its own negative there.
 - `keeper.ts` stages his room by the lab's headless host (`lab/headless/stage.mjs`), as `lab keeperday` does, so what
   is pictured is what is measured. Modules are loaded by their plain address (`load`): Vite gives an import of a name in
   a variable a query, and the page had a second copy of each, the game's state among them. Look before tuning: his broom

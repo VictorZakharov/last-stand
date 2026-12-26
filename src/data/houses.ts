@@ -44,7 +44,19 @@ export interface House {
   /** windows of its own in its back and side walls (world/rooms.ts `shell`; the front's two are every room's): each
    *  its wall, its middle along it (the wall's frame, faced from inside: x to the right) and its sill's and head's
    *  heights (m) */
-  windows?: readonly { side: 'back' | 'west' | 'east'; x: number; low: number; high: number }[];
+  windows?: readonly { side: 'back' | 'front' | 'west' | 'east'; x: number; low: number; high: number;
+    /** half its width (m, `WINDOW.half` in world/rooms.ts unless given), whether it's pointed at its head, and how many
+     *  lights it's parted in side by side (two unless given) */
+    half?: number; pointed?: true; lights?: number }[];
+  /** its front wall's windows are those it names alone, not the two every room has */
+  ownFront?: true;
+  /** the corner its front and west walls leave open, for a tower that stands there: they start at this x and end at
+   *  this z (m, the room's frame) */
+  corner?: { x: number; z: number;
+    /** the ceiling's edge round it (m, the room's frame), from the front wall's side to the west wall's */
+    ceiling: readonly (readonly [number, number])[] };
+  /** how high a floor over all of it is (m): the windows over that light it, not the room's own boards */
+  upper?: number;
   /** the room it's walked into from, through an open doorway in that room's back wall, the two one scene */
   within?: RoomId;
   /** what its room is called within its house, where the house has more than one ("Stash, in the Living Room") */

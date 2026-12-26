@@ -11,7 +11,7 @@ import { HandRests } from './handRests.mjs';
 const JUMP = 12;
 const HIPS_JUMP = 20;
 /** how far a foot of his slides along the floor in one go before it's said (m) */
-const SLIDE_SAID = 0.1;
+const SLIDE_SAID = 0.07;
 /** how deep a shoe of his stands in the floor before it's said (m) */
 const SUNK_SAID = 0.015;
 /** how far apart his feet are before it's said (m) */

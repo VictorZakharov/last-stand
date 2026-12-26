@@ -2,9 +2,11 @@
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { mulberry } from '../util';
 
-export function wovenRug(w: number, d: number, colours: readonly string[], seed: number, home = false) {
-  const scale = home ? 3 : 1;
-  const canvas = canvasOf(256 * scale, Math.round(256 * d / w) * scale), g = ctx2d(canvas), rng = mulberry(seed);
+/** A rug's picture, `w` by `d` m, its design drawn `fine` times as fine. A runner's is twice as long: at a rug's own
+ *  256 across, seven metres of it had 31 px to its width, three blurred stars down its whole length. */
+export function wovenRug(w: number, d: number, colours: readonly string[], seed: number, home = false, fine = 1) {
+  const scale = home ? 3 : fine, runner = w / d > 4, long = runner ? 512 : 256;
+  const canvas = canvasOf(long * scale, Math.round(long * d / w) * scale), g = ctx2d(canvas), rng = mulberry(seed);
   const W = canvas.width / scale, H = canvas.height / scale, [field, gold, wool] = colours;
   g.scale(scale, scale);
   const band = Math.min(20, H * 0.135), fringe = 6;
@@ -45,7 +47,7 @@ export function wovenRug(w: number, d: number, colours: readonly string[], seed:
   g.restore();
   const width = W - 2 * (fringe + band), height = H - 2 * band;
   const rows = seed === 43 ? 3 : 1;
-  const cols = rows === 3 ? 5 : seed === 31 ? 1 : 3;
+  const cols = runner ? Math.round(width / height / 1.5) : rows === 3 ? 5 : seed === 31 || seed === 47 ? 1 : 3;
   if (home) {
     // Small hooked buds between the large medallions. Keep the motif square on the runner.
     g.save();

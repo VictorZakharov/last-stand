@@ -10,9 +10,9 @@ import { builtRoom } from './roomFrame';
  *  dot with the room's), and how near its book faces the room's middle (the dot of their ways along the floor) */
 const CLEAR = { wall: 0.4, cabinet: 0.25, square: 0.999, facing: 0.8 };
 
-/** where it stood before Kenneth's note, in the west wall's frame (along it, out from it, turned): the canary's
+/** where it stood before Kenneth's note, in the east wall's frame (along it, out from it, turned): the canary's
  *  place */
-const IN_THE_CORNER = { along: -3.86, out: 0.45, turn: -0.55 };
+const IN_THE_CORNER = { along: 3.86, out: 0.45, turn: 0.55 };
 
 /** The boxes `node`'s parts stand in (world): its meshes' own, and those the room's merge kept of the parts it took
  *  (`mergedParts`, dev builds: merged into the room, its meshes are gone from under it). */
@@ -69,7 +69,7 @@ export function lecternStands(lines: string[], problems: string[], canary: boole
   const stands = unionOf(lecternParts, new Mat4().multiplyMatrices(toRoom, moved));
   const shelf = unionOf(cabinetParts, toRoom);
   const [halfX, halfZ] = HOUSES.library.half;
-  const offWest = stands.min.x + halfX, offFront = halfZ - stands.max.z;
+  const offSide = halfX - stands.max.x, offFront = halfZ - stands.max.z;
   const offCabinet = floorGap(stands, shelf);
   const turned = new Mat4().multiplyMatrices(toRoom, moved);
   const up = new Vec3(0, 1, 0).transformDirection(lectern.matrixWorld).transformDirection(turned);
@@ -77,10 +77,10 @@ export function lecternStands(lines: string[], problems: string[], canary: boole
   const middle = stands.getCenter(new Vec3()).negate().setY(0).normalize();
   const facing = page.dot(middle);
   const cm = (m: number) => (m * 100).toFixed(1);
-  lines.push(`the lectern: ${cm(offWest)} cm off the west wall, ${cm(offFront)} off the front, ${cm(offCabinet)} clear `
+  lines.push(`the lectern: ${cm(offSide)} cm off the east wall, ${cm(offFront)} off the front, ${cm(offCabinet)} clear `
     + `of the scroll cabinet, standing ${up.y.toFixed(4)} upright, its book to the room's middle ${facing.toFixed(2)}`);
-  if (offWest < CLEAR.wall || offFront < CLEAR.wall) {
-    problems.push(`the lectern stands ${cm(Math.min(offWest, offFront))} cm off a wall: in its corner`);
+  if (offSide < CLEAR.wall || offFront < CLEAR.wall) {
+    problems.push(`the lectern stands ${cm(Math.min(offSide, offFront))} cm off a wall: in its corner`);
   }
   if (offCabinet < CLEAR.cabinet) problems.push(`the lectern stands ${cm(offCabinet)} cm off the scroll cabinet`);
   if (up.y < CLEAR.square) problems.push('the lectern leans');

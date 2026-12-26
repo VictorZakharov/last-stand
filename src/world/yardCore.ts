@@ -38,6 +38,8 @@ export interface BuiltYard {
   root: Node;
   wall: Wall;
   obstacles: Obstacle[];
+  /** what an arrow shot at the fence stands in: the shields hung on it and the flags' poles (`yardFence.ts`) */
+  fence: Mesh[];
 }
 
 /** What a builder below works with: its materials, its own numbers, and what bodies and arrows meet. */
@@ -52,6 +54,8 @@ interface Yard {
   block(on: Node, shape: Geometry, use: WallUse): void;
   /** a post's circle at (x, z) of the yard, `h` m high; what an arrow, and a bow's aim, meet there is what `of` draws */
   post(x: number, z: number, r: number, h: number, of: Node): void;
+  /** `of` is part of the fence to an arrow (`BuiltYard.fence`) */
+  hung(of: Node): void;
 }
 
 type At = [number, number, number];
@@ -182,7 +186,7 @@ function archers(y: Yard): void {
 // --- the warriors' side ---------------------------------------------------------------------------------------------
 
 /** A practice shield, its face to +z, its middle at `at`. */
-function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = false): void {
+function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = false): Node {
   const g = new Node(), r = 0.36;
   g.position.set(...at);
   g.rotation.set(...turn);
@@ -198,6 +202,7 @@ function shield(y: Yard, on: Node, at: At, turn: At, colour: number, casts = fal
     const a = (k + 0.5) / 4 * TAU;
     part(g, plain(shapes.sphere(0.014, 5, 4)), y.look.painted, 0x55514b, [Math.cos(a) * 0.29, Math.sin(a) * 0.29, 0.022]);
   }
+  return g;
 }
 
 /** Rope wound `turns` times round a post of radius `r`, from `foot` up. */
@@ -321,7 +326,7 @@ function warriors(y: Yard): void {
   // the spare shields, hung on the back fence by their straps
   for (const { id, x } of PLAN.shields) {
     const tilt = (y.rng() - 0.5) * 0.3;
-    shield(y, y.root, [x, 0.79, YARD.halfZ - 0.09], [0.06, Math.PI, tilt], CLASS_CLOTH[id]);
+    y.hung(shield(y, y.root, [x, 0.79, YARD.halfZ - 0.09], [0.06, Math.PI, tilt], CLASS_CLOTH[id]));
     part(y.root, plain(shapes.torus(0.05, 0.012, 4, 10)), y.look.painted, LEATHER, [x, 1.01, YARD.halfZ - 0.02], [0, Math.PI / 2, 0]);
   }
 }
@@ -504,7 +509,7 @@ function flag(): Geometry {
 function banners(y: Yard): void {
   PLAN.banners.forEach((banner) => {
     const g = station(y, banner), high = 3.5;
-    part(g, pole(0.035, 0.055, high), y.look.wood, DARK_OAK, [0, 0, 0], [0, 0, 0], true);
+    y.hung(part(g, pole(0.035, 0.055, high), y.look.wood, DARK_OAK, [0, 0, 0], [0, 0, 0], true));
     part(g, plain(shapes.cone(0.05, 0.16, 8)), y.look.painted, 0x9c7c3c, [0, high + 0.06, 0]);
     part(g, pole(0.018, 0.018, 0.74, 6), y.look.wood, OAK, [0.37, high - 0.2, 0.06], [0, 0, Math.PI / 2]);
     part(g, plain(shapes.torus(0.05, 0.012, 4, 10).rotateX(Math.PI / 2)), y.look.painted, ROPE, [0, high - 0.2, 0.01]);
@@ -524,8 +529,10 @@ function standing(of: Node): Mesh[] {
   of.traverse((node) => {
     if (!(node as Mesh).isMesh) return;
     const mesh = new Mesh((node as Mesh).geometry, (node as Mesh).material);
+    // (its own matrix, with nothing over it, is its place in the world, and is what crosses from the worker: written to
+    // matrixWorld alone, all of them stood at the village's middle on the page and arrows flew through every one)
     mesh.matrixAutoUpdate = false;
-    mesh.matrixWorld.copy(node.matrixWorld);
+    mesh.matrix.copy(node.matrixWorld);
     meshes.push(mesh);
   });
   return meshes;
@@ -542,7 +549,7 @@ export function* buildYardCoreSteps(look: YardLooks): Generator<void, BuiltYard,
   root.rotation.y = YARD.turn;
   root.updateMatrixWorld(true);
   const wall = new Wall('village');
-  const obstacles: Obstacle[] = [];
+  const obstacles: Obstacle[] = [], fence: Mesh[] = [];
   const wallMat = new LitMaterial();
   const y: Yard = {
     look, rng: mulberry(5150), root,
@@ -563,6 +570,7 @@ export function* buildYardCoreSteps(look: YardLooks): Generator<void, BuiltYard,
       const [wx, wz] = yardToWorld(x, z);
       obstacles.push({ x: wx, z: wz, r, h, drawn: standing(of), soft: true });
     },
+    hung(of) { fence.push(...standing(of)); },
   };
   archers(y);
   yield;
@@ -574,5 +582,5 @@ export function* buildYardCoreSteps(look: YardLooks): Generator<void, BuiltYard,
   yield;
   tally(y);
   banners(y);
-  return { root, wall, obstacles };
+  return { root, wall, obstacles, fence };
 }

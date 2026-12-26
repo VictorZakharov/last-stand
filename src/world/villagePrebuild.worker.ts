@@ -21,10 +21,11 @@ import { bakeStaticShadows } from './shadowBake';
 import { mergeStill } from './stillMerge';
 import { curbLines, type CurbRun } from './villageCurbs';
 import {
-  buildVillageMeadowMask, LEAVES_FAR, LEAVES_NEAR, VILLAGE_KINDS, VILLAGE_MEADOW_HALF, villageTreeSpots,
+  buildVillageMeadowMask, LEAVES_FAR, LEAVES_NEAR, VILLAGE_KINDS, villageTreeSpots,
   type TreeSpot,
 } from './villageMaskData';
 import type { PrebuiltMask } from './meadowMask';
+import { VILLAGE_MEADOW_HALF } from './villagePlan';
 import { growTree, thinnedLeaves, TREE_KINDS, type TreeKind } from './ezTrees';
 import { simpleBark, simpleCrown } from './simpleTrees';
 import { buildYardCoreSteps, type BuiltYard, type YardLooks, type YardMatKey } from './yardCore';

@@ -17,17 +17,17 @@ import { HERO_RADIUS } from '../../../src/data/balance';
 
 /** the gap's two sides (the room's frame, m): north and south of the line from the ladder's foot to Hollis's chair,
  *  on the way between them */
-const NORTH = { x: -4.0, z: -0.5 };
-const SOUTH = { x: -4.0, z: 1.9 };
+const NORTH = { x: -3.85, z: -0.5 };
+const SOUTH = { x: -3.75, z: 1.3 };
 /** the ladder's foot (the room's frame: the west wall's case, 1 m out, `LADDER_OUT` in world/houses/library.ts) */
-const LADDER_FOOT = { x: -4.6, z: 0.9 };
+const LADDER_FOOT = { x: -4.6, z: 0.75 };
 /** how far from Hollis's desk's middle toward the ladder his chair's circle reaches (m: its 0.5 and its offset) */
 const CHAIR_REACH = 0.55;
 /** the most frames a walk through is given, and how near the far side counts as there (m) */
 const WALK_MOST = 600;
 const THERE = 0.35;
 /** the canary's footprint: a circle round the old foot, 1.15 m out, as wide as the old ones */
-const OLD_FOOT: Obstacle = { x: -5.6 + 1.15, z: 0.9, r: 0.3, h: 2 };
+const OLD_FOOT: Obstacle = { x: -5.6 + 1.15, z: 0.75, r: 0.3, h: 2 };
 /** the move keys and the way each walks him on the screen (a turn from the camera's look, rad) */
 const KEYS: Array<{ key: string; turn: number }> = [
   { key: 'w', turn: 0 }, { key: 'd', turn: -Math.PI / 2 }, { key: 's', turn: Math.PI }, { key: 'a', turn: Math.PI / 2 },

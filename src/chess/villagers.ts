@@ -14,7 +14,7 @@ export const CHESS_WALK_PACE = 1.2;
 
 // Black faces along the local +z axis. Keep the approach clear of both chairs.
 export const TABLES = {
-  library: { x: 3.59, z: 3.53, yaw: -Math.PI / 2, stand: [3.59, 2.47], name: 'Hollis’s glass board' },
+  library: { x: 2.05, z: 2.45, yaw: -Math.PI / 2, stand: [0.95, 1.75], name: 'Hollis’s glass board' },
   merchant: { x: -2.89, z: 3.1, yaw: Math.PI / 2, stand: [-2.89, 2.05], name: 'Odo’s sapphire board' },
   home: { x: -1.55, z: -3.04, yaw: Math.PI / 2, stand: [-2.31, -2.13], name: 'Homestead chess board' },
 } as const;

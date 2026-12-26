@@ -183,6 +183,8 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
     else stageCamera(null);
     return;
   }
+  // (one out of doors, up his watchtower: the view stays the hero's own, and what can be asked waits for no camera)
+  if (!framed && !roomOf(him)) landedAt = G.time;
   if (framed || !roomOf(him)) return;
   const hero = G.player;
   framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };

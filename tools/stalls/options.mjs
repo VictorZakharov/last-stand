@@ -296,7 +296,7 @@ export function readOptions(argv) {
     const levels = QUALITIES.join(', ');
     throw new Error(`stalls: --auto must be a level and the most pixels, level@px (${levels}: low@518400)`);
   }
-  // (a house by its name on the map: `house:The Library`)
+  // (a house by its name on the map: `house:Library`)
   const stranger = options.stops?.find((stop) => !STOPS.includes(stop) && !/^house:./.test(stop));
   if (stranger !== undefined) {
     throw new Error(`stalls: no place ${stranger} to walk to (${[...new Set(STOPS)].join(', ')})`);

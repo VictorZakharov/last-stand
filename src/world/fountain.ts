@@ -59,6 +59,8 @@ const NIGHT_POOL = 0.25;
  *  and the scene's intensity for it, which three sets on every material taking it, is the village's at night too, so
  *  by night its mirror of it shone cyan, the lamps' glints lost in it */
 let skyLight = { value: 1 };
+/** the sky's light on the village's water, for the river too (`places/river.ts`: built after the fountain) */
+export const skyOnWater = (): { value: number } => skyLight;
 
 /** the water's roughness for the lights round it alone (its mirror of the sky keeps its own): a lamp is a point to
  *  three, and on the near mirror its glint was a spot past white the bloom spread into an orb on the water ("fountain
@@ -72,6 +74,8 @@ const WATER_LIT_SHINE = 0.3;
  *  spread each glint into a soft ball, the lamp's path a cloud of fireflies (a review), and uncapped by day the sun's
  *  lay a white blot across the basin to anyone looking at it from the sun's far side */
 const GLINT_MOST = 0.8;
+/** how the lights are seen in the village's water */
+export const WATER_LIT = { rough: WATER_LIT_ROUGH, shine: WATER_LIT_SHINE, most: GLINT_MOST };
 
 /** The fountain's light set for how much of the day's there is (0 by night, 1 by full day). */
 export type FountainLight = (day: number) => void;

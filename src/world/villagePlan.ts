@@ -2,6 +2,7 @@
 // lines, the cottages' doors and footpaths, and what stands where, so the builder (world/village.ts), the meadow's
 // mask and the trees all read one plan: grass and trees go wherever nothing's built or trodden.
 import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
+import { inRiver, windingLine } from './villageLand';
 import {
   CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
   type Cottage, type Spot,
@@ -24,6 +25,9 @@ export const cottageHigh = (c: Cottage): { h: number; rise: number } =>
 export const SQUARE_R = 7.4;
 /** where the square's edge is drawn and a footpath meets it (m from the middle) */
 export const SQUARE_EDGE = 7.2;
+/** the meadow's half side (m): past the grown village's palisade and the farm's. The workers' patches of solids are laid
+ *  over the page's by it (`solidsPatch`, meadowSolids.ts), so all read this one */
+export const VILLAGE_MEADOW_HALF = 60;
 /** each way out's own ground beyond its gap: how far out it reaches, and how wide either side of its way (m): the
  *  crypt's reaches past its mausoleum */
 export const WAY: Record<BiomeId, { out: number; half: number }> = {
@@ -79,12 +83,7 @@ export function toPolyline(x: number, z: number, points: readonly Spot[], closed
   return best;
 }
 
-/** A winding line through `points`, as points every `step` m along it. */
-export function windingLine(points: readonly Spot[], step = 0.4): Spot[] {
-  const curve = new CatmullRom3(points.map(([x, z]) => new Vec3(x, 0, z)), false, 'centripetal');
-  const n = Math.max(2, Math.ceil(curve.getLength() / step));
-  return curve.getSpacedPoints(n).map((p) => [p.x, p.z]);
-}
+export { windingLine };
 
 /** each road's line, every 0.4 m */
 export const roadLines = ROADS.map((r) => ({ line: windingLine(r.points), width: r.width }));
@@ -173,7 +172,7 @@ export function pavedAt(x: number, z: number): boolean {
 
 /** Whether something's built or trodden at (x, z), `pad` m round it: no tree stands there. */
 export function builtAt(x: number, z: number, pad = 0): boolean {
-  if (Math.hypot(x, z) < SQUARE_R + 1 + pad) return true;
+  if (Math.hypot(x, z) < SQUARE_R + 1 + pad || inRiver(x, z, Math.min(pad, 0.9))) return true;
   const { half, front, back, stairHalf, stairFoot } = TERRACE;
   if (inBox(x, z, TERRACE.x, (front + back) / 2, half + 0.6, (front - back) / 2 + 0.6, 0, pad)) return true;
   if (inBox(x, z, TERRACE.x, (stairFoot + front) / 2, stairHalf + 0.5, (front - stairFoot) / 2 + 0.5, 0, pad)) return true;

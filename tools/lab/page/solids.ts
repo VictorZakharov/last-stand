@@ -11,7 +11,8 @@
 // The village out of doors is read too (`village`): its grass, plants and leaves left out (marked so as they're
 // built, `asGrass`, `asClutter`, `asLeaves`), its floor read where its obstacles stand.
 // `--pictures n` pictures each place's n largest patches walked through from above and aside, each named.
-// `--canary` takes the first place's first obstacle away: the piece it kept bodies off must read as walked through.
+// `--canary` takes away the first place's obstacle standing most alone: the piece it kept bodies off must read as
+// walked through.
 import { Box3, Mat4, Mesh, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
@@ -37,7 +38,7 @@ export interface SolidsOptions {
 
 /** A place read: its group, the obstacles bodies on its floor meet, its wall, the folk walking it, and whether its
  *  floor is read round its obstacles alone (the village's, whose drawn things reach far past where bodies go). */
-interface Place {
+export interface Place {
   id: string;
   group: Node;
   obstacles: Obstacle[];
@@ -66,7 +67,7 @@ const EMPTY_AREA = 0.1;
 type Triangle = readonly [FloorPoint, FloorPoint, FloorPoint];
 
 /** A mesh of the room drawn between the floor and a head's height. */
-interface Piece {
+export interface Piece {
   name: string;
   /** said to be walked past: what's drawn of it is no fault where nothing keeps bodies off it */
   past: boolean;
@@ -165,7 +166,7 @@ function under(node: Node, roots: readonly Node[]): boolean {
 }
 
 /** Every solid mesh of the place, its triangles in the band, in the place's own frame (the folk left out). */
-function piecesOf(place: Place): Piece[] {
+export function piecesOf(place: Place): Piece[] {
   const group = place.group;
   group.updateMatrixWorld(true);
   const toRoom = new Mat4().copy(group.matrixWorld).invert();
@@ -413,7 +414,7 @@ function roomsRead(wanted: readonly string[]): [string, Room][] {
 }
 
 /** A house's room as a place read. */
-function roomPlace(id: string, room: Room): Place {
+export function roomPlace(id: string, room: Room): Place {
   return { id, group: room.group, obstacles: room.obstacles, wall: room.wall, folk: roomFolk(room),
     roundObstacles: false };
 }
@@ -481,6 +482,57 @@ async function shownRoom(lab: Lab, id: string): Promise<void> {
   await lab.step(Math.round(SETTLE * 60));
 }
 
+/** What a place read says: its lines, its problems, its patches walked through, and the canary's obstacle taken away. */
+export interface PlaceJudged {
+  lines: string[];
+  problems: string[];
+  walked: Patch[];
+  taken?: Obstacle;
+}
+
+/** The one of `obstacles` standing farthest from the others: a circle in a row of them is covered by the next, and
+ *  taken away it left nothing to find (the library's first, a case's). */
+function loneliest(obstacles: readonly Obstacle[]): Obstacle {
+  const apart = (one: Obstacle): number => Math.min(...obstacles.map((other) => (other === one
+    ? Infinity : Math.hypot(one.x - other.x, one.z - other.z) - one.r - other.r)));
+  return obstacles.reduce((best, one) => (apart(one) > apart(best) ? one : best));
+}
+
+/** `place` as it stands shown, read and judged: with `canary`, the obstacle standing most alone taken away. */
+export function judgePlace(place: Place, canary: boolean): PlaceJudged {
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const id = place.id;
+  let obstacles = standingObstacles(place);
+  const taken = canary ? loneliest(obstacles) : undefined;
+  if (taken) obstacles = obstacles.filter((one) => one !== taken);
+  const read = readPlace(place, obstacles);
+  const walked = read.through.filter((patch) => patch.worst > THROUGH_MOST);
+  const unseen = read.empty.filter((e) => e.share > EMPTY_MOST && e.area >= EMPTY_AREA);
+  lines.push(`${id}: ${obstacles.length} circles; drawn ${read.drawn.toFixed(2)} m², kept off `
+    + `${read.kept.toFixed(2)} m², walked past ${read.past.toFixed(2)} m²; ${walked.length} patches walked `
+    + `through, ${unseen.length} circles keep off nothing`);
+  for (const patch of walked) {
+    const text = `${id}: ${patch.names.join(', ')} walked through at ${at(patch.at)}, `
+      + `${patch.area.toFixed(2)} m², ${cm(patch.worst)} outside every circle`;
+    lines.push(`  ${text}`);
+    problems.push(text);
+  }
+  for (const e of unseen) {
+    const o = e.obstacle;
+    const text = `${id}: the circle at ${at(o)} r ${cm(o.r)} keeps off nothing drawn over `
+      + `${(e.share * 100).toFixed(0)}% of it, ${e.area.toFixed(2)} m²`;
+    lines.push(`  ${text}`);
+    problems.push(text);
+  }
+  return { lines, problems, walked, taken };
+}
+
+/** Whether the canary's obstacle `taken` away was found among `problems`. */
+export function canaryFound(problems: readonly string[], taken: Obstacle | undefined): boolean {
+  return taken !== undefined && problems.some((p) => p.includes('walked through') && nearCanary(p, taken));
+}
+
 export async function solidsCheck(lab: Lab, options: SolidsOptions): Promise<Report> {
   await readyEveryRoom();
   const lines: string[] = [];
@@ -494,32 +546,11 @@ export async function solidsCheck(lab: Lab, options: SolidsOptions): Promise<Rep
   if (options.rooms.includes('village')) places.push(() => shownVillage(lab));
   for (const show of places) {
     const place = await show();
-    const id = place.id;
-    let obstacles = standingObstacles(place);
-    if (options.canary && !canaryTaken) {
-      canaryTaken = obstacles[0];
-      obstacles = obstacles.slice(1);
-    }
-    const read = readPlace(place, obstacles);
-    const walked = read.through.filter((patch) => patch.worst > THROUGH_MOST);
-    const unseen = read.empty.filter((e) => e.share > EMPTY_MOST && e.area >= EMPTY_AREA);
-    lines.push(`${id}: ${obstacles.length} circles; drawn ${read.drawn.toFixed(2)} m², kept off `
-      + `${read.kept.toFixed(2)} m², walked past ${read.past.toFixed(2)} m²; ${walked.length} patches walked `
-      + `through, ${unseen.length} circles keep off nothing`);
-    for (const patch of walked) {
-      const text = `${id}: ${patch.names.join(', ')} walked through at ${at(patch.at)}, `
-        + `${patch.area.toFixed(2)} m², ${cm(patch.worst)} outside every circle`;
-      lines.push(`  ${text}`);
-      problems.push(text);
-    }
-    if (options.pictures > 0) moments.push(...picturedPatches(lab, place, walked, options.pictures));
-    for (const e of unseen) {
-      const o = e.obstacle;
-      const text = `${id}: the circle at ${at(o)} r ${cm(o.r)} keeps off nothing drawn over `
-        + `${(e.share * 100).toFixed(0)}% of it, ${e.area.toFixed(2)} m²`;
-      lines.push(`  ${text}`);
-      problems.push(text);
-    }
+    const judged = judgePlace(place, options.canary && !canaryTaken);
+    canaryTaken ??= judged.taken;
+    lines.push(...judged.lines);
+    problems.push(...judged.problems);
+    if (options.pictures > 0) moments.push(...picturedPatches(lab, place, judged.walked, options.pictures));
   }
   if (options.spots.length > 0) {
     await shownVillage(lab);
@@ -527,10 +558,8 @@ export async function solidsCheck(lab: Lab, options: SolidsOptions): Promise<Rep
   }
   leaveRoom(true);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  const taken = canaryTaken;
-  const caught = taken !== undefined && problems.some((p) => p.includes('walked through')
-    && nearCanary(p, taken));
-  lines.push(`canary: the first obstacle taken away ${caught ? 'found' : 'unseen'}`);
+  const caught = canaryFound(problems, canaryTaken);
+  lines.push(`canary: the obstacle most alone taken away ${caught ? 'found' : 'unseen'}`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: an obstacle taken away went unseen'] };
 }
 

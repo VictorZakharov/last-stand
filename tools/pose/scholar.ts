@@ -6,12 +6,14 @@ import type { Scholar } from '../../src/entities/models/scholar';
 import type { Rounds } from '../../src/world/scholarRounds';
 import { placeLife } from '../../src/net/placeLife';
 import { G } from '../../src/state';
-import { load, roomAlone, shoot, type Part } from './looking';
+import { atHisHands, facingOf, load, roomAlone, shoot, type Part } from './looking';
 
 /** where the hero stands, off the door and clear of his ways (room m) */
 const AWAY = [1.6, 2.5];
 /** the frames he's given to be sat at his table before a round, and then to come to the beat asked for */
 const COMES_IN = 6000;
+/** how fast a view of his hands comes round after him as he turns (a share of what's left, a second) */
+const COMES_ROUND = 1.8;
 /** what's looked at close up: his joint (none, where he stands), how far over it, how far off the eye is and how near
  *  him the picture begins (m) */
 const CLOSE_ON: Record<string, { joint: string | null; up: number; far?: number; cleared?: number }> = {
@@ -88,6 +90,15 @@ async function played(asked: ScholarAsked, room: Room, frame: number): Promise<S
   rounds.hold = true;
   for (let k = 0; k < COMES_IN && scholar.act.sit < 1; k++) step();
   step();
+  if (asked.task === 'restock' && !rounds.gaps) {
+    // (a book goes back to its shelf only once one is off it: he keeps one first)
+    const kept = (): boolean => rounds.gaps > 0 && scholar.act.sit === 1 && rounds.doing === 'reading at his table';
+    rounds.hold = false;
+    rounds.begin('keep');
+    for (let k = 0; k < COMES_IN && !kept(); k++) step();
+    rounds.hold = true;
+    step();
+  }
   rounds.hold = false;
   rounds.begin(asked.task as Parameters<Rounds['begin']>[0]);
   for (let waited = 0; rounds.doing !== asked.from; waited++) {
@@ -114,15 +125,23 @@ function partOf(scholar: Scholar, name?: string): Part | undefined {
   return { ...part, joint };
 }
 
-/** The moments asked for, from the sides of his table: he comes to it from any way. */
+/** The moments asked for, from the sides of his table, as he comes to it from any way; his hands, from beside him. */
 async function pictured(asked: ScholarAsked, scholar: Scholar, room: Room, rounds: Rounds,
   { lengths, step }: { lengths: readonly number[]; step: (dt: number) => void }): Promise<ScholarPlayed> {
   const pictures: Record<string, string[]> = Object.fromEntries(asked.views.map((view) => [view, []]));
   const steps: ScholarPlayed['steps'] = [];
   const left = [...(asked.moments ?? [])].sort((a, b) => a - b);
   const near = partOf(scholar, asked.near);
+  let facing = facingOf(scholar.root);
+  const comeRound = (dt: number): void => {
+    const off = facingOf(scholar.root) - facing;
+    facing += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, COMES_ROUND * dt);
+  };
   const pictureNow = async (): Promise<void> => {
-    for (const view of asked.views) pictures[view].push(await shoot({ root: scholar.root, room }, view, 0, near));
+    for (const view of asked.views) {
+      const from = atHisHands(view) ? facing : 0;
+      pictures[view].push(await shoot({ root: scholar.root, room }, view, from, near));
+    }
   };
   let filmed = 0;
   for (let k = 0, at = 0; at <= asked.seconds + 1e-6; k++) {
@@ -135,6 +154,7 @@ async function pictured(asked: ScholarAsked, scholar: Scholar, room: Room, round
     }
     const dt = lengths[k % lengths.length];
     step(dt);
+    comeRound(dt);
     at += dt;
   }
   return { pictures, steps, read: [] };

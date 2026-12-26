@@ -11,6 +11,10 @@ import { saidOf, whereSaid } from './said.mjs';
 /** how many moments a strip shows, and how high each picture of it is (px) */
 const MOMENTS = 10;
 const TILE_HIGH = 430;
+/** the page for a room, as wide as a player's (px) */
+const ROOM_WINDOW = { width: 1200, height: 750 };
+/** the rooms' pictures on a sheet: how many across, how high each (px) */
+const SHEET = { across: 3, high: 400 };
 /** a film's pictures a second */
 const FILM_RATE = 30;
 const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
@@ -69,6 +73,26 @@ async function playFolkOnce({ page, errors }, asked, say) {
   for (const line of read) say(`  LOOK: ${line}`);
   for (const error of errors) say(`  FAILED: ${error}`);
   say(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)}`);
+}
+
+/** A house's room pictured from its eyes (room.ts): each picture by its name, and a sheet of them all. */
+export async function pictureRoom({ page, errors }, { room, views, as }, say = console.log) {
+  const began = performance.now();
+  errors.length = 0;
+  const window = page.viewportSize();
+  await page.setViewportSize(ROOM_WINDOW);
+  const ask = ([id, asked, view]) => globalThis.poseStudio.room(id, asked, view);
+  const pictures = await page.evaluate(ask, [room, views, as]).finally(() => page.setViewportSize(window));
+  const into = join(OUT, `room-${room}`);
+  mkdirSync(into, { recursive: true });
+  for (const { name, picture } of pictures) {
+    writeFileSync(join(into, `${name.replaceAll(' ', '-')}.jpg`), bytesOf(picture));
+  }
+  const sheet = join(into, 'sheet.jpg');
+  await joined(pictures.map(({ picture }) => bytesOf(picture)), SHEET, sheet);
+  pictures.forEach(({ name }, k) => say(`  ${k + 1}. ${name}`));
+  for (const error of errors) say(`  FAILED: ${error}`);
+  say(`${room}: ${relative(ROOT, sheet)} in ${seconds(performance.now() - began)}`);
 }
 
 /** The views' pictures side by side as an mp4 at the motion's own pace. */

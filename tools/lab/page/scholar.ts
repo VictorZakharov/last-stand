@@ -80,7 +80,7 @@ const MOVES = { head: 8, hand: 0.15 };
 export const LOOKED = { at: 25, away: 35 };
 /** where the hero stands to talk to him as the player is pictured doing it (the room's frame): beside his table on its
  *  right, a step back, so the camera behind him sees the scholar's face ahead and to the left, within his reach */
-export const SEEN_FROM: [number, number] = [-1.6, 2.4];
+export const SEEN_FROM: [number, number] = [SCHOLAR_DESK.x + 1.3, SCHOLAR_DESK.z + 1.8];
 /** how far his sleeves' cloth may come below the table's top inside its edges (m), and how far below the top a point
  *  is still read as through it (further down, it's cloth hanging past the table's edge, under it) */
 const THROUGH = { most: 0.004, depth: 0.2 };
@@ -260,8 +260,10 @@ function forearmBare(s: Scholar, hide = false): (number | null)[] {
   const twoSided = new UnlitMaterial({ side: DoubleSide });
   const clothes = s.parts.filter((m) => CLOTHES.test(m.name) && (!hide || !/undersleeve/.test(m.name))).map((m) => {
     const stand = new Mesh(m.geometry, twoSided);
-    stand.matrixWorld.copy(m.matrixWorld);
+    // (its own place given up first: given up after, its world matrix is made again from it when read, and every
+    // sleeve was cast at where it isn't: each forearm read bare)
     stand.matrixAutoUpdate = false;
+    stand.matrixWorld.copy(m.matrixWorld);
     return stand;
   });
   const ray = new Raycaster(), from = new Vec3(), to = new Vec3(), axis = new Vec3();
@@ -397,7 +399,7 @@ function tipsSunk(s: Scholar): { depth: number; finger: string } {
 
 /** His loop posed through, a frame at a time, from its start past its wrap: the most any joint turned in a frame and
  *  where, the turn across the wrap, and how far his head turned and each hand went. */
-function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
+export function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
   const joints = jointsOf(s), head = s.root.getObjectByName('scholar cap')!.parent!, hands = joints.filter((j) => j.userData.drawnHand);
   const before = joints.map((j) => j.quaternion.clone()), was = new Quat();
   s.loopAt = SCHOLAR_LOOP - 4;
@@ -758,18 +760,33 @@ export async function scholar(lab: Lab, options: ScholarOptions): Promise<Report
  *  across all the way down the upper arm and a cone widening to 25 cm from the elbow). */
 export const SLEEVE_TAPER = { upper: 1.12, fore: 1.08 };
 
+/** The rows of points of a sleeve's lathe, from its foot up: each one's height in its joint's frame and how wide it is
+ *  across the wider way (m). */
+function sleeveRows(mesh: Mesh): { y: number; wide: number }[] {
+  const pos = mesh.geometry.attributes.position;
+  const rows = new Map<number, { x: number[]; z: number[] }>();
+  for (let i = 0; i < pos.count; i++) {
+    const y = Math.round(pos.getY(i) * 1000) / 1000;
+    const row = rows.get(y) ?? { x: [], z: [] };
+    row.x.push(pos.getX(i));
+    row.z.push(pos.getZ(i));
+    rows.set(y, row);
+  }
+  const across = (along: number[]) => Math.max(...along) - Math.min(...along);
+  return [...rows].map(([y, row]) => ({ y, wide: Math.max(across(row.x), across(row.z)) })).sort((a, b) => a.y - b.y);
+}
+
 /** His sleeves' widths (m, across the arm and front to back, the larger) along them, each read from its own mesh as it's
  *  built (its joint's frame): the upper sleeve's at the deltoid and over the elbow, the forearm's widest and narrowest. */
 export function sleeveWidths(s: Scholar): { deltoid: number; elbow: number; foreWide: number; foreNarrow: number } {
-  // (read at the rows of their lathes' profiles, which they keep: `dressBells`)
-  const widthAt = (mesh: Mesh, y: number, band = 0.004) => {
-    const pos = mesh.geometry.attributes.position;
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (let i = 0; i < pos.count; i++) {
-      if (Math.abs(pos.getY(i) - y) > band) continue;
-      x0 = Math.min(x0, pos.getX(i)); x1 = Math.max(x1, pos.getX(i)); z0 = Math.min(z0, pos.getZ(i)); z1 = Math.max(z1, pos.getZ(i));
-    }
-    return Math.max(x1 - x0, z1 - z0);
+  // (between the rows of their lathes' profiles, either side of each height: read at rows named here, nothing was read
+  // once the sleeves were cut anew with others)
+  const widthAt = (mesh: Mesh, y: number) => {
+    const rows = sleeveRows(mesh);
+    const over = rows.findIndex((row) => row.y >= y);
+    if (over < 1) throw new Error(`${mesh.name} has no row of points on both sides of ${y} m`);
+    const under = rows[over - 1], above = rows[over];
+    return Maths.lerp(under.wide, above.wide, (y - under.y) / (above.y - under.y));
   };
   const upper = s.root.getObjectByName('scholar shoulderL')!.children.find((m) => m.name === 'scholar sleeve standing') as Mesh;
   const fore = s.root.getObjectByName('scholar elbowL')!.children.find((m) => m.name === 'scholar bell standing') as Mesh;

@@ -41,11 +41,13 @@ const MIDLINE = 0.1;
 export const ON_BOOK = 0.04;
 /** the beats in which his right hand moves the shut book ungripped: the take off its shelf, the put back */
 const MOVES_IT = ['taking a book from the shelf', 'putting a book back'];
+/** Hollis's beats in which his right hand turns the book's cover, reaching over to it past his middle */
+const TURNS_COVER = ['opening a book', 'closing a book'];
 /** Hollis's beats of a book from his shelf, in his order (world/scholarRounds.ts's `doing`): each must be seen, the
  *  hero's take his rounds' own */
 export const HOLLIS_BEATS = [
   'looking for a book', 'taking a book from the shelf', 'looking a book over', 'opening a book',
-  'reading a book standing', 'putting a book back',
+  'reading a book standing', 'closing a book', 'putting a book back',
 ];
 /** how far his chest's tip and his eyes' turn must range as he reads (rad): his breath, his eyes along the lines */
 const LIFE = { chest: 0.01, eyes: 0.05 };
@@ -95,6 +97,9 @@ export function spread(lines: string[], problems: string[]): void {
     + `the shelves from ${spots.size} spots`);
   lines.push(`the spots: ${heroSpots().map((sp, i) => `${sp.stand.x.toFixed(2)},${sp.stand.y.toFixed(2)}`
     + `${reachableSpots(i) ? '' : ' (no way)'}`).join('; ')}`);
+  const left = readerOf(G.player)?.rounds.slots.filter((slot) => !heroSlots().includes(slot)) ?? [];
+  const stands = new Set(left.map(({ stand }) => `${stand.x.toFixed(1)},${stand.y.toFixed(1)}`));
+  lines.push(`${left.length} more Hollis takes and a hero has no room or no way for: ${[...stands].join('; ') || 'none'}`);
   if (spots.size < SPREAD.fewest) {
     problems.push(`${SPREAD.studies} studies read at ${spots.size} spots of the shelves, under ${SPREAD.fewest}`);
   }
@@ -184,7 +189,8 @@ export class BookWatch {
     const right = p.model.root.worldToLocal(j.handR.getWorldPosition(_b)).x;
     // (the wrists swapped, the left right of the right, count as crossed by how far apart)
     const both = (readerOf(p)?.act.reachL ?? 0) > 0.99 && (readerOf(p)?.act.reachR ?? 0) > 0.99;
-    const past = both ? Math.max(-left, right, right - left) : right - left;
+    const reachesOver = TURNS_COVER.includes(readerOf(p)?.rounds.doing ?? '');
+    const past = both && !reachesOver ? Math.max(-left, right, right - left) : right - left;
     if ((s.phase === 'take' || s.phase === 'put') && past > this.crossed) {
       this.crossed = past;
       const swapped = right - left >= Math.max(-left, right);

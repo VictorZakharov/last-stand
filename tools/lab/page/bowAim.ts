@@ -100,6 +100,8 @@ function yardCases(): Case[] {
     { name: 'straw target, 8 m', from: ground(face - 8, bz + 1), at: over(face, bz, 1.15) },
     { name: 'straw target from the side', from: ground(face - 5, bz - 3), at: over(face, bz, 1.15) },
     { name: 'gap between the targets', from: ground(face - 6, between), at: over(YARD.halfX, between, 1.45), views: close },
+    { name: 'fence rail, 4 m', from: ground(4, YARD.halfZ - 4), at: over(4, YARD.halfZ - 0.04, 1), views: close },
+    { name: 'hung shield, 4 m', from: ground(2.4, YARD.halfZ - 4), at: over(2.55, YARD.halfZ - 0.11, 0.85), views: close },
     { name: 'pell, 4 m', from: ground(px + 0.6, pz - 4), at: over(px, pz - 0.16, 1.2) },
     { name: 'straw bale, 5 m', from: ground(4, 5.4), at: over(8.45, 6.5, 0.7) },
     { name: 'grass, 3 m', from: ground(0, -4), at: ground(1.5, -1.4) },

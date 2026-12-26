@@ -6,7 +6,7 @@ One command of the lab in full, beside [`COMMANDS.md`](../COMMANDS.md), which li
 `coatHang.mjs` and `handRests.mjs` there, `page/coatCover.ts`; `src/world/scholarRounds.ts`,
 `src/entities/models/scholar.ts`).
 His library is staged as `keeperday`'s tavern is (`headless/stage.mjs`), and each round is followed frame by frame by
-`lab scholar`'s own measure (`page/scholarRounds.ts`), so what fails here fails there. All six rounds take under two
+`lab scholar`'s own measure (`page/scholarRounds.ts`), so what fails here fails there. All seven take some two
 minutes with `--jobs 4` on the owner's PC; `lab scholar` takes 290 s, and reads his looks, his talk and a hero in his
 way as well, so end with it.
 
@@ -16,9 +16,13 @@ out through his coat as drawn, his coat's hem at most 3 m/s past him, the cord a
 a palm on his thigh or his seat all the while he's low (neither for at most 0.1 s), and no palm more than 1.5 cm into
 what it lies on.
 
-- `--rounds browse,keep,restock,tidy,globe,uneven`: these alone. `uneven` is a browse on frames of 8, 33, 16 and
-  50 ms, judged by how fast his joints and his hips change their speed (a joint's turn a frame is judged on the
-  game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
+Last, it reads what one who comes into the library late is told of it (`headless/lateComer.mjs`): put back to how his
+books were before the rounds and then to how they are after them, each must stand or lie where he left it.
+
+- `--rounds browse,keep,restock,tidy,globe,uneven,loop`: these alone. `loop` is his reading at his table, its 64
+  seconds read by `lab scholar`'s own measure in 20: his joints, the page he turns, his fingers, his sleeves.
+  `uneven` is a browse on frames of 8, 33, 16 and 50 ms, judged by how fast his joints and his hips change their
+  speed (a joint's turn a frame is judged on the game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
   rounds run alone hid a knee's jump. `grips`, asked for by name, takes a book at every spot of the cases: minutes.
 - `--legs`: the worst of each beat in a few seconds: his joints' turning, his hips, his feet's sliding, how deep they
   stand in the floor, how far apart they are and how far off his sat pose, his boots out of his coat and where, how fast

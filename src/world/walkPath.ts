@@ -115,7 +115,10 @@ function newGrid(radius: number, up: boolean, closer = false): StandGrid {
   const most = G.arena.wall.most;
   const cell = closer ? CLOSER.cell : G.arena.room || most < SMALL.most ? SMALL.cell : CELL;
   const margin = closer ? CLOSER.margin : G.arena.room ? ROOM_MARGIN : MARGIN;
-  const n = Math.ceil((2 * most) / cell) + 2;
+  // (an odd count out of doors, whatever the place's size, so the cells' middles fall on whole and half metres: the
+  // hall of heroes' door leaves a body a gap narrower than a cell, at x -1.5, and as the village grew to an even count
+  // no middle fell in it and no walk found its way in)
+  const across = Math.ceil((2 * most) / cell) + 2, n = G.arena.room ? across : across | 1;
   const half = (n * cell) / 2;
   const open = new Uint8Array(n * n);
   const pad = radius + margin;
@@ -485,11 +488,16 @@ function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radiu
  *  open cells there, on the floor he stands on. Walked to where none was, he walked straight at it into what stood
  *  between (the library's study sent a hero to a shelf no way reached). */
 export function reaches(x: number, z: number, tx: number, tz: number, radius: number, last = 1): boolean {
-  const g = gridFor(radius, standsAloft());
-  const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
-  if (to < 0) return false;
-  if (Math.hypot(middleOf(g, to % g.n) - tx, middleOf(g, Math.floor(to / g.n)) - tz) > last) return false;
-  return !!wayFrom(g, x, z, to, radius);
+  const up = standsAloft();
+  const on = (g: StandGrid): boolean => {
+    const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
+    if (to < 0) return false;
+    if (Math.hypot(middleOf(g, to % g.n) - tx, middleOf(g, Math.floor(to / g.n)) - tz) > last) return false;
+    return !!wayFrom(g, x, z, to, radius);
+  };
+  // (a room looked at closer where none is found, as his walk is, `wayOver`: by the first grid alone the library's east
+  // cases had no way to them, and he walked to them all the same)
+  return on(gridFor(radius, up)) || (!!G.arena.room && CLOSER.on && on(gridFor(radius, up, true)));
 }
 
 /** How long the way `walkPath` finds from (x, z) to (tx, tz) is (m), the spot on a floor `toFloor` high; Infinity
