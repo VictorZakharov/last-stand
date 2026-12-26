@@ -8,15 +8,20 @@ const SAME = 6e-4;
 /** what stands on his table's stack, by its meshes' name (world/scholarRounds.ts) */
 const STACKED = 'scholar desk books';
 
-/** Every book of the library as it's placed: its shelves' instances, and what lies on his stack. */
+/** Every book of the library as it's placed: its shelves' instances, and those he laid on his stack or shelved from it,
+ *  by where they are (which of them was made first shows nowhere). */
 function booksOf(group) {
   group.updateMatrixWorld(true);
   const placed = [];
+  const loose = [];
   group.traverse((node) => {
     if (node.isInstancedMesh) placed.push(...node.instanceMatrix.array);
-    else if (node.name === STACKED && node.visible) placed.push(...node.matrixWorld.elements);
+    else if (node.name === STACKED && node.visible) loose.push([...node.matrixWorld.elements]);
   });
-  return placed;
+  // (a placing's last column: where it is)
+  const where = ([x, y, z]) => Math.round(y * 100) * 1e6 + Math.round(x * 100) * 1e3 + Math.round(z * 100);
+  loose.sort((a, b) => where(a.slice(12)) - where(b.slice(12)));
+  return [...placed, ...loose.flat()];
 }
 
 /** How far apart the placings `a` and `b` are: how many of their numbers differ, and by how much at most (all of them,
