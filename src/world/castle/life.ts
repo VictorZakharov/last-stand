@@ -3,7 +3,7 @@
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { duty } from '../../data/castleHours';
-import { Node } from '../../engine/api/index.ts';
+import { Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { keepApart } from '../rooms';
 import { practiceArms } from './acts';
@@ -14,32 +14,31 @@ import { folkSteps, type Body } from './folk';
 import { buildHorses } from './horse';
 import { Sparring } from './spar';
 import { castleBodies } from './talking';
-import type { Side } from './ward';
 
 /** What the ward's day gives the room. */
 export interface CastleLife {
   update(dt: number, t: number): void;
   seatFolk(whole?: boolean): Seating;
-  /** the guards on a wall that's cut away left out with it */
-  showWalls(shown: Record<Side, boolean>): void;
 }
 
-/** The life of the ward built into `group`. */
-export function castleLife(built: Built): CastleLife {
+/** Whether what's on the walls at a spot stands on a part that's cut away now (cutaway.ts). */
+export type Gone = (x: number, y: number, z: number) => boolean;
+
+/** The life of the ward built into `group`: whoever's on what's `gone` is left out with it. */
+export function castleLife(built: Built, gone: Gone, perches: readonly Vec3[]): CastleLife {
   const beasts = new Node();
   beasts.name = 'castle beasts';
   built.group.add(beasts);
   const horses = buildHorses(beasts);
-  const birds = buildBirds(beasts);
+  const birds = buildBirds(beasts, gone, perches);
   keepApart(beasts);
   const company = new Company({ ...built, horses });
-  let shown: Record<Side, boolean> | null = null;
   let sparring: Sparring | null = null;
   const showGuards = (): void => {
     const hour = hourNow();
-    for (const { root } of company.raised) {
-      const east = root.position.x > 0;
-      root.visible = duty('guard', hour, east) === 'work' && (!shown || shown[east ? 'east' : 'west']);
+    for (const { body: { root }, second } of company.raised) {
+      const { x, y, z } = root.position;
+      root.visible = duty('guard', hour, second) === 'work' && !gone(x, y, z);
     }
   };
 
@@ -66,11 +65,6 @@ export function castleLife(built: Built): CastleLife {
 
   return {
     seatFolk,
-    showWalls(now) {
-      shown = now;
-      showGuards();
-      birds.showWalls(now);
-    },
     update(dt, t) {
       const hero = company.heroPosition();
       const groom = castleBodies.get('stablehand');

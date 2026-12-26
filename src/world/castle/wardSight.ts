@@ -1,10 +1,9 @@
-// What a frame leaves out across the ward's east wall: from inside the ward the garden, from the garden the ward. The walls
-// stand all round, 5.4 m high, so from an eye under their tops whatever is lower than them on the other side is hidden,
+// What a frame leaves out across the ring's walls: from inside the ward the garden, from the garden the ward. The walls
+// stand all round, 5.4 m high and more, so from an eye under their tops whatever is lower than them on the other side is hidden,
 // however the sight runs, but through the postern and the gate; what's taller shows where it stands over the line from the
 // eye along the east wall's top. The walls themselves, their towers and the keep's front are never left out. Held to the
 // frame drawn whole by `npm run castle -- culls`.
-import { TOWERS, WARD } from '../../data/castle';
-import { POSTERN } from '../../data/castleGarden';
+import { COURT, fromWalls, GATE as HOUSE, insideRing, POSTERN, POSTERN_AT, RING, WALLS } from '../../data/castlePlan';
 import { Box3, boundsOf, Vec3, type Camera, type InstancedMesh, type Light, type Mesh, type Node, type SkinnedMesh,
 } from '../../engine/api/index.ts';
 import { G } from '../../state';
@@ -17,26 +16,26 @@ import { boxOfCopies } from '../roomLadder';
 import { fallOf, withShadow, type ShadowFall } from '../shadowFall';
 import { leftOut } from './leftOut';
 
-/** the walls' outer faces, and how high they hide what's past them (m) */
-const OUTER = WARD.half + WARD.thick;
-const TOP = WARD.high - 0.08;
+/** how high the walls hide what's past them, under the gaps of their battlements (m) */
+const TOP = WALLS.walk + 0.4;
+/** how far east their outer face reaches at the most (m) */
+const EASTERN = Math.max(...RING.map(([x]) => x)) + WALLS.thick / 2 + 0.3;
 /** how near a wall's faces the eye may be before all is drawn (m) */
 const CLEAR = 0.3;
 /** how far what moves reaches from where its root stands (m) */
 const REACH = { body: 1.5, beast: 2.4 };
 /** how much wider than its plan the postern is taken for: its jambs' edges are eased (m) */
 const EASED = 0.15;
-/** how far into the wall's thickness what grows on its far face may be let (m) */
-const BEYOND = WARD.half + 0.4;
 
 let off = false;
 registerCull("what's across the ward's east wall", (held) => { off = held; });
 
 /** The postern in the wall's face on the eye's side, and the gate, whose way out may show the garden's south corner. */
-const GATE: Opening = { sill: new Vec3(0, 0, WARD.half), out: new Vec3(0, 0, 1), half: TOWERS.gateApart - TOWERS.gateR, high: WARD.high };
+const GATE: Opening = { sill: new Vec3(HOUSE.x, 0, HOUSE.z - HOUSE.deep), out: new Vec3(0, 0, 1), half: 2.2, high: 5 };
+const OUT = new Vec3(-Math.sin(POSTERN_AT.turn), 0, -Math.cos(POSTERN_AT.turn));
 const waysThrough = (inGarden: boolean): Opening & { windows: Opening[] } => ({
-  sill: new Vec3(inGarden ? OUTER : WARD.half, 0, POSTERN.z), out: new Vec3(1, 0, 0),
-  half: POSTERN.half + EASED, high: POSTERN.spring + POSTERN.half + EASED, windows: [GATE],
+  sill: new Vec3(POSTERN_AT.x, 0, POSTERN_AT.z).addScaledVector(OUT, inGarden ? POSTERN.deep : -POSTERN.deep), out: OUT,
+  half: POSTERN.way + EASED, high: COURT + POSTERN.spring + POSTERN.way + EASED, windows: [GATE],
 });
 const FROM_WARD = waysThrough(false), FROM_GARDEN = waysThrough(true);
 
@@ -92,13 +91,14 @@ function hidden(box: Box3, inGarden: boolean): boolean {
   const { min, max } = box;
   withShadow(box, fall, _shaded);
   if (inGarden) {
-    if (max.x > WARD.half || min.x < -WARD.half || max.z > WARD.half || min.z < -WARD.half || max.y > TOP) return false;
+    if (max.y > TOP) return false;
+    for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) if (!insideRing(x, z)) return false;
   } else {
-    if (min.x < BEYOND) return false;
+    if (min.x < EASTERN) return false;
     if (max.y > TOP) {
       // (under the line over the wall's top, and its shadow on its own side)
-      const line = _eye.y + ((TOP - _eye.y) * (min.x - _eye.x)) / (WARD.half - _eye.x);
-      if (max.y > line || _shaded.min.x < BEYOND) return false;
+      const line = _eye.y + ((TOP - _eye.y) * (min.x - _eye.x)) / (EASTERN - _eye.x);
+      if (max.y > line || _shaded.min.x < EASTERN) return false;
     }
   }
   return !boxThroughDoor(_shaded);
@@ -133,8 +133,9 @@ export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boo
     leftOut.length = 0;
     if (off || !whole() || isDrawingStill()) return showHidden;
     camera.getWorldPosition(_eye);
-    const inGarden = _eye.x > OUTER + CLEAR;
-    const inWard = Math.abs(_eye.x) < WARD.half - CLEAR && Math.abs(_eye.z) < WARD.half - CLEAR;
+    const inside = fromWalls(_eye.x, _eye.z);
+    const inGarden = inside < -WALLS.thick - CLEAR && _eye.x > EASTERN - 4;
+    const inWard = inside > CLEAR;
     if (_eye.y > TOP - CLEAR || !(inGarden || inWard)) return showHidden;
     things ??= thingsUnder(ward, kept);
     const moon = G.arena?.moon;

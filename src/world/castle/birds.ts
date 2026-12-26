@@ -1,11 +1,14 @@
 // The castle's birds: Needle, Wren's falcon, on Wren's fist till she's sent up to ring the ward and comes back to it; and
 // the ravens, who peck about the ward, hop off from whoever walks near, and take to the walls when he comes too close.
-import { PLACES, WARD, type WardSpot } from '../../data/castle';
+import { FALCON_AT, type WardSpot } from '../../data/castle';
+import { fromWalls, groundAt } from '../../data/castlePlan';
 import { Euler, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 import { stands } from '../walkPath';
 import { FIST } from './fist';
+import type { Gone } from './life';
 import { buildBird, PEREGRINE, RAVEN, type Bird } from './plumage';
+import { isBuilt } from './wardWays';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -41,11 +44,11 @@ function wing(bird: Bird, open: number, beat: number, lag = 0, brake = 0): void 
 /** what the birds are told each frame: where he stands */
 type Hero = { x: number; z: number };
 
-type Walls = Record<'east' | 'west', boolean>;
-export interface Birds { showWalls(shown: Walls): void; update(dt: number, t: number, hero: Hero): void; /** where Needle is */ needle: Vec3 }
+export interface Birds { update(dt: number, t: number, hero: Hero): void; /** where Needle is */ needle: Vec3 }
 
-/** Needle's day (s): how long she sits, and how long a ring of the ward takes her */
-const NEEDLE = { sits: 21, flies: 13, high: 9.5, wide: 12.5 };
+/** Needle's day (s): how long she sits and how long she's up; and how she rings: about where, how high and how wide. She climbs
+ *  in the court between the keep and the wall, and is over both before her rings widen. */
+const NEEDLE = { sits: 21, flies: 17, x: 25.2, z: -21.6, high: 22, wide: 17 };
 /** her block's top (m), where she sits till Wren's there, and how far round from the way Wren faces she looks (rad) */
 const BLOCK_TOP = 1.105, LOOKS = -0.35;
 
@@ -58,17 +61,18 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
   FIST.held = false;
   FIST.call = 0;
   FIST.away = false;
-  const block = V(PLACES.mews[0], BLOCK_TOP, PLACES.mews[1]);
+  const block = V(FALCON_AT.x, groundAt(FALCON_AT.x, FALCON_AT.z) + BLOCK_TOP, FALCON_AT.z);
   const home = block.clone();
   const at = home.clone();
   const place = (k: number, out: Vec3): Vec3 => {
     // (up in a widening ring round the ward's middle, and down again; off the fist and back onto it)
-    const ring = k * TAU + Math.atan2(home.z, home.x);
+    const [fromX, fromZ] = [home.x - NEEDLE.x, home.z - NEEDLE.z];
+    const ring = k * TAU * 2 + Math.atan2(fromZ, fromX);
     const up = Math.sin(Math.PI * k) ** 0.7;
     const off = Math.min(1, k / 0.16, (1 - k) / 0.16);
     const ease = off * off * (3 - 2 * off);
-    const wide = lerp(Math.hypot(home.x, home.z), NEEDLE.wide, up);
-    return out.set(lerp(home.x, Math.cos(ring) * wide, ease), home.y + NEEDLE.high * up * ease, lerp(home.z, Math.sin(ring) * wide, ease));
+    const wide = lerp(Math.hypot(fromX, fromZ), NEEDLE.wide, up ** 4);
+    return out.set(lerp(home.x, NEEDLE.x + Math.cos(ring) * wide, ease), home.y + NEEDLE.high * up * ease, lerp(home.z, NEEDLE.z + Math.sin(ring) * wide, ease));
   };
   const ahead = V(0, 0, 0);
   bird.root.position.copy(home);
@@ -123,20 +127,21 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
 }
 
 /** where the ravens come down to peck, and where on the walls each goes */
-const PECKS: readonly WardSpot[] = [[-2.6, -3.2], [3.6, 0.8], [-8.4, 0.2], [6.2, 8.6], [-3.2, 7.2], [8.4, -7.4]];
+const PECKS: readonly WardSpot[] = [[-3.4, -4.2], [5.4, -4.4], [-14, -6.2], [7.4, 9.2], [-3.6, 10.4], [16.4, -11.6], [3.2, 13.4]];
 /** he's hopped away from within this far of him, and flown from within this (m) */
 const SHY = { hops: 3.6, flies: 2.1 };
 /** how long a flight takes and how long one stays up on the wall (s) */
 const WALLED = 9;
-const pecking = (x: number, z: number) => Math.abs(x) < 11 && Math.abs(z) < 13 && stands(x, z, 0.22, false);
+const pecking = (x: number, z: number) => fromWalls(x, z) > 1.8 && !isBuilt(x, z, 0.4) && stands(x, z, 0.22, false);
 
 /** A raven of the ward's. */
-function raven(parent: Node, seed: number, walls: Walls, taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
+function raven(parent: Node, seed: number, gone: Gone, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
   const rng = mulberry(seed);
   const bird = buildBird(RAVEN);
   bird.root.name = 'raven';
   parent.add(bird.root);
-  const at = V(...lift(PECKS[seed % PECKS.length], 0));
+  const [firstX, firstZ] = PECKS[seed % PECKS.length];
+  const at = V(firstX, groundAt(firstX, firstZ), firstZ);
   taken.push(at);
   const clear = (x: number, z: number): boolean =>
     taken.every(other => other === at || (other.x - x) ** 2 + (other.z - z) ** 2 > 0.62 ** 2);
@@ -144,12 +149,11 @@ function raven(parent: Node, seed: number, walls: Walls, taken: Vec3[]): (dt: nu
   const goal = at.clone(), jumpedFrom = at.clone();
   let duration = 2, rise = 4, peck = 0;
   let facing = rng() * TAU, flown = 1, waits = 2 + rng() * 6, hop = 1, up = false;
+  /** a merlon near him, one of the nearest few */
   const wallSpot = (): Vec3 => {
-    const east = rng() < 0.5;
-    const x = (east ? 1 : -1) * (WARD.half + 0.55);
-    // Each bird has a stretch clear of the corner turrets and both sentry posts.
-    const lane = [-11, -6, -1, 10][[1, 2, 4, 5].indexOf(seed)];
-    return V(x, WARD.high + 0.08, lane + (rng() - 0.5) * 1.6);
+    const off = ({ x, z }: Vec3): number => Math.hypot(x - at.x, z - at.z);
+    const near = perches.filter((each) => clear(each.x, each.z)).sort((a, b) => off(a) - off(b));
+    return near[Math.floor(rng() * Math.min(9, near.length))].clone();
   };
   const flyTo = (place: Vec3): void => {
     from.copy(at);
@@ -188,7 +192,7 @@ function raven(parent: Node, seed: number, walls: Walls, taken: Vec3[]): (dt: nu
         if (Math.hypot(hero.x - x, hero.z - z) > 5 && pecking(x, z) && clear(x, z)) {
           up = false;
           waits = 14 + rng() * 14;
-          flyTo(V(x, 0, z));
+          flyTo(V(x, groundAt(x, z), z));
         }
       } else if (!up && hop >= 1 && (near < SHY.hops || rng() < dt * 0.45)) {
         // (a hop: away from him, or on to the next crumb)
@@ -196,14 +200,14 @@ function raven(parent: Node, seed: number, walls: Walls, taken: Vec3[]): (dt: nu
         const far = 0.22 + rng() * 0.12;
         facing = way;
         jumpedFrom.copy(at);
-        goal.set(at.x + Math.sin(way) * far, 0, at.z + Math.cos(way) * far);
+        goal.set(at.x + Math.sin(way) * far, at.y, at.z + Math.cos(way) * far);
         if (clear(goal.x, goal.z) && pecking(goal.x, goal.z)) hop = 0;
         else facing += Math.PI;
       }
       if (hop < 1) {
         hop = Math.min(1, hop + dt / 0.24);
         at.lerpVectors(jumpedFrom, goal, hop * hop * (3 - 2 * hop));
-        at.y = up ? at.y : Math.sin(Math.PI * hop) * 0.09;
+        if (!up) at.y += Math.sin(Math.PI * hop) * 0.09;
       }
       const jump = Math.sin(hop * Math.PI);
       wing(bird, 0.24 * jump, 0.46);
@@ -216,24 +220,20 @@ function raven(parent: Node, seed: number, walls: Walls, taken: Vec3[]): (dt: nu
       const watch = pecks ? 0 : 0.6 * Math.round(Math.sin(t * 1.3 + seed) * 1.3);
       bird.head.rotation.set(0.4 + peck * 0.5, damp(bird.head.rotation.y, watch, 16, dt), 0);
     }
-    bird.root.visible = Math.abs(at.x) < WARD.half || walls[at.x > 0 ? 'east' : 'west'];
+    bird.root.visible = !(up && flown >= 1 && gone(at.x, at.y, at.z));
     bird.root.position.copy(at);
     const turn = Math.atan2(Math.sin(facing - bird.root.rotation.y), Math.cos(facing - bird.root.rotation.y));
     bird.root.rotation.y += turn * Math.min(1, dt * 12);
   };
 }
 
-/** a spot of the ward's floor, `y` over it */
-function lift([x, z]: WardSpot, y: number): [number, number, number] { return [x, y, z]; }
-
 /** Needle and the ward's four ravens. */
-export function buildBirds(parent: Node): Birds {
+export function buildBirds(parent: Node, gone: Gone, perches: readonly Vec3[]): Birds {
   const falcon = needle(parent);
-  const walls = { east: true, west: true }, taken: Vec3[] = [];
-  const ravens = [1, 2, 4, 5].map((seed) => raven(parent, seed, walls, taken));
+  const taken: Vec3[] = [];
+  const ravens = [1, 2, 4, 5].map((seed) => raven(parent, seed, gone, perches, taken));
   return {
     needle: falcon.at,
-    showWalls(shown) { walls.east = shown.east; walls.west = shown.west; },
     update(dt, t, hero) {
       falcon.update(t, dt);
       for (const each of ravens) each(dt, t, hero);

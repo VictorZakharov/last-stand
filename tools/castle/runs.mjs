@@ -49,10 +49,17 @@ async function pageAt({ context, server }, query, [width, height]) {
   await page.setViewportSize({ width, height });
   page.setDefaultTimeout(MOST);
   const errors = [];
-  page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
+  // (what stops its modules loading at all leaves nothing to wait for)
+  let stopped;
+  const broken = new Promise((_, reject) => { stopped = reject; });
+  broken.catch(() => {});
+  page.on('pageerror', (error) => {
+    errors.push(error.stack || error.message || String(error));
+    stopped(error);
+  });
   page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
   await page.goto(`${server.resolvedUrls.local[0]}tools/castle/studio.html?renderer=webgl2${query}`);
-  await page.waitForFunction(() => window.castleStudio).catch((error) => {
+  await Promise.race([page.waitForFunction(() => window.castleStudio), broken]).catch((error) => {
     throw new Error(errors.join('\n') || error.message);
   });
   return { page, errors };

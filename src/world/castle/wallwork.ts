@@ -41,13 +41,17 @@ export const block = (parent: Node, w: number, h: number, d: number, x: number, 
   turn = 0): Mesh => put(parent, boxWithUV(w, h, d, TEXEL), material, x, y0 + h / 2, z, turn);
 
 /** A row of merlons along x from `from` to `to`, on their parapet, at depth z and height y. */
-export function battlement(parent: Node, from: number, to: number, y: number, z: number, mats: CastleMats, stone: Material): void {
-  block(parent, to - from, MERLON.foot, MERLON.thick, (from + to) / 2, y, z, stone);
+/** where the merlons' middles are along a battlement from `from` to `to` */
+export function merlonsAlong(from: number, to: number): number[] {
   const pitch = MERLON.long + MERLON.gap;
   const count = Math.max(1, Math.floor((to - from + MERLON.gap) / pitch));
-  const first = (from + to) / 2 - ((count - 1) * pitch) / 2;
-  for (let k = 0; k < count; k++) {
-    const x = first + k * pitch;
+  return Array.from({ length: count }, (_, k) => (from + to) / 2 + (k - (count - 1) / 2) * pitch);
+}
+/** how high a merlon's coping is over the battlement's foot (m) */
+export const MERLON_TOP = MERLON.foot + MERLON.high + 0.1;
+export function battlement(parent: Node, from: number, to: number, y: number, z: number, mats: CastleMats, stone: Material): void {
+  block(parent, to - from, MERLON.foot, MERLON.thick, (from + to) / 2, y, z, stone);
+  for (const x of merlonsAlong(from, to)) {
     block(parent, MERLON.long, MERLON.high, MERLON.thick, x, y + MERLON.foot, z, stone);
     block(parent, MERLON.long + 0.1, 0.1, MERLON.thick + 0.12, x, y + MERLON.foot + MERLON.high, z, mats.trim);
   }
@@ -207,7 +211,7 @@ export function loop(parent: Node, mats: CastleMats, x: number, y: number, z: nu
   const { high, slit, wide, arm, cross, dark, proud } = LOOP;
   // (what's black is the slit alone: across the splay's whole width it showed through every join of the jambs)
   fine(board(node, slit * 2 + 0.012, high, dark, 0, 0, dark / 2, mats.dark, { ease: 0 }));
-  if (crossed) fine(board(node, wide * 2, 0.064, dark, 0, cross - 0.032, dark / 2 + 0.0018, mats.dark, { ease: 0 }));
+  if (crossed) fine(board(node, wide * 2, 0.064, dark, 0, cross - 0.032, dark / 2 + 0.003, mats.dark, { ease: 0 }));
   const half = 0.075;
   for (const side of [-1, 1]) {
     // (each side in two, the cross's arm between them)

@@ -1,19 +1,20 @@
-// What stands in Highwarden's ward (data/castle.ts `PLACES`): the watch-fire before the keep, the well, Maud's smithy
-// against the west wall, the stable against the east, the recruits' sand with its pells and its rack, the kitchen's
-// cauldron and herb beds, Wren's mews, Isolde's table, the banners and the lamps. Each piece is a node of its own,
+// What stands in Highwarden's two courts (data/castle.ts `PLACES`): on the upper one the watch-fire before the keep, Isolde's
+// table, the well, the kitchen's cauldron and herb beds, and Wren's mews; on the lower one Maud's smithy, the stable and the
+// recruits' sand with its pells and its rack; the banners and pennants on the walls, and the lamps. Each piece is a node of its own,
 // stood round by what's drawn of it (world/solids.ts), so a body walks between them.
-import { KEEP, PLACES, WARD } from '../../data/castle';
+import { PLACES } from '../../data/castle';
+import { COURT, KEEP, WALLS } from '../../data/castlePlan';
 import { Node, Vec3, type Geometry, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { keepApart } from '../rooms';
-import { standing, walkedPast } from '../solids';
+import { walkedPast } from '../solids';
 import { castellansTable } from './castellan';
 import { newOutline, sawnOut } from './eased';
 import { banner, lampPost } from './fittings';
 import { board, fine, framed, frieze, lifted, turned, type Paint } from './joinery';
-import { add, at, drum, light, pole, type Yard } from './kit';
+import { add, at, drum, light, nook, pole, stand, type Yard } from './kit';
 import { kitchen } from './kitchenYard';
 import type { CastleMats } from './mats';
 import { mews } from './mews';
@@ -22,7 +23,7 @@ import { training } from './sand';
 import { smithy } from './smithy';
 import { stable } from './stable';
 import { bucket } from './stores';
-import { betweenBays, type Ward } from './ward';
+import { bareX, type Ward } from './ward';
 import { bent, logs, vessel } from './wares';
 
 /** the fires' light, and the lamps' (a place has ten lights, two casting: arena.ts' `checkLights`) */
@@ -43,8 +44,8 @@ function sun(r: number): Geometry {
 /** The watch-fire: a stepped plinth of dressed stones, a wide iron bowl on four scrolled feet, and the wood for the night. */
 function watchFire(yard: Yard): void {
   const { mats, updaters, group } = yard;
-  const [x, z] = PLACES.fire;
-  const node = at(yard, 'watch-fire', x, z);
+  const here = nook(yard, PLACES.fire);
+  const node = here.at('watch-fire', 0, 0);
   const eighth = TAU / 8;
   /** a course of an eight-sided step: a block a side, mitred by standing a little into its neighbours */
   const course = (r: number, y: number, high: number, deep: number, joint: number): void => {
@@ -89,20 +90,20 @@ function watchFire(yard: Yard): void {
     fine(add(face, shapes.torus(0.046, 0.005, 5, 14), mats.iron, 0, 0, 0.008));
   }
   fine(add(node, shapes.torus(0.93, 0.017, 6, 44).rotateX(Math.PI / 2), mats.gold, 0, 1.113, 0));
-  standing(node, group, yard.obstacles, { h: 1.3, one: true });
+  stand(yard, node, { h: 1.3, one: true });
   buildFire(group, {
-    at: new Vec3(x, 0.98, z), radius: 0.62, height: 1.7, dish: 0.1, light: light(yard, FIRE_LIGHT, x, 2.5, z + 0.3, true),
+    at: here.spot(0, 0.98, 0), radius: 0.62, height: 1.7, dish: 0.1, light: here.light(FIRE_LIGHT, 0, 2.5, 0.3, true),
     intensity: FIRE_LIGHT.intensity, smoke: 1.6, smokeColour: 0x5a544e, embers: 6,
     bowl: [[-0.3, 0.1], [0, 0.8], [0.12, 0.9]],
   }, updaters);
-  const stack = at(yard, 'firewood', x + 3.1, z - 2.2, 0.5);
+  const stack = here.at('firewood', 3.1, -2.2, 0.5);
   woodpile(stack, mats);
-  standing(stack, group, yard.obstacles);
-  const stump = at(yard, 'chopping block', x + 3.1, z - 2.2, 0.5);
+  stand(yard, stack);
+  const stump = here.at('chopping block', 3.1, -2.2, 0.5);
   choppingBlock(stump, mats);
-  standing(stump, group, yard.obstacles, { one: true });
+  stand(yard, stump, { one: true });
   // (what's just been split, still on the ground: stepped over)
-  const fallen = at(yard, 'split logs', x + 3.1, z - 2.2, 0.5);
+  const fallen = here.at('split logs', 3.1, -2.2, 0.5);
   splits(fallen, mats);
   walkedPast(fallen);
 }
@@ -150,7 +151,8 @@ function splits(node: Node, mats: CastleMats): void {
 /** The well: its ring of dressed stones under a coping, its water, a windlass under a slated gable, its bucket on the rope. */
 function well(yard: Yard): void {
   const { mats } = yard;
-  const node = at(yard, 'well', ...PLACES.well, 0);
+  const here = nook(yard, PLACES.well);
+  const node = here.at('well', 0, 0);
   const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
   const rng = mulberry(77);
   const stones = 13;
@@ -207,53 +209,64 @@ function well(yard: Yard): void {
     cap.rotation.z = -Math.PI / 2;
   }
   for (const s of [-1, 1]) turned(node, 'finial', 0.06, 0.24, 0, ridge + 0.03, s * 1.3, mats.gold, 10);
-  standing(node, yard.group, yard.obstacles, { h: 1.0, one: true });
+  stand(yard, node, { h: 1.0, one: true });
   // (the ground about it, flagged and worn)
-  const flags = at(yard, 'well apron', ...PLACES.well, 0.1);
+  const flags = here.at('well apron', 0, 0, 0.1);
   for (let k = 0; k < 15; k++) board(framed(flags, 0, 0, 0, (TAU * k) / 15), 0.5 - rng() * 0.05, 0.03, 0.5 + rng() * 0.12, 0, -0.016 - rng() * 0.004, 1.3,
     mats.stone, { ease: 0.012 });
   walkedPast(flags);
 }
 
-/** The banners on the keep and the walls, and the pennants on the turrets. */
-function banners(yard: Yard, ward: Ward): void {
-  const { mats, updaters } = yard;
-  for (const s of [-1, 1]) banner(ward.sides.north, s * 3.36, 6.0, KEEP.out + 0.3, 1.0, 2.3, mats, updaters);
-  for (const side of [ward.sides.west, ward.sides.east]) {
-    // (between two buttresses: hung before one, it went into its cap as it stirred; the west wall's are shorter, over the arms)
-    const long = side === ward.sides.west ? 1.55 : 2.3;
-    for (const s of [-1, 1]) banner(side, s * betweenBays(WARD.half * 2, 1.5), WARD.high - 0.75, 0.24, 1.0, long, mats, updaters);
+/** the stretches a banner hangs on, inside: how far along, and how long it is (m) */
+const HUNG: readonly (readonly [nth: number, share: number, long: number])[] = [[7, 0.5, 2.3], [9, 0.3, 2.3], [4, 0.8, 1.9],
+  [8, 0.3, 2.3], [0, 0.35, 2.3], [1, 0.4, 2.3]];
+/** the ring's open towers a pennant flies from, and the keep's turrets that have one (which side of its middle, x and z) */
+const FLOWN = [0, 3, 5, 8], KEEP_FLOWN = [[-1, 1], [1, 1], [1, -1]] as const;
+
+/** A pennant on a pole `high`, its foot at (x, y, z) of `parent`, turning in the wind. */
+function pennant(parent: Node, { mats, updaters }: Yard, x: number, y: number, z: number, high: number): void {
+  pole(parent, new Vec3(x, y, z), new Vec3(x, y + high, z), 0.045, mats.timber, 8);
+  fine(add(parent, shapes.sphere(0.09, 10, 8), mats.gold, x, y + high + 0.05, z));
+  const flown = new Node();
+  flown.position.set(x, y + high - 0.42, z);
+  parent.add(flown);
+  const cloth = shapes.plane(1.7, 0.7, 12, 2).translate(0.86, 0, 0);
+  const { position } = cloth.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const along = position.getX(i) / 1.7;
+    position.setY(i, position.getY(i) * (1 - along * 0.85));
+    position.setZ(i, Math.sin(along * 7) * 0.12 * along);
   }
-  for (const s of [-1, 1]) {
-    const pennant = new Node();
-    pennant.position.set(s * (KEEP.half + 0.2), KEEP.high + 7.55, KEEP.out - 0.7);
-    ward.sides.north.add(pennant);
-    const cloth = shapes.plane(1.7, 0.7, 12, 2).translate(0.86, 0, 0);
-    const { position } = cloth.attributes;
-    for (let i = 0; i < position.count; i++) {
-      const along = position.getX(i) / 1.7;
-      position.setY(i, position.getY(i) * (1 - along * 0.85));
-      position.setZ(i, Math.sin(along * 7) * 0.12 * along);
-    }
-    cloth.computeVertexNormals();
-    add(pennant, cloth, mats.blue);
-    keepApart(pennant);
-    updaters.push((_dt, t) => { pennant.rotation.y = 0.5 + 0.35 * Math.sin(t * 1.3 + s) + 0.14 * Math.sin(t * 3.1 + s * 2); });
-  }
+  cloth.computeVertexNormals();
+  add(flown, cloth, mats.blue);
+  keepApart(flown);
+  updaters.push((_dt, t) => { flown.rotation.y = 0.5 + 0.35 * Math.sin(t * 1.3 + x) + 0.14 * Math.sin(t * 3.1 + x * 2); });
 }
 
-/** The ward's six lamps: two by the keep's door, two inside the gate, one by the stable, one by the castellan's table. */
+/** The banners on the walls, and the pennants on the towers and the keep's turrets. */
+function banners(yard: Yard, ward: Ward): void {
+  const { mats, updaters } = yard;
+  // (between two buttresses: hung before one, it went into its cap as it stirred)
+  for (const [nth, share, long] of HUNG) banner(ward.stretches[nth].node, bareX(nth, share), WALLS.walk - 0.85, 0.24, 1.0, long, mats, updaters);
+  for (const nth of FLOWN) {
+    const tower = ward.cuts.find(({ name }) => name === `castle tower ${nth}`)!.node;
+    pennant(tower, yard, Math.sin(nth) * 1.4, WALLS.top, Math.cos(nth) * 1.4, 4.2);
+  }
+  for (const [x, z] of KEEP_FLOWN) pennant(ward.keep, yard, x * KEEP.turret.x, COURT + KEEP.floor + KEEP.roof + 1.4, z * KEEP.turret.z, 5.2);
+}
+
+/** where the ward's lamps stand: two at the foot of the keep's steps, two on the way in from the gate, one by the stable and
+ *  one on the way to the kitchens */
+const POSTS = [[-4.9, -10.2], [4.9, -10.2], [4.2, 18.2], [-1.6, 4.2], [15.6, 14.6], [-15.2, -9.2]] as const;
+
 function lamps(yard: Yard): PointLight[] {
-  const { mats, obstacles } = yard;
-  const posts: readonly [number, number][] = [
-    [-3.6, -12.6], [3.6, -12.6], [-3.4, 12.4], [6.2, 14.9], [9.6, -5.2], [-8.4, -13.6],
-  ];
-  return posts.map(([x, z]) => {
+  const { mats, obstacles, floorAt } = yard;
+  return POSTS.map(([x, z]) => {
     const node = at(yard, 'ward lamp', x, z);
     lampPost(node, mats);
     obstacles.push({ x, z, r: 0.18, h: 2.4 });
     walkedPast(node);
-    return light(yard, LAMP, x + 0.4, 1.5, z + 0.45);
+    return light(yard, LAMP, x + 0.4, (floorAt?.(x, z) ?? 0) + 1.5, z + 0.45);
   });
 }
 

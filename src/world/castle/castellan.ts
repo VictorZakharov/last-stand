@@ -3,13 +3,13 @@
 import { PLACES } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { standing, walkedPast } from '../solids';
+import { walkedPast } from '../solids';
 import { bookPile, openBook } from './bound';
 import { valance } from './drapery';
 import { cage } from './fittings';
 import { chair, chest, table } from './furniture';
 import { board, fine, framed, stud, turned } from './joinery';
-import { add, at, pole, type Yard } from './kit';
+import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { registerRest } from './rest';
 import { barrel, crate, sack } from './stores';
@@ -119,24 +119,24 @@ function awning(node: Node, mats: CastleMats): void {
 
 /** The castellan's corner built. */
 export function castellansTable(yard: Yard): void {
-  const { mats, group } = yard;
-  const [x, z] = PLACES.table;
-  const desk = at(yard, 'castellan table', x, z - 0.1);
+  const { mats } = yard;
+  const here = nook(yard, PLACES.table);
+  const desk = here.at('castellan table', 0, -0.1);
   table(desk, mats, 2.5, 1.05, TOP);
   papers(desk, mats);
-  standing(desk, group, yard.obstacles);
-  const seat = at(yard, 'castellan chair', x - 0.22, z - 1.83, 0.34);
+  stand(yard, desk);
+  const seat = here.at('castellan chair', -0.22, -1.72, 0.34);
   chair(seat, mats, 0, 0, 0);
-  registerRest(yard, seat, standing(seat, group, yard.obstacles, { one: true }));
-  const mat = at(yard, 'castellan carpet', x, z - 0.75);
+  registerRest(yard, seat, stand(yard, seat, { one: true }));
+  const mat = here.at('castellan carpet', 0, -0.75);
   board(mat, 3.0, 0.014, 2.0, 0, 0, 0, mats.carpet, { front: { u0: 0, u1: 1, v0: 0, v1: 1 }, ease: 0 });
   for (const side of [-1, 1]) for (let k = 0; k < 24; k++) fine(board(mat, 0.07, 0.006, 0.02, side * 1.53, 0.001, ((k + 0.5) / 24 - 0.5) * 1.96, mats.straw,
     { ease: 0 }));
   walkedPast(mat);
-  const kept = at(yard, 'castellan chest', x - 1.35, z - 1.35, 0.25);
+  const kept = here.at('castellan chest', -1.35, -1.35, 0.25);
   chest(kept, mats, 0, 0, 0.95, 0);
-  standing(kept, group, yard.obstacles);
-  const plans = at(yard, 'castellan plans', x + 1.3, z - 1.25);
+  stand(yard, kept);
+  const plans = here.at('castellan plans', 1.3, -1.25);
   vessel(plans, [[0, 0], [0.17, 0], [0.185, 0.02], [0.17, 0.05], [0.18, 0.22], [0.205, 0.4], [0.19, 0.41], [0.165, 0.22], [0, 0.2]], 0, 0, 0, mats.leather, 16);
   for (let k = 0; k < 6; k++) {
     const angle = k * 2.4;
@@ -145,19 +145,22 @@ export function castellansTable(yard: Yard): void {
     roll.castShadow = k < 3;
   }
   rolls(plans, mats, 0.05, 0, 0.42, 3, 0.4);
-  standing(plans, group, yard.obstacles);
-  const cover = at(yard, 'awning', x, z - 0.5);
+  stand(yard, plans);
+  const cover = here.at('awning', 0, -0.5);
   awning(cover, mats);
-  for (const side of [-1, 1]) yard.obstacles.push({ x: x + side * 1.8, z: z - 1.85, r: 0.1, h: 2.5 }, { x: x + side * 1.8, z: z + 0.45, r: 0.1, h: 2.2 });
+  for (const side of [-1, 1]) {
+    here.keepOff(side * 1.8, -1.85, 0.1, 2.5);
+    here.keepOff(side * 1.8, 0.45, 0.1, 2.2);
+  }
   walkedPast(cover);
-  const goods = at(yard, 'supplies', x - 5.0, z + 1.7, 0.2);
+  const goods = here.at('supplies', -4.6, 1.3, 0.2);
   crate(goods, mats, 0, 0, 0, 0.85);
   crate(goods, mats, 0.95, 0, 0.15, 0.72, 0.3);
   crate(goods, mats, 0.35, 0.874, 0.05, 0.62, -0.25);
   barrel(goods, mats, -0.75, 0.6, 0.95);
   stud(goods, 0, 0.5, 0.43, 0.01, mats.iron);
-  standing(goods, group, yard.obstacles);
-  const flour = at(yard, 'a sack of flour', x - 4.6, z + 2.6);
+  stand(yard, goods);
+  const flour = here.at('a sack of flour', -4.2, 2.2);
   sack(flour, mats, 0, 0, 0, 1.05);
-  standing(flour, group, yard.obstacles, { one: true });
+  stand(yard, flour, { one: true });
 }

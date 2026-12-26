@@ -3,7 +3,7 @@
 // beside a chair he steps in from: a table stood there since shuts the chair, and he walks up to it and gives up.
 import { HERO_RADIUS } from '../../src/data/balance';
 import type { Obstacle } from '../../src/types';
-import { groundHeight } from '../../src/world/ground';
+import { groundHeight, upperFloor } from '../../src/world/ground';
 import type { Seat } from '../../src/world/seatKit';
 import type { Faces } from './faces';
 
@@ -24,7 +24,10 @@ const said = (seat: Seat): number | undefined => seat.bed ?? seat.cushion?.heigh
 function topAt({ corners }: Faces, x: number, z: number, under: number): number {
   let top = -Infinity;
   for (let k = 0; k < corners.length; k += 9) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = corners.subarray(k, k + 9);
+    const [ax, bx, cx] = [corners[k], corners[k + 3], corners[k + 6]];
+    if ((ax < x && bx < x && cx < x) || (ax > x && bx > x && cx > x)) continue;
+    const [ay, by, cy] = [corners[k + 1], corners[k + 4], corners[k + 7]];
+    const [az, bz, cz] = [corners[k + 2], corners[k + 5], corners[k + 8]];
     const twice = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
     if (Math.abs(twice) < 1e-9) continue;
     const toB = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / twice;
@@ -68,7 +71,7 @@ export function entryCheck(seats: readonly Seat[], obstacles: readonly Obstacle[
   for (const seat of seats) {
     const { entry } = seat;
     if (!entry) continue;
-    const upstairs = (seat.floor ?? 0) > 0;
+    const upstairs = (seat.floor ?? 0) >= (upperFloor()?.from ?? Infinity);
     for (const obstacle of obstacles) {
       if (!!obstacle.aloft !== upstairs) continue;
       const into = obstacle.r + wide - Math.hypot(obstacle.x - entry.x, obstacle.z - entry.z);

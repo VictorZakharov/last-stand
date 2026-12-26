@@ -5,25 +5,27 @@ import { Attribute, Color, LitMaterial, mergeGeometries, Vec3, type Geometry, ty
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
-import { LAND } from './land';
+import { LAND, landHigh } from './land';
 import { put } from './wallwork';
 
 /** a ridge: how far out its foot and its crest are, how high it is, how many corners round it, and how dark its woods are
  *  (the farther, the more air before it) */
 interface Ridge { foot: number; crest: number; high: number; around: number; woods: number; meadow: number; rock: number; firs: number; fir: number; seed: number }
 const RIDGES: readonly Ridge[] = [
-  { foot: 66, crest: 100, high: 14, around: 220, woods: 0x35502c, meadow: 0x7f9a4c, rock: 0x8d8b7c, firs: 330, fir: 0x2c4628, seed: 41 },
-  { foot: 112, crest: 152, high: 37, around: 240, woods: 0x34493b, meadow: 0x6f8a5c, rock: 0x9b9c98, firs: 260, fir: 0x2d4136, seed: 52 },
+  { foot: 92, crest: 132, high: 19, around: 220, woods: 0x35502c, meadow: 0x7f9a4c, rock: 0x8d8b7c, firs: 330, fir: 0x2c4628, seed: 41 },
+  { foot: 146, crest: 196, high: 48, around: 240, woods: 0x34493b, meadow: 0x6f8a5c, rock: 0x9b9c98, firs: 260, fir: 0x2d4136, seed: 52 },
 ];
 const ROWS = 13;
 
 /** How high a ridge is `share` of the way up its slope, `way` round, as its own gullies and shoulders have it. */
-function rise({ high, crest, seed }: Ridge, share: number, way: number): number {
+function rise({ high, foot, crest, seed }: Ridge, share: number, way: number): number {
   const [x, z] = [Math.sin(way) * crest, Math.cos(way) * crest];
   const top = 0.42 + 0.62 * valueNoise3(x * 0.021, 1.7, z * 0.021, seed) + 0.2 * (valueNoise3(x * 0.07, 4.2, z * 0.07, seed + 1) - 0.5);
   const slope = share ** 1.35 * (0.72 + 0.28 * share);
   const folds = (valueNoise3(x * 0.085, share * 2.2, z * 0.085, seed + 2) - 0.5) * 0.42 * Math.sin(Math.PI * share);
-  return high * (top * slope + folds) - 0.4 * (1 - share);
+  // (its foot runs down to the land's own height there, into the valley under the crag)
+  const low = landHigh(LAND.x + Math.sin(way) * foot, LAND.z + Math.cos(way) * foot);
+  return high * (top * slope + folds) - 0.4 * (1 - share) + Math.min(0, low) * (1 - share) ** 1.6;
 }
 
 /** Whether woods grow at a spot, 0 to 1 and sharp at their edges. */
@@ -46,7 +48,7 @@ function slope(ridge: Ridge): Geometry {
       const way = (TAU * (k % ridge.around)) / ridge.around;
       const out = ridge.foot + (ridge.crest - ridge.foot) * share + (row === ROWS ? 7 : 0);
       const high = row === ROWS ? rise(ridge, 1, way) * 0.7 : rise(ridge, share, way);
-      const at = new Vec3(LAND.x + Math.sin(way) * out, high, Math.cos(way) * out);
+      const at = new Vec3(LAND.x + Math.sin(way) * out, high, LAND.z + Math.cos(way) * out);
       const bare = Math.min(1, Math.max(0, (high / ridge.high - 0.62) * 3 + (valueNoise3(at.x * 0.12, high * 0.2, at.z * 0.12, ridge.seed + 8) - 0.5) * 2));
       const field = 0.82 + 0.4 * valueNoise3(at.x * 0.05, 2.5, at.z * 0.05, ridge.seed + 9);
       tone.copy(meadow).multiplyScalar(field).lerp(rock, bare).lerp(woods, wooded(ridge, share, way) * (1 - bare * 0.7));
@@ -73,7 +75,7 @@ function firs(ridge: Ridge): Geometry {
     if (wooded(ridge, share, way) < 0.7) continue;
     const out = ridge.foot + (ridge.crest - ridge.foot) * share, high = (1.7 + rng() * 2) * (ridge.crest / 100);
     const tree = shapes.cone(high * 0.24, high, 5, 1, true).toNonIndexed();
-    tree.translate(LAND.x + Math.sin(way) * out, rise(ridge, share, way) + high * 0.38, Math.cos(way) * out);
+    tree.translate(LAND.x + Math.sin(way) * out, rise(ridge, share, way) + high * 0.38, LAND.z + Math.cos(way) * out);
     tone.setHex(ridge.fir).multiplyScalar(0.8 + rng() * 0.5);
     const { count } = tree.attributes.position;
     tree.setAttribute('color', new Attribute(new Float32Array(Array.from({ length: count }, () => [tone.r, tone.g, tone.b]).flat()), 3));

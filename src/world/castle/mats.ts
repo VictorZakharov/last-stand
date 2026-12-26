@@ -57,8 +57,6 @@ function sheetMat(sheet: Sheet, look: { rough: number; back?: boolean }): LitMat
 
 /** the dressed stone's map is twice as wide as it's high, and its faces are laid two metres to a repeat (wallwork.ts) */
 const HALF_WIDE = [0.5, 1] as const;
-/** the keep's slabs, made as its floor is laid: its map isn't readied for the ward, which made it on the page for nothing */
-let flagstones: LitMaterial | null = null;
 const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF_WIDE, relief);
 
 /** The castle's materials: the ward's, or the keep's within (`inside`), whose dressed stone is smooth: out in the weather
@@ -113,8 +111,8 @@ export function castleMats(inside = false) {
     pasture: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.8), map: quietEarth(trodden.map), color: toned('soil', 0x74904a), vertexColors: true }),
     lawn: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.7), color: toned('soil', 0x6b9140) }),
     gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), map: surface('gravel'), color: 0xd6c9ac, vertexColors: true }),
-    /** the keep's floors: great slabs, and boards in the rooms off its hall */
-    get flags() { return flagstones ??= new LitMaterial({ ...pbrMaterialMaps(castleStone('slabs'), HALF_WIDE, 0.8), color: 0x8e8375 }); },
+    /** great slabs: the towers' tops and the keep's floors, with boards in the rooms off its hall */
+    flags: new LitMaterial({ ...pbrMaterialMaps(castleStone('slabs'), HALF_WIDE, 0.8), color: 0x8e8375 }),
     floor: new LitMaterial({ ...planked, map: quietBoards(planked.map), color: toned('floorboards', 0x6b4a2e) }),
     /** the keep's inner walls, dressed stone, and the rooms' over their panelling, limewashed */
     plaster: new LitMaterial({ ...courses(0.7), color: 0xddd1b7 }),

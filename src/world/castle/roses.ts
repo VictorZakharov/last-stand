@@ -1,6 +1,7 @@
 // The garden's roses and its blossom trees (garden.ts sets them out): standards on their stakes, arches grown over a
 // trellis, climbers up the castle's wall, and an urn's or a tub's ball of flowers.
-import { ARCHES, byFountain, GARDEN, POSTERN } from '../../data/castleGarden';
+import { ARCHES, byFountain } from '../../data/castleGarden';
+import { byWall, POSTERN, WALLS } from '../../data/castlePlan';
 import { Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
@@ -175,9 +176,11 @@ export function blossomTree(yard: Yard, green: GreenMats, east: number, south: n
 
 /** Climbing roses up the castle's wall, either side of the postern, their canes fanned out over it. */
 export function climbers(yard: Yard, planting: Planting, rng: () => number): void {
-  const face = GARDEN.x0 + 0.05;
-  for (const [z, wide, high] of [[POSTERN.z - 7.4, 1.6, 3.9], [POSTERN.z - 3.2, 1.25, 3.3], [POSTERN.z + 3.3, 1.25, 3.5], [POSTERN.z + 7.6, 1.5, 4.1]]) {
-    const root = at(yard, 'climbing rose', face, z, Math.PI / 2);
+  for (const [off, wide, high] of [[-7.4, 1.6, 3.9], [-4.6, 1.25, 3.3], [4.7, 1.25, 3.5], [7.6, 1.5, 4.1]]) {
+    // (its frame: on the wall's outer face, +z out of it)
+    const { x, z, turn } = byWall(POSTERN.nth, POSTERN.along + off, -WALLS.thick / 2 - 0.05);
+    const [root, face] = [at(yard, 'climbing rose', x, z, turn + Math.PI), turn + Math.PI];
+    const [outX, outZ] = [Math.sin(face), Math.cos(face)];
     for (let k = -2; k <= 2; k++) {
       const lean = (k / 2) * wide * 0.75;
       fine(bent(root, [V(k * 0.05, 0, 0.05), V(lean * 0.3, high * 0.3, 0.03), V(lean * 0.85, high * 0.62, 0.05), V(lean, high * 0.92, 0.03)], 0.02,
@@ -186,9 +189,10 @@ export function climbers(yard: Yard, planting: Planting, rng: () => number): voi
     walkedPast(root);
     for (let k = 0; k < 240; k++) {
       const up = rng() ** 0.8, spread = wide * (0.25 + 0.75 * Math.sin(Math.min(1, up * 1.35) * Math.PI * 0.62));
-      const spot: [number, number, number] = [face + 0.05 + rng() * 0.14, 0.15 + up * high, z + (rng() + rng() - 1) * spread];
+      const [out, aside] = [0.05 + rng() * 0.14, (rng() + rng() - 1) * spread];
+      const spot: [number, number, number] = [x + outX * out - outZ * aside, 0.15 + up * high, z + outZ * out + outX * aside];
       if (k % 4) planting.tuft(...spot, 0.42, k % 5 ? DARK_LEAF : LEAF);
-      else if (k % 12) truss(planting, V(spot[0] + 0.14, spot[1], spot[2]), 0.1 + rng() ** 2 * 0.09, k % 8 ? ROSE : BLUSH, Math.PI / 2, rng);
+      else if (k % 12) truss(planting, V(spot[0] + outX * 0.14, spot[1], spot[2] + outZ * 0.14), 0.1 + rng() ** 2 * 0.09, k % 8 ? ROSE : BLUSH, face, rng);
     }
   }
 }

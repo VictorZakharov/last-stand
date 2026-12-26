@@ -1,12 +1,12 @@
-// `npm run castle -- culls`: the ward's frames with what the wall hides left out, or the keep's with what no doorway
+// `npm run castle -- culls`: the ward's frames with what its walls hide left out, or the keep's with what no doorway
 // shows, held to the same frames drawn whole.
-import { WARD } from '../../src/data/castle';
-import { POSTERN } from '../../src/data/castleGarden';
 import { UPPER } from '../../src/data/castleKeep';
+import { COURT, fromWalls, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { RUST } from '../../src/engine';
 import { leftOut } from '../../src/world/castle/leftOut';
 import { holdCullsOff } from '../../src/world/culls';
 import { shutOpenings } from '../../src/world/doorCones';
+import { isBuilt } from '../../src/world/castle/wardWays';
 import type { View } from './views';
 
 /** The studio's camera: a view by its name, its frame's pixels, and pixels as a picture's data URL. */
@@ -100,10 +100,15 @@ const STANDS = {
 };
 
 /** the garden from inside the ward, through the postern */
-const THROUGH_POSTERN: View = { from: [10, 1.9, POSTERN.z + 1], to: [30, 1.4, POSTERN.z - 1], fov: 50 };
+const [HITHER, BEYOND] = [within(POSTERN_AT, 0.7, 9), within(POSTERN_AT, -0.7, -11)];
+const THROUGH_POSTERN: View = {
+  from: [HITHER.x, COURT + 1.9, HITHER.z], to: [BEYOND.x, COURT + 1.4, BEYOND.z], fov: 50,
+};
 /** where they stand in the ward and in the garden (m) */
-const WARD_STANDS = { x: [-17, -11, -5, 1, 7, 12, 16.5], z: [-13, -7, -1, 6, 11, 16.5] };
-const GARDEN_STANDS = { x: [22.5, 27, 33, 39, 45, 50], z: [-9, -3, 3, 7, 13, 20] };
+const WARD_STANDS = { x: [-26, -17, -8, 1, 9, 17, 23, 28], z: [-49, -40, -30, -22, -11, -5, 4, 11, 18] };
+const GARDEN_STANDS = { x: [37.5, 42, 47, 53, 59], z: [-31, -26, -20, -14, -9] };
+/** how far off the walls the game's camera keeps, and off what's built inside them (m) */
+const CLEAR = 1;
 
 /** Stands all through the ward and the garden, the eye at the height of the views from behind him, each facing the wall
  *  between, a little to one side or the other in turn. */
@@ -115,10 +120,13 @@ function wardStands(): { name: string; view: View }[] {
       for (const z of zs) {
         const high = 1.7 + 0.9 * (turn % 3);
         const aside = 0.55 * ((turn++ % 5) - 2);
-        const toward = x < WARD.half ? 1 : -1;
-        const to: View['to'] = [x + toward * 4 * Math.cos(aside), high + 0.2, z + 4 * Math.sin(aside)];
-        const name = `${x.toFixed(1)}, ${high.toFixed(1)}, ${z.toFixed(1)}, turned ${((aside * 180) / Math.PI).toFixed(0)}°`;
-        stands.push({ name, view: { from: [x, high, z], to, fov: 62 } });
+        const inWard = xs === WARD_STANDS.x;
+        if (inWard && (fromWalls(x, z) < CLEAR || isBuilt(x, z, CLEAR))) continue;
+        const eye = high + (inWard ? groundAt(x, z) : COURT);
+        const toward = inWard ? 1 : -1;
+        const to: View['to'] = [x + toward * 4 * Math.cos(aside), eye + 0.2, z + 4 * Math.sin(aside)];
+        const name = `${x.toFixed(1)}, ${eye.toFixed(1)}, ${z.toFixed(1)}, turned ${((aside * 180) / Math.PI).toFixed(0)}°`;
+        stands.push({ name, view: { from: [x, eye, z], to, fov: 62 } });
       }
     }
   }

@@ -15,7 +15,7 @@ import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher } from './serving';
 import { tongsOf } from './smithTools';
-import { shield as paintedShield } from './wares';
+import { bent, shield as paintedShield } from './wares';
 import { yoke } from './yoke';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -224,6 +224,24 @@ function spear(body: Body, mats: CastleMats): Node {
   return grip;
 }
 
+/** how an archer on a tower has a bow: strung, its lower end by a foot, and where the hand on its grip is (m) */
+export const BOW = { wrist: V(-0.33, 1.02, 0.18), high: 1.78 };
+/** A yew longbow stood on its end, bent by its string, horn at both tips. */
+function longbow(body: Body, mats: CastleMats): Node {
+  const grip = new Node(), node = new Node();
+  node.name = 'spear shaft';
+  body.j.handR.add(grip);
+  grip.add(node);
+  const { high } = BOW;
+  const at = (share: number): Vec3 => V(0, 0.03 + share * high, 0.17 * (1 - (share * 2 - 1) ** 2) - 0.17);
+  bent(node, Array.from({ length: 11 }, (_, k) => at(k / 10)), 0.0165, mats.planks, 26, 7);
+  for (const share of [0, 1]) bent(node, [at(share), V(0, share ? high + 0.09 : -0.03, -0.155)], 0.012, mats.leather, 3, 6);
+  bent(node, [at(0), at(1)], 0.0028, mats.sack, 1, 4);
+  put(node, shapes.cylinder(0.022, 0.022, 0.13, 9), mats.leather, 0, 0.03 + high / 2, 0);
+  fittings(node);
+  return grip;
+}
+
 /** Each recruit carries a different colour. Seat the shield on a vertical fist grip first.
  *  Once both poses are known the attacking blade can aim at the other shield's boss. */
 export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
@@ -284,11 +302,11 @@ const aim = new Vec3();
 
 /** What `id` carries, put in their hands: called with the body at rest, before it's first posed. Gives what must be moved
  *  each frame, by the time and the speed it's walked at. */
-export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, inside = false, upper = false): Carry | null {
+export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, inside = false, upper = false, bow = false): Carry | null {
   const { j, hands } = body;
   updateJoints(j.root);
   if (id === 'guard') {
-    const held = spear(body, mats);
+    const held = bow ? longbow(body, mats) : spear(body, mats);
     const align = guide(body, hands.R, held, 0.018);
     const shaft = held.children[0];
     return (_t, speed) => {

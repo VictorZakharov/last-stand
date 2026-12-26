@@ -14,12 +14,12 @@ import { RoomLadder } from '../roomLadder';
 import { ROOM_LOOK, keepApart, type Room } from '../rooms';
 import { dayness } from '../villageSky';
 import { Wall } from '../wall';
-import { keepAhead, slabsAhead, stoneAhead } from './ahead';
+import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
 import { dress } from './dressing';
 import { greatStair } from './greatStair';
 import { buildHound } from './hound';
-import { buildShell } from './keep';
+import { buildShell, SIDES, type Side } from './keep';
 import { furnish, LAMPS_UP } from './keepRooms';
 import { onlyLargeCast } from './kit';
 import { castleMats } from './mats';
@@ -28,7 +28,6 @@ import { cullRooms } from './roomSight';
 import { stairFade } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
-import { SIDES, type Side } from './ward';
 
 /** the lancets' glass by night and by day, and the sky's light that comes in with it */
 const GLASS = { night: new Color(0x0a1226), dim: 0.34, bright: 0.4 };
@@ -42,7 +41,7 @@ const CLEAR_OF_IT = { from: 0.1, to: 0.8 };
 
 /** The keep's inside built into `group`. */
 export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
-  yield Promise.all([stoneAhead(), slabsAhead()]);
+  yield stoneAhead();
   const mats = castleMats(true);
   yield;
   const obstacles: Obstacle[] = [];

@@ -60,7 +60,7 @@ export type Sward = (x: number, z: number) => { thick: number; tint: readonly [n
 
 /** One sheet of blades rooted at (x, z), laid from both sides. */
 function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number, z: number, grown: NonNullable<ReturnType<Sward>>,
-  { turn, lean, along, tall, light }: { turn: number; lean: number; along: number; tall: number; light: number }): void {
+  { turn, lean, along, tall, light, y }: { turn: number; lean: number; along: number; tall: number; light: number; y: number }): void {
   const { thick } = grown, tint = grown.tint.map((part) => part * light);
   const high = SHEET.high * (0.3 + 0.7 * Math.min(1, thick)) * (0.6 + 0.8 * tall);
   // (narrower the closer they stand: a straight row of blades as wide as a hand reads as a comb)
@@ -71,7 +71,7 @@ function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number
   const corner = (across: number, share: number): number => {
     const out = Math.sin(lean) * high * share;
     colours.push(tint[0] * (1 + worn * 0.12), tint[1] * (1 - worn * 0.16), tint[2] * (1 - worn * 0.1));
-    const at = new Vec3(x + c * across * wide / 2 + s * out, -0.004 + Math.cos(lean) * high * share, z - s * across * wide / 2 + c * out);
+    const at = new Vec3(x + c * across * wide / 2 + s * out, y - 0.004 + Math.cos(lean) * high * share, z - s * across * wide / 2 + c * out);
     // (short of the picture's top: there it wraps to the blades' feet, a line of black dots over every tuft)
     return laid.corner(at, UP, along + (across / 2) * SHEET.share * (wide / SHEET.wide), 0.02 + share * 0.9);
   };
@@ -81,8 +81,9 @@ function sheetAt({ laid, colours }: { laid: Laid; colours: number[] }, x: number
   laid.quad(a, b, d, e, face.clone().negate());
 }
 
-/** Short grass over the box from (x0, z0) to (x1, z1), as `sward` has it. */
-export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: readonly [number, number, number, number], sward: Sward, seed: number): void {
+/** Short grass over the box from (x0, z0) to (x1, z1), as `sward` has it, on ground `floor` high. */
+export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: readonly [number, number, number, number], sward: Sward, seed: number,
+  floor: (x: number, z: number) => number = () => 0): void {
   const rng = mulberry(seed), more = mulberry(seed + 1);
   const cells = new Map<string, { laid: Laid; colours: number[] }>();
   for (let row = 0; row < (z1 - z0) / SHEET.apart; row++) {
@@ -103,8 +104,9 @@ export function turf(parent: Node, material: LitMaterial, [x0, x1, z0, z1]: read
         // (every third lies low among the others where they close, in their shade: all upright, they're seen edge on from above,
         //  the earth between)
         const low = k % 3 === 2 && sheets > 5;
-        sheetAt(cells.get(key)!, x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart, grown,
-          { turn: turn * TAU, lean: low ? 1.05 + lean * 0.3 : 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5), along, tall, light: low ? 0.74 : 1 });
+        const [px, pz] = [x0 + (column + dealtX) * SHEET.apart, z0 + (row + dealtZ) * SHEET.apart];
+        sheetAt(cells.get(key)!, px, pz, grown, { turn: turn * TAU, lean: low ? 1.05 + lean * 0.3 : 0.12 + lean * 0.42 * Math.min(1, grown.thick * 1.5),
+          along, tall, light: low ? 0.74 : 1, y: floor(px, pz) });
       }
     }
   }

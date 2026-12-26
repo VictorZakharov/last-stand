@@ -1,8 +1,9 @@
 // The garden's ground (garden.ts): its lawn with the grass and daisies standing in it, its gravel walks between kerbs of
 // dressed stone.
 import { valueNoise3 } from '../../core/patterns';
-import { WARD, type WardSpot } from '../../data/castle';
-import { BEDS, byFountain, GARDEN, HEDGE_LINE, POSTERN, RAIL_LINE, RING, ROTUNDA } from '../../data/castleGarden';
+import type { WardSpot } from '../../data/castle';
+import { POSTERN, POSTERN_AT } from '../../data/castlePlan';
+import { BEDS, byFountain, GARDEN, HEDGE_LINE, RAIL_LINE, RING, ROTUNDA } from '../../data/castleGarden';
 import { Outline, Vec2, type Geometry, type LitMaterial, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
@@ -10,11 +11,13 @@ import { mulberry, TAU } from '../../util';
 import { piece } from '../solids';
 import { TILE } from './earthworks';
 import type { GreenMats, Planting } from './greenery';
-import { clump, kerbs, onPaving, tintedRows, type Paved, type Row } from './groundwork';
 import { add, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { framed } from './joinery';
+import { kerbs, onPaving, tintedRows, type Paved, type Row } from './paving';
 import { standingOn, within } from './plots';
 import { turf } from './turf';
+import { clump } from './verges';
 
 const mid = { x: GARDEN.x, z: GARDEN.z };
 const LAWN = [0x6d9a3a, 0x7fa545, 0x5f8c34, 0x8dac52];
@@ -47,7 +50,7 @@ const whole = (line: readonly WardSpot[], kerbed = true): Paved => ({ outline: l
 
 /** the long walk, the cross walk, the circle at each of its ends and round the fountain, the ring walk round the beds */
 const WALKS: readonly Paved[] = [
-  walk([WARD.half + WARD.thick + 0.05 - GARDEN.x, 0], [ROTUNDA.east, 0], 1.3), walk([0, -14.2], [0, 14.2], 1.3),
+  walk([POSTERN_AT.x + POSTERN.deep + 0.05 - GARDEN.x, 0], [ROTUNDA.east, 0], 1.3), walk([0, -14.2], [0, 14.2], 1.3),
   whole(roundOf(2.35, 0, -14.2)), whole(roundOf(2.35, 0, 14.2)), whole(roundOf(5.1)),
   { outline: roundOf(RING.to), hole: roundOf(RING.from), kerbs: [roundOf(RING.to), roundOf(RING.from)] },
   whole(roundOf(ROTUNDA.r + 0.42, ROTUNDA.east), false),
@@ -97,7 +100,7 @@ export function gardenGround({ group, mats }: Yard): void {
   };
   lay(node, shapes.flat(outlineOf([...HEDGE_LINE, ...RAIL_LINE.slice(1)].map(out))), mats.lawn, mid.x, 0, mid.z, 2.6);
   const walked = (rows: readonly Row[], y: number): void => { add(node, tintedRows(rows, GRAVEL, gravelTint), mats.gravel, 0, y, 0).castShadow = false; };
-  const west = WARD.half - 0.1, east = GARDEN.x + ROTUNDA.east;
+  const west = POSTERN_AT.x + POSTERN.deep - 0.1, east = GARDEN.x + ROTUNDA.east;
   walked(strip([west, mid.z], [east, mid.z], 1.3), 0.012);
   threshold(node, mats);
   walked(strip([mid.x, mid.z - 14.2], [mid.x, mid.z + 14.2], 1.3), 0.014);
@@ -109,32 +112,34 @@ export function gardenGround({ group, mats }: Yard): void {
 
 /** The cobbles stop at a sill before the deep doorway; through it lie jointed flags in packed earth, which break up into
  *  stepping stones, gravel and fallen rose petals at the garden end. */
-function threshold(node: Node, mats: CastleMats): void {
+function threshold(parent: Node, mats: CastleMats): void {
   const random = mulberry(3216);
-  const centre = WARD.half + WARD.thick / 2;
-  const [bed, sill] = [{ from: WARD.half - 0.32, to: WARD.half + WARD.thick + 0.5 }, WARD.half - 0.4];
-  lay(node, shapes.plane(bed.to - bed.from, 2.3), mats.earth, (bed.from + bed.to) / 2, 0.0135, POSTERN.z, TILE);
+  // (its frame: the passage's middle, +x out to the garden)
+  const node = framed(parent, POSTERN_AT.x, 0, POSTERN_AT.z, POSTERN_AT.turn + Math.PI / 2);
+  const { deep } = POSTERN;
+  const [bed, sill] = [{ from: -deep - 0.32, to: deep + 0.5 }, -deep - 0.4];
+  lay(node, shapes.plane(bed.to - bed.from, 2.3), mats.earth, (bed.from + bed.to) / 2, 0.0225, 0, TILE);
   for (const [k, long] of [0.62, 0.74, 0.66].entries()) {
-    const z = POSTERN.z + [-0.7, -0.01, 0.7][k];
+    const z = [-0.7, -0.01, 0.7][k];
     const stone = add(node, shapes.roundedBox(0.2, 0.09, long, 1, 0.018), mats.trim, sill, -0.004 + k * 0.002, z);
     stone.castShadow = false;
   }
-  for (let i = -2; i <= 10; i++) {
-    const x = centre + 0.459 * i;
-    const wear = Math.min(1, Math.max(0, (Math.abs(i) - 3) / 7));
+  for (let i = -6; i <= 15; i++) {
+    const x = 0.459 * i;
+    const wear = Math.min(1, Math.max(0, (x - 1.8) / 4.6));
     for (let k = -2; k <= 2; k++) {
       if (random() < wear ** 2 * 0.95) continue;
-      const z = POSTERN.z + k * 0.413;
+      const z = k * 0.413;
       const width = 0.44 - wear * random() * 0.15, depth = 0.396 - wear * random() * 0.14;
       const stone = add(node, shapes.roundedBox(width, 0.051, depth, 1, 0.016),
-        (k + i) % 3 ? mats.trim : mats.marble, x, -0.003 + random() * 0.006, z);
+        (k + i) % 3 ? mats.trim : mats.marble, x, 0.006 + random() * 0.006, z);
       stone.rotation.y = wear * (random() - 0.5) * 0.28;
       stone.castShadow = false;
     }
   }
   for (const side of [-1, 1]) for (let i = 0; i < 74; i++) {
-    const x = centre + 0.9 + 4.2 * random();
-    const z = POSTERN.z + side * (0.8 + random() ** 0.52 * 0.69);
+    const x = deep + 4.2 * random();
+    const z = side * (0.8 + random() ** 0.52 * 0.69);
     const rose = i % 3 === 0;
     const piece = add(node, shapes.icosahedron(1, 0), rose ? mats.red : mats.rubble,
       x, 0.026, z);

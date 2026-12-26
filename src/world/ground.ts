@@ -47,7 +47,8 @@ export interface Storey {
   stair: readonly (readonly [number, number])[];
   /** the ways of its other stairs, where it has more than the one (the keep's two) */
   others?: readonly (readonly (readonly [number, number])[])[];
-  /** the heights of its stairs' landings, highest first, met by the cursor's ray as the floors are */
+  /** the heights of its stairs' landings and of what else is level under its `top` (a castle's courts, its walls' walk),
+   *  highest first, met by the cursor's ray as the floors are */
   landings?: readonly number[];
 }
 

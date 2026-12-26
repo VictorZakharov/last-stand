@@ -10,13 +10,14 @@ import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
 import { bedPieces, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
+import { byWall, GATE, GATE_AT, POSTERN, RING, ROOFED, STRETCHES, WALLS } from '../../src/data/castlePlan';
 import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
 import { resolveWorld } from '../../src/world/collision';
 import { groundHeight, onStorey, setAloft, standAt, upperFloor } from '../../src/world/ground';
 import type { Room } from '../../src/world/rooms';
 import { SOLID_BAND } from '../../src/world/solids';
-import { insideSolid, sharedPlanes, type Faces } from './faces';
+import { insideSolid, SEEN_AREA, sharedPlanes, type Faces } from './faces';
 import { entryCheck, seatCheck } from './seatCheck';
 import { walkOver, type Ground } from './walk';
 import type { FloorPoint } from '../lab/page/floorCells';
@@ -107,7 +108,8 @@ function facesOf(parts: readonly Part[]): Faces {
       }
     }
   });
-  return { corners: new Float32Array(corners), parts: new Int32Array(owners) };
+  const sheets = new Set(parts.flatMap(({ trodden }, number) => (trodden ? [number] : [])));
+  return { corners: new Float32Array(corners), parts: new Int32Array(owners), sheets };
 }
 
 /** a triangle's side longer than this (m), over a floor of more heights than one, is halved before it's asked about */
@@ -153,26 +155,30 @@ const PINCH = 0.75;
 /** a cell of an upper floor asked whether there's a floor there at all (m) */
 const HOLE = 0.125;
 
-/** Where the upper floor is open to the one under it, as triangles: no floor of its own to be walked. */
+/** Where the upper floor is open to the one under it, a pair of triangles a run of it: no floor of its own to be walked. */
 function holes(half: { x: number; z: number }): Ground['drawn'] {
   const found: Ground['drawn'] = [];
   const { from } = upperFloor()!;
   for (let x = -half.x; x < half.x; x += HOLE) {
-    for (let z = -half.z; z < half.z; z += HOLE) {
-      if (groundHeight(x + HOLE / 2, z + HOLE / 2) >= from) continue;
-      const [a, b, c, d] = [{ x, z }, { x: x + HOLE, z }, { x: x + HOLE, z: z + HOLE }, { x, z: z + HOLE }];
+    let began: number | null = null;
+    for (let z = -half.z; z <= half.z; z += HOLE) {
+      const open = z < half.z && groundHeight(x + HOLE / 2, z + HOLE / 2) < from;
+      if (open) began ??= z;
+      if (open || began === null) continue;
+      const [a, b, c, d] = [{ x, z: began }, { x: x + HOLE, z: began }, { x: x + HOLE, z }, { x, z }];
       found.push([a, b, c], [a, c, d]);
+      began = null;
     }
   }
   return found;
 }
 
 /** The floors walked, each from where he comes onto it: the place's own, and the one over it if it has one. */
-function walkCheck(room: Room, parts: readonly Part[], inside: boolean): { lines: string[]; floor: [number, number] } {
-  const below = walkFloor(room, parts, inside, false);
+function walkCheck(room: Room, parts: readonly Part[], inside: boolean, ground: Laid): Walked {
+  const below = walkFloor(room, parts, ground, inside, false);
   if (!upperFloor()) return below;
   setAloft(true);
-  const above = onStorey(true, () => walkFloor(room, parts, inside, true));
+  const above = onStorey(true, () => walkFloor(room, parts, laidOn(parts, inside, true), inside, true));
   setAloft(false);
   return {
     lines: [...below.lines, ...above.lines.map((line) => `upstairs: ${line}`), ...climbed()],
@@ -180,62 +186,89 @@ function walkCheck(room: Room, parts: readonly Part[], inside: boolean): { lines
   };
 }
 
-/** a body's pace as the stairs are climbed, the most a step may rise, and the most he may be pushed off his way (m) */
-const CLIMB = { pace: 0.05, rise: 0.25, off: 0.15 };
+/** a body's pace as the stairs are climbed, the most it may rise, and the least it must bring him on (m) */
+const CLIMB = { pace: 0.05, rise: 0.25, least: 0.004 };
+
+/** A body walked on to `point` from `at`, which goes with him, aimed again each step: what held or dropped him, if anything. */
+function climbTo(at: { x: number; z: number }, [x, z]: readonly [number, number], from: number): string | undefined {
+  let height = from;
+  const spot = (): string => `${at.x.toFixed(2)}, ${at.z.toFixed(2)}, ${height.toFixed(2)} m up`;
+  for (let far = Math.hypot(x - at.x, z - at.z); far > CLIMB.pace; far = Math.hypot(x - at.x, z - at.z)) {
+    at.x += ((x - at.x) / far) * CLIMB.pace;
+    at.z += ((z - at.z) / far) * CLIMB.pace;
+    const [wantX, wantZ] = [at.x, at.z];
+    resolveWorld(at, HERO_RADIUS);
+    if (Math.hypot(x - at.x, z - at.z) > far - CLIMB.least) return `held at ${spot()}, pushed from ${wantX.toFixed(2)}, ${wantZ.toFixed(2)}`;
+    const next = groundHeight(at.x, at.z);
+    if (Math.abs(next - height) > CLIMB.rise) return `${(next - height).toFixed(2)} m in a step at ${spot()}`;
+    height = next;
+    standAt(height);
+  }
+  return undefined;
+}
 
 /** Each stair climbed and come down as the hero does it, his floor told by his feet: where he's held or dropped. */
 function climbed(): string[] {
-  const { stair, others = [], top } = upperFloor()!;
+  const { stair, others = [] } = upperFloor()!;
   const lines: string[] = [];
-  for (const way of [stair, ...others].flatMap((up) => [[...up], [...up].reverse()])) {
+  const ways = [stair, ...others].flatMap((up) => [{ way: [...up], goesUp: true }, { way: [...up].reverse(), goesUp: false }]);
+  const floorAt = ([x, z]: readonly [number, number], up: boolean): number => onStorey(up, () => groundHeight(x, z));
+  for (const { way, goesUp } of ways) {
     const at = { x: way[0][0], z: way[0][1] };
-    const goesUp = way[0][1] > way[way.length - 1][1];
-    let height = goesUp ? 0 : top;
+    const ends = floorAt(way[way.length - 1], goesUp);
+    const named = `the stair at ${way[0].map((v) => v.toFixed(1)).join(', ')} going ${goesUp ? 'up' : 'down'}`;
+    let height = floorAt(way[0], !goesUp);
     standAt(height);
-    for (const [x, z] of way.slice(1)) {
-      const steps = Math.ceil(Math.hypot(x - at.x, z - at.z) / CLIMB.pace);
-      const [dx, dz] = [(x - at.x) / steps, (z - at.z) / steps];
-      for (let k = 0; k < steps; k++) {
-        const [wantX, wantZ] = [at.x + dx, at.z + dz];
-        Object.assign(at, { x: wantX, z: wantZ });
-        resolveWorld(at, HERO_RADIUS);
-        const next = groundHeight(at.x, at.z);
-        const where = `${at.x.toFixed(2)}, ${at.z.toFixed(2)} going ${goesUp ? 'up' : 'down'}`;
-        if (Math.hypot(at.x - wantX, at.z - wantZ) > CLIMB.off) {
-          return [...lines, `the stair: pushed off his way at ${where}`];
-        }
-        if (Math.abs(next - height) > CLIMB.rise) {
-          return [...lines, `the stair: ${(next - height).toFixed(2)} m in a step at ${where}`];
-        }
-        height = next;
-        standAt(height);
-      }
-    }
-    if (Math.abs(height - (goesUp ? top : 0)) > 0.01) {
-      lines.push(`the stair at ${way[0][0]}: ends ${height.toFixed(2)} m high going ${goesUp ? 'up' : 'down'}`);
-    }
+    const wrong = way.slice(1).map((point) => {
+      const met = climbTo(at, point, height);
+      height = groundHeight(at.x, at.z);
+      return met;
+    }).find((met) => met);
+    if (wrong) lines.push(`${named}: ${wrong}`);
+    else if (Math.abs(height - ends) > 0.01) lines.push(`${named}: ends ${height.toFixed(2)} m high, not ${ends.toFixed(2)}`);
   }
   standAt(0);
   return lines;
 }
 
+/** Every part of the ring he should get to, once he's up: each stretch's walk, the open towers' tops and the gates'. */
+const WALLS_UP: readonly (readonly [number, number])[] = [
+  ...STRETCHES.map((long, nth) => {
+    const { x, z } = byWall(nth, nth === POSTERN.nth ? 7 : long / 2, 0.2);
+    return [x, z] as const;
+  }),
+  ...RING.filter((_, nth) => !ROOFED.has(nth) && nth !== GATE_AT),
+  [GATE.x, GATE.z],
+];
+/** where the ward reaches to, its garden among it, and the keep (m) */
+const reachOf = (inside: boolean): { x: number; z: number } => (inside
+  ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: GARDEN.x1 + 0.5, z: 59 });
+
 /** What a floor's walk says: what's wrong with it, and how much of its open floor was walked (m²). */
 interface Walked { lines: string[]; floor: [number, number] }
 
-/** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
-function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: boolean): Walked {
-  const { corners, parts: owners } = facesOf(parts);
+/** What's drawn on a floor at a body's height, from above: what stands there, and what he may walk past. */
+interface Laid { faces: Faces; drawn: Ground['drawn']; past: Ground['drawn'] }
+
+function laidOn(parts: readonly Part[], inside: boolean, up: boolean): Laid {
+  const faces = facesOf(parts);
+  const { corners, parts: owners } = faces;
   const drawn: Ground['drawn'] = [];
   const past: Ground['drawn'] = [];
   for (let face = 0; face < owners.length; face++) {
     if (parts[owners[face]].trodden) continue;
+    // (what's all under an upper floor is nothing to it)
+    if (up && Math.max(corners[face * 9 + 1], corners[face * 9 + 4], corners[face * 9 + 7]) < upperFloor()!.from) continue;
     const into = parts[owners[face]].past ? past : drawn;
     into.push(...inBand(corners, face));
   }
   // (in the arch he's away to the village)
-  const { x: ax, z: az } = WAY_BACK;
-  if (!inside) past.push([{ x: ax, z: az - 1.4 }, { x: ax, z: az + 1.4 }, { x: ax + 0.1, z: az }]);
-  const half = inside ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: GARDEN.x1 + 0.5, z: GARDEN.z1 + 0.5 };
+  if (!inside) {
+    const { x, z, facing } = WAY_BACK;
+    const [acrossX, acrossZ] = [Math.cos(facing) * 1.4, -Math.sin(facing) * 1.4];
+    const before = { x: x + Math.sin(facing) * 0.1, z: z + Math.cos(facing) * 0.1 };
+    past.push([{ x: x - acrossX, z: z - acrossZ }, { x: x + acrossX, z: z + acrossZ }, before]);
+  }
   // (nobody walks among a bed's flowers, nor is asked to)
   if (!inside) {
     for (const piece of bedPieces()) {
@@ -243,14 +276,29 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
       past.push([a, b, c], [a, c, d]);
     }
   }
-  if (up) past.push(...holes(half));
-  const start = up ? { x: 4.9, z: 4 } : inside ? { x: 0, z: 10.2 } : { x: ARRIVE.x, z: ARRIVE.z };
+  if (up) past.push(...holes(reachOf(inside)));
+  return { faces, drawn, past };
+}
+
+/** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
+function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boolean, up: boolean): Walked {
+  const { faces, drawn, past } = laid;
+  const half = reachOf(inside);
+  const onWalk = byWall(2, 12, 0.2);
+  const start = inside ? (up ? { x: 4.9, z: 4 } : { x: 0, z: 10.2 }) : up ? { x: onWalk.x, z: onWalk.z } : { x: ARRIVE.x, z: ARRIVE.z };
   const walked = walkOver({
     drawn, past, half, from: start, radius: HERO_RADIUS,
     resolve: (at) => {
-      for (let pass = 0; pass < 3; pass++) resolveWorld(at, HERO_RADIUS);
+      for (let pass = 0; pass < 3; pass++) {
+        const { x, z } = at;
+        resolveWorld(at, HERO_RADIUS);
+        // (where nothing pushed him, nothing will)
+        if (at.x === x && at.z === z) break;
+      }
       // (down the stairs he's on the other floor)
       if (up && groundHeight(at.x, at.z) < upperFloor()!.from) at.x += 1;
+      // (and up the walls' he's on that one: the great stair's sweeps are both floors' till their heads)
+      if (!up && !inside && groundHeight(at.x, at.z) >= (upperFloor()?.from ?? Infinity)) at.x += 1;
     },
   });
   const lines = [
@@ -262,9 +310,15 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
     )),
     ...walked.narrow.map(({ x, z, area, by }) => (
       `${metres(area)} m² about ${metres(x)}, ${metres(z)} by a gap too narrow to look open, at ${metres(by.x)}, `
-      + `${metres(by.z)}, between ${pinching(parts, by)}`
+      + `${metres(by.z)}, between ${pinching(parts, faces, by)}`
     )),
   ];
+  if (up && !inside) {
+    for (const [x, z] of WALLS_UP) {
+      if (!walked.comesTo({ x, z }, 0.9)) lines.push(`out of reach: ${metres(x)}, ${metres(z)}, ${WALLS.walk} m up`);
+    }
+    return { lines, floor: [walked.open, walked.reached] };
+  }
   if (up) {
     // (no one under it talked to through it: they'd be taken to stand on the hero's own floor)
     for (const { use, name, floor } of KEEP.objects?.([INSIDE.x, INSIDE.z]) ?? []) {
@@ -288,12 +342,19 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
   return { lines, floor: [walked.open, walked.reached] };
 }
 
+/** Whether a triangle's box, seen from above, comes within `PINCH` of `at`. */
+function boxNear(corners: Float32Array, face: number, { x, z }: FloorPoint): boolean {
+  const [ax, bx, cx] = [corners[face * 9], corners[face * 9 + 3], corners[face * 9 + 6]];
+  const [az, bz, cz] = [corners[face * 9 + 2], corners[face * 9 + 5], corners[face * 9 + 8]];
+  return Math.min(ax, bx, cx) < x + PINCH && Math.max(ax, bx, cx) > x - PINCH
+    && Math.min(az, bz, cz) < z + PINCH && Math.max(az, bz, cz) > z - PINCH;
+}
+
 /** What's drawn at a body's height within reach of `at`, a name each. */
-function pinching(parts: readonly Part[], at: FloorPoint): string {
-  const { corners, parts: owners } = facesOf(parts);
+function pinching(parts: readonly Part[], { corners, parts: owners }: Faces, at: FloorPoint): string {
   const found = new Set<string>();
   owners.forEach((owner, face) => {
-    if (parts[owner].trodden) return;
+    if (parts[owner].trodden || !boxNear(corners, face, at)) return;
     for (const triangle of inBand(corners, face)) {
       if (triangle.some(({ x, z }) => Math.hypot(x - at.x, z - at.z) < PINCH)) found.add(parts[owner].name);
     }
@@ -315,9 +376,31 @@ const both = (one: Part, other: Part): string => (
   `${one.name === other.name ? one.name : `${one.name} and ${other.name}`} (${told(one)}; ${told(other)})`
 );
 
-/** The surfaces lying on each other. (What faces down onto the floor, met just under it, is never seen.) */
+/** how far off a fault among the hills is nothing to anyone (m from the middle) */
+const FAR_OFF = 100;
+
+/** how high his eyes come at the most (m): on the tallest of the walls' towers */
+const EYES = 9.5;
+/** Whether a doubled face as big as `area` at `y` is big enough to be seen from the nearest he comes to it. */
+const bigEnough = (area: number, y: number): boolean => area >= SEEN_AREA * Math.max(1, y - EYES) ** 2;
+
+/** Whether a face turned down at (x, y, z) lies on a floor: the ground, or the walls' walk and what's stepped up from it. */
+function onFloor(x: number, y: number, z: number): boolean {
+  const near = [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]];
+  const highest = (up: boolean): number => onStorey(up, () => Math.max(...near.map(([dx, dz]) => groundHeight(x + dx, z + dz))));
+  if (y <= highest(false) + 0.004) return true;
+  return !!upperFloor() && y > WALLS.walk - 0.01 && y <= highest(true) + 0.004;
+}
+
+/** The surfaces lying on each other. (What faces down onto the ground, or under it, is never seen, and two undersides of one
+ *  stone show no seam.) */
 function faceCheck(parts: readonly Part[]): string[] {
-  return sharedPlanes(facesOf(parts)).filter(({ at: [, y] }) => y > 0.0002)
+  return sharedPlanes(facesOf(parts))
+    .filter(({ one, other, area, at: [x, y, z], way }) => {
+      if (Math.hypot(x, z) > FAR_OFF || !bigEnough(area, y)) return false;
+      const alike = materialOf(parts[one].mesh) === materialOf(parts[other].mesh);
+      return way[1] > -0.99 || !(alike || onFloor(x, y, z));
+    })
     .map(({ one, other, area, at, way }) =>
       `${(area * 1e4).toFixed(0)} cm² of ${both(parts[one], parts[other])} at ${at.map(metres).join(', ')}`
       + ` facing ${way.map((n) => n.toFixed(1)).join(', ')}`);
@@ -356,6 +439,16 @@ function clothCheck(room: Room, parts: readonly Part[], secs = WIND.secs): strin
   return [...deepest.values()];
 }
 
+/** How far `from` is off a triangle's box (m). */
+function boxOff(corners: Float32Array, face: number, from: Vec3): number {
+  let squared = 0;
+  for (const [axis, at] of [from.x, from.y, from.z].entries()) {
+    const [a, b, c] = [corners[face * 9 + axis], corners[face * 9 + 3 + axis], corners[face * 9 + 6 + axis]];
+    squared += Math.max(0, Math.min(a, b, c) - at, at - Math.max(a, b, c)) ** 2;
+  }
+  return Math.sqrt(squared);
+}
+
 /** What a light lays on the triangle nearest facing it, for each light over the most it may. */
 function glareCheck(group: Node, parts: readonly Part[]): string[] {
   const { corners, parts: owners } = facesOf(parts);
@@ -370,6 +463,8 @@ function glareCheck(group: Node, parts: readonly Part[]): string[] {
     for (let face = 0; face < owners.length; face++) {
       a.fromArray(corners as unknown as number[], face * 9);
       if (Math.abs(a.x - from.x) + Math.abs(a.z - from.z) > 24) continue;
+      // (square to it at the nearest its box comes, it would still lay less than the most so far)
+      if (light.intensity / boxOff(corners, face, from) ** 2 <= most) continue;
       b.fromArray(corners as unknown as number[], face * 9 + 3);
       c.fromArray(corners as unknown as number[], face * 9 + 6);
       nearestOn(from, a, b, c, nearest);
@@ -422,23 +517,25 @@ export function checkPlace(room: Room, inside: boolean, half: Half): Checked {
   room.update(0, 0);
   group.updateMatrixWorld(true);
   const parts = partsOf(group);
-  return half === 'walk' ? walked(room, parts, inside) : lookedOver(room, parts);
+  return half === 'walk' ? walked(room, parts, inside) : lookedOver(room, parts, inside);
 }
 
 /** The floor walked; its canary a pillar nobody can see. */
 function walked(room: Room, parts: readonly Part[], inside: boolean): Checked {
-  const { lines: walk, floor } = walkCheck(room, parts, inside);
+  const ground = laidOn(parts, inside, false);
+  const { lines: walk, floor } = walkCheck(room, parts, inside, ground);
   const found: Checked = { walk, floor, faces: [], glare: [], cloth: [], seats: [], blind: [] };
-  const spot = inside ? { x: 0, z: 7.5 } : { x: 0, z: 8 };
+  const spot = inside ? { x: 0, z: 7.5 } : { x: 2, z: 9 };
   room.obstacles.push({ ...spot, r: 1.2, h: 2 });
-  if (walkCheck(room, parts, inside).lines.length <= walk.length) found.blind.push('walk');
+  const below = walk.filter((line) => !line.startsWith('upstairs: ') && !line.startsWith('the stair'));
+  if (walkFloor(room, parts, ground, inside, false).lines.length <= below.length) found.blind.push('walk');
   room.obstacles.pop();
   return found;
 }
 
 /** What's drawn looked over; its canaries a light at a wall, a sheet on a wall, a banner pushed back into its wall and
  *  every seat said to be 6 cm higher than it is. */
-function lookedOver(room: Room, parts: Part[]): Checked {
+function lookedOver(room: Room, parts: Part[], inside: boolean): Checked {
   const { group } = room;
   const found: Checked = {
     walk: [], floor: [0, 0], blind: [],
@@ -449,7 +546,7 @@ function lookedOver(room: Room, parts: Part[]): Checked {
   if (!raised.felt || raised.lines.length < raised.felt - found.seats.length) found.blind.push('seats');
   const drawnOut = room.seats.filter(({ entry }) => entry).length;
   if (entryCheck(room.seats, room.obstacles, 3).length < drawnOut) found.blind.push('ways in to the seats');
-  const big = parts.find(({ name, mesh }) => name.includes('west') && mesh.geometry.type !== '' && !mesh.name)!;
+  const big = parts.find(({ name, mesh }) => name.includes(inside ? 'west' : 'castle wall 2') && mesh.geometry.type !== '' && !mesh.name)!;
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);
   twin.matrixWorld.copy(big.mesh.matrixWorld);
   if (!faceCheck([big, { ...big, mesh: twin }]).length) found.blind.push('faces');

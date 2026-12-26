@@ -1,15 +1,24 @@
 // What the castle's ward and its keep are both furnished with: boxes, drums and poles in the castle's materials, and
 // the barrels, crates, sacks, buckets, banners and lamps that stand about in both (yard.ts, keepRooms.ts).
+import { within, type Frame } from '../../data/castlePlan';
 import { Mesh, Node, PointLight, Vec3, type Geometry, type InstancedMesh, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
 import { boxWithUV, staticShadow, type Updater } from '../propKit';
 import type { Seat } from '../seatKit';
-import { piece } from '../solids';
+import { piece, standing, type Standing } from '../solids';
 import type { CastleMats } from './mats';
 
-/** What a part of the castle is built into. */
-export interface Yard { group: Node; mats: CastleMats; obstacles: Obstacle[]; updaters: Updater[]; seats?: Seat[] }
+/** What a part of the castle is built into. `floorAt`: the height of its ground, where that isn't level at 0 (the ward's:
+ *  data/castlePlan.ts `groundAt`). */
+export interface Yard {
+  group: Node;
+  mats: CastleMats;
+  obstacles: Obstacle[];
+  updaters: Updater[];
+  seats?: Seat[];
+  floorAt?: (x: number, z: number) => number;
+}
 /** a light's colour, how bright it is and how far it reaches (m) */
 export interface LightSpec { color: number; intensity: number; reach: number }
 
@@ -53,12 +62,49 @@ export function pole(node: Node, a: Vec3, b: Vec3, r: number, material: Material
   mesh.quaternion.setFromUnitVectors(new Vec3(0, 1, 0), along.normalize());
   return mesh;
 }
-/** a piece's node at (x, z), turned `turn` */
+/** a piece's node on the ground at (x, z), turned `turn` */
 export function at(yard: Yard, name: string, x: number, z: number, turn = 0): Node {
   const node = piece(yard.group, name);
-  node.position.set(x, 0, z);
+  node.position.set(x, yard.floorAt?.(x, z) ?? 0, z);
   node.rotation.y = turn;
   return node;
+}
+/** `node` stood round on the ground it's on (`at`). */
+export const stand = (yard: Yard, node: Node, how: Standing = {}): Obstacle[] =>
+  standing(node, yard.group, yard.obstacles, { floor: node.position.y, ...how });
+
+/** A place in the ward by its own frame (data/castle.ts `PLACES`): what stands in it is `left` and `out` of its middle, or of
+ *  the wall its back is to, and turned from its own way. */
+export interface Nook {
+  /** a piece's node in it, on the ground (`at`) */
+  at(name: string, left: number, out: number, turn?: number): Node;
+  /** a point of it in the ward, `y` over the ground its middle is on */
+  spot(left: number, y: number, out: number): Vec3;
+  light(spec: LightSpec, left: number, y: number, out: number, casts?: boolean): PointLight;
+  /** a body kept `r` m off a point of it, by what's `h` high there */
+  keepOff(left: number, out: number, r: number, h: number): void;
+}
+export function nook(yard: Yard, frame: Frame): Nook {
+  const floor = yard.floorAt?.(frame.x, frame.z) ?? 0;
+  const spot = (left: number, y: number, out: number): Vec3 => {
+    const { x, z } = within(frame, left, out);
+    return new Vec3(x, floor + y, z);
+  };
+  return {
+    spot,
+    at(name, left, out, turn = 0) {
+      const { x, z } = within(frame, left, out);
+      return at(yard, name, x, z, frame.turn + turn);
+    },
+    light(spec, left, y, out, casts) {
+      const { x, y: high, z } = spot(left, y, out);
+      return light(yard, spec, x, high, z, casts);
+    },
+    keepOff(left, out, r, h) {
+      const { x, z } = within(frame, left, out);
+      yard.obstacles.push({ x, z, r, h });
+    },
+  };
 }
 
 /** A light of the castle's at (x, y, z), casting its still shadows where `casts`. */
