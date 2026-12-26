@@ -10,6 +10,7 @@ import {
 import { beaker, bowl, pitcher, tallJug } from './potForms';
 import { clayMaterial } from './pottery';
 import { standing } from './solids';
+import { cottageDetails } from './cottageHearth';
 
 const dyes = {
   apiary: [0xbd862d, 0x364533, 0xf5d58e],
@@ -373,12 +374,17 @@ function mantel(id: Home, { g, M, rng }: Build, colours: Material[]) {
       c.fillRect(rng() * w - 320, rng() * h - 192, 2, 2);
     }
   });
+  // The family's small glazed crest hangs over the doorway. Keep the full
+  // landscape or wax frames on the opposite wall, above the fire.
+  const panel = piece(onWall(g, id, 'front'), 'family crest');
+  panel.position.set(0, 1.42, -0.19);
+  panel.scale.setScalar(0.57);
   tile.mesh.position.set(0, 2.15, 0.661);
-  back.add(tile.mesh);
-  box(back, 1.48, 0.947, 0.022, 0, 1.68, 0.644, M.oak);
+  panel.add(tile.mesh);
+  box(panel, 1.48, 0.947, 0.022, 0, 1.68, 0.644, M.oak);
   for (const s of [-1, 1]) {
-    box(back, 0.033, 0.89, 0.014, s * 0.698, 1.705, 0.657, M.brass);
-    box(back, 1.442, 0.032, 0.014, 0, 2.13 + s * 0.448, 0.657, M.brass);
+    box(panel, 0.033, 0.89, 0.014, s * 0.698, 1.705, 0.657, M.brass);
+    box(panel, 1.442, 0.032, 0.014, 0, 2.13 + s * 0.448, 0.657, M.brass);
     for (let k = 0; k < 4; k++) {
       const x = s * (0.93 - 0.093 * k), h = 0.068 + rng() * 0.19;
       drum(back, 0.038, 0.046, h, x, 1.45, 0.819, k === 0 ? M.brass : M.wax);
@@ -391,25 +397,12 @@ function mantel(id: Home, { g, M, rng }: Build, colours: Material[]) {
   }
 }
 
-// Tied linen curtains, folds over the rod, and a pair of herb pots in the window.
-function lightsAndLeaves(side: Node, b: Build, colours: Material[], id: Home) {
+// A pair of herb pots below the window, clear of the tied curtains.
+function windowHerbs(side: Node, b: Build, colours: Material[], id: Home) {
   const { M, rng } = b;
   const muted = new LitMaterial({ color: id === 'orchard' ? 0x728848 : 0x406e43, roughness: 0.88 });
   const bright = new LitMaterial({ color: 0x93a64d, roughness: 0.9 });
-  const low = id === 'apiary' ? 1.34 : id === 'pottery' ? 1.57 : 1.09;
-  box(side, 1.97, 0.055, 0.065, 0, 2.473, 0.126, M.oak);
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 8; i++) {
-      const x = s * (0.43 + i * 0.048), z = 0.125 + (i % 2) * 0.034;
-      const d = (0.675 - Math.abs(x)) * 0.62;
-      const pane = cushion(side, colours[0], x + s * d / 2, 2.125, z, 0.088, 0.81, 0.074);
-      pane.rotation.z = s * d * 1.31;
-      const end = low + i * 0.014;
-      cushion(side, colours[0], x + s * d * 0.6, (1.75 + end) / 2, z, 0.083, 1.83 - end, 0.077).rotation.z = -d * s * 1.6;
-      drum(side, 0.024, 0.026, 0.06, x, 2.46, z, M.brass);
-    }
-    cushion(side, colours[2], 0.643 * s, 1.754, 0.148, 0.301, 0.07, 0.161);
-    drum(side, 0.014, 0.047, 0.104, 0.62 * s, 1.583, 0.222, colours[2]);
     const x = s * 0.318;
     box(side, 0.25, 0.043, 0.248, x, 1.129, 0.142, M.oak);
     drum(side, 0.093, 0.068, 0.129, x, 1.172, 0.144, colours[1]);
@@ -442,13 +435,14 @@ export function* cottageRoom(id: Home, group: Node) {
   hearth(g, M, new Vec3(0, 0, -hz), 0, high, b.updaters, obstacles);
   mantel(id, b, colours);
   M.plaster.color.setHex({ apiary: 0xf1d096, dyehouse: 0xeab6a1, gardener: 0xd6cea3, orchard: 0xd7dfad, pottery: 0xc6d8cf }[id]);
+  cottageDetails(id, g, M, colours);
   chandelier(g, M, 0, high - CHANDELIER_DROP, 0, high - RIDGE_UNDER);
   yield;
   for (const side of [-1, 1]) {
     quarters(id, side, b, colours, clay);
     if (id !== 'pottery' || side > 0) bedside(id, onWall(g, id, 'front', -side * (hx - 1.43)), M, colours, side);
     const wall = onWall(g, id, side < 0 ? 'west' : 'east');
-    lightsAndLeaves(wall, b, colours, id);
+    windowHerbs(wall, b, colours, id);
     for (const end of [-1, 1]) lantern(wall, M, end * 1.41, 2.12, 0, 0, 1);
     const cupboard = onWall(g, id, 'back', side * (hx - 1.4));
     cupboard.name = 'pantry';
@@ -465,6 +459,18 @@ export function* cottageRoom(id: Home, group: Node) {
     }
     const first = id === 'orchard' ? 2 : 0;
     for (const x of [-0.93, 0.93]) box(cupboard, 0.075, 2.15 - first * 0.68, 0.42, x, first * 0.68, 0.29, M.oak);
+    // The orchard shelves hang over beds. The standing dressers have drawers below their bottom shelf.
+    if (!first) {
+      box(cupboard, 1.78, 0.408, 0.36, 0, 0.039, 0.27, M.panel);
+      const drawers = id === 'gardener' ? 5 : id === 'dyehouse' ? 3 : 2;
+      const width = 1.76 / drawers;
+      for (let i = 0; i < drawers; i++) {
+        const x = (i - (drawers - 1) / 2) * width;
+        box(cupboard, width - 0.018, 0.344, 0.039, x, 0.071, 0.469, M.oak);
+        box(cupboard, width - 0.081, 0.253, 0.014, x, 0.116, 0.493, M.panel);
+        drum(cupboard, 0.034, 0.021, 0.052, x, 0.222, 0.525, M.brass, 8).rotation.x = Math.PI / 2;
+      }
+    }
     for (let row = first; row < 4; row++) {
       const y = 0.51 + row * 0.54;
       box(cupboard, 1.88, 0.063, 0.42, 0, y - 0.063, 0.29, M.panel);
