@@ -2,7 +2,8 @@
 // each of its wares pictured close up (the bow wall with its bow, quiver and crossed swords over a shield, the weapon
 // rack, the shields, the armour, the sacks and the cloth, the strongbox, the lanterns), and the shop as the player
 // sees it over the shoulder and from above. Read: what the shop costs (the engine's draws and triangles from both
-// views, and its own triangles and vertex bytes, the wares' apart), held to `SHOP_BUDGET`; each thing hung on a wall
+// views, and its own triangles and vertex bytes, each part's apart), held to `SHOP_BUDGET` with the shop stocked for
+// one day whatever the date (`SHOP_DAY`); each thing hung on a wall
 // against what's drawn behind it (`userData.hung`, its points nearest the wall recorded as it's built: rays from each
 // to the wall as drawn, its plaster, wainscot and timbers: within `FLUSH` of something behind it, and no further into
 // the wall than `INTO`); and each thing resting on a peg, a shelf or the scrolls under it read down onto them
@@ -16,9 +17,15 @@ import {
 import type { Lab, Pictured, Report, ViewName } from './lab';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
+import { holdShopClock } from '../../../src/game/decorShop';
 import { enterRoom } from '../../../src/game/rooms';
+import { setsWhole } from '../../../src/world/chessFar';
 import { drawnInShadowsOnly } from '../../../src/world/culling';
-import { rayChunks } from './rayChunks';
+import { CURIOS_BUILT } from '../../../src/world/curiosBuilt';
+import { ghostOf } from '../../../src/world/roomGhosts';
+import { MeshBoxes, rayChunks } from './rayChunks';
+import { SHOP_DAY } from './shopDay';
+import { compiledFirst, detailMade } from './villageSweep';
 import { stand, viewAs } from './houses';
 import { toVillage } from './village';
 import type * as ShopArms from '../../../src/world/shopArms';
@@ -60,18 +67,18 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'shop-rack-hilts', facing: WEST, at: [-4.3, 1.15, 0.5], distance: 1.0 },
   { label: 'shop-rack-axes', facing: WEST, at: [-4.3, 1.42, -0.44], distance: 1.0 },
   { label: 'shop-cloth-bolts', facing: WEST, at: [-4.25, 0.6, 1.45], distance: 1.6 },
-  { label: 'shop-sacks', facing: FRONT, at: [-3.2, 0.3, 2.95], distance: 1.6 },
+  { label: 'shop-sacks', facing: FRONT, at: [2.15, 0.3, 3.3], distance: 1.0 },
   { label: 'shop-east-shields', facing: EAST, at: [4.5, 1.6, -1.5], distance: 2.0 },
   { label: 'shop-east-shield-pegs', facing: EAST, at: [4.5, 1.45, -1.52], distance: 0.9 },
   { label: 'shop-armour', facing: EAST, at: [3.7, 1.15, -0.75], distance: 2.2 },
   { label: 'shop-armour-helm', facing: EAST, at: [3.7, 1.55, -0.75], distance: 0.8 },
   { label: 'shop-mannequin', facing: FRONT, at: [3.25, 1.1, 2.45], distance: 2.0 },
-  { label: 'shop-door-shield-west', facing: FRONT, at: [1.35, 1.7, 3.7], distance: 1.5 },
-  { label: 'shop-door-shield-east', facing: FRONT, at: [-1.35, 1.7, 3.7], distance: 1.5 },
+  { label: 'shop-door-shield-west', facing: FRONT, at: [1.35, 1.95, 3.7], distance: 1.5 },
+  { label: 'shop-door-shield-east', facing: FRONT, at: [-1.35, 1.95, 3.7], distance: 1.5 },
   { label: 'shop-wall-lantern', facing: WEST, at: [-4.2, 2.3, 3.3], distance: 1.1 },
   { label: 'shop-strongbox', facing: FRONT, at: [1.7, 0.4, 2.0], distance: 2.3 },
-  { label: 'shop-scroll-rack', facing: FRONT, at: [-3.4, 1.1, 3.55], distance: 1.8 },
-  { label: 'shop-scrolls', facing: FRONT, at: [-3.4, 1.35, 3.5], distance: 0.8 },
+  { label: 'shop-scroll-rack', facing: FRONT, at: [1.48, 1.35, 3.55], distance: 2.2 },
+  { label: 'shop-scrolls', facing: FRONT, at: [1.48, 1.12, 3.5], distance: 0.8 },
   { label: 'shop-potions', facing: EAST, at: [4.4, 1.38, 2.6], distance: 1.4 },
   { label: 'shop-duster', facing: BACK, at: [1.95, 1.38, -2.42], distance: 1.0 },
   { label: 'shop-shelves', facing: BACK, at: [-1.25, 1.6, -3.7], distance: 2.2 },
@@ -82,6 +89,8 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'shop-showpiece-sword', facing: BACK, at: [0, 1.85, -3.72], distance: 1.6 },
   { label: 'shop-showpiece-hilt', facing: BACK, at: [0, 2.2, -3.72], distance: 0.6 },
   { label: 'shop-table-helm', facing: BACK + 0.4, at: [-1.9, 1.05, 1.42], distance: 0.9 },
+  { label: 'shop-packing-crates', facing: WEST + 0.7, at: [-1.14, 0.45, 1.22], distance: 1.9 },
+  { label: 'shop-packing-crate-corner', facing: WEST + 0.7, at: [-0.9, 0.5, 1.4], distance: 0.8 },
   { label: 'shop-hanging-lantern', facing: BACK, at: [-2.6, 2.45, 0.6], distance: 1.1 },
 ];
 
@@ -104,14 +113,25 @@ const IN_THE_ROOM: Stand = { label: 'shop-player-room', at: [0.6, 1.8], facing: 
  *  shelves behind Odo made again (their bottles, boxes and jars, `world/shopShelves.ts`) 360 draws and 400 thousand
  *  triangles, the room 339 thousand and 20.0 MB, and the shelves' labels' atlas (the potions' too) 0.67 MB on the GPU.
  *  With the gems cut as stones (`world/cutGems.ts`: 80 to 96 triangles a stone where a lathe's was 64, 17 in the
- *  shop, three more in the bowl) the room 346.6 thousand, at most 318 draws. */
-const SHOP_BUDGET = { draws: 380, triangles: 408_000, roomTriangles: 347_000, roomMegabytes: 21 };
+ *  shop, three more in the bowl) the room 346.6 thousand, at most 318 draws.
+ *
+ *  Raised on main of 26 Dec for what was put in the shop since, on purpose, and never read here: 382 draws, 428
+ *  thousand triangles, the room 725 thousand and 39.2 MB. Of the room's, by the parts the report lists:
+ *  - the chess board 246 thousand and 10.2 MB (#1378, its pieces carved finer in #1713): the set at rest 109, as #1713
+ *    has it, and every piece apart, hidden till a game is played, 134;
+ *  - the held day's curios on their stands 60 thousand and 4.5 MB (#1554, #1617), and 8 to 26 draws by the day;
+ *  - the packing crates 25 thousand and 1.6 MB (#1463; 55 and 3.8 as they were built), and their own shadows' draws;
+ *  - Odo 166 thousand: some 7 more than at #992, his outfit's (#1447). */
+const SHOP_BUDGET = { draws: 390, triangles: 437_000, roomTriangles: 732_000, roomMegabytes: 40 };
+
+/** frames a hero stands before a view is counted: held still, he's merged a slice a frame */
+const STILL_FRAMES = 20;
 
 /** how many of the room's heaviest meshes are named */
 const HEAVIEST = 14;
 
-/** the shop's parts whose cost is said apart, by their groups' names (those a tree has) */
-const PARTS = ['shop wares', 'bow wall', 'rack arms', 'east shields', 'door shields', 'strongbox'];
+/** how many of the room's parts have their cost said, the heaviest first */
+const PARTS_SAID = 14;
 
 /** how near something behind it a hung thing must come (m), and how far into its wall it may go */
 const FLUSH = 0.015;
@@ -156,11 +176,25 @@ interface Resting {
   points?: Float32Array;
 }
 
+/** What a ray met: where (the room's frame), how far along, the material it was built in and the part it's of. */
+interface Met {
+  at: Vec3;
+  distance: number;
+  material: Material;
+  part: string;
+}
+
+/** The name of the room's part a mesh is of: its own, or the nearest over it that has one. */
+function partName(mesh: Node): string {
+  for (let at: Node | null = mesh; at; at = at.parent) if (at.name.trim()) return at.name;
+  return 'unnamed';
+}
+
 /** Rays through the room as it's drawn: its meshes (not what the shadow map alone draws, nor a skinned body), cut
  *  into chunks, cast in the room's own frame. */
 class RoomRays {
   private readonly caster = new Raycaster();
-  private readonly chunks: Mesh[];
+  private readonly chunks: MeshBoxes;
   private readonly toWorld: Mat4;
   private readonly toRoom: Mat4;
 
@@ -171,21 +205,25 @@ class RoomRays {
       if (!mesh.isMesh || drawnInShadowsOnly(mesh) || (mesh as SkinnedMesh).isSkinnedMesh) return;
       meshes.push(mesh);
     });
-    this.chunks = rayChunks(meshes);
+    this.chunks = new MeshBoxes(rayChunks(meshes));
     this.toWorld = room.matrixWorld.clone();
     this.toRoom = room.matrixWorld.clone().invert();
   }
 
   /** What a ray from `from` going `way` (the room's frame) meets between `near` and `far`, nearest first, each its
-   *  point in the room's frame and the material it's drawn in. */
-  meets(from: Vec3, way: Vec3, near: number, far: number): { at: Vec3; distance: number; material: Material }[] {
-    this.caster.set(from.clone().applyMatrix4(this.toWorld), way.clone().transformDirection(this.toWorld));
+   *  point in the room's frame and the material it was built in: a room's walls and furniture are drawn in ghosts'
+   *  copies of theirs (`ghostOf`), and read by those no wall was the shell's, nor a peg the oak a thing rests on. */
+  meets(from: Vec3, way: Vec3, near: number, far: number): Met[] {
+    const origin = from.clone().applyMatrix4(this.toWorld);
+    const direction = way.clone().transformDirection(this.toWorld);
+    this.caster.set(origin, direction);
     this.caster.near = near;
     this.caster.far = far;
-    return this.caster.intersectObjects(this.chunks, false).map((hit) => ({
+    return this.caster.intersectObjects(this.chunks.along(origin, direction, far), false).map((hit) => ({
       at: hit.point.clone().applyMatrix4(this.toRoom),
       distance: hit.distance,
-      material: (hit.object as Mesh).material as Material,
+      material: ghostOf((hit.object as Mesh).material as Material),
+      part: partName((hit.object as Mesh).userData.chunkOf ?? hit.object),
     }));
   }
 }
@@ -198,10 +236,12 @@ function pointsOf(points: Float32Array): Vec3[] {
 }
 
 /** A hung thing as read against its wall: how far into the wall its deepest point goes (under 0 into it), how near
- *  something behind it its nearest point comes, and how many of its points found the wall behind them. */
+ *  something behind it its nearest point comes, how many of its points found the wall behind them, and the part its
+ *  deepest was read against (the wall, or a thing of the wall's materials stood before it). */
 interface WallReading {
   name: string;
   deepest: number;
+  against: string;
   nearest: number;
   read: number;
 }
@@ -211,7 +251,7 @@ interface WallReading {
 function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallReading {
   const axis = thing.axis === 'x' ? 0 : 2;
   const toWall = new Vec3().setComponent(axis, -thing.inward);
-  const reading: WallReading = { name: thing.name, deepest: Infinity, nearest: Infinity, read: 0 };
+  const reading: WallReading = { name: thing.name, deepest: Infinity, against: 'nothing', nearest: Infinity, read: 0 };
   for (const point of pointsOf(thing.points!)) {
     const from = point.clone().setComponent(axis, thing.face + thing.inward * FROM_ROOM);
     const wall = rays.meets(from, toWall, 0, FROM_ROOM + 0.2).find((hit) => shell.includes(hit.material));
@@ -219,7 +259,10 @@ function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallRe
     reading.read++;
     const gap = (point.getComponent(axis) - wall.at.getComponent(axis)) * thing.inward;
     const behind = rays.meets(point, toWall, NEAR, 0.2)[0];
-    reading.deepest = Math.min(reading.deepest, gap);
+    if (gap < reading.deepest) {
+      reading.deepest = gap;
+      reading.against = wall.part;
+    }
     reading.nearest = Math.min(reading.nearest, gap, behind ? behind.distance : Infinity);
   }
   return reading;
@@ -265,6 +308,27 @@ function costOf(root: Node): GeometryCost {
   return cost;
 }
 
+/** The room's parts by their names, each its cost, the heaviest first: what grew, once a budget is passed. */
+function partsOf(room: Node): { name: string; cost: GeometryCost }[] {
+  const folk = new Set(folkIn(room));
+  const parts = new Map<string, GeometryCost>();
+  for (const child of room.children) {
+    const name = folk.has(child) ? 'Odo' : child.name.trim() || 'unnamed';
+    const cost = costOf(child);
+    const sum = parts.get(name) ?? { triangles: 0, bytes: 0 };
+    parts.set(name, { triangles: sum.triangles + cost.triangles, bytes: sum.bytes + cost.bytes });
+  }
+  return [...parts].map(([name, cost]) => ({ name, cost })).sort((a, b) => b.cost.bytes - a.cost.bytes);
+}
+
+/** The room as its cost is read: its chess set under every triangle (from afar it's drawn from fewer, and the reading
+ *  followed the camera), and the curios its build made for the browser's own day let go, which the held day never
+ *  takes up. */
+function readyToWeigh(room: Node): void {
+  setsWhole(room);
+  room.getObjectByName(CURIOS_BUILT)?.removeFromParent();
+}
+
 /** Each of the shop's arms built alone (shopArms.ts) and its triangles: what each thing costs. Its materials are
  *  stand-ins (a count reads none of them). */
 function eachThing(arms: typeof ShopArms): string {
@@ -308,6 +372,15 @@ function heaviest(room: Node, count: number): string {
 function drawnNow(): { draws: number; triangles: number } {
   const stats = RUST.bridge?.stats;
   return { draws: stats?.draws ?? 0, triangles: stats?.triangles ?? 0 };
+}
+
+/** The view's frames gone still: the fewer triangles a chess set across the room is drawn from made (`detailMade`: a
+ *  view was counted with its set whole in one run and not in the next, 317 thousand triangles and 411), no pipeline
+ *  still compiling, whose draws are left out, and the hero stood long enough to be merged. */
+async function goneStill(lab: Lab): Promise<void> {
+  await detailMade(lab);
+  await compiledFirst(lab);
+  await lab.step(STILL_FRAMES);
 }
 
 /** The shop's room's group, shown. */
@@ -357,6 +430,7 @@ async function asSeen(lab: Lab, place: Stand, lines: string[], moments: Pictured
   const drawn: number[] = [];
   for (const view of ['third', 'top'] as const) {
     await viewAs(lab, view);
+    await goneStill(lab);
     moments.push(await lab.screen(`${place.label}-${view}`));
     const frame = drawnNow();
     lines.push(`${place.label} ${view === 'top' ? 'from above' : 'over the shoulder'}: `
@@ -400,7 +474,9 @@ function readHung(hung: Hung[], rests: Resting[], shell: Material[], rays: RoomR
   for (const reading of readings) {
     if (reading.read === 0) problems.push(`${reading.name}: no wall found behind it`);
     else if (reading.nearest > FLUSH) problems.push(`${reading.name} stands ${cm(reading.nearest)} cm off its wall`);
-    if (reading.deepest < -INTO) problems.push(`${reading.name} goes ${cm(-reading.deepest)} cm into its wall`);
+    if (reading.deepest < -INTO) {
+      problems.push(`${reading.name} goes ${cm(-reading.deepest)} cm into its wall (${reading.against})`);
+    }
   }
   const resting = rests.filter((thing) => thing.points);
   const drops = resting.map((thing) => ({ name: thing.name, drop: dropOnto(thing, rays) }));
@@ -454,6 +530,16 @@ function plantBall(room: Node): Mesh {
 }
 
 export async function shop(lab: Lab, options: ShopOptions): Promise<Report> {
+  holdShopClock(SHOP_DAY);
+  try {
+    return await readShop(lab, options);
+  } finally {
+    holdShopClock(null);
+  }
+}
+
+/** The shop pictured, costed and read, stocked for the day held. */
+async function readShop(lab: Lab, options: ShopOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;
   enterRoom('merchant');
@@ -468,10 +554,8 @@ export async function shop(lab: Lab, options: ShopOptions): Promise<Report> {
     ...await asSeen(lab, OVER_THE_SHOULDER, lines, moments),
     ...await asSeen(lab, IN_THE_ROOM, lines, moments),
   ];
-  for (const name of PARTS) {
-    const part = room.getObjectByName(name);
-    if (!part) continue;
-    const cost = costOf(part);
+  readyToWeigh(room);
+  for (const { name, cost } of partsOf(room).slice(0, PARTS_SAID)) {
     lines.push(`${name}: ${Math.round(cost.triangles)} triangles, ${(cost.bytes / 1e6).toFixed(2)} MB`);
   }
   lines.push(`the heaviest meshes: ${heaviest(room, HEAVIEST)}`);

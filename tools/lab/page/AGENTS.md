@@ -298,16 +298,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   of slits as wide as the walk: one slit crossed a square in a few frames and no square read it. A thin pixel counts
   only on a line of them (`runsOn`): an edge's stair and a notch's point, which every silhouette has, read the
   palisade's tips as much as its slits once those were backed.
-- `shop.ts`: a hung thing is read by rays against the room as drawn (`RoomRays`: its meshes cut into chunks, not
-  what the shadow map alone draws): from each of its points nearest the wall, the wall's face behind it (the first of
-  the shell's materials, `userData.shell`, a ray from the room meets: the wainscot's rail stands 7 cm proud of the
-  plaster, and a shield read against the plaster's plane passed while its foot stood behind the rail) and what's
-  behind it toward the wall. A resting thing is read down from points along its undersides onto what holds it (by
-  its material), each ray started 2 mm up inside it and a fraction of a millimetre aside: started on the point, a
-  touch at no distance was left out, and a ray through a corner two triangles share missed both (a pile's scrolls
-  touch corner to corner). Points from its corners alone missed a scroll lying along a shorter one (a cylinder's
-  corners are at its ends), and its lowest points by the floor's cells lost a strap's top on its peg to its runs.
-  The canary moves the records' points (off the wall further than a thing is thick: they're cast from through it).
+- `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
+  [`commands/shop.md`](../commands/shop.md): read it before changing it.
 - `shownMaterials.ts`: what asked for a pipeline first in `perf`'s timed frames: the materials on meshes shown (their
   whole chain visible) at the frame against at its phase's start, and for each node under the scene they're on where
   it stands and the stack of its `scene.add` (`watchAdds`, from the measure's set-up on). A late pipeline's own
