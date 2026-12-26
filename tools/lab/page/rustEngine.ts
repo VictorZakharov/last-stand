@@ -121,17 +121,38 @@ async function gpuOver(lab: Lab, frames: number): Promise<number> {
   return median(times);
 }
 
-/** The hero stood where the command asks, its foes before him. */
 /** the frames the view is given to settle after the camera is turned */
 const TURN_FRAMES = 30;
 
+/** The camera turned as the command asks, and the view given time to settle. */
+async function turnedAs(lab: Lab, { turned }: RustCommand): Promise<void> {
+  if (turned === undefined) return;
+  faceCamera((turned * Math.PI) / 180 - Math.PI);
+  await lab.step(TURN_FRAMES);
+}
+
+/** The hero in a room, where the command stands him in it: at its door unless it says. */
+async function standInRoom(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
+  const said = await inAndOut(lab, command.room as RoomId, problems);
+  if (command.at) {
+    const [x, z] = command.at;
+    G.player.place(new Vec3(x, 0, z), G.player.facing);
+    await lab.step(TURN_FRAMES);
+    const { pos } = G.player;
+    const off = Math.hypot(pos.x - x, pos.z - z);
+    if (off > 0.5) problems.push(`he was stood at ${x},${z} and is ${off.toFixed(1)} m from it: something's in the way`);
+  }
+  await turnedAs(lab, command);
+  return `the ${command.room}'s room${command.at ? ` at ${command.at.join(',')}` : ''} (${said})`;
+}
+
+/** The hero stood where the command asks, its foes before him. */
+
 async function stand(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
-  await standAt(lab, command);
-  if (command.turned !== undefined) {
-    faceCamera((command.turned * Math.PI) / 180 - Math.PI);
-    await lab.step(TURN_FRAMES);
-  }
+  // (with a room, where he stands and how he's turned are the room's)
+  await standAt(lab, command.room ? { ...command, at: undefined } : command);
+  if (!command.room) await turnedAs(lab, command);
   lab.wield({ wear: command.wear, rarity: command.rarity });
   levelsBefore = command.levels.length && RUST.bridge ? await gpuOver(lab, LEVEL_FRAMES) : undefined;
   for (const level of command.levels) {
@@ -153,7 +174,7 @@ async function stand(lab: Lab, command: RustCommand, problems: string[]): Promis
     boss.dazed = 999;
   }
   if (command.heroes) return heroSelectionSaid();
-  if (command.room) return `the ${command.room}'s room (${await inAndOut(lab, command.room as RoomId, problems)})`;
+  if (command.room) return standInRoom(lab, command, problems);
   return command.village ? 'the village' : `${G.arena.biome}${command.foes ? `, ${command.foes} foes` : ''}`;
 }
 
