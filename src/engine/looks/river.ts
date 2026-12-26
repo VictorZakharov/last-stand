@@ -48,10 +48,11 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let xz = in.world.xz;
   let down = normalize(in.c0.zw + vec2f(1e-5));
   let side = vec2f(-down.y, down.x);
-  // Sweep the broad waves downstream, with shorter waves crossing on a bias.
-  // Carry the fine ripples with the swell and soften them where a pixel covers several.
-  let flow = p - vec2f(1.82 * t, 0.0);
-  let swell = river_noise((flow - vec2f(0.08 * t, 0.0)) * vec2f(1.15, 2.5));
+  // A slow eddy bends successive ripples across the current. Offset the moving
+  // coordinates rather than scaling time by position, which stretches them as time passes.
+  let eddy = river_noise(RIVER_TURN * vec2f(p.x * 0.84 - t * 0.46, p.y * 1.24));
+  let flow = p - vec2f(1.82 * t, 0.0) + vec2f(eddy.z * 0.085, -eddy.y * 0.07);
+  let swell = river_noise((flow - vec2f(0.08 * t, 0.0)) * vec2f(1.65, 2.3));
   let crossWave = river_noise(RIVER_TURN * (flow * vec2f(3.8, 2.1)) + vec2f(t * 0.24, 0.0));
   let small = river_noise(flow * vec2f(7.0, 5.0) + vec2f(swell.x, crossWave.x) * 1.1);
   let chop = river_noise(flow * vec2f(14.0, 19.0) + small.x);
@@ -65,7 +66,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     + chop.yz * 0.06 * detail;
   var tilt = (down * slope.x + side * slope.y) * mix(0.48, 1.0, deep);
   var white = 0.0;
-  let lace = river_noise(flow * vec2f(4.2, 13.0) + swell.x).x * 0.59 + chop.x * 0.41;
+  let lace = river_noise(RIVER_TURN * (flow * vec2f(6.0, 9.0)) + vec2f(crossWave.x, small.x)).x * 0.64 + chop.x * 0.36;
   // (the stones it breaks round: a collar of foam, and a wake drawn out below each)
   for (var k = 0; k < 8; k++) {
     let stone = m.c[3 + k];
@@ -81,12 +82,12 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     let front = 1.0 - smoothstep(-stone.z, stone.z, along);
     let collar = 1.0 - smoothstep(0.015, 0.14 + front * 0.15, d);
     let past = max(0.0, along);
-    let curl = (swell.x - 0.5) * min(0.42, past * 0.36);
-    let arm = abs(across + curl) - stone.z - past * 0.16;
-    let wake = smoothstep(-0.1, 0.22, along) * exp(-past * 0.95);
+    let curl = (swell.x - 0.5 + 0.32 * eddy.y) * min(0.5, past * 0.54);
+    let arm = abs(across + curl) - stone.z - past * (0.09 + 0.17 * crossWave.x);
+    let wake = smoothstep(-0.1, 0.22, along) * exp(-past * 1.24);
     let tail = wake * (1.0 - smoothstep(0.02, 0.15 + past * 0.06, abs(arm)));
     let froth = max(collar * (0.68 + front * 0.42), tail * 0.9);
-    white = max(white, froth * (0.19 + 0.81 * smoothstep(0.31, 0.75, lace)));
+    white = max(white, froth * (0.12 * collar + 0.88 * smoothstep(0.35, 0.76, lace)));
     tilt += off / max(distance, 0.02) * collar * 0.19
       + side * sign(across) * tail * sin(arm * 26.0 + small.x * 2.0) * 0.24;
   }
@@ -132,11 +133,13 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let facing = clamp(dot(normal, view), 0.0, 1.0);
   let sky = m.c[0].y;
   let rim = (1.0 - smoothstep(0.02, 0.16, edge)) * smoothstep(0.38, 0.72, lace);
-  let streak = river_noise(vec2f(flow.x * 0.72, p.y * 8.0 + swell.x * 1.4)).x;
-  let riffle = smoothstep(0.66, 0.91, streak) * smoothstep(0.37, 0.76, lace) * deep;
-  white = min(0.9, max(white, rim * 0.48) + riffle * 0.34);
+  // Away from obstacles only the tips of crossing ripples catch white.
+  // Use their changing heights rather than drawing long parallel strips of foam.
+  let tips = smoothstep(0.61, 0.86, crossWave.x * 0.55 + small.x * 0.45);
+  let riffle = tips * smoothstep(0.42, 0.76, lace) * deep;
+  white = min(0.9, max(white, rim * 0.48) + riffle * 0.19);
   // Keep the gravel visible at the bank. Across the deeper channel, alternate
-  // dark troughs with streaks of reflected sky on the faces turned to the viewer.
+  // dark troughs with patches of reflected sky on the faces turned to the viewer.
   let glance = pow(1.0 - facing, 3.2);
   let reflected = reflect(-view, normal).y;
   let shine = smoothstep(0.16, 0.74, reflected);
@@ -144,7 +147,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let shallows = (*s).base.rgb * vec3f(2.0, 2.2, 1.75);
   let channel = (*s).base.rgb * vec3f(0.53, 1.05, 1.32) * (0.66 + 0.65 * swell.x);
   let body = mix(shallows, channel, deep);
-  let veil = mix(0.12, 0.53, deep) + deep * (streak - 0.5) * 0.13;
+  let veil = mix(0.12, 0.53, deep) + deep * (crossWave.x - 0.5) * 0.09;
   let cover = mix(veil, 0.96, glance);
   (*s).base = vec4f(mix(body, vec3f(0.72, 0.8, 0.8), white), mix(cover, 0.96, white));
   let silver = (0.1 + 0.9 * sky) * (0.42 + 0.58 * deep);
