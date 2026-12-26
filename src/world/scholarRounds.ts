@@ -1100,6 +1100,10 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       const hero = heroOn(at);
       if (decides()) {
         if (!hero || waited > PATIENCE) {
+          // (looked for by his way again at once: the last look, a moment old, still had the hero there, so his walk ended
+          // where it began and he found room again, over and over in the one frame: the game stood still)
+          lookedAt = -Infinity;
+          lookOut();
           say({ room: !hero });
           return !hero;
         }
@@ -1119,6 +1123,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     yield* walkTo(at);
     while (stoppedShortOf(at)) {
       if (!(yield* roomAt(at))) return false;
+      carry?.();
+      yield;
       yield* walkTo(at);
     }
     return true;
