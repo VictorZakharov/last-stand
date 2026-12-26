@@ -49,15 +49,15 @@ function easyArm(name: ArmJoint, wider: number): { x: number; y?: number; z?: nu
 }
 
 // A low right knee leaves room for the muzzle. The stroke goes from crown to scruff.
-function stroke(out: boolean): ScenePose {
+function stroke(low: boolean, out: boolean): ScenePose {
   return {
-    drop: 0.385, curl: out ? 0.31 : 0.12,
+    drop: 0.385, curl: low ? 0.18 : out ? 0.31 : 0.12,
     joints: {
-      spine: { x: out ? 0.35 : 0.25 }, chest: { x: 0.16 },
+      spine: { x: low ? 0.69 : out ? 0.35 : 0.25 }, chest: { x: low ? 0.37 : 0.16 },
       thighL: { x: -1.34, z: 0.19 }, kneeL: { x: 1.56 }, ankleL: { x: -0.22 },
       thighR: { x: 0.06 }, kneeR: { x: 1.51 }, ankleR: { x: 0.27 },
-      shoulderL: { x: -0.42, z: 0.23 }, elbowL: { x: -0.75 }, handL: { x: 0.15, y: 0.7 },
-      shoulderR: { x: (out ? -1.31 : -0.98), z: -0.04 },
+      shoulderL: { x: low ? -0.57 : -0.42, z: low ? 0.36 : 0.23 }, elbowL: { x: low ? -0.73 : -0.75 }, handL: { x: 0.15, y: 0.7 },
+      shoulderR: { x: low ? (out ? -1.14 : -0.88) : (out ? -1.31 : -0.98), z: -0.04 },
       elbowR: { x: out ? -0.43 : -0.97 }, handR: { x: -0.08, y: -0.13 },
     },
   };
@@ -69,8 +69,16 @@ function stroke(out: boolean): ScenePose {
  *  knee eased as he braces a little; leaning out round a tunnel's mouth, a little */
 export const POSES = {
   stand: { drop: 0, joints: {} },
-  dogCrown: stroke(false),
-  dogBack: stroke(true),
+  dogCrown: stroke(false, false),
+  dogBack: stroke(false, true),
+  catCrown: stroke(true, false),
+  catBack: stroke(true, true),
+  windUp: { drop: 0.04, curl: 0.85, joints: {
+    chest: { x: 0, y: -0.36 }, shoulderR: { x: 0.65, z: -1.22 }, elbowR: { x: -1.6 },
+  } },
+  toss: { drop: 0.02, curl: 0.15, joints: {
+    chest: { x: 0.14, y: 0.21 }, shoulderR: { x: -1.69, z: -0.12 }, elbowR: { x: -0.31 },
+  } },
   belt: {
     drop: 0,
     joints: { shoulderR: { x: 0.12, z: -0.1 }, elbowR: { x: -0.6 }, handR: { x: 0.2, y: -0.7 }, spine: { x: 0.03 } },

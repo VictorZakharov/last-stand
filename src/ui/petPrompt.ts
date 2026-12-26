@@ -5,13 +5,13 @@ import { pressable } from './kit/press';
 import { project } from './floaters';
 import { uiScales } from './scale';
 
-export type PetChoice = 'meet' | 'pet' | 'leave';
+export type PetChoice = 'meet' | 'pet' | 'fetch' | 'leave';
 type Choices = Partial<Record<PetChoice, string>>;
 
 function make(choose: (action: PetChoice) => void) {
   const root = new Panel(null, { position: 'absolute', alignItems: 'center', gap: 4, padding: 4, border: 1 },
     { radius: 9, fill: ['#302519', '#150f0c'], border: '#b69762' });
-  const buttons = (['meet', 'pet', 'leave'] as const).map((key) => {
+  const buttons = (['meet', 'pet', 'fetch', 'leave'] as const).map((key) => {
     const panel = new Panel(root, { alignItems: 'center', justify: 'center' }, { radius: 5 });
     const label = new Panel(panel);
     const mirror = document.createElement('button');
