@@ -59,6 +59,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   root.rotation.y = e.facing;
   for (const item of [pail, rag, cup, spoon, stream, bundle, note, pencil, cover]) item.visible = false;
   for (const eye of body.head.eyes) eye.visible = task !== 'sleep';
+  if (body.drape) body.drape.mesh.visible = task !== 'sleep';
   for (const piece of body.headwear) piece.visible = task !== 'sleep';
   if (task === 'sleep') {
     asleepPose(j, cover, time);
@@ -304,9 +305,14 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const sitting = { w: seat, hip: 0.49 + 0.09 * scale, foot: (child ? 0.61 : 0.41) * scale, before: 0, after: 0 };
   if (seat) sitPose(j, sitting, time);
   updateJoints(root);
+  body.drape?.(dt, time, speed, seat);
   reach(body, true, body.armL.lerp(left, blend), wl);
   if (task !== 'draw') reach(body, false, body.armR.lerp(right, blend), wr);
-  if (seat) restHands(j, sitting, [0, 1], undefined, 0.007, [], 1, [wl, wr]);
+  if (seat) {
+    // The folded apron rises above the trouser seam at the top of the thigh.
+    const rise = body.drape && e.id !== 'fenn' ? (child ? 0.049 : 0.038) : 0.007;
+    restHands(j, sitting, [0, 1], undefined, rise, [], 1, [wl, wr]);
+  }
   updateJoints(root);
   poseHand(body.left, task === 'warm' || seat ? 0.17 : 0.35, 0.19, leftPoint ? point : 0);
   poseHand(body.right, task === 'warm' || wave ? 0.089 : 0.35, 0.22, leftPoint ? 0 : point);

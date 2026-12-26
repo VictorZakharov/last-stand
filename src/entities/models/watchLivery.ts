@@ -8,7 +8,10 @@ import {
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { hammered, pbrMaterialMaps, wool } from '../../core/textures';
 import type { Model } from '../../types';
-import { Sculpt } from './shapes';
+import type { TowerId } from '../../data/watchtowers';
+import { WATCH_FACES } from '../../data/watchTalk';
+import { hairColour } from '../../data/heroLooks';
+import { Sculpt, taperTube } from './shapes';
 import { ARMHOLE, onTunic } from './tunic';
 import { mantleLeather, needlework } from './trailcoat';
 import { WATCH, watchCloth } from './watchCrest';
@@ -65,7 +68,7 @@ const KETTLE: readonly [number, number][] = [
   [1.02, 0.062], [0.94, 0.094], [0.76, 0.122], [0.48, 0.14], [0.2, 0.148], [0.001, 0.15],
 ];
 
-function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: LitMaterial): void {
+function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: LitMaterial, post: TowerId): void {
   // (fitted where the hat's band was: his own head's measure)
   const band = cap.children[0] as Mesh;
   band.geometry.computeBoundingBox();
@@ -84,11 +87,37 @@ function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: Li
     const a = k / 10 * Math.PI * 2;
     parts.add(shapes.sphere(0.0055, 6, 4), brass, helm, [Math.sin(a) * wide * 1.2, 0.0015, Math.cos(a) * wide * 1.2]);
   }
+  const high = post === 'southWatch', low = post === 'westWatch';
+  const shade = post === 'eastWatch' ? 0x284466 : high ? 0x822223 : low ? 0x426038 : 0xd8aa56;
+  const braid = new LitMaterial({ color: shade, ...pbrMaterialMaps(wool(), 1), roughness: 0.83 });
+  const rim = shapes.torus(1.591 * wide, 0.003, 6, 40).rotateX(Math.PI / 2);
+  parts.add(rim, brass, helm, [0, -0.038, 0]);
+  parts.add(shapes.torus(1.048 * wide, 0.0045, 6, 32).rotateX(Math.PI / 2), brass, helm, [0, 0.041, 0]);
+  // Rolled strips meet at the crown boss. The brim and strips follow the same profile.
+  for (let k = 0; k < 6; k++) {
+    const a = Math.PI * k / 3;
+    const points = KETTLE.slice(7).map(([r, y]) => new Vec3(r * wide * Math.sin(a), y, r * wide * Math.cos(a)));
+    parts.add(taperTube(points, () => 0.0031, 10, 5), brass, helm);
+  }
+  parts.add(shapes.sphere(1, 12, 7).scale(0.024, 0.011, 0.024), brass, helm, [0, 0.151, 0]);
+  const count = high ? 3 : low ? 1 : 2;
+  for (let i = 0; i < count; i++) {
+    const points = Array.from({ length: 9 }, (_, k) => {
+      const t = k / 8, height = high ? 0.174 : low ? 0.116 : 0.147;
+      return new Vec3(-wide - (0.041 + 0.026 * i) * t, 0.036 + (height - i * 0.027) * t + 0.022 * Math.sin(Math.PI * t),
+        0.012 - (0.084 + 0.056 * i) * t * t);
+    });
+    const vane = taperTube(points, t => 0.001 + 0.016 * Math.sin(Math.PI * t), 16, 6);
+    parts.add(vane, i === 1 ? cloth : braid, helm);
+    parts.add(taperTube(points.map(v => v.clone().add(new Vec3(-0.009, 0, 0.008))), t => 0.002 * (1 - t), 12, 4), brass, helm);
+  }
+  parts.add(shapes.sphere(0.018, 12, 8), brass, helm, [-wide * 1.066, 0.034, 0.014]);
   for (const mesh of parts.build()) mesh.castShadow = false;
 }
 
 /** `model` (the ranger's, dressed: his gear set and his colour) in the watch's uniform. It stays on: no gear is set after. */
-export function wearLivery(model: Model): void {
+export function wearLivery(model: Model, post: TowerId): void {
+  model.setHair?.(hairColour(WATCH_FACES[post].hair)?.rgb ?? null);
   const { root, joints } = model;
   const relief = pbrMaterialMaps(wool(), 1);
   const cloth = new LitMaterial({ ...relief, map: watchCloth('tabard'), roughness: 1 });
@@ -117,5 +146,28 @@ export function wearLivery(model: Model): void {
     joints!.chest.add(side);
   }
   const cap = root.getObjectByName('cap');
-  if (cap) kettleHelm(cap, steel, red, brass);
+  if (cap) kettleHelm(cap, steel, red, brass, post);
+  const piece = new Sculpt();
+  const scarf = new LitMaterial({ ...relief, color: {
+    northWatch: 0x9e5a1e, eastWatch: 0x203e5a, southWatch: 0x6e1b1b, westWatch: 0x355240,
+  }[post] });
+  for (let row = 0; row < 3; row++) {
+    const r = 0.113 + row * 0.015;
+    piece.add(shapes.torus(r, 0.022, 8, 30).rotateX(Math.PI / 2).scale(1.16, 1, 0.89).rotateX(0.14 + row * 0.058),
+      scarf, joints!.chest, [0, 0.289 - 0.016 * row, 0]);
+  }
+  piece.add(shapes.torus(0.027, 0.005, 6, 18).rotateY(-0.72), brass, joints!.chest, [-0.107, 0.235, 0.104]);
+  for (const s of [-1, 1]) {
+    const arm = s > 0 ? joints!.shoulderL : joints!.shoulderR;
+    // Layered leather guards over the archer's upper sleeves, above his bracers.
+    for (let i = 0; i < 2; i++) {
+      const y = -0.089 + i * 0.043, r = 0.091 + 0.006 * i;
+      piece.add(shapes.lathe([new Vec2(r, y), new Vec2(r + 0.003, y + 0.008),
+        new Vec2(r, y + 0.036), new Vec2(r - 0.003, y + 0.048)], 20).scale(1, 1, 1.1), i ? scarf : steel, arm);
+      piece.add(shapes.torus(r, 0.003, 6, 24).rotateX(Math.PI / 2).scale(1, 1, 1.1), brass, arm, [0, y, 0]);
+      for (const a of [-0.93, 0, 0.93]) piece.add(shapes.sphere(0.005, 7, 5), brass, arm,
+        [s * (r + 0.002) * Math.cos(a), y + 0.018, (r + 0.002) * 1.1 * Math.sin(a)]);
+    }
+  }
+  for (const mesh of piece.build()) mesh.castShadow = false;
 }

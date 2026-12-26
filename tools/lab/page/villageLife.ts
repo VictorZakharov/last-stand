@@ -10,7 +10,7 @@ import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { farCopies } from '../../../src/world/farCopies';
 import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower } from '../../../src/data/watchtowers';
-import { climbing, watchmanNow } from '../../../src/game/watchtowers';
+import { climbing, watchmanNow, WATCHMEN } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
 import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
 import { houseDoor } from '../../../src/data/houses';
@@ -402,7 +402,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         // (built behind the lobby on the browser's own time: their faces come from workers)
         await new Promise((done) => setTimeout(done, 60));
         // (an archer whose head has come is finished at once: a piece a frame, the lab's paced clock took minutes)
-        for (const key of ['watchman 0', 'watchman 1', ...WORKERS]) {
+        for (const key of [...WATCHMEN.map((_, i) => 'watchman ' + i), ...WORKERS]) {
           if (queued(key)) finishNow(key);
         }
       }

@@ -28,7 +28,7 @@ export async function portraits(lab: Lab): Promise<Report> {
       if (clock.realNow() - start > 18000) throw new Error('Missing ' + id);
       await lab.step(5);
       await clock.realFrame();
-      for (const key of ['watchman 0', 'watchman 1', ...WORKERS]) if (queued(key)) finishNow(key);
+      for (const key of [...WATCHMEN.map((_, i) => 'watchman ' + i), ...WORKERS]) if (queued(key)) finishNow(key);
     }
     await lab.step(16);
   };

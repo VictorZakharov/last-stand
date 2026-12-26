@@ -2,6 +2,7 @@
 import { DoubleSide, Vec3 } from '../../engine/api/index.ts';
 import { canvasOf, ctx2d, pbrMaterialMaps, toTexture, wool } from '../../core/textures';
 import type { createKit } from '../../core/materials';
+import { weaving } from './cottageCloth';
 import { Skirt, SkirtLimbs } from './armor';
 import { part, type Joints } from './rig';
 
@@ -77,27 +78,38 @@ function embroidery() {
   return toTexture(canvas, true);
 }
 
-export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>) {
+const cuts = {
+  linnet: [0.174, 0.322, 0.69, 12], ena: [0.18, 0.302, 0.639, 14],
+  mara: [0.185, 0.341, 0.721, 10], nessa: [0.184, 0.285, 0.546, 9],
+  lark: [0.164, 0.301, 0.584, 13], fenn: [0.199, 0.251, 0.408, 8],
+};
+
+export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>, who: keyof typeof cuts = 'linnet') {
+  const [r0, r1, len, folds] = cuts[who];
   const rows = 12;
-  const skirt = new Skirt({ r0: 0.174, r1: 0.322, depth: 0.83, len: 0.69, radial: 48, rows,
-    folds: 12, foldAmp: 0.092, flare: 0.15, push: 0.56, hem: a => 0.025 * (1 - Math.cos(a)) });
+  const skirt = new Skirt({ r0, r1, depth: 0.83, len, radial: 48, rows,
+    folds, foldAmp: 0.092, flare: 0.15, push: 0.56, hem: a => 0.025 * (1 - Math.cos(a)) });
   const uv = skirt.geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) {
     uv.setXY(i, (i % skirt.cols) / (skirt.cols - 1) + 0.5, 1 - Math.floor(i / skirt.cols) / rows);
   }
-  const mat = kit.std({ ...pbrMaterialMaps(wool(), [3, 1], 0.55), map: embroidery(), side: DoubleSide, roughness: 0.94 });
+  const mat = kit.std({ ...pbrMaterialMaps(wool(), [3, 1], 0.55), map: who === 'linnet' ? embroidery() : weaving(who, true), side: DoubleSide, roughness: 0.94 });
   const mesh = part(skirt.geo, mat, j.hips, 0, 0.086);
-  mesh.name = 'garden dress';
+  mesh.name = who === 'linnet' ? 'garden dress' : who + ' work skirt';
   const legs = new SkirtLimbs(), floor = new Vec3();
   for (const side of ['L', 'R'] as const) {
     const thigh = j[`thigh${side}`], knee = j[`knee${side}`], ankle = j[`ankle${side}`];
     legs.add([thigh, new Vec3()], [knee, new Vec3()], 0.12, 0.096);
     legs.add([knee, new Vec3()], [ankle, new Vec3()], 0.096, 0.066);
   }
-  const drape = (dt: number, t: number, speed: number) => {
+  const drape = (dt: number, t: number, speed: number, seat = 0) => {
     legs.place(mesh);
     const l = -j.thighL.rotation.x, r = -j.thighR.rotation.x;
-    skirt.update(l, r, Math.min(1, speed), t, dt, legs.list, undefined, Math.min(1, Math.max(0, Math.min(l, r) - 0.45)));
+    // Use the lap drape only for skirts on a stool. A crouch at the water
+    // keeps the full hem loose, and Fenn's short apron stops above his knees.
+    const lap = who === 'fenn' ? 0 : seat;
+    const settle = Math.min(1, Math.max(lap, Math.min(l, r) - 0.45));
+    skirt.update(l, r, Math.min(1, speed), t, dt, legs.list, undefined, settle, 0.14 * lap);
     // Gather the hem at boot level when she squats, including on the river boards.
     if (Math.min(l, r) > 0.45) {
       j.root.getWorldPosition(floor);

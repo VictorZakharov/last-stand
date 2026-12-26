@@ -80,6 +80,20 @@ const PAINT: Record<Cloth, (c: Paint, w: number, h: number) => void> = {
   tabard(c, w, h) {
     c.fillStyle = WATCH.madder;
     c.fillRect(0, 0, w, h);
+    // Wine-red brocade with a straight embroidered edge beside the oak.
+    for (const x of [0, w]) {
+      c.fillStyle = WATCH.deep;
+      c.fillRect(x - 41, 0, 82, h);
+      c.fillStyle = WATCH.gold;
+      for (const d of [-1, 1]) {
+        c.fillRect(x + d * 39, 0, 2, h);
+        c.fillRect(x + d * 32, 0, 1, h);
+        for (let y = 0; y < h; y += 16) {
+          c.save(); c.translate(x + d * 24, y); c.rotate(Math.PI / 4);
+          c.fillRect(-3, -3, 6, 6); c.restore();
+        }
+      }
+    }
     paintCrest(c, w / 2, h * 0.52, h * 0.56);
   },
   // (its u runs from the middle of the front and the back round to the sides: a linen panel down each middle)
@@ -97,11 +111,14 @@ const PAINT: Record<Cloth, (c: Paint, w: number, h: number) => void> = {
     c.fillStyle = WATCH.linen;
     c.fillRect(0, 0, w, h);
     c.strokeStyle = '#a3946f';
+    c.setLineDash([4, 2]);
     c.lineWidth = 3;
-    for (let x = 0; x <= w; x += w / 12) {
+    for (let x = -w; x <= w; x += w / 8) {
       c.beginPath();
       c.moveTo(x, 0);
-      c.lineTo(x, h);
+      c.lineTo(x + w, h);
+      c.moveTo(x, h);
+      c.lineTo(x + w, 0);
       c.stroke();
     }
   },
