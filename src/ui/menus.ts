@@ -2066,17 +2066,19 @@ function syncPauseTab(tab: PauseTab): void {
     renderControlsHelp(cachedId('pause') ?? document);
   } else if (tab === 'settings') {
     refreshColourPickers();
-    const net = $<HTMLInputElement>('#opt-net'), blog = $<HTMLInputElement>('#opt-blog');
-    const netOn = netHudEnabled(), blogOn = battleLogEnabled();
-    if (net.checked !== netOn) net.checked = netOn;
+    const blog = $<HTMLInputElement>('#opt-blog'), blogOn = battleLogEnabled();
     if (blog.checked !== blogOn) blog.checked = blogOn;
     renderGearGlowOptions();
     renderFloorTagsOptions();
     renderPartyOutlineOptions();
     renderShakeOptions();
     renderHdrOptions();
-    renderHourOption();
   } else if (tab === 'performance') {
+    // (each option filled with the tab whose page holds it, `html/pause.html`: filled with Settings', the hour stood
+    // empty and the network's box unticked till Settings was opened)
+    const net = $<HTMLInputElement>('#opt-net'), netOn = netHudEnabled();
+    if (net.checked !== netOn) net.checked = netOn;
+    renderHourOption();
     renderPerfOptions();
     renderQualityOptions();
     renderTraceOptions();

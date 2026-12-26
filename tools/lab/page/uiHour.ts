@@ -49,8 +49,9 @@ function hourRow(): HTMLElement {
 /** Whether the time of day's row is shown, on an open tab, and its box within the window. */
 function rowShown(): RowSeen {
   const row = hourRow();
-  if (row.classList.contains('hidden') || !row.offsetParent) return { shown: false, onOpenTab: false, within: true };
-  const onOpenTab = getComputedStyle(row).visibility === 'visible';
+  if (row.classList.contains('hidden')) return { shown: false, onOpenTab: false, within: true };
+  // (a shut tab's page is laid out nowhere: read as the row not shown, the canary's other tab went unseen)
+  const onOpenTab = !!row.offsetParent && getComputedStyle(row).visibility === 'visible';
   const box = boxOf(row);
   const inside = box.left >= -0.5 && box.top >= -0.5 && box.width > 0;
   const within = inside && box.right <= innerWidth + 0.5 && box.bottom <= innerHeight + 0.5;
