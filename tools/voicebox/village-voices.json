@@ -1,0 +1,34 @@
+{
+  "voicebox": "0.7.3",
+  "engine": "qwen",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
+  "language": "en",
+  "seed": 1547,
+  "normalize": true,
+  "referenceFormat": "Decode the repository MP3 to mono PCM16 WAV at 24000 Hz with ffmpeg.",
+  "voices": [
+    {
+      "id": "bertram",
+      "name": "Bertram - Tavern reference",
+      "reference": "src/audio/bertram/house2.mp3",
+      "sha256": "c2b347f8a45cfafeda3becf6a34933d6c4a7ca79ef55c610671c38915f4a15f9",
+      "transcript": "Folks say this fire's never gone out. True enough. The winter the roof fell in, Mum carried the last coal to the bakehouse in a soup ladle."
+    },
+    {
+      "id": "hollis",
+      "name": "Brother Hollis - Library reference",
+      "reference": "src/audio/hollis/hunt.mp3",
+      "sha256": "9ca7b5d662f46e54e774f7873a1f59128c3f71a87b76b637db1a38243a4ea935",
+      "transcript": "I asked Bertram if he'd seen a page. He lifted his mug to check. Look indoors as well. One blew straight back into my own library."
+    },
+    {
+      "id": "odo",
+      "name": "Odo - Village reference",
+      "reference": "src/audio/odo/village.mp3",
+      "sha256": "d44c99494d5466416fc60a974264e8ae992e3ccd447ff07ccdaa05faf8381439",
+      "transcript": "Good people, plain shelves. Hollis has books, Bertram has beer, and I have everything worth looking at."
+    }
+  ],
+  "modelSize": "1.7B"
+}
