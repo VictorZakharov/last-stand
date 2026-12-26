@@ -14,6 +14,15 @@ lamp's light a glow in the mist round it. Read this before changing the air's lo
   each pixel taking the sum at its depth (`dst * through + light`). The scene's depth is read for it at any samples
   (sample 0 where it has four). It is a part of the frame of its own, "the light in the air" (`FramePart::Volume`),
   so the profile and `lab rust --parts` time it alone.
+- **The contact shade is drawn with it** (Bulwark 72e7fcd, `gpu/volume_occlusion.rs`, `shaders/occlusion.wgsl`;
+  `AIR.occlusion`, `AIR.radius`; WebGPU alone): every frame the scene's depth is brought down to half the pixels
+  each way (`occlusion depth half`, one pipeline for 1 sample and one for more), the shade worked out there
+  (`occlusion half`), and the pass over the frame lays it with the air. Nothing of it is kept from frame to frame,
+  and both targets are cleared to white, which is no shade: a draw left out while its pipeline compiles shows no
+  wrong picture. So all three are compiled aside while booting (`ASIDE_BOOTING` in `src/engine/pipelinesAside.ts`),
+  and the lobby waits for the two its frame draws with (`sceneReady`), so it has its shade from its first frame.
+  Unlisted there at first, they were made on the GPU's process's main thread under the loading screen
+  (`lab pipelines`).
 - **Where a fog that hides whole hides, the air sends nothing** (Bulwark 48157da: the sum reads the watcher's sight
   as the lit shader does, `air_kept` in `volume.wgsl`, a cell's light kept by `1 - unseen * sight[3].w` at its
   middle): the Trials' chamber from above, its lights in the part he can't see glowed in the air round them, blobs

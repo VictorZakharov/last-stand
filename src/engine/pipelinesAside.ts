@@ -176,16 +176,18 @@ export async function handOverPaced(): Promise<void> {
  *  thread 7 to 11 s of the owner's boot, the loading screen still, SDGG-YG6F) */
 const ASIDE = new Set(['scene', 'shadow', 'sprites', 'sharp', 'pool']);
 /** the labels of the engine's pipelines that draw every frame and keep nothing (Bulwark's post.rs entries,
- *  overlay.rs, panels.rs, outline.rs, low.rs, pyramid.rs, sight.rs), stood in for too while the boot is on (`PIPELINES.booting`):
- *  made there and then as the engine's first frames asked, on a return they were 22 pipelines and 45 shader stages
- *  compiled on the GPU's process's main thread in one stretch, 930 ms in which the compositor drew nothing and the
- *  loading screen stood still, its bar and all (`npm run stalls -- --scenario boot --film-boot --dawn`). Under the
- *  loading screen a frame drawn without one is never seen, and the lobby is shown only once its frame sets none
- *  still compiling (`sceneReady`, which ends the boot). Never what's drawn once and kept: a map's levels (`mips`),
- *  the lamps' shadows, the light cache's bake, the logo's wind */
+ *  overlay.rs, panels.rs, outline.rs, low.rs, pyramid.rs, volume.rs, volume_occlusion.rs), stood in for too while the
+ *  boot is on (`PIPELINES.booting`): made there and then as the engine's first frames asked, on a return they were 22
+ *  pipelines and 45 shader stages compiled on the GPU's process's main thread in one stretch, 930 ms in which the
+ *  compositor drew nothing and the loading screen stood still, its bar and all (`npm run stalls -- --scenario boot
+ *  --film-boot --dawn`). Under the loading screen a frame drawn without one is never seen, and the lobby is shown
+ *  only once its frame sets none still compiling (`sceneReady`, which ends the boot). Never what's drawn once and
+ *  kept: a map's levels (`mips`), the lamps' shadows, the light cache's bake, the logo's wind. A pass new to Bulwark
+ *  is listed here as its build is vendored: the contact shade's three (`occlusion ...`, Bulwark 72e7fcd) weren't, and
+ *  were made there and then (`lab pipelines` names such a one) */
 const ASIDE_BOOTING = new Set(['fs_down_first', 'fs_down', 'fs_up', 'fs_area', 'fs_grade', 'fs_upscale', 'fs_edges',
   'fs_shown_area', 'fs_areas_both', 'overlay', 'panels', 'outline edge', 'outline mask', 'low depth', 'low over',
-  'pyramid', 'volume over']);
+  'pyramid', 'volume over', 'occlusion depth half', 'occlusion half']);
 /** the engine's compute pipelines run every frame (Bulwark's particles.rs, cut.rs, placed.rs, pool_cut.rs,
  *  volume.rs), compiled aside too while the boot is on, their dispatches left out till they're ready: made there
  *  and then, three of them were 200 ms of the GPU's process's main thread in a return's loading screen */
