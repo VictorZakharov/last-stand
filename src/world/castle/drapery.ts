@@ -16,7 +16,7 @@ const WOVEN = 1.3;
 export interface Gathered { folds?: number; deep?: number; rows?: number; flat?: number; round?: number; turn?: number; from?: number; to?: number }
 
 /** Where a gathered cloth is, `share` of the way across it and `down` its fall, over its hem's height. */
-export function onGathered(share: number, down: number, radius: (down: number) => number,
+function onGathered(share: number, down: number, radius: (down: number) => number,
   { high, folds = 9, deep = 0.2, flat = 1, round = TAU, turn = 0 }: Gathered & { high: number }): Vec3 {
   const angle = turn + (share - 0.5) * round;
   // (the folds deepen as they fall, and lean a little on each other)
@@ -56,7 +56,8 @@ export function gathered(node: Node, material: Paint, x: number, y0: number, z: 
 /** A curtain drawn back to a post and tied there: full at its head, drawn in at its cord, let fall under it. */
 export function curtain(node: Node, mats: CastleMats, material: Paint, x: number, y0: number, z: number, high: number, r = 0.12): void {
   const tie = 0.56;
-  gathered(node, material, x, y0, z, high, (down) => r * (1.05 - 0.55 * Math.exp(-(((down - tie) / 0.13) ** 2)) + 0.18 * Math.max(0, down - tie)), { folds: 8, deep: 0.24, rows: 11 });
+  gathered(node, material, x, y0, z, high, (down) => r * (1.05 - 0.55 * Math.exp(-(((down - tie) / 0.13) ** 2)) + 0.18 * Math.max(0, down - tie)),
+    { folds: 8, deep: 0.24, rows: 11 });
   gathered(node, mats.gold, x, y0 + high * (1 - tie) - 0.02, z, 0.04, () => r * 0.62, { folds: 8, deep: 0.16, rows: 1 }).castShadow = false;
 }
 

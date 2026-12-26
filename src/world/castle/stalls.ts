@@ -72,19 +72,23 @@ export function wagon(yard: Yard): void {
   for (let i = 0; i < 3; i++) {
     const [z, material] = [-0.53 + i * 0.25, i === 2 ? m.blue : m.canvas];
     const bale = framed(cart, 0, 1.46, z);
-    fine(vessel(bale, [[0, -0.61], [0.03, -0.606], [0.034, -0.6], [0.06, -0.606], [0.064, -0.6], [0.09, -0.606], [0.118, -0.59], [0.121, -0.4], [0.112, -0.38], [0.121, -0.36], [0.121, 0.36], [0.112, 0.38], [0.121, 0.4], [0.118, 0.59],
+    fine(vessel(bale, [[0, -0.61], [0.03, -0.606], [0.034, -0.6], [0.06, -0.606], [0.064, -0.6], [0.09, -0.606], [0.118, -0.59], [0.121, -0.4],
+      [0.112, -0.38], [0.121, -0.36], [0.121, 0.36], [0.112, 0.38], [0.121, 0.4], [0.118, 0.59],
       [0.09, 0.606], [0.064, 0.6], [0.06, 0.606], [0.034, 0.6], [0.03, 0.606], [0, 0.61]], 0, 0, 0, material, 14)).rotation.z = Math.PI / 2;
     for (const x of [-0.38, 0.38]) fine(add(bale, shapes.torus(0.119, 0.011, 5, 14).rotateY(Math.PI / 2), m.leather, x, 0, 0));
   }
   for (const x of [-0.5, 0.5]) fine(bent(cart, [V(x, 1.25, -1.17), V(x, 1.5, -0.7), V(x, 1.6, -0.28), V(x, 1.52, 0.12), V(x, 1.27, 0.32)], 0.01, m.sack, 12, 5));
   bucket(cart, m, 0.0, 0.28, -0.86);
-  for (const x of [-0.09, 0.09]) fine(pole(cart, V(x * 1.6, 0.53, -0.86), V(x * 0.4, 0.72, -0.86), 0.006, m.sack, 4));
+  // (hung from a hook under the bed by two turns of rope)
+  fine(add(cart, shapes.torus(0.03, 0.007, 5, 12), m.cast, 0, 0.72, -0.86));
+  for (const x of [-1, 1]) fine(pole(cart, V(x * 0.15, 0.5, -0.86), V(x * 0.012, 0.7, -0.86), 0.01, m.sack, 5));
   standing(cart, group, obstacles);
 }
 
 /** A stall's striped cloth over its frame: `strips` widths sewn together, `wide` across, from `back` to `front` (z) and
  *  falling `drop` from y, sagging `sag` between, a scalloped valance along its front. */
-function fly(node: Node, mats: CastleMats, cloths: readonly [Paint, Paint], strips: number, wide: number, [back, front]: readonly [number, number], y: number, drop: number, sag: number): void {
+function fly(node: Node, mats: CastleMats, cloths: readonly [Paint, Paint], strips: number, wide: number, [back, front]: readonly [number, number], y: number,
+  drop: number, sag: number): void {
   const each = wide / strips;
   for (let k = 0; k < strips; k++) {
     const x = (k - (strips - 1) / 2) * each;
@@ -98,7 +102,8 @@ function fly(node: Node, mats: CastleMats, cloths: readonly [Paint, Paint], stri
     add(node, cloth, cloths[k % 2], x, 0, (front + back) / 2);
     valance(node, mats, cloths[k % 2], each, 0.26, x, y - drop, front + 0.006);
     fine(add(node, shapes.sphere(0.016, 6, 5), mats.gold, x, y - drop - 0.27, front + 0.012));
-    if (k) fine(bent(node, Array.from({ length: 5 }, (_, n) => V(x - each / 2, y - (drop * n) / 4 - sag * Math.sin((n / 4) * Math.PI) + 0.004, back + ((front - back) * n) / 4)), 0.006, mats.straw, 6, 4));
+    if (k) fine(bent(node, Array.from({ length: 5 }, (_, n) => V(x - each / 2, y - (drop * n) / 4 - sag * Math.sin((n / 4) * Math.PI) + 0.004,
+      back + ((front - back) * n) / 4)), 0.006, mats.straw, 6, 4));
   }
 }
 
@@ -163,7 +168,8 @@ export function provisions(yard: Yard): void {
       if (tray === 0) apple(box, m, px, y, pz, j % 4 === 1 ? m.leaf : m.red, 0.052);
       else if (tray === 1 && j < 8) cabbage(box, m, ((j % 4) - 1.5) * 0.155, 0.025 + (j > 3 ? 0.012 : 0), (Math.floor(j / 4) - 0.5) * 0.22, 0.083);
       else if (tray === 2) {
-        const pear = fine(add(box, shapes.lathe([[0, -0.05], [0.03, -0.044], [0.047, -0.012], [0.036, 0.024], [0.018, 0.05], [0, 0.056]].map(([r, up]) => new Vec2(r, up)), 9), m.hay, px, y, pz));
+        const pear = fine(add(box, shapes.lathe([[0, -0.05], [0.03, -0.044], [0.047, -0.012], [0.036, 0.024], [0.018, 0.05],
+          [0, 0.056]].map(([r, up]) => new Vec2(r, up)), 9), m.hay, px, y, pz));
         pear.rotation.set(rng() * 1.6 - 0.8, rng() * 3, rng() * 1.6 - 0.8);
       }
     }
@@ -181,7 +187,8 @@ export function provisions(yard: Yard): void {
     const x = -1.2 + k * 0.8;
     fine(pole(counter, V(x, 2.36, -0.8), V(x, 2.0, -0.8), 0.005, m.sack, 4));
     if (k % 2) ham(counter, m, x, 1.86, -0.8, 0.18);
-    else for (let n = 0; n < 9; n++) fine(add(counter, shapes.sphere(0.036, 8, 6), n % 3 ? m.bread : m.straw, x + Math.sin(n * 2.4) * 0.036, 2.02 - n * 0.046, -0.8 + Math.cos(n * 2.4) * 0.036));
+    else for (let n = 0; n < 9; n++) fine(add(counter, shapes.sphere(0.036, 8, 6), n % 3 ? m.bread : m.straw, x + Math.sin(n * 2.4) * 0.036, 2.02 - n * 0.046,
+      -0.8 + Math.cos(n * 2.4) * 0.036));
   }
   standing(counter, group, obstacles, { h: 1.1 });
 }
@@ -209,9 +216,9 @@ export function orders(yard: Yard): void {
     board(slope, 2.44, 0.022, 0.52, 0, -0.02, 0.26, m.boards, { ease: 0 });
     slates(slope, m, 2.5, 0.56, 60 + s, SMALL_SLATE);
     // (one slope's bargeboards a hair further out, where they cross at the ridge)
-    for (const end of [-1, 1]) board(slope, 0.03, 0.1, 0.56, end * (1.23 + (s > 0 ? 0.0015 : 0)), -0.08, 0.27, m.timber);
+    for (const end of [-1, 1]) board(slope, 0.03, 0.1, 0.56, end * (1.238 + (s > 0 ? 0.002 : 0)), -0.08, 0.27, m.timber);
   }
-  board(node, 2.52, 0.045, 0.1, 0, 2.565, 0, m.iron, { ease: 0.016 });
+  board(node, 2.52, 0.045, 0.1, 0, 2.565, 0, m.lead, { ease: 0.016 });
   for (const s of [-1, 1]) turned(node, 'finial', 0.045, 0.16, s * 1.2, 2.6, 0, m.gold, 9);
   // --- what's pinned to it ---
   const pinned = (what: 'letter' | 'chart' | 'pages', wide: number, high: number, x: number, y: number, tilt: number, seal: boolean): void => {
@@ -263,7 +270,8 @@ export function dyer(yard: Yard): void {
   const dyes = [m.blue, m.red, m.straw, m.leaf, m.canvas, m.wine, m.carpet];
   for (let k = 0; k < 7; k++) {
     const x = -1.14 + 0.376 * k, r = 0.145 + (k % 2) * 0.02, y = top + r + 0.002;
-    const bolt = vessel(frame, [[0.03, -0.32], [0.05, -0.328], [0.07, -0.32], [0.09, -0.328], [r * 0.82, -0.32], [r * 0.95, -0.326], [r, -0.316], [r, 0.316], [r * 0.95, 0.326], [r * 0.82, 0.32], [0.09, 0.328], [0.07, 0.32], [0.05, 0.328], [0.03, 0.32]], x, y, 0.03, dyes[k], 18);
+    const bolt = vessel(frame, [[0.03, -0.32], [0.05, -0.328], [0.07, -0.32], [0.09, -0.328], [r * 0.82, -0.32], [r * 0.95, -0.326], [r, -0.316], [r, 0.316],
+      [r * 0.95, 0.326], [r * 0.82, 0.32], [0.09, 0.328], [0.07, 0.32], [0.05, 0.328], [0.03, 0.32]], x, y, 0.03, dyes[k], 18);
     bolt.rotation.x = Math.PI / 2;
     lapped(bolt);
     for (const z of [-0.18, 0.24]) fine(add(frame, shapes.torus(r, 0.009, 5, 18), m.leather, x, y, z));
@@ -325,7 +333,8 @@ export function bowyer(yard: Yard): void {
   // --- the bench: a sheaf being fletched, feathers, glue, a drawknife and its shavings ---
   for (let k = 0; k < 7; k++) arrow(bench, m, V(0.28, top + 0.008, -0.02 + k * 0.05), V(-0.5, top + 0.008, -0.03 + k * 0.053), k % 2 ? m.blue : m.red);
   for (let k = 0; k < 9; k++) {
-    const feather = fine(add(bench, shapes.sphere(1, 6, 4).scale(0.014, 0.004, 0.06), k % 3 ? m.canvas : m.red, -0.86 + (k % 3) * 0.05, top + 0.005 + k * 0.002, 0.06 + Math.floor(k / 3) * 0.05));
+    const feather = fine(add(bench, shapes.sphere(1, 6, 4).scale(0.014, 0.004, 0.06), k % 3 ? m.canvas : m.red, -0.86 + (k % 3) * 0.05,
+      top + 0.005 + k * 0.002, 0.06 + Math.floor(k / 3) * 0.05));
     feather.rotation.y = 0.4 + k * 0.35;
   }
   vessel(bench, [[0, 0], [0.05, 0], [0.066, 0.03], [0.06, 0.075], [0.066, 0.085], [0.058, 0.085], [0.052, 0.05], [0, 0.045]], -0.92, top, -0.2, m.copper, 14);
@@ -334,7 +343,8 @@ export function bowyer(yard: Yard): void {
   board(knife, 0.3, 0.003, 0.034, 0, 0, 0, m.steel, { ease: 0 });
   for (const s of [-1, 1]) turned(knife, 'short', 0.014, 0.1, s * 0.15, 0, 0.0, m.timber, 7).rotation.x = Math.PI / 2;
   for (let k = 0; k < 16; k++) {
-    const curl = fine(add(bench, shapes.torus(0.018 + (k % 3) * 0.006, 0.004, 3, 8, 4.5), m.planks, 0.1 + Math.sin(k * 2.4) * 0.5, k < 6 ? top + 0.008 : 0.01, k < 6 ? -0.2 + (k % 3) * 0.04 : 0.5 + Math.cos(k * 1.7) * 0.2));
+    const curl = fine(add(bench, shapes.torus(0.018 + (k % 3) * 0.006, 0.004, 3, 8, 4.5), m.planks, 0.1 + Math.sin(k * 2.4) * 0.5, k < 6 ? top + 0.008 : 0.01,
+      k < 6 ? -0.2 + (k % 3) * 0.04 : 0.5 + Math.cos(k * 1.7) * 0.2));
     curl.rotation.set(k, k * 1.3, 0);
   }
   // --- the quiver full, and the staves leant to season ---

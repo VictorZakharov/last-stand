@@ -2,10 +2,10 @@
 // postern, and what stands along them: the ground (groundwork.ts), a tower at each corner (towers.ts), the gatehouse
 // (gate.ts) and the keep's front (keepFront.ts), laid with wallwork.ts. Each side is a group of its own, so the one the camera stands outside
 // of is left out (`cutAway` in room.ts), its lowest courses staying as a stump.
+import { KEEP, TOWERS, WARD } from '../../data/castle';
+import { POSTERN } from '../../data/castleGarden';
 import { LitMaterial, Mat4, Node, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { POSTERN } from '../../data/castleGarden';
-import { KEEP, TOWERS, WARD } from '../../data/castle';
 import { newOutline, sawnOut } from './eased';
 import { gatehouse, PASSAGE, slide } from './gate';
 import { leadedGlass } from './glazing';
@@ -15,7 +15,7 @@ import { board, fine, framed } from './joinery';
 import { keepFront } from './keepFront';
 import type { CastleMats } from './mats';
 import { tower } from './towers';
-import { battlement, block, MERLON, put, surround, TEXEL } from './wallwork';
+import { battlement, block, MERLON, put, surround, TEXEL, vaulted } from './wallwork';
 
 /** a side of the ward */
 export type Side = 'north' | 'south' | 'west' | 'east';
@@ -60,7 +60,7 @@ function pierced(long: number, high: number, thick: number): Geometry {
   const geometry = shapes.extrude(outline, { depth: thick, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -thick / 2);
   const { uv } = geometry.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * TEXEL, uv.getY(i) * TEXEL);
-  return geometry;
+  return vaulted(geometry, at, half, spring);
 }
 
 /** The postern's dressed stones on both faces of the east wall, and its iron gate stood open into the garden. */
@@ -97,7 +97,8 @@ function curtain(parent: Node, long: number, mats: CastleMats, open = false): vo
   const corbels = Math.round(long / 0.74);
   for (let k = 0; k < corbels; k++) {
     const x = ((k + 0.5) / corbels - 0.5) * (long - 0.4);
-    for (const [y, high, out] of [[0.63, 0.13, 0.12], [0.75, 0.12, 0.06]]) fine(board(parent, 0.2, high, out + 0.04, x, WARD.high - y, out / 2 - 0.02, mats.trim, { ease: 0, texel: TEXEL }));
+    for (const [y, high, out] of [[0.63, 0.13, 0.12], [0.75, 0.12, 0.06]]) fine(board(parent, 0.2, high, out + 0.04, x, WARD.high - y, out / 2 - 0.02,
+      mats.trim, { ease: 0, texel: TEXEL }));
   }
   board(parent, long - 0.28, 0.18, 0.2, 0, high - 0.5, 0.06, mats.trim, { ease: 0.035, texel: TEXEL });
   board(parent, long - 0.12, 0.1, thick + 0.12, 0, high - 0.02, -thick / 2, mats.trim, { ease: 0.02, texel: TEXEL });
@@ -252,7 +253,7 @@ export function buildWard(group: Node, mats: CastleMats): Ward {
       node.name = `castle tower ${a} ${b}`;
       node.position.set(x * (half + 0.5), 0, z * (half + 0.5));
       group.add(node);
-      tower(node, TOWERS.r, TOWERS.high, mats, a === 'north');
+      tower(node, TOWERS.r, TOWERS.high, mats, a === 'north', Math.atan2(-x, -z));
       solids.push({ geometry: shapes.cylinder(TOWERS.r, TOWERS.r + 0.35, 6, 24).translate(node.position.x, 3, node.position.z),
         at: new Mat4(), name: 'castle tower' });
       return { node, sides: [a, b] as const };

@@ -131,9 +131,10 @@ let pendingJoin: { id: RoomId; slot: number; still: () => boolean } | null = nul
  *  Homestead's door, let go before its build was done, held frames of 20 to 30 ms (#1506; 6.9 is a 144 Hz frame) */
 const ROOM_SLICE_MS = 4;
 /** and of a place built on the page itself (`House.later`: no worker makes any of it), its bar up the while: nothing
- *  moves in a held frame but the bar, so three times the slice takes a third of the frames (from the owner, of
- *  Highwarden: "its a bit slow to load from village") */
-const PLACE_SLICE_MS = 12;
+ *  moves in a held frame but the bar, so six times the slice takes a sixth of the frames (from the owner, of
+ *  Highwarden: "its a bit slow to load from village"), as its hand-over's slices are (engine/ahead.ts). At 12 the keep's
+ *  2.6 s of work was some 7 s of frames painted between, `lab rust --village --room castleKeep --cold` */
+const PLACE_SLICE_MS = 25;
 const sliceOf = (id: RoomId): number => (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
 /** the longest the bar waits for a room's pipelines (ms), as a warm-up's wait (core/shaders.ts) */
 const ROOM_PIPELINES_MOST = 15000;
@@ -182,23 +183,22 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   };
   markRoom(at, 'its bar asked for');
   const build = async (progress: Progress): Promise<void> => {
-    roomOpening(at, true);
-    try {
-      progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-      await sayingStep(SAYS.room, () => finishRoom(at, painted, sliceOf(at)));
-      timed('built');
-      await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
-      timed('folk seated');
-      progress(ROOM_COMPILED.from);
-      await AHEAD.handOver?.([G.arena.roomOf(at).group]);
-      timed('handed over');
-      await compiled(progress);
-      timed('compiled');
-      roomMadeReady(at);
-    } finally {
-      roomOpening(at, false);
-    }
+    progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
+    await sayingStep(SAYS.room, () => finishRoom(at, painted, sliceOf(at)));
+    timed('built');
+    await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
+    timed('folk seated');
+    progress(ROOM_COMPILED.from);
+    await AHEAD.handOver?.([G.arena.roomOf(at).group]);
+    timed('handed over');
+    await compiled(progress);
+    timed('compiled');
+    roomMadeReady(at);
   };
+  // (held till its bar is down and he's in it, `withRoom`: no door of the village's is near the castle's rooms to hold
+  // them by, and held only as it was readied, the ward and the keep were let go in the moment their full bar showed,
+  // and all 45 MB of the keep handed over again in the first frame of it, `lab rust --room castleKeep`)
+  roomOpening(at, true);
   // (its work begun at once, the bar told how far it is once it's up: the last share told before is told it then)
   const told: { to: Progress | null; share: number } = { to: null, share: 0 };
   const working = build((share, glideMs) => {
@@ -225,7 +225,10 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     else await readyingWhile(`Opening ${HOUSES[id].name}`, shown);
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
-  coming = (barred ? barLater() : working).finally(() => readying.delete(at));
+  coming = (barred ? barLater() : working).finally(() => {
+    readying.delete(at);
+    roomOpening(at, false);
+  });
   readying.set(at, coming);
   return coming;
 }

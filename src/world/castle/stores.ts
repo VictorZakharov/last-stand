@@ -69,7 +69,8 @@ export function coopered(node: Node, mats: CastleMats, outline: Outline, x: numb
 /** A barrel: bellied staves in four hoops, a boarded head let in under its chime, a bung in its side. */
 export function barrel(node: Node, mats: CastleMats, x: number, z: number, size = 1, y = 0): void {
   const outline = [[0.245, 0], [0.284, 0.14], [0.313, 0.3], [0.32, 0.43], [0.313, 0.56], [0.284, 0.72], [0.245, 0.86]].map(([r, up]) => [r * size, up * size] as const);
-  coopered(node, mats, outline, x, y, z, { hoops: [0.05, 0.2, 0.66, 0.81].map((up) => up * size), broad: 0.045 * size, wood: mats.planks, iron: mats.iron, staves: 16 });
+  coopered(node, mats, outline, x, y, z, { hoops: [0.05, 0.2, 0.66, 0.81].map((up) => up * size), broad: 0.045 * size, wood: mats.planks, iron: mats.iron,
+    staves: 16 });
   const head = framed(node, x, y + 0.825 * size, z, (x * 3 + z) % 3);
   const r = 0.232 * size;
   for (let k = 0; k < 5; k++) {
@@ -91,8 +92,9 @@ export function bucket(node: Node, mats: CastleMats, x: number, y: number, z: nu
   const pail = new Node();
   pail.position.set(x, y, z);
   node.add(pail);
-  coopered(pail, mats, [[0.128, 0], [0.145, 0.14], [0.16, 0.27]], 0, 0, 0, { hoops: [0.05, 0.215], broad: 0.026, wood: mats.planks, iron: mats.iron, staves: 13, thick: 0.014 });
-  add(pail, shapes.circle(0.142, 14).rotateX(-Math.PI / 2), mats.water, 0, 0.21, 0);
+  coopered(pail, mats, [[0.128, 0], [0.145, 0.14], [0.16, 0.27]], 0, 0, 0, { hoops: [0.05, 0.215], broad: 0.026, wood: mats.planks, iron: mats.iron,
+    staves: 13, thick: 0.014 });
+  add(pail, shapes.circle(0.142, 14).rotateX(-Math.PI / 2), mats.pool, 0, 0.21, 0);
   for (const side of [-1, 1]) board(pail, 0.016, 0.075, 0.045, side * 0.157, 0.235, 0, mats.timber, { ease: 0.004 });
   add(pail, shapes.torus(0.157, 0.006, 5, 14, Math.PI), mats.iron, 0, 0.285, 0);
   fine(add(pail, shapes.cylinder(0.014, 0.014, 0.1, 8).rotateZ(Math.PI / 2), mats.planks, 0, 0.442, 0));
@@ -131,7 +133,8 @@ export function crate(node: Node, mats: CastleMats, x: number, y: number, z: num
 }
 
 /** a sack's half outline as it stands filled and tied: how far out, how high */
-const FILLED: Outline = [[0.03, 0], [0.22, 0.004], [0.285, 0.05], [0.302, 0.13], [0.292, 0.24], [0.25, 0.36], [0.17, 0.45], [0.085, 0.51], [0.052, 0.55], [0.066, 0.585],
+const FILLED: Outline = [[0.03, 0], [0.22, 0.004], [0.285, 0.05], [0.302, 0.13], [0.292, 0.24], [0.25, 0.36], [0.17, 0.45], [0.085, 0.51], [0.052, 0.55],
+  [0.066, 0.585],
   [0.11, 0.65]];
 
 /** Cloth stood round an outline, gathered in pleats as it nears `neck` (m), and slumped. */
@@ -147,7 +150,8 @@ function slumped(outline: Outline, neck: number, seed: number, sides = 20): Geom
       return laid.corner(new Vec3(Math.sin(angle) * r * lump * 1.08 + lean * Math.sin(seed), y, Math.cos(angle) * r * lump * 0.86 + lean * Math.cos(seed)),
         new Vec3(Math.sin(angle), 0, Math.cos(angle)), (k / sides) * 1.9, y * 1.1);
     });
-    if (before.length) for (let k = 1; k <= sides; k++) laid.quad(before[k - 1], before[k], line[k], line[k - 1], new Vec3(Math.sin((TAU * (k - 0.5)) / sides), 0, Math.cos((TAU * (k - 0.5)) / sides)));
+    if (before.length) for (let k = 1; k <= sides; k++) laid.quad(before[k - 1], before[k], line[k], line[k - 1],
+      new Vec3(Math.sin((TAU * (k - 0.5)) / sides), 0, Math.cos((TAU * (k - 0.5)) / sides)));
     before = line;
   });
   const made = laid.geometry();

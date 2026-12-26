@@ -57,6 +57,28 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     const open = press || (main && (action === 'halt' || action === 'wave' || action === 'feed' || action === 'salute'));
     const curl = action === 'stamp' || action === 'polish' ? 0.73 : open ? 0.105 : fine ? 0.46 : 0.29;
     poseHand(hand, curl + 0.045 * Math.sin(TAU * u + k), open ? 0.23 : 0.115);
+    const brow = main ? routine.brow : 0, cup = left ? 0 : routine.cup;
+    if (active && brow + cup > 0) {
+      const side = left ? -1 : 1;
+      if (cup) {
+        poseHand(hand, 0.24, 0.03);
+        workDir.set(0.16, 0.66, 0.72);
+        workNormal.set(0.93, -0.06, -0.24);
+      } else {
+        workDir.set(side * 0.88, 0.2, 0.36);
+        workNormal.set(side * 0.12, -0.92, action === 'salute' ? 0.5 : -0.05);
+      }
+      palm(hand, workDir.transformDirection(body.root.matrixWorld), workNormal.transformDirection(body.root.matrixWorld), brow + cup);
+      continue;
+    }
+    if (active && left && routine.id === 'gateSergeant' && action) {
+      // (on his hip over the keys, the fingers forward along his belt)
+      poseHand(hand, 0.42, 0.12);
+      workDir.set(-0.34, -0.42, 0.84);
+      workNormal.set(-0.9, -0.1, -0.36);
+      palm(hand, workDir.transformDirection(body.root.matrixWorld), workNormal.transformDirection(body.root.matrixWorld), 0.9);
+      continue;
+    }
     if (!action || !active) continue;
     if (horse && !left) {
       // Lay each digit against the local tangent instead of closing a fist in midair.

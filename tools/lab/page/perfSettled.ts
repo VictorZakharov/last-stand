@@ -7,6 +7,7 @@
 import { mirrorBuildsLine, type MirrorBuild } from './mirrorBuilds';
 import { meshesAddedLine, type MeshesSum } from './meshesAdded';
 import { detailOnPage, type Lab } from './lab';
+import { G } from '../../../src/state';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 
 /** the most frames waited for it: past it, the phases are timed anyway and the run says so */
@@ -33,6 +34,9 @@ const ASKED = (shadowDetail as { DETAIL_ASKED?: Asked }).DETAIL_ASKED;
 /** The engine's sums of the meshes it took, where the tree has them (main hasn't: an A/B's other side). */
 const ADDED = Object.values(import.meta.glob<{ MESHES_ADDED?: Map<string, MeshesSum> }>(
   '../../../src/engine/slowMeshes.ts', { eager: true }))[0]?.MESHES_ADDED;
+/** A great place's own ladder (src/world/roomLadder.ts), where the tree has it: whether every mesh is on its rung. */
+const ROOM_LADDER = Object.values(import.meta.glob<{ ladderSettled?: (group: object | undefined) => boolean }>(
+  '../../../src/world/roomLadder.ts', { eager: true }))[0];
 /** The geometries asked for and not yet made, where the tree counts them. */
 const waitingNow = (): number => (shadowDetail as { detailWaiting?: () => number }).detailWaiting?.() ?? 0;
 
@@ -55,11 +59,19 @@ function undone(): string[] {
   const left: string[] = [];
   if (pending) left.push('fewer triangles still being made');
   if (!posesReady) left.push('a partner\'s mirror not built');
+  if (ROOM_LADDER?.ladderSettled?.(G.arena?.shownGroup()) === false) left.push('the place\'s pieces not all thinned');
   return left;
 }
 
 /** Whether the work is done. */
 const settled = (): boolean => undone().length === 0;
+
+/** Frames' times said by their middle and their longest three (ms). */
+function framesSaid(took: number[]): string {
+  const sorted = [...took].sort((a, b) => b - a);
+  const middle = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  return `${middle.toFixed(1)} ms, the longest ${sorted.slice(0, 3).map((ms) => ms.toFixed(0)).join(', ')}`;
+}
 
 /** the longest the game's worker is waited for (`--detail-worker`), by the browser's own clock (ms) */
 const WORKER_MOST_MS = 300_000;
@@ -89,12 +101,17 @@ async function settleInWorker(lab: Lab): Promise<{ line: string; problems: strin
   /** when the fewer triangles were all made, and the partners' mirrors all built: the frame, and ms from the start */
   let detailDone: { frames: number; ms: number } | null = null;
   let mirrorsDone: { frames: number; ms: number } | null = null;
+  const took: number[] = [];
   while (still < STILL_FRAMES && realNow() - start < WORKER_MOST_MS) {
+    const began = realNow();
     await lab.step(1);
+    took.push(realNow() - began);
     await POSE_APART?.poseApartSettled?.(100);
+    // (a step never lets the browser go, and with no partner's mirror to wait for no worker's answer ever came in)
+    await window.__labClock.realFrame();
     frames++;
     const left = undone();
-    const detailLeft = left.some((what) => what.startsWith('fewer'));
+    const detailLeft = left.some((what) => what.startsWith('fewer') || what.startsWith('the place'));
     const mirrorsLeft = left.some((what) => what.includes('mirror'));
     if (!detailLeft && !detailDone) detailDone = { frames, ms: realNow() - start };
     if (!mirrorsLeft && !mirrorsDone) mirrorsDone = { frames, ms: realNow() - start };
@@ -119,7 +136,7 @@ async function settleInWorker(lab: Lab): Promise<{ line: string; problems: strin
     + `(the triangles done at ${when(detailDone)}, the mirrors at ${when(mirrorsDone)}): `
     + `${made} asked, ${rate} a second (${askedSince(askedBefore)}); ${alike} of the ${askedWhile} asked `
     + `while it ran took what a geometry of the same content made; the worker simplified ${simplified}, `
-    + `busy ${busy.toFixed(1)} s`;
+    + `busy ${busy.toFixed(1)} s; a frame meanwhile took ${framesSaid(took)}`;
   const builds = mirrorBuildsLine(POSE_APART?.POSE_APART_CHECK?.builds ?? [], startEpoch);
   const meshes = ADDED ? meshesAddedLine(ADDED) : '';
   const lines = [line, builds, meshes].filter((part) => part);

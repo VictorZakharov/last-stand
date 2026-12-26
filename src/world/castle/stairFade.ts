@@ -1,7 +1,7 @@
 // Reveal the gallery along the open stair. Keep the live board, actors and lamps under
 // their existing parents. A second copy of a moving figure would freeze in its opening pose.
-import type { Material, Mesh, Node } from '../../engine/api/index.ts';
 import { inLayers } from '../../core/inLayers';
+import type { Material, Mesh, Node } from '../../engine/api/index.ts';
 import { clamp } from '../../util';
 import { LANDING } from './sweepLine';
 

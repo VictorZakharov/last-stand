@@ -1,10 +1,12 @@
 // The marble wardens on the terrace and on the stair. Their poses are cut around
 // the weapon or lantern, with the hands, cloak and base all supporting its weight.
-import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
+import { Attribute, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { taperTube } from '../../entities/models/shapes';
 import { TAU } from '../../util';
-import { board } from './joinery';
-import { add, drum, pole } from './kit';
+import { Laid } from './eased';
+import { board, fine } from './joinery';
+import { add, drum } from './kit';
 import type { CastleMats } from './mats';
 
 type Office = 'warden' | 'lantern' | 'shield' | 'stair';
@@ -25,7 +27,7 @@ function onVisor(angle: number, r: number, y: number): Vec3 {
 
 /** A closed helm, its foot at y: a visor in two plates hung on it, the sight a gap between them with the dark behind it,
  *  breaths cut through one cheek, and a comb from brow to nape. */
-function helm(node: Node, mats: CastleMats, y: number, crested: boolean): void {
+export function helm(node: Node, mats: CastleMats, y: number, crested: boolean): void {
   const one = new Node();
   one.position.y = y;
   node.add(one);
@@ -53,6 +55,19 @@ function helm(node: Node, mats: CastleMats, y: number, crested: boolean): void {
   for (const side of [-1, 1]) {
     add(one, shapes.cylinder(0.02, 0.024, 0.016, 12).rotateZ(Math.PI / 2), mats.trim, side * 0.122, 0.125, 0.012);
   }
+  // (flutes from his brow over to his nape, a neck guard in two lames, and the rivets the visor's hung by)
+  for (const side of [-1, 1]) {
+    for (const [out, high] of [[0.036, 0.262], [0.072, 0.228]]) {
+      // (drawn together at his nape and under the neck guard's edge, or their ends stood there as two eyes)
+      const flute = [v(side * out, 0.19, 0.108), v(side * out, high, 0.03), v(side * out, high - 0.012, -0.05), v(side * out * 0.62, 0.15, -0.121),
+        v(side * out * 0.4, 0.06, -0.128)];
+      fine(add(one, shapes.tube(new shapes.CatmullRom3(flute), 16, 0.0055, 6), mats.trim));
+    }
+  }
+  for (const [low, r] of [[-0.034, 0.142], [-0.004, 0.132]]) {
+    const guard = shapes.lathe(turned([[r, low], [r + 0.006, low + 0.003], [r - 0.006, low + 0.018], [0.112, low + 0.05]]), 20, Math.PI - 1.5, 3);
+    add(one, guard, low < -0.02 ? mats.trim : mats.marble);
+  }
   if (!crested) return;
   const comb = shapes.tube(new shapes.CatmullRom3([v(0, 0.17, 0.128), v(0, 0.262, 0.088), v(0, 0.3, 0), v(0, 0.258, -0.092), v(0, 0.15, -0.134)]), 18, 0.017, 7);
   add(one, comb.scale(0.55, 1, 1), mats.trim);
@@ -70,70 +85,225 @@ function restedSword(node: Node, mats: CastleMats, x: number, z: number): void {
   add(node, shapes.sphere(0.039, 12, 9), mats.marble, x, 1.14, z);
 }
 
+const smoothly = (from: number, to: number, at: number): number => {
+  const share = Math.min(1, Math.max(0, (at - from) / (to - from)));
+  return share * share * (3 - 2 * share);
+};
+/** `radii` spread evenly along a limb, one read between them */
+const along = (radii: readonly number[]) => (share: number): number => {
+  const at = Math.min(0.9999, Math.max(0, share)) * (radii.length - 1), k = Math.floor(at);
+  return radii[k] + (radii[k + 1] - radii[k]) * (at - k);
+};
+
+/** the cloak (m): its hem, where it's laid on his shoulders and where it's gathered at his neck; how far round it comes,
+ *  how many folds it falls in and how deep they are at the hem; how thick the stone's left */
+const CLOAK = { hem: 0.105, shoulder: 1.2, neck: 1.345, round: 2.05, folds: 9, deep: 0.05, thick: 0.016, across: 132, rows: 18 } as const;
+
+/** The cloak's surface at `u` (-1 to 1 round his back) and `t` (0 at its hem, 1 at his neck), and how deep in a fold it is. */
+function draped(u: number, t: number): { at: Vec3; fold: number } {
+  const y = CLOAK.hem + (CLOAK.neck - CLOAK.hem) * t;
+  const falls = 1 - smoothly(0.2, 0.92, t), gathered = smoothly(CLOAK.shoulder - 0.06, CLOAK.neck, y);
+  // (round ridges and sharp valleys, each fold a little off the even, spreading as they come down)
+  const phase = CLOAK.folds * Math.PI * 0.5 * (u + 0.085 * Math.sin(u * 4.3 + 0.7) + 0.045 * Math.sin(u * 9.1 + t * 2.4) * falls);
+  const fold = Math.abs(Math.sin(phase)) ** 0.75;
+  const r = (0.285 + 0.075 * falls + CLOAK.deep * (fold - 0.6) * (0.22 + 0.78 * falls)) * (1 - gathered) + 0.138 * gathered;
+  const way = CLOAK.round * u * (1 - 0.12 * gathered);
+  return { at: v(Math.sin(way) * r, y + 0.03 * u * u * (1 - t) + 0.006 * fold * falls, -Math.cos(way) * r * (0.8 + 0.14 * gathered) - 0.03 * (1 - gathered)), fold };
+}
+
+/** His cloak: a sheet with a back and a front to it, dark down its folds, a corded hem, and a rolled collar held by two
+ *  round clasps and the chain between them. */
+function cloak(node: Node, mats: CastleMats): void {
+  const laid = new Laid();
+  const shades: number[] = [];
+  const { across, rows } = CLOAK;
+  const step = 0.004;
+  for (const inside of [0, 1]) {
+    let before: number[] = [];
+    for (let row = 0; row <= rows; row++) {
+      const t = row / rows;
+      const line = Array.from({ length: across + 1 }, (_, k) => {
+        const u = (k / across) * 2 - 1;
+        const { at, fold } = draped(u, t);
+        const beside = draped(u + step, t).at.sub(draped(u - step, t).at), above = draped(u, t + step).at.sub(draped(u, t - step).at);
+        const way = above.cross(beside).normalize();
+        if (way.dot(v(at.x, 0, at.z)) < 0) way.negate();
+        const shade = inside ? 0.45 : 0.6 + 0.4 * fold ** 0.6;
+        shades.push(shade, shade * 0.985, shade * 0.96);
+        return inside ? laid.corner(at.addScaledVector(way, -CLOAK.thick), way.negate(), u * 0.7, t * 0.6) : laid.corner(at, way, u * 0.7, t * 0.6);
+      });
+      if (row) {
+        for (let k = 1; k <= across; k++) {
+          const u = ((k - 0.5) / across) * 2 - 1, out = draped(u, t).at.setY(0);
+          laid.quad(before[k - 1], before[k], line[k], line[k - 1], inside ? out.negate() : out);
+        }
+      }
+      before = line;
+    }
+  }
+  const sheet = laid.geometry();
+  sheet.setAttribute('color', new Attribute(new Float32Array(shades), 3));
+  add(node, sheet, mats.fluted);
+  // --- its corded hem and its two front edges ---
+  const edge = (points: Vec3[], r: number, steps: number) => fine(add(node, shapes.tube(new shapes.CatmullRom3(points), steps, r, 6), mats.marble));
+  const hem = (up: number, r: number) => edge(Array.from({ length: 67 }, (_, k) => draped((k / 66) * 2 - 1, up).at), r, 132);
+  hem(0.006, 0.0115);
+  hem(0.045, 0.006);
+  for (const u of [-1, 1]) edge(Array.from({ length: 12 }, (_, k) => draped(u, k / 11).at), 0.0115, 26);
+  // --- the collar and its clasps ---
+  const collar = Array.from({ length: 17 }, (_, k) => {
+    const way = ((k / 16) * 2 - 1) * CLOAK.round * 0.96;
+    return v(Math.sin(way) * 0.152, 1.35 - 0.035 * (Math.abs(k - 8) / 8) ** 2, -Math.cos(way) * 0.146);
+  });
+  add(node, shapes.tube(new shapes.CatmullRom3(collar), 40, 0.024, 9), mats.marble);
+  for (const side of [-1, 1]) {
+    const clasp = collar[side < 0 ? 0 : 16];
+    fine(add(node, shapes.sphere(0.029, 14, 9).scale(1, 1, 0.5), mats.gold, clasp.x, clasp.y - 0.004, clasp.z + 0.021));
+    fine(add(node, shapes.torus(0.031, 0.006, 6, 18), mats.marble, clasp.x, clasp.y - 0.004, clasp.z + 0.019));
+  }
+  const [from, to] = [collar[0], collar[16]];
+  const chain = [v(from.x, from.y - 0.02, from.z + 0.03), v(0, from.y - 0.085, from.z + 0.115), v(to.x, to.y - 0.02, to.z + 0.03)];
+  fine(add(node, shapes.tube(new shapes.CatmullRom3(chain), 18, 0.0065, 6), mats.gold));
+}
+
+/** One leg, a small step ahead of the other: cuisse, winged knee, greave with its calf, and a sabaton in lames. */
+function leg(node: Node, mats: CastleMats, side: number): void {
+  const x = 0.104 * side, z = 0.051 * side;
+  const [hip, knee, ankle] = [v(x * 0.94, 0.72, z * 0.5), v(x, 0.5, z + 0.012), v(x, 0.165, z)];
+  add(node, taperTube([hip, knee], along([0.086, 0.084, 0.07]), 6, 16), mats.marble);
+  add(node, taperTube([knee, v(x, 0.36, z - 0.012), ankle], along([0.058, 0.069, 0.07, 0.056, 0.05]), 10, 16), mats.marble);
+  add(node, shapes.sphere(0.068, 16, 12).scale(1, 1.05, 1), mats.marble, x, 0.503, z + 0.022);
+  fine(add(node, shapes.cone(0.02, 0.03, 4).rotateX(Math.PI / 2), mats.marble, x, 0.505, z + 0.094));
+  add(node, shapes.sphere(0.052, 12, 9).scale(0.3, 1.1, 1.15), mats.trim, x + side * 0.064, 0.5, z - 0.004);
+  for (const [y, r] of [[0.575, 0.0815], [0.437, 0.0695], [0.196, 0.0555]]) {
+    fine(add(node, shapes.torus(r, 0.0065, 6, 20).rotateX(Math.PI / 2), mats.trim, x, y, z + (y > 0.5 ? 0.004 : -0.004)));
+  }
+  fine(add(node, taperTube([v(x, 0.43, z + 0.064), v(x, 0.3, z + 0.058), v(x, 0.19, z + 0.05)], along([0.004, 0.009, 0.004]), 6, 6), mats.marble));
+  // --- the sabaton, turned out a little ---
+  const foot = new Node();
+  foot.position.set(x, 0.092, z);
+  foot.rotation.y = side * 0.2;
+  node.add(foot);
+  add(foot, shapes.sphere(1, 16, 9, 0, TAU, 0, Math.PI / 2).scale(0.056, 0.075, 0.072), mats.marble, 0, 0, -0.008);
+  for (let k = 0; k < 4; k++) {
+    const lame = shapes.sphere(1, 14, 7, 0, TAU, 0, Math.PI / 2).scale(0.058 - k * 0.0035, 0.062 - k * 0.0095, 0.05);
+    add(foot, lame, k % 2 ? mats.trim : mats.marble, 0, 0, 0.045 + k * 0.032);
+  }
+}
+
+/** One arm from his shoulder to `elbow` and on to `hand`: three lames over the shoulder, a fanned elbow, a flared cuff,
+ *  and his fingers round what stands upright through his fist. */
+export function arm(node: Node, mats: CastleMats, side: number, elbow: Vec3, hand: Vec3): void {
+  const shoulder = v(side * 0.236, 1.2, -0.004);
+  for (let k = 0; k < 3; k++) {
+    const lame = new Node();
+    lame.position.set(side * (0.226 + 0.018 * k), 1.222 - 0.043 * k, 0.002);
+    lame.rotation.z = side * -(0.42 + 0.2 * k);
+    node.add(lame);
+    const [w, h, d] = [0.108 - k * 0.012, 0.085 - k * 0.006, 0.122 - k * 0.01];
+    add(lame, shapes.sphere(1, 20, 9, 0, TAU, 0, Math.PI * 0.55).scale(w, h, d), mats.marble);
+    const rim = fine(add(lame, shapes.torus(1, 0.075, 6, 26).rotateX(Math.PI / 2), mats.trim, 0, -0.006, 0));
+    rim.scale.set(w * 0.99, 0.09, d * 0.99);
+  }
+  add(node, taperTube([shoulder, elbow], along([0.062, 0.066, 0.056]), 6, 14), mats.marble);
+  add(node, taperTube([elbow, elbow.clone().lerp(hand, 0.88)], along([0.055, 0.061, 0.05, 0.041]), 8, 14), mats.marble);
+  add(node, shapes.sphere(0.066, 16, 11), mats.marble, elbow.x, elbow.y, elbow.z);
+  const fan = add(node, shapes.sphere(0.07, 14, 9).scale(0.28, 1, 1), mats.trim, elbow.x + side * 0.047, elbow.y - 0.004, elbow.z - 0.012);
+  fan.rotation.z = side * 0.3;
+  // --- the gauntlet: its cuff opens back up the arm ---
+  const cuffed = (share: number) => elbow.clone().lerp(hand, share);
+  add(node, taperTube([cuffed(0.5), cuffed(0.82)], along([0.071, 0.062, 0.05]), 5, 16), mats.marble);
+  fine(add(node, taperTube([cuffed(0.485), cuffed(0.53)], along([0.074, 0.074]), 2, 16), mats.trim));
+  const fist = new Node();
+  fist.position.copy(hand);
+  fist.rotation.y = Math.atan2(hand.x - elbow.x, hand.z - elbow.z);
+  node.add(fist);
+  add(fist, shapes.roundedBox(0.052, 0.09, 0.07, 3, 0.022), mats.marble, side * 0.027, 0, -0.012);
+  for (let k = 0; k < 4; k++) {
+    const curled = shapes.torus(0.036 - (k === 0 ? 0.002 : 0), 0.0118, 7, 14, Math.PI * 1.25).rotateX(Math.PI / 2);
+    const finger = fine(add(fist, curled, mats.marble, 0, (k - 1.5) * 0.0215, 0.006));
+    finger.rotation.y = side > 0 ? 0.35 : Math.PI * 0.64;
+  }
+  const thumb = [v(side * 0.03, 0.036, -0.03), v(side * -0.012, 0.048, -0.036), v(side * -0.036, 0.034, -0.008)];
+  fine(add(fist, taperTube(thumb, along([0.016, 0.0135, 0.0115]), 7, 8), mats.marble));
+}
+
+/** His body between neck and thighs: a keeled breastplate and the fauld's lames under it, two tassets, the pleats of his
+ *  coat below them, a belt with its boss, and a high gorget. */
+export function trunk(node: Node, mats: CastleMats): void {
+  const wrapped = (profile: readonly (readonly [number, number])[], depth: number, material = mats.marble) =>
+    add(node, shapes.lathe(profile.map(([y, r]) => new Vec2(r, y)), 36).scale(1, 1, depth), material);
+  const breast = shapes.lathe([[0.88, 0.166], [0.93, 0.163], [1.0, 0.178], [1.08, 0.208], [1.15, 0.226], [1.21, 0.222], [1.262, 0.187], [1.31, 0.128]]
+    .map(([y, r]) => new Vec2(r, y)), 48).scale(1, 1, 0.76);
+  const { position } = breast.attributes;
+  for (let k = 0; k < position.count; k++) {
+    const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
+    if (z <= 0) continue;
+    // (a keel down its middle, its deepest over the belly, and a chest either side of it)
+    const keel = 0.03 * Math.exp(-((x / 0.035) ** 2)) * smoothly(0.86, 1.02, y) * (1 - smoothly(1.1, 1.27, y));
+    position.setZ(k, z + keel + 0.014 * Math.exp(-(((Math.abs(x) - 0.095) / 0.06) ** 2 + ((y - 1.15) / 0.07) ** 2)));
+  }
+  breast.computeVertexNormals();
+  add(node, breast, mats.marble);
+  for (const side of [-1, 1]) {
+    // (a rolled edge at each armhole, and three flutes fanned over his chest)
+    fine(add(node, shapes.tube(new shapes.CatmullRom3([v(side * 0.1, 1.285, 0.105), v(side * 0.168, 1.2, 0.142), v(side * 0.212, 1.09, 0.07)]), 14, 0.01, 7),
+      mats.marble));
+    for (let k = 0; k < 3; k++) {
+      const [x, high] = [side * (0.04 + k * 0.034), 1.2 - k * 0.018];
+      const face = (at: number, y: number) => v(at, y, Math.sqrt(Math.max(0, 0.047 - at * at)) * 0.76 * (y > 1.05 ? 1.04 : 0.94) + 0.013);
+      fine(add(node, taperTube([face(x * 0.45, 1.0), face(x * 0.8, 1.1), face(x * 1.25, high)], along([0.003, 0.0065, 0.003]), 7, 5), mats.trim));
+    }
+  }
+  wrapped([[1.255, 0.2], [1.268, 0.204], [1.3, 0.166], [1.345, 0.14], [1.392, 0.13], [1.4, 0.136], [1.408, 0.13], [1.4, 0.12]], 0.93);
+  for (let k = 0; k < 3; k++) {
+    const [y, r] = [0.858 - k * 0.052, 0.176 + k * 0.017];
+    wrapped([[y - 0.05, r + 0.012], [y - 0.045, r + 0.02], [y - 0.036, r + 0.013], [y + 0.02, r - 0.002], [y + 0.026, r - 0.02]], 0.82,
+      k % 2 ? mats.trim : mats.marble);
+  }
+  // --- the coat's skirt in pleats, darker between them ---
+  const skirt = shapes.lathe([[0.5, 0.232], [0.51, 0.24], [0.56, 0.234], [0.66, 0.215], [0.74, 0.19]].map(([y, r]) => new Vec2(r, y)), 112);
+  const shades = new Float32Array(skirt.attributes.position.count * 3);
+  for (let k = 0; k < skirt.attributes.position.count; k++) {
+    const at = v(skirt.attributes.position.getX(k), skirt.attributes.position.getY(k), skirt.attributes.position.getZ(k));
+    const pleat = Math.abs(Math.sin(Math.atan2(at.x, at.z) * 10)) ** 0.7, falls = 1 - smoothly(0.56, 0.76, at.y);
+    const out = 1 + (pleat - 0.65) * 0.13 * (0.35 + 0.65 * falls);
+    skirt.attributes.position.setXYZ(k, at.x * out, at.y, at.z * out * 0.84);
+    shades.fill(0.58 + 0.42 * pleat, k * 3, k * 3 + 3);
+  }
+  skirt.computeVertexNormals();
+  skirt.setAttribute('color', new Attribute(shades, 3));
+  add(node, skirt, mats.fluted);
+  for (const side of [-1, 1]) {
+    const tasset = new Node();
+    tasset.position.set(side * 0.098, 0.665, 0.176);
+    tasset.rotation.set(-0.2, side * 0.42, side * 0.05);
+    node.add(tasset);
+    board(tasset, 0.112, 0.15, 0.018, 0, -0.075, 0, mats.marble, { ease: 0.008 });
+    board(tasset, 0.112, 0.016, 0.012, 0, -0.07, 0.013, mats.trim, { ease: 0.005 });
+    fine(add(tasset, taperTube([v(0, -0.05, 0.009), v(0, 0.07, 0.009)], along([0.005, 0.009, 0.005]), 5, 6), mats.marble));
+    for (const x of [-0.036, 0.036]) fine(add(tasset, shapes.sphere(0.0075, 8, 6), mats.gold, x, 0.058, 0.01));
+  }
+  wrapped([[0.862, 0.186], [0.868, 0.192], [0.892, 0.192], [0.898, 0.186], [0.898, 0.17]], 0.83, mats.gold);
+  fine(add(node, shapes.cylinder(0.031, 0.034, 0.014, 18).rotateX(Math.PI / 2), mats.gold, 0, 0.88, 0.163));
+  fine(add(node, shapes.sphere(0.014, 10, 7), mats.marble, 0, 0.88, 0.171));
+}
+
+/** A warden in marble, armed for his office, on a round foot. */
 export function stoneKnight(node: Node, mats: CastleMats, office: Office = 'stair'): void {
   const ivory = mats.marble, grey = mats.trim, edge = mats.gold;
   const shield = office === 'shield', lamp = office === 'lantern', captain = office === 'warden';
-  const carved = (profile: number[][], depth: number, surface = ivory, sides = 24) => {
-    const rings = shapes.lathe(profile.map(([y, r]) => new Vec2(r, y)), sides);
-    return add(node, rings.scale(1, 1, depth), surface);
-  };
-  const pip = (x: number, y: number, z: number, r: number, surface = edge) =>
-    add(node, shapes.sphere(r, 7, 5), surface, x, y, z);
-  const curl = (points: Vec3[], r: number, surface = ivory) =>
-    add(node, shapes.tube(new shapes.CatmullRom3(points), 10, r, 6), surface);
-  carved([[0, 0.27], [0.045, 0.27], [0.07, 0.24], [0.084, 0.25], [0.092, 0]], 1, grey, 16);
-  // Independent sabatons and greaves with a small step forward.
+  add(node, shapes.lathe([[0.27, 0], [0.27, 0.036], [0.262, 0.046], [0.246, 0.05], [0.24, 0.068], [0.25, 0.078], [0.25, 0.086], [0.242, 0.092], [0, 0.092]]
+    .map(([r, y]) => new Vec2(r, y)), 36), grey);
   for (const side of [-1, 1]) {
-    const x = 0.104 * side, z = 0.051 * side;
-    add(node, shapes.roundedBox(0.128, 0.089, 0.219, 2, 0.026).rotateY(side * 0.17), ivory, x, 0.129, z + 0.054);
-    for (let k = 0; k < 3; k++) add(node, shapes.torus(0.057, 0.008, 4, 10, Math.PI),
-      grey, x + side * 0.012, 0.137, z + 0.06 + k * 0.029);
-    pole(node, v(x, 0.15, z), v(x, 0.676, z * 0.7), 0.064, ivory, 12);
-    pip(x, 0.505, z + 0.033, 0.081, ivory).scale.set(1.03, 1.18, 0.83);
-    pole(node, v(x, 0.208, z + 0.062), v(x, 0.472, z + 0.047), 0.012, grey, 5);
-    for (const y of [0.18, 0.41]) drum(node, 0.069, 0.067, 0.027, x, y, z * 0.83, grey, 12);
+    leg(node, mats, side);
+    const elbow = v(side * 0.29, lamp && side > 0 ? 1.04 : 0.97, 0.045);
+    const hand = lamp && side > 0 ? v(0.282, 1.284, 0.27) : shield && side < 0 ? v(-0.212, 0.985, 0.226)
+      : v(shield ? 0.172 : lamp ? -0.129 : 0, 1.016 + side * 0.047, 0.27);
+    arm(node, mats, side, elbow, hand);
   }
-  // Fan folds widen towards the ground. The turned-up outer edge catches the light.
-  const cloak = shapes.plane(1, 1, 36, 9), p = cloak.attributes.position;
-  for (let k = 0; k < p.count; k++) {
-    const u = p.getX(k) * 2, t = p.getY(k) + 0.5, a = -2.08 * u;
-    const r = 0.318 - t * 0.109 + 0.022 * Math.cos(10 * Math.PI * u) * (1 - t * 0.6);
-    p.setXYZ(k, Math.sin(a) * r, 0.12 + 1.17 * t + 0.035 * u * u, -Math.cos(a) * r * 0.74 - 0.061);
-  }
-  cloak.computeVertexNormals();
-  add(node, cloak, grey);
-  carved([[0.54, 0.238], [0.564, 0.248], [0.63, 0.239], [0.9, 0.168], [1.03, 0.176],
-    [1.15, 0.237], [1.22, 0.253], [1.29, 0.207], [1.34, 0.107]], 0.78);
-  for (let k = -3; k <= 3; k++) {
-    const a = k * 0.38;
-    pole(node, v(Math.sin(a) * 0.243, 0.57, Math.cos(a) * 0.19),
-      v(Math.sin(a) * 0.175, 0.88, Math.cos(a) * 0.135), 0.012, grey, 6);
-    pip(Math.sin(a) * 0.238, 0.61, Math.cos(a) * 0.19, 0.009, grey);
-  }
-  for (const y of [0.822, 0.884, 0.97]) carved([[y, 0.198], [y + 0.014, 0.202], [y + 0.068, 0.175]], 0.81, grey);
-  carved([[0.933, 0.194], [0.96, 0.195]], 0.82, edge);
-  // Gorget, fluted breast and layered pauldrons.
-  carved([[1.253, 0.202], [1.29, 0.165], [1.336, 0.139], [1.383, 0.128]], 0.93, grey);
-  for (const side of [-1, 1]) {
-    const s = side;
-    for (let k = 0; k < 3; k++) {
-      const x = s * (0.232 + 0.014 * k), y = 1.236 - 0.047 * k;
-      add(node, shapes.sphere(1, 12, 8).scale(0.11, 0.102 - k * 0.009, 0.133), k === 1 ? grey : ivory, x, y, 0);
-      pip(x, y, 0.13, 0.012, grey);
-    }
-    curl([v(0, 1.07, 0.165), v(s * 0.105, 1.151, 0.173), v(s * 0.18, 1.232, 0.124)], 0.015, grey);
-    curl([v(0, 1.163, 0.198), v(s * 0.091, 1.19, 0.185), v(s * 0.165, 1.249, 0.126)], 0.009, edge);
-    const elbow = v(s * 0.277, lamp && s > 0 ? 1.04 : 0.966, 0.051);
-    const hand = lamp && s > 0 ? v(0.282, 1.284, 0.27) : shield && s < 0 ? v(-0.212, 0.985, 0.226)
-      : v(shield ? 0.172 : lamp ? -0.129 : s * 0.041, 1.016 + s * 0.043, 0.268);
-    pole(node, v(s * 0.259, 1.17, 0.011), elbow, 0.069, grey, 12);
-    pip(elbow.x, elbow.y, elbow.z, 0.083, ivory);
-    pole(node, elbow, hand, 0.056, ivory, 12);
-    const cuff = elbow.clone().lerp(hand, 0.75);
-    pole(node, cuff, cuff.clone().lerp(hand, 0.34), 0.067, grey, 10);
-    pip(hand.x, hand.y, hand.z, 0.061, ivory);
-    for (let k = -1; k <= 1; k++) pip(hand.x, hand.y + 0.023 * k, hand.z + 0.044, 0.018, grey).scale.x = 1.72;
-  }
+  trunk(node, mats);
+  cloak(node, mats);
   helm(node, mats, 1.366, !captain);
   if (captain) {
     drum(node, 0.129, 0.125, 0.036, 0, 1.531, 0, edge, 16);
@@ -148,7 +318,7 @@ export function stoneKnight(node: Node, mats: CastleMats, office: Office = 'stai
     disc.scale.y = 1.24;
     add(node, shapes.torus(0.218, 0.014, 6, 24), ivory, -0.2, 0.94, 0.379).scale.y = 1.24;
     add(node, shapes.box(0.17, 0.17, 0.029).rotateZ(Math.PI / 4), edge, -0.2, 0.94, 0.39);
-    pip(-0.2, 0.94, 0.41, 0.045, grey);
+    add(node, shapes.sphere(0.045, 14, 9), grey, -0.2, 0.94, 0.41);
   }
   if (lamp) {
     drum(node, 0.095, 0.064, 0.044, 0.282, 1.33, 0.27, edge, 8);

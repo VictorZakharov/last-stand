@@ -1,13 +1,15 @@
 // The castle's horses in their stalls (data/castle.ts `STALLS`): each stands with its head out over the half door,
 // looking about, shaking its mane, flicking its ears and its tail. Its body stands still, so only its neck, its head and
 // its tail are parts of their own.
+import { valueNoise3 } from '../../core/patterns';
+import { PLACES, STALLS } from '../../data/castle';
 import { Color, floats, LitMaterial, Node, Vec3, type Geometry, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { PLACES, STALLS } from '../../data/castle';
 import { rowsSurface } from '../../entities/models/merchant';
 import { Sculpt, taperTube } from '../../entities/models/shapes';
-import { surface } from './surfaces';
 import { clamp, damp, mulberry, TAU } from '../../util';
+import { muscled, muscleLight } from './horseMuscle';
+import { surface } from './surfaces';
 
 const COATS = {
   // sorted
@@ -205,6 +207,8 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
   // their joint's coordinates so the colour stays on the animal when the neck bends.
   const base = new Color(hide), point = new Color(muzzle);
   const built = body.build();
+  const hides = built.filter((mesh) => mesh.material === M.hide);
+  muscled(hides, root, neck);
   for (const mesh of built) {
     if (mesh.material !== M.hide) continue;
     const { position } = mesh.geometry.attributes;
@@ -219,7 +223,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       const forward = mesh.parent === head;
       const low = mesh.parent === root ? clamp((1.23 - p.y) / 0.92, 0, 1) : 0;
       const shade = forward ? clamp((p.z - 0.19) * 3.9, 0, 1) : low * (coat === 'chestnut' ? 0.42 : 0.88);
-      const dapple = Math.sin(p.z * 39 + p.x * 11) * Math.cos(p.y * 33);
+      const dapple = 3 * (valueNoise3(p.x * 13, p.y * 13, p.z * 13, seed) - 0.5);
       const fleck = forward ? 0 : coat === 'grey' ? dapple : dapple * 0.3;
       // (light along the back and the crest, dark in the hollows of the flank, the elbow and the stifle)
       const hollow = (y: number, z: number, wide: number): number => Math.exp(-((p.y - y) ** 2 + (p.z - z) ** 2) / wide);
@@ -229,7 +233,9 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
       if (joined) p.add(neck.position);
       const ofBody = 0.17 * Math.sin((p.y - 1.17) * 5.5) - 0.08 * Math.cos(8 * p.z)
           - 0.34 * hollow(1.02, -0.34, 0.02) - 0.3 * hollow(0.98, 0.36, 0.016) + 0.16 * hollow(1.3, -0.62, 0.03) + 0.14 * hollow(1.28, 0.5, 0.03);
-      const highlight = mesh.parent === root ? ofBody : mesh.parent === neck ? ofNeck + (ofBody - ofNeck) * joined : 0;
+      const own = mesh.parent === neck ? neck.position : null;
+      const muscle = forward ? 0 : own && !joined ? muscleLight(p.x + own.x, p.y + own.y, p.z + own.z) : muscleLight(p.x, p.y, p.z);
+      const highlight = (mesh.parent === root ? ofBody : mesh.parent === neck ? ofNeck + (ofBody - ofNeck) * joined : 0) + muscle;
       colour.copy(base).lerp(point, shade).multiplyScalar(1.31 + highlight + 0.095 * fleck - low * 0.28);
       rgb[i * 3] = colour.r;
       rgb[i * 3 + 1] = colour.g;
@@ -238,7 +244,7 @@ function buildHorse(coat: keyof typeof COATS, seed: number): Horse {
     mesh.geometry.setAttribute('uv', floats(uv, 2));
     mesh.geometry.setAttribute('color', floats(rgb, 3));
   }
-  shoulders(built.filter((mesh) => mesh.material === M.hide), root, neck);
+  shoulders(hides, root, neck);
   M.hide.map = surface(coat);
   M.hide.color.set(0xffffff);
   M.hide.vertexColors = true;

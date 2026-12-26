@@ -8,7 +8,7 @@
 // fails here wherever it shows, without a check of its own. `canary` reads the budgets with every cull held off (the
 // hall's inside and outside drawn whole) and the culled frames with the hall leaving out all it may, seen or not:
 // both must fail.
-import type { Lab } from './lab';
+import type { Lab, Pictured, Tile } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
 import * as renderer from '../../../src/core/renderer';
@@ -16,6 +16,7 @@ import { viewMode, type ViewMode } from '../../../src/core/renderer';
 import { COTTAGES, ENTRANCES, HALL, TERRACE, exitPlace, portalPlace } from '../../../src/data/village';
 import { setDoorCull } from '../../../src/world/doorways';
 import { cullNames, holdCullsOff } from '../../../src/world/culls';
+import * as culls from '../../../src/world/culls';
 import { qualityLevel, useQuality } from '../../../src/core/quality';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 import { heroDetail, setHeroDetail } from '../../../src/entities/models/detail';
@@ -32,6 +33,7 @@ import { RUST } from '../../../src/engine';
 import * as seeThrough from '../../../src/core/seeThrough';
 import { drawnWhole } from './gpuTurns';
 import { drawFrame } from './light';
+import { apartPicture, pictureOf } from './canvasPicture';
 import { MUG_COUNT } from '../../../src/data/tavern';
 import { byPlace, heaviest } from './rustCensus';
 import { drawnApart, drawnByMesh } from './drawnByMesh';
@@ -50,7 +52,10 @@ const LOW_LEVEL: QualityLevel = 'verylow';
 /** how many times a moment is read for one that stands still before the sweep gives up */
 const STILL_TRIES = 5;
 /** how many times a stand's fewer triangles are waited for (`detailMade`) */
-const DETAIL_TRIES = 20;
+const DETAIL_TRIES = 120;
+/** a great place's own ladder (src/world/roomLadder.ts), where the tree has it */
+const ROOM_LADDER = Object.values(import.meta.glob<{ ladderSettled?: (group: object | undefined) => boolean }>(
+  '../../../src/world/roomLadder.ts', { eager: true }))[0];
 /** how many times more the meadow's count is asked for while it says none of the blades listed (`fieldCounted`) */
 const FIELD_TRIES = 5;
 /** the square's headings, a turn split into this many */
@@ -207,9 +212,13 @@ interface Read {
   changed: number;
   flicker: number;
   where?: string;
+  /** a whole frame that differed once and not again (`Moment.oneOff`) */
+  oneOff?: number;
   over: string[];
   under: string[];
   engine: string;
+  /** the frame culled and drawn whole, where the culls changed it: which of them is wrong is seen at once */
+  pictured?: Pictured;
   /** the frames drawn first while pipelines compiled (`compiledFirst`) */
   waited: number;
 }
@@ -231,6 +240,19 @@ export interface Moment {
   flicker: number;
   /** where those pixels are, once past what the culls may change */
   where?: string;
+  /** the share that differed the first time it was drawn whole and not the second (`wholeAgain`) */
+  oneOff?: number;
+}
+
+/** The frame drawn whole a second time, once the first differed. The first frame to hold more than any before it is
+ *  drawn without its haze and its contact shade: the engine readies that pass, then makes its lists of rows larger,
+ *  which lets the pass's bindings go (`ready_volume` before `fit_buffers` in Bulwark's gpu/draw.rs). The castle's
+ *  first stand, the first to hold 4,655 rows, read 56% of its pixels changed by culls that change none. */
+function wholeAgain(lab: Lab): ReturnType<typeof readFrame> {
+  holdCullsOff(true);
+  const again = readFrame(lab);
+  holdCullsOff(false);
+  return again;
 }
 
 export function readMoment(lab: Lab, canary: boolean): Moment {
@@ -245,6 +267,9 @@ export function readMoment(lab: Lab, canary: boolean): Moment {
   const settled = canary || flicker <= MOST_CHANGED;
   const changed = apart(culled, whole);
   if (changed <= MOST_CHANGED) return { culled, whole, still: settled, changed, flicker };
+  if (!canary && apart(culled, wholeAgain(lab)) <= MOST_CHANGED) {
+    return { culled, whole, still: settled, changed: 0, flicker, oneOff: changed };
+  }
   const again = readFrame(lab);
   const both = changedInBoth(culled.frame.canvas, whole.frame.canvas, again.frame.canvas);
   const still = settled && (canary || apart(culled, again) <= MOST_CHANGED);
@@ -314,12 +339,35 @@ async function readHour(lab: Lab, key: string, canary: boolean): Promise<Read> {
  *  first comes on screen): read before, the room is counted with them whole. */
 export async function detailMade(lab: Lab): Promise<void> {
   const detail = shadowDetail as { detailPending?: () => boolean; makeWaitingNow?: () => boolean };
+  /** (a great place's pieces are handed over a few a frame, so theirs is waited for by itself) */
+  const waiting = (): boolean => !!detail.detailPending?.()
+    || ROOM_LADDER?.ladderSettled?.(G.arena.shownGroup()) === false;
   await lab.step(2);
-  for (let tries = 0; tries < DETAIL_TRIES && detail.detailPending?.(); tries++) {
+  for (let tries = 0; tries < DETAIL_TRIES && waiting(); tries++) {
     detail.makeWaitingNow?.();
     await lab.step(2);
   }
-  if (detail.detailPending?.()) throw new Error('lab: fewer triangles never came');
+  if (waiting()) throw new Error('lab: fewer triangles never came');
+}
+
+/** What each cull alone changes of the frame as it stands, and what drawing it twice does with none held. */
+function changedByEach(lab: Lab): string {
+  const together = readMoment(lab, false);
+  const shares = [undefined, ...cullNames()].map((name) => {
+    const before = readFrame(lab);
+    if (name) (culls as { holdCullOff?: (name: string, off: boolean) => void }).holdCullOff?.(name, true);
+    const held = readFrame(lab);
+    if (name) (culls as { holdCullOff?: (name: string, off: boolean) => void }).holdCullOff?.(name, false);
+    return `${name ?? 'none held'} ${percent(changedShare(before.frame.canvas, held.frame.canvas))}`;
+  });
+  return `all of them again: ${percent(together.changed)}; each alone: ${shares.join(', ')}`;
+}
+
+/** `moment`'s two frames side by side, and how they're apart. */
+function picturesOf(key: string, { culled, whole }: Moment): Pictured {
+  const tile = (view: string, { frame }: ReturnType<typeof readFrame>): Tile => pictureOf(view, frame.canvas);
+  const apart = apartPicture(culled.frame.canvas, whole.frame.canvas);
+  return { label: key, tiles: [tile('culled', culled), tile('whole', whole), apart], notes: [] };
 }
 
 /** `readHour`'s reading, the keeper hidden. */
@@ -337,8 +385,14 @@ async function readStill(lab: Lab, key: string, canary: boolean): Promise<Read> 
   if (!moment.still && !canary) throw new Error(`lab: village: sweep: ${key} never stood still`);
   const counts = canary ? moment.whole.counts : moment.culled.counts;
   const engine = canary ? moment.whole.engine : moment.culled.engine;
-  const { changed, flicker, where } = moment;
-  return { key, counts, changed, flicker, where, engine, waited, ...againstBudget(counts, BUDGETS[key]) };
+  const { changed, flicker, where, oneOff } = moment;
+  const wrong = changed > MOST_CHANGED && !canary;
+  const pictured = wrong ? picturesOf(key, moment) : undefined;
+  const said = wrong ? `${where}; ${changedByEach(lab)}; the whole frame's own ${moment.whole.engine}` : where;
+  return {
+    key, counts, changed, flicker, oneOff, where: said, engine, pictured, waited,
+    ...againstBudget(counts, BUDGETS[key]),
+  };
 }
 
 /** Every stand read in `view` at each hour, at the level drawn now. */
@@ -364,6 +418,7 @@ const lineOf = (read: Read): string => `${read.key}: ${read.counts.join(', ')} (
   + `, ${percent(read.changed)} of pixels changed by the culls, ${percent(read.flicker)} between two frames culled`
   + ` alike; ${read.engine}`
   + (read.waited ? `, ${read.waited} frames drawn first while pipelines compiled` : '')
+  + (read.oneOff ? `, ${percent(read.oneOff)} the first time it was drawn whole and none the second` : '')
   + (read.under.length ? `; under budget, lower it: ${read.under.join(', ')}` : '');
 const entryOf = (read: Read): string => `  '${read.key}': [${read.counts.join(', ')}],`;
 /** Readings in the order `npm run check:sorted` holds the budgets to: by their keys, case aside. */
@@ -418,6 +473,12 @@ async function censusLast(lab: Lab, census: CensusStand): Promise<{ lines: strin
       + (apart.length ? `the meshes that changed with it:\n${apart.join('\n')}`
         : 'no mesh the game holds to draw changed with it: the engine draws otherwise of the same meshes')]
     : [];
+  // (what the culls change is said here too: a stand's fault is then looked for alone, in a minute)
+  for (const one of [before, after]) {
+    lines.push(`  ${percent(one.changed)} of the pixels changed by the culls`);
+    if (one.changed <= MOST_CHANGED) continue;
+    problems.push(`sweep: ${key}: the culls changed ${percent(one.changed)} (${one.where})`);
+  }
   return { lines, problems };
 }
 
@@ -500,5 +561,5 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: str
   const caught = canary
     ? reads.some((read) => read.over.length > 0) && reads.some((read) => read.changed > MOST_CHANGED)
     : null;
-  return { lines, problems, caught, moments: [] };
+  return { lines, problems, caught, moments: reads.flatMap((read) => read.pictured ?? []) };
 }

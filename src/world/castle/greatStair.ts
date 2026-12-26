@@ -3,20 +3,22 @@
 // the walls to the galleries. Flared steps at its foot, a carpet held by gilt rods, stone balustrades, two stone knights on
 // the piers at the foot and two fires on the landing's. Its frame: the keep's; each piece is made for the east side and
 // its x turned over by `side` for the west.
+import { HALL, INSIDE, STAIR, SWEEP, UPPER } from '../../data/castleKeep';
 import { Mat4, Node, Outline, PointLight, Vec3, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { HALL, INSIDE, STAIR, SWEEP, UPPER } from '../../data/castleKeep';
+import { TAU } from '../../util';
 import { buildFire } from '../fire';
 import { standing, walkedPast } from '../solids';
 import { balustrade, carried, plate, RAIL, RUN, STRING, type KeepOff } from './balustrade';
+import { bowlOfCoals } from './hearths';
 import { board, fine, frieze, panel, pull, relief, SECTIONS, strap, trim } from './joinery';
 import { add, at, block, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { rug, stairRunner, type Row } from './rugs';
 import { flightPanels, sweepPanels } from './stairPanels';
 import { EDGE, FOOT, INNER, LANDING, LONG, onSweep, ribbon, RISE, sweepEdge, TREAD, TURN } from './sweepLine';
-import { vessel } from './wares';
 import { stoneKnight } from './warden';
+import { bent, vessel } from './wares';
 
 /** how far back the flared steps run round the balustrades' ends (z) */
 const FLARED = FOOT - (STAIR.flare.length + 0.2) * STAIR.run;
@@ -99,7 +101,7 @@ function flight(node: Node, mats: CastleMats): void {
   for (let k = 1; k <= STAIR.steps; k++) {
     const flare = STAIR.flare[k - 1];
     const front = FOOT - (k - 1) * STAIR.run + 0.03;
-    const back = flare ? FLARED - k * 0.004 : front - STAIR.run - (k < STAIR.steps ? 0.13 : 0.028);
+    const back = flare ? FLARED - k * 0.004 : front - STAIR.run - (k < STAIR.steps ? 0.13 : 0.06);
     const half = STAIR.half + (flare ?? 0.06 + (k % 2) * 0.003);
     const round = flare ? 0.24 : 0;
     const outline = new Outline();
@@ -116,7 +118,8 @@ function flight(node: Node, mats: CastleMats): void {
     const top = k * RISE;
     // (a nosing over the step's face)
     const slab = shapes.extrude(outline, { depth: RISE + 0.02, bevelEnabled: false }).rotateX(-Math.PI / 2);
-    add(node, slab, mats.marble, 0, top - RISE - 0.02, 0);
+    // (the last laps the landing by a hair: met edge to edge, the landing's own face showed in the joint as a row of dots)
+    add(node, slab, mats.marble, 0, top - RISE - 0.02 + (k < STAIR.steps ? 0 : 0.0018), 0);
     // (the carpet up its face and in over it, to under the next one's nosing)
     const far = k < STAIR.steps ? front - STAIR.run : STAIR.head;
     const line = (y: number, z: number): Row => ({ left: new Vec3(-CARPET.half, y, z), right: new Vec3(CARPET.half, y, z) });
@@ -138,6 +141,13 @@ function flight(node: Node, mats: CastleMats): void {
     const b = new Vec3(side * EDGE, LANDING + RISE + STRING.over + 0.02, STAIR.head);
     carried(node, [a, b], RUN.coping, mats.marble);
     balustrade(node, mats, a.setY(a.y + 0.04), b.setY(b.y + 0.04));
+    // (a moulded collar where the rail and its course run into the fire's pier, or they read as sawn off short of it)
+    const meets = STAIR.head + 0.15;
+    const at = a.clone().lerp(b, (foot - meets) / (foot - STAIR.head));
+    for (const [y, high] of [[at.y + RAIL.high - 0.15, 0.22], [at.y - 0.11, 0.2]] as const) {
+      board(node, 0.27, high, 0.036, side * EDGE, y, meets + 0.014, mats.marble, { ease: 0.013 });
+      board(node, 0.225, high - 0.045, 0.02, side * EDGE, y + 0.0225, meets + 0.04, mats.marble, { ease: 0.009 });
+    }
   }
   flightPanels(node, mats);
 }
@@ -270,22 +280,34 @@ export function greatStair(yard: Yard): KeepOff[] {
     sweep(turn, mats, side);
     walkedPast(turn);
     // --- a knight on the pier at its foot, a fire on the one at the landing ---
-    const [kx, kz] = [side * (EDGE + 0.113), FOOT - 2.1 * STAIR.run];
+    // (each pier tall and broad enough for its rails, their coping and all, to end in its shaft)
+    const [kx, kz] = [side * (EDGE + 0.09), FOOT - 2.1 * STAIR.run];
     const foot = at(yard, 'stone knight', kx, kz);
-    pier(foot, mats, 0, 0, 0, 0.56, 1.75);
+    pier(foot, mats, 0, 0, 0, 0.56, 2);
     const knight = new Node();
-    knight.position.y = 1.8;
+    knight.position.y = 2.05;
     foot.add(knight);
     stoneKnight(knight, mats);
     standing(foot, group, obstacles, { one: true });
-    const [fx, fz] = [side * (EDGE + 0.093), STAIR.head - 0.1];
+    const [fx, fz] = [side * (EDGE + 0.06), STAIR.head - 0.1];
     const fire = at(yard, 'stair fire', fx, fz);
-    pier(fire, mats, 0, LANDING - 0.4, 0, 0.36, 1.75);
-    vessel(fire, [[0.08, 0], [0.05, 0.08], [0.2, 0.2], [0.28, 0.32], [0.255, 0.31], [0.16, 0.22], [0, 0.21]], 0, LANDING + 1.4, 0, mats.gold, 20);
+    pier(fire, mats, 0, LANDING - 0.4, 0, 0.5, 2);
+    vessel(fire, [[0.08, 0], [0.05, 0.08], [0.2, 0.2], [0.28, 0.32], [0.255, 0.31], [0.16, 0.22], [0, 0.21]], 0, LANDING + 1.65, 0, mats.gold, 28);
+    // (chased: gadroons up from its foot, a rolled lip and a row of bosses under it)
+    for (let k = 0; k < 20; k++) {
+      const round = (k / 20) * TAU, [out, along] = [Math.sin(round), Math.cos(round)];
+      const rib = [[0.075, 0.105], [0.142, 0.15], [0.196, 0.2]].map(([r, y]) => new Vec3(out * r, LANDING + 1.65 + y, along * r));
+      fine(bent(fire, rib, 0.0125, mats.gold, 6, 6));
+      fine(add(fire, shapes.sphere(0.012, 8, 6), mats.gold, out * 0.25, LANDING + 1.65 + 0.265, along * 0.25));
+    }
+    for (const [r, y, thick] of [[0.274, 0.318, 0.011], [0.215, 0.218, 0.006], [0.054, 0.082, 0.009]]) {
+      fine(add(fire, shapes.torus(r, thick, 7, 40).rotateX(Math.PI / 2), mats.gold, 0, LANDING + 1.65 + y, 0));
+    }
+    bowlOfCoals(fire, mats, 0.198, LANDING + 1.935, side < 0 ? 5 : 9);
     walkedPast(fire);
     buildFire(group, {
-      at: new Vec3(fx, LANDING + 1.62, fz), radius: 0.2, height: 0.5, dish: 0.05, light: new PointLight(0xff9148, 0, 1, 2), intensity: 0,
-      smoke: 0.15, smokeColour: 0x3a3634, embers: 1.2, glow: 0.6, bowl: [[-0.1, 0.05], [0, 0.2], [0.08, 0.27]],
+      at: new Vec3(fx, LANDING + 1.94, fz), radius: 0.2, height: 0.9, dish: 0.03, light: new PointLight(0xff9148, 0, 1, 2), intensity: 0,
+      smoke: 0.15, smokeColour: 0x3a3634, embers: 1.6, glow: 0.9, bowl: [[-0.1, 0.05], [0, 0.2], [0.08, 0.27]],
     }, updaters);
   }
   return offs();

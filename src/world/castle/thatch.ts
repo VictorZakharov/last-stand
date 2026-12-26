@@ -1,5 +1,6 @@
 // Thatch: straw combed down a roof in one coat, its courses only just told apart by their ragged tails, streaked and
 // weathered, moss at its head, a fringe of loose ends along its eave, and a ridge coat pegged down with hazel.
+import { valueNoise3 } from '../../core/patterns';
 import { floats, Node, Vec3 } from '../../engine/api/index.ts';
 import { mulberry } from '../../util';
 import { Laid } from './eased';
@@ -12,7 +13,8 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** how thick thatch lies; how long a course of it shows; how wide a hank of it is, and how long a stretch of one is laid (m) */
 const REED = { thick: 0.17, shows: 0.62, hank: 0.115, stretch: 0.155 };
 /** the straw's own tone in the weather, its ridge's sedge, and moss */
-const TONES = { straw: [0.5, 0.45, 0.375], sedge: [0.37, 0.3, 0.215], moss: [0.27, 0.36, 0.17] } as const;
+const TONES = { straw: [0.5, 0.45, 0.375], sedge: [0.37, 0.3, 0.215], moss: [0.27, 0.36, 0.17], rot: [0.31, 0.29, 0.25],
+  fresh: [0.66, 0.57, 0.38] } as const;
 type Tone = readonly [number, number, number];
 
 /** A surface laid with a tone a corner. */
@@ -50,7 +52,7 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
     const { rag, tone, high } = hanks[k];
     const along = (down + rag) / REED.shows, within = along - Math.floor(along);
     const swell = Math.sin(k * 0.21 + down * 1.3) * 0.012 + Math.sin(k * 0.057 - down * 0.7) * 0.02;
-    return { high: REED.thick + high + swell + 0.034 * within ** 1.6, shade: tone * (within < 0.2 ? 0.7 + within * 1.5 : 1) };
+    return { high: REED.thick + high + swell + 0.05 * within ** 1.6, shade: tone * (within < 0.24 ? 0.5 + within * 2.1 : 1) };
   };
   let before: number[] = [];
   for (let k = 0; k <= columns; k++) {
@@ -59,9 +61,14 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
     for (let row = 0; row <= rows; row++) {
       const down = (row / rows) * (long - 0.05);
       const { high, shade } = top(k, down);
-      const patch = Math.sin(x * 1.1 + 2) * Math.sin(x * 0.43 + down * 0.9) - (down / long) * 1.5;
-      const tone = blend(TONES.straw, TONES.moss, Math.min(0.6, Math.max(0, patch * 0.9)));
-      line.push(coat.corner(V(x, high, down), tone, shade * (0.93 + rng() * 0.14), x * 0.9, down * 0.55));
+      const patch = valueNoise3(x * 0.55, 3.1, down * 0.5, seed) * 2.2 - 1.05 - (down / long) * 0.5;
+      // (where rain has run down it and rotted it grey, and where a stretch has been laid new)
+      const run = valueNoise3(x * 2.3, 7.7, down * 0.28, seed + 1), fresh = valueNoise3(x * 0.42, 1.4, down * 0.8, seed + 2);
+      const worn = blend(blend(TONES.straw, TONES.rot, Math.min(0.85, Math.max(0, (run - 0.5) * 3.2))), TONES.fresh, Math.min(0.9, Math.max(0, (fresh - 0.6) * 5)));
+      const tone = blend(worn, TONES.moss, Math.min(0.75, Math.max(0, patch * 1.1)));
+      // (the straw's picture bent as it goes, so it doesn't come round again every metre)
+      const [aside, along] = [valueNoise3(x * 0.7, 5.5, down * 0.6, seed + 3), valueNoise3(x * 0.9, 6.5, down * 0.4, seed + 4)];
+      line.push(coat.corner(V(x, high, down), tone, shade * (0.93 + rng() * 0.14), x * 0.9 + aside * 0.9, down * 0.55 + along * 0.8));
     }
     // (the eave, cut thick: rounded over, then back in under, darker as it goes)
     const lip = top(k, long).high;
@@ -97,7 +104,8 @@ function fringe(node: Node, mats: CastleMats, wide: number, long: number, rng: (
   const ends = new Combed();
   const straw = (root: Vec3, tip: Vec3, across: Vec3, out: Vec3): void => {
     const shade = 0.7 + rng() * 0.75;
-    const corners = [root.clone().add(across), root.clone().sub(across), tip].map((at, k) => ends.corner(at, TONES.straw, shade * (k < 2 ? 0.85 : 1.1), k * 0.01 + at.x, k * 0.08));
+    const corners = [root.clone().add(across), root.clone().sub(across), tip].map((at, k) => ends.corner(at, TONES.straw, shade * (k < 2 ? 0.85 : 1.1),
+      k * 0.01 + at.x, k * 0.08));
     ends.triangle(corners[0], corners[1], corners[2], out);
   };
   for (let k = 0; k < wide / 0.028; k++) {
@@ -125,9 +133,11 @@ function ridge(node: Node, mats: CastleMats, wide: number): void {
     const x = (k / columns - 0.5) * wide;
     const tail = 0.72 + 0.15 * Math.abs(Math.sin((Math.PI * x) / scallop)) ** 0.7;
     const tone = 0.84 + rng() * 0.32;
-    const line = ([[0, over + 0.02, 0, 0.9], [0.4, over + 0.05, 0.4, 1], [tail - 0.03, over + 0.055, 0.85, 1], [tail, over + 0.034, 0.9, 0.8], [tail - 0.012, over - 0.045, 1, 0.4]] as const)
+    const line = ([[0, over + 0.02, 0, 0.9], [0.4, over + 0.05, 0.4, 1], [tail - 0.03, over + 0.055, 0.85, 1], [tail, over + 0.034, 0.9, 0.8],
+      [tail - 0.012, over - 0.045, 1, 0.4]] as const)
       .map(([z, y, share, shade]) => coat.corner(V(x, y, z), TONES.sedge, tone * shade, x * 0.9, share * 0.5 + 0.31));
-    if (before.length) for (let step = 1; step < line.length; step++) coat.quad(before[step - 1], line[step - 1], line[step], before[step], step === line.length - 1 ? V(0, 0.2, 1) : V(0, 1, 0));
+    if (before.length) for (let step = 1; step < line.length; step++) coat.quad(before[step - 1], line[step - 1], line[step], before[step],
+      step === line.length - 1 ? V(0, 0.2, 1) : V(0, 1, 0));
     before = line;
   }
   coat.build(node, mats);

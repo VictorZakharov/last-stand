@@ -1,17 +1,20 @@
 // The Marshal's chamber's own furniture: her bed under its tester, the linen Nell folds, her letters nobody has opened,
 // her washstand (keepRooms.ts and dressing.ts stand them), and the desk Perrin writes at in the muniment room.
-import { Node } from '../../engine/api/index.ts';
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TAU } from '../../util';
+import { bookPile, openBook } from './bound';
 import { coverlet, pillow, ticking } from './bedding';
 import { desk } from './casework';
+import { feather } from './clothing';
 import { curtain, valance } from './drapery';
-import { newOutline, sawnOut } from './eased';
 import { board, boss, crest, cushion, fine, framed, frieze, padded, relief, SECTIONS, stud, trim, turned } from './joinery';
 import { add, drum } from './kit';
 import type { CastleMats } from './mats';
 import { rest } from './rest';
-import { bookPile, BOWL, candle, casket, chamberstick, FLASK, jug, openBook, rolls, sheetOf, vessel } from './wares';
+import { BOWL, candle, casket, chamberstick, FLASK, jug, rolls, sheetOf, vessel } from './wares';
+import { foldedUp, overAnEdge, wovenPatch } from './woollens';
+
+const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 const HALF_PI = Math.PI / 2;
 
@@ -24,7 +27,8 @@ export function greatBed(node: Node, mats: CastleMats): void {
       const [x, z] = [side * half, end * long];
       board(node, 0.125, 0.62, 0.125, x, 0.03, z, mats.timber, { ease: 0.012 });
       turned(node, 'bun', 0.075, 0.04, x, 0, z, mats.timber, 12);
-      for (const [turn, dx, dz] of [[side * HALF_PI, side, 0], [end < 0 ? Math.PI : 0, 0, end]]) boss(node, mats, 'rosette', 0.05, x + dx * 0.0625, 0.55, z + dz * 0.0625, { turn });
+      for (const [turn, dx, dz] of [[side * HALF_PI, side, 0], [end < 0 ? Math.PI : 0, 0, end]]) boss(node, mats, 'rosette', 0.05, x + dx * 0.0625, 0.55,
+        z + dz * 0.0625, { turn });
       turned(node, 'leg', 0.075, 0.72, x, 0.65, z, mats.timber, 13);
       turned(node, 'post', 0.056, 1.05, x, 1.37, z, mats.timber, 12);
       for (const y of [1.365, 2.4]) fine(add(node, shapes.torus(0.06, 0.012, 5, 16).rotateX(HALF_PI), mats.gold, x, y, z));
@@ -59,47 +63,26 @@ export function greatBed(node: Node, mats: CastleMats): void {
     pillow(node, mats, 0.78, 0.2, 0.46, side * 0.43, 0.76, -0.82);
     pillow(node, mats, 0.5, 0.15, 0.34, side * 0.38, 0.81, -0.56, mats.crimson);
   }
-  for (let k = 0; k < 3; k++) board(node, 1.5 - k * 0.02, 0.028, 0.4 - k * 0.016, 0, 0.695 + k * 0.026, 0.86, k % 2 ? mats.madder : mats.blanket, { ease: 0.013 });
-}
-
-/** A folded sheet lying on y: its folds one over another, hemmed. */
-export function folded(node: Node, mats: CastleMats, wide: number, deep: number, x: number, y: number, z: number, layers: number, hem: Parameters<typeof board>[7] = mats.canvas): void {
-  // (its section: a layer to a fold, each pair joined round at the front, the free edges behind drawn a little unevenly)
-  const thick = 0.0125, high = layers * thick;
-  const section = newOutline();
-  section.moveTo(deep / 2 - 0.02, 0);
-  for (let k = 0; k < layers; k++) {
-    const back = -deep / 2 + ((k * 7 + layers) % 5) * 0.0022;
-    if (k === 0) section.lineTo(back, 0);
-    section.lineTo(back - 0.0035, thick * (k + 0.5));
-    section.lineTo(back, thick * (k + 1));
-  }
-  section.lineTo(deep / 2 - 0.02, high);
-  const folds = Math.ceil(layers / 2);
-  for (let k = folds - 1; k >= 0; k--) {
-    const [low, top] = [(high * k) / folds, (high * (k + 1)) / folds];
-    const out = deep / 2 + ((k * 5) % 3) * 0.002;
-    section.quadraticCurveTo(out, top, out, (low + top) / 2);
-    section.quadraticCurveTo(out, low, deep / 2 - 0.02, low);
-  }
-  const cloth = add(node, sawnOut(section, wide, 5, 0.004).rotateY(-HALF_PI), mats.canvas, x, y, z);
-  cloth.name = 'folded linen';
-  fine(board(node, wide * 0.985, 0.0025, 0.022, x, y + high + 0.0004, z + deep * 0.36, hem, { ease: 0 }));
+  foldedUp(node, mats, 'red', 1.5, 0.42, 0.085, 3, 0, 0.695, 0.84);
 }
 
 /** What's on the linen table, its top at y, but the corner Nell folds: what's done in a pile, lavender on it, a smoothing iron. */
 export function linenThings(node: Node, mats: CastleMats, y: number): void {
-  for (let k = 0; k < 5; k++) folded(node, mats, 0.42 - (k % 3) * 0.012, 0.34, 0.58 + ((k * 3) % 4 - 1.5) * 0.006, y + k * 0.049, 0.08, 4, k % 2 ? mats.blanket : mats.madder);
+  // (a sheet still to fold, spread over the edge; five done)
+  overAnEdge(framed(node, -0.02, 0, 0), mats.woollen, y, -0.38, 0.4, { wide: 0.78, drop: 0.27, folds: 4, deep: 0.03, seed: 2, patch: wovenPatch('linen', 0.2, 1) });
+  for (let k = 0; k < 5; k++) foldedUp(node, mats, 'linen', 0.4 - (k % 3) * 0.01, 0.31, 0.049, 3, 0.62 + ((k * 3) % 4 - 1.5) * 0.006, y + k * 0.049, 0.08,
+    ((k * 2) % 3 - 1) * 0.03);
   for (let k = 0; k < 7; k++) {
-    const stalk = fine(add(node, shapes.cylinder(0.0022, 0.0022, 0.2, 4).rotateZ(HALF_PI), mats.leaf, 0.56, y + 0.256, 0.05 + k * 0.007));
+    const stalk = fine(add(node, shapes.cylinder(0.0022, 0.0022, 0.2, 4).rotateZ(HALF_PI), mats.leaf, 0.6, y + 0.254, 0.05 + k * 0.007));
     stalk.rotation.y = (k - 3) * 0.05;
-    fine(add(node, shapes.sphere(0.008, 6, 4), mats.blanket, 0.47 - Math.abs(k - 3) * 0.004, y + 0.258, 0.044 + k * 0.009)).scale.set(2.6, 1, 1);
+    fine(add(node, shapes.sphere(0.008, 6, 4), mats.blanket, 0.51 - Math.abs(k - 3) * 0.004, y + 0.256, 0.044 + k * 0.009)).scale.set(2.6, 1, 1);
   }
   const iron = framed(node, -0.62, y, 0.12, 0.5);
   add(iron, shapes.cylinder(0.055, 0.058, 0.035, 3), mats.iron, 0, 0.018, 0).scale.set(0.85, 1, 1.6);
   for (const end of [-1, 1]) fine(drum(iron, 0.006, 0.006, 0.05, 0, 0.034, end * 0.04, mats.iron, 6));
   fine(add(iron, shapes.capsule(0.013, 0.08, 2, 7).rotateX(HALF_PI), mats.planks, 0, 0.09, 0));
-  folded(node, mats, 0.3, 0.24, -0.62, y, -0.2, 3, mats.madder);
+  foldedUp(node, mats, 'linen', 0.28, 0.24, 0.04, 3, -0.64, y, -0.2, 0.06);
+  foldedUp(node, mats, 'linen', 0.27, 0.23, 0.038, 3, -0.635, y + 0.04, -0.2, -0.04);
 }
 
 /** Her letters on her table, its top at y: a drift of them unopened, a box, a glass, her light. */
@@ -121,7 +104,7 @@ export function letters(node: Node, mats: CastleMats, y: number): void {
 /** Her washstand's basin and ewer on its top at y, a towel over its rail. */
 export function washing(node: Node, mats: CastleMats, y: number): void {
   vessel(node, BOWL.map(([r, up]) => [r * 1.3, up * 1.5] as const), -0.16, y, 0, mats.glazed, 24);
-  fine(add(node, shapes.circle(0.2, 20).rotateX(-HALF_PI), mats.water, -0.16, y + 0.098, 0));
+  fine(add(node, shapes.circle(0.2, 20).rotateX(-HALF_PI), mats.pool, -0.16, y + 0.098, 0));
   jug(node, 0.28, y, -0.04, mats.glazed, 0.5, 1.25);
   fine(board(node, 0.09, 0.03, 0.055, 0.2, y, 0.17, mats.wax, { ease: 0.012 }));
   board(node, 0.34, 0.012, 0.03, 0, y - 0.17, 0.302, mats.timber);
@@ -139,10 +122,9 @@ export function writingDesk(node: Node, mats: CastleMats, y: number): void {
   sheetOf(node, mats, 'letter', 0.2, 0.28, -0.5, y + 0.005, 0.17, 0.08);
   vessel(node, FLASK.map(([r, up]) => [r * 0.7, up * 0.42] as const), 0.42, y + 0.002, 0.16, mats.dark, 11);
   vessel(node, [[0, 0], [0.034, 0], [0.036, 0.01], [0.026, 0.02], [0.03, 0.06], [0.026, 0.06], [0, 0.03]], 0.42, y + 0.002, -0.02, mats.gold, 11);
-  for (let k = 0; k < 3; k++) {
-    const angle = (TAU * k) / 3;
-    const quill = fine(add(node, shapes.plane(0.022, 0.2).translate(0, 0.12, 0), mats.canvas, 0.42 + Math.cos(angle) * 0.01, y + 0.02, -0.02 + Math.sin(angle) * 0.01));
-    quill.rotation.set(Math.sin(angle) * 0.22, angle, -Math.cos(angle) * 0.22);
+  for (const [lean, back] of [[0.05, -0.03], [-0.035, -0.05]]) {
+    feather(node, mats, [V(0.42, y + 0.022, -0.02), V(0.42 + lean * 0.4, y + 0.07, -0.02 + back * 0.4), V(0.42 + lean, y + 0.13, -0.02 + back),
+      V(0.42 + lean * 1.9, y + 0.175, -0.02 + back * 2.2)], 0.0125);
   }
   for (const [x, z, high] of [[0.76, 0.08, 0.2], [0.86, 0.2, 0.13]]) {
     drum(node, 0.03, 0.045, 0.014, x, y + 0.002, z, mats.gold, 12);
@@ -161,14 +143,14 @@ export function windowSeat(node: Node, mats: CastleMats, velvet: Parameters<type
   board(node, 1.74, 0.045, 0.6, 0, 0.42, 0.3, mats.planks);
   trim(node, SECTIONS.rail, 1.72, 0.58, 0.018, 0.04, 0, 0.422, 0, mats.timber);
   for (const side of [-1, 1]) {
-    cushion(node, mats, 0.8, 0.09, 0.5, side * 0.41, 0.462, 0.31, velvet);
-    const propped = pillowProp(node, mats, side * 0.62, side < 0 ? mats.madder : mats.canvas);
+    cushion(node, mats, 0.785, 0.09, 0.5, side * 0.41, 0.462, 0.31, velvet);
+    const propped = pillowProp(node, mats, side * 0.62, side < 0 ? mats.madder : mats.ochre);
     propped.rotation.set(-0.5, side * -0.35, side * -0.05);
   }
 }
 /** A pillow in a corner, low enough to clear the curtain's hem. */
 function pillowProp(node: Node, mats: CastleMats, x: number, cover: Parameters<typeof board>[7]): Node {
-  const propped = framed(node, x, 0.625, 0.24);
-  pillow(propped, mats, 0.36, 0.13, 0.34, 0, 0, 0, cover);
+  const propped = framed(node, x, 0.64, 0.23);
+  pillow(propped, mats, 0.34, 0.2, 0.32, 0, 0, 0, cover);
   return propped;
 }

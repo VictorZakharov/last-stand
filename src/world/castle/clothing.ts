@@ -1,12 +1,11 @@
 // What the castle's people take off and put down: a glove, a pair of boots, a cloak on its stand or its peg.
-import { Node, Vec3, type Mesh } from '../../engine/api/index.ts';
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TAU } from '../../util';
-import { gathered, onGathered } from './drapery';
+import { gathered } from './drapery';
 import { Laid, newOutline, sawnOut } from './eased';
 import { workedCloth } from './hangings';
-import { board, fine, framed, raked, turned, type Paint } from './joinery';
-import { add, drum, pole } from './kit';
+import { board, fine, framed, raked, type Paint } from './joinery';
+import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 import { bent, vessel } from './wares';
 import type { Worked } from './worked';
@@ -35,7 +34,8 @@ export function glove(node: Node, mats: CastleMats, x: number, y: number, z: num
 export function boots(node: Node, mats: CastleMats, x: number, z: number, high = 0.36): void {
   for (const side of [-1, 1]) {
     const one = framed(node, x + side * 0.09, 0, z + side * 0.012, side * 0.1);
-    const shaft = [[0, 0.03], [0.05, 0.03], [0.052, 0.09], [0.046, 0.13], [0.058, high * 0.72], [0.062, high * 0.93], [0.07, high], [0.064, high], [0.052, high * 0.7], [0, high * 0.6]] as const;
+    const shaft = [[0, 0.03], [0.05, 0.03], [0.052, 0.09], [0.046, 0.13], [0.058, high * 0.72], [0.062, high * 0.93], [0.07, high], [0.064, high],
+      [0.052, high * 0.7], [0, high * 0.6]] as const;
     vessel(one, shaft, 0, 0, 0, mats.leather, 11);
     add(one, shapes.sphere(0.054, 10, 7), mats.leather, 0, 0.045, 0.075).scale.set(0.82, 0.72, 1.75);
     const sole = newOutline();
@@ -54,70 +54,27 @@ export function boots(node: Node, mats: CastleMats, x: number, z: number, high =
 }
 
 /** A cloak hung by its collar from (x, y, z), `high` of it, clasped at the neck and falling in folds. */
-export function cloak(node: Node, mats: CastleMats, material: Paint, x: number, y: number, z: number, high: number, r = 0.2, flat = 0.55, shoulders = false): void {
-  // (over a stand's arms it's as wide at the shoulders as on a back; from a peg it falls straight)
-  const wide = (down: number): number => shoulders
-    ? (down < 0.09 ? 0.3 + 0.42 * Math.sqrt(down / 0.09) : 0.72 + 0.28 * ((down - 0.09) / 0.91) ** 1.4)
-    : 0.3 + 0.7 * Math.min(1, down * 1.7) ** 0.6;
-  gathered(node, material, x, y - high, z, high, (down) => r * wide(down), { folds: 9, deep: 0.17, flat, rows: shoulders ? 22 : 9 });
+export function cloak(node: Node, mats: CastleMats, material: Paint, x: number, y: number, z: number, high: number, r = 0.2, flat = 0.55): void {
+  const wide = (down: number): number => 0.3 + 0.7 * Math.min(1, down * 1.7) ** 0.6;
+  gathered(node, material, x, y - high, z, high, (down) => r * wide(down), { folds: 9, deep: 0.17, flat, rows: 9 });
   const collar = add(node, shapes.torus(r * 0.36, r * 0.13, 6, 14).rotateX(Math.PI / 2), mats.leather, x, y - 0.01, z);
   collar.scale.set(1, 1, flat * 1.5);
   fine(add(node, shapes.sphere(0.017, 8, 6), mats.gold, x, y - 0.04, z + r * 0.5 * flat));
 }
 
-/** A winter cloak over a stand's arms, open down its front (+z) from y, `high` of it: lined in crimson, edged in gold,
- *  a collar of fur over its shoulders and its cords hung from the clasp. */
-function openCloak(node: Node, mats: CastleMats, material: Paint, y: number, high: number): void {
-  const [r, flat, gap] = [0.34, 0.62, 0.62];
-  const wide = (down: number): number => r * (down < 0.09 ? 0.3 + 0.42 * Math.sqrt(down / 0.09) : 0.72 + 0.28 * ((down - 0.09) / 0.91) ** 1.4);
-  const cut = { folds: 9, deep: 0.17, flat, round: TAU - gap, turn: Math.PI };
-  const foot = y - high;
-  gathered(node, material, 0, foot, 0, high, wide, { ...cut, rows: 22 });
-  inward(gathered(node, mats.crimson, 0, foot, 0, high, (down) => wide(down) - 0.006, { ...cut, rows: 14 }));
-  for (const [from, to] of [[0.972, 0.998], [0.945, 0.955]]) fine(gathered(node, mats.gold, 0, foot, 0, high, (down) => wide(down) + 0.0062, { ...cut, rows: 1, from, to }));
-  for (const side of [-1, 1]) {
-    const edge = Array.from({ length: 12 }, (_, k) => onGathered(side < 0 ? 0 : 1, 0.06 + (k / 11) * 0.93, wide, { ...cut, high }).add(V(0, foot, 0)));
-    fine(bent(node, edge, 0.008, mats.gold, 26, 5));
-    // (a cord from the clasp, its tassel at two heights)
-    const end = y - 0.44 - (side + 1) * 0.05;
-    fine(bent(node, [V(side * 0.035, y - 0.07, 0.17), V(side * 0.05, y - 0.2, 0.2), V(side * 0.03, end, 0.215)], 0.0055, mats.gold, 10, 5));
-    fine(vessel(node, [[0, 0], [0.02, 0], [0.014, 0.06], [0.018, 0.075], [0.008, 0.09], [0, 0.092]], side * 0.03, end - 0.09, 0.215, mats.gold, 8));
-  }
-  const collar = vessel(node, [[0.2, -0.06], [0.24, -0.13], [0.268, -0.128], [0.272, -0.1], [0.23, -0.02], [0.17, 0.05], [0.12, 0.07], [0.09, 0.05]], 0, y, 0, mats.fur, 26);
-  collar.scale.z = 0.72;
-  for (let k = 0; k < 11; k++) {
-    const [angle, down] = [(TAU * (k + 0.5)) / 11, k % 2 ? 0.2 : 0.248];
-    // (a stoat's tail tip: a slip of black hair, its root tied, its end a point)
-    const tail = fine(vessel(node, [[0, 0], [0.0045, 0.012], [0.007, 0.03], [0.0045, 0.044], [0.0025, 0.05], [0, 0.052]], Math.sin(angle) * down, y - (k % 2 ? 0.004 : 0.09), Math.cos(angle) * down * 0.74, mats.dark, 8));
-    tail.rotation.set(-Math.cos(angle) * 0.3, 0, Math.sin(angle) * 0.3);
-  }
-  for (const side of [-1, 1]) fine(add(node, shapes.sphere(0.02, 9, 7), mats.gold, side * 0.04, y - 0.065, 0.178)).scale.z = 0.6;
-}
-
-/** A cloth's faces turned about, for what's seen from within it. */
-function inward(mesh: Mesh): Mesh {
-  const { index, attributes: { normal } } = mesh.geometry;
-  for (let k = 0; k < index!.count; k += 3) {
-    const kept = index!.getX(k + 1);
-    index!.setX(k + 1, index!.getX(k + 2));
-    index!.setX(k + 2, kept);
-  }
-  for (let k = 0; k < normal.count; k++) normal.setXYZ(k, -normal.getX(k), -normal.getY(k), -normal.getZ(k));
-  return fine(mesh);
-}
-
-/** A velvet hat on a stand's head, its brim at y: turned up at one side, a gold band and a feather pinned by it. */
-function hat(node: Node, mats: CastleMats, material: Paint, y: number): void {
+/** A velvet hat, its brim at y: turned up at one side, a gold band and a feather pinned by it. */
+export function hat(node: Node, mats: CastleMats, material: Paint, y: number): void {
   const one = framed(node, 0, y, 0, -0.5);
   one.rotation.z = 0.1;
-  vessel(one, [[0.09, 0.012], [0.15, 0.004], [0.165, 0.012], [0.15, 0.018], [0.1, 0.024], [0.098, 0.05], [0.128, 0.085], [0.118, 0.118], [0.06, 0.13], [0, 0.128]], 0, 0, 0, material, 22);
+  vessel(one, [[0.09, 0.012], [0.15, 0.004], [0.165, 0.012], [0.15, 0.018], [0.1, 0.024], [0.098, 0.05], [0.128, 0.085], [0.118, 0.118], [0.06, 0.13],
+    [0, 0.128]], 0, 0, 0, material, 22);
   fine(add(one, shapes.torus(0.1, 0.0075, 5, 22).rotateX(Math.PI / 2), mats.gold, 0, 0.032, 0));
   fine(add(one, shapes.sphere(0.017, 8, 6), mats.gold, 0.1, 0.045, 0.03));
   feather(one, mats, [V(0.1, 0.045, 0.035), V(0.128, 0.11, 0.005), V(0.118, 0.19, -0.06), V(0.05, 0.236, -0.15), V(-0.03, 0.212, -0.215)], 0.038);
 }
 
 /** A feather along `line` from its quill: a vane either side of its rib, combed back, notched here and there, its tip round. */
-function feather(node: Node, mats: CastleMats, line: Vec3[], wide: number): void {
+export function feather(node: Node, mats: CastleMats, line: Vec3[], wide: number): void {
   const spine = new shapes.CatmullRom3(line);
   fine(bent(node, line, 0.0028, mats.page, 18, 5));
   const steps = 26;
@@ -138,23 +95,6 @@ function feather(node: Node, mats: CastleMats, line: Vec3[], wide: number): void
     }
     fine(add(node, laid.geometry(), mats.plume));
   }
-}
-
-/** A stand for a cloak and a hat, her winter cloak on it and her hat over that. */
-export function cloakStand(node: Node, mats: CastleMats, material: Paint): void {
-  for (let k = 0; k < 3; k++) {
-    const angle = (TAU * k) / 3;
-    raked(node, 'post', 0.03, V(Math.cos(angle) * 0.31, 0.02, Math.sin(angle) * 0.31), V(Math.cos(angle) * 0.02, 0.34, Math.sin(angle) * 0.02), mats.timber);
-    drum(node, 0.03, 0.036, 0.022, Math.cos(angle) * 0.31, 0, Math.sin(angle) * 0.31, mats.timber, 9);
-  }
-  turned(node, 'post', 0.04, 1.44, 0, 0.3, 0, mats.timber, 11);
-  turned(node, 'finial', 0.05, 0.14, 0, 1.74, 0, mats.gold, 11);
-  for (let k = 0; k < 4; k++) {
-    const angle = (TAU * k) / 4;
-    bent(node, [V(0, 1.6, 0), V(Math.cos(angle) * 0.1, 1.58, Math.sin(angle) * 0.1), V(Math.cos(angle) * 0.17, 1.63, Math.sin(angle) * 0.17), V(Math.cos(angle) * 0.16, 1.7, Math.sin(angle) * 0.16)], 0.012, mats.iron, 8, 6);
-  }
-  openCloak(node, mats, material, 1.64, 1.46);
-  hat(node, mats, material, 1.79);
 }
 
 /** A standard in its foot: a gilt spear at its staff's head, a worked cloth hung from the bar across it, its cords. */

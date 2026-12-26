@@ -1,8 +1,8 @@
 // The keep's floors gathered place by place: what stands in the hall, and in each of the rooms off it, under a node of
 // its own, its still parts merged there (`mergeApart`, stillMerge.ts). Merged as wide as the keep, all eight rooms'
 // furniture was drawn from every one of them; now what no doorway shows is left out (roomSight.ts).
-import { Box3, boundsOf, Node, type InstancedMesh, type PointLight } from '../../engine/api/index.ts';
 import { HALL, INSIDE, UPPER } from '../../data/castleKeep';
+import { Box3, boundsOf, Node, type InstancedMesh, type PointLight } from '../../engine/api/index.ts';
 
 /** Where in the keep: the hall, or a room off it by its side of the hall and its end. */
 export type Place = { side: 0 } | { side: -1 | 1; south: boolean };

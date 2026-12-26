@@ -1,8 +1,8 @@
 // The keep's front over the ward: its splayed plinth, strings and pilasters, its leaded windows in carved cases, the
 // portal's gable with the Marshal's arms over the great door, and a crown on its corbels with the great tower behind.
+import { KEEP } from '../../data/castle';
 import { LitMaterial, Mesh, Node, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { KEEP } from '../../data/castle';
 import { TAU } from '../../util';
 import { arms } from './arms';
 import { Laid, newOutline, sawnOut } from './eased';
@@ -222,7 +222,8 @@ export function keepFront(parent: Node, mats: CastleMats, glass: LitMaterial): v
   battlement(parent, -3.6, 3.6, high + 7.8, -2.05, mats, mats.keep);
   trim(parent, SECTIONS.cornice, 7, 0.08, 0.1, 0.18, 0, high + 2.1, -2.1, mats.trim);
   // (the emblems of all her house over the ward, a pair of each either side of the tower's: one the same in every light)
-  for (const [x, emblem] of [[-1.7, EMBLEM.star], [0, EMBLEM.tower], [1.7, EMBLEM.star]]) leadedWindow(framed(parent, x, 0, -2.1), mats, 0, high + 2.6, 0.36, 1.8, glass, emblem);
+  for (const [x, emblem] of [[-1.7, EMBLEM.star], [0, EMBLEM.tower], [1.7, EMBLEM.star]]) leadedWindow(framed(parent, x, 0, -2.1), mats, 0, high + 2.6, 0.36,
+    1.8, glass, emblem);
   // --- its windows and its door ---
   for (const side of [-1, 1]) {
     for (const [x, emblem] of [[6.1, EMBLEM.sheaf], [4.2, EMBLEM.blades]]) leadedWindow(framed(parent, side * x, 0, 0), mats, 0, 2.5, 0.36, 1.45, glass, emblem);
@@ -249,7 +250,8 @@ function spout(node: Node, mats: CastleMats): void {
       const angle = (TAU * k) / 10;
       return laid.corner(V(Math.sin(angle) * r, y + Math.cos(angle) * r * 1.1, z), V(Math.sin(angle), Math.cos(angle), 0.1), k / 10, row / 4);
     });
-    if (row) for (let k = 1; k <= 10; k++) laid.quad(before[k - 1], before[k], ring[k], ring[k - 1], V(Math.sin((TAU * (k - 0.5)) / 10), Math.cos((TAU * (k - 0.5)) / 10), 0));
+    if (row) for (let k = 1; k <= 10; k++) laid.quad(before[k - 1], before[k], ring[k], ring[k - 1], V(Math.sin((TAU * (k - 0.5)) / 10),
+      Math.cos((TAU * (k - 0.5)) / 10), 0));
     before = ring;
   });
   stone(laid.geometry(), 0, 0, 0);

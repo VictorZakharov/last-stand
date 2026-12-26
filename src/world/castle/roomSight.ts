@@ -2,13 +2,14 @@
 // alone, so a place none of whose pieces stands in the cone from the eye through it isn't drawn (`addFrameCull`, run on
 // the frame's own camera). Between the floors the galleries hide more: from under them, or over their edge. Held to
 // the frame drawn whole by `npm run castle -- --keep culls`.
-import { Box3, Frustum, Mat4, Vec3, type Camera, type Node } from '../../engine/api/index.ts';
 import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
-import { registerCull } from '../culls';
+import { Box3, Frustum, Mat4, Vec3, type Camera, type Node } from '../../engine/api/index.ts';
 import { isDrawingStill } from '../culling';
+import { registerCull } from '../culls';
 import { boxThroughDoor, conesFrom, dropCones } from '../doorCones';
 import { addFrameCull } from '../doorways';
 import type { Opening } from '../doorwayShape';
+import { leftOut } from './leftOut';
 import type { Gathered, Place } from './roomed';
 
 /** how near a doorway's wall the eye may be before the whole keep is drawn: in its opening, both sides are seen (m) */
@@ -17,8 +18,6 @@ const IN_DOORWAY = 0.12;
 const SPARE = 0.08;
 
 let off = false;
-/** what the last frame left out, by name (the studio's `culls`) */
-export const leftOut: string[] = [];
 registerCull("the keep's rooms no doorway shows", (held) => { off = held; });
 
 /** A room's doorway: `out` of it into the hall. */
@@ -93,8 +92,9 @@ export function cullRooms(keep: Node, gathered: readonly Gathered[], closed: () 
     hidden.length = 0;
   };
   addFrameCull((camera: Camera) => {
+    if (!keep.visible || !keep.parent) return showHidden;
     leftOut.length = 0;
-    if (off || !keep.visible || !keep.parent || !closed() || isDrawingStill()) return showHidden;
+    if (off || !closed() || isDrawingStill()) return showHidden;
     camera.getWorldPosition(_eye);
     const at = eyeAt(_eye);
     if (!at) return showHidden;

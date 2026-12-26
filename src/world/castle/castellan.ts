@@ -1,9 +1,10 @@
 // Isolde's table in the ward's north-west corner: the pass road's map, the ledger she writes in, the ward's keys, her
 // chair behind it, a chest of rolls and the awning over it all; and the stores the last wagon brought, stacked by.
+import { PLACES } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { PLACES } from '../../data/castle';
 import { standing, walkedPast } from '../solids';
+import { bookPile, openBook } from './bound';
 import { valance } from './drapery';
 import { cage } from './fittings';
 import { chair, chest, table } from './furniture';
@@ -11,7 +12,7 @@ import { board, fine, framed, stud, turned } from './joinery';
 import { add, at, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { barrel, crate, sack } from './stores';
-import { bent, bookPile, openBook, rolls, sheetOf, vessel } from './wares';
+import { bent, rolls, sheetOf, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** the table's top (m): the ledger's pages stand a little over it (acts.ts `ledger`) */
@@ -47,9 +48,11 @@ function papers(node: Node, mats: CastleMats): void {
   sheetOf(node, mats, 'letter', 0.2, 0.3, 0.88, TOP, -0.24, 0.3);
   sheetOf(node, mats, 'letter', 0.2, 0.3, 0.94, TOP + 0.003, -0.2, -0.12);
   bookPile(node, mats, 0.16, TOP, -0.33, 3, 12);
-  for (let k = 0; k < 9; k++) fine(add(node, shapes.cylinder(0.013, 0.013, 0.004, 10), k % 4 ? mats.gold : mats.steel, 0.45 + Math.cos(k * 2.4) * 0.008 * k, TOP + 0.002 + (k < 3 ? 0.004 * k : 0), -0.32 + Math.sin(k * 2.4) * 0.008 * k));
+  for (let k = 0; k < 9; k++) fine(add(node, shapes.cylinder(0.013, 0.013, 0.004, 10), k % 4 ? mats.gold : mats.steel, 0.45 + Math.cos(k * 2.4) * 0.008 * k,
+    TOP + 0.002 + (k < 3 ? 0.004 * k : 0), -0.32 + Math.sin(k * 2.4) * 0.008 * k));
   // (ink, a quill in it, sand, wax and her seal)
-  vessel(node, [[0, 0], [0.042, 0], [0.045, 0.012], [0.036, 0.05], [0.024, 0.058], [0.026, 0.066], [0.018, 0.066], [0.016, 0.05], [0, 0.048]], 0.86, TOP, 0.1, mats.iron, 14);
+  vessel(node, [[0, 0], [0.042, 0], [0.045, 0.012], [0.036, 0.05], [0.024, 0.058], [0.026, 0.066], [0.018, 0.066], [0.016, 0.05], [0, 0.048]], 0.86, TOP, 0.1,
+    mats.iron, 14);
   const quill = framed(node, 0.86, TOP + 0.05, 0.1);
   quill.rotation.set(-0.3, 0, -0.42);
   fine(pole(quill, V(0, -0.02, 0), V(0, 0.24, 0), 0.0028, mats.page, 5));
@@ -91,7 +94,8 @@ function awning(node: Node, mats: CastleMats): void {
   cover.computeVertexNormals();
   add(node, cover, mats.blue, 0, 0, -0.2);
   // (seams sewn along it, a braid round it)
-  for (const x of [-1.3, -0.65, 0, 0.65, 1.3]) fine(bent(node, Array.from({ length: 7 }, (_, k) => V(x, over(x, back + ((front - back) * k) / 6) + 0.004, back + ((front - back) * k) / 6)), 0.007, mats.straw, 8, 4));
+  for (const x of [-1.3, -0.65, 0, 0.65, 1.3]) fine(bent(node, Array.from({ length: 7 }, (_, k) => V(x, over(x, back + ((front - back) * k) / 6) + 0.004,
+    back + ((front - back) * k) / 6)), 0.007, mats.straw, 8, 4));
   valance(node, mats, mats.blue, half * 2, 0.27, 0, over(0, front), front + 0.004);
   for (const side of [-1, 1]) {
     const edge = framed(node, side * half, 2.48, -0.2, (side * Math.PI) / 2);
@@ -125,7 +129,8 @@ export function castellansTable(yard: Yard): void {
   standing(seat, group, yard.obstacles, { one: true });
   const mat = at(yard, 'castellan carpet', x, z - 0.75);
   board(mat, 3.0, 0.014, 2.0, 0, 0, 0, mats.carpet, { front: { u0: 0, u1: 1, v0: 0, v1: 1 }, ease: 0 });
-  for (const side of [-1, 1]) for (let k = 0; k < 24; k++) fine(board(mat, 0.07, 0.006, 0.02, side * 1.53, 0.001, ((k + 0.5) / 24 - 0.5) * 1.96, mats.straw, { ease: 0 }));
+  for (const side of [-1, 1]) for (let k = 0; k < 24; k++) fine(board(mat, 0.07, 0.006, 0.02, side * 1.53, 0.001, ((k + 0.5) / 24 - 0.5) * 1.96, mats.straw,
+    { ease: 0 }));
   walkedPast(mat);
   const kept = at(yard, 'castellan chest', x - 1.35, z - 1.35, 0.25);
   chest(kept, mats, 0, 0, 0.95, 0);
@@ -134,7 +139,8 @@ export function castellansTable(yard: Yard): void {
   vessel(plans, [[0, 0], [0.17, 0], [0.185, 0.02], [0.17, 0.05], [0.18, 0.22], [0.205, 0.4], [0.19, 0.41], [0.165, 0.22], [0, 0.2]], 0, 0, 0, mats.leather, 16);
   for (let k = 0; k < 6; k++) {
     const angle = k * 2.4;
-    const roll = pole(plans, V(Math.cos(angle) * 0.06, 0.2, Math.sin(angle) * 0.06), V(Math.cos(angle) * 0.17, 0.72 + (k % 3) * 0.06, Math.sin(angle) * 0.17), 0.026, mats.lime, 9);
+    const roll = pole(plans, V(Math.cos(angle) * 0.06, 0.2, Math.sin(angle) * 0.06), V(Math.cos(angle) * 0.17, 0.72 + (k % 3) * 0.06, Math.sin(angle) * 0.17),
+      0.026, mats.lime, 9);
     roll.castShadow = k < 3;
   }
   rolls(plans, mats, 0.05, 0, 0.42, 3, 0.4);

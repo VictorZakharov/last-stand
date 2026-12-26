@@ -21,18 +21,20 @@ import { castleTalk } from '../../src/world/castle/talking';
 import { preloadFlames } from '../../src/world/fire';
 import { setRelief } from '../../src/world/ground';
 import { envMap } from '../../src/world/props';
+import { ladderSettled } from '../../src/world/roomLadder';
 import type { Room } from '../../src/world/rooms';
 import { villageDaylight } from '../../src/world/villageLook';
 import { webGpuPixels } from '../lab/page/pixels';
 import { checkPlace, type Checked, type Half } from './checks';
 import { instanceSets, placeCounts } from './counts';
 import { cullCheck, type Culled } from './cullCheck';
+import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
 import { KEEP_VIEWS, VIEWS, type View } from './views';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
-export interface Asked { hour?: number; at?: number; hero?: [number, number]; talk?: string }
+export interface Asked { hour?: number; at?: number; hero?: [number, number]; talk?: string; task?: string }
 
 /** the eye's adaptation the game's top view and close views are graded by (core/renderer.ts `ADAPT`) */
 const GRADES = { top: { small: 0.35, large: 0.11 }, close: { small: 1.2, large: 0.26 } };
@@ -153,6 +155,8 @@ async function pixels(grade: Grade): Promise<ImageData> {
   const camera = G.camera as PerspectiveCamera;
   const frame = frameRect();
   const began = performance.now();
+  // (what's far off drawn from as few triangles as the game would)
+  while (!ladderSettled(room?.group)) await new Promise((done) => setTimeout(done, 4));
   for (;;) {
     const unready = PIPELINES.unready;
     drawRust(G.scene, camera, G.time, frame.width, frame.height, G.renderer, grade);
@@ -209,7 +213,7 @@ const booted = CHECKING || PIECES_ALONE ? Promise.resolve() : boot();
 let ran = 0;
 
 /** The ward made ready as `asked`. */
-async function ready({ hour = 10, at = 2, hero, talk }: Asked): Promise<void> {
+async function ready({ hour = 10, at = 2, hero, talk, task }: Asked): Promise<void> {
   await booted;
   holdHour(hour);
   const look = room.look;
@@ -221,6 +225,28 @@ async function ready({ hour = 10, at = 2, hero, talk }: Asked): Promise<void> {
   castleTalk.with = talk ?? null;
   if (at > ran) run(at - ran);
   ran = Math.max(ran, at);
+  if (task) untilDoing(task);
+}
+
+/** The longest the day is run on for somebody to come to a task (s of play). */
+const TASK_WAITED = 240;
+/** whoever is at the task asked for (`--task`): the views `doer`, `doer-face`, `doer-side` */
+let doer: Node | null = null;
+
+/** The day run on until somebody is halfway through the task named (part of its name in `jobs.ts` or `watch.ts` will do). */
+function untilDoing(task: string): void {
+  const wanted = task.toLowerCase();
+  const folk: Node[] = [];
+  room.group.traverse((node) => {
+    if (typeof node.userData.task === 'string') folk.push(node);
+  });
+  for (const until = ran + TASK_WAITED; ran < until; ran += STEP) {
+    doer = folk.find(({ userData: { task: doing, phase } }) => (
+      doing.toLowerCase().includes(wanted) && phase > 0.45 && phase < 0.6)) ?? null;
+    if (doer) return;
+    run(STEP);
+  }
+  throw new Error(`castle: nobody came to "${task}" in ${TASK_WAITED} s`);
 }
 
 /** The ward pictured from each of the views named. */
@@ -263,6 +289,7 @@ function viewOf(name: string): View {
   const views = INSIDE ? KEEP_VIEWS : VIEWS;
   if (views[name]) return views[name];
   const one = name.split('-');
+  if (doer && one[0] === 'doer') return portrayed(doer, one[1] === 'face', one.includes('side') ? 1.5 : 0.45);
   const title = 'castle ' + one[0];
   const parent = one.includes('up') ? room.group.getObjectByName('keep upper floor') : room.group;
   const found = parent?.children.find((child) => child.name === title) ?? parent?.getObjectByName(title);
@@ -288,7 +315,13 @@ async function frame(name: string, step: number): Promise<string> {
 /** The frames culled held to the same frames drawn whole (cullCheck.ts). */
 async function culls(names: string[], asked: Asked = {}): Promise<Culled> {
   await ready(asked);
-  return cullCheck(names, { viewOf, look, pictured });
+  return cullCheck(names, INSIDE, { viewOf, look, pictured });
+}
+
+/** The frames drawn from fewer triangles held to the same drawn from every one (ladderCheck.ts). */
+async function fewer(names: string[], asked: Asked = {}): Promise<Culled> {
+  await ready(asked);
+  return ladderCheck(room.group, INSIDE ? 'chronicler-face' : 'smith-face', names, { viewOf, look, pictured });
 }
 
 /** The plants' and other sets of instances (counts.ts). */
@@ -310,6 +343,6 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  culls, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs, room: () => room, G,
+  culls, fewer, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs, room: () => room, G,
 };
 Object.assign(window, { castleStudio });

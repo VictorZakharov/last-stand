@@ -1,9 +1,9 @@
 // The keep's dressed stone: mouldings run along an arch, the cases round its doorways, its windows' frames, the corbels
 // its roof stands on. An arch is a line (`Line`), so a doorway's round head, a window's and the galleries' flat arches
 // are all run with the one plane.
+import { RUNNING, type Carved } from '../../core/carving';
 import { Geometry, Mesh, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { RUNNING, type Carved } from '../../core/carving';
 import { Laid } from './eased';
 import { board, boss, fine, patchOf, SECTIONS, trim } from './joinery';
 import { add } from './kit';

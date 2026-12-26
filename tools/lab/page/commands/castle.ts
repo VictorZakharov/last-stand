@@ -66,11 +66,12 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const chair = chairs[0], from = chair.entry!;
     await standAt(lab, from.x, from.z, 0, 'top', chair.floor);
     if (!sitting.useAt(hero, chair)) throw Error('Chair rejected tap');
-    await lab.until(() => sitting.sat, 560, 'Could not sit in the council chamber');
+    await lab.until(() => sitting.sat, 560, 'Could not sit in the chair at ' + [chair.ax, chair.az, chair.floor]
+      + ' from ' + [from.x, from.z] + ': ' + (sitting.walking ? 'still walking' : 'not walking'));
     if (sitting.pose?.recline !== undefined || sitting.seat !== chair) throw Error('Wrong chair pose');
     await lab.step(1, () => ({ keys: ['e'] }));
     await lab.until(() => !sitting.under, 340, 'Could not leave the chair');
-    lines.push(beds.length + ' accessible beds, lay down on both floors and used a council chair');
+    lines.push(beds.length + ' accessible beds, lay down on both floors and used a chair');
     await standAt(lab, 0, 8, 0, 'top', 0);
   }
 

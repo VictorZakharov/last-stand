@@ -3,11 +3,12 @@
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
+import { bookPile } from './bound';
+import { table } from './furniture';
 import { board, boss, crest, fine, framed, frieze, padded, raked, relief, stud, turned, type Paint } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
-import { bent, bookPile, candle, jug, vessel } from './wares';
-import { table } from './furniture';
+import { bent, candle, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -69,7 +70,8 @@ export function spinningWheel(node: Node, mats: CastleMats): void {
   const whorl = V(0.32, 0.86, 0);
   for (const side of [-1, 1]) pole(node, V(hub.x + 0.03, hub.y + side * (rim - 0.008), 0), V(whorl.x, whorl.y + side * 0.03, 0), 0.0035, mats.canvas, 5);
   for (const side of [-1, 1]) turned(node, 'post', 0.018, 0.4, whorl.x, 0.5, side * 0.11, mats.timber, 8);
-  const bobbin = vessel(node, [[0.032, -0.07], [0.034, -0.062], [0.014, -0.058], [0.027, -0.03], [0.027, 0.03], [0.014, 0.058], [0.034, 0.062], [0.032, 0.07]], whorl.x, whorl.y, 0,
+  const bobbin = vessel(node, [[0.032, -0.07], [0.034, -0.062], [0.014, -0.058], [0.027, -0.03], [0.027, 0.03], [0.014, 0.058], [0.034, 0.062],
+    [0.032, 0.07]], whorl.x, whorl.y, 0,
     mats.canvas, 12);
   bobbin.rotation.x = Math.PI / 2;
   bent(node, [V(whorl.x, whorl.y, 0.085), V(whorl.x, whorl.y + 0.055, 0.07), V(whorl.x, whorl.y + 0.06, -0.05)], 0.006, mats.planks, 8, 5);
@@ -178,7 +180,8 @@ export function ridersTable(node: Node, mats: CastleMats): void {
   jug(node, -0.98, 0.78, 0.02, mats.clay, 2.2, 1);
   // (what they were at when they were called: a hand of cards, left face down)
   for (let k = 0; k < 7; k++) {
-    fine(board(framed(node, 0.86 + (k % 4) * 0.045, 0.78 + k * 0.0011, -0.02 + ((k * 5) % 3) * 0.05, k * 1.3), 0.058, 0.001, 0.088, 0, 0, 0, k % 3 ? mats.madder : mats.page, { ease: 0 }));
+    fine(board(framed(node, 0.86 + (k % 4) * 0.045, 0.78 + k * 0.0011, -0.02 + ((k * 5) % 3) * 0.05, k * 1.3), 0.058, 0.001, 0.088, 0, 0, 0,
+      k % 3 ? mats.madder : mats.page, { ease: 0 }));
   }
   bookPile(node, mats, 1.36, 0.78, 0.04, 2, 12);
 }

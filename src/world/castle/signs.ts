@@ -1,7 +1,7 @@
 // Names painted on boards in the ward: a horse's over its stall. One picture holds them all, a line each.
-import { CanvasTexture, LitMaterial, Node, SRGBColorSpace } from '../../engine/api/index.ts';
 import { seeThrough } from '../../core/seeThrough';
 import { canvasOf, ctx2d } from '../../core/textures';
+import { CanvasTexture, LitMaterial, Node, SRGBColorSpace } from '../../engine/api/index.ts';
 import type { Patch } from './eased';
 import { board, fine } from './joinery';
 

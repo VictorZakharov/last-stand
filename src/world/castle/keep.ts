@@ -3,22 +3,22 @@
 // the ceilings and the inner walls over their lowest courses are left out, and an outer wall the camera stands outside of
 // (`cutAway` in keepRoom.ts), so every room is seen into. The upper floor's own, its floors, galleries and stairs, are
 // storey.ts'.
+import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import { Color, Geometry, LitMaterial, Mat4, Mesh, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import type { Obstacle } from '../../types';
 import { TAU } from '../../util';
 import { boxWithUV } from '../propKit';
+import type { KeepOff } from './balustrade';
 import { windowCurtains } from './curtains';
 import { leadedGlass, leadedWindow } from './glazing';
 import { ceilings } from './hallRoof';
 import { board, panel, pull, SECTIONS, strap, trim } from './joinery';
 import { block } from './kit';
 import type { CastleMats } from './mats';
-import type { KeepOff } from './balustrade';
 import { dressWalls } from './roomWalls';
-import { buildStorey } from './storey';
 import { doorCase } from './stonework';
+import { buildStorey } from './storey';
 import { opening } from './wallwork';
 import { SIDES, type Side } from './ward';
 
@@ -174,8 +174,8 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
     // (upstairs, two to a room's end and two along it)
     const [sill, half, high] = [UPPER.top + 1.05, 0.38, 1.4];
     for (const [side, places, wool] of [
-      [sides.north, [9.4, 12.8], mats.blue], [sides.south, [9.4, 12.8], mats.madder],
-      [sides.west, [3.4, 8.6], mats.blue], [sides.east, [3.4, 8.6], mats.madder],
+      [sides.north, [9.4, 12.8], mats.velvet], [sides.south, [9.4, 12.8], mats.crimson],
+      [sides.west, [3.4, 8.6], mats.velvet], [sides.east, [3.4, 8.6], mats.crimson],
     ] as const) {
       for (const at of places) {
         leadedWindow(side, mats, s * at, sill, half, high, glass);

@@ -14,7 +14,7 @@ village's green is the only way up, **till the road is dug**.
 `data/places/castle.ts` says which lines go and where the road's `way` goes instead.
 
 - **It's pictured by `npm run castle`** (`tools/castle/README.md`): the ward or the keep alone, with its folk, in a minute. **`npm run castle -- check`
-  after any change to its walls, its furniture or its cloths**, some 25 s: every floor walked as a body walks it (what's
+  after any change to its walls, its furniture or its cloths**, some 100 s for both places: every floor walked as a body walks it (what's
   shut that looks open, what's walked through, who can't be come to, both ways up the great stair climbed and come down), faces lying on
   one plane, cloths waving through walls, lights too near. All but the stairs have a canary. It was made after the owner found half of
   every room shut and surfaces flickering, none of which a still shows.
@@ -24,16 +24,73 @@ village's green is the only way up, **till the road is dug**.
 - **Built late:** both are `later`, nothing of them in the main bundle or made at boot. Keep `data/` and `talking.ts`
   free of imports from the rest of this folder, as the page loads those.
 
+## How it's made
+
+The bar is the Homestead and its furniture (from the owner: "look at how detailed the homestead is, with its furniture, and
+match that level of detail here"). What each rule below was learned from is a picture that failed.
+
+- **No bare boxes.** A board is `board` (its edges eased, `joinery.ts`), a leg or a post is `turned`, a front has a `trim` or a
+  `frieze`: a plain box has no edge a light can catch and reads as cardboard. `block` and `board` take their foot's height,
+  not their middle's; a board has no turn of its own (`framed` gives one).
+- **Shade has no direction in the engine**, so a normal map vanishes there. What must read in the shade is darkened in its
+  vertices: the hollows of flutes (`mats.fluted`), pleats (`mats.pleated`), a horse's muscle, a wall's loops.
+- **What casts:** the engine takes every still mesh that receives a shadow for a caster (`TUNE.castAll`), whatever
+  `castShadow` says. `onlyLargeCast` turns both off on what's too small for the sun's map to show, or the garden's every
+  petal was drawn into it.
+- **Materials:** gilt and straw glare flat on a floor. White blooms in the sun. `mats.stone` is static on a small block: use
+  `rubble`, `trim` or `wall`. `mats.iron` glints by a fire: use `cast`. `mats.wax` is a candle's, a seal's is `red`.
+  A light within half a metre of a surface burns it.
+- **Faces:** two in one plane facing one way stand 1.6 mm apart at least (`check` finds under 0.8). A flat shape mirrored by
+  a scale of −1 faces away and vanishes. A sheet seen from both sides is laid twice, single-sided: `DoubleSide` turns its
+  normal and one side goes dark. A lathe's profile runs up the outside, over the lip and down the inside.
+- **A pattern painted by vertices isn't sampled at half its period**, or it fades to one colour (Needle's bars did).
+- **Instances are culled one by one, and blended each is a draw of its own**: keep their counts low, and lay leaves into a
+  plain mesh (`Planting`) where they needn't be apart.
+- **One sheet a kind:** the rugs, the tapestries, the papers, the woollens and the signs are each one canvas (`sheet.ts`), so
+  all of them are one material and, merged, one draw.
+- **What moves is a mesh of its own** under a named node: the studio's `motion` finds it by the name. Everything else is merged
+  a material a place (`roomed.ts`), or a cell of the ward (`room.ts`' `mergeCell`).
+
 ## Notes by module
 
+- `../../core/carving.ts`, `../../core/castleStone.ts`: the castle's carvings and dressed stone, recipes of `core/pbr.ts` made in
+  its workers. Their maps are 1024 by 512, twice as wide as tall, so a material repeats them half as often across
+  (`repeat [0.5, 1]`). A carving is a part of the one sheet laid on a board's face (`CARVED`, `eased.ts`), never a map of its own.
+- `../villageSky.ts`: the hour's sky, shared with the village; the keep's lancets and the ward's lamps follow `dayness`,
+  asked again as the hour changes (`Room.byHour`): read once as the place was built, it stayed the hour he came at.
 - `acts.ts`, `folk.ts`: reach the wrists first, then turn a tool in the root's frame with `guide` and seat it in
   the closed hand. A handle nearly parallel to the forearm needs a palm direction (Maud's tongs). Check contact
   through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
 - `ahead.ts`: heads start in parallel near the arch. Keep `Company.seating` in the room's own opening
   sequence until all the workers and bodies are done. A 1200 ms deadline used to open the ward with missing
-  characters and talk targets on cold visits. The studio and live game now take the same path.
-- `arch` (`ward.ts`): the Wayfarer's Arch stands by the west wall, never before the gate (from the owner: "portal
-  blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole.
+  characters and talk targets on cold visits. The studio and live game now take the same path. A map a place alone
+  wears is begun here before the heads: the keep's floor's, asked for as the keep was built, came 4 s behind them. The
+  keep's heads wait for the ward's, as the lab's boot readies every room at once.
+- `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands by the west wall, never before the gate (from the owner: "portal
+  blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole. Only
+  its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
+  costs the square 7 draws and 2,000 to 4,000 triangles).
+- `armouryPieces.ts`, `armouryWalls.ts`, `armouryWork.ts`: the armoury's things, its walls and the armourer's work.
+  Its harnesses are `suits.ts`.
+- `armouryWalls.ts`, `ridersPlaces.ts`: the nine riders' pegs are **bare**. A mark on the board where each
+  cloak had hung was tried twice, the second time faint: it read as nine cloaks hanging there, and the story is that they
+  took them.
+- `arms.ts`, `signs.ts`, `papers.ts`: her arms, the boards' names and every painted sheet are one picture each.
+- `balustrade.ts`, `sweepLine.ts`, `stairPanels.ts`: a rail is carried along a line, up a flight or round a sweep. A pier at a
+  flight's end stands over its rail and is wider than its coping, or the rail pokes out of it.
+- `bedding.ts`, `wardrobe.ts`, `clothing.ts`: a bed is made, not a box: its ticking, its quilt over both sides, its linen
+  turned back. The Marshal's own cloak hangs over a rail by her fire.
+- `birds.ts`, `plumage.ts`: a folded wing and a spread one are two meshes and one is shown at a time. `fist.ts` is where Needle
+  sits (`falconHeld`): her feet follow the glove, never the other way.
+- `blooms.ts`, `roses.ts`, `clipped.ts`, `greenery.ts`: a flower is a clump on an instanced mesh, coloured at its vertices. A
+  hedge is a mesh with its leaves' picture on it and a fringe of real leaves at its edges. Thin leaves alone read as wire.
+  Flowers are in patches of 13 m, each an instanced mesh, so the ward's side of the wall draws none of them. Each kind has
+  a shape for afar (`userData.afar`), fewer and wider petals, which the ladder (`roomLadder.ts`) swaps in.
+- `breadOven.ts`, `kitchenYard.ts`, `forge.ts`, `smithy.ts`, `hearths.ts`: a fire's flames are kept under what's over it
+  (`buildFire`'s `clearance`), and its own coals inside its bowl's width. Coals are `coalBed` or `bowlOfCoals`, not
+  balls. A flue in the wall's own stone reads as a hole: it's another stone or it's capped.
+- `canopy.ts`, `curtains.ts`, `drapery.ts`: hung cloth stands still. What stirs is `banner` in `fittings.ts`, and `check` keeps
+  it out of the walls.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts` poses each group on its own floor with `onStorey`. The gallery's page and guard belong under
@@ -41,57 +98,103 @@ village's green is the only way up, **till the road is dug**.
 - `company.ts` uses `data/castleHours.ts` for the watches, supper and sleep. Quartering happens offstage.
   The nine riders' beds and the Marshal's stay empty. Keep talks, solids, the stablehand's horse and the
   wall cut in step with attendance. Run both castle studio motion checks through midnight and morning.
-- `furniture.ts`, `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung, and what fills the
-  rooms below and above. `stood` keeps a body off what's drawn, `passed` is walked over or past, `hungOn` hides with its
-  wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
-- `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
-  bounds are read by rays from the middle of the place, and half of every room was shut.
+- `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
+  data in `looks.ts`. A sleeve or a skirt that must bend is blended between two joints, never hung on one.
+- `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
+  turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint.
+- `eased.ts`, `joinery.ts`: `Laid` (faces laid corner by corner), `sawnOut` (an outline cut from a board), `moulded` runs.
+  `fine(mesh)` is for detail that casts nothing.
+- `furniture.ts` (and `casework.ts`, `hallPieces.ts`, `kitchenPieces.ts`, `chamberPieces.ts`, `solarPieces.ts`,
+  `starPieces.ts`, `roomPieces.ts`), `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung,
+  and what fills the rooms below and above. `stood` keeps a body off what's drawn, `passed` is walked over or past,
+  `hungOn` hides with its wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
 - `garden.ts`, `greenery.ts`, `butterflies.ts`: the royal garden east of the ward, through the postern (from the owner: "we need
   a royal garden, butterflies, gardener etc, make it fancy... yard is fine, just expand the area around the castle"). Its
-  leaves and its flowers are an instanced mesh each (`Planting`), its hedges one mesh. A place has ten lights and the ward has
+  flowers are an instanced mesh a kind, its leaves laid into plain ones (`Planting`), its hedges one mesh. A place has ten lights and the ward has
   them all, so four of its lamps' lights stand by the garden's lanterns while he's out there (`lightGarden` in `room.ts`), and
   only the east wall is ever cut away for him there. The sun's shadow box takes in both (`Room.sun`). A white flower in the
   sun blooms: the white ones are a grey cream. Its plan (`data/castleGarden.ts`) was a square of square beds first ("can we not
   have rectangular regions? it looks boring"): the edge is a smooth line through `EDGE`'s points, shut by a slab a stretch,
   and a bed's keep-off is `bedPieces`, convex pieces, as an outlined solid has to be.
+- `gardenStone.ts` `fluted` cuts the rotunda's columns and the hall's alike.
+- `gate.ts`: the portcullis comes down into a stone sill. Its bars ended in the air over the cobbles before.
+- `glass.ts` and `keepRoom.ts` share an atlas across the stained windows. Keep the day glow at 0.4 so the leading
+  survives the bloom. The softer lanterns sit above head height, with reflected light filling the stacks.
+- `glazing.ts`, `glass.ts`: an emblem is picked by its number on the sheet, one a room.
 - `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
   The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
   line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
   `stairHeight`'s, which the relief is baked from: change `SWEEP` and all of them follow. Two straight flights by the door
   stood here first (from the owner: "this is very lame stairs", "like a king's place").
+- `handwork.ts` uses the horse head's current transform. `poseHand` squares a hand to its forearm, so a wrist turned
+  before it is lost. A hand to the brow keeps its wrist by the temple: over the brow, it hid the face from before. Set
+  the wrist before solving the arm, then place the fingers on the tangent to the cheek or blaze. The final grip on a carried object belongs to `acts.ts`.
+- `horse.ts`, `horseMuscle.ts`, `houndShape.ts`: an animal is sections along its body with its muscle pushed in or out and shaded
+  by as much. Look at one from the side and from before: a section too few shows as a crease at the joint.
+- `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge and the gate.
+- `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
+  bounds are read by rays from the middle of the place, and half of every room was shut.
 - `keep.ts`: an inner wall is two pieces, its lowest metre always drawn and the rest hidden from above with the ceiling and
   all that hangs on it. Put what hangs on a wall on that wall's node, or it's left in the air.
-- `glass.ts` and `keepRoom.ts` share an atlas across the stained windows. Keep the day glow at 0.4 so the leading
-  survives the bloom. The softer lanterns sit above head height, with reflected light filling the stacks.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
-- `handwork.ts` uses the horse head's current transform. Set the wrist before solving the arm, then place the
-  fingers on the tangent to the cheek or blaze. The final grip on a carried object belongs to `acts.ts`.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
-- `provisions.ts`: the supply wagon, dyer, bowyer, counter, orders and flower tubs use the ward's solids. The planting
+- `mapsRedrawn.ts`, `marble.ts`: the game's maps redrawn once for the castle (its carvings as stone, its boards quieter) and
+  one marble shared by all that's cut of it. Never a map a piece.
+- `mats.ts`: a material that wants a picture of its own is a getter, so the picture is painted as something first wears it.
+  A material nothing wears goes, and its picture in `surfaces.ts` with it. The flags were made on the page for the ward,
+  which has none, and were the longest step of its opening (1.65 s).
+- `panelling.ts`, `roomWalls.ts`, `hallRoof.ts`: walls and ceilings are a mesh a stretch. What hangs over the panelling
+  starts at `INNER`, not at the wall.
+- `plots.ts`: the ground asked about a blade of grass at a time, some 100,000 times a visit, from plain numbers sorted
+  once. Asked of the outlines and the obstacles as lists, it was 3 s of the ward's opening.
+- `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
 - `rest.ts` registers the chairs and beds with the same seat system as Homestead. A seat keeps the actual obstacle
-  references for its approach. Keep the floor in world units and hip height relative to that floor.
+  references for its approach. Keep the floor in world units and hip height relative to that floor. What's stood by a
+  chair leaves the spot he steps in from clear (`check` tries every one), and a chair carved anew says its new height.
   The solar uses the shared chess table and two chairs. Exercise it with `lab chessdemo --reactions --venue castleKeep --cold`.
+- `room.ts`, `keepRoom.ts`, `garden.ts`, `yard.ts`: a build is a generator and yields between its pieces, the longest
+  under half a second. `lab rust --village --room castle --cold` says where an opening's time went, phase by phase.
+- `roomGroups.ts`: what stands away from a room's walls. Keep a doorway's 1.2 m clear and the folk's stops in
+  `data/castleKeep.ts` too: `check` names what shuts either.
+- `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen
+  from above, every room is drawn. `npm run castle -- --keep culls` compares it with the frame drawn whole.
 - `routine.ts` divides each worker's stop among the actions in `jobs.ts`. Each watch in `watch.ts` belongs to
   one of the eight posts assigned in `company.ts`. Keep the task clock paused during a conversation, and use
   the same local time for the tool, material and hands. The studio records the tasks actually reached
   in each room, including separate copies of each livery.
+- `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
+  the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
+  elbow.
+- `solarWork.ts`, `starWork.ts`, `gardenWork.ts`: work left half done says who was here more than another chair does.
 - `spar.ts`: pose both shields before targeting either blade. Check the ten hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
 - `stairFade.ts` reveals the gallery through the landing independently of the collision floor. Swap materials only
   during the reveal. The actors, seats and chess pieces keep their positions.
+- `stalls.ts`, `roofing.ts`, `thatch.ts`: an awning's cloth, a slate and a coat of straw each lap the one below, as a step
+  does the next: met edge to edge, a line of light shows through. A slate's
+  thickness is seen at the eave.
 - `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
   floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
   whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
   cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.
+- `suits.ts`, `warden.ts`: one harness in two stuffs: the wardens' marble and the suits' steel (`inSteel` swaps the materials).
+- `stonework.ts`, `wallwork.ts`, `towers.ts`: a moulding is run along an `archLine`, a wall's stones are one size
+  whichever way it's long.
 - `surfaces.ts`: the cloth, grain, rugs, illuminated sheets and charts are shared repeatable maps.
-  Eleven 512² designs including three coats and two 256² maps use 11.5 MiB as RGBA8 before mipmaps. Reuse the maps across visits.
-  A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre).
+  Twelve 512² designs, three 256² and one 128² use 12.8 MiB as RGBA8 before mipmaps. Reuse the maps across visits.
+  A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre). A cut-out picture keeps
+  clear of its square's edges, or it wraps and a line stands along the far side.
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
   `castleBodies`. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.
-- `../villageSky.ts`: the hour's sky, shared with the village; the keep's lancets and the ward's lamps follow `dayness`,
-  asked again as the hour changes (`Room.byHour`): read once as the place was built, it stayed the hour he came at.
+- `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.
+  Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
+  boxes into the wall and culled nothing: give it to what stirs alone.
+- `wares.ts`, `bound.ts`, `stores.ts`, `food.ts`, `papers.ts`, `records.ts`, `woollens.ts`: the small things every room shares. Look here
+  before making a jug.
+- `worked.ts`, `workedStag.ts`, `workedBeasts.ts`, `workedGround.ts`: the tapestries' pictures. The same picture doesn't hang
+  twice within one view.

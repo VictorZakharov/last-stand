@@ -1,9 +1,9 @@
 // The ward's day (data/castle.ts): its folk about their rounds (company.ts), two recruits sparring on the sand (spar.ts),
 // the horses looking out of their stalls and the birds that come and go.
-import { Node } from '../../engine/api/index.ts';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { duty } from '../../data/castleHours';
+import { Node } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { keepApart } from '../rooms';
 import { practiceArms } from './acts';
@@ -12,8 +12,8 @@ import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
 import { folkSteps, type Body } from './folk';
 import { buildHorses } from './horse';
-import { castleBodies } from './talking';
 import { Sparring } from './spar';
+import { castleBodies } from './talking';
 import type { Side } from './ward';
 
 /** What the ward's day gives the room. */

@@ -43,7 +43,8 @@ export function workbench(node: Node, mats: CastleMats, wide: number, deep: numb
 export function bakingThings(node: Node, mats: CastleMats, y: number): void {
   for (let k = 0; k < 5; k++) loaf(node, mats, -1.0 + k * 0.28, y, 0.28, Math.PI / 2 + ((k * 3) % 4 - 1.5) * 0.12, 0.95);
   vessel(node, BOWL.map(([r, up]) => [r * 1.15, up * 1.25] as const), 0.84, y, -0.14, mats.glazed, 22);
-  for (let k = 0; k < 6; k++) apple(node, mats, 0.84 + Math.cos(k * 2.4) * (k ? 0.085 : 0), y + (k ? 0.052 : 0.1), -0.14 + Math.sin(k * 2.4) * (k ? 0.085 : 0), k % 2 ? mats.red : mats.leaf, 0.045);
+  for (let k = 0; k < 6; k++) apple(node, mats, 0.84 + Math.cos(k * 2.4) * (k ? 0.085 : 0), y + (k ? 0.052 : 0.1),
+    -0.14 + Math.sin(k * 2.4) * (k ? 0.085 : 0), k % 2 ? mats.red : mats.leaf, 0.045);
   // (a rolling pin, a scraper, the flour's crock with its scoop, a jug of water)
   const pin = framed(node, 0.45, y + 0.032, -0.1, Math.PI / 2 + 0.2);
   fine(add(pin, shapes.cylinder(0.031, 0.031, 0.32, 12).rotateZ(Math.PI / 2), mats.planks));
@@ -60,7 +61,8 @@ export function bakingThings(node: Node, mats: CastleMats, y: number): void {
 
 /** The pot before the kitchen's fire on its three feet: `z` out from the wall. */
 export function cauldron(node: Node, mats: CastleMats, z: number, broth: Parameters<typeof add>[2]): void {
-  const belly = [[0, 0.45], [0.12, 0.455], [0.22, 0.49], [0.31, 0.6], [0.325, 0.7], [0.3, 0.81], [0.29, 0.83], [0.335, 0.87], [0.342, 0.885], [0.325, 0.888], [0.285, 0.83], [0.295, 0.7]] as const;
+  const belly = [[0, 0.45], [0.12, 0.455], [0.22, 0.49], [0.31, 0.6], [0.325, 0.7], [0.3, 0.81], [0.29, 0.83], [0.335, 0.87], [0.342, 0.885], [0.325, 0.888],
+    [0.285, 0.83], [0.295, 0.7]] as const;
   vessel(node, belly, 0, 0.18, z, mats.iron, 22);
   for (const y of [0.66, 0.78]) fine(add(node, shapes.torus(y > 0.7 ? 0.312 : 0.327, 0.007, 4, 26).rotateX(Math.PI / 2), mats.iron, 0, 0.18 + y, z));
   fine(add(node, shapes.circle(0.29, 20).rotateX(-Math.PI / 2), broth, 0, 0.98, z));
@@ -127,7 +129,8 @@ export function tuns(node: Node, mats: CastleMats): void {
 
 /** The butter's churn: coopered, hooped, its dasher up. */
 export function churn(node: Node, mats: CastleMats): void {
-  vessel(node, [[0, 0], [0.21, 0], [0.215, 0.03], [0.15, 0.7], [0.158, 0.72], [0.17, 0.74], [0.165, 0.765], [0.05, 0.785], [0.028, 0.81], [0.018, 0.81]], 0, 0, 0, mats.planks, 18);
+  vessel(node, [[0, 0], [0.21, 0], [0.215, 0.03], [0.15, 0.7], [0.158, 0.72], [0.17, 0.74], [0.165, 0.765], [0.05, 0.785], [0.028, 0.81], [0.018, 0.81]], 0,
+    0, 0, mats.planks, 18);
   for (const [y, r] of [[0.09, 0.214], [0.3, 0.194], [0.63, 0.162]]) {
     fine(vessel(node, [[r - 0.004, -0.018], [r + 0.006, -0.017], [r + 0.003, 0.017], [r - 0.006, 0.018]], 0, y, 0, mats.iron, 18));
   }

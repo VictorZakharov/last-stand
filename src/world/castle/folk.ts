@@ -2,10 +2,10 @@
 // heroes' heads and hands: walked on the heroes' gait as every folk figure is (entities/models/folkGait.ts), their arms
 // to what they're at (acts.ts). The guards and the recruits wear closed helms, so no face is made for them: a head's
 // paint and hair cost as much as all their clothes.
-import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
-import type { CastleSpeaker, Livery } from '../../data/castle';
 import { createKit } from '../../core/materials';
 import { readyFace } from '../../core/textures';
+import type { CastleSpeaker, Livery } from '../../data/castle';
+import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { heroDetail } from '../../entities/models/detail';
 import { FolkGait } from '../../entities/models/folkGait';
 import { bare, buildHand, poseHand, preloadHands, type Hand } from '../../entities/models/hands';
@@ -101,6 +101,8 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   if (look.head) {
     head = yield* headSteps(j.head, kit, look.head.who, look.head);
     buildNeck(j.neck, kit, look.head.who, j.P.neckL, j.head);
+    // (drawn whole however far off he is, as it bends with his head: a hero's 2,048 triangles each)
+    j.root.traverse((part) => { if (part.name === 'neck') lighten(part); });
     yield;
   }
   const gloved = kit.std({ color: 0x4a2f1b, roughness: 0.6 });

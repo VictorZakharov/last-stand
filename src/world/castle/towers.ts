@@ -8,11 +8,12 @@ import type { CastleMats } from './mats';
 import { coneSlates, eaveFeet } from './roofing';
 import { band, drumStones, loop, MERLON, put, roundCorbels, TEXEL } from './wallwork';
 
-/** A round tower `r` across its shaft's half and `high` to its crown, `roofed` with a cone of slates. */
-export function tower(parent: Node, r: number, high: number, mats: CastleMats, roofed: boolean): void {
+/** A round tower `r` across its shaft's half and `high` to its crown, `roofed` with a cone of slates. In a corner of the
+ *  ward, which looks at it from `within` (rad), it has no roll at its foot on that side: it ended in the air by the walls. */
+export function tower(parent: Node, r: number, high: number, mats: CastleMats, roofed: boolean, within?: number): void {
   put(parent, drumStones(r + 0.02, r + 0.35, 1.3), mats.wall, 0, 0.65, 0);
   put(parent, drumStones(r, r, high - 1.3), mats.wall, 0, 1.3 + (high - 1.3) / 2, 0);
-  band(parent, mats, r, 1.32, 0.11, 0.22);
+  band(parent, mats, r, 1.32, 0.11, 0.22, within === undefined ? undefined : [within + 1.05, TAU - 2.1]);
   band(parent, mats, r, high * 0.44 + 1.2);
   // --- its crown, out on its corbels ---
   const out = r + 0.34;

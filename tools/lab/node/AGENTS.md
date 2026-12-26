@@ -116,6 +116,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `side.mjs`: Chrome's line for a sound device that stopped answering ("The AudioContext encountered an error from the
   audio device...") is the PC's, met on a lent laptop with other jobs beside: said, never an error of the page's
   (`isSoundDeviceLost`). It failed a `saverefused` whose every reading was right.
+- `side.mjs`: a boot that gives up names the requests its page lost (`lostRequests`). A lost worker file says nothing in
+  the page: the room it was to build waits for good, and the boot read as hung ("nothing moved for 30 s") till
+  `ERR_INSUFFICIENT_RESOURCES` was said beside it, too many workers asking for their files at once.
 - `side.mjs`: one call of a command may be given a limit shorter than every command's 20 minutes (`command`'s
   `limit`, `commandLimitOf`: `ms`, `at` the part of the command it runs, `setBy`). One past its limit fails naming
   that part and the last step its page said it started (`__labProgress`, `commandProgress`), its page closed: `ui`

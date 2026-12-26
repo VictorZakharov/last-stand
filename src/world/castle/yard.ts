@@ -2,9 +2,9 @@
 // against the west wall, the stable against the east, the recruits' sand with its pells and its rack, the kitchen's
 // cauldron and herb beds, Wren's mews, Isolde's table, the banners and the lamps. Each piece is a node of its own,
 // stood round by what's drawn of it (world/solids.ts), so a body walks between them.
+import { KEEP, PLACES, WARD } from '../../data/castle';
 import { Node, Vec3, type Geometry, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { KEEP, PLACES, WARD } from '../../data/castle';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { keepApart } from '../rooms';
@@ -22,8 +22,8 @@ import { training } from './sand';
 import { smithy } from './smithy';
 import { stable } from './stable';
 import { bucket } from './stores';
-import { bent, logs, vessel } from './wares';
 import { betweenBays, type Ward } from './ward';
+import { bent, logs, vessel } from './wares';
 
 /** the fires' light, and the lamps' (a place has ten lights, two casting: arena.ts' `checkLights`) */
 const FIRE_LIGHT = { color: 0xff9a4a, intensity: 26, reach: 13 };
@@ -66,12 +66,14 @@ function watchFire(yard: Yard): void {
   for (let k = 0; k < 8; k++) {
     frieze(framed(node, 0, 0, 0, eighth * (k + 0.5)), mats, 'braid', 0.5, 0.13, 0, 0.43, 0.701, { material: mats.carvedStone });
   }
-  vessel(node, [[0.05, 0.71], [0.3, 0.72], [0.52, 0.76], [0.74, 0.88], [0.87, 1.0], [0.905, 1.085], [0.93, 1.1], [0.925, 1.125], [0.87, 1.12], [0.82, 1.08], [0.46, 0.88], [0, 0.86]], 0, 0, 0, mats.iron, 32);
+  vessel(node, [[0.05, 0.71], [0.3, 0.72], [0.52, 0.76], [0.74, 0.88], [0.87, 1.0], [0.905, 1.085], [0.93, 1.1], [0.925, 1.125], [0.87, 1.12], [0.82, 1.08],
+    [0.46, 0.88], [0, 0.86]], 0, 0, 0, mats.iron, 32);
   for (const [r, y] of [[0.62, 0.81], [0.8, 0.935]]) fine(add(node, shapes.torus(r, 0.012, 5, 40).rotateX(Math.PI / 2), mats.iron, 0, y, 0));
   for (let k = 0; k < 4; k++) {
     const angle = (TAU * k) / 4 + Math.PI / 4;
     const on = (r: number, y: number): Vec3 => new Vec3(Math.cos(angle) * r, y, Math.sin(angle) * r);
-    bent(node, [on(0.98, 1.32), on(0.9, 1.3), on(0.87, 1.18), on(0.96, 1.02), on(0.97, 0.8), on(0.82, 0.62), on(0.8, 0.44), on(0.89, 0.33), on(0.94, 0.262), on(0.88, 0.25)], 0.026, mats.iron, 22, 7);
+    bent(node, [on(0.98, 1.32), on(0.9, 1.3), on(0.87, 1.18), on(0.96, 1.02), on(0.97, 0.8), on(0.82, 0.62), on(0.8, 0.44), on(0.89, 0.33), on(0.94, 0.262),
+      on(0.88, 0.25)], 0.026, mats.iron, 22, 7);
     fine(add(node, shapes.sphere(0.042, 9, 7), mats.gold, on(0.99, 1.325).x, 1.325, on(0.99, 1.325).z));
     fine(add(framed(node, on(0.94, 1.0).x, 1.0, on(0.94, 1.0).z, -angle), shapes.torus(0.05, 0.012, 5, 12), mats.iron, 0, 0, 0));
   }
@@ -160,7 +162,7 @@ function well(yard: Yard): void {
   }
   vessel(node, [[0.75, 0], [0.75, 0.8]], 0, 0, 0, mats.dark, 26);
   for (let k = 0; k < 11; k++) board(framed(node, 0, 0, 0, (TAU * k) / 11), 0.57, 0.1, 0.4, 0, 0.79 + lifted(k, 11), 0.85, mats.trim, { ease: 0.03 });
-  add(node, shapes.circle(0.75, 26).rotateX(-Math.PI / 2), mats.water, 0, 0.5, 0);
+  add(node, shapes.circle(0.75, 26).rotateX(-Math.PI / 2), mats.pool, 0, 0.5, 0);
   // --- the windlass, its rope wound on it ---
   for (const s of [-1, 1]) {
     board(node, 0.15, 1.42, 0.14, 0, 0.88, s * 1.0, mats.timber, { ease: 0.016 });
@@ -172,7 +174,8 @@ function well(yard: Yard): void {
   const spun = (outline: [number, number][], material: Paint, sides: number): void => {
     vessel(node, outline, 0, 1.5, 0, material, sides).rotation.x = Math.PI / 2;
   };
-  spun([[0, -1.03], [0.04, -1.03], [0.04, -0.9], [0.1, -0.88], [0.11, -0.83], [0.088, -0.78], [0.088, 0.78], [0.11, 0.83], [0.1, 0.88], [0.04, 0.9], [0.04, 1.03], [0, 1.03]], mats.planks, 14);
+  spun([[0, -1.03], [0.04, -1.03], [0.04, -0.9], [0.1, -0.88], [0.11, -0.83], [0.088, -0.78], [0.088, 0.78], [0.11, 0.83], [0.1, 0.88], [0.04, 0.9],
+    [0.04, 1.03], [0, 1.03]], mats.planks, 14);
   const rope: [number, number][] = [[0.086, -0.29]];
   for (let k = 0; k < 20; k++) for (const [r, on] of [[0.092, 0], [0.106, 0.006], [0.112, 0.014], [0.106, 0.022]]) rope.push([r, -0.285 + k * 0.028 + on]);
   rope.push([0.086, 0.29]);
@@ -199,14 +202,16 @@ function well(yard: Yard): void {
     for (const end of [-1, 1]) board(slope, 0.035, 0.153, 1.0, end * 1.32 + 0.002, -0.12, 0.49, mats.timber);
   }
   for (let k = 0; k < 7; k++) {
-    const cap = add(node, shapes.cylinder(0.075 + (k & 1) * 0.004, 0.075 + (k & 1) * 0.004, 0.4, 7, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), mats.iron, 0, ridge + 0.018, (k - 3) * 0.385);
+    const cap = add(node, shapes.cylinder(0.075 + (k & 1) * 0.004, 0.075 + (k & 1) * 0.004, 0.4, 7, 1, false, 0,
+      Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), mats.lead, 0, ridge + 0.018, (k - 3) * 0.385);
     cap.rotation.z = -Math.PI / 2;
   }
   for (const s of [-1, 1]) turned(node, 'finial', 0.06, 0.24, 0, ridge + 0.03, s * 1.3, mats.gold, 10);
   standing(node, yard.group, yard.obstacles, { h: 1.0, one: true });
   // (the ground about it, flagged and worn)
   const flags = at(yard, 'well apron', ...PLACES.well, 0.1);
-  for (let k = 0; k < 15; k++) board(framed(flags, 0, 0, 0, (TAU * k) / 15), 0.5 - rng() * 0.05, 0.03, 0.5 + rng() * 0.12, 0, -0.016 - rng() * 0.004, 1.3, mats.stone, { ease: 0.012 });
+  for (let k = 0; k < 15; k++) board(framed(flags, 0, 0, 0, (TAU * k) / 15), 0.5 - rng() * 0.05, 0.03, 0.5 + rng() * 0.12, 0, -0.016 - rng() * 0.004, 1.3,
+    mats.stone, { ease: 0.012 });
   walkedPast(flags);
 }
 
@@ -253,13 +258,17 @@ function lamps(yard: Yard): PointLight[] {
 }
 
 /** Everything that stands in the ward built into `group`: nine of its ten lights (the arch's is room.ts'). Its lamps, to be lit by the hour. */
-export function buildYard(yard: Yard, ward: Ward): PointLight[] {
+export function* buildYard(yard: Yard, ward: Ward): Generator<void, PointLight[], undefined> {
   watchFire(yard);
   well(yard);
+  yield;
   smithy(yard);
+  yield;
   stable(yard);
+  yield;
   training(yard);
   kitchen(yard);
+  yield;
   mews(yard);
   castellansTable(yard);
   banners(yard, ward);

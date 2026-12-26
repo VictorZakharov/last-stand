@@ -101,7 +101,8 @@ function post(node: Node, mats: CastleMats, x: number, z: number, high: number, 
   }
   for (const [bx, bz] of braces) {
     const reach = 0.62;
-    bent(node, [V(x + bx * 0.08, high - reach, z + bz * 0.08), V(x + bx * 0.2, high - reach * 0.52, z + bz * 0.2), V(x + bx * reach, high + 0.05, z + bz * reach)], 0.045, mats.timber, 6, 7);
+    bent(node, [V(x + bx * 0.08, high - reach, z + bz * 0.08), V(x + bx * 0.2, high - reach * 0.52, z + bz * 0.2), V(x + bx * reach, high + 0.05,
+      z + bz * reach)], 0.045, mats.timber, 6, 7);
   }
 }
 

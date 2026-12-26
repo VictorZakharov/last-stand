@@ -3,13 +3,13 @@
 // armoury boarded to the waist, the kitchen left in stone; and the cases round every doorway, both sides of its wall. What's on an outer
 // wall is hung on it and what's over an inner one's lowest courses on that wall's own node, so each goes as its wall is
 // cut away; an inner wall's panelling stays with the courses it's on.
-import { Mesh, Node, Outline } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Carved } from '../../core/carving';
 import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
-import type { Shell } from './keep';
+import { Mesh, Node, Outline } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
 import { boarding } from './armouryWalls';
 import { fine } from './joinery';
+import type { Shell } from './keep';
 import { add } from './kit';
 import type { CastleMats } from './mats';
 import { wainscot, wallPlate } from './panelling';

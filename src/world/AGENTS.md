@@ -50,7 +50,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `arenaRig.ts`: the arena's sky, moon and fog, a house's room readied under them and a look's colours, out of `arena.ts` so the lab's headless host stages a room as the arena does with no village built (`tools/lab/headless/stage.mjs`). A change to how the arena lights or readies a room goes here, for both.
 - `barrel.ts`, `candleFlames.ts`, `candleKit.ts`, `rooms.ts`, `shopArms.ts`, `shopShelves.ts`, `stool.ts`, `woodTint.ts`: the rooms' kit and what dresses a room (its barrels, candles, plaster, seats and wood's tones, its folk seated as it's first walked into, Odo's shop's arms, goods and shelves): read [`docs/agents/village-rooms.md`](../../docs/agents/village-rooms.md)'s Notes by module before changing one.
 - `behindWalls.ts`, `cellCut.ts`, `chessFar.ts`, `cottageSolids.ts`, `culls.ts`, `doorCones.ts`, `doorways.ts`,
-  `hoardShown.ts`, `shadowFall.ts`, `underGround.ts`: what the village's frame leaves out as unseen (what a doorway
+  `hoardShown.ts`, `roomLadder.ts`, `shadowFall.ts`, `underGround.ts`: what the village's frame leaves out as unseen (what a doorway
   doesn't show, what stands behind a building or under the ground, a shut chest's hoard, a far chess set's finer
   triangles), each registered (`registerCull`) and held to the frame drawn whole: read
   [`docs/agents/village-culls.md`](../../docs/agents/village-culls.md) before changing one or adding another.
@@ -93,6 +93,8 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   its minimap mark. Typed by hand, the circles left drawn wood outside them where bodies and shots passed through:
   the forest's logs 40 cm at their ends, the crypt's shafts 12 cm at the joints, the bench's back 8 cm over their
   height. `npm run lab -- footprints` holds every such seat's drawn vertices inside its circles.
+- `fountain.ts`, `fountainStone.ts`, `fountainFalls.ts`: the village's fountain, and with `fine` the castle garden's: its foot
+  carved, its water falling in strands and its jets breaking into drops. Without `fine` it's the village's to the triangle.
 - `gemTray.ts`: Odo's stones lie on a silver salver on his counter, on a burgundy velvet pad, one in the middle and
   six round it, tables up (from Kenneth's play of #1114: "they are a little small, maybe they should be placed on a
   silver plate or something, just laying on the counter"). In a dark wooden bowl sunk in the counter, heaped and half

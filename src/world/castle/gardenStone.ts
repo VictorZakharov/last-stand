@@ -1,8 +1,8 @@
 // The garden's cut stone (garden.ts stands it): the rotunda with its fluted columns and leaved capitals under a slated
 // dome, the marble benches on their scrolls, the urns, the statues' plinths and the lanterns on their posts.
+import { byFountain, ROTUNDA } from '../../data/castleGarden';
 import { Attribute, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { byFountain, ROTUNDA } from '../../data/castleGarden';
 import { TAU } from '../../util';
 import { standing, walkedPast } from '../solids';
 import { starOf } from './arms';
@@ -21,7 +21,7 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const HOLLOW = 0.55;
 
 /** A fluted shaft `r` at its foot and `high`, a little less at its head, standing on y0. */
-function fluted(node: Node, mats: CastleMats, r: number, high: number, y0: number, flutes = 14): void {
+export function fluted(node: Node, mats: CastleMats, r: number, high: number, y0: number, flutes = 14): void {
   const laid = new Laid();
   const shades: number[] = [];
   // (its swelling, then its taper: how wide it is at each height)
@@ -55,7 +55,8 @@ function stoneLeaf(node: Node, mats: CastleMats, high: number, wide: number): vo
   let below: number[] | null = null;
   for (const [up, out, broad] of spine) {
     const y = up * high, z = out * high, half = (broad * wide) / 2;
-    const row = [laid.corner(V(-half, y, z - half * 0.3), V(-0.5, 0.2, 0.85), 0, y), laid.corner(V(0, y, z), V(0, 0.2, 1), wide / 2, y), laid.corner(V(half, y, z - half * 0.3), V(0.5, 0.2, 0.85), wide, y)];
+    const row = [laid.corner(V(-half, y, z - half * 0.3), V(-0.5, 0.2, 0.85), 0, y), laid.corner(V(0, y, z), V(0, 0.2, 1), wide / 2, y),
+      laid.corner(V(half, y, z - half * 0.3), V(0.5, 0.2, 0.85), wide, y)];
     if (below) for (const k of [0, 1]) laid.quad(below[k], below[k + 1], row[k + 1], row[k], V(k ? 0.4 : -0.4, up > 0.9 ? 0.9 : 0.1, 1));
     below = row;
   }
@@ -65,13 +66,15 @@ function stoneLeaf(node: Node, mats: CastleMats, high: number, wide: number): vo
 /** A column of the rotunda, `high` to its beam. */
 function column(node: Node, mats: CastleMats, high: number): void {
   board(node, 0.44, 0.09, 0.44, 0, 0, 0, mats.marble, { ease: 0.012 });
-  vessel(node, [[0.2, 0], [0.215, 0.025], [0.2, 0.055], [0.165, 0.065], [0.155, 0.09], [0.175, 0.1], [0.182, 0.12], [0.168, 0.14], [0.145, 0.145]], 0, 0.09, 0, mats.marble, 18);
+  vessel(node, [[0.2, 0], [0.215, 0.025], [0.2, 0.055], [0.165, 0.065], [0.155, 0.09], [0.175, 0.1], [0.182, 0.12], [0.168, 0.14], [0.145, 0.145]], 0, 0.09,
+    0, mats.marble, 18);
   const [foot, head] = [0.235, high - 0.34];
   fluted(node, mats, 0.142, head - foot, foot);
   // --- its capital: a ring, two rounds of leaves, a scroll at each corner under a hollowed slab ---
   vessel(node, [[0.12, -0.02], [0.142, -0.005], [0.12, 0.012], [0.115, 0.03], [0.13, 0.2], [0.165, 0.26], [0, 0.262]], 0, head, 0, mats.marble, 14);
   for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * k) / 8) * 0.114, head + 0.02, Math.cos((TAU * k) / 8) * 0.114, (TAU * k) / 8), mats, 0.12, 0.085);
-  for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * (k + 0.5)) / 8) * 0.118, head + 0.09, Math.cos((TAU * (k + 0.5)) / 8) * 0.118, (TAU * (k + 0.5)) / 8), mats, 0.13, 0.08);
+  for (let k = 0; k < 8; k++) stoneLeaf(framed(node, Math.sin((TAU * (k + 0.5)) / 8) * 0.118, head + 0.09, Math.cos((TAU * (k + 0.5)) / 8) * 0.118,
+    (TAU * (k + 0.5)) / 8), mats, 0.13, 0.08);
   for (let k = 0; k < 4; k++) {
     const corner = framed(node, 0, head + 0.225, 0, Math.PI / 4 + (Math.PI / 2) * k);
     fine(add(corner, shapes.torus(0.034, 0.014, 6, 12).rotateY(Math.PI / 2), mats.marble, 0, 0, 0.2));
@@ -122,7 +125,8 @@ export function rotunda(yard: Yard): void {
   // --- its beam: two steps, a carved frieze, a row of teeth and a cornice ---
   const top = high + 0.034;
   vessel(node, [[r - 0.2, 0], [r + 0.2, 0], [r + 0.2, 0.09], [r + 0.225, 0.095], [r + 0.225, 0.17], [r + 0.26, 0.19], [r + 0.26, 0.21], [r + 0.215, 0.22],
-    [r + 0.215, 0.42], [r + 0.25, 0.44], [r + 0.25, 0.53], [r + 0.37, 0.55], [r + 0.39, 0.6], [r + 0.44, 0.66], [r + 0.44, 0.7], [r + 0.1, 0.74]], 0, top, 0, mats.marble, 96);
+    [r + 0.215, 0.42], [r + 0.25, 0.44], [r + 0.25, 0.53], [r + 0.37, 0.55], [r + 0.39, 0.6], [r + 0.44, 0.66], [r + 0.44, 0.7], [r + 0.1,
+      0.74]], 0, top, 0, mats.marble, 96);
   roundFrieze(node, mats, 'vine', r + 0.225, 0.17, top + 0.235, 96, mats.carvedStone);
   const teeth = 88;
   for (let k = 0; k < teeth; k++) {
@@ -131,7 +135,8 @@ export function rotunda(yard: Yard): void {
   }
   for (let k = 0; k < columns; k++) {
     const angle = (TAU * k) / columns + Math.PI / 2;
-    boss(framed(node, Math.sin(angle) * (r + 0.225), top + 0.32, Math.cos(angle) * (r + 0.225), angle), mats, 'rosette', 0.1, 0, 0, 0.01, { material: mats.carvedStone });
+    boss(framed(node, Math.sin(angle) * (r + 0.225), top + 0.32, Math.cos(angle) * (r + 0.225), angle), mats, 'rosette', 0.1, 0, 0, 0.01,
+      { material: mats.carvedStone });
   }
   // --- its dome: slates between ribs of lead, a drum of stone and a gilt ball over them ---
   const dome = framed(node, 0, top + 0.72, 0);
@@ -217,7 +222,8 @@ export function urn(yard: Yard, x: number, z: number, turn = 0): void {
   board(node, 0.42, 0.23, 0.42, 0, 0.07, 0, mats.trim, { ease: 0.01 });
   for (let k = 0; k < 4; k++) relief(framed(node, 0, 0, 0, (Math.PI / 2) * k), mats, 'lozenge', 0.3, 0.17, 0, 0.185, 0.211, { material: mats.carvedStone });
   board(node, 0.5, 0.05, 0.5, 0, 0.3, 0, mats.trim, { ease: 0.015 });
-  vessel(node, [[0.15, 0], [0.155, 0.02], [0.13, 0.035], [0.07, 0.07], [0.055, 0.11], [0.075, 0.13], [0.06, 0.15], [0.12, 0.18], [0.235, 0.27], [0.27, 0.36], [0.255, 0.4],
+  vessel(node, [[0.15, 0], [0.155, 0.02], [0.13, 0.035], [0.07, 0.07], [0.055, 0.11], [0.075, 0.13], [0.06, 0.15], [0.12, 0.18], [0.235, 0.27], [0.27, 0.36],
+    [0.255, 0.4],
     [0.25, 0.44], [0.32, 0.5], [0.335, 0.52], [0.32, 0.535], [0.27, 0.51], [0, 0.5]], 0, 0.35, 0, mats.marble, 22);
   // (the swelling lobes round its foot, a cord under its lip)
   for (let k = 0; k < 16; k++) {
@@ -253,7 +259,8 @@ export function gardenLantern(node: Node, mats: CastleMats): void {
   turned(node, 'pillar', 0.075, 0.42, 0, 0.27, 0, mats.iron, 10);
   vessel(node, [[0.034, 0], [0.03, 0.5], [0.044, 0.52], [0.044, 0.55], [0.028, 0.57], [0.025, 1.24], [0.045, 1.27], [0.03, 1.3]], 0, 0.66, 0, mats.iron, 9);
   for (let k = 0; k < 4; k++) {
-    fine(bent(framed(node, 0, 1.68, 0, (Math.PI / 2) * k + Math.PI / 4), [V(0, 0, 0.026), V(0, 0.05, 0.1), V(0, 0.15, 0.13), V(0, 0.21, 0.1), V(0, 0.17, 0.075)], 0.009, mats.iron, 10, 5));
+    fine(bent(framed(node, 0, 1.68, 0, (Math.PI / 2) * k + Math.PI / 4), [V(0, 0, 0.026), V(0, 0.05, 0.1), V(0, 0.15, 0.13), V(0, 0.21, 0.1),
+      V(0, 0.17, 0.075)], 0.009, mats.iron, 10, 5));
   }
   fine(vessel(node, [[0, 0], [0.11, 0], [0.13, 0.02], [0.12, 0.032], [0, 0.032]], 0, 1.955, 0, mats.iron, 12));
   cage(node, mats, 0, 1.995, 0);

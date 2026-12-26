@@ -1,7 +1,7 @@
 // The great stair's flanks: the round walls under its sweeping flights and the great flight's own two sides, each in raised
 // panels between a plinth and a rail that follows the steps, the Marshal's device or a rosette cut in their middles.
-import { Vec3, type Node } from '../../engine/api/index.ts';
 import { STAIR } from '../../data/castleKeep';
+import { Vec3, type Node } from '../../engine/api/index.ts';
 import { STRING } from './balustrade';
 import { newOutline, sawnOut } from './eased';
 import { board, boss, fine, relief } from './joinery';
@@ -56,7 +56,8 @@ export function sweepPanels(node: Node, mats: CastleMats, side: number): void {
     const p = onSweep(middle, FACE - 0.03).multiply(flip);
     const out = onSweep(middle, 0).sub(onSweep(middle, 1)).multiply(flip);
     const tall = Math.min(1.35, (head(middle) - foot) * 0.68);
-    relief(node, mats, 'device', tall * 0.68, tall, p.x, (foot + head(middle)) / 2, p.z, { turn: Math.atan2(out.x, out.z), material: mats.carvedStone });
+    const [turn, y] = [Math.atan2(out.x, out.z), (foot + head(middle)) / 2];
+    relief(node, mats, 'device', tall * 0.68, tall, p.x, y, p.z, { turn, material: mats.carvedStone });
   }
 }
 

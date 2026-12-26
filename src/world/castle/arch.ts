@@ -2,12 +2,12 @@
 // out, one at each end. A tinker's work, and it looks it: a ring of blue glass blocks held in a timber frame on two
 // skids, propped from behind and lashed, a board nailed to it, a swirl of light across it. Built in the village's own
 // bundle (world/places/castle.ts), so it brings nothing of the castle's.
+import { seeThrough, seeThroughFade } from '../../core/seeThrough';
+import { canvasOf, ctx2d } from '../../core/textures';
 import {
   CanvasTexture, Color, LitMaterial, Material, Mesh, Node, SRGBColorSpace, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { canvasOf, ctx2d } from '../../core/textures';
-import { seeThrough, seeThroughFade } from '../../core/seeThrough';
 import { particles } from '../../fx/particles';
 import { rand, TAU } from '../../util';
 import { membraneMaterial, spillMaterial } from '../portalNodes';
@@ -23,7 +23,7 @@ const LIT = { half: 0.8, foot: 0.92, crown: 0.88 };
 /** how far in among the blocks the light goes, or it stood as a bright door of its own inside the ring (m) */
 const TUCKED = 0.12;
 /** the swirl's colours: the blue glass's */
-const GLOW = { a: [0.02, 0.05, 0.16], b: [0.2, 0.55, 1.5], core: [1.1, 1.5, 2.1] } as const;
+const GLOW = { a: [0.02, 0.05, 0.16], b: [0.2, 0.55, 1.5], core: [0.55, 0.9, 1.5] } as const;
 /** a mote every so often (s), drawn in from the ring */
 const MOTE_EVERY = 0.16;
 
@@ -84,25 +84,33 @@ function pouredGlass(): CanvasTexture {
   return map;
 }
 
-/** The ring's glass blocks, up both sides and round the top, each a little askew, an iron cramp over every joint. */
+/** The ring's glass blocks, up both sides and round the top, each a little askew, an iron cramp over every joint. Its bolts were
+ *  balls and its plates rounded: 12 thousand triangles of the village's green, for what a pixel shows of them. Only the timber
+ *  casts: the light goes through the glass. */
 function blocks(glass: Material, iron: Material): Mesh[] {
   const { half, spring } = OPENING;
   const mid = half + BLOCK.high / 2;
   const made: Mesh[] = [];
   const lay = (x: number, y: number, turn: number, long: number): void => {
-    const block = new Mesh(shapes.roundedBox(BLOCK.high, long, BLOCK.deep, 2, 0.035), glass);
+    const block = new Mesh(shapes.roundedBox(BLOCK.high, long, BLOCK.deep, 1, 0.035), glass);
     const k = made.length;
     block.position.set(x, y, ((k * 7) % 5 - 2) * 0.006);
     block.rotation.set(0, ((k * 5) % 7 - 3) * 0.012, turn);
-    block.castShadow = true;
     made.push(block);
   };
   const cramp = (x: number, y: number, turn: number): void => {
     for (const side of [-1, 1]) {
-      const plate = new Mesh(shapes.roundedBox(0.05, 0.19, 0.014, 1, 0.006), iron);
-      plate.position.set(x, y, side * (BLOCK.deep / 2 + 0.014));
+      // (across the whole joint, bolted at both ends: along it, half as long, they were black dashes round the light)
+      const plate = new Mesh(shapes.box(BLOCK.high + 0.05, 0.036, 0.018), iron);
+      plate.position.set(x, y, side * (BLOCK.deep / 2 + 0.012));
       plate.rotation.z = turn;
       made.push(plate);
+      for (const end of [-1, 1]) {
+        const bolt = new Mesh(shapes.cylinder(0.01, 0.018, 0.014, 6).rotateX((side * Math.PI) / 2), iron);
+        const out = end * (BLOCK.high / 2 - 0.012);
+        bolt.position.set(x + Math.cos(turn) * out, y + Math.sin(turn) * out, side * (BLOCK.deep / 2 + 0.022));
+        made.push(bolt);
+      }
     }
   };
   const long = spring / BLOCK.sides;
@@ -144,7 +152,7 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
     // (the skid it was dragged up on, and the prop raked back to it)
     beam(0.2, 0.16, 1.9, side * x, 0.08, -0.15);
     beam(0.1, 1.9, 0.1, side * x, 0.92, -0.5, new Vec3(0.5, 0, 0));
-    const lashing = new Mesh(shapes.torus(thick * 0.66, 0.022, 6, 16).rotateX(Math.PI / 2), iron);
+    const lashing = new Mesh(shapes.torus(thick * 0.66, 0.022, 5, 12).rotateX(Math.PI / 2), iron);
     lashing.position.set(side * x, high - 0.42, 0);
     arch.add(lashing);
   }
@@ -157,7 +165,6 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
   const board = new Mesh(shapes.box(1.25, 0.46, 0.04), boardMaterial(lines));
   board.position.set(0.05, high + 0.16, 0.12);
   board.rotation.z = -0.045;
-  board.castShadow = true;
   arch.add(board);
   // --- the swirl across it, and its light on the ground before it ---
   const uniforms = {

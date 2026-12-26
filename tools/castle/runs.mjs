@@ -64,7 +64,7 @@ const CHECKS = {
   faces: 'surfaces lying on each other',
   cloth: 'cloths in the wind',
   glare: 'lights too near',
-  seats: "seats' heights as drawn",
+  seats: "seats' heights and the ways in to them",
 };
 
 /** The ward and the keep checked (checks.ts), each on a page of its own at once, or the keep alone; true when clean. */
@@ -140,11 +140,12 @@ async function pictures(run) {
   const query = `${asked.keep ? '&place=keep' : ''}${asked.empty ? '&empty=1' : ''}`;
   const { page, errors } = await pageAt(run, query, asked.size);
   await lowerProcesses(browser);
-  const { views, hour, at, hero, talk } = asked;
-  if (asked.motion || asked.culls) {
-    const result = await page.evaluate(([motion, names, state]) => (
-      motion ? window.castleStudio.motion() : window.castleStudio.culls(names, state)
-    ), [asked.motion, views, { hour, at }]).catch((error) => {
+  const { views, hour, at, hero, talk, task } = asked;
+  if (asked.motion || asked.culls || asked.fewer) {
+    const mode = ['motion', 'culls', 'fewer'].find((name) => asked[name]);
+    const result = await page.evaluate(([mode, names, state]) => (
+      mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
+    ), [mode, views, { hour, at }]).catch((error) => {
       throw new Error([error.message, ...errors].join('\n'));
     });
     for (const line of result.measured) say(line);
@@ -157,7 +158,7 @@ async function pictures(run) {
   }
   const tag = asked.tag || (asked.keep ? 'keep' : '');
   const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
-    [views, { hour, at, hero, talk }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+    [views, { hour, at, hero, talk, task }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => {
     // (a view of one's own by its numbers, so two runs side by side never write over each other's)
     const name = /^[a-z-]+$/i.test(view) ? view : `view_${view.replaceAll(/[^\d.-]+/g, '_')}`;

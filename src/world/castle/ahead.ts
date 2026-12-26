@@ -28,7 +28,14 @@ export function wardAhead(): Promise<void> {
   void stoneAhead();
   return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
 }
-/** A direct entrance into the keep (e.g. in the studio) needs only its own folk. */
+/** The keep's floor's map. */
+export const slabsAhead = (): Promise<void> => readyMap('castleStone', 'slabs');
+/** The keep's folk's heads begun, once, and its floor's map before them: asked for as the keep was built, it waited 4 s
+ *  behind the heads. A direct entrance into the keep (e.g. in the studio) needs only its own folk. */
 export function keepAhead(): Promise<void> {
-  return keep ??= made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]);
+  void slabsAhead();
+  // (after the ward's where those are begun: the lab's boot, which readies every room at once, made both places' side by
+  // side, and with every other room's workers Chrome refused their files, `ERR_INSUFFICIENT_RESOURCES`)
+  return keep ??= (ward ?? Promise.resolve())
+    .then(() => made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]));
 }

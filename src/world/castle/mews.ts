@@ -1,17 +1,16 @@
 // Wren's mews: a slated frame open to the yard, the perches and the nesting boxes in it, her gloves and hoods on their
 // pegs, and the block Needle sits on out before it (birds.ts puts her there).
+import { PLACES } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { PLACES } from '../../data/castle';
-import { TAU } from '../../util';
+import { mulberry, TAU } from '../../util';
 import { standing, walkedPast } from '../solids';
 import { glove } from './clothing';
-import { newOutline, sawnOut } from './eased';
+import { Laid, newOutline, sawnOut } from './eased';
 import { board, fine, framed, stud, turned } from './joinery';
 import { add, at, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { slates, SMALL_SLATE } from './roofing';
-import { heap } from './stable';
 import { bent, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -36,7 +35,7 @@ function nest(node: Node, mats: CastleMats, x: number, y0: number): void {
   front.holes.push(hole);
   const box = framed(node, x, y0, 0);
   add(box, sawnOut(front, 0.022, 7, 0.003), mats.planks, 0, 0, deep - 0.011);
-  board(box, wide, high, 0.012, 0, 0, 0.02, mats.dark, { ease: 0 });
+  board(box, wide - 0.01, high, 0.012, 0, 0, 0.02, mats.dark, { ease: 0 });
   for (const side of [-1, 1]) board(box, 0.022, high, deep - 0.02, side * (wide / 2 - 0.011), 0, deep / 2 - 0.01, mats.planks, { ease: 0.004 });
   board(box, wide - 0.012, 0.022, deep - 0.01, 0, 0.004, deep / 2 - 0.005, mats.planks, { ease: 0.004 });
   const lid = framed(box, 0, high + 0.035, 0);
@@ -64,7 +63,8 @@ function lure(node: Node, mats: CastleMats, x: number, y: number, z: number): vo
   fine(board(node, 0.05, 0.11, 0.024, x, y - 0.41, z + 0.05, mats.leather, { ease: 0.008 }));
   for (const side of [-1, 1]) {
     for (let k = 0; k < 5; k++) {
-      const feather = fine(add(framed(node, x + side * 0.02, y - 0.33, z + 0.06), shapes.sphere(1, 6, 4).scale(0.016, 0.085 - k * 0.006, 0.004).translate(0, -0.08, 0), k % 2 ? mats.canvas : mats.leather));
+      const feather = fine(add(framed(node, x + side * 0.02, y - 0.33, z + 0.06), shapes.sphere(1, 6, 4).scale(0.016, 0.085 - k * 0.006, 0.004).translate(0,
+        -0.08, 0), k % 2 ? mats.canvas : mats.leather));
       feather.rotation.z = side * (0.15 + k * 0.2);
     }
   }
@@ -113,13 +113,32 @@ function perches(node: Node, mats: CastleMats): void {
     for (let k = -2; k <= 2; k++) {
       const x = k * 0.62 + (y > 1.2 ? 0.2 : 0);
       if (Math.abs(x) > 1.4) continue;
-      const wound = vessel(node, [[0.043, -0.13], [0.052, -0.12], [0.049, -0.08], [0.053, -0.04], [0.049, 0], [0.053, 0.04], [0.049, 0.08], [0.052, 0.12], [0.043, 0.13]], x, y, -0.25, k % 2 ? mats.sack : mats.leather, 10);
+      const wound = vessel(node, [[0.043, -0.13], [0.052, -0.12], [0.049, -0.08], [0.053, -0.04], [0.049, 0], [0.053, 0.04], [0.049, 0.08], [0.052, 0.12],
+        [0.043, 0.13]], x, y, -0.25, k % 2 ? mats.sack : mats.leather, 10);
       wound.rotation.z = Math.PI / 2;
       fine(add(node, shapes.torus(0.018, 0.004, 4, 9), mats.gold, x + 0.05, y - 0.07, -0.21));
       for (const by of [0, 0.022]) fine(pole(node, V(x + 0.04 + by, y - 0.02, -0.205), V(x + 0.05 + by, y - 0.19, -0.2), 0.0035, mats.leather, 3));
     }
   }
-  heap(node, mats, 3.1, 1.0, 0.07, 0, 0, -0.25, 91);
+  strewn(node, mats, 1.55, 0.62, -0.25);
+}
+
+/** Straw strewn under the perches: wisps lying every way, thick in the middle and thinning out on the earth. */
+function strewn(node: Node, mats: CastleMats, wide: number, deep: number, z: number): void {
+  const rng = mulberry(913);
+  const laid = new Laid();
+  const up = V(0, 1, 0);
+  for (let k = 0; k < 420; k++) {
+    const [angle, out] = [rng() * TAU, rng() ** 0.7];
+    const [x, pz] = [Math.cos(angle) * out * wide, z + Math.sin(angle) * out * deep];
+    const [turn, long] = [rng() * TAU, 0.07 + rng() * 0.12], half = 0.003 + rng() * 0.003;
+    const y = 0.008 + (1 - out) * rng() * 0.04, tip = y + rng() * 0.022;
+    const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+    const corner = (end: number, side: number): number => laid.corner(V(x + dx * end * long - dz * side * half, end > 0 ? tip : y,
+      pz + dz * end * long + dx * side * half), up, k * 0.037 + side * 0.01, end * 0.12);
+    laid.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), up);
+  }
+  fine(add(node, laid.geometry(), mats.hay, 0, 0, 0));
 }
 
 /** The block: a turned post on a stone, its top bound in leather and studded, the ring her leash is tied to. Its top's at 1.1. */
@@ -142,7 +161,8 @@ function box(node: Node, mats: CastleMats): void {
       board(node, 0.026, high / 2 - 0.004, deep - 0.06, side * (wide / 2 - 0.013), 0.03 + (row * high) / 2, 0, mats.planks);
     }
     for (const x of [-0.24, 0.24]) board(node, 0.045, high + 0.004, 0.01, x, 0.028, side * (deep / 2 + 0.004), mats.iron, { ease: 0.003 });
-    fine(bent(node, [V(side * (wide / 2), 0.24, -0.09), V(side * (wide / 2 + 0.05), 0.2, -0.05), V(side * (wide / 2 + 0.05), 0.2, 0.05), V(side * (wide / 2), 0.24, 0.09)], 0.012, mats.sack, 8, 5));
+    fine(bent(node, [V(side * (wide / 2), 0.24, -0.09), V(side * (wide / 2 + 0.05), 0.2, -0.05), V(side * (wide / 2 + 0.05), 0.2, 0.05),
+      V(side * (wide / 2), 0.24, 0.09)], 0.012, mats.sack, 8, 5));
   }
   board(node, wide - 0.04, 0.03, deep - 0.04, 0, 0.02, 0, mats.planks);
   const lid = framed(node, 0, high + 0.03, -deep / 2);

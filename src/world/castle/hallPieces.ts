@@ -1,8 +1,8 @@
 // The great hall's own furniture: the Marshal's seat, the long tables laid for the garrison, their benches, and the rings
 // of candles over them (keepRooms.ts stands them). Each is built about its own middle on the floor, the room to +z.
+import { SERVING_CUP } from '../../data/castleKeep';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { SERVING_CUP } from '../../data/castleKeep';
 import { mulberry, TAU } from '../../util';
 import { glove } from './clothing';
 import { newOutline, quatrefoil, sawnOut } from './eased';
@@ -12,7 +12,7 @@ import { add, drum, pole } from './kit';
 import type { CastleMats } from './mats';
 import { rest } from './rest';
 import { tableRunner } from './rugs';
-import { bent, candle, chain, chamberstick, CUP, DISH, jug, vessel } from './wares';
+import { bent, candle, chain, chamberstick, CUP, dish, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -60,7 +60,7 @@ const TOP = 0.85;
 /** What one of the garrison eats off: a dish, a cup, a knife and a spoon, and at some a heel of bread. */
 function place(node: Node, mats: CastleMats, side: number, along: number, kind: number): void {
   const one = framed(node, side * 0.33, TOP, along, side < 0 ? -Math.PI / 2 : Math.PI / 2);
-  vessel(one, DISH, 0, 0, 0, kind % 3 ? mats.pewter : mats.planks, 16);
+  dish(one, mats, kind % 3 ? mats.pewter : mats.timber);
   board(one, 0.013, 0.003, 0.115, 0.165, 0, -0.03, mats.steel, { ease: 0 });
   fine(board(one, 0.016, 0.011, 0.085, 0.165, 0, 0.07, mats.leather, { ease: 0.004 }));
   fine(add(one, shapes.sphere(0.019, 7, 4), mats.pewter, -0.16, 0.007, -0.055)).scale.set(1, 0.32, 1.45);
@@ -105,7 +105,7 @@ export function hallTable(node: Node, mats: CastleMats, long: number, seed: numb
     const rim = level - TOP + 0.004;
     vessel(node, [[0, 0], [0.04, 0], [0.041, 0.008], [0.019, 0.02], [0.017, 0.032], [0.05, 0.052], [0.062, 0.085], [radius, rim], [radius - 0.006, rim],
       [0.054, 0.085], [0, 0.06]], side * x, TOP, z, mats.pewter, 16);
-    fine(add(node, shapes.circle(radius - 0.004, 16).rotateX(-Math.PI / 2), mats.water, side * x, level, z));
+    fine(add(node, shapes.circle(radius - 0.004, 16).rotateX(-Math.PI / 2), mats.crimson, side * x, level, z));
   }
   const down = [-2.35, -1.55, -0.72, 0, 0.78, 1.5, 2.4];
   down.forEach((along, k) => {

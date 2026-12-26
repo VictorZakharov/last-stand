@@ -103,7 +103,7 @@ export function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void
   }
 }
 
-/** A closed helm on the head's joint, its mail down over the shoulders, a plume if he has one. */
+/** A closed helm on the head's joint, its mail down into the collar, a plume if he has one. */
 export function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['helm']>): void {
   const helm = [[0.098, -0.012], [0.106, 0.03], [0.112, 0.09], [0.115, 0.14], [0.106, 0.19], [0.078, 0.235], [0.036, 0.268], [0, 0.284]];
   dress.add(shapes.lathe(helm.map(([r, y]) => new Vec2(r, y)), 28).scale(0.92, 1, 1.12), plate, j.head, 'metal');
@@ -149,7 +149,8 @@ export function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable
     dress.add(shapes.cylinder(0.022, 0.022, 0.014, 10).rotateZ(Math.PI / 2).translate(side * 0.105, 0.136, 0.01),
       rim, j.head, 'metal');
   }
-  const drape = [[0.166, -0.138], [0.152, -0.114], [0.123, -0.085], [0.101, -0.03], [0.101, 0.02]];
+  // (tucked in at the mantle's collar: spread over it, the steel came through its front in a ragged patch)
+  const drape = [[0.096, -0.105], [0.099, -0.07], [0.101, -0.03], [0.101, 0.02]];
   for (let i = 0; i < 4; i++) {
     const y = 0.006 - 0.023 * i;
     dress.add(shapes.torus(0.104 + 0.004 * i, 0.006, 4, 24).rotateX(Math.PI / 2)

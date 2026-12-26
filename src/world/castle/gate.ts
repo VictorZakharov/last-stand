@@ -1,18 +1,18 @@
 // The gatehouse in the south wall: its flanking towers, the ribbed passage under her arms, the portcullis down in its
 // grooves, and the hillside come down against it from outside.
+import { TOWERS, WARD } from '../../data/castle';
 import { Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TOWERS, WARD } from '../../data/castle';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo } from '../props';
 import { arms } from './arms';
-import { cage } from './fittings';
 import { Laid } from './eased';
+import { cage } from './fittings';
 import { board, fine, framed, frieze, SECTIONS, trim, turned } from './joinery';
 import type { CastleMats } from './mats';
 import { archLine, moulded, MOULDED } from './stonework';
 import { tower } from './towers';
-import { battlement, block, corbelTable, put, surround, TEXEL } from './wallwork';
+import { battlement, block, corbelTable, put, surround, TEXEL, vaulted } from './wallwork';
 import { bent, chain, shield } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -35,7 +35,7 @@ function passage(wide: number, deep: number): Geometry {
   const geometry = shapes.extrude(outline, { depth: deep, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -deep / 2);
   const { uv } = geometry.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * TEXEL, uv.getY(i) * TEXEL);
-  return geometry;
+  return vaulted(geometry, 0, half, spring);
 }
 
 /** The portcullis let down in its grooves: oak bars shod in iron, spiked at their feet, an iron strap across each row with a
@@ -45,6 +45,9 @@ function portcullis(parent: Node, mats: CastleMats): void {
   const node = framed(parent, 0, 0, -0.42);
   const headAt = (x: number): number => spring + Math.sqrt(Math.max(0.05, half ** 2 - x * x));
   const pitch = 0.43;
+  // (the sill its points come down into, a socket for each)
+  board(node, half * 2 - 0.1, 0.03, 0.3, 0, 0, 0, mats.trim, { ease: 0.008 });
+  for (let k = -4; k <= 4; k++) fine(board(node, 0.13, 0.004, 0.13, k * pitch, 0.029, 0, mats.dark, { ease: 0 }));
   for (let k = -4; k <= 4; k++) {
     const x = k * pitch;
     // (up through its slot in the vault)
@@ -63,7 +66,8 @@ function portcullis(parent: Node, mats: CastleMats): void {
   }
   // (the slot it's drawn up into, dark between two ribs, and the chains it hangs by)
   put(node, moulded(archLine(half - 0.004, spring), [[0, -0.12], [0, 0.12]], 24), mats.dark, 0, 0, 0).castShadow = false;
-  for (const z of [-0.18, 0.18]) put(node, moulded(archLine(half - 0.085, spring), [[0.09, -0.065], [0.015, -0.065], [0, -0.05], [0, 0.05], [0.015, 0.065], [0.09, 0.065]], 24), mats.trim, 0, 0, z);
+  for (const z of [-0.18, 0.18]) put(node, moulded(archLine(half - 0.085, spring), [[0.09, -0.065], [0.015, -0.065], [0, -0.05], [0, 0.05], [0.015, 0.065],
+    [0.09, 0.065]], 24), mats.trim, 0, 0, z);
   for (const side of [-1, 1]) {
     const x = side * pitch * 1.5;
     fine(put(node, shapes.torus(0.05, 0.014, 6, 14), mats.iron, x, 3.95, 0.085));
@@ -140,7 +144,9 @@ export function slide(parent: Node, mats: CastleMats): void {
       for (let j = 1; j <= down; j++) {
         const round = [[i - 1, j - 1], [i, j - 1], [i, j], [i - 1, j]] as const;
         const middle = spot(i - 0.5, j - 0.5);
-        const scar = middle.z > cz + 0.6 && Math.abs(middle.x - cx) < 2.6 + (middle.z - cz) * 0.36 + Math.sin(middle.z * 4) * 0.4;
+        const scar = middle.z > cz + 0.6 && Math.abs(middle.x - cx) < 2.6 + (middle.z - cz) * 0.36 + Math.sin(middle.z * 4) * 0.4
+          // (and all along its foot, where it ran out over the turf)
+          || (middle.z > cz + 2 && middle.y < 1.1 + Math.sin(middle.x * 1.7) * 0.3);
         if (scar !== bare) continue;
         const [a, b, c, d] = round.map(([p, q]) => corner(side, p, q));
         side.quad(a, b, c, d, V(0, 1, 0.3));
@@ -154,7 +160,8 @@ export function slide(parent: Node, mats: CastleMats): void {
   for (let k = 0; k < 170; k++) {
     const back = rng(), size = 0.14 + back * back * 0.9 + rng() * 0.34;
     const [rockX, rockZ] = [(rng() - 0.5) * (4.6 + back * 10), -2.7 - back * 5.6];
-    const rock = put(parent, boulderGeo(700 + k, size, size > 0.6 ? 2 : 1), mats.rubble, rockX, Math.max(0, heightAt(rockX, rockZ)) + size * 0.16, rockZ + size * 0.2, rng() * TAU);
+    const rock = put(parent, boulderGeo(700 + k, size, size > 0.6 ? 2 : 1), mats.rubble, rockX, Math.max(0, heightAt(rockX, rockZ)) + size * 0.16,
+      rockZ + size * 0.2, rng() * TAU);
     rock.scale.set(1, 0.7 + rng() * 0.4, 0.85 + rng() * 0.3);
   }
   // (a pine it brought down, its roots in the air, and broken boughs)
@@ -163,10 +170,12 @@ export function slide(parent: Node, mats: CastleMats): void {
   put(pine, shapes.cylinder(0.13, 0.24, 5.2, 9).rotateZ(Math.PI / 2), mats.bark, 1.2, 0, 0);
   for (let k = 0; k < 9; k++) {
     const angle = (TAU * k) / 9;
-    fine(bent(pine, [new Vec3(3.6, 0, 0), new Vec3(3.95, Math.sin(angle) * 0.3, Math.cos(angle) * 0.3), new Vec3(3.9, Math.sin(angle + 0.3) * 0.75, Math.cos(angle + 0.3) * 0.75)], 0.05, mats.bark, 7, 5));
+    fine(bent(pine, [new Vec3(3.6, 0, 0), new Vec3(3.95, Math.sin(angle) * 0.3, Math.cos(angle) * 0.3), new Vec3(3.9, Math.sin(angle + 0.3) * 0.75,
+      Math.cos(angle + 0.3) * 0.75)], 0.05, mats.bark, 7, 5));
   }
   for (let k = 0; k < 8; k++) {
     const angle = k * 2.4;
-    fine(bent(pine, [new Vec3(-0.9 + k * 0.42, 0, 0), new Vec3(-1.15 + k * 0.42, Math.sin(angle) * 0.4, Math.cos(angle) * 0.4), new Vec3(-1.55 + k * 0.42, Math.sin(angle) * 0.75, Math.cos(angle) * 0.75)], 0.03, mats.bark, 5, 5));
+    fine(bent(pine, [new Vec3(-0.9 + k * 0.42, 0, 0), new Vec3(-1.15 + k * 0.42, Math.sin(angle) * 0.4, Math.cos(angle) * 0.4),
+      new Vec3(-1.55 + k * 0.42, Math.sin(angle) * 0.75, Math.cos(angle) * 0.75)], 0.03, mats.bark, 5, 5));
   }
 }

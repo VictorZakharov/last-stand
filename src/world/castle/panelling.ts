@@ -1,8 +1,8 @@
 // The keep's walls as its joiners left them: oak panelling to a man's waist, each panel carved, with a carved rail and a
 // cap over it; and the plate the joists stand on, carved under its cornice. Each stretch is one mesh of a few triangles a
 // panel, its carving off the one sheet (core/carving.ts).
-import { Node, Vec3 } from '../../engine/api/index.ts';
 import { CARVED, RUNNING, type Carved } from '../../core/carving';
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import { Laid, moulding, type Patch } from './eased';
 import { fine, patchOf, PLAIN, SECTIONS } from './joinery';
 import { add } from './kit';
@@ -11,9 +11,9 @@ import type { CastleMats } from './mats';
 /** the panelling (m): how high it is in all, under the lowest an inner wall's cut from above (keep.ts `LEFT`), its skirting,
  *  its panels' foot and head, its carved rail's head; how far its frame and its panels stand off the wall; a stile's width,
  *  and about how far apart two are */
-export const WAINSCOT = { high: 0.98, foot: 0.13, low: 0.15, head: 0.79, rail: 0.92, off: 0.036, sunk: 0.014, stile: 0.07, pitch: 0.41 };
+const WAINSCOT = { high: 0.98, foot: 0.13, low: 0.15, head: 0.79, rail: 0.92, off: 0.036, sunk: 0.014, stile: 0.07, pitch: 0.41 };
 /** the plate under a ceiling's joists (m): how high it is and how far out */
-export const PLATE = { high: 0.25, frieze: 0.13, off: 0.05 };
+const PLATE = { high: 0.25, frieze: 0.13, off: 0.05 };
 
 const OUT = new Vec3(0, 0, 1), UP = new Vec3(0, 1, 0), DOWN = new Vec3(0, -1, 0), LEFT = new Vec3(-1, 0, 0), RIGHT = new Vec3(1, 0, 0);
 

@@ -1,8 +1,8 @@
 // The garden's roses and its blossom trees (garden.ts sets them out): standards on their stakes, arches grown over a
 // trellis, climbers up the castle's wall, and an urn's or a tub's ball of flowers.
+import { ARCHES, byFountain, GARDEN, POSTERN } from '../../data/castleGarden';
 import { Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { ARCHES, byFountain, GARDEN, POSTERN } from '../../data/castleGarden';
 import { mulberry, TAU } from '../../util';
 import { walkedPast } from '../solids';
 import { Planting, type GreenMats } from './greenery';
@@ -28,7 +28,8 @@ export function bush(planting: Planting, x: number, y: number, z: number, r: num
     // (its leaves in small sprays: in ones as wide as the bush, each leaf was a smear)
     for (let spray = 0; spray < 2; spray++) {
       const [turn, off] = [way + spray * 1.1, 0.55 + 0.4 * rng()];
-      planting.sheaf(x + Math.sin(turn) * flat * r * off, y + up * r * off, z + Math.cos(turn) * flat * r * off, 0.15 + r * 0.2, (k + spray) % 3 ? DARK_LEAF : LEAF, [x, y - r * 0.3, z]);
+      planting.sheaf(x + Math.sin(turn) * flat * r * off, y + up * r * off, z + Math.cos(turn) * flat * r * off, 0.15 + r * 0.2,
+        (k + spray) % 3 ? DARK_LEAF : LEAF, [x, y - r * 0.3, z]);
     }
   }
 }
@@ -40,7 +41,8 @@ function truss(planting: Planting, at: Vec3, size: number, colour: number, turn:
   for (let k = 0; k < more; k++) {
     const [way, off] = [rng() * TAU, size * (0.7 + rng() * 0.45)];
     const aside = Math.cos(way) * off;
-    planting.rose(at.x + Math.cos(turn) * aside, at.y + Math.sin(way) * off, at.z - Math.sin(turn) * aside, size * (k ? 0.34 : 0.62), colour, 0.8 + rng() * 0.8, turn + (rng() - 0.5));
+    planting.rose(at.x + Math.cos(turn) * aside, at.y + Math.sin(way) * off, at.z - Math.sin(turn) * aside, size * (k ? 0.34 : 0.62), colour,
+      0.8 + rng() * 0.8, turn + (rng() - 0.5));
   }
 }
 
@@ -75,12 +77,14 @@ export function roseArch(yard: Yard, planting: Planting, x: number, z: number, t
       fine(pole(node, V(s * half + 0.012, y, deep), V(s * half + 0.012, y + 0.36, -deep), 0.011, mats.planks, 5));
     }
     for (const y of [0.24, spring - 0.08]) board(node, 0.04, 0.045, deep * 2 - 0.06, s * half, y, 0, mats.timber, { ease: 0.007 });
-    for (const d of [-deep, deep]) fine(turned(framed(node, s * (half + 0.055), spring - 0.02, d), 'knob', 0.03, 0.05, 0, 0, 0, mats.timber, 7)).rotation.z = -s * Math.PI / 2;
+    for (const d of [-deep, deep]) fine(turned(framed(node, s * (half + 0.055), spring - 0.02, d), 'knob', 0.03, 0.05, 0, 0, 0, mats.timber,
+      7)).rotation.z = -s * Math.PI / 2;
   }
   for (const d of [-deep, 0, deep]) add(node, shapes.torus(half, d ? 0.033 : 0.018, 6, 26, Math.PI), mats.timber, 0, spring, d);
   for (let k = 1; k < 13; k++) {
     const angle = (Math.PI * k) / 13;
-    fine(pole(node, V(Math.cos(angle) * half, spring + Math.sin(angle) * half, -deep), V(Math.cos(angle) * half, spring + Math.sin(angle) * half, deep), 0.012, mats.planks, 5));
+    fine(pole(node, V(Math.cos(angle) * half, spring + Math.sin(angle) * half, -deep), V(Math.cos(angle) * half, spring + Math.sin(angle) * half, deep),
+      0.012, mats.planks, 5));
   }
   walkedPast(node);
   // --- what's grown over it, thinning down the posts: the canes, their leaves, their roses ---
@@ -126,7 +130,8 @@ export function blossomTree(yard: Yard, green: GreenMats, east: number, south: n
   add(trunk, shapes.lathe([[0.34, 0], [0.24, 0.08], [0.19, 0.3], [0.155, 0.9], [0.14, 1.35], [0.15, 1.58]].map(([r, y]) => new Vec2(r, y)), 11), mats.bark, 0, 0, 0);
   for (let k = 0; k < 5; k++) {
     const way = (TAU * k) / 5 + rng() * 0.5;
-    bent(trunk, [V(Math.sin(way) * 0.1, 0.24, Math.cos(way) * 0.1), V(Math.sin(way) * 0.26, 0.09, Math.cos(way) * 0.26), V(Math.sin(way) * 0.5, -0.03, Math.cos(way) * 0.5)], 0.06, mats.bark, 6, 6);
+    bent(trunk, [V(Math.sin(way) * 0.1, 0.24, Math.cos(way) * 0.1), V(Math.sin(way) * 0.26, 0.09, Math.cos(way) * 0.26), V(Math.sin(way) * 0.5, -0.03,
+      Math.cos(way) * 0.5)], 0.06, mats.bark, 6, 6);
   }
   const crowns: [Vec3, number][] = [];
   for (let k = 0; k < 13; k++) {
@@ -175,7 +180,8 @@ export function climbers(yard: Yard, planting: Planting, rng: () => number): voi
     const root = at(yard, 'climbing rose', face, z, Math.PI / 2);
     for (let k = -2; k <= 2; k++) {
       const lean = (k / 2) * wide * 0.75;
-      fine(bent(root, [V(k * 0.05, 0, 0.05), V(lean * 0.3, high * 0.3, 0.03), V(lean * 0.85, high * 0.62, 0.05), V(lean, high * 0.92, 0.03)], 0.02, yard.mats.bark, 10, 5));
+      fine(bent(root, [V(k * 0.05, 0, 0.05), V(lean * 0.3, high * 0.3, 0.03), V(lean * 0.85, high * 0.62, 0.05), V(lean, high * 0.92, 0.03)], 0.02,
+        yard.mats.bark, 10, 5));
     }
     walkedPast(root);
     for (let k = 0; k < 240; k++) {

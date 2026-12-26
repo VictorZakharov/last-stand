@@ -18,7 +18,8 @@ export function cage(parent: Node, mats: CastleMats, x: number, y: number, z: nu
   for (let k = 0; k < sides; k++) {
     const angle = (TAU * k) / sides;
     const [out, foot] = [0.088, 0.074];
-    fine(pole(parent, new Vec3(x + Math.sin(angle) * foot, y - 0.01, z + Math.cos(angle) * foot), new Vec3(x + Math.sin(angle) * out, y + 0.205, z + Math.cos(angle) * out),
+    fine(pole(parent, new Vec3(x + Math.sin(angle) * foot, y - 0.01, z + Math.cos(angle) * foot), new Vec3(x + Math.sin(angle) * out, y + 0.205,
+      z + Math.cos(angle) * out),
       0.0075, mats.iron, 5));
     fine(add(parent, shapes.sphere(0.011, 6, 4), mats.gold, x + Math.sin(angle) * 0.124, y + 0.198, z + Math.cos(angle) * 0.124));
   }
@@ -27,6 +28,9 @@ export function cage(parent: Node, mats: CastleMats, x: number, y: number, z: nu
   fine(turned(parent, 'finial', 0.018, 0.05, x, y - 0.043, z, mats.gold, 7)).rotation.x = Math.PI;
 }
 
+/** how far down a banner its tails begin: just under its border (`bannerCloth`) */
+const TAILS = 0.83;
+
 /** A banner hung on a wall's face (its frame: the face at z = 0, out to +z) from a pole on two iron arms, corded. */
 export function banner(parent: Node, x: number, y: number, z: number, wide: number, long: number, mats: CastleMats, updaters: Updater[]): void {
   const hung = new Node();
@@ -34,9 +38,22 @@ export function banner(parent: Node, x: number, y: number, z: number, wide: numb
   parent.add(hung);
   const cloth = add(hung, shapes.plane(wide, long, 6, 12).translate(0, -long / 2, 0), mats.banner);
   const { position } = cloth.geometry.attributes;
-  for (let i = 0; i < position.count; i++) position.setZ(i, 0.035 * Math.sin(position.getX(i) * 7) * Math.min(1, -position.getY(i) / long * 2));
+  for (let i = 0; i < position.count; i++) {
+    const [px, py] = [position.getX(i), position.getY(i)];
+    // (under its border the cloth is cut away up its middle into two tails)
+    const tail = Math.max(0, (-py / long - TAILS) / (1 - TAILS)) * (1 - Math.abs(px) / (wide / 2));
+    position.setXYZ(i, px, py + tail * long * (1 - TAILS) * 0.86, 0.035 * Math.sin(px * 7) * Math.min(1, -py / long * 2));
+  }
   cloth.geometry.computeVertexNormals();
   cloth.name = 'cloth';
+  // (a gilt fringe along both tails, sewn to the front of the cut edge as it lies)
+  for (const side of [-1, 1]) {
+    const edge = Array.from({ length: 4 }, (_, k) => {
+      const px = (side * wide * k) / 6;
+      return new Vec3(px, -long * (1 - (1 - TAILS) * 0.86 * (1 - (k / 3))), 0.035 * Math.sin(px * 7) + 0.021);
+    });
+    for (let k = 1; k < edge.length; k++) fine(pole(hung, edge[k - 1], edge[k], 0.016, mats.straw, 6));
+  }
   add(hung, shapes.cylinder(0.03, 0.03, wide + 0.22, 8).rotateZ(Math.PI / 2), mats.timber);
   for (const side of [-1, 1]) {
     const end = side * (wide / 2 + 0.1);

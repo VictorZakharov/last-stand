@@ -1,8 +1,8 @@
 // What the castle eats, stood on its tables and hung from its joists: loaves, cheeses, apples, greens, hams, onions, and
 // the crocks they're kept in.
+import { valueNoise3 } from '../../core/patterns';
 import { Attribute, Color, Node, Vec2, Vec3, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { valueNoise3 } from '../../core/patterns';
 import { TAU } from '../../util';
 import { Laid } from './eased';
 import { board, fine, framed, type Paint } from './joinery';
@@ -123,7 +123,8 @@ export function cabbage(node: Node, mats: CastleMats, x: number, y: number, z: n
           const round = angle + side * half;
           const crimp = share * 0.07 * Math.sin(n * 3.1 + k * 2 + row);
           const at = r * (out - side * side * 0.06 + crimp);
-          return laid.corner(new Vec3(Math.sin(round) * at, r * (rise + crimp * 0.6), Math.cos(round) * at), new Vec3(Math.sin(round), 0.3, Math.cos(round)), n * 0.2, share);
+          return laid.corner(new Vec3(Math.sin(round) * at, r * (rise + crimp * 0.6), Math.cos(round) * at), new Vec3(Math.sin(round), 0.3, Math.cos(round)),
+            n * 0.2, share);
         });
         if (before.length) for (let n = 1; n <= across; n++) laid.quad(before[n - 1], before[n], line[n], line[n - 1], new Vec3(Math.sin(angle), 0.3, Math.cos(angle)));
         before = line;
@@ -151,7 +152,8 @@ export function ham(node: Node, mats: CastleMats, x: number, y: number, z: numbe
 }
 
 /** a ham's outline from its shank down to where it was cut off (m), and how the cut slopes across it */
-const HAM: Profile = [[0.024, 0.012], [0.03, -0.03], [0.036, -0.07], [0.052, -0.11], [0.082, -0.16], [0.112, -0.215], [0.134, -0.28], [0.141, -0.34], [0.134, -0.395], [0.122, -0.42]];
+const HAM: Profile = [[0.024, 0.012], [0.03, -0.03], [0.036, -0.07], [0.052, -0.11], [0.082, -0.16], [0.112, -0.215], [0.134, -0.28], [0.141, -0.34],
+  [0.134, -0.395], [0.122, -0.42]];
 const HAM_CUT = 0.55;
 let hamMade: ReturnType<typeof shapes.lathe> | null = null;
 
@@ -160,7 +162,8 @@ function hamShape(): ReturnType<typeof shapes.lathe> {
   if (hamMade) return hamMade.clone();
   const sides = 18;
   const face: Profile = [[0.121, -0.421], [0.108, -0.422], [0.105, -0.422], [0.05, -0.422], [0.022, -0.422], [0.02, -0.422], [0, -0.422]];
-  const inks = { shank: new Color(0x4c2a16), skin: new Color(0x94592b), rind: new Color(0xb47a3c), fat: new Color(0xd9bd93), flesh: new Color(0x8c3b30), bone: new Color(0xd6c6a2) };
+  const inks = { shank: new Color(0x4c2a16), skin: new Color(0x94592b), rind: new Color(0xb47a3c), fat: new Color(0xd9bd93), flesh: new Color(0x8c3b30),
+    bone: new Color(0xd6c6a2) };
   const made = shapes.lathe([...HAM, ...face].reverse().map(([r, up]) => new Vec2(r, up)), sides);
   const { position } = made.attributes;
   const colours = new Float32Array(position.count * 3);
@@ -208,7 +211,8 @@ export function herbs(node: Node, mats: CastleMats, x: number, y: number, z: num
     // (leaves up its lower half, lying along it, narrow and close)
     for (let k = 0; k < 5; k++) {
       const share = 0.4 + k * 0.14, side = k % 2 ? 1 : -1;
-      const leaf = fine(add(node, shapes.sphere(1, 5, 3), dried, x + dx * share + side * Math.cos(angle) * 0.012, y - 0.2 - share * long, z + dz * share - side * Math.sin(angle) * 0.012));
+      const leaf = fine(add(node, shapes.sphere(1, 5, 3), dried, x + dx * share + side * Math.cos(angle) * 0.012, y - 0.2 - share * long,
+        z + dz * share - side * Math.sin(angle) * 0.012));
       leaf.scale.set(0.011, 0.034, 0.006);
       leaf.rotation.set(0, angle, side * 0.42);
     }
@@ -216,13 +220,16 @@ export function herbs(node: Node, mats: CastleMats, x: number, y: number, z: num
 }
 
 /** A crock on y, `r` across its shoulder and `high`, its mouth lidded or tied down under a cloth. */
-export function crock(node: Node, mats: CastleMats, x: number, y: number, z: number, r: number, high: number, material: Paint, top: 'lid' | 'cloth' | 'open' = 'open'): void {
-  const side: Profile = [[0, 0], [r * 0.7, 0], [r * 0.74, high * 0.03], [r * 0.95, high * 0.4], [r, high * 0.62], [r * 0.9, high * 0.82], [r * 0.68, high * 0.9], [r * 0.72, high],
+export function crock(node: Node, mats: CastleMats, x: number, y: number, z: number, r: number, high: number, material: Paint,
+  top: 'lid' | 'cloth' | 'open' = 'open'): void {
+  const side: Profile = [[0, 0], [r * 0.7, 0], [r * 0.74, high * 0.03], [r * 0.95, high * 0.4], [r, high * 0.62], [r * 0.9, high * 0.82],
+    [r * 0.68, high * 0.9], [r * 0.72, high],
     [r * 0.62, high], [r * 0.58, high * 0.86], [0, high * 0.7]];
   vessel(node, side, x, y, z, material, 13);
   fine(add(node, shapes.torus(r * 0.985, r * 0.03, 4, 14).rotateX(Math.PI / 2), material, x, y + high * 0.7, z));
   if (top === 'lid') {
-    const lid: Profile = [[r * 0.8, 0], [r * 0.8, high * 0.03], [r * 0.4, high * 0.1], [r * 0.14, high * 0.12], [r * 0.12, high * 0.16], [r * 0.2, high * 0.21], [0, high * 0.25]];
+    const lid: Profile = [[r * 0.8, 0], [r * 0.8, high * 0.03], [r * 0.4, high * 0.1], [r * 0.14, high * 0.12], [r * 0.12, high * 0.16],
+      [r * 0.2, high * 0.21], [0, high * 0.25]];
     fine(vessel(node, lid, x, y + high * 0.99, z, material, 13));
   } else if (top === 'cloth') {
     const cover: Profile = [[r * 0.98, -high * 0.14], [r * 0.76, -high * 0.05], [r * 0.76, high * 0.005], [r * 0.4, high * 0.03], [0, high * 0.03]];

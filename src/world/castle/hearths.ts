@@ -1,16 +1,17 @@
 // The keep's fireplaces: a carved stone surround with its mantel, the iron before it and the logs on it, the hood over it
 // (on the wall's own node, cut away with the wall) and the fire itself (world/fire.ts).
+import { valueNoise3 } from '../../core/patterns';
 import { Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { valueNoise3 } from '../../core/patterns';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { standing } from '../solids';
 import { Laid } from './eased';
+import { crock } from './food';
 import { board, boss, crest, fine, framed, frieze, relief, SECTIONS, trim, turned, type Paint } from './joinery';
 import { add, at, block, drum, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
-import { bent, casket, chamberstick, jug } from './wares';
+import { bent, candle, casket, chamberstick, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** the mantel's top, which the hood stands behind (m) */
@@ -65,7 +66,8 @@ function irons(node: Node, mats: CastleMats, wide: number): void {
   for (const side of [-1, 1]) {
     const x = side * wide * 0.3;
     pole(node, V(x, 0.24, 0.14), V(x, 0.24, 0.8), 0.022, mats.iron);
-    for (const by of [-1, 1]) bent(node, [V(x, 0.26, 0.8), V(x + by * 0.05, 0.22, 0.82), V(x + by * 0.09, 0.14, 0.84), V(x + by * 0.125, 0.128, 0.85)], 0.014, mats.iron, 7, 6);
+    for (const by of [-1, 1]) bent(node, [V(x, 0.26, 0.8), V(x + by * 0.05, 0.22, 0.82), V(x + by * 0.09, 0.14, 0.84), V(x + by * 0.125, 0.128, 0.85)], 0.014,
+      mats.iron, 7, 6);
     turned(node, 'post', 0.026, 0.34, x, 0.22, 0.8, mats.iron, 9);
     turned(node, 'finial', 0.036, 0.1, x, 0.56, 0.8, mats.gold, 9);
   }
@@ -106,8 +108,68 @@ function coalBed(node: Node, mats: CastleMats, wide: number, y: number, z: numbe
   }
 }
 
+/** The coals heaped in a bowl, `r` across its middle at y: alight in the midst, grey at its rim. */
+export function bowlOfCoals(node: Node, mats: CastleMats, r: number, y: number, seed: number): void {
+  const rng = mulberry(seed);
+  fine(add(node, shapes.sphere(1, 16, 5, 0, TAU, 0, Math.PI / 2).scale(r, r * 0.3, r), mats.char, 0, y - 0.01, 0));
+  for (let k = 0; k < 34; k++) {
+    const [angle, out] = [k * 2.4, Math.sqrt((k + 0.5) / 34)];
+    const size = r * (0.13 + rng() * 0.1);
+    const coal = add(node, shapes.dodecahedron(size), rng() > out * 1.1 - 0.15 ? mats.ember : rng() > 0.5 ? mats.ash : mats.char,
+      Math.cos(angle) * out * r * 0.76, y + r * (0.08 + 0.3 * Math.sqrt(1 - out * out * 0.92)), Math.sin(angle) * out * r * 0.76);
+    fine(coal).rotation.set(rng() * TAU, rng() * TAU, 0);
+  }
+}
+
+/** What stands on a mantel: the hall's plate and tall lights, the kitchen's crocks and mortar, or the Marshal's own things. */
+export type Mantel = 'plate' | 'crocks' | 'hers';
+
+function onMantel(node: Node, mats: CastleMats, wide: number, what: Mantel): void {
+  const half = wide / 2;
+  if (what === 'hers') {
+    for (const side of [-1, 1]) chamberstick(node, mats, side * (half + 0.18), MANTEL, 0.75, side < 0 ? 0.17 : 0.12);
+    casket(node, mats, 0.24, 0.13, 0.15, -wide * 0.2, MANTEL, 0.76, 0.1);
+    jug(node, wide * 0.23, MANTEL, 0.75, mats.pewter, -0.7, 0.8);
+    return;
+  }
+  if (what === 'plate') {
+    for (const side of [-1, 1]) {
+      const [x, z] = [side * (half + 0.12), 0.76];
+      vessel(node, [[0.075, 0], [0.078, 0.012], [0.05, 0.028], [0.018, 0.045], [0.014, 0.09], [0.026, 0.11], [0.014, 0.13], [0.013, 0.2], [0.03, 0.225],
+        [0.046, 0.235], [0.046, 0.243], [0, 0.243]],
+        x, MANTEL, z, mats.steel, 16);
+      candle(node, mats, x, MANTEL + 0.243, z, side < 0 ? 0.19 : 0.13);
+      // (a dish of the hall's plate stood up against the hood)
+      const dish = framed(node, side * half * 0.56, MANTEL + 0.168, 0.665);
+      dish.rotation.x = Math.PI / 2 - 0.2;
+      vessel(dish, [[0, -0.014], [0.1, -0.014], [0.118, -0.002], [0.165, 0.006], [0.168, 0.01], [0.16, 0.013], [0.115, 0.006], [0.1, -0.006], [0, -0.006]], 0,
+        0, 0, side < 0 ? mats.steel : mats.pewter, 28);
+      fine(add(dish, shapes.torus(0.163, 0.0045, 5, 32).rotateX(Math.PI / 2), mats.gold, 0, 0.011, 0));
+    }
+    // (the founder's cup between them, its lid on)
+    vessel(node, [[0.062, 0], [0.065, 0.014], [0.03, 0.03], [0.014, 0.05], [0.028, 0.075], [0.014, 0.095], [0.05, 0.13], [0.078, 0.18], [0.08, 0.235],
+      [0.086, 0.24], [0.086, 0.25], [0.05, 0.285], [0.014, 0.3], [0, 0.302]],
+      0, MANTEL, 0.76, mats.gold, 22);
+    turned(node, 'finial', 0.02, 0.06, 0, MANTEL + 0.3, 0.76, mats.gold, 10);
+    return;
+  }
+  crock(node, mats, -half * 0.96, MANTEL, 0.76, 0.075, 0.17, mats.glazed, 'cloth');
+  crock(node, mats, -half * 0.74, MANTEL, 0.77, 0.058, 0.12, mats.clay, 'lid');
+  crock(node, mats, half * 0.98, MANTEL, 0.76, 0.07, 0.2, mats.clay, 'cloth');
+  crock(node, mats, half * 0.78, MANTEL, 0.78, 0.05, 0.1, mats.glazed, 'open');
+  // (the mortar with its pestle, and the salt in its box with a sloping lid)
+  vessel(node, [[0.05, 0], [0.054, 0.012], [0.042, 0.03], [0.066, 0.1], [0.072, 0.104], [0.062, 0.1], [0.036, 0.034], [0, 0.03]], half * 0.3, MANTEL, 0.77,
+    mats.gold, 18);
+  pole(node, V(half * 0.3 - 0.012, MANTEL + 0.04, 0.77), V(half * 0.3 + 0.06, MANTEL + 0.19, 0.75), 0.011, mats.planks, 8);
+  board(node, 0.2, 0.15, 0.12, -half * 0.3, MANTEL, 0.75, mats.planks);
+  const lid = framed(node, -half * 0.3, MANTEL + 0.152, 0.685);
+  lid.rotation.x = 0.16;
+  board(lid, 0.215, 0.014, 0.15, 0, 0, 0.07, mats.timber);
+  chamberstick(node, mats, half * 0.02, MANTEL, 0.76, 0.1);
+}
+
 /** A fireplace in a wall's face (its frame: the face at z = 0, the room to +z), lit. */
-export function fireplace(yard: Yard, name: string, x: number, z: number, turn: number, wide: number, lit: PointLight, bright: number): Node {
+export function fireplace(yard: Yard, name: string, x: number, z: number, turn: number, wide: number, lit: PointLight, bright: number, what: Mantel): Node {
   const { mats, group, updaters } = yard;
   const node = at(yard, name, x, z, turn);
   surround(node, mats, wide);
@@ -115,10 +177,7 @@ export function fireplace(yard: Yard, name: string, x: number, z: number, turn: 
   const laid = [[-0.32, 0.31, 0.34, 0.3, 0.33, 0.5], [-0.3, 0.33, 0.6, 0.34, 0.31, 0.42], [-0.22, 0.45, 0.46, 0.26, 0.45, 0.52]];
   for (const [ax, ay, az, bx, by, bz] of laid) log(node, mats, V(ax * wide, ay, az), V(bx * wide, by, bz), 0.068);
   coalBed(node, mats, wide, 0.131, 0.44, Math.round(Math.abs(x * 13 + z * 7)) + 3);
-  // (on the mantel: a light at each end, and between them what was put down there)
-  for (const side of [-1, 1]) chamberstick(node, mats, side * (wide / 2 + 0.18), MANTEL, 0.75, side < 0 ? 0.17 : 0.12);
-  casket(node, mats, 0.24, 0.13, 0.15, -wide * 0.2, MANTEL, 0.76, 0.1);
-  jug(node, wide * 0.23, MANTEL, 0.75, mats.pewter, -0.7, 0.8);
+  onMantel(node, mats, wide, what);
   node.updateMatrix();
   standing(node, group, yard.obstacles);
   buildFire(group, {

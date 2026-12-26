@@ -1,27 +1,27 @@
 // The inside of Highwarden's keep put together as a place (data/houses/castleKeep.ts), a chunk of its own that
 // world/houses/castleKeep.ts fetches as it's first asked for: its shell (keep.ts), what stands in it (keepRooms.ts), and
 // its folk and the hound (company.ts, hound.ts). Two floors: a body's on the one his feet are at (`standAt`, each frame). Lit by its fires and candles, and by the hour through its lancets.
-import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
-import { readyMap } from '../../core/textures';
 import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
+import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
+import { G } from '../../state';
 import type { Obstacle } from '../../types';
-import type { Updater } from '../propKit';
-import type { BiomeLook } from '../props';
 import { showUpper, standAt } from '../ground';
 import { hullOf } from '../hull';
-import { G } from '../../state';
+import type { Updater } from '../propKit';
+import type { BiomeLook } from '../props';
+import { RoomLadder } from '../roomLadder';
 import { ROOM_LOOK, keepApart, type Room } from '../rooms';
 import { dayness } from '../villageSky';
 import { Wall } from '../wall';
-import { keepAhead, stoneAhead } from './ahead';
+import { keepAhead, slabsAhead, stoneAhead } from './ahead';
 import { Company } from './company';
-import { buildHound } from './hound';
-import { onlyLargeCast } from './kit';
-import { buildShell } from './keep';
 import { dress } from './dressing';
 import { greatStair } from './greatStair';
+import { buildHound } from './hound';
+import { buildShell } from './keep';
 import { furnish, LAMPS_UP } from './keepRooms';
+import { onlyLargeCast } from './kit';
 import { castleMats } from './mats';
 import { gatherPlaces } from './roomed';
 import { cullRooms } from './roomSight';
@@ -42,8 +42,9 @@ const CLEAR_OF_IT = { from: 0.1, to: 0.8 };
 
 /** The keep's inside built into `group`. */
 export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
-  yield Promise.all([stoneAhead(), readyMap('castleStone', 'slabs')]);
+  yield Promise.all([stoneAhead(), slabsAhead()]);
   const mats = castleMats(true);
+  yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const shell = buildShell(group, mats, obstacles);
@@ -76,7 +77,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const beasts = new Node();
   beasts.name = 'keep beasts';
   group.add(beasts);
-  const hound = buildHound(beasts, obstacles);
+  const hound = buildHound(beasts, mats, obstacles);
   keepApart(beasts);
   const relief = keepRelief();
   const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
@@ -132,6 +133,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       hemi: { sky: 0xb4b4b8, ground: 0x9a7a60, intensity: Maths.lerp(SKY.night, SKY.day, day) },
     };
   };
+  const ladder = new RoomLadder(group);
   return {
     id: 'castleKeep', group, wall, obstacles, seats,
     get look() { return lookNow(); },
@@ -149,6 +151,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       }
       for (const update of updaters) update(dt, t);
       hound.update(dt, t, company.update(dt, t));
+      ladder.step();
     },
     cutAway(eye: Vec3, close?: boolean) {
       const outside: Record<Side, boolean> = {
@@ -184,6 +187,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     *seatFolk() {
       void keepAhead();
       yield* company.seating(KEEP_HANDS, KEEP_FOLK);
+      yield* ladder.find();
     },
   };
 }

@@ -28,7 +28,8 @@ type Half = readonly (readonly [across: number, up: number])[];
 /** What's run along a line, one half of it from under its middle round to over it (m): the rail a hand is laid on, its
  *  top at `RAIL.high`; the course the balusters stand on; and the coping of a stair's string. */
 export const RUN: Record<'rail' | 'course' | 'coping', Half> = {
-  rail: [[0, -0.115], [0.05, -0.115], [0.062, -0.1], [0.05, -0.082], [0.052, -0.066], [0.088, -0.052], [0.102, -0.03], [0.102, -0.008], [0.09, 0.016], [0.058, 0.032], [0, 0.036]],
+  rail: [[0, -0.115], [0.05, -0.115], [0.062, -0.1], [0.05, -0.082], [0.052, -0.066], [0.088, -0.052], [0.102, -0.03], [0.102, -0.008], [0.09, 0.016],
+    [0.058, 0.032], [0, 0.036]],
   course: [[0, 0], [0.092, 0], [0.092, 0.03], [0.08, 0.046], [0.076, 0.07], [0, 0.07]],
   coping: [[0, -0.045], [0.15, -0.045], [0.158, -0.02], [0.176, -0.008], [0.18, 0.012], [0.172, 0.028], [0.13, 0.05], [0, 0.05]],
 };
@@ -82,11 +83,11 @@ export function carried(parent: Node, line: readonly Vec3[], half: Half, materia
 }
 
 /** a post's ball on its neck, turned in one */
-const BALL = [[0.062, 0], [0.066, 0.012], [0.04, 0.024], [0.032, 0.042], [0.05, 0.05], [0.078, 0.082], [0.088, 0.12], [0.078, 0.158], [0.05, 0.19], [0.018, 0.206], [0.014, 0.22], [0, 0.226]] as const;
+const BALL = [[0.062, 0], [0.066, 0.012], [0.04, 0.024], [0.032, 0.042], [0.05, 0.05], [0.078, 0.082], [0.088, 0.12], [0.078, 0.158], [0.05, 0.19],
+  [0.018, 0.206], [0.014, 0.22], [0, 0.226]] as const;
 
 /** A post of a balustrade: a moulded foot, a vine cut up each face, a cornice, and a gilt ball. */
-export function newel(parent: Node, mats: CastleMats, x: number, y: number, z: number): void {
-  const side = 0.22, high = RAIL.high + 0.12;
+export function newel(parent: Node, mats: CastleMats, x: number, y: number, z: number, { side = 0.22, high = RAIL.high + 0.12 } = {}): void {
   const node = framed(parent, x, y, z);
   board(node, side, high - 0.005, side, 0, 0.005, 0, mats.marble, { ease: 0.008 });
   trim(node, SECTIONS.foot, side, side, 0.036, 0.13, 0, 0.003, -side / 2, mats.marble, false);
@@ -94,9 +95,9 @@ export function newel(parent: Node, mats: CastleMats, x: number, y: number, z: n
   board(node, side + 0.082, 0.03, side + 0.082, 0, high + 0.0085, 0, mats.marble, { ease: 0.008 });
   for (let k = 0; k < 4; k++) {
     const face = framed(node, 0, 0, 0, (k * Math.PI) / 2);
-    frieze(face, mats, 'vine', 0.72, 0.13, 0, 0.58, side / 2, { material: mats.carvedStone }).rotation.z = Math.PI / 2;
+    frieze(face, mats, 'vine', high - 0.38, Math.min(0.17, side * 0.6), 0, 0.15 + (high - 0.24) / 2, side / 2, { material: mats.carvedStone }).rotation.z = Math.PI / 2;
   }
-  fine(add(node, shapes.lathe(BALL.map(([r, up]) => new Vec2(r, up)), 16), mats.gold, 0, high + 0.037, 0));
+  fine(add(node, shapes.lathe(BALL.map(([r, up]) => new Vec2(r, up)), 28), mats.gold, 0, high + 0.037, 0)).scale.setScalar(side > 0.3 ? 1.4 : 1);
 }
 
 /** A balustrade from `a` to `b` (on the floor or up a stair's string), its posts between them, not at them. */

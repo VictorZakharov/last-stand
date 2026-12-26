@@ -1,13 +1,13 @@
 // What fills the keep's rooms below stairs besides what each is for (keepRooms.ts): the hall's sideboards, arms and logs,
 // the kitchen's tuns, pans and baskets, the armoury's swords, wheel and arrows, the muniment room's lectern, globe and
 // maps, the Marshal's hearth, press and washstand. The ways the folk walk and the doors are kept clear.
-import { Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { HALL, INSIDE } from '../../data/castleKeep';
-import { arrow, arrowCask, butt, crossbow, grindstone, harness, helmShelf, swordRack } from './armouryPieces';
+import { Node, PointLight, Vec3 } from '../../engine/api/index.ts';
+import { bookPile } from './bound';
+import { arrow, arrowCask, crossbow, grindstone, helmShelf, swordRack } from './armouryPieces';
 import { bowRack, mailShirts, poleArms, rushMat } from './armouryWalls';
 import { breadRack, sideboard } from './casework';
 import { washing } from './chamberPieces';
-import { cloakStand } from './clothing';
 import { arras } from './curtains';
 import { cheese, onions, pan } from './food';
 import { chair, chest, lectern, press, stool, table } from './furniture';
@@ -20,11 +20,13 @@ import { churn, dressingThings, tuns, workbench } from './kitchenPieces';
 import { crockShelves, overSink, peelingBench, peels, sink, toolRail } from './kitchenWalls';
 import type { CastleMats } from './mats';
 import { hungOn, passed, stood } from './place';
-import { choppingBlock, foldingScreen, warDrum } from './roomPieces';
 import { groupsBelow } from './roomGroups';
+import { choppingBlock, foldingScreen, warDrum } from './roomPieces';
 import { rug } from './rugs';
 import { barrel, crate, sack } from './stores';
-import { basket, bookPile, candelabrum, chamberstick, FLASK, globe, logs, rolls, sconce, shield, sword, vessel } from './wares';
+import { paradeHarness, suit } from './suits';
+import { cloakRail, dressingTable } from './wardrobe';
+import { basket, candelabrum, chamberstick, FLASK, globe, logs, rolls, sconce, shield, sword, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
@@ -47,7 +49,7 @@ function hall(yard: Yard, shell: Shell): void {
     hungOn(wall, 'trophy of arms', x, -3.5, out, 0, mats, trophy);
     for (const z of side < 0 ? [-4.75, 1.95] : [-4.75, -2.2, 1.95]) hungOn(wall, 'sconce', x, z, out, 0, mats, (node) => sconce(node, mats, 0, 1.95));
     // (either side of the door, under its windows)
-    stood(yard, 'harness', side * 2.5, INSIDE.z - 0.55, NORTH, harness, { one: true });
+    stood(yard, 'harness', side * 2.5, INSIDE.z - 0.55, NORTH, (node) => suit(node, mats, side < 0 ? 'mail' : 'plate'), { one: true });
   }
   stood(yard, 'logs', -HALL.half, 1.92, EAST, (node) => logs(node, mats, 0.75, 4));
   stood(yard, 'east sideboard', HALL.half, -0.1, WEST, (node) => sideboard(node, mats, 2.4));
@@ -132,8 +134,7 @@ function armoury(yard: Yard, shell: Shell): void {
     helmShelf(node, mats);
   });
   stood(yard, 'drum', -7.6, -9.3, 0.4, warDrum, { one: true });
-  stood(yard, 'harness', -15.1, -9.1, 1.5, harness, { one: true });
-  stood(yard, 'butt', -12.4, -11.45, 0, butt);
+  stood(yard, 'harness', -15.1, -9.1, 1.5, (node) => suit(node, mats, 'brigandine'), { one: true });
   stood(yard, 'crates of points', -10.95, -11.35, 0, (node) => {
     crate(node, mats, 0, 0, 0, 0.62, 0.1);
     crate(node, mats, 0.02, 0.63, 0.02, 0.46, -0.2);
@@ -150,7 +151,8 @@ function muniments(yard: Yard, shell: Shell): void {
       vessel(node, [[0.16, 0], [0.2, 0.5], [0.18, 0.5], [0.14, 0.02]], x, 0, z, mats.straw, 14);
       for (let k = 0; k < 7; k++) {
         const angle = k * 2.4, r = Math.sqrt(k / 7) * 0.11;
-        pole(node, V(x + Math.cos(angle) * r, 0.1, z + Math.sin(angle) * r), V(x + Math.cos(angle) * r * 1.5, 0.72 + (k % 3) * 0.06, z + Math.sin(angle) * r * 1.5), 0.022,
+        pole(node, V(x + Math.cos(angle) * r, 0.1, z + Math.sin(angle) * r), V(x + Math.cos(angle) * r * 1.5, 0.72 + (k % 3) * 0.06,
+          z + Math.sin(angle) * r * 1.5), 0.022,
           mats.page, 8);
       }
     }
@@ -176,7 +178,7 @@ function muniments(yard: Yard, shell: Shell): void {
 function chamber(yard: Yard, shell: Shell): void {
   const { mats } = yard;
   // --- her hearth, lit every evening: its flames alone (the room's light is its lamp's) ---
-  fireplace(yard, "the Marshal's hearth", 9.0, -INSIDE.z, SOUTH, 1.5, new PointLight(0xff9148, 0, 1, 2), 0);
+  fireplace(yard, "the Marshal's hearth", 9.0, -INSIDE.z, SOUTH, 1.5, new PointLight(0xff9148, 0, 1, 2), 0, 'hers');
   breast(shell.sides.north, 9.0, 1.5, HALL.sideHigh, mats);
   passed(yard, 'hearth rug', 9.2, -9.7, 0, (node) => rug(node, mats, 0, 0, 2.2, 1.5, 'madder'));
   passed(yard, 'her chair', 10.6, -9.9, 0, (node) => chair(node, mats, 0, 0, -0.9 + NORTH, mats.crimson));
@@ -190,14 +192,15 @@ function chamber(yard: Yard, shell: Shell): void {
     bookPile(node, mats, -0.08, 0.62, 0, 2, 5);
     chamberstick(node, mats, 0.17, 0.62, 0.08, 0.14);
   });
-  hungOn(shell.inner.between, "the riders' tapestry", 12.4, -BETWEEN, NORTH, 0, mats, (node) => tapestry(node, mats, 0, 3.75, 3.0, 2.2, 'riders'));
-  stood(yard, 'her cloak', 7.4, -10.3, 0.75, (node) => {
-    cloakStand(node, mats, mats.velvet);
-  }, { one: true });
-  stood(yard, 'her screen', 12.75, -10.9, -0.35, (node) => foldingScreen(node, mats, mats.velvet));
-  hungOn(shell.sides.east, 'the arras of the pass', INSIDE.x, -5.55, WEST, 0, mats, (node) => arras(node, mats, 2.5, mats.pass));
+  hungOn(shell.inner.between, 'the tapestry of the hills', 12.4, -BETWEEN, NORTH, 0, mats, (node) => tapestry(node, mats, 0, 3.75, 3.0, 1.95, 'hills'));
+  // (her parade harness under it, which stayed at home; her cloak airing by the fire, and the table she dressed at)
+  stood(yard, 'her parade harness', 11.5, -0.82, NORTH, (node) => paradeHarness(node, mats), { one: true });
+  stood(yard, 'her cloak', 11.35, -11.15, -0.18, cloakRail);
+  stood(yard, 'her dressing table', INNER, -3.95, EAST, dressingTable);
+  stood(yard, 'her screen', 13.0, -10.85, -0.35, (node) => foldingScreen(node, mats, mats.velvet));
+  hungOn(shell.sides.east, 'the arras of the stag', INSIDE.x, -5.55, WEST, 0, mats, (node) => arras(node, mats, 2.5, mats.stag));
   stood(yard, 'her saddle chest', 13.4, -0.75, NORTH, (node) => chest(node, mats, 0, 0, 1.2));
-  stood(yard, 'candelabrum', 11.45, -11.4, 0.5, candelabrum, { one: true });
+  stood(yard, 'candelabrum', 7.35, -11.1, 0.5, candelabrum, { one: true });
 }
 
 /** The keep's rooms below stairs filled, a room a step. */

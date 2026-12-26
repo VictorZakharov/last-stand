@@ -45,22 +45,24 @@ export function loom(node: Node, mats: CastleMats): void {
   for (const x of [-0.86, 0.86]) {
     const out = Math.sign(x);
     for (const [z, high] of [[-0.45, 1.8], [0.45, 1.02]]) {
-      board(node, 0.1, high, 0.1, x, 0.03, z, mats.timber, { ease: 0.01 });
+      board(node, 0.1, high, 0.1, x, 0.03, z, mats.planks, { ease: 0.01 });
       turned(node, 'bun', 0.06, 0.04, x, 0, z, mats.timber, 10);
       turned(node, 'finial', 0.058, 0.15, x, high + 0.03, z, z < 0 ? mats.gold : mats.timber, 10);
     }
-    board(node, 0.06, 0.12, 0.8, x, 0.3, 0, mats.timber);
+    board(node, 0.06, 0.12, 0.8, x, 0.3, 0, mats.planks);
     frieze(node, mats, 'braid', 0.76, 0.085, x + out * 0.03, 0.36, 0, { turn: out * HALF_PI });
     raked(node, 'post', 0.034, V(x, 0.98, 0.42), V(x, 1.66, -0.42), mats.timber, 9);
-    board(node, 0.04, 0.34, 0.5, x, 0.48, 0, mats.timber);
-    relief(node, mats, 'lozenge', 0.3, 0.3, x + out * 0.02, 0.65, 0, { turn: out * HALF_PI });
+    // (a panel from post to post, let into the rail under it)
+    board(node, 0.04, 0.43, 0.82, x, 0.41, 0, mats.planks);
+    board(node, 0.06, 0.05, 0.8, x, 0.83, 0, mats.timber);
+    relief(node, mats, 'lozenge', 0.3, 0.3, x + out * 0.02, 0.625, 0, { turn: out * HALF_PI });
   }
-  board(node, 1.66, 0.15, 0.05, 0, 1.62, -0.45, mats.timber);
+  board(node, 1.66, 0.15, 0.05, 0, 1.62, -0.45, mats.planks);
   frieze(node, mats, 'vine', 1.6, 0.11, 0, 1.695, -0.425);
-  crest(node, 1.3, 0.2, 0.04, 0, 1.77, -0.45, mats.timber);
+  crest(node, 1.3, 0.2, 0.04, 0, 1.77, -0.45, mats.planks);
   boss(node, mats, 'star', 0.065, 0, 1.88, -0.43);
-  board(node, 1.66, 0.12, 0.05, 0, 0.32, -0.45, mats.timber);
-  board(node, 1.66, 0.1, 0.05, 0, 0.32, 0.45, mats.timber);
+  board(node, 1.66, 0.12, 0.05, 0, 0.32, -0.45, mats.planks);
+  board(node, 1.66, 0.1, 0.05, 0, 0.32, 0.45, mats.planks);
   frieze(node, mats, 'arcade', 1.6, 0.08, 0, 0.37, 0.475);
   beam(node, mats, 1.52, -0.52, 0.072, mats.canvas);
   beam(node, mats, 0.9, 0.5, 0, mats.canvas);
@@ -85,7 +87,8 @@ export function loom(node: Node, mats: CastleMats): void {
   [-0.16, -0.06].forEach((z, k) => {
     const y = 1.26 - z * 0.6 + k * 0.03;
     for (const up of [-0.16, 0.16]) board(node, 1.5, 0.026, 0.018, 0, y + up - 0.013, z, mats.planks);
-    for (let one = 0; one < 22; one++) fine(pole(node, V(-0.7 + one * 0.0666 + k * 0.03, y - 0.15, z), V(-0.7 + one * 0.0666 + k * 0.03, y + 0.15, z), 0.0018, mats.canvas, 3));
+    for (let one = 0; one < 22; one++) fine(pole(node, V(-0.7 + one * 0.0666 + k * 0.03, y - 0.15, z), V(-0.7 + one * 0.0666 + k * 0.03, y + 0.15, z), 0.0018,
+      mats.canvas, 3));
     for (const side of [-1, 1]) pole(node, V(side * 0.5, y + 0.17, z), V(side * 0.5, 1.64, -0.42), 0.004, mats.sack, 4);
   });
   for (const up of [-0.1, 0.1]) board(node, 1.59, 0.045, 0.044, 0, 1.2 + up - 0.02, 0.08, mats.timber);
@@ -121,16 +124,17 @@ export function harp(node: Node, mats: CastleMats): void {
   face.lineTo(0.065, long);
   face.lineTo(-0.065, long);
   add(box, sawnOut(face, 0.026, 2), mats.planks, 0, 0, -0.03);
-  add(box, shapes.cylinder(0.068, 0.172, long, 14, 1, false, -HALF_PI, Math.PI), mats.timber, 0, long / 2, -0.022).scale.z = 0.86;
+  add(box, shapes.cylinder(0.068, 0.172, long, 14, 1, false, -HALF_PI, Math.PI), mats.planks, 0, long / 2, -0.022).scale.z = 0.86;
   const seam = frieze(box, mats, 'pearls', long - 0.1, 0.04, 0, long / 2, -0.043, { turn: Math.PI });
   seam.rotation.set(0, Math.PI, HALF_PI);
-  for (const [up, r] of [[0.24, 0.044], [0.62, 0.032]]) for (const side of [-1, 1]) boss(box, mats, 'star', r, side * 0.075 * (1 - up * 0.35), up, -0.043, { turn: Math.PI });
+  for (const [up, r] of [[0.24, 0.044], [0.62, 0.032]]) for (const side of [-1, 1]) boss(box, mats, 'star', r, side * 0.075 * (1 - up * 0.35), up, -0.043,
+    { turn: Math.PI });
   // --- its column and its neck ---
   const [low, high] = [V(0, 0.15, -0.3), V(0, 1.6, -0.46)];
   raked(node, 'post', 0.044, low, high, mats.gold, 14);
   raked(node, 'finial', 0.07, high.clone().add(V(0, -0.02, 0)), high.clone().add(V(0, 0.2, -0.02)), mats.gold, 12);
   const line = new shapes.CatmullRom3([V(0, 1.6, -0.45), V(0, 1.68, -0.33), V(0, 1.56, -0.14), V(0, 1.42, 0.06), V(0, 1.4, 0.24), V(0, 1.31, 0.37)]);
-  const neck = add(node, shapes.tube(line, 22, 0.043, 10, false), mats.timber);
+  const neck = add(node, shapes.tube(line, 22, 0.043, 10, false), mats.planks);
   neck.scale.x = 0.8;
   for (const side of [-1, 1]) fine(add(node, shapes.tube(line, 22, 0.01, 5, false), mats.gold, side * 0.036, 0, 0));
   const strings = 25;

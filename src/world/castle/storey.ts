@@ -2,17 +2,18 @@
 // hall on their columns and arches, the bridge that joins them over the tables' end; the stair up to them is greatStair.ts'. The place has two floors
 // (`Relief.upper`, world/ground.ts), as the Homestead has with its loft: a body stands on the one his feet are at.
 // From above, with the hero under it, what's up there is left out (`Shell.storey`; the stair and the columns stay).
+import { COLUMNS, HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import { Mat4, Mesh, Node, Outline, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { COLUMNS, HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import type { Obstacle } from '../../types';
 import type { Relief } from '../ground';
 import { walkedPast } from '../solids';
 import { balustrade, newel, plate, type KeepOff } from './balustrade';
+import { fluted } from './gardenStone';
 import { stairHeight, stairWay } from './greatStair';
 import { JOISTS } from './hallRoof';
+import { board, boss, fine, framed, frieze, roundFrieze, SECTIONS, trim, turned } from './joinery';
 import { add, block } from './kit';
-import { board, boss, fine, framed, frieze, roundFrieze, SECTIONS, trim } from './joinery';
 import type { CastleMats } from './mats';
 import { runnerRug } from './rugs';
 import { archLine, carvedRose, moulded, MOULDED } from './stonework';
@@ -25,7 +26,7 @@ const ARCH = { spring: 2.9, thick: 0.24, moulded: 0.2 };
 /** the floor's grid (m) */
 const CELL = 0.125;
 /** The height of the floor at (x, z), on the upper floor (`up`) or under it: the stair's steps on both. */
-export function keepFloorAt(x: number, z: number, up: boolean): number {
+function keepFloorAt(x: number, z: number, up: boolean): number {
   const out = Math.abs(x) + 1e-6;
   const head: number = UPPER.bridge[1];
   if (up) {
@@ -112,8 +113,11 @@ function columns(parent: Node, mats: CastleMats, obstacles: Obstacle[]): void {
       node.position.set(side * x, 0, at);
       parent.add(node);
       board(node, 0.48, 0.14, 0.48, 0, 0, 0, mats.trim, { ease: 0.012 });
-      vessel(node, [[0.23, 0.14], [0.238, 0.17], [0.222, 0.2], [0.19, 0.215], [0.188, 0.235], [0.208, 0.255], [0.208, 0.275], [r - 0.012, 0.3], [r - 0.006, 1.2],
-        [r - 0.024, 2.45], [0.192, 2.465], [0.196, 2.49], [0.18, 2.51], [0.176, 2.68], [0.225, 2.76], [0.232, 2.78]], 0, 0, 0, mats.trim, 18);
+      vessel(node, [[0.23, 0.14], [0.238, 0.17], [0.222, 0.2], [0.19, 0.215], [0.188, 0.235], [0.208, 0.255], [0.208, 0.275], [r - 0.012, 0.3],
+        [r - 0.004, 1.02], [r + 0.008, 1.03],
+        [r + 0.014, 1.055], [r + 0.008, 1.08], [r - 0.03, 1.09], [r - 0.04, 2.44], [r - 0.016, 2.45], [0.192, 2.465], [0.196, 2.49], [0.18, 2.51], [0.176,
+          2.68], [0.225, 2.76], [0.232, 2.78]], 0, 0, 0, mats.trim, 18);
+      fluted(node, mats, r - 0.002, 1.37, 1.085, 16);
       roundFrieze(node, mats, 'palmette', 0.186, 0.17, 2.515, 20, mats.carvedStone);
       trim(node, SECTIONS.rail, 0.4, 0.4, 0.045, 0.12, 0, 2.78, -0.2, mats.trim, false);
       board(node, 0.42, 0.119, 0.42, 0, 2.7805, 0, mats.trim);
@@ -144,7 +148,8 @@ function decks(storey: Node, mats: CastleMats): void {
     slab(...(side < 0 ? [-seam, -edge] : [edge, seam]) as [number, number], north, head);
     slab(...(side < 0 ? [-INSIDE.x, -seam] : [seam, INSIDE.x]) as [number, number], -INSIDE.z, INSIDE.z);
     block(storey, 0.1, DECK + 0.1, near - north - 0.01, side * (edge - 0.03), under - 0.07, (near + north + 0.01) / 2, mats.trim);
-    frieze(storey, mats, 'vine', near - north - 0.1, 0.17, side * (edge - 0.08), under + 0.08, (near + north) / 2, { turn: side * -Math.PI / 2, material: mats.carvedStone });
+    frieze(storey, mats, 'vine', near - north - 0.1, 0.17, side * (edge - 0.08), under + 0.08, (near + north) / 2, { turn: side * -Math.PI / 2,
+      material: mats.carvedStone });
     // (from where the bridge's own ends)
     block(storey, HALL.half - edge + 0.08, DECK + 0.1, 0.1, side * (HALL.half + edge - 0.08) / 2, under - 0.07, head + 0.03, mats.trim);
     // (the floor's line along the hall's wall, where no gallery is)
@@ -161,7 +166,7 @@ function decks(storey: Node, mats: CastleMats): void {
     // (the rooms' joists under them, as below)
     const wide = INSIDE.x - HALL.half - INSIDE.thick;
     for (const z of JOISTS) {
-      block(storey, wide, 0.22, 0.18, side * (INSIDE.x - wide / 2), under - 0.22, z, mats.timber);
+      block(storey, wide, 0.22, 0.18, side * (INSIDE.x - wide / 2), under - 0.22, z, mats.beams);
     }
     laid(side * 4.9, (near + north) / 2 - 0.1, 0, 1.5, near - north - 0.2);
   }
@@ -187,7 +192,12 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
   for (const side of [-1, 1]) {
     run(side * (edge + inset), north + inset, side * (edge + inset), near + inset);
     run(side * (edge + inset), head - inset, side * wallAt, head - inset);
-    for (const [x, z] of [[edge + inset, north + inset], [edge + inset, near + inset], [edge + inset, head - inset], [wallAt, head - inset]]) {
+    // (the stair's rail and the gallery's don't quite meet: one broad post takes both, a drop turned under it)
+    const [postX, postZ] = [side * (edge + 0.01), north + 0.1];
+    newel(rails, mats, postX, top, postZ, { side: 0.42, high: 1.46 });
+    board(rails, 0.42, 0.44, 0.42, postX, top - 0.437, postZ, mats.marble, { ease: 0.01 });
+    turned(rails, 'finial', 0.17, 0.3, postX, top - 0.44, postZ, mats.marble, 16).rotation.x = Math.PI;
+    for (const [x, z] of [[edge + inset, near + inset], [edge + inset, head - inset], [wallAt, head - inset]]) {
       newel(rails, mats, side * x, top, z);
     }
   }

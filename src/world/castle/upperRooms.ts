@@ -5,31 +5,32 @@
 //
 // Its frame: the keep's, its floor at y = 0 (`yard.group` stands on the upper floor); what's on a wall is hung on the
 // wall itself (place.ts `hungOn`), so it's cut away with it.
-import * as shapes from '../../engine/api/shapes/index.ts';
 import { HALL, INSIDE, KEEP_PLACES, UPPER } from '../../data/castleKeep';
+import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { shelfOfBooks, shelveAsOne, shelvingOf } from '../books';
 import { gamesTable } from '../chessFurniture';
-import { harness } from './armouryPieces';
+import { bookPile } from './bound';
 import { bookBays, bookcase } from './casework';
 import { windowSeat } from './chamberPieces';
 import { cloakPegs, standard } from './clothing';
 import { arras } from './curtains';
-import { fruitBowl } from './food';
 import { banner } from './fittings';
+import { fruitBowl } from './food';
 import { chair, chest, cot, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
 import type { Shell } from './keep';
 import { add, drum, type Yard } from './kit';
 import { hungOn, passed, stood } from './place';
-import { ridersTable, spinningWheel } from './roomPieces';
 import { groupsAbove } from './roomGroups';
+import { ridersTable, spinningWheel } from './roomPieces';
 import { roundRug, rug } from './rugs';
 import { harp, loom } from './solarPieces';
+import { broideryFrame, finchCage, musicStand, swift, woolRack } from './solarWork';
 import { model, orrery, telescope } from './starPieces';
-import {
-  basket, bookPile, candelabrum, chamberstick, CUP, FLASK, globe, jug, rolls, sconce, sheetOf, shield, vessel,
-} from './wares';
+import { chartChest, librarySteps, quadrant, starFloor } from './starWork';
+import { suit } from './suits';
+import { basket, candelabrum, chamberstick, CUP, FLASK, globe, jug, rolls, sconce, sheetOf, shield, vessel } from './wares';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 const INNER = HALL.half + INSIDE.thick, BETWEEN = INSIDE.thick / 2;
@@ -41,9 +42,11 @@ function solar(yard: Yard, shell: Shell): void {
   const [lx, lz] = KEEP_PLACES.loom;
   stood(yard, 'loom', lx, lz, 0.35, loom);
   passed(yard, "the weaver's stool", lx + 0.45, lz + 1.1, 0, (node) => stool(node, mats, 0, 0, 0.55));
-  stood(yard, 'yarn', lx + 1.7, lz + 1.3, 0, (node) => { basket(node, mats, 0, 0, 0, mats.red); basket(node, mats, 0.5, 0, 0.2, mats.blue, 0.9); }, { one: true });
+  stood(yard, 'yarn', lx + 1.7, lz + 1.3, 0, (node) => { basket(node, mats, 0, 0, 0, mats.madder); basket(node, mats, 0.5, 0, 0.2, mats.ochre, 0.9); }, { one: true });
   const [hx, hz] = KEEP_PLACES.harp;
   stood(yard, 'harp', hx, hz, -0.6, harp);
+  passed(yard, "the harper's rug", hx - 0.25, hz + 0.35, -0.6, (node) => rug(node, mats, 0, 0, 2.7, 1.9, 'madder'));
+  stood(yard, "the harper's music", hx - 1.25, hz - 0.15, 0.95, musicStand, { one: true });
   passed(yard, "the harper's stool", hx - 0.55, hz + 0.75, 0, (node) => stool(node, mats, 0, 0, 0.5));
   for (const z of [3.4, 8.6]) stood(yard, 'window seat', -INSIDE.x, z, EAST, (node) => windowSeat(node, mats));
   // The same board, two chairs and game picker as the village tables, at gallery height.
@@ -63,6 +66,14 @@ function solar(yard: Yard, shell: Shell): void {
     chamberstick(node, mats, 0.5, 0.82, 0.05, 0.2);
   });
   stood(yard, 'candelabrum', -8.4, 7.4, 0.4, candelabrum, { one: true });
+  // (wool dyed for the loom, a hank being wound, a hanging half worked, a finch for company)
+  stood(yard, 'dyed wool', -15.55, 6.1, EAST, woolRack);
+  stood(yard, 'yarn swift', -12.85, 5.55, 0.3, swift, { one: true });
+  stood(yard, 'broidery', -12.9, 2.6, 0.35, broideryFrame);
+  passed(yard, "the broiderer's carpet", -12.8, 2.85, 0.35, (node) => rug(node, mats, 0, 0, 2.5, 1.7, 'madder'));
+  passed(yard, "the finch's carpet", -8.9, 1.75, 0, (node) => rug(node, mats, 0, 0, 2.2, 1.3, 'indigo'));
+  passed(yard, "the broiderer's stool", -12.65, 3.4, 0, (node) => stool(node, mats, 0, 0, 0.42));
+  stood(yard, "the finch's cage", -9.35, 1.0, 0.3, finchCage, { one: true });
 }
 
 /** the riders' beds: along the north wall, and along the wall between, their heads to it (x) */
@@ -73,10 +84,11 @@ function longRoom(yard: Yard, shell: Shell): void {
   let k = 0;
   const bed = (x: number, z: number, turn: number): void => {
     const number = k++;
-    stood(yard, "a rider's bed", x, z, turn, (node) => cot(node, mats, number % 2 ? mats.madder : mats.blanket, number % 4 === 1));
-    // (each one's stool at the head, with what was left on it)
+    stood(yard, "a rider's bed", x, z, turn, (node) => cot(node, mats, number % 2 ? 'red' : 'blue', number % 4 === 1));
+    // (each one's stool at the head, with what was left on it, and a mat to put his feet down on)
     const by = turn ? -0.86 : 0.86;
     if (x + by > -7) return;
+    passed(yard, "a rider's mat", x + by * 1.06, z + (turn ? -0.17 : 0.17), EAST, (node) => rug(node, mats, 0, 0, 1.15, 0.6, number % 2 ? 'indigo' : 'madder'));
     stood(yard, "a rider's stool", x + by, z + (turn ? 0.76 : -0.76), 0, (node) => {
       stool(node, mats, 0, 0);
       if (number % 3 === 0) bookPile(node, mats, 0, 0.46, 0, 1, number + 2);
@@ -146,11 +158,17 @@ function starRoom(yard: Yard, shell: Shell): void {
   const [ox, oz] = KEEP_PLACES.orrery;
   passed(yard, "the star room's carpet", ox, oz, 0, (node) => {
     roundRug(node, mats, 1.95, 'indigo');
+    starFloor(node, mats);
   });
   stood(yard, 'orrery', ox, oz, 0, (node) => orrery(yard, node, mats), { one: true });
   const [tx, tz] = KEEP_PLACES.telescope;
-  stood(yard, 'telescope', tx, tz, 0.35, telescope, { one: true });
-  passed(yard, "the watcher's stool", tx - 0.75, tz - 0.9, 0, (node) => stool(node, mats, 0, 0, 0.5));
+  // (turned to the window over the pass)
+  stood(yard, 'telescope', tx, tz, 1.75, telescope, { one: true });
+  passed(yard, "the watcher's stool", tx - 1.12, tz + 0.2, 0, (node) => stool(node, mats, 0, 0, 0.5));
+  stood(yard, 'the quadrant', 14.6, 6.05, 1.15, quadrant, { one: true });
+  stood(yard, 'the chart chest', INNER + 0.005, 5.0, EAST, chartChest);
+  stood(yard, 'the steps', 11.35, 1.35, 0, librarySteps);
+  passed(yard, "the shelves' carpet", 13.75, 1.75, 0, (node) => rug(node, mats, 0, 0, 2.6, 1.4, 'indigo'));
   // --- its books, along the wall between ---
   const rng = mulberry(91);
   const shelving = shelvingOf();
@@ -159,7 +177,8 @@ function starRoom(yard: Yard, shell: Shell): void {
       const wide = 3.0;
       bookcase(node, mats, wide, 0.12, 0.46, 5);
       node.updateMatrix();
-      for (let k = 0; k < 4; k++) for (const [from, to] of bookBays(wide)) shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, 0.17 + k * 0.46, 0.41, rng);
+      for (let k = 0; k < 4; k++) for (const [from, to] of bookBays(wide)) shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to,
+        0.17 + k * 0.46, 0.41, rng);
     }, { h: 2.1 });
   }
   shelveAsOne(group, shelving);
@@ -190,7 +209,7 @@ function galleries(yard: Yard, shell: Shell): void {
     const x = side * HALL.half;
     for (const z of [-5.95, -3.05, 1.35]) hungOn(wall, 'gallery sconce', x, z, out, top, mats, (node) => sconce(node, mats, 0, 1.95));
     stood(yard, 'gallery settle', x, -0.75, out, (node) => settle(node, mats, 1.2, mats.crimson));
-    stood(yard, 'gallery harness', side * 5.5, 1.95, out, harness, { one: true });
+    stood(yard, 'gallery harness', side * 5.5, 1.95, out, (node) => suit(node, mats, side < 0 ? 'plate' : 'brigandine'), { one: true });
     hungOn(wall, "the garrison's shield", x, -0.75, out, top, mats, (node) => shield(node, mats, 0, 2.2, 0.04, 0.34, side < 0 ? 'bars' : 'star'));
   }
   hungOn(shell.above.east, 'gallery tapestry', HALL.half, 0.5, WEST, top, mats, (node) => tapestry(node, mats, 0, 3.4, 1.3, 2.3, 'star'));

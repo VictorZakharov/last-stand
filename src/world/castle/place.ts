@@ -2,9 +2,9 @@
 // on a wall, hidden with it as the camera cuts the wall away.
 import { Node } from '../../engine/api/index.ts';
 import { standing, walkedPast, type Standing } from '../solids';
-import { registerRest } from './rest';
 import { at, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { registerRest } from './rest';
 
 /** What builds a piece into its own node. */
 export type Builds = (node: Node, mats: CastleMats) => void;

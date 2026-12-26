@@ -1,8 +1,8 @@
 // The recruits' sand: its kerb of logs staked down, two pells dressed as men to strike at, the archery butt, and the
 // racks along the west wall under their pentice.
+import { PLACES, SAND_R, WARD } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { PLACES, SAND_R, WARD } from '../../data/castle';
 import { mulberry, TAU } from '../../util';
 import { piece, standing } from '../solids';
 import { butt, openHelm, spearRack } from './armouryPieces';
@@ -33,7 +33,8 @@ function pell(node: Node, mats: CastleMats, seed: number): void {
   }
   bound.push([0.1, 1.6], [0.07, 1.66]);
   vessel(node, bound, 0, 0, 0, mats.hay, 14);
-  for (let k = 0; k < 8; k++) fine(add(node, shapes.torus(0.182 + 0.034 * Math.sin((k / 8) * Math.PI * 0.9 + 0.4), 0.009, 5, 16).rotateX(Math.PI / 2), mats.sack, 0, 0.86 + k * 0.094, 0));
+  for (let k = 0; k < 8; k++) fine(add(node, shapes.torus(0.182 + 0.034 * Math.sin((k / 8) * Math.PI * 0.9 + 0.4), 0.009, 5, 16).rotateX(Math.PI / 2),
+    mats.sack, 0, 0.86 + k * 0.094, 0));
   for (const y of [0.98, 1.36]) {
     fine(vessel(node, [[0.2, -0.026], [0.229, -0.024], [0.229, 0.024], [0.2, 0.026]], 0, y, 0, mats.leather, 16));
     fine(board(node, 0.06, 0.07, 0.012, 0.03, y - 0.035, 0.226, mats.gold, { ease: 0.004 }));
@@ -79,7 +80,7 @@ function wasters(node: Node, mats: CastleMats): void {
 }
 
 /** A plank bench on two splayed trestles, `wide` across. */
-export function bench(node: Node, mats: CastleMats, wide: number): void {
+function bench(node: Node, mats: CastleMats, wide: number): void {
   for (const z of [-0.088, 0.088]) board(node, wide, 0.05, 0.17, 0, 0.41, z, mats.planks, { ease: 0.012 });
   for (const side of [-1, 1]) {
     const x = side * (wide / 2 - 0.2);

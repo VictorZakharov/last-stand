@@ -1,11 +1,11 @@
 // What the armoury's walls are lined and hung with: oak boarding to the waist, pole arms on their hooks, mail shirts on
-// their hangers, the longbows and their quivers, and the riders' nine pegs, each with its plate and nothing on it.
+// their hangers, the longbows and their quivers. The riders' nine places are ridersPlaces.ts'.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { arrow } from './armouryPieces';
 import { gathered } from './drapery';
 import { newOutline, sawnOut } from './eased';
-import { board, fine, framed, frieze, raked, stud, turned } from './joinery';
+import { board, fine, framed, frieze, stud, turned } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 import { bent, vessel } from './wares';
@@ -25,7 +25,7 @@ export function boarding(wall: Node, mats: CastleMats, from: number, to: number,
   // (the boards stand, so their grain runs up)
   const face = shapes.plane(long, BOARDED);
   const { uv, position } = face.attributes;
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) * 0.6, position.getY(k) * 0.6);
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) * 1.3, position.getY(k) * 1.3);
   fine(add(node, face, mats.boards, 0, BOARDED / 2, 0.024));
   for (const side of [-1, 1]) fine(board(node, 0.05 + thick, BOARDED, 0.032 + thick, side * (long / 2 - 0.025), 0, 0.014, mats.timber, { ease: 0.004 }));
   fine(board(node, long - 0.004, 0.15, 0.036 + thick, 0, 0, 0.018, mats.timber, { ease: 0.008 }));
@@ -34,20 +34,6 @@ export function boarding(wall: Node, mats: CastleMats, from: number, to: number,
   // (the ledges' nails, a pair to a board or so)
   const pairs = Math.round(long / 0.62);
   for (let k = 0; k < pairs; k++) for (const y of [0.24, 0.94]) stud(node, ((k + 0.5) / pairs - 0.5) * long, y, 0.025, 0.007, mats.iron);
-}
-
-/** The nine riders' pegs on their rail, `wide` about x at y: a brass plate under each for whose it is, and nothing hung. */
-export function ridersPegs(node: Node, mats: CastleMats, wide: number, y: number): void {
-  board(node, wide, 0.24, 0.045, 0, y - 0.12, 0.0225, mats.timber);
-  frieze(node, mats, 'vine', wide - 0.08, 0.08, 0, y + 0.06, 0.045);
-  for (const side of [-1, 1]) turned(node, 'finial', 0.036, 0.1, side * (wide / 2 - 0.03), y + 0.12, 0.024, mats.gold, 9);
-  for (let k = 0; k < 9; k++) {
-    const x = ((k + 0.5) / 9 - 0.5) * (wide - 0.1);
-    raked(node, 'short', 0.02, V(x, y, 0.04), V(x, y + 0.07, 0.21), mats.planks, 8);
-    fine(board(node, 0.17, 0.052, 0.006, x, y - 0.098, 0.047, mats.gold, { ease: 0.002 }));
-    for (const line of [0.012, 0.028]) fine(board(node, 0.1 + ((k * 7) % 3) * 0.012, 0.006, 0.002, x, y - 0.098 + line, 0.0505, mats.dark, { ease: 0 }));
-    for (const side of [-1, 1]) stud(node, x + side * 0.073, y - 0.072, 0.05, 0.005, mats.iron);
-  }
 }
 
 type PoleArm = 'halberd' | 'glaive' | 'partisan';

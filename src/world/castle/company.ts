@@ -2,29 +2,29 @@
 // where and their rounds): each walks from stop to stop of their round and does there what they do, looks up as the hero
 // comes by, stops for him, and turns to him as they're talked to. Their heads are made in workers, begun as he nears the
 // place (ahead.ts). The opening bar stays up until the last body and interaction are in place.
-import { Color, Node, Vec3 } from '../../engine/api/index.ts';
+import { HERO_RADIUS } from '../../data/balance';
 import {
   FOLK_NOW, FOLK_THERE, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
-import { HERO_RADIUS } from '../../data/balance';
 import { duty, supperSpot, type Duty } from '../../data/castleHours';
-import { hourNow } from '../../game/clock';
-import { walkPath, walkLength } from '../walkPath';
+import { Color, Node, Vec3 } from '../../engine/api/index.ts';
 import { particles } from '../../fx/particles';
+import { hourNow } from '../../game/clock';
 import { G } from '../../state';
-import { onStorey, standsAloft } from '../ground';
 import type { Obstacle } from '../../types';
 import { damp, rand } from '../../util';
+import { onStorey, standsAloft } from '../ground';
 import { keepApart } from '../rooms';
+import { walkPath, walkLength } from '../walkPath';
+import { doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
 import { falconHeld } from './fist';
+import { folkSteps, type Body, type Doing } from './folk';
 import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
-import { Routine } from './routine';
-import { doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
-import { folkSteps, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
-import { castleBodies, castleTalk } from './talking';
+import { Routine } from './routine';
 import { NAPKIN } from './serving';
+import { castleBodies, castleTalk } from './talking';
 import { YOKE } from './yoke';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */

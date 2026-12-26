@@ -26,6 +26,7 @@ import { hallDoorway } from './hallPortal';
 import { cottageSolids } from './cottageSolids';
 import { addDoorway, addSolid, cullByDoorways } from './doorways';
 import { setsWhole } from './chessFar';
+import { placeWhole } from './roomLadder';
 import { buildCryptSteps } from './crypt';
 import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
@@ -289,6 +290,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     if (!r || !r.group.parent || (room && rooms[room] === r)) return false;
     scene.remove(r.group);
     setsWhole(r.group);
+    placeWhole(r.group);
     disposeGeometries(r.group);
     return true;
   }

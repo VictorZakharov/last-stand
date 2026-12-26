@@ -1,35 +1,39 @@
 // What stands in the keep (data/castleKeep.ts `KEEP_PLACES`): the great hall's seat, tables, hearth and banners, Bram's
 // armoury, the kitchen, Perrin's muniment room and the Marshal's chamber, kept ready for her. Its ten lights, two of them
 // casting, are all here (arena.ts' `checkLights`).
+import { HALL, INSIDE, KEEP_PLACES, STAIR, UPPER } from '../../data/castleKeep';
 import { Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { HALL, INSIDE, KEEP_PLACES, STAIR, UPPER } from '../../data/castleKeep';
 import { mulberry } from '../../util';
 import { shelfOfBooks, shelveAsOne, shelvingOf } from '../books';
 import { buildFire } from '../fire';
 import { keepApart } from '../rooms';
 import { standing, walkedPast } from '../solids';
-import { armourBench, brazier, harness, spearRack } from './armouryPieces';
-import { ridersPegs } from './armouryWalls';
+import { bookPile } from './bound';
+import { armourBench, brazier, spearRack } from './armouryPieces';
+import { canopy } from './canopy';
 import { bookBays, bookcase, dresser, ladder as ladderOf } from './casework';
 import { greatBed, letters, linenThings, writingDesk } from './chamberPieces';
 import { boots } from './clothing';
+import { banner, cage } from './fittings';
 import { chest, roundTable, table as joined } from './furniture';
-import { canopy } from './canopy';
-import { LANDING } from './sweepLine';
 import { candleRing, hallBench, hallTable, marshalsSeat } from './hallPieces';
 import { breast, fireplace } from './hearths';
 import { board, frieze, relief, turned } from './joinery';
 import type { Shell } from './keep';
-import { banner, cage } from './fittings';
-import { add, at, block, light, pole, type Yard } from './kit';
-import { barrel, bucket, crate, sack } from './stores';
+import { add, at, light, pole, type Yard } from './kit';
 import { bakingThings, cauldron, hangingRail, workbench } from './kitchenPieces';
 import type { CastleMats } from './mats';
 import { stood } from './place';
+import { deedBoxes, pigeonholes } from './records';
 import { registerRest } from './rest';
+import { ridersBench, ridersPlaces } from './ridersPlaces';
 import { rug, runnerRug } from './rugs';
-import { bookPile, candelabrum, sheetOf, shield } from './wares';
+import { barrel, bucket, crate, sack } from './stores';
+import { suit } from './suits';
+import { LANDING } from './sweepLine';
+import { candelabrum, sheetOf, shield } from './wares';
+import { foldedUp } from './woollens';
 
 const HEARTH_LIGHT = { color: 0xff9148, intensity: 17, reach: 12 };
 const OVEN_LIGHT = { color: 0xff9a54, intensity: 14, reach: 9 };
@@ -65,7 +69,7 @@ function seat(yard: Yard, shell: Shell): void {
   }
   lamp(yard, { ...CANDLES, intensity: 15, reach: 8 }, 0, 4.4, z + 1.9);
   canopy(shell.sides.north, mats, floor);
-  banner(shell.sides.north, 0, 8.2, 0.1, 1.9, 2.3, mats, yard.updaters);
+  banner(shell.sides.north, 0, 8.2, 0.1, 1.2, 2.3, mats, yard.updaters);
 }
 
 /** One of the hall's long tables with a bench either side of it. */
@@ -94,7 +98,7 @@ function hall(yard: Yard, shell: Shell): void {
   longTable(yard, 'west table', KEEP_PLACES.tableWest, 5);
   longTable(yard, 'east table', KEEP_PLACES.tableEast, 9);
   const [hx, hz] = KEEP_PLACES.hearth;
-  fireplace(yard, 'great hearth', -HALL.half, hz, Math.PI / 2, 1.9, lamp(yard, HEARTH_LIGHT, hx + 1.75, 2.05, hz, true), HEARTH_LIGHT.intensity);
+  fireplace(yard, 'great hearth', -HALL.half, hz, Math.PI / 2, 1.9, lamp(yard, HEARTH_LIGHT, hx + 1.75, 2.05, hz, true), HEARTH_LIGHT.intensity, 'plate');
   breast(shell.inner.west, 0, 1.9, HALL.high, mats);
   chandelier(yard, shell, 8.2, true);
   chandelier(yard, shell, -2.6, false);
@@ -105,7 +109,7 @@ function hall(yard: Yard, shell: Shell): void {
       edge.position.set(side * (UPPER.edge - 0.1), 0, z);
       edge.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       shell.storey.add(edge);
-      banner(edge, 0, UPPER.top - 0.3, 0.04, 0.8, 1.35, mats, yard.updaters);
+      banner(edge, 0, UPPER.top - 0.3, 0.04, 0.72, 1.4, mats, yard.updaters);
     }
     // (between the roof's posts)
     for (const z of [-8, 8]) {
@@ -119,7 +123,7 @@ function kitchen(yard: Yard, shell: Shell): Node {
   const { mats, group } = yard;
   const [ox, oz] = KEEP_PLACES.oven;
   const lit = lamp(yard, OVEN_LIGHT, ox + 2.1, 1.5, oz + 1.1);
-  const hearth = fireplace(yard, 'kitchen hearth', -INSIDE.x, oz, Math.PI / 2, 2.1, lit, OVEN_LIGHT.intensity);
+  const hearth = fireplace(yard, 'kitchen hearth', -INSIDE.x, oz, Math.PI / 2, 2.1, lit, OVEN_LIGHT.intensity, 'crocks');
   cauldron(hearth, mats, 0.95, mats.crumb);
   breast(shell.sides.west, -oz, 2.1, HALL.sideHigh, mats);
   const [tx, tz] = KEEP_PLACES.kitchenTable;
@@ -152,17 +156,15 @@ function armoury(yard: Yard, shell: Shell): void {
   const { mats, group } = yard;
   const north = -INSIDE.z;
   stood(yard, 'spear rack', -8.6, north, 0, (node) => spearRack(node, mats, 3.0, 11));
-  // (the garrison's shields on the wall, and the riders' nine pegs under them)
+  // (the garrison's shields on the wall, and the riders' nine places under them)
   const wall = new Node();
   wall.position.set(-13.6, 0, 0);
   shell.sides.north.add(wall);
-  for (let k = 0; k < 5; k++) shield(wall, mats, -1.72 + k * 0.86, 3.32, 0.08, 0.36, (['star', 'quarters', 'bars'] as const)[(k * 2) % 3]);
-  ridersPegs(wall, mats, 3.9, 2.3);
-  for (const [x, z, turn] of [[-15.1, -7.4, 1.4], [-15.1, -5.6, 1.7]]) {
-    const stand = at(yard, 'harness', x, z, turn);
-    harness(stand, mats);
-    standing(stand, group, yard.obstacles, { one: true });
-  }
+  for (let k = 0; k < 5; k++) shield(wall, mats, -1.72 + k * 0.86, 3.42, 0.08, 0.34, (['star', 'quarters', 'bars'] as const)[(k * 2) % 3]);
+  ridersPlaces(wall, mats);
+  stood(yard, "the riders' bench", -13.6, north, 0, ridersBench);
+  for (const [x, z, turn, which] of [[-15.1, -7.4, 1.4, 'mail'], [-15.1, -5.6, 1.7, 'plate']] as const) stood(yard, 'harness', x, z, turn,
+    (node) => suit(node, mats, which), { one: true });
   const [bx, bz] = KEEP_PLACES.armourBench;
   const bench = at(yard, 'armour bench', bx, bz);
   armourBench(bench, mats, 0.92);
@@ -178,19 +180,37 @@ function armoury(yard: Yard, shell: Shell): void {
   standing(chests, group, yard.obstacles);
 }
 
+/** What a shelf of the muniments holds, by its case, its bay and how high it is. */
+function keptOn(cased: number, bay: number, shelf: number): 'rolls' | 'deeds' | 'books' {
+  if ((cased + bay) % 3 === 1 && (shelf === 1 || shelf === 2)) return 'rolls';
+  if ((shelf === 0 && (bay + cased) % 2 === 0) || (shelf === 4 && (bay * 2 + cased) % 3 === 0)) return 'deeds';
+  return 'books';
+}
+
 /** The muniment room: the rolls' shelves, a ladder to them, Perrin's desk, and a table with the pass road's map. */
 function muniments(yard: Yard): void {
   const { mats, group } = yard;
   const rng = mulberry(77);
   const shelving = shelvingOf();
-  const cases = [[15.65, 3.488, -Math.PI / 2, 3.8], [15.65, 7.962, -Math.PI / 2, 4.7], [11.4, 0.35, 0, 7.4]] as const;
-  for (const [x, z, turn, wide] of cases) {
+  const cases = [[15.65, 3.488, -Math.PI / 2, 3.8, 4], [15.65, 7.962, -Math.PI / 2, 4.7, 5], [11.4, 0.35, 0, 7.4, 5]] as const;
+  let cased = 0;
+  for (const [x, z, turn, wide, shelves] of cases) {
+    // (the first a shelf lower, under its window's sill)
     const node = at(yard, 'rolls', x, z, turn);
     if (turn) node.position.x = INSIDE.x;
     else node.position.z = INSIDE.thick / 2;
-    bookcase(node, mats, wide, 0.12, 0.46, 6);
+    bookcase(node, mats, wide, 0.12, 0.46, shelves + 1);
     node.updateMatrix();
-    for (let k = 0; k < 5; k++) for (const [from, to] of bookBays(wide)) shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, 0.17 + k * 0.46, 0.41, rng);
+    for (let k = 0; k < shelves; k++) {
+      bookBays(wide).forEach(([from, to], bay) => {
+        // (rolls and deeds kept together, a bay's low shelves and its high ones, and books between)
+        const kept = keptOn(cased, bay, k), y = 0.17 + k * 0.46;
+        if (kept === 'rolls') pigeonholes(node, mats, { from, to, y }, cased * 40 + bay * 7 + k);
+        else if (kept === 'deeds') deedBoxes(node, mats, { from, to, y }, cased * 40 + bay * 7 + k);
+        else shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, y, 0.41, rng);
+      });
+    }
+    cased++;
     standing(node, group, yard.obstacles, { h: 2.4 });
   }
   shelveAsOne(group, shelving);
@@ -234,16 +254,16 @@ function chamber(yard: Yard): Node {
   const linen = at(yard, 'linen table', lx, lz);
   joined(linen, mats, 1.7, 0.8, 0.86);
   linenThings(linen, mats, 0.86);
-  block(linen, 0.31, 0.014, 0.46, -0.155, 0.861, -0.14, mats.canvas);
+  foldedUp(linen, mats, 'linen', 0.31, 0.46, 0.0135, 1, -0.155, 0.863, -0.14);
   const corner = new Node();
   corner.name = 'linen fold';
   corner.position.set(0, 0.88, -0.14);
   linen.add(corner);
-  block(corner, 0.285, 0.012, 0.46, 0.143, -0.014, 0, mats.canvas);
-  block(corner, 0.016, 0.016, 0.458, 0.248, -0.016, 0, mats.blue);
+  foldedUp(corner, mats, 'linen', 0.285, 0.46, 0.0125, 1, 0.143, -0.014, 0);
   keepApart(corner);
   standing(linen, group, yard.obstacles);
   rug(group, mats, 11.2, -7.6, 3.6, 2.6, 'indigo');
+  rug(group, mats, lx, lz - 0.1, 3.3, 2.1, 'madder');
   return corner;
 }
 
