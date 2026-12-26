@@ -130,9 +130,9 @@ function pattern(c: Brush, woven: boolean) {
 
 /** Dress the windows and mantel without changing the collision footprint of the room. */
 export function cottageDetails(id: Cottage, group: Node, M: Mats, colours: Material[]) {
-  for (const window of HOUSES[id].windows ?? []) {
-    const wall = onWall(group, id, window.side, window.x);
-    curtains(wall, M, colours[id === 'gardener' ? 1 : 0], window.low, window.high);
+  for (const opening of HOUSES[id].windows ?? []) {
+    const wall = onWall(group, id, opening.side, opening.x);
+    curtains(wall, M, colours[id === 'gardener' ? 1 : 0], opening.low, opening.high);
   }
   const mount = piece(onWall(group, id, 'back'), 'mantel decoration');
   mount.position.z = 0.635;
