@@ -1,13 +1,13 @@
 // Odo's study furniture and astronomical instruments.
 import { Node } from '../../../engine/api/index.ts';
 import { sphere } from '../../../engine/api/shapes/index.ts';
-import { box, drum } from '../../../world/rooms';
+import { box, drum, keepApart } from '../../../world/rooms';
 import {
   bar, bead, cord, disk, drawer, flower, group, hoop, leg, notes, panel, part, plinth, rim,
   sides, soft, tau, turned, vase, type Paint,
 } from './joineryKit';
 
-export function clock(g: Node, m: Paint) {
+export function clock(g: Node, m: Paint, live = false) {
   plinth(g, .671, .49);
   soft(g, m.walnut, 0, .287, 0, .597, .379, .426, .024);
   plinth(g, .611, .436, .466);
@@ -32,10 +32,15 @@ export function clock(g: Node, m: Paint) {
     }
     for (let i = 0; i < 6; i++) bar(wheel, m.brass, .006, [0, 0, 0], [r * Math.sin(i * tau / 6), r * Math.cos(i * tau / 6), 0]);
     bead(wheel, m.gilt, 0, 0, 0, .014);
+    wheel.name = x < 0 ? 'Great wheel' : 'Pinion';
+    if (live) keepApart(wheel, true);
   }
-  bar(g, m.gilt, .011, [0, 1.611, .222], [.025, .781, .222]);
-  bead(g, m.brass, .025, .776, .226, .107).scale.z = .17;
-  flower(g, .025, .776, .25, .083, 12);
+  const pendulum = group(g, 0, 1.611, .222);
+  pendulum.name = 'Pendulum';
+  bar(pendulum, m.gilt, .011, [0, 0, 0], [.025, -.83, 0]);
+  bead(pendulum, m.brass, .025, -.835, .004, .107).scale.z = .17;
+  flower(pendulum, .025, -.835, .028, .083, 12);
+  if (live) keepApart(pendulum, true);
   plinth(g, .635, .465, 1.547);
   soft(g, m.walnut, 0, 1.882, 0, .59, .535, .422, .041);
   plinth(g, .656, .468, 2.116);
@@ -46,7 +51,12 @@ export function clock(g: Node, m: Paint) {
   bead(g, m.brass, 0, 2.311, 0, .052);
   disk(g, m.clock, 0, 1.889, .215, .242);
   hoop(g, 0, 1.889, .216, .249, .015);
-  for (const [x, y] of [[-.105, .068], [.096, .14]]) bar(g, m.ebony, .009, [0, 1.889, .233], [x, 1.889 + y, .233]);
+  for (const [x, y] of [[-.105, .068], [.096, .14]]) {
+    const hand = group(g, 0, 1.889, x < 0 ? .227 : .246);
+    hand.name = x < 0 ? 'Hour hand' : 'Minute hand';
+    bar(hand, m.ebony, .009, [0, 0, 0], [x, y, 0]);
+    if (live) keepApart(hand, true);
+  }
   bead(g, m.brass, 0, 1.889, .239, .024);
   disk(g, m.silk, 0, .285, .216, .145);
   flower(g, 0, .285, .22, .064, 12);
@@ -132,7 +142,7 @@ export function bureau(g: Node, m: Paint) {
   }
 }
 
-export function globe(g: Node, m: Paint) {
+export function globe(g: Node, m: Paint, live = false) {
   turned(g, m.walnut, 0, 0, 0, [[.255, 0], [.266, .054], [.216, .086], [.12, .106], [.091, .166], [.04, .313], [.104, .438], [.104, .471]]);
   for (const y of [.062, .421]) rim(g, y, y < .1 ? .246 : .098);
   for (let i = 0; i < 3; i++) {
@@ -144,16 +154,19 @@ export function globe(g: Node, m: Paint) {
   }
   const axis = group(g, 0, .866, 0);
   axis.rotation.z = -.386;
-  part(axis, sphere(.365, 48, 32), m.map, 0, 0, 0).rotation.y = -.94;
+  const earth = group(axis, 0, 0, 0);
+  earth.name = 'Charted seas';
+  part(earth, sphere(.365, 48, 32), m.map, 0, 0, 0).rotation.y = -.94;
   bar(axis, m.brass, .016, [0, -.441, 0], [0, .441, 0]);
   for (const s of sides) {
     bead(axis, m.gilt, 0, s * .43, 0, .029);
     rim(g, .866 + .022 * s, .431, .01);
   }
   hoop(axis, 0, 0, 0, .402, .014);
-  for (const s of sides) rim(axis, .153 * s, .333, .004);
-  rim(axis, 0, .365, .005);
-  for (let j = 0; j < 3; j++) hoop(axis, 0, 0, 0, .366, .003).rotation.y = j * tau / 6;
+  for (const s of sides) rim(earth, .153 * s, .333, .004);
+  rim(earth, 0, .365, .005);
+  for (let j = 0; j < 3; j++) hoop(earth, 0, 0, 0, .366, .003).rotation.y = j * tau / 6;
+  if (live) keepApart(earth, true);
   // (each mark reaches both rings: a small bead hung between them)
   for (let i = 0; i < 48; i++) {
     const mark = bead(g, m.brass, .43 * Math.sin(tau * i / 48), .866, .43 * Math.cos(tau * i / 48), .013);

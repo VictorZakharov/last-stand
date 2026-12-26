@@ -77,6 +77,7 @@ import { initPvp, renderPvp } from './ui/pvpMenu';
 import { flippingGlass, glassArmWeight, updateHourglass } from './game/hourglass';
 import { drawingCup, stillArmWeight, updateStill } from './furniture/game/copperStill';
 import { beforeFlights, updateFlights } from './furniture/game/homeFlight';
+import { updateMechanisms } from './furniture/game/mechanisms';
 import { handOverOn } from './ui/screens/artifact/handOver';
 import { chessOpen, chessShift } from './ui/screens/chess/chess';
 import { closeTalk, welcoming } from './ui/screens/talk/talk';
@@ -1896,6 +1897,7 @@ function update(dt: number, draw = true): void {
   beforeFlights();
   G.arena.update(dt, G.time, draw); perfLap('arena');
   if (draw) updateFlights();
+  if (draw) updateMechanisms();
   updateEffects(dt); perfLap('effects');
   updateLights(dt); perfLap('lights');
   particles.update(dt); perfLap('particles');

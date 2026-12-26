@@ -17,6 +17,10 @@ Keep module notes alphabetical, one bullet per module with its name in backticks
   canaries hold a part's own state off every frame (`lab.beforeFrame`): a piece stored (`pieceHidden`, through
   `userData.stored`: the rooms show and hide every piece each frame, so `visible` set once is undone), the shop's
   clock held short of a delivery (`clockShort`) or stopped (`clockHeld`).
+- `uiFurnitureMechanisms.ts`: `furnitureMechanisms` uses each placed model twice during one turn, checks
+  that its visible joints move and return to rest, then stores it. The canary hides the first piece.
+  `furnitureMarinerFilm` and `furnitureStarsFilm` capture 30 fps at 1152x648 with Use at 0.4 s.
+  Pair the films with `lab sound windBeacon,windClock,windOrrery,windTideGlobe,windVoyager`.
 - `uiFurnitureOrder.ts`: the order played from Odo's list (`furniture`, and `furnitureDirections`, `Arrival`,
   `Tour`, `Showcase`, `OrderFilm` for what each follows past it); `film` turns the preview over 60 frames and
   pictures every receipt, the rest turn it in a frame. Each finish is picked from its surface's tray of samples (since

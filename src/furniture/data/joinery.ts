@@ -37,6 +37,17 @@ function interactive(interaction: string, name: string, line: string, w: number,
 export const birds = ['aviary', 'macaw', 'blueTit', 'barnOwl'] as const;
 export type Pavilion = typeof birds[number];
 
+// The existing commissions keep their prices. The same verb appears on the card and at home.
+export const mechanisms = {
+  beacon: { verb: 'Kindle starlight', tall: 1.63 },
+  clock: { verb: 'Strike twelve', tall: 2.36 },
+  orrery: { verb: 'Wind the planets', tall: 1.65 },
+  tideGlobe: { verb: 'Chart a course', tall: 1.31 },
+  voyager: { verb: 'Set sail', tall: 1.64 },
+};
+export type Mechanism = keyof typeof mechanisms;
+export const mechanismIds = Object.keys(mechanisms) as Mechanism[];
+
 const bed = HOME_LOFT.bed;
 const bedW = bed.x1 - bed.x0, bedD = bed.z1 - bed.z0;
 
@@ -111,6 +122,7 @@ export const CATALOGUE = {
   vigil: piece('Vigil lamp', 'Seven warm lights on scrolling arms of blackened brass.', 0.92, 0.57, 3, 'rare'),
   bower: piece('Wisteria arch', 'Hanging sprays of lilac over a lattice planted in two urns.', 1.63, 0.77, 4, 'epic'),
 } satisfies Record<string, ReturnType<typeof piece>> & Partial<Record<DecorId, never>>;
+for (const id of mechanismIds) CATALOGUE[id].interaction = mechanisms[id].verb;
 export type Design = keyof typeof CATALOGUE;
 export const designs = Object.keys(CATALOGUE) as Design[];
 export const isDesign = (id: string): id is Design => Object.hasOwn(CATALOGUE, id);

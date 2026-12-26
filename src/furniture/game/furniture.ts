@@ -1,5 +1,5 @@
 // The editor, save reader and visitor all judge the same floor plan, in metres.
-import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, type Finish } from '../data/joinery';
+import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, mechanismIds, type Finish } from '../data/joinery';
 import { HERO_RADIUS } from '../../data/balance';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { HOUSE_OBJECTS, insideOf, sceneBounds } from '../../data/houses';
@@ -42,7 +42,7 @@ export const level = (p: { loft?: boolean }) => p.loft ? LOFT.top : 0;
 export function fixtures() {
   const on: Record<string, FurnitureId> = {
     warTable: 'war', hourglass: 'war', chest: 'chest', homeChess: 'chess', homeWordwatch: 'wordwatch', homeStill: 'kettle',
-    lantern: 'lantern', ...Object.fromEntries(birds.map(id => [id, id])),
+    lantern: 'lantern', ...Object.fromEntries([...birds, ...mechanismIds].map(id => [id, id])),
     ...Object.fromEntries(Object.entries(supports).map(([spot, id]) => [spotObjectId(spot as keyof typeof supports), id])),
   };
   return HOUSE_OBJECTS.filter(o => (o.room === 'home' || o.room === 'records') && on[o.id])
