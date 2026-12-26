@@ -95,6 +95,9 @@ export function spread(lines: string[], problems: string[]): void {
     + `the shelves from ${spots.size} spots`);
   lines.push(`the spots: ${heroSpots().map((sp, i) => `${sp.stand.x.toFixed(2)},${sp.stand.y.toFixed(2)}`
     + `${reachableSpots(i) ? '' : ' (no way)'}`).join('; ')}`);
+  const left = readerOf(G.player)?.rounds.slots.filter((slot) => !heroSlots().includes(slot)) ?? [];
+  const stands = new Set(left.map(({ stand }) => `${stand.x.toFixed(1)},${stand.y.toFixed(1)}`));
+  lines.push(`${left.length} more Hollis takes and a hero has no room or no way for: ${[...stands].join('; ') || 'none'}`);
   if (spots.size < SPREAD.fewest) {
     problems.push(`${SPREAD.studies} studies read at ${spots.size} spots of the shelves, under ${SPREAD.fewest}`);
   }
