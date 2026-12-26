@@ -20,9 +20,9 @@ Last, it reads what one who comes into the library late is told of it (`headless
 books were before the rounds and then to how they are after them, each must stand or lie where he left it.
 
 - `--rounds browse,keep,restock,tidy,globe,uneven,loop`: these alone. `loop` is his reading at his table, its 64
-  seconds read by `lab scholar`'s own measure in 20: his joints, the page he turns, his fingers, his sleeves. `uneven` is a browse on frames of 8, 33, 16 and
-  50 ms, judged by how fast his joints and his hips change their speed (a joint's turn a frame is judged on the
-  game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
+  seconds read by `lab scholar`'s own measure in 20: his joints, the page he turns, his fingers, his sleeves.
+  `uneven` is a browse on frames of 8, 33, 16 and 50 ms, judged by how fast his joints and his hips change their
+  speed (a joint's turn a frame is judged on the game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
   rounds run alone hid a knee's jump. `grips`, asked for by name, takes a book at every spot of the cases: minutes.
 - `--legs`: the worst of each beat in a few seconds: his joints' turning, his hips, his feet's sliding, how deep they
   stand in the floor, how far apart they are and how far off his sat pose, his boots out of his coat and where, how fast
