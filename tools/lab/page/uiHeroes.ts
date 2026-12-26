@@ -108,7 +108,8 @@ function hallHeroes(): Map<string, Node> {
   for (const object of G.scene.children) {
     if (object.visible && object.name.startsWith('hero ')) heroes.set(object.name.slice(5), object);
   }
-  return heroes;
+  // The focused model can finish first. Read the plinths left to right for both drag distance and direction.
+  return new Map([...heroes].sort(([, a], [, b]) => a.position.x - b.position.x));
 }
 
 /** Where `hero` shows on the screen. */

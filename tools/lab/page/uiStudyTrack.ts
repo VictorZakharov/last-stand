@@ -24,8 +24,8 @@ const AROUND = ['#touch-village .tv-use', '#touch-village .tv-bag', '#touch-vill
 const FOE: EnemyId = 'imp';
 /** Use's words at their longest as the row shows them: a held door's, on the house with the longest name */
 const USE_SAYS = 'Hold · Enter the House of Records';
-/** the most frames the library is waited for */
-const ROOM_FRAMES = 900;
+/** Real time for a first visit to build the room and seat Hollis, as in medallionGift. */
+const ROOM_MS = 30000;
 /** frames for the tracker to be shown and placed, and for Use's words to be laid out */
 const SHOW_FRAMES = 3;
 /** frames he walks on before the tracker's place is read again */
@@ -49,7 +49,12 @@ export async function intoStudy(lab: Lab): Promise<void> {
     const out = outsideOf('library');
     G.player.pos.set(out.x, G.player.pos.y, out.z);
     enterRoom('library');
-    await lab.until(() => G.arena.room === 'library', ROOM_FRAMES, 'the library never opened');
+  }
+  const deadline = window.__labClock.realNow() + ROOM_MS;
+  while (G.arena.room !== 'library') {
+    if (window.__labClock.realNow() >= deadline) throw new Error('lab: the library never opened');
+    await lab.step(1);
+    await window.__labClock.realFrame();
   }
   if (!beginStudy(FOE)) throw new Error('lab: ui: no study could be begun in the library');
   await lab.step(SHOW_FRAMES);

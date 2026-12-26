@@ -9,7 +9,7 @@
 import { CONTROLS, SHORT, TOUCH, mediaQuery } from './controlsSheet';
 import { BRASS_BUTTONS } from './coopArt';
 import { recordWell } from './chronicleArt';
-import { boundTabs } from './pauseArt';
+import { bevel } from './pauseArt';
 import { accent } from './diagFrame';
 import { brackets, headLine, heroColour, KEY_DARK, pip, rhombus, shade } from './heroesPaint';
 import { STATS, TABS, css } from './lobbySheet';
@@ -242,10 +242,12 @@ const PANEL: Sheet = [
     return { ...room, position: 'absolute', width: panelWidth(), inset: [gut(), gut() + safe().right, gut(), 'auto'] };
   }, look: { fill: ['#27190de8', '#0a0705f5'], radial: { y: 0, stop: .7 } }, marks: brackets },
   ...TABS,
-  ...boundTabs,
-  { at: '.hs-pagetabs', box: { shrink: 0, margin: 0 } },
-  { at: '.hs-pagetabs .tab', box: { padding: [8, 6] }, text: { size: 14, spacing: 1 } },
+  // Equipment and Attributes take more room than Hero and Look. Edge each key at its measured width.
+  { at: '.hs-pagetabs', box: { shrink: 0, margin: 0, border: 0 } },
+  { at: '.hs-pagetabs .tab', box: { padding: [8, 4], border: 0 }, paint: bevel,
+    look: { fill: ['#2a1b0f', '#0d0805'], radius: 5 }, text: { size: 14, spacing: .5, color: '#d3bfa2' } },
   { at: '.hs-pagetabs .tab.active', text: (element) => ({ color: heroColour(element) }),
+    look: { fill: ['#603916', '#281407'] },
     marks: [{ inset: [0, 0, 'auto', 0], bar: { height: 2, fill: heroColour } }] },
   { at: '.hs-pages', flex: true, box: { direction: 'column', grow: 1, minHeight: 0 } },
   { at: '.hs-page', flex: true, box: { direction: 'column', grow: 1, basis: 0, minHeight: 0 } },

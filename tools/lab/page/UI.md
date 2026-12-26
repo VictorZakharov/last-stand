@@ -157,7 +157,9 @@ place, never at the end.
   as `.kit-mirror *` takes every transition off, and its loop runs on a child of the glow, cancelled as it's
   put back. Its store is read seen by `seenOf` (as `uiExchange.ts`'s): a kit panel's element is out of sight
   and always "visible" to `checkVisibility`.
-- `uiHeroes.ts`, `uiStates/heroes.ts`: the canary names each of its plants it missed (`heroesCanaryMissed`): said
+- `uiHeroes.ts`, `uiStates/heroes.ts`: read the heroes by their plinths' X. On a cold boot the warrior joined the
+  scene before the mage on his left, which reversed the drag's sign and its expected destination.
+  The canary names each of its plants it missed (`heroesCanaryMissed`): said
   together as "not all seen", a whole run's miss couldn't be told. The choice off the hero is planted through the
   game's own hold (`CHOICE_PLACE.aside` in `src/ui/heroSelect.ts`, half his height): the game places the choice by
   its transform every frame and the kit reads its place from that alone, so a transform planted on the page was put
@@ -412,6 +414,8 @@ place, never at the end.
 - `uiStudyCards.ts`, `uiStates/studyCards.ts`: each card that comes by itself at the top's middle shown over a study's
   tracker, the report's prompt asked for as the game asks and the others by their class. A new one joins the game's
   `TOP_CARDS`. `uiStates/cardsTogether.ts` shows every two of them at once: none over another, both in the window.
+- `uiStudyTrack.ts`: give the browser frames on first entry. On a cold boot the library opened after the lab had
+  stepped all 900 frames of its wait, leaving the next check inside the library.
 - `uiTouch.ts`: `touchMode` taps the world where the mouse finds nothing of the village's to use (`clearTap`). At a
   phone's size its one spot lay on the campfire he may start beside: Play together opened over `skillTipsTouch`'s book
   and `buttonsTouch`'s buttons (#1632).
