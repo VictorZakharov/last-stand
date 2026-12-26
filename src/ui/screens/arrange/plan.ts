@@ -12,6 +12,9 @@ import { furnitureNode, poseFurniture, unpackFurniture } from '../../../furnitur
 import { showHomeFloor } from '../../../game/rooms';
 import { homeDecor } from '../../../world/homeDecor';
 import { blendLoft } from '../../../world/homeLoftLive';
+import { dressHouse } from './cutaway';
+
+let cutaway: ReturnType<typeof dressHouse> | undefined;
 
 /** The normal room fog is tuned to a hero's view. A portrait camera can be over 40 m away.
  *  Restore it and the room's ordinary lighting when the player takes the camera back. */
@@ -23,6 +26,7 @@ export function stageHouse(): () => void {
   scene.fog = null;
   scene.environmentIntensity = .48;
   room.arranging = standsAloft() ? 'loft' : 'ground';
+  cutaway = dressHouse(room);
   AHEAD.propsRev++;
   frameHouse(0);
   return () => {
@@ -32,6 +36,8 @@ export function stageHouse(): () => void {
     if (G.player === hero) hero.show(shown);
     if (room.group.visible) scene.environmentIntensity = environmentIntensity;
     room.arranging = undefined;
+    cutaway?.release();
+    cutaway = undefined;
     blendLoft(0);
     AHEAD.propsRev++;
   };
@@ -62,7 +68,9 @@ function pose(v: View) {
   view = v;
   const { look, yaw, pitch, distance, fov } = v;
   const pos = new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  stageCamera({ pos: pos.multiplyScalar(distance).add(look), look, fov }, true);
+  pos.multiplyScalar(distance).add(look);
+  stageCamera({ pos, look, fov }, true);
+  cutaway?.cut(pos, v.loft > 0);
 }
 
 export function glideHouse(dt: number): void {
