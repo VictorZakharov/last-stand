@@ -20,7 +20,7 @@ import { makeItem } from '../../../src/loot/items';
 import { role } from '../../../src/net/role';
 import { session } from '../../../src/net/session';
 import type { Item, RarityId, Slot } from '../../../src/types';
-import { showDecision } from '../../../src/ui/hud';
+import { renderSpoils, showDecision } from '../../../src/ui/hud';
 import * as menus from '../../../src/ui/menus';
 import { groundHeight } from '../../../src/world/arena';
 import { foesAhead, pressing, skillNamed } from './cast';
@@ -328,6 +328,9 @@ async function choice(lab: Lab): Promise<Pictured> {
   for (const animation of box.getAnimations({ subtree: true })) animation.finish();
   const pictured = await lab.screen('choice', [`the choice after wave ${run.wave}, ${BAG.length} items in the bag`]);
   closeDecision();
+  // (the bag emptied: left full, the party's pictures after it showed its spoils)
+  run.bag = [];
+  renderSpoils();
   return pictured;
 }
 
