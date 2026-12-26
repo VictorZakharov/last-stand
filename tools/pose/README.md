@@ -27,6 +27,7 @@ npm run pose -- --keeper sweep --from sweep --after 30 --then stoke --film      
 npm run pose -- --farm stockman --seconds 7 --views front,left,right --film       # the river bucket, drawn and poured
 npm run pose -- --farm stockman --from supper --seconds 7.8 --near mug --views front,left --at 2.9,6.31,6.78 # peg, order, bench and sip, condensed
 npm run pose -- --farm marketGardener --from story --seconds 34 --views front,left --at 1.6,3.3,6.2,7.9,11.7,25.3 # hands and forearms over the long table
+npm run pose -- --keeper pail --seconds 5.6 --views front,left,right --film       # study a lift, carry and stop
 ```
 
 `--from` is the step it begins at (`npm run lab -- keeperday --trace` names them), `--after` frames into it, and

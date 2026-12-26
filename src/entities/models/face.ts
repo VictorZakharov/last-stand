@@ -835,6 +835,17 @@ const VARIANTS = {
     neckW: 44, neckCol: [47, 56], neckCords: 0.8, hollow: 0, cheek: 1.18 },
     L: { skin: [0.78, 0.54, 0.41], hair: [0.24, 0.09, 0.05], streak: [0.46, 0.21, 0.1], age: 0.22, brows: 0.65,
       freckles: 1, browArch: 1.4, lipTint: 1.22, flush: 1.38 } },
+  // The work cottages. The children's shorter jaws and higher hairlines are paired with a larger head/body ratio.
+  mara: { base: 'mage', F: { jaw: 42, chin: 9, noseLen: 47, eyeOpen: 3.4, cheek: 1.32, brow: 0.74, browFrown: 0, lips: 1.15 },
+    L: { hair: [0.24, 0.105, 0.06], streak: [0.56, 0.34, 0.21], grey: 0.21, age: 0.52, browArch: 1.48, brows: 0.66, lipTint: 1.24, freckles: 0.45 } },
+  pip: { base: 'mage', F: { jaw: 37, chin: 7, lowerW: 53, noseLen: 38, noseW: 11, cheek: 1.34, eyeOpen: 4.4, brow: 0.58, browFwd: 3, browFrown: 0 },
+    L: { hair: [0.44, 0.19, 0.06], streak: [0.66, 0.37, 0.14], age: 0, folds: 0, brows: 0.55, freckles: 1, pores: 0.32 } },
+  ena: { base: 'mage', F: { jaw: 38, chin: 8, noseLen: 45, eyeOpen: 3.9, iris: [0.24, 0.34, 0.23], cheek: 1.18, brow: 0.64, browFrown: 0, lips: 1.26 },
+    L: { skin: [0.7, 0.47, 0.36], hair: [0.135, 0.07, 0.04], streak: [0.34, 0.16, 0.09], age: 0.05, folds: 0, brows: 0.63, browArch: 1.6, lipTint: 1.32 } },
+  nessa: { base: 'mage', F: { jaw: 44, chin: 10, noseLen: 51, noseW: 14, cheek: 1.14, brow: 0.87, browFrown: 1.1, eyeOpen: 3.2, lips: 1.15 },
+    L: { skin: [0.61, 0.41, 0.31], hair: [0.11, 0.07, 0.052], streak: [0.48, 0.36, 0.25], grey: 0.24, age: 0.56, brows: 0.82, browArch: 1.38, lipTint: 1.23 } },
+  lark: { base: 'mage', F: { jaw: 36, chin: 6, lowerW: 54, noseLen: 39, noseW: 10, eyeOpen: 4.3, cheek: 1.27, brow: 0.5, browFwd: 3, browFrown: 0, iris: [0.31, 0.4, 0.53] },
+    L: { hair: [0.36, 0.23, 0.1], streak: [0.58, 0.44, 0.23], age: 0, folds: 0, pores: 0.28, freckles: 0.46, brows: 0.46, browArch: 1.4 } },
   // a scarred veteran (PR #551, the owner's "Warrior: a scarred veteran's face"): a broad jaw, a heavy jutting brow drawn
   // into a frown over narrowed deep-set eyes, a nose broken once, weathered and ruddy, lined, a little grey in the
   // stubble, and an old scar down through the left brow onto the cheekbone

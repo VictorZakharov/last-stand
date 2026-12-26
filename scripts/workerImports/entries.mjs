@@ -75,9 +75,12 @@ export const ENTRIES = {
       'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
     },
   },
+  // The cottage shells and furniture are built apart. The page puts the same people indoors and outdoors.
+  'src/world/houses/apiary.ts': { held: true, allowed: {} },
   // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not
   // the village's build, and its chairs drawn by the page (engine/chairField.ts), never built here.
   'src/world/houses/chairs.ts': { held: true, allowed: {} },
+  'src/world/houses/dyehouse.ts': { held: true, allowed: {} },
   // Held: the stash's chest, the curios and their names, and the loft's thinning are its life's
   // (world/roomLives/home.ts, world/homeLoftLive.ts), laid by the builder as data (#1506).
   'src/world/houses/home.ts': { held: true, allowed: {} },
@@ -87,6 +90,8 @@ export const ENTRIES = {
   // Held: Odo, his shop's opening and his dust are its life's (world/roomLives/merchant.ts), its coin a module of
   // its own (entities/models/coin.ts), and the arms it lays take their shapes from models/shapes.ts (#1506).
   'src/world/houses/merchant.ts': { held: true, allowed: {} },
+  'src/world/houses/orchard.ts': { held: true, allowed: {} },
+  'src/world/houses/pottery.ts': { held: true, allowed: {} },
   // Held: its boards, plates and pages written from the game, its trophies' lives and cards, the hourglass, the sea's
   // look, the circlet and the medallion are its life's (world/roomLives/records.ts), found by name (#1506).
   'src/world/houses/records.ts': { held: true, allowed: {} },

@@ -1,0 +1,144 @@
+// Local, distance-limited dialogue. A door or a foreground conversation cuts off even a pending fetch.
+import { audioContext, effectsOutput, guard, noise, thump, voice } from '../core/audio';
+import { SAYINGS, type Remark, type Resident } from '../data/neighbourTalk';
+import { Vec3 } from '../engine/api/index.ts';
+import { G } from '../state';
+import { anchorLabel, textArt } from '../ui/floaters';
+import { ORDER, type Label } from '../ui/overlay/layer';
+import { OUTLINE } from '../ui/overlay/paint';
+import type { Task } from '../world/neighbourDay';
+import type { Neighbour } from '../world/neighbourModel';
+import { rest } from './hollis/poses';
+import { articulate, speaking } from './speech';
+
+const clips = import.meta.glob<string>('./neighbours/*.mp3', { eager: true, query: '?url&no-inline', import: 'default' });
+export const takeUrl = (id: Resident, topic: Remark, index: number) => clips['./neighbours/' + id + '-' + topic + index + '.mp3'];
+export const mouthOf = (buffer: AudioBuffer) =>
+  articulate(buffer, (_, open) => ({ open, round: open * 0.21, smile: 0, brow: 0 }));
+const bags = new Map<string, number[]>();
+const last = new Map<string, number>();
+function choose(id: Resident, topic: Remark) {
+  const key = id + topic;
+  let bag = bags.get(key);
+  if (!bag?.length) {
+    bag = SAYINGS[id][topic].map((_, index) => index);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const n = Math.floor(Math.random() * (i + 1));
+      [bag[n], bag[i]] = [bag[i], bag[n]];
+    }
+    if (last.get(key) === bag[bag.length - 1]) bag.reverse();
+    bags.set(key, bag);
+  }
+  const next = bag.pop()!;
+  last.set(key, next);
+  return next;
+}
+
+const position = new Vec3(), right = new Vec3(), difference = new Vec3();
+let label: Label | undefined;
+let line: {
+  body: Neighbour; until: number; abort: AbortController;
+  sound?: {
+    source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; start: number;
+    pose: ReturnType<typeof articulate>
+  };
+} | null = null;
+
+export function silenceNeighbours() {
+  if (!line) return;
+  line.abort.abort();
+  line.sound?.source.stop();
+  line.body.say(rest);
+  if (label) label.alpha = 0;
+  line = null;
+}
+
+export function updateRemark() {
+  if (!line) return;
+  if (G.time > line.until || speaking() || !line.body.j.root.visible) return silenceNeighbours();
+  const { body, sound } = line;
+  if (!sound) return;
+  const now = sound.source.context.currentTime;
+  difference.copy(body.j.root.position).sub(G.player.pos);
+  const d = Math.max(1, difference.length());
+  right.set(1, 0, 0).applyQuaternion(G.camera.quaternion).setY(0).normalize();
+  sound.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, difference.dot(right) / d)), now, 0.05);
+  sound.gain.gain.setTargetAtTime(Math.max(0, Math.min(1, (8 - d) / 6)), now, 0.05);
+  body.say(sound.pose(now - sound.start));
+}
+
+/** The caller pairs an answer with the index of the question heard. */
+export function remark(body: Neighbour, topic: Remark, answer?: number): number | undefined {
+  if (line || speaking()) return;
+  const { id } = body;
+  const index = answer ?? choose(id, topic);
+  const words = SAYINGS[id][topic][index];
+  if (topic === 'bump' || topic === 'hello' || topic === 'door') body.attention = 2.4;
+  label ??= anchorLabel(ORDER.tag, () => line ? line.body.j.head.getWorldPosition(position).addScaledVector(up, 0.34) : null,
+    'fade', true);
+  label.show(textArt(id[0].toUpperCase() + id.slice(1) + '  ·  ' + words, {
+    face: 'body', size: 16, weight: 600, color: '#faeac6', shadows: OUTLINE,
+  }));
+  label.alpha = 1;
+  const abort = new AbortController();
+  line = { body, until: G.time + 2.8, abort };
+  const url = takeUrl(id, topic, index);
+  const ctx = audioContext(), out = effectsOutput();
+  if (ctx && out && url) void (async () => {
+    try {
+      const response = await fetch(url, { signal: abort.signal });
+      if (!response.ok) return;
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (!line || abort.signal.aborted || speaking()) return;
+      const source = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
+      source.buffer = buffer;
+      source.connect(gain).connect(pan).connect(out);
+      source.onended = () => { source.disconnect(); gain.disconnect(); pan.disconnect(); };
+      const pose = mouthOf(buffer);
+      line.until = Math.max(line.until, G.time + buffer.duration);
+      line.sound = { source, gain, pan, pose, start: ctx.currentTime };
+      gain.gain.value = 0;
+      updateRemark();
+      source.start();
+    } catch { /* A missing offline take still has its caption. */ }
+  })();
+  return index;
+}
+const up = new Vec3(0, 1, 0);
+
+/** Contact sounds on the stroke, the bail's swing, the step or the first pull of a chair. */
+export const choreSound = guard((task: Task, distance: number) => {
+  const level = Math.max(0, 1 - distance / 6);
+  const grain = 0.92 + Math.random() * 0.16;
+  if (task === 'sit') {
+    noise({ dur: 0.34, freq: 590 * grain, sweep: 252, gain: 0.082 * level, attack: 0.07, q: 7.4 });
+  }
+  if (task === 'walk' || task === 'carry') {
+    noise({ dur: 0.13, freq: 1210 * grain, sweep: 362, gain: 0.035 * level, attack: 0.009 });
+  }
+  const wash = task === 'fill' || task === 'carry' || task === 'drink';
+  if (wash || task === 'wipe' || task === 'scrub' || task === 'sew') {
+    const wet = task === 'fill';
+    noise({
+      dur: wet ? 0.48 : 0.21, freq: grain * (wash ? 620 : 2700), sweep: wash ? 1740 : 880,
+      gain: (wet ? 0.096 : 0.037) * level, attack: 0.042, q: wash ? 2.8 : 0.82
+    });
+  }
+  if (task === 'sew' || task === 'wipe' || task === 'scrub') return;
+  const v = voice(0, 0.08);
+  const tap = task === 'stir' || task === 'toast';
+  if (tap) {
+    // Two short ceramic resonances over the impact.
+    for (const frequency of [1087, 1721]) {
+      const ring = v.c.createGain();
+      ring.gain.setValueAtTime(0.012 * level, v.t);
+      ring.gain.exponentialRampToValueAtTime(0.00001, v.t + 0.23);
+      v.osc('sine', frequency * grain, ring);
+      ring.connect(v.out);
+    }
+  }
+  thump(v, 0, tap ? 1380 : wash ? 370 : 171, tap ? 1120 : wash ? 492 : 81, level * (tap ? 0.019 : 0.034), 0.109);
+  if (wash) thump(v, 0.112, 630, 892, level * 0.012, 0.086);
+  v.start();
+  v.stopAt(v.t + 0.31);
+}, 'detail');

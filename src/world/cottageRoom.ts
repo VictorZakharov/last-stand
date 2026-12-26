@@ -1,0 +1,360 @@
+// Four family workshops. Keep the passage between the entrance and the hearth clear in every plan.
+import { LitMaterial, Mesh, Node, Vec3, type Material } from '../engine/api/index.ts';
+import * as shapes from '../engine/api/shapes/index.ts';
+import { HOUSES } from '../data/houses';
+import { cloth, pbrMaterialMaps } from '../core/textures';
+import {
+  barrel, begin, box, built, candle, CANDLE, chandelier, CHANDELIER_DROP, RIDGE_UNDER, drum, hearth, lantern,
+  onWall, piece, rug, stool, type Build, type Mats
+} from './rooms';
+import { beaker, bowl, pitcher, tallJug } from './potForms';
+import { clayMaterial } from './pottery';
+import { standing } from './solids';
+
+const dyes = {
+  apiary: [0xbd862d, 0x364533, 0xf5d58e],
+  dyehouse: [0x872c44, 0x254359, 0xe6b570],
+  orchard: [0x496331, 0x85291a, 0xd6a846],
+  pottery: [0x276264, 0x9e4324, 0xf3d5ab],
+};
+type Home = keyof typeof dyes;
+const wool = (color: number) => new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.82), color, roughness: 0.94 });
+function cushion(g: Node, m: Material, x: number, y: number, z: number, w: number, h: number, d: number) {
+  const pad = new Mesh(shapes.roundedBox(w, h, d, 3, Math.min(h, d, w) * 0.43), m);
+  pad.position.set(x, y, z);
+  g.add(pad);
+  return pad;
+}
+
+function bed(g: Node, M: Mats, colours: Material[], small: boolean) {
+  const length = small ? 1.66 : 2.1;
+  for (const side of [-1, 1]) {
+    const end = side * length / 2;
+    box(g, length, 0.19, 0.066, 0, 0.24, side * 0.48, M.oak);
+    box(g, 0.065, side < 0 ? 0.67 : 0.31, 1, end, 0.28, 0, M.panel);
+    for (const edge of [-0.48, 0.48]) {
+      const h = side < 0 ? 1.04 : 0.7;
+      box(g, 0.085, h, 0.085, end, 0, edge, M.timber);
+      drum(g, 0.034, 0.067, 0.064, end, h, edge, M.brass);
+    }
+  }
+  cushion(g, colours[2], 0, 0.46, 0, length - 0.07, 0.19, 0.94);
+  cushion(g, colours[2], 0.32 - length / 2, 0.631, 0, 0.44, 0.17, 0.74).rotation.z = -0.12;
+  // Patchwork strips over the mattress and down both sides.
+  for (let n = 0; n < 7; n++) {
+    const w = (length - 0.62) / 7, x = (n + 0.5) * w + 0.56 - length / 2;
+    const cloth = colours[[1, 2, 0, 0, 0, 2, 1][n]];
+    cushion(g, cloth, x, 0.574, 0, w + 0.006, 0.065, 1.073);
+    for (const side of [-1, 1]) box(g, w, 0.32, 0.042, x, 0.25, side * 0.514, cloth);
+  }
+}
+
+function worktop(g: Node, M: Mats, w: number, d: number) {
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const x = (w / 2 - 0.09) * side, z = (d / 2 - 0.08) * end;
+      box(g, 0.08, 0.79, 0.08, x, 0, z, M.timber);
+      drum(g, 0.065, 0.049, 0.063, x, 0.53, z, M.oak);
+    }
+    box(g, w - 0.18, 0.086, 0.052, 0, 0.65, (d / 2 - 0.08) * side, M.oak);
+  }
+  box(g, w - 0.15, 0.044, d - 0.15, 0, 0.17, 0, M.panel);
+  for (let i = -1; i <= 1; i++) box(g, w, 0.065, d / 3 - 0.003, 0, 0.77, i * d / 3, M.oak);
+}
+
+// Everything hung over the beds goes with the front wall when the camera cuts it away.
+function bedside(id: Home, wall: Node, M: Mats, colours: Material[], side: number) {
+  if (id === 'dyehouse') {
+    // Dyed swatches, each half a repeat further along in the pattern.
+    drum(wall, 0.026, 0.026, 1.98, 0, 1.49, 0.16, M.oak).rotation.z = Math.PI / 2;
+    for (let n = -3; n <= 3; n++) {
+      const x = n * 0.249, low = 1.18 + Math.abs(n) * 0.09;
+      cushion(wall, colours[(n + 3 + (side + 1)) % 3], x, (2.48 + low) / 2, 0.164, 0.233, 2.48 - low, 0.05);
+      for (const y of [low + 0.065, low + 0.12, 2.33]) {
+        box(wall, 0.234, 0.018, 0.012, x, y, 0.192, colours[(n + 4 + (side + 1)) % 3]);
+      }
+      for (let k = -2; k <= 2; k++) drum(wall, 0.007, 0.011, 0.102, x + 0.042 * k, low - 0.1, 0.165, M.paper, 6);
+    }
+  } else if (id === 'apiary') {
+    // Comb frames. Half the cells have been capped with pale wax.
+    for (const s of [-1, 1]) {
+      box(wall, 1.84, 0.052, 0.07, 0, 1.86 + s * 0.53, 0.109, M.oak);
+      box(wall, 0.052, 1.04, 0.07, s * 0.88, 1.36, 0.109, M.oak);
+    }
+    for (let row = -2; row <= 2; row++) for (let col = -4; col <= 3; col++) {
+      const x = 0.19 * (col + 0.25 + (row % 2 ? 0.5 : 0));
+      const y = 1.89 + 0.167 * row;
+      drum(wall, 0.108, 0.108, 0.039, x, y - 0.019, 0.107, colours[0], 6).rotation.x = Math.PI / 2;
+      drum(wall, 0.089, 0.089, 0.015, x, y - 0.007, 0.128, (col + row + side) % 3 ? M.wax : M.leather, 6).rotation.x = Math.PI / 2;
+    }
+  } else if (id === 'orchard') {
+    // Split crates used as drying trays, filled with rings of apple.
+    for (const n of [-1, 0, 1]) {
+      box(wall, 1.85, 0.041, 0.291, 0, 1.29 + 0.408 * (n + 1), 0.167, M.panel);
+      for (let k = -4; k <= 4; k++) {
+        const x = k * 0.185;
+        for (let i = 0; i < 2 + (k + n + side + 8) % 4; i++) {
+          drum(wall, 0.079, 0.081, 0.039, x, 1.335 + 0.408 * (n + 1) + i * 0.041, 0.19,
+            (i + 1) % 3 ? colours[2] : colours[1], 12);
+        }
+      }
+      box(wall, 1.86, 0.043, 0.029, 0, 1.39 + 0.408 * (n + 1), 0.305, M.oak);
+    }
+  } else {
+    // Painted plates on the potters' rack.
+    for (const row of [0, 1]) {
+      const y = 1.34 + 0.55 * row;
+      box(wall, 1.89, 0.041, 0.22, 0, y, 0.16, M.oak);
+      for (const k of [-0.68, -0.22, 0.22, 0.68]) {
+        for (const [r, z, m] of [[0.21, 0.13, colours[2]], [0.178, 0.15, colours[row]],
+        [0.132, 0.17, colours[2]], [0.054, 0.19, colours[1 - row]]] as const) {
+          drum(wall, r, r * 0.92, 0.023, k, y + 0.239, z, m, 28).rotation.x = 1.46;
+        }
+      }
+      box(wall, 1.87, 0.018, 0.018, 0, y + 0.147, 0.25, M.brass);
+    }
+  }
+}
+
+function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[], clay: LitMaterial) {
+  const top = 0.835;
+  if (id === 'dyehouse') {
+    for (const x of [-0.63, 0.63]) box(table, 0.075, 1.16, 0.08, x, top, -0.17, M.timber);
+    for (const y of [0.93, 1.38, 1.9]) {
+      drum(table, 0.049, 0.049, 1.5, 0, y - 0.75, -0.17, M.oak).rotation.z = Math.PI / 2;
+    }
+    for (let n = 0; n < 41; n++) {
+      const x = 0.025 * (n - 20);
+      box(table, 0.009, 0.96, 0.009, x, 0.94, -0.131, colours[n % 5 ? 2 : 1]);
+      box(table, 0.025, 0.41, 0.018, x, 0.94, -0.118, colours[Math.floor(n / 4) % 3]);
+    }
+    for (let n = 0; n < 4; n++) {
+      const x = (n < 2 ? -1 : 1) * (0.75 + 0.17 * (n % 2));
+      drum(table, 0.034, 0.034, 0.26, x, top, 0.12, M.oak);
+      drum(table, 0.067, 0.067, 0.19, x, top + 0.022, 0.12, colours[n % 3]);
+    }
+  } else if (id === 'apiary') {
+    for (const x of [-0.72, 0.72]) box(table, 0.044, 0.98, 0.044, x, top, -0.24, M.timber);
+    box(table, 1.59, 0.042, 0.045, 0, 1.77, -0.24, M.oak);
+    for (let n = 0; n < 10; n++) {
+      const x = (n - 4.5) * 0.136, len = 0.21 + rng() * 0.2;
+      drum(table, 0.005, 0.005, 0.16, x, 1.63, -0.24, M.dark, 5);
+      drum(table, 0.025, 0.032, len, x, 1.64 - len, -0.24, M.wax);
+    }
+    for (let n = 0; n < 9; n++) drum(table, 0.042 + 0.026 * n, 0.079 + 0.026 * n,
+      0.058, -0.72, top + (8 - n) * 0.056, 0, colours[0]);
+    for (const x of [0.46, 0.69, 0.92]) {
+      drum(table, 0.083, 0.093, 0.186, x, top, 0.12, M.brass);
+      drum(table, 0.087, 0.082, 0.033, x, top + 0.186, 0.12, M.oak);
+    }
+  } else if (id === 'orchard') {
+    for (const x of [-0.38, 0.38]) box(table, 0.086, 1.17, 0.11, x, top, -0.08, M.timber);
+    box(table, 1.04, 0.125, 0.14, 0, 1.84, -0.08, M.oak);
+    drum(table, 0.048, 0.048, 0.83, 0, 1.27, -0.08, M.iron);
+    for (let n = 0; n < 10; n++) drum(table, 0.06, 0.057, 0.024, 0, 1.31 + n * 0.05, -0.08, M.brass);
+    drum(table, 0.026, 0.026, 0.73, 0, 2.03 - 0.365, -0.08, M.oak).rotation.z = Math.PI / 2;
+    for (let n = 0; n < 18; n++) {
+      const a = n * Math.PI / 9;
+      box(table, 0.081, 0.43, 0.035, 0.265 * Math.sin(a), top, 0.265 * Math.cos(a) - 0.08, M.panel).rotation.y = a;
+    }
+    for (const y of [0.88, 1.18]) drum(table, 0.289, 0.289, 0.034, 0, y, -0.08, M.iron, 24);
+    drum(table, 0.244, 0.244, 0.065, 0, 1.25, -0.08, M.oak);
+    for (const side of [-1, 1]) {
+      const fruit = new Mesh(bowl(rng), clay);
+      fruit.position.set(side * 0.75, top, 0.04);
+      table.add(fruit);
+      for (let n = 0; n < 5; n++) {
+        const x = side * 0.75 + Math.sin(n * 1.57) * (n < 4 ? 0.067 : 0);
+        const z = 0.04 + Math.cos(n * 1.57) * (n < 4 ? 0.067 : 0), y = top + (n < 4 ? 0.105 : 0.17);
+        cushion(table, colours[n % 2], x, y, z, 0.097, 0.09, 0.094);
+        drum(table, 0.004, 0.005, 0.027, x, y + 0.04, z, M.timber, 5);
+      }
+    }
+  } else {
+    drum(table, 0.072, 0.14, 0.11, 0, top, 0, M.iron);
+    drum(table, 0.315, 0.3, 0.049, 0, top + 0.11, 0, M.oak, 32);
+    for (const n of [-2, -1, 0, 1, 2]) {
+      const pot = new Mesh([beaker, tallJug, pitcher, bowl, beaker][n + 2](rng), clay);
+      pot.position.set(n ? Math.sign(n) * (0.25 + Math.abs(n) * 0.32) : 0, top + (n ? 0 : 0.159), 0);
+      table.add(pot);
+    }
+  }
+}
+
+/** The kilnhouse has bunks to leave room for drying clay. The orchard family sleeps at the back,
+ *  away from the deliveries, and the beekeepers have two narrow bays facing the fire. */
+function quarters(id: Home, side: number, b: Build, colours: Material[], clay: LitMaterial) {
+  const { g, M, obstacles, rng } = b;
+  const [hx, hz] = HOUSES[id].half;
+  const alcove = piece(g, 'quilted bed');
+  alcove.position.set((hx - 1.43) * side, 0, hz - 0.83);
+  alcove.rotation.y = side > 0 ? Math.PI : 0;
+  const quilt = side > 0 ? colours : [colours[1], colours[0], colours[2]];
+  if (id === 'pottery') {
+    if (side < 0) {
+      bed(alcove, M, quilt, false);
+      const loft = piece(alcove, 'upper bunk');
+      loft.position.y = 1.07;
+      bed(loft, M, colours, false);
+      for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
+        box(alcove, 0.093, 1.16, 0.093, x, 0.43, z, M.oak);
+      }
+      for (const x of [0.39, 0.84]) box(alcove, 0.049, 1.78, 0.054, x, 0, -0.625, M.oak);
+      for (let n = 1; n <= 6; n++) box(alcove, 0.42, 0.045, 0.052, 0.615, n * 0.26, -0.625, M.panel);
+      box(alcove, 1.41, 0.059, 0.041, -0.34, 1.87, -0.51, M.oak);
+    } else {
+      alcove.name = 'drying shelves';
+      worktop(alcove, M, 2.08, 0.92);
+      for (const row of [-1, 1]) for (let n = -2; n <= 2; n++) {
+        const pot = new Mesh((row < 0 ? pitcher : bowl)(rng), clay);
+        pot.position.set(n * 0.36, 0.835, 0.21 * row);
+        alcove.add(pot);
+      }
+      for (const x of [-0.67, 0, 0.67]) {
+        cushion(alcove, M.leather, x, 0.34, 0, 0.51, 0.283, 0.65);
+        box(alcove, 0.065, 0.29, 0.66, x, 0.194, 0, M.paper);
+      }
+    }
+  } else {
+    if (id === 'apiary') {
+      alcove.position.set(side * (hx - 1.86), 0, hz - 1.28);
+      alcove.rotation.y = Math.PI / 2;
+      const chest = piece(g, 'wax chest');
+      chest.position.set(side * (hx - 0.58), 0, hz - 0.65);
+      box(chest, 0.85, 0.56, 0.82, 0, 0, 0, M.panel);
+      box(chest, 0.89, 0.06, 0.87, 0, 0.56, 0, M.oak);
+      for (const x of [-0.29, 0.29]) box(chest, 0.046, 0.61, 0.847, x, 0, 0, M.iron);
+      box(chest, 0.085, 0.12, 0.031, 0, 0.466, -0.425, M.brass);
+      for (let n = 0; n < 5; n++) drum(chest, 0.087, 0.088, 0.052, 0.17, 0.62 + n * 0.052, 0.04, M.wax, 6);
+      standing(chest, g, obstacles);
+    }
+    if (id === 'orchard') {
+      alcove.position.z = 0.83 - hz;
+      // Summer fruit in slatted cases beside the door.
+      const crate = piece(g, 'harvest');
+      crate.position.set((hx - 1.49) * side, 0, hz - 0.94);
+      for (const x of [-0.65, 0.65]) {
+        for (const z of [-0.36, 0.36]) box(crate, 0.064, 0.62, 0.064, x, 0, z, M.oak);
+        box(crate, 0.047, 0.48, 0.74, x, 0, 0, M.panel);
+      }
+      box(crate, 1.29, 0.06, 0.68, 0, 0.34, 0, M.oak);
+      for (const z of [-0.38, 0.38]) for (let i = 0; i < 4; i++) {
+        box(crate, 1.36, 0.106, 0.04, 0, i * 0.147, z, M.oak);
+      }
+      for (let row = -2; row <= 2; row++) for (let n = -4; n <= 4; n++) {
+        const x = n * 0.133, z = row * 0.13, y = 0.51 + 0.08 * rng();
+        cushion(crate, colours[rng() < 0.45 ? 0 : 1], x, y, z, 0.134, 0.146, 0.131);
+        drum(crate, 0.005, 0.007, 0.031, x, y + 0.071, z, M.dark, 5);
+      }
+      barrel(crate, M, side * 0.997, 0, 0);
+      standing(crate, g, obstacles);
+    }
+    bed(alcove, M, quilt, side > 0 && id !== 'apiary');
+    if (id === 'dyehouse' && side < 0) {
+      for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
+        box(alcove, 0.065, 1.58, 0.065, x, 0.59, z, M.oak);
+      }
+      cushion(alcove, colours[0], 0, 2.139, 0, 2.21, 0.066, 1.12);
+      for (let i = 0; i < 13; i++) {
+        const x = (i - 6) * 0.164, d = 0.1 + 0.22 * Math.pow(Math.abs(i - 6) / 6, 2);
+        cushion(alcove, colours[i % 2 ? 0 : 1], x, 2.14 - d / 2, -0.529, 0.178, d, 0.065);
+        drum(alcove, 0.018, 0.032, 0.06, x, 2.08 - d, -0.529, colours[2], 7);
+      }
+    }
+  }
+  standing(alcove, g, obstacles);
+}
+
+/** Two beds, a hearth, places for the family at the fire and a workshop belonging to this household. */
+export function* cottageRoom(id: Home, group: Node) {
+  const { half: [hx, hz], high, cottage } = HOUSES[id];
+  const seed = 670 + cottage!;
+  const b = begin(id, group, seed);
+  const { g, M, rng, obstacles } = b;
+  const colours = dyes[id].map(wool), clay = clayMaterial();
+  const handed = id === 'apiary' || id === 'pottery' ? 1 : -1;
+  M.floor.color.setHex(id === 'apiary' ? 0x947964 : id === 'orchard' ? 0x826851 : 0x8d776d);
+  const yarn = dyes[id].map(c => '#' + c.toString(16).padStart(6, '0'));
+  if (id === 'pottery') {
+    for (const x of [-1.84, 1.84]) rug(g, M, x, 0.34, 1.75, 3.51, yarn, seed);
+  } else if (id === 'apiary') rug(g, M, 0, 0.66, 2.67, 4.99, yarn, seed);
+  else if (id === 'orchard') rug(g, M, 0, 0.16, 5.9, 2.16, yarn, seed);
+  else rug(g, M, 0, 0.25, hx * 1.02, hz * 1.08, yarn, seed);
+  hearth(g, M, new Vec3(0, 0, -hz), 0, high, b.updaters, obstacles);
+  chandelier(g, M, 0, high - CHANDELIER_DROP, 0, high - RIDGE_UNDER);
+  yield;
+  for (const side of [-1, 1]) {
+    quarters(id, side, b, colours, clay);
+    if (id !== 'pottery' || side > 0) bedside(id, onWall(g, id, 'front', -side * (hx - 1.43)), M, colours, side);
+    const wall = onWall(g, id, side < 0 ? 'west' : 'east');
+    for (const end of [-1, 1]) lantern(wall, M, end * 1.41, 2.12, 0, 0, 1);
+    const cupboard = onWall(g, id, 'back', side * (hx - 1.4));
+    cupboard.name = 'pantry';
+    const first = id === 'orchard' ? 2 : 0;
+    for (const x of [-0.93, 0.93]) box(cupboard, 0.075, 2.15 - first * 0.68, 0.42, x, first * 0.68, 0.29, M.oak);
+    for (let row = first; row < 4; row++) {
+      const y = 0.51 + row * 0.54;
+      box(cupboard, 1.88, 0.063, 0.42, 0, y - 0.063, 0.29, M.panel);
+      for (let n = -2; n <= 2; n++) {
+        const x = n * 0.35;
+        if (!n && row === 2) {
+          candle(cupboard, M, 0, y, 0.34, 0.24, CANDLE);
+        } else if (row < 3 && id === 'dyehouse' && side === handed) {
+          for (let k = 0; k < 3; k++) cushion(cupboard, colours[(k + row + n + 3) % 3], x, y + 0.054 + 0.1 * k,
+            0.29, 0.315, 0.105, 0.37).rotation.y = rng() * 0.14;
+        } else if (id === 'apiary' && side === handed) {
+          drum(cupboard, 0.105, 0.094, 0.195, x, y, 0.28, M.brass);
+          drum(cupboard, 0.113, 0.111, 0.037, x, y + 0.195, 0.28, M.panel);
+          box(cupboard, 0.097, 0.065, 0.007, x, y + 0.07, 0.38, M.paper);
+        } else if (id === 'orchard' && row < 3) {
+          for (let k = -1; k <= 1; k++) {
+            const px = x + 0.11 * k, z = 0.31 + 0.057 * Math.cos(k + n);
+            cushion(cupboard, colours[(row + n + k + 3) % 3], px, y + 0.057, z, 0.114, 0.113, 0.114);
+            drum(cupboard, 0.005, 0.006, 0.028, px, y + 0.113, z, M.dark, 5);
+          }
+          if (!n) box(cupboard, 1.85, 0.052, 0.029, 0, y + 0.032, 0.48, M.panel);
+        } else {
+          const pot = new Mesh([beaker, bowl, tallJug, pitcher][Math.floor(rng() * 4)](rng), clay);
+          pot.position.set(x, y, 0.29);
+          pot.rotation.y = rng() * 4;
+          cupboard.add(pot);
+        }
+      }
+    }
+    standing(cupboard, g, obstacles);
+    const seat = stool(g, M, side * 1.56, -1.54, 0.49);
+    standing(seat.group, g, obstacles, { one: true });
+    yield;
+  }
+  const bench = piece(g, 'workbench');
+  bench.position.set(handed * (hx - 0.55), 0, 0);
+  bench.rotation.y = -handed * Math.PI / 2;
+  worktop(bench, M, 2.16, 0.85);
+  tools(id, bench, b, colours, clay);
+  standing(bench, g, obstacles);
+  yield;
+  const kitchen = piece(g, 'supper table');
+  kitchen.position.set(-handed * (hx - 0.69), 0, 0);
+  kitchen.rotation.y = handed * Math.PI / 2;
+  worktop(kitchen, M, 1.85, 0.95);
+  candle(bench, M, -0.93, 0.835, -0.308, 0.29, CANDLE);
+  for (const s of [-1, 1]) {
+    candle(kitchen, M, s * 0.78, 0.835, -0.31, 0.2, s > 0 ? CANDLE : undefined);
+    for (const [z, form] of [[0.2, bowl], [-0.24, beaker]] as const) {
+      const pot = new Mesh(form(rng), clay);
+      pot.position.set(s * 0.44, 0.835, z);
+      kitchen.add(pot);
+    }
+  }
+  const jug = new Mesh(pitcher(rng), clay);
+  jug.position.set(0, 0.835, -0.14);
+  kitchen.add(jug);
+  // The stirring spoon follows the inside of this bowl.
+  drum(kitchen, 0.154, 0.093, 0.117, 0.07, 0.835, 0.278, clay, 24);
+  drum(kitchen, 0.139, 0.139, 0.006, 0.07, 0.952, 0.278, colours[0], 24);
+  standing(kitchen, g, obstacles);
+  const keg = piece(g, 'stores');
+  barrel(keg, M, -handed * (hx - 0.53), 0, -1.59);
+  standing(keg, g, obstacles, { one: true });
+  return built(id, b, {}, undefined);
+}
