@@ -8,6 +8,7 @@ import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
+import { clearance } from './blade';
 import { Gestures } from './gestures';
 import { Grooming } from './grooming';
 
@@ -284,6 +285,9 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   });
   const tasks = new Map([...followed, ...fighters].map((node) => [node, new Set<string>()] as const));
   const contacts = new Set<string>();
+  const edges = [[0, 0], [-0.0255, -0.011], [-0.0255, 0.011], [0.0255, -0.011], [0.0255, 0.011]];
+  const base = new Vec3(), end = new Vec3();
+  let nearest = Infinity, atStrike = '';
   const gestures = new Gestures();
   // Keep measurements outside the time charged to the simulation. Time ten steps at
   // a time to keep the clock resolution from obscuring small changes on faster hosts.
@@ -358,8 +362,16 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         const tip = blade.localToWorld(new Vec3(0, 0.86, 0));
         const boss = shields[1 - k].localToWorld(new Vec3(0, 0, 0.078));
         if (tip.distanceTo(boss) < 0.06) contacts.add(fighters[k].userData.task);
-        const local = shields[1 - k].worldToLocal(tip);
-        if (Math.hypot(local.x, local.y) < 0.3 && local.z < 0.015) throw new Error('Sword through shield at ' + G.time);
+        const shield = shields[1 - k];
+        for (const [x, z] of edges) {
+          shield.worldToLocal(blade.localToWorld(base.set(x, 0.08, z)));
+          shield.worldToLocal(blade.localToWorld(end.set(x, 0.86, z)));
+          const height = clearance(base, end, 0.312);
+          if (height < nearest) {
+            nearest = height;
+            atStrike = fighters[k].userData.task + ' at ' + G.time.toFixed(2) + ' s';
+          }
+        }
       }
     }
     for (const { node, round, reached, last } of walkers) {
@@ -391,6 +403,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     range('roller height', 0.97, 1.16);
   } else {
     grooming!.check(measured, faults);
+    measured.push('Blade above shield plane ' + nearest.toFixed(3) + ' m, ' + atStrike);
+    if (!atStrike || nearest < 0.015) faults.push('Blade through shield ' + atStrike);
     measured.push('Oats to muzzle ' + feed.toFixed(3) + ' m, signet height ' + seal.toFixed(3)
       + ' m, shoe lift ' + lift.toFixed(3) + ' m, buckets tipped ' + poured.size);
     if (!(feed < 0.055)) faults.push('Feed out of reach');

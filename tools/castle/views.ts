@@ -5,7 +5,7 @@ import { ANVIL_AT, ARRIVE, PLACES, STABLE_DEEP, WAY_BACK } from '../../src/data/
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
-  byWall, COURT, groundAt, KEEP, KEEP_FLOOR, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
+  byWall, COURT, FRONT, groundAt, KEEP, KEEP_FLOOR, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
 } from '../../src/data/castlePlan';
 import { LANDING } from '../../src/world/castle/sweepLine';
 
@@ -96,6 +96,7 @@ export const VIEWS: Record<string, View> = {
   roses: near(byFountain(5.9, 0), [-3.6, COURT + 1.8, 1.6], COURT + 1.5, 55),
   rotunda: near(byFountain(14.6, 0), [-5.6, COURT + 2.1, 3], COURT + 1.9, 50),
   sand: at(PLACES.sand, [6.2, 3.4, 3.2]),
+  signal: at({ x: -2.75, z: FRONT.edge - 0.75, turn: 0 }, [1.24, 1.56, 1.62], 1.42, 33),
   smithy: at(PLACES.smithy, [-3, 2.4, 6.4], 1.5, 58),
   spiral: seen([12.6, 9.6], [SPIRALS[0].at.x, SPIRALS[0].at.z], 2.2, 3, 60),
   stable: at(PLACES.stable, [5, 2.4, 8], 1.5, 58),

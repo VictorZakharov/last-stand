@@ -22,10 +22,29 @@ function difference(a: Track, b?: Track): number {
 export class Gestures {
   private readonly tracks = new Map<string, Track>();
   private readonly joints = new Map<Node, Node[]>();
+  private readonly signals = new Map<Node, Node>();
+  private readonly direction = new Vec3();
+  private bend = 0;
+  private worst = '';
 
   sample(node: Node, task: string): void {
     const u = node.userData.phase;
     if (!Number.isFinite(u) || u < 0 || u > 1) throw new Error('Invalid task phase ' + task);
+    if (node.name === 'castle guard') {
+      let hand = this.signals.get(node);
+      if (!hand) {
+        hand = node.getObjectByName('signal hand')!;
+        this.signals.set(node, hand);
+      }
+      const finger = this.direction.set(0, -1, 0).applyQuaternion(hand.quaternion)
+        .applyQuaternion(hand.parent!.quaternion);
+      const bend = Math.acos(Math.min(1, Math.max(-1, -finger.y))) * 180 / Math.PI;
+      if (!Number.isFinite(bend)) throw new Error('Invalid wrist in ' + task);
+      if (bend > this.bend) {
+        this.bend = bend;
+        this.worst = task + ' at ' + u.toFixed(2);
+      }
+    }
     const k = Math.min(STEPS - 1, Math.floor(u * STEPS));
     let track = this.tracks.get(task);
     if (!track) this.tracks.set(task, track = new Map());
@@ -44,6 +63,8 @@ export class Gestures {
   }
 
   check(faults: string[], measured: string[]): void {
+    measured.push('Maximum signal wrist bend ' + this.bend.toFixed(1) + ' degrees, ' + this.worst);
+    if (!this.worst || this.bend > 75) faults.push('Check signal wrist ' + this.worst);
     let closest = Infinity;
     const complete: [string, Track][] = [];
     for (const [name, track] of this.tracks) {

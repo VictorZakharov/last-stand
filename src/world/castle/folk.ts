@@ -109,6 +109,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   const fist = id === 'falconer';
   const worn = fist ? gloved : skin;
   const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
+  if (id === 'guard') L.vis.name = 'signal hand';
   bare(L, true);
   bare(R, true);
   yield;

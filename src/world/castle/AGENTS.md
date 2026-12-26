@@ -145,6 +145,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `handwork.ts` uses the horse head's current transform. `poseHand` squares a hand to its forearm, so a wrist turned
   before it is lost. A hand to the brow keeps its wrist by the temple: over the brow, it hid the face from before. Set
   the wrist before solving the arm, then place the fingers on the tangent to the cheek or blaze. The final grip on a carried object belongs to `acts.ts`.
+- `handwork.ts` also eases the bend of a signal without removing the palm's roll. Measure both the wrist joint
+  and the visible hand together. Measuring just the joint missed a 120 degree bend when calling the east scout.
 - `horse.ts`, `horseMuscle.ts`, `houndShape.ts`: an animal is sections along its body with its muscle pushed in or out and shaded
   by as much. Look at one from the side and from before: a section too few shows as a crease at the joint.
 - `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge and the gate.

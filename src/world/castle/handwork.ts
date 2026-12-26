@@ -24,6 +24,20 @@ function palm(hand: Hand, direction: Vec3, normal: Vec3, weight: number): void {
   hand.vis.quaternion.slerp(turn, weight);
 }
 
+// A signal can turn the palm around the forearm freely. Ease just the bend as the
+// elbow comes under a raised hand, retaining the roll and the individual finger pose.
+const straight = new Vec3(), fingers = new Vec3(), bend = new Quat(), neutral = new Quat();
+function easeSignal(hand: Hand): void {
+  inverse.copy(hand.vis.parent!.quaternion).invert();
+  straight.set(0, -1, 0).applyQuaternion(inverse);
+  fingers.set(0, -1, 0).applyQuaternion(hand.vis.quaternion);
+  const angle = straight.angleTo(fingers);
+  if (angle <= 0.7) return;
+  const eased = 0.7 + 0.46 * Math.tanh((angle - 0.7) / 0.46);
+  bend.setFromUnitVectors(fingers, straight).slerp(neutral, eased / angle);
+  hand.vis.quaternion.premultiply(bend);
+}
+
 // A long pass down the blaze with a shorter return. For the buckle, rub just
 // below the cheek strap. Both landmarks move as the horse yields to the hand.
 export function strokeHorse(head: Node, body: Body, routine: Routine, doing: Doing): void {
@@ -81,13 +95,17 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       workDir.set(0.09, 1, 0.14);
       workNormal.set(0, 0, -1);
     } else if (sign === 'beckon') {
-      workDir.set(0, 0.15, 1);
-      workNormal.set(0, -1, 0.15);
+      // A high beckon curls back toward the face. At waist height the open palm faces up.
+      const lift = clamp(((doing.left?.y ?? 1.1) - 1.15) * 2.4, 0, 1);
+      workDir.set(0, 0.15 + lift, 1 - 0.72 * lift);
+      workNormal.set(0, -workDir.z, workDir.y);
     } else if (sign === 'point') {
       workDir.set(doing.left?.x ?? 0, 0.03, 0.52);
       workNormal.set(0, 1, 0);
     } else return;
-    palm(hand, workDir.transformDirection(body.root.matrixWorld), workNormal.transformDirection(body.root.matrixWorld), routine.brow || weight);
+    palm(hand, workDir.transformDirection(body.root.matrixWorld),
+      workNormal.transformDirection(body.root.matrixWorld), routine.brow || weight);
+    easeSignal(hand);
     return;
   }
   const beat = Math.sin(Math.PI * u);

@@ -8,6 +8,9 @@ alone, `counts.ts` its numbers; `checks.ts` its faults looked for (`walk.ts`, `f
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
 - It boots the engine and one place, never the game. Import nothing on its page that starts the game.
+- `blade.ts` clips the blade centre and four long edges to the shield rim. A tip outside the rim says
+  nothing about the rest of the blade. Measure the spear foot from the guard's world origin, which
+  already includes the gallery height. Subtracting that floor again read a planted spear as 4.5 m low.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after
   reaching and before withdrawal. A single minimum distance passed even with the brush facing away from the horse.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked

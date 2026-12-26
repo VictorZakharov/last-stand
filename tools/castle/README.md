@@ -38,7 +38,9 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   everyone on their rounds for 145 seconds. Run it once in each place. It checks ten distinct jobs per
   person. It samples the two wrists and head in ten phases of each assignment. It removes the starting
   position before comparing paths to catch still or repeated motions. It also checks the gate guard's
-  reach, the gallery reveal, the sightline through the postern, all ten shield contacts and the change of shifts at supper, midnight, 04:00 and 11:00.
+  reach, wrist bend throughout each signal, the gallery reveal and the sightline through the postern.
+  It checks all ten shield contacts, clips the blade centre and four edges to the opposing rim and tests
+  the change of shifts at supper, midnight, 04:00 and 11:00.
 - Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
   through all four doors, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
   both players on arrival. The first test checks approaches to all ten beds, reclining and waking
@@ -48,7 +50,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - The views' names are in `views.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
   and a field of view. Each says what it drew. The pictures and films are in `out/`.
 - For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
-  Use `--at` for films. The close views `grey` and `chestnut` look across the stable doors.
+  Timed views keep the hero in place between cameras. Use `--at` for films. The close views `grey` and `chestnut`
+  look across the stable doors. Use `signal` for the sentry at the keep.
   Both `grooming` and the ward's `motion` cast rays through three rows of bristles into the actual head meshes.
   A negative gap measures compressed bristles. They also check the whole middle of the feeding gesture.
 - `serve` finds the maps made and reads again only what changed, so a picture is seconds. It keeps the tool's own Node

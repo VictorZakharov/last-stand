@@ -261,6 +261,8 @@ async function picture(names: string[], asked: Asked = {}): Promise<Record<strin
   const timed = names.some(name => name.includes('@'));
   if (timed && asked.task) throw new Error('Timed views cannot seek by task');
   await ready(timed ? { ...asked, at: 0 } : asked);
+  // A close-up must not bring the hero to the camera and keep a worker waiting between timed shots.
+  if (timed) placed = true;
   const pictures: Record<string, string> = {};
   for (const name of names) {
     const [view, seconds] = name.split('@');
