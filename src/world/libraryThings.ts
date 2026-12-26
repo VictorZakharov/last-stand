@@ -5,6 +5,7 @@
 import { LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { mulberry } from '../util';
+import { dressedStone, Mason } from './dressedStone';
 import { box, drum, heldCandle, type Mats } from './rooms';
 import { type Cloths, wavy } from './tavernCloth';
 import { bookPile, bookRow, turned } from './tavernThings';
@@ -147,7 +148,10 @@ export function scrollRack(g: Node, M: Mats, cloths: Cloths, wide: number, high:
 
 /** A stone bracket on a wall with a candle on it, its flame alone (the light is the room's own). */
 export function sconce(g: Node, M: Mats): void {
-  box(g, 0.2, 0.05, 0.19, 0, 0, 0.095, M.hearthStone);
-  box(g, 0.13, 0.07, 0.12, 0, -0.07, 0.06, M.hearthStone);
+  // (the tower's own stone: the hearth's, dark with soot, was a black block under its own candle)
+  const stone = new Mason(77);
+  stone.solid([[-0.1, 0], [0.1, 0], [0.1, 0.19], [-0.1, 0.19]], 0, 0.05);
+  stone.block([[-0.065, -0.07], [0.065, -0.07], [0.085, 0], [-0.085, 0]], [(d, y) => [d, y, 0], (d, y) => [d * 0.8, y * 0.7, 0.12]], true, [1, 1]);
+  stone.lay(g, dressedStone(M));
   heldCandle(g, M, 0, 0.05, 0.1, 0.15);
 }

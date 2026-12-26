@@ -76,6 +76,9 @@ const CORNICE_FOOT = HOUSES.library.high - 0.26 - 0.13;
 const GATE_FOOT = top - 0.074;
 /** a shaft up each corner of it, eight-sided, its foot and its head */
 const SHAFT = { r: 0.05, foot: 0.085, high: 0.17 };
+/** The one beside the way out onto the gallery, stood in the corner its stones run into (its middle in from the corner
+ *  along both faces, m): there they went into the next face's blocks, and their cut edge stepped in and out up the wall. */
+const NOOK = { r: 0.06, foot: 0.078, high: 0.12, inFrom: 0.045 };
 /** the stones round its high windows */
 const HIGH_WINDOWS: Arch = { half: 0.29, spring: top + 2.17, lean: 2 }, HIGH_SILL = top + 1.45;
 /** The courses its walls are laid in, one on all its faces: a joint over each opening's point and at the gallery's foot,
@@ -143,17 +146,15 @@ function face(g: Node, M: Mats, k: number, within: boolean, hole?: { x: number; 
     // (its ends a hair short of the mitre, the plane the wall's own end lies in)
     mason.run(CORNICE, -wide + 0.0006, wide - 0.0006, 0.5, along);
   }
-  // (the shaft up its corner, its middle a hair in from the corner; none where the two doorways' stones run into it)
-  if (k === OUT) {
-    mason.lay(frame, dressedStone(M));
-    return frame;
-  }
-  const [cx, cz] = [half - 0.02 * Math.sin(STEP / 2), 0.02 * Math.cos(STEP / 2)];
+  // (the shaft up its corner, its middle a hair in from the corner)
+  const { r, foot: footR, high } = k === OUT ? NOOK : SHAFT;
+  const [cx, cz] = k === OUT ? [half + NOOK.inFrom, NOOK.inFrom] : [half - 0.02 * Math.sin(STEP / 2), 0.02 * Math.cos(STEP / 2)];
   const eight = (r: number): Section => Array.from({ length: 8 }, (_, i) => [Math.cos(((i + 0.5) / 8) * Math.PI * 2) * r, Math.sin(((i + 0.5) / 8) * Math.PI * 2) * r]);
   const up = (y: number) => (d: number, z: number): [number, number, number] => [cx + d, y, cz + z];
-  const foot = k === ARCH ? COURSES[0] + 0.1 : 0;
-  if (!foot) mason.run(eight(SHAFT.foot), 0, SHAFT.high, SHAFT.high, up, true);
-  mason.run(eight(SHAFT.r), foot || SHAFT.high, T.high - 0.01, 0.75, up, true);
+  // (over the lower doorway's stones; the way out's from the landing up)
+  const foot = k === ARCH ? COURSES[0] + 0.1 : k === OUT ? top : 0;
+  if (k !== ARCH) mason.run(eight(footR), foot, foot + high, high, up, true);
+  mason.run(eight(r), k === ARCH ? foot : foot + high, T.high - 0.01, 0.75, up, true);
   mason.lay(frame, dressedStone(M));
   return frame;
 }
@@ -330,7 +331,7 @@ function gallery(b: Build, g: Node): void {
   for (const [x, z] of POSTS) {
     drum(b.g, 0.075, 0.09, foot - bh - 0.3, x, 0.18, z, M.timber, 14);
     box(b.g, 0.22, 0.18, 0.22, x, 0, z, M.oak);
-    box(g, 0.22, 0.12, 0.22, x, foot - bh - 0.12, z, M.oak);
+    box(g, 0.22, 0.12, 0.22, x, foot - bh - 0.12, z, M.timber);
     b.obstacles.push({ x, z, r: 0.12, h: foot - bh, aloft: false });
     const ways: [number, number][] = z === back ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
     for (const [ax, az] of ways) {
@@ -359,13 +360,14 @@ export function buildLibraryGallery(b: Build, high: number, cases: (g: Node) => 
   const breast = { half: 1.02, out: hx - 0.26 };
   keepOff(b, breast.out, -breast.half, breast.out, breast.half, 'keep', true, undefined, KEEPS);
   for (const s of [-1, 1]) keepOff(b, breast.out, s * breast.half, hx, s * breast.half, 'keep', true, undefined, KEEPS);
-  tower({ ...b, M: paleStone(M) }, g);
+  const pale = { ...b, M: paleStone(M) };
+  tower(pale, g);
   // (the east's, outside, is behind the chimney's breast)
   rose(onWall(g, 'library', 'west'), M, ROSE, 0.62);
   // (the tower's lantern, on its post in the open of the stairwell: it lights the foot, the turns and the landing)
   lantern(g, M, T.x + WINDING.post, 3.7, T.z, 1, 0, { ...LANTERN, intensity: 44, reach: 12 });
   // (one in the middle of each outer face, over the step under it)
-  dressTower(b, [1, 2, 3, 4].map((k) => ({ turn: k * STEP, y: libraryStepAt(k * STEP) + 1.5 })));
+  dressTower(pale, [1, 2, 3, 4].map((k) => ({ turn: k * STEP, y: libraryStepAt(k * STEP) + 1.5 })));
   b.sides.push({ group: loft, outside: { axis: 'y', way: 1, beyond: Infinity } });
   return { relief: relief(), camera: cameraCeiling(b, high, 'library') };
 }

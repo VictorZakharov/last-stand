@@ -72,8 +72,8 @@ export function dressGallery(b: Build, loft: Node, cloths: Cloths): void {
   const { x, z } = LOOKS_OUT, sight = Math.atan2(ROSE - top - TELESCOPE.head, x + hx);
   telescope(at(loft, 'telescope', x, top, z, -Math.PI / 2), M, sight);
   up(x - 0.06, z, 0.22);
-  // (under the lantern on the wall there)
-  scrollRack(at(loft, 'scroll rack', hx - 0.03, top, 2.82, -Math.PI / 2), M, cloths, 0.8, 1.4);
+  // (its top clear under the lantern on the wall there, which stood on it)
+  scrollRack(at(loft, 'scroll rack', hx - 0.03, top, 2.82, -Math.PI / 2), M, cloths, 0.8, 1.3);
   for (const along of [2.6, 3.04]) up(hx - 0.2, along, 0.22);
   // (between the chimney's breast and the case beside it, small enough for its leaves to clear both and the wall)
   const plant = at(loft, 'plant', hx - 0.08, top, -1.22, -Math.PI / 2);
