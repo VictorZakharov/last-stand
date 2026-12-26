@@ -154,8 +154,9 @@ export function curtains(wall: Node, M: Mats, cloth: LitMaterial, colour: string
  *  up into it (its share), its waves' depth */
 const PENNANT = { wide: 0.42, long: 0.8, behind: 0.13, gold: 0.022, cut: 0.24, deep: 0.013 };
 /** its star: how far down its middle is, its long and short points and the notches between (m), how far off the cloth
- *  it's sewn (m: past what the cloth's own cells cut off its waves) */
-const STAR = { down: 0.3, long: 0.1, short: 0.062, notch: 0.027, off: 0.003 };
+ *  it's sewn (m: past what the cloth's own cells cut off its waves), how many rows each of its halves is cut in (at four,
+ *  each piece a flat one as wide as half a wave, the cloth's folds stood through its arms) */
+const STAR = { down: 0.31, long: 0.135, short: 0.082, notch: 0.036, off: 0.0045, rows: 7 };
 /** the cloth's clearance of the rail it hangs over (m) */
 const LAID = 0.006;
 
@@ -182,19 +183,20 @@ export function pennant(g: Node, cloth: LitMaterial, colour: string): void {
   }), cloth, 0, 0, 0);
   // (its star: eight points, each half of one light and half dark, as a compass rose is drawn, cut in rows out from its
   // middle so it lies on the cloth's waves)
-  const points: number[] = [], colours: number[] = [], rows = 4;
+  const points: number[] = [], colours: number[] = [], { rows } = STAR;
   for (let k = 0; k < 16; k++) {
     const [from, to] = k % 2 ? [k + 1, k] : [k, k + 1], reach = from % 4 ? STAR.short : STAR.long;
-    const corner = (turn: number, r: number, t: number): Point => lies(Math.sin((turn / 16) * TAU) * r * t, STAR.down - Math.cos((turn / 16) * TAU) * r * t, STAR.off);
-    for (let row = 0; row < rows; row++) {
-      const [near, far] = [row / rows, (row + 1) / rows], tone = k % 2 ? GOLD_DEEP : GOLD;
-      const quad = [corner(from, reach, near), corner(from, reach, far), corner(to, STAR.notch, near), corner(to, STAR.notch, far)];
-      for (const [a, b, c] of (k % 2 ? [[0, 1, 2], [2, 1, 3]] : [[0, 2, 1], [2, 3, 1]])) {
-        // (its two inner corners are one at the star's middle)
-        if (row === 0 && [a, b, c].includes(0) && [a, b, c].includes(2)) continue;
-        points.push(...quad[a], ...quad[b], ...quad[c]);
-        colours.push(...tone, ...tone, ...tone);
-      }
+    const tip = [Math.sin((from / 16) * TAU) * reach, Math.cos((from / 16) * TAU) * reach], notch = [Math.sin((to / 16) * TAU) * STAR.notch, Math.cos((to / 16) * TAU) * STAR.notch];
+    /** the point of this half `a` rows out along its point and `b` along its notch */
+    const at = (a: number, b: number): Point => lies((tip[0] * a + notch[0] * b) / rows, STAR.down - (tip[1] * a + notch[1] * b) / rows, STAR.off);
+    const tone = k % 2 ? GOLD_DEEP : GOLD;
+    const piece = (a: Point, b: Point, c: Point): void => {
+      points.push(...a, ...(k % 2 ? b : c), ...(k % 2 ? c : b));
+      colours.push(...tone, ...tone, ...tone);
+    };
+    for (let a = 0; a < rows; a++) for (let b = 0; b < rows - a; b++) {
+      piece(at(a, b), at(a + 1, b), at(a, b + 1));
+      if (a + b < rows - 1) piece(at(a + 1, b), at(a + 1, b + 1), at(a, b + 1));
     }
   }
   const star = new Geometry();

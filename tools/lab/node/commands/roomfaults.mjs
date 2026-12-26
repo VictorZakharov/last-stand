@@ -5,10 +5,10 @@
 export default {
   summary: 'a house\'s room built in Node as the game builds it (no browser) and read from its triangles: surfaces in '
     + 'one plane where they can be seen, which flicker as the view moves, a named piece (`headless/roomPieces.mjs`) '
-    + 'through anything else, and a window with something before its glass, each told by what it is and where '
-    + '(`--canary` two squares in one plane, a pane across a piece, a board before a window; `--most n` how many '
-    + 'flickers are named)',
-  help: 'a room\'s surfaces that flicker, pieces through each other and covered windows, without a browser',
+    + 'through anything else, a window with something before its glass, and a part built inside out, each told by '
+    + 'what it is and where (`--canary` two squares in one plane, a pane across a piece, a board before a window, a '
+    + 'box inside out; `--most n` how many flickers are named)',
+  help: 'a room\'s flickering surfaces, pieces through each other, covered windows and parts inside out, with no browser',
   argument: 'room',
   options: {
     most: { kind: 'number', usage: 'n', help: 'how many places are named (40)' },

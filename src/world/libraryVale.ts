@@ -2,6 +2,7 @@
 // of the Ember & Oak's small one it took the place of.
 import { valueNoise3 } from '../core/patterns';
 import { mulberry } from '../util';
+import { goneOver, mule, shadeUnder, wayDown, wayfarer } from './oilFigures';
 import { W, H, TAU, abbey, type Rgb, type Rng, type Pen, type Scene, rgb, clamp, rise, blend, css, ramp, cloudy, stroke, lay, filled, varnished } from './oilBrush';
 
 const VALE = { horizon: 0.5 };
@@ -11,10 +12,10 @@ const river = (v: number): [number, number] => {
   const t = clamp((v - 0.6) / 0.4);
   return [0.6 - 0.34 * t + 0.1 * Math.sin(t * 7.5) * (0.35 + t * 0.65), 0.004 + 0.05 * t * t + 0.006 * t];
 };
-/** the road's, from the foreground up to the town's gate */
+/** the road's, in from the right of the foreground and up to the town's gate */
 const road = (v: number): [number, number] => {
-  const t = clamp((v - 0.6) / 0.4);
-  return [0.7 - 0.07 * t + 0.05 * Math.sin(t * 6 + 2) * (0.3 + t), 0.003 + 0.032 * t * t + 0.004 * t];
+  const t = clamp((v - 0.6) / 0.4), bend = rise(0.84, 1.03, v);
+  return [0.7 - 0.07 * t + 0.05 * Math.sin(t * 6 + 2) * (0.3 + t) + 0.23 * bend, (0.003 + 0.03 * t * t + 0.004 * t) * (1 + 1.5 * rise(0.84, 0.92, v))];
 };
 
 /** A range of mountains: each peak's middle, its top and how far it reaches either side at the range's foot (shares of
@@ -72,10 +73,9 @@ const valeScene: Scene = (u, v) => {
     turn = Math.atan(slope * 14) + (ploughed ? 0.5 : 0);
   });
   if (v > 0.605) {
+    // (the banks: the road and the river themselves are laid over them, `wayDown`)
     const [way, half] = road(v), [mid, wide] = river(v), wet = Math.abs(u - mid) / wide, dry = Math.abs(u - way) / half;
-    if (dry < 1) return { tone: blend(rgb('#d9bb84'), rgb('#8d7048'), rise(0.4, 1, dry) + (cloudy(u * 40, v * 60, 71) - 0.5) * 0.5), turn: 1.3 };
-    if (wet < 1) return { tone: blend(rgb('#f4e6c0'), rgb('#5f8aa0'), clamp(rise(0.1, 1, wet) * 0.6 + valueNoise3(u * 20, v * 90, 0, 72) * 0.5)), turn: 0.05 };
-    if (wet < 1.35) tone = blend(tone, rgb('#3a3a22'), 0.5);
+    if (wet < 1.35 || dry < 1.2) tone = blend(tone, rgb('#3a3a22'), 0.45);
   }
   return { tone, turn };
 };
@@ -111,48 +111,14 @@ function bridge(cx: Pen): void {
   }
 }
 
-/** A scholar on the road with his staff and his books on a mule, (0, 0) at his feet, some 40 px tall. */
-function scholar(cx: Pen): void {
-  cx.fillStyle = 'rgba(30,26,14,0.4)';
-  cx.beginPath();
-  cx.ellipse(34, 1, 46, 3.6, 0.05, 0, TAU);
-  cx.fill();
-  // (his mule behind him)
-  for (const [x, tone] of [[24, '#4a392c'], [29, '#5e4836'], [44, '#4a392c'], [49, '#5e4836']] as const) stroke(cx, x, -13, x + 0.6, 0, 2.4, tone);
-  cx.fillStyle = '#6e5642';
-  cx.beginPath();
-  cx.ellipse(37, -17, 16, 7.4, 0, 0, TAU);
-  cx.fill();
-  filled(cx, [[24, -20], [14, -31], [18, -34], [30, -23]], '#6e5642');
-  filled(cx, [[7, -29], [15, -35], [20, -32], [10, -25]], '#7d6450');
-  for (const x of [15, 18]) stroke(cx, x, -34, x + 1.4, -41, 1.8, '#5a4434');
-  stroke(cx, 52, -19, 56, -8, 1.4, '#3a2c22');
-  for (const [k, tone] of ['#7a2a22', '#c8a45a', '#2f4a5e', '#8a6a3a'].entries()) {
-    cx.fillStyle = tone;
-    cx.fillRect(30 + (k % 2), -27 - k * 3.2, 15 - k, 3);
-  }
-  stroke(cx, 37, -39, 38, -13, 1.1, '#3a2614');
-  stroke(cx, 3, -20, 9, -28, 0.9, '#3a2614');
-  // (him, his robe lit on its left)
-  filled(cx, [[-9, 0], [-6, -24], [-3, -32], [4, -32], [6, -22], [9, 0]], '#6a2620');
-  filled(cx, [[-9, 0], [-6, -24], [-3, -32], [-1, -31], [-3, -16], [-5, 0]], '#b8553c');
-  cx.fillStyle = '#4e1d1a';
-  cx.beginPath();
-  cx.ellipse(0.6, -35.5, 5, 5.6, 0, 0, TAU);
-  cx.fill();
-  cx.fillStyle = '#d8a27a';
-  cx.beginPath();
-  cx.ellipse(-2.6, -35.4, 2.4, 3.4, 0, 0, TAU);
-  cx.fill();
-  stroke(cx, -3, -26, -13, -22, 3, '#9a4532');
-  stroke(cx, -14, 1, -12.4, -44, 1.5, '#4a3018');
-  stroke(cx, -6, -16, 6, -17, 1.2, '#d8b060');
-}
-
 /** Dawn: a scholar's road down the vale to a walled town under the mountains. */
 export function paintVale(cx: Pen): void {
   const rng = mulberry(1797);
   lay(cx, rng, valeScene);
+  // (the river and the road laid whole over the ground's strokes, each to its far end)
+  const wide = (way: (v: number) => [number, number], least: number) => (v: number): [number, number] => { const [mid, half] = way(v); return [mid, Math.max(least, half)]; };
+  wayDown(cx, rng, 0.612, wide(river, 0.0032), (v, side) => blend(rgb('#f4e6c0'), rgb('#4f7f9c'), clamp(0.2 + Math.abs(side) * 0.35 + (cloudy(side * 2 + 4, v * 70, 72) - 0.4) * 1.3)));
+  wayDown(cx, rng, 0.618, wide(road, 0.0034), (v, side) => blend(rgb('#ead09a'), rgb('#8a6a42'), clamp(rise(0.35, 1, side * 0.8 + 0.2) * 0.8 + (cloudy(side * 3, v * 60, 71) - 0.5) * 0.9)));
   // (mist lying along the valley's foot)
   for (let k = 0; k < 60; k++) {
     const x = rng() * W, y = H * (0.545 + rng() * 0.06), reach = 20 + rng() * 60;
@@ -169,6 +135,7 @@ export function paintVale(cx: Pen): void {
   cx.scale(-0.72, 0.72);
   abbey(cx, { wall: '#8d8378', bright: '#f2dcae', roof: '#7a4636', roofBright: '#c98058', pane: '#3e4456', joint: 'rgba(70,54,40,0.35)' });
   cx.restore();
+  goneOver(cx, rng, [Math.round(0.665 * W) - 62, Math.round(0.612 * H) - 112, 124, 116], 1.8);
   // (the town's roofs under its wall, their smoke going up)
   for (let k = 0; k < 9; k++) {
     const x = 0.665 * W - 52 + k * 12 + rng() * 5, y = 0.622 * H + rng() * 7, s = 5 + rng() * 3;
@@ -189,11 +156,12 @@ export function paintVale(cx: Pen): void {
   cx.scale(0.95, 0.95);
   bridge(cx);
   cx.restore();
+  goneOver(cx, rng, [Math.round(river(bridgeAt)[0] * W) - 38, Math.round(bridgeAt * H) - 20, 76, 26], 1.7);
   // (the great pines either side, and flowers in the grass)
-  for (const [x, y, high] of [[596, 440, 190], [560, 452, 146], [632, 470, 236], [20, 452, 268], [66, 466, 206], [104, 474, 148], [136, 480, 104], [530, 470, 98]]) pine(cx, rng, x, y, high, 0.02);
+  for (const [x, y, high] of [[596, 440, 190], [560, 452, 146], [632, 470, 236], [20, 452, 268], [66, 466, 206], [104, 474, 148], [136, 480, 104]]) pine(cx, rng, x, y, high, 0.02);
   for (let k = 0; k < 420; k++) {
     const x = rng() * W, y = H * (0.86 + rng() * 0.15);
-    if (Math.abs(x / W - road(y / H)[0]) < 0.04 || Math.abs(x / W - river(y / H)[0]) < 0.07) continue;
+    if (Math.abs(x / W - road(y / H)[0]) < road(y / H)[1] + 0.012 || Math.abs(x / W - river(y / H)[0]) < 0.07) continue;
     const tall = 5 + rng() * 11, tone = ['#1e2f18', '#3f5a26', '#7d8a3c', '#a8a24c'][Math.floor(rng() * 4)];
     stroke(cx, x, y, x + (rng() - 0.4) * 6, y - tall, 1.1, tone);
     if (k % 7) continue;
@@ -202,11 +170,18 @@ export function paintVale(cx: Pen): void {
     cx.arc(x, y - tall, 1.9, 0, TAU);
     cx.fill();
   }
-  const at = 0.9;
+  // (a scholar on the road up to it with his staff, his mule a step behind him under his books)
+  const at = 0.892, [mid] = road(at);
   cx.save();
-  cx.translate(road(at)[0] * W, at * H);
-  cx.scale(1.25, 1.25);
-  scholar(cx);
+  cx.translate(mid * W - 12, at * H);
+  cx.scale(1.16, 1.16);
+  shadeUnder(cx, rng, 62);
+  cx.save();
+  cx.translate(32, 7);
+  mule(cx, rng);
+  cx.restore();
+  stroke(cx, 13.4, -25.6, 14.4, -20, 0.9, '#2e1c10');
+  wayfarer(cx, rng);
   cx.restore();
   // (light coming in low over it all from the left)
   const beam = cx.createLinearGradient(0, H * 0.3, W * 0.8, H * 0.7);

@@ -47,7 +47,7 @@ export function wovenRug(w: number, d: number, colours: readonly string[], seed:
   g.restore();
   const width = W - 2 * (fringe + band), height = H - 2 * band;
   const rows = seed === 43 ? 3 : 1;
-  const cols = runner ? Math.round(width / height / 1.5) : rows === 3 ? 5 : seed === 31 ? 1 : 3;
+  const cols = runner ? Math.round(width / height / 1.5) : rows === 3 ? 5 : seed === 31 || seed === 47 ? 1 : 3;
   if (home) {
     // Small hooked buds between the large medallions. Keep the motif square on the runner.
     g.save();
