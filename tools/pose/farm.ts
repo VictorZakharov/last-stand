@@ -2,6 +2,7 @@
 import { LitMaterial, Vec3, type World } from '../../src/engine/api/index.ts';
 import { fistAxisLocal } from '../../src/entities/models/hands';
 import { workBeat } from '../../src/data/farmLife';
+import { EMPTY, landing, release, SPILL } from '../../src/data/farmWater';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 import { farmBody, prepareWorker } from '../../src/entities/models/farmWorker';
 import { heroDetail } from '../../src/entities/models/detail';
@@ -19,13 +20,24 @@ export async function farmStudy(id: string, scene: World, from: string) {
   const pail = body.root.getObjectByName('river bucket')!;
   const stream = body.root.getObjectByName('water falling')!;
   const chores = from === 'chores';
+  const garden = id === 'marketGardener';
+  const target = new LitMaterial({ color: garden ? 0x45382c : 0x3f5d63, roughness: garden ? 0.95 : 0.21 });
+  const centre = garden ? 1.55 : 0.98;
+  const surface = part(shapes.box(1.7, 0.018, garden ? 1.61 : 0.52), target, scene, 0, landing(garden) - 0.009, centre);
+  const wood = new LitMaterial({ color: 0x885533 });
+  const boards = [-1, 1].map(s => part(shapes.box(1.7, landing(garden) + 0.065, 0.039), wood,
+    scene, 0, (landing(garden) + 0.065) / 2, centre + s * (garden ? 0.83 : 0.28)));
+  const jet = body.root.getObjectByName('pouring water')!;
   const hands = [body.left, body.cup.right], wrist = new Vec3(), pin = new Vec3(), shoulder = new Vec3();
   let worst = 0, offAt = 0, held = 0, wet = 0, high = -Infinity;
   return {
+    focus: from === 'water' ? new Vec3(0, 0.81, 0.68) : undefined,
     steps: chores ? [{ at: 0, step: id === 'stockman' ? 'scatter feed' : 'tend plants' }]
       : [{ at: 0, step: 'lower' }, { at: 1.25, step: 'fill' }, { at: 2, step: 'lift' }, { at: 3.9, step: 'pour' },
         { at: 6, step: 'set down' }, { at: 7.08, step: 'let go' }],
     pose(t: number) {
+      surface.visible = !chores && t >= 3.5;
+      for (const board of boards) board.visible = surface.visible;
       if (chores) {
         const beat = workBeat(id, t);
         body.pose(1 / 60, t, 0, id === 'stockman' ? 'feed' : 'tend', beat, t === 0);
@@ -43,7 +55,10 @@ export async function farmStudy(id: string, scene: World, from: string) {
         if (gap > worst) { worst = gap; offAt = t; }
         held++;
       }
-      if (stream.visible && stream.children.some(n => n.visible)) wet++;
+      if (!chores && t > SPILL + release(SPILL, garden).flight && t < EMPTY && !(stream.visible && jet.visible)) {
+        throw new Error('Stream broke during pour at ' + t);
+      }
+      if (stream.visible && jet.visible) wet++;
     },
     read() {
       if (!(high < 0)) throw new Error('A working wrist rose past the shoulder');

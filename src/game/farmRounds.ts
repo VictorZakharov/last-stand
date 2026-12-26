@@ -2,9 +2,9 @@
 // the same walk grid as a click across the river, and start at the hour of the host's day.
 import { LitMaterial, Mesh, Vec3 } from '../engine/api/index.ts';
 import { sphere } from '../engine/api/shapes/index.ts';
-import { farmSound } from '../core/sounds/farm';
+import { farmSounds } from '../core/sounds/farm';
+import { EMPTY, release, SCOOP, SET_DOWN, SPILL } from '../data/farmWater';
 import { ripple, splash, waterDeep } from '../world/river/water';
-import { particles, col } from '../fx/particles';
 import { FARM, FARM_HOME, WORKERS, farmObjects, onFarm, workBeat, type Chore, type Worker } from '../data/farmLife';
 import { conversations, FROM_BENCH, STORY_SECONDS, SUPPER_IN, SUPPER_SECONDS, TO_BENCH } from '../data/farmConversation';
 import { supperAt, type Supper } from '../data/farmSupper';
@@ -129,6 +129,8 @@ function working(id: Worker, t: number, span: number): Visit {
     const chore = stop.chore === 'fill' || stop.chore === 'full' ? 'full' :
       stop.chore === 'empty' || next(k).chore === 'empty' ? 'empty' : 'walk';
     const walk = along([stop.at, next(k).at], (at - stop.seconds) * pace, chore);
+    // One short backward step from the leaves to the pail, still facing the bed.
+    if (walk && stop.chore === 'tend' && next(k).chore === 'look') walk.face = stop.face;
     if (walk && chore === 'empty') walk.reach = 1;
     if (walk) return walk;
     at -= duration(stop, k);
@@ -191,7 +193,7 @@ export function whereabouts(id: Worker, hour: number, t: number, indoors: boolea
 
 const feed = new Vec3();
 const spent = new Map<Worker, number>();
-const lastCue = new Map<Worker, Chore | undefined>();
+const lastCue = new Map<Worker, keyof typeof farmSounds | undefined>();
 const pause = new Map<Worker, number>();
 
 // Dark patches grow through the furrows as the drops arrive and dry slowly afterwards.
@@ -210,28 +212,27 @@ function wetSoil(x: number, z: number, t: number): void {
 
 function effects(id: Worker, visit: Visit, body: FarmBody, far: number, t: number): void {
   const { chore, reach, face, at: [x, z] } = visit;
-  const cue = chore === 'feed' && reach > 0.76 ? chore : chore === 'fill' && reach > 1.15 ? chore :
-    chore === 'pour' && reach > 4.3 ? chore : undefined;
+  const garden = id === 'marketGardener';
+  const cue = chore === 'feed' && reach > 0.76 ? 'feed'
+    : chore === 'fill' && reach >= SCOOP ? 'scoop'
+    : chore === 'pour' && reach >= SET_DOWN ? 'wood'
+    : chore === 'pour' && reach >= SPILL ? garden ? 'soil' : 'trough' : undefined;
   const start = cue && lastCue.get(id) !== cue;
   lastCue.set(id, cue);
   if (!cue || !start) return;
-  const trough = id === 'stockman';
-  farmSound(cue, far, trough);
+  // A distant actor can miss several frames. Never restart a full pour on
+  // arriving just as the bucket runs dry.
+  const since = reach - (cue === 'scoop' ? SCOOP : cue === 'wood' ? SET_DOWN : SPILL);
+  if (cue === 'feed' || since < 0.32) farmSounds[cue](far);
   if (cue === 'feed') {
     feedStock(body.hand.getWorldPosition(feed), body.root.rotation.y);
-  } else if (cue === 'fill') {
+  } else if (cue === 'scoop' && since < 0.32) {
     const sx = x + Math.sin(face) * 0.62, sz = z + Math.cos(face) * 0.62;
     ripple(sx, sz, 0.78);
     if (far < 14) splash(sx, sz, 0.4);
-  } else {
-    const sx = x + Math.sin(face) * 0.96, sz = z + Math.cos(face) * 0.96;
-    if (!trough) wetSoil(sx, sz, t);
-    if (far < 14) for (let k = 0; k < 10; k++) particles.glow.spawn({
-      x: sx, y: body.root.position.y + (trough ? 0.45 : 0.24), z: sz,
-      vx: 0.53 * Math.cos(k * 4), vy: 1.02 + 0.08 * k, vz: 0.57 * Math.sin(k * 4),
-      gravity: 9.8, drag: 0.9, size: 0.017, sizeEnd: 0.005, life: 0.29,
-      color: col(0x91d5e1, 0.55), colorEnd: col(0x6897ab, 0.1),
-    });
+  } else if (cue === 'soil' && reach < EMPTY) {
+    const { hit, flight } = release(SPILL, true);
+    wetSoil(x + Math.sin(face) * hit, z + Math.cos(face) * hit, t + flight - since);
   }
 }
 
@@ -247,7 +248,7 @@ export function updateFarm(dt: number): void {
   openSupper(inside ? G.arena.rooms.tavern?.group : undefined);
   let occupied = false;
   for (const { patch, when } of watered.values()) {
-    const age = t - when, scale = Math.min(1, Math.max(0, age - 0.3), Math.max(0, (135 - age) / 50));
+    const age = t - when, scale = Math.min(1, Math.max(0, age), Math.max(0, (135 - age) / 50));
     patch.visible = scale > 0;
     patch.scale.set(0.54 * scale, 0.034 * scale, 0.36 * scale);
   }

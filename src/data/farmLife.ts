@@ -19,13 +19,17 @@ function bed(k: number, seconds: number): Task {
 
 const aisle = GARDEN.x + GATE.x;
 const toward = (x: number, z: number, chore: 'empty' | 'full'): Task => ({ at: [x, z], face: 0, seconds: 0, chore });
-function water(k: number): Task[] {
+function water(k: number, tending: number): Task[] {
   const plot = bed(k, 3.5);
+  // The near board is 70 cm from the middle of the aisle. Leave the full
+  // width for lowering the pail, then step closer to reach the leaves.
+  const stance: Spot = [plot.at[0], GARDEN.z];
   return [
+    bed(k, tending), { ...plot, at: stance, seconds: 2.38, chore: 'look' },
     toward(aisle, GARDEN.z, 'empty'), toward(aisle, -24.7, 'empty'), toward(-38.5, -26, 'empty'),
     { at: [-37.17, -25.71], face: 1.67, seconds: 3.6, chore: 'fill' },
     toward(-38.5, -26, 'full'), toward(aisle, -24.7, 'full'), toward(aisle, GARDEN.z, 'full'),
-    { ...plot, chore: 'pour', seconds: 4.85 }, plot,
+    { ...plot, at: stance, chore: 'pour', seconds: 4.85 }, plot,
   ];
 }
 
@@ -40,8 +44,8 @@ export function workBeat(id: Worker, seconds: number) {
 export const FARM: Record<Worker, Day> = {
   marketGardener: {
     name: 'Linnet Vale', rise: 5.75, ...evening, pace: 1.08,
-    round: [bed(0, 15), bed(1, 11), ...water(1), bed(3, 14), bed(2, 15), ...water(2),
-      bed(0, 12), ...water(0), bed(1, 13), bed(3, 14), ...water(3), bed(2, 10)],
+    round: [bed(0, 15), ...water(1, 11), bed(3, 14), ...water(2, 15),
+      ...water(0, 12), bed(1, 13), ...water(3, 14), bed(2, 10)],
   },
   stockman: {
     name: 'Hob Fenner', rise: 5, ...evening, pace: 1.17,
