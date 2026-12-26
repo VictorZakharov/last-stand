@@ -2,6 +2,8 @@
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { reachArm } from '../../entities/models/rig';
 import { SPAR } from '../../data/castle';
+import { duty } from '../../data/castleHours';
+import { hourNow } from '../../game/clock';
 import { clamp } from '../../util';
 import type { practiceArms } from './acts';
 import type { Body, Doing } from './folk';
@@ -44,6 +46,9 @@ export class Sparring {
   constructor(private readonly bodies: readonly Body[], private readonly weapons: readonly ReturnType<typeof practiceArms>[]) {}
 
   update(dt: number, t: number): void {
+    const drilling = duty('recruit', hourNow()) === 'work';
+    for (const { root } of this.bodies) root.visible = drilling;
+    if (!drilling) return;
     let beat = 0, time = t % CYCLE;
     while (beat < BEATS.length - 1 && time >= BEATS[beat]) time -= BEATS[beat++];
     const u = time / BEATS[beat];

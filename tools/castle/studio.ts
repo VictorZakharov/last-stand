@@ -70,6 +70,7 @@ async function boot(): Promise<void> {
   let step = steps.next();
   while (!step.done) step = steps.next();
   room = step.value;
+  Object.assign(arena, { wall: room.wall, obstacles: room.obstacles });
   await everyMapCome();
   marks.ward = performance.now() - began - marks.engine;
   G.scene.add(group);
@@ -416,6 +417,25 @@ async function motion() {
     if (reached.size < round.length) faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
   }
   measured.push(walkers.length + ' walkers over 130 s');
+  // Cross real shifts in a single visit. A hidden body must also lose its interaction.
+  const guards: Node[] = [];
+  room.group.traverse((node) => {
+    if (node.name === 'castle guard') guards.push(node);
+  });
+  for (const hour of [0, 4, 11]) {
+    holdHour(hour);
+    for (let step = 0; step < 330; step++) {
+      G.time += 0.25;
+      room.update(0.25, G.time);
+    }
+    const watch = guards.filter((node) => node.visible).length;
+    if (!watch || (hour < 5 && watch === guards.length)) faults.push('Wrong watch at ' + hour);
+    for (const { id } of speakers) {
+      const present = named('castle ' + id).visible;
+      if (present !== (hour === 11) || present !== FOLK_THERE.has(id)) faults.push(id + ' at ' + hour);
+    }
+    measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk`);
+  }
   return { measured, faults };
 }
 

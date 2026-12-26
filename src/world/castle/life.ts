@@ -3,6 +3,8 @@
 import { Node } from '../../engine/api/index.ts';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
+import { duty } from '../../data/castleHours';
+import { hourNow } from '../../game/clock';
 import { keepApart } from '../rooms';
 import { practiceArms } from './acts';
 import { keepAhead, wardAhead } from './ahead';
@@ -34,7 +36,11 @@ export function castleLife(built: Built): CastleLife {
   let shown: Record<Side, boolean> | null = null;
   let sparring: Sparring | null = null;
   const showGuards = (): void => {
-    for (const { root } of company.raised) root.visible = !shown || shown[root.position.x < 0 ? 'west' : 'east'];
+    const hour = hourNow();
+    for (const { root } of company.raised) {
+      const east = root.position.x > 0;
+      root.visible = duty('guard', hour, east) === 'work' && (!shown || shown[east ? 'east' : 'west']);
+    }
   };
 
   function* seatFolk(): Seating {
@@ -66,7 +72,9 @@ export function castleLife(built: Built): CastleLife {
     },
     update(dt, t) {
       const hero = company.update(dt, t, birds.needle);
-      for (const horse of horses) horse.update(dt, t, hero, castleBodies.get('stablehand'));
+      showGuards();
+      const groom = castleBodies.get('stablehand');
+      for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined);
       birds.update(dt, t, hero);
       sparring?.update(dt, t);
     },

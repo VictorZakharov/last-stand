@@ -38,6 +38,9 @@ village's green is the only way up, **till the road is dug**.
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts` poses each group on its own floor with `onStorey`. The gallery's page and guard belong under
   `shell.storey`, so they disappear with the bridge. The wall guards have no walkable floor under them.
+- `company.ts` uses `data/castleHours.ts` for the watches, supper and sleep. Quartering happens offstage.
+  The nine riders' beds and the Marshal's stay empty. Keep talks, solids, the stablehand's horse and the
+  wall cut in step with attendance. Run both castle studio motion checks through midnight and morning.
 - `furniture.ts`, `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung, and what fills the
   rooms below and above. `stood` keeps a body off what's drawn, `passed` is walked over or past, `hungOn` hides with its
   wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
