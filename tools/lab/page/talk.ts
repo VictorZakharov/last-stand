@@ -24,9 +24,9 @@ import { scholarPhoto, speakingPhoto } from '../../../src/ui/guide/portraits';
 import { bertramLines, recording as bertramRecording } from '../../../src/audio/bertram/poses';
 import { odoLines, recording } from '../../../src/audio/odo/poses';
 import { shopStep } from '../../../src/audio/odo';
-import { hush, speaking, type Recording } from '../../../src/audio/speech';
+import { addressing, hush, speaking, type Recording } from '../../../src/audio/speech';
 import { showMerchant } from '../../../src/ui/screens/merchant/merchant';
-import { closeTalk, openTalk, talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
+import { closeTalk, openTalk, talkNode, talkOpen, welcomePrompt } from '../../../src/ui/screens/talk/talk';
 import { peekProfile } from '../../../src/loot/profile';
 import { saveSlot } from '../../../src/loot/saveSlots';
 import type { Scholar } from '../../../src/entities/models/scholar';
@@ -40,6 +40,7 @@ import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { faceCanary, faceChecked } from './folkFaces';
 import { portraitsSeen } from './folkPortraitsSeen';
 import { SourceLog } from './musicTap';
+import { skipByHold } from './sceneHold';
 import { pressClose } from './talkClose';
 import { builtRoom } from './roomFrame';
 import { checkVoiceRooms } from './voiceRoom';
@@ -53,6 +54,10 @@ const COST_FRAMES = 120;
 /** the longest his portrait may take to come after a failed try (ms, the browser's: a retry 1.5 s of the game's on,
  *  then his build and the browser's compile of it, which the lab's clock doesn't hurry) */
 const PORTRAIT_MS = 30000;
+/** the browser's time a line's recording may take to be fetched, decoded and heard, ms (a busy PC's took over 1 s) */
+const SOUND_MS = 10_000;
+/** the browser's time let by a frame while a line is spoken, ms */
+const VOICE_FRAME_MS = 16;
 /** the frames the talk's camera is given to fly to him, and back */
 const FLOWN = 90;
 /** how near where it's staged the camera must be then (m), and how near the hero it leaves him out of the picture */
@@ -308,6 +313,20 @@ async function checkRecordings<T extends string>(lab: Lab, who: 'odo' | 'bertram
   return poses.size;
 }
 
+/**
+ * Frames stepped until `done`, `most` at most, for a line of `who`'s to be heard and seen on him. A line begun and not
+ * heard yet is waited for first in the browser's own time, no frame stepped: its recording is still fetched and decoded,
+ * which on a busy PC took longer than all the frames given (Odo read as silent with nothing wrong).
+ */
+async function untilSpoken(lab: Lab, who: 'odo' | 'bertram', most: number, done: () => boolean): Promise<void> {
+  const giveUp = window.__labClock.realNow() + SOUND_MS;
+  for (let i = 0; !done() && i < most; i++) {
+    while (speaking() && !addressing(who) && window.__labClock.realNow() < giveUp) await realWait(VOICE_FRAME_MS);
+    await realWait(VOICE_FRAME_MS);
+    await lab.step(1);
+  }
+}
+
 /** Three chapters per topic. Return between chapters so reopening the card cannot reset the tale. */
 async function bertramVoice(lab: Lab, problems: string[], lines: string[], moments: Pictured[]): Promise<void> {
   const poses = await checkRecordings(lab, 'bertram', bertramLines, bertramRecording, problems, moments);
@@ -322,14 +341,15 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
   ];
   for (const prompts of [...chapters, []]) {
     openTalk('keeper');
+    // (his first visit's filmed welcome skipped as a player skips it: `keeperwelcome` checks the film)
+    if (welcomePrompt()) await skipByHold(lab, welcomePrompt, false, problems);
     greetings.add(saysText());
     if (greetings.size === 1) {
       const shown = new Set<number>();
-      for (let i = 0; i < 100 && shown.size < 2; i++) {
-        await realWait(16);
-        await lab.step(1);
+      await untilSpoken(lab, 'bertram', 100, () => {
         if (moving()) shown.add(portraitIndex(speechPose('bertram')));
-      }
+        return shown.size >= 2;
+      });
       if (shown.size < 2) problems.push('Bertram did not speak in the tavern');
     }
     for (const prompt of prompts) {
@@ -346,7 +366,7 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
   }
   openTalk('keeper');
   replyButtons()[0].click();
-  for (let i = 0; i < 70 && !moving(); i++) { await realWait(16); await lab.step(1); }
+  await untilSpoken(lab, 'bertram', 70, () => !!moving());
   if (talkOpen() || !moving()) problems.push('Bertram did not answer the drink order after the card closed');
   leaveRoom();
   if (speaking() || speechPose('bertram') !== rest) problems.push('Bertram kept answering the order outside');
@@ -361,7 +381,7 @@ async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: 
   const o = builtRoom('merchant').odo?.()!;
   const mouth = o.root.getObjectByName('odo mouth'), jaw = o.root.getObjectByName('odo jaw');
   const moving = () => mouth?.visible && jaw && jaw.rotation.x > 0 && speechPose('scholar') === rest;
-  for (let i = 0; i < 50 && !moving(); i++) { await realWait(16); await lab.step(1); }
+  await untilSpoken(lab, 'odo', 50, () => !!moving());
   if (!moving() || talkOpen()) problems.push('Odo did not greet the hero before being addressed');
   hush('shop');
   await lab.step(1);
@@ -371,11 +391,7 @@ async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: 
   // The audio clock can advance past a vowel onset just after the last rendered frame.
   const chatting = () => moving() && speechPose('odo').open >= 0.1;
   let seen = false;
-  for (let i = 0; i < 60 && !seen; i++) {
-    await realWait(16);
-    await lab.step(1);
-    seen = !!chatting();
-  }
+  await untilSpoken(lab, 'odo', 60, () => (seen = !!chatting()));
   if (!seen) problems.push('Odo never spoke while working in the shop');
   hush('shop');
   const poses = await checkRecordings(lab, 'odo', odoLines, recording, problems, moments);
@@ -389,13 +405,12 @@ async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: 
   replyNamed('Yourself', problems)?.click();
   const shown = new Set<number>();
   let lifted = false;
-  for (let i = 0; i < 115 && (shown.size < 3 || !lifted); i++) {
-    await lab.step(1);
+  await untilSpoken(lab, 'odo', 115, () => {
     if (moving() && !canary) shown.add(portraitIndex(speechPose('odo')));
     const d = o.life.doing;
     if (d.R.w > 0.15 && d.R.at.y > 1.19 && !o.life.things.some(t => t.held)) lifted = true;
-    await realWait(16);
-  }
+    return shown.size >= 3 && lifted;
+  });
   o.life.holdWaiting = null;
   if (shown.size < 2 || !lifted) problems.push('Odo: silent face or missing gesture at the counter');
   lines.push(`Odo: ${odoLines.length} clips, ${poses} poses, ${shown.size} live poses, gestured ${lifted}`);
@@ -433,7 +448,7 @@ async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[
     if (came) {
       if (speaking()) problems.push('Odo spoke before the player settled on ' + want.reply);
       await lab.step(38);
-      for (let i = 0; i < 60 && speechPose('odo').open < 0.1; i++) { await realWait(16); await lab.step(1); }
+      await untilSpoken(lab, 'odo', 60, () => speechPose('odo').open >= 0.1);
       if (speechPose('odo').open < 0.1) problems.push('Odo was silent while browsing ' + want.reply);
     }
     await lab.step(1, () => ({ keys: ['escape'] }));
@@ -493,8 +508,10 @@ async function lateDoorAudio(lab: Lab, problems: string[], lines: string[]): Pro
     await lab.step(28, () => ({ keys: ['e'] }));
     if (!speaking() || holdShare() < 0.5) problems.push('library: never reached a hold with pending audio');
     release();
+    // (the takes fetched and decoded in the browser's own time, the hold standing still meanwhile)
     let sounded = false;
-    for (let i = 0; i < 50 && speaking(); i++) {
+    const giveUp = window.__labClock.realNow() + SOUND_MS;
+    while (speaking() && window.__labClock.realNow() < giveUp) {
       await realWait(10);
       sounded ||= speechPose().open > 0;
     }
@@ -564,9 +581,10 @@ async function checkExit(lab: Lab, room: 'merchant' | 'library' | 'tavern', prob
           await lab.step(1, hold);
           voiced ||= speechPose(who).open > 0.1;
           const until = start + frame / 60;
-          while (ctx.currentTime < until && window.__labClock.realNow() < timeout) {
-            await realWait(Math.max(1, 1000 * (until - ctx.currentTime)));
-          }
+          // (the browser let go every frame, one already behind the sound too: run on with no break on a loaded PC,
+          // the line's start waited for the frames after it and its end was never heard)
+          do await realWait(Math.max(1, 1000 * (until - ctx.currentTime)));
+          while (ctx.currentTime < until && window.__labClock.realNow() < timeout);
         }
         if (G.arena.room !== room || holdShare() < 0.9 || !voiced || speaking()) {
           problems.push(room + ': short goodbye did not play and finish before exit after ' +

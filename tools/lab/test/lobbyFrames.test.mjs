@@ -9,6 +9,7 @@ import { FrameWork, behindOf, quantile, slowestSlices } from '../page/lobbyFrame
 const read = (frame, building, slices = [], between = slices.reduce((sum, [, , ms]) => sum + ms, 0)) => ({
   frame,
   building,
+  piece: building ? 'hall mage\'s piece 84' : '',
   between,
   slices: slices.map(([need, part, ms]) => ({ need, part, ms })),
 });
@@ -34,7 +35,7 @@ test('the frame holding the most behind the lobby is kept, its parts largest fir
   assert.equal(work.frames, 3);
   assert.equal(work.longest.at, 1);
   assert.equal(work.longest.behind, 14);
-  assert.equal(work.longest.what, 'heroes hall heroes 12.0, the queue\'s building 2.0');
+  assert.equal(work.longest.what, 'heroes hall heroes 12.0, the queue\'s building (most: hall mage\'s piece 84) 2.0');
 });
 
 test('each warm-up\'s slices are summed by need, and the slowest named', () => {

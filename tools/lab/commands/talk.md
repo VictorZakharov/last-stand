@@ -5,9 +5,11 @@ Use `npm run lab -- talk --resign bertram --screen 1280x720@1` (also `odo` and `
 The browser renders three clicks through each house’s voice mix. The louder ear must switch when
 the camera turns, the level must drop between 1.5 and 7.5 m, and the short reflections must stop
 at the door. `--canary` bypasses the mix in the shop and tavern and leaves the library echo playing
-outdoors. The live holds advance with the audio clock so a slow device gets the same playback time.
+outdoors. The live holds advance with the audio clock so a slow device gets the same playback time, and
+let the browser go after every frame: on a loaded PC the frames ran behind the sound with no break and a line's end was
+never heard. Bertram's first visit opens on his filmed welcome, skipped by a hold first (`keeperwelcome` checks it).
 
-The shop visit checks Odo's unsolicited greeting, a remark while he works, the counter reply and free hand, browsing gear and curios, and his farewell. At the shop, library and tavern doors, approach without E, start a hold without repeating the line, then step away and come back until every goodbye has played once. Hold from farther back twice, matching the actual WebAudio buffers to both short lines. Both must finish inside the 0.9 s hold. `--canary` skips each opening sound and requests another goodbye outdoors at each door. Leaving also cancels Hollis's pending chess reply and Bertram's spoken order. The visit decodes every take, samples the face through the line and pictures all eight portrait poses. The chess checks use `ui --states chessOdo,chessOdoBoard`.
+The shop visit checks Odo's unsolicited greeting, a remark while he works, the counter reply and free hand, browsing gear and curios, and his farewell. At the shop, library and tavern doors, approach without E, start a hold without repeating the line, then step away and come back until every goodbye has played once. Hold from farther back twice, matching the actual WebAudio buffers to both short lines. Both must finish inside the 0.9 s hold. `--canary` skips each opening sound and requests another goodbye outdoors at each door. Leaving also cancels Hollis's pending chess reply and Bertram's spoken order. A line begun is waited for until it is heard, in the browser's own time (`untilSpoken`: its recording fetched and decoded took a busy PC longer than the frames given, and Odo read as silent). The visit decodes every take, samples the face through the line and pictures all eight portrait poses. The chess checks use `ui --states chessOdo,chessOdoBoard`.
 
 Use `npm run lab -- talk --voices odo --screen 960x540@1` (also `bertram` and `hollis`) to record
 three real-time clips per villager in `out/talk/voices/`. The first two cue the same walk-up recording

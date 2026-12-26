@@ -13,6 +13,7 @@ import { BREW_IDS, BREWS, KEEPER_WELCOME } from '../../../src/data/tavern';
 import { cameraStaged, faceCamera } from '../../../src/core/renderer';
 import { enterRoom } from '../../../src/game/rooms';
 import { villageObject } from '../../../src/game/village';
+import { drawNow } from './light';
 import { checkPrompt, skipByHold } from './sceneHold';
 import { closeTalk, welcomePrompt as skip, talkAnswerable, talkOpen } from '../../../src/ui/screens/talk/talk';
 
@@ -22,6 +23,10 @@ const caption = () => document.querySelector('#talk .tk-caption div')?.textConte
 /** the frames he's given to finish the task he's on and be sweeping, and then to come to the bar from it */
 const SWEEPS_WITHIN = 3600;
 const COMES_WITHIN = 900;
+/** the frames the talk's camera is given to fly back to the hero as it's left, at 30 a second (its way back takes
+ *  0.9 s, `FLIGHT` in src/game/talkCam.ts): E names nothing before it's there, and at 0.8 s the return visit never
+ *  opened */
+const BACK_FRAMES = 45;
 
 /** What Bertram is doing now: his step's name, and whether he's walking to it. */
 function keeperDoing(): { step: string; walking: boolean } {
@@ -84,7 +89,22 @@ function checkCard(when: string, problems: string[]): void {
   }
 }
 
-function checkCaption(problems: string[]): void {
+/** The talk left: the camera given back away from the greeting's shot at `eye`, and the hero seen and his own again. */
+function checkReturned(eye: Vec3, problems: string[]): void {
+  const held = [
+    talkOpen() && 'the talk still up',
+    cameraStaged() && 'the camera still staged',
+    eye.distanceTo(G.camera.position) < 0.1 && 'the camera still at the greeting',
+    G.talkEye && 'he still looks for it',
+    G.player.idle && 'the hero held still',
+    !G.player.obj.visible && 'the hero unseen',
+  ].filter(Boolean);
+  if (held.length) problems.push(`Never returned to play: ${held.join(', ')}`);
+}
+
+/** The caption and the skip's prompt as drawn now, inside the window and clear of each other. */
+function checkCaption(lab: Lab, problems: string[]): void {
+  drawNow(lab);
   const text = boxOf(document.querySelector('#talk .tk-caption')!);
   checkPrompt(skip(), text, problems);
   if (text.width <= 0 || text.left < 0 || text.right > innerWidth || text.bottom > innerHeight)
@@ -120,7 +140,10 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
   await lab.step(160);
   lines.push(await awaitKeeper(lab, came));
   await lab.reduceMotion(false);
-  lab.drawing = true;
+  // (the scene is half a minute, and what's read of it is his pose and the card: only a film draws every frame, a
+  // caption and a picture their own. Drawn whole, its work on the page passed two minutes on a lent laptop at full
+  // load)
+  lab.drawing = !!send;
   delete G.profile.talk?.keeper;
   await lab.step(8);
   const place = G.player.pos.clone();
@@ -143,7 +166,7 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
     const cue = KEEPER_WELCOME.lines[seen];
     if (cue && G.time - start >= cue.at + 0.65) {
       if (caption() !== cue.words || !cameraStaged() || talkAnswerable()) problems.push(`Bad cue ${seen}`);
-      checkCaption(problems);
+      checkCaption(lab, problems);
       if ([0, 1, 2, 8].includes(seen)) checkGaze(guest, `cue ${seen}`, problems, lines, seen !== 2);
       if (options.canary && seen === 2) {
         const eyes = keeperEyes();
@@ -163,7 +186,7 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
         for (const [width, height] of sizes) {
           await lab.showOn({ width, height, ratio: 1 });
           await lab.step(4);
-          checkCaption(problems);
+          checkCaption(lab, problems);
         }
         await lab.showOn(screen);
       }
@@ -176,11 +199,11 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
   checkCard('natural finish', problems);
   if (!send) moments.push(await lab.screen('drinks'));
   await lab.step(1, () => ({ keys: ['escape'] }));
-  for (let frame = 0; frame < 24; frame++) {
+  for (let frame = 0; frame < BACK_FRAMES; frame++) {
     await lab.step(2);
     await record();
   }
-  if (talkOpen() || eye.distanceTo(G.camera.position) < 0.1) problems.push('Never returned to play');
+  checkReturned(eye, problems);
   if (!send) {
     // Keep the same light and poses as the return shot, close enough to see the ear roots and collars.
     const head = builtRoom('tavern').keeper!()!.joints.head;

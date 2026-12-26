@@ -23,6 +23,7 @@ import { cardIndoors, cardOutOfRuns, circletOnItsCushion, handIn, notCompleteYet
 import { cardLine, cardOnScreen, cardProblems } from './questCard';
 import { cardFolds, cardLaidOut, cardOpened, cardSteady, pictureFolded } from './questCardLayout';
 import { questCardDrawn } from '../../../src/ui/questPanel';
+import { replyButtons, replyKey, replyText, replyWith } from './talkReplies';
 
 export interface QuestOptions {
   canary: boolean;
@@ -39,9 +40,6 @@ const trackerCount = (): string =>
   document.querySelector('#quest .q-count')?.textContent ?? '';
 const trackerShown = (): boolean =>
   !(document.querySelector('#quest')?.classList.contains('hidden') ?? true);
-/** the replies offered now, and whether the quest's own carries its mark */
-const replyButtons = (): HTMLButtonElement[] =>
-  [...document.querySelectorAll<HTMLButtonElement>('#talk .tk-reply')];
 const saysText = (): string => document.querySelector('#talk .tk-says')?.textContent ?? '';
 
 async function finishReveal(lab: Lab): Promise<boolean> {
@@ -81,7 +79,7 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
     await useByE(lab, him, problems);
     if (!talkOpen()) return { text: 'E at his table opened no talk', problems: [...problems, 'quest: no talk opened'] };
     if (!await finishReveal(lab)) problems.push('quest: the first talk never offered its replies');
-    const offered = replyButtons().map((b) => b.querySelector('.tx')?.textContent ?? '');
+    const offered = replyButtons().map(replyText);
     lines.push(`gated: offered [${offered.join(' | ')}]`);
     if (offered.some((t) => t.includes('Quest'))) problems.push('quest: the quest offered before any wave 10');
     // (unstarted, every page stays hidden: nowhere to take, nothing to see)
@@ -107,7 +105,7 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
     // then what it earns, whose card offers the reply that takes the hunt up: round 25, one conversation)
     const heard: string[] = [];
     for (const asked of ['What kind of work?', 'What do I get?']) {
-      const next = replyButtons().find((b) => b.querySelector('.tx')?.textContent === asked);
+      const next = replyButtons().find((reply) => replyText(reply) === asked);
       if (!next) {
         problems.push(`quest: no "${asked}" in Hollis's talk`);
         break;
@@ -121,19 +119,18 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
       if (!says.includes(want)) problems.push(`quest: the briefing never says "${want}"`);
     }
     lines.push(`briefing: title, objective and reward shown (${says.length} chars)`);
-    const take = replyButtons().findIndex((b) => (b.querySelector('.tx')?.textContent ?? '').includes('find them'));
-    const quested = replyButtons()[take];
+    const quested = replyWith('find them');
     if (!quested) {
       problems.push('quest: no quest option past wave 10');
     } else {
       if (!quested.classList.contains('quest')) problems.push('quest: the quest option carries no quest mark');
-      lines.push(`offered: "${quested.querySelector('.tx')?.textContent}"${quested.classList.contains('quest') ? ', marked' : ', UNMARKED'}`);
+      lines.push(`offered: "${replyText(quested)}"${quested.classList.contains('quest') ? ', marked' : ', UNMARKED'}`);
       // (the canary: the mark taken off, which the check above must catch)
       if (options.canary) quested.classList.remove('quest');
       if (!quested.classList.contains('quest')) problems.push('quest: the quest option carries no quest mark (canary)');
     }
     moments.push(await lab.screen('quest-offer', ['past wave 10: the briefing and its marked reply']));
-    if (take >= 0) await lab.step(1, () => ({ keys: [String(take + 1)] }));
+    if (quested) await lab.step(1, () => ({ keys: [replyKey(quested)] }));
     await lab.step(5);
     if (talkOpen()) problems.push('quest: taking the hunt up left the talk open');
   }

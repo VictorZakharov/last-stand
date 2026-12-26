@@ -5,11 +5,14 @@ import { G } from '../../../src/state';
 import { selectTable } from '../../../src/world/chessTable';
 import { endVisit, invitePlayer, visiting } from '../../../src/world/chessVisit';
 import { KEEPER_STEADY } from '../../../src/entities/models/keeper';
-import type { TavernKeeper } from '../../../src/world/tavernKeeper';
+import { KEEPER_CALLS, type TavernKeeper } from '../../../src/world/tavernKeeper';
 
 const RATES = [144, 240, 360, 500];
 /** how long he's let come to the bar and lay his hand there, and then walk (s) */
 const AT_BAR = 8, WALKS = 3;
+/** the most he may take to end what the part before left him (ales asked for, mugs to clear) and stand wiping the bar
+ *  (s), at the frames of (a s) */
+const ANSWERS = { most: 240, rate: 60 };
 /** an arm out: its hand this far from under its shoulder, and no further below it (m); for how long at most (s) */
 const OUT = { flat: 0.38, below: 0.5, most: 1 };
 
@@ -39,6 +42,21 @@ export function fastScreen(day: Day, canary: boolean): { lines: string[]; proble
   };
   // (the canary's: the share an arm may go found to 1/128 alone, as it was)
   KEEPER_STEADY.coarse = canary;
+  // (the hero may have had his ale in an earlier part, and one served calls him to the bar no longer: he went on with
+  // his work, was called off it with his broom in his hand, and left the next part to begin with that)
+  KEEPER_CALLS.servedCalls = true;
+  // (an ale asked for and a mug left about come before the bar's call: after `talks` his first 8 s went on those. His
+  // job alone may say he's there from before his game of chess: his hand is seen on the bar too)
+  day.stand(...day.atBar);
+  const before = new Set<string>();
+  const wipes = (): boolean => tv.doing().job === 'attend' && tv.doing().step === 'attend' && anyOut();
+  let came = 0;
+  for (; came < ANSWERS.most * ANSWERS.rate && !wipes(); came++) {
+    step(1 / ANSWERS.rate);
+    before.add(tv.doing().job);
+  }
+  const cameBy = `${(came / ANSWERS.rate).toFixed(1)} s, by way of ${[...before].join(', ') || 'nothing'}`;
+  if (!wipes()) problems.push(`fast screen: he never came to wipe the bar (${cameBy})`);
   for (const rate of RATES) {
     const dt = 1 / rate;
     day.stand(...day.atBar);
@@ -57,8 +75,8 @@ export function fastScreen(day: Day, canary: boolean): { lines: string[]; proble
     read.push(`${longest.toFixed(2)} s at ${rate}`);
     if (longest > OUT.most) problems.push(`fast screen: his arm stayed out ${longest.toFixed(1)} s as he walked off, at ${rate} frames a second`);
   }
-  KEEPER_STEADY.coarse = false;
-  const lines = [`fast screen: an arm out as he walks off the bar, ${read.join(', ')} frames a second`];
+  KEEPER_STEADY.coarse = KEEPER_CALLS.servedCalls = false;
+  const lines = [`fast screen: he came to the bar in ${cameBy}`, `fast screen: an arm out as he walks off the bar, ${read.join(', ')} frames a second`];
   if (!canary) return { lines, problems };
   return { lines, problems: problems.some((one) => one.includes('stayed out')) ? [] : ['fast screen canary: his stuck arm went unseen'] };
 }

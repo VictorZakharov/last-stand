@@ -3,13 +3,16 @@
 // close the talk. The kit tried a box's children in their order alone, so the ×, absolutely placed over his lines but
 // before them in the markup, lost its press to them: the click only showed the rest of his lines and the talk stayed
 // open (from play on #1063's preview). Its canary puts that order back (`HIT_ORDER` in src/ui/kit/sheetHits.ts,
-// found where the commit has it), and the × must then be found leaving the talk open.
+// found where the commit has it) and the × before his lines in the markup (`beforeHisLines`), and the × must then be
+// found leaving the talk open.
 import { boxOf, elementUnder, type Lab, type PagePoint, type Pictured } from './lab';
 import { plantLayout } from './kitPlant';
 import { talkAnswerable, talkOpen } from '../../../src/ui/screens/talk/talk';
 
 /** the most frames the replies may take to be offered after the talk opens */
 const REVEAL_MOST = 600;
+/** the frames the kit takes to follow the card's children in another order */
+const FOLLOW_FRAMES = 6;
 
 /** The kit's hit order, where the commit has it (an A/B's older side hasn't). */
 interface HitOrder { positionedOver: boolean }
@@ -39,6 +42,22 @@ function inside(box: DOMRect, point: PagePoint): boolean {
   return point.x >= box.left && point.x < box.right && point.y >= box.top && point.y < box.bottom;
 }
 
+/**
+ * The canary's `close` put first in his card, before the lines, as it stood when it lost its press; returns how to put
+ * it back. On the talk as his whole room every box of the card is placed absolutely, so the last in the markup takes
+ * the press whatever the kit's hit order: with the × last there, that order put back alone changed nothing.
+ */
+async function beforeHisLines(lab: Lab, close: Element): Promise<() => Promise<void>> {
+  const card = close.parentElement!;
+  const after = close.nextSibling;
+  card.prepend(close);
+  await lab.step(FOLLOW_FRAMES);
+  return async () => {
+    card.insertBefore(close, after);
+    await lab.step(FOLLOW_FRAMES);
+  };
+}
+
 /** A name for an element the report can give. */
 function named(element: Element | null): string {
   if (!element) return 'nothing';
@@ -49,7 +68,7 @@ function named(element: Element | null): string {
 /**
  * The talk's × pressed by `by` (the talk open), the kit's frames run after: whether it closed the talk, and what
  * was under the press, the screen pictured as the player sees it before the press and after into `moments`. With
- * `canary` the kit's old hit order is planted for the press, and put back after.
+ * `canary` the kit's old hit order and the ×'s old place are planted for the press, and put back after.
  */
 export async function pressClose(lab: Lab, by: CloseBy, canary: boolean, moments: Pictured[]): Promise<Closed> {
   const close = document.querySelector('#talk .tk-close');
@@ -59,9 +78,14 @@ export async function pressClose(lab: Lab, by: CloseBy, canary: boolean, moments
   // (his words up, as a player sees them before reaching for the ×, and their box made as tall as the screen: under it)
   await lab.until(talkAnswerable, REVEAL_MOST, 'his lines never all showed');
   await lab.step(3);
+  const placeBack = canary ? await beforeHisLines(lab, close) : null;
   const at = closeMiddle(close);
   const foot = document.querySelector<HTMLElement>('#talk .tk-foot')!;
-  const putBack = await plantLayout(lab, foot, { height: innerHeight });
+  const layoutBack = await plantLayout(lab, foot, { height: innerHeight });
+  const putBack = async (): Promise<void> => {
+    await layoutBack();
+    await placeBack?.();
+  };
   const says = boxOf(foot);
   if (!inside(says, at)) {
     const problem = `talk: his lines don't reach under the × (${by})`;

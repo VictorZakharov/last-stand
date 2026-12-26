@@ -714,8 +714,7 @@ async function warmInTasks(
  * (each linked in time: the part's own JS and the GPU's process took it), from play on an S25 Edge "still lagging
  * hard" (15 s at 21 frames a second, its worst 5). Given up a need at a time, and only between parts, an S25 Edge's
  * village held frames of 333, 567 and 350 ms over its first 5 s (trace 5NBG-PJD9, "stutters at the start in
- * village"): the fight's part went on to its end, and the heroes' warm-up began afresh after it. `npm run lab --
- * lobbystart --held` sets `heldMost` to 0.
+ * village"): the fight's part went on to its end, and the heroes' warm-up began afresh after it.
  */
 export const WARM_BEHIND = { heldMost: 120, givenUp: new Set<Need>() };
 
