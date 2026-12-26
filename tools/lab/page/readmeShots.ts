@@ -20,7 +20,7 @@ import { makeItem } from '../../../src/loot/items';
 import { role } from '../../../src/net/role';
 import { session } from '../../../src/net/session';
 import type { Item, RarityId, Slot } from '../../../src/types';
-import { showDecision } from '../../../src/ui/hud';
+import { renderSpoils, showDecision } from '../../../src/ui/hud';
 import * as menus from '../../../src/ui/menus';
 import { groundHeight } from '../../../src/world/arena';
 import { foesAhead, pressing, skillNamed } from './cast';
@@ -258,7 +258,7 @@ export const AIM_AHEAD = 7;
 export async function fightScene(lab: Lab, fight: Fight): Promise<void> {
   G.arena.restoreProps();
   const { biome, view, at, zoom, facing = 0 } = fight;
-  await standIn(lab, { biome, view, at, zoom, facing, rarity: 'legendary' } as never);
+  await standIn(lab, { biome, view, at, zoom, facing, rarity: 'legendary' });
   const run = G.run!;
   run.wave = fight.wave;
   await foesAhead(lab, fight.biome, fight.foes);
@@ -316,7 +316,7 @@ const BAG: RarityId[] = ['legendary', 'epic', 'epic', 'rare', 'rare', 'rare', 'm
 
 /** The choice after a wave, the bag's spoils counted by rarity and unseen. */
 async function choice(lab: Lab): Promise<Pictured> {
-  await standIn(lab, { biome: 'crypt', view: 'top', rarity: 'legendary', ...CRYPT, zoom: 0.5 } as never);
+  await standIn(lab, { biome: 'crypt', view: 'top', rarity: 'legendary', ...CRYPT, zoom: 0.5 });
   const run = G.run!;
   run.wave = 3;
   lab.letWavesCome();
@@ -328,6 +328,9 @@ async function choice(lab: Lab): Promise<Pictured> {
   for (const animation of box.getAnimations({ subtree: true })) animation.finish();
   const pictured = await lab.screen('choice', [`the choice after wave ${run.wave}, ${BAG.length} items in the bag`]);
   closeDecision();
+  // (the bag emptied: left full, the party's pictures after it showed its spoils)
+  run.bag = [];
+  renderSpoils();
   return pictured;
 }
 

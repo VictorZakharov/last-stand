@@ -31,7 +31,7 @@ import { engineWorkDone } from '../../../src/engine/pipelinesAside';
 import { extendedPixels } from './extendedPixels';
 import { QUALITY, type QualityLevel } from '../../../src/data/quality';
 import type { BiomeId } from '../../../src/data/biomes';
-import type { HeldStyle } from '../../../src/types';
+import type { HeldStyle, RarityId } from '../../../src/types';
 import { TUNE } from '../../../src/engine/globals';
 import { AIR_SWITCH as AIR } from './airSwitch';
 import type { RoomId } from '../../../src/data/houses';
@@ -48,8 +48,10 @@ export interface LightScenario {
   weapon?: string;
   /** where he stands (x, z; the set-up's spot off the dais when not given) */
   at?: [number, number];
-  /** the hero built afresh for it (a quality's detail is the hero's from his build) */
+  /** the hero built afresh for it (a quality's detail is the hero's from his build): unsaid, he is (`Fixture.fresh`) */
   fresh?: boolean;
+  /** every item he wears of this rarity (`Fixture.rarity`) */
+  rarity?: RarityId;
   /** the top-down view's zoom (the game's: under 1 is nearer); the game's own where none */
   zoom?: number;
   /** tunable values set for it, by their paths (`Fixture.tune`) */
@@ -400,8 +402,8 @@ export async function standIn(lab: Lab, scenario: LightScenario): Promise<void> 
   }
   if (G.arena.biome !== scenario.biome) G.arena.setBiome(scenario.biome);
   const facing = scenario.facing * Math.PI / 180;
-  const { view, gear, weapon, at, fresh, tune } = scenario;
-  await lab.setup({ view, facing, gear, weapon, at, fresh, tune });
+  const { view, gear, weapon, at, fresh, rarity, tune } = scenario;
+  await lab.setup({ view, facing, gear, weapon, at, fresh, rarity, tune });
   if (scenario.view !== 'top') await lookAlong(lab, facing);
   if (scenario.zoom !== undefined) renderer.setZoom(scenario.zoom);
   await lab.step(SETTLE_FRAMES);

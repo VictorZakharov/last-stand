@@ -98,9 +98,14 @@ export class Seen {
 /** What shows at a pixel as a line says it: its mesh's name (or the nearest named node's over it), how far off. */
 export function saidOf(pixel: SeenPixel | null): string {
   if (!pixel) return 'nothing';
-  let node: Node | null = pixel.mesh;
+  return `${meshName(pixel.mesh)}${pixel.thinned ? ', thinned,' : ''} ${pixel.depth.toFixed(2)} m off`;
+}
+
+/** What `mesh` is called: its own name, or the nearest named node's it's under. */
+export function meshName(mesh: Mesh | null): string {
+  let node: Node | null = mesh;
   while (node && !node.name) node = node.parent;
-  return `${node?.name || 'an unnamed mesh'}${pixel.thinned ? ', thinned,' : ''} ${pixel.depth.toFixed(2)} m off`;
+  return node?.name || 'an unnamed mesh';
 }
 
 /** The scene's meshes by the engine's id of their geometry. */
