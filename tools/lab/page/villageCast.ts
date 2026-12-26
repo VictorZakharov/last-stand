@@ -48,9 +48,10 @@ export async function portraits(lab: Lab): Promise<Report> {
         root.visible = true;
       }
       root.updateWorldMatrix(true, true);
-      for (const view of seated ? ['outfit', 'face'] : ['outfit', 'face', 'back']) {
+      for (const view of seated ? ['outfit', 'face'] : ['outfit', 'face', 'back', 'front', 'profile']) {
         const close = view === 'face', label = id + '-' + view;
-        const yaw = (close ? -0.2 : view === 'back' ? 2.7 : 0.32) - (id.endsWith('Watch') ? root.rotation.y : 0);
+        const angle = view === 'front' ? 0 : view === 'profile' ? Math.PI / 2 : close ? -0.2 : view === 'back' ? 2.7 : 0.32;
+        const yaw = angle - (id.endsWith('Watch') ? root.rotation.y : 0);
         const at = root.localToWorld(new Vec3(0, seated ? (close ? 1.15 : 0.55) : close ? 1.655 : 0.99, seated ? 0.13 : 0));
         const range = close ? (seated ? 1.24 : 1.08) : 3.18;
         camera.fov = 40;

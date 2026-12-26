@@ -75,11 +75,15 @@ export function villageHair(j: Joints, head: Head, id: Person, ribbon: Material,
         const points = Array.from({ length: 22 }, (_, n) => {
           const u = n / 21, f = Math.min(1, 3.4 * u), wave = Math.sin(x * 2 + u * 14);
           const cx = x0 * (0.38 + 0.62 * f) + (tied ? 0.046 * Math.sin(5 * u) : 0);
+          // Follow the nape before clearing the collar. A braid has weight
+          // against the back and curves in again below the shoulder blades.
+          const across = 1 - Math.exp(-4.9 * u);
+          const depth = 0.073 + 0.121 * across - 0.026 * u * u;
           const w = loose ? 0.059 + 0.089 * f : tied ? 0.065 - 0.011 * f : twins ? 0.026 - 0.013 * f : 0.063 - 0.039 * f;
           const a = phase + u * (twins ? 20 : 25);
           const braid = loose || tied ? 0 : f * (twins ? 0.016 : 0.027);
           return V(cx + w * x + braid * Math.sin(a) + (loose ? 0.016 : 0.005) * wave,
-            top - u * len, -0.061 - f * 0.136 - d * 0.034 + braid * Math.sin(a * 2) * 0.59 + wave * 0.009);
+            top - u * len, -depth - d * 0.034 + braid * Math.sin(a * 2) * 0.59 + wave * 0.009);
         });
         mantle.push(hairCard(points, t => (twins ? 0.021 : 0.031) * (1 - 0.956 * t ** 6),
           V(0, 0.23, 0), 22, x * 0.52, t => (0.64 + d * 0.71) * (1 - 0.16 * t),
@@ -88,10 +92,11 @@ export function villageHair(j: Joints, head: Head, id: Person, ribbon: Material,
       if (!loose) {
         const y = top - length * (tied ? 0.42 : 0.8), x = x0 + (tied ? 0.039 : 0);
         const radius = tied ? 0.053 : twins ? 0.03 : 0.044;
-        part(band(radius, 0.009).scale(1, 1, 0.8), ribbon, j.chest, x, y, -0.214);
+        const back = tied ? -0.19 : -0.192;
+        part(band(radius, 0.009).scale(1, 1, 0.8), ribbon, j.chest, x, y, back);
         for (const sign of [-1, 1]) {
           part(shape.torus(0.019, 0.005, 6, 14).scale(1.31, 0.79, 1).rotateZ(sign * 0.48), ribbon, j.chest,
-            x + 0.022 * sign, y, -0.214 - radius * 0.77);
+            x + 0.022 * sign, y, back - radius * 0.77);
         }
       }
     }
