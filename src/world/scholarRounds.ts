@@ -9,7 +9,7 @@
 // talked to stops him, wherever he is, turned to the hero, and he takes up his task again after. The spot he's talked
 // to at follows him. Each frame sets his model's `act` (what he's doing) and places his root.
 import {
-  Color, Euler, InstancedMesh, LitMaterial, Mat4, Material, Mesh, Node, Quat, Vec2, Vec3,
+  Color, InstancedMesh, LitMaterial, Mat4, Material, Mesh, Node, Quat, Vec2, Vec3,
 } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import type { VillageObject } from '../data/village';
@@ -218,6 +218,11 @@ const LOOK_TURN = 0.5;
 const IN_HAND = tunable('scholarInHand', { near: 0.008, settle: 3, draws: 0.25 });
 const KNUCKLES = { out: 0.095 };
 export const GRIP_SHUT = 0.1;
+/** his left hand on the end of a book lying on the stack: how far its fingers slope down, its wrist back from the end's
+ *  middle (m); and how far on its way down he has let go from under the book, and where his hand comes to its end */
+const END = { down: 0.25, back: 0.085, off: 0.4, on: 0.6 };
+/** how far off its spine his right hand comes to a book on the stack from (m) */
+const ONTO = 0.09;
 /** how far back off the open book's board his hands are tipped (a slope: its fingers' rest curl rises about this much
  *  over their length) */
 const FINGERS_BACK = 0.12;
@@ -656,8 +661,6 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   const hisHand = s.root.getObjectByName('scholar handR');
   /** (a reader's: the hero's own right hand, as his model has it now) */
   const handRof = (): Node => as.reader?.handR() ?? hisHand!;
-  /** a stack's book (lying: its long side x, its thickness y) turned to stand as a shelf's does, and back */
-  const STOOD = new Quat().setFromEuler(new Euler(0, 0, Math.PI / 2)), STOOD_BACK = STOOD.clone().invert();
   /** his left (his model's +x) */
   const left = () => new Vec3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
   const place = () => {
@@ -792,13 +795,15 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   const caught = { at: new Vec3(), turn: new Quat() }, onAim = { at: new Vec3(), turn: new Quat() };
   let since = 0;
   const bookScale = new Vec3();
+  /** whether a shut book is in his hands: the shelf's, while it's shown (read open, it waits hidden), or his stack's */
+  const shutInHands = () => !!carried && (carried !== room.held || shown.held);
   /** The shut book a thing in his right hand while he pinches it (`act.pinchR`, his hand there): placed from his hand
    *  each frame, his pose made, at the place it had in it as his pinch closed; the beats' paths for it steer his hand
    *  (`bySpine`'s aim), and the book goes where his hand goes. Placed by its own path beside his hand's, the two were
    *  two animations: turned over, the book turned by itself and his hand came off it, from play ("have him grab from
    *  other side of book"). Let go of as he lets go of it, or puts it down, or opens it. */
   const bookInHand = () => {
-    const holding = !!carried && carried === room.held && shown.held && !!act.pinchR && !!act.handR && act.reachR > 0.99;
+    const holding = shutInHands() && !!act.pinchR && !!act.handR && act.reachR > 0.99;
     if (!holding) { settled = 0; gripped = false; return; }
     handRof().updateWorldMatrix(true, false);
     carried!.updateWorldMatrix(true, false);
@@ -1078,7 +1083,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
    *  down in it (from play: "rework how he holds the book") */
   const acrossOf = (out: Vec3, up: Vec3) => {
     const own = new Vec3().crossVectors(up, out).normalize();
-    return own.dot(fwd().sub(left())) < 0 ? own.negate() : own;
+    // (a book lying flat has neither side that way: its upper, or his hand went over and under it by a rounding)
+    return own.dot(fwd().sub(left()).add(new Vec3(0, 0.1, 0))) < 0 ? own.negate() : own;
   };
 
   /** The book in `slot` taken off its shelf as a reader takes one: a finger hooked over its top tips it out of the row,
@@ -1148,28 +1154,44 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   }
 
   /** a closed book carried against his chest: upright, its spine to his right, its bottom in his right palm, his left
-   *  hand over its front holding it to him (`size` a shelf's book's: thick, tall, deep; `turned` a stack's book stood
-   *  up). Held out before him flat in both hands as he walked, it looked carried on a tray, from play. */
-  const cradlePose = (out: typeof pose, size: Vec3, turned = false) => {
+   *  hand over its front holding it to him (`size` a shelf's book's: thick, tall, deep). Held out before
+   *  him flat in both hands as he walked, it looked carried on a tray, from play. */
+  const cradlePose = (out: typeof pose, size: Vec3) => {
     const f = fwd(), l = left();
     out.at.set(me.p.x, 1.0 * tall + size.y / 2, me.p.y).addScaledVector(f, 0.16 + size.x / 2).addScaledVector(l, -0.03);
     const y = new Vec3(0, 1, 0).addScaledVector(f, -0.22).normalize();
     const x = f.clone().addScaledVector(y, -f.dot(y)).normalize();
     out.turn.setFromRotationMatrix(new Mat4().makeBasis(x, y, new Vec3().crossVectors(x, y)));
-    if (turned) out.turn.multiply(STOOD);
     return out;
   };
   /** his hands on a book carried against his chest (`size` as `cradlePose` has it): his right still pinching its spine,
    *  its bottom in his left palm. Its bottom in his right palm, his right hand went from the spine to under it while
    *  the book was in that hand, and the book followed it down */
-  const cradleHands = (p: typeof pose, size: Vec3, turned = false) => {
-    const turn = turned ? p.turn.clone().multiply(STOOD_BACK) : p.turn;
+  const cradleHands = (p: typeof pose, size: Vec3) => {
     act.handR = bySpine(p, size);
     act.pinchR = pinchOf(size);
     act.pinchL = null;
-    act.handL = underBottom(asHeld(p), size, turn);
+    act.handL = underBottom(asHeld(p), size);
     act.reachL = act.reachR = 1;
     act.grip = GRIP_SHUT;
+  };
+  /** his left hand against the end, on his left, of a book lying before him: its palm on it, its fingers from him */
+  const onEnd = (p: typeof pose, size: Vec3) => {
+    const up = new Vec3(0, 1, 0).applyQuaternion(p.turn), end = up.dot(left()) < 0 ? up.negate() : up;
+    const fingers = fwd().addScaledVector(end, -fwd().dot(end)).add(new Vec3(0, -END.down, 0)).normalize();
+    const wrist = p.at.clone().addScaledVector(end, size.y / 2 + PALM_UNDER).addScaledVector(fingers, -END.back);
+    return flatOn(wrist, end.clone().negate(), fingers);
+  };
+  /** His hands on a book on its way between his chest (`down` 0) and lying on the stack (1), either way: his right on its
+   *  spine throughout, which lies toward him; his left lets go from under it as it turns, and is on its end on his left as
+   *  it lies. Kept under its bottom, which comes to lie on his right, his left arm crossed over his right. */
+  const layingHands = (p: typeof pose, size: Vec3, down: number) => {
+    cradleHands(p, size);
+    act.reachL = 1 - smooth(clamp(down / END.off, 0, 1));
+    if (down < 0.5) return;
+    act.flatL = null;
+    act.handL = onEnd(asHeld(p), size);
+    act.reachL = smooth(clamp((down - END.on) / (1 - END.on), 0, 1));
   };
   /** each hand's aim taken `t` of the way from `from`'s to the one it has now */
   const blendHands = (from: { L: HandAim; R: HandAim }, t: number) => {
@@ -1177,17 +1199,17 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     act.handR = mixAim(from.R, act.handR!, t);
   };
   /** A book in his hands brought from where it is (`p`, moved) to against his chest. */
-  function* toCradle(p: typeof pose, size: Vec3, turned = false): Generator<void, void, void> {
+  function* toCradle(p: typeof pose, size: Vec3): Generator<void, void, void> {
     const from = { at: p.at.clone(), turn: p.turn.clone() }, to = { at: new Vec3(), turn: new Quat() };
     // (his hands from where they held it, mixed over to holding it to him: set there at once, his left turned 30 degrees
     // in a frame)
     const held = { L: act.handL, R: act.handR };
     yield* over(BEAT.cradle, (k) => {
-      cradlePose(to, size, turned);
+      cradlePose(to, size);
       p.at.copy(from.at).lerp(to.at, smooth(k));
       p.turn.copy(from.turn).slerp(to.turn, smooth(k));
       putCarried(p);
-      cradleHands(p, size, turned);
+      cradleHands(p, size);
       if (held.L && held.R) blendHands({ L: held.L, R: held.R }, smooth(k));
     });
   }
@@ -1427,10 +1449,9 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       stack.push(book);
     });
   }
-  /** where the stack's top book stands in `slot`'s gap */
-  const gapFor = (slot: Slot, size: Vec3) => ({
-    into: slot.at.clone().setY(slot.at.y - slot.size.y / 2 + size.x / 2),
-    upright: slot.turn.clone().multiply(new Quat().setFromEuler(new Euler(0, 0, Math.PI / 2))),
+  /** where `book`, one he laid on the stack (its height along x as it lies), stands in `slot`'s gap */
+  const gapFor = (slot: Slot, book: Mesh) => ({
+    into: slot.at.clone().setY(slot.at.y - slot.size.y / 2 + (book.userData.size as Vec3).x / 2), upright: slot.turn.clone(),
   });
   /** The library's books as the day they were built, whatever he held let go of, and then `done` with them at once. */
   function booksAs(done: HollisWhole['books']): void {
@@ -1456,7 +1477,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         layOnStack(slot, turned, stackTop().add(new Vec3(0, slot.size.x / 2, 0)), lying(turned));
       } else {
         const book = stack.pop()!, was = { at: book.position.clone(), turn: book.quaternion.clone() };
-        const { into, upright } = gapFor(slot, book.userData.size as Vec3);
+        const { into, upright } = gapFor(slot, book);
         g.attach(book);
         book.position.copy(into);
         book.quaternion.copy(upright);
@@ -1495,11 +1516,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       putCarried(p);
       // (leaning over it as it goes down: upright, his hand stopped 5 cm short of the stack's top, the book in it)
       act.lean = LAY_LEAN * smooth(k);
-      // (held to him as it comes off his chest, then by its sides as it goes down)
-      cradleHands(p, slot.size);
-      const toHim = { L: act.handL!, R: act.handR! };
-      handsOn(p, size, 1);
-      blendHands(toHim, smooth(clamp((k - 0.1) / 0.6, 0, 1)));
+      layingHands(p, size, k);
     });
     // (a book of its own on the stack: the held one's mesh and look copied)
     layOnStack(slot, turned, top, flat);
@@ -1520,68 +1537,60 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     yield* walkTo(stackStand());
     yield* turnTo(faceStack());
     doing = 'picking a book up off a stack';
-    const book = stack[stack.length - 1], size = book.userData.size as Vec3;
+    // (always one he laid there: a shelf has a gap only while one of those is on the stack. Its axes are a shelf's book's, as
+    // his hands and the shelf have it: taken for one of the table's own, whose long side is x, he had it a quarter turn
+    // out: it rose with neither hand on it, was carried flat as a tray and went into its gap lying down, #1799)
+    const book = stack[stack.length - 1], laid = book.userData.size as Vec3, size = new Vec3(laid.y, laid.x, laid.z);
     const p = inRoom(book);
-    // (his hands to its sides, as it lies: bent down to it)
-    /** his hands on it: by its two ends as it lies (`covers` 0), or on its two covers, the fingers up its length
-     *  (`covers` 1: as he carries it stood up; by its ends, the one at its top was out of his reach at a high shelf) */
-    const sides = (q: typeof p, k: number, covers = 0) => {
-      const x = new Vec3(1, 0, 0).applyQuaternion(q.turn), y = new Vec3(0, 1, 0).applyQuaternion(q.turn);
-      const down = new Vec3(0, -1, 0).add(fwd());
-      for (const [sd, hand] of [[1, 'L'], [-1, 'R']] as const) {
-        // (his left on the cover on his left)
-        const face = y.dot(left()) > 0 ? sd : -sd;
-        const end = q.at.clone().addScaledVector(x, sd * size.x / 2), cover = q.at.clone().addScaledVector(y, face * size.y / 2).addScaledVector(x, -size.x * 0.1);
-        const held = aim(end.lerp(cover, covers), x.clone().multiplyScalar(-sd).lerp(y.clone().multiplyScalar(-face), covers).normalize(),
-          down.clone().lerp(x.clone().multiplyScalar(x.y >= 0 ? 1 : -1), covers).normalize());
-        if (hand === 'L') act.handL = held; else act.handR = held;
-      }
-      act.reachL = act.reachR = k;
-    };
     look(p.at);
-    act.grip = 0.4;
-    yield* over(BEAT.reach * 1.3, (k) => sides(p, smooth(k)));
+    // (in his hands from here, in the room's frame as he carries it, though it lies there yet: his fingers open round it)
     stack.pop();
     lifted = { book, was: { at: book.position.clone(), turn: book.quaternion.clone() } };
-    // (in his hands: in the room's frame now, as he carries it)
     g.attach(book);
     carried = book;
+    // (onto it from its spine, open round it: come down on it, his thumb went through it as his hand closed)
+    const off = new Vec3(0, 0, 1).applyQuaternion(p.turn);
+    yield* over(BEAT.reach * 1.3, (k) => {
+      layingHands(p, size, 1);
+      act.handR!.at.addScaledVector(dirWorld(off), ONTO * (1 - smooth(clamp((k - 0.55) / 0.45, 0, 1))));
+      act.grip = lerp(0.3, GRIP_SHUT * 0.99, smooth(clamp((k - 0.7) / 0.3, 0, 1)));
+      act.pinchR = k > 0.3 ? pinchOf(size) : null;
+      act.reachL = act.reachR = smooth(clamp(k / 0.7, 0, 1));
+      act.lean = LAY_LEAN * smooth(k);
+    });
     act.grip = GRIP_SHUT;
-    // (stood up in his hands: its long side up, as it'll stand on the shelf)
+    // (his hand closed on it before it lifts, as `putBack`'s)
+    yield* over(BEAT.settle, () => layingHands(p, size, 1));
+    // (brought up to his chest, as it was laid down from it)
     const from = { at: p.at.clone(), turn: p.turn.clone() };
-    const shelfSize = new Vec3(size.y, size.x, size.z);
-    yield* over(BEAT.lift * 1.3, (k) => {
-      const to = cradlePose({ at: new Vec3(), turn: new Quat() }, shelfSize, true);
+    yield* over(BEAT.lift * 1.5, (k) => {
+      const to = cradlePose({ at: new Vec3(), turn: new Quat() }, size);
       p.at.copy(from.at).lerp(to.at, smooth(k));
       p.turn.copy(from.turn).slerp(to.turn, smooth(k));
       putCarried(p);
-      if (k < 0.5) sides(p, 1, smooth(clamp(k * 2, 0, 1)));
-      else cradleHands(p, shelfSize, true);
+      act.lean = LAY_LEAN * (1 - smooth(k));
+      layingHands(p, size, 1 - k);
       look(p.at);
     });
+    act.lean = 0;
     doing = 'carrying a book to its shelf';
-    carry = () => {
-      cradlePose(p, shelfSize, true);
-      putCarried(p);
-      cradleHands(p, shelfSize, true);
-    };
+    carry = () => { cradlePose(p, size); putCarried(p); cradleHands(p, size); };
     yield* walkTo(slot.stand);
     yield* turnTo(Math.atan2(-slot.out.x, -slot.out.z));
     carry = null;
     doing = 'shelving a book';
     // (in the gap, standing: its long side up, on the shelf)
-    const { into, upright } = gapFor(slot, size);
+    const { into, upright } = gapFor(slot, book);
     const front = into.clone().addScaledVector(slot.out, slot.size.z + 0.05), start = { at: p.at.clone(), turn: p.turn.clone() };
     look(slot.at);
-    const stood = new Vec3(size.y, size.x, size.z);
     yield* over(BEAT.put, (k) => {
       p.at.copy(start.at).lerp(front, smooth(k));
       p.turn.copy(start.turn).slerp(upright, smooth(k));
       putCarried(p);
       // (to the shelf as he puts a book back: his right hand on its spine, his left letting go; held by its two ends,
       // the end at the top was out of his reach at a high shelf)
-      act.handR = bySpine(p, stood);
-      act.pinchR = pinchOf(stood);
+      act.handR = bySpine(p, size);
+      act.pinchR = pinchOf(size);
       act.reachR = 1;
       act.reachL = 1 - smooth(k);
     });
@@ -1589,8 +1598,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       p.at.copy(front).lerp(into, smooth(k));
       putCarried(p);
       // (on the spine of the book he carries, stood up: on the shelf's own book's, his hand pushed 13 cm off it)
-      act.handR = bySpine(p, stood);
-      act.pinchR = pinchOf(stood);
+      act.handR = bySpine(p, size);
+      act.pinchR = pinchOf(size);
       act.reachL = 0;
     });
     // (it stands in the gap now: the gap's gone)
@@ -2126,7 +2135,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         rounds.next();
       }
       // (a book's end let go of once no shut book is in his hands)
-      if (!carried || !shown.held) act.pinchL = act.pinchR = null;
+      if (!shutInHands()) act.pinchL = act.pinchR = null;
       // (a board his fingers lie on let go of once no beat lays them on it: kept while he's talked to, his beats waiting)
       if (!talking) {
         if (boardsAt.L !== tick) act.flatL = null;
