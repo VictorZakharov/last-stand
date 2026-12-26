@@ -93,7 +93,11 @@ export async function goInto(lab: Lab, room: RoomId | undefined): Promise<void> 
   // the Homestead's shared scene. Let the workers finish before timing the door itself.
   await readyForVisit(lab, room);
   enterRoom(room);
-  for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) await lab.step(1);
+  for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) {
+    await lab.step(1);
+    // A cold tavern still has people to seat. Simulated frames alone never run the browser's loading tasks.
+    if (roomHere() !== room) await window.__labClock.realFrame();
+  }
   if (roomHere() !== room) throw new Error(`lab: the ${room}'s door never opened`);
 }
 
