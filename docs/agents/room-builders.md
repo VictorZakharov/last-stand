@@ -77,6 +77,9 @@ piece, all its pieces, the longest task, the hold and the worker's times; the me
   textures than main; now 1.8.
 - **Shared shapes made once**: the hearths' coals (one lump, `fire.ts`) and the tankards' (`mugShape` in
   `entities/models/flask.ts`), marked shared so a room's dispose keeps them.
+- **A node crosses by its own `matrix`, never its `matrixWorld`**: a mesh kept for a ray alone, frozen and placed by its
+  `matrixWorld`, came out at the world's middle on the page. All 290 parts an arrow meets in the training yard (the sack,
+  the posts, the barrels) did, and arrows flew through them (`yardCore.ts`, held by `tools/lab/test/yardCrosses.test.mjs`).
 - **A store the page reads after its build is carried** (`roomPack/carriers.ts`): the shelves' books
   (`shelfBooks`), lost on the page, and the curios stood on them no longer hid the books under them (`lab decor`).
 - **New meshes are written to the engine over frames** (`Draws.later` in `engine/draws.ts`): a hidden mesh's first
