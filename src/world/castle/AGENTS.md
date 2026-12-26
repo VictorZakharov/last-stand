@@ -200,6 +200,10 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
   `castleBodies`. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.
+- `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
+  builds. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
+  Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
+  Keep yields inside the earth sheets and between ridges. The room budget only applies between generator steps.
 - `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.
   Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
   boxes into the wall and culled nothing: give it to what stirs alone.

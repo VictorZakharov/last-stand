@@ -30,7 +30,9 @@ import { castleLife } from './life';
 import { castleMats } from './mats';
 import { dressWard } from './provisions';
 import { buildWard, climbing } from './ward';
+import { marbleAhead } from './marble';
 import { wardRelief } from './wardFloors';
+import { prepare } from './wardPrep';
 import { cullAcross } from './wardSight';
 import { buildYard, LAMP } from './yard';
 
@@ -52,14 +54,14 @@ const SUN = { x: 14, z: -14, reach: 56 };
 const LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
-export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
-  yield stoneAhead();
+export function* buildCastle(group: Node, workers = false): Generator<void | PromiseLike<unknown>, Room, undefined> {
+  // The studio also drives this generator synchronously. In play overlap both floors with the scenery.
+  const floors = workers ? prepare('floors') : null;
+  yield workers ? Promise.all([stoneAhead(), marbleAhead()]) : stoneAhead();
   const mats = castleMats();
   yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
-  const relief = yield* wardRelief();
-  yield;
   const ward = yield* buildWard(group, mats, obstacles, updaters);
   // (the turrets' newels stand on both floors: all the rest is the ground's)
   const newels = new Set(obstacles);
@@ -88,6 +90,9 @@ export function* buildCastle(group: Node): Generator<void | PromiseLike<unknown>
   group.add(grounds);
   const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green);
   yield;
+  let prepared: Room['relief'] | null = null;
+  if (floors) yield floors.then((grid) => { prepared = grid; });
+  const relief = prepared ?? (yield* wardRelief());
   onlyLargeCast(group);
   // (merged in cells, so what's behind him isn't drawn)
   for (const place of [group, grounds]) {

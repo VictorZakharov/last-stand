@@ -63,10 +63,21 @@ function onStretch(nth: number, x: number, z: number): [along: number, off: numb
 /** Whether (x, z) is inside the ring's middle line, `by` m in from it at least. */
 export function insideRing(x: number, z: number, by = 0): boolean {
   // (the ring is convex)
-  return RING.every((_, nth) => onStretch(nth, x, z)[1] >= by);
+  for (let nth = 0; nth < RUNS.length; nth++) if (offset(nth, x, z) < by) return false;
+  return true;
 }
 /** How far inside the walls' inner faces (x, z) is (m); less than 0 in the wall and outside it. */
-export const fromWalls = (x: number, z: number): number => Math.min(...RING.map((_, nth) => onStretch(nth, x, z)[1])) - WALLS.thick / 2;
+export function fromWalls(x: number, z: number): number {
+  let nearest = Infinity;
+  for (let nth = 0; nth < RUNS.length; nth++) nearest = Math.min(nearest, offset(nth, x, z));
+  return nearest - WALLS.thick / 2;
+}
+
+/** The perpendicular component alone, without allocating a pair for every wall at each sample. */
+function offset(nth: number, x: number, z: number): number {
+  const { dx, dz } = RUNS[nth];
+  return (x - RING[nth][0]) * dz - (z - RING[nth][1]) * dx;
+}
 
 /** the corner the gatehouse stands at */
 export const GATE_AT = 4;
@@ -205,6 +216,7 @@ export const SPIRAL_HIGH = [Math.PI + TURRET.landing, ROUND + TURRET.landing] as
 
 /** The height of a spiral's floor at (x, z), its upper turn's (`up`) or its lower's; null outside it. */
 function spiralAt(spiral: Spiral, x: number, z: number, up: boolean): number | null {
+  if (Math.abs(x - spiral.at.x) > TURRET.r || Math.abs(z - spiral.at.z) > TURRET.r) return null;
   const [left, out] = fromFrame(spiral.at, x, z);
   if (Math.hypot(left, out) > TURRET.r) return null;
   const turn = Math.atan2(left, out);
