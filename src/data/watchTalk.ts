@@ -84,7 +84,7 @@ export const FARM_TALK = {
     asks: [
       ['What do they eat?', 'A little grain for the hens. The goats get the good green ends from Linnet’s rows. They’d have the whole garden if I let them.'],
       ['Do the roosters get along?', 'Fine, so long as each thinks the other one’s gone.'],
-      ['When do you finish?', 'Last round before supper. We cross the footbridge home from the Ember & Oak while there’s still light in the windows.'],
+      ['When do you finish?', 'One last round, then supper at the Ember & Oak. I can find my way home to Honeycomb Cottage in the dark by the sound of the mill.'],
     ],
   }),
 };
