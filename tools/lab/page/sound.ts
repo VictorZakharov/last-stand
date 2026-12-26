@@ -430,7 +430,20 @@ function lantern(returnAt: number): Scene {
   };
 }
 
+// Let the room return decay after the mechanism has stopped. Use starts at frame 12 of its film.
+function winding(id: string): Scene {
+  return {
+    what: 'Homestead ' + id,
+    cues: [{ at: .4, sound: ['clockwork.' + id], keep: id }, { at: 4, stop: id }],
+  };
+}
+
 const SCENES: Record<string, Scene> = {
+  windBeacon: winding('beacon'),
+  windClock: winding('clock'),
+  windOrrery: winding('orrery'),
+  windTideGlobe: winding('tideGlobe'),
+  windVoyager: winding('voyager'),
   lantern: lantern(9.25),
   lanternRecall: lantern(4.9),
   ...Object.fromEntries(Object.entries(songTimes).map(([id, at]) => [id, {

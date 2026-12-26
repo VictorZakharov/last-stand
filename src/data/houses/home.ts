@@ -7,7 +7,7 @@
 // file in this folder.
 import { boardObject } from '../../chess/villagers';
 import type { House } from '../houses';
-import { birds, CATALOGUE } from '../../furniture/data/joinery';
+import { birds, CATALOGUE, mechanismIds, mechanisms } from '../../furniture/data/joinery';
 import { arrangeObject, displaySpotObjects, HOME_LOFT } from '../decor';
 
 declare module '../houses' {
@@ -62,6 +62,11 @@ export const HOUSE: House = {
   ],
   objects: () => [
     boardObject('home'),
+    ...mechanismIds.map(id => ({
+      id, use: 'wind' as const, at: [0, 0] as [number, number], stand: [0, CATALOGUE[id].d / 2 + .72] as [number, number],
+      reach: CATALOGUE[id].d / 2 + 1.12, floor: 0, label: mechanisms[id].tall + .06, tall: mechanisms[id].tall,
+      name: CATALOGUE[id].name, verb: mechanisms[id].verb, away: () => true,
+    })),
     ...[...birds, 'lantern' as const].map(id => ({
       id, use: 'flight' as const, at: [0, 0] as [number, number], stand: [0, 1.6] as [number, number],
       reach: 2.1, floor: 0, label: 1.74, tall: 1.7, name: CATALOGUE[id].name,
