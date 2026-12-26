@@ -728,4 +728,3 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands']): Body {
   }
   return { root: j.root, j, head, hands, gait, pose };
 }
-
