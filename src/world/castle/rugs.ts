@@ -200,17 +200,31 @@ function edge(halfX: number, halfZ: number): Geometry {
   return laid.geometry();
 }
 
-/** The knotted ends of a rug `breadth` across, at x = `long` either way: a tuft every few centimetres, none quite straight. */
+/** a rug's warp at its ends: how far apart its knots are, how far out of the weave, how long the threads hang past them and
+ *  how thick one is (m), and how many a knot lets go */
+const WARP = { apart: 0.045, knot: 0.017, loose: 0.05, thread: 0.0042, threads: 4 };
+
+/** The ends of a rug `breadth` across, at x = `long` either way: its warp gathered to a knot every few centimetres and let
+ *  go past it, no two threads the same length or quite straight. One strip a tuft read as a row of tabs from standing. */
 function fringe(long: number, breadth: number): Geometry {
   const laid = new Laid();
-  const tufts = Math.round((breadth * 2) / 0.07);
+  const rng = mulberry(Math.round(long * 1000 + breadth * 10));
+  const tufts = Math.round((breadth * 2) / WARP.apart);
   for (const end of [-1, 1]) {
     for (let k = 0; k < tufts; k++) {
-      const z = ((k + 0.5) / tufts - 0.5) * (breadth * 2 - 0.02);
-      const [reach, sway] = [0.07 + ((k * 5) % 4) * 0.008, (((k * 7) % 5) - 2) * 0.006];
-      const corner = (out: number, across: number): number =>
-        laid.corner(new Vec3(end * (long + out), out ? 0.004 : THICK - 0.002, z + across), UP, out * 4, across * 4);
-      laid.quad(corner(0, -0.014), corner(0, 0.014), corner(reach, sway + 0.02), corner(reach, sway - 0.02), UP);
+      const z = ((k + 0.5) / tufts - 0.5) * (breadth * 2 - 0.012);
+      const [knot, lean] = [WARP.knot + (rng() - 0.5) * 0.004, (rng() - 0.5) * 0.016];
+      const corner = (out: number, high: number, across: number): number =>
+        laid.corner(new Vec3(end * (long + out), high, z + across), UP, out * 4, across * 4);
+      laid.quad(corner(-0.001, THICK - 0.002, -0.014), corner(-0.001, THICK - 0.002, 0.014), corner(knot, 0.0085, 0.0035), corner(knot, 0.0085, -0.0035), UP);
+      laid.quad(corner(knot - 0.004, 0.0105, 0), corner(knot + 0.002, 0.0105, 0.006), corner(knot + 0.009, 0.0105, 0), corner(knot + 0.002, 0.0105, -0.006), UP);
+      for (let thread = 0; thread < WARP.threads; thread++) {
+        const share = (thread / (WARP.threads - 1)) * 2 - 1;
+        const far = knot + WARP.loose * (0.74 + 0.4 * rng()), across = share * 0.0145 + lean + (rng() - 0.5) * 0.004;
+        const [root, high] = [share * 0.003, 0.003 + (thread % 2) * 0.0012];
+        laid.quad(corner(knot + 0.005, 0.0075, root - WARP.thread / 2), corner(knot + 0.005, 0.0075, root + WARP.thread / 2),
+          corner(far, high, across + WARP.thread / 2), corner(far, high, across - WARP.thread / 2), UP);
+      }
     }
   }
   return laid.geometry();
