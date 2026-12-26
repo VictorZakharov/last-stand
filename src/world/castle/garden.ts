@@ -387,9 +387,8 @@ function woods(yard: Yard, green: GreenMats): void {
 }
 
 /** The garden built, a part a step. */
-export function* buildGarden(yard: Yard, ward: Ward): Generator<void, Garden, undefined> {
+export function* buildGarden(yard: Yard, ward: Ward, green = greenMats()): Generator<void, Garden, undefined> {
   const { group, mats, obstacles, updaters } = yard;
-  const green = greenMats();
   const planting = new Planting(311);
   const rng = mulberry(17);
   const clipped: Geometry[] = [];

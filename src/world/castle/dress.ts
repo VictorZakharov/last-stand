@@ -6,6 +6,7 @@ import {
   Bone, Color, DoubleSide, floats, Geometry, LitMaterial, mergeGeometries, Node, Skeleton, SkinnedMesh, Vec3,
   type Mesh,
 } from '../../engine/api/index.ts';
+import { surface } from './surfaces';
 import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
 
 /** what a piece is made of */
@@ -23,7 +24,7 @@ function materials(): Record<Stuff, LitMaterial> {
   const weave = pbrMaterialMaps(cloth(), 1, 0.9);
   const plate = pbrMaterialMaps(steel(), 1, 0.4);
   return (stuffs ??= {
-    cloth: new LitMaterial({ ...white, normalMap: weave.normalMap, normalScale: weave.normalScale, roughness: 0.92 }),
+    cloth: new LitMaterial({ ...white, map: surface('weave'), normalMap: weave.normalMap, normalScale: weave.normalScale, roughness: 0.92 }),
     metal: new LitMaterial({ ...white, normalMap: plate.normalMap, normalScale: plate.normalScale, roughness: 0.42,
       metalness: 0.72 }),
   });
@@ -70,7 +71,10 @@ export class Dress {
       point.fromBufferAttribute(position, i);
       uv[i * 2] = (Math.atan2(point.x, point.z) * 0.25 + point.z * 0.3) / WEAVE;
       uv[i * 2 + 1] = point.y / WEAVE;
-      colours.set([colour.r, colour.g, colour.b], i * 3);
+      // Soften the underside of cloth folds and darken the hem where it brushes the ground.
+      const face = piece.attributes.normal.getY(i);
+      const shade = stuff === 'metal' ? 1 : (0.93 + 0.07 * face) * Math.min(1, 0.77 + point.y * 0.65);
+      colours.set([colour.r * shade, colour.g * shade, colour.b * shade], i * 3);
       if (!weights) {
         bones[i * 4] = own;
         shares[i * 4] = 1;

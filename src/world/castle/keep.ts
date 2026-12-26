@@ -98,6 +98,32 @@ function put(parent: Node, geometry: Geometry, material: LitMaterial, x = 0, y =
 
 /** A lancet in a wall's inner face (its frame: the face at z = 0, the room to +z), its sill at `y`. */
 function lancet(parent: Node, x: number, y: number, half: number, high: number, mats: CastleMats, glass: LitMaterial): void {
+  // A pair of tied wool curtains upstairs. Fold each strip in the wall's frame, including
+  // the braid at its foot, so the whole treatment vanishes with the wall when seen from above.
+  if (y > UPPER.top) {
+    const rod = y + high + half + 0.23;
+    const fabric = parent.name.endsWith('north') || parent.name.endsWith('west') ? mats.blue : mats.wine;
+    put(parent, shapes.cylinder(0.023, 0.023, 1.98, 8).rotateZ(Math.PI / 2), mats.timber, x, rod, 0.21);
+    for (const sign of [-1, 1]) {
+      put(parent, shapes.sphere(0.06, 9, 6), mats.gold, x + sign, rod, 0.21);
+      const fold = (top: number, bottom: number, lift: number) => {
+        const cloth = shapes.plane(1, 1, 12, 12);
+        const p = cloth.attributes.position;
+        for (let k = 0; k < p.count; k++) {
+          const across = p.getX(k), f = top + (bottom - top) * (0.5 - p.getY(k));
+          const tied = Math.exp(-(((f - 0.65) * 5) ** 2));
+          p.setXYZ(k, sign * (0.548 + 0.16 * tied) + across * (0.58 - 0.41 * tied),
+            -f * 2.23 + 0.019 * f * Math.cos(across * 19), 0.23 + lift + 0.058 * Math.sin(across * 20) * (1 - 0.68 * tied));
+        }
+        cloth.computeVertexNormals();
+        return cloth;
+      };
+      put(parent, fold(0, 1, 0), fabric, x, rod, 0);
+      put(parent, fold(0.944, 0.969, 0.008), mats.straw, x, rod, 0);
+      put(parent, shapes.torus(0.095, 0.025, 5, 12).rotateX(Math.PI / 2), mats.straw, x + sign * 0.71, rod - 1.45, 0.231);
+      put(parent, shapes.cone(0.041, 0.164, 8), mats.straw, x + sign * 0.71, rod - 1.548, 0.319);
+    }
+  }
   put(parent, opening(half, high), glass, x, y, 0.03).castShadow = false;
   block(parent, half * 2 + 0.36, 0.14, 0.26, x, y - 0.14, 0.1, mats.trim);
   for (const side of [-1, 1]) block(parent, 0.16, high, 0.16, x + side * (half + 0.08), y, 0.07, mats.trim);
@@ -163,6 +189,13 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
     const end = along === halfX ? halfX : halfZ - 0.075;
     const door = side === 'south' ? DOOR.half + 0.45 : 0;
     for (const [begins, ends] of door ? [[-end, -door], [door, end]] : [[-end, end]]) {
+      const length = ends - begins, centre = (begins + ends) / 2;
+      block(node, length - 0.14, 0.112, 0.081, centre, 0.045, 0.043, mats.timber);
+      block(node, length - 0.14, 0.05, 0.102, centre, 1.059, 0.044, mats.timber);
+      for (let k = begins + 0.35; k < ends - 0.3; k += 0.82) {
+        if (side === 'east' && k > 0) continue; // behind the library shelves
+        block(node, 0.058, 0.76, 0.059, k, 0.148, 0.028, mats.timber);
+      }
       block(node, ends - begins, 0.16, 0.09, (begins + ends) / 2, 0.9, 0.03, mats.trim);
     }
     const at = new Mat4().makeRotationY(turn).setPosition(x, 0, z);

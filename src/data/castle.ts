@@ -119,7 +119,7 @@ export interface Now { at: [number, number]; stand: [number, number] }
  *  objects hold (`folkObjects`), so what's used is where they are. */
 export const FOLK_NOW: Partial<Record<CastleSpeaker, Now>> = {};
 
-/** those of them who are in their place: one whose head is still being made comes in when it's done (company.ts) */
+/** those whose bodies and talk targets are ready before the room opens (company.ts) */
 export const FOLK_THERE = new Set<CastleSpeaker>();
 
 /** `folk` as what's used in their place: each talked to where they are, on the floor they walk (`floor`, m: where
@@ -163,4 +163,4 @@ export const CASTLE_HANDS: readonly Hand[] = [
 ];
 
 /** the two recruits sparring on the sand (world/castle/spar.ts): their middle, and how far apart they stand (m) */
-export const SPAR = { at: PLACES.sand, apart: 1.75 };
+export const SPAR = { at: PLACES.sand, apart: 2.239 };

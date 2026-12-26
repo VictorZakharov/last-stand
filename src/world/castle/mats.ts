@@ -8,6 +8,7 @@ import {
   soil, steel, wood,
 } from '../../core/textures';
 
+import { surface } from './surfaces';
 import { marbleMap } from './marble';
 
 /** the Marshal's blue: the castle's banners and its guards' tabards */
@@ -32,7 +33,7 @@ function toned(of: keyof typeof MEAN, wanted: number): Color {
 const free = (material: LitMaterial): LitMaterial => seeThrough(material, 'prop');
 
 export function castleMats() {
-  const oak = { ...pbrMaterialMaps(wood(), 1, 1), userData: { grained: true } };
+  const oak = { ...pbrMaterialMaps(wood(), 1, 0.35), map: surface('oak'), userData: { grained: true } };
   return {
     wall: new LitMaterial({ ...pbrMaterialMaps(ashlar(21, 6, 3), 1, 1.2), color: toned('ashlar', 0x8d877c) }),
     keep: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 1.2), color: toned('bigAshlar', 0x9c9382) }),
@@ -52,8 +53,8 @@ export function castleMats() {
     /** the keep's inner walls, limewashed over the stone */
     plaster: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 0.5), color: toned('bigAshlar', 0xb5a88f) }),
     stone: free(new LitMaterial({ ...pbrMaterialMaps(granite(7), 1, 1), color: toned('granite', 0x8c8780) })),
-    timber: free(new LitMaterial({ ...oak, color: toned('wood', 0x5b4029) })),
-    planks: free(new LitMaterial({ ...oak, color: toned('wood', 0x8a6844) })),
+    timber: free(new LitMaterial({ ...oak, color: 0x725540 })),
+    planks: free(new LitMaterial({ ...oak, color: 0xa58767 })),
     boards: free(new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x7d6040) })),
     thatch: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.4), color: toned('burlap', 0x9c8250), side: DoubleSide })),
     straw: new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.6), color: toned('burlap', 0xc2a058) }),
@@ -67,6 +68,11 @@ export function castleMats() {
       map: bannerCloth(256, 512, [36, 58, 92]), alphaTest: 0.5, roughness: 0.9, side: DoubleSide,
     })),
     gold: free(new LitMaterial({ color: 0xc79a3e, metalness: 0.8, roughness: 0.38 })),
+    ledger: free(new LitMaterial({ map: surface('page'), roughness: 0.94 })),
+    chart: free(new LitMaterial({ map: surface('chart'), roughness: 0.94 })),
+    stars: free(new LitMaterial({ map: surface('stars'), roughness: 0.92 })),
+    carpet: free(new LitMaterial({ map: surface('rug'), roughness: 0.97 })),
+    wine: free(new LitMaterial({ map: surface('wine'), roughness: 0.97 })),
     page: free(new LitMaterial({ color: 0xd8ccac, roughness: 0.9 })),
     /** a carved model's wood, pale but no page: it stands near a lamp */
     lime: free(new LitMaterial({ color: 0x9c8762, roughness: 0.9 })),

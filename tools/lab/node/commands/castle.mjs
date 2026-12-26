@@ -1,0 +1,16 @@
+// Touch entry, talk targets and the full return trip through Highwarden.
+import { asText, problemsIn } from '../commandKit.mjs';
+import { COMMON_OPTIONS } from '../optionKit.mjs';
+
+export default {
+  help: 'take the touch controls from the village through both Castle doors and back, checking the speakers on arrival',
+  options: {
+    ...COMMON_OPTIONS,
+    canary: { kind: 'switch', help: 'withhold the smith on arrival to test the missing speaker check' },
+  },
+  each(side, options) {
+    return side.command('castle', { canary: Boolean(options.canary) });
+  },
+  textOf: asText,
+  problemsOf: problemsIn,
+};

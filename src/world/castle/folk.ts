@@ -93,6 +93,8 @@ export interface Doing {
   speed: number;
   goal: { x: number; z: number } | null;
   /** how far its trunk leans ahead and turns (rad) */
+  /** Drop into a bent-knee stance on the practice ground. */
+  sink?: number;
   lean: number;
   turn: number;
   /** where each wrist is wanted, if anywhere, and how much of the reach is its own pose's (0 to 1) */
@@ -132,7 +134,7 @@ function trunk(rows: readonly (readonly [number, number, number, number])[], fol
 
 /** The trunk's clothes: the skirt from its hem to the belt, following the legs as they swing, and the tunic up to the
  *  neck, bending with the back. */
-function dressTrunk(dress: Dress, j: Joints, look: Look): void {
+function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeaker | Livery): void {
   const { broad: b, hem, flare, woman } = look;
   const hips = 0.95, waist = 1.07;
   const bust = woman ? 0.034 : 0.006, narrow = woman ? 0.88 : 1;
@@ -170,7 +172,7 @@ function dressTrunk(dress: Dress, j: Joints, look: Look): void {
   dress.add(shapes.torus(0.024, 0.006, 6, 14).translate(0, waist, deep + 0.014), 0xb08d45, at, 'metal', follow);
   dress.add(shapes.roundedBox(0.09, 0.1, 0.05, 2, 0.02).translate(-girth * 0.86, waist - 0.075, deep * 0.62), look.belt, at,
     'cloth', follow);
-  const thread = look.tunic === LIVERY || look.cloak ? 0xd4aa58 : 0xb4926c;
+  const thread = look.helm || look.tunic === LIVERY || look.cloak ? 0xd4aa58 : 0xb4926c;
   // Bind the collar and waist to the same bones as the cloth under them.
   const trim = (y: number, w: number, d: number, depth: number, colour: number) => {
     dress.add(trunk([[y, w, d, 0], [y + depth, w, d, 0]]), colour, at, 'cloth', follow);
@@ -182,10 +184,10 @@ function dressTrunk(dress: Dress, j: Joints, look: Look): void {
         waist, (deep + 0.014) * Math.cos(a)), 0xbc9655, at, 'metal', follow);
     }
   }
-  if (look.tunic === LIVERY || look.cloak) {
+  if (look.helm || look.tunic === LIVERY || look.cloak) {
     // Highwarden's watch-fire, a gold flame over a bowl.
     const y = look.helm ? 1.258 : 1.315;
-    const z = 0.144 * b + bust + 0.008;
+    const z = id === 'recruit' ? 0.171 : 0.144 * b + bust + 0.008;
     for (const side of [-1, 1]) {
       const flame = shapes.sphere(1, 9, 6).scale(0.013, 0.036, 0.006).rotateZ(side * 0.41);
       dress.add(flame.translate(side * 0.017, y, z), thread, at, 'cloth', follow);
@@ -204,11 +206,92 @@ function dressTrunk(dress: Dress, j: Joints, look: Look): void {
     'cloth', follow);
   dress.add(shapes.torus(0.079, 0.011, 8, 26).rotateX(Math.PI / 2).translate(0, 1.503, 0), look.belt, at, 'cloth', follow);
   dress.add(trunk([[hy + 0.038, hw + 0.003, hd + 0.003, 0], [hy + 0.048, hw, hd, 0]], 0.044), thread, at, 'cloth', follow);
+  // Tailored panels follow the tunic's actual cross sections. Stitch the collar down to the
+  // belt, edge the overskirt and set a fold of cloth into the side of the walking slit.
+  const binding = (points: Vec3[], colour: number, width = 0.005) => {
+    dress.add(shapes.tube(new shapes.CatmullRom3(points), points.length * 2, width, 5), colour, at, 'cloth', follow);
+  };
+  const piping = look.helm || look.cloak || look.tunic === LIVERY ? 0xb89450 : look.belt;
+  if (id === 'recruit') {
+    // Studded leather over the two colours of practice tunic.
+    for (const [h, w, d] of [[1.13, 0.193, 0.147], [1.19, 0.20, 0.156], [1.25, 0.212, 0.164]]) {
+      trim(h, w, d, 0.047, 0x55382b);
+      trim(h + 0.041, w + 0.002, d + 0.002, 0.006, 0x9b6a40);
+      for (const a of [-1.44, -0.71, 0.71, 1.44, 2.4, -2.4]) {
+        const [x, z] = oval(a, w + 0.004, d + 0.004, 2.3);
+        dress.add(shapes.sphere(0.007, 6, 4).translate(x, h + 0.022, z), thread, at, 'metal', follow);
+      }
+    }
+  }
+  const gown = hem < 0.35;
+  const armed = look.helm || look.sleeve === MAIL;
+  const lined = id === 'castellan' || id === 'chronicler' || id === 'page';
+  const panel = body.filter(([y]) => y <= hips);
+  if (!look.over && id !== 'carrier') {
+    const outer = panel.map(([y, w, d]) => [y, w + 0.009, d + 0.012, 0] as const);
+    const wide = armed ? 0.57 : gown ? 0.87 : 0.47;
+    dress.add(trunk(outer, 0.018, -wide, wide), lined ? 0x344f71 : look.tunic, at, 'cloth', follow);
+    for (const side of [-1, 1]) {
+      binding(outer.map(([y, w, d]) => {
+        const [x, z] = oval(wide * side, w, d, 2.3);
+        return V(x, y, z + 0.004);
+      }), thread);
+    }
+    for (let i = -2; i <= 2; i++) {
+      const [x, z] = oval(i * wide / 3, hw + 0.011, hd + 0.018, 2.3);
+      dress.add(shapes.box(0.022, 0.022, 0.005).rotateZ(Math.PI / 4).translate(x, hy + 0.077, z),
+        thread, at, 'cloth', follow);
+    }
+  }
+  for (const sign of [-1, 1]) {
+    const seam = body.filter(([y]) => y >= 1.14 && y < 1.49).map(([y, w, d, rise]) => {
+      const a = (1.49 - y) * 1.7 + 0.14;
+      const [x, z] = oval(a, w, d, 2.3);
+      return V(x * sign, y, z + rise * Math.cos(a) ** 2 + 0.005);
+    });
+    binding(seam, piping, lined ? 0.009 : 0.004);
+    if (lined) binding(seam.map(p => V(p.x * 0.85, p.y, p.z + 0.003)), 0xd5bb82, 0.003);
+  }
+  // Satchel with a shaped flap and a button. The roll and the keeper's keys sit on opposite hips.
+  const bagX = -girth * 0.89, bagZ = deep * 0.68;
+  dress.add(shapes.roundedBox(0.112, 0.086, 0.052, 1, 0.015).translate(bagX, 0.991, bagZ), look.belt, at, 'cloth', follow);
+  dress.add(shapes.sphere(1, 10, 6).scale(0.056, 0.031, 0.014).translate(bagX, 1.011, bagZ + 0.025),
+    0x82502e, at, 'cloth', follow);
+  dress.add(shapes.sphere(0.009, 7, 4).translate(bagX, 1.004, bagZ + 0.038), thread, at, 'metal', follow);
+  if (id === 'chronicler' || id === 'gardener' || id === 'falconer' || id === 'carrier' || id === 'stablehand') {
+    const sling = body.filter(([y]) => y >= 1 && y < 1.47).map(([y, w, d, rise]) => {
+      const a = (y - 1.254) * 4.4;
+      const [x, z] = oval(a, w + 0.01, d + 0.011, 2.3);
+      return V(x, y, z + rise * Math.cos(a) ** 2);
+    });
+    binding(sling, look.belt, 0.017);
+    binding(sling.map(p => V(p.x, p.y, p.z + 0.016)), 0xb68a54, 0.0024);
+    const clasp = sling[4];
+    dress.add(shapes.torus(0.022, 0.005, 5, 12).translate(clasp.x, clasp.y, clasp.z + 0.017), thread, at, 'metal', follow);
+  }
   if (look.over) {
     const { colour, wide, hem: low, bib } = look.over;
     const lifted = body.filter(([y]) => y < (bib ? 1.4 : waist)).map(([y, w, d, front]) =>
       [Math.max(y, low), w + 0.012, d + 0.014, front] as const).filter(([y], k, all) => !k || y > all[k - 1][0]);
     dress.add(trunk(lifted, 0.02, -wide, wide), colour, at, 'cloth', follow);
+    for (const side of [-1, 1]) {
+      binding(lifted.map(([y, w, d, rise]) => {
+        const [x, z] = oval(side * wide, w, d, 2.3);
+        return V(x, y, z + rise * Math.cos(wide) ** 2);
+      }), look.belt, 0.007);
+    }
+    const [bottom, apronW, apronD] = lifted[0];
+    for (const offset of [0.028, 0.049]) {
+      const y = bottom + offset;
+      dress.add(trunk([[y, apronW + 0.003, apronD + 0.005, 0], [y + 0.009, apronW + 0.002, apronD + 0.004, 0]],
+        0.018, -wide, wide), id === 'housekeeper' ? LIVERY : thread, at, 'cloth', follow);
+    }
+    const pocket = lifted.filter(([y]) => y >= 0.72 && y < 1.02).map(([y, w, d]) => [y, w + 0.006, d + 0.007, 0] as const);
+    if (pocket.length >= 2) {
+      dress.add(trunk(pocket, 0, -0.45, 0.45), id === 'housekeeper' ? 0xc2b69f : 0x71472d, at, 'cloth', follow);
+      const [y, w, d] = pocket[pocket.length - 1];
+      dress.add(trunk([[y, w, d, 0], [y + 0.012, w, d, 0]], 0, -0.45, 0.45), look.belt, at, 'cloth', follow);
+    }
     if (bib) {
       for (const side of [-1, 1]) {
         dress.add(shapes.sphere(0.012, 8, 5).translate(side * 0.1, 1.355, 0.14 * b + bust * 0.6 + 0.012),
@@ -263,8 +346,24 @@ function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): void {
         look.belt, shoulder, 'cloth', weights);
       dress.add(tube([[wrist + 0.05, 0.061], [wrist + 0.06, 0.062]]), 0xb29561, shoulder, 'cloth', weights);
     }
+    const binding = look.helm || look.tunic === LIVERY ? 0xd2ad64 : look.belt;
+    for (const h of [-0.165, -0.138]) {
+      dress.add(tube([[h, r(h) + 0.009], [h + 0.012, r(h) + 0.01]]), binding, shoulder);
+    }
+    if (look.rolled) {
+      dress.add(tube([[wrist, 0.033], [wrist + 0.055, 0.04]]), look.belt, shoulder, 'cloth', weights);
+      dress.add(tube([[wrist + 0.018, 0.038], [wrist + 0.027, 0.039]]), 0xc19450, shoulder, 'metal', weights);
+    }
     // (a shoulder's cap where he's in plate)
     if (look.helm || look.sleeve === MAIL) {
+      for (let layer = 0; layer < 3; layer++) {
+        const y = -0.105 + layer * 0.041, radius = 0.082 + layer * 0.004;
+        dress.add(tube([[y, radius], [y + 0.038, radius - 0.005]]), layer === 1 ? MAIL : PLATE, shoulder, 'metal');
+        dress.add(tube([[y - 0.003, radius], [y + 0.006, radius + 0.002]]), binding, shoulder, 'metal');
+        for (const sign of [-1, 1]) {
+          dress.add(shapes.sphere(0.007, 6, 4).translate(side * 0.057, y + 0.017, sign * (radius - 0.025)), binding, shoulder, 'metal');
+        }
+      }
       dress.add(shapes.sphere(0.088, 16, 10, 0, TAU, 0, Math.PI * 0.52).scale(1, 0.85, 1.05).rotateZ(side * -0.35)
         .translate(side * 0.008, 0.002, 0), look.helm?.plate ?? PLATE, shoulder, 'metal');
     }
@@ -278,6 +377,9 @@ function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): void {
       look.boots, knee);
     dress.add(tube([[-0.17, 0.076], [-0.163, 0.079], [-0.109, 0.081], [-0.1, 0.077]]), look.belt, knee);
     dress.add(tube([[-P.shinL + 0.05, 0.056], [-P.shinL + 0.084, 0.058]]), look.belt, knee);
+    for (const h of [-0.138, -P.shinL + 0.065]) {
+      dress.add(shapes.box(0.03, 0.022, 0.01).translate(0, h, h > -0.2 ? 0.079 : 0.056), 0xa97e48, knee, 'metal');
+    }
     dress.add(foot(), look.boots, ankle);
     dress.add(shapes.roundedBox(0.092, 0.02, 0.255, 2, 0.009).translate(0, -0.024, 0.058), DARK, ankle);
   }
@@ -316,6 +418,14 @@ function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void {
   }
   if (!look.hat) return;
   const { kind, colour } = look.hat;
+  if (kind === 'cap' || kind === 'kerchief') {
+    const trim = Array.from({ length: 32 }, (_, k) => {
+      const a = TAU * k / 32 - Math.PI;
+      const edge = kind === 'cap' ? lerp(0.52, 0.08, smooth(0.6, 2.4, Math.abs(a))) : lerp(0.72, -0.12, smooth(0.7, 2.3, Math.abs(a)));
+      return head.surface(a, edge + 0.055, 15);
+    });
+    dress.add(shapes.tube(new shapes.CatmullRom3(trim, true), 36, 0.006, 5, true), kind === 'cap' ? LIVERY : 0xe1ab68, at);
+  }
   if (kind === 'cap') {
     for (const lock of head.hair) lock.visible = false;
     dress.add(headShell(head, 11, (a) => lerp(0.52, 0.08, smooth(0.6, 2.4, a))), colour, at);
@@ -363,14 +473,21 @@ function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['
   const front = (angle: number, y: number, lift: number): Vec3 =>
     V(Math.sin(angle) * (0.107 + lift), y, Math.cos(angle) * (0.144 + lift));
   for (const side of [-1, 1]) {
-    const sight = [0.12, 0.35, 0.6, 0.85].map((a) => front(side * a, 0.137, -0.002));
+    const sight = [0.1, 0.35, 0.6, 0.85, 1.04].map((a) => front(side * a, 0.137, 0));
     dress.add(shapes.tube(new shapes.CatmullRom3(sight), 10, 0.0055, 5), 0x050505, j.head);
     for (let k = 0; k < 5; k++) {
-      const hole = front(side * (0.16 + (k % 3) * 0.13), 0.068 - Math.floor(k / 3) * 0.02, -0.007);
+      const hole = front(side * (0.16 + (k % 3) * 0.13), 0.09 - Math.floor(k / 3) * 0.018, k < 3 ? -0.001 : -0.006);
       dress.add(shapes.sphere(0.005, 6, 5).translate(hole.x, hole.y, hole.z), 0x050505, j.head);
     }
   }
-  const rim = plume ? 0xb7904b : 0x503c29;
+  const rim = plume ? 0xb7904b : 0x946436;
+  const ridge = [V(0, 0.172, 0.133), V(0, 0.232, 0.095), V(0, 0.288, 0.012),
+    V(0, 0.255, -0.071), V(0, 0.19, -0.12), V(0, 0.09, -0.129)];
+  dress.add(shapes.tube(new shapes.CatmullRom3(ridge), 20, 0.008, 6), rim, j.head, 'metal');
+  for (let k = 0; k < 12; k++) {
+    const a = k * TAU / 12;
+    dress.add(shapes.sphere(0.0065, 6, 4).translate(0.107 * Math.sin(a), 0.179, 0.13 * Math.cos(a)), 0xe3bc71, j.head, 'metal');
+  }
   for (const y of [0.017, 0.178]) {
     dress.add(shapes.torus(y > 0.1 ? 0.108 : 0.105, 0.007, 5, 24).rotateX(Math.PI / 2)
       .scale(0.94, 1, 1.14).translate(0, y, 0), rim, j.head, 'metal');
@@ -380,8 +497,8 @@ function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['
       rim, j.head, 'metal');
   }
   const drape = [[0.212, -0.168], [0.198, -0.138], [0.142, -0.085], [0.104, -0.03], [0.101, 0.02]];
-  dress.add(shapes.lathe(drape.map(([r, y]) => new Vec2(r, y)), 28).scale(1.05, 1, 0.98), plume ? MAIL : 0x6b5a40, j.head,
-    plume ? 'metal' : 'cloth', (at, by) => {
+  dress.add(shapes.lathe(drape.map(([r, y]) => new Vec2(r, y)), 28).scale(1.05, 1, 0.98), plume ? MAIL : 0x525862, j.head,
+    'metal', (at, by) => {
       const share = smooth(1.42, 1.56, at.y);
       by(j.head, share);
       by(j.chest, 1 - share);
@@ -400,21 +517,21 @@ const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
 const HIPS_UP = 0.03;
 
 /** What `id` is built of that's made off the page: their head's shape and face, the hands, the thinner. */
-export async function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
+export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
+  const pending = preparations.get(id);
+  if (pending) return pending;
   const { head } = LOOKS[id];
-  if (MADE.has(id)) return;
-  await Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who), preloadHands()] : [])]);
-  MADE.add(id);
+  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who), preloadHands()] : [])])
+    .then(() => undefined);
+  preparations.set(id, making);
+  return making;
 }
-/** those whose parts have all come */
-const MADE = new Set<CastleSpeaker | Livery>();
-/** Whether `id` can be built with nothing waited for. */
-export const folkMade = (id: CastleSpeaker | Livery): boolean => MADE.has(id);
+const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
 
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
  *  first. */
-export function* folkSteps(id: CastleSpeaker | Livery): Generator<void | PromiseLike<unknown>, Body, undefined> {
-  const look = LOOKS[id];
+export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number): Generator<void | PromiseLike<unknown>, Body, undefined> {
+  const look = practiceColour ? { ...LOOKS[id], tunic: practiceColour, sleeve: practiceColour } : LOOKS[id];
   yield readyFolk(id);
   const kit = createKit(0xffc27a);
   const plain = kit.std({ color: 0xffffff });
@@ -438,11 +555,11 @@ export function* folkSteps(id: CastleSpeaker | Livery): Generator<void | Promise
   poseHand(R, 0.45, 0.1);
   yield;
   const dress = new Dress(j.root);
-  dressTrunk(dress, j, look);
+  dressTrunk(dress, j, look, id);
   dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
   if (head) dressHead(dress, j, head, look);
   if (look.helm) dressHelm(dress, j, look.helm);
-  dress.hang(look.head ? undefined : id);
+  dress.hang(look.head || practiceColour ? undefined : id);
   j.root.scale.setScalar(look.tall);
   yield;
   return bodyOf(j, head, { L, R });
@@ -492,6 +609,13 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands']): Body {
     }
     gaze.turn = damp(gaze.turn, toTurn, 5, dt);
     gaze.pitch = damp(gaze.pitch, toPitch, 5, dt);
+    if (head) {
+      // The eyes lead a turn, then settle forward as the head catches up.
+      for (const eye of head.eyes) {
+        eye.rotation.y = clamp(toTurn - gaze.turn, -0.21, 0.21);
+        eye.rotation.x = clamp(toPitch - gaze.pitch, -0.13, 0.13);
+      }
+    }
     j.neck.rotation.y += gaze.turn * 0.4;
     j.head.rotation.y += gaze.turn * 0.6;
     j.neck.rotation.x += gaze.pitch * 0.4 - lean * 0.45;
@@ -503,9 +627,15 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands']): Body {
     lean = damp(lean, doing.lean, 6, dt);
     turn = damp(turn, doing.turn, 6, dt);
     if (walks) gait.advance(dt, doing.speed);
-    j.body.position.y = HIPS_UP * (walks ? 1 : 0);
+    j.body.position.y = walks ? HIPS_UP : -(doing.sink ?? 0);
     if (walks) gait.cycle();
     idle(j, t + phase, 1 - gait.amt);
+    const sway = Math.sin(1.12 * t + phase) * (1 - gait.amt);
+    j.spine.rotation.z += 0.026 * sway;
+    j.chest.rotation.z -= 0.014 * sway;
+    j.head.rotation.z += 0.021 * Math.sin(1.36 * t + phase);
+    if (!doing.left) j.elbowL.rotation.x -= 0.09 + 0.058 * sway;
+    if (!doing.right) j.elbowR.rotation.x -= 0.09 - 0.058 * sway;
     j.spine.rotation.x += lean * 0.6;
     j.chest.rotation.x += lean * 0.4;
     j.spine.rotation.y += turn * 0.5;

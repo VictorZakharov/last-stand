@@ -23,7 +23,7 @@ let keep: Promise<void> | null = null;
 export function wardAhead(): Promise<void> {
   return ward ??= made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
 }
-/** The keep's, once the ward's are made. */
+/** A direct entrance into the keep (e.g. in the studio) needs only its own folk. */
 export function keepAhead(): Promise<void> {
-  return keep ??= wardAhead().then(() => made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]));
+  return keep ??= made([...KEEP_HANDS.map(({ livery }) => livery), ...KEEP_FOLK.map(({ id }) => id)]);
 }

@@ -35,6 +35,11 @@ export function table(node: Node, mats: CastleMats, wide: number, deep: number, 
   block(node, wide - 0.14, 0.1, deep - 0.14, 0, high - 0.16, 0, mats.timber);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) block(node, 0.09, high - 0.16, 0.09, sx * (wide / 2 - 0.13), 0, sz * (deep / 2 - 0.13), mats.timber);
+    for (const sz of [-1, 1]) {
+      for (const y of [0.045, high - 0.238]) {
+        block(node, 0.114, 0.049, 0.114, sx * (wide / 2 - 0.13), y, sz * (deep / 2 - 0.13), mats.planks);
+      }
+    }
     block(node, 0.05, 0.06, deep - 0.35, sx * (wide / 2 - 0.13), 0.14, 0, mats.timber);
   }
 }
@@ -42,6 +47,9 @@ export function table(node: Node, mats: CastleMats, wide: number, deep: number, 
 /** A round table on its turned foot. */
 export function roundTable(node: Node, mats: CastleMats, r: number, high = 0.78): void {
   drum(node, r, r - 0.02, 0.06, 0, high - 0.06, 0, mats.planks, 36);
+  for (const offset of [0.045, 0.075]) {
+    add(node, shapes.torus(r - offset, 0.007, 4, 48).rotateX(Math.PI / 2), mats.timber, 0, high + 0.001, 0);
+  }
   drum(node, r - 0.12, r - 0.14, 0.08, 0, high - 0.14, 0, mats.timber, 28);
   vessel(node, [[0.3, 0], [0.3, 0.06], [0.14, 0.14], [0.19, 0.3], [0.11, 0.46], [0.2, high - 0.14]], 0, 0, 0, mats.timber, 14);
 }
@@ -119,13 +127,20 @@ export function cot(node: Node, mats: CastleMats, cover: Material, boots = false
     block(node, 0.08, 0.95, 0.08, sx * 0.45, 0, -0.98, mats.timber);
     block(node, 0.08, 0.62, 0.08, sx * 0.45, 0, 0.98, mats.timber);
   }
+  for (const sx of [-1, 1]) {
+    for (const z of [-0.98, 0.98]) {
+      const y = z < 0 ? 0.95 : 0.62;
+      drum(node, 0.064, 0.064, 0.034, sx * 0.45, y - 0.044, z, mats.iron, 8);
+      add(node, shapes.sphere(0.055, 8, 6), mats.planks, sx * 0.45, y + 0.025, z);
+    }
+  }
   block(node, 0.84, 0.42, 0.04, 0, 0.42, -0.98, mats.planks);
   block(node, 0.84, 0.16, 0.04, 0, 0.36, 0.98, mats.planks);
   block(node, 0.82, 0.15, 1.88, 0, 0.38, 0, mats.canvas);
   block(node, 0.88, 0.09, 1.3, 0, 0.462, 0.27, cover);
+  add(node, shapes.box(0.894, 0.014, 0.26), cover === mats.red ? mats.wine : mats.carpet, 0, 0.558, 0.356);
   for (const z of [0.565, 0.68]) block(node, 0.879, 0.009, 0.034, 0, 0.549, z, mats.straw);
   for (const side of [-1, 1]) {
-    add(node, shapes.sphere(0.052, 8, 6), mats.planks, side * 0.45, 0.97, -0.98);
     block(node, 0.026, 0.008, 0.87, side * 0.36, 0.548, 0.118, mats.canvas);
   }
   block(node, 0.89, 0.095, 0.22, 0, 0.464, -0.4, mats.canvas);
@@ -249,7 +264,12 @@ export function rolls(node: Node, mats: CastleMats, x: number, y: number, z: num
 /** A rug on the floor at `y`: a field, a border and a lozenge or three. */
 export function rug(node: Node, mats: CastleMats, x: number, y: number, z: number, wide: number, deep: number, field: Material, border: Material): void {
   add(node, shapes.box(wide, 0.01, deep), border, x, y + 0.005, z).castShadow = false;
-  add(node, shapes.box(wide - 0.3, 0.014, deep - 0.3), field, x, y + 0.007, z).castShadow = false;
+  const cloth = shapes.box(wide - 0.3, 0.014, deep - 0.3);
+  const uv = cloth.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(wide / 2)), uv.getY(i) * Math.max(1, Math.round(deep / 2)));
+  }
+  add(node, cloth, field === mats.red ? mats.wine : mats.carpet, x, y + 0.007, z).castShadow = false;
   // Fine inner border and a knotted fringe on the two short ends.
   const along = wide >= deep;
   const length = Math.max(wide, deep), breadth = Math.min(wide, deep);

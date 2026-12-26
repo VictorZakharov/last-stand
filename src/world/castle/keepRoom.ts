@@ -13,6 +13,7 @@ import { G } from '../../state';
 import { ROOM_LOOK, keepApart, type Room } from '../rooms';
 import { dayness } from '../villageSky';
 import { Wall } from '../wall';
+import { keepAhead } from './ahead';
 import { Company } from './company';
 import { buildHound } from './hound';
 import { buildShell } from './keep';
@@ -150,6 +151,9 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
       showStorey(true);
       showWalls(true, true);
     },
-    seatFolk: (whole = false) => company.seating(KEEP_HANDS, KEEP_FOLK, whole),
+    *seatFolk() {
+      void keepAhead();
+      yield* company.seating(KEEP_HANDS, KEEP_FOLK);
+    },
   };
 }

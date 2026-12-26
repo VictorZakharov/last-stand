@@ -18,6 +18,8 @@ import { buildHourSky } from '../villageSky';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
 import { Wall } from '../wall';
 import { archObstacles, buildArch } from './arch';
+import { greenMats } from './greenery';
+import { dressWard } from './provisions';
 import { buildGarden } from './garden';
 import { castleLife } from './life';
 import { castleMats } from './mats';
@@ -57,7 +59,10 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   archLight.position.set(WAY_BACK.x + 1.3, 2.3, WAY_BACK.z);
   group.add(archLight);
   yield;
-  const garden = yield* buildGarden({ group, mats, obstacles, updaters }, ward);
+  const green = greenMats();
+  dressWard({ group, mats, obstacles, updaters }, green);
+  yield;
+  const garden = yield* buildGarden({ group, mats, obstacles, updaters }, ward, green);
   yield;
   // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const node of [...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node)]) {

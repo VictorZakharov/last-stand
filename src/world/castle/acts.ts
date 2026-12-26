@@ -3,6 +3,7 @@
 import { Mesh, Node, Quat, Vec2, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
+import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
 import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp, TAU } from '../../util';
@@ -29,7 +30,8 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
   doing.lean = doing.turn = 0;
   if (deed === 'hammer') hammer(t, doing);
   else if (deed === 'ledger') {
-    doing.lean = 0.26;
+    doing.lean = 0.254 + 0.013 * Math.sin(t * 1.8);
+    doing.turn = 0.032 * Math.sin(t * 1.9);
     doing.left = left.set(0.17, 1.065, 0.46);
     // (a line written, then back to the start of the next)
     const line = (t % 3.4) / 3.4;
@@ -43,14 +45,18 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.left = left.set(0.14, 1.2, 0.63);
     doing.turn = 0.12 * Math.sin(stroke);
   } else if (deed === 'falcon') {
-    doing.left = left.set(0.2, 1.24 + 0.02 * Math.sin(t * 1.4), 0.34);
+    const call = Math.max(0, Math.sin(t * 0.86 - 0.6)) ** 4;
+    doing.left = left.set(0.2, 1.24 + 0.02 * Math.sin(t * 1.4) + call * 0.12, 0.34 + 0.08 * call);
+    doing.turn = -0.12 * call;
+    doing.right = right.set(-0.19 + 0.16 * call, 1.06 + 0.45 * call, 0.17 + 0.06 * call);
   } else if (deed === 'stir') {
     const round = t * 1.7;
-    doing.lean = 0.22;
+    doing.lean = 0.22 + 0.04 * Math.sin(round);
+    doing.turn = -0.14 * Math.cos(round);
     doing.turn = 0.08 * Math.cos(round);
     doing.right = right.set(-0.08 + 0.105 * Math.cos(round), inside ? 1.37 : 1.224, 0.48 + 0.07 * Math.sin(round));
   } else if (deed === 'warm') {
-    doing.lean = 0.06;
+    doing.lean = 0.09 + 0.032 * Math.sin(t * 1.4);
     const rub = 0.012 * Math.sin(t * 5) * Math.max(0, Math.sin(t * 0.7));
     doing.left = left.set(0.11, 1.13 + rub, 0.38);
     doing.right = right.set(-0.11, 1.13 - rub, 0.38);
@@ -69,15 +75,16 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.left = left.set(0.21 * Math.cos(fold), 1.055 + 0.21 * Math.sin(fold), 0.46);
     doing.right = right.set(-0.22 + 0.07 * smoothing, 1.055, 0.45);
   } else if (deed === 'lay') {
-    // (a dish set down, then the next)
+    // The pitcher tipped over the waiting cup.
     const down = 0.5 - 0.5 * Math.cos((t % 2.4) / 2.4 * TAU);
     doing.lean = 0.12 + 0.2 * down;
     doing.right = right.set(-0.14, 1.12 - 0.12 * down, 0.3 + 0.14 * down);
-    doing.left = left.set(0.2, 1.1, 0.26);
+    doing.left = left.set(0.302 + 0.015 * down, 1.12 + 0.12 * down, 0.31 + 0.106 * down);
   } else if (deed === 'polish') {
     // (the cloth run up the blade and back)
     const along = Math.sin(t * 2.7);
-    doing.lean = 0.16;
+    doing.turn = -0.11 * along;
+    doing.lean = 0.16 - 0.045 * along;
     doing.left = left.set(0.26, 1.08, 0.3);
     doing.right = right.set(-0.1 + 0.16 * along, 1.09, 0.34);
   } else if (deed === 'prune') {
@@ -87,12 +94,19 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.turn = along;
     doing.right = right.set(-0.12 - bite + along, 1.08, 0.47);
     doing.left = left.set(0.12 + bite + along, 1.08, 0.47);
-  } else if (deed === 'survey') doing.left = left.set(0.27, 1.06, 0.02);
+  } else if (deed === 'guard') {
+    doing.turn = 0.07 * Math.sin(t * 1.32);
+    doing.left = left.set(0.154, 1.1 + 0.009 * Math.sin(t * 2.1), 0.21);
+  } else if (deed === 'survey') {
+    const scan = Math.sin(t * 0.84);
+    doing.turn = 0.2 * scan;
+    doing.left = left.set(0.23, 1.06 + 0.015 * scan, 0.07);
+  }
   else if (deed === 'draw') {
     const round = t * 3.2;
     doing.lean = 0.12 + 0.05 * Math.sin(round);
-    doing.right = right.set(-0.12, 1.26 + 0.14 * Math.cos(round), 0.4 + 0.1 * Math.sin(round));
-    doing.left = left.set(0.1, 1.26 + 0.14 * Math.cos(round), 0.4 + 0.1 * Math.sin(round));
+    // Lift the pails with the shoulders while keeping both hands on the yoke.
+    doing.turn = Math.sin(round * 0.5) * 0.08;
   }
 }
 
@@ -165,28 +179,55 @@ function spear(body: Body, mats: CastleMats): Node {
   return grip;
 }
 
-/** A recruit's sword of ash and his round shield. */
-function blunts(body: Body, mats: CastleMats): Carry {
+/** Each recruit carries a different colour. Seat the shield on a vertical fist grip first.
+ *  Once both poses are known the attacking blade can aim at the other shield's boss. */
+export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
+  updateJoints(body.root);
   const sword = gripped(body.j.handR, body.hands.R, 0.016, 1.75);
-  put(sword, shapes.box(0.045, 0.78, 0.016), mats.planks, 0, 0.47, 0);
-  put(sword, shapes.box(0.2, 0.028, 0.03), mats.timber, 0, 0.075, 0);
+  sword.name = 'practice sword';
+  const colour = blue ? mats.blue : mats.red;
+  put(sword, shapes.roundedBox(0.051, 0.78, 0.022, 2, 0.01), mats.planks, 0, 0.47, 0);
+  put(sword, shapes.box(0.012, 0.65, 0.024), mats.timber, 0, 0.46, 0);
+  put(sword, shapes.roundedBox(0.225, 0.029, 0.035, 2, 0.008), mats.timber, 0, 0.075, 0);
   put(sword, shapes.cylinder(0.016, 0.016, 0.17, 8), mats.leather, 0, -0.01, 0);
+  put(sword, shapes.sphere(0.029, 8, 6), mats.iron, 0, -0.106, 0);
+  for (const y of [0.105, 0.132]) put(sword, shapes.box(0.055, 0.014, 0.026), colour, 0, y, 0);
+  const handle = gripped(body.j.handL, body.hands.L, 0.017, 1.45);
+  put(handle, shapes.cylinder(0.017, 0.017, 0.21, 8), mats.leather);
+  for (const y of [-0.1, 0.1]) put(handle, shapes.box(0.036, 0.022, 0.08), mats.iron, 0, y, 0.032);
   const shield = new Node();
-  shield.position.set(0.075, -0.17, 0.02);
-  shield.rotation.z = Math.PI / 2;
-  body.j.elbowL.add(shield);
-  put(shield, shapes.cylinder(0.3, 0.3, 0.025, 26), mats.boards);
-  put(shield, shapes.torus(0.3, 0.014, 6, 30).rotateX(Math.PI / 2), mats.iron);
-  put(shield, shapes.sphere(0.075, 14, 8, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI), mats.iron, 0, -0.01, 0);
+  shield.name = 'practice shield';
+  shield.position.z = 0.076;
+  handle.add(shield);
+  put(shield, shapes.cylinder(0.31, 0.31, 0.028, 28).rotateX(Math.PI / 2), mats.boards);
+  put(shield, shapes.torus(0.303, 0.017, 6, 28), mats.iron);
+  for (const side of [-1, 1]) {
+    put(shield, shapes.circle(0.286, 12, side > 0 ? 0 : Math.PI, Math.PI / 2), colour, 0, 0, 0.015);
+  }
+  put(shield, shapes.torus(0.228, 0.006, 4, 28), mats.straw, 0, 0, 0.016);
+  put(shield, shapes.sphere(0.082, 14, 8).scale(1, 1, 0.78), mats.iron, 0, 0, 0.011);
+  put(shield, shapes.torus(0.084, 0.009, 5, 18), mats.gold, 0, 0, 0.02);
   for (let i = 0; i < 10; i++) {
     const a = TAU * i / 10;
-    put(shield, shapes.sphere(0.012, 6, 4), mats.gold, Math.cos(a) * 0.263, -0.015, Math.sin(a) * 0.263);
+    put(shield, shapes.sphere(0.011, 6, 4), mats.gold, Math.cos(a) * 0.262, Math.sin(a) * 0.262, 0.017);
   }
-  const point = guide(body, body.hands.R, sword, 0.016);
-  return () => {
-    const wrist = body.root.worldToLocal(body.j.handR.getWorldPosition(aim));
-    const thrust = Math.min(1, Math.max(0, (wrist.z - 0.27) / 0.2));
-    point(-0.19 + thrust * 0.16, 1 - thrust * 0.9, 0.26 + thrust);
+  const point = guide(body, body.hands.R, sword, 0.016, V(1, 0, 0));
+  const brace = guide(body, body.hands.L, handle, 0.017);
+  const grip = new Vec3(), towards = new Vec3(), guard = new Vec3();
+  return {
+    shield,
+    block(tilt: number) { brace(0, 1, tilt); },
+    strike(other: Node, wind: number, cut: number, side: number, kick: number) {
+      // The hand moves slightly as the grip turns. Refine the direction from the seated hilt.
+      for (let pass = 0; pass < 2; pass++) {
+        body.root.worldToLocal(sword.getWorldPosition(grip));
+        other.localToWorld(towards.set(0, 0, 0.078));
+        body.root.worldToLocal(towards).sub(grip).normalize();
+        guard.set(-0.17 - side * wind * 0.74, 0.92 - 0.26 * wind, 0.36 - 0.88 * wind).normalize();
+        guard.lerp(towards, cut);
+        point(guard.x - kick * side * 0.14, guard.y + kick * 0.33, guard.z);
+      }
+    },
   };
 }
 
@@ -207,10 +248,10 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       shaft.position.y = 0.09 * Math.min(speed, 1) - grip.y;
     };
   }
-  if (id === 'recruit') return blunts(body, mats);
-  else if (id === 'smith') {
+  if (id === 'smith') {
     const hammerGrip = gripped(j.handR, hands.R, 0.015, 1.05);
     put(hammerGrip, shapes.cylinder(0.013, 0.015, 0.36, 8), mats.planks, 0, 0.12, 0);
+    for (let i = 0; i < 4; i++) put(hammerGrip, shapes.cylinder(0.017, 0.017, 0.025, 8), mats.leather, 0, i * 0.03 - 0.048);
     put(hammerGrip, shapes.roundedBox(0.082, 0.078, 0.15, 2, 0.008), mats.iron, 0, 0.29, 0).name = 'hammer head';
     const tongs = gripped(j.handL, hands.L, 0.014, 1.0);
     tongs.name = 'smith tongs';
@@ -222,7 +263,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     return () => {
       const h = body.root.worldToLocal(j.handR.getWorldPosition(aim)).y;
       const lift = Math.min(1, Math.max(0, (h - 1.027) / 0.448));
-      strike(0.35 - 0.5 * lift, -0.61 + 1.82 * lift, 1 - 0.68 * lift);
+      strike(0.35 - 0.5 * lift, -0.732 + 1.942 * lift, 1 - 0.68 * lift);
       pinch(-0.208, -0.45, 1);
     };
   } else if (id === 'chronicler' || id === 'castellan') {
@@ -248,20 +289,60 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(sword, shapes.box(0.19, 0.024, 0.026), mats.iron, 0, 0.09, 0);
     put(sword, shapes.cylinder(0.014, 0.014, 0.15, 8), mats.leather);
     put(sword, shapes.sphere(0.022, 10, 8), mats.iron, 0, -0.09, 0);
-    put(j.handR, shapes.sphere(0.05, 10, 8).scale(1.1, 0.6, 1), mats.canvas, 0, -0.1, -0.03);
+    const cloth = put(j.handR, shapes.sphere(0.055, 10, 8).scale(1.2, 0.74, 1), mats.canvas, 0, -0.1, -0.03);
+    cloth.name = 'oiling cloth';
+    sword.name = 'polished sword';
+    const lay = guide(body, hands.L, sword, 0.014);
+    const at = new Vec3(), hilt = new Vec3();
+    let working = 0;
+    return (_t, _speed, deed, dt) => {
+      working = damp(working, deed === 'polish' ? 1 : 0, 12, dt);
+      for (let pass = 0; pass < 2; pass++) {
+        body.root.worldToLocal(sword.getWorldPosition(hilt));
+        body.root.worldToLocal(cloth.getWorldPosition(at)).sub(hilt).normalize();
+        lay(at.x * working + 0.28 * (1 - working), at.y * working - 0.86 * (1 - working), at.z * working + 0.46 * (1 - working));
+      }
+    };
   } else if (id === 'page') {
     const jug = gripped(j.handL, hands.L, 0.013, Math.PI / 2 + 0.05);
     put(jug, shapes.lathe([[0, -0.11], [0.06, -0.11], [0.085, -0.02], [0.05, 0.08], [0.06, 0.13]].map(([r, y]) => new Vec2(r, y)), 16),
       mats.steel, 0, 0, 0.1);
     put(jug, shapes.torus(0.061, 0.012, 6, 14).rotateY(Math.PI / 2), mats.steel, 0, 0, 0.061);
     put(jug, shapes.torus(0.06, 0.006, 6, 16).rotateX(Math.PI / 2), mats.gold, 0, 0.13, 0.1);
+    for (const [y, r] of [[-0.085, 0.071], [0.075, 0.054]]) {
+      put(jug, shapes.torus(r, 0.004, 5, 16).rotateX(Math.PI / 2), mats.gold, 0, y, 0.1);
+    }
+    const stream = put(body.root, shapes.cylinder(0.009, 0.006, 1, 6), mats.water);
+    stream.name = 'pouring water';
+    stream.visible = false;
+    stream.castShadow = false;
+    const lip = new Vec3(), water = new Vec3(), up = V(0, 1, 0);
     const level = guide(body, hands.L, jug, 0.013);
-    return () => level(0, 1, 0);
+    jug.name = 'serving pitcher';
+    let tilt = 0;
+    return (_t, _speed, deed, dt) => {
+      const lift = body.root.worldToLocal(j.handL.getWorldPosition(aim)).y - 1.12;
+      tilt = damp(tilt, deed === 'lay' ? 1.24 * Math.max(0, Math.min(1, lift / 0.12)) : 0, 13, dt);
+      level(0, Math.cos(tilt), Math.sin(tilt));
+      stream.visible = false;
+      if (deed !== 'lay' || tilt < 0.93) return;
+      const [x, z] = body.root.position.x < 0 ? KEEP_PLACES.tableWest : KEEP_PLACES.tableEast;
+      jug.localToWorld(lip.set(0, 0.13, 0.16));
+      water.set(x - SERVING_CUP.x, SERVING_CUP.level, z + SERVING_CUP.z);
+      if (Math.hypot(lip.x - water.x, lip.z - water.z) > SERVING_CUP.radius) return;
+      body.root.worldToLocal(lip);
+      body.root.worldToLocal(water);
+      stream.visible = true;
+      stream.position.copy(lip).lerp(water, 0.5);
+      const radius = Math.min(1, (tilt - 0.93) * 6 + 0.2);
+      stream.scale.set(radius, lip.distanceTo(water), radius);
+      stream.quaternion.setFromUnitVectors(up, lip.sub(water).normalize());
+    };
   } else if (id === 'stablehand') {
     const brush = gripped(j.handR, hands.R, 0.02, 1.5);
     brush.name = 'grooming brush';
     put(brush, shapes.roundedBox(0.06, 0.15, 0.03, 2, 0.01), mats.planks, 0, 0, 0.02);
-    put(brush, shapes.box(0.05, 0.13, 0.028), mats.straw, 0, 0, 0.046);
+    for (let i = -3; i <= 3; i++) put(brush, shapes.box(0.05, 0.015, 0.028), mats.straw, 0, i * 0.019, 0.046);
     const comb = guide(body, hands.R, brush, 0.02);
     return () => comb(0, 1, -0.2);
   } else if (id === 'cook') {

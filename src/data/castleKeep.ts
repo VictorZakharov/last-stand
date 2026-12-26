@@ -27,6 +27,8 @@ export const STAIR = { half: 1.7, steps: 12, run: 0.32, head: -9.6, flare: [0.85
 export const SWEEP = { steps: 12, x: 1.9, z: -7.9, r: 3, inner: 1.95 } as const;
 /** the columns under the galleries' edges and the bridge's ends (z), and how far from the hall's middle (m) */
 export const COLUMNS = { x: 3.95, z: [-6.75, -1.9, 3.12, 4.8], r: 0.19 } as const;
+/** The cups at the near end of each banquet table, in the table's frame. */
+export const SERVING_CUP = { x: 0.22, z: 3.07, radius: 0.065, level: 0.967 };
 /** what stands in the keep, by its middle (x, z) */
 export const KEEP_PLACES = {
   /** the Marshal's seat on the stair's landing, and her old hound at the stair's foot */
@@ -89,15 +91,12 @@ export const KEEP_HANDS: readonly Hand[] = [
     { at: [-13.75, 6], facing: WEST, deed: 'stir', secs: 14 },
     { at: [-13.4, 4.6], facing: WEST, deed: 'stand', secs: 2 },
   ] },
-  // (laying the tables, and back to the kitchen's doorway for more)
+  // Pour from the end of each table: from the aisle a page would have to reach across a bench.
   { livery: 'page', round: [
-    { at: [-0.85, 2.6], facing: WEST, deed: 'lay', secs: 6 },
-    { at: [-0.85, -0.8], facing: WEST, deed: 'lay', secs: 6 },
-    { at: [0.85, -2.2], facing: EAST, deed: 'lay', secs: 6 },
-    { at: [0.85, 1.6], facing: EAST, deed: 'lay', secs: 7 },
-    { at: [0, 4], facing: WEST, deed: 'stand', secs: 0.5 },
+    { at: [-2.45, 3.84], facing: NORTH, deed: 'lay', secs: 5 },
+    { at: [2.45, 3.84], facing: NORTH, deed: 'lay', secs: 5 },
+    { at: [0, 4], facing: WEST, deed: 'stand', secs: 1 },
     { at: [-8, 3.7], facing: WEST, deed: 'stand', secs: 6 },
-    { at: [0, 4], facing: NORTH, deed: 'stand', secs: 0.5 },
   ] },
   // (the two upstairs: one on the bridge over the hall, one going from the riders' beds to the stairs' head)
   { livery: 'guard', up: UPPER.top, round: [{ at: [1.7, 4], facing: NORTH, deed: 'guard', secs: 60 }] },

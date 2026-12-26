@@ -76,10 +76,15 @@ export function buildHound(parent: Node, obstacles: Obstacle[]): Hound {
         [side * 0.106 * Math.sin(a), 0.022 + 0.1 * Math.cos(a), 0.12 - 0.036 * Math.cos(a)]);
     }
   }
+  sculpt.add(shapes.torus(0.018, 0.004, 5, 10), M.brass, neck, [0, -0.085, 0.15]);
+  sculpt.add(shapes.cylinder(0.024, 0.024, 0.006, 10).rotateX(Math.PI / 2), M.brass, neck, [0, -0.11, 0.154]);
   sculpt.add(shapes.sphere(0.087, 18, 14).scale(0.9, 0.86, 1.1), M.back, head, [0, 0.012, 0.03]);
   sculpt.add(tube([V(0, -0.005, 0.07), V(0, -0.022, 0.15), V(0, -0.03, 0.225)], [0.062, 0.045, 0.034], 10, 12), M.grey, head);
   sculpt.add(shapes.sphere(0.019, 10, 8).scale(1.1, 0.8, 0.8), M.dark, head, [0, -0.012, 0.255]);
   for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      sculpt.add(shapes.sphere(0.003, 5, 3), M.dark, head, [side * (0.039 + k * 0.005), -0.04 + k * 0.006, 0.239 - 0.007 * k]);
+    }
     sculpt.add(shapes.sphere(0.014, 10, 8), M.dark, eyes, [side * 0.042, 0, 0.103]);
     sculpt.add(shapes.sphere(0.003, 6, 4), M.grey, eyes, [side * 0.046, 0.005, 0.115]);
     sculpt.add(shapes.sphere(0.034, 10, 7).scale(0.76, 0.85, 1.4), M.grey, head, [side * 0.019, -0.039, 0.206]);
@@ -103,10 +108,11 @@ export function buildHound(parent: Node, obstacles: Obstacle[]): Hound {
       const blink = clamp((Math.sin(t * 1.18) - 0.981) * 54, 0, 1);
       eyes.scale.y = 0.1 + up * 0.9 * (1 - blink);
       const breath = Math.sin(t * 1.5);
+      const sniff = up * 0.045 * Math.sin(13 * t) * Math.max(0, Math.sin(t * 1.38)) ** 3;
       trunk.scale.set(1 + 0.014 * breath, 1 + 0.02 * breath, 1);
       // (his chin on his paws, or his head up)
       neck.rotation.set(lerp(0.63, -0.42, up), turn * 0.55, 0);
-      head.rotation.set(lerp(-0.59, 0.3, up), turn * 0.45, 0.16 * up * Math.max(0, Math.sin(t * 0.6)));
+      head.rotation.set(lerp(-0.59, 0.3, up) + sniff, turn * 0.45, 0.16 * up * Math.max(0, Math.sin(t * 0.6)));
       ears.forEach((ear, k) => {
         const twitch = Math.max(0, Math.sin(t * (0.5 + k * 0.17) + k * 2) - 0.96) / 0.04;
         ear.rotation.set(-0.1 * up, 0, (k ? 1 : -1) * (0.1 + 0.4 * twitch + 0.12 * up));
