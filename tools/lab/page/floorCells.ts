@@ -98,22 +98,39 @@ export function markCircle(grid: Grid, cells: Int32Array, circle: FloorCircle, m
   for (const index of cellsOfCircle(grid, circle)) cells[index] = mark;
 }
 
-/** Every cell within `reach` (m) of a cell set in `cells` (they too), as a new mask. */
+/** How many cells off along its row each cell's nearest set one is (more than any row's width where the row has none). */
+function offAlongRows({ columns, rows }: Grid, cells: Uint8Array): Int32Array {
+  const off = new Int32Array(cells.length);
+  for (let row = 0; row < rows; row++) {
+    const first = row * columns;
+    let since = columns;
+    for (let index = first; index < first + columns; index++) {
+      since = cells[index] ? 0 : since + 1;
+      off[index] = since;
+    }
+    since = columns;
+    for (let index = first + columns - 1; index >= first; index--) {
+      since = cells[index] ? 0 : since + 1;
+      if (since < off[index]) off[index] = since;
+    }
+  }
+  return off;
+}
+
+/** Every cell within `reach` (m) of a cell set in `cells` (they too), as a new mask. (A disc laid on each set cell, row
+ *  by row: so many rows off, the disc is so many cells wide. Laid cell by cell, the castle's ward took 20 s.) */
 export function grown(grid: Grid, cells: Uint8Array, reach: number): Uint8Array {
+  const { columns, rows, size } = grid;
   const out = new Uint8Array(cells.length);
-  const steps = Math.ceil(reach / grid.size);
-  for (let index = 0; index < cells.length; index++) {
-    if (!cells[index]) continue;
-    const column = index % grid.columns;
-    const row = Math.floor(index / grid.columns);
-    for (let dr = -steps; dr <= steps; dr++) {
-      for (let dc = -steps; dc <= steps; dc++) {
-        if (Math.hypot(dr, dc) * grid.size > reach) continue;
-        const c = column + dc;
-        const r = row + dr;
-        if (c < 0 || r < 0 || c >= grid.columns || r >= grid.rows) continue;
-        out[r * grid.columns + c] = 1;
-      }
+  const off = offAlongRows(grid, cells);
+  const steps = Math.ceil(reach / size);
+  for (let down = -steps; down <= steps; down++) {
+    let wide = -1;
+    while (wide < columns && Math.hypot(down, wide + 1) * size <= reach) wide++;
+    if (wide < 0) continue;
+    const last = Math.min(rows, rows - down) * columns;
+    for (let index = Math.max(0, -down) * columns; index < last; index++) {
+      if (off[index] <= wide) out[index + down * columns] = 1;
     }
   }
   return out;

@@ -18,6 +18,8 @@ export interface Seat {
   /** what's outlined as the cursor points at it, and what the cursor's ray meets of it (`seatPointed`) */
   outline: OutlineTarget[];
   ground?: boolean;
+  /** Can be used directly by tapping or clicking the seat. */
+  tap?: boolean;
   /** Pull the stool out to play. Its cushion is still under the keyboard at approach. */
   piano?: boolean;
   /** Height of a padded seat above its floor and the usable span between bolsters. */

@@ -52,8 +52,16 @@ export interface House {
   /** the room it's reached from, never from the village: it has no door, and its way out is back into that room (the
    *  Guardian's Deep, from the stone chamber: game/trialRise.ts) */
   from?: RoomId;
+  /** where he stands and faces in the room it's reached `from` as he leaves it (that room's frame): its way out then takes
+   *  him there itself, with no owner to do it (`backFrom` in game/rooms.ts) */
+  back?: { x: number; z: number; facing: number };
   /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
   later?: true;
+  /** its floor where it reaches past its `half` (the castle's garden), as a map and a photo's camera take it (m) */
+  bounds?: { x0: number; x1: number; z0: number; z1: number };
+  /** where it's `later`: how near its way in the hero comes (m) before what it waits on is begun off the page all the
+   *  same (`beginAhead` in world/roomFinish.ts), its room still built only as he goes in */
+  ahead?: number;
   /** its own music, played alone inside (`DOOR` in data/music.ts): the village's paused at the door and resumed from
    *  the same spot on the way out */
   music?: TrackId;
@@ -118,6 +126,8 @@ export function roomOfScene(id: RoomId, z: number): RoomId {
 
 /** The floor of room `id`'s scene in its frame (m): its least and most x and z, and its highest ceiling. */
 export function sceneBounds(id: RoomId): { x0: number; x1: number; z0: number; z1: number; high: number } {
+  const { bounds, high } = HOUSES[id];
+  if (bounds) return { ...bounds, high };
   const rooms = roomsOfScene(id), first = HOUSES[rooms[0]], last = rooms[rooms.length - 1];
   const hx = Math.max(...rooms.map((room) => HOUSES[room].half[0]));
   return { x0: -hx, x1: hx, z0: -first.half[1], z1: roomAt(last) + HOUSES[last].half[1],

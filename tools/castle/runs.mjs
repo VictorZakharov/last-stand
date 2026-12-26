@@ -1,0 +1,205 @@
+// What `npm run castle` does once a server and a browser are up: pages opened, pictures, clips and piece sheets taken,
+// the checks read. castle.mjs is the command, serve.mjs what keeps the two up between runs.
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lowerProcesses } from '../lab/node/browser.mjs';
+import { mapsCodeOf } from '../lab/node/mapsCode.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const ROOT = resolve(HERE, '../..');
+export const OUT = join(HERE, 'out');
+/** how long the page may take to be up, its folk seated (ms) */
+const MOST = 240_000;
+/** how large each piece is drawn, for its tile of the sheet (px) */
+const PIECE = [1040, 800];
+/** a clip's frames a second */
+const RATE = 24;
+
+/** What a run is given: what's asked, the server and the browser's context it's read on, and where its lines go.
+ *  @typedef {{ asked: object, server: import('vite').ViteDevServer, context: object, browser: object,
+ *    say: (line: string) => void }} Run */
+
+/** A data URL's bytes. */
+const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+
+/** A clip of `seconds` from `view`, at the speed it's played. */
+async function film(page, view, seconds, file) {
+  const frames = join(OUT, `frames-${process.pid}`);
+  mkdirSync(frames, { recursive: true });
+  for (let k = 0; k < seconds * RATE; k++) {
+    const url = await page.evaluate(([name, step]) => window.castleStudio.frame(name, step), [view, 1 / RATE]);
+    writeFileSync(join(frames, `${String(k).padStart(4, '0')}.jpg`), bytesOf(url));
+  }
+  const made = spawnSync('ffmpeg', ['-y', '-loglevel', 'error',
+    '-framerate', String(RATE), '-i', join(frames, '%04d.jpg'),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-movflags', '+faststart', file], { encoding: 'utf8' });
+  rmSync(frames, { recursive: true });
+  if (made.error || made.status !== 0) throw new Error(`castle: ffmpeg: ${made.error ?? made.stderr}`);
+}
+
+/** The page at `query`, up, and what goes wrong on it. */
+async function pageAt({ context, server }, query, [width, height]) {
+  const page = await context.newPage();
+  // (the maps kept under a name for their code as it is now, which may have changed under a server kept up)
+  await page.addInitScript((name) => {
+    window.__labMapsAs = name;
+  }, mapsCodeOf(ROOT));
+  await page.setViewportSize({ width, height });
+  page.setDefaultTimeout(MOST);
+  const errors = [];
+  // (what stops its modules loading at all leaves nothing to wait for)
+  let stopped;
+  const broken = new Promise((_, reject) => { stopped = reject; });
+  broken.catch(() => {});
+  page.on('pageerror', (error) => {
+    errors.push(error.stack || error.message || String(error));
+    stopped(error);
+  });
+  page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
+  await page.goto(`${server.resolvedUrls.local[0]}tools/castle/studio.html?renderer=webgl2${query}`);
+  await Promise.race([page.waitForFunction(() => window.castleStudio), broken]).catch((error) => {
+    throw new Error(errors.join('\n') || error.message);
+  });
+  return { page, errors };
+}
+
+/** what each check looks for */
+const CHECKS = {
+  walk: 'the floor walked',
+  faces: 'surfaces lying on each other',
+  cloth: 'cloths in the wind',
+  glare: 'lights too near',
+  seats: "seats' heights and the ways in to them",
+};
+
+/** The ward and the keep checked (checks.ts), each on a page of its own at once, or the keep alone; true when clean. */
+async function checked(run) {
+  const { asked, say } = run;
+  const half = async (keep, which) => {
+    const { page, errors } = await pageAt(run, `&check=1${keep ? '&place=keep' : ''}`, [320, 180]);
+    const found = await page.evaluate((asked) => window.castleStudio.check(asked), which)
+      .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+    await page.close();
+    return { found, errors };
+  };
+  // (the floor's walk takes as long as all the rest: a page for each at once)
+  const read = async (keep) => {
+    const [walk, rest] = await Promise.all([half(keep, 'walk'), half(keep, 'rest')]);
+    const { walk: lines, floor } = walk.found;
+    const found = { ...rest.found, walk: lines, floor, blind: [...walk.found.blind, ...rest.found.blind] };
+    return { place: keep ? 'the keep' : 'the ward', found, errors: [...walk.errors, ...rest.errors] };
+  };
+  let clean = true;
+  for (const { place, found, errors } of await Promise.all(asked.keep ? [read(true)] : [read(false), read(true)])) {
+    const [open, reached] = found.floor;
+    say(`\n${place}: ${reached.toFixed(0)} of ${open.toFixed(0)} m² of open floor walked`);
+    for (const [check, what] of Object.entries(CHECKS)) {
+      const lines = found[check];
+      const blind = found.blind.includes(check);
+      const verdict = lines.length ? `${lines.length} at fault` : 'clean';
+      say(`  ${what}: ${verdict}${blind ? ', BLIND: its canary passed' : ''}`);
+      for (const line of lines) say(`    ${line}`);
+      if (lines.length || blind) clean = false;
+    }
+    for (const error of errors) say(`  ERROR ${error}`);
+    if (errors.length) clean = false;
+  }
+  return clean;
+}
+
+/** The pieces asked for, or every one of the place's, each alone on one sheet, and what each is drawn with. */
+async function piecesAlone(run) {
+  const { asked, browser, say } = run;
+  const began = performance.now();
+  const query = `&pieces=1${asked.keep ? '&place=keep' : ''}`;
+  const { page, errors } = await pageAt(run, query, PIECE);
+  const up = performance.now();
+  await lowerProcesses(browser);
+  const { url, said } = await page.evaluate((names) => window.castleStudio.pieces(names), asked.views)
+    .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+  const file = join(OUT, `pieces-${asked.tag || (asked.keep ? 'keep' : 'ward')}.jpg`);
+  writeFileSync(file, bytesOf(url));
+  for (const line of said) say(line);
+  say(relative(ROOT, file));
+  say(`the page up in ${((up - began) / 1000).toFixed(1)} s`);
+  for (const error of errors) say(`ERROR ${error}`);
+  await page.close();
+  return !errors.length;
+}
+
+/** What each kind of piece is drawn with (pieces.ts), nothing drawn. */
+async function counted(run) {
+  const { asked, say } = run;
+  const { page, errors } = await pageAt(run, `&pieces=1${asked.keep ? '&place=keep' : ''}`, [320, 180]);
+  const said = await page.evaluate((names) => window.castleStudio.costs(names), asked.views)
+    .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+  for (const line of said) say(line);
+  for (const error of errors) say(`ERROR ${error}`);
+  await page.close();
+  return !errors.length;
+}
+
+/** The views asked for pictured, or filmed. */
+async function pictures(run) {
+  const { asked, browser, say } = run;
+  const query = `${asked.keep ? '&place=keep' : ''}${asked.empty ? '&empty=1' : ''}`;
+  const { page, errors } = await pageAt(run, query, asked.size);
+  await lowerProcesses(browser);
+  const { views, hour, at, hero, talk, task } = asked;
+  if (asked.motion || asked.culls || asked.fewer) {
+    const mode = ['motion', 'culls', 'fewer'].find((name) => asked[name]);
+    const result = await page.evaluate(([mode, names, state]) => (
+      mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
+    ), [mode, views, { hour, at }]).catch((error) => {
+      throw new Error([error.message, ...errors].join('\n'));
+    });
+    for (const line of result.measured) say(line);
+    for (const error of [...result.faults, ...errors]) say(`FAULT ${error}`);
+    for (const [name, url] of Object.entries(result.pictures ?? {})) {
+      writeFileSync(join(OUT, `${name}.png`), bytesOf(url));
+    }
+    await page.close();
+    return !result.faults.length && !errors.length;
+  }
+  const tag = asked.tag || (asked.keep ? 'keep' : '');
+  const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
+    [views, { hour, at, hero, talk, task }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+  const nameOf = (view) => {
+    // (a view of one's own by its numbers, so two runs side by side never write over each other's)
+    const name = /^[a-z-]+$/i.test(view) ? view : `view_${view.replaceAll(/[^\d.-]+/g, '_')}`;
+    return name + (tag ? '-' + tag : '');
+  };
+  for (const [view, url] of Object.entries(taken)) {
+    const file = join(OUT, `${nameOf(view)}.png`);
+    writeFileSync(file, bytesOf(url));
+    say(`${relative(ROOT, file)}: ${await page.evaluate((name) => window.castleStudio.drawnWith(name), view)}`);
+  }
+  if (asked.film) {
+    for (const view of views) {
+      const file = join(OUT, `${nameOf(view)}.mp4`);
+      await film(page, view, asked.film, file);
+      say(relative(ROOT, file));
+    }
+  }
+  if (asked.instances) for (const line of await page.evaluate(() => window.castleStudio.instances())) say(line);
+  const counts = await page.evaluate(() => window.castleStudio.counts());
+  const said = Object.entries(counts).map(([name, value]) => `${name} ${Math.round(value).toLocaleString('en')}`);
+  say(said.join(', '));
+  for (const error of errors) say(`ERROR ${error}`);
+  await page.close();
+  return !errors.length;
+}
+
+/** One run, as asked; true when nothing was at fault. */
+export async function runOnce(run) {
+  const began = performance.now();
+  let clean;
+  if (run.asked.check) clean = await checked(run);
+  else if (run.asked.pieces) clean = await piecesAlone(run);
+  else if (run.asked.count) clean = await counted(run);
+  else clean = await pictures(run);
+  run.say(`in ${((performance.now() - began) / 1000).toFixed(1)} s`);
+  return clean;
+}

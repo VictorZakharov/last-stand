@@ -62,7 +62,7 @@ function coneFrom(door: Opening, eye: Vec3, inward = false): void {
 
 /** The cones set from `eye` through `door`'s doorway and each window it sees out through (inside) or in through
  *  (outside, before it: `inward`). */
-export function conesFrom(door: Doorway, eye: Vec3, inward: boolean): void {
+export function conesFrom(door: Opening & Pick<Doorway, 'windows'>, eye: Vec3, inward: boolean): void {
   conesSet = 0;
   coneFrom(door, eye, inward);
   for (const window of door.windows ?? []) {

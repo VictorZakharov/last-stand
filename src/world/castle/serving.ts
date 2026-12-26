@@ -1,0 +1,91 @@
+// What the page serves with: a silver pitcher with a poured lip and a scrolled handle, and the napkin over his free arm.
+import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
+import { TAU } from '../../util';
+import { Laid } from './eased';
+import type { Body } from './folk';
+import { fine } from './joinery';
+import { add } from './kit';
+import type { CastleMats } from './mats';
+import { bent, vessel, type Profile } from './wares';
+
+/** how often the linen's weave repeats (a metre) */
+const WOVEN = 1.6;
+const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+
+/** where his right wrist is with the napkin over it: across his waist, out of the pitcher's way (his own frame, m) */
+export const NAPKIN = V(-0.06, 1.12, 0.25);
+/** the pitcher's middle, before the hand that has its handle (m) */
+const BELLY = 0.1;
+/** how far off the forearm's bone the napkin lies, over his sleeve (m) */
+const REST = 0.066;
+
+/** The pitcher, its handle's upright on `jug`'s own y: a foot, a belly, a neck, its lip drawn out to pour at (0, 0.13, 0.16). */
+export function pitcher(jug: Node, mats: CastleMats): void {
+  const outside: Profile = [
+    [0, -0.12], [0.05, -0.12], [0.054, -0.112], [0.04, -0.1], [0.044, -0.092], [0.07, -0.072], [0.084, -0.04], [0.085, -0.01],
+    [0.074, 0.03], [0.054, 0.062], [0.047, 0.084], [0.05, 0.106], [0.06, 0.13], [0.056, 0.13], [0.045, 0.1], [0.05, 0.05], [0, 0.03],
+  ];
+  const body = vessel(jug, outside, 0, 0, BELLY, mats.pewter, 28);
+  // (its lip pinched and drawn out ahead)
+  const { position } = body.geometry.attributes;
+  for (let k = 0; k < position.count; k++) {
+    const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
+    const drawn = Math.max(0, (y - 0.085) / 0.045) * Math.max(0, z / 0.06) ** 3;
+    position.setXYZ(k, x * (1 - 0.45 * drawn), y + drawn * 0.006, z + drawn * 0.012);
+  }
+  body.geometry.computeVertexNormals();
+  for (const [r, y, thick] of [[0.0855, -0.022, 0.0032], [0.0545, 0.064, 0.0036], [0.052, -0.113, 0.0036]]) {
+    fine(add(jug, shapes.torus(r, thick, 6, 28).rotateX(Math.PI / 2), mats.gold, 0, y, BELLY));
+  }
+  // (its handle: out from the neck, down through the fist, and curled in on the belly; a rest for the thumb)
+  bent(jug, [V(0, 0.078, 0.052), V(0, 0.082, 0.022), V(0, 0.056, 0.002), V(0, 0.018, 0), V(0, -0.03, 0.002), V(0, -0.052, 0.014), V(0, -0.046, 0.026)],
+    0.0088, mats.pewter, 22, 8);
+  fine(add(jug, shapes.sphere(0.011, 9, 7), mats.gold, 0, 0.087, 0.016)).scale.set(1, 0.6, 1.3);
+}
+
+/** A napkin over his right forearm, hanging straight down before and behind it: call what's given once he's posed. */
+export function napkin(body: Body, mats: CastleMats): (shown: boolean) => void {
+  const { elbowR } = body.j;
+  const long = body.j.P.foreL;
+  const over = new Node();
+  body.root.add(over);
+  const [linen, hem] = [new Laid(), new Laid()];
+  const across = 8, half = 0.085;
+  for (const [side, drop] of [[1, 0.27], [-1, 0.21]]) {
+    let before: number[] = [];
+    for (let row = 0; row <= 7; row++) {
+      // (three rows round the arm, then falling, its folds deeper as it falls)
+      const turn = Math.min(1, row / 3) * (Math.PI / 2);
+      const fallen = Math.max(0, row - 3) / 4;
+      const line = Array.from({ length: across + 1 }, (_, k) => {
+        const share = k / across - 0.5;
+        const fold = Math.cos(share * TAU * 2.5 + side) * 0.011 * fallen;
+        const at = V(share * 2 * half * (1 - 0.16 * fallen), Math.cos(turn) * REST - fallen * drop, side * (Math.sin(turn) * REST + fold + 0.004 * fallen));
+        return linen.corner(at, V(-Math.sin(share * TAU * 2.5 + side) * 0.5 * fallen, Math.cos(turn), side * Math.sin(turn) + 0.001),
+          share * half * 2 * WOVEN, (row / 7) * drop * WOVEN);
+      });
+      if (row) for (let k = 0; k < across; k++) linen.quad(before[k], before[k + 1], line[k + 1], line[k], V(0, row < 3 ? 1 : 0, side));
+      before = line;
+    }
+    for (let k = 0; k < across; k++) {
+      const foot = [k / across - 0.5, (k + 1) / across - 0.5].map((share) => V(share * 2 * half * 0.84, -drop + 0.018,
+        side * (REST + 0.004 + Math.cos(share * TAU * 2.5 + side) * 0.011 + 0.0016)));
+      const corners = [foot[0], foot[1], foot[1].clone().setY(-drop + 0.008), foot[0].clone().setY(-drop + 0.008)].map((at) => hem.corner(at, V(0, 0, side),
+        at.x * 4, at.y * 4));
+      hem.quad(corners[0], corners[1], corners[2], corners[3], V(0, 0, side));
+    }
+  }
+  fine(add(over, linen.geometry(), mats.canvas)).name = 'napkin';
+  fine(add(over, hem.geometry(), mats.blue));
+  const at = new Vec3(), along = new Vec3(), upright = new Quat();
+  return shown => {
+    over.visible = shown;
+    if (!shown) return;
+    // (over the forearm's middle, its length along the arm and its drop plumb)
+    body.root.worldToLocal(elbowR.localToWorld(at.set(0, -long * 0.62, 0)));
+    body.root.worldToLocal(elbowR.localToWorld(along.set(0, -long, 0))).sub(at).setY(0);
+    over.position.copy(at);
+    over.quaternion.copy(upright.setFromAxisAngle(over.up, Math.atan2(-along.z, along.x)));
+  };
+}

@@ -1,0 +1,235 @@
+// The castle's folk (data/castle.ts), each a body on the heroes' rig in clothes of their own (dress.ts), with the
+// heroes' heads and hands: walked on the heroes' gait as every folk figure is (entities/models/folkGait.ts), their arms
+// to what they're at (acts.ts). The guards and the recruits wear closed helms, so no face is made for them: a head's
+// paint and hair cost as much as all their clothes.
+import { createKit } from '../../core/materials';
+import { readyFace } from '../../core/textures';
+import type { CastleSpeaker, Livery } from '../../data/castle';
+import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { heroDetail } from '../../entities/models/detail';
+import { FolkGait } from '../../entities/models/folkGait';
+import { bare, buildHand, poseHand, type Hand } from '../../entities/models/hands';
+import { buildNeck, handSkin, headSteps, readyHead, type Head } from '../../entities/models/head';
+import { buildHumanoid, idle, reachArm, resetPose, type Joints } from '../../entities/models/rig';
+import { stripRig } from '../../entities/models/shapes';
+import { clamp, damp, TAU } from '../../util';
+import { Dress } from './dress';
+import { dressHead, dressHelm } from './headwear';
+import { lighten, readyLighter } from './lighter';
+import { dressLimbs } from './limbwear';
+import { DARK, LOOKS, type Look } from './looks';
+import { dressTrunk, V } from './tailoring';
+
+/** What a body does this frame, in its own frame (x to its left, z ahead). */
+export interface Doing {
+  /** the speed it's walked at (m/s), and the velocity it's taken to in its parent's frame */
+  speed: number;
+  goal: { x: number; z: number } | null;
+  /** Drop into a bent-knee stance on the practice ground. */
+  sink?: number;
+  lean: number;
+  turn: number;
+  roll?: number;
+  nod?: number;
+  glance?: number;
+  /** where each wrist is wanted, if anywhere, and how much of the reach is its own pose's (0 to 1) */
+  left: Vec3 | null;
+  right: Vec3 | null;
+  /** where it looks (the ward's frame), if anywhere */
+  look: Vec3 | null;
+}
+
+/** One of them, standing in the ward. */
+export interface Body {
+  readonly root: Node;
+  readonly j: Joints;
+  readonly head: Head | null;
+  readonly hands: { L: Hand; R: Hand };
+  readonly gait: FolkGait;
+  /** posed for a step; `walks` false stands them where there's no floor of the ward's (the wall-walk) */
+  pose(dt: number, t: number, doing: Doing, walks?: boolean): void;
+}
+
+
+/** The way an elbow points as an arm reaches: out and down, a little back. */
+const POLE = { L: V(0.55, -1, -0.45), R: V(-0.55, -1, -0.45) };
+/** how far a head turns off the chest, and up or down (rad) */
+const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
+/** how high the hips ride over the rig's, its legs nearly straight (folkGait's figures) */
+const HIPS_UP = 0.03;
+
+/** What `id` is built of that's made off the page: their head's shape and face, the hands, the thinner. */
+export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
+  const pending = preparations.get(id);
+  if (pending) return pending;
+  const { head } = LOOKS[id];
+  // main.ts already warmed every hand. Preloading per role spun up all those
+  // workers again and overwrote the mobile sculpt setting with the desktop one.
+  const making = Promise.all([readyLighter(), ...(head ? [readyHead(head, heroDetail()), readyFace(head.who)] : [])])
+    .then(() => undefined);
+  preparations.set(id, making);
+  void making.catch(() => preparations.delete(id));
+  return making;
+}
+const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
+
+/** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
+ *  first. */
+export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, post = 0): Generator<void | PromiseLike<unknown>, Body, undefined> {
+  const look: Look = { ...LOOKS[id] };
+  if (practiceColour) {
+    look.tunic = look.sleeve = practiceColour;
+    look.helm = { plate: 0x788693, plume: practiceColour };
+  }
+  if (id === 'guard' && look.helm) {
+    look.helm = { ...look.helm, plume: [0x2f5f9e, 0xb13732, 0xc39a4f, 0x267174, 0x793454, 0xe1ce97, 0x406393, 0x379881][post] };
+    look.belt = post % 2 ? 0x583525 : 0x352d29;
+  }
+  if (post && id === 'page') look.sleeve = 0xb89b63;
+  if (post && id === 'cook') {
+    look.tunic = look.sleeve = 0x465948;
+    look.hat = { kind: 'kerchief', colour: 0x9b553b };
+  }
+  yield readyFolk(id);
+  const kit = createKit(0xffc27a);
+  const plain = kit.std({ color: 0xffffff });
+  const j = buildHumanoid({ skin: plain }, { neckL: look.helm ? 0.071 : 0.066,
+    shoulderW: look.woman ? 0.205 : 0.23 * Math.min(1.06, look.broad) });
+  stripRig(j.root);
+  j.shoulderL.name = 'left shoulder';
+  j.handL.name = 'left wrist';
+  j.handR.name = 'right wrist';
+  j.head.name = 'head pivot';
+  let head: Head | null = null;
+  if (look.head) {
+    head = yield* headSteps(j.head, kit, look.head.who, look.head);
+    buildNeck(j.neck, kit, look.head.who, j.P.neckL, j.head);
+    // (drawn whole however far off he is, as it bends with his head: a hero's 2,048 triangles each)
+    j.root.traverse((part) => { if (part.name === 'neck') lighten(part); });
+    yield;
+  }
+  const gloved = kit.std({ color: 0x4a2f1b, roughness: 0.6 });
+  const skin = look.head ? handSkin(kit, look.head.who) : gloved;
+  const size = look.woman ? 0.94 : 1.05;
+  // (a falcon's carried on a gauntlet, the fist shut)
+  const fist = id === 'falconer';
+  const worn = fist ? gloved : skin;
+  const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
+  bare(L, true);
+  bare(R, true);
+  lighten(L.vis);
+  lighten(R.vis);
+  poseHand(L, fist ? 1.15 : 0.45, fist ? 0 : 0.1);
+  poseHand(R, 0.45, 0.1);
+  yield;
+  const dress = new Dress(j.root);
+  dressTrunk(dress, j, look, id);
+  dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
+  if (head) dressHead(dress, j, head, look);
+  if (look.helm) dressHelm(dress, j, look.helm);
+  dress.hang(look.head || practiceColour ? undefined : id + post);
+  j.root.scale.setScalar(look.tall);
+  yield;
+  return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', post + (practiceColour === 0x912f2b ? 1 : 0));
+}
+
+const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new Vec3();
+
+/** The body's posing, over its joints. */
+function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number): Body {
+  const gait = new FolkGait(j);
+  const gaze = { turn: 0, pitch: 0 };
+  const reach = { L: 0, R: 0 };
+  const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
+  let lean = 0, turn = 0, roll = 0, nod = 0, glance = 0;
+  const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
+
+  /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
+  function arm(side: 'L' | 'R', target: Vec3 | null, dt: number): void {
+    if (target) {
+      if (reach[side] < 0.002) last[side].copy(target);
+      else last[side].lerp(target, 1 - Math.exp(-dt * 48));
+    }
+    reach[side] = damp(reach[side], target ? 1 : 0, 9, dt);
+    if (reach[side] < 0.002) return;
+    const shoulder = side === 'L' ? j.shoulderL : j.shoulderR;
+    const elbow = side === 'L' ? j.elbowL : j.elbowR;
+    kept.copy(shoulder.quaternion);
+    kneeKept.copy(elbow.quaternion);
+    j.root.localToWorld(wanted.copy(last[side]));
+    j.chest.worldToLocal(wanted);
+    if (onWatch && side === 'L') {
+      wanted.sub(shoulder.position);
+      const distance = wanted.length();
+      if (distance > 0.415) wanted.multiplyScalar(0.415 / distance);
+      wanted.add(shoulder.position);
+    }
+    reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wanted, POLE[side], 1, 0.06);
+    shoulder.quaternion.slerp(kept, 1 - reach[side]);
+    elbow.quaternion.slerp(kneeKept, 1 - reach[side]);
+  }
+
+  /** the neck and head eased towards `at` (the ward's frame), or ahead */
+  function look(at: Vec3 | null, dt: number): void {
+    let toTurn = 0, toPitch = 0;
+    if (at) {
+      const from = j.head.getWorldPosition(aim);
+      const dx = at.x - from.x, dy = at.y - (from.y + 0.1), dz = at.z - from.z;
+      const facing = j.root.rotation.y + turn;
+      const relative = Math.atan2(dx, dz) - facing;
+      const away = Math.atan2(Math.sin(relative), Math.cos(relative));
+      // (one behind them isn't looked round at: the head comes back ahead)
+      toTurn = Math.abs(away) > 2.2 ? 0 : clamp(away, -NECK.turn, NECK.turn);
+      toPitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -NECK.up, NECK.down);
+    }
+    gaze.turn = damp(gaze.turn, toTurn, 5, dt);
+    gaze.pitch = damp(gaze.pitch, toPitch, 5, dt);
+    if (head) {
+      // The eyes lead a turn, then settle forward as the head catches up.
+      for (const eye of head.eyes) {
+        eye.rotation.y = clamp(toTurn - gaze.turn, -0.21, 0.21);
+        eye.rotation.x = clamp(toPitch - gaze.pitch, -0.13, 0.13);
+      }
+    }
+    j.neck.rotation.y += gaze.turn * 0.4;
+    j.head.rotation.y += gaze.turn * 0.6;
+    j.neck.rotation.x += gaze.pitch * 0.4 - lean * 0.45;
+    j.head.rotation.x += gaze.pitch * 0.6;
+  }
+
+  function pose(dt: number, t: number, doing: Doing, walks = true): void {
+    resetPose(j);
+    lean = damp(lean, doing.lean, 6, dt);
+    turn = damp(turn, doing.turn, 6, dt);
+    roll = damp(roll, doing.roll ?? 0, 10, dt);
+    nod = damp(nod, doing.nod ?? 0, 12, dt);
+    glance = damp(glance, doing.glance ?? 0, 11, dt);
+    if (walks) gait.advance(dt, doing.speed);
+    j.body.position.y = walks ? HIPS_UP : -(doing.sink ?? 0);
+    if (walks) gait.cycle();
+    idle(j, t + phase, 1 - gait.amt);
+    const sway = Math.sin(1.12 * t + phase) * (1 - gait.amt);
+    j.spine.rotation.z += 0.026 * sway + roll * 0.68;
+    j.chest.rotation.z += roll * 0.32 - 0.014 * sway;
+    j.head.rotation.z += 0.021 * Math.sin(1.36 * t + phase);
+    if (!doing.left) j.elbowL.rotation.x -= 0.09 + 0.058 * sway;
+    if (!doing.right) j.elbowR.rotation.x -= 0.09 - 0.058 * sway;
+    j.spine.rotation.x += lean * 0.6;
+    j.chest.rotation.x += lean * 0.4;
+    j.spine.rotation.y += turn * 0.5;
+    j.chest.rotation.y += turn * 0.5;
+    look(doing.look, dt);
+    j.head.rotation.x += nod;
+    j.head.rotation.y += glance;
+    j.head.rotation.z -= roll * 0.54;
+    // These rigs have no manually written matrices. Each solver updates its
+    // chain on demand. Avoid walking every finger and costume joint twice.
+    if (walks) {
+      gait.standOrWalk(gait.stands(doing.speed));
+      gait.plant(dt, doing.goal);
+    }
+    arm('L', doing.left, dt);
+    arm('R', doing.right, dt);
+  }
+  return { root: j.root, j, head, hands, gait, pose };
+}

@@ -1,0 +1,277 @@
+// Turn the stops of each round into timed work. The clock stops with a conversation.
+// During supper and on the walk home the shift, not the workbench, owns both hands.
+import type { CastleSpeaker, Deed, Livery, Stop } from '../../data/castle';
+import { Vec3 } from '../../engine/api/index.ts';
+import { clamp, TAU } from '../../util';
+import { act, LINEN } from './acts';
+import type { Doing } from './folk';
+import { JOBS, type Action, type Job } from './jobs';
+import { perform, signalPath } from './movement';
+import { NAPKIN } from './serving';
+import { WATCH, type WatchTask } from './watch';
+
+const tools: Partial<Record<Action, Deed>> = {
+  write: 'ledger', stir: 'stir', hammer: 'hammer', prune: 'prune', fold: 'fold', serve: 'lay',
+  groom: 'groom', polish: 'polish', knead: 'knead', falcon: 'falcon', warm: 'warm',
+};
+const engaged = new Set<Action>(['write', 'stir', 'hammer', 'prune', 'fold', 'serve', 'polish', 'knead', 'groom']);
+/** where an idle hand waits between two tasks (its x the other way for the right) */
+const IDLE = new Vec3(0.21, 1.04, 0.18);
+/** who has something in that hand all day, and can't let it hang */
+const HOLDS: Record<'left' | 'right', ReadonlySet<string>> = {
+  left: new Set(['gardener', 'page', 'quartermaster', 'smith']),
+  right: new Set(['castellan', 'chronicler', 'cook', 'gardener', 'quartermaster', 'smith', 'stablehand']),
+};
+const smooth = (t: number) => { const v = clamp(t, 0, 1); return v * v * (3 - 2 * v); };
+
+export class Routine {
+  private readonly jobs?: readonly (readonly Job[])[];
+  private readonly sentry?: readonly WatchTask[];
+  private readonly l = new Vec3();
+  private readonly r = new Vec3();
+  readonly gaze = new Vec3();
+  name = '';
+  action: Action | null = null;
+  elapsed = 0;
+  u = 0;
+  reach = 0;
+  focus = false;
+  tilt = 0;
+  lift = 0;
+  sign: WatchTask[1] | null = null;
+  palm = 0;
+  curl = 0.32;
+  /** how far a hand is laid to the brow, flat under the hat's brim (0 to 1) */
+  brow = 0;
+  /** how far a hand is cupped beside the mouth to call (0 to 1) */
+  cup = 0;
+
+  constructor(readonly id: CastleSpeaker | Livery, post: number, private readonly inside: boolean) {
+    if (id === 'guard') this.sentry = WATCH[post];
+    else if (id !== 'recruit') this.jobs = JOBS[id === 'page' && post ? 'valet' : id === 'cook' && !post ? 'baker' : id];
+  }
+
+  pose(stop: Stop, index: number, time: number, active: boolean, base: Deed, doing: Doing): Deed {
+    this.name = '';
+    this.action = null;
+    this.sign = null;
+    this.focus = false;
+    this.curl = 0.32;
+    this.palm = this.brow = this.cup = 0;
+    doing.roll = doing.nod = doing.glance = 0;
+    this.elapsed = time;
+    this.u = this.reach = 0;
+    const tasks = this.jobs?.[index];
+    if (!active || (!this.sentry && !tasks?.length)) {
+      act(base, time, doing, this.inside);
+      return base;
+    }
+    const phase = time % stop.secs;
+    if (this.sentry) {
+      const patrol = stop.secs < 60;
+      const offset = patrol ? [0, 3, 5, 8][index] : 0;
+      const count = patrol ? [3, 2, 3, 2][index] : this.sentry.length;
+      const part = phase * count / stop.secs, n = Math.floor(part);
+      this.u = part - n;
+      this.signal(this.sentry[offset + n], doing, time);
+      return 'guard';
+    }
+    const list = tasks!;
+    // Allow a full series of tool strokes before moving to the next part of the job.
+    const allot = Math.min(stop.secs * 0.55, this.inside ? 5.8 : 8.6);
+    const first = engaged.has(list[0][1]) && list.length > 1 ? Math.max(allot, stop.secs / list.length)
+      : stop.secs / list.length;
+    const slot = (stop.secs - first) / Math.max(1, list.length - 1);
+    const n = phase < first ? 0 : Math.min(list.length - 1, 1 + Math.floor((phase - first) / slot));
+    const [name, action, amount, marks] = list[n];
+    this.name = name;
+    this.action = action;
+    this.elapsed = n === 0 ? phase : phase - first - slot * (n - 1);
+    this.u = this.elapsed / (n === 0 ? first : slot);
+    this.reach = amount;
+    const deed = tools[action];
+    if (deed) {
+      if (engaged.has(action) && amount) this.elapsed *= amount;
+      act(deed, this.elapsed, doing, this.inside);
+      if (action === 'warm') doing.turn += amount;
+      perform(marks, this.u, action, doing);
+      return deed;
+    }
+    act('stand', 0, doing);
+    this.gesture(action, amount, doing);
+    perform(marks, this.u, action, doing);
+    if (this.id === 'gateSergeant') {
+      // Joss rests the left hand at the ring of keys. Give the orders with the right
+      // and turn towards the road instead of reaching across the player.
+      this.l.set(0.262, 1.075 + 0.014 * Math.sin(Math.PI * this.u), 0.06);
+      this.r.x = clamp(this.r.x, -0.41, -0.04);
+      this.r.z = Math.min(this.r.z, 0.34);
+      doing.left = this.l;
+      doing.roll! *= 0.52;
+    }
+    if (this.id === 'page' && (this.jobs !== JOBS.valet || action === 'toast')) {
+      // (one hand has the jug and the other arm the napkin: he does all of it with a nod and a turn of that arm)
+      this.r.lerp(NAPKIN, 0.82);
+      doing.right = this.r;
+      this.curl = 0.58;
+    }
+    if (action === 'hone' || action === 'sight' || action === 'test') return 'polish';
+    if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
+    if (this.id === 'cook' && (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin')) return 'knead';
+    return 'stand';
+  }
+
+  private signal([name, move, x, y, z, path]: WatchTask, doing: Doing, t: number): void {
+    this.name = name;
+    this.sign = move;
+    act('guard', t, doing);
+    const p = this.u, hold = smooth(p * 4) * smooth((1 - p) * 4);
+    const beat = Math.sin(TAU * p * 2), sweep = Math.sin(TAU * p);
+    this.l.set(x, y, z);
+    switch (move) {
+      case 'halt': this.l.z += 0.06 * sweep; break;
+      case 'beckon': this.l.z -= 0.13 * beat; this.l.y += 0.09 * sweep; break;
+      case 'shade': doing.turn += sweep * 0.29; break;
+      case 'point': this.l.x += sweep * 0.11; break;
+      case 'salute': this.l.y -= 0.18 * smooth((p - 0.65) * 4); break;
+      case 'listen': doing.lean = 0.14 * hold; break;
+      case 'check': this.l.y += 0.04 * beat; doing.lean = 0.18 * hold; break;
+      case 'wave': this.l.x += beat * 0.145; break;
+      case 'report': this.l.y += 0.024 * beat; break;
+      case 'brace': this.l.y += 0.08 * sweep; break;
+    }
+    signalPath(path, p, this.l, doing.left!, doing);
+    // Keep the watch at ease with the elbow tucked. The folds of the cloak and the
+    // breastplate leave room for a short signal, not a straight arm at shoulder height.
+    const wrist = doing.left!;
+    wrist.x = 0.19 + (wrist.x - 0.19) * 0.67;
+    wrist.z = 0.139 + (wrist.z - 0.139) * 0.47;
+    wrist.y = 1.11 + (wrist.y - 1.11) * 0.91;
+    if (move === 'shade' || move === 'salute') {
+      this.brow = hold;
+      wrist.x += 0.155 * hold;
+      wrist.y += 0.115 * hold;
+    }
+    this.curl = move === 'brace' ? 0.81 : move === 'beckon' ? 0.45 + beat * 0.36
+      : move === 'check' ? 0.54 : move === 'point' ? 0.82 : 0.11;
+    this.palm = 0.55 * hold * (move === 'halt' ? -0.94 : move === 'wave' ? -0.61 + 0.37 * beat
+      : move === 'beckon' ? 0.54 + 0.35 * beat : move === 'salute' ? -0.41 : 0.09);
+    doing.turn += hold * x * 0.6;
+    this.focus = true;
+    this.gaze.set(x * 3 + doing.left!.x * 2 + sweep * 0.53, move === 'check' ? y : 1.5 + (y - 1.4) * 1.9, move === 'check' ? 0.4 : 3);
+  }
+
+  /** The beam rises and tips, its ropes still hanging under gravity. The fists follow it (`yoke`, acts.ts). */
+  shoulder(): void {
+    const load = Math.sin(Math.PI * this.u), a = this.reach;
+    this.tilt = this.action === 'tip' ? -0.29 * a * load : this.action === 'checkRope' ? -0.12 * a * load
+      : this.action === 'balance' ? a * Math.sin(TAU * this.u) : 0;
+    this.lift = this.action === 'lift' ? load * a : this.action === 'lower' ? -load * a : 0;
+  }
+
+  private gesture(action: Action, a: number, doing: Doing): void {
+    const p = this.u, hold = smooth(p * 4) * smooth((1 - p) * 4);
+    const arc = Math.sin(Math.PI * p), wave = Math.sin(TAU * p), beat = Math.sin(TAU * p * 2);
+    const l = this.l.copy(IDLE), r = this.r.set(-IDLE.x, IDLE.y, IDLE.z);
+    const hand = a < 0 ? r : l;
+    this.focus = true;
+    this.gaze.set(a, 1.06, 0.49);
+    doing.left = l;
+    doing.right = r;
+    switch (action) {
+      case 'dip':
+        r.set(-0.323, 1.222 - 0.142 * arc, 0.405 + 0.064 * arc); doing.lean = 0.17; break;
+      case 'read':
+        doing.lean = 0.26; this.gaze.x = a * wave; l.set(0.12 + wave * a * 0.55, 1.07, 0.43);
+        r.set(-0.28, 1.26, 0.23); break;
+      case 'trace':
+        l.set(this.id === 'castellan' ? 0.37 + 0.112 * wave : a * wave, 1.042, 0.46 + 0.124 * arc); doing.lean = 0.25; doing.turn = wave * 0.14; break;
+      case 'turnPage':
+        l.set(0.213 * Math.cos(p * Math.PI), 1.064 + arc * 0.216, this.inside ? 0.521 : 0.472); doing.lean = 0.24; break;
+      case 'stamp':
+        r.set(a, 1.285 - 0.202 * hold, 0.486); doing.lean = 0.19 * hold; break;
+      case 'dust': case 'wipe':
+        hand.set(a * wave, (this.id === 'housekeeper' ? LINEN : 1.033) + 0.034 * Math.abs(beat), 0.44 + arc * 0.069); doing.lean = 0.22; break;
+      case 'shelve':
+        l.set(a, 1.23 + 0.55 * hold, 0.38 + 0.12 * arc); this.gaze.y = l.y; break;
+      case 'measure':
+        r.set(-0.095 - a * arc, 1.24, 0.31); l.set(-r.x, 1.24, 0.31); break;
+      case 'knot':
+        l.set(a + 0.036 * beat, 1.14, 0.29); r.set(a - 0.095, 1.15 + 0.06 * wave, 0.285); break;
+      case 'call': case 'whistle':
+        r.set(-0.17 + hold * 0.13, 1.16 + 0.395 * hold, 0.2); doing.lean = -0.05 * arc;
+        this.gaze.set(wave * 1.1, 1.8, 4);
+        if (action === 'whistle') r.z += Math.sin(TAU * p * a) * 0.042;
+        // (beside the mouth, never before it)
+        else { r.x -= 0.105 * hold; r.y -= 0.03 * hold; r.z -= 0.035 * hold; this.cup = hold; }
+        break;
+      case 'listen':
+        hand.set(a, 1.61, 0.066); doing.turn = -a; doing.lean = 0.12 * arc; this.gaze.set(1.2, 1.56, 3); break;
+      case 'point': case 'halt': case 'beckon': case 'wave':
+        hand.set(a, 1.16 + arc * 0.3, 0.35 + (action === 'halt' ? 0.16 : 0.04) * hold);
+        if (action === 'wave') { hand.x += 0.19 * beat; hand.y += 0.14; }
+        if (action === 'beckon') hand.z += 0.12 * beat;
+        doing.turn = a * arc * 0.57; this.gaze.set(4 * a, 1.51, 2.4); break;
+      case 'shade':
+        // (the wrist out by the temple and the hand flat across under the brim: held before him it hid his face)
+        hand.set(Math.sign(a) * (0.15 + Math.abs(a) * 0.3), 1.2 + 0.44 * hold, 0.175);
+        this.brow = hold; doing.turn = 0.34 * wave; this.gaze.set(2 * wave, 2, 3); break;
+      case 'salute':
+        hand.set(Math.sign(a) * (0.2 + Math.abs(a) * 0.3), 1.18 + hold * 0.45, 0.16);
+        this.brow = hold; doing.lean = 0.21 * arc; this.gaze.set(0, 1.46, 2); break;
+      case 'inspect':
+        hand.set(a, 1.02 + arc * 0.38, 0.18 + arc * 0.14); this.gaze.copy(hand); doing.lean = 0.12; break;
+      case 'tongs': case 'temper':
+        l.set(0.14 + 0.06 * wave, 1.06 + a * arc, 0.29 + (action === 'temper' ? 0.21 : 0.05) * hold);
+        r.set(-0.34, 1.16, 0.19); doing.lean = 0.205; this.gaze.y = l.y - 0.11; break;
+      case 'weigh':
+        hand.set(a, 1.22 + beat * 0.082, 0.31 + arc * 0.1); this.gaze.y = 1.35; break;
+      case 'pat': case 'bridle':
+        l.set(0.16, 1.23 + 0.13 * hold, 0.53);
+        r.set(-0.14, 1.57 + a + wave * 0.045, 0.45 + (action === 'pat' ? 0.035 * beat : 0.06 * arc));
+        this.gaze.copy(r); doing.lean = 0.136; break;
+      case 'feed': case 'lure':
+        l.set(a, 1.18 + arc * 0.195, 0.21 + hold * 0.275); this.gaze.copy(l);
+        if (action === 'lure') { r.set(-0.21, 1.34, 0.33); this.gaze.set(wave, 3, 3); } break;
+      case 'brush': case 'glove':
+        l.set(0.12, 1.28, 0.33); r.set(-0.09 + a * arc, 1.245 + beat * 0.046, 0.264);
+        this.gaze.copy(l); break;
+      case 'snip': case 'level': case 'clean': {
+        const gap = action === 'snip' ? 0.134 + beat * 0.03 : 0.083;
+        l.set(gap + 0.085 * wave, 1.064 + a + 0.056 * arc, action === 'snip' ? 0.451 : 0.26);
+        r.copy(l); r.x -= gap * 2; doing.lean = action === 'snip' ? 0.32 : 0.05;
+        if (action === 'clean') l.z = r.z = 0.27 + 0.092 * beat;
+        this.gaze.set(l.x - gap, l.y, l.z + 0.28); break;
+      }
+      case 'sight': case 'test': case 'hone':
+        l.set(0.25, action === 'sight' ? 1.405 + a * 0.37 : 1.105, 0.325);
+        r.set(0.075 - a * (action === 'test' ? 0.38 + beat * 0.17 : 0.81 + wave * 0.55),
+          l.y + (action === 'sight' ? 0.068 : 0.022 * beat), 0.35);
+        doing.turn = 0.13 * wave; this.gaze.copy(r); break;
+      case 'press': case 'roll': case 'smooth': case 'pin': case 'flour': {
+        const y = this.id === 'cook' ? 1.107 : this.id === 'housekeeper' ? LINEN : 1.058;
+        const gap = action === 'roll' ? 0.2 : action === 'smooth' ? 0.04 + Math.abs(a) * arc : action === 'pin' ? 0.05 : 0.123;
+        const z = action === 'roll' ? 0.537 + 0.092 * beat : 0.461;
+        const x = action === 'pin' ? a * wave : 0;
+        l.set(x + gap, y + 0.022 * beat, z); r.set(x - gap, y + 0.02 * wave, z); doing.lean = 0.27 + 0.041 * hold;
+        if (action === 'flour') l.set(0.12 * wave, 1.31 + beat * 0.04, 0.508);
+        if (action === 'press') { l.y += (1 - hold) * a - hold * 0.039; r.y = l.y; }
+        if (this.id === 'chronicler') r.set(-0.28, 1.24, 0.22);
+        break;
+      }
+      case 'season': case 'sample': case 'fan':
+        l.set(a + 0.11 * wave, action === 'fan' ? 1.405 : 1.29 + 0.053 * beat, 0.43);
+        r.set(-0.16, 1.205 + (action === 'sample' ? 0.22 * arc : 0), 0.41); doing.lean = 0.205;
+        if (action === 'fan') l.z += 0.105 * beat; break;
+      case 'toast':
+        l.set(a, 1.08 + hold * 0.344, 0.22 + 0.116 * arc); this.gaze.set(0, 1.51, 2); break;
+      case 'tip': case 'balance': case 'rest': case 'lift': case 'lower': case 'checkRope':
+        doing.lean = action === 'lower' ? 0.29 * arc : action === 'rest' ? -0.06 : 0.12 * hold;
+        doing.turn = (action === 'balance' ? a * beat : a * 0.16 * hold);
+        this.gaze.set(a * 0.55, action === 'rest' ? 1.55 : 0.65, action === 'rest' ? 3 : 0.135); break;
+    }
+    // (a hand with nothing to do hangs at their side: held out before them, open, it read as limp)
+    if (l.equals(IDLE) && !HOLDS.left.has(this.id)) doing.left = null;
+    if (r.x === -IDLE.x && r.y === IDLE.y && r.z === IDLE.z && !HOLDS.right.has(this.id)) doing.right = null;
+  }
+}

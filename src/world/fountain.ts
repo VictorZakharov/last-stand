@@ -10,7 +10,7 @@
 import { rustLook } from '../engine/custom';
 import { causticsLook, fallingLook, waterLook } from '../engine/looks/water';
 import {
-  Bezier2Curve3, CanvasTexture, DoubleSide, Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, Outline,
+  Bezier2Curve3, CanvasTexture, CatmullRom3, DoubleSide, Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, Outline,
   Sphere, Texture, Vec3,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
@@ -20,6 +20,7 @@ import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import type { Obstacle } from '../types';
 import { standing } from './solids';
+import { frayedSpill, splashing, type Spill } from './fountainFalls';
 import type { Updater } from './props';
 import { BOWL, carvedBasin, carvedTiers, CORNERS, FIRST_CORNER, FOUNTAIN, SPOUT, TOP } from './fountainStone';
 
@@ -76,9 +77,10 @@ const GLINT_MOST = 0.8;
 /** The fountain's light set for how much of the day's there is (0 by night, 1 by full day). */
 export type FountainLight = (day: number) => void;
 
-/** The fountain at (0, 0) of `scene`, an obstacle round its basin; its water moving by `updaters`. */
+/** The fountain at (0, 0) of `scene`, an obstacle round its basin; its water moving by `updaters`. `fine`: its foot
+ *  moulded, its jets thrown straight out between the curtains and breaking into drops as they fall (the castle's). */
 export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obstacle[],
-  updaters: Updater[]): FountainLight {
+  updaters: Updater[], fine = false): FountainLight {
   const g = new Node();
   g.name = 'fountain';
   scene.add(g);
@@ -87,7 +89,7 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   limestone.vertexColors = true;
   limestone.normalScale.set(0.65, 0.65);
   const wall = new Mesh(carvedBasin(), limestone);
-  const tiers = new Mesh(carvedTiers(), limestone);
+  const tiers = new Mesh(carvedTiers(fine), limestone);
   g.add(wall, tiers);
   // the floor under the water, its caustics, and the water
   const inside = r - rim;
@@ -102,10 +104,16 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   // the falling water: curtains over each bowl's rim, the jet from the finial's tip, the spouts' arcs
   const streaks = streakTexture();
   const curtain = fallingWater(streaks, 0.52, 1.6), jetMat = fallingWater(streaks, 0.5, -2.4);
-  const curtains = [
-    shell(g, BOWL.r, BOWL.r + 0.38, water, BOWL.water + 0.06, curtain),
-    shell(g, TOP.r, TOP.r + 0.2, BOWL.water, TOP.water + 0.04, curtain),
+  const spills: Spill[] = [
+    { r0: BOWL.r, r1: BOWL.r + 0.38, bottom: water, top: BOWL.water + 0.06 },
+    { r0: TOP.r, r1: TOP.r + 0.2, bottom: BOWL.water, top: TOP.water + 0.04 },
   ];
+  const curtains = spills.map((spill) => {
+    if (!fine) return shell(g, spill.r0, spill.r1, spill.bottom, spill.top, curtain);
+    const frayed = new Mesh(frayedSpill(spill, CORNERS), curtain);
+    g.add(frayed);
+    return frayed;
+  });
   const jet = new Mesh(shapes.cylinder(0.015, 0.03, 0.4, 8, 1, true), jetMat);
   jet.position.y = TOP.tip + 0.2;
   g.add(jet);
@@ -113,7 +121,7 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   // curtain and the foam where the jet stands clear over the top bowl)
   const streams: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
-    const stream = arc(k * Math.PI / 2, jetMat);
+    const stream = fine ? breakingArc(k * Math.PI / 2 + SPOUT.between, jetMat, k) : arc(k * Math.PI / 2, jetMat);
     g.add(stream);
     streams.push(stream);
   }
@@ -134,13 +142,14 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   g.add(new Mesh(mergeGeometries(foam), foamMat));
   const splashes: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2 + Math.PI / 4;
+    const a = k * Math.PI / 2 + (fine ? SPOUT.between : Math.PI / 4);
     const splash = new Mesh(shapes.circle(0.28, 20).rotateX(-Math.PI / 2), foamMat);
     splash.position.set(Math.sin(a) * SPOUT.lands, water + 0.008, Math.cos(a) * SPOUT.lands);
     g.add(splash);
     splashes.push(splash);
   }
   const falling = new Set<Material>([curtain, jetMat, foamMat]);
+  if (fine) thrown(g, spills, updaters, falling);
   g.traverse((o) => {
     if (o instanceof Mesh && !falling.has(o.material as Material) && !o.userData.water) {
       o.castShadow = o.receiveShadow = true;
@@ -169,6 +178,20 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
     sunlit.value = lit;
     for (const m of [curtain, jetMat, foamMat]) m.emissiveIntensity = lit;
   };
+}
+
+/** The drops thrown up where each spill and each spout's stream lands. */
+function thrown(g: Node, spills: readonly Spill[], updaters: Updater[], falling: Set<Material>): void {
+  const drops = new LitMaterial({ color: 0xc9dde2, emissive: FALLING_GLOW, roughness: 0.25 });
+  falling.add(drops);
+  const round = (angle: number, out: number, y: number): Vec3 => new Vec3(Math.sin(angle) * out, y, Math.cos(angle) * out);
+  const { mesh, move } = splashing([
+    ...spills.flatMap(({ r1, bottom }, bowl) => Array.from({ length: CORNERS }, (_, k) => (
+      { at: round((k * Math.PI * 2) / CORNERS, r1, bottom), out: bowl ? 0.08 : 0.17, high: bowl ? 0.06 : 0.13 }))),
+    ...Array.from({ length: 4 }, (_, k) => ({ at: round((k * Math.PI) / 2 + SPOUT.between, SPOUT.lands, FOUNTAIN.water), out: 0.15, high: 0.16 })),
+  ], drops);
+  g.add(mesh);
+  updaters.push((_dt, t) => move(t));
 }
 
 /** Draw water of one material in one pass, sorted as its first piece was. */
@@ -287,6 +310,41 @@ function arc(a: number, m: Material): Mesh {
   const uv = geometry.attributes.uv;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k) * 2);
   return new Mesh(geometry, m);
+}
+
+/** A spout's arc thrown straight out (`a` rad round), thinning as it goes and broken into drops before it lands. */
+function breakingArc(a: number, m: Material, seed: number): Mesh {
+  const at = (share: number, up = 0, aside = 0): Vec3 => {
+    const out = SPOUT.at + 0.12 + (SPOUT.lands - SPOUT.at - 0.12) * share;
+    const y = SPOUT.y + 1.12 * share - (1.12 + SPOUT.y - FOUNTAIN.water) * share * share + up;
+    return new Vec3(Math.sin(a) * out + Math.cos(a) * aside, y, Math.cos(a) * out - Math.sin(a) * aside);
+  };
+  const random = mulberry(400 + seed);
+  const [whole, steps, sides] = [0.66, 22, 7];
+  const line = new CatmullRom3(Array.from({ length: 12 }, (_, k) => at((k / 11) * whole)));
+  const stream = shapes.tube(line, steps, 1, sides, false);
+  const { position, uv } = stream.attributes;
+  const middle = new Vec3(), point = new Vec3();
+  for (let step = 0; step <= steps; step++) {
+    line.getPointAt(step / steps, middle);
+    const r = 0.017 - 0.008 * (step / steps) + (random() - 0.5) * 0.004 * (step / steps);
+    for (let k = 0; k <= sides; k++) {
+      const i = step * (sides + 1) + k;
+      point.fromBufferAttribute(position, i).sub(middle).multiplyScalar(r).add(middle);
+      position.setXYZ(i, point.x, point.y, point.z);
+      uv.setXY(i, k / sides, (step / steps) * 1.4);
+    }
+  }
+  const parts: Geometry[] = [stream.toNonIndexed()];
+  for (let k = 0; k < 26; k++) {
+    const share = whole - 0.03 + ((1.03 - whole) * (k + random() * 0.8)) / 26;
+    const loose = (share - whole) * 0.14;
+    const drop = shapes.octahedron(0.006 + random() * 0.0065, 1);
+    drop.scale(1, 1.5, 1);
+    const spot = at(share, (random() - 0.5) * loose, (random() - 0.5) * loose);
+    parts.push(drop.translate(spot.x, spot.y, spot.z));
+  }
+  return new Mesh(mergeGeometries(parts)!, m);
 }
 
 /**

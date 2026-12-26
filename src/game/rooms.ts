@@ -8,7 +8,7 @@ import { talkFilmed } from './talkCam';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CAMERA } from '../data/balance';
-import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, ROOM_IDS, sameScene, sceneOf, TROPHIES, type RoomId } from '../data/houses';
+import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, sameScene, sceneOf, TROPHIES, type RoomId } from '../data/houses';
 import { circletOnShow } from '../world/trophies/circlet';
 import { medallionOnShow } from '../world/trophies/medallion';
 import { BIOMES, BIOME_IDS, bossesOf, rungBoss } from '../data/biomes';
@@ -47,7 +47,7 @@ import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
-import { finishRoom, folkOf, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
+import { finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -130,6 +130,12 @@ let pendingJoin: { id: RoomId; slot: number; still: () => boolean } | null = nul
  *  a piece (a section of a house, game/roomsAhead.ts `WHILE_HELD`) a slice at least. As the hold's own: at 16 the
  *  Homestead's door, let go before its build was done, held frames of 20 to 30 ms (#1506; 6.9 is a 144 Hz frame) */
 const ROOM_SLICE_MS = 4;
+/** and of a place built on the page itself (`House.later`: no worker makes any of it), its bar up the while: nothing
+ *  moves in a held frame but the bar, so six times the slice takes a sixth of the frames (from the owner, of
+ *  Highwarden: "its a bit slow to load from village"), as its hand-over's slices are (engine/ahead.ts). At 12 the keep's
+ *  2.6 s of work was some 7 s of frames painted between, `lab rust --village --room castleKeep --cold` */
+const PLACE_SLICE_MS = 25;
+const sliceOf = (id: RoomId): number => (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
 /** the longest the bar waits for a room's pipelines (ms), as a warm-up's wait (core/shaders.ts) */
 const ROOM_PIPELINES_MOST = 15000;
 /** what a harness holds (`lab housebar --canary`): false keeps a house from telling the bar how far it is */
@@ -177,23 +183,22 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   };
   markRoom(at, 'its bar asked for');
   const build = async (progress: Progress): Promise<void> => {
-    roomOpening(at, true);
-    try {
-      progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-      await sayingStep(SAYS.room, () => finishRoom(at, painted, ROOM_SLICE_MS));
-      timed('built');
-      await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
-      timed('folk seated');
-      progress(ROOM_COMPILED.from);
-      await AHEAD.handOver?.([G.arena.roomOf(at).group]);
-      timed('handed over');
-      await compiled(progress);
-      timed('compiled');
-      roomMadeReady(at);
-    } finally {
-      roomOpening(at, false);
-    }
+    progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
+    await sayingStep(SAYS.room, () => finishRoom(at, painted, sliceOf(at)));
+    timed('built');
+    await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
+    timed('folk seated');
+    progress(ROOM_COMPILED.from);
+    await AHEAD.handOver?.([G.arena.roomOf(at).group]);
+    timed('handed over');
+    await compiled(progress);
+    timed('compiled');
+    roomMadeReady(at);
   };
+  // (held till its bar is down and he's in it, `withRoom`: no door of the village's is near the castle's rooms to hold
+  // them by, and held only as it was readied, the ward and the keep were let go in the moment their full bar showed,
+  // and all 45 MB of the keep handed over again in the first frame of it, `lab rust --room castleKeep`)
+  roomOpening(at, true);
   // (its work begun at once, the bar told how far it is once it's up: the last share told before is told it then)
   const told: { to: Progress | null; share: number } = { to: null, share: 0 };
   const working = build((share, glideMs) => {
@@ -220,7 +225,10 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     else await readyingWhile(`Opening ${HOUSES[id].name}`, shown);
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
-  coming = (barred ? barLater() : working).finally(() => readying.delete(at));
+  coming = (barred ? barLater() : working).finally(() => {
+    readying.delete(at);
+    roomOpening(at, false);
+  });
   readying.set(at, coming);
   return coming;
 }
@@ -239,7 +247,7 @@ async function seatFolk(id: RoomId): Promise<void> {
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), painted, ROOM_SLICE_MS);
+  await builtInSlices(folkOf(id), painted, sliceOf(id));
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */
@@ -268,16 +276,17 @@ function withRoom(id: RoomId, go: () => void): void {
 
 /** Every house's room built and readied, its folk seated, no bar, and every room kept (the lab's boot, which readies
  *  everything at once: its commands walk in and read a room or a villager in the same task, from anywhere; a room
- *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room); `only`
- *  those rooms alone (a lab check that reads one house's room and nothing of the others'). */
-export function readyEveryRoom(only: readonly RoomId[] = ROOM_IDS): Promise<void> {
+ *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room), but
+ *  Highwarden's two (`LAB_READIES`); `only` those rooms alone (a lab check that reads one house's room and nothing of
+ *  the others'). */
+export function readyEveryRoom(only: readonly RoomId[] = LAB_READIES): Promise<void> {
   pinRooms(true);
   const scenes = [...new Set(only.map(sceneOf))];
   return Promise.all(scenes.map((id) => roomComing(id, false))).then(() => undefined);
 }
 
 /** Whether every house's room is ready (the lab's boot waits for it with every need). */
-export const everyRoomReady = (only: readonly RoomId[] = ROOM_IDS): boolean => only.every(roomReady);
+export const everyRoomReady = (only: readonly RoomId[] = LAB_READIES): boolean => only.every(roomReady);
 /** `readyEveryRoom` and `everyRoomReady` by their old names, which the lab's page code calls on main's side of an
  *  A/B too (tools/lab/page/pipelinesFolk.ts) */
 export const seatEveryFolk = readyEveryRoom;
@@ -464,6 +473,16 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   // (a room reached from another goes back into it by its way out, as its owner has it: never out to the village)
   const back = HOUSES[id].from ? backs[id] : undefined;
   if (back && !quiet) { back(); return; }
+  const { from, back: outAt } = HOUSES[id];
+  if (from && outAt && !quiet) {
+    // (that room was kept while he was in this one, `keptHeld` in roomsAhead.ts: shown at once)
+    withRoom(from, () => {
+      if (roomHere() !== id) return;
+      goIntoRoom(from);
+      placeHero(outAt);
+    });
+    return;
+  }
   visitHome('');
   G.arena.showRoom(null);
   emit('roomLeft', id, quiet);

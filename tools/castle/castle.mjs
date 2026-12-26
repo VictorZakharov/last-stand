@@ -1,0 +1,60 @@
+// `npm run castle`: Highwarden's ward pictured in seconds, or a clip of its life, on a page with the engine and the
+// ward alone (studio.ts). README.md says how; runs.mjs does it, on a server and a browser of its own or on those
+// `npm run castle -- serve` keeps up (serve.mjs).
+import { mkdirSync } from 'node:fs';
+import { useLocalTemp } from '../lab/node/browser.mjs';
+import { lowerPriority } from '../lab/node/priority.mjs';
+import { OUT, runOnce } from './runs.mjs';
+import { broughtUp, forwarded, serve, stopServing } from './serve.mjs';
+
+/** The command line: the views named and its switches (README.md). */
+function readArguments(words) {
+  const asked = {
+    views: [], hour: 10, at: 2, film: 0, empty: false,
+    motion: false, culls: false, fewer: false, check: false, pieces: false, count: false, instances: false,
+    hero: undefined, talk: undefined, task: undefined, size: [1280, 720], tag: '', keep: false,
+  };
+  const numbers = (text) => text.split(',').map(Number);
+  for (let k = 0; k < words.length; k++) {
+    if (['--hour', '--at', '--film'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
+    else if (words[k] === '--keep') asked.keep = true;
+    else if (words[k] === '--empty') asked.empty = true;
+    else if (words[k] === 'motion') asked.motion = true;
+    else if (words[k] === 'culls') asked.culls = true;
+    else if (words[k] === 'fewer') asked.fewer = true;
+    else if (words[k] === 'instances') asked.instances = true;
+    else if (words[k] === 'check') asked.check = true;
+    else if (words[k] === 'pieces') asked.pieces = true;
+    else if (words[k] === 'count') asked.count = true;
+    else if (words[k] === '--hero') asked.hero = numbers(words[++k]);
+    else if (words[k] === '--size') asked.size = numbers(words[++k]);
+    else if (['--talk', '--tag', '--task'].includes(words[k])) asked[words[k].slice(2)] = words[++k];
+    else if (words[k].startsWith('--')) throw new Error(`castle: no option "${words[k]}" (README.md)`);
+    else asked.views.push(words[k]);
+  }
+  const alone = asked.pieces || asked.count || asked.culls;
+  if (!asked.views.length && !alone) asked.views = asked.keep ? ['top', 'hall'] : ['top', 'arrive', 'over'];
+  return asked;
+}
+
+const words = process.argv.slice(2);
+lowerPriority();
+mkdirSync(OUT, { recursive: true });
+useLocalTemp(OUT);
+if (words[0] === 'serve') await serve(readArguments);
+else if (words[0] === 'stop') console.log(await stopServing() ? 'castle: stopped' : 'castle: nothing was serving');
+else {
+  // (read here first, so a mistake in it is said at once)
+  const asked = readArguments(words);
+  let clean = await forwarded(words, console.log);
+  if (clean === null) {
+    const up = await broughtUp(false);
+    try {
+      clean = await runOnce({ asked, ...up, say: console.log });
+    } finally {
+      await up.browser.close();
+      await up.server.close();
+    }
+  }
+  process.exitCode = clean ? 0 : 1;
+}

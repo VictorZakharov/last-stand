@@ -5,6 +5,9 @@ moved out of [`AGENTS.md`](AGENTS.md) as it passed 60k characters again. The rul
 in its alphabetical place, never at the end.
 
 <!-- sorted -->
+- `perfSettled.ts`: with `--room`, `lab rust` waits for the place's fewer triangles before it times it: made on the lab's page
+  while timed, they read as 20 ms a frame. `--detail-worker` makes them in the worker as a player's page does, and says
+  what a frame takes meanwhile. A wait must let the browser have a frame each turn, or the worker's answer never comes.
 - `poolSteady.ts`: a hero whose level was just stepped is drawn by a coarse rung (2,693 of the pool's triangles, his
   coat's stripes broken up) until his clusters come from their worker (18,454), and the lab's steps never let them
   come: a picture after a step waits for `poolDrawnSteady`. `plainShaderSameFrame` read it as the held frame moving.

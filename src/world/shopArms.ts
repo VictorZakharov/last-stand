@@ -852,14 +852,14 @@ export function hangRecord(room: Node, half: readonly [number, number], thing: N
 // --- armour on its stand ---
 
 /** A dome's shell `r` across and `h` high over its rim at y 0, its edge `EDGE` thick, its inside a face of its own. */
-function shell(r: number, h: number): Geometry {
-  const steps = 6, outside: [number, number][] = [], inside: [number, number][] = [];
+function shell(r: number, h: number, steps = 6, sides = 16): Geometry {
+  const outside: [number, number][] = [], inside: [number, number][] = [];
   for (let k = 0; k <= steps; k++) {
     const a = (k / steps) * (Math.PI / 2);
     outside.push([Math.max(0.001, Math.cos(a) * r), Math.sin(a) * h]);
     inside.push([Math.max(0.001, Math.cos(a) * (r - EDGE)), Math.sin(a) * (h - EDGE)]);
   }
-  return lathe([...inside.reverse(), ...outside], 16);
+  return lathe([...inside.reverse(), ...outside], sides);
 }
 
 /** a plate's edge's thickness (m) */
@@ -872,9 +872,10 @@ const oval = (profile: [number, number][], deep: number, sides = 22): Geometry =
  * A harness of plate on a stand, its foot at its origin, facing +z: a post on a cross of four feet, a bar across
  * its shoulders; a breastplate with a ridge down its middle and a rolled neck, a fauld of three lames below it, each
  * riveted, a gorget, pauldrons of three lames each over the shoulders, and a bascinet with a visor, its slits and
- * breaths cut, and a mail aventail under it. `mail` hangs a skirt of mail under the fauld (a mannequin's suit).
+ * breaths cut, and a mail aventail under it. `mail` hangs a skirt of mail under the fauld (a mannequin's suit). `plain`,
+ * its pauldrons are on fewer faces, for where several stand (the castle's).
  */
-export function armour(M: Mats, A: ArmsMats, mail?: Material): Node {
+export function armour(M: Pick<Mats, 'timber' | 'brass' | 'dark'>, A: Pick<ArmsMats, 'plate' | 'iron' | 'hideDark'>, mail?: Material, plain = false): Node {
   const g = new Node(), plate = A.plate;
   const shoulders = 1.36;
   // (the stand: a cross of feet, a post, the bar its shoulders hang on)
@@ -932,8 +933,8 @@ export function armour(M: Mats, A: ArmsMats, mail?: Material): Node {
     for (let k = 0; k < 3; k++) {
       const size = 0.115 - k * 0.012, out = 0.17 + k * 0.03, tilt = 0.55 + k * 0.25;
       const y = restsOn(chest, 0.72, size, PAULDRON_DEEP, out, tilt);
-      put(g, shell(size, size * 0.6).scale(1, 1, PAULDRON_DEEP), plate, V(side * out, y, 0), [0, 0, -side * tilt]);
-      const trim = shapes.torus(size, .0045, 4, 18).rotateX(Math.PI / 2).scale(1, 1, PAULDRON_DEEP);
+      put(g, shell(size, size * 0.6, plain ? 3 : 6, plain ? 12 : 16).scale(1, 1, PAULDRON_DEEP), plate, V(side * out, y, 0), [0, 0, -side * tilt]);
+      const trim = shapes.torus(size, .0045, plain ? 3 : 4, plain ? 12 : 18).rotateX(Math.PI / 2).scale(1, 1, PAULDRON_DEEP);
       put(g, trim, M.brass, V(side * out, y, 0), [0, 0, -side * tilt]);
     }
   }
@@ -986,7 +987,7 @@ const RIDGE = { out: 0.014, wide: 0.24 };
  * band, a cross of breaths on its right cheek, rivets round its foot where its lining is sewn, and a ring at its
  * crown for its crest.
  */
-function helm(g: Node, M: Mats, A: ArmsMats, head: number): void {
+function helm(g: Node, M: Pick<Mats, 'brass' | 'dark'>, A: Pick<ArmsMats, 'plate' | 'iron'>, head: number): void {
   const shape = (sides: number, swell = 0) => {
     const profile: [number, number][] = [[0.116, head - 0.12], [0.12, head - 0.06], [0.121, head + 0.02], [0.119, head + 0.08],
       [0.114, head + 0.12], [0.1, head + 0.15], [0.07, head + 0.168], [0.001, head + 0.175]];

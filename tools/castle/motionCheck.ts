@@ -1,0 +1,422 @@
+// `npm run castle -- motion`: every tool followed through its strokes and every walker through his round.
+import { Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
+import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
+import { GARDEN_FOLK } from '../../src/data/castleGarden';
+import { COURT, fromFrame, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
+import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
+import { holdHour } from '../../src/game/clock';
+import { G } from '../../src/state';
+import type { Room } from '../../src/world/rooms';
+import { countsOf } from '../lab/page/studio';
+import { Gestures } from './gestures';
+
+/** the day's step (s) */
+export const STEP = 1 / 30;
+/** The place whose day is followed, whether it's the keep, and its day stepped on by `seconds`. */
+export interface Day { room: Room; inside: boolean; run(seconds: number): void }
+
+/** How much longer than a stroke's own check every worker is followed, long enough for all ten of their tasks (s). */
+const ROUND = 145;
+/** the hours a visit is taken through: supper, the evening's watch, midnight, the small hours, the morning */
+const HOURS = [18.25, 18.75, 0, 4, 11];
+
+/** From the landing the gallery is coming into sight or going, either way; on a floor it's whole or not drawn. */
+function galleryFades(room: Room, upper: Node, faults: string[]): void {
+  for (const y of [0, 2.2, UPPER.top, 2.2]) {
+    G.player.obj.position.y = y;
+    room.update(0, G.time);
+    room.cutAway(new Vec3(0, 14, 8), false);
+    let fading = false;
+    upper.traverse((node) => {
+      const { material } = node as Mesh;
+      if (Array.isArray(material) || !material?.userData.inLayers) return;
+      if (material.opacity > 0 && material.opacity < 1) fading = true;
+    });
+    if (fading !== (y === 2.2)) faults.push('Incorrect gallery fade at ' + y);
+  }
+}
+
+/** The postern's arch stays over him through the wall from his own eyes, and opens over him from above. */
+function posternCuts(room: Room, faults: string[]): void {
+  const hero = G.player.pos;
+  const feet = G.player.obj.position;
+  const [was, stood] = [hero.clone(), feet.clone()];
+  const cut = (): boolean => room.cutNow().some((name) => name.includes('postern'));
+  for (const way of [-1, 1]) {
+    for (let k = -8; k <= 8; k++) {
+      const along = 0.26 * k * way;
+      const [him, behind, far] = [along, along - way * 2, along - way * 6].map((out) => within(POSTERN_AT, 0, out));
+      hero.set(him.x, 0, him.z);
+      feet.set(him.x, COURT, him.z);
+      room.cutAway(new Vec3(behind.x, COURT + 1.63, behind.z), true);
+      if (cut()) faults.push('Arch cut in the tunnel');
+      room.cutAway(new Vec3(far.x, 14, far.z), false);
+      if (Math.abs(k) < 6 && !cut()) faults.push('Arch hiding the hero from above');
+    }
+  }
+  hero.copy(was);
+  feet.copy(stood);
+  room.showAll();
+}
+
+/** Whether the two watches share the guards out: all of them by day, one watch till two, the other till ten. */
+function watchesShared(out: ReadonlyMap<number, number>, guards: number, faults: string[]): void {
+  const [evening, small] = [out.get(18.25)!, out.get(4)!];
+  const told = [...out].map(([hour, count]) => `${count} at ${hour}`).join(', ');
+  const steady = out.get(18.75) === evening && out.get(0) === evening;
+  if (out.get(11) !== guards || !steady || evening + small !== guards) faults.push('Wrong watch: ' + told);
+  if (Math.min(evening, small) < guards / 3) faults.push('One watch does it all: ' + told);
+}
+
+/** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
+function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[], faults: string[], measured: string[]): void {
+  const everyone: Node[] = [];
+  room.group.traverse((node) => {
+    if (node.name.startsWith('castle ')) everyone.push(node);
+  });
+  const guards = everyone.filter((node) => node.name === 'castle guard');
+  const recruits = everyone.filter((node) => node.name === 'castle recruit');
+  const out = new Map<number, number>();
+  for (const hour of HOURS) {
+    holdHour(hour);
+    for (let step = 0; step < 330; step++) {
+      G.time += 0.25;
+      room.update(0.25, G.time);
+    }
+    const watch = guards.filter((node) => node.visible).length;
+    out.set(hour, watch);
+    const drills = hour === 11 || hour === 18.25;
+    if (recruits.some((node) => node.visible !== drills)) faults.push('Drilling at ' + hour);
+    for (const { id } of speakers) {
+      const present = room.group.getObjectByName('castle ' + id)!.visible;
+      if (present !== (hour >= 11) || present !== FOLK_THERE.has(id as never)) faults.push(id + ' at ' + hour);
+    }
+    measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk`);
+  }
+  watchesShared(out, guards.length, faults);
+}
+
+/** Follow actual tools through several cycles. The wall and floor checks run without any folk. */
+export function motionCheck({ room, inside, run }: Day): { measured: string[]; faults: string[] } {
+  const measured: string[] = [];
+  const faults: string[] = [];
+  function named(name: string, parent = room.group): Node {
+    const found = parent.getObjectByName(name);
+    if (!found) throw new Error('Missing ' + name);
+    return found;
+  }
+  function everyNamed(name: string, count: number): Node[] {
+    const found: Node[] = [];
+    room.group.traverse((node) => {
+      if (node.name === name) found.push(node);
+    });
+    if (found.length !== count) throw new Error('Wanted ' + count + ' of ' + name + ', found ' + found.length);
+    return found;
+  }
+  const pen = named('writing quill');
+  const guard = named('castle guard', inside ? named('keep upper floor') : room.group);
+  const spear = named('spear shaft', guard);
+  const ladle = named('cook ladle');
+  const head = inside ? null : named('horse head', named('horse Old Pepper'));
+  const hammer = inside ? null : named('hammer head');
+  const jaws = inside ? null : named('smith tongs');
+  const brush = inside ? null : named('grooming brush');
+  const shearing = inside ? [] : everyNamed('shears blade', 2);
+  const palms = inside ? [] : everyNamed('shears palm', 2);
+  const yoke = inside ? null : named('yoke beam');
+  const fists = inside ? [] : everyNamed('yoke fist', 2);
+  const linen = inside ? named('linen fold') : null;
+  const dough = inside ? named('dough') : null;
+  const page = inside ? named('castle page', named('keep upper floor')) : null;
+  const start = page?.position.clone();
+  const polished = inside ? named('polished sword') : null;
+  const cloth = inside ? named('oiling cloth') : null;
+  const stream = inside ? named('pouring water', room.group.children.find(n => n.name === 'castle page')) : null;
+  const pitcher = inside ? named('serving pitcher', room.group.children.find(n => n.name === 'castle page')) : null;
+  const fighters = room.group.children.filter(node => node.name === 'castle recruit');
+  const boots = fighters.map(f => [named('lead boot', f), named('rear boot', f)]);
+  const blades = fighters.map(node => named('practice sword', node));
+  const shields = fighters.map(node => named('practice shield', node));
+  if (!inside && fighters.length !== 2) throw new Error('Missing one of the recruits');
+  const samples = new Map<string, number[]>();
+  /** the ground the castellan's table, and the cook's fire, stand on */
+  const ground = inside ? 0 : groundAt(PLACES.table.x, PLACES.table.z);
+  function record(name: string, n: number) {
+    if (!samples.has(name)) samples.set(name, []);
+    samples.get(name)!.push(n);
+  }
+  for (let frame = 0; frame < (inside ? 135 : 225); frame++) {
+    run(STEP);
+    const tip = pen.localToWorld(new Vec3(0, 0.16, 0));
+    const [across, deep] = inside ? [tip.x, tip.z] : fromFrame(PLACES.table, tip.x, tip.z);
+    record('nib height', tip.y - ground);
+    record('nib across', across);
+    record('nib depth', deep);
+    // (a guard's body stands on the walls or in the gate, and a bow's end by his foot as a spear's)
+    record('spear foot', spear.getWorldPosition(new Vec3()).y - guard.position.y - (inside ? UPPER.top : 0));
+    if (inside) {
+      const polish = polished!.worldToLocal(cloth!.getWorldPosition(new Vec3()));
+      record('oil along blade', polish.y);
+      record('oil from blade', Math.hypot(polish.x, polish.z));
+      const lip = pitcher!.localToWorld(new Vec3(0, 0.13, 0.1));
+      record('pitcher lip', lip.y);
+      record('pitcher reach', lip.z);
+      const rim = pitcher!.localToWorld(new Vec3(0, 0.13, 0.16));
+      if (rim.y < lip.y - 0.047) {
+        const [x, z] = KEEP_PLACES.tableWest;
+        record('pitcher over cup', Math.hypot(rim.x - (x - SERVING_CUP.x), rim.z - (z + SERVING_CUP.z)));
+      }
+      if (stream!.visible) {
+        const flow = stream!.localToWorld(new Vec3(0, 0.5, 0));
+        record('stream at lip', flow.distanceTo(rim));
+      }
+      record('linen corner height', linen!.localToWorld(new Vec3(0.26, 0, 0)).y);
+      record('dough height', dough!.localToWorld(new Vec3(0, 0.17, 0)).y);
+      if (ladle.visible && !faults.length) faults.push('Cook kneading with a ladle');
+    } else {
+      for (let k = 0; k < 2; k++) {
+        const soles = boots[k].map(ankle => ankle.localToWorld(new Vec3(0, -0.034, 0)));
+        record('supporting foot ' + k, Math.min(soles[0].y, soles[1].y));
+        record('stepping foot ' + k, Math.max(soles[0].y, soles[1].y));
+        const tip = blades[k].localToWorld(new Vec3(0, 0.86, 0));
+        const boss = shields[1 - k].localToWorld(new Vec3(0, 0, 0.078));
+        record('blade ' + k + ' to boss', tip.distanceTo(boss));
+        const local = shields[1 - k].worldToLocal(tip);
+        if (Math.hypot(local.x, local.y) < 0.3) record('blade ' + k + ' clearance', local.z);
+      }
+      const bowl = ladle.localToWorld(new Vec3(0, 0.61, 0));
+      record('ladle height', bowl.y - ground);
+      record('ladle radius', Math.hypot(bowl.x - PLACES.cauldron.x, bowl.z - PLACES.cauldron.z));
+      const blow = hammer!.getWorldPosition(new Vec3());
+      record('hammer height', blow.y);
+      if (blow.y < 0.96) record('strike offset', Math.hypot(blow.x - ANVIL_AT.x, blow.z - ANVIL_AT.z));
+      const tongs = jaws!.localToWorld(new Vec3(0, 0.43, 0));
+      record('tongs offset', Math.hypot(tongs.x - ANVIL_AT.x, tongs.z - ANVIL_AT.z));
+      record('tongs height', tongs.y);
+      const bristles = head!.worldToLocal(brush!.localToWorld(new Vec3(0, 0, 0.06)));
+      record('brush across', bristles.x);
+      record('brush height', bristles.y);
+      record('brush depth', bristles.z);
+      for (const [k, blade] of shearing.entries()) {
+        const palm = blade.worldToLocal(palms[k].getWorldPosition(new Vec3()));
+        record('shears grip', Math.hypot(palm.x, palm.y));
+        record('shears hand along', -palm.z);
+      }
+      record('shears open', shearing[1].rotation.y);
+      for (const fist of fists) {
+        const held = yoke!.worldToLocal(fist.getWorldPosition(new Vec3()));
+        record('yoke in fist', Math.hypot(held.y, held.z));
+      }
+    }
+  }
+  function range(name: string, low: number, high: number, travel = 0) {
+    const values = samples.get(name) ?? [];
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    measured.push(name + ' (m) ' + min.toFixed(3) + ' to ' + max.toFixed(3));
+    const within = min >= low && max <= high && max - min >= travel;
+    if (!values.length || !within) faults.push('Out of range or still: ' + name);
+  }
+  range('spear foot', -0.005, 0.005);
+  range('nib height', 0.91, 1.04, 0.025);
+  range('nib across', inside ? 11.12 : 0.13, inside ? 11.68 : 0.63, 0.08);
+  range('nib depth', inside ? 6.4 : -0.09, inside ? 6.8 : 0.29);
+  if (page && start) {
+    range('oil along blade', 0.1, 0.82, 0.2);
+    range('oil from blade', 0, 0.045);
+    range('pitcher reach', 3.06, 3.74, 0.07);
+    range('pitcher lip', 0.94, 1.41, 0.06);
+    range('pitcher over cup', 0, SERVING_CUP.radius);
+    range('stream at lip', 0, 0.004);
+    range('linen corner height', 0.86, 1.15, 0.23);
+    range('dough height', 0.99, 1.04, 0.02);
+    galleryFades(room, named('keep upper floor'), faults);
+    for (const up of [false, true]) {
+      G.player.obj.position.y = up ? UPPER.top : 0;
+      room.update(0, G.time);
+      room.cutAway(new Vec3(0, 14, 8), false);
+      if (named('keep upper floor').visible !== up) faults.push('Wrong floor visible');
+    }
+  } else {
+    posternCuts(room, faults);
+    for (let k = 0; k < 2; k++) {
+      range('supporting foot ' + k, -0.005, 0.006);
+      range('stepping foot ' + k, -0.005, 0.08, 0.047);
+      range('blade ' + k + ' to boss', 0, 3.6, 1.2);
+      range('blade ' + k + ' clearance', 0.015, 2.5);
+      const gaps = samples.get('blade ' + k + ' to boss')!;
+      const hits = gaps.filter((gap, i) => gap < 0.06 && (!i || gaps[i - 1] >= 0.06));
+      if (hits.length !== 2) faults.push('Expected two shield contacts for recruit ' + k + ', got ' + hits.length);
+    }
+    range('ladle height', 0.49, 0.81);
+    range('ladle radius', 0, 0.31, 0.08);
+    range('hammer height', 0.91, 1.95, 0.765);
+    range('strike offset', 0, 0.14);
+    range('tongs offset', 0, 0.1);
+    range('tongs height', 0.84, 0.888);
+    range('brush across', 0.04, 0.15);
+    range('brush height', -0.45, 0.03, 0.07);
+    range('brush depth', 0.18, 0.50);
+    range('shears grip', 0, 0.012);
+    range('shears hand along', 0.07, 0.24);
+    range('shears open', 0.3, 1.1, 0.25);
+    range('yoke in fist', 0, 0.012);
+  }
+  // Play an entire round, including departures and the walk back. Each copy of a livery
+  // is a separate walker, including the guards on the wall and both pages.
+  const speakers = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
+  const hands = inside ? KEEP_HANDS : CASTLE_HANDS;
+  const walkers: { node: Node; round: readonly Stop[]; reached: Set<Stop>; last: Vec3 }[] = [];
+  const assigned = new Set<Node>();
+  function follow(id: string, round: readonly Stop[], upper: boolean) {
+    const parent = upper ? named('keep upper floor') : room.group;
+    const node = parent.children.find(child => child.name === 'castle ' + id && !assigned.has(child));
+    if (!node) throw new Error('Missing walker ' + id);
+    assigned.add(node);
+    walkers.push({ node, round, reached: new Set(), last: node.position.clone() });
+  }
+  for (const { id, round } of speakers) {
+    if (!FOLK_THERE.has(id)) faults.push('No talk target for ' + id);
+    follow(id, round, false);
+  }
+  for (const { livery, round, up } of hands) follow(livery, round, inside && !!up);
+  G.player.obj.position.y = 0;
+  // (the walls' guards keep the watches of a few posts between them: one of each is followed)
+  const posts = new Set<number>();
+  const followed = [...assigned].filter((node) => {
+    if (node.name !== 'castle guard') return true;
+    const { post } = node.userData;
+    return !posts.has(post) && posts.add(post);
+  });
+  const tasks = new Map([...followed, ...fighters].map((node) => [node, new Set<string>()] as const));
+  const contacts = new Set<string>();
+  const gestures = new Gestures();
+  // Keep measurements outside the time charged to the simulation. Time ten steps at
+  // a time to keep the clock resolution from obscuring small changes on faster hosts.
+  const batches: number[] = [];
+  let cost = 0;
+  const scene = countsOf(room.group);
+  const desk = named(inside ? 'castle chronicler' : 'castle castellan');
+  const sheet = named('turning leaf', desk);
+  const work = inside ? named('castle cook') : named('castle stablehand');
+  const roller = inside ? named('rolling pin') : null;
+  const shoe = inside ? null : named('hot shoe');
+  const sorrel = inside ? null : named('horse head', named('horse Sorrel'));
+  const oats = inside ? null : named('oats');
+  const upperJug = page && named('serving pitcher', page);
+  const bucketStreams: Node[] = [];
+  room.group.traverse(n => { if (n.name === 'bucket stream') bucketStreams.push(n); });
+  const poured = new Set<Node>();
+  const point = new Vec3(), target = new Vec3();
+  let dip = Infinity, feed = Infinity, seal = Infinity, lift = 0, turned = 0;
+  let rolled = 0, stamped = false;
+  const incorrect = new Set<string>();
+  for (let frame = 0; frame < ROUND * 30; frame++) {
+    const before = performance.now();
+    run(STEP);
+    cost += performance.now() - before;
+    if (frame % 10 === 9) {
+      batches.push(cost / 10);
+      cost = 0;
+    }
+    if (sheet.visible) turned = Math.max(turned, sheet.rotation.z);
+    const action = work.userData.action;
+    if (inside) {
+      if (desk.userData.action === 'dip') {
+        pen.localToWorld(point.set(0, 0.16, 0));
+        dip = Math.min(dip, point.distanceTo(target.set(11.77, 0.963, 6.69)));
+      }
+      if (roller!.visible) {
+        rolled++;
+        record('roller height', roller!.getWorldPosition(point).y);
+      }
+      if (action === 'flour' && work.userData.phase > 0.3 && dough!.scale.y < 0.497) incorrect.add('Flour compressing dough');
+      if ((action === 'fan' || action === 'season') && ladle.visible) incorrect.add('Ladle while fanning or seasoning');
+      if (upperJug!.visible && page!.userData.action !== 'toast') incorrect.add('Pitcher blocking gallery chores');
+      if (cloth!.visible && polished!.visible && !['polish', 'hone'].includes(named('castle quartermaster').userData.action)) {
+        incorrect.add('Oiling cloth blocking free hand');
+      }
+    } else {
+      if (desk.userData.action === 'inspect' && pen.visible) incorrect.add('Quill in hand inspecting keys');
+      if (desk.userData.action === 'stamp') {
+        const stamp = named('signet', desk);
+        stamped ||= stamp.visible;
+        seal = Math.min(seal, stamp.localToWorld(point.set(0, 0.084, 0)).y - ground);
+      }
+      if (oats!.visible) {
+        oats!.getWorldPosition(point);
+        sorrel!.localToWorld(target.set(-0.027, -0.357, 0.466));
+        feed = Math.min(feed, point.distanceTo(target));
+      }
+      lift = Math.max(lift, shoe!.getWorldPosition(point).y - 0.855);
+      for (const stream of bucketStreams) if (stream.visible) poured.add(stream);
+    }
+    if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
+    for (const [node, seen] of tasks) {
+      const name = node.userData.task;
+      if (!name) continue;
+      seen.add(name);
+      gestures.sample(node, name);
+    }
+    if (frame < 660) {
+      for (const [k, blade] of blades.entries()) {
+        const tip = blade.localToWorld(new Vec3(0, 0.86, 0));
+        const boss = shields[1 - k].localToWorld(new Vec3(0, 0, 0.078));
+        if (tip.distanceTo(boss) < 0.06) contacts.add(fighters[k].userData.task);
+        const local = shields[1 - k].worldToLocal(tip);
+        if (Math.hypot(local.x, local.y) < 0.3 && local.z < 0.015) throw new Error('Sword through shield at ' + G.time);
+      }
+    }
+    for (const { node, round, reached, last } of walkers) {
+      const p = node.position;
+      if (!(last.distanceTo(p) <= 0.04)) throw new Error(node.name + ' jumped or lost its position at ' + G.time);
+      last.copy(p);
+      for (const stop of round) {
+        if (Math.hypot(stop.at[0] - p.x, stop.at[1] - p.z) < 0.075) reached.add(stop);
+      }
+    }
+    if (frame % 30 === 0) {
+      room.group.updateMatrixWorld(true);
+      for (const { node } of walkers) node.traverse(part => {
+        if (part.matrixWorld.elements.every(Number.isFinite)) return;
+        throw new Error('Invalid pose in ' + node.name + ' at ' + G.time);
+      });
+    }
+  }
+  for (const { node, round, reached } of walkers) {
+    if (reached.size === round.length) continue;
+    faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
+  }
+  faults.push(...incorrect);
+  if (turned < 3) faults.push('Page failed to turn');
+  if (inside) {
+    measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');
+    if (!(dip < 0.012)) faults.push('Missed inkwell');
+    if (rolled < 20) faults.push('Roller missing');
+    range('roller height', 0.97, 1.16);
+  } else {
+    measured.push('Oats to muzzle ' + feed.toFixed(3) + ' m, signet height ' + seal.toFixed(3)
+      + ' m, shoe lift ' + lift.toFixed(3) + ' m, buckets tipped ' + poured.size);
+    if (!(feed < 0.055)) faults.push('Feed out of reach');
+    if (!stamped || !(seal >= 0.918 && seal < 0.974)) faults.push('Signet off page');
+    if (!(lift > 0.1)) faults.push('Shoe stayed on anvil');
+    if (poured.size !== 2) faults.push('Pails stayed full');
+  }
+  batches.sort((a, b) => a - b);
+  measured.push('Simulation ms/step, median ' + batches[Math.floor(batches.length / 2)].toFixed(2)
+    + ', p95 ' + batches[Math.floor(batches.length * .95)].toFixed(2)
+    + ', geometry ' + JSON.stringify(scene));
+  gestures.check(faults, measured);
+  const unique = new Set<string>();
+  for (const [node, seen] of tasks) {
+    if (seen.size !== 10) faults.push(node.name + ' performed ' + seen.size + ' tasks: ' + [...seen].join(', '));
+    for (const task of seen) {
+      if (unique.has(task)) faults.push('Repeated task ' + task);
+      unique.add(task);
+    }
+  }
+  if (!inside && contacts.size !== 10) faults.push('Only ' + contacts.size + ' distinct strikes reached a shield');
+  measured.push(`${tasks.size} people, ${unique.size} tasks over ${ROUND} s, ${contacts.size} sparring contacts`);
+  shifts(room, inside, speakers, faults, measured);
+  return { measured, faults };
+}

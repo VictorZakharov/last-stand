@@ -1,0 +1,166 @@
+// Isolde's table in the ward's north-west corner: the pass road's map, the ledger she writes in, the ward's keys, her
+// chair behind it, a chest of rolls and the awning over it all; and the stores the last wagon brought, stacked by.
+import { PLACES } from '../../data/castle';
+import { Node, Vec3 } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
+import { walkedPast } from '../solids';
+import { bookPile, openBook } from './bound';
+import { valance } from './drapery';
+import { cage } from './fittings';
+import { chair, chest, table } from './furniture';
+import { board, fine, framed, stud, turned } from './joinery';
+import { add, nook, pole, stand, type Yard } from './kit';
+import type { CastleMats } from './mats';
+import { registerRest } from './rest';
+import { barrel, crate, sack } from './stores';
+import { bent, rolls, sheetOf, vessel } from './wares';
+
+const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+/** the table's top (m): the ledger's pages stand a little over it (acts.ts `ledger`) */
+const TOP = 0.9;
+
+/** The ward's keys on their ring, lying on y. */
+function keys(node: Node, mats: CastleMats, x: number, y: number, z: number): void {
+  fine(add(node, shapes.torus(0.07, 0.006, 6, 20).rotateX(Math.PI / 2), mats.iron, x, y + 0.007, z));
+  for (let k = 0; k < 5; k++) {
+    const angle = 0.5 + k * 0.42;
+    const key = framed(node, x + Math.cos(angle) * 0.07, y + 0.006, z + Math.sin(angle) * 0.07, -angle);
+    const metal = k === 2 ? mats.gold : mats.iron;
+    fine(add(key, shapes.torus(0.016, 0.0036, 5, 10).rotateX(Math.PI / 2), metal, 0.014, 0, 0));
+    fine(pole(key, V(0.03, 0, 0), V(0.105 + (k % 2) * 0.02, 0, 0), 0.0035, metal, 5));
+    for (const bit of [0, 0.014]) fine(board(key, 0.006, 0.004, 0.018 - bit * 0.4, 0.096 + (k % 2) * 0.02 - bit, -0.002, 0.009, metal, { ease: 0 }));
+  }
+}
+
+/** What's on her table. */
+function papers(node: Node, mats: CastleMats): void {
+  // (the map of the pass, a weight at each corner)
+  const map = framed(node, -0.55, TOP, 0, 0.08);
+  board(map, 0.95, 0.004, 0.7, 0, 0.0005, 0, mats.page, { ease: 0 });
+  add(map, shapes.plane(0.94, 0.69).rotateX(-Math.PI / 2), mats.chart, 0, 0.0056, 0);
+  for (const [x, z] of [[-0.42, -0.29], [0.42, -0.29], [-0.42, 0.29], [0.42, 0.29]]) {
+    fine(vessel(map, [[0, 0], [0.034, 0], [0.036, 0.012], [0.02, 0.022], [0.012, 0.034], [0.018, 0.044], [0.01, 0.054], [0, 0.055]], x, 0.005, z, mats.gold, 12));
+  }
+  // The pass road in ink, and the red seals at either end.
+  const road = Array.from({ length: 9 }, (_, k) => V(-0.36 + 0.09 * k, 0.008, 0.19 * Math.cos((k / 8) * 4)));
+  fine(bent(map, road, 0.0035, mats.timber, 18, 4));
+  for (const end of [road[0], road[8]]) fine(vessel(map, [[0, 0], [0.026, 0], [0.028, 0.005], [0.018, 0.009], [0, 0.007]], end.x, 0.006, end.z, mats.red, 10));
+  openBook(node, mats, 0.5, 0.36, 0.38, TOP, 0.2);
+  sheetOf(node, mats, 'letter', 0.2, 0.3, 0.88, TOP, -0.24, 0.3);
+  sheetOf(node, mats, 'letter', 0.2, 0.3, 0.94, TOP + 0.003, -0.2, -0.12);
+  bookPile(node, mats, 0.16, TOP, -0.33, 3, 12);
+  for (let k = 0; k < 9; k++) fine(add(node, shapes.cylinder(0.013, 0.013, 0.004, 10), k % 4 ? mats.gold : mats.steel, 0.45 + Math.cos(k * 2.4) * 0.008 * k,
+    TOP + 0.002 + (k < 3 ? 0.004 * k : 0), -0.32 + Math.sin(k * 2.4) * 0.008 * k));
+  // (ink, a quill in it, sand, wax and her seal)
+  vessel(node, [[0, 0], [0.042, 0], [0.045, 0.012], [0.036, 0.05], [0.024, 0.058], [0.026, 0.066], [0.018, 0.066], [0.016, 0.05], [0, 0.048]], 0.86, TOP, 0.1,
+    mats.iron, 14);
+  const quill = framed(node, 0.86, TOP + 0.05, 0.1);
+  quill.rotation.set(-0.3, 0, -0.42);
+  fine(pole(quill, V(0, -0.02, 0), V(0, 0.24, 0), 0.0028, mats.page, 5));
+  fine(add(quill, shapes.sphere(1, 7, 6).scale(0.017, 0.09, 0.003), mats.canvas, 0.005, 0.17, 0));
+  vessel(node, [[0, 0], [0.026, 0], [0.03, 0.03], [0.022, 0.055], [0.027, 0.062], [0, 0.064]], 0.98, TOP, 0.06, mats.gold, 12);
+  fine(add(node, shapes.cylinder(0.009, 0.009, 0.1, 7).rotateZ(Math.PI / 2), mats.red, 1.04, TOP + 0.009, 0.16)).rotation.y = 0.5;
+  turned(node, 'knob', 0.018, 0.075, 1.09, TOP, 0.09, mats.gold, 9);
+  keys(node, mats, 0.86, TOP, 0.33);
+  cage(node, mats, -1.08, TOP + 0.045, -0.36);
+}
+
+/** how far the awning's rails run under its cloth, clear of where it sags between them (m) */
+const UNDER = 0.072;
+
+/** The awning: a cloth sagging between four turned posts, scalloped along its edges, roped back to its pegs. */
+function awning(node: Node, mats: CastleMats): void {
+  const [half, front, back] = [1.95, 1.07, -1.47];
+  /** the cloth's height at a point of it */
+  const over = (x: number, z: number): number => {
+    const [px, pz] = [x / half, (z + 0.2) / 1.27];
+    return 2.48 - pz * 0.22 - 0.2 * (1 - px * px) * (1 - pz * pz);
+  };
+  for (const side of [-1, 1]) {
+    for (const [z, high] of [[-1.35, over(1.8, -1.35)], [0.95, over(1.8, 0.95)]] as const) {
+      board(node, 0.17, 0.09, 0.17, side * 1.8, 0, z, mats.trim, { ease: 0.02 });
+      turned(node, 'pillar', 0.062, high - 0.1, side * 1.8, 0.08, z, mats.timber, 11);
+      turned(node, 'finial', 0.05, 0.17, side * 1.8, high + 0.01, z, mats.gold, 10);
+    }
+    // (roped to the ground behind)
+    const peg = V(side * 2.5, 0.12, -1.95);
+    fine(pole(node, V(side * 1.8, over(1.8, -1.35), -1.35), peg, 0.009, mats.sack, 5));
+    fine(pole(node, V(peg.x + side * 0.03, -0.05, peg.z - 0.03), V(peg.x - side * 0.02, 0.2, peg.z + 0.02), 0.018, mats.timber, 6));
+    pole(node, V(side * 1.8, over(1.8, -1.35) - UNDER, -1.35), V(side * 1.8, over(1.8, 0.95) - UNDER, 0.95), 0.022, mats.timber, 7);
+  }
+  for (const z of [-1.35, 0.95]) pole(node, V(-1.8, over(1.8, z) - UNDER, z), V(1.8, over(1.8, z) - UNDER, z), 0.022, mats.timber, 7);
+  const cover = shapes.plane(half * 2, front - back, 14, 10).rotateX(-Math.PI / 2);
+  const { position } = cover.attributes;
+  for (let k = 0; k < position.count; k++) position.setY(k, over(position.getX(k), position.getZ(k) - 0.2));
+  cover.computeVertexNormals();
+  add(node, cover, mats.blue, 0, 0, -0.2);
+  // (seams sewn along it, a braid round it)
+  for (const x of [-1.3, -0.65, 0, 0.65, 1.3]) fine(bent(node, Array.from({ length: 7 }, (_, k) => V(x, over(x, back + ((front - back) * k) / 6) + 0.004,
+    back + ((front - back) * k) / 6)), 0.007, mats.straw, 8, 4));
+  valance(node, mats, mats.blue, half * 2, 0.27, 0, over(0, front), front + 0.004);
+  for (const side of [-1, 1]) {
+    const edge = framed(node, side * half, 2.48, -0.2, (side * Math.PI) / 2);
+    valance(edge, mats, mats.blue, front - back + 0.008, 0.27, 0, 0, 0.004, 0, (side * 0.44) / (front - back));
+  }
+  // (a cord and a tassel down each corner, where two valances meet)
+  for (const side of [-1, 1]) for (const z of [back, front]) {
+    const y = over(side * half, z);
+    fine(pole(node, V(side * half, y + 0.012, z), V(side * half, y - 0.25, z), 0.013, mats.straw, 7));
+    fine(add(node, shapes.sphere(0.024, 9, 7), mats.gold, side * half, y - 0.255, z));
+    fine(add(node, shapes.cone(0.028, 0.11, 9), mats.straw, side * half, y - 0.315, z));
+  }
+  valance(node, mats, mats.blue, half * 2, 0.27, 0, over(0, back), back - 0.004, Math.PI);
+  for (let k = 0; k <= 15; k++) {
+    const x = -half + (k / 15) * half * 2;
+    fine(add(node, shapes.cone(0.017, 0.07, 6), mats.straw, x, over(0, front) - 0.225, front + 0.012));
+    fine(add(node, shapes.sphere(0.014, 6, 4), mats.gold, x, over(0, front) - 0.185, front + 0.012));
+  }
+}
+
+/** The castellan's corner built. */
+export function castellansTable(yard: Yard): void {
+  const { mats } = yard;
+  const here = nook(yard, PLACES.table);
+  const desk = here.at('castellan table', 0, -0.1);
+  table(desk, mats, 2.5, 1.05, TOP);
+  papers(desk, mats);
+  stand(yard, desk);
+  const seat = here.at('castellan chair', -0.22, -1.72, 0.34);
+  chair(seat, mats, 0, 0, 0);
+  registerRest(yard, seat, stand(yard, seat, { one: true }));
+  const mat = here.at('castellan carpet', 0, -0.75);
+  board(mat, 3.0, 0.014, 2.0, 0, 0, 0, mats.carpet, { front: { u0: 0, u1: 1, v0: 0, v1: 1 }, ease: 0 });
+  for (const side of [-1, 1]) for (let k = 0; k < 24; k++) fine(board(mat, 0.07, 0.006, 0.02, side * 1.53, 0.001, ((k + 0.5) / 24 - 0.5) * 1.96, mats.straw,
+    { ease: 0 }));
+  walkedPast(mat);
+  const kept = here.at('castellan chest', -1.35, -1.35, 0.25);
+  chest(kept, mats, 0, 0, 0.95, 0);
+  stand(yard, kept);
+  const plans = here.at('castellan plans', 1.3, -1.25);
+  vessel(plans, [[0, 0], [0.17, 0], [0.185, 0.02], [0.17, 0.05], [0.18, 0.22], [0.205, 0.4], [0.19, 0.41], [0.165, 0.22], [0, 0.2]], 0, 0, 0, mats.leather, 16);
+  for (let k = 0; k < 6; k++) {
+    const angle = k * 2.4;
+    const roll = pole(plans, V(Math.cos(angle) * 0.06, 0.2, Math.sin(angle) * 0.06), V(Math.cos(angle) * 0.17, 0.72 + (k % 3) * 0.06, Math.sin(angle) * 0.17),
+      0.026, mats.lime, 9);
+    roll.castShadow = k < 3;
+  }
+  rolls(plans, mats, 0.05, 0, 0.42, 3, 0.4);
+  stand(yard, plans);
+  const cover = here.at('awning', 0, -0.5);
+  awning(cover, mats);
+  for (const side of [-1, 1]) {
+    here.keepOff(side * 1.8, -1.85, 0.1, 2.5);
+    here.keepOff(side * 1.8, 0.45, 0.1, 2.2);
+  }
+  walkedPast(cover);
+  const goods = here.at('supplies', -4.6, 1.3, 0.2);
+  crate(goods, mats, 0, 0, 0, 0.85);
+  crate(goods, mats, 0.95, 0, 0.15, 0.72, 0.3);
+  crate(goods, mats, 0.35, 0.874, 0.05, 0.62, -0.25);
+  barrel(goods, mats, -0.75, 0.6, 0.95);
+  stud(goods, 0, 0.5, 0.43, 0.01, mats.iron);
+  stand(yard, goods);
+  const flour = here.at('a sack of flour', -4.2, 2.2);
+  sack(flour, mats, 0, 0, 0, 1.05);
+  stand(yard, flour, { one: true });
+}

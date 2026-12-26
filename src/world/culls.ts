@@ -19,5 +19,8 @@ export function holdCullsOff(off: boolean): void {
   for (const hold of holds.values()) hold(off);
 }
 
+/** The cull called `name` alone held off, or let run again (the lab, to name which of them changed a frame). */
+export const holdCullOff = (name: string, off: boolean): void => holds.get(name)?.(off);
+
 /** The culls registered, by name. */
 export const cullNames = (): string[] => [...holds.keys()];

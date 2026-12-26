@@ -3,12 +3,12 @@
 // saying only "the warm-ups after the lobby weren't done").
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { BIOME_IDS } from '../data/biomes';
-import { ROOM_IDS, sceneOf, type RoomId } from '../data/houses';
+import { sceneOf, type RoomId } from '../data/houses';
 import { isLazyFoe } from '../entities/bosses';
 import { sculptPiecesBegun } from '../entities/models/form/sculpts';
 import { biomeReady } from './biomeReady';
 import { hallSlots } from './hall';
-import { roomReady } from './roomsAhead';
+import { LAB_READIES, roomReady } from './roomsAhead';
 import { warmingNote } from './warm';
 import { ROOM_MARK } from '../world/roomMarks';
 import { foeWarm } from './warmup';
@@ -37,7 +37,7 @@ export function warmWaiting(): string[] {
   if (bosses.length) waiting.push(`bosses: ${bosses.join(', ')} (${sculptPiecesBegun()} pieces begun)`);
   const biomes = BIOME_IDS.filter((id) => !biomeReady(id));
   if (biomes.length) waiting.push(`biomes: ${biomes.join(', ')}`);
-  const rooms = ROOM_IDS.filter((id) => !roomReady(id));
+  const rooms = LAB_READIES.filter((id) => !roomReady(id));
   if (rooms.length) waiting.push(`rooms: ${rooms.map(roomStep).join(', ')}`);
   return waiting;
 }

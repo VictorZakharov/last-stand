@@ -6,6 +6,7 @@
 // game's clock on, the hero wherever it took him), and a set-up on it started from another moment than a fresh
 // boot's, so the same command gave other numbers depending on what ran before it.
 import { answerAvatars } from './avatars.mjs';
+import { whyBootAgain } from './bootAgain.mjs';
 import { BootSteps } from './bootSteps.mjs';
 import { createServer } from 'vite';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -338,10 +339,6 @@ export function unwatched(root, path) {
   const relative = toSlashes(path).toLowerCase().slice(toSlashes(root).toLowerCase().length + 1);
   return UNWATCHED.some((folder) => relative === folder || relative.startsWith(`${folder}/`));
 }
-/** what the loading screen says where the page has no WebGL 2 (src/ui/loading.ts) */
-const NO_WEBGL = 'does not support WebGL 2';
-/** how a boot that failed on the page says so (`openPageIn`) */
-const BOOT_FAILED = 'the game failed to boot';
 /** the cookies every boot starts with besides its hero's: the forest, the high quality preset */
 const BOOT_COOKIES = { 'last-stand-biome': 'forest', 'last-stand-quality': 'high' };
 
@@ -839,11 +836,11 @@ export class Side {
     try {
       this.page = await this.openPageIn(this.context, heroClass, '', how);
     } catch (error) {
-      if (!String(error.message).includes(BOOT_FAILED)) throw error;
       // (the GPU's process now and then gives a page no WebGL 2, or loses its context mid-boot, with eight browsers
       // booting at once, as a check's sessions do on a lent PC: one shard of eight failed so, run after run; the next
-      // boot has it. A boot that fails for the tree's own fault fails again)
-      const why = String(error.message).includes(NO_WEBGL) ? 'found no WebGL 2' : 'failed';
+      // boot has it)
+      const why = whyBootAgain(String(error.message));
+      if (!why) throw error;
       console.log(`lab: a boot ${why}, booting again (${heroClass})`);
       this.errors = [];
       this.page = await this.openPageIn(this.context, heroClass, '', how);
@@ -926,6 +923,15 @@ export class Side {
       if (frame === page.mainFrame()) this.lastLines = [...(this.lastLines ?? []), `(navigated to ${frame.url()})`];
     });
     this.lastLines = [];
+    // (a worker whose module never came says only that it failed to load: what was lost names it)
+    this.lostRequests = [];
+    const lost = (request, why) => {
+      if (request.resourceType() !== 'image') this.lostRequests.push(`${request.url()} (${why})`);
+    };
+    page.on('requestfailed', (request) => lost(request, request.failure()?.errorText));
+    page.on('response', (response) => {
+      if (response.status() >= 400) lost(response.request(), response.status());
+    });
     page.on('console', (message) => {
       if ([GPU_SAID, LAB_SAID].some((said) => message.text().startsWith(said))) console.log(message.text());
       this.lastLines = [...this.lastLines, message.text().slice(0, LINE_KEPT)].slice(-LAST_LINES_KEPT);
@@ -1026,8 +1032,10 @@ export class Side {
       }).catch(() => 'page not responding');
       const errors = this.errors.slice(-4).join(' | ');
       const lines = (this.lastLines ?? []).join(' | ');
+      const lost = (this.lostRequests ?? []).slice(-6).join(' | ') || 'none';
       await page.close().catch(() => undefined);
-      throw labError(`${error.message}; boot stage: ${stage}; page errors: ${errors}; its last lines: ${lines}`);
+      const said = `page errors: ${errors}; requests lost: ${lost}; its last lines: ${lines}`;
+      throw labError(`${error.message}; boot stage: ${stage}; ${said}`);
     } finally {
       this.waitingFor = null;
       failed.stop();

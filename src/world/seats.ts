@@ -72,9 +72,15 @@ export function seatTaken(spot: SeatSpot, me: object): boolean {
   return G.players.some((p) => {
     // (not one in another house or the village: `away`)
     if (p === me || p.local || p.away) return false;
+    if (G.arena.room === 'castleKeep' && spot.seat.floor !== undefined && (spot.seat.floor > 0) !== !!p.remote.upper) return false;
     const sat = p.remote.sit;
     if (sat.w <= 0 && sat.before <= 0) return false;
     if (spot.seat.ground) return Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z) < TAKEN.round;
+    // A long tap-to-sit bench has room for several people. Only reserve
+    // the occupied stretch, so another player can sit at the far end.
+    if (spot.seat.tap && (spot.seat.ax !== spot.seat.bx || spot.seat.az !== spot.seat.bz)) {
+      return Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z) < TAKEN.round;
+    }
     const { cx, cz } = nearestOn(spot.seat, p.pos.x, p.pos.z);
     return Math.hypot(p.pos.x - cx, p.pos.z - cz) < spot.seat.sit + Math.abs(spot.foot) + TAKEN.past;
   });

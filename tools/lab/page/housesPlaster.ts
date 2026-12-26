@@ -11,7 +11,7 @@ import { G } from '../../../src/state';
 import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
-import { HOUSES, ROOM_IDS, roomAt, type RoomId } from '../../../src/data/houses';
+import { HOUSES, roomAt, type RoomId } from '../../../src/data/houses';
 import { DOOR_FRAMES, stand, viewAs } from './houses';
 import { ghostOf } from '../../../src/world/roomGhosts';
 import { builtRoom } from './roomFrame';
@@ -116,9 +116,10 @@ function roomPlaster(id: RoomId, canary: boolean): RoomPlaster {
   return { line: `plaster: the ${id}'s walls: ${parts.join('; ')}; ${tints}${canary ? ' (canary: one face slid, one tinted)' : ''}`, problems };
 }
 
-/** Every room's walls read for seams and tints (`canary`: a slid face and a tinted one planted in each, all caught). */
-export function plasterSeams(canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
-  const read = ROOM_IDS.filter((id) => !HOUSES[id].way).map((id) => roomPlaster(id, canary));
+/** The walls of each of `ids` read for seams and tints (`canary`: a slid face and a tinted one planted in each, all
+ *  caught). */
+export function plasterSeams(ids: readonly RoomId[], canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
+  const read = ids.map((id) => roomPlaster(id, canary));
   const lines = read.map((r) => r.line);
   const problems = read.flatMap((r) => r.problems);
   if (!canary) return { lines, problems, caught: false };

@@ -33,8 +33,9 @@ import { joinParts, seatWoods } from './stool';
 import { drawRows, extentOfRows, type Prop } from './propRows';
 import { bannerGeo, CRYPT_ENV } from './cryptKit';
 import { boxWithUV, staticShadow, type Updater } from './propKit';
+import type { SunBox } from './arenaRig';
 import type { BiomeLook } from './props';
-import { mergeStill } from './stillMerge';
+import { mergeStillSteps } from './stillMerge';
 import { Wall } from './wall';
 import { buildDoor, type Door } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
@@ -80,6 +81,12 @@ export interface Room {
   /** in a house's scene, each of its rooms' own group, in that room's own frame (tools/lab reads a room by it) */
   own?: Partial<Record<RoomId, Node>>;
   look: BiomeLook;
+  /** its look follows the hour while it's shown, read again each frame: under the open `sky`, graded and shadowed as
+   *  the village is, or through its `windows` */
+  byHour?: 'sky' | 'windows';
+  /** where the sun's shadow box is laid (its middle, and how far it reaches), if not round the place's own middle as
+   *  far as the arena's (`MOON.reach`, world/arenaRig.ts): a place that reaches further one way */
+  sun?: SunBox;
   wall: Wall;
   obstacles: Obstacle[];
   relief: Relief;
@@ -121,7 +128,7 @@ export interface Room {
    *  workers have made them: as the house is first walked into (game/rooms.ts `folkComing`), a piece at a time
    *  (models/steps.ts), a frame painted between slices: built whole at the boot, each was one task of seconds on a
    *  player's laptop (#838) */
-  seatFolk?(): Generator<void | PromiseLike<unknown>, void, undefined>;
+  seatFolk?(whole?: boolean): Generator<void | PromiseLike<unknown>, void, undefined>;
   /** the library's scholar, once seated (tools/lab `houses`, `scholar`) */
   folk?(): Scholar | undefined;
   /** what a hero sits on in it (from the owner: "dont forget to add sitting in houses, where possible, some houses have
@@ -159,6 +166,11 @@ export function keepApart(object: Node, within = false): void {
  * standing still), but for what's kept apart (`keepApart`) and not merged within.
  */
 export function mergeRoom(group: Node): void {
+  for (const _ of mergeRoomSteps(group)) { /* run synchronously */ }
+}
+
+/** `mergeRoom`, a material at a time. */
+export function* mergeRoomSteps(group: Node): Generator<void, void, undefined> {
   group.updateMatrixWorld(true);
   const freeze = (object: Node, inWhole: boolean): void => {
     const whole = inWhole || !!object.userData.mergeWithin;
@@ -167,7 +179,7 @@ export function mergeRoom(group: Node): void {
     for (const child of object.children) freeze(child, whole);
   };
   freeze(group, false);
-  mergeStill(group);
+  yield* mergeStillSteps(group);
 }
 
 /** A room's light: warm, from the fires, the windows' night faint. */

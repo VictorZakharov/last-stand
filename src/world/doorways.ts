@@ -75,6 +75,15 @@ export function addSolid(solid: Behind): void {
   solids.push({ solid });
 }
 
+/** A place's own cull of its frames: leaves out what `camera` can't see of it, and says what shows it again after. */
+export type FrameCull = (camera: Camera) => () => void;
+const frameCulls: FrameCull[] = [];
+
+/** `cull` run round each frame from now on (the castle's keep, its rooms seen by their doorways alone). */
+export function addFrameCull(cull: FrameCull): void {
+  frameCulls.push(cull);
+}
+
 /** the parts left out of this frame's draw */
 const hidden: Node[] = [];
 /** the doorway this frame is drawn looking out through (its cone set), if one */
@@ -341,8 +350,10 @@ let culled: { scene: World; village: Node; light: DirectionalLight } | null = nu
  * out casts no shadow in the engine's frame: its one walk makes the frame's list and the sun's.
  */
 export function cullForEngine(camera: Camera): () => void {
+  const shows = frameCulls.map((cull) => cull(camera));
   if (culled) cullFrame(camera, culled.scene, culled.village);
   return () => {
+    for (const show of shows) show();
     showHidden(true);
     hidden.length = 0;
     lookingOutOf = null;

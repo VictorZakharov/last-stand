@@ -26,6 +26,7 @@ import { hallDoorway } from './hallPortal';
 import { cottageSolids } from './cottageSolids';
 import { addDoorway, addSolid, cullByDoorways } from './doorways';
 import { setsWhole } from './chessFar';
+import { placeWhole } from './roomLadder';
 import { buildCryptSteps } from './crypt';
 import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
@@ -35,7 +36,7 @@ import { builtInSlices, OpenBuild } from '../entities/models/steps';
 import { buildHeroHallSteps } from './heroHall';
 import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
 import { type Room } from './rooms';
-import { arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
+import { aimSun, arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
 import { disposeGeometries } from '../entities/models/rig';
 import { sceneOf } from '../data/houses';
 import type { RoomId } from '../data/houses';
@@ -289,6 +290,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     if (!r || !r.group.parent || (room && rooms[room] === r)) return false;
     scene.remove(r.group);
     setsWhole(r.group);
+    placeWhole(r.group);
     disposeGeometries(r.group);
     return true;
   }
@@ -438,8 +440,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   /** what of a look changes with the hour: everything but its environment's map */
   function setColours(L: BiomeLook): void {
     setLookColours(lights, L);
-    moon.shadow.viewOrigin = L === villageLook
+    moon.shadow.viewOrigin = L === villageLook || (room && rooms[room]!.byHour === 'sky')
       ? skyLightDir(hour, villageShadow, moon.shadow.mapSize.x).multiplyScalar(SKY_LIGHT_FAR) : null;
+    aimSun(moon, room ? rooms[room]!.sun : undefined);
   }
   show(shown);
 
@@ -449,6 +452,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** the place shown: the village (the lobby), or the run's biome */
     get place(): PlaceId { return shown; },
     get villageDaylight(): number { return shown === 'village' ? villageDaylight(hour) : 0; },
+    /** whether it's a room under the open sky that's shown (a castle's ward), graded as the village is */
+    get roomOutdoors(): boolean { return room !== null && rooms[room]!.byHour === 'sky'; },
     get obstacles() { return room ? rooms[room]!.obstacles : active.obstacles; },
     /** what a hero sits on (a house's room's while it's shown, none while the hall is) */
     get seats(): readonly Seat[] { return hallShown ? [] : room ? rooms[room]!.seats : active.seats ?? []; },
@@ -602,7 +607,11 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       placeLife.enter(shown !== 'village' || hallShown ? '' : room ? sceneOf(room) : 'village');
       placeLife.step(dt, draw);
       if (!draw) return;
-      if (room) rooms[room]!.update(dt, t);
+      if (room) {
+        const { byHour } = rooms[room]!;
+        rooms[room]!.update(dt, t);
+        if (byHour) setColours(rooms[room]!.look);
+      }
       else if (hallShown) hall.update(dt, t); else active.update(dt, t);
       if (shown === 'village' && !hallShown && !room) {
         village.daylight(hour, villageLook);

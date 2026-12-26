@@ -58,8 +58,9 @@ const KEPT_IN = 0.1;
 const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: 2.67 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
 const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
-/** the houses of the village, timber rooms of the kit's: the stone chamber under the ruins is `lab trials`' */
-const KIT_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => !HOUSES[id].way);
+/** the houses of the village, timber rooms of the kit's, each come into by a door of its own: the stone chamber under
+ *  the ruins and the Deep behind it are `lab trials`', Highwarden's ward and keep `lab castle`'s and `npm run castle`'s */
+const KIT_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => !HOUSES[id].way && !HOUSES[id].from);
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
  *  kept in the room's walls as he stood inside, they were shoved into its corner by the fountain and left there */
 const DUMMY_KEPT = 0.05;
@@ -78,6 +79,20 @@ const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
   { id: 'library', view: 'top' },
   { id: 'merchant', view: 'third' },
 ];
+
+/** Which of the canary's faults a visit has planted in it. */
+interface Plants {
+  /** the scholar's talk card made wider than the window */
+  talk: boolean;
+  /** a sheet in the plane of the door frame's face */
+  frame: boolean;
+  /** all the others: the dummies kept in the room's walls, the room left drawn, a tap made a press, the zoom let go */
+  rest: boolean;
+}
+
+/** the room whose first visit has the sheet in its door's frame: the Homestead's front door is the Hall of Records',
+ *  the living room opening into it wall to wall with no frame of its own */
+const FRAMED: RoomId = 'records';
 
 /** What a visit found: its lines, its problems, and whether a canary planted in it was caught. */
 interface Visit {
@@ -364,7 +379,8 @@ async function scholarProblems(lab: Lab, moments: Pictured[], plant: boolean): P
 }
 
 /** One visit: in at the door, what the room shows, a walk at its back wall, out by its door. */
-async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, moments: Pictured[], plantTalk = false): Promise<Visit> {
+async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, moments: Pictured[]): Promise<Visit> {
+  const canary = plants.rest;
   const lines: string[] = [];
   const problems: string[] = [];
   await viewAs(lab, view);
@@ -425,15 +441,14 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
   const compiled = programs() - before;
   const made = madeSince(askedBefore);
   // (no two faces round its door in one plane, from inside and from above)
-  const faces = first ? doorFacesSteady(id, canary) : null;
+  const faces = first ? doorFacesSteady(id, plants.frame) : null;
   if (faces) {
     lines.push(faces.line);
-    if (!canary && faces.places) problems.push(faces.line);
+    if (!plants.frame && faces.places) problems.push(faces.line);
   }
   builtRoom(id).cutAway(G.camera.getWorldPosition(new Vec3()));
   // (its trophies hung again for the bosses beaten: the check showed every part)
   if (id === 'records') writeRecords();
-  const caught = canary ? tapCaught && (faces?.places ?? 0) > 0 : undefined;
   if (compiled && !canary) problems.push(`${id} in ${view}: ${compiled} pipelines made going in (${made})`);
   lines.push(`${id} in ${view}: in at ${G.player.pos.x.toFixed(2)},${G.player.pos.z.toFixed(2)}; cut away: `
     + `${cutAway(id).join(', ') || 'none'}; pipelines made ${compiled}`);
@@ -461,7 +476,7 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     }));
   }
   // (over the shoulder, a house walked into at its door: a room within another's is walked into, its camera kept)
-  const boomed = view === 'third' && !within ? await boomInRoom(lab, id, canary || plantTalk) : null;
+  const boomed = view === 'third' && !within ? await boomInRoom(lab, id, canary || plants.talk) : null;
   if (boomed) {
     lines.push(boomed.line);
     problems.push(...boomed.problems);
@@ -495,7 +510,7 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
   let talkCaught: boolean | undefined;
   if (id === 'library' && view === 'third') {
     problems.push(...await codexProblems(lab, moments));
-    const talk = await scholarProblems(lab, moments, plantTalk);
+    const talk = await scholarProblems(lab, moments, plants.talk);
     problems.push(...talk.problems);
     talkCaught = talk.caught;
   }
@@ -521,26 +536,31 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     problems.push(...await holdThroughDoor(lab, outer, moments, null));
   }
   await lab.until(() => G.arena.room === null, DOOR_FRAMES, `${id}'s door inside never let him out`);
-  if (canary) builtRoom(id).group.visible = true;
   await lab.step(SETTLE);
   const outAt = Math.hypot(G.player.pos.x - out.x, G.player.pos.z - out.z);
   if (outAt > PLACED_WITHIN) problems.push(`${id}: he came out ${outAt.toFixed(2)} m from before its door`);
   if (!villageShown()) problems.push(`${id}: out of it, the village isn't shown`);
+  // (planted for this read alone, no frame drawn with it: the arena's own check says such a frame an error of the page's)
+  if (canary) builtRoom(id).group.visible = true;
   const leftShown = roomShown(id);
+  if (canary) builtRoom(id).group.visible = false;
   if (leftShown && !canary) problems.push(`${id}: out of it, the room is still drawn`);
   if (programs() !== leaving) problems.push(`${id}: ${programs() - leaving} pipelines made going out`);
   if (view === 'top' && !canary) problems.push(...zoomGivenBack(id));
   if (!canary) problems.push(...boomGivenBack(id, boomOutside));
-  if (canary) builtRoom(id).group.visible = false;
   const dummies = dummyProblems(id);
   lines.push(dummies.line);
   const dummiesMoved = dummies.problems.length > 0;
   if (!canary) problems.push(...dummies.problems);
   const zoomCaught = zoomed?.caught === true;
+  const caught: boolean[] = [];
+  if (plants.talk) caught.push(talkCaught === true, boomed?.caught === true);
+  if (plants.frame) caught.push((faces?.places ?? 0) > 0);
+  if (canary) caught.push(tapCaught, leftShown, dummiesMoved, zoomCaught, doorwayCaught);
   return {
     lines,
     problems,
-    caught: plantTalk ? talkCaught === true && boomed?.caught === true : canary ? caught === true && leftShown && dummiesMoved && zoomCaught && doorwayCaught : undefined,
+    caught: caught.length ? caught.every(Boolean) : undefined,
   };
 }
 
@@ -668,9 +688,12 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
   // (a part of the visits for a change to one room: the canary's runs visit them all, its plants in the first)
   const wanted = VISITS.filter(({ id }) => !options.rooms || options.rooms.includes(id));
   for (const [i, { id, view }] of wanted.entries()) {
-    // (the canary's other fault: the scholar's talk card made wider than the window, in the library's first visit)
-    const plantTalk = options.canary && id === 'library' && view === 'third';
-    visits.push(await visit(lab, id, view, options.canary && i === 0, moments, plantTalk));
+    const plants: Plants = {
+      talk: options.canary && id === 'library' && view === 'third',
+      frame: options.canary && i === VISITS.findIndex((at) => at.id === FRAMED),
+      rest: options.canary && i === 0,
+    };
+    visits.push(await visit(lab, id, view, plants, moments));
   }
   // (every room's front wall over his shoulder, its plaster's seams as the owner saw them, whatever rooms are visited:
   // a change to the shell shows in each; then every room's walls read)
@@ -691,17 +714,20 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
     spawned.push(await spawnFrames(lab, id, moments));
   }
   const fixtures = fixturesClear(options.canary);
-  const plaster = plasterSeams(options.canary);
+  const plaster = plasterSeams(KIT_ROOMS, options.canary);
   const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : KIT_ROOMS.join(', ')}`, ...fixtures.lines,
     ...plaster.lines, ...visits.flatMap((v) => v.lines), ...spawned.map((s) => s.line)];
   const problems = [...fixtures.problems, ...plaster.problems, ...visits.flatMap((v) => v.problems),
     ...spawned.flatMap((s) => s.problems)];
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const talked = visits.find((v, i) => VISITS[i].id === 'library' && VISITS[i].view === 'third');
-  const caught = visits[0].caught === true && talked?.caught === true && fixtures.caught && plaster.caught;
+  const framed = visits[VISITS.findIndex((at) => at.id === FRAMED)];
+  const caught = visits[0].caught === true && framed.caught === true && talked?.caught === true && fixtures.caught
+    && plaster.caught;
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the dummies kept in the room's `
-    + 'walls, the room left drawn going out, a tap through a door made a press, a sheet in the door frame, the zoom '
+    + 'walls, the room left drawn going out, a tap through a door made a press, the zoom '
     + `let go in a room: ${visits[0].caught ? 'found' : 'unseen'}; `
+    + `a sheet in the front door's frame: ${framed.caught ? 'found' : 'unseen'}; `
     + `the scholar's talk card wider than the window and the library's camera read out past its front wall: ${talked?.caught ? 'found' : 'unseen'}; `
     + `a chandelier lifted, the tavern sign returned and the library boards sunk into their beams and rail: ${fixtures.caught ? 'found' : 'unseen'}; `
     + `a plaster face slid along its wall and one tinted, in every room: ${plaster.caught ? 'found' : 'unseen'})`);

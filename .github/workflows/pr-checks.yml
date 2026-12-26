@@ -97,6 +97,9 @@ jobs:
       - name: Test the pose studio
         run: npm run pose:test
 
+      - name: Test the castle studio's checks
+        run: npm run castle:test
+
       - name: Install the traces page's build
         run: npm ci --prefix server/traces/web
 

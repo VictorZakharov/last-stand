@@ -166,6 +166,10 @@ export const slate = (seed: number, courses: number, blocks: number): PBRCanvase
 export const rock = (seed: number): PBRCanvases => pbrCanvases('rock', seed);
 /** A crust of basalt over lava, a tile half a metre; how near a seam a point lies in its roughness map's blue (`userData.molten`). */
 export const lavaCrust = (): PBRCanvases => pbrCanvases('lavaCrust');
+/** A joiner's carvings on one sheet (core/carving.ts), 1024 by 512: made as the castle's neared (`readyMap`), not at boot. */
+export const carving = (): PBRCanvases => pbrCanvases('carving');
+/** Highwarden's dressed stone, its walls' courses or its floors' slabs (core/castleStone.ts): four metres by two on 1024 by 512. */
+export const castleStone = (laying: 'courses' | 'slabs'): PBRCanvases => pbrCanvases('castleStone', laying);
 /** Timber burnt to charcoal, split into blocks; how near a crack a point lies in its roughness map's blue, as
  *  `lavaCrust`'s. Made as the Stag's wave loads it (`readyMap`), not at boot. */
 export const charcoal = (): PBRCanvases => pbrCanvases('charcoal');

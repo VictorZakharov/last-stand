@@ -439,13 +439,34 @@ interface Way { points: [number, number][]; found: boolean }
 function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
   const storey = upperFloor(), up = standsAloft(), toUp = aloftAt(toFloor);
   if (!storey || up === toUp) return wayOver(x, z, tx, tz, radius, up);
-  // (to the stair's end on this floor, along it to its other, and on over that floor's grid)
-  const stair = up ? [...storey.stair].reverse() : storey.stair, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
-  const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
-  return {
-    points: [...before.points, ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]), ...after.points],
-    found: before.found && after.found,
-  };
+  // (to the stair's end on this floor, along it to its other, and on over that floor's grid; of two, by the one that's
+  // the shorter way)
+  let best: Way | null = null;
+  let least = Infinity;
+  for (const one of [storey.stair, ...(storey.others ?? [])]) {
+    const stair = up ? [...one].reverse() : one, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
+    const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
+    const way: Way = {
+      points: [...before.points, ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]), ...after.points],
+      found: before.found && after.found,
+    };
+    const length = longOf(x, z, way.points);
+    if (best && (best.found && !way.found || best.found === way.found && length >= least)) continue;
+    best = way;
+    least = length;
+  }
+  return best!;
+}
+
+/** How long a way through `points` from (x, z) is (m). */
+function longOf(x: number, z: number, points: readonly [number, number][]): number {
+  let length = 0;
+  for (const [toX, toZ] of points) {
+    length += Math.hypot(toX - x, toZ - z);
+    x = toX;
+    z = toZ;
+  }
+  return length;
 }
 
 /** The way over floor `up`'s grid alone from (x, z) to (tx, tz) (`walkPath`'s); in a room, one it finds none on is
@@ -498,13 +519,5 @@ export function reaches(x: number, z: number, tx: number, tz: number, radius: nu
 export function walkLength(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): number {
   const { points, found } = wayTo(x, z, tx, tz, radius, toFloor);
   if (!found && !WAY_CANARY.straight) return Infinity;
-  let length = 0;
-  let fromX = x;
-  let fromZ = z;
-  for (const [toX, toZ] of points) {
-    length += Math.hypot(toX - fromX, toZ - fromZ);
-    fromX = toX;
-    fromZ = toZ;
-  }
-  return length;
+  return longOf(x, z, points);
 }

@@ -1,0 +1,50 @@
+# The castle studio
+
+Highwarden pictured with its folk at their work: the engine and the ward, or the keep's inside, alone on a page, no game
+booted. A run takes about a minute on a machine with no GPU (WebGL2 in software), most of it the folk's heads.
+
+```bash
+npm run castle                                       # the ward from above, from the arch and from over its walls
+npm run castle -- smith carrier recruit              # some of its folk, wherever their round has them
+npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
+npm run castle -- --keep top hall kitchen hound      # the keep's inside
+npm run castle -- --keep topup stairs bridge solar page-up   # its upper floor
+npm run castle -- motion                             # measure the tools, shield contacts and full patrols
+npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
+npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
+npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole
+npm run castle -- culls                              # the same of what's across the ward's east wall
+npm run castle -- fewer garden roses                 # fewer triangles beside all of them, and how far apart
+npm run castle -- pieces anvil "feed trough" design:masterBed --tag feed  # props alone, on one sheet, by name
+npm run castle -- count well                         # triangles, draws, casters and sizes, by piece
+npm run castle -- instances                          # each set of instances: how many, how far they spread
+npm run castle -- serve                              # keep the page's server and browser up; stop ends them
+npm run castle -- sand --film 6 --at 9               # six seconds of it, as an mp4, from its ninth second
+npm run castle -- arrive --hour 21                   # by night
+npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point, a field of view
+```
+
+- `--empty` pictures the place with nobody in it, in a third of the time. `--at <s>` how far into its day, `--hero <x,z>` where the hero stands (who looks up at him), `--talk <id>` one of them
+  talked to, `--task <name>` a `doer` view at that job, `--size <w,h>`, `--tag <name>` put after each file's name (`keep` for the keep).
+- `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
+  `walk.ts`), and looks for faces on one plane (`faces.ts`), cloths through walls, lights too near, and seats drawn
+  at another height than they're sat on or with their way in shut (`seatCheck.ts`), each with a canary it must catch.
+  It fails with where each fault is and what makes it: the obstacles that shut a floor or pinch a gap, both faces'
+  colour and size, what a cloth is in. Both places take some 105 s. `npm run castle:test` tests its parts.
+- `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth
+  and sword, and both blades and shields. It checks that the supporting foot stays on the sand, then follows
+  everyone on their rounds for 145 seconds. Run it once in each place. It checks ten distinct jobs per
+  person. It samples the two wrists and head in ten phases of each assignment. It removes the starting
+  position before comparing paths to catch still or repeated motions. It also checks the gate guard's
+  reach, the gallery reveal, the sightline through the postern, all ten shield contacts and the change of shifts at supper, midnight, 04:00 and 11:00.
+- Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
+  through all four doors, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
+  both players on arrival. The first test checks approaches to all ten beds, reclining and waking
+  on both floors and sitting at the council table. Both use the day shift so every speaker should be available.
+- Run `npm run lab -- chessdemo --reactions --venue castleKeep --cold` to enter through the ward,
+  sit at the solar board and play the six reactions in a practice match.
+- The views' names are in `views.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
+  and a field of view. Each says what it drew. The pictures and films are in `out/`.
+- `serve` finds the maps made and reads again only what changed, so a picture is seconds. It keeps the tool's own Node
+  code (`castle.mjs`, `runs.mjs`, `serve.mjs`) as it started: `stop` it and serve again after changing those.
+- It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

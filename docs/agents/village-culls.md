@@ -12,13 +12,16 @@ given whole. The rules across the game are the [root AGENTS.md](../../AGENTS.md)
   its not sustainable"). Its stands are laid out from the village's data: the square looking 8 ways, before each
   cottage's door, at each way out and back from it, in the hall facing out and the dais, in each house's room facing in
   and facing its door (gone into as the door's E takes him). Each is read over the shoulder and from above, at midnight
-  and noon, at the boot's level and at Very low: 224 readings. (Switched live as a player switches it, the heroes held
+  and noon, at the boot's level and at Very low: 248 readings. (Switched live as a player switches it, the heroes held
   at the boot's detail: switched with it, the hall's heroes were built again on the lab's page, where the game builds
   them in its worker, and the next check in the suite, `heroLeftStands`, met a frame of 189 to 683 ms.)
 - A reading is taken once its moment stands still (the culled frame drawn twice alike: by night a lamp's shadow handed
   on as he's put on a stand fades in over frames, and the first stand at Very low read 0.33% changed with no cull to
   blame). Its draws and triangles may read at most `OVER` past their budget, and its frame with every cull registered in
-  `culls.ts` against the frame with none may change at most 0.002% of its pixels.
+  `culls.ts` against the frame with none may change at most 0.002% of its pixels. One that changes more is drawn whole
+  again: a frame that holds more than any before it is drawn once without its haze and contact shade (the engine's, not
+  a cull's). One that still changes says what each cull changes alone, and is pictured: culled, whole and how they're
+  apart. `--census <n>` says it of one stand in two minutes.
 - A new cottage or way out is swept without a word there: its budget is missing, and the check prints every entry as
   read, to paste. A change that lowers a count lowers its budget in the same PR, and one that raises it says why there.
 - **A new cull or merge that can be held off live registers itself** (`registerCull`), or nothing checks that it hides
@@ -71,6 +74,15 @@ given whole. The rules across the game are the [root AGENTS.md](../../AGENTS.md)
   are merges of their own (`userData.mergeDeep`), drawn only while a line from the eye reaches them through the
   stair's hole and the hole is in the view. Judged together, as a stone left out casts no shadow and theirs fall on each
   other. Stone as deep added to the ruins is taken by itself.
+- **A place's own cull** (`addFrameCull` in `doorways.ts`): the castle's keep leaves out the rooms no doorway shows
+  (`world/castle/roomSight.ts`), run round each frame beside the village's. `npm run castle -- --keep culls` holds it to the
+  frame drawn whole; and the ward leaves out what's across its
+  east wall (`wardSight.ts`, `-- culls`). The sweep stands at the doors of both.
+- **A place's own ladder of fewer triangles** (`roomLadder.ts`): the castle's pieces and folk, each on a rung picked by
+  how many of the screen's pixels its error covers, as the heroes are. It's found under the opening bar (`yield*
+  ladder.find()`), or its boxes take 60 to 85 ms of the first frame. The rungs are made in the simplifier's worker after he
+  arrives. A mesh with no index has none (merge its points first), and one a rung takes nothing from is remembered, or
+  it's asked again each frame. `npm run castle -- fewer <views>` pairs it with every triangle drawn.
 - **A hoard under a shut lid** (`hoardShown.ts`): 12 to 13 thousand triangles a chest.
 - **A chess set from across its room** (`chessFar.ts`): from fewer triangles while what's left out covers less than
   0.35 of a pixel, [`chess.md`](chess.md).

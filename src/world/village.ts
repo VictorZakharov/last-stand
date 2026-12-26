@@ -23,7 +23,6 @@ import { aisleShaft, bannerBays, daisInlay } from './hallInterior';
 import { hallRunner } from './hallRunner';
 import { onTheMove, standsElsewhere } from './behindWalls';
 import { showHoard } from './hoardShown';
-import { villageSkyMaterial } from './skyNodes';
 import {
   AdditiveBlending, Attribute, BackSide, Box3, boundsOf, CatmullRom3, Color, DoubleSide, Euler, floats, Geometry,
   InstancedMesh, Light, LitMaterial, Mat4, Material, Maths, mergeGeometries, Mesh, Node, Outline, PointLight, Quat,
@@ -36,8 +35,9 @@ import {
   yardToWorld, type Cottage, type Spot,
 } from '../data/village';
 import { YARD_DRESSING } from '../data/yardDressing';
-import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
-import { NIGHT, NOON, TWILIGHT, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
+import { sunHeight } from './skyClock';
+import { VILLAGE_ENV, lookAt } from './villageLook';
+import { buildHourSky, dayness } from './villageSky';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import {
@@ -55,7 +55,7 @@ import { sortAsOne } from './sortAsOne';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { BONFIRE_LIGHT, buildBonfire } from './forest';
 import { mergeChildren } from './stillMerge';
-import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type Portal, type RGB, type Updater } from './props';
+import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type Portal, type Updater } from './props';
 import { buildMeadow, meadowGround, setMeadowOccluders, type MaskUniforms } from './meadow';
 import {
   keyholeGeometry, plateGeometry,
@@ -606,7 +606,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   yield;
   const lights: PointLight[] = [];
 
-  const sky = buildDaySky();
+  const sky = buildHourSky();
   scene.add(sky.mesh);
   // (where the trees stand first: the meadow's mask leaves their feet bare; prebuilt off-thread when booted in browser)
   const prebuiltGround = takePrebuiltVillageGround();
@@ -855,36 +855,8 @@ const CAMPFIRE_BY_DAY = 0.3;
  *  0.9%, `lab village --only heroBesideFire`), and dimmed to pass it, its red on the ground fell under
  *  `campfireBurns`'s floor */
 const CAMPFIRE_LIGHT = { soft: 40, webglSoft: 58, by: 1.5 };
-const dayness = (hour: number): number => Maths.smoothstep(sunHeight(hour), -0.12, 0.35);
 
 
-
-/** The sky over the village: the fog's colour at the horizon rising into its zenith, the sun's disc and glow by day, by
- *  night the moon and stars; clouds drifting. Set by the hour (`set`: uniforms alone). Unfogged, behind everything. */
-function buildDaySky(): { mesh: Mesh; update: Updater; set(hour: number, look: BiomeLook): void } {
-  const uniforms = {
-    uHorizon: { value: new Color() }, uZenith: { value: new Color() }, uSun: { value: new Vec3(0, 1, 0) },
-    uDay: { value: 0 }, uDaylight: { value: 0 }, uVisible: { value: 0 }, uTime: { value: 0 },
-  };
-  const mesh = new Mesh(shapes.sphere(150, 32, 16), villageSkyMaterial(uniforms));
-  mesh.renderOrder = 100;
-  mesh.frustumCulled = false;
-  return {
-    mesh,
-    update: (_dt, t) => { uniforms.uTime.value = t; },
-    set(hour, look) {
-      uniforms.uHorizon.value.set(look.fog.color);
-      const k = Maths.smoothstep(sunHeight(hour), -0.3, 0.4);
-      uniforms.uZenith.value.setRGB(...(k < 0.5 ? lerpRGB(NIGHT.sky, TWILIGHT.sky, k * 2) : lerpRGB(TWILIGHT.sky, NOON.sky, k * 2 - 1)));
-      const dir = uniforms.uSun.value.set(...look.moon.pos).multiplyScalar(1 / SKY_LIGHT_FAR);
-      uniforms.uVisible.value = Maths.smoothstep(dir.y, 0, 0.14);
-      uniforms.uDay.value = dayness(hour);
-      uniforms.uDaylight.value = villageDaylight(hour);
-    },
-  };
-}
-
-const lerpRGB = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
 // --- the ground, the square and its fountain ------------------------------------------------------------------------
 

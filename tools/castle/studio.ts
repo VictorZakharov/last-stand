@@ -1,0 +1,354 @@
+// The castle studio's page (tools/castle): the engine and Highwarden's ward (src/world/castle), nothing else of the
+// game. A picture of a place took a boot of the whole game, which a machine with no GPU never finishes; here the ward
+// is up in seconds, lit as the arena lights it, at the hour asked for, its folk seated and their day stepped on.
+import { Node, PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
+import { photosFor } from '../../src/core/pbr';
+import { everyMapCome } from '../../src/core/textures';
+import { frameRect, initRenderer } from '../../src/core/renderer';
+import { drawRust, RUST } from '../../src/engine';
+import { PLAIN_GRADE, type Grade } from '../../src/engine/globals';
+import { PIPELINES } from '../../src/engine/pipelinesAside';
+import { preloadHands } from '../../src/entities/models/hands';
+import { UPPER } from '../../src/data/castleKeep';
+import { groundAt } from '../../src/data/castlePlan';
+import { particles } from '../../src/fx/particles';
+import { holdHour, hourNow } from '../../src/game/clock';
+import { G } from '../../src/state';
+import { aimSun, arenaLights, readyRoom, setLookColours } from '../../src/world/arenaRig';
+import { buildKeep } from '../../src/world/castle/keepRoom';
+import { buildCastle } from '../../src/world/castle/room';
+import { castleTalk } from '../../src/world/castle/talking';
+import { preloadFlames } from '../../src/world/fire';
+import { setRelief } from '../../src/world/ground';
+import { envMap } from '../../src/world/props';
+import { ladderSettled } from '../../src/world/roomLadder';
+import type { Room } from '../../src/world/rooms';
+import { villageDaylight } from '../../src/world/villageLook';
+import { webGpuPixels } from '../lab/page/pixels';
+import { checkPlace, type Checked, type Half } from './checks';
+import { instanceSets, placeCounts } from './counts';
+import { cullCheck, type Culled } from './cullCheck';
+import { ladderCheck } from './ladderCheck';
+import { motionCheck, STEP } from './motionCheck';
+import { pieceCosts, pieceSheet, type Sheet } from './pieces';
+import { KEEP_VIEWS, VIEWS, type View } from './views';
+
+/** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
+export interface Asked { hour?: number; at?: number; hero?: [number, number]; talk?: string; task?: string }
+
+/** the eye's adaptation the game's top view and close views are graded by (core/renderer.ts `ADAPT`) */
+const GRADES = { top: { small: 0.35, large: 0.11 }, close: { small: 1.2, large: 0.26 } };
+/** how long pipelines may take to compile (ms) */
+const COMPILE_MS = 60_000;
+
+Object.assign(window, {
+  __labClock: { realNow: () => performance.now(), realFrame: () => new Promise((done) => setTimeout(done, 8)) },
+});
+
+/** whether it's the keep's inside that's up (`?place=keep`), not the ward */
+const INSIDE = new URLSearchParams(location.search).get('place') === 'keep';
+
+let room: Room;
+/** whether where the hero stands was asked for */
+let placed = false;
+const marks: Record<string, number> = {};
+
+/** The engine up, and what the place asks of the game. */
+async function engineUp(): Promise<object> {
+  G.scene = new World();
+  G.camera = new PerspectiveCamera(45, 1, 0.05, 500);
+  await Promise.all([initRenderer(document.getElementById('game')!, false, G.scene), photosFor('bark')]);
+  particles.init(G.scene);
+  const arena = {
+    place: 'village', room: INSIDE ? 'castleKeep' : 'castle', roomOutdoors: !INSIDE, hallShown: false, obstacles: [],
+    get villageDaylight() { return villageDaylight(hourNow()); },
+  };
+  G.arena = arena as unknown as typeof G.arena;
+  G.player = { pos: new Vec3(0, 0, 13), obj: { position: new Vec3(0, 0, 13) } } as unknown as typeof G.player;
+  preloadFlames();
+  return arena;
+}
+
+/** whether the place is looked at with nobody in it (`?empty=1`), up in half the time */
+const EMPTY = new URLSearchParams(location.search).has('empty');
+/** The engine and the ward, its folk seated. */
+async function boot(): Promise<void> {
+  const began = performance.now();
+  const arena = await engineUp();
+  if (!EMPTY) await preloadHands();
+  marks.engine = performance.now() - began;
+  const group = new Node();
+  const steps = INSIDE ? buildKeep(group) : buildCastle(group);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  room = step.value;
+  Object.assign(arena, { wall: room.wall, obstacles: room.obstacles });
+  await everyMapCome();
+  marks.ward = performance.now() - began - marks.engine;
+  G.scene.add(group);
+  setRelief(room.relief);
+  lights = arenaLights(G.scene);
+  for (const _ of readyRoom(room, lights.moon)) { /* run whole */ }
+  group.visible = true;
+  const seated = performance.now();
+  if (!EMPTY) for (const wait of room.seatFolk!(true)) await wait;
+  await everyMapCome();
+  marks.folk = performance.now() - seated;
+}
+let lights: ReturnType<typeof arenaLights>;
+
+/** The ward's day stepped on by `seconds`. */
+function run(seconds: number): void {
+  for (let gone = 0; gone < seconds - 1e-6; gone += STEP) {
+    G.time += STEP;
+    room.update(STEP, G.time);
+    particles.update(STEP);
+  }
+}
+
+/** The ward drawn from `view`, as a picture's data URL. */
+async function drawn(view: View, type = 'image/png'): Promise<string> {
+  return (await shot(aimed(view))).toDataURL(type, 0.92);
+}
+
+/** The ward seen from `view`, as its pixels. */
+async function look(view: View): Promise<ImageData> {
+  return pixels(aimed(view));
+}
+
+/** The camera, the hero and the place's walls set for `view`; the grade it's drawn in. */
+function aimed(view: View): Grade {
+  const camera = G.camera as PerspectiveCamera;
+  const frame = frameRect();
+  camera.fov = view.fov;
+  camera.aspect = frame.width / frame.height;
+  camera.position.set(...view.from);
+  camera.lookAt(...view.to);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  // (the hero on the floor it's seen from, and in the garden if it's seen from there: the wall between stood cut away)
+  if (INSIDE) G.player.obj.position.y = view.stands ?? (view.up ? UPPER.top : 0);
+  else {
+    // (before him from above, where he'd stand to see it from beside)
+    const [x, , z] = view.top ? view.to : view.from;
+    if (!placed) G.player.pos.set(x, 0, z);
+    const { pos } = G.player;
+    G.player.obj.position.set(pos.x, view.stands ?? groundAt(pos.x, pos.z), pos.z);
+  }
+  room.update(0, G.time);
+  room.cutAway(camera.position, !view.top);
+  const { small, large } = GRADES[view.top ? 'top' : 'close'];
+  return { ...PLAIN_GRADE, small, large: large * (view.top ? room.look.adapt ?? 1 : 1) };
+}
+
+/** The scene as the camera has it, on a canvas. */
+async function shot(grade: Grade = { ...PLAIN_GRADE, ...GRADES.close }): Promise<HTMLCanvasElement> {
+  return canvasOf(await pixels(grade));
+}
+
+/** `image` on a canvas; and as a picture's data URL. */
+function canvasOf(image: ImageData): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext('2d')!.putImageData(image, 0, 0);
+  return canvas;
+}
+const pictured = (image: ImageData): string => canvasOf(image).toDataURL('image/png');
+
+/** The scene as the camera has it, once everything in it is drawn. */
+async function pixels(grade: Grade): Promise<ImageData> {
+  const camera = G.camera as PerspectiveCamera;
+  const frame = frameRect();
+  const began = performance.now();
+  // (what's far off drawn from as few triangles as the game would)
+  while (!ladderSettled(room?.group)) await new Promise((done) => setTimeout(done, 4));
+  for (;;) {
+    const unready = PIPELINES.unready;
+    drawRust(G.scene, camera, G.time, frame.width, frame.height, G.renderer, grade);
+    if (PIPELINES.unready === unready) break;
+    if (performance.now() - began > COMPILE_MS) {
+      throw new Error('castle: draws still left out, their pipelines compiling');
+    }
+    await new Promise((done) => setTimeout(done, 8));
+  }
+  const image = webGpuPixels({ left: 0, top: 0, width: frame.width, height: frame.height });
+  for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
+  return image;
+}
+
+/** The place built and nothing more: what the checks read, no engine started and no one seated. */
+async function builtAlone(): Promise<Room> {
+  await photosFor('bark');
+  G.scene = new World();
+  G.camera = new PerspectiveCamera(45, 1, 0.05, 500);
+  G.player = { pos: { x: 0, y: 0, z: 13 } } as unknown as typeof G.player;
+  G.arena = { place: 'studio', room: INSIDE ? 'castleKeep' : 'castle', hallShown: false } as unknown as typeof G.arena;
+  particles.init(G.scene);
+  preloadFlames();
+  const group = new Node();
+  const steps = INSIDE ? buildKeep(group) : buildCastle(group);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  setRelief(step.value.relief);
+  holdHour(22);
+  void step.value.look;
+  return step.value;
+}
+
+/** whether the page is up for the checks alone (`?check=1`) */
+const CHECKING = new URLSearchParams(location.search).has('check');
+/** Half of the place's checks (checks.ts). */
+const check = async (half: Half): Promise<Checked> => checkPlace(await builtAlone(), INSIDE, half);
+
+/** whether it's up for its pieces alone (`?pieces=1`) */
+const PIECES_ALONE = new URLSearchParams(location.search).has('pieces');
+/** The place's pieces named, each alone, on one sheet (pieces.ts). */
+async function pieces(names: string[]): Promise<Sheet> {
+  await engineUp();
+  return pieceSheet(names, INSIDE, () => shot());
+}
+
+/** What each kind of piece is drawn with (pieces.ts). */
+async function costs(names: string[]): Promise<string[]> {
+  await engineUp();
+  return pieceCosts(INSIDE, names);
+}
+
+const booted = CHECKING || PIECES_ALONE ? Promise.resolve() : boot();
+let ran = 0;
+
+/** The ward made ready as `asked`. */
+async function ready({ hour = 10, at = 2, hero, talk, task }: Asked): Promise<void> {
+  await booted;
+  holdHour(hour);
+  const look = room.look;
+  G.scene.environment = envMap(null, look.env);
+  setLookColours(lights, look);
+  aimSun(lights.moon, room.sun);
+  placed = !!hero;
+  if (hero) Object.assign(G.player.pos, { x: hero[0], z: hero[1] });
+  castleTalk.with = talk ?? null;
+  if (at > ran) run(at - ran);
+  ran = Math.max(ran, at);
+  if (task) untilDoing(task);
+}
+
+/** The longest the day is run on for somebody to come to a task (s of play). */
+const TASK_WAITED = 240;
+/** whoever is at the task asked for (`--task`): the views `doer`, `doer-face`, `doer-side` */
+let doer: Node | null = null;
+
+/** The day run on until somebody is halfway through the task named (part of its name in `jobs.ts` or `watch.ts` will do). */
+function untilDoing(task: string): void {
+  const wanted = task.toLowerCase();
+  const folk: Node[] = [];
+  room.group.traverse((node) => {
+    if (typeof node.userData.task === 'string') folk.push(node);
+  });
+  for (const until = ran + TASK_WAITED; ran < until; ran += STEP) {
+    doer = folk.find(({ userData: { task: doing, phase } }) => (
+      doing.toLowerCase().includes(wanted) && phase > 0.45 && phase < 0.6)) ?? null;
+    if (doer) return;
+    run(STEP);
+  }
+  throw new Error(`castle: nobody came to "${task}" in ${TASK_WAITED} s`);
+}
+
+/** The ward pictured from each of the views named. */
+async function picture(names: string[], asked: Asked = {}): Promise<Record<string, string>> {
+  await ready(asked);
+  const pictures: Record<string, string> = {};
+  for (const name of names) {
+    pictures[name] = await drawn(viewOf(name));
+    frames[name] = { ...RUST.bridge!.stats };
+  }
+  return pictures;
+}
+
+/** what the engine drew for each view pictured */
+const frames: Record<string, { draws: number; triangles: number; shadowTriangles: number }> = {};
+/** What each view pictured was drawn with, in a line. */
+const drawnWith = (name: string): string => {
+  const { draws, triangles, shadowTriangles } = frames[name];
+  const round = (n: number): string => Math.round(n).toLocaleString('en');
+  const shadows = shadowTriangles ? `, ${round(shadowTriangles)} in shadows` : '';
+  return `${draws} draws, ${round(triangles)} triangles${shadows}`;
+};
+
+/** One of the castle's folk or beasts from before them, `round` rad about them: whole, or their face alone. */
+function portrayed(body: Node, face: boolean, round: number): View {
+  const { x, y, z } = body.getWorldPosition(new Vec3());
+  const from = body.rotation.y + round;
+  const far = face ? 1.3 : 3.6;
+  const high = y + (face ? 1.62 : 1.0);
+  return {
+    from: [x + Math.sin(from) * far, high + (face ? 0.05 : 0.5), z + Math.cos(from) * far],
+    to: [x, high, z],
+    fov: face ? 26 : 36, up: INSIDE && y >= UPPER.top - 0.1,
+  };
+}
+
+/** a view by its name, or one of the folk's (`smith`, `smith-side`, `smith-face`), or by its numbers: x,y,z to x,y,z
+ *  and a field of view, joined by commas */
+function viewOf(name: string): View {
+  const views = INSIDE ? KEEP_VIEWS : VIEWS;
+  if (views[name]) return views[name];
+  const one = name.split('-');
+  if (doer && one[0] === 'doer') return portrayed(doer, one[1] === 'face', one.includes('side') ? 1.5 : 0.45);
+  const title = 'castle ' + one[0];
+  const parent = one.includes('up') ? room.group.getObjectByName('keep upper floor') : room.group;
+  const found = parent?.children.find((child) => child.name === title) ?? parent?.getObjectByName(title);
+  const body = one[0] && (found ?? parent?.getObjectByName(one[0]));
+  if (body) return portrayed(body, one[1] === 'face', one.includes('side') ? 1.5 : one.includes('back') ? 2.9 : 0.45);
+  const n = name.split(',').map(Number);
+  if (n.length !== 7 || n.some(Number.isNaN)) {
+    throw new Error(`castle: no view "${name}" (${Object.keys(views).join(', ')})`);
+  }
+  return { from: [n[0], n[1], n[2]], to: [n[3], n[4], n[5]], fov: n[6],
+    up: INSIDE && n[1] >= UPPER.top && n[4] >= UPPER.top };
+}
+
+/** One frame of a clip from view `name`: the day stepped on by `step` seconds, then drawn. */
+async function frame(name: string, step: number): Promise<string> {
+  G.time += step;
+  room.update(step, G.time);
+  particles.update(step);
+  ran += step;
+  return drawn(viewOf(name), 'image/jpeg');
+}
+
+/** The frames culled held to the same frames drawn whole (cullCheck.ts). */
+async function culls(names: string[], asked: Asked = {}): Promise<Culled> {
+  await ready(asked);
+  return cullCheck(names, INSIDE, { viewOf, look, pictured });
+}
+
+/** The frames drawn from fewer triangles held to the same drawn from every one (ladderCheck.ts). */
+async function fewer(names: string[], asked: Asked = {}): Promise<Culled> {
+  await ready(asked);
+  return ladderCheck(room.group, INSIDE ? 'chronicler-face' : 'smith-face', names, { viewOf, look, pictured });
+}
+
+/** The plants' and other sets of instances (counts.ts). */
+async function instances(): Promise<string[]> {
+  await booted;
+  return instanceSets(room.group);
+}
+
+/** What the place is made of (counts.ts), and how long each part of it took (ms). */
+async function counts(): Promise<Record<string, number>> {
+  await booted;
+  return { ...placeCounts(room), ...marks };
+}
+
+/** Its tools and its walkers followed (motionCheck.ts). */
+async function motion(): Promise<{ measured: string[]; faults: string[] }> {
+  await ready({ at: 0.6 });
+  return motionCheck({ room, inside: INSIDE, run });
+}
+
+const castleStudio = {
+  culls, fewer, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs, room: () => room, G,
+};
+Object.assign(window, { castleStudio });

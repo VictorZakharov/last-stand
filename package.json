@@ -24,6 +24,8 @@
     "checks:test": "node --test \"scripts/test/*.test.mjs\"",
     "preview": "vite preview",
     "facelab": "node tools/facelab/facelab.mjs",
+    "castle": "node tools/castle/castle.mjs",
+    "castle:test": "node --test \"tools/castle/test/*.test.ts\"",
     "foes": "node tools/foes/foes.mjs",
     "foes:refs": "node tools/foes/references.mjs",
     "icons": "node tools/icons/icons.mjs",

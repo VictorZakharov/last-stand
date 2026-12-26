@@ -9,6 +9,7 @@
 // (`Profile.talk`).
 import type { BertramLine } from '../audio/bertram/poses';
 import { PLAYERS, type Villager } from '../chess/villagers';
+import { CASTLE_SPEAKERS } from './castleTalk';
 import { RARITIES } from './items';
 import { ALE_BOOST, BREW_IDS, BREWS, KEEPER, type BrewId } from './tavern';
 import { HOLLIS_QUEST } from './quests/hollis';
@@ -413,4 +414,4 @@ export const ODO: Speaker = {
   },
 };
 
-export const SPEAKERS: Record<string, Speaker> = { keeper: TUNWELL, scholar: HOLLIS, shopCounter: ODO };
+export const SPEAKERS: Record<string, Speaker> = { ...CASTLE_SPEAKERS, keeper: TUNWELL, scholar: HOLLIS, shopCounter: ODO };

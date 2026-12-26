@@ -68,21 +68,21 @@ function clearTo(group: Node, his: Node | undefined, face: Place, eye: Place): b
   return !ray.intersectObjects(group.children.filter((child) => child !== his && child.visible), true).length;
 }
 
-/** His shot: his own at his place, or away from it one from before him, from the hero's side as far as his room lets it. */
+/** His shot: his own at his place, or away from it (and for one with no place of his own, as Highwarden's folk) one from before him, from the hero's side as far as his room lets it. */
 function shotOf(him: VillageObject, group: Node): TalkShot {
-  const own = TALK_SHOTS[him.id], root = walkerOf(him);
+  const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = walkerOf(him);
   const [x, z] = root ? [root.position.x, root.position.z] : him.at;
-  if (Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
+  if (own && Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
   const hero = group.worldToLocal(G.player.pos.clone());
   const toHero = Math.atan2(hero.x - x, hero.z - z);
-  const [hx, hz] = HOUSES[him.room!].half;
+  const { half: [hx, hz], bounds: { x0, x1, z0, z1 } = { x0: -hx, x1: hx, z0: -hz, z1: hz } } = HOUSES[him.room!];
   const face: Place = [x, AWAY.eye, z];
-  const kept = (v: number, half: number): number => Math.max(OFF_WALL - half, Math.min(half - OFF_WALL, v));
+  const kept = (v: number, from: number, to: number): number => Math.max(from + OFF_WALL, Math.min(to - OFF_WALL, v));
   const shots = [AWAY.far, NEARER].flatMap((far) => ROUND.map((round): TalkShot => {
     const fx = Math.sin(toHero + round), fz = Math.cos(toHero + round);
     const beside = (d: number, y: number): Place => [x + fx * d + fz * AWAY.side, y, z + fz * d - fx * AWAY.side];
     const [ex, ey, ez] = beside(far, AWAY.eye);
-    return { ...own, eye: [kept(ex, hx), ey, kept(ez, hz)], at: beside(0, AWAY.at), fov: 42, face, pins: {} };
+    return { eye: [kept(ex, x0, x1), ey, kept(ez, z0, z1)], at: beside(0, AWAY.at), fov: 42, face, met: [x, 0, z], within: 0, pins: {} };
   }));
   const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
   return shots.find((shot) => off(shot) > NEARER - 0.05 && clearTo(group, root, face, shot.eye)) ?? shots[0];
