@@ -1,6 +1,6 @@
 // Every action has a reason, a look, an approach and a release. The gait owns the joints unless
 // a hand has a job. Targets are in the standing frame, scaled to meet furniture in world units.
-import { Quat, Vec3 } from '../engine/api/index.ts';
+import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { asleepPose } from '../entities/models/bedtime';
 import { fistAxisLocal, fistReach, hold, layOn, poseHand } from '../entities/models/hands';
 import { idle, reachArm, resetPose, updateJoints } from '../entities/models/rig';
@@ -18,7 +18,7 @@ const table = { at: new Vec3(0, 0.835, 0), normal: new Vec3(0, 1, 0) };
 const poleL = new Vec3(0.38, -1, -0.27), poleR = new Vec3(-0.38, -1, -0.27);
 const cupPole = new Vec3(-0.48, -1.52, 0.46);
 const knuckles = new Vec3();
-const shoulder = new Quat(), elbow = new Quat();
+const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 const smooth = (u: number) => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
 const pulse = (t: number, a: number, b: number, c: number, d: number) => smooth((t - a) / (b - a)) * smooth((d - t) / (d - c));
 
@@ -50,7 +50,7 @@ function grip(b: Neighbour, l: boolean, axis: Vec3, radius: number, target: Vec3
   }
 }
 
-export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: number, arrived: boolean) {
+export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: number, arrived: boolean, tool?: Node) {
   const { j, gait, pail, water, rag, cup, spoon, stream, bundle, note, pencil, cover } = body;
   const { root } = j, scale = root.scale.x;
   const { task, at: t, speed } = e;
@@ -106,6 +106,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   left.set(0.27, 0.9, 0.12);
   right.set(-0.27, 0.9, 0.12);
   const focus = e.focus;
+  const taking = tool ? pulse(t, 0.7, 0.98, e.duration - 0.96, e.duration - 0.67) : 0;
   if (focus) {
     const yaw = Math.atan2(focus.x - e.x, focus.z - e.z) - e.facing;
     look = Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (task === 'point' ? point : weight);
@@ -126,6 +127,22 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       pitch = task === 'check' ? 0.42 * weight : 0.23 * filling;
       look = task === 'check' ? 0.58 * weight : 0.21 * filling;
       break;
+    case 'water':
+    case 'trim': {
+      if (!tool) break;
+      const cut = task === 'trim', working = pulse(t, 1, 2.1, e.duration - 2.05, e.duration - 1);
+      const hand = cut ? left : right;
+      root.worldToLocal(tool.getWorldPosition(hand));
+      // Bring the wrist over the handle before closing the fingers.
+      hand.y += (1 - taking) * 0.096;
+      hand.z -= 0.056;
+      if (cut) wl = weight; else wr = weight;
+      bend = child ? weight * 0.34 : weight * (cut ? 0.80 : 0.634) - working * (cut ? 0.19 : 0.23);
+      twist = weight * (cut ? 0.112 : -0.082) * (1 - working);
+      pitch = weight * (child ? 0.16 : 0.39) - working * (child ? 0.21 : 0.12);
+      look = weight * (cut ? 0.33 : -0.32) * (1 - working) + working * (cut ? 0.11 * Math.sin(t * 1.4) : 0.065);
+      break;
+    }
     case 'wipe':
     case 'scrub':
     case 'press':
@@ -293,6 +310,26 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   updateJoints(root);
   poseHand(body.left, task === 'warm' || seat ? 0.17 : 0.35, 0.19, leftPoint ? point : 0);
   poseHand(body.right, task === 'warm' || wave ? 0.089 : 0.35, 0.22, leftPoint ? 0 : point);
+  if (tool && taking) {
+    root.worldToLocal(tool.getWorldPosition(rim));
+    // A diagonal grip across the bows follows the shears as they leave
+    // the block. The can has a separate bail, angled away from the spout.
+    const cut = task === 'trim';
+    const yaw = cut ? tool.rotation.y * 0.76 : 0;
+    dir.set(cut ? -Math.cos(yaw) : 1, 0, -Math.sin(yaw)).transformDirection(tool.matrixWorld);
+    const hand = cut ? body.left : body.right;
+    // The palm's +Y points back to the wrist. Aim toward the elbow with a
+    // small forward bias to keep the hand steady as the tool passes the chest.
+    knuckles.set(0, 0, -1).transformDirection(root.matrixWorld).multiplyScalar(0.064);
+    knuckles.add((cut ? j.elbowL : j.elbowR).getWorldPosition(goal)).sub(tool.getWorldPosition(wanted));
+    freeHand.copy(hand.vis.quaternion);
+    const radius = 0.016 / scale;
+    root.localToWorld(wrist.copy(rim)).sub(fistReach(hand, dir, knuckles, radius, wanted));
+    reach(body, cut, root.worldToLocal(wrist), taking);
+    updateJoints(root);
+    hold(hand, dir, radius, knuckles);
+    hand.vis.quaternion.slerp(freeHand, 1 - taking);
+  }
   if (wave) {
     // Fingers above the wrist, palm towards the other person, a little follow-through.
     const q = body.right.vis.quaternion;

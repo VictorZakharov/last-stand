@@ -14,6 +14,7 @@ export async function neighboursTogether(pair, call, lines, canary) {
   for (const [enter, seek, who, task] of [
     ['dyehouse', 314, 'mara', 'point'], ['orchard', 267, 'lark', 'sit'],
     ['pottery', 188, 'nessa', 'press'], ['apiary', 192, 'fenn', 'sew'],
+    ['apiary', 289.1, 'fenn', 'water'], ['dyehouse', 795, 'pip', 'trim'],
     ['square', 39, 'fenn', 'fill'], ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
   ]) {
     if (task === 'sleep') hour = 2;

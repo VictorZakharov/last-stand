@@ -154,6 +154,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   with the lamps alone (`--tune "rust.lightCache=0;rust.ownPoints=0"`). The baked light masks much of the fault.
 - `navigation.ts` owns obstacle edits, seed visibility, refresh timing and which players and body sizes share fields. Bulwark's `flowField` owns clearance masks, shortest paths and escape gradients. Check direction hashes with `lab navfield --ab` and blocked cells with `lab crossing`.
 - `navigation.ts`: a field's heap holds each entry's cost as it was pushed (`heapCost`), and an entry whose cell has
+- `neighbourPlants.ts` shares a single flowerpot per workshop. The front right end of the workbench stays clear for it. Use the same fountain round for the hands, tools and regrowth. Check the two shorter rigs with `lab households --plants --canary --scenes dyehouse,orchard`.
 - `neighbours.ts` uses the shared place clock for outings and the host's hour for sleep. Check cups, pails and beds with `lab households --canary`, two players with `lab coop --scenarios households --canary`. Share `HERO_RADIUS` for the cached `walkPath` grid.
   got cheaper since is passed over as it pops (#1243). Ordered by `cost[cell]`, which a later relaxation lowers in
   place, the heap's order broke: cells popped early, were expanded at a cost not yet final and expanded again, never

@@ -64,7 +64,7 @@ function farmBeds() {
 }
 
 type Scene = Home | 'square' | 'tavern';
-export interface Visits { scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
+export interface Visits { plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
 const part = (scene: Scene) => scene === 'square' ? null : scene;
@@ -97,6 +97,8 @@ async function voices() {
 }
 
 export async function visit(lab: Lab, options: Visits): Promise<Report> {
+  if (options.plants) return (await import('./workshopFlowers')).flowers(lab, options);
+  if (options.portraits) return (await import('./villageCast')).portraits(lab);
   const initialHour = heldHour();
   householdStudy.hour = 12;
   await toVillage(lab);
@@ -315,7 +317,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
     }
     if (!options.scenes) {
       if (chores.size !== 8) problems.push('expected eight different residents');
-      for (const [id, tasks] of chores) if (tasks.size !== 25) problems.push(id + ' did ' + tasks.size + ' activities');
+      for (const [id, tasks] of chores) if (tasks.size !== 27) problems.push(id + ' did ' + tasks.size + ' activities');
     }
     if (options.canary && !caught) problems.push('missing resident went unnoticed');
     return { text: lines.join('\n'), problems, moments };
