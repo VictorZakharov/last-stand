@@ -83,7 +83,7 @@ function roundVent(end: Blocks, H: HouseMats, y: number): void {
   const ring = end.mesh(shapes.cylinder(0.3, 0.3, 0.09, 16).rotateX(Math.PI / 2), H.gable, CREAM);
   ring.position.set(0, y, 0.043);
   const dark = end.mesh(shapes.circle(0.23, 16), H.gable, 0x1a1410);
-  dark.position.set(0, y, 0.088);
+  dark.position.set(0, y, 0.092); // clear of the rim’s cap at 0.088, behind the louvres
   for (const mesh of [ring, dark]) mesh.castShadow = false;
   for (const at of [-0.12, 0, 0.12]) end.trim(Math.sqrt(0.23 * 0.23 - at * at) * 2, 0.05, 0.02, 0, y + at - 0.025, 0.095, H.gable, CREAM);
 }

@@ -67,19 +67,19 @@ export function boundBook(b: Blocks, H: HouseMats, { thick, high, deep, tone, ti
   // (its pages, a little in from the boards, their edges lined)
   b.trim(thick - board * 2, high - 0.014, deep - 0.012, 0, 0.007, -0.002, H.dressed, (x, _y, _z, into) => into.set(PAPER)
     .multiplyScalar(0.86 + 0.12 * Math.sin(x * 2600)));
-  const back = new Outline([new Vec2(-half, 0)]), steps = 6;
+  // The half-round faces out toward the bands. Bury its flat back just inside the boards.
+  const back = new Outline([new Vec2(-half, 0)]), steps = 6, seam = 0.002;
+  const out = Math.min(0.016, half * 0.8);
   for (let k = 1; k <= steps; k++) {
     const a = Math.PI * (1 - k / steps);
-    back.lineTo(Math.cos(a) * half, Math.sin(a) * Math.min(0.016, half * 0.8));
+    back.lineTo(Math.cos(a) * half, Math.sin(a) * (out + seam));
   }
   back.lineTo(-half, 0);
   const spine = b.mesh(shapes.extrude(back, { depth: high, bevelEnabled: false }).rotateX(-Math.PI / 2), H.dressed,
     (_x, y, _z, into) => into.copy(leather).multiplyScalar(0.9 + 0.3 * Math.max(0, Math.abs(y / high - 0.5) * 2 - 0.88) * 4));
   spine.rotation.y = Math.PI;
-  spine.scale.z = -1;
-  spine.position.z = deep / 2;
+  spine.position.z = deep / 2 - seam;
   spine.castShadow = false;
-  const out = Math.min(0.016, half * 0.8);
   for (const y of [0.14, 0.34, 0.66, 0.86]) b.trim(thick * 0.86, 0.006, 0.004 + out * 0.35, 0, high * y, deep / 2 + out * 0.82, H.dressed, leather.clone().multiplyScalar(0.72).getHex());
   if (!titled) return;
   b.trim(thick * 0.66, high * 0.17, 0.003, 0, high * 0.42, deep / 2 + out + 0.0005, H.dressed, leather.clone().multiplyScalar(0.45).getHex());
