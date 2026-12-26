@@ -1,63 +1,170 @@
-// Odo's mechanisms. Wind and surf use filtered air, the clock has a single struck bell.
-import { blowAt, glide, guard, iron, swellAt, thump, voice } from '../audio';
+// Small mechanisms in a quiet room. Reuse sources for the teeth of a wheel, so a
+// fast spin costs the same number of voices as a slow one.
+import { blowAt, glide, guard, iron, voice } from '../audio';
 
 type Voice = ReturnType<typeof voice>;
 
-function breath(v: Voice, from: number, crest: number, fall: number, low: number, high: number, q: number, gain: number) {
-  const air = glide(v, 'bandpass', q, [[from, low], [crest, high], [crest + fall, low]]);
-  v.loop(air);
-  air.connect(swellAt(v, from, crest, gain, fall));
-}
-
-function play(make: (v: Voice) => void) {
+function play(make: (v: Voice) => void, wet: number) {
   return guard(() => {
-    const v = voice(0, .22);
+    const v = voice(0, wet);
     make(v);
+    v.out.gain.value = 3;
     v.start();
     v.stopAt(v.t + 3.65);
     return () => v.end(.08);
   });
 }
 
+// A rounded attack and two slopes on the release. Keep the body of a long sound
+// audible while it builds, especially the wash and backwash of a wave.
+function swell(v: Voice, to: AudioNode, at: number, rise: number, fall: number, peak: number) {
+  const node = v.c.createGain(), g = node.gain, t = v.t + at;
+  g.setValueAtTime(0, v.t);
+  g.setValueAtTime(0, t);
+  g.linearRampToValueAtTime(peak, t + rise);
+  g.exponentialRampToValueAtTime(peak * .27, t + rise + fall * .46);
+  g.exponentialRampToValueAtTime(.00001, t + rise + fall);
+  node.connect(to);
+  return node;
+}
+
+function wash(v: Voice, to: AudioNode, at: number, rise: number, fall: number,
+  hz: number, end: number, q: number, level: number, grains = 0) {
+  const band = glide(v, 'bandpass', q, [[at, hz], [at + rise, end], [at + rise + fall, hz * (q > 12 ? .993 : .78)]]);
+  if (grains) v.crackle(band, grains);
+  else v.loop(band);
+  band.connect(swell(v, to, at, rise, fall, level));
+}
+
+// Click, spring and the much lighter rebound of the pawl. Alternate two teeth
+// cut a little differently, each with its own pan and hollow wooden backing.
+function ratchet(v: Voice, hz: number, level: number) {
+  const sides = [-1, 1].map(side => {
+    const pan = v.lane(1, .21 * side);
+    return [1, .26].map((ratio, i) => {
+      const band = glide(v, 'bandpass', i ? 5 : 2, [[0, hz * ratio * (1 + .078 * side)]]);
+      v.loop(band);
+      const node = v.c.createGain();
+      band.connect(node).connect(pan);
+      node.gain.setValueAtTime(0, v.t);
+      return node.gain;
+    });
+  });
+  let n = 0;
+  return (at: number, force = 1) => {
+    const [tip, box] = sides[n++ % 2], t = at + v.t;
+    const tap = (gain: AudioParam, when: number, strength: number, length: number) => {
+      gain.setValueAtTime(0, when);
+      gain.linearRampToValueAtTime(level * strength * force, when + .001);
+      gain.exponentialRampToValueAtTime(.00001, when + length);
+    };
+    tap(tip, t, 1, .022);
+    tap(box, t + .002, 2.1, .082);
+    tap(tip, t + .023, .36, .025);
+  };
+}
+
+// Each mode of the metal is struck together. A short pitch bend at contact
+// gives way to the wider ringing sound of the case and the room.
+function ring(v: Voice, to: AudioNode, at: number, hz: number, gain: number, duration: number) {
+  for (const [multiple, weight, length] of [[1, 1, 1], [1.51, .46, .72], [2.04, .53, .83], [2.79, .31, .46], [4.13, .16, .28]]) {
+    const f = hz * multiple;
+    const band = glide(v, 'bandpass', 21, [[at, f * 1.011], [at + .03, f], [at + duration, f * .994]]);
+    v.loop(band);
+    band.connect(swell(v, to, at, .003, duration * length, weight * gain));
+    const strike = v.osc('sine', f * 1.025, blowAt(v, at, gain * weight * .019, .39 * length, to, .001));
+    strike.frequency.setValueAtTime(f * 1.025, v.t + at);
+    strike.frequency.exponentialRampToValueAtTime(f * .995, v.t + at + .022);
+  }
+}
+
+// Small trapped air bubbles rise sharply in pitch as they burst.
+function bubbles(v: Voice, at: number, count: number, span: number, low: number, gain: number) {
+  for (let i = 0; i < count; i++) {
+    const t = at + (i + Math.random() * .7) * span / count;
+    const f = low * (1 + Math.random() * 2.5);
+    const out = v.lane(1, Math.random() - .5);
+    const pop = v.osc('sine', f, blowAt(v, t, gain * (.5 + Math.random()), .091, out, .003));
+    pop.frequency.setValueAtTime(f, v.t + t);
+    pop.frequency.exponentialRampToValueAtTime(f * 1.76, v.t + t + .038);
+  }
+}
+
 export const clockwork = {
   beacon: play(v => {
+    // A glass bud opens, then a scatter of tiny facets catches the light.
+    ring(v, v.out, .055, 983, .23, 1.39);
     for (const side of [-1, 1]) {
-      breath(v, 0, 1.76 + side * .43, 1.35, 410, 3100, 5, .12);
-      breath(v, .09, .63 + side * .11, 1.72, 790, 1830, 18, .21);
+      const pan = v.lane(1, side * .58);
+      wash(v, pan, .15, 1.25 + side * .24, 1.83, 315, 767, 3, .19);
+      wash(v, pan, .44, 1.02, 1.72, 930, 4200, 4, .045, 1.21);
     }
-    iron(v, .04, 4, 1700, 4900, .031, .41);
-  }),
+    wash(v, v.out, .11, .92, 2.38, 1410, 2790, 1.2, .044);
+    for (let i = 0; i < 12; i++) {
+      const t = .63 + i * .17 + .04 * Math.cos(4 * i);
+      const hz = 2070 + 2130 * Math.random();
+      const pan = v.lane(1, .66 * Math.sin(i * 2.4));
+      wash(v, pan, t, .004, .55, hz * 1.005, hz, 24, .059);
+      wash(v, pan, t, .001, .21, hz * 1.43, hz * 1.43, 22, .026);
+    }
+    ring(v, v.out, 2.82, 805, .13, .73);
+  }, .41),
   clock: play(v => {
-    for (let i = 0; i < 5; i++) thump(v, .18 + i * .72, i % 2 ? 1540 : 1130, 370, .086, .057);
-    iron(v, 1.44, 4, 960, 3600, .068, .16);
-    // Slightly detuned bands give the brass a short, rough edge under the hall return.
-    for (const [hz, gain, decay] of [[318, .79, 1.95], [637, .51, 1.54], [847, .33, 1.12], [1686, .23, .76]]) {
-      const bell = glide(v, 'bandpass', 42, [[0, hz * 1.015], [1.44, hz * 1.015], [1.65, hz]]);
-      v.loop(bell);
-      bell.connect(blowAt(v, 1.44, gain, decay));
+    const tick = ratchet(v, 3230, .236);
+    for (let i = 0; i < 5; i++) tick(.36 + i * .72, i % 2 ? .8 : 1);
+    const wind = ratchet(v, 2780, .044);
+    for (let i = 0; i < 12; i++) {
+      const t = Math.acos(1 - (i + .5) / 6) * 1.44 / Math.PI;
+      wind(t);
+      wind(3.6 - t * .94);
     }
-  }),
+    wash(v, v.out, 1.44, .008, 1.91, 281, 277, 16, .42);
+    iron(v, 1.422, 3, 1250, 4250, .062, .21);
+    ring(v, v.out, 1.44, 554, .56, 2.13);
+  }, .36),
   orrery: play(v => {
-    iron(v, 0, 3, 760, 2510, .06, .21);
-    breath(v, 0, 1.25, 2.24, 290, 1180, 4, .094);
-    for (let i = 1; i < 25; i++) {
-      const t = Math.acos(1 - i / 13) * 3.6 / Math.PI;
-      thump(v, t, i % 2 ? 1070 : 870, 450, .036, .049);
+    const click = ratchet(v, 4930, .072);
+    click(.02, 1.55);
+    click(.12, 1.1);
+    for (let i = 1; i < 39; i++) click(Math.acos(1 - i / 20) * 3.6 / Math.PI, i % 4 ? .45 : .82);
+    wash(v, v.out, .1, 1.52, 1.91, 270, 710, 7, .14, .61);
+    wash(v, v.out, .27, 1.35, 1.76, 143, 370, 5, .155);
+    for (const side of [-1, 1]) {
+      const pan = v.lane(1, side * .53);
+      wash(v, pan, .46, 1.32, 1.49, 252, 948 + side * 64, 9, .105);
+      wash(v, pan, 1.61, .196, 1.42, 560, 2250, 3, .076);
     }
-    iron(v, 3.34, 3, 650, 2100, .05, .23);
-  }),
+    iron(v, 1.8, 5, 510, 1880, .057, .93);
+    click(3.34, 1.38);
+    click(3.45, .88);
+  }, .22),
   tideGlobe: play(v => {
-    thump(v, .01, 640, 155, .086, .14);
-    breath(v, .02, .54, 2.75, 310, 980, 2, .105);
-    for (let i = 0; i < 3; i++) breath(v, .25 + i * .81, .62 + i * .81, .87, 950, 2540, 13, .072);
-    iron(v, 3.06, 3, 1450, 3550, .038, .41);
-  }),
-  voyager: play(v => {
-    for (let i = 0; i < 3; i++) {
-      const t = i * 1.04;
-      breath(v, t, t + .49, .98, 420, 1900, .76, .128);
-      breath(v, t + .1, t + .36, .78, 155, 370, 1.5, .19);
+    const spin = ratchet(v, 2160, .089);
+    for (let i = 0; i < 22; i++) spin(.02 + .048 * i + .004 * i * i, 1 - i / 31);
+    wash(v, v.out, 0, .16, 2.84, 405, 1470, 1.8, .196, .47);
+    // The pin jumps two brass seams and finally seats in the compass.
+    for (const t of [.42, 1.59]) {
+      const pan = v.lane(1, t < 1 ? -.51 : .51);
+      wash(v, pan, t - .34, .33, .96, 285, 681, 1.4, .21);
+      iron(v, t, 4, 2200, 5510, .035, .28, pan);
     }
-    thump(v, 3.47, 325, 104, .092, .12);
-  }),
+    wash(v, v.out, 1.92, .92, .64, 380, 1100, 2.3, .082);
+    spin(2.98, 1.3);
+    ring(v, v.out, 3.02, 1310, .16, .57);
+  }, .26),
+  voyager: play(v => {
+    const wood = ratchet(v, 1560, .26);
+    wood(0);
+    wood(.084, .67);
+    for (let i = 0; i < 3; i++) {
+      const t = i * 1.04, pan = v.lane([.76, 1.14, .9][i], i % 2 ? .37 : -.37);
+      wash(v, pan, t, .34, 1.31, 155, 265, .94, .31);
+      wash(v, pan, t + .24, .24 - .036 * i, 1.02, 830, 1300 + 175 * i, .51, .057);
+      wash(v, pan, t + .32, .18, .92, 1160, 3890, .85, .143, .76);
+      bubbles(v, t + .29, 8, .58, 175, .012);
+      wash(v, pan, t + .019, .13, .45, 465, 615, 9, .32, .14);
+    }
+    wood(3.39);
+    wood(3.46, .44);
+  }, .16),
 };
