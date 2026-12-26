@@ -3,6 +3,7 @@
 export const SCOOP = 1.05;
 export const SPILL = 4.3;
 export const EMPTY = 5.45;
+export const LAST_DROPS = [0.014, 0.079, 0.221, 0.327];
 export const SET_DOWN = 7;
 export const ease = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 

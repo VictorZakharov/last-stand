@@ -31,7 +31,7 @@ export async function farmStudy(id: string, scene: World, from: string) {
   const hands = [body.left, body.cup.right], wrist = new Vec3(), pin = new Vec3(), shoulder = new Vec3();
   let worst = 0, offAt = 0, held = 0, wet = 0, high = -Infinity;
   return {
-    focus: from === 'water' ? new Vec3(0, 0.81, 0.68) : undefined,
+    focus: from === 'water' ? new Vec3(0, 0.67, 0.64) : undefined,
     steps: chores ? [{ at: 0, step: id === 'stockman' ? 'scatter feed' : 'tend plants' }]
       : [{ at: 0, step: 'lower' }, { at: 1.25, step: 'fill' }, { at: 2, step: 'lift' }, { at: 3.9, step: 'pour' },
         { at: 6, step: 'set down' }, { at: 7.08, step: 'let go' }],
