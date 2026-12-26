@@ -184,8 +184,10 @@ yard's back corner, the fence there buried 0.86 m deep and a shot at the corner 
   (1.9 m), where the stones lie thickest and no grass grows.
 - **The bed is the village ground's own look** (`engine/looks/shore.ts`, called by the sward's where it lies under the
   village's level): stones of two sizes in sand, wet to a hand over the water. It costs the rest of the ground one compare.
-- **The water** (`engine/looks/river.ts`) takes how far off the bank is from its strip's colour: clear by the edge, greener
-  over the deep, foam round `GREAT`'s stones alone.
+- **The water** (`engine/looks/river.ts`) takes the distance to the bank from the strip's colour. The noise cell returns
+  its value and both derivatives together. Rotate the cross waves' slope back into the river's frame before turning
+  the combined slope into world space. The same downstream coordinates carry the broken reflections and the foam
+  around `GREAT`'s stones. Check `lab villageabove --only river,trout --hour 11` for the wakes and the fish through them.
 - **It runs, and it answers who wades** (`world/river/water.ts`): each foot sets off a ring where it comes down, a hero leaves
   a wake drawn off downstream, with splashes and a sound of their own (`core/sounds/wade.ts`).
 - **What grows in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, on the GPU.
