@@ -1947,8 +1947,10 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   function rowsAs(squared: readonly number[]): void {
     const home = new Set(squared);
     for (const [at, by] of leftOut) setOut(room.shelves, everySlot[at], home.has(at) ? 0 : by);
-    // (a gap's book hidden still: `setOut` shows it)
+    // (hidden still, as `setOut` shows it: a gap's book, and one he kept and has since shelved, which stands there as a
+    // book of its own. Shown, it stood in itself)
     for (const slot of gaps) showSlot(slot, false);
+    for (const [at, turned] of books) if (turned !== undefined) showSlot(everySlot[at], false);
   }
   /** The library's books as the day they were built, whatever he held let go of, and then `done` with them at once. */
   function booksAs(done: HollisWhole['books']): void {
