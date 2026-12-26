@@ -343,6 +343,10 @@ place, never at the end.
   (`ARRANGE_WHEEL.notched` off): 3 steps. `arrangeLoad` reads back a saved plan with the War Table on the stairs:
   the table goes back to its place, the stored drawers and the chosen floor are kept, and what's kept passes
   `problem`; its canary refuses a failing plan whole (`READ_LAYOUT.pieceByPiece` off), as it was.
+- `uiStates/arrangeReview.ts`: `lab ui --states arrangeReview --cold` builds just the Homestead before opening
+  its door. Pairs of runs give the same twenty numbered views of drops, recovery and editing. Read the hint
+  count too, since the status line shows only the first. The two move sequences are five frames apart (12 fps).
+  With the wheel canary on, even a partial notch turns the War Table after changing selection.
 - `uiStates/bagBar.ts`: the canary is planted and looked for only where the bar is the bag's (`barLayout`).
 - `uiStates/cardWarTable.ts`: the page is given back to the mouse after the map marker's tap (`mouseBack`): in touch
   mode the rules' two buttons are a finger tall, and the first challenge measured so read the rules 6.7 px off every

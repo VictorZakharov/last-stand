@@ -88,13 +88,16 @@ export function settleRug(id: FurnitureId, p: Placement): void {
 }
 const landing = box((stair.x0 + stair.x1) / 2, LOFT.front - .7, stair.x1 - stair.x0, 1.4);
 const pegs = box(.7, -3.43, .64, .34);
+// The cloak reaches the floor. The press also reaches the rail and hat above it (homeLoft.pegRail).
+const rail = [box(1, -3.51, .9, .18), box(1, -3.36, .34, .34)];
 // Keep the largest tilted delivery case clear even before Odo brings it.
 const delivery = box(...inScene('records', [HOME_DELIVERY.x, HOME_DELIVERY.z]),
   1.1 * HOME_DELIVERY.scale, 1.24 * HOME_DELIVERY.scale);
 const fixed = [
   box((stair.x0 + stair.x1) / 2, (stair.foot + floor.z0) / 2, stair.x1 - stair.x0 + 0.12, stair.foot - floor.z0),
   box(1.2, -3.36, 6.8, 0.48), // window seat and back wall
-  ...[-0.52, 1.25, 3.25, 4.48].map(x => box(x, LOFT.front, 0.18, 0.18)),
+  // The 14 cm posts sit under the 18 cm beam, 2 cm forward of its centre (homeLoft).
+  ...[stair.x1 + .08, 1.25, 3.25, 4.48].map(x => box(x, LOFT.front - .07, .14, .14)),
   box(1.04, -1.15, 0.34, 0.34), box(4.05, 0.25, 1.1, 2.4), // candlestand, hearth
   box(-4, -0.75, 0.5, 0.4), box(3.8, -1.25, 0.5, 0.4),
   box(-3.8, 2, 0.65, 0.7), box(-4.05, 7.9, 0.88, 0.88), box(-3.65, 8.5, 0.34, 0.34),
@@ -218,12 +221,11 @@ function trapped(layout: Layout): string {
   return name ? 'Leave a path to the ' + name : '';
 }
 
-/** Whether a hero has no room to stand up from stool `id`. */
-function stoolShut(layout: Layout, id: FurnitureId, up: boolean, { grid }: Walk): boolean {
-  const [x, z] = stoolFront(position(layout, id)), wall = up ? loftFloor : floor;
-  // Stools aren't walk obstacles, but the hero cannot stand up inside the other stool.
-  // The nearest grid cell can be up to 10.6 cm away. Check the exact foot point too.
-  return grid[index(x, z)] !== 2 || x <= wall.x0 + HERO_RADIUS || x >= wall.x1 - HERO_RADIUS
+// Like seats.floorFree, ignore the seat itself at its exact foot point. The rounded walk grid
+// can lie inside a bed or armchair even when the hero has room to get up.
+function seatBlocked(layout: Layout, id: FurnitureId, up: boolean, [x, z]: [number, number]): boolean {
+  const wall = up ? loftFloor : floor;
+  return x <= wall.x0 + HERO_RADIUS || x >= wall.x1 - HERO_RADIUS
     || z <= wall.z0 + HERO_RADIUS || z >= wall.z1 - HERO_RADIUS
     || (up ? [pegs] : fixed).some(b => near(b, x, z, HERO_RADIUS))
     || furnitureIds.some(other => {
@@ -246,13 +248,30 @@ function canStand({ grid, bodies, up }: Walk, x: number, z: number): boolean {
   return grid[k] === 2 || grid[k - 1] === 2 || grid[k + 1] === 2 || grid[k - cols] === 2 || grid[k + cols] === 2;
 }
 
+const beds = furnitureIds.filter(id => id === 'bed' || id.endsWith('Bed'));
+const seats = [...stools, ...beds, 'spinet', 'wing', 'lancet', 'hart', 'thorn'] as const;
+
+/** Use the same alternate sides, bench position and two chair step lengths as seatSpot. */
+function seatShut(layout: Layout, id: FurnitureId, p: Placement, walk: Walk): boolean {
+  const blocked = (distance: number) => seatBlocked(layout, id, walk.up, offset(p, 0, distance));
+  if (furnishing(id).stool) {
+    const front = stoolFront(p);
+    return walk.grid[index(...front)] !== 2 || seatBlocked(layout, id, walk.up, front);
+  }
+  if (id === 'spinet') return blocked(.96) || blocked(.96 - .295);
+  if (beds.includes(id)) return blocked(.32 + .46) && blocked(-.32 - .46);
+  const edge = furnishing(id).d / 2 - .026;
+  return blocked(edge + .06) && blocked(edge + .02);
+}
+
 interface Hint { id?: FurnitureId; text: string }
 function warnings(layout: Layout): Hint[] {
   const found: Hint[] = [];
   for (const up of [false, true]) {
     const walk = walkable(layout, up), out = (p?: Placement) => p && !p.stored && !!p.loft === up;
-    for (const id of stools) {
-      if (out(position(layout, id)) && stoolShut(layout, id, up, walk)) {
+    for (const id of seats) {
+      const p = position(layout, id);
+      if (out(p) && seatShut(layout, id, p, walk)) {
         found.push({ id, text: 'No room to sit at the ' + furnishing(id).name });
       }
     }
@@ -323,7 +342,8 @@ export function problem(layout: Layout): string {
       const margin = f.rug ? -.001 : .025;
       if (b.x - w < loftFloor.x0 + margin || b.x + w > loftFloor.x1 + .001 ||
         b.z - d < loftFloor.z0 - .001 || b.z + d > loftFloor.z1 - margin) return 'Keep inside the loft railing';
-      if (!f.rug && [landing, pegs].some(a => !apart(a, b) && !apart(b, a))) return 'Keep the landing and pegs clear';
+      const fixtures = id === 'press' ? [landing, pegs, ...rail] : [landing, pegs];
+      if (!f.rug && fixtures.some(a => !apart(a, b) && !apart(b, a))) return 'Keep the landing and pegs clear';
     } else {
       if (Math.abs(b.x) + w > floor.x1 + .001 || b.z - d < floor.z0 || b.z + d > floor.z1) return 'Outside the walls';
       if (!f.rug && layout[id] && !(id === 'chess' && inChessNook(p)) && reserved.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';

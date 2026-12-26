@@ -120,8 +120,7 @@ const leaveDialog = () => root().querySelector('.ar-leave')!;
 const leaving = () => !leaveDialog().classList.contains('hidden');
 
 function promptExit(): void {
-  if (!step && !ghost) return close();
-  if (ghost) place();
+  if (!step) return close();
   select(null);
   leaveDialog().querySelector('span')!.textContent = loose().size
     ? 'Pieces in red will return to their last valid spots or storage when you save.'
@@ -165,7 +164,7 @@ function paint(): void {
   const angleLabel = turn.querySelector('.ar-angle')!;
   if (angleLabel.textContent !== degrees) angleLabel.textContent = degrees;
   button('save').disabled = !!ghost || !!placing();
-  button('record').disabled = button('save').disabled;
+  button('record').disabled = button('save').disabled || n > 0;
   turn.disabled = !selected || (!!placing() && !ghost);
   turn.classList.toggle('hidden', turn.disabled);
   button('undo').disabled = !step && !ghost && !placing();
@@ -255,11 +254,13 @@ function pickPlan(i: number): void {
   title().value = all[i]?.name ?? '';
   title().placeholder = 'Layout ' + (i + 1);
   button('load').disabled = !all[i];
-  plans().querySelector('.ar-note')!.textContent = all[i] ? 'Save slot replaces the saved layout.' : 'Name this room and save a copy.';
+  plans().querySelector('.ar-note')!.textContent = loose().size ? 'Move the red pieces before saving a slot.'
+    : all[i] ? 'Save slot replaces the saved layout.' : 'Name this room and save a copy.';
 }
 
 function planAction(action: 'load' | 'record'): void {
   if (!allowed() || slot !== saveSlot() || !arranging()) return;
+  if (action === 'record' && button('record').disabled) return;
   const note = plans().querySelector('.ar-note')!;
   if (confirming !== action && plansOf(G.profile)[chosen]) {
     confirming = action;
@@ -361,6 +362,10 @@ function showSection(section: 'furniture' | 'deliveries' | 'finishes' | 'plans')
 function select(id: FurnitureId | null): void {
   if (held) held.move(here());
   release();
+  if (id !== selected || !id) {
+    wheelSum = 0;
+    wheelTurned = -Infinity;
+  }
   selected = id;
   panel(false);
   refresh();
@@ -395,12 +400,25 @@ function commit(next: Layout, id = selected, blocked?: Placement): void {
   show(step + 1, id);
 }
 
+// Two pieces can trade places even though neither can occupy the other's last legal spot alone.
+function drop(id: FurnitureId, at: Placement): Layout {
+  const next = { ...layout(), [id]: at };
+  if (loose().size && problem(next)) {
+    for (const [other, pending] of loose()) {
+      if (other === id) continue;
+      const together = { ...next, [other]: pending };
+      if (!problem(together)) return together;
+    }
+  }
+  return next;
+}
+
 function preview(p: Placement): void {
   if (!selected) return;
   held ??= carry(selected, here());
   held.move(spin ? { ...p, turn: spin.turn } : p);
   ghost = p;
-  const next = { ...layout(), [selected]: p };
+  const next = drop(selected, p);
   warning = problem(next);
   hint = warning ? '' : newHint(next, layout(), selected);
   paint();
@@ -416,7 +434,7 @@ function place(): void {
   }
   const finish = spin, said = hint;
   if (warning) commit(layout(), selected, ghost);
-  else commit({ ...layout(), [selected]: ghost });
+  else commit(drop(selected, ghost));
   // (still said once it's down: a tap places a piece with no drag to read it in)
   hint = said;
   paint();
@@ -511,9 +529,9 @@ export function arrangeKeys(): void {
     return;
   }
   if (wasPressed('escape')) {
-    if (step || ghost) promptExit();
-    else if (drag || placing() || selected) select(null);
+    if (drag || placing() || selected) select(null);
     else if (!more().classList.contains('hidden')) panel(false);
+    else if (step) promptExit();
     else close();
   } else if (wasPressed('pageup')) switchFloor(true);
   else if (wasPressed('pagedown')) switchFloor(false);
@@ -618,6 +636,7 @@ screen({
       }
       e.preventDefault();
       e.stopPropagation();
+      if (!selected || button('rotate').disabled) return;
       const turns = wheelTurns(e);
       if (turns) rotate(turns);
     }, { capture: true, passive: false });

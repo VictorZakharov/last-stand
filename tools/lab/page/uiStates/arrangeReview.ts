@@ -3,14 +3,14 @@ import { Vec3 } from '../../../../src/engine/api/index.ts';
 import type { FurnitureId, Layout, Placement } from '../../../../src/furniture/data/furniture';
 import { hints, level, position, problem, readLayout } from '../../../../src/furniture/game/furniture';
 import { furnitureNode } from '../../../../src/furniture/world/furniture';
-import { writeHome } from '../../../../src/game/rooms';
+import { everyRoomReady, readyEveryRoom, writeHome } from '../../../../src/game/rooms';
 import { saveProfile } from '../../../../src/loot/profile';
 import { G } from '../../../../src/state';
 import { arrangeHome, arranging, ARRANGE_WHEEL } from '../../../../src/ui/screens/arrange/arrange';
 import { upstairs } from '../../../../src/ui/screens/arrange/plan';
 import type { Lab, Pictured } from '../lab';
 import { caught, type Found, type Steps } from '../uiKit';
-import { closeCuriosState, openCuriosState } from '../uiScreens';
+import { backOutside, intoHouse } from '../uiScreens';
 
 const pictures: Pictured[] = [];
 const root = () => document.querySelector<HTMLElement>('#arrange')!;
@@ -79,7 +79,7 @@ const drops: Drop[] = [
   { number: 12, id: 'press', to: at(1.53, -3.27, 0, true), layout: { blanket: stored() },
     expect: 'pegs', blocked: true },
   { number: 13, id: 'beacon', to: at(1.25, -1.82), expect: 'fixtures', blocked: true },
-  { number: 14, id: 'blanket', to: at(3.4, -1.96, 0, true), expect: 'Bed' },
+  { number: 14, id: 'blanket', to: at(3.4, -1.96, 0, true), expect: 'sit at the Bed' },
   { number: 15, id: 'wing', to: at(2.25, 10.85), expect: 'Regent' },
 ];
 
@@ -184,12 +184,22 @@ const STATE: Steps = {
   screen: '960x600@1',
   async open(lab) {
     pictures.length = 0;
+    // On --cold only the Homestead needs building. Let its worker finish before the door timer starts.
+    if (!everyRoomReady(['home'])) {
+      const until = window.__labClock.realNow() + 60000;
+      void readyEveryRoom(['home']);
+      while (!everyRoomReady(['home'])) {
+        if (window.__labClock.realNow() > until) throw new Error('Homestead build timed out');
+        await lab.step(1);
+        await window.__labClock.realFrame();
+      }
+    }
     const { furniture, furnitureOrders, homePlans } = G.profile;
     restore = () => Object.assign(G.profile, { furniture, furnitureOrders, homePlans });
+    await intoHouse(lab, 'home');
     G.profile.furnitureOrders = { beacon: 0, kettle: 0, spinet: 0, wing: 0 };
     G.profile.homePlans = [];
-    await openCuriosState(lab, true);
-    await lab.clickOn(document.querySelector('#curios .cu-arrange')!);
+    arrangeHome();
     await lab.step(5);
   },
   async check(canary, lab) {
@@ -214,7 +224,7 @@ const STATE: Steps = {
     if (arranging()) button('discard').click();
     restore();
     writeHome();
-    await closeCuriosState(lab);
+    await backOutside(lab);
     saveProfile(G.profile);
   },
   canary: caught({ name: 'partial wheel', what: 'turning on a fraction of a notch' }),
