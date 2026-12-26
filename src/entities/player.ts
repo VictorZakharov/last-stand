@@ -2319,7 +2319,7 @@ export class Player {
       if (this.gearComing && this.sitMotions.nearlyThere(this.gear.twoHanded)) {
         this.gearComing = false;
         this.model.setGear?.(this.drawnGear);
-        this.heroAsOne.joins();
+        this.heroAsOne.invalidate();
       }
       if (this.gearComing) this.putAway.hide(this.model.carried ?? [], 1);
       if (stowed > 0) {

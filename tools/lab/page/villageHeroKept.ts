@@ -4,7 +4,7 @@
 // all as they were. His weapon is taken off and put back on, and he must be drawn then exactly as a merge made whole
 // draws him at the same moment, with most of his slots kept. `canary` keeps a slot by its material alone
 // (`heroAsOne.stale`), so slots of him without his weapon stay as it goes back on: the frames must differ. A gear
-// change waits some frames before it merges him (#1113, `REBUILD_DELAY_FRAMES`), drawing his pieces meanwhile:
+// change waits some frames before it merges him (#1113, `REBUILD_DELAY_FRAMES`), its own pieces out of him meanwhile:
 // each change is waited out till he's merged (`untilMerged`), or the swap merged nothing and its canary went unseen.
 // The wait draws frames at one moment, never steps the game: stepped, the world moved on between the frames compared.
 import type { Lab } from './lab';
@@ -13,6 +13,8 @@ import { HERO_AS_ONE } from '../../../src/entities/models/heroAsOne';
 import { drawFrame, type Canvas } from './light';
 import { drawnWhole } from './gpuTurns';
 import * as renderer from '../../../src/core/renderer';
+import { apartPicture } from './heroApart';
+import { tileOf } from './ladderLook';
 import { viewBy } from './villageHallCull';
 import { RUST } from '../../../src/engine';
 import type { LightsChecked } from './villageLights';
@@ -117,11 +119,17 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     const line = `his ${slot} taken off and put on: ${slotsKept} slots kept, ${made} merged anew; `
       + `${apart} pixels apart from him merged whole (merged whole twice: ${pixelsApart(whole, again)}; `
       + `${whereApart(kept, whole)})`;
-    if (canary) return { lines: [line], problems: [], caught: apart > PIXELS_MOST, moments: [] };
+    // (seen only where they differ: which of him it is)
+    const moments = apart > PIXELS_MOST ? [{
+      label: `his ${slot} taken off and put on`,
+      tiles: [tileOf(kept, 'as kept'), tileOf(whole, 'merged whole'), tileOf(apartPicture(kept, whole), 'apart')],
+      notes: [line],
+    }] : [];
+    if (canary) return { lines: [line], problems: [], caught: apart > PIXELS_MOST, moments };
     const problems: string[] = [];
     if (apart > PIXELS_MOST) problems.push(`${line}: ${PIXELS_MOST} at most`);
     if (slotsKept <= made) problems.push(`${line}: most slots must be kept`);
-    return { lines: [line], problems, caught: null, moments: [] };
+    return { lines: [line], problems, caught: null, moments };
   } finally {
     HERO_AS_ONE.stale = stale;
     RUST.tune.shadowTurns = turns;

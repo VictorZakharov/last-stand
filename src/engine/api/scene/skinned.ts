@@ -39,6 +39,8 @@ export class Skeleton {
   boneMatrices: Float32Array;
   /** a number the stage keys the engine's skin by (a skeleton cloned is another) */
   version = 0;
+  /** how often its vertices were hung on other bones (`hang`): what's drawn on it is written again as this moves on */
+  hung = 0;
 
   /** A skeleton of `bones`, each with its inverse bind (made from where they stand now if none is given). */
   constructor(bones: Bone[] = [], boneInverses: Mat4[] = []) {
@@ -57,6 +59,15 @@ export class Skeleton {
     this.boneInverses.length = 0;
     for (const bone of this.bones) this.boneInverses.push(bone.matrixWorld.clone().invert());
     this.version++;
+  }
+
+  /** The vertices bound to bone `at` on, one bone for each of `bones`, moved by those from now on, each by the inverse
+   *  bind its place has. A mesh drawn on it is told by `redraw`; no buffer of it is written. */
+  hang(at: number, bones: readonly Bone[]): void {
+    bones.forEach((bone, step) => {
+      this.bones[at + step] = bone;
+    });
+    this.hung++;
   }
 
   /** Each bone put back where it stood when bound. */

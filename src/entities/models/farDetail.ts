@@ -109,7 +109,12 @@ export function casterGeometry(mesh: Mesh): Geometry | null {
   // (a hero's piece casts from the rung the sun's map holds, as his merged slots do: at the shadow's own 6 mm his
   // hands and hems cast 0.52M of the sun's 1.13M triangles with 63 partners round him)
   const sun = foeCaster.has(mesh) ? 0 : sunRung(0);
-  const use: CasterUse = foeCaster.has(mesh) ? 'foeShadow' : sun ? sun as 2 | 3 | 4 : 'shadow';
+  return casterFor(mesh, whole, foeCaster.has(mesh) ? 'foeShadow' : sun ? sun as 2 | 3 | 4 : 'shadow');
+}
+
+/** The geometry `mesh` casts from for `use`, `whole`'s own vertices under fewer triangles, or null till it's made and
+ *  handed over (asked for here). */
+function casterFor(mesh: Mesh, whole: Geometry, use: CasterUse): Geometry | null {
   const kept = castersFor(use);
   const known = kept.get(whole);
   if (known && handed.has(known)) return known;
@@ -410,8 +415,8 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
     return any;
   };
 
-  /** Whether `pair`'s mesh is drawn on its own now, asked again only as its layers change: come apart (a gear swap
-   *  sets his slots aside), its rungs not handed over are queued again. */
+  /** Whether `pair`'s mesh is drawn on its own now, asked again only as its layers change: come apart (a gear change
+   *  takes it out of his slots), its rungs not handed over are queued again. */
   const apartNow = (pair: Pair): boolean => {
     if (foe || !farPool.drawnApart) return true;
     const mask = pair.mesh.layers.mask;
@@ -585,13 +590,13 @@ function ownGeometry(pair: Pair): boolean {
   return true;
 }
 
-/** A pooled piece's shadow cast from the rung the sun's map holds (`sunRung`), as a merged slot's is: the pool casts
- *  nothing, and the piece's own record cast its whole geometry. Named on the geometry (`userData.caster`, read by
- *  the engine's draws), its mesh written again as it changes. */
+/** A pooled piece's shadow cast from the rung the sun's map holds (`sunRung`), of the shadow's own triangles there, as
+ *  his merged caster's are, so it casts alike merged or on its own: the pool casts nothing, and the piece's own record
+ *  cast its whole geometry. Named on the geometry (`userData.caster`, read by the engine's draws), its mesh written
+ *  again as it changes. */
 function castFromSunRung(pair: Pair, want: number): void {
   const sun = sunRung(want);
-  const rung = sun ? rungGeometry(pair, sun) : pair.whole;
-  const caster = rung === pair.whole ? undefined : rung;
+  const caster = sun ? casterFor(pair.mesh, pair.whole, sun as 2 | 3 | 4) ?? undefined : undefined;
   if (pair.whole.userData.caster === caster) return;
   pair.whole.userData.caster = caster;
   pair.mesh.redraw();

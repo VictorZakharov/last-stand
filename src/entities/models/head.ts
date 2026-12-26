@@ -11,6 +11,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { lod, heroDetail } from './armor';
 import { part } from './rig';
 import { sameKitMaterial } from './kitTwin';
+import { fineRungs } from './fineRungs';
 import { Sculpt } from './shapes';
 import { clamp, lerp, mulberry } from '../../util';
 import { faceCanvases, faceGrid, readCtx2d } from '../../core/textures';
@@ -591,6 +592,9 @@ export function* headSteps(
   const face = part(shapes.skin, skin, head);
   face.name = 'face';
 
+  // (a head's features are millimetres: its pieces go coarse by a finer error than the body's, shadowDetail.ts)
+  fineRungs(face.geometry, 'face');
+
   // --- eyes: glossy balls in the sockets behind the lids, and lashes along the upper lids
   // (a deep-set eye's shine softer: a sharp one on a dark iris reads as a marble)
   const eyeMat = kit.std({ map: eyeMap(F.iris, LOOKS[who].eyeShade), roughness: F.mageFeatures ? 0.135 : LOOKS[who].eyeShade ? 0.2 : 0.08 });
@@ -603,6 +607,7 @@ export function* headSteps(
     m.castShadow = false;
     // (turned in its socket by a glance, models/glance.ts)
     m.name = 'eye';
+    fineRungs(m.geometry);
     eyes.push(m);
   }
   // (a deep-set eye's lashes are painted: a strip reads as a line drawn round the eye)
@@ -610,7 +615,11 @@ export function* headSteps(
 
   // --- ears
   const earAo = LOOKS[who].ao ?? 0, earMat = plainSkin(kit, who, earAo > 0);
-  for (const ear of shapes.ears) part(ear, earMat, head).name = 'ear';
+  for (const ear of shapes.ears) {
+    const m = part(ear, earMat, head);
+    m.name = 'ear';
+    fineRungs(m.geometry);
+  }
 
   const surface = surfaceOf(g);
 
@@ -654,6 +663,7 @@ export function* headSteps(
     yield;
     const beard = shapes.beard!;
     beards.push(part(beard.volume, skin, head));
+    fineRungs(beards[0].geometry);
     // (the tufts in the painted beard's colour, darker than the scalp's locks; their strands dense)
     // (a kit copy: a plain clone took its hood shade's uniform through JSON, a vector no longer, and the sage's hood threw on it)
     tuftMat = Object.assign(kitCopy(cards), { map: strandMap(true), roughness: 0.85, color: hairCol.clone().multiplyScalar(1.2 / hk) });
@@ -1652,5 +1662,8 @@ export function buildNeck(neckJoint: Node, kit: MaterialKit, who: FaceId, len: n
   mat.roughness = LOOKS[who].ao ? 0.88 : 0.6;
   const meshes = headJoint ? new Sculpt().skin(g, mat, neckJoint, headJoint, len * 0.35, len).build() : [part(g, mat, neckJoint)];
   // (named, so a probe or a tool can find it: tools/lab neck)
-  for (const m of meshes) m.name = 'neck';
+  for (const m of meshes) {
+    m.name = 'neck';
+    fineRungs(m.geometry);
+  }
 }

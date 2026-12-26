@@ -13,6 +13,8 @@ export interface Detail {
   /** a rung of the screen's ladder (`heroLadder.ts`): as few triangles as `error` allows, a piece smaller than it
    *  let go whole (meshoptimizer's `Prune`), the grid taken where it gives fewer */
   rung?: boolean;
+  /** a rung's hold on a piece's looks, as a share of what the rung lets them be off by (1 unset: `LOOK_WEIGHTS`) */
+  looks?: number;
 }
 
 /** the most of its triangles a simplified piece may keep to be worth keeping */
@@ -56,64 +58,89 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
   return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
 }
 
-/** a point's place and looks are taken as the same within this (m, and a colour's or a map place's unit) */
+/** a point's place is taken as the same within this (m), and its looks within `LOOK_WITHIN` (their own units) */
 const WELD_WITHIN = 1e-5;
+const LOOK_WITHIN = 1e-3;
 
-/** A piece's points welded by their place: its triangles over the welded points alone, those points' places and
- *  looks, and for each the point it stands for. */
+/** A piece's points joined where they're alike in place and looks: its triangles over the joined points alone, those
+ *  points' places and looks, and for each the point it stands for. */
 export interface Welded {
   index: Uint32Array;
   positions: Float32Array;
   looks: Looks;
-  /** each welded point's own point among the piece's */
+  /** each joined point's own point among the piece's */
   back: Uint32Array;
+  /** each joined point's place, as the first joined point standing there: twins across a hard edge or a map's seam
+   *  share it */
+  place: Uint32Array;
 }
 
-/** `index` over its points welded by their place, each place the first point there's looks, and the triangles left of
- *  no size dropped: a merged hero's pieces with no index of their own (each triangle its own three points) differ in
- *  their looks corner by corner, and welded only where those matched too, his heaviest gave up none. The welded points
- *  are a buffer of their own: left among their twins in the piece's, the simplifier took each place's twins for a seam
- *  and collapsed nothing. */
+/** `rows`' distinct rows of `width` whole numbers: for each row the number of the first like it among the distinct,
+ *  and each distinct row's own first row. Keyed by a hash, each bucket's rows compared: a string key a point was most
+ *  of a hero's rungs' time, on the page and in the worker. */
+function distinctRows(rows: Int32Array, width: number): { to: Uint32Array; firsts: number[] } {
+  const count = rows.length / width;
+  const byHash = new Map<number, number[]>();
+  const to = new Uint32Array(count);
+  const firsts: number[] = [];
+  const alike = (one: number, row: number): boolean => {
+    for (let at = 0; at < width; at++) if (rows[firsts[one] * width + at] !== rows[row * width + at]) return false;
+    return true;
+  };
+  for (let row = 0; row < count; row++) {
+    let hash = 0;
+    for (let at = 0; at < width; at++) hash = Math.imul(hash ^ rows[row * width + at], 73856093) ^ (hash >>> 15);
+    const bucket = byHash.get(hash);
+    let one = bucket?.find((earlier) => alike(earlier, row));
+    if (one === undefined) {
+      one = firsts.length;
+      firsts.push(row);
+      if (bucket) bucket.push(one);
+      else byHash.set(hash, [one]);
+    }
+    to[row] = one;
+  }
+  return { to, firsts };
+}
+
+/** `index` over its points joined where both their place and their looks are alike, and the triangles left of no size
+ *  dropped. A merged hero's pieces with no index of their own (each triangle its own three points) are joined where
+ *  their surface is smooth, and keep a point a look at a hard edge or a map's seam: joined there too, each place took
+ *  its first point's looks, and a rung's straps lost their faces' own normals and their picture (40 to 70% of the
+ *  warrior's leather shaded as another face, his wrists' wraps as cords, his pouch's flap bright orange, the nearest
+ *  hero always). Twins at one place are given it to the last bit, as the simplifier finds them by it. The joined
+ *  points are a buffer of their own: left among their twins in the piece's, it took each place's twins for a seam and
+ *  collapsed nothing. */
 export function welded(index: Uint32Array, positions: Float32Array, looks: Looks): Welded {
   const points = positions.length / 3;
-  // (keyed by a hash of the snapped place, each bucket's points compared: a string key a point was most of a
-  // hero's rungs' time, on the page and in the worker)
-  const byPlace = new Map<number, number[]>();
-  const to = new Uint32Array(points);
-  const back: number[] = [];
-  const snapped = new Int32Array(points * 3);
-  for (let at = 0; at < snapped.length; at++) snapped[at] = Math.round(positions[at] / WELD_WITHIN);
-  const same = (one: number, point: number): boolean => {
-    const first = back[one] * 3;
-    const second = point * 3;
-    return snapped[first] === snapped[second] && snapped[first + 1] === snapped[second + 1]
-      && snapped[first + 2] === snapped[second + 2];
-  };
+  const width = 3 + LOOK_FLOATS;
+  const snapped = new Int32Array(points * width);
   for (let point = 0; point < points; point++) {
-    const key = Math.imul(snapped[point * 3], 73856093) ^ Math.imul(snapped[point * 3 + 1], 19349663)
-      ^ Math.imul(snapped[point * 3 + 2], 83492791);
-    const bucket = byPlace.get(key);
-    let one = bucket?.find((earlier) => same(earlier, point));
-    if (one === undefined) {
-      one = back.length;
-      back.push(point);
-      if (bucket) bucket.push(one);
-      else byPlace.set(key, [one]);
+    for (let axis = 0; axis < 3; axis++) {
+      snapped[point * width + axis] = Math.round(positions[point * 3 + axis] / WELD_WITHIN);
     }
-    to[point] = one;
+    for (let look = 0; look < LOOK_FLOATS; look++) {
+      snapped[point * width + 3 + look] = Math.round(looks[point * LOOK_FLOATS + look] / LOOK_WITHIN);
+    }
   }
+  const { to, firsts: back } = distinctRows(snapped, width);
+  const places = new Int32Array(back.length * 3);
+  back.forEach((point, one) => places.set(snapped.subarray(point * width, point * width + 3), one * 3));
+  const standing = distinctRows(places, 3);
+  const place = standing.to.map((at) => standing.firsts[at]);
   const kept: number[] = [];
   for (let at = 0; at < index.length; at += 3) {
     const [a, b, c] = [to[index[at]], to[index[at + 1]], to[index[at + 2]]];
-    if (a !== b && b !== c && a !== c) kept.push(a, b, c);
+    if (place[a] !== place[b] && place[b] !== place[c] && place[a] !== place[c]) kept.push(a, b, c);
   }
   const placed = new Float32Array(back.length * 3);
   const looked = new Float32Array(back.length * LOOK_FLOATS);
   back.forEach((point, one) => {
-    placed.set(positions.subarray(point * 3, point * 3 + 3), one * 3);
+    const stands = back[place[one]];
+    placed.set(positions.subarray(stands * 3, stands * 3 + 3), one * 3);
     looked.set(looks.subarray(point * LOOK_FLOATS, (point + 1) * LOOK_FLOATS), one * LOOK_FLOATS);
   });
-  return { index: Uint32Array.from(kept), positions: placed, looks: looked, back: Uint32Array.from(back) };
+  return { index: Uint32Array.from(kept), positions: placed, looks: looked, back: Uint32Array.from(back), place };
 }
 
 /** the most a connected part is simplified by: this share of its box's least side */
@@ -186,9 +213,10 @@ function partSides(positions: Float32Array, rootOf: (point: number) => number): 
  *  59k on rung 4, the warrior's hands whole. At 4 mm the staff's gold bands, open rings 8 cm across round a haft a few millimetres
  *  narrower, went from 16 sides to 8, their flats sank in the haft and the bands were gone; the quivers' rims and the
  *  axes' edges likewise, on the nearest heroes' first rung (#1589). A part smaller than the error every way stays with
- *  the rung's own, which lets it go (`Prune`). The groups come largest error first. */
+ *  the rung's own, which lets it go (`Prune`). The groups come largest error first. `corners`: the same triangles by
+ *  other corners, which the groups are given by (a piece's own, where `index` joins those at one place). */
 export function partsBySize(index: Uint32Array, positions: Float32Array, error: number,
-  first = FIRST_RUNG_ERROR): PartGroup[] {
+  corners = index): PartGroup[] {
   const points = positions.length / 3;
   const rootOf = partRoots(index, points);
   const { least, most } = partSides(positions, rootOf);
@@ -196,12 +224,12 @@ export function partsBySize(index: Uint32Array, positions: Float32Array, error: 
     if (most[root] < error) return 0;
     const allowed = least[root] * PART_SHARE;
     let halvings = 0;
-    while (halvings <= HALVINGS && first / 2 ** halvings > allowed) halvings++;
+    while (halvings <= HALVINGS && FIRST_RUNG_ERROR / 2 ** halvings > allowed) halvings++;
     return halvings;
   };
   const byHalvings: number[][] = Array.from({ length: HALVINGS + 2 }, () => []);
   for (let at = 0; at < index.length; at += 3) {
-    byHalvings[halvingsOf(rootOf(index[at]))].push(index[at], index[at + 1], index[at + 2]);
+    byHalvings[halvingsOf(rootOf(index[at]))].push(corners[at], corners[at + 1], corners[at + 2]);
   }
   const groups: PartGroup[] = [];
   byHalvings.forEach((triangles, halvings) => {
@@ -217,37 +245,43 @@ export function partsBySize(index: Uint32Array, positions: Float32Array, error: 
  *  piece of faces that share no vertices needs, whichever keeps fewer. */
 function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
   detail: Detail, looks: Looks | null): Uint32Array | null {
-  const count = index.length;
-  const flags: ('ErrorAbsolute' | 'Prune')[] = ['ErrorAbsolute', 'Prune'];
-  // (over its points welded by their place: a procedural piece's faces each have their own, and the simplifier
-  // collapses no edge across such a split, so 6 cm of error kept 38% of a hero, 42 to 46k)
-  const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error);
-  let fewer: Uint32Array;
-  if (looks) {
-    const joined = welded(index, positions, looks);
-    const kept: Uint32Array[] = partsBySize(joined.index, joined.positions, detail.error).map((group) => {
-      if (!group.error) return group.index;
-      // (a group all of whose triangles weld to no size keeps none: the simplifier asserts on a target past them)
-      const target = Math.min(3, group.index.length);
-      const [over] = simplify.simplifyWithAttributes(group.index, joined.positions, 3, joined.looks,
-        LOOK_FLOATS, weights, null, target, group.error, flags);
-      return over;
-    });
-    const all = new Uint32Array(kept.reduce((sum, part) => sum + part.length, 0));
-    let at = 0;
-    for (const part of kept) {
-      all.set(part, at);
-      at += part.length;
-    }
-    fewer = all.map((one) => joined.back[one]);
-  } else {
-    [fewer] = simplify.simplify(index, positions, 3, 3, detail.error, flags);
+  const fewer = looks ? rungByLooks(simplify, index, positions, detail, looks)
+    : rungByShape(simplify, index, positions, detail);
+  return fewer.length <= index.length * WORTH_UNDER ? fewer : null;
+}
+
+/** A rung of a piece with looks: each of its parts simplified at its own error (`partsBySize`), over its points joined
+ *  where they're alike (`welded`). Across a hard edge or a map's seam the simplifier collapses the twins together and
+ *  each side keeps looks of its own (`Permissive`): without it no edge across such a split goes, and 6 cm of error
+ *  kept 38% of a hero, 42 to 46k. */
+function rungByLooks(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
+  { error, looks: held = 1 }: Detail, looks: Looks): Uint32Array {
+  const weights = LOOK_WEIGHTS.map((weight) => (weight * error) / held);
+  const joined = welded(index, positions, looks);
+  const byPlace = joined.index.map((one) => joined.place[one]);
+  const kept = partsBySize(byPlace, joined.positions, error, joined.index).map((group) => {
+    if (!group.error) return group.index;
+    // (a group all of whose triangles weld to no size keeps none: the simplifier asserts on a target past them)
+    const target = Math.min(3, group.index.length);
+    const [over] = simplify.simplifyWithAttributes(group.index, joined.positions, 3, joined.looks,
+      LOOK_FLOATS, weights, null, target, group.error, ['ErrorAbsolute', 'Prune', 'Permissive']);
+    return over;
+  });
+  const all = new Uint32Array(kept.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of kept) {
+    all.set(part, at);
+    at += part.length;
   }
-  // (by a grid only where the surface gave up little and has no looks of its own to lose: faces sharing no vertices)
-  if (!looks && fewer.length > count * 0.5) {
-    const scale = Math.max(simplify.getScale(positions, 3), 1e-6);
-    const [sloppy] = simplify.simplifySloppy(index, positions, 3, null, 3, detail.sloppy / scale);
-    if (sloppy.length < fewer.length) fewer = sloppy;
-  }
-  return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
+  return all.map((one) => joined.back[one]);
+}
+
+/** A rung of a piece with no looks to lose: by its surface, or by a grid of its points where that gave up little
+ *  (faces sharing no vertices). */
+function rungByShape(simplify: Simplifier, index: Uint32Array, positions: Float32Array, detail: Detail): Uint32Array {
+  const [fewer] = simplify.simplify(index, positions, 3, 3, detail.error, ['ErrorAbsolute', 'Prune']);
+  if (fewer.length <= index.length * 0.5) return fewer.slice();
+  const scale = Math.max(simplify.getScale(positions, 3), 1e-6);
+  const [sloppy] = simplify.simplifySloppy(index, positions, 3, null, 3, detail.sloppy / scale);
+  return (sloppy.length < fewer.length ? sloppy : fewer).slice();
 }

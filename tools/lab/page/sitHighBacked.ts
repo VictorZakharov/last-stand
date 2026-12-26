@@ -119,8 +119,8 @@ export async function sitHighBacked(
   if (!piecesCaught) wrong('the canary (his body taken apart) was missed');
 }
 
-/** The frames his merged body (`models/heroAsOne.ts`) is taken apart on once he's up: his wrists' wraps and the shine
- *  in his eyes go with it, and come back as he's merged again. */
+/** The frames his merged body (`models/heroAsOne.ts`) is taken apart on once he's up: every piece of him drawn on its
+ *  own, where what he carries alone should come back. */
 class PiecesSeen {
   apart = 0;
   everWhole = false;
@@ -135,9 +135,10 @@ class PiecesSeen {
   /** Whether a body taken apart is seen: the canary, once the rest is read. */
   async caught(): Promise<boolean> {
     const read = this.apart;
-    this.lab.player.heroAsOne.invalidate();
+    this.lab.player.heroAsOne.pause();
     await this.lab.step(1);
     this.observe();
+    this.lab.player.heroAsOne.resume();
     const caught = this.apart > read;
     this.apart = read;
     return caught;

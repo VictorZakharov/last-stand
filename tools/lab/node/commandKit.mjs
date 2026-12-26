@@ -1,6 +1,6 @@
 // What the lab's commands share on the Node side (tools/lab): the set-up from the options, a result as text and
 // its problems, the sheets and pictures a command writes. Each command's own work is in node/commands/.
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEVICES, screenPlaying } from './devices.mjs';
 import { labError } from './errors.mjs';
@@ -252,6 +252,23 @@ function pictureList(written, dir) {
   const where = relative(REPO, dir);
   if (written.length <= PICTURES_NAMED) return `pictures in ${where}: ${written.join(', ')}`;
   return `${written.length} pictures in ${where}: ${written[0]} to ${written[written.length - 1]}`;
+}
+
+/** Each picture of each side's moments written whole beside the sheet (the sheet shrinks them):
+ *  `<moment>-<view>.png`, an A/B's other side's under its prefix. */
+export function writeTiles(results, dir) {
+  mkdirSync(dir, { recursive: true });
+  const written = [];
+  for (const [side, result] of results) {
+    for (const moment of result?.moments ?? []) {
+      for (const tile of moment.tiles) {
+        const name = `${side.filePrefix ?? ''}${moment.label}-${tile.view}.png`.replaceAll(/[:,]/g, '');
+        writeFileSync(join(dir, name), Buffer.from(tile.png.split(',')[1], 'base64'));
+        written.push(name);
+      }
+    }
+  }
+  return written;
 }
 
 /** Each side's text under its name, and the sheet of the moments they pictured, written in `dir` (when any did). */

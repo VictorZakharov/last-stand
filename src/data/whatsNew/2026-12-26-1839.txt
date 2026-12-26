@@ -1,0 +1,1 @@
+Changing gear no longer flickers your hero; the mage's hood trim is back
