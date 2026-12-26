@@ -28,6 +28,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   login, attached with the production guard to each context (`newContext` in `side.mjs`): a page of the lab's
   reaches no host but its own. On the lent laptops each refused picture was an error in the page, and every
   `lab ui` there failed "3 errors in the page".
+- `bootAgain.mjs`: a boot that lost files to `ERR_INSUFFICIENT_RESOURCES` is booted once more, as one the GPU gave
+  nothing is: it gives up in the warm-ups, which weren't tried again, and six runs of the castle's checks on busy PCs
+  ended so with nothing measured. It says so in a line; a boot hung with every file come still fails.
 - `checkProgress.mjs`: `lab check` says each busy session's task, its time against its usual and what it's doing
   every 30 s, and gives up a task gone hung (its session closed at most 15 s and opened afresh), so a check ends: a
   job's line came only as it ended, and two checks on the lent PCs said nothing past their first line in 10 and 20

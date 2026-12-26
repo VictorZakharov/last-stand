@@ -8,7 +8,7 @@ import { talkFilmed } from './talkCam';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CAMERA } from '../data/balance';
-import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, ROOM_IDS, sameScene, sceneOf, TROPHIES, type RoomId } from '../data/houses';
+import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, sameScene, sceneOf, TROPHIES, type RoomId } from '../data/houses';
 import { circletOnShow } from '../world/trophies/circlet';
 import { medallionOnShow } from '../world/trophies/medallion';
 import { BIOMES, BIOME_IDS, bossesOf, rungBoss } from '../data/biomes';
@@ -47,7 +47,7 @@ import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
-import { finishRoom, folkOf, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
+import { finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -276,16 +276,17 @@ function withRoom(id: RoomId, go: () => void): void {
 
 /** Every house's room built and readied, its folk seated, no bar, and every room kept (the lab's boot, which readies
  *  everything at once: its commands walk in and read a room or a villager in the same task, from anywhere; a room
- *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room); `only`
- *  those rooms alone (a lab check that reads one house's room and nothing of the others'). */
-export function readyEveryRoom(only: readonly RoomId[] = ROOM_IDS): Promise<void> {
+ *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room), but
+ *  Highwarden's two (`LAB_READIES`); `only` those rooms alone (a lab check that reads one house's room and nothing of
+ *  the others'). */
+export function readyEveryRoom(only: readonly RoomId[] = LAB_READIES): Promise<void> {
   pinRooms(true);
   const scenes = [...new Set(only.map(sceneOf))];
   return Promise.all(scenes.map((id) => roomComing(id, false))).then(() => undefined);
 }
 
 /** Whether every house's room is ready (the lab's boot waits for it with every need). */
-export const everyRoomReady = (only: readonly RoomId[] = ROOM_IDS): boolean => only.every(roomReady);
+export const everyRoomReady = (only: readonly RoomId[] = LAB_READIES): boolean => only.every(roomReady);
 /** `readyEveryRoom` and `everyRoomReady` by their old names, which the lab's page code calls on main's side of an
  *  A/B too (tools/lab/page/pipelinesFolk.ts) */
 export const seatEveryFolk = readyEveryRoom;
