@@ -186,8 +186,9 @@ yard's back corner, the fence there buried 0.86 m deep and a shot at the corner 
   village's level): stones of two sizes in sand, wet to a hand over the water. It costs the rest of the ground one compare.
 - **The water** (`engine/looks/river.ts`) takes the distance to the bank from the strip's colour. The noise cell returns
   its value and both derivatives together. Rotate the cross waves' slope back into the river's frame before turning
-  the combined slope into world space. The same downstream coordinates carry the broken reflections and the foam
-  around `GREAT`'s stones. Check `lab villageabove --only river,trout --hour 11` for the wakes and the fish through them.
+  the combined slope into world space. An eddy bends the current. Away from the rocks only crossing wave tips
+  break white. A separate noise texture stretched 11:1 downstream made straight parallel streaks, especially when
+  seen from the bank. Check both angles with `lab villageabove --only river --hour 11 --film`.
 - **It runs, and it answers who wades** (`world/river/water.ts`): each foot sets off a ring where it comes down, a hero leaves
   a wake drawn off downstream, with splashes and a sound of their own (`core/sounds/wade.ts`).
 - **What grows in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, on the GPU.
