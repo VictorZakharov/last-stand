@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { assetProblem, isBinary } from '../standards/assets.mjs';
+import { mayCallEngine, unnamedEngineCalls } from '../standards/engineCalls.mjs';
 import { deadPaths, pathsIn, treeOf } from '../standards/notePaths.mjs';
 import { isNote, MOST, sizeProblem } from '../standards/notesSize.mjs';
 import { readsShaders, reversedSmoothsteps, shaderSwitches, templateLiterals } from '../standards/shaders.mjs';
@@ -89,6 +90,58 @@ test('shaders: a .wgsl file is read whole; built and test files aren\'t read', (
 test('shaders: template literals are found past strings, comments and nested expressions', () => {
   const parts = templateLiterals("const q = '`'; // `\nconst t = `a${f({ b: `c` })}d`;").map((part) => part.text);
   assert.deepEqual(parts, ['a', 'c', 'd']);
+});
+
+/** the lines of `source` the engine-calls rule names */
+const unnamedAt = (source) => unnamedEngineCalls(source).map((problem) => problem.line);
+
+test('engine-calls: a call written whole passes, in quotes too, as does what only looks like one', () => {
+  assert.deepEqual(unnamedAt([
+    'import type { Engine, Legs } from \'./pkg/bulwark\';',
+    'engine.set_quality(4);',
+    'engine[\'set_quality\'](4);',
+    '// engine[name](4), and engine as any',
+    'const said = \'engine[name]\';',
+    'const bodies: Legs[] = [];',
+    'bodies[at].feet();',
+    'const calls = Object.getPrototypeOf(engine) as Record<string, unknown>;',
+    'const lab = engine as unknown as { ui_faults(): string };',
+    'type Free = Pick<Engine, \'set_quality\' | \'resize\'>;',
+  ].join('\n')), []);
+});
+
+test('engine-calls: a call by a name made as the page runs is named, on its line', () => {
+  const calls = [
+    'engine[name](4)',
+    'this.core.engine[`set_${what}`](4)',
+    'engine?.[name]?.(4)',
+    'engine![name](4)',
+    '(engine as any)[name](4)',
+    '(engine as { [name: string]: Call })[name](4)',
+    'const calls = engine as unknown as Record<string, Call>;',
+    'const name = asked as keyof Engine;',
+    'Reflect.get(this.core.engine, name)',
+  ];
+  for (const call of calls) {
+    assert.deepEqual(unnamedAt(`const quality = 4;\n${call}`), [2], call);
+  }
+});
+
+test('engine-calls: the engine is known by its type, whatever the file calls it', () => {
+  const typed = 'import type { Engine as Drawn, Legs } from \'../engine/pkg/bulwark\';\n';
+  assert.deepEqual(unnamedAt(`${typed}function ask(held: Drawn, name: keyof Drawn) { held[name](); }`), [2, 2]);
+  assert.deepEqual(unnamedAt(`${typed}get handle(): Drawn { return this.handle![name]; }`), [2]);
+  assert.deepEqual(unnamedAt('import init, * as module from \'../../engine/pkg/bulwark.js\';\nmodule[name]();'), [2]);
+  assert.deepEqual(unnamedAt('let made: import(\'./pkg-webgl/bulwark-webgl\').Engine;\nmade[name]();'), [2]);
+  assert.deepEqual(unnamedAt('const held = [1];\n// (no engine)\nheld[at] = 2;'), []);
+});
+
+test('engine-calls: every script is read but the engine\'s builds', () => {
+  assert.equal(mayCallEngine('src/engine/pkg/bulwark.js'), false);
+  assert.equal(mayCallEngine('src/engine/pkg-webgl/bulwark-webgl.js'), false);
+  assert.equal(mayCallEngine('tools/lab/headless/engine.mjs'), true);
+  assert.equal(mayCallEngine('src/engine/bridge.ts'), true);
+  assert.equal(mayCallEngine('docs/agents/engine-build.md'), false);
 });
 
 test('note-paths: paths in backticks are read; patterns, placeholders, Bulwark\'s and built files aren\'t', () => {
