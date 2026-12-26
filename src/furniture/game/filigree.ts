@@ -3,6 +3,7 @@
 import { additive } from '../../core/effectGlow';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { Mesh, ring, Vec3, type Node } from '../../engine/api/index.ts';
+import { plane } from '../../engine/api/shapes/index.ts';
 import { lightStrip } from '../../fx/lightStrip';
 import { G } from '../../state';
 
@@ -34,7 +35,7 @@ function makeDial(kind: Dial) {
   material.map = artFor(kind);
   // The nearest marks are 118 or 142 px from the centre of the 512px
   // painting. Leave 30px for the halo, skip the empty middle and corners.
-  const face = new Mesh(ring(kind === 'corona' ? .17 : .215, .5, 48), material);
+  const face = new Mesh(kind === 'whale' ? plane(1, 1) : ring(kind === 'corona' ? .17 : .215, .5, 48), material);
   face.visible = false;
   face.name = 'Homestead ' + kind;
   return { mesh: face, mat: material, dispose() { material.dispose(); face.geometry.dispose(); } };
@@ -117,10 +118,11 @@ export function dial(owner: Node, restore: (() => void)[], kind: Dial, y: number
   const { mesh: face, mat: material } = dialFor(kind);
   owner.localToWorld(face.position.set(0, y, z));
   attach(face, restore);
-  return (diameter: number, turn: number, opacity: number) => {
+  return (diameter: number, turn: number, opacity: number, x = 0, lift = 0) => {
+    if (kind === 'whale') owner.localToWorld(face.position.set(x, y + lift, z));
     face.visible = owner.visible && opacity > .001;
     face.scale.setScalar(diameter);
-    if (kind === 'corona') face.quaternion.copy(G.camera.quaternion);
+    if (kind === 'corona' || kind === 'whale') face.quaternion.copy(G.camera.quaternion);
     else {
       owner.getWorldQuaternion(face.quaternion);
       if (kind === 'compass') face.rotateX(-Math.PI / 2);

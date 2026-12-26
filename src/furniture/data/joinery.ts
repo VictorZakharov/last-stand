@@ -39,11 +39,16 @@ export type Pavilion = typeof birds[number];
 
 // The existing commissions keep their prices. The same verb appears on the card and at home.
 export const mechanisms = {
+  apothecary: { verb: 'Brew spring', tall: 1.39 },
   beacon: { verb: 'Kindle starlight', tall: 1.63 },
   clock: { verb: 'Strike twelve', tall: 2.36 },
+  harp: { verb: 'Sweep the strings', tall: 1.74 },
+  music: { verb: 'Free the songbird', tall: 1.46 },
   orrery: { verb: 'Wind the planets', tall: 1.65 },
+  telescope: { verb: 'Find the sky whale', tall: 1.76 },
   tideGlobe: { verb: 'Chart a course', tall: 1.31 },
   voyager: { verb: 'Set sail', tall: 1.64 },
+  wheel: { verb: 'Spin sun silk', tall: 1.31 },
 };
 export type Mechanism = keyof typeof mechanisms;
 export const mechanismIds = Object.keys(mechanisms) as Mechanism[];

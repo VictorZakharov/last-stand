@@ -15,6 +15,7 @@ import { tapAudio } from './audioLoadTap';
 import { useOf } from '../../../src/game/villageUses';
 import { standAt } from './decorStand';
 import { isShown } from './geometry';
+import type { Mechanism } from '../../../src/furniture/data/joinery';
 import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 
 /** frames given to a change (a finish's maps, a pipeline) before the next phase is timed */
@@ -56,14 +57,18 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
   lines.push(`finishes changed: ${took[CHANGES / 2].toFixed(1)} ms (median of ${CHANGES}), `
     + `${took[CHANGES - 1].toFixed(1)} at most`);
   // Older commits have no winding actions. Leave their original phases comparable.
-  if (villageObject('clock')) {
-    const positions = { clock: 0, voyager: -1.25, orrery: 1.18, tideGlobe: 2.54, beacon: -2.56 };
+  const layouts: [string, Partial<Record<Mechanism, number>>][] = [
+    ['', { clock: 0, voyager: -1.25, orrery: 1.18, tideGlobe: 2.54, beacon: -2.56 }],
+    ['workshop ', { telescope: 0, harp: -1.23, wheel: 1.34, apothecary: -2.45, music: 2.52 }],
+  ];
+  for (const [label, positions] of layouts) {
+    if (!villageObject(Object.keys(positions)[0])) continue;
     const pieces = Object.entries(positions);
     const layout = Object.fromEntries(pieces.map(([id, x]) => [id, { x, z: 6.75, turn: 0 }]));
     showFurniture(room, {});
     await standAt(lab, 0, 7.86, Math.PI);
     await lab.step(SETTLE);
-    phases.push(await time('same view, orders stored', () => ({})));
+    phases.push(await time('same view, ' + label + 'orders stored', () => ({})));
     // This layout bypasses the door. Ask the same worker for the five packs
     // before placing them, so a fallback painting on the page can't pass silently.
     const ids = Object.keys(positions) as (keyof typeof positions)[];
@@ -77,21 +82,22 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
       const piece = furnitureNode(id as keyof typeof positions);
       if (!isShown(piece) || !piece.children.length || villageObject(id)?.away?.()) throw new Error('Missing ' + id);
     }
-    phases.push(await time('same view, five orders idle', () => ({})));
+    phases.push(await time('same view, ' + label + 'five orders idle', () => ({})));
     const use = (id: string) => {
       const object = villageObject(id)!;
       useOf(object.use).use(object);
     };
     // Include the press and the first upload, the peak and the tail. Check at 1.4 s
     // when even the clock's late projection must be visible.
-    const layers = { clock: 1, voyager: 1, orrery: 2, tideGlobe: 2, beacon: 1 };
+    const layers: Record<Mechanism, number> = { telescope: 2, music: 1, wheel: 1, harp: 1, apothecary: 1,
+      clock: 1, voyager: 1, orrery: 2, tideGlobe: 2, beacon: 1 };
     const firstUse = new Set<Mesh>();
     const context = audioContext();
     if (!context) throw new Error('No live audio for the Homestead');
     const sounds = new Set<AudioBuffer>();
     const frameMs = window.__labClock.frame;
     for (const group of [...ids.map(id => [id]), ids]) {
-      const name = group.length === 1 ? group[0] : 'all five';
+      const name = group.length === 1 ? group[0] : label + 'all five';
       const expected = group.reduce((sum, id) => sum + layers[id], 0);
       phases.push(await time('same view, ' + name + ' active', f => {
         if (f === 0) {
@@ -133,7 +139,7 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
       await lab.step(45);
       if (effects() !== idle) throw new Error(name + ': furniture effects outlived use');
     }
-    phases.push(await time('same view, five orders settled', () => ({})));
+    phases.push(await time('same view, ' + label + 'five orders settled', () => ({})));
     for (const buffer of sounds) {
       for (let ch = 0; ch < 2; ch++) {
         if (!buffer.getChannelData(ch).some(v => Math.abs(v) > .001)) throw new Error('Silent mechanism channel');

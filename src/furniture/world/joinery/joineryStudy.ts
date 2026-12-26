@@ -90,7 +90,7 @@ export function clock(g: Node, m: Paint, live = false) {
   hoop(g, 0, .285, .218, .144, .006);
 }
 
-export function apothecary(g: Node, m: Paint) {
+export function apothecary(g: Node, m: Paint, live = false) {
   plinth(g, 1.235, .58);
   box(g, 1.166, .912, .463, 0, .094, 0, m.walnut);
   for (let j = 0; j < 5; j++) {
@@ -123,8 +123,12 @@ export function apothecary(g: Node, m: Paint) {
   const bowl = group(g, .18, 1.101, .127);
   turned(bowl, m.jade, 0, 0, 0, [[.081, 0], [.062, .043], [.109, .085], [.126, .143], [.1, .147], [.07, .061], [0, .053]]);
   rim(bowl, .134, .123, .005);
-  bar(bowl, m.oak, .024, [0, .07, 0], [.181, .24, 0]);
-  bead(bowl, m.oak, .182, .24, 0, .034);
+  const pestle = group(bowl, 0, .07, 0);
+  bar(pestle, m.oak, .024, [0, 0, 0], [.181, .17, 0]);
+  bead(pestle, m.oak, .182, .17, 0, .034);
+  bead(pestle, m.oak, 0, 0, 0, .038);
+  pestle.name = 'Pestle';
+  if (live) keepApart(pestle, true);
 }
 
 export function bureau(g: Node, m: Paint) {
@@ -201,7 +205,7 @@ export function globe(g: Node, m: Paint, live = false) {
   }
 }
 
-export function telescope(g: Node, m: Paint) {
+export function telescope(g: Node, m: Paint, live = false) {
   for (let i = 0; i < 3; i++) {
     const end = group(g, 0, 0, 0);
     end.rotation.y = i * tau / 3 + .24;
@@ -237,6 +241,7 @@ export function telescope(g: Node, m: Paint) {
     bead(pivot, m.gilt, 0, .085, 0, .013);
   }
   const scope = group(g, 0, 1.281, 0);
+  scope.name = 'Brass tube';
   scope.rotation.z = -1.032;
   for (const [y, h, r, mat] of [[-.69, .092, .042, m.ebony], [-.6, .17, .052, m.brass], [-.44, .198, .074, m.bronze],
   [-.259, .292, .091, m.leather], [.03, .45, .109, m.brass], [.474, .123, .128, m.ebony]] as const) {
@@ -277,14 +282,24 @@ export function telescope(g: Node, m: Paint) {
     bar(scope, m.walnut, .026, [0, -.17, s * .086], [0, .136, s * .106]);
     bead(scope, m.gilt, 0, 0, s * .118, .024);
   }
+  if (live) keepApart(scope, true);
 }
 
-export function harp(g: Node, m: Paint) {
+export function harp(g: Node, m: Paint, live = false) {
   plinth(g, 1.018, .51);
   const neck = (t: number) => 1.537 - .306 * t + .098 * Math.cos(t * tau);
   for (let i = 0; i < 22; i++) {
     const t = i / 22, x = -.353 + t * .69, y = neck((x + .414) / .79);
-    bar(g, i % 5 ? m.gilt : m.berry, .003, [x, .15 + .942 * t, 0], [x, y, 0]);
+    const foot = .15 + .942 * t, metal = i % 5 ? m.gilt : m.berry;
+    // Two halves meet at the pluck. Both ends stay fixed to the instrument.
+    if (live && i % 3 === 1) {
+      for (const side of sides) {
+        const string = group(g, x, side > 0 ? foot : y, 0);
+        bar(string, metal, .003, [0, 0, 0], [0, side * (y - foot) / 2, 0]);
+        string.name = 'String ' + i + ':' + side;
+        keepApart(string, true);
+      }
+    } else bar(g, metal, .003, [x, foot, 0], [x, y, 0]);
     bar(g, m.bronze, .012, [x, y, .048], [x, y, .079]);
     bead(g, m.gilt, x, y, .08, .011);
   }
