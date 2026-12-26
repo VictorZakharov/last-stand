@@ -10,7 +10,7 @@ import { walkPath } from './walkPath';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
-  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'sleep';
+  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'sleep';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
@@ -20,6 +20,13 @@ type Point = [number, number];
 interface Route { path: Point[]; lengths: number[]; length: number }
 const routes = new Map<string, Route>();
 const DAYS = 340;
+export const PLANT_END = 0.732;
+const offsets = [0, 11, 81, 92];
+export const WATER_START = 287;
+export function sinceWatering(home: Home, time: number) {
+  const family = STREETS.indexOf(home), round = time + offsets[family] + family * DAYS - WATER_START;
+  return Math.min((round + DAYS * 4) % (4 * DAYS), (round + DAYS * 5.5) % (4 * DAYS));
+}
 const INN = 79;
 const BACK = 100;
 const HOME = 148;
@@ -98,7 +105,7 @@ const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22
 
 export function day(home: Home, member: number, time: number, room: RoomId | null, hour = 12): Errand | null {
   const family = STREETS.indexOf(home), id = HOMES[home][member];
-  const age = time + [0, 11, 81, 92][family] + member * DAYS / 2;
+  const age = time + offsets[family] + member * DAYS / 2;
   const t = age % DAYS;
   // Finish the current round. At the last indoor fork head to bed instead of the door.
   // The elapsed time since that fork is shared even with a player arriving mid-walk.
@@ -234,7 +241,16 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   if (t < 260) return act(supper, 'scrub', 251, 260);
   if (t < 269) return act(supper, 'rest', 260, 269);
   if (t < 277) return go(supper, bench, 269, 277);
-  if (t < 293) return act(bench, 'press', 277, 293);
+  // Only the round that brought water back from the fountain. Leave both tools
+  // here when finished, then return to the usual spot before the next greeting.
+  if (outing === 0 && t >= 285 && t < 304) {
+    const plants = stop(bench.x + side * (child ? 0.078 : 0.039), side * PLANT_END, bench.facing);
+    if (t < WATER_START) return go(bench, plants, 285, WATER_START);
+    if (t < 295) return act(plants, 'water', WATER_START, 295);
+    if (t < 302) return act(plants, 'trim', 295, 302);
+    return go(plants, bench, 302, 304);
+  }
+  if (t < 293) return act(bench, 'press', 277, outing === 0 ? 285 : 293);
   if (t < 304) return act(bench, 'wipe', 293, 304);
   if (t < 316) return act(bench, 'rest', 304, 316);
   if (t < 321) return go(bench, talk, 316, 321);

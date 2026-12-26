@@ -8,10 +8,12 @@ import { G } from '../state';
 import { day, householdClock, householdStudy, type Task } from './neighbourDay';
 import { moveDoors } from './neighbourDoors';
 import { makeNeighbour, type Neighbour } from './neighbourModel';
+import { flowerpot, type Flowerpot } from './neighbourPlants';
 import { moveNeighbour } from './neighbourMotion';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
 const beats: Partial<Record<Task, [number, number?]>> = {
+  trim: [2.7, 1.6], water: [2.88, 0.39],
   drink: [1.37], fill: [1.96, 0.46], press: [0.449, 1.795], scrub: [0.21, 0.425],
   sew: [1.85, 3.696], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
 };
@@ -26,6 +28,8 @@ interface Active {
 /** Attached to one arena. A party member hears their own nearby greetings without changing anyone's path. */
 export function neighbourhood() {
   const clock = householdClock();
+  const planters = new WeakMap<Node, Flowerpot>();
+  let plants: Flowerpot | undefined;
   const bodies = new Map<Resident, Neighbour>();
   const previous = new Map<Resident, { task: Task; at: number; distance: number; swing: number }>();
   const active: Active[] = [];
@@ -117,13 +121,21 @@ export function neighbourhood() {
       bumpAfter = 0;
       scene = group;
       next = 0;
-      welcome = !!room && STREETS.some(id => id === room);
+      const home = STREETS.find(id => id === room);
+      welcome = !!home;
+      plants = group && planters.get(group);
+      if (group && home && !plants) {
+        plants = flowerpot(home);
+        group.add(plants.root);
+        planters.set(group, plants);
+      }
     }
     if (!group || !G.player) return;
     const time = clock();
     hour = householdStudy.hour ?? hour;
     open.clear();
     active.length = 0;
+    let tending = false;
     for (const b of bodies.values()) b.j.root.visible = false;
     for (const home of STREETS) for (let member = 0; member < 2; member++) {
       const e = day(home, member, time, room, hour);
@@ -144,11 +156,13 @@ export function neighbourhood() {
       if (root.parent !== group) group.add(root);
       root.visible = true;
       const old = previous.get(e.id);
-      moveNeighbour(body, e, dt, time, !old);
+      const tool = e.task === 'water' || e.task === 'trim' ? plants?.update(time, e, root.scale.x < 0.8) : undefined;
+      if (tool) tending = true;
+      moveNeighbour(body, e, dt, time, !old, tool);
       if (import.meta.env.DEV) {
         root.userData.chore = e.task;
         root.userData.resident = body;
-        root.userData.carried = body.pail.visible ? (body.water.visible ? 'pail' : 'empty pail') : body.cup.visible ? 'cup'
+        root.userData.carried = tool ? tool.name : body.pail.visible ? (body.water.visible ? 'pail' : 'empty pail') : body.cup.visible ? 'cup'
           : body.bundle.visible ? 'parcel' : body.note.visible ? 'note'
           : body.spoon.visible ? 'spoon' : body.rag.visible ? 'cloth' : '';
       }
@@ -160,7 +174,9 @@ export function neighbourhood() {
       const swing = body.gait.armSwing();
       if (distance < 6 && old && !changed) {
         const beat = beats[e.task];
-        if (beat && (e.task !== 'fill' || (e.at >= 1.94 && e.at < 6.05))) {
+        if (beat && (e.task !== 'trim' || (e.at >= 2.6 && e.at < 4.55))
+          && (e.task !== 'water' || (e.at >= 2.81 && e.at < 5.42))
+          && (e.task !== 'fill' || (e.at >= 1.94 && e.at < 6.05))) {
           const [start, period = e.duration] = beat;
           if (Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance, e.at);
         } else if (e.speed > 0.25 && (swing < 0) !== (old.swing < 0)) choreSound(e.task, distance);
@@ -173,6 +189,7 @@ export function neighbourhood() {
       });
       previous.set(e.id, { task: e.task, at: e.at, distance, swing });
     }
+    if (!tending) plants?.update(time);
     moveDoors(group, room, open);
     // Get housemates ready before the next threshold crossing. One sliced build at a time.
     if (!loading && !room) {

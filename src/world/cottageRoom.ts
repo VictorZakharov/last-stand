@@ -146,8 +146,8 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
     }
     for (let n = 0; n < 4; n++) {
       const x = (n < 2 ? -1 : 1) * (0.75 + 0.17 * (n % 2));
-      drum(table, 0.034, 0.034, 0.26, x, top, 0.12, M.oak);
-      drum(table, 0.067, 0.067, 0.19, x, top + 0.022, 0.12, colours[n % 3]);
+      drum(table, 0.034, 0.034, 0.26, x, top, n < 2 ? 0.12 : -0.224, M.oak);
+      drum(table, 0.067, 0.067, 0.19, x, top + 0.022, n < 2 ? 0.12 : -0.224, colours[n % 3]);
     }
   } else if (id === 'gardener') {
     // A seed tray, a row of pots and a hand fork on the potting bench.
@@ -182,9 +182,9 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
     }
     for (let n = 0; n < 9; n++) drum(table, 0.042 + 0.026 * n, 0.079 + 0.026 * n,
       0.058, -0.72, top + (8 - n) * 0.056, 0, colours[0]);
-    for (const x of [0.46, 0.69, 0.92]) {
-      drum(table, 0.083, 0.093, 0.186, x, top, 0.12, M.brass);
-      drum(table, 0.087, 0.082, 0.033, x, top + 0.186, 0.12, M.oak);
+    for (const x of [0.46, 0.69]) {
+      drum(table, 0.083, 0.093, 0.186, x, top, -0.064, M.brass);
+      drum(table, 0.087, 0.082, 0.033, x, top + 0.186, -0.064, M.oak);
     }
   } else if (id === 'orchard') {
     for (const x of [-0.38, 0.38]) box(table, 0.086, 1.17, 0.11, x, top, -0.08, M.timber);
@@ -200,11 +200,12 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
     drum(table, 0.244, 0.244, 0.065, 0, 1.25, -0.08, M.oak);
     for (const side of [-1, 1]) {
       const fruit = new Mesh(bowl(rng), clay);
-      fruit.position.set(side * 0.75, top, 0.04);
+      const bowlZ = side > 0 ? -0.201 : 0.04;
+      fruit.position.set(side * 0.75, top, bowlZ);
       table.add(fruit);
       for (let n = 0; n < 5; n++) {
         const x = side * 0.75 + Math.sin(n * 1.57) * (n < 4 ? 0.067 : 0);
-        const z = 0.04 + Math.cos(n * 1.57) * (n < 4 ? 0.067 : 0), y = top + (n < 4 ? 0.105 : 0.17);
+        const z = bowlZ + Math.cos(n * 1.57) * (n < 4 ? 0.067 : 0), y = top + (n < 4 ? 0.105 : 0.17);
         cushion(table, colours[n % 2], x, y, z, 0.097, 0.09, 0.094);
         drum(table, 0.004, 0.005, 0.027, x, y + 0.04, z, M.timber, 5);
       }
@@ -214,7 +215,7 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
     drum(table, 0.315, 0.3, 0.049, 0, top + 0.11, 0, M.oak, 32);
     for (const n of [-2, -1, 0, 1, 2]) {
       const pot = new Mesh([beaker, tallJug, pitcher, bowl, beaker][n + 2](rng), clay);
-      pot.position.set(n ? Math.sign(n) * (0.25 + Math.abs(n) * 0.32) : 0, top + (n ? 0 : 0.159), 0);
+      pot.position.set(n ? Math.sign(n) * (0.25 + Math.abs(n) * 0.32) : 0, top + (n ? 0 : 0.159), n > 0 ? -0.193 : 0);
       table.add(pot);
     }
   }

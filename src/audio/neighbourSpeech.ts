@@ -121,6 +121,22 @@ export const choreSound = guard((task: Task, distance: number, at: number = 0) =
   if (task === 'walk' || task === 'carry' || task === 'deliver') {
     noise({ dur: 0.13, freq: 1210 * grain, sweep: 362, gain: 0.035 * level, attack: 0.009 });
   }
+  if (task === 'trim') {
+    noise({ dur: 0.106, freq: 5800 * grain, sweep: 1560, gain: 0.062 * level, attack: 0.006, q: 2.2 });
+    noise({ dur: 0.048, freq: 2150 * grain, sweep: 3150, gain: 0.088 * level, attack: 0.003, q: 9 });
+    return;
+  }
+  if (task === 'water') {
+    noise({ dur: 0.48, freq: grain * 3420, sweep: 1930, gain: 0.024 * level, attack: 0.061 });
+    const spray = voice(0, 0.03);
+    for (let i = 0; i < 8; i++) {
+      const f = 910 + Math.random() * 1510;
+      thump(spray, (i + Math.random()) * 0.048, f, f * 1.45, level * 0.009, 0.041);
+    }
+    spray.start();
+    spray.stopAt(spray.t + 0.46);
+    return;
+  }
   if (task === 'fill') {
     // Fountain spout. Overlap short washes so walking away cuts the sound
     // naturally. The empty vessel rings low until the water covers the base.
