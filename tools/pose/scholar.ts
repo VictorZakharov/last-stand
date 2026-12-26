@@ -4,6 +4,7 @@
 import { Vec3 } from '../../src/engine/api/index.ts';
 import type { Scholar } from '../../src/entities/models/scholar';
 import type { Rounds } from '../../src/world/scholarRounds';
+import { placeLife } from '../../src/net/placeLife';
 import { G } from '../../src/state';
 import { load, roomAlone, shoot, type Part } from './looking';
 
@@ -54,6 +55,7 @@ let staged: Promise<{ room: Room; frame: number }> | null = null;
 async function library(): Promise<{ room: Room; frame: number }> {
   // (what's tuned is named as its module loads, and is set before he's built)
   await load('/src/world/scholarRounds.ts');
+  placeLife.enter('library');
   const { room, frame } = await roomAlone('library');
   G.player.place(room.group.localToWorld(new Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
   return { room, frame };
@@ -76,6 +78,8 @@ async function played(asked: ScholarAsked, room: Room, frame: number): Promise<S
   const rounds = room.rounds();
   const step = (): void => {
     G.time += frame;
+    // (his rounds go on by the place's own time, stepped before its room as the arena does: unstepped, he sat on)
+    placeLife.step(frame);
     room.update(frame, G.time);
   };
   // (home from the round the play before left him on, and none of his own begun)
