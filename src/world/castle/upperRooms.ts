@@ -47,6 +47,14 @@ function loom(node: Node, mats: CastleMats): void {
   }
   const cloth = add(node, shapes.box(1.42, 0.012, 0.5), mats.blue, 0, 1.075, 0.27);
   cloth.rotation.x = 0.785;
+  for (const x of [-0.62, -0.54, -0.31, 0, 0.31, 0.54, 0.62]) {
+    const stripe = add(node, shapes.box(0.034, 0.006, 0.492), Math.abs(x) < 0.4 ? mats.red : mats.straw, x, 1.083, 0.278);
+    stripe.rotation.x = cloth.rotation.x;
+  }
+  for (const side of [-1, 1]) {
+    drum(node, 0.064, 0.052, 0.058, side * 0.85, 1.751, -0.45, mats.gold, 10);
+    add(node, shapes.sphere(0.065, 9, 6), mats.planks, side * 0.85, 1.851, -0.45);
+  }
   block(node, 1.6, 0.08, 0.06, 0, 1.36, -0.08, mats.timber);
   for (const x of [-0.35, 0, 0.35]) pole(node, V(x, 0.12, 0.35), V(x, 0.2, -0.4), 0.025, mats.planks, 6);
 }
@@ -164,6 +172,16 @@ function model(node: Node, mats: CastleMats, y: number): void {
   for (const [x, z, w, d] of [[0, -0.42, 0.84, 0.05], [0, 0.42, 0.84, 0.05], [-0.42, 0, 0.05, 0.79], [0.42, 0, 0.05, 0.79]]) {
     block(node, w, 0.12, d, x, floor, z, mats.lime);
   }
+  for (let k = -4; k <= 4; k++) {
+    for (const side of [-1, 1]) {
+      block(node, 0.051, 0.034, 0.047, k * 0.086, floor + 0.12, side * 0.42, mats.lime);
+      block(node, 0.047, 0.034, 0.051, side * 0.42, floor + 0.12, k * 0.086, mats.lime);
+    }
+  }
+  block(node, 0.085, 0.091, 0.012, 0, floor + 0.001, 0.447, mats.timber);
+  for (let k = -2; k <= 2; k++) block(node, 0.024, 0.073, 0.009, k * 0.059, floor + 0.175, -0.138, mats.blue);
+  drum(node, 0.009, 0.009, 0.21, 0, floor + 0.48, -0.29, mats.gold, 6);
+  block(node, 0.13, 0.078, 0.011, 0.071, floor + 0.604, -0.29, mats.red);
   for (const x of [-0.43, 0.43]) {
     for (const z of [-0.43, 0.43]) {
       drum(node, 0.075, 0.08, 0.2, x, floor, z, mats.lime, 14);
@@ -234,6 +252,20 @@ function telescope(node: Node, mats: CastleMats): void {
     pole(node, V(Math.cos(angle) * 0.5, 0, Math.sin(angle) * 0.5), V(Math.cos(angle) * 0.05, 1.18, Math.sin(angle) * 0.05), 0.028, mats.timber, 8);
   }
   drum(node, 0.09, 0.11, 0.12, 0, 1.14, 0, mats.gold, 16);
+  // Altitude scale, pivot and focusing wheel on the observing side.
+  add(node, shapes.torus(0.244, 0.015, 6, 26, Math.PI).rotateY(Math.PI / 2).rotateX(Math.PI),
+    mats.gold, 0, 1.37, 0);
+  for (let i = -5; i <= 5; i++) {
+    const a = i * 0.25;
+    const tick = add(node, shapes.box(0.038, i % 2 ? 0.035 : 0.055, 0.011), mats.iron,
+      0, 1.37 - Math.cos(a) * 0.241, Math.sin(a) * 0.241);
+    tick.rotation.x = -a;
+  }
+  add(node, shapes.cylinder(0.043, 0.043, 0.32, 10).rotateZ(Math.PI / 2), mats.gold, 0, 1.36, 0);
+  add(node, shapes.torus(0.094, 0.012, 6, 16).rotateY(Math.PI / 2), mats.gold, -0.163, 1.36, 0);
+  for (const angle of [0, Math.PI / 2]) {
+    add(node, shapes.box(0.017, 0.19, 0.015).rotateX(angle), mats.gold, -0.163, 1.36, 0);
+  }
   const tube = new Node();
   tube.position.set(0, 1.36, 0);
   tube.rotation.x = Math.PI / 2 - 0.55;

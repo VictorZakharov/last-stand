@@ -170,17 +170,50 @@ function dressTrunk(dress: Dress, j: Joints, look: Look): void {
   dress.add(shapes.torus(0.024, 0.006, 6, 14).translate(0, waist, deep + 0.014), 0xb08d45, at, 'metal', follow);
   dress.add(shapes.roundedBox(0.09, 0.1, 0.05, 2, 0.02).translate(-girth * 0.86, waist - 0.075, deep * 0.62), look.belt, at,
     'cloth', follow);
+  const thread = look.tunic === LIVERY || look.cloak ? 0xd4aa58 : 0xb4926c;
+  // Bind the collar and waist to the same bones as the cloth under them.
+  const trim = (y: number, w: number, d: number, depth: number, colour: number) => {
+    dress.add(trunk([[y, w, d, 0], [y + depth, w, d, 0]]), colour, at, 'cloth', follow);
+  };
+  trim(1.479, 0.114, 0.094, 0.014, thread);
+  for (const side of [-1, 1]) {
+    for (const a of [0.28, 0.61, 1.03]) {
+      dress.add(shapes.sphere(0.007, 6, 4).translate(side * (girth + 0.018) * Math.sin(a),
+        waist, (deep + 0.014) * Math.cos(a)), 0xbc9655, at, 'metal', follow);
+    }
+  }
+  if (look.tunic === LIVERY || look.cloak) {
+    // Highwarden's watch-fire, a gold flame over a bowl.
+    const y = look.helm ? 1.258 : 1.315;
+    const z = 0.144 * b + bust + 0.008;
+    for (const side of [-1, 1]) {
+      const flame = shapes.sphere(1, 9, 6).scale(0.013, 0.036, 0.006).rotateZ(side * 0.41);
+      dress.add(flame.translate(side * 0.017, y, z), thread, at, 'cloth', follow);
+    }
+    dress.add(shapes.sphere(1, 9, 6).scale(0.012, 0.047, 0.008).translate(0, y + 0.016, z), 0xf6d783, at, 'cloth', follow);
+    dress.add(shapes.sphere(1, 10, 6).scale(0.049, 0.012, 0.009).translate(0, y - 0.041, z), thread, at, 'cloth', follow);
+  } else if (!look.over?.bib) {
+    for (let k = 0; k < 5; k++) {
+      dress.add(shapes.sphere(0.008, 6, 4).translate(0, 1.21 + k * 0.039, (k === 4 ? 0.132 : 0.144) * b),
+        thread, at, 'metal', follow);
+    }
+  }
   // (the hem's band and the collar's)
   const [hy, hw, hd] = skirt[0];
   dress.add(trunk([[hy - 0.004, hw + 0.003, hd + 0.003, 0], [hy + 0.03, hw + 0.004, hd + 0.004, 0]], 0.05), look.belt, at,
     'cloth', follow);
   dress.add(shapes.torus(0.079, 0.011, 8, 26).rotateX(Math.PI / 2).translate(0, 1.503, 0), look.belt, at, 'cloth', follow);
+  dress.add(trunk([[hy + 0.038, hw + 0.003, hd + 0.003, 0], [hy + 0.048, hw, hd, 0]], 0.044), thread, at, 'cloth', follow);
   if (look.over) {
     const { colour, wide, hem: low, bib } = look.over;
     const lifted = body.filter(([y]) => y < (bib ? 1.4 : waist)).map(([y, w, d, front]) =>
       [Math.max(y, low), w + 0.012, d + 0.014, front] as const).filter(([y], k, all) => !k || y > all[k - 1][0]);
     dress.add(trunk(lifted, 0.02, -wide, wide), colour, at, 'cloth', follow);
     if (bib) {
+      for (const side of [-1, 1]) {
+        dress.add(shapes.sphere(0.012, 8, 5).translate(side * 0.1, 1.355, 0.14 * b + bust * 0.6 + 0.012),
+          0xc09951, at, 'metal', follow);
+      }
       for (const side of [-1, 1]) {
         const strap = shapes.tube(new shapes.CatmullRom3([V(side * 0.1, 1.36, 0.137 * b), V(side * 0.115, 1.45, 0.1),
           V(side * 0.09, 1.49, 0), V(side * 0.05, 1.42, -0.125 * b)]), 14, 0.01, 6);
@@ -225,6 +258,11 @@ function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): void {
       dress.add(tube([[wrist - 0.01, 0.027 * slim], [wrist * 0.86, 0.034 * slim], [wrist * 0.68, 0.045 * slim], [cuff + 0.03, 0.044 * slim]]),
         skin, shoulder, 'cloth', weights);
     }
+    if (!look.rolled) {
+      dress.add(tube([[wrist, 0.055], [wrist + 0.016, 0.057], [wrist + 0.073, 0.061], [wrist + 0.08, 0.056]]),
+        look.belt, shoulder, 'cloth', weights);
+      dress.add(tube([[wrist + 0.05, 0.061], [wrist + 0.06, 0.062]]), 0xb29561, shoulder, 'cloth', weights);
+    }
     // (a shoulder's cap where he's in plate)
     if (look.helm || look.sleeve === MAIL) {
       dress.add(shapes.sphere(0.088, 16, 10, 0, TAU, 0, Math.PI * 0.52).scale(1, 0.85, 1.05).rotateZ(side * -0.35)
@@ -238,6 +276,8 @@ function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): void {
       look.hose, thigh, 'cloth', weights);
     dress.add(tube([[-P.shinL - 0.03, 0.047], [-P.shinL + 0.08, 0.052], [-0.24, 0.067], [-0.13, 0.071], [-0.105, 0.077], [-0.1, 0.06]]),
       look.boots, knee);
+    dress.add(tube([[-0.17, 0.076], [-0.163, 0.079], [-0.109, 0.081], [-0.1, 0.077]]), look.belt, knee);
+    dress.add(tube([[-P.shinL + 0.05, 0.056], [-P.shinL + 0.084, 0.058]]), look.belt, knee);
     dress.add(foot(), look.boots, ankle);
     dress.add(shapes.roundedBox(0.092, 0.02, 0.255, 2, 0.009).translate(0, -0.024, 0.058), DARK, ankle);
   }
@@ -278,9 +318,9 @@ function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void {
   const { kind, colour } = look.hat;
   if (kind === 'cap') {
     for (const lock of head.hair) lock.visible = false;
-    dress.add(headShell(head, 11, (a) => lerp(0.62, 0.2, smooth(0.6, 2.4, a))), colour, at);
+    dress.add(headShell(head, 11, (a) => lerp(0.52, 0.08, smooth(0.6, 2.4, a))), colour, at);
     const crown = head.surface(0, 1.5, 24);
-    dress.add(shapes.sphere(0.1, 20, 12).scale(1.12, 0.5, 1.12).translate(crown.x, crown.y - 0.012, crown.z - 0.045), colour, at);
+    dress.add(shapes.sphere(0.1, 20, 12).scale(1.16, 0.62, 1.19).translate(crown.x, crown.y - 0.036, crown.z - 0.022), colour, at);
   } else if (kind === 'kerchief') {
     head.hair.slice(1).forEach((lock) => { lock.visible = false; });
     dress.add(headShell(head, 13, (a) => lerp(0.72, -0.12, smooth(0.7, 2.3, a))), colour, at);
@@ -329,6 +369,15 @@ function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['
       const hole = front(side * (0.16 + (k % 3) * 0.13), 0.068 - Math.floor(k / 3) * 0.02, -0.007);
       dress.add(shapes.sphere(0.005, 6, 5).translate(hole.x, hole.y, hole.z), 0x050505, j.head);
     }
+  }
+  const rim = plume ? 0xb7904b : 0x503c29;
+  for (const y of [0.017, 0.178]) {
+    dress.add(shapes.torus(y > 0.1 ? 0.108 : 0.105, 0.007, 5, 24).rotateX(Math.PI / 2)
+      .scale(0.94, 1, 1.14).translate(0, y, 0), rim, j.head, 'metal');
+  }
+  for (const side of [-1, 1]) {
+    dress.add(shapes.cylinder(0.022, 0.022, 0.014, 10).rotateZ(Math.PI / 2).translate(side * 0.105, 0.136, 0.01),
+      rim, j.head, 'metal');
   }
   const drape = [[0.212, -0.168], [0.198, -0.138], [0.142, -0.085], [0.104, -0.03], [0.101, 0.02]];
   dress.add(shapes.lathe(drape.map(([r, y]) => new Vec2(r, y)), 28).scale(1.05, 1, 0.98), plume ? MAIL : 0x6b5a40, j.head,
@@ -408,10 +457,14 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands']): Body {
   const reach = { L: 0, R: 0 };
   const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
   let lean = 0, turn = 0;
+  const phase = (j.root.scale.x * 313) % TAU;
 
   /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
   function arm(side: 'L' | 'R', target: Vec3 | null, dt: number): void {
-    if (target) last[side].copy(target);
+    if (target) {
+      if (reach[side] < 0.002) last[side].copy(target);
+      else last[side].lerp(target, 1 - Math.exp(-dt * 48));
+    }
     reach[side] = damp(reach[side], target ? 1 : 0, 9, dt);
     if (reach[side] < 0.002) return;
     const shoulder = side === 'L' ? j.shoulderL : j.shoulderR;
@@ -452,7 +505,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands']): Body {
     if (walks) gait.advance(dt, doing.speed);
     j.body.position.y = HIPS_UP * (walks ? 1 : 0);
     if (walks) gait.cycle();
-    idle(j, t, 1 - (walks ? gait.amt : 0));
+    idle(j, t + phase, 1 - gait.amt);
     j.spine.rotation.x += lean * 0.6;
     j.chest.rotation.x += lean * 0.4;
     j.spine.rotation.y += turn * 0.5;

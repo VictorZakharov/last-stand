@@ -19,12 +19,14 @@ const RATE = 24;
 /** The command line: the views named and its switches (README.md). */
 function readArguments(words) {
   const asked = {
-    views: [], hour: 10, at: 2, film: 0, check: false, hero: undefined, talk: undefined, size: [1280, 720], tag: '', keep: false,
+    views: [], hour: 10, at: 2, film: 0, motion: false, check: false,
+    hero: undefined, talk: undefined, size: [1280, 720], tag: '', keep: false,
   };
   const numbers = (text) => text.split(',').map(Number);
   for (let k = 0; k < words.length; k++) {
     if (['--hour', '--at', '--film'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
     else if (words[k] === '--keep') asked.keep = true;
+    else if (words[k] === 'motion') asked.motion = true;
     else if (words[k] === 'check') asked.check = true;
     else if (words[k] === '--hero') asked.hero = numbers(words[++k]);
     else if (words[k] === '--size') asked.size = numbers(words[++k]);
@@ -51,7 +53,7 @@ async function film(page, view, seconds, file) {
     '-framerate', String(RATE), '-i', join(frames, '%04d.jpg'),
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-movflags', '+faststart', file], { encoding: 'utf8' });
   rmSync(frames, { recursive: true });
-  if (made.status) throw new Error(`castle: ffmpeg: ${made.stderr}`);
+  if (made.error || made.status !== 0) throw new Error(`castle: ffmpeg: ${made.error ?? made.stderr}`);
 }
 
 /** The page at `query`, up, and what goes wrong on it. */
@@ -125,10 +127,22 @@ async function pictures(browser, server) {
   const { page, errors } = await pageAt(browser, server, asked.keep ? '&place=keep' : '', asked.size);
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk } = asked;
+  if (asked.motion) {
+    const result = await page.evaluate(() => window.castleStudio.motion());
+    for (const line of result.measured) console.log(line);
+    for (const error of [...result.faults, ...errors]) console.error(error);
+    if (result.faults.length || errors.length) process.exitCode = 1;
+    return;
+  }
   const tag = asked.tag || (asked.keep ? 'keep' : '');
   const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
     [views, { hour, at, hero, talk }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
-  const nameOf = (view) => `${/^[a-z-]+$/i.test(view) ? view : 'view'}${tag ? `-${tag}` : ''}`;
+  const nameOf = (view) => {
+    const custom = views.filter((name) => name.includes(','));
+    const suffix = custom.length > 1 ? '-' + (custom.indexOf(view) + 1) : '';
+    const name = /^[a-z-]+$/i.test(view) ? view : 'view' + suffix;
+    return name + (tag ? '-' + tag : '');
+  };
   for (const [view, url] of Object.entries(taken)) {
     const file = join(OUT, `${nameOf(view)}.png`);
     writeFileSync(file, bytesOf(url));
@@ -144,6 +158,7 @@ async function pictures(browser, server) {
   const counts = await page.evaluate(() => window.castleStudio.counts());
   const said = Object.entries(counts).map(([name, value]) => `${name} ${Math.round(value).toLocaleString('en')}`);
   console.log(said.join(', '));
+  if (errors.length) process.exitCode = 1;
   for (const error of errors) console.log(`ERROR ${error}`);
   console.log(`in ${((performance.now() - began) / 1000).toFixed(1)} s`);
 }

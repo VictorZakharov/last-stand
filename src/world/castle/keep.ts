@@ -102,6 +102,18 @@ function lancet(parent: Node, x: number, y: number, half: number, high: number, 
   block(parent, half * 2 + 0.36, 0.14, 0.26, x, y - 0.14, 0.1, mats.trim);
   for (const side of [-1, 1]) block(parent, 0.16, high, 0.16, x + side * (half + 0.08), y, 0.07, mats.trim);
   put(parent, shapes.torus(half + 0.08, 0.085, 6, 16, Math.PI), mats.trim, x, y + high, 0.07);
+  // A second order of stone inside the arch and a leaded roundel at its spring.
+  put(parent, shapes.torus(half - 0.01, 0.024, 5, 18, Math.PI), mats.marble, x, y + high, 0.14);
+  for (const side of [-1, 1]) {
+    const jamb = x + side * (half + 0.075);
+    block(parent, 0.21, 0.07, 0.206, jamb, y + high - 0.055, 0.088, mats.marble);
+    block(parent, 0.2, 0.12, 0.19, jamb, y, 0.084, mats.marble);
+    block(parent, 0.038, high - 0.18, 0.042, jamb, y + 0.12, 0.151, mats.marble);
+    block(parent, 0.11, 0.155, 0.143, jamb, y - 0.294, 0.095, mats.trim);
+  }
+  put(parent, shapes.torus(half * 0.42, 0.016, 5, 16), mats.iron, x, y + high, 0.087);
+  put(parent, shapes.box(0.12, 0.12, 0.03).rotateZ(Math.PI / 4), mats.blue, x, y + high, 0.101);
+  put(parent, shapes.sphere(0.036, 8, 5), mats.gold, x, y + high, 0.124);
   block(parent, 0.045, high + half, 0.03, x, y, 0.06, mats.iron);
   for (let bar = 0.45; bar < high; bar += 0.45) block(parent, half * 2, 0.03, 0.024, x, y + bar, 0.06, mats.iron);
 }

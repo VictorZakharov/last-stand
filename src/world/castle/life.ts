@@ -10,6 +10,7 @@ import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
 import { folkSteps, type Body } from './folk';
 import { buildHorses } from './horse';
+import { castleBodies } from './talking';
 import { Sparring } from './spar';
 import type { Side } from './ward';
 
@@ -38,15 +39,16 @@ export function castleLife(built: Built): CastleLife {
 
   function* seatFolk(whole = false): Seating {
     const pair: Body[] = [];
+    const weapons = [];
     for (let k = 0; k < 2; k++) {
       const body = yield* folkSteps('recruit');
       body.root.name = 'castle recruit';
-      equip('recruit', body, built.mats);
+      weapons.push(equip('recruit', body, built.mats)!);
       pair.push(body);
       yield;
     }
     for (const body of pair) company.joins(body);
-    sparring = new Sparring(pair);
+    sparring = new Sparring(pair, weapons);
     yield* company.seating(CASTLE_HANDS, [...CASTLE_FOLK, ...GARDEN_FOLK], whole);
     showGuards();
     // (the keep's own, while he's in the ward)
@@ -61,7 +63,7 @@ export function castleLife(built: Built): CastleLife {
     },
     update(dt, t) {
       const hero = company.update(dt, t, birds.needle);
-      for (const horse of horses) horse.update(dt, t, hero);
+      for (const horse of horses) horse.update(dt, t, hero, castleBodies.get('stablehand'));
       birds.update(dt, t, hero);
       sparring?.update(dt, t);
     },

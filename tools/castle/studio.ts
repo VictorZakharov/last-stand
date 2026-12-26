@@ -1,7 +1,7 @@
 // The castle studio's page (tools/castle): the engine and Highwarden's ward (src/world/castle), nothing else of the
 // game. A picture of a place took a boot of the whole game, which a machine with no GPU never finishes; here the ward
 // is up in seconds, lit as the arena lights it, at the hour asked for, its folk seated and their day stepped on.
-import { Node, PerspectiveCamera, World, type Mesh } from '../../src/engine/api/index.ts';
+import { Node, PerspectiveCamera, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { photosFor } from '../../src/core/pbr';
 import { everyMapCome } from '../../src/core/textures';
 import { frameRect, initRenderer } from '../../src/core/renderer';
@@ -9,6 +9,8 @@ import { drawRust } from '../../src/engine';
 import { PLAIN_GRADE } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { preloadHands } from '../../src/entities/models/hands';
+import { PLACES } from '../../src/data/castle';
+import { UPPER } from '../../src/data/castleKeep';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -237,4 +239,92 @@ async function counts(): Promise<Record<string, number>> {
   return { ...countsOf(room.group), ...heaviest(), lights: lit, casting, obstacles: room.obstacles.length, ...marks };
 }
 
-Object.assign(window, { castleStudio: { picture, frame, ready, counts, check, room: () => room, G } });
+/** Follow actual tools through several cycles. The wall and floor checks run without any folk. */
+async function motion() {
+  await ready({ at: 0.6 });
+  const measured: string[] = [];
+  const faults: string[] = [];
+  function named(name: string, parent = room.group): Node {
+    const found = parent.getObjectByName(name);
+    if (!found) throw new Error('Missing ' + name);
+    return found;
+  }
+  const pen = named('writing quill');
+  const spear = named('spear shaft', named('castle guard', INSIDE ? named('keep upper floor') : room.group));
+  const ladle = named('cook ladle');
+  const head = INSIDE ? null : named('horse head', named('horse Old Pepper'));
+  const hammer = INSIDE ? null : named('hammer head');
+  const jaws = INSIDE ? null : named('smith tongs');
+  const brush = INSIDE ? null : named('grooming brush');
+  const linen = INSIDE ? named('linen fold') : null;
+  const dough = INSIDE ? named('dough') : null;
+  const page = INSIDE ? named('castle page', named('keep upper floor')) : null;
+  const start = page?.position.clone();
+  const samples = new Map<string, number[]>();
+  function record(name: string, n: number) {
+    if (!samples.has(name)) samples.set(name, []);
+    samples.get(name)!.push(n);
+  }
+  for (let frame = 0; frame < 135; frame++) {
+    run(STEP);
+    const tip = pen.localToWorld(new Vec3(0, 0.16, 0));
+    record('nib height', tip.y);
+    record('nib across', tip.x);
+    record('nib depth', tip.z);
+    record('spear foot', spear.getWorldPosition(new Vec3()).y - (INSIDE ? UPPER.top : 0));
+    if (INSIDE) {
+      record('linen corner height', linen!.localToWorld(new Vec3(0.26, 0, 0)).y);
+      record('dough height', dough!.localToWorld(new Vec3(0, 0.17, 0)).y);
+      if (ladle.visible && !faults.length) faults.push('Cook kneading with a ladle');
+    } else {
+      const bowl = ladle.localToWorld(new Vec3(0, 0.61, 0));
+      record('ladle height', bowl.y);
+      record('ladle radius', Math.hypot(bowl.x - PLACES.cauldron[0], bowl.z - PLACES.cauldron[1]));
+      const blow = hammer!.getWorldPosition(new Vec3());
+      record('hammer height', blow.y);
+      if (blow.y < 0.96) record('strike offset', Math.hypot(blow.x - PLACES.anvil[0], blow.z - PLACES.anvil[1]));
+      const tongs = jaws!.localToWorld(new Vec3(0, 0.43, 0));
+      record('tongs offset', Math.hypot(tongs.x - PLACES.anvil[0], tongs.z - PLACES.anvil[1]));
+      record('tongs height', tongs.y);
+      const bristles = head!.worldToLocal(brush!.localToWorld(new Vec3(0, 0, 0.06)));
+      record('brush across', bristles.x);
+      record('brush height', bristles.y);
+      record('brush depth', bristles.z);
+    }
+  }
+  function range(name: string, low: number, high: number, travel = 0) {
+    const values = samples.get(name) ?? [];
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    measured.push(name + ' (m) ' + min.toFixed(3) + ' to ' + max.toFixed(3));
+    if (!values.length || !(min >= low && max <= high && max - min >= travel)) faults.push('Out of range or still: ' + name);
+  }
+  range('spear foot', -0.005, 0.005);
+  range('nib height', 0.91, 1.04, 0.025);
+  range('nib across', INSIDE ? 11.12 : -11.07, INSIDE ? 11.68 : -10.57, 0.08);
+  range('nib depth', INSIDE ? 6.4 : -12.29, INSIDE ? 6.8 : -11.91);
+  if (page && start) {
+    range('linen corner height', 0.86, 1.15, 0.23);
+    range('dough height', 0.99, 1.04, 0.02);
+    if (page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
+    for (const up of [false, true]) {
+      G.player.obj.position.y = up ? UPPER.top : 0;
+      room.update(0, G.time);
+      room.cutAway(new Vec3(0, 14, 8), false);
+      if (named('keep upper floor').visible !== up) faults.push('Wrong floor visible');
+    }
+  } else {
+    range('ladle height', 0.49, 0.81);
+    range('ladle radius', 0, 0.31, 0.08);
+    range('hammer height', 0.91, 1.95, 0.765);
+    range('strike offset', 0, 0.14);
+    range('tongs offset', 0, 0.1);
+    range('tongs height', 0.84, 0.888);
+    range('brush across', 0.04, 0.15);
+    range('brush height', -0.45, 0.03, 0.07);
+    range('brush depth', 0.18, 0.50);
+  }
+  return { measured, faults };
+}
+
+Object.assign(window, { castleStudio: { motion, picture, frame, ready, counts, check, room: () => room, G } });

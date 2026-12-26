@@ -26,8 +26,9 @@ village's green is the only way up, **till the road is dug**.
 
 ## Notes by module
 
-- `acts.ts`, `folk.ts`: a deed is a pose a frame, its hands put where the thing is by `hold`, so a table or a pot moved in
-  the data is still reached. The joints' heights at rest are in `folk.ts`.
+- `acts.ts`, `folk.ts`: reach the wrists first, then turn a tool in the root's frame with `guide` and seat it in
+  the closed hand. A handle nearly parallel to the forearm needs a palm direction (Maud's tongs). Check contact
+  through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
 - `ahead.ts`: the way in waited on the folk's heads, each with a painted face, made in a worker one after another: 45 of 49 s
   into the ward on a first visit, in a container with no GPU. They're begun `House.ahead` m from the arch, a few at once, and
   `Company.seating` waits `HEADS_MOST` for them all told: whoever's head hasn't come walks in when it does (`FOLK_THERE`; till
@@ -36,6 +37,8 @@ village's green is the only way up, **till the road is dug**.
   blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
+- `company.ts` poses each group on its own floor with `onStorey`. The gallery's page and guard belong under
+  `shell.storey`, so they disappear with the bridge. The wall guards have no walkable floor under them.
 - `furniture.ts`, `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung, and what fills the
   rooms below and above. `stood` keeps a body off what's drawn, `passed` is walked over or past, `hungOn` hides with its
   wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
