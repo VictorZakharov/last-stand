@@ -6,7 +6,7 @@ import { createKit } from '../../core/materials';
 import { readyFace, cloth as linen, wood as boards, pbrMaterialMaps } from '../../core/textures';
 import type { Chore, Worker } from '../../data/farmLife';
 import type { Supper } from '../../data/farmSupper';
-import { buildHumanoid, idle, joint, part, resetPose, type Joints } from './rig';
+import { buildHumanoid, idle, joint, part, reachArm, resetPose, type Joints } from './rig';
 import { stripRig } from './shapes';
 import { asleepPose, quilt } from './bedtime';
 import { bare, buildHand, poseHand } from './hands';
@@ -17,7 +17,7 @@ import { FolkGait } from './folkGait';
 import { farmPail } from './farmPail';
 import { farmCup } from './farmCup';
 import { farmGuest } from './farmGuest';
-import { newGoal, readingPose } from './readPose';
+import { readingPose } from './readPose';
 
 const HEADS: Record<Worker, HeadSpec> = {
   marketGardener: { who: 'linnet', hair: 'swept', crop: true },
@@ -68,7 +68,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   box.rotation.set(0.045, Math.PI, 0, 'YXZ');
   const wood = cloth(0xffdeb0, boards);
   const bucket = farmPail(j, wood, kit.std({ color: 0x71655a, metalness: 0.54, roughness: 0.46 }),
-    kit.std({ color: 0x76c4d3, roughness: 0.14, metalness: 0.12 }), her);
+    kit.std({ color: 0x76c4d3, roughness: 0.14, metalness: 0.12 }), her, hands);
   part(shapes.box(0.48, 0.025, 0.32), wood, box, 0, -0.007);
   for (const s of [-1, 1]) {
     for (const y of [0.04, 0.117]) {
@@ -81,8 +81,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   for (const x of [-0.142, 0, 0.142]) for (const z of [-0.065, 0.065]) {
     part(shapes.sphere(0.073, 10, 8), cabbage, box, x, 0.105, z);
   }
-  const gait = new FolkGait(j), wrist = newGoal(), aim = new Vec3(), turn = new Quat(), size = new Vec3(0.48, 0.03, 0.32);
-  wrist.board = null;
+  const gait = new FolkGait(j), pole = new Vec3(), aim = new Vec3(), turn = new Quat(), size = new Vec3(0.48, 0.03, 0.32);
   const cup = farmCup(j, kit, hands.R, head, her);
   const guest = farmGuest(j, her, head, spec.who, hat, cup, hands.L);
   const cover = quilt(root, cloth(her ? 0x47614c : 0x924326), cloth(0xe6c48c));
@@ -115,37 +114,37 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
       poseHand(hands.L, 0.37, 0.17);
       poseHand(hands.R, 0.37, 0.17);
       box.visible = chore === 'carry';
-      const hauling = bucket(chore, reach);
+      bucket(chore, reach);
       guest(supper, t);
-      drape?.(dt, t, speed);
-      if (hauling) {
-        poseHand(hands.L, 0.8, 0.68);
-        poseHand(hands.R, 0.8, 0.68);
-      } else if (box.visible) {
+      if (box.visible) {
         box.getWorldPosition(aim);
         box.getWorldQuaternion(turn);
         readingPose(j, hands, { at: aim, turn, reach: 1, read: 0, t, size, hand: 0 });
       } else if (chore === 'feed') {
         // Start at the grain purse and cast underhand, opening the fingers on release.
-        j.spine.rotation.y = -0.22 + reach * 0.42;
-        j.chest.rotation.x = 0.1 + 0.1 * reach;
-        j.head.rotation.x = 0.29;
-        j.shoulderR.rotation.set(-0.23 - 0.94 * reach, 0.1, -0.24 + 0.2 * reach);
-        j.elbowR.rotation.x = -1.12 + 0.94 * reach;
-        j.handR.rotation.y = 1.16;
-        j.shoulderL.rotation.x = -0.17;
-        poseHand(hands.R, 0.87 - 0.72 * reach, 0.35);
+        j.spine.rotation.y = -0.06 + 0.21 * reach;
+        j.chest.rotation.x = 0.045 + 0.115 * reach;
+        j.head.rotation.x = 0.24 - 0.1 * reach;
+        root.localToWorld(aim.set(-0.285 + 0.11 * reach, 0.985 + 0.156 * reach, 0.105 + 0.38 * reach));
+        reachArm(j.shoulderR, j.elbowR, j.P.upperL, j.P.foreL, j.chest.worldToLocal(aim), pole.set(-0.58, -1, -0.3));
+        j.handR.rotation.y = 0.36 + 0.48 * reach;
+        poseHand(hands.R, 0.77 - 0.64 * Math.max(0, (reach - 0.54) / 0.46), 0.22);
       } else if (chore === 'tend' && reach > 0) {
-        root.localToWorld(aim.set(-0.16, 0.56, 0.55));
-        wrist.wrist.copy(aim);
-        wrist.fingers.set(0, -0.48, 1).transformDirection(root.matrixWorld);
-        wrist.palm.set(0, -1, -0.48).transformDirection(root.matrixWorld);
-        wrist.reach = 1;
-        readingPose(j, hands, { at: aim, turn, reach, read: 0, t, size, hand: 0, hands: { R: wrist } });
-        // Let the free arm hang under the shoulder as the torso bends forward.
-        j.shoulderL.rotation.x -= j.spine.rotation.x + j.chest.rotation.x;
-        j.shoulderL.rotation.z += 0.15 * reach;
+        // Bend from the hips. Brace the left palm against the thigh and pinch a leaf with the right.
+        j.spine.rotation.x += 0.72 * reach;
+        j.chest.rotation.x += 0.38 * reach;
+        j.head.rotation.x += 0.17 - 0.25 * reach;
+        for (const s of [-1, 1]) {
+          const left = s > 0;
+          const arm = left ? j.shoulderL : j.shoulderR, fore = left ? j.elbowL : j.elbowR;
+          const goal = left ? aim.set(0.17, 0.723, 0.14) : aim.set(-0.158, 0.537, 0.573);
+          goal.lerp(pole.set(0.281 * s, 0.867, 0.073), 1 - reach);
+          j.chest.worldToLocal(root.localToWorld(goal));
+          reachArm(arm, fore, j.P.upperL, j.P.foreL, goal, pole.set(s * 0.68, -1, -0.24), 1, 0.025);
+        }
+        poseHand(hands.R, 0.34 + 0.28 * reach, 0.14);
       }
+      drape?.(dt, t, speed);
       // The cup turns the visible palm on the hand joint. Finish both wrist skins
       // after the final arm and finger solve, including the pail and crate.
       left.bend();

@@ -25,8 +25,16 @@ function water(k: number): Task[] {
     toward(aisle, GARDEN.z, 'empty'), toward(aisle, -24.7, 'empty'), toward(-38.5, -26, 'empty'),
     { at: [-37.17, -25.71], face: 1.67, seconds: 3.6, chore: 'fill' },
     toward(-38.5, -26, 'full'), toward(aisle, -24.7, 'full'), toward(aisle, GARDEN.z, 'full'),
-    { ...plot, chore: 'pour' }, plot,
+    { ...plot, chore: 'pour', seconds: 4.85 }, plot,
   ];
+}
+
+/** One underhand cast or one bend to pick a leaf, shared with the pose studio. */
+export function workBeat(id: Worker, seconds: number) {
+  const cycle = id === 'stockman' ? 3.1 : 4.6;
+  const fraction = (seconds % cycle) / cycle;
+  const stroke = id === 'stockman' ? Math.min(1, Math.max(0, (fraction - 0.28) / 0.52)) : fraction;
+  return Math.sin(Math.PI * stroke) ** 2;
 }
 
 export const FARM: Record<Worker, Day> = {
@@ -43,7 +51,7 @@ export const FARM: Record<Worker, Day> = {
       toward(-44.4, -32.4, 'empty'), toward(-39.5, -32.5, 'empty'),
       { at: [-37.85, -33.43], face: 1.77, seconds: 3.6, chore: 'fill' },
       toward(-39.5, -32.5, 'full'),
-      { at: [-44.4, -33.02], face: Math.PI + 0.2, seconds: 3.5, chore: 'pour' },
+      { at: [-44.4, -33.02], face: Math.PI + 0.2, seconds: 4.85, chore: 'pour' },
       { at: [-41.9, -30.2], face: 1.95, seconds: 19, chore: 'feed' },
       { at: [-44.8, -28.6], face: -2.2, seconds: 5, chore: 'look' },
     ],

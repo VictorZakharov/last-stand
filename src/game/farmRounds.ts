@@ -5,7 +5,7 @@ import { sphere } from '../engine/api/shapes/index.ts';
 import { farmSound } from '../core/sounds/farm';
 import { ripple, splash, waterDeep } from '../world/river/water';
 import { particles, col } from '../fx/particles';
-import { FARM, FARM_HOME, WORKERS, farmObjects, onFarm, type Chore, type Worker } from '../data/farmLife';
+import { FARM, FARM_HOME, WORKERS, farmObjects, onFarm, workBeat, type Chore, type Worker } from '../data/farmLife';
 import { conversations, FROM_BENCH, STORY_SECONDS, SUPPER_IN, SUPPER_SECONDS, TO_BENCH } from '../data/farmConversation';
 import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
@@ -116,18 +116,20 @@ function working(id: Worker, t: number, span: number): Visit {
   let at = (t * Math.round(span / period) * period / span) % period;
   for (const [k, stop] of round.entries()) {
     if (at < stop.seconds) {
-      const cycle = id === 'stockman' ? 3.1 : 4.6;
-      const fraction = (at % cycle) / cycle;
-      const beat = id === 'stockman'
-        ? Math.sin(Math.PI * Math.min(1, Math.max(0, (fraction - 0.28) / 0.52))) ** 2
-        : Math.sin(Math.PI * fraction) ** 2;
+      const collecting = next(k).chore === 'empty';
+      const left = stop.seconds - at;
+      if (collecting && left < 2.38) {
+        return { place: 'outside', at: stop.at, face: stop.face, chore: 'empty', reach: 1 - left / 1.19 };
+      }
+      const beat = workBeat(id, at);
       const reach = stop.chore === 'fill' ? at : stop.chore === 'pour' ? 3.5 + at :
-        stop.chore === 'look' ? 0 : beat * Math.min(1, stop.seconds - at);
+        stop.chore === 'look' ? 0 : beat * Math.min(1, left - (collecting ? 2.38 : 0));
       return { place: 'outside', at: stop.at, face: stop.face, chore: stop.chore, reach };
     }
     const chore = stop.chore === 'fill' || stop.chore === 'full' ? 'full' :
       stop.chore === 'empty' || next(k).chore === 'empty' ? 'empty' : 'walk';
     const walk = along([stop.at, next(k).at], (at - stop.seconds) * pace, chore);
+    if (walk && chore === 'empty') walk.reach = 1;
     if (walk) return walk;
     at -= duration(stop, k);
   }
@@ -209,7 +211,7 @@ function wetSoil(x: number, z: number, t: number): void {
 function effects(id: Worker, visit: Visit, body: FarmBody, far: number, t: number): void {
   const { chore, reach, face, at: [x, z] } = visit;
   const cue = chore === 'feed' && reach > 0.76 ? chore : chore === 'fill' && reach > 1.15 ? chore :
-    chore === 'pour' && reach > 4.25 ? chore : undefined;
+    chore === 'pour' && reach > 4.3 ? chore : undefined;
   const start = cue && lastCue.get(id) !== cue;
   lastCue.set(id, cue);
   if (!cue || !start) return;

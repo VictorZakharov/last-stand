@@ -8,7 +8,7 @@ import type { Resident } from '../data/neighbourTalk';
 import type { Errand } from './neighbourDay';
 
 export interface Crossing {
-  house: RoomId; open: number; grip: number; x: number; y: number; z: number;
+  house: RoomId; open: number; grip: number; left: boolean; x: number; y: number; z: number;
 }
 const smooth = (n: number) => { const t = Math.min(1, Math.max(0, n)); return t * t * (3 - 2 * t); };
 const angle = 1.46;
@@ -35,7 +35,7 @@ export function passage(id: Resident, house: RoomId, t: number, entering: boolea
     z: z + Math.cos(out) * travel - Math.sin(out) * side,
     facing: (outside ? out : 0) + (entering ? Math.PI : 0) + turn * direction * (outside ? -0.47 : 0.34),
     speed: reach / 2 * (1 + 2 * s - 3 * s * s),
-    door: { house, open, grip: smooth((1.89 - Math.abs(t)) / 0.55) * smooth((Math.abs(t) - 0.28) / 0.46),
+    door: { house, open, left: !entering, grip: smooth((t + 1.81) / 0.56) * smooth((-t - 0.65) / 0.47),
       x: x + Math.cos(out) * lateral + Math.sin(out) * deep,
       y: outside ? size * 1.48 : 1.05,
       z: z - Math.sin(out) * lateral + Math.cos(out) * deep },
