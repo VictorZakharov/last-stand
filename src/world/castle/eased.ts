@@ -3,7 +3,7 @@
 // stood up into a thin board. Each is made on few triangles, as the keep has a thousand of them.
 import { floats, Geometry, indexOf, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TAU } from '../../util';
+import { TAU } from '../../util.ts';
 
 /** the part of a picture a face shows: from (u0, v0) at its lower left to (u1, v1) at its upper right */
 export interface Patch { u0: number; v0: number; u1: number; v1: number }
@@ -67,12 +67,11 @@ let sawn = 0;
  *  front (+z), its back too where `both`, its other faces then in the picture's `plain` patch. */
 export interface Board { texel?: number; ease?: number; front?: Patch; both?: boolean; plain?: Patch }
 
-/** A board `w` by `h` by `d` about its middle, its edges eased, its grain along each face's longer side. */
-export function easedBox(w: number, h: number, d: number, { texel = 0.7, ease, front, both, plain }: Board = {}): Geometry {
-  const half = [w / 2, h / 2, d / 2];
-  const least = Math.min(w, h, d);
-  const r = least < THIN ? 0 : Math.min(ease ?? EASE.most, least * EASE.share);
-  const from = front ? 0 : ((sawn = (sawn + 1) % 97) * 0.137) % 1;
+const RING = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+
+/** The 24 face corners are always in the same order. Wind the faces once on a
+ * unit sample, then add the twelve bevels and eight corners for thicker boards. */
+function boardLayout() {
   const laid = new Laid();
   /** each face's four corners by their two signs, for its axis and its side */
   const corners = new Map<string, number>();
@@ -82,32 +81,20 @@ export function easedBox(w: number, h: number, d: number, { texel = 0.7, ease, f
       const facing = [0, 0, 0];
       facing[axis] = side;
       const way = pointOf(facing);
-      const wide = half[across] * 2, high = half[up] * 2;
-      const patch = front && axis === 2 && (side > 0 || both) ? front : front && plain;
       const ring: number[] = [];
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const at = [0, 0, 0];
-        at[axis] = side * half[axis];
-        at[across] = a * (half[across] - r);
-        at[up] = b * (half[up] - r);
-        let u = (a * 0.5 + 0.5) * wide * texel + from, v = (b * 0.5 + 0.5) * high * texel + from;
-        if (patch) {
-          const along = axis === 2 && side < 0 ? 0.5 - a * 0.5 : a * 0.5 + 0.5;
-          u = patch.u0 + (patch.u1 - patch.u0) * along;
-          v = patch.v0 + (patch.v1 - patch.v0) * (b * 0.5 + 0.5);
-        } else if (wide > high) [u, v] = [v, u];
+      for (const [a, b] of RING) {
         const signs = [0, 0, 0];
         signs[axis] = side;
         signs[across] = a;
         signs[up] = b;
-        const corner = laid.corner(pointOf(at), way, u, v);
+        const corner = laid.corner(pointOf(signs.map((sign, i) => sign * (axis === i ? 1 : 0.75))), way, 0, 0);
         corners.set(keyOf(axis, signs), corner);
         ring.push(corner);
       }
       laid.quad(ring[0], ring[1], ring[2], ring[3], way);
     }
   }
-  if (!r) return laid.geometry();
+  const square = laid.geometry();
   // (its twelve edges, each between two faces' corners)
   for (let along = 0; along < 3; along++) {
     const [one, other] = [(along + 1) % 3, (along + 2) % 3];
@@ -137,7 +124,47 @@ export function easedBox(w: number, h: number, d: number, { texel = 0.7, ease, f
       }
     }
   }
-  return laid.geometry();
+  return { square, eased: laid.geometry() };
+}
+
+const BOARDS = boardLayout();
+
+/** A board `w` by `h` by `d` about its middle, its edges eased, its grain along each face's longer side. */
+export function easedBox(w: number, h: number, d: number, { texel = 0.7, ease, front, both, plain }: Board = {}): Geometry {
+  const half = [w / 2, h / 2, d / 2];
+  const least = Math.min(w, h, d);
+  const r = least < THIN ? 0 : Math.min(ease ?? EASE.most, least * EASE.share);
+  const from = front ? 0 : ((sawn = (sawn + 1) % 97) * 0.137) % 1;
+  const template = r ? BOARDS.eased : BOARDS.square;
+  // A board may be painted, transformed or transferred independently.
+  const made = new Geometry();
+  const points = floats(72, 3), picture = floats(48, 2);
+  made.setAttribute('position', points);
+  made.setAttribute('normal', template.attributes.normal.clone());
+  made.setAttribute('uv', picture);
+  made.setIndex(template.index!.clone());
+  let p = 0, t = 0;
+  for (const [axis, across, up] of FACES) {
+    for (const side of [-1, 1]) {
+      const wide = half[across] * 2, high = half[up] * 2;
+      const patch = front && axis === 2 && (side > 0 || both) ? front : front && plain;
+      for (const [a, b] of RING) {
+        points.array[p + axis] = side * half[axis];
+        points.array[p + across] = a * (half[across] - r);
+        points.array[p + up] = b * (half[up] - r);
+        p += 3;
+        let u = (a * 0.5 + 0.5) * wide * texel + from, v = (b * 0.5 + 0.5) * high * texel + from;
+        if (patch) {
+          const along = axis === 2 && side < 0 ? 0.5 - a * 0.5 : a * 0.5 + 0.5;
+          u = patch.u0 + (patch.u1 - patch.u0) * along;
+          v = patch.v0 + (patch.v1 - patch.v0) * (b * 0.5 + 0.5);
+        } else if (wide > high) [u, v] = [v, u];
+        picture.array[t++] = u;
+        picture.array[t++] = v;
+      }
+    }
+  }
+  return made;
 }
 
 /** A moulding's section: how far it stands out and how high, from its foot up. */

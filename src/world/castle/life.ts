@@ -74,10 +74,13 @@ export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]):
     seatFolk,
     update(dt, t) {
       const hero = company.heroPosition();
-      // Don't compete with the ward's uploads and first frames from across the yard.
-      if (!nearKeep && Math.hypot(hero.x - KEEP.x, hero.z - KEEP.z) < KEEP.deep + 15) {
-        nearKeep = true;
-        void keepAhead();
+      // Also warm the door on approaches without speculative room builds.
+      if (!nearKeep) {
+        nearKeep = Math.hypot(hero.x - KEEP.x, hero.z - KEEP.z) < KEEP.deep + 15;
+        if (nearKeep) {
+          void keepAhead();
+          void import('./keepRoom').catch(() => undefined);
+        }
       }
       const groom = castleBodies.get('stablehand');
       const seenFrom = castleTalk.with === 'stablehand' ? G.talkEye : null;

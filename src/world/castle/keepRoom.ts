@@ -4,12 +4,14 @@
 import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
 import { KEEP_PLAN } from '../../data/castleRooms';
 import { viewMode } from '../../core/renderer';
-import { Maths, Node, type Vec3 } from '../../engine/api/index.ts';
+import { RUST } from '../../engine';
+import { Maths, Node, type Material, type Mesh, type Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { showUpper, standAt } from '../ground';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
+import { markRoom, roomBuildShare } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
 import { Wall } from '../wall';
@@ -42,18 +44,43 @@ const NOWHERE = { x: 0, z: INSIDE.z };
 
 /** The keep's inside built into `group`. */
 export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
+  const reached = (share: number) => {
+    roomBuildShare.set('castleKeep', share);
+    markRoom('castleKeep', 'scenery ' + Math.round(share * 100) + '%');
+  };
+  reached(0);
+  void keepAhead();
   yield stoneAhead();
   const mats = castleMats(true);
   yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [], above: Updater[] = [];
-  const shell = buildShell(group, mats, obstacles);
+  const shell = yield* buildShell(group, mats, obstacles);
+  reached(0.2);
   yield;
   const seats: Room['seats'] = [];
   const yard = { group, mats, obstacles, updaters, seats };
   const { lamps, dough } = yield* furnish(yard, shell);
   yield;
+  // Request the actual hall finishes (including the windows and lamps)
+  // before building upstairs. Geometry is still merged before uploading.
+  const ahead = RUST.bridge?.ahead;
+  if (ahead) {
+    const finishes = new Set<Material>();
+    group.traverse((node) => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh) return;
+      if (Array.isArray(mesh.material)) for (const part of mesh.material) finishes.add(part);
+      else finishes.add(mesh.material);
+    });
+    for (const finish of finishes) {
+      ahead.readyRigidMaterial(finish);
+      yield;
+    }
+  }
+  reached(0.35);
   yield* dress(yard, shell);
+  reached(0.5);
   yield;
   // (what stands below is walked round there alone, and what's above up there)
   for (const obstacle of obstacles) obstacle.aloft ??= false;
@@ -69,6 +96,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     obstacle.aloft = true;
     obstacles.push(obstacle);
   }
+  reached(0.7);
+  yield;
   onlyLargeCast(group);
   const tall = [group, up, shell.storey].flatMap((parent) => tallPieces(KEEP_PLAN, parent));
   const gathered = [...tall, ...[group, up, shell.storey].flatMap((parent) => gatherPlaces(KEEP_PLAN, parent))];
@@ -87,7 +116,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, 'keep', hull.planes, name, aloft);
   }
-  wall.seal();
+  yield* wall.sealing(128);
+  reached(0.85);
   yield;
   const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen });
 
@@ -168,7 +198,6 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       walls.show(true, true, shown);
     },
     *seatFolk() {
-      void keepAhead();
       yield* company.seating(KEEP_HANDS, KEEP_FOLK);
       yield* ladder.find();
     },

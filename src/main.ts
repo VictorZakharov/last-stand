@@ -1900,7 +1900,10 @@ function update(dt: number, draw = true): void {
   }
 
   beforeFlights();
-  G.arena.update(dt, G.time, draw); perfLap('arena');
+  // Keep the courtyard still under the keep's loading bar. The arena continues
+  // its simulation, and co-op continues updating both players' surroundings.
+  const coveredWard = G.arena.room === 'castle' && castleBarUp() && !isCoop();
+  G.arena.update(dt, G.time, draw && !coveredWard); perfLap('arena');
   if (draw) updateFlights();
   updateEffects(dt); perfLap('effects');
   updateLights(dt); perfLap('lights');

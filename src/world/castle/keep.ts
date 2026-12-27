@@ -198,7 +198,7 @@ function besideHall(group: Node, name: string): InnerNodes {
 }
 
 /** The keep's shell built under `group`; what stands on its floor told in `obstacles`. */
-export function buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]): Shell {
+export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]): Generator<void, Shell> {
   const pane = (day: number): Shell['glass'][number] =>
     ({ material: new LitMaterial({ color: 0x20242c, roughness: 0.4 }), day: new Color(day) });
   const stained = [0x3f74ff, 0xff3a2c, 0xffb43a].map(pane);
@@ -208,19 +208,26 @@ export function buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[])
   const storey = new Node();
   storey.name = 'keep upper floor';
   group.add(storey);
+  yield;
   const { sides, corners } = keepsWalls(group, storey, mats, clear.material, stained.map(({ material }) => material), solids);
-  const [inner, above] = [false, true].map((up) => {
+  const layers: InnerNodes[] = [];
+  for (const up of [false, true]) {
+    yield;
     const nodes = besideHall(group, up ? 'above' : 'inner');
     const [stump, floor, high] = up ? [storey, UPPER.top, HALL.high] : [group, 0, HALL.sideHigh];
     innerWalls(KEEP_PLAN, up, { nodes, stump, floor, high, stone: mats.plaster, solids });
-    return nodes;
-  });
-  const offs = buildStorey(group, storey, mats, obstacles);
+    layers.push(nodes);
+  }
+  const [inner, above] = layers;
+  yield;
+  const offs = yield* buildStorey(group, storey, mats, obstacles);
+  yield;
   const ceiling = ceilings(group, mats);
   for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ...Object.values(above), storey, ceiling]) {
     node.userData.mergeApart = true;
   }
   const shell: Shell = { sides, corners, inner, above, storey, ceiling, glass: [clear, ...stained], solids, offs };
+  yield;
   dressWalls(shell, group, mats);
   return shell;
 }

@@ -200,6 +200,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   sheet leaning at the edge ended in a cut bar.
   The earth is green only where they close over it (`tintOf`): green under the thin of it, it read as paint.
 - `earthworks.ts`: the earth goes under what's paved over it (`pavedByOne`), or both lie in one plane.
+- `eased.ts` winds one sample for both board layouts. Copy its index and normals per board, as the
+  joinery mutates and transfers them. `board.test.ts` checks the original grain, patches and winding.
 - `eased.ts`, `joinery.ts`: `Laid` (faces laid corner by corner), `sawnOut` (an outline cut from a board), `moulded` runs.
   `fine(mesh)` is for detail that casts nothing.
 - `fingertips.ts` brings the pads of thumb and index finger together. The linen pin and the baker's pinch
@@ -306,6 +308,13 @@ match that level of detail here"). What each rule below was learned from is a pi
   window a storey, and something built out of each long wall (turrets on corbels, an oriel, a gallery, a chimney's breast).
   One lancet seven across and three up read as a stamp (from the owner: "need to make facade more interesting and less
   repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
+- `keepRoom.ts` reports both floors under the opening bar. The upstairs folk attach below an existing
+  storey. Upload scenery alongside seating, then list both floors again for the additions.
+  `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
+  and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
+  Keep it resident until the player leaves the ward.
+  `lab castle --cold` walks straight to the keep before visiting the ward speakers on the way out.
+  It measures the press through the first indoor frame on the browser clock.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
@@ -392,6 +401,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   in each room, including separate copies of each livery.
 - `rushMat.ts`: a mat is one plait wound round, its seams dark in its vertices. In squares it read as tiles, in strips as decking.
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
+  Reset the worker inactivity timer on each batch. The court lane can take over 12 s to return all five.
   Build the stores and bread oven before the mews in both paths. Use coals.ts for logs in workers, as
   hearths.ts imports the live fire. The six bunches of herbs alone once took 26 ms on the page.
   The court starts with the watch fire and well. Leave the flame, smoke and light on the page.

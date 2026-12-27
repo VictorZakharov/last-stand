@@ -218,6 +218,12 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt, swing: ward.swing },
     (x, y, z) => cutting.gone(x, y, z), ward.perches);
   reached(0.9);
+  // Fetch the indoor chunk while the ward finishes seating and uploading.
+  // The scene itself waits for the courtyard, after the arch has opened.
+  if (navigator.hardwareConcurrency >= 6 &&
+      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
+    void import('./keepRoom').catch(() => undefined);
+  }
   const later: Mesh[] = [];
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);

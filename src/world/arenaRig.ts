@@ -95,13 +95,14 @@ function* inTurns(steps: Iterable<void>, budget = MERGE_TURN_MS): Generator<unde
 export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefined, void> {
   const done = room.group.userData.stillDone === true;
   yield;
-  if (!done && room.id === 'castle') yield* inTurns(bakeStaticShadowsSteps(room.group, true, true), 2);
+  const castle = room.id === 'castle' || room.id === 'castleKeep';
+  if (!done && castle) yield* inTurns(bakeStaticShadowsSteps(room.group, true, true), 2);
   else if (!done) bakeStaticShadows(room.group, true);
   yield;
   trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
   room.prepareCasters?.();
   yield;
-  if (!done) yield* inTurns(mergeRoomSteps(room.group, room.id === 'castle'), room.id === 'castle' ? 2 : MERGE_TURN_MS);
+  if (!done) yield* inTurns(mergeRoomSteps(room.group, castle), castle ? 2 : MERGE_TURN_MS);
   yield;
   room.group.visible = false;
   room.group.matrixAutoUpdate = false;

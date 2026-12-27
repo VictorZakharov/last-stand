@@ -29,6 +29,23 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
   // Read the actual prompt geometry at 60 Hz. The old 24-step fill repeats widths.
   await approach('castleArch');
   const arch = villageObject('castleArch')!;
+  const { FINISH_TIMED } = await import('../../../../src/world/houses');
+  const { roomOpeningNow } = await import('../../../../src/game/rooms');
+  const { PIPELINES, PIPELINES_ASKED } = await import('../../../../src/engine/pipelinesAside');
+  const browser = window.__labClock;
+  // Use the browser's elapsed time for movement and the 0.9 s hold. Counting
+  // fixed 60 Hz ticks on a busy GPU otherwise stretches both by several seconds.
+  async function liveStep(previous: number, key = false): Promise<number> {
+    await browser.realFrame();
+    const now = browser.realNow();
+    const frame = browser.frame;
+    try {
+      browser.frame = now - previous;
+      await lab.step(1, key ? () => ({ keys: ['e'] }) : undefined);
+    } finally { browser.frame = frame; }
+    return now;
+  }
+  const { perfClock } = await import('../../../../src/core/perfClock');
   const { roomBuildShare } = await import('../../../../src/world/roomMarks');
   const samples: { held: number; fill: number }[] = [];
   let longest = 0;
@@ -151,20 +168,74 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     ['castleArch', 'castle'], ['keepDoor', 'castleKeep'], ['castleStair-first-northeast', 'castleHigh'],
     ['castleStair-second-northeast', 'castleKeep'], ['castleKeepOut', 'castle'], ['castleOut', null],
   ] as const) {
-    await approach(door);
+    if (door === 'keepDoor') {
+      // Walk straight from the arrival point. Visiting the speakers first gives
+      // the builder extra time, teleporting to the door gives it none.
+      const { Vec3 } = await import('../../../../src/engine/api/index.ts');
+      const { roomHanded, roomReady } = await import('../../../../src/game/roomsAhead');
+      const [x, z] = villageObject(door)!.stand;
+      const saved = perfClock.now;
+      perfClock.now = window.__labClock.realNow;
+      let frames = 0;
+      try {
+        G.player.walkTo = new Vec3(x, 0, z);
+        let last = browser.realNow();
+        while (objectNear()?.id !== door && G.player.walkTo && frames < 900) {
+          last = await liveStep(last);
+          frames++;
+        }
+        G.player.walkTo = null;
+        // objectNear changes on the movement tick, before the HUD refreshes.
+        await lab.step(2);
+        if (objectNear()?.id !== door) throw Error('Keep walk missed the door after ' + frames + ' frames');
+        lines.push('Keep approach frames ' + frames + ', built ' + G.arena.roomIsBuilt(room) +
+          ', uploaded ' + roomHanded(room) + ', ready ' + roomReady(room));
+      } finally { perfClock.now = saved; }
+    } else await approach(door);
     const use = document.querySelector('#touch-village .tv-use')?.getBoundingClientRect();
-    if (!use?.width) throw new Error('No touch Use at ' + door);
-    const at = { x: use.left + use.width / 2, y: use.top + use.height / 2 };
+    if (!use?.width && door !== 'keepDoor') throw new Error('No touch Use at ' + door);
+    const at = use?.width ? { x: use.left + use.width / 2, y: use.top + use.height / 2 } : null;
     const arrived = () => (G.arena.room ?? null) === room;
-    await lab.touchDown(at);
-    await lab.step(4);
-    await lab.touchUp();
-    await lab.step(12);
-    if (arrived()) throw new Error('A short tap took the player through ' + door);
-    await lab.touchDown(at);
-    await lab.step(58);
-    await lab.touchUp();
-    if (!await untilInRealTime(lab, arrived, 3000)) throw new Error('Could not enter through ' + door);
+    if (at && door !== 'keepDoor') {
+      await lab.touchDown(at);
+      await lab.step(4);
+      await lab.touchUp();
+      await lab.step(12);
+      if (arrived()) throw new Error('A short tap took the player through ' + door);
+    }
+    const prebuilt = room && G.arena.roomIsBuilt(room);
+    const asked = PIPELINES_ASKED.length;
+    const compiling = PIPELINES.compiling;
+    const held = window.__labClock.realNow();
+    const clock = perfClock.now;
+    // A frozen clock makes a time-sliced room build finish in one hold frame.
+    if (door === 'keepDoor') perfClock.now = window.__labClock.realNow;
+    try {
+      if (at) await lab.touchDown(at);
+      if (door === 'keepDoor') {
+        let last = held;
+        while (!arrived() && !roomOpeningNow() && last - held < 6000) last = await liveStep(last, !at);
+        if (!arrived() && !roomOpeningNow()) throw Error('Keep hold did not start entry');
+      } else await lab.step(58);
+      if (at) await lab.touchUp();
+      if (!await untilInRealTime(lab, arrived, 3000)) throw new Error('Could not enter through ' + door);
+      if (door === 'keepDoor') {
+        await lab.step(1);
+        lines.push('Keep from press through first frame (ms) ' + Math.round(window.__labClock.realNow() - held));
+      }
+    } finally {
+      perfClock.now = clock;
+    }
+    if (door === 'keepDoor') {
+      const { builtMs, waitedMs, pauses } = prebuilt ? { builtMs: 0, waitedMs: 0, pauses: 0 } : FINISH_TIMED;
+      lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length - asked));
+      if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources ' + PIPELINES_ASKED.slice(Math.max(0, asked - compiling))
+        .map(p => p.mesh || p.what).join(', '));
+      lines.push('Keep work after hold (ms) building ' + Math.round(builtMs) + ', waiting ' + Math.round(waitedMs) + ', pauses ' + pauses);
+      const prefix = 'room castleKeep: ';
+      const phases = performance.getEntriesByType('mark').filter(m => m.name.startsWith(prefix) && m.startTime >= held);
+      lines.push('Keep from hold (ms) ' + phases.map(m => m.name.slice(prefix.length) + ' ' + Math.round(m.startTime - held)).join(', '));
+    }
     lines.push(door + ' to ' + (room ?? 'village'));
     if (!room) break;
     const house = HOUSES[room];
@@ -196,7 +267,7 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
       try { await furniture(RESTS[room]); }
       finally { hero.sits = couldSit; }
     }
-    if (door === 'castleArch' || door === 'keepDoor') for (const speaker of speakers) await approach(speaker.id);
+    if (door === 'castleKeepOut' || door === 'keepDoor') for (const speaker of speakers) await approach(speaker.id);
   }
   return { text: lines.join('\n'), problems };
 }

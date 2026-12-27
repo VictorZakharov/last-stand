@@ -30,14 +30,20 @@ function request(parts: Part[], answer: (part: Part, reply: Reply) => void): voi
     for (const part of left) answer(part, {});
     left.clear();
   };
-  const timer = setTimeout(fail, 12000);
+  // A worker can supply five batches. A slow first load used to discard
+  // the last three even while results were arriving normally.
+  const idleMs = 12000;
+  // Vite serves the worker's import graph module by module on a cold dev
+  // boot. Only the initial response gets extra time, never a shipped build.
+  let timer = setTimeout(fail, import.meta.env.DEV ? 45000 : idleMs);
   try {
     worker = new Worker(new URL('./scenery.worker.ts', import.meta.url), { type: 'module' });
     worker.onerror = worker.onmessageerror = fail;
     worker.onmessage = ({ data }: MessageEvent<Reply & { part: Part }>) => {
       if (!left.delete(data.part)) return;
       answer(data.part, data);
-      if (!left.size) clearTimeout(timer);
+      clearTimeout(timer);
+      if (left.size) timer = setTimeout(fail, idleMs);
     };
     worker.postMessage(parts);
   } catch { fail(); }

@@ -185,9 +185,11 @@ function decks(storey: Node, mats: CastleMats): void {
 }
 
 /** The upper floor's shell: under `group` what always shows, under `storey` what's left out from above. */
-export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacles: Obstacle[]): KeepOff[] {
+export function* buildStorey(group: Node, storey: Node, mats: CastleMats, obstacles: Obstacle[]): Generator<void, KeepOff[]> {
   decks(storey, mats);
+  yield;
   columns(group, mats, obstacles);
+  yield;
   // --- the balustrades round the open hall ---
   const { edge, north, bridge: [near], top } = UPPER;
   const rails = new Node();

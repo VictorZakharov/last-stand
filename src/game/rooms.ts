@@ -47,7 +47,7 @@ import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom, roomBuildShare } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
-import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
+import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady, uploadKeep } from './roomsAhead';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -142,11 +142,18 @@ const ROOM_SLICE_MS = 4;
 const PLACE_SLICE_MS = 25;
 // In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
 const WARD_SLICE_MS = 5;
-const sliceOf = (id: RoomId): number => id === 'castle' ? WARD_SLICE_MS : (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
+// The keep runs one queue at a time. Give it the combined allowance.
+const KEEP_SLICE_MS = 2 * WARD_SLICE_MS;
+const inCastle = (id: RoomId): boolean => id === 'castle' || id === 'castleKeep';
+function sliceOf(id: RoomId): number {
+  if (id === 'castle') return WARD_SLICE_MS;
+  if (id === 'castleKeep') return KEEP_SLICE_MS;
+  return HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS;
+}
 
 // Let short pieces resume between paints. A full frame between every piece makes
 // the time to enter scale with the cost of drawing the village behind the bar.
-function wardPause(): () => Promise<void> {
+function castlePause(): () => Promise<void> {
   let last = perfClock.now();
   let watching = false;
   return async () => {
@@ -221,9 +228,9 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   };
   markRoom(at, 'its bar asked for');
   const build = async (progress: Progress): Promise<void> => {
-    // The ward can spend several seconds building after the hold. Advance as pieces finish,
+    // The ward and keep can spend several seconds building after the hold. Advance as pieces finish,
     // leaving the last part of the build for the folk. Other rooms keep their timed glide.
-    const measured = at === 'castle';
+    const measured = inCastle(at);
     let reported = -1;
     const report = (): void => {
       const share = roomBuildShare.get(at) ?? 0;
@@ -233,7 +240,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     };
     if (measured) report();
     else progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-    const resume = measured ? wardPause() : painted;
+    const resume = measured ? castlePause() : painted;
     const pause = measured ? () => { report(); return resume(); } : painted;
     await sayingStep(SAYS.room, () => finishRoom(at, pause, sliceOf(at)));
     timed('built');
@@ -242,16 +249,21 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     // assembled, then send just the additions. Ordinary houses can also add to existing subtrees.
     const destination = G.arena.roomOf(at);
     const { group, painting } = destination;
-    const scenery = measured && AHEAD.handOver ? new Set(group.children) : null;
+    const scenery = at === 'castle' && AHEAD.handOver ? new Set(group.children) : null;
     const upload = async () => {
       if (painting) await painting;
       if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
-      if (measured) timed('scenery uploaded');
+      if (scenery) timed('scenery uploaded');
     };
     const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume); });
     await Promise.all([seating.then(() => timed('folk seated')), upload()]);
     progress(ROOM_COMPILED.from);
     if (scenery) await AHEAD.handOver?.(group.children.filter((child) => !scenery.has(child)), WARD_SLICE_MS, resume);
+    // The keep seats people under the upper storey as well as the root.
+    // Send both floors together after seating, yielding between upload slices.
+    else if (at === 'castleKeep') {
+      if (!roomHanded(at)) await uploadKeep(resume, KEEP_SLICE_MS);
+    }
     else await AHEAD.handOver?.([group]);
     timed('handed over');
     await compiled(progress);
@@ -274,7 +286,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const shown = async (progress: Progress): Promise<void> => {
     if (ROOM_BAR.reports) {
       told.to = progress;
-      progress(told.share, at === 'castle' ? told.glideMs : undefined);
+      progress(told.share, inCastle(at) ? told.glideMs : undefined);
     }
     await working;
     if (!ROOM_BAR.reports) return;
@@ -287,9 +299,9 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     const inTime = await Promise.race([working.then(() => true), wait(ROOM_BAR_AFTER).then(() => false)]);
     if (inTime) timed('ready with no bar');
     else {
-      if (at === 'castle') castleBar = true;
+      if (inCastle(at)) castleBar = true;
       try { await readyingWhile(`Opening ${HOUSES[id].name}`, shown); }
-      finally { if (at === 'castle') castleBar = false; }
+      finally { if (inCastle(at)) castleBar = false; }
     }
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
