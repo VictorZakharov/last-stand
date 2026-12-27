@@ -111,7 +111,9 @@ export function needle(parent: Node): { update(t: number, dt: number): void; at:
       // She can lose the glove partway down. Keep the last approach until she is low enough
       // to peel off towards the block. Moving the whole flight with the perch jumped four metres.
       if (changed && flying && !crossing) divert = true;
-      if (FIST.whistle < 0.1) ready = true;
+      // A conversation sets the phase to zero. Only the start of a new whistle
+      // gives another release, even if the entire flight passed while talking.
+      if (FIST.whistle > 0 && FIST.whistle < 0.3) ready = true;
       const release = !flying && ready && FIST.whistle >= 0.3;
       if (release || (changed && (!flying || crossing)) || (divert && elapsed >= NEEDLE.flies * 0.92)) {
         start.copy(at);

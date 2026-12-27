@@ -238,6 +238,34 @@ export async function hawking() {
     if (hour === 10) {
       if (!paused) faults.push('Missed conversation while feeding');
       work.report(measured, faults);
+      // A visitor keeps Wren talking from just after launch until the bird is back.
+      // Resuming the second note of this whistle must not send her away again.
+      const previous = castleTalk.with;
+      let interrupted = false, resumed = false, landed = false, again = false;
+      try {
+        let recall = 0;
+        for (let frame = 0; frame < 70 * 30; frame++) {
+          G.time += 1 / 30;
+          company.update(1 / 30, G.time, falcon.at);
+          falcon.update(G.time, 1 / 30);
+          if (!interrupted && FIST.whistle > 0.38 && FIST.away) {
+            castleTalk.with = 'falconer';
+            interrupted = true;
+          }
+          if (!interrupted) continue;
+          if (!landed && !FIST.away && falcon.at.distanceTo(FIST.at) < 0.001) {
+            landed = true;
+            castleTalk.with = previous;
+          }
+          if (landed && FIST.whistle > 0.45) resumed = true;
+          if (landed && FIST.away) again = true;
+          if (resumed && wren.userData.action === 'falcon' && ++recall === 60) break;
+        }
+      } finally {
+        castleTalk.with = previous;
+      }
+      measured.push(`Needle interrupted ${interrupted}, returned ${landed}, resumed ${resumed}, second launch ${again}`);
+      if (!resumed || again) faults.push('Lost or repeated a whistle after talking');
       // Wren leaves just as Needle makes the last approach to the glove.
       let jumped = 0;
       const last = falcon.at.clone();
