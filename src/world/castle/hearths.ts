@@ -6,9 +6,11 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { standing } from '../solids';
+import { log } from './coals';
+export { log, bowlOfCoals } from './coals';
 import { Laid } from './eased';
 import { crock } from './food';
-import { board, boss, crest, fine, framed, frieze, relief, SECTIONS, trim, turned, type Paint } from './joinery';
+import { board, boss, crest, fine, framed, frieze, relief, SECTIONS, trim, turned } from './joinery';
 import { add, at, block, drum, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { bent, candle, casket, chamberstick, jug, vessel } from './wares';
@@ -16,19 +18,6 @@ import { bent, candle, casket, chamberstick, jug, vessel } from './wares';
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** the mantel's top, which the hood stands behind (m) */
 const MANTEL = 1.79;
-
-/** A log from `from` to `to`, its bark on (or peeled, `skin`) and both its ends sawn. */
-export function log(node: Node, mats: CastleMats, from: Vec3, to: Vec3, r: number, skin: Paint = mats.bark): void {
-  const along = to.clone().sub(from);
-  const long = along.length();
-  const one = framed(node, (from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
-  one.quaternion.setFromUnitVectors(V(0, 0, 1), along.normalize());
-  add(one, shapes.cylinder(r * 0.94, r, long, 9, 1, true).rotateX(Math.PI / 2), skin);
-  for (const end of [-1, 1]) {
-    const face = fine(add(one, shapes.circle(r, 9), mats.planks, 0, 0, (end * long) / 2));
-    if (end < 0) face.rotation.y = Math.PI;
-  }
-}
 
 /** What's behind the fire's black iron, in the wall's own thickness: from above, the wall cut away over it, the iron's bare
  *  back was a black slit along the mantel. */
@@ -137,19 +126,6 @@ function coalBed(node: Node, mats: CastleMats, wide: number, y: number, z: numbe
     const coal = fine(add(node, shapes.dodecahedron(r), alight ? mats.ember : mats.char, x, y + 0.085 * Math.sqrt(1 - out * out * 0.92) + r * 0.3, z + deep));
     coal.rotation.set(rng() * TAU, rng() * TAU, 0);
     coal.scale.y = 0.7;
-  }
-}
-
-/** The coals heaped in a bowl, `r` across its middle at y: alight in the midst, grey at its rim. */
-export function bowlOfCoals(node: Node, mats: CastleMats, r: number, y: number, seed: number): void {
-  const rng = mulberry(seed);
-  fine(add(node, shapes.sphere(1, 16, 5, 0, TAU, 0, Math.PI / 2).scale(r, r * 0.3, r), mats.char, 0, y - 0.01, 0));
-  for (let k = 0; k < 34; k++) {
-    const [angle, out] = [k * 2.4, Math.sqrt((k + 0.5) / 34)];
-    const size = r * (0.13 + rng() * 0.1);
-    const coal = add(node, shapes.dodecahedron(size), rng() > out * 1.1 - 0.15 ? mats.ember : rng() > 0.5 ? mats.ash : mats.char,
-      Math.cos(angle) * out * r * 0.76, y + r * (0.08 + 0.3 * Math.sqrt(1 - out * out * 0.92)), Math.sin(angle) * out * r * 0.76);
-    fine(coal).rotation.set(rng() * TAU, rng() * TAU, 0);
   }
 }
 

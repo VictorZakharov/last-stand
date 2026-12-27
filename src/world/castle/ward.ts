@@ -3,7 +3,7 @@
 // its courts (terrace.ts), the watch's quarters (barracks.ts) and the keep standing free inside (keepOutside.ts), on the
 // ground (groundwork.ts). Each part is a node of its own, so the one that hides him is left out alone (cutaway.ts).
 import { LEANT } from '../../data/castle';
-import { COURT, GATE_AT, KEEP, RING, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
+import { COURT, GATE_AT, KEEP, RING, SPIRALS, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
 import { type LitMaterial, Node, type Vec3 } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
@@ -46,7 +46,7 @@ export const bareX = (nth: number, share: number): number => (
 
 /** Highwarden's walls and ground built under `group`. */
 export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void,
-  furnish: (parent: Node) => Generator<void>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Ward, undefined> {
+  furnish: (parent: Node) => Generator<void | PromiseLike<unknown>>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Ward, undefined> {
   if (!scenery || !(yield* scenery('terrain', group, mats))) yield* ground(group, mats);
   reached(0.2);
   yield;
@@ -58,14 +58,20 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   const inner: Raising = { group: new Node(), mats, cuts: [], solids: [], perches: [] };
   function* join(part: 'gates' | 'quarters') {
     const pieces = scenery && (yield* scenery(part, inner.group, mats));
-    if (!pieces) return yield* wardStone(part, inner);
+    if (!pieces) {
+      yield* wardStone(part, inner);
+      return undefined;
+    }
     inner.cuts.push(...pieces.cuts);
     inner.solids.push(...pieces.solids);
     inner.perches.push(...pieces.perches);
+    obstacles.push(...pieces.obstacles);
     yield;
+    return pieces.stairs;
   }
-  yield* join('gates');
-  const windings = yield* buildClimbs(inner, obstacles);
+  const stairs = yield* join('gates');
+  const windings = stairs ? stairs.map((nodes, i) => ({ ...nodes, spiral: SPIRALS[i], open: false }))
+    : yield* buildClimbs(inner, obstacles);
   yield;
   yield* join('quarters');
   const { keep, swing } = yield* keepOutside(inner, glass, updaters);

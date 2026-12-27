@@ -1,69 +1,20 @@
 // What the royal garden grows (garden.ts lays it out; what it clips is clipped.ts'): flowers and grass, each kind an
 // instanced mesh for the whole garden, and leaves laid into plain ones (`Planting`), so thousands of them draw as a few
 // calls.
-import { seeThrough } from '../../core/seeThrough';
 import { GARDEN } from '../../data/castleGarden';
 import {
-  Attribute, CanvasTexture, Color, DoubleSide, Euler, InstancedMesh, LitMaterial, Mat4, mergeGeometries, Mesh, Node, Quat,
-  SRGBColorSpace, Vec3, Geometry,
+  Attribute, Color, Euler, InstancedMesh, LitMaterial, Mat4, mergeGeometries, Mesh, Node, Quat,
+  Vec3, Geometry,
 } from '../../engine/api/index.ts';
 import { meshOf } from '../../engine/api/shapes/build.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { leafClusterTexture } from '../foliage';
 import { setInstance } from '../propKit';
 import { walkedPast } from '../solids';
 import { bloomClump, roseHead, type Bloom, type Dye } from './blooms';
-import { clippedMaps } from './clipped';
-import { turfMat } from './turf';
 
-/** how many flowers a cluster of blossom has */
-const BLOOMS = 30;
-/** A cluster of open blossom, cut out, for a tree in flower. */
-function blossomMap(): CanvasTexture {
-  const side = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = side;
-  const g = canvas.getContext('2d')!;
-  const rng = mulberry(5);
-  // (few enough that the sky shows between them, the under ones in the upper ones' shade: packed to a solid patch, each
-  // card read as a scrap of paper)
-  for (let k = 0; k < BLOOMS; k++) {
-    const way = k * 2.39996 + rng() * 0.5, out = Math.sqrt((k + 0.5) / BLOOMS) * side * 0.4, r = side * (0.058 + rng() * 0.02);
-    const x = side / 2 + Math.cos(way) * out, y = side / 2 + Math.sin(way) * out;
-    const light = 0.62 + 0.38 * rng();
-    g.fillStyle = `rgb(${Math.round(255 * light)},${Math.round(250 * light)},${Math.round(250 * light)})`;
-    for (let p = 0; p < 5; p++) {
-      const turn = (TAU * p) / 5 + k;
-      g.beginPath();
-      g.ellipse(x + Math.cos(turn) * r * 0.8, y + Math.sin(turn) * r * 0.8, r * 0.75, r * 0.55, turn, 0, TAU);
-      g.fill();
-    }
-    g.fillStyle = `rgb(${Math.round(225 * light)},${Math.round(120 * light)},${Math.round(130 * light)})`;
-    g.beginPath();
-    g.arc(x, y, r * 0.3, 0, TAU);
-    g.fill();
-  }
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  return map;
-}
-
-/** The garden's own materials. */
-export function greenMats() {
-  return {
-    hedge: seeThrough(new LitMaterial({ ...clippedMaps(), color: 0xa9bf8c, roughness: 0.9, vertexColors: true }), 'prop'),
-    tuft: seeThrough(new LitMaterial({ map: leafClusterTexture(), alphaTest: 0.5, side: DoubleSide, roughness: 0.85, vertexColors: true }), 'prop'),
-    /** the tufts again, in white: a blossom tree's crown takes its own colour */
-    blossom: seeThrough(new LitMaterial({ map: blossomMap(), alphaTest: 0.5, side: DoubleSide, roughness: 0.85, vertexColors: true }), 'prop'),
-    /** the short grass, for `turf` */
-    turf: turfMat(),
-    petal: seeThrough(new LitMaterial({ color: 0xffffff, side: DoubleSide, roughness: 0.75 }), 'prop'),
-    /** blooms.ts's flowers, coloured corner by corner */
-    bloom: seeThrough(new LitMaterial({ color: 0xffffff, vertexColors: true, side: DoubleSide, roughness: 0.8 }), 'prop'),
-  };
-}
-export type GreenMats = ReturnType<typeof greenMats>;
+import type { GreenMats } from './gardenMaps';
+export type { GreenMats } from './gardenMaps';
 
 /** three crossed sheets of leaves, lit as the ground is */
 function tuftShape(): Geometry {

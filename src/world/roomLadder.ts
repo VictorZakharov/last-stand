@@ -186,7 +186,9 @@ export class RoomLadder {
     if (colorWrite === false || !index || index.count / 3 < ROOM_LADDER.least) return;
     const still = mesh.name.includes(' still: ');
     const cards = alphaTest > 0;
-    if (!measured.has(mesh.geometry)) {
+    // Static merges measure their final positions as they pack them. Other recipes can
+    // still have bounds from before a deformation, so keep measuring those on first use.
+    if (!measured.has(mesh.geometry) && !(still && mesh.userData.mergedOf && mesh.geometry.boundingBox && mesh.geometry.boundingSphere)) {
       mesh.geometry.computeBoundingBox();
       mesh.geometry.computeBoundingSphere();
       measured.add(mesh.geometry);

@@ -6,7 +6,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { piece } from '../solids';
 import { butt, openHelm, spearRack } from './armouryPieces';
-import { log } from './hearths';
+import { log } from './coals';
 import { board, fine, framed, stud, turned } from './joinery';
 import { add, at, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';

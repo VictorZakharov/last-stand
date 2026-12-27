@@ -4,34 +4,14 @@
 import { valueNoise3 } from '../../core/patterns';
 import type { WardSpot } from '../../data/castle';
 import {
-  CanvasTexture, floats, mergeGeometries, Mesh, RepeatWrapping, SRGBColorSpace, Vec2, Vec3, type Geometry,
+  floats, mergeGeometries, Mesh, Vec2, Vec3, type Geometry,
 } from '../../engine/api/index.ts';
 import { meshOf } from '../../engine/api/shapes/build.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { CLIPPED } from './hedgePaint';
-import { fillHedge } from './surfaceMaps';
 import { boxUVs } from '../rockGeo';
 import type { GreenMats } from './greenery';
-
-/** Leaves in layers, dark between them, tiling: their colour, and the way each one's face is turned. */
-export function clippedMaps(): { map: CanvasTexture; normalMap: CanvasTexture } {
-  const { side } = CLIPPED;
-  const [colour, relief] = [0, 1].map(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = side;
-    return canvas;
-  });
-  const g = colour.getContext('2d')!, n = relief.getContext('2d')!;
-  fillHedge(g, n);
-  const map = new CanvasTexture(colour), normalMap = new CanvasTexture(relief);
-  for (const one of [map, normalMap]) {
-    one.wrapS = one.wrapT = RepeatWrapping;
-    one.anisotropy = 8;
-  }
-  map.colorSpace = SRGBColorSpace;
-  return { map, normalMap };
-}
 
 /** A geometry's corners pushed about by `by` (m) as leaves would stand, the same wherever two faces meet. */
 function uneven(geometry: Geometry, by: number): Geometry {

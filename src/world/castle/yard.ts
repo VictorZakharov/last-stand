@@ -20,7 +20,8 @@ import type { CastleMats } from './mats';
 import { mews } from './mews';
 import { slates, SMALL_SLATE } from './roofing';
 import { training } from './sand';
-import { smithy } from './smithy';
+import type { Scenery } from './scenery';
+import { FORGE, smithy } from './smithy';
 import { stable } from './stable';
 import { bucket } from './stores';
 import { bareX, type Ward } from './ward';
@@ -272,20 +273,36 @@ function lamps(yard: Yard): PointLight[] {
 }
 
 /** The independent yard furnishings, while the ring is being raised. */
-export function* furnishYard(yard: Yard): Generator<void> {
+export function* furnishYard(yard: Yard, scenery?: Scenery): Generator<void | PromiseLike<unknown>> {
   watchFire(yard);
   yield;
   well(yard);
   yield;
-  smithy(yard);
-  yield;
-  stable(yard);
-  yield;
-  training(yard);
+  const { group, mats, updaters } = yard;
+  const court = scenery && (yield* scenery('court', group, mats));
+  if (court) yard.obstacles.push(...court.obstacles);
+  else {
+    smithy(yard);
+    yield;
+    stable(yard);
+    yield;
+    training(yard);
+  }
+  // Keep the live light and smoke on the page, in the original updater order.
+  const here = nook(yard, PLACES.smithy);
+  const { left, out } = FORGE;
+  const FORGE_LIGHT = { color: 0xff7a30, intensity: 12, reach: 6.5 };
+  buildFire(group, {
+    at: here.spot(left, 0.95, out + 0.2), radius: 0.42, height: 0.6, dish: 0.05, clearance: 0.95,
+    light: here.light(FORGE_LIGHT, left - 0.95, 1.5, out + 1.3, true), intensity: FORGE_LIGHT.intensity, smoke: 0.4,
+    smokeColour: 0x3a3634, embers: 2.5, glow: 0.8,
+  }, updaters);
   yield;
   kitchen(yard);
   yield;
-  mews(yard);
+  const birds = scenery && (yield* scenery('mews', group, mats));
+  if (birds) yard.obstacles.push(...birds.obstacles);
+  else mews(yard);
   yield;
   castellansTable(yard);
   yield;

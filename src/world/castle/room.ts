@@ -28,8 +28,8 @@ import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
 import { forgeMet } from './forge';
 import { buildGarden } from './garden';
-import { greenMats } from './greenery';
-import { castingSteps } from './kit';
+import { greenMats } from './gardenMaps';
+import { castingSteps, CELL } from './kit';
 import { CutAway } from './cutaway';
 import { archLanding, LANDING_HIGH } from './archLanding';
 import { cutClothes, finishClothes } from './clothes';
@@ -59,8 +59,6 @@ const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
 const GLOW = { day: 0.12, night: 1.1 };
 /** the keep's leaded windows seen from the ward: the sky in them by day, its lamps behind them by night */
 const GLASS = { day: 0.07, night: 1.5 };
-/** how wide the cells its still parts are merged in are (m), and the fewest triangles of a material worth a cell's draw */
-const CELL = { size: 13, least: 3000 };
 /** where he is with no hero in the game (the studio) */
 const NOWHERE = new Vec3();
 /** How far the floor can reach, including the garden beyond the east curtain. */
@@ -116,7 +114,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
     // The turrets' newels stand on both floors. Record them before the first yard obstacle.
     for (const obstacle of obstacles) newels.add(obstacle);
-    return furnishYard({ ...yard, group: parent });
+    return furnishYard({ ...yard, group: parent }, scenery);
   }, scenery);
   const lamps = yield* lightYard(yard, ward);
   reached(0.41);
@@ -149,6 +147,12 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   group.add(grounds);
   const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green, scenery, workers && viewMode() !== 'top');
   yield;
+  // Keep baked shadows outside the garden's visibility and upload filters.
+  for (const child of [...grounds.children]) if (child.userData.bakedCaster) {
+    group.add(child);
+    child.position.y += COURT;
+    child.updateMatrix();
+  }
   if (workers) markRoom('castle', 'garden built');
   for (const { geometry, material } of yield* earth()) {
     const mesh = new Mesh(geometry, mats[material]);
@@ -176,7 +180,10 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   for (const { upper } of ward.windings) upper.userData.mergeApart = true;
   const wall = new WardWall('village', BOUND);
   // (each stood round by its outline: there's floor on both sides of the walls)
-  for (const { geometry, at, name, aloft, line, passes } of ward.solids) {
+  // The cache carries only the turret's corner. Bind its live cutaway state here.
+  const passages = new Map(ward.windings.map(w => [w.spiral.nth, () => w.open]));
+  for (const { geometry, at, name, aloft, line, turret } of ward.solids) {
+    const passes = turret === undefined ? undefined : passages.get(turret);
     yield;
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft, passes);

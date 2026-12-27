@@ -1,6 +1,7 @@
 // Static castle batches have thousands of tiny parts. A flat list avoids cloning and
 // walking a general scene graph (materials, nested attributes and transforms) twice.
-import { Attribute, Geometry, keepTurn, Mat4, Mesh, Node, turnOf, Vec3 } from '../../engine/api/index.ts';
+import { Attribute, Box3, Geometry, InstancedMesh, keepTurn, type Material, Mat4, Mesh, Node, Sphere, turnOf, Vec3 } from '../../engine/api/index.ts';
+import type { GreenMats } from './gardenMaps';
 import type { CastleMats } from './mats';
 import type { Pieces } from './scenery';
 
@@ -9,22 +10,32 @@ function describe(geometry: Geometry) {
     return { name, array, itemSize, normalized };
   });
   const index = geometry.index?.array;
-  return { attributes, index, groups: geometry.groups, range: geometry.drawRange, data: geometry.userData };
+  // Measure the finished vertex buffer once. Some recipes edit positions after
+  // computing intermediate bounds, so don't forward those unchecked.
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const box = geometry.boundingBox!, ball = geometry.boundingSphere!;
+  const bounds = { min: box.min.toArray(), max: box.max.toArray(), center: ball.center.toArray(), radius: ball.radius };
+  return { attributes, index, bounds, groups: geometry.groups, range: geometry.drawRange, data: geometry.userData };
 }
 
 function describeNode(node: Node, parent: number, shape: (geometry: Geometry) => number) {
   const mesh = node instanceof Mesh ? node : null;
-  if (mesh && (Array.isArray(mesh.material) || !mesh.material.userData.slot)) throw new Error('Unknown castle material');
+  if (mesh instanceof InstancedMesh) throw new Error('Castle instances need their placement data');
+  const shadow = mesh?.userData.bakedCaster === true;
+  const material = mesh && !Array.isArray(mesh.material) ? mesh.material : null;
+  if (mesh && (!material || (!shadow && !material.userData.slot))) throw new Error('Unknown castle material');
   return {
     parent, name: node.name, at: node.position.toArray(), turn: turnOf(node), scale: node.scale.toArray(),
     matrix: node.matrixAutoUpdate ? null : node.matrix.toArray(), mask: node.layers.mask,
     cast: node.castShadow, receive: node.receiveShadow, visible: node.visible, order: node.renderOrder,
     data: node.userData, shape: mesh ? shape(mesh.geometry) : -1,
-    slot: mesh && !Array.isArray(mesh.material) ? mesh.material.userData.slot as keyof CastleMats : null,
+    slot: material && !shadow ? material.userData.slot as keyof CastleMats | 'hedge' | 'tuft' : null,
+    side: material?.side, shadowSide: material?.shadowSide,
   };
 }
 
-export function flatten({ group, stretches, cuts, solids, perches, obstacles, fountain }: Pieces) {
+export function flatten({ group, stretches, cuts, solids, perches, obstacles, fountain, stairs }: Pieces) {
   const geometries = new Map<Geometry, number>();
   const shapes: ReturnType<typeof describe>[] = [];
   const shape = (geometry: Geometry) => {
@@ -44,6 +55,7 @@ export function flatten({ group, stretches, cuts, solids, perches, obstacles, fo
   const value = {
     fountain: fountain && { basin: shape(fountain.basin), tiers: shape(fountain.tiers) },
     nodes, shapes, obstacles, perches: perches.map((v) => v.toArray()),
+    stairs: stairs?.map(({ upper, shell }) => ({ upper: ids.get(upper)!, shell: ids.get(shell)! })),
     cuts: cuts.map(({ node, on, ...cut }) => ({ ...cut, node: ids.get(node)!, on: on && ids.get(on) })),
     stretches: stretches.map(({ node, frame }) => ({ node: ids.get(node)!, frame })),
     solids: solids.map(({ geometry, at, ...solid }) => ({ ...solid, geometry: shape(geometry), at: at.toArray() })),
@@ -74,21 +86,38 @@ export function flatten({ group, stretches, cuts, solids, perches, obstacles, fo
 
 export type Batch = ReturnType<typeof flatten>['value'];
 
-export function* restore(batch: Batch, mats: CastleMats): Generator<void, Pieces> {
+export function* restore(batch: Batch, mats: CastleMats,
+  casterMaterial?: (side: Material['side'], shadowSide: Material['shadowSide']) => Material, green?: GreenMats): Generator<void, Pieces> {
   const shapes: Geometry[] = [];
-  for (const { attributes, index, groups, range, data } of batch.shapes) {
+  for (const { attributes, index, bounds, groups, range, data } of batch.shapes) {
     const geometry = new Geometry();
     for (const a of attributes) geometry.setAttribute(a.name, new Attribute(a.array, a.itemSize, a.normalized));
     if (index) geometry.setIndex(new Attribute(index, 1));
     geometry.groups = groups;
     geometry.setDrawRange(range.start, range.count);
+    geometry.boundingBox = new Box3(new Vec3().fromArray(bounds.min), new Vec3().fromArray(bounds.max));
+    geometry.boundingSphere = new Sphere(new Vec3().fromArray(bounds.center), bounds.radius);
     geometry.userData = data;
     shapes.push(geometry);
     if (shapes.length % 128 === 0) yield;
   }
   const nodes: Node[] = [];
+  const casters: Mesh[] = [];
   for (const entry of batch.nodes) {
-    const node = entry.slot ? new Mesh(shapes[entry.shape], mats[entry.slot]) : new Node();
+    let node: Node;
+    if (entry.slot) {
+      const material = entry.slot === 'hedge' || entry.slot === 'tuft' ? green?.[entry.slot] : mats[entry.slot];
+      if (!material) throw new Error('Missing castle material: ' + entry.slot);
+      if (entry.side !== material.side || entry.shadowSide !== material.shadowSide) {
+        throw new Error('Castle material changed face direction: ' + entry.slot);
+      }
+      node = new Mesh(shapes[entry.shape], material);
+    } else if (entry.shape >= 0 && entry.side !== undefined && entry.data.bakedCaster && casterMaterial) {
+      const caster = new Mesh(shapes[entry.shape], casterMaterial(entry.side, entry.shadowSide ?? null));
+      casters.push(caster);
+      node = caster;
+    } else if (entry.shape >= 0) throw new Error('Missing castle material');
+    else node = new Node();
     node.name = entry.name;
     node.position.fromArray(entry.at);
     keepTurn(node, entry.turn);
@@ -108,7 +137,10 @@ export function* restore(batch: Batch, mats: CastleMats): Generator<void, Pieces
     nodes.push(node);
     if (nodes.length % 128 === 0) yield;
   }
+  for (const caster of casters) caster.userData.noBake = true;
   return {
+    casters,
+    stairs: batch.stairs?.map(({ upper, shell }) => ({ upper: nodes[upper], shell: nodes[shell] })),
     group: nodes[0], obstacles: batch.obstacles, perches: batch.perches.map((v) => new Vec3().fromArray(v)),
     fountain: batch.fountain && { basin: shapes[batch.fountain.basin], tiers: shapes[batch.fountain.tiers] },
     cuts: batch.cuts.map(({ node, on, ...cut }) => ({ ...cut, node: nodes[node], on: on === undefined ? undefined : nodes[on] })),

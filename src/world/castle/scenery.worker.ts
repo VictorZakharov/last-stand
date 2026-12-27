@@ -1,33 +1,85 @@
 import { kept, keepAll } from '../../core/kept';
 import { GATE_AT, groundAt, RING } from '../../data/castlePlan';
-import { LitMaterial, Node } from '../../engine/api/index.ts';
+import { DoubleSide, FrontSide, LitMaterial, Mesh, Node } from '../../engine/api/index.ts';
+import { bakeStaticShadowsSteps } from '../shadowBake';
+import { drawnInShadowsOnly } from '../culling';
+import { mergeStill } from '../stillMerge';
 import { carvedBasin, carvedTiers } from '../fountainStone';
 import { flatten, type Batch } from './sceneryData';
 import { stretch } from './curtain';
+import { buildClimbs } from './climbs';
 import { gardenGround } from './gardenGround';
 import { terrace } from './gardenTerrace';
 import { ground } from './groundwork';
-import type { Yard } from './kit';
+import { CELL, onlyLargeCast, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import type { Raising } from './raising';
 import type { Part, Pieces } from './scenery';
 import { bowyer, dyer, orders, provisions, wagon } from './stalls';
 import { cornerTower } from './towers';
+import type { GreenMats } from './greenery';
+import { mews } from './mews';
+import { training } from './sand';
+import { smithy } from './smithy';
+import { stable } from './stable';
+import { woods } from './woods';
 import { wardStone } from './wardStone';
 
 // Only geometry crosses. Use a stable token for each material, including lazy getters.
-// The page binds its own painted materials before any shadow or merge pass.
+// Only the face direction matters to the shadow bake. The page checks this against
+// the live material before accepting a batch and attaches the painted textures.
+const twoSided = new Set<keyof CastleMats | keyof GreenMats>([
+  'banner', 'blue', 'cabbage', 'canvas', 'hanging', 'leaf', 'mail', 'pleated', 'plume', 'thatch', 'tuft', 'woollen',
+]);
+
+function settle(pieces: Pieces): void {
+  const { group, cuts, stretches } = pieces;
+  group.name = 'castle';
+  group.userData.mergeCell = CELL.size;
+  group.userData.mergeCellLeast = CELL.least;
+  for (const { node } of cuts) node.userData.mergeApart = true;
+  for (const { upper } of pieces.stairs ?? []) upper.userData.mergeApart = true;
+  onlyLargeCast(group);
+  for (const _ of bakeStaticShadowsSteps(group, true, true)) { /* finish off the page */ }
+  group.traverse(node => {
+    if (!(node instanceof Mesh)) return;
+    node.matrixAutoUpdate = false;
+    if (drawnInShadowsOnly(node)) node.userData.bakedCaster = true;
+  });
+  mergeStill(group);
+
+  // Keep the attachment points for ivy and cutaway dependencies, including empty ones.
+  const keep = new Set(stretches.map(s => s.node));
+  for (const { upper } of pieces.stairs ?? []) keep.add(upper);
+  for (const { node, on } of cuts) {
+    keep.add(node);
+    if (on) keep.add(on);
+  }
+  function prune(node: Node): void {
+    for (let i = node.children.length - 1; i >= 0; i--) {
+      const child = node.children[i];
+      if (child instanceof Mesh) continue;
+      prune(child);
+      if (!child.children.length && !keep.has(child)) node.remove(child);
+    }
+  }
+  if (!import.meta.env.DEV) prune(group);
+}
+
 function build(part: Part): Pieces {
   const group = new Node();
   const mats = new Proxy({} as CastleMats, {
     get(target, name: keyof CastleMats) {
-      if (!(name in target)) Object.assign(target, { [name]: new LitMaterial({ userData: { slot: name } }) });
+      if (!(name in target)) Object.assign(target, { [name]: new LitMaterial({
+        userData: { slot: name }, side: twoSided.has(name) ? DoubleSide : FrontSide,
+      }) });
       return target[name];
     },
   });
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
   const yard: Yard = { group, mats, obstacles: [], updaters: [], floorAt: groundAt };
   const stretches: Pieces['stretches'] = [];
+  let stairs: Pieces['stairs'];
   if (part === 'walls') {
     for (let i = 0; i < RING.length; i++) {
       const steps = stretch(raising, i);
@@ -40,7 +92,19 @@ function build(part: Part): Pieces {
   } else if (part === 'terrain') {
     for (const _ of ground(group, mats)) { /* cached with the scenery */ }
   } else if (part === 'gates' || part === 'quarters') {
-    for (const _ of wardStone(part, raising)) { /* restore on either side of the climbs */ }
+    for (const _ of wardStone(part, raising)) { /* preserve recipe order */ }
+    if (part === 'gates') {
+      const steps = buildClimbs(raising, yard.obstacles);
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      stairs = step.value.map(({ upper, shell }) => ({ upper, shell }));
+    }
+  } else if (part === 'court') {
+    for (const make of [smithy, stable, training]) make(yard);
+  } else if (part === 'mews') {
+    mews(yard);
+  } else if (part === 'woods') {
+    for (const _ of woods(yard, mats as CastleMats & GreenMats)) { /* no flowers or moving parts */ }
   } else if (part === 'market') {
     for (const make of [wagon, provisions, orders, dyer, bowyer]) make(yard);
   } else {
@@ -50,7 +114,9 @@ function build(part: Part): Pieces {
   if (yard.updaters.length) throw new Error('Static scenery acquired an updater');
   const { cuts, solids, perches } = raising;
   const fountain = part === 'garden' ? { basin: carvedBasin(), tiers: carvedTiers(true) } : undefined;
-  return { group, cuts, solids, perches, stretches, obstacles: yard.obstacles, fountain };
+  const pieces = { group, cuts, solids, perches, stretches, stairs, obstacles: yard.obstacles, fountain };
+  settle(pieces);
+  return pieces;
 }
 
 self.onmessage = async ({ data: parts }: MessageEvent<Part[]>) => {

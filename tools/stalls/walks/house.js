@@ -17,6 +17,7 @@
 // what a second villager is waited for, after the first (from play: "I need to wait for each character's head").
 // `&views=1`: V pressed so often before the first click (1: over the shoulder, where he's looked at from the door).
 // &openMap opens M and clicks as soon as it lies flat. Negative room marks are work during the unfold.
+// &batches=10 requires ten different worker results, with no local recipe fallback.
 // &pipelineCallers records WebGPU request stacks during the first walk. Use separate runs for timings.
 // Last come the shaders compiled from the click on, each with how long it took.
 (async () => {
@@ -72,13 +73,15 @@
   let frames = 0;
   let longest = 0;
   let last = performance.now();
+  const gaps = [];
   const onFrame = (now) => {
+    if (now > last) gaps.push({ end: now, ms: now - last });
     frames++;
     longest = Math.max(longest, now - last);
     last = now;
-    requestAnimationFrame(onFrame);
+    frameId = requestAnimationFrame(onFrame);
   };
-  requestAnimationFrame(onFrame);
+  let frameId = requestAnimationFrame(onFrame);
 
   let clicked = performance.now();
   const since = () => ((performance.now() - clicked) / 1000).toFixed(2);
@@ -164,6 +167,20 @@
   if (!asked.has('seconds') && plantingPending()) throw new Error('Highwarden planting never finished');
   // (the game's own marks of its rooms' openings, src/world/roomMarks.ts, each from the click)
   const said = (house) => {
+    // Count by frame end, independent of which side of the transition the one-second poll lands on.
+    const report = (phase, start, end) => {
+      const times = gaps.filter(g => g.end > start && g.end <= end).map(g => g.ms).sort((a, b) => a - b);
+      if (!times.length) return;
+      const p95 = times[Math.ceil(times.length * 0.95) - 1];
+      log.push(`${house} ${phase}: ${(end - start).toFixed(0)} ms, ${times.length} frames, p95 ${p95.toFixed(0)} ms, max ${times.at(-1).toFixed(0)} ms, >100 ms ${times.filter(t => t > 100).length}`);
+    };
+    const shownAt = performance.getEntriesByType('mark')
+      .find(m => m.startTime > clicked && /^room .*: shown$/.test(m.name))?.startTime;
+    if (barUp !== null && barDown !== null) report('bar', clicked + barUp * 1000, clicked + barDown * 1000);
+    if (shownAt) {
+      report('entry', clicked, shownAt);
+      if (last >= shownAt + 2000) report('arrival', shownAt, shownAt + 2000);
+    }
     log.push(`${house}'s loading bar: up at ${barUp ?? 'never'} s, down at ${barDown ?? 'never'} s after the click`);
     for (const mark of performance.getEntriesByType('mark')) {
       const start = asked.has('openMap') && house === HOUSE ? unfolding : clicked;
@@ -186,6 +203,7 @@
     said(house);
   }
   clearInterval(watch);
+  cancelAnimationFrame(frameId);
   observer?.disconnect();
   for (const frame of slow.sort((a, b) => b.duration - a.duration).slice(0, 8)) {
     const scripts = frame.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 3).map((s) =>
@@ -206,6 +224,12 @@
   }
   if (HOUSE === 'Highwarden' && !log.some((line) => line.includes('room castle: compiled'))) {
     throw new Error(`Highwarden never finished opening: ${log.join(', ')}`);
+  }
+  if (HOUSE === 'Highwarden' && asked.has('batches')) {
+    const results = log.map(line => line.match(/room castle: (\w+) (cached|generated|fallback)$/)).filter(Boolean);
+    if (new Set(results.map(m => m[1])).size !== Number(asked.get('batches')) || results.some(m => m[2] === 'fallback')) {
+      throw new Error('Unexpected castle batches: ' + results.map(m => m[0]).join(', '));
+    }
   }
   return log;
 })()

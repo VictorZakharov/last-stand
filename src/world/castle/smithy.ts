@@ -4,7 +4,6 @@ import { ANVIL, PLACES } from '../../data/castle';
 import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { buildFire } from '../fire';
 import { walkedPast } from '../solids';
 import { grindstone, vice } from './armouryPieces';
 import { newOutline, sawnOut } from './eased';
@@ -19,7 +18,6 @@ import { cartWheel } from './wheel';
 export { cartWheel } from './wheel';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-const FORGE_LIGHT = { color: 0xff7a30, intensity: 12, reach: 6.5 };
 
 /** The anvil on its block, its horn to +z, its face at 0.84; a hammer and tongs hung on the block (the shoe she's
  *  at is in her tongs: `smithTools.ts`). */
@@ -203,9 +201,9 @@ export const SMITHY_ROOF = [7.4, 4.1] as const;
 /** its forge, along the wall and out from it (m), turned to face along the wall as its smith does (rad) */
 export const FORGE = { left: 1.2, out: 2, turn: -Math.PI / 2 };
 
-/** The smithy built, its fire lit: the forge's light is one of the ward's two that cast. */
+/** The smithy's static fittings. The forge is lit in yard.ts. */
 export function smithy(yard: Yard): void {
-  const { mats, group, updaters } = yard;
+  const { mats } = yard;
   const here = nook(yard, PLACES.smithy);
   const roof = here.at('smithy', 0, 0);
   leanTo(roof, mats, ...SMITHY_ROOF, 'slates', 4);
@@ -216,11 +214,6 @@ export function smithy(yard: Yard): void {
   const hearth = here.at('forge', left, out, along);
   forge(hearth, mats);
   stand(yard, hearth, { h: 1.8 });
-  buildFire(group, {
-    at: here.spot(left, 0.95, out + 0.2), radius: 0.42, height: 0.6, dish: 0.05, clearance: 0.95,
-    light: here.light(FORGE_LIGHT, left - 0.95, 1.5, out + 1.3, true), intensity: FORGE_LIGHT.intensity, smoke: 0.4,
-    smokeColour: 0x3a3634, embers: 2.5, glow: 0.8,
-  }, updaters);
   const lung = here.at('bellows', left + 1.68, out - 0.1, along);
   bellows(lung, mats);
   stand(yard, lung);

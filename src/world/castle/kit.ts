@@ -9,6 +9,9 @@ import type { Seat } from '../seatKit';
 import { piece, standing, type Standing } from '../solids';
 import type { CastleMats } from './mats';
 
+/** Match the ward's visibility cells in cached and live merges. */
+export const CELL = { size: 13, least: 3000 };
+
 /** What a part of the castle is built into. `floorAt`: the height of its ground, where that isn't level at 0 (the ward's:
  *  data/castlePlan.ts `groundAt`). */
 export interface Yard {
@@ -45,6 +48,7 @@ export function* castingSteps(root: Node): Generator<void> {
   root.traverse((one) => { if ((one as Mesh).isMesh) meshes.push(one as Mesh); });
   for (const [i, mesh] of meshes.entries()) {
     if (i % 128 === 0) yield;
+    if (mesh.userData.bakedCaster) continue;
     if (mesh.castShadow && !mesh.userData.noMerge && !(mesh as InstancedMesh).isInstancedMesh) {
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
       size.setFromMatrixScale(mesh.matrixWorld);

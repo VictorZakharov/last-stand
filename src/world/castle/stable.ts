@@ -35,18 +35,18 @@ function endWall(node: Node, mats: CastleMats, wide: number, under: (x: number) 
     board(brace, 0.1, Math.hypot(wide / 2 - 0.12, 1.2), 0.045, 0, -Math.hypot(wide / 2 - 0.12, 1.2) / 2, 0, mats.timber, { ease: 0.01 });
   }
   // --- the window ---
-  const window = framed(node, wide * 0.25 * (tools ? 1 : -1), 1.62, 0.03);
-  board(window, 0.6, 0.5, 0.03, 0, 0, -0.012, mats.dark, { ease: 0 });
+  const shutter = framed(node, wide * 0.25 * (tools ? 1 : -1), 1.62, 0.03);
+  board(shutter, 0.6, 0.5, 0.03, 0, 0, -0.012, mats.dark, { ease: 0 });
   for (const side of [-1, 1]) {
-    board(window, 0.07, 0.62, 0.06, side * 0.32, -0.06, 0.01, mats.timber, { ease: 0.01 });
-    const leaf = framed(window, side * 0.29, 0.01, 0.03, side > 0 ? 0 : 0.62);
+    board(shutter, 0.07, 0.62, 0.06, side * 0.32, -0.06, 0.01, mats.timber, { ease: 0.01 });
+    const leaf = framed(shutter, side * 0.29, 0.01, 0.03, side > 0 ? 0 : 0.62);
     for (let k = 0; k < 3; k++) board(leaf, 0.088, 0.48, 0.022, -side * (0.05 + k * 0.092), 0, 0, mats.planks, { ease: 0.004 });
     for (const y of [0.09, 0.36]) {
       fine(board(leaf, 0.25, 0.026, 0.008, -side * 0.13, y, 0.014, mats.iron, { ease: 0.003 }));
       for (const x of [0.04, 0.13, 0.22]) stud(leaf, -side * x, y + 0.013, 0.019, 0.008, mats.iron);
     }
   }
-  for (const [y, over] of [[-0.075, 0.09], [0.5, 0.05]]) board(window, 0.71 + over, 0.075, 0.09, 0, y, 0.016, mats.timber, { ease: 0.012 });
+  for (const [y, over] of [[-0.075, 0.09], [0.5, 0.05]]) board(shutter, 0.71 + over, 0.075, 0.09, 0, y, 0.016, mats.timber, { ease: 0.012 });
   shoe(node, 0, 1.78, 0.07, 1.15, mats.iron);
   if (!tools) return;
   // --- the hay fork, the rake and a halter on their pegs ---
@@ -276,7 +276,7 @@ export function stable(yard: Yard): void {
   const wide = STALLS.length * STALL_WIDE;
   const node = here.at('stable', 0, 0);
   leanTo(node, mats, ...STABLE_ROOF, 'thatch', STALLS.length + 1);
-  const signs = new Signs(STALLS.map(({ name }) => name));
+  const signs = new Signs(STALLS.map(({ name }) => name), mats.stallSigns);
   // (its frame: the wall at z = 0, its front at +deep; along x, the stalls)
   STALLS.forEach((stall, k) => {
     const mid = stall.left;

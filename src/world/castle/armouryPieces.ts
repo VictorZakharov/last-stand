@@ -6,7 +6,7 @@ import { TAU } from '../../util';
 import { newOutline, sawnOut } from './eased';
 import { arrow } from './arrow';
 export { arrow } from './arrow';
-import { bowlOfCoals } from './hearths';
+import { bowlOfCoals } from './coals';
 import { board, crest, fine, framed, frieze, raked, SECTIONS, stud, trim, turned } from './joinery';
 import { add, drum, pole } from './kit';
 import { workbench } from './kitchenPieces';

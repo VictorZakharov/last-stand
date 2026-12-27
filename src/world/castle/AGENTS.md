@@ -334,7 +334,13 @@ match that level of detail here"). What each rule below was learned from is a pi
   in each room, including separate copies of each livery.
 - `rushMat.ts`: a mat is one plait wound round, its seams dark in its vertices. In squares it read as tiles, in strips as decking.
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
-  Walls then garden masonry share one, towers then market another, terrain then gates then quarters the third.
+  Walls then garden masonry share one, court, towers, market, mews and woods another, terrain then gates then quarters the third.
+  Bake indexed shadows and merge static pieces before packing. Keep cutaway ties and ivy anchors, even empty.
+  Gates carry the stairs in SPIRALS order. Restore the upper turn separately from its shell, and add newel
+  obstacles before yard furniture so both floors can identify them.
+  Restore caster-only meshes outside the garden's culling at court height. Check each material's face direction
+  against the painted one before registering the casters. Keep the forge light and stall lettering on the page.
+  Worker batches contain no instances. Grass at the foot of the walls needs its transforms, so build it separately.
   The garden batch carries the paving, rotunda, rail, statues, collision slabs and fountain stone.
   Restore obstacles after the rose arches, in recipe order. Build the seats and moving water on the page.
   The fountain's carved tiers use the fine recipe. Transfer their shapes separately in the same buffer
@@ -349,7 +355,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   garden meshes could wait after moving the planting out of the opening. The lawn, leaves, flowers and butterflies
   have no collisions or shadows. Finish them together in live frames and register their subtree with the distance
   ladder. Keep the original footprints before adding the fountain. The studio and overhead view still build it
-  all in order. The Highwarden stalls walk checks that queued planting finishes. Check all seven cache hits on return.
+  all in order. The Highwarden stalls walk checks that queued planting finishes. Add `&batches=10` to reject
+  a local fallback. Check all ten cache hits on return. Turret solids carry a corner number because a closure
+  over a winding prevents the whole gate batch from crossing the worker boundary.
 - `seam.ts` gathers three pairs of folds by lifting the loaf's own vertices. Only the part within reach
   of the pinch changes. The press restores each starting height, so no ridge accumulates on later visits.
 - `sentry.ts`: the inner gate relieves alternate landing posts by day. Keep the route west of the fire

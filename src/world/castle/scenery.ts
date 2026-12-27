@@ -1,16 +1,21 @@
-import type { Geometry, Node } from '../../engine/api/index.ts';
+import type { Geometry, Mesh, Node } from '../../engine/api/index.ts';
+import { casterMaterial } from '../breakableShadows';
+import { keepShadowsOnly } from '../culling';
 import type { Obstacle } from '../../types';
 import { markRoom } from '../roomMarks';
+import type { GreenMats } from './gardenMaps';
 import { restore, type Batch } from './sceneryData';
 import type { CastleMats } from './mats';
 import type { Raising } from './raising';
 import type { Ward } from './ward';
 
-export type Part = 'walls' | 'towers' | 'market' | 'garden' | 'terrain' | 'gates' | 'quarters';
+export type Part = 'walls' | 'towers' | 'market' | 'court' | 'mews' | 'woods' | 'garden' | 'terrain' | 'gates' | 'quarters';
 export type Pieces = Omit<Raising, 'mats'> & {
   obstacles: Obstacle[];
   stretches: Ward['stretches'][number][];
   fountain?: { basin: Geometry; tiers: Geometry };
+  casters?: Mesh[];
+  stairs?: { upper: Node; shell: Node }[];
 };
 interface Reply { value?: Batch; cached?: boolean; error?: string }
 
@@ -37,7 +42,7 @@ function request(parts: Part[], answer: (part: Part, reply: Reply) => void): voi
   } catch { fail(); }
 }
 
-export type Scenery = (part: Part, parent: Node, mats: CastleMats) =>
+export type Scenery = (part: Part, parent: Node, mats: CastleMats, green?: GreenMats) =>
   Generator<void | PromiseLike<unknown>, Pieces | null, undefined>;
 
 /** Start the independent batches together. Rejoin in recipe order, retaining shared geometry,
@@ -52,12 +57,12 @@ export function startScenery(): Scenery {
     finish.delete(part);
     markRoom('castle', part + ' received');
   };
-  const batches: Part[][] = [['terrain', 'gates', 'quarters'], ['walls', 'garden'], ['towers', 'market']];
+  const batches: Part[][] = [['terrain', 'gates', 'quarters'], ['walls', 'garden'], ['court', 'towers', 'market', 'mews', 'woods']];
   for (const parts of batches) {
     for (const part of parts) pending.set(part, new Promise<void>((resolve) => finish.set(part, resolve)));
     request(parts, answer);
   }
-  return function* (part, parent, mats) {
+  return function* (part, parent, mats, green) {
     // An already settled promise would still cost an extra painted frame.
     if (!ready.has(part)) yield pending.get(part);
     const reply = ready.get(part)!;
@@ -65,7 +70,8 @@ export function startScenery(): Scenery {
     pending.delete(part);
     try {
       if (!reply.value) throw new Error(reply.error ?? 'Worker unavailable');
-      const pieces = yield* restore(reply.value, mats);
+      const pieces = yield* restore(reply.value, mats, casterMaterial, green);
+      if (pieces.casters) keepShadowsOnly(pieces.casters);
       for (const child of [...pieces.group.children]) parent.add(child);
       markRoom('castle', part + (reply.cached ? ' cached' : ' generated'));
       return pieces;

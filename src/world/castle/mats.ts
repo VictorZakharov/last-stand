@@ -6,6 +6,8 @@ import {
   bannerCloth, bark, boards, burlap, carving, castleStone, cloth, cobblestone, floorboards, fur, granite, hammered, leather, limestone, limewash,
   mail, pbrMaterialMaps, slate, soil, steel, turnery, wood, wool,
 } from '../../core/textures';
+import { STALLS } from '../../data/castle';
+import { paintSigns } from './signs';
 import { Color, DoubleSide, LitMaterial, UnlitMaterial, type Material } from '../../engine/api/index.ts';
 import { textile } from '../../furniture/world/joinery/joineryArt';
 import { quietBoards, quietEarth, quietLime, stoneShading } from './mapsRedrawn';
@@ -63,6 +65,7 @@ const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF
 /** The castle's materials: the ward's, or the keep's within (`inside`), whose dressed stone is smooth: out in the weather
  *  it's pitted, and by a fire's light a column of it looked holed. */
 export function castleMats(inside = false) {
+  let stallSigns: LitMaterial | undefined;
   // (close-grained cabinet wood: in the wood map's hard latewood lines every board was striped like corduroy)
   const cabinet = { ...pbrMaterialMaps(turnery(), [2, 0.8], 0.8), roughness: 0.95, userData: { grained: true } };
   // (matt: a lamp in the room behind a shelf glinted off the boxes on it)
@@ -75,6 +78,7 @@ export function castleMats(inside = false) {
   const planked = pbrMaterialMaps(floorboards(), 0.36, 0.38);
   return {
     /** the rugs, the tapestries, and what's painted small: shields' faces, books' pages, letters, a globe */
+    get stallSigns() { return stallSigns ??= paintSigns(STALLS.map(({ name }) => name)); },
     get rug() { return sheetMat(RUG_SHEET, { rough: 1 }); },
     get hanging() { return sheetMat(HANGING_SHEET, { rough: 0.95, back: true }); },
     get painted() { return sheetMat(PAPER_SHEET, { rough: 0.75 }); },

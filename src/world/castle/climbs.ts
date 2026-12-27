@@ -65,7 +65,6 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
   const base = kept(raising, `${name} stair`, at);
   const upper = kept(raising, `${name} stair over`, at);
   const made: Winding = { spiral, upper, shell, open: false };
-  const passes = (): boolean => made.open;
   // --- the drum: open at its foot's door and at its head's ---
   const wall = (node: Node, y0: number, y1: number, open?: number): void => {
     const geometry = open === undefined ? ringWall(room, r, y0, y1) : ringWall(room, r, y0, y1, open + DOOR.half, open + TAU - DOOR.half);
@@ -126,14 +125,14 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
     for (let k = 0; k < MET; k++) {
       const way = from + (long * (k + 0.5)) / MET;
       const half = mid * Math.tan(long / MET / 2) + 0.02;
-      meetBox(raising, { ...at, turn: at.turn + way }, name, { x: [-half, half], y: [0, top], z: [mid - thick / 2, mid + thick / 2] }, { aloft, line: aloft, passes });
+      meetBox(raising, { ...at, turn: at.turn + way }, name, { x: [-half, half], y: [0, top], z: [mid - thick / 2, mid + thick / 2] }, { aloft, line: aloft, turret: nth });
     }
     const stop = aloft ? Math.PI + landing - 0.16 : 0.16 - landing;
     meetBox(raising, { ...at, turn: at.turn + stop }, `${name} step`, { x: [-0.03, 0.03], y: [0, top], z: [0, room] }, { aloft, line: true });
   }
   // (over its lower door, which the camera went in or out by)
   const across = Math.sin(DOOR.half) * r + 0.1;
-  meetBox(raising, at, name, { x: [-across, across], y: [foot + DOOR.high, top], z: [mid * Math.cos(DOOR.half) - thick / 2, r] }, { aloft: false, passes });
+  meetBox(raising, at, name, { x: [-across, across], y: [foot + DOOR.high, top], z: [mid * Math.cos(DOOR.half) - thick / 2, r] }, { aloft: false, turret: nth });
   obstacles.push({ x: at.x, z: at.z, r: newel, h: top });
   return made;
 }
