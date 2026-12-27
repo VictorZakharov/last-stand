@@ -59,6 +59,7 @@ const PARTS = [
   'life-1: the village\'s folk and animals the same for all who stand by them, ctl life, told by the one who leads the place (net/placeLife.ts)',
   'lift-1: a hero held up or thrown says how high he is, StateMsg hl (the Stag of Ash\'s toss, the Bell-Warden\'s ghosts)',
   'lobby-1: a room has no lobby of its own (the village is every game\'s): none in hello, refuse or a room\'s card',
+  'lunaveil-1: the dusk moth announces a wingbeat and strikes a group of marks together (lunaCue, lunaFlight, lunaStrike)',
   'odo-credit-1: inrun includes a cloud nonce, server loot keeps its unique id and odoBank confirms banked gear',
   'odo-day-2: Odo\'s full curio rotation by host day, ctl odoDay? (a guest\'s ask) and odoDay (game/decorShop.ts)',
   'party-room-1: welcome carries the host\'s house (rm) so joiners spawn in the same building',

@@ -8,7 +8,7 @@ import { BELL_WARDEN } from '../../data/foes/bellwarden';
 import { CANTOR } from '../../data/foes/cantor';
 import { ROOTMOTHER } from '../../data/foes/rootmother';
 import { STAG } from '../../data/foes/stag';
-import { ECHO } from '../../data/foes/lunaveil';
+import { ECHO, SHEAR, STARS } from '../../data/foes/lunaveil';
 import { WAVES } from '../../data/waves';
 import { DAMAGE_COLORS, partyScale, COOP } from '../../data/balance';
 import { AI_NOTES, FOE_NOTES, type FoeNote } from '../../data/guide';
@@ -185,8 +185,10 @@ function attacks(foe: Foe): string[] {
   if (d.ai === 'lunaveil') {
     const bonus = Math.round(100 * (d.bossKit!.weak!.taken - 1));
     out.push(`<b>Wing echoes:</b> the rings mark your feet ${secs(ECHO.delay)} apart. Leave each ${metres(ECHO.radius)} circle within ${secs(ECHO.warn)} to avoid ${hit} damage. She takes ${bonus}% more damage for ${secs(ECHO.weak)} after the last burst.`);
+    out.push(`<b>Moonshear:</b> violet marks sweep forward in pairs ${secs(SHEAR.delay)} apart. Each hits for ${hit} damage within ${metres(SHEAR.radius)} after ${secs(SHEAR.warn)}. Stay in the clear lane between her wings.`);
+    out.push(`<b>Starfall:</b> the amber circles strike together after ${secs(STARS.warn)} for ${hit} damage within ${metres(STARS.radius)}. Step sideways out of the middle one.`);
   }
-  if (d.boss && (d.ai === 'boss' || d.ai === 'lunaveil')) {
+  if (d.boss && d.ai === 'boss') {
     const radius = d.slamRadius ?? 5;
     out.push(`<b>Slam:</b> up close (within ${metres(d.range + BOSS_AI.slamReach)}) it slams round itself, or up to ${metres(BOSS_AI.reads.slamOn)} ahead towards where you are heading: ${hit} ${typed(d)} damage within ${metres(radius)}, marked by a ring ${secs(d.windup)} before it lands.`);
     if (d.projectile) {
