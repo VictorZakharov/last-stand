@@ -5,7 +5,7 @@ import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/in
 import { preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
-import { castellansTable, DESK } from '../../src/world/castle/castellan';
+import { castellansTable, DESK, POINTER } from '../../src/world/castle/castellan';
 import { Company } from '../../src/world/castle/company';
 import { castleMats } from '../../src/world/castle/mats';
 import { castleTalk } from '../../src/world/castle/talking';
@@ -19,6 +19,16 @@ export function paperwork(room: Node) {
   const pen = room.getObjectByName('writing quill')!;
   const seal = room.getObjectByName('signet')!;
   const wax = room.getObjectByName('sealing wax')!;
+  const pointer = room.getObjectByName('map pointer')!;
+  const pass = room.getObjectByName('pass road')!;
+  let following = 0, hits = 0, nearest = Infinity, farthest = -Infinity, off = 0, where = '';
+  let from = Infinity, to = -Infinity, floor = Infinity, rest = 0;
+  const startAt = new Vec3(POINTER.x, DESK.top + POINTER.y, POINTER.z);
+  const weights = [-0.42, 0.42].flatMap(x => [-0.29, 0.29].map(z => pass.parent!.localToWorld(new Vec3(x, 0.035, z))));
+  const handle = new Vec3(), shaft = new Vec3(), delta = new Vec3();
+  const support = isolde.getObjectByName('right middle fingertip')!;
+  let clear = Infinity, knuckle = 0, edgeAt = '', handleStep = 0, tipStep = 0;
+  const lastTip = new Vec3(), lastHandle = new Vec3();
   const star = room.getObjectByName('pressed star')!;
   const middle = isolde.getObjectByName('left middle fingertip')!;
   const size = new Vec3();
@@ -49,6 +59,46 @@ export function paperwork(room: Node) {
   }
   function sample() {
     const { action, phase } = isolde.userData;
+    if ((action === 'trace' && phase > 0.23) || action === 'turnPage') {
+      support.localToWorld(point.set(0, -support.userData.length, 0));
+      const height = point.y - support.userData.radius * size.setFromMatrixScale(support.matrixWorld).x - ink.y + 0.05;
+      const error = Math.max(Math.abs(height), point.z - (ink.z - DESK.ink[1] + 0.525));
+      if (error > knuckle) {
+        knuckle = error;
+        edgeAt = action + ' ' + phase.toFixed(3);
+      }
+    }
+    pointer.localToWorld(point.set(0, POINTER.length, 0));
+    pointer.getWorldPosition(handle);
+    if (lastTip.lengthSq()) {
+      tipStep = Math.max(tipStep, point.distanceTo(lastTip));
+      handleStep = Math.max(handleStep, handle.distanceTo(lastHandle));
+    }
+    lastTip.copy(point);
+    lastHandle.copy(handle);
+    if (action === 'trace') {
+      shaft.subVectors(point, handle).normalize();
+      for (const center of weights) {
+        delta.subVectors(center, handle);
+        const along = Math.max(-0.071, Math.min(POINTER.length, delta.dot(shaft)));
+        clear = Math.min(clear, delta.addScaledVector(shaft, -along).length() - 0.057);
+      }
+      const high = point.y - (ink.y - 0.05);
+      if (high < floor) floor = high;
+      if (phase > 0.36 && phase < 0.64) {
+        from = Math.min(from, point.x);
+        to = Math.max(to, point.x);
+        const error = above(pass) - 0.009;
+        following++;
+        nearest = Math.min(nearest, error);
+        farthest = Math.max(farthest, error);
+        if (Math.abs(error) < 0.004) hits++;
+        if (Math.abs(error) > off) {
+          off = Math.abs(error);
+          where = phase.toFixed(3);
+        }
+      }
+    } else rest = Math.max(rest, pointer.position.distanceTo(startAt));
     if (action === 'turnPage' && leaf.visible) {
       leaf.localToWorld(edge.set(vertices.getX(corner), vertices.getY(corner), vertices.getZ(corner)));
       if (phase < 0.2 || phase > 0.8) {
@@ -114,6 +164,10 @@ export function paperwork(room: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
+    measured.push(`Pass road ${hits}/${following}, gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)} at ${where}, span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, rest ${rest.toFixed(4)}`);
+    measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${edgeAt}, step handle ${handleStep.toFixed(3)}, tip ${tipStep.toFixed(3)}`);
+    if (clear < 0 || knuckle > 0.006 || handleStep > 0.1 || tipStep > 0.105) faults.push('Pointer clearance or free hand');
+    if (following < 30 || hits !== following || to - from < 0.33 || floor < 0.014 || rest > 0.002) faults.push('Pointer off road');
     measured.push(`Gate returns ${writing}/${strokes} nib gap ${vertical.toFixed(4)} m, lines ${(second - first).toFixed(3)} m, lift ${lift.toFixed(3)} m`);
     measured.push(`Seal on orders ${stamped}/${pressing}, above letter ${gap.toFixed(4)} m`);
     measured.push(`Seal off center ${miss.toFixed(4)} m, wax gap ${depth.toFixed(4)} m, max step ${jump.toFixed(3)} m ${when}`);
@@ -149,7 +203,7 @@ export async function chancery() {
   const work = paperwork(group);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
-  const pauses = new Set(['write', 'stamp', 'turnPage']);
+  const pauses = new Set(['write', 'stamp', 'trace', 'turnPage']);
   let elapsed = 0;
   function tick() {
     G.time = ++elapsed / 30;

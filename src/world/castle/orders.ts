@@ -6,7 +6,7 @@ import { fistReach, hold, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import { swell } from './bound';
-import { DESK } from './castellan';
+import { DESK, passRoad, POINTER } from './castellan';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 import { TurningPage, twoLines } from './register';
@@ -21,8 +21,65 @@ const ease = (n: number) => smooth(clamp(n, 0, 1));
 const vertical = new Vec3(0, -1, 0), parked = new Vec3(0.16, -1, 0.19).normalize();
 const writing = new Vec3(-0.35, -1, -0.39).normalize();
 const up = new Vec3(0, 1, 0), forward = new Vec3(0, 0, -1);
+const grip = spot([POINTER.x, POINTER.z], POINTER.y);
+const end = grip.clone();
+end.x -= POINTER.length;
+
+/** Lift the pointer out of both rests before swinging it over the map. */
+class MapWork {
+  private readonly pointer: Node;
+  private readonly tip = new Vec3();
+  private readonly aim = new Vec3();
+  private readonly elbow = new Vec3(0.39, 0.51, 1);
+  private readonly shift = new Vec3();
+  private readonly pivot = new Vec3();
+  private held = false;
+
+  constructor(ward: Node) {
+    this.pointer = ward.getObjectByName('map pointer')!;
+  }
+
+  reach(body: Body, u: number, left: Vec3, doing: Doing): boolean {
+    const { tip, aim, pivot, shift, elbow } = this;
+    const catchUp = ease(u / 0.11) * ease((1 - u) / 0.11);
+    const carry = ease((u - 0.12) / 0.1) * ease((0.88 - u) / 0.1);
+    const over = ease((u - 0.2) / 0.125) * ease((0.8 - u) / 0.125);
+    const lower = ease((u - 0.29) / 0.065) * ease((0.71 - u) / 0.065);
+    const route = 0.38 + 0.555 * ease((u - 0.35) / 0.30);
+    passRoad(route, tip);
+    this.pointer.parent!.localToWorld(tip);
+    tip.y += 0.012;
+    tip.lerp(end, 1 - over).y += (0.104 + 0.05 * over) * (carry - lower);
+    pivot.copy(grip).y += carry * 0.156;
+    aim.subVectors(tip, pivot).normalize();
+    pivot.copy(tip).addScaledVector(aim, -POINTER.length);
+    fistReach(body.hands.L, aim, elbow, POINTER.radius, shift);
+    left.lerp(pivot.sub(shift), catchUp).y += 0.095 * Math.sin(Math.PI * catchUp);
+    doing.left = body.root.worldToLocal(left);
+    doing.look = tip;
+    doing.lean += 0.058 * catchUp;
+    doing.turn = 0.08 + 0.16 * catchUp;
+    this.held = u >= 0.11 && u <= 0.89;
+    return this.held;
+  }
+
+  hands(body: Body): void {
+    const { pointer, aim, elbow } = this;
+    if (this.held) {
+      hold(body.hands.L, aim, POINTER.radius, elbow);
+      seatHeld(body.hands.L, pointer, POINTER.radius);
+      pointer.parent!.worldToLocal(body.j.handL.localToWorld(pointer.position));
+      pointer.quaternion.setFromUnitVectors(up, aim);
+    } else {
+      pointer.position.set(POINTER.x, DESK.top + POINTER.y, POINTER.z);
+      pointer.rotation.set(0, 0, Math.PI / 2);
+    }
+  }
+}
 
 export class Orders {
+  private readonly map: MapWork;
+  private tracing = false;
   private readonly leaf: TurningPage;
   private turning = false;
   private readonly pen: Node;
@@ -41,8 +98,11 @@ export class Orders {
   private readonly wrist = new Vec3();
   private readonly left = new Vec3();
   private readonly surface = { at: new Vec3(x - 0.125, y + swell(0.5), z + 0.104), normal: up };
+  private readonly edge = { at: spot([0.586, 0.446], 0), normal: up };
+  private resting = 0;
 
   constructor(body: Body, ward: Node) {
+    this.map = new MapWork(ward);
     this.leaf = new TurningPage(body, new Vec3(x, y, z), 0.25, 0.36);
     this.pen = body.root.getObjectByName('writing quill')!;
     this.seal = body.root.getObjectByName('signet')!;
@@ -67,7 +127,8 @@ export class Orders {
     if (this.occupied) this.park();
     this.occupied = false;
     this.leaf.visible = this.turning = action === 'turnPage';
-    if (!this.turning && action !== 'write' && action !== 'read' && action !== 'stamp') return false;
+    this.tracing = action === 'trace';
+    if (!this.tracing && !this.turning && action !== 'write' && action !== 'read' && action !== 'stamp') return false;
     const { axis, point, offset, wrist, elbow, gaze } = this;
     doing.lean = 0.39;
     doing.turn = 0.08;
@@ -76,6 +137,23 @@ export class Orders {
     this.left.copy(this.surface.at).y += 0.043 * scale;
     this.left.z += 0.104 * scale;
     doing.gripped = true;
+    this.resting = 0;
+    if (this.tracing || this.turning) {
+      this.resting = this.tracing ? ease(u / 0.16) : 1;
+      wrist.copy(this.edge.at).y += 0.043 * scale;
+      wrist.z += 0.104 * scale;
+      if (this.resting < 1) {
+        fistReach(body.hands.R, vertical, elbow.set(-0.32, 0.22, 1), 0.017, offset);
+        wrist.lerp(this.release.copy(this.seal.position).sub(offset), 1 - this.resting);
+        wrist.y += 0.085 * (1 - this.resting) + 0.082 * Math.sin(Math.PI * this.resting);
+      }
+      doing.right = body.root.worldToLocal(wrist);
+    }
+    if (this.tracing) {
+      this.tool = undefined;
+      this.occupied = this.map.reach(body, u, this.left, doing);
+      return true;
+    }
     if (this.turning) {
       this.tool = undefined;
       gaze.copy(this.surface.at);
@@ -146,7 +224,9 @@ export class Orders {
       seatHeld(body.hands.R, tool, radius);
       body.j.handR.localToWorld(tool.position);
     }
-    if (this.turning) this.leaf.hands(body);
+    if (this.tracing) this.map.hands(body);
+    else if (this.turning) this.leaf.hands(body);
     else restOn(body.hands.L, forward, this.surface);
+    if (this.resting) restOn(body.hands.R, forward, this.edge, this.resting);
   }
 }

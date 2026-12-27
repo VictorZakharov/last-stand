@@ -99,6 +99,7 @@ export const VIEWS: Record<string, View> = {
   orders: at(within(PLACES.table, 0.34, 0.23), [1.13, 1.65, -1.1], 1.16, 43),
   over: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 },
   pad: at(within(PLACES.stable, 3.2, STABLE_DEEP + 2.2, Math.PI), [-0.72, 1.63, 1.17], 1.22, 40),
+  passroad: at(within(PLACES.table, -0.185, 0.11), [-0.72, 1.93, -1.15], 1.08, 46),
   postern: at(POSTERN_AT, [-3.4, 2.6, 9], 2.6, 56),
   posternout: at(within(POSTERN_AT, 0, 0, Math.PI), [3.4, 2.6, 10], 2.8, 58),
   ramp: seen([-9, 8.6], [-22, 0.4], 2.4, 1.4, 58),

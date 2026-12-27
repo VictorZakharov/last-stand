@@ -266,6 +266,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `orders.ts` keeps Isolde's quill and signet in the ward so both stay on the desk when she leaves.
   Seat the working tool in her right fist after posing. Pause the task when spoken to and keep her
   facing the desk while her eyes and head turn. The wax takes the Marshal's star on the upstroke.
+  For the pointer use the same 18 spans as `bent` draws. Move the grip along the length of the
+  pointer to keep its brass tip on the ink. Lift the shaft clear before turning it over the chart.
 - `panelling.ts`, `roomWalls.ts`, `hallRoof.ts`: walls and ceilings are a mesh a stretch. What hangs over the panelling
   starts at `INNER`, not at the wall.
 - `paving.ts`: a way is laid along a line with `from` and `to`. A line whose end is given twice has no direction there and its
