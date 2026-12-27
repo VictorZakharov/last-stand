@@ -17,6 +17,7 @@ function readArguments(words) {
   const numbers = (text) => text.split(',').map(Number);
   for (let k = 0; k < words.length; k++) {
     if (['--hour', '--at', '--film'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
+    else if (words[k] === '--clock') asked.clock = true;
     else if (words[k] === '--keep') asked.keep = true;
     else if (words[k] === '--empty') asked.empty = true;
     else if (words[k] === 'motion') asked.motion = true;

@@ -1,3 +1,5 @@
+import type { Stop } from '../../data/castle';
+
 /** A quiet watch. Check one side, hold it briefly, then come back more slowly.
  * Stagger both the start and the interval so neighbours don't scan in unison. */
 export function watchTurn(seconds: number, offset: number): number {
@@ -8,4 +10,116 @@ export function watchTurn(seconds: number, offset: number): number {
   if (elapsed >= 2.6) return 0;
   const u = Math.min(1, elapsed / 0.55, (2.6 - elapsed) / 0.95);
   return (right ? -0.25 : 0.31) * u * u * (3 - 2 * u);
+}
+
+/** One of the two keep sentries. The walker reports arrival after turning into place. */
+export class Sentry {
+  awake = true;
+  arrived = true;
+  nod = 0;
+  partner?: Stop;
+  target: Stop;
+  constructor(target: Stop) { this.target = target; }
+
+  go(target: Stop): void {
+    this.partner = undefined;
+    this.target = target;
+    this.arrived = false;
+  }
+}
+
+/** Two spearmen share a narrow landing. In daylight they trade sides. At night
+ * the new watch takes over the occupied side before the old watch stands down.
+ * Only the pause is timed. A visitor can delay either man's walk indefinitely. */
+export class DoorWatch {
+  private phase: 'posted' | 'approach' | 'acknowledge' | 'pass' | 'settle' | 'leave' | 'join' = 'posted';
+  private elapsed = 0;
+  private first = true;
+  private incoming!: Sentry;
+  private outgoing!: Sentry;
+  private post!: Stop;
+  private night = false;
+  private readonly door: Stop;
+
+  private readonly blue: Sentry;
+  private readonly red: Sentry;
+
+  constructor(blue: Sentry, red: Sentry, wall: number) {
+    this.blue = blue;
+    this.red = red;
+    this.door = { at: [0, wall + 0.94], facing: Math.PI, deed: 'stand', secs: Infinity };
+  }
+
+  update(dt: number, blueOn: boolean, redOn: boolean, doorClear: boolean): void {
+    const { blue, red, door } = this;
+    if (this.first) {
+      this.first = false;
+      blue.awake = blueOn;
+      red.awake = redOn;
+      if (!blueOn) blue.target = door;
+      if (!redOn) red.target = door;
+      this.elapsed = 105; // first exchange after 45 s of a daytime visit
+    }
+    this.elapsed += dt;
+    if (this.phase === 'posted') {
+      const off = !blueOn ? blue : !redOn ? red : null;
+      const asleep = !blue.awake ? blue : !red.awake ? red : null;
+      if (off === asleep && (off !== null || this.elapsed < 150)) return;
+      if (asleep && !doorClear) return;
+      if (off && !asleep) {
+        this.outgoing = off;
+        off.go(door);
+        this.phase = 'leave';
+        return;
+      }
+      const east = blue.target.at[0] > red.target.at[0] ? blue : red;
+      this.incoming = asleep ?? east;
+      this.outgoing = this.incoming === red ? blue : red;
+      this.incoming.awake = true;
+      const [x, z] = this.outgoing.target.at;
+      if (!off && asleep) {
+        asleep.go({ ...this.outgoing.target, at: [-x, z] });
+        this.phase = 'join';
+        return;
+      }
+      this.night = !!off;
+      this.post = this.outgoing.target;
+      // Stand near the stair lip, clear of the other man's spear as he passes the pier.
+      this.incoming.go({ ...this.post, at: [Math.sign(x) * 1.04, z + 0.46], facing: Math.sign(x) * 1.83 });
+      this.phase = 'approach';
+      return;
+    }
+    const { incoming, outgoing } = this;
+    if (this.phase === 'approach') {
+      if (!incoming.arrived) return;
+      outgoing.go({ ...outgoing.target, facing: -Math.sign(outgoing.target.at[0]) * 1.31 });
+      incoming.partner = outgoing.target;
+      outgoing.partner = incoming.target;
+      this.phase = 'acknowledge';
+      this.elapsed = 0;
+    } else if (this.phase === 'acknowledge') {
+      if (!outgoing.arrived) { this.elapsed = 0; return; }
+      const dip = (t: number) => t > 0 && t < 0.58 ? 0.14 * Math.sin(t * Math.PI / 0.58) ** 2 : 0;
+      incoming.nod = dip(this.elapsed);
+      outgoing.nod = dip(this.elapsed - 0.52);
+      if (this.elapsed < 1.4) return;
+      const [x] = this.post.at;
+      outgoing.go(this.night ? door : { ...door, facing: -Math.sign(x) * Math.PI / 2 });
+      incoming.go({ ...incoming.target, facing: 0 });
+      this.phase = 'pass';
+    } else if (this.phase === 'pass') {
+      if (!outgoing.arrived) return;
+      const [x, z] = this.post.at;
+      incoming.go(this.post);
+      if (!this.night) outgoing.go({ ...this.post, at: [-x, z] });
+      else outgoing.awake = false;
+      this.phase = 'settle';
+    } else {
+      if (this.phase !== 'leave' && !incoming.arrived) return;
+      if (!outgoing.arrived) return;
+      if (outgoing.target === door) outgoing.awake = false;
+      this.phase = 'posted';
+      this.elapsed = 0;
+    }
+  }
 }

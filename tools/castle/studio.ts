@@ -35,7 +35,7 @@ import { pieceCosts, pieceSheet, type Sheet } from './pieces';
 import { KEEP_VIEWS, VIEWS, type View } from './views';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
-export interface Asked { hour?: number; at?: number; hero?: [number, number]; talk?: string; task?: string }
+export interface Asked { hour?: number; clock?: boolean; at?: number; hero?: [number, number]; talk?: string; task?: string }
 
 /** the eye's adaptation the game's top view and close views are graded by (core/renderer.ts `ADAPT`) */
 const GRADES = { top: { small: 0.35, large: 0.11 }, close: { small: 1.2, large: 0.26 } };
@@ -101,12 +101,19 @@ async function boot(): Promise<void> {
 }
 let lights: ReturnType<typeof arenaLights>;
 
+/** Cross shift boundaries at playback speed, independent of how long rendering takes. */
+let clock = false;
+function advance(step: number): void {
+  if (clock) holdHour(hourNow() + step / 3600);
+  G.time += step;
+  room.update(step, G.time);
+  particles.update(step);
+}
+
 /** The ward's day stepped on by `seconds`. */
 function run(seconds: number): void {
   for (let gone = 0; gone < seconds - 1e-6; gone += STEP) {
-    G.time += STEP;
-    room.update(STEP, G.time);
-    particles.update(STEP);
+    advance(STEP);
   }
 }
 
@@ -266,6 +273,7 @@ function untilDoing(task: string): void {
 /** The ward pictured from each of the views named. */
 async function picture(names: string[], asked: Asked = {}): Promise<Record<string, string>> {
   const timed = names.some(name => name.includes('@'));
+  clock = !!asked.clock;
   if (timed && asked.task) throw new Error('Timed views cannot seek by task');
   await ready(timed ? { ...asked, at: 0 } : asked);
   // A close-up must not bring the hero to the camera and keep a worker waiting between timed shots.
@@ -333,9 +341,7 @@ function viewOf(name: string): View {
 
 /** One frame of a clip from view `name`: the day stepped on by `step` seconds, then drawn. */
 async function frame(name: string, step: number): Promise<string> {
-  G.time += step;
-  room.update(step, G.time);
-  particles.update(step);
+  advance(step);
   ran += step;
   return drawn(viewOf(name), 'image/jpeg');
 }

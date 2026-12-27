@@ -98,6 +98,7 @@ export const VIEWS: Record<string, View> = {
   postern: at(POSTERN_AT, [-3.4, 2.6, 9], 2.6, 56),
   posternout: at(within(POSTERN_AT, 0, 0, Math.PI), [3.4, 2.6, 10], 2.8, 58),
   ramp: seen([-9, 8.6], [-22, 0.4], 2.4, 1.4, 58),
+  relief: at({ x: 0, z: FRONT.edge - 0.75, turn: 0 }, [0, 2.1, 5.6], 1.15, 43),
   roses: near(byFountain(5.9, 0), [-3.6, COURT + 1.8, 1.6], COURT + 1.5, 55),
   rotunda: near(byFountain(14.6, 0), [-5.6, COURT + 2.1, 3], COURT + 1.9, 50),
   sand: at(PLACES.sand, [6.2, 3.4, 3.2]),

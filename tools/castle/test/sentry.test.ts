@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { watchTurn } from '../../../src/world/castle/sentry.ts';
+import { DoorWatch, Sentry, watchTurn } from '../../../src/world/castle/sentry.ts';
 
 test('the sentry holds each glance and spends most of the watch looking ahead', () => {
   for (const offset of [0, 5.61, 29, 113]) {
@@ -10,4 +10,49 @@ test('the sentry holds each glance and spends most of the watch looking ahead', 
     assert.ok(turn.filter(a => a === -0.25).length > 55);
     for (let i = 1; i < turn.length; i++) assert.ok(Math.abs(turn[i] - turn[i - 1]) < 0.015);
   }
+});
+
+function landing() {
+  const post = (x: number) => new Sentry({ at: [x, 1.55], facing: 0, secs: 60, deed: 'guard' });
+  const west = post(-2.75), east = post(2.75);
+  const watch = new DoorWatch(west, east, 0);
+  return { west, east, watch };
+}
+
+test('a blocked approach delays relief, both nod in order and exchange sides twice', () => {
+  const { west, east, watch } = landing();
+  for (const [first, other] of [[east, west], [west, east]]) {
+    watch.update(151, true, true, true);
+    watch.update(60, true, true, true);
+    assert.ok(!first.arrived && other.arrived);
+    assert.equal(other.target.at[0], -2.75);
+    const nods = new Set<Sentry>();
+    for (let k = 0; k < 120; k++) {
+      first.arrived = other.arrived = true;
+      watch.update(1 / 30, true, true, true);
+      for (const guard of [first, other]) if (guard.nod > 0.10) {
+        assert.equal(guard.partner, guard === first ? other.target : first.target);
+        nods.add(guard);
+      }
+    }
+    assert.deepEqual([...nods], [first, other]);
+    assert.equal(first.target.at[0], -2.75);
+    assert.equal(other.target.at[0], 2.75);
+  }
+});
+
+test('the night watch waits for a clear threshold and an actual replacement', () => {
+  const { west, east, watch } = landing();
+  watch.update(0, false, true, true);
+  watch.update(30, true, false, false);
+  assert.ok(!west.awake && east.awake);
+  watch.update(1, true, false, true);
+  watch.update(60, true, false, true);
+  assert.ok(west.awake && east.awake && !west.arrived);
+  for (let i = 0; i < 100; i++) {
+    west.arrived = east.arrived = true;
+    watch.update(1 / 30, true, false, true);
+  }
+  assert.ok(west.awake && !east.awake);
+  assert.equal(west.target.at[0], 2.75);
 });

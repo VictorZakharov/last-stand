@@ -286,6 +286,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   have no collisions or shadows. Finish them together in live frames and register their subtree with the distance
   ladder. Keep the original footprints before adding the fountain. The studio and overhead view still build it
   all in order. The Highwarden stalls walk checks that queued planting finishes. Check all seven cache hits on return.
+- `sentry.ts`: the two spearmen on the keep landing trade sides in daylight. The relief stands by the stair lip
+  while the other passes behind him. Moving the meeting point towards the pier put the passing spear within
+  33 cm of his partner's centre. Advance on arrival, including the turn, so a blocked guard waits. At two
+  the old watch waits for its relief before returning to the door. The rest of the walls keep their own hours.
 - `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
   the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
   elbow.

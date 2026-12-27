@@ -7,6 +7,7 @@ import {
   ANVIL_AT, FOLK_NOW, FOLK_THERE, KEEP_DOOR, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
 import { duty, supperSpot, type Duty } from '../../data/castleHours';
+import { FRONT } from '../../data/castlePlan';
 import { Color, Node, Vec3 } from '../../engine/api/index.ts';
 import { particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
@@ -26,7 +27,7 @@ import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import type { CastleMats } from './mats';
 import { Routine } from './routine';
-import { watchTurn } from './sentry';
+import { DoorWatch, Sentry, watchTurn } from './sentry';
 import { NAPKIN } from './serving';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { YOKE } from './yoke';
@@ -65,6 +66,7 @@ const between = (from: number, to: number): number => Math.atan2(Math.sin(to - f
 
 /** One of the folk going about their round. */
 class Walker {
+  readonly sentry?: Sentry;
   private readonly watchOffset: number;
   private shift?: Duty;
   private detour: Stop[] = [];
@@ -94,6 +96,11 @@ class Walker {
     body.root.rotation.y = this.facing;
     if (!up && round.length === 1) {
       this.post = { ...this.at, r: 0.3, h: 1.8, aloft: false };
+      if (id === 'guard' && !built.storey && Math.abs(this.at.x) < FRONT.half
+        && this.at.z > FRONT.wall && this.at.z < FRONT.edge) {
+        this.sentry = new Sentry(first);
+        this.post.moves = true;
+      }
       built.obstacles.push(this.post);
     }
   }
@@ -165,12 +172,18 @@ class Walker {
     const { doing, at, body } = this;
     const speaks = this.id in FOLK_NOW;
     const talked = castleTalk.with === this.id;
-    const next = duty(this.id, hour, this.second);
+    const { sentry } = this;
+    const next = sentry ? (sentry.awake ? 'work' : 'sleep') : duty(this.id, hour, this.second);
+    if (sentry && !sentry.awake) {
+      [at.x, at.z] = sentry.target.at;
+      this.facing = 0;
+    }
     if (this.shift !== next && !talked) this.change(next);
     if (this.asleep) return;
     const near = Math.hypot(heroAt.x - at.x, heroAt.z - at.z);
     const waits = speaks && (talked || (this.shift !== 'sleep' && near < HERO.waits));
-    const stop = this.detour[0] ?? this.round[this.stop];
+    const stop = sentry?.target ?? this.detour[0] ?? this.round[this.stop];
+    if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
@@ -220,6 +233,11 @@ class Walker {
     this.facing = damp(this.facing, this.facing + between(this.facing, face), PACE.turn, dt);
     body.root.position.set(at.x, this.high(), at.z);
     body.root.rotation.y = this.facing;
+    if (sentry && this.post) {
+      this.post.x = at.x;
+      this.post.z = at.z;
+      sentry.arrived = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.09;
+    }
     doing.speed = this.speed;
     doing.goal = this.goal;
     const settled = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.35;
@@ -233,6 +251,7 @@ class Walker {
       && !(import.meta.env.DEV && body.root.userData.rehearse);
     const deed = routine.pose(stop, this.stop, this.done, busy && !watching,
       settled && !talked && !completed && !watching ? stop.deed : 'stand', doing);
+    if (sentry && watching) doing.nod = sentry.nod;
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
     body.root.userData.action = routine.action;
@@ -295,6 +314,10 @@ class Walker {
     const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish', 'prune'].includes(stop.deed);
     // (into the talk's camera, as it stands in the hero's place)
     if (talked && G.talkEye) return lookAt.copy(G.talkEye);
+    if (this.sentry?.partner) {
+      const [x, z] = this.sentry.partner.at;
+      return lookAt.set(x, high + FACE, z);
+    }
     if ((this.id === 'guard' || this.id === 'gateSergeant') && !talked) {
       if (!stop) return null;
       const dx = heroAt.x - at.x, dz = heroAt.z - at.z;
@@ -358,6 +381,7 @@ const PITCHER = new Vec3(0.29, 1.07, 0.21);
 /** Those of the castle's folk who are in one place. */
 export class Company {
   private readonly walkers: Walker[] = [];
+  private watch?: DoorWatch;
   /** those up on the walls (data/castle.ts `Hand.up`) */
   readonly raised: Raised[] = [];
 
@@ -405,6 +429,8 @@ export class Company {
       yield* this.one(livery, round, up, k * 1.7, k, bow);
       yield;
     }
+    const pair = this.walkers.filter(w => w.sentry).sort((a, b) => a.body.root.position.x - b.body.root.position.x);
+    if (pair.length === 2) this.watch = new DoorWatch(pair[0].sentry!, pair[1].sentry!, FRONT.wall);
     for (const one of folk) {
       yield* this.speaker(one);
       yield;
@@ -424,6 +450,10 @@ export class Company {
     const floor = (up: boolean) => {
       if (above === up) heroAt.set(G.player.pos.x, 0, G.player.pos.z);
       else heroAt.set(0, 0, 1e3);
+      if (!up && this.watch && !(import.meta.env.DEV && this.walkers.some(w => w.sentry && w.body.root.userData.rehearse))) {
+        const clear = Math.hypot(heroAt.x, heroAt.z - FRONT.wall - 0.94) > HERO.stops;
+        this.watch.update(dt, duty('guard', hour) === 'work', duty('guard', hour, true) === 'work', clear);
+      }
       for (const walker of this.walkers) {
         if ((walker.up > 0) === up) walker.update(dt, t, watched, hour);
       }

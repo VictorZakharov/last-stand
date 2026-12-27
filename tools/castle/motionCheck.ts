@@ -2,7 +2,7 @@
 import { Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
-import { COURT, fromFrame, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
+import { COURT, FRONT, fromFrame, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -70,6 +70,43 @@ function watchesShared(out: ReadonlyMap<number, number>, guards: number, faults:
   if (Math.min(evening, small) < guards / 3) faults.push('One watch does it all: ' + told);
 }
 
+/** Follow the two real bodies, including their collision circles and upright spears. */
+function relief(room: Room, guards: Node[], faults: string[], measured: string[]): void {
+  const pair = guards.filter(n => Math.abs(n.position.x) < FRONT.half && n.position.z > FRONT.wall
+    && n.position.z < FRONT.edge).sort((a, b) => a.position.x - b.position.x);
+  if (pair.length !== 2) throw new Error('Expected two sentries on the keep landing');
+  const [west, east] = pair.map(n => n.position.clone());
+  const shafts = pair.map(n => n.getObjectByName('spear shaft')!);
+  const last = [west.clone(), east.clone()];
+  const point = new Vec3();
+  let apart = Infinity, shaft = Infinity, travel = 0, together = 0;
+  for (let k = 0; k < 160; k++) {
+    G.time += 0.25;
+    room.update(0.25, G.time);
+  }
+  for (let k = 0; k < 24 * 30; k++) {
+    G.time += STEP;
+    room.update(STEP, G.time);
+    const gap = pair[0].position.distanceTo(pair[1].position);
+    apart = Math.min(apart, gap);
+    if (gap < 1.85 && pair[0].rotation.y > 1 && pair[1].rotation.y < -1) together++;
+    for (const [i, n] of pair.entries()) {
+      const p = n.position;
+      if (!n.visible || n.userData.task || Math.abs(p.y - west.y) > 0.001) throw new Error('Lost sentry on landing');
+      if (!room.obstacles.some(o => o.moves && o.x === p.x && o.z === p.z)) throw new Error('Detached sentry collision');
+      travel = Math.max(travel, last[i].distanceTo(p));
+      last[i].copy(p);
+      shafts[i].getWorldPosition(point);
+      const other = pair[1 - i].position;
+      shaft = Math.min(shaft, Math.hypot(point.x - other.x, point.z - other.z));
+    }
+  }
+  if (pair[0].position.distanceTo(east) > 0.001 || pair[1].position.distanceTo(west) > 0.001
+    || !(apart > 0.65 && shaft > 0.4 && travel <= STEP && together >= 30)) faults.push('Incomplete or unsafe relief');
+  measured.push('Keep relief, minimum separation ' + apart.toFixed(3) + ' m, spear to partner ' + shaft.toFixed(3)
+    + ' m, facing each other ' + (together * STEP).toFixed(2) + ' s, largest step ' + travel.toFixed(3) + ' m');
+}
+
 /** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
 function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[], faults: string[], measured: string[]): void {
   const everyone: Node[] = [];
@@ -77,6 +114,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
     if (node.name.startsWith('castle ')) everyone.push(node);
   });
   const guards = everyone.filter((node) => node.name === 'castle guard');
+  if (!inside) relief(room, guards, faults, measured);
   const recruits = everyone.filter((node) => node.name === 'castle recruit');
   const out = new Map<number, number>();
   for (const hour of HOURS) {

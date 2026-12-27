@@ -166,7 +166,7 @@ async function pictures(run) {
   }
   const tag = asked.tag || (asked.keep ? 'keep' : '');
   const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
-    [views, { hour, at, hero, talk, task }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+    [views, { hour, at, hero, talk, task, clock: asked.clock }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => {
     // (a view of one's own by its numbers, so two runs side by side never write over each other's)
     const named = /^[a-z-]+(@\d+(\.\d+)?)?$/i.test(view);

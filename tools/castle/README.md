@@ -12,6 +12,8 @@ npm run castle -- --keep topup stairs bridge solar page-up   # its upper floor
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- grooming                           # Tobin with both horses, without the rest of the ward
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
+npm run castle -- relief --at 43 --film 20 --hero 0,13  # daylight exchange at the keep door
+npm run castle -- relief --hour 1.9995 --clock --at 0.5 --film 15 --hero 0,13  # night watch at two
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole
@@ -54,6 +56,7 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - The views' names are in `views.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
   and a field of view. Each says what it drew. The pictures and films are in `out/`.
 - For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
+  The hour stays fixed unless you give `--clock`, which advances the hour by elapsed scene time even during films.
   Timed views keep the hero in place between cameras. Use `--at` for films. The close views `grey` and `chestnut`
   look across the stable doors. Use `watch` for the whole sentry, `signal` and `cuff` for his armour and
   `archer` for the gate tower. A named task rehearses a drill, for example `--task "Admit the provisioner" doer`.
