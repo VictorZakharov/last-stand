@@ -4,6 +4,7 @@ import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
 import { plantByBed, riseFromBed } from './riseFromBed';
 import { stroke } from './dogGreeting';
+import { lookToward } from './housemate';
 import { CLOTH_H, wipePhase } from './clothStroke';
 import { fistAxisLocal, fistReach, fistTurn, hold, layOn, pinch, poseHand, roundSeat, wrapRound, type Hand, type Round } from '../entities/models/hands';
 import { idle, reachArm, resetPose } from '../entities/models/rig';
@@ -172,7 +173,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const biteAt = t < 3.92 ? FIRST_BITE : LAST_BITE;
   const bite = task === 'snack' ? pulse(t - biteAt, -0.93, -0.11, 0.092, 0.917) : 0;
   const wave = task === 'wave' && e.partner && e.focus ? pulse(t, 0.12, 0.71, 1.23, 1.94) : 0;
-  const point = task === 'point' && e.partner && e.focus ? pulse(t, 0.24, 0.83, 1.12, 1.79) : 0;
+  const point = task === 'point' && e.partner && e.indicated ? pulse(t, 0.24, 0.83, 1.12, 1.79) : 0;
   const filling = task === 'fill' ? pulse(t, 0, 1.64, 6.29, 7.97) : 0;
   const take = task === 'toast' ? smooth((t - 0.28) / 1.23) : task === 'drink' ? smooth((3.23 - t) / 0.79) : 0;
   const unload = task === 'unload' ? smooth((t - 0.21) / 1.49) : task === 'arrange' ? 1 : 0;
@@ -182,17 +183,16 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const crouch = task === 'unload' ? pulse(t, 0.02, 1.38, 2.22, 3.67) : 0.48 * greeting;
   const parcelY = 1.054 - unload * 0.937 + stride * j.body.position.y * 0.63;
   const parcelZ = 0.371 + unload * 0.183;
-  const leftPoint = e.focus && Math.sin(Math.atan2(e.focus.x - e.x, e.focus.z - e.z) - e.facing) > 0;
+  const indicated = e.indicated;
+  const aim = indicated ? lookToward(e, indicated) : 0;
+  const leftPoint = aim > 0;
   // Leave each arm to the gait until a specific task takes that hand.
   let latch = 0, bend = 0, twist = 0, pitch = 0, look = 0, wl = 0, wr = 0;
   left.set(0.27, 0.9, 0.12);
   right.set(-0.27, 0.9, 0.12);
   const focus = e.focus;
   const taking = tool ? pulse(t, 0.7, 0.98, e.duration - 0.96, e.duration - 0.67) : 0;
-  if (focus) {
-    const yaw = Math.atan2(focus.x - e.x, focus.z - e.z) - e.facing;
-    look = Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (task === 'point' ? point : weight);
-  }
+  if (focus) look = lookToward(e, focus) * weight;
   switch (task) {
     case 'scratch':
       bend = 0.724 * greeting;
@@ -516,16 +516,15 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       wr = leftPoint ? 0 : point;
       const s = leftPoint ? 1 : -1;
       // Indicate the actual workbench, with a soft elbow and the gaze leading the hand.
-      const yaw = focus ? Math.atan2(focus.x - e.x, focus.z - e.z) - e.facing : 0;
-      (leftPoint ? left : right).set(s * 0.211 + 0.373 * Math.sin(yaw), 1.164, 0.1 + 0.373 * Math.cos(yaw));
-      twist = s * 0.41 * pulse(t, 0.09, 0.72, 1.14, 1.95);
-      look = yaw * pulse(t, 0, 0.56, 1.19, 1.88);
+      (leftPoint ? left : right).set(s * 0.211 + 0.373 * Math.sin(aim), 1.164, 0.1 + 0.373 * Math.cos(aim));
       break;
     }
     case 'listen':
     case 'nod':
       wl = wr = 0;
-      pitch = task === 'nod' ? pulse(t, 0.26, 0.6, 0.67, 1.03) * 0.179 - 0.028 * pulse(t, 0.74, 1, 1.09, 1.46)
+      // Acknowledge a request after following the speaker's hand and looking back.
+      const nod = t - (indicated ? 1.64 : 0.32);
+      pitch = task === 'nod' ? pulse(nod, 0.26, 0.6, 0.67, 1.03) * 0.179 - 0.028 * pulse(nod, 0.74, 1, 1.09, 1.46)
         : 0.029 * slow * weight;
       bend = task === 'listen' ? 0.057 * weight : 0;
       j.head.rotation.z = 0.061 * weight;
@@ -581,9 +580,18 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       break;
     }
   }
-  if (e.partner && focus && task !== 'point') {
+  if (e.partner && focus) {
     const distance = Math.hypot(e.x - focus.x, e.z - focus.z);
-    pitch += Math.atan2(1.64 * (scale - PEOPLE[e.partner].scale), distance);
+    const eyes = Math.atan2(1.64 * (scale - PEOPLE[e.partner].scale), distance);
+    pitch += eyes;
+    if (indicated) {
+      // The speaker looks first. The other follows the hand, then both look back.
+      const follow = task === 'point' ? pulse(t, 0, 0.49, 1.07, 1.68) : pulse(t, 0.47, 1, 1.26, 1.87);
+      const downward = Math.atan2(1.64 * scale - 0.94, Math.hypot(e.x - indicated.x, e.z - indicated.z));
+      pitch += (downward - eyes) * follow;
+      twist = aim * 0.39 * follow;
+      look += (aim - look) * follow - twist;
+    }
   }
   if (cup.visible) cupPole.set(-0.78 + 0.26 * tip, -1.45, -0.31 + 0.64 * tip);
   // A free hand can open the inn while the other keeps the bucket. Stay with
@@ -852,10 +860,11 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     q.premultiply(freeHand.setFromAxisAngle(dir.set(0, 0, 1), 0.19 * Math.sin((t - 0.74) * 8)));
     q.premultiply(elbow).premultiply(shoulder).slerp(elbow.identity(), 1 - wave);
   }
-  if (point && focus) {
+  if (point && indicated) {
     const hand = leftPoint ? body.left : body.right;
-    const yaw = Math.atan2(focus.x - e.x, focus.z - e.z);
-    dir.set(Math.sin(yaw), -0.22, Math.cos(yaw)).normalize();
+    root.localToWorld(dir.set(Math.sin(aim), 0, Math.cos(aim))
+      .multiplyScalar(Math.hypot(e.x - indicated.x, e.z - indicated.z) / scale).setY(0.94 / scale));
+    dir.sub(hand.vis.parent!.getWorldPosition(wrist)).normalize();
     hand.vis.parent!.getWorldQuaternion(shoulder).invert();
     dir.applyQuaternion(shoulder);
     hand.vis.quaternion.setFromUnitVectors(goal.set(0, -1, 0), dir).slerp(freeHand.identity(), 1 - point);

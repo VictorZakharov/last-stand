@@ -19,7 +19,7 @@ export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
   door?: Crossing; partner?: Resident; focus?: Stop; lift?: number; empty?: boolean; question?: number;
-  waitingBehind?: Resident; direction?: number; glance?: number;
+  waitingBehind?: Resident; direction?: number; glance?: number; indicated?: Stop;
   bed?: BedMotion; bareHead?: boolean; plantByBed?: number;
   visitDog?: number; petHead?: import('../engine/api/index.ts').Node;
 }
@@ -368,7 +368,12 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
   // Only an offer of help refers to the bench. Keep looking at the listener for small talk.
   const question = [4, 0, 3, 5][Math.floor(age / DAYS) % 4];
   if (t < 325) return { ...social(talk, 'listen', 321, 325, greet), question };
-  if (t < 328) return question === 4 ? social(talk, 'point', 325, 328, bench) : social(talk, 'listen', 325, 328, greet);
+  if (t < 328) {
+    const reply = social(talk, question === 4 ? 'point' : 'listen', 325, 328, greet);
+    // The work itself sits beyond the place where a person stands at the bench.
+    if (question === 4) reply.indicated = stop(bench.x + side * 0.53, bench.z, bench.facing);
+    return reply;
+  }
   if (t < 334) return act(talk, 'rest', 328, 334);
   return go(talk, { ...door, facing: 0 }, 334, 338);
 }

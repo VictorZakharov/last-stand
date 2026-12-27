@@ -59,7 +59,10 @@ export async function cleaningStudy(scene: World, from: string) {
           }
           if (end > 1) {
             touch++;
-            if (nearest > gap) { gap = nearest; worst = at; }
+            if (nearest > gap) {
+              gap = nearest;
+              worst = at;
+            }
           }
         }
       }

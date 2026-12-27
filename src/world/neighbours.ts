@@ -10,6 +10,7 @@ import { moveDoors } from './neighbourDoors';
 import { makeNeighbour, type Neighbour } from './neighbourModel';
 import { flowerpot, type Flowerpot } from './neighbourPlants';
 import { moveNeighbour } from './neighbourMotion';
+import { listening } from './housemate';
 import { dogHead, invitation } from './dogGreeting';
 import { LIFT_HOOP, SEAM } from './embroidery';
 import { WAX_BEAT } from './candleBench';
@@ -201,11 +202,13 @@ export function neighbourhood(pause: () => Promise<void>) {
       } else body.affection = 0;
       if (e.partner) {
         const peer = day(home, member ? 0 : 1, time, room, hour);
-        if (!peer || peer.bed || !bodies.has(e.partner) || Math.hypot(peer.x - e.x, peer.z - e.z) > 2.4) {
+        if (!bodies.has(e.partner) || !listening(e, peer)) {
           e.task = 'rest';
           e.partner = undefined;
           e.focus = undefined;
-        }
+          e.indicated = undefined;
+          e.question = undefined;
+        } else if (peer.task === 'point') e.indicated = peer.indicated;
       }
       if (root.parent !== group) group.add(root);
       root.visible = true;

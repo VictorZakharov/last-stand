@@ -33,7 +33,8 @@ export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: num
     speed: task === 'walk' ? 1.17 : task === 'deliver' ? 1.17 * Math.min(1, (duration - at) / 0.4) : 0,
     seat: task === 'sit' || task === 'sew' || task === 'stretch',
     partner: paired ? (id === 'pip' ? 'mara' : 'pip') : undefined,
-    focus: paired ? { x: task === 'point' ? 1.6 : 0, z: 1, facing: Math.PI } : undefined,
+    focus: paired ? { x: 0, z: 1.38, facing: Math.PI } : undefined,
+    indicated: task === 'point' ? { x: 2.4, z: 1.12, facing: 0 } : undefined,
   }, 1 / 60, t, fresh);
 }
 
