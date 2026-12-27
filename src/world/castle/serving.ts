@@ -1,4 +1,4 @@
-// What the page serves with: a silver pitcher with a poured lip and a scrolled handle, and the napkin over his free arm.
+// A silver pitcher with a poured lip, a scrolled handle and one napkin on the bearing arm.
 import { SERVING_CUP } from '../../data/castleKeep';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -11,14 +11,14 @@ import { fine } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
-import { TableService } from './tableService';
+import { DRAPE, TableService } from './tableService';
 import { bent, vessel, type Profile } from './wares';
 
 /** how often the linen's weave repeats (a metre) */
 const WOVEN = 1.6;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
-/** where his right wrist is with the napkin over it: across his waist, out of the pitcher's way (his own frame, m) */
+/** His free wrist across his waist, out of the pitcher's way (his own frame, m). */
 export const NAPKIN = V(-0.06, 1.12, 0.25);
 export const PITCHER = V(0.35, 1.115, 0.135);
 /** the pitcher's middle, before the hand that has its handle (m) */
@@ -60,6 +60,7 @@ export class HallService {
   private readonly stream: Node;
   private readonly cups: Node[];
   private readonly setting: TableService;
+  private readonly drape: ReturnType<typeof napkin>;
   private wiping = false;
   private cup?: Node;
   private filling = false;
@@ -79,11 +80,17 @@ export class HallService {
   private support = 0;
   occupied = false;
 
-  constructor(body: Body, room: Node) {
+  constructor(body: Body, room: Node, mats: CastleMats) {
     this.setting = new TableService(room);
+    this.drape = napkin(body, mats);
     this.jug = body.root.getObjectByName('serving pitcher')!;
     this.stream = body.root.getObjectByName('pouring water')!;
     this.cups = ['west', 'east'].map(side => room.getObjectByName(side + ' cup')!);
+  }
+
+  linen(serving: boolean): void {
+    const { setting } = this;
+    this.drape(serving && this.wiping ? setting.carrying : 0, setting.flat, setting.centre);
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
@@ -203,15 +210,16 @@ export class HallService {
   }
 }
 
-/** A napkin over his right forearm, hanging straight down before and behind it: call what's given once he's posed. */
-export function napkin(body: Body, mats: CastleMats): () => void {
-  const { elbowR } = body.j;
+/** Take the same linen from the pitcher arm and fold the ends under the working palm. */
+function napkin(body: Body, mats: CastleMats) {
+  const { elbowL } = body.j;
   const long = body.j.P.foreL;
   const over = new Node();
+  over.name = 'service linen';
   body.root.add(over);
   const [linen, hem] = [new Laid(), new Laid()];
   const across = 8, half = 0.085;
-  for (const [side, drop] of [[1, 0.27], [-1, 0.21]]) {
+  for (const [side, drop] of [[1, 0.191], [-1, 0.173]]) {
     let before: number[] = [];
     for (let row = 0; row <= 7; row++) {
       // (three rows round the arm, then falling, its folds deeper as it falls)
@@ -235,14 +243,41 @@ export function napkin(body: Body, mats: CastleMats): () => void {
       hem.quad(corners[0], corners[1], corners[2], corners[3], V(0, 0, side));
     }
   }
-  fine(add(over, linen.geometry(), mats.canvas)).name = 'napkin';
-  fine(add(over, hem.geometry(), mats.blue));
-  const at = new Vec3(), along = new Vec3(), upright = new Quat();
-  return () => {
-    // (over the forearm's middle, its length along the arm and its drop plumb)
-    body.root.worldToLocal(elbowR.localToWorld(at.set(0, -long * 0.62, 0)));
-    body.root.worldToLocal(elbowR.localToWorld(along.set(0, -long, 0))).sub(at).setY(0);
+  const cloth = add(over, linen.geometry(), mats.canvas);
+  cloth.name = 'napkin';
+  const stripe = add(over, hem.geometry(), mats.blue);
+  const layers = [cloth, stripe].map(mesh => {
+    const { position } = mesh.geometry.attributes;
+    const loose = position.array.slice();
+    const folded = loose.slice();
+    for (let i = 0; i < position.count; i++) {
+      const side = i < position.count / 2 ? 1 : -1;
+      const row = mesh === cloth ? Math.floor(i / (across + 1)) % 8 : 4;
+      folded[i * 3 + 1] = REST - (row < 5 ? 0 : 0.021 / body.root.scale.y) + (mesh === stripe ? 0.001 : 0);
+      folded[i * 3 + 2] = side * (mesh === cloth ? [0, 0.022, 0.043, 0.063, 0.082, 0.082, 0.042, 0][row] : (i % 4 < 2 ? 0.065 : 0.074));
+    }
+    return { mesh, position, loose, folded };
+  });
+  const at = new Vec3(), along = new Vec3(), upright = new Quat(), square = new Quat();
+  let previous = 0;
+  return (carried: number, flat: number, centre: Vec3) => {
+    if (!carried) flat = 0;
+    body.root.worldToLocal(elbowL.localToWorld(at.set(0, -long * DRAPE, 0)));
+    body.root.worldToLocal(elbowL.localToWorld(along.set(0, -long, 0))).sub(at).setY(0);
     over.position.copy(at);
     over.quaternion.copy(upright.setFromAxisAngle(over.up, Math.atan2(-along.z, along.x)));
+    if (carried) {
+      body.root.worldToLocal(at.copy(centre)).y -= REST;
+      over.position.lerp(at, carried);
+      over.quaternion.slerp(square, flat);
+    }
+    if (flat === previous) return;
+    previous = flat;
+    for (const { mesh, position, loose, folded } of layers) {
+      for (let i = 0; i < loose.length; i++) position.array[i] = loose[i] + (folded[i] - loose[i]) * flat;
+      position.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.attributes.normal.needsUpdate = true;
+    }
   };
 }

@@ -82,6 +82,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   The player can walk every metre of a room while a worker cuts through a table. Verify the actual visit
   to every corner in `motionCheck.ts` as well as the clearance of the route in the data.
 - `service.ts` samples the first 4.5 seconds of `motion` too, since that's when he fills the west cup.
+  Track the same napkin from the pitcher arm to the table and back. Check its top against the fingers
+  and allow its underside to touch the plank. A separate wiper could pass while the napkin hung unused.
   Follow the outermost vertex above the neck. The belly extends further forward than the spout.
   Check the pitcher mesh against the cup on approach, and return to the filled cup without overflowing it.
   Look down the handle with `pour`, then at the foot with `jug`. Include the first frame in the wrist

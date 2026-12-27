@@ -13,7 +13,7 @@ import { add, drum, pole } from './kit';
 import type { CastleMats } from './mats';
 import { rest } from './rest';
 import { tableRunner } from './rugs';
-import { trencher, wipingCloth } from './tableService';
+import { trencher } from './tableService';
 import { bent, candle, chain, chamberstick, CUP, dish, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -102,7 +102,7 @@ export function hallTable(node: Node, mats: CastleMats, long: number, seed: numb
   tableRunner(node, mats, 0.32, TOP, long, 0.24);
   for (const side of [-1, 1]) for (let k = 0; k < 6; k++) place(node, mats, side, (k - 2.5) * 0.98, k + (side > 0 ? 3 : 0) + seed);
   // Leave room by the red cup for the page's hand. The water stays at the end within pouring distance.
-  if (node.position.x < 0) wipingCloth(node, mats, TOP);
+  if (node.position.x < 0) framed(node, 0, TOP, 0).name = 'west setting';
   else trencher(node, mats, TOP);
   for (const side of [-1, 1]) {
     const { x, radius, level } = SERVING_CUP;

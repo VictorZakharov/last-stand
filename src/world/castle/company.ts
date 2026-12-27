@@ -107,7 +107,7 @@ class Walker {
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'chronicler') this.register = new Register(body, built.group);
     if (id === 'quartermaster') this.sword = new SwordWork(body);
-    if (id === 'page' && !up) this.service = new HallService(body, built.group);
+    if (id === 'page' && !up) this.service = new HallService(body, built.group, built.mats);
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
       this.kettle = new Kettle(built.group, built.mats);
@@ -403,6 +403,7 @@ class Walker {
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
     if (serving) this.service!.hands(body, routine.u);
+    this.service?.linen(!!serving);
     if (lifting) this.gallery!.hands(body);
     if (this.shift === 'work') this.sword?.hands(body);
     if (speaks) this.tellWhere();

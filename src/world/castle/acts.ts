@@ -13,7 +13,7 @@ import type { Body, Doing } from './folk';
 import { beltTools } from './groom';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
-import { napkin, NAPKIN, pitcher, PITCHER } from './serving';
+import { NAPKIN, pitcher, PITCHER } from './serving';
 import { tongsOf } from './smithTools';
 import { bent, blade, shield as paintedShield } from './wares';
 import { yoke } from './yoke';
@@ -370,7 +370,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     fittings(jug);
     jug.name = 'serving pitcher';
     if (upper) return null; // The gallery's jug belongs to the landing between visits.
-    const cloth = napkin(body, mats);
     const stream = put(body.root, shapes.cylinder(0.009, 0.006, 1, 6), mats.water);
     stream.name = 'pouring water';
     stream.visible = false;
@@ -378,7 +377,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const level = guide(body, hands.L, jug, 0.013);
     return (_t, _speed, _deed, _dt, { action }) => {
       stream.visible = false;
-      cloth();
       if (action !== 'serve') level(0, 1, 0);
     };
   } else if (id === 'stablehand') {

@@ -401,8 +401,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   Unfold the cloth before lifting it, then return it to the belt between passes.
   Aim the index from its knuckle to `riderPeg` in the keep frame. Keeping the palm normal vertical left
   every finger pointing along the horizontal, below all nine places.
-- `tableService.ts` uses the open planks beside the runner. Keep the red cup back from the end and
-  check the hanging napkin against the edge throughout the wipe. A longer stroke crossed the oak.
+- `tableService.ts` uses the open planks beside the runner. Keep the red cup back from the end.
+  The one napkin travels from the pitcher arm to the working palm and back. Fold its ends underneath
+  before it touches the oak. Check both the lowest hem and the fingertip contact throughout each wipe.
   Straighten the trencher once per visit to the keep, then feel along its edge on following rounds.
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by

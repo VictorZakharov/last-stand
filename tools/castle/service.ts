@@ -9,7 +9,9 @@ import { pitcherShelf, SHELF } from '../../src/world/castle/galleryService';
 import { hallTable } from '../../src/world/castle/hallPieces';
 import { castleMats } from '../../src/world/castle/mats';
 import { keepRelief } from '../../src/world/castle/storey';
+import { DRAPE } from '../../src/world/castle/tableService';
 import { setRelief } from '../../src/world/ground';
+import { transitions } from './transitions';
 
 export function hallService(room: Node) {
   const upper = upperService(room);
@@ -144,41 +146,60 @@ export function hallService(room: Node) {
 }
 
 function tableWork(room: Node, page: Node) {
-  const cloth = room.getObjectByName('folded wiper')!;
+  const west = room.getObjectByName('west setting')!;
+  if (room.getObjectByName('folded wiper')) throw Error('Duplicate table cloth');
   const plate = room.getObjectByName('east trencher')!;
   let angle = plate.rotation.y, turn = 0, spin = 0, missed = 0, checks = 0, worst = 0, where = '';
   let aligned = false, revisits = 0;
   const napkin = page.getObjectByName('napkin')! as Mesh;
+  const jug = page.getObjectByName('serving pitcher')!;
+  let vessel = Infinity, closest = '';
   const p = napkin.geometry.attributes.position;
   const tips = ['right index', 'right middle'].map(name => page.getObjectByName(name + ' fingertip')!);
   const v = new Vec3(), size = new Vec3(), down = new Vec3(0, -1, 0), ray = new Raycaster();
-  const last = cloth.position.clone();
+  const last = new Vec3(), centre = new Vec3();
+  let transfer = 0, detached = 0, loose = '';
   let wiped = 0, touched = 0, low = Infinity, high = -Infinity, side = 0, end = 0, when = '';
   let napkinGap = Infinity, edge = '', travel = 0, jump = 0, dragged = 0;
   function sample() {
     const { action, phase } = page.userData;
-    const step = cloth.position.distanceTo(last);
-    last.copy(cloth.position);
+    napkin.localToWorld(centre.set(0, 0.066, 0));
+    const step = centre.distanceTo(last);
+    last.copy(centre);
     const east = page.position.x > 0;
     const rotation = Math.abs(plate.rotation.y - angle);
     angle = plate.rotation.y;
-    if (step > 0.001 && (action !== 'wipe' || east)) dragged++;
     if (rotation > 0.001 && (action !== 'wipe' || !east || aligned || phase < 0.2 || phase > 0.8)) dragged++;
-    if (action !== 'wipe') return;
-    const item = east ? plate : cloth;
-    const table = item.parent!;
+    const item = east ? plate : napkin;
+    const table = east ? plate.parent! : west.parent!;
+    if (action === 'wipe' && !east) {
+      transfer = Math.max(transfer, step);
+      const { j } = page.userData.motionRig;
+      const rest = j.elbowL.localToWorld(v.set(0, -j.P.foreL * DRAPE, 0));
+      rest.y += 0.066 * page.scale.y;
+      const arm = rest.distanceTo(centre);
+      const underside = page.userData.pageHands[1].vis.localToWorld(v.set(0, -0.125, -0.043));
+      const gap = Math.min(arm, underside.distanceTo(centre));
+      if (gap > detached) { detached = gap; loose = phase.toFixed(3); }
+    }
     napkin.updateWorldMatrix(true, false);
     table.getWorldPosition(size);
     for (let i = 0; i < p.count; i++) {
       v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(napkin.matrixWorld).sub(size);
-      const distance = Math.max(v.z - 3.195, v.y - 0.85, Math.abs(v.x) - 0.525);
+      const distance = Math.max(Math.abs(v.z) - 3.195, v.y - 0.85, Math.abs(v.x) - 0.525);
+      jug.worldToLocal(v.add(size));
+      const clearance = Math.max(Math.hypot(v.x, v.z - 0.1) - 0.089, v.y - 0.136, -0.12 - v.y);
+      if (clearance < vessel) { vessel = clearance; closest = G.time.toFixed(2); }
       if (napkinGap > distance) {
         napkinGap = distance;
-        edge = item.name + ' ' + phase.toFixed(3);
+        edge = action + ' ' + G.time.toFixed(2);
       }
     }
-    travel += step;
-    jump = Math.max(jump, step);
+    if (action !== 'wipe') return;
+    if (!east && phase >= 0.2 && phase <= 0.8) {
+      travel += step;
+      jump = Math.max(jump, step);
+    }
     turn += rotation;
     spin = Math.max(spin, rotation);
     if (east && phase > 0.8 && Math.abs(angle) < 0.001) aligned = true;
@@ -199,7 +220,7 @@ function tableWork(room: Node, page: Node) {
         if (Math.abs(gap) > 0.003) missed++;
         continue;
       }
-      cloth.worldToLocal(v);
+      napkin.worldToLocal(v);
       side = Math.max(side, Math.abs(v.x));
       end = Math.max(end, Math.abs(v.z));
       if (gap > high) when = tip.name + ' ' + phase.toFixed(3);
@@ -213,7 +234,10 @@ function tableWork(room: Node, page: Node) {
     measured.push(`Service cloth ${touched}/${wiped}, gap ${low.toFixed(4)} to ${high.toFixed(4)} at ${when}, span ${side.toFixed(3)}/${end.toFixed(3)}`);
     measured.push(`Service wipe ${travel.toFixed(3)} m, step ${jump.toFixed(4)}, napkin clearance ${napkinGap.toFixed(4)} at ${edge}`);
     measured.push(`Service trencher ${checks - missed}/${checks}, gap ${worst.toFixed(4)} at ${where}, turn ${turn.toFixed(3)}, step ${spin.toFixed(4)}, return ${revisits}`);
-    if (touched !== wiped || wiped < 155 || napkinGap < 0.003 || travel < 0.49 || jump > 0.026 || dragged) faults.push('Missed wiping cloth or napkin through table');
+    measured.push(`Service transfer step ${transfer.toFixed(3)}, centre to hand or sleeve ${detached.toFixed(3)} at ${loose}`);
+    measured.push(`Service cloth to pitcher ${vessel.toFixed(4)} at ${closest}`);
+    if (vessel < 0 || transfer > 0.09 || detached > 0.05) faults.push('Napkin clipped pitcher, jumped or lost hand');
+    if (touched !== wiped || wiped < 155 || napkinGap < -0.001 || travel < 0.49 || jump > 0.026 || dragged) faults.push('Missed wiping cloth or napkin through table');
     if (!aligned || checks < 96 || missed || turn < 0.34 || turn > 0.45 || revisits < 96 || spin > 0.023) faults.push('Plate moved without the hand or turned twice');
   }
   return { sample, report };
@@ -303,6 +327,7 @@ export async function service() {
   for (const wait of company.seating(KEEP_HANDS.filter(person => person.livery === 'page'), [])) await wait;
   const page = group.children.find(n => n.name === 'castle page')!;
   const work = hallService(group);
+  const pages = [page, storey.getObjectByName('castle page')!].map(transitions);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
   for (let frame = 1; frame <= 83 * 30; frame++) {
@@ -313,7 +338,9 @@ export async function service() {
       if (last) measured.push(`${G.time.toFixed(2)} s  ${last}`);
     }
     work.sample();
+    for (const p of pages) p.sample(G.time);
   }
   work.report(measured, faults);
+  for (const p of pages) p.report(measured, faults);
   return { measured, faults };
 }

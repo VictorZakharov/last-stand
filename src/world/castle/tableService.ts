@@ -4,22 +4,15 @@ import { clamp, smooth, TAU } from '../../util';
 import { keepApart } from '../rooms';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
-import { board, fine, framed } from './joinery';
+import { board, framed } from './joinery';
 import type { CastleMats } from './mats';
 
 const up = new Vec3(0, 1, 0);
 const ease = (value: number) => smooth(clamp(value, 0, 1));
 const folded = { x: 0.397, z: 3.084, high: 0.021 };
+/** Keep the loose end back from the pitcher as it comes off his sleeve. */
+export const DRAPE = 0.435;
 const boardAt = { x: 0.336, z: 3.045, turn: -0.41, high: 0.018 };
-
-export function wipingCloth(table: Node, mats: CastleMats, top: number): void {
-  const cloth = framed(table, folded.x, top, folded.z);
-  cloth.name = 'folded wiper';
-  keepApart(cloth);
-  board(cloth, 0.132, 0.012, 0.166, 0, 0, 0, mats.canvas, { ease: 0.005 });
-  board(cloth, 0.127, folded.high - 0.01, 0.157, -0.002, 0.01, 0.003, mats.canvas, { ease: 0.005 });
-  for (const z of [-0.063, -0.052]) fine(board(cloth, 0.122, 0.002, 0.005, -0.002, folded.high - 0.001, z, mats.blue, { ease: 0 }));
-}
 
 /** A shallow wooden trencher with a dark raised rim. */
 export function trencher(table: Node, mats: CastleMats, top: number): void {
@@ -34,7 +27,13 @@ export function trencher(table: Node, mats: CastleMats, top: number): void {
 }
 
 export class TableService {
-  private readonly cloth: Node;
+  private readonly table: Node;
+  private readonly fold = new Vec3();
+  private readonly jug = new Vec3();
+  private readonly pickup = new Vec3();
+  carrying = 0;
+  flat = 0;
+  readonly centre = new Vec3();
   private readonly plate: Node;
   private aligned = false;
   private checking = false;
@@ -45,7 +44,7 @@ export class TableService {
   occupied = false;
 
   constructor(room: Node) {
-    this.cloth = room.getObjectByName('folded wiper')!;
+    this.table = room.getObjectByName('west setting')!;
     this.plate = room.getObjectByName('east trencher')!;
   }
 
@@ -55,8 +54,9 @@ export class TableService {
     const reach = ease(phase / 0.18);
     this.press = ease((phase - 0.105) / 0.072);
     this.occupied = phase > 0.12;
-    if (body.root.position.x < 0) this.wipe(u);
-    else this.straighten(u);
+    this.carrying = this.flat = 0;
+    if (body.root.position.x < 0) return this.wipe(body, u, doing, start);
+    this.straighten(u);
     const scale = body.root.scale.y * body.hands.R.vis.scale.x;
     wrist.copy(surface.at).addScaledVector(fingers, -0.164 * scale).y += 0.043 * scale;
     doing.right = body.root.worldToLocal(wrist).lerp(start, 1 - reach);
@@ -67,15 +67,36 @@ export class TableService {
     doing.gripped = true;
   }
 
-  private wipe(u: number): void {
-    const { cloth, surface, fingers } = this;
+  private wipe(body: Body, u: number, doing: Doing, start: Vec3): void {
+    const { table, surface, fingers, fold, wrist } = this;
+    const phase = Math.min(u, 1 - u);
+    const reach = ease(phase / 0.075);
+    const transfer = ease((phase - 0.085) / 0.11);
+    this.carrying = ease((phase - 0.067) / 0.022);
+    this.flat = ease((phase - 0.109) / 0.073);
+    this.press = ease((phase - 0.022) / 0.05);
+    this.occupied = phase > 0.045;
+    // Bring the pitcher arm in before taking the fold with the free hand.
+    const present = reach * (1 - transfer);
+    doing.left = this.jug.set(0.35 - 0.23 * present, 1.115 + 0.025 * present, 0.135 + 0.19 * present);
+    body.j.elbowL.localToWorld(fold.set(0, -body.j.P.foreL * DRAPE, 0));
+    fold.y += 0.066 * body.root.scale.y;
     // Two overlapping passes, with a shorter stroke back along the near edge of the table.
     const stroke = ease((u - 0.2) / 0.6) * TAU;
-    cloth.position.x = folded.x - 0.127 * Math.sin(stroke) ** 2;
-    cloth.position.z = folded.z - 0.028 * Math.sin(stroke * 0.5) ** 2 + 0.009 * Math.sin(2 * stroke);
-    cloth.rotation.y = 0.065 * Math.sin(2 * stroke);
-    cloth.localToWorld(surface.at.set(0, folded.high, 0.004));
-    fingers.set(0.16, 0, -1).transformDirection(cloth.matrixWorld);
+    const x = folded.x - 0.127 * Math.sin(stroke) ** 2;
+    const z = folded.z - 0.028 * Math.sin(stroke * 0.5) ** 2 + 0.009 * Math.sin(2 * stroke);
+    table.localToWorld(surface.at.set(x, folded.high, z));
+    surface.at.lerp(fold, 1 - transfer).y += 0.16 * Math.sin(Math.PI * transfer);
+    this.pickup.set(-0.98, 0, -0.18);
+    fingers.set(0.16, 0, -1).lerp(this.pickup, 1 - transfer).normalize();
+    const scale = body.root.scale.x * body.hands.R.vis.scale.x;
+    wrist.copy(surface.at).addScaledVector(fingers, -(0.135 + 0.029 * transfer) * scale).y += 0.043 * scale;
+    doing.right = body.root.worldToLocal(wrist).lerp(start, 1 - reach);
+    wrist.y += 0.093 * Math.sin(Math.PI * reach);
+    doing.lean = 0.48 * transfer;
+    doing.turn = 0.27 * present - 0.12 * transfer;
+    doing.look = surface.at;
+    doing.gripped = true;
   }
 
   private straighten(u: number): void {
@@ -94,5 +115,6 @@ export class TableService {
 
   hands(body: Body): void {
     if (this.press) restOn(body.hands.R, this.fingers, this.surface, this.press);
+    if (this.carrying) body.hands.R.vis.localToWorld(this.centre.set(0, -0.135, -0.043));
   }
 }
