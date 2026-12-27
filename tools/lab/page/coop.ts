@@ -159,6 +159,12 @@ export async function coopHiddenHost(lab: Lab, options: { canary: boolean }) {
   return measure(lab, options);
 }
 
+/** Sample the same living foe on the guest after the worker advanced the host's fight. */
+export function coopChase(_lab: Lab, { id }: { id: number }) {
+  const foe = G.enemies.find(enemy => enemy.alive && enemy.id === id);
+  return foe && G.player.active ? { x: foe.pos.x, z: foe.pos.z } : null;
+}
+
 /** Which game a page plays. */
 export type Role = 'host' | 'guest';
 

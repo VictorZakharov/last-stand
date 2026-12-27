@@ -1142,7 +1142,7 @@ export async function runCoop(side, options) {
       return { text: lines.join('\n'), problems };
     }
     if (hiddenHost) {
-      const { started, spawned, unchanged } = await callPage(pair.host, 'coopHiddenHost', { canary });
+      const { started, spawned, unchanged, moving } = await callPage(pair.host, 'coopHiddenHost', { canary });
       const progressed = started && spawned;
       if (canary) {
         const caught = !started && !spawned && unchanged;
@@ -1152,7 +1152,18 @@ export async function runCoop(side, options) {
         problems.push('hidden-host: the wave failed to start and spawn on worker ticks');
       } else {
         await pair.until((host, guest) => guest.phase === 'fighting', 90, 'the guest never received the wave start');
-        lines.push('worker ticks started the wave and spawned a foe on the hidden host; the guest received the start');
+        let first;
+        let moved = false;
+        for (let frames = 0; frames < 120 && !moved; frames += 6) {
+          const [host, guest] = await pair.turn(6);
+          if (!host.out || guest.out || guest.phase !== 'fighting') break;
+          const now = await callPage(pair.guest, 'coopChase', { id: moving });
+          if (!now) continue;
+          first ??= now;
+          moved = Math.hypot(now.x - first.x, now.z - first.z) > 0.15;
+        }
+        if (!moved) problems.push('hidden-host: the guest did not see the chase after host death');
+        else lines.push('worker ticks carried the host through bleed-out, the same foe moved on both games');
       }
       return { text: lines.join('\n'), problems };
     }

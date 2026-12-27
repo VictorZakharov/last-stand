@@ -7,6 +7,26 @@ import type { Lab } from './lab';
 const COUNTDOWN = 0.4;
 const REAL_LIMIT_MS = 2500;
 const POLL_MS = 25;
+const MIN_TRAVEL = 0.15;
+
+/** Run the real death handler and shorten only the bleed timer. The guest is the last target left. */
+async function afterDeath(): Promise<number> {
+  if (!G.players.some(p => !p.local && p.active)) throw Error('hidden-host needs a standing guest');
+  G.player.die();
+  if (!G.player.downed) throw Error('hidden-host did not go down');
+  G.player.bleed = 0.1;
+  const until = window.__labClock.realNow() + 4000;
+  while (G.player.out !== 'dead' && window.__labClock.realNow() < until) await wait(POLL_MS);
+  if (G.player.out !== 'dead') throw Error('hidden-host never bled out');
+  const starts = new Map(G.enemies.filter(foe => foe.alive).map(foe => [foe, foe.pos.clone()]));
+  while (window.__labClock.realNow() < until) {
+    for (const [foe, start] of starts) {
+      if (foe.alive && foe.pos.distanceTo(start) > MIN_TRAVEL) return foe.id;
+    }
+    await wait(POLL_MS);
+  }
+  throw Error('No foe moved 15 cm on worker ticks after the hidden host bled out');
+}
 
 /** Wait in the browser's time without calling a game frame. */
 function wait(ms: number): Promise<void> {
@@ -18,6 +38,7 @@ export async function coopHiddenHost(_lab: Lab, { canary }: { canary: boolean })
   started: boolean;
   spawned: boolean;
   unchanged: boolean;
+  moving: number | null;
 }> {
   const run = G.run;
   const clock = window.__labClock;
@@ -39,7 +60,9 @@ export async function coopHiddenHost(_lab: Lab, { canary }: { canary: boolean })
     document.dispatchEvent(new Event('visibilitychange'));
     const deadline = clock.realNow() + REAL_LIMIT_MS;
     while (!(startedWave() && spawnedFoe()) && clock.realNow() < deadline) await wait(POLL_MS);
+    const moving = !canary && spawnedFoe() ? await afterDeath() : null;
     return {
+      moving,
       started: startedWave(),
       spawned: spawnedFoe(),
       unchanged: G.time === before && run.timer === COUNTDOWN,

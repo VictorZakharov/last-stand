@@ -483,7 +483,9 @@ unit-tested), and the guest goes back to the top-down view.
 
 `hidden-host` (#875) runs alone on a pair. It sets `document.hidden` on the host, parks animation frames, and
 holds the page's fallback timer. A real dedicated worker must tick the ordinary game update through the end
-of the countdown and spawn a foe. After the host is shown again, the guest must receive that wave's start.
+of the countdown and spawn a foe. The host falls, bleeds out on worker ticks with a shortened timer and must
+see a living foe travel 15 cm. After the host is shown again the guest must receive the wave and see that
+same foe travel 15 cm while the host remains out (#845).
 `--canary` holds the worker as well and must leave the countdown unchanged. Visibility and page-timer
 throttling are simulated, so this check completes without spending minutes in a real background tab.
 
