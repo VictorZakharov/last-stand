@@ -6,7 +6,7 @@ import { belt, TILE } from './armor';
 import { curve, type Keys } from './motion';
 import { clamp } from '../../util';
 import { joint } from './rig';
-import { built } from './steps';
+import { built, OpenBuild } from './steps';
 
 /** chest joint space (m): at each height its half-width and half-depth, and how square its section is. Over the shoulders
  *  it is as broad as the arms' tops and thin front to back, the trapezius sloping down from the neck and a deltoid
@@ -111,11 +111,21 @@ export function tunicCut(around: number, rows: number): [Geometry, Geometry] {
   return built(tunicCutSteps(around, rows));
 }
 
-/** `tunicCut` a piece at a time (models/steps.ts): its tables, then each half (the right first, as it was), the
- *  largest single call of a hero's build otherwise, 10 to 38 ms behind the lobby (`lab behind`). */
+// The cut depends only on the grid. A class fits its copy to the waist, neck and arm afterwards.
+const cuts = new Map<string, OpenBuild<[Geometry, Geometry]>>();
+
 export function* tunicCutSteps(
   around: number, rows: number,
 ): Generator<void, [Geometry, Geometry], undefined> {
+  const key = `${around}x${rows}`;
+  let cut = cuts.get(key);
+  if (!cut) cuts.set(key, cut = new OpenBuild(cutGrid(around, rows)));
+  const [left, right] = yield* cut.ahead();
+  return [left.clone(), right.clone()];
+}
+
+/** One immutable pattern for both live and display heroes at this detail. */
+function* cutGrid(around: number, rows: number): Generator<void, [Geometry, Geometry], undefined> {
   // (laid out in the half's own terms with the angle round in metres at about the chest's width, about the hole's middle)
   const RW = 0.18, X = Math.PI / 2 * RW, Y0 = TUNIC_Y[0] - ARMHOLE.y, Y1 = TUNIC_Y[1] - ARMHOLE.y;
   const p = new Vec3(), q = new Vec3(), da = new Vec3(), dy = new Vec3();
@@ -150,19 +160,31 @@ export function* tunicCutSteps(
       if (N.length % columns === 0) yield;
     }
     yield;
-    const pos: number[] = [], nrm: number[] = [], uv: number[] = [];
-    const put = (i: number, k: number) => { const c = P[i % around][k], n = N[i % around][k], [a, y] = A[i % around][k]; pos.push(c.x, c.y, c.z); nrm.push(n.x, n.y, n.z); uv.push(uAt(a), vAt(y)); };
+    // All six occurrences of an interior point have the same UV, normal and arm weight.
+    // Fit it once, then let Sculpt.skinChain expand the corners in their original order.
+    const stride = rows + 1, points = around * stride;
+    const pos = new Float32Array(points * 3), nrm = new Float32Array(points * 3), uv = new Float32Array(points * 2);
+    const tris: number[] = [];
+    for (let i = 0; i < around; i++) for (let k = 0; k <= rows; k++) {
+      const j = i * stride + k, [a, y] = A[i][k];
+      P[i][k].toArray(pos, 3 * j);
+      N[i][k].toArray(nrm, 3 * j);
+      uv[2 * j] = uAt(a);
+      uv[2 * j + 1] = vAt(y);
+    }
     for (let i = 0; i < around; i++) for (let k = 0; k < rows; k++) {
       // (wound to face the way its normals do)
       const c = P[i][k], e1 = q.subVectors(P[(i + 1) % around][k], c), e2 = da.subVectors(P[i][k + 1], c), out = dy.crossVectors(e1, e2).dot(N[i][k]) > 0;
-      const quad: [number, number][] = out ? [[i, k], [i + 1, k], [i, k + 1], [i + 1, k], [i + 1, k + 1], [i, k + 1]] : [[i, k], [i, k + 1], [i + 1, k], [i + 1, k], [i, k + 1], [i + 1, k + 1]];
-      for (const [ii, kk] of quad) put(ii, kk);
+      const a = i * stride + k, b = (i + 1) % around * stride + k;
+      if (out) tris.push(a, b, a + 1, b, b + 1, a + 1);
+      else tris.push(a, a + 1, b, b, a + 1, b + 1);
       if (k === rows - 1 && (i + 1) % columns === 0) yield;
     }
     const g = new Geometry();
     g.setAttribute('position', floats(pos, 3));
     g.setAttribute('normal', floats(nrm, 3));
     g.setAttribute('uv', floats(uv, 2));
+    g.setIndex(tris);
     return g;
   };
   yield;
