@@ -48,9 +48,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   seat. Forwarded peer messages must pass the usual permissions after assembly.
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
-  and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). No
-  PR check builds this server: run `npm run patch:test` (75 s) after a change to the fight, or to a module
-  `presentation.ts` swaps out (two merges added exports its stand-ins lacked, and it no longer built;
+  and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
+  PR checks type-check and build this server and hold its size, but never play it: run `npm run patch:test` (75 s)
+  after a change to the fight, or to a module `presentation.ts` swaps out (before that check, two merges added
+  exports its stand-ins lacked, and it no longer built;
   by 2026-12-27 it hadn't again, and once it did it was 2.3 MB of its 1 MB, the sitting motions in it, and a late
   crowd's save past its 200 KB, each fallen body holding a set of scratch turns, `posing` in `ragdoll.ts` now).
 - `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
@@ -156,7 +157,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one
   factory call. Keep real gameplay in the shared modules. No runtime code generation or Node imports in the output.
 
-`npm run patch:server` builds into this folder's ignored dist/server. `npm run patch:test` type-checks the
+`npm run patch:server` builds into this folder's ignored dist/server, and fails past 1,000,000 bytes (the files are
+left there to weigh). `npm run patch:test` type-checks the
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
 reports the handlers' time in a cold room of a hero and 63 mob players, and what keeping the fight costs. Use `--active` for
 players who move, strike and steer foes, `--groups 2` for a group in each arena at once, `--ai` for four AI heroes a group, `--profile` to find costly steps,

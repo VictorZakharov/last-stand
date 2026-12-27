@@ -128,6 +128,10 @@ jobs:
       - name: Build the fight service
         run: npm run fight:build
 
+      # Nothing deploys the Patch server, so nothing else says it stopped building or outgrew its host's 1 MB.
+      - name: Type-check and build the Patch server, within its size
+        run: npx tsc -p server/patch && npm run patch:server
+
       - name: Type-check and build
         run: npm run build
 
