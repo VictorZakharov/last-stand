@@ -17,6 +17,7 @@ import { houseDoor } from '../../../src/data/houses';
 import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
 import { tableTalk } from '../../../src/game/farmInn';
 import { updateFloaters } from '../../../src/ui/floaters';
+import { shownOnPage } from '../../../src/ui/kit/shownOnPage';
 import { conversations, STORY_SECONDS, SUPPER_SECONDS, TO_BENCH } from '../../../src/data/farmConversation';
 import { pegX, supperAt } from '../../../src/data/farmSupper';
 import { TABLES } from '../../../src/data/tavern';
@@ -263,12 +264,24 @@ async function climbed(lab: Lab, tower: Tower, canary: boolean, problems: string
   goUse(villageObject(tower.id)!);
   await lab.step(60);
   if (!talkOpen()) say('the archer has nothing to say');
-  // (they fade in as a camera lands on him, and out of doors none flies)
   else if (choicesIn() < 0.99) say(`what the archer can be asked is ${Math.round(choicesIn() * 100)}% shown`);
+  const map = document.querySelector('#minimap-wrap')!;
+  if (shownOnPage(map)) say('minimap over the conversation');
+  const guard = watchmanNow();
+  if (!guard?.obj.visible) say('watchman hidden during the conversation');
+  const head = guard?.model.joints?.head.getWorldPosition(new Vec3());
+  if (!head || G.camera.position.y >= TOWER.eaves) say('watchman obscured by the roof');
+  else {
+    head.applyMatrix4(G.camera.matrixWorldInverse).applyMatrix4(G.camera.projectionMatrix);
+    if (Math.abs(head.x) > 0.69 || Math.abs(head.y) > 0.76 || Math.abs(head.z) > 1) {
+      say('watchman outside the conversation');
+    }
+  }
   if (talkOpen()) moments.push({ label: `${tower.id} talk`, tiles: [tileOf('talk', countedFrame(lab).canvas)],
     notes: [] });
   closeTalk();
   await lab.step(20);
+  if (!shownOnPage(map)) say('minimap missing after the conversation');
   goUse(down);
   await lab.until(climbing, CLIMB_WITHIN, `${tower.id}: the climb down begun`);
   await climb('climbing down');

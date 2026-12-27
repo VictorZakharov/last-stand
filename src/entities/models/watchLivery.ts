@@ -77,7 +77,10 @@ function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: Li
   for (const child of [...cap.children]) cap.remove(child);
   const helm = new Node(), parts = new Sculpt();
   helm.name = 'kettle helm';
-  helm.position.set((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
+  // The steel brim drops below the old felt band. Seat it higher on the
+  // forehead and tip it back so the guard can see past it at eye level.
+  helm.position.set((min.x + max.x) / 2, min.y + 0.018, (min.z + max.z) / 2);
+  helm.rotation.x = -0.15;
   helm.scale.set(1, 1, deep / wide);
   cap.add(helm);
   parts.add(shapes.lathe(KETTLE.map(([r, y]) => new Vec2(r * wide, y)), 30), steel, helm);

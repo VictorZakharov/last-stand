@@ -1837,7 +1837,8 @@ function update(dt: number, draw = true): void {
   if (draw) {
     if (revealed && villageActive()) prepareWalks(HERO_RADIUS);
     updateVillageMap(dt);
-    const villageOut = villageActive() && !petBusy() && !panelsOpen() && !villageCardOf() && !G.arena.room;
+    const villageOut = villageActive() && !petBusy() && !panelsOpen() && !villageCardOf() && !G.arena.room
+      && !idOpen('talk');
     // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there; and in the
     // player's house, both its rooms: the stash's chest stands in the living room, through the records room)
     updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || inOwnHouseRoom(G.arena.room)), !!panelsOpen(), panelsOpen() === 'chest');

@@ -6,7 +6,8 @@ import { cameraStaged, stageCamera, stagedOn, takeZoom, viewSettled, type Shot }
 import { CAMERA } from '../data/balance';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
-import { PerspectiveCamera, Vec3, type Node } from '../engine/api/index.ts';
+import { aboard, fromTower, POST, TOWER, TOWERS } from '../data/watchtowers';
+import { PerspectiveCamera, Raycaster, Vec3, type Node } from '../engine/api/index.ts';
 import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
@@ -66,7 +67,11 @@ let returning: { hero: typeof G.player } | null = null;
 /** the shot the camera has from here */
 let shown: Shot | null = null;
 
-const roomOf = (o: VillageObject) => (o.room && G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined);
+// A post uses village coordinates. Losing the platform ends the conversation
+// just as leaving a room does, including when the host starts a wave.
+const roomOf = (o: VillageObject) => o.room
+  ? G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined
+  : !G.arena.room && aboard.tower === o.id ? G.scene : undefined;
 
 /** what of the room could come between a talk's camera and the face: this far about it (m), at its height alone, as the
  *  camera is at the face's own */
@@ -81,6 +86,18 @@ function clearTo(near: Near, from: Vec3, to: Vec3, sides = ROOM_BESIDE): boolean
 
 /** His shot: his own at his place, or away from it (and for one with no place of his own, as Highwarden's folk) one from before him, from the hero's side as far as his room lets it. */
 function shotOf(him: VillageObject, group: Node): TalkShot {
+  const post = TOWERS.find(t => t.id === him.id);
+  if (post) {
+    // Between the ladder and the lamp, under the eaves. Leave the right
+    // of the screen free for questions and frame the helmet on phones.
+    const [x, z] = him.at, high = TOWER.top + 1.61;
+    const [ex, ez] = fromTower(post, [POST[0] + 1.56, POST[1] + 0.72]);
+    const [tx, tz] = fromTower(post, [POST[0] + 0.16, POST[1] - 0.35]);
+    return {
+      eye: [ex, high + 0.02, ez], at: [tx, high - 0.23, tz], face: [x, high, z], fov: 43,
+      reach: { side: 0.23, up: 0.34 }, met: [x, TOWER.top, z], within: 0.1, pins: {},
+    };
+  }
   const own = TALK_SHOTS[him.id] as TalkShot | undefined, root = walkerOf(him);
   const [x, z] = root ? [root.position.x, root.position.z] : him.at;
   if (own && Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
@@ -221,12 +238,12 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
   if (!him) {
     G.talkEye = null;
     if (!framed) return;
-    const { hero, idle } = framed;
+    const { hero, idle, him } = framed;
     framed = null;
     zooms(false);
     hero.idle = idle;
     hero.show(true);
-    if (reducedMotion() || !stagedOn(shown)) {
+    if (!him.room || reducedMotion() || !stagedOn(shown)) {
       if (stagedOn(shown)) stageCamera(null, true);
       flight = left = null;
       return;
@@ -237,10 +254,12 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
     return;
   }
   if (framed) return;
-  // (out of doors, up a watchtower, no camera flies to him: what can be asked waits for none)
-  if (!roomOf(him)) { landedAt = G.time; return; }
+  const stage = roomOf(him);
+  if (!stage) { landedAt = G.time; return; }
+  // A flight from the overhead view would go through the shingles.
+  if (!him.room) cut = true;
   const hero = G.player;
-  framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };
+  framed = { hero, idle: hero.idle, him, shot: shotOf(him, stage), w: 0, h: 0 };
   closer.now = closer.to = 1;
   zooms(true);
   hero.walkTo = null;

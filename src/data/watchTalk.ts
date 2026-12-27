@@ -43,7 +43,7 @@ const WATCH: Record<TowerId, Watch> = {
     hello: 'Oh! Hello. I am meant to shout who goes there, but you were already on the ladder.',
     again: 'Who goes there? See, I remembered this time.',
     asks: [
-      ['What is the Thornwood like from here?', 'It leans in. I marked a branch with red thread last month. The thread is closer now.'],
+      ['How close is the Thornwood?', 'It leans in. I marked a branch with red thread last month. The thread is closer now.'],
       ['Are you new to the watch?', 'Three weeks! Old Perrin says I have good eyes and too many opinions about the ladder.'],
       ['Seen anything strange?', 'The cat walks along the path at dusk, stops at the gate, and the wolves go quiet. Every time. I leave her a bit of my supper.'],
     ],
