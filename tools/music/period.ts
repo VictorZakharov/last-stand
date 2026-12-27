@@ -9,6 +9,7 @@ import { bestLag } from './match.ts';
 
 /** the rate the piece is analysed at, and its frames' hop (samples) */
 export const ANALYSIS_RATE = 22050;
+/** Samples between adjacent feature frames. */
 export const HOP = 512;
 /** the shortest period looked for, and the least of the piece both repeats must cover (s) */
 const SHORTEST = 15.0;

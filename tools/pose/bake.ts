@@ -16,7 +16,8 @@ const DEGREES = 0.3;
 const AT = [PLACE, PLACE, PLACE, TURN, TURN, TURN, TURN];
 /** how long a piece takes to pass from his hand's keeping to the floor's or his back's (frames) */
 const PASSES = 9;
-/** what turns in a frame is spread over some frames either side (a normal curve's width, frames): an arm solved anew as a
+/** what turns in a frame is spread over some frames either side (a normal curve's width, frames):
+ *  an arm solved anew as a
  *  hold begins went 34° round at the wrist between two of them */
 const SPREAD = 2.5;
 /** how low a piece's foot is when it stands on the ground (m) */
@@ -244,7 +245,8 @@ export async function bake(motion: Motion, from: string, sum: string): Promise<{
     hurry: hurryOf(rows),
     sat: trackOf(rows.map(({ sat }) => [sat]), [0.002]),
     back: motion.back && trackOf(rows.map(({ back }) => back), Array(3).fill(DEGREES)),
-    stance: motion.stance && trackOf(stepsCounted(rows.map(({ stance }) => stance)), [PLACE, PLACE, DEGREES, PLACE, DEGREES, 0.02]),
+    stance: motion.stance && trackOf(stepsCounted(rows.map(({ stance }) => stance)),
+      [PLACE, PLACE, DEGREES, PLACE, DEGREES, 0.02]),
     arms: { L: arm('L'), R: arm('R') },
     fists: { L: fist('L'), R: fist('R') },
     both: left ? { hand: left, on: trackOf(rows.map(({ onHaft }) => [onHaft]), [SHARE]) } : undefined,

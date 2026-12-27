@@ -16,6 +16,7 @@ export const CHUNK_RATE = 48000;
 export const CHUNK_SECONDS = 3;
 /** the music either side of a chunk's span, and the crossfade at a join, centred on it (s) */
 export const PAD = 0.1;
+/** Crossfade duration at a chunk boundary in seconds. */
 export const FADE = 0.02;
 /** Opus's target bitrate (kbit/s; its VBR runs some 40% over it on this music) */
 export const KBPS = 32;
@@ -58,7 +59,8 @@ export function layOut(audio: Audio, loopStart: number, loopEnd: number): ChunkM
   const end = once ? start : lineUpLoop(audio, start, Math.round(loopEnd * rate));
   const pad = Math.round(PAD * rate);
   if (once && Math.abs(end - audio.length) > 1) throw new Error('cue length differs from the recording');
-  if (!once && end + pad > audio.length) throw new Error('the track ends too soon after its loop for the last join\'s pad');
+  if (!once && end + pad > audio.length)
+    throw new Error('the track ends too soon after its loop for the last join\'s pad');
   const chunks = [...spans(0, start, rate), ...spans(start, end, rate)];
   return { rate, pad, fade: Math.round(FADE * rate), loop: [start, end], chunks };
 }

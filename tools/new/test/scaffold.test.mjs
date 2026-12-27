@@ -19,7 +19,8 @@ const REPO_FILES = {
 function fakeFiles(paths) {
   return {
     exists: (/** @type {string} */ file) => paths.includes(file),
-    list: (/** @type {string} */ folder) => paths.filter((p) => p.startsWith(folder)).map((p) => p.slice(folder.length)),
+    list: (/** @type {string} */ folder) =>
+      paths.filter((p) => p.startsWith(folder)).map((p) => p.slice(folder.length)),
   };
 }
 
@@ -34,7 +35,8 @@ test('an id is camelCase from a lower-case letter', () => {
 test('the sibling\'s id is renamed as a word of its own and capitalised, never inside another word', () => {
   const text = "import { buildImp } from '../models/imp';\nfoeModels({ imp: buildImp }); // Imp, important";
   const out = renamed(text, 'imp', 'spitter');
-  assert.equal(out, "import { buildImp } from '../models/spitter';\nfoeModels({ spitter: buildImp }); // Spitter, important");
+  assert.equal(out, "import { buildImp } from '../models/spitter';"
+    + "\nfoeModels({ spitter: buildImp }); // Spitter, important");
 });
 
 test('code is marked with a name the typecheck refuses; markup and styles with a note', () => {

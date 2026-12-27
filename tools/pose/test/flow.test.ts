@@ -74,7 +74,8 @@ test('a hand that is elsewhere a frame later is said, and when; one that goes th
   assert.deepEqual(leapsOf(hand((share) => 1.6 * eased(share))), []);
 });
 
-test('a fist that hops along what it holds is said, one that slides is not, and none is read once it has let go', () => {
+test('a fist that hops along what it holds is said, one that slides is not, and none is read once it has let go',
+  () => {
   const held = (slid: (share: number) => number | undefined) => (
     carried(() => 0).map((sample, k) => ({ ...sample, slid: slid(k / 120) }))
   );

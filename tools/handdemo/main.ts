@@ -70,7 +70,10 @@ scene.add(wrist);
 const poses: Record<string, () => void> = {
   Flat: () => poseHand(hand, 0, 0),
   Relaxed: () => poseHand(hand, 0.75, 0.12),
-  'Bent shut': () => { poseHand(hand, 0, 0); curlAll(1); },
+  'Bent shut': () => {
+    poseHand(hand, 0, 0);
+    curlAll(1);
+  },
   Fist: () => closeFist(hand, new Vec3(-hand.s, 0, 0)),
 };
 let hand: Hand;

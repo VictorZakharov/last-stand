@@ -19,7 +19,8 @@ const HISS_RANGE = 20;
 /** how far the sounds are moved each way to see (s) */
 const MOVED = 0.2;
 
-/** How well `all` agrees with what's heard, each sound moved by `late` s: what sets hisses, closures and vowels apart. */
+/** How well `all` agrees with what's heard, each sound moved by `late` s: what sets hisses,
+ *  closures and vowels apart. */
 function agreement(all: readonly { said: readonly Said[]; heard: Heard }[], late: number): number {
   let sum = 0;
   let count = 0;

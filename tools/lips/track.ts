@@ -1,5 +1,6 @@
 // A recording's sounds as the game keeps them (Bulwark's `SpokenLine` reads them: mouth.ts): word by word, each sound's
-// name and how long it lasts in hundredths of a second, a ' on the vowels he leans on. "x18 dh4ah3 w5ih'8n5d4": a pause,
+// name and how long it lasts in hundredths of a second, a ' on the vowels he leans on. "x18 dh4ah3
+// w5ih'8n5d4": a pause,
 // "the wind".
 import { kindOf, NOISE, SILENCE } from './phones.ts';
 import type { Said } from './path.ts';
@@ -11,7 +12,8 @@ const SILENT = -46;
 const OWN_SILENCE = { stop: 0.1, other: 0.02 };
 /** the least a sound is left with (s) */
 const LEAST = 0.03;
-/** how far apart he leans on two vowels (s), and how much quieter than the line's loudest one he leans on may be (dB) */
+/** how far apart he leans on two vowels (s), and how much quieter than the line's loudest one he
+ *  leans on may be (dB) */
 const LEANS = { apart: 0.75, within: 14 };
 
 const isPause = ({ phone }: Said): boolean => phone === SILENCE;
@@ -119,7 +121,8 @@ export function trackOf(all: readonly Said[], heard: Heard): string {
     const long = Math.round(sound.to * HEARD) - Math.round(sound.from * HEARD);
     if (long <= 0) continue;
     const apart = last && (sound.word !== last.word || sound.word < 0);
-    track += `${apart ? ' ' : ''}${NAMES[sound.phone] ?? sound.phone.toLowerCase()}${leant.has(sound) ? "'" : ''}${long}`;
+    track += `${apart ? ' ' : ''}${NAMES[sound.phone] ?? sound.phone.toLowerCase()}`
+      + `${leant.has(sound) ? "'" : ''}${long}`;
     last = sound;
   }
   return track;

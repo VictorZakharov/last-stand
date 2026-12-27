@@ -77,7 +77,8 @@ try {
     const encoded = `data:image/webp;base64,${readFileSync(file).toString('base64')}`;
     const column = exported.filter((item) => item.classId === row.classId).length;
     exported.push({ classId: row.classId, id: row.id, column, data: encoded });
-    prompts.push({ classId: row.classId, id: row.id, original: originalName, ...(row.crop ? { crop: row.crop } : {}), prompt: row.prompt ?? '' });
+    prompts.push({ classId: row.classId, id: row.id, original: originalName,
+      ...(row.crop ? { crop: row.crop } : {}), prompt: row.prompt ?? '' });
   }
   const sheet = await page.evaluate(async ({ portraits, classes, size, columns }) => {
     const canvas = document.createElement('canvas');
@@ -106,7 +107,8 @@ try {
   const merged = catalog.filter((row) => !keys.includes(`${row.classId}-${row.id}`)).concat(prompts);
   writeFileSync(catalogPath, `${JSON.stringify(merged, null, 2)}\n`);
   writeFileSync(join(originals, 'prompts.json'), `${JSON.stringify(merged, null, 2)}\n`);
-  console.log(`${sources.length} portraits verified: ${SIZE}x${SIZE} WebP, ${total} bytes total, at most ${MAX_BYTES} bytes each`);
+  console.log(`${sources.length} portraits verified: ${SIZE}x${SIZE}`
+    + ` WebP, ${total} bytes total, at most ${MAX_BYTES} bytes each`);
   console.log(`Contact sheet and prompts: ${originals}`);
 } finally {
   await browser.close();

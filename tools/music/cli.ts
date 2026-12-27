@@ -136,7 +136,8 @@ function makeCue(path: string, out: string): void {
   encodeMp3(audio, out, QUALITY, RATE);
   const dir = chunksDir(out);
   const bytes = writeChunks(audio, dir, basename(dir), manifest);
-  console.log(`${out}: ${audio.seconds.toFixed(3)} s, ${manifest.chunks.length} chunks, ${(bytes / 1024).toFixed(0)} KB`);
+  console.log(`${out}: ${audio.seconds.toFixed(3)} s, ${manifest.chunks.length}`
+    + ` chunks, ${(bytes / 1024).toFixed(0)} KB`);
   if (!showJoins(audio, manifest, dir)) process.exitCode = 1;
 }
 
@@ -231,7 +232,8 @@ function sfx(path: string, line: CommandLine): void {
   mkdirSync(dirname(out), { recursive: true });
   encodeMp3(cutClip(audio, cut), out, SFX_QUALITY, RATE);
   const made = decode(out, RATE);
-  console.log(`  cut ${cut.from.toFixed(3)} to ${cut.to.toFixed(3)} s (${(cut.to - cut.from).toFixed(3)} s), faded out ` +
+  console.log(`  cut ${cut.from.toFixed(3)} to ${cut.to.toFixed(3)} s`
+    + ` (${(cut.to - cut.from).toFixed(3)} s), faded out ` +
     `over ${cut.fadeOut} s, ${cut.gainDb} dB: ${out}, ${(statSync(out).size / 1024).toFixed(1)} KB`);
   console.log(`  as decoded: ${made.seconds.toFixed(3)} s, ${readingLine(readClip(made))}`);
 }

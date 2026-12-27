@@ -13,6 +13,8 @@ import { mayCallEngine, unnamedEngineCalls } from './standards/engineCalls.mjs';
 import { deadPaths, readingsOf, treeOf } from './standards/notePaths.mjs';
 import { isNote, sizeProblem } from './standards/notesSize.mjs';
 import { readsShaders, reversedSmoothsteps, shaderSwitches } from './standards/shaders.mjs';
+import { textsAt } from './standards/textsAt.mjs';
+import { changedTools, styleFindings } from './standards/toolsStyle.mjs';
 import { entryProblems, isEntryPath, prProblems } from './standards/whatsNew.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 ** 28 });
@@ -75,25 +77,12 @@ function engineCallFindings(files) {
     .map((problem) => ({ rule: 'engine-calls', file: `${file}:${problem.line}`, message: problem.message })));
 }
 
-/** Each of `files` as it stood at `commit` (null where it wasn't), read by one `git cat-file`. */
-function textsAt(commit, files) {
-  const input = files.map((file) => `${commit}:${file}`).join('\n') + '\n';
-  const out = execFileSync('git', ['cat-file', '--batch'], { input, maxBuffer: 2 ** 28 });
-  const texts = new Map();
-  let at = 0;
-  for (const file of files) {
-    const headerEnd = out.indexOf(10, at);
-    const header = out.subarray(at, headerEnd).toString('utf8');
-    at = headerEnd + 1;
-    if (header.endsWith(' missing')) {
-      texts.set(file, null);
-      continue;
-    }
-    const size = Number(header.split(' ')[2]);
-    texts.set(file, out.subarray(at, at + size).toString('utf8'));
-    at += size + 1;
-  }
-  return texts;
+function toolsFindings(base) {
+  if (!base) return [];
+  const from = forkPoint(base);
+  const changed = changedTools(git('diff', '-z', '-M', '--name-status', from, '--', 'tools'));
+  const old = textsAt(from, changed.map(change => change.previous).filter(Boolean));
+  return changed.flatMap(({ file, previous }) => styleFindings(file, readFileSync(file, 'utf8'), old.get(previous)));
 }
 
 /** Which of `paths` git ignores, asked once: an ignored file (a local config, a tool's download) is absent by design. */
@@ -159,7 +148,7 @@ const files = git('ls-files', '-z').split('\0').filter(Boolean).filter((file) =>
 });
 const findings = [
   ...whatsNewFindings(files, options), ...shaderFindings(files), ...noteFindings(files, options.base),
-  ...assetFindings(files), ...engineCallFindings(files),
+  ...assetFindings(files), ...engineCallFindings(files), ...toolsFindings(options.base),
 ];
 for (const found of findings) console.log(`${found.file}: [${found.rule}] ${found.message}`);
 const took = `${((performance.now() - started) / 1000).toFixed(1)} s`;

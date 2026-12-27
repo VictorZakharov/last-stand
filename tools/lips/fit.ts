@@ -22,7 +22,8 @@ const SPLIT = 0.3;
 /** A line's sounds, each with when it was said, and what was heard of its recording. */
 export interface Found { said: Said[]; heard: Heard }
 
-/** Every line of `lines` with the time each of its sounds was said, each speaker's worked out in a thread of his own. */
+/** Every line of `lines` with the time each of its sounds was said, each speaker's worked out in a
+ *  thread of his own. */
 export async function fitLines(lines: readonly Line[]): Promise<Map<Line, Found>> {
   const speakers = [...new Set(lines.map(({ speaker }) => speaker))].map((speaker) => {
     const his = lines.filter((line) => line.speaker === speaker);
@@ -69,7 +70,8 @@ function halved(bells: Bell[], count: number, most: number): Bell[] {
   let made = bells;
   while (made.length * 2 <= most && count / (made.length * 2) >= FEWEST) {
     made = made.flatMap(({ share, mean, spread }) => [-SPLIT, SPLIT].map((off): Bell => (
-      { share: share / 2, mean: mean.map((middle, k) => middle + off * Math.sqrt(spread[k])), spread: spread.slice() })));
+      { share: share / 2, mean: mean.map((middle, k) => middle + off * Math.sqrt(spread[k])),
+        spread: spread.slice() })));
   }
   return made;
 }

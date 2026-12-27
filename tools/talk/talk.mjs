@@ -40,7 +40,8 @@ const SCENES = {
 
 function readArguments(words) {
   const asked = {
-    scenes: [], screens: Object.keys(SCREENS), film: false, canary: false, faces: null, sound: null, say: null, level: 'high', share: 1,
+    scenes: [], screens: Object.keys(SCREENS), film: false, canary: false,
+      faces: null, sound: null, say: null, level: 'high', share: 1,
   };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--film') asked.film = true;
@@ -65,7 +66,8 @@ function readArguments(words) {
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 
 /** A picture's name for the level and share it's of, where they aren't High's. */
-const asLevel = () => (asked.level === 'high' ? '' : `-${asked.level}${asked.share === 1 ? '' : `-share${asked.share}`}`);
+const asLevel = () => (asked.level === 'high' ? '' :
+  `-${asked.level}${asked.share === 1 ? '' : `-share${asked.share}`}`);
 
 /** Each of `faults` said; how many there are. */
 function sayFaults(faults) {
@@ -102,7 +104,8 @@ async function pictureAt(browser, address, { screen, room, scenes }) {
   const { page, errors } = await openStage(browser, address, screen, room);
   let faults = 0;
   for (const scene of scenes) {
-    const shown = await page.evaluate(([name, touch]) => window.talkStage.show(name, touch), [scene, SCREENS[screen].touch]);
+    const shown = await page.evaluate(([name, touch]) => window.talkStage.show(name, touch),
+      [scene, SCREENS[screen].touch]);
     const name = `${scene}-${screen}${asLevel()}`;
     const file = join(OUT, `${name}.png`);
     writeFileSync(file, bytesOf(shown.picture));
@@ -133,7 +136,8 @@ async function saidAll(browser, address, recordings) {
     const { page, errors } = await openStage(browser, address, 'desktop', SCENES[scene]);
     for (const recording of recordings.filter((one) => one.scene === scene)) {
       const said = await filmSaid(page, recording, OUT);
-      console.log(`${relative(ROOT, said.file)}: ${said.inTalk ? 'as in his talk' : 'no line of his talk, its take\'s mood'}`);
+      console.log(`${relative(ROOT, said.file)}: `
+        + `${said.inTalk ? 'as in his talk' : 'no line of his talk, its take\'s mood'}`);
       faults += sayFaults([...said.faults, ...errors.splice(0)]);
     }
     await page.close();
@@ -218,7 +222,8 @@ try {
   await lowerProcesses(browser);
   if (asked.canary) faults = await canary(browser, address);
   else if (asked.faces) {
-    faults = await pictureFaces(browser, address, asked.scenes.length ? asked.scenes : ['bertram', 'odo', 'hollis'], asked.faces);
+    faults = await pictureFaces(browser, address,
+      asked.scenes.length ? asked.scenes : ['bertram', 'odo', 'hollis'], asked.faces);
   } else if (asked.say) faults = await saidAll(browser, address, asked.say);
   else if (asked.film) faults = await filmed(browser, address, asked.screens[0], asked.scenes);
   else {

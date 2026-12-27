@@ -2,6 +2,7 @@
 // and those with a fact, a tally, one thing to take or nothing but questions.
 import type { TalkContext } from '../../src/data/talk';
 
+/** A conversation and the context needed to stage it. */
 export interface Scene {
   speaker: string;
   node: string;
@@ -22,6 +23,7 @@ function hero(more: Partial<TalkContext> = {}, heard: string[] = []): TalkContex
   };
 }
 
+/** Talk scenes keyed by command-line name. */
 export const SCENES: Record<string, Scene> = {
   bertram: { speaker: 'keeper', node: 'start', hero: hero() },
   shift: { speaker: 'keeper', node: 'self', hero: hero(), focus: 3 },

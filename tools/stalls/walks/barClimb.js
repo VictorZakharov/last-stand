@@ -10,7 +10,8 @@
 // <place> <step>`: a biome's build, seal and bake as the run first needed it, against the village's build, the
 // guesses `world/arena.ts` glides the bar by). It goes to `out/read-N.before.json`.
 (async () => {
-  /** how long the hero may take to walk to the portal (ms): on a CPU slowed 4 times its frames, and its steps, are few */
+  /** how long the hero may take to walk to the portal (ms): on a CPU slowed 4 times its frames, and
+   *  its steps, are few */
   const CARD_MOST_MS = 120000;
   /** how long the map may take to lie open after M (ms) */
   const MAP_MOST_MS = 10000;
@@ -50,7 +51,8 @@
   };
   /** The key pressed and let go on the page, as the game hears it (the map's M). */
   const tap = (key, code) => {
-    for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true }));
+    for (const type of ['keydown', 'keyup'])
+      window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true }));
   };
 
   if (shown('#wavebadge')) {

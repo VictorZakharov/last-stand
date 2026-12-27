@@ -9,6 +9,7 @@ import { hannPeriodic } from '../music/dsp/window.ts';
 
 /** the recordings' own rate (Hz), and how many times a second one is heard */
 const RATE = 24000;
+/** Analysis frames per second. */
 export const HEARD = 100;
 const HOP = RATE / HEARD;
 /** how much of it is heard at a time (samples: 25 ms) and the transform's size */
@@ -43,7 +44,8 @@ const run = promisify(execFile);
 const AT_ONCE = 6;
 const MOST = 2 ** 24;
 
-/** The powers of a recording's pitches, `BANDS` of them a moment, low to high (dB): what a picture of it is drawn from. */
+/** The powers of a recording's pitches, `BANDS` of them a moment, low to high (dB): what a picture
+ *  of it is drawn from. */
 export async function pitchesOf(path: string): Promise<{ bands: number; frames: Float32Array[] }> {
   const frames: Float32Array[] = [];
   const shape = { nFft: FFT, hop: HOP, window: hannPeriodic(WINDOW) };

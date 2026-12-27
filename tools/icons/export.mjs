@@ -10,6 +10,7 @@ import { resizeLanczos } from './resample.mjs';
 
 /** the icon's side in the game, and its WebP's quality */
 export const SIDE = 384;
+/** WebP quality for the exported icon. */
 export const QUALITY = 88;
 /**
  * how far inside the limits an original is padded to: resized to the game's size its glow spreads by a pixel, and

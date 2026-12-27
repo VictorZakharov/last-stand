@@ -33,6 +33,7 @@ const COUNTER_LONG = 4.3;
 /** the reading of what he goes into is taken each so many frames */
 const READ_EVERY = 2;
 
+/** Requested shopkeeper action and staging. */
 export interface MerchantAsked {
   /** the task he's set (`stock`, `dust`, `weigh`...), where in it the play begins (`BEGINS`), and frames past that */
   task: string;
@@ -48,6 +49,7 @@ export interface MerchantAsked {
   near?: string;
 }
 
+/** The merchant’s performance and measurements. */
 export interface MerchantPlayed {
   pictures: Record<string, string[]>;
   /** each jar taken up or put down, and when (s from the first picture) */
@@ -115,9 +117,11 @@ async function played(asked: MerchantAsked, room: Room, frame: number): Promise<
 /** What he's at and where, said when he never comes to what was asked for. */
 function standing({ life }: Odo): string {
   const { x, z, yaw, goal, arrived, stepping, speed } = life.walker, { stock: { jars } } = life.shop;
-  const at = (one: { x: number; z: number; yaw: number }): string => [one.x, one.z, one.yaw].map((n) => n.toFixed(2)).join(',');
+  const at = (one: { x: number; z: number; yaw: number }): string =>
+    [one.x, one.z, one.yaw].map((n) => n.toFixed(2)).join(',');
   return `at ${life.now}, stood at ${at({ x, z, yaw })}, his way to ${at(goal)}, ${arrived ? 'there' : 'not there'}`
-    + `${stepping ? ', stepping' : ''}, ${speed.toFixed(2)} m/s, bent ${life.doing.crouch.toFixed(2)}; jars ${jars.map((jar) => jar.held ?? 'put').join(' ')}`;
+    + `${stepping ? ', stepping' : ''}, ${speed.toFixed(2)} m/s, bent ${life.doing.crouch.toFixed(2)}`
+      + `; jars ${jars.map((jar) => jar.held ?? 'put').join(' ')}`;
 }
 
 /** The part of his called `name`, or none. */

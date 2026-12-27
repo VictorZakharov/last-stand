@@ -32,6 +32,7 @@ export function shapeOf({ share, spread }: Bell): { least: number; tight: Float6
   return { least, tight: spread.map((width) => 0.5 / width) };
 }
 
+/** Half the weighted squared distance from the mean at a feature frame. */
 export function halfDistance(mean: Float64Array, tight: Float64Array, features: Float32Array, at: number): number {
   let sum = 0;
   for (let k = 0; k < DIMS; k++) {
@@ -41,6 +42,7 @@ export function halfDistance(mean: Float64Array, tight: Float64Array, features: 
   return sum;
 }
 
+/** Add two probabilities expressed as logarithms. */
 export function addLogs(first: number, second: number): number {
   const most = Math.max(first, second);
   const least = Math.min(first, second);
@@ -81,4 +83,5 @@ export class Gathered {
 }
 
 /** What any sound is like: all of them at once. */
-export const EVERY: Pick<Bell, 'mean' | 'spread'> = { mean: new Float64Array(DIMS), spread: new Float64Array(DIMS).fill(1) };
+export const EVERY: Pick<Bell, 'mean' | 'spread'> = { mean: new Float64Array(DIMS),
+  spread: new Float64Array(DIMS).fill(1) };

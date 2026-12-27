@@ -32,7 +32,8 @@ export interface Looked {
   room: { cutAway: (eye: Vec3, whole: boolean) => void };
 }
 
-/** A part of his looked at close up: its joint, how far over it, and, where they aren't `NEAR`'s, how far off the eye is
+/** A part of his looked at close up: its joint, how far over it, and, where they aren't `NEAR`'s,
+ *  how far off the eye is
  *  and how near the part the picture begins (m). */
 export interface Part { joint: Node; up: number; far?: number; cleared?: number }
 

@@ -25,7 +25,8 @@ test('one value is tried in turn, or whole sets of them', () => {
 });
 
 test('the keeper\'s task is read with its own switches', () => {
-  const words = '--keeper stoke --from walk --after 30 --near right --views back,left --at 0.5,1 --name poker'.split(' ');
+  const words = '--keeper stoke --from walk --after 30 --near right --views back,left --at 0.5,1 --name poker'
+    .split(' ');
   const asked = readArguments(words);
   assert.deepEqual(asked.keeper, { task: 'stoke', from: 'walk', after: 30, seconds: 3, near: 'right' });
   assert.deepEqual(asked.views, ['back', 'left']);

@@ -1,5 +1,6 @@
 // `npm run pose`: a hero's motion played from a small file on a page with the engine and him alone (stage.ts), or the
-// tavern's keeper at a task in his room (keeper.ts) or the library's scholar on a round (scholar.ts), as a strip of pictures in seconds, played again on each save
+// tavern's keeper at a task in his room (keeper.ts) or the library's scholar on a round
+// (scholar.ts), as a strip of pictures in seconds, played again on each save
 // (`--watch`), or filmed (`--film`). The studio kept up (`--keep`) answers each command without a page of its own.
 // README.md says how. (What a page of its own needs, Vite and a browser's driver, is loaded only for one: a command
 // answered by the kept studio waited 4 s for them.)

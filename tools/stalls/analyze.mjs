@@ -8,7 +8,9 @@ import { jsIn, jsSamples, jsUnder } from './profile.mjs';
 /** a frame this long or longer is a stall (ms), and one this long is listed on its own unless the command says
  *  (`--listed`, down to `LISTED_LEAST`: the trace keeps tasks of 20 ms and more, `trace.mjs`) */
 export const STALL_MS = 100;
+/** Default duration threshold for listing stalls in milliseconds. */
 export const LISTED_MS = 300;
+/** Shortest task the trace retains in milliseconds. */
 export const LISTED_LEAST = 20;
 /** A boot's: its lobby's frames this long or longer listed (ms), 20 frames a second */
 export const LOBBY_LISTED_MS = 50;

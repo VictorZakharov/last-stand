@@ -78,7 +78,8 @@ const HELP = {
     + 'stalled by the GPU busy elsewhere (0 by default)'],
   'stall-lobby': ['ms', 'boot: each of the lobby\'s frames held up this long for a second after its reveal, the '
     + 'canary of its frames a second (0 by default)'],
-  'boot-video': ['', 'boot: include a normal-speed loading clip with --boot-time (out/end-N-loading.mp4, requires ffmpeg)'],
+  'boot-video': ['', 'boot: include a'
+    + ' normal-speed loading clip with --boot-time (out/end-N-loading.mp4, requires ffmpeg)'],
   'fight-video': ['', 'boot: a normal-speed clip from Start\'s press into the run, the loading bar in it '
     + '(out/end-N-fight-loading.mp4, requires ffmpeg)'],
   'boot-time': ['', 'boot: time both visits through the lobby reveal without a browser trace or starting a fight. '
@@ -134,12 +135,14 @@ const HELP = {
   passes: ['', 'the compositor\'s frames traced as it drew them: each phase\'s render passes and quads a frame'],
   paints: ['', 'the page\'s paints traced: each phase\'s a frame, by the element painted'],
   links: ['', 'every Skia program built: when, how long, the tasks it was built in, the page\'s changes just before'],
-  'js-under': ['name', 'with `--js`, a measure\'s JS a frame under this function, by what it calls (the name as listed, '
+  'js-under': ['name', 'with `--js`, a measure\'s JS a frame'
+    + ' under this function, by what it calls (the name as listed, '
     + 'or the function\'s own: `_renderObjectDirect`)'],
   before: ['expr', 'this expression run on the page (and awaited) just before its end is pictured: a change made to '
     + 'see what it does, as a material or a pass switched off'],
   read: ['expr', 'this expression read off the page once a visit or a scenario is done (a boot: its fight warm), '
-    + 'written to `out/read-N.json`: something the page keeps of its own; from a file with `@path`, as `--before` (a walk '
+    + 'written to `out/read-N.json`: something the page keeps of its own;'
+      + ' from a file with `@path`, as `--before` (a walk '
     + 'run while the trace still records: its frames are listed)'],
   help: ['', 'this'],
 };
@@ -202,6 +205,7 @@ function castOf(written) {
   return { key, ms: Number(ms ?? CAST_MS) };
 }
 
+/** Parse and validate the requested trace run. */
 export function readOptions(argv) {
   const written = readWritten(argv);
   const options = {
@@ -273,7 +277,8 @@ export function readOptions(argv) {
   const unknown = options.variants.flatMap(partsOf).find((part) => !VARIANTS[part]);
   if (unknown !== undefined) throw new Error(`stalls: no variant ${unknown} (${Object.keys(VARIANTS).join(', ')})`);
   if (!VIEWS.includes(options.view)) throw new Error(`stalls: no view ${options.view} (${VIEWS.join(', ')})`);
-  if (options.biome !== null && !BIOMES.includes(options.biome)) throw new Error(`stalls: no biome ${options.biome} (${BIOMES.join(', ')})`);
+  if (options.biome !== null && !BIOMES.includes(options.biome))
+    throw new Error(`stalls: no biome ${options.biome} (${BIOMES.join(', ')})`);
   if (options.hero !== null && !HEROES.includes(options.hero)) {
     throw new Error(`stalls: no hero ${options.hero} (${HEROES.join(', ')})`);
   }

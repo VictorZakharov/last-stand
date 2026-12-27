@@ -11,6 +11,7 @@ export const LIGHT = 24;
 export const CONTENT = 60;
 /** the share of an icon's light that must lie within `REACH` of the middle (in half the side: 1 is the circle) */
 export const WITHIN = 0.995;
+/** Maximum radius of the light in units of half the icon width. */
 export const REACH = 1.0;
 /** the least margin from the content to the square's edges, as a share of its side */
 export const MARGIN = 0.04;

@@ -15,7 +15,8 @@ const OUT = join(import.meta.dirname, 'out');
 const CANARY = 0.1;
 const ms = (seconds: number): string => `${Math.round(seconds * 1000)} ms`;
 
-/** Whether `fitted`'s times are right (`proof.ts`), said a speaker at a time; a canary late by `CANARY` must be told. */
+/** Whether `fitted`'s times are right (`proof.ts`), said a speaker at a time; a canary late by
+ *  `CANARY` must be told. */
 function proved(fitted: ReadonlyMap<Line, Found>): boolean {
   const all = [...fitted].map(([line, { said, heard }]) => ({ line, heard, said: trimmed(said, heard) }));
   const key = all.find(({ line }) => nameOf(line) === 'hollis/key')!.said;
@@ -26,9 +27,11 @@ function proved(fitted: ReadonlyMap<Line, Found>): boolean {
     const his = all.filter(({ line }) => line.speaker === speaker);
     const off = soundsOff(his);
     const late = soundsOff(his, CANARY);
-    console.log(`${speaker}: ${his.length} recordings, his sounds ${ms(off)} off by what's heard (at most ${ms(MOST.sounds)});`
+    console.log(`${speaker}: ${his.length} recordings, his sounds ${ms(off)}`
+      + ` off by what's heard (at most ${ms(MOST.sounds)});`
       + ` put ${ms(CANARY)} late, ${ms(late)}`);
-    if (Math.abs(late + CANARY) > 2 * MOST.sounds) throw new Error(`the canary passed: ${speaker}'s sounds put late weren't told`);
+    if (Math.abs(late + CANARY) > 2 * MOST.sounds)
+      throw new Error(`the canary passed: ${speaker}'s sounds put late weren't told`);
     right &&= Math.abs(off) <= MOST.sounds;
   }
   return right;

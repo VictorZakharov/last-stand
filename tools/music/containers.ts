@@ -92,6 +92,7 @@ export interface WebmHeader {
   tracks: WebmTrack[];
 }
 
+/** Track metadata read from a WebM container. */
 export interface WebmTrack {
   codec: string | null;
   /** 2 for audio */

@@ -8,6 +8,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** Those who speak, each with a folder of recordings. */
 export const SPEAKERS = ['bertram', 'hollis', 'odo'] as const;
+/** A voice with recordings in the script. */
 export type Speaker = typeof SPEAKERS[number];
 
 /** A word of a line, whether a pause is written after it, and whether he laughs or sighs there. */

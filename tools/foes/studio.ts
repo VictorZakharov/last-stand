@@ -192,7 +192,8 @@ export async function picture(kind: string, { without = [], close, acts = [] }: 
   return { pictures, acting, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
 }
 
-/** A villager's triangles by his parts' names (a part nobody named by its joint's), nothing timed or looked for in them. */
+/** A villager's triangles by his parts' names (a part nobody named by its joint's), nothing timed
+ *  or looked for in them. */
 function partsOf(root: Node): FoePictured['pieces'] {
   const parts = new Map<string, number>();
   root.traverseVisible((child) => {
