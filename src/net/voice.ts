@@ -133,7 +133,10 @@ async function signal(room: Voice, id: string, msg: Record<string, unknown>): Pr
   pc.onconnectionstatechange = () => {
     if (current() && pc.connectionState === 'failed') {
       drop(room, id);
-      chatNote('Voice disconnected. Use /voice off, then /voice on to retry.');
+      if (!room.calls.size) {
+        stopVoice();
+        chatNote('Voice disconnected. Mic off. Use /voice on to retry.');
+      } else chatNote('Voice disconnected from a partner.');
     }
   };
   pc.ontrack = ({ track }) => {
@@ -163,6 +166,7 @@ onMessages(['voice'], (msg, id) => {
   void signal(room, id, msg).catch(() => {
     if (active !== room) return;
     drop(room, id);
+    if (!room.calls.size) stopVoice();
     chatNote('Voice could not connect to a partner.');
   });
 });

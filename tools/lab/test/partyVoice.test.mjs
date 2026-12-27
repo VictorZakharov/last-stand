@@ -162,6 +162,23 @@ test('duplicate joins share the pending capture and pagehide closes it once', as
   assert.equal(voiceStatus(), '');
 });
 
+test('losing the last voice connection closes the mic and stops playback', async t => {
+  const p = party(t);
+  p.command('/voice on');
+  await tick();
+  p.requests[0].grant();
+  await tick();
+  hearerOf('voice')({ kind: 'hello' }, 'b');
+  await tick();
+  const [pc] = p.peers;
+  pc.ontrack({ track: { kind: 'audio' } });
+  pc.connectionState = 'failed';
+  pc.onconnectionstatechange();
+  assert.ok(pc.closed && p.track.stopped);
+  assert.equal(p.playback[0].srcObject, null);
+  assert.equal(voiceStatus(), '');
+});
+
 test('socket loss stops capture and clears the loss handler', async t => {
   const p = party(t);
   p.command('/voice on');
