@@ -14,7 +14,7 @@ import { additive } from '../../core/materials';
 import { floorPatch, lay } from '../../fx/floorPatch';
 import { resolveWorld, staysInYard } from '../../world/collision';
 import { lures, lurable, LURE_SLOT, type Lure } from '../lures';
-import { buildScarecrow, scarecrowOutline } from '../../entities/models/scarecrow';
+import { buildScarecrow, prepareScarecrow, scarecrowOutline } from '../../entities/models/scarecrow';
 import { Readiness } from './readiness';
 import { yardAimBlocked } from '../../game/yardBounds';
 import type { InstantSkill, Needs } from './types';
@@ -122,7 +122,8 @@ function showStand(player: Player, def: Def, target: Vec3 | null, dt: number): v
 }
 
 const skill: InstantSkill = {
-  anim: 'cast', warm: () => [buildScarecrow().root, new Mesh(scarecrowOutline(), ghostMat()), new Mesh(reachGeo(), additive(STRAW, 1, 0.45))],
+  anim: 'cast', prepareWarm: prepareScarecrow,
+  warm: () => [buildScarecrow().root, new Mesh(scarecrowOutline(), ghostMat()), new Mesh(reachGeo(), additive(STRAW, 1, 0.45))],
   aim: (player, def, target, dt) => showStand(player, def as Def, target, dt),
   // (the yard's fence holds what stands: aimed outside it, nothing casts, red as any invalid aim)
   canCast: (player, _def, target) => !yardAimBlocked(target.x, target.z),

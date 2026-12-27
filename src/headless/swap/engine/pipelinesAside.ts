@@ -3,7 +3,7 @@
 import type * as Real from '../../../engine/pipelinesAside';
 
 export const AHEAD: typeof Real.AHEAD = {
-  prepare: null, handOver: null, readyQuarters: null, useApart: null, bakeLamps: null, propsRev: 0, baking: null,
+  prepare: null, turnsOf: null, handOver: null, readyQuarters: null, useApart: null, bakeLamps: null, propsRev: 0, baking: null,
   readying: null, passedOver: null, progress: null,
 };
 export const HANDED: typeof Real.HANDED = { bytes: 0, pausedAt: 0 };

@@ -681,7 +681,7 @@ export function queueHallBehind(howMany: 'one' | 'all' = 'all'): void {
     const profile = profileOf(id);
     const gear = gearOf(profile);
     const slot = saveSlot();
-    buildLater(`spare ${id}`, spareSteps(id, profile, buildableLook(id, profileLook(profile))), (player) => {
+    buildLater(`spare ${id}`, spareSteps(id, profile), (player) => {
       spares.set(id, { player, gear, slot, starter: profile.saved ? undefined : profile });
     });
     if (howMany === 'one') return;
@@ -709,7 +709,8 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
 
 /** The playable copy has its own geometry. Keep it offstage and prepare its first draw in the same
  *  slices as its build, without posing it or touching the live hero's lights. */
-function* spareSteps(id: string, profile: Profile, look: Player['heroLook']): Generator<void, Player, undefined> {
+export function* spareSteps(id: string, profile = profileOf(id), look = buildableLook(id, profileLook(profile))):
+  Generator<void, Player, undefined> {
   const player = yield* Player.inSteps(id, profile.equipped, true, look, true);
   player.stowed();
   yield;
@@ -734,24 +735,18 @@ function* mergedSteps(player: Player): Generator<void, void, undefined> {
   yield;
   for (const mesh of player.heroAsOne.prepareSlots()) {
     yield;
-    AHEAD.prepare?.([mesh]);
-    yield;
+    if (mesh && AHEAD.turnsOf) yield* AHEAD.turnsOf(mesh);
   }
 }
 
-/** how many of a hero's meshes are handed to the engine a piece (`handedOver`) */
-const HANDED_A_PIECE = 3;
-
-/** `hero`'s meshes handed to the engine ahead of his first frame on the dais, a few a piece: met first in that frame,
- *  his geometry was made there, 90 to 150 ms of a frame with the CPU 4 times slower (`npm run stalls -- --scenario
- *  lobby --cpu-slowdown 4 --js`: `geometryId`, `add_mesh`). */
+/** Walk once. Preparing a parent recursively revisited its children and could put several large
+ *  uploads into one indivisible queue piece. The queue itself groups cheap turns within its budget. */
 function* handedOver(hero: Node): Generator<void, void, undefined> {
-  const meshes: Node[] = [];
-  hero.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part); });
-  for (let from = 0; from < meshes.length; from += HANDED_A_PIECE) {
-    yield;
-    AHEAD.prepare?.(meshes.slice(from, from + HANDED_A_PIECE));
-  }
+  if (!AHEAD.turnsOf) return;
+  const meshes: Mesh[] = [];
+  hero.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); });
+  yield;
+  for (const mesh of meshes) yield* AHEAD.turnsOf(mesh);
 }
 
 /** the profile each class's hall hero building behind the lobby is built in, for his spare */

@@ -35,6 +35,7 @@ async function read(lab: Lab) {
   behindFrame.ms = 0;
   behindFrame.pieces = 0;
   behindFrame.slowest = '';
+  behindFrame.longest = 0;
   await lab.step(1);
   const timing = lastPerfFrame();
   const stats = RUST.bridge!.stats;
@@ -43,6 +44,7 @@ async function read(lab: Lab) {
     arena: timing?.stages.arena ?? 0, village: timing?.stages.village ?? 0,
     place: stats.placeMs, write: stats.walkMs, engine: stats.engineMs, draws: stats.draws + stats.shadowDraws,
     queue: behindFrame.ms, piece: behindFrame.slowest, warming: isWarming(), close: distance() < PORTAL_NEAR,
+    pieceMs: behindFrame.longest,
     built: marked(built), steps: behindFrame.pieces, slices: behindWork.slices.splice(0),
   };
   // Let the timers, worker replies and WebGL queries run. Don't include a browser refresh in CPU time.
@@ -68,9 +70,17 @@ function summary(label: string, rows: Row[]): string {
   const peak = rows.reduce((a, b) => a.queue > b.queue ? a : b);
   const slices = rows.flatMap(r => r.slices).sort((a, b) => b.ms - a.ms);
   const peaks = slices.map(s => `${s.part} ${s.ms.toFixed(2)}`);
+  // Keep the duration of the individual piece separate from its whole frame's queue time.
+  const spares = new Map<string, Row>();
+  for (const row of rows) {
+    const spare = /^(spare \w+)'s piece/.exec(row.piece)?.[1];
+    if (spare && (spares.get(spare)?.pieceMs ?? -1) < row.pieceMs) spares.set(spare, row);
+  }
+  const parts = [...spares.values()].map(r => `${r.piece} ${r.pieceMs.toFixed(2)}`);
   return `${label} (${rows.length}): ${means.join(', ')}, render p95 ${p95.toFixed(2)}, `
     + `peak queue ${peak.queue.toFixed(2)} (${peak.piece || 'none'}), warming ${rows.filter(r => r.warming).length}`
     + `, ${rows.reduce((sum, r) => sum + r.steps, 0)} queue steps`
+    + (parts.length ? `\n  longest spare steps among frame peaks (ms): ${parts.join(', ')}` : '')
     + (peaks.length ? `\n  ${peaks.length} skill builds, peak step per skill (ms): ${peaks.join(', ')}` : '');
 }
 

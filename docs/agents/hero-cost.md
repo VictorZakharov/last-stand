@@ -4,6 +4,20 @@ From `src/entities/models/AGENTS.md`: how a hero's shadow, far detail and WebGPU
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
+**Background work** (`game/hall.ts`, `heroAsOne.ts`). The hall already walks all the meshes, so use
+`AHEAD.turnsOf` on each one. Recursively preparing groups of three could revisit descendants and
+upload several MiB in one queue step. The slot builder can stop between batches of vertices.
+Finish using shared scratch matrices and restore `Math.random` before yielding. A live rebuild
+consumes all steps synchronously. Slot boundaries and draw counts stay the same.
+
+`npm run lab -- rustcheck --only spareBuild --webgl2 --boot high --class mage --cold` times three
+offstage warriors and reports the biggest uploads of individual and merged meshes. Use real time
+and leave the simplifier in its worker. The lab's fixed clock lets the whole queue run in one step.
+A single engine mesh upload can still exceed the budget. `lab behind --boot high --class mage --webgl2`
+checks that the warrior's first draw reuses the prepared slots and that a quality change still works.
+Omit `--webgl2` for WebGPU. The tunic and its sleeves are built in strips at their original resolution,
+and the warrior's six weapon models each get a turn before the copies for his left hand.
+
 **Bulwark's animated hall heroes** (`heroAsOne.ts`, `game/hall.ts`). The original pieces handed over for still
 poses and the merged slots drawn when the hero moves have separate geometry. Prepare both in `hallHeroSteps`,
 one merged slot at a time after the hall's material changes. Keep slots with the cached player offstage and

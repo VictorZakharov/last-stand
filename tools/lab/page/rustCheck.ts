@@ -332,6 +332,16 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
   try {
     if (bridge) {
       // The lab's village setup can warm every skill. Test a cold sample before that setup.
+      if (only.includes('strawmanWarm')) {
+        const { strawmanWarm } = await import('./skillWarm');
+        await held('strawmanWarm', strawmanWarm);
+        if (!unknown.size) return report(lab, checks, said);
+      }
+      if (only.includes('spareBuild')) {
+        const { spareBuild } = await import('./spareBuild');
+        await held('spareBuild', spareBuild);
+        if (!unknown.size) return report(lab, checks, said);
+      }
       if (only.includes('colossusWarm')) {
         const { colossusWarm } = await import('./colossusWarm');
         await held('colossusWarm', colossusWarm);

@@ -234,7 +234,7 @@ export class Ahead {
   /** `mesh` handed over a turn at a time: its shape, each picture it's drawn with, then the rest, what's light together
    *  (`TURN_BYTES`): a turn may wait a frame. All of it in one turn held the page 146 ms as a villager's head was put on,
    *  its skin alone four pictures (`lab scholar --grown`). */
-  private *turnsOf(mesh: Mesh): Generator<void> {
+  *turnsOf(mesh: Mesh): Generator<void, void, undefined> {
     let from = HANDED.bytes;
     const heavy = (): boolean => {
       if (HANDED.bytes - from < TURN_BYTES) return false;

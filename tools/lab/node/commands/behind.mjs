@@ -12,6 +12,7 @@ export default {
     + 'opened and another hero chosen, building none; and none of the guide\'s pictures made with the guide never '
     + 'opened',
   options: {
+    webgl2: { kind: 'switch', help: 'build and choose the heroes on the WebGL2 renderer' },
     pick: { kind: 'switch', help: 'just choose another hero from the warm lobby and open his bag' },
     canary: { kind: 'switch', help: 'plant faults the measure must catch: all built in one frame, spares let go, the '
         + 'guide\'s pictures started unopened' },

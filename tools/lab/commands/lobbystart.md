@@ -21,7 +21,10 @@ The first walk also includes first-use costs and unrelated village work. Repeat 
 before assigning a difference to a specific cause.
 
 - Player, arena, village and queue times are part of update. The peak names the longest piece
-  of work in the frame that spent the most time on the queue.
+  of work in the frame that spent the most time on the queue. The spare hero breakdown
+  reports the duration of an individual step, taking the longest step per frame.
+  Use `rustcheck --only spareBuild --class mage --webgl2 --boot high --cold` to time
+  every piece of the warrior separately, including its mesh uploads.
 - Render includes placing objects, writing draw records and calling the engine. The engine
   span includes submitting work to the graphics driver. Draws include shadows.
 - Warming counts frames with a warm-up in progress. Each skill reports its longest
