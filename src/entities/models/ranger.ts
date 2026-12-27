@@ -1684,8 +1684,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     sets.bend();
   }
   return {
-    root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
     get swung() { return cutting ? cutEdge : noCut; },
+    root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
     carried: [bow.group, held, quiver],
     stows: () => (hasBow ? [{ node: bow.group, left: true, kind: 'bow' as const, long: true }] : []),
     // (the coat, its hem and the hat's felt: his green)

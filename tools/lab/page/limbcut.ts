@@ -13,7 +13,7 @@ export interface CutOptions {
 
 const POSITIONS = {
   front: [1.4, 0],
-  side: [1.1, 1.1],
+  side: [1.1, -1.1],
   back: [-1.5, 0],
   far: [2.6, -0.7],
 };
@@ -21,6 +21,7 @@ const FACING = Math.PI / 2;
 const RISE = 120;
 const FRAMES = 84;
 const LEAD = 9;
+const STRIDE = 3;
 
 /** Let the foes rise and then stand still. Count the actual damage calls and the time of the first. */
 async function target(lab: Lab, offset: number[], frame: () => number) {
@@ -72,9 +73,11 @@ export async function playCut(lab: Lab, options: CutOptions): Promise<Report> {
       hero.stats.crit = 0;
       await lab.step(1, () => ({ ...point, m0: !cut && press, keys: cut && press ? [key] : [] }));
       if (hero.model.swung?.length) trails++;
-      if (options.film && frame % 3 === 0) {
-        const label = String(frame).padStart(3, '0');
-        moments.push(lab.picture(label, [options.eyes ? 'eyes' : 'right']));
+      if (options.film && frame % STRIDE === 0) {
+        const label = String(frame / STRIDE).padStart(3, '0');
+        const at = hero.pos.clone().lerp(aim, 0.43).setY(1);
+        const camera = { at, distance: 3.8, facing: FACING - 0.4 };
+        moments.push(lab.picture(label, [options.eyes ? 'eyes' : 'rightHigh'], [], camera));
       }
     }
   } finally {
@@ -91,6 +94,7 @@ export async function playCut(lab: Lab, options: CutOptions): Promise<Report> {
   } else if (!front.hits.length) problems.push('the reference shot missed');
   const ms = (front.hits[0] * window.__labClock.frame).toFixed(0);
   const counts = [front, side, back, far].map((t) => t.hits.length);
-  const text = `${id}: ${ms} ms to first hit, hits (front, side, back, far) ${counts.join(', ')}, ${trails} trail frames`;
+  const text = `${id}: ${ms} ms to first hit, hits (front, side, back, far) ${counts.join(', ')}`
+    + `, ${trails} trail frames`;
   return { text, problems, moments };
 }
