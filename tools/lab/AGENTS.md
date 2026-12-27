@@ -60,6 +60,9 @@ moves there too, as `boss`'s has.
 
 ## Writing a measure
 
+- `ui --states furnitureTextures --cold` reads the GPU ledger before it builds the Homestead. The state keeps
+  the room through the pictures and restores the previous room retention setting as it closes.
+
 How to write one (a probe module and its parts, the `Lab` it's handed, what a frame's read costs) is [`WRITING.md`](WRITING.md), with what keeps a command repeatable: read it before writing or changing a measure.
 
 ## How it works
