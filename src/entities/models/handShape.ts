@@ -9,6 +9,7 @@
 // segment and round the thumb's, and the nails are plates laid on the backs of the fingertips.
 import { Attribute, Box3, floats, Geometry, Mat4, mergeGeometries, Node, Vec3, Vec4 } from '../../engine/api/index.ts';
 import { surfaceNets, type Field, type Net } from './surfaceNets';
+import { shadeRim } from './shadeRim';
 import { above, beyond, capsule, distanceOf, ellipsoid, fieldOf, frameIn, IDENTITY, slab, smax, tube } from './sdf';
 import type { Part, Shape } from './sdf';
 import { PLAIN, type HandBuild } from './build';
@@ -933,9 +934,10 @@ function ontoSurface(field: Field, x: number, y: number, z: number): void {
  *  own points, which stand 1.4 to 3.2 mm off the skin, its hem in the thumb's web was as near the palm's parts as the
  *  thumb's and stayed half with the palm while the thumb's skin went with the thumb, and with the thumb brought
  *  across the palm the sleeve tore open round it, a dark hollow with a jagged flap: the map held, through his eyes.) */
-function skinnedNet(field: Field, box: Box3, parts: Part[], share: number, apart?: ThumbApart, under?: Field):
-  Geometry {
-  const net = simplified(surfaceNets(field, box, cell), share);
+function skinnedNet(field: Field, box: Box3, parts: Part[], share: number, apart?: ThumbApart, under?: Field,
+  rim?: Field): Geometry {
+  const surface = surfaceNets(field, box, cell);
+  const net = simplified(!coarseHand && rim ? shadeRim(surface, field, cell, rim) : surface, share);
   const count = net.positions.length / 3;
   // (the bones' indices as floats, as models/shapes.ts's: Uint16 ones made ANGLE compile a vertex shader at the
   // first draw, on the GPU process's main thread)
@@ -1351,10 +1353,15 @@ export function sculptHand(space: Node, fingers: DigitShape[], thumb: DigitShape
     : skinnedNet(hand, box, parts, COARSE_SHARE.skin, closed ? undefined : apart);
   shadeSkin(skin, hand, digits, frames, closed);
   const glove = gloveField(hand, digits, frames, apart);
+  const cut = { past: 0, hem: 0, thumb: 0, others: 0 };
+  const rim = (x: number, y: number, z: number) => {
+    gloveCut(digits, frames, x, y, z, cut, apart);
+    return cut.hem / HEM - (1 - CUFF_ROLL / (2 * HEM_TAPER));
+  };
   return {
     skin,
     tips: bareOf(skin, digits, frames, apart),
-    glove: skinnedNet(glove, gloveBox(digits, space), parts, COARSE_SHARE.glove, closed ? undefined : apart, hand),
+    glove: skinnedNet(glove, gloveBox(digits, space), parts, COARSE_SHARE.glove, closed ? undefined : apart, hand, rim),
     nails: nails.geometry(),
   };
 }

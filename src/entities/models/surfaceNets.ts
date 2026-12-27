@@ -226,7 +226,7 @@ function* sampledSteps(near: (i: number, j: number, k: number) => Field, min: Ve
 
 /** `point` moved onto `field`'s surface along its gradient (by at most a cell a step), and the surface's normal there
  *  into `normal`. */
-function onto(field: Field, point: Vec3, cell: number, normal: Vec3): void {
+export function onto(field: Field, point: Vec3, cell: number, normal: Vec3): void {
   const h = cell * 0.05;
   for (let step = 0; step < PROJECTIONS; step++) {
     const d = field(point.x, point.y, point.z);
