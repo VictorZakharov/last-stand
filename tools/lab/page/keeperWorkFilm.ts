@@ -34,6 +34,10 @@ interface Clip {
 
 /** the clips by name */
 export const WORK_FILMS = {
+  chores: {
+    task: 'wipeBar', from: 'wipe bar', after: 0, long: 9,
+    view: 'front', facing: -Math.PI / 2, distance: 1.2, height: 1.17,
+  },
   // (from his bottles along the narrow way behind the bar, round its end and out: seen over the bar)
   aisle: {
     task: 'lookBottles', from: 'look over bottles', after: 60, long: 5, then: { at: 20, task: 'longTable' },
@@ -106,6 +110,10 @@ export interface Film extends Report { frames: string[]; fps: number }
 
 /** The clip `name`, filmed. */
 export async function workFilm(lab: Lab, tv: TavernKeeper, keeper: Keeper, name: WorkFilm): Promise<Film> {
+  if (name === 'chores') {
+    const { choreFilm } = await import('./choreFilm');
+    return choreFilm(lab, tv, keeper.root.parent!);
+  }
   const clip: Clip = WORK_FILMS[name], fps = RATE / EVERY, frames: string[] = [];
   const done = (problems: string[] = []): Film => ({
     text: `${name}: ${frames.length} frames at ${fps} fps (${(frames.length / fps).toFixed(2)} s)`,
