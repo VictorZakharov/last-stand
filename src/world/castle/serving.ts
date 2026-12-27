@@ -11,6 +11,7 @@ import { fine } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
+import { TableService } from './tableService';
 import { bent, vessel, type Profile } from './wares';
 
 /** how often the linen's weave repeats (a metre) */
@@ -58,6 +59,8 @@ export class HallService {
   private readonly jug: Node;
   private readonly stream: Node;
   private readonly cups: Node[];
+  private readonly setting: TableService;
+  private wiping = false;
   private cup?: Node;
   private filling = false;
   private readonly aim = new Vec3();
@@ -77,6 +80,7 @@ export class HallService {
   occupied = false;
 
   constructor(body: Body, room: Node) {
+    this.setting = new TableService(room);
     this.jug = body.root.getObjectByName('serving pitcher')!;
     this.stream = body.root.getObjectByName('pouring water')!;
     this.cups = ['west', 'east'].map(side => room.getObjectByName(side + ' cup')!);
@@ -84,6 +88,13 @@ export class HallService {
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
     this.occupied = false;
+    this.wiping = action === 'wipe' && body.root.position.x < 0;
+    if (this.wiping) {
+      this.cup = undefined;
+      this.setting.reach(body, u, doing, NAPKIN);
+      this.occupied = this.setting.occupied;
+      return true;
+    }
     this.inspecting = action === 'knot';
     if (this.inspecting) {
       this.checkHandle(body, u, doing);
@@ -147,6 +158,7 @@ export class HallService {
   }
 
   hands(body: Body, u: number): void {
+    if (this.wiping) return this.setting.hands(body);
     const { axis, jug, stream, water, lip, cup } = this;
     body.j.handL.getWorldQuaternion(jug.quaternion).invert().multiply(this.rotate);
     hold(body.hands.L, axis, 0.013, this.elbow);

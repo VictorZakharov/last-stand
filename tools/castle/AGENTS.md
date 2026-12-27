@@ -77,6 +77,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   check and the moments before the right fingertips support the pitcher in the clearance check.
   Upstairs, `bridgecup` faces the page and `bridgerail` shows his left hand from the side. Follow the foot
   back to the shelf. Check clearance as the fingers open too, when they used to pass through the edge.
+  Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
+  check the napkin's vertices against the table edge throughout the reach.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

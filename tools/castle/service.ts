@@ -1,6 +1,6 @@
 // Follow both ends of the stream, using the actual drawn spout and the liquid in each cup.
 import { KEEP_HANDS, KEEP_PLACES, SERVING_CUP } from '../../src/data/castleKeep';
-import { Node, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
+import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -14,6 +14,7 @@ import { setRelief } from '../../src/world/ground';
 export function hallService(room: Node) {
   const upper = upperService(room);
   const page = room.children.find(n => n.name === 'castle page')!;
+  const setting = tableWork(room, page);
   const jug = page.getObjectByName('serving pitcher')!;
   const hand = page.getObjectByName('pitcher hand')!;
   let wrist = 0, bent = '', serving = 0;
@@ -42,6 +43,7 @@ export function hallService(room: Node) {
   let pouring = false, leak = 0;
   function sample() {
     upper.sample();
+    setting.sample();
     const cup = cups[Number(page.position.x > 0)];
     v.set(0, -1, 0).applyQuaternion(hand.quaternion).applyQuaternion(hand.parent!.quaternion);
     const angle = Math.acos(Math.max(-1, Math.min(1, -v.y))) * 180 / Math.PI;
@@ -103,6 +105,7 @@ export function hallService(room: Node) {
   }
   function report(measured: string[], faults: string[]) {
     upper.report(measured, faults);
+    setting.report(measured, faults);
     for (const c of cups) {
       measured.push(`Service ${c.side} ${c.pulses} pours, ${c.frames} frames, liquid ${c.low.toFixed(3)} to ${c.high.toFixed(3)}, gap ${c.start.toFixed(4)} / ${c.end.toFixed(4)}, rim ${c.spill.toFixed(3)}`);
       if (c.pulses !== 1 || c.frames < 15 || c.start > 0.002 || c.end > 0.002 || c.radius > 0.022 || c.spill > SERVING_CUP.radius - 0.006
@@ -116,6 +119,62 @@ export function hallService(room: Node) {
     if (!(wrist > 0 && wrist < 65 && serving < 45) || handGap < 0.006) faults.push('Serving wrist or free hand');
     if (clearance < 0.008 || !Number.isFinite(clearance)) faults.push('Pitcher through cup');
     if (leak) faults.push('Flow during walk or with the spout up');
+  }
+  return { sample, report };
+}
+
+function tableWork(room: Node, page: Node) {
+  const cloth = room.getObjectByName('folded wiper')!;
+  const napkin = page.getObjectByName('napkin')! as Mesh;
+  const p = napkin.geometry.attributes.position;
+  const tips = ['right index', 'right middle'].map(name => page.getObjectByName(name + ' fingertip')!);
+  const v = new Vec3(), size = new Vec3(), down = new Vec3(0, -1, 0), ray = new Raycaster();
+  const last = cloth.position.clone();
+  let wiped = 0, touched = 0, low = Infinity, high = -Infinity, side = 0, end = 0, when = '';
+  let napkinGap = Infinity, edge = '', travel = 0, jump = 0, dragged = 0;
+  function sample() {
+    const { action, phase } = page.userData;
+    const step = cloth.position.distanceTo(last);
+    last.copy(cloth.position);
+    const active = action === 'wipe' && page.position.x < 0;
+    if (!active) {
+      if (step > 0.001) dragged++;
+      return;
+    }
+    const table = cloth.parent!;
+    napkin.updateWorldMatrix(true, false);
+    table.getWorldPosition(size);
+    for (let i = 0; i < p.count; i++) {
+      v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(napkin.matrixWorld).sub(size);
+      const distance = Math.max(v.z - 3.195, v.y - 0.85, Math.abs(v.x) - 0.525);
+      if (napkinGap > distance) {
+        napkinGap = distance;
+        edge = phase.toFixed(3);
+      }
+    }
+    travel += step;
+    jump = Math.max(jump, step);
+    if (phase < 0.2 || phase > 0.8) return;
+    for (const tip of tips) {
+      tip.localToWorld(v.set(0, -tip.userData.length, 0));
+      const radius = size.setFromMatrixScale(tip.matrixWorld).x * tip.userData.radius;
+      v.y += 0.09;
+      ray.set(v, down);
+      const gap = (ray.intersectObject(cloth, true)[0]?.distance ?? Infinity) - 0.09 - radius;
+      cloth.worldToLocal(v);
+      side = Math.max(side, Math.abs(v.x));
+      end = Math.max(end, Math.abs(v.z));
+      if (gap > high) when = tip.name + ' ' + phase.toFixed(3);
+      low = Math.min(low, gap);
+      high = Math.max(high, gap);
+      wiped++;
+      if (Math.abs(gap) < 0.003) touched++;
+    }
+  }
+  function report(measured: string[], faults: string[]) {
+    measured.push(`Service cloth ${touched}/${wiped}, gap ${low.toFixed(4)} to ${high.toFixed(4)} at ${when}, span ${side.toFixed(3)}/${end.toFixed(3)}`);
+    measured.push(`Service wipe ${travel.toFixed(3)} m, step ${jump.toFixed(4)}, napkin clearance ${napkinGap.toFixed(4)} at ${edge}`);
+    if (touched !== wiped || wiped < 155 || napkinGap < 0.003 || travel < 0.49 || jump > 0.026 || dragged) faults.push('Missed wiping cloth or napkin through table');
   }
   return { sample, report };
 }
