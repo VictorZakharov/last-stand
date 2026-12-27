@@ -3,3 +3,4 @@ import type * as Real from '../../../entities/lunaFlight';
 
 export const lunaFlight: typeof Real.lunaFlight = () => undefined;
 export const lunaImpact: typeof Real.lunaImpact = () => undefined;
+export const lunaSwarm: typeof Real.lunaSwarm = () => undefined;

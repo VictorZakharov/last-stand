@@ -3,15 +3,20 @@ import type { FoeFile } from '../enemies';
 
 declare module '../enemies' { interface EnemyIds { lunaveil: true } }
 
-export const ECHO = { radius: 2.6, warn: 1.2, delay: 0.63, weak: 1.6, reach: 16, colour: 0x64eadd };
-export const SHEAR = { radius: 1.15, warn: 1.05, delay: 0.24, recover: 0.7, stride: 2.4, offset: 2.6, bow: 1.6, colour: 0xba99ff };
-export const STARS = { radius: 1.5, warn: 1.65, recover: 0.85, orbit: 4.6, colour: 0xffba56 };
+export const ECHO = { radius: 2.6, warn: 1.08, delay: 0.63, weak: 1.6, reach: 16, colour: 0x64eadd };
+export const SHEAR = { radius: 1.15, warn: 0.945, delay: 0.24, recover: 0.7, stride: 2.4, offset: 2.4, bow: 1.6, colour: 0xba99ff };
+export const STARS = { radius: 1.5, warn: 1.485, recover: 0.85, orbit: 4.6, colour: 0xffba56 };
+export const FLOCK = {
+  gather: 0.38, flight: 0.96, every: 0.5, pulses: 4, recover: 0.46,
+  radius: 2.4, hurt: 0.2, count: 12, extra: 4, colour: 0x96fb4b,
+};
+export const FLOCK_TIME = FLOCK.gather + FLOCK.flight + (FLOCK.pulses - 1) * FLOCK.every + FLOCK.recover;
 
 export const FOES: FoeFile = {
   lunaveil: {
     def: {
       name: 'Lunaveil', model: 'lunaveil', ai: 'lunaveil',
-      life: 4300, damage: 108, damageType: 'vitality', speed: 3.1, radius: 1.05,
+      life: 4300, damage: 120, damageType: 'vitality', speed: 3.1, radius: 1.05,
       range: 3.6, windup: ECHO.warn, recover: ECHO.weak, cooldown: 0.8,
       cost: 0, score: 90, knockbackResist: 1, freezeResist: 0.6, heft: 5, boss: true, accent: ECHO.colour,
       bossKit: {
@@ -22,14 +27,15 @@ export const FOES: FoeFile = {
     },
     note: {
       role: 'Boss of the Thornwood',
-      does: 'A great dusk moth that beats a trail of echoes into the ground, sweeps both wings along your flanks, then calls down the stars. Below half Health she adds a third echo, a fourth pair of wing marks and two more stars.',
+      does: 'A great dusk moth that marks your steps, sweeps your flanks and calls down stars. She then sends poisonous butterflies to circle your position. Below half Health she adds a third echo, a fourth pair of wing marks, two more stars and a larger flock.',
       strengths: [
         'Moonlit rings appear underfoot with each beat of her wings.',
         'Moonshear sweeps violet crescents down both sides of your path.',
         'Every amber star falls at once, including the one underfoot.',
+        'The butterflies poison anyone inside their green circle in repeated pulses.',
       ],
       weaknesses: ['Each ring stays where you were when it appeared.', 'Her exposed heart takes extra damage after the last echo.'],
-      beat: ['Keep walking until the last echo bursts. Strike when her heart glows gold.', 'Move straight toward her between the violet crescents.', 'When the stars appear, step sideways through a gap.'],
+      beat: ['Keep walking until the last echo bursts. Strike when her heart glows gold.', 'Move straight toward her between the violet crescents.', 'When the stars appear, step sideways through a gap.', 'Wait for the green circle, then leave it and stay out until the butterflies scatter.'],
     },
     trophy: { name: 'The Moonwing Brooch', plaque: 'Lunaveil', kind: 'cabinet', place: 'shelf-middle-right', colour: 0x278e86, trim: 0xffc76b },
   },

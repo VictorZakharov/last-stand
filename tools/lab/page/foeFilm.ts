@@ -7,6 +7,7 @@ import { Vec3 } from './sceneApi.ts';
 import type { Clip, Lab, Pictured, Tile } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
+import { FLOCK } from '../../../src/data/foes/lunaveil';
 import { G } from '../../../src/state';
 import { lineClear } from '../../../src/world/navigation';
 import { BOSS_FRAMES, FRAMES } from './foeFrames';
@@ -124,6 +125,7 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     let overhead = false;
     let life = 0;
     let lost = 0;
+    let poisonHits = 0, escaped = false, flockSeen = false;
     // At yaw zero the stick is in world x,z. Cross the star pattern, then run back along
     // the same line so all three echoes are left behind. Prefer the side clear of props.
     const left = new Vec3(way.z, 0, -way.x);
@@ -142,13 +144,28 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
             const move = foe.action;
             const dodge = move?.name === 'starfall' && move.t > 0.3 && move.t < 0.86;
             const run = overhead && move?.name === 'echoes' && move.t > 0.14 && move.t < 2.14;
-            const across = dodge ? 1 : run ? -0.86 : 0;
+            // Stay for one pulse, then run back across the clear strip. The last pulse must miss.
+            const retreat = move?.name === 'flock' ? move.t - FLOCK.gather - FLOCK.flight : 0;
+            const across = dodge ? 1 : retreat > 0.15 && retreat < 0.71 ? -1 : run ? -0.86 : 0;
             return { aim: foe.pos, stick: [across * left.x, across * left.z] };
           }
           return {};
         }, () => {
           // The lab restores health before the next frame, so sample here.
-          if (showCycle) lost += Math.max(0, life - hero.life);
+          if (!showCycle) return;
+          const hit = Math.max(0, life - hero.life);
+          lost += hit;
+          if (foe.action?.name === 'flock') {
+            const wings = G.scene.children.find(child => child.name === 'lunaveilFlock');
+            if (wings) {
+              flockSeen = true;
+              const outside = Math.hypot(hero.pos.x - wings.position.x, hero.pos.z - wings.position.z)
+                > FLOCK.radius + hero.radius;
+              if (outside && poisonHits) escaped = true;
+              if (outside && hit) faults.push('poison outside the flock');
+            }
+            if (hit) poisonHits++;
+          }
         });
         clearOverFilm();
         vulnerable ||= foe.weak > 0;
@@ -180,7 +197,7 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
       view.pos.copy(view.look).addScaledVector(way, -8.4);
       view.pos.y += 12;
       holdSideView(view, rake, lamp);
-      for (const [name, events] of [['moonshear', 7], ['starfall', 1], ['echoes', 5]] as const) {
+      for (const [name, events] of [['moonshear', 7], ['starfall', 1], ['flock', 1 + FLOCK.pulses], ['echoes', 5]] as const) {
         const began = await filmed(150, () => strikes(foe));
         const move = foe.action;
         if (!began || !move) {
@@ -197,7 +214,10 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
         const finished = await filmed(300, () => !strikes(foe));
         const travelled = start.distanceTo(hero.pos);
         sequence.push(`${travelled.toFixed(1)} m, ${Math.round(lost)} life lost`);
-        if (lost) faults.push(`hit during ${name}`);
+        if (name === 'flock') {
+          sequence.push(`${poisonHits} poison hits`);
+          if (!flockSeen || !escaped || !poisonHits || poisonHits >= FLOCK.pulses) faults.push('missed poison or escape');
+        } else if (lost) faults.push(`hit during ${name}`);
         if (name !== 'moonshear' && travelled < 2) faults.push(`no sidestep during ${name}`);
         if (!finished || move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
       }

@@ -1,13 +1,56 @@
 // The ordinary slam rings still own the danger boundary. These marks ride the same warning clock.
 import { additive } from '../core/effectGlow';
-import { ECHO, SHEAR, STARS } from '../data/foes/lunaveil';
-import { Mesh, Node, type Vec3 } from '../engine/api/index.ts';
+import { ECHO, FLOCK, FLOCK_TIME, SHEAR, STARS } from '../data/foes/lunaveil';
+import { DynamicDrawUsage, InstancedMesh, Mesh, Node, type Vec3 } from '../engine/api/index.ts';
 import { addEffect, groundFlash, shockwave } from '../fx/effects';
 import { burst, col, particles } from '../fx/particles';
 import { G } from '../state';
 import { groundHeight } from '../world/ground';
 import type { Enemy } from './enemy';
+import { butterflyWing, flyFlock, venomPool } from './lunaButterflies';
 import { dropStar, lunaSilk, type Flight } from './lunaSilk';
+
+export function lunaSwarm(moth: Enemy | undefined, ox: number, oz: number, x: number, z: number, count: number): void {
+  const wing = new Node(), group = new Node();
+  const silk = additive(0xffffff, 1), venom = additive(0xffffff, 1);
+  silk.vertexColors = venom.vertexColors = true;
+  const wings = new InstancedMesh(butterflyWing(), silk, count * 2);
+  wings.instanceMatrix.setUsage(DynamicDrawUsage);
+  wings.frustumCulled = false;
+  wings.raycast = () => undefined;
+  const pool = new Mesh(venomPool(), venom);
+  const y = groundHeight(x, z), oy = groundHeight(ox, oz);
+  group.name = 'lunaveilFlock';
+  group.position.set(x, 0, z);
+  pool.position.set(0, y + 0.085, 0);
+  pool.scale.setScalar(FLOCK.radius);
+  group.add(wings, pool);
+  G.scene.add(group);
+  const life = FLOCK_TIME - FLOCK.gather;
+  let t = 0;
+  flyFlock(wings, wing, t, ox - x, oy, oz - z, 0, y, 0);
+  addEffect({
+    update(dt) {
+      if (moth && (!moth.alive || moth.dazed > 0)) return false;
+      if (moth?.frozen) return true;
+      t += dt;
+      if (t >= life) return false;
+      flyFlock(wings, wing, t, ox - x, oy, oz - z, 0, y, 0);
+      const pulse = (t - FLOCK.flight) / FLOCK.every;
+      venom.opacity = t < FLOCK.flight ? 0.52 + 0.48 * t / FLOCK.flight
+        : (0.8 + 0.2 * Math.cos(pulse * Math.PI * 2)) * Math.min(1, (life - t) / FLOCK.recover);
+      return true;
+    },
+    dispose() {
+      G.scene.remove(group);
+      wings.dispose();
+      wings.geometry.dispose();
+      pool.geometry.dispose();
+      silk.dispose();
+      venom.dispose();
+    },
+  });
+}
 
 export function lunaImpact(pos: Vec3, stars: boolean): void {
   const { radius, colour: color } = stars ? STARS : SHEAR;

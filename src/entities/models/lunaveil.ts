@@ -3,7 +3,7 @@
 import { DoubleSide } from '../../engine/api/index.ts';
 import type { AnimState, Model } from '../../types';
 import { createKit } from '../../core/materials';
-import { ECHO, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { ECHO, FLOCK, FLOCK_TIME, SHEAR, STARS } from '../../data/foes/lunaveil';
 import { sculptSteps } from './form/lay';
 import { Sculpt } from './shapes';
 import { built } from './steps';
@@ -42,6 +42,10 @@ export function buildLunaveil(): Model {
       const time = action.t * (SHEAR.warn + (2 + phase) * SHEAR.delay + SHEAR.recover);
       flare = ease(time / 0.48) * (1 - ease((time - SHEAR.warn + 0.24) / 0.25));
       slash = ease((time - SHEAR.warn + 0.24) / 0.24) * (1 - ease((time - SHEAR.warn - 0.25) / 0.63));
+    } else if (action?.name === 'flock') {
+      const time = action.t * FLOCK_TIME;
+      lift = ease(time / FLOCK.gather) * (1 - ease((time - FLOCK.gather) / 0.18));
+      stroke = ease((time - FLOCK.gather) / 0.18) * (1 - ease((time - FLOCK.gather - 0.18) / 0.36));
     } else if (action?.name === 'starfall') {
       const time = action.t * (STARS.warn + STARS.recover);
       lift = ease(time / 0.92) * (1 - ease((time - STARS.warn + 0.29) / 0.32));

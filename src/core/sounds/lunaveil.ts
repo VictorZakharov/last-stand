@@ -3,7 +3,7 @@ import { ECHO, SHEAR, STARS } from '../../data/foes/lunaveil';
 import { G } from '../../state';
 import { blowAt, crack, glide, guard, swellAt, throttle, voice, whump } from '../audio';
 
-type Move = 'echoes' | 'moonshear' | 'starfall';
+type Move = 'echoes' | 'moonshear' | 'starfall' | 'flock';
 type Voice = ReturnType<typeof voice>;
 
 // Each listener hears the cast from their own side of the arena, independent of camera zoom.
@@ -80,6 +80,12 @@ function starfall(v: Voice, out: AudioNode): number {
 export const lunaveilCue = guard((move: Move, x: number, z: number, second: boolean) => {
   if (throttle('lunaveil-' + move, 90)) return;
   const v = voice(0, 0.24), out = at(v, x, z);
+  if (move === 'flock') {
+    wings(v, out, 5, 0.115);
+    v.start();
+    v.stopAt(v.t + 0.72);
+    return;
+  }
   const span = move === 'echoes' ? echoes(v, out, second ? 3 : 2)
     : move === 'moonshear' ? shear(v, out, second ? 4 : 3)
     : starfall(v, out);
