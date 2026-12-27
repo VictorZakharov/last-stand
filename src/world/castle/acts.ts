@@ -549,7 +549,7 @@ export function rollingPin(table: Node, mats: CastleMats, top: number): Node {
   axle.name = 'rolling pin';
   table.add(axle);
   const { grip, barrel } = ROLLER;
-  axle.position.set(0, top - 0.18, -0.584);
+  axle.position.set(0, top - 0.18, -0.571);
   axle.rotation.z = -Math.PI / 2;
   put(axle, shapes.cylinder(grip, grip, 0.51, 10), mats.planks);
   const drum = put(axle, shapes.cylinder(barrel, barrel, 0.304, 16), mats.timber);

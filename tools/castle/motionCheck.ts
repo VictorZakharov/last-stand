@@ -24,6 +24,7 @@ import { Grooming } from './grooming';
 import { ledger } from './ledger';
 import { followLinen } from './linen';
 import { freeSpace } from './rounds';
+import { transitions } from './transitions';
 
 /** the day's step (s) */
 export const STEP = 1 / 30;
@@ -498,6 +499,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const base = new Vec3(), end = new Vec3();
   let nearest = Infinity, atStrike = '';
   const gestures = new Gestures();
+  const tracks = [...tasks.keys()].map(transitions);
   // Keep measurements outside the time charged to the simulation. Time ten steps at
   // a time to keep the clock resolution from obscuring small changes on faster hosts.
   const batches: number[] = [];
@@ -607,8 +609,10 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       }
       sword!.sample();
       if (!['polish', 'hone'].includes(bram!.userData.action)) {
-        const hanging = bram!.worldToLocal(cloth!.getWorldPosition(point));
-        if (!cloth!.visible || hanging.distanceTo(target.set(-0.186, 0.98, 0.157)) > 0.115) incorrect.add('Cloth missing from belt');
+        // The belt moves with his pelvis as his knees flex and his weight shifts.
+        const { hips, P } = bram!.userData.motionRig.j;
+        const hanging = hips.worldToLocal(cloth!.getWorldPosition(point));
+        if (!cloth!.visible || hanging.distanceTo(target.set(-0.186, 0.98 - P.hipY, 0.157)) > 0.001) incorrect.add('Cloth missing from belt');
       }
     } else {
       grooming!.sample();
@@ -623,6 +627,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       for (const stream of bucketStreams) if (stream.visible) poured.add(stream);
     }
     if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
+    for (const track of tracks) track.sample(G.time);
     for (const [node, seen] of tasks) {
       const name = node.userData.task;
       if (!name) continue;
@@ -666,6 +671,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (reached.size === round.length) continue;
     faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
   }
+  for (const track of tracks) track.report(measured, faults);
   faults.push(...incorrect);
   laundry?.report(measured, faults);
   service?.report(measured, faults);

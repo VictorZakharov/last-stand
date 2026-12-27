@@ -13,8 +13,8 @@ import { particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
-import { damp, rand } from '../../util';
-import { onStorey, standsAloft } from '../ground';
+import { clamp, damp, rand } from '../../util';
+import { onStorey, setAloft, standsAloft } from '../ground';
 import { lineClear } from '../navigation';
 import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
@@ -302,7 +302,9 @@ class Walker {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
     }
-    this.facing = damp(this.facing, this.facing + between(this.facing, face), PACE.turn, dt);
+    // Give the trailing foot time to come round during a turn on the spot.
+    const turn = damp(0, between(this.facing, face), PACE.turn, dt);
+    this.facing += clamp(turn, -3 * dt, 3 * dt);
     body.root.position.set(at.x, this.high(), at.z);
     body.root.rotation.y = this.facing;
     if (sentry && this.post) {
@@ -549,10 +551,21 @@ export class Company {
         if ((walker.up > 0) === up) walker.update(dt, t, watched, hour, this.watch);
       }
     };
-    // The foot solver samples the walker's floor even with the hero on the other one.
-    // Finish downstairs for Barley and the horses.
-    onStorey(true, () => floor(true));
-    onStorey(false, () => floor(false));
+    // The keep stacks two sets of walking routes at different heights. A temporary
+    // onStorey lookup doesn't update the floor cached by the engine's leg solver.
+    if (this.built.storey) {
+      try {
+        setAloft(!above);
+        floor(!above);
+      } finally {
+        setAloft(above);
+      }
+      floor(above);
+    } else {
+      // The ward's upper sentries never leave their posts. Only the yard has walkers.
+      onStorey(false, () => floor(false));
+      onStorey(true, () => floor(true));
+    }
     return heroAt;
   }
 }

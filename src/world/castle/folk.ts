@@ -162,6 +162,7 @@ const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new V
 /** The body's posing, over its joints. */
 function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number): Body {
   const gait = new FolkGait(j);
+  if (import.meta.env.DEV) j.root.userData.motionRig = { j, hands, gait };
   const gaze = { turn: 0, pitch: 0 };
   const reach = { L: 0, R: 0 };
   let firstPose = true;
@@ -238,7 +239,8 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     nod = damp(nod, doing.nod ?? 0, 12, dt);
     glance = damp(glance, doing.glance ?? 0, 11, dt);
     if (walks) gait.advance(dt, doing.speed);
-    j.body.position.y = walks ? HIPS_UP : -(doing.sink ?? 0);
+    // As on Odo, leave the legs room to extend on a full stride.
+    j.body.position.y = walks ? HIPS_UP - 0.04 * Math.min(1, gait.speed / 0.5) : -(doing.sink ?? 0);
     if (walks) gait.cycle();
     const still = onWatch && !doing.left && !doing.speed;
     const breath = (1 - gait.amt) * (still ? 0.32 : 1);
@@ -264,7 +266,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     // These rigs have no manually written matrices. Each solver updates its
     // chain on demand. Avoid walking every finger and costume joint twice.
     if (walks) {
-      gait.standOrWalk(gait.stands(doing.speed));
+      gait.standOrWalk(gait.stands(doing.goal ? Math.hypot(doing.goal.x, doing.goal.z) : doing.speed));
       gait.plant(dt, doing.goal);
     }
     arm('L', doing.left, dt, doing.gripped);

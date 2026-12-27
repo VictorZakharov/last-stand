@@ -35,7 +35,10 @@ export function falconHeld(doing: Doing, { action, u }: Routine, dt: number): vo
   bears = damp(bears, FIST.away && action && action !== 'falcon' ? 0 : 1, 4, dt);
   if (action === 'falcon') return;
   bearing.copy(FIST_HELD);
-  if (doing.left) {
+  if (action === 'listen') {
+    // Offer the landing glove outside the line of the returning wing.
+    bearing.set(0.36, 1.21, 0.38);
+  } else if (doing.left) {
     bearing.addScaledVector(doing.left, KEPT).addScaledVector(REST, -KEPT);
     bearing.lerp(doing.left, 1 - bears);
   }

@@ -141,7 +141,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   opening marks includes repeated uses of one uniform.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
-- `company.ts` poses each group on its own floor with `onStorey`. The gallery's page and guard belong under
+- `company.ts` uses `setAloft` in the keep, ending on the hero's floor. A temporary `onStorey` leaves the leg
+  solver's cached relief unchanged. Four folk downstairs took no steps under the gallery. The page and guard belong under
   `shell.storey`, so they disappear with the bridge. The walls' watch stands on the walk, a floor he comes up to.
 - `company.ts` keeps the sentries and Joss quiet at their stops. A glance follows a nearby hero in front,
   in sight and at their height. The road patrol still walks its round. The signal drills run only when

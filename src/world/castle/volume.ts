@@ -45,8 +45,10 @@ export class Volume {
     wrist.z -= 0.095 * Math.sin(Math.PI * this.weight);
     doing.left = wrist;
     doing.look = face.at;
-    doing.lean = 0.21 * this.weight;
-    doing.turn = -0.35 * this.weight;
+    // Bring the shoulder across before the fingertips touch the top edge.
+    const reach = ease(u / 0.25) * ease((2 - u) / 0.35);
+    doing.lean = 0.32 * reach;
+    doing.turn = -0.55 * reach;
     doing.gripped = true;
   }
 

@@ -88,6 +88,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   check and the moments before the right fingertips support the pitcher in the clearance check.
   Upstairs, `bridgecup` faces the page and `bridgerail` shows his left hand from the side. Follow the foot
   back to the shelf. Check clearance as the fingers open too, when they used to pass through the edge.
+- `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.
+  Measure wrist travel in the root frame and toe movement in the world. Count steps as well as slips.
+  A foot solver on the wrong floor may never plant either boot.
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
