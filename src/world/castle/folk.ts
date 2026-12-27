@@ -117,8 +117,9 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   const worn = fist ? gloved : skin;
   const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
   if (id === 'guard') L.vis.name = 'signal hand';
+  if (id === 'page' && import.meta.env.DEV) L.vis.name = 'pitcher hand';
   if (id === 'cook' && import.meta.env.DEV) j.root.userData.bakerHands = [L, R];
-  if ((id === 'housekeeper' || id === 'cook' || id === 'chronicler' || id === 'castellan' || id === 'quartermaster') && import.meta.env.DEV) {
+  if ((id === 'housekeeper' || id === 'cook' || id === 'chronicler' || id === 'castellan' || id === 'quartermaster' || id === 'page') && import.meta.env.DEV) {
     for (const [name, finger] of [['left middle', L.f[1]], ['right middle', R.f[1]],
       ['left index', L.f[0]], ['left thumb', L.thumb], ['right index', R.f[0]]] as const) {
       const tip = finger.j[2];
@@ -160,6 +161,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
   const gait = new FolkGait(j);
   const gaze = { turn: 0, pitch: 0 };
   const reach = { L: 0, R: 0 };
+  let firstPose = true;
   const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
   let lean = 0, turn = 0, roll = 0, nod = 0, glance = 0;
   const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
@@ -170,7 +172,8 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       if (gripped || reach[side] < 0.002) last[side].copy(target);
       else last[side].lerp(target, 1 - Math.exp(-dt * 48));
     }
-    reach[side] = damp(reach[side], target ? 1 : 0, 9, dt);
+    // A tool held at spawn has no previous swing to ease out of.
+    reach[side] = firstPose && target && gripped ? 1 : damp(reach[side], target ? 1 : 0, 9, dt);
     if (reach[side] < 0.002) return;
     const shoulder = side === 'L' ? j.shoulderL : j.shoulderR;
     const elbow = side === 'L' ? j.elbowL : j.elbowR;
@@ -263,6 +266,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     }
     arm('L', doing.left, dt, doing.gripped);
     arm('R', doing.right, dt, doing.gripped);
+    firstPose = false;
   }
   return { root: j.root, j, head, hands, gait, pose };
 }

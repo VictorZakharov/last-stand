@@ -336,6 +336,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   route from the landing, not the holding spot inside the arch, and restore talk only after a morning exit.
 - `serving.ts` seats the pitcher by the handle and aims from the pinched lip. The cup levels follow
   their inner profiles. Leave both full on subsequent rounds and keep the spout up while checking them.
+  Pour across the left palm. With the spout facing directly forward the wrist folded 132 degrees.
+  When checking the handle the right fingers support the foot from below, before the handle turns.
 - `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
   the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
   elbow.

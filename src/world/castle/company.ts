@@ -367,7 +367,7 @@ class Walker {
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
-    if (serving) this.service!.pour(body, routine.u);
+    if (serving) this.service!.hands(body, routine.u);
     if (this.shift === 'work') this.sword?.hands(body);
     if (speaks) this.tellWhere();
   }

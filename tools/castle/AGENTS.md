@@ -73,6 +73,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `service.ts` samples the first 4.5 seconds of `motion` too, since that's when he fills the west cup.
   Follow the outermost vertex above the neck. The belly extends further forward than the spout.
   Check the pitcher mesh against the cup on approach, and return to the filled cup without overflowing it.
+  Look down the handle with `pour`, then at the foot with `jug`. Include the first frame in the wrist
+  check and the moments before the right fingertips support the pitcher in the clearance check.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

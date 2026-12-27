@@ -6,6 +6,7 @@ import { fistReach, hold, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth, TAU } from '../../util';
 import { Laid } from './eased';
 import type { Body, Doing } from './folk';
+import { restOn } from './handwork';
 import { fine } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
@@ -49,8 +50,7 @@ export function pitcher(jug: Node, mats: CastleMats): void {
 }
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));
-const up = V(0, 1, 0), across = V(1, 0, 0), elbow = V(0.3, 0.36, 1);
-const north = new Quat().setFromAxisAngle(up, Math.PI);
+const up = V(0, 1, 0), across = V(1, 0, 0);
 export const SPOUT = V(0, 0.136, BELLY + 0.072);
 
 /** Aim the pitcher from its actual lip. Leave each cup full and just check it on later rounds. */
@@ -65,8 +65,15 @@ export class HallService {
   private readonly grip = new Vec3();
   private readonly offset = new Vec3();
   private readonly rotate = new Quat();
+  private readonly yaw = new Quat();
+  private readonly elbow = new Vec3();
   private readonly lip = new Vec3();
   private readonly water = new Vec3();
+  private readonly base = { at: new Vec3(), normal: V(0, -1, 0) };
+  private readonly fingers = new Vec3();
+  private readonly other = new Vec3();
+  private inspecting = false;
+  private support = 0;
   occupied = false;
 
   constructor(body: Body, room: Node) {
@@ -77,6 +84,11 @@ export class HallService {
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
     this.occupied = false;
+    this.inspecting = action === 'knot';
+    if (this.inspecting) {
+      this.checkHandle(body, u, doing);
+      return true;
+    }
     if (action !== 'serve') {
       this.cup = undefined;
       return false;
@@ -93,10 +105,11 @@ export class HallService {
     doing.look = aim;
     doing.lean = 0.08 + out * (this.filling ? 0.245 : 0.16);
     doing.turn = 0.05 * out;
-    // The page stands at the south end. Turn the spout away from him before tipping it.
-    rotate.setFromAxisAngle(across, tilt).premultiply(north);
+    // Bring the handle out to his left. Pour across his palm instead of bending the wrist backward.
+    rotate.setFromAxisAngle(across, tilt).premultiply(this.yaw.setFromAxisAngle(up, Math.PI - 1.24 * out));
     axis.copy(up).applyQuaternion(rotate);
-    fistReach(body.hands.L, axis, elbow, 0.013, offset);
+    this.elbow.set(0.19 - 0.34 * out, -0.26, 1);
+    fistReach(body.hands.L, axis, this.elbow, 0.013, offset);
     grip.copy(SPOUT).applyQuaternion(rotate).multiplyScalar(-body.root.scale.y).add(aim).sub(offset);
     grip.y += SERVING_CUP.level - aim.y + 0.093 + 0.205 * (1 - tilt / 1.235);
     grip.z += 0.008;
@@ -106,11 +119,42 @@ export class HallService {
     return true;
   }
 
-  pour(body: Body, u: number): void {
+  /** Lift it before sliding the right palm under the foot. Turn the handle to see both joints. */
+  private checkHandle(body: Body, u: number, doing: Doing): void {
+    const { axis, rotate, grip, offset, elbow, other, fingers, base } = this;
+    const lift = ease(u / 0.29) * ease((1 - u) / 0.29);
+    const slide = ease((u - 0.14) / 0.22) * ease((0.86 - u) / 0.22);
+    const turn = -lift * (0.74 + 0.44 * Math.sin(TAU * (u - 0.31)));
+    this.support = ease((u - 0.17) / 0.19) * ease((0.83 - u) / 0.19);
+    this.occupied = lift > 0.05;
+    axis.copy(up);
+    rotate.setFromAxisAngle(up, body.root.rotation.y + turn);
+    // Keep the foot steady while the handle turns around it.
+    body.root.localToWorld(base.at.set(0.056, 1.198, 0.412));
+    grip.set(0, 0.12, -BELLY).applyQuaternion(rotate).multiplyScalar(body.root.scale.y).add(base.at);
+    elbow.set(0.29, 0, -1).transformDirection(body.root.matrixWorld);
+    fistReach(body.hands.L, axis, elbow, 0.013, offset);
+    doing.left = body.root.worldToLocal(grip.sub(offset)).lerp(PITCHER, 1 - lift);
+    const scale = body.root.scale.y * body.hands.R.vis.scale.x;
+    fingers.set(0.78, 0, 0.62).transformDirection(body.root.matrixWorld);
+    other.copy(base.at).addScaledVector(fingers, -0.174 * scale).y -= 0.043 * scale;
+    doing.right = body.root.worldToLocal(other).lerp(NAPKIN, 1 - slide);
+    other.y -= 0.105 * Math.sin(Math.PI * slide);
+    doing.look = body.root.localToWorld(this.aim.copy(grip));
+    doing.lean = 0.115 * lift;
+    doing.turn = -0.08 * lift;
+    doing.gripped = true;
+  }
+
+  hands(body: Body, u: number): void {
     const { axis, jug, stream, water, lip, cup } = this;
     body.j.handL.getWorldQuaternion(jug.quaternion).invert().multiply(this.rotate);
-    hold(body.hands.L, axis, 0.013, elbow);
+    hold(body.hands.L, axis, 0.013, this.elbow);
     seatHeld(body.hands.L, jug, 0.013);
+    if (this.inspecting) {
+      if (this.support) restOn(body.hands.R, this.fingers, this.base, this.support);
+      return;
+    }
     if (!cup || !this.filling || u < 0.3) return;
     const fraction = ease((u - 0.3) / 0.4);
     cup.position.y = SERVING_CUP.level - 0.045 * (1 - fraction);

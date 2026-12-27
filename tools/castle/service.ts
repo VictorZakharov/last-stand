@@ -13,6 +13,11 @@ import { setRelief } from '../../src/world/ground';
 export function hallService(room: Node) {
   const page = room.children.find(n => n.name === 'castle page')!;
   const jug = page.getObjectByName('serving pitcher')!;
+  const hand = page.getObjectByName('pitcher hand')!;
+  let wrist = 0, bent = '', serving = 0;
+  const fingers = ['right index', 'right middle'].map(digit => page.getObjectByName(digit + ' fingertip')!);
+  let handGap = Infinity, handAt = '';
+  let steadied = 0, support = 0, offset = 0, deepest = Infinity;
   const stream = page.getObjectByName('pouring water')!;
   const cups = ['west', 'east'].map(side => ({
     side, liquid: room.getObjectByName(side + ' cup')!, pulses: 0, frames: 0, low: Infinity, high: -Infinity,
@@ -35,6 +40,31 @@ export function hallService(room: Node) {
   let pouring = false, leak = 0;
   function sample() {
     const cup = cups[Number(page.position.x > 0)];
+    v.set(0, -1, 0).applyQuaternion(hand.quaternion).applyQuaternion(hand.parent!.quaternion);
+    const angle = Math.acos(Math.max(-1, Math.min(1, -v.y))) * 180 / Math.PI;
+    if (page.userData.action === 'serve') serving = Math.max(serving, angle);
+    for (const finger of fingers) {
+      jug.worldToLocal(finger.localToWorld(v.set(0, -finger.userData.length, 0)));
+      const radius = Math.hypot(v.x, v.z - 0.1);
+      const distance = Math.max(radius - 0.088, v.y - 0.136, -0.12 - v.y) - finger.userData.radius;
+      if (page.userData.action === 'knot') {
+        deepest = Math.min(deepest, distance);
+        if (page.userData.phase >= 0.36 && page.userData.phase <= 0.64) {
+          steadied++;
+          support = Math.max(support, Math.abs(-0.12 - v.y - finger.userData.radius));
+          offset = Math.max(offset, radius);
+        }
+        continue;
+      }
+      if (distance < handGap) {
+        handGap = distance;
+        handAt = page.userData.task + ' ' + page.userData.phase.toFixed(3);
+      }
+    }
+    if (angle > wrist) {
+      wrist = angle;
+      bent = page.userData.task + ' ' + page.userData.phase.toFixed(3);
+    }
     cup.liquid.getWorldPosition(center);
     cup.low = Math.min(cup.low, center.y);
     cup.high = Math.max(cup.high, center.y);
@@ -75,6 +105,11 @@ export function hallService(room: Node) {
         || c.high > SERVING_CUP.level + 0.001 || c.high - c.low < 0.032) faults.push('Spill or unfilled cup ' + c.side);
     }
     measured.push(`Service pitcher clearance ${clearance.toFixed(4)} ${when}`);
+    measured.push(`Service wrist ${wrist.toFixed(1)} during ${bent}, filling ${serving.toFixed(1)}`);
+    measured.push(`Service free hand clearance ${handGap.toFixed(4)} at ${handAt}`);
+    measured.push(`Service base ${steadied}, gap ${support.toFixed(4)}, radius ${offset.toFixed(4)}, clearance ${deepest.toFixed(4)}`);
+    if (steadied < 28 || support > 0.004 || offset > 0.05 || deepest < -0.003) faults.push('Loose pitcher inspection');
+    if (!(wrist > 0 && wrist < 65 && serving < 45) || handGap < 0.006) faults.push('Serving wrist or free hand');
     if (clearance < 0.008 || !Number.isFinite(clearance)) faults.push('Pitcher through cup');
     if (leak) faults.push('Flow during walk or with the spout up');
   }

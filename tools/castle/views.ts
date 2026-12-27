@@ -179,6 +179,7 @@ export const KEEP_VIEWS: Record<string, View> = {
   hound: near(KEEP_PLACES.hound, [-1.2, 1.1, 2.6], 0.3),
   hooks: { from: [-10.15, 2.06, -9.7], to: [-11.96, 1.24, -8.35], fov: 49 },
   hookwall: { from: [-10.83, 2.64, -6.71], to: [-13.2, 1.55, -10.03], fov: 58 },
+  jug: { from: [-9.24, 1.59, 4.09], to: [-8.28, 1.22, 3.71], fov: 43 },
   kettle: { from: [-13.94, 1.93, 7.72], to: [-14.6, 1.15, 6], fov: 49 },
   kettlerim: { from: [-14.8, 1.58, 6.98], to: [-15.01, 1.02, 6], fov: 46 },
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
