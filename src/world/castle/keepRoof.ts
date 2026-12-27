@@ -1,6 +1,7 @@
 // The keep's roof within its walk: two slopes of slates between crow-stepped gables, dormers in the front one, three stacks of
 // chimneys, and the beacon behind it that's lit when the road is lost. (Its frame: the walk's flags at y = 0.)
 import { KEEP } from '../../data/castlePlan';
+import { SLATED } from '../../data/castleRoof';
 import { Node, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
@@ -14,14 +15,12 @@ import { block, drumStones, put, TEXEL } from './wallwork';
 import { bent, logs, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-/** the roof: half its length and half its depth, how high its eaves are and its ridge over them, and where its middle is (m) */
-const ROOF = { half: 12.7, deep: 8.2, eaves: 0.9, rise: 6.4, z: 2.2 };
 /** its slates: broader than a shed's, as it's seen from the ward at the nearest */
 const BROAD = { wide: 0.62, shows: 0.44, thick: 0.022 };
 
 /** A gable's wall, its slopes stepped, `side` of the middle. */
 function gable(node: Node, mats: CastleMats, side: number): void {
-  const { half, deep, eaves, rise } = ROOF;
+  const { half, deep, eaves, rise } = SLATED;
   const wall = framed(node, side * half, 0, 0, (side * Math.PI) / 2);
   const steps = 7;
   for (let k = 0; k < steps; k++) {
@@ -36,7 +35,7 @@ function gable(node: Node, mats: CastleMats, side: number): void {
 
 /** A dormer in the front slope at x: its cheeks, its small gable slated, a leaded light in its face. */
 function dormer(node: Node, mats: CastleMats, x: number, glass: LitMaterial): void {
-  const { deep, eaves, rise } = ROOF;
+  const { deep, eaves, rise } = SLATED;
   const one = framed(node, x, eaves, deep - 1.5);
   const back = (y: number): number => (y / rise) * deep;
   block(one, 1.9, 2.0, 0.24, 0, 0.4, 0, mats.keep);
@@ -69,6 +68,8 @@ function stack(node: Node, mats: CastleMats, x: number, z: number, high: number,
   }
 }
 
+/** where the beacon stands on the north walk (z) */
+export const BEACON = -10.8;
 /** The beacon: a stepped drum, and an iron basket of dry wood on it, laid and never lit. */
 function beacon(node: Node, mats: CastleMats, z: number): void {
   const one = framed(node, 0, 0, z);
@@ -84,12 +85,13 @@ function beacon(node: Node, mats: CastleMats, z: number): void {
   for (const turn of [0, Math.PI / 2]) logs(framed(one, 0, 1.4 + turn * 0.28, 0, turn), mats, 1.05, 3);
 }
 
-/** The roof, all of it. */
-export function keepRoof(parent: Node, mats: CastleMats, glass: LitMaterial): void {
-  const { half, deep, eaves, rise, z } = ROOF;
+/** The roof, all of it: its walk's flags and the beacon under `parent`, the slates and what stands among them under `over`. */
+export function keepRoof(parent: Node, over: Node, mats: CastleMats, glass: LitMaterial): void {
+  const { half, deep, eaves, rise, z } = SLATED;
   slabbed(parent, mats, shapes.plane(KEEP.half * 2 + 0.6, KEEP.deep * 2 + 0.6), 0, 0.002, 0);
-  const node = framed(parent, 0, 0, z);
-  block(node, half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);
+  const node = framed(over, 0, 0, z);
+  // (its walls stay on the walk when the slates are left out from above: he sees what he walks round)
+  block(framed(parent, 0, 0, z), half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);
   const pitch = Math.atan2(rise, deep), long = Math.hypot(rise, deep) + 0.45;
   for (const turn of [0, Math.PI]) {
     const side = framed(node, 0, eaves + rise + 0.1, 0, turn);
@@ -105,5 +107,5 @@ export function keepRoof(parent: Node, mats: CastleMats, glass: LitMaterial): vo
   for (const side of [-1, 1]) gable(node, mats, side);
   for (const x of [-7.6, 0, 7.6]) dormer(node, mats, x, glass);
   for (const [x, at, high, pots] of [[-5.2, -3.4, 7.8, 3], [5.6, -3.4, 7.8, 2], [-14.6, -4.4, 4.6, 2]]) stack(node, mats, x, at, high, pots);
-  beacon(parent, mats, -10.8);
+  beacon(parent, mats, BEACON);
 }

@@ -19,7 +19,7 @@ import { Wall } from '../wall';
 import { stoneAhead } from './ahead';
 import { Company } from './company';
 import { cage } from './fittings';
-import { leadedGlass } from './glazing';
+import { leadedGlass } from './glass';
 import { InnerCut } from './innerCut';
 import { innerWalls, type InnerNodes } from './innerWalls';
 import type { FloorShell } from './keep';

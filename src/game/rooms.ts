@@ -47,7 +47,7 @@ import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom, roomBuildShare } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
-import { finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
+import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -375,6 +375,7 @@ function goIntoRoom(id: RoomId, slot = 0, comes?: Landing): void {
     return;
   }
   leaveTheVillageBehind();
+  cameByStair(comes ? from : null);
   G.arena.showRoom(id);
   showFoes(false);
   // (what each of its rooms shows written as he comes into the house: its rooms are one scene, seen through the doorway)

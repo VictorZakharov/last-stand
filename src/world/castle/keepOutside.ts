@@ -2,9 +2,11 @@
 // windows (keepWindows.ts) are small and barred below, grand on the first floor and square over that, the great door at the
 // head of its steps under a gable between two turrets, what's built out of each side (keepFeatures.ts), the kitchen's door by
 // its own stair in the west, a tower at each corner, and the slated roof within its walk (keepRoof.ts).
-import { BACK, BACK_FOOT, COURT, FRONT, KEEP, STEP, type Frame } from '../../data/castlePlan';
+import { BACK, BACK_FOOT, COURT, FRONT, KEEP, KEEP_ROOF, STEP, type Frame } from '../../data/castlePlan';
+import { OPEN_TOPS, topGap, topOver } from '../../data/castleRoof';
 import { Node, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
 import { railing } from './curtain';
 import { banner, cage } from './fittings';
@@ -15,10 +17,11 @@ import { PORTAL, portal } from './greatDoor';
 import { board, fine, framed, frieze, SECTIONS, stud, trim, turned } from './joinery';
 import { keepRoof } from './keepRoof';
 import type { CastleMats } from './mats';
-import { boxed, cuttable, kept, meetBox, meetDrum, slabbed, type Raising } from './raising';
+import { boxed, cuttable, kept, meetBox, meetDrum, rounded, slabbed, type Cut, type Raising } from './raising';
+import { meetRoof, roofWalk } from './roofWalk';
 import { spout } from './spout';
 import { archLine, moulded } from './stonework';
-import { tower } from './towers';
+import { crown as roundParapet, drumTo, tower, towerDoor } from './towers';
 import { band, battlement, block, corbelTable, drumStones, loop, put, TEXEL } from './wallwork';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -45,8 +48,6 @@ const FACES: readonly Face[] = [
   // --- to the court: the great window over the door; the hall's pairs and a gallery to the west, the solar's oriel to the east ---
   { turn: 0, out: DEEP, half: HALF - 3.4, broken: MIDDLE.gable - 0.1, buttresses: [-9.7, 7.05], spouts: [-13.6, -5.9, 6.2, 11.4], dressed: (node, mats, glass) => {
     greatWindow(node, mats, 8.75, glass);
-    for (const side of [-1, 1]) tourelle(node, mats, side * MIDDLE.turret);
-    steppedGable(node, mats, MIDDLE.gable);
     for (const x of [-7.4, -12.1]) barred(node, mats, x, SILL.ground);
     twinWindow(node, mats, -7.35, SILL.first, 0.98, 2.2, glass, [blades, sheaf, star]);
     twinWindow(node, mats, -12.05, SILL.first, 0.98, 2.2, glass, [harp, horseshoe, crown]);
@@ -191,27 +192,58 @@ function backStair(raising: Raising, up: Node): void {
   for (const side of [-1, 1]) board(door, 0.28, spring, 0.2, side * (wide + 0.12), 0, 0.03, mats.trim, { ease: 0.025, texel: TEXEL });
 }
 
-/** A tower at one of its corners, `risen` over the others, strings and loops at the storeys, a cone over it where it's
- *  `roofed`. */
-function turret(raising: Raising, up: Node, foot: Node, x: number, z: number, roofed: boolean, risen: number): void {
+/** Something of the keep's that stands over its roof's walk: a part of its own, left out while it hides whoever is up there, and
+ *  with the keep. */
+function risen(raising: Raising, keep: Node, name: string, outline: Cut['outline'], high: number): Node {
+  const node = cuttable(raising, name, KEEP_AT, outline, KEEP_ROOF + high);
+  raising.cuts[raising.cuts.length - 1].on = keep;
+  return framed(node, 0, COURT, 0);
+}
+
+/** A tower at the corner to (sx, sz): open at its top with its own parapet, up steps from the walk, or under a cone a little
+ *  way over it (no two alike: the one by the garden stands over them all). */
+function turret(raising: Raising, keep: Node, up: Node, foot: Node, sx: -1 | 1, sz: -1 | 1): void {
   const { mats } = raising;
-  const { r } = KEEP.turret;
+  const { turret: { x: across, z: down, r } } = KEEP;
+  const [x, z] = [sx * across, sz * down];
   const node = framed(up, x, 0, z);
-  tower(node, r, HIGH + 1.4 + risen, mats, roofed);
-  for (const y of STRINGS) band(node, mats, r, y, 0.1, 0.2);
   const out = Math.atan2(x, z);
+  const open = OPEN_TOPS.find((top) => top.sx === sx && top.sz === sz);
+  if (open) {
+    const floor = HIGH + topOver(open);
+    drumTo(node, mats, r, floor, [-0.95, 0, 0.95].map((off) => out + off), 0);
+    // (its steps come in along the parapet, toward the keep's middle)
+    const { aside, piers } = topGap(open);
+    roundParapet(node, mats, r + 0.13, floor, (px, pz) => Math.abs(px - aside) < 1.3 && pz * sz < 0, (px, pz, way, long) => {
+      meetBox(raising, { x: KEEP.x + x + px, z: KEEP.z + z + pz, turn: way }, 'castle keep turret parapet',
+        { x: [-long / 2, long / 2], y: [0, KEEP_ROOF + topOver(open) + 1.2], z: [-0.24, 0.24] }, { aloft: true, line: true });
+    });
+    for (const [px, pz] of piers) {
+      meetBox(raising, { x: KEEP.x + x + px, z: KEEP.z + z + pz, turn: 0 }, 'castle keep turret pier',
+        { x: [-0.25, 0.25], y: [0, KEEP_ROOF + topOver(open) + 1.2], z: [-0.24, 0.24] }, { aloft: true, line: true });
+    }
+  } else {
+    const over = sx > 0 ? 4.1 : 1.4;
+    const name = `castle keep turret ${sx > 0 ? 'east' : 'west'}`;
+    tower(node, framed(risen(raising, keep, name, rounded(r + 0.5, x, z), over + 9), x, 0, z), r, HIGH + over, mats);
+    // (its door onto the walk, shut)
+    towerDoor(framed(node, -Math.sin(out) * (r - 0.03), HIGH, -Math.cos(out) * (r - 0.03), out + Math.PI), mats);
+    meetDrum(raising, 'castle keep turret', KEEP.x + x, KEEP.z + z, r + 0.05, KEEP_ROOF + over + 6, true);
+  }
+  for (const y of STRINGS) band(node, mats, r, y, 0.1, 0.2);
   for (const y of [2.6, 11.9]) for (const off of [-0.95, 0, 0.95]) loop(framed(node, 0, 0, 0, out + off), mats, 0, y, r + (y < 4 ? 0.0 : -0.008));
   put(foot, drumStones(r + 0.36, r + 0.36, FOOT - 0.05), mats.wall, x, FOOT / 2 - 0.025, z);
   put(foot, drumStones(r + 0.03, r + 0.4, 0.24), mats.trim, x, FOOT + 0.06, z);
-  meetDrum(raising, 'castle keep turret', KEEP.x + x, KEEP.z + z, r + 0.36, COURT + HIGH + 2.6 + risen);
+  meetDrum(raising, 'castle keep turret', KEEP.x + x, KEEP.z + z, r + 0.36, KEEP_ROOF + 2.6, false);
 }
 
 /** The keep. */
-export function* keepOutside(raising: Raising, glass: LitMaterial): Generator<void, Node, undefined> {
+export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Obstacle[]): Generator<void, Node, undefined> {
   const { mats } = raising;
   const { turret: { x: cornerX, z: cornerZ, r } } = KEEP;
   const top = COURT + HIGH;
-  const cut = cuttable(raising, 'castle keep', KEEP_AT, boxed(-cornerX - r, cornerX + r, -cornerZ - r, cornerZ + r), top + 6);
+  // (as high as its parapet, so it stays while he's on its roof: what stands over that goes alone, `risen`)
+  const cut = cuttable(raising, 'castle keep', KEEP_AT, boxed(-cornerX - r, cornerX + r, -cornerZ - r, cornerZ + r), top + 1.3);
   const up = framed(cut, 0, COURT, 0);
   const foot = framed(kept(raising, 'castle keep foot', KEEP_AT), 0, COURT, 0);
   // --- its foot, which stays: the splayed plinth and the ground floor's flags over it ---
@@ -264,16 +296,26 @@ export function* keepOutside(raising: Raising, glass: LitMaterial): Generator<vo
     yield;
   }
   block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep);
+  // --- the front's middle: a gable between two turrets, over the walk ---
+  const middleWide = MIDDLE.turret + 1.1;
+  const gable = framed(risen(raising, cut, 'castle keep gable', boxed(-middleWide, middleWide, DEEP - 0.9, DEEP + 1.1), 5.5), 0, 0, DEEP);
+  for (const side of [-1, 1]) {
+    tourelle(gable, mats, side * MIDDLE.turret);
+    meetDrum(raising, 'castle keep gable', KEEP.x + side * MIDDLE.turret, KEEP.z + DEEP + 0.12, 1.02, KEEP_ROOF + 5.4, true);
+  }
+  steppedGable(gable, mats, MIDDLE.gable);
   backStair(raising, up);
   yield;
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    // (no two alike: the one by the garden stands over them all, the kitchens' is slated too)
-    turret(raising, up, foot, x * cornerX, z * cornerZ, x * z > 0, x > 0 && z > 0 ? 2.7 : x < 0 && z > 0 ? -0.35 : 0);
-  }
+  for (const sx of [-1, 1] as const) for (const sz of [-1, 1] as const) turret(raising, cut, up, foot, sx, sz);
   yield;
-  keepRoof(framed(up, 0, HIGH, 0), mats, glass);
+  const walk = framed(up, 0, HIGH, 0);
+  const slates = framed(risen(raising, cut, 'castle keep slates', boxed(-13.1, 13.1, -6.4, 10.8), 9.5), 0, HIGH, 0);
+  keepRoof(walk, slates, mats, glass);
+  yield;
+  roofWalk(raising, walk, slates, obstacles);
+  meetRoof(raising);
   // --- what's met of it, on the ground and from the walls: its walls, the door shut in its portal, the portal's piers ---
-  meetBox(raising, KEEP_AT, 'castle keep', { x: [-HALF - 0.36, HALF + 0.36], y: [0, top + 1.2], z: [-DEEP - 0.36, DEEP + 0.02] });
+  meetBox(raising, KEEP_AT, 'castle keep', { x: [-HALF - 0.36, HALF + 0.36], y: [0, top + 1.2], z: [-DEEP - 0.36, DEEP + 0.02] }, { aloft: false });
   const plinth: Frame = { ...KEEP_AT, z: KEEP.z + DEEP };
   for (const side of [-1, 1]) {
     meetBox(raising, plinth, 'castle keep', { x: side > 0 ? [FRONT.half, HALF] : [-HALF, -FRONT.half], y: [0, COURT + FOOT], z: [-0.2, 0.36] }, { aloft: false });

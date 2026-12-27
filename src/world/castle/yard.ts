@@ -4,6 +4,7 @@
 // stood round by what's drawn of it (world/solids.ts), so a body walks between them.
 import { ARCH, PLACES } from '../../data/castle';
 import { COURT, inFrame, KEEP, WALLS } from '../../data/castlePlan';
+import { OPEN_TOPS, topOver } from '../../data/castleRoof';
 import { Node, Vec3, type Geometry, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
@@ -215,8 +216,8 @@ function well(yard: Yard): void {
 /** the stretches a banner hangs on, inside: how far along, and how long it is (m) */
 const HUNG: readonly (readonly [nth: number, share: number, long: number])[] = [[7, 0.5, 2.3], [9, 0.3, 2.3], [4, 0.8, 1.9],
   [8, 0.3, 2.3], [0, 0.35, 2.3], [1, 0.4, 2.3]];
-/** the ring's open towers a pennant flies from, and the keep's turrets that have one (which side of its middle, x and z) */
-const FLOWN = [0, 3, 5, 8], KEEP_FLOWN = [[-1, 1], [1, -1]] as const;
+/** the ring's open towers a pennant flies from (the keep's open turrets have one each) */
+const FLOWN = [0, 3, 5, 8];
 
 /** A pennant on a pole `high`, its foot at (x, y, z) of `parent`, turning in the wind. */
 function pennant(parent: Node, { mats, updaters }: Yard, x: number, y: number, z: number, high: number): void {
@@ -247,7 +248,10 @@ function banners(yard: Yard, ward: Ward): void {
     const tower = ward.cuts.find(({ name }) => name === `castle tower ${nth}`)!.node;
     pennant(tower, yard, Math.sin(nth) * 1.4, WALLS.top, Math.cos(nth) * 1.4, 4.2);
   }
-  for (const [x, z] of KEEP_FLOWN) pennant(ward.keep, yard, x * KEEP.turret.x, COURT + KEEP.floor + KEEP.roof + 1.4, z * KEEP.turret.z, 5.2);
+  for (const top of OPEN_TOPS) {
+    const { turret: { x, z }, floor, roof } = KEEP;
+    pennant(ward.keep, yard, top.sx * (x - 0.5), COURT + floor + roof + topOver(top), top.sz * (z + 2.25), 5.2);
+  }
 }
 
 /** where the ward's lamps stand: two at the foot of the keep's steps, two on the way in from the gate, one beside the arch's

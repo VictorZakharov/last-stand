@@ -96,7 +96,7 @@ function build(part: Part): Pieces {
   } else if (part === 'gates' || part === 'quarters') {
     for (const _ of wardStone(part, raising)) { /* preserve recipe order */ }
     if (part === 'quarters') {
-      const steps = keepOutside(raising, mats.leaded);
+      const steps = keepOutside(raising, mats.leaded, yard.obstacles);
       let step = steps.next();
       while (!step.done) step = steps.next();
       keep = step.value;

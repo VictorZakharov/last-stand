@@ -1,7 +1,8 @@
 // Every tread counts. Compare both grids with the original four-corners-and-centre sampler.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groundAt, walkAt } from '../../../src/data/castlePlan.ts';
+import { groundAt } from '../../../src/data/castlePlan.ts';
+import { aloftAt } from '../../../src/data/castleRoof.ts';
 import { wardRelief } from '../../../src/world/castle/wardFloors.ts';
 
 test('Highwarden keeps both floors of the original walk grid', (t) => {
@@ -25,5 +26,5 @@ test('Highwarden keeps both floors of the original walk grid', (t) => {
     }
   };
   check(heights, groundAt);
-  check(upper.heights, (x, z) => walkAt(x, z) ?? groundAt(x, z));
+  check(upper.heights, (x, z) => aloftAt(x, z) ?? groundAt(x, z));
 });

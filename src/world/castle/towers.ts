@@ -24,23 +24,24 @@ function merlon(node: Node, mats: CastleMats, long: number, high: number, slit: 
   }
 }
 
-/** A round tower `r` across its shaft's half and `high` to its crown, `roofed` with a cone of slates: one that's only looked at. */
-export function tower(parent: Node, r: number, high: number, mats: CastleMats, roofed: boolean): void {
+/** A round tower `r` across its shaft's half and `high` to its crown under a cone of slates: one that's only looked at. Its
+ *  crown and all over it go to `over`. */
+export function tower(parent: Node, over: Node, r: number, high: number, mats: CastleMats): void {
   put(parent, drumStones(r + 0.02, r + 0.35, 1.3), mats.wall, 0, 0.65, 0);
   put(parent, drumStones(r, r, high - 1.3), mats.wall, 0, 1.3 + (high - 1.3) / 2, 0);
   band(parent, mats, r, 1.32, 0.11, 0.22);
   band(parent, mats, r, high * 0.44 + 1.2);
   // --- its crown, out on its corbels ---
   const out = r + 0.34;
-  roundCorbels(parent, mats, r, high + 0.36, 0.3);
-  put(parent, drumStones(out, out, 0.74), mats.wall, 0, high + 0.7, 0);
-  band(parent, mats, out, high + 0.42, 0.06, 0.14);
+  roundCorbels(over, mats, r, high + 0.36, 0.3);
+  put(over, drumStones(out, out, 0.74), mats.wall, 0, high + 0.7, 0);
+  band(over, mats, out, high + 0.42, 0.06, 0.14);
   const merlons = Math.round((TAU * (r + 0.2)) / (MERLON.long + MERLON.gap));
   for (let k = 0; k < merlons; k++) {
     const angle = (TAU * k) / merlons, mid = r + 0.13;
-    merlon(framed(parent, Math.sin(angle) * mid, high + 1.05, Math.cos(angle) * mid, angle), mats, MERLON.long, MERLON.high, k % 2 > 0);
+    merlon(framed(over, Math.sin(angle) * mid, high + 1.05, Math.cos(angle) * mid, angle), mats, MERLON.long, MERLON.high, k % 2 > 0);
   }
-  if (roofed) cap(parent, r - 0.25, high + 1.05, r * 1.75, mats);
+  cap(over, r - 0.25, high + 1.05, r * 1.75, mats);
   for (let k = 0; k < 4; k++) loop(framed(parent, 0, 0, 0, (TAU * k) / 4 + Math.PI / 4), mats, 0, high * 0.44 + 1.62, r - 0.008);
 }
 
@@ -82,10 +83,11 @@ export function crown(parent: Node, mats: CastleMats, out: number, y: number, op
   }
 }
 
-/** A drum of the ring's from the ground to a floor at `floor`, crowned on corbels: its foot, its loops, its flags. */
-export function drumTo(parent: Node, mats: CastleMats, r: number, floor: number, looped: readonly number[]): void {
-  put(parent, drumStones(r + 0.02, r + 0.35, 1.3), mats.wall, 0, STUMP + 0.65, 0);
-  const foot = STUMP + 1.3;
+/** A drum from `from` over the ground (the ring's stand on their stumps) to a floor at `floor`, crowned on corbels: its foot, its
+ *  loops, its flags. */
+export function drumTo(parent: Node, mats: CastleMats, r: number, floor: number, looped: readonly number[], from = STUMP): void {
+  put(parent, drumStones(r + 0.02, r + 0.35, 1.3), mats.wall, 0, from + 0.65, 0);
+  const foot = from + 1.3;
   put(parent, drumStones(r, r, floor - 0.5 - foot), mats.wall, 0, (floor - 0.5 + foot) / 2, 0);
   band(parent, mats, r, foot + 0.02, 0.11, 0.22);
   band(parent, mats, r, floor * 0.6);
@@ -97,18 +99,8 @@ export function drumTo(parent: Node, mats: CastleMats, r: number, floor: number,
   for (const way of looped) loop(framed(parent, 0, 0, 0, way), mats, 0, floor * 0.6 + 0.4, r - 0.008);
 }
 
-/** The roofed storey of a tower the walk goes by: its door to the walk, a loop either side, its cone over all. */
-function storey(node: Node, mats: CastleMats, y: number): void {
-  const { upper: r } = TOWER;
-  const high = 4.1;
-  put(node, drumStones(r, r, high), mats.wall, 0, y + high / 2, 0);
-  band(node, mats, r, y + 2.75, 0.07, 0.16);
-  roundCorbels(node, mats, r, y + high + 0.02, 0.26);
-  put(node, drumStones(r + 0.28, r + 0.28, 0.36), mats.wall, 0, y + high + 0.18, 0);
-  cone(node, r + 0.1, y + high + 0.36, 4.3, mats);
-  // (its door on the walk's side, shut)
-  const door = framed(node, 0, y, 0, Math.PI);
-  const face = framed(door, 0, 0, r - 0.05);
+/** A tower's small door, shut, in its case (its frame: the drum's face at z = 0, out to +z). */
+export function towerDoor(face: Node, mats: CastleMats): void {
   const [half, spring] = [0.44, 1.42];
   put(face, opening(half + 0.02, spring), mats.dark, 0, 0.02, 0.055).castShadow = false;
   for (let k = 0; k < 4; k++) board(face, half / 2 - 0.012, spring + 0.3, 0.05, (k - 1.5) * (half / 2), 0.03, 0.07, mats.planks, { ease: 0.008 });
@@ -118,6 +110,19 @@ function storey(node: Node, mats: CastleMats, y: number): void {
   }
   put(face, moulded(archLine(half + 0.1, spring), [[-0.12, 0], [-0.12, 0.13], [0, 0.17], [0.12, 0.13], [0.12, 0]], 14), mats.trim, 0, 0, 0);
   for (const side of [-1, 1]) board(face, 0.24, spring, 0.17, side * (half + 0.1), 0, 0.02, mats.trim, { ease: 0.02, texel: TEXEL });
+}
+
+/** The roofed storey of a tower the walk goes by: its door to the walk, a loop either side, its cone over all. */
+function storey(node: Node, mats: CastleMats, y: number): void {
+  const { upper: r } = TOWER;
+  const high = 4.1;
+  put(node, drumStones(r, r, high), mats.wall, 0, y + high / 2, 0);
+  band(node, mats, r, y + 2.75, 0.07, 0.16);
+  roundCorbels(node, mats, r, y + high + 0.02, 0.26);
+  put(node, drumStones(r + 0.28, r + 0.28, 0.36), mats.wall, 0, y + high + 0.18, 0);
+  cone(node, r + 0.1, y + high + 0.36, 4.3, mats);
+  // (its door on the walk's side)
+  towerDoor(framed(framed(node, 0, y, 0, Math.PI), 0, 0, r - 0.05), mats);
   for (const way of [Math.PI * 0.62, -Math.PI * 0.62, 0]) loop(framed(node, 0, 0, 0, way), mats, 0, y + 1.1, r - 0.008);
 }
 

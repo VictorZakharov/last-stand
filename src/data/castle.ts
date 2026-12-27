@@ -7,8 +7,9 @@
 // Its plan (the ring of walls, the two courts, the keep) is data/castlePlan.ts: x east, z south, y up from the lower ward.
 
 import {
-  byWall, FRONT, GATE, GATE_AT, inFrame, KEEP, onWatch, RING, ROOFED, WALLS, within, type Frame, type Spot,
+  byWall, FRONT, GATE, GATE_AT, inFrame, KEEP, KEEP_ROOF, onWatch, RING, ROOFED, WALLS, within, type Frame, type Spot,
 } from './castlePlan';
+import { ROOF_ARCHERS, ROOF_WATCH } from './castleRoof';
 import type { VillageObject } from './village';
 
 /** a point of the ward's floor (x, z) */
@@ -222,6 +223,9 @@ export const CASTLE_HANDS: readonly Hand[] = [
   post(standing(GATE.x, GATE.z + 2.6), WALLS.top),
   ...LOOKOUTS.map((frame) => post(frame, WALLS.top, true)),
   ...[-1, 1].map((side) => post(standing(GATE.x + side * GATE.drum.apart, GATE.drum.z + 1.1, side * 0.4), WALLS.top, true)),
+  // the keep's roof, and its open turrets
+  ...ROOF_WATCH.map((frame) => post(frame, KEEP_ROOF)),
+  ...ROOF_ARCHERS.map(({ at, up }) => post(at, up, true)),
   { livery: 'cook', round: [
     by(PLACES.cauldron, -0.97, 0, EAST, 'stir', 24),
     by(PLACES.cauldron, 0.6, 2.8, EAST, 'survey', 7),

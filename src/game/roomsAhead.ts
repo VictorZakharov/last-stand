@@ -359,11 +359,19 @@ function nearDoors(at: RoomId): boolean {
   });
 }
 
+/** the place he came from by one of its stairs, while he's where it brought him (`cameByStair`) */
+let cameFrom: RoomId | null = null;
+/** He's gone from `from` by a stair into another place (null: by any other way). The stair is there to go back by, and what he
+ *  left is no more than was held a moment ago: let go, the keep's upper rooms were handed over again each time he came down
+ *  off its roof. */
+export function cameByStair(from: RoomId | null): void { cameFrom = from; }
+
 /** Whether house `at`'s scene must stay held: shown, opening, a partner in it, a room reached from it shown (the
  *  stone chamber while he's in the Guardian's Deep), he near one of its doors, or a harness keeps it. */
 function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   const here = G.arena.room;
   if (pinned || opening.has(at) || goingInto === at || sameScene(here, at) || nearDoors(at)) return true;
+  if (here && cameFrom && sameScene(cameFrom, at)) return true;
   // (and the one that's reached from: the ward and the keep both, from the keep's second floor and its cellars)
   for (let from = here && HOUSES[here].from; from; from = HOUSES[from].from) if (sameScene(from, at)) return true;
   return partners.some((room) => sameScene(room, at));

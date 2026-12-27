@@ -5,7 +5,7 @@ import { ANVIL_AT, ARRIVE, FALCON_AT, PLACES, STABLE_DEEP, WAY_BACK } from '../.
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
-  byWall, COURT, FRONT, GATE, groundAt, KEEP, KEEP_FLOOR, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
+  byWall, COURT, FRONT, GATE, groundAt, KEEP, KEEP_FLOOR, KEEP_ROOF, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
 } from '../../src/data/castlePlan';
 import { LANDING } from '../../src/world/castle/sweepLine';
 
@@ -48,6 +48,10 @@ function at(frame: Frame, off: [number, number, number], look = 1.1, fov = 40): 
 const seen = (from: Spot, to: Spot, eye = 1.7, look = 1.7, fov = 62): View => ({
   from: [from[0], groundAt(...from) + eye, from[1]], to: [to[0], groundAt(...to) + look, to[1]], fov,
 });
+/** A view from the keep's roof, over the shoulder of who stands at `left` and `out` of its middle. */
+function roofView([left, out]: readonly [number, number], to: [number, number, number], fov = 66): View {
+  return { from: [KEEP.x + left, KEEP_ROOF + 1.9, KEEP.z + out], to, fov, stands: KEEP_ROOF, up: true };
+}
 /** A view from the walk by the `nth` stretch, `along` it, to a spot. */
 function walk(nth: number, along: number, to: [number, number, number], fov = 66): View {
   const { x, z } = byWall(nth, along, 0.2);
@@ -136,6 +140,18 @@ export const VIEWS: Record<string, View> = {
   topkitchen: over(-25, -20, 1),
   topnear: over(-9, 9, 0.6),
   topnorth: over(6, -48.6, 1),
+  roofbeacon: roofView([-9.5, -9.2], [6, KEEP_ROOF + 1.2, KEEP.z - 11]),
+  roofbench: roofView([-16.8, -1.0], [-13.4, KEEP_ROOF + 0.6, KEEP.z + 5.4]),
+  roofeast: roofView([14.2, 10.6], [16.6, KEEP_ROOF + 1.4, KEEP.z - 14]),
+  roofgable: roofView([10.6, 12.4], [-6, KEEP_ROOF + 1.6, KEEP.z + 13.2]),
+  roofhatch: roofView([-5.2, -8.4], [-8.2, KEEP_ROOF + 0.3, KEEP.z - 12.4]),
+  rooftop: { from: [0, 46, -8], to: [0, KEEP_ROOF, KEEP.z], fov: 60, up: true, stands: KEEP_ROOF },
+  roofward: roofView([8.2, 11.4], [6, 4, KEEP.z + 44]),
+  roofturret: { from: [KEEP.x + 15.4, KEEP_ROOF + 3.7, KEEP.z - 11.6], to: [KEEP.x + 19.6, KEEP_ROOF + 2.6, KEEP.z - 16.4], fov: 70, up: true, stands: KEEP_ROOF + 1.8 },
+  roofwest: roofView([-15.4, -9.4], [-16.6, KEEP_ROOF + 1.4, KEEP.z + 13]),
+  toproof: over(KEEP.x - 5, KEEP.z - 10.2, 1, KEEP_ROOF),
+  toproofeast: over(KEEP.x + 15, KEEP.z - 6, 1, KEEP_ROOF),
+  toproofgable: over(KEEP.x + 1, KEEP.z + 12.6, 1, KEEP_ROOF),
   topwalkeast: over(byWall(5, 11, 0.2).x, byWall(5, 11, 0.2).z, 1, WALLS.walk),
   topwalknorth: over(byWall(8, 11, 0.2).x, byWall(8, 11, 0.2).z, 1, WALLS.walk),
   topwalksouth: over(byWall(3, 12, 0.2).x, byWall(3, 12, 0.2).z, 1, WALLS.walk),

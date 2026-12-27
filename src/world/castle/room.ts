@@ -5,7 +5,8 @@
 // the whole ward. Assembled on the page from worker batches and live pieces.
 import { PLACES, WAY_BACK } from '../../data/castle';
 import { GARDEN } from '../../data/castleGarden';
-import { COURT, groundAt, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
+import { COURT, groundAt, KEEP_ROOF, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
+import { ROOF_LANTERNS } from '../../data/castleRoof';
 import { viewMode } from '../../core/renderer';
 import { RUST } from '../../engine';
 import { Maths, Mesh, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
@@ -70,7 +71,7 @@ class WardWall extends Wall {
 }
 /** the sun's shadows drawn over the ward and the garden both */
 const SUN = { x: 14, z: -14, reach: 56 };
-/** how many of the ward's lamps' lights go with him to the garden */
+/** how many of the ward's lamps' lights go with him to the garden, or up onto the keep's roof */
 const LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
@@ -252,6 +253,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
 
   const homes = lamps.map((lamp) => lamp.position.clone());
   const lanterns = garden.lanterns.map((spot) => spot.clone().setY(spot.y + COURT));
+  const roofLanterns = ROOF_LANTERNS.map(([x, z]) => new Vec3(x + 0.4, KEEP_ROOF + 1.5, z + 0.45));
   let strength = LAMP.intensity;
   /** where he stands, his feet's height among it */
   const himAt = (): Vec3 => G.player?.obj?.position ?? NOWHERE;
@@ -259,11 +261,13 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
    *  so turning round under the arch exactly retraces the same light levels. */
   const lightGarden = (): void => {
     const progress = (G.player?.pos.x ?? 0) - POSTERN_AT.x;
+    // (come to by a stair of the keep's: he's there or he isn't)
+    const onRoof = himAt().y > KEEP_ROOF - 1;
     lamps.forEach((lamp, k) => {
       if (k >= LIT_THERE) { lamp.intensity = strength; return; }
       const delta = progress + 1.35 - 0.9 * k;
-      const place = delta > 0 ? lanterns[k] : homes[k];
-      lamp.intensity = strength * Maths.smoothstep(Math.abs(delta), 0.03, 2.5);
+      const place = onRoof ? roofLanterns[k] : delta > 0 ? lanterns[k] : homes[k];
+      lamp.intensity = strength * (onRoof ? 1 : Maths.smoothstep(Math.abs(delta), 0.03, 2.5));
       if (!lamp.position.equals(place)) {
         lamp.position.copy(place);
         lamp.updateMatrixWorld(true);

@@ -10,7 +10,10 @@ import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
 import { bedPieces, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
-import { byWall, GATE, GATE_AT, POSTERN, RING, ROOFED, STRETCHES, WALLS } from '../../src/data/castlePlan';
+import {
+  byWall, GATE, GATE_AT, KEEP as KEEP_PLAN, KEEP_ROOF, POSTERN, RING, ROOFED, STRETCHES, WALLS,
+} from '../../src/data/castlePlan';
+import { ON_ROOF, OPEN_TOPS } from '../../src/data/castleRoof';
 import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
 import { resolveWorld } from '../../src/world/collision';
@@ -180,12 +183,33 @@ function walkCheck(room: Room, parts: readonly Part[], place: PlaceId, ground: L
   const below = walkFloor(room, parts, ground, place, false);
   if (!upperFloor()) return below;
   setAloft(true);
-  const above = onStorey(true, () => walkFloor(room, parts, laidOn(parts, inside, true), place, true));
+  const above = onStorey(true, () => {
+    const laid = laidOn(parts, inside, true);
+    if (inside) return [walkFloor(room, parts, laid, place, true)];
+    // (no stair of the ward's joins the walls' walk to the keep's roof: each is walked by itself)
+    return [false, true].map((onRoof) => walkFloor(room, parts, { ...laid, past: [...laid.past, ...otherThan(onRoof)] }, place, true, onRoof));
+  });
   setAloft(false);
   return {
-    lines: [...below.lines, ...above.lines.map((line) => `upstairs: ${line}`), ...climbed()],
-    floor: [below.floor[0] + above.floor[0], below.floor[1] + above.floor[1]],
+    lines: [...below.lines, ...above.flatMap(({ lines }) => lines).map((line) => `upstairs: ${line}`), ...climbed()],
+    floor: [0, 1].map((nth) => [below, ...above].reduce((sum, { floor }) => sum + floor[nth], 0)) as [number, number],
   };
+}
+
+/** The ward's upper floor where a walk of it isn't asked to go: off the keep's roof (`onRoof`), or on it. */
+function otherThan(onRoof: boolean): Ground['drawn'] {
+  const { x, z, turret } = KEEP_PLAN;
+  const [across, down] = [turret.x + turret.r + 0.6, turret.z + turret.r + 0.6];
+  const far = reachOf(false);
+  const flat = (x0: number, x1: number, z0: number, z1: number): Ground['drawn'] => {
+    const [a, b, c, d] = [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }];
+    return [[a, b, c], [a, c, d]];
+  };
+  if (!onRoof) return flat(x - across, x + across, z - down, z + down);
+  return [
+    ...flat(-far.x, x - across, -far.z, far.z), ...flat(x + across, far.x, -far.z, far.z),
+    ...flat(x - across, x + across, -far.z, z - down), ...flat(x - across, x + across, z + down, far.z),
+  ];
 }
 
 /** a body's pace as the stairs are climbed, the most it may rise, and the least it must bring him on (m) */
@@ -250,6 +274,11 @@ const WALLS_UP: readonly (readonly [number, number])[] = [
   ...RING.filter((_, nth) => !ROOFED.has(nth) && nth !== GATE_AT),
   [GATE.x, GATE.z],
 ];
+/** Every part of the keep's roof he should get to: each side of its walk, and the open turrets' tops. */
+const ROOF_UP: readonly (readonly [number, number])[] = [
+  [0, KEEP_PLAN.z - 8], [0, KEEP_PLAN.z + 12.4], [16, KEEP_PLAN.z], [-16.6, KEEP_PLAN.z],
+  ...OPEN_TOPS.map(({ sx, sz }) => [KEEP_PLAN.x + sx * KEEP_PLAN.turret.x, KEEP_PLAN.z + sz * KEEP_PLAN.turret.z] as const),
+];
 /** where the ward reaches to, its garden among it, and the keep (m) */
 const reachOf = (inside: boolean): { x: number; z: number } => (inside
   ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: GARDEN.x1 + 0.5, z: 59 });
@@ -291,8 +320,9 @@ function laidOn(parts: readonly Part[], inside: boolean, up: boolean): Laid {
   return { faces, drawn, past };
 }
 
-/** Where a walk of a floor starts: by its door or its arch, on the gallery, on the walls. */
-function startOf(place: PlaceId, up: boolean): FloorPoint {
+/** Where a walk of a floor starts: by its door or its arch, on the gallery, on the walls, by the roof's hatch. */
+function startOf(place: PlaceId, up: boolean, onRoof: boolean): FloorPoint {
+  if (onRoof) return { x: ON_ROOF.x, z: ON_ROOF.z };
   const { ways } = PLACES[place];
   if (ways) return { x: ways[0][0], z: ways[0][1] };
   if (place === 'keep') return up ? { x: 4.9, z: 4 } : { x: 0, z: 10.2 };
@@ -301,11 +331,11 @@ function startOf(place: PlaceId, up: boolean): FloorPoint {
 }
 
 /** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
-function walkFloor(room: Room, parts: readonly Part[], laid: Laid, place: PlaceId, up: boolean): Walked {
+function walkFloor(room: Room, parts: readonly Part[], laid: Laid, place: PlaceId, up: boolean, onRoof = false): Walked {
   const inside = place !== 'ward';
   const { faces, drawn, past } = laid;
   const half = reachOf(inside);
-  const start = startOf(place, up);
+  const start = startOf(place, up, onRoof);
   const walked = walkOver({
     drawn, past, half, from: start, radius: HERO_RADIUS,
     resolve: (at) => {
@@ -334,8 +364,8 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, place: PlaceI
     )),
   ];
   if (up && !inside) {
-    for (const [x, z] of WALLS_UP) {
-      if (!walked.comesTo({ x, z }, 0.9)) lines.push(`out of reach: ${metres(x)}, ${metres(z)}, ${WALLS.walk} m up`);
+    for (const [x, z] of onRoof ? ROOF_UP : WALLS_UP) {
+      if (!walked.comesTo({ x, z }, 0.9)) lines.push(`out of reach: ${metres(x)}, ${metres(z)}, ${onRoof ? KEEP_ROOF : WALLS.walk} m up`);
     }
     return { lines, floor: [walked.open, walked.reached] };
   }

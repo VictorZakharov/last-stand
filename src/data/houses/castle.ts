@@ -6,6 +6,7 @@ import type { House } from '../houses';
 import { GARDEN, GARDEN_FOLK } from '../castleGarden';
 import { ARCH, ARRIVE, CASTLE_FOLK, CASTLE_NAME, folkObjects, KEEP_DOOR, VILLAGE_ARCH, WAY_BACK } from '../castle';
 import { inFrame, KEEP_FLOOR, RING } from '../castlePlan';
+import { ROOF_DOORS } from '../castleRoof';
 
 declare module '../houses' {
   interface RoomIds { castle: true }
@@ -30,5 +31,6 @@ export const HOUSE: House = {
     ...folkObjects([...CASTLE_FOLK, ...GARDEN_FOLK]),
     { id: 'keepDoor', use: 'enter', into: 'castleKeep', at: [...KEEP_DOOR.at], reach: 2, stand: [...KEEP_DOOR.stand],
       floor: KEEP_FLOOR, label: 2.3, tall: 3, name: 'The Keep', verb: 'Enter' },
+    ROOF_DOORS.down,
   ],
 };

@@ -73,7 +73,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
     : yield* buildClimbs(inner, obstacles);
   yield;
   const quarters = yield* join('quarters');
-  const keep = quarters?.keep ?? (yield* keepOutside(inner, glass));
+  const keep = quarters?.keep ?? (yield* keepOutside(inner, glass, obstacles));
   yield;
   const swing = yield* hangEntrance(keep, mats, updaters);
   reached(0.27);
