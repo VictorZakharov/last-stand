@@ -81,8 +81,8 @@ export function hatch(node: Node, mats: CastleMats): void {
   for (let k = 0; k < 5; k++) board(node, 0.196, 0.04, deep * 2, (k - 2) * 0.2, -SHAFT.down - 0.04, 0, mats.boards, { ease: 0.004 });
   // --- the curb on a course of dressed stone, a sill at the head of the flight (dressed with lead, a blank pale strip) ---
   for (const side of [-1, 1]) {
-    board(node, 0.21, 0.07, deep * 2 + 0.42, side * (half + 0.105), 0.003, 0, mats.trim, { ease: 0.016 });
-    board(node, half * 2, 0.068, 0.21, 0, 0.003, side * (deep + 0.105), mats.trim, { ease: 0.016 });
+    board(node, 0.19, 0.07, deep * 2 + 0.42, side * (half + 0.115), 0.003, 0, mats.trim, { ease: 0.016 });
+    board(node, half * 2 + 0.04, 0.068, 0.19, 0, 0.003, side * (deep + 0.115), mats.trim, { ease: 0.016 });
   }
   for (const side of [-1, 1]) board(node, 0.11, CURB.high, deep * 2 + 0.22, side * (half + 0.055), 0.006, 0, mats.timber, { ease: 0.014 });
   board(node, half * 2, CURB.high - 0.004, 0.11, 0, 0.006, deep + 0.055, mats.timber, { ease: 0.014 });
