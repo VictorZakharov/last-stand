@@ -1128,9 +1128,18 @@ export async function runCoop(side, options) {
     // wave has come in yet.
     const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks')
       && !scenarios?.includes('colossus');
-    const start = await startTogether(pair, { ping, jitter }, lines, startCanary);
-    const casting = start.free ? 'free casting' : 'a run\'s costs and cooldowns';
-    lines.push(`the guest practising in its lobby as the host started; in the run: ${casting}`);
+    // The slow-join check permits reaching the fighting phase. This check needs the original countdown.
+    const start = hiddenHost ? await openTogether(pair, { ping, jitter }, lines, false)
+      : await startTogether(pair, { ping, jitter }, lines, startCanary);
+    if (hiddenHost) {
+      await pair.host.bringToFront();
+      await callPage(pair.host, 'coopStart');
+      await pair.until((host, guest) => host.mode === 'run' && guest.mode === 'run'
+        && host.phase === 'countdown' && !host.held, START_FRAMES, 'no shared unheld countdown before hiding');
+    } else {
+      const casting = start.free ? 'free casting' : 'a run\'s costs and cooldowns';
+      lines.push(`the guest practising in its lobby as the host started; in the run: ${casting}`);
+    }
     const problems = [...start.problems];
     if (startCanary) {
       const caught = problems.some((problem) => problem.includes(SLOW_GUEST_CANARY));
@@ -1163,7 +1172,8 @@ export async function runCoop(side, options) {
       return { text: lines.join('\n'), problems };
     }
     if (hiddenHost) {
-      const { started, spawned, unchanged } = await callPage(pair.host, 'coopHiddenHost', { canary });
+      const parkedAt = await callPage(pair.host, 'coopLinkTime');
+      const { started, spawned, unchanged, moving } = await callPage(pair.host, 'coopHiddenHost', { canary });
       const progressed = started && spawned;
       if (canary) {
         const caught = !started && !spawned && unchanged;
@@ -1172,8 +1182,31 @@ export async function runCoop(side, options) {
       } else if (!progressed) {
         problems.push('hidden-host: the wave failed to start and spawn on worker ticks');
       } else {
-        await pair.until((host, guest) => guest.phase === 'fighting', 90, 'the guest never received the wave start');
-        lines.push('worker ticks started the wave and spawned a foe on the hidden host; the guest received the start');
+        const { checkHiddenReports } = await import('./coopHiddenReports.mjs');
+        const reports = [];
+        // The wire clock is parked while the host runs on worker ticks. Exclude ordinary frames after it returns.
+        pair.onSent = (from, sent) => {
+          if (from === 0) reports.push(...sent.filter(message => message.at === parkedAt));
+        };
+        try {
+          const fighting = (_own, guest) => guest.phase === 'fighting';
+          const [own] = await pair.until(fighting, 90, 'the guest never received the wave start');
+          problems.push(...checkHiddenReports(reports, own.slot, moving, lines));
+        } finally {
+          pair.onSent = null;
+        }
+        let first;
+        let moved = false;
+        for (let frames = 0; frames < 120 && !moved; frames += 6) {
+          const [host, guest] = await pair.turn(6);
+          if (!host.out || guest.out || guest.phase !== 'fighting') break;
+          const now = await callPage(pair.guest, 'coopChase', { id: moving });
+          if (!now) continue;
+          first ??= now;
+          moved = Math.hypot(now.x - first.x, now.z - first.z) > 0.15;
+        }
+        if (!moved) problems.push('hidden-host: the guest did not see the chase after host death');
+        else lines.push('worker ticks carried the host through bleed-out, the same foe moved on both games');
       }
       return { text: lines.join('\n'), problems };
     }
