@@ -21,6 +21,19 @@ function headShell(head: Head, lift: number, edge: (around: number) => number): 
   })));
 }
 
+/** Seat a round pattern on the wearer's oval brow. Measure the temples separately from the
+ * forehead and occiput so the lining, brim and its fittings all share the same centre and scale. */
+function hatBlock(head: Head, elevation: number, lining: number) {
+  const front = head.surface(0, elevation, lining), back = head.surface(Math.PI, elevation, lining);
+  const left = head.surface(Math.PI / 2, elevation, lining), right = head.surface(-Math.PI / 2, elevation, lining);
+  const width = (left.x - right.x) * 0.5;
+  const depth = (front.z - back.z) * 0.5;
+  const y = (front.y + back.y + left.y + right.y) * 0.25;
+  const z = (front.z + back.z) * 0.5;
+  const crown = head.surface(0, Math.PI / 2, lining).y - y;
+  return { width: Math.abs(width), depth, y, z, crown };
+}
+
 /** Hair wound up at `back` of a head: two locks coiled in to the middle of it, and the pins that hold them. */
 function coiled(dress: Dress, at: Node, back: Vec3): void {
   const [round, turns] = [0.047, 2.4];
@@ -61,8 +74,9 @@ export function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void
   if (kind === 'cap') {
     for (const lock of head.hair) lock.visible = false;
     dress.add(headShell(head, 11, (a) => lerp(0.52, 0.08, smooth(0.6, 2.4, a))), colour, at);
-    const crown = head.surface(0, 1.5, 24);
-    dress.add(shapes.sphere(0.1, 20, 12).scale(1.16, 0.62, 1.19).translate(crown.x, crown.y - 0.036, crown.z - 0.022), colour, at);
+    const { width, depth, y, z, crown } = hatBlock(head, 0.42, 14);
+    dress.add(shapes.sphere(1, 24, 14).scale(width * 1.14, crown * 0.65, depth * 1.08)
+      .translate(0, y + crown * 0.61, z - 0.009), colour, at);
   } else if (kind === 'kerchief') {
     head.hair.slice(1).forEach((lock) => { lock.visible = false; });
     dress.add(headShell(head, 13, (a) => lerp(0.72, -0.12, smooth(0.7, 2.3, a))), colour, at);
@@ -74,29 +88,30 @@ export function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void
     }
   } else if (kind === 'straw') {
     for (const lock of head.hair.slice(1)) lock.visible = false;
-    const front = head.surface(0, 0.62, 12), back = head.surface(Math.PI, 0.5, 12);
-    const y = (front.y + back.y) / 2 + 0.022, z = (front.z + back.z) / 2 - 0.006;
+    const { width, depth, y, z, crown } = hatBlock(head, 0.46, 16);
+    const fit = (g: Geometry) => g.scale(width / 0.104, (crown + 0.023) / 0.126, depth / 0.107).translate(0, y, z);
     const brim = [[0.232, -0.012], [0.237, -0.004], [0.18, 0.008], [0.128, 0.018], [0.118, 0.07], [0.104, 0.105], [0.06, 0.122], [0, 0.126]];
-    dress.add(shapes.lathe(brim.map(([r, h]) => new Vec2(r, h)), 36).translate(0, y, z), colour, at);
-    dress.add(shapes.lathe([[0.105, 0.004], [0.128, -0.004], [0.232, -0.014]].map(([r, h]) => new Vec2(r, h)), 36).translate(0, y, z), colour, at);
-    dress.add(shapes.cylinder(0.1235, 0.1275, 0.03, 32, 1, true).translate(0, y + 0.034, z), 0x6b2f2a, at);
+    dress.add(fit(shapes.lathe(brim.map(([r, h]) => new Vec2(r, h)), 36)), colour, at);
+    dress.add(fit(shapes.lathe([[0.078, 0.001], [0.105, 0.004], [0.128, -0.004], [0.232, -0.014]].map(([r, h]) => new Vec2(r, h)), 36)), colour, at);
+    dress.add(fit(shapes.cylinder(0.124, 0.13, 0.03, 36, 1, true).translate(0, 0.034, 0)), 0x6b2f2a, at);
   } else if (kind === 'hood') {
     // (down, in a roll round the neck, on the back whatever the head does)
     dress.add(shapes.torus(0.108, 0.036, 10, 28).rotateX(Math.PI / 2 + 0.2).translate(0, 1.492, -0.018), colour, j.root,
       'cloth', (_at, by) => by(j.chest, 1));
   } else {
     for (const lock of head.hair) lock.visible = false;
-    const brim = head.surface(0, 0.42, 14), nape = head.surface(Math.PI, 0.42, 14);
-    const y = (brim.y + nape.y) / 2 + 0.008, z = (brim.z + nape.z) / 2;
-    const profile = [[0.182, -0.03], [0.186, -0.024], [0.128, 0.004], [0.121, 0.02], [0.112, 0.068], [0.078, 0.112], [0.03, 0.134], [0, 0.138]];
-    dress.add(shapes.lathe(profile.map(([r, h]) => new Vec2(r, h)), 32).translate(0, y, z), colour, at, 'metal');
+    const { width, depth, y, z, crown } = hatBlock(head, 0.52, 19);
+    const fit = (g: Geometry) => g.scale(width / 0.106, (crown + 0.035) / 0.138, depth / 0.117)
+      .rotateX(-0.055).translate(0, y, z);
+    const profile = [[0.09, -0.003], [0.178, -0.015], [0.182, -0.009], [0.128, 0.004], [0.121, 0.02], [0.112, 0.068], [0.078, 0.112], [0.03, 0.134], [0, 0.138]];
+    dress.add(fit(shapes.lathe(profile.map(([r, h]) => new Vec2(r, h)), 32)), colour, at, 'metal');
     // (the mail coif under it, round the face)
-    for (const [r, h] of [[0.182, -0.027], [0.124, 0.015], [0.119, 0.031]]) {
-      dress.add(shapes.torus(r, 0.005, 5, 32).rotateX(Math.PI / 2).translate(0, y + h, z), 0xc2924f, at, 'metal');
+    for (const [r, h] of [[0.179, -0.012], [0.124, 0.015], [0.119, 0.031]]) {
+      dress.add(fit(shapes.torus(r, 0.005, 5, 32).rotateX(Math.PI / 2).translate(0, h, 0)), 0xc2924f, at, 'metal');
     }
     for (let k = 0; k < 14; k++) {
       const a = k * TAU / 14;
-      dress.add(shapes.sphere(0.006, 7, 4).translate(0.12 * Math.sin(a), y + 0.025, z + 0.12 * Math.cos(a)),
+      dress.add(fit(shapes.sphere(0.006, 7, 4).translate(0.12 * Math.sin(a), 0.025, 0.12 * Math.cos(a))),
         0xf1c878, at, 'metal');
     }
     dress.add(headShell(head, 9, (a) => lerp(0.55, -0.75, smooth(0.95, 1.4, a))), MAIL, at, 'metal');

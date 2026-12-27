@@ -142,6 +142,10 @@ export const VIEWS: Record<string, View> = {
   smithy: at(PLACES.smithy, [-3, 2.4, 6.4], 1.5, 58),
   spiral: seen([12.6, 9.6], [SPIRALS[0].at.x, SPIRALS[0].at.z], 2.2, 3, 60),
   stable: at(PLACES.stable, [5, 2.4, 8], 1.5, 58),
+  staffstairs: {
+    from: [3.2, COURT + 2.65, FRONT.edge + 6.55],
+    to: [0, COURT + 1.4, FRONT.edge + 1.65], fov: 42,
+  },
   stalls: at(PLACES.provisions, [2, 2.2, 6], 1.4, 58),
   steps: seen([-10, 9], [-5, 2], 1.9, 2.2, 60),
   table: at(PLACES.table, [3.6, 2.6, 3.6]),

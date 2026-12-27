@@ -59,7 +59,12 @@ function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU): Geometry {
   const angles = anglesOf(from, to, !!drape);
   const made = rowsSurface(rows.map(([y, w, d, front]) => angles.map((angle) => {
     const [x, z] = clothAt(angle, y, w, d, drape);
-    return V(x, y, z + front * Math.max(0, Math.cos(angle)) ** 2);
+    // Sweep the ankle-length hems up over the instep. Cut the binding and its braid on the
+    // same curve, fading the extra clearance out below the apron.
+    const toe = Math.max(0, Math.cos(angle));
+    const lift = drape && drape.foot < 0.1
+      ? (0.025 + 0.115 * toe ** 5) * smooth(0.35, drape.foot + 0.045, y) : 0;
+    return V(x, y + lift, z + front * toe ** 2);
   })));
   if (to - from >= TAU - 0.001) closeSeam(made, angles.length);
   if (drape) {
@@ -86,10 +91,25 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
   const { broad: b, hem, flare, woman } = look;
   const hips = 0.95, waist = 1.07;
   const bust = woman ? 0.034 : 0.006, narrow = woman ? 0.88 : 1;
-  /** the back's bones by height, and under the hips each thigh by the side it's on, more the lower */
+  const gown = hem < 0.35;
+  /** A gown rides the rising knee, then falls from it. Share the swing across a wider fold below
+   * the knee and give most of the weight back to the hips at the hem. Never bind a point to more
+   * than four bones, including the apron, braid and cloak that move with the same folds. */
   const follow: Weights = (at, by) => {
+    if (gown && at.y < 0.55) {
+      const shin = smooth(0.55, 0.4, at.y);
+      const drop = smooth(0.4, 0.075, at.y);
+      const span = 0.09 + 0.085 * shin + 0.095 * drop;
+      const left = smooth(-span, span, at.x);
+      by(j.thighL, (1 - shin) * left);
+      by(j.thighR, (1 - shin) * (1 - left));
+      by(j.kneeL, (shin - 0.62 * drop) * left);
+      by(j.kneeR, (shin - 0.62 * drop) * (1 - left));
+      by(j.hips, 0.62 * drop);
+      return;
+    }
     const chest = smooth(1.1, 1.3, at.y), spine = smooth(0.94, 1.08, at.y) * (1 - chest);
-    const low = smooth(0.92, Math.max(hem, 0.55), at.y) * (hem < 0.3 ? 0.78 : 0.97);
+    const low = smooth(0.92, Math.max(hem, 0.55), at.y) * (gown ? 1 : 0.97);
     const left = smooth(-0.09, 0.09, at.x);
     by(j.chest, chest);
     by(j.spine, spine);
@@ -100,7 +120,8 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
     by(j.hips, 1 - chest - spine - (chest === 0 ? low : 0));
   };
   const hang = (y: number): number => (hips - y) / (hips - hem);
-  const skirt: [number, number, number, number][] = [0, 0.2, 0.42, 0.64, 0.84, 1].map((k) => {
+  const sections = gown ? [0, 0.1, 0.21, 0.31, 0.4, 0.5, 0.6, 0.72, 0.84, 1] : [0, 0.2, 0.42, 0.64, 0.84, 1];
+  const skirt: [number, number, number, number][] = sections.map((k) => {
     const y = lerp(hem, hips, k);
     const out = flare * hang(y) ** 0.8;
     // (never less than the thighs in it, however slight they are)
@@ -184,7 +205,6 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
       }), 0x1d3149, 0.0042);
     }
   }
-  const gown = hem < 0.35;
   const armed = inPlate(look);
   const lined = id === 'castellan' || id === 'chronicler' || id === 'page';
   // The shoulder mantle flares over the seam. Raised cords and fitted plates use the
@@ -334,8 +354,14 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
   }
   if (look.over) {
     const { colour, wide, hem: low, bib } = look.over;
-    const lifted = body.filter(([y]) => y < (bib ? 1.4 : waist)).map(([y, w, d, front]) =>
-      [Math.max(y, low), w + 0.012, d + 0.014, front] as const).filter(([y], k, all) => !k || y > all[k - 1][0]);
+    // Start the apron on the skirt at its own height. Moving the widest ankle ring up to
+    // the calf left its lower edge hanging in space, particularly on the linen keeper.
+    const lifted = body.filter(([y]) => y >= low && y < (bib ? 1.4 : waist)).map(([y, w, d, front]) =>
+      [y, w + 0.012, d + 0.014, front] as const);
+    if (lifted[0][0] > low) {
+      const out = flare * hang(low) ** 0.8;
+      lifted.unshift([low, Math.max(0.196 * b, 0.203) + out + 0.012, 0.148 * b + out * 1.12 + 0.014, 0]);
+    }
     dress.add(trunk(lifted, drape, -wide, wide), colour, at, 'cloth', follow);
     for (const side of [-1, 1]) {
       binding(lifted.map(([y, w, d, rise]) => {

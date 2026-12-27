@@ -512,6 +512,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   The one napkin travels from the pitcher arm to the working palm and back. Fold its ends underneath
   before it touches the oak. Check both the lowest hem and the fingertip contact throughout each wipe.
   Straighten the trencher once per visit to the keep, then feel along its edge on following rounds.
+- `tailoring.ts`: share gown folds and trim across both knees. Check the hem on `staffstairs` at dawn.
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
   `castleBodies`, his face's height taken from `castleHeads` (`headOf`): from the floor's, one on the court or the walk was

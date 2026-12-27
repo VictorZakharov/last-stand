@@ -34,8 +34,8 @@ npm run castle -- stride --at 49 --film 5 --hero 0,13 --size 640,400  # side vie
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- exchange --at 43 --film 56 --hero 0,13  # follow the relief from the inner gate to the door and back
 npm run castle -- relief --hour 1.9995 --clock --at 0.5 --film 26 --hero 0,13 --size 640,400 --tag passage  # night watch at two
-npm run castle -- relief --hour 22.9995 --clock --at 12 --film 13 --hero 0,13 --size 640,400 --tag curfew  # Isolde heads in
-npm run castle -- relief --hour 6.4995 --clock --at 0.3 --film 12 --hero 0,13 --size 640,400 --tag dawn    # back to work
+npm run castle -- staffstairs --hour 22.9995 --clock --at 18 --film 13 --hero 0,13 --size 640,400 --tag curfew  # Isolde heads in
+npm run castle -- staffstairs --hour 6.4995 --clock --at 0.3 --film 13 --hero 0,13 --size 640,400 --tag dawn    # back to work
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- --keep dough --film 25 --hero 0,0 --size 640,400 --tag loaf   # the whole stop at the bench
 npm run castle -- --keep doughhooks --at 9 --film 7 --hero 0,0 --size 640,400 --tag roller  # lift and return
