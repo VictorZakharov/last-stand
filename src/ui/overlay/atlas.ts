@@ -3,14 +3,7 @@
 import { overlayAtlas, overlayCanStream, overlayPaint } from '../../engine/overlay';
 import { AtlasRows } from './atlasRows';
 
-/** the atlas's side, px, for each canvas pixel a px of a label's art takes (the canvas's ratio times the UI's scale;
- *  rounded up to a multiple of `SIDE_STEP`, at least `SIDE_MIN`): a label's pixels go with that ratio's square, and
- *  at 2 a heavy fight's 250 floating numbers took more than the 2048 px square the atlas was at any ratio */
-const SIDE_PER_RATIO = 1536;
-const SIDE_MIN = 2048;
-const SIDE_STEP = 512;
-/** the largest side WebGPU promises every device's textures (`maxTextureDimension2D`'s least) */
-const MOST_SIDE = 8192;
+import { growForShelf, sideForLabels, MIN_SIDE, MAX_SIDE } from './atlasSize';
 /** a slot's height rounds up to one of these (px): each shelf of the atlas holds slots of one height (a downed
  *  partner's marker is some 200 px of art, 1000 at an 8K screen's UI scale at 100%) */
 const HEIGHTS = [16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024];
@@ -51,7 +44,7 @@ const shelves: Shelf[] = [];
  *  width: kept for their own width alone, the atlas filled with slots no new one fitted) */
 const spare = new Map<number, Slot[]>();
 let nextY = GUTTER;
-let side = SIDE_MIN;
+let side = MIN_SIDE;
 /** the area of the slots given back, px, and whether a slot was asked for that didn't fit */
 let spareArea = 0;
 /** the area of every slot placed on a shelf (px): less the spare, what's painted in the atlas now */
@@ -64,13 +57,9 @@ let rows = new AtlasRows(side, GUTTER, overlayPaint);
 let warned = false;
 /** what holds the atlas, said in a dev build's error as it fills (the labels': `layer.ts`) */
 export const ATLAS_HELD = { by: (): string => '' };
-/** how many times its ratio's side the atlas is: doubled each time what's shown filled it with nothing to give
- *  back (a guide page's words at a ratio of 1 took more than its 2048 px square, `lab ui --states guideKeys`) */
-let roomier = 1;
-/** the most it doubles: once (a 2048 px square's 16 MB on the GPU made 64; at 8192 it would be 256) */
-const MOST_ROOMIER = 2;
-/** whether a label didn't fit with nothing given back to pack again: the atlas is grown as it's next emptied */
-let cramped = false;
+/** Largest side required by actual shelf exhaustion, independent of the current display ratio. */
+let shelfFloor = MIN_SIDE;
+let pendingSide = 0;
 /** whether it was packed again and no slot given back since: packing it again frees nothing, so a label that finds no
  *  room then wants it grown. Each shelf holds one height, and a pack keeps every height's shelves: with the minimap's
  *  pictures shown (#1255) the village map's four 742 px pictures needed a shelf of 1024 below the 1392 rows packed,
@@ -136,8 +125,10 @@ export function takeSlot(w: number, h: number, drain?: () => void): Slot | null 
       }
       full = true;
       wantedArea = size.w * size.h;
-      if (!crowded()) cramped = roomier < MOST_ROOMIER && side < MOST_SIDE;
-      if (!crowded() && !cramped && !warned && import.meta.env.DEV) {
+      if (!crowded() && side < MAX_SIDE) {
+        pendingSide = Math.max(pendingSide, growForShelf(side, nextY, size.h, GUTTER));
+      }
+      if (!crowded() && !pendingSide && !warned && import.meta.env.DEV) {
         const live = Math.round((100 * (placedArea - spareArea)) / (side * side));
         const wanted = `${w}x${h} wanted`;
         console.error(`overlay: the label atlas is full (${side} px, ${live}% of it shown now, ${wanted}): ${ATLAS_HELD.by()}`);
@@ -162,15 +153,14 @@ const crowded = (): boolean => !packedAsIs && ((full && (spareArea >= REPACK_SPA
 
 /** Whether the atlas should be emptied for every label shown to be painted again: full of slots given back, or
  *  too small for what's shown (grown as it's emptied). */
-export const atlasCrowded = (): boolean => crowded() || cramped;
+export const atlasCrowded = (): boolean => crowded() || pendingSide > 0;
 
 /** Why the atlas would be emptied now, as a harness says it: given back, too small, or none. */
-export const crowdedWhy = (): string => (cramped ? 'too small' : crowded() ? 'full of slots given back' : 'none');
+export const crowdedWhy = (): string => (pendingSide ? 'too small' : crowded() ? 'full of slots given back' : 'none');
 
 /** The atlas's side for labels painted at `ratio` canvas pixels per px of their art. */
 function sideFor(ratio: number): number {
-  const grown = Math.ceil((SIDE_PER_RATIO * ratio) / SIDE_STEP) * SIDE_STEP;
-  return Math.min(MOST_SIDE, Math.max(SIDE_MIN, grown) * roomier);
+  return sideForLabels(ratio, shelfFloor);
 }
 
 /** Whether labels painted at `ratio` want a larger atlas than this one (it's grown for them as it's next packed). */
@@ -183,10 +173,9 @@ export const atlasOutgrown = (ratio: number): boolean => sideFor(ratio) > side;
  * ratio than this one), so they fill no more than `REPACK_LIVE` of it; the next time it's emptied it's the ratio's.
  */
 export function clearAtlas(ratio: number, holds = 0): void {
-  if (cramped) roomier *= 2;
-  cramped = false;
-  const room = Math.ceil(Math.sqrt(holds / REPACK_LIVE) / SIDE_STEP) * SIDE_STEP;
-  const wanted = Math.min(MOST_SIDE, Math.max(sideFor(ratio), room));
+  shelfFloor = Math.max(shelfFloor, pendingSide);
+  pendingSide = 0;
+  const wanted = sideForLabels(ratio, shelfFloor, holds / REPACK_LIVE);
   if (wanted !== side) {
     side = wanted;
     rows = new AtlasRows(side, GUTTER, overlayPaint);
