@@ -1,13 +1,14 @@
 // A full visit to both horses, using the same rig, brush, animation clock and head meshes as the ward.
 import { CASTLE_FOLK } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
-import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
-import { preloadHands } from '../../src/entities/models/hands';
+import { Node, Quat, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
+import { fistOn, preloadHands, type Hand } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
 import { buildHorses } from '../../src/world/castle/horse';
 import { castleMats } from '../../src/world/castle/mats';
+import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 
@@ -37,16 +38,56 @@ export class Grooming {
   private readonly oats: Node;
   private readonly visits = new Map<Node, number[][]>();
   private readonly feed: number[] = [];
+  private readonly cradle: number[] = [];
+  private supportUp = 1;
   private readonly point = new Vec3();
 
   /** Track each tool across the task boundaries at 30 Hz, ignoring the wearer's gait. */
   carry() {
-    const tools = [this.brush, this.pad].map(tool => ({ tool, last: new Vec3() }));
+    const { hips, hipY, L, R } = this.groom.userData.groomHands as { hips: Node; hipY: number; L: Hand; R: Hand };
+    const tools = [this.brush, this.pad].map(tool => ({
+      tool, last: new Vec3(), lastTurn: new Quat(), lastWrist: new Vec3(), held: false, returns: 0,
+    }));
+    const belt = new Vec3(), down = new Vec3(0, -1, 0), wrist = new Vec3(), turn = new Quat();
+    let slip = 0, loose = '', roll = 0, rollAt = '', jump = 0, jumpAt = '', bend = 0, bentAt = '';
+    let release = 0, releaseAt = '';
+    let unsupported = 0;
     let frames = 0, hidden = 0, step = 0, where = '';
     return {
       sample: () => {
-        for (const { tool, last } of tools) {
+        for (const state of tools) {
+          const { tool, last, lastTurn, lastWrist } = state;
+          const pad = tool === this.pad;
+          const hand = pad ? L : R;
+          const label = tool.name + ' at ' + G.time.toFixed(2);
           if (!tool.visible) hidden++;
+          const hook = hips.worldToLocal(tool.getWorldPosition(belt));
+          const fromHook = hook.distanceTo(origin.set(pad ? 0.146 : -0.151, 0.974 - hipY, pad ? 0.151 : 0.184));
+          const grasp = pad ? null : fistOn(hand, tool, 0.016);
+          const gap = grasp ? Math.hypot(grasp.off, grasp.along) :
+            tool.position.distanceTo(origin.set(0, -0.084, -0.038).applyQuaternion(hand.vis.quaternion));
+          if (Math.min(fromHook, gap) > slip) {
+            slip = Math.min(fromHook, gap);
+            loose = label;
+          }
+          const lifted = fromHook > 0.008;
+          if (lifted && (grasp ? grasp.across > 0.03 || grasp.curl < 0.45 :
+            tool.quaternion.angleTo(hand.vis.quaternion) > 0.03)) unsupported++;
+          if (state.held && !lifted) {
+            state.returns++;
+            if (gap > release) { release = gap; releaseAt = label; }
+          }
+          state.held = lifted;
+          this.groom.worldToLocal(tool.parent!.getWorldPosition(wrist));
+          const handStep = lastWrist.distanceTo(wrist);
+          if (frames && handStep > jump) { jump = handStep; jumpAt = label; }
+          lastWrist.copy(wrist);
+          tool.getWorldQuaternion(turn);
+          const angle = lastTurn.angleTo(turn) * 180 / Math.PI;
+          if (frames && angle > roll) { roll = angle; rollAt = label; }
+          lastTurn.copy(turn);
+          const flex = origin.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(tool.parent!.quaternion).angleTo(down) * 180 / Math.PI;
+          if (flex > bend) { bend = flex; bentAt = label; }
           const at = this.groom.worldToLocal(tool.getWorldPosition(this.point));
           const moved = last.distanceTo(at);
           if (frames && moved > step) {
@@ -58,8 +99,13 @@ export class Grooming {
         frames++;
       },
       check: (measured: string[], faults: string[]) => {
+        measured.push(`Groom loose grips ${unsupported} in ${frames} frames`);
         measured.push(`Tools missing ${hidden} times, largest step ${step.toFixed(3)} m, ${where}`);
-        if (hidden || !(step < 0.145)) faults.push('Tool disappeared or jumped between belt and hand');
+        measured.push(`Groom support gap ${slip.toFixed(4)} ${loose}, hand at release ${release.toFixed(4)} ${releaseAt}, returns ${tools.map(t => t.returns)}`);
+        measured.push(`Groom wrist step ${jump.toFixed(4)} ${jumpAt}, bend ${bend.toFixed(1)} ${bentAt}, tool rotation ${roll.toFixed(1)} ${rollAt}`);
+        if (hidden || unsupported || step > 0.085 || roll > 25 || slip > 0.005 || release > 0.012 ||
+          tools[0].returns !== 4 || tools[1].returns !== 1) faults.push('Lost the tool on the way to or from the belt');
+        if (jump > 0.105 || bend > 70) faults.push('Jerky or bent grooming wrist');
       },
     };
   }
@@ -96,15 +142,32 @@ export class Grooming {
       this.feed.push(this.oats.visible ? distance : Infinity);
     }
     // Measure from the end of the draw to the start of the matching return to the belt.
-    if (action !== 'groom' || phase < 0.12 || phase > 0.88) return;
+    if (action !== 'groom') return;
     const head = this.groom.userData.task === 'Groom the grey' ? this.old : this.sorrel;
+    // Leave one second at each end on both horses. Sorrel's visit includes an extra
+    // second to preserve the full stroke while the brush travels back to the pouch.
+    if (Math.min(phase, 1 - phase) * (head === this.old ? 8.6 : 5.625) < 1) return;
     head.updateWorldMatrix(true, true);
+    const hand = this.groom.userData.groomHands.L as Hand;
+    const skin = hand.bareSkin!;
+    hand.vis.updateWorldMatrix(true, true);
+    this.supportUp = Math.min(this.supportUp, direction.set(0, 0, -1).transformDirection(hand.vis.matrixWorld).y);
+    // Measure both surfaces along a vertical through the palm.
+    hand.vis.localToWorld(origin.set(0, -0.09, 0));
+    ray.set(origin, direction.set(0, 1, 0));
+    const chin = ray.intersectObject(head)[0]?.distance ?? Infinity;
+    ray.set(origin.addScaledVector(direction, 0.09), direction.set(0, -1, 0));
+    const skinDepth = ray.intersectObject(skin)[0]?.distance ?? Infinity;
+    this.cradle.push(chin + skinDepth - 0.09);
     const gaps = [-0.057, 0, 0.057].map(row => this.brush.visible ? gap(head, this.brush, row) : Infinity);
     const at = head.worldToLocal(this.brush.localToWorld(this.point.set(0, 0, 0.06)));
     this.visits.get(head)!.push([...gaps, at.z]);
   }
 
   check(measured: string[], faults: string[]): void {
+    const low = Math.min(...this.cradle), high = Math.max(...this.cradle);
+    measured.push(`Groom palm up ${this.supportUp.toFixed(3)}, chin gap ${low.toFixed(4)} to ${high.toFixed(4)} over ${this.cradle.length} frames`);
+    if (this.supportUp < 0.96 || low < -0.008 || high > 0.008) faults.push('Groom hand missed the chin');
     const sweep = this.cleaning.map(sample => sample[0]);
     const width = Math.max(...sweep) - Math.min(...sweep);
     const contacts = this.cleaning.filter(([x, y, ...rows]) => Math.abs(x) < 0.0595 && Math.abs(y) < 0.016
@@ -202,6 +265,7 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
   const measured: string[] = [], faults: string[] = [];
   const step = 1 / 30;
   let last = '';
+  const interrupted = new Set<string>();
   for (let frame = 1; frame <= 60 * 30; frame++) {
     G.time = frame * step;
     const hero = company.heroPosition();
@@ -213,9 +277,29 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
     }
     contact.sample();
     carry.sample();
+    // Interrupt in the middle of a stroke and again on the way back to the pouch.
+    // The action clock pauses but the visitor and the horses keep moving.
+    const { task, action, phase } = groom.userData;
+    if ((action === 'groom' || action === 'brush' || action === 'inspect' || action === 'feed') &&
+      phase > (action === 'feed' || (action === 'groom' && G.time < 10) ? 0.45 : 0.87) && !interrupted.has(task)) {
+      const previous = castleTalk.with;
+      try {
+        castleTalk.with = 'stablehand';
+        interrupted.add(task);
+        for (let i = 0; i < 24; i++) {
+          for (const horse of horses) horse.update(step, G.time, hero, groom, hero);
+          company.update(step, G.time);
+          carry.sample();
+        }
+        if (groom.userData.phase !== phase || groom.userData.task !== task) faults.push('Lost ' + task + ' in conversation');
+      } finally {
+        castleTalk.with = previous;
+      }
+    }
     for (const stance of feet) stance.sample();
   }
   contact.check(measured, faults);
+  if (interrupted.size !== 5) faults.push('Missed grooming interruption');
   carry.check(measured, faults);
   for (const stance of feet) stance.check(measured, faults);
   return { measured, faults };

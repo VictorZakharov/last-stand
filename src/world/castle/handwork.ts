@@ -80,9 +80,12 @@ export function strokeHorse(head: Node, body: Body, routine: Routine, doing: Doi
   along.set(rub ? 0.13 : 0, rub ? 0.5 : 0.85, -1).transformDirection(head.matrixWorld);
   wrist.copy(pad.at).addScaledVector(pad.normal, 0.028).addScaledVector(along, -0.096);
   body.root.worldToLocal(wrist);
-  doing.right = wrist;
-  doing.lean = 0.22 + 0.1 * (1 - path);
-  doing.turn = 0.12 + 0.08 * path;
+  const approach = clamp(Math.min(p, 1 - p) * routine.duration / 0.62, 0, 1);
+  const reach = approach * approach * (3 - 2 * approach);
+  doing.right = wrist.lerp(handAt.set(-0.269, 1.058, 0.282), 1 - reach);
+  doing.left?.lerp(rest, 1 - reach);
+  doing.lean = (0.22 + 0.1 * (1 - path)) * reach;
+  doing.turn = (0.12 + 0.08 * path) * reach;
   doing.look = pad.at;
 }
 
@@ -168,7 +171,7 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     if (horse && !left && action !== 'feed') {
       // Lay each digit against the local tangent instead of closing a fist in midair.
       const distance = body.j.handR.getWorldPosition(handAt).distanceTo(wristWorld.copy(wrist).applyMatrix4(body.root.matrixWorld));
-      const contact = clamp(1 - distance * 6, 0, 1);
+      const contact = clamp(1 - distance * 6, 0, 1) * clamp(Math.min(u, 1 - u) * routine.duration / 0.62, 0, 1);
       if (contact > 0.72) restOn(hand, along, pad, contact);
       else palm(hand, along, pad.normal, contact);
       continue;

@@ -33,6 +33,7 @@ export class Routine {
   name = '';
   action: Action | null = null;
   elapsed = 0;
+  duration = 0;
   u = 0;
   reach = 0;
   focus = false;
@@ -81,13 +82,20 @@ export class Routine {
     const allot = Math.min(stop.secs * 0.55, this.inside ? 5.8 : 8.6);
     const first = engaged.has(list[0][1]) && list.length > 1 ? Math.max(allot, stop.secs / list.length)
       : stop.secs / list.length;
-    const slot = (stop.secs - first) / Math.max(1, list.length - 1);
-    const n = phase < first ? 0 : Math.min(list.length - 1, 1 + Math.floor((phase - first) / slot));
+    // A job can reserve time to fetch and put away its tools. Share the remaining time
+    // between later jobs without moving the departure or shortening the first one.
+    let n = 0, start = 0;
+    this.duration = list[0][4] ?? first;
+    while (n + 1 < list.length && phase >= start + this.duration) {
+      start += this.duration;
+      n++;
+      this.duration = list[n][4] ?? (stop.secs - start) / (list.length - n);
+    }
     const [name, action, amount, marks] = list[n];
     this.name = name;
     this.action = action;
-    this.elapsed = n === 0 ? phase : phase - first - slot * (n - 1);
-    this.u = this.elapsed / (n === 0 ? first : slot);
+    this.elapsed = phase - start;
+    this.u = this.elapsed / this.duration;
     this.reach = amount;
     const deed = tools[action];
     if (deed) {

@@ -9,7 +9,7 @@ export type Action = 'write' | 'dip' | 'read' | 'trace' | 'turnPage' | 'dust' | 
   | 'glove' | 'falcon' | 'prune' | 'snip' | 'level' | 'clean' | 'knot' | 'polish' | 'sight' | 'test' | 'hone'
   | 'fold' | 'press' | 'smooth' | 'pin' | 'stir' | 'season' | 'sample' | 'fan' | 'knead' | 'roll' | 'flour'
   | 'serve' | 'wipe' | 'toast' | 'balance' | 'lift' | 'lower' | 'tip' | 'checkRope' | 'rest';
-export type Job = readonly [name: string, action: Action, reach: number, gesture: Gesture];
+export type Job = readonly [name: string, action: Action, reach: number, gesture: Gesture, seconds?: number];
 type Schedule = readonly (readonly Job[])[];
 type Role = CastleSpeaker | Exclude<Livery, 'guard' | 'recruit'> | 'baker' | 'valet';
 
@@ -176,7 +176,7 @@ const stablehand: Schedule = [
     ['Check the grey’s noseband', 'bridle', 0.07, ['close', 'peer', 'cockR', 'reachR', 'tuck']]],
   [['Brush loose hair from the pad', 'brush', 0.21, ['right', 'pullR', 'followL', 'pullR', 'downR']]],
   [['Offer the chestnut feed', 'feed', 0.28, ['tuck', 'reachL', 'downL', 'peer', 'nod']],
-    ['Comb the second mane', 'groom', 1.36, ['highR', 'peer', 'downR', 'right', 'reachR', 'lift']],
+    ['Comb the second mane', 'groom', 1.36, ['highR', 'peer', 'downR', 'right', 'reachR', 'lift'], 5.625],
     ['Rub under the cheek strap', 'bridle', -0.09, ['downR', 'followL', 'cockR', 'pullR', 'peer']],
     ['Calm the second horse', 'pat', -0.025, ['rise', 'highR', 'reachR', 'pullR', 'downR', 'nod']]],
   [['Whistle for the farrier', 'whistle', 1, ['right', 'rise', 'cockR', 'highL', 'left']],

@@ -24,7 +24,7 @@ import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { GalleryService } from './galleryService';
 import { postOf } from './outfit';
-import { brushReach, inspectBrush, padReach, toolReach } from './groom';
+import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
 import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import { Kettle } from './kettle';
@@ -163,7 +163,8 @@ class Walker {
       FIST.whistle = 0;
       FIST.feed = 0;
     }
-    for (const tool of this.tools) tool.visible = next === 'work';
+    // Tobin takes the two belt tools with him. They stay on the hips on the way to supper.
+    if (this.id !== 'stablehand') for (const tool of this.tools) tool.visible = next === 'work';
     this.stop = 0;
     this.detour = [];
     // Fixed sentries are relieved at the post.
@@ -219,7 +220,8 @@ class Walker {
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
-    const handsFull = hawking || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
+    const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || this.routine.action === 'feed');
+    const handsFull = grooming || hawking || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
@@ -295,7 +297,7 @@ class Walker {
       }
     }
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
-    const holding = talked && (this.orders?.occupied || hawking);
+    const holding = talked && (this.orders?.occupied || hawking || grooming);
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
@@ -353,13 +355,11 @@ class Walker {
     const horse = tending ? stall : undefined;
     if (stall && routine.action === 'groom') brushReach(stall.head, body, routine.elapsed, doing);
     if (routine.action === 'brush') padReach(body, routine.u, doing);
-    if (this.id === 'stablehand') {
-      if (routine.action === 'inspect') inspectBrush(body, routine.u, doing);
-      toolReach(routine, doing);
-    }
+    if (this.id === 'stablehand' && routine.action === 'inspect') inspectBrush(body, routine.u, doing);
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
     doing.gripped = false;
+    if (this.id === 'stablehand') toolReach(body, routine, doing);
     if (this.shift === 'work') this.tether?.prepare(body, routine, doing);
     if (this.id === 'falconer' && routine.action === 'feed') offerReward(body, routine.u, doing);
     const baking = this.bread?.reach(body, routine, doing, dt);
@@ -379,7 +379,7 @@ class Walker {
       handwork(body, routine, doing, horse?.head);
       this.kettle?.hand(body, routine);
     }
-    if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
+    if (this.shift === 'work' || this.id === 'stablehand') this.carried?.(t, this.speed, deed, dt, routine);
     if (this.shift === 'work') this.tether?.fasten(body);
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);

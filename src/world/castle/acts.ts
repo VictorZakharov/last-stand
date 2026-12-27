@@ -10,7 +10,7 @@ import { turningLeaf } from './bound';
 import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD, REWARD, showReward } from './fist';
 import type { Body, Doing } from './folk';
-import { beltTools, brushGrip, padGrip } from './groom';
+import { beltTools } from './groom';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher, PITCHER } from './serving';
@@ -381,6 +381,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     };
   } else if (id === 'stablehand') {
     const brush = gripped(j.handR, hands.R, 0.016, 1.5);
+    if (import.meta.env.DEV) body.root.userData.groomHands = { ...hands, hips: j.hips, hipY: j.P.hipY };
     brush.name = 'grooming brush';
     put(brush, shapes.cylinder(0.016, 0.016, 0.136, 10), mats.planks);
     for (const end of [-1, 1]) {
@@ -408,8 +409,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       const { action, u } = routine;
       morsel.visible = action === 'feed' && u < 0.74;
       if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
-      if (action === 'brush') padGrip(hands.L, pad);
-      if (action === 'groom' || action === 'brush' || action === 'inspect') brushGrip(hands.R, brush);
       beltTools(body, brush, pad, routine);
     };
   } else if (id === 'cook' && !inside) {
