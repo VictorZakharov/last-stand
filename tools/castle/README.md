@@ -14,6 +14,8 @@ npm run castle -- grooming                           # Tobin with both horses, w
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- relief --at 43 --film 20 --hero 0,13  # daylight exchange at the keep door
 npm run castle -- relief --hour 1.9995 --clock --at 0.5 --film 26 --hero 0,13 --size 640,400 --tag passage  # night watch at two
+npm run castle -- relief --hour 22.9995 --clock --at 12 --film 13 --hero 0,13 --size 640,400 --tag curfew  # Isolde heads in
+npm run castle -- relief --hour 6.4995 --clock --at 0.3 --film 12 --hero 0,13 --size 640,400 --tag dawn    # back to work
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole

@@ -142,6 +142,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `company.ts` uses `data/castleHours.ts` for the watches, supper and sleep. Quartering happens offstage.
   The nine riders' beds and the Marshal's stay empty. Keep talks, solids, the stablehand's horse and the
   wall cut in step with attendance. Run both castle studio motion checks through midnight and morning.
+  Use `wayTo` for the route and its validity in one search. Keep the live circles of the ward guards marked
+  `moves`: changing the attendance baked into the walking grid rebuilt it for over 300 ms at a shift change.
 - `councilRoom.ts`, `marshalRoom.ts`, `smallRooms.ts`: a room's furnishing is a function of the room's faces in
   `KEEP_ROOMS`, below on `shell.inner`, above on `shell.above`. What moves over the whole place (the sparks of the Marshal's
   fire) runs only while the upper floor is drawn, or it hangs in the air over the hall.
@@ -267,6 +269,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   Keep background battle compiles out of the walk and opening (`game/battleShaders.ts`). The two blended
   battle pipelines started 6.83 s after a click and kept a finished ward waiting a further 3.14 s.
   `lab rust --village --room castle --cold` says where an opening's time went, phase by phase.
+- `room.ts`: `WardWall.most` covers the garden and the north curtain. The first surfaces hit from the centre
+  bound a grid ending at 40.1 m. Alder at x=47.9 m could stand and walk his round but had no route to supper.
 - `room.ts`: the third-person camera is held by `room.camera`, a wall of its own: the ring, the keep, the roofs and the forge's
   hood are `'beyond'` parts there, which stop the camera and nothing else. Without them it went into the keep's shell and
   looked out through its door. After a change to what's built, run `lab castlecamera` (31 stands, 124 views).
@@ -298,6 +302,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   33 cm of his partner's centre. Advance on arrival, including the turn, so a blocked guard waits. At two
   the old watch waits for its relief before returning to the door. Wait for the crossing to finish before
   closing either leaf and change visibility only behind the closed doors. The walls keep their own hours.
+  Staff use the same passage for bed and rising. Take one at a time between handoffs. Compute the next
+  route from the landing, not the holding spot inside the arch, and restore talk only after a morning exit.
 - `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
   the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
   elbow.

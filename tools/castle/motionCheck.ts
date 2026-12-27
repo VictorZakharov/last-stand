@@ -2,9 +2,12 @@
 import { Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
-import { COURT, FRONT, fromFrame, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
+import { supperSpot } from '../../src/data/castleHours';
+import { COURT, FRONT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { holdHour } from '../../src/game/clock';
+import { HERO_RADIUS } from '../../src/data/balance';
+import { walkLength, walkPath } from '../../src/world/walkPath';
 import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
@@ -110,7 +113,7 @@ function relief(room: Room, guards: Node[], faults: string[], measured: string[]
 
 /** Follow the actual hinges and the two figures. A count of who was present at
  * the end of a watch used to pass when a whole man appeared outside a shut door. */
-function passage(room: Room, guards: Node[], hour: number, measured: string[]): void {
+function passage(room: Room, guards: Node[], hour: number, measured: string[], observe: () => void): void {
   const west = room.group.getObjectByName('keep west hinge')!;
   const east = room.group.getObjectByName('keep east hinge')!;
   const z = west.getWorldPosition(new Vec3()).z;
@@ -120,6 +123,7 @@ function passage(room: Room, guards: Node[], hour: number, measured: string[]): 
   for (let frame = 0; frame < 30 * 30; frame++) {
     G.time += STEP;
     room.update(STEP, G.time);
+    observe();
     const angle = west.rotation.y;
     if (Math.abs(angle + east.rotation.y) > 1e-5) throw new Error('Unpaired keep doors');
     if (!guards.some(guard => guard.visible)) throw new Error('Empty keep watch');
@@ -140,8 +144,71 @@ function passage(room: Room, guards: Node[], hour: number, measured: string[]): 
   }
   const entry = hour === 18.25 ? 0 : 1;
   const exit = hour === 11 ? 0 : 1;
-  if (entered !== entry || left !== exit || west.rotation.y !== 0) throw new Error('Missed passage at ' + hour);
-  measured.push('Keep threshold at ' + hour + ', arriving ' + entered + ', leaving ' + left + ', closed clear');
+  if (entered !== entry || left !== exit) throw new Error('Missed passage at ' + hour);
+  measured.push('Keep threshold at ' + hour + ', arriving ' + entered + ', leaving ' + left);
+}
+
+/** A walk beginning beyond the curtain used to start outside the cached grid.
+ * The gardener appeared at supper in a single frame although both endpoints were clear. */
+function gardenRoute(measured: string[]): void {
+  const [x, z] = GARDEN_FOLK[0].round[0].at;
+  const target = supperSpot('gardener')!;
+  const begin = performance.now();
+  const length = walkLength(x, z, ...target, HERO_RADIUS);
+  const elapsed = performance.now() - begin;
+  if (!Number.isFinite(length)) throw new Error('No walk from the rose beds to the ward');
+  let [left, out] = fromFrame(POSTERN_AT, x, z);
+  for (const at of walkPath(x, z, ...target, HERO_RADIUS)) {
+    const [next, ahead] = fromFrame(POSTERN_AT, ...at);
+    if (out < 0 && ahead >= 0) {
+      const offset = left + (next - left) * -out / (ahead - out);
+      if (Math.abs(offset) + HERO_RADIUS > POSTERN.way) throw new Error('Gardener crossed the wall');
+      measured.push(`Garden route ${length.toFixed(2)} m through postern, first search ${elapsed.toFixed(1)} ms`);
+      return;
+    }
+    [left, out] = [next, ahead];
+  }
+  throw new Error('Gardener missed the postern');
+}
+
+/** Follow the same six speakers through curfew and the morning rush, including the
+ * time spent waiting for relief. A visibility change is safe only behind shut leaves. */
+function staffPassage(room: Room, speakers: readonly { id: string }[], faults: string[]) {
+  const hinge = room.group.getObjectByName('keep west hinge')!;
+  const z = hinge.getWorldPosition(new Vec3()).z;
+  const staff = speakers.map(({ id }) => {
+    const node = room.group.getObjectByName('castle ' + id)!;
+    return { node, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
+  });
+  return {
+    observe(dt = STEP) {
+      for (const person of staff) {
+        const { node, visible, last } = person;
+        const here = node.position.z;
+        if (node.visible !== visible) {
+          if (here > z - 1.4 || hinge.rotation.y > 0.001) faults.push(node.name + ' appeared or vanished outside at ' + here);
+        } else if (visible) {
+          if (Math.hypot(here - last.z, node.position.x - last.x) > dt + 1e-5) {
+            const spot = (p: Vec3) => p.x.toFixed(2) + ',' + p.z.toFixed(2);
+            faults.push(node.name + ' jumped on shift change from ' + spot(last) + ' to ' + spot(node.position));
+          }
+          if (Math.abs(node.position.x) < FRONT.passage.half) {
+            if (Math.abs(here - z) < 0.48 && hinge.rotation.y < 1.3) throw new Error('Door closed on ' + node.name);
+            if (here < z && last.z >= z) person.back++;
+            if (here >= z && last.z < z) person.out++;
+          }
+        }
+        person.visible = node.visible;
+        person.last.copy(node.position);
+      }
+    },
+    check(measured: string[]) {
+      for (const person of staff) {
+        if (person.out !== 1 || person.back !== 1) faults.push('Missed staff passage ' + person.node.name);
+      }
+      measured.push(staff.length + ' workers through the doors once in each direction');
+    },
+  };
 }
 
 /** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
@@ -152,16 +219,24 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
   });
   const guards = everyone.filter((node) => node.name === 'castle guard');
   const landing = inside ? null : relief(room, guards, faults, measured);
+  if (!inside) gardenRoute(measured);
+  const staff = inside ? null : staffPassage(room, speakers, faults);
   const recruits = everyone.filter((node) => node.name === 'castle recruit');
   const out = new Map<number, number>();
   for (const hour of HOURS) {
     holdHour(hour);
+    const began = performance.now();
+    room.update(0, G.time);
+    staff?.observe(0);
+    const transition = performance.now() - began;
     const crossing = landing && (hour === 18.25 || hour === 4 || hour === 11);
-    if (crossing) passage(room, landing, hour, measured);
+    if (crossing) passage(room, landing, hour, measured, staff!.observe);
     for (let step = crossing ? 120 : 0; step < 330; step++) {
       G.time += 0.25;
       room.update(0.25, G.time);
+      staff?.observe(0.25);
     }
+    if (landing && room.group.getObjectByName('keep west hinge')!.rotation.y !== 0) throw new Error('Open door at ' + hour);
     const watch = guards.filter((node) => node.visible).length;
     out.set(hour, watch);
     const drills = hour === 11 || hour === 18.25;
@@ -170,9 +245,10 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
       const present = room.group.getObjectByName('castle ' + id)!.visible;
       if (present !== (hour >= 11) || present !== FOLK_THERE.has(id as never)) faults.push(id + ' at ' + hour);
     }
-    measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk`);
+    measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk, first tick ${transition.toFixed(1)} ms`);
   }
   watchesShared(out, guards.length, faults);
+  staff?.check(measured);
 }
 
 /** Follow actual tools through several cycles. The wall and floor checks run without any folk. */

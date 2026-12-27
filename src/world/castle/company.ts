@@ -17,7 +17,7 @@ import { damp, rand } from '../../util';
 import { onStorey, standsAloft } from '../ground';
 import { lineClear } from '../navigation';
 import { keepApart } from '../rooms';
-import { walkPath, walkLength } from '../walkPath';
+import { wayTo } from '../walkPath';
 import { BOW, doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
 import { falconHeld } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
@@ -27,7 +27,7 @@ import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import type { CastleMats } from './mats';
 import { Routine } from './routine';
-import { DoorWatch, Sentry, watchTurn } from './sentry';
+import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
 import { NAPKIN } from './serving';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { YOKE } from './yoke';
@@ -57,6 +57,7 @@ const PACE = { walk: 0.95, ease: 5, turn: 5 };
 const HERO = { stops: 1.05, looked: 5, waits: 2.4 };
 /** how high off the ground the hero's face is (m) */
 const FACE = 1.6;
+const LANDING: Stop = { at: KEEP_DOOR.stand, facing: 0, deed: 'stand', secs: Infinity };
 const SPARK = { from: new Color(0xffd890), to: new Color(0xff5a10) };
 
 /** the hero's place in theirs, on the floor (told by `Company.update`) */
@@ -70,6 +71,7 @@ class Walker {
   readonly sentry?: Sentry;
   private readonly watchOffset: number;
   private shift?: Duty;
+  private passage?: Passage;
   private detour: Stop[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -96,11 +98,12 @@ class Walker {
     body.root.position.set(this.at.x, this.high(), this.at.z);
     body.root.rotation.y = this.facing;
     if (!up && round.length === 1) {
-      this.post = { ...this.at, r: 0.3, h: 1.8, aloft: false };
+      // Ward guards leave on shift change. Keep their live collision circles, but don't
+      // bake a day's attendance into the walking grid and rebuild it on the next watch.
+      this.post = { ...this.at, r: 0.3, h: 1.8, aloft: false, moves: id === 'guard' && !built.storey };
       if (id === 'guard' && !built.storey && Math.abs(this.at.x) < FRONT.half
         && this.at.z > FRONT.wall && this.at.z < FRONT.edge) {
         this.sentry = new Sentry(first);
-        this.post.moves = true;
       }
       built.obstacles.push(this.post);
     }
@@ -146,9 +149,9 @@ class Walker {
     } else {
       this.present(true);
       const { x: ax, z: az } = this.at;
-      const length = walkLength(ax, az, x, z, HERO_RADIUS, this.up);
-      if (Number.isFinite(length)) {
-        for (const at of walkPath(ax, az, x, z, HERO_RADIUS, this.up).slice(0, -1)) {
+      const route = wayTo(ax, az, x, z, HERO_RADIUS, this.up);
+      if (route.found) {
+        for (const at of route.points.slice(0, -1)) {
           this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
         }
       } else {
@@ -169,7 +172,7 @@ class Walker {
     return Math.hypot(dx, dz) < HERO.stops && Math.abs(between(way, Math.atan2(dx, dz))) < 1.1;
   }
 
-  update(dt: number, t: number, watched: Vec3 | null, hour: number): void {
+  update(dt: number, t: number, watched: Vec3 | null, hour: number, watch?: DoorWatch): void {
     const { doing, at, body } = this;
     const speaks = this.id in FOLK_NOW;
     const talked = castleTalk.with === this.id;
@@ -179,11 +182,32 @@ class Walker {
       [at.x, at.z] = sentry.target.at;
       this.facing = 0;
     }
-    if (this.shift !== next && !talked) this.change(next);
+    const door = !this.up && this.round.length > 1 ? watch : undefined;
+    if (this.passage?.finished) {
+      this.passage = undefined;
+      if (this.shift === 'sleep') {
+        this.present(false);
+        // Route the next shift from the walkable side, never from inside a solid wall.
+        [at.x, at.z] = LANDING.at;
+      } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
+    }
+    if (this.shift !== next && !talked && !this.passage) {
+      if (door && this.asleep) {
+        if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
+        this.passage = door.admit(LANDING, true);
+        if (!this.passage) return;
+      }
+      this.change(next);
+      if (this.passage) {
+        [at.x, at.z] = this.passage.target.at;
+        this.facing = 0;
+        if (speaks) FOLK_THERE.delete(this.id as CastleSpeaker);
+      }
+    }
     if (this.asleep) return;
     const near = Math.hypot(heroAt.x - at.x, heroAt.z - at.z);
-    const waits = speaks && (talked || (this.shift !== 'sleep' && near < HERO.waits));
-    const stop = sentry?.target ?? this.detour[0] ?? this.round[this.stop];
+    const waits = speaks && (talked || (!this.passage && this.shift !== 'sleep' && near < HERO.waits));
+    const stop = sentry?.target ?? this.passage?.target ?? this.detour[0] ?? this.round[this.stop];
     if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
@@ -192,9 +216,17 @@ class Walker {
       const way = Math.atan2(dx, dz);
       const blocked = this.blocked(way);
       if (left < 1e-4) {
-        if (this.detour.length && !stop.secs) this.detour.shift();
+        if (this.passage) {
+          this.passage.arrived = true;
+          this.speed = 0;
+        } else if (this.detour.length && !stop.secs) this.detour.shift();
         else if (this.shift === 'sleep') {
-          if (!talked) { this.present(false); return; }
+          if (!talked && !door) { this.present(false); return; }
+          face = Math.PI;
+          if (door && !talked) {
+            this.passage = door.admit({ ...LANDING, facing: face }, false);
+            if (this.passage && speaks) FOLK_THERE.delete(this.id as CastleSpeaker);
+          }
         }
         else {
           this.walking = false;
@@ -462,7 +494,7 @@ export class Company {
         this.built.swing?.(this.watch.open);
       }
       for (const walker of this.walkers) {
-        if ((walker.up > 0) === up) walker.update(dt, t, watched, hour);
+        if ((walker.up > 0) === up) walker.update(dt, t, watched, hour, this.watch);
       }
     };
     // The foot solver samples the walker's floor even with the hero on the other one.

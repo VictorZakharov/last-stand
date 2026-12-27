@@ -12,19 +12,28 @@ export function watchTurn(seconds: number, offset: number): number {
   return (right ? -0.25 : 0.31) * u * u * (3 - 2 * u);
 }
 
-/** One of the two keep sentries. The walker reports arrival after turning into place. */
-export class Sentry {
-  awake = true;
+/** A single walker owns the threshold until the door shuts behind them. */
+export class Passage {
   arrived = true;
-  nod = 0;
-  partner?: Stop;
+  finished = false;
   target: Stop;
   constructor(target: Stop) { this.target = target; }
 
   go(target: Stop): void {
-    this.partner = undefined;
     this.target = target;
     this.arrived = false;
+  }
+}
+
+/** One of the two keep sentries. The walker reports arrival after turning into place. */
+export class Sentry extends Passage {
+  awake = true;
+  nod = 0;
+  partner?: Stop;
+
+  override go(target: Stop): void {
+    this.partner = undefined;
+    super.go(target);
   }
 }
 
@@ -41,7 +50,7 @@ export class DoorWatch {
   private night = false;
   private readonly door: Stop;
   private readonly inside: Stop;
-  private crossing?: { guard: Sentry; onward?: Stop; stage: 'opening' | 'walking' | 'closing' };
+  private crossing?: { walker: Passage; onward?: Stop; stage: 'opening' | 'walking' | 'closing' };
   open = 0;
 
   private readonly blue: Sentry;
@@ -54,23 +63,33 @@ export class DoorWatch {
     this.inside = { ...this.door, at: [0, wall - 1.65] };
   }
 
+  /** Nobody steps between the two guards during a handoff. Start a morning departure
+   * out of sight inside the arch, and finish at the start of the ordinary walking route. */
+  admit(landing: Stop, morning: boolean): Passage | undefined {
+    if (this.phase !== 'posted' || this.crossing) return;
+    const walker = new Passage(morning ? { ...this.inside, facing: 0 } : landing);
+    this.crossing = { walker, onward: morning ? landing : undefined, stage: 'opening' };
+    return walker;
+  }
+
   /** Keep the entire body and spear behind the swing until both leaves are open.
    * The walker reports the end of the crossing even when a visitor held him up. */
   private through(dt: number): void {
     const crossing = this.crossing!;
-    const { guard, onward } = crossing;
+    const { walker, onward } = crossing;
     if (crossing.stage === 'opening') {
       this.open = Math.min(1, this.open + dt / 0.9);
       if (this.open < 1) return;
-      guard.go(onward ? { ...this.door, facing: 0 } : this.inside);
+      walker.go(onward ? (walker instanceof Sentry ? { ...this.door, facing: 0 } : onward) : this.inside);
       crossing.stage = 'walking';
     } else if (crossing.stage === 'walking') {
-      if (guard.arrived) crossing.stage = 'closing';
+      if (walker.arrived) crossing.stage = 'closing';
     } else {
       this.open = Math.max(0, this.open - dt / 1.05);
       if (this.open > 0) return;
-      if (onward) guard.go(onward);
-      else guard.awake = false;
+      if (!(walker instanceof Sentry)) walker.finished = true;
+      else if (onward) walker.go(onward);
+      else walker.awake = false;
       this.crossing = undefined;
     }
   }
@@ -78,7 +97,7 @@ export class DoorWatch {
   private approach(target: Stop, fromInside: boolean): void {
     if (fromInside) {
       this.incoming.go({ ...this.inside, facing: 0 });
-      this.crossing = { guard: this.incoming, onward: target, stage: 'opening' };
+      this.crossing = { walker: this.incoming, onward: target, stage: 'opening' };
     } else this.incoming.go(target);
   }
 
@@ -127,7 +146,7 @@ export class DoorWatch {
     }
     const { incoming, outgoing } = this;
     if (outgoing.target === door && outgoing.arrived) {
-      this.crossing = { guard: outgoing, stage: 'opening' };
+      this.crossing = { walker: outgoing, stage: 'opening' };
       return;
     }
     if (this.phase === 'approach') {

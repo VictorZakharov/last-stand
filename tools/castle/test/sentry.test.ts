@@ -41,6 +41,32 @@ test('a blocked approach delays relief, both nod in order and exchange sides twi
   }
 });
 
+test('the staff and the relief take turns, finishing behind a closed door even after a delay', () => {
+  const { watch, west } = landing();
+  const step = () => watch.update(1 / 30, true, true, true);
+  step();
+  const outside = { ...west.target, at: [0, 1.15] as [number, number], facing: 0 };
+  for (const morning of [false, true]) {
+    const trip = watch.admit(outside, morning)!;
+    assert.equal(trip.target.at[1] < 0, morning);
+    for (let i = 0; i < 25; i++) step();
+    assert.equal(trip.target.at[1] < 0, morning);
+    for (let i = 0; i < 100; i++) step();
+    assert.equal(watch.open, 1);
+    assert.equal(trip.target.at[1] < 0, !morning);
+    assert.equal(watch.admit(outside, morning), undefined);
+    assert.equal(trip.finished, false);
+    trip.arrived = true;
+    for (let i = 0; i < 30; i++) step();
+    assert.equal(trip.finished, false);
+    for (let i = 0; i < 5; i++) step();
+    assert.equal(watch.open, 0);
+    assert.equal(trip.finished, true);
+  }
+  watch.update(151, true, true, true);
+  assert.equal(watch.admit(outside, false), undefined);
+});
+
 test('the night watch waits for a clear threshold and an actual replacement', () => {
   const { west, east, watch } = landing();
   watch.update(0, false, true, true);

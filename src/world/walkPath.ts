@@ -436,7 +436,7 @@ export function walkPath(x: number, z: number, tx: number, tz: number, radius: n
 interface Way { points: [number, number][]; found: boolean }
 
 /** `walkPath`'s way, over the stair where the spot is on the other floor. */
-function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
+export function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
   const storey = upperFloor(), up = standsAloft(), toUp = aloftAt(toFloor);
   if (!storey || up === toUp) return wayOver(x, z, tx, tz, radius, up);
   // (to the stair's end on this floor, along it to its other, and on over that floor's grid; of two, by the one that's

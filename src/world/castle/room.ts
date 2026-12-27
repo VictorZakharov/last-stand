@@ -62,8 +62,13 @@ const GLASS = { day: 0.07, night: 1.5 };
 const CELL = { size: 13, least: 3000 };
 /** where he is with no hero in the game (the studio) */
 const NOWHERE = new Vec3();
-/** how far out what bounds the floor may be (m: the corners' towers) */
+/** How far the floor can reach, including the garden beyond the east curtain. */
 const BOUND = Math.hypot(GARDEN.x1 + 3, GARDEN.z1 + 3);
+/** The first wall met on each ray from the ward misses the garden behind it.
+ * Give the walking grid the whole floor. The wall's outlines still decide every step. */
+class WardWall extends Wall {
+  override get most(): number { return BOUND; }
+}
 /** the sun's shadows drawn over the ward and the garden both */
 const SUN = { x: 14, z: -14, reach: 56 };
 /** how many of the ward's lamps' lights go with him to the garden */
@@ -167,7 +172,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   // (each stretch and tower merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const { node } of ward.cuts) node.userData.mergeApart = true;
   for (const { upper } of ward.windings) upper.userData.mergeApart = true;
-  const wall = new Wall('village', BOUND);
+  const wall = new WardWall('village', BOUND);
   // (each stood round by its outline: there's floor on both sides of the walls)
   for (const { geometry, at, name, aloft, line, passes } of ward.solids) {
     yield;
