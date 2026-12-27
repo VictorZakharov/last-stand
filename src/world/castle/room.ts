@@ -92,7 +92,12 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   if (workers) yield; // End the first hold step as soon as all worker jobs are running.
   else yield stoneAhead();
   const mats = castleMats();
+  if (workers) {
+    markRoom('castle', 'materials ready');
+    yield;
+  }
   const green = greenMats();
+  if (workers) markRoom('castle', 'garden materials ready');
   // Start the grass and flower pipelines before building the garden. Their first use tended
   // to come after the entire room was merged and handed over.
   const ahead = workers && RUST.bridge?.ahead;
