@@ -336,7 +336,8 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
         RUST.tune.temporalAA = temporal;
         if (RUST.bridge!.handle.temporal_resolved()) throw new Error('lab: baseline walk still used TAA');
         const percent = (n: number) => (n * 100).toFixed(2) + '%';
-        lines.push(`zoom ${zoom} raw 1px change, TAA off to on: bare ${percent(off.bare.pixel)} to ${percent(bare.pixel)}, `
+        lines.push(`zoom ${zoom} raw 1px change, TAA off to on: `
+          + `bare ${percent(off.bare.pixel)} to ${percent(bare.pixel)}, `
           + `with grass ${percent(off.shown.pixel)} to ${percent(shown.pixel)}`);
         lines.push(`${RUST.backend} High ${samples}x zoom ${zoom} TAA off to on: `
           + `1px ${percent(off.netPix)} to ${percent(netPix)}, 3x3 ${percent(off.netPatch)} to ${percent(netPatch)}`);

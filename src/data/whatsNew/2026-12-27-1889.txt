@@ -1,0 +1,1 @@
+On WebGL2 High, grass and fine edges shimmer less as you move.
