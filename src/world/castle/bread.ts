@@ -1,5 +1,5 @@
 // The dough sinks and spreads under load. Set the wrists from the resulting surface.
-import { Vec3, type Node } from '../../engine/api/index.ts';
+import { Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
 import { fistReach, hold, loosen } from '../../entities/models/hands';
 import { clamp, damp, smooth, TAU } from '../../util';
 import { doughPress, ROLLER } from './acts';
@@ -8,6 +8,7 @@ import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
+import { Seam } from './seam';
 
 const contact = () => ({ at: new Vec3(), normal: new Vec3(), forward: new Vec3(), wrist: new Vec3() });
 const ease = (u: number) => smooth(clamp(u, 0, 1));
@@ -24,11 +25,13 @@ export class Bread {
   private readonly rest: Vec3;
   private amount = 0;
   private readonly flour: Flour;
+  private readonly seam: Seam;
 
   get occupied(): boolean { return this.amount > 0; }
 
   constructor(private readonly dough: Node, mats: CastleMats) {
     this.flour = new Flour(dough, mats);
+    this.seam = new Seam(dough as Mesh);
     this.roller = dough.parent!.getObjectByName('rolling pin')!;
     this.barrel = this.roller.getObjectByName('maple barrel')!;
     this.rest = this.roller.position.clone();
@@ -37,6 +40,7 @@ export class Bread {
   reach(body: Body, routine: Routine, doing: Doing, dt: number): boolean {
     const { action, elapsed, u } = routine;
     this.flour.reach(body, routine, doing);
+    this.seam.shape(routine);
     const push = action === 'knead' ? doughPress(elapsed)
       : action === 'press' ? Math.min(1, Math.sin(Math.PI * u) * 2)
       : action === 'roll' ? 0.6 * Math.sin(stroke(u) * TAU * 2) ** 2 : 0;
@@ -48,6 +52,10 @@ export class Bread {
     this.amount = action === 'roll' ? 1 : action === 'flour' ? ease((u - 0.8) / 0.18)
       : action === 'pin' ? ease((0.18 - u) / 0.16) : 0;
     doing.gripped = this.amount === 1;
+    if (action === 'pin' && !this.amount) {
+      this.seam.reach(body, doing);
+      return true;
+    }
     if (action !== 'knead' && action !== 'press' && action !== 'flour' && !this.amount) return false;
     dough.getWorldPosition(centre);
     if (action !== 'flour' || this.amount) doing.look = centre;
@@ -112,6 +120,7 @@ export class Bread {
       }
       return;
     }
+    if (routine.action === 'pin') return this.seam.hands(body);
     if (routine.action === 'flour') this.flour.scatter(body, routine);
     else restOn(body.hands.L, this.L.forward, this.L);
     restOn(body.hands.R, this.R.forward, this.R);

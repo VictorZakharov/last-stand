@@ -169,6 +169,10 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `earthworks.ts`: the earth goes under what's paved over it (`pavedByOne`), or both lie in one plane.
 - `eased.ts`, `joinery.ts`: `Laid` (faces laid corner by corner), `sawnOut` (an outline cut from a board), `moulded` runs.
   `fine(mesh)` is for detail that casts nothing.
+- `fingertips.ts` brings the pads of thumb and index finger together. The linen pin and the baker's pinch
+  use the same point in the hand's frame, mirrored for the right hand.
+- `flour.ts` releases the grains from the actual grip, one instanced draw while falling. Leave the sieve in
+  reach of the left hand. The small room's other bench and its mound stay where they were.
 - `fruitTrees.ts`: the trees he can stand under. Their boughs start over his head.
 - `furniture.ts` (and `casework.ts`, `hallPieces.ts`, `kitchenPieces.ts`, `chamberPieces.ts`, `solarPieces.ts`,
   `starPieces.ts`, `roomPieces.ts`), `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung,
@@ -307,6 +311,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   have no collisions or shadows. Finish them together in live frames and register their subtree with the distance
   ladder. Keep the original footprints before adding the fountain. The studio and overhead view still build it
   all in order. The Highwarden stalls walk checks that queued planting finishes. Check all seven cache hits on return.
+- `seam.ts` gathers three pairs of folds by lifting the loaf's own vertices. Only the part within reach
+  of the pinch changes. The press restores each starting height, so no ridge accumulates on later visits.
 - `sentry.ts`: the two spearmen on the keep landing trade sides in daylight. The relief stands by the stair lip
   while the other passes behind him. Moving the meeting point towards the pier put the passing spear within
   33 cm of his partner's centre. Advance on arrival, including the turn, so a blocked guard waits. At two

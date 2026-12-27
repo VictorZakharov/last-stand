@@ -131,7 +131,7 @@ function kitchen(yard: Yard, shell: Shell): Node {
   const roller = rollingPin(table, mats, 0.92);
   rollerHooks(table, mats, roller.position);
   keepApart(roller);
-  const dough = add(table, shapes.sphere(0.17, 16, 10), mats.canvas, 0, 0.95, -0.27);
+  const dough = add(table, shapes.sphere(0.17, 40, 32), mats.canvas, 0, 0.95, -0.27);
   dough.name = 'dough';
   keepApart(dough);
   dough.scale.set(1.15, 0.5, 0.95);

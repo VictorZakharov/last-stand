@@ -14,6 +14,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `bread.ts` measures the middle fingertips and barrel against the moving loaf. Follow the handle through
   both closed fists on the way up and down and check the resting barrel against the wrists on the walk back.
   A height range alone passed a roller tilted by fifteen degrees and fingers 86 mm into the dough.
+  Cast against the actual mesh for the seam. It rises 17 mm above the ellipsoid before the final press.
 - `gestures.ts` checks the guard's elbow and seven points down the forearm against a padded chest ellipse.
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after

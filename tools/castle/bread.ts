@@ -1,4 +1,4 @@
-import { Mat4, Vec3, type InstancedMesh, type Node } from '../../src/engine/api/index.ts';
+import { Mat4, Raycaster, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, type Hand } from '../../src/entities/models/hands';
 
 /** Height above the top of the moving ellipsoid. A finger beside the loaf misses too. */
@@ -10,6 +10,11 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
   const take = ['left index', 'left thumb'].map(side => baker.getObjectByName(side + ' fingertip')!);
   let flour = 0, closestFlour = Infinity, falls = 0, fall = 0;
   const place = new Mat4();
+  const ray = new Raycaster(), down = new Vec3(0, -1, 0);
+  const doughMesh = dough as Mesh;
+  const position = doughMesh.geometry.attributes.position;
+  const start = position.array.slice();
+  let raised = 0, pressed = 0, touching = 0, checks = 0, low = Infinity, high = -Infinity;
   const readings = ['knead', 'press', 'roll', 'flour'].map(action => ({
     action, checked: 0, missed: 0, lowest: Infinity, highest: -Infinity,
   }));
@@ -18,6 +23,27 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
   let clearance = Infinity, closest = '';
   function sample() {
     const { action, phase } = baker.userData;
+    if (action === 'pin' && phase > 0.18 && phase < 0.96 && Math.abs(((phase - 0.18) / 0.26) % 1 - 0.5) < 0.09) {
+      for (const hand of baker.userData.bakerHands as Hand[]) {
+        for (const digit of [hand.f[0], hand.thumb]) {
+          const end = digit.j[2];
+          end.localToWorld(point.set(0, -digit.len[2], 0));
+          ray.set(point.addScaledVector(down, -0.1), down);
+          const distance = ray.intersectObject(doughMesh)[0]?.distance ?? Infinity;
+          const gap = distance - 0.1 - digit.r * size.setFromMatrixScale(end.matrixWorld).x;
+          low = Math.min(low, gap);
+          high = Math.max(high, gap);
+          checks++;
+          if (gap > -0.012 && gap < 0.01) touching++;
+        }
+      }
+    }
+    if ((action === 'pin' || action === 'press') && phase > 0.95) {
+      let height = 0;
+      for (let i = 0; i < position.count; i++) height = Math.max(height, Math.abs(position.getY(i) - start[i * 3 + 1]) * dough.scale.y);
+      if (action === 'pin') raised = Math.max(raised, height);
+      else pressed = Math.max(pressed, height);
+    }
     if (action === 'flour' && phase > 0.2 && phase < 0.28) {
       let furthest = 0;
       for (const tip of take) {
@@ -82,6 +108,8 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
+    measured.push(`Bread seam ${touching}/${checks}, gap ${low.toFixed(3)} to ${high.toFixed(3)} m, rose ${raised.toFixed(3)}, pressed ${pressed.toFixed(3)} m`);
+    if (touching !== checks || !checks || raised < 0.012 || pressed > 0.001) faults.push('Missed seam');
     for (const { action, checked, missed, lowest, highest } of readings) {
       measured.push(`Bread ${action} ${checked - missed}/${checked}, gap ${lowest.toFixed(3)} to ${highest.toFixed(3)} m`);
       if (checked < 40 || missed) faults.push('Poor contact with dough during ' + action);
