@@ -1,6 +1,7 @@
 // Painted at the UI scale. Reflections stay in the well so an item's own
 // transparent silhouette, pickup mark and upgrade chevron stay legible.
 import { cut, fern, metal } from './bookArt';
+import { RARITIES } from '../data/items';
 import { alpha, mix } from './kit/theme';
 import type { Mark, Painted } from './kit/sheetRules';
 
@@ -68,16 +69,46 @@ export const upgradeMark: Mark = {
   },
 };
 
+// The top edge is clear of the pickup dot and upgrade arrow. Keep a dark seat behind
+// the stones so the rank also reads on gold items and with colour turned down.
+function crown(c: Context, colour: string, rank: number) {
+  const light = mix(colour, 0.38, '#ffffff');
+  const edge = mix(colour, 0.45, '#130b07');
+  const span = rank * 3 + 4;
+  c.save();
+  c.translate(32, 0);
+  c.fillStyle = '#110c09';
+  c.strokeStyle = edge;
+  c.lineWidth = 1;
+  const bezel = new Path2D(`M${-span} 1H${span}L${span - 4} 8H${4 - span}Z`);
+  c.fill(bezel);
+  c.stroke(bezel);
+  for (let i = 0; i < rank; i++) {
+    c.save();
+    c.translate((i - (rank - 1) / 2) * 6, 4);
+    c.fillStyle = colour;
+    c.fill(new Path2D('M0 -3.5L2.55 0L0 3.5L-2.55 0Z'));
+    c.fillStyle = light;
+    c.fill(new Path2D('M0 -3.5V0H-2.55Z'));
+    c.fillStyle = edge;
+    c.fill(new Path2D('M0 3.5V0H2.55Z'));
+    c.restore();
+  }
+  c.restore();
+}
+
 export function slotTrim(element: Element): Painted {
   const worn = element.classList.contains('eslot');
   const empty = element.classList.contains('lifted') || (worn ? element.classList.contains('empty')
     : !element.hasAttribute('data-item') && !element.classList.contains('tt-icon'));
-  const colour = empty ? (worn ? '#b58a53' : '#845a35') : (element as HTMLElement).style.getPropertyValue('--c') || '#ded8cc';
+  const colour = empty ? (worn ? '#b58a53' : '#845a35')
+    : (element as HTMLElement).style.getPropertyValue('--c').trim() || '#ded8cc';
   const side = 64;
   return {
     key: 'gear-well-' + colour + empty, size: [side, side], shared: true,
     paint(c) {
       const shape = cut(side, side, 2, 5);
+      const rank = empty ? 0 : RARITIES.findIndex((r) => r.color === colour) + 1;
       c.save();
       c.fillStyle = '#090606';
       c.fill(shape);
@@ -106,9 +137,9 @@ export function slotTrim(element: Element): Painted {
         c.fillStyle = bounce;
         c.fillRect(0, 44, 64, 20);
         glint(c, 44, 62, 18, colour);
-        glint(c, 13, 2, 11, colour);
       }
       c.restore();
+      if (rank) crown(c, colour, rank);
     },
   };
 }
