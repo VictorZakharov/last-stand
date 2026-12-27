@@ -1,10 +1,21 @@
 // A salvo shares its silk. Each strip runs from a bright edge to a dim one in a single additive draw.
-import { floats, Geometry } from '../engine/api/index.ts';
-import { TAU } from '../util';
+import { floats, Geometry, type Mesh } from '../engine/api/index.ts';
+import { TAU } from '../util.ts';
 
 type Point = [number, number, number];
 type Strip = (t: number) => [Point, Point];
 export type Flight = 'echo' | 'blade' | 'star';
+
+const TIP = 0.7;
+
+/** Stretch the tail as it falls, keeping the lower point on course for the floor. */
+export function dropStar(mesh: Mesh, t: number, floor: number, aim: number): void {
+  const fall = t ** 4, size = Math.min(1, t * 4);
+  const length = size * (0.72 + 1.24 * fall);
+  mesh.position.y = floor + 4.5 * (1 - fall) + TIP * length;
+  mesh.rotation.y = aim + 3.6 * t;
+  mesh.scale.set(size, length, size);
+}
 
 export function lunaSilk(form: Flight | 'compass'): Geometry {
   const points: number[] = [], colors: number[] = [], indices: number[] = [];
@@ -61,7 +72,7 @@ export function lunaSilk(form: Flight | 'compass'): Geometry {
         const angle = i * TAU / 3;
         strip(2, [4, 3.2, 1.5], gold, t => {
           const w = t === 0.5 ? 0.28 : 0, x = w * Math.cos(angle), z = w * Math.sin(angle);
-          const y = t === 0 ? -0.7 : t === 1 ? 1.42 : 0;
+          const y = t === 0 ? -TIP : t === 1 ? 1.42 : 0;
           return [[0, y, 0], [x, y, z]];
         });
         strip(20, gold, [0.18, 0.025, 0], t => {

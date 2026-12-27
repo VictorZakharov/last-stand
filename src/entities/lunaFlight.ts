@@ -7,7 +7,7 @@ import { burst, col, particles } from '../fx/particles';
 import { G } from '../state';
 import { groundHeight } from '../world/ground';
 import type { Enemy } from './enemy';
-import { lunaSilk, type Flight } from './lunaSilk';
+import { dropStar, lunaSilk, type Flight } from './lunaSilk';
 
 export function lunaImpact(pos: Vec3, stars: boolean): void {
   const { radius, colour: color } = stars ? STARS : SHEAR;
@@ -27,6 +27,7 @@ export function lunaFlight(moth: Enemy | undefined, form: Flight, ox: number, oz
   for (let i = 0; i < marks.length; i += 2) {
     const x = marks[i], z = marks[i + 1], y = groundHeight(x, z);
     const mesh = new Mesh(geometry, material);
+    mesh.position.set(x, y + 0.1, z);
     mesh.scale.setScalar(0);
     group.add(mesh);
     if (compass) {
@@ -52,19 +53,12 @@ export function lunaFlight(moth: Enemy | undefined, form: Flight, ox: number, oz
         if (form === 'echo') {
           // Unfold once per beat. When marks overlap, the wider wings are the next to land.
           const span = ECHO.radius * (0.39 + 0.59 * t);
-          mesh.position.set(x, y + 0.1, z);
           mesh.rotation.y = aim;
           mesh.scale.set(span * (1 - 0.25 * arc), 1, span);
           continue;
         }
         if (form === 'star') {
-          const fall = t ** 4;
-          const size = Math.min(1, t * 4);
-          const length = size * (0.72 + 1.24 * fall);
-          // Stretch the tail as it falls, keeping the lower point on course for the floor.
-          mesh.position.set(x, y + 4.5 * (1 - fall) + 0.7 * length, z);
-          mesh.rotation.y = aim + 3.6 * t;
-          mesh.scale.set(size, length, size);
+          dropStar(mesh, t, y, aim);
         } else {
           const wing = side * (1.65 * (1 - t) + 1.8 * arc);
           mesh.position.set(ox + (x - ox) * t + wing * dz, y + 0.18 + 2.1 * (1 - t) + 0.55 * arc,
