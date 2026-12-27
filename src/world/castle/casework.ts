@@ -143,7 +143,7 @@ export function bookcase(node: Node, mats: CastleMats, wide: number, low: number
   const [deep, head] = [0.36, low + (count - 1) * step + 0.05];
   board(node, wide, head - 0.02, 0.02, 0, 0.02, 0.012, mats.timber);
   for (let k = 0; k < count - 1; k++) {
-    board(node, wide - 0.06, 0.05, deep - 0.03, 0, low + k * step, deep / 2 - 0.012, mats.planks);
+    board(node, wide - 0.06, 0.05, deep - 0.03, 0, low + k * step, deep / 2 - 0.012, mats.beams);
     fine(frieze(node, mats, 'braid', wide - 0.1, 0.034, 0, low + k * step + 0.025, deep - 0.027));
   }
   const bays = baysOf(wide);
@@ -202,6 +202,22 @@ export function bookBays(wide: number): [number, number][] {
   const bays = baysOf(wide);
   return Array.from({ length: bays }, (_, k) =>
     [(k / bays - 0.5) * wide + (k ? 0.032 : 0.045), ((k + 1) / bays - 0.5) * wide - (k + 1 < bays ? 0.032 : 0.045) - OVER]);
+}
+
+/** A rack of slatted shelves against a wall, what's kept on each laid by `fills` (its board's top y, which it is). */
+export function rack(node: Node, mats: CastleMats, wide: number, deep: number, shelves: readonly number[], fills: (y: number, shelf: number) => void): void {
+  const high = shelves[shelves.length - 1] + 0.48;
+  for (const side of [-1, 1]) {
+    for (const z of [0.05, deep - 0.03]) board(node, 0.06, high, 0.055, side * (wide / 2 - 0.03), 0, z, mats.timber);
+    for (const y of [0.1, high - 0.12]) board(node, 0.03, 0.09, deep - 0.09, side * (wide / 2 - 0.03), y, deep / 2, mats.timber);
+  }
+  board(node, wide - 0.1, 0.1, 0.028, 0, high - 0.12, 0.05, mats.timber);
+  shelves.forEach((y, shelf) => {
+    const slats = Math.max(3, Math.round(deep / 0.13));
+    for (let k = 0; k < slats; k++) board(node, wide - 0.08, 0.024, deep / slats - 0.022, 0, y - 0.024, ((k + 0.5) / slats) * (deep - 0.06) + 0.03, mats.planks);
+    fine(board(node, wide - 0.1, 0.055, 0.018, 0, y - 0.034, deep - 0.012, mats.timber));
+    fills(y, shelf);
+  });
 }
 
 /** A desk on two pedestals of drawers (they open to +z), `wide` by `deep` and `high`, carved to the room, leather let into its top. */

@@ -53,7 +53,9 @@ function coneFrom(door: Opening, eye: Vec3, inward = false): void {
   _corners[1].copy(door.sill).sub(across).setY(top);
   _corners[2].copy(door.sill).add(across).setY(top);
   _corners[3].copy(door.sill).add(across).setY(low);
-  _middle.copy(door.sill).addScaledVector(door.out, inward ? -1 : 1).setY(door.sill.y + door.high / 2);
+  // (the opening's own middle: a metre past it, a doorway seen from well aside had that point outside its cone, a side was
+  // turned about, and a larder in plain sight through it was left out)
+  _middle.copy(door.sill).setY(door.sill.y + door.high / 2);
   for (let k = 0; k < 4; k++) {
     const side = sides[k].setFromCoplanarPoints(eye, _corners[k], _corners[(k + 1) % 4]);
     if (side.distanceToPoint(_middle) < 0) side.negate();

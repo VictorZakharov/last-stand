@@ -1,11 +1,10 @@
 // The inside of Highwarden's keep, through its door (world/castle/keep.ts builds it, data/houses/castleKeep.ts makes a
-// place of it): the great hall with the Marshal's empty seat at its head, and the four rooms off it, the kitchen and the
-// armoury to the west, the muniment room and the Marshal's own chamber to the east. A great stair rises at its head to
-// the landing the seat stands on, and parts there to the galleries along the hall, a bridge joining them, and to the four rooms over those: the solar and the riders' long
-// room to the west, the star room and the council chamber to the east. Its folk are data/castle.ts's.
+// place of it): the great hall with the Marshal's empty seat at its head, and the rooms off it (castleRooms.ts). A great
+// stair rises at its head to the landing the seat stands on, and parts there to the galleries along the hall, a bridge
+// joining them, and to the rooms upstairs. Its folk are data/castle.ts's.
 //
 // Its frame: x east, z south; its door in the middle of the south wall, the seat against the north.
-import { type Hand, type CastleFolk, type WardSpot } from './castle';
+import type { CastleFolk, Hand, WardSpot } from './castle';
 
 export const KEEP_NAME = "Highwarden's Keep";
 
@@ -13,9 +12,9 @@ export const KEEP_NAME = "Highwarden's Keep";
 export const INSIDE = { x: 16, z: 12, thick: 0.6 };
 /** the great hall's half width and its height; the rooms' off it, under the upper floor (m) */
 export const HALL = { half: 6, high: 8.4, sideHigh: 4.3 };
-/** the doorways from the hall into the rooms, and from the galleries into those over them: where (z), half their width,
- *  their spring (m) */
-export const DOORWAY = { below: [-6, 3.5], above: [-4.5, 3.5], half: 0.95, spring: 2.05 };
+/** the doorways from the hall into the rooms either side, into the guard room to the east, and from the galleries into
+ *  those over them: where (z), half their width, their spring (m) */
+export const DOORWAY = { below: [-6, 3.5], guard: -1.4, above: [-4.5, 3.5], half: 0.95, spring: 2.05 };
 /** The upper floor (m): its top; the galleries' inner edge (x), and where they end by the seat (z); the bridge's edges
  *  (z). */
 export const UPPER = { top: 4.5, edge: 3.75, north: -7, bridge: [3, 5] } as const;
@@ -43,15 +42,15 @@ export const KEEP_PLACES = {
   oven: [-15.4, 6],
   kitchenTable: [-11.2, 6.2],
   // --- the armoury ---
-  armourBench: [-11.4, -5.4],
+  armourBench: [-11.4, -5.6],
   brazier: [-14.2, -9.6],
   // --- the muniment room ---
   desk: [11.4, 6.4],
-  // --- the Marshal's chamber ---
-  bed: [14.2, -8.6],
+  // --- the council's chamber ---
+  council: [11.3, -8.4],
+  // --- up the stairs, the Marshal's chamber first ---
+  bed: [14.2, -6],
   linen: [10.4, -4.0],
-  // --- up the stairs ---
-  council: [11.3, -6.2],
   telescope: [13.2, 9.2],
   orrery: [10.6, 5.6],
   loom: [-13.4, 8.6],
@@ -67,14 +66,15 @@ export const KEEP_FOLK: readonly CastleFolk[] = [
     { at: [9.4, 9.6], facing: SOUTH, deed: 'survey', secs: 9 },
     { at: [9.4, 7.6], facing: EAST, deed: 'stand', secs: 4 },
   ] },
-  { id: 'housekeeper', name: 'Nell Harrow', title: 'Housekeeper', round: [
+  // (upstairs, from the Marshal's linen to the gallery's rail, where she sees who's in the hall)
+  { id: 'housekeeper', name: 'Nell Harrow', title: 'Housekeeper', up: UPPER.top, round: [
     { at: [10.4, -4.85], facing: SOUTH, deed: 'fold', secs: 22 },
-    { at: [8.8, -6], facing: WEST, deed: 'stand', secs: 2 },
-    { at: [3.1, -5.2], facing: NORTH + 0.4, deed: 'survey', secs: 10 },
-    { at: [8.8, -6], facing: EAST, deed: 'stand', secs: 2 },
+    { at: [8.6, -5.2], facing: WEST, deed: 'stand', secs: 2 },
+    { at: [4.9, -4.5], facing: WEST, deed: 'survey', secs: 10 },
+    { at: [8.6, -5.2], facing: EAST, deed: 'stand', secs: 2 },
   ] },
   { id: 'quartermaster', name: 'Bram Oakes', title: 'Quartermaster', round: [
-    { at: [-11.4, -6.35], facing: SOUTH, deed: 'polish', secs: 26 },
+    { at: [-11.4, -6.55], facing: SOUTH, deed: 'polish', secs: 26 },
     { at: [-9.4, -8.8], facing: NORTH, deed: 'survey', secs: 9 },
     { at: [-12.8, -8.8], facing: WEST, deed: 'warm', secs: 8 },
     { at: [-9.4, -8.8], facing: NORTH, deed: 'stand', secs: 4 },
@@ -86,6 +86,8 @@ export const KEEP_HANDS: readonly Hand[] = [
   // the two by the great stair
   { livery: 'guard', round: [{ at: [-2.85, -7.3], facing: SOUTH, deed: 'guard', secs: 60 }] },
   { livery: 'guard', round: [{ at: [2.85, -7.3], facing: SOUTH, deed: 'guard', secs: 60 }] },
+  // (the treasury's gate, from the guard room)
+  { livery: 'guard', round: [{ at: [10.55, 1.02], facing: WEST, deed: 'guard', secs: 60 }] },
   { livery: 'cook', round: [
     { at: [-11.2, 5.3], facing: SOUTH, deed: 'knead', secs: 24 },
     { at: [-13.75, 6], facing: WEST, deed: 'stir', secs: 14 },

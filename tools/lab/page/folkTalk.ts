@@ -9,6 +9,7 @@
 import { boxOf, realWait, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
 import { questOf, questRemaining } from '../../../src/game/hollisQuest';
+import { aloftAt, setAloft } from '../../../src/world/ground';
 import { shopDecor } from '../../../src/world/shopDecor';
 import { SPEAKERS } from '../../../src/data/talk';
 import { villageObject } from '../../../src/game/village';
@@ -178,6 +179,8 @@ export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Repo
     const rounds = G.arena.rooms.library?.rounds?.();
     if (rounds && f.room === 'library') rounds.hold = true;
     const him = villageObject(f.id)!;
+    // (on the floor they're met on: one of the keep's is up its stairs)
+    setAloft(aloftAt(him.floor ?? 0));
     await stand(lab, him.stand, Math.PI);
     await lab.step(180);
     await realWait(50);

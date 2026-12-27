@@ -3,10 +3,12 @@
 import { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
+import { newOutline, sawnOut } from './eased';
 import { apple, cabbage, ham, herbs, loaf, onions } from './food';
 import { board, fine, framed, frieze, pull, stud, turned } from './joinery';
 import { add, drum, pole } from './kit';
 import type { CastleMats } from './mats';
+import { boardedHead } from './stores';
 import { basket, bent, BOWL, chain, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -40,10 +42,11 @@ export function workbench(node: Node, mats: CastleMats, wide: number, deep: numb
 }
 
 /** What lies on the baking table round the cook's dough, its top at y, and on the shelf under it. */
-export function bakingThings(node: Node, mats: CastleMats, y: number): void {
+export function bakingThings(node: Node, mats: CastleMats, y: number, breadAlone = false): void {
   for (let k = 0; k < 5; k++) loaf(node, mats, -1.0 + k * 0.28, y, 0.28, Math.PI / 2 + ((k * 3) % 4 - 1.5) * 0.12, 0.95);
   vessel(node, BOWL.map(([r, up]) => [r * 1.15, up * 1.25] as const), 0.84, y, -0.14, mats.glazed, 22);
-  for (let k = 0; k < 6; k++) apple(node, mats, 0.84 + Math.cos(k * 2.4) * (k ? 0.085 : 0), y + (k ? 0.052 : 0.1),
+  if (breadAlone) fine(add(node, shapes.sphere(0.13, 14, 6, 0, TAU, 0, Math.PI / 2), mats.canvas, 0.84, y + 0.06, -0.14)).scale.y = 0.6;
+  else for (let k = 0; k < 6; k++) apple(node, mats, 0.84 + Math.cos(k * 2.4) * (k ? 0.085 : 0), y + (k ? 0.052 : 0.1),
     -0.14 + Math.sin(k * 2.4) * (k ? 0.085 : 0), k % 2 ? mats.red : mats.leaf, 0.045);
   // Flour sieve with a pegged rim and tensioned wires. Leave the space over
   // the flour clear for the baker's moving pin.
@@ -71,17 +74,25 @@ export function bakingThings(node: Node, mats: CastleMats, y: number): void {
   jug(node, -0.68, y, -0.32, mats.clay, 0.8);
   fine(add(node, shapes.circle(0.264, 22).rotateX(-Math.PI / 2), mats.canvas, 0.02, y + 0.002, -0.245));
   basket(node, mats, -0.75, 0.205, 0.0, mats.bread, 0.95);
-  for (const [x, z, r] of [[0.0, -0.1, 0.1], [0.2, 0.1, 0.085], [-0.18, 0.16, 0.09]]) cabbage(node, mats, x, 0.205, z, r);
+  if (breadAlone) basket(node, mats, 0.02, 0.205, 0.02, mats.crumb, 0.95);
+  else for (const [x, z, r] of [[0.0, -0.1, 0.1], [0.2, 0.1, 0.085], [-0.18, 0.16, 0.09]]) cabbage(node, mats, x, 0.205, z, r);
   vessel(node, [[0, 0], [0.2, 0], [0.23, 0.05], [0.24, 0.21], [0.25, 0.22], [0.232, 0.22], [0.22, 0.05], [0, 0.03]], 0.72, 0.205, 0, mats.copper, 22);
 }
 
 /** The pot before the kitchen's fire on its three feet: `z` out from the wall. */
-export function cauldron(node: Node, mats: CastleMats, z: number, broth: Parameters<typeof add>[2]): void {
+export function cauldron(node: Node, mats: CastleMats, z: number): void {
   const belly = [[0, 0.45], [0.12, 0.455], [0.22, 0.49], [0.31, 0.6], [0.325, 0.7], [0.3, 0.81], [0.29, 0.83], [0.335, 0.87], [0.342, 0.885], [0.325, 0.888],
     [0.285, 0.83], [0.295, 0.7]] as const;
   vessel(node, belly, 0, 0.18, z, mats.iron, 22);
   for (const y of [0.66, 0.78]) fine(add(node, shapes.torus(y > 0.7 ? 0.312 : 0.327, 0.007, 4, 26).rotateX(Math.PI / 2), mats.iron, 0, 0.18 + y, z));
-  fine(add(node, shapes.circle(0.29, 20).rotateX(-Math.PI / 2), broth, 0, 0.98, z));
+  // (a stew: dark by the iron, roots and greens afloat in it)
+  fine(vessel(node, [[0.297, 0], [0.24, 0.006], [0, 0.01]], 0, 0.975, z, mats.clay, 20));
+  for (let k = 0; k < 17; k++) {
+    const angle = k * 2.4, out = Math.sqrt((k + 0.5) / 17) * 0.25;
+    const bit = fine(add(node, shapes.sphere(0.022 + (k % 3) * 0.006, 7, 5), [mats.ochre, mats.cheese, mats.leaf, mats.crumb][k % 4], Math.cos(angle) * out, 0.984,
+      z + Math.sin(angle) * out));
+    bit.scale.y = 0.45;
+  }
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * k) / 3 + Math.PI / 6;
     pole(node, V(Math.cos(angle) * 0.24, 0.12, z + Math.sin(angle) * 0.24), V(Math.cos(angle) * 0.2, 0.7, z + Math.sin(angle) * 0.2), 0.024, mats.iron, 7);
@@ -114,7 +125,9 @@ function tun(node: Node, mats: CastleMats, x: number, y: number, front: number, 
   lying.rotation.x = Math.PI / 2;
   // (staves: the cooper's belly, a groove between each two)
   const belly = [[r * 0.84, 0], [r * 0.96, long * 0.3], [r, long * 0.5], [r * 0.96, long * 0.7], [r * 0.84, long]] as const;
-  vessel(lying, [[r * 0.8, 0], ...belly, [r * 0.79, long], [r * 0.77, long - 0.05], [0, long - 0.05]], 0, 0, 0, mats.planks, 26);
+  vessel(lying, [[r * 0.8, 0], ...belly, [r * 0.79, long], [r * 0.77, long - 0.08]], 0, 0, 0, mats.planks, 26);
+  // (boarded: turned as one with the staves, its grain ran out from the middle like a sun)
+  boardedHead(framed(lying, 0, long - 0.058, 0, Math.PI / 2), mats, r * 0.785, 7);
   for (const [at, out] of [[0.05, 0.862], [0.17, 0.918], [0.36, 0.98], [0.64, 0.98], [0.83, 0.918], [0.95, 0.862]]) {
     const hoop = [[r * out, -0.024], [r * out + 0.009, -0.022], [r * out + 0.009, 0.022], [r * out, 0.024]] as const;
     fine(vessel(lying, hoop, 0, at * long, 0, mats.iron, 26));
@@ -134,9 +147,17 @@ export function tuns(node: Node, mats: CastleMats): void {
   for (const x of [-0.62, 0.62]) tun(node, mats, x, 0.8, 0.62, 0.53, 1.24);
   for (const z of [-0.36, 0.36]) {
     board(node, 2.4, 0.14, 0.15, 0, 0, z, mats.timber, { ease: 0.016 });
-    for (const x of [-1.12, -0.12, 0.12, 1.12]) {
-      const chock = board(node, 0.2, 0.2, 0.14, x, 0.12, z, mats.timber, { ease: 0.012 });
-      chock.rotation.z = (x < -0.5 || (x > 0 && x < 0.5) ? -1 : 1) * 0.5;
+    // (each in a cradle sawn to its round: chocks lying at angles read as rubble)
+    for (const x of [-0.62, 0.62]) {
+      const [half, r] = [0.45, 0.498];
+      const cut = newOutline();
+      cut.moveTo(-half, 0);
+      cut.lineTo(half, 0);
+      for (let k = 0; k <= 10; k++) {
+        const across = half - 0.03 - (k / 10) * (half - 0.03) * 2;
+        cut.lineTo(across, 0.8 - 0.14 - Math.sqrt(r * r - across * across));
+      }
+      add(node, sawnOut(cut, 0.1, 1, 0.006), mats.timber, x, 0.14, z);
     }
   }
   for (const x of [-1.05, 0, 1.05]) board(node, 0.13, 0.08, 0.6, x, 0.02, 0, mats.timber);

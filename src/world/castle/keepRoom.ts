@@ -2,6 +2,7 @@
 // world/houses/castleKeep.ts fetches as it's first asked for: its shell (keep.ts), what stands in it (keepRooms.ts), and
 // its folk and the hound (company.ts, hound.ts). Two floors: a body's on the one his feet are at (`standAt`, each frame). Lit by its fires and candles, and by the hour through its lancets.
 import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
+import { viewMode } from '../../core/renderer';
 import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
@@ -20,12 +21,13 @@ import { dress } from './dressing';
 import { greatStair } from './greatStair';
 import { buildHound } from './hound';
 import { buildShell, SIDES, type Side } from './keep';
-import { furnish, LAMPS_UP } from './keepRooms';
+import { InnerCut } from './innerCut';
+import { furnish } from './keepRooms';
 import { onlyLargeCast } from './kit';
 import { castleMats } from './mats';
-import { gatherPlaces } from './roomed';
+import { gatherPlaces, tallPieces } from './roomed';
 import { cullRooms } from './roomSight';
-import { stairFade } from './stairFade';
+import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
 
@@ -38,6 +40,8 @@ const OUTSIDE = 0.05;
 const EYE_UNDER = 4.0;
 /** how far up the stair he's clear of the upper floor, which then stays whole to an eye behind his shoulder (m) */
 const CLEAR_OF_IT = { from: 0.1, to: 0.8 };
+/** where he's taken to be before he's anywhere: by the way in */
+const NOWHERE = { x: 0, z: INSIDE.z };
 
 /** The keep's inside built into `group`. */
 export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined> {
@@ -45,12 +49,12 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const mats = castleMats(true);
   yield;
   const obstacles: Obstacle[] = [];
-  const updaters: Updater[] = [];
+  const updaters: Updater[] = [], above: Updater[] = [];
   const shell = buildShell(group, mats, obstacles);
   yield;
   const seats: Room['seats'] = [];
   const yard = { group, mats, obstacles, updaters, seats };
-  const { lamps, dough, linen } = yield* furnish(yard, shell);
+  const { lamps, dough } = yield* furnish(yard, shell);
   yield;
   yield* dress(yard, shell);
   yield;
@@ -63,13 +67,14 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const stair = greatStair(yard);
   yield;
   const upstairs: Obstacle[] = [];
-  yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters, seats }, shell);
+  const linen = yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters: above, seats }, shell);
   for (const obstacle of upstairs) {
     obstacle.aloft = true;
     obstacles.push(obstacle);
   }
   onlyLargeCast(group);
-  const gathered = [group, up, shell.storey].flatMap(gatherPlaces);
+  const tall = [group, up, shell.storey].flatMap(tallPieces);
+  const gathered = [...tall, ...[group, up, shell.storey].flatMap(gatherPlaces)];
   // (the great chimney's breast rises through the gallery)
   obstacles.push({ x: -HALL.half + 0.12, z: 0, r: 0.6, h: 2, aloft: true });
   yield;
@@ -96,13 +101,13 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen });
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
-  const reveal = stairFade([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
+  const reveal = fading([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
+  const walls = new InnerCut(shell, tall);
   let roofed = true;
   let storeyed = true;
   /** whether the upper floor and the walls between the rooms are neither gone nor see-through */
   let solid = true;
-  const roomLights = lamps.map(lamp => ({ lamp, low: lamp.position.y, bright: lamp.intensity }));
-  cullRooms(group, gathered, () => roofed && solid);
+  cullRooms(group, gathered, () => roofed && solid, () => walls.opened());
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
@@ -110,11 +115,6 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const showRoof = (on: boolean): void => {
     roofed = on;
     shell.ceiling.visible = on;
-  };
-  /** the walls between the rooms whole: below, above */
-  const showWalls = (below: boolean, above: boolean): void => {
-    for (const node of Object.values(shell.inner)) node.visible = below;
-    for (const node of Object.values(shell.above)) node.visible = above;
   };
   const showStorey = (on: boolean): void => {
     storeyed = on;
@@ -144,12 +144,13 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       // Change storeys with the lamps dimmed, so the gallery never flashes on at the turn.
       const delta = height - relief.upper!.from;
       const strength = Maths.smoothstep(Math.abs(delta), 0, 0.87);
-      for (const { lamp, low, bright } of roomLights) {
-        lamp.position.y = low + (delta >= 0 ? LAMPS_UP : 0);
-        lamp.intensity = bright * strength;
-      }
+      const { x, z } = G.player?.obj?.position ?? NOWHERE;
+      lamps.update(dt, x, z, delta >= 0, strength);
       for (const update of updaters) update(dt, t);
+      // (the Marshal's fire throws its sparks into the air of the whole place: with the upper floor cut away they'd hang there)
+      if (storeyed) for (const update of above) update(dt, t);
       hound.update(dt, t, company.update(dt, t));
+      walls.step(dt);
       ladder.step();
     },
     cutAway(eye: Vec3, close?: boolean) {
@@ -161,27 +162,33 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       // (the roof only from under it; the upper floor with him on it, or from under it too; the walls between the rooms
       // whole on a floor that has its ceiling over it)
       const roof = !!close && eye.y < HALL.high;
-      const stands = G.player?.obj?.position.y ?? 0;
-      const share = reveal(stands, close ? Math.max(
+      const him = G.player?.obj?.position;
+      const stands = him?.y ?? 0;
+      const share = shownFrom(stands, close ? Math.max(
         Maths.smoothstep(EYE_UNDER - eye.y, -0.4, 0.4), Maths.smoothstep(stands, CLEAR_OF_IT.from, CLEAR_OF_IT.to),
       ) : 0);
+      // (both blend the walls: one at a time)
+      if (share === 1 && close && him && viewMode() !== 'first') walls.look(eye, him, stands >= relief.upper!.from);
+      else walls.whole();
+      reveal(share);
       const storey = share > 0;
       solid = share === 1;
       if (roof !== roofed) showRoof(roof);
       if (storey !== storeyed) showStorey(storey);
       showUpper(storey);
-      showWalls(storey, storey && roof);
+      walls.show(storey, storey && roof);
     },
-    cutNow: () => [...SIDES.filter((side) => !shown[side]), ...(roofed ? [] : ['ceiling']), ...(storeyed ? [] : ['upper floor'])],
+    cutNow: () => [...SIDES.filter((side) => !shown[side]), ...(roofed ? [] : ['ceiling']), ...(storeyed ? [] : ['upper floor']), ...walls.now()],
     ghostNow: () => [],
     showSide() {},
     showAll() {
       for (const side of SIDES) showSide(side, true);
-      reveal(UPPER.top, 1);
+      walls.whole();
+      reveal(1);
       solid = true;
       showRoof(true);
       showStorey(true);
-      showWalls(true, true);
+      walls.show(true, true);
     },
     *seatFolk() {
       void keepAhead();

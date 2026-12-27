@@ -4,6 +4,7 @@
 // (`cutAway` in keepRoom.ts), so every room is seen into. The upper floor's own, its floors, galleries and stairs, are
 // storey.ts'.
 import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
+import { INNER_WALLS, innerWallName, KEEP_ROOMS } from '../../data/castleRooms';
 import { Color, Geometry, LitMaterial, Mat4, Mesh, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
@@ -29,6 +30,8 @@ export type Side = (typeof SIDES)[number];
 const LEFT = { inner: 1.0, outer: 0.35 };
 /** metres of wall a repeat of its stones covers, as ward.ts' `TEXEL` */
 const TEXEL = 0.5;
+/** the same in a doorway's own faces */
+const REVEAL = 1.15;
 /** the way out's door: its half width and its spring (m) */
 const DOOR = { half: 1.25, spring: 2.3 };
 
@@ -77,6 +80,16 @@ function pierced(from: number, to: number, low: number, high: number, thick: num
   // (its outline's metres to the stones' repeats)
   const { uv } = geometry.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * TEXEL, uv.getY(i) * TEXEL);
+  // (a doorway's own faces in smaller stones, their courses up its jambs and on round its head: a wall's are longer than it's
+  // deep, and one with no joint to it read as a smear)
+  const { position, normal } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    const [x, y] = [position.getX(i), position.getY(i)];
+    const door = doors.find((middle) => Math.abs(x - middle) < half + 0.001);
+    if (Math.abs(normal.getZ(i)) > 0.5 || door === undefined || y > spring + half + 0.001) continue;
+    const up = y > spring ? spring + half * Math.atan2(y - spring, Math.abs(x - door)) : y;
+    uv.setXY(i, position.getZ(i) * REVEAL, up * REVEAL);
+  }
   return geometry;
 }
 
@@ -132,6 +145,51 @@ function wayOut(face: Node, mats: CastleMats): void {
   }
 }
 
+/** The windows of the ground floor: where along their wall (x or z), their sill, half their width and how high their straight
+ *  part is (m). The bakery and the guard room are inside rooms and have none. */
+const LANCET = { sill: 1.75, half: 0.34, high: 1.2 };
+/** the kitchen's emblem (glass.ts), the pantry's too: by its place in the wall it would have the armoury's */
+const KITCHENS = 3;
+const WINDOWS: readonly { side: Side; at: number; sill: number; half: number; high: number; barred?: true; of?: number }[] = [
+  // (the hall's great ones: over the seat, and either side of the way out)
+  ...[-1, 1].flatMap((s) => [
+    { side: 'north' as const, at: s * 3.7, sill: 2.7, half: 0.42, high: 2.4 }, { side: 'south' as const, at: s * 3.6, sill: 2.7, half: 0.42, high: 2.4 },
+  ]),
+  // the armoury, the pantry, the kitchen
+  { side: 'north', at: -11, ...LANCET }, { side: 'west', at: -8.6, ...LANCET }, { side: 'west', at: -1.4, ...LANCET, of: KITCHENS },
+  { side: 'west', at: 3.85, ...LANCET }, { side: 'south', at: -12.1, ...LANCET }, { side: 'south', at: -7.4, ...LANCET },
+  // the council's chamber
+  { side: 'north', at: 11.3, ...LANCET }, { side: 'east', at: -6.6, ...LANCET },
+  // (the treasury's, high and barred)
+  { side: 'east', at: -0.4, sill: 2.6, half: 0.22, high: 0.5, barred: true },
+  // the muniment room (the first over its shelves, its arch under the plate the joists rest on)
+  { side: 'east', at: 8.07, sill: 2.72, half: 0.34, high: 0.48 }, { side: 'south', at: 12.2, ...LANCET },
+];
+
+/** Iron bars over a window, stood into its sill and its arch. */
+function bars(wall: Node, mats: CastleMats, x: number, sill: number, half: number, high: number): void {
+  for (const share of [-0.55, 0, 0.55]) {
+    const top = high + half * Math.sqrt(1 - share ** 2);
+    put(wall, shapes.cylinder(0.014, 0.014, top, 7), mats.iron, x + share * half, sill + top / 2, 0.075);
+  }
+}
+
+/** The kitchen's own door in the west wall, shut and barred: what's carried in comes up the stair outside it (keepOutside.ts). */
+const SIDE_DOOR = { z: 9.2, half: 0.6, spring: 1.75 };
+function kitchenDoor(face: Node, mats: CastleMats): void {
+  const { z, half, spring } = SIDE_DOOR;
+  const door = new Node();
+  door.position.x = -z;
+  face.add(door);
+  put(door, opening(half, spring), mats.planks, 0, 0.02, 0.04);
+  doorCase(door, mats, half, spring);
+  for (const x of [-0.3, 0, 0.3]) board(door, 0.02, spring + half * 0.8, 0.012, x, 0.02, 0.042, mats.timber);
+  for (const y of [0.42, 1.5]) strap(door, half * 1.7, half - 0.03, y, 0.056, -1, mats.iron);
+  // (its bar in two brackets)
+  board(door, half * 2 - 0.02, 0.11, 0.07, 0, 0.98, 0.09, mats.timber, { ease: 0.01 });
+  for (const side of [-1, 1]) board(door, 0.05, 0.2, 0.11, side * (half - 0.14), 0.93, 0.05, mats.iron, { ease: 0.006 });
+}
+
 /** The outer walls, each a node with its inner face at z = 0 and the room to +z. */
 function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: Stained, solids: Shell['solids']): Shell['sides'] {
   const { x: halfX, z: halfZ, thick } = INSIDE;
@@ -154,8 +212,12 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
       stretch(-halfX - thick, halfX + thick, HALL.high);
     } else stretch(-halfZ, halfZ, HALL.high);
     // (a string course round the kitchen; the other rooms are panelled or boarded: roomWalls.ts)
-    const course = side === 'west' ? [thick / 2, halfZ] : side === 'south' ? [HALL.half + thick, halfX] : null;
-    if (course) trim(node, SECTIONS.rail, course[1] - course[0], 0.02, 0.05, 0.13, (side === 'west' ? -1 : 1) * (course[0] + course[1]) / 2, 0.9, 0, mats.trim);
+    const past = SIDE_DOOR.half + 0.44;
+    const runs = side === 'west' ? [[KEEP_ROOMS.kitchen.north, SIDE_DOOR.z - past], [SIDE_DOOR.z + past, halfZ]]
+      : side === 'south' ? [[HALL.half + thick, halfX]] : [];
+    for (const [from, to] of runs) {
+      trim(node, SECTIONS.rail, to - from, 0.02, 0.05, 0.13, (side === 'west' ? -1 : 1) * (from + to) / 2, 0.9, 0, mats.trim);
+    }
     const at = new Mat4().makeRotationY(turn).setPosition(x, 0, z);
     solids.push({ geometry: boxWithUV((along + thick) * 2, HALL.high, thick, TEXEL).translate(0, HALL.high / 2, -thick / 2), at,
       name: `keep ${side}` });
@@ -165,20 +227,19 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
     north: wall('north', 0, -halfZ, 0), south: wall('south', 0, halfZ, Math.PI),
     west: wall('west', -halfX, 0, Math.PI / 2), east: wall('east', halfX, 0, -Math.PI / 2),
   };
-  // (the hall's great lancets over the seat, and the rooms')
+  for (const { side, at, sill, half, high, barred, of } of WINDOWS) {
+    const [node, x] = [sides[side], side === 'north' || side === 'east' ? at : -at];
+    leadedWindow(node, mats, x, sill, half, high, glass, of);
+    if (barred) bars(node, mats, x, sill, half, high);
+  }
+  // (upstairs, two to a room's end and two along it, the curtains of one wool to a room)
+  const [sill, half, high] = [UPPER.top + 1.05, 0.38, 1.4];
   for (const s of [-1, 1]) {
-    leadedWindow(sides.north, mats, s * 3.7, 2.7, 0.42, 2.4, glass);
-    leadedWindow(sides.north, mats, s * 11, 1.75, 0.34, 1.2, glass);
-    leadedWindow(sides.south, mats, s * 3.6, 2.7, 0.42, 2.4, glass);
-    leadedWindow(sides.south, mats, s * 11, 1.75, 0.34, 1.2, glass);
-    leadedWindow(sides.west, mats, s * 8.6, 1.75, 0.34, 1.2, glass);
-    // (over what stands under it, its arch under the plate its joists rest on)
-    leadedWindow(sides.east, mats, s * 3.4, 2.72, 0.34, 0.48, glass);
-    // (upstairs, two to a room's end and two along it)
-    const [sill, half, high] = [UPPER.top + 1.05, 0.38, 1.4];
+    // (the west wall's x runs north, the east's south)
     for (const [side, places, wool] of [
-      [sides.north, [9.4, 12.8], mats.velvet], [sides.south, [9.4, 12.8], mats.crimson],
-      [sides.west, [3.4, 8.6], mats.velvet], [sides.east, [3.4, 8.6], mats.crimson],
+      // (her chimney goes up where the Marshal's first would be)
+      [sides.north, s < 0 ? [9.4, 12.8] : [12.8], mats.velvet], [sides.south, [9.4, 12.8], mats.crimson],
+      [sides.west, [3.4, 8.6], s > 0 ? mats.velvet : mats.crimson], [sides.east, [3.4, 8.6], s < 0 ? mats.velvet : mats.crimson],
     ] as const) {
       for (const at of places) {
         leadedWindow(side, mats, s * at, sill, half, high, glass);
@@ -186,14 +247,15 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: 
       }
     }
   }
+  kitchenDoor(sides.west, mats);
   wayOut(sides.south, mats);
   rose(sides.south, 6.75, mats, stained);
   return sides;
 }
 
-/** The walls between the hall and the rooms, and between the rooms: their lowest courses, and the rest over them. */
+/** The walls between the hall and the rooms, and between the rooms (data/castleRooms.ts): their lowest courses, and the rest
+ *  over them. */
 function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['solids']): Pick<Shell, 'inner' | 'above'> {
-  const { thick, x: halfX, z: halfZ } = INSIDE;
   const { half, spring } = DOORWAY;
   const nodeOf = (name: string): Node => {
     const node = new Node();
@@ -203,47 +265,51 @@ function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['
   };
   const inner = { west: nodeOf('inner west'), east: nodeOf('inner east'), between: nodeOf('inner between') };
   const above = { west: nodeOf('above west'), east: nodeOf('above east'), between: nodeOf('above between') };
-  // (the lower floor's and the upper's: where its doors are, from what height to what, what's left of it from above)
-  const floors = [
-    { nodes: inner, doors: DOORWAY.below, floor: 0, high: HALL.sideHigh, stump: group, aloft: false },
-    { nodes: above, doors: DOORWAY.above, floor: UPPER.top, high: HALL.high, stump: storey, aloft: true },
-  ];
-  for (const { nodes, doors, floor, high, stump, aloft } of floors) {
-    // (a body's kept off by a wall from the ground up whichever floor it's on: its outline's read from there)
-    const [solidLow, solidHigh] = aloft ? [0, HALL.high] : [0, HALL.sideHigh];
-    const cut = floor + LEFT.inner;
-    for (const side of [-1, 1]) {
-      const node = side < 0 ? nodes.west : nodes.east;
-      // (its frame: its inner face to the hall at z = 0, the hall to +z; so a door's z runs the other way to the east)
+  // (the hall's two stand with their inner face to it at z = 0 and the hall to +z, so a door's z runs the other way to the
+  // east; the ones between the rooms all share a node in the keep's own frame)
+  for (const nodes of [inner, above]) {
+    for (const [node, side] of [[nodes.west, -1], [nodes.east, 1]] as const) {
       node.position.set(side * HALL.half, 0, 0);
       node.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-      const along = doors.map((z) => side * z);
-      put(node, pierced(-halfZ, halfZ, cut, high, thick, along, floor), mats.plaster, 0, 0, -thick / 2);
-      const left = new Node();
-      left.position.copy(node.position);
-      left.rotation.copy(node.rotation);
-      stump.add(left);
       node.updateMatrix();
-      const solid = (long: number, middle: number, low: number, top: number, name: string): void => {
-        solids.push({ geometry: shapes.box(long, top - low, thick).translate(middle, (top + low) / 2, -thick / 2), at: node.matrix.clone(),
-          name, inner: true, aloft });
-      };
-      for (const { middle, long } of lengths(-halfZ, halfZ, along)) {
-        put(left, courses(middle - long / 2, middle + long / 2, floor, cut, thick), mats.plaster, 0, 0, -thick / 2);
-        solid(long, middle, solidLow, solidHigh, 'keep inner');
-      }
-      for (const at of along) {
-        solid(half * 2, at, floor + spring + half * 0.8, high, 'keep doorway');
-      }
-      // --- between the two rooms off it ---
-      const long = halfX - HALL.half - thick;
-      const middle = side * (HALL.half + thick + long / 2);
-      const [from, to] = [middle - long / 2, middle + long / 2];
-      put(stump, courses(from, to, floor, cut, thick), mats.plaster);
-      put(nodes.between, courses(from, to, cut, high, thick), mats.plaster);
-      solids.push({ geometry: shapes.box(long, solidHigh - solidLow, thick), aloft,
-        at: new Mat4().makeTranslation(middle, (solidLow + solidHigh) / 2, 0), name: 'keep between', inner: true });
     }
+  }
+  for (const wall of INNER_WALLS) {
+    const { up, node: which, along, at, from, to, thick, doors } = wall;
+    const [nodes, stump, floor, high] = up ? [above, storey, UPPER.top, HALL.high] : [inner, group, 0, HALL.sideHigh];
+    // (a body's kept off by a wall from the ground up whichever floor it's on: its outline's read from there)
+    const cut = floor + LEFT.inner;
+    const side = which === 'west' ? -1 : 1;
+    // (the wall's own frame: x along it, its middle at z = 0)
+    const frame = (parent: Node): Node => {
+      const node = new Node();
+      if (which === 'between') {
+        node.position.set(along === 'x' ? 0 : at, 0, along === 'x' ? at : 0);
+        node.rotation.y = along === 'x' ? 0 : -Math.PI / 2;
+      } else node.position.z = -thick / 2;
+      parent.add(node);
+      return node;
+    };
+    const over = frame(nodes[which]);
+    const left = new Node();
+    left.position.copy(nodes[which].position);
+    left.rotation.copy(nodes[which].rotation);
+    stump.add(left);
+    const under = frame(left);
+    const turned = which === 'between' ? doors : doors.map((z) => side * z);
+    const placed = new Mat4().makeRotationY(along === 'x' ? 0 : -Math.PI / 2).setPosition(along === 'x' ? 0 : at, 0, along === 'x' ? at : 0);
+    if (which !== 'between') over.updateMatrix();
+    const matrix = which === 'between' ? placed : new Mat4().multiplyMatrices(nodes[which].matrix, over.matrix);
+    const name = innerWallName(wall);
+    const solid = (long: number, middle: number, low: number, top: number): void => {
+      solids.push({ geometry: shapes.box(long, top - low, thick).translate(middle, (top + low) / 2, 0), at: matrix.clone(), name, inner: true, aloft: up });
+    };
+    put(over, turned.length ? pierced(from, to, cut, high, thick, turned, floor) : courses(from, to, cut, high, thick), mats.plaster);
+    for (const { middle, long } of lengths(from, to, turned)) {
+      put(under, courses(middle - long / 2, middle + long / 2, floor, cut, thick), mats.plaster);
+      solid(long, middle, 0, high);
+    }
+    for (const door of turned) solid(half * 2, door, floor + spring + half * 0.8, high);
   }
   return { inner, above };
 }

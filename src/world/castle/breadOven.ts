@@ -10,6 +10,7 @@ import { board, fine, framed, SECTIONS, trim } from './joinery';
 import { PLACES } from '../../data/castle';
 import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { block } from './wallwork';
 import { bent } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -98,18 +99,23 @@ function clay(oven: Node, mats: CastleMats, x: number, z: number, half: number):
 /** Where a hand's lift of clay stands proud on the dome, -1 to 1 (in the dome's own round, before it's drawn tall). */
 const liftAt = (sx: number, sy: number, sz: number): number => Math.sin(sy * 21 + Math.sin(sx * 4 + sz * 3) * 0.8);
 
-/** The oven, and its keep-off circles. */
+/** The ward's oven, and its keep-off circles. */
 export function breadOven(yard: Yard): void {
-  const { mats } = yard;
   const oven = nook(yard, PLACES.oven).at('bread oven', 0, 0);
+  ovenOf(oven, yard.mats);
+  stand(yard, oven);
+}
+
+/** An oven, its back to -z: under a cap of its own, or indoors its flue carried up to a ceiling `ceiling` high. */
+export function ovenOf(oven: Node, mats: CastleMats, ceiling?: number): void {
   const rng = mulberry(71);
   // --- its base: two piers of dressed stone and a back, a lintel over the recess the billets are in ---
   for (const side of [-1, 1]) {
-    board(oven, 0.38, 0.86, 1.37, side * 0.645, 0, 0, mats.wall, { ease: 0.02 });
+    block(oven, 0.38, 0.86, 1.37, side * 0.645, 0, 0, mats.wall);
     for (let k = 0; k < 4; k++) board(oven, k % 2 ? 0.17 : 0.27, 0.205, 0.05, side * (0.835 - (k % 2 ? 0.085 : 0.135) + 0.012), 0.006 + k * 0.212, 0.685,
       mats.trim, { ease: 0.012 });
   }
-  board(oven, 0.94, 0.86, 0.6, 0, 0, -0.379, mats.wall, { ease: 0.01 });
+  block(oven, 0.94, 0.86, 0.6, 0, 0, -0.379, mats.wall);
   board(oven, 0.96, 0.17, 1.36, 0, 0.69, 0.004, mats.trim, { ease: 0.014 });
   board(oven, 1.82, 0.105, 1.55, 0, 0.86, 0.067, mats.trim, { ease: 0.02 });
   trim(oven, SECTIONS.rail, 1.67, 1.37, 0.05, 0.08, 0, 0.785, -0.685, mats.trim);
@@ -149,11 +155,15 @@ export function breadOven(yard: Yard): void {
   }
   // --- its flue: a stack through the dome's shoulder, a cap on two slates over it ---
   // (of tile, as its arch is: in the wall's own stone it read as an empty frame before the wall)
-  for (let row = 0; row < 9; row++) board(oven, 0.36 + (row % 2) * 0.012, 0.0815, 0.361 + (row % 2) * 0.012, -0.24, 1.59 + row * 0.0845, -0.18, mats.clay, { ease: 0.012 });
-  for (const y of [2.05, 2.33]) board(oven, 0.435, 0.075, 0.436, -0.24, y, -0.18, mats.trim, { ease: 0.015 });
-  board(oven, 0.27, 0.018, 0.27, -0.24, 2.4, -0.18, mats.dark);
-  for (const side of [-1, 1]) board(oven, 0.06, 0.13, 0.4, -0.24 + side * 0.16, 2.405, -0.18, mats.trim, { ease: 0.01 });
-  board(oven, 0.5, 0.045, 0.5, -0.24, 2.535, -0.18, mats.trim, { ease: 0.012 });
+  const [first, course] = [1.59, 0.0845];
+  const rows = ceiling ? Math.floor((ceiling - first) / course) : 9;
+  for (let row = 0; row < rows; row++) board(oven, 0.36 + (row % 2) * 0.012, 0.0815, 0.361 + (row % 2) * 0.012, -0.24, first + row * course, -0.18, mats.clay, { ease: 0.012 });
+  for (const y of ceiling ? [2.05, ceiling - 0.2] : [2.05, 2.33]) board(oven, 0.435, 0.075, 0.436, -0.24, y, -0.18, mats.trim, { ease: 0.015 });
+  if (!ceiling) {
+    board(oven, 0.27, 0.018, 0.27, -0.24, 2.4, -0.18, mats.dark);
+    for (const side of [-1, 1]) board(oven, 0.06, 0.13, 0.4, -0.24 + side * 0.16, 2.405, -0.18, mats.trim, { ease: 0.01 });
+    board(oven, 0.5, 0.045, 0.5, -0.24, 2.535, -0.18, mats.trim, { ease: 0.012 });
+  }
   // --- two loaves cooling on its sill, and one behind them ---
   loaf(oven, mats, -0.215, TOP, 0.79, 0.5, 0.86);
   loaf(oven, mats, 0.2, TOP, 0.785, -0.35, 0.8);
@@ -174,5 +184,4 @@ export function breadOven(yard: Yard): void {
       for (let k = -2; k <= 2; k++) fine(bent(rake, [V(k * 0.056, 0.01, 0), V(k * 0.056, -0.07, 0.012), V(k * 0.056, -0.135, 0.055)], 0.008, mats.iron, 5, 5));
     }
   }
-  stand(yard, oven);
 }

@@ -131,7 +131,10 @@ function aimed(view: View): Grade {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // (the hero on the floor it's seen from, and in the garden if it's seen from there: the wall between stood cut away)
-  if (INSIDE) G.player.obj.position.y = view.stands ?? (view.up ? UPPER.top : 0);
+  if (INSIDE) {
+    const [x, z] = view.him ?? [view.from[0], view.from[2]];
+    G.player.obj.position.set(x, view.stands ?? (view.up ? UPPER.top : 0), z);
+  }
   else {
     // (before him from above, where he'd stand to see it from beside)
     const [x, , z] = view.top ? view.to : view.from;

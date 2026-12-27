@@ -11,11 +11,13 @@ export default {
     + 'held through the garden\'s gate both ways: he keeps his pace and his line',
   options: {
     canary: { kind: 'switch', help: 'the boom let stand behind the walls, and him walked into a jamb: both must be found' },
+    keep: { kind: 'switch', help: 'about the keep\'s rooms, on both floors, and in its doorways, in place of the ward' },
     walks: { kind: 'switch', help: 'only the walks through the garden\'s gate' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('castleCamera', { canary: Boolean(options.canary), walks: Boolean(options.walks) });
+    const { canary, keep, walks } = options;
+    return side.command('castleCamera', { canary: Boolean(canary), keep: Boolean(keep), walks: Boolean(walks) });
   },
   finish(results, options, session) {
     return textWithMoments(results, session.outFor('castlecamera'), session.browser);

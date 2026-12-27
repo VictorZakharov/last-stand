@@ -111,7 +111,11 @@ export function stool(node: Node, mats: CastleMats, x: number, z: number, high =
   // (a rider's isn't sat on: his bed is made and his stool stands by it, as he left them)
   if (x === 0 && z === 0 && node.name !== "a rider's stool") rest(node, { kind: 'stool', height: high - 0.008 });
   const seat = [[0, 0], [0.13, 0], [0.165, 0.012], [0.172, 0.026], [0.166, 0.04], [0.15, 0.045], [0.08, 0.036], [0, 0.034]] as const;
-  add(at, shapes.lathe(seat.map(([r, y]) => new Vec2(r, y)), 20), mats.planks, 0, high - 0.045, 0);
+  const top = shapes.lathe(seat.map(([r, y]) => new Vec2(r, y)), 20);
+  // (a board's grain across it: as turned, it ran out from the middle)
+  const { position, uv } = top.attributes;
+  for (let k = 0; k < position.count; k++) uv.setXY(k, position.getX(k), position.getZ(k) + position.getY(k));
+  add(at, top, mats.planks, 0, high - 0.045, 0);
   const feet = [0, 1, 2].map((k) => {
     const angle = (TAU * k) / 3 + 0.4;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -132,7 +136,8 @@ export function chest(node: Node, mats: CastleMats, x: number, z: number, wide =
   frieze(box, mats, 'braid', wide - 0.06, 0.04, 0, high - 0.03, deep / 2 - 0.015);
   const strapAt = wide * 0.27;
   const [mid, side] = [strapAt * 2 - 0.08, wide / 2 - strapAt - 0.07];
-  relief(box, mats, 'palmette', mid, 0.2, 0, 0.225, deep / 2 - 0.015);
+  // (a palmette here read as coals behind a grate: lit tongues, dark between)
+  relief(box, mats, 'vine', mid, 0.17, 0, 0.215, deep / 2 - 0.015);
   for (const end of [-1, 1]) {
     relief(box, mats, 'lozenge', Math.min(side, 0.2), 0.2, end * (strapAt + 0.035 + side / 2), 0.225, deep / 2 - 0.015);
     relief(box, mats, 'lozenge', 0.24, 0.24, end * (wide / 2 - 0.015), 0.225, 0, { turn: end * Math.PI / 2 });
@@ -155,7 +160,7 @@ function pullRing(box: Node, mats: CastleMats, x: number, y: number, end: number
   pull(framed(box, x, 0, 0, end * Math.PI / 2), mats, 0, y, 0, 0.042);
 }
 /** A chest's lid, coopered of nine staves between two arched ends. */
-function chestLid(box: Node, mats: CastleMats, wide: number, deep: number, high: number): void {
+export function chestLid(box: Node, mats: CastleMats, wide: number, deep: number, high: number): void {
   const staves = 9, r = deep / 2 - 0.004;
   for (let k = 0; k < staves; k++) {
     const angle = Math.PI * ((k + 0.5) / staves);
@@ -202,9 +207,9 @@ export function press(node: Node, mats: CastleMats, wide: number, high: number, 
   }
 }
 
-/** A bed for one, its head to -z, made up under `cover`; its rider's boots by it where `shod`. */
-export function cot(node: Node, mats: CastleMats, cover: Woven, shod = false): void {
-  rest(node, { kind: 'bed', height: 0.545 });
+/** A bed for one, its head to -z, made up under `cover`; its rider's boots by it where `shod`; the hero's to lie on unless it's `kept`. */
+export function cot(node: Node, mats: CastleMats, cover: Woven, shod = false, kept = false): void {
+  if (!kept) rest(node, { kind: 'bed', height: 0.545 });
   for (const side of [-1, 1]) {
     board(node, 0.045, 0.16, 1.9, side * 0.43, 0.24, 0, mats.timber);
     frieze(node, mats, 'braid', 1.8, 0.07, side * 0.4525, 0.32, 0, { turn: side * Math.PI / 2 });

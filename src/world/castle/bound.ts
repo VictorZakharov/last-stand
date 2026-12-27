@@ -62,10 +62,11 @@ export function bookPile(node: Node, mats: CastleMats, x: number, y: number, z: 
 }
 
 /** An open book lying at y (read from +z), `wide` across both its pages, a ribbon between them. */
-export function openBook(node: Node, mats: CastleMats, wide: number, deep: number, x: number, y: number, z: number, turn = 0): void {
+export function openBook(node: Node, mats: CastleMats, wide: number, deep: number, x: number, y: number, z: number, turn = 0,
+  leaves: 'pages' | 'letter' = 'pages'): void {
   const book = framed(node, x, y, z, turn);
   board(book, wide + 0.02, 0.006, deep + 0.016, 0, 0, 0, mats.leather, { ease: 0.002 });
-  const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED.pages);
+  const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED[leaves]);
   const steps = 7;
   const swell = (share: number): number => 0.007 + 0.03 * Math.sin(Math.min(1, share * 1.35) * Math.PI * 0.72) * (1 - share * 0.55);
   const [pages, edges] = [new Laid(), new Laid()];
@@ -76,7 +77,8 @@ export function openBook(node: Node, mats: CastleMats, wide: number, deep: numbe
       const share = k / steps;
       const [px, py] = [side * share * (wide / 2), swell(share)];
       const lean = V(side * (swell(share - 0.05) - swell(share + 0.05)) * 4, 1, 0).normalize();
-      const u = (u0 + u1) / 2 + side * share * ((u1 - u0) / 2);
+      // (a spread is painted across both its leaves, a written leaf on each)
+      const u = leaves === 'pages' ? (u0 + u1) / 2 + side * share * ((u1 - u0) / 2) : side < 0 ? u1 - share * (u1 - u0) : u0 + share * (u1 - u0);
       const line = [pages.corner(V(px, py, -deep / 2), lean, u, v1), pages.corner(V(px, py, deep / 2), lean, u, v0)];
       if (before.length) pages.quad(before[0], before[1], line[1], line[0], V(0, 1, 0));
       before = line;

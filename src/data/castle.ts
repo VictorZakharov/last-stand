@@ -119,8 +119,9 @@ const by = (frame: Frame, left: number, out: number, turn: number, deed: Deed, s
 export type CastleSpeaker = 'castellan' | 'chronicler' | 'falconer' | 'gardener' | 'gateSergeant' | 'housekeeper' | 'quartermaster'
   | 'smith' | 'stablehand';
 
-/** One of the castle's own: their name as it hangs over them, what using it says, and their round. */
-export interface CastleFolk { id: CastleSpeaker; name: string; title: string; round: readonly Stop[] }
+/** One of the castle's own: their name as it hangs over them, what using it says, their round, and how high the floor of it
+ *  is, up the keep's stairs (m). */
+export interface CastleFolk { id: CastleSpeaker; name: string; title: string; round: readonly Stop[]; up?: number }
 
 /** how far off one of them he's stood to talk (m) */
 export const TALK_FROM = 1.3;
@@ -167,8 +168,8 @@ export const FOLK_THERE = new Set<CastleSpeaker>();
 /** `folk` as what's used in their place: each talked to where they are, on the floor they walk (`floor`, m: where
  *  there's another over it, or they're talked to through it). */
 export const folkObjects = (folk: readonly CastleFolk[], floor?: number): Omit<VillageObject, 'room'>[] =>
-  folk.map(({ id, name, round: [{ at, facing }] }) => ({
-    id, use: 'talk', reach: 2.1, label: 2.05, tall: 1.9, name, verb: 'Talk', floor, away: () => !FOLK_THERE.has(id),
+  folk.map(({ id, name, up, round: [{ at, facing }] }) => ({
+    id, use: 'talk', reach: 2.1, label: 2.05, tall: 1.9, name, verb: 'Talk', floor: up ?? floor, away: () => !FOLK_THERE.has(id),
     ...(FOLK_NOW[id] ??= {
       at: [at[0], at[1]], stand: [at[0] + Math.sin(facing) * TALK_FROM, at[1] + Math.cos(facing) * TALK_FROM],
     }),

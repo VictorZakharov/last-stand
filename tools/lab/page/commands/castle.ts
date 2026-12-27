@@ -5,6 +5,7 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
   const { toVillage } = await import('../village');
   const { untilInRealTime } = await import('../villageWaits');
   const { showTouchControls } = await import('../touchStick');
+  const { standAt } = await import('../decorStand');
   const { villageObject, objectNear } = await import('../../../../src/game/village');
   const { FOLK_THERE } = await import('../../../../src/data/castle');
   const { HOUSES } = await import('../../../../src/data/houses');
@@ -20,16 +21,14 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const obj = villageObject(id);
     if (!obj) throw new Error('Missing castle object ' + id);
     const [x, z] = obj.stand;
-    G.player.walkTo = null;
-    G.player.place(G.player.pos.clone().set(x, 0, z), 0);
-    await lab.step(15);
+    // (on their own floor: under the housekeeper's, she's out of reach)
+    await standAt(lab, x, z, 0, undefined, obj.floor ?? 0);
     const near = objectNear()?.id;
     if (near !== id) problems.push('Expected ' + id + ' in reach, got ' + (near ?? 'nothing'));
   }
 
   async function furniture() {
     const { seatSpot } = await import('../../../../src/world/seats');
-    const { standAt } = await import('../decorStand');
     const hero = G.player, sitting = hero.sitting;
     const { breaches, drawnHand, measureBody } = await import('../../../../src/entities/models/anatomy');
     const extension = new Map<string, number>();
@@ -55,9 +54,11 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const beds = G.arena.seats.filter(s => s.bed);
     const chairs = G.arena.seats.filter(s => s.tap && s.entry);
     if (beds.length !== 10 || chairs.length < 10) throw Error('Missing Castle seats or beds');
-    for (const floor of [0, beds.find(b => b.floor)!.floor!]) {
-      const row = beds.filter(b => b.floor === floor);
+    // (one of each kind, a rider's and the Marshal's, wherever they stand)
+    for (const kind of new Set(beds.map(b => b.bed))) {
+      const row = beds.filter(b => b.bed === kind);
       const first = row[0];
+      const floor = first.floor ?? 0;
       await standAt(lab, first.ax + first.faces!.x, first.az + first.faces!.z, 0, 'top', floor);
       for (const bed of row) {
         const f = bed.faces!;
@@ -93,7 +94,7 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     await lab.step(1, () => ({ keys: ['e'] }));
     await lab.until(() => pose('chair exit', !sitting.under), 340, 'Could not leave the chair');
     lines.push('Minimum hip flexion in degrees ' + [...extension].map(([key, v]) => key + ' ' + v.toFixed(1)).join(', '));
-    lines.push(beds.length + ' accessible beds, lay down on both floors and used a chair');
+    lines.push(beds.length + ' accessible beds, lay down on one of each kind and used a chair');
     await standAt(lab, 0, 8, 0, 'top', 0);
   }
 

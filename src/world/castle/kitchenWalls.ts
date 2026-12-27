@@ -5,7 +5,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { stoodDish } from './casework';
 import { newOutline, sawnOut } from './eased';
-import { crock } from './food';
+import { crock, pan } from './food';
 import { board, fine, framed, frieze, raked, stud, turned, type Paint } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
@@ -28,26 +28,7 @@ function bracketed(node: Node, mats: CastleMats, wide: number, deep: number, y: 
   }
 }
 
-/** A copper mould hung by its ring: a fluted dome, its crown a rose. */
-function mould(node: Node, mats: CastleMats, x: number, y: number, r: number): void {
-  const one = framed(node, x, y - r, 0.03);
-  const flutes = 8;
-  const dome = shapes.sphere(r, flutes * 3, 5, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI / 2);
-  const { position } = dome.attributes;
-  for (let k = 0; k < position.count; k++) {
-    const angle = Math.atan2(position.getY(k), position.getX(k));
-    const out = Math.hypot(position.getX(k), position.getY(k)) / r;
-    const cut = 1 + 0.09 * out * Math.cos(angle * flutes);
-    position.setXYZ(k, position.getX(k) * cut, position.getY(k) * cut, position.getZ(k) * 0.62);
-  }
-  dome.computeVertexNormals();
-  fine(add(one, dome, mats.copper));
-  fine(add(one, shapes.torus(r * 1.03, 0.006, 4, 18), mats.copper, 0, 0, 0.004));
-  fine(add(one, shapes.torus(0.014, 0.004, 4, 10), mats.iron, 0, r + 0.012, 0));
-  stud(node, x, y + 0.004, 0.03, 0.007, mats.iron);
-}
-
-/** The crocks' shelves, `wide` about x, the lower at y: jars under cloth and lid by turns, and a row of moulds over them. */
+/** The crocks' shelves,/** The crocks' shelves, `wide` about x, the lower at y: jars under cloth and lid by turns, and a row of pans over them. */
 export function crockShelves(node: Node, mats: CastleMats, wide: number, y: number): void {
   const rng = mulberry(64);
   const glazes: readonly Paint[] = [mats.glazed, mats.clay, mats.canvas, mats.clay, mats.pewter];
@@ -61,9 +42,9 @@ export function crockShelves(node: Node, mats: CastleMats, wide: number, y: numb
       x += r * 2 + 0.035 + rng() * 0.05;
     }
   }
-  const count = Math.round(wide / 0.34);
-  board(node, wide - 0.1, 0.06, 0.03, 0, y + 1.19, 0.015, mats.timber);
-  for (let k = 0; k < count; k++) mould(node, mats, ((k + 0.5) / count - 0.5) * (wide - 0.16), y + 1.21, [0.115, 0.085, 0.1][k % 3]);
+  const count = Math.round(wide / 0.4);
+  board(node, wide - 0.1, 0.06, 0.03, 0, y + 1.27, 0.015, mats.timber);
+  for (let k = 0; k < count; k++) pan(node, mats, ((k + 0.5) / count - 0.5) * (wide - 0.16), y + 1.29, 0.05, [0.135, 0.1, 0.12, 0.085][k % 4], k % 4 === 1 ? mats.iron : mats.copper);
 }
 
 /** The cook's tools on an iron rail at y, `wide` about x: ladles, a skimmer, a fork, spoons, a whisk and a sieve. */
@@ -114,12 +95,12 @@ export function sink(node: Node, mats: CastleMats): void {
     board(node, 0.07, 0.22, deep - 0.13, side * (wide / 2 - 0.035), top - 0.2, middle, mats.trim, { ease: 0.012 });
   }
   frieze(node, mats, 'arcade', wide - 0.12, 0.11, 0, top - 0.1, middle + deep / 2, { material: mats.carvedStone });
-  fine(board(node, wide - 0.14, 0.008, deep - 0.14, 0, top - 0.075, middle, mats.water, { ease: 0 }));
+  fine(add(node, shapes.plane(wide - 0.14, deep - 0.14).rotateX(-Math.PI / 2), mats.pool, 0, top - 0.07, middle));
   // (what's in to soak, and the cloth over its edge)
   stoodDish(node, mats, -0.2, top - 0.12, middle - 0.05, mats.glazed, 1.3);
-  const cloth = board(node, 0.26, 0.2, 0.012, 0.3, top - 0.17, middle + deep / 2 + 0.01, mats.blue, { ease: 0.005 });
+  const cloth = board(node, 0.26, 0.2, 0.012, 0.3, top - 0.17, middle + deep / 2 + 0.01, mats.canvas, { ease: 0.005 });
   cloth.rotation.x = 0.03;
-  fine(board(node, 0.26, 0.012, 0.1, 0.3, top + 0.0005, middle + deep / 2 - 0.03, mats.blue, { ease: 0.005 }));
+  fine(board(node, 0.26, 0.012, 0.1, 0.3, top + 0.0005, middle + deep / 2 - 0.03, mats.canvas, { ease: 0.005 }));
   // --- the drainer beside it, on a turned leg ---
   const drain = framed(node, wide / 2 + 0.36, 0, middle);
   board(drain, 0.7, 0.045, deep - 0.04, 0, top - 0.055, 0, mats.planks);
@@ -146,7 +127,7 @@ export function overSink(node: Node, mats: CastleMats, y: number): void {
   for (const side of [-1, 1]) board(roller, 0.03, 0.12, 0.13, side * 0.21, -0.06, 0.065, mats.timber);
   pole(roller, V(-0.2, 0, 0.09), V(0.2, 0, 0.09), 0.018, mats.planks, 8);
   for (const z of [0.068, 0.111]) fine(board(roller, 0.33, 0.52, 0.006, 0, -0.5, z, mats.canvas, { ease: 0.002 }));
-  for (const up of [-0.44, -0.4]) fine(board(roller, 0.33, 0.012, 0.0075, 0, up, 0.1115, mats.blue, { ease: 0 }));
+  for (const up of [-0.44, -0.4]) fine(board(roller, 0.33, 0.012, 0.006, 0, up, 0.1125, mats.blue, { ease: 0 }));
 }
 
 /** Two bread peels crossed on their pegs, a sieve on either side of them, their crossing at y. */

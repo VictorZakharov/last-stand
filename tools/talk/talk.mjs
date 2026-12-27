@@ -81,6 +81,9 @@ function sayFaults(faults) {
   return faults.length;
 }
 
+/** what the page logs each step of its boot after (stage.ts' `STEP`) */
+const STEP = 'talk step: ';
+
 /** The stage's page at `screen` in `room`, booted, and what went wrong on it; `held`, its pipelines held back. */
 async function openStage(browser, address, screen, room, held = false) {
   const { width, height, ratio, touch } = SCREENS[screen];
@@ -88,11 +91,14 @@ async function openStage(browser, address, screen, room, held = false) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
   page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
+  let step = 'loading its modules';
+  page.on('console', (line) => { if (line.text().startsWith(STEP)) step = line.text().slice(STEP.length); });
   // (a module that doesn't load says so at once: waited out, it took the whole time to say nothing)
   const broken = new Promise((_, fail) => { page.once('pageerror', fail); });
   broken.catch(() => {});
   const look = `level=${asked.level}&share=${asked.share}`;
-  await page.goto(`${address}tools/talk/stage.html?room=${room}&${look}${held ? '&held' : ''}`, { timeout: OPENS });
+  await page.goto(`${address}tools/talk/stage.html?room=${room}&${look}${held ? '&held' : ''}`, { timeout: OPENS })
+    .catch((error) => { throw new Error([`${error.message}\nwhile ${step}`, ...errors].join('\n')); });
   await Promise.race([page.waitForFunction(() => window.talkStage, null, { timeout: MOST }), broken])
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   await inTime(page, errors, page.evaluate(() => window.talkStage.booted));
@@ -253,6 +259,9 @@ async function canary(browser, address) {
   const misframed = await page.evaluate(() => window.talkStage.misframed());
   console.log(`the camera at his legs: ${misframed.join('; ') || 'nothing found'}`);
   if (!misframed.length) wrong.push('a talk with the camera at his legs passed as well framed');
+  const unseen = await page.evaluate(() => window.talkStage.unseen());
+  console.log(`the one talked to hidden: ${unseen.join('; ') || 'nothing found'}`);
+  if (!unseen.length) wrong.push('a talk with nobody drawn in it passed');
   await page.close();
   return sayFaults(wrong);
 }

@@ -1,10 +1,11 @@
 // The castle's hung cloth: what's gathered round a post or a peg (a bed's curtains, a cloak, a harness's skirt), and a
 // scalloped valance with its braid. Still cloth all of it: what stirs is fittings.ts' `banner`.
+import { DOORWAY } from '../../data/castleKeep';
 import { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import { TAU } from '../../util';
 import { Laid } from './eased';
 import { fine, framed, type Paint } from './joinery';
-import { add } from './kit';
+import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 
 /** how often a cloth's weave repeats (a metre) */
@@ -59,6 +60,16 @@ export function curtain(node: Node, mats: CastleMats, material: Paint, x: number
   gathered(node, material, x, y0, z, high, (down) => r * (1.05 - 0.55 * Math.exp(-(((down - tie) / 0.13) ** 2)) + 0.18 * Math.max(0, down - tie)),
     { folds: 8, deep: 0.24, rows: 11 });
   gathered(node, mats.gold, x, y0 + high * (1 - tie) - 0.02, z, 0.04, () => r * 0.62, { folds: 8, deep: 0.16, rows: 1 }).castShadow = false;
+}
+
+/** A pair of curtains drawn back either side of a doorway on a wall's face (z = 0, the room to +z), their rod over its arch. */
+export function portiere(node: Node, mats: CastleMats, cloth: Paint): void {
+  const [half, rail] = [DOORWAY.half + 0.42, 3.36];
+  pole(node, new Vec3(-half, rail, 0.17), new Vec3(half, rail, 0.17), 0.022, mats.timber, 8);
+  for (const side of [-1, 1]) {
+    curtain(node, mats, cloth, side * (half - 0.16), 0.03, 0.17, rail - 0.05, 0.14);
+    pole(node, new Vec3(side * (half - 0.02), rail - 0.05, 0), new Vec3(side * (half - 0.02), rail, 0.17), 0.012, mats.iron, 6);
+  }
 }
 
 /** A valance hung from y, `wide` about x and `drop` deep, cut in scallops and braided along them (its face to +z before its

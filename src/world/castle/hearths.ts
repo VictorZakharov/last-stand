@@ -30,9 +30,41 @@ export function log(node: Node, mats: CastleMats, from: Vec3, to: Vec3, r: numbe
   }
 }
 
+/** What's behind the fire's black iron, in the wall's own thickness: from above, the wall cut away over it, the iron's bare
+ *  back was a black slit along the mantel. */
+function stoneBack(node: Node, mats: CastleMats, wide: number): void {
+  block(node, wide + 0.72, MANTEL - 0.17, 0.03, 0, 0.12, -0.045, mats.trim);
+}
+
+/** The kitchen's hearth: jambs of laid stones, an oak beam over them blacked by the smoke, a shelf on it. Carved as the
+ *  hall's is, it read as a parlour's with a pot in it. */
+function plainSurround(node: Node, mats: CastleMats, wide: number): void {
+  stoneBack(node, mats, wide);
+  board(node, wide + 0.9, 0.12, 1.25, 0, 0, 0.55, mats.trim, { ease: 0.014 });
+  block(node, wide, 1.3, 0.1, 0, 0.1, 0.03, mats.dark);
+  board(node, wide - 0.06, 0.012, 0.62, 0, 0.12, 0.38, mats.dark);
+  // (its back in brick with the fire on it: the black alone was a hole in the wall)
+  fine(add(node, shapes.plane(wide, 1.28), mats.firebrick, 0, 0.76, 0.083));
+  for (const side of [-1, 1]) {
+    const x = side * (wide / 2 + 0.14);
+    for (let k = 0; k < 5; k++) {
+      const [across, deep] = k % 2 ? [0.4, 0.7] : [0.46, 0.76];
+      board(node, across, 0.252, deep, x + side * (k % 2 ? 0 : 0.02), 0.12 + k * 0.256, deep / 2 - 0.02, mats.trim, { ease: 0.022 });
+    }
+  }
+  const across = wide + 0.76;
+  board(node, across, 0.3, 0.6, 0, 1.4, 0.42, mats.timber, { ease: 0.03 });
+  for (const side of [-1, 1]) board(node, 0.44, 0.3, 0.16, side * (across / 2 - 0.22), 1.4, 0.06, mats.trim, { ease: 0.012 });
+  board(node, across + 0.1, 0.05, 0.86, 0, MANTEL - 0.05, 0.4, mats.planks, { ease: 0.01 });
+  for (const share of [-0.36, -0.12, 0.12, 0.36]) {
+    fine(bent(node, [V(share * across, 1.52, 0.72), V(share * across, 1.5, 0.76), V(share * across, 1.45, 0.77), V(share * across, 1.44, 0.735)], 0.007, mats.iron, 6, 5));
+  }
+}
+
 /** The stone round the fire: a hearth, two jambs of a carved pilaster between shafts, a lintel and a mantel. */
 function surround(node: Node, mats: CastleMats, wide: number): void {
   const cut = { material: mats.carvedStone };
+  stoneBack(node, mats, wide);
   board(node, wide + 0.9, 0.12, 1.25, 0, 0, 0.55, mats.trim, { ease: 0.014 });
   block(node, wide, 1.3, 0.1, 0, 0.1, 0.03, mats.dark);
   board(node, wide - 0.06, 0.012, 0.62, 0, 0.12, 0.38, mats.dark);
@@ -172,7 +204,8 @@ function onMantel(node: Node, mats: CastleMats, wide: number, what: Mantel): voi
 export function fireplace(yard: Yard, name: string, x: number, z: number, turn: number, wide: number, lit: PointLight, bright: number, what: Mantel): Node {
   const { mats, group, updaters } = yard;
   const node = at(yard, name, x, z, turn);
-  surround(node, mats, wide);
+  if (what === 'crocks') plainSurround(node, mats, wide);
+  else surround(node, mats, wide);
   irons(node, mats, wide);
   const laid = [[-0.32, 0.31, 0.34, 0.3, 0.33, 0.5], [-0.3, 0.33, 0.6, 0.34, 0.31, 0.42], [-0.22, 0.45, 0.46, 0.26, 0.45, 0.52]];
   for (const [ax, ay, az, bx, by, bz] of laid) log(node, mats, V(ax * wide, ay, az), V(bx * wide, by, bz), 0.068);
@@ -187,9 +220,10 @@ export function fireplace(yard: Yard, name: string, x: number, z: number, turn: 
   return node;
 }
 
-/** A chimney's hood over a fireplace, on the wall's own node: battered stone, ribbed at its edges, the Marshal's device cut in it. */
-export function breast(wall: Node, along: number, wide: number, high: number, mats: CastleMats): void {
-  const node = framed(wall, along, 0, 0);
+/** A chimney's hood over a fireplace, on the wall's own node, its room's floor at `floor` and its ceiling `high` over that:
+ *  battered stone, ribbed at its edges, the Marshal's device cut in it. */
+export function breast(wall: Node, along: number, wide: number, high: number, mats: CastleMats, { floor = 0, bare = false } = {}): void {
+  const node = framed(wall, along, floor, 0);
   const [foot, head] = [MANTEL, 3.05];
   const [low, far] = [wide / 2 + 0.3, 0.6];
   const [slim, near] = [wide * 0.34, 0.4];
@@ -207,6 +241,9 @@ export function breast(wall: Node, along: number, wide: number, high: number, ma
   add(node, laid.geometry(), mats.trim);
   trim(node, SECTIONS.rail, low * 2, far, 0.045, 0.09, 0, foot, 0, mats.trim);
   trim(node, SECTIONS.rail, slim * 2, near, 0.05, 0.11, 0, head - 0.05, 0, mats.trim);
+  block(node, slim * 2, high - head - 0.04, near - 0.02, 0, head + 0.03, near / 2 - 0.01, mats.trim);
+  trim(node, SECTIONS.cornice, slim * 2, near - 0.02, 0.1, 0.18, 0, high - 0.2, 0, mats.trim);
+  if (bare) return;
   const shown = framed(node, 0, (foot + head) / 2 + 0.02, (far + near) / 2);
   shown.rotation.x = -Math.atan2(far - near, head - foot);
   relief(shown, mats, 'device', 0.5, 0.735, 0, 0, 0.004);
@@ -214,6 +251,4 @@ export function breast(wall: Node, along: number, wide: number, high: number, ma
     fine(board(shown, 0.035, 0.8, 0.03, side * 0.27, -0.4, 0.008, mats.trim));
     fine(board(shown, 0.585, 0.035, 0.036, 0, side < 0 ? -0.405 : 0.37, 0.008, mats.trim));
   }
-  block(node, slim * 2, high - head - 0.04, near - 0.02, 0, head + 0.03, near / 2 - 0.01, mats.trim);
-  trim(node, SECTIONS.cornice, slim * 2, near - 0.02, 0.1, 0.18, 0, high - 0.2, 0, mats.trim);
 }

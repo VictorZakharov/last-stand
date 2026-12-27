@@ -11,6 +11,7 @@ import { walkedPast } from '../solids';
 import { balustrade, newel, plate, type KeepOff } from './balustrade';
 import { fluted } from './gardenStone';
 import { stairHeight, stairWay } from './greatStair';
+import { ACROSS } from '../../data/castleRooms';
 import { JOISTS } from './hallRoof';
 import { board, boss, fine, framed, frieze, roundFrieze, SECTIONS, trim, turned } from './joinery';
 import { add, block } from './kit';
@@ -23,6 +24,8 @@ import { vessel } from './wares';
 /** the galleries' and the rooms' floors' thickness, and the arches under them: their spring and how deep they are (m) */
 const DECK = 0.2;
 const ARCH = { spring: 2.9, thick: 0.24, moulded: 0.2 };
+/** how near the wall between two rooms a joist would lie along it, and is left out (m) */
+const BY_WALL = 0.4;
 /** the floor's grid (m) */
 const CELL = 0.125;
 /** The height of the floor at (x, z), on the upper floor (`up`) or under it: the stair's steps on both. */
@@ -165,7 +168,7 @@ function decks(storey: Node, mats: CastleMats): void {
     }
     // (the rooms' joists under them, as below)
     const wide = INSIDE.x - HALL.half - INSIDE.thick;
-    for (const z of JOISTS) {
+    for (const z of JOISTS.filter((joist) => Object.values(ACROSS).every((wall) => Math.abs(joist - wall) > BY_WALL))) {
       block(storey, wide, 0.22, 0.18, side * (INSIDE.x - wide / 2), under - 0.22, z, mats.beams);
     }
     laid(side * 4.9, (near + north) / 2 - 0.1, 0, 1.5, near - north - 0.2);

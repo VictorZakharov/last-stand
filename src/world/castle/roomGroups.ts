@@ -1,27 +1,27 @@
 // What fills the keep's rooms away from their walls, so none opens on bare boards: the kitchen's table of what goes up to
-// the hall next, a saddle on its horse in the armoury, a table for callers in the Marshal's chamber, a trunk at the
-// foot of every rider's bed with what each left on it, and the carpets under them.
+// the hall next, a saddle on its horse in the armoury, a trunk at the foot of every rider's bed with what each left on it,
+// and the carpets under them.
 import { HALL, INSIDE } from '../../data/castleKeep';
 import { Vec3, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { openBook } from './bound';
-import { rushMat } from './armouryWalls';
+import { openHelm } from './armouryPieces';
 import { planishing, scouringBarrel } from './armouryWork';
-import { sideboard } from './casework';
 import { cabbage, cheese, loaf, pie } from './food';
-import { chair, roundTable, settle, table } from './furniture';
+import { settle, stool, table } from './furniture';
 import { board, fine, framed } from './joinery';
 import { add, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { passed, stood } from './place';
 import { rug } from './rugs';
+import { rushMat } from './rushMat';
 import { saddle } from './saddlery';
 import { openSack } from './stores';
 import { ridersTrunk } from './trunks';
-import { basket, chamberstick, CUP, jug, vessel } from './wares';
+import { basket, chamberstick, CUP, jug, shield, sword, vessel } from './wares';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI;
 const INNER = HALL.half + INSIDE.thick, BETWEEN = INSIDE.thick / 2;
+const HALF_PI = Math.PI / 2;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** a platter: its foot's ring, its rim's edge turned over, its well */
@@ -61,36 +61,41 @@ function saddleHorse(node: Node, mats: CastleMats): void {
 }
 
 /** The rooms below, the ones with floor to spare. */
+/** The armoury's mending: a shield with its straps off, a sword and two helms waiting for a rivet, and what they're put right with. */
+function mendingTable(node: Node, mats: CastleMats): void {
+  const top = 0.78;
+  table(node, mats, 2.1, 0.86, top);
+  const laid = framed(node, 0, top, 0);
+  laid.rotation.x = -Math.PI / 2;
+  shield(laid, mats, -0.62, 0.02, 0.02, 0.33, 'bars');
+  sword(laid, mats, 0.16, 0.24, 0.016, -HALF_PI);
+  openHelm(node, mats, 0.36, top, -0.2, 0.6);
+  openHelm(node, mats, 0.7, top, -0.16, -0.4);
+  // (rivets in a bowl, a hammer, a roll of strapping)
+  vessel(node, [[0, 0], [0.045, 0], [0.075, 0.04], [0.07, 0.042], [0.04, 0.01], [0, 0.01]], 0.42, top, 0.2, mats.clay, 14);
+  for (let k = 0; k < 9; k++) fine(add(node, shapes.sphere(0.009, 6, 4), mats.steel, 0.42 + Math.cos(k * 2.4) * 0.028, top + 0.017 + (k % 2) * 0.008, 0.2 + Math.sin(k * 2.4) * 0.028));
+  pole(node, V(0.56, top + 0.022, 0.3), V(0.8, top + 0.022, 0.16), 0.012, mats.planks, 7);
+  board(node, 0.036, 0.04, 0.1, 0.81, top + 0.002, 0.155, mats.forged, { ease: 0.004 });
+  fine(add(node, shapes.torus(0.055, 0.016, 6, 16).rotateX(HALF_PI), mats.leather, 0.12, top + 0.016, -0.24));
+  chamberstick(node, mats, -0.12, top, -0.27, 0.14);
+}
+
 export function* groupsBelow(yard: Yard): Generator<void, void, undefined> {
-  // --- the kitchen: what goes to the hall next, a mat where the baker stands, sacks by the sink ---
-  stood(yard, 'servery', -8.6, 7.1, WEST, servery);
+  // --- the kitchen: what goes to the hall next, a mat where the cook stands, sacks under the window ---
+  stood(yard, 'servery', -8.65, 7.0, WEST, servery);
   passed(yard, "the baker's mat", -11.2, 5.02, 0, (node, mats) => rushMat(node, mats, 2.7, 0.8));
-  stood(yard, 'open sacks', -7.15, 1.05, 0, (node, mats) => {
-    openSack(node, mats, 0, 0, 0, 0.95, mats.canvas);
-    openSack(node, mats, -0.08, 0, 0.62, 0.85, mats.straw);
-  });
+  stood(yard, 'open sacks', -15.58, 2.42, 0, (node, mats) => openSack(node, mats, 0, 0, 0, 0.95, mats.canvas));
   yield;
   // --- the armoury: a saddle being mended, a mat inside the door ---
-  stood(yard, 'saddle horse', -9.35, -3.5, 0.5, saddleHorse);
-  passed(yard, "the armourer's mat", -12.35, -3.05, 0, (node, mats) => rushMat(node, mats, 2.7, 1.5));
-  stood(yard, 'planishing stump', -13.2, -3.1, 0.4, planishing);
-  stood(yard, 'scouring barrel', -11.55, -2.75, -0.2, scouringBarrel);
-  passed(yard, 'rush mat', -8.0, -6.05, 0, (node, mats) => rushMat(node, mats, 1.9, 1.7));
-  yield;
-  // --- the Marshal's chamber: where she sat with whoever came, a book open on it still ---
-  passed(yard, "the callers' carpet", 8.85, -1.78, 0, (node, mats) => rug(node, mats, 0, 0, 2.8, 1.75, 'indigo'));
-  stood(yard, "the callers' settle", 8.85, -BETWEEN, NORTH, (node, mats) => settle(node, mats, 1.7, mats.crimson));
-  stood(yard, "the callers' table", 8.85, -1.75, 0, (node, mats) => {
-    roundTable(node, mats, 0.46, 0.7);
-    openBook(node, mats, 0.34, 0.24, -0.06, 0.7, 0.06, 0.4);
-    chamberstick(node, mats, 0.2, 0.7, -0.2, 0.13);
-    vessel(node, CUP, 0.27, 0.7, 0.12, mats.gold, 14);
-  }, { one: true });
-  // (on the side away from her dressing table, which shut the way in to it)
-  stood(yard, "a caller's chair", 9.95, -2.35, -1.0, (node, mats) => chair(node, mats, 0, 0, 0), { one: true });
+  stood(yard, 'saddle horse', -9.3, -4.95, 0.5, saddleHorse);
+  stood(yard, 'planishing stump', -12.75, -10.6, 0.4, planishing);
+  stood(yard, 'scouring barrel', -11.1, -10.0, -0.2, scouringBarrel);
+  passed(yard, 'rush mat', -7.75, -6.05, 0, (node, mats) => rushMat(node, mats, 1.7, 1.05));
+  stood(yard, 'the mending table', -9.5, -8.75, EAST, mendingTable);
+  passed(yard, "the mender's stool", -8.75, -8.45, 0, (node, mats) => stool(node, mats, 0, 0));
   yield;
   // --- the muniment room: a carpet from its door ---
-  passed(yard, "the records' carpet", 8.3, 3.2, 0, (node, mats) => rug(node, mats, 0, 0, 2.6, 1.7, 'indigo'));
+  passed(yard, "the records' carpet", 8.1, 3.5, 0, (node, mats) => rug(node, mats, 0, 0, 2.6, 1.7, 'indigo'));
 }
 
 /** The rooms above, `beds` where the riders' stand along either wall (x). */
@@ -100,10 +105,6 @@ export function* groupsAbove(yard: Yard, beds: { north: readonly number[]; south
   let number = 0;
   for (const x of beds.north) stood(yard, "a rider's trunk", x, -INSIDE.z + 2.42, 0, (node) => ridersTrunk(node, mats, number++));
   for (const x of beds.south) stood(yard, "a rider's trunk", x, -BETWEEN - 2.42, NORTH, (node) => ridersTrunk(node, mats, number++));
-  yield;
-  // --- the council's: wine for ten by the hall's wall, a carpet from the door ---
-  stood(yard, "the council's sideboard", INNER, -8.6, EAST, (node) => sideboard(node, mats, 1.8));
-  passed(yard, "the council's second carpet", 8.0, -3.3, 0, (node) => rug(node, mats, 0, 0, 2.5, 1.7, 'indigo'));
   yield;
   // --- the star room's: a settle under its chart, a carpet before it ---
   stood(yard, "the watcher's settle", INNER, 8.3, EAST, (node) => settle(node, mats, 1.6, mats.velvet));

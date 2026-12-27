@@ -66,23 +66,25 @@ export function coopered(node: Node, mats: CastleMats, outline: Outline, x: numb
   return made;
 }
 
-/** A barrel: bellied staves in four hoops, a boarded head let in under its chime, a bung in its side. */
-export function barrel(node: Node, mats: CastleMats, x: number, z: number, size = 1, y = 0): void {
-  const outline = [[0.245, 0], [0.284, 0.14], [0.313, 0.3], [0.32, 0.43], [0.313, 0.56], [0.284, 0.72], [0.245, 0.86]].map(([r, up]) => [r * size, up * size] as const);
-  coopered(node, mats, outline, x, y, z, { hoops: [0.05, 0.2, 0.66, 0.81].map((up) => up * size), broad: 0.045 * size, wood: mats.planks, iron: mats.iron,
-    staves: 16 });
-  const head = framed(node, x, y + 0.825 * size, z, (x * 3 + z) % 3);
-  const r = 0.232 * size;
-  for (let k = 0; k < 5; k++) {
-    const at = (k - 2) * r * 0.4;
-    // (its ends cut to the round)
+/** A cask's head let in under its chime: `count` boards side by side, their ends cut to the round, `r` across half of it. */
+export function boardedHead(head: Node, mats: CastleMats, r: number, count = 5): void {
+  for (let k = 0; k < count; k++) {
+    const at = ((k - (count - 1) / 2) * r * 2) / count;
     const outline = newOutline();
-    const rim = [-1, -0.5, 0, 0.5, 1].map((share) => at + share * r * 0.196).map((z) => [Math.sqrt(Math.max(0, r * r - z * z)), z] as const);
+    const rim = [-1, -0.5, 0, 0.5, 1].map((share) => at + (share * r * 0.98) / count).map((z) => [Math.sqrt(Math.max(0, r * r - z * z)), z] as const);
     outline.moveTo(-rim[0][0], rim[0][1]);
     for (const [half, z] of rim) outline.lineTo(half, z);
     for (const [half, z] of rim.slice().reverse()) outline.lineTo(-half, z);
     fine(add(head, sawnOut(outline, 0.014, 1, 0.002).rotateX(Math.PI / 2), mats.planks));
   }
+}
+
+/** A barrel: bellied staves in four hoops, a boarded head let in under its chime, a bung in its side. */
+export function barrel(node: Node, mats: CastleMats, x: number, z: number, size = 1, y = 0): void {
+  const outline = [[0.245, 0], [0.284, 0.14], [0.313, 0.3], [0.32, 0.43], [0.313, 0.56], [0.284, 0.72], [0.245, 0.86]].map(([r, up]) => [r * size, up * size] as const);
+  coopered(node, mats, outline, x, y, z, { hoops: [0.05, 0.2, 0.66, 0.81].map((up) => up * size), broad: 0.045 * size, wood: mats.planks, iron: mats.iron,
+    staves: 16 });
+  boardedHead(framed(node, x, y + 0.825 * size, z, (x * 3 + z) % 3), mats, 0.232 * size);
   const bung = framed(node, x, y, z, 0.7 + x);
   fine(add(bung, shapes.cylinder(0.022, 0.026, 0.03, 9).rotateX(Math.PI / 2), mats.lime, 0, 0.43 * size, 0.325 * size));
 }

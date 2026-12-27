@@ -42,6 +42,7 @@ import { TALK } from '../../src/ui/screens/talk/talkSheet';
 import { scholarTalk } from '../../src/world/houses/library';
 import { castleBodies, castleHeads, castleTalk } from '../../src/world/castle/talking';
 import { firstBetween, gatherNear } from '../../src/world/drawnNear';
+import { aloftAt, groundHeight, setAloft } from '../../src/world/ground';
 import { talkMugs, type TalkMugs } from '../../src/world/talkMugs';
 import { keeperTalk } from '../../src/world/tavernKeeper';
 import type { Room } from '../../src/world/rooms';
@@ -103,10 +104,14 @@ const FULLER = 3.5;
 const load = new Function('id', 'return import(id)') as (id: string) => Promise<any>;
 
 let room: Room;
+/** what each step is logged after (talk.mjs' `STEP`) */
+const STEP = 'talk step: ';
 /** what the page is at, for a run that gives up on it to say */
 let step = 'starting the engine';
 const doing = (what: string): void => {
   step = what;
+  // (heard by the run, which can't ask a page that has crashed: `openStage` in talk.mjs)
+  console.debug(`${STEP}${what}`);
 };
 let mugs: TalkMugs | null = null;
 /** whether the talk leaves the hero in the picture */
@@ -152,7 +157,7 @@ async function boot(): Promise<void> {
   frame();
   const him = HOUSE_OBJECTS.find((o) => o.room === id && SPEAKERS[o.id])!;
   const [x, z] = him.stand;
-  G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.atan2(him.at[0] - x, him.at[1] - z));
+  standBy(him, x, z, Math.atan2(him.at[0] - x, him.at[1] - z));
   // (a hero at his counter calls Odo to it before the picture: he walks there from wherever he works)
   for (let k = 0; k < SETTLES; k++) run();
   // (his head on him: he isn't seen till then)
@@ -391,6 +396,15 @@ function sendOff(): void {
   metAt.copy(at);
 }
 
+/** The hero stood at (x, z) of the room, his feet on the floor `him` is met on: one of the keep's is up its stairs, and
+ *  a room told his feet are under her leaves her floor out, and her with it. */
+function standBy(him: { floor?: number }, x: number, z: number, facing = Math.PI): void {
+  setAloft(aloftAt(him.floor ?? 0));
+  const at = room.group.localToWorld(new Vec3(x, 0, z));
+  G.player.place(at, facing);
+  if (him.floor) G.player.obj.position.y = groundHeight(at.x, at.z);
+}
+
 /** The one talked to back at his place, the hero before him: Hollis held at his table, Bertram called to his tap. */
 function comeBack(id: string): void {
   endLast();
@@ -398,11 +412,10 @@ function comeBack(id: string): void {
   // (one who's met wherever their round has them stays there: the hero comes to them)
   const roams = castleBodies.has(id);
   if (roams) {
-    G.player.place(room.group.localToWorld(new Vec3(him.at[0], 0, him.at[1] + BESIDE)), Math.PI);
+    standBy(him, him.at[0], him.at[1] + BESIDE);
     run();
   }
-  const [x, z] = him.stand;
-  G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.PI);
+  standBy(him, ...him.stand);
   if (roams) return;
   keeperTalk.toBar = id === 'keeper';
   runTill(() => offHisPlace() < AT_HOME, RETURNS);
@@ -443,8 +456,15 @@ const ABOUT_FACE = { aside: 3, under: 0.2, over: 0.2 };
  *  half of it went by */
 const FACE_ACROSS = [0, 0.085, -0.085];
 
-/** What of the room stands between the camera and the face of the one talked to. */
+/** Whether `node` is drawn: nothing it's under is hidden. */
+function isShown(node: Node | null): boolean {
+  for (let above = node; above; above = above.parent) if (!above.visible) return false;
+  return true;
+}
+
+/** The one talked to left out of the picture, or what of the room stands between the camera and their face. */
 function hiddenFaults(id: string): string[] {
+  if (!isShown(talkedTo(id))) return ["the one talked to isn't drawn"];
   const eye = G.camera.getWorldPosition(new Vec3());
   const face = headJoint().getWorldPosition(new Vec3()).add(OVER_NECK);
   const [near] = gatherNear(room.group, [face], ABOUT_FACE, talkedTo(id));
@@ -551,6 +571,15 @@ const AT_HIS_LEGS = 1.1;
 function misframed(): string[] {
   G.camera.position.y -= AT_HIS_LEGS;
   return headFaults("with the camera at his legs");
+}
+
+/** What's found wrong with the one last talked to left out of the picture, as the keep's housekeeper was with her floor. */
+function unseen(): string[] {
+  const body = talkedTo(lastTo);
+  body.visible = false;
+  const found = hiddenFaults(lastTo);
+  body.visible = true;
+  return found;
 }
 
 const GOES_BACK = 70;
@@ -737,4 +766,4 @@ function squareRound(round: number): { left: number; top: number; width: number;
 }
 
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film, faces, say, onRound, misframed, release, step: () => step } });
+Object.assign(window, { talkStage: { booted, show, film, faces, say, onRound, misframed, unseen, release, step: () => step } });

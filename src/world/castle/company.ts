@@ -118,7 +118,7 @@ class Walker {
   /** Walk off by the keep door or stairs. The Marshal's bed and the missing riders' beds stay empty. */
   private change(next: Duty): void {
     const first = this.shift === undefined, inside = !!this.built.storey;
-    const home = this.up ? [-4.9, -6.5] : inside ? [0, 11.35] : KEEP_DOOR.stand;
+    const home = this.up ? [Math.sign(this.round[0].at[0]) * 4.9, -6.5] : inside ? [0, 11.35] : KEEP_DOOR.stand;
     const [x, z] = next === 'work' ? this.round[0].at : next === 'supper' ? supperSpot(this.id)! : home;
     const facing = inside ? Math.sign(x) * Math.PI / 2 : Math.atan2(PLACES.fire.x - x, PLACES.fire.z - z);
     this.shift = next;
@@ -368,8 +368,9 @@ export class Company {
     const body = yield* folkSteps(id, undefined, post);
     body.root.name = `castle ${id}`;
     body.root.userData.post = post;
-    // (on the walls every other one, so neither watch leaves a side bare)
-    const second = up && !this.built.storey ? nth % 2 === 0 : round.length > 1 || round[0].at[0] > 0;
+    // (on the walls every other one, so neither watch leaves a side bare; in the keep the bridge's is of the small hours'
+    // watch with the west side's, the treasury's of the evening's with the east side's)
+    const second = up ? !this.built.storey && nth % 2 === 0 : round.length > 1 || round[0].at[0] > 0;
     // Tools added by equip stay at work when their owners leave for supper or bed.
     const mounts = [body.j.hips, body.j.handL, body.j.handR, body.hands.L.vis, body.hands.R.vis, body.j.chest, body.root];
     const worn = new Set(mounts.flatMap((node) => node.children));
@@ -391,8 +392,8 @@ export class Company {
   }
 
   /** one of the castle's own, there to be talked to from then on */
-  private *speaker({ id, round }: CastleFolk): Seating {
-    yield* this.one(id, round, 0, 0);
+  private *speaker({ id, round, up = 0 }: CastleFolk): Seating {
+    yield* this.one(id, round, up, 0);
     FOLK_THERE.add(id);
   }
 

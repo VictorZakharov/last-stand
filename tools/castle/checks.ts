@@ -10,6 +10,7 @@ import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
 import { bedPieces, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
+import { KEEP_ROOMS } from '../../src/data/castleRooms';
 import { byWall, GATE, GATE_AT, POSTERN, RING, ROOFED, STRETCHES, WALLS } from '../../src/data/castlePlan';
 import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
@@ -334,6 +335,13 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boole
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
+  const folk: readonly CastleFolk[] = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
+  for (const { name, round, up: aloft } of folk) {
+    if (inside && !!aloft !== up) continue;
+    for (const { at: [x, z] } of round) {
+      if (!walked.comesTo({ x, z }, TALK)) lines.push(`out of reach: ${name} at ${x}, ${z}`);
+    }
+  }
   if (up) {
     // (no one under it talked to through it: they'd be taken to stand on the hero's own floor)
     for (const { use, name, floor } of KEEP.objects?.([INSIDE.x, INSIDE.z]) ?? []) {
@@ -345,11 +353,11 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boole
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
-  const folk: readonly CastleFolk[] = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
-  for (const { name, round } of folk) {
-    for (const { at: [x, z] } of round) {
-      if (!walked.comesTo({ x, z }, TALK)) lines.push(`out of reach: ${name} at ${x}, ${z}`);
-    }
+  // (each room below, the small ones behind them too)
+  for (const { id, up: upper, west, east, north, south } of inside ? Object.values(KEEP_ROOMS) : []) {
+    const middle = { x: (west + east) / 2, z: (north + south) / 2 };
+    // (somewhere of its own floor: a table may stand in the middle)
+    if (!upper && !walked.comesTo(middle, Math.min(east - west, south - north) / 2)) lines.push(`out of reach: the ${id}`);
   }
   const [x, z] = inside ? [0, 10.9] : KEEP_DOOR.stand;
   if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: the door at ${x}, ${z}`);

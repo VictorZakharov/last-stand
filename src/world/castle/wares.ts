@@ -102,7 +102,7 @@ export function sconce(node: Node, mats: CastleMats, x: number, y: number): void
   plate.quadraticCurveTo(-0.055, 0, -0.07, -0.12);
   plate.quadraticCurveTo(-0.03, -0.13, 0, -0.2);
   add(node, sawnOut(plate, 0.014, 4), mats.iron, x, y, 0.008);
-  vessel(node, [[0.052, 0], [0.05, 0.008], [0.032, 0.014], [0.026, 0.03], [0, 0.036]], x, y, 0.014, mats.gold, 12).rotation.x = Math.PI / 2;
+  vessel(node, [[0.052, 0], [0.05, 0.008], [0.032, 0.014], [0.026, 0.03], [0, 0.036]], x, y, 0.014, mats.wornGold, 12).rotation.x = Math.PI / 2;
   for (const up of [-0.11, 0.1]) stud(node, x, y + up, 0.014, 0.009, mats.gold);
   for (const side of [-1, 1]) {
     bent(node, [V(x + side * 0.02, y - 0.02, 0.03), V(x + side * 0.07, y - 0.09, 0.09), V(x + side * 0.135, y - 0.075, 0.15), V(x + side * 0.14, y, 0.165)],

@@ -48,7 +48,7 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
   through all four doors, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
   both players on arrival. The first test checks approaches to all ten beds, reclining and waking
-  on both floors and sitting at the council table. Both use the day shift so every speaker should be available.
+  on one of each kind and sitting at the council table. Both use the day shift so every speaker should be available.
 - Run `npm run lab -- chessdemo --reactions --venue castleKeep --cold` to enter through the ward,
   sit at the solar board and play the six reactions in a practice match.
 - The views' names are in `views.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point

@@ -65,6 +65,8 @@ const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF
 export function castleMats(inside = false) {
   // (close-grained cabinet wood: in the wood map's hard latewood lines every board was striped like corduroy)
   const cabinet = { ...pbrMaterialMaps(turnery(), [2, 0.8], 0.8), roughness: 0.95, userData: { grained: true } };
+  // (matt: a lamp in the room behind a shelf glinted off the boxes on it)
+  const paint = { ...cabinet, roughnessMap: null, roughness: 1 };
   const oak = { ...pbrMaterialMaps(wood(), 1, 0.35), map: surface('oak'), userData: { grained: true } };
   const carved = pbrMaterialMaps(carving(), 1, 1);
   const lime = pbrMaterialMaps(limewash(), 1, 0.7);
@@ -140,12 +142,14 @@ export function castleMats(inside = false) {
     get hay() { return surfaceMat('straw'); },
     straw: new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.6), color: toned('burlap', inside ? 0xa98a52 : 0xc2a058) }),
     sack: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 2, 1), color: toned('burlap', 0x9a835f) })),
+    /** plaited rushes, their seams darker in the vertices */
+    rushes: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.6), color: toned('burlap', 0xb0935f), vertexColors: true })),
     iron: free(new LitMaterial({ ...pbrMaterialMaps(hammered(), 1, 1), color: 0x5b5d63, metalness: 0.75, roughness: 0.55 })),
     /** cast iron black from the fire */
     cast: free(new LitMaterial({ ...pbrMaterialMaps(granite(7), 2, 0.6), color: 0x3a3734, metalness: 0.15, roughness: 0.8 })),
     steel: free(new LitMaterial({ ...pbrMaterialMaps(steel(), 1, 0.5), color: 0xc6ccd4, metalness: 0.85, roughness: 0.35 })),
     /** riveted mail, and a winter cloak's fur */
-    mail: free(new LitMaterial({ ...pbrMaterialMaps(mail(), 3, 1), color: 0xc4c9d0, metalness: 0.6, roughness: 0.5, side: DoubleSide })),
+    mail: free(new LitMaterial({ ...pbrMaterialMaps(mail(), 3, 1), color: 0xb4bac2, metalness: 0.3, roughness: 0.8, side: DoubleSide })),
     fur: free(new LitMaterial({ ...pbrMaterialMaps(fur(), 2, 1), color: 0xd8ccb4, roughness: 0.95 })),
     /** a blade's flat from the forge, too broad to be polished: it would throw a lamp back whole */
     forged: free(new LitMaterial({ ...pbrMaterialMaps(steel(), 1, 0.5), color: 0x868c96, metalness: 0.5, roughness: 0.62 })),
@@ -161,7 +165,7 @@ export function castleMats(inside = false) {
     /** the garrison's cloth in pleats, darker between them in its vertices */
     pleated: free(new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.8), color: 0x3f5f8f, vertexColors: true, side: DoubleSide })),
     /** painted wood, as old as the castle */
-    paintBlue: free(new LitMaterial({ ...cabinet, color: toned('turnery', 0x34506f) })),
+    paintBlue: free(new LitMaterial({ ...paint, color: toned('turnery', 0x34506f) })),
     /** the joists' oak, dull with smoke: a shine along one read as varnish */
     beams: free(new LitMaterial({ ...cabinet, roughnessMap: null, roughness: 1, color: toned('turnery', 0x5d3e28) })),
     /** bog oak, for an inlay's ground */
@@ -170,8 +174,8 @@ export function castleMats(inside = false) {
     withy: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.6), color: toned('burlap', 0x8d6d43) })),
     /** wool dyed with weld */
     ochre: free(new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.8), color: 0xa9792f })),
-    paintRed: free(new LitMaterial({ ...cabinet, color: toned('turnery', 0x6d2c22) })),
-    paintGreen: free(new LitMaterial({ ...cabinet, color: toned('turnery', 0x3d5539) })),
+    paintRed: free(new LitMaterial({ ...paint, color: toned('turnery', 0x6d2c22) })),
+    paintGreen: free(new LitMaterial({ ...paint, color: toned('turnery', 0x3d5539) })),
     banner: free(new LitMaterial({
       map: bannerCloth(256, 512, [36, 58, 92]), alphaTest: 0.5, roughness: 0.9, side: DoubleSide,
     })),

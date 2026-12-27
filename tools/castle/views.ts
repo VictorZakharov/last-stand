@@ -13,7 +13,9 @@ export interface View { from: [number, number, number]; to: [number, number, num
   /** seen with the hero on the upper floor */
   up?: boolean;
   /** how high he stands on the great stair, between the floors (m) */
-  stands?: number }
+  stands?: number;
+  /** where he stands in the keep, seen over his shoulder: the wall between is gone. Without it he's where the eye is */
+  him?: [number, number] }
 
 /** The game's top view of (x, z) at `zoom`, him on a floor `floor` up, `up` stairs or not. */
 function top(x: number, z: number, zoom: number, floor = 0, up = floor > 0): View {
@@ -135,22 +137,38 @@ export const VIEWS: Record<string, View> = {
 /** The keep's inside. */
 export const KEEP_VIEWS: Record<string, View> = {
   // sorted
-  armoury: { from: [-7.4, 2.6, -1.2], to: [-13.4, 1.1, -9], fov: 62 },
+  armoury: { from: [-7.2, 2.6, -4.8], to: [-13.6, 1.0, -9.6], fov: 66 },
+  armouryback: { from: [-15.2, 2.6, -11], to: [-9.4, 0.9, -5], fov: 66 },
+  bakery: { from: [-9.2, 2.3, 1.2], to: [-9.2, 0.9, -3.4], fov: 74 },
+  bakeryoven: { from: [-10.6, 1.9, 1.2], to: [-7.2, 1.0, -1.8], fov: 62 },
   bridge: above([0, 2.4, 4.6], [0, -1.2, -9], 66),
-  chamber: { from: [7.4, 2.6, -1.2], to: [13.4, 0.9, -8.6], fov: 62 },
-  council: above([7.2, 2.6, -1], [13, 0.6, -8.4]),
-  counciltable: above([9.3, 1.9, -4.4], [11.3, 0.9, -6.2], 45),
+  chamber: above([7.4, 2.6, -1.0], [13.4, 0.9, -7.6], 66),
+  // (over his shoulder with a wall between: it's gone, innerCut.ts)
+  throughbakery: { from: [-12.6, 2.1, -1.2], to: [-8.6, 1.3, -1.0], fov: 55, him: [-8.8, -1.0] },
+  througharmoury: { from: [-9.2, 2.1, -2.6], to: [-9, 1.3, -6.6], fov: 55, him: [-9, -6.4] },
+  throughhall: { from: [-8.2, 2.1, 5.4], to: [-4.2, 1.3, 5.2], fov: 55, him: [-4.4, 5.2] },
+  chamberback: above([15.2, 2.6, -11.2], [9.6, 0.8, -2.4], 66),
+  council: { from: [7.3, 2.6, -4.8], to: [12.6, 0.7, -9.6], fov: 66 },
+  councilback: { from: [15.2, 2.6, -11.2], to: [9.6, 0.8, -6], fov: 66 },
   door: { from: [0, 2.6, -6.6], to: [0, 3.4, 11], fov: 64 },
   flight: { from: [2.4, 2.4, -1.6], to: [-0.8, 1.7, -9.6], fov: 62 },
   firebowl: { from: [0.3, 4.6, -6.9], to: [2, 3.7, -9.7], fov: 40 },
   gallery: above([4.9, 2.1, 2.6], [4.4, 0.4, -9]),
+  // (the whole floor, as a plan)
+  groundfloor: { from: [0, 33, 9], to: [0, 0, 0.4], fov: 50 },
+  guardroom: { from: [8.2, 2.3, -3.55], to: [9.3, 0.9, 0.8], fov: 74 },
+  guardroomback: { from: [7.4, 2.2, 1.2], to: [10.2, 0.9, -2.8], fov: 70 },
   hall: { from: [0, 2.6, 11], to: [0, 1.9, -8], fov: 58 },
+  halleast: { from: [1.2, 2.4, -1.4], to: [6, 1.5, -1.4], fov: 74 },
   hearth: near(KEEP_PLACES.hearth, [5.6, 1.9, 4.2]),
   hound: near(KEEP_PLACES.hound, [-1.2, 1.1, 2.6], 0.3),
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
+  kitchenback: { from: [-15.2, 2.6, 2.8], to: [-9.6, 1, 8.4], fov: 66 },
   landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70, stands: LANDING },
   longroom: above([-7.3, 2.6, -1.2], [-13.5, 0.4, -8]),
   muniments: { from: [7.4, 2.6, 11], to: [13.4, 1, 4.4], fov: 62 },
+  pantry: { from: [-12.6, 2.3, 1.2], to: [-14.2, 0.9, -3.2], fov: 74 },
+  pantryback: { from: [-15.4, 2.2, -2.2], to: [-12.4, 0.9, 1.0], fov: 74 },
   seat: { from: [1.5, 3.5, -5.4], to: [0, 2.5, -10.4], fov: 45 },
   solar: above([-7.3, 2.6, 1.4], [-13.4, 0.5, 8.2]),
   stairfoot: { from: [0, 1.7, -3], to: [0, 3, -11], fov: 74 },
@@ -164,4 +182,6 @@ export const KEEP_VIEWS: Record<string, View> = {
   topupeast: top(10, 0, 0.6, UPPER.top),
   topupwest: top(-10, 0, 0.6, UPPER.top),
   topwest: top(-9, 0, 0.6),
+  treasury: { from: [11.9, 2.3, 1.2], to: [14.4, 0.8, -2.8], fov: 72 },
+  treasuryback: { from: [15.4, 2.3, -3.2], to: [12.6, 0.8, 0.6], fov: 72 },
 };

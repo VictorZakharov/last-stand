@@ -1,40 +1,16 @@
-// What the armoury's walls are lined and hung with: oak boarding to the waist, pole arms on their hooks, mail shirts on
+// What the armoury's walls are hung with: pole arms on their hooks, mail shirts on
 // their hangers, the longbows and their quivers. The riders' nine places are ridersPlaces.ts'.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { arrow } from './armouryPieces';
 import { gathered } from './drapery';
 import { newOutline, sawnOut } from './eased';
-import { board, fine, framed, frieze, stud, turned } from './joinery';
+import { board, fine, framed, frieze, turned } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 import { bent, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-
-/** how high the boarding stands (m) */
-const BOARDED = 1.12;
-
-/** Oak boards up a wall to the waist, from `from` to `to` along x: a skirting at their foot, a moulded rail on their heads. */
-export function boarding(wall: Node, mats: CastleMats, from: number, to: number, y0: number): void {
-  const long = to - from;
-  // (each piece let into the wall by its own depth and stopped short by its own length, and the walls across the keep a
-  // hair thicker, so no two faces lie in one plane where they meet)
-  const thick = y0 ? 0.0025 : 0;
-  const node = framed(wall, (from + to) / 2, y0, 0);
-  // (the boards stand, so their grain runs up)
-  const face = shapes.plane(long, BOARDED);
-  const { uv, position } = face.attributes;
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) * 1.3, position.getY(k) * 1.3);
-  fine(add(node, face, mats.boards, 0, BOARDED / 2, 0.024));
-  for (const side of [-1, 1]) fine(board(node, 0.05 + thick, BOARDED, 0.032 + thick, side * (long / 2 - 0.025), 0, 0.014, mats.timber, { ease: 0.004 }));
-  fine(board(node, long - 0.004, 0.15, 0.036 + thick, 0, 0, 0.018, mats.timber, { ease: 0.008 }));
-  fine(board(node, long + 0.004, 0.05, 0.054 + thick, 0, BOARDED - (thick ? 0.002 : 0.0035), 0.023, mats.timber, { ease: 0.012 }));
-  fine(board(node, long - 0.008, 0.07, 0.042 + thick, 0, BOARDED - 0.07, 0.015, mats.timber, { ease: 0.006 }));
-  // (the ledges' nails, a pair to a board or so)
-  const pairs = Math.round(long / 0.62);
-  for (let k = 0; k < pairs; k++) for (const y of [0.24, 0.94]) stud(node, ((k + 0.5) / pairs - 0.5) * long, y, 0.025, 0.007, mats.iron);
-}
 
 type PoleArm = 'halberd' | 'glaive' | 'partisan';
 
@@ -77,8 +53,7 @@ function blade(kind: PoleArm): ReturnType<typeof newOutline> {
 }
 
 /** Pole arms lying along a wall one over another on iron hooks, the lowest at y. */
-export function poleArms(node: Node, mats: CastleMats, y: number): void {
-  const arms: readonly PoleArm[] = ['halberd', 'glaive', 'partisan', 'halberd'];
+export function poleArms(node: Node, mats: CastleMats, y: number, arms: readonly PoleArm[] = ['halberd', 'glaive', 'partisan', 'halberd']): void {
   const step = 0.32;
   for (const x of [-0.95, 0.75]) {
     board(node, 0.12, step * arms.length + 0.1, 0.04, x, y - 0.16, 0.02, mats.timber);
@@ -155,13 +130,3 @@ export function bowRack(node: Node, mats: CastleMats, count: number, y: number):
   }
 }
 
-/** A rush mat, plaited and bound at its edge, `wide` by `deep`. */
-export function rushMat(node: Node, mats: CastleMats, wide: number, deep: number): void {
-  fine(board(node, wide, 0.012, deep, 0, 0, 0, mats.sack, { ease: 0.004 }));
-  const plaits = Math.round(deep / 0.13);
-  for (let k = 1; k < plaits; k++) fine(board(node, wide - 0.06, 0.004, 0.012, 0, 0.0115, (k / plaits - 0.5) * deep, mats.leather, { ease: 0 }));
-  for (const side of [-1, 1]) {
-    fine(board(node, wide, 0.006, 0.055, 0, 0.012, side * (deep / 2 - 0.026), mats.leather, { ease: 0.002 }));
-    fine(board(node, 0.055, 0.0075, deep, side * (wide / 2 - 0.026), 0.012, 0, mats.leather, { ease: 0.002 }));
-  }
-}

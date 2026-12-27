@@ -1,36 +1,38 @@
-// The keep's rooms up the stairs (data/castleKeep.ts `UPPER`), over the four below: the solar over the kitchen, with its
-// loom, its harp and its window seats; the riders' long room over the armoury, nine beds made up every morning for the
-// nine who rode north with the Marshal; the council chamber over hers, its ten chairs round a model of Highwarden; the
-// star room over the rolls, with the glass, the orrery and the charts. And the galleries between them.
+// The keep's rooms up the stairs (data/castleRooms.ts): the solar over the kitchen, with its loom, its harp and its window
+// seats; the riders' long room over the armoury, nine beds made up every morning for the nine who rode north with the
+// Marshal; her own chamber across the hall from it (marshalRoom.ts); the star room over the rolls, with the glass, the
+// orrery and the charts. And the galleries between them.
 //
 // Its frame: the keep's, its floor at y = 0 (`yard.group` stands on the upper floor); what's on a wall is hung on the
 // wall itself (place.ts `hungOn`), so it's cut away with it.
 import { HALL, INSIDE, KEEP_PLACES, UPPER } from '../../data/castleKeep';
+import type { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { mulberry, TAU } from '../../util';
+import { mulberry } from '../../util';
 import { shelfOfBooks, shelveAsOne, shelvingOf } from '../books';
 import { gamesTable } from '../chessFurniture';
 import { bookPile } from './bound';
 import { bookBays, bookcase } from './casework';
 import { windowSeat } from './chamberPieces';
-import { cloakPegs, standard } from './clothing';
+import { cloakPegs } from './clothing';
 import { arras } from './curtains';
 import { banner } from './fittings';
 import { fruitBowl } from './food';
-import { chair, chest, cot, press, roundTable, settle, stool, table } from './furniture';
+import { chair, chest, cot, press, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
 import type { Shell } from './keep';
 import { add, drum, type Yard } from './kit';
+import { marshalRoom } from './marshalRoom';
 import { hungOn, passed, stood } from './place';
 import { groupsAbove } from './roomGroups';
 import { ridersTable, spinningWheel } from './roomPieces';
 import { roundRug, rug } from './rugs';
 import { harp, loom } from './solarPieces';
 import { broideryFrame, finchCage, musicStand, swift, woolRack } from './solarWork';
-import { model, orrery, telescope } from './starPieces';
+import { orrery, telescope } from './starPieces';
 import { chartChest, librarySteps, quadrant, starFloor } from './starWork';
 import { suit } from './suits';
-import { basket, candelabrum, chamberstick, CUP, FLASK, globe, jug, rolls, sconce, sheetOf, shield, vessel } from './wares';
+import { basket, candelabrum, chamberstick, CUP, globe, jug, rolls, sconce, sheetOf, shield, vessel } from './wares';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 const INNER = HALL.half + INSIDE.thick, BETWEEN = INSIDE.thick / 2;
@@ -110,49 +112,6 @@ function longRoom(yard: Yard, shell: Shell): void {
   stood(yard, 'kit chest', -7.1, -1.4, WEST, (node) => chest(node, mats, 0, 0, 1.3));
 }
 
-function council(yard: Yard, shell: Shell): void {
-  const { mats } = yard;
-  const [x, z] = KEEP_PLACES.council;
-  passed(yard, "the council's carpet", x, z, 0, (node) => {
-    roundRug(node, mats, 2.75, 'madder');
-  });
-  stood(yard, "the council's table", x, z, 0, (node) => {
-    roundTable(node, mats, 1.5);
-    model(node, mats, 0.78);
-    for (let k = 0; k < 5; k++) {
-      const angle = (TAU * k) / 5 + 0.5;
-      const [px, pz] = [Math.sin(angle) * 1.18, Math.cos(angle) * 1.18];
-      if (k % 2) chamberstick(node, mats, px, 0.78, pz, 0.15);
-      else {
-        sheetOf(node, mats, k ? 'letter' : 'chart', k ? 0.21 : 0.32, k ? 0.29 : 0.23, px, 0.78, pz, angle);
-      }
-    }
-  });
-  // (ten: hers, higher than the rest, and the nine captains')
-  for (let k = 0; k < 10; k++) {
-    const angle = Math.PI + (TAU * k) / 10;
-    stood(yard, "a captain's chair", x + Math.sin(angle) * 2.05, z + Math.cos(angle) * 2.05, angle + Math.PI,
-      (node) => { chair(node, mats, 0, 0, 0, k ? mats.velvet : mats.crimson); if (!k) node.scale.set(1.15, 1.2, 1.1); }, { one: true });
-  }
-  hungOn(shell.above.between, 'the map of the road', 11.6, -BETWEEN, NORTH, top, mats, (node) => tapestry(node, mats, 0, 3.38, 3.5, 2.27, 'map'));
-  for (const s of [-1, 1]) {
-    hungOn(shell.above.between, 'council sconce', 11.6 + s * 2.4, -BETWEEN, NORTH, top, mats, (node) => sconce(node, mats, 0, 2.0));
-    // (the standards in the corners)
-    stood(yard, 'a standard', s < 0 ? 7.35 : 15.2, -11.25, s * -0.5, (node) => standard(node, mats, 'tree', 0.94), { one: true });
-  }
-  stood(yard, 'the despatch press', INSIDE.x, -6.0, WEST, (node) => press(node, mats, 1.8, 2.3));
-  stood(yard, "the clerk's table", 15.55, -1.8, WEST, (node) => {
-    table(node, mats, 1.6, 0.7);
-    rolls(node, mats, -0.45, 0.78, -0.1, 6);
-    bookPile(node, mats, 0.45, 0.78, 0, 3, 12);
-    vessel(node, FLASK, 0.1, 0.78, 0.1, mats.dark, 10);
-    chamberstick(node, mats, 0.16, 0.78, -0.16, 0.2);
-  });
-  passed(yard, "the clerk's stool", 14.9, -1.8, 0, (node) => stool(node, mats, 0, 0));
-  stood(yard, 'the war chest', 7.1, -1.6, EAST, (node) => chest(node, mats, 0, 0, 1.3));
-  stood(yard, 'settle', 11.1, -INSIDE.z, SOUTH, (node) => settle(node, mats, 1.9));
-}
-
 function starRoom(yard: Yard, shell: Shell): void {
   const { mats, group } = yard;
   const [ox, oz] = KEEP_PLACES.orrery;
@@ -217,16 +176,17 @@ function galleries(yard: Yard, shell: Shell): void {
   banner(shell.sides.south, -4.8, 8.0, 0.1, 1.2, 2.6, mats, yard.updaters);
 }
 
-/** The upper rooms furnished, a room a step. */
-export function* furnishAbove(yard: Yard, shell: Shell): Generator<void, void, undefined> {
+/** The upper rooms furnished, a room a step. Gives the corner of the Marshal's linen that's folded. */
+export function* furnishAbove(yard: Yard, shell: Shell): Generator<void, Node, undefined> {
   solar(yard, shell);
   yield;
   longRoom(yard, shell);
   yield;
-  council(yard, shell);
+  const linen = marshalRoom(yard, shell);
   yield;
   starRoom(yard, shell);
   yield;
   yield* groupsAbove(yard, COTS);
   galleries(yard, shell);
+  return linen;
 }

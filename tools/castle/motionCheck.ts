@@ -245,7 +245,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     range('pitcher lip', 0.94, 1.41, 0.06);
     range('pitcher over cup', 0, SERVING_CUP.radius);
     range('stream at lip', 0, 0.004);
-    range('linen corner height', 0.86, 1.15, 0.23);
+    // (from the floor of the Marshal's chamber, up the stairs)
+    range('linen corner height', UPPER.top + 0.86, UPPER.top + 1.15, 0.23);
     range('dough height', 0.99, 1.04, 0.02);
     galleryFades(room, named('keep upper floor'), faults);
     for (const up of [false, true]) {
@@ -289,9 +290,9 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     assigned.add(node);
     walkers.push({ node, round, reached: new Set(), last: node.position.clone() });
   }
-  for (const { id, round } of speakers) {
+  for (const { id, round, up } of speakers) {
     if (!FOLK_THERE.has(id)) faults.push('No talk target for ' + id);
-    follow(id, round, false);
+    follow(id, round, inside && !!up);
   }
   for (const { livery, round, up } of hands) follow(livery, round, inside && !!up);
   G.player.obj.position.y = 0;

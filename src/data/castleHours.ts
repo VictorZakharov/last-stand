@@ -20,7 +20,7 @@ const HOURS: Record<Exclude<Job, 'guard'>, Shift> = {
   falconer: { rise: 6, bed: 20, supper: 18, place: [1.75, -8.1] },
   gardener: { rise: 5.5, bed: 20.25, supper: 18, place: [1.75, -6.6] },
   gateSergeant: { rise: 7, bed: 23.75, supper: 19, place: [1.7, -7.2] },
-  housekeeper: { rise: 5.75, bed: 21, supper: 18.5, place: [-0.85, -0.8] },
+  housekeeper: { rise: 5.75, bed: 21 },
   page: { rise: 6.25, bed: 22 },
   quartermaster: { rise: 6.75, bed: 22.5, supper: 18.5, place: [-0.85, 1.6] },
   recruit: { rise: 7.5, bed: 18.5 },
