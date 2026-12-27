@@ -83,14 +83,17 @@ function organ(node: Node, mats: CastleMats): void {
 }
 
 /** The musicians' gallery. */
-export function musicians(yard: Yard): void {
+export function* musicians(yard: Yard): Generator<void> {
   const { mats } = yard;
   passed(yard, "the musicians' carpet", 0, 8.5, 0, (node) => roundRug(node, mats, 2.1, 'madder'));
   stood(yard, 'the organ', -2.35, 8.9, 2.1, organ);
+  yield;
   passed(yard, "the organist's stool", -1.65, 8.49, 0, (node) => stool(node, mats, 0, 0, 0.5));
   stood(yard, 'the harp', 2.5, 8.35, NORTH - 0.5, harp);
+  yield;
   passed(yard, "the harper's stool", 2.75, 9.35, 0, (node) => stool(node, mats, 0, 0, 0.5));
   for (const [x, turn] of [[-0.55, NORTH + 0.15], [0.75, NORTH - 0.15]] as const) stood(yard, 'music stand', x, 6.95, NORTH - turn, musicStand, { one: true });
+  yield;
   passed(yard, "the lute's stool", 0.8, 7.85, 0, (node) => {
     // (in a frame of its own: a stool with something on it is no seat)
     stool(framed(node, 0, 0, 0), mats, 0, 0, 0.48);
@@ -98,6 +101,7 @@ export function musicians(yard: Yard): void {
   });
   passed(yard, "a player's stool", -0.5, 7.85, 0, (node) => stool(node, mats, 0, 0, 0.48));
   stood(yard, 'the drum', 1.35, 10.3, 0.4, warDrum, { one: true });
+  yield;
   for (const side of [-1, 1]) stood(yard, 'window seat', side * 3.6, INSIDE.z, NORTH, (node) => windowSeat(node, mats, mats.crimson));
   // (nothing tall under the rose)
   stood(yard, "the players' chest", 0, INSIDE.z - 0.4, NORTH, (node) => chest(node, mats, 0, 0, 1.15));
@@ -106,7 +110,7 @@ export function musicians(yard: Yard): void {
 }
 
 /** The galleries along the hall: sconces between their doors, a settle and a harness either side. */
-export function galleries(yard: Yard, shell: Shell): void {
+export function* galleries(yard: Yard, shell: Pick<Shell, 'above'>): Generator<void> {
   const { mats } = yard;
   const along = {
     west: { sconces: [-6.05, -2.95, 1.7, 5.4, 8.95], settle: -1.9, harness: 0.3, shield: -1.9 },
@@ -117,7 +121,9 @@ export function galleries(yard: Yard, shell: Shell): void {
     const { sconces, settle: seat, harness, shield: hung } = along[which];
     for (const z of sconces) hungOn(wall, 'gallery sconce', x, z, out, top, mats, (node) => sconce(node, mats, 0, 1.95));
     stood(yard, 'gallery settle', x, seat, out, (node) => settle(node, mats, 1.2, mats.crimson));
+    yield;
     stood(yard, 'gallery harness', side * 5.5, harness, out, (node) => suit(node, mats, side < 0 ? 'plate' : 'brigandine'), { one: true });
+    yield;
     hungOn(wall, "the garrison's shield", x, hung, out, top, mats, (node) => shield(node, mats, 0, 2.2, 0.04, 0.34, side < 0 ? 'bars' : 'star'));
   }
   hungOn(shell.above.east, 'gallery tapestry', HALL.half, -1.0, WEST, top, mats, (node) => tapestry(node, mats, 0, 3.4, 1.3, 1.3, 'star'));

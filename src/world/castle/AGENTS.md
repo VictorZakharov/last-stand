@@ -309,8 +309,11 @@ match that level of detail here"). What each rule below was learned from is a pi
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
 - `keepRoom.ts` reports both floors under the opening bar. The upstairs folk attach below an existing
   storey. Upload scenery alongside seating, then list both floors again for the additions.
-  `decorWorker.ts` builds detached furnishings for the lower rooms, pages and guests. Match by
-  section, placement order and name. Keep moving seats on the page and register fixed seats
+  `decorWorker.ts` builds detached furnishings for the lower rooms, riders, pages, guests,
+  linen storage and galleries. For new rooms separate static placements from live lights,
+  animation and games. Replay the same generator in the worker and page with a unique section.
+  Match by section, placement order and name. Project fixed collision hulls on the worker in
+  floor coordinates and reject mismatched placements. Keep moving seats on the page and register fixed seats
   against the live collision circles. A late worker must never hold the door open.
   Send small batches of whole props. A shared vertex buffer alone still left thousands of
   node records for one message callback to unpack. Only use batches received before dressing.
@@ -320,6 +323,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   Beyond 30 m from the keep door, pause between speculative slices until the door is selected.
   In 00MG-8H8E and 7P92-WN1M the same first five seconds after arrival averaged about 21 ms
   of CPU per frame. Compare the lab's First walk line as well as gaps and press to first frame.
+  Inspect Walk # for each spike. If keep work dominates, split the named generator at prop
+  boundaries and check both worker and fallback paths. If tick dominates, inspect player,
+  arena and render separately. A faster average alone can hide a missed frame.
   Indoor positions are local. Check village portal proximity only outside. The ward walk could trigger
   a fight build, costing 48 ms in a single tick (`lab castle --entry --key`).
   `lab castle --cold` walks straight to the keep before visiting the ward speakers on the way out.

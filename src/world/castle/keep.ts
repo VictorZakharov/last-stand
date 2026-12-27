@@ -167,7 +167,9 @@ function besideHall(group: Node, name: string): InnerNodes {
 export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]): Generator<void, Shell> {
   // (more glass than the lancets have about it, and dyed deeper: at theirs it was dim)
   const stained: Shell['glass'][number] = { material: roseWindow(), day: new Color(0xfff4e1).multiplyScalar(1.6) };
+  yield;
   const clear: Shell['glass'][number] = { material: leadedGlass(), day: new Color(0xfff4e1) };
+  yield;
   const solids: Shell['solids'] = [];
   floors(group, mats);
   const storey = new Node();

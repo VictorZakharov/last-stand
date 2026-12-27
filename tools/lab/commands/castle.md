@@ -11,6 +11,9 @@ Zero means the page built them locally. Check the full route for beds and chairs
 The hold gaps end at the start of its last tick. Check the tick times and press through first frame too.
 First walk reports mean CPU, update, render, arena and player time over the first five seconds
 of the approach, or to the door if sooner. Check this separately from the full walk and hold.
+Walk # lists the six longest frame intervals in milliseconds. Each includes the preceding
+game tick, keep preparation in message callbacks and the remaining elapsed time. Player,
+arena and render are parts of the tick. The remainder can include idle time and scheduling.
 
 Keep drawing on, use the player's mesh simplification worker and run build budgets on the browser clock
 from the arch onwards. A frozen budget can finish the keep before the walk even starts. Compare the time

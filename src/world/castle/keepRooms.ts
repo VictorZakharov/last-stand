@@ -146,6 +146,7 @@ function* kitchen(yard: Yard, shell: Shell): Generator<void, Node> {
   dough.scale.set(1.15, 0.5, 0.95);
   yield;
   standing(table, group, yard.obstacles);
+  yield;
   // --- the dresser against the hall's wall, by the door the dishes go out of ---
   stood(yard, 'dresser', KEEP_ROOMS.kitchen.east, 6.7, -Math.PI / 2, (node) => dresser(node, mats, 3.2));
   // (what's opened today: the rest is down the stair in the corner)
@@ -176,17 +177,21 @@ function* armoury(yard: Yard, shell: Shell): Generator<void> {
   shell.sides.north.add(wall);
   yield;
   for (let k = 0; k < 5; k++) shield(wall, mats, -1.72 + k * 0.86, 3.42, 0.08, 0.34, (['star', 'quarters', 'bars'] as const)[(k * 2) % 3]);
+  yield;
   ridersPlaces(wall, mats);
   yield;
   stood(yard, "the riders' bench", places, north, 0, ridersBench);
-  for (const [x, z, turn, which] of [[-15.1, -7.5, 1.4, 'mail'], [-15.2, -4.95, 1.9, 'plate']] as const) stood(yard, 'harness', x, z, turn,
-    (node) => suit(node, mats, which), { one: true });
+  for (const [x, z, turn, which] of [[-15.1, -7.5, 1.4, 'mail'], [-15.2, -4.95, 1.9, 'plate']] as const) {
+    yield;
+    stood(yard, 'harness', x, z, turn, (node) => suit(node, mats, which), { one: true });
+  }
   const [bx, bz] = KEEP_PLACES.armourBench;
   yield;
   const bench = at(yard, 'armour bench', bx, bz);
   armourBench(bench, mats, 0.92);
   yield;
   standing(bench, group, yard.obstacles);
+  yield;
   const [cx, cz] = KEEP_PLACES.brazier;
   stood(yard, 'brazier', cx, cz, 0, brazier, { one: true });
   yield;
@@ -278,6 +283,7 @@ export function* furnish(yard: Yard, shell: Shell): Generator<void, { lamps: Kee
   yield* hall(yard, shell);
   yield;
   const dough = yield* kitchen(yard, shell);
+  yield;
   const rail = new Node();
   rail.position.set(-11.2, 0, 8.4);
   shell.storey.add(rail);

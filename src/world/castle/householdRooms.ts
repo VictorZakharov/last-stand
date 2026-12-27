@@ -131,12 +131,15 @@ function airer(node: Node, mats: CastleMats, wide: number, high: number): void {
 }
 
 /** The linen passage. Gives the corner of the sheet that Nell folds. */
-export function* linenPassage(yard: Yard, shell: Shell): Generator<void, Node> {
+export function* linenStorage(yard: Yard): Generator<void> {
   const { mats } = yard;
   const { west, north, south } = KEEP_ROOMS.linenPassage;
   passed(yard, "the linen's rug", KEEP_PLACES.linen[0], KEEP_PLACES.linen[1] - 0.95, 0, (node) => rug(node, mats, 0, 0, 2.7, 1.4, 'madder'));
   yield;
-  for (const x of [west + 1.1, west + 3.0, west + 4.9]) stood(yard, 'linen press', x, north, SOUTH, (node) => press(node, mats, 1.75, 2.3));
+  for (const x of [west + 1.1, west + 3.0, west + 4.9]) {
+    stood(yard, 'linen press', x, north, SOUTH, (node) => press(node, mats, 1.75, 2.3));
+    yield;
+  }
   // --- open shelves of what's in use, sheets over blankets ---
   stood(yard, 'linen shelves', -12.55, south, NORTH, (node) => rack(node, mats, 2.6, 0.5, [0.32, 0.86, 1.4, 1.9], (y, shelf) => {
     for (let k = 0; k < 5; k++) {
@@ -147,10 +150,16 @@ export function* linenPassage(yard: Yard, shell: Shell): Generator<void, Node> {
   }));
   yield;
   stood(yard, 'the wash basket', -7.75, south - 0.42, 0.2, (node) => basket(node, mats, 0, 0, 0, mats.canvas, 1.35), { one: true });
+}
+
+export function* linenPassage(yard: Yard, shell: Shell): Generator<void, Node> {
+  const { mats } = yard;
+  const { north } = KEEP_ROOMS.linenPassage;
   const dried = new Node();
   dried.name = 'the airer';
   dried.position.set(KEEP_PLACES.linen[0] - 0.1, top, north + 0.75);
   shell.ceiling.add(dried);
   airer(dried, mats, 2.5, 3.9);
+  yield;
   return linenTable(yard);
 }

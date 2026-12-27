@@ -1,10 +1,13 @@
 // Build the static parts of the keep's rooms off the page. The page runs
-// the same placements, so wall frames, collisions and seats remain live.
+// the same placements and registers each seat against its live circles.
 import { InstancedMesh, LitMaterial, Mesh, Node } from '../../engine/api/index.ts';
+import { standing } from '../solids';
 import { dress, type Shell } from './dressing';
 import { guestRoom } from './guestRoom';
-import { pagesRoom } from './householdRooms';
+import { linenStorage, pagesRoom } from './householdRooms';
 import type { CastleMats } from './mats';
+import { galleries, musicians } from './musicians';
+import { ridersBeds, ridersWalls } from './riderDecor';
 import { furnishings } from './place';
 import { restSpec } from './rest';
 import { flatten } from './sceneryData';
@@ -31,7 +34,7 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
     storey: new Node(),
   };
   let section = 'lower', index = 0;
-  furnishings.set(mats, (target, builds) => {
+  furnishings.set(mats, (target, builds, solid) => {
     const order = index++;
     const node = new Node();
     node.name = target.name;
@@ -49,16 +52,28 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
       if (seat) node.userData.fixedSeat = seat;
       if (nodes + size > 192) flush();
       group.add(node);
+      if (solid) {
+        // Work in the same floor-local frame as stood(). Project and sort
+        // the vertices here before the full geometry leaves the worker.
+        node.position.copy(target.position);
+        node.quaternion.copy(target.quaternion);
+        node.userData.keepCircles = standing(node, group, [], solid);
+      }
       nodes += size;
     }
     return 'collected';
   });
   const yard = { group: new Node(), obstacles: [], mats, updaters: [] };
   for (const _ of dress(yard, shell)) { /* all steps here */ }
-  for (const [name, room] of [['pages', pagesRoom], ['guests', guestRoom]] as const) {
+  const floor = { above: shell.inner, sides: shell.sides };
+  for (const [name, steps] of [
+    ['riders', ridersWalls(yard, floor)], ['beds', ridersBeds(yard, floor)],
+    ['pages', pagesRoom(yard, floor)], ['guests', guestRoom(yard, floor)],
+    ['linen', linenStorage(yard)], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
+  ] as const) {
     section = name;
     index = 0;
-    for (const _ of room(yard, { above: shell.inner })) { /* detached props only */ }
+    for (const _ of steps) { /* detached props only */ }
   }
   flush();
 }

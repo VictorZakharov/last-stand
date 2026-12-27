@@ -39,13 +39,15 @@ export function* dressAhead(yard: Yard, shell: Shell): Generator<void, Stock> {
   return stock;
 }
 
-export function* withDecor(yard: Yard, stock: Stock, section: 'lower' | 'pages' | 'guests',
+export function* withDecor(yard: Yard, stock: Stock, section: 'lower' | 'pages' | 'guests' | 'riders' | 'beds' | 'linen' | 'music' | 'gallery',
     steps: Generator<void>): Generator<void> {
   let index = 0;
-  if (stock.size) furnishings.set(yard.mats, node => {
+  if (stock.size) furnishings.set(yard.mats, (node, _builds, solid) => {
     const key = section + index++;
     const piece = stock.get(key);
     if (!piece || piece.name !== node.name) return;
+    if (!!solid !== !!piece.userData.keepCircles) return;
+    if (solid && (!piece.position.equals(node.position) || Math.abs(piece.quaternion.dot(node.quaternion)) < 0.999999)) return;
     stock.delete(key);
     if (piece.userData.fixedSeat) {
       rest(node, piece.userData.fixedSeat);

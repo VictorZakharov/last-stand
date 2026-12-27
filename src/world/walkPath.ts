@@ -9,6 +9,7 @@
 import { G } from '../state';
 import { perfClock } from '../core/perfClock.ts';
 import type { Obstacle } from '../types';
+import type { Room } from './rooms';
 import { MARGIN, lineClear } from './navigation';
 import { aloftAt, groundHeight, onStorey, standsAloft, upperFloor } from './ground';
 
@@ -115,19 +116,20 @@ const lazyWalls = () => G.arena.room === 'castle' || G.arena.room === 'castleKee
  *  second look, `CLOSER`).
  *  Static obstacle discs are stamped once into `open` as `2` via each obstacle's cell bounding box (~2k cell checks
  *  instead of scanning every obstacle at every cell of the ~62k-cell grid). */
-function newGrid(radius: number, up: boolean, closer = false): StandGrid {
-  const obstacles = G.arena.obstacles;
-  const most = G.arena.wall.most;
-  const cell = closer ? CLOSER.cell : G.arena.room || most < SMALL.most ? SMALL.cell : CELL;
-  const margin = closer ? CLOSER.margin : G.arena.room ? ROOM_MARGIN : MARGIN;
+function newGrid(radius: number, up: boolean, closer = false, ward?: Room): StandGrid {
+  const { obstacles, wall } = ward ?? G.arena;
+  const room = ward ?? G.arena.room;
+  const most = wall.most;
+  const cell = closer ? CLOSER.cell : room || most < SMALL.most ? SMALL.cell : CELL;
+  const margin = closer ? CLOSER.margin : room ? ROOM_MARGIN : MARGIN;
   const n = Math.ceil((2 * most) / cell) + 2;
   const half = (n * cell) / 2;
   const open = new Uint8Array(n * n);
-  const lazy = lazyWalls();
+  const lazy = !!ward || lazyWalls();
   const pad = radius + margin;
   if (lazy) {
     for (let j = 1; j < n - 1; j++) open.fill(UNTESTED, j * n + 1, (j + 1) * n - 1);
-    G.arena.wall.clearInterior(open, n, cell, pad, up, UNTESTED);
+    wall.clearInterior(open, n, cell, pad, up, UNTESTED);
   }
   for (let o = 0; o < obstacles.length; o++) {
     const ob = obstacles[o];
@@ -149,6 +151,13 @@ function newGrid(radius: number, up: boolean, closer = false): StandGrid {
     }
   }
   return { obstacles, standing: standingOf(obstacles), radius, cell, margin, up, n, half, open };
+}
+
+/** Stamp static obstacles after seating, while the ward's pipelines finish.
+ *  gridFor still validates the layout and tests uncertain cells on demand. */
+export function prepareWardWalks(ward: Room, radius: number): void {
+  const slot = placeGrids(ward.obstacles);
+  slot.down = newGrid(radius, false, false, ward);
 }
 
 /** Remaining cells of `making`'s grid made (up to `budgetMs` if finite; all if Infinity); whether it's done. */

@@ -33,6 +33,7 @@ import { invitations, visitHome, visitedHome } from './home';
 import { ownExhibits } from '../furniture/game/displayGear';
 import { updateDisplays } from '../furniture/world/displayCopies';
 import { loftInView } from '../world/homeLoftLive';
+import { prepareWardWalks } from '../world/walkPath';
 import { furnitureNode, showDeckPieces, showFurniture } from '../furniture/world/furniture';
 import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { support } from '../furniture/game/furniture';
@@ -270,7 +271,10 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     else await AHEAD.handOver?.([group]);
     timed('handed over');
     // The courtyard is complete. Build ahead while its pipelines compile.
-    if (at === 'castle') prepareKeep();
+    if (at === 'castle') {
+      prepareWardWalks(destination, HERO_RADIUS);
+      prepareKeep();
+    }
     await compiled(progress);
     timed('compiled');
     roomMadeReady(at);

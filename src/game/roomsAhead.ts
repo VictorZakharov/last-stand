@@ -414,6 +414,8 @@ function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
 
 let mapWasOpen = false;
 let keepIdle = false;
+/** Lab counter for work in message tasks between game ticks. */
+export let keepWorkMs = 0;
 
 /** Spare browser time between courtyard frames, including when the GPU
  *  limits the frame rate. Never queue work behind a press or another room. */
@@ -442,6 +444,7 @@ export function prepareKeep(): void {
     const exploring = !arriving && atDoor !== 'castleKeep' && goingInto !== 'castleKeep' &&
       Math.hypot(hero.x - door.x, hero.z - door.z) > 30;
     const did = stepRoom('castleKeep', { ms: arriving ? 2 : exploring ? 1 : 3, most: 64 });
+    if (import.meta.env.DEV) keepWorkMs += did.parts.build + did.parts.hold + did.parts.hand + did.parts.seat;
     if (exploring) setTimeout(() => channel.port2.postMessage(0), 8);
     else if (did.built || did.handed) channel.port2.postMessage(0);
     else setTimeout(() => channel.port2.postMessage(0), 4);

@@ -99,7 +99,7 @@ function rod(node: Node, mats: CastleMats, from: Vec3, to: Vec3): void {
 function* flight(node: Node, mats: CastleMats): Generator<void> {
   const rows: Row[] = [];
   for (let k = 1; k <= STAIR.steps; k++) {
-    if (k > 1 && k % 3 === 1) yield;
+    if (k > 1) yield;
     const flare = STAIR.flare[k - 1];
     const front = FOOT - (k - 1) * STAIR.run + 0.03;
     const back = flare ? FLARED - k * 0.004 : front - STAIR.run - (k < STAIR.steps ? 0.13 : 0.06);
@@ -181,7 +181,7 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
       return new Vec3(p.x * side, top - RISE + 0.024, p.z);
     });
     rod(node, mats, from, to);
-    if (k % 2 === 0) yield;
+    yield;
   }
   stairRunner(node, mats, rows, CARPET.sweep * 2);
   yield;
@@ -226,7 +226,7 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
   yield;
   const count = Math.round(LONG / RAIL.gap);
   for (let k = 0; k < count; k++) {
-    if (k && k % 5 === 0) yield;
+    if (k && k % 2 === 0) yield;
     const along = ((k + 0.5) / count) * LONG;
     if (along < 0.2) continue;
     const p = onSweep(along, INNER);
@@ -255,13 +255,14 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
 }
 
 /** A stone pier with its base and its cap, from the floor at `y`. */
-function pier(node: Node, mats: CastleMats, x: number, y: number, z: number, side: number, high: number): void {
+function* pier(node: Node, mats: CastleMats, x: number, y: number, z: number, side: number, high: number): Generator<void> {
   trim(node, SECTIONS.foot, side, side, 0.07, 0.2, x, y, z - side / 2, mats.marble, false);
   board(node, side, high - 0.01, side, x, y + 0.01, z, mats.marble, { ease: 0.012 });
   trim(node, SECTIONS.cornice, side, side, 0.075, 0.13, x, y + high - 0.1, z - side / 2, mats.marble, false);
   board(node, side + 0.13, 0.03, side + 0.13, x, y + high + 0.02, z, mats.marble);
   // (her arms on a broad one, a band of leaves on a slender)
   for (const turn of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+    yield;
     const [out, sideways] = [Math.cos(turn) * side / 2, Math.sin(turn) * side / 2];
     if (side > 0.5) relief(node, mats, 'device', side * 0.62, side * 0.91, x + sideways, y + high * 0.56, z + out, { turn, material: mats.carvedStone });
     frieze(node, mats, 'palmette', side - 0.05, 0.09, x + sideways, y + high - 0.18, z + out, { turn, material: mats.carvedStone });
@@ -295,7 +296,8 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
     // (each pier tall and broad enough for its rails, their coping and all, to end in its shaft)
     const [kx, kz] = [side * (EDGE + 0.09), FOOT - 2.1 * STAIR.run];
     const foot = at(yard, 'stone knight', kx, kz);
-    pier(foot, mats, 0, 0, 0, 0.56, 2);
+    yield* pier(foot, mats, 0, 0, 0, 0.56, 2);
+    yield;
     const knight = new Node();
     knight.position.y = 2.05;
     foot.add(knight);
@@ -304,7 +306,8 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
     standing(foot, group, obstacles, { one: true });
     const [fx, fz] = [side * (EDGE + 0.06), STAIR.head - 0.1];
     const fire = at(yard, 'stair fire', fx, fz);
-    pier(fire, mats, 0, LANDING - 0.4, 0, 0.5, 2);
+    yield* pier(fire, mats, 0, LANDING - 0.4, 0, 0.5, 2);
+    yield;
     vessel(fire, [[0.08, 0], [0.05, 0.08], [0.2, 0.2], [0.28, 0.32], [0.255, 0.31], [0.16, 0.22], [0, 0.21]], 0, LANDING + 1.65, 0, mats.gold, 28);
     // (chased: gadroons up from its foot, a rolled lip and a row of bosses under it)
     for (let k = 0; k < 20; k++) {

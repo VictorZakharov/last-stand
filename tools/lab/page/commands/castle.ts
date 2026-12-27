@@ -78,9 +78,11 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
   const { behindFrame, buildingSoon } = await import('../../../../src/game/behind');
   const gaps: number[] = [], work: number[] = [];
   const buckets = new Map<string, number[]>();
+  const ticks: ReturnType<typeof lastPerfFrame>[] = [];
   function record(ms: number) {
     work.push(ms);
     const frame = lastPerfFrame();
+    ticks.push(frame);
     if (!frame) return;
     const { cpu, rnd, upd, stages } = frame;
     for (const [name, value] of Object.entries({ cpu, rnd, upd, outside: ms - cpu, behind: behindFrame.ms, soon: buildingSoon() ? behindFrame.ms : 0, ...stages })) {
@@ -116,7 +118,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
         + '/' + values[values.length - 1].toFixed(1) : '';
     }).filter(Boolean).join(', '));
     buckets.clear();
-    gaps.length = work.length = 0;
+    ticks.length = gaps.length = work.length = 0;
   }
   // Use the browser's elapsed time for movement and the 0.9 s hold. Counting
   // fixed 60 Hz ticks on a busy GPU otherwise stretches both by several seconds.
@@ -268,18 +270,33 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       // Walk straight from the arrival point. Visiting the speakers first gives
       // the builder extra time, teleporting to the door gives it none.
       const { Vec3 } = await import('../../../../src/engine/api/index.ts');
-      const { roomHanded, roomReady } = await import('../../../../src/game/roomsAhead');
+      const ahead = await import('../../../../src/game/roomsAhead');
+      const { roomHanded, roomReady } = ahead;
       const [x, z] = villageObject(door)!.stand;
       let frames = 0;
       const fights = () => performance.getEntriesByType('mark').filter(m => /^fight in the .* near$/.test(m.name)).length;
       const before = fights();
       G.player.walkTo = new Vec3(x, 0, z);
       let last = browser.realNow();
+      const between: number[] = [];
       while (objectNear()?.id !== door && G.player.walkTo && frames < 900) {
+        const started = ahead.keepWorkMs;
         last = await liveStep(last);
+        between.push(ahead.keepWorkMs - started);
         frames++;
       }
       G.player.walkTo = null;
+      // Pair the gap with the tick that preceded it. Leave idle and
+      // unsampled time unassigned rather than counting it as GPU time.
+      const worst = gaps.map((gap, i) => ({ gap, i })).sort((a, b) => b.gap - a.gap).slice(0, 6);
+      for (const { gap, i } of worst) {
+        const tick = i ? work[i - 1] : 0;
+        const sample = ticks[i - 1];
+        const stages = sample ? ['player ' + (sample.stages.player ?? 0).toFixed(1),
+          'arena ' + (sample.stages.arena ?? 0).toFixed(1), 'rnd ' + sample.rnd.toFixed(1)] : ['unmeasured'];
+        lines.push('Walk #' + (i + 1) + ' gap ' + gap.toFixed(1) + ', tick ' + tick.toFixed(1) +
+          ' (' + stages.join(', ') + '), keep ' + between[i].toFixed(1) + ', other ' + (gap - tick - between[i]).toFixed(1));
+      }
       reportFrames('Walk');
       if (fights() > before) problems.push('A village portal started preparing a fight inside the ward');
       lines.push('Keep slowest pieces ' + PIECES_TIMED.map((ms, i) => ({ ms, name: PIECES_NAMED[i] }))
