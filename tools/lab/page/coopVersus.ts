@@ -17,8 +17,14 @@ import { viewMode, type ViewMode } from '../../../src/core/renderer';
 import { framesSeen, killFoe, pressView, sidesShown, type FrameSeen } from './coopVersusSides';
 import { enemyById } from '../../../src/entities/enemyAI';
 import * as ownFoeLead from '../../../src/net/ownFoeLead';
+import type { EnemyId } from '../../../src/data/enemies';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Lab } from './lab';
+
+type Muster = typeof import('../../../src/net/versusMuster');
+/** the foes waited for (none on a commit without them: named, an import stopped an A/B's other side loading) */
+const muster = Object.values(import.meta.glob<Muster>('../../../src/net/versusMuster.ts', { eager: true }))[0] as
+  Muster | undefined;
 
 /** the battleground and wave the host's party leaves for */
 const PORTAL = { biome: 'crypt', wave: 1 } as const;
@@ -55,6 +61,9 @@ export interface VersusSeen {
   look: boolean;
   /** the view it shows */
   view: ViewMode;
+  /** what this game was told the wave still has to send, by kind, and the kinds somebody waits for */
+  coming: [EnemyId, number][];
+  waits: EnemyId[];
 }
 
 /** the moves the simulator made, counted (`watch`) */
@@ -92,6 +101,8 @@ function seen(): VersusSeen {
     free: G.enemies.filter((e) => !cannotPossess(e)).length,
     look: pointerWanted(),
     view: viewMode(),
+    coming: [...(muster?.comingFoes() ?? [])],
+    waits: muster ? [...muster.comingFoes().keys()].filter((kind) => muster.waitingFor(kind).length > 0) : [],
   };
 }
 
@@ -110,6 +121,13 @@ function foeToTake(): Enemy | null {
   return best;
 }
 
+/** The wave given two more foes to send, held back till `bringNext` (this game the fight's simulator). */
+function comeMore(): void {
+  const run = G.run!;
+  run.queue.push([{ type: 'husk', hero: false }, { type: 'husk', hero: false }]);
+  run.nextGroupT = Infinity;
+}
+
 /** Every move the simulator makes for a possessed foe counted, from now. */
 function watch(): void {
   count.made = 0;
@@ -123,7 +141,9 @@ function watch(): void {
 }
 
 /** The canary on (`on`): every possessed foe's moves ready again before each frame, as if no cooldown held them,
- *  and its action let go (the Husk's swing, 1.2 s, held it as long as its cooldown: forgetting that alone went unseen) */
+ *  and its action let go (the Husk's swing, 1.2 s, held it as long as its cooldown: forgetting that alone went unseen).
+ *  This game's hero takes no hit from then on: struck so often he fell, at once or in the wave after, and the checks
+ *  that follow had no run to read. */
 function forgetCooldowns(lab: Lab, on: boolean): void {
   if (forgetting) lab.beforeFrame.splice(lab.beforeFrame.indexOf(forgetting), 1);
   forgetting = null;
@@ -135,6 +155,8 @@ function forgetCooldowns(lab: Lab, on: boolean): void {
       e.action = null;
     }
   };
+  G.player.life = G.player.stats.maxLife;
+  G.player.takeDamage = () => null;
   lab.beforeFrame.push(forgetting);
 }
 
@@ -181,6 +203,10 @@ export type VersusStep =
   | { step: 'pressView' }
   | { step: 'kill'; id: number }
   | { step: 'shown'; ghost: boolean; roles: boolean }
+  | { step: 'comeMore' }
+  | { step: 'bringNext' }
+  | { step: 'wish'; kind: EnemyId | null }
+  | { step: 'answers'; on: boolean }
   | { step: 'frames' };
 
 /** What a step returns: what the game makes of Versus after it, and for `take` the foe asked for. */
@@ -206,6 +232,10 @@ export function versusStep(lab: Lab, step: VersusStep): VersusAfter | Promise<Ve
   if (step.step === 'watch') watch();
   if (step.step === 'forget') forgetCooldowns(lab, step.on);
   if (step.step === 'letGo') letGo();
+  if (step.step === 'comeMore') comeMore();
+  if (step.step === 'bringNext') G.run!.nextGroupT = 0;
+  if (step.step === 'wish') muster?.wishFor(step.kind);
+  if (step.step === 'answers' && muster) muster.MUSTER_KEPT.answers = step.on;
   // (the touch stick's steering, which the mob player's controls read where no key is held)
   if (step.step === 'steer') Object.assign(input.stick, { x: step.x, y: step.z });
   if (step.step === 'lead') leadOn(step.on);

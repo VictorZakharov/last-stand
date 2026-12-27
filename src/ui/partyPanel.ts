@@ -11,6 +11,8 @@ import { Panel, onFrame, type Scaled } from './kit/panel';
 import { standIn } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
+import { waveBadgeShown } from './waveBadge';
+import { playsMobs, possessedHere } from '../net/versus';
 import { now, reducedMotion, spinTurn } from './kit/motion';
 import { measure, type TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
@@ -76,6 +78,9 @@ const CORNER = 14;
 const TOUCH_EDGE = 10;
 const TOUCH_BUTTON = 54;
 const TOUCH_DOWN = 104;
+/** Whether the cards take the bars' room on touch while a Versus mob player holds no foe, and so has no bars (the
+ *  lab's canary leaves them where they stand under bars). */
+export const PARTY_UP = { on: true };
 /** the healed light's breath (s a way, its least and most) and its still share with motion reduced */
 const BREATH = 0.9;
 const MEND_LOW = 0.15;
@@ -288,10 +293,19 @@ function pingPong(t: number): number {
   return along * along * (3 - 2 * along);
 }
 
+/** How far down the column stands on touch: below the bars, or at the top with none shown, where it clears the wave's
+ *  badge (a narrow upright screen's reaches it). */
+function touchDown(left: number): number {
+  if (!PARTY_UP.on || !playsMobs() || possessedHere()) return TOUCH_DOWN;
+  const badge = waveBadgeShown()?.box;
+  return badge && (left + WIDTH + GAP) * uiScales.touch > badge.x ? TOUCH_DOWN : TOUCH_EDGE;
+}
+
 /** Where the column stands now, in px of its scale. */
 function placeNow(touch: boolean): [number, 'auto', 'auto', number] {
   if (!touch) return [CORNER, 'auto', 'auto', CORNER];
-  return [TOUCH_DOWN, 'auto', 'auto', (TOUCH_EDGE + TOUCH_BUTTON * uiScales.touch) / uiScales.touch];
+  const left = (TOUCH_EDGE + TOUCH_BUTTON * uiScales.touch) / uiScales.touch;
+  return [touchDown(left), 'auto', 'auto', left];
 }
 
 /** The frames brought up to the page's. */

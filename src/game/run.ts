@@ -67,6 +67,22 @@ export function remapWaveSpawns(map: (type: EnemyId) => EnemyId): void {
   for (const unit of pendingUnits) unit.type = map(unit.type);
 }
 
+/** The foes the wave still has to send, by kind: those queued or on their way by a gate, its boss among them, and
+ *  before it begins the boss it will bring (its foes are drawn as it starts). */
+export function foesToCome(): Map<EnemyId, number> {
+  const r = G.run, out = new Map<EnemyId, number>();
+  if (!r || r.duel) return out;
+  const add = (units: Iterable<SpawnUnit>): void => {
+    for (const u of units) out.set(u.type, (out.get(u.type) ?? 0) + 1);
+  };
+  if (r.phase === 'countdown') add(bossOf(r.wave) ?? []);
+  if (r.phase !== 'fighting') return out;
+  for (const group of r.queue) add(group);
+  add(r.boss ?? []);
+  add(pendingUnits);
+  return out;
+}
+
 /** The party's run: counting down to a wave, fighting it, deciding after it, or over for everyone. */
 export type RunPhase = 'countdown' | 'fighting' | 'cleared' | 'over';
 

@@ -12,7 +12,7 @@
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { ARENA } from '../data/balance';
-import { input, isDown, wasPressed } from '../core/input';
+import { input, isDown, overPanels, wasPressed } from '../core/input';
 import { cameraYaw, frameShoulderOf, viewMode } from '../core/renderer';
 import { outlineTargets } from '../combat/skills/targetOutline';
 import { anchorLabel, removeLabel } from '../ui/floaters';
@@ -23,8 +23,7 @@ import { greyView } from '../engine/greyGrade';
 import type { Enemy } from '../entities/enemy';
 import type { Watch } from './spectate';
 import {
-  askPossess, cannotPossess, letGo, playsMobs, possessedFoes, possessedHere, possessionAsked, sendControls, versusTick,
-  versusRunReset,
+  askPossess, cannotPossess, letGo, playsMobs, possessedFoes, possessedHere, possessionAsked, sendControls, versusRunReset,
 } from '../net/versus';
 
 /** how fast the free camera flies (m/s), and the height it's framed at (m) */
@@ -42,6 +41,8 @@ const state = {
   freeAt: new Vec3(),
   /** the foe pointed at now (none: nothing to possess) */
   pointed: null as Enemy | null,
+  /** the foes a card or a row of the HUD's points at, the one it would take first (ui/screens/warband) */
+  hud: [] as readonly Enemy[],
   /** how grey the world is drawn (0 to 1) */
   grey: 0,
   /** a move asked for by the bar (a click or a tap), held a moment so the controls sent carry it: its place, -1 none */
@@ -73,6 +74,24 @@ export const GHOST_VIEW = { kept: true };
 export const versusGrey = (): number => state.grey;
 /** The foe this mob player points at now (the HUD's Possess, the lab). */
 export const pointedFoe = (): Enemy | null => state.pointed;
+/** The HUD points at `foes` (the first the one it takes; none: at nobody): they're outlined, and E takes the first. */
+export function hudPoints(foes: readonly Enemy[]): void { state.hud = foes; }
+/** the marker at (x, y) css px of the screen's edge, its foe (ui/screens/warband/pointers.ts) */
+let atEdge: ((x: number, y: number, touch: boolean) => Enemy | null) | null = null;
+/** The markers at the screen's edge picked by `pick`: the mouse over one points at its foe, a finger's tap takes it. */
+export function pickAtEdge(pick: (x: number, y: number, touch: boolean) => Enemy | null): void {
+  atEdge = pick;
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !ghostHere() || G.menuOpen || overPanels.at(e.clientX, e.clientY)) return;
+    const foe = pick(e.clientX, e.clientY, true);
+    if (!foe) return;
+    // (the finger is the marker's: the move stick's pad under it hears nothing)
+    e.stopPropagation();
+    e.preventDefault();
+    askPossess(foe);
+  }, true);
+}
+const ghostHere = (): boolean => state.on && !possessedHere();
 /** how long a move asked for by the bar is held in the controls (s): past a send's spacing, so none is lost */
 const ASKED_FOR = 0.15;
 /** The bar's slot `i` pressed: the foe's move `i` asked for. */
@@ -127,6 +146,14 @@ const _way = { x: 0, z: 0 };
 /** The foe pointed at: the one under the cursor, else the nearest the aim on the floor (on touch, the screen's
  *  middle, where the free camera looks), within reach of it. */
 function pointAt(): Enemy | null {
+  const byHud = state.hud.find((e) => !cannotPossess(e));
+  if (byHud) return byHud;
+  if (!input.touchMode) {
+    // (over the HUD the cursor points at nothing behind it)
+    if (input.mouse.overUI) return null;
+    const marked = atEdge?.(input.mouse.x, input.mouse.y, false);
+    if (marked) return marked;
+  }
   if (!input.touchMode && input.foe && input.foe.alive && !cannotPossess(input.foe)) return input.foe;
   const at = input.touchMode ? state.freeAt : input.ground, near = input.touchMode ? POINT_NEAR.touch : POINT_NEAR.cursor;
   let best: Enemy | null = null, bd = Infinity;
@@ -146,12 +173,13 @@ function begin(): void {
   versusRunReset();
   state.fromAbove = true;
   state.freeAt.set(0, 0, 0);
-  banner('Versus · You play the foes', 'Point at a foe and click (or E) to possess it');
+  banner('Versus · You play the foes', 'Pick a foe: in the arena, on its card or by its marker at the edge');
 }
 
 function end(): void {
   state.on = false;
   state.pointed = null;
+  state.hud = [];
   state.grey = greyView.share = 0;
   hideThroughEyes(null);
   frameShoulderOf(null);
@@ -175,7 +203,6 @@ export function versusFocus(dt: number, keys: boolean): Watch | null {
   const mob = playsMobs();
   if (mob !== state.on) (mob ? begin : end)();
   if (!mob) return null;
-  versusTick();
   const foe = possessedHere();
   state.grey = Math.max(0, Math.min(1, state.grey + (foe ? -1 : 1) * GREY_RATE * dt));
   greyView.share = state.grey;
@@ -189,7 +216,8 @@ export function versusFocus(dt: number, keys: boolean): Watch | null {
   const out = Math.hypot(state.freeAt.x, state.freeAt.z);
   if (out > ARENA.radius) state.freeAt.multiplyScalar(ARENA.radius / out);
   state.pointed = possessionAsked() >= 0 ? state.pointed : pointAt();
-  if (state.pointed) outlineTargets([state.pointed], 0.9);
+  if (state.hud.length > 1) outlineTargets(state.hud, 0.9);
+  else if (state.pointed) outlineTargets([state.pointed], 0.9);
   const click = keys && !input.mouse.overUI && !input.touchMode && wasPressed('mouse0');
   if (state.pointed && (click || (keys && wasPressed('e')))) askPossess(state.pointed);
   return { player: null, pos: state.freeAt, height: EYE };
@@ -198,6 +226,7 @@ export function versusFocus(dt: number, keys: boolean): Watch | null {
 /** A frame of playing foe `foe`: its controls sent, the camera on it. */
 function playFoe(foe: Enemy, keys: boolean): Watch {
   state.pointed = null;
+  state.hud = [];
   if (keys) steering(_way);
   else _way.x = _way.z = 0;
   const move = movePressed(keys);

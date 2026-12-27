@@ -1776,48 +1776,53 @@ function foePlayersOut(): Player[] {
   return out;
 }
 
+/** `p`'s card as he stands: his picture and class, his Health, how he is. */
+function followFrame(p: Player): void {
+  const t = tagFor(p);
+  syncPortrait(t.portrait, p);
+  const share = Math.max(0, p.healthNow / p.healthCap);
+  t.frameFill.style.width = `${(share * 100).toFixed(1)}%`;
+  // (a Versus foe player's frame: his side for his class, the foe he plays for a hero's state, no hero's Health)
+  const foes = playsFoes(p);
+  if (wordsKept(t.role, true) !== roleOf(p)) t.role.textContent = roleOf(p);
+  followClass(t.bar, 'hidden', foes);
+  followClass(t.frame, 'foes', foes);
+  // (his mark and colour on the card: the foes' horned head for a foe player, his class's for a hero)
+  const mark = foes ? 'foes' : p.cls.id;
+  if (t.frame.dataset.cls !== mark) t.frame.dataset.cls = mark;
+  const accent = roleAccent(p);
+  if (t.frame.style.getPropertyValue('--class-colour') !== accent) t.frame.style.setProperty('--class-colour', accent);
+  // (on the host, a guest still readying the run it started: how far along, from its `rdy` reports)
+  const ready = readyingOf(p);
+  const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : foes ? foesStateOf(p) : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
+    : p.downed ? (p.revive > 0 ? 'Being revived…' : G.run?.topts.trial ? 'Down' : `Down · ${Math.ceil(p.bleed)}s`) : '';
+  if (wordsKept(t.state, true) !== state) t.state.textContent = state;
+  followClass(t.frame, 'down', p.downed);
+  followClass(t.frame, 'out', (!!p.out && !foes) || p.away || ready !== null);
+  followClass(t.frame, 'readying', ready !== null);
+  if (p.life - t.life > p.stats.maxLife * HEALED.share) t.healedUntil = G.time + HEALED.shown;
+  if (G.time - t.lifeAt > HEALED.over || p.life < t.life) { t.life = p.life; t.lifeAt = G.time; }
+  followClass(t.frame, 'healed', G.time < t.healedUntil && p.inRun && !p.downed);
+}
+
 /** Every frame of a co-op run: the party frame, nameplates, the downed note and the revive prompt. */
 export function updateCoopHud(): void {
   // partners gone from the room take their nameplate and frame with them
   const foePlayers = foePlayersOut();
   for (const [p, t] of tags) if (!G.players.includes(p) && !foePlayers.includes(p)) { t.frame.remove(); tags.delete(p); }
   if (!isCoop()) {
-    for (const tag of tags.values()) tag.frame.remove();
-    tags.clear();
+    // (a Versus fight against AI heroes has no room, but has heroes: their cards alone, from the owner: "lets draw
+    // heroes health state in top left", "basically take from coop cards")
+    const heroes = playsMobs() ? G.players.filter((p) => !p.local) : [];
+    for (const [p, tag] of tags) if (!heroes.includes(p)) { tag.frame.remove(); tags.delete(p); }
+    for (const p of heroes) followFrame(p);
     hideRunBits();
     return;
   }
   // out of the run and watching: our bars, skills and spoils have nothing more to show
   followClass(cachedId('hud')!, 'watching', !!G.player.out);
   const others = G.players.filter((p) => !p.local);
-  for (const p of [G.player, ...others, ...foePlayers]) {
-    const t = tagFor(p);
-    syncPortrait(t.portrait, p);
-    const share = Math.max(0, p.healthNow / p.healthCap);
-    t.frameFill.style.width = `${(share * 100).toFixed(1)}%`;
-    // (a Versus foe player's frame: his side for his class, the foe he plays for a hero's state, no hero's Health)
-    const foes = playsFoes(p);
-    if (wordsKept(t.role, true) !== roleOf(p)) t.role.textContent = roleOf(p);
-    followClass(t.bar, 'hidden', foes);
-    followClass(t.frame, 'foes', foes);
-    // (his mark and colour on the card: the foes' horned head for a foe player, his class's for a hero)
-    const mark = foes ? 'foes' : p.cls.id;
-    if (t.frame.dataset.cls !== mark) t.frame.dataset.cls = mark;
-    const accent = roleAccent(p);
-    if (t.frame.style.getPropertyValue('--class-colour') !== accent) t.frame.style.setProperty('--class-colour', accent);
-    // (on the host, a guest still readying the run it started: how far along, from its `rdy` reports)
-    const ready = readyingOf(p);
-    const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : foes ? foesStateOf(p) : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
-      : p.downed ? (p.revive > 0 ? 'Being revived…' : G.run?.topts.trial ? 'Down' : `Down · ${Math.ceil(p.bleed)}s`) : '';
-    if (wordsKept(t.state, true) !== state) t.state.textContent = state;
-    followClass(t.frame, 'down', p.downed);
-    followClass(t.frame, 'out', (!!p.out && !foes) || p.away || ready !== null);
-    followClass(t.frame, 'readying', ready !== null);
-    if (p.life - t.life > p.stats.maxLife * HEALED.share) t.healedUntil = G.time + HEALED.shown;
-    if (G.time - t.lifeAt > HEALED.over || p.life < t.life) { t.life = p.life; t.lifeAt = G.time; }
-    followClass(t.frame, 'healed', G.time < t.healedUntil && p.inRun && !p.downed);
-  }
-
+  for (const p of [G.player, ...others, ...foePlayers]) followFrame(p);
 
   // down: how long is left, and that a teammate can help
   const me = G.player;

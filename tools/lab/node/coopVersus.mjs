@@ -19,11 +19,12 @@
 //
 // Its canaries: the host's game forgets the moves' cooldowns before every frame, and the presses within one must be
 // caught as moves made again; the guest's lead is off, and its foe must be caught answering a round trip late.
-// The foe player's frames and his ghost's view: node/coopVersusSides.mjs.
+// The foe player's frames and his ghost's view: node/coopVersusSides.mjs; a foe waited for: node/coopVersusMuster.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { waitFor } from './coopEnd.mjs';
 import { OUT } from './paths.mjs';
+import { waitsForFoe, WISH_CANARY } from './coopVersusMuster.mjs';
 import { sidesAndGhost } from './coopVersusSides.mjs';
 
 /** where `--pictures` puts every screen */
@@ -198,6 +199,9 @@ function mostJump(track) {
  *  ends where the host's game has it. With `canary`, the guest's lead is off. Returns the problems. */
 async function steersAtOnce(pair, call, lines, foe, { canary }) {
   if (canary) await step(call, pair.guest, { step: 'lead', on: false });
+  // (stood still first: its walk from before he took it, still playing out on his screen, read as his steering's)
+  await step(call, pair.guest, { step: 'steer', x: 0, z: 0 });
+  await pair.run(STEER.still);
   await step(call, pair.guest, { step: 'track', id: -1, on: true });
   await step(call, pair.host, { step: 'track', id: foe.id, on: true });
   await step(call, pair.guest, { step: 'steer', x: 1, z: 0 });
@@ -328,16 +332,21 @@ export async function versusRun(pair, call, lines, { tags, canary = false, pictu
   }
   problems.push(...await movesHeld(pair, call, lines, { canary, pictures }));
   problems.push(...await letsGo(pair, call, lines, foe));
+  problems.push(...await waitsForFoe(pair, call, lines, { canary }));
   problems.push(...await sidesAndGhost(pair, call, lines, { tags, canary }));
   problems.push(...await bothBack(pair, call, lines));
   if (!canary) return problems;
   const caught = problems.some((problem) => problem.includes(COOLDOWN_CANARY));
   const late = problems.some((problem) => problem.includes(LEAD_CANARY));
+  const unanswered = problems.some((problem) => problem.includes(WISH_CANARY));
   lines.push(`canary: the host's cooldowns forgotten ${caught ? 'caught' : 'missed'}, `
-    + `the guest's foe led no more ${late ? 'caught' : 'missed'}`);
+    + `the guest's foe led no more ${late ? 'caught' : 'missed'}, `
+    + `its wish never answered ${unanswered ? 'caught' : 'missed'}`);
   const missed = [];
+  if (!unanswered) missed.push('canary missed: a wish never answered went unseen');
   if (!caught) missed.push('canary missed: the host\'s cooldowns forgotten went unseen');
   if (!late) missed.push('canary missed: the guest\'s foe shown a round trip late went unseen');
-  const kept = problems.filter((problem) => !problem.includes(COOLDOWN_CANARY) && !problem.includes(LEAD_CANARY));
+  const planted = [COOLDOWN_CANARY, LEAD_CANARY, WISH_CANARY];
+  const kept = problems.filter((problem) => !planted.some((canaryWords) => problem.includes(canaryWords)));
   return [...kept, ...missed];
 }

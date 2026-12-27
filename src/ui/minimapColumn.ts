@@ -325,10 +325,16 @@ function overRound(x: number, y: number): boolean {
   return Math.hypot(x - box.x - box.w / 2, y - box.y - box.h / 2) <= box.w / 2;
 }
 
-/** The minimap's box as drawn (css px), its bezel inside it, if it's shown (the pings place a finger's spot on it). */
-export function minimapDrawn(): { box: { x: number; y: number; w: number; h: number }; bezel: number } | null {
+/** The minimap's box as drawn (css px), its bezel inside it, if it's shown (the pings place a finger's spot on it),
+ *  and how far down the objectives and spoils under it reach (what's held at the screen's edge keeps clear of them). */
+export function minimapDrawn(): { box: { x: number; y: number; w: number; h: number }; bezel: number; foot: number } | null {
   const c = column;
   const box = c?.disk.rect();
   if (!c || !box || !c.root.seen) return null;
-  return { box, bezel: box.w * c.fit.bezel / c.fit.disk };
+  let foot = box.y + box.h;
+  for (const under of [c.objectives, c.spoils]) {
+    const told = under.seen ? under.rect() : null;
+    if (told && told.h > 1) foot = Math.max(foot, told.y + told.h);
+  }
+  return { box, bezel: box.w * c.fit.bezel / c.fit.disk, foot };
 }

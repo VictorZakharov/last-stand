@@ -1,0 +1,10 @@
+// The warband (ui/screens/warband/warband.ts): a Versus mob player's cards of the wave's foes, the list over the one
+// pointed at. Drawn by the engine (`warbandSheet.ts`, its look and its sizes); the page's copy is out of sight
+// (`.kit-mirror`), kept for what listens to it, for the cursor over it and for a screen reader.
+@use 'theme' as *;
+
+#warband { position: fixed; inset: 0; z-index: 31; pointer-events: none; }
+#warband.hidden, #warband .hidden { display: none; }
+#warband :is(.wb-card, .wb-row) { pointer-events: auto; cursor: $cursor-hand; }
+#warband .wb-list { pointer-events: auto; }
+#warband .wb-row.off { cursor: $cursor; }

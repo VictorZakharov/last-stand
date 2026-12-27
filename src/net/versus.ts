@@ -163,13 +163,31 @@ export const possessedFoes = (): { foe: Enemy; tag: string; mine: boolean }[] =>
   return list;
 };
 
-/** Why foe `e` can't be possessed ('' it can): dead, rising, asleep, taken, or no foe at all (a dummy, a duel's stand-in). */
-export function cannotPossess(e: Enemy | null | undefined, by = ''): string {
+/** Each player who plays a foe now, and the foe. */
+export const playersOfFoes = (): { by: string; foe: Enemy }[] => {
+  const list: { by: string; foe: Enemy }[] = [];
+  for (const [id, p] of possessions) {
+    const foe = enemyById(id);
+    if (foe?.alive) list.push({ by: p.by, foe });
+  }
+  return list;
+};
+
+/** Why nobody could possess foe `e` yet ('' it's up): dead, rising, asleep, or no foe at all (a dummy, a duel's
+ *  stand-in). */
+export function notYet(e: Enemy | null | undefined): string {
   if (!e || !e.alive) return 'That foe is gone.';
   if (e.standIn || e.def.dummy || e.def.broughtBy) return 'That can\'t be possessed.';
   if (e.spawning > 0) return 'It is still rising.';
   // (a guardian kneeling asleep till the trial wakes it: played, it would walk off its knee)
   if (e.brain.dormant === 1) return 'It sleeps till it is woken.';
+  return '';
+}
+
+/** Why foe `e` can't be possessed by `by` ('' it can): not up (`notYet`), or taken. */
+export function cannotPossess(e: Enemy | null | undefined, by = ''): string {
+  const why = notYet(e);
+  if (why || !e) return why;
   const taken = possessions.get(e.id);
   if (taken && taken.by !== by) return `${taken.tag || 'Another player'} plays it.`;
   return '';
@@ -229,6 +247,9 @@ function answerAsk(by: string, id: number): void {
   takeOver(e!, by);
   net.send({ t: 'vsy', k: net.key(), id, by, tag }, net.group());
 }
+
+/** The simulator gives foe `id` to player `by`, who waited for it (net/versusMuster.ts). */
+export const grantFoe = (by: string, id: number): void => answerAsk(by, id);
 
 /** The simulator lets foe `id` go (its player let go, it died, his controls stopped), told to the whole group. */
 function release(id: number): void {

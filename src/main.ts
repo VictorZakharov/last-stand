@@ -214,7 +214,8 @@ import { updateAttributes } from './ui/attributes';
 import { updateScoreboard } from './ui/scoreboard';
 import { ghostSeesFromAbove, takeTopView, updateVersusTags, versusFocus } from './game/versus';
 import { aiHeroesFrame, aiHeroesLeave } from './game/aiHeroes';
-import { goesAsMob, possessedHere, sideOf, versusOn, versusRoom } from './net/versus';
+import { goesAsMob, possessedHere, sideOf, versusOn, versusRoom, versusTick } from './net/versus';
+import { musterTick } from './net/versusMuster';
 import type { BiomeId } from './data/biomes';
 import type { DevApi } from './dev/index';
 /** the developer mode built in (a PR preview's build: vite.config.ts); a dev build has it too, by `import.meta.env.DEV` */
@@ -1852,6 +1853,9 @@ function update(dt: number, draw = true): void {
   updatePingInput(dt, G.mode === 'run' ? !G.menuOpen : menuStowed() && !savesOpen() && !hallOpen() && !G.menuOpen);
   perfLap('enemies');
   updateSession(dt, G.player.raising);
+  // (a Versus fight: possession and the foes waited for are ruled by the game that simulates it, whoever plays there)
+  versusTick();
+  musterTick();
   frameScreens();
   syncPractice();
   if (draw) {

@@ -13,6 +13,8 @@ npm run foes -- colossus --act slam,walk,die          # its moments through each
 npm run foes -- cantor --close 0.4,5.8,0.6,0.5        # a close look: the point (m, at its size) and how wide
 npm run foes -- bosses                                # every boss
 npm run foes -- brute --webgl2                        # drawn by the WebGL2 renderer, into out/webgl2/
+npm run foes:cards -- husk witch                      # their painted cards, by Codex, in the background (2 to 3 min)
+npm run foes:cards -- all --sheet                     # the paintings side by side, `--add` makes them the game's files
 npm run foes:refs -- colossus cantor                  # their references, by Codex, in the background (10 to 20 min)
 npm run foes -- brute --refs .tmp/foe-refs            # with the references from <folder>/<foe>/ in the sheets
 npm run foes -- brute witch --refs .tmp/foe-refs \
@@ -28,6 +30,9 @@ npm run foes -- brute witch --refs .tmp/foe-refs \
   view's outline is laid on the reference's (`outlines.mjs`): the share they have in common, both drawn over each other
   (`out/<foe>-outlines.jpg`), and how wide each is at thirteen heights, in metres to put straight in the sculpt. The
   Brute the owner approved has 81 to 87% in common.
+- `foes:cards` paints a foe as a Versus mob player picks it by (`src/ui/foeCards/`, 256 by 208 WebP) from its brief
+  and our pictures of it, into `.tmp/foe-cards/<foe>/card.png`: look at the sheet before `--add`, its small ones at a
+  card's size, where each must be told from every other with no name on it.
 - `foes:refs` reads `briefs/<foe>.md` (what it's made of, how its head is framed, then the foe in plain words) and our
   own pictures from `out/`, so picture the foe first. It writes `.tmp/foe-refs/<foe>/`, and `<foe>-all.jpg` for the
   reviewer; `--prompt` writes what Codex is told and stops there.

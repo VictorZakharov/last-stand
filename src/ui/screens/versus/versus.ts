@@ -15,6 +15,10 @@ import { input } from '../../../core/input';
 import { sfx } from '../../../core/audio';
 import { energyHere, moveReadyIn, playsMobs, possessedHere, possessionAsked, refusedWhy } from '../../../net/versus';
 import { letGoOfFoe, MOVE_KEY_NAMES, MOVE_KEYS, pointedFoe, possessPointed, pressMove } from '../../../game/versus';
+import { myWish, rollNews } from '../../../net/versusMuster';
+import { mouseGlyph } from '../../mouseGlyph';
+import { healthOf, kindName } from '../warband/roster';
+import { cardPointed, noteNow } from '../warband/notes';
 import { FOE_ENERGY, moveCost, movesOf, type FoeMove } from '../../../entities/foeMoves';
 import { bindTooltip } from '../../tooltip';
 import { screen } from '../../screenKit';
@@ -39,17 +43,39 @@ function part(name: string): HTMLElement { return bar!.querySelector<HTMLElement
 /** A part of the page's bottom bar. */
 const ofBar = (selector: string): HTMLElement => cachedId('bottombar')!.querySelector<HTMLElement>(selector)!;
 
-/** What the bar says now, and which buttons it has. */
+/** What the bar says now (`[L]` and `[R]` a mouse drawn with that button lit), and which buttons it has. */
 function saying(): { what: string; take: boolean; go: boolean } {
   const touch = input.touchMode;
   const foe = possessedHere();
-  if (foe) return { what: `Playing ${foe.def.name}` + (touch ? '' : ' · R lets go · V changes the view'), take: false, go: true };
+  const news = rollNews();
+  const wish = myWish();
+  const waits = wish ? ` · waiting for ${kindName(wish)}` : '';
+  if (foe) {
+    const keys = touch ? '' : ' · R lets go · V changes the view';
+    return { what: news || `Playing ${foe.def.name}${keys}${waits}`, take: false, go: true };
+  }
   if (possessionAsked() >= 0) return { what: 'Taking the foe…', take: false, go: false };
+  const told = news || noteNow() || refusedWhy();
+  if (told) return { what: told, take: false, go: false };
+  // (a card open: it says the rest itself, but where it has none to take)
+  if (cardPointed.kind) {
+    const none = !cardPointed.on && !cardPointed.wished && !cardPointed.canWish;
+    return { what: none ? `${cardPointed.kind} · none to take` : '', take: false, go: false };
+  }
   const pointed = pointedFoe();
-  if (pointed) return { what: pointed.def.name + (touch ? '' : ' · Click or E to possess'), take: true, go: false };
-  return { what: refusedWhy() || (touch ? 'Fly with the stick · point at a foe' : 'Fly with WASD · point at a foe'),
-    take: false, go: false };
+  if (pointed) {
+    const what = touch ? '' : `${pointed.name} · ${healthOf(pointed)} health · [L] or E possess`;
+    return { what, take: true, go: false };
+  }
+  // (told once: nothing stands here after his first card)
+  if (cardPointed.told) return { what: '', take: false, go: false };
+  return { what: touch ? 'Tap a card to choose a foe' : '[L] possess · [R] autoplay as it spawns', take: false, go: false };
 }
+
+/** `words` as the line's markup, its mice drawn. */
+const lineHtml = (words: string): string => words.split(/(\[[LR]\]| · )/).filter(Boolean).map((piece) => (
+  piece === '[L]' ? mouseGlyph('left') : piece === '[R]' ? mouseGlyph('right')
+    : `<span>${piece.trim().replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</span>`)).join('');
 
 /** A move's keys as its card says them. */
 const keysOf = (i: number): string => MOVE_KEY_NAMES[i] + (i === 0 ? ' · Space' : '');
@@ -190,13 +216,17 @@ function render(): void {
   // (made again as the foe changes, or its moves do: a twin left alone takes on its brother's)
   if (foe !== slotsOf || !sameMoves(foe)) buildSlots(foe);
   updateSlots(foe);
+  // (nobody played: a plain line of ink under the warband's strip)
+  bar!.classList.toggle('bare', !foe);
   const s = saying();
-  const key = `${s.what}|${s.take}|${s.go}`;
+  const key = `${s.what}|${s.take}|${s.go}|${!foe}`;
   if (key === said) return;
   said = key;
-  part('vs-what').textContent = s.what;
+  part('vs-what').innerHTML = lineHtml(s.what);
   part('vs-take').classList.toggle('hidden', !s.take);
   part('vs-go').classList.toggle('hidden', !s.go);
+  bar!.classList.toggle('silent', !s.what && !(s.take && input.touchMode));
+  bar!.classList.toggle('corner', !foe && s.take && !s.what);
 }
 
 screen({
