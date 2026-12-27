@@ -1,7 +1,7 @@
 // Follow Needle's feet in Wren's own frame, on the glove and from takeoff to landing.
 import { CASTLE_FOLK, FALCON_AT } from '../../src/data/castle';
 import { fromWalls, groundAt, KEEP, KEEP_ROOF, RING, TOWER, WALLS } from '../../src/data/castlePlan';
-import { Node, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
+import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -9,6 +9,7 @@ import { needle } from '../../src/world/castle/birds';
 import { Company } from '../../src/world/castle/company';
 import { FIST } from '../../src/world/castle/fist';
 import { castleMats } from '../../src/world/castle/mats';
+import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 
@@ -17,6 +18,23 @@ export const block = new Vec3(FALCON_AT.x, groundAt(FALCON_AT.x, FALCON_AT.z) + 
 export function falconry(room: Node) {
   const wren = room.getObjectByName('castle falconer')!;
   const bird = room.getObjectByName('Needle')!;
+  const reward = wren.getObjectByName('falcon reward')!;
+  const palm = reward.parent!;
+  const beak = bird.getObjectByName('falcon head')!;
+  const tip = new Vec3(), food = new Vec3(), point = new Vec3(), down = new Vec3(0, -1, 0);
+  const ray = new Raycaster();
+  const billMiss = new Vec3();
+  const skin = palm.children.filter(n => (n as Mesh).isMesh && n.visible);
+  let closest = Infinity, farthest = 0, pecks = 0, missing = 0, low = Infinity, high = -Infinity;
+  beak.traverse(node => {
+    if (!(node as Mesh).isMesh) return;
+    const p = (node as Mesh).geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      beak.worldToLocal(node.localToWorld(point.set(p.getX(i), p.getY(i), p.getZ(i))));
+      if (point.z > tip.z) tip.copy(point);
+    }
+  });
+  if (tip.z < 0.086 || !skin.length) throw Error('Missing falcon bill or hand');
   const head = wren.getObjectByName('head pivot')!;
   const face = new Vec3(), v = new Vec3();
   let nearest = Infinity, near = '', flyingFrames = 0;
@@ -34,6 +52,25 @@ export function falconry(room: Node) {
   }
   function sample() {
     const { action, phase } = wren.userData;
+    if (reward.visible && action !== 'feed') missing++;
+    if (action === 'feed' && phase >= 0.41 && phase <= 0.576) {
+      if (!reward.visible) missing++;
+      reward.getWorldPosition(food);
+      if (phase >= 0.516) {
+        const distance = beak.localToWorld(point.copy(tip)).distanceTo(food);
+        if (distance > farthest) beak.worldToLocal(billMiss.copy(food)).sub(tip);
+        closest = Math.min(closest, distance);
+        farthest = Math.max(farthest, distance);
+        pecks++;
+      }
+      if (phase <= 0.54) {
+        palm.updateWorldMatrix(true, true);
+        ray.set(point.copy(food).addScaledVector(down, -0.08), down);
+        const gap = (ray.intersectObjects(skin)[0]?.distance ?? Infinity) - 0.08 - 0.0115 * point.setFromMatrixScale(palm.matrixWorld).x;
+        low = Math.min(low, gap);
+        high = Math.max(high, gap);
+      }
+    }
     const at = bird.position;
     const gap = at.distanceTo(FIST.at);
     const above = at.y - FIST.at.y;
@@ -84,6 +121,8 @@ export function falconry(room: Node) {
     measured.push(`Needle ${meals} feeding frames, ${missed} off the cuff, max ${worst.toFixed(4)} m at ${when}`);
     measured.push(`Needle face clearance ${nearest.toFixed(4)} at ${near}, ${flyingFrames} frames`);
     measured.push(`Needle flight clearance ${clear.toFixed(3)} m from ${hazard}`);
+    measured.push(`Needle bill ${pecks} samples, distance ${closest.toFixed(4)} to ${farthest.toFixed(4)}, palm gap ${low.toFixed(4)} to ${high.toFixed(4)}, missing ${missing}, offset ${billMiss.toArray().map(x => x.toFixed(4))}`);
+    if (pecks < 10 || farthest > 0.018 || missing || high > 0.003 || low < -0.003) faults.push('Missed the morsel');
     if (clear < 0.65) faults.push('Falcon flew too close to the masonry');
     if (flyingFrames < 10 || nearest < 0.025) faults.push('Falcon clipped Wren on landing or takeoff');
     if (flights < 2 || height < 20 || jump > 0.72 || lead || turns < 90) faults.push('Falcon flight or false climb');
@@ -110,7 +149,7 @@ export async function hawking() {
     for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'falconer'))) await wait;
     const wren = group.getObjectByName('castle falconer')!;
     const work = falconry(group);
-    let last = '', gap = 0;
+    let last = '', gap = 0, paused = false;
     for (let frame = 0; frame < (hour === 10 ? 90 : 42) * 30; frame++) {
       G.time = (frame + 1) / 30;
       company.update(1 / 30, G.time, falcon.at);
@@ -120,11 +159,27 @@ export async function hawking() {
         continue;
       }
       work.sample();
+      if (!paused && wren.userData.action === 'feed' && wren.userData.phase > 0.425) {
+        paused = true;
+        const previous = castleTalk.with, { phase } = wren.userData;
+        try {
+          castleTalk.with = 'falconer';
+          for (let i = 0; i < 24; i++) {
+            company.update(1 / 30, G.time, falcon.at);
+            falcon.update(G.time, 1 / 30);
+            work.sample();
+          }
+          if (wren.userData.phase !== phase) faults.push('Lost feeding gesture during conversation');
+        } finally {
+          castleTalk.with = previous;
+        }
+      }
       if (wren.userData.task === last) continue;
       last = wren.userData.task;
       if (last && G.time < 45) measured.push(`${G.time.toFixed(2)} s  ${last}`);
     }
     if (hour === 10) {
+      if (!paused) faults.push('Missed conversation while feeding');
       work.report(measured, faults);
       // Wren leaves just as Needle makes the last approach to the glove.
       let jumped = 0;

@@ -5,7 +5,7 @@ import { fromWalls, groundAt } from '../../data/castlePlan';
 import { Euler, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 import { stands } from '../walkPath';
-import { FIST } from './fist';
+import { FIST, TO_HAND } from './fist';
 import type { Gone } from './life';
 import { buildBird, PEREGRINE, RAVEN, type Bird } from './plumage';
 import { isBuilt } from './wardWays';
@@ -56,12 +56,14 @@ const BLOCK_TOP = 1.105, LOOKS = -0.35;
 export function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 } {
   const bird = buildBird(PEREGRINE);
   bird.root.name = 'Needle';
+  bird.head.name = 'falcon head';
   parent.add(bird.root);
   // (`home`: the fist, wherever Wren has walked with it)
   FIST.held = false;
   FIST.call = 0;
   FIST.away = false;
   FIST.whistle = 0;
+  FIST.feed = 0;
   const block = V(FALCON_AT.x, groundAt(FALCON_AT.x, FALCON_AT.z) + BLOCK_TOP, FALCON_AT.z);
   const home = block.clone();
   const at = home.clone();
@@ -135,7 +137,8 @@ export function needle(parent: Node): { update(t: number, dt: number): void; at:
       FIST.call = flying ? clamp((k - 0.7) / 0.08, 0, 1) : damp(FIST.call, 0, 3, dt);
       if (!flying) {
         at.copy(home);
-        const back = (FIST.held ? FIST.facing + LOOKS : -0.9) - facing;
+        const offer = clamp((FIST.feed - 0.12) / 0.196, 0, 1) * clamp((0.91 - FIST.feed) / 0.24, 0, 1);
+        const back = (FIST.held ? FIST.facing + lerp(LOOKS, TO_HAND, offer) : -0.9) - facing;
         facing += damp(0, Math.atan2(Math.sin(back), Math.cos(back)), 6, dt);
         bird.root.position.copy(home);
         bird.root.rotation.set(0, facing, 0);
@@ -148,6 +151,13 @@ export function needle(parent: Node): { update(t: number, dt: number): void; at:
         bird.tail.rotation.y = 0.086 * Math.sin(t * 1.73);
         bird.head.rotation.set(-bird.body.rotation.x, damp(bird.head.rotation.y,
           0.42 * Math.round(Math.sin(t * 0.9) * 1.4), 18, dt), 0.17 * Math.sin(t * 2.1) * rouse);
+        if (offer) {
+          const peck = clamp((FIST.feed - 0.44) / 0.074, 0, 1) * clamp((0.68 - FIST.feed) / 0.09, 0, 1);
+          bird.body.position.y = lerp(bird.body.position.y, 0.16, peck);
+          bird.body.rotation.x = lerp(bird.body.rotation.x, -0.49, peck);
+          bird.head.rotation.x = 0.21 * offer + 0.29 * peck - bird.body.rotation.x;
+          bird.head.rotation.y *= 1 - offer;
+        }
         return;
       }
       place(k, at);

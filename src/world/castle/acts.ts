@@ -8,7 +8,7 @@ import { updateJoints } from '../../entities/models/rig';
 import { damp } from '../../util';
 import { turningLeaf } from './bound';
 import { feather } from './clothing';
-import { bearsFalcon, FIST, FIST_HELD } from './fist';
+import { bearsFalcon, FIST, FIST_HELD, REWARD, showReward } from './fist';
 import type { Body, Doing } from './folk';
 import { beltTools, brushGrip, padGrip } from './groom';
 import type { CastleMats } from './mats';
@@ -480,6 +480,13 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     // (the palms turn with the handles and the handles with the palms: twice is settled)
     return () => { settle(); settle(); };
   } else if (id === 'falconer') {
+    const morsel = new Node();
+    morsel.name = 'falcon reward';
+    hands.R.vis.add(morsel);
+    morsel.visible = false;
+    morsel.position.copy(REWARD);
+    put(morsel, shapes.roundedBox(0.035, 0.031, 0.023, 2, 0.008), mats.crimson);
+    put(morsel, shapes.sphere(0.009, 7, 5), mats.bread, 0.006, -0.006, -0.007);
     put(j.elbowL, shapes.cylinder(0.062, 0.05, 0.2, 14), mats.leather, 0, -0.17, 0);
     put(j.elbowL, shapes.torus(0.061, 0.006, 6, 18).rotateX(Math.PI / 2), mats.leather, 0, -0.07, 0);
     return () => {
@@ -487,6 +494,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       j.elbowL.localToWorld(FIST.at.set(0, -0.2, 0));
       FIST.at.y += 0.052;
       FIST.facing = body.root.rotation.y;
+      showReward(body, morsel);
       // (shut under her, whatever the hand was opened for)
       if (!bearsFalcon()) return;
       poseHand(hands.L, 1.15, 0);

@@ -20,7 +20,7 @@ import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
 import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
-import { falconHeld, FIST } from './fist';
+import { falconHeld, FIST, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { GalleryService } from './galleryService';
 import { postOf } from './outfit';
@@ -161,6 +161,7 @@ class Walker {
     if (this.id === 'falconer') {
       FIST.held = false;
       FIST.whistle = 0;
+      FIST.feed = 0;
     }
     for (const tool of this.tools) tool.visible = next === 'work';
     this.stop = 0;
@@ -217,7 +218,8 @@ class Walker {
         [at.x, at.z] = LANDING.at;
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
-    const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
+    const rewarding = this.id === 'falconer' && this.routine.action === 'feed';
+    const handsFull = rewarding || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
@@ -292,9 +294,9 @@ class Walker {
         this.walking = true;
       }
     }
-    // Stop the clock, keeping the working hand over the paper while looking up at the visitor.
-    const atDesk = talked && this.orders?.occupied;
-    if (talked && !atDesk) {
+    // Stop the task clock. Keep the working hand in place while looking up at the visitor.
+    const holding = talked && (this.orders?.occupied || rewarding);
+    if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
     }
@@ -312,7 +314,7 @@ class Walker {
     const { routine } = this;
     const before = routine.elapsed, previous = routine.name;
     const completed = this.round.length > 1 && this.done >= stop.secs;
-    const busy = !completed && settled && (!talked || !!atDesk) && this.shift === 'work' && stop === this.round[this.stop];
+    const busy = !completed && settled && (!talked || !!holding) && this.shift === 'work' && stop === this.round[this.stop];
     // A post is a watch, not a succession of orders to an empty road. The studio can
     // still exercise the individual drills without putting them on a timer in play.
     const watching = (this.id === 'guard' || this.id === 'gateSergeant')
@@ -332,6 +334,7 @@ class Walker {
       doing.right = SHEARS.right;
     }
     if (this.shift === 'work' && this.id === 'falconer') {
+      FIST.feed = 0;
       // Coming back from supper she collects Needle only once she reaches the mews.
       if (!this.walking && !this.detour.length) FIST.held = true;
       if (FIST.held) falconHeld(doing, routine, dt);
@@ -357,12 +360,13 @@ class Walker {
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
     doing.gripped = false;
+    if (this.id === 'falconer' && routine.action === 'feed') offerReward(body, routine.u, doing);
     const baking = this.bread?.reach(body, routine, doing, dt);
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
     const orders = this.shift === 'work' && this.orders?.reach(body, routine, doing);
     const serving = this.shift === 'work' && this.service?.reach(body, routine, doing);
     const lifting = this.shift === 'work' && this.gallery?.reach(body, routine, doing);
-    if (atDesk) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
+    if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
     if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
