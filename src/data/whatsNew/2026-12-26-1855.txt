@@ -1,0 +1,1 @@
+Menus can fit more labels without doubling the texture size.
