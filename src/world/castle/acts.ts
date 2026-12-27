@@ -470,7 +470,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       if (action === 'groom' || action === 'brush' || action === 'inspect') brushGrip(hands.R, brush);
       beltTools(body, brush, pad, routine);
     };
-  } else if (id === 'cook') {
+  } else if (id === 'cook' && !inside) {
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);
     ladle.name = 'cook ladle';
     put(ladle, shapes.cylinder(0.011, 0.013, 0.71, 8), mats.planks, 0, 0.26, 0);
@@ -481,7 +481,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       const skim = action === 'sample' ? Math.sin(Math.PI * u) : 0;
       ladle.visible = deed === 'stir' || action === 'sample';
       working = damp(working, ladle.visible ? 1 : 0, 9, dt);
-      if (ladle.visible) stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + (inside ? 1.23 : 0.59) * working);
+      if (ladle.visible) stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + 0.59 * working);
     };
   } else if (id === 'gardener') {
     // Both blades pivot about one pin. Rest the handles together while carrying them.

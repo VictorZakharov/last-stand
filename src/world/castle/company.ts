@@ -26,6 +26,7 @@ import { postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach } from './groom';
 import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
+import { Kettle } from './kettle';
 import { Linen } from './linen';
 import type { CastleMats } from './mats';
 import { Routine } from './routine';
@@ -76,6 +77,7 @@ class Walker {
   private passage?: Passage;
   private readonly linen?: Linen;
   private readonly bread?: Bread;
+  private readonly kettle?: Kettle;
   private detour: Stop[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -94,7 +96,10 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
-    if (id === 'cook' && built.dough) this.bread = new Bread(built.dough, built.mats);
+    if (id === 'cook' && built.dough) {
+      this.bread = new Bread(built.dough, built.mats);
+      this.kettle = new Kettle(built.group, built.mats);
+    }
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
     this.watchOffset = start * 3.3;
@@ -197,7 +202,7 @@ class Walker {
         [at.x, at.z] = LANDING.at;
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
-    const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied;
+    const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
@@ -325,12 +330,14 @@ class Walker {
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
     const baking = this.bread?.reach(body, routine, doing, dt);
+    this.kettle?.reach(body, routine, doing, dt);
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
     else if (baking) this.bread!.hands(body, routine);
     else if (this.shift !== 'work' || (this.id !== 'carrier' && this.id !== 'gardener')) {
       handwork(body, routine, doing, horse?.head);
+      this.kettle?.hand(body);
     }
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (speaks) this.tellWhere();

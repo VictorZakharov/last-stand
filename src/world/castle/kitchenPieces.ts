@@ -106,12 +106,15 @@ export function cauldron(node: Node, mats: CastleMats, z: number): void {
   for (const y of [0.66, 0.78]) fine(add(node, shapes.torus(y > 0.7 ? 0.312 : 0.327, 0.007, 4, 26).rotateX(Math.PI / 2), mats.iron, 0, 0.18 + y, z));
   // (a stew: dark by the iron, roots and greens afloat in it)
   fine(vessel(node, [[0.297, 0], [0.24, 0.006], [0, 0.01]], 0, 0.975, z, mats.clay, 20));
+  const roots = framed(node, 0, 0.984, z);
+  roots.name = 'stew vegetables';
   for (let k = 0; k < 17; k++) {
     const angle = k * 2.4, out = Math.sqrt((k + 0.5) / 17) * 0.25;
-    const bit = fine(add(node, shapes.sphere(0.022 + (k % 3) * 0.006, 7, 5), [mats.ochre, mats.cheese, mats.leaf, mats.crumb][k % 4], Math.cos(angle) * out, 0.984,
-      z + Math.sin(angle) * out));
+    const bit = fine(add(roots, shapes.sphere(0.022 + (k % 3) * 0.006, 7, 5), [mats.ochre, mats.cheese, mats.leaf, mats.crumb][k % 4], Math.cos(angle) * out, 0,
+      Math.sin(angle) * out));
     bit.scale.y = 0.45;
   }
+  keepApart(roots, true);
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * k) / 3 + Math.PI / 6;
     pole(node, V(Math.cos(angle) * 0.24, 0.12, z + Math.sin(angle) * 0.24), V(Math.cos(angle) * 0.2, 0.7, z + Math.sin(angle) * 0.2), 0.024, mats.iron, 7);

@@ -168,6 +168,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   halleast: { from: [1.2, 2.4, -1.4], to: [6, 1.5, -1.4], fov: 74 },
   hearth: near(KEEP_PLACES.hearth, [5.6, 1.9, 4.2]),
   hound: near(KEEP_PLACES.hound, [-1.2, 1.1, 2.6], 0.3),
+  kettle: { from: [-13.94, 1.93, 7.72], to: [-14.6, 1.15, 6], fov: 49 },
+  kettlerim: { from: [-14.8, 1.58, 6.98], to: [-15.01, 1.02, 6], fov: 46 },
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
   kitchenback: { from: [-15.2, 2.6, 2.8], to: [-9.6, 1, 8.4], fov: 66 },
   landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70, stands: LANDING },

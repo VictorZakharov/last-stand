@@ -90,7 +90,7 @@ export const KEEP_HANDS: readonly Hand[] = [
   { livery: 'guard', round: [{ at: [10.55, 1.02], facing: WEST, deed: 'guard', secs: 60 }] },
   { livery: 'cook', round: [
     { at: [-11.2, 5.3], facing: SOUTH, deed: 'knead', secs: 24 },
-    { at: [-13.75, 6], facing: WEST, deed: 'stir', secs: 14 },
+    { at: [-14.14, 6], facing: WEST, deed: 'stir', secs: 14 },
     { at: [-13.4, 4.6], facing: WEST, deed: 'stand', secs: 2 },
   ] },
   // Pour from the end of each table: from the aisle a page would have to reach across a bench.

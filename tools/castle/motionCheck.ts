@@ -1,10 +1,11 @@
 // `npm run castle -- motion`: every tool followed through its strokes and every walker through his round.
 import { Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
+import { fistAxisLocal } from '../../src/entities/models/hands';
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
 import { supperSpot } from '../../src/data/castleHours';
 import { COURT, FRONT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
-import { KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
+import { INSIDE, KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { holdHour } from '../../src/game/clock';
 import { HERO_RADIUS } from '../../src/data/balance';
 import { walkLength, walkPath } from '../../src/world/walkPath';
@@ -346,7 +347,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       }
       record('linen corner height', linen!.localToWorld(new Vec3(0.26, 0, 0)).y);
       record('dough height', dough!.localToWorld(new Vec3(0, 0.17, 0)).y);
-      if (ladle.visible && !faults.length) faults.push('Cook kneading with a ladle');
+      const bowl = ladle.localToWorld(new Vec3(0, 0.61, 0));
+      if (Math.abs(bowl.x + INSIDE.x - 0.95) > 0.03 || Math.abs(bowl.y - 0.943) > 0.002) faults.push('Ladle left the pot during kneading');
     } else {
       for (let k = 0; k < 2; k++) {
         const soles = boots[k].map(ankle => ankle.localToWorld(new Vec3(0, -0.034, 0)));
@@ -474,6 +476,10 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
   const roller = inside ? named('rolling pin') : null;
+  const broth = { stir: 0, sample: 0 };
+  let kettle = 0, tasting = 0, farthest = 0, lowest = Infinity, highest = -Infinity;
+  let gripGap = 0, rim = Infinity;
+  let freeHand = Infinity, nearestHand = '';
   const bread = inside ? breadWork(work, dough!, roller!) : null;
   const shoe = inside ? null : named('hot shoe');
   const sorrel = inside ? null : named('horse head', named('horse Sorrel'));
@@ -500,6 +506,16 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (inside) {
       laundry!.sample();
       bread!.sample();
+      if ((action === 'stir' || action === 'sample') && work.userData.phase > 0.22 && work.userData.phase < 0.78) {
+        ladle.localToWorld(point.set(0, 0.61, 0));
+        const radius = Math.hypot(point.x + INSIDE.x - 0.95, point.z - KEEP_PLACES.oven[1]);
+        farthest = Math.max(farthest, radius);
+        lowest = Math.min(lowest, point.y);
+        highest = Math.max(highest, point.y);
+        const immersed = ladle.visible && radius < 0.23 && point.y > 0.88 && point.y < 1.01;
+        if (action === 'stir') { kettle++; if (immersed) broth.stir++; }
+        else { tasting++; if (immersed) broth.sample++; }
+      }
       if (desk.userData.action === 'dip') {
         pen.localToWorld(point.set(0, 0.16, 0));
         dip = Math.min(dip, point.distanceTo(target.set(11.77, 0.963, 6.69)));
@@ -509,7 +525,31 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         record('roller height', roller!.getWorldPosition(point).y);
       }
       if (action === 'flour' && work.userData.phase > 0.3 && dough!.scale.y < 0.497) incorrect.add('Flour compressing dough');
-      if ((action === 'fan' || action === 'season') && ladle.visible) incorrect.add('Ladle while fanning or seasoning');
+      const bowl = ladle.localToWorld(point.set(0, 0.61, 0));
+      if (action !== 'stir' && action !== 'sample') {
+        if (Math.abs(bowl.y - 0.943) > 0.002 || Math.abs(bowl.x + INSIDE.x - 0.95) > 0.03) incorrect.add('Ladle away from rim between jobs');
+        if (action === 'fan' || action === 'season') {
+          for (const hand of work.userData.bakerHands) {
+            for (let n = 0; n <= 4; n++) {
+              ladle.worldToLocal(hand.vis.localToWorld(point.set(0, -n * 0.039, 0)));
+              const dist = Math.hypot(point.x, point.z, Math.max(0, -0.095 - point.y, point.y - 0.56)) - 0.013 - 0.042;
+              if (dist < freeHand) {
+                freeHand = dist;
+                nearestHand = (hand.s === 1 ? 'left' : 'right') + ' ' + action + ' at ' + work.userData.phase.toFixed(2);
+              }
+            }
+          }
+        }
+      } else if (work.userData.phase >= 0.14 && work.userData.phase <= 0.86) {
+        const hand = work.userData.bakerHands[1];
+        const grip = ladle.getWorldPosition(target);
+        // An oblique shaft makes a wider section through the plane of the rim.
+        const projected = 0.013 * bowl.distanceTo(grip) / (grip.y - bowl.y);
+        const crossing = bowl.lerp(grip, (1.068 - bowl.y) / (grip.y - bowl.y));
+        rim = Math.min(rim, 0.325 - Math.hypot(crossing.x + INSIDE.x - 0.95, crossing.z - KEEP_PLACES.oven[1]) - projected);
+        hand.vis.localToWorld(fistAxisLocal(hand, 0.013 / work.scale.x, point));
+        gripGap = Math.max(gripGap, point.distanceTo(grip));
+      }
       if (upperJug!.visible && page!.userData.action !== 'toast') incorrect.add('Pitcher blocking gallery chores');
       if (cloth!.visible && polished!.visible && !['polish', 'hone'].includes(named('castle quartermaster').userData.action)) {
         incorrect.add('Oiling cloth blocking free hand');
@@ -582,6 +622,12 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');
     if (!(dip < 0.012)) faults.push('Missed inkwell');
     if (rolled < 20) faults.push('Roller missing');
+    measured.push(`Kettle stir ${broth.stir}/${kettle}, skim ${broth.sample}/${tasting}, reach ${farthest.toFixed(3)}, height ${lowest.toFixed(3)} to ${highest.toFixed(3)} m`);
+    if (!kettle || broth.stir !== kettle || !tasting || broth.sample !== tasting) faults.push('Ladle missed the keep pot');
+    measured.push(`Kettle grip gap ${gripGap.toFixed(3)} m, rim clearance ${rim.toFixed(3)} m`);
+    measured.push(`Kettle hand clearance ${freeHand.toFixed(3)} m, ${nearestHand}`);
+    if (!(freeHand >= 0 && isFinite(freeHand))) faults.push('Hand through ladle');
+    if (gripGap > 0.012 || rim < 0) faults.push('Kettle grip or rim');
     range('roller height', 0.739, 1.16, 0.32);
   } else {
     grooming!.check(measured, faults);
