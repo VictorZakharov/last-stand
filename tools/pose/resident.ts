@@ -1,13 +1,16 @@
 // Run the production arm and prop code without a village boot. Each entry starts a new
 // take except adjacent actions, where we keep the previous frame to catch sudden reaches.
-import { Vec3, type World } from '../../src/engine/api/index.ts';
+import { LitMaterial, Vec3, type World } from '../../src/engine/api/index.ts';
+import { box, cylinder } from '../../src/engine/api/shapes/index.ts';
+import { part } from '../../src/entities/models/rig';
 import { PEOPLE } from '../../src/data/neighbours';
+import { BAR } from '../../src/data/tavern';
 import type { Resident } from '../../src/data/neighbourTalk';
 import type { Task } from '../../src/world/neighbourDay';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
 
-const clips: [Task, number, boolean?][] = [
+export const clips: [Task, number, boolean?][] = [
   ['carry', 1], ['fill', 8], ['check', 3], ['carry', 1],
   ['deliver', 1, true], ['unload', 4], ['arrange', 4],
   ['sit', 2, true], ['sew', 4], ['stretch', 5],
@@ -17,12 +20,57 @@ const clips: [Task, number, boolean?][] = [
   ['read', 2], ['draw', 4], ['rest', 2], ['walk', 3],
 ];
 
+export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: number, at: number, t: number, fresh: boolean,
+  duration = clips[i][1]) {
+  const [task] = clips[i], { id } = body;
+  const paired = task === 'wave' || task === 'nod' || task === 'point' || task === 'listen';
+  moveNeighbour(body, {
+    id, task, at, duration, x: 0, z: 0, facing: 0, empty: i === 0,
+    speed: task === 'walk' ? 1.17 : task === 'deliver' ? 1.17 * Math.min(1, (duration - at) / 0.4) : 0,
+    seat: task === 'sit' || task === 'sew' || task === 'stretch',
+    partner: paired ? (id === 'pip' ? 'mara' : 'pip') : undefined,
+    focus: paired ? { x: task === 'point' ? 1.6 : 0, z: 1, facing: Math.PI } : undefined,
+  }, 1 / 60, t, fresh);
+}
+
 export async function residentStudy(name: string, scene: World, from: string) {
+  if (name === 'grips') return (await import('./residentGrips')).checkGrips(scene);
   if (!Object.hasOwn(PEOPLE, name)) throw new Error('Unknown resident ' + name);
   const id = name as Resident;
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
   if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
+  if (from === 'hands') {
+    // Simple contact surfaces at the game heights and distances. The blocks
+    // keep both hands visible from the sides and don't need a village boot.
+    const child = j.root.scale.x < 0.8, focus = new Vec3();
+    const wood = new LitMaterial({ color: 0x7c4f34 });
+    const bar = part(box(1.5, 0.056, BAR.half * 2), wood, scene, 0, BAR.top - 0.028, BAR.x - (child ? 3.22 : 3.07));
+    const top = part(box(1.85, 0.056, 0.95), wood, scene, 0, 0.807, child ? 0.79 : 0.89);
+    part(cylinder(0.154, 0.093, 0.117, 24), new LitMaterial({ color: 0xa5533c }), top, -0.07, 0.0865, -0.278);
+    part(cylinder(0.139, 0.139, 0.006, 24), new LitMaterial({ color: 0xe4b666 }), top, -0.07, 0.148, -0.278);
+    const select: Task[] = ['deliver', 'unload', 'order', 'toast', 'drink', 'stir', 'draw'];
+    let length = 0;
+    const steps = select.map(step => {
+      const index = clips.findIndex(c => c[0] === step), at = length, duration = step === 'stir' ? 5 : clips[index][1];
+      length += duration;
+      return { step, index, at, duration };
+    });
+    let last = -1;
+    return {
+      steps, focus, read: () => [],
+      pose(t: number) {
+        const { step, index, at, duration } = steps.findLast(s => s.at <= t)!;
+        const parcel = step === 'deliver' || step === 'unload';
+        top.visible = step === 'stir';
+        bar.visible = step === 'order' || step === 'toast' || step === 'drink';
+        poseClip(body, index, t - at, t, last !== index && step !== 'unload' && step !== 'toast' && step !== 'drink', duration);
+        last = index;
+        if (parcel) body.bundle.getWorldPosition(focus).y += 0.15;
+        else focus.set(-0.055, bar.visible ? (child ? 1.04 : 1.31) : top.visible ? 1.05 : j.root.scale.x * 1.18, 0.29);
+      },
+    };
+  }
   let length = 0;
   const steps = clips.map(([step, seconds]) => {
     const at = length;
@@ -37,16 +85,9 @@ export async function residentStudy(name: string, scene: World, from: string) {
     pose(t: number) {
       if (t >= length) return;
       const i = steps.findLastIndex(s => t >= s.at);
-      const [task, duration, cut] = clips[i], at = t - steps[i].at;
+      const [task, , cut] = clips[i], at = t - steps[i].at;
       const fresh = last < 0 || (!!cut && i !== last);
-      const paired = task === 'wave' || task === 'nod' || task === 'point' || task === 'listen';
-      moveNeighbour(body, {
-        id, task, at, duration, x: 0, z: 0, facing: 0, empty: i === 0,
-        speed: task === 'walk' ? 1.17 : 0,
-        seat: task === 'sit' || task === 'sew' || task === 'stretch',
-        partner: paired ? (id === 'pip' ? 'mara' : 'pip') : undefined,
-        focus: paired ? { x: task === 'point' ? 1.6 : 0, z: 1, facing: Math.PI } : undefined,
-      }, 1 / 60, t, fresh);
+      poseClip(body, i, at, t, fresh);
       for (const s of [0, 1]) {
         (s ? j.handR : j.handL).getWorldPosition(hand);
         (s ? j.shoulderR : j.shoulderL).getWorldPosition(shoulder);

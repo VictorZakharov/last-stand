@@ -3,8 +3,8 @@
 import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
 import { asleepPose } from '../entities/models/bedtime';
-import { fistAxisLocal, fistReach, hold, layOn, poseHand } from '../entities/models/hands';
-import { idle, reachArm, resetPose, updateJoints } from '../entities/models/rig';
+import { fistAxisLocal, fistReach, hold, layOn, pinch, poseHand, type Hand } from '../entities/models/hands';
+import { idle, reachArm, resetPose } from '../entities/models/rig';
 import { restHands, sitPose } from '../entities/models/sit';
 import { damp } from '../util';
 import { G } from '../state';
@@ -22,17 +22,37 @@ const poleL = new Vec3(0.38, -1, -0.27), poleR = new Vec3(-0.38, -1, -0.27);
 const cupPole = new Vec3(-0.48, -1.52, 0.46);
 const knuckles = new Vec3();
 const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
+// Palm up, fingers pointing away down the page. This half turn is its own inverse.
+const underPage = new Quat().setFromAxisAngle(new Vec3(0, 1, -1).normalize(), Math.PI);
 const smooth = (u: number) => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
 const pulse = (t: number, a: number, b: number, c: number, d: number) => smooth((t - a) / (b - a)) * smooth((d - t) / (d - c));
 
-function reach(b: Neighbour, l: boolean, point: Vec3, weight: number) {
+// Keep the relaxed wrist and all fifteen finger joints through the approach.
+// Blending just the wrist used to close every finger in one frame.
+const open = Array.from({ length: 16 }, () => new Quat());
+function fingersAt(hand: Hand, amount: number, save: boolean) {
+  if (amount >= 1) return;
+  let i = 0;
+  if (save) open[i++].copy(hand.vis.quaternion);
+  else hand.vis.quaternion.slerp(open[i++], 1 - amount);
+  for (let f = 0; f <= hand.f.length; f++) {
+    const digit = hand.f[f] ?? hand.thumb;
+    for (let k = 0; k < 3; k++) {
+      const q = digit.j[k].quaternion;
+      if (save) open[i++].copy(q);
+      else q.slerp(open[i++], 1 - amount);
+    }
+  }
+}
+
+function reach(b: Neighbour, l: boolean, point: Vec3, weight: number, soft = 0.037) {
   if (!weight) return;
   const { j } = b, arm = l ? j.shoulderL : j.shoulderR, fore = l ? j.elbowL : j.elbowR;
   shoulder.copy(arm.quaternion);
   elbow.copy(fore.quaternion);
   j.root.localToWorld(wanted.copy(point));
   j.chest.worldToLocal(wanted);
-  reachArm(arm, fore, j.P.upperL, j.P.foreL, wanted, l ? poleL : b.cup.visible ? cupPole : poleR, 1, 0.037);
+  reachArm(arm, fore, j.P.upperL, j.P.foreL, wanted, l ? poleL : b.cup.visible ? cupPole : poleR, 1, soft);
   if (weight < 1) {
     arm.quaternion.slerp(shoulder, 1 - weight);
     fore.quaternion.slerp(elbow, 1 - weight);
@@ -49,7 +69,6 @@ function grip(b: Neighbour, l: boolean, axis: Vec3, radius: number, target: Vec3
     j.root.worldToLocal((l ? j.handL : j.handR).getWorldPosition(wrist));
     wrist.addScaledVector(goal.copy(target).sub(local), w);
     reach(b, l, wrist, 1);
-    updateJoints(j.root);
   }
 }
 
@@ -89,7 +108,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     const arm = s === 1 ? j.shoulderL : j.shoulderR;
     arm.rotation.z += s * (0.088 + 0.012 * Math.sin(phase * 2 + s));
   }
-  const weight = smooth(Math.min(t, e.duration - t) / 0.67);
+  const weight = smooth(Math.min(t, e.duration - t) / (task === 'stir' ? 0.86 : 0.67));
   const beat = Math.sin(3.5 * t), slow = Math.sin(1.7 * t);
   const seat = task === 'sit' ? smooth(t / 1.15) : task === 'stretch' ? smooth((e.duration - t) / 1.25) : e.seat ? 1 : 0;
   const carry = task === 'carry' || task === 'check' || task === 'fill';
@@ -97,9 +116,11 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const wave = task === 'wave' && e.partner && e.focus ? pulse(t, 0.12, 0.71, 1.23, 1.94) : 0;
   const point = task === 'point' && e.partner && e.focus ? pulse(t, 0.24, 0.83, 1.12, 1.79) : 0;
   const filling = task === 'fill' ? pulse(t, 0, 1.64, 6.29, 7.97) : 0;
-  const take = task === 'toast' ? smooth((t - 0.28) / 1.23) : task === 'drink' ? smooth((3.52 - t) / 0.88) : 0;
+  const take = task === 'toast' ? smooth((t - 0.28) / 1.23) : task === 'drink' ? smooth((3.36 - t) / 0.81) : 0;
   const unload = task === 'unload' ? smooth((t - 0.21) / 1.49) : task === 'arrange' ? 1 : 0;
-  const crouch = task === 'unload' ? unload * smooth((3.67 - t) / 1.45) : 0;
+  // Bend the knees before lowering the parcel. Early in a squat the knees
+  // travel forward much faster than the hips descend.
+  const crouch = task === 'unload' ? pulse(t, 0.02, 1.38, 2.22, 3.67) : 0;
   const parcelY = 1.054 - unload * 0.937 + stride * j.body.position.y * 0.63;
   const parcelZ = 0.371 + unload * 0.183;
   const leftPoint = e.focus && Math.sin(Math.atan2(e.focus.x - e.x, e.focus.z - e.z) - e.facing) > 0;
@@ -175,16 +196,18 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       const returnStroke = Math.cos(cycle);
       const pressure = 0.5 + 0.5 * stroke;
       bend = (press ? 0.424 + 0.134 * pressure : 0.414 + (mix ? 0.014 : 0.036) * stroke) * weight * (child ? 0.54 : 1);
+      // The taller cook has to bring the shoulder down to the same bowl.
+      if (mix) bend += Math.max(0, scale - 0.98) * 0.92 * weight;
       pitch = 0.23 * weight;
       twist = (0.054 * slow - (press ? 0 : 0.072) * returnStroke) * weight;
       look = -weight * (0.13 - (press ? 0 : 0.074 * stroke));
       const level = 0.835 / scale;
       const pottery = press && (e.id === 'nessa' || e.id === 'bram');
       const work = pottery ? 0.24 : 0;
-      const plane = level + (mix ? 0.291 + 0.017 * returnStroke : press ? work + 0.105 - 0.042 * stroke
+      const plane = level + (press ? work + 0.105 - 0.042 * stroke
         : 0.053 + 0.012 * (1 - returnStroke));
-      right.set(mix ? -0.079 + 0.065 * beat : -0.164 + (press ? 0.023 : rub ? 0.061 : 0.143) * stroke,
-        plane, (child ? 0.416 : 0.504) + (mix ? 0.075 * returnStroke : press ? 0.035 * stroke
+      if (!mix) right.set(-0.164 + (press ? 0.023 : rub ? 0.061 : 0.143) * stroke,
+        plane, (child ? 0.416 : 0.504) + (press ? 0.035 * stroke
           : 0.039 * returnStroke + 0.034 * stroke));
       left.set(0.19 / scale, press ? right.y : level + 0.046, press ? right.z : (child ? 0.346 : 0.438) / scale);
       if (rub) {
@@ -268,7 +291,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     case 'toast':
     case 'drink': {
       wl = 0;
-      wr = task === 'toast' ? 1 : smooth((4 - t) / 0.47);
+      wr = 1;
       cup.visible = true;
       right.set(-0.219, BAR.top / scale + 0.07, (child ? 0.345 : 0.46) / scale);
       right.lerp(wanted.set(-0.212, 1.19, child ? 0.26 : 0.331), take);
@@ -282,10 +305,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     case 'unload': {
       const release = task === 'unload' ? smooth((t - 1.78) / 0.73) : 0;
       wl = wr = 1 - release;
-      bend = 0.093 * wr + 1.04 * crouch;
+      bend = 0.093 * wr + 1.065 * crouch;
       pitch = 0.19 * wr + 0.18 * smooth((4.2 - t) / 1.17) * unload;
-      left.set(0.231 + release * 0.095, parcelY + 0.022 + 0.086 * unload, parcelZ - 0.077);
-      right.set(-left.x, left.y, left.z);
       break;
     }
     case 'arrange': // Check the delivery slip after setting down the bundle.
@@ -294,8 +315,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       const write = task === 'draw', slip = task !== 'read';
       wl = slip ? weight : 0;
       wr = write ? pulse(t, 0.22, 1.05, e.duration - 1.05, e.duration - 0.22) : 0;
-      left.set(0.13, 1.106, 0.304);
-      right.set(-0.069 + 0.033 * beat, 1.184, 0.349 + slow * 0.021);
+      left.set(0.088, 1.132, 0.241);
       pitch = slip ? 0.34 * weight : (0.066 * slow - 0.046) * weight;
       bend = weight * (slip ? 0.045 : 0.083);
       twist = weight * (slip ? -0.052 : 0.047 * slow);
@@ -366,7 +386,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   }
   body.gaze = damp(body.gaze, Math.max(-0.93, Math.min(0.93, look)), 7, dt);
   j.head.rotation.y += body.gaze;
-  updateJoints(root);
+  // These are ordinary transform nodes. World-space reads below refresh just
+  // the required ancestors, including after arm IK, without walking both skins.
   gait.standOrWalk(gait.stands(speed));
   const direction = e.direction ?? e.facing;
   gait.plant(dt, { x: speed * Math.sin(direction), z: speed * Math.cos(direction) });
@@ -382,16 +403,18 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   }
   const sitting = { w: seat, hip: 0.49 + 0.09 * scale, foot: (child ? 0.61 : 0.41) * scale, before: 0, after: 0 };
   if (seat) sitPose(j, sitting, time);
-  updateJoints(root);
   body.drape?.(dt, time, speed, seat);
-  reach(body, true, body.armL.lerp(left, blend), wl);
-  if (task !== 'draw') reach(body, false, body.armR.lerp(right, blend), wr);
+  const hauling = task === 'deliver' || task === 'unload';
+  if (!hauling) reach(body, true, body.armL.lerp(left, blend), wl);
+  // The handle solver below owns the entire return to rest. Easing an earlier
+  // reach away as well accelerated the hand twice at the end of a drink.
+  if (!hauling && task !== 'draw' && task !== 'drink' && task !== 'toast' && task !== 'stir')
+    reach(body, false, body.armR.lerp(right, blend), wr);
   if (seat) {
     // The folded apron rises above the trouser seam at the top of the thigh.
     const rise = body.drape && e.id !== 'fenn' ? (child ? 0.049 : 0.038) : 0.007;
     restHands(j, sitting, [0, 1], undefined, rise, [], 1, [wl, wr]);
   }
-  updateJoints(root);
   const openPalm = task === 'warm' || task === 'press' ? 0.25 * weight : 0;
   const fingers = 0.35 - 0.18 * seat - openPalm;
   poseHand(body.left, fingers + (d?.left ? latch : 0), 0.19, leftPoint ? point : 0);
@@ -408,13 +431,12 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     // small forward bias to keep the hand steady as the tool passes the chest.
     knuckles.set(0, 0, -1).transformDirection(root.matrixWorld).multiplyScalar(0.064);
     knuckles.add((cut ? j.elbowL : j.elbowR).getWorldPosition(goal)).sub(tool.getWorldPosition(wanted));
-    freeHand.copy(hand.vis.quaternion);
+    fingersAt(hand, taking, true);
     const radius = 0.016 / scale;
     root.localToWorld(wrist.copy(rim)).sub(fistReach(hand, dir, knuckles, radius, wanted));
     reach(body, cut, root.worldToLocal(wrist), taking);
-    updateJoints(root);
     hold(hand, dir, radius, knuckles);
-    hand.vis.quaternion.slerp(freeHand, 1 - taking);
+    fingersAt(hand, taking, false);
   }
   if (wave) {
     // Fingers above the wrist, palm towards the other person, a little follow-through.
@@ -434,9 +456,17 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     dir.applyQuaternion(shoulder);
     hand.vis.quaternion.setFromUnitVectors(goal.set(0, -1, 0), dir).slerp(freeHand.identity(), 1 - point);
   }
-  if (task === 'stir' || task === 'wipe' || task === 'scrub') {
+  if (weight && (task === 'stir' || task === 'wipe' || task === 'scrub')) {
+    table.at.y = y + 0.835;
+    fingersAt(body.left, weight, true);
     layOn(body.left, table);
-    if (task !== 'stir') layOn(body.right, table);
+    fingersAt(body.left, weight, false);
+    if (task !== 'stir') {
+      table.at.y += 0.039 * scale;
+      fingersAt(body.right, weight, true);
+      layOn(body.right, table);
+      fingersAt(body.right, weight, false);
+    }
   }
   if (task === 'wipe' || task === 'scrub' || task === 'sew') {
     rag.visible = true;
@@ -445,44 +475,70 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       rag.position.z += 0.064;
       rag.rotation.x = 0.65;
     } else {
-      root.worldToLocal(j.handR.getWorldPosition(rag.position));
-      rag.position.set(rag.position.x, 0.835 / scale + 0.019, Math.max(0.444, rag.position.z + 0.054));
+      // Stay on the board while the hand is travelling to and from it.
+      // A cloth pinned to a retracting wrist slid sideways off the bench.
+      rag.position.set(right.x, 0.835 / scale + 0.0195, right.z + 0.054);
       rag.rotation.x = 0;
     }
   }
   if ((task === 'draw' || task === 'arrange') && wl > 0.03) {
     note.visible = true;
+    const hand = body.left, board = 0.017, end = 0.061;
+    fingersAt(hand, wl, true);
+    pinch(hand, board, 0.012, end);
+    j.handL.getWorldQuaternion(shoulder).invert();
+    root.getWorldQuaternion(elbow);
+    hand.vis.quaternion.copy(shoulder).multiply(elbow)
+      .multiply(freeHand.setFromAxisAngle(dir.set(1, 0, 0), -0.31)).multiply(underPage);
+    fingersAt(hand, wl, false);
+    // Keep the edge between thumb and fingers as the wrist rolls up to read.
+    note.quaternion.copy(elbow.invert()).multiply(hand.vis.getWorldQuaternion(shoulder)).multiply(underPage);
     root.worldToLocal(j.handL.getWorldPosition(note.position));
-    note.position.add(wanted.set(-0.093, 0.023, 0.081));
-    note.rotation.x = -0.31;
+    note.position.add(wanted.set(-0.051, board + 0.006, 0.078 + end).applyQuaternion(note.quaternion));
     if (wr > 0) {
       pencil.visible = true;
       pencil.rotation.x = -0.24;
       dir.set(0, 1, 0).applyQuaternion(pencil.quaternion).transformDirection(root.matrixWorld);
-      rim.copy(note.position).add(wanted.set(-0.039 + 0.052 * beat, 0.092 + 0.008 * slow, 0.022 * slow - 0.02));
-      // Ease once, from the free arm to a known writing grip. Repeatedly correcting
-      // the partially raised wrist for a moving pencil made it jump on release.
+      // Trace the paper in its own sloping plane. Work backwards from the nib
+      // by half the pencil length, lifting clear on approach and release.
+      rim.set(-0.039 + 0.052 * beat, 0.006 + 0.018 * (1 - wr), 0.022 * slow);
+      rim.applyQuaternion(note.quaternion).add(note.position);
+      rim.add(wanted.set(0, 0.0845, 0).applyQuaternion(pencil.quaternion));
       knuckles.set(-0.5, 0, -1).transformDirection(root.matrixWorld);
       root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.005, wanted));
-      reach(body, false, root.worldToLocal(wrist), wr);
-      updateJoints(root);
+      reach(body, false, root.worldToLocal(wrist), wr, 0.012);
+      fingersAt(body.right, wr, true);
       pencil.position.copy(grip(body, false, dir, 0.005, rim, 0, knuckles));
+      fingersAt(body.right, wr, false);
     }
   }
-  if (task === 'deliver' || task === 'unload' || task === 'arrange') {
+  if (hauling || task === 'arrange') {
     bundle.visible = true;
     bundle.position.set(0, parcelY, parcelZ);
+    if (hauling && wl > 0) {
+      dir.set(0, 1, 0).transformDirection(root.matrixWorld);
+      for (const side of [1, -1]) {
+        const hand = side > 0 ? body.left : body.right;
+        knuckles.set(side * 0.21, 0, -1).transformDirection(root.matrixWorld);
+        wrist.set(side * (0.266 + 0.09 * (1 - wl)), parcelY + 0.061, parcelZ - 0.023);
+        root.localToWorld(wrist).sub(fistReach(hand, dir, knuckles, 0.013, wanted));
+        reach(body, side > 0, root.worldToLocal(wrist), wl, 0.012);
+        fingersAt(hand, wl, true);
+        hold(hand, dir, 0.013, knuckles);
+        fingersAt(hand, wl, false);
+      }
+    }
   }
   if (carry) {
     pail.visible = true;
-    dir.set(filling, 0, 1 - filling).normalize().transformDirection(root.matrixWorld);
     const step = Math.min(0.04, dt);
     body.velocity += step * (-27 * body.angle - 3.6 * body.velocity) - 1.29 * (speed - body.pace);
     body.angle += step * body.velocity;
     pail.rotation.set(-body.angle - 0.039 * swing, Math.atan2(filling, 1 - filling), 0);
+    dir.set(0, 0, 1).applyQuaternion(pail.quaternion).transformDirection(root.matrixWorld);
     const spout = child ? 0.412 : 0.563;
     rim.set(0.263 / scale, 0.913 / scale, spout / scale);
-    pail.position.copy(grip(body, true, dir, 0.016, rim, filling));
+    pail.position.copy(grip(body, true, dir, 0.017, rim, filling));
     water.visible = !e.empty && (task !== 'fill' || t > 2);
     water.position.y = -0.257 - (task === 'fill' ? (1 - smooth((t - 2) / 4)) * 0.103 : 0);
     water.rotation.z = -pail.rotation.x * 0.75 * filling;
@@ -499,18 +555,19 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     spoon.visible = true;
     // The inside of the bowl is fixed in metres, not a fraction of the cook's height.
     // Pivot the shaft about the stirring end. A shorter cook angles it further in.
-    spoon.rotation.set((child ? -0.78 : -0.49) - 0.18 * Math.cos(3.5 * t), 0, -0.107 * beat);
+    const stir = pulse(t, 0.86, 1.5, e.duration - 1.5, e.duration - 0.86);
+    spoon.rotation.set((child ? -0.78 : -0.49) - 0.18 * Math.cos(3.5 * t) * stir, 0, -0.107 * beat * stir);
     dir.set(0, 1, 0).applyQuaternion(spoon.quaternion);
-    rim.set(-0.07 + 0.052 * beat, 0.942, (child ? 0.512 : 0.612) + 0.04 * Math.cos(3.5 * t));
+    rim.set(-0.07 + 0.052 * beat * stir, 0.942, (child ? 0.495 : 0.583) + 0.029 * Math.cos(3.5 * t) * stir);
     rim.divideScalar(scale).addScaledVector(dir, 0.139);
     dir.transformDirection(root.matrixWorld);
     knuckles.set(-0.42, 0.24, -1).transformDirection(root.matrixWorld);
     root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.009, wanted));
-    reach(body, false, root.worldToLocal(wrist), weight);
-    updateJoints(root);
-    freeHand.copy(body.right.vis.quaternion);
-    spoon.position.copy(grip(body, false, dir, 0.009, rim, 0, knuckles));
-    body.right.vis.quaternion.slerp(freeHand, 1 - weight);
+    reach(body, false, root.worldToLocal(wrist), weight, 0.012);
+    fingersAt(body.right, weight, true);
+    hold(body.right, dir, 0.009, knuckles);
+    spoon.position.copy(rim);
+    fingersAt(body.right, weight, false);
   }
   if (task === 'drink' || task === 'toast' || task === 'order' && t > 1.9) {
     cup.visible = true;
@@ -521,7 +578,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     rim.set(-0.219, BAR.top / scale + 0.07, bar / scale);
     // Ease the fingers off the stationary handle first. A hard change from a locked
     // grip to a half-retracted wrist used to jump the hand across the counter in one frame.
-    const contact = task === 'order' ? smooth((t - 2.53) / 0.47) : task === 'toast' ? 1 : smooth((3.84 - t) / 0.32);
+    const contact = task === 'order' ? smooth((t - 2.53) / 0.47) : task === 'toast' ? 1 : smooth((4 - t) / 0.64);
     if (!contact) {
       cup.position.copy(rim);
     } else {
@@ -531,9 +588,10 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       // Clear the edge before lowering the mug. Especially important for Pip and Lark,
       // whose resting hands are well below counter height.
       rim.x += (right.x - rim.x) * take - 0.027 * Math.sin(tip * Math.PI);
-      rim.z += ((child ? 0.26 : 0.331) - rim.z) * take;
+      const across = child ? take * (1.65 - 0.65 * take) : take;
+      rim.z += ((child ? 0.26 : 0.331) - rim.z) * across;
       if (task === 'toast') rim.y += 0.054 * pulse(t, 0.94, 1.81, 2.07, 2.96);
-      const clear = smooth((take - 0.74) / 0.26);
+      const clear = smooth((take - 0.61) / 0.39);
       rim.y += (1.19 - rim.y) * clear + 0.048 * Math.sin(take * Math.PI);
       rim.lerp(lips, tip);
       rim.z += 0.046 * Math.sin(tip * Math.PI);
@@ -541,12 +599,11 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       // With the elbow folded the forearm can line up with the handle. Use the cup frame
       // to keep the wrist on the outside of the mug throughout the sip.
       knuckles.set(-0.35 - tip * 0.61, -0.52, -1 + tip * 1.27).transformDirection(root.matrixWorld);
-      freeHand.copy(body.right.vis.quaternion);
+      fingersAt(body.right, contact, true);
       root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.008, wanted));
-      reach(body, false, root.worldToLocal(wrist), contact);
-      updateJoints(root);
+      reach(body, false, root.worldToLocal(wrist), contact, 0.012);
       const grasp = grip(body, false, dir, 0.008, rim, 0, knuckles);
-      body.right.vis.quaternion.slerp(freeHand, 1 - contact);
+      fingersAt(body.right, contact, false);
       cup.position.copy(take ? grasp : rim);
     }
   }

@@ -89,6 +89,10 @@ was waiting for commands. What went wrong, so it isn't done again:
   (`stock.crates`, his counter as one), as `lab odo` reads it: hand `crateReader` one more box to read one more thing.
   Its counter is read by his hands' skin, where `lab odo` reads his arms' joints: his hand was 10 cm in it as his wrist
   was 3. A play that starts at his desk breaks his work off, his fingers through its edge for a frame: not his day's.
+- `residentGrips.ts` measures seven handles, the paper between five pads, pencil point, mug rim and spoon tip for
+  eight residents. Use `--farm grips --seconds 0.1 --views front --at 0`. The short strip is just the result.
+  Keep the twelve seconds of stirring in the check. Orrin lost the handle on a later turn of the spoon.
+  Use `--farm orrin --from hands --seconds 24 --views front,left,right --film` for a closer look.
 - `tableTalk.ts` checks both guests on the long benches. Use `--farm marketGardener --from story --near mug --seconds 34 --views right,above --at 0,9.3,9.63,10.26` and `stockman`. Keep the palm's resting bend and the skinned wrist seam in the check. A rigid sleeve over a ball at the wrist cleared the tabletop but left a step when the palm turned. The wrist has to follow the visible palm after the mug grip has been solved.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.

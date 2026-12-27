@@ -97,9 +97,17 @@ function* make(id: Resident) {
   const bundle = new Node();
   j.root.add(bundle);
   part(shape.roundedBox(0.415, 0.233, 0.281, 4, 0.039), mats.linen, bundle);
+  // Both side loops share the leather draw. Leave room behind the grip for
+  // the knuckles even when the courier stoops to lower the parcel.
+  const loops: Geometry[] = [];
   for (const s of [-1, 1]) {
-    part(shape.roundedBox(0.027, 0.239, 0.284, 2, 0.009), mats.boots, bundle, s * 0.115, 0, 0);
+    loops.push(shape.roundedBox(0.027, 0.239, 0.284, 2, 0.009).translate(s * 0.115, 0, 0));
+    loops.push(shape.cylinder(0.013, 0.013, 0.123, 10).toNonIndexed().translate(s * 0.266, 0.061, -0.023));
+    for (const y of [0, 0.122]) {
+      loops.push(shape.roundedBox(0.163, 0.019, 0.031, 2, 0.008).translate(s * 0.195, y, -0.023));
+    }
   }
+  part(mergeGeometries(loops), mats.boots, bundle);
   part(shape.roundedBox(0.421, 0.026, 0.287, 2, 0.008), mats.trim, bundle);
   const note = part(shape.roundedBox(0.22, 0.012, 0.156, 2, 0.004), mats.linen, j.root);
   for (let n = 0; n < 5; n++) part(shape.box(0.15 - (n % 3) * 0.02, 0.002, 0.003), mats.boots, note, 0, 0.007, 0.04 - 0.017 * n);

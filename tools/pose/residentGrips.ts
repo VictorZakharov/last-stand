@@ -1,0 +1,142 @@
+// A whole cast run, one actor at a time. Measure against the prop geometry in
+// world space, including the extremes of a child's reach and the intervals
+// immediately before and after a hand comes off a handle.
+import { Vec3, type World } from '../../src/engine/api/index.ts';
+import { HOMES, PEOPLE, STREETS } from '../../src/data/neighbours';
+import { BAR } from '../../src/data/tavern';
+import { flowerpot } from '../../src/world/neighbourPlants';
+import { fistAxisLocal } from '../../src/entities/models/hands';
+import type { Resident } from '../../src/data/neighbourTalk';
+import { makeNeighbour } from '../../src/world/neighbourModel';
+import { moveNeighbour } from '../../src/world/neighbourMotion';
+import { clips, poseClip } from './resident';
+
+const metric = (n: number) => (1000 * n).toFixed(2);
+export async function checkGrips(scene: World) {
+  const rows: string[] = [], failures: string[] = [], samples: number[] = [];
+  let total = 0;
+  for (const id of Object.keys(PEOPLE) as Resident[]) {
+    const body = await makeNeighbour(id), { j } = body;
+    scene.add(j.root);
+    const last = [new Vec3(), new Vec3()], point = new Vec3(), origin = new Vec3();
+    let jump = 0, worst = '', pencil = 0, slide = 0, previous = 0, mouth = 0, radius = 0, paper = 0;
+    const grips = new Map<string, number>();
+    // Time the same animation code separately from setup, drawing and contact checks.
+    let elapsed = 0, frames = 0;
+    for (const [i, [task, seconds, cut]] of clips.entries()) {
+      const duration = task === 'stir' ? 12 : seconds;
+      for (let k = 0; k < 60 * duration; k++) {
+        const at = k / 60, fresh = !frames || (!!cut && k === 0);
+        const before = performance.now();
+        poseClip(body, i, at, frames / 60, fresh, duration);
+        elapsed += performance.now() - before;
+        frames++;
+        if (frames % 60 === 0) { samples.push(elapsed / 60); elapsed = 0; }
+        for (const side of [0, 1]) {
+          (side ? j.handR : j.handL).getWorldPosition(point);
+          const d = point.distanceTo(last[side]);
+          if (!fresh && d > jump) { jump = d; worst = task + '@' + at.toFixed(2); }
+          last[side].copy(point);
+        }
+        const gap = (key: string, d: number) => grips.set(key, Math.max(grips.get(key) ?? 0, d));
+        if (task === 'carry' || task === 'fill' || task === 'check') {
+          if (!body.pail.visible) throw new Error(id + ' missing pail');
+          body.left.vis.localToWorld(fistAxisLocal(body.left, 0.017, point));
+          gap('pail', point.distanceTo(body.pail.getWorldPosition(origin)));
+        }
+        if (task === 'toast' || task === 'drink' && at < 3.36) {
+          if (!body.cup.visible) throw new Error(id + ' missing mug');
+          body.right.vis.localToWorld(fistAxisLocal(body.right, 0.008, point));
+          gap('mug', point.distanceTo(body.cup.getWorldPosition(origin)));
+          // Test the outer foot on the counter side as well as the hand.
+          const edge = BAR.x - BAR.half - (j.root.scale.x < 0.8 ? 3.22 : 3.07);
+          j.root.worldToLocal(body.cup.localToWorld(point.set(0.108, -0.07, 0.059))).multiplyScalar(j.root.scale.x);
+          if (point.z > edge && point.y < BAR.top - 0.001) failures.push(id + ' mug inside counter');
+        }
+        if (task === 'drink' && at >= 1.09 && at <= 2.12) {
+          body.cup.localToWorld(point.set(0.108, 0.07, -0.059));
+          mouth = Math.max(mouth, point.distanceTo(body.mouth.getWorldPosition(origin)));
+        }
+        if (task === 'stir' && at >= 0.86 && at < duration - 0.86) {
+          if (!body.spoon.visible) throw new Error(id + ' missing spoon');
+          body.right.vis.localToWorld(fistAxisLocal(body.right, 0.009, point));
+          gap('spoon', point.distanceTo(body.spoon.getWorldPosition(origin)));
+          j.root.worldToLocal(body.spoon.localToWorld(point.set(0, -0.139, 0))).multiplyScalar(j.root.scale.x);
+          radius = Math.max(radius, Math.hypot(point.x + 0.07, point.z - (j.root.scale.x < 0.8 ? 0.512 : 0.612)));
+          if (point.y < 0.86 || point.y >= 0.98) throw new Error(id + ' missed bowl');
+        }
+        if ((task === 'draw' || task === 'arrange') && at >= 0.67 && at < duration - 0.67) {
+          if (!body.note.visible) throw new Error(id + ' missing slip');
+          for (const digit of [...body.left.f, body.left.thumb]) {
+            body.note.worldToLocal(digit.j[2].localToWorld(point.set(0, -digit.len[2], 0)));
+            const surface = (digit === body.left.thumb ? 1 : -1) * (0.006 + digit.r * body.left.vis.scale.x);
+            paper = Math.max(paper, Math.abs(point.y - surface) * j.root.scale.x);
+            if (Math.abs(point.x) > 0.11 || Math.abs(point.z) > 0.078) failures.push(id + ' missed note');
+          }
+        }
+        if (task === 'draw' && at >= 1.1 && at < duration - 1.1) {
+          if (!body.pencil.visible || !body.note.visible) throw new Error(id + ' missing writing props');
+          body.right.vis.localToWorld(fistAxisLocal(body.right, 0.005, point));
+          gap('pencil', point.distanceTo(body.pencil.getWorldPosition(origin)));
+          body.note.worldToLocal(body.pencil.localToWorld(point.set(0, -0.0845, 0)));
+          pencil = Math.max(pencil, Math.abs(point.y - 0.006) * j.root.scale.x);
+          if (Math.abs(point.x) > 0.11 || Math.abs(point.z) > 0.078) failures.push(id + ' wrote off page');
+        }
+        if (task === 'deliver' || task === 'unload' || task === 'arrange') {
+          if (!body.bundle.visible) throw new Error(id + ' missing delivery');
+          if (task === 'deliver' || task === 'unload' && at <= 1.78) {
+            for (const side of [1, -1]) {
+              const hand = side > 0 ? body.left : body.right;
+              hand.vis.localToWorld(fistAxisLocal(hand, 0.013, point));
+              body.bundle.localToWorld(origin.set(side * 0.266, 0.061, -0.023));
+              gap('parcel', point.distanceTo(origin));
+            }
+          }
+          const y = body.bundle.getWorldPosition(point).y;
+          if (!fresh) slide = Math.max(slide, Math.abs(y - previous));
+          previous = y;
+        }
+      }
+    }
+    const home = STREETS.find(h => HOMES[h].some(who => who === id))!;
+    const plants = flowerpot(home), child = j.root.scale.x < 0.8;
+    scene.add(plants.root);
+    for (const task of ['water', 'trim'] as const) {
+      const trim = task === 'trim', duration = trim ? 7 : 8;
+      for (let k = 0; k < duration * 60; k++) {
+        const at = k / 60, time = at + (trim ? 8 : 0);
+        const e = { id, task, at, duration, speed: 0, seat: false,
+          facing: plants.root.rotation.y, z: plants.root.position.z,
+          x: plants.root.position.x + Math.sign(plants.root.position.x) * (child ? 0.168 : 0.039) };
+        const handle = plants.update(time, e, child);
+        moveNeighbour(body, e, 1 / 60, time, !time, handle);
+        if (at >= 1 && at <= duration - 1) {
+          const hand = trim ? body.left : body.right;
+          hand.vis.localToWorld(fistAxisLocal(hand, 0.016 / j.root.scale.x, point));
+          const gap = point.distanceTo(handle.getWorldPosition(origin));
+          grips.set(task, Math.max(grips.get(task) ?? 0, gap));
+        }
+        for (const side of [0, 1]) {
+          (side ? j.handR : j.handL).getWorldPosition(point);
+          const d = point.distanceTo(last[side]);
+          if (time && d > jump) { jump = d; worst = task + '@' + at.toFixed(2); }
+          last[side].copy(point);
+        }
+      }
+    }
+    plants.root.removeFromParent();
+    if (grips.size !== 7 || !Number.isFinite(jump + pencil + slide + radius + mouth)) throw new Error('Missing grip samples for ' + id);
+    rows.push(id + ' mm ' + [...grips].map(([key, value]) => key + ' ' + metric(value)).join(', ') +
+      ', note ' + metric(paper) + ', tip ' + metric(pencil) + ', lip ' + metric(mouth) + ', stir radius ' + metric(radius) +
+      ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' ' + worst);
+    if (jump > 0.055 || !(paper < 0.003) || pencil > 0.003 || mouth > 0.003 || radius >= 0.114 || slide > 0.025 ||
+      [...grips.values()].some(d => !(d < 0.003))) failures.push(id);
+    total += frames + 15 * 60;
+    j.root.removeFromParent();
+  }
+  samples.sort((a, b) => a - b);
+  rows.push(total + ' frames. CPU ms/pose across 60-frame batches, median ' + samples[Math.floor(samples.length / 2)].toFixed(3)
+    + ', p95 ' + samples[Math.floor(samples.length * 0.95)].toFixed(3));
+  if (failures.length) throw new Error(rows.join('\n') + '\n' + [...new Set(failures)].join(', '));
+  return { steps: [{ step: 'grips', at: 0 }], pose() {}, read: () => rows };
+}
