@@ -3,6 +3,7 @@
 import { UPPER } from '../../src/data/castleKeep';
 import { COURT, fromWalls, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { RUST } from '../../src/engine';
+import { ROOF_LEVELS, upperAt } from '../../src/data/castleRoof';
 import { leftOut } from '../../src/world/castle/leftOut';
 import { holdCullsOff } from '../../src/world/culls';
 import { shutOpenings } from '../../src/world/doorCones';
@@ -113,6 +114,11 @@ const THROUGH_POSTERN: View = {
 /** where they stand in the ward and in the garden (m) */
 const WARD_STANDS = { x: [-26, -17, -8, 1, 9, 17, 23, 28], z: [-49, -40, -30, -22, -11, -5, 4, 11, 18] };
 const GARDEN_STANDS = { x: [37.5, 42, 47, 53, 59], z: [-31, -26, -20, -14, -9] };
+/** where they stand on the keep's roof: along each side of its walk and out on its two open turrets (m) */
+const ROOF_STANDS: readonly (readonly [number, number])[] = [
+  [-13, -41], [-3, -41], [8, -41], [15.6, -36], [15.6, -28], [14, -18.4], [2, -18], [-9, -18], [-15.6, -23], [-15.6, -33],
+  [-17.4, -16.6], [17.4, -43.4],
+];
 /** how far off the walls the game's camera keeps, and off what's built inside them (m) */
 const CLEAR = 1;
 
@@ -136,7 +142,18 @@ function wardStands(): { name: string; view: View }[] {
       }
     }
   }
-  return stands;
+  return [...stands, ...roofStands()];
+}
+
+/** Stands on the keep's roof, the eye behind him, each facing four ways: out over the walls, and along and across its slates. */
+function roofStands(): { name: string; view: View }[] {
+  return ROOF_STANDS.flatMap(([x, z], nth) => [0, 1, 2, 3].map((quarter) => {
+    const facing = (quarter * Math.PI) / 2 + nth * 0.35;
+    const eye = (upperAt(x, z) ?? ROOF_LEVELS[ROOF_LEVELS.length - 1]) + 1.9;
+    const to: View['to'] = [x + Math.sin(facing) * 4, eye - 0.9, z + Math.cos(facing) * 4];
+    const name = `the roof at ${x}, ${z} facing ${((facing * 180) / Math.PI % 360).toFixed(0)}°`;
+    return { name, view: { from: [x, eye, z], to, fov: 62, up: true } };
+  }));
 }
 
 /** Whether a room takes the camera at (x, z) of a floor, as near its walls as it comes (the small rooms' middles). */

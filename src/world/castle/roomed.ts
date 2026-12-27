@@ -29,13 +29,17 @@ function instanced(piece: Node): boolean {
 /** how tall a piece is that may hide him, how low what stands on the floor begins, and how near a wall's face it stands (m) */
 const TALL = 1.45, STANDS = 0.5, BY_WALL = 0.45;
 
-/** The tall pieces straight under `parent` that stand against a wall of their room, each kept to itself: it can be left out alone
- *  when it's between the eye and him (innerCut.ts). */
+/** `piece` one that goes as it hides him wherever in its room it stands, as those against a wall do: a column the camera stands
+ *  in behind him (its near faces gone, it was two bright rings across the view). */
+export function hidesNobody(piece: Node): void { piece.userData.hidesNobody = true; }
+
+/** The tall pieces straight under `parent` that stand against a wall of their room, and its columns, each kept to itself: it can be
+ *  left out alone when it's between the eye and him (innerCut.ts). */
 export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
   parent.updateMatrixWorld(true);
   const found: Gathered<Id>[] = [];
   for (const piece of parent.children) {
-    const { mergeApart, mergeWithin, noMerge, noBake } = piece.userData;
+    const { hidesNobody: anywhere, mergeApart, mergeWithin, noMerge, noBake } = piece.userData;
     // (a bed he can lie on is kept apart for its outline, and stands still all the same)
     if (mergeApart || (noMerge && !mergeWithin) || noBake || (piece as PointLight).isPointLight) continue;
     const box = boundsOf(piece);
@@ -46,7 +50,7 @@ export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node)
     const room = placeOf(plan, box, up);
     if (!room) continue;
     const { id: place, west, east, north, south } = room;
-    if (Math.min(box.min.x - west, east - box.max.x, box.min.z - north, south - box.max.z) > BY_WALL) continue;
+    if (!anywhere && Math.min(box.min.x - west, east - box.max.x, box.min.z - north, south - box.max.z) > BY_WALL) continue;
     if (!noMerge) piece.userData.mergeApart = true;
     found.push({ node: piece, place, up, pieces: [box] });
   }

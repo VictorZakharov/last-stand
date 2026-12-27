@@ -39,9 +39,9 @@ export function roomSamples(): Node[] {
 }
 
 /** A harness's switches (`lab ui --states roomsAhead --canary`): a hold that builds nothing (`on` off, all left for
- *  the bar), rooms built wherever he stands (`anywhere`, as at boot before), none let go (`letsGo` off), and what the
- *  hold left built whole in one task under the bar (`whole`). */
-export const ROOMS_AHEAD = { on: true, anywhere: false, letsGo: true, whole: false };
+ *  the bar), rooms built wherever he stands (`anywhere`, as at boot before), none let go (`letsGo` off), a place let go
+ *  though its door is held (`keepsHeld` off), and what the hold left built whole in one task under the bar (`whole`). */
+export const ROOMS_AHEAD = { on: true, anywhere: false, letsGo: true, keepsHeld: true, whole: false };
 
 /** what a held door builds a frame (ms by `perfClock`, pieces): pieces till 4 ms have gone, of a 144 Hz frame's 6.9.
  *  A room built in its worker comes to the page in slices of 3 ms or so (#1506, roomPack/unpack.ts), a frame each
@@ -72,6 +72,10 @@ let pinned = false;
 const opening = new Set<RoomId>();
 /** the scene of the house he walks to now to go in (`roomWhileGoing`), never let go meanwhile */
 let goingInto: RoomId | null = null;
+/** the scene whose door he holds, till the frame's letting go has passed it over (`roomWhileHeld`). Only the village's doors
+ *  hold a place by his being near (`nearDoors`): on Highwarden's stairs each frame of a hold handed the whole place over and the
+ *  same frame let it go, 2.9 GB of a place of 45 MB, and the hold's time was lost (`lab castlestairs`) */
+let heldInto: RoomId | null = null;
 
 /** Keep optional battle compilation out of the castle's build and upload. Holding E may
  *  have no walk, and a cancelled hold must let compilation resume on its own. */
@@ -300,6 +304,7 @@ export function roomWhileGoing(into: RoomId | null): void {
 export function roomWhileHeld(into: RoomId, walking = false): void {
   // (how things stand in there asked of a partner inside: his Odo is seen at once where he is)
   placeLife.askAhead(sceneOf(into));
+  heldInto = ROOMS_AHEAD.keepsHeld ? sceneOf(into) : null;
   if (!ROOMS_AHEAD.on || ready.has(sceneOf(into))) return;
   if (into === 'castle') {
     castleHeldUntil = perfClock.now() + 200;
@@ -370,10 +375,11 @@ export function cameByStair(from: RoomId | null): void { cameFrom = from; }
  *  stone chamber while he's in the Guardian's Deep), he near one of its doors, or a harness keeps it. */
 function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   const here = G.arena.room;
-  if (pinned || opening.has(at) || goingInto === at || sameScene(here, at) || nearDoors(at)) return true;
-  if (here && cameFrom && sameScene(cameFrom, at)) return true;
-  // (and the one that's reached from: the ward and the keep both, from the keep's second floor and its cellars)
-  for (let from = here && HOUSES[here].from; from; from = HOUSES[from].from) if (sameScene(from, at)) return true;
+  if (pinned || opening.has(at) || goingInto === at || heldInto === at || sameScene(here, at) || nearDoors(at)) return true;
+  // (and what it's reached from: the ward and the keep both, from the keep's second floor and its cellars; the same of
+  // the place his stair brought him from, or the keep was handed over again as he came down off its roof)
+  const reached = (room: RoomId | undefined | null): boolean => !!room && (sameScene(room, at) || reached(HOUSES[room].from));
+  if (here && (reached(HOUSES[here].from) || reached(cameFrom))) return true;
   return partners.some((room) => sameScene(room, at));
 }
 
@@ -407,4 +413,5 @@ export function updateRoomsAhead(mapOpen = false): void {
     handing.delete(at);
     ready.delete(at);
   }
+  heldInto = null;
 }

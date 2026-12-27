@@ -9,6 +9,7 @@ import { framed } from './joinery';
 import { add, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { stood } from './place';
+import { hidesNobody } from './roomed';
 import { archLine, carvedRose, corbel, moulded, type Profile } from './stonework';
 import { drumStones, put, TEXEL } from './wallwork';
 
@@ -98,5 +99,8 @@ function column(node: Node, mats: CastleMats): void {
 
 /** The columns stood on the floor. */
 export function vaultColumns(yard: Yard): void {
-  for (const [x, z] of COLUMNS) stood(yard, 'a column', x, z, 0, (node) => column(node, yard.mats), { one: true });
+  for (const [x, z] of COLUMNS) stood(yard, 'a column', x, z, 0, (node) => {
+    column(node, yard.mats);
+    hidesNobody(node);
+  }, { one: true });
 }

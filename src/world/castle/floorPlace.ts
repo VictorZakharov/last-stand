@@ -133,14 +133,13 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
   wall.seal();
   yield;
   const company = new Company({ group, mats, obstacles, storey: group });
-  const walls = new InnerCut(plan, [shell.inner], tall);
+  const walls = new InnerCut(plan, [shell.inner], tall, shell.corners);
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   let roofed = true;
   cullRooms(plan, group, gathered, () => roofed, () => walls.opened());
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
-    for (const { node, sides } of shell.corners) node.visible = sides.every((one) => shown[one]);
   };
   const showRoof = (on: boolean): void => {
     roofed = on;
@@ -166,7 +165,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
       if (roof && him && viewMode() !== 'first') walls.look(eye, him, false);
       else walls.whole();
       if (roof !== roofed) showRoof(roof);
-      walls.show(roof, roof);
+      walls.show(roof, roof, shown);
     },
     cutNow: () => [...SIDES.filter((side) => !shown[side]), ...(roofed ? [] : ['ceiling']), ...walls.now()],
     ghostNow: () => [],
@@ -175,7 +174,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
       for (const side of SIDES) showSide(side, true);
       walls.whole();
       showRoof(true);
-      walls.show(true, true);
+      walls.show(true, true, shown);
     },
     *seatFolk() {
       yield* company.seating(hands, []);

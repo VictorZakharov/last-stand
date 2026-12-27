@@ -5,7 +5,7 @@
 import {
   ALOFT_FROM, COURT, groundAt, KEEP_FLOOR, POSTERN, WALLS, WAYS_UP,
 } from '../../data/castlePlan.ts';
-import { aloftAt, ROOF_LEVELS } from '../../data/castleRoof.ts';
+import { upperAt, ROOF_LEVELS } from '../../data/castleRoof.ts';
 import type { Relief } from '../ground';
 
 /** the floors' grid: how far it reaches from the ward's middle, and its cell, half a step's going (m): at 0.25 a stair's
@@ -27,7 +27,7 @@ export function* wardRelief(): Generator<void, Relief, undefined> {
     for (let k = 0; k <= columns; k++) {
       const x = k * SQUARE * cell - half;
       low[k] = groundAt(x, z);
-      high[k] = aloftAt(x, z) ?? low[k];
+      high[k] = upperAt(x, z) ?? low[k];
     }
   };
   let top = row(), bottom = row();
@@ -41,7 +41,7 @@ export function* wardRelief(): Generator<void, Relief, undefined> {
       const low = top.low[k], high = top.high[k];
       const centre = groundAt(x, z);
       const flat = low === centre && low === top.low[k + 1] && low === bottom.low[k] && low === bottom.low[k + 1];
-      const level = high === (aloftAt(x, z) ?? centre) && high === top.high[k + 1] && high === bottom.high[k] && high === bottom.high[k + 1];
+      const level = high === (upperAt(x, z) ?? centre) && high === top.high[k + 1] && high === bottom.high[k] && high === bottom.high[k + 1];
       const end = Math.min(n, i + SQUARE);
       for (let y = j; y < Math.min(n, j + SQUARE); y++) {
         const base = y * n;
@@ -51,7 +51,7 @@ export function* wardRelief(): Generator<void, Relief, undefined> {
         for (let col = i; col < end; col++) {
           const atX = col * cell - half, atZ = y * cell - half;
           if (!flat) heights[base + col] = groundAt(atX, atZ);
-          if (!level) upper[base + col] = aloftAt(atX, atZ) ?? (flat ? groundAt(atX, atZ) : heights[base + col]);
+          if (!level) upper[base + col] = upperAt(atX, atZ) ?? (flat ? groundAt(atX, atZ) : heights[base + col]);
         }
       }
     }

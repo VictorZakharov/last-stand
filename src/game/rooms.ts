@@ -548,6 +548,8 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
     withRoom(from, () => {
       if (roomHere() !== id) return;
       goIntoRoom(from);
+      // (by a stair between the keep's floors, as by its others: the ward's keep door lets the keep go as he walks off)
+      if (HOUSES[from].from) cameByStair(id);
       placeHero(outAt);
     });
     return;

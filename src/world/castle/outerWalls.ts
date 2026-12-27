@@ -24,8 +24,9 @@ export interface WindowAt { side: Side; at: number; sill: number; half: number; 
 /** A floor of the outer walls: from `low` to `high` (y), its floor at `floor`, its corners' arches, what they stand under. */
 export interface Band { low: number; high: number; floor: number; arches: readonly TurretDoor[]; under: Node; aloft?: boolean }
 
-/** A corner's arch and turret, left out with either wall it stands across. */
-export interface CornerNode { node: Node; sides: readonly [Side, Side] }
+/** A corner's arch and turret, left out with either wall it stands across, its lowest course (`stump`) kept; `up`: on its place's
+ *  upper floor. */
+export interface CornerNode { corner: Corner; node: Node; stump: Node; sides: readonly [Side, Side]; up: boolean }
 
 export interface OuterBuild { group: Node; mats: CastleMats; bands: readonly Band[]; windows: readonly WindowAt[]; glass: LitMaterial; solids: Solid[]; stone?: LitMaterial }
 
@@ -81,13 +82,16 @@ export function outerWalls({ group, mats, bands, windows, glass, solids, stone =
   }
   const corners = bands.flatMap(({ floor, high, arches, under, aloft }) => arches.map((arch): CornerNode => {
     const { sx, sz } = signsOf(arch.corner);
-    const node = new Node();
-    node.name = `keep ${arch.corner} arch`;
-    node.userData.mergeApart = true;
-    under.add(node);
+    const [node, stump] = ['arch', "arch's foot"].map((part) => {
+      const one = new Node();
+      one.name = `keep ${arch.corner} ${part}`;
+      one.userData.mergeApart = true;
+      under.add(one);
+      return one;
+    });
     // (a hair under the walls' own top, which it stands across the ends of)
-    turretArch(arch, floor, high - floor - 0.004, { node, stump: under }, mats, solids, aloft);
-    return { node, sides: [sz < 0 ? 'north' : 'south', sx < 0 ? 'west' : 'east'] };
+    turretArch(arch, floor, high - floor - 0.004, { node, stump }, mats, solids, aloft);
+    return { corner: arch.corner, node, stump, up: !!aloft, sides: [sz < 0 ? 'north' : 'south', sx < 0 ? 'west' : 'east'] };
   }));
   return { sides, corners };
 }

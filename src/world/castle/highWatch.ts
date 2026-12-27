@@ -164,9 +164,9 @@ export function guardOfHers(yard: Yard, shell: FloorShell): void {
   });
   stood(yard, 'sword rack', 12.95, north, SOUTH, (node) => swordRack(node, mats, 1.6, 4));
   // --- coals in the middle, benches to sit to them ---
-  passed(yard, 'the mat', 13.2, -9.0, 0, (node) => rushMat(node, mats, 2.7, 1.9));
-  stood(yard, 'brazier', 13.2, -9.0, 0, brazier, { one: true });
-  for (const [x, turn] of [[12.0, EAST], [14.4, WEST]] as const) stood(yard, "the guard's bench", x, -9.0, 0, (node) => {
+  passed(yard, 'the mat', 13.2, -8.8, 0, (node) => rushMat(node, mats, 2.7, 1.9));
+  stood(yard, 'brazier', 13.2, -8.8, 0, brazier, { one: true });
+  for (const [x, turn] of [[12.0, EAST], [14.4, WEST]] as const) stood(yard, "the guard's bench", x, -8.8, 0, (node) => {
     hallBench(node, mats, 1.5);
     rest(node, { kind: 'bench', height: 0.48, span: 0.36, yaw: turn });
   });

@@ -52,7 +52,7 @@ export function roofAt(x: number, z: number): number | null {
 }
 
 /** The ward's upper floor at (x, z): the keep's roof, or the walls' walk; null where there's neither. */
-export const aloftAt = (x: number, z: number): number | null => roofAt(x, z) ?? walkAt(x, z);
+export const upperAt = (x: number, z: number): number | null => roofAt(x, z) ?? walkAt(x, z);
 
 /** The heights its floors stand at, highest first. */
 export const ROOF_LEVELS: readonly number[] = [...OPEN_TOPS.map((top) => KEEP_ROOF + topOver(top)), KEEP_ROOF].sort((one, other) => other - one);
@@ -84,6 +84,7 @@ export const ROOF_ARCHERS: readonly { at: Frame; up: number }[] = OPEN_TOPS.map(
 });
 /** the watch on the walk: over the ward, and by the beacon to the north */
 export const ROOF_WATCH: readonly Frame[] = [onRoof(9.6, 13.15, SOUTH), onRoof(-3.2, -13.15, Math.PI)];
-/** the lanterns on it, on posts by the parapet: by the hatch, by each flight of steps, and over the great door */
-export const ROOF_LANTERNS: readonly Spot[] = ([[-10.6, -13.2], [13.4, -7.6], [-13.6, 9.2], [6.2, 13.1]] as const)
+/** the lanterns on it, on posts by the parapet: by the hatch, by each flight of steps, and over the great
+ *  door (each clear of what stands by it, or it burns a pale patch on it) */
+export const ROOF_LANTERNS: readonly Spot[] = ([[-10.6, -13.2], [13.4, -7.6], [-13.9, 11.9], [6.2, 12.6]] as const)
   .map(([left, out]) => [KEEP.x + left, KEEP.z + out]);

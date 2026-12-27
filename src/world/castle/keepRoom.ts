@@ -93,7 +93,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   const reveal = fading([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
-  const walls = new InnerCut(KEEP_PLAN, [shell.inner, shell.above], tall);
+  const walls = new InnerCut(KEEP_PLAN, [shell.inner, shell.above], tall, shell.corners);
   let roofed = true;
   let storeyed = true;
   /** whether the upper floor and the walls between the rooms are neither gone nor see-through */
@@ -102,7 +102,6 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
-    for (const { node, sides } of shell.corners) node.visible = sides.every((one) => shown[one]);
   };
   const showRoof = (on: boolean): void => {
     roofed = on;
@@ -154,7 +153,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       if (roof !== roofed) showRoof(roof);
       if (storey !== storeyed) showStorey(storey);
       showUpper(storey);
-      walls.show(storey, storey && roof);
+      walls.show(storey, storey && roof, shown);
     },
     cutNow: () => [...SIDES.filter((side) => !shown[side]), ...(roofed ? [] : ['ceiling']), ...(storeyed ? [] : ['upper floor']), ...walls.now()],
     ghostNow: () => [],
@@ -166,7 +165,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       solid = true;
       showRoof(true);
       showStorey(true);
-      walls.show(true, true);
+      walls.show(true, true, shown);
     },
     *seatFolk() {
       void keepAhead();
