@@ -79,10 +79,10 @@ export function hatch(node: Node, mats: CastleMats): void {
     board(node, half * 2 + 0.08, SHAFT.down + 0.04, 0.02, 0, -SHAFT.down, side * (deep + 0.056), mats.timber);
   }
   for (let k = 0; k < 5; k++) board(node, 0.196, 0.04, deep * 2, (k - 2) * 0.2, -SHAFT.down - 0.04, 0, mats.boards, { ease: 0.004 });
-  // --- the curb, dressed with lead, a sill at the head of the flight ---
+  // --- the curb on a course of dressed stone, a sill at the head of the flight (dressed with lead, a blank pale strip) ---
   for (const side of [-1, 1]) {
-    board(node, 0.16, 0.012, deep * 2 + 0.32, side * (half + 0.08), 0.003, 0, mats.lead, { ease: 0.004 });
-    board(node, half * 2, 0.0115, 0.16, 0, 0.003, side * (deep + 0.08), mats.lead, { ease: 0.004 });
+    board(node, 0.21, 0.07, deep * 2 + 0.42, side * (half + 0.105), 0.003, 0, mats.trim, { ease: 0.016 });
+    board(node, half * 2, 0.068, 0.21, 0, 0.003, side * (deep + 0.105), mats.trim, { ease: 0.016 });
   }
   for (const side of [-1, 1]) board(node, 0.11, CURB.high, deep * 2 + 0.22, side * (half + 0.055), 0.006, 0, mats.timber, { ease: 0.014 });
   board(node, half * 2, CURB.high - 0.004, 0.11, 0, 0.006, deep + 0.055, mats.timber, { ease: 0.014 });
@@ -100,19 +100,14 @@ export function hatch(node: Node, mats: CastleMats): void {
     const string = board(node, 0.05, slope.length(), 0.2, 0, 0, 0, mats.timber);
     string.position.copy(head).lerp(foot, 0.5).setX(side * (half - 0.04));
     string.quaternion.setFromUnitVectors(V(0, 1, 0), slope.clone().normalize());
-    // (a post at its head, and a rail from it down along the flight)
+    // (a post at its head, and a hold on the boards beside the flight: rails down it on irons were a tangle over the steps)
     const post = V(side * (half + 0.055), 0, -deep - 0.055);
     board(node, 0.1, 1.04, 0.1, post.x, 0.006, post.z, mats.timber, { ease: 0.012 });
     turned(node, 'finial', 0.05, 0.12, post.x, 1.046, post.z, mats.timber, 9);
-    const rail = [0, 0.52].map((share) => head.clone().addScaledVector(slope, share).add(V(side * (half - 0.05), 0.94, 0)));
-    pole(node, rail[0].clone().setZ(-deep - 0.05), rail[0], 0.026, mats.timber, 9);
-    pole(node, rail[0], rail[1], 0.026, mats.timber, 9);
-    for (const share of [0.12, 0.42]) {
-      const from = head.clone().addScaledVector(slope, share).setX(side * (half - 0.05));
-      fine(pole(node, from, from.clone().add(V(0, 0.94, 0)), 0.014, mats.iron, 7));
-    }
+    const hold = [0.24, 0.72].map((share) => head.clone().addScaledVector(slope, share).add(V(side * (half - 0.045), 0.62, 0)));
+    fine(pole(node, hold[0], hold[1], 0.02, mats.timber, 8));
   }
-  // --- rails round it, but where he comes up ---
+  // --- rails round it, but where he comes up ---  // --- rails round it, but where he comes up ---
   const [west, east, south, north] = [-half - 0.42, half + 0.2, deep + 0.2, -deep - 0.05];
   railing(node, mats, V(east, 0, north), V(east, 0, south));
   railing(node, mats, V(east, 0, south), V(west, 0, south));

@@ -194,8 +194,9 @@ function backStair(raising: Raising, up: Node): void {
   for (const side of [-1, 1]) board(door, 0.28, spring, 0.2, side * (wide + 0.12), 0, 0.03, mats.trim, { ease: 0.025, texel: TEXEL });
 }
 
-/** how much is left of the keep, and of its slates alone, as they're seen through (cutaway.ts) */
-const LEFT = { keep: 0.16, slates: 0.65 };
+/** how much is left of the keep, and of its slates and the pale stone among them alone, as they're seen through (cutaway.ts):
+ *  in the sun the stacks stood near solid over the loft at the slates' own */
+const LEFT = { keep: 0.16, slates: 0.65, stacks: 0.18 };
 
 /** Something of the keep's that stands over its roof's walk: a part of its own, left out while it hides whoever is up there, and
  *  with the keep. */
@@ -319,8 +320,9 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
   for (const sx of [-1, 1] as const) for (const sz of [-1, 1] as const) turret(raising, cut, up, foot, sx, sz);
   yield;
   const walk = framed(up, 0, HIGH, 0);
-  const slates = framed(risen(raising, cut, 'castle keep slates', boxed(-13.1, 13.1, -6.4, 10.8), 9.5, LEFT.slates), 0, HIGH, 0);
-  keepRoof(walk, slates, mats, glass);
+  const [slates, stacks] = (['slates', 'stacks'] as const).map((part) =>
+    framed(risen(raising, cut, `castle keep ${part}`, boxed(-13.1, 13.1, -6.4, 10.8), 9.5, LEFT[part]), 0, HIGH, 0));
+  keepRoof(walk, slates, stacks, mats, glass);
   yield;
   roofWalk(raising, walk, slates, obstacles);
   meetRoof(raising);

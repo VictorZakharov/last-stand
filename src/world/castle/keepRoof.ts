@@ -104,8 +104,9 @@ function attic(node: Node, mats: CastleMats): void {
   for (const side of [-1, 1]) board(node, long - 0.6, 0.12, 0.18, 0, 0.23, side * across * 0.2, mats.timber, { ease: 0.02 });
 }
 
-/** The roof, all of it: its walk's flags and the beacon under `parent`, the slates and what stands among them under `over`. */
-export function keepRoof(parent: Node, over: Node, mats: CastleMats, glass: LitMaterial): void {
+/** The roof, all of it: its walk's flags and the beacon under `parent`, the slates under `over`, the
+ *  gables and stacks among them under `among`. */
+export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats, glass: LitMaterial): void {
   const { half, deep, eaves, rise, z } = SLATED;
   openedAtHatch(slabbed(parent, mats, shapes.plane(KEEP.half * 2 + 0.6, KEEP.deep * 2 + 0.6), 0, 0.002, 0));
   const node = framed(over, 0, 0, z);
@@ -124,8 +125,9 @@ export function keepRoof(parent: Node, over: Node, mats: CastleMats, glass: LitM
   // (the lead along its ridge)
   const ridge = put(node, shapes.cylinder(0.16, 0.16, half * 2 - 0.5, 10).rotateZ(Math.PI / 2), mats.lead, 0, eaves + rise + 0.13, 0);
   ridge.castShadow = false;
-  for (const side of [-1, 1]) gable(node, mats, side);
+  const pale = framed(among, 0, 0, z);
+  for (const side of [-1, 1]) gable(pale, mats, side);
   for (const x of [-7.6, 0, 7.6]) dormer(node, mats, x, glass);
-  for (const [x, at, high, pots] of [[-5.2, -3.4, 7.8, 3], [5.6, -3.4, 7.8, 2], [-14.6, -4.4, 4.6, 2]]) stack(node, mats, x, at, high, pots);
+  for (const [x, at, high, pots] of [[-5.2, -3.4, 7.8, 3], [5.6, -3.4, 7.8, 2], [-14.6, -4.4, 4.6, 2]]) stack(pale, mats, x, at, high, pots);
   beacon(parent, mats, BEACON);
 }

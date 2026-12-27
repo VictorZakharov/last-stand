@@ -131,7 +131,9 @@ export function greatPots(node: Node, mats: CastleMats): void {
   const inner = framed(node, 0.03, 0.2, 0.02);
   inner.rotation.z = 0.12;
   pot(inner, 0.3);
-  const lid = framed(node, 0.5, 0.3, 0.16, 1.2);
-  lid.rotation.x = 1.25;
+  // (its foot out on the flags, its back against the greater one's rim, between the handles)
+  const lean = 0.35, foot = 0.465 + 0.46 * Math.tan(lean);
+  const lid = framed(framed(node, 0, 0, 0, 1.2), foot - 0.4 * Math.sin(lean), 0.4 * Math.cos(lean), 0);
+  lid.rotation.z = lean - Math.PI / 2;
   vessel(lid, [[0.4, 0], [0.4, 0.012], [0.2, 0.05], [0.03, 0.06], [0.03, 0.1], [0, 0.105]], 0, 0, 0, mats.planks, 24);
 }

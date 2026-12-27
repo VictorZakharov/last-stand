@@ -160,9 +160,10 @@ function airer(node: Node, mats: CastleMats, wide: number, high: number): void {
     pole(node, V(-wide / 2, y, z), V(wide / 2, y, z), 0.024, mats.timber, 10);
     for (const side of [-1, 1]) pole(node, V(side * (wide / 2 - 0.12), y, z), V(side * (wide / 2 - 0.12), high, 0), 0.009, mats.sack, 6);
   }
+  // (either side as long as the other: its two borders at two heights read as one that broke off)
   for (const [x, z, broad, long, seed] of [[-0.5, -0.3, 0.9, 0.72, 3], [0.62, -0.3, 0.6, 0.5, 5], [-0.62, 0.3, 0.62, 0.56, 8], [0.42, 0.3, 0.95, 0.78, 11]] as const) {
     const hung = framed(node, x, 0, 0);
-    overARail(hung, mats.woollen, y, z, 0.026, { wide: broad, front: long, back: long * 0.85, folds: 3, deep: 0.022, seed, patch: HUNG_LINEN });
+    overARail(hung, mats.woollen, y, z, 0.026, { wide: broad, front: long, back: long, folds: 3, deep: 0.022, seed, patch: HUNG_LINEN });
   }
 }
 
