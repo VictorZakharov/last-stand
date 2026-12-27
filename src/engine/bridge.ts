@@ -52,6 +52,7 @@ export type { FrameStats } from './core';
 
 export class Bridge {
   private core: Core;
+  private lastView = '';
   /** The engine's handle, for the calls of the parts kept apart from the bridge (the overlay: engine/overlay.ts). */
   get handle(): Engine { return this.core.engine; }
   /** The engine's memory's size (bytes): a WebAssembly memory only grows (`lab memory` holds it across waves). */
@@ -436,6 +437,13 @@ export class Bridge {
     // (a frame whose sun casts no shadow — e.g. an offscreen portrait with a default 512 DirectionalLight — must keep
     // the engine's current shadow map size so it never destroys and reallocates the main scene's 3072x3072 shadow maps)
     this.levels.tell(grade, this.lit.sun?.castShadow ? shadowSizeOf(this.lit.sun) : 0);
+    // The same camera can enter a different world without moving. Portraits, photo captures and
+    // diagnostic renders must never borrow the world's history or leave their pixels in it.
+    const temporal = grade.temporalAA && TUNE.temporalAA > 0 && !TUNE.debug
+      && !apart && camera === G.camera && !grade.look?.photo;
+    const view = temporal ? `${G.arena.place}/${G.arena.room}/${G.arena.hallShown}/${!!grade.arms}` : '';
+    core.engine.set_temporal_aa(!!temporal, this.lastView !== view);
+    this.lastView = view;
     // (the meshes drawn as clusters: their cut asked for with this frame's view, `clustered.ts`)
     clusteredCut(core.engine, core.globals, apart ? null : world,
       (material) => this.materials.materialId(material));

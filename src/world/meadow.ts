@@ -290,7 +290,7 @@ export function holdMeadowFromAbove(_on: boolean | null): void {}
 
 /** the camera's height over the ground and the level's reach, as a ring was last drawn (the engine's look reads
  *  them: `OneNow`) */
-const oneNow = { high: 0, reach: ONE_GRASS.reach, least: ONE_GRASS.least, tuft: 1, pixel: 0 };
+const oneNow = { high: 0, reach: ONE_GRASS.reach, least: ONE_GRASS.least, tuft: 1, pixel: 0, wind: 1 };
 const _eye3 = new Vec3();
 /** a reach past any distance: all the grass kept (m) */
 const WHOLE_KEPT = 1e5;
@@ -326,7 +326,10 @@ export function meadowHandOver(wide: boolean): void {
  *  `combed`, its blades cut into strands, a program of its own (a discard in it would hold the depth test back to
  *  after the shading for the first ring's dense blades too, which never cut). */
 function bladeMaterial(u: RingUniforms, combed: boolean, ring: string): LitMaterial {
-  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide });
+  // (combed grass cuts fine blades out of cards: alphaTest 1.5 opts into Bulwark's analytical 4x MSAA sample-mask
+  // coverage (`cut_mask` with `cut > 1`), mapping pre-integrated blade coverage straight to 0..4 samples without
+  // `fwidth` resharpening—and falling back cleanly to `alpha >= 0.5` at 1 sample)
+  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide, alphaTest: combed ? 1.5 : 0 });
   // (a material of its own: sharing the first's, a ring drew with that ring's uniforms, its tiles listed for that
   // ring's view, whole tiles of the lawn bare)
   m.name = `meadow blades ${ring}`;
@@ -353,8 +356,8 @@ export function holdMeadowOcclusion(held: boolean): void {
 }
 registerCull('the grass behind walls', holdMeadowOcclusion);
 
-/** how many times as hard the wind pushed a tuft before it was eased (`holdGrassWindWild`) */
-const WIND_WAS = 3;
+/** how many times as hard the wind pushed a tuft before it was eased (`holdGrassWindWild`, canary alone) */
+const WIND_WAS = 10;
 
 /** the height of what's drawn into (px), every ring's, set as a ring is drawn */
 const viewHigh = { value: 1080 };
@@ -364,6 +367,14 @@ const dropByPixel = { value: 0 };
 /** For a harness (tools/lab): a far tuft's blades left out by each pixel's own measure, as they were. */
 export function holdGrassDropByPixel(held: boolean): void {
   dropByPixel.value = held ? 1 : 0;
+}
+
+/** 1 while a harness disables tuft subpixel anti-aliasing to verify walking shimmer detection */
+const subpixelHeld = { value: 0 };
+
+/** For a harness (tools/lab): draw tuft blades at raw physical width without pixel-width AA or pre-filtering. */
+export function holdGrassSubpixel(held: boolean): void {
+  subpixelHeld.value = held ? 1 : 0;
 }
 
 /** how many times as hard the wind pushes the grass while a harness has it as it was (1 as it is); every ring's */
@@ -546,8 +557,10 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       u.uCell.value = ring.cell * (tufted ? TUFT_SPREAD : 1);
       u.uStrandsBy.value = 1;
       oneNow.tuft = tuftOf();
-      // (a pixel's width a metre off the camera: a tuft's blades thinner than a pixel are left out by it)
-      oneNow.pixel = 2 / (camera.projectionMatrix.elements[5] * viewHigh.value);
+      // (a pixel's width a metre off the camera: signed negative only while a harness canary disables AA)
+      const px = 2 / (camera.projectionMatrix.elements[5] * viewHigh.value);
+      oneNow.pixel = subpixelHeld.value > 0.5 ? -px : px;
+      oneNow.wind = windWild.value;
       if (one) {
         u.uBand.value.set(one.from, one.from, one.to, one.to);
         u.uS.value = Math.ceil((Math.ceil((one.to * 2) / u.uCell.value) + 1) / TILES);

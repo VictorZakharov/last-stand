@@ -112,6 +112,7 @@ import {
 import { daisOpensCompileNothing } from './villageDaisOpens';
 import { arrowsStickInGround } from './villageArrows';
 import { grassNotThroughProps } from './villageGrassThrough';
+import { RUST } from '../../../src/engine';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 
@@ -162,6 +163,38 @@ function wanted(name: string, only?: string): boolean {
 /** how many callers of what threw are named */
 const CALLERS = 8;
 
+// These checks subtract two renders of a frozen scene, for example the same stash with and without
+// its hoard. Moving the sample between those draws made even an empty stash change 0.8% of the frame.
+// Leave the real preset in place for walks, wind and other tests of consecutive frames.
+const FIXED_SAMPLES = new Set([
+  'blendedNearFirst',
+  'campfireBurns',
+  'columnsStayGhosts',
+  'cullBoxesHold',
+  'cullsUnderLowSun',
+  'curbsShownAgain',
+  'freeCamWhole',
+  'furnitureLaidAsOne',
+  'hallCulledByDoor',
+  'hallTorchesBurn',
+  'hallWindowsSeeThrough',
+  'heroBehindProps',
+  'heroCoarseFromAfar',
+  'heroKeptThroughSwap',
+  'heroSeenRoundHall',
+  'heroShadowBetweenLamps',
+  'heroesStillAsOne',
+  'hoardShowsStash',
+  'housesBesideFence',
+  'lampHandOverByFaces',
+  'noDotsBesideHall',
+  'propHoleWhereHidden',
+  'sunShadowKept',
+  'sunStepDrawsItsMap',
+  'sweepWithinBudgets',
+  'wallsStayWhole',
+]);
+
 /** Who called what threw, the nearest first: an engine that refuses a call says nothing of its caller. */
 function callersOf(error: Error): string {
   const frames = (error.stack ?? '').split('\n').filter((line) => line.trim().startsWith('at '));
@@ -175,13 +208,17 @@ function callersOf(error: Error): string {
  * (five of the suite's eight shards on 2026-11-25, each at its first check of three's era).
  */
 async function checkedOrThrown(name: string, check: () => Checked | Promise<Checked>): Promise<Checked> {
+  const temporal = RUST.tune.temporalAA;
   try {
+    if (FIXED_SAMPLES.has(name)) RUST.tune.temporalAA = 0;
     return await check();
   } catch (error) {
     const engine = engineThrew();
     const said = (error instanceof Error ? `${error.message} (${callersOf(error)})` : String(error))
       + (engine ? `; the engine's first failed call, ${engine}` : '');
     return { lines: [`${name}: threw: ${said}`], problems: [`${name}: threw: ${said}`], caught: false };
+  } finally {
+    RUST.tune.temporalAA = temporal;
   }
 }
 
@@ -231,6 +268,8 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     grassSteady: () => grassSteady(lab, options.canary),
     grassRingsUnseen: () => grassRingsUnseen(lab, options.canary),
     grassRingsGentle: () => grassRingsGentle(lab, options.canary),
+    grassStillAcrossZoom: async () => (await import('./villageGrassZoom')).grassStillAcrossZoom(lab, options.canary),
+    grassSteadyWalkAbove: async () => (await import('./villageGrassZoom')).grassSteadyWalkAbove(lab, options.canary),
     roundCottages: () => unposed(() => roundCottages(lab, options.canary)),
     walksAcross: () => unposed(() => walksAcross(lab, options.canary)),
     lightsNotBlinding: () => lightsNotBlinding(lab, options.canary),

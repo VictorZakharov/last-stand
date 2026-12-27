@@ -5,13 +5,13 @@
 // first, so frames over three seconds are read: the frame in cells of a few pixels, those the grass's blades change
 // kept (the frame drawn with the blades and without), and each cell's light followed from frame to frame. A cell whose
 // light goes from dark to bright and back within the three seconds is a flip; and in one frame, how far apart the
-// grass's dark cells and its bright ones lie. `canary` has a tuft take the sun's shadow where the wind has pushed it,
-// as it did, which must be found.
+// grass's dark cells and its bright ones lie. The canary replays the old strong gusts without temporal filtering.
 import { InstancedGeometry, Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
 import { faceCamera, viewMode } from '../../../src/core/renderer';
+import { RUST } from '../../../src/engine';
 import * as meadow from '../../../src/world/meadow';
 import { drawFrame, type Canvas } from './light';
 import { viewBy } from './villageHallCull';
@@ -192,6 +192,9 @@ export async function grassSteadyInWind(lab: Lab, canary: boolean): Promise<Ligh
   let caught = false;
   holdHour(12);
   await viewBy(lab, 'third');
+  const temporal = RUST.tune.temporalAA;
+  // History can hide the old per-frame changes. Measure the actual preset in the normal run.
+  if (canary) RUST.tune.temporalAA = 0;
   holdWindWild(canary);
   try {
     for (const stand of STANDS) {
@@ -202,6 +205,7 @@ export async function grassSteadyInWind(lab: Lab, canary: boolean): Promise<Ligh
       if (!canary) problems.push(...read.problems);
     }
   } finally {
+    RUST.tune.temporalAA = temporal;
     showBlades(true);
     holdWindWild(false);
     holdHour(null);
