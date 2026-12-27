@@ -75,7 +75,8 @@ function trianglesOf(part: Node): number {
 
 /** each part's box from the ground up and its triangles, kept as first read: what the village builds stands still, and
  *  what moves says so (`onTheMove`, `standsElsewhere`; `lab village --only cullBoxesHold`) */
-const readKept = new WeakMap<Node, { box: Box3; triangles: number }>();
+interface ReadPart { box: Box3; full: Box3; triangles: number }
+const readKept = new WeakMap<Node, ReadPart>();
 /** what moves now, and is never left out */
 const moving = new WeakSet<Node>();
 const EVERYWHERE = new Box3(new Vec3(-Infinity, 0, -Infinity), new Vec3(Infinity, Infinity, Infinity));
@@ -90,24 +91,33 @@ export function whenMoved(forget: (part: Node) => void): void {
 }
 
 /** `part` and what hangs under it read, a group by what it holds, so each mesh's corners are read once. */
-function readOf(part: Node): { box: Box3; triangles: number } {
+function readOf(part: Node): ReadPart {
   let read = readKept.get(part);
   if (read) return read;
-  const box = new Box3();
+  const full = new Box3();
   let triangles = trianglesOf(part);
-  if (moving.has(part)) box.copy(EVERYWHERE);
-  else if ((part as Mesh).isMesh) boundsOf(part, box, true);
-  if (!box.isEmpty()) {
-    box.min.y = Math.max(box.min.y, 0);
-    box.max.y = Math.max(box.max.y, 0);
-  }
+  if (moving.has(part)) full.copy(EVERYWHERE);
+  else if ((part as Mesh).isMesh) boundsOf(part, full, true);
   for (const child of part.children) {
     const held = readOf(child);
     triangles += held.triangles;
-    if (!held.box.isEmpty()) box.union(held.box);
+    if (!held.full.isEmpty()) full.union(held.full);
   }
-  readKept.set(part, read = { box, triangles });
+  // Clamping after the union gives the same above-ground box. Only parts below the floor need two.
+  const box = full.min.y < 0 ? full.clone() : full;
+  if (box !== full) {
+    box.min.y = 0;
+    box.max.y = Math.max(box.max.y, 0);
+  }
+  readKept.set(part, read = { box, full, triangles });
   return read;
+}
+
+/** Doorways use the full height, including sunken parts. A moving subtree has a sentinel box for
+ *  the wall test alone, so take its current bounds directly, as before. */
+export function doorwayBounds(part: Node, out: Box3): Box3 {
+  const { full } = readOf(part);
+  return full.max.x === Infinity ? boundsOf(part, out, true) : out.copy(full);
 }
 
 /** The boxes of `part`, of what hangs under it and of the groups it's in let go, to be read again: theirs alone, as

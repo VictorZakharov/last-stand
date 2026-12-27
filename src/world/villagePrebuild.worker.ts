@@ -25,7 +25,7 @@ import {
   type TreeSpot,
 } from './villageMaskData';
 import type { PrebuiltMask } from './meadowMask';
-import { growTree, thinnedLeaves, TREE_KINDS, type TreeKind } from './ezTrees';
+import { CRYPT_TREES, growTree, thinnedLeaves, TREE_KINDS, type TreeKind } from './ezTrees';
 import { simpleBark, simpleCrown } from './simpleTrees';
 import { buildYardCoreSteps, type BuiltYard, type YardLooks, type YardMatKey } from './yardCore';
 import { setBetas, type BetaFeature } from '../core/betaFeatures';
@@ -60,6 +60,7 @@ export interface VillageGroundPayload {
 }
 
 export interface VillagePropsPayload {
+  cryptTrees: TreeKind[];
   treeKinds: {
     index: number;
     kind: TreeKind;
@@ -241,7 +242,7 @@ self.onmessage = async ({ data }: MessageEvent<VillagePrebuildAsk>) => {
       const hoard = hoardTemplateOf(STASH_HOARD_BOX[0], STASH_HOARD_BOX[1], STASH_HOARD_BOX[2]);
 
       const propsPayload: VillagePropsPayload = {
-        treeKinds, yard, yardMap, shadowsOnly: shadowsOnlyKept(), fireRingGeo, hoard,
+        treeKinds, cryptTrees: CRYPT_TREES.map(growTree), yard, yardMap, shadowsOnly: shadowsOnlyKept(), fireRingGeo, hoard,
       };
       const { value, transfer } = await pack(propsPayload, namer);
       const propsMsg: VillagePropsMsg = { kind: 'props', crossed: value };

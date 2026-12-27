@@ -7,6 +7,7 @@ import { qualityLevel } from '../../../src/core/quality';
 import { PORTAL_AT, PORTAL_NEAR, portalPlace, START_SPOTS, type StartSpot } from '../../../src/data/village';
 import { behindFrame, buildingBehind, queuedBehind } from '../../../src/game/behind';
 import { daisBuilding } from '../../../src/game/hall';
+import { fightWork } from '../../../src/game/fightAhead';
 import { behindWork } from '../../../src/game/warmup';
 import { goTo } from '../../../src/game/village';
 import { isWarming } from '../../../src/game/warm';
@@ -143,6 +144,8 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
   const drawing = lab.drawing, now = perfClock.now;
   const lines: string[] = [];
   const problems: string[] = [];
+  const turns: { part: string; step: number; ms: number }[] = [];
+  fightWork.read = (part, step, ms) => turns.push({ part, step, ms });
   behindWork.observe = true;
   lab.drawing = true;
   perfClock.now = clock;
@@ -172,6 +175,9 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
       }
       const ahead = wait.filter(r => !r.built);
       if (ahead.length) lines.push(summary('until Crypt built', ahead));
+      const slow = turns.sort((a, b) => b.ms - a.ms);
+      if (!slow.some(t => t.part === 'crypt') || !slow.some(t => t.part !== 'crypt')) problems.push('missing arena or foe build');
+      lines.push(`  slowest fight steps (ms): ${slow.slice(0, 14).map(t => `${t.part} ${t.step} ${t.ms.toFixed(2)}`).join(', ')}`);
       lines.push(summary('remaining work', wait.filter(r => r.built)));
       if (quiet < QUIET) {
         const jobs = queuedBehind().join(', ');
@@ -188,6 +194,7 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
     await campfire(lab);
     lines.push('Thornwood stayed cold until approached from the campfire');
   } finally {
+    fightWork.read = null;
     behindWork.observe = false;
     behindWork.slices.length = 0;
     lab.drawing = drawing;

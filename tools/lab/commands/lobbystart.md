@@ -25,6 +25,8 @@ before assigning a difference to a specific cause.
   reports the duration of an individual step, taking the longest step per frame.
   Use `rustcheck --only spareBuild --class mage --webgl2 --boot high --cold` to time
   every piece of the warrior separately, including its mesh uploads.
+- The slowest fight steps list the foe or arena, zero-based generator step and CPU milliseconds.
+  This excludes frames waiting for workers. Use `--profile=measured` to identify the expensive calls.
 - Render includes placing objects, writing draw records and calling the engine. The engine
   span includes submitting work to the graphics driver. Draws include shadows.
 - Warming counts frames with a warm-up in progress. Each skill reports its longest

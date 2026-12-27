@@ -15,12 +15,12 @@
 // building walked into declares its doorway (`addDoorway`) and is culled with no code of its own, held to the frame
 // drawn whole from every stand by `lab village --only sweepWithinBudgets` (`registerCull` below).
 import {
-  Box3, boundsOf, Camera, type DirectionalLight, InstancedMesh, Light, Mesh, Node, Sphere, Vec3, World,
+  Box3, Camera, type DirectionalLight, InstancedMesh, Light, Mesh, Node, Sphere, Vec3, World,
 } from '../engine/api/index.ts';
 import { blendedSolid } from '../core/seeThrough';
 import { hideCellsWhere, isDrawingStill } from './culling';
 import { registerCull } from './culls';
-import { type Behind, collectBehind, isMoving, movesTold, partsBehind, whenMoved } from './behindWalls';
+import { type Behind, collectBehind, doorwayBounds, isMoving, movesTold, partsBehind, whenMoved } from './behindWalls';
 import {
   boxThroughDoor, conesFrom, conesOut, DOORWAY_SPARE, dropCones, fromSill, seenThroughDoor, shutOpenings,
 } from './doorCones';
@@ -127,7 +127,7 @@ function cullOf(kept: Kept, part: Node): Culled {
   if (keptAlways(part) || isMoving(part)) how = 'never';
   else if (holdsKept(part)) how = 'children';
   else {
-    boundsOf(part, _box, true);
+    doorwayBounds(part, _box);
     if (!_box.isEmpty() && !_box.intersectsBox(kept.door.box)) {
       how = { round: _box.getBoundingSphere(new Sphere()), box: _box.clone() };
     }
@@ -207,7 +207,7 @@ function insideOf(door: Doorway, village: Node): { part: Node; round: Sphere }[]
   const visit = (group: Node, deep: number): void => {
     for (const part of group.children) {
       if (keptAlways(part)) continue;
-      boundsOf(part, _box, true);
+      doorwayBounds(part, _box);
       if (_box.isEmpty()) continue;
       if (door.inside.containsBox(_box) && !holdsKept(part)) {
         found.push({ part, round: _box.getBoundingSphere(new Sphere()) });

@@ -11,7 +11,7 @@ import { boundsOf, Box3, type Node, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
 import { CRACK } from '../../../src/data/sunkenTrials';
-import { partsBehind } from '../../../src/world/behindWalls';
+import { doorwayBounds, partsBehind } from '../../../src/world/behindWalls';
 import { holdCullsOff } from '../../../src/world/culls';
 import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { viewMode } from '../../../src/core/renderer';
@@ -61,12 +61,14 @@ function isShown(part: Node): boolean {
 
 /** Every part drawn the culls ask about, with how far it stands out of the box they keep for it. */
 function partsOut(village: Node): { part: Node; out: number }[] {
-  const now = new Box3();
+  const now = new Box3(), door = new Box3();
   return partsBehind(village, () => false).filter(({ part }) => isShown(part)).map(({ part, box }) => {
     boundsOf(part, now.makeEmpty(), true);
+    // A doorway needs the part's full extent, including anything beneath the floor.
+    const outsideDoorBox = reachesOut(doorwayBounds(part, door), now);
     now.min.y = Math.max(now.min.y, 0);
     now.max.y = Math.max(now.max.y, 0);
-    return { part, out: reachesOut(box, now) };
+    return { part, out: Math.max(outsideDoorBox, reachesOut(box, now)) };
   });
 }
 

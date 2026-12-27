@@ -123,7 +123,7 @@ export function casterMaterial(side: Side, shadowSide: Side | null): UnlitMateri
 }
 
 /** The breakable props' shadows of `group` (a biome's) cast as one mesh a side, made as it's built. */
-export function castBreakablesAsOne(group: Node): BreakableShadows {
+export function* castBreakablesAsOne(group: Node): Generator<void, BreakableShadows> {
   let casters: Mesh[] = [];
   let held: Held[] = [];
 
@@ -138,9 +138,8 @@ export function castBreakablesAsOne(group: Node): BreakableShadows {
     held = [];
   };
 
-  const make = (meshes: Mesh[]): void => {
+  const make = (meshes: Mesh[], piecesByMesh: Piece[][]): void => {
     letGo();
-    const piecesByMesh = meshes.map(piecesOf);
     const where = new Map<Piece, Stretch>();
     // (every caster's sphere round all the meshes' boxes: computed from its vertices, the forest's were 13 ms of the
     // frame a run began in, its props rolled)
@@ -190,11 +189,20 @@ export function castBreakablesAsOne(group: Node): BreakableShadows {
     }
   };
 
-  make(castersIn(group));
+  // Expanding the triangle lists for the whole Crypt in one turn held the village up for 14 ms.
+  // The group isn't live yet. Later refreshes still replace the casters in one go.
+  const initial = castersIn(group);
+  const pieces: Piece[][] = [];
+  for (const mesh of initial) {
+    if (!import.meta.env.SSR && pieces.length % 8 === 0) yield;
+    pieces.push(piecesOf(mesh));
+  }
+  if (!import.meta.env.SSR) yield;
+  make(initial, pieces);
   return {
     refresh() {
       const meshes = castersIn(group);
-      if (!stillHeld(held, meshes)) make(meshes);
+      if (!stillHeld(held, meshes)) make(meshes, meshes.map(piecesOf));
       showStretches();
     },
   };

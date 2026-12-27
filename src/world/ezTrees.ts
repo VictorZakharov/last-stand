@@ -140,6 +140,18 @@ export const TREE_KINDS: TreeGrow[] = [
   { preset: 'Oak Large', seed: 23399, sections: [10, 5, 3], segments: [8, 4, 3], leaves: 0.7, leafSize: 2.2, trunk: 3.2, crownStart: 0.85, girth: 2.4, levels: 2, bark: 14 },
 ];
 
+/** the dead trees, grown by ez-tree bare and crooked: those beyond the wall, two kinds in turn, and the small ones in the
+ *  play area (their trunks thicker: an arrow at a thin one slips past) */
+export const DEAD_TREES: Grow[] = [
+  { preset: 'Oak Medium', seed: 811, sections: [8, 4, 2, 1], segments: [7, 4, 3, 3], leaves: 0.01, gnarl: 0.2, limbs: 1.8 },
+  { preset: 'Ash Medium', seed: 2207, sections: [8, 4, 2, 1], segments: [7, 4, 3, 3], leaves: 0.01, gnarl: 0.2, limbs: 1.8 },
+];
+export const SMALL_DEAD: Grow = {
+  preset: 'Oak Medium', seed: 4401, sections: [8, 4, 2, 1], segments: [7, 4, 3, 3], leaves: 0.01, gnarl: 0.2, girth: 3.4,
+  trunk: 2.2, crownStart: 0.7, limbs: 1.8,
+};
+export const CRYPT_TREES = [SMALL_DEAD, ...DEAD_TREES];
+
 /** A kind grown (once for each way of growing it: the village shares the forest's). */
 export function growTree(g: Grow): TreeKind {
   const key = JSON.stringify(g);

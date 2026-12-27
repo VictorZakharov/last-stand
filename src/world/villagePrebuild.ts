@@ -16,7 +16,7 @@ import type { PictureKey } from './roomPack/pack';
 import { picturesOf, unpackSteps } from './roomPack/unpack';
 import { builtInSlices } from '../entities/models/steps';
 import { keepShadowsOnly } from './culling';
-import { seedGrownTree, seedThinnedLeaves, TREE_KINDS } from './ezTrees';
+import { CRYPT_TREES, seedGrownTree, seedThinnedLeaves, TREE_KINDS } from './ezTrees';
 import { seedSimpleTree } from './simpleTrees';
 import { seedFountainStone } from './fountainStone';
 import { seedFireRingGeometry } from './fireRing';
@@ -160,6 +160,7 @@ export function* applyPrebuiltVillagePropsSteps(): Generator<void, void, undefin
     if (step.done) { unpacked = step.value as VillagePropsPayload; break; }
     yield;
   }
+  unpacked.cryptTrees.forEach((kind, i) => seedGrownTree(CRYPT_TREES[i], kind));
   unpacked.treeKinds.forEach((entry, k) => {
     seedGrownTree(TREE_KINDS[entry.index], entry.kind);
     seedThinnedLeaves(entry.kind.leaves, LEAVES_NEAR.keep, LEAVES_NEAR.grow, k + 1, entry.thinNear);
