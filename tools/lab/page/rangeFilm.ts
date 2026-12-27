@@ -1,6 +1,7 @@
 // `lab range --film`: its walks filmed at the game's own speed, a clip a scenario and view (`node/sceneFilm.mjs`), so
 // a change to how he turns is judged moving: a leg that left the ground a few frames late reads as nothing in a still.
 // Nothing is measured here. With `--ab` the other side's clips stand beside this one's by their names.
+import { asFrame } from './clipFrame';
 import { rangeWalk } from './range';
 import type { Lab, Pictured, ViewName } from './lab';
 import { showOverlays, showPanels } from '../../../src/core/renderer';
@@ -13,23 +14,8 @@ const VIEWS: ViewName[] = ['left', 'front'];
 /** where every walk starts, as the measure's do: open ground */
 const START: [number, number] = [14, 17];
 
-/** A clip's frame: this tall, a JPEG (whole and as PNGs, two walks' pictures were too large to hand back at once). */
+/** how tall a clip's frame is */
 const TALL = 540;
-const QUALITY = 0.92;
-
-/** A picture made a clip's frame. */
-async function asFrame(picture: Pictured): Promise<Pictured> {
-  const [tile] = picture.tiles;
-  const image = new Image();
-  image.src = tile.png;
-  await image.decode();
-  const canvas = document.createElement('canvas');
-  canvas.height = TALL;
-  canvas.width = Math.round((image.width / image.height) * TALL);
-  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const { width, height } = canvas;
-  return { ...picture, tiles: [{ ...tile, png: canvas.toDataURL('image/jpeg', QUALITY), width, height }] };
-}
 
 /** The scenarios filmed by name, each view's pictures under a label of its own (`<scenario>_<view>-<frame>`). */
 export async function filmWalks(lab: Lab, scenarios: string[]): Promise<Pictured[]> {
@@ -50,7 +36,7 @@ export async function filmWalks(lab: Lab, scenarios: string[]): Promise<Pictured
     // (made small a leg at a time: held whole, a walk's pictures took the browser down)
     for (const leg of rangeWalk(scenario)) {
       await lab.step(leg.frames, leg.input, picture);
-      kept.push(...await Promise.all(taken.map(asFrame)));
+      kept.push(...await Promise.all(taken.map((picture) => asFrame(picture, TALL))));
       taken = [];
     }
   }

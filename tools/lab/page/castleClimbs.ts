@@ -14,9 +14,13 @@ import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 import { reaches, walkPath } from '../../../src/world/walkPath';
 import { viewMode, type ViewMode } from '../../../src/core/renderer';
 import { screenArea, type Lab, type Pictured, type Report } from './lab';
+import { asFrame } from './clipFrame';
 import { goInto, placeAt } from './roomsEntered';
 import { unposed } from './unposed';
 import { viewBy } from './villageHallCull';
+
+/** how tall a film's frame is */
+const FILM_TALL = 720;
 
 /** What `lab castleclimbs` takes: only the rides whose name has `only` in it, all pictured with `pictures`, each other
  *  frame of them the whole screen with `film`. */
@@ -235,7 +239,10 @@ async function taken(lab: Lab, ride: Ride, parts: Map<string, Part>, options: Ca
       goTo(toX + stray * STRAY * 0.5, toZ, ride.floorTo);
       orderedAt = now;
     }
-    if (film && frame % 2 === 0) read.pictures.push(await lab.screenNow(`${ride.name}-${frame / 2}`, []));
+    if (film && frame % 2 === 0) {
+      const shown = await lab.screenNow(`${ride.name}-${frame / 2}`, []);
+      read.pictures.push(await asFrame(shown, FILM_TALL));
+    }
     if (pictures && now - picturedAt >= PICTURED_EACH) {
       picturedAt = now;
       const feet = G.player.obj.position;
