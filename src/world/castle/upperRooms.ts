@@ -29,6 +29,7 @@ export function* furnishAbove(yard: Yard, shell: Shell, stock: Stock): Generator
     pieceIn('keep ' + room.name);
     const steps = room(yard, shell);
     if (room === pagesRoom || room === guestRoom) yield* withDecor(yard, stock, room === pagesRoom ? 'pages' : 'guests', steps);
+    else if (room === castellanChamber) yield* withDecor(yard, stock, 'castellan', steps);
     else yield* steps;
     yield;
   }

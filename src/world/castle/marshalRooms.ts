@@ -15,7 +15,7 @@ import { bathCanopy, dressingBench, longGlass } from './comforts';
 import { arras } from './curtains';
 import { chair, chest, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
-import { breast, fireplace } from './hearths';
+import { breast, fireplace } from './keepFire';
 import { board, fine, framed, turned } from './joinery';
 import type { FloorShell } from './keep';
 import { add, pole, type Yard } from './kit';

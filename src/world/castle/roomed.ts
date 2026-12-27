@@ -29,6 +29,16 @@ function instanced(piece: Node): boolean {
 /** how tall a piece is that may hide him, how low what stands on the floor begins, and how near a wall's face it stands (m) */
 const TALL = 1.45, STANDS = 0.5, BY_WALL = 0.45;
 
+function pieceBox(piece: Node): Box3 {
+  const bounds = piece.userData.keepBounds;
+  if (!bounds) return boundsOf(piece);
+  delete piece.userData.keepBounds;
+  const box = new Box3();
+  box.min.fromArray(bounds);
+  box.max.fromArray(bounds, 3);
+  return box.translate(piece.parent!.position);
+}
+
 /** `piece` one that goes as it hides him wherever in its room it stands, as those against a wall do: a column the camera stands
  *  in behind him (its near faces gone, it was two bright rings across the view). */
 export function hidesNobody(piece: Node): void { piece.userData.hidesNobody = true; }
@@ -43,11 +53,13 @@ function all<T>(steps: Generator<void, T>): T {
 }
 
 export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
-  return all(tallPiecesSteps(plan, parent));
+  parent.updateMatrixWorld(true);
+  return all(tallPiecesSteps(plan, parent, new Map()));
 }
 
-export function* tallPiecesSteps<Id extends string>(plan: FloorPlan<Id>, parent: Node, boxes = new Map<Node, Box3>()): Generator<void, Gathered<Id>[]> {
-  parent.updateMatrixWorld(true);
+/** The keep has already updated both storeys in castingSteps. No transforms
+ *  change between that pass and gathering pieces under identity nodes. */
+export function* tallPiecesSteps<Id extends string>(plan: FloorPlan<Id>, parent: Node, boxes: Map<Node, Box3>): Generator<void, Gathered<Id>[]> {
   let count = 0;
   yield;
   const found: Gathered<Id>[] = [];
@@ -56,7 +68,7 @@ export function* tallPiecesSteps<Id extends string>(plan: FloorPlan<Id>, parent:
     const { hidesNobody: anywhere, mergeApart, mergeWithin, noMerge, noBake } = piece.userData;
     // (a bed he can lie on is kept apart for its outline, and stands still all the same)
     if (mergeApart || (noMerge && !mergeWithin) || noBake || (piece as PointLight).isPointLight) continue;
-    const box = boxes.get(piece) ?? boundsOf(piece);
+    const box = boxes.get(piece) ?? pieceBox(piece);
     boxes.set(piece, box);
     if (box.isEmpty()) continue;
     const up = box.min.y > UPPER.top - LET_IN / 2;
@@ -75,11 +87,11 @@ export function* tallPiecesSteps<Id extends string>(plan: FloorPlan<Id>, parent:
 /** The still pieces straight under `parent` put under a node for each place of either floor (what bears the upper floor,
  *  and hangs from it, is the lower's). */
 export function gatherPlaces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
-  return all(gatherPlacesSteps(plan, parent));
+  parent.updateMatrixWorld(true);
+  return all(gatherPlacesSteps(plan, parent, new Map()));
 }
 
-export function* gatherPlacesSteps<Id extends string>(plan: FloorPlan<Id>, parent: Node, boxes = new Map<Node, Box3>()): Generator<void, Gathered<Id>[]> {
-  parent.updateMatrixWorld(true);
+export function* gatherPlacesSteps<Id extends string>(plan: FloorPlan<Id>, parent: Node, boxes: Map<Node, Box3>): Generator<void, Gathered<Id>[]> {
   let count = 0;
   yield;
   const places = new Map<string, Gathered<Id>>();
@@ -87,7 +99,7 @@ export function* gatherPlacesSteps<Id extends string>(plan: FloorPlan<Id>, paren
     if (++count % 12 === 0) yield;
     const { mergeApart, noMerge, noBake } = piece.userData;
     if (mergeApart || noMerge || noBake || (piece as PointLight).isPointLight || instanced(piece)) continue;
-    const box = boxes.get(piece) ?? boundsOf(piece);
+    const box = boxes.get(piece) ?? pieceBox(piece);
     if (box.isEmpty()) continue;
     const up = box.max.y > UPPER.top + LET_IN || box.min.y > UPPER.top - LET_IN / 2;
     const place = placeOf(plan, box, up)?.id;

@@ -7,6 +7,7 @@ import {
 import { perfClock } from '../core/perfClock';
 import { setAdaptScale } from '../core/renderer';
 import { trimShadowCasters } from './culling';
+import { pieceIn } from './pieceNamed';
 import { bakeStaticShadows, type BiomeLook } from './props';
 import { bakeStaticShadowsSteps } from './shadowBake';
 import { mergeRoomSteps, type Room } from './rooms';
@@ -96,13 +97,22 @@ export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefi
   const done = room.group.userData.stillDone === true;
   yield;
   const castle = room.id === 'castle' || room.id === 'castleKeep';
-  if (!done && castle) yield* inTurns(bakeStaticShadowsSteps(room.group, true, true), 2);
+  if (!done && room.id === 'castleKeep') {
+    pieceIn('keep shadows');
+    for (const _ of bakeStaticShadowsSteps(room.group, true, true)) yield;
+  } else if (!done && castle) yield* inTurns(bakeStaticShadowsSteps(room.group, true, true), 2);
   else if (!done) bakeStaticShadows(room.group, true);
   yield;
   trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
   room.prepareCasters?.();
   yield;
-  if (!done) yield* inTurns(mergeRoomSteps(room.group, castle), castle ? 2 : MERGE_TURN_MS);
+  if (!done && room.id === 'castleKeep') {
+    // The outer scheduler shares the frame with gameplay. A fresh inner
+    // timer on each resume could consume the whole allowance a second time.
+    pieceIn('keep merge');
+    for (const _ of mergeRoomSteps(room.group, true)) yield;
+    pieceIn('keep freeze');
+  } else if (!done) yield* inTurns(mergeRoomSteps(room.group, castle), castle ? 2 : MERGE_TURN_MS);
   yield;
   room.group.visible = false;
   room.group.matrixAutoUpdate = false;

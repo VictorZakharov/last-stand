@@ -7,7 +7,7 @@ import { windowSeat } from './chamberPieces';
 import { arras } from './curtains';
 import { chair, settle, stool } from './furniture';
 import { tapestry } from './hangings';
-import { breast, fireplace } from './hearths';
+import { breast, fireplace } from './keepFire';
 import type { FloorShell } from './keep';
 import type { Yard } from './kit';
 import { hungOn, passed, stood } from './place';

@@ -1,10 +1,11 @@
 // The keep's fireplaces: a carved stone surround with its mantel, the iron before it and the logs on it, the hood over it
-// (on the wall's own node, cut away with the wall) and the fire itself (world/fire.ts).
+// (on the wall's own node, cut away with the wall). The living flame is in keepFire.ts.
+import { HALL, INSIDE, KEEP_PLACES } from '../../data/castleKeep';
 import { valueNoise3 } from '../../core/patterns';
-import { Node, Vec3, type PointLight } from '../../engine/api/index.ts';
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { buildFire } from '../fire';
+import { buildPiece } from './place';
 import { standing } from '../solids';
 import { log } from './coals';
 export { log, bowlOfCoals } from './coals';
@@ -176,10 +177,23 @@ function onMantel(node: Node, mats: CastleMats, wide: number, what: Mantel): voi
   chamberstick(node, mats, half * 0.02, MANTEL, 0.76, 0.1);
 }
 
-/** A fireplace in a wall's face (its frame: the face at z = 0, the room to +z), lit. */
-export function fireplace(yard: Yard, name: string, x: number, z: number, turn: number, wide: number, lit: PointLight, bright: number, what: Mantel): Node {
-  const { mats, group, updaters } = yard;
+export const GREAT_HEARTH = ['great hearth', -HALL.half, KEEP_PLACES.hearth[1], Math.PI / 2, 1.9] as const;
+export const OVEN_HEARTH = ['kitchen hearth', -INSIDE.x, KEEP_PLACES.oven[1], Math.PI / 2, 2.1] as const;
+
+/** The cauldron, light and fire are attached on the page after the collision projection. */
+export function hearth(yard: Yard, name: string, x: number, z: number, turn: number, wide: number, what: Mantel): Node {
   const node = at(yard, name, x, z, turn);
+  if (!buildPiece(node, yard.mats, (root, mats) => stone(root, mats, wide, what, x, z), {})) return node;
+  if (node.userData.keepCircles) {
+    yard.obstacles.push(...node.userData.keepCircles);
+    delete node.userData.keepCircles;
+  } else standing(node, yard.group, yard.obstacles);
+  if (what === 'crocks') delete node.userData.keepBounds;
+  node.updateMatrix();
+  return node;
+}
+
+function stone(node: Node, mats: CastleMats, wide: number, what: Mantel, x: number, z: number): void {
   if (what === 'crocks') plainSurround(node, mats, wide);
   else surround(node, mats, wide);
   irons(node, mats, wide);
@@ -187,13 +201,6 @@ export function fireplace(yard: Yard, name: string, x: number, z: number, turn: 
   for (const [ax, ay, az, bx, by, bz] of laid) log(node, mats, V(ax * wide, ay, az), V(bx * wide, by, bz), 0.068);
   coalBed(node, mats, wide, 0.131, 0.44, Math.round(Math.abs(x * 13 + z * 7)) + 3);
   onMantel(node, mats, wide, what);
-  node.updateMatrix();
-  standing(node, group, yard.obstacles);
-  buildFire(group, {
-    at: V(0, 0.26, 0.46).applyMatrix4(node.matrix), radius: 0.36, height: 0.8, dish: 0.04, clearance: 1.05, light: lit,
-    intensity: bright, smoke: 0.3, smokeColour: 0x4a443e, embers: 2.5, glow: 0.8,
-  }, updaters);
-  return node;
 }
 
 /** A chimney's hood over a fireplace, on the wall's own node, its room's floor at `floor` and its ceiling `high` over that:

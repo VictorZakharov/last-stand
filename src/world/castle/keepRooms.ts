@@ -20,7 +20,7 @@ import { banner } from './fittings';
 import { roundTable } from './furniture';
 import { armouryStock, kitchenDresser, tables } from './hallDecor';
 import { candleRing, marshalsSeat } from './hallPieces';
-import { breast, fireplace } from './hearths';
+import { breast, fireplace, GREAT_HEARTH, OVEN_HEARTH } from './keepFire';
 import { LEFT } from './innerWalls';
 import { board, framed, frieze, relief, turned } from './joinery';
 import type { Shell } from './keep';
@@ -89,7 +89,7 @@ function* hall(yard: Yard, shell: Shell): Generator<void> {
   yield* tables(yard);
   yield;
   const [hx, hz] = KEEP_PLACES.hearth;
-  fireplace(yard, 'great hearth', -HALL.half, hz, Math.PI / 2, 1.9, lamp(yard, HEARTH_LIGHT, hx + 1.75, 2.05, hz, true), HEARTH_LIGHT.intensity, 'plate');
+  fireplace(yard, ...GREAT_HEARTH, lamp(yard, HEARTH_LIGHT, hx + 1.75, 2.05, hz, true), HEARTH_LIGHT.intensity, 'plate');
   yield;
   breast(shell.inner.west, 0, 1.9, HALL.high, mats, { over: {
     wall: shell.above.west, stump: framed(shell.storey, -HALL.half, 0, 0, Math.PI / 2), from: UPPER.top, left: LEFT.inner,
@@ -116,7 +116,7 @@ function* kitchen(yard: Yard, shell: Shell): Generator<void, Node> {
   const { mats, group } = yard;
   const [ox, oz] = KEEP_PLACES.oven;
   const lit = lamp(yard, OVEN_LIGHT, ox + 2.1, 1.5, oz + 1.1);
-  const hearth = fireplace(yard, 'kitchen hearth', -INSIDE.x, oz, Math.PI / 2, 2.1, lit, OVEN_LIGHT.intensity, 'crocks');
+  const hearth = fireplace(yard, ...OVEN_HEARTH, lit, OVEN_LIGHT.intensity, 'crocks');
   yield;
   cauldron(hearth, mats, 0.95);
   breast(shell.sides.west, -oz, 2.1, HALL.sideHigh, mats, { bare: true });

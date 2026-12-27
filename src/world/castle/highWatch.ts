@@ -19,7 +19,7 @@ import { cheese, crock, loaf } from './food';
 import { chair, chest, cot, press, roundTable, settle, stool, table } from './furniture';
 import { hallBench } from './hallPieces';
 import { tapestry } from './hangings';
-import { breast, fireplace } from './hearths';
+import { breast, fireplace } from './keepFire';
 import { board, fine, framed, turned } from './joinery';
 import type { FloorShell } from './keep';
 import { add, drum, pole, type Yard } from './kit';

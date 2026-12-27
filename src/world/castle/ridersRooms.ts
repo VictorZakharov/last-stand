@@ -14,7 +14,7 @@ import { placeBoard } from './boardAhead';
 import { pieceIn } from '../pieceNamed';
 import { chair, stool } from './furniture';
 import { hallBench } from './hallPieces';
-import { breast, fireplace } from './hearths';
+import { breast, fireplace } from './keepFire';
 import type { Shell } from './keep';
 import type { Yard } from './kit';
 import { passed, stood } from './place';

@@ -62,7 +62,14 @@ export const LET_GO_FAR = 10;
 
 /** each scene's meshes (by its scene's room, `sceneOf`) and how many of them were handed over since it was held;
  *  `stale` once its folk have seated something, listed again (`listed`) at the next hand-over */
-const handing = new Map<RoomId, { meshes: Mesh[]; handed: number; listed: Set<Mesh>; stale: boolean }>();
+interface Handing {
+  meshes: Mesh[];
+  handed: number;
+  listed: Set<Mesh>;
+  stale: boolean;
+  listing?: Node[];
+}
+const handing = new Map<RoomId, Handing>();
 /** the scenes made ready since they were last held: built, handed over, their folk seated and pipelines compiled
  *  (game/rooms.ts `roomComing`) */
 const ready = new Set<RoomId>();
@@ -80,6 +87,7 @@ let heldInto: RoomId | null = null;
 /** Keep optional battle compilation out of the castle's build and upload. Holding E may
  *  have no walk, and a cancelled hold must let compilation resume on its own. */
 let castleHeldUntil = 0;
+let keepHeldUntil = 0;
 export const buildingWard = (): boolean => opening.has('castle') || opening.has('castleKeep') ||
   G.arena?.room === 'castle' ||
   (!ready.has('castle') && (goingInto === 'castle' || perfClock.now() < castleHeldUntil));
@@ -145,6 +153,7 @@ export function* folkOf(id: RoomId): FolkSteps {
 export const HELD_FRAMES: { into: RoomId; built: number; handed: number }[] = [];
 /** House `id`'s scene's meshes handed to the engine for `ms` more: whether all of them are. */
 function handSome(at: RoomId, ms: number): boolean {
+  const from = perfClock.now();
   const room = G.arena.rooms[at];
   if (!room) return false;
   let state = handing.get(at);
@@ -154,19 +163,28 @@ function handSome(at: RoomId, ms: number): boolean {
   }
   // (and what was seated since it was listed: the Homestead's bust, seated after its room was listed, was 16 meshes,
   // 5 materials and a map met by the engine in one frame, 26 to 28 ms of its records on the 4080, `lab walkup`)
-  if (state.stale && (!state.meshes.length || at !== 'castleKeep' || seatings.get(at)?.done)) {
-    const listed = state.listed;
-    const meshes = state.meshes;
+  if (!state.listing && state.stale && (!state.meshes.length || at !== 'castleKeep' || seatings.get(at)?.done)) {
     const roots = room.arrivalUploads?.([...room.group.children]) ?? [room.group];
-    for (const root of roots) root.traverse((part) => {
-      if ((part as Mesh).isMesh && !listed.has(part as Mesh)) {
-        listed.add(part as Mesh);
-        meshes.push(part as Mesh);
-      }
-    });
+    state.listing = roots.slice().reverse();
+    // Seating may attach more meshes during the walk. Mark the listing
+    // current at its start so a later addition still triggers a final pass.
     state.stale = false;
   }
-  const from = perfClock.now();
+  if (state.listing) {
+    const stack = state.listing;
+    let count = 0;
+    while (stack.length) {
+      const part = stack.pop()!;
+      if ((part as Mesh).isMesh && !state.listed.has(part as Mesh)) {
+        state.listed.add(part as Mesh);
+        state.meshes.push(part as Mesh);
+      }
+      for (let i = part.children.length - 1; i >= 0; i--) stack.push(part.children[i]);
+      if (++count % 128 === 0 && at === 'castleKeep' && perfClock.now() - from >= ms) return false;
+    }
+    state.listing = undefined;
+    if (state.stale && seatings.get(at)?.done) return false;
+  }
   while (state.handed < state.meshes.length && perfClock.now() - from < ms) {
     AHEAD.prepare?.([state.meshes[state.handed]]);
     state.handed++;
@@ -179,8 +197,8 @@ function handSome(at: RoomId, ms: number): boolean {
  *  (`shared`: a house loaded near its door, in what a frame leaves): the pieces built and meshes handed this call. */
 function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   const at = sceneOf(id);
-  const build = G.arena.roomBuild(at);
   const from = perfClock.now();
+  const build = G.arena.roomBuild(at);
   if (build) {
     const before = build.pieces;
     build.step(budget);
@@ -192,13 +210,13 @@ function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   const before = handing.get(at)?.handed ?? 0;
   // (its folk seated beside the hand-over, each its share of the frame: seated once all was handed over, the
   // library's Hollis was 0.23 to 0.38 s and the Homestead's hand-over 0.15 s past a door's hold, under its bar: #1522)
-  const ms = Math.max(HANDING_MS, budget.ms);
+  const ms = at === 'castleKeep' && budget.ms > 0 ? budget.ms : Math.max(HANDING_MS, budget.ms);
   const sharing = at === 'castleKeep' && !seatings.get(at)?.done;
   if (!G.arena.rooms[at]?.painting) handSome(at, sharing ? ms / 2 : ms);
   const handed = perfClock.now();
   let seated = false;
   const seatMs = at === 'castleKeep' ? Math.max(0, ms - (handed - held)) : ms;
-  for (const room of roomsOfScene(at)) seated = seatSome(room, seatMs) || seated;
+  if (seatMs > 0) for (const room of roomsOfScene(at)) seated = seatSome(room, seatMs) || seated;
   const state = handing.get(at);
   if (seated && state) state.stale = true;
   if (at === 'castleKeep') rememberKeepReady();
@@ -313,6 +331,7 @@ export function roomWhileHeld(into: RoomId, walking = false): void {
   // A keyboard walk, map click and hold can all point at the keep. Only one
   // queue should drive its builder, and it should run outside the input tick.
   if (into === 'castleKeep' && G.arena.room === 'castle' && !opening.size && !document.hidden) {
+    if (!walking) keepHeldUntil = perfClock.now() + 100;
     prepareKeep();
     return;
   }
@@ -340,7 +359,7 @@ export const roomReady = (id: RoomId): boolean => ready.has(sceneOf(id)) && G.ar
 export function roomHanded(id: RoomId): boolean {
   if (id === 'castleKeep' && !seatings.get(id)?.done) return false;
   const state = handing.get(sceneOf(id));
-  return !!state && !state.stale && state.handed >= state.meshes.length;
+  return !!state && !state.listing && !state.stale && state.handed >= state.meshes.length;
 }
 
 /** Once both floors and their people have been uploaded and all outstanding
@@ -359,7 +378,11 @@ export async function uploadKeep(pause: () => Promise<void>, ms: number): Promis
   while (!handSome('castleKeep', ms)) await pause();
 }
 /** House `id`'s scene made ready (`roomComing`). */
-export function roomMadeReady(id: RoomId): void { ready.add(sceneOf(id)); }
+export function roomMadeReady(id: RoomId): void {
+  const at = sceneOf(id);
+  ready.add(at);
+  if (at === 'castleKeep') roomBuildShare.set(at, 1);
+}
 /** House `id`'s scene opening under its bar (`on`), or no longer: never let go meanwhile. */
 export function roomOpening(id: RoomId, on: boolean): void {
   if (on) opening.add(sceneOf(id));
@@ -414,8 +437,17 @@ function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
 
 let mapWasOpen = false;
 let keepIdle = false;
-/** Lab counter for work in message tasks between game ticks. */
-export let keepWorkMs = 0;
+/** Lab counters for work in message tasks between game ticks. */
+export const keepWork = { build: 0, hand: 0, seat: 0, slices: 0 };
+let keepDeadline = 0;
+let resumeKeep: (() => void) | undefined;
+
+/** Share one deadline across the game tick and all the message tasks that
+ *  follow it. Leave room for the last indivisible piece and the next paint. */
+export function beginKeepFrame(start: number): void {
+  keepDeadline = start + 15;
+  resumeKeep?.();
+}
 
 /** Spare browser time between courtyard frames, including when the GPU
  *  limits the frame rate. Never queue work behind a press or another room. */
@@ -431,6 +463,19 @@ export function prepareKeep(): void {
   // the main thread busy even when each individual task is short.
   const channel = new MessageChannel();
   const door = HOUSES.castleKeep.back!;
+  let lastSlice = -Infinity;
+  const post = () => channel.port2.postMessage(0);
+  // If the GPU is behind, a frame can take several turns to arrive.
+  // Also make progress if the game loop is suspended under a loading bar.
+  const afterFrame = () => {
+    const timeout = setTimeout(wake, 20);
+    function wake() {
+      clearTimeout(timeout);
+      resumeKeep = undefined;
+      post();
+    }
+    resumeKeep = wake;
+  };
   channel.port1.onmessage = () => {
     const arriving = opening.size === 1 && opening.has('castle');
     if (G.arena !== arena || (arriving ? arena.roomIsBuilt('castleKeep') : arena.room !== 'castle' || opening.size > 0) ||
@@ -441,14 +486,28 @@ export function prepareKeep(): void {
       return;
     }
     const hero = G.player.pos;
-    const exploring = !arriving && atDoor !== 'castleKeep' && goingInto !== 'castleKeep' &&
+    const now = perfClock.now();
+    const holding = now < keepHeldUntil;
+    const exploring = !arriving && !holding && goingInto !== 'castleKeep' &&
       Math.hypot(hero.x - door.x, hero.z - door.z) > 30;
-    const did = stepRoom('castleKeep', { ms: arriving || exploring ? 1 : 2, most: 64 });
-    if (import.meta.env.DEV) keepWorkMs += did.parts.build + did.parts.hold + did.parts.hand + did.parts.seat;
-    if (arriving) setTimeout(() => channel.port2.postMessage(0), 4);
-    else if (exploring) setTimeout(() => channel.port2.postMessage(0), 8);
-    else if (did.built || did.handed) channel.port2.postMessage(0);
-    else setTimeout(() => channel.port2.postMessage(0), 4);
+    const left = keepDeadline - now;
+    if (!arriving && !holding && left < 0.5 && now - lastSlice < 12) {
+      afterFrame();
+      return;
+    }
+    const ms = arriving || exploring ? 1 : 2;
+    const did = stepRoom('castleKeep', { ms, most: 64 });
+    lastSlice = perfClock.now();
+    if (import.meta.env.DEV) {
+      keepWork.build += did.parts.build;
+      keepWork.hand += did.parts.hold + did.parts.hand;
+      keepWork.seat += did.parts.seat;
+      keepWork.slices++;
+    }
+    if (arriving) setTimeout(post, 4);
+    else if (!holding && lastSlice >= keepDeadline - (exploring ? 4 : 0.5)) afterFrame();
+    else if (did.built || did.handed) post();
+    else setTimeout(post, 4);
   };
   channel.port2.postMessage(0);
 }

@@ -128,11 +128,16 @@ export class RoomLadder {
     for (let at = this.turn; at < this.copies.length; at += ROOM_LADDER.turns) stepCopies(this.copies[at], eye);
     for (let at = this.turn; at < this.meshes.length; at += ROOM_LADDER.turns) {
       const one = this.meshes[at];
+      // Once the upload allowance is gone, an untouched mesh can only
+      // draw its original geometry. Avoid resolving a moving body's world
+      // matrix just to discover there is no alternative to select.
+      if (!hands && !one.fewer.length) continue;
       const want = ROOM_LADDER.on ? rungAt(one.rung, distanceTo(one, eye), one.still ? 'hand' : 'own') : 0;
       if (want === 0 && one.rung === 0) continue;
       // (its points moved since it was found: a cloth's, a face's as it talks. It's drawn whole)
       const moved = one.whole.attributes.position.version !== one.points;
       hands -= this.draw(one, moved ? 0 : want, hands, until);
+      if (hands && until !== Infinity && perfClock.now() >= until) hands = 0;
     }
   }
 
@@ -161,17 +166,19 @@ export class RoomLadder {
     this.found = true;
     const known = new Set<Mesh>([...this.meshes, ...this.copies].map(({ mesh }) => mesh));
     under.updateMatrixWorld(true);
-    const fresh: Mesh[] = [];
-    under.traverse((node) => {
-      const mesh = node as Mesh;
-      if (mesh.isMesh && !known.has(mesh)) fresh.push(mesh);
-    });
     // A company shares hand and uniform shapes. Their local bounds are identical,
     // but each placement still gets its own world box and distance choice.
     const measured = new Set<Geometry>();
-    for (const [k, mesh] of fresh.entries()) {
-      this.take(mesh, measured);
-      if (k % FOUND_AT_ONCE === FOUND_AT_ONCE - 1) yield;
+    const stack = [under];
+    let count = 0;
+    while (stack.length) {
+      const node = stack.pop()!;
+      const mesh = node as Mesh;
+      if (mesh.isMesh && !known.has(mesh)) this.take(mesh, measured);
+      for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+      // Include empty joints and groups in the slice. Listing both floors
+      // synchronously before the first yield bypassed the walk's budget.
+      if (++count % FOUND_AT_ONCE === 0) yield;
     }
   }
 

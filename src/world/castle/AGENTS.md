@@ -305,17 +305,14 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`, `roomSight.ts`,
   `roseGlass.ts`, `rugPainting.ts`: the keep's shell, what goes for the camera, its lamps, its outside: read
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
-- `keepRoom.ts` reports both floors under the opening bar. The upstairs folk attach below an existing
-  storey. Upload scenery alongside seating, then list both floors again for the additions.
-  `decorWorker.ts` builds detached furnishings for the lower rooms, riders, pages, guests,
-  linen storage and galleries. For new rooms separate static placements from live lights,
-  animation and games. Replay the same generator in the worker and page with a unique section.
-  Match by section, placement order and name. Project fixed collision hulls on the worker in
-  floor coordinates and reject mismatched placements. Keep moving seats on the page and register fixed seats
-  against the live collision circles. A late worker must never hold the door open.
-  Send small batches of whole props. A shared vertex buffer alone still left thousands of
-  node records for one message callback to unpack. Start indoor workers after the garden batch.
-  Take available batches before hall placement and again before dressing. Check both counts.
+- `keepRoom.ts` uploads scenery while seating folk. Rescan both floors for additions under the storey.
+  `decorWorker.ts` builds static furniture and hearths. Replay placements on the page by section,
+  order and name. Reject mismatches. Measure bounds and collision hulls in floor coordinates
+  before merging siblings. Keep overhead groups separate, moving seats and lights live, and
+  fixed seats linked to their collision circles. A late worker must never hold the door open.
+  Send small batches of whole props to bound unpack time. Start workers between yard and garden.
+  Take batches before hall placement and again before dressing. Check both counts and the
+  keep's outfit count. Queue its clothing behind the ward's so each gets the correct uniforms.
   A late hall batch left 40 ms of work on one walking frame. Use shelveAsOneSteps for large
   bookcases. Wrap only static geometry, e.g. the linen table before Nell's moving sheet.
   Transfer interactive assemblies together when they share object references. The chessboard
@@ -324,7 +321,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.
-  Beyond 30 m from the keep door, pause between speculative slices until the door is selected.
+  Share the frame deadline with gameplay. Stop earlier when exploring beyond 30 m.
   In 00MG-8H8E and 7P92-WN1M the same first five seconds after arrival averaged about 21 ms
   of CPU per frame. Compare the lab's First walk line as well as gaps and press to first frame.
   Inspect Walk # for each spike. If keep work dominates, split the named generator at prop
@@ -426,7 +423,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
   Reset the worker inactivity timer on each batch. The court lane can take over 12 s to return all five.
   Build the stores and bread oven before the mews in both paths. Use coals.ts for logs in workers, as
-  hearths.ts imports the live fire. The six bunches of herbs alone once took 26 ms on the page.
+  keepFire.ts imports the live fire. The six bunches of herbs alone once took 26 ms on the page.
   The court starts with the watch fire and well. Leave the flame, smoke and light on the page.
   Walls then garden masonry share one, court, towers, market, mews and woods another, terrain then gates then quarters the third.
   Pack the keep exterior with quarters and restore its root for the swinging door and banners built on the page.

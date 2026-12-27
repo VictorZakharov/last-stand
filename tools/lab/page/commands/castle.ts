@@ -298,11 +298,12 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       const before = fights();
       G.player.walkTo = new Vec3(x, 0, z);
       let last = browser.realNow();
-      const between: number[] = [];
+      const between: (typeof ahead.keepWork)[] = [];
       while (objectNear()?.id !== door && G.player.walkTo && frames < 900) {
-        const started = ahead.keepWorkMs;
+        const { build, hand, seat, slices } = ahead.keepWork;
         last = await liveStep(last);
-        between.push(ahead.keepWorkMs - started);
+        between.push({ build: ahead.keepWork.build - build, hand: ahead.keepWork.hand - hand,
+          seat: ahead.keepWork.seat - seat, slices: ahead.keepWork.slices - slices });
         frames++;
       }
       G.player.walkTo = null;
@@ -314,10 +315,15 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
         const sample = ticks[i - 1];
         const stages = sample ? ['player ' + (sample.stages.player ?? 0).toFixed(1),
           'arena ' + (sample.stages.arena ?? 0).toFixed(1), 'rnd ' + sample.rnd.toFixed(1)] : ['unmeasured'];
+        const { build, hand, seat, slices } = between[i];
+        const keep = build + hand + seat;
         lines.push('Walk #' + (i + 1) + ' gap ' + gap.toFixed(1) + ', tick ' + tick.toFixed(1) +
-          ' (' + stages.join(', ') + '), keep ' + between[i].toFixed(1) + ', other ' + (gap - tick
-            - between[i]).toFixed(1));
+          ' (' + stages.join(', ') + '), keep ' + keep.toFixed(1) + ' (' + slices + ' slices, build ' +
+          build.toFixed(1) + ', hand ' + hand.toFixed(1) + ', seat ' + seat.toFixed(1) +
+          '), other ' + (gap - tick - keep).toFixed(1));
       }
+      lines.push('Walk keep totals ms ' + (['build', 'hand', 'seat'] as const).map(part =>
+        part + ' ' + between.reduce((sum, step) => sum + step[part], 0).toFixed(1)).join(', '));
       reportFrames('Walk');
       if (fights() > before) problems.push('A village portal started preparing a fight inside the ward');
       lines.push('Keep slowest pieces ' + PIECES_TIMED.map((ms, i) => ({ ms, name: PIECES_NAMED[i] }))
@@ -398,7 +404,11 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       lines.push('Keep work after hold (ms) building ' + Math.round(builtMs) + ', waiting '
         + Math.round(waitedMs) + ', pauses ' + pauses);
       const prefix = 'room castleKeep: ';
-      const phases = performance.getEntriesByType('mark').filter(m => m.name.startsWith(prefix) && m.startTime >= held);
+      const marks = performance.getEntriesByType('mark').filter(m => m.name.startsWith(prefix));
+      const indoor = marks.filter(m => /(?:decor|board) worker|scenery \d+%|clothes prepared/.test(m.name));
+      if (indoor.length) lines.push('Keep since first request (ms) ' + indoor.map(m =>
+        m.name.slice(prefix.length) + ' ' + Math.round(m.startTime - indoor[0].startTime)).join(', '));
+      const phases = marks.filter(m => m.startTime >= held);
       lines.push('Keep from hold (ms) ' + phases.map(m => m.name.slice(prefix.length) + ' '
         + Math.round(m.startTime - held)).join(', '));
     }

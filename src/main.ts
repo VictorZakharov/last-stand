@@ -90,7 +90,7 @@ import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import { HOUSES, HOUSE_OBJECTS } from './data/houses';
 import { backToWarTable, castleBarUp, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
-import { buildingWard, updateRoomsAhead } from './game/roomsAhead';
+import { beginKeepFrame, buildingWard, updateRoomsAhead } from './game/roomsAhead';
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
@@ -2048,6 +2048,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   updateMusic(dt, talkMusic(musicWanted()));
   framePart('music');
   const t0 = perfClock.now();
+  beginKeepFrame(t0);
   // (the developer mode's time: frozen, slowed, a step)
   const simDt = dev ? dev.simDt(dt) : dt;
   if (!leaving && !G.paused && revealed && simDt > 0) {

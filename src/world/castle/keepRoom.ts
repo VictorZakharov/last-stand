@@ -18,6 +18,7 @@ import { keepApart, type Room } from '../rooms';
 import { FloorWall } from './floorWall';
 import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
+import { cutClothes, finishClothes } from './clothes';
 import { decorAhead, dressAhead, takeDecor, withDecor, type Stock } from './decorAhead';
 import { greatStair } from './greatStair';
 import { buildHound } from './hound';
@@ -57,6 +58,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     markRoom('castleKeep', 'scenery ' + Math.round(share * 100) + '%');
   };
   reached(0);
+  cutClothes(true);
   const board = boardAhead();
   decorAhead();
   void keepAhead();
@@ -244,7 +246,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       walls.show(true, true, shown);
     },
     *seatFolk() {
-      yield* company.seating(KEEP_HANDS, KEEP_FOLK);
+      try { yield* company.seating(KEEP_HANDS, KEEP_FOLK); }
+      finally { finishClothes(true); }
       yield* ladder.find();
     },
   };

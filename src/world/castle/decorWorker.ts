@@ -1,17 +1,30 @@
 // Build the static parts of the keep's rooms off the page. The page runs
 // the same placements and registers each seat against its live circles.
-import { InstancedMesh, LitMaterial, Mesh, Node } from '../../engine/api/index.ts';
+import { boundsOf, InstancedMesh, LitMaterial, Mesh, Node } from '../../engine/api/index.ts';
 import { standing } from '../solids';
+import { mergeChildren } from '../stillMerge';
+import { castellanDecor } from './castellanDecor';
 import { dress, type Shell } from './dressing';
 import { guestRoom } from './guestRoom';
 import { armouryStock, kitchenDresser, stairKnight, tables } from './hallDecor';
+import { GREAT_HEARTH, hearth, OVEN_HEARTH } from './hearths';
 import { linenStorage, pagesRoom } from './householdRooms';
+import { onlyLargeCast } from './kit';
 import type { CastleMats } from './mats';
 import { galleries, musicians } from './musicians';
 import { ridersBeds, ridersWalls } from './riderDecor';
 import { furnishings } from './place';
 import { restSpec } from './rest';
 import { flatten } from './sceneryData';
+
+// Collapse sibling meshes before they cross the worker boundary. Never pull
+// faces out of a child group (a bed's canopy still hides with the ceiling).
+function compact(node: Node): void {
+  for (const child of node.children) if (child.children.length) compact(child);
+  if (node.children.length < 2 || node.children.some(child => child instanceof Mesh &&
+      (!child.matrixAutoUpdate || Object.keys(child.userData).length || child.onBeforeRender))) return;
+  mergeChildren(node);
+}
 
 export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): void {
   // Each transfer shares a vertex buffer, but Chrome still has to unpack every
@@ -53,13 +66,25 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
       if (seat) node.userData.fixedSeat = seat;
       if (nodes + size > 192) flush();
       group.add(node);
-      if (solid) {
+      const onFloor = target.parent === yard.group && !target.children.length;
+      if (solid || onFloor) {
         // Work in the same floor-local frame as stood(). Project and sort
         // the vertices here before the full geometry leaves the worker.
         node.position.copy(target.position);
         node.quaternion.copy(target.quaternion);
-        node.userData.keepCircles = standing(node, group, [], solid);
+        if (solid) node.userData.keepCircles = standing(node, group, [], solid);
       }
+      // Fixed seats stay separate for outlining. As on the page, every part
+      // of a seat casts, including fittings smaller than the shadow threshold.
+      if (seat) node.updateMatrixWorld(true);
+      else onlyLargeCast(node);
+      if (onFloor) {
+        // A single rotated box around a whole dresser can reach through a
+        // wall. Keep the original union in floor coordinates for room culling.
+        const box = boundsOf(node);
+        if (!box.isEmpty()) node.userData.keepBounds = [...box.min.toArray(), ...box.max.toArray()];
+      }
+      compact(node);
       nodes += size;
     }
     return 'collected';
@@ -67,6 +92,8 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
   const yard = { group: new Node(), obstacles: [], mats, updaters: [] };
   section = 'hall';
   for (const _ of tables(yard)) { /* static pieces only */ }
+  hearth(yard, ...GREAT_HEARTH, 'plate');
+  hearth(yard, ...OVEN_HEARTH, 'crocks');
   kitchenDresser(yard);
   for (const _ of armouryStock(yard, shell)) { /* static pieces only */ }
   section = 'knights';
@@ -79,7 +106,7 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
   const floor = { above: shell.inner, sides: shell.sides };
   for (const [name, steps] of [
     ['riders', ridersWalls(yard, floor)], ['beds', ridersBeds(yard, floor)],
-    ['pages', pagesRoom(yard, floor)], ['guests', guestRoom(yard, floor)],
+    ['pages', pagesRoom(yard, floor)], ['castellan', castellanDecor(yard, floor)], ['guests', guestRoom(yard, floor)],
     ['linen', linenStorage(yard, { ...floor, ceiling: new Node() })], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
   ] as const) {
     section = name;

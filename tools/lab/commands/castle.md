@@ -15,7 +15,9 @@ First walk reports mean CPU, update, render, arena and player time over the firs
 of the approach, or to the door if sooner. Check this separately from the full walk and hold.
 Walk # lists the six longest frame intervals in milliseconds. Each includes the preceding
 game tick, keep preparation in message callbacks and the remaining elapsed time. Player,
-arena and render are parts of the tick. The remainder can include idle time and scheduling.
+arena and render are parts of the tick. Keep time splits into building, handing meshes to the engine
+and seating characters. The remainder can include idle time and scheduling. Check the worker timeline
+against the first batch consumed. A late batch can leave the hall on the page even if upstairs succeeds.
 Check the hall and stairs separately from upstairs furnishings. A cold worker can miss
 one phase and still supply the rest. The keep check also follows the board's piece pools
 and both chairs into the live room. Use `--canary` for the on-page chess fallback.
