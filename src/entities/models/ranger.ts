@@ -1159,7 +1159,9 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       shoulder: socket || undefined, shoulderW: socket ? 40 : undefined, girdle: fp && girdle,
       girdleSet: fp && drawK > 0.01 ? [DRAW_GIRDLE[0] * drawK, DRAW_GIRDLE[1] * drawK] : undefined, body, maxMove: dt && v ? v * dt : undefined,
       roll: w > 0.5 && HOOK_ROLL ? { axis: _rx.set(1, 0, 0).applyQuaternion(_q2), range: HOOK_ROLL * smooth(clamp((w - ROLL_FADE[0]) / (ROLL_FADE[1] - ROLL_FADE[0]), 0, 1)), at } : undefined, glide: w > 0.5 && HOOK_ROLL ? 1 - Math.exp(-GLIDE * dtNow) : undefined,
-      maxJerk: dt && v ? ELBOW_ACC * dt * dt : undefined });
+      // On the way over the shoulder, a hard acceleration cap used the full 12° of the solver's
+      // swing allowance. Keep the speed limit, but let the elbow start its turn sooner.
+      maxJerk: dt && v && fp ? ELBOW_ACC * dt * dt : undefined, slack: 0.2 });
     updateJoints(root);
   };
 
