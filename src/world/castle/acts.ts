@@ -11,7 +11,7 @@ import { turningLeaf } from './bound';
 import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD } from './fist';
 import type { Body, Doing } from './folk';
-import { brushGrip, padGrip } from './groom';
+import { beltTools, brushGrip, padGrip } from './groom';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher } from './serving';
@@ -467,14 +467,14 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const pad = put(j.handL, shapes.roundedBox(0.119, 0.132, 0.033, 2, 0.01), mats.leather, 0, -0.084, -0.038);
     pad.name = 'grooming pad';
     const comb = guide(body, hands.R, brush, 0.016);
-    return (_t, _speed, deed, _dt, { action, u }) => {
+    return (_t, _speed, _deed, _dt, routine) => {
+      const { action, u } = routine;
       morsel.visible = action === 'feed' && u < 0.74;
       if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
-      pad.visible = action === 'brush';
-      brush.visible = deed === 'groom' || action === 'brush' || action === 'inspect';
-      if (pad.visible) padGrip(hands.L, pad);
-      if (action === 'groom' || pad.visible) brushGrip(hands.R, brush);
-      else if (brush.visible) comb(action === 'inspect' ? 0.56 : 0, 1, -0.2);
+      if (action === 'brush') padGrip(hands.L, pad);
+      if (action === 'groom' || action === 'brush') brushGrip(hands.R, brush);
+      else if (action === 'inspect') comb(0.56, 1, -0.2);
+      beltTools(body, brush, pad, routine);
     };
   } else if (id === 'cook') {
     const ladle = gripped(j.handR, hands.R, 0.013, 0.3);

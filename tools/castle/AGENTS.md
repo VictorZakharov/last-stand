@@ -17,6 +17,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   reaching and before withdrawal. A single minimum distance passed even with the brush facing away from the horse.
   Between stalls check the end rows as well as the middle in the moving pad's frame. Count the sweep too,
   so a brush resting on the pad for the whole task cannot pass.
+  The 60 s isolated round measures both tools at 30 Hz right through inspection. Measure travel in the
+  stablehand's frame. With the tools hidden between jobs the brush jumped 0.755 m going from oats to grooming.
   The isolated visit also tracks one sole vertex per hoof on each horse through a full breath. Check distance
   from the initial point as well as floor height. Scaling the whole horse slid the hooves sideways on the floor.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked

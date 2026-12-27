@@ -2,7 +2,9 @@
 // the fist before the elbow bends, then use the same frame to close the fingers.
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { fistReach, hold, poseHand, seatHeld, type Hand } from '../../entities/models/hands';
+import { clamp, smooth } from '../../util';
 import type { Body, Doing } from './folk';
+import type { Routine } from './routine';
 
 const normal = new Vec3(), axis = new Vec3(), across = new Vec3(), up = new Vec3();
 const contact = new Vec3(), target = new Vec3(), reach = new Vec3();
@@ -10,6 +12,45 @@ const frame = new Mat4(), rotation = new Quat(), inverse = new Quat();
 const grip = 0.016;
 const inward = new Vec3();
 const padOffset = new Vec3(0, -0.084, -0.038);
+const satchel = new Vec3(-0.204, 1.01, 0.205), loop = new Vec3(0.185, 1.03, 0.198);
+const draw = new Vec3(), support = new Vec3();
+
+/** Reach down before lifting. Leave at least half a second to return the brush to the belt. */
+function transfer({ action, u }: Routine): number {
+  if (action === 'groom') return Math.min(u, 1 - u) / 0.11;
+  if (action === 'inspect' || action === 'brush') return Math.min(u, 1 - u) / 0.16;
+  return -1;
+}
+
+export function toolReach(routine: Routine, doing: Doing): void {
+  const t = transfer(routine);
+  if (t < 0 || t >= 1 || !doing.right) return;
+  const lift = smooth(clamp((t - 0.2) / 0.8, 0, 1));
+  doing.right = draw.copy(satchel).lerp(doing.right, lift);
+  if (routine.action === 'brush') doing.left = support.copy(loop).lerp(doing.left!, lift);
+}
+
+// Keep the same mesh throughout. Its parent is the wrist even while it hangs from the belt.
+const belt = new Vec3(), hanging = new Quat(), bristlesIn = new Quat(0, 1, 0, 0);
+function stow({ j }: Body, tool: Node, isPad: boolean, t: number): void {
+  if (t >= 0.56) return;
+  const weight = 1 - smooth(clamp((t - 0.1) / 0.46, 0, 1));
+  const wrist = tool.parent!;
+  // Bristles against the pouch flap, pad hooked on the coil opposite it (tailoring.ts).
+  belt.set(isPad ? 0.146 : -0.151, 0.974 - j.P.hipY, isPad ? 0.151 : 0.184);
+  wrist.worldToLocal(j.hips.localToWorld(belt));
+  wrist.getWorldQuaternion(inverse).invert();
+  j.hips.getWorldQuaternion(hanging);
+  if (!isPad) hanging.multiply(bristlesIn);
+  tool.position.lerp(belt, weight);
+  tool.quaternion.slerp(hanging.premultiply(inverse), weight);
+}
+
+export function beltTools(body: Body, brush: Node, pad: Node, routine: Routine): void {
+  const t = transfer(routine);
+  stow(body, brush, false, t);
+  stow(body, pad, true, routine.action === 'brush' ? t : 0);
+}
 
 /** Hold the pad flat on the open left palm. Both wrists follow the same work surface. */
 export function padReach(body: Body, phase: number, doing: Doing): void {

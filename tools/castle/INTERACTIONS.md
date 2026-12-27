@@ -45,7 +45,7 @@ Run `npm run castle -- motion` for the ward and `npm run castle -- --keep motion
 | 25 | Ears snapped backward at the first petting frame. | Ease from alert to relaxed ear angles. **Inspect** start and end of a stroke. |
 | 26 | A head shake stopped mid-swing on approach. | Attenuate the shake as the animal settles. **Inspect** walk up during a shake. |
 | 27 | Tobin offered feed from metres outside the chestnut's stall. | Move the offer to Sorrel's stop and solve against the lowered muzzle. **Studio** oats distance. |
-| 28 | The brush passed through the empty hand while cleaning the pad. | Put the pad in the supporting hand and turn the brush toward it. **Inspect** second stop. |
+| 28 | The brush passed through the empty hand while cleaning the pad. | Support the pad on the palm and sweep the bristles across it. **Studio** three rows of contact and both tools tracked from belt to hand and back. |
 | 29 | A perched raven floated in the air after cutting the wall. | Follow its wall's visibility. **Inspect** cut the near side after a flight. |
 | 30 | Random wall perches overlapped sentry posts. | Give each bird a clear stretch of parapet. **Inspect** both wall walks. |
 | 31 | Repeated hops took ravens inside scenery or out of the yard. | Check the destination against the ward and solids. **Inspect** chase a raven toward a stall. |

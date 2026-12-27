@@ -36,6 +36,31 @@ export class Grooming {
   private readonly feed: number[] = [];
   private readonly point = new Vec3();
 
+  /** Track each tool across the task boundaries at 30 Hz, ignoring the wearer's gait. */
+  carry() {
+    const tools = [this.brush, this.pad].map(tool => ({ tool, last: new Vec3() }));
+    let frames = 0, hidden = 0, step = 0, where = '';
+    return {
+      sample: () => {
+        for (const { tool, last } of tools) {
+          if (!tool.visible) hidden++;
+          const at = this.groom.worldToLocal(tool.getWorldPosition(this.point));
+          const moved = last.distanceTo(at);
+          if (frames && moved > step) {
+            step = moved;
+            where = tool.name + ' at ' + G.time.toFixed(2) + ' s';
+          }
+          last.copy(at);
+        }
+        frames++;
+      },
+      check: (measured: string[], faults: string[]) => {
+        measured.push(`Tools missing ${hidden} times, largest step ${step.toFixed(3)} m, ${where}`);
+        if (hidden || !(step < 0.145)) faults.push('Tool disappeared or jumped between belt and hand');
+      },
+    };
+  }
+
   constructor(group: Node) {
     this.old = group.getObjectByName('horse Old Pepper')!.getObjectByName('horse head')!;
     this.sorrel = group.getObjectByName('horse Sorrel')!.getObjectByName('horse head')!;
@@ -59,7 +84,8 @@ export class Grooming {
       const distance = this.oats.getWorldPosition(this.point).distanceTo(lip);
       this.feed.push(this.oats.visible ? distance : Infinity);
     }
-    if (action !== 'groom' || phase < 0.12 || phase > 0.94) return;
+    // Measure from the end of the draw to the start of the matching return to the belt.
+    if (action !== 'groom' || phase < 0.12 || phase > 0.88) return;
     const head = this.groom.userData.task === 'Groom the grey' ? this.old : this.sorrel;
     head.updateWorldMatrix(true, true);
     const gaps = [-0.057, 0, 0.057].map(row => this.brush.visible ? gap(head, this.brush, row) : Infinity);
@@ -156,10 +182,11 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
   for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'stablehand'))) await wait;
   const groom = group.getObjectByName('castle stablehand')!;
   const contact = new Grooming(group);
+  const carry = contact.carry();
   const measured: string[] = [], faults: string[] = [];
   const step = 1 / 30;
   let last = '';
-  for (let frame = 1; frame <= 52 * 30; frame++) {
+  for (let frame = 1; frame <= 60 * 30; frame++) {
     G.time = frame * step;
     const hero = company.heroPosition();
     for (const horse of horses) horse.update(step, G.time, hero, groom);
@@ -169,9 +196,11 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
       if (last) measured.push(`${G.time.toFixed(2)} s  ${last}`);
     }
     contact.sample();
+    carry.sample();
     for (const stance of feet) stance.sample();
   }
   contact.check(measured, faults);
+  carry.check(measured, faults);
   for (const stance of feet) stance.check(measured, faults);
   return { measured, faults };
 }

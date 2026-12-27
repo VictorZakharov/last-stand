@@ -22,7 +22,7 @@ import { BOW, doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './
 import { falconHeld } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { postOf } from './outfit';
-import { brushReach, padReach } from './groom';
+import { brushReach, padReach, toolReach } from './groom';
 import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import type { CastleMats } from './mats';
@@ -293,6 +293,7 @@ class Walker {
     const horse = tending ? stall : undefined;
     if (stall && routine.action === 'groom') brushReach(stall.head, body, routine.elapsed, doing);
     if (routine.action === 'brush') padReach(body, routine.u, doing);
+    if (this.id === 'stablehand') toolReach(routine, doing);
     if (horse) strokeHorse(horse.head, body, routine, doing);
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
