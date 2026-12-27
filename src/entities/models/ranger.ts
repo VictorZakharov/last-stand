@@ -833,7 +833,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // (the bow's upper limb's tip, as it bends: the weapon's own, for what follows the weapon and not the shot)
   const limbTip = joint(bow.group);
   const cutBase = joint(bow.group), cutEdge = [{ from: cutBase, to: limbTip }], noCut: [] = [];
-  let cutting = false;
+  let cutting = false, sweeping = false;
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
   const legs = new LegIK(j), root = j.root;
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
@@ -952,7 +952,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     fistTurn(handL, _y, _e, _gq);
     const fit = solveArm(j, true, { wrist: _b.copy(_c).sub(_a), hand: _gq, pole: elbowTo, keep: shoulder ? FP_ARM.keep : 20, shoulder: shoulder && j.shoulderL.parent!.worldToLocal(_shoulder.copy(shoulder)), body, roll: { axis: _y, range: 0.6, at: _c }, slant: [-SLANT, BOW_SLANT], glide: 1 - Math.exp(-GLIDE * dtNow), free: fp, wristW: fp ? FP_WRIST : 0,
       // (the bow arm's elbow swung, not jumped, as the bow comes in from the side: free, it went 17 cm in a frame)
-      maxMove: dtNow ? FETCH_V * dtNow : undefined, maxJerk: dtNow ? ELBOW_ACC * dtNow * dtNow : undefined, flexion: GRIPPED_FLEXION });
+      maxMove: dtNow ? FETCH_V * dtNow : undefined, maxJerk: dtNow && !sweeping ? ELBOW_ACC * dtNow * dtNow : undefined,
+      shoulderW: sweeping ? 40 : undefined, slack: sweeping ? 0.2 : undefined, flexion: GRIPPED_FLEXION });
     updateJoints(root);
     // the bow where the fist has it: turned as far as the wrist and the forearm turned the hand (the hand joint against
     // the turn asked of it, its turn about the grip aside), its grip where the fist closes (a slanted fist closes a
@@ -1212,6 +1213,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const cut = smooth(ramp(cutT, 0, 0.26)) * (1 - smooth(ramp(cutT, 0.66, 1)));
     const across = smooth(ramp(cutT, 0.25, 0.67));
     cutting = cutT > 0.25 && cutT < 0.68;
+    sweeping = !fp && cutT > 0;
     dtNow = dt;
     resetPose(j); idle(j, st.t, 1 - st.move * 0.5);
     // (the draw arm pumps at a run as a runner's does while its hand is free: its ways to the string and the quiver set

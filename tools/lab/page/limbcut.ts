@@ -41,7 +41,7 @@ async function target(lab: Lab, offset: number[], frame: () => number) {
 /** Check the two sides of the arc and the two misses. Older builds use their stock quick attack. */
 export async function playCut(lab: Lab, options: CutOptions): Promise<Report> {
   const view = options.eyes ? 'first' : 'third';
-  await lab.setup({ at: [-11, -12], facing: FACING, view });
+  await lab.setup({ at: [12, 22], facing: FACING, view });
   const hero = G.player;
   const cut = hero.known.has('limbcut');
   const id = cut ? 'limbcut' : 'nockShot';
