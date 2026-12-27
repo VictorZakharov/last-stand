@@ -5,7 +5,7 @@ import { ANVIL_AT, ARRIVE, PLACES, STABLE_DEEP, WAY_BACK } from '../../src/data/
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
-  byWall, COURT, FRONT, groundAt, KEEP, KEEP_FLOOR, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
+  byWall, COURT, FRONT, GATE, groundAt, KEEP, KEEP_FLOOR, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
 } from '../../src/data/castlePlan';
 import { LANDING } from '../../src/world/castle/sweepLine';
 
@@ -61,6 +61,8 @@ export const VIEWS: Record<string, View> = {
   // sorted
   anvil: at(ANVIL_AT, [2.6, 2.3, 3.4]),
   arch: at({ ...WAY_BACK, turn: WAY_BACK.facing }, [2.4, 2.2, 7], 1.7, 52),
+  archer: { from: [GATE.x + GATE.drum.apart - 2, WALLS.top + 1.75, GATE.drum.z + 2.5],
+    to: [GATE.x + GATE.drum.apart, WALLS.top + 1.1, GATE.drum.z + 1.1], fov: 49, up: true, stands: WALLS.top },
   arrive: seen([ARRIVE.x + 1, ARRIVE.z + 1.4], [-3, -8], 2.6, 4.4, 70),
   barracks: at(PLACES.barracks, [4, 2.4, 9], 1.8, 58),
   bird: { from: [58, 62, 52], to: [2, 0, -14], fov: 48 },
@@ -69,6 +71,7 @@ export const VIEWS: Record<string, View> = {
   butterflies: near(byFountain(5.6, 5.8), [-2.3, COURT + 1.0, -2.1], COURT + 0.75, 52),
   chestnut: at(within(PLACES.stable, 1.4, STABLE_DEEP + 0.36), [1.37, 1.77, 0.37], 1.54, 39),
   court: seen([12, -5], [-14, -13], 2.6, 2.6, 66),
+  cuff: at({ x: -2.45, z: FRONT.edge - 0.75, turn: 0 }, [0.64, 0.46, 0.69], 1.06, 48),
   fire: at(PLACES.fire, [3.4, 2.4, 4.2]),
   fountain: near(byFountain(0, 0), [4.6, COURT + 2.5, 4.2], COURT + 1.3, 50),
   garden: {
@@ -123,6 +126,7 @@ export const VIEWS: Record<string, View> = {
   walknorth: walk(8, 6, [-20, 6, -52]),
   walksouth: walk(3, 9, [22, 4, 14]),
   walkwest: walk(2, 20, [0, KEEP_FLOOR + 3, KEEP.z]),
+  watch: at({ x: -2.75, z: FRONT.edge - 0.75, turn: 0 }, [1.41, 1.39, 2.06], 1.07, 49),
   well: at(PLACES.well, [3.4, 2.4, 3.4]),
   west: seen([-4, 14], [-24, 8], 3.6, 1.6, 62),
   yard: seen([5.4, 19], [-6, 0], 2.4, 5, 70),

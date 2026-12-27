@@ -218,11 +218,17 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     if (walks) gait.advance(dt, doing.speed);
     j.body.position.y = walks ? HIPS_UP : -(doing.sink ?? 0);
     if (walks) gait.cycle();
-    idle(j, t + phase, 1 - gait.amt);
-    const sway = Math.sin(1.12 * t + phase) * (1 - gait.amt);
+    const still = onWatch && !doing.left && !doing.speed;
+    const breath = (1 - gait.amt) * (still ? 0.32 : 1);
+    idle(j, t + phase, breath);
+    const sway = Math.sin(1.12 * t + phase) * breath;
+    if (still) {
+      j.shoulderL.rotation.z += 0.12;
+      j.elbowL.rotation.x -= 0.12;
+    }
     j.spine.rotation.z += 0.026 * sway + roll * 0.68;
     j.chest.rotation.z += roll * 0.32 - 0.014 * sway;
-    j.head.rotation.z += 0.021 * Math.sin(1.36 * t + phase);
+    j.head.rotation.z += (still ? 0.004 : 0.021) * Math.sin(1.36 * t + phase);
     if (!doing.left) j.elbowL.rotation.x -= 0.09 + 0.058 * sway;
     if (!doing.right) j.elbowR.rotation.x -= 0.09 - 0.058 * sway;
     j.spine.rotation.x += lean * 0.6;

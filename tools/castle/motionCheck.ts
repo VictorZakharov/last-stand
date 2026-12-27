@@ -118,6 +118,14 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const pen = named('writing quill');
   const guard = named('castle guard', inside ? named('keep upper floor') : room.group);
   const spear = named('spear shaft', guard);
+  const wristAt = new Vec3();
+  const watch: Node[] = [];
+  room.group.traverse(node => {
+    if (node.name === 'castle guard' || node.name === 'castle gateSergeant') watch.push(node);
+  });
+  const fixed = watch.filter(node => node.name === 'castle guard' && node.userData.post !== 2)
+    .map(node => ({ node, resting: named('left wrist', node), at: node.position.clone() }));
+  let raised = 0, moved = 0;
   const ladle = named('cook ladle');
   const grooming = inside ? null : new Grooming(room.group);
   const hammer = inside ? null : named('hammer head');
@@ -148,6 +156,15 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   for (let frame = 0; frame < (inside ? 135 : 225); frame++) {
     run(STEP);
+    if (frame < 90) {
+      for (const { node, resting, at } of fixed) {
+        raised = Math.max(raised, node.worldToLocal(resting.getWorldPosition(wristAt)).y);
+        moved = Math.max(moved, node.position.distanceTo(at));
+      }
+      for (const node of watch) if (node.userData.task) throw new Error('Unprompted signal ' + node.userData.task);
+    }
+    // Start the drills before sampling their poses so a resting arm has time to reach the first mark.
+    if (frame === 89) for (const node of watch) node.userData.rehearse = true;
     const tip = pen.localToWorld(new Vec3(0, 0.16, 0));
     const [across, deep] = inside ? [tip.x, tip.z] : fromFrame(PLACES.table, tip.x, tip.z);
     record('nib height', tip.y - ground);
@@ -216,6 +233,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (!values.length || !within) faults.push('Out of range or still: ' + name);
   }
   range('spear foot', -0.005, 0.005);
+  measured.push(fixed.length + ' fixed posts, maximum wrist height ' + raised.toFixed(3) + ' m, shift ' + moved.toFixed(3) + ' m');
+  if (!(raised > 0.75 && raised < 0.98 && moved < 0.001)) faults.push('Guard left the resting stance');
   range('nib height', 0.91, 1.04, 0.025);
   range('nib across', inside ? 11.12 : 0.13, inside ? 11.68 : 0.63, 0.08);
   range('nib depth', inside ? 6.4 : -0.09, inside ? 6.8 : 0.29);
@@ -427,6 +446,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   if (!inside && contacts.size !== 10) faults.push('Only ' + contacts.size + ' distinct strikes reached a shield');
   measured.push(`${tasks.size} people, ${unique.size} tasks over ${ROUND} s, ${contacts.size} sparring contacts`);
+  for (const node of watch) delete node.userData.rehearse;
   shifts(room, inside, speakers, faults, measured);
   return { measured, faults };
 }

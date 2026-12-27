@@ -38,7 +38,9 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth
   and sword, and both blades and shields. It checks that the supporting foot stays on the sand, then follows
   everyone on their rounds for 145 seconds. Run it once in each place. It checks ten distinct jobs per
-  person. It samples the two wrists and head in ten phases of each assignment. It removes the starting
+  person, including the watch drills. Before starting those drills it checks the ordinary watch has
+  no unsolicited signals and that each fixed guard stays at his post with his free arm down.
+  It samples the two wrists and head in ten phases of each assignment. It removes the starting
   position before comparing paths to catch still or repeated motions. It also checks the gate guard's
   reach, elbow and wrist bend, forearm clearance, armour at the elbow, the gallery reveal and the sightline through the postern.
   It checks all ten shield contacts, clips the blade centre and four edges to the opposing rim and tests
@@ -53,7 +55,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   and a field of view. Each says what it drew. The pictures and films are in `out/`.
 - For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
   Timed views keep the hero in place between cameras. Use `--at` for films. The close views `grey` and `chestnut`
-  look across the stable doors. Use `signal` for the sentry at the keep.
+  look across the stable doors. Use `watch` for the whole sentry, `signal` and `cuff` for his armour and
+  `archer` for the gate tower. A named task rehearses a drill, for example `--task "Admit the provisioner" doer`.
   Both `grooming` and the ward's `motion` cast rays through three rows of bristles into the actual head meshes.
   A negative gap measures compressed bristles. They also check the whole middle of the feeding gesture.
   `grooming` also checks all twelve hooves stay planted while the horses breathe.

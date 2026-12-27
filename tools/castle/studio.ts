@@ -248,6 +248,7 @@ function untilDoing(task: string): void {
   const wanted = task.toLowerCase();
   const folk: Node[] = [];
   room.group.traverse((node) => {
+    if (node.name === 'castle guard' || node.name === 'castle gateSergeant') node.userData.rehearse = true;
     if (typeof node.userData.task === 'string') folk.push(node);
   });
   for (const until = ran + TASK_WAITED; ran < until; ran += STEP) {

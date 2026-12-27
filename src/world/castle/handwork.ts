@@ -82,6 +82,12 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
   // spear solver cannot erase a cupped ear, raised palm or pointed finger.
   if (routine.id === 'guard' && doing.right && !action) {
     const hand = body.hands.L, sign = routine.sign;
+    if (!sign) {
+      // A resting glove hangs edge-on beside the skirt with the fingers loosely curled.
+      poseHand(hand, 0.48, 0.1);
+      hand.vis.rotation.y = Math.PI / 2;
+      return;
+    }
     body.j.handL.rotation.x += routine.palm * (1 - routine.brow);
     poseHand(hand, routine.curl, 0.21, sign === 'point' ? 1 : 0);
     const weight = Math.min(1, 4 * Math.sin(Math.PI * u));

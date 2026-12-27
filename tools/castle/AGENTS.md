@@ -25,6 +25,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   `guard-up` to select the gallery instead of the hall.
   The named meshes are the same ones used in play. The keep check also switches from downstairs to upstairs
   between views to check the cut. `check` alone seats nobody.
+- `motionCheck.ts` first checks the ordinary watch. Allow the raised arm time to settle into its first
+  drill before measuring it. Starting halfway into a signal measured the idle hand at 57 cm reach.
+  Only the motion check and an explicit `--task` request set `rehearse`. Film the ordinary watch without it.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

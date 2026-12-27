@@ -14,6 +14,7 @@ import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { damp, rand } from '../../util';
 import { onStorey, standsAloft } from '../ground';
+import { lineClear } from '../navigation';
 import { keepApart } from '../rooms';
 import { walkPath, walkLength } from '../walkPath';
 import { BOW, doughPress, equip, linenTurn, SPEAR, struck, type Carry } from './acts';
@@ -223,7 +224,12 @@ class Walker {
     const before = routine.elapsed, previous = routine.name;
     const completed = this.round.length > 1 && this.done >= stop.secs;
     const busy = !completed && settled && !talked && this.shift === 'work' && stop === this.round[this.stop];
-    const deed = routine.pose(stop, this.stop, this.done, busy, settled && !talked && !completed ? stop.deed : 'stand', doing);
+    // A post is a watch, not a succession of orders to an empty road. The studio can
+    // still exercise the individual drills without putting them on a timer in play.
+    const watching = (this.id === 'guard' || this.id === 'gateSergeant')
+      && !(import.meta.env.DEV && body.root.userData.rehearse);
+    const deed = routine.pose(stop, this.stop, this.done, busy && !watching,
+      settled && !talked && !completed && !watching ? stop.deed : 'stand', doing);
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
     body.root.userData.action = routine.action;
@@ -286,7 +292,22 @@ class Walker {
     const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish', 'prune'].includes(stop.deed);
     // (into the talk's camera, as it stands in the hero's place)
     if (talked && G.talkEye) return lookAt.copy(G.talkEye);
-    if (talked || (near < HERO.looked && !busy && this.id !== 'guard')) return lookAt.set(heroAt.x, this.high(heroAt.x, heroAt.z) + FACE, heroAt.z);
+    if ((this.id === 'guard' || this.id === 'gateSergeant') && !talked) {
+      if (!stop) return null;
+      const dx = heroAt.x - at.x, dz = heroAt.z - at.z;
+      const forward = Math.sin(facing) * dx + Math.cos(facing) * dz;
+      // Start outside the sentry's own 30 cm collision circle. A hero behind a parapet
+      // or on a landing above the doorway should not turn the guard's head.
+      if (near > 0.35 && near < 3.2 && forward > 0.58 * near && Math.abs(G.player.obj.position.y - high) < 0.65
+        && lineClear(at.x + dx * 0.33 / near, at.z + dz * 0.33 / near, heroAt.x, heroAt.z, 0, high + FACE, false, !!this.up)) {
+        return lookAt.set(heroAt.x, G.player.obj.position.y + FACE, heroAt.z);
+      }
+      // A short glance down the approach between long stretches facing forward.
+      const glance = Math.max(0, Math.sin(0.36 * t + at.x + at.z) - 0.78) / 0.22;
+      const angle = facing + 0.25 * glance * glance * Math.cos(0.18 * t + at.x);
+      return lookAt.set(at.x + Math.sin(angle) * 6, high + 1.56, at.z + Math.cos(angle) * 6);
+    }
+    if (talked || (near < HERO.looked && !busy)) return lookAt.set(heroAt.x, this.high(heroAt.x, heroAt.z) + FACE, heroAt.z);
     if (stop?.deed === 'falcon' && watched) return lookAt.copy(watched);
     if (stop?.deed === 'groom') return lookAt.set(at.x + Math.sin(facing) * 0.58, high + 1.58, at.z + Math.cos(facing) * 0.58);
     if (stop?.deed === 'guard' || stop?.deed === 'survey') {

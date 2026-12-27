@@ -129,6 +129,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts` poses each group on its own floor with `onStorey`. The gallery's page and guard belong under
   `shell.storey`, so they disappear with the bridge. The walls' watch stands on the walk, a floor he comes up to.
+- `company.ts` keeps the sentries and Joss quiet at their stops. A glance follows a nearby hero in front,
+  in sight and at their height. The road patrol still walks its round. The signal drills run only when
+  requested in the studio. Running one every six seconds made the guard seem to talk to nobody.
 - `company.ts` uses `data/castleHours.ts` for the watches, supper and sleep. Quartering happens offstage.
   The nine riders' beds and the Marshal's stay empty. Keep talks, solids, the stablehand's horse and the
   wall cut in step with attendance. Run both castle studio motion checks through midnight and morning.
@@ -138,7 +141,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
   data in `looks.ts`. Blend fabric across its joints. Mail has separate upper and lower sections meeting
   under the elbow plate. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
-  shoulder to the wrist. Film `signal --at 24 --film 6 --size 480,300` to see the full bend.
+  shoulder to the wrist. Check `watch cuff archer` at 480×300, and `--task "Admit the provisioner" doer`
+  for the bent arm. The mail closes over the glove and elbow and the plates overlap above it.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
   turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint. One sheet every 15 cm
   read from standing as combs set on green earth: by the cook's fire up to ten stand at a spot (`Sward.sheets`), narrower each, 2 elsewhere,
