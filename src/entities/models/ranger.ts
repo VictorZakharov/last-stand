@@ -29,7 +29,7 @@ import { LegIK } from './ik';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
 import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
-import { bodyShape, clampWrist, GRIPPED_FLEXION } from './anatomy';
+import { bodyShape, clampWrist, girdlePlace, GRIPPED_FLEXION } from './anatomy';
 import { buildFlask, drink, holdFlask } from './flask';
 import { buildBoot } from './boot';
 import { Bow, pullAt, arrowGeometry, arrowPieces, fanHold, ARROW, FAN_PITCH, REST_Y, GRIP, GRIP_R } from './bow';
@@ -1152,7 +1152,12 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // out with the elbow in line behind the arrow, and the elbow went round behind the neck instead; left to find the roll
     // itself, the solver looked only near where the elbow was)
     if (tilt) _q2.premultiply(_qt.setFromAxisAngle(_rx.set(0, -1, 0).applyQuaternion(_q2), tilt));
-    solveArm(j, false, { wrist: _ra.copy(stringAt).multiplyScalar(s * w).applyQuaternion(_q2).negate().add(at), hand: _q2, ease: w < 1 ? { rest: HANG_R, w } : undefined, pole, keep: DRAW_KEEP, wristW: drawK > 0 ? DRAW_WRIST : 0, girdle, girdleSet: drawK > 0.01 ? [DRAW_GIRDLE[0] * drawK, DRAW_GIRDLE[1] * drawK] : undefined, body, maxMove: dt && v ? v * dt : undefined,
+    // Set the socket first. Letting the solver retract it too gave the elbow extra travel behind the
+    // chest as he reached up for the next arrow. Keep the shoulder inside its arc ahead of the pole.
+    const socket = !fp && girdlePlace(j.shoulderR.userData.rest, false, DRAW_GIRDLE[0] * drawK, DRAW_GIRDLE[1] * drawK, _shoulder);
+    solveArm(j, false, { wrist: _ra.copy(stringAt).multiplyScalar(s * w).applyQuaternion(_q2).negate().add(at), hand: _q2, ease: w < 1 ? { rest: HANG_R, w } : undefined, pole, keep: DRAW_KEEP, wristW: drawK > 0 ? DRAW_WRIST : 0,
+      shoulder: socket || undefined, shoulderW: socket ? 40 : undefined, girdle: fp && girdle,
+      girdleSet: fp && drawK > 0.01 ? [DRAW_GIRDLE[0] * drawK, DRAW_GIRDLE[1] * drawK] : undefined, body, maxMove: dt && v ? v * dt : undefined,
       roll: w > 0.5 && HOOK_ROLL ? { axis: _rx.set(1, 0, 0).applyQuaternion(_q2), range: HOOK_ROLL * smooth(clamp((w - ROLL_FADE[0]) / (ROLL_FADE[1] - ROLL_FADE[0]), 0, 1)), at } : undefined, glide: w > 0.5 && HOOK_ROLL ? 1 - Math.exp(-GLIDE * dtNow) : undefined,
       maxJerk: dt && v ? ELBOW_ACC * dt * dt : undefined });
     updateJoints(root);
