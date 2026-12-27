@@ -183,6 +183,7 @@ const FIXED_SAMPLES = new Set([
   'heroKeptThroughSwap',
   'heroSeenRoundHall',
   'heroShadowBetweenLamps',
+  'heroShadowByLamp',
   'heroesStillAsOne',
   'hoardShowsStash',
   'housesBesideFence',
