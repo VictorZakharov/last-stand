@@ -16,6 +16,7 @@ import { FORGE } from '../../src/world/castle/smithy';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { drill } from './drill';
+import { waterRound } from './pails';
 import { transitions } from './transitions';
 
 const workers = ['carrier', 'cook', 'gardener', 'gateSergeant', 'smith'];
@@ -234,6 +235,7 @@ export async function workshop(names: string[]) {
   const folk = [...CASTLE_FOLK, ...GARDEN_FOLK].filter(person => roles.includes(person.id));
   for (const wait of company.seating(hands, folk)) await wait;
   const measured: string[] = [], faults: string[] = [];
+  const water = roles.includes('carrier') ? waterRound(group.getObjectByName('castle carrier')!) : null;
   const cutting = roles.includes('gardener') ? shears(group.getObjectByName('castle gardener')!) : null;
   const striking = roles.includes('smith') ? forge(group.getObjectByName('castle smith')!) : null;
   const pot = roles.includes('cook') ? campPot(group.getObjectByName('castle cook')!, group.getObjectByName('cook ladle')!) : null;
@@ -254,6 +256,7 @@ export async function workshop(names: string[]) {
     cutting?.sample();
     striking?.sample();
     pot?.sample();
+    water?.sample();
     if (roles.includes('smith')) particles.glow.update(1 / hz);
     for (const guard of routes) {
       guard.movement.sample(G.time);
@@ -302,6 +305,7 @@ export async function workshop(names: string[]) {
   cutting?.report(measured, faults);
   striking?.report(measured, faults);
   pot?.report(measured, faults);
+  water?.report(measured, faults);
   if (watch) {
     for (const guard of routes) guard.movement.report(measured, faults);
     if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push('Missed change of watch');

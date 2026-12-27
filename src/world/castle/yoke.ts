@@ -59,7 +59,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     palm.name = 'yoke fist';
     hand.vis.parent!.add(palm);
     const [shoulder, elbow] = hand.s > 0 ? [j.shoulderL, j.elbowL] : [j.shoulderR, j.elbowR];
-    return { hand, palm, shoulder, elbow, pole: new Vec3(hand.s * 0.55, -1, -0.45) };
+    return { hand, palm, shoulder, elbow, pole: new Vec3(hand.s * 0.38, -1, 0.52) };
   });
   return (t, speed, _deed, dt, routine) => {
     beam.position.y = damp(beam.position.y, BEAM.up + routine.lift, 16, dt);
