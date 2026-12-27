@@ -2,6 +2,7 @@
 // world/houses/castleKeep.ts fetches as it's first asked for: its shell (keep.ts), what stands in it (keepRooms.ts), and
 // its folk and the hound (company.ts, hound.ts). Two floors: a body's on the one his feet are at (`standAt`, each frame). Lit by its fires and candles, and by the hour through its lancets.
 import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
+import { KEEP_PLAN } from '../../data/castleRooms';
 import { viewMode } from '../../core/renderer';
 import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
@@ -20,11 +21,12 @@ import { Company } from './company';
 import { dress } from './dressing';
 import { greatStair } from './greatStair';
 import { buildHound } from './hound';
-import { buildShell, SIDES, type Side } from './keep';
+import { buildShell } from './keep';
 import { InnerCut } from './innerCut';
 import { furnish } from './keepRooms';
 import { onlyLargeCast } from './kit';
 import { castleMats } from './mats';
+import { SIDES, type Side } from './outerWalls';
 import { gatherPlaces, tallPieces } from './roomed';
 import { cullRooms } from './roomSight';
 import { fading, shownFrom } from './stairFade';
@@ -73,8 +75,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     obstacles.push(obstacle);
   }
   onlyLargeCast(group);
-  const tall = [group, up, shell.storey].flatMap(tallPieces);
-  const gathered = [...tall, ...[group, up, shell.storey].flatMap(gatherPlaces)];
+  const tall = [group, up, shell.storey].flatMap((parent) => tallPieces(KEEP_PLAN, parent));
+  const gathered = [...tall, ...[group, up, shell.storey].flatMap((parent) => gatherPlaces(KEEP_PLAN, parent))];
   // (the great chimney's breast rises through the gallery)
   obstacles.push({ x: -HALL.half + 0.12, z: 0, r: 0.6, h: 2, aloft: true });
   yield;
@@ -102,15 +104,16 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   const reveal = fading([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
-  const walls = new InnerCut(shell, tall);
+  const walls = new InnerCut(KEEP_PLAN, [shell.inner, shell.above], tall);
   let roofed = true;
   let storeyed = true;
   /** whether the upper floor and the walls between the rooms are neither gone nor see-through */
   let solid = true;
-  cullRooms(group, gathered, () => roofed && solid, () => walls.opened());
+  cullRooms(KEEP_PLAN, group, gathered, () => roofed && solid, () => walls.opened());
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
+    for (const { node, sides } of shell.corners) node.visible = sides.every((one) => shown[one]);
   };
   const showRoof = (on: boolean): void => {
     roofed = on;

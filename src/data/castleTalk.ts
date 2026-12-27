@@ -65,10 +65,10 @@ const LINES: Record<CastleSpeaker, Lines> = {
     ],
   },
   housekeeper: {
-    first: "Boots! Oh, never mind, you're in now. Nell Harrow. I keep the house, and the house keeps me running. That's the Marshal's own chamber, so look with your eyes.",
+    first: "Boots! Oh, never mind, you're in now. Nell Harrow. I keep the house, and the house keeps me running. Everything on this landing's folded, so look with your eyes.",
     again: "There you are. Eaten? You haven't. There's bread in the hall.",
     asked: [
-      ['Whose room is this?', "Hers. Bed turned down every night, water in the jug, her other boots by the fire. People say it's a shame. It'd be a shame if she came home to a cold bed."],
+      ["Is the Marshal's room kept?", "Over our heads. Bed turned down every night, water in the jug, her other boots by the fire. People say it's a shame. It'd be a shame if she came home to a cold bed."],
       ['Whose is the hound?', "Barley's the Marshal's. Too old for the road, so she told him to mind her seat. He's minded it. Two winters, and he only leaves it for supper."],
       ['What was she like?', "She's like, not was. Loud on the stairs. Forgets her gloves. Learned the scullions' names before the captains'. You'd follow her into a bog, and I have."],
       ['How many do you feed?', "Thirty on a good day, and nine more plates laid for the riders. The page thinks I can't count. I can count, thank you."],

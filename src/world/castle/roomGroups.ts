@@ -1,13 +1,11 @@
 // What fills the keep's rooms away from their walls, so none opens on bare boards: the kitchen's table of what goes up to
-// the hall next, a saddle on its horse in the armoury, a trunk at the foot of every rider's bed with what each left on it,
-// and the carpets under them.
-import { HALL, INSIDE } from '../../data/castleKeep';
+// the hall next, a saddle on its horse in the armoury, and the carpets under them.
 import { Vec3, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { openHelm } from './armouryPieces';
 import { planishing, scouringBarrel } from './armouryWork';
 import { cabbage, cheese, loaf, pie } from './food';
-import { settle, stool, table } from './furniture';
+import { stool, table } from './furniture';
 import { board, fine, framed } from './joinery';
 import { add, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
@@ -16,11 +14,9 @@ import { rug } from './rugs';
 import { rushMat } from './rushMat';
 import { saddle } from './saddlery';
 import { openSack } from './stores';
-import { ridersTrunk } from './trunks';
 import { basket, chamberstick, CUP, jug, shield, sword, vessel } from './wares';
 
-const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI;
-const INNER = HALL.half + INSIDE.thick, BETWEEN = INSIDE.thick / 2;
+const EAST = Math.PI / 2, WEST = -Math.PI / 2;
 const HALF_PI = Math.PI / 2;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -96,17 +92,4 @@ export function* groupsBelow(yard: Yard): Generator<void, void, undefined> {
   yield;
   // --- the muniment room: a carpet from its door ---
   passed(yard, "the records' carpet", 8.1, 3.5, 0, (node, mats) => rug(node, mats, 0, 0, 2.6, 1.7, 'indigo'));
-}
-
-/** The rooms above, `beds` where the riders' stand along either wall (x). */
-export function* groupsAbove(yard: Yard, beds: { north: readonly number[]; south: readonly number[] }): Generator<void, void, undefined> {
-  const { mats } = yard;
-  // --- the long room: a trunk at each bed's foot ---
-  let number = 0;
-  for (const x of beds.north) stood(yard, "a rider's trunk", x, -INSIDE.z + 2.42, 0, (node) => ridersTrunk(node, mats, number++));
-  for (const x of beds.south) stood(yard, "a rider's trunk", x, -BETWEEN - 2.42, NORTH, (node) => ridersTrunk(node, mats, number++));
-  yield;
-  // --- the star room's: a settle under its chart, a carpet before it ---
-  stood(yard, "the watcher's settle", INNER, 8.3, EAST, (node) => settle(node, mats, 1.6, mats.velvet));
-  passed(yard, "the settle's carpet", 7.72, 8.35, EAST, (node) => rug(node, mats, 0, 0, 2.2, 1.15, 'madder'));
 }

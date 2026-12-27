@@ -46,12 +46,11 @@ export function council(yard: Yard, shell: Shell): void {
   hungOn(shell.inner.between, 'the map of the road', x, south, NORTH, 0, mats, (node) => tapestry(node, mats, 0, 3.42, 3.5, 2.27, 'map'));
   for (const side of [-1, 1]) {
     hungOn(shell.inner.between, 'council sconce', x + side * 2.4, south, NORTH, 0, mats, (node) => sconce(node, mats, 0, 2.0));
-    // (the standards in the corners)
-    stood(yard, 'a standard', side < 0 ? west + 0.7 : east - 0.75, north + 0.75, side * -0.5, (node) => standard(node, mats, 'tree', 0.94), { one: true });
   }
   // (either side of the window: the first of the room seen from the hall)
-  for (const side of [-1, 1]) hungOn(shell.sides.north, 'a hanging by the window', 11.3 + side * 2.35, north, SOUTH, 0, mats,
-    (node) => tapestry(node, mats, 0, 3.4, side < 0 ? 1.6 : 1.9, 1.24, side < 0 ? 'riders' : 'hills'));
+  hungOn(shell.sides.north, 'a hanging by the window', 8.95, north, SOUTH, 0, mats, (node) => tapestry(node, mats, 0, 3.4, 1.6, 1.24, 'riders'));
+  hungOn(shell.sides.north, 'a hanging by the window', 13.28, north, SOUTH, 0, mats, (node) => tapestry(node, mats, 0, 3.4, 1.4, 0.92, 'hills'));
+  stood(yard, 'a standard', west + 0.7, north + 0.75, 0.5, (node) => standard(node, mats, 'tree', 0.94), { one: true });
   stood(yard, 'settle', 8.45, south, NORTH, (node) => settle(node, mats, 1.7));
   // (drawn over the doorway while they sit: what's said here isn't the hall's to hear)
   hungOn(shell.inner.east, "the council's door curtains", west, -6, EAST, 0, mats, (node) => portiere(node, mats, mats.velvet));

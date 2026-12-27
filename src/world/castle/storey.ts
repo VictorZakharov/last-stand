@@ -1,5 +1,5 @@
 // The keep's upper floor (data/castleKeep.ts `UPPER`): the floors of the rooms over the rooms, the galleries along the
-// hall on their columns and arches, the bridge that joins them over the tables' end; the stair up to them is greatStair.ts'. The place has two floors
+// hall on their columns and arches, the musicians' that joins them over its whole lower end; the stair up to them is greatStair.ts'. The place has two floors
 // (`Relief.upper`, world/ground.ts), as the Homestead has with its loft: a body stands on the one his feet are at.
 // From above, with the hero under it, what's up there is left out (`Shell.storey`; the stair and the columns stay).
 import { COLUMNS, HALL, INSIDE, UPPER } from '../../data/castleKeep';
@@ -32,12 +32,10 @@ const CELL = 0.125;
 /** The height of the floor at (x, z), on the upper floor (`up`) or under it: the stair's steps on both. */
 function keepFloorAt(x: number, z: number, up: boolean): number {
   const out = Math.abs(x) + 1e-6;
-  const head: number = UPPER.bridge[1];
   if (up) {
     const room = out >= HALL.half;
-    const gallery = out >= UPPER.edge && z >= UPPER.north && z <= head;
-    const bridge = z >= UPPER.bridge[0] && z <= head;
-    if (room || gallery || bridge) return UPPER.top;
+    const gallery = out >= UPPER.edge && z >= UPPER.north;
+    if (room || gallery || z >= UPPER.bridge[0]) return UPPER.top;
   }
   return stairHeight(x, z) ?? 0;
 }
@@ -130,6 +128,19 @@ function columns(parent: Node, mats: CastleMats, obstacles: Obstacle[]): void {
   }
 }
 
+/** A binder `wide` across the hall under the musicians' floor at `under`, on a corbel at either arcade, chamfered and studded. */
+function binder(parent: Node, mats: CastleMats, wide: number, under: number, z: number): void {
+  const node = framed(parent, 0, under, z);
+  board(node, wide, 0.3, 0.26, 0, -0.46, 0, mats.beams, { ease: 0.022 });
+  for (const face of [0, Math.PI]) frieze(node, mats, 'braid', wide - 1.2, 0.08, 0, -0.31, Math.cos(face) * 0.13, { turn: face });
+  for (const side of [-1, 1]) {
+    const x = side * (wide / 2 - 0.12);
+    board(node, 0.24, 0.12, 0.3, x, -0.58, 0, mats.trim, { ease: 0.012 });
+    board(node, 0.16, 0.12, 0.24, x + side * 0.04, -0.7, 0, mats.trim, { ease: 0.012 });
+    boss(node, mats, 'rosette', 0.07, x - side * 0.36, -0.31, 0.131);
+  }
+}
+
 /** The floors up there, their edges and what bears them. */
 function decks(storey: Node, mats: CastleMats): void {
   const { edge, north, bridge: [near, head], top } = UPPER;
@@ -140,13 +151,14 @@ function decks(storey: Node, mats: CastleMats): void {
   slab(-edge, edge, near, head);
   const laid = (x: number, z: number, turn: number, wide: number, long: number): void =>
     runnerRug(framed(storey, x, top, z, turn), mats, 0, -long / 2, long / 2, wide);
-  // (the bridge's two faces, an arch from gallery to gallery)
-  for (const z of [near + ARCH.thick / 2, head - ARCH.thick / 2]) arcade(storey, mats, COLUMNS.x * 2 - ARCH.thick, 0, z, 0);
-  for (const [z, turn] of [[near - 0.03, Math.PI], [head + 0.03, 0]]) {
-    block(storey, edge * 2 - 0.16, DECK + 0.1, 0.1, 0, under - 0.07, z, mats.trim);
-    frieze(storey, mats, 'vine', edge * 2 - 0.3, 0.17, 0, under + 0.08, z + Math.cos(turn) * 0.05, { turn, material: mats.carvedStone });
-  }
-  for (let x = -3; x <= 3; x += 1) block(storey, 0.12, 0.16, head - near - ARCH.thick * 2, x, under - 0.16, (near + head) / 2, mats.timber);
+  // (the musicians' front, an arch from gallery to gallery, and what bears their floor behind it)
+  const front = near + ARCH.thick / 2;
+  arcade(storey, mats, COLUMNS.x * 2 - ARCH.thick, 0, front, 0);
+  block(storey, edge * 2 - 0.16, DECK + 0.1, 0.1, 0, under - 0.07, near - 0.03, mats.trim);
+  frieze(storey, mats, 'vine', edge * 2 - 0.3, 0.17, 0, under + 0.08, near - 0.08, { turn: Math.PI, material: mats.carvedStone });
+  const inner = COLUMNS.x + ARCH.thick / 2;
+  for (const z of COLUMNS.z.filter((at) => at > near + 1)) binder(storey, mats, inner * 2 - ARCH.thick, under, z);
+  for (let x = -3; x <= 3; x += 1) block(storey, 0.12, 0.16, head - near - ARCH.thick, x, under - 0.16, (near + ARCH.thick + head) / 2, mats.timber);
   for (const side of [-1, 1]) {
     const seam = HALL.half + 0.02;
     slab(...(side < 0 ? [-seam, -edge] : [edge, seam]) as [number, number], north, head);
@@ -154,16 +166,11 @@ function decks(storey: Node, mats: CastleMats): void {
     block(storey, 0.1, DECK + 0.1, near - north - 0.01, side * (edge - 0.03), under - 0.07, (near + north + 0.01) / 2, mats.trim);
     frieze(storey, mats, 'vine', near - north - 0.1, 0.17, side * (edge - 0.08), under + 0.08, (near + north) / 2, { turn: side * -Math.PI / 2,
       material: mats.carvedStone });
-    // (from where the bridge's own ends)
-    block(storey, HALL.half - edge + 0.08, DECK + 0.1, 0.1, side * (HALL.half + edge - 0.08) / 2, under - 0.07, head + 0.03, mats.trim);
-    // (the floor's line along the hall's wall, where no gallery is)
-    const [from, to] = [head + 0.14, INSIDE.z];
-    block(storey, 0.1, DECK + 0.1, to - from, side * (HALL.half - 0.02), under - 0.05, (from + to) / 2, mats.trim);
-    COLUMNS.z.slice(1).forEach((z, k) => {
+    // (the last bay from its column to the wall)
+    [...COLUMNS.z.slice(1), INSIDE.z].forEach((z, k) => {
       const before = COLUMNS.z[k];
       arcade(storey, mats, z - before, side * COLUMNS.x, (z + before) / 2, Math.PI / 2);
     });
-    const inner = COLUMNS.x + ARCH.thick / 2;
     for (let z = north + 0.5; z < head - 0.2; z += 0.95) {
       block(storey, HALL.half - inner, 0.16, 0.12, side * (HALL.half + inner) / 2, under - 0.16, z, mats.timber);
     }
@@ -174,7 +181,7 @@ function decks(storey: Node, mats: CastleMats): void {
     }
     laid(side * 4.9, (near + north) / 2 - 0.1, 0, 1.5, near - north - 0.2);
   }
-  laid(0, (near + head) / 2, Math.PI / 2, 1.2, 11.1);
+  laid(0, near + 1.05, Math.PI / 2, 1.2, 11.1);
 }
 
 /** The upper floor's shell: under `group` what always shows, under `storey` what's left out from above. */
@@ -182,7 +189,7 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
   decks(storey, mats);
   columns(group, mats, obstacles);
   // --- the balustrades round the open hall ---
-  const { edge, north, bridge: [near, head], top } = UPPER;
+  const { edge, north, bridge: [near], top } = UPPER;
   const rails = new Node();
   rails.name = 'keep railings';
   storey.add(rails);
@@ -190,20 +197,14 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
   const run = (ax: number, az: number, bx: number, bz: number): void =>
     balustrade(rails, mats, new Vec3(ax, top, az), new Vec3(bx, top, bz));
   run(-edge - inset, near + inset, edge + inset, near + inset);
-  run(-edge - inset, head - inset, edge + inset, head - inset);
-  // (clear of the doorway's case beside it)
-  const wallAt = HALL.half - 0.32;
   for (const side of [-1, 1]) {
     run(side * (edge + inset), north + inset, side * (edge + inset), near + inset);
-    run(side * (edge + inset), head - inset, side * wallAt, head - inset);
     // (the stair's rail and the gallery's don't quite meet: one broad post takes both, a drop turned under it)
     const [postX, postZ] = [side * (edge + 0.01), north + 0.1];
     newel(rails, mats, postX, top, postZ, { side: 0.42, high: 1.46 });
     board(rails, 0.42, 0.44, 0.42, postX, top - 0.437, postZ, mats.marble, { ease: 0.01 });
     turned(rails, 'finial', 0.17, 0.3, postX, top - 0.44, postZ, mats.marble, 16).rotation.x = Math.PI;
-    for (const [x, z] of [[edge + inset, near + inset], [edge + inset, head - inset], [wallAt, head - inset]]) {
-      newel(rails, mats, side * x, top, z);
-    }
+    newel(rails, mats, side * (edge + inset), top, near + inset);
   }
   pitcherShelf(rails, mats);
   walkedPast(rails);
@@ -214,14 +215,12 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
     offs.push({ name, aloft, geometry: shapes.box(x1 - x0, HALL.high, z1 - z0),
       at: new Mat4().makeTranslation((x0 + x1) / 2, HALL.high / 2, (z0 + z1) / 2) });
   };
-  off('bridge rail', -edge - 0.1, edge + 0.1, near, near + 0.2, true);
+  off("musicians' rail", -edge - 0.1, edge + 0.1, near, near + 0.2, true);
   off('pitcher shelf', SHELF.x - SHELF.width / 2, SHELF.x + SHELF.width / 2,
     SHELF.z - SHELF.depth / 2, SHELF.z + SHELF.depth / 2, true);
-  off('bridge rail', -edge - 0.1, edge + 0.1, head - 0.2, head, true);
   for (const side of [-1, 1]) {
     const across = (from: number, to: number): [number, number] => (side < 0 ? [-to, -from] : [from, to]);
     off('gallery rail', ...across(edge, edge + 0.2), north, near + 0.2, true);
-    off('gallery end', ...across(edge, HALL.half + 0.3), head - 0.2, head, true);
   }
   return offs;
 }

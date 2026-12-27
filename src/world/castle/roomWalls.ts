@@ -5,10 +5,13 @@
 // cut away; an inner wall's panelling stays with the courses it's on.
 import type { Carved } from '../../core/carving';
 import { DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
-import { ceilingOf, floorOf, KEEP_DOORS, KEEP_ROOMS, type KeepRoomId } from '../../data/castleRooms';
+import type { FloorPlan } from '../../data/castlePlans';
+import { KEEP_DOORS, KEEP_PLAN, KEEP_ROOMS, type KeepRoomId } from '../../data/castleRooms';
+import { ARCHES, CUT, signsOf, type TurretDoor } from '../../data/castleStairs';
 import { Mesh, Node, Outline } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { fine } from './joinery';
+import type { InnerNodes } from './innerWalls';
 import type { Shell } from './keep';
 import { add } from './kit';
 import type { CastleMats } from './mats';
@@ -26,26 +29,29 @@ const across = (turn: number): boolean => turn === NORTH || turn === SOUTH;
 type Gap = readonly [from: number, to: number];
 /** A wall of a room, by the side of it it's on. */
 type Wall = 'north' | 'south' | 'west' | 'east';
-/** How a room has its walls: its panels' carving, the rail's and the plate's (none: left in stone), and where each of its
- *  walls has something built against it. */
-interface Dress { panel?: Carved; rail?: Carved; plate?: Carved; gaps?: Partial<Record<Wall, readonly Gap[]>> }
+/** How a room has its walls: its panels' carving, the rail's and the plate's (none: left in stone; a plate alone is
+ *  carved under the ceiling of a stone room), and where each of its walls has something built against it. */
+export interface Dress { panel?: Carved; rail?: Carved; plate?: Carved; gaps?: Partial<Record<Wall, readonly Gap[]>> }
 /** Every room off the hall. */
 const ROOMS: Record<Exclude<KeepRoomId, 'hall'>, Dress> = {
   // sorted
   armoury: { panel: 'plain', rail: 'braid' },
   bakery: {},
-  // (her chimney)
-  chamber: { panel: 'linen', gaps: { north: [[7.7, 10.3]] } },
+  beds: { panel: 'linen', rail: 'braid', plate: 'braid' },
+  // (his chimney)
+  castellan: { panel: 'linen', plate: 'vine', gaps: { east: [[0.1, 2.6]] } },
+  chapel: { plate: 'arcade' },
   council: { panel: 'tracery', rail: 'arcade' },
   guardRoom: { panel: 'plain', rail: 'braid' },
+  guests: { panel: 'lozenge', plate: 'vine' },
   kitchen: {},
+  linenPassage: { panel: 'linen', rail: 'braid', plate: 'braid' },
   // (the rolls' shelves along two of its walls)
   muniments: { panel: 'linen', rail: 'braid', gaps: { east: [[2.75, 10.5]], north: [[7.6, 15.2]] } },
+  pages: { panel: 'lozenge', plate: 'braid' },
   pantry: {},
-  riders: { panel: 'linen', rail: 'braid', plate: 'arcade' },
-  solar: { panel: 'lozenge', plate: 'vine' },
-  // (the star books' cases)
-  stars: { panel: 'linen', gaps: { north: [[7.6, 10.85], [11.95, 15.2]] } },
+  // (the riders' chimney)
+  riders: { panel: 'linen', rail: 'braid', plate: 'arcade', gaps: { north: [[-13.85, -11.35]] } },
   treasury: {},
 };
 
@@ -74,12 +80,12 @@ function bare(face: Face, gaps: readonly Gap[]): [number, number][] {
 }
 
 /** Limewash on a wall up to `high`, open at its doorways. */
-function limewashed(node: Node, mats: CastleMats, long: number, high: number, doors: readonly number[]): Mesh {
+function limewashed(node: Node, mats: CastleMats, from: number, to: number, high: number, doors: readonly number[]): Mesh {
   const { half, spring } = DOORWAY;
   // (from a wall's lowest courses up: over an inner one's, that's all that is on its node)
   const low = 0.005;
   const outline = new Outline();
-  outline.moveTo(-long / 2, low);
+  outline.moveTo(from, low);
   for (const door of [...doors].sort((one, other) => one - other)) {
     outline.lineTo(door - half, low);
     outline.lineTo(door - half, spring);
@@ -90,41 +96,59 @@ function limewashed(node: Node, mats: CastleMats, long: number, high: number, do
     }
     outline.lineTo(door + half, low);
   }
-  outline.lineTo(long / 2, low);
-  outline.lineTo(long / 2, high);
-  outline.lineTo(-long / 2, high);
+  outline.lineTo(to, low);
+  outline.lineTo(to, high);
+  outline.lineTo(from, high);
   const face = shapes.flat(outline);
   const { uv } = face.attributes;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.4, uv.getY(k) * 0.4);
   return fine(add(node, face, mats.limewash, 0, 0, WASH));
 }
 
-/** A room's walls dressed; `stump` is what its inner walls' lowest courses are under. */
-function dressRoom(shell: Shell, stump: Node, mats: CastleMats, id: Exclude<KeepRoomId, 'hall'>): void {
-  const { panel, rail, plate, gaps = {} } = ROOMS[id];
-  const room = KEEP_ROOMS[id];
-  const { up, west, east, north, south } = room;
-  const floor = floorOf(room);
-  const high = ceilingOf(room) - floor;
-  const nodes = up ? shell.above : shell.inner;
+/** A floor's walls to be dressed: its plan, the outer walls, the nodes over its inner walls' lowest courses and what those
+ *  are under, its floor's height and its ceiling's, its corners with a turret's arch across them. */
+export interface Dressed {
+  plan: FloorPlan;
+  up: boolean;
+  sides: Record<Wall, Node>;
+  inner: InnerNodes;
+  stump: Node;
+  floor: number;
+  high: number;
+  arches: readonly TurretDoor[];
+}
+
+/** A room's walls dressed. */
+export function dressRoom({ plan, up, sides, inner, stump, floor, high, arches }: Dressed, mats: CastleMats, id: string, dress: Dress): void {
+  const { panel, rail, plate, gaps = {} } = dress;
+  const { west, east, north, south } = plan.rooms.find((room) => room.id === id)!;
   const [midX, midZ] = [(west + east) / 2, (north + south) / 2];
   const faces: Record<Wall, Face> = {
     north: { x: midX, z: north, turn: SOUTH, long: east - west }, south: { x: midX, z: south, turn: NORTH, long: east - west },
     west: { x: west, z: midZ, turn: EAST, long: south - north }, east: { x: east, z: midZ, turn: WEST, long: south - north },
   };
+  // (where a turret's arch stands across a corner, neither wall goes on into it)
+  const cut = arches.map(({ corner }) => signsOf(corner)).filter(({ sx, sz }) => (sx < 0 ? west === -INSIDE.x : east === INSIDE.x) && (sz < 0 ? north === -INSIDE.z : south === INSIDE.z));
+  const cutsOf = (which: Wall): Gap[] => cut.flatMap(({ sx, sz }): Gap[] => {
+    const lies = which === 'north' || which === 'south';
+    if (which !== (lies ? (sz < 0 ? 'north' : 'south') : sx < 0 ? 'west' : 'east')) return [];
+    const [end, sign] = lies ? [INSIDE.x, sx] : [INSIDE.z, sz];
+    return [sign < 0 ? [-end - 1, -end + CUT] : [end - CUT, end + 1]];
+  });
   for (const which of Object.keys(faces) as Wall[]) {
     const face = faces[which];
-    const { x, z, turn, long } = face;
+    const { x, z, turn } = face;
     const lies = across(turn);
     // (an outer wall takes all that's on it; an inner one its high parts, its panelling staying with its courses)
     const outer = lies ? Math.abs(z) === INSIDE.z : Math.abs(x) === INSIDE.x;
-    const byHall = !lies && Math.sign(x) * turn > 0;
-    const hung = outer ? shell.sides[which] : byHall ? nodes[x < 0 ? 'west' : 'east'] : nodes.between;
+    const byHall = !!plan.through && !lies && Math.sign(x) * turn > 0;
+    const hung = outer ? sides[which] : byHall ? inner[x < 0 ? 'west' : 'east'] : inner.between;
     const low = outer ? hung : stump;
-    const doors = KEEP_DOORS.filter((door) => door.up === up && (door.along === 'x') === lies
+    const doors = plan.doors.filter((door) => door.up === up && (door.along === 'x') === lies
       && Math.abs((lies ? door.z : door.x) - (lies ? z : x)) < door.thick && (door.rooms.includes(id)))
       .map((door) => (lies ? door.x : door.z));
-    const taken = [...doors.map((door): Gap => [door - DOORWAY.half - CASE, door + DOORWAY.half + CASE]), ...(gaps[which] ?? [])];
+    const cuts = cutsOf(which);
+    const taken = [...doors.map((door): Gap => [door - DOORWAY.half - CASE, door + DOORWAY.half + CASE]), ...(gaps[which] ?? []), ...cuts];
     if (panel) hungOn(low, 'panelling', x, z, turn, floor, mats, (node) => {
       const y0 = lies ? -LOWER : 0;
       for (const [from, to] of bare(face, taken)) {
@@ -133,10 +157,9 @@ function dressRoom(shell: Shell, stump: Node, mats: CastleMats, id: Exclude<Keep
     });
     hungOn(hung, 'limewash', x, z, turn, floor, mats, (node) => {
       const at = doors.map((door) => alongOf(face, door));
-      if (panel && panel !== 'plain') {
-        limewashed(node, mats, long, high, at);
-        wallPlate(node, mats, -long / 2, long / 2, high - 0.22 - (lies ? LOWER : 0), plate);
-      }
+      const [[from, to]] = bare(face, cuts);
+      if (panel && panel !== 'plain') limewashed(node, mats, from, to, high, at);
+      if (plate || (panel && panel !== 'plain')) wallPlate(node, mats, from, to, high - 0.22 - (lies ? LOWER : 0), plate);
       for (const door of at) {
         const way = new Node();
         way.position.x = door;
@@ -157,7 +180,7 @@ function dressHall(shell: Shell, group: Node, mats: CastleMats): void {
       const wall = (aloft ? shell.above : shell.inner)[side < 0 ? 'west' : 'east'];
       for (const door of doors) hungOn(wall, 'doorway', x, door, turn, floor, mats, (node) => doorCase(node, mats, DOORWAY.half, DOORWAY.spring));
       // (below, from the great stair's foot to the way out, and round the hearth; above, as far as the gallery runs)
-      const [from, to] = aloft ? [UPPER.north + 0.1, UPPER.bridge[1] - 0.05] : [-7.45, INSIDE.z];
+      const [from, to] = [aloft ? UPPER.north + 0.1 : -7.45, INSIDE.z];
       const face: Face = { x, z: (from + to) / 2, turn, long: to - from };
       const hearth: Gap[] = side < 0 && !aloft ? [[-1.55, 1.5]] : [];
       const gaps = [...doors.map((z): Gap => [z - DOORWAY.half - CASE, z + DOORWAY.half + CASE]), ...hearth];
@@ -180,5 +203,11 @@ function dressHall(shell: Shell, group: Node, mats: CastleMats): void {
 /** Every room's walls dressed: `group` is what always shows, below. */
 export function dressWalls(shell: Shell, group: Node, mats: CastleMats): void {
   dressHall(shell, group, mats);
-  for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) dressRoom(shell, KEEP_ROOMS[id].up ? shell.storey : group, mats, id);
+  for (const up of [false, true]) {
+    const floor: Dressed = {
+      plan: KEEP_PLAN, up, sides: shell.sides, inner: up ? shell.above : shell.inner, stump: up ? shell.storey : group,
+      floor: up ? UPPER.top : 0, high: up ? HALL.high - UPPER.top : HALL.sideHigh, arches: up ? ARCHES.first : ARCHES.ground,
+    };
+    for (const [id, dress] of Object.entries(ROOMS)) if (KEEP_ROOMS[id as KeepRoomId].up === up) dressRoom(floor, mats, id, dress);
+  }
 }

@@ -347,22 +347,28 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boole
     for (const { use, name, floor } of KEEP.objects?.([INSIDE.x, INSIDE.z]) ?? []) {
       if (use === 'talk' && floor === undefined) lines.push(`talked to through the floor: ${name}`);
     }
-    // (each room up there, and both galleries)
-    for (const [x, z] of [[-9, 4], [-9, -6], [8.4, -4.4], [8.6, 4], [-4.9, -5], [4.9, -5], [0, 4]]) {
+    lines.push(...roomsShut(walked, true));
+    // (both galleries, and the musicians')
+    for (const [x, z] of [[-4.9, -5], [4.9, -5], [0, 4], [-4.9, 11], [4.9, 11]]) {
       if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: ${x}, ${z}, ${UPPER.top} m up`);
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
-  // (each room below, the small ones behind them too)
-  for (const { id, up: upper, west, east, north, south } of inside ? Object.values(KEEP_ROOMS) : []) {
-    const middle = { x: (west + east) / 2, z: (north + south) / 2 };
-    // (somewhere of its own floor: a table may stand in the middle)
-    if (!upper && !walked.comesTo(middle, Math.min(east - west, south - north) / 2)) lines.push(`out of reach: the ${id}`);
-  }
+  if (inside) lines.push(...roomsShut(walked, false));
   const [x, z] = inside ? [0, 10.9] : KEEP_DOOR.stand;
   if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: the door at ${x}, ${z}`);
   if (!room.obstacles.length) lines.push('nothing stands here at all');
   return { lines, floor: [walked.open, walked.reached] };
+}
+
+/** A floor's rooms that can't be come into: somewhere of its own floor, as a table may stand in its middle. */
+function roomsShut(walked: { comesTo(at: FloorPoint, near: number): boolean }, upstairs: boolean): string[] {
+  return Object.values(KEEP_ROOMS)
+    .filter(({ up, west, east, north, south }) => (
+      !!up === upstairs
+      && !walked.comesTo({ x: (west + east) / 2, z: (north + south) / 2 }, Math.min(east - west, south - north) / 2)
+    ))
+    .map(({ id }) => `out of reach: the ${id}`);
 }
 
 /** Whether a triangle's box, seen from above, comes within `PINCH` of `at`. */

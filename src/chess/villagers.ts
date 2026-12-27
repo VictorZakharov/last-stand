@@ -14,7 +14,7 @@ export const CHESS_WALK_PACE = 1.2;
 
 // Black faces along the local +z axis. Keep the approach clear of both chairs.
 export const TABLES = {
-  castleKeep: { x: -11.2, z: 5.9, yaw: Math.PI / 2, stand: [-11.2, 4.76], name: 'The solar chess board' },
+  castleKeep: { x: -14.15, z: -5.2, yaw: Math.PI / 2, stand: [-14.15, -6.34], name: 'The riders’ chess board' },
   library: { x: 3.59, z: 3.53, yaw: -Math.PI / 2, stand: [3.59, 2.47], name: 'Hollis’s glass board' },
   merchant: { x: -2.89, z: 3.1, yaw: Math.PI / 2, stand: [-2.89, 2.05], name: 'Odo’s sapphire board' },
   home: { x: -1.55, z: -3.04, yaw: Math.PI / 2, stand: [-2.31, -2.13], name: 'Homestead chess board' },

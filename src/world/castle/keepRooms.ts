@@ -30,7 +30,7 @@ import { deedBoxes, pigeonholes } from './records';
 import { registerRest, rest } from './rest';
 import { ridersBench, ridersPlaces } from './ridersPlaces';
 import { runnerRug } from './rugs';
-import { barrel, bucket, crate, sack } from './stores';
+import { barrel, bucket, sack } from './stores';
 import { suit } from './suits';
 import { LANDING } from './sweepLine';
 import { candelabrum, sheetOf, shield } from './wares';
@@ -78,12 +78,12 @@ function longTable(yard: Yard, name: string, [x, z]: readonly [number, number], 
 }
 
 /** A ring of candles hung from the hall's beams at z, its light under it. */
-function chandelier(yard: Yard, shell: Shell, z: number, casts: boolean): void {
+function chandelier(yard: Yard, shell: Shell, z: number): void {
   const node = new Node();
   node.position.set(0, 5.7, z);
   shell.ceiling.add(node);
   candleRing(node, yard.mats, HALL.high - 5.7);
-  lamp(yard, CANDLES, 0, 5.08, z, casts);
+  lamp(yard, CANDLES, 0, 5.08, z, true);
 }
 
 /** The great hall. */
@@ -98,8 +98,7 @@ function hall(yard: Yard, shell: Shell): void {
   const [hx, hz] = KEEP_PLACES.hearth;
   fireplace(yard, 'great hearth', -HALL.half, hz, Math.PI / 2, 1.9, lamp(yard, HEARTH_LIGHT, hx + 1.75, 2.05, hz, true), HEARTH_LIGHT.intensity, 'plate');
   breast(shell.inner.west, 0, 1.9, HALL.high, mats);
-  chandelier(yard, shell, 8.2, true);
-  chandelier(yard, shell, -2.6, false);
+  chandelier(yard, shell, -2.6);
   // (hung from the galleries' edges over the tables, and high on the walls between the doors up there)
   for (const side of [-1, 1]) {
     for (const z of [-5.6, -3.4, -0.6, 1.6]) {
@@ -109,10 +108,7 @@ function hall(yard: Yard, shell: Shell): void {
       shell.storey.add(edge);
       banner(edge, 0, UPPER.top - 0.3, 0.04, 0.72, 1.4, mats, yard.updaters);
     }
-    // (between the roof's posts)
-    for (const z of [-8, 8]) {
-      banner(side < 0 ? shell.above.west : shell.above.east, side * z, 7.9, 0.12, 1.25, 2.7, mats, yard.updaters);
-    }
+    banner(side < 0 ? shell.above.west : shell.above.east, side * -8, 7.9, 0.12, 1.25, 2.7, mats, yard.updaters);
   }
 }
 
@@ -138,11 +134,10 @@ function kitchen(yard: Yard, shell: Shell): Node {
   standing(table, group, yard.obstacles);
   // --- the dresser against the hall's wall, by the door the dishes go out of ---
   stood(yard, 'dresser', KEEP_ROOMS.kitchen.east, 6.7, -Math.PI / 2, (node) => dresser(node, mats, 3.2));
-  const stores = at(yard, 'stores', -14.6, 10.7);
-  for (const [bx, bz] of [[-0.6, 0.5], [0.15, 0.6], [0.9, 0.55]]) barrel(stores, mats, bx, bz);
-  sack(stores, mats, 0.1, 0, -0.2, 1.05);
-  sack(stores, mats, 0.8, 0, -0.3, 0.95);
-  crate(stores, mats, -0.75, 0, -0.45, 0.7, 0.15);
+  // (what's opened today: the rest is down the stair in the corner)
+  const stores = at(yard, 'stores', -8.35, 11.45);
+  for (const [bx, bz] of [[-0.38, 0.05], [0.4, 0.1]]) barrel(stores, mats, bx, bz);
+  sack(stores, mats, 0.05, 0, -0.62, 0.95);
   standing(stores, group, yard.obstacles);
   const pail = at(yard, 'pail', -7.4, 9.7);
   bucket(pail, mats, 0, 0, 0);
@@ -266,7 +261,7 @@ export function* furnish(yard: Yard, shell: Shell): Generator<void, { lamps: Kee
   yield;
   muniments(yard);
   yield;
-  const lamps = new KeepLamps(yard, shell);
+  const lamps = new KeepLamps(yard, shell, lamp(yard, CANDLES, 0, 2.5, 8.3), CANDLES.intensity);
   walkedPast(shell.ceiling);
   return { lamps, dough };
 }

@@ -2,21 +2,21 @@
 // its own, its still parts merged there (`mergeApart`, stillMerge.ts). Merged as wide as the keep, every room's
 // furniture was drawn from every one of them; now what no doorway shows is left out (roomSight.ts).
 import { UPPER } from '../../data/castleKeep';
-import { KEEP_ROOMS, type KeepRoomId } from '../../data/castleRooms';
+import type { FloorPlan, PlanRoom } from '../../data/castlePlans';
 import { Box3, boundsOf, Node, type InstancedMesh, type PointLight } from '../../engine/api/index.ts';
 
 /** A room's pieces on one floor (`up`: the upper), and the space each takes. */
-export interface Gathered { node: Node; place: KeepRoomId; up: boolean; pieces: Box3[] }
+export interface Gathered<Id extends string = string> { node: Node; place: Id; up: boolean; pieces: Box3[] }
 
 /** how far into its place's wall a piece may be let (m): what stands in a wall, or through it, is seen from both sides
  *  and is no place's */
 const LET_IN = 0.1;
 
 /** The room all of `box` stands in, on a floor; none when it reaches past one. */
-function placeOf({ min, max }: Box3, up: boolean): KeepRoomId | null {
-  const within = Object.values(KEEP_ROOMS).find((room) => (room.up === up || room.id === 'hall')
+function placeOf<Id extends string>(plan: FloorPlan<Id>, { min, max }: Box3, up: boolean): PlanRoom<Id> | null {
+  const within = plan.rooms.find((room) => (room.up === up || room.id === plan.through)
     && min.x > room.west - LET_IN && max.x < room.east + LET_IN && min.z > room.north - LET_IN && max.z < room.south + LET_IN);
-  return within?.id ?? null;
+  return within ?? null;
 }
 
 /** Whether `piece` holds an instanced mesh (the shelves' books): the engine culls each of those itself. */
@@ -31,9 +31,9 @@ const TALL = 1.45, STANDS = 0.5, BY_WALL = 0.45;
 
 /** The tall pieces straight under `parent` that stand against a wall of their room, each kept to itself: it can be left out alone
  *  when it's between the eye and him (innerCut.ts). */
-export function tallPieces(parent: Node): Gathered[] {
+export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
   parent.updateMatrixWorld(true);
-  const found: Gathered[] = [];
+  const found: Gathered<Id>[] = [];
   for (const piece of parent.children) {
     const { mergeApart, noMerge, noBake } = piece.userData;
     if (mergeApart || noMerge || noBake || (piece as PointLight).isPointLight) continue;
@@ -42,9 +42,9 @@ export function tallPieces(parent: Node): Gathered[] {
     const up = box.min.y > UPPER.top - LET_IN / 2;
     const floor = up ? UPPER.top : 0;
     if (box.max.y < floor + TALL || box.min.y > floor + STANDS) continue;
-    const place = placeOf(box, up);
-    if (!place) continue;
-    const { west, east, north, south } = KEEP_ROOMS[place];
+    const room = placeOf(plan, box, up);
+    if (!room) continue;
+    const { id: place, west, east, north, south } = room;
     if (Math.min(box.min.x - west, east - box.max.x, box.min.z - north, south - box.max.z) > BY_WALL) continue;
     piece.userData.mergeApart = true;
     found.push({ node: piece, place, up, pieces: [box] });
@@ -54,16 +54,16 @@ export function tallPieces(parent: Node): Gathered[] {
 
 /** The still pieces straight under `parent` put under a node for each place of either floor (what bears the upper floor,
  *  and hangs from it, is the lower's). */
-export function gatherPlaces(parent: Node): Gathered[] {
+export function gatherPlaces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
   parent.updateMatrixWorld(true);
-  const places = new Map<string, Gathered>();
+  const places = new Map<string, Gathered<Id>>();
   for (const piece of [...parent.children]) {
     const { mergeApart, noMerge, noBake } = piece.userData;
     if (mergeApart || noMerge || noBake || (piece as PointLight).isPointLight || instanced(piece)) continue;
     const box = boundsOf(piece);
     if (box.isEmpty()) continue;
     const up = box.max.y > UPPER.top + LET_IN || box.min.y > UPPER.top - LET_IN / 2;
-    const place = placeOf(box, up);
+    const place = placeOf(plan, box, up)?.id;
     if (!place) continue;
     const name = `${up ? 'upper' : 'lower'} ${place}`;
     let gathered = places.get(name);

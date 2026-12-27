@@ -3,9 +3,9 @@
 // at most turns; stopped by them, it would come in close behind him at each (from the owner, of the cottages: "camera should be
 // see through, not zoom/in constantly.. its annoying").
 import { DOORWAY } from '../../data/castleKeep';
-import { INNER_WALLS, innerWallName, roomsBy, type InnerWall, type KeepRoomId } from '../../data/castleRooms';
+import type { FloorPlan, InnerWall } from '../../data/castlePlans';
 import { boundsOf, Node, Vec3, type Box3 } from '../../engine/api/index.ts';
-import type { Shell } from './keep';
+import type { InnerNodes } from './innerWalls';
 import type { Gathered } from './roomed';
 import { fading } from './stairFade';
 
@@ -23,7 +23,7 @@ const LOOKED_AT = [1.3, 1.7], SHORT = 0.4, BESIDE = 0.12;
 
 /** What goes and comes back: how much of it's there, and whether it's going. */
 interface Fades { name: string; node: Node; fade(share: number): void; share: number; goes: boolean }
-interface Cut extends Fades { wall: InnerWall; rooms: readonly KeepRoomId[] }
+interface Cut<Id> extends Fades { wall: InnerWall; rooms: readonly Id[] }
 interface Tall extends Fades { box: Box3 }
 type Spot = Readonly<{ x: number; y: number; z: number }>;
 
@@ -72,11 +72,10 @@ function hides(box: Box3, eye: Spot, him: Spot): boolean {
 }
 
 /** What hangs between the rooms put under a node for each wall it's on: they were built on one for each floor. */
-function splitBetween(shell: Shell, up: boolean): Map<InnerWall, Node> {
-  const all = (up ? shell.above : shell.inner).between;
-  const nodes = new Map(INNER_WALLS.filter((wall) => wall.up === up && wall.node === 'between').map((wall) => {
+function splitBetween(plan: FloorPlan, all: Node, up: boolean): Map<InnerWall, Node> {
+  const nodes = new Map(plan.walls.filter((wall) => wall.up === up && wall.node === 'between').map((wall) => {
     const node = new Node();
-    node.name = innerWallName(wall);
+    node.name = plan.nameOf(wall);
     node.userData.mergeApart = true;
     return [wall, node] as const;
   }));
@@ -102,17 +101,18 @@ function splitBetween(shell: Shell, up: boolean): Map<InnerWall, Node> {
 }
 
 /** The inner walls as they go and come back. Made once all that hangs on them is hung. */
-export class InnerCut {
-  private readonly cuts: Cut[];
+export class InnerCut<Id extends string> {
+  private readonly cuts: Cut<Id>[];
   private readonly tall: Tall[];
   private readonly all: Fades[];
   private readonly last = new Vec3(Infinity, 0, 0);
 
-  constructor(shell: Shell, tall: readonly Gathered[]) {
-    const between = new Map([...splitBetween(shell, false), ...splitBetween(shell, true)]);
-    this.cuts = INNER_WALLS.map((wall) => {
-      const node = wall.node === 'between' ? between.get(wall)! : (wall.up ? shell.above : shell.inner)[wall.node];
-      return { wall, name: innerWallName(wall), rooms: roomsBy(wall), node, fade: fading([node]), share: 1, goes: false };
+  /** `nodes`: what's over the inner walls' lowest courses, and over those of the upper floor where there's one */
+  constructor(plan: FloorPlan<Id>, nodes: readonly InnerNodes[], tall: readonly Gathered<Id>[]) {
+    const between = new Map(nodes.flatMap((floor, nth) => [...splitBetween(plan, floor.between, nth > 0)]));
+    this.cuts = plan.walls.map((wall) => {
+      const node = wall.node === 'between' ? between.get(wall)! : nodes[wall.up ? 1 : 0][wall.node];
+      return { wall, name: plan.nameOf(wall), rooms: plan.roomsBy(wall), node, fade: fading([node]), share: 1, goes: false };
     });
     this.tall = tall.map(({ node, pieces: [box] }) => ({ name: node.name, box, node, fade: fading([node]), share: 1, goes: false }));
     this.all = [...this.cuts, ...this.tall];
@@ -153,7 +153,7 @@ export class InnerCut {
   }
 
   /** The rooms seen into through a wall that's gone, or going. */
-  opened(): KeepRoomId[] {
+  opened(): Id[] {
     return this.cuts.flatMap(({ share, rooms }) => (share < 1 ? rooms : []));
   }
 

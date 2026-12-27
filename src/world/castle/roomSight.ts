@@ -1,9 +1,9 @@
 // What of the keep a frame leaves out: one room is seen from another through the doorways between them alone
-// (data/castleRooms.ts), so a room none of whose pieces stands in the cones from the eye through each of them isn't drawn
+// (its floor's plan, data/castlePlans.ts), so a room none of whose pieces stands in the cones from the eye through each of them isn't drawn
 // (`addFrameCull`, run on the frame's own camera). Between the floors the galleries hide more: from under them, or over their edge. Held to
 // the frame drawn whole by `npm run castle -- --keep culls`.
 import { DOORWAY, UPPER } from '../../data/castleKeep';
-import { KEEP_ROOMS, keepRoomAt, keepWay, type KeepDoor, type KeepRoomId } from '../../data/castleRooms';
+import type { FloorPlan, PlanDoor } from '../../data/castlePlans';
 import { Box3, Frustum, Mat4, Vec3, type Camera, type Node } from '../../engine/api/index.ts';
 import { isDrawingStill } from '../culling';
 import { registerCull } from '../culls';
@@ -22,7 +22,7 @@ let off = false;
 registerCull("the keep's rooms no doorway shows", (held) => { off = held; });
 
 /** A doorway as it's looked through from `from`, one of its two rooms: `out` into the other. */
-function openingOf({ x, z, along, up, rooms }: KeepDoor, from: KeepRoomId): Opening {
+function openingOf({ x, z, along, up, rooms }: PlanDoor, from: string): Opening {
   const way = rooms[0] === from ? 1 : -1;
   return {
     sill: new Vec3(x, up ? UPPER.top : 0, z), out: along === 'x' ? new Vec3(0, 0, way) : new Vec3(way, 0, 0),
@@ -32,12 +32,12 @@ function openingOf({ x, z, along, up, rooms }: KeepDoor, from: KeepRoomId): Open
 
 const ways = new Map<string, Opening[]>();
 /** The doorways looked through from one room into another, the nearest first. */
-function openingsTo(from: KeepRoomId, to: KeepRoomId): Opening[] {
-  const key = `${from} ${to}`;
+function openingsTo(plan: FloorPlan, from: string, to: string): Opening[] {
+  const key = `${plan.name} ${from} ${to}`;
   let found = ways.get(key);
   if (!found) {
     let at = from;
-    found = keepWay(from, to)!.map((door) => {
+    found = plan.way(from, to)!.map((door) => {
       const opening = openingOf(door, at);
       at = door.rooms[0] === at ? door.rooms[1] : door.rooms[0];
       return opening;
@@ -48,8 +48,8 @@ function openingsTo(from: KeepRoomId, to: KeepRoomId): Opening[] {
 }
 
 /** The room the eye is in; none in a doorway or a wall, or outside. */
-function eyeAt({ x, y, z }: Vec3): KeepRoomId | null {
-  const room = keepRoomAt(x, z, y > UPPER.top);
+function eyeAt(plan: FloorPlan, { x, y, z }: Vec3): string | null {
+  const room = plan.roomAt(x, z, !!plan.through && y > UPPER.top);
   if (!room) return null;
   const { west, east, north, south } = room;
   return Math.min(x - west, east - x, z - north, south - z) < IN_DOORWAY ? null : room.id;
@@ -80,16 +80,16 @@ function inView({ sill, out, half, high }: Opening): boolean {
 
 /** Whether the frame's eye may see any of what's gathered in another room from room `at`: the one it's in, or one it sees
  *  into where a wall is gone. */
-function mayShow({ place, up, pieces }: Gathered, at: KeepRoomId, within = true): boolean {
+function mayShow(plan: FloorPlan, { place, up, pieces }: Gathered, at: string, within = true): boolean {
   let seen = pieces;
-  for (const opening of openingsTo(at, place)) {
+  for (const opening of openingsTo(plan, at, place)) {
     if (!inView(opening)) return false;
     conesFrom(opening, _eye, false);
     seen = seen.filter(boxThroughDoor);
     if (!seen.length) return false;
   }
-  if (within && at === 'hall' && place !== 'hall' && _eye.y > UPPER.top !== up) {
-    const side = KEEP_ROOMS[place].east < 0 ? -1 : 1;
+  if (within && at === plan.through && place !== at && _eye.y > UPPER.top !== up) {
+    const side = plan.rooms.find(({ id }) => id === place)!.east < 0 ? -1 : 1;
     seen = seen.filter((box) => !behindGallery(box, side, _eye));
   }
   return seen.length > 0;
@@ -97,7 +97,7 @@ function mayShow({ place, up, pieces }: Gathered, at: KeepRoomId, within = true)
 
 /** Each of `gathered` left out of the frames that can't see it, while the keep is shown and `closed` round the eye (its
  *  ceilings and walls whole: from above it's a doll's house), but for the wall between it and him, whose rooms are `opened`. */
-export function cullRooms(keep: Node, gathered: readonly Gathered[], closed: () => boolean, opened: () => readonly KeepRoomId[]): void {
+export function cullRooms(plan: FloorPlan, keep: Node, gathered: readonly Gathered[], closed: () => boolean, opened: () => readonly string[]): void {
   const hidden: Node[] = [];
   const showHidden = (): void => {
     for (const node of hidden) node.visible = true;
@@ -108,13 +108,13 @@ export function cullRooms(keep: Node, gathered: readonly Gathered[], closed: () 
     leftOut.length = 0;
     if (off || !closed() || isDrawingStill()) return showHidden;
     camera.getWorldPosition(_eye);
-    const at = eyeAt(_eye);
+    const at = eyeAt(plan, _eye);
     if (!at) return showHidden;
     _frustum.setFromProjectionMatrix(_view.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix));
     const open = opened();
     for (const part of gathered) {
-      if (part.place === at || !part.node.visible || open.includes(part.place) || mayShow(part, at)) continue;
-      if (open.some((room) => mayShow(part, room, false))) continue;
+      if (part.place === at || !part.node.visible || open.includes(part.place) || mayShow(plan, part, at)) continue;
+      if (open.some((room) => mayShow(plan, part, room, false))) continue;
       part.node.visible = false;
       hidden.push(part.node);
       leftOut.push(part.node.name);

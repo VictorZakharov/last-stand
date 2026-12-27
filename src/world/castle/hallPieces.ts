@@ -35,9 +35,9 @@ export function marshalsSeat(node: Node, mats: CastleMats): void {
   for (const y of [0.565, 1.5]) board(node, 0.8, 0.075, 0.035, 0, y, back + 0.035, mats.timber);
   frieze(node, mats, 'vine', 0.76, 0.062, 0, 1.5375, back + 0.0525);
   for (const side of [-1, 1]) relief(node, mats, 'tracery', 0.37, 0.543, side * 0.192, 1.86, back + 0.025);
-  board(node, 0.86, 0.1, 0.05, 0, 2.15, back + 0.02, mats.timber);
+  board(node, 0.856, 0.1, 0.05, 0, 2.15, back + 0.02, mats.timber);
   frieze(node, mats, 'arcade', 0.8, 0.08, 0, 2.2, back + 0.045);
-  crest(node, 0.86, 0.44, 0.055, 0, 2.264, back, mats.timber);
+  crest(node, 0.856, 0.44, 0.055, 0, 2.264, back, mats.timber);
   boss(node, mats, 'star', 0.13, 0, 2.53, back + 0.0275);
   fine(add(node, shapes.torus(0.136, 0.012, 6, 26), mats.gold, 0, 2.53, back + 0.03));
   for (const side of [-1, 1]) {

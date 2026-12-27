@@ -13,8 +13,10 @@ const JAMB = 0.15;
 const ROOMS = Object.values(KEEP_ROOMS);
 const below = ROOMS.filter((room) => !room.up);
 
-test('the ground floor has nine rooms, and none lies over another or past the walls', () => {
+test('nine rooms on the ground floor and eight over them, none over another or past the walls', () => {
   assert.equal(below.length, 9);
+  // (the eighth is the musicians' gallery, in the hall's own upper half)
+  assert.equal(ROOMS.length - below.length, 7);
   const apart = (one: KeepRoom, other: KeepRoom): boolean => (
     one.east <= other.west || other.east <= one.west || one.south <= other.north || other.south <= one.north
   );
@@ -43,6 +45,10 @@ test('every doorway opens between two rooms, square to both, clear of the walls 
 
 test('every room is come to from the hall', () => {
   for (const { id } of ROOMS) assert.ok(keepWay('hall', id), `no way to the ${id}`);
+});
+
+test("the riders' beds are come to through their own room alone", () => {
+  assert.ok(keepWay('hall', 'beds')!.some((door) => door.rooms.includes('riders')));
 });
 
 test('the treasury is reached past the guard alone, and the bakery and the pantry through the kitchen', () => {
