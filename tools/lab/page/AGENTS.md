@@ -300,7 +300,6 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   palisade's tips as much as its slits once those were backed.
 - `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
   [`commands/shop.md`](../commands/shop.md): read it before changing it.
-- `shots.ts`: #230's draw shoulder is measured on every sight, draw, flight and recovery frame. The fixed-socket warning and the solver's reading can differ. Read protraction from the joint on that frame with `girdleTurn`. Never reuse the last solve or assume a full draw in recovery. Keep the unadjusted warning visible.
 - `shownMaterials.ts`: what asked for a pipeline first in `perf`'s timed frames: the materials on meshes shown (their
   whole chain visible) at the frame against at its phase's start, and for each node under the scene they're on where
   it stands and the stack of its `scene.add` (`watchAdds`, from the measure's set-up on). A late pipeline's own

@@ -210,6 +210,8 @@ async function shotsIn(lab: Lab, view: ViewMode, options: ShotsOptions, first: b
   // (each point taken again before its shot, through its spot on the screen as the grid was laid: the foes sway)
   const eye = G.camera.clone();
   const shots: Shot[] = [];
+  // #230: the fixed-socket warning and the solver's reading can differ. Reconstruct protraction from the
+  // joint on this frame. The last solve may be stale, especially during recovery. Keep both peaks visible.
   let peak = -1, peakLine = '', solverPeak = -1, solverLine = '', unknown = 0;
   for (const [i, laid] of spread(pointsOver(foes), boss, options.shots).entries()) {
     putBack(stands);
