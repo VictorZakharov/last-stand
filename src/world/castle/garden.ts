@@ -10,7 +10,7 @@ import { Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
 import { mulberry, TAU } from '../../util';
-import { buildFountain, type FountainLight } from '../fountain';
+import { fountainSteps, type FountainLight } from '../fountain';
 import { keepApart } from '../rooms';
 import { piece, walkedPast } from '../solids';
 import type { Bloom, Dye } from './blooms';
@@ -199,7 +199,7 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
   const lanterns = dressing(yard, planting);
   yield;
   for (const [k, [east, south]] of TREES.entries()) {
-    fruitTree(yard, green, ...byFountain(east, south), 71 + k * 13, BLOSSOMING);
+    yield* fruitTree(yard, green, ...byFountain(east, south), 71 + k * 13, BLOSSOMING);
     yield;
   }
   if (!scenery || !(yield* scenery('woods', group, mats, green))) {
@@ -217,7 +217,7 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
   const basin = piece(group, 'garden fountain');
   basin.position.set(mid.x, 0, mid.z);
   const round: Obstacle[] = [];
-  const light: FountainLight = buildFountain(basin, mats.trim, round, updaters, true, batch?.fountain);
+  const light: FountainLight = yield* fountainSteps(basin, mats.trim, round, updaters, true, batch?.fountain);
   for (const one of round) obstacles.push({ ...one, x: one.x + mid.x, z: one.z + mid.z });
   yield;
   let butterflies: Butterflies | undefined;

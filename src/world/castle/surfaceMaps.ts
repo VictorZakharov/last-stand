@@ -45,7 +45,7 @@ export function surface(kind: Surface): CanvasTexture {
   const kept = painted.get(kind);
   if (kept) return kept;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = surfaceSize(kind);
+  [canvas.width, canvas.height] = surfaceSize(kind);
   const ctx = readCtx2d(canvas);
   const map = new CanvasTexture(canvas);
   const fill = (pixels?: ImageData): void => {
@@ -56,7 +56,7 @@ export function surface(kind: Surface): CanvasTexture {
   if (pending && !finished && WARD_PAINT.includes(kind)) waiting.set(kind, fill);
   else fill(ready.get(kind));
   ready.delete(kind);
-  map.wrapS = map.wrapT = RepeatWrapping;
+  if (kind !== 'lancets') map.wrapS = map.wrapT = RepeatWrapping;
   map.colorSpace = SRGBColorSpace;
   painted.set(kind, map);
   return map;

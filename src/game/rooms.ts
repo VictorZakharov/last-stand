@@ -136,7 +136,8 @@ const ROOM_SLICE_MS = 4;
  *  2.6 s of work was some 7 s of frames painted between, `lab rust --village --room castleKeep --cold` */
 const PLACE_SLICE_MS = 25;
 // In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
-const sliceOf = (id: RoomId): number => id === 'castle' ? 8 : (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
+const WARD_SLICE_MS = 5;
+const sliceOf = (id: RoomId): number => id === 'castle' ? WARD_SLICE_MS : (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
 
 // Let short pieces resume between paints. A full frame between every piece makes
 // the time to enter scale with the cost of drawing the village behind the bar.
@@ -146,7 +147,7 @@ function wardPause(): () => Promise<void> {
   return async () => {
     // Message turns often already let Chrome draw. Wait for a frame only when
     // none actually ran, including during worker replies and upload fences.
-    if (watching && perfClock.now() - last >= 30) {
+    if (watching && perfClock.now() - last >= 12) {
       await painted();
       last = perfClock.now();
       return;
@@ -239,13 +240,14 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     const scenery = measured && AHEAD.handOver ? new Set(group.children) : null;
     const upload = async () => {
       if (painting) await painting;
-      if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery]);
+      if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
       if (measured) timed('scenery uploaded');
     };
-    const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
+    const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume); });
     await Promise.all([seating.then(() => timed('folk seated')), upload()]);
     progress(ROOM_COMPILED.from);
-    await AHEAD.handOver?.(scenery ? group.children.filter((child) => !scenery.has(child)) : [group]);
+    if (scenery) await AHEAD.handOver?.(group.children.filter((child) => !scenery.has(child)), WARD_SLICE_MS, resume);
+    else await AHEAD.handOver?.([group]);
     timed('handed over');
     await compiled(progress);
     timed('compiled');
@@ -302,13 +304,13 @@ export const roomOpeningNow = (): boolean => readying.size > 0;
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Room `id`'s folk seated, the first time its scene is readied (its room built: they stand in it). */
-async function seatFolk(id: RoomId): Promise<void> {
+async function seatFolk(id: RoomId, pause: () => Promise<void>): Promise<void> {
   const room = G.arena.roomOf(id);
   if (!room.seatFolk || seated.has(id)) return;
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), id === 'castle' ? wardPause() : painted, sliceOf(id));
+  await builtInSlices(folkOf(id), pause, sliceOf(id));
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */

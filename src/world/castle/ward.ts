@@ -74,7 +74,8 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   yield;
   const quarters = yield* join('quarters');
   const keep = quarters?.keep ?? (yield* keepOutside(inner, glass));
-  const swing = hangEntrance(keep, mats, updaters);
+  yield;
+  const swing = yield* hangEntrance(keep, mats, updaters);
   reached(0.27);
   yield;
   yield* furnish(inner.group);

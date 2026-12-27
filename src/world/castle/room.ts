@@ -245,6 +245,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     plants.visible = true;
     markRoom('castle', 'garden planting ready');
   }
+  let firstView = true;
   let planting = garden.details && finishGarden(garden.details);
   if (planting) markRoom('castle', 'garden planting queued');
   yield;
@@ -317,18 +318,20 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
       lightGarden();
-      if (planting) {
-        const until = perfClock.now() + (G.player && G.player.pos.x > POSTERN_AT.x - 6 ? 4 : 1.5);
+      const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - 6;
+      if (planting && (!firstView || nearGarden)) {
+        const until = perfClock.now() + (nearGarden ? 4 : 0.7);
         do {
           if (planting.next().done) { planting = undefined; break; }
         } while (perfClock.now() < until);
       }
       garden.butterflies?.update(dt, t, G.player?.pos ?? NOWHERE);
-      ladder.step();
-      if (later.length) {
+      ladder.step(firstView ? 0 : 1);
+      if (!firstView && later.length) {
         const until = perfClock.now() + 0.7;
         for (let i = 0; i < 4 && later.length && perfClock.now() < until; i++) AHEAD.prepare?.([later.pop()!]);
       }
+      firstView = false;
     },
     cutAway(eye, close) {
       const him = himAt();

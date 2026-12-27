@@ -81,6 +81,15 @@ export type FountainLight = (day: number) => void;
  *  moulded, its jets thrown straight out between the curtains and breaking into drops as they fall (the castle's). */
 export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obstacle[],
   updaters: Updater[], fine = false, stone?: { basin: Geometry; tiers: Geometry }): FountainLight {
+  const steps = fountainSteps(scene, coping, obstacles, updaters, fine, stone);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Build each curtain and stream separately so the drops can be made across frames. */
+export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obstacle[],
+  updaters: Updater[], fine = false, stone?: { basin: Geometry; tiers: Geometry }): Generator<void, FountainLight> {
   const g = new Node();
   g.name = 'fountain';
   scene.add(g);
@@ -108,12 +117,15 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
     { r0: BOWL.r, r1: BOWL.r + 0.38, bottom: water, top: BOWL.water + 0.06 },
     { r0: TOP.r, r1: TOP.r + 0.2, bottom: BOWL.water, top: TOP.water + 0.04 },
   ];
-  const curtains = spills.map((spill) => {
-    if (!fine) return shell(g, spill.r0, spill.r1, spill.bottom, spill.top, curtain);
-    const frayed = new Mesh(frayedSpill(spill, CORNERS), curtain);
-    g.add(frayed);
-    return frayed;
-  });
+  const curtains: Mesh[] = [];
+  for (const spill of spills) {
+    if (fine) {
+      yield;
+      const frayed = new Mesh(frayedSpill(spill, CORNERS), curtain);
+      g.add(frayed);
+      curtains.push(frayed);
+    } else curtains.push(shell(g, spill.r0, spill.r1, spill.bottom, spill.top, curtain));
+  }
   const jet = new Mesh(shapes.cylinder(0.015, 0.03, 0.4, 8, 1, true), jetMat);
   jet.position.y = TOP.tip + 0.2;
   g.add(jet);
@@ -121,11 +133,13 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   // curtain and the foam where the jet stands clear over the top bowl)
   const streams: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
+    if (fine) yield;
     const stream = fine ? breakingArc(k * Math.PI / 2 + SPOUT.between, jetMat, k) : arc(k * Math.PI / 2, jetMat);
     g.add(stream);
     streams.push(stream);
   }
   streams.push(jet);
+  if (fine) yield;
   // The white water stays under the spills. Only the round splashes at the ends of the arcs turn.
   const foamMat = new LitMaterial({
     color: 0xeef6f8, emissive: FALLING_GLOW, roughness: 0.3, alphaMap: foamTexture(), transparent: true, opacity: 0.4,

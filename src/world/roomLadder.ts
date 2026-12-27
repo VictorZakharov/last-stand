@@ -4,6 +4,7 @@
 // the mesh stands. The rungs are made in the simplifier's worker as each is first wanted, a mesh drawn whole meanwhile,
 // and share the whole mesh's points on the GPU, so a rung costs its index alone. By what the screen shows, never by how
 // much there is. `--tune roomLadder.on=0` draws every triangle.
+import { perfClock } from '../core/perfClock';
 import { tunable } from '../core/tuning';
 import { Attribute, Box3, Geometry, type InstancedMesh, type Material, Mat4, Mesh, type Node, type SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { farHandOver } from '../entities/models/farDetail';
@@ -112,11 +113,14 @@ export class RoomLadder {
   }
 
   /** Some of the meshes under the group put on their rungs for where the camera is (a frame). */
-  step(): void {
+  step(makeMs = Infinity): void {
     if (!G.camera || !G.renderer) return;
     if (detailPending()) tickDetail();
     if (!this.found) for (const _found of this.find()) { /* all of it now: what's under the bar takes it in turns */ }
     let hands = ROOM_LADDER.hands;
+    // A failed simplification costs time too, even when it uploads nothing.
+    // Keep selecting existing rungs after the budget for new ones runs out.
+    const until = Number.isFinite(makeMs) ? perfClock.now() + makeMs : Infinity;
     const eye = G.camera.position;
     this.turn = (this.turn + 1) % ROOM_LADDER.turns;
     for (let at = this.turn; at < this.copies.length; at += ROOM_LADDER.turns) stepCopies(this.copies[at], eye);
@@ -126,7 +130,7 @@ export class RoomLadder {
       if (want === 0 && one.rung === 0) continue;
       // (its points moved since it was found: a cloth's, a face's as it talks. It's drawn whole)
       const moved = one.whole.attributes.position.version !== one.points;
-      hands -= this.draw(one, moved ? 0 : want, hands);
+      hands -= this.draw(one, moved ? 0 : want, hands, until);
     }
   }
 
@@ -200,7 +204,7 @@ export class RoomLadder {
   }
 
   /** `one` drawn at `want`, or at the nearest finer rung that's made: how many rungs it handed to the engine. */
-  private draw(one: Rungs, want: number, hands: number): number {
+  private draw(one: Rungs, want: number, hands: number, until: number): number {
     // (its geometry swapped by what it belongs to, a hand's as it shuts: that's its own now)
     if (one.mesh.geometry !== one.whole && !one.fewer.includes(one.mesh.geometry)) {
       const whole = one.mesh.geometry;
@@ -210,7 +214,9 @@ export class RoomLadder {
     let handed = 0;
     let shown = one.whole;
     for (let rung = want; rung > 0; rung--) {
-      if (one.fewer[rung] === undefined && hands > 0) handed = this.make(one, rung);
+      if (one.fewer[rung] === undefined && hands > 0 && (until === Infinity || perfClock.now() < until)) {
+        handed = this.make(one, rung);
+      }
       const fewer = one.fewer[rung];
       if (!fewer) continue;
       shown = fewer;
@@ -225,7 +231,11 @@ export class RoomLadder {
   private make(one: Rungs, rung: number): number {
     const index = pieceRung(one.whole, rung, one.cards);
     if (!index) {
-      if (one.cards || rungSettled(one.whole, rung)) one.fewer[rung] = null;
+      // Ribbon steps double with each rung. If even the longest run cannot
+      // save enough triangles, no shorter run on the same cards can either.
+      if (one.cards) {
+        for (let i = 1; i <= rung; i++) one.fewer[i] ??= null;
+      } else if (rungSettled(one.whole, rung)) one.fewer[rung] = null;
       return 0;
     }
     const fewer = under(one.whole, index);

@@ -284,9 +284,9 @@ export function* keepOutside(raising: Raising, glass: LitMaterial): Generator<vo
 }
 
 /** Attach moving parts to the same cutaway after static masonry is restored. */
-export function hangEntrance(keep: Node, mats: CastleMats, updaters: Updater[]): (open: number) => void {
+export function* hangEntrance(keep: Node, mats: CastleMats, updaters: Updater[]): Generator<void, (open: number) => void> {
   const front = framed(keep, 0, COURT, DEEP);
-  const swing = portal(framed(front, 0, FOOT, 0), mats);
+  const swing = yield* portal(framed(front, 0, FOOT, 0), mats);
   for (const side of [-1, 1]) banner(front, side * 2.62, 11.7, 0.3, 0.95, 3.0, mats, updaters);
   return swing;
 }

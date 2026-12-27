@@ -49,7 +49,7 @@ export const ROOMS_AHEAD = { on: true, anywhere: false, letsGo: true, whole: fal
  *  its hearth...: `yield` between them in world/houses/), one a frame as ever, as any piece ends the frame past 4 ms */
 export const WHILE_HELD = { ms: 4, most: Infinity };
 // Spend part of the approach on the detached ward. Direct holds only dispatch workers.
-const WALK_TO_WARD = { ms: 6, most: Infinity };
+const WALK_TO_WARD = { ms: 4, most: Infinity };
 /** what's built a frame of a room a partner stands in, behind the lobby (its keeper serves him: the host's game
  *  simulates him) */
 const FOR_PARTNER = { ms: 0, most: 1 };

@@ -36,7 +36,7 @@ function apples(trunk: Node, mats: CastleMats, crowns: readonly (readonly [Vec3,
 }
 
 /** A fruit tree: a forked trunk with its boughs under clouds of flowers or leaves, and what's fallen of it round its foot. */
-export function fruitTree(yard: Yard, green: GreenMats, x: number, z: number, seed: number, { name, leaves, leaf, thick, fruit }: Crown): void {
+export function* fruitTree(yard: Yard, green: GreenMats, x: number, z: number, seed: number, { name, leaves, leaf, thick, fruit }: Crown): Generator<void> {
   const { mats, obstacles } = yard;
   const rng = mulberry(seed);
   const trunk = at(yard, name, x, z);
@@ -49,6 +49,7 @@ export function fruitTree(yard: Yard, green: GreenMats, x: number, z: number, se
   }
   const crowns: [Vec3, number][] = [];
   for (let k = 0; k < 13; k++) {
+    if (k % 4 === 0) yield;
     const way = k * 2.4 + rng() * 0.5, tier = k % 4;
     const out = (0.75 + rng() * 0.95) * (1.08 - tier * 0.2), up = 2.35 + tier * 0.4 + rng() * 0.35;
     const tip = V(Math.sin(way) * out, up, Math.cos(way) * out);
@@ -80,7 +81,7 @@ export function fruitTree(yard: Yard, green: GreenMats, x: number, z: number, se
     const way = rng() * TAU, out = 0.4 + Math.sqrt(rng()) * 1.9;
     planting.flower(Math.sin(way) * out, 0.025, Math.cos(way) * out, 0.055, leaves[k % 4], rng() * 0.5, way);
   }
-  planting.build(trunk, fruit ? green : { ...green, tuft: green.blossom });
+  yield* planting.steps(trunk, fruit ? green : { ...green, tuft: green.blossom });
   // (its shade: the bake takes it as drawn whole, and the frame never draws it)
   for (const [{ x: cx, y: cy, z: cz }, r] of crowns) {
     const shade = add(trunk, shapes.icosahedron(r * 0.86, 1).scale(1, 0.74, 1), mats.bark, cx, cy, cz);

@@ -114,7 +114,7 @@ function pier(node: Node, mats: CastleMats, x: number, z: number): void {
 }
 
 /** The portal: a gabled block of dressed stone out of the wall, the door's moulded arch in it, her arms over that. */
-export function portal(node: Node, mats: CastleMats): (open: number) => void {
+export function* portal(node: Node, mats: CastleMats): Generator<void, (open: number) => void> {
   const { half, spring } = DOOR;
   const { out, half: wide, eaves, top } = PORTAL;
   const face = framed(node, 0, 0, out);
@@ -133,11 +133,13 @@ export function portal(node: Node, mats: CastleMats): (open: number) => void {
   const { uv } = block.attributes;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * TEXEL, uv.getY(k) * TEXEL);
   put(face, block, mats.keep, 0, 0, -out - 0.02);
+  yield;
   doorCase(face, mats, half, spring);
   put(face, moulded(archLine(half + 0.44, spring), [[0, 0], [0, 0.05], [0.05, 0.09], [0.1, 0.05], [0.11, 0]], 20), mats.trim, 0, 0, 0);
   // --- its gable: a coping up each slope with leaves along it, a cross over all ---
   const slope = Math.atan2(top - eaves, wide), long = Math.hypot(top - eaves, wide);
   for (const side of [-1, 1]) {
+    yield;
     const rake = framed(face, side * wide, eaves, -out / 2);
     rake.rotation.z = side > 0 ? Math.PI - slope : slope;
     const up = side > 0 ? -1 : 1;
@@ -159,17 +161,21 @@ export function portal(node: Node, mats: CastleMats): (open: number) => void {
   }
   // --- the door in it, its step, the piers before it and a lantern on each ---
   const hung = framed(face, 0, 0, -0.16);
-  const hinges = [-1, 1].map(side => {
+  const hinges: Node[] = [];
+  for (const side of [-1, 1]) {
+    yield;
     const pivot = framed(hung, side * half, 0, 0);
     pivot.name = side < 0 ? 'keep west hinge' : 'keep east hinge';
     leaf(framed(pivot, -side * half, 0, 0), mats, side);
     keepApart(pivot, true);
-    return pivot;
-  });
+    hinges.push(pivot);
+  }
+  yield;
   // (a threshold in the doorway, two broad worn steps before it)
   board(face, half * 2 + 0.05, 0.05, out, 0, 0, -out / 2, mats.trim, { ease: 0.012, texel: TEXEL });
   board(face, 3.3, 0.035, 0.95, 0, 0, 0.3, mats.trim, { ease: 0.02, texel: TEXEL });
   for (const side of [-1, 1]) {
+    yield;
     pier(face, mats, side * 2.27, 0.2);
     const arm = framed(face, side * 1.88, 2.62, 0.4);
     fine(bent(arm, [V(side * 0.2, 0.1, -0.1), V(side * 0.12, 0.22, 0.02), V(0, 0.3, 0.12), V(-side * 0.02, 0.24, 0.2), V(0, 0.16, 0.18)], 0.014, mats.iron, 12, 6));

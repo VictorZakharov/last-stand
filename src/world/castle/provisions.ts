@@ -39,9 +39,10 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean, scene
     yield;
     yield* supplies(yard);
   }
+  yield;
   const { mats: m, group } = yard;
   for (const [k, [x, z]] of ORCHARD.entries()) {
-    fruitTree(yard, green, x, z, 31 + k * 17, APPLES);
+    yield* fruitTree(yard, green, x, z, 31 + k * 17, APPLES);
     yield;
   }
   const planting = new Planting(734);

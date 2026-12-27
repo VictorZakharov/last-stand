@@ -76,7 +76,9 @@ export function castleMats(inside = false) {
   const carved = pbrMaterialMaps(carving(), 1, 1);
   const lime = pbrMaterialMaps(limewash(), 1, 0.7);
   const trodden = pbrMaterialMaps(soil(), 1, 0.9);
-  const damask = textile('velvet');
+  let damask: ReturnType<typeof textile> | undefined;
+  let velvet: LitMaterial | undefined, crimson: LitMaterial | undefined;
+  const dyed = (color: number) => free(new LitMaterial({ map: damask ??= textile('velvet'), color, roughness: 0.9 }));
   const planked = pbrMaterialMaps(floorboards(), 0.36, 0.38);
   return {
     /** the rugs, the tapestries, and what's painted small: shields' faces, books' pages, letters, a globe */
@@ -138,8 +140,8 @@ export function castleMats(inside = false) {
     carvedStone: free(new LitMaterial({ map: stoneShading(carved.map), normalMap: carved.normalMap, normalScale: carved.normalScale, color: 0xe6d9bf,
       roughness: 0.85 })),
     /** damask in the Marshal's blue and in red */
-    velvet: free(new LitMaterial({ map: damask, color: 0x3c5c92, roughness: 0.9 })),
-    crimson: free(new LitMaterial({ map: damask, color: 0x9c2b33, roughness: 0.9 })),
+    get velvet() { return velvet ??= dyed(0x3c5c92); },
+    get crimson() { return crimson ??= dyed(0x9c2b33); },
     boards: free(new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x7d6040) })),
     /** a ceiling's boards, as the floors' are: in the plank map's broad grain they read as corrugated iron */
     ceiling: new LitMaterial({ ...planked, map: quietBoards(planked.map), color: toned('floorboards', 0x6f5136), roughness: 1 }),

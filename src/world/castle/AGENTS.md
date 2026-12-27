@@ -119,6 +119,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   turned back. The Marshal's own cloak hangs over a rail by her fire.
 - `birds.ts`, `plumage.ts`: a folded wing and a spread one are two meshes and one is shown at a time. `fist.ts` is where Needle
   sits (`falconHeld`): her feet follow the glove, never the other way.
+  Yield between birds. Building the falcon and four ravens together took 70 ms in a cold trace.
   Pose Wren first, then update Needle. The whistle releases her for two circuits, narrow over the east
   lane until she clears the turret. Wren collects her on returning to the mews. If supper starts during
   the descent, finish the approach before turning for the block. Changing the target midair jumped 4.6 m.
@@ -210,7 +211,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   sun blooms: the white ones are a grey cream. Its plan (`data/castleGarden.ts`) was a square of square beds first ("can we not
   have rectangular regions? it looks boring"): the edge is a smooth line through `EDGE`'s points, shut by a slab a stretch,
   and a bed's keep-off is `bedPieces`, convex pieces, as an outlined solid has to be.
-- `gardenMaps.ts`, `turf.ts`, `glass.ts` use readCtx2d because the engine reads their pixels for upload.
+- `gardenMaps.ts`, `turf.ts`, `surfaceMaps.ts` use readCtx2d because the engine reads their pixels for upload.
   With GPU canvases a 165 ms cold gap followed the first garden uploads even with the counted pipeline precompiled.
 - `gardenStone.ts` `fluted` cuts the rotunda's columns and the hall's alike.
 - `gate.ts`: the portcullis comes down into a stone sill. Its bars ended in the air over the cobbles before. The garden gate's
@@ -218,6 +219,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   side, he shuffled through at a crawl (from the owner: "weird leg motion"). `lab castlecamera --walks` runs it six ways.
 - `glass.ts` and `keepRoom.ts` share an atlas across the stained windows. Keep the day glow at 0.4 so the leading
   survives the bloom. The softer lanterns sit above head height, with reflected light filling the stacks.
+  Paint `lancets.ts` with the other surfaces. Keep its 768 by 1536 size and clamped edges. The market
+  needs both valley and wine in that same batch or it paints them synchronously during restore.
 - `glazing.ts`, `glass.ts`: an emblem is picked by its number on the sheet, one a room.
 - `greatDoor.ts`: keep each moving leaf merged under its own hinge. The front wall leaves a recess
   (`FRONT.passage`) behind the arch. Extend the landing floor through it or a walking guard drops
@@ -334,6 +337,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   hood are `'beyond'` parts there, which stop the camera and nothing else. Without them it went into the keep's shell and
   looked out through its door. After a change to what's built, run `lab castlecamera` (31 stands, 124 views).
 - `room.ts`: the air is clearer here than in the hollow (`CLEAR_TO`), or the hills over the walls are one pale shape on the sky.
+  Give new detail levels a millisecond in play. Even unsuccessful ribbon reductions take time.
+  The first view can already draw the full meshes. Leave optional planting and uploads for subsequent frames.
+  Let scenery uploads and seating share the same paint deadline in `game/rooms.ts`. Otherwise a 25 ms
+  upload slice can run alongside the seating slice before a paint.
 - `roomGroups.ts`: what stands away from a room's walls. Keep a doorway's 1.2 m clear and the folk's stops in
   `data/castleKeep.ts` too: `check` names what shuts either.
 - `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen

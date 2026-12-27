@@ -10,8 +10,7 @@ self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint'>) => {
   if (data === 'paint') {
     if (typeof OffscreenCanvas === 'undefined') return self.postMessage(null);
     const images = WARD_PAINT.map((kind) => {
-      const size = surfaceSize(kind);
-      const canvas = new OffscreenCanvas(size, size);
+      const canvas = new OffscreenCanvas(...surfaceSize(kind));
       return surfacePixels(kind, canvas.getContext('2d', { willReadFrequently: true })!);
     });
     const { side } = CLIPPED;

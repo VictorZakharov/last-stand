@@ -159,10 +159,18 @@
       log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
       frames = 0;
       longest = 0;
-      if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending()) break;
+      if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending() && houseSettled()) break;
     }
   } finally {
     if (create) gpu.createRenderPipelineAsync = create;
+  }
+  function houseSettled() {
+    const marks = performance.getEntriesByType('mark').filter(m => m.startTime > clicked);
+    return marks.every(m => {
+      if (/^room .*: shown$/.test(m.name)) return last >= m.startTime + 4000;
+      if (m.name === 'room castle: garden planting ready') return last >= m.startTime + 2000;
+      return true;
+    });
   }
   if (!asked.has('seconds') && plantingPending()) throw new Error('Highwarden planting never finished');
   // (the game's own marks of its rooms' openings, src/world/roomMarks.ts, each from the click)
@@ -172,7 +180,7 @@
       const times = gaps.filter(g => g.end > start && g.end <= end).map(g => g.ms).sort((a, b) => a - b);
       if (!times.length) return;
       const p95 = times[Math.ceil(times.length * 0.95) - 1];
-      log.push(`${house} ${phase}: ${(end - start).toFixed(0)} ms, ${times.length} frames, p95 ${p95.toFixed(0)} ms, max ${times.at(-1).toFixed(0)} ms, >100 ms ${times.filter(t => t > 100).length}`);
+      log.push(`${house} ${phase}: ${(end - start).toFixed(0)} ms, ${times.length} frames, p95 ${p95.toFixed(0)} ms, max ${times.at(-1).toFixed(0)} ms, >100 ms ${times.filter(t => t > 100).length}, >=20 ms ${times.filter(t => t >= 20).length}`);
     };
     const shownAt = performance.getEntriesByType('mark')
       .find(m => m.startTime > clicked && /^room .*: shown$/.test(m.name))?.startTime;
@@ -180,6 +188,8 @@
     if (shownAt) {
       report('entry', clicked, shownAt);
       if (last >= shownAt + 2000) report('arrival', shownAt, shownAt + 2000);
+      // A control for missed frames after the same view has finished planting.
+      if (last >= shownAt + 4000 && !plantingPending() && houseSettled()) report('settled', last - 2000, last);
     }
     log.push(`${house}'s loading bar: up at ${barUp ?? 'never'} s, down at ${barDown ?? 'never'} s after the click`);
     for (const mark of performance.getEntriesByType('mark')) {

@@ -287,10 +287,14 @@ function raven(parent: Node, seed: number, gone: Gone, perches: readonly Vec3[],
 }
 
 /** Needle and the ward's four ravens. */
-export function buildBirds(parent: Node, gone: Gone, perches: readonly Vec3[]): Birds {
+export function* buildBirds(parent: Node, gone: Gone, perches: readonly Vec3[]): Generator<void, Birds> {
   const falcon = needle(parent);
   const taken: Vec3[] = [];
-  const ravens = [1, 2, 4, 5].map((seed) => raven(parent, seed, gone, perches, taken));
+  const ravens: ReturnType<typeof raven>[] = [];
+  for (const seed of [1, 2, 4, 5]) {
+    yield;
+    ravens.push(raven(parent, seed, gone, perches, taken));
+  }
   return {
     needle: falcon.at,
     update(dt, t, hero) {

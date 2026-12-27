@@ -24,7 +24,7 @@ export const AHEAD = {
   prepare: null as ((objects: readonly Node[]) => void) | null,
   /** `prepare`'s work in turns: the GPU's queue waited for every `HAND_OVER_MOST` bytes handed over
    *  (`handOverPaced`) */
-  handOver: null as ((objects: readonly Node[], slice?: number) => Promise<void>) | null,
+  handOver: null as ((objects: readonly Node[], slice?: number, pause?: () => Promise<void>) => Promise<void>) | null,
   /** the effects' pipelines at a quarter of the screen's pixels asked for (`Ahead.readyQuarters`): those met so
    *  far, and each met from now on as it's met */
   readyQuarters: null as (() => void) | null,

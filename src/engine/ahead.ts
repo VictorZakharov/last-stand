@@ -198,7 +198,7 @@ export class Ahead {
    *  loading screen, a painted frame between them so its bar goes on, and short ones once the lobby is live
    *  (`!Number.isFinite(PIPELINES.waitLeft)`), so background warm-ups never hold 144 Hz frames late after load. What's
    *  wanted soon asks for more of each of those frames (`slice`, ms), and waits for one between two. */
-  async handOver(objects: readonly Node[], slice = 0): Promise<void> {
+  async handOver(objects: readonly Node[], slice = 0, pause?: () => Promise<void>): Promise<void> {
     const meshes: Mesh[] = [];
     for (const object of objects) {
       object.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); });
@@ -208,7 +208,11 @@ export class Ahead {
     for (const mesh of meshes) for (const _ of this.turnsOf(mesh)) {
       const live = !Number.isFinite(PIPELINES.waitLeft) && !(AHEAD.readying?.() ?? false);
       const took = perfClock.now() - lastYield;
-      if (took >= (live ? slice || 1 : 25)) {
+      if (pause && took >= slice) {
+        // A room may share its paint deadline with construction.
+        await pause();
+        lastYield = perfClock.now();
+      } else if (!pause && took >= (live ? slice || 1 : 25)) {
         // (under the boot loading screen or a biome/room readying bar, yield to the next painted frame every 25 ms so
         // Chrome paints the loading animation instead of coalescing back-to-back setTimeout(0) slices into one 350 ms
         // LOAF; once the lobby is live, pace both backends to 1 ms per rAF so background warm-ups never miss 144 Hz)

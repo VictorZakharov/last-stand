@@ -34,7 +34,7 @@ export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]):
   beasts.name = 'castle beasts';
   built.group.add(beasts);
   const horses = yield* buildHorses(beasts);
-  const birds = buildBirds(beasts, gone, perches);
+  const birds = yield* buildBirds(beasts, gone, perches);
   keepApart(beasts);
   const company = new Company({ ...built, horses });
   let sparring: Sparring | null = null;
