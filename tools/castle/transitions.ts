@@ -27,6 +27,7 @@ export function transitions(node: Node) {
   }));
   const reach = new Peak(), twist = new Peak(), bend = new Peak(), skid = new Peak(), pace = new Peak();
   const breaks = new Map<string, string>();
+  const bends = new Map<string, Peak>();
   const previous = new Vec3();
   let last = '', frames = 0, steps = 0, distance = 0, planted = 0, slipping = 0;
   return {
@@ -51,6 +52,11 @@ export function transitions(node: Node) {
         q.copy(turn);
         const angle = point.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(joint.quaternion).angleTo(down);
         bend.add(angle * degrees, task, t);
+        if (angle * degrees > 73) {
+          const key = (hand === hands.L ? 'L ' : 'R ') + task;
+          if (!bends.has(key)) bends.set(key, new Peak());
+          bends.get(key)!.add(angle * degrees, key, t);
+        }
       }
       for (const boot of boots) {
         boot.ankle.localToWorld(point.set(0, -boot.sole, 0.115));
@@ -73,10 +79,13 @@ export function transitions(node: Node) {
     report(measured: string[], faults: string[]) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
       if (breaks.size) measured.push('Changes ' + name + ' ' + [...breaks].map(([k, v]) => k + ' ' + v).join(', '));
+      if (bends.size) measured.push('Bends ' + name + ' ' + [...bends.values()].map(b => b.text).join(', '));
       if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);
       if (!frames || !Number.isFinite(reach.value + bend.value + twist.value + skid.value)) faults.push('Missing motion for ' + name);
       if ((node.name === 'castle falconer' || node.name === 'castle stablehand') &&
           (reach.value > 95 || twist.value > 48 || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
+      if (node.name === 'castle quartermaster' && (reach.value > 110 || twist.value > 45 || bend.value > 76))
+        faults.push('Sword or cloth twisted the wrist');
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
       if (distance > 5 && slipping > planted * 0.01) faults.push('Sliding feet for ' + name);
     },

@@ -386,7 +386,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   clear of its square's edges, or it wraps and a line stands along the far side.
 - `swordWork.ts` seats the hilt before posing the right hand. The blade runs along +Y from the grip and
   its upper face is +Z. Keep the point clear of the knee on the walk. By the brazier stand off to one side
-  of the light, which is at face height. The cloth returns to the belt between passes.
+  of the light, which is at face height. Keep the tip at least 20 cm below the hilt when oiling.
+  Unfold the cloth before lifting it, then return it to the belt between passes.
   Aim the index from its knuckle to `riderPeg` in the keep frame. Keeping the palm normal vertical left
   every finger pointing along the horizontal, below all nine places.
 - `tableService.ts` uses the open planks beside the runner. Keep the red cup back from the end and

@@ -9,6 +9,7 @@ import { castleMats } from '../../src/world/castle/mats';
 import { riderPeg, RIDERS } from '../../src/world/castle/ridersPlaces';
 import { keepRelief } from '../../src/world/castle/storey';
 import { setRelief } from '../../src/world/ground';
+import { transitions } from './transitions';
 
 export function swordWork(bram: Node) {
   const sword = bram.getObjectByName('polished sword')!, pad = bram.getObjectByName('oiling cloth')!;
@@ -18,6 +19,7 @@ export function swordWork(bram: Node) {
   let step = 0, where = '', hidden = 0, frames = 0, bottom = Infinity, lowFrame = 0;
   const jobs = new Set<string>();
   let bench = Infinity, closest = '', heat = Infinity;
+  let drop = Infinity;
   const [bx, bz] = KEEP_PLACES.armourBench;
   const [cx, cz] = KEEP_PLACES.brazier;
   const knee = bram.getObjectByName('bearing knee')!, ankle = bram.getObjectByName('bearing ankle')!;
@@ -97,6 +99,7 @@ export function swordWork(bram: Node) {
       if (off > loose) { loose = off; away = task + ' ' + phase.toFixed(3); }
     }
     if (!stroke || phase < 0.14 || phase > 0.86) return;
+    drop = Math.min(drop, sword.getWorldPosition(point).y - sword.localToWorld(at.set(0, 0.82, 0)).y);
     pad.worldToLocal(finger.localToWorld(point.set(0, -finger.userData.length, 0)));
     most = Math.max(most, Math.abs(point.y));
     least = Math.min(least, Math.abs(point.y));
@@ -116,6 +119,8 @@ export function swordWork(bram: Node) {
   function report(measured: string[], faults: string[]) {
     measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(3)} at frame ${lowFrame}, step ${step.toFixed(3)} at ${where}`);
     if (jobs.size !== 10 || hidden || bottom < 0.08 || step > 0.205) faults.push('Sword vanished, jumped or struck floor');
+    measured.push(`Bram tip below hand by ${drop.toFixed(3)} m`);
+    if (!isFinite(drop) || drop < 0.2) faults.push('Sword too level while oiling');
     measured.push(`Bram sword to bench ${bench.toFixed(3)} at ${closest}, to brazier ${heat.toFixed(3)}`);
     if (bench < 0.012 || heat < 0.012) faults.push('Sword through furniture');
     measured.push(`Bram sword to leg ${leg.toFixed(3)} at ${legAt}`);
@@ -149,6 +154,7 @@ export async function armour() {
   for (const wait of company.seating([], KEEP_FOLK.filter(person => person.id === 'quartermaster'))) await wait;
   const bram = group.getObjectByName('castle quartermaster')!;
   const work = swordWork(bram);
+  const movement = transitions(bram);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
   for (let frame = 1; frame <= 66 * 30; frame++) {
@@ -159,7 +165,9 @@ export async function armour() {
       if (last) measured.push(`${G.time.toFixed(2)} s  ${last}`);
     }
     work.sample();
+    movement.sample(G.time);
   }
   work.report(measured, faults);
+  movement.report(measured, faults);
   return { measured, faults };
 }

@@ -11,7 +11,7 @@ const ease = (u: number) => smooth(clamp(u, 0, 1));
 const side = new Vec3(0.32, 1.158, 0.178);
 const low = new Vec3(0.013, -1, 0.114).normalize();
 const belt = new Vec3(-0.186, 0.98, 0.157);
-const down = new Vec3(0, -1, 0), out = new Vec3(0, 0, 1);
+const down = new Vec3(0.24, -0.79, 0.56).normalize(), out = new Vec3(0, 0.56, 0.79).normalize();
 const grip = 0.014;
 const palmCentre = 0.114;
 
@@ -70,13 +70,14 @@ export class SwordWork {
     const high = inspect ? ease(held / 0.27) : 0;
     const ready = action === 'polish' ? ease(u / 0.13) : action === 'hone' && reach < 0.2
       ? ease((1 - u) / 0.13) : bench ? 1 : inspect || action === 'test' ? ease(held / 0.26) : 0;
-    // Keep the blade to the outside of his knee on the walk, level when working at the bench.
-    hilt.set(0.285, 1.15, 0.446);
-    direction.set(-1, 0.003, 0.042);
+    // Support the hilt close to the ribs. Let the weight of the blade lower its
+    // point towards the bench and lift it only to sight down the edge.
+    hilt.set(0.285, 1.27, 0.446);
+    direction.set(-1, -0.37, 0.042);
     if (inspect) {
       const check = action === 'sight';
-      hilt.set(0.285 - (check ? 0.21 : 0.09) * high, 1.15 + high * (check ? 0.36 : 0.1 + 0.042 * arc), 0.446 - 0.071 * high);
-      direction.set(-1 + (check ? 0.95 : 0.77) * high, (check ? 0.042 * arc - 0.088 : 0.28 * arc) * high, 0.042 + 0.91 * high);
+      hilt.set(0.285 - (check ? 0.21 : 0.09) * high, 1.27 + high * (check ? 0.24 : 0.042 * arc), 0.446 - 0.071 * high);
+      direction.set(-1 + (check ? 0.95 : 0.77) * high, -0.37 + (check ? 0.042 * arc + 0.282 : 0.145 * arc + 0.12) * high, 0.042 + 0.91 * high);
       // Leave his sight line clear. The right hand drops to his hip after putting the cloth away.
       doing.right = right.set(-0.194 - 0.084 * high, 1.09 - 0.126 * high, 0.212 - 0.098 * high);
     }
@@ -117,10 +118,12 @@ export class SwordWork {
       const amount = ease((held - 0.02) / 0.11);
       this.taken = ease(held / 0.022);
       right.copy(hilt).addScaledVector(direction, along).addScaledVector(normal, 0.018);
-      right.lerp(belt, 1 - amount).y += 0.128 * Math.sin(Math.PI * amount);
+      right.lerp(belt, 1 - amount).y += 0.064 * Math.sin(Math.PI * amount);
       doing.look = body.root.localToWorld(gaze.copy(right));
-      forward.lerp(down, 1 - amount).normalize();
-      normal.lerp(out, 1 - amount).normalize();
+      // Unfold the cloth as it leaves the belt, before raising the elbow.
+      const unfold = ease(amount / 0.46);
+      forward.lerp(down, 1 - unfold).normalize();
+      normal.lerp(out, 1 - unfold).normalize();
       right.addScaledVector(normal, 0.012 + 0.041 * body.hands.R.vis.scale.x)
         .addScaledVector(forward, -palmCentre * body.hands.R.vis.scale.x);
       doing.right = right;
@@ -129,7 +132,7 @@ export class SwordWork {
       doing.gripped = true;
     } else this.taken = 0;
     direction.transformDirection(body.root.matrixWorld);
-    elbow.set(0.31, 0.42, -1).transformDirection(body.root.matrixWorld);
+    elbow.set(0.31, -0.35 - 0.42 * high, -1).transformDirection(body.root.matrixWorld);
     fistReach(body.hands.L, direction, elbow, grip, left);
     body.root.localToWorld(hilt);
     left.negate().add(hilt);
@@ -169,7 +172,7 @@ export class SwordWork {
     body.root.localToWorld(pad.at);
     pad.normal.copy(normal).transformDirection(body.root.matrixWorld);
     forward.transformDirection(body.root.matrixWorld);
-    restOn(body.hands.R, forward, pad);
+    restOn(body.hands.R, forward, pad, taken);
     // Seat the fold on the posed hand even during the lift and return.
     const hand = body.hands.R.vis;
     body.root.worldToLocal(hand.localToWorld(this.gaze.set(0, -palmCentre, -0.041 - 0.012 / scale)));
