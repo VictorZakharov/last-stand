@@ -19,6 +19,7 @@ npm run castle -- relief --hour 6.4995 --clock --at 0.3 --film 12 --hero 0,13 --
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- --keep dough --film 25 --hero 0,0 --size 640,400 --tag loaf   # the whole stop at the bench
 npm run castle -- --keep doughhooks --at 9 --film 7 --hero 0,0 --size 640,400 --tag roller  # lift and return
+npm run castle -- --keep kettle --at 26 --film 17 --hero 0,0 --size 640,400 --tag broth  # the stop at the hearth
 npm run castle -- --keep linen --film 23 --hero 4,4 --size 640,400 --tag fold  # from the loose hem to a pinned bundle
 npm run castle -- --keep linen --at 46 --film 13 --hero 4,4 --size 640,400 --tag return  # her next round
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)

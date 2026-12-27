@@ -115,6 +115,16 @@ export function cauldron(node: Node, mats: CastleMats, z: number): void {
     bit.scale.y = 0.45;
   }
   keepApart(roots, true);
+  // A salt cup in an iron cradle off the near leg, clear of the hot rim.
+  const cup = framed(node, -0.415, 0.965, z + 0.325);
+  bent(cup, [V(0.235, -0.405, -0.22), V(0.09, -0.27, -0.07), V(0, -0.09, 0), V(0, 0, 0)], 0.014, mats.iron, 14, 7);
+  drum(cup, 0.081, 0.057, 0.017, 0, -0.015, 0, mats.iron, 14);
+  vessel(cup, [[0.056, 0], [0.074, 0.046], [0.076, 0.08], [0.065, 0.08], [0.049, 0.012], [0, 0.012]],
+    0, 0, 0, mats.clay, 14);
+  const salt = add(cup, shapes.sphere(0.061, 12, 6), mats.page, 0, 0.064, 0);
+  salt.name = 'hearth salt';
+  salt.scale.y = 0.34;
+  keepApart(salt);
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * k) / 3 + Math.PI / 6;
     pole(node, V(Math.cos(angle) * 0.24, 0.12, z + Math.sin(angle) * 0.24), V(Math.cos(angle) * 0.2, 0.7, z + Math.sin(angle) * 0.2), 0.024, mats.iron, 7);

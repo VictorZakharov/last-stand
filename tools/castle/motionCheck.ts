@@ -1,5 +1,5 @@
 // `npm run castle -- motion`: every tool followed through its strokes and every walker through his round.
-import { Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
+import { Mat4, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { fistAxisLocal } from '../../src/entities/models/hands';
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
@@ -283,6 +283,10 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     .map(node => ({ node, resting: named('left wrist', node), at: node.position.clone() }));
   let raised = 0, moved = 0;
   const ladle = named('cook ladle');
+  const salt = inside ? named('hearth salt') : null;
+  const grains = inside ? named('falling salt') as InstancedMesh : null;
+  const grain = new Mat4();
+  let sprinkled = 0, scooped = 0, nearestSalt = Infinity, reachSalt = 0;
   const grooming = inside ? null : new Grooming(room.group);
   const hammer = inside ? null : named('hammer head');
   const jaws = inside ? null : named('smith tongs');
@@ -506,6 +510,26 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (inside) {
       laundry!.sample();
       bread!.sample();
+      if (action === 'season' && work.userData.phase > 0.2 && work.userData.phase < 0.3) {
+        salt!.localToWorld(point.set(0, 0.061, 0));
+        let distance = 0;
+        for (const name of ['left index fingertip', 'left thumb fingertip']) {
+          const tip = named(name, work);
+          distance = Math.max(distance, tip.localToWorld(target.set(0, -tip.userData.length, 0)).distanceTo(point));
+        }
+        nearestSalt = Math.min(nearestSalt, distance);
+        if (distance < 0.025) scooped++;
+      }
+      if (grains!.visible) {
+        if (action !== 'season') incorrect.add('Salt in the air after seasoning');
+        for (let i = 0; i < grains!.count; i++) {
+          grains!.getMatrixAt(i, grain);
+          grains!.localToWorld(point.setFromMatrixPosition(grain));
+          if (point.y > 0.985) continue;
+          sprinkled++;
+          reachSalt = Math.max(reachSalt, Math.hypot(point.x + INSIDE.x - 0.95, point.z - KEEP_PLACES.oven[1]));
+        }
+      }
       if ((action === 'stir' || action === 'sample') && work.userData.phase > 0.22 && work.userData.phase < 0.78) {
         ladle.localToWorld(point.set(0, 0.61, 0));
         const radius = Math.hypot(point.x + INSIDE.x - 0.95, point.z - KEEP_PLACES.oven[1]);
@@ -626,6 +650,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (!kettle || broth.stir !== kettle || !tasting || broth.sample !== tasting) faults.push('Ladle missed the keep pot');
     measured.push(`Kettle grip gap ${gripGap.toFixed(3)} m, rim clearance ${rim.toFixed(3)} m`);
     measured.push(`Kettle hand clearance ${freeHand.toFixed(3)} m, ${nearestHand}`);
+    measured.push(`Kettle salt ${scooped} reached (${nearestSalt.toFixed(3)} m), ${sprinkled} landed, radius ${reachSalt.toFixed(3)} m`);
+    if (scooped < 8 || sprinkled < 40 || reachSalt > 0.28) faults.push('Missed salt or pot');
     if (!(freeHand >= 0 && isFinite(freeHand))) faults.push('Hand through ladle');
     if (gripGap > 0.012 || rim < 0) faults.push('Kettle grip or rim');
     range('roller height', 0.739, 1.16, 0.32);

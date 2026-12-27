@@ -35,6 +35,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   `guard-up` to select the gallery instead of the hall.
   The named meshes are the same ones used in play. The keep check also switches from downstairs to upstairs
   between views to check the cut. `check` alone seats nobody.
+- `motionCheck.ts` measures the keep ladle against the broth, the rim and the right grip. Account for
+  the shaft's wider section at an angle. At rest check the hands against it and the salt inside the pot.
 - `motionCheck.ts` follows Nell's middle fingertips in the moving sheet's frame. Check the tabletop separately,
   including the first reach after a whole walk around the gallery. Contact on the lifted hem missed fingers
   going 43 mm through the wood. Use `--keep linenedge` to inspect the pickup and `--keep linen` for the full fold.

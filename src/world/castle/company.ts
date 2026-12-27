@@ -331,13 +331,14 @@ class Walker {
     const folding = this.linen?.reach(body, routine, doing, dt);
     const baking = this.bread?.reach(body, routine, doing, dt);
     this.kettle?.reach(body, routine, doing, dt);
+    if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
     else if (baking) this.bread!.hands(body, routine);
     else if (this.shift !== 'work' || (this.id !== 'carrier' && this.id !== 'gardener')) {
       handwork(body, routine, doing, horse?.head);
-      this.kettle?.hand(body);
+      this.kettle?.hand(body, routine);
     }
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (speaks) this.tellWhere();

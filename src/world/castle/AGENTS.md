@@ -241,6 +241,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
+- `kettle.ts` moves the keep ladle from the pot back to the wrist. It rests on the lip between jobs.
+  The ward's tripod and ladle are separate. At the old stop 1.30 m from the keep pot the spoon never
+  reached the soup. The right hand comes back to the belt when the other reaches for salt.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
 - `linen.ts` takes the hands to the turning hem in the Marshal's chamber. Leave the near edge hanging over the rim
@@ -326,6 +329,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `solarWork.ts`, `starWork.ts`, `gardenWork.ts`: work left half done says who was here more than another chair does.
 - `spar.ts`: pose both shields before targeting either blade. Check the ten hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
+- `sprinkle.ts` stops lateral motion on landing. Letting salt travel for the whole gesture took it
+  423 mm from the centre of a pot with a 285 mm opening radius.
 - `stairFade.ts` reveals the gallery through the landing independently of the collision floor. Swap materials only
   during the reveal. The actors, seats and chess pieces keep their positions.
 - `stalls.ts`, `roofing.ts`, `thatch.ts`: an awning's cloth, a slate and a coat of straw each lap the one below, as a step
