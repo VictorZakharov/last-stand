@@ -22,7 +22,10 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep'],
   ]) {
     if (visits && !visits.includes(enter)) continue;
-    const alreadyInside = enter === (await see(guest)).place;
+    // The square is a camera label. The network calls the outdoor place
+    // "village", including when we seek a second time at the same tap.
+    const place = enter === 'square' ? 'village' : enter;
+    const alreadyInside = place === (await see(guest)).place;
     if (task === 'sleep') hour = 2;
     await see(host, { enter });
     await pair.resync();
@@ -37,7 +40,7 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     for (let i = 0; i < (alreadyInside ? 36 : 22); i++) {
       await pair.run(9);
       const [a, b] = await Promise.all([see(host), see(guest)]);
-      const ready = a.lead && a.lead === b.lead && a.known && b.known && a.place === b.place
+      const ready = a.lead && a.lead === b.lead && a.known && b.known && a.place === place && b.place === place
         && a.shown.some(r => r.id === 'resident ' + who && r.action === task) && same(a, b);
       if (!first && (!ready || Math.abs(a.time - b.time) > 0.35)) continue;
       first = true;
