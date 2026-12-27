@@ -12,6 +12,7 @@ const low = new Vec3(0.22, -0.93, 0.29).normalize();
 const belt = new Vec3(-0.186, 0.98, 0.157);
 const down = new Vec3(0, -1, 0), out = new Vec3(0, 0, 1);
 const grip = 0.014;
+const palmCentre = 0.114;
 
 export class SwordWork {
   private readonly sword: Node;
@@ -99,7 +100,7 @@ export class SwordWork {
       forward.lerp(down, 1 - amount).normalize();
       normal.lerp(out, 1 - amount).normalize();
       right.addScaledVector(normal, 0.012 + 0.041 * body.hands.R.vis.scale.x)
-        .addScaledVector(forward, -0.106 * body.hands.R.vis.scale.x);
+        .addScaledVector(forward, -palmCentre * body.hands.R.vis.scale.x);
       doing.right = right;
       doing.lean = 0.16;
       doing.turn = 0.12 * (1 - 2 * pass);
@@ -131,14 +132,14 @@ export class SwordWork {
     }
     if (!this.wiping) return;
     const scale = body.hands.R.vis.scale.x;
-    pad.at.copy(this.right).addScaledVector(forward, 0.106 * scale).addScaledVector(normal, -0.041 * scale);
+    pad.at.copy(this.right).addScaledVector(forward, palmCentre * scale).addScaledVector(normal, -0.041 * scale);
     body.root.localToWorld(pad.at);
     pad.normal.copy(normal).transformDirection(body.root.matrixWorld);
     forward.transformDirection(body.root.matrixWorld);
     restOn(body.hands.R, forward, pad);
     // Seat the fold on the posed hand even during the lift and return.
     const palm = body.hands.R.vis;
-    body.root.worldToLocal(palm.localToWorld(this.gaze.set(0, -0.106, -0.041 - 0.012 / scale)));
+    body.root.worldToLocal(palm.localToWorld(this.gaze.set(0, -palmCentre, -0.041 - 0.012 / scale)));
     cloth.position.lerp(this.gaze, taken);
     cloth.quaternion.slerp(palm.getWorldQuaternion(this.hanging).premultiply(inverse), taken);
   }

@@ -376,8 +376,8 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(sword, shapes.cylinder(0.014, 0.014, 0.15, 8), mats.leather);
     put(sword, shapes.sphere(0.022, 10, 8), mats.iron, 0, -0.09, 0);
     fittings(sword);
-    const cloth = put(body.root, shapes.roundedBox(0.112, 0.119, 0.024, 2, 0.01), mats.canvas);
-    put(cloth, shapes.roundedBox(0.115, 0.025, 0.016, 2, 0.006), mats.canvas, 0.002, 0.051, 0.008);
+    const cloth = put(body.root, shapes.roundedBox(0.112, 0.2, 0.024, 2, 0.01), mats.canvas);
+    put(cloth, shapes.roundedBox(0.115, 0.025, 0.016, 2, 0.006), mats.canvas, 0.002, 0.091, 0.008);
     cloth.name = 'oiling cloth';
     sword.name = 'polished sword';
     return null; // SwordWork solves the left grip before the cloth can meet the blade.

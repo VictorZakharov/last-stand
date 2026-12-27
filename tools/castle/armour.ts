@@ -1,6 +1,6 @@
 // The quartermaster alone, including the walks between the bench, empty hooks and brazier.
 import { KEEP_FOLK } from '../../src/data/castleKeep';
-import { Node, Vec3, World } from '../../src/engine/api/index.ts';
+import { Node, Raycaster, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -19,6 +19,8 @@ export function swordWork(bram: Node) {
   const hand = bram.getObjectByName('right wrist')!;
   const finger = bram.getObjectByName('right middle fingertip')!;
   const point = new Vec3(), scale = new Vec3();
+  const ray = new Raycaster(), down = new Vec3();
+  let most = 0, least = Infinity;
   let loose = 0, away = '', pressed = 0, fingerGap = 0, unseated = '';
   const touches = ['Test the crossguard', 'Check the tang'].map(name => ({ name, count: 0, far: 0 }));
   function sample() {
@@ -49,7 +51,11 @@ export function swordWork(bram: Node) {
     }
     if (!stroke || phase < 0.14 || phase > 0.86) return;
     pad.worldToLocal(finger.localToWorld(point.set(0, -finger.userData.length, 0)));
-    const distance = Math.abs(point.z - 0.012 - finger.userData.radius * scale.setFromMatrixScale(finger.matrixWorld).x / bram.scale.x);
+    most = Math.max(most, Math.abs(point.y));
+    least = Math.min(least, Math.abs(point.y));
+    down.set(0, 0, -1).transformDirection(pad.matrixWorld);
+    ray.set(pad.localToWorld(point).addScaledVector(down, -0.05), down);
+    const distance = Math.abs((ray.intersectObject(pad)[0]?.distance ?? Infinity) - 0.05 - finger.userData.radius * scale.setFromMatrixScale(finger.matrixWorld).x);
     if (distance > fingerGap) { fingerGap = distance; unseated = task + ' ' + phase.toFixed(2); }
     if (distance < 0.01) pressed++;
     sword.worldToLocal(pad.getWorldPosition(at));
@@ -63,7 +69,7 @@ export function swordWork(bram: Node) {
   function report(measured: string[], faults: string[]) {
     measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(3)}, step ${step.toFixed(3)} at ${where}`);
     if (jobs.size !== 10 || hidden || bottom < 0.08 || step > 0.205) faults.push('Sword vanished, jumped or struck floor');
-    measured.push(`Bram cloth to wrist ${loose.toFixed(3)} ${away}, pressed ${pressed}, gap ${fingerGap.toFixed(3)} at ${unseated}`);
+    measured.push(`Bram cloth to wrist ${loose.toFixed(3)} ${away}, pressed ${pressed}, gap ${fingerGap.toFixed(3)} at ${unseated}, along ${least.toFixed(3)} to ${most.toFixed(3)}`);
     if (loose > 0.14 || fingerGap > 0.01) faults.push('Cloth lost hand');
     for (const { name, count, far } of touches) {
       measured.push(`Bram ${name} ${count} samples, fingertip error ${far.toFixed(3)}`);
