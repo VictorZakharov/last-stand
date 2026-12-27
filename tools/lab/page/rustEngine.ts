@@ -12,6 +12,7 @@ import { RUST } from '../../../src/engine';
 import type { FrameStats } from '../../../src/engine/bridge';
 import { canvasSaid, plainCanvasSaid } from './rustCanvas';
 import { partsSaid } from './rustParts';
+import { RustSamples, timingRange } from './rustSamples';
 import { blendedSaid } from './rustBlended';
 import { bodiesSaid, hideBodies } from './rustBodies';
 import { byPlace, census, heaviest } from './rustCensus';
@@ -78,7 +79,8 @@ export interface RustCommand {
 
 /** what's read of each frame, and averaged */
 const TIMED: (keyof FrameStats)[] = [
-  'placeMs', 'walkMs', 'engineMs', 'gpuMs', 'records', 'draws', 'shadowDraws', 'shadowTriangles', 'shadowsKept', 'lowDraws', 'lightsLeftOut', 'objects', 'culled', 'triangles',
+  'placeMs', 'walkMs', 'engineMs', 'records', 'draws', 'shadowDraws', 'shadowTriangles', 'shadowsKept',
+  'lowDraws', 'lightsLeftOut', 'objects', 'culled', 'triangles',
   'fieldKept', 'fieldCounted',
 ];
 
@@ -100,22 +102,28 @@ function overLine(): string {
 
 /** the GPU's time for a frame before the command's levels were stepped through (ms; none with no level asked): the
  *  frame after a trip through other levels is held to it */
-let levelsBefore: number | undefined;
+let levelsBefore: string | undefined;
 
 /** The GPU's median time for a frame over `frames` frames drawn (ms), the browser let go after each: its
  *  timestamps come back on its own time. */
-async function gpuOver(lab: Lab, frames: number): Promise<number> {
+async function gpuOver(lab: Lab, frames: number): Promise<string> {
   const bridge = RUST.bridge!;
   const drawing = lab.drawing;
   lab.drawing = true;
-  const times: number[] = [];
-  for (let frame = 0; frame < frames; frame++) {
-    await lab.step(1);
-    await window.__labClock.realFrame();
-    times.push(bridge.stats.gpuMs);
+  const samples = new RustSamples();
+  try {
+    for (let frame = 0; frame < frames; frame++) {
+      const before = bridge.levels.gpuClock().frame;
+      await lab.step(1);
+      samples.drew(before, bridge.levels.gpuClock().frame, bridge.stats);
+      await window.__labClock.realFrame();
+      samples.collect(bridge.levels);
+    }
+    await samples.finish(bridge.levels, () => window.__labClock.realFrame());
+    return timingRange(samples.times);
+  } finally {
+    lab.drawing = drawing;
   }
-  lab.drawing = drawing;
-  return median(times);
 }
 
 /** The hero stood where the command asks, its foes before him. */
@@ -247,6 +255,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   lab.drawing = true;
   const read = new Map<keyof FrameStats, number[]>(TIMED.map((name) => [name, []]));
   const renders: number[] = [];
+  const samples = new RustSamples();
   // (a whole frame of the game by the browser's clock: its update and its render)
   const frames: number[] = [];
   const handedOver = { meshes: 0, textures: 0, materials: 0 };
@@ -264,18 +273,22 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     await pipelinesCompiled(lab);
     madeBefore = RUST.pipelines.made;
     for (let frame = 0; frame < command.frames; frame++) {
+      const before = bridge.levels.gpuClock().frame;
       const began = clock.realNow();
       await lab.step(1, hold);
       for (const [kind, count] of bridge.skipped) undrawn.set(kind, Math.max(undrawn.get(kind) ?? 0, count));
       frames.push(clock.realNow() - began);
+      samples.drew(before, bridge.levels.gpuClock().frame, bridge.stats);
       // (the browser let go: the engine's timestamps come back on its own time, and a step never yields)
       await window.__labClock.realFrame();
+      samples.collect(bridge.levels);
       for (const name of TIMED) read.get(name)!.push(bridge.stats[name]);
       renders.push(RUST.renderMs);
       handedOver.meshes += bridge.stats.newMeshes;
       handedOver.textures += bridge.stats.newTextures;
       handedOver.materials += bridge.stats.newMaterials;
     }
+    await samples.finish(bridge.levels, () => window.__labClock.realFrame());
   } finally {
     perfClock.now = pageClock;
     lab.drawing = drawing;
@@ -290,9 +303,10 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   const leftOut = Math.max(...read.get('lightsLeftOut')!);
   const lines = [
     `${where} ${command.view}, ${canvas.width}x${canvas.height} drawn, medians of ${command.frames} frames`,
-    `  the render: ${median(renders).toFixed(2)} ms on the CPU (its matrices ${of('placeMs').toFixed(2)}, the scene walked ${of('walkMs').toFixed(2)}, `
-      + `the engine ${of('engineMs').toFixed(2)}); the GPU ${of('gpuMs').toFixed(2)} ms, at the least ${Math.min(...read.get('gpuMs')!).toFixed(2)} (shadow and scene passes)`,
-    `  a whole frame: ${median(frames).toFixed(2)} ms on the CPU, the game's update and the lab's step `
+    `  CPU render: ${timingRange(renders)} (matrices ${of('placeMs').toFixed(2)} ms, `
+      + `scene walk ${of('walkMs').toFixed(2)} ms, engine ${of('engineMs').toFixed(2)} ms)`,
+    ...samples.lines(),
+    `  CPU whole frame: ${timingRange(frames)}, the game's update and the lab's step `
       + `${(median(frames) - median(renders)).toFixed(2)} of it`,
     `  ${of('records')} records, ${of('culled')} things out of view, ${of('objects')} objects drawn `
       + `in ${of('draws')} draw calls (+${of('shadowDraws')} for the sun's shadow), ${of('triangles')} triangles (+${of('shadowTriangles')})`,
@@ -314,7 +328,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     + `the bloom at ${told.bloomShare} of the scene's pixels`);
   lines.push(overLine());
   if (levelsBefore !== undefined) {
-    lines.push(`  before its levels (${command.levels.join(', ')}): the GPU ${levelsBefore.toFixed(2)} ms a frame`);
+    lines.push(`  before its levels (${command.levels.join(', ')}): the GPU ${levelsBefore}`);
   }
   lines.push(`  lit by: ${bridge.lights()}`);
   const lamps = bridge.lampShadowsNow();
@@ -328,7 +342,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     lines.push(...census(G.scene, G.camera), ...heaviest(G.scene, G.camera), ...byPlace(lab, G.scene));
   }
   if (command.blended) lines.push(...blendedSaid(G.scene, G.camera));
-  if (command.parts) lines.push(...await partsSaid(median(read.get('gpuMs')!)));
+  if (command.parts && samples.times.length) lines.push(...await partsSaid(median(samples.times)));
+  else if (command.parts) lines.push('  the frame by its parts: no timestamps from the timed scene');
   if (command.census) lines.push('  the frame\'s point lights:', ...bridge.pointLines().map((line) => `    ${line}`));
   lines.push(`  the hero at ${G.player.pos.x.toFixed(1)}, ${G.player.pos.z.toFixed(1)}; the camera's layers ${G.camera.layers.mask}`);
   // (in full: two boots of one commit a hair apart here draw a High frame's fine detail apart, and an A/B's
