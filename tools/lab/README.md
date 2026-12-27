@@ -99,6 +99,7 @@ npm run lab -- sheet --class warrior --gear bare --wear none --states stand,walk
 npm run lab -- sheet --class warrior --gear bare --wear chest,helm,hands --states stand,walk --views back,backLow,left,right --focus hips --tag seat-mail
 npm run lab -- sheet --class warrior --gear bare --wear none --states stand,walk --views back,backLow --focus hips --look faces --tag seat-faces
 npm run lab -- winding --models warrior --canary
+npm run lab -- sheet --film --class warrior --gear bare --wear none --film-view backLow --focus hips --distance 1.9 --tag seat-walk
 ```
 
 Inspect the centre seam beneath the lowest belt. A patch of scenery there in the bare view would expose a gap

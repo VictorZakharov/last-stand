@@ -14,6 +14,7 @@ import { describeParts, meshesOf, readyLook, type Look } from './looks';
 import { cameraYaw, viewMode } from '../../../src/core/renderer';
 import { describeFramed, framed, type Framed } from './inFrame';
 import { describeDrink } from './drink';
+import { bareWarrior, BOLT_SWAT } from '../../../src/combat/boltSwat';
 
 /** One pictured moment: its tiles and the notes read beside them. */
 export interface Moment {
@@ -30,6 +31,7 @@ export interface SheetOptions {
   views: ViewName[];
   fixture: Fixture;
   focus?: keyof Joints;
+  distance?: number;
   /** how the pictures are drawn (looks.ts; as the player sees them by default) */
   look?: Look;
   /** the `cast` state's skill (its key, its behaviour or its name), and the shares of its cast pictured */
@@ -167,7 +169,8 @@ export const STATES: Record<string, State> = {
     lab.player.place(new Vec3(x, groundHeight(x, z), z), Math.PI);
     const pace = 1.65;
     const walk = (): { stick: [number, number] } => {
-      const push = pace / lab.player.stats.moveSpeed;
+      const bonus = bareWarrior(lab.player) ? 1 + BOLT_SWAT.pace : 1;
+      const push = pace / (lab.player.stats.moveSpeed * bonus);
       return { stick: [push * Math.sin(cameraYaw()), -push * Math.cos(cameraYaw())] };
     };
     holdHour(12);
@@ -262,10 +265,10 @@ export async function sheet(lab: Lab, options: SheetOptions): Promise<Sheet> {
       // (a look's pipelines made first: its picture is drawn and read in one task, `readyLook`)
       if (options.look) await readyLook(options.look, meshesOf(lab.model.root));
       const { pos, facing } = lab.player;
-      const framing = name === 'stride' || name === 'staffs'
+      const framing = (name === 'stride' && !options.focus) || name === 'staffs'
         ? { at: new Vec3(pos.x + 0.12 * Math.sin(facing), groundHeight(pos.x, pos.z) + 1.19,
           pos.z + 0.12 * Math.cos(facing)), distance: 5.65 }
-        : { focus: options.focus };
+        : { focus: options.focus, distance: options.distance };
       const tiles = lab.capture(options.views, { ...framing, look: options.look });
       const seen = viewMode() === 'first' ? (await framed(lab)) ?? undefined : undefined;
       const parts = tiles.filter((tile) => tile.parts).map((tile) => `${tile.view}: ${describeParts(tile.parts!)}`);

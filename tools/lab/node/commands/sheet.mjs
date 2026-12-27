@@ -15,6 +15,8 @@ export default {
   options: {
     states: { kind: 'list', usage: 'a,b', default: 'stand,walk', help: 'the states: stand, walk, full, cast' },
     film: { kind: 'switch', help: 'film a two-second walk in profile at 30 fps instead of making a sheet' },
+    'film-view': { kind: 'text', usage: 'view', help: 'one camera for --film, e.g. backLow, front or right' },
+    distance: { kind: 'number', usage: 'm', help: 'distance from the joint for a focused walk film' },
     staffs: { kind: 'switch', help: 'picture every Mage staff and school at the same point in a stride' },
     views: {
       kind: 'list',
@@ -35,10 +37,17 @@ export default {
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },
+  check(options) {
+    if (options['film-view'] && !options.film) throw new Error('sheet --film-view needs --film');
+    if (options.distance !== undefined && (!options.film || !options.focus || !(options.distance > 0))) {
+      throw new Error('sheet --distance needs --film, --focus and a positive distance');
+    }
+  },
   each(side, options) {
     return side.command('sheet', {
       states: options.staffs ? ['staffs'] : options.film ? ['stride'] : options.states,
-      views: options.staffs || options.film ? ['right'] : options.views,
+      views: options.staffs ? ['right'] : options.film ? [options['film-view'] ?? 'right'] : options.views,
+      distance: options.distance,
       fixture: fixtureFrom(options),
       focus: options.focus,
       look: options.look,
