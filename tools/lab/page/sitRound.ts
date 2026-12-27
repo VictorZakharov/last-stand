@@ -12,8 +12,8 @@ import { clearOfProps, satWhole, seatLit, seatMiddle, showPlace, standAt, within
 const RATE = 60;
 /** the ways round a seat he's set off from */
 const WAYS = 12;
-/** how far off its middle (m), the last this far inside the reach it's outlined from: from 4, 8 and 11 m, out of the reach
- *  a seat has now, nothing was outlined and every start failed */
+/** how far off its middle (m), the last this far inside the reach it's outlined from: from 4, 8 and 11 m, out of
+ *  the reach a seat has now, nothing was outlined and every start failed */
 const BESIDE_INSIDE = 0.1;
 const OFFS = [1.4, 1.8, SIT_REACH - BESIDE_INSIDE];
 /** how long he has to have sat by (s), and how often his way there is noted for a start he didn't sit from (frames) */
@@ -104,8 +104,8 @@ async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: numb
   const lit = await within(lab, () => seatLit(seat), Math.round((SIT.look + 0.5) * RATE));
   if (!lit) return { sat: false, said: 'never outlined' };
   await lab.step(1, () => ({ keys: ['e'] }));
-  // (as long as the game holds the press, `SIT.asked`: outlined at once, E came as he settled from the set-up, before he
-  // was free to sit)
+  // (as long as the game holds the press, `SIT.asked`: outlined at once, E came as he settled from the set-up, before
+  // he was free to sit)
   const going = await within(lab, () => player.sitting.walking || player.sitting.placed, Math.round(SIT.asked * RATE));
   if (!going) return { sat: false, said: 'E set him off to nothing' };
   const result = await followed(lab);

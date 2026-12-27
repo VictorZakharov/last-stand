@@ -142,12 +142,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   hedge is a mesh with its leaves' picture on it and a fringe of real leaves at its edges. Thin leaves alone read as wire.
   Flowers are in patches of 13 m, each an instanced mesh, so the ward's side of the wall draws none of them. Each kind has
   a shape for afar (`userData.afar`), fewer and wider petals, which the ladder (`roomLadder.ts`) swaps in.
-- `castleRoof.ts` (`data/`), `roofWalk.ts`, `keepRoof.ts`: the roof is a walk all round the slates, not a deck: the slates are
-  leaned on, never climbed. What stands over the parapet (gable, slates, roofed turrets) is a cut of its own (`risen`,
-  `keepOutside.ts`), so the walk under his feet stays while they go. The beacon there is laid and never lit: the watch-fire
-  in the court is the one kept for her. Seen from above the slates go, and the loft's boards and ties lie under them
-  (`attic`): its wall's bare top read as an unfinished platform. All of it is built in the scenery's worker with the
-  keep's outside: nothing there may burn, wave or shine by a light of its own.
+- `castleRoof.ts`, `roofHatch.ts`, `roofWalk.ts`: the roof he walks and its stair, in the keep's note (`innerCut.ts`' bullet).
 - `bread.ts` follows the changing ellipsoid under the baker's hands. Only the keep has this bench.
   Both fists follow the same eased roller. Easing each wrist again in `folk.ts` left them 11 mm behind.
   Store the pin on the front hooks. On top of the bench it intersected both wrists as the baker kneaded,
@@ -402,8 +397,6 @@ match that level of detail here"). What each rule below was learned from is a pi
   The riders' room has the shared chess table and two chairs. Exercise it with `lab chessdemo --reactions --venue castleKeep --cold`.
 - `roofing.ts`: a slate's tail is lit half as its roof is. Lit as it faces, down the slope, each course was a dark line by a light
   one, and across the yard the lines closed up into broad bands.
-- `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
-  boards over a black sheet read as no stairs at all. Its flight is gentler than the look down it from above, or its risers hide it.
 - `room.ts`, `keepRoom.ts`, `garden.ts`, `yard.ts`: a build is a generator and yields between its pieces, the longest
   under half a second. Keep both upload paths (the walk and the opening) behind the painting promise.
   The ward bakes indexed casters. Clear receiveShadow on their originals too or Bulwark casts them twice.

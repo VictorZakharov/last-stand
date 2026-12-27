@@ -168,8 +168,13 @@ export const VIEWS: Record<string, View> = {
   roofeast: roofView([14.2, 10.6], [16.6, KEEP_ROOF + 1.4, KEEP.z - 14]),
   roofgable: roofView([10.6, 12.4], [-6, KEEP_ROOF + 1.6, KEEP.z + 13.2]),
   roofhatch: roofView([-5.2, -8.4], [-8.2, KEEP_ROOF + 0.3, KEEP.z - 12.4]),
-  roofdown: { from: [KEEP.x + HATCH.x + 0.12, KEEP_ROOF + 1.75, KEEP.z + HATCH.z - HATCH.deep - 0.9], to: [KEEP.x + HATCH.x,
-    KEEP_ROOF - 0.9, KEEP.z + HATCH.z + 0.35], fov: 66, stands: KEEP_ROOF, up: true },
+  roofdown: {
+    from: [KEEP.x + HATCH.x + 0.12, KEEP_ROOF + 1.75, KEEP.z + HATCH.z - HATCH.deep - 0.9],
+    to: [KEEP.x + HATCH.x, KEEP_ROOF - 0.9, KEEP.z + HATCH.z + 0.35],
+    fov: 66,
+    up: true,
+    stands: KEEP_ROOF,
+  },
   rooftop: { from: [0, 46, -8], to: [0, KEEP_ROOF, KEEP.z], fov: 60, up: true, stands: KEEP_ROOF },
   roofward: roofView([8.2, 11.4], [6, 4, KEEP.z + 44]),
   roofturret: {

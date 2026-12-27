@@ -2,6 +2,12 @@
 
 Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a module, in their alphabetical place.
 
+- `castleRoof.ts` (`data/`), `roofWalk.ts`, `keepRoof.ts`: the roof is a walk all round the slates, not a deck: the slates are
+  leaned on, never climbed. What stands over the parapet (gable, slates, roofed turrets) is a cut of its own (`risen`,
+  `keepOutside.ts`), so the walk under his feet stays while they go. The beacon there is laid and never lit: the watch-fire
+  in the court is the one kept for her. Seen from above the slates go, and the loft's boards and ties lie under them
+  (`attic`): its wall's bare top read as an unfinished platform. All of it is built in the scenery's worker with the
+  keep's outside: nothing there may burn, wave or shine by a light of its own.
 - `innerCut.ts`: over the shoulder, the inner wall between the camera and him fades away over its lowest courses, with what
   hangs on it, and a tall piece against a wall with it (`tallPieces`, `roomed.ts`). The camera never stops at these walls: the
   rooms are 4.5 m across, less than the boom at most turns, and it would come in at every one (from the owner, of the
@@ -31,6 +37,8 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
 - `overhead.ts`: what a piece carries over itself (a canopy, a bookcase's top and back, a stove's pipe) leaves with the ceiling:
   from above a bed was a blank board.
+- `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
+  boards over a black sheet read as no stairs at all. Its flight is gentler than the look down it from above, or its risers hide it.
 - `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen
   from above, every room is drawn. A room the camera's near plane reaches into, half a metre past a wall it stands by, is seen too.
   `npm run castle -- --keep culls` (`--high`, `--cellars`) compares it with the frame drawn whole.

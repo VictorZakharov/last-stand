@@ -1,5 +1,5 @@
-// A picture made a clip's frame (`node/sceneFilm.mjs` joins them): smaller, and a JPEG. Whole and as PNGs, a few seconds
-// of the screen were more than the browser can hand back in one message.
+// A picture made a clip's frame (`node/sceneFilm.mjs` joins them): smaller, and a JPEG. Whole and as PNGs, a few
+// seconds of the screen were more than the browser can hand back in one message.
 import type { Pictured } from './lab';
 
 const QUALITY = 0.92;
