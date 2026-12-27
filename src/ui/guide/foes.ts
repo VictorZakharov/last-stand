@@ -17,6 +17,7 @@ import type { EnemyDef } from '../../types';
 import { css, head, pic, metres, num, para, pct, points, secs, tile, tiles, whole } from './parts';
 import { bars, partyBars, summonTimeline } from './diagrams';
 import { insightPart } from './insights';
+import { fieldSigns } from './fieldSigns';
 
 /** the wave a foe's figures are shown at besides the first, to show how it grows */
 const LATER = 10;
@@ -352,10 +353,11 @@ export function foePage(foe: Foe): string {
   const subtitle = note.role.includes(place) ? note.role : note.role + ' · ' + place;
   let html = `<div class="gd-top">${pic(foe.id, 'gd-portrait')}`
     + `<div class="gd-title"><h2 style="${d.accent ? `color:${css(d.accent)}` : ''}">${d.name}</h2>`
-    + `<div class="gd-sub">${subtitle}</div>`
-    + `<p class="gd-p">${note.does}</p>`
-    + `<p class="gd-ai">${AI_NOTES[d.ai] ?? ''}</p></div></div>`;
+    + `<div class="gd-sub">${subtitle} · First seen on wave ${foe.from}</div>`
+    + fieldSigns(foe.id, note.strengths, note.beat) + '</div></div>';
   html += `<div class="gd-glance">${glance(foe)}</div>`;
+  html += head('In battle') + para(note.does);
+  if (AI_NOTES[d.ai]) html += `<p class="gd-ai">${AI_NOTES[d.ai]}</p>`;
   html += head('Figures') + figures(foe);
   if (you) html += para(`<b>Its blow against you now:</b> ${you} at wave ${foe.from}.`);
   html += points('Attacks', attacks(foe));
