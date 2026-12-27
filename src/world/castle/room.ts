@@ -222,7 +222,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   // The scene itself waits for the courtyard, after the arch has opened.
   if (navigator.hardwareConcurrency >= 6 &&
       !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
-    void import('./keepRoom').catch(() => undefined);
+    void import('./keepRoom').then(module => module.decorAhead()).catch(() => undefined);
   }
   const later: Mesh[] = [];
   const ladder = new RoomLadder(group);

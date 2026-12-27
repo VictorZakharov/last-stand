@@ -269,8 +269,13 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     if (door === 'keepDoor') {
       lines.push('Keep ' + (at ? 'touch' : 'key') + ' input delivery ms ' + (browser.realNow() - held).toFixed(1));
       let last = held;
-      while (!arrived() && !roomOpeningNow() && last - held < 6000) last = await liveStep(last, !at);
-      if (!arrived() && !roomOpeningNow()) throw Error('Keep hold did not start entry');
+      let peak = 0;
+      while (!arrived() && !roomOpeningNow() && last - held < 6000) {
+        last = await liveStep(last, !at);
+        peak = Math.max(peak, holdShare());
+      }
+      if (!arrived() && !roomOpeningNow()) throw Error('Keep hold did not start entry, peak ' + peak +
+        ', nearest ' + objectNear()?.id + ', first gap ' + gaps[0] + ' ms');
       if (gaps.length > 1) lines.push('Keep gaps after first frame max ms ' + Math.max(...gaps.slice(1)).toFixed(1));
       reportFrames('Keep hold');
     } else await lab.step(58);
@@ -282,6 +287,10 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     }
     if (door === 'keepDoor') {
       const { builtMs, waitedMs, pauses } = prebuilt ? { builtMs: 0, waitedMs: 0, pauses: 0 } : FINISH_TIMED;
+      for (const label of ['furnishings', 'upstairs furnishings']) {
+        const props = performance.getEntriesByType('mark').find(m => m.name.startsWith('room castleKeep: ' + label + ' from worker '));
+        lines.push('Keep ' + label + ' from worker ' + (props?.name.split(' ').pop() ?? 'unknown'));
+      }
       lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length - asked));
       if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources ' + PIPELINES_ASKED.slice(Math.max(0, asked - compiling))
         .map(p => p.mesh || p.what).join(', '));

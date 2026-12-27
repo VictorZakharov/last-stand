@@ -193,10 +193,12 @@ function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   // (its folk seated beside the hand-over, each its share of the frame: seated once all was handed over, the
   // library's Hollis was 0.23 to 0.38 s and the Homestead's hand-over 0.15 s past a door's hold, under its bar: #1522)
   const ms = Math.max(HANDING_MS, budget.ms);
-  if (!G.arena.rooms[at]?.painting) handSome(at, at === 'castleKeep' ? ms / 2 : ms);
+  const sharing = at === 'castleKeep' && !seatings.get(at)?.done;
+  if (!G.arena.rooms[at]?.painting) handSome(at, sharing ? ms / 2 : ms);
   const handed = perfClock.now();
   let seated = false;
-  for (const room of roomsOfScene(at)) seated = seatSome(room, at === 'castleKeep' ? ms / 2 : ms) || seated;
+  const seatMs = at === 'castleKeep' ? Math.max(0, ms - (handed - held)) : ms;
+  for (const room of roomsOfScene(at)) seated = seatSome(room, seatMs) || seated;
   const state = handing.get(at);
   if (seated && state) state.stale = true;
   if (at === 'castleKeep') rememberKeepReady();
@@ -434,7 +436,7 @@ export function prepareKeep(): void {
       keepIdle = false;
       return;
     }
-    const did = stepRoom('castleKeep', { ms: arriving ? 2 : 6, most: 64 });
+    const did = stepRoom('castleKeep', { ms: arriving ? 2 : 3, most: 64 });
     if (did.built || did.handed) channel.port2.postMessage(0);
     else setTimeout(() => channel.port2.postMessage(0), 4);
   };

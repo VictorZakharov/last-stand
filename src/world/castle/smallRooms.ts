@@ -15,7 +15,7 @@ import { boots, cloakPegs } from './clothing';
 import { cheese, crock, loaf, pie } from './food';
 import { chest, cot, stool, table } from './furniture';
 import { board, fine, framed } from './joinery';
-import type { Shell } from './keep';
+import type { Shell } from './dressing';
 import { add, drum, pole, type Yard } from './kit';
 import { bakingThings, hangingRail, tuns, workbench } from './kitchenPieces';
 import { crockShelves, peelingBench, peels } from './kitchenWalls';

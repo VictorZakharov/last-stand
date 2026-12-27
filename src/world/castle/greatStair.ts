@@ -96,9 +96,10 @@ function rod(node: Node, mats: CastleMats, from: Vec3, to: Vec3): void {
 }
 
 /** The great flight: its steps, the lowest flared and rounded, and the carpet up them. */
-function flight(node: Node, mats: CastleMats): void {
+function* flight(node: Node, mats: CastleMats): Generator<void> {
   const rows: Row[] = [];
   for (let k = 1; k <= STAIR.steps; k++) {
+    if (k > 1 && k % 3 === 1) yield;
     const flare = STAIR.flare[k - 1];
     const front = FOOT - (k - 1) * STAIR.run + 0.03;
     const back = flare ? FLARED - k * 0.004 : front - STAIR.run - (k < STAIR.steps ? 0.13 : 0.06);
@@ -136,6 +137,7 @@ function flight(node: Node, mats: CastleMats): void {
   line.lineTo(foot, edgeAt(foot) + STRING.over);
   line.lineTo(STAIR.head, LANDING + RISE + STRING.over);
   for (const side of [-1, 1]) {
+    yield;
     add(node, plate(line, STRING.thick).rotateY(-Math.PI / 2), mats.marble, side * EDGE, 0, 0);
     const a = new Vec3(side * EDGE, edgeAt(foot) + STRING.over + 0.02, foot);
     const b = new Vec3(side * EDGE, LANDING + RISE + STRING.over + 0.02, STAIR.head);
@@ -149,6 +151,7 @@ function flight(node: Node, mats: CastleMats): void {
       board(node, 0.225, high - 0.045, 0.02, side * EDGE, y + 0.0225, meets + 0.04, mats.marble, { ease: 0.009 });
     }
   }
+  yield;
   flightPanels(node, mats);
 }
 
@@ -178,7 +181,7 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
       return new Vec3(p.x * side, top - RISE + 0.024, p.z);
     });
     rod(node, mats, from, to);
-    if (k % 4 === 0) yield;
+    if (k % 2 === 0) yield;
   }
   stairRunner(node, mats, rows, CARPET.sweep * 2);
   yield;
@@ -203,6 +206,7 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
   carried(node, over(0.02), RUN.coping, mats.marble);
   carried(node, over(0.06), RUN.course, mats.marble);
   carried(node, over(0.06 + RAIL.high - 0.06), RUN.rail, mats.marble);
+  yield;
   // (a plinth along its foot, and a moulding under its string)
   const band = (out: number, low: (along: number) => number, high: (along: number) => number): void => {
     const line = (from: number, y: (along: number) => number): Vec3[] => Array.from({ length: 27 }, (_, k) => {
@@ -222,6 +226,7 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
   yield;
   const count = Math.round(LONG / RAIL.gap);
   for (let k = 0; k < count; k++) {
+    if (k && k % 5 === 0) yield;
     const along = ((k + 0.5) / count) * LONG;
     if (along < 0.2) continue;
     const p = onSweep(along, INNER);
@@ -269,7 +274,7 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
   const node = new Node();
   node.name = 'great stair';
   group.add(node);
-  flight(node, mats);
+  yield* flight(node, mats);
   yield;
   block(node, SWEEP.x * 2 + 0.1, LANDING, INSIDE.z + STAIR.head + 0.03, 0, 0, (STAIR.head - INSIDE.z - 0.03) / 2, mats.marble);
   // (the landing's carpet, from wall flight to wall flight, and the great flight's on to the seat)

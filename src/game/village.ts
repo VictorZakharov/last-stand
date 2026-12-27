@@ -680,7 +680,11 @@ export function updateVillage(dt = 0): void {
   // (a door a click or a tap holds is the one near once he's in its reach, over another nearer or looked at: the
   // notice board stands beside the house of records' door)
   const clicked = clickedDoor && here(clickedDoor) && distanceTo(clickedDoor) < clickedDoor.reach ? clickedDoor : null;
-  near = p.sitting.takesKey || keyTaken() ? null : clicked ?? (cameraStaged() ? near : nearest());
+  // A passing speaker can become nearer during the hold. Keep the door
+  // selected while still pressing it in reach, just as for a direct click.
+  const holdingKeep = heldOn?.into === 'castleKeep' && (isDown('e') || touchHeld) &&
+    here(heldOn) && distanceTo(heldOn) < heldOn.reach ? heldOn : null;
+  near = p.sitting.takesKey || keyTaken() ? null : clicked ?? holdingKeep ?? (cameraStaged() ? near : nearest());
   // (what it opened put away by its own button: E opens it again where he stands, as he hadn't walked off it, "when I
   // press got it, I cannot press E again until I move away")
   if (opened && !hooks.shows(opened)) opened = null;

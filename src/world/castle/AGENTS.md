@@ -165,6 +165,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
   opening marks includes repeated uses of one uniform.
 - `company.ts` staggers idle samples for fixed wall guards outside 14 m of both hero and camera.
+  In the yard, keep routes, duties and speaker locations current even when skipping distant
+  off-camera limb work. Hammers and tethers need their attachments updated every frame.
   Use 12 Hz in view and 4 Hz outside the padded view, refreshing on a change of rate.
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
@@ -313,6 +315,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
 - `keepRoom.ts` reports both floors under the opening bar. The upstairs folk attach below an existing
   storey. Upload scenery alongside seating, then list both floors again for the additions.
+  `decorWorker.ts` builds detached furnishings for the lower rooms, pages and guests. Match by
+  section, placement order and name. Keep moving seats on the page and register fixed seats
+  against the live collision circles. A late worker must never hold the door open.
   `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.

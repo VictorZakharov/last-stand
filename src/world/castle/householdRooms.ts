@@ -56,7 +56,7 @@ function wasters(node: Node, mats: CastleMats): void {
 }
 
 /** The pages' room. */
-export function* pagesRoom(yard: Yard, shell: Shell): Generator<void> {
+export function* pagesRoom(yard: Yard, shell: Pick<Shell, 'above'>): Generator<void> {
   const { mats } = yard;
   const { west, north, south } = KEEP_ROOMS.pages;
   let k = 0;

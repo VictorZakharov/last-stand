@@ -16,6 +16,9 @@ type Rest = {
 };
 const rests = new WeakMap<Node, Rest>();
 
+/** Only fixed seats can travel without a reference to a moving part. */
+export const restSpec = (node: Node): Rest | undefined => rests.get(node);
+
 export function rest(node: Node, spec: Rest): void {
   rests.set(node, spec);
 }

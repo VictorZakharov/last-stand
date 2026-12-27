@@ -119,7 +119,18 @@ function* indexedCasters(group: Node, casters: Mesh[]): Generator<void> {
       for (; start < end; start++) {
         const mesh = meshes[start];
         const { attributes: { position }, index } = mesh.geometry;
-        for (let i = 0; i < position.count; i++) {
+        // Indexed rooms have many small meshes. Transform packed positions
+        // directly for affine world matrices, with no Vec3 round trip.
+        const e = mesh.matrixWorld.elements, src = position.array;
+        if (position.itemSize === 3 && !position.normalized && src instanceof Float32Array &&
+            e[3] === 0 && e[7] === 0 && e[11] === 0 && e[15] === 1) {
+          for (let i = 0, d = base * 3; i < src.length; i += 3) {
+            const x = src[i], y = src[i + 1], z = src[i + 2];
+            xyz[d++] = e[0] * x + e[4] * y + e[8] * z + e[12];
+            xyz[d++] = e[1] * x + e[5] * y + e[9] * z + e[13];
+            xyz[d++] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          }
+        } else for (let i = 0; i < position.count; i++) {
           point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(xyz, (base + i) * 3);
         }
         const n = index?.count ?? position.count;

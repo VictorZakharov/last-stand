@@ -142,7 +142,7 @@ const ROOM_SLICE_MS = 4;
 const PLACE_SLICE_MS = 25;
 // In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
 const WARD_SLICE_MS = 5;
-// The keep runs one queue at a time. Give it the combined allowance.
+// After the concurrent queues finish, give the final listing their combined allowance.
 const KEEP_SLICE_MS = 2 * WARD_SLICE_MS;
 const inCastle = (id: RoomId): boolean => id === 'castle' || id === 'castleKeep';
 function sliceOf(id: RoomId): number {
@@ -252,6 +252,9 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     const scenery = at === 'castle' && AHEAD.handOver ? new Set(group.children) : null;
     const upload = async () => {
       if (painting) await painting;
+      // Resume the walk's listing alongside seating. List again after both
+      // queues finish for people added under existing storeys.
+      if (at === 'castleKeep' && !roomHanded(at)) await uploadKeep(resume, WARD_SLICE_MS);
       if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
       if (scenery) timed('scenery uploaded');
     };
@@ -262,7 +265,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     // The keep seats people under the upper storey as well as the root.
     // Send both floors together after seating, yielding between upload slices.
     else if (at === 'castleKeep') {
-      if (!roomHanded(at)) await uploadKeep(resume, KEEP_SLICE_MS);
+      await uploadKeep(resume, KEEP_SLICE_MS);
     }
     else await AHEAD.handOver?.([group]);
     timed('handed over');
@@ -329,7 +332,7 @@ async function seatFolk(id: RoomId, pause: () => Promise<void>): Promise<void> {
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), pause, sliceOf(id));
+  await builtInSlices(folkOf(id), pause, sceneOf(id) === 'castleKeep' ? WARD_SLICE_MS : sliceOf(id));
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */

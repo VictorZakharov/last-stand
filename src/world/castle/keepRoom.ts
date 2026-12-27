@@ -19,7 +19,7 @@ import { keepApart, type Room } from '../rooms';
 import { Wall } from '../wall';
 import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
-import { dress } from './dressing';
+import { decorAhead, dressAhead } from './decorAhead';
 import { greatStair } from './greatStair';
 import { buildHound } from './hound';
 import { buildShell } from './keep';
@@ -35,6 +35,8 @@ import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
 import { prepare } from './wardPrep';
+
+export { decorAhead };
 
 /** the sky's light that comes in by the lancets, by night and by day */
 const SKY = { night: 1.8, day: 2.7 };
@@ -53,6 +55,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   };
   reached(0);
   const knight = knightReady() || typeof Worker === 'undefined' ? null : prepare('knight').then(acceptKnight);
+  decorAhead();
   void keepAhead();
   yield stoneAhead();
   pieceIn('keep materials');
@@ -88,7 +91,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   }
   reached(0.35);
   pieceIn('keep dress');
-  yield* dress(yard, shell);
+  const stock = yield* dressAhead(yard, shell);
+  const upstairsStock = stock.size;
   reached(0.5);
   yield;
   // (what stands below is walked round there alone, and what's above up there)
@@ -104,7 +108,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   pieceIn('keep upstairs');
   if (knight && !knightReady()) yield knight;
   markRoom('castleKeep', knightReady() ? 'knight ready' : 'knight fallback');
-  const linen = yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters: above, seats }, shell);
+  const linen = yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters: above, seats }, shell, stock);
+  markRoom('castleKeep', 'upstairs furnishings from worker ' + (upstairsStock - stock.size));
   for (const obstacle of upstairs) {
     obstacle.aloft = true;
     obstacles.push(obstacle);

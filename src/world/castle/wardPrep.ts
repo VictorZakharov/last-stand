@@ -1,6 +1,6 @@
 import type { Relief } from '../ground';
 
-interface Prepared { marble: ImageData; floors: Relief; paint: ImageData[]; knight: import('../chessKnight').Carving }
+interface Prepared { decor: import('./sceneryData').Batch; marble: ImageData; floors: Relief; paint: ImageData[]; knight: import('../chessKnight').Carving }
 
 /** One short-lived worker per job. On a cold offline visit or a refused worker, use the page's own recipe. */
 export async function prepare<K extends keyof Prepared>(job: K): Promise<Prepared[K] | null> {

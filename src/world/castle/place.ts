@@ -9,17 +9,27 @@ import { registerRest } from './rest';
 /** What builds a piece into its own node. */
 export type Builds = (node: Node, mats: CastleMats) => void;
 
+/** A worker can collect the detached woodwork, or the page can supply it
+ *  before placement. The two builds never share a materials object. */
+export const furnishings = new WeakMap<CastleMats, (node: Node, builds: Builds) => 'collected' | 'placed' | undefined>();
+
+function build(node: Node, mats: CastleMats, builds: Builds): boolean {
+  const result = furnishings.get(mats)?.(node, builds);
+  if (!result) builds(node, mats);
+  return result !== 'collected';
+}
+
 /** A piece on the floor at (x, z), turned `turn`, a body kept off what's drawn of it. */
 export function stood(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds, how?: Standing): void {
   const node = at(yard, name, x, z, turn);
-  builds(node, yard.mats);
+  if (!build(node, yard.mats, builds)) return;
   registerRest(yard, node, standing(node, yard.group, yard.obstacles, how));
 }
 
 /** A piece on the floor walked over or past: a rug, a stool. */
 export function passed(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds): void {
   const node = at(yard, name, x, z, turn);
-  builds(node, yard.mats);
+  if (!build(node, yard.mats, builds)) return;
   walkedPast(node);
   registerRest(yard, node, []);
 }
@@ -35,6 +45,6 @@ export function hungOn(wall: Node, name: string, x: number, z: number, turn: num
   node.position.set(dx * Math.cos(by) - dz * Math.sin(by), floor - wy, dx * Math.sin(by) + dz * Math.cos(by));
   node.rotation.y = turn - by;
   wall.add(node);
-  builds(node, mats);
+  build(node, mats, builds);
   return node;
 }

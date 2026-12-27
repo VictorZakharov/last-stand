@@ -33,7 +33,7 @@ function leftBehind(node: Node, mats: CastleMats): void {
 }
 
 /** The guests' room. */
-export function* guestRoom(yard: Yard, shell: Shell): Generator<void> {
+export function* guestRoom(yard: Yard, shell: Pick<Shell, 'above'>): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.guests;
   for (const [k, x] of [9.95, 13.25].entries()) {

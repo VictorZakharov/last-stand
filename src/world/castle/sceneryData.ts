@@ -88,7 +88,7 @@ export function flatten({ group, stretches, cuts, solids, perches, obstacles, fo
 export type Batch = ReturnType<typeof flatten>['value'];
 
 export function* restore(batch: Batch, mats: CastleMats,
-  casterMaterial?: (side: Material['side'], shadowSide: Material['shadowSide']) => Material, green?: GreenMats): Generator<void, Pieces> {
+  casterMaterial?: (side: Material['side'], shadowSide: Material['shadowSide']) => Material, green?: GreenMats, unbaked = false): Generator<void, Pieces> {
   const shapes: Geometry[] = [];
   for (const { attributes, index, bounds, groups, range, data } of batch.shapes) {
     const geometry = new Geometry();
@@ -109,7 +109,8 @@ export function* restore(batch: Batch, mats: CastleMats,
     if (entry.slot) {
       const material = entry.slot === 'hedge' || entry.slot === 'tuft' ? green?.[entry.slot] : mats[entry.slot];
       if (!material) throw new Error('Missing castle material: ' + entry.slot);
-      if (entry.side !== material.side || entry.shadowSide !== material.shadowSide) {
+      // Only a baked batch has already used the face direction to cast shadows.
+      if (!unbaked && (entry.side !== material.side || entry.shadowSide !== material.shadowSide)) {
         throw new Error('Castle material changed face direction: ' + entry.slot);
       }
       node = new Mesh(shapes[entry.shape], material);

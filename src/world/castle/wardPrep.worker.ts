@@ -6,7 +6,17 @@ import { marblePixels } from './marblePixels';
 import { surfacePixels, surfaceSize, WARD_PAINT } from './surfaces';
 import { wardRelief } from './wardFloors';
 
-self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint' | 'knight'>) => {
+self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint' | 'knight' | 'decor'>) => {
+  if (data === 'decor') {
+    void import('./decorWorker').then(({ collectDecor }) => {
+      const { value, transfer } = collectDecor();
+      self.postMessage(value, { transfer });
+    }).catch(error => {
+      console.warn('Highwarden furnishings:', error);
+      self.postMessage(null);
+    });
+    return;
+  }
   if (data === 'knight') {
     void import('../chessKnight').then(({ carving }) => {
       const result = carving();

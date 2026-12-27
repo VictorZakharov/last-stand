@@ -5,6 +5,7 @@ import type { Node } from '../../engine/api/index.ts';
 import { pieceIn } from '../pieceNamed';
 import { castellanChamber } from './castellanChamber';
 import { chapel } from './chapelRoom';
+import { withDecor, type Stock } from './decorAhead';
 import { guestRoom } from './guestRoom';
 import { linenPassage, pagesRoom } from './householdRooms';
 import type { Shell } from './keep';
@@ -13,14 +14,16 @@ import { galleries, musicians } from './musicians';
 import { ridersBeds, ridersRoom } from './ridersRooms';
 
 /** The upper rooms furnished. Gives the corner of the linen that Nell folds. */
-export function* furnishAbove(yard: Yard, shell: Shell): Generator<void, Node, undefined> {
+export function* furnishAbove(yard: Yard, shell: Shell, stock: Stock): Generator<void, Node, undefined> {
   yield* ridersRoom(yard, shell);
   yield;
   yield* ridersBeds(yard, shell);
   yield;
   for (const room of [pagesRoom, chapel, castellanChamber, guestRoom]) {
     pieceIn('keep ' + room.name);
-    yield* room(yard, shell);
+    const steps = room(yard, shell);
+    if (room === pagesRoom || room === guestRoom) yield* withDecor(yard, stock, room === pagesRoom ? 'pages' : 'guests', steps);
+    else yield* steps;
     yield;
   }
   const linen = yield* linenPassage(yard, shell);

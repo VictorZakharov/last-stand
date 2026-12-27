@@ -244,7 +244,7 @@ export function sideOf(c: Colour): { x: number; z: number } {
  */
 export function buildChessTable(g: Node, x: number, z: number, top: number, white: number,
   stools: Record<Colour, Seat>, room: Venue = 'tavern', wings?: Seat[], carved?: CarvedSet): void {
-  const board = new Node();
+  const board = carved?.board ?? new Node();
   board.name = 'chess board';
   board.position.set(x, top, z);
   // (its +z toward white: the angle round the table from +x, turned to the board's yaw)
@@ -268,9 +268,14 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
 
 /** Carve a room's pieces one at a time. Neither its finish nor its pool
  *  can be left selected across a yield: another table can be in play. */
-export type CarvedSet = Map<string, Node[]>;
+export interface CarvedSet { board: Node; pieces: Map<string, Node[]> }
 export function* carveSet(room: Venue): Generator<void, CarvedSet> {
-  const stock: CarvedSet = new Map();
+  const stock = new Map<string, Node[]>();
+  const board = new Node(), venue = table?.venue;
+  useSet(owner(room));
+  try { boardOf(board); }
+  finally { useSet(venue ? owner(venue) : null); }
+  yield;
   for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
     const pieces: Node[] = [];
     stock.set(c + k, pieces);
@@ -282,11 +287,11 @@ export function* carveSet(room: Venue): Generator<void, CarvedSet> {
       yield;
     }
   }
-  return stock;
+  return { board, pieces: stock };
 }
 
 function makeSet(board: Node, carved?: CarvedSet): Record<Kind, number> {
-  boardOf(board);
+  if (!carved) boardOf(board);
   pool = new Map();
   set = [];
   apart = -1;
@@ -295,7 +300,7 @@ function makeSet(board: Node, carved?: CarvedSet): Record<Kind, number> {
   const heights = {} as Record<Kind, number>;
   for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
     for (let i = 0; i < MADE[k]; i++) {
-      const n = takePiece(board, { c, k }, true, carved?.get(c + k)?.[i]);
+      const n = takePiece(board, { c, k }, true, carved?.pieces.get(c + k)?.[i]);
       if (i === 0 && c === 'w') {
         // The swan's head stands well above the horse's ears.
         n.updateWorldMatrix(true, true);

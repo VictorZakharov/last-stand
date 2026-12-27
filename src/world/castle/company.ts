@@ -380,6 +380,23 @@ class Walker {
     if (sentry && watching) doing.nod = sentry.nod;
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
+    // Keep movement, duties, collisions and talk targets current. Only sample
+    // limb work less often when the whole actor is beyond the camera margin.
+    // Hammers and the falconer's tether drive other visible effects.
+    if (!this.up && !this.built.storey && !this.hammer && !this.tether) {
+      const eye = G.camera?.position;
+      const distant = eye && near > 10 && Math.hypot(eye.x - at.x, eye.z - at.z) > 10;
+      const tick = Math.floor(t * 10 + this.watchOffset % 1);
+      if (distant && !talked && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
+          this.lastWatchTick === tick && !watchInView(body.root.position)) {
+        this.unposed += dt;
+        if (speaks) this.tellWhere();
+        return;
+      }
+      this.lastWatchTick = tick;
+      dt += this.unposed;
+      this.unposed = 0;
+    }
     body.root.userData.action = routine.action;
     if (this.shift === 'work' && this.service && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
@@ -640,7 +657,7 @@ export class Company {
       floor(above);
     } else {
       // The ward's upper sentries never leave their posts. Only the yard has walkers.
-      if (G.camera && this.raised.length) {
+      if (G.camera) {
         watchView.setFromProjectionMatrix(watchMatrix.copy(G.camera.matrixWorld).invert().premultiply(G.camera.projectionMatrix));
       }
       onStorey(false, () => floor(false));

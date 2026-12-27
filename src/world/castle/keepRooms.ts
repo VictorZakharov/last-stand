@@ -236,14 +236,14 @@ function* muniments(yard: Yard): Generator<void> {
     bookcase(node, mats, wide, 0.12, 0.46, shelves + 1);
     node.updateMatrix();
     for (let k = 0; k < shelves; k++) {
-      bookBays(wide).forEach(([from, to], bay) => {
+      for (const [bay, [from, to]] of bookBays(wide).entries()) {
         // (rolls and deeds kept together, a bay's low shelves and its high ones, and books between)
         const kept = keptOn(cased, bay, k), y = 0.17 + k * 0.46;
         if (kept === 'rolls') pigeonholes(node, mats, { from, to, y }, cased * 40 + bay * 7 + k);
         else if (kept === 'deeds') deedBoxes(node, mats, { from, to, y }, cased * 40 + bay * 7 + k);
         else shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, y, 0.41, rng);
-      });
-      yield;
+        yield;
+      }
     }
     cased++;
     standing(node, group, yard.obstacles, { h: 2.4 });

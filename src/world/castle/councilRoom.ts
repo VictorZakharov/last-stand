@@ -10,7 +10,7 @@ import { standard } from './clothing';
 import { portiere } from './drapery';
 import { chair, chest, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
-import type { Shell } from './keep';
+import type { Shell } from './dressing';
 import type { Yard } from './kit';
 import { hungOn, passed, stood } from './place';
 import { roundRug, rug } from './rugs';

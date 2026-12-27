@@ -16,7 +16,7 @@ import { chest, lectern, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
 import { board, framed, frieze } from './joinery';
 import { hallBench } from './hallPieces';
-import type { Shell } from './keep';
+import type { Shell as KeepShell } from './keep';
 import { pole, type Yard } from './kit';
 import { churn, dressingThings, workbench } from './kitchenPieces';
 import { overSink, sink, toolRail } from './kitchenWalls';
@@ -32,6 +32,8 @@ import { furnishSmall } from './smallRooms';
 import { barrel, crate } from './stores';
 import { suit } from './suits';
 import { basket, candelabrum, chamberstick, CUP, FLASK, globe, jug, logs, rolls, sconce, shield, sword, vessel } from './wares';
+
+export type Shell = Pick<KeepShell, 'inner' | 'sides' | 'storey'>;
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
