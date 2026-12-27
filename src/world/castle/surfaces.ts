@@ -1,13 +1,14 @@
 // The same seeded recipes for an offscreen worker canvas or the page's fallback.
+import { damask, textileGrain } from '../../furniture/world/joinery/joineryMotifs';
 import { mulberry, TAU } from '../../util';
 import { lancets } from './lancets';
 
-export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'lancets' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'weave' | 'wine';
+export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'lancets' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'velvet' | 'weave' | 'wine';
 
 /** The ward's surfaces, including the chart and carpet made together at the castellan's table. */
 export const WARD_PAINT: readonly Surface[] = [
   'oak', 'sand', 'gravel', 'straw', 'firebrick', 'pool', 'bay', 'chestnut', 'grey', 'weave', 'burnish',
-  'chart', 'rug', 'cabbage', 'valley', 'wine', 'lancets',
+  'chart', 'rug', 'cabbage', 'valley', 'wine', 'lancets', 'velvet',
 ];
 
 export function surfaceSize(kind: Surface): [number, number] {
@@ -19,6 +20,12 @@ export function surfaceSize(kind: Surface): [number, number] {
 
 export function surfacePixels(kind: Surface, ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): ImageData {
   if (kind === 'lancets') return lancets(ctx);
+  if (kind === 'velvet') {
+    damask(ctx, true);
+    const image = ctx.getImageData(0, 0, 512, 512);
+    textileGrain(image, 31);
+    return image;
+  }
   const random = mulberry(385);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
     ctx.fillStyle = colour;

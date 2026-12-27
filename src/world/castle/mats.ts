@@ -10,7 +10,6 @@ import { STALLS } from '../../data/castle';
 import { leadedGlass } from './glass';
 import { paintSigns } from './signs';
 import { Color, DoubleSide, LitMaterial, UnlitMaterial, type Material } from '../../engine/api/index.ts';
-import { textile } from '../../furniture/world/joinery/joineryArt';
 import { quietBoards, quietEarth, quietLime, stoneShading } from './mapsRedrawn';
 import { marbleMap } from './marble';
 import { PAPER_SHEET } from './papers';
@@ -76,9 +75,8 @@ export function castleMats(inside = false) {
   const carved = pbrMaterialMaps(carving(), 1, 1);
   const lime = pbrMaterialMaps(limewash(), 1, 0.7);
   const trodden = pbrMaterialMaps(soil(), 1, 0.9);
-  let damask: ReturnType<typeof textile> | undefined;
   let velvet: LitMaterial | undefined, crimson: LitMaterial | undefined;
-  const dyed = (color: number) => free(new LitMaterial({ map: damask ??= textile('velvet'), color, roughness: 0.9 }));
+  const dyed = (color: number) => free(new LitMaterial({ map: surface('velvet'), color, roughness: 0.9 }));
   const planked = pbrMaterialMaps(floorboards(), 0.36, 0.38);
   return {
     /** the rugs, the tapestries, and what's painted small: shields' faces, books' pages, letters, a globe */

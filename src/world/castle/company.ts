@@ -101,6 +101,8 @@ class Walker {
   private readonly doing: Doing = { speed: 0, goal: null, lean: 0, turn: 0, left: null, right: null, look: null };
   private readonly lookAt = new Vec3();
   private readonly goal = { x: 0, z: 0 };
+  private lastWatchTick = -1;
+  private unposed = 0;
 
   constructor(readonly body: Body, private readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
     readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built,
@@ -247,6 +249,20 @@ class Walker {
     }
     if (this.asleep) return;
     const near = Math.hypot(heroAt.x - at.x, heroAt.z - at.z);
+    // Wall sentries have a single fixed post. Sample their idle motions at
+    // different phases from afar, keeping attendance and close views live.
+    if (this.up && !this.built.storey && this.id === 'guard' && this.round.length === 1) {
+      const eye = G.camera?.position;
+      const tick = Math.floor(t * 30 + this.watchOffset % 1);
+      if (this.lastWatchTick === tick && near > 14 && eye && Math.hypot(eye.x - at.x, eye.z - at.z) > 14
+        && !this.walking && !sentry?.route && !this.detour.length && !talked && !body.root.userData.rehearse && dt > 0) {
+        this.unposed += dt;
+        return;
+      }
+      this.lastWatchTick = tick;
+      dt += this.unposed;
+      this.unposed = 0;
+    }
     const waits = speaks && (talked || (!this.passage && this.shift !== 'sleep' && near < HERO.waits));
     if (sentry?.route) {
       for (const at of sentry.route) this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });

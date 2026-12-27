@@ -115,12 +115,14 @@ export class RoomLadder {
   /** Some of the meshes under the group put on their rungs for where the camera is (a frame). */
   step(makeMs = Infinity): void {
     if (!G.camera || !G.renderer) return;
-    if (detailPending()) tickDetail();
+    // Include pending simplifications in the budget. A zero-budget arrival
+    // can still select existing rungs without starting a worker batch.
+    const until = Number.isFinite(makeMs) ? perfClock.now() + makeMs : Infinity;
+    if (makeMs > 0 && detailPending()) tickDetail();
     if (!this.found) for (const _found of this.find()) { /* all of it now: what's under the bar takes it in turns */ }
-    let hands = ROOM_LADDER.hands;
+    let hands = makeMs > 0 ? ROOM_LADDER.hands : 0;
     // A failed simplification costs time too, even when it uploads nothing.
     // Keep selecting existing rungs after the budget for new ones runs out.
-    const until = Number.isFinite(makeMs) ? perfClock.now() + makeMs : Infinity;
     const eye = G.camera.position;
     this.turn = (this.turn + 1) % ROOM_LADDER.turns;
     for (let at = this.turn; at < this.copies.length; at += ROOM_LADDER.turns) stepCopies(this.copies[at], eye);

@@ -57,6 +57,7 @@ export function surface(kind: Surface): CanvasTexture {
   else fill(ready.get(kind));
   ready.delete(kind);
   if (kind !== 'lancets') map.wrapS = map.wrapT = RepeatWrapping;
+  if (kind === 'velvet') map.anisotropy = 8;
   map.colorSpace = SRGBColorSpace;
   painted.set(kind, map);
   return map;

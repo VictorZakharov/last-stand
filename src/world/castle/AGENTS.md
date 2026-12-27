@@ -162,6 +162,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
   opening marks includes repeated uses of one uniform.
+- `company.ts` staggers idle samples for fixed wall guards at 30 Hz outside 14 m of both hero and camera.
+  Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts` uses `setAloft` in the keep, ending on the hero's floor. A temporary `onStorey` leaves the leg
@@ -388,6 +390,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   in each room, including separate copies of each livery.
 - `rushMat.ts`: a mat is one plait wound round, its seams dark in its vertices. In squares it read as tiles, in strips as decking.
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
+  The court starts with the watch fire and well. Leave the flame, smoke and light on the page.
   Walls then garden masonry share one, court, towers, market, mews and woods another, terrain then gates then quarters the third.
   Pack the keep exterior with quarters and restore its root for the swinging door and banners built on the page.
   Glazing UVs are pure geometry. Resolve the leaded glass material on the page so the windows still light at dusk.
@@ -453,7 +456,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `stonework.ts`, `wallwork.ts`, `towers.ts`: a moulding is run along an `archLine`, a wall's stones are one size
   whichever way it's long.
 - `surfaces.ts`: the cloth, grain, rugs, illuminated sheets and charts are shared repeatable maps.
-  Twelve 512² designs, three 256² and one 128² use 12.8 MiB as RGBA8 before mipmaps. Reuse the maps across visits.
+  Paint the chair velvet with the other ward maps. Its grain needs a pixel readback, expensive at the desk's first appearance.
   A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre). A cut-out picture keeps
   clear of its square's edges, or it wraps and a line stands along the far side.
 - `swordWork.ts` seats the hilt before posing the right hand. The blade runs along +Y from the grip and
@@ -480,6 +483,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.
 - `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
   is requested. Start the grids with the chunk and keep them by worker hash. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
+  Bake both slope grids before transfer, including on a cache hit. Deriving them on entry cost 15 ms in one frame.
   Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.
   Build leaves directly in each cell's buffers. Reuse a single tuft, restoring its indices before each crown
   turns the faces outwards. Skip building flowers and both rose shapes on trees and ivy that have none.

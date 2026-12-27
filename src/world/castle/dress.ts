@@ -130,14 +130,16 @@ export class Dress {
   }
 
   /** The clothes hung on the body, a mesh a material; under `kind`, a geometry shared by every body dressed alike. */
-  hang(materials: Record<Stuff, LitMaterial>, kind?: string): Mesh[] {
+  *hang(materials: Record<Stuff, LitMaterial>, kind?: string): Generator<void, Mesh[]> {
     const kept = kind ? MADE.get(kind) : undefined;
-    const made = kept ?? STUFFS.filter((stuff) => this.pieces[stuff].length)
-      .map((stuff) => {
-        const pieces = this.pieces[stuff];
-        const geometry = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces);
-        return { stuff, geometry: stuff === 'skin' || this.prepared.has(geometry) ? geometry : sew(geometry) };
-      });
+    const made = kept ?? [];
+    if (!kept) for (const stuff of STUFFS) {
+      const pieces = this.pieces[stuff];
+      if (!pieces.length) continue;
+      const geometry = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces);
+      made.push({ stuff, geometry: stuff === 'skin' || this.prepared.has(geometry) ? geometry : sew(geometry) });
+      yield;
+    }
     if (kind && !kept) MADE.set(kind, made);
     const skeleton = new Skeleton(this.joints as unknown as Bone[]);
     const meshes = made.map(({ stuff, geometry }) => {

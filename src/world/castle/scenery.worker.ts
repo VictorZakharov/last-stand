@@ -8,6 +8,7 @@ import { carvedBasin, carvedTiers } from '../fountainStone';
 import { flatten, type Batch } from './sceneryData';
 import { stretch } from './curtain';
 import { buildClimbs } from './climbs';
+import { watchFire, well } from './courtFixtures';
 import { gardenGround } from './gardenGround';
 import { terrace } from './gardenTerrace';
 import { ground } from './groundwork';
@@ -107,7 +108,7 @@ function build(part: Part): Pieces {
       stairs = step.value.map(({ upper, shell }) => ({ upper, shell }));
     }
   } else if (part === 'court') {
-    for (const make of [smithy, stable, training]) make(yard);
+    for (const make of [watchFire, well, smithy, stable, training]) make(yard);
   } else if (part === 'mews') {
     mews(yard);
   } else if (part === 'woods') {

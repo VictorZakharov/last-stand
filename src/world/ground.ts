@@ -60,7 +60,7 @@ let aloft = false;
 let upperView: Relief | null = null;
 /** how many times the relief was set, so a copy of it (the engine's) knows when to take it again */
 let reliefSets = 0;
-function bakeReliefSlopes(r: Relief): void {
+export function bakeReliefSlopes(r: Relief): void {
   const { heights, n, cell } = r;
   const slopeX = new Float32Array(n * n);
   const slopeZ = new Float32Array(n * n);

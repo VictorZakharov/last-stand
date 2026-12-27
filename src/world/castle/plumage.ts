@@ -123,7 +123,7 @@ function skull({ falcon, back, breast, crown }: Plumage): Geometry {
 }
 
 /** One bird, its feet at its root, looking along +z. */
-export function buildBird(plumage: Plumage): Bird {
+export function* birdSteps(plumage: Plumage): Generator<void, Bird> {
   const { falcon, bill, stout } = plumage;
   const material = (color: number, roughness = 0.6): LitMaterial => new LitMaterial({ color, roughness, side: DoubleSide });
   const feather = new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: falcon ? 0.7 : 0.42, side: DoubleSide });
@@ -145,6 +145,7 @@ export function buildBird(plumage: Plumage): Bird {
     sculpt.add(shapes.sphere(1, 8, 5).scale(0.0135, 0.004, long), k % 2 ? M.crown : M.back, tail, [k * 0.011, 0.003 - Math.abs(k) * 0.0012, 0.03 - long],
       [0.02, -k * 0.045, 0]);
   }
+  yield;
   sculpt.add(skull(plumage), feather, head, [0, 0.008, 0.006]);
   // --- her bill: the cere at its root, the upper hooked over the lower ---
   sculpt.add(shapes.sphere(1, 10, 7).scale(0.017 * stout, 0.0125 * stout, 0.02), falcon ? M.feet : M.crown, head, [0, 0.002, 0.05]);
@@ -159,7 +160,9 @@ export function buildBird(plumage: Plumage): Bird {
         0.022 - Math.floor(k / 3) * 0.018], [0.9, across * 0.2, 0]);
     }
   }
-  const wings = [-1, 1].map((side) => {
+  const wings: Bird['wings'] = [];
+  for (const side of [-1, 1]) {
+    yield;
     const near = new Node(), far = new Node(), folded = new Node();
     near.position.set(side * 0.055, 0.035, 0.07);
     far.position.set(side * 0.2, 0, 0);
@@ -200,8 +203,9 @@ export function buildBird(plumage: Plumage): Bird {
       sculpt.add(taperTube([reach(0, -0.094), reach(long * 0.5, -0.094), reach(long, -0.101)], () => stoutness * 0.66, 5, 6), M.feet, feet);
       sculpt.add(taperTube([reach(long, -0.1), reach(long + 0.01, -0.0985), reach(long + 0.015, -0.107)], (t) => stoutness * 0.42 * (1 - t * 0.9), 4, 5), M.eye, feet);
     }
-    return { near, far, folded, side };
-  });
+    wings.push({ near, far, folded, side });
+  }
+  yield;
   sculpt.build();
   root.scale.setScalar(plumage.long / 0.44);
   return { root, body, head, wings, tail, feet };

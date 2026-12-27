@@ -62,6 +62,7 @@ function* parterre(yard: Yard, clipped: Geometry[], planting: Planting): Generat
     lay(soil, shapes.flat(outlineOf(line)), yard.mats.earth, mid.x, 0.1, mid.z, 1.4);
     walkedPast(soil);
     clipped.push(hedgeAlong(line.map(([x, z]) => byFountain(x, z)), high, thick, true));
+    yield;
     const middle = Math.PI / 4 + (Math.PI / 2) * bed;
     const spot = (off: number): WardSpot => [Math.cos(middle + off) * deep, Math.sin(middle + off) * deep];
     const tree = spot(0), roses = [spot(-0.36), spot(0.36)];
@@ -72,9 +73,12 @@ function* parterre(yard: Yard, clipped: Geometry[], planting: Planting): Generat
     for (const off of [-0.49, 0.49]) shaggy(planting, ...byFountain(Math.cos(middle + off) * (BED.to - 0.8), Math.sin(middle + off) * (BED.to - 0.8)), 1.15,
       'balls', rng);
     for (const rose of roses) standardRose(yard, planting, ...byFountain(...rose), rng);
+    yield;
     // --- its flowers ---
     const pitch = 0.28;
+    let row = 0;
     for (let px = -BED.to; px <= BED.to; px += pitch) {
+      if (++row % 12 === 0) yield;
       for (let pz = -BED.to; pz <= BED.to; pz += pitch) {
         const x = px + (rng() - 0.5) * 0.14, z = pz + (rng() - 0.5) * 0.14;
         if (!within(line, x, z) || depthIn(line, x, z) < 0.3 || Math.hypot(x - tree[0], z - tree[1]) < 1.2) continue;

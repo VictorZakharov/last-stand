@@ -1,6 +1,6 @@
 // Transfer the finished height grids and painted pixels once.
 import { kept, keepAll } from '../../core/kept';
-import type { Relief } from '../ground';
+import { bakeReliefSlopes, type Relief } from '../ground';
 import { CLIPPED, hedgePaint } from './hedgePaint';
 import { marblePixels } from './marblePixels';
 import { surfacePixels, surfaceSize, WARD_PAINT } from './surfaces';
@@ -43,7 +43,11 @@ async function floors(): Promise<void> {
       relief = step.value;
       writing = keepAll([[key, relief]]);
     }
-    self.postMessage(relief, { transfer: [relief.heights.buffer, relief.upper!.heights.buffer] });
+    // Keep only heights on disk. The two derivative grids would double the
+    // cache entry, but computing them on first display took a frame on its own.
+    bakeReliefSlopes(relief);
+    self.postMessage(relief, { transfer: [relief.heights.buffer, relief.upper!.heights.buffer,
+      relief.slopeX!.buffer, relief.slopeZ!.buffer] });
     await writing;
   } catch {
     self.postMessage(null);

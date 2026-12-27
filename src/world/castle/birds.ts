@@ -7,7 +7,7 @@ import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 import { stands } from '../walkPath';
 import { FIST, TO_HAND } from './fist';
 import type { Gone } from './life';
-import { buildBird, PEREGRINE, RAVEN, type Bird } from './plumage';
+import { birdSteps, PEREGRINE, RAVEN, type Bird } from './plumage';
 import { isBuilt } from './wardWays';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -53,8 +53,14 @@ const NEEDLE = { crossing: 1.46, flies: 16, x: 26.8, z: -21.6, high: 29.5, wide:
 const BLOCK_TOP = 1.105, LOOKS = -0.35;
 
 /** Needle on the fist, and up over the ward and back to it. */
-export function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 } {
-  const bird = buildBird(PEREGRINE);
+function studioFalcon(): Bird {
+  const steps = birdSteps(PEREGRINE);
+  let next = steps.next();
+  while (!next.done) next = steps.next();
+  return next.value;
+}
+
+export function needle(parent: Node, bird = studioFalcon()): { update(t: number, dt: number): void; at: Vec3 } {
   bird.root.name = 'Needle';
   bird.head.name = 'falcon head';
   parent.add(bird.root);
@@ -194,9 +200,8 @@ const WALLED = 9;
 const pecking = (x: number, z: number) => fromWalls(x, z) > 1.8 && !isBuilt(x, z, 0.4) && stands(x, z, 0.22, false);
 
 /** A raven of the ward's. */
-function raven(parent: Node, seed: number, gone: Gone, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
+function raven(parent: Node, bird: Bird, seed: number, gone: Gone, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
   const rng = mulberry(seed);
-  const bird = buildBird(RAVEN);
   bird.root.name = 'raven';
   parent.add(bird.root);
   const [firstX, firstZ] = PECKS[seed % PECKS.length];
@@ -288,12 +293,12 @@ function raven(parent: Node, seed: number, gone: Gone, perches: readonly Vec3[],
 
 /** Needle and the ward's four ravens. */
 export function* buildBirds(parent: Node, gone: Gone, perches: readonly Vec3[]): Generator<void, Birds> {
-  const falcon = needle(parent);
+  const falcon = needle(parent, yield* birdSteps(PEREGRINE));
   const taken: Vec3[] = [];
   const ravens: ReturnType<typeof raven>[] = [];
   for (const seed of [1, 2, 4, 5]) {
     yield;
-    ravens.push(raven(parent, seed, gone, perches, taken));
+    ravens.push(raven(parent, yield* birdSteps(RAVEN), seed, gone, perches, taken));
   }
   return {
     needle: falcon.at,

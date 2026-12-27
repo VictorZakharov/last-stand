@@ -122,7 +122,9 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   // (a falcon's carried on a gauntlet, the fist shut)
   const fist = id === 'falconer';
   const worn = fist ? gloved : skin;
-  const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
+  const L = buildHand(j.handL, 1, worn, worn, size, worn);
+  yield;
+  const R = buildHand(j.handR, -1, skin, skin, size, skin);
   if (id === 'guard') L.vis.name = 'signal hand';
   if (id === 'page' && import.meta.env.DEV) {
     L.vis.name = 'pitcher hand';
@@ -156,9 +158,9 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
     dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
   }
   yield;
-  if (head) dressHead(dress, j, head, look);
-  if (look.helm) dressHelm(dress, j, look.helm);
-  dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
+  if (head) { dressHead(dress, j, head, look); yield; }
+  if (look.helm) { dressHelm(dress, j, look.helm); yield; }
+  yield* dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   yield;
   return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', post + (practiceColour === 0x912f2b ? 1 : 0));
