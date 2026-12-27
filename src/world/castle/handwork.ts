@@ -103,8 +103,11 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       return;
     }
     body.j.handL.rotation.x += routine.palm * (1 - routine.brow);
-    poseHand(hand, routine.curl, 0.21, sign === 'point' ? 1 : 0);
-    const weight = Math.min(1, 4 * Math.sin(Math.PI * u));
+    const weight = Math.min(1, 2.4 * Math.sin(Math.PI * u));
+    // The patrol starts and ends with a hanging glove. Restore that roll
+    // through the signal's edges before the arm returns to the walk.
+    const rest = 1 - weight * weight * (3 - 2 * weight);
+    poseHand(hand, routine.curl + (0.48 - routine.curl) * rest, 0.21 - 0.11 * rest, sign === 'point' ? 1 - rest : 0);
     if (routine.brow) {
       workDir.set(-0.88, 0.2, 0.36);
       workNormal.set(-0.12, 0.92, sign === 'salute' ? 0.5 : -0.05);
@@ -122,10 +125,14 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     } else if (sign === 'point') {
       workDir.set(doing.left?.x ?? 0, 0.03, 0.52);
       workNormal.set(0, 1, 0);
-    } else return;
+    } else {
+      hand.vis.rotation.y = Math.PI / 2 * rest;
+      return;
+    }
     palm(hand, workDir.transformDirection(body.root.matrixWorld),
       workNormal.transformDirection(body.root.matrixWorld), routine.brow || weight);
     easeSignal(hand);
+    if (rest) hand.vis.rotateY(Math.PI / 2 * rest);
     return;
   }
   const beat = Math.sin(Math.PI * u);

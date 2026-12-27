@@ -345,7 +345,9 @@ function viewOf(name: string): View {
     const stair = u * u * (3 - 2 * u);
     const y = groundAt(0, FRONT_FOOT + 0.1) * (1 - u) + groundAt(0, FRONT.edge - 0.1) * u;
     const tx = x * (1 - stair), tz = z * (1 - stair) + (FRONT.edge - 0.75) * stair;
-    return { from: [tx - 3.8 * (1 - stair), y + 1.84 + stair * 0.54, tz + 1.65 + 4.5 * stair],
+    // Clear Isolde and the signpost on the west approach to the flight.
+    const rise = Math.max(0, 1 - ((z + 8.2) / 4.2) ** 2) ** 2;
+    return { from: [tx - 3.8 * (1 - stair), y + 1.84 + stair * 0.54 + 1.65 * rise, tz + 1.65 + 4.5 * stair],
       to: [tx, y + 0.93, tz], fov: 44 };
   }
   if (name === 'peregrine' && !INSIDE) {

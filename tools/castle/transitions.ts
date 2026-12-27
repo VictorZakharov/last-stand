@@ -82,7 +82,7 @@ export function transitions(node: Node) {
       if (bends.size) measured.push('Bends ' + name + ' ' + [...bends.values()].map(b => b.text).join(', '));
       if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);
       if (!frames || !Number.isFinite(reach.value + bend.value + twist.value + skid.value)) faults.push('Missing motion for ' + name);
-      if (['castle falconer', 'castle gardener', 'castle page', 'castle smith', 'castle stablehand'].includes(node.name) &&
+      if (['castle falconer', 'castle gardener', 'castle guard', 'castle page', 'castle smith', 'castle stablehand'].includes(node.name) &&
           (reach.value > 95 || twist.value > 48 || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
       if (['castle quartermaster', 'castle castellan', 'castle chronicler'].includes(node.name)
           && (reach.value > 110 || twist.value > 45 || bend.value > 76)) faults.push('Wrist jump or bend for ' + name);
