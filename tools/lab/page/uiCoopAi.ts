@@ -57,6 +57,19 @@ export async function openCoopAi(lab: Lab): Promise<void> {
   dimmedFirst = [...document.querySelectorAll<HTMLButtonElement>('#coop .coop-ai-level')].every((b) => b.disabled);
   await clickDrawn(lab, `.coop-ai[data-ai="${PICKED.count}"]`);
   await clickDrawn(lab, `.coop-ai-level[data-level="${PICKED.level}"]`);
+  // Exercise a round trip through the shortcut as well as the original manual setup.
+  const hunt = '.coop-mode[data-mode="hunt"]';
+  if (!document.querySelector(hunt)) return; // A/B against a game from before Expert Hunt.
+  await clickDrawn(lab, '.coop-ai[data-ai="1"]');
+  await clickDrawn(lab, '.coop-ai-level[data-level="easy"]');
+  await clickDrawn(lab, hunt);
+  await clickDrawn(lab, '.coop-mode[data-mode="versus"]');
+  if (!document.querySelector('.coop-ai.on[data-ai="1"]') || !document.querySelector('.coop-ai-level.on[data-level="easy"]')) {
+    throw new Error('Expert Hunt lost the custom Versus settings');
+  }
+  await clickDrawn(lab, '.coop-mode[data-mode="party"]');
+  await clickDrawn(lab, hunt);
+  if (!document.querySelector(hunt + '.active')) throw new Error('Expert Hunt did not stay selected');
 }
 
 /** Open the room as drawn: whole inside its page's box and the dialog, not scrolled under its foot. */

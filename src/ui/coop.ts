@@ -646,10 +646,26 @@ function bindSides(body: HTMLElement): void {
 }
 /** the create page's modes: every player a hero, or Versus (from the owner: "games will ask how they would like to be
  *  created, if they were PvE, then no versus") */
-const MODES: { versus: boolean; label: string; says: string }[] = [
-  { versus: false, label: 'PvE', says: 'Every player a hero' },
-  { versus: true, label: 'Versus', says: 'Up to 4 heroes, the rest play the foes' },
+const MODES = [
+  { id: 'party', label: 'Co-op', says: 'Fight together as heroes' },
+  { id: 'versus', label: 'Versus', says: 'Choose heroes or foes' },
+  { id: 'hunt', label: 'Expert Hunt', says: `Play foes against ${AI_HERO.most} Expert heroes` },
 ];
+// The hunt fills the hero side. Keep the last custom setup to restore when the host switches back.
+let beforeHunt: Pick<typeof form, 'ai' | 'aiLevel'> | null = null;
+
+function pickMode(id: string): void {
+  if (id === 'hunt') {
+    beforeHunt ??= { ai: form.ai, aiLevel: form.aiLevel };
+    form.ai = AI_HERO.most;
+    form.aiLevel = 'expert';
+  } else if (beforeHunt) {
+    Object.assign(form, beforeHunt);
+    beforeHunt = null;
+  }
+  form.versus = id !== 'party';
+  renderCoop();
+}
 const PANES: { pane: Pane; label: string }[] = [
   { pane: 'browse', label: 'Browse rooms' }, { pane: 'create', label: 'Create room' }, { pane: 'friends', label: 'Friends' },
   { pane: 'hero', label: 'Your hero' },
@@ -842,8 +858,9 @@ function tickHtml(id: string, on: boolean, open: boolean, words: string): string
  *  room it opens beside Open the room. */
 function createHtml(open: boolean, tag: string): string {
   const disabled = open ? '' : ' disabled';
-  const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${form.versus === m.versus ? ' on active' : ''}"
-    data-versus="${m.versus ? 1 : 0}" role="radio" aria-checked="${form.versus === m.versus}">
+  const selected = !form.versus ? 'party' : beforeHunt ? 'hunt' : 'versus';
+  const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${selected === m.id ? ' on active' : ''}"
+    data-mode="${m.id}" data-versus="${m.id === 'party' ? 0 : 1}" role="radio" aria-checked="${selected === m.id}">
       <b>${m.label}</b><small>${m.says}</small></button>`).join('');
   const kinds = KINDS.map((k) => `<button class="tab coop-kind coop-who-kind${form.kind === k.kind ? ' on active' : ''}"
     data-kind="${k.kind}" role="radio" aria-checked="${form.kind === k.kind}"><b>${k.label}</b></button>`).join('');
@@ -864,7 +881,7 @@ function createHtml(open: boolean, tag: string): string {
     </div>
     ${patchBuild ? '' : `<div class="coop-checks">${tickHtml('coop-room-friends', form.friends, open, 'Friends can see and join it')}</div>`}`;
   const large = largeRoom();
-  const summary = `<p class="coop-summary"><span>${form.versus ? 'Versus' : 'PvE'} · ${kind.label} · <span
+  const summary = `<p class="coop-summary"><span>${beforeHunt ? 'Expert Hunt' : form.versus ? 'Versus' : 'PvE'} · ${kind.label} · <span
     class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${large ? '' : ' off'}"
     role="status" aria-hidden="${!large}">${largeRoomAdvice()}</span></p>`;
   // Keep the action below the scrolling controls even when a password and AI settings are both shown.
@@ -1014,13 +1031,13 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
   if (quick) quick.onclick = () => { const r = quickRoom(); if (r) ask(body, 'join', (tag) => join(r.code, tag, '')); };
   // the create page
   for (const mode of body.querySelectorAll<HTMLElement>('.coop-mode')) {
-    mode.onclick = () => { sfx.click(); form.versus = mode.dataset.versus === '1'; renderCoop(); };
+    mode.onclick = () => { sfx.click(); pickMode(mode.dataset.mode!); };
   }
   for (const count of body.querySelectorAll<HTMLElement>('.coop-ai')) {
-    count.onclick = () => { sfx.click(); form.ai = Number(count.dataset.ai); renderCoop(); };
+    count.onclick = () => { sfx.click(); beforeHunt = null; form.ai = Number(count.dataset.ai); renderCoop(); };
   }
   for (const level of body.querySelectorAll<HTMLButtonElement>('.coop-ai-level')) {
-    level.onclick = () => { if (level.disabled) return; sfx.click(); form.aiLevel = level.dataset.level as AiLevelId; renderCoop(); };
+    level.onclick = () => { if (level.disabled) return; sfx.click(); beforeHunt = null; form.aiLevel = level.dataset.level as AiLevelId; renderCoop(); };
   }
   for (const kind of body.querySelectorAll<HTMLElement>('.coop-kind:not(.coop-mode):not(.coop-side)')) {
     kind.onclick = () => { sfx.click(); form.kind = kind.dataset.kind as RoomKind; renderCoop(); };
