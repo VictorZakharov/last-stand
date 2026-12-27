@@ -395,8 +395,10 @@ function fitSamples(): void {
   sceneRT.samples = samples;
   rustSamples(samples);
 }
-/** The MSAA samples the scene renders with now. */
+/** Requested MSAA after display scaling. Zero asks for a single-sample scene. */
 export const sceneSamples = (): number => sceneRT.samples;
+/** Samples per pixel in Bulwark's active scene target. WebGL2 uses one even when High asks for four. */
+export const drawnSceneSamples = (): number => RUST.bridge?.handle.scene_samples() ?? 0;
 let pixelBudget = Infinity;
 /** a scene of fewer pixels than the screen's renders a share of its pixels each way rounded down to a multiple of
  *  this (a power of two: the share times the screen's pixels comes out the same whatever the OS's scaling) */

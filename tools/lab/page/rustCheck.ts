@@ -4,6 +4,7 @@
 // lit as the square at noon, its roof black from above, a dark rectangle on a battleground's floor, a skill's own
 // effects not drawn, and the engine stopped for good by a canvas nothing had drawn on.
 import { plantedFaults } from './rustFaults';
+import { settings as traceSettings } from '../../../src/perf/upload';
 import { blankCanvas, lookPaintedLate, lookTakesItsMapAgain, mapPaintedLate, mapWrittenAgain } from './rustMaps';
 import { grassPlacedOnce } from './rustFields';
 import { goneWholeLeftOut } from './rustGone';
@@ -135,6 +136,8 @@ function quality(bridge: Bridge): Checked {
   }
   const samples = bridge.handle.scene_samples();
   if (samples !== asked) return failed(`${RUST.backend} draws ${samples} samples a pixel, expected ${asked}`);
+  const reported = traceSettings().msaa;
+  if (reported !== samples) return failed(`the trace reports ${reported} samples, the engine draws ${samples}`);
   // (and at the level's pixels: sized by three's own target, it drew the screen's every pixel at every level)
   const drawn = rustSceneSize();
   const wanted = sceneSize(new Vec2());

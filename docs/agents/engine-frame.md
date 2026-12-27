@@ -4,7 +4,9 @@ Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are re
 
 - **Temporal antialiasing** (`QualityPreset.temporalAA`, `Bridge.draw`). High on both backends accumulates
   reprojected samples before bloom. WebGPU warms both depth variants. WebGL2 draws at 1x even when
-  High requests 4x. Read `scene_samples()` for the actual count. `rust.temporalAA=0` disables TAA
+  High requests 4x. Reports use `drawnSceneSamples()` to read the engine's `scene_samples()`.
+  Keep `sceneSamples()` for setting up the next frame, where 0 requests a single sample.
+  `rust.temporalAA=0` disables TAA
   in a lab command that takes `--tune`. The camera given to gameplay and the grade's UI overlays stay
   unjittered. Test a camera cut with Bulwark's `lab temporal`, the selected preset with `lab rustcheck
   --only quality`, and an actual pan with `lab village --only grassSteadyWalkAbove`. Two history pairs
