@@ -18,7 +18,8 @@ import { onStorey, standsAloft } from '../ground';
 import { lineClear } from '../navigation';
 import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
-import { BOW, doughPress, equip, SPEAR, struck, type Carry } from './acts';
+import { BOW, equip, SPEAR, struck, type Carry } from './acts';
+import { Bread } from './bread';
 import { falconHeld } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { postOf } from './outfit';
@@ -74,6 +75,7 @@ class Walker {
   private shift?: Duty;
   private passage?: Passage;
   private readonly linen?: Linen;
+  private readonly bread?: Bread;
   private detour: Stop[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -92,6 +94,7 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
+    if (id === 'cook' && built.dough) this.bread = new Bread(built.dough);
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
     this.watchOffset = start * 3.3;
@@ -292,16 +295,6 @@ class Walker {
     body.root.userData.phase = routine.u;
     body.root.userData.action = routine.action;
     if (deed === 'hammer' && previous === routine.name && struck(before, routine.elapsed)) this.sparks();
-    if (this.id === 'cook' && this.built.dough) {
-      const dough = this.built.dough;
-      const push = routine.action === 'knead' ? doughPress(routine.elapsed)
-        : routine.action === 'press' ? Math.min(1, Math.sin(Math.PI * routine.u) * 2)
-        : routine.action === 'roll' ? 0.6 * Math.cos(routine.u * Math.PI * 4) ** 2 : 0;
-      const height = damp(dough.scale.y, 0.5 - 0.13 * push, 16, dt);
-      const spread = Math.sqrt(0.5 / height);
-      dough.scale.set(1.15 * spread, height, 0.95 * spread);
-      dough.position.y = 0.92 + height * 0.06;
-    }
     if (this.shift === 'work' && this.id === 'page' && (!this.up || routine.action === 'toast') && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
     if (this.shift === 'work' && this.id === 'page' && (!this.up || routine.action === 'toast') && !doing.right) doing.right = NAPKIN;
@@ -330,9 +323,11 @@ class Walker {
     }
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
+    const baking = this.bread?.reach(body, routine, doing, dt);
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
+    else if (baking) this.bread!.hands(body);
     else if (this.shift !== 'work' || (this.id !== 'carrier' && this.id !== 'gardener')) {
       handwork(body, routine, doing, horse?.head);
     }

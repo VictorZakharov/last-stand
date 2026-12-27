@@ -12,6 +12,7 @@ import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
 import { clearance } from './blade';
+import { breadWork } from './bread';
 import { Gestures } from './gestures';
 import { Grooming } from './grooming';
 import { followLinen } from './linen';
@@ -473,6 +474,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
   const roller = inside ? named('rolling pin') : null;
+  const bread = inside ? breadWork(work, dough!, roller!) : null;
   const shoe = inside ? null : named('hot shoe');
   const sorrel = inside ? null : named('horse head', named('horse Sorrel'));
   const oats = inside ? null : named('oats');
@@ -497,6 +499,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     const action = work.userData.action;
     if (inside) {
       laundry!.sample();
+      bread!.sample();
       if (desk.userData.action === 'dip') {
         pen.localToWorld(point.set(0, 0.16, 0));
         dip = Math.min(dip, point.distanceTo(target.set(11.77, 0.963, 6.69)));
@@ -573,6 +576,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   faults.push(...incorrect);
   laundry?.report(measured, faults);
+  bread?.report(measured, faults);
   if (turned < 3) faults.push('Page failed to turn');
   if (inside) {
     measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');

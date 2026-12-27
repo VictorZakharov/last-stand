@@ -111,7 +111,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   const worn = fist ? gloved : skin;
   const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
   if (id === 'guard') L.vis.name = 'signal hand';
-  if (id === 'housekeeper' && import.meta.env.DEV) {
+  if ((id === 'housekeeper' || id === 'cook') && import.meta.env.DEV) {
     for (const [name, finger] of [['left middle', L.f[1]], ['right middle', R.f[1]],
       ['left index', L.f[0]], ['left thumb', L.thumb]] as const) {
       const tip = finger.j[2];

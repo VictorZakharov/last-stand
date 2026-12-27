@@ -154,6 +154,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   council: { from: [7.3, 2.6, -4.8], to: [12.6, 0.7, -9.6], fov: 66 },
   councilback: { from: [15.2, 2.6, -11.2], to: [9.6, 0.8, -6], fov: 66 },
   door: { from: [0, 2.6, -6.6], to: [0, 3.4, 11], fov: 64 },
+  dough: { from: [-12.05, 1.68, 6.89], to: [-11.2, 1.15, 5.76], fov: 39 },
+  doughedge: { from: [-10.05, 1.19, 5.97], to: [-11.2, 1.039, 5.9], fov: 34 },
   flight: { from: [2.4, 2.4, -1.6], to: [-0.8, 1.7, -9.6], fov: 62 },
   firebowl: { from: [0.3, 4.6, -6.9], to: [2, 3.7, -9.7], fov: 40 },
   gallery: above([4.9, 2.1, 2.6], [4.4, 0.4, -9]),

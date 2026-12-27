@@ -591,31 +591,35 @@ function keyRing(body: Body, mats: CastleMats, gate: boolean): Carry {
   };
 }
 
+// Both thumbs point inwards. Reach and grip use the same axis and palm roll.
+export const ROLLER = {
+  L: V(-1, 0, 0), R: V(1, 0, 0), wrist: V(0, 0.54, -1),
+  grip: 0.015, barrel: 0.042, stroke: (u: number) => 0.078 * Math.sin(u * TAU * 2),
+};
+
 /** A maple roller. Each hand closes around its own end, then the axle is fitted
  *  through the two grips. The barrel turns by the distance rolled on the board. */
 function rollingPin(body: Body, mats: CastleMats) {
   const axle = new Node();
   axle.name = 'rolling pin';
   body.root.add(axle);
-  put(axle, shapes.cylinder(0.015, 0.015, 0.51, 10), mats.planks);
-  const drum = put(axle, shapes.cylinder(0.042, 0.042, 0.304, 16), mats.timber);
+  const { grip, barrel, wrist } = ROLLER;
+  put(axle, shapes.cylinder(grip, grip, 0.51, 10), mats.planks);
+  const drum = put(axle, shapes.cylinder(barrel, barrel, 0.304, 16), mats.timber);
   for (const side of [-1, 1]) put(axle, shapes.cylinder(0.034, 0.034, 0.01, 12), mats.gold, 0, side * 0.153);
   fittings(axle);
-  const left = new Vec3(), right = new Vec3(), axis = V(1, 0, 0), up = V(0, 1, 0), world = new Vec3();
+  const left = new Vec3(), right = new Vec3(), axis = V(1, 0, 0), up = V(0, 1, 0);
   return (rolling: boolean, phase: number) => {
     axle.visible = rolling;
     if (!rolling) return;
-    for (let pass = 0; pass < 2; pass++) {
-      world.copy(axis).transformDirection(body.root.matrixWorld);
-      for (const hand of [body.hands.L, body.hands.R]) {
-        hold(hand, world, 0.015);
-        const at = hand.s > 0 ? left : right;
-        body.root.worldToLocal(hand.vis.localToWorld(fistAxisLocal(hand, 0.015, at)));
-      }
-      axis.subVectors(left, right).normalize();
+    for (const hand of [body.hands.L, body.hands.R]) {
+      hold(hand, hand.s > 0 ? ROLLER.L : ROLLER.R, grip, wrist);
+      const at = hand.s > 0 ? left : right;
+      body.root.worldToLocal(hand.vis.localToWorld(fistAxisLocal(hand, grip, at)));
     }
+    axis.subVectors(left, right).normalize();
     axle.position.lerpVectors(left, right, 0.5);
     axle.quaternion.setFromUnitVectors(up, axis);
-    drum.rotation.y = -0.092 * Math.sin(phase * TAU * 2) / 0.042;
+    drum.rotation.y = ROLLER.stroke(phase) / (barrel * body.root.scale.x);
   };
 }
