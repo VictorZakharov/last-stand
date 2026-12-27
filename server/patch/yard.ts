@@ -15,7 +15,6 @@ export const stairsAhead: typeof Stairs.stairsAhead = () => undefined;
 export const paceOnFlight: typeof Stairs.paceOnFlight = () => false;
 export const onFlight: typeof Stairs.onFlight = () => undefined;
 
-export const FENCE_IN: typeof Bounds.FENCE_IN = 0.08;
 export const combatAllowedAt: typeof Bounds.combatAllowedAt = () => G.mode === 'run';
 export const inVillageYard: typeof Bounds.inVillageYard = () => false;
 export const yardAimBlocked: typeof Bounds.yardAimBlocked = () => false;
