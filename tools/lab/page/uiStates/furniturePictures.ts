@@ -1,10 +1,12 @@
 // Open the actual finishes panel, pick a different canvas in each room and read each frame after saving.
 import { stageCamera } from '../../../../src/core/renderer';
 import { roomAt } from '../../../../src/data/houses';
+import { LOFT } from '../../../../src/data/houses/home';
 import { LitMaterial, Mesh, Vec3 } from '../../../../src/engine/api/index.ts';
 import { furnitureOf } from '../../../../src/loot/decor';
 import { G } from '../../../../src/state';
 import { arrangeHome } from '../../../../src/ui/screens/arrange/arrange';
+import { standAt } from '../decorStand';
 import { action, el, furnitureState, inHome, pictures, squareCrop } from '../furniture/uiFurnitureKit';
 import type { Lab } from '../lab';
 import { builtRoom } from '../roomFrame';
@@ -12,7 +14,7 @@ import { builtRoom } from '../roomFrame';
 const views = [
   { frame: 'tableArt', choice: 'Beacon', eye: [-2.55, 1.76, .1], focus: [-4.55, 1.75, .1] },
   { frame: 'deskArt', choice: 'Citadel', eye: [2.9, 1.8, 2.2], focus: [4.55, 1.8, 2.2] },
-  { frame: 'loftArt', choice: 'Hart', eye: [3.35, 3.32, -2.1], focus: [3.35, 3.3, -3.55] },
+  { frame: 'loftArt', choice: 'Hart', eye: [3.17, 3.87, -2.04], focus: [3.35, 3.3, -3.55] },
 ] as const;
 
 let stale = false;
@@ -33,13 +35,21 @@ async function inspect(lab: Lab, label: string): Promise<string[]> {
   const sample = document.createElement('canvas');
   sample.width = sample.height = 24;
   for (const { frame, eye, focus } of views) {
+    // The bedroom is hidden from above while the hero is underneath it.
+    if (frame === 'loftArt') await standAt(lab, 1.72, -2.13, Math.PI, undefined, LOFT.top);
     stageCamera({ pos: point(eye), look: point(focus), fov: 50 }, true);
     await lab.step(7);
     pictures.push(await lab.screenNow(label + '-' + frame, [], squareCrop(.95)));
+    if (frame === 'loftArt') {
+      stageCamera({ pos: point([2.7, 4.1, -.75]), look: point(focus), fov: 45 }, true);
+      await lab.step(7);
+      pictures.push(await lab.screenNow(label + '-bedroom', [], squareCrop(.95)));
+    }
     sample.getContext('2d')!.drawImage(canvasOf(frame), 0, 0, 24, 24);
     result.push(sample.toDataURL());
   }
   stageCamera(null, true);
+  await standAt(lab, 3.8, -1.6, 0);
   return result;
 }
 
