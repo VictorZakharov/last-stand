@@ -62,6 +62,12 @@ in its alphabetical place, never at the end.
   nothing, and the stash's coins stood whole under the shut lid). A range of none must draw nothing: a record's
   count of 0 is the whole geometry to the engine. Its canary writes the range into `drawRange`'s fields, which
   nothing is told of: the ball must still be drawn whole.
+- `rustSamples.ts` (#1629): `lab rust --village --hour 0 --at=-1.9,-29.3 --turned 180 --zoom 0.45 --frames 60`
+  reports the CPU and GPU p50 and p95 and how many static and moving shadow faces were redrawn. A frame can
+  arrive on the GPU clock several draws late. Match the stamps around each step to `clockTimes()` as the
+  profiler does. Repeating the last `gpuMs` once a step counted the same time many times. An overlay over a
+  still scene inherits its shadow counters, so leave it out. Read the sample count with the times. No timestamps
+  means no GPU reading, common on the Mac lab. The test plants an old reading, a duplicate and an overlay.
 - `rustScreen.ts`: a label's middle with the scene at a quarter of the pixels is held to the same pixels at full, and
   the canary's label is checked to be there. It wasn't: `overlayRows` scaled the labels' rows in place, so a frame
   drawn twice from one layout (a step, then the picture's own draw) had them scaled twice, the label at a sixteenth
