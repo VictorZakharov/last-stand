@@ -31,7 +31,7 @@ export const model: DecorModel = g => {
     const a = i*Math.PI/8, x = Math.sin(a), z = Math.cos(a);
     bar(F.walnut, [69*x, 92, 69*z-12], [69*x, 122, 69*z-12], 2);
     if (i%2 === 0) bar(F.walnut, [54*x, 72, 54*z-12], [69*x, 91, 69*z-12], 3);
-    block(F.slate, [60*x, 20, 60*z-12], 21, 13, 7).rotation.y = a;
+    block(F.slate, [60*x, 20.7, 60*z-12], 21, 13, 7).rotation.y = a;
     if (i%4 === 0) {
       for (const s of [-1, 1]) {
         bar(F.walnut, [49*x, 97, 49*z-12], [45*x+s*26*z, 161, 45*z-s*26*x-12], 3);
@@ -40,7 +40,7 @@ export const model: DecorModel = g => {
   }
   for (const s of [-1, 1]) {
     block(F.brass, [s*26, 109, 34], 16, 2, 2);
-    block(F.brass, [s*26, 101, 34], 2, 23, 2.4);
+    block(F.brass, [s*26, 101.6, 34], 2, 22.4, 2.4);
     trace(F.walnut, [[s*17, 19, 51], [s*17, 49, 51], [s*11, 63, 51], [0, 68, 51]], 3);
   }
   for (const y of [29, 51]) bar(F.bronze, [-12, y, 53], [11, y, 53], 2);

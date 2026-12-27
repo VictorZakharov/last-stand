@@ -62,9 +62,9 @@ export function model(g: Node, M: Mats): void {
   // (the brackets: an iron strap up each side, bent round the tablet's edge, riveted)
   for (const side of [-1, 1]) {
     const x = side * (w + 0.003);
-    part(g, shapes.box(0.004, 0.07, thick + 0.01), F.steel, [x, BASE + 0.035, 0]);
+    part(g, shapes.box(0.004, 0.07, thick + 0.01), F.steel, [x, BASE + 0.036, 0]);
     for (const z of [-1, 1]) {
-      part(g, shapes.box(0.012, 0.07, 0.003), F.steel, [x - side * 0.004, BASE + 0.035, z * (thick / 2 + 0.0015)]);
+      part(g, shapes.box(0.012, 0.07, 0.003), F.steel, [x - side * 0.004, BASE + 0.036, z * (thick / 2 + 0.0015)]);
       part(g, shapes.sphere(0.0024, 8, 6), F.steel, [x - side * 0.006, BASE + 0.05, z * (thick / 2 + 0.003)]);
     }
     part(g, shapes.box(0.022, 0.004, thick + 0.01), F.steel, [x + side * 0.009, BASE + 0.002, 0]);

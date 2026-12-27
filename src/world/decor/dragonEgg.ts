@@ -39,7 +39,7 @@ export const model: DecorModel = g => {
   hoop(F.gold, [0, 49, 0], 42, 2);
   for (let i = 0; i < 7; i++) {
     const a = i*2*Math.PI/7, x = Math.sin(a), z = Math.cos(a);
-    jewel(F.emerald, [74*x, 84, 74*z], 4.5, [x, 0, z]);
+    jewel(F.emerald, [75*x, 84, 75*z], 4.5, [x, 0, z]);
     const b = a+Math.PI/7;
     oval(F.gold, [55*Math.sin(b), 56, 55*Math.cos(b)], 4, 10, 4).rotation.set(.84, b, 0, 'YXZ');
   }

@@ -180,7 +180,7 @@ export const model: DecorModel = root => {
   block(F.leather, [0, 234, front(255)-13.5], 18, 42, 4).rotation.x = rake;
   for (const s of [-1, 1]) {
     block(F.walnut, [11*s, 230, front(255)-7], 6, 50, 14).rotation.x = rake;
-    bar(F.sand, [11*s, 234, front(234)+.5], [11*s, 275, front(275)+.5], .85);
+    bar(F.sand, [11*s, 234, front(234)+1.25], [11*s, 275, front(275)+1.25], .85);
   }
   // A rolled scroll with a fluted centre and a spiral cut into each end.
   const scroll = lathe(F.walnut, [[0,-13], [6,-13], [8,-11], [10,-10], [12,-7],
@@ -214,7 +214,7 @@ export const model: DecorModel = root => {
   // The underside faces straight into the fire on the mantel. Give the
   // tailpiece a rubbed finish so its silhouette survives that light.
   part(g, tinted(tail, [.019, .011, .008]).scale(.001, .001, .001), F.paintedMatte);
-  bar(F.brass, [-9, 78, 24.5], [9, 78, 24.5], .8);
+  bar(F.brass, [-9, 78, 25.1], [9, 78, 25.1], .8);
   oval(F.ebony, [-21, 53, 15], 16, 9, 3.5, -.35);
   for (const x of [-24, -18]) {
     const y = x === -24 ? 40 : 38.5;

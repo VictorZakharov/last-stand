@@ -27,7 +27,7 @@ export function model(g: Node, M: Mats): void {
   part(well, turned([[0.038, 0], [0.042, 0.004], [0.038, 0.008], [0.036, 0.008], [0.036, 0.004]], 20), F.pewter);
   part(well, turned([[0.03, 0.04], [0.036, 0.044], [0.03, 0.05], [0.02, 0.054], [0.016, 0.062], [0.01, 0.064], [0.01, 0.07], [0.006, 0.072],
     [0.016, 0.076], [0.004, 0.08], [0, 0.08]], 20), F.pewter);
-  ring(well, 0.034, 0.0022, F.pewter, [0, 0.042]);
+  ring(well, 0.035, 0.0022, F.pewter, [0, 0.042]);
   part(well, shapes.box(0.006, 0.006, 0.02), F.pewter, [0, 0.046, -0.03]);
   // (the sand pot: a squat turned pot with a domed pierced top)
   const sand = new Node();
@@ -50,7 +50,7 @@ export function model(g: Node, M: Mats): void {
   part(holder, shapes.sphere(1, 10, 8).scale(0.016, 0.07, 0.003), F.parchment, [0.014, 0.14, -0.012], [0.0, 0.0, -0.14]);
   // (a stick of sealing wax and a letter folded and ready: a pale packet with a red tongue)
   part(g, shapes.box(0.07, 0.008, 0.012), F.ruby, [-0.01, top + 0.004, -0.07], [0, 0.18, 0]);
-  part(g, shapes.box(0.012, 0.009, 0.014), F.gold, [-0.047, top + 0.0045, -0.063], [0, 0.18, 0]);
+  part(g, shapes.box(0.012, 0.009, 0.014), F.gold, [-0.047, top + 0.0052, -0.063], [0, 0.18, 0]);
   const letter = new Node();
   letter.position.set(0.005, top + 0.003, -0.022);
   letter.rotation.y = -0.25;

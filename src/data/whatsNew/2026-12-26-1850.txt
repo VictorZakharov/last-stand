@@ -1,0 +1,1 @@
+Fine details on 13 curios no longer flicker as you move.

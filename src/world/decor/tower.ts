@@ -17,7 +17,7 @@ export const model: DecorModel = g => {
     hoop(F.sand, [x, h-58, z], r-1, 2);
     for (let j = 0; j < 12; j++) {
       const a = j*Math.PI/6;
-      block(F.sand, [x+(r+3)*Math.sin(a), h-14, z+(r+3)*Math.cos(a)], 6, 14, 6).rotation.y = a;
+      block(F.sand, [x+(r+3)*Math.sin(a), h-14.7, z+(r+3)*Math.cos(a)], 6, 14, 6).rotation.y = a;
       if (j%2 === 0 && h > 110) {
         block(F.slate, [x+(r-1)*Math.sin(a), h-88, z+(r-1)*Math.cos(a)], 4, 17, 4).rotation.y = a;
       }
