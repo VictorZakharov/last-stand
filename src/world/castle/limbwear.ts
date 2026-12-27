@@ -38,6 +38,15 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
         [-0.12, 0.056], [0, 0.06], [0.016, 0]]),
         MAIL, elbow, 'metal');
       dress.add(shapes.sphere(0.061, 10, 6), MAIL, elbow, 'metal');
+    } else if (!look.rolled) {
+      // Cloth can lose its elbow rings at distance too. End each sleeve section
+      // on the joint, with a rounded fold filling the outside of the bend.
+      const edge = -P.upperL, fold = r(edge) + 0.006;
+      dress.add(tube([[edge - 0.009, 0], [edge, fold], [-0.16, r(-0.16) + 0.006],
+        [-0.02, r(-0.02) + 0.006], [0.03, 0.058 * slim], [0.055, 0.03], [0.06, 0]]), look.sleeve, shoulder);
+      dress.add(tube([[-P.foreL - 0.004, 0.03], [-P.foreL + 0.012, r(wrist) + 0.006],
+        [-0.12, r(edge - 0.12) + 0.006], [0, fold], [0.009, 0]]), look.sleeve, elbow);
+      dress.add(shapes.sphere(fold, 12, 8), look.sleeve, elbow);
     } else {
       const sleeve = [0, 0.2, 0.42, 0.56, 0.72, 0.88, 1].map((k) => [lerp(cuff, -0.02, k), r(lerp(cuff, -0.02, k)) + 0.006] as const);
       dress.add(tube([[cuff, 0.03], ...sleeve, [0.03, 0.058 * slim], [0.055, 0.03], [0.06, 0]]), look.sleeve, shoulder, 'cloth', weights);

@@ -44,7 +44,10 @@ export function falconHeld(doing: Doing, { action, u }: Routine, dt: number): vo
   }
   doing.left = bearing;
   if (action === 'lure' && doing.right) {
-    doing.right = giving.copy(doing.right).lerp(LURE, bears * Math.sin(Math.PI * u) ** 0.6);
+    // Start where he let go of the tether and finish beside the pouch for the whistle.
+    const offer = ease(u / 0.36) * ease((1 - u) / 0.35);
+    doing.right = giving.copy(doing.right).lerp(LURE, bears * offer).lerp(pouch, 1 - offer);
+    bearing.lerp(FIST_HELD, ease((u - 0.72) / 0.28));
   }
 }
 

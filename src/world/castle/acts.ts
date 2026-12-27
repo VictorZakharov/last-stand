@@ -58,8 +58,9 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     const { call } = FIST;
     doing.left = left.copy(FIST_HELD).add(aim.set(0, 0.012 * Math.sin(t * 1.4) + call * 0.06, call * 0.05));
     doing.turn = -0.12 * call;
-    // (the free hand hangs till she's called: held out before the belt it had nothing to do)
-    if (call > 0.04) doing.right = right.set(-0.19 + 0.16 * call, 1.06 + 0.45 * call, 0.17 + 0.06 * call);
+    // Keep the hand beside the pouch between calls. Switching out of the
+    // arm swing halfway through a short call whipped the wrist up to the face.
+    doing.right = right.set(-0.205 + 0.165 * call, 1.01 + 0.5 * call, 0.183 + 0.047 * call);
   } else if (deed === 'stir') {
     const round = t * 1.7;
     doing.lean = 0.22 + 0.04 * Math.sin(round);

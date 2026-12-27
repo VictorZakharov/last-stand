@@ -365,6 +365,9 @@ class Walker {
     }
     doing.look = this.looks(t, near, talked, settled ? stop : null, watched);
     if (routine.focus && !talked) doing.look = body.root.localToWorld(this.lookAt.copy(routine.gaze));
+    doing.shade = routine.action === 'shade' ? Math.sign(routine.reach) * routine.brow : 0;
+    doing.strike = routine.action === 'hammer' ? 5.4 : undefined;
+    if (doing.shade && this.id === 'falconer' && watched && !talked) doing.look = watched;
     const tending = routine.action === 'pat' || routine.action === 'bridle' || routine.action === 'feed';
     const stall = this.id === 'stablehand' && (tending || routine.action === 'groom')
       ? this.nearestHorse() : undefined;

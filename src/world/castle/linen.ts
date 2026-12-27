@@ -120,6 +120,13 @@ export class Linen {
     }
     doing.left = body.root.worldToLocal(left);
     doing.right = body.root.worldToLocal(right);
+    // Clear the edge before reaching over a bundle left pinned on the last round.
+    if (returning && phase < 0.06) {
+      const lift = 1 - ease(phase / 0.06);
+      left.y += 0.16 * lift;
+      left.z -= 0.085 * lift;
+      right.y += 0.11 * lift;
+    }
     return true;
   }
 

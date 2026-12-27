@@ -107,7 +107,7 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     const weight = Math.min(1, 4 * Math.sin(Math.PI * u));
     if (routine.brow) {
       workDir.set(-0.88, 0.2, 0.36);
-      workNormal.set(-0.12, -0.92, sign === 'salute' ? 0.5 : -0.05);
+      workNormal.set(-0.12, 0.92, sign === 'salute' ? 0.5 : -0.05);
     } else if (sign === 'listen') {
       workDir.set(-0.08, 0.98, 0.17);
       workNormal.set(0.99, -0.04, -0.12);
@@ -144,7 +144,14 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     const brow = main ? routine.brow : 0, cup = left ? 0 : routine.cup;
     if (active && brow + cup > 0) {
       const side = left ? -1 : 1;
-      if (cup) {
+      if (action === 'shade') {
+        poseHand(hand, 0.095, 0.05);
+        workDir.set(side, 0.03, 0.15).transformDirection(body.j.head.matrixWorld);
+        workNormal.set(0, 1, 0).transformDirection(body.j.head.matrixWorld);
+        palm(hand, workDir, workNormal, brow);
+        easeSignal(hand);
+        continue;
+      } else if (cup) {
         poseHand(hand, 0.24, 0.03);
         workDir.set(0.16, 0.66, 0.72);
         workNormal.set(0.93, -0.06, -0.24);
@@ -165,7 +172,8 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     }
     if (!action || !active) continue;
     if (horse && left && action === 'feed') {
-      palm(hand, along, pad.normal, 1);
+      // Open palm upward as the oats approach the muzzle, unwind on the way down.
+      palm(hand, along, pad.normal, Math.min(1, beat * 2.8));
       continue;
     }
     if (horse && !left && action !== 'feed') {
@@ -200,6 +208,7 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       if (action === 'listen' || action === 'call') { d.set(0, 0.9, 0.25); n.set(left ? 1 : -1, 0, -0.1); }
       if (action === 'shade' || action === 'salute') { d.set(left ? -1 : 1, 0.05, 0.09); n.set(0, 1, -0.26); }
       palm(hand, d.transformDirection(body.root.matrixWorld), n.transformDirection(body.root.matrixWorld), weight);
+      if (wave || point || action === 'listen' || action === 'beckon') easeSignal(hand);
     }
   }
 }

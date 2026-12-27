@@ -35,6 +35,10 @@ export interface Doing {
   roll?: number;
   nod?: number;
   glance?: number;
+  /** Left (+) or right (-) hand shading the eyes, including the lift and release. */
+  shade?: number;
+  /** Speed of a deliberate strike in metres per second, before the arm solve. */
+  strike?: number;
   /** where each wrist is wanted, if anywhere, and how much of the reach is its own pose's (0 to 1) */
   left: Vec3 | null;
   right: Vec3 | null;
@@ -167,17 +171,35 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
   const reach = { L: 0, R: 0 };
   let firstPose = true;
   const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
+  const brow = new Vec3(), elbowOut = new Vec3();
   let lean = 0, turn = 0, roll = 0, nod = 0, glance = 0;
   const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
 
   /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
-  function arm(side: 'L' | 'R', target: Vec3 | null, dt: number, gripped?: boolean): void {
+  function arm(side: 'L' | 'R', target: Vec3 | null, dt: number, doing: Doing, walks: boolean): void {
+    const { gripped, shade = 0 } = doing;
+    const sign = side === 'L' ? 1 : -1;
+    const lift = Math.max(0, sign * shade);
+    if (lift && target) {
+      // Anchor the wrist to the moving temple, including pitch as the bird climbs.
+      j.head.localToWorld(brow.set(sign * 0.147, 0.19, 0.198));
+      j.root.worldToLocal(brow).lerp(target, 1 - lift);
+      target = brow;
+    }
     if (target) {
-      if (gripped || reach[side] < 0.002) last[side].copy(target);
-      else last[side].lerp(target, 1 - Math.exp(-dt * 48));
+      const from = last[side];
+      if (reach[side] < 0.002) from.copy(target);
+      else {
+        // A new task can start a forearm's length from the previous one.
+        // Walk the target to the new mark before solving the two rigid bones.
+        const distance = from.distanceTo(target);
+        const speed = doing.strike ?? (gripped ? 2.45 : 1.85);
+        const fraction = gripped ? 1 : 1 - Math.exp(-dt * 48);
+        if (distance > 0) from.lerp(target, walks ? Math.min(fraction, speed * dt / distance) : fraction);
+      }
     }
     // A tool held at spawn has no previous swing to ease out of.
-    reach[side] = firstPose && target && gripped ? 1 : damp(reach[side], target ? 1 : 0, 9, dt);
+    reach[side] = firstPose && target ? 1 : clamp(reach[side] + dt * (target ? 4.1 : -3), 0, 1);
     if (reach[side] < 0.002) return;
     const shoulder = side === 'L' ? j.shoulderL : j.shoulderR;
     const elbow = side === 'L' ? j.elbowL : j.elbowR;
@@ -198,7 +220,9 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       wanted.z = forward;
       wanted.add(shoulder.position);
     }
-    reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wanted, signal ? SIGNAL_POLE : POLE[side], 1, 0.06);
+    const pole = signal ? SIGNAL_POLE : POLE[side];
+    if (lift) elbowOut.set(sign, -0.34, 0.57).lerp(pole, 1 - lift);
+    reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wanted, lift ? elbowOut : pole, 1, 0.06);
     shoulder.quaternion.slerp(kept, 1 - reach[side]);
     elbow.quaternion.slerp(kneeKept, 1 - reach[side]);
   }
@@ -269,8 +293,8 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       gait.standOrWalk(gait.stands(doing.goal ? Math.hypot(doing.goal.x, doing.goal.z) : doing.speed));
       gait.plant(dt, doing.goal);
     }
-    arm('L', doing.left, dt, doing.gripped);
-    arm('R', doing.right, dt, doing.gripped);
+    arm('L', doing.left, dt, doing, walks);
+    arm('R', doing.right, dt, doing, walks);
     firstPose = false;
   }
   return { root: j.root, j, head, hands, gait, pose };

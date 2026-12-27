@@ -4,6 +4,7 @@ import { fromWalls, groundAt, KEEP, KEEP_ROOF, RING, TOWER, WALLS } from '../../
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { toGroup, type Head } from '../../src/entities/models/head';
+import { transitions } from './transitions';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { needle } from '../../src/world/castle/birds';
@@ -29,6 +30,7 @@ export function falconry(room: Node) {
   const byLip = new Vec3();
   const lip = new Vec3();
   let skinnedGap = 0;
+  let brow = Infinity, across = 0, palmDown = Infinity;
   let pulled = 0, wound = 0, mistake = 0, wrist = 0, awkward = '', furthest = 0, slipping = '';
   const palm = reward.parent!;
   const beak = bird.getObjectByName('falcon head')!;
@@ -163,6 +165,11 @@ export function falconry(room: Node) {
     }
     if (action === 'shade' && phase > 0.25 && phase < 0.75) {
       turns++;
+      head.worldToLocal(hand.vis.localToWorld(pad.set(0, -0.115, -0.022)));
+      brow = Math.min(brow, pad.y);
+      across = Math.max(across, Math.abs(pad.x));
+      // The exposed palm points along -Z. The back of the hand should face up.
+      palmDown = Math.min(palmDown, v.set(0, 0, 1).transformDirection(hand.vis.matrixWorld).y);
       if (above < 2) lead++;
     }
     if (!air && above > 2) flights++;
@@ -172,6 +179,8 @@ export function falconry(room: Node) {
     measured.push(`Needle ${flights} flights, high ${height.toFixed(2)}, largest step ${jump.toFixed(3)} m, ${lead}/${turns} false climbs`);
     measured.push(`Needle ${meals} feeding frames, ${missed} off the cuff, max ${worst.toFixed(4)} m at ${when}`);
     measured.push(`Needle face clearance ${nearest.toFixed(4)} at ${near}, ${flyingFrames} frames`);
+    measured.push(`Needle visor height ${brow.toFixed(3)}, across ${across.toFixed(3)}, palm down ${palmDown.toFixed(3)}`);
+    if (brow < 0.14 || across > 0.09 || palmDown < 0.72) faults.push('Hand missed the brow or faced skyward');
     measured.push(`Needle flight clearance ${clear.toFixed(3)} m from ${hazard}`);
     measured.push(`Needle whistle ${first}/${second}, offset ${byLip.toArray().map(x => x.toFixed(4))}, width ${pinchWidth.toFixed(4)}, rest ${breath.toFixed(4)}, wrist ${bend.toFixed(1)}`);
     measured.push(`Needle nearest fingertip skin to lip, worst gap ${skinnedGap.toFixed(4)} m`);
@@ -206,6 +215,7 @@ export async function hawking() {
     for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'falconer'))) await wait;
     const wren = group.getObjectByName('castle falconer')!;
     const work = falconry(group);
+    const movement = transitions(wren);
     let last = '', gap = 0, paused = false;
     for (let frame = 0; frame < (hour === 10 ? 90 : 42) * 30; frame++) {
       G.time = (frame + 1) / 30;
@@ -216,6 +226,7 @@ export async function hawking() {
         continue;
       }
       work.sample();
+      movement.sample(G.time);
       if (!paused && wren.userData.action === 'feed' && wren.userData.phase > 0.425) {
         paused = true;
         const previous = castleTalk.with, { phase } = wren.userData;
@@ -238,6 +249,7 @@ export async function hawking() {
     if (hour === 10) {
       if (!paused) faults.push('Missed conversation while feeding');
       work.report(measured, faults);
+      movement.report(measured, faults);
       // A visitor keeps Wren talking from just after launch until the bird is back.
       // Resuming the second note of this whistle must not send her away again.
       const previous = castleTalk.with;

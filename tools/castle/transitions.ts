@@ -26,6 +26,7 @@ export function transitions(node: Node) {
     last: new Vec3(), standing: false,
   }));
   const reach = new Peak(), twist = new Peak(), bend = new Peak(), skid = new Peak(), pace = new Peak();
+  const breaks = new Map<string, string>();
   const previous = new Vec3();
   let last = '', frames = 0, steps = 0, distance = 0, planted = 0, slipping = 0;
   return {
@@ -40,8 +41,11 @@ export function transitions(node: Node) {
         node.worldToLocal(joint.getWorldPosition(point));
         hand.vis.getWorldQuaternion(turn);
         if (last) {
-          reach.add(at.distanceTo(point) * 1000, change, t);
-          twist.add(turn.angleTo(q) * degrees, change, t);
+          const travel = at.distanceTo(point) * 1000, rotation = turn.angleTo(q) * degrees;
+          reach.add(travel, change, t);
+          twist.add(rotation, change, t);
+          if ((travel > 95 || rotation > 48) && !breaks.has(change))
+            breaks.set(change, (hand === hands.L ? 'L' : 'R') + Math.round(travel) + 'mm/' + Math.round(rotation) + '°');
         }
         at.copy(point);
         q.copy(turn);
@@ -68,8 +72,11 @@ export function transitions(node: Node) {
     },
     report(measured: string[], faults: string[]) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
+      if (breaks.size) measured.push('Changes ' + name + ' ' + [...breaks].map(([k, v]) => k + ' ' + v).join(', '));
       if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);
       if (!frames || !Number.isFinite(reach.value + bend.value + twist.value + skid.value)) faults.push('Missing motion for ' + name);
+      if ((node.name === 'castle falconer' || node.name === 'castle stablehand') &&
+          (reach.value > 95 || twist.value > 48 || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
       if (distance > 5 && slipping > planted * 0.01) faults.push('Sliding feet for ' + name);
     },

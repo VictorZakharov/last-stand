@@ -162,8 +162,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   between the eye and him is left out alone. Its stump stays, and where two stretches meet each is mitred to the corner's
   half angle: butted, a wedge of sky stood between them.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
-  data in `looks.ts`. Blend fabric across its joints. Mail has separate upper and lower sections meeting
-  under the elbow plate. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
+  data in `looks.ts`. Both mail and long cloth sleeves have separate upper and lower sections meeting
+  at the rounded elbow. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
   shoulder to the wrist. Check `watch cuff archer` at 480×300, and `--task "Admit the provisioner" doer`
   for the bent arm. The mail closes over the glove and elbow and the plates overlap above it.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
@@ -183,6 +183,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   end of the leather strap. The other end stays at the cuff even when she turns to a visitor.
 - `flour.ts` releases the grains from the actual grip, one instanced draw while falling. Leave the sieve in
   reach of the left hand. The small room's other bench and its mound stay where they were.
+- `folk.ts` limits wrist travel before solving the elbow, with a faster reach for a strike. Both arms of
+  a sparring recruit already follow the paired strike. Shade the eyes relative to the head after it turns,
+  with the elbow out and the back of the hand up. Wren uses the bare hand so the glove stays free.
 - `fruitTrees.ts`: the trees he can stand under. Their boughs start over his head.
 - `furniture.ts` (and `casework.ts`, `hallPieces.ts`, `kitchenPieces.ts`, `chamberPieces.ts`, `solarPieces.ts`,
   `starPieces.ts`, `roomPieces.ts`), `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung,

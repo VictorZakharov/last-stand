@@ -83,7 +83,7 @@ const falconer: Schedule = [
     ['Tighten the hawking glove', 'glove', 0.23, ['downL', 'close', 'pullR', 'tuck', 'pullL', 'nod']],
     ['Present the fist', 'lure', 0.38, ['pullL', 'lift', 'reachL', 'highL', 'peer']],
     ['Give a two-note whistle', 'whistle', 2, ['cockR', 'rise', 'tuck', 'rise', 'highL']],
-    ['Track the climbing bird', 'shade', 0.09, ['highR', 'rise', 'highL', 'left', 'cockL']],
+    ['Track the climbing bird', 'shade', -0.09, ['highR', 'rise', 'highL', 'left', 'cockL']],
     ['Cast the lure wide', 'wave', 0.57, ['pullR', 'followL', 'highL', 'left', 'downL']]],
   [['Listen for the jesses', 'listen', 0.23, ['cockL', 'left', 'peer', 'cockR', 'still']],
     ['Wind the leather leash', 'knot', 0.12, ['downR', 'pullL', 'close', 'pullR', 'close']],
