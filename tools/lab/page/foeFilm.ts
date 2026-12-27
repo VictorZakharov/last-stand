@@ -76,7 +76,7 @@ export interface FoeFilmed {
 
 /** Foe `id` filmed from its rising to its end (its battleground up already). `canary` holds it still and unhurt: its
  *  walk, its strike and its death must each be missed. */
-export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<FoeFilmed> {
+export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = false): Promise<FoeFilmed> {
   const height = (FRAMES[id] ?? BOSS_FRAMES[id]).high;
   const { radius, range, keepAway, boss } = ENEMIES[id];
   const bossOff = boss ? 2 * radius + (STAYS.includes(id) ? 0 : WALKS / 2) : 0;
@@ -91,6 +91,13 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
   const foe = lab.spawnFoe(id, hero.pos.clone().addScaledVector(way, off));
   const from = foe.pos.clone();
   view.look.y = height * LOOKS_AT;
+  // The wing pattern and the heart opening are edge-on from the normal gait camera.
+  if (front) {
+    view.look.copy(from);
+    view.look.y += height * 0.48;
+    view.pos.copy(view.look).addScaledVector(way, -height * 2.15);
+    view.pos.y += height * 0.32;
+  }
   const rake = G.arena.biome === 'crypt' && LIT;
   const lamp = boss ? size : 1;
   holdSideView(view, rake, lamp);
@@ -107,8 +114,10 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
   const hudShown = !document.getElementById('hud')!.classList.contains('hidden');
   try {
     await lab.step(2);
-    const area = sideClip(middle, way, 0, SPAN / 2 + 0.6 * size, height * 1.2);
-    area.height *= 1 + NEARER;
+    const area = front ? { x: 0, y: 0, width: innerWidth, height: innerHeight }
+      : sideClip(middle, way, 0, SPAN / 2 + 0.6 * size, height * 1.2);
+    if (!front) area.height *= 1 + NEARER;
+    let vulnerable = false;
     const shoot = (): void => { film.push(taken(lab, area)); };
     const filmed = async (frames: number, done: () => boolean): Promise<boolean> => {
       for (let frame = 0; frame < frames; frame += EVERY) {
@@ -118,6 +127,7 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
           return {};
         });
         clearOverFilm();
+        vulnerable ||= foe.weak > 0;
         if (follows) alongside();
         shoot();
         if (done()) return true;
@@ -149,6 +159,7 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
     const came = walked >= WALKED || stays;
     const missing = [!came && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
     const problems = missing.length ? [`${id}'s film: ${missing.join(', ')}`] : [];
+    if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after the echoes');
     return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line, problems };
   } finally {
     showRoot('hud', hudShown);

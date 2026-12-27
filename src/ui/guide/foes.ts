@@ -8,6 +8,7 @@ import { BELL_WARDEN } from '../../data/foes/bellwarden';
 import { CANTOR } from '../../data/foes/cantor';
 import { ROOTMOTHER } from '../../data/foes/rootmother';
 import { STAG } from '../../data/foes/stag';
+import { ECHO } from '../../data/foes/lunaveil';
 import { WAVES } from '../../data/waves';
 import { DAMAGE_COLORS, partyScale, COOP } from '../../data/balance';
 import { AI_NOTES, FOE_NOTES, type FoeNote } from '../../data/guide';
@@ -172,7 +173,11 @@ function attacks(foe: Foe): string[] {
   if (d.ai === 'cantor') out.push(...cantorAttacks(foe));
   if (d.ai === 'rootmother') out.push(...rootmotherAttacks(foe));
   if (d.ai === 'stag') out.push(...stagAttacks(foe));
-  if (d.boss && d.ai === 'boss') {
+  if (d.ai === 'lunaveil') {
+    const bonus = Math.round(100 * (d.bossKit!.weak!.taken - 1));
+    out.push(`<b>Wing echoes:</b> the rings mark your feet ${secs(ECHO.delay)} apart. Leave each ${metres(ECHO.radius)} circle within ${secs(ECHO.warn)} to avoid ${hit} damage. She takes ${bonus}% more damage for ${secs(ECHO.weak)} after the last burst.`);
+  }
+  if (d.boss && (d.ai === 'boss' || d.ai === 'lunaveil')) {
     const radius = d.slamRadius ?? 5;
     out.push(`<b>Slam:</b> up close (within ${metres(d.range + BOSS_AI.slamReach)}) it slams round itself, or up to ${metres(BOSS_AI.reads.slamOn)} ahead towards where you are heading: ${hit} ${typed(d)} damage within ${metres(radius)}, marked by a ring ${secs(d.windup)} before it lands.`);
     if (d.projectile) {
