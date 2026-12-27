@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createCanvas, Path2D } from '@napi-rs/canvas';
 import { FINISHES, CUSTOM, finishRGB, swatches } from '../../../src/furniture/data/joinery.ts';
@@ -40,6 +41,32 @@ test('each frame keeps the original four indices and paints twelve distinct repe
     if (original === undefined) delete globalThis.Path2D;
     else globalThis.Path2D = original;
   }
+});
+
+test('Valley fills the picker and both wall shapes, with a different view for each wall', t => {
+  const original = globalThis.Path2D;
+  globalThis.Path2D = Path2D;
+  t.after(() => {
+    if (original === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = original;
+  });
+  const views = new Set();
+  for (const frame of ['tableArt', 'deskArt', 'loftArt']) {
+    for (const [w, h] of [[96, 96], [512, frame === 'loftArt' ? 384 : 640]]) {
+      const canvas = createCanvas(w, h);
+      const c = canvas.getContext('2d');
+      homePicture(frame, 0)(c, w, h);
+      const pixels = c.getImageData(0, 0, w, h).data;
+      assert.ok(pixels.every((v, i) => i % 4 !== 3 || v === 255), frame + ' left gaps');
+      if (w === 96) views.add(canvas.toDataURL());
+      if (process.env.SHOW_VALLEY) {
+        const dir = new URL('../out/valley/', import.meta.url);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(new URL(frame + '-' + w + '.png', dir), canvas.toBuffer('image/png'));
+      }
+    }
+  }
+  assert.equal(views.size, 3);
 });
 
 test('custom colours include black and white without aliasing old save indices', () => {
