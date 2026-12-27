@@ -8,10 +8,12 @@ export default {
     ...COMMON_OPTIONS,
     canary: { kind: 'switch', help: 'withhold the smith on arrival to test the missing speaker check' },
     key: { kind: 'switch', help: 'hold E at the keep instead of sending touch through the browser driver' },
+    furniture: { kind: 'switch', help: 'check hip motion approaching beds and chairs on both floors without the trip from the arch' },
     entry: { kind: 'switch', help: 'stop after the keep opens, before the furniture and return route' },
   },
   each(side, options) {
-    return side.command('castle', { canary: Boolean(options.canary), entry: Boolean(options.entry), key: Boolean(options.key) });
+    return side.command('castle', { canary: Boolean(options.canary), entry: Boolean(options.entry),
+      key: Boolean(options.key), furnitureOnly: Boolean(options.furniture) });
   },
   textOf: asText,
   problemsOf: problemsIn,

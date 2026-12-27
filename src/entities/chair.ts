@@ -70,7 +70,7 @@ function aisle(s: HeldChair) {
 }
 
 export function chairFacing(s: SeatSpot, u: number) {
-  const [start, end] = ROUND_CHAIR.turns;
+  const [start, end] = s.seat.tap ? [0.33, 0.62] : ROUND_CHAIR.turns;
   return s.seat.entry?.slide ? s.yaw - aisle(s) * Math.PI / 2 * (1 - beat(u, start, end)) : s.yaw;
 }
 
@@ -95,6 +95,15 @@ export function chairPlace(s: SeatSpot, from: { x: number; z: number }, u: numbe
 
 /** `chairPlace` for a chess chair, and how far it's drawn out then (`out`, m): it's left where it stands. */
 export function roundChair(s: SeatSpot, from: { x: number; z: number }, u: number, size = 1): ChairPlace & { out: number } {
+  // The council chairs are pulled diagonally from behind in a narrower aisle.
+  // Local and remote players must follow the same slide and grip.
+  if (s.seat.tap) {
+    const out = 0.265 * (beat(u, 0.14, 0.3) - beat(u, 0.77, 0.93));
+    const step = 1 - 0.625 / Math.hypot(s.fx - s.x, s.fz - s.z);
+    const back = step * beat(u, 0, 0.14) + (1 - step) * beat(u, 0.35, 0.7);
+    return { x: from.x + (s.x - from.x) * back - Math.sin(s.yaw) * out,
+      z: from.z + (s.z - from.z) * back - Math.cos(s.yaw) * out, down: beat(u, 0.47, 0.76), foot: s.foot, out };
+  }
   const big = bigger(size), drawn = ROUND_CHAIR.out + BIG.out * big;
   const { beside, follows, corner, inward, stands, steps, draws, walks, sits, tucks } = ROUND_CHAIR;
   const draw = beat(u, draws[0], draws[1]), tuck = beat(u, tucks[0], tucks[1]), out = drawn * (draw - tuck);
@@ -136,25 +145,27 @@ export function chairHands(s: HeldChair, u: number, left: HandJoints, right: Han
   const side = aisle(s);
   const { rail: [reaches, holds, lets, gone], closes, edges, overRail, grips } = ROUND_CHAIR;
   const big = bigger(size), hold = railHold(entry.knobs), holdsOut = hold[0], holdsUp = hold[1] + BIG.knob * big;
-  const rail = beat(u, reaches, holds) - beat(u, lets, gone);
-  const closed = beat(u, holds, holds + closes) - beat(u, lets - closes, lets);
+  const council = s.seat.tap;
+  const rail = council ? beat(u, 0, 0.13) - beat(u, 0.31, 0.42) : beat(u, reaches, holds) - beat(u, lets, gone);
+  const closed = council ? rail : beat(u, holds, holds + closes) - beat(u, lets - closes, lets);
   // Council chairs are approached diagonally from behind. While facing across the
   // chair, the shoulder on the table side lines up with the near end of the rail.
   const lead = s.seat.tap ? side : -side;
   // (let go of as the chair comes to rest: over the last 0.07, his hands were round his thighs and back in 0.17 s, and
   // both elbows flicked out)
-  const seat = beat(u, edges[0], edges[1]) - beat(u, edges[2], edges[3]);
-  const over = ROUND_LEGS.up + (u > edges[1] ? BIG.lap * big : 0);
+  const seat = council ? beat(u, 0.55, 0.76) - beat(u, 0.86, 1) : beat(u, edges[0], edges[1]) - beat(u, edges[2], edges[3]);
+  const over = (council ? 0.06 : ROUND_LEGS.up) + (u > edges[1] ? BIG.lap * big : 0);
   for (const h of [left, right]) {
     const k = seat || (h.s === lead ? rail : 0);
     if (!k) continue;
     const wrist = h.vis.parent!, elbow = wrist.parent!, shoulder = elbow.parent!, chest = shoulder.parent!;
-    const round = Math.sin(Math.PI * k);
+    const round = Math.sin(Math.PI * (council ? seat : k));
     const aim = rail ? new Vec3(side * (holdsOut + overRail[0] * round), entry.rail! + holdsUp + overRail[1] * round, -0.22)
+      : council ? new Vec3(h.s * (0.24 + 0.1 * round), 0.51 + over * round, -0.01)
       : new Vec3(h.s * (grips[0] + ROUND_LEGS.out * round), grips[1] + over * round, 0.03);
     // (to the rail his hand goes by its place from where it hangs, the arm after it: the joints turned there alone, it
     // came up through the back's side)
-    if (rail) {
+    if (rail && !council) {
       // (it's as high as the rail before it's there: rising all the way, its palm came in through the knob)
       const hangs = entry.slide.worldToLocal(wrist.getWorldPosition(new Vec3())), high = aim.y;
       aim.lerp(hangs, 1 - k).setY(hangs.y + (high - hangs.y) * k * (2 - k));
@@ -171,10 +182,10 @@ export function chairHands(s: HeldChair, u: number, left: HandJoints, right: Han
     }
     reachArm(shoulder, elbow, upper, forearm, target, new Vec3(h.s * 0.7, -1, -0.65));
     const turn = new Quat().setFromAxisAngle(up, rail ? s.yaw - side * Math.PI / 2 : s.yaw);
-    turn.multiply(new Quat().setFromAxisAngle(across, rail ? -1.38 : -grips[2]));
+    turn.multiply(new Quat().setFromAxisAngle(across, rail ? -1.38 : council ? -1.1 : -grips[2]));
     turn.premultiply(elbow.getWorldQuaternion(new Quat()).invert());
     clampWrist(turn, h.s > 0, turn);
-    const follows = rail ? beat(k, 0, RAIL_LED) : k;
+    const follows = rail && !council ? beat(k, 0, RAIL_LED) : k;
     shoulder.quaternion.copy(arm.slerp(shoulder.quaternion, follows));
     elbow.quaternion.copy(fore.slerp(elbow.quaternion, follows));
     wrist.quaternion.slerp(turn, k);

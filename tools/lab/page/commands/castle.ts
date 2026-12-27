@@ -12,16 +12,18 @@ function sceneryFrom(): { line: string; onPage: string[] } {
   return { line: 'Scenery by workers: ' + (marks.length - onPage.length) + ' of ' + marks.length + ' batches', onPage };
 }
 
-export async function castle(lab: Lab, { canary, entry, key }: { canary: boolean; entry?: boolean; key?: boolean }): Promise<Report> {
+interface CastleOptions { canary: boolean; entry?: boolean; key?: boolean; furnitureOnly?: boolean }
+
+export async function castle(lab: Lab, options: CastleOptions): Promise<Report> {
   const { perfClock } = await import('../../../../src/core/perfClock');
   const { observePerfHud } = await import('../../../../src/ui/perfHud');
   const saved = perfClock.now;
   const drawing = lab.drawing;
-  lab.drawing = true;
+  lab.drawing = !options.furnitureOnly;
   detailOnPage(false);
   perfClock.now = window.__labClock.realNow;
   observePerfHud(true);
-  try { return await route(lab, canary, entry, key); }
+  try { return await route(lab, options); }
   finally {
     perfClock.now = saved;
     observePerfHud(false);
@@ -30,7 +32,7 @@ export async function castle(lab: Lab, { canary, entry, key }: { canary: boolean
   }
 }
 
-async function route(lab: Lab, canary: boolean, entry = false, key = false): Promise<Report> {
+async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOptions): Promise<Report> {
   const { lastPerfFrame } = await import('../../../../src/ui/perfHud');
   const { toVillage } = await import('../village');
   const { untilInRealTime } = await import('../villageWaits');
@@ -45,6 +47,27 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
   const { holdHour } = await import('../../../../src/game/clock');
   await toVillage(lab);
   holdHour(11); // All shifts on duty. The studio also exercises supper and both night watches.
+  /** what the keep's floors hold for him to rest on, at the least */
+  const RESTS: Readonly<Record<string, Parameters<typeof furniture>[0]>> = {
+    // sorted
+    castleHigh: { benches: 0, beds: 3, chairs: 5 },
+    castleKeep: { benches: 4, beds: 10, chairs: 10 },
+  };
+  async function rest(room: string) {
+    const hero = G.player, couldSit = hero.sits;
+    hero.sits = true;
+    try { await furniture(RESTS[room]); }
+    finally { hero.sits = couldSit; }
+  }
+  if (furnitureOnly) {
+    const { goInto, outOfRooms } = await import('../roomsEntered');
+    for (const room of ['castleKeep', 'castleHigh'] as const) {
+      await goInto(lab, room);
+      try { await rest(room); }
+      finally { outOfRooms(); }
+    }
+    return { text: lines.join('\n'), problems };
+  }
   // Read the actual prompt geometry at 60 Hz. The old 24-step fill repeats widths.
   await approach('castleArch');
   const arch = villageObject('castleArch')!;
@@ -150,8 +173,9 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
   async function furniture(least: { benches: number; beds: number; chairs: number }) {
     const { seatSpot } = await import('../../../../src/world/seats');
     const hero = G.player, sitting = hero.sitting;
-    const { breaches, drawnHand, measureBody } = await import('../../../../src/entities/models/anatomy');
+    const { breaches, drawnHand, measureBody, ROM } = await import('../../../../src/entities/models/anatomy');
     const extension = new Map<string, number>();
+    let lowest = Infinity, worst = '', frame = 0;
     function pose(label: string, done: boolean) {
       const joints = hero.model.joints!;
       const angles = measureBody(joints, { L: drawnHand(joints.handL), R: drawnHand(joints.handR) });
@@ -160,6 +184,14 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
         if (bad) throw Error(label + ' ' + bad.name + ' out of range by ' + bad.by.toFixed(1) + ' degrees');
       }
       const low = Math.min(angles['hipL.flexion'], angles['hipR.flexion']);
+      if (low < lowest) {
+        lowest = low;
+        const side = low === angles['hipL.flexion'] ? 'L' : 'R';
+        const { x, z } = hero.pos;
+        worst = `${label} frame ${frame}, ${side} hip ${low.toFixed(1)}° at ${x.toFixed(2)},${z.toFixed(2)}`
+          + `, facing ${hero.facing.toFixed(2)}, velocity ${hero.vel.x.toFixed(2)},${hero.vel.z.toFixed(2)}`;
+      }
+      frame++;
       extension.set(label, Math.min(extension.get(label) ?? Infinity, low));
       return done;
     }
@@ -188,6 +220,7 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
         if (bed !== first) continue;
         const away = bed.sit + 0.5;
         await standAt(lab, bed.ax + side * f.x * away, bed.az + side * f.z * away, 0, 'top', floor);
+        frame = 0;
         if (!sitting.useAt(hero, bed)) throw Error('Could not use bed on floor ' + floor);
         const trace: string[] = [];
         await lab.until(() => {
@@ -208,6 +241,7 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     }
     const chair = chairs[0], from = chair.entry!;
     await standAt(lab, from.x, from.z, 0, 'top', chair.floor);
+    frame = 0;
     if (!sitting.useAt(hero, chair)) throw Error('Chair rejected tap');
     await lab.until(() => pose('chair entry', sitting.sat), 560, 'Could not sit in the chair at '
       + [chair.ax, chair.az, chair.floor] + ' from ' + [from.x, from.z] + ': '
@@ -217,16 +251,12 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     await lab.until(() => pose('chair exit', !sitting.under), 340, 'Could not leave the chair');
     const flexion = [...extension].map(([key, degrees]) => key + ' ' + degrees.toFixed(1)).join(', ');
     lines.push('Minimum hip flexion in degrees ' + flexion);
+    lines.push('Lowest ' + worst);
+    if (lowest < ROM['hip.flexion'][0]) problems.push('Overextended hip on ' + G.arena.room + ' ' + worst);
     lines.push(beds.length + ' accessible beds, lay down on one of each kind and used one of '
       + chairs.length + ' chairs');
   }
 
-  /** what the keep's floors hold for him to rest on, at the least */
-  const RESTS: Readonly<Record<string, Parameters<typeof furniture>[0]>> = {
-    // sorted
-    castleHigh: { benches: 0, beds: 3, chairs: 5 },
-    castleKeep: { benches: 4, beds: 10, chairs: 10 },
-  };
   /** what he has rested on already: the keep is come to twice */
   const rested = new Set<string>();
 
@@ -341,11 +371,7 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     }
     if (RESTS[room] && !rested.has(room)) {
       rested.add(room);
-      // The lab normally suppresses sitting on every hero to keep unrelated scenes still.
-      const hero = G.player, couldSit = hero.sits;
-      hero.sits = true;
-      try { await furniture(RESTS[room]); }
-      finally { hero.sits = couldSit; }
+      await rest(room);
     }
     if (door === 'castleKeepOut' || door === 'keepDoor') for (const speaker of speakers) await approach(speaker.id);
   }

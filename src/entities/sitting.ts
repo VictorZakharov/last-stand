@@ -607,7 +607,7 @@ export class Sitting {
     // swept through the log behind him)
     const st = this.state, hands = this.handsOf(me);
     if (st.before < 1) st.before = hands.before > 0 ? Math.min(1, st.before + dt / hands.before) : 1;
-    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? ROUND_CHAIR.takes[0] : hands.down ?? SIT.down));
+    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? this.seat.tap ? 2.35 : ROUND_CHAIR.takes[0] : hands.down ?? SIT.down));
     else st.after = hands.after > 0 ? Math.min(1, st.after + dt / hands.after) : 1;
     if (st.after >= 1) this.phase = 'sat';
     this.place(me, dt);
@@ -701,7 +701,7 @@ export class Sitting {
     const st = this.state, hands = this.handsOf(me), [before, after] = SIT.handsUp;
     if (st.after > 0) st.after = hands.after > 0 ? Math.max(0, st.after - dt / (hands.after * after)) : 0;
     else {
-      if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? ROUND_CHAIR.takes[1] : hands.up ?? SIT.up));
+      if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? this.seat.tap ? 2.1 : ROUND_CHAIR.takes[1] : hands.up ?? SIT.up));
       const least = this.holdHands ?? 0;
       if (hands.last ? this.u <= 0 : this.u < SIT.handsFrom) st.before = hands.before > 0 ? Math.max(least, st.before - dt / (hands.before * before)) : 0;
     }

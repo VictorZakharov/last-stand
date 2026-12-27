@@ -174,10 +174,13 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
 const BOOT = [[-0.079, 0.012, 0.03], [-0.072, 0.032, 0.05], [-0.05, 0.042, 0.075], [0, 0.044, 0.085], [0.05, 0.045, 0.064], [0.1, 0.05, 0.05],
   [0.145, 0.047, 0.041], [0.172, 0.034, 0.034], [0.186, 0.012, 0.022]] as const;
 
+/** Both boots have this profile, including on figures dressed in the worker. */
+export const CASTLE_BOOT = { sole: 0.034, heel: -BOOT[0][0], toe: BOOT[BOOT.length - 1][0] };
+
 /** Its sole and its heel, a welt's width outside it. */
 function sole(): Geometry {
   const welt = 0.004;
-  const [top, foot] = [-0.013, -0.034];
+  const [top, foot] = [-0.013, -CASTLE_BOOT.sole];
   const edge = [...BOOT.map(([z, w]) => [w + welt, z] as const), ...[...BOOT].reverse().map(([z, w]) => [-w - welt, z] as const)];
   const round = (y: number, size: number): Vec3[] => [...edge, edge[0]].map(([x, z]) => V(x * size, y, 0.055 + (z - 0.055) * size));
   return rowsSurface([round(foot, 0.02), round(foot, 0.97), round(foot + 0.004, 1), round(top, 1), round(top, 0.9)]);

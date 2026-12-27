@@ -17,7 +17,7 @@ import { dressMaterials } from './dressMaterials';
 import { takeClothes } from './clothes';
 import { dressHead, dressHelm } from './headwear';
 import { lighten, readyLighter } from './lighter';
-import { dressLimbs } from './limbwear';
+import { CASTLE_BOOT, dressLimbs } from './limbwear';
 import { DARK, LOOKS } from './looks';
 import { outfit, proportions } from './outfit';
 import { portrait } from './portrait';
@@ -69,7 +69,7 @@ const SIGNAL_POLE = V(0.92, -1, 0.2);
 const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
 /** The castle boots have a thinner sole than Odo's. Leave a centimetre of
  * knee bend at rest so the first step starts on the floor. */
-const SOLE = 0.034;
+const SOLE = CASTLE_BOOT.sole;
 
 /** What `id` is built of that's made off the page: their head's shape and face, the hands, the thinner. */
 export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
@@ -172,7 +172,7 @@ const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new V
 function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number): Body {
   // Use Hollis's eased feet. Bring the pelvis along sooner on the stairs,
   // where the foot taking the weight would otherwise hang above its tread.
-  const gait = new FolkGait(j, { feet: 26, body: 20, soft: 0.02, shoe: SOLE });
+  const gait = new FolkGait(j, CASTLE_BOOT, { feet: 26, body: 20, soft: 0.02, shoe: SOLE });
   const rise = j.P.thighL + j.P.shinL + SOLE - 0.01 - j.P.hipY;
   if (import.meta.env.DEV) j.root.userData.motionRig = { j, hands, gait };
   const gaze = { turn: 0, pitch: 0 };
