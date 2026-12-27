@@ -1,5 +1,5 @@
 // The quartermaster alone, including the walks between the bench, empty hooks and brazier.
-import { KEEP_FOLK } from '../../src/data/castleKeep';
+import { KEEP_FOLK, KEEP_PLACES } from '../../src/data/castleKeep';
 import { Node, Raycaster, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
@@ -15,8 +15,16 @@ export function swordWork(bram: Node) {
   const tip = new Vec3(), last = new Vec3(), at = new Vec3();
   const strokes = ['Oil the training sword', 'Buff the blade tip', 'Wipe the ricasso']
     .map(name => ({ name, count: 0, contact: 0, low: Infinity, high: -Infinity, gap: 0 }));
-  let step = 0, where = '', hidden = 0, frames = 0, bottom = Infinity;
+  let step = 0, where = '', hidden = 0, frames = 0, bottom = Infinity, lowFrame = 0;
   const jobs = new Set<string>();
+  let bench = Infinity, closest = '', heat = Infinity;
+  const [bx, bz] = KEEP_PLACES.armourBench;
+  const [cx, cz] = KEEP_PLACES.brazier;
+  const knee = bram.getObjectByName('bearing knee')!, ankle = bram.getObjectByName('bearing ankle')!;
+  const segments = [knee.parent!, knee].map((from, i) => ({
+    from, to: i ? ankle : knee, origin: new Vec3(), span: new Vec3(), radius: i ? 0.084 : 0.102,
+  }));
+  let leg = Infinity, legAt = '';
   const hand = bram.getObjectByName('right wrist')!;
   const index = bram.getObjectByName('right index fingertip')!;
   const hooks = Array.from({ length: RIDERS }, (_, i) => riderPeg(i, new Vec3()));
@@ -43,8 +51,31 @@ export function swordWork(bram: Node) {
       }
     }
     if (!sword.visible) hidden++;
+    for (const { from, to, origin, span } of segments) {
+      from.getWorldPosition(origin);
+      to.getWorldPosition(span).sub(origin);
+    }
+    // Follow both edges as he swings the point past the bench, and as he warms the other hand.
+    for (let i = 0; i <= 24; i++) {
+      const across = i === 24 ? 0 : 0.025;
+      for (const sign of [-1, 1]) {
+        sword.localToWorld(at.set(sign * across, 0.09 + 0.73 * i / 24, 0));
+        const gap = Math.max(Math.abs(at.x - bx) - 1.2, Math.abs(at.z - bz) - 0.4, at.y - 0.92);
+        if (gap < bench) {
+          bench = gap;
+          closest = task + ' ' + phase.toFixed(2);
+        }
+        heat = Math.min(heat, Math.max(Math.hypot(at.x - cx, at.z - cz) - 0.42, at.y - 0.87));
+        for (const { origin, span, radius } of segments) {
+          point.copy(at).sub(origin);
+          const t = Math.min(1, Math.max(0, point.dot(span) / span.lengthSq()));
+          const distance = point.addScaledVector(span, -t).length() - radius;
+          if (distance < leg) { leg = distance; legAt = task + ' frame ' + frames; }
+        }
+      }
+    }
     sword.localToWorld(tip.set(0, 0.82, 0));
-    bottom = Math.min(bottom, tip.y);
+    if (tip.y < bottom) { bottom = tip.y; lowFrame = frames; }
     bram.worldToLocal(tip);
     if (frames && last.distanceTo(tip) > step) {
       step = last.distanceTo(tip);
@@ -83,8 +114,12 @@ export function swordWork(bram: Node) {
     if (pad.visible && gap < 0.008) stroke.contact++;
   }
   function report(measured: string[], faults: string[]) {
-    measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(3)}, step ${step.toFixed(3)} at ${where}`);
+    measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(3)} at frame ${lowFrame}, step ${step.toFixed(3)} at ${where}`);
     if (jobs.size !== 10 || hidden || bottom < 0.08 || step > 0.205) faults.push('Sword vanished, jumped or struck floor');
+    measured.push(`Bram sword to bench ${bench.toFixed(3)} at ${closest}, to brazier ${heat.toFixed(3)}`);
+    if (bench < 0.012 || heat < 0.012) faults.push('Sword through furniture');
+    measured.push(`Bram sword to leg ${leg.toFixed(3)} at ${legAt}`);
+    if (leg < 0.018) faults.push('Sword in boot or knee');
     measured.push(`Bram pointed at ${seen.size} empty pegs in order ${order}`);
     if (order !== '012345678') faults.push('Skipped a rider');
     measured.push(`Bram cloth to wrist ${loose.toFixed(3)} ${away}, pressed ${pressed}, gap ${fingerGap.toFixed(3)} at ${unseated}, along ${least.toFixed(3)} to ${most.toFixed(3)}`);

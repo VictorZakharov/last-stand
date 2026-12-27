@@ -29,6 +29,7 @@ npm run castle -- --keep benchway --at 22.7 --film 8 --hero 0,0 --size 640,400 -
 npm run castle -- --keep westwalk --at 16 --film 13 --hero 0,0 --size 640,400 --tag gallery
 npm run castle -- --keep blade --at 0 --film 27 --hero 0,0 --size 640,400 --tag oil
 npm run castle -- --keep hookwall --at 27 --film 7 --hero 0,0 --size 640,400 --tag count
+npm run castle -- --keep hooks --at 32.7 --film 6 --hero 0,0 --size 640,400 --tag tang
 npm run castle -- --keep coals --at 38 --film 12 --hero 0,0 --size 640,400 --tag warm
 npm run castle -- --keep hooks --at 50 --film 7 --hero 0,0 --size 640,400 --tag balance
 npm run castle -- --keep linen --film 23 --hero 4,4 --size 640,400 --tag fold  # from the loose hem to a pinned bundle

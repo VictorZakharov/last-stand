@@ -13,6 +13,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   the cloth was put away and the sword vanished for four seconds at the brazier.
   Raycast the right middle finger against the cloth itself. The plane passed with the fingertip 34 mm
   beyond the end. Project the index down its last joint to check the nine peg tips in order.
+  Sample the full blade on the turns past the bench and brazier. Checking the tip height alone missed
+  a strike 115 mm into the bench. Follow the knee and shin at the same time as the weapon comes forward.
 - `blade.ts` clips the blade centre and four long edges to the shield rim. A tip outside the rim says
   nothing about the rest of the blade. Measure the spear foot from the guard's world origin, which
   already includes the gallery height. Subtracting that floor again read a planted spear as 4.5 m low.

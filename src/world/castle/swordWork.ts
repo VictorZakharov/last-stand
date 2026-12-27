@@ -8,8 +8,8 @@ import { riderPeg, RIDERS } from './ridersPlaces';
 import type { Routine } from './routine';
 
 const ease = (u: number) => smooth(clamp(u, 0, 1));
-const side = new Vec3(0.345, 1.06, 0.185);
-const low = new Vec3(0.22, -0.93, 0.29).normalize();
+const side = new Vec3(0.32, 1.158, 0.178);
+const low = new Vec3(0.013, -1, 0.114).normalize();
 const belt = new Vec3(-0.186, 0.98, 0.157);
 const down = new Vec3(0, -1, 0), out = new Vec3(0, 0, 1);
 const grip = 0.014;
@@ -85,6 +85,9 @@ export class SwordWork {
     hilt.z += 0.041 * this.testing;
     hilt.lerp(side, 1 - ready);
     direction.normalize().lerp(low, 1 - ready).normalize();
+    // Lead the lift with the point, clear of the advancing knee before the hilt comes in.
+    direction.z += 0.079 * Math.sin(Math.PI * ready);
+    direction.normalize();
     this.across.set(0, 1, 0).cross(direction).normalize().negate();
     normal.crossVectors(this.across, direction).normalize();
     forward.copy(this.across).negate();

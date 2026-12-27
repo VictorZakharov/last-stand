@@ -96,6 +96,10 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   j.shoulderL.name = 'left shoulder';
   j.handL.name = 'left wrist';
   j.handR.name = 'right wrist';
+  if (id === 'quartermaster' && import.meta.env.DEV) {
+    j.kneeL.name = 'bearing knee';
+    j.ankleL.name = 'bearing ankle';
+  }
   j.head.name = 'head pivot';
   let head: Head | null = null;
   if (look.head) {
