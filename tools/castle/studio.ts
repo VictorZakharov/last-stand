@@ -16,6 +16,7 @@ import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { aimSun, arenaLights, readyRoom, setLookColours } from '../../src/world/arenaRig';
+import { POSED } from '../../src/world/castle/company';
 import { castleTalk } from '../../src/world/castle/talking';
 import { preloadFlames } from '../../src/world/fire';
 import { setRelief } from '../../src/world/ground';
@@ -428,6 +429,8 @@ async function counts(): Promise<Record<string, number>> {
 /** Its tools and its walkers followed (motionCheck.ts). */
 async function motion(): Promise<{ measured: string[]; faults: string[] }> {
   await ready({ at: 0.6 });
+  // (in play whoever is far off is posed ten times a second, which reads here as feet sliding)
+  POSED.always = true;
   return motionCheck({ room, inside: INSIDE, run });
 }
 

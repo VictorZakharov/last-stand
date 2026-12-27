@@ -88,6 +88,9 @@ const heroStands = new Vec3();
 /** the way from `from` to `to`, wrapped (rad) */
 const between = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** Whether everybody is posed at every step, however far off: `npm run castle -- motion` follows them all from one camera. */
+export const POSED = { always: false };
+
 /** One of the folk going about their round. */
 class Walker {
   readonly sentry?: Sentry;
@@ -408,7 +411,7 @@ class Walker {
       const distance = eye ? Math.min(near, Math.hypot(eye.x - at.x, eye.z - at.z)) : 0;
       // Sample only distant limbs. Keep the first pose after a camera turn,
       // task change or approach, even when the sampling ticks coincide.
-      const rate = distance <= 10 || crossing || this.passage || !eye ? 0
+      const rate = POSED.always || distance <= 10 || crossing || this.passage || !eye ? 0
         : !watchInView(body.root.position) ? 8 : distance > 20 ? 20 : 0;
       const tick = Math.floor(t * rate + this.poseOffset);
       if (rate && !talked && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
