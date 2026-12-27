@@ -100,9 +100,9 @@ export async function voice(pair, lines, { pictures, canary }) {
   let frame = 0;
   const film = async () => {
     if (!pictures) return;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 6; i++) {
       await pair.run(5);
-      await pair.picture('voice-' + String(frame++).padStart(3, '0'));
+      await pair.picture('voice-frame-' + String(frame++).padStart(3, '0'));
     }
   };
   async function check(name, wanted, timeout = 3500) {
@@ -139,7 +139,11 @@ export async function voice(pair, lines, { pictures, canary }) {
     await film();
     await issue(host, canary ? '/voice unmute' : '/voice mute');
     const muted = await check('Mute mic', (a, b) => !a.enabled && audible(a) && quiet(b), canary ? 600 : 3500);
-    if (canary) return muted ? ['missed a live mic'] : [];
+    if (canary) {
+      if (muted || !both(...await read())) return ['canary did not prove the microphone was live'];
+      lines.push('Canary caught the live microphone on the receiving game.');
+      return [];
+    }
     if (!muted) return ['mic still audible'];
     await film();
     await issue(host, '/voice unmute');
@@ -150,6 +154,7 @@ export async function voice(pair, lines, { pictures, canary }) {
     await issue(host, '/voice unmute Guest');
     if (!await check('Unmute Guest', both)) return ['Guest did not return'];
     await film();
+    if (!await check('Still connected before leaving', both)) return ['lost audio before leave'];
     await issue(host, '/voice off');
     if (!await check('Leave', (a, b) => a.ended && !a.status && !b.ended && quiet(a) && quiet(b))) return ['leave failed'];
     await film();
