@@ -199,8 +199,8 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   cuff that rolls along the forearm (`forearmRolled` and `bareRings`), in one dark textured leather that matches his
   sleeve, and nothing on his hands glows. The warrior's wrap stood off his palm where the thumb spreads for the
   sheet, with nothing under it: the world was seen between the strip and the palm ("its seeing through sleeve...
-  biggest issue"). A leather lining under the wrap (`wrapUnder.ts`) covers the triangular gaps seen at frame 54
-  of `villageMapHeld` when the turns draw apart. Lips close each edge of the strip
+  biggest issue"). Now his forearm lies under the wrap (`wrapUnder.ts`). Giving that forearm a leather material
+  left the same triangles of skin visible at both wrists in frame 54 of `villageMapHeld`. Lips close each edge of the strip
   down onto it over the hand and its first turn (`WRAP_LIP` in `shapes.ts`). The strip drew its outside alone,
   and through his eyes the loop round his hand is seen end on from the knuckles' side: the world showed through
   it, grass in an open box beside the thumb (a review's words); the strip has an inside there now. The mage's hands

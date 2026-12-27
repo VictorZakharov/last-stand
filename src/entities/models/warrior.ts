@@ -939,15 +939,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   const skinOf = (h: Hand) => () => [drawnSkin(h)];
   // (laid over the hand as it holds the map too, the hand at rest last)
   const wrapOver = (hand: Hand): (() => void)[] => [sheetHeld(hand), ...wrapPoses(hand)];
-  // A leather lining follows the same joints as the winding. At full wrist bend the winding's
-  // turns draw apart on the outside of the wrist, exposing the lining between them.
+  // (his forearm under it, in the hand's skin: its turns drawn apart by a bent wrist showed the world between them)
   yield* readyShutSkinSteps(handL);
   yield;
-  const wrapL = yield* fighterWrapSteps(B, leather, j.elbowL, handL.vis, -handL.s, ARM, skinOf(handL), wrapOver(handL), leather);
+  const wrapL = yield* fighterWrapSteps(B, leather, j.elbowL, handL.vis, -handL.s, ARM, skinOf(handL), wrapOver(handL), bareSkin);
   yield;
   yield* readyShutSkinSteps(handR);
   yield;
-  const wrapR = yield* fighterWrapSteps(B, leather, j.elbowR, handR.vis, -handR.s, ARM, skinOf(handR), wrapOver(handR), leather);
+  const wrapR = yield* fighterWrapSteps(B, leather, j.elbowR, handR.vis, -handR.s, ARM, skinOf(handR), wrapOver(handR), bareSkin);
   yield;
   const body = bodyShape(j, { L: handL.vis, R: handR.vis });
   // His fuller thighs need a capsule to keep the seated forearms out all the way to the knees.
