@@ -23,7 +23,12 @@ export const FOES: FoeFile = {
     note: {
       role: 'Boss of the Thornwood',
       does: 'A great dusk moth that beats a trail of moonlit rings into the ground under your feet. They burst in the order they appeared. Below half Health she marks a third spot. When the last ring breaks, she folds her wings and sinks within reach.',
-      strengths: ['Calls Sporecallers to cover her from a distance.', 'Fires two fans of spores and aims the second into your path.', 'Slams the ground at close range.'],
+      strengths: [
+        'Moonlit rings appear underfoot with each beat of her wings.',
+        'Calls Sporecallers to cover her from a distance.',
+        'Fires two fans of spores and aims the second into your path.',
+        'Slams the ground at close range.',
+      ],
       weaknesses: ['Each ring stays where you were when it appeared.', 'Her exposed heart takes extra damage after the last echo.'],
       beat: ['Walk across her line of fire. Keep moving until the last ring bursts.', 'Use the golden glow to time your strongest attack.', 'Pick off the Sporecallers before she can call another brood.'],
     },

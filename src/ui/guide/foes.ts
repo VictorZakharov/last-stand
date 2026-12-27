@@ -142,7 +142,7 @@ function comes(foe: Foe): [string, string] {
   const waves = bossWavesOf(foe.biome, foe.id);
   const first = waves[0], again = returnsOn(waves) || 'once';
   const beside = foe.guards ? `, guarding ${ENEMIES[foe.guards].name}` : '';
-  return [`wave ${first}`, `${again}${beside}· ${BIOMES[foe.biome].title}`];
+  return [`wave ${first}`, `${again}${beside} · ${BIOMES[foe.biome].title}`];
 }
 
 /** Where boss `id` comes, in words, as its page's Comes tile has it: its battleground, its first wave, then how often
