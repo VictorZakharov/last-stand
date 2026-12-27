@@ -18,6 +18,7 @@ import type { Hand } from './models/hands';
 import { holdSheet, SHEET_GRIP as GRIP } from './models/sheetHold';
 import { armsLayerOf, eyesSpace, fromScreen } from './viewModel';
 import { tunable } from '../core/tuning';
+import { cantAt, type Stow } from './mapStow';
 
 /** how wide the sheet is held (m) where the view lets it, and the nearest and farthest it's held from the eyes: a
  *  fighter's shoulders are 40 cm under his eyes (a mage's 32), so at 43 cm, where his narrower view had a sheet 42
@@ -180,7 +181,7 @@ function turnedAbout(joint: Node, space: Node, angle: number, into: Quat): Quat 
  *  (left, right): its shoulder turned (up a little by the lift, then down) and its wrist tipped, the arms
  *  themselves left as they are; null with none of the swing. The shoulder's turn is about that line and leaves the
  *  line where it was, so the wrist's turn about it is read in its parent's frame as the pose has it. */
-function loweredTurns(model: Model, space: Node, share: number): Lowered[] | null {
+function loweredTurns(model: Model, space: Node, share: number, stow: Stow): Lowered[] | null {
   if (share <= 0) return null;
   const swung = swungAt(share), led = ledAt(share);
   const joints = model.joints!;
@@ -188,6 +189,12 @@ function loweredTurns(model: Model, space: Node, share: number): Lowered[] | nul
   arms.forEach(([shoulder, wrist], index) => {
     turnedAbout(shoulder, space, LOWER.lift * led - LOWER.swing * swung, lowered[index].shoulder);
     turnedAbout(wrist, space, -LOWER.tip * led, lowered[index].wrist);
+    // The wrist parent is still in _parentTurn. Turn in the view's plane before the two-hand solve.
+    const cant = cantAt(stow, index === 0, share);
+    if (cant) {
+      _side.set(0, 0, 1).transformDirection(space.matrixWorld).applyQuaternion(_parentTurn);
+      lowered[index].wrist.premultiply(_swing.setFromAxisAngle(_side, cant));
+    }
   });
   return lowered;
 }
@@ -441,7 +448,7 @@ function poseHolding(model: Model, state: MapLeaves): void {
   const lies = layLeaves(state, fromScreen, aheadFor(state.wide), armsLayerOf(model), true);
   space.updateMatrixWorld(true);
   const holds = holdsOn(lies, state, holdsNow);
-  const down = loweredTurns(model, space, state.lowered);
+  const down = loweredTurns(model, space, state.lowered, state.stow);
   if (state.emptied) emptyHands(model);
   else handBack();
   if (down && holds.weight <= 0 && !state.emptied && LOWER.carry && model.lowerGrip?.held) {

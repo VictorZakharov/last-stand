@@ -14,6 +14,7 @@ import { WORLD_LAYER } from '../core/layers';
 import { canvasOf, ctx2d } from '../core/textures';
 import { FOLDS, leavesAt, type LeavesFold } from './villageMapFold';
 import { EDGE } from './villageMapPaper';
+import type { Stow } from '../entities/mapStow';
 
 /** What the map's own module says of the sheet each frame it's shown as a real one. */
 export interface MapLeaves {
@@ -24,6 +25,7 @@ export interface MapLeaves {
    *  (0..1: entities/heldMap.ts eases it),
    *  and whether it's put away (only once it's out of sight: from the owner, "weapon should not suddenly appear") */
   lowered: number;
+  stow: Stow;
   emptied: boolean;
   /** the flat sheet's width and height on the screen, as shares of the window's */
   wide: number;

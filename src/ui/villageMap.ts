@@ -21,6 +21,7 @@ import { FOLDS, leavesAt } from './villageMapFold';
 import { hideLeaves, leavesBeforeCamera, putLeavesAway, type MapLeaves } from './villageMapLeaves';
 import { BEHIND, PAPER } from './villageMapPaper';
 import { holdMap, mapHoldable } from '../entities/heldMap';
+import { raiseSpeed, stowFor } from '../entities/mapStow';
 
 /** the least gap between two names side by side, how far in a pointer stays from its name's corners, and the rounds
  *  names are pushed apart in (css px, at the reference layout's scale for the first two) */
@@ -280,6 +281,7 @@ function showAsPaper(handsOn: boolean, reduced: boolean, seen: number, flat: num
   const { sheet: unfolded, lowered, emptied } = handsShares(handsOn, reduced);
   const state: MapLeaves | null = !real ? null : {
     open: unfolded, fade: reduced ? open : null, lowered, emptied, seen, drawn: drawnAt, paper: PAPER,
+    stow: stowFor(G.player.gear, G.player.model),
     // (the world behind as dark as the flat sheet's backdrop will have it, less what that has laid on already)
     dim: handsOn ? 0 : 1 - (1 - BEHIND * open) / (1 - BEHIND * flat),
     wide: sheet.clientWidth / innerWidth, tall: sheet.clientHeight / innerHeight,
@@ -312,7 +314,9 @@ export function updateVillageMap(dt: number): void {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const handsOn = inHands();
   const time = reduced ? 0.25 : handsOn ? HELD_TIME + LOWER_TIME : FOLD_TIME;
-  open = Math.min(1, Math.max(0, open + (wanted ? 1 : -1) * dt / time));
+  const raising = !wanted && handsOn && !reduced && open <= LOWER_SHARE;
+  const speed = raising ? raiseSpeed(stowFor(G.player.gear, G.player.model), open / LOWER_SHARE) : 1;
+  open = Math.min(1, Math.max(0, open + (wanted ? 1 : -1) * dt * speed / time));
   root.classList.toggle('in-hands', handsOn && open > 0);
   if (!wanted && open === 0) {
     holdMap(null);
