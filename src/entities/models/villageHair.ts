@@ -8,7 +8,7 @@ import { mulberry } from '../../util';
 import { hairCard, type Head } from './head';
 import { part, type Joints } from './rig';
 import { lathe } from './shapes';
-import { sleeve } from './merchant';
+import { sleeve } from './villageFolds';
 
 type Person = Resident | 'linnet' | 'hob';
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);

@@ -13,6 +13,7 @@ import { PEOPLE } from '../data/neighbours';
 import type { Resident } from '../data/neighbourTalk';
 import { heroDetail } from '../entities/models/detail';
 import { FolkGait } from '../entities/models/folkGait';
+import { footShape } from '../entities/models/ik';
 import { VILLAGE_WALK } from '../entities/models/villageStride';
 import { bare, buildHand, poseHand, preloadHands } from '../entities/models/hands';
 import { buildNeck, handSkin, headSteps, readyHead } from '../entities/models/head';
@@ -114,7 +115,7 @@ function* make(id: Resident) {
   const pencil = part(shape.cylinder(0.004, 0.006, 0.169, 7), mats.boots, j.root);
   const rag = part(shape.roundedBox(0.146, 0.039, 0.116, 2, 0.016), mats.linen, j.root);
   part(shape.box(0.012, 0.04, 0.117), mats.trim, rag, 0.04, 0, 0);
-  const gait = new FolkGait(j, VILLAGE_WALK);
+  const gait = new FolkGait(j, footShape(j.ankleL, j.root), VILLAGE_WALK);
   const cup = new Node();
   j.root.add(cup);
   part(lathe([[0, 0], [0.057, 0], [0.058, 0.012], [0.063, 0.025], [0.059, 0.128],
