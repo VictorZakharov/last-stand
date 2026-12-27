@@ -1,19 +1,17 @@
 // Perrin copies two rows of names in the riders' register before re-inking the quill.
 import { KEEP_PLACES } from '../../data/castleKeep';
-import { Quat, Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
-import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
 import { clamp, smooth, TAU } from '../../util';
 import { swell } from './bound';
 import { fingertips, grip } from './fingertips';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
+import { Quill } from './quill';
 import type { Routine } from './routine';
 import { Volume } from './volume';
 
 const [x, z] = KEEP_PLACES.desk;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
-const up = new Vec3(0, 1, 0);
-const radius = 0.004;
 const forward = new Vec3(0, 0, -1);
 
 /** Two lines on the right leaf, lifting the point before returning to the left margin. */
@@ -87,13 +85,11 @@ export class Register {
   private readonly volume?: Volume;
   private readonly nib = new Vec3();
   private readonly axis = new Vec3();
-  private readonly elbow = new Vec3();
+  private readonly quill = new Quill();
   private readonly carry = new Vec3(-0.31, 1.095, 0.225);
   private atDesk = false;
   private returning = false;
   private readonly wrist = new Vec3();
-  private readonly offset = new Vec3();
-  private readonly inverse = new Quat();
 
   get occupied(): boolean {
     return !!this.volume?.occupied || this.leaf.occupied;
@@ -107,7 +103,7 @@ export class Register {
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
-    const { nib, axis, wrist, offset, elbow } = this;
+    const { nib, axis, wrist } = this;
     this.leaf.visible = action === 'turnPage';
     this.atDesk = action === 'write' || action === 'dip' || action === 'read' || action === 'trace'
       || action === 'smooth' || action === 'turnPage';
@@ -118,18 +114,17 @@ export class Register {
       const inspect = action === 'inspect' ? ease(u / 0.38) * ease((1 - u) / 0.38) : 0;
       // Turn across his chest, keeping the plume outboard and the nib in front of his eyes.
       axis.set(0.25 + 0.69 * Math.sin(inspect * 1.92), -0.87 + 1.95 * inspect,
-        0.5 - 0.58 * inspect).transformDirection(body.root.matrixWorld);
-      elbow.set(-0.3, 0.22, -1).transformDirection(body.root.matrixWorld);
+        0.5 - 0.58 * inspect - 0.23 * Math.sin(Math.PI * inspect)).transformDirection(body.root.matrixWorld);
+      this.quill.carry(body, inspect);
       doing.right = wrist.copy(this.carry);
       if (inspect) {
         wrist.x += (0.092 + 0.042 * Math.sin(TAU * u)) * inspect;
-        wrist.y += 0.282 * inspect;
+        wrist.y += 0.385 * inspect;
         wrist.z += 0.165 * inspect;
         doing.look = body.root.localToWorld(nib.copy(wrist)).addScaledVector(axis, 0.16);
       }
       return true;
     }
-    elbow.set(0.3, 0.22, 1);
     doing.lean = 0.405;
     doing.turn = 0.08;
     doing.look = nib;
@@ -155,8 +150,7 @@ export class Register {
       doing.lean = 0.29 + 0.078 * Math.sin(Math.PI * u);
     }
     this.page(body, action, u, doing);
-    fistReach(body.hands.R, axis, elbow, radius, offset);
-    wrist.copy(nib).addScaledVector(axis, -0.16 * body.root.scale.y).sub(offset);
+    this.quill.reach(body, nib, axis, wrist);
     doing.right = body.root.worldToLocal(wrist);
     if (action === 'write' && this.returning) {
       const reach = ease(u / 0.082);
@@ -188,17 +182,14 @@ export class Register {
     doing.left = body.root.worldToLocal(left);
   }
 
-  write(body: Body, { action }: Routine): void {
-    const { axis, pen, inverse, elbow } = this;
+  write(body: Body, { action, u }: Routine): void {
+    const { axis, pen } = this;
     pen.visible = true;
-    body.j.handR.getWorldQuaternion(inverse).invert();
-    pen.quaternion.setFromUnitVectors(up, axis).premultiply(inverse);
-    hold(body.hands.R, axis, radius, elbow);
-    seatHeld(body.hands.R, pen, radius);
+    this.quill.pose(body, pen, axis, 1);
     if (action === 'measure' || action === 'shelve') this.volume?.hand(body);
     if (!this.atDesk) return;
     if (action === 'turnPage') this.leaf.hands(body);
-    else restOn(body.hands.L, forward, this.surface);
+    else restOn(body.hands.L, forward, this.surface, action === 'write' ? ease(u / 0.065) : 1);
     if (action === 'trace') {
       // Follow one line with the index, lifting the other fingers off the lettering.
       const fingers = body.hands.L.f;

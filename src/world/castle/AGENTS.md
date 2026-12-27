@@ -297,6 +297,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   Marks before the click are negative. Without that option the direct click gets no unfolding time.
 - `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
+- `quill.ts` places the index and thumb on opposite sides of the shaft, with the middle finger below.
+  Isolde releases the pen once its tip settles in the ink. Perrin carries his with him. Rotate the grip
+  with the body on the walk and check the plume as well as the nib on the way to the window.
 - `register.ts` fits Perrin's nib and left palm to the curve shared with `openBook`. Measure his pen at
   local Y 0.16. The register opens toward +Z and its reader faces north, so the loose sheet starts at
   angle π. Reverse its bow through vertical and leave the spine fixed while carrying its near edge.

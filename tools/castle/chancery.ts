@@ -11,12 +11,15 @@ import { castleMats } from '../../src/world/castle/mats';
 import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { transitions } from './transitions';
+import { writingGrip } from './quill';
 
 export function paperwork(room: Node) {
   const isolde = room.getObjectByName('castle castellan')!;
   const paper = room.getObjectByName('gate returns')!;
   const letter = room.getObjectByName('duty orders')!;
   const pen = room.getObjectByName('writing quill')!;
+  const tripod = writingGrip(isolde, pen);
   const seal = room.getObjectByName('signet')!;
   const wax = room.getObjectByName('sealing wax')!;
   const pointer = room.getObjectByName('map pointer')!;
@@ -59,6 +62,7 @@ export function paperwork(room: Node) {
   }
   function sample() {
     const { action, phase } = isolde.userData;
+    tripod.sample(action === 'write' && phase >= 0.048 || action === 'read' && phase <= 0.32);
     if ((action === 'trace' && phase > 0.23) || action === 'turnPage') {
       support.localToWorld(point.set(0, -support.userData.length, 0));
       const height = point.y - support.userData.radius * size.setFromMatrixScale(support.matrixWorld).x - ink.y + 0.05;
@@ -164,6 +168,7 @@ export function paperwork(room: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
+    tripod.report(measured, faults);
     measured.push(`Pass road ${hits}/${following}, gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)} at ${where}, span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, rest ${rest.toFixed(4)}`);
     measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${edgeAt}, step handle ${handleStep.toFixed(3)}, tip ${tipStep.toFixed(3)}`);
     if (clear < 0 || knuckle > 0.006 || handleStep > 0.1 || tipStep > 0.105) faults.push('Pointer clearance or free hand');
@@ -201,6 +206,7 @@ export async function chancery() {
   for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'castellan'))) await wait;
   const isolde = group.getObjectByName('castle castellan')!;
   const work = paperwork(group);
+  const movement = transitions(isolde);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
   const pauses = new Set(['write', 'stamp', 'trace', 'turnPage']);
@@ -209,6 +215,7 @@ export async function chancery() {
     G.time = ++elapsed / 30;
     company.update(1 / 30, G.time);
     work.sample();
+    movement.sample(G.time);
   }
   for (let frame = 1; frame <= 26 * 30; frame++) {
     tick();
@@ -229,5 +236,6 @@ export async function chancery() {
   }
   if (pauses.size) faults.push('Skipped interruption');
   work.report(measured, faults);
+  movement.report(measured, faults);
   return { measured, faults };
 }

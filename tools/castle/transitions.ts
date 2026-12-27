@@ -84,8 +84,8 @@ export function transitions(node: Node) {
       if (!frames || !Number.isFinite(reach.value + bend.value + twist.value + skid.value)) faults.push('Missing motion for ' + name);
       if ((node.name === 'castle falconer' || node.name === 'castle stablehand') &&
           (reach.value > 95 || twist.value > 48 || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
-      if (node.name === 'castle quartermaster' && (reach.value > 110 || twist.value > 45 || bend.value > 76))
-        faults.push('Sword or cloth twisted the wrist');
+      if (['castle quartermaster', 'castle castellan', 'castle chronicler'].includes(node.name)
+          && (reach.value > 110 || twist.value > 45 || bend.value > 76)) faults.push('Wrist jump or bend for ' + name);
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
       if (distance > 5 && slipping > planted * 0.01) faults.push('Sliding feet for ' + name);
     },

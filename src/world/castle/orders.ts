@@ -1,14 +1,15 @@
 // Isolde at the castellan's table. Both the nib and the ledger are measured in the ward frame.
 import { PLACES } from '../../data/castle';
 import { groundAt } from '../../data/castlePlan';
-import { Vec3, type Node } from '../../engine/api/index.ts';
-import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
+import { fistReach, hold, loosen, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import { swell } from './bound';
 import { DESK, passRoad, POINTER } from './castellan';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
+import { Quill } from './quill';
 import { TurningPage, twoLines } from './register';
 import type { Routine } from './routine';
 
@@ -30,7 +31,10 @@ class MapWork {
   private readonly pointer: Node;
   private readonly tip = new Vec3();
   private readonly aim = new Vec3();
-  private readonly elbow = new Vec3(0.39, 0.51, 1);
+  private readonly elbow = new Vec3(-0.4, 0.37, 1);
+  private readonly across = new Vec3();
+  private readonly open = new Quat();
+  private curl = 0;
   private readonly shift = new Vec3();
   private readonly pivot = new Vec3();
   private held = false;
@@ -42,6 +46,7 @@ class MapWork {
   reach(body: Body, u: number, left: Vec3, doing: Doing): boolean {
     const { tip, aim, pivot, shift, elbow } = this;
     const catchUp = ease(u / 0.11) * ease((1 - u) / 0.11);
+    this.curl = catchUp;
     const carry = ease((u - 0.12) / 0.1) * ease((0.88 - u) / 0.1);
     const over = ease((u - 0.2) / 0.125) * ease((0.8 - u) / 0.125);
     const lower = ease((u - 0.29) / 0.065) * ease((0.71 - u) / 0.065);
@@ -53,7 +58,8 @@ class MapWork {
     pivot.copy(grip).y += carry * 0.156;
     aim.subVectors(tip, pivot).normalize();
     pivot.copy(tip).addScaledVector(aim, -POINTER.length);
-    fistReach(body.hands.L, aim, elbow, POINTER.radius, shift);
+    // Thumb towards the handle end, with the palm over the rod.
+    fistReach(body.hands.L, this.across.copy(aim).negate(), elbow, POINTER.radius, shift);
     left.lerp(pivot.sub(shift), catchUp).y += 0.095 * Math.sin(Math.PI * catchUp);
     doing.left = body.root.worldToLocal(left);
     doing.look = tip;
@@ -64,9 +70,15 @@ class MapWork {
   }
 
   hands(body: Body): void {
-    const { pointer, aim, elbow } = this;
+    const { pointer, aim, elbow, curl, open } = this;
+    const hand = body.hands.L;
+    open.copy(hand.vis.quaternion);
+    hold(hand, this.across, POINTER.radius, elbow);
+    if (curl < 1) {
+      hand.vis.quaternion.slerp(open, 1 - curl);
+      loosen(hand, 0.72 * (1 - curl));
+    }
     if (this.held) {
-      hold(body.hands.L, aim, POINTER.radius, elbow);
       seatHeld(body.hands.L, pointer, POINTER.radius);
       pointer.parent!.worldToLocal(body.j.handL.localToWorld(pointer.position));
       pointer.quaternion.setFromUnitVectors(up, aim);
@@ -83,6 +95,11 @@ export class Orders {
   private readonly leaf: TurningPage;
   private turning = false;
   private readonly pen: Node;
+  private readonly quill = new Quill();
+  private writing = false;
+  private pinch = 0;
+  private sealGrip = 0;
+  private readonly open = new Quat();
   private readonly seal: Node;
   private readonly wax: Node;
   private readonly star: Node;
@@ -100,6 +117,7 @@ export class Orders {
   private readonly surface = { at: new Vec3(x - 0.125, y + swell(0.5), z + 0.104), normal: up };
   private readonly edge = { at: spot([0.586, 0.446], 0), normal: up };
   private resting = 0;
+  private support = 0;
 
   constructor(body: Body, ward: Node) {
     this.map = new MapWork(ward);
@@ -126,6 +144,9 @@ export class Orders {
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
     if (this.occupied) this.park();
     this.occupied = false;
+    this.writing = action === 'write' || action === 'read';
+    this.support = action === 'write' ? ease(u / 0.065) : 1;
+    this.sealGrip = action === 'stamp' ? ease(Math.min(u, 1 - u) / 0.08) : 0;
     this.leaf.visible = this.turning = action === 'turnPage';
     this.tracing = action === 'trace';
     if (!this.tracing && !this.turning && action !== 'write' && action !== 'read' && action !== 'stamp') return false;
@@ -166,6 +187,7 @@ export class Orders {
     const stamping = this.tool === this.seal;
     this.radius = stamping ? 0.017 : 0.004;
     if (action === 'write') {
+      this.pinch = ease((u - 0.016) / 0.03);
       twoLines(point, u, x, y, z, 0.25);
       axis.copy(writing);
       if (u < 0.088) {
@@ -180,9 +202,11 @@ export class Orders {
     } else if (action === 'read') {
       // Set the nib back in the ink. Check the totals before moving to the signet.
       twoLines(point, 1, x, y, z, 0.25);
-      const put = ease(u / 0.32);
-      point.lerp(ink, put).y += 0.097 * Math.sin(Math.PI * put);
+      const put = ease((u - 0.042) / 0.224);
+      const lift = ease(u / 0.094) * ease((0.32 - u) / 0.098);
+      point.lerp(ink, put).y += 0.082 * lift;
       axis.copy(writing).lerp(parked, put).normalize();
+      this.pinch = ease((0.415 - u) / 0.087);
       gaze.set(x + 0.146 * Math.cos(u * Math.PI * 3), y, z + 0.085);
       if (u > 0.32) this.tool = undefined;
     } else {
@@ -199,17 +223,19 @@ export class Orders {
       if (u < 0.08 || u > 0.92) this.tool = undefined;
     }
     this.occupied = !!this.tool;
-    elbow.set(stamping ? -0.32 : 0.3, 0.22, 1);
-    fistReach(body.hands.R, axis, elbow, this.radius, offset);
-    wrist.copy(point).addScaledVector(axis, -(stamping ? 0.084 : 0.16) * body.root.scale.y).sub(offset);
-    if (action === 'read') wrist.y += 0.085 * ease((u - 0.33) / 0.19);
-    if (stamping) {
+    if (!stamping) {
+      this.quill.reach(body, point, axis, wrist);
+      const clear = action === 'read' ? ease((u - 0.39) / 0.22) : 1 - this.pinch;
+      wrist.y += 0.05 * clear;
+      wrist.z += 0.096 * clear;
+      if (action === 'read') this.release.copy(wrist);
+    } else {
+      elbow.set(-0.32, 0.22, 1);
+      fistReach(body.hands.R, axis, elbow, this.radius, offset);
+      wrist.copy(point).addScaledVector(axis, -0.084 * body.root.scale.y).sub(offset);
       const approach = ease(u / 0.08);
-      if (approach < 1) {
-        fistReach(body.hands.R, parked, elbow.set(0.3, 0.22, 1), 0.004, offset);
-        wrist.lerp(this.release.copy(this.pen.position).sub(offset), 1 - approach);
-      }
-      wrist.y += 0.085 * (1 - approach + ease((u - 0.92) / 0.08));
+      wrist.lerp(this.release, 1 - approach);
+      wrist.y += 0.085 * (Math.sin(Math.PI * approach) + ease((u - 0.92) / 0.08));
     }
     doing.right = body.root.worldToLocal(wrist);
     doing.left = body.root.worldToLocal(this.left);
@@ -218,15 +244,23 @@ export class Orders {
 
   hands(body: Body): void {
     const { tool, axis, elbow, radius } = this;
-    if (tool) {
-      tool.quaternion.setFromUnitVectors(up, axis);
-      hold(body.hands.R, axis, radius, elbow);
-      seatHeld(body.hands.R, tool, radius);
-      body.j.handR.localToWorld(tool.position);
+    if (this.writing) this.quill.pose(body, tool, axis, this.pinch);
+    else if (this.sealGrip) {
+      const hand = body.hands.R;
+      this.open.copy(hand.vis.quaternion);
+      hold(hand, axis, radius, elbow);
+      if (tool) {
+        tool.quaternion.setFromUnitVectors(up, axis);
+        seatHeld(hand, tool, radius);
+        body.j.handR.localToWorld(tool.position);
+      } else {
+        hand.vis.quaternion.slerp(this.open, 1 - this.sealGrip);
+        loosen(hand, 0.72 * (1 - this.sealGrip));
+      }
     }
     if (this.tracing) this.map.hands(body);
     else if (this.turning) this.leaf.hands(body);
-    else restOn(body.hands.L, forward, this.surface);
+    else restOn(body.hands.L, forward, this.surface, this.support);
     if (this.resting) restOn(body.hands.R, forward, this.edge, this.resting);
   }
 }
