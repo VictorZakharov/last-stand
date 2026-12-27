@@ -340,21 +340,14 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     quill.add(plume);
     feather(plume, mats, [V(-0.02, 0, 0), V(0.09, 0.006, 0), V(0.18, 0.022, 0), V(0.27, 0.052, 0)], 0.017);
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
-    const leaf = turningLeaf(body.root, mats, inside ? 0.3 : 0.246, inside ? 0.42 : 0.35, inside);
+    turningLeaf(body.root, mats, inside ? 0.3 : 0.25, inside ? 0.42 : 0.36, true);
     if (id === 'chronicler') return null; // Register handles his pen and leaf for the whole round.
-    const scale = body.root.scale.y;
-    leaf.position.set(0, 0.933 / scale, 0.64 / scale);
     const stamp = gripped(j.handR, hands.R, 0.017, 0.2);
     stamp.name = 'signet';
     put(stamp, shapes.cylinder(0.017, 0.018, 0.142, 10), mats.timber);
     put(stamp, shapes.sphere(0.024, 10, 7), mats.leather, 0, -0.073);
     put(stamp, shapes.cylinder(0.03, 0.023, 0.024, 12), mats.gold, 0, 0.072);
-    const inspect = keyRing(body, mats, false);
-    return (t, speed, deed, dt, routine) => {
-      leaf.visible = routine.action === 'turnPage';
-      if (leaf.visible) leaf.rotation.z = routine.u * Math.PI;
-      inspect(t, speed, deed, dt, routine);
-    };
+    return keyRing(body, mats, false);
   } else if (id === 'quartermaster') {
     // (the sword he's at, held across him by its hilt)
     const sword = gripped(j.handL, hands.L, 0.014, 1.2, 1.1);

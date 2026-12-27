@@ -1,7 +1,7 @@
 // The castellan's desk, isolated for short rounds and sampled again with the whole ward.
 import { CASTLE_FOLK } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
-import { Node, Raycaster, Vec3, World } from '../../src/engine/api/index.ts';
+import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -22,6 +22,16 @@ export function paperwork(room: Node) {
   const star = room.getObjectByName('pressed star')!;
   const middle = isolde.getObjectByName('left middle fingertip')!;
   const size = new Vec3();
+  const leaf = isolde.getObjectByName('turning leaf')! as Mesh;
+  const vertices = leaf.geometry.attributes.position;
+  const fingers = ['index', 'thumb'].map(name => isolde.getObjectByName('left ' + name + ' fingertip')!);
+  const edge = new Vec3();
+  let corner = -1;
+  for (let i = 0; i < vertices.count; i++) {
+    if (Math.abs(vertices.getX(i) - 0.125) < 0.001 && vertices.getZ(i) < -0.179) corner = i;
+  }
+  if (corner < 0) throw Error('No near edge on the duty sheet');
+  let carried = 0, slip = 0, start = 0, end = 0, flat = 0, at = '';
   let marked = 0, premature = false, hovering = 0;
   const ink = wax.getWorldPosition(new Vec3());
   ink.x += DESK.ink[0] - DESK.wax[0];
@@ -39,6 +49,26 @@ export function paperwork(room: Node) {
   }
   function sample() {
     const { action, phase } = isolde.userData;
+    if (action === 'turnPage' && leaf.visible) {
+      leaf.localToWorld(edge.set(vertices.getX(corner), vertices.getY(corner), vertices.getZ(corner)));
+      if (phase < 0.2 || phase > 0.8) {
+        point.copy(edge).z -= 0.003;
+        flat = Math.max(flat, Math.abs(above(paper)));
+      }
+      if (phase >= 0.23 && phase <= 0.77) {
+        carried++;
+        if (phase < 0.25) start = edge.x;
+        if (phase > 0.75) end = edge.x;
+        for (const finger of fingers) {
+          finger.localToWorld(point.set(0, -finger.userData.length, 0));
+          const error = Math.abs(point.distanceTo(edge) - finger.userData.radius * size.setFromMatrixScale(finger.matrixWorld).x);
+          if (error > slip) {
+            slip = error;
+            at = finger.name + ' ' + phase.toFixed(2);
+          }
+        }
+      }
+    }
     for (const { tool, previous, tip } of tools) {
       tool.localToWorld(here.set(0, tip, 0));
       if (previous.lengthSq() && previous.distanceTo(here) > jump) {
@@ -89,6 +119,8 @@ export function paperwork(room: Node) {
     measured.push(`Seal off center ${miss.toFixed(4)} m, wax gap ${depth.toFixed(4)} m, max step ${jump.toFixed(3)} m ${when}`);
     measured.push(`Quill returned to the ink ${parked}/${visits}`);
     measured.push(`Printed star ${marked}, supporting finger gap ${hovering.toFixed(4)} m`);
+    measured.push(`Duty sheet ${carried}, travel ${(start - end).toFixed(3)}, seated ${flat.toFixed(4)}, slip ${slip.toFixed(4)} m ${at}`);
+    if (carried < 60 || Math.abs(start - end - 0.25) > 0.004 || slip > 0.006 || flat > 0.003) faults.push('Loose duty sheet');
     if (premature || marked < 25 || hovering > 0.008) faults.push('Seal impression or supporting hand');
     if (visits < 120 || parked !== visits) faults.push('Missing quill or quill in hand away from desk');
     if (miss > 0.003 || depth > 0.002 || jump > 0.07) faults.push('Loose tool or seal off wax');
@@ -117,7 +149,7 @@ export async function chancery() {
   const work = paperwork(group);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
-  const pauses = new Set(['write', 'stamp']);
+  const pauses = new Set(['write', 'stamp', 'turnPage']);
   let elapsed = 0;
   function tick() {
     G.time = ++elapsed / 30;

@@ -26,14 +26,63 @@ export function twoLines(nib: Vec3, u: number, x: number, y: number, z: number, 
   nib.set(x + across, y + swell(across / width) + raise, z + down);
 }
 
+/** A flexible right leaf on a spread facing south, with the left thumb and finger following its near edge. */
+export class TurningPage {
+  private readonly leaf: Mesh;
+  private readonly target = new Vec3();
+  private previous = -1;
+  private pinching = 0;
+
+  constructor(body: Body, private readonly spine: Vec3, private readonly width: number, private readonly depth: number) {
+    this.leaf = body.root.getObjectByName('turning leaf')! as Mesh;
+    this.leaf.scale.setScalar(1 / body.root.scale.y);
+  }
+
+  set visible(on: boolean) { this.leaf.visible = on; }
+  get occupied(): boolean { return this.leaf.visible && this.pinching > 0; }
+
+  hands(body: Body): void {
+    fingertips(body.hands.L, forward, this.pinching);
+  }
+
+  move(body: Body, u: number, left: Vec3, gaze: Vec3, doing: Doing): void {
+    const { leaf } = this;
+    const scale = body.root.scale.y * body.hands.L.vis.scale.x;
+    // The reader faces north. Pick up the near edge of the right page and
+    // carry it over the spine, releasing it only once it lies on the left.
+    const hold = ease(u / 0.215) * ease((1 - u) / 0.215);
+    const turn = ease((u - 0.23) / 0.54);
+    this.pinching = ease((u - 0.12) / 0.095) * ease((0.88 - u) / 0.095);
+    body.root.worldToLocal(leaf.position.set(this.spine.x, this.spine.y + 0.008, this.spine.z));
+    leaf.rotation.z = (1 - turn) * Math.PI;
+    // Flatten through vertical and reverse the curvature on the other side.
+    // Both ends match the printed spread, including the hollow at the spine.
+    const bend = Math.cos(leaf.rotation.z);
+    if (this.previous !== turn) {
+      this.previous = turn;
+      const { geometry } = leaf;
+      const { position } = geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        position.setY(i, bend * (swell(position.getX(i) / this.width) - swell(0)));
+      }
+      position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      geometry.attributes.normal.needsUpdate = true;
+    }
+    leaf.localToWorld(gaze.set(this.width / 2, bend * (swell(0.5) - swell(0)), -this.depth / 2));
+    this.target.set(grip.x, -grip.z, -grip.y).multiplyScalar(scale).add(gaze);
+    left.lerp(this.target, hold).y += 0.086 * Math.sin(Math.PI * hold);
+    doing.turn = 0.08 - 0.44 * hold * (1 - turn);
+    doing.lean += 0.088 * hold;
+  }
+}
+
 export class Register {
   private readonly pen: Node;
-  private readonly leaf: Mesh;
+  private readonly leaf: TurningPage;
   private readonly left = new Vec3();
   private readonly surface = { at: new Vec3(), normal: new Vec3() };
   private readonly gaze = new Vec3();
-  private pinching = 0;
-  private previous = -1;
 
   private readonly volume?: Volume;
   private readonly nib = new Vec3();
@@ -47,15 +96,14 @@ export class Register {
   private readonly inverse = new Quat();
 
   get occupied(): boolean {
-    return !!this.volume?.occupied || (this.leaf.visible && this.pinching > 0);
+    return !!this.volume?.occupied || this.leaf.occupied;
   }
 
   constructor(body: Body, room: Node) {
     const book = room.getObjectByName('riders volume');
     if (book) this.volume = new Volume(book as Mesh);
     this.pen = body.root.getObjectByName('writing quill')!;
-    this.leaf = body.root.getObjectByName('turning leaf')! as Mesh;
-    this.leaf.scale.setScalar(1 / body.root.scale.y);
+    this.leaf = new TurningPage(body, new Vec3(x, 0.893, z + 0.2), 0.3, 0.42);
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
@@ -121,7 +169,7 @@ export class Register {
   }
 
   private page(body: Body, action: Routine['action'], u: number, doing: Doing): void {
-    const { leaf, left, surface } = this;
+    const { left, surface } = this;
     const scale = body.root.scale.y * body.hands.L.vis.scale.x;
     const pass = Math.sin(Math.PI * u);
     const across = action === 'smooth' ? 0.077 + 0.158 * pass
@@ -136,34 +184,7 @@ export class Register {
       this.gaze.x = x + 0.139 + 0.079 * Math.sin(TAU * 2 * u);
       this.gaze.z = z + 0.283 + 0.026 * ease((u - 0.45) / 0.1);
     }
-    if (action === 'turnPage') {
-      // The reader faces north. Pick up the near edge of the right page and
-      // carry it over the spine, releasing it only once it lies on the left.
-      const hold = ease(u / 0.215) * ease((1 - u) / 0.215);
-      const turn = ease((u - 0.23) / 0.54);
-      this.pinching = ease((u - 0.12) / 0.095) * ease((0.88 - u) / 0.095);
-      body.root.worldToLocal(leaf.position.set(x, 0.901, z + 0.2));
-      leaf.rotation.z = (1 - turn) * Math.PI;
-      // Flatten through vertical and reverse the curvature on the other side.
-      // Both ends match the printed spread, including the hollow at the spine.
-      const bend = Math.cos(leaf.rotation.z);
-      if (this.previous !== turn) {
-        this.previous = turn;
-        const { geometry } = leaf;
-        const { position } = geometry.attributes;
-        for (let i = 0; i < position.count; i++) {
-          position.setY(i, bend * (swell(position.getX(i) / 0.3) - swell(0)));
-        }
-        position.needsUpdate = true;
-        geometry.computeVertexNormals();
-        geometry.attributes.normal.needsUpdate = true;
-      }
-      leaf.localToWorld(this.gaze.set(0.15, bend * (swell(0.5) - swell(0)), -0.21));
-      this.offset.set(grip.x, -grip.z, -grip.y).multiplyScalar(scale).add(this.gaze);
-      left.lerp(this.offset, hold).y += 0.086 * Math.sin(Math.PI * hold);
-      doing.turn = 0.08 - 0.44 * hold * (1 - turn);
-      doing.lean += 0.088 * hold;
-    }
+    if (action === 'turnPage') this.leaf.move(body, u, left, this.gaze, doing);
     doing.left = body.root.worldToLocal(left);
   }
 
@@ -176,7 +197,7 @@ export class Register {
     seatHeld(body.hands.R, pen, radius);
     if (action === 'measure' || action === 'shelve') this.volume?.hand(body);
     if (!this.atDesk) return;
-    if (action === 'turnPage') fingertips(body.hands.L, forward, this.pinching);
+    if (action === 'turnPage') this.leaf.hands(body);
     else restOn(body.hands.L, forward, this.surface);
     if (action === 'trace') {
       // Follow one line with the index, lifting the other fingers off the lettering.

@@ -9,7 +9,7 @@ import { swell } from './bound';
 import { DESK } from './castellan';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
-import { twoLines } from './register';
+import { TurningPage, twoLines } from './register';
 import type { Routine } from './routine';
 
 const x = PLACES.table.x + 0.38, z = PLACES.table.z + DESK.out + 0.2;
@@ -23,6 +23,8 @@ const writing = new Vec3(-0.35, -1, -0.39).normalize();
 const up = new Vec3(0, 1, 0), forward = new Vec3(0, 0, -1);
 
 export class Orders {
+  private readonly leaf: TurningPage;
+  private turning = false;
   private readonly pen: Node;
   private readonly seal: Node;
   private readonly wax: Node;
@@ -41,6 +43,7 @@ export class Orders {
   private readonly surface = { at: new Vec3(x - 0.125, y + swell(0.5), z + 0.104), normal: up };
 
   constructor(body: Body, ward: Node) {
+    this.leaf = new TurningPage(body, new Vec3(x, y, z), 0.25, 0.36);
     this.pen = body.root.getObjectByName('writing quill')!;
     this.seal = body.root.getObjectByName('signet')!;
     this.wax = ward.getObjectByName('sealing wax')!;
@@ -63,13 +66,24 @@ export class Orders {
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
     if (this.occupied) this.park();
     this.occupied = false;
-    if (action !== 'write' && action !== 'read' && action !== 'stamp') {
-      return false;
-    }
+    this.leaf.visible = this.turning = action === 'turnPage';
+    if (!this.turning && action !== 'write' && action !== 'read' && action !== 'stamp') return false;
     const { axis, point, offset, wrist, elbow, gaze } = this;
     doing.lean = 0.39;
     doing.turn = 0.08;
     doing.look = gaze;
+    const scale = body.root.scale.y * body.hands.L.vis.scale.x;
+    this.left.copy(this.surface.at).y += 0.043 * scale;
+    this.left.z += 0.104 * scale;
+    doing.gripped = true;
+    if (this.turning) {
+      this.tool = undefined;
+      gaze.copy(this.surface.at);
+      this.leaf.move(body, u, this.left, gaze, doing);
+      this.occupied = this.leaf.occupied;
+      doing.left = body.root.worldToLocal(this.left);
+      return true;
+    }
     this.tool = action === 'stamp' ? this.seal : this.pen;
     const stamping = this.tool === this.seal;
     this.radius = stamping ? 0.017 : 0.004;
@@ -120,11 +134,7 @@ export class Orders {
       wrist.y += 0.085 * (1 - approach + ease((u - 0.92) / 0.08));
     }
     doing.right = body.root.worldToLocal(wrist);
-    const scale = body.root.scale.y * body.hands.L.vis.scale.x;
-    this.left.copy(this.surface.at).y += 0.043 * scale;
-    this.left.z += 0.104 * scale;
     doing.left = body.root.worldToLocal(this.left);
-    doing.gripped = true;
     return true;
   }
 
@@ -136,6 +146,7 @@ export class Orders {
       seatHeld(body.hands.R, tool, radius);
       body.j.handR.localToWorld(tool.position);
     }
-    restOn(body.hands.L, forward, this.surface);
+    if (this.turning) this.leaf.hands(body);
+    else restOn(body.hands.L, forward, this.surface);
   }
 }
