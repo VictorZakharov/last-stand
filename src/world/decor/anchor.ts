@@ -48,6 +48,6 @@ export const model: DecorModel = g => {
   for (const s of [-1, 1]) {
     bar(F.brass, [s*14, 179, 0], [s*23, 179, 0], 12);
     for (const x of [18, 58, 75]) oval(F.pewter, [s*x, 179, 11], 2.5);
-    trace(F.brass, [[s*6, 36, 13], [s*32, 42, 12], [s*60, 55, 10], [s*79, 73, 9], [s*90, 96, 7]], 1.6);
+    trace(F.brass, [[s*6, 36, 13], [s*32, 42, 13.4], [s*60, 55, 11.4], [s*79, 73, 10.4], [s*90, 96, 7]], 1.6);
   }
 };

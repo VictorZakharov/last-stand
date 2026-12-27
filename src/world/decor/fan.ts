@@ -11,7 +11,7 @@ export const model: DecorModel = g => {
     bar(F.walnut, at(0, 0), at(139, 0), 3);
     const [x, y] = at(102, 0);
     block(i%2 ? F.velvetRed : F.garnet, [x, y-36, i%2 ? 1 : -1], 17, 72, 4).rotation.z = -a;
-    bar(F.gold, at(66, 4), at(140, 4), 1.5);
+    bar(F.gold, at(66, 4.4), at(140, 4.4), 1.5);
     oval(F.gold, at(125, 4), 6, 7, 2);
     if (i < 10) {
       for (const r of [68, 73, 117, 135]) {

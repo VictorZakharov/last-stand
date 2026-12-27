@@ -20,7 +20,7 @@ export function model(g: Node, M: Mats): void {
   // (the foot: a turned walnut base with a brass band, a baluster column up to the horizon's cross)
   part(g, turned([[0, 0], [0.09, 0], [0.095, 0.008], [0.09, 0.016], [0.06, 0.024], [0.04, 0.04], [0.026, 0.056], [0.03, 0.07],
     [0.022, 0.086], [0.014, 0.11], [0, 0.11]], 28), F.walnut);
-  ring(g, 0.092, 0.0035, F.brass, [0, 0.01, 0]);
+  ring(g, 0.0945, 0.0035, F.brass, [0, 0.01, 0]);
   ring(g, 0.03, 0.004, F.brass, [0, 0.07, 0]);
   // (the horizon ring and three scrolled legs from the column's top out to it)
   const horizon = MIDDLE - 0.025;

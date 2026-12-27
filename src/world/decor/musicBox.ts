@@ -54,7 +54,7 @@ export function model(g: Node, M: Mats): void {
   // (the comb: a steel block before the cylinder screwed to the bedplate, its teeth reaching back under it, longest at
   // the bass end)
   const combZ = drumZ + DRUM.r + 0.024, combTop = axle - DRUM.r + 0.001;
-  slab(g, DRUM.long - 0.006, combTop - bed, 0.012, [drumX, bed, combZ], F.steel);
+  slab(g, DRUM.long - 0.006, combTop - bed - 0.003, 0.012, [drumX, bed + 0.003, combZ], F.steel);
   const pitch = (DRUM.long - 0.012) / TEETH.count;
   for (let k = 0; k < TEETH.count; k++) {
     const long = 0.026 - (k / TEETH.count) * 0.006;
@@ -66,7 +66,7 @@ export function model(g: Node, M: Mats): void {
   part(g, shapes.cylinder(0.017, 0.017, 0.018, 28).rotateZ(Math.PI / 2), S.brass, [barrelX, bed + 0.019, drumZ + 0.005]);
   part(g, shapes.cylinder(0.019, 0.019, 0.003, 28).rotateZ(Math.PI / 2), S.brass, [barrelX + 0.01, bed + 0.019, drumZ + 0.005]);
   const fanX = drumX + DRUM.long / 2 + 0.024;
-  line(g, [fanX, bed, combZ - 0.01], [fanX, top + 0.006, combZ - 0.01], 0.0022, F.steel, 6);
+  line(g, [fanX, bed + 0.003, combZ - 0.01], [fanX, top + 0.006, combZ - 0.01], 0.0022, F.steel, 6);
   part(g, shapes.box(0.026, 0.009, 0.0012), S.brass, [fanX, top + 0.006, combZ - 0.01]);
   // (the key: a brass shaft out of the case's right side, a butterfly grip on it)
   const keyY = base + BOX.high * 0.45;

@@ -7,46 +7,12 @@ import { boundsOf, DoubleSide, LitMaterial, Material, Mesh, Node, Raycaster, Vec
 import { DECOR_IDS, type DecorId } from '../../../src/data/decor';
 import { unmergedPiece } from '../../../src/world/homeDecor';
 import { facingOf, partsOf } from './windingParts';
-import { overlapsOf } from './coplanar';
+import { drawnOf, nameOf, overlapping, type Drawn } from './decorOverlaps';
+export { drawnOf, type Drawn } from './decorOverlaps';
 import type { Findings } from './decorStand';
 
-/** the least area two parts may lie on each other before it's a flicker seen (m²: 0.2 mm square) */
-const SEEN_AREA = 4e-8;
 /** the overlaps named a piece at most */
 const NAMED = 4;
-
-/** A piece's parts: their meshes' triangles in its frame (nine numbers each) and each triangle's mesh. */
-export interface Drawn {
-  meshes: Mesh[];
-  triangles: number[];
-  owners: number[];
-}
-
-/** Every mesh of `root` and its triangles in `root`'s frame. */
-export function drawnOf(root: Node): Drawn {
-  root.updateMatrixWorld(true);
-  const toRoot = root.matrixWorld.clone().invert();
-  const drawn: Drawn = { meshes: [], triangles: [], owners: [] };
-  root.traverse((object) => {
-    const mesh = object as Mesh;
-    if (!mesh.isMesh) return;
-    const owner = drawn.meshes.push(mesh) - 1;
-    const toPiece = mesh.matrixWorld.clone().premultiply(toRoot);
-    const position = mesh.geometry.attributes.position;
-    const index = mesh.geometry.index;
-    const count = index ? index.count : position.count;
-    const corner = new Vec3();
-    for (let i = 0; i < count; i++) {
-      corner.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(toPiece);
-      drawn.triangles.push(corner.x, corner.y, corner.z);
-      if (i % 3 === 2) drawn.owners.push(owner);
-    }
-  });
-  return drawn;
-}
-
-/** A material's name in a line: its colour. */
-const nameOf = (material: Material): string => `#${(material as LitMaterial).color?.getHexString() ?? '?'}`;
 
 /** The parts of `drawn` wound inside out on a one-sided material, each named by its colour and where it is. */
 function insideOut(drawn: Drawn): string[] {
@@ -115,21 +81,6 @@ function backsShown(root: Node, drawn: Drawn): string[] {
       found.push(`${nameOf(material)} at ${box.toArray().map((v: number) => v.toFixed(1)).join(', ')} cm`);
     }
   });
-  return found;
-}
-
-/** The pairs of parts in different materials lying on each other, each named by its colours, area and where. */
-function overlapping(drawn: Drawn): string[] {
-  const found: string[] = [];
-  for (const overlap of overlapsOf(drawn.triangles, drawn.owners)) {
-    // (a pair found from the later part's side alone goes unread: 13 curios have some, #1838)
-    if (overlap.area < SEEN_AREA || overlap.a > overlap.b) continue;
-    const a = drawn.meshes[overlap.a].material as Material;
-    const b = drawn.meshes[overlap.b].material as Material;
-    if (a === b) continue;
-    const at = overlap.at.map((v) => (v * 100).toFixed(1)).join(', ');
-    found.push(`${nameOf(a)} on ${nameOf(b)} (${(overlap.area * 1e6).toFixed(1)} mm² at ${at} cm)`);
-  }
   return found;
 }
 

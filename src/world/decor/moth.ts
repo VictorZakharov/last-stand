@@ -95,7 +95,7 @@ export const model: DecorModel = g => {
   for (let i = 0; i < 7; i++) {
     const w = 5+i*.93;
     oval(F.jade, [0, 90+i*8, 4], w, 7, w, 0, 10);
-    oval(F.gold, [0, 92+i*8, 4], w+.5, 2, w+.5, 0, 10);
+    oval(F.gold, [0, 92+i*8, 5], w+.5, 2, w+.5, 0, 10);
   }
   oval(F.pearl, [0, 155, 5], 13, 22, 13);
   for (let i = -3; i <= 3; i++) {
