@@ -15,6 +15,7 @@ import { banner, lampPost } from './fittings';
 import { fine } from './joinery';
 import { add, at, drum, light, nook, pole, type Yard } from './kit';
 import { kitchen } from './kitchenYard';
+import { kitchenStores } from './kitchenStores';
 import { mews } from './mews';
 import { training } from './sand';
 import type { Scenery } from './scenery';
@@ -123,7 +124,11 @@ export function* furnishYard(yard: Yard, scenery?: Scenery): Generator<void | Pr
   yield;
   const birds = scenery && (yield* scenery('mews', group, mats));
   if (birds) yard.obstacles.push(...birds.obstacles);
-  else mews(yard);
+  else {
+    yield* kitchenStores(yard);
+    yield;
+    mews(yard);
+  }
   yield;
   yield* tableSteps(yard);
   yield;

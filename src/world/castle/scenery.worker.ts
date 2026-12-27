@@ -20,6 +20,7 @@ import type { Part, Pieces } from './scenery';
 import { bowyer, dyer, orders, provisions, supplies, wagon } from './stalls';
 import { cornerTower } from './towers';
 import type { GreenMats } from './greenery';
+import { kitchenStores } from './kitchenStores';
 import { mews } from './mews';
 import { training } from './sand';
 import { smithy } from './smithy';
@@ -110,6 +111,7 @@ function build(part: Part): Pieces {
   } else if (part === 'court') {
     for (const make of [watchFire, well, smithy, stable, training]) make(yard);
   } else if (part === 'mews') {
+    for (const _ of kitchenStores(yard)) { /* static stores and oven */ }
     mews(yard);
   } else if (part === 'woods') {
     for (const _ of woods(yard, mats as CastleMats & GreenMats)) { /* no flowers or moving parts */ }

@@ -391,6 +391,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   in each room, including separate copies of each livery.
 - `rushMat.ts`: a mat is one plait wound round, its seams dark in its vertices. In squares it read as tiles, in strips as decking.
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
+  Build the stores and bread oven before the mews in both paths. Use coals.ts for logs in workers, as
+  hearths.ts imports the live fire. The six bunches of herbs alone once took 26 ms on the page.
   The court starts with the watch fire and well. Leave the flame, smoke and light on the page.
   Walls then garden masonry share one, court, towers, market, mews and woods another, terrain then gates then quarters the third.
   Pack the keep exterior with quarters and restore its root for the swinging door and banners built on the page.

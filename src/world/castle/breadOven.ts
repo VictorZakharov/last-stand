@@ -5,7 +5,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
 import { loaf } from './food';
-import { log } from './hearths';
+import { log } from './coals';
 import { board, fine, framed, SECTIONS, trim } from './joinery';
 import { PLACES } from '../../data/castle';
 import { add, nook, pole, stand, type Yard } from './kit';

@@ -129,7 +129,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
   arch.position.set(WAY_BACK.x, LANDING_HIGH, WAY_BACK.z);
-  archLanding(group, mats);
+  yield* archLanding(group, mats);
   arch.rotation.y = WAY_BACK.facing;
   keepApart(arch, true);
   obstacles.push(...archObstacles(WAY_BACK));

@@ -8,22 +8,19 @@ import { buildFire } from '../fire';
 import { boulderGeo } from '../props';
 import { keepApart } from '../rooms';
 import { walkedPast } from '../solids';
-import { breadOven } from './breadOven';
-import { cabbage, cheese, ham, herbs, loaf, onions } from './food';
+import { cabbage } from './food';
 import type { Planting } from './greenery';
 import { log } from './hearths';
 import { board, fine, framed } from './joinery';
 import { add, at, nook, pole, stand, type Yard } from './kit';
-import { workbench } from './kitchenPieces';
 import type { CastleMats } from './mats';
-import { barrel, openSack, sack } from './stores';
-import { basket, bent, chain, jug, mug, vessel } from './wares';
+import { bent, chain, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const COOK_LIGHT = { color: 0xff8a40, intensity: 2.2, reach: 5 };
 
 /** The pot on its tripod, its broth at 0.77: a banded belly on a bail, the chain up to the legs' ring, stones round the fire. */
-function pot(node: Node, mats: CastleMats): void {
+function* pot(node: Node, mats: CastleMats): Generator<void> {
   const rng = mulberry(17);
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * k) / 3 + 0.6;
@@ -41,18 +38,23 @@ function pot(node: Node, mats: CastleMats): void {
     pole(node, V(Math.cos(angle) * 0.2, 0.4, Math.sin(angle) * 0.2), V(Math.cos(angle) * 0.25, 0.24, Math.sin(angle) * 0.25), 0.026, mats.iron, 7);
   }
   add(node, shapes.circle(0.326, 22).rotateX(-Math.PI / 2), mats.leather, 0, 0.77, 0);
+  yield;
   const roots = framed(node, 0, 0.77, 0);
   roots.name = 'camp vegetables';
+  const vegetables = [mats.leaf, mats.bread, mats.straw].map((material, i) => ({
+    material, shape: shapes.sphere(0.026 + i * 0.006, 9, 7),
+  }));
   for (let k = 0; k < 17; k++) {
     const angle = k * 2.4, r = 0.06 + (k % 5) * 0.05;
-    fine(add(roots, shapes.sphere(0.026 + (k % 3) * 0.006, 9, 7), [mats.leaf, mats.bread, mats.straw][k % 3], r * Math.sin(angle), 0,
-      r * Math.cos(angle))).scale.y = 0.8;
+    const { shape, material } = vegetables[k % vegetables.length];
+    fine(add(roots, shape, material, r * Math.sin(angle), 0, r * Math.cos(angle))).scale.y = 0.8;
   }
   keepApart(roots, true);
   // Pivot the bail on both ears so it actually meets the chain.
   for (const side of [-1, 1]) fine(add(node, shapes.torus(0.028, 0.01, 5, 10), mats.iron, side * 0.383, 0.81, 0));
   add(node, shapes.torus(0.375, 0.013, 6, 24, Math.PI), mats.iron, 0, 0.8, 0);
   chain(node, mats, V(0, 1.76, 0), V(0, 1.17, 0), 0.085);
+  yield;
   // --- the fire's stones, and the logs drawn in to it ---
   for (let k = 0; k < 12; k++) {
     const angle = (TAU * k) / 12 + rng() * 0.12;
@@ -63,34 +65,6 @@ function pot(node: Node, mats: CastleMats): void {
     const angle = (TAU * k) / 5 + 0.3;
     log(node, mats, V(Math.cos(angle) * 0.44, 0.15, Math.sin(angle) * 0.44), V(Math.cos(angle) * 0.05, 0.08, Math.sin(angle) * 0.05), 0.04);
   }
-}
-
-/** What the cook's at: bread, roots and leaves half cut on the board, a ham, a cheese, the baskets under the table. */
-function prepared(node: Node, mats: CastleMats, top: number): void {
-  for (let k = 0; k < 4; k++) loaf(node, mats, -0.9 + (k % 2) * 0.29, top, -0.24 + Math.floor(k / 2) * 0.27, 0.3 + k * 0.4, 1);
-  loaf(node, mats, -0.76, top + 0.1, -0.12, 1.2, 0.95);
-  board(node, 0.52, 0.03, 0.34, 0.02, top, 0.12, mats.timber, { ease: 0.01 });
-  for (let k = 0; k < 7; k++) {
-    const slice = fine(add(node, shapes.cylinder(0.024, 0.021, 0.014, 10), mats.clay, -0.12 + k * 0.034, top + 0.05, 0.14 + (k % 2) * 0.012));
-    slice.rotation.z = 1.1 + (k % 3) * 0.12;
-  }
-  const carrots = framed(node, 0.17, top + 0.052, 0.12, 0.5);
-  for (let k = 0; k < 3; k++) {
-    fine(add(carrots, shapes.cone(0.022, 0.17, 9).rotateX(Math.PI / 2), mats.clay, k * 0.043 - 0.04, 0, 0));
-    for (let leaf = 0; leaf < 3; leaf++) fine(pole(carrots, V(k * 0.043 - 0.04, 0, -0.085), V(k * 0.043 - 0.04 + (leaf - 1) * 0.02, 0.012 + leaf * 0.006,
-      -0.18), 0.004, mats.leaf, 4));
-  }
-  board(node, 0.032, 0.004, 0.2, -0.17, top + 0.031, 0.1, mats.steel, { ease: 0 }).rotation.y = 0.2;
-  fine(board(node, 0.026, 0.02, 0.11, -0.2, top + 0.028, 0.25, mats.timber)).rotation.y = 0.2;
-  cabbage(node, mats, 0.45, top, -0.2, 0.1);
-  cabbage(node, mats, 0.66, top, -0.26, 0.085);
-  onions(node, mats, 0.44, top, 0.16, 6);
-  ham(node, mats, 0.84, top + 0.02, 0.065, 0.2);
-  cheese(node, mats, 0.13, 0.09, -0.32, top, -0.26, 0.9);
-  jug(node, 0.1, top, -0.27, mats.clay, 0.5);
-  basket(node, mats, -0.6, 0.205, 0, mats.red, 1);
-  basket(node, mats, 0.05, 0.205, 0.02, mats.bread, 0.95);
-  for (const [x, z] of [[0.55, -0.1], [0.74, 0.12], [0.5, 0.15]]) cabbage(node, mats, x, 0.205, z, 0.095);
 }
 
 /** A bed's edging `wide` by `deep`: stakes, and withies woven in and out of them. */
@@ -173,39 +147,17 @@ export function* herbBeds(yard: Yard, planting: Planting): Generator<void> {
   }
 }
 
-/** The kitchen's yard: the cauldron on its tripod, the bread table and the stores. The herb beds are `herbBeds`. */
+/** The kitchen's yard: the cauldron on its tripod and the fire below it. The herb beds are `herbBeds`. */
 export function* kitchen(yard: Yard): Generator<void> {
   const { mats, group, updaters } = yard;
   const here = nook(yard, PLACES.cauldron);
   const hung = here.at('cauldron', 0, 0);
-  pot(hung, mats);
+  yield* pot(hung, mats);
+  yield;
   stand(yard, hung, { h: 0.95, one: true });
   buildFire(group, {
     at: here.spot(0, 0.05, 0), radius: 0.3, height: 0.26, dish: 0.02, clearance: 0.4,
     light: here.light(COOK_LIGHT, 0, 1.9, -0.5), intensity: COOK_LIGHT.intensity, smoke: 1.1, smokeColour: 0xb8b2aa, embers: 0.8,
   }, updaters);
-  yield;
-  const table = here.at('kitchen table', 2.4, 0.4, Math.PI / 2);
-  workbench(table, mats, 2.3, 0.95, 0.87, 0);
-  prepared(table, mats, 0.87);
-  stand(yard, table);
-  yield;
-  const stores = nook(yard, PLACES.stores).at('stores', 1.6, 1.2, Math.PI / 2);
-  barrel(stores, mats, 0.2, -0.5);
-  barrel(stores, mats, 0.35, 0.3, 0.92);
-  barrel(stores, mats, -0.4, -0.05, 0.85);
-  yield;
-  sack(stores, mats, 0.38, 0, 1.12, 1.1);
-  openSack(stores, mats, -0.4, 0, 0.8, 0.9, mats.bread);
-  openSack(stores, mats, -0.13, 0, 1.48, 0.85, mats.leaf);
-  jug(stores, 0.13, 0.834, -0.56, mats.clay, 2.2, 1.15);
-  mug(stores, 0.31, 0.834, -0.42, mats.clay, 0.8);
-  // (herbs and onions hung to dry on a line over them)
-  yield;
-  for (const side of [-1, 1]) pole(stores, V(0.55, 0, side * 1.25 + 0.3), V(0.55, 2.1, side * 1.25 + 0.3), 0.034, mats.timber, 7);
-  fine(bent(stores, [V(0.55, 2.02, -0.95), V(0.55, 1.93, 0.3), V(0.55, 2.02, 1.55)], 0.007, mats.sack, 10, 4));
-  for (let k = 0; k < 6; k++) herbs(framed(stores, 0.55, 0, -0.65 + k * 0.38, Math.PI / 2), mats, 0, 1.94 - 0.02 * Math.sin((k / 5) * Math.PI), 0);
-  stand(yard, stores);
-  breadOven(yard);
 }
 

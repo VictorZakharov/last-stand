@@ -24,7 +24,7 @@ function dressed(node: Node, material: CastleMats['trim'], [x0, x1]: readonly [n
 }
 
 /** The landing laid under the arch, in `parent`. */
-export function archLanding(parent: Node, mats: CastleMats): void {
+export function* archLanding(parent: Node, mats: CastleMats): Generator<void> {
   const random = mulberry(907);
   const node = framed(parent, ARCH.x, 0, ARCH.z, ARCH.turn);
   node.name = 'castle arch landing';
@@ -33,6 +33,7 @@ export function archLanding(parent: Node, mats: CastleMats): void {
   bed.castShadow = false;
   const deep = (back + out - KERB.wide) / ROWS;
   for (let row = 0; row < ROWS; row++) {
+    yield;
     const count = IN_ROW + (row % 2);
     const z = -back + row * deep;
     // (each row's joints moved a little off even)
@@ -41,12 +42,14 @@ export function archLanding(parent: Node, mats: CastleMats): void {
       dressed(node, random() < 0.3 ? mats.marble : mats.trim, [cuts[k], cuts[k + 1]], [z, z + deep], LANDING_HIGH - random() * 0.006);
     }
   }
+  yield;
   // (the sill, in three)
   const sill = [-half, -half * 0.36, half * 0.3, half];
   for (let k = 0; k < 3; k++) dressed(node, mats.trim, [sill[k], sill[k + 1]], [out - KERB.wide, out], LANDING_HIGH + 0.002 * k);
   // (its kerb, up either side and across behind)
   const stones = 5;
   for (const side of [-1, 1]) {
+    yield;
     for (let k = 0; k < stones; k++) {
       const [from, to] = [k, k + 1].map((nth) => -back - KERB.wide + (nth / stones) * (back + out + KERB.wide));
       const [x0, x1] = side > 0 ? [half, half + KERB.wide] : [-half - KERB.wide, -half];

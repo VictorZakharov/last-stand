@@ -203,6 +203,7 @@ export function onions(node: Node, mats: CastleMats, x: number, y: number, z: nu
 export function herbs(node: Node, mats: CastleMats, x: number, y: number, z: number, dried: Material = mats.leaf): void {
   pole(node, V(x, y, z), V(x, y - 0.2, z), 0.006, mats.sack, 5);
   drum(node, 0.024, 0.03, 0.045, x, y - 0.24, z, mats.sack, 8);
+  const blade = shapes.sphere(1, 5, 3);
   for (let sprig = 0; sprig < 11; sprig++) {
     const angle = sprig * 2.39996, wide = 0.035 + 0.045 * ((sprig * 0.618) % 1);
     const [dx, dz] = [Math.sin(angle) * wide, Math.cos(angle) * wide];
@@ -211,7 +212,7 @@ export function herbs(node: Node, mats: CastleMats, x: number, y: number, z: num
     // (leaves up its lower half, lying along it, narrow and close)
     for (let k = 0; k < 5; k++) {
       const share = 0.4 + k * 0.14, side = k % 2 ? 1 : -1;
-      const leaf = fine(add(node, shapes.sphere(1, 5, 3), dried, x + dx * share + side * Math.cos(angle) * 0.012, y - 0.2 - share * long,
+      const leaf = fine(add(node, blade, dried, x + dx * share + side * Math.cos(angle) * 0.012, y - 0.2 - share * long,
         z + dz * share - side * Math.sin(angle) * 0.012));
       leaf.scale.set(0.011, 0.034, 0.006);
       leaf.rotation.set(0, angle, side * 0.42);
