@@ -380,6 +380,14 @@ function buildHat(head: HeadPlace, cap: Node, felt: Material, green: Material, t
     return out;
   };
   const strap = part(heroCuts.cut('hat-band', () => plate(band, N, 2, 0.003, undefined, inside)), leather, cap);
+  // The crown leaves room for hair. Close the gap to the skull with one
+  // sweatband shared by all four cuts, including the one without a strap.
+  const lining = (u: number, v: number, out: Vec3) => {
+    foot(u * TAU + Math.PI, 0.62 + 0.41 * v, out);
+    out.y += 0.009 * (1 - v) - 0.003 * Math.sin(Math.PI * v);
+    return out;
+  };
+  part(heroCuts.cut('hat-lining', () => plate(lining, N, 3, 0.002, undefined, inside)), leather, cap);
   const cuts = ['scout', 'bycocket', 'rider', 'warden'] as const;
   const hats = cuts.map(cut => {
     const hat = joint(cap);

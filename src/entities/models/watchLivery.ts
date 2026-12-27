@@ -65,7 +65,7 @@ function tabardSide(back: boolean): Geometry {
  *  as 1) and its height (m). */
 const KETTLE: readonly [number, number][] = [
   [0.99, -0.004], [1.3, -0.022], [1.56, -0.045], [1.6, -0.04], [1.57, -0.034], [1.3, -0.008], [1.06, 0.012], [1.045, 0.03],
-  [1.02, 0.062], [0.94, 0.094], [0.76, 0.122], [0.48, 0.14], [0.2, 0.148], [0.001, 0.15],
+  [1.02, 0.062], [0.94, 0.094], [0.76, 0.122], [0.48, 0.14], [0.2, 0.148], [0, 0.15],
 ];
 
 function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: LitMaterial, post: TowerId): void {
@@ -84,6 +84,11 @@ function kettleHelm(cap: Node, steel: LitMaterial, cloth: LitMaterial, brass: Li
   helm.scale.set(1, 1, deep / wide);
   cap.add(helm);
   parts.add(shapes.lathe(KETTLE.map(([r, y]) => new Vec2(r * wide, y)), 30), steel, helm);
+  // A padded liner returns under the brim and meets the skull. From
+  // below the rim, the far side of the steel shell faces away.
+  const lining = [[0, 0.135], [0.43, 0.128], [0.82, 0.086], [0.94, 0.031],
+    [0.945, 0.006], [0.9, -0.001], [0.5, 0.009], [0.73, -0.006], [0.92, -0.009], [0.99, -0.004]];
+  parts.add(shapes.lathe(lining.map(([r, y]) => new Vec2(r * wide, y)), 30), cloth, helm);
   // a wreath of the watch's red round the crown's foot, its rivets under it
   parts.add(shapes.torus(wide * 1.055, 0.0095, 7, 30).rotateX(Math.PI / 2), cloth, helm, [0, 0.028, 0]);
   for (let k = 0; k < 10; k++) {

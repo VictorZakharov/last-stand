@@ -9,9 +9,9 @@
 import { boundsOf, Node, Quat, Vec3 } from '../engine/api';
 import type { Model } from '../types';
 import { fromTower, ladderAt, TOWER, type Tower } from '../data/watchtowers';
-import { bodyShape, GRIPPED_FLEXION, type BodyShape } from './models/anatomy';
+import { bodyShape, clampAnkle, GRIPPED_FLEXION, type BodyShape } from './models/anatomy';
 import { solveArm } from './models/armIK';
-import { fistReach, hold, loosen, type Hand } from './models/hands';
+import { fistReach, fistTurn, hold, loosen, type Hand } from './models/hands';
 import { reachArm, updateJoints, type Joints } from './models/rig';
 
 /** the way's three parts (s): coming onto the ladder's foot, up it, and over the platform's edge */
@@ -31,7 +31,7 @@ const HANGS = 0.38, HANDS = RUNG * 4;
  *  far behind the ball of the foot (m, a hero's own scale) */
 const FOOT_X = 0.11, HAND_X = 0.19, ROUND = { rung: 0.024, pole: 0.042 }, SOLE = 0.09, HEEL = 0.1;
 /** where each foot comes down past the edge, and where he ends (the tower's frame, out toward the ladder) */
-const LANDS = { first: 1.16, second: 0.78 }, ENDS = 0.42;
+const LANDS = { first: 1.18, second: 0.74 }, ENDS = 0.42;
 
 /** Where he is on a ladder: whose, and how many seconds up its way (0 at its foot). */
 export interface Climbing { tower: Tower; t: number }
@@ -72,7 +72,7 @@ export function bodyAt(t: number): { x: number; z: number; y: number } {
 /** How far his limbs are the ladder's at `t` (0 his own): his legs', and his arms', which let go first at the top. */
 function heldAt(t: number): { legs: number; arms: number } {
   const { on, over } = partsAt(t), begun = smooth((on - 0.35) / 0.65);
-  return { legs: begun * (1 - smooth((over - 0.76) / 0.2)), arms: begun * (1 - smooth((over - 0.49) / 0.33)) };
+  return { legs: begun * (1 - smooth((over - 0.84) / 0.16)), arms: begun * (1 - smooth((over - 0.32) / 0.29)) };
 }
 
 /** A limb at `t`: the height it holds at, how far through a move it is (0 holding), and its place out if it's past the
@@ -84,7 +84,9 @@ function rungHeld(high: number, first: boolean): { y: number; moving: number } {
   const cycle = (high + UNDER) / STRIDE - (first ? 0 : 0.5), n = Math.floor(cycle), f = cycle - n;
   const from = n * STRIDE + (first ? 0 : RUNG);
   if (f >= 0.5) return { y: from + STRIDE, moving: 0 };
-  return { y: from + STRIDE * smooth(f * 2), moving: Math.sin(f * 2 * Math.PI) };
+  // Close on the next rung just before the opposite pair let go.
+  const shift = smooth((f * 2 - 0.03) / 0.94);
+  return { y: from + STRIDE * shift, moving: 4 * shift * (1 - shift) };
 }
 
 function footAt(t: number, first: boolean): Hold {
@@ -92,26 +94,36 @@ function footAt(t: number, first: boolean): Hold {
   const { y, moving } = rungHeld(high, first);
   if (!over) return { y: Math.max(0, y), moving, z: null };
   // (over the edge the foot below goes first)
-  const k = clamp01(first ? (over - 0.4) / 0.36 : over / 0.4), from = first ? LAST : LAST - RUNG;
+  // The trailing boot takes another short step instead of stretching back
+  // to the platform lip while the hips move past the standing leg.
+  if (!first && over > 0.62) {
+    const step = smooth((over - 0.62) / 0.31);
+    return { y: TOWER.top + Math.sin(Math.PI * step) * 0.085, moving: 0, z: mix(LANDS.first, ENDS - HEEL, step) };
+  }
+  const k = clamp01(first ? (over - 0.32) / 0.3 : over / 0.32), from = first ? LAST : LAST - RUNG;
   const eased = smooth(k), out = ladderAt(from);
   return { y: mix(from, TOWER.top, smooth(k * 1.5)) + Math.sin(k * Math.PI) * 0.1, moving: 0, z: mix(out, first ? LANDS.second : LANDS.first, eased) };
 }
 
 function handAt(t: number, first: boolean): { y: number; moving: number; pole: number } {
-  const { y, moving } = rungHeld(partsAt(t).high, first), at = Math.min(y + HANDS, TOWER.top + 0.78);
-  return { y: at, moving: at < y + HANDS ? 0 : moving, pole: smooth((at - (LAST - 0.02)) / 0.2) };
+  const { y, moving } = rungHeld(partsAt(t).high, first);
+  const at = Math.min(y + HANDS, TOWER.top + 0.78);
+  const pole = smooth((at - LAST) / RUNG);
+  return { y: at, moving: at < y + HANDS ? 0 : moving, pole };
 }
 
 /** Where each hand and foot holds at `t`, in the world, for a harness: the point of the ladder it's to be on, and how
  *  far it's held there (0 as it moves). */
-export function holdsAt(climb: Climbing): { name: 'handL' | 'handR' | 'ankleL' | 'ankleR'; at: Vec3; held: boolean }[] {
+export function holdsAt(climb: Climbing): { name: 'handL' | 'handR' | 'ankleL' | 'ankleR'; at: Vec3; held: boolean; radius: number }[] {
   const held = heldAt(climb.t), over = partsAt(climb.t).over;
   return [1, -1].flatMap((side) => {
     const hand = handAt(climb.t, side < 0), foot = footAt(climb.t, side > 0);
     const left = side > 0;
     return [
-      { name: left ? 'handL' as const : 'handR' as const, at: gripPoint(climb.tower, side, hand, new Vec3()), held: held.arms > 0.99 && hand.moving < 1e-3 && !over },
-      { name: left ? 'ankleL' as const : 'ankleR' as const, at: treadPoint(climb.tower, side, foot, new Vec3()), held: held.legs > 0.99 && foot.moving < 1e-3 && !over },
+      { name: left ? 'handL' as const : 'handR' as const, at: gripPoint(climb.tower, side, hand, new Vec3()),
+        held: held.arms > 0.99 && hand.moving < 1e-3 && !over, radius: mix(ROUND.rung, ROUND.pole, hand.pole) },
+      { name: left ? 'ankleL' as const : 'ankleR' as const, at: treadPoint(climb.tower, side, foot, new Vec3()),
+        held: held.legs > 0.99 && foot.moving < 1e-3 && !over, radius: ROUND.rung },
     ];
   });
 }
@@ -158,9 +170,10 @@ function legsOn(j: Joints, { tower, t }: Climbing, w: number): void {
     j.hips.worldToLocal(_at);
     reachArm(thigh, knee, j.P.thighL, j.P.shinL, _at, _pole.set(side * 0.28, 0.1, 1), -1);
     updateJoints(thigh);
-    _w.setFromAxisAngle(_dir.set(0, 1, 0), yaw + side * 0.12).multiply(_q.setFromAxisAngle(_dir.set(1, 0, 0), foot.moving * 0.35 - 0.08));
+    _w.setFromAxisAngle(_dir.set(0, 1, 0), yaw + side * 0.12).multiply(_q.setFromAxisAngle(_dir.set(1, 0, 0), foot.moving * 0.38 + 0.04));
     ankle.quaternion.copy(knee.getWorldQuaternion(_q).invert()).multiply(_w);
     [thigh, knee, ankle].forEach((node, i) => eased(node, were[i], w));
+    clampAnkle(ankle.quaternion, side > 0, foot.moving < 0.1);
   }
   updateJoints(j.root);
 }
@@ -177,21 +190,29 @@ function armsOn(model: Model, j: Joints, hands: { L: Hand; R: Hand }, { tower, t
     const were = [shoulder, elbow, hand].map((node) => node.quaternion.clone()), rest = shoulder.position.clone();
     gripPoint(tower, side, at, _at);
     // (across the rung, his thumbs in toward each other; up the pole, his thumbs up)
-    _dir.set(side * c * (1 - at.pole), at.pole, -side * s * (1 - at.pole)).normalize();
+    const lean = (TOWER.ladder.foot - TOWER.ladder.head) / TOWER.top;
+    _dir.set(side * c * (1 - at.pole) - s * lean * at.pole, at.pole, -side * s * (1 - at.pole) - c * lean * at.pole).normalize();
     _up.set(s * 0.8, -0.6, c * 0.8).normalize();
     const r = mix(ROUND.rung, ROUND.pole, at.pole);
     fistReach(h, _dir, _up, r, _wrist).negate().add(_at);
-    solveArm(j, left, {
+    fistTurn(h, _dir, _up, _q);
+    const fit = solveArm(j, left, {
       wrist: _wrist, pole: _pole.set(-side * c * 0.55 + s * 0.35, -1, side * s * 0.55 + c * 0.35),
-      body, girdle: true, flexion: GRIPPED_FLEXION,
+      hand: _q, roll: { axis: _dir, at: _at, range: 0.88 }, slant: 0.34, slantOnHandle: true,
+      body, girdle: true, flexion: GRIPPED_FLEXION, glide: 0.38, inside: 2,
     });
+    // Carry the visible palm through the blend, including its previous
+    // weapon turn. Keep the wrist the solver found as the fingers close.
+    were[2].multiply(h.vis.quaternion);
+    hand.quaternion.multiply(_q.setFromAxisAngle(_dir.set(0, 0, 1), fit.slant));
     [shoulder, elbow, hand].forEach((node, i) => eased(node, were[i], w));
     if (w < 1) shoulder.position.lerpVectors(rest, shoulder.position, w);
     updateJoints(shoulder);
-    if (w > 0.5) {
-      hold(h, _dir, r, _up);
-      if (at.moving > 0) loosen(h, at.moving * 0.75);
-    }
+    hand.getWorldQuaternion(_q).multiply(_w.setFromAxisAngle(_dir.set(0, 0, 1), -fit.slant));
+    hold(h, _dir.set(-h.s, 0, 0).applyQuaternion(_q), r, _up.set(0, 1, 0).applyQuaternion(_q), fit.slant);
+    const open = Math.max(1 - w, at.moving);
+    loosen(h, open * 0.68, open * 0.81);
+    for (const joint of h.thumb.j) joint.rotation.x *= 1 - open * 0.42;
   }
   // (he looks at where he's going: up at the next rung, or down past his arm at the last)
   const nod = mix(-0.3, 0.42, gaze);

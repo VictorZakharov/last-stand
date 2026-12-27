@@ -9,6 +9,7 @@ import type { Lab, Pictured } from './lab';
 import { aboard, fromTower, ladderId, POST, TOWER, type Tower } from '../../../src/data/watchtowers';
 import { CLIMB, holdsAt } from '../../../src/entities/ladderClimb';
 import { fistAxisLocal } from '../../../src/entities/models/hands';
+import { measureBody, ROM, type RangeName } from '../../../src/entities/models/anatomy';
 import { climbing, climbNow, ladderPlant, watchmanNow } from '../../../src/game/watchtowers';
 import { goUse, objectNear, villageObject } from '../../../src/game/village';
 import { cameraYaw, faceCamera, lookBy, type ViewMode } from '../../../src/core/renderer';
@@ -78,6 +79,7 @@ async function watched(lab: Lab, tower: Tower, down: boolean, view: ViewMode, la
   const stood = new Map<string, Vec3>();
   const way = tower.turn + Math.PI, point = new Vec3();
   const gripped: { off: number; says: string }[] = [];
+  const extremes = new Map<string, { excess: number; at: number; angle: number }>();
   let grip = 0, slide = 0, body = 0, seen = 0, least = 1, frames = 0;
   goUse(villageObject(ladderId(tower.id, down))!);
   await lab.until(climbing, CLIMB_WITHIN, `${label}: the climb begun`);
@@ -88,14 +90,21 @@ async function watched(lab: Lab, tower: Tower, down: boolean, view: ViewMode, la
     const now = climbNow();
     if (!now) break;
     joints.root.updateMatrixWorld(true);
-    for (const { name, at, held } of holdsAt(now)) {
+    const angles = measureBody(joints, { L: hands.L.vis, R: hands.R.vis });
+    for (const [key, angle] of Object.entries(angles)) {
+      if (!/^(ankle|wrist|hip|forearm)/.test(key)) continue;
+      const [min, max] = ROM[key.replace(/[LR]\./, '.') as RangeName];
+      const excess = Math.max(min - angle, angle - max);
+      if (excess > (extremes.get(key)?.excess ?? 0.25)) extremes.set(key, { excess, at: now.t, angle });
+    }
+    for (const { name, at, held, radius } of holdsAt(now)) {
       if (!held) {
         stood.delete(name);
         continue;
       }
       if (name === 'handL' || name === 'handR') {
         const hand = name === 'handL' ? hands.L : hands.R;
-        hand.vis.localToWorld(fistAxisLocal(hand, 0.03, point));
+        hand.vis.localToWorld(fistAxisLocal(hand, radius, point));
         const off = point.distanceTo(at) + (canary ? 0.2 : 0);
         const by = point.clone().sub(at).toArray().map((m) => (m * 100).toFixed(0)).join(' ');
         gripped.push({ off, says: `${name} ${(off * 100).toFixed(1)} cm at ${now.t.toFixed(2)} s (${by})` });
@@ -123,6 +132,10 @@ async function watched(lab: Lab, tower: Tower, down: boolean, view: ViewMode, la
     out.moments.push({ label: `${label} ${frames}`, tiles: [tileOf(label, countedFrame(lab).canvas)], notes: [] });
   }
   const worst = gripped.filter(({ off }) => off > GRIP_OFF);
+  for (const [key, { angle, at }] of extremes) {
+    out.problems.push(`${label}: ${key} ${angle.toFixed(1)} deg at ${at.toFixed(3)}s`);
+  }
+  if (!gripped.length) out.problems.push(`${label}: no closed grip measured`);
   if (worst.length) {
     const some = worst.filter((_, k) => k % Math.ceil(worst.length / 8) === 0).map(({ says }) => says).join(', ');
     out.lines.push(`${label}: off its rung in ${worst.length} of ${gripped.length} readings: ${some}`);

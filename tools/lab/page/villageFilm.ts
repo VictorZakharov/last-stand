@@ -3,6 +3,7 @@
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { DRAW_STEP } from '../../../src/data/farmWater';
+import { RARITIES } from '../../../src/data/items';
 import { GARDEN, GATE, SHED } from '../../../src/data/garden';
 import { goInto, placeAt } from './roomsEntered';
 import { HOUSEHOLDS, STREETS } from '../../../src/data/households';
@@ -11,7 +12,8 @@ import { showOverlays } from '../../../src/core/renderer';
 import { houseDoor, outsideOf } from '../../../src/data/houses';
 import { roomHere } from '../../../src/game/rooms';
 import { HABITS, type AnimalKind } from '../../../src/data/villageAnimals';
-import { fromTower, ladderId, TOWER, TOWERS } from '../../../src/data/watchtowers';
+import { aboard, fromTower, ladderId, POST, TOWER, TOWERS } from '../../../src/data/watchtowers';
+import { climbing, watchmanNow } from '../../../src/game/watchtowers';
 import { animalsNow, scuffleNow } from '../../../src/game/villageAnimals';
 import type { Pose } from '../../../src/world/animals';
 import { Eased, glance, Manner, SETS_OFF, TROTS_OFF, TURNS } from '../../../src/world/beasts/manner';
@@ -79,6 +81,88 @@ async function scene(
     tiles.push({ view: 'screen', png, width: SIZE.width, height: SIZE.height });
   }
   return { label: `${name}-0`, tiles, notes: [] };
+}
+
+/** Check the space between each brim and the head from underneath, all the way round. */
+async function rangerHats(lab: Lab): Promise<Pictured[]> {
+  const player = G.player, gear = player.gear, head = player.model.joints?.head;
+  if (player.cls.id !== 'ranger' || !head) throw new Error('Select a ranger for the hat inspection');
+  const full = { ...SIZE }, clips: Pictured[] = [];
+  Object.assign(SIZE, { width: 768, height: 432 });
+  player.place(new Vec3(0, 0, 7), 0);
+  try {
+    for (const rank of [0, 2, 4, 6]) {
+      player.gear = { ...gear, helm: true, rarity: { ...gear.rarity, head: RARITIES[rank].id } };
+      player.model.setGear?.(player.gear);
+      player.heroAsOne.invalidate(false);
+      await lab.step(30);
+      const cap = player.model.root.getObjectByName('cap');
+      if (!cap?.visible) throw new Error('Missing ranger headwear');
+      clips.push(await scene(lab, 'rangerHats', 144, t => {
+        const at = head.getWorldPosition(new Vec3());
+        at.y += 0.098;
+        const a = t * 2 * Math.PI;
+        return { at, eye: at.clone().add(new Vec3(Math.sin(a) * 0.85, -0.3 + Math.sin(a) * 0.16,
+          Math.cos(a) * 0.85)) };
+      }));
+    }
+  } finally {
+    player.gear = gear;
+    player.model.setGear?.(gear);
+    player.heroAsOne.invalidate();
+    Object.assign(SIZE, full);
+  }
+  return clips;
+}
+
+/** Follow the real ladder in both directions. Shoot along the rungs to see hands leave and return. */
+async function ladderFilms(lab: Lab, guard: boolean): Promise<Pictured[]> {
+  const tower = TOWERS.find(one => one.id === 'northWatch')!;
+  function place(x: number, y: number, z: number): Vec3 {
+    const [a, b] = fromTower(tower, [x, z]);
+    return new Vec3(a, y, b);
+  }
+  const full = { ...SIZE }, films: Pictured[] = [];
+  Object.assign(SIZE, { width: 768, height: 432, quality: 0.91 });
+  showOverlays(false);
+  try {
+    G.player.place(place(0, 0, TOWER.half + 1.27), tower.turn + Math.PI);
+    await lab.step(25);
+    for (const down of [false, true]) {
+      goUse(villageObject(ladderId(tower.id, down))!);
+      await lab.until(climbing, 180, 'reached the ladder');
+      if (guard) {
+        await lab.until(() => aboard.tower === tower.id, 440, 'on the platform');
+        await lab.step(45);
+        const head = watchmanNow()?.model.joints?.head;
+        if (!head) throw new Error('Missing archer');
+        films.push(await scene(lab, 'watchLining', 240, t => {
+          const a = 0.04 + t * 2.65, r = 0.84;
+          const at = head.getWorldPosition(new Vec3());
+          at.y += 0.095;
+          return { eye: place(POST[0] + r * Math.cos(a), at.y - 0.33 + t * 0.54,
+            POST[1] + r * Math.sin(a)), at };
+        }));
+        break;
+      }
+      films.push(await scene(lab, down ? 'ladderDown' : 'ladderUp', down ? 402 : 372, t => {
+        const y = G.player.obj.position.y, z = 2.58 - y * 0.15;
+        const follow = Math.min(1, Math.max(0, (y - 4) / 0.9));
+        const over = follow * follow * (3 - 2 * follow);
+        const detail = Math.sin(Math.PI * t) ** 4;
+        const range = 2.8 - detail * 1.38;
+        return {
+          eye: place((down ? -1 : 1) * range * 0.74, y + 1.27, z + range * 0.77),
+          at: place(0, y + 0.99 + 0.31 * detail, z - 0.14 - over * 0.86),
+        };
+      }));
+      if (climbing() || !!aboard.tower === down) throw new Error('Ladder crossing incomplete');
+    }
+    return films;
+  } finally {
+    showOverlays(true);
+    Object.assign(SIZE, full);
+  }
 }
 
 /** The south tower climbed, the camera rising with him, to its archer turning to greet him. */
@@ -609,6 +693,10 @@ export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[
       Object.assign(SIZE, full);
     }
     if (only.includes('climb')) scenes.push(await climb(lab));
+    if (only.includes('rangerHats')) scenes.push(...await rangerHats(lab));
+    if (only.includes('ladder') || only.includes('watchLining')) {
+      scenes.push(...await ladderFilms(lab, only.includes('watchLining')));
+    }
     for (const kind of KINDS) {
       if (only.includes(kind)) scenes.push(await shownDoing(lab, kind));
     }
