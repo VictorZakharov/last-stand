@@ -98,7 +98,8 @@ export function markCircle(grid: Grid, cells: Int32Array, circle: FloorCircle, m
   for (const index of cellsOfCircle(grid, circle)) cells[index] = mark;
 }
 
-/** How many cells off along its row each cell's nearest set one is (more than any row's width where the row has none). */
+/** How many cells off along its row each cell's nearest set one is (more than any row's width where the row has
+ * none). */
 function offAlongRows({ columns, rows }: Grid, cells: Uint8Array): Int32Array {
   const off = new Int32Array(cells.length);
   for (let row = 0; row < rows; row++) {

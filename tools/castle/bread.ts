@@ -40,7 +40,8 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
     }
     if ((action === 'pin' || action === 'press') && phase > 0.95) {
       let height = 0;
-      for (let i = 0; i < position.count; i++) height = Math.max(height, Math.abs(position.getY(i) - start[i * 3 + 1]) * dough.scale.y);
+      for (let i = 0; i < position.count; i++) height = Math.max(height, Math.abs(position.getY(i) - start[i * 3
+        + 1]) * dough.scale.y);
       if (action === 'pin') raised = Math.max(raised, height);
       else pressed = Math.max(pressed, height);
     }
@@ -65,12 +66,16 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
     last.copy(roller.position);
     if (!roller.visible) skipped = true;
     if (action === 'roll') {
-      if (Math.hypot(Math.max(0, -0.525 - roller.position.z), Math.max(0, roller.position.y - 0.92)) < 0.042) skipped = true;
+      if (Math.hypot(Math.max(0, -0.525 - roller.position.z), Math.max(0, roller.position.y
+        - 0.92)) < 0.042) skipped = true;
       for (const hand of baker.userData.bakerHands as Hand[]) {
         hand.vis.localToWorld(fistAxisLocal(hand, 0.015 / baker.scale.x, point));
         roller.worldToLocal(point);
         const gap = Math.hypot(point.x, point.z, point.y - hand.s * 0.205);
-        if (gap > error) { error = gap; gapAt = phase; }
+        if (gap > error) {
+          error = gap;
+          gapAt = phase;
+        }
       }
     } else if (Math.abs(roller.position.y - 0.74) < 0.001) {
       parked++;
@@ -80,8 +85,10 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
         const off = Math.hypot(point.x, point.z, Math.max(0, Math.abs(point.y) - 0.152)) - 0.042 - 0.034;
         if (off < clearance) {
           clearance = off;
-          closest = (hand === baker.userData.bakerHands[0] ? 'L ' : 'R ') + (action || 'walk') + ' at ' + phase.toFixed(2)
-            + ', hand height ' + (roller.position.y - point.x).toFixed(3) + ', baker ' + baker.position.x.toFixed(3) + ',' + baker.position.z.toFixed(3);
+          closest = (hand === baker.userData.bakerHands[0] ? 'L ' : 'R ') + (action || 'walk') + ' at '
+            + phase.toFixed(2)
+            + ', hand height ' + (roller.position.y - point.x).toFixed(3) + ', baker '
+              + baker.position.x.toFixed(3) + ',' + baker.position.z.toFixed(3);
         }
       }
     } else skipped = true;
@@ -109,16 +116,20 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
-    measured.push(`Bread seam ${touching}/${checks}, gap ${low.toFixed(3)} to ${high.toFixed(3)} m, rose ${raised.toFixed(3)}, pressed ${pressed.toFixed(3)} m`);
+    measured.push(`Bread seam ${touching}/${checks}, gap ${low.toFixed(3)} to ${high.toFixed(3)} m, rose ${
+      raised.toFixed(3)}, pressed ${pressed.toFixed(3)} m`);
     if (touching !== checks || !checks || raised < 0.012 || pressed > 0.001) faults.push('Missed seam');
     for (const { action, checked, missed, lowest, highest } of readings) {
-      measured.push(`Bread ${action} ${checked - missed}/${checked}, gap ${lowest.toFixed(3)} to ${highest.toFixed(3)} m`);
+      measured.push(`Bread ${action} ${checked
+        - missed}/${checked}, gap ${lowest.toFixed(3)} to ${highest.toFixed(3)} m`);
       if (checked < 40 || missed) faults.push('Poor contact with dough during ' + action);
     }
     measured.push(`Bread roller travel ${(far - near).toFixed(3)} m, tilt ${tilt.toFixed(3)}`);
-    measured.push(`Bread sieve ${flour} samples, closest pair ${closestFlour.toFixed(3)} m, fall ${fall.toFixed(3)} m, ${falls} landed`);
+    measured.push(`Bread sieve ${flour} samples, closest pair ${closestFlour.toFixed(3)} m, fall ${fall.toFixed(
+      3)} m, ${falls} landed`);
     if (flour < 10 || falls < 20 || fall < 0.25) faults.push('Flour missed');
-    measured.push(`Bread grips miss ${error.toFixed(3)} m at ${gapAt.toFixed(3)}, step ${step.toFixed(3)}, parked ${parked}`);
+    measured.push(`Bread grips miss ${error.toFixed(3)} m at ${gapAt.toFixed(3)}, step ${step.toFixed(
+      3)}, parked ${parked}`);
     measured.push(`Bread roller to wrist ${clearance.toFixed(3)} m, ${closest}`);
     if (clearance < 0) faults.push('Wrist through resting roller');
     if (error > 0.012 || step > 0.04 || !parked || skipped) faults.push('Rolling pin detached or missing');

@@ -14,6 +14,7 @@ import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 import { writingGrip, writtenWords } from './quill';
 
+/** Follow the nib, pages, wax impression and pointer at the writing desk. */
 export function paperwork(room: Node) {
   const isolde = room.getObjectByName('castle castellan')!;
   const paper = room.getObjectByName('gate returns')!;
@@ -117,7 +118,8 @@ export function paperwork(room: Node) {
         if (phase > 0.75) end = edge.x;
         for (const finger of fingers) {
           finger.localToWorld(point.set(0, -finger.userData.length, 0));
-          const error = Math.abs(point.distanceTo(edge) - finger.userData.radius * size.setFromMatrixScale(finger.matrixWorld).x);
+          const error = Math.abs(point.distanceTo(edge) - finger.userData.radius
+            * size.setFromMatrixScale(finger.matrixWorld).x);
           if (error > slip) {
             slip = error;
             at = finger.name + ' ' + phase.toFixed(2);
@@ -141,7 +143,8 @@ export function paperwork(room: Node) {
       if (star.visible) premature = true;
       if (phase > 0.2) {
         middle.localToWorld(point.set(0, -middle.userData.length, 0));
-        hovering = Math.max(hovering, Math.abs(above(paper) - middle.userData.radius * size.setFromMatrixScale(middle.matrixWorld).x));
+        hovering = Math.max(hovering, Math.abs(above(paper) - middle.userData.radius
+          * size.setFromMatrixScale(middle.matrixWorld).x));
       }
       pen.localToWorld(point.set(0, 0.16, 0));
       const z = point.z;
@@ -172,26 +175,36 @@ export function paperwork(room: Node) {
   function report(measured: string[], faults: string[]) {
     tripod.report(measured, faults);
     words.report(measured, faults);
-    measured.push(`Pass road ${hits}/${following}, gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)} at ${where}, span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, rest ${rest.toFixed(4)}`);
-    measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${edgeAt}, step handle ${handleStep.toFixed(3)}, tip ${tipStep.toFixed(3)}`);
-    if (clear < 0 || knuckle > 0.006 || handleStep > 0.1 || tipStep > 0.105) faults.push('Pointer clearance or free hand');
-    if (following < 30 || hits !== following || to - from < 0.33 || floor < 0.014 || rest > 0.002) faults.push('Pointer off road');
-    measured.push(`Gate returns ${writing}/${strokes} nib gap ${vertical.toFixed(4)} m, lines ${(second - first).toFixed(3)} m, lift ${lift.toFixed(3)} m`);
+    measured.push(`Pass road ${hits}/${following}, gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)} at ${
+      where}, span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, rest ${rest.toFixed(4)}`);
+    measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${
+      edgeAt}, step handle ${handleStep.toFixed(3)}, tip ${tipStep.toFixed(3)}`);
+    if (clear < 0 || knuckle > 0.006 || handleStep > 0.1
+      || tipStep > 0.105) faults.push('Pointer clearance or free hand');
+    if (following < 30 || hits !== following || to - from < 0.33 || floor < 0.014
+      || rest > 0.002) faults.push('Pointer off road');
+    measured.push(`Gate returns ${writing}/${strokes} nib gap ${vertical.toFixed(4)} m, lines ${(second
+      - first).toFixed(3)} m, lift ${lift.toFixed(3)} m`);
     measured.push(`Seal on orders ${stamped}/${pressing}, above letter ${gap.toFixed(4)} m`);
-    measured.push(`Seal off center ${miss.toFixed(4)} m, wax gap ${depth.toFixed(4)} m, max step ${jump.toFixed(3)} m ${when}`);
+    measured.push(`Seal off center ${miss.toFixed(4)} m, wax gap ${depth.toFixed(4)} m, max step ${jump.toFixed(
+      3)} m ${when}`);
     measured.push(`Quill returned to the ink ${parked}/${visits}`);
     measured.push(`Printed star ${marked}, supporting finger gap ${hovering.toFixed(4)} m`);
-    measured.push(`Duty sheet ${carried}, travel ${(start - end).toFixed(3)}, seated ${flat.toFixed(4)}, slip ${slip.toFixed(4)} m ${at}`);
-    if (carried < 60 || Math.abs(start - end - 0.25) > 0.004 || slip > 0.006 || flat > 0.003) faults.push('Loose duty sheet');
+    measured.push(`Duty sheet ${carried}, travel ${(start
+      - end).toFixed(3)}, seated ${flat.toFixed(4)}, slip ${slip.toFixed(4)} m ${at}`);
+    if (carried < 60 || Math.abs(start - end - 0.25) > 0.004 || slip > 0.006
+      || flat > 0.003) faults.push('Loose duty sheet');
     if (premature || marked < 25 || hovering > 0.008) faults.push('Seal impression or supporting hand');
     if (visits < 120 || parked !== visits) faults.push('Missing quill or quill in hand away from desk');
     if (miss > 0.003 || depth > 0.002 || jump > 0.07) faults.push('Loose tool or seal off wax');
-    if (strokes < 80 || writing !== strokes || !(second - first > 0.018 && lift > 0.018 && lift < 0.06)) faults.push('Gate returns off paper');
+    if (strokes < 80 || writing !== strokes || !(second - first > 0.018 && lift > 0.018
+      && lift < 0.06)) faults.push('Gate returns off paper');
     if (pressing < 14 || pressing !== stamped) faults.push('Seal missed orders');
   }
   return { sample, report };
 }
 
+/** Check the desk actions with conversation interruptions. */
 export async function chancery() {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;

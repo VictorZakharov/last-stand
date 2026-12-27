@@ -36,6 +36,7 @@ export const SCENES: Record<string, Scene> = {
   'bertram-away': { speaker: 'keeper', node: 'start', hero: hero(), away: true },
   'hollis-away': { speaker: 'scholar', node: 'quest', hero: hero({}, ['pages']), away: true },
   // (Highwarden's, met on their rounds: the plainest talk, questions and nothing offered)
-  ...Object.fromEntries(Object.keys(CASTLE_SPEAKERS).map((id): [string, Scene] => [id, { speaker: id, node: 'hello', hero: hero({}, ['a1']) }])),
+  ...Object.fromEntries(Object.keys(CASTLE_SPEAKERS).map((id): [string, Scene] => [id, { speaker: id,
+    node: 'hello', hero: hero({}, ['a1']) }])),
   'odo-away': { speaker: 'shopCounter', node: 'start', hero: hero(), away: true },
 };

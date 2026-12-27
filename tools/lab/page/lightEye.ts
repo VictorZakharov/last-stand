@@ -1,6 +1,9 @@
-// How much of an ordinary frame's light the eye's adaptation takes (tools/lab `light --eye`): the frame drawn as the game
-// draws it, and again with the adaptation held off. Its targets sit just over each view's ordinary scenes, which they leave
-// alone (core/renderer.ts `ADAPT`): with no effect on screen, a frame it dims is one pressed into grey, as Highwarden in the
+// How much of an ordinary frame's light the eye's adaptation takes (tools/lab `light --eye`): the frame drawn as
+// the game
+// draws it, and again with the adaptation held off. Its targets sit just over each view's ordinary scenes, which
+// they leave
+// alone (core/renderer.ts `ADAPT`): with no effect on screen, a frame it dims is one pressed into grey, as
+// Highwarden in the
 // sun was through his eyes and wasn't over his shoulder.
 import type { Lab, Pictured } from './lab';
 import * as renderer from '../../../src/core/renderer';
@@ -26,7 +29,8 @@ function takenNow(lab: Lab): number {
   return 1 - shown / whole;
 }
 
-/** What the adaptation takes of the frame `name` names, a problem past `TAKEN_MOST`; with `canary` the eyes' targets are a night's
+/** What the adaptation takes of the frame `name` names, a problem past `TAKEN_MOST`; with `canary` the eyes'
+ * targets are a night's
  *  whatever the hour, which must be found. */
 export async function eyeRound(lab: Lab, name: string, canary: boolean):
 Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
@@ -34,7 +38,8 @@ Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
   const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
   const lines = [`  the eye's adaptation takes ${percent(taken)} of its light`];
   const problems: string[] = [];
-  if (taken > TAKEN_MOST) problems.push(`${name}: the eye's adaptation takes ${percent(taken)} of an ordinary frame's light`);
+  if (taken > TAKEN_MOST) problems.push(`${name}: the eye's adaptation takes ${percent(
+    taken)} of an ordinary frame's light`);
   if (canary) {
     renderer.setAdaptScale(1, 0);
     const planted = takenNow(lab);

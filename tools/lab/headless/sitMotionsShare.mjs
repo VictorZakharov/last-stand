@@ -16,14 +16,16 @@ const MOMENTS_APART = 0.37;
 const INTO = { body: 6, belt: 2, seat: 5, bedding: 7, floor: 3 };
 /** how far a hand or a piece's grip may go in a frame, and an elbow (cm: a blow of his goes 30), and a piece turn
  *  (degrees) */
-const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40, lapTurns: 18 };
+const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40,
+  lapTurns: 18 };
 /** what he sits by with no motion: a one-hander laid on his lap */
 const LAP = 'his own sit';
 /** and in a high-backed chair, where none of what he carries is drawn (the owner's: "for high back chair weapons would
  *  just disappear") */
 const UNSEEN = 'nothing in his hands';
 /** up from one: how long it may stay out of sight as his arms go back to how he carries it (s), and how far it may
- *  still turn once it's drawn (degrees: drawn at once, a staff swung up through 90 from behind him; a two-hander settles
+ *  still turn once it's drawn (degrees: drawn at once, a staff swung up through 90 from behind him; a two-hander
+  * settles
  *  12 to 13 as his other hand takes its handle, a one-hander 1), in how long (s) */
 const COMES_BACK = { within: 0.5, turns: 20, over: 0.4 };
 /** on a stool where his hands are needed a short weapon hangs on his belt: how far the point it hangs by may be from
@@ -41,7 +43,8 @@ const IN_LEG = 5.6;
 const IN_TRUNK = 5;
 /** how far past its range a joint may be (degrees) */
 const PAST = 8;
-/** how far off the floor what he has stood there may be left, him sat (cm): a mage's rod, shorter than the staff its motion
+/** how far off the floor what he has stood there may be left, him sat (cm): a mage's rod, shorter than the staff
+ * its motion
  *  was posed with, was left upright in the air beside his bed */
 const OFF_FLOOR = 4;
 /** how near his hand a piece is while he has hold of it, or reaches for it and falls short (m) */
@@ -311,7 +314,8 @@ async function play(holding, kind, words = '', stands = STANDS) {
     }
     const carried = hides ? [] : pieces;
     const moving = [['hand L', hands.L.vis], ['hand R', hands.R.vis], ['elbow L', joints.elbowL],
-      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...carried.map(({ name, node }) => [name, node])];
+      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...carried.map(({ name,
+        node }) => [name, node])];
     for (const [name, node] of moving) {
       const now = placeOf(node), was = last.get(name);
       if (was && begun) {

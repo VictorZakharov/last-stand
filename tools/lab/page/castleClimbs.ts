@@ -35,7 +35,8 @@ const THERE = 0.35;
 const STANDING = 0.35;
 const STAND_MOST = 0.25;
 const UNDER_WAY = 0.4;
-/** the most he may turn against his turning past what his way itself does, all told (rad): a spiral turns one way, but for the
+/** the most he may turn against his turning past what his way itself does, all told (rad): a spiral turns one way,
+ * but for the
  *  bends on and off it, each of which he runs round a little wide and back (some 25 degrees there and as many back) */
 const WOBBLE_MOST = 2.4;
 /** how often a held button's order is given again (s), and how far the pointer strays between (m) */
@@ -292,12 +293,14 @@ async function taken(lab: Lab, ride: Ride, parts: Map<string, Part>, options: Ca
 }
 
 /** The faults of a ride. */
-function faultsOf({ name }: Ride, { arrived, stood, stoodAt, wobble, wobbledAt, pops, blinks, planned }: Read): string[] {
+function faultsOf({ name }: Ride, { arrived, stood, stoodAt, wobble, wobbledAt, pops, blinks,
+  planned }: Read): string[] {
   const faults: string[] = [];
   if (!arrived) faults.push(`${name}: he never got there, stopped at ${placeNow()}`);
   if (stood > STAND_MOST) faults.push(`${name}: he stood ${stood.toFixed(2)} s, ${stoodAt}`);
   if (wobble > planned + WOBBLE_MOST) {
-    faults.push(`${name}: he turned back and forth ${wobble.toFixed(1)} rad, his way ${planned.toFixed(1)}, ${wobbledAt}`);
+    faults.push(`${name}: he turned back and forth ${wobble.toFixed(1)} rad, his way ${planned.toFixed(1)}, ${
+      wobbledAt}`);
   }
   if (pops.length) {
     faults.push(`${name}: ${pops.length} parts came or went at a stroke: ${pops.slice(0, 4).join('; ')}`);
@@ -308,7 +311,8 @@ function faultsOf({ name }: Ride, { arrived, stood, stoodAt, wobble, wobbledAt, 
 
 const lineOf = ({ name }: Ride, read: Read): string => (
   `${name}: ${read.took.toFixed(1)} s, ${read.walked.toFixed(1)} m walked, stood ${read.stood.toFixed(2)} s at most, `
-  + `turned back ${read.wobble.toFixed(1)} rad (his way ${read.planned.toFixed(1)}), ${read.cuts} parts cut, ${read.pops.length} at a stroke, `
+  + `turned back ${read.wobble.toFixed(1)} rad (his way ${read.planned.toFixed(1)}), ${read.cuts} parts cut, ${
+    read.pops.length} at a stroke, `
   + `${read.blinks.length} blinked`
 );
 

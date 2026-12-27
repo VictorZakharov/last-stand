@@ -14,6 +14,7 @@ function sceneryFrom(): { line: string; onPage: string[] } {
 
 interface CastleOptions { canary: boolean; entry?: boolean; key?: boolean; furnitureOnly?: boolean }
 
+/** Take the player through the ward or check the furniture on both floors. */
 export async function castle(lab: Lab, options: CastleOptions): Promise<Report> {
   const { perfClock } = await import('../../../../src/core/perfClock');
   const { observePerfHud } = await import('../../../../src/ui/perfHud');
@@ -89,7 +90,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     ticks.push(frame);
     if (!frame) return;
     const { cpu, rnd, upd, stages } = frame;
-    for (const [name, value] of Object.entries({ cpu, rnd, upd, outside: ms - cpu, behind: behindFrame.ms, soon: buildingSoon() ? behindFrame.ms : 0, ...stages })) {
+    for (const [name, value] of Object.entries({ cpu, rnd, upd, outside: ms - cpu, behind: behindFrame.ms,
+      soon: buildingSoon() ? behindFrame.ms : 0, ...stages })) {
       if (!buckets.has(name)) buckets.set(name, []);
       buckets.get(name)!.push(value);
     }
@@ -291,7 +293,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       const { roomHanded, roomReady } = ahead;
       const [x, z] = villageObject(door)!.stand;
       let frames = 0;
-      const fights = () => performance.getEntriesByType('mark').filter(m => /^fight in the .* near$/.test(m.name)).length;
+      const fights = () => performance.getEntriesByType('mark').filter(m => /^fight in the .* near$/.test(
+        m.name)).length;
       const before = fights();
       G.player.walkTo = new Vec3(x, 0, z);
       let last = browser.realNow();
@@ -312,7 +315,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
         const stages = sample ? ['player ' + (sample.stages.player ?? 0).toFixed(1),
           'arena ' + (sample.stages.arena ?? 0).toFixed(1), 'rnd ' + sample.rnd.toFixed(1)] : ['unmeasured'];
         lines.push('Walk #' + (i + 1) + ' gap ' + gap.toFixed(1) + ', tick ' + tick.toFixed(1) +
-          ' (' + stages.join(', ') + '), keep ' + between[i].toFixed(1) + ', other ' + (gap - tick - between[i]).toFixed(1));
+          ' (' + stages.join(', ') + '), keep ' + between[i].toFixed(1) + ', other ' + (gap - tick
+            - between[i]).toFixed(1));
       }
       reportFrames('Walk');
       if (fights() > before) problems.push('A village portal started preparing a fight inside the ward');
@@ -328,7 +332,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     } else await approach(door);
     const use = document.querySelector('#touch-village .tv-use')?.getBoundingClientRect();
     if (!use?.width && door !== 'keepDoor') throw new Error('No touch Use at ' + door);
-    const at = use?.width && !(key && door === 'keepDoor') ? { x: use.left + use.width / 2, y: use.top + use.height / 2 } : null;
+    const at = use?.width && !(key && door === 'keepDoor') ? { x: use.left + use.width / 2, y: use.top
+      + use.height / 2 } : null;
     const arrived = () => (G.arena.room ?? null) === room;
     if (at && door !== 'keepDoor') {
       await lab.touchDown(at);
@@ -369,7 +374,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     if (door === 'keepDoor') {
       const { builtMs, waitedMs, pauses } = prebuilt ? { builtMs: 0, waitedMs: 0, pauses: 0 } : FINISH_TIMED;
       for (const label of ['hall furnishings', 'furnishings', 'stair furnishings', 'chess', 'upstairs furnishings']) {
-        const props = performance.getEntriesByType('mark').find(m => m.name.startsWith('room castleKeep: ' + label + ' from worker '));
+        const props = performance.getEntriesByType('mark').find(m => m.name.startsWith('room castleKeep: '
+          + label + ' from worker '));
         const count = props?.name.split(' ').pop();
         lines.push('Keep ' + label + ' from worker ' + (count ?? 'unknown'));
         if (label === 'chess' && count !== (canary ? '0' : '1')) problems.push('Unexpected chess worker path');
@@ -384,13 +390,17 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
             !seat.circles.length || seat.circles.some(circle => !G.arena.obstacles.includes(circle)))) {
         problems.push('Keep chess board, pieces or chairs detached');
       } else lines.push('Keep chess board linked to both chairs and all 12 piece pools');
-      lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length - asked));
-      if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources ' + PIPELINES_ASKED.slice(Math.max(0, asked - compiling))
+      lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length
+        - asked));
+      if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources '
+        + PIPELINES_ASKED.slice(Math.max(0, asked - compiling))
         .map(p => p.mesh || p.what).join(', '));
-      lines.push('Keep work after hold (ms) building ' + Math.round(builtMs) + ', waiting ' + Math.round(waitedMs) + ', pauses ' + pauses);
+      lines.push('Keep work after hold (ms) building ' + Math.round(builtMs) + ', waiting '
+        + Math.round(waitedMs) + ', pauses ' + pauses);
       const prefix = 'room castleKeep: ';
       const phases = performance.getEntriesByType('mark').filter(m => m.name.startsWith(prefix) && m.startTime >= held);
-      lines.push('Keep from hold (ms) ' + phases.map(m => m.name.slice(prefix.length) + ' ' + Math.round(m.startTime - held)).join(', '));
+      lines.push('Keep from hold (ms) ' + phases.map(m => m.name.slice(prefix.length) + ' '
+        + Math.round(m.startTime - held)).join(', '));
     }
     lines.push(door + ' to ' + (room ?? 'village'));
     if (!room) break;

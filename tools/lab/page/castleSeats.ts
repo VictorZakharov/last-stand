@@ -30,7 +30,8 @@ const FPS = 60;
 /** the longest he may take from the asking till he's sat (s), and till he lies (s) */
 const SAT_WITHIN = 11;
 const LIES_AFTER = 3;
-/** how far off a seat's piece he's stood to be asked, first the nearest (m), and how many of those spots are tried, this far
+/** how far off a seat's piece he's stood to be asked, first the nearest (m), and how many of those spots are tried,
+ * this far
  *  apart at the least (m) */
 const ASKED_FROM = [0.5, 0.9, 1.4, 1.9];
 const SPOTS = 2;
@@ -148,7 +149,8 @@ function heldBy(x: number, z: number): string {
     const room = Math.hypot(obstacle.x - x, obstacle.z - z) - obstacle.r - radius;
     if (room >= nearest.room) continue;
     const where = `${obstacle.x.toFixed(2)}, ${obstacle.z.toFixed(2)}, ${obstacle.r.toFixed(2)} m round`;
-    nearest = { room, line: `${obstacle.moves ? 'somebody' : 'a thing'} at ${where}, ${(room * 100).toFixed(0)} cm off` };
+    nearest = { room, line: `${obstacle.moves ? 'somebody' : 'a thing'} at ${where}, ${(room
+      * 100).toFixed(0)} cm off` };
   }
   return nearest.line;
 }
@@ -284,7 +286,8 @@ async function lainOn(lab: Lab, { seat, name }: Offered, planted: Planted | null
     const { x, z } = G.player.pos;
     const way = seat.faces!;
     const side = Math.sign((x - seat.ax) * way.x + (z - seat.az) * way.z) || 1;
-    const pos = new Vec3(seat.ax + way.x * side * 2.3 + way.z * 1.1, floor + 1.9, seat.az + way.z * side * 2.3 - way.x * 1.1);
+    const pos = new Vec3(seat.ax + way.x * side * 2.3 + way.z * 1.1, floor + 1.9, seat.az + way.z * side * 2.3
+      - way.x * 1.1);
     stageCamera({ pos, look: new Vec3(seat.ax, floor + 0.6, seat.az), fov: 50 }, true);
     await lab.step(2);
     pictured.push(await lab.screenNow(name, said));
@@ -293,7 +296,8 @@ async function lainOn(lab: Lab, { seat, name }: Offered, planted: Planted | null
   return { line: `${name}: lain down, ${said.length ? said.join('; ') : 'nothing of his drawn'}`, faults, pictured };
 }
 
-/** Every seat of the castle offered him, by its name: with `only`, in the places it names (all where it names none), those
+/** Every seat of the castle offered him, by its name: with `only`, in the places it names (all where it names
+ * none), those
  *  with any of its other words in theirs. */
 async function eachPlace(lab: Lab, only: string | null, run: (offered: Offered) => Promise<void>): Promise<number> {
   const asked = only?.split(',').map((word) => word.trim()).filter(Boolean) ?? [];
@@ -328,7 +332,8 @@ async function canaries(lab: Lab): Promise<Report> {
     if (!seat.bed && !caught.shut) {
       const [x, z] = [(seat.ax + seat.bx) / 2, (seat.az + seat.bz) / 2];
       const planted = [-0.5, 0, 0.5].map((off) => ({
-        x: x + seat.faces!.x * 0.7 + seat.faces!.z * off, z: z + seat.faces!.z * 0.7 - seat.faces!.x * off, r: 0.3, h: 1,
+        x: x + seat.faces!.x * 0.7 + seat.faces!.z * off, z: z + seat.faces!.z * 0.7 - seat.faces!.x * off,
+          r: 0.3, h: 1,
       }));
       G.arena.obstacles.push(...planted);
       caught.shut = typeof await unposed(() => satFrom(lab, seat, at)) === 'string';

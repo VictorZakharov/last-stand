@@ -1,7 +1,8 @@
 // `lab castlecamera`: over the shoulder about Highwarden's ward, on both its floors: up each turret's stair, at the
 // keep's doors, in the gates' passages, under the lean-tos' roofs and on the walls. From play: "I'm inside the tower on
 // the staircase", the camera outside it and the tower whole before him; and at the keep's door the camera stood inside
-// the keep. The camera must stay on his side of what's built and what's drawn must leave him in sight. `canary` lets the
+// the keep. The camera must stay on his side of what's built and what's drawn must leave him in sight. `canary`
+// lets the
 // boom stand behind the walls, as it did. `part`: about the keep's rooms and in its doorways instead, or its second
 // floor's or its cellars' (castleKeepStands.ts), where the wall between the camera and him must go; `canary` keeps it.
 import { Vec3 } from './sceneApi.ts';

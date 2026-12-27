@@ -16,8 +16,10 @@ import { CELLAR_VIEWS } from './cellarViews';
 import { HIGH_VIEWS } from './highViews';
 import { KEEP_VIEWS, VIEWS, type View } from './views';
 
+/** The parts of Highwarden that can be loaded independently. */
 export type PlaceId = 'cellars' | 'high' | 'keep' | 'ward';
 
+/** How the studio builds and views one part of Highwarden. */
 export interface CastlePlace {
   room: RoomId;
   build(group: Node): Generator<void | PromiseLike<unknown>, Room, undefined>;
@@ -39,6 +41,7 @@ export interface CastlePlace {
 /** where a stair brings him out, before its arch (m) */
 const OUT = 1.1;
 
+/** Builders and cameras by location. */
 export const PLACES: Readonly<Record<PlaceId, CastlePlace>> = {
   cellars: {
     room: 'castleCellars', build: buildCellars, views: CELLAR_VIEWS, plan: CELLAR_PLAN,

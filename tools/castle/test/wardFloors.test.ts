@@ -21,7 +21,8 @@ test('Highwarden keeps both floors of the original walk grid', (t) => {
         && first === at(i + 4, j + 4) && first === at(i + 2, j + 2);
       for (let y = j; y < Math.min(j + 4, n); y++) for (let x = i; x < Math.min(i + 4, n); x++) {
         const expected = Math.fround(flat ? first : at(x, y));
-        if (grid[y * n + x] !== expected) assert.fail(`Wrong height at ${x},${y} on ${grid === heights ? 'ground' : 'walk'}`);
+        if (grid[y * n + x] !== expected) assert.fail(`Wrong height at ${x},${y} on ${grid === heights
+          ? 'ground' : 'walk'}`);
       }
     }
   };

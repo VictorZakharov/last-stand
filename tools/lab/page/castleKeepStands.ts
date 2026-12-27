@@ -14,6 +14,7 @@ import type { Stand } from './castleCamera';
 
 /** the parts of the keep he's stood about, and their plans */
 const PLANS = { castleKeep: KEEP_PLAN, castleHigh: HIGH_PLAN, castleCellars: CELLAR_PLAN } as const;
+/** An area of the keep with its own camera positions. */
 export type KeepPart = keyof typeof PLANS;
 
 /** a body's radius, with some to spare, and how far from a room's walls a corner is stood in (m) */

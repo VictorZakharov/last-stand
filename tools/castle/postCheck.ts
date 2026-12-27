@@ -1,4 +1,5 @@
-// Whether each guard stands clear where he's posted (`npm run castle -- check`): his body, and his spear or his bow stood
+// Whether each guard stands clear where he's posted (`npm run castle -- check`): his body, and his spear or his bow
+// stood
 // by his right side. A guard keeps one spot all day, and a bed put under the watch room's window since stood him in its
 // foot with his spear through it (from the owner: "why is this guard stuck in geometry ?").
 import { CASTLE_HANDS, type Hand } from '../../src/data/castle';

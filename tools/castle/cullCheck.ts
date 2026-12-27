@@ -164,7 +164,8 @@ function roomRound(plan: FloorPlan, x: number, z: number, up: boolean): boolean 
   return !!room && Math.min(x - room.west, room.east - x, z - room.north, room.south - z) >= OFF_WALLS;
 }
 
-/** Stands all through a place's rooms, on each of its floors, the eye at the height of the views from behind him, facing
+/** Stands all through a place's rooms, on each of its floors, the eye at the height of the views from behind him,
+ * facing
  *  eight ways in turn from one to the next. */
 function sightStands(plan: FloorPlan): { name: string; view: View }[] {
   const stands: { name: string; view: View }[] = [];

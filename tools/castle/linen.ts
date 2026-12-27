@@ -3,6 +3,7 @@ import { Vec3, type Node } from '../../src/engine/api/index.ts';
 import { UPPER } from '../../src/data/castleKeep';
 import { castleTalk } from '../../src/world/castle/talking';
 
+/** Follow both hands through the fold and release of the linen. */
 export function followLinen(linen: Node, nell: Node, named: (name: string, parent?: Node) => Node) {
   const point = new Vec3(), target = new Vec3();
   const incorrect = new Set<string>();
@@ -25,7 +26,8 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
       if (job === 'pin' && phase > 0.9) {
         pinned++;
         const at = linen.worldToLocal(target.copy(point));
-        if (at.x < 0 || at.x > 0.285 || Math.abs(at.z) > 0.23 || at.y < -0.06 || at.y > -0.02) incorrect.add('Pin missed folded sheet');
+        if (at.x < 0 || at.x > 0.285 || Math.abs(at.z) > 0.23 || at.y < -0.06
+          || at.y > -0.02) incorrect.add('Pin missed folded sheet');
       }
       if (job === 'fold' && phase > 0.4) {
         unpinned++;
@@ -66,8 +68,14 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
         const off = Math.abs(tip.y + 0.014 + radius * target.setFromMatrixScale(finger.matrixWorld).x);
         const contact = off < 0.013 && tip.x > 0 && tip.x < 0.286 && Math.abs(tip.z) < 0.23;
         gap = Math.max(gap, off);
-        if (liftingEdge) { lifting++; if (contact) touching++; }
-        else { pressed++; if (contact) flat++; }
+        if (liftingEdge) {
+          lifting++;
+          if (contact) touching++;
+        }
+        else {
+          pressed++;
+          if (contact) flat++;
+        }
       }
     }
   }
@@ -106,7 +114,8 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
       pin.localToWorld(point.set(0, 0.05, 0));
       for (const finger of gripping) {
         const { length } = finger.userData;
-        if (finger.localToWorld(target.set(0, -length, 0)).distanceTo(point) > 0.03) incorrect.add('Floating linen pin during talk');
+        if (finger.localToWorld(target.set(0, -length,
+          0)).distanceTo(point) > 0.03) incorrect.add('Floating linen pin during talk');
       }
     } finally {
       castleTalk.with = previous;

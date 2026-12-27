@@ -13,6 +13,7 @@ import { CLOTH_DOWN, DRAPE } from '../../src/world/castle/tableService';
 import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 
+/** Follow the pitcher, linen and cups over a complete round of service. */
 export function hallService(room: Node) {
   const upper = upperService(room);
   const page = room.children.find(n => n.name === 'castle page')!;
@@ -127,16 +128,21 @@ export function hallService(room: Node) {
     upper.report(measured, faults);
     setting.report(measured, faults);
     for (const c of cups) {
-      measured.push(`Service ${c.side} ${c.pulses} pours, ${c.frames} frames, liquid ${c.low.toFixed(3)} to ${c.high.toFixed(3)}, gap ${c.start.toFixed(4)} / ${c.end.toFixed(4)}, rim ${c.spill.toFixed(3)}`);
-      if (c.pulses !== 1 || c.frames < 15 || c.start > 0.002 || c.end > 0.002 || c.radius > 0.022 || c.spill > SERVING_CUP.radius - 0.006
+      measured.push(`Service ${c.side} ${c.pulses} pours, ${c.frames} frames, liquid ${c.low.toFixed(3)} to ${
+        c.high.toFixed(3)}, gap ${c.start.toFixed(4)} / ${c.end.toFixed(4)}, rim ${c.spill.toFixed(3)}`);
+      if (c.pulses !== 1 || c.frames < 15 || c.start > 0.002 || c.end > 0.002 || c.radius > 0.022
+        || c.spill > SERVING_CUP.radius - 0.006
         || c.high > SERVING_CUP.level + 0.001 || c.high - c.low < 0.032) faults.push('Spill or unfilled cup ' + c.side);
     }
     measured.push(`Service pitcher clearance ${clearance.toFixed(4)} ${when}`);
-    measured.push(`Service rim gaze ${looking}, error ${closest.toFixed(1)} to ${error.toFixed(1)} at ${towards}, yaw ${left.toFixed(1)} to ${right.toFixed(1)}`);
-    if (looking < 32 || error > 19 || left < -12 || right > 12) faults.push('Page looked away from the cup during inspection');
+    measured.push(`Service rim gaze ${looking}, error ${closest.toFixed(1)} to ${error.toFixed(1)} at ${
+      towards}, yaw ${left.toFixed(1)} to ${right.toFixed(1)}`);
+    if (looking < 32 || error > 19 || left < -12
+      || right > 12) faults.push('Page looked away from the cup during inspection');
     measured.push(`Service wrist ${wrist.toFixed(1)} during ${bent}, filling ${serving.toFixed(1)}`);
     measured.push(`Service free hand clearance ${handGap.toFixed(4)} at ${handAt}`);
-    measured.push(`Service base ${steadied}, gap ${support.toFixed(4)}, radius ${offset.toFixed(4)}, clearance ${deepest.toFixed(4)}`);
+    measured.push(`Service base ${steadied}, gap ${support.toFixed(4)}, radius ${offset.toFixed(4)}, clearance ${
+      deepest.toFixed(4)}`);
     if (steadied < 28 || support > 0.004 || offset > 0.05 || deepest < -0.003) faults.push('Loose pitcher inspection');
     if (!(wrist > 0 && wrist < 65 && serving < 45) || handGap < 0.006) faults.push('Serving wrist or free hand');
     if (clearance < 0.008 || !Number.isFinite(clearance)) faults.push('Pitcher through cup');
@@ -180,7 +186,10 @@ function tableWork(room: Node, page: Node) {
       const arm = rest.distanceTo(centre);
       const underside = page.userData.pageHands[1].vis.localToWorld(v.set(0, -0.125, -0.043));
       const gap = Math.min(arm, underside.distanceTo(centre));
-      if (gap > detached) { detached = gap; loose = phase.toFixed(3); }
+      if (gap > detached) {
+        detached = gap;
+        loose = phase.toFixed(3);
+      }
     }
     napkin.updateWorldMatrix(true, false);
     table.getWorldPosition(size);
@@ -189,7 +198,10 @@ function tableWork(room: Node, page: Node) {
       const distance = Math.max(Math.abs(v.z) - 3.195, v.y - 0.85, Math.abs(v.x) - 0.525);
       jug.worldToLocal(v.add(size));
       const clearance = Math.max(Math.hypot(v.x, v.z - 0.1) - 0.089, v.y - 0.136, -0.12 - v.y);
-      if (clearance < vessel) { vessel = clearance; closest = G.time.toFixed(2); }
+      if (clearance < vessel) {
+        vessel = clearance;
+        closest = G.time.toFixed(2);
+      }
       if (napkinGap > distance) {
         napkinGap = distance;
         edge = action + ' ' + G.time.toFixed(2);
@@ -232,14 +244,21 @@ function tableWork(room: Node, page: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
-    measured.push(`Service cloth ${touched}/${wiped}, gap ${low.toFixed(4)} to ${high.toFixed(4)} at ${when}, span ${side.toFixed(3)}/${end.toFixed(3)}`);
-    measured.push(`Service wipe ${travel.toFixed(3)} m, step ${jump.toFixed(4)}, napkin clearance ${napkinGap.toFixed(4)} at ${edge}`);
-    measured.push(`Service trencher ${checks - missed}/${checks}, gap ${worst.toFixed(4)} at ${where}, turn ${turn.toFixed(3)}, step ${spin.toFixed(4)}, return ${revisits}`);
-    measured.push(`Service transfer step ${transfer.toFixed(3)}, centre to hand or sleeve ${detached.toFixed(3)} at ${loose}`);
+    measured.push(`Service cloth ${touched}/${wiped}, gap ${low.toFixed(4)} to ${high.toFixed(4)} at ${
+      when}, span ${side.toFixed(3)}/${end.toFixed(3)}`);
+    measured.push(`Service wipe ${travel.toFixed(3)} m, step ${jump.toFixed(4)}, napkin clearance ${
+      napkinGap.toFixed(4)} at ${edge}`);
+    measured.push(`Service trencher ${checks
+      - missed}/${checks}, gap ${worst.toFixed(4)} at ${where}, turn ${turn.toFixed(3)}, step ${spin.toFixed(
+        4)}, return ${revisits}`);
+    measured.push(`Service transfer step ${transfer.toFixed(3)}, centre to hand or sleeve ${detached.toFixed(
+      3)} at ${loose}`);
     measured.push(`Service cloth to pitcher ${vessel.toFixed(4)} at ${closest}`);
     if (vessel < 0 || transfer > 0.055 || detached > 0.025) faults.push('Napkin clipped pitcher, jumped or lost hand');
-    if (touched !== wiped || wiped < 155 || napkinGap < -0.001 || travel < 0.49 || jump > 0.026 || dragged) faults.push('Missed wiping cloth or napkin through table');
-    if (!aligned || checks < 96 || missed || turn < 0.34 || turn > 0.45 || revisits < 96 || spin > 0.023) faults.push('Plate moved without the hand or turned twice');
+    if (touched !== wiped || wiped < 155 || napkinGap < -0.001 || travel < 0.49 || jump > 0.026
+      || dragged) faults.push('Missed wiping cloth or napkin through table');
+    if (!aligned || checks < 96 || missed || turn < 0.34 || turn > 0.45 || revisits < 96
+      || spin > 0.023) faults.push('Plate moved without the hand or turned twice');
   }
   return { sample, report };
 }
@@ -311,9 +330,12 @@ function upperService(room: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
-    measured.push(`Service scan ${scans} frames, hands below ${high.toFixed(3)}, head sweep ${(turn - low).toFixed(3)}`);
-    if (scans < 63 || high > 1.2 || turn - low < 0.38) faults.push('Gallery scan without a head turn or with hands raised');
-    measured.push(`Service gallery ${lifted} held, ${parked} parked, ${misplaced} misplaced, grip ${loose.toFixed(4)}, rise ${rise.toFixed(3)}, step ${jump.toFixed(3)}, drop ${drop.toFixed(4)}`);
+    measured.push(`Service scan ${scans} frames, hands below ${high.toFixed(3)}, head sweep ${(turn
+      - low).toFixed(3)}`);
+    if (scans < 63 || high > 1.2 || turn
+      - low < 0.38) faults.push('Gallery scan without a head turn or with hands raised');
+    measured.push(`Service gallery ${lifted} held, ${parked} parked, ${misplaced} misplaced, grip ${
+      loose.toFixed(4)}, rise ${rise.toFixed(3)}, step ${jump.toFixed(3)}, drop ${drop.toFixed(4)}`);
     measured.push(`Service shelf clearance ${contact.toFixed(4)} at ${when}, wrist ${wrist.toFixed(1)} at ${where}`);
     if (lifted < 32 || parked < 900 || misplaced || loose > 0.003 || rise < 0.34 || jump > 0.06 || drop < -0.003
       || contact < 0.002 || wrist > 65) faults.push('Loose, missing or clipped gallery pitcher');
@@ -321,6 +343,7 @@ function upperService(room: Node) {
   return { sample, report };
 }
 
+/** Run the serving motions without the rest of the keep. */
 export async function service() {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 0 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;

@@ -11,13 +11,17 @@ import { Sparring } from '../../src/world/castle/spar';
 import { clearance } from './blade';
 import { transitions } from './transitions';
 
+/** Sample the paired drill at the requested frame rate. */
 export async function drill(hz: number) {
   const measured: string[] = [], faults: string[] = [];
   const mats = castleMats(), pair: Body[] = [];
   for (const colour of PRACTICE) {
     const steps = folkSteps('recruit', colour);
     let next = steps.next();
-    while (!next.done) { await next.value; next = steps.next(); }
+    while (!next.done) {
+      await next.value;
+      next = steps.next();
+    }
     const body = next.value;
     body.root.name = 'castle recruit';
     pair.push(body);
@@ -41,7 +45,8 @@ export async function drill(hz: number) {
       R.vis.localToWorld(fistAxisLocal(R, 0.016, hilt));
       gap = Math.max(gap, hilt.distanceTo(blade.getWorldPosition(end)));
       for (const hand of [body.hands.L, R]) {
-        const angle = end.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(hand.vis.parent!.quaternion).angleTo(down);
+        const angle = end.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(
+          hand.vis.parent!.quaternion).angleTo(down);
         bend = Math.max(bend, angle * 180 / Math.PI);
       }
       const rotation = R.vis.getWorldQuaternion(orientation);
@@ -61,7 +66,8 @@ export async function drill(hz: number) {
     }
   }
   for (const track of tracks) track.report(measured, faults);
-  measured.push(`Drill ${contacts.size} hits, clearance ${nearest.toFixed(4)} at ${worst}, grip ${gap.toFixed(4)}, bend ${bend.toFixed(1)}, turn ${twist.toFixed(1)} deg/s`);
+  measured.push(`Drill ${contacts.size} hits, clearance ${nearest.toFixed(4)} at ${worst}, grip ${gap.toFixed(
+    4)}, bend ${bend.toFixed(1)}, turn ${twist.toFixed(1)} deg/s`);
   if (contacts.size !== 10 || !worst || nearest < 0.015) faults.push('Missed or crossed shield');
   if (gap > 0.003 || bend > 75 || twist > 1450) faults.push('Practice sword grip');
   return { measured, faults };

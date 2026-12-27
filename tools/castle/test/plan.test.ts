@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ALOFT_FROM, byWall, COURT, FRONT, fromWalls, groundAt, insideRing, KEEP, KEEP_FLOOR, onWatch, POSTERN, RING, STEPS, STRETCHES,
+  ALOFT_FROM, byWall, COURT, FRONT, fromWalls, groundAt, insideRing, KEEP, KEEP_FLOOR, onWatch, POSTERN, RING,
+    STEPS, STRETCHES,
   walkAt, WALLS, WAYS_UP, type Spot,
 } from '../../../src/data/castlePlan.ts';
 

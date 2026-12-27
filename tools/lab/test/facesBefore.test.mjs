@@ -17,7 +17,8 @@ function box([x0, x1], [z0, z1], turn) {
 
 /** What a body at (x, z) going along (ux, uz) of that turned frame meets of `outlines`; null for nothing. */
 function met(outlines, [x, z], [ux, uz], turn) {
-  const about = (left, out) => [left * Math.cos(turn) + out * Math.sin(turn), out * Math.cos(turn) - left * Math.sin(turn)];
+  const about = (left, out) => [left * Math.cos(turn) + out * Math.sin(turn), out * Math.cos(turn) - left
+    * Math.sin(turn)];
   const [px, pz] = about(x, z);
   const [wayX, wayZ] = about(ux, uz);
   const face = { along: REACH, off: 0, nx: 0, nz: 0 };

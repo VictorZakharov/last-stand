@@ -4,10 +4,12 @@ import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 
 /** `lab castleseats`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the hero sat on every chair, bench, stool and bed Highwarden offers him, asked from two spots off each, and '
+  summary: 'the hero sat on every chair, bench, stool and bed Highwarden offers him, '
+    + 'asked from two spots off each, and '
     + 'lain on each bed: he sits every time, and what he carries stands on the floor and leans on the bed',
   help: 'each seat of the castle\'s four places asked for as a click asks: how long till he sat, or where he stopped '
-    + 'short; on a bed, how what he put down stands and what it leans on (`--class mage --gear arcane --weapon Wand` a wand)',
+    + 'short; on a bed, how what he put down stands and what it leans on '
+    + '(`--class mage --gear arcane --weapon Wand` a wand)',
   options: {
     only: { kind: 'text', usage: 'words',
       help: 'the seats with any of these in their name, in the places named (`castleKeep,settle,(bed)`)' },

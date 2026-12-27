@@ -55,7 +55,8 @@ test('faces shared inside a third box are not seen', () => {
   assert.deepEqual(found(...inside, box([0, 0, 0], [3, 3, 3])), []);
 });
 
-/** a disc's worth of slivers `out` from the middle of the place, slantwise to every axis, `proud` of where it'd be flush */
+/** a disc's worth of slivers `out` from the middle of the place, slantwise to every axis, `proud` of where it'd be
+ * flush */
 function sawnEnd(out: number, proud: number): number[] {
   const [across, forth]: [Corner, Corner] = [[0.56, 0, -0.8285], [0.8285, 0, 0.56]];
   const corner = (angle: number, r: number): number[] => [0, 1, 2].map((k) => (
@@ -69,7 +70,8 @@ function sawnEnd(out: number, proud: number): number[] {
   return faces;
 }
 
-test('a small face far from the middle of the place is told by its own gap, not by where its plane is worked out', () => {
+test('a small face far from the middle of the place is told by its own gap, '
+  + 'not by where its plane is worked out', () => {
   const total = (shared: ReturnType<typeof found>): number => shared.reduce((sum, { area }) => sum + area, 0);
   assert.ok(total(found(sawnEnd(55, 0), sawnEnd(55, 0))) > 0.002);
   assert.equal(total(found(sawnEnd(55, 0), sawnEnd(55, 0.0026))), 0);

@@ -147,7 +147,8 @@
   if (create) gpu.createRenderPipelineAsync = function (descriptor) {
     try {
       Error.stackTraceLimit = 55;
-      const stack = new Error().stack?.split('\n').filter(line => line.includes('.js:') && !line.includes('/bulwark-')).slice(0, 26);
+      const stack = new Error().stack?.split('\n').filter(line => line.includes('.js:')
+        && !line.includes('/bulwark-')).slice(0, 26);
       log.push(since() + ' s: requested ' + descriptor.vertex.entryPoint + ' ' + stack?.join(' '));
     } finally { Error.stackTraceLimit = depth; }
     return create.call(this, descriptor);
@@ -156,7 +157,8 @@
     nameOf(HOUSE).click();
     for (let second = 0; second < SECONDS_READ; second++) {
       await wait(1000);
-      log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
+      log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown(
+        '#readying')}`);
       frames = 0;
       longest = 0;
       if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending() && houseSettled()) break;
@@ -180,7 +182,9 @@
       const times = gaps.filter(g => g.end > start && g.end <= end).map(g => g.ms).sort((a, b) => a - b);
       if (!times.length) return;
       const p95 = times[Math.ceil(times.length * 0.95) - 1];
-      log.push(`${house} ${phase}: ${(end - start).toFixed(0)} ms, ${times.length} frames, p95 ${p95.toFixed(0)} ms, max ${times.at(-1).toFixed(0)} ms, >100 ms ${times.filter(t => t > 100).length}, >=20 ms ${times.filter(t => t >= 20).length}`);
+      log.push(`${house} ${phase}: ${(end
+        - start).toFixed(0)} ms, ${times.length} frames, p95 ${p95.toFixed(0)} ms, max ${times.at(-1).toFixed(
+          0)} ms, >100 ms ${times.filter(t => t > 100).length}, >=20 ms ${times.filter(t => t >= 20).length}`);
     };
     const shownAt = performance.getEntriesByType('mark')
       .find(m => m.startTime > clicked && /^room .*: shown$/.test(m.name))?.startTime;
@@ -217,8 +221,10 @@
   observer?.disconnect();
   for (const frame of slow.sort((a, b) => b.duration - a.duration).slice(0, 8)) {
     const scripts = frame.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 3).map((s) =>
-      `${s.duration.toFixed(0)} ms ${s.invoker} ${s.sourceFunctionName} ${s.sourceURL.split('/').pop()}@${s.sourceCharPosition}`);
-    log.push(`${((frame.startTime - first) / 1000).toFixed(2)} s: long frame ${frame.duration.toFixed(0)} ms, ${scripts.join(', ') || 'no long script'}`);
+      `${s.duration.toFixed(0)} ms ${s.invoker} ${s.sourceFunctionName} ${s.sourceURL.split('/').pop()}@${
+        s.sourceCharPosition}`);
+    log.push(`${((frame.startTime - first)
+      / 1000).toFixed(2)} s: long frame ${frame.duration.toFixed(0)} ms, ${scripts.join(', ') || 'no long script'}`);
   }
   clicked = first;
   // (what was compiled meanwhile and took a while, src/engine/pipelinesAside.ts: a thing isn't drawn before it's done)
@@ -237,7 +243,8 @@
   }
   if (HOUSE === 'Highwarden' && asked.has('batches')) {
     const results = log.map(line => line.match(/room castle: (\w+) (cached|generated|fallback)$/)).filter(Boolean);
-    if (new Set(results.map(m => m[1])).size !== Number(asked.get('batches')) || results.some(m => m[2] === 'fallback')) {
+    if (new Set(results.map(m => m[1])).size !== Number(asked.get('batches'))
+      || results.some(m => m[2] === 'fallback')) {
       throw new Error('Unexpected castle batches: ' + results.map(m => m[0]).join(', '));
     }
   }

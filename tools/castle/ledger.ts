@@ -53,7 +53,8 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
         finger.localToWorld(at.set(0, -finger.userData.length, 0));
         const normal = drawing ? down : front;
         ray.set(at.addScaledVector(normal, -0.15), normal);
-        const gap = (ray.intersectObject(book)[0]?.distance ?? Infinity) - 0.15 - finger.userData.radius * size.setFromMatrixScale(finger.matrixWorld).x;
+        const gap = (ray.intersectObject(book)[0]?.distance ?? Infinity) - 0.15 - finger.userData.radius
+          * size.setFromMatrixScale(finger.matrixWorld).x;
         stats.low = Math.min(stats.low, gap);
         stats.high = Math.max(stats.high, gap);
         if (Math.abs(gap) < 0.008) stats.hit++;
@@ -106,7 +107,8 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
       pageLift = Math.max(pageLift, edge.y);
       for (const finger of pinch) {
         finger.localToWorld(at.set(0, -finger.userData.length, 0));
-        const error = Math.abs(at.distanceTo(edge) - finger.userData.radius * size.setFromMatrixScale(finger.matrixWorld).x);
+        const error = Math.abs(at.distanceTo(edge) - finger.userData.radius
+          * size.setFromMatrixScale(finger.matrixWorld).x);
         if (error > miss) {
           miss = error;
           missedAt = finger.name + ' at ' + phase.toFixed(2);
@@ -124,7 +126,8 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
       const tip = action === 'trace' ? pinch[0] : middle;
       tip.localToWorld(at.set(0, -tip.userData.length, 0));
       ray.set(at.addScaledVector(down, -0.1), down);
-      const gap = Math.abs((ray.intersectObject(paper)[0]?.distance ?? Infinity) - 0.1 - tip.userData.radius * size.setFromMatrixScale(tip.matrixWorld).x);
+      const gap = Math.abs((ray.intersectObject(paper)[0]?.distance ?? Infinity) - 0.1 - tip.userData.radius
+        * size.setFromMatrixScale(tip.matrixWorld).x);
       if (action === 'trace') {
         traced++;
         traceMiss = Math.max(traceMiss, gap);
@@ -137,12 +140,18 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
   function report(measured: string[], faults: string[]) {
     tripod.report(measured, faults);
     words.report(measured, faults);
-    measured.push(`Ledger nib ${touched}/${written}, gap ${low.toFixed(3)} to ${high.toFixed(3)}, lift ${lift.toFixed(3)}, lines ${(second - first).toFixed(3)}, dip ${dipped} at ${inkHeight.toFixed(3)}`);
-    if (written < 80 || written !== touched || lift < 0.018 || !Number.isFinite(lift) || second - first < 0.012 || dipped < 10) faults.push('Nib missed line or ink');
-    measured.push(`Ledger page ${carried} frames, ${start.toFixed(3)} to ${finish.toFixed(3)}, high ${pageLift.toFixed(3)}, miss ${miss.toFixed(3)} ${missedAt}`);
-    if (carried < 60 || start < 11.53 || finish < 11.2 || finish > 11.27 || pageLift < 1.049 || miss > 0.01) faults.push('Page slipped from left hand');
-    measured.push(`Ledger flat ${seated} gap ${height.toFixed(3)}, smooth ${smooth} gap ${smoothMiss.toFixed(3)}, trace ${traced} gap ${traceMiss.toFixed(3)}`);
-    if (seated < 50 || height > 0.004 || traced < 120 || smooth < 120 || smoothMiss > 0.007 || traceMiss > 0.007) faults.push('Page not flat against hand or book');
+    measured.push(`Ledger nib ${touched}/${written}, gap ${low.toFixed(3)} to ${high.toFixed(3)}, lift ${
+      lift.toFixed(3)}, lines ${(second - first).toFixed(3)}, dip ${dipped} at ${inkHeight.toFixed(3)}`);
+    if (written < 80 || written !== touched || lift < 0.018 || !Number.isFinite(lift) || second - first < 0.012
+      || dipped < 10) faults.push('Nib missed line or ink');
+    measured.push(`Ledger page ${carried} frames, ${start.toFixed(3)} to ${finish.toFixed(3)}, high ${
+      pageLift.toFixed(3)}, miss ${miss.toFixed(3)} ${missedAt}`);
+    if (carried < 60 || start < 11.53 || finish < 11.2 || finish > 11.27 || pageLift < 1.049
+      || miss > 0.01) faults.push('Page slipped from left hand');
+    measured.push(`Ledger flat ${seated} gap ${height.toFixed(3)}, smooth ${smooth} gap ${smoothMiss.toFixed(
+      3)}, trace ${traced} gap ${traceMiss.toFixed(3)}`);
+    if (seated < 50 || height > 0.004 || traced < 120 || smooth < 120 || smoothMiss > 0.007
+      || traceMiss > 0.007) faults.push('Page not flat against hand or book');
     measured.push(`Ledger pen hidden ${absent}, nib lifted ${examined}, largest step ${step.toFixed(3)} ${when}`);
     if (absent || examined < 20 || step > 0.12) faults.push('Quill lost on way to window');
     measured.push(`Ledger feather clearance ${clearance.toFixed(3)} ${nearest}`);

@@ -140,7 +140,8 @@ async function boot(): Promise<void> {
   if (rounds) rounds.hold = true;
   room.odo?.()?.openShop();
   // (a place out of doors has its sky's light already)
-  if (room.byHour !== 'sky') G.scene.traverse((light) => { if (light instanceof HemisphereLight) light.intensity *= FULLER; });
+  if (room.byHour !== 'sky') G.scene.traverse((light) => { if (
+    light instanceof HemisphereLight) light.intensity *= FULLER; });
   // (what a talk asks of the hero, whose stand-in here is never drawn)
   Object.assign(G.player, { show: (on: boolean) => { heroShown = on; }, vel: new Vec3(), walkTo: null, idle: false });
   initUIScale();
@@ -469,7 +470,8 @@ function hiddenFaults(id: string): string[] {
   const face = headJoint().getWorldPosition(new Vec3()).add(OVER_NECK);
   const [near] = gatherNear(room.group, [face], ABOUT_FACE, talkedTo(id));
   const across = new Vec3(face.z - eye.z, 0, eye.x - face.x).normalize();
-  const before = FACE_ACROSS.map((beside) => firstBetween(near, eye, face.clone().addScaledVector(across, beside), 0.25))
+  const before = FACE_ACROSS.map((beside) => firstBetween(near, eye, face.clone().addScaledVector(across,
+    beside), 0.25))
     .find(Boolean);
   return before ? [`"${before.name || before.parent?.name || 'something'}" stands before his face`] : [];
 }
@@ -517,7 +519,8 @@ function onRound(id: string, untold = false): { talks: number; longest: number; 
         run(MET.step);
         if (k % 4 === 0) for (const fault of hiddenFaults(id)) seen.add(fault);
       }
-      const where = `at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}, the hero ${Math.round((side * 180) / Math.PI)} degrees round`;
+      const where = `at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}, the hero ${Math.round((side * 180)
+        / Math.PI)} degrees round`;
       faults.push(...[...seen].map((fault) => `${fault}, ${where}`));
       talks(null);
     }
@@ -573,7 +576,8 @@ function misframed(): string[] {
   return headFaults("with the camera at his legs");
 }
 
-/** What's found wrong with the one last talked to left out of the picture, as the keep's housekeeper was with her floor. */
+/** What's found wrong with the one last talked to left out of the picture, as the keep's housekeeper was with her
+ * floor. */
 function unseen(): string[] {
   const body = talkedTo(lastTo);
   body.visible = false;
@@ -608,7 +612,8 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   for (let k = 0; k < COMES_IN; k++) run();
   const missing = await settled();
   const picture = pictured('image/png');
-  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : []), ...headFaults('at rest'), ...hiddenFaults(SCENES[name].speaker)];
+  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : []),
+    ...headFaults('at rest'), ...hiddenFaults(SCENES[name].speaker)];
   if (!cameBack) found.push('he never came back to his place');
   found.push(...await wheelIn(), ...faults(touch).map((fault) => `${fault}, with the wheel in`));
   const near = pictured('image/png');
@@ -766,4 +771,5 @@ function squareRound(round: number): { left: number; top: number; width: number;
 }
 
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film, faces, say, onRound, misframed, unseen, release, step: () => step } });
+Object.assign(window, { talkStage: { booted, show, film, faces, say, onRound, misframed, unseen, release,
+  step: () => step } });

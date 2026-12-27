@@ -71,7 +71,8 @@ async function roof(pair, lines, problems, canary) {
     })));
     // (the canary: the partner's height read as if he stood on this one's floor)
     if (canary) heights[1][1] = heights[1][0];
-    lines.push('Roof and court heights local/remote ' + heights.map(row => row.map(y => y.toFixed(2)).join('/')).join(', '));
+    lines.push('Roof and court heights local/remote '
+      + heights.map(row => row.map(y => y.toFixed(2)).join('/')).join(', '));
     const [first, second] = heights;
     if (Math.abs(first[0] - second[0]) < 10) problems.push('Roof: both stood on one floor');
     if (Math.abs(first[1] - second[0]) > 0.05 || Math.abs(second[1] - first[0]) > 0.05) {
@@ -80,6 +81,7 @@ async function roof(pair, lines, problems, canary) {
   }
 }
 
+/** Check the two players on different floors of Highwarden. */
 export async function castleTogether(pair, callPage, lines, { canary, pictures }) {
   const problems = [];
   await Promise.all(pair.pages.map(page => page.evaluate(async () => {

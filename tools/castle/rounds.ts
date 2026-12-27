@@ -40,7 +40,12 @@ export function freeSpace(stops: readonly Pick<Stop, 'at' | 'via'>[], upper: boo
       if (o.moves || o.h < 0.15 || (o.aloft !== undefined && o.aloft !== upper)) continue;
       const t = length2 ? Math.min(1, Math.max(0, ((o.x - ax) * dx + (o.z - az) * dz) / length2)) : 0;
       const clear = Math.hypot(ax + t * dx - o.x, az + t * dz - o.z) - o.r;
-      if (clear < gap) { gap = clear; leg = i; x = o.x; z = o.z; }
+      if (clear < gap) {
+        gap = clear;
+        leg = i;
+        x = o.x;
+        z = o.z;
+      }
     }
   }
   return { gap, leg, x, z };

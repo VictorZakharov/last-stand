@@ -5,6 +5,7 @@ import { top, type View } from './views';
 /** A view from an eye's height to a spot, wide enough for a room. */
 const from = (eye: [number, number, number], to: [number, number, number], fov = 76): View => ({ from: eye, to, fov });
 
+/** Cameras in the rooms below the keep. */
 export const CELLAR_VIEWS: Readonly<Record<string, View>> = {
   // sorted
   ale: from([-7.0, 1.9, 4.6], [-13.4, 1.0, 8.4]),

@@ -11,6 +11,7 @@ import { keepRelief } from '../../src/world/castle/storey';
 import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 
+/** Track both grips and the cloth through a complete cleaning stroke. */
 export function swordWork(bram: Node) {
   const sword = bram.getObjectByName('polished sword')!, pad = bram.getObjectByName('oiling cloth')!;
   const tip = new Vec3(), last = new Vec3(), at = new Vec3();
@@ -72,12 +73,18 @@ export function swordWork(bram: Node) {
           point.copy(at).sub(origin);
           const t = Math.min(1, Math.max(0, point.dot(span) / span.lengthSq()));
           const distance = point.addScaledVector(span, -t).length() - radius;
-          if (distance < leg) { leg = distance; legAt = task + ' frame ' + frames; }
+          if (distance < leg) {
+            leg = distance;
+            legAt = task + ' frame ' + frames;
+          }
         }
       }
     }
     sword.localToWorld(tip.set(0, 0.82, 0));
-    if (tip.y < bottom) { bottom = tip.y; lowFrame = frames; }
+    if (tip.y < bottom) {
+      bottom = tip.y;
+      lowFrame = frames;
+    }
     bram.worldToLocal(tip);
     if (frames && last.distanceTo(tip) > step) {
       step = last.distanceTo(tip);
@@ -96,7 +103,10 @@ export function swordWork(bram: Node) {
     const stroke = strokes.find(s => s.name === task);
     if (stroke && phase > 0.025 && phase < 0.975) {
       const off = pad.getWorldPosition(point).distanceTo(hand.getWorldPosition(scale));
-      if (off > loose) { loose = off; away = task + ' ' + phase.toFixed(3); }
+      if (off > loose) {
+        loose = off;
+        away = task + ' ' + phase.toFixed(3);
+      }
     }
     if (!stroke || phase < 0.14 || phase > 0.86) return;
     drop = Math.min(drop, sword.getWorldPosition(point).y - sword.localToWorld(at.set(0, 0.82, 0)).y);
@@ -105,8 +115,12 @@ export function swordWork(bram: Node) {
     least = Math.min(least, Math.abs(point.y));
     down.set(0, 0, -1).transformDirection(pad.matrixWorld);
     ray.set(pad.localToWorld(point).addScaledVector(down, -0.05), down);
-    const distance = Math.abs((ray.intersectObject(pad)[0]?.distance ?? Infinity) - 0.05 - finger.userData.radius * scale.setFromMatrixScale(finger.matrixWorld).x);
-    if (distance > fingerGap) { fingerGap = distance; unseated = task + ' ' + phase.toFixed(2); }
+    const distance = Math.abs((ray.intersectObject(pad)[0]?.distance ?? Infinity) - 0.05
+      - finger.userData.radius * scale.setFromMatrixScale(finger.matrixWorld).x);
+    if (distance > fingerGap) {
+      fingerGap = distance;
+      unseated = task + ' ' + phase.toFixed(2);
+    }
     if (distance < 0.01) pressed++;
     sword.worldToLocal(pad.getWorldPosition(at));
     stroke.count++;
@@ -117,8 +131,10 @@ export function swordWork(bram: Node) {
     if (pad.visible && gap < 0.008) stroke.contact++;
   }
   function report(measured: string[], faults: string[]) {
-    measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(3)} at frame ${lowFrame}, step ${step.toFixed(3)} at ${where}`);
-    if (jobs.size !== 10 || hidden || bottom < 0.08 || step > 0.205) faults.push('Sword vanished, jumped or struck floor');
+    measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(
+      3)} at frame ${lowFrame}, step ${step.toFixed(3)} at ${where}`);
+    if (jobs.size !== 10 || hidden || bottom < 0.08
+      || step > 0.205) faults.push('Sword vanished, jumped or struck floor');
     measured.push(`Bram tip below hand by ${drop.toFixed(3)} m`);
     if (!isFinite(drop) || drop < 0.2) faults.push('Sword too level while oiling');
     measured.push(`Bram sword to bench ${bench.toFixed(3)} at ${closest}, to brazier ${heat.toFixed(3)}`);
@@ -127,21 +143,26 @@ export function swordWork(bram: Node) {
     if (leg < 0.018) faults.push('Sword in boot or knee');
     measured.push(`Bram pointed at ${seen.size} empty pegs in order ${order}`);
     if (order !== '012345678') faults.push('Skipped a rider');
-    measured.push(`Bram cloth to wrist ${loose.toFixed(3)} ${away}, pressed ${pressed}, gap ${fingerGap.toFixed(3)} at ${unseated}, along ${least.toFixed(3)} to ${most.toFixed(3)}`);
+    measured.push(`Bram cloth to wrist ${loose.toFixed(3)} ${away}, pressed ${pressed}, gap ${fingerGap.toFixed(
+      3)} at ${unseated}, along ${least.toFixed(3)} to ${most.toFixed(3)}`);
     if (loose > 0.14 || fingerGap > 0.01) faults.push('Cloth lost hand');
     for (const { name, count, far } of touches) {
       measured.push(`Bram ${name} ${count} samples, fingertip error ${far.toFixed(3)}`);
       if (count < 30 || far > 0.008) faults.push('Loose check ' + name);
     }
     for (const s of strokes) {
-      measured.push(`Bram ${s.name} ${s.contact}/${s.count}, along ${s.low.toFixed(3)} to ${s.high.toFixed(3)}, gap ${s.gap.toFixed(3)}`);
-      if (s.count < 70 || s.contact !== s.count || s.low < 0.155 || s.high > 0.79 || s.high - s.low < 0.075) faults.push('Missed cloth pass ' + s.name);
+      measured.push(`Bram ${s.name} ${s.contact}/${s.count}, along ${s.low.toFixed(3)} to ${s.high.toFixed(
+        3)}, gap ${s.gap.toFixed(3)}`);
+      if (s.count < 70 || s.contact !== s.count || s.low < 0.155 || s.high > 0.79 || s.high
+        - s.low < 0.075) faults.push('Missed cloth pass ' + s.name);
     }
-    if (strokes[0].high - strokes[0].low < 0.36 || strokes[1].high < 0.713 || strokes[2].high > 0.32) faults.push('Wrong part of blade');
+    if (strokes[0].high - strokes[0].low < 0.36 || strokes[1].high < 0.713
+      || strokes[2].high > 0.32) faults.push('Wrong part of blade');
   }
   return { sample, report };
 }
 
+/** Run the armourer alone at his bench. */
 export async function armour() {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 0 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;

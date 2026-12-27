@@ -184,7 +184,8 @@ function cellsOf({ corners, parts, sheets }: Faces): Cells {
   return { by, always, least, most, seen: new Int32Array(count), casts: 0 };
 }
 
-/** Every face whose cells a ray from `from` going `way` passes within `reach`, each once; and after each cell, how far off its
+/** Every face whose cells a ray from `from` going `way` passes within `reach`, each once; and after each cell, how
+ * far off its
  *  far side is, as −1 less it. */
 function* passed(cells: Cells, from: Point, way: Point, reach: number): Generator<number, void, undefined> {
   const { by, always, least, most, seen } = cells;
@@ -284,7 +285,8 @@ function holds(corners: Float32Array, normals: Float32Array, face: number, point
   return true;
 }
 
-/** The faces that look one way, in their planes' order, parted where the next plane is too far off to fight the last. */
+/** The faces that look one way, in their planes' order, parted where the next plane is too far off to fight the
+ * last. */
 function levelsOf(way: readonly number[], offsets: Float32Array): number[][] {
   const levels: number[][] = [];
   way.forEach((face, k) => {

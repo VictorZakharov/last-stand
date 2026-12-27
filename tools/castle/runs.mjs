@@ -8,7 +8,9 @@ import { lowerProcesses } from '../lab/node/browser.mjs';
 import { mapsCodeOf } from '../lab/node/mapsCode.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+/** The checkout used by the studio server. */
 export const ROOT = resolve(HERE, '../..');
+/** Directory for captures and encoded clips. */
 export const OUT = join(HERE, 'out');
 /** how long the page may take to be up, its folk seated (ms) */
 const MOST = 240_000;
@@ -161,7 +163,8 @@ async function pictures(run) {
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk, task } = asked;
   if (isolated || asked.motion || asked.culls || asked.fewer) {
-    const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'motion', 'culls', 'fewer'].find((name) => asked[name]);
+    const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'motion', 'culls',
+      'fewer'].find((name) => asked[name]);
     const result = await page.evaluate(([mode, names, state]) => (
       mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
     ), [mode, views, { hour, at }]).catch((error) => {
@@ -177,7 +180,8 @@ async function pictures(run) {
   }
   const tag = asked.tag || (asked.place === 'ward' ? '' : asked.place);
   const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
-    [views, { hour, at, hero, talk, task, clock: asked.clock }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+    [views, { hour, at, hero, talk, task,
+      clock: asked.clock }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => {
     // (a view of one's own by its numbers, so two runs side by side never write over each other's)
     const named = /^[a-z-]+(@\d+(\.\d+)?)?$/i.test(view);

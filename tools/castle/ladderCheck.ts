@@ -1,4 +1,5 @@
-// `npm run castle -- fewer`: the place's frames with what's far off drawn from fewer triangles (src/world/roomLadder.ts),
+// `npm run castle -- fewer`: the place's frames with what's far off drawn from fewer triangles
+// (src/world/roomLadder.ts),
 // held to the same frames drawn from every one.
 import { HERO_LADDER, TOP_RUNG } from '../../src/entities/models/heroLadder';
 import { G } from '../../src/state';
@@ -11,8 +12,10 @@ import { framesApart, settledFrame, type Culled, type Eye } from './cullCheck';
 const APART = 90;
 const SHARE = 0.01;
 
-/** `near`: the view the canary is seen from. Each view's saving in a line, both frames of each pictured, and those where more differs than an edge's pixels. */
-export async function ladderCheck(group: Node, near: string, names: string[], { look, viewOf, pictured }: Eye): Promise<Culled> {
+/** `near`: the view the canary is seen from. Each view's saving in a line, both frames of each pictured, and those
+ * where more differs than an edge's pixels. */
+export async function ladderCheck(group: Node, near: string, names: string[], { look, viewOf,
+  pictured }: Eye): Promise<Culled> {
   const result: Culled = { measured: [], faults: [], pictures: {} };
   const at = async (name: string, on: number) => {
     ROOM_LADDER.on = on;
@@ -78,7 +81,8 @@ function trianglesOf(group: Node, view: Frustum | null = null): Map<string, numb
     if (!mesh.isMesh || !mesh.layers.isEnabled(0) || (view && !inView(mesh, view))) return;
     const { index, attributes } = mesh.geometry;
     const copies = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).count : 1;
-    const name = `${mesh.name || 'unnamed'}, in ${mesh.parent?.name || 'unnamed'} (${copies > 1 ? `${copies} of it` : 'one'})`
+    const name = `${mesh.name || 'unnamed'}, in ${mesh.parent?.name || 'unnamed'} (${copies > 1
+      ? `${copies} of it` : 'one'})`
       .replaceAll(/\bmerged \d+\b/g, 'merged');
     counts.set(name, (counts.get(name) ?? 0) + (copies * (index ?? attributes.position).count) / 3);
   });

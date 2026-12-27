@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Attribute, DoubleSide, Geometry, InstancedMesh, LitMaterial, Mat4, Mesh, Node, Vec3 } from '../../../src/engine/api/index.ts';
+import { Attribute, DoubleSide, Geometry, InstancedMesh, LitMaterial, Mat4, Mesh, Node,
+  Vec3 } from '../../../src/engine/api/index.ts';
 import { flatten, restore } from '../../../src/world/castle/sceneryData.ts';
 import type { CastleMats } from '../../../src/world/castle/mats.ts';
 

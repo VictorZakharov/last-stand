@@ -38,7 +38,8 @@ const LEVELS = ['high', 'medium', 'low', 'verylow'];
 /** the talks shown, each in its room (what each holds: `scenes.ts`) */
 const SCENES = {
   bertram: 'tavern', shift: 'tavern', 'bertram-away': 'tavern', hollis: 'library', 'hollis-away': 'library',
-  castellan: 'castle', falconer: 'castle', gardener: 'castle', gateSergeant: 'castle', smith: 'castle', stablehand: 'castle',
+  castellan: 'castle', falconer: 'castle', gardener: 'castle', gateSergeant: 'castle', smith: 'castle',
+    stablehand: 'castle',
   chronicler: 'castleKeep', housekeeper: 'castleKeep', quartermaster: 'castleKeep',
   hunt: 'library', medallion: 'library', odo: 'merchant', 'odo-away': 'merchant',
 };
@@ -111,7 +112,8 @@ async function inTime(page, errors, work, most = MOST) {
   let timer;
   const late = new Promise((_, fail) => {
     timer = setTimeout(async () => {
-      const at = await Promise.race([page.evaluate(() => window.talkStage.step()), delay(3000, 'a step it never ends')]);
+      const at = await Promise.race([page.evaluate(() => window.talkStage.step()), delay(3000,
+        'a step it never ends')]);
       fail(new Error([`the page was still ${at} after ${most / 1000} s`, ...errors].join('\n')));
     }, most);
   });
@@ -129,7 +131,8 @@ async function roundCanary(browser, address) {
   const met = await inTime(page, errors, work, 2 * MOST);
   await page.close();
   const caught = met.faults.filter((fault) => fault.includes('horse') || fault.includes('beasts')).length;
-  console.log(`canary: ${met.talks} talks, the horse before his face in ${caught}: ${met.faults[0] ?? 'nothing found'}`);
+  console.log(`canary: ${met.talks} talks, the horse before his face in ${caught}: ${met.faults[0]
+    ?? 'nothing found'}`);
   return sayFaults(caught ? [] : ['the horse across his face went by']);
 }
 
@@ -161,7 +164,8 @@ async function pictureAt(browser, address, { screen, room, scenes }) {
   const { page, errors } = await openStage(browser, address, screen, room);
   let faults = 0;
   for (const scene of scenes) {
-    const showing = page.evaluate(([name, touch]) => window.talkStage.show(name, touch), [scene, SCREENS[screen].touch]);
+    const showing = page.evaluate(([name, touch]) => window.talkStage.show(name, touch), [scene,
+      SCREENS[screen].touch]);
     const shown = await inTime(page, errors, showing, 2 * MOST);
     const name = `${scene}-${screen}${asLevel()}`;
     const file = join(OUT, `${name}.png`);

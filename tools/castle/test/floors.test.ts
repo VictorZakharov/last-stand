@@ -1,5 +1,6 @@
 // The keep's second floor and its cellars (src/data/castleHigh.ts, castleCellars.ts) as plans to be walked, with the
-// stairs that join the floors (castleStairs.ts): no two rooms over each other, a doorway square to both its rooms, every
+// stairs that join the floors (castleStairs.ts): no two rooms over each other, a doorway square to both its rooms,
+// every
 // room come to from a stair, and nobody asleep in a passage. The two lower floors' own are keepRooms.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

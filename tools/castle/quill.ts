@@ -42,12 +42,15 @@ export function writtenWords(ink: Mesh, pen: Node) {
       previous = count;
     },
     report(measured: string[], faults: string[]) {
-      measured.push(`Written words ${ink.userData.lines.join(' / ')}: ${marks} strokes, gap ${gap.toFixed(4)} m at ${worst}, dry ${dry}, complete ${full}, turn ${turned}, errors ${bad}`);
-      if (marks < 60 || gap > 0.009 || dry < 5 || full < 5 || !turned || bad) faults.push('Ink detached from nib or page');
+      measured.push(`Written words ${ink.userData.lines.join(' / ')}: ${marks} strokes, gap ${gap.toFixed(
+        4)} m at ${worst}, dry ${dry}, complete ${full}, turn ${turned}, errors ${bad}`);
+      if (marks < 60 || gap > 0.009 || dry < 5 || full < 5 || !turned
+        || bad) faults.push('Ink detached from nib or page');
     },
   };
 }
 
+/** Measure contact between the writing fingers and the quill. */
 export function writingGrip(writer: Node, pen: Node) {
   const hand: Hand = writer.userData.motionRig.hands.R;
   const fingers = [hand.thumb, hand.f[0], hand.f[1]];
@@ -68,7 +71,8 @@ export function writingGrip(writer: Node, pen: Node) {
       for (const [i, finger] of fingers.entries()) {
         const joint = finger.j[2];
         pen.worldToLocal(joint.localToWorld(point.set(0, -finger.len[2], 0)));
-        const error = Math.abs(Math.hypot(point.x, point.z) - finger.r * scale.setFromMatrixScale(joint.matrixWorld).x / pen.scale.x - 0.003);
+        const error = Math.abs(Math.hypot(point.x, point.z) - finger.r
+          * scale.setFromMatrixScale(joint.matrixWorld).x / pen.scale.x - 0.003);
         const miss = Math.max(error, 0.045 - point.y, point.y - 0.12);
         if (miss > gap) {
           gap = miss;
@@ -77,7 +81,8 @@ export function writingGrip(writer: Node, pen: Node) {
       }
     },
     report(measured: string[], faults: string[]) {
-      measured.push(`Quill tripod ${count} frames, pad error ${gap.toFixed(4)} at ${where}, feather step ${step.toFixed(3)} at ${when}`);
+      measured.push(`Quill tripod ${count} frames, pad error ${gap.toFixed(4)} at ${where}, feather step ${
+        step.toFixed(3)} at ${when}`);
       if (count < 90 || gap > 0.004 || !isFinite(gap)) faults.push('Loose quill grip');
       if (writer.name === 'castle castellan' && step > 0.055) faults.push('Quill jumped during pickup or return');
     },

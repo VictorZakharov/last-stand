@@ -15,8 +15,10 @@ import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 
+/** Where Needle rests when the falconer is away. */
 export const block = new Vec3(FALCON_AT.x, groundAt(FALCON_AT.x, FALCON_AT.z) + 1.105, FALCON_AT.z);
 
+/** Check the tether, glove and bird through each flight. */
 export function falconry(room: Node) {
   const wren = room.getObjectByName('castle falconer')!;
   const bird = room.getObjectByName('Needle')!;
@@ -70,7 +72,9 @@ export function falconry(room: Node) {
       hand.thumb.j[2].localToWorld(pad.set(0, -hand.thumb.len[2], 0));
       pinchWidth = Math.max(pinchWidth, finger.distanceTo(pad));
       model.group.worldToLocal(pinch.copy(finger).lerp(pad, 0.5)).sub(mouth);
-      bend = Math.max(bend, v.set(0, -1, 0).applyQuaternion(hand.vis.quaternion).applyQuaternion(hand.vis.parent.quaternion).angleTo(down) * 180 / Math.PI);
+      bend = Math.max(bend, v.set(0, -1,
+        0).applyQuaternion(hand.vis.quaternion).applyQuaternion(hand.vis.parent.quaternion).angleTo(down) * 180
+          / Math.PI);
       if (phase <= 0.3 || phase >= 0.435) {
         const surface = hand.bareSkin as Mesh;
         hand.vis.updateWorldMatrix(true, true);
@@ -120,7 +124,8 @@ export function falconry(room: Node) {
       if (phase <= 0.54) {
         palm.updateWorldMatrix(true, true);
         ray.set(point.copy(food).addScaledVector(down, -0.08), down);
-        const gap = (ray.intersectObjects(skin)[0]?.distance ?? Infinity) - 0.08 - 0.0115 * point.setFromMatrixScale(palm.matrixWorld).x;
+        const gap = (ray.intersectObjects(skin)[0]?.distance ?? Infinity) - 0.08 - 0.0115
+          * point.setFromMatrixScale(palm.matrixWorld).x;
         low = Math.min(low, gap);
         high = Math.max(high, gap);
       }
@@ -130,9 +135,11 @@ export function falconry(room: Node) {
     const above = at.y - FIST.at.y;
     const x = Math.abs(at.x - KEEP.x), z = Math.abs(at.z - KEEP.z);
     check('keep', Math.max(x - KEEP.half - 0.85, z - KEEP.deep - 0.85, at.y - KEEP_ROOF - 1.8));
-    check('turret', Math.max(Math.hypot(x - KEEP.turret.x, z - KEEP.turret.z) - KEEP.turret.r - 0.36, at.y - KEEP_ROOF - (at.z > KEEP.z ? 10.5 : 2.6)));
+    check('turret', Math.max(Math.hypot(x - KEEP.turret.x, z - KEEP.turret.z) - KEEP.turret.r - 0.36, at.y
+      - KEEP_ROOF - (at.z > KEEP.z ? 10.5 : 2.6)));
     check('curtain', Math.max(fromWalls(at.x, at.z), at.y - WALLS.top - 1));
-    for (const [tx, tz] of RING) check('wall tower', Math.max(Math.hypot(at.x - tx, at.z - tz) - TOWER.r - TOWER.over, at.y - WALLS.top - 6));
+    for (const [tx, tz] of RING) check('wall tower', Math.max(Math.hypot(at.x - tx, at.z - tz) - TOWER.r
+      - TOWER.over, at.y - WALLS.top - 6));
     head.localToWorld(face.set(0, 0.095, 0.036));
     if (at.distanceTo(face) < 0.95 && (gap > 0.002 || frames % 6 === 0)) {
       if (gap > 0.002) flyingFrames++;
@@ -176,18 +183,26 @@ export function falconry(room: Node) {
     air = above > 2;
   }
   function report(measured: string[], faults: string[]) {
-    measured.push(`Needle ${flights} flights, high ${height.toFixed(2)}, largest step ${jump.toFixed(3)} m, ${lead}/${turns} false climbs`);
+    measured.push(`Needle ${flights} flights, high ${height.toFixed(2)}, largest step ${jump.toFixed(3)} m, ${
+      lead}/${turns} false climbs`);
     measured.push(`Needle ${meals} feeding frames, ${missed} off the cuff, max ${worst.toFixed(4)} m at ${when}`);
     measured.push(`Needle face clearance ${nearest.toFixed(4)} at ${near}, ${flyingFrames} frames`);
-    measured.push(`Needle visor height ${brow.toFixed(3)}, across ${across.toFixed(3)}, palm down ${palmDown.toFixed(3)}`);
+    measured.push(`Needle visor height ${brow.toFixed(3)}, across ${across.toFixed(3)}, palm down ${
+      palmDown.toFixed(3)}`);
     if (brow < 0.14 || across > 0.09 || palmDown < 0.72) faults.push('Hand missed the brow or faced skyward');
     measured.push(`Needle flight clearance ${clear.toFixed(3)} m from ${hazard}`);
-    measured.push(`Needle whistle ${first}/${second}, offset ${byLip.toArray().map(x => x.toFixed(4))}, width ${pinchWidth.toFixed(4)}, rest ${breath.toFixed(4)}, wrist ${bend.toFixed(1)}`);
+    measured.push(`Needle whistle ${first}/${second}, offset ${byLip.toArray().map(x => x.toFixed(4))}, width ${
+      pinchWidth.toFixed(4)}, rest ${breath.toFixed(4)}, wrist ${bend.toFixed(1)}`);
     measured.push(`Needle nearest fingertip skin to lip, worst gap ${skinnedGap.toFixed(4)} m`);
-    if (first < 10 || second < 10 || missLip > 0.018 || pinchWidth > 0.03 || bend > 65 || breath < 0.021 || skinnedGap > 0.012) faults.push('Missed two-note whistle');
-    measured.push(`Needle leash ${pulled} pull, ${wound} wind, miss ${mistake.toFixed(4)} at ${slipping}, travel ${furthest.toFixed(3)}, wrist ${wrist.toFixed(1)} at ${awkward}`);
-    if (pulled < 85 || wound < 85 || mistake > 0.008 || wrist > 65 || furthest < 0.075) faults.push('Loose or bent grip on glove strap');
-    measured.push(`Needle bill ${pecks} samples, distance ${closest.toFixed(4)} to ${farthest.toFixed(4)}, palm gap ${low.toFixed(4)} to ${high.toFixed(4)}, missing ${missing}, offset ${billMiss.toArray().map(x => x.toFixed(4))}`);
+    if (first < 10 || second < 10 || missLip > 0.018 || pinchWidth > 0.03 || bend > 65 || breath < 0.021
+      || skinnedGap > 0.012) faults.push('Missed two-note whistle');
+    measured.push(`Needle leash ${pulled} pull, ${wound} wind, miss ${mistake.toFixed(4)} at ${
+      slipping}, travel ${furthest.toFixed(3)}, wrist ${wrist.toFixed(1)} at ${awkward}`);
+    if (pulled < 85 || wound < 85 || mistake > 0.008 || wrist > 65
+      || furthest < 0.075) faults.push('Loose or bent grip on glove strap');
+    measured.push(`Needle bill ${pecks} samples, distance ${closest.toFixed(4)} to ${farthest.toFixed(
+      4)}, palm gap ${low.toFixed(4)} to ${high.toFixed(4)}, missing ${missing}, offset ${billMiss.toArray().map(
+        x => x.toFixed(4))}`);
     if (pecks < 10 || farthest > 0.018 || missing || high > 0.003 || low < -0.003) faults.push('Missed the morsel');
     if (clear < 0.65) faults.push('Falcon flew too close to the masonry');
     if (flyingFrames < 10 || nearest < 0.025) faults.push('Falcon clipped Wren on landing or takeoff');
@@ -197,6 +212,7 @@ export function falconry(room: Node) {
   return { sample, report };
 }
 
+/** Exercise the falconer without building the ward. */
 export async function hawking() {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
@@ -276,7 +292,8 @@ export async function hawking() {
       } finally {
         castleTalk.with = previous;
       }
-      measured.push(`Needle interrupted ${interrupted}, returned ${landed}, resumed ${resumed}, second launch ${again}`);
+      measured.push(`Needle interrupted ${interrupted}, returned ${landed}, resumed ${resumed}, second launch ${
+        again}`);
       if (!resumed || again) faults.push('Lost or repeated a whistle after talking');
       // Wren leaves just as Needle makes the last approach to the glove.
       let jumped = 0;

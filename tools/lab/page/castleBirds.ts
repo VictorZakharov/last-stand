@@ -84,7 +84,8 @@ function walkBy({ x, z }: { x: number; z: number }): Spot | null {
   return null;
 }
 
-/** He comes by `raven` on the wall, along its walk: whether it's off within `OFF_WITHIN`; null where he can't stand by it. */
+/** He comes by `raven` on the wall, along its walk: whether it's off within `OFF_WITHIN`; null where he can't stand
+ * by it. */
 async function cameBy(lab: Lab, raven: Node): Promise<boolean | null> {
   setAloft(true);
   const at = walkBy(raven.position);
@@ -119,7 +120,8 @@ export async function castleBirds(lab: Lab, { canary, fixture }: CastleBirdsOpti
         walked++;
         lines.push(`${name}: ${met.flew ? 'flew' : 'sat on'}, ${met.near.toFixed(2)} m from him`);
         if (!met.flew || met.near < NEAREST) {
-          problems.push(`${name}: he came within ${met.near.toFixed(2)} m of it${met.flew ? '' : ', and it never flew'}`);
+          problems.push(`${name}: he came within ${met.near.toFixed(2)} m of it${met.flew ? ''
+            : ', and it never flew'}`);
         }
         if (!met.flew) continue;
         await lab.step(LANDED * 60);
@@ -138,7 +140,8 @@ export async function castleBirds(lab: Lab, { canary, fixture }: CastleBirdsOpti
   if (canary) {
     const caught = problems.length > 0;
     lines.push(`canary, the ravens blind to him: ${caught ? 'caught' : 'NOT caught'}`);
-    return { text: lines.join('\n'), problems: caught ? [] : ['castlebirds: ravens blind to him went unseen'], moments: [] };
+    return { text: lines.join('\n'), problems: caught ? [] : ['castlebirds: ravens blind to him went unseen'],
+      moments: [] };
   }
   if (walked && !passed) problems.push('castlebirds: none on the wall could be come by');
   return { text: lines.join('\n'), problems, moments: [] };

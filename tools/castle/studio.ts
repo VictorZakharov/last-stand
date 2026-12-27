@@ -41,7 +41,8 @@ import type { View } from './views';
 import { workshop } from './workshop';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
-export interface Asked { hour?: number; clock?: boolean; at?: number; hero?: [number, number]; talk?: string; task?: string }
+export interface Asked { hour?: number; clock?: boolean; at?: number; hero?: [number,
+  number]; talk?: string; task?: string }
 
 /** the eye's adaptation the game's top view and close views are graded by (core/renderer.ts `ADAPT`) */
 const GRADES = { top: { small: 0.35, large: 0.11 }, close: { small: 1.2, large: 0.26 } };
@@ -59,7 +60,8 @@ const { room: ROOM, build: BUILD, views: PLACE_VIEWS } = PLACES[PLACE];
 /** whether it's the keep's two lower floors, one over the other */
 const TWO_FLOORS = PLACE === 'keep';
 
-/** what the castle wears that takes its colours from a photo: without them its recipe draws another stone than the game's */
+/** what the castle wears that takes its colours from a photo: without them its recipe draws another stone than the
+ * game's */
 const PHOTOGRAPHED = ['bark', 'cobblestone'] as const;
 
 let room: Room;
@@ -253,7 +255,8 @@ async function ready({ hour = 10, at = 2, hero, talk, task }: Asked): Promise<vo
     const [x, z] = INNER_WATCH.round[0].at;
     room.group.traverse(n => {
       if (n.name === 'castle guard' && ((n.position.x === x && n.position.z === z) ||
-        (Math.abs(n.position.x) < FRONT.half && n.position.z > FRONT.wall && n.position.z < FRONT.edge))) exchange.push(n);
+        (Math.abs(n.position.x) < FRONT.half && n.position.z > FRONT.wall
+          && n.position.z < FRONT.edge))) exchange.push(n);
     });
   }
   const look = room.look;
@@ -273,7 +276,8 @@ const TASK_WAITED = 240;
 /** whoever is at the task asked for (`--task`): the views `doer`, `doer-face`, `doer-side` */
 let doer: Node | null = null;
 
-/** The day run on until somebody is halfway through the task named (part of its name in `jobs.ts` or `watch.ts` will do). */
+/** The day run on until somebody is halfway through the task named (part of its name in `jobs.ts` or `watch.ts`
+ * will do). */
 function untilDoing(task: string): void {
   const wanted = task.toLowerCase();
   const folk: Node[] = [];
@@ -428,7 +432,8 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
+  armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
+    counts, instances, check, pieces, costs,
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

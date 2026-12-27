@@ -54,7 +54,8 @@ export async function checkCastleVoices(lines: string[], problems: string[], can
       const under = await ringLeft(place, canary ? WHOLE_FLOOR : own);
       read.push(`${one.id} ${own.decay.toFixed(2)} s, ${under.toFixed(0)} dB`);
       const rings = under < DIED.under;
-      if (rings && !canary) problems.push(`${place}: a voice in the ${one.id} still rings ${under.toFixed(0)} dB under`);
+      if (rings && !canary) problems.push(`${place}: a voice in the ${one.id} still rings ${under.toFixed(
+        0)} dB under`);
       if (canary && !rings) problems.push(`canary: missed the ${one.id} ringing as the whole floor`);
     }
     lines.push(`${place}'s voices, how long each room rings and what's left ${DIED.by} s on: ${read.join('; ')}`);
@@ -102,7 +103,8 @@ export async function checkVoiceRooms(lines: string[], problems: string[], canar
     const drop = db(energy(600, 648), energy(1200, 1248));
     const tail = db(energy(8, 250), energy(0, 8));
     const outside = energy(1260, 2000);
-    lines.push(`${room}: left ${left.toFixed(1)} / right ${right.toFixed(1)} dB, drop ${drop.toFixed(1)} dB, reflections ${tail.toFixed(1)} dB, outside ${outside}`);
+    lines.push(`${room}: left ${left.toFixed(1)} / right ${right.toFixed(1)} dB, drop ${drop.toFixed(
+      1)} dB, reflections ${tail.toFixed(1)} dB, outside ${outside}`);
     for (const [name, pass] of Object.entries({
       bearing: left > 6 && right > 6, distance: drop > 8, reflections: tail > -30 && tail < -12,
     })) {

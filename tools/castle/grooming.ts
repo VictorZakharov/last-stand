@@ -75,19 +75,32 @@ export class Grooming {
             tool.quaternion.angleTo(hand.vis.quaternion) > 0.03)) unsupported++;
           if (state.held && !lifted) {
             state.returns++;
-            if (gap > release) { release = gap; releaseAt = label; }
+            if (gap > release) {
+              release = gap;
+              releaseAt = label;
+            }
           }
           state.held = lifted;
           this.groom.worldToLocal(tool.parent!.getWorldPosition(wrist));
           const handStep = lastWrist.distanceTo(wrist);
-          if (frames && handStep > jump) { jump = handStep; jumpAt = label; }
+          if (frames && handStep > jump) {
+            jump = handStep;
+            jumpAt = label;
+          }
           lastWrist.copy(wrist);
           tool.getWorldQuaternion(turn);
           const angle = lastTurn.angleTo(turn) * 180 / Math.PI;
-          if (frames && angle > roll) { roll = angle; rollAt = label; }
+          if (frames && angle > roll) {
+            roll = angle;
+            rollAt = label;
+          }
           lastTurn.copy(turn);
-          const flex = origin.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(tool.parent!.quaternion).angleTo(down) * 180 / Math.PI;
-          if (flex > bend) { bend = flex; bentAt = label; }
+          const flex = origin.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(
+            tool.parent!.quaternion).angleTo(down) * 180 / Math.PI;
+          if (flex > bend) {
+            bend = flex;
+            bentAt = label;
+          }
           const at = this.groom.worldToLocal(tool.getWorldPosition(this.point));
           const moved = last.distanceTo(at);
           if (frames && moved > step) {
@@ -101,8 +114,10 @@ export class Grooming {
       check: (measured: string[], faults: string[]) => {
         measured.push(`Groom loose grips ${unsupported} in ${frames} frames`);
         measured.push(`Tools missing ${hidden} times, largest step ${step.toFixed(3)} m, ${where}`);
-        measured.push(`Groom support gap ${slip.toFixed(4)} ${loose}, hand at release ${release.toFixed(4)} ${releaseAt}, returns ${tools.map(t => t.returns)}`);
-        measured.push(`Groom wrist step ${jump.toFixed(4)} ${jumpAt}, bend ${bend.toFixed(1)} ${bentAt}, tool rotation ${roll.toFixed(1)} ${rollAt}`);
+        measured.push(`Groom support gap ${slip.toFixed(4)} ${loose}, hand at release ${release.toFixed(4)} ${
+          releaseAt}, returns ${tools.map(t => t.returns)}`);
+        measured.push(`Groom wrist step ${jump.toFixed(4)} ${jumpAt}, bend ${bend.toFixed(1)} ${
+          bentAt}, tool rotation ${roll.toFixed(1)} ${rollAt}`);
         if (hidden || unsupported || step > 0.085 || roll > 25 || slip > 0.005 || release > 0.012 ||
           tools[0].returns !== 4 || tools[1].returns !== 1) faults.push('Lost the tool on the way to or from the belt');
         if (jump > 0.105 || bend > 70) faults.push('Jerky or bent grooming wrist');
@@ -166,7 +181,8 @@ export class Grooming {
 
   check(measured: string[], faults: string[]): void {
     const low = Math.min(...this.cradle), high = Math.max(...this.cradle);
-    measured.push(`Groom palm up ${this.supportUp.toFixed(3)}, chin gap ${low.toFixed(4)} to ${high.toFixed(4)} over ${this.cradle.length} frames`);
+    measured.push(`Groom palm up ${this.supportUp.toFixed(3)}, chin gap ${low.toFixed(4)} to ${high.toFixed(
+      4)} over ${this.cradle.length} frames`);
     if (this.supportUp < 0.96 || low < -0.008 || high > 0.008) faults.push('Groom hand missed the chin');
     const sweep = this.cleaning.map(sample => sample[0]);
     const width = Math.max(...sweep) - Math.min(...sweep);
@@ -175,7 +191,8 @@ export class Grooming {
     measured.push('Leather pad contact ' + contacts.length + '/' + sweep.length + ', sweep ' + width.toFixed(3) + ' m');
     if (sweep.length < 60 || contacts.length !== sweep.length || width < 0.075) faults.push('Brush off pad');
     const facing = Math.min(...this.inspection);
-    measured.push(`Bristles facing Tobin during inspection, minimum cosine ${facing.toFixed(3)} over ${this.inspection.length} samples`);
+    measured.push(`Bristles facing Tobin during inspection, minimum cosine ${facing.toFixed(3)} over ${
+      this.inspection.length} samples`);
     if (this.inspection.length < 26 || !(facing > 0.8)) faults.push('Inspecting the back of the brush');
     measured.push(`Brush above wrist by at least ${this.clearance.toFixed(3)} m during inspection`);
     if (!(this.clearance > 0.015)) faults.push('Wrist over the brush during inspection');
@@ -212,7 +229,8 @@ function footing(root: Node) {
       if (Math.abs(world.y - root.position.y) > 0.0001) continue;
       root.worldToLocal(local.copy(world));
       const foot = Number(local.x > 0) + 2 * Number(local.z > 0);
-      if (!soles.has(foot)) soles.set(foot, { mesh, vertex: new Vec3().fromBufferAttribute(positions, i), start: world.clone() });
+      if (!soles.has(foot)) soles.set(foot, { mesh, vertex: new Vec3().fromBufferAttribute(positions, i),
+        start: world.clone() });
     }
   });
   if (soles.size !== 4) throw new Error(root.name + ' missing a hoof');
@@ -291,7 +309,8 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
           company.update(step, G.time);
           carry.sample();
         }
-        if (groom.userData.phase !== phase || groom.userData.task !== task) faults.push('Lost ' + task + ' in conversation');
+        if (groom.userData.phase !== phase || groom.userData.task !== task) faults.push('Lost ' + task
+          + ' in conversation');
       } finally {
         castleTalk.with = previous;
       }

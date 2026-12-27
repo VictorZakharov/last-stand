@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DOORWAY, INSIDE } from '../../../src/data/castleKeep.ts';
-import { INNER_WALLS, KEEP_DOORS, KEEP_ROOMS, keepRoomAt, keepWay, type KeepRoom } from '../../../src/data/castleRooms.ts';
+import { INNER_WALLS, KEEP_DOORS, KEEP_ROOMS, keepRoomAt, keepWay,
+  type KeepRoom } from '../../../src/data/castleRooms.ts';
 
 /** the least clear floor on either side of a doorway's middle, to walk up to it square (m) */
 const APPROACH = 1;
@@ -22,7 +23,8 @@ test('nine rooms on the ground floor and eight over them, none over another or p
   );
   for (const one of ROOMS) {
     assert.ok(one.west < one.east && one.north < one.south, `${one.id} has no floor`);
-    assert.ok(Math.max(-one.west, one.east) <= INSIDE.x && Math.max(-one.north, one.south) <= INSIDE.z, `${one.id} is past the walls`);
+    assert.ok(Math.max(-one.west, one.east) <= INSIDE.x && Math.max(-one.north, one.south) <= INSIDE.z,
+      `${one.id} is past the walls`);
     for (const other of ROOMS) {
       if (other !== one && other.up === one.up) assert.ok(apart(one, other), `${one.id} lies over ${other.id}`);
     }

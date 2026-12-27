@@ -20,13 +20,15 @@ class Peak {
   get text() { return this.value.toFixed(1) + ' ' + this.when; }
 }
 
+/** Track tool contact, foot support and joint motion between actions. */
 export function transitions(node: Node) {
   const { j, hands, gait } = node.userData.motionRig as Pick<Body, 'j' | 'hands' | 'gait'>;
   const name = node.name.slice(7) + (node.userData.post ?? '');
   const belt = ['warded keys', 'gate token'].flatMap((part, index) => {
     const item = j.hips.getObjectByName(part);
     if (!item) return [];
-    return [{ item, hand: item.position.x < 0 ? hands.R : hands.L, edge: index ? 0.016 : 0.035, base: item.position.clone(),
+    return [{ item, hand: item.position.x < 0 ? hands.R : hands.L, edge: index ? 0.016 : 0.035,
+      base: item.position.clone(),
       last: item.position.clone(), gap: 0, step: 0, checked: 0, lift: 0, away: 0 }];
   });
   const touch = new Vec3();
@@ -44,7 +46,10 @@ export function transitions(node: Node) {
   let last = '', frames = 0, steps = 0, distance = 0, planted = 0, slipping = 0;
   return {
     sample(t: number) {
-      if (!node.visible) { last = ''; return; }
+      if (!node.visible) {
+        last = '';
+        return;
+      }
       const task = node.userData.action || node.userData.task || 'walk';
       for (const key of belt) {
         const { hand, item, base } = key;
@@ -71,11 +76,13 @@ export function transitions(node: Node) {
           reach.add(travel, change, t);
           twist.add(rotation, change, t);
           if ((travel > 95 || rotation > 48) && !breaks.has(change))
-            breaks.set(change, (hand === hands.L ? 'L' : 'R') + Math.round(travel) + 'mm/' + Math.round(rotation) + '°');
+            breaks.set(change, (hand === hands.L ? 'L' : 'R') + Math.round(travel) + 'mm/'
+              + Math.round(rotation) + '°');
         }
         at.copy(point);
         q.copy(turn);
-        const angle = point.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(joint.quaternion).angleTo(down);
+        const angle = point.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(
+          joint.quaternion).angleTo(down);
         bend.add(angle * degrees, task, t);
         if (angle * degrees > 73) {
           const key = (hand === hands.L ? 'L ' : 'R ') + task;
@@ -92,7 +99,8 @@ export function transitions(node: Node) {
         // down. Follow the ball of the foot against the floor it actually sees.
         const clearance = (z: number) => {
           boot.ankle.localToWorld(point.set(0, -boot.sole, z));
-          if (node.name === 'castle guard' && Math.abs(point.x) < FRONT.half && point.z >= FRONT.wall && point.z <= FRONT_FOOT + 0.5)
+          if (node.name === 'castle guard' && Math.abs(point.x) < FRONT.half && point.z >= FRONT.wall
+            && point.z <= FRONT_FOOT + 0.5)
             return point.y - groundAt(point.x, point.z);
           return point.y - onStorey(aloftAt(node.position.y), () => groundHeight(point.x, point.z));
         };
@@ -107,7 +115,8 @@ export function transitions(node: Node) {
           if (slip > 0.01) slipping++;
           if (slip * 1000 > skid.value) {
             const side = boot.ankle === j.ankleL ? 'L' : 'R';
-            skid.add(slip * 1000, change + ' ' + side + ' z' + point.z.toFixed(3) + ' root ' + node.position.z.toFixed(3), t);
+            skid.add(slip * 1000, change + ' ' + side + ' z' + point.z.toFixed(3) + ' root '
+              + node.position.z.toFixed(3), t);
           }
         }
         if (last && fixed && !boot.standing) steps++;
@@ -129,16 +138,23 @@ export function transitions(node: Node) {
       for (const key of belt) {
         const { item, gap, lift, step, checked, away } = key;
         if (!checked && frames < 1500) continue;
-        measured.push(`Belt ${name} ${item.name} ${checked} frames, gap ${gap.toFixed(4)} m, step ${step.toFixed(3)}, lift ${lift.toFixed(3)}, away ${away.toFixed(3)}`);
-        if (checked < 12 || gap > 0.006 || step > 0.06 || lift < 0.23 || away > 0.001) faults.push('Belt contact ' + name + ' ' + item.name);
+        measured.push(`Belt ${name} ${item.name} ${checked} frames, gap ${gap.toFixed(4)} m, step ${step.toFixed(
+          3)}, lift ${lift.toFixed(3)}, away ${away.toFixed(3)}`);
+        if (checked < 12 || gap > 0.006 || step > 0.06 || lift < 0.23
+          || away > 0.001) faults.push('Belt contact ' + name + ' ' + item.name);
       }
       if (breaks.size) measured.push('Changes ' + name + ' ' + [...breaks].map(([k, v]) => k + ' ' + v).join(', '));
       if (bends.size) measured.push('Bends ' + name + ' ' + [...bends.values()].map(b => b.text).join(', '));
-      if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);
-      if (walking) measured.push(`Stride ${name} air ${airborne}/${walking}, high ${high.text}, sink ${sink.text}, knee ${flex.text}, hips ${rise.text}`);
-      if (!frames || !Number.isFinite(reach.value + bend.value + twist.value + skid.value)) faults.push('Missing motion for ' + name);
-      if (['castle carrier', 'castle falconer', 'castle gardener', 'castle guard', 'castle page', 'castle smith', 'castle stablehand'].includes(node.name) &&
-          (reach.value > 95 || twist.value > 48 || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
+      if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${
+        slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);
+      if (walking) measured.push(`Stride ${name} air ${airborne}/${walking}, high ${high.text}, sink ${
+        sink.text}, knee ${flex.text}, hips ${rise.text}`);
+      if (!frames || !Number.isFinite(reach.value + bend.value + twist.value
+        + skid.value)) faults.push('Missing motion for ' + name);
+      if (['castle carrier', 'castle falconer', 'castle gardener', 'castle guard', 'castle page', 'castle smith',
+        'castle stablehand'].includes(node.name) &&
+          (reach.value > 95 || twist.value > 48
+            || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
       if (['castle quartermaster', 'castle castellan', 'castle chronicler'].includes(node.name)
           && (reach.value > 110 || twist.value > 45 || bend.value > 76)) faults.push('Wrist jump or bend for ' + name);
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
