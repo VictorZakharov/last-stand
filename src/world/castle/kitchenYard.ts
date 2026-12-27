@@ -14,6 +14,7 @@ import { log } from './hearths';
 import { board, fine, framed } from './joinery';
 import { add, at, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { WASH } from './pailWater';
 import { bent, chain, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -155,6 +156,17 @@ export function* kitchen(yard: Yard): Generator<void> {
   yield* pot(hung, mats);
   yield;
   stand(yard, hung, { h: 0.95, one: true });
+  // The carrier tips one pail into either end of the cook's wash trough.
+  const wash = at(yard, 'wash trough', WASH.x, WASH.z, WASH.turn);
+  const { half, depth, top } = WASH;
+  board(wash, half * 2, 0.045, depth * 2, 0, 0, 0, mats.timber);
+  for (const side of [-1, 1]) {
+    board(wash, half * 2 - 0.034, top + 0.042, 0.034, 0, 0, side * depth, mats.planks);
+    board(wash, 0.038, top + 0.052, depth * 2 + 0.046, side * half, 0, 0, mats.timber);
+    board(wash, 0.045, top + 0.046, depth * 2 + 0.044, side * (half - 0.12), 0, 0, mats.iron);
+  }
+  board(wash, half * 2 - 0.018, 0.01, depth * 2 - 0.02, 0, top - 0.01, 0, mats.water, { ease: 0 });
+  stand(yard, wash, { h: top + 0.046 });
   buildFire(group, {
     at: here.spot(0, 0.05, 0), radius: 0.3, height: 0.26, dish: 0.02, clearance: 0.4,
     light: here.light(COOK_LIGHT, 0, 1.9, -0.5), intensity: COOK_LIGHT.intensity, smoke: 1.1, smokeColour: 0xb8b2aa, embers: 0.8,

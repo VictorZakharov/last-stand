@@ -245,7 +245,7 @@ export class Routine {
   /** The beam rises and tips, its ropes still hanging under gravity. The fists follow it (`yoke`, acts.ts). */
   shoulder(): void {
     const load = Math.sin(Math.PI * this.u), a = this.reach;
-    this.tilt = this.action === 'tip' ? -0.29 * a * load : this.action === 'checkRope' ? -0.12 * a * load
+    this.tilt = this.action === 'tip' ? -0.085 * a * load : this.action === 'checkRope' ? -0.12 * a * load
       : this.action === 'balance' ? a * Math.sin(TAU * this.u) : 0;
     // The beam stays on his shoulders. A shrug takes up the weight as
     // the streams stop. Lowering the beam itself cut through his back.

@@ -90,7 +90,7 @@ export function barrel(node: Node, mats: CastleMats, x: number, z: number, size 
 }
 
 /** A bucket: staves, two hoops, water in it, and its bail standing on its ears. */
-export function bucket(node: Node, mats: CastleMats, x: number, y: number, z: number): Node {
+export function bucket(node: Node, mats: CastleMats, x: number, y: number, z: number, bail?: Node): Node {
   const pail = new Node();
   pail.position.set(x, y, z);
   node.add(pail);
@@ -102,8 +102,12 @@ export function bucket(node: Node, mats: CastleMats, x: number, y: number, z: nu
   add(pail, shapes.lathe([new Vec2(0.145, 0.17), new Vec2(0.132, 0.14), new Vec2(0.114, 0.016)], 13), mats.planks);
   add(pail, shapes.circle(0.142, 14).rotateX(-Math.PI / 2), mats.pool, 0, 0.21, 0).name = 'bucket water';
   for (const side of [-1, 1]) board(pail, 0.016, 0.075, 0.045, side * 0.157, 0.235, 0, mats.timber, { ease: 0.004 });
-  add(pail, shapes.torus(0.157, 0.006, 5, 14, Math.PI), mats.iron, 0, 0.285, 0);
-  fine(add(pail, shapes.cylinder(0.014, 0.014, 0.1, 8).rotateZ(Math.PI / 2), mats.planks, 0, 0.442, 0));
+  add(bail ?? pail, shapes.torus(0.157, 0.006, 5, 14, Math.PI), mats.iron, 0, 0.285, 0);
+  fine(add(bail ?? pail, shapes.cylinder(0.014, 0.014, 0.1, 8).rotateZ(Math.PI / 2), mats.planks, 0, 0.442, 0));
+  if (bail) for (const s of [-1, 1]) {
+    board(pail, 0.016, 0.037, 0.033, s * 0.157, 0.266, 0, mats.iron);
+    add(pail, shapes.cylinder(0.012, 0.012, 0.03, 8).rotateZ(Math.PI / 2), mats.iron, s * 0.157, 0.285, 0);
+  }
   return pail;
 }
 

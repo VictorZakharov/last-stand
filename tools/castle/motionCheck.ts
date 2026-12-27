@@ -24,6 +24,7 @@ import { Grooming } from './grooming';
 import { ledger } from './ledger';
 import { followLinen } from './linen';
 import { freeSpace } from './rounds';
+import { waterRound } from './pails';
 import { transitions } from './transitions';
 
 /** the day's step (s) */
@@ -542,9 +543,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const shoe = inside ? null : named('hot shoe');
   const sorrel = inside ? null : named('horse head', named('horse Sorrel'));
   const oats = inside ? null : named('oats');
-  const bucketStreams: Node[] = [];
-  room.group.traverse(n => { if (n.name === 'bucket stream') bucketStreams.push(n); });
-  const poured = new Set<Node>();
+  const water = inside ? null : waterRound(named('castle carrier'));
   const point = new Vec3(), target = new Vec3();
   let dip = Infinity, feed = Infinity, lift = 0, turned = 0;
   let rolled = 0;
@@ -646,7 +645,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         feed = Math.min(feed, point.distanceTo(target));
       }
       lift = Math.max(lift, shoe!.getWorldPosition(point).y - 0.855);
-      for (const stream of bucketStreams) if (stream.visible) poured.add(stream);
+      water!.sample();
     }
     if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
     for (const track of tracks) track.sample(G.time);
@@ -721,10 +720,10 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     measured.push('Blade above shield plane ' + nearest.toFixed(3) + ' m, ' + atStrike);
     if (!atStrike || nearest < 0.015) faults.push('Blade through shield ' + atStrike);
     measured.push('Oats to muzzle ' + feed.toFixed(3)
-      + ' m, shoe lift ' + lift.toFixed(3) + ' m, buckets tipped ' + poured.size);
+      + ' m, shoe lift ' + lift.toFixed(3) + ' m');
     if (!(feed < 0.055)) faults.push('Feed out of reach');
     if (!(lift > 0.1)) faults.push('Shoe stayed on anvil');
-    if (poured.size !== 2) faults.push('Pails stayed full');
+    water!.report(measured, faults);
   }
   batches.sort((a, b) => a - b);
   measured.push('Simulation ms/step, median ' + batches[Math.floor(batches.length / 2)].toFixed(2)

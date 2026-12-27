@@ -1,7 +1,7 @@
 // The castle studio's cameras (tools/castle): each a place it stands, what it looks at (m, the ward's frame) and its
 // field of view. `top` ones stand where the game's top view does, so the south wall is cut away as it is in play.
 import { CAMERA } from '../../src/data/balance';
-import { ANVIL_AT, ARRIVE, FALCON_AT, PLACES, STABLE_DEEP, WAY_BACK } from '../../src/data/castle';
+import { ANVIL_AT, ARRIVE, FALCON_AT, PLACES, STABLE_DEEP, WATER_STOP, WAY_BACK } from '../../src/data/castle';
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
@@ -173,7 +173,8 @@ export const VIEWS: Record<string, View> = {
   walknorth: walk(8, 6, [-20, 6, -52]),
   walksouth: walk(3, 9, [22, 4, 14]),
   walkwest: walk(2, 20, [0, KEEP_FLOOR + 3, KEEP.z]),
-  wash: at(within(PLACES.cauldron, -2.1, 1.8, Math.PI / 2 + 0.6), [0.53, 1.6, 2.9], 0.89, 46),
+  wash: at({ x: WATER_STOP.at[0], z: WATER_STOP.at[1], turn: WATER_STOP.facing }, [0.53, 1.6, 2.9], 0.89, 46),
+  washside: at({ x: WATER_STOP.at[0], z: WATER_STOP.at[1], turn: WATER_STOP.facing }, [2.38, 1.44, 1.65], 0.87, 48),
   watch: at({ x: -2.75, z: FRONT.edge - 0.75, turn: 0 }, [1.41, 1.39, 2.06], 1.07, 49),
   well: at(PLACES.well, [3.4, 2.4, 3.4]),
   west: seen([-4, 14], [-24, 8], 3.6, 1.6, 62),

@@ -334,6 +334,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   facing the desk while her eyes and head turn. The wax takes the Marshal's star on the upstroke.
   For the pointer use the same 18 spans as `bent` draws. Move the grip along the length of the
   pointer to keep its brass tip on the ink. Lift the shaft clear before turning it over the chart.
+- `pailWater.ts` follows the moving bucket openings beneath the pipes and the liquid plane against the tilted staves. `WATER_STOP` places the wash trough and the carrier together. The bail hangs on the rope while the pail rotates about its pins. Driving the entire handle round sent the pail through the cord. Keep the hands on the sliding grips and the beam on his shoulders.
 - `panelling.ts`, `roomWalls.ts`, `hallRoof.ts`: walls and ceilings are a mesh a stretch. What hangs over the panelling
   starts at `INNER`, not at the wall.
 - `paving.ts`: a way is laid along a line with `from` and `to`. A line whose end is given twice has no direction there and its

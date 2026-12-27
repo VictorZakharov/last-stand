@@ -80,6 +80,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Follow all six speakers as well. On the large ward a worker outside the path grid jumped to supper before
   the door test even began. Check the garden route crosses the postern and the bodies move at walking speed.
   The first garden search includes a cold grid. Compare the shift ticks separately.
+- `pails.ts` samples the rings of the drawn jets. Compare the first ring with the spout or lip while it flows, then follow the tail in free fall. The old test saw two streams even when both landed on bare ground. Run `workshop carrier` and the full ward `motion`.
 - `quill.ts` checks newly exposed edges against the live nib at both desks, including the dry return, retention after writing and the moving sheet. Initialise from the current draw range because the keep pre-roll ends partway through a word. `returns@2 returns@10` and `--keep riders@1.3 riders@6.4` read over the writers’ shoulders.
 - `rounds.ts` checks each keep work route against the circles on its own floor, including the way home.
   The player can walk every metre of a room while a worker cuts through a table. Verify the actual visit

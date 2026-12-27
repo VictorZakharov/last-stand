@@ -1,6 +1,6 @@
 // The water carrier's yoke: a beam hollowed to his neck and bound in leather where it lies across his shoulders, a hook at
 // each end and a pail on a rope from it, hanging straight down however he bends.
-import { Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
+import { type Mesh, Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { hold, seatHeld } from '../../entities/models/hands';
 import { reachArm } from '../../entities/models/rig';
@@ -9,7 +9,7 @@ import type { Carry } from './acts';
 import type { Body } from './folk';
 import { add } from './kit';
 import type { CastleMats } from './mats';
-import { drawWater, filled } from './pailWater';
+import { drawWater, emptyWater, filled, pailSurface, pourAngle } from './pailWater';
 import { bucket } from './stores';
 
 /** where the carrier's wrists go for his fists to be about it (they're brought onto it once it's where it goes: `yoke`) */
@@ -25,6 +25,39 @@ function carved(beam: Node, mats: CastleMats): void {
   const outline = [...half.map(([x, r]) => [-x, r]), ...half.slice(0, -1).reverse()];
   add(beam, shapes.lathe(outline.map(([x, r]) => new Vec2(r, x)), 14).rotateZ(Math.PI / 2).scale(1, 0.86, 1), mats.timber);
   for (const x of [-0.13, 0, 0.13]) add(beam, shapes.torus(0.0415 - Math.abs(x) * 0.02, 0.005, 6, 18).rotateY(Math.PI / 2).scale(1, 0.86, 1), mats.leather, x, 0, 0);
+}
+
+// A four-part tackle under the sliding grip draws up the back of the pail.
+// The bail stays on its hook while the staves turn about the two pins.
+function pullLine(beam: Node, mats: CastleMats, side: number, bucket: Node) {
+  const eye = new Vec3(side * BEAM.hook, -0.003, -0.058);
+  const grip = add(beam, shapes.cylinder(0.029, 0.029, 0.118, 12).rotateZ(Math.PI / 2), mats.leather);
+  grip.name = 'sliding grip';
+  add(grip, shapes.cylinder(0.017, 0.017, 0.048, 8), mats.iron, 0, 0, -0.032);
+  add(beam, shapes.cylinder(0.018, 0.018, 0.05, 8), mats.iron, eye.x, 0, -0.029);
+  add(beam, shapes.torus(0.028, 0.006, 6, 12).rotateX(Math.PI / 2), mats.iron, eye.x, eye.y, eye.z);
+  const haul = add(beam, shapes.cylinder(0.006, 0.006, 1, 6), mats.sack);
+  haul.name = 'pail cord';
+  const up = new Vec3(0, 1, 0), line = new Vec3();
+  const runs = [-1.5, -0.5, 0.5, 1.5].map(s => add(beam, shapes.cylinder(0.004, 0.004, 1, 5).rotateZ(Math.PI / 2),
+    mats.sack, 0, 0.01 * s, -0.033));
+  const knot = add(bucket, shapes.torus(0.014, 0.005, 6, 10).rotateY(Math.PI / 2), mats.iron, 0, 0.095, -0.145);
+  const span = (a: number) => Math.hypot(BEAM.drop + eye.y - 0.285 + 0.19 * Math.cos(a) - 0.145 * Math.sin(a),
+    0.19 * Math.sin(a) + 0.145 * Math.cos(a) + eye.z);
+  const resting = span(0);
+  return (angle: number) => {
+    const x = YOKE.left.x - (resting - span(angle)) / runs.length;
+    grip.position.x = side * x;
+    for (const part of runs) {
+      part.position.x = side * (x + BEAM.hook) / 2;
+      part.scale.x = BEAM.hook - x;
+    }
+    beam.worldToLocal(knot.getWorldPosition(line));
+    haul.position.copy(eye).lerp(line, 0.5);
+    haul.scale.y = line.sub(eye).length();
+    haul.quaternion.setFromUnitVectors(up, line.normalize());
+    return grip.position.x;
+  };
 }
 
 /** The yoke across his shoulders, a pail swinging from each end. */
@@ -44,14 +77,18 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     const hook = new Node();
     hook.position.y = 0.442 - BEAM.drop;
     rope.add(hook);
-    const pail = bucket(hook, mats, 0, -0.442, 0);
-    const water = pail.getObjectByName('bucket water')!;
-    const spill = add(body.root, shapes.cylinder(0.011, 0.018, 1, 6), mats.water, 0, 0, 0);
-    spill.castShadow = false;
-    spill.name = 'bucket stream';
-    return { rope, hook, water, side, spill, fill: drawWater(body.root, mats, side, water), full: 0 };
+    const bail = new Node(), pins = new Node();
+    hook.add(bail);
+    bail.position.y = -0.442;
+    bail.add(pins);
+    pins.position.y = 0.285;
+    pins.name = 'pail pins';
+    const pail = bucket(pins, mats, 0, -0.285, 0, bail);
+    const water = pail.getObjectByName('bucket water') as Mesh;
+    return { rope, pins, surface: pailSurface(water), side, line: pullLine(beam, mats, side, pail), full: 0, grip: 0,
+      spill: emptyWater(body.root, mats, side, pail), fill: drawWater(body.root, mats, side, water) };
   });
-  const lip = new Vec3(), across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
+  const across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
   const level = new Quat(), swung = new Quat();
   const swing = new Node();
   const { j } = body;
@@ -66,6 +103,23 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     beam.position.y = damp(beam.position.y, BEAM.up + routine.lift, 16, dt);
     beam.rotation.z = damp(beam.rotation.z, routine.tilt, 16, dt);
     beam.updateWorldMatrix(true, false);
+    // (what the back and the beam are turned by undone, but for the way he faces: the ropes hang by their own weight)
+    beam.getWorldQuaternion(level).invert().multiply(body.root.getWorldQuaternion(swung));
+    pails.forEach((entry, k) => {
+      const { rope, pins, side } = entry;
+      const phase = routine.action === 'tip' && routine.reach === side ? routine.u : 0;
+      const angle = pourAngle(phase);
+      const wide = (0.03 + 0.06 * Math.min(1, speed)) * Math.max(0, 1 - 4 * angle);
+      swing.rotation.set(Math.sin(t * 4.1 + k) * wide, 0, Math.sin(t * 2.9 + k * 2) * wide * 0.6);
+      rope.quaternion.copy(level).multiply(swing.quaternion);
+      pins.rotation.x = angle;
+      entry.grip = entry.line(angle);
+      if (routine.action === 'lift') entry.full = filled(routine.u);
+      if (phase > 0.66) entry.full = 0;
+      entry.surface(entry.full, angle, swing.quaternion);
+      entry.fill(routine.action === 'lift' ? routine.u : 0);
+      entry.spill(entry.full > 0 ? phase : 0);
+    });
     for (const { hand, palm, shoulder, elbow, pole } of fists) {
       // (hooked over it from before him, the wrist under it)
       const close = (): void => {
@@ -75,37 +129,11 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       close();
       // (the arm taken to where the fist's own hollow is on the beam as it stands now: chased a frame behind, it closed on air)
       const joint = hand.vis.parent!;
-      beam.localToWorld(wrist.set(hand.s * YOKE.left.x, 0, 0)).sub(palm.getWorldPosition(grip)).add(joint.getWorldPosition(grip));
+      const x = pails[hand.s > 0 ? 1 : 0].grip;
+      beam.localToWorld(wrist.set(x, 0, 0)).sub(palm.getWorldPosition(grip)).add(joint.getWorldPosition(grip));
       reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, j.chest.worldToLocal(wrist), pole, 1, 0.06);
       shoulder.updateWorldMatrix(false, true);
       close();
     }
-    // (what the back and the beam are turned by undone, but for the way he faces: the ropes hang by their own weight)
-    beam.getWorldQuaternion(level).invert().multiply(body.root.getWorldQuaternion(swung));
-    pails.forEach((entry, k) => {
-      const { rope, hook, water, spill, side } = entry;
-      const wide = 0.03 + 0.06 * Math.min(1, speed);
-      swing.rotation.set(Math.sin(t * 4.1 + k) * wide, 0, Math.sin(t * 2.9 + k * 2) * wide * 0.6);
-      rope.quaternion.copy(level).multiply(swing.quaternion);
-      const pouring = routine.action === 'tip' && routine.reach === side;
-      const tilt = pouring ? Math.sin(Math.PI * routine.u) : 0;
-      hook.rotation.z = side * tilt * 1.47;
-      if (routine.action === 'lift') entry.full = filled(routine.u);
-      if (pouring) entry.full = Math.min(entry.full, Math.max(0, 1 - (routine.u - 0.18) * 2));
-      const fill = Math.min(entry.full, Math.max(0, 1 - 1.2 * tilt));
-      water.visible = fill > 0.025;
-      water.position.y = 0.016 + 0.204 * fill;
-      water.scale.setScalar(0.84 + 0.16 * fill);
-      // Undo both the rope swing and the bail tilt, leaving only his heading.
-      water.quaternion.multiplyQuaternions(swing.quaternion, hook.quaternion).invert();
-      entry.fill(routine.action === 'lift' ? routine.u : 0);
-      spill.visible = pouring && tilt > 0.52 && entry.full > 0;
-      if (spill.visible) {
-        body.root.worldToLocal(hook.localToWorld(lip.set(-0.16 * side, -0.172, 0)));
-        const width = Math.min(1, (tilt - 0.52) * 5, entry.full * 6);
-        spill.position.set(lip.x, lip.y / 2, lip.z);
-        spill.scale.set(width, lip.y, width);
-      }
-    });
   };
 }

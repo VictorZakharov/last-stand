@@ -1,8 +1,8 @@
 // Follow the carrier's hands and both pails in the isolated workshop and the ward.
 import { PLACES } from '../../src/data/castle';
-import { COURT } from '../../src/data/castlePlan';
+import { COURT, fromFrame } from '../../src/data/castlePlan';
 import { type Mesh, type Node, Vec3 } from '../../src/engine/api/index.ts';
-import { SPOUT } from '../../src/world/castle/pailWater';
+import { SPOUT, WASH } from '../../src/world/castle/pailWater';
 
 // Read the middle of a drawn ring, excluding its duplicated seam.
 function streamPoint(mesh: Mesh, row: number, to: Vec3) {
@@ -19,16 +19,18 @@ function streamPoint(mesh: Mesh, row: number, to: Vec3) {
 export function waterRound(actor: Node) {
   const beam = actor.getObjectByName('yoke beam')!;
   const fists: Node[] = [], pails: Node[] = [], jets: Mesh[] = [];
+  const spills: Mesh[] = [], grips: Node[] = [];
   actor.traverse(n => {
+    if (n.name === 'bucket stream') spills.push(n as Mesh);
+    if (n.name === 'sliding grip') grips.push(n);
     if (n.name === 'yoke fist') fists.push(n);
     if (n.name === 'bucket water') pails.push(n);
     if (n.name === 'well stream') jets.push(n as Mesh);
   });
-  if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2) throw Error('Incomplete yoke');
+  if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2 || spills.length !== 2 || grips.length !== 2) throw Error('Incomplete yoke');
   const at = new Vec3();
-  const sites = pails.map(() => [0, 1].map(() => ({
-    lo: new Vec3(10, 10, 10), hi: new Vec3(-10, -10, -10), frames: 0,
-  })));
+  let rim = 0, target = 0, low = Infinity, turn = 0, falsePour = 0;
+  const reaches = [0, 0], pours = [0, 0];
   let miss = 0, poses = 0;
   const last = new Vec3(), lip = new Vec3(), centre = new Vec3();
   let source = 0, outer = 0, bail = Infinity, surface = 0, dry = 0;
@@ -36,7 +38,7 @@ export function waterRound(actor: Node) {
   function sample() {
     for (const fist of fists) {
       beam.worldToLocal(fist.getWorldPosition(at));
-      miss = Math.max(miss, Math.hypot(at.y, at.z));
+      miss = Math.max(miss, at.distanceTo(grips[at.x > 0 ? 1 : 0].position));
     }
     poses++;
     pails.forEach((water, i) => {
@@ -63,33 +65,38 @@ export function waterRound(actor: Node) {
       bucket.worldToLocal(water.getWorldPosition(centre));
       surface = Math.max(surface, Math.abs(centre.y - at.y));
     });
-    const { action, phase } = actor.userData;
-    if (action !== 'lift' && action !== 'tip' || phase < 0.1 || phase > 0.7) return;
-    pails.forEach((water, i) => {
-      const site = action === 'lift' ? 0 : 1;
-      const point = site === 0 ? PLACES.well : PLACES.cauldron;
-      water.parent!.localToWorld(at.set(0, 0.27, 0));
-      at.x -= point.x;
-      at.y -= COURT;
-      at.z -= point.z;
-      const { lo, hi } = sites[i][site];
-      lo.set(Math.min(lo.x, at.x), Math.min(lo.y, at.y), Math.min(lo.z, at.z));
-      hi.set(Math.max(hi.x, at.x), Math.max(hi.y, at.y), Math.max(hi.z, at.z));
-      sites[i][site].frames++;
+    spills.forEach((jet, i) => {
+      if (!jet.visible) return;
+      const { phase, action } = actor.userData;
+      const bucket = pails[i].parent!, grip = Math.abs(grips[i].position.x);
+      const pins = bucket.parent!;
+      if (action !== 'tip' || grip >= 0.42 || pins.rotation.x < 0.30) falsePour++;
+      turn = Math.max(turn, pins.rotation.x);
+      if (phase < 0.525) {
+        bucket.worldToLocal(streamPoint(jet, 0, at));
+        rim = Math.max(rim, at.distanceTo(lip.set(0, 0.27, 0.155)));
+        pours[i]++;
+      }
+      if (phase >= 0.34) {
+        streamPoint(jet, 12, at);
+        const [x, z] = fromFrame(WASH, at.x, at.z);
+        target = Math.max(target, Math.abs(at.y - COURT - WASH.top));
+        low = Math.min(low, WASH.half - Math.abs(x), WASH.depth - Math.abs(z));
+        reaches[i]++;
+      }
     });
   }
   function report(measured: string[], faults: string[]) {
-    const show = (p: Vec3) => [p.x,p.y,p.z].map(v => v.toFixed(3)).join('/');
     measured.push('Yoke grip ' + miss.toFixed(4) + ' over ' + poses);
     measured.push('Yoke fills ' + rising + ' source ' + source.toFixed(3) + ' rim ' + outer.toFixed(3)
       + ' bail ' + bail.toFixed(3) + ' surface ' + surface.toFixed(3) + ' dry ' + dry);
     if (dry || rising.some(n => n < 30) || source > 0.003 || outer > 0.123 || bail < 0.03 || surface > 0.006)
       faults.push('Pail filled without water passing through its opening');
     if (!poses || !(miss < 0.012)) faults.push('Lost grip on yoke');
-    for (const [i, pair] of sites.entries()) for (const [j, site] of pair.entries()) {
-      measured.push('Yoke ' + i + ' at ' + j + ' ' + show(site.lo) + ' to ' + show(site.hi));
-      if (!site.frames) faults.push('Incomplete pail route');
-    }
+    measured.push('Yoke pours ' + pours + ' ends ' + reaches + ' lip gap ' + rim.toFixed(3)
+      + ' landing ' + target.toFixed(3) + ' inside ' + low.toFixed(3) + ' unpulled ' + falsePour);
+    if (pours.some(n => n < 12) || reaches.some(n => n < 12) || rim > 0.004 || target > 0.004 ||
+        low < 0.1 || turn < 1.56 || falsePour) faults.push('Missed the trough or tipped without a pull');
   }
   return { sample, report };
 }
