@@ -508,6 +508,7 @@ function fitSceneTarget(): void {
 let liteLevel = false;
 /** whether the level in use is the barest (Very low: `bareLit`), for the Rust engine's */
 let bareLevel = false;
+let temporalAA = false;
 /** the level's least caster of the sun's shadow (m, its `minCasterRadius`), for the Rust engine's */
 let casterLeast = 0;
 /** the level's light in the air, its cells across (`airCells`: 0 none), for the Rust engine's */
@@ -517,6 +518,7 @@ let airCells = 0;
 export function setRenderQuality(p: QualityPreset, budget = Infinity): void {
   liteLevel = p.plainLit;
   bareLevel = p.bareLit;
+  temporalAA = p.temporalAA;
   casterLeast = p.minCasterRadius;
   airCells = p.airCells;
   pixelCap = p.pixels;
@@ -1918,6 +1920,7 @@ export function render(): void {
     arms: armsFov === null ? null : (placeArmsCamera(), armsCam),
     lite: liteLevel,
     bare: bareLevel,
+    temporalAA,
     casterLeast,
     airCells,
     bloomShare,

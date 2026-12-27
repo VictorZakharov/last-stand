@@ -96,6 +96,10 @@ function bladesAlone(lab: Lab, ahead: Vec2, canary: boolean): [Canvas, Canvas] {
   for (const o of hidden) o.visible = false;
   G.scene.background = null;
   const turns = RUST.tune.shadowTurns;
+  // Compare the same raster samples to isolate a change in the *placed* blades. The walk in
+  // villageGrassZoom measures their final appearance with temporal sampling enabled.
+  const temporal = RUST.tune.temporalAA;
+  RUST.tune.temporalAA = 0;
   RUST.tune.shadowTurns = 0;
   let giveBack = (): void => {};
   try {
@@ -107,6 +111,7 @@ function bladesAlone(lab: Lab, ahead: Vec2, canary: boolean): [Canvas, Canvas] {
     return [before, drawFrame(lab)];
   } finally {
     giveBack();
+    RUST.tune.temporalAA = temporal;
     RUST.tune.shadowTurns = turns;
     moveMeadowFocus(0, 0);
     for (const o of hidden) o.visible = true;

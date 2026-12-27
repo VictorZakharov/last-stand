@@ -31,6 +31,8 @@ import { DirectionalLight, Mat4, Node, PerspectiveCamera, Vec2, Vec3 } from './s
 import type { Lab, Report } from './lab';
 import type { BiomeId } from '../../../src/data/biomes';
 import { G } from '../../../src/state';
+import { qualityLevel } from '../../../src/core/quality';
+import { QUALITY } from '../../../src/data/quality';
 import { RUST, rustSceneSize } from '../../../src/engine';
 import type { Bridge } from '../../../src/engine/bridge';
 import {
@@ -122,6 +124,10 @@ function quality(bridge: Bridge): Checked {
   const asked = sceneSamples() >= 4 ? 4 : 1;
   const sun = G.scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight | undefined;
   const { samples, shadowSize, bloomShare } = bridge.levels.now();
+  const temporal = RUST.backend === 'webgpu' && QUALITY[qualityLevel()].temporalAA && RUST.tune.temporalAA > 0;
+  if (bridge.handle.temporal_resolved() !== temporal) {
+    return failed(`expected temporal AA ${temporal ? 'on' : 'off'} at ${qualityLevel()} on ${RUST.backend}`);
+  }
   // (and its bloom at the level's share of the pixels: whole at every level, Very low drew a bloom the game
   // draws none of, 4 ms of a phone's 47 ms frame)
   if (bloomShare !== bloomShareNow()) {

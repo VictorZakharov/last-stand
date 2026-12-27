@@ -529,6 +529,10 @@ export class Engine {
      */
     pose_crowd(): number;
     /**
+     * Compile both temporal resolves before play, even on a level with no history.
+     */
+    prepare_temporal_aa(): void;
+    /**
      * The wind's pipelines made now, if they aren't yet: early in a boot, so they've compiled by the time a logo
      * blows (made as it blew, its first frame would wait for them).
      */
@@ -841,6 +845,10 @@ export class Engine {
      */
     set_sprites(blended: Float32Array | number[], added: Float32Array | number[]): void;
     /**
+     * Accumulate subpixel samples of the world. Reset on a cut even when the camera stays put.
+     */
+    set_temporal_aa(enabled: boolean, reset: boolean): void;
+    /**
      * How a scene drawn at fewer pixels than the screen is laid onto it: through a cubic (`cubic`, its share
      * of the laying, 0 to 1: five reads a pixel, as sharp as the scene's own pixels) and by one filtered read,
      * which blurs it, for the rest; the cubic's `pull` (0.5
@@ -877,6 +885,10 @@ export class Engine {
      * What the last frame drawn in look 13, 14 or 15 shows, pixel by pixel (`Gpu::take_seen`); none until it's back.
      */
     take_seen(): Float32Array | undefined;
+    /**
+     * Did the last world frame pass through temporal resolve?
+     */
+    temporal_resolved(): boolean;
     /**
      * A panel's picture `width` by `height` of the UI's pixels (a negative width: none).
      */
@@ -1397,6 +1409,7 @@ export interface InitOutput {
     readonly engine_pool_drawn: (a: number, b: number) => void;
     readonly engine_pool_held: (a: number, b: number) => void;
     readonly engine_pose_crowd: (a: number) => number;
+    readonly engine_prepare_temporal_aa: (a: number) => void;
     readonly engine_prepare_wind: (a: number) => void;
     readonly engine_ready_material: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ready_material_apart: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -1467,12 +1480,14 @@ export interface InitOutput {
     readonly engine_set_skinned_first: (a: number, b: number) => void;
     readonly engine_set_solids_uncut: (a: number, b: number) => void;
     readonly engine_set_sprites: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly engine_set_temporal_aa: (a: number, b: number, c: number) => void;
     readonly engine_set_upscale: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engine_set_volume: (a: number, b: number, c: number, d: number) => void;
     readonly engine_show_kept: (a: number, b: number, c: number, d: number) => void;
     readonly engine_stats: (a: number, b: number) => void;
     readonly engine_take_clock_times: (a: number, b: number) => void;
     readonly engine_take_seen: (a: number, b: number) => void;
+    readonly engine_temporal_resolved: (a: number) => number;
     readonly engine_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_cursor: (a: number, b: number, c: number) => number;
     readonly engine_ui_faults: (a: number, b: number) => void;
@@ -1625,8 +1640,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6937: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6965: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6948: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6976: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

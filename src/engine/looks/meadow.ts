@@ -365,7 +365,9 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   // (a pixel's width across the card where the tuft is rooted: in top-down views use camera height alone so walking
   // never shifts which blades are drawn across the meadow; in low close views use 3D camera distance as before)
   let cam_dist = length(g.cam_pos.xyz - vec3f(root.x, 0.0, root.y));
-  let above_dist = m.c[7].x * 1.25;
+  // Distance along the camera's centre ray to the ground. It depends on pitch but not on the
+  // position of a particular card on screen, so panning cannot change its strand selection.
+  let above_dist = m.c[7].x / max(abs(cross(g.cam_right.xyz, g.cam_up.xyz).y), 0.25);
   let drop_dist = mix(cam_dist, above_dist, smoothstep(6.0, 9.0, m.c[7].x));
   let pixel_wide = drop_dist * abs(m.c[7].z);
   (*v).c2 = vec4f(in_band, by_strand, tufted, 0.75 * pixel_wide / max(width, 1e-4));
@@ -412,19 +414,16 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   if (m.c[5].z > 0.5 && tufted) {
     let card_seed = floor(strands.y * 1024.0 + 0.5) / 1024.0;
     let u = blade.y * 0.5 + 0.5;
-    // (integrate blades overlapping the pixel's 2D footprint: in top-down blended mode (m.emissive.w < 0.5) keep
-    // all 28 blades at their true physical width and hardware alpha-blend exact coverage for smooth 256-level AA on
-    // both 1x and 4x MSAA; in close depth-writing mode (m.emissive.w = 1.5) use height-locked drop_pixel + analytical
-    // 4x MSAA cut_mask so overlapping horizon cards never flicker in draw order; a canary sets m.c[7].z < 0)
+    // (integrate all blades overlapping the pixel's 2D footprint so adjacent dark-green and straw blades blend
+    // smoothly as the camera walks instead of snapping per pixel; a harness canary sets m.c[7].z < 0 to disable)
     let no_aa = m.c[7].z < 0.0;
-    let is_blended = m.emissive.w < 0.5;
     let base_thin = TUFT_BLADE / TUFT_BINS;
     let px_u = max(pixel_across * 0.5, 1e-4);
     let px_v = max(pixel_along, 1e-4);
     let px_wide = base_thin / px_u;
     let intra_detail = select(smoothstep(0.7, 1.4, px_wide), 1.0, no_aa);
-    let pixel = select(px_u * 0.75, 0.0, no_aa || is_blended);
-    let drop_pixel = select(in.c2.w, 0.0, no_aa || is_blended);
+    let pixel = select(px_u * 0.75, 0.0, no_aa);
+    let drop_pixel = select(in.c2.w, 0.0, no_aa);
     let from_zone = (floor(u * 2.0) + 0.5) * 0.5;
     let came_from = from_zone + (u - from_zone) / (1.0 + TUFT_FAN * min(blade.x / 0.75, 1.0));
     let bin0 = floor(came_from * TUFT_BINS);
@@ -447,8 +446,11 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
         let root_at = mix(0.08, 0.92, (bin + r3) / TUFT_BINS);
         let zone = (floor(root_at * 2.0) + 0.5) * 0.5;
         let middle = root_at + (root_at - zone) * TUFT_FAN * a + ((r2 - 0.5) * 1.7 * a + (r3 - 0.5) * 2.2 * a * a) / TUFT_BINS;
+        // (as wide most of its length, then to a point; far off, drop excess blades using height-locked drop_pixel
+        // and solve the exact height eff_tall where thin(a) meets drop_h * drop_pixel so blade tips anti-alias
+        // vertically via cov_y instead of hard-chopping mid-blade)
         let drop_h = fract(r2 * 13.7 + r3 * 7.1);
-        if (drop_pixel > 0.0 && base_thin < drop_pixel && drop_h >= base_thin / drop_pixel) { continue; }
+        if (base_thin < drop_pixel && drop_h >= base_thin / drop_pixel) { continue; }
         let cut_share = select(1.0, pow(max(1.0 - drop_h * drop_pixel / base_thin, 0.0), 1.0 / 3.0), drop_pixel > 0.0);
         let eff_tall = tall * cut_share;
         let thin = base_thin * (1.0 - pow(a, 3.0));
@@ -480,11 +482,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
         union_cov = 1.0 - (1.0 - union_cov) * (1.0 - cov);
       }
     }
-    if (is_blended) {
-      if (union_cov <= 0.004) { return false; }
-      let colour = sum_col / max(sum_cov, 1e-4);
-      (*s).base = vec4f(colour, select(union_cov, 1.0, no_aa));
-    } else if (sum_cov <= 0.0) {
+    if (sum_cov <= 0.0) {
       (*s).base = vec4f(0.0, 0.0, 0.0, 0.0);
     } else {
       let colour = sum_col / sum_cov;

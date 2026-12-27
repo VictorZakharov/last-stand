@@ -50,6 +50,7 @@ export class Levels {
   private readonly plain: PlainSet;
 
   constructor(private readonly core: Core) {
+    core.engine.prepare_temporal_aa();
     this.sight = new SightFog(core);
     this.plain = new PlainSet(core);
     // (ahead of the warm-ups: a material readied then is given the pipelines of the frame's two passes)

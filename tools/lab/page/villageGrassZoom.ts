@@ -13,7 +13,7 @@ import { CAMERA } from '../../../src/data/balance';
 import { qualityLevel, useQuality } from '../../../src/core/quality';
 import { ONE_GRASS } from '../../../src/world/meadowOne';
 import { RUST } from '../../../src/engine';
-import { drawFrame, type Canvas } from './light';
+import { drawFrame, drawNow, type Canvas } from './light';
 import { viewBy } from './villageHallCull';
 import { groundUnder, hiddenAround } from './villageGrassRing';
 import { countRead, grassShaded } from './grassCount';
@@ -134,7 +134,8 @@ export async function grassStillAcrossZoom(lab: Lab, canary: boolean): Promise<L
     if (share < LEAST_LIGHT_SHARE) {
       thinned = true;
       problems.push(`grassStillAcrossZoom: at zoom ${r.zoom} grass light dropped to ${(share * 100).toFixed(0)}% `
-        + `of lobby zoom (${r.light.toFixed(3)} vs ${base.light.toFixed(3)}, least ${(LEAST_LIGHT_SHARE * 100).toFixed(0)}%)`);
+        + `of lobby zoom (${r.light.toFixed(3)} vs ${base.light.toFixed(3)}, `
+        + `least ${(LEAST_LIGHT_SHARE * 100).toFixed(0)}%)`);
     }
     const growth = r.vertices / Math.max(base.vertices, 1);
     if (growth < r.leastGrowth) {
@@ -156,7 +157,7 @@ export async function grassStillAcrossZoom(lab: Lab, canary: boolean): Promise<L
 /** world-space points sampled on the open meadow during a top-down walk (`x`, `z` bounds and spacing in m) */
 const WALK_PATCH = { x0: 6, x1: 14, z0: -3, z1: 4, step: 0.25 };
 /** consecutive walking frames read at each zoom, and distance walked north per frame (m, ~7 m/s at 60 fps) */
-const WALK_FRAMES = 10;
+const WALK_FRAMES = 17;
 const WALK_STEP_M = 0.12;
 /** zooms tested for walking shimmer */
 const WALK_ZOOMS = [CAMERA.lobbyZoom, 1.0];
@@ -201,7 +202,7 @@ function patchLum(canvas: Canvas, fx: number, fy: number): number {
  *  view: both per-pixel (`pixel`) and 3x3-pixel patch (`patch`) mean relative luminance change across consecutive
  *  frames at exact bilinearly tracked screen positions. Sub-pixel cutout blades alias in and out as the pixel grid
  *  slides over the meadow, spiking both numbers. */
-async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean): Promise<{ pixel: number; patch: number; tracked: number }> {
+async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean) {
   setZoom(zoom);
   G.player.walkTo = null;
   G.player.place(STAND, FACING);
@@ -217,18 +218,30 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean):
   const prevPatch = new Float32Array(points.length).fill(-1);
   let pixDiff = 0, pixSum = 0, patchDiff = 0, patchSum = 0, pairs = 0;
   const proj = new Vec3();
+  const drawing = lab.drawing;
   try {
+    // One render per step. Start each pass with its own history and settle one full jitter cycle,
+    // so the first frames with blades never borrow light from the bare meadow.
+    lab.drawing = false;
+    const temporal = RUST.backend === 'webgpu' && RUST.tune.temporalAA > 0;
+    if (temporal) {
+      RUST.bridge!.handle.set_temporal_aa(true, true);
+      for (let warm = 0; warm < 9; warm++) drawNow(lab);
+      if (!RUST.bridge!.handle.temporal_resolved()) throw new Error('lab: walk did not resolve temporal AA');
+    }
     for (let f = 0; f < WALK_FRAMES; f++) {
       G.player.place(new Vec3(STAND.x, 0, STAND.z - (f + 1) * WALK_STEP_M), FACING);
       await lab.step(1);
       const frame = drawFrame(lab);
       for (let i = 0; i < points.length; i++) {
         proj.copy(points[i]).project(G.camera);
-        if (proj.z < -1 || proj.z > 1) { prevPix[i] = -1; continue; }
         const fx = (proj.x * 0.5 + 0.5) * frame.width - 0.5;
         // (canvas pixels are bottom-up in drawFrame)
         const fy = (proj.y * 0.5 + 0.5) * frame.height - 0.5;
-        if (fx < 2 || fx >= frame.width - 3 || fy < 2 || fy >= frame.height - 3) { prevPix[i] = -1; continue; }
+        if (proj.z < -1 || proj.z > 1 || fx < 2 || fx >= frame.width - 3 || fy < 2 || fy >= frame.height - 3) {
+          prevPix[i] = -1;
+          continue;
+        }
         const p = lumBilinear(frame, fx, fy);
         const p3 = patchLum(frame, fx, fy);
         if (prevPix[i] >= 0) {
@@ -245,10 +258,22 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean):
   } finally {
     G.player.walkTo = null;
     G.player.obj.visible = true;
+    lab.drawing = drawing;
     showBlades(true);
   }
   if (pairs < 200) throw new Error(`lab: village: grassSteadyWalkAbove tracked only ${pairs} world-point pairs`);
   return { pixel: pixDiff / Math.max(pixSum, 1e-6), patch: patchDiff / Math.max(patchSum, 1e-6), tracked: pairs };
+}
+
+/** Walk the same route with the bare ground and with the meadow. Report the flicker the blades add. */
+async function grassFlicker(lab: Lab, zoom: number) {
+  const bare = await measureWalkShimmer(lab, zoom, false);
+  const shown = await measureWalkShimmer(lab, zoom, true);
+  return {
+    bare,
+    netPix: Math.max(0, shown.pixel - bare.pixel),
+    netPatch: Math.max(0, shown.patch - bare.patch),
+  };
 }
 
 /** Top-down High grass must not shimmer when walking around (from play, "redraw is fixed, but now there is shimmer,
@@ -260,17 +285,32 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
   useQuality('high');
   const lines: string[] = [];
   const problems: string[] = [];
+  const temporal = RUST.tune.temporalAA;
   let shimmered = false;
   try {
     await viewBy(lab, 'top');
+    // Remove both forms of blade antialiasing in the canary. TAA can mask the material fault alone.
+    if (canary) RUST.tune.temporalAA = 0;
     holdGrassSubpixel(canary);
     for (const zoom of WALK_ZOOMS) {
-      const bare = await measureWalkShimmer(lab, zoom, false);
-      const shown = await measureWalkShimmer(lab, zoom, true);
-      const netPix = Math.max(0, shown.pixel - bare.pixel);
-      const netPatch = Math.max(0, shown.patch - bare.patch);
-      lines.push(`walk shimmer top zoom ${zoom}: 3x3 patch ${(netPatch * 100).toFixed(1)}% over bare ${(bare.patch * 100).toFixed(1)}% `
-        + `(at most ${(MOST_WALK_SHIMMER * 100).toFixed(1)}%), 1px ${(netPix * 100).toFixed(1)}% over bare ${(bare.pixel * 100).toFixed(1)}% `
+      const { bare, netPix, netPatch } = await grassFlicker(lab, zoom);
+      if (!canary && RUST.backend === 'webgpu' && temporal > 0) {
+        // The renderer represents a single sample as zero extra MSAA samples.
+        const samples = Math.max(1, RUST.bridge!.levels.now().samples);
+        RUST.tune.temporalAA = 0;
+        const off = await grassFlicker(lab, zoom);
+        RUST.tune.temporalAA = temporal;
+        if (RUST.bridge!.handle.temporal_resolved()) throw new Error('lab: baseline walk still used TAA');
+        const percent = (n: number) => (n * 100).toFixed(2) + '%';
+        lines.push(`High ${samples}x zoom ${zoom} TAA off to on: 1px ${percent(off.netPix)} to ${percent(netPix)}, `
+          + `3x3 ${percent(off.netPatch)} to ${percent(netPatch)}`);
+        if (off.netPix > 0.01 && netPix > 0.9 * off.netPix) {
+          problems.push(`TAA did not reduce 1px shimmer by 10% at zoom ${zoom}`);
+        }
+      }
+      lines.push(`walk shimmer top zoom ${zoom}: 3x3 patch ${(netPatch * 100).toFixed(1)}% `
+        + `over bare ${(bare.patch * 100).toFixed(1)}% (at most ${(MOST_WALK_SHIMMER * 100).toFixed(1)}%), `
+        + `1px ${(netPix * 100).toFixed(1)}% over bare ${(bare.pixel * 100).toFixed(1)}% `
         + `(at most ${(MOST_WALK_PIX_SHIMMER * 100).toFixed(1)}%)`);
       if (netPatch > MOST_WALK_SHIMMER || netPix > MOST_WALK_PIX_SHIMMER) {
         shimmered = true;
@@ -280,6 +320,7 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
       }
     }
   } finally {
+    RUST.tune.temporalAA = temporal;
     holdGrassSubpixel(false);
     setZoom(CAMERA.lobbyZoom);
     useQuality(keptLevel);

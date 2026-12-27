@@ -1,1 +1,1 @@
-High grass stays uniform as you move and no longer thins on zoom.
+On High, grass stays dense as you zoom and shimmers less as you walk.

@@ -58,6 +58,8 @@ export const TUNE = tunable('rust', {
   /** the baked lamps hidden by what stands still (0: their light through every wall, a profile's) */
   cacheShadows: 1,
   bloom: 1,
+  /** Set to zero to compare the same walk with only the level's spatial antialiasing. */
+  temporalAA: 1,
   /** the bloom's share of its level's on a dense screen (3 device pixels or more to a CSS one; 1: the level's own) */
   bloomDense: 0.5,
   /** a scene drawn at fewer pixels than the screen laid onto it through a cubic, held to the texels round each pixel
@@ -390,6 +392,8 @@ export interface Grade {
   hurt: number; low: number;
   /** the scene's MSAA samples the quality level asks for on this screen (core/renderer.ts `sceneSamples`) */
   samples?: number;
+  /** Accumulate scene light before bloom. An independent view starts without history. */
+  temporalAA?: boolean;
   /** the camera the hero's arms are drawn through while he's seen through his eyes (core/renderer.ts
    *  `drawArms`: narrower than the world's), none while the world's draws them */
   arms?: PerspectiveCamera | null;

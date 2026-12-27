@@ -325,18 +325,11 @@ export function meadowHandOver(wide: boolean): void {
 /** A ring's material: the standard one, its points placed as its blades, coloured as grass;
  *  `combed`, its blades cut into strands, a program of its own (a discard in it would hold the depth test back to
  *  after the shading for the first ring's dense blades too, which never cut). */
-function bladeMaterial(u: RingUniforms, combed: boolean, ring: string, blended = false): LitMaterial {
-  // (combed grass cuts fine blades out of cards: in top-down view (`blended`), analytical 2D blade coverage is
-  // hardware alpha-blended for smooth 256-level anti-aliasing on both 1x MSAA / 2x DPR and 4x MSAA displays; in
-  // close views, `alphaTest: 1.5` opts into Bulwark's analytical 4x MSAA sample-mask coverage (`cut_mask`) with
-  // full depth writes and early-Z so overlapping horizon cards never flicker in draw order)
-  const m = new LitMaterial({
-    roughness: 0.85,
-    side: DoubleSide,
-    transparent: blended,
-    depthWrite: !blended,
-    alphaTest: combed && !blended ? 1.5 : 0,
-  });
+function bladeMaterial(u: RingUniforms, combed: boolean, ring: string): LitMaterial {
+  // (combed grass cuts fine blades out of cards: alphaTest 1.5 opts into Bulwark's analytical 4x MSAA sample-mask
+  // coverage (`cut_mask` with `cut > 1`), mapping pre-integrated blade coverage straight to 0..4 samples without
+  // `fwidth` resharpening—and falling back cleanly to `alpha >= 0.5` at 1 sample)
+  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide, alphaTest: combed ? 1.5 : 0 });
   // (a material of its own: sharing the first's, a ring drew with that ring's uniforms, its tiles listed for that
   // ring's view, whole tiles of the lawn bare)
   m.name = `meadow blades ${ring}`;
@@ -512,16 +505,9 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
     const last = k === RINGS.length - 1;
     /** the last ring's own outer band, kept while a whole view has it reach all the meadow */
     let ownBand: { fades: number; ends: number } | null = null;
-    const tileDist = new Float32Array(TILES * TILES);
-    const meshOf = (
-      geometry: InstancedGeometry, combed: boolean, tufted: boolean | null, blended: boolean | null = null,
-    ): Mesh => {
-    const isBlended = blended === true;
-    const mesh = new Mesh(
-      geometry,
-      bladeMaterial(u, combed, `${k}${combed ? '-combed' : ''}${isBlended ? '-blend' : ''}`, isBlended),
-    );
-    mesh.name = `meadow grass ${k + 1}${tufted ? (isBlended ? ' tufts top' : ' tufts') : ''}`;
+    const meshOf = (geometry: InstancedGeometry, combed: boolean, tufted: boolean | null): Mesh => {
+    const mesh = new Mesh(geometry, bladeMaterial(u, combed, `${k}${combed ? '-combed' : ''}`));
+    mesh.name = `meadow grass ${k + 1}${tufted ? ' tufts' : ''}`;
     asGrass(mesh);
     // (the tiles are its culling: three's sphere would be round no points)
     mesh.frustumCulled = false;
@@ -537,9 +523,7 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       // (a mesh for the tufts and one for the rest, as a geometry swapped here is too late for this draw: three has
       // taken the mesh's geometry by now, and the tiles listed for the new one were drawn by the old one's count)
       const asTufts = tuftOf() > 1 && (!above || near);
-      _eye3.setFromMatrixPosition(camera.matrixWorld);
-      const topBlended = !wholeView() && _eye3.y >= 7.0;
-      if (above || (tufted !== null && tufted !== asTufts) || (blended !== null && blended !== topBlended)) {
+      if (above || (tufted !== null && tufted !== asTufts)) {
         geo.instanceCount = 0;
         return;
       }
@@ -596,14 +580,7 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       const cell = u.uCell.value;
       const S = u.uS.value;
       const N = S * TILES;
-      // (for alpha-blended top-down tufts, snap the tile grid to whole world tiles so cards never split across
-      // tile boundaries as focus moves, then sort visible tiles back-to-front from the camera for stable overlap)
-      const ox = isBlended
-        ? (Math.floor(focus.x / (cell * S)) - (TILES >> 1)) * S
-        : Math.floor(focus.x / cell) - (N >> 1);
-      const oz = isBlended
-        ? (Math.floor(focus.y / (cell * S)) - (TILES >> 1)) * S
-        : Math.floor(focus.y / cell) - (N >> 1);
+      const ox = Math.floor(focus.x / cell) - (N >> 1), oz = Math.floor(focus.y / cell) - (N >> 1);
       u.uOrigin.value.set(ox, oz);
       _viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       _frustum.setFromProjectionMatrix(_viewProj, camera.coordinateSystem);
@@ -642,29 +619,9 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
               if (!anyGrass(x0, z0, x0 + w, z0 + w)) continue;
               map[listed * 2] = tx * S;
               map[listed * 2 + 1] = ty * S;
-              if (isBlended) {
-                const dx = x0 + w * 0.5 - _eye3.x;
-                const dz = z0 + w * 0.5 - _eye3.z;
-                tileDist[listed] = dx * dx + dz * dz;
-              }
               listed++;
             }
           }
-        }
-      }
-      if (isBlended && listed > 1) {
-        for (let i = 1; i < listed; i++) {
-          const d = tileDist[i], mx = map[i * 2], my = map[i * 2 + 1];
-          let j = i - 1;
-          while (j >= 0 && tileDist[j] < d) {
-            tileDist[j + 1] = tileDist[j];
-            map[(j + 1) * 2] = map[j * 2];
-            map[(j + 1) * 2 + 1] = map[j * 2 + 1];
-            j--;
-          }
-          tileDist[j + 1] = d;
-          map[(j + 1) * 2] = mx;
-          map[(j + 1) * 2 + 1] = my;
         }
       }
       // Only this prefix is indexed by the draw. The engine pads the last row to eight pairs.
@@ -674,15 +631,13 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
     group.add(mesh);
     return mesh;
     };
-    // (one grass: every ring has its blades whole and as tufts, the level's drawn; tufts have an opaque
-    // depth-writing pass for close views and an alpha-blended pass for shimmer-free fine blades in top-down view)
+    // (one grass: every ring has its blades whole and as tufts, the level's drawn)
     if (near || !above) {
       ringMeshes.push(meshOf(full, false, false));
-      meshOf(cardGeometry(), true, true, false);
-      meshOf(cardGeometry(), true, true, true);
+      meshOf(cardGeometry(), true, true);
     } else if (above) {
       ringMeshes.push(meshOf(spread > 1 ? aboveGeometries.spread! : full, true, false));
-      meshOf(aboveGeometries.tufts!, true, true, false);
+      meshOf(aboveGeometries.tufts!, true, true);
     } else {
       ringMeshes.push(meshOf(full, true, null));
     }
