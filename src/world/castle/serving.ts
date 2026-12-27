@@ -88,7 +88,7 @@ export class HallService {
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
     this.occupied = false;
-    this.wiping = action === 'wipe' && body.root.position.x < 0;
+    this.wiping = action === 'wipe';
     if (this.wiping) {
       this.cup = undefined;
       this.setting.reach(body, u, doing, NAPKIN);

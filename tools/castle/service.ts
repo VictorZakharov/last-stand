@@ -125,6 +125,9 @@ export function hallService(room: Node) {
 
 function tableWork(room: Node, page: Node) {
   const cloth = room.getObjectByName('folded wiper')!;
+  const plate = room.getObjectByName('east trencher')!;
+  let angle = plate.rotation.y, turn = 0, spin = 0, missed = 0, checks = 0, worst = 0, where = '';
+  let aligned = false, revisits = 0;
   const napkin = page.getObjectByName('napkin')! as Mesh;
   const p = napkin.geometry.attributes.position;
   const tips = ['right index', 'right middle'].map(name => page.getObjectByName(name + ' fingertip')!);
@@ -136,12 +139,14 @@ function tableWork(room: Node, page: Node) {
     const { action, phase } = page.userData;
     const step = cloth.position.distanceTo(last);
     last.copy(cloth.position);
-    const active = action === 'wipe' && page.position.x < 0;
-    if (!active) {
-      if (step > 0.001) dragged++;
-      return;
-    }
-    const table = cloth.parent!;
+    const east = page.position.x > 0;
+    const rotation = Math.abs(plate.rotation.y - angle);
+    angle = plate.rotation.y;
+    if (step > 0.001 && (action !== 'wipe' || east)) dragged++;
+    if (rotation > 0.001 && (action !== 'wipe' || !east || aligned || phase < 0.2 || phase > 0.8)) dragged++;
+    if (action !== 'wipe') return;
+    const item = east ? plate : cloth;
+    const table = item.parent!;
     napkin.updateWorldMatrix(true, false);
     table.getWorldPosition(size);
     for (let i = 0; i < p.count; i++) {
@@ -149,18 +154,31 @@ function tableWork(room: Node, page: Node) {
       const distance = Math.max(v.z - 3.195, v.y - 0.85, Math.abs(v.x) - 0.525);
       if (napkinGap > distance) {
         napkinGap = distance;
-        edge = phase.toFixed(3);
+        edge = item.name + ' ' + phase.toFixed(3);
       }
     }
     travel += step;
     jump = Math.max(jump, step);
+    turn += rotation;
+    spin = Math.max(spin, rotation);
+    if (east && phase > 0.8 && Math.abs(angle) < 0.001) aligned = true;
     if (phase < 0.2 || phase > 0.8) return;
     for (const tip of tips) {
       tip.localToWorld(v.set(0, -tip.userData.length, 0));
       const radius = size.setFromMatrixScale(tip.matrixWorld).x * tip.userData.radius;
       v.y += 0.09;
       ray.set(v, down);
-      const gap = (ray.intersectObject(cloth, true)[0]?.distance ?? Infinity) - 0.09 - radius;
+      const gap = (ray.intersectObject(item, true)[0]?.distance ?? Infinity) - 0.09 - radius;
+      if (east) {
+        checks++;
+        if (aligned) revisits++;
+        if (Math.abs(gap) > worst) {
+          worst = Math.abs(gap);
+          where = tip.name + ' ' + phase.toFixed(3);
+        }
+        if (Math.abs(gap) > 0.003) missed++;
+        continue;
+      }
       cloth.worldToLocal(v);
       side = Math.max(side, Math.abs(v.x));
       end = Math.max(end, Math.abs(v.z));
@@ -174,7 +192,9 @@ function tableWork(room: Node, page: Node) {
   function report(measured: string[], faults: string[]) {
     measured.push(`Service cloth ${touched}/${wiped}, gap ${low.toFixed(4)} to ${high.toFixed(4)} at ${when}, span ${side.toFixed(3)}/${end.toFixed(3)}`);
     measured.push(`Service wipe ${travel.toFixed(3)} m, step ${jump.toFixed(4)}, napkin clearance ${napkinGap.toFixed(4)} at ${edge}`);
+    measured.push(`Service trencher ${checks - missed}/${checks}, gap ${worst.toFixed(4)} at ${where}, turn ${turn.toFixed(3)}, step ${spin.toFixed(4)}, return ${revisits}`);
     if (touched !== wiped || wiped < 155 || napkinGap < 0.003 || travel < 0.49 || jump > 0.026 || dragged) faults.push('Missed wiping cloth or napkin through table');
+    if (!aligned || checks < 96 || missed || turn < 0.34 || turn > 0.45 || revisits < 96 || spin > 0.023) faults.push('Plate moved without the hand or turned twice');
   }
   return { sample, report };
 }
@@ -265,7 +285,7 @@ export async function service() {
   const work = hallService(group);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
-  for (let frame = 1; frame <= 66 * 30; frame++) {
+  for (let frame = 1; frame <= 83 * 30; frame++) {
     G.time = frame / 30;
     company.update(1 / 30, G.time);
     if (page.userData.task !== last) {
