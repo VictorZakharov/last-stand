@@ -71,6 +71,14 @@ export async function residentStudy(name: string, scene: World, from: string) {
       },
     };
   }
+  if (from === 'sketch') {
+    const index = clips.findIndex(c => c[0] === 'draw');
+    const focus = new Vec3(0, 1.12, 0.368).multiplyScalar(j.root.scale.x);
+    return {
+      steps: [{ step: 'sketch', at: 0 }], focus, read: () => [],
+      pose(t: number) { poseClip(body, index, t, t, t === 0, 8); },
+    };
+  }
   if (from === 'sew') {
     const focus = new Vec3(0, 0.54 + 0.33 * j.root.scale.x, 0.33 * j.root.scale.x);
     const index = clips.findIndex(c => c[0] === 'sew');

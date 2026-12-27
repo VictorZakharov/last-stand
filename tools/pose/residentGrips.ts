@@ -118,10 +118,22 @@ export async function checkGrips(scene: World) {
         }
         if (task === 'draw' && at >= 1.1 && at < duration - 1.1) {
           if (!body.pencil.visible || !body.note.visible) throw new Error(id + ' missing writing props');
-          body.right.vis.localToWorld(fistAxisLocal(body.right, 0.005, point));
-          gap('pencil', point.distanceTo(body.pencil.getWorldPosition(origin)));
+          for (const digit of digits) {
+            const pad = digit.r * body.right.vis.scale.x + 0.005;
+            for (let n = 0; n <= 6; n++) {
+              const bone = Math.min(2, n >> 1);
+              body.pencil.worldToLocal(digit.j[bone].localToWorld(point.set(0, -(n / 2 - bone) * digit.len[bone], 0)));
+              if (Math.abs(point.y) > 0.066) continue;
+              const space = Math.hypot(point.x, point.z) - pad;
+              const contact = digit === body.right.f[1] ? n === 4 :
+                (digit === body.right.f[0] || digit === body.right.thumb) && n === 6;
+              gap('pencil', (contact ? Math.abs(space) : Math.max(0, -space)) * j.root.scale.x);
+            }
+          }
           body.note.worldToLocal(body.pencil.localToWorld(point.set(0, -0.0845, 0)));
-          pencil = Math.max(pencil, Math.abs(point.y - 0.006) * j.root.scale.x);
+          // Between strokes the nib lifts and the ink must stop growing.
+          pencil = Math.max(pencil, point.distanceTo(body.sketch.nib) * j.root.scale.x);
+          if (body.receipt.visible || at > 1.2 && !body.sketch.ink.visible) failures.push(id + ' missing sketch');
           if (Math.abs(point.x) > 0.11 || Math.abs(point.z) > 0.078) failures.push(id + ' wrote off page');
         }
         if (task === 'deliver' || task === 'unload' || task === 'arrange') {

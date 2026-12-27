@@ -32,6 +32,23 @@ const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 // Palm up, fingers pointing away down the page. This half turn is its own inverse.
 const underPage = new Quat().setFromAxisAngle(new Vec3(0, 1, -1).normalize(), Math.PI);
 const needleHold = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -Math.PI / 2);
+const pencilSlant = 0.72;
+const pencilSeat = new Quat().setFromAxisAngle(new Vec3(0, 0, 1), pencilSlant - Math.PI / 2);
+const writingPalm = new Quat();
+// Across the crook of the middle finger, between the opposing pads of finger and thumb.
+function writingGrip(hand: Hand) {
+  const [index, middle, ring, little] = hand.f;
+  function bend(d: Hand['thumb'], a: number, b: number, c: number) {
+    d.j[0].rotation.set(a, 0, 0);
+    d.j[1].rotation.set(b, 0, 0);
+    d.j[2].rotation.set(c, 0, 0);
+  }
+  bend(index, 0.36, 1.38, 0.84);
+  bend(hand.thumb, 1.366, -0.82, -1.16);
+  bend(middle, 0.67, 0.966, 0.73);
+  bend(ring, 0.92, 1.15, 0.72);
+  bend(little, 0.93, 1.23, 0.74);
+}
 const palmDown = new Quat().setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
 // Palms face inwards, thumbs up, fingers forward. The turn of the pot
 // carries the two hands round together as it starts.
@@ -506,8 +523,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     case 'read':
     case 'draw': {
       const write = task === 'draw', slip = task !== 'read';
-      wl = slip ? weight : 0;
-      wr = write ? pulse(t, 0.22, 1.05, e.duration - 1.05, e.duration - 0.22) : 0;
+      wl = write ? pulse(t, 0, 0.67, e.duration - 0.48, e.duration) : slip ? weight : 0;
+      wr = write ? pulse(t, 0.22, 1.05, e.duration - 0.71, e.duration - 0.12) : 0;
       left.set(0.088, 1.132, 0.241);
       pitch = slip ? 0.34 * weight : (0.066 * slow - 0.046) * weight;
       bend = weight * (slip ? 0.045 : 0.083);
@@ -847,6 +864,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   }
   if ((task === 'draw' || task === 'arrange') && wl > 0.03) {
     note.visible = true;
+    body.receipt.visible = task === 'arrange';
+    body.sketch.ink.visible = false;
     const hand = body.left, board = 0.017, end = 0.061;
     fingersAt(hand, wl, true);
     pinch(hand, board, 0.012, end);
@@ -859,21 +878,37 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     note.quaternion.copy(elbow.invert()).multiply(hand.vis.getWorldQuaternion(shoulder)).multiply(underPage);
     root.worldToLocal(j.handL.getWorldPosition(note.position));
     note.position.add(wanted.set(-0.051, board + 0.006, 0.078 + end).applyQuaternion(note.quaternion));
+    // The last marks stay on the slip while the pencil is being put away.
+    if (task === 'draw') body.sketch.trace(t, e.duration, rim);
     if (wr > 0) {
       pencil.visible = true;
-      pencil.rotation.x = -0.24;
-      dir.set(0, 1, 0).applyQuaternion(pencil.quaternion).transformDirection(root.matrixWorld);
+      // Lean the shaft back into the web of the thumb and keep the
+      // knuckles to the side of the new marks. Lift to inspect the page.
+      const inspect = smooth((t - e.duration + 1.1) / 0.43);
+      pencil.rotation.set(-0.56 + 0.12 * inspect, 0, 0.53);
+      dir.set(0, 1, 0).applyQuaternion(pencil.quaternion);
       // Trace the paper in its own sloping plane. Work backwards from the nib
-      // by half the pencil length, lifting clear on approach and release.
-      rim.set(-0.039 + 0.052 * beat, 0.006 + 0.018 * (1 - wr), 0.022 * slow);
+      // to the pinch, lifting clear on approach and release.
+      rim.x -= 0.094 * inspect;
+      rim.y += 0.018 * (1 - wr) + 0.057 * inspect;
       rim.applyQuaternion(note.quaternion).add(note.position);
-      rim.add(wanted.set(0, 0.0845, 0).applyQuaternion(pencil.quaternion));
-      knuckles.set(-0.5, 0, -1).transformDirection(root.matrixWorld);
-      root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.005, wanted));
-      reach(body, false, root.worldToLocal(wrist), wr, 0.012);
-      fingersAt(body.right, wr, true);
-      pencil.position.copy(grip(body, false, dir, 0.005, rim, 0, knuckles));
-      fingersAt(body.right, wr, false);
+      const r = body.right;
+      fistTurn(r, dir, knuckles.set(-0.77, 0.15, -1), writingPalm, -pencilSlant);
+      pinOffset.set(0.031, -0.101, -0.052).multiplyScalar(r.vis.scale.x);
+      wrist.copy(rim).addScaledVector(dir, 0.066).sub(goal.copy(pinOffset).applyQuaternion(writingPalm));
+      reach(body, false, wrist, wr, 0.012);
+      fingersAt(r, wr, true);
+      writingGrip(r);
+      j.handR.getWorldQuaternion(shoulder).invert();
+      root.getWorldQuaternion(elbow);
+      r.vis.quaternion.copy(shoulder).multiply(elbow).multiply(writingPalm);
+      fingersAt(r, wr, false);
+      // Even while coming up or putting it away, carry the pencil with the wrist.
+      writingPalm.copy(elbow.invert()).multiply(r.vis.getWorldQuaternion(shoulder));
+      pencil.quaternion.copy(writingPalm).multiply(pencilSeat);
+      root.worldToLocal(j.handR.getWorldPosition(pencil.position));
+      pencil.position.add(pinOffset.applyQuaternion(writingPalm))
+        .add(wanted.set(0, 0.0185, 0).applyQuaternion(pencil.quaternion));
     }
   }
   if (hauling || task === 'arrange') {

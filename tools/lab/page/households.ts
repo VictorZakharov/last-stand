@@ -564,7 +564,16 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
               camera.position.copy(at).add(new Vec3(2.89 * dx + bias * dz, 0.94, 2.89 * dz - bias * dx));
             }
             if (options.closeup) {
-              if (e.task === 'turnClay') {
+              if (e.task === 'draw') {
+                root.localToWorld(at.set(0, 1.15, 0.363));
+                root.localToWorld(camera.position.set(0.206, 1.61, 0.171));
+                if (e.at > 1.3 && e.at < e.duration - 1.1) {
+                  const tip = body.note.worldToLocal(body.pencil.localToWorld(new Vec3(0, -0.0845, 0)));
+                  if (!body.sketch.ink.visible || !body.pencil.visible || tip.distanceTo(body.sketch.nib) > 0.003) {
+                    throw new Error(name + ' missed the drawing at ' + t);
+                  }
+                }
+              } else if (e.task === 'turnClay') {
                 root.localToWorld(at.set(0, 1.127 / root.scale.x, 0.465));
                 root.localToWorld(camera.position.set(-1.05, 1.75 / root.scale.x, 1.068));
               } else if (e.task === 'press') {

@@ -39,6 +39,7 @@ const VIEWS: Record<string, [number, number, number]> = {
   above: [0.1, 1.4, 0.6],
   /** as the game is seen from above, him going away from the eye */
   top: [-0.2, 1.15, -1],
+  paper: [0.46, 1.1, -0.44],
 };
 /** what a picture takes in (m): him standing, and what he lays beside him */
 const FRAMED = new Box3(new Vec3(-0.95, -0.05, -0.35), new Vec3(0.95, 1.95, 0.65));
@@ -348,7 +349,10 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     const span = new Vec3().setScalar(asked.near !== 'mug' && 'focus' in study ? 0.53 : 0.224);
     const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
     for (const view of asked.views) {
-      const camera = cameraOn(frame, VIEWS[view], [0, 1, 0], LENS, SHAPE);
+      const paper = view === 'paper' && grip && asked.from === 'sketch';
+      const extent = new Vec3().setScalar(0.154);
+      const shot = paper ? new Box3(grip.clone().sub(extent), grip.clone().add(extent)) : frame;
+      const camera = cameraOn(shot, VIEWS[view], [0, 1, 0], LENS, SHAPE);
       pictures[view].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
     }
   }

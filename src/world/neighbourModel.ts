@@ -21,6 +21,7 @@ import { buildHumanoid, part } from '../entities/models/rig';
 import { lathe, stripRig, taperTube } from '../entities/models/shapes';
 import { builtInSlices } from '../entities/models/steps';
 import { embroidery } from './embroidery';
+import { noticeSketch } from './noticeSketch';
 
 const weave = (color: number, recipe = wool) =>
   new LitMaterial({ color, ...pbrMaterialMaps(recipe(), 1.6, 0.75), roughness: 0.88 });
@@ -112,8 +113,16 @@ function* make(id: Resident) {
   part(mergeGeometries(loops), mats.boots, bundle);
   part(shape.roundedBox(0.421, 0.026, 0.287, 2, 0.008), mats.trim, bundle);
   const note = part(shape.roundedBox(0.22, 0.012, 0.156, 2, 0.004), mats.linen, j.root);
-  for (let n = 0; n < 5; n++) part(shape.box(0.15 - (n % 3) * 0.02, 0.002, 0.003), mats.boots, note, 0, 0.007, 0.04 - 0.017 * n);
-  const pencil = part(shape.cylinder(0.004, 0.006, 0.169, 7), mats.boots, j.root);
+  const receipt = new Node();
+  note.add(receipt);
+  for (let n = 0; n < 5; n++) {
+    part(shape.box(0.15 - (n % 3) * 0.02, 0.002, 0.003), mats.boots, receipt, 0, 0.007, 0.04 - 0.017 * n);
+  }
+  const sketch = noticeSketch(note, id);
+  const pencil = part(shape.cylinder(0.005, 0.005, 0.15, 7).translate(0, 0.0095, 0), mats.boots, j.root);
+  part(shape.cylinder(0.005, 0.0014, 0.014, 7), mats.linen, pencil, 0, -0.0725, 0);
+  part(shape.cylinder(0.0014, 0.0004, 0.005, 7), mats.boots, pencil, 0, -0.082, 0);
+  part(shape.cylinder(0.0054, 0.0054, 0.006, 9), mats.brass, pencil, 0, 0.076, 0);
   const rag = part(shape.roundedBox(0.146, 0.039, 0.116, 2, 0.016), mats.linen, j.root);
   part(shape.box(0.012, 0.04, 0.117), mats.trim, rag, 0.04, 0, 0);
   const gait = new FolkGait(j, footShape(j.ankleL, j.root), VILLAGE_WALK);
@@ -133,7 +142,7 @@ function* make(id: Resident) {
   const mouth = head.group.getObjectByName(id + ' mouth')!;
   return {
     id, j, head, mouth, headwear, drape, gait, left, right, pail, water, stream, cover,
-    rag, cup, spoon, bundle, note, pencil, sewing: embroidery(j.root, mats), say, last: new Vec3(),
+    rag, cup, spoon, bundle, note, receipt, sketch, pencil, sewing: embroidery(j.root, mats), say, last: new Vec3(),
     affection: 0, coatAt: new Vec3(),
     angle: 0, velocity: 0, pace: 0, gaze: 0, attention: 0, pitch: 0, lean: 0, turn: 0, armL: new Vec3(), armR: new Vec3()
   };
