@@ -90,8 +90,8 @@ export const KEEPER_WIPES = { offTop: false, broomDip: false, ragLetGo: false };
  *  across his bent knees */
 export const KEEPER_BROOM = { sweepTogether: false, carrySweeping: false, lowerFloats: false, uprightAtOnce: false, acrossKnees: false };
 /** his rag: `padEarly`, shown flat on a top before his hand laid it there; `attendBunched`, held bunched in his hand
- *  as he waits at the bar */
-export const KEEPER_RAG = { padEarly: false, attendBunched: false };
+ *  as he waits at the bar; `leftBehind`, left where it was as he's called to a game of chess */
+export const KEEPER_RAG = { padEarly: false, attendBunched: false, leftBehind: false };
 /** his free hand: `caskSteady`, held on the cask's hoop as he wipes it; `leftOnBar`, pressed on the bar as he wipes it
  *  standing; `bottlesBothHands`, the bottles tidied with both hands, crossed before his face */
 export const KEEPER_FREE_HAND = { caskSteady: false, leftOnBar: false, bottlesBothHands: false };
@@ -2838,6 +2838,18 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     pad.position.set(at.x, at.y - PAD_UNDER, at.z);
     pad.rotation.y = me.facing + 0.25 * Math.sin(padTurn);
   }
+  /** His cloth goes with him to a game of chess, its length at his belt, and none lies spread where he wiped. (His day
+   *  stands still meanwhile, and what showed as he was called stood with it: called mid-wipe, he left it spread on the bar
+   *  with nobody by, had none at his belt all game, and came back to it lying half a metre from his hand.) */
+  function clothGoesAlong(): void {
+    if (!keeper?.ragTucked || KEEPER_RAG.leftBehind) return;
+    padAt = padWanted = padSaid = null;
+    padLaid = wipes = false;
+    layShare = 0;
+    pad.scale.setScalar(0.0001);
+    keeper.rag.visible = true;
+    keeper.rag.scale.y = 1;
+  }
   function tickOn(dt: number): void {
     clock += dt;
     frameFor = dt;
@@ -4198,6 +4210,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     always(dt) {
       if (!keeper) return;
       if (offDuty('bertram')) {
+        clothGoesAlong();
         // (away at a game of chess: his place at his work kept told, for one who comes in meanwhile)
         if (!isGuest()) tellGuests(dt);
         else if (guestFrame) [me.x, me.z, me.facing] = guestFrame.me;

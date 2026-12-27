@@ -47,6 +47,7 @@ export default {
         'server', 'server-duel', 'server-versus',
         'belt', 'choir',
         'hitches', 'slow',
+        'keeper-chess',
         'watch-join',
         'wave-down',
         'swarm', 'outline-battle',
@@ -113,6 +114,8 @@ export default {
         + 'hidden-host alone: a wave started on worker ticks while the host is hidden; '
         + 'wordwatch alone: each seat at the tavern table plays, with --party 4 for rival teams; '
         + 'wordwatch-home alone: a partner invites the host to play in their furnished Homestead; '
+        + 'keeper-chess alone: the tavern\'s keeper called to chess in the middle of a wipe by each in turn, his cloth '
+        + 'at his belt on both games; '
         + 'tavern-recovery alone: joining with a mug held, then its holder disconnecting; '
         + 'server-duel or server-versus alone: the rack duel or a foe possessed on a dedicated fight server. '
         + 'server alone: a run\'s fight on our server (the room\'s third party), the host\'s game its guest; '
