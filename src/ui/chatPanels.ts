@@ -177,7 +177,8 @@ function rowsOf(page: HTMLElement): HTMLElement[] {
 
 function followLines(c: Chat, page: HTMLElement, open: boolean, room: number): void {
   const rows = rowsOf(page);
-  const shut = linesIn(rows.map((row) => c.lines.get(row)), room);
+  const count = linesIn(rows.map((row) => c.lines.get(row)), room);
+  const shut = hasKept(page, 'voice-only') ? Math.min(1, count) : count;
   for (const [row, line] of c.lines) {
     if (row.isConnected) continue;
     line.panel.remove();
@@ -290,7 +291,7 @@ function followChat(): void {
   const room = byRow && touch && row.top < innerHeight - up * k ? innerHeight - up * k - row.foot - ROW_CLEAR : Infinity;
   followLines(chat, page, open, room);
   chat.log.style({ justify: open ? 'start' : 'end', overflow: open ? 'scroll' : 'hidden' });
-  chat.log.look({ fill: open ? PANEL : CLEAR, opacity: fadeTo(chat, page, hasKept(page, 'idle')),
+  chat.log.look({ fill: open ? PANEL : CLEAR, opacity: fadeTo(chat, page, hasKept(page, 'idle') && !hasKept(page, 'voice-only')),
     hits: open });
   chat.form.show(open);
   if (open && wasAtFoot) scrollTo(chat.log, Infinity);

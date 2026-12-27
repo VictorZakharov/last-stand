@@ -84,6 +84,7 @@ const PARTS = [
   'twins-chain-1: the Ossuary Twins hauling their chain tight, enemy fx chainHaul (entities/twins.ts)',
   'versus-1: a Versus room (the welcome\'s vs), each player\'s side (StateMsg vm), a departure\'s mob team (Departure mobs) and possession, ctl vs?, vsy, vsn, vsx, vsc (its move m) and vsm (a move\'s cooldown) (net/versus.ts)',
   'versus-muster-1: what a Versus wave still has to send and who of the mob team waits for which kind, ctl vsw (a wish), vsq (the whole of it) and vsr (a roll won) (net/versusMuster.ts)',
+  'voice-1: opt-in party audio signalling over directed control messages (net/voice.ts)',
   'war-table-1: a custom battle\'s wave knobs ride the training options (TrainingOpts.knobs: foes, might, champions, boss, kinds) with the lobby, the start and the welcome (data/warTable.ts, game/warTable.ts)',
   'war-table-challenges-2: TrainingOpts.challenge on a gauntlet, guest hits report damage before armour or Glass Cannon (data/challenges.ts, game/warTable.ts)',
   'war-table-solo-1: depart? and depart carry soloTable training options for a single hero (net/session.ts)',

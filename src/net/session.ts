@@ -62,6 +62,7 @@ import { UnseenReports } from './unseenReports';
 import { hearersOf } from './villageReports';
 import { MACHINE } from './machinePower';
 import { onMessages, hearerOf } from './messages';
+import { stopVoice, voiceCommand } from './voice';
 import { setTradeNet, tradePeerLeft, endRoomTrades, endTrades, updateTrade } from './trade';
 
 import type { Profile } from '../types';
@@ -219,6 +220,7 @@ export const session = {
 };
 
 let link: Link | null = null;
+export const partyVoice = (text: string): boolean => voiceCommand(text, link, session.peers);
 let openingId = 0;
 let fightWait: ReturnType<typeof setTimeout> | undefined;
 
@@ -844,6 +846,7 @@ export async function joinRoom(code: string, tag: string, password = ''): Promis
 
 /** Leave the room (the partners' characters go with it). */
 export function leaveRoom(): void {
+  stopVoice();
   openingId++;
   returnToVillage();
   departures.occupied.clear();
@@ -1653,6 +1656,7 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
 
 // --- players -------------------------------------------------------------------------------
 function addPeer(id: string, slot: number, look: Look, tag: string, colour: HeroColourId | null): void {
+  stopVoice();
   const spacing = 1000 / COOP.sendRate;
   const peer: Peer = {
     id, slot, tag, colour, player: null, look, inRun: !!occupied(id), room: 0, readying: false, readyShare: 0, clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(), actions: new Playout(),
@@ -1688,6 +1692,7 @@ function dropPlayer(peer: Peer): void {
 }
 
 function peerLeft(id: string, heir = ''): void {
+  if (session.peers.has(id)) stopVoice();
   sideLeft(id);
   // (the fight's server gone: a run it simulated goes on, the host's game taking the fight on, net/fightTakeover.ts;
   // and the host asks for a server again, for the runs after)

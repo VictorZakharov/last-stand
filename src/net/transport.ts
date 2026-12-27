@@ -20,6 +20,9 @@ export interface Link {
   villageLimit?(): number;
   /** a public room's card, sent to the relay by its host for the list (`server/relay/rooms.mjs`) */
   card(c: RoomCard): void;
+  /** Ask the connected relay for a short-lived voice credential, never another player. */
+  voice?(): Promise<RTCIceServer | null>;
+  onVoiceLost?: () => void;
   /** Temporary private tavern capacity. Older relays keep the normal party size. */
   tableSeats?(seats: number): boolean;
   /** a message for every other peer, one (`to`), or each of a list once (a group's fight: one send on a relay of
@@ -207,6 +210,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
   let powerSaid = 0;
   /** a host's asks on their way, by which of the room's servers each asks for */
   const fightAsked = new Map<number, (answer: FightAnswer) => void>();
+  let voiceReply: ((ice: RTCIceServer | null) => void) | undefined;
   const host = new URL(server).host;
   watchServer(host);
   netLog(`opening the link to room ${code} as ${self.slice(0, 6)} through ${host}`);
@@ -223,6 +227,14 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
         ws?.send(JSON.stringify(to ? { ch, d: data, to } : { ch, d: data }));
       },
       card(c) { toServer({ t: 'card', c }); },
+      voice() {
+        if (voiceReply || !server.startsWith('wss://')) return Promise.resolve(null);
+        return new Promise<RTCIceServer | null>((done) => {
+          const timeout = setTimeout(() => voiceReply?.(null), 5000);
+          voiceReply = (ice) => { clearTimeout(timeout); voiceReply = undefined; done(ice); };
+          toServer({ t: 'voice?' });
+        });
+      },
       villageLimit: () => tableMax,
       tableSeats(seats) {
         if (seats > tableMax) return false;
@@ -275,8 +287,13 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
         let m: {
           t?: string; p?: string; peers?: string[]; ch?: Channel; d?: unknown; from?: string; n?: number; v?: number; why?: string; table?: number;
           fs?: string[] | number; ok?: boolean; host?: string;
+          ice?: RTCIceServer;
         };
         try { m = JSON.parse(text); } catch { return; }
+        if (m.t === 'voice') {
+          if (sock === ws && !left) voiceReply?.(m.ice ?? null);
+          return;
+        }
         // a locked room asks for its password (again after a reconnect: the relay may have restarted)
         if (m.t === 'locked') {
           if (as.password) toServer({ t: 'pass', pw: as.password });
@@ -334,6 +351,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
       };
       sock.onclose = (closeCode, reason) => {
         if (ws !== sock || left) return;
+        link.onVoiceLost?.();
         serverState('closed');
         netLog(`server ${host} closed (${closeCode}${reason ? ' ' + reason : ''})`);
         // (turned away by the room: said why, and not tried again)
