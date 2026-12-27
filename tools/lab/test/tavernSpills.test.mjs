@@ -5,6 +5,25 @@ import { BAR } from '../../../src/data/tavern.ts';
 import { Mat4, Node } from '../../../src/engine/api/index.ts';
 import { barSpills } from '../../../src/world/tavernSpills.ts';
 
+test('the film leaves the grain visible, with a clear centre and small reflective edges', () => {
+  const { rings } = barSpills({ mugs: [], rev: 0 }, new Node());
+  const { material } = rings;
+  assert.equal(material.transparent, true);
+  assert.equal(material.depthWrite, false);
+  const { width, height, data } = material.map.image;
+  const alpha = (x, y) => data[4 * (x + width * y) + 3];
+  assert.equal(alpha(width / 2, height / 2), 0);
+  assert.equal(alpha(0, 0), 0);
+  let damp = 0, glints = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    assert.ok(data[i + 3] < 150);
+    if (data[i] > 72) glints++;
+    else damp++;
+  }
+  assert.ok(glints > 0 && glints * 8 < damp);
+});
+
 test('lifting a mug leaves a ring at its foot until the towel lies on it', () => {
   const towel = new Node();
   const x = BAR.x;
