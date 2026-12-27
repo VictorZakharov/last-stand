@@ -1,9 +1,12 @@
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
+import { markRoom } from '../roomMarks';
 import { earthworks, type EarthPiece } from './earthworks';
 import type { PackedGround } from './wardGround.worker';
 import { wardTurf } from './wardTurf';
 
+// The seed pass can acknowledge startup before the obstacle list is ready.
+const sowing = new WeakSet<Worker>();
 let sower: Worker | undefined;
 function groundWorker(): Worker {
   return new Worker(new URL('./wardGround.worker.ts', import.meta.url), { type: 'module' });
@@ -17,6 +20,12 @@ export function startTurf(): void {
       if (sower === worker) { worker.terminate(); sower = undefined; }
     };
     worker.onerror = release;
+    worker.onmessage = ({ data }) => {
+      if (data === 'started') {
+        sowing.add(worker);
+        markRoom('castle', 'turf worker started');
+      }
+    };
     setTimeout(release, 10000);
     worker.postMessage('sow');
   } catch { sower?.terminate(); sower = undefined; }
@@ -41,10 +50,18 @@ function aside<T, Packed>(enabled: boolean, input: Obstacle[] | null, local: () 
     const timer = setTimeout(done, 12000);
     // If Chrome hasn't even started the worker by the time we need its result, give it one
     // short grace period, then build in slices. Never interrupt an active job for this deadline.
-    if (!input) joining = () => { startup = setTimeout(done, 250); };
+    const job = input ? 'turf' : 'earth';
+    if (!sowing.has(worker)) joining = () => {
+      markRoom('castle', job + ' waiting for worker startup');
+      startup = setTimeout(() => {
+        markRoom('castle', job + ' local fallback');
+        done();
+      }, 250);
+    };
     worker.onerror = worker.onmessageerror = done;
     worker.onmessage = ({ data }) => {
       if (data === 'started') {
+        if (joining) markRoom('castle', job + ' worker started');
         joining = undefined;
         clearTimeout(startup);
         return;

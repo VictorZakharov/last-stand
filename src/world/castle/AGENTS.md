@@ -404,7 +404,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `wardGround.worker.ts`: sample the turf alongside the earth. Snapshot the footprints
   before the herb beds. Transfer the indexed meshes, leaving the materials and scene nodes on the page.
   Draw the extra blades only after exclusion to keep the same random stream. Signal when the worker begins.
-  If the page needs the earth and its worker still hasn't begun after 250 ms, use the stepped
+  If the page needs earth or turf and its worker still hasn't begun after 250 ms, use the stepped
   recipe. Start heads and maps independently of the builder download in `roomLives/castle.ts`.
   `npm run stalls -- --scenario boot --boot-time --before @tools/stalls/walks/house.js --url "this?house=Highwarden" --variants qualityHigh --view third --scale 1.25`
   records the bar and the phases in `tools/stalls/out/read-1.before.json` (cold) and `read-2.before.json` (return).
