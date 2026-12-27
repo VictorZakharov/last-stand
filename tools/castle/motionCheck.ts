@@ -512,7 +512,6 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const shoe = inside ? null : named('hot shoe');
   const sorrel = inside ? null : named('horse head', named('horse Sorrel'));
   const oats = inside ? null : named('oats');
-  const upperJug = page && named('serving pitcher', page);
   const bucketStreams: Node[] = [];
   room.group.traverse(n => { if (n.name === 'bucket stream') bucketStreams.push(n); });
   const poured = new Set<Node>();
@@ -600,7 +599,6 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         hand.vis.localToWorld(fistAxisLocal(hand, 0.013 / work.scale.x, point));
         gripGap = Math.max(gripGap, point.distanceTo(grip));
       }
-      if (upperJug!.visible && page!.userData.action !== 'toast') incorrect.add('Pitcher blocking gallery chores');
       sword!.sample();
       if (!['polish', 'hone'].includes(bram!.userData.action)) {
         const hanging = bram!.worldToLocal(cloth!.getWorldPosition(point));

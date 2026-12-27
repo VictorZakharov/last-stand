@@ -366,18 +366,18 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const jug = gripped(j.handL, hands.L, 0.013, Math.PI / 2 + 0.05);
     pitcher(jug, mats);
     fittings(jug);
+    jug.name = 'serving pitcher';
+    if (upper) return null; // The gallery's jug belongs to the landing between visits.
     const cloth = napkin(body, mats);
     const stream = put(body.root, shapes.cylinder(0.009, 0.006, 1, 6), mats.water);
     stream.name = 'pouring water';
     stream.visible = false;
     stream.castShadow = false;
     const level = guide(body, hands.L, jug, 0.013);
-    jug.name = 'serving pitcher';
     return (_t, _speed, _deed, _dt, { action }) => {
-      jug.visible = !upper || action === 'toast';
       stream.visible = false;
-      cloth(jug.visible);
-      if (jug.visible && action !== 'serve') level(0, 1, 0);
+      cloth();
+      if (action !== 'serve') level(0, 1, 0);
     };
   } else if (id === 'stablehand') {
     const brush = gripped(j.handR, hands.R, 0.016, 1.5);

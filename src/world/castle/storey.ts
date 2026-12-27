@@ -9,6 +9,7 @@ import type { Obstacle } from '../../types';
 import type { Relief } from '../ground';
 import { walkedPast } from '../solids';
 import { balustrade, newel, plate, type KeepOff } from './balustrade';
+import { INSET, pitcherShelf, SHELF } from './galleryService';
 import { fluted } from './gardenStone';
 import { stairHeight, stairWay } from './greatStair';
 import { ACROSS } from '../../data/castleRooms';
@@ -185,7 +186,7 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
   const rails = new Node();
   rails.name = 'keep railings';
   storey.add(rails);
-  const inset = 0.115;
+  const inset = INSET;
   const run = (ax: number, az: number, bx: number, bz: number): void =>
     balustrade(rails, mats, new Vec3(ax, top, az), new Vec3(bx, top, bz));
   run(-edge - inset, near + inset, edge + inset, near + inset);
@@ -204,6 +205,7 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
       newel(rails, mats, side * x, top, z);
     }
   }
+  pitcherShelf(rails, mats);
   walkedPast(rails);
   // --- what keeps a body from their edges, a line each on the floor it's for ---
   const offs: KeepOff[] = [];
@@ -213,6 +215,8 @@ export function buildStorey(group: Node, storey: Node, mats: CastleMats, obstacl
       at: new Mat4().makeTranslation((x0 + x1) / 2, HALL.high / 2, (z0 + z1) / 2) });
   };
   off('bridge rail', -edge - 0.1, edge + 0.1, near, near + 0.2, true);
+  off('pitcher shelf', SHELF.x - SHELF.width / 2, SHELF.x + SHELF.width / 2,
+    SHELF.z - SHELF.depth / 2, SHELF.z + SHELF.depth / 2, true);
   off('bridge rail', -edge - 0.1, edge + 0.1, head - 0.2, head, true);
   for (const side of [-1, 1]) {
     const across = (from: number, to: number): [number, number] => (side < 0 ? [-to, -from] : [from, to]);

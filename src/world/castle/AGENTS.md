@@ -181,6 +181,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   `starPieces.ts`, `roomPieces.ts`), `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung,
   and what fills the rooms below and above. `stood` keeps a body off what's drawn, `passed` is walked over or past,
   `hungOn` hides with its wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
+- `galleryService.ts` keeps the jug under the upper floor while the page walks his round. Close the hand
+  from above the shelf, lift clear of the newel's cap, then extend the arm. The landing needs the shelf's
+  collision on the upper floor only. The server downstairs still carries his own jug and napkin.
 - `garden.ts`, `greenery.ts`, `butterflies.ts`: the royal garden east of the ward, through the postern (from the owner: "we need
   a royal garden, butterflies, gardener etc, make it fancy... yard is fine, just expand the area around the castle"). Its
   flowers are an instanced mesh a kind, its leaves laid into plain ones (`Planting`), its hedges one mesh. A place has ten lights and the ward has

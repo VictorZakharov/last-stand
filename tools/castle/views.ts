@@ -152,6 +152,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   bakeryoven: { from: [-10.6, 1.9, 1.2], to: [-7.2, 1.0, -1.8], fov: 62 },
   benchway: { from: [-13.36, 3.44, 8.65], to: [-12.82, 0.89, 5.4], fov: 53 },
   bridge: above([0, 2.4, 4.6], [0, -1.2, -9], 66),
+  bridgecup: above([-3.03, 1.83, 4.06], [-4.46, 1.25, 3.28], 42),
+  bridgerail: above([-4.56, 1.57, 1.91], [-4.25, 1.21, 3.16], 43),
   chamber: above([7.4, 2.6, -1.0], [13.4, 0.9, -7.6], 66),
   // (over his shoulder with a wall between: it's gone, innerCut.ts)
   throughbakery: { from: [-12.6, 2.1, -1.2], to: [-8.6, 1.3, -1.0], fov: 55, him: [-8.8, -1.0] },

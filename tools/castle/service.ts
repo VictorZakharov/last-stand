@@ -1,16 +1,18 @@
 // Follow both ends of the stream, using the actual drawn spout and the liquid in each cup.
 import { KEEP_HANDS, KEEP_PLACES, SERVING_CUP } from '../../src/data/castleKeep';
 import { Node, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
-import { preloadHands } from '../../src/entities/models/hands';
+import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
+import { pitcherShelf, SHELF } from '../../src/world/castle/galleryService';
 import { hallTable } from '../../src/world/castle/hallPieces';
 import { castleMats } from '../../src/world/castle/mats';
 import { keepRelief } from '../../src/world/castle/storey';
 import { setRelief } from '../../src/world/ground';
 
 export function hallService(room: Node) {
+  const upper = upperService(room);
   const page = room.children.find(n => n.name === 'castle page')!;
   const jug = page.getObjectByName('serving pitcher')!;
   const hand = page.getObjectByName('pitcher hand')!;
@@ -39,6 +41,7 @@ export function hallService(room: Node) {
   if (spout.z < 0.17) throw Error('Missing pitcher lip');
   let pouring = false, leak = 0;
   function sample() {
+    upper.sample();
     const cup = cups[Number(page.position.x > 0)];
     v.set(0, -1, 0).applyQuaternion(hand.quaternion).applyQuaternion(hand.parent!.quaternion);
     const angle = Math.acos(Math.max(-1, Math.min(1, -v.y))) * 180 / Math.PI;
@@ -99,6 +102,7 @@ export function hallService(room: Node) {
     pouring = stream.visible;
   }
   function report(measured: string[], faults: string[]) {
+    upper.report(measured, faults);
     for (const c of cups) {
       measured.push(`Service ${c.side} ${c.pulses} pours, ${c.frames} frames, liquid ${c.low.toFixed(3)} to ${c.high.toFixed(3)}, gap ${c.start.toFixed(4)} / ${c.end.toFixed(4)}, rim ${c.spill.toFixed(3)}`);
       if (c.pulses !== 1 || c.frames < 15 || c.start > 0.002 || c.end > 0.002 || c.radius > 0.022 || c.spill > SERVING_CUP.radius - 0.006
@@ -112,6 +116,68 @@ export function hallService(room: Node) {
     if (!(wrist > 0 && wrist < 65 && serving < 45) || handGap < 0.006) faults.push('Serving wrist or free hand');
     if (clearance < 0.008 || !Number.isFinite(clearance)) faults.push('Pitcher through cup');
     if (leak) faults.push('Flow during walk or with the spout up');
+  }
+  return { sample, report };
+}
+
+function upperService(room: Node) {
+  const gallery = room.getObjectByName('keep upper floor')!;
+  const page = gallery.getObjectByName('castle page')!;
+  const jug = gallery.getObjectByName('gallery pitcher')!;
+  const [left] = page.userData.pageHands;
+  const tips = ['left index', 'left middle', 'left thumb'].map(name => page.getObjectByName(name + ' fingertip')!);
+  const last = jug.position.clone(), v = new Vec3(), foot = new Vec3();
+  let lifted = 0, loose = 0, rise = 0, jump = 0, parked = 0, drop = 0, misplaced = 0;
+  let contact = Infinity, when = '', wrist = 0, where = '';
+  // Use the drawn foot so a taller vessel or a moved shelf can't pass just by returning the handle.
+  jug.traverse(node => {
+    if (!(node as Mesh).isMesh) return;
+    const p = (node as Mesh).geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      jug.worldToLocal(node.localToWorld(v.set(p.getX(i), p.getY(i), p.getZ(i))));
+      if (v.y < foot.y) foot.copy(v);
+    }
+  });
+  if (foot.y > -0.11) throw Error('Missing gallery pitcher foot');
+  function sample() {
+    const raising = page.userData.action === 'toast';
+    const phase = Number(page.userData.phase);
+    const gap = jug.localToWorld(v.copy(foot)).y - SHELF.y;
+    jump = Math.max(jump, jug.position.distanceTo(last));
+    last.copy(jug.position);
+    rise = Math.max(rise, gap);
+    drop = Math.min(drop, gap);
+    if (!jug.visible || jug.parent !== gallery) misplaced++;
+    if (raising && gap > 0.004) {
+      lifted++;
+      const grip = fistOn(left, jug, 0.013);
+      loose = Math.max(loose, grip.off, Math.abs(grip.along), grip.across);
+      v.set(0, -1, 0).applyQuaternion(left.vis.quaternion).applyQuaternion(left.vis.parent.quaternion);
+      const angle = Math.acos(Math.max(-1, Math.min(1, -v.y))) * 180 / Math.PI;
+      if (wrist < angle) {
+        wrist = angle;
+        where = phase.toFixed(3);
+      }
+    } else if (!raising) {
+      jug.localToWorld(v.set(0, 0, 0.1));
+      if (Math.abs(gap) > 0.001 || Math.abs(v.z - SHELF.z) > 0.05 || Math.abs(v.x - SHELF.x) > 0.08) misplaced++;
+      parked++;
+    }
+    for (const tip of tips) {
+      tip.localToWorld(v.set(0, -tip.userData.length, 0));
+      const distance = Math.max(Math.abs(v.x - SHELF.x) - SHELF.width / 2, Math.abs(v.z - SHELF.z) - SHELF.depth / 2,
+        Math.abs(v.y - SHELF.y + 0.023) - 0.023) - tip.userData.radius;
+      if (distance < contact) {
+        contact = distance;
+        when = page.userData.task + ' ' + phase.toFixed(3);
+      }
+    }
+  }
+  function report(measured: string[], faults: string[]) {
+    measured.push(`Service gallery ${lifted} held, ${parked} parked, ${misplaced} misplaced, grip ${loose.toFixed(4)}, rise ${rise.toFixed(3)}, step ${jump.toFixed(3)}, drop ${drop.toFixed(4)}`);
+    measured.push(`Service shelf clearance ${contact.toFixed(4)} at ${when}, wrist ${wrist.toFixed(1)} at ${where}`);
+    if (lifted < 32 || parked < 900 || misplaced || loose > 0.003 || rise < 0.34 || jump > 0.06 || drop < -0.003
+      || contact < 0.002 || wrist > 65) faults.push('Loose, missing or clipped gallery pitcher');
   }
   return { sample, report };
 }
@@ -130,9 +196,13 @@ export async function service() {
     node.position.set(x, 0, z);
     hallTable(node, mats, 6.4, i ? 9 : 5);
   }
-  const company = new Company({ group, storey: new Node(), mats, obstacles: [] });
-  for (const wait of company.seating(KEEP_HANDS.filter(person => person.livery === 'page' && !person.up), [])) await wait;
-  const page = group.getObjectByName('castle page')!;
+  const storey = new Node();
+  storey.name = 'keep upper floor';
+  group.add(storey);
+  pitcherShelf(storey, mats);
+  const company = new Company({ group, storey, mats, obstacles: [] });
+  for (const wait of company.seating(KEEP_HANDS.filter(person => person.livery === 'page'), [])) await wait;
+  const page = group.children.find(n => n.name === 'castle page')!;
   const work = hallService(group);
   const measured: string[] = [], faults: string[] = [];
   let last = '';

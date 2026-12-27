@@ -22,6 +22,7 @@ import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
 import { falconHeld } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
+import { GalleryService } from './galleryService';
 import { postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach } from './groom';
 import { handwork, strokeHorse } from './handwork';
@@ -100,7 +101,7 @@ class Walker {
   constructor(readonly body: Body, private readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
     readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built,
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
-    private readonly orders?: Orders) {
+    private readonly orders?: Orders, private readonly gallery?: GalleryService) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'chronicler') this.register = new Register(body, built.group);
@@ -213,7 +214,7 @@ class Walker {
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
     const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
-      || this.register?.occupied || this.orders?.occupied || this.service?.occupied;
+      || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
@@ -319,9 +320,9 @@ class Walker {
     body.root.userData.phase = routine.u;
     body.root.userData.action = routine.action;
     if (deed === 'hammer' && previous === routine.name && struck(before, routine.elapsed)) this.sparks();
-    if (this.shift === 'work' && this.id === 'page' && (!this.up || routine.action === 'toast') && deed !== 'lay'
+    if (this.shift === 'work' && this.service && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
-    if (this.shift === 'work' && this.id === 'page' && (!this.up || routine.action === 'toast') && !doing.right) doing.right = NAPKIN;
+    if (this.shift === 'work' && this.service && !doing.right) doing.right = NAPKIN;
     if (this.shift === 'work' && this.id === 'gardener' && deed !== 'prune') {
       doing.left = SHEARS.left;
       doing.right = SHEARS.right;
@@ -352,6 +353,7 @@ class Walker {
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
     const orders = this.shift === 'work' && this.orders?.reach(body, routine, doing);
     const serving = this.shift === 'work' && this.service?.reach(body, routine, doing);
+    const lifting = this.shift === 'work' && this.gallery?.reach(body, routine, doing);
     if (atDesk) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
@@ -368,6 +370,7 @@ class Walker {
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
     if (serving) this.service!.hands(body, routine.u);
+    if (lifting) this.gallery!.hands(body);
     if (this.shift === 'work') this.sword?.hands(body);
     if (speaks) this.tellWhere();
   }
@@ -471,9 +474,10 @@ export class Company {
     const worn = new Set(mounts.flatMap((node) => node.children));
     const carried = equip(id, body, this.built.mats, !!this.built.storey, !!up, bow);
     const orders = id === 'castellan' ? new Orders(body, this.built.group) : undefined;
+    const gallery = id === 'page' && up ? new GalleryService(body, this.built.storey!) : undefined;
     const tools = mounts.flatMap((node) => node.children).filter((node) => !worn.has(node));
     const walker = new Walker(body, id, round, up, carried, start, this.built, second, tools,
-      new Routine(id, post, !!this.built.storey), bow, orders);
+      new Routine(id, post, !!this.built.storey), bow, orders, gallery);
     this.joins(body, up ? this.built.storey : undefined);
     this.walkers.push(walker);
     castleBodies.set(id, body.root);

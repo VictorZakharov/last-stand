@@ -109,7 +109,7 @@ export class Routine {
       doing.left = this.l;
       doing.roll! *= 0.52;
     }
-    if (this.id === 'page' && (this.jobs !== JOBS.valet || action === 'toast')) {
+    if (this.id === 'page' && this.jobs !== JOBS.valet) {
       // (one hand has the jug and the other arm the napkin: he does all of it with a nod and a turn of that arm)
       this.r.lerp(NAPKIN, 0.82);
       doing.right = this.r;
