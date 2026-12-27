@@ -78,7 +78,10 @@ export class Ahead {
    *  draws whatever mesh has a geometry it holds the clusters of, with that mesh's material */
   private mayPool = new WeakSet<Geometry>();
   private readiedOn = new WeakMap<Geometry, Set<number>>();
-  constructor(private core: Core, private geometries: Geometries, private materials: Materials) {}
+  private readonly webgl: boolean;
+  constructor(private core: Core, private geometries: Geometries, private materials: Materials) {
+    this.webgl = core.engine.backend() === 'webgl2';
+  }
 
   /**
    * `geometry` one the pool may draw (a hero's piece, as he's built): the pool's pipelines made now for every material
@@ -203,7 +206,6 @@ export class Ahead {
     for (const object of objects) {
       object.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); });
     }
-    const webgl = this.core.engine.backend() === 'webgl2';
     let lastYield = perfClock.now();
     for (const mesh of meshes) for (const _ of this.turnsOf(mesh)) {
       const live = !Number.isFinite(PIPELINES.waitLeft) && !(AHEAD.readying?.() ?? false);
@@ -227,7 +229,7 @@ export class Ahead {
         }
         lastYield = perfClock.now();
       }
-      if (!webgl) await handOverPaced();
+      if (!this.webgl) await handOverPaced();
     }
   }
 
@@ -332,19 +334,19 @@ export class Ahead {
       }
       // (and its pipelines as a layer of which the nearest alone is drawn, a roof's or a wall's: made at its
       // first draw, they were first asked for in the boot's last step, which waited for them)
-      // (and those of the two rounds every layer is drawn in while he stands in a room: once the loading screens
-      // are done with, on a later walk, as nothing draws with them till he's in a room, and under the loading
-      // screen they were 12 pipelines more for a phone's boot to wait for. Every layer's, not the room's own
-      // alone: a cottage's in view from the hall made its own at that draw, and was left out of the frame)
+      // WebGL2 does synchronous work per room variant (two walk slices took 31 and 68 ms in the
+      // fountain profile). Request them in the covered handover. Keep the 12 extra pipelines
+      // off WebGPU's loading bar, where they can compile behind play.
+      const roomLayers = this.webgl || this.late;
       // (the rooms' asked once the lobby shows are asked behind it, ahead of their need, as a warm-up's are:
       // counted as compiled in play, they failed the tutorial's walk into the hall, 6 pipelines)
       const wasBehind = PIPELINES.behind;
       PIPELINES.behind ||= this.late;
       try {
-        if (mayLayer(material)) this.core.engine.ready_material_layers(id, skinned, counted, this.late);
+        if (mayLayer(material)) this.core.engine.ready_material_layers(id, skinned, counted, roomLayers);
         // (and a column's own depth, written before the layers' ghosts while a cover is opened whole: the
         // engine's `draw_under_depth`. With the rooms' own, after the lobby shows)
-        else if (this.late && standsUnder(material)) {
+        else if (roomLayers && standsUnder(material)) {
           this.core.engine.ready_material_layers(id, skinned, counted, false);
         }
       } finally {
