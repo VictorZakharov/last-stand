@@ -17,8 +17,9 @@ for it (`beforeShown` in `puttingOn.ts`): 8 s at most (`HELD_MOST`), then his ro
 ready. One that fails is asked for again three times, 15 s apart. A device that refuses its shaders never shows him: his
 talk still opens. `lab folkheads --slow late|refused` holds all of it.
 
-Each head comes with a body and clothes made for him (`BODIES` in `growing.ts`, a `.dress.bin` each), moved by the
-game's own rig (`dressed.ts`), and what he was built with is hidden. A pair of files is one package's: never a head from
+Each head comes with a body, clothes and hands made for him (`BODIES` in `growing.ts`, a `.dress.bin` each), moved by
+the game's own rig (`dressed.ts`). They're all he has: the clothes and hands the game built him before hung on under
+them hidden, and swung every frame, till they were taken out. The game builds what he holds and hangs on himself. A pair of files is one package's: never a head from
 one with a body from another, and his throat is joined to his own head as they're grown (`meet` in `grow.worker.ts`).
 **Say which body a picture shows**: Hollis's was in the PR for two days in his old one while his new one waited, and he
 was called right (the owner: "we spent 10 hours to rework his body and he still looks like this ?").
@@ -27,21 +28,18 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
 
 | File | What it is |
 | --- | --- |
-| `hollisCoat.json`, `coat.ts` | His coat's left half row by row, its pleats, and the surface read between them |
 | `growing.ts`, `grow.worker.ts` | A head asked for, and in which finenesses at which level; grown in its worker |
 | `headSpot.ts` | Where on his head's joint it goes, how large, and the two joints his pose turns his eyes by: made with his body |
 | `who.ts` | Who has a grown head and where he's met; the models import this, never `growing.ts` |
 | `pieces.ts` | A large mesh in several, each handed to the engine in a frame of its own |
 | `puttingOn.ts` | A head made ready as the hero nears, and put on as its man is seated: two lines in each room's life |
 | `dressed.ts`, `twists.ts` | A body in its clothes moved as the rig stands: arms and legs bent to where the rig's hands and feet are, fingers, what hangs swung as cloth; a forearm's turn shared along it |
-| `realHead.ts` | The head on his joints: its shader, its skin bent at the neck and tucked inside his collar, his hair cut under his hat |
-| `collar.ts` | What his neck is tucked into, read as points close along its cloth |
+| `realHead.ts` | The head on his joints: its shader, its skin bent at the neck, his hair cut under his hat |
 | `worn.ts` | His head once it's on him, and the expression it shows: what he says (`audio/lips.ts`) and his look (`data/moods.ts`): what he's saying, else what he's at (`restsAs`), else plain. How his face goes from one look to the next, speaks through it and blinks is Bulwark's (`ActingFace` in its people module): here are only who he is (`OWN`: his lids and brows at rest, how quick his face is) and which mood is asked for |
-| `laid.ts` | A piece of cloth's edges brought onto another's surface (his hood on his coat) |
 
 ## Where it came from
 
-- sdf-harness, the owner's own private repo: the people were made and `hollisCoat.json` was measured there.
+- sdf-harness, the owner's own private repo: the people were made there.
 - Bulwark, the owner's own private engine: the people module in `src/engine/pkg-people/`, as it's built. Its source and
   the harness's stay private: here go a person's own numbers (`people/`) and the built module, as the owner said on
   2026-12-24. **Nothing more of either may be published here without the owner's yes**, asked for by name.
@@ -53,8 +51,8 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
 
 - **A dressed man's head hangs from his own body's head, not from the rig's joint**: what reads his head on the screen
   reads `worn.real.root` (his hat is moved there too). The rig's joint is where it was, and is still what's followed.
-- **What the game hangs on him needs a place on his own body too**: Bertram's bar cloth, tucked where his built apron
-  was, was inside the new one's leather and showed as a white shard at his hip. It hangs by `TUCKED` in `keeper.ts` now,
+- **What the game hangs on him needs a place on his own body too**: Bertram's bar cloth, tucked where the apron
+  the game had built him was, was inside the new one's leather and showed as a white shard at his hip. It hangs by `TUCKED` in `keeper.ts` now,
   one place a body, and `lab tavern --film setOff` films him putting it there.
 - **A dressed man's head is made smaller than he was made with** (`HEADS` in `dressed.ts`: Bertram 0.88, Odo 0.94; the
   owner, of the first sheets: "heads too big right ?"). Each was right for his height, and too big over his shoulders.
@@ -71,17 +69,16 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
   half second, and walked in on, Hollis had a corner of his coat over his table for that long. Its first 60 frames are
   stepped as he's put on, up to 4 ms of them a frame.
 - **A hand laid on his lap is laid on the cloth he's seen in** (`overLap`, `lapCloth.ts`): its points as last drawn, 0.1 ms
-  a frame. The clothes he was built with hang on under it hidden, where they were made: Hollis's hands were laid by
-  those, so one jerked 40 degrees in a frame, and by nothing his left hand was in his coat to its cuff each time he got
-  up, which no reading found till the clip was looked at (`tools/lab/page/scholarPalms.ts` holds it now). Never read a
-  hidden piece for anything he's seen to do.
+  a frame. Laid by the hidden coat he had been built with, one of Hollis's hands jerked 40 degrees in a frame, and by
+  nothing his left hand was in his coat to its cuff each time he got up, which no reading found till the clip was looked
+  at (`tools/lab/page/scholarPalms.ts` holds it now). Never read a hidden piece for anything he's seen to do: a measure
+  of his clothes reads `tools/lab/page/drawnClothes.ts`.
 - **He's stepped once a frame, never twice** (`worn.frame`): on his way to his board Bertram's own pose stepped him and
   `chessVisit.ts` did again, and he blinked and his apron swung at double speed. `lab folkheads --chess` counts it.
 - **What's still wrong with the bodies** is the harness's to mend, never to be tuned here: no throat shows at Bertram's
   neck, Odo's belly is flat over his belt, his apron stiff, a step where a sleeve meets a shirt, fingers splayed.
 
-- His shoulders are 178 mm out from his middle, not the skeleton's 230 (`scholar.ts`): at 230 his sleeves stood 6 cm off
-  his coat's sides, which no cut of the cloth could hide.
+- His shoulders are 178 mm out from his middle, not the skeleton's 230 (`scholar.ts`), as his own body's are.
 - He looks kind. Bowed, his brows slope to his nose and he glowers whatever his brows do (raised 4 to 5 times as far, it
   hardly showed): so at his table his head goes 14 degrees less down than the page asks, his eyes the rest (`HEAD_DOWN`
   in `scholar.ts`, from the owner by pictures). Look at him from a standing hero's height too: more bowed, all that
@@ -104,13 +101,6 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
   (`follow`) would leave the next without it: the module hands out a copy.
 - **The foot of his neck is the module's to say** (`foot` of a grown person: the same points at every level). Read here
   from a coarser skin's triangles it had breaks of that skin's own in it.
-- **His neck ends inside his collar, never cut at it** (`tuck` in `realHead.ts`): his skin whole came through the coat at
-  the shoulders; cut where it met the cloth, the edge was a row of teeth; and tucked, the harness's own ragged foot still
-  showed as he looked up. So it's drawn in under the collar's edge, its foot carried 6 cm down inside, and what the
-  collar holds goes with his neck's joint, as the collar's edge does: shared between his chest and head by the
-  harness's own weights, the foot rose 33 mm out of the collar as he looked up, and his nape came through its back as
-  he bowed. Look at him from above and behind (level with him, the collar hides it), talked to and reading.
-  `lab scholar --grown` reads the foot, and his skin against the collar all round, in each.
 - **The lab's pages grow him in `far` alone** (`GROWING.finest`) and wait for it at his door however long it takes, so
   every run draws the same man: the finer ones' own time would say on which of a command's frames he changed. A command
   that looks at him close asks for them (`wearGrown.ts`, `grownOn` in `scholarGrown.ts`, in `tools/lab/page`; `--finest`
@@ -121,7 +111,7 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
   `near`'s 400,000 it looks almost the same. `lab scholar --grown` and `lab folkheads` picture them all from the same
   cameras. In all three each is some 50 MB of geometry, and 21 of skin maps.
 - **A new person of the harness's**: his file in `people/`, a line in `Who` and `MET` (`growing.ts`) and in `FILES`
-  (`grow.worker.ts`), a `Worn` where he's built (his joints, his collar's cloth, a hat's pieces and
+  (`grow.worker.ts`), a `Worn` where he's built (his joints, a hat's pieces and
   what hair it holds), a `headSpot` on his head's joint with his head's size for his body, and a `PuttingOn` in his
   room's life. He's set by his spectacles, or by his eyes where he wears none (`placeOf`).
 - **A head is sized to its body** (`KEEPER_HEAD_SIZE` in `data/tavern.ts`, `HEAD_SIZE` in `merchant.ts`; from play:
@@ -134,13 +124,9 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
   on the top 4 cm of his skull, 63 mm over his eyes, with air all round it. Its brim's inner edge goes round his brow
   and the back of his skull, tipped back so it clears his eyes. `hatHolds` says which hair is inside it or over its
   brim, which isn't grown: it came through the felt. `lab folkheads` reads the air under the brim, his skin through it and the room over his head.
-- **What hangs on him lies on the chair itself** (`seatOf` in `coatCloth.ts`, `seatUnder` in `world/chessVisit.ts`): a
+- **What hangs on him lies on the chair itself** (`seatOf` in `chairSeat.ts`, `seatUnder` in `world/chessVisit.ts`): a
   seat guessed under Hollis's root was 30 cm ahead of the chair he was backing into, came up inside his coat's tails and
   threw them past his hip in spikes for a quarter of a second as he sat, with any build of the cloth.
-- **A collar is read along its cloth, not at its corners** (`collar.ts`): Odo's neckcloth has 40 corners a turn where the
-  edge is read 48 ways round, and the ways between had none, which drew holes in his neck.
-- **A neck that ends over its collar is eased from over its end** (`tuck`): Odo's stopped 25 mm above his neckcloth, and
-  went into it as a tube with a ledge round it. `lab folkheads` reads both necks as they look about.
 - **A person file's skin has one open edge, the foot of the neck** (`tools/lab/page/skinHoles.ts`): three newer files had
   a triangle missing on each side of the nape, over the collar, and every other check passed them. `lab folkheads` and
   `lab scholar --grown` fail on any other open edge, in every fineness; look at the back of the neck too.

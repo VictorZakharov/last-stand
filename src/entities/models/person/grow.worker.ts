@@ -74,17 +74,16 @@ function partOf(grown: GrownPerson, at: number, base: PeopleBase): GrownPart {
 
 /** how many cells hang (`HangingCloth.bones`), numbered after his joints */
 const CELLS = 240;
-const DRESSES: Partial<Record<Who, URL>> = {
+const DRESSES: Record<Who, URL> = {
   bertram: new URL('./people/bertram.dress.bin', import.meta.url),
   hollis: new URL('./people/hollis.dress.bin', import.meta.url),
   odo: new URL('./people/odo.dress.bin', import.meta.url),
 };
 const dresses = new Map<Who, Promise<Uint8Array>>();
-function dressOf(who: Who): Promise<Uint8Array> | null {
+function dressOf(who: Who): Promise<Uint8Array> {
   let file = dresses.get(who);
-  const url = DRESSES[who];
-  if (!file && url) dresses.set(who, file = bytesOf(url));
-  return file ?? null;
+  if (!file) dresses.set(who, file = bytesOf(DRESSES[who]));
+  return file;
 }
 
 /** His body in its clothes (`made`), each part's arrays taken out of the module. */
@@ -105,15 +104,15 @@ function bodyOf(made: DressedPerson): GrownBody {
   return { ...body, ms: performance.now() - began };
 }
 
-async function grow({ who, fineness, body: asked }: Asked): Promise<void> {
-  const base = await opened, him = await fileOf(who), dress = asked ? await dressOf(who) : null;
+async function grow({ who, fineness }: Asked): Promise<void> {
+  const base = await opened, him = await fileOf(who), dress = await dressOf(who);
   const began = performance.now();
-  const grown = base.grow(him, LEVEL[fineness]), made = dress ? new DressedPerson(dress, LEVEL[fineness]) : null;
+  const grown = base.grow(him, LEVEL[fineness]), made = new DressedPerson(dress, LEVEL[fineness]);
   // (his throat joined to his own head before either's skin is taken: apart, one saw in between them)
-  if (made && !made.meet(base, grown)) console.warn(`${who}'s throat met none of his neck`);
+  if (!made.meet(base, grown)) console.warn(`${who}'s throat met none of his neck`);
   const parts = Array.from({ length: grown.parts() }, (_, at) => partOf(grown, at, base));
   grown.free();
-  const marks = person_marks(him, LEVEL[fineness]), body = made ? bodyOf(made) : undefined;
+  const marks = person_marks(him, LEVEL[fineness]), body = bodyOf(made);
   const head: GrownHead = {
     who, fineness, marks, marksSize: Math.sqrt(marks.length / 4), parts, ms: performance.now() - began, body,
   };
@@ -121,7 +120,7 @@ async function grow({ who, fineness, body: asked }: Asked): Promise<void> {
   for (const { meshes } of parts) {
     for (const mesh of meshes) for (const numbers of Object.values(mesh)) buffers.add(numbers.buffer);
   }
-  for (const { mesh, joints, weights, map } of body?.parts ?? []) {
+  for (const { mesh, joints, weights, map } of body.parts) {
     for (const numbers of [...Object.values(mesh), joints, weights, map]) buffers.add(numbers.buffer);
   }
   self.postMessage({ who, fineness, head } satisfies Grown, { transfer: [...buffers] as Transferable[] });

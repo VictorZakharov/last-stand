@@ -4,7 +4,7 @@
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { tunable } from '../../core/tuning';
 import { clamp, smooth } from '../../util';
-import { fistAxisLocal, SLANT, type Hand } from './hands';
+import { fistAxisLocal, SLANT, type HandJoints } from './hands';
 import { reachArm } from './rig';
 import { closeOnStick, fistWay } from './stickGrip';
 
@@ -25,7 +25,7 @@ const turn = new Quat(), part = new Quat(), parent = new Quat(), world = new Qua
 
 /** `h` closed, `by` of the way, on a stick of radius `r` that runs along `along` (world): its fingers for how that slants
  *  across its palm (`shut` of the way from as they are), its wrist turned by what's left alone. */
-function turnOnto(h: Hand, along: Vec3, r: number, by: number, shut = 1, turned = CLOSES.turned): void {
+function turnOnto(h: HandJoints, along: Vec3, r: number, by: number, shut = 1, turned = CLOSES.turned): void {
   h.vis.parent!.getWorldQuaternion(parent);
   world.copy(parent).multiply(h.vis.quaternion);
   fist.copy(along).applyQuaternion(turn.copy(world).invert());
@@ -44,7 +44,7 @@ function turnOnto(h: Hand, along: Vec3, r: number, by: number, shut = 1, turned 
 
 /** The fist of `h` turned, `by` of the way, onto the `thing` of radius `r` it carries as it lies now, and that kept where
  *  it is in the fist: the fist `below` its own place, down its length (m), and `turned` at the most (rad). */
-export function closeOnCarried(h: Hand, thing: Node, r: number, by: number, below = 0, turned = CLOSES.turned): void {
+export function closeOnCarried(h: HandJoints, thing: Node, r: number, by: number, below = 0, turned = CLOSES.turned): void {
   if (!CLOSES.on) return;
   const inJoint = (out: Vec3) => fistAxisLocal(h, r, out).multiplyScalar(h.vis.scale.x).applyQuaternion(h.vis.quaternion);
   inJoint(was);
@@ -58,7 +58,7 @@ const posedAs = Array.from({ length: 16 }, () => new Quat());
 
 /** The digits of `h` `share` of the way (0 to 1) from as `from` poses them to as `to` does, the rest of the hand as `to`
  *  leaves it. */
-export function digitsBetween(h: Hand, share: number, from: () => void, to: () => void): void {
+export function digitsBetween(h: HandJoints, share: number, from: () => void, to: () => void): void {
   const joints = [...h.f, h.thumb].flatMap((digit) => digit.j);
   if (share < 1) {
     from();
@@ -77,7 +77,7 @@ export class DigitsEased {
   /** how far the joint furthest behind is from where it's sent (rad) */
   behind = 0;
 
-  constructor(h: Hand) {
+  constructor(h: HandJoints) {
     this.joints = [...h.f, h.thumb].flatMap((digit) => digit.j);
     this.were = this.joints.map(() => new Quat());
   }
@@ -98,7 +98,7 @@ export class DigitsEased {
 }
 
 /** An arm of the keeper's: its joints (the hand's, on the elbow's), its hand, its bones' lengths. */
-export interface Arm { shoulder: Node; elbow: Node; hand: Node; h: Hand; upper: number; fore: number }
+export interface Arm { shoulder: Node; elbow: Node; hand: Node; h: HandJoints; upper: number; fore: number }
 
 /** An arm brought onto a thing it doesn't carry (the broom in his other hand, a mug on a counter, the tap's lever). */
 export class BroughtOnto {

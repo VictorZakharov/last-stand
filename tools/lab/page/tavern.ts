@@ -35,7 +35,6 @@ import { KEEPER_ARMS, KEEPER_GAIT } from '../../../src/entities/models/keeper';
 import { KEEPER_WAYS } from '../../../src/world/tavernKeeper';
 import { GaitWatch } from './keeperGait';
 import { plannedWays } from './keeperWays';
-import { ShirtSeams, shiftBelly } from './keeperShirt';
 import { choosingAle, lastOffer, pickAle, takeMug, waitingMug } from './takeAle';
 import { boostRead } from './keeperBoost';
 import { ClothAndBroom } from './keeperCloth';
@@ -80,7 +79,7 @@ import { keeperHops } from './keeperHops';
 import { roundTheBar } from './keeperRoundBar';
 import { KEEPER_BAR_WIPE, KEEPER_BROOM, KEEPER_CALLS, KEEPER_FREE_HAND, KEEPER_PICKUP, KEEPER_RAG, KEEPER_ROUTES, KEEPER_TAKE, KEEPER_TOOLS, KEEPER_TURNS } from '../../../src/world/tavernKeeper';
 import { KEEPER_FIST_SEAT, KEEPER_STEADY } from '../../../src/entities/models/keeper';
-import { BARE_FOREARM, CLOSES, KEEPER_WRISTS, STICK } from './keeperArmSwitches';
+import { CLOSES, KEEPER_WRISTS, STICK } from './keeperArmSwitches';
 import { BROOM_CARRY } from './keeperBroomCarry';
 import { HELD_ROLL } from '../../../src/entities/models/heldRoll';
 import { KEEPER_EDGE } from '../../../src/world/keeperEdge';
@@ -89,7 +88,7 @@ import { WristsSound } from './keeperWrists';
 import { tavernLink } from '../../../src/net/tavernLink';
 import { solePoints } from './soles';
 import { talkAnswerable } from '../../../src/ui/screens/talk/talk';
-import { footShape, type FootShape } from '../../../src/entities/models/ik';
+import type { FootShape } from '../../../src/entities/models/ik';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { tavernTouch } from './tavernTouch';
 import { boostThroughRun } from './keeperBoostRun';
@@ -253,7 +252,6 @@ export class Watch {
   readonly held = new MugsHeld();
   readonly limbs = new LimbsClear();
   readonly gait = new GaitWatch();
-  readonly shirt = new ShirtSeams();
   readonly cloth = new ClothAndBroom();
   readonly choreHands = new ChoreHandsWatch();
   readonly rag = new RagWatch();
@@ -276,14 +274,14 @@ export class Watch {
   readonly reachWait = new ReachWait();
   /** his wrists within what a wrist gives (keeperWrists.ts) */
   readonly wrists = new WristsSound();
-  /** his fingers round what he holds, and his forearms' skin on his hands' (keeperGrips.ts) */
+  /** his fingers round what he holds (keeperGrips.ts) */
   readonly grips = new GripsSound();
 
   constructor(private readonly tv: TavernKeeper) {}
 
   /** every reading of its own, in the order they're said */
   private readonly parts = [
-    this.tools, this.lean, this.handsClear, this.flatHands, this.broomApron, this.reachWait, this.hands, this.body, this.held, this.limbs, this.gait, this.shirt, this.cloth,
+    this.tools, this.lean, this.handsClear, this.flatHands, this.broomApron, this.reachWait, this.hands, this.body, this.held, this.limbs, this.gait, this.cloth,
     this.choreHands, this.rag, this.quietTasks, this.pickReach, this.carry, this.barWipe, this.furniture, this.turnWait,
     this.wrists, this.grips,
   ];
@@ -386,7 +384,6 @@ export class Watch {
     this.limbs.read(keeper, keeper.root.parent!, now);
     // (named with who placed his feet then: his footwork's phase, or his walk and how long its way was)
     this.gait.read(this.tv, keeper, builtRoom('tavern').seats, `${now} (${this.tv.doing().foot})`);
-    this.shirt.read(keeper, now);
     this.cloth.read(keeper, keeper.root.parent!, this.tv.doing().step, now, this.tv.doing().broom);
     this.choreHands.read(this.tv, keeper, keeper.root.parent!, now);
     this.rag.read(keeper, keeper.root.parent!, `${now} (his rag ${this.tv.doing().rag})`, this.tv.doing().step);
@@ -406,7 +403,7 @@ export class Watch {
     this.grips.read(keeper, this.tv.body(), now, G.time);
     this.trail.see([this.hands.problems(), this.limbs.problems(), this.handsClear.problems(), this.rag.heldProblems()]);
     const planted = keeper.feet(this.feet);
-    this.shapes ??= keeper.ankles.map((ankle) => footShape(ankle, keeper.root));
+    this.shapes ??= keeper.legs.measureFeet();
     for (let i = 0; i < 2; i++) {
       this.solesWas[i] = this.soles[i].map((point) => point.clone());
       solePoints(keeper.ankles[i], this.shapes[i], this.soles[i]);
@@ -449,7 +446,7 @@ export class Watch {
 const CANARIES: readonly [string, string][] = [
   ['walking at full pace while drinking', 'while drinking'], ['his arms through his body', 'into his body'], ['his ways straight through the furniture', 'a way planned passes'],
   ['a stop at each bend', 'stopped on his way'], ['his feet set on each other', 'his feet '], ['his walk with straight legs', 'knee'],
-  ['the belly of his shirt shifted round', 'stripes stepped'], ['a second ale stacked on the first', '(stacked)'],
+  ['a second ale stacked on the first', '(stacked)'],
   ['his wipe reaching past the table', 'went off its top'], ['his broom swept low', 'into the floor sweeping'],
   ['his rag spun in his hand', 'spun in his hand'], ['no mug taken by standing close', 'by E standing close'],
   ['no mug taken by a click', 'taken by a click'], ['the mug kept past the door', 'lost at the door'],
@@ -468,7 +465,6 @@ const CANARIES: readonly [string, string][] = [
   ['the bottles tidied with both hands, crossed', 'his hands crossed tidying the bottles'],
   ['a served hero at the bar calling him back', 'a served hero stood at the bar called him'],
   ['a talk opened with him unheard', 'left him at his work'],
-  ['his apron left as built over his legs', 'legs went through his apron'],
   ['his carried hand shaken', 'a hand shook walking with a mug'],
   ['his broom turned by the room, not by him', 'a tool spun in his hand'],
   ['his hand sent straight through a top\'s edge', 'into a top at wipe'], ['his poker put away in the chimney\'s stone', 'a tool put away'],
@@ -505,7 +501,6 @@ function plant(on: boolean): void {
   KEEPER_TAKE.sitLate = on;
   KEEPER_FREE_HAND.leftOnBar = on;
   KEEPER_FREE_HAND.bottlesBothHands = on;
-  KEEPER_STEADY.apronStill = on;
   KEEPER_STEADY.shake = on;
   KEEPER_STEADY.snapLean = on;
   HELD_ROLL.byRoom = on;
@@ -560,10 +555,6 @@ function ringFists(on: boolean): void {
 function fistsLeft(on: boolean): void {
   CLOSES.on = on ? 0 : 1;
 }
-/** the canary's: his forearms' skin not taken with his hands' turns */
-function forearmsLeft(on: boolean): void {
-  BARE_FOREARM.follows = on ? 0 : 1;
-}
 
 /** the canary's plants that show in one of his tasks, each with the tasks that show it, and what's `said` of one planted
  *  there alone (the rest are `CANARIES`') */
@@ -575,7 +566,6 @@ const TASK_PLANTS: readonly { tasks: readonly string[]; plant: string; said?: st
   { tasks: ['stoke'], plant: 'his tools leapt to their corners', said: 'a tool leapt', set: (on) => { KEEPER_TOOLS.leaps = on; } },
   // (before the fists thumb down, whose fingers come off what they hold too)
   { tasks: ['stoke'], plant: 'his fists closed on a ring round what they hold', said: 'deep in what it holds', set: ringFists },
-  { tasks: ['stoke'], plant: 'his forearms left hanging as his hands turn', said: 'apart at the wrist', set: forearmsLeft },
   // (before the square fists, which wring his forearm too)
   { tasks: ['stoke'], plant: 'his fists thumb down on what he carries', said: 'his forearm wrung', set: thumbsDown },
   { tasks: ['stoke'], plant: 'his fists square to all they hold', set: squareFists },
@@ -683,7 +673,7 @@ async function tavernDay(lab: Lab, options: TavernOptions): Promise<Report> {
   aleBoost.waves = 0;
   G.player.recomputeStats(G.player.equipped);
   const lifeBase = G.player.stats.maxLife;
-  if (options.canary && !options.parts) { plant(true); shiftBelly(keeper, 0.3); watch.cloth.spin = true; }
+  if (options.canary && !options.parts) { plant(true); watch.cloth.spin = true; }
   /** frames stepped, each read by the watch; until `done` or `most` frames, which it returns (-1: never done) */
   /** the mug waiting taken up by E and drunk by E, as a player does (`takeAle.ts`); whether his drink began */
   const takeAndDrink = async (): Promise<boolean> => {
@@ -1396,7 +1386,6 @@ async function tavernDay(lab: Lab, options: TavernOptions): Promise<Report> {
   checkPipelines();
   if (options.canary) {
     plant(false);
-    shiftBelly(keeper, -0.3);
     const missed = CANARIES.filter(([, said]) => !problems.some((p) => p.includes(said))).map(([plant]) => `canary: ${plant} went unseen`);
     return { text: lines.join('\n'), problems: missed, moments };
   }

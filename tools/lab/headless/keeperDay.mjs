@@ -38,7 +38,7 @@ async function keepersRoom() {
   await host.load('/src/ui/overlay/glyphs.ts');
   await startEngine(host.load);
   const { room, G, api } = await stageRoom(host.load, 'tavern');
-  await seatFolk(room);
+  await seatFolk(host, room);
   const tv = room.tavern();
   const { Watch } = await host.load('/tools/lab/page/tavern.ts');
   const { BAR, MUG_COUNT } = await host.load('/src/data/tavern.ts');

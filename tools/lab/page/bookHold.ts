@@ -1,6 +1,5 @@
-// tools/lab `scholar`'s read of Brother Hollis's hands and arms against the open book he reads (standing, the open book
-// in his hands; sat, the one on his table): every knuckle and fingertip of both hands, each a round as thick as its
-// finger, and the points of his sleeves (the upper sleeve, the bell, its lining and cuff, the linen undersleeve)
+// tools/lab `scholar`'s read of Brother Hollis's hands against the open book he reads (standing, the open book in his
+// hands; sat, the one on his table): every knuckle and fingertip of both hands, each a round as thick as its finger,
 // against the book's solids, its cover and each half's block of pages (models/book.ts: in a half's frame, from the
 // spine out along x, from the cover up to the page's top, across its depth). From play: "fingers go through the book"
 // (his fingertips up through the pages by the gutter, and his forearm's linen lying along the gutter: his palms were
@@ -10,12 +9,8 @@ import type { Scholar } from '../../../src/entities/models/scholar';
 import { bookShape, pageHeight } from '../../../src/entities/models/book';
 import { G } from '../../../src/state';
 
-/** how far into the open book a finger may go (m), and a sleeve (m: a bell is a rigid flare round the wrist, and its
- *  rim and cord brush about a centimetre into the page block's lower edge as he holds it up, out of sight from above:
- *  only sleeves that drape as cloth would lie clear) */
-export const INTO_BOOK_MOST = 0.002, SLEEVES_INTO_BOOK_MOST = 0.015;
-/** his sleeves' meshes */
-const SLEEVES = /^scholar (sleeve|bell|lining|trim cuff|undersleeve)( standing)?$/;
+/** how far into the open book a finger may go (m) */
+export const INTO_BOOK_MOST = 0.002;
 
 /** The open book's solids: each a mesh and how deep a point is in it (m; less than 0 outside it). */
 interface Solid { mesh: Mesh; depth(local: Vec3, scale: Vec3): number }
@@ -66,20 +61,8 @@ export function fingerPoints(s: Scholar): { at: Vec3; r: number; what: string }[
   return points;
 }
 
-/** His sleeves' points (world): every few of each sleeve's mesh's points. */
-function sleevePoints(s: Scholar): { at: Vec3; r: number; what: string }[] {
-  const points: { at: Vec3; r: number; what: string }[] = [];
-  s.root.traverse((o) => {
-    const m = o as Mesh;
-    if (!m.isMesh || !m.visible || !SLEEVES.test(m.name)) return;
-    const pos = m.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i += 3) points.push({ at: new Vec3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld), r: 0, what: m.name.replace('scholar ', 'his ') });
-  });
-  return points;
-}
-
-/** How far his fingers and his sleeves go into `book`'s solids now (m), and what of each went deepest. */
-export function intoBook(s: Scholar, book: Node): { fingers: number; sleeves: number; fat: string; sat: string } {
+/** How far his fingers go into `book`'s solids now (m), and what of them went deepest. */
+export function intoBook(s: Scholar, book: Node): { fingers: number; fat: string } {
   s.root.updateMatrixWorld(true);
   book.updateMatrixWorld(true);
   const solids = solidsOf(book).map((solid) => {
@@ -88,16 +71,16 @@ export function intoBook(s: Scholar, book: Node): { fingers: number; sleeves: nu
     return { ...solid, inverse: solid.mesh.matrixWorld.clone().invert(), scale };
   });
   const local = new Vec3();
-  const deepest = (points: { at: Vec3; r: number; what: string }[]) => {
-    let into = 0, at = '';
-    for (const p of points) for (const solid of solids) {
-      const d = solid.depth(local.copy(p.at).applyMatrix4(solid.inverse), solid.scale) + p.r;
-      if (d > into) { into = d; at = `${p.what} in the ${solid.mesh.name.replace('open book ', '')}`; }
+  let fingers = 0, fat = '';
+  for (const { at, r, what } of fingerPoints(s)) {
+    for (const { mesh, inverse, scale, depth } of solids) {
+      const into = depth(local.copy(at).applyMatrix4(inverse), scale) + r;
+      if (into <= fingers) continue;
+      fingers = into;
+      fat = `${what} in the ${mesh.name.replace('open book ', '')}`;
     }
-    return { into, at };
-  };
-  const f = deepest(fingerPoints(s)), sl = deepest(sleevePoints(s));
-  return { fingers: f.into, sleeves: sl.into, fat: f.at, sat: sl.at };
+  }
+  return { fingers, fat };
 }
 
 /** The book he reads now: the open one in his hands while it's shown, else the one on his table. */

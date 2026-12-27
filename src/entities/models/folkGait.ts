@@ -7,7 +7,7 @@
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { damp } from '../../util';
 import { groundFeet, walkCycle, type Joints } from './rig';
-import { FOOT_H, gaitRate, legLength, LegIK } from './ik';
+import { FOOT_H, gaitRate, legLength, LegIK, shoe, type FootShape } from './ik';
 import { tunable } from '../../core/tuning';
 import { CalmLegs, type Calm, type Seat } from './calmLegs';
 
@@ -69,12 +69,12 @@ export class FolkGait {
   private readonly intendV = new Vec3();
   private readonly intendQ = new Quat();
 
-  /** `calm`: how quickly its feet and its body follow where the leg IK has them (1/s), an unhurried figure's
-   *  (`calmLegs.ts`); null, at once */
-  constructor(private readonly j: Joints, calm: Calm | null = null) {
+  /** `feet`: how far each reaches from its ankle, its shoes on; `calm`: how quickly its feet and its body follow where
+   *  the leg IK has them (1/s), an unhurried figure's (`calmLegs.ts`); null, at once */
+  constructor(private readonly j: Joints, feet: FootShape, calm: Calm | null = null) {
     this.calmLegs = calm && new CalmLegs(j, calm);
+    shoe(j, feet);
     this.legs = new LegIK(j);
-    this.legs.measureFeet();
     this.legLong = legLength({ joints: j, root: j.root });
   }
 

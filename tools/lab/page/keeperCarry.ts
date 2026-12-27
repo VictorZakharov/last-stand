@@ -1,7 +1,7 @@
 // Victor's review of #1062, as the player sees it and measured (`lab tavern --looks --moments carry`): a mug
 // left dirty on the long table's side, as a hero's put down by its bench, collected by the keeper ("Lets fix this": he
 // bent right over the table from beyond its bench, his free arm hanging out palm up) and carried to the tub, read every
-// frame by the carry's measure (`carrySeen.ts`: his apron against his legs, his hands' turns back), pictured at the
+// frame by the carry's measure (`carrySeen.ts`: his hands' turns back), pictured at the
 // angle of Victor's own picture and in strips from before and beside him as he walks.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Tile } from './lab';

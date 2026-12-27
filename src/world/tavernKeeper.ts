@@ -31,7 +31,7 @@ import { anchorLabel, floatText, promptArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { particles, col } from '../fx/particles';
 import { GRIPS, keeperSteps, KEEPER_STANCE_HALF, KEEPER_STEADY, type FootSpot, type HandGoal, type Keeper, type KeeperPose, restingAt } from '../entities/models/keeper';
-import { FOOT_BALL, FOOT_LAGS, footShape } from '../entities/models/ik';
+import { FOOT_BALL, FOOT_LAGS } from '../entities/models/ik';
 import { buildMug, setMugBrew, setMugFill, MUG } from '../entities/models/flask';
 import { fistAxisLocal } from '../entities/models/hands';
 import {
@@ -3039,13 +3039,12 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     }
     return { x: me.x + width * cx, z: me.z + width * cz, yaw: facing };
   };
-  /** the length from his ankle to the ball of his boot (m), read off his boots once */
-  let bootBall = 0;
+  /** the length from his ankle to the ball of his foot (m), as a foot with no shoe to read is taken to be */
+  const bootBall = 0.14 * FOOT_BALL;
   /** Where a planted boot's ankle (`at`, room m, turned `yaw`) comes to as it turns on its ball after his hips to face
    *  `facing`, as far as his legs turn it (`FOOT_LAGS`): the ankle swings round the ball towards the other boot's
    *  landing place. Left out, a quarter turn's second boot landed 8.8 cm from the first (`lab tavern`, #1689). */
   const turnedOnBall = (at: Vec3, yaw: number, facing: number): { x: number; z: number } => {
-    bootBall ||= footShape(keeper!.joints.ankleL, keeper!.root).toe * FOOT_BALL;
     const now = inRoomYaw(yaw), off = Math.atan2(Math.sin(facing - now), Math.cos(facing - now));
     const turned = now + Math.sign(off) * Math.max(0, Math.abs(off) - FOOT_LAGS);
     return { x: at.x + bootBall * (Math.sin(now) - Math.sin(turned)), z: at.z + bootBall * (Math.cos(now) - Math.cos(turned)) };

@@ -4,7 +4,7 @@
 // village or goes straight into battle pays zero worker, shader, or memory cost.
 import { G } from '../../../state';
 import { markRoom } from '../../../world/roomMarks';
-import { BODIES, finenesses, grownHead, GROWING, openAhead, type Fineness, type GrownHead } from './growing';
+import { finenesses, grownHead, GROWING, openAhead, type Fineness, type GrownHead } from './growing';
 import { MET, type LookGroup, type Who } from './who';
 
 /** how often it's asked whether he wears all that the level the game plays at draws (s) */
@@ -16,8 +16,8 @@ function inOrder(): Fineness[] {
   return SOONEST_FIRST.filter((fineness) => now.includes(fineness));
 }
 
-/** the shader groups `who` is drawn with */
-const groupsFor = (who: Who): readonly LookGroup[] => (BODIES.has(who) ? [...MET[who].groups, 2, 9] : MET[who].groups);
+/** the shader groups `who` is drawn with: his head's, his clothes' and his hands' */
+const groupsFor = (who: Who): readonly LookGroup[] => [...MET[who].groups, 2, 9];
 /** shader groups compiled so far this visit */
 const compiledGroups = new Set<LookGroup>();
 const groupsCompiled = (groups: readonly LookGroup[]): boolean => groups.every((g) => compiledGroups.has(g));

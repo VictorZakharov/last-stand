@@ -10,10 +10,8 @@ place, never at the end.
   between the two is left out of what a gem changes (`steadyFrame`). Its pictures are read off the frame drawn from
   that camera (`pictureBowl`): `lab.screen` steps frames first, and the game's camera went back behind the hero, every
   picture the dark room.
-- `odoHands.ts`, `odoLedger.ts`: a hand's skin is posed as it's drawn, by dual quaternions (`dualSkinned`, `dqsBlend`'s
-  sum): a `Vec4` sum must start at `(0, 0, 0, 0)`, as its constructor's w is 1, and with the dual part's w off by one
-  every point read 1.6 m off its hand. Each point is checked to lie on its hand (`SKIN_REACH`), which caught it; with it
-  read so, nothing reached the ledger and the read passed. A point is judged by its least way out of the ledger's
+- `odoHands.ts`, `odoLedger.ts`: a hand's skin is his grown body's (`skinOfHand`), each point in the frame of the bone
+  that carries it. A point is judged by its least way out of the ledger's
   solids (`ledgerDepth`), not straight down: a fingertip squaring the book's fore-edge, a millimetre inside it, read
   10 mm into the pages.
 - `odoPosture.ts`: his eyes are read on the jar he reaches for alone: the one his left hand is sent to, his hand empty

@@ -4,7 +4,7 @@ One command of the lab in full, moved here from [`COMMANDS.md`](../COMMANDS.md) 
 options every command takes) for its size.
 
 `tavern`: the tavern's keeper, his mugs and his ale (`page/tavern.ts`, `page/keeperWatch.ts`, `page/keeperGait.ts`,
-`page/keeperShirt.ts`, `page/keeperBoost.ts`, `page/takeAle.ts`, `page/tavernEyes.ts`; `src/world/tavernKeeper.ts`,
+`page/keeperBoost.ts`, `page/takeAle.ts`, `page/tavernEyes.ts`; `src/world/tavernKeeper.ts`,
 `src/game/mugs.ts`, `src/game/aleBoost.ts`, `src/entities/models/keeper.ts`,
 `src/entities/models/flask.ts`, `src/combat/skills/ale.ts`), any `--class`.
 
@@ -220,11 +220,8 @@ before him, the set-down, and the first person's. The sheet comes in pages (`she
 **Round 3's additions.** Sat on the bar stool nearest the tap (as `lab sit` lets him sit idle), ale asked from it, its
 mug taken up and drunk: he must stay sat from the ask to the drink's end. The ale's boost read after the drinks
 (`keeperBoost.ts`): waiting, x1 in the village, x1.05 as a run begins and through 4 waves, x1 after the 5th, x1.05 again
-after a fresh ale once that run is over. His shirt's stripes across its seams (the chest's over the belly's, the
-collar's over the chest's) read every 20 frames all day by rays either side (`keeperShirt.ts`): at most a tenth of a
-repeat apart. His walk (`keeperGait.ts`) and his arms and tools against his body (`keeperWatch.ts`'s `LimbsClear`).
-`--canary` adds the belly's piece of his shirt shifted a third round and a second ale stacked on the first; each of
-its seven plants must be caught.
+after a fresh ale once that run is over. His walk (`keeperGait.ts`) and his arms and tools against his body (`keeperWatch.ts`'s `LimbsClear`).
+`--canary` adds a second ale stacked on the first; each of its plants must be caught.
 
 **Round 4's follow-ups.** Sat on the bar stool, his ale is drunk three times: from above (the screen as the player sees
 it at two-thirds of the drink, `sat-at-the-bar`, and close from either side), over the shoulder and through the eyes;

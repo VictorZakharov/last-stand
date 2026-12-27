@@ -7,7 +7,7 @@
 // hands back where they were (`holdPlant.offCentre`), read at the same moment.
 import { Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
-import type { Hand } from '../../../src/entities/models/hands';
+import type { HandJoints } from '../../../src/entities/models/hands';
 import { G } from '../../../src/state';
 import { goTo } from '../../../src/game/village';
 import { leaveStudy, studying } from '../../../src/game/study';
@@ -47,7 +47,7 @@ const beat = (): string => {
 };
 
 /** `hand`'s palm's middle (world): the mean of its wrist and its fingers' roots, as drawn. */
-function palmMiddle(hand: Hand): Vec3 {
+function palmMiddle(hand: HandJoints): Vec3 {
   hand.vis.updateWorldMatrix(true, true);
   const middle = at(hand.vis);
   for (const digit of hand.f) middle.add(at(digit.j[0]));
@@ -55,13 +55,13 @@ function palmMiddle(hand: Hand): Vec3 {
 }
 
 /** `hand`'s palm's middle along `open`'s lines (its own frame: the spine at 0, his left the -x half). */
-function alongLines(hand: Hand, open: Node): number {
+function alongLines(hand: HandJoints, open: Node): number {
   open.updateMatrixWorld(true);
   return open.worldToLocal(palmMiddle(hand)).x;
 }
 
 /** Where `hand` is across `open` (its x the book's lines, its spine at x 0, a half `OPEN_SIZE.x / 2` wide). */
-function acrossOf(hand: Hand, open: Node): Across {
+function acrossOf(hand: HandJoints, open: Node): Across {
   const x = alongLines(hand, open);
   return { share: Math.abs(x) / (OPEN_SIZE.x / 2), side: x < 0 ? 'left' : 'right' };
 }
@@ -90,7 +90,7 @@ function judged(who: string, hands: Across[], problems: string[]): string {
 }
 
 /** Each of `hands` (left, right) across `open`, read every few frames over the read, page turns (`turning`) left out. */
-async function readOver(lab: Lab, hands: () => Hand[], open: Node,
+async function readOver(lab: Lab, hands: () => HandJoints[], open: Node,
   turning: () => boolean): Promise<Across[]> {
   const reads: Across[][] = [];
   for (let frame = 0; frame < READ.frames; frame += READ.every) {
@@ -102,7 +102,7 @@ async function readOver(lab: Lab, hands: () => Hand[], open: Node,
 }
 
 /** Its canary: the hands put back where they were and read once at the same moment (after a frame to pose them). */
-async function canaryCaught(lab: Lab, who: string, hands: () => Hand[], open: Node, lines: string[],
+async function canaryCaught(lab: Lab, who: string, hands: () => HandJoints[], open: Node, lines: string[],
   problems: string[]): Promise<void> {
   holdPlant.offCentre = true;
   try {
@@ -134,7 +134,7 @@ async function heroHands(lab: Lab, begin: () => boolean, lines: string[], proble
   }, WAIT, 'never came to read');
   await lab.step(READ.settle);
   const k = G.player.slot % 4, open = study.open[k], model = G.player.model;
-  const hands = (): Hand[] => [model.hands!.L, model.hands!.R];
+  const hands = (): HandJoints[] => [model.hands!.L, model.hands!.R];
   const turning = (): boolean => (readerOf(G.player)?.act.reachR ?? 1) < 0.99 || !open.visible;
   const mean = await readOver(lab, hands, open, turning);
   lines.push(judged(`the hero (${G.player.cls.id})`, mean, problems));
@@ -176,7 +176,7 @@ async function hollisHands(lab: Lab, lines: string[], problems: string[], canary
   await lab.until(() => rounds.doing === 'reading a book standing', WAIT, 'Hollis never read a book standing');
   await lab.step(READ.settle);
   // (his hands found by side: his list's order isn't the hero's)
-  const sorted = (): Hand[] => [...scholar.hands].sort((a, b) => alongLines(a, open) - alongLines(b, open));
+  const sorted = (): HandJoints[] => [...scholar.hands].sort((a, b) => alongLines(a, open) - alongLines(b, open));
   const reading = (): boolean => rounds.doing !== 'reading a book standing';
   const mean = await readOver(lab, sorted, open, reading);
   lines.push(judged('Hollis', mean, problems));

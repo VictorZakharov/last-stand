@@ -7,7 +7,7 @@
 import { Euler, Quat, Vec3 } from '../../engine/api/index.ts';
 import { tunable } from '../../core/tuning';
 import { clamp } from '../../util';
-import { GRIP_GAP, hold, poseHand, SLANT, THUMB_ROLL, type Digit, type Hand } from './hands';
+import { GRIP_GAP, hold, poseHand, SLANT, THUMB_ROLL, type Digit, type HandJoints } from './hands';
 import { MUG } from './mugDetail';
 
 /** `on` 0 closes his hands as the heroes' (a canary's). `crosses`: how far down the hand from its wrist a handle square across it runs, and `slides` how much further for a
@@ -146,7 +146,7 @@ class ThumbRound {
   private readonly web = new Vec3();
   private readonly unbound = new Quat();
 
-  constructor(private readonly hand: Hand, private readonly handle: Across, private readonly fingers: readonly Chain[], from: readonly number[]) {
+  constructor(private readonly hand: HandJoints, private readonly handle: Across, private readonly fingers: readonly Chain[], from: readonly number[]) {
     this.at = from.slice();
     const s = hand.s, over = STICK.across;
     lies(this.rest, s, over, 0);
@@ -240,7 +240,7 @@ let tuned = '';
 export const SOLVED_LATE = new Set<string>();
 
 /** `h` closed on a handle of radius `r` (its own units) at the `k`th of the slants, solved `ahead` or as it's held. */
-function closedAt(h: Hand, r: number, k: number, ahead = false): Closed {
+function closedAt(h: HandJoints, r: number, k: number, ahead = false): Closed {
   const now = import.meta.env?.DEV ? JSON.stringify(STICK) : '';
   if (now !== tuned) closings.clear();
   tuned = now;
@@ -258,7 +258,7 @@ function closedAt(h: Hand, r: number, k: number, ahead = false): Closed {
 /** his thumb as its solve begins: across the palm, its joints a little bent */
 const THUMB_FROM = [0, 0, 0, 0.3, 0.3];
 
-function solve(h: Hand, handle: Across, from: readonly number[]): Closed {
+function solve(h: HandJoints, handle: Across, from: readonly number[]): Closed {
   const fingers = h.f.map((finger) => closed(finger, handle).map((bend) => new Quat().setFromAxisAngle(AXES[0], bend)));
   const near = fingers.slice(0, 3).map((turns, i) => chain(h.f[i], turns, newChain()));
   const thumb = new ThumbRound(h, handle, near, from).solve();
@@ -267,7 +267,7 @@ function solve(h: Hand, handle: Across, from: readonly number[]): Closed {
 
 /** Every closing of a hand on handles of the radii `rs` (m) solved ahead, one a step, each after the one it's solved on
  *  from (square across first, then outwards). */
-export function* readySticks(h: Hand, rs: readonly number[]): Generator<void, void, undefined> {
+export function* readySticks(h: HandJoints, rs: readonly number[]): Generator<void, void, undefined> {
   for (const r of [...rs, STICK.opened]) {
     for (let n = 0; n < SLANTS; n++) {
       const square = (SLANTS - 1) / 2, out = Math.ceil(n / 2);
@@ -278,12 +278,12 @@ export function* readySticks(h: Hand, rs: readonly number[]): Generator<void, vo
 }
 
 /** The way what `h` last closed on runs through its fist, in the hand's own frame (unit; either way along it). */
-export const fistWay = ({ slants = 0 }: Hand, out: Vec3): Vec3 => out.set(Math.cos(slants), -Math.sin(slants), 0);
+export const fistWay = ({ slants = 0 }: HandJoints, out: Vec3): Vec3 => out.set(Math.cos(slants), -Math.sin(slants), 0);
 
 /** Close the hand round a stick of radius `r` along `dir` (world), held `slant` across the palm: turned on its wrist as
- *  `hold` turns it, its fingers and thumb closed on it, and where the stick runs through it noted (`Hand.crosses`, for
+ *  `hold` turns it, its fingers and thumb closed on it, and where the stick runs through it noted (`HandJoints.crosses`, for
  *  `seatHeld` and `fistAxisLocal`). */
-export function holdStick(h: Hand, dir: Vec3, r: number, slant = 0): void {
+export function holdStick(h: HandJoints, dir: Vec3, r: number, slant = 0): void {
   hold(h, dir, r, undefined, slant);
   closeOnStick(h, r, slant);
 }
@@ -297,13 +297,13 @@ const WIDEST = MUG.gripR;
  *  wide as a mug's. Its thumb laid along the palm as an idle hand's went 4 cm through a mug as he came to it, and its
  *  little finger, nearly straight, through a leant one; opened for the broom as wide as for a mug, his thumb swung so
  *  far out that the skin beside it stood off his hand as a fin. */
-export function openForStick(h: Hand, slant: number, r: number): void {
+export function openForStick(h: HandJoints, slant: number, r: number): void {
   poseHand(h, 0.5, 0.14, 0, 0, 0);
   if (STICK.on) digitsRound(h, r < WIDEST ? WIDEST : STICK.opened, slant);
 }
 
 /** `h`'s fingers and thumb closed on a stick of radius `r` lying `slant` across its palm, its wrist left as it is. */
-export function closeOnStick(h: Hand, r: number, slant: number): void {
+export function closeOnStick(h: HandJoints, r: number, slant: number): void {
   h.slants = slant;
   if (!STICK.on) {
     h.crosses = undefined;
@@ -314,7 +314,7 @@ export function closeOnStick(h: Hand, r: number, slant: number): void {
 }
 
 /** `h`'s fingers and thumb turned as they close round `r` lying `slant` across its palm. */
-function digitsRound(h: Hand, r: number, slant: number): void {
+function digitsRound(h: HandJoints, r: number, slant: number): void {
   const [from, to, share] = besideSlant(h, r, slant);
   [...h.f, h.thumb].forEach((digit, i) => {
     digit.j.forEach((joint, n) => { joint.quaternion.copy(from[i][n]).slerp(to[i][n], share); });
@@ -322,7 +322,7 @@ function digitsRound(h: Hand, r: number, slant: number): void {
 }
 
 /** The closings of `h` round `r` at the solved slants either side of `slant`, and how far it is between them. */
-function besideSlant(h: Hand, r: number, slant: number): [Closed['digits'], Closed['digits'], number] {
+function besideSlant(h: HandJoints, r: number, slant: number): [Closed['digits'], Closed['digits'], number] {
   const at = clamp((slant / SLANT + 1) / 2, 0, 1) * (SLANTS - 1), k = Math.min(SLANTS - 2, Math.floor(at));
   return [closedAt(h, r / h.vis.scale.x, k).digits, closedAt(h, r / h.vis.scale.x, k + 1).digits, at - k];
 }

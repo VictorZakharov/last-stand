@@ -23,7 +23,9 @@ import { pbrMaterialMaps, skin as skinMaps } from '../../core/textures';
 import type { JointPoint } from './armor';
 
 export interface Digit { j: Node[]; len: number[]; /** its radius (half its depth, which a grip wraps) */ r: number }
-export interface Hand {
+/** A hand as what poses it reads it: its joints alone. All a villager has of the rig's (`jointsOf`): what's seen is the
+ *  hand of the body made for him, bent as these are (person/dressed.ts). */
+export interface HandJoints {
   /** the posed hand, a child of the rig's hand joint (turned into a grip by `hold`) */
   vis: Node;
   f: Digit[]; thumb: Digit;
@@ -31,6 +33,15 @@ export interface Hand {
   s: number;
   /** its build (`build.ts`): its digits' widths, its palm's breadth and depth */
   build: HandBuild;
+  /** how far down it from its wrist the handle it last closed on runs across its middle (its own units), where that isn't
+   *  `hold`'s own place (stickGrip.ts) */
+  crosses?: number;
+  /** and how it leant across the palm there (rad, `hold`'s `slant`; stickGrip.ts) */
+  slants?: number;
+}
+
+/** A hero's hand: those joints, and what's drawn on them. */
+export interface Hand extends HandJoints {
   /** what it was built of (`buildHand`'s), for a copy of it (`handLike`) */
   made: { glove: Material; skin: Material; bareSkin?: Material; k: number; finish?: (h: Hand) => void };
   /** its meshes, each with a copy of its material of its own (skinned): the skin the glove leaves bare (all of it for
@@ -43,12 +54,9 @@ export interface Hand {
   /** a fighter's hand's bare skin and nails sculpted shut in its fist (`HandBuild.fist`), shown in place of the open
    *  ones while its fist is (`on`: `closeFist` shuts it, any other pose opens it) */
   shut?: { skin: SkinnedMesh; nails: SkinnedMesh; on: boolean };
-  /** how far down it from its wrist the handle it last closed on runs across its middle (its own units), where that isn't
-   *  `hold`'s own place (stickGrip.ts) */
-  crosses?: number;
-  /** and how it leant across the palm there (rad, `hold`'s `slant`; stickGrip.ts) */
-  slants?: number;
 }
+/** Whether anything is drawn on it. */
+const isDrawn = (h: HandJoints): h is Hand => 'skin' in h;
 
 /** A digit's place and size: its root joint's place in the hand (u across towards the thumb, y down the hand, z out of
  *  its back), its segments' lengths, and its half-width at its root. */
@@ -323,6 +331,16 @@ export async function preloadHands(coarse = false): Promise<void> {
   await Promise.all([...sides, simplifier]);
 }
 
+/** A hand's joints on the rig's hand joint, with nothing drawn on them: `s` +1 left, -1 right, `k` its scale. */
+export function jointsOf(hand: Node, s: number, k = 1, build: HandBuild = PLAIN): HandJoints {
+  const vis = joint(hand);
+  vis.scale.setScalar(k);
+  // (the hand as it's drawn, which the body's measures read: `hold` turns it on the joint, which is only the wrist.
+  // Found by its meshes' mark, the wrist was read off the joint once they were sculpted: anatomy.ts `drawnHand`)
+  vis.userData.drawnHand = true;
+  return { vis, f: FINGERS.map((spec) => digitOn(vis, s, spec, build)), thumb: digitOn(vis, s, THUMB, build), s, build };
+}
+
 /**
  * Build a hand on the rig's hand joint (forearm along -Y; the palm faces -Z, so a finger curls with +X
  * rotation; `s` +1 left, -1 right, the thumb on the inner side). `glove` covers the palm and first
@@ -331,14 +349,8 @@ export async function preloadHands(coarse = false): Promise<void> {
  */
 export function buildHand(hand: Node, s: number, glove: Material, skin: Material, k = 1,
   bareSkin?: Material, build: HandBuild = PLAIN, finish?: (h: Hand) => void): Hand {
-  const vis = joint(hand);
-  vis.scale.setScalar(k);
-  // (the hand as it's drawn, which the body's measures read: `hold` turns it on the joint, which is only the wrist.
-  // Found by its meshes' mark, the wrist was read off the joint once they were sculpted: anatomy.ts `drawnHand`)
-  vis.userData.drawnHand = true;
-  const f = FINGERS.map((spec) => digitOn(vis, s, spec, build));
-  const thumb = digitOn(vis, s, THUMB, build);
-  const h = { vis, f, thumb, s, build, made: { glove, skin, bareSkin, k, finish } } as Hand;
+  const joints = jointsOf(hand, s, k, build), { vis, f, thumb } = joints;
+  const h = { ...joints, made: { glove, skin, bareSkin, k, finish } } as Hand;
   // bound to its joints as it was sculpted
   poseToSculpt(h, false);
   const shape = sculpted(h);
@@ -409,7 +421,8 @@ export function drawnSkin(h: Hand): SkinnedMesh {
 
 /** A fighter's bare hand shown shut in its fist (`on`), or open: its sculpt shut in place of its open one. A gloved
  *  hand, or one with no sculpt shut, keeps its own. */
-export function shut(h: Hand, on: boolean): void {
+export function shut(h: HandJoints, on: boolean): void {
+  if (!isDrawn(h)) return;
   if (!on) {
     fistCore(h, null);
     // (its fingers' roots back where a fist's drop took them from, `fistRoot`)
@@ -452,7 +465,7 @@ export function bare(h: Hand, on: boolean): void {
 /** The hand as capsules from its own joints, each `[from, to, radius]` (what a skirt keeps clear of, `SkirtLimbs`): its palm's
  *  two edges, its index, middle and little fingers and its thumb (one capsule down the wrist missed the palm and the curled
  *  fingers; without the middle finger, the longest, a relaxed hand's fingertips went into the robe beside it) */
-export function handCapsules(h: Hand): [JointPoint, JointPoint, number][] {
+export function handCapsules(h: HandJoints): [JointPoint, JointPoint, number][] {
   const end = (o: Node, x = 0, y = 0): JointPoint => [o, new Vec3(x, y, 0)], tip = (d: Digit): JointPoint => end(d.j[d.j.length - 1], 0, -d.len[d.len.length - 1]);
   const [ix, md, , lt] = h.f, edge = (d: Digit): [JointPoint, JointPoint, number] => [end(h.vis, d.j[0].position.x * 0.9, -0.025), end(d.j[0]), 0.02];
   return [edge(ix), edge(lt), ...[ix, md, lt, h.thumb].flatMap((d) => [[end(d.j[0]), end(d.j[1]), d.r], [end(d.j[1]), tip(d), d.r]] as [JointPoint, JointPoint, number][])];
@@ -468,9 +481,9 @@ export function handCapsules(h: Hand): [JointPoint, JointPoint, number][] {
  *  the hand. Unturned, its nail faced the fingers and it bent away from the palm (from play, of the nail: "should
  *  be positioned differently", #425) */
 export const THUMB_ROLL = -1.3;
-export function poseHand(h: Hand, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
+export function poseHand(h: HandJoints, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
   shut(h, false);
-  if (h.build.fist) shadeShut(h, false);
+  if (h.build.fist && isDrawn(h)) shadeShut(h, false);
   h.vis.position.set(0, 0, 0); h.vis.quaternion.identity();
   const s = h.s;
   h.f.forEach((f, i) => {
@@ -495,7 +508,7 @@ export function poseHand(h: Hand, curl: number, spread: number, point = 0, t = 0
  * finger is curled till its own pad lies on the far face (one curl for all, the little finger stood off the board as
  * the middle one pressed into it).
  */
-export function pinch(h: Hand, board: number, thick: number, end: number): void {
+export function pinch(h: HandJoints, board: number, thick: number, end: number): void {
   layFlat(h, board);
   const k = h.vis.scale.x, t = h.thumb, root = t.j[0].position;
   // (where it goes round: past the end by its own round and a hair, at the near face's level, its pad on it)
@@ -535,7 +548,7 @@ const PINCH_CURL = 0.04;
  * `slant` (rad) turns the board about the hand's length through the thumb's root, a sheet's edge held there
  * (`sheetHold.ts`): laid on the palm's plane, the fingers furthest from the edge of a sheet turned so went through it.
  */
-export function layFlat(h: Hand, board: number, slant = 0): void {
+export function layFlat(h: HandJoints, board: number, slant = 0): void {
   poseHand(h, PINCH_CURL, 0.12);
   const k = h.vis.scale.x, edge = h.thumb.j[0].position;
   const normal = _x.set(Math.sin(slant), 0, Math.cos(slant));
@@ -551,7 +564,7 @@ export interface Board { at: Vec3; normal: Vec3 }
  * board's face. Laid on a board a fixed way before the palm, as the open book rose to be read and his hands came after
  * it, the board wasn't where the palm's aim had it and his fingertips went 16 mm into its cover.
  */
-export function layOn(h: Hand, board: Board): void {
+export function layOn(h: HandJoints, board: Board): void {
   poseHand(h, PINCH_CURL, 0.12);
   h.vis.updateWorldMatrix(true, false);
   _m.copy(h.vis.matrixWorld).invert();
@@ -565,7 +578,7 @@ export function layOn(h: Hand, board: Board): void {
  * none of it lies in it: a hand at rest tucks its thumb under the palm, and laid on the open book as it rose, the thumb
  * went 6.5 mm into its cover.
  */
-function thumbOff(h: Hand, normal: Vec3, level: number): void {
+function thumbOff(h: HandJoints, normal: Vec3, level: number): void {
   const t = h.thumb, root = t.j[0], rest = _q.copy(root.quaternion);
   const into = () => {
     root.updateMatrixWorld(true);
@@ -609,7 +622,7 @@ function curlOnto(f: Digit, way: Vec3, level: number): void {
 
 /** The thumb swung across the palm by `tc` as the hand closes, and in from the side (held out at the open hand's 43
  *  degrees, a fist's thumb stood off the fingers, a loop in the air). */
-function thumbAcross(h: Hand, tc: number, spread: number): void {
+function thumbAcross(h: HandJoints, tc: number, spread: number): void {
   const s = h.s;
   h.thumb.j[0].rotation.set(0.25 + tc * 0.45, s * (0.3 + tc * 0.5), -s * (0.75 - spread * 0.45 - tc * 0.4));
   h.thumb.j[0].rotateY(s * THUMB_ROLL);
@@ -627,7 +640,7 @@ function thumbAcross(h: Hand, tc: number, spread: number): void {
  * it stood off the fingers (an adversarial review); `poseHand`'s fist bends the knuckles 0.8 of its curl alone, the
  * fingers hooked from the side.
  */
-export function clench(h: Hand, bends: readonly number[], thumb: number): void {
+export function clench(h: HandJoints, bends: readonly number[], thumb: number): void {
   shut(h, false);
   h.f.forEach((f, i) => {
     const more = 1 + 0.04 * i;
@@ -1391,9 +1404,9 @@ export const SLANT = 0.44;
 /** where a held handle's axis runs across the hand (its own space): against the lower palm and the knuckles */
 const GRIP_Y = -0.092;
 export const GRIP_GAP = 0.011;
-const crossesOf = (h: Hand): number => (h.crosses === undefined ? GRIP_Y : -h.crosses);
+const crossesOf = (h: HandJoints): number => (h.crosses === undefined ? GRIP_Y : -h.crosses);
 /** how far down the hand from its wrist a handle it holds runs across it (the hand joint's units) */
-export const fistLength = (h: Hand) => -GRIP_Y * h.vis.scale.x;
+export const fistLength = (h: HandJoints) => -GRIP_Y * h.vis.scale.x;
 /** how far a finger joint bends at most */
 const BEND = 1.65;
 /** the thumb wraps a little clear of the handle, over the fingers' ends */
@@ -1435,9 +1448,9 @@ export interface Round { radiusAt: (x: number) => number; r: number; cy: number;
  * only as far as its round at its own place along it (a belly narrows above and below its widest), the thumb from the
  * other side. The hand's turn on its wrist is left at rest. (`roundSeat` says where the round's axis runs.)
  */
-export function wrapRound(h: Hand, round: Round): void {
+export function wrapRound(h: HandJoints, round: Round): void {
   shut(h, false);
-  if (h.build.fist) shadeShut(h, false);
+  if (h.build.fist && isDrawn(h)) shadeShut(h, false);
   h.vis.position.set(0, 0, 0);
   h.vis.quaternion.identity();
   const k = h.vis.scale.x, cz = -(round.r / k + round.gap);
@@ -1447,7 +1460,7 @@ export function wrapRound(h: Hand, round: Round): void {
 }
 
 /** Where the axis of what `wrapRound` wraps runs, in the hand joint's frame. */
-export function roundSeat(h: Hand, round: Round, out: Vec3): Vec3 {
+export function roundSeat(h: HandJoints, round: Round, out: Vec3): Vec3 {
   const k = h.vis.scale.x;
   return out.set(0, round.cy, -(round.r / k + round.gap)).multiplyScalar(k);
 }
@@ -1459,7 +1472,7 @@ export function roundSeat(h: Hand, round: Round, out: Vec3): Vec3 {
  * `slant` turns the hand about its palm on the handle (rad): the handle runs diagonally across the palm, as a
  * real hand can hold it, which spares the wrist that much of its bend.
  */
-function fist(h: Hand, d: Vec3, up: Vec3, out: Quat, slant = 0): Quat {
+function fist(h: HandJoints, d: Vec3, up: Vec3, out: Quat, slant = 0): Quat {
   // across the palm: the handle (the thumb is on -s x); up the hand (+y): `up`, square to the handle
   _x.copy(d).multiplyScalar(-h.s);
   _y.copy(up).addScaledVector(_x, -_x.dot(up));
@@ -1472,12 +1485,12 @@ function fist(h: Hand, d: Vec3, up: Vec3, out: Quat, slant = 0): Quat {
 const Z = new Vec3(0, 0, 1), _q3 = new Quat();
 
 /** the turn `hold` gives the hand (`vis`, on its joint) round what `grip` holds (a child of the hand's joint, its +Y along the handle) with the hand's length along the forearm: known before the arm is posed */
-export function gripTurn(h: Hand, grip: Node, out: Quat, slant = 0): Quat {
+export function gripTurn(h: HandJoints, grip: Node, out: Quat, slant = 0): Quat {
   return fist(h, _d.set(0, 1, 0).applyQuaternion(grip.quaternion), _u.set(0, 1, 0), out, slant);
 }
 
 /** the fist's turn round a handle along `dir` with the hand's length towards `up` (both world), as `hold` turns it (world) */
-export function fistTurn(h: Hand, dir: Vec3, up: Vec3, out: Quat, slant = 0): Quat {
+export function fistTurn(h: HandJoints, dir: Vec3, up: Vec3, out: Quat, slant = 0): Quat {
   return fist(h, _d.copy(dir).normalize(), _u.copy(up).normalize(), out, slant);
 }
 
@@ -1490,13 +1503,13 @@ export function fistTurn(h: Hand, dir: Vec3, up: Vec3, out: Quat, slant = 0): Qu
  */
 /** A hand's fingers let go of what they're wrapped round by `by` (0 to 1: open), their bends eased towards straight:
  *  a fist loosened for a blade to swing round in it. */
-export function loosen(h: Hand, by: number, index = by): void {
+export function loosen(h: HandJoints, by: number, index = by): void {
   h.f.forEach((f, i) => {
     for (const j of f.j) j.rotation.x *= 1 - (i === 0 ? index : by);
   });
 }
 
-export function fistOn(h: Hand, handle: Node, r: number): { off: number; along: number; curl: number; across: number } {
+export function fistOn(h: HandJoints, handle: Node, r: number): { off: number; along: number; curl: number; across: number } {
   h.vis.updateWorldMatrix(true, false);
   const from = h.vis.localToWorld(_fa.set(0, crossesOf(h), -(r / h.vis.scale.x + GRIP_GAP))).sub(handle.getWorldPosition(_fc));
   const axis = _fb.set(0, 1, 0).transformDirection(handle.matrixWorld);
@@ -1511,14 +1524,14 @@ export function fistOn(h: Hand, handle: Node, r: number): { off: number; along: 
 }
 
 /** where the handle's axis runs through that fist, from its wrist (unscaled: the hand joint's own units) */
-function fistAxis(h: Hand, q: Quat, r: number, out: Vec3): Vec3 {
+function fistAxis(h: HandJoints, q: Quat, r: number, out: Vec3): Vec3 {
   const k = h.vis.scale.x;
   return out.set(0, crossesOf(h), -(r / k + GRIP_GAP)).multiplyScalar(k).applyQuaternion(q);
 }
 
 /** Where a handle of radius `r` runs through the fist, in the hand's own frame (`h.vis`'s: its palm its -z), as `hold` closes it
  *  (the point `seatHeld` seats a held thing on). */
-export function fistAxisLocal(h: Hand, r: number, out: Vec3): Vec3 {
+export function fistAxisLocal(h: HandJoints, r: number, out: Vec3): Vec3 {
   return out.set(0, crossesOf(h), -(r / h.vis.scale.x + GRIP_GAP));
 }
 
@@ -1527,12 +1540,12 @@ export function fistAxisLocal(h: Hand, r: number, out: Vec3): Vec3 {
  * handle, its origin where the hand holds it) moves so the handle runs through the palm of the hand on
  * the wrist, its length along the forearm. Call whenever the grip's turn changes.
  */
-export function seat(h: Hand, grip: Node, r: number, slant = 0): void {
+export function seat(h: HandJoints, grip: Node, r: number, slant = 0): void {
   fistAxis(h, fist(h, _d.set(0, 1, 0).applyQuaternion(grip.quaternion), _u.set(0, 1, 0), _q, slant), r, grip.position);
 }
 
 /** Seat a held thing in the fist as `hold` last closed it (after it): `grip`, a child of the hand's joint, on the fist's axis */
-export function seatHeld(h: Hand, grip: Node, r: number): void {
+export function seatHeld(h: HandJoints, grip: Node, r: number): void {
   fistAxis(h, h.vis.quaternion, r, grip.position);
 }
 
@@ -1541,7 +1554,7 @@ export function seatHeld(h: Hand, grip: Node, r: number): void {
  * handle of radius `r` along `dir` runs through the fist, the hand's length along `up` (world, towards
  * the wrist; the line from the grip to the shoulder, say). Put the wrist there and `hold` with the same `up` (and `slant`).
  */
-export function fistReach(h: Hand, dir: Vec3, up: Vec3, r: number, out: Vec3, slant = 0): Vec3 {
+export function fistReach(h: HandJoints, dir: Vec3, up: Vec3, r: number, out: Vec3, slant = 0): Vec3 {
   const hand = h.vis.parent!;
   hand.updateWorldMatrix(true, false);
   return fistAxis(h, fist(h, _d.copy(dir).normalize(), _u.copy(up).normalize(), _q, slant), r, out).multiplyScalar(_s.setFromMatrixScale(hand.matrixWorld).x);
@@ -1553,7 +1566,7 @@ export function fistReach(h: Hand, dir: Vec3, up: Vec3, r: number, out: Vec3, sl
  * forearm (or `up`, world), and the fingers and thumb wrap round it. Call after the arm is posed and the
  * model's world matrices are up to date.
  */
-export function hold(h: Hand, dir: Vec3, r: number, up?: Vec3, slant = 0): void {
+export function hold(h: HandJoints, dir: Vec3, r: number, up?: Vec3, slant = 0): void {
   shut(h, false);
   const hand = h.vis.parent!;
   hand.updateWorldMatrix(true, false);

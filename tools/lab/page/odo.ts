@@ -21,12 +21,11 @@ import type { Odo } from '../../../src/entities/models/merchant';
 import { BODY_COST } from '../../../src/entities/models/person/dressed';
 import type { OdoTask } from '../../../src/entities/models/odoLife';
 import { bodyShape, overlaps } from '../../../src/entities/models/anatomy';
-import { handCapsules, type Hand } from '../../../src/entities/models/hands';
+import { handCapsules, type HandJoints } from '../../../src/entities/models/hands';
 import { segmentDistance } from './geometry';
 import { slipOf } from './feet';
 import { faceRead } from './folkFaces';
 import { solePoints } from './soles';
-import { footShape } from '../../../src/entities/models/ik';
 import { toVillage } from './village';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import type { Waiting } from '../../../src/entities/models/odoLife';
@@ -180,7 +179,7 @@ function handsAimed(odo: Odo): string {
 }
 
 /** The capsules of `hand` in the world: each its two ends and its radius. */
-function capsulesOf(hand: Hand): [Vec3, Vec3, number][] {
+function capsulesOf(hand: HandJoints): [Vec3, Vec3, number][] {
   return handCapsules(hand).map(([[ja, pa], [jb, pb], r]) => {
     const capsule: [Vec3, Vec3, number] = [
       ja.localToWorld(pa.clone()), jb.localToWorld(pb.clone()), r,
@@ -190,7 +189,7 @@ function capsulesOf(hand: Hand): [Vec3, Vec3, number][] {
 }
 
 /** How far the segment a to b (`r` thick) goes into any of `hands`' capsules. */
-function intoHands(hands: Hand[], a: Vec3, b: Vec3, r: number): number {
+function intoHands(hands: HandJoints[], a: Vec3, b: Vec3, r: number): number {
   let depth = 0;
   for (const hand of hands) {
     for (const [ca, cb, cr] of capsulesOf(hand)) depth = Math.max(depth, cr + r - segmentDistance(a, b, ca, cb));
@@ -311,7 +310,7 @@ function watch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
   const ankles = [odo.root.getObjectByName('odo ankleL')!, odo.root.getObjectByName('odo ankleR')!];
   // (each sole's points this frame and the last: a slip is the least any point on the floor moved, `slipOf`, as `lab
   // feet` reads the heroes': by the ankle, a foot turning on its ball read as a slide)
-  const shapes = ankles.map((ankle) => footShape(ankle, odo.root));
+  const shapes = odo.legs.measureFeet();
   let soles: Vec3[][] = [[], []];
   const stood = [false, false];
   const now = new Vec3();

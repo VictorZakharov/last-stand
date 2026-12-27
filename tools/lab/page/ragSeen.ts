@@ -8,7 +8,7 @@
 import { Box3, boundsOf, Node, Vec3 } from './sceneApi.ts';
 import { BACK, BAR } from '../../../src/data/tavern';
 import { pastEdge, TABLE_TOPS, type TableTop } from '../../../src/world/tavernTables';
-import { RAG_TUCKED, type Keeper } from '../../../src/entities/models/keeper';
+import type { Keeper } from '../../../src/entities/models/keeper';
 
 /** the most of the bunch's height that may be inside a top under it (a share): past half, it's gone from sight */
 export const RAG_SUNK_MOST = 0.5;
@@ -92,7 +92,7 @@ export class RagWatch {
     this.tuckedWas = now;
     if (was === null || was === now) return;
     keeper.hands(this.beltHands);
-    const off = this.beltHands[1].distanceTo(keeper.joints.hips.localToWorld((keeper.tucksAt ?? RAG_TUCKED).clone()));
+    const off = this.beltHands[1].distanceTo(keeper.joints.hips.localToWorld(keeper.tucksAt.clone()));
     this.belt.see(off, () => `${now ? 'put to' : 'taken from'} it, ${doing}`);
   }
 

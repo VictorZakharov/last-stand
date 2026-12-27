@@ -6,7 +6,7 @@ import { PLAYERS, offDuty, type Villager } from '../../../src/chess/villagers';
 import { ChessGame, fromFen, squareAt, START_FEN } from '../../../src/chess/rules';
 import { useOf } from '../../../src/game/villageUses';
 import { BOARD, boardWorld, pieceOn, piecesMoving, chessTable, sideOf, showPosition } from '../../../src/world/chessTable';
-import type { Hand } from '../../../src/entities/models/hands';
+import type { HandJoints } from '../../../src/entities/models/hands';
 import { chessMatch, ghostPlays, moveMatch, myRating, playGhost, resignMatch } from '../../../src/net/chessMatch';
 import { GHOST_LEVEL_IDS } from '../../../src/chess/ghost';
 import { checkWisp, gripView, wispHand } from './uiWisp';
@@ -63,7 +63,7 @@ async function dragOpening(lab: Lab): Promise<void> {
 
 // Check the pads against the outer frame, including the chair-to-table
 // transition. Only the hand actually playing a move may cross it.
-function checkRestingHands(name: string, hands: readonly Hand[]) {
+function checkRestingHands(name: string, hands: readonly HandJoints[]) {
   const board = chessTable()!.board, edge = BOARD.sq * 4 + BOARD.frame;
   for (const h of hands) {
     for (const d of [...h.f, h.thumb]) {

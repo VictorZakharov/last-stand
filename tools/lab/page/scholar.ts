@@ -3,27 +3,22 @@
 // whole of it, the wrap included, as the game poses it: every joint's turn a frame (a snap is one turned further in a
 // frame than his moves ever turn one) and how far his head and his page-turning hand move over it (a loop that never
 // moved would be a statue); a hero stood near him looked up at, and looked away from once he walks off; talked to, the
-// hero held in his eye. His sleeves' cloth read against his table every frame of the loop: none of it through the
-// table's top (wide bells hung free from forearms laid on it went through it, from play); the page he turns against
+// hero held in his eye. What he wears read against his table through the loop: none of it out through the table's upper
+// face; the page he turns against
 // his book's two halves, at every frame of each turn, its landing included: none of it under either half's print (it
 // lifted out from under them, "1/4 of it is under another white piece", and landed through the book, from play), and
 // lying flat on the left half as it lands; the book's printed pages reaching the spine on both halves, the halves
 // meeting there ("fill in the pages... they should reach the middle"); his fingers on the page's outer edge while he
 // holds it ("he grabs it from thin air, there is nothing on the edges"); the page never through either hand, their
-// skinned meshes read against it each frame ("when he flips the page, it goes right through his hand"); his forearms
-// clothed from the elbow to the wrist all through the loop, never an empty bell with a hand at its end ("the wrists
-// are floating"); nothing on his table inside his sleeves, read against each sleeve's own rings as they're laid ("fix
-// weird spike sticking through his arm": his quill, in its inkwell under his forearm resting on the table); his fingertips
+// skin read against it each frame ("when he flips the page, it goes right through his hand"); his fingertips
 // resting on the book and the table, not sunk into them. Pictured at points of the
 // loop (reading, a page turned, the beard stroked, the spectacles pushed up, leaning in) from the front, each side,
 // above and over his shoulder, close up and as the player sees him. `--canary` jumps his loop forward mid-way, a snap
-// that must be found, reads his sleeves against a table 8 cm higher, which they must be found through, turns a page
+// that must be found, reads him against a table 5 cm lower, which he must be found out through, turns a page
 // from a spine 1 cm lower, which must be found under the book, draws the prints 2 cm back from the spine, a gap that
-// must be found, lands the page on his left hand as it rests, which must be found through it, and hides his
-// undersleeves, which must be found bare.
+// must be found, and lands the page on his left hand as it rests, which must be found through it.
 import {
-  DoubleSide, Euler, Geometry, InstancedMesh, LitMaterial, Mat4, Maths, Mesh, Node, Quat, Raycaster, shapes,
-  UnlitMaterial, Vec2, Vec3,
+  Euler, InstancedMesh, LitMaterial, Maths, Mesh, Node, Quat, shapes, Vec2, Vec3,
 } from './sceneApi.ts';
 import type { Lab, Pictured, Report, ViewName } from './lab';
 import { G } from '../../../src/state';
@@ -34,9 +29,9 @@ import { pageHeight } from '../../../src/entities/models/book';
 import { toVillage } from './village';
 import { DOOR_FRAMES, stand, useByE, viewAs } from './houses';
 import { holdThroughDoor } from './housesDoor';
-import { TABLE_INTO_MOST, TABLE_LOWERED, intoTable, outSaid, outThroughTop } from './scholarChair';
-import { COWL_GAP_MOST, COWL_INTO_MOST, cowlClearance, gripsSwept, roundsChecked, tasksFollowed } from './scholarRounds';
-import { INTO_BOOK_MOST, PAGE_FACING, SLEEVES_INTO_BOOK_MOST, bookRead, intoBook, pageFacing, turnedRound } from './bookHold';
+import { TABLE_LOWERED, intoTable, outSaid, outThroughTop } from './scholarChair';
+import { gripsSwept, roundsChecked, tasksFollowed } from './scholarRounds';
+import { INTO_BOOK_MOST, PAGE_FACING, bookRead, intoBook, pageFacing, turnedRound } from './bookHold';
 import { builtRoom } from './roomFrame';
 
 export interface ScholarOptions {
@@ -92,11 +87,6 @@ export const LOOKED = { at: 25, away: 35 };
 /** where the hero stands to talk to him as the player is pictured doing it (the room's frame): beside his table on its
  *  right, a step back, so the camera behind him sees the scholar's face ahead and to the left, within his reach */
 export const SEEN_FROM: [number, number] = [-1.6, 2.4];
-/** how far his sleeves' cloth may come below the table's top inside its edges (m), and how far below the top a point
- *  is still read as through it (further down, it's cloth hanging past the table's edge, under it) */
-const THROUGH = { most: 0.004, depth: 0.2 };
-/** the canary's table: this much higher than his (m) */
-const RAISED = 0.08;
 /** the canary's page: its spine this much lower (m), about where it was when it lifted from under the blocks */
 const LOWERED = 0.01;
 /** how far a fingertip's pad may sink into what it rests on (m) */
@@ -113,23 +103,6 @@ const DRAWN_BACK = 0.02;
 const THROUGH_HAND = 0.0015;
 /** the share of the page by its edge where he pinches it (thumb under, fingers over: not through it) */
 const PINCH = 0.88;
-/** how far from his forearm's axis something must stop each ray out from it (m): his forearm, its sleeve; a wide bell
- *  round it, empty, hides nothing, and his hand floated at its end */
-const FOREARM = 0.06;
-/** his sleeves' pieces, each a lathe of rings round its arm as laid (models/scholar.ts `sleeve`): what's inside one is
- *  in his arm. (Read as capsules round his arms, 7 cm round the forearm, the quill through the bell's side, spread wide
- *  on the table, read as clear of it) */
-const SLEEVES = /^scholar (sleeve|bell|undersleeve)$/;
-/** the canary's thing on his table: a quill stood up on it under the middle of his left forearm as it rests (where his
- *  quill once stood, by his book: fixed there, it went into the wide bell his forearm had, and missed the fitted
- *  sleeve that took its place), its foot on the table's top (m over the floor) */
-const QUILL_FOOT = 0.76;
-/** the rays out from each point along his forearm, and the points, from past the elbow to the wrist (shares of it) */
-const ROUND = 8;
-const ALONG_ARM = [0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.97];
-/** what clothes a forearm: a sleeve's pieces (not the bell's lining: it's the bell's) */
-const CLOTHES = /undersleeve|sleeve$|bell$/;
-
 /** a page turn of his loop (s, from and to: `BEATS.turnA` in the model) */
 const BEATS_TURN = [20, 24.5] as const;
 /** what's pictured at each point of the loop */
@@ -147,35 +120,6 @@ export function jointsOf(s: Scholar): Node[] {
   const out: Node[] = [];
   s.root.traverse((o) => { if (!(o as Mesh).isMesh && !GROWN_BONE.test(o.name)) out.push(o); });
   return out;
-}
-
-/** Whether he's seen in the clothes he's built with: under the body grown for him they're hidden, and no longer follow
- *  him, so nothing is read of them then. */
-export const inBuiltClothes = (s: Scholar): boolean => !s.worn?.dressed;
-/** said of what's read of them then */
-export const BUILT_HIDDEN = '; his cowl, hood, sleeves and robe are those he was built with, hidden, and held to nothing';
-
-/** His sleeves' cloth (the upper sleeves, the bells, their linings and cuffs), as posed now: how deep its deepest point
- *  inside the table's edges is below its top (m, 0 for none), and which mesh, with the table raised by `raise`. */
-function throughTable(s: Scholar, raise = 0): { depth: number; mesh: string } {
-  const { x0, x1, z0, z1, top } = s.table, p = new Vec3(), toRoot = new Mat4();
-  const height = top + raise, inset = 0.01;
-  s.root.updateMatrixWorld(true);
-  const rootInverse = s.root.matrixWorld.clone().invert();
-  let depth = 0, mesh = '';
-  for (const m of s.parts) {
-    // (the sleeves he wears sat: the standing set is hidden while he sits at it)
-    if (!/sleeve|bell|lining|cuff/.test(m.name) || / standing$/.test(m.name)) continue;
-    toRoot.multiplyMatrices(rootInverse, m.matrixWorld);
-    const at = m.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) {
-      p.fromBufferAttribute(at, i).applyMatrix4(toRoot);
-      if (p.x < x0 + inset || p.x > x1 - inset || p.z < z0 + inset || p.z > z1 - inset) continue;
-      const below = height - p.y;
-      if (below > depth && below < THROUGH.depth) { depth = below; mesh = m.name; }
-    }
-  }
-  return { depth, mesh };
 }
 
 /** How far a point (world) is over a half of the book's print (m, below it if less than 0), and whether it's over the
@@ -228,17 +172,13 @@ function spineGaps(s: Scholar): { print: number; halves: number } {
   return { print, halves: a.distanceTo(b) };
 }
 
-/** Each hand's skinned mesh as posed now, its vertices in the world: the one shown (bare or not), its skeleton's bones
- *  made again for it (the game does as it draws; the lab poses with no draw). */
+/** Each hand's skin as posed now, its points in the world: his own body's, its bones where the rig has that hand (the
+ *  game stands them so as it steps; the lab poses with no step). */
 export function handPoints(s: Scholar): Vec3[][] {
   s.root.updateMatrixWorld(true);
-  return s.hands.map((hand) => {
-    const mesh = hand.bareSkin?.visible ? hand.bareSkin : hand.skin;
-    mesh.skeleton.update();
-    const out: Vec3[] = [], at = mesh.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) out.push(mesh.getVertexPosition(i, new Vec3()).applyMatrix4(mesh.matrixWorld));
-    return out;
-  });
+  const { body } = s.worn.real!;
+  return ([0, 1] as const).map((arm) =>
+    body.skinOfHand(arm).flatMap(({ bone, at }) => at.map((point) => point.clone().applyMatrix4(bone.matrixWorld))));
 }
 
 /** The page he turns, as laid now, against each hand (its points, `handPoints`): how far the page cuts into it (m, 0 for
@@ -272,102 +212,6 @@ function pageThroughHands(s: Scholar, hands: Vec3[][]): number[] {
     }
     return below > THROUGH_HAND && above > THROUGH_HAND ? Math.min(below, above) : 0;
   });
-}
-
-/** His forearms as posed now: the first point along each (shares of it from the elbow to the wrist) where a ray out from
- *  its axis meets nothing that clothes it within `FOREARM` (null for none: clothed all along). */
-function forearmBare(s: Scholar, hide = false): (number | null)[] {
-  s.root.updateMatrixWorld(true);
-  // (each cast at as two-sided: three meets only a one-sided mesh's front faces, and a ray out from inside a sleeve
-  // meets its faces' backs, so through one-sided sleeves every forearm read bare)
-  const twoSided = new UnlitMaterial({ side: DoubleSide });
-  const clothes = s.parts.filter((m) => CLOTHES.test(m.name) && (!hide || !/undersleeve/.test(m.name))).map((m) => {
-    const stand = new Mesh(m.geometry, twoSided);
-    stand.matrixWorld.copy(m.matrixWorld);
-    stand.matrixAutoUpdate = false;
-    return stand;
-  });
-  const ray = new Raycaster(), from = new Vec3(), to = new Vec3(), axis = new Vec3();
-  const across = new Vec3(), up = new Vec3(), dir = new Vec3(), p = new Vec3();
-  ray.far = FOREARM;
-  return ['L', 'R'].map((side) => {
-    s.root.getObjectByName(`scholar elbow${side}`)!.getWorldPosition(from);
-    s.root.getObjectByName(`scholar hand${side}`)!.getWorldPosition(to);
-    axis.subVectors(to, from).normalize();
-    across.set(0, 1, 0).cross(axis).normalize();
-    up.crossVectors(axis, across);
-    for (const share of ALONG_ARM) {
-      p.copy(from).lerp(to, share);
-      for (let k = 0; k < ROUND; k++) {
-        const a = (k / ROUND) * Math.PI * 2;
-        dir.copy(across).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
-        ray.set(p, dir);
-        if (!ray.intersectObjects(clothes, false).length) return share;
-      }
-    }
-    return null;
-  });
-}
-
-/** How far a point (world) is inside a sleeve (m, 0 for outside it): between two of its rings, inside the ring laid
- *  between them there, by its distance in from that ring. */
-function inSleeve(m: Mesh, point: Vec3): number {
-  const lathe = m.geometry as Geometry, rows = lathe.parameters.points.length, sides = lathe.parameters.segments;
-  const at = m.geometry.attributes.position, q = m.worldToLocal(point.clone());
-  // (its rings' heights: each a profile point's, the same all round it)
-  let j = -1;
-  for (let k = 0; k + 1 < rows; k++) if (q.y >= at.getY(k) && q.y <= at.getY(k + 1)) { j = k; break; }
-  if (j < 0) return 0;
-  const f = (q.y - at.getY(j)) / (at.getY(j + 1) - at.getY(j));
-  const ring: Vec2[] = [];
-  for (let i = 0; i <= sides; i++) {
-    const a = i * rows + j, b = a + 1;
-    ring.push(new Vec2(at.getX(a) + (at.getX(b) - at.getX(a)) * f, at.getZ(a) + (at.getZ(b) - at.getZ(a)) * f));
-  }
-  // (inside by its crossings, and how far in from its nearest edge)
-  let inside = false, near = Infinity;
-  const p = new Vec2(q.x, q.z), d = new Vec2(), foot = new Vec2();
-  for (let i = 0; i < sides; i++) {
-    const a = ring[i], b = ring[i + 1];
-    if ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x)) inside = !inside;
-    d.subVectors(b, a);
-    const u = Math.max(0, Math.min(1, p.clone().sub(a).dot(d) / d.lengthSq()));
-    near = Math.min(near, foot.copy(a).addScaledVector(d, u).distanceTo(p));
-  }
-  return inside ? near : 0;
-}
-
-/** The things on his table (his desk's meshes but his own and his book's), posed now, against his sleeves: how deep the
- *  deepest point of any is inside one (m, 0 for none) and which, into which sleeve. */
-function propsInArms(s: Scholar): { depth: number; what: string } {
-  const desk = s.root.parent!, book = s.book.blocks[0].parent!;
-  s.root.updateMatrixWorld(true);
-  desk.updateMatrixWorld(true);
-  const things: Mesh[] = [];
-  desk.traverse((o) => {
-    const m = o as Mesh;
-    if (!m.isMesh || !m.name.startsWith('scholar desk')) return;
-    for (let up: Node | null = m; up; up = up.parent) if (up === s.root || up === book) return;
-    things.push(m);
-  });
-  const sleeves = s.parts.filter((m) => SLEEVES.test(m.name));
-  const p = new Vec3();
-  let depth = 0, what = '';
-  for (const m of things) {
-    const at = m.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) {
-      p.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
-      for (const sleeve of sleeves) {
-        const inside = inSleeve(sleeve, p);
-        if (inside > depth) {
-          depth = inside;
-          const side = /L$/.test(sleeve.parent!.name) ? 'left' : 'right';
-          what = `${m.name.replace('scholar desk ', 'his ')} into his ${side} ${sleeve.name.replace('scholar ', '')}`;
-        }
-      }
-    }
-  }
-  return { depth, what };
 }
 
 /** How far his right hand's nearest fingertip is from the page's outer edge (m). */
@@ -426,29 +270,22 @@ function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: str
   s.loopAt = SCHOLAR_LOOP - 4;
   s.update(0, null, false);
   joints.forEach((j, i) => before[i].copy(j.quaternion));
-  let worst = 0, worstAt = '', wrap = 0, snapped = false, deepest = 0, deepestAt = '';
+  let worst = 0, worstAt = '', wrap = 0, snapped = false;
   let pageDeepest = 0, pageShare = 0, pageAt = '', pageFrames = 0, tipDeepest = 0, tipAt = '';
   /** how far over the left half the page lay at each turn's last frame shown (m), and the farthest his fingers were
    *  from its edge while he held it (m, and when) */
   const landings: number[] = [];
   let lastOverLeft: number | null = null, wasShown = false, edgeFar = 0, edgeAt = '', heldFrames = 0;
-  /** how far the page cut into either hand at the deepest (m) and when; the first bare stretch of either forearm */
   /** how far any of him goes into the table's top, whatever he wears */
   let tableInto = 0, tableAt = '';
   /** what of the clothes grown for him came out through its upper face, the first time it did */
   let tableOut = '';
-  const built = inBuiltClothes(s);
-  let cutDeepest = 0, cutAt = '', bareAt = '', forearmReads = 0;
-  /** the deepest any of his table's things came into his arms (m), what and when */
-  let pokeDeepest = 0, pokeAt = '';
-  /** his cowl against his neck and head over the loop (m), and when its worst */
-  let cowlInto = 0, cowlGap = 0, cowlAt = '';
-  /** the stretches of the loop his sleeves were through the table (s, from and to, and the deepest in it, m) */
-  const spans: { from: number; to: number; depth: number; mesh: string }[] = [];
+  /** how far the page cut into either hand at the deepest (m) and when */
+  let cutDeepest = 0, cutAt = '';
   const headTurn = { min: Infinity, max: -Infinity }, handAt = new Vec3();
   const handFrom = hands.map(() => new Vec3()), handWent = hands.map(() => 0);
-  /** his fingers and his sleeves against his table's book's solids over the loop (m), and where the deepest */
-  let bookFingers = 0, bookSleeves = 0, bookAt = '';
+  /** his fingers against his table's book's solids over the loop (m), and where the deepest */
+  let bookFingers = 0, bookAt = '';
   const tableBook = bookRead(s, false);
   /** his table's book's pages as they read to him (`pageFacing`), at their worst; the canary's: turned half round */
   let pageAway = Infinity, pageRight = Infinity, plantedAway = Infinity, plantedRight = Infinity;
@@ -475,7 +312,6 @@ function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: str
     if (tableBook) {
       const into = intoBook(s, tableBook);
       if (into.fingers > bookFingers) { bookFingers = into.fingers; bookAt = `${into.fat} at ${t.toFixed(2)} s`; }
-      bookSleeves = Math.max(bookSleeves, into.sleeves);
       const facing = pageFacing(s, s.book.prints);
       pageAway = Math.min(pageAway, facing.away); pageRight = Math.min(pageRight, facing.right);
       if (canary && f === frames >> 2) {
@@ -501,78 +337,40 @@ function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: str
       }
     } else if (wasShown && lastOverLeft !== null) landings.push(lastOverLeft);
     wasShown = s.page.visible;
-    // (his table's things against his arms, read four times a second)
+    // (him against his table's top, read four times a second)
     if (f % 15 === 0) {
       const table = intoTable(s);
       if (table.into > tableInto) { tableInto = table.into; tableAt = `${table.what} at ${t.toFixed(2)} s`; }
-      const [out] = built || tableOut || f % 30 ? [] : outThroughTop(s);
+      const [out] = tableOut || f % 30 ? [] : outThroughTop(s);
       if (out) tableOut = `${outSaid(out)} at ${t.toFixed(2)} s`;
-      const poke = propsInArms(s);
-      if (poke.depth > pokeDeepest) { pokeDeepest = poke.depth; pokeAt = `${poke.what} at ${t.toFixed(2)} s`; }
     }
-    // (his forearms clothed, read once a second of the loop)
-    if (f % 60 === 0) {
-      forearmReads++;
-      const bare = forearmBare(s);
-      for (const [h, share] of bare.entries()) {
-        if (share !== null && !bareAt) bareAt = `his ${h ? 'right' : 'left'} forearm ${(share * 100).toFixed(0)}% of the way to the wrist at ${t.toFixed(2)} s`;
-      }
-    }
-    // (his cowl against his neck and head, as he bows over his book and looks up)
-    const cowl = cowlClearance(s);
-    if (Math.max(cowl.intoNeck, cowl.intoHead) > cowlInto || cowl.gap > cowlGap) cowlAt = `${t.toFixed(2)} s`;
-    cowlInto = Math.max(cowlInto, cowl.intoNeck, cowl.intoHead);
-    cowlGap = Math.max(cowlGap, cowl.gap);
     const sunk = tipsSunk(s);
     if (sunk.depth > tipDeepest) { tipDeepest = sunk.depth; tipAt = `${sunk.finger} at ${t.toFixed(2)} s`; }
-    // (his sleeves against the table, but where the canary's jump has posed him: that's the snap's to find)
-    const through = throughTable(s);
-    if (through.depth > deepest) { deepest = through.depth; deepestAt = `${through.mesh} at ${t.toFixed(2)} s`; }
-    if (through.depth > THROUGH.most) {
-      const last = spans[spans.length - 1];
-      if (last && t - last.to < FRAME * 2 && t >= last.to) {
-        last.to = t;
-        if (through.depth > last.depth) { last.depth = through.depth; last.mesh = through.mesh; }
-      } else spans.push({ from: t, to: t, depth: through.depth, mesh: through.mesh });
-    }
   }
   const headDeg = Maths.radToDeg(headTurn.max - headTurn.min);
   const lines = [`loop: ${SCHOLAR_LOOP} s posed at 60 a second; the most a joint turned in a frame ${worst.toFixed(2)}° (${worstAt}), `
     + `across the wrap ${wrap.toFixed(2)}°; his head's pitch over it ${headDeg.toFixed(1)}°, his hands went ${handWent.map((d) => d.toFixed(2)).join(' and ')} m (the left first)`,
-    `his sleeves below the table's top: ${deepest > 0 ? `${(deepest * 100).toFixed(1)} cm at the deepest (${deepestAt})` : 'none'}`
-    + (spans.length ? `; through it ${spans.map((x) => `${x.from.toFixed(1)}-${x.to.toFixed(1)} s (${x.mesh}, ${(x.depth * 100).toFixed(1)} cm)`).join(', ')}` : ''),
     `the page he turns, over ${pageFrames} frames: ${pageDeepest > 0 ? `under the page blocks by ${(pageDeepest * 1000).toFixed(1)} mm at the deepest, ${(pageShare * 100).toFixed(0)}% of it under them then (${pageAt})` : 'never under the page blocks'}`,
     `his fingertips: ${tipDeepest > 0 ? `sunk ${(tipDeepest * 1000).toFixed(1)} mm at the deepest (${tipAt})` : 'never sunk into the book or the table'}`,
     `the page landing: ${landings.length ? landings.map((h) => `${(h * 1000).toFixed(1)} mm`).join(', ') : 'never'} over the left half's print at each turn's last frame`,
     `his fingers on its edge while he holds it (${heldFrames} frames): ${(edgeFar * 100).toFixed(1)} cm from it at the farthest (${edgeAt})`,
     `the page against his hands: ${cutDeepest > 0 ? `through one by ${(cutDeepest * 1000).toFixed(1)} mm at the deepest (${cutAt})` : 'never through either'}`,
-    `his forearms, read ${forearmReads} times: ${bareAt ? `bare at ${bareAt}` : `clothed from the elbow to the wrist every time`}`,
-    `his table's things: ${pokeDeepest > 0 ? `${(pokeDeepest * 100).toFixed(1)} cm into his arm at the deepest (${pokeAt})` : 'never into his arms'}`,
-    `his cowl over the loop: at most ${(cowlInto * 100).toFixed(1)} cm into his neck or head, its top at most ${(cowlGap * 100).toFixed(1)} cm off his neck (${cowlAt})`];
+  ];
   const problems: string[] = [];
   const caught = canary && worst > SNAP;
-  lines.push(`his fingers in his table's book: ${(bookFingers * 1000).toFixed(1)} mm at the deepest${bookAt ? ` (${bookAt})` : ''}, his sleeves ${(bookSleeves * 100).toFixed(1)} cm`);
+  lines.push(`his fingers in his table's book: ${(bookFingers * 1000).toFixed(1)} mm at the deepest${bookAt ? ` (${bookAt})` : ''}`);
   if (bookFingers > INTO_BOOK_MOST) problems.push(`his fingers ${(bookFingers * 1000).toFixed(1)} mm into his table's book, ${bookAt} (at most ${INTO_BOOK_MOST * 1000})`);
   lines.push(`his table's book's pages: their tops at least ${pageAway.toFixed(2)} along his forward, their lines ${pageRight.toFixed(2)} along his right`);
-  // (his sleeves shaped as the arms in them, standing: the upper narrowing to the elbow, the forearm's to the wrist)
-  const arm = sleeveWidths(s), upperTaper = arm.deltoid / arm.elbow, foreTaper = arm.foreWide / arm.foreNarrow;
-  lines.push(`his sleeves: the upper ${(arm.deltoid * 100).toFixed(1)} cm across at the deltoid to ${(arm.elbow * 100).toFixed(1)} over the elbow (${upperTaper.toFixed(2)}), the forearm's ${(arm.foreWide * 100).toFixed(1)} below the elbow to ${(arm.foreNarrow * 100).toFixed(1)} over the wrist (${foreTaper.toFixed(2)})`);
-  lines.push(`${(tableInto * 1000).toFixed(0)} mm of him into his table's top at most${tableAt ? ` (${tableAt})` : ''}${built ? '' : `, ${tableOut || 'nothing of him'} out through its upper face${BUILT_HIDDEN}`}`);
-  if (built && upperTaper < SLEEVE_TAPER.upper) problems.push(`his upper sleeve narrows ${upperTaper.toFixed(2)} times to the elbow (at least ${SLEEVE_TAPER.upper}: "his arms are sausages")`);
-  if (built && foreTaper < SLEEVE_TAPER.fore) problems.push(`his forearm's sleeve narrows ${foreTaper.toFixed(2)} times to the wrist (at least ${SLEEVE_TAPER.fore}: "his arms are sausages")`);
+  lines.push(`${(tableInto * 1000).toFixed(0)} mm of him into his table's top at most${tableAt ? ` (${tableAt})` : ''}, ${tableOut || 'nothing of him'} out through its upper face`);
   if (pageAway < PAGE_FACING.away || pageRight < PAGE_FACING.right) problems.push(`his table's book reads wrong to him: its pages' tops ${pageAway.toFixed(2)} along his forward (at least ${PAGE_FACING.away}), their lines ${pageRight.toFixed(2)} along his right (at least ${PAGE_FACING.right}: "Fix upside down book")`);
   if (canary) {
     const caughtRound = plantedAway < PAGE_FACING.away || plantedRight < PAGE_FACING.right;
     lines.push(`canary: his table's book turned half round ${caughtRound ? 'found' : 'unseen'} (its pages' tops ${plantedAway.toFixed(2)} along his forward)`);
     if (!caughtRound) problems.push('the canary\'s table book turned round went unseen');
   }
-  if (built && bookSleeves > SLEEVES_INTO_BOOK_MOST) problems.push(`his sleeves ${(bookSleeves * 100).toFixed(1)} cm into his table's book (at most ${SLEEVES_INTO_BOOK_MOST * 100})`);
   if (canary) lines.push(`canary: his loop jumped 20 s at once ${caught ? 'found' : 'unseen'} (${worst.toFixed(0)}° in a frame)`);
   if (!canary && worst > SNAP) problems.push(`a snap in his loop: ${worstAt} turned ${worst.toFixed(1)}° in a frame (most ${SNAP})`);
   if (wrap > SNAP) problems.push(`his loop snaps at its wrap: ${wrap.toFixed(1)}° in a frame`);
-  if (built && cowlInto > COWL_INTO_MOST) problems.push(`his cowl goes into his neck or head over his loop: ${(cowlInto * 100).toFixed(1)} cm (${cowlAt})`);
-  if (built && cowlGap > COWL_GAP_MOST) problems.push(`his cowl's top stands off his neck over his loop: ${(cowlGap * 100).toFixed(1)} cm (${cowlAt})`);
-  if (built && deepest > THROUGH.most) problems.push(`his sleeves go through the table: ${(deepest * 100).toFixed(1)} cm below its top (${deepestAt})`);
   if (!pageFrames) problems.push('the page he turns was never shown over the loop');
   if (pageDeepest > 0 && !canary) problems.push(`the page he turns goes under the book's page blocks: ${(pageDeepest * 1000).toFixed(1)} mm, ${(pageShare * 100).toFixed(0)}% of it (${pageAt})`);
   if (tipDeepest > SINK) problems.push(`his fingertips sink into what they rest on: ${(tipDeepest * 1000).toFixed(1)} mm (${tipAt})`);
@@ -582,17 +380,10 @@ function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: str
   if (edgeFar > AT_EDGE) problems.push(`he holds the page away from its edge: his fingers ${(edgeFar * 100).toFixed(1)} cm from it (${edgeAt})`);
   if (cutDeepest > 0) problems.push(`the page goes through his hand: ${(cutDeepest * 1000).toFixed(1)} mm (${cutAt})`);
   if (tableOut) problems.push(`he comes out through his table's upper face: ${tableOut}`);
-  if (built && tableInto > TABLE_INTO_MOST) {
-    problems.push(`he goes ${(tableInto * 1000).toFixed(0)} mm into his table's top: ${tableAt} (at most ${TABLE_INTO_MOST * 1000})`);
-  }
-  if (built && bareAt) problems.push(`a bare stretch of forearm: ${bareAt} (nothing within ${FOREARM * 100} cm of its axis)`);
-  if (built && pokeDeepest > 0) problems.push(`something on his table pokes into his arm: ${(pokeDeepest * 100).toFixed(1)} cm (${pokeAt})`);
-  // (the canary's other fault: a table 8 cm higher, which his sleeves at rest must be found through)
+  // (the canary's other fault: a table 5 cm lower, which he must be found out through at rest)
   if (canary) {
     s.loopAt = 5;
     s.update(0, null, false);
-    const raised = throughTable(s, RAISED);
-    if (built) lines.push(`canary: against a table ${RAISED * 100} cm higher his sleeves go ${(raised.depth * 100).toFixed(1)} cm below its top`);
     const lapOut = outThroughTop(s, TABLE_LOWERED);
     lines.push(`canary: against a table ${TABLE_LOWERED * 100} cm lower ${lapOut.map(outSaid).join('; ') || 'nothing of him'} comes out through its top`);
     // (a page turned from a spine 1 cm lower, half way through lifting)
@@ -621,29 +412,8 @@ function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: str
       landedOn = Math.max(landedOn, pageThroughHands(s, resting)[0]);
     }
     lines.push(`canary: the page landing on his left hand at rest cuts ${(landedOn * 1000).toFixed(1)} mm into it`);
-    // (his undersleeves hidden: his forearms bare in their bells)
-    s.loopAt = 5;
-    s.update(0, null, false);
-    const bareArms = forearmBare(s, true);
-    if (built) lines.push(`canary: with no undersleeves his forearms are ${bareArms.every((b) => b !== null) ? 'found bare' : 'found clothed'}`);
-    // (a quill stood up under his left forearm, as he reads)
-    s.loopAt = 5;
-    s.update(0, null, false);
-    const desk = s.root.parent!, forearm = (name: string) => desk.worldToLocal(s.root.getObjectByName(name)!.getWorldPosition(new Vec3()));
-    const under = forearm('scholar elbowL').lerp(forearm('scholar handL'), 0.5);
-    // (points all up its length, as what's read of it is its points: a cone's are only at its foot and its tip, either
-    // side of a forearm)
-    const planted = new Mesh(shapes.cone(0.011, 0.24, 6, 24));
-    planted.name = 'scholar desk quill (canary)';
-    planted.position.set(under.x, QUILL_FOOT + 0.12, under.z);
-    desk.add(planted);
-    s.update(0, null, false);
-    const poked = propsInArms(s);
-    planted.removeFromParent();
-    planted.geometry.dispose();
-    if (built) lines.push(`canary: a quill stood under his left forearm goes ${(poked.depth * 100).toFixed(1)} cm into ${poked.what.replace(/.* into /, '')}`);
     return { lines, problems, caught: caught && lapOut.length > 0 && lowered.depth > 0 && drawn.print > SPINE_GAP
-      && landedOn > 0 && (!built || (raised.depth > THROUGH.most && bareArms.every((b) => b !== null) && poked.depth > 0)) };
+      && landedOn > 0 };
   }
   if (headDeg < MOVES.head) problems.push(`his head hardly moves over the loop: ${headDeg.toFixed(1)}° (at least ${MOVES.head})`);
   for (const [i, went] of handWent.entries()) {
@@ -854,41 +624,4 @@ export async function scholar(lab: Lab, options: ScholarOptions): Promise<Report
     moments.push(...done.moments);
   }
   return { text: lines.join('\n'), problems, moments };
-}
-
-/** how his sleeves must narrow (their widths' ratios, at least): his upper sleeve from the deltoid (a fifth of the way
- *  down from the shoulder joint) to over the elbow, and his forearm's from its widest below the elbow to its narrowest
- *  above the cuff. From play: "why his arms are sausages, we fixed that for the warrior" (a round tube each, 15 cm
- *  across all the way down the upper arm and a cone widening to 25 cm from the elbow). */
-export const SLEEVE_TAPER = { upper: 1.12, fore: 1.08 };
-
-/** His sleeves' widths (m, across the arm and front to back, the larger) along them, each read from its own mesh as it's
- *  built (its joint's frame): the upper sleeve's at the deltoid and over the elbow, the forearm's widest and narrowest. */
-export function sleeveWidths(s: Scholar): { deltoid: number; elbow: number; foreWide: number; foreNarrow: number } {
-  const ringWidth = (mesh: Mesh, y: number): number => {
-    const pos = mesh.geometry.attributes.position;
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (let i = 0; i < pos.count; i++) {
-      if (Math.abs(pos.getY(i) - y) > 0.001) continue;
-      x0 = Math.min(x0, pos.getX(i)); x1 = Math.max(x1, pos.getX(i)); z0 = Math.min(z0, pos.getZ(i)); z1 = Math.max(z1, pos.getZ(i));
-    }
-    return Math.max(x1 - x0, z1 - z0);
-  };
-  // (between the two rings of the lathe either side of the height asked: read at the profile's own heights alone, a
-  // sleeve cut at others had no width at all)
-  const widthAt = (mesh: Mesh, y: number): number => {
-    const pos = mesh.geometry.attributes.position;
-    let [under, over] = [-Infinity, Infinity];
-    for (let i = 0; i < pos.count; i++) {
-      const ring = pos.getY(i);
-      if (ring <= y) under = Math.max(under, ring);
-      if (ring >= y) over = Math.min(over, ring);
-    }
-    if (over - under < 1e-6) return ringWidth(mesh, under);
-    return Maths.lerp(ringWidth(mesh, under), ringWidth(mesh, over), (y - under) / (over - under));
-  };
-  const upper = s.root.getObjectByName('scholar shoulderL')!.children.find((m) => m.name === 'scholar sleeve standing') as Mesh;
-  const fore = s.root.getObjectByName('scholar elbowL')!.children.find((m) => m.name === 'scholar bell standing') as Mesh;
-  const along = [0.03, -0.02, -0.08, -0.15, -0.2].map((y) => widthAt(fore, y));
-  return { deltoid: widthAt(upper, -0.06), elbow: widthAt(upper, -0.27), foreWide: Math.max(...along.slice(0, 3)), foreNarrow: Math.min(...along.slice(3)) };
 }

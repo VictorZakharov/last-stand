@@ -26,13 +26,11 @@ export const plainFace = (): Expression => ({ moves: new Float32Array(9), open: 
 const movesOf = ({ smile = 0, smirk = 0, grin = 0, cheeks = 0, browsUp = 0, browsDown = 0, frown = 0, press = 0, pucker = 0 }: Look):
   readonly number[] => [smile + smirk, smile, grin, cheeks, browsUp, browsDown, frown, press, pucker];
 
-/** What of him a head is set on: his joints, where on his head's it goes, his collar as he stands straight (its points in
- *  his chest's frame), and a hat (its pieces, on that spot, and whether it `holds` a point of his head's joint's frame: no
- *  hair is grown there). */
+/** What of him a head and a body are set on: his rig, where on its head his own goes, and a hat (its pieces, on that spot,
+ *  and whether it `holds` a point of his head's joint's frame: no hair is grown there). */
 export interface OnHim {
-  who: Who; root: Node; chest: Node; neck: Node; head: Node; spot: HeadSpot; collar: Float32Array;
+  who: Who; root: Node; head: Node; spot: HeadSpot; body: BodyOnHim;
   hat?: { pieces: ReadonlySet<Node>; holds: (point: Vec3) => boolean };
-  body?: BodyOnHim;
 }
 
 export interface RealHead {
@@ -42,8 +40,8 @@ export interface RealHead {
   has(fineness: Fineness): boolean;
   /** the fineness for how far off he's seen (m), of those that are ready */
   seenFrom(away: number): void;
-  /** his body in its clothes, where he wears it, and his hat put on this head */
-  readonly body: DressedBody | null;
+  /** his body in its clothes, and all of him shown, his hat put on this head */
+  readonly body: DressedBody;
   putOn(): void;
 }
 
@@ -108,9 +106,6 @@ export class Worn {
     loadPeople().catch(() => {});
   }
 
-  /** whether he wears the harness's body: what he was built with needn't follow him then */
-  get dressed(): boolean { return !!this.real?.body; }
-
   /** `grown` put on him once it's ready to be drawn, or his head's one fineness more; `closeUp`: he's pictured, his
    *  finest drawn and his eyes open. */
   async wear(grown: GrownHead, closeUp = false): Promise<void> {
@@ -157,7 +152,7 @@ export class Worn {
   frame(dt: number): void {
     if (!this.real) return;
     this.express(dt);
-    this.real.body?.frame(dt, this.satOn);
+    this.real.body.frame(dt, this.satOn);
     this.real.seenFrom(this.closeUp ? 0 : this.fromCamera());
   }
 
@@ -212,7 +207,6 @@ export class Worn {
     this.closeUp = closeUp;
     const { said, room } = MET[this.him.who];
     if (!closeUp) markRoom(room, `${said}'s head on`);
-    if (!head.body) this.him.head.add(head.root);
     head.putOn();
     this.him.root.visible = true;
     this.express(0);

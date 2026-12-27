@@ -106,13 +106,12 @@ for 24 frames): read that before a guess.
   still in the air, so a change moves on that same frame, and from where the hand was on him, not in the room
   (`comesOn` in keeper.ts). `lab keeperday --parts brokenoff,brokenoffmore` breaks each task off at moments all through it: after a
   change to his hands run it first, it found in a minute what whole `lab tavern` runs gave up one or two at a time (#1689).
-- `keeperEdge.ts`: his clothes are measured as they're drawn, not by points in his bones: `page/keeperDrawn.ts` reads every
-  corner of his boots, trousers, apron and sleeves against the room's own triangles, 2 cm in at most, on each eighth frame
-  of every `lab keeperday` part. The checks by his joints passed while his apron went 17 cm into the back counter. A hand's
+- `keeperEdge.ts`: his clothes are measured as they're drawn, not by points in his bones: `page/keeperDrawn.ts` reads the
+  points of the clothes and boots his own body wears (`page/drawnClothes.ts`) against the room's own triangles, 2 cm in
+  at most, on each eighth frame of every `lab keeperday` part. The checks by his joints passed while his apron went 17 cm into the back counter. A hand's
   way frame by frame is `lab keeperday --parts <part> --trail left` (or `right`), and his boots' is `--trail feet` (#1689).
 - `keeperEdge.ts`: at the tables the same reading found his boots 11 cm in the west wall and his apron 10 in the benches:
-  the long table stands 12 cm further off that wall (`LONG_TABLE_X`), and his apron falls back against his legs as he
-  leans, bent below his trousers' seat (`LegCloth.fallBack`). It stood out like a board (#1689).
+  the long table stands 12 cm further off that wall (`LONG_TABLE_X`) (#1689).
 - `keeperEdge.ts`: a part of his day broken off is chance: each run times it a little differently, so one pass isn't a
   proof. His second boot landing beside one still turning on its ball (`STEP_BESIDE`) passed three rounds and failed the
   next, and wider it swung his knee into the counter, so he eases back off that as he turns (`offCounter`) (#1689).
@@ -123,10 +122,6 @@ for 24 frames): read that before a guess.
   tweak wrong (#1689).
 - `keeperEdge.ts`: up over an edge a hand drifts along it as it goes in (`EDGE_ACROSS`). Straight in and only then
   across, it had 58 cm to go sideways to the cask's lever, and he stood a second at the tap waiting for it (#1750).
-- `keeperForearm.ts`: his bare arm is one skin from his hand to inside his sleeve. As a cone on the elbow it met the hand
-  at a step, in another colour, and a bent wrist opened it; closed in a dome at the elbow, it was a ball under his
-  cuff. The elbow's point is the forearm's own bone, so the skin behind the joint turns with the forearm and the
-  crease before it is shared (`BENDS`). `keeperForearm.follows=0` leaves it as it hangs (the canary's) (#1750).
 - `keeperSidle.ts`: working his way along the bar he steps sideways with his leading foot and closes with the other
   (`sidleSpots`). Left to the legs' own re-steps the trailing foot landed beside the leading one, their ankles 7.6 cm
   apart. `lab tavern` (`KEEPER_STEPS.sidle`), `--film sidle`.
@@ -154,8 +149,6 @@ for 24 frames): read that before a guess.
   down changes when the cloth may be laid under it (`RAG_LAY.lay`): run `keeperday --parts starts,inway` with either.
   A forearm hanging plumb doesn't say which way a flat hand's fingers go (`PLUMB`): steered by it, his hand on the cask
   swung round and wrung his forearm to 113°.
-- `legCloth.ts`: his apron's stitching is a thread of its own, carried by the leather's corners (`carry`). Moved as the
-  mean of the points nearest it, a pocket's thread sank into the leather and showed in slivers (#1750).
 - `mugOnBar.ts`: where a mug stands on the bar and the way it slides over it, clear of the keg, the house's four cups
   (`BAR_CUPS`) and the other mugs, round them on a bend where they lie in its way. Slid straight, every ale to a hero
   at the tap went through the keg, 20 cm deep, and an empty set down there stood inside it. An ale is served, and an
@@ -408,10 +401,9 @@ for 24 frames): read that before a guess.
 - `tavernKeeper.ts`: his watch gives a walk up after `KEEPER_STUCK.resetAfter` and the time his way takes to walk. It
   counts how near he is in a straight line, and from the plates' shelf round to the clean mugs (1.6 m off, 12 m by his
   way) he's no nearer for over 10 s: he was put back at the tap as he walked. `lab keeperday --parts round` (#1689).
-- `tavernKeeper.ts`: what he costs a frame (0.2 ms in Node, nothing drawn) is the normals of his shirt and of the
-  cloth on his legs first, then the way ahead of him (`TavernNav.sees`, every step of the line each frame), then his
-  arms' passes. His shirt is laid again only when his chest has turned (`SHIRT_STILL`), and `sees` asks `roomier`, a yes
-  or no by squared distances, never `room`'s whole distance to everything (#1689).
+- `tavernKeeper.ts`: what he costs a frame is his own body's cloth first (`lab folkheads --cost`), then the way ahead of
+  him (`TavernNav.sees`, every step of the line each frame), then his arms' passes. `sees` asks `roomier`, a yes or no by
+  squared distances, never `room`'s whole distance to everything (#1689).
 - `tavernNav.ts`: a straight stretch of his way keeps `PULLED_ROOM` (15 cm) from everything wherever the floor gives it,
   its ends left out (`ENDS_LEFT`), and the cells' path where it doesn't (a narrow way): pulled straight between cells
   that barely saw each other, his way grazed a stool, and his steering cut the corner into its keep-out, which shoved

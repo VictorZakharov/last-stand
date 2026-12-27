@@ -4,6 +4,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { createCanvas, ImageData, Path2D, DOMMatrix } from '@napi-rs/canvas';
 import { ESModulesEvaluator, ModuleRunner } from 'vite/module-runner';
+import { fileFetch } from './fileFetch.mjs';
 import { posted } from './webWorkers.mjs';
 
 const scope = globalThis;
@@ -41,6 +42,7 @@ function standInScope() {
   scope.removeEventListener = (type, listener) => {
     if (type === 'message') listeners.delete(listener);
   };
+  scope.fetch = fileFetch();
   scope.onmessage = null;
   scope.close = () => process.exit(0);
 }

@@ -32,11 +32,9 @@ const ORIGIN = { x: 0, y: 0, z: 5 };
 export const toGroup = (x: number, y: number, z: number, out = new Vec3()): Vec3 =>
   out.set((x - ORIGIN.x) * HEAD_MM, (y - ORIGIN.y) * HEAD_MM, (z - ORIGIN.z) * HEAD_MM);
 
-/** A skin's broad colour, as a face's look has it: for the hands of one who has no painted face. */
-export type SkinTone = readonly [number, number, number];
 /** bare skin away from the painted face (ears, neck, bare hands): one material setup, so one shader */
-export const plainSkin = (kit: MaterialKit, of: FaceId | SkinTone, vertexColors = false) => {
-  const s = typeof of === 'string' ? LOOKS[of].skin : of;
+export const plainSkin = (kit: MaterialKit, who: FaceId, vertexColors = false) => {
+  const s = LOOKS[who].skin;
   // (the ears' shaded creases are rougher too)
   return kit.rim({ color: new Color().setRGB(s[0] * PLAIN_SKIN, s[1] * PLAIN_SKIN, s[2] * PLAIN_SKIN, SRGBColorSpace), roughness: vertexColors ? 0.88 : 0.6, vertexColors }, 0x6a2a1c, 0.25);
 };
@@ -45,8 +43,8 @@ export const plainSkin = (kit: MaterialKit, of: FaceId | SkinTone, vertexColors 
  *  plain skin reads pale: at 0.86 of it, every hero's hands were paler and pinker than his face; at 0.76, as bright as
  *  the warrior's brow but a paler, yellower pink, red to green 1.24 against its 1.30) */
 const HAND_TONE: readonly [number, number, number] = [0.77, 0.71, 0.67];
-export const handSkin = (kit: MaterialKit, of: FaceId | SkinTone) => {
-  const m = plainSkin(kit, of);
+export const handSkin = (kit: MaterialKit, who: FaceId) => {
+  const m = plainSkin(kit, who);
   m.color.r *= HAND_TONE[0];
   m.color.g *= HAND_TONE[1];
   m.color.b *= HAND_TONE[2];

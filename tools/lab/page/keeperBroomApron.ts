@@ -1,32 +1,30 @@
 // What `lab tavern` and `lab keeperday` read of the broom's head against the keeper's apron, while he has it in hand:
-// how far any point of the apron's skirt is inside the straw. The broom was read against his body as a stick alone
+// how far any point of the apron's skirt, as it hangs on his own body (`drawnClothes.ts`), is inside the straw. The broom was read against his body as a stick alone
 // (`LimbsClear`), so its head, 24 cm wide at its foot, went through the skirt over his bent knees as he stood it up from
 // a sweep, and only a reviewer of `lab tavern --film sweepOff` saw it (#1689).
-import { Attribute, Mesh, Node, Vec3 } from './sceneApi.ts';
+import type { Node, Vec3 } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import { broomHeadAt } from '../../../src/world/tavernBroom';
 import { Worst } from './keeperKit';
+import { wornPoints } from './drawnClothes';
 
 /** how far the skirt may go into the straw (m: straw bends, and leather gives) */
 export const APRON_IN_BROOM_MOST = 0.02;
+/** one in so many of the skirt's points is read: they stand about a centimetre apart */
+const POINTS_EVERY = 3;
 
 /** The broom's head against his apron, frame by frame. */
 export class BroomOffApron {
   readonly into = new Worst();
   /** the frames read with the broom in his hand */
   frames = 0;
-  private readonly at = new Vec3();
 
   read(keeper: Keeper, room: Node, doing: string): void {
     const broom = room.getObjectByName('broom');
     if (!broom || !isUnder(broom, keeper.root)) return;
-    const skirt = keeper.root.getObjectByName('keeper apron skirt') as Mesh | undefined;
-    if (!skirt) throw new Error('Missing keeper apron skirt');
     this.frames++;
-    const points = skirt.geometry.attributes.position as Attribute;
-    for (let i = 0; i < points.count; i++) {
-      broom.worldToLocal(skirt.localToWorld(this.at.fromBufferAttribute(points, i)));
-      const depth = intoHead(this.at);
+    for (const { at } of wornPoints(keeper.worn, POINTS_EVERY, 'hangs')) {
+      const depth = intoHead(broom.worldToLocal(at));
       this.into.see(depth, () => `${(depth * 100).toFixed(1)} cm, ${doing}`);
     }
   }

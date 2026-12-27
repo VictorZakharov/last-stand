@@ -1,5 +1,5 @@
 // `lab folkheads`: Bertram behind his bar and Odo in his shop, each in the head grown for him
-// (src/entities/models/person/): pictured close from each side in every fineness and whole, his neck read in his collar as he holds his head up, down and to either side, his skin read for holes, his
+// (src/entities/models/person/): pictured close from each side in every fineness and whole, his skin read for holes, his
 // head against his shoulders, Odo's hat on it, and what he weighs. (Brother Hollis's, at his table and with his scenes, is
 // `lab scholar --grown`.)
 import { Mesh, Vec3 } from './sceneApi.ts';
@@ -7,7 +7,6 @@ import type { Node } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import type { Who } from '../../../src/entities/models/person/who';
 import type { Worn } from '../../../src/entities/models/person/worn';
-import { cutNeck, FOOT, inCollar, type Collared } from './inCollar';
 import { hatSeat } from './hatSeat';
 import { headDrawn } from './headDrawn';
 import { holesSaid, tear } from './skinHoles';
@@ -23,14 +22,8 @@ export interface FolkHeadsOptions {
 }
 
 /** One of them, stood in his room. */
-interface Folk extends Collared { said: string; joint: Node; worn: Worn; shoulders: [Node, Node]; walled?: boolean }
+interface Folk { said: string; root: Node; neck: Node; joint: Node; worn: Worn; shoulders: [Node, Node]; walled?: boolean }
 
-/** how each holds his head for its neck to be read: how far down (rad, up less than none) and to his left */
-const HELD: Record<string, [number, number]> = {
-  'looking ahead': [0, 0], 'looking down': [0.5, 0], 'looking up': [-0.3, 0], 'to his left': [0.1, 0.6], 'to his right': [0.1, -0.6],
-};
-/** what the canary raises his neck by (m) */
-const RAISED = 0.09;
 const MEGABYTE = 1024 * 1024;
 /** Odo's hat: its brim, its crown and its band; how many points its brim's inner edge is (its surface's first row), its
  *  crown's profile and a row of its band; how high over his eyes it may be worn, the most air there may be round it,
@@ -45,20 +38,18 @@ const ACROSS = { least: 1.7, most: 2.3, small: 0.75 };
 
 const millimetres = (metres: number): string => `${(metres * 1000).toFixed(0)} mm`;
 
-const clothsOf = (root: Node, names: string[]): Mesh[] => names.map((name) => root.getObjectByName(name) as Mesh);
-
 function bertram(): Folk {
   const him = builtRoom('tavern').keeper!()!;
   const { root, joints: { neck, head, shoulderL, shoulderR }, worn } = him;
   const shoulders: [Node, Node] = [shoulderL, shoulderR];
-  return { who: 'bertram', said: 'Bertram', walled: true, root, neck, joint: head, worn, shoulders, cloths: clothsOf(root, ['keeper shirt collar', 'keeper neckerchief']) };
+  return { said: 'Bertram', walled: true, root, neck, joint: head, worn, shoulders };
 }
 
 function odo(): Folk {
   const him = builtRoom('merchant').odo!()!;
   const { root, joints: { neck, head, shoulderL, shoulderR }, worn } = him;
   const shoulders: [Node, Node] = [shoulderL, shoulderR];
-  return { who: 'odo', said: 'Odo', root, neck, joint: head, worn, shoulders, cloths: clothsOf(root, ['odo neckcloth']) };
+  return { said: 'Odo', root, neck, joint: head, worn, shoulders };
 }
 
 /** Him looking straight ahead, for his pictures: at work he bows and turns. */
@@ -93,32 +84,6 @@ function shouldersOf({ worn, shoulders }: Folk): [Node, Node] {
 
 /** What his head's pieces hang on, as it's drawn now. */
 const headOf = ({ joint, worn }: Folk): Node => headDrawn(joint, worn);
-
-/** His neck in his collar in each way he holds his head; one canary lifts his neck out of it, another cuts it away. One
- *  who has a body of his own has his neck and collar made together with it, bent as one skin: there's no foot to show. */
-function neckSaid(him: Folk, problems: string[], canary?: 'raised' | 'cut'): string {
-  if (him.worn.dressed) return `${him.said}'s neck is his own body's, no foot of it in a collar to read`;
-  const { neck, joint } = him, was = [neck.rotation.clone(), joint.rotation.clone()];
-  const bone = him.root.getObjectByName(`${him.who} grown neck`)!;
-  const said = Object.entries(HELD).map(([what, [down, round]]) => {
-    neck.rotation.set(down * 0.35, round * 0.3, 0);
-    joint.rotation.set(down * 0.65, round * 0.7, 0);
-    if (canary === 'raised') bone.position.y += RAISED;
-    const mend = canary === 'cut' ? cutNeck(him) : null;
-    const { under, out, at, bare } = inCollar(him);
-    mend?.();
-    if (canary === 'raised') bone.position.y -= RAISED;
-    if (bare > FOOT.bare) problems.push(`${him.said}: his neck ends over his collar for ${bare}° of the way round, ${what}`);
-    if (under < FOOT.under) problems.push(`${him.said}: the foot of his neck shows in his collar, ${what}`);
-    if (out > FOOT.out) problems.push(`${him.said}: his skin comes ${(out * 1000).toFixed(1)} mm out through his collar, ${what}, `
-      + `${at.round.toFixed(0)}° round from the front and ${millimetres(at.below)} under its edge`);
-    const past = Number.isFinite(out) ? `${(out * 1000).toFixed(1)} mm` : 'none just under it';
-    return `${what} ${(under * 1000).toFixed(0)} mm, ${past}${bare ? `, no neck in it for ${bare}°` : ''}`;
-  });
-  neck.rotation.copy(was[0]);
-  joint.rotation.copy(was[1]);
-  return `${him.said}'s neck's foot under his collar's edge, and his skin out past it: ${said.join('; ')}`;
-}
 
 /** His meshes in his grown head, as it's drawn now, whose names are `what`. */
 function grownOf({ worn }: Folk, what: RegExp): Mesh[] {
@@ -174,15 +139,10 @@ function wholeSaid(lab: Lab, him: Folk, sizes: number[], moments: Pictured[], pr
   return `${him.said}'s shoulders in his head's heights: ${said.join(', ')}`;
 }
 
-/** His neck lifted out of his collar and cut away over it, his skin torn, his head made small and his hat held up: each
- *  must be found. */
+/** His skin torn, his head made small and his hat held up: each must be found. */
 function canaries(him: Folk, problems: string[]): string {
   const { root, said } = him, shoulders = shouldersOf(him), joint = headOf(him), was = joint.scale.x;
   const faults: Record<string, (found: string[]) => void> = {
-    ...(him.worn.dressed ? {} : {
-      'neck raised out of his collar': (found: string[]) => { neckSaid(him, found, 'raised'); },
-      'neck cut away over his collar': (found: string[]) => { neckSaid(him, found, 'cut'); },
-    }),
     'skin torn at the nape': (found) => {
       const mend = tear(him.worn.real!.root);
       holesSaid(said, him.worn.real!.root, found);
@@ -251,7 +211,7 @@ export async function folkHeads(lab: Lab, options: FolkHeadsOptions): Promise<Re
     for (const fineness of ['far', 'middle', 'near'] as const) {
       if (him.worn.real.has(fineness)) levels.take(lab, him, fineness);
     }
-    lines.push(levels.tell(own), neckSaid(him, problems), holesSaid(him.said, him.worn.real.root, problems), weightSaid(him));
+    lines.push(levels.tell(own), holesSaid(him.said, him.worn.real.root, problems), weightSaid(him));
     await turnedToHero(lab, him);
     level(him);
     lines.push(wholeSaid(lab, him, options.sizes, own, problems));

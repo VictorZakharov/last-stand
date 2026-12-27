@@ -118,11 +118,19 @@ export async function stageRoom(load, id) {
 }
 
 /**
- * A staged room's villager seated in it. No head is grown for him here, where no web worker runs, and the game hides a
- * man with none: he's shown all the same, for what's read here is his joints, his hands and what the game dressed him in.
+ * A staged room's villager seated in it, in the head and the body grown for him, as a player meets him: read in what
+ * he's drawn in. Grown by the page's worker, the one this stage runs, in his soonest fineness (a second).
+ * @param {import('./host.mjs').GameHost} host
  */
-export async function seatFolk(room) {
-  for (const wait of room.seatFolk()) if (wait) await wait;
+export async function seatFolk(host, room) {
+  const { GROWING } = await host.load('/src/entities/models/person/growing.ts');
+  GROWING.finest = false;
+  globalThis.Worker = host.PageWorker;
+  try {
+    for (const wait of room.seatFolk()) if (wait) await wait;
+  } finally {
+    delete globalThis.Worker;
+  }
   const him = room.keeper?.() ?? room.odo?.() ?? room.folk?.();
-  him.root.visible = true;
+  if (!him.worn.real) throw new Error('no head and body were grown for him: nothing of him is drawn to read');
 }

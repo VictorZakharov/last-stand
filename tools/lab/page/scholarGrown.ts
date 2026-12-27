@@ -1,9 +1,8 @@
 // `lab scholar --grown`: Brother Hollis in the head grown for him (src/entities/models/person/worn.ts), in all he's
 // drawn in: by themselves the lab's pages grow him in the coarsest alone, so a command that looks at him close asks
 // here (`grownOn`). Read: that the page doesn't stand still as the finer ones are put on him, that he's drawn coarser as
-// he's drawn small, that he blinks, that his talk reaches his lips, that the foot of his neck stays inside his collar in every way he holds his head, that his head
-// weighs no more than its budget, and that nothing is compiled as he's drawn. A tree with no head to grow (`--ab`'s
-// main) is pictured from the same cameras.
+// he's drawn small, that he blinks, that his talk reaches his lips, that his head weighs no more than its budget,
+// and that nothing is compiled as he's drawn.
 import { Mesh, Vec3 } from './sceneApi.ts';
 import { realWait, type Lab, type Pictured, type Report, type ViewName } from './lab';
 import type { Scholar } from '../../../src/entities/models/scholar';
@@ -11,11 +10,10 @@ import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { G } from '../../../src/state';
 import { scholarTalk } from '../../../src/world/houses/library';
 import { portraitPoses } from '../../../src/audio/hollis/poses';
-import { forgetPortrait, portrait, portraitMade, speakingPhoto } from '../../../src/ui/guide/portraits';
+import { forgetPortrait, portrait, speakingPhoto } from '../../../src/ui/guide/portraits';
 import { SEEN_FROM } from './scholar';
 import { changesSaid } from './scholarChanges';
 import { Levels } from './headLevels';
-import { FOOT, inCollar as neckIn, type InCollar } from './inCollar';
 import { holesSaid, tear } from './skinHoles';
 import { builtRoom } from './roomFrame';
 import { LOOKED_AGAIN, WAITED_MOST, whileStepped } from './whileStepped';
@@ -35,8 +33,6 @@ const DISTANCES = [0.75, 6, 12];
 /** the most his grown head's geometry may weigh, all he's grown in together, at any level (MB) */
 const HEAD_MOST = 75;
 const MEGABYTE = 1024 * 1024;
-/** what the canary raises his neck by (m) and how much it widens it */
-const CANARY_NECK = { raised: 0.09, widened: 1.2 };
 /** a syllable said to him (an open, round vowel), and the least of it his lips show: his mouth open, pushed out (the
  *  last of a face's nine moves) */
 const SYLLABLE = { open: 0.8, round: 0.5, smile: 0, brow: 0 };
@@ -225,12 +221,6 @@ function talkSaid(scholar: Scholar, problems: string[], canary: boolean): string
   return `a syllable parts his lips ${open.toFixed(2)} and rounds them ${round.toFixed(2)}, and lets them go`;
 }
 
-/** His neck in his collar as he holds his head now. */
-function inCollar({ root }: Scholar): InCollar {
-  const neck = root.getObjectByName('scholar neck')!;
-  return neckIn({ who: 'hollis', root, neck, cloths: [root.getObjectByName('scholar cowl') as Mesh] });
-}
-
 /** One way he holds his head, by what he's doing: the hero he looks at, and the frames it takes him. */
 interface Held {
   what: string;
@@ -257,35 +247,6 @@ async function heldEachWay(lab: Lab, each: (what: string) => void): Promise<void
   }
   scholarTalk.talking = false;
   lab.drawing = drawing;
-}
-
-/** His neck in his collar in each way he holds his head, him pictured in it; the canary lifts his neck out, and widens
- *  it (`problems` its foot's, `through` his skin's). In a body of his own his neck and collar are one skin with it:
- *  he's only pictured. */
-async function neckSaid(
-  lab: Lab, scholar: Scholar, problems: string[], through: string[], moments: Pictured[], canary: boolean,
-): Promise<string> {
-  if (scholar.worn.dressed) {
-    if (!canary) await heldEachWay(lab, (what) => moments.push(...pictured(lab, scholar, what)));
-    return "his neck is his own body's, no foot of it in a collar to read";
-  }
-  const said: string[] = [];
-  const neck = scholar.root.getObjectByName('hollis grown neck')!;
-  await heldEachWay(lab, (what) => {
-    if (canary) neck.position.y += CANARY_NECK.raised;
-    const { under } = inCollar(scholar);
-    if (canary) neck.position.y -= CANARY_NECK.raised;
-    if (canary) neck.scale.set(CANARY_NECK.widened, 1, CANARY_NECK.widened);
-    const { out, bare } = inCollar(scholar);
-    neck.scale.set(1, 1, 1);
-    const empty = bare ? `, no neck in it for ${bare}°` : '';
-    said.push(`${what} ${(under * 1000).toFixed(0)} mm, ${(out * 1000).toFixed(1)} mm${empty}`);
-    if (under < FOOT.under) problems.push(`the foot of his neck shows in his collar ${what}`);
-    if (bare > FOOT.bare) problems.push(`his neck ends over his collar for ${bare}° of the way round, ${what}`);
-    if (out > FOOT.out) through.push(`his skin comes ${(out * 1000).toFixed(1)} mm out through his collar ${what}`);
-    if (!canary) moments.push(...pictured(lab, scholar, what));
-  });
-  return `his neck's foot under his collar's edge, and his skin out past it: ${said.join('; ')}`;
 }
 
 /** His face close from each side, and as he's stood before. */
@@ -316,14 +277,6 @@ function cardTiles(): Pictured['tiles'] {
   });
 }
 
-/** Him as a tree with no head to grow builds him, from the same cameras, and his card's pictures. */
-async function builtPictured(lab: Lab, scholar: Scholar): Promise<Pictured[]> {
-  const moments: Pictured[] = [];
-  await heldEachWay(lab, (what) => moments.push(...pictured(lab, scholar, what)));
-  if (!portraitMade('scholar')) await whileStepped(lab, portrait('scholar'));
-  return [...moments, { label: 'grown-card', tiles: cardTiles(), notes: CARD }];
-}
-
 /** His talk card's pictures, at rest and speaking, made again in his finest. */
 async function cardSaid(lab: Lab, problems: string[], moments: Pictured[]): Promise<string> {
   forgetPortrait('scholar');
@@ -343,17 +296,14 @@ export async function scholarGrown(lab: Lab, scholar: Scholar, canary: boolean):
   const moments: Pictured[] = [];
   const compiled = PIPELINES.late;
   const planted: [string, string[]][] = [
-    ['his lids held open', []], ['no syllable said', []], ['his neck raised', []], ['his neck widened', []],
-    ['the page held', []], ['his hair lost further off', []], ['his skin torn at the nape', []],
+    ['his lids held open', []], ['no syllable said', []], ['the page held', []],
+    ['his hair lost further off', []], ['his skin torn at the nape', []],
   ];
-  const [[, lids], [, lips], [, neck], [, wide], [, held], [, bald], [, holed]] = planted;
+  const [[, lids], [, lips], [, held], [, bald], [, holed]] = planted;
   const levels = new Levels();
   const looked = { joint: scholar.root.getObjectByName('scholar head')!, worn: scholar.worn };
   const put = await grownOn(lab, scholar, problems, canary ? held : undefined);
-  if (!put) {
-    const built = GROWING ? [] : await builtPictured(lab, scholar);
-    return { text: 'no head is grown here', problems, moments: built };
-  }
+  if (!put) return { text: 'no head is grown here', problems, moments };
   const lines = [put];
   if (!canary) {
     for (const fineness of ['far', 'middle', 'near'] as const) {
@@ -367,7 +317,7 @@ export async function scholarGrown(lab: Lab, scholar: Scholar, canary: boolean):
   mend?.();
   lines.push(blinksSaid(scholar, canary ? lids : problems, canary));
   lines.push(talkSaid(scholar, canary ? lips : problems, canary));
-  lines.push(await neckSaid(lab, scholar, canary ? neck : problems, canary ? wide : problems, moments, canary));
+  if (!canary) await heldEachWay(lab, (what) => moments.push(...pictured(lab, scholar, what)));
   lines.push(changesSaid(lab, scholar, canary ? bald : problems, moments, canary));
   if (!canary) lines.push(await cardSaid(lab, problems, moments));
   const late = PIPELINES.late - compiled;
@@ -375,8 +325,6 @@ export async function scholarGrown(lab: Lab, scholar: Scholar, canary: boolean):
   if (late) problems.push(`${late} pipelines were compiled as he was drawn`);
   if (!canary) return { text: lines.join('\n'), problems, moments };
   for (const [what, found] of planted) {
-    // (in a body of his own his neck isn't read: nothing of it is planted)
-    if (scholar.worn.dressed && what.startsWith('his neck')) continue;
     lines.push(`canary, ${what}: ${found.length ? 'caught' : 'went unseen'}`);
     if (!found.length) problems.push(`the canary's ${what} went unseen`);
   }

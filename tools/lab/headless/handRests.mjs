@@ -1,11 +1,10 @@
-// What Brother Hollis's hands bear on as he sits down and gets up (`lab scholarday`): his palms on his thighs, over his
-// coat as it's drawn, or on his chair's seat. Both hung beside him while he was off his chair with nothing under him,
-// which was seen in pictures alone.
-import { firstMet } from '../page/coatCover.ts';
+// What Brother Hollis's hands bear on as he sits down and gets up (`lab scholarday`): his palms on his thighs, over the
+// coat his own body wears, or on his chair's seat. Both hung beside him while he was off his chair with nothing under
+// him, which was seen in pictures alone. How deep a hand is in his coat is `follow`'s own reading (`page/scholarPalms.ts`).
 
 /** his palm's middle from his wrist, and how far its skin is off it the way it faces (his hand's frame, m) */
 const PALM = { down: 0.085, skin: 0.024 };
-/** how far over a palm the coat is still looked for under it (m: a hand pressed into the cloth reads under 0) */
+/** how far over a palm the seat is still looked for under it (m: a hand pressed into it reads under 0) */
 const ABOVE = 0.06;
 /** his chair's seat: half its width and depth round its middle, and its top's height (its frame, m) */
 const SEAT = { x: 0.3, z: 0.27, middle: -0.04, top: 0.455 };
@@ -14,16 +13,15 @@ const BEARS = 0.02;
 /** how far down he is while his weight wants a hand under it (`act.sit`: nearer up he stands on his feet, and at 1 he's
  *  on his chair) */
 const LOW = 0.35;
-/** the longest neither hand may bear him then (s), and the deepest a palm may press into his coat or the seat (m) */
+/** the longest neither hand may bear him then (s), and the deepest a palm may press into the seat (m) */
 const MOST = { hung: 0.1, sunk: 0.015 };
 
-/** His hands through a round, a frame after another. */
+/** His hands through a round, a frame after another; `handOverCoat`: the lab's own reading of one against his coat. */
 export class HandRests {
-  constructor(scholar, rounds) {
-    Object.assign(this, { scholar, rounds });
+  constructor(scholar, rounds, handOverCoat) {
+    Object.assign(this, { scholar, rounds, handOverCoat });
     const named = (name) => scholar.root.getObjectByName(`scholar ${name}`);
     this.hands = [named('handL'), named('handR')];
-    this.cloth = named('skirt');
     this.start();
   }
 
@@ -41,11 +39,12 @@ export class HandRests {
       return;
     }
     this.scholar.root.updateMatrixWorld(true);
-    const gaps = this.hands.map((hand) => this.gapUnder(hand));
-    const nearest = Math.min(...gaps);
+    const offSeat = this.hands.map((hand) => this.gapToSeat(hand));
+    const offCoat = [0, 1].map((arm) => this.handOverCoat(this.scholar, arm).off);
+    const nearest = Math.min(...offSeat, ...offCoat);
     this.hanging = nearest > BEARS ? this.hanging + dt : 0;
     this.keep('hung', this.hanging);
-    this.keep('sunk', Math.max(0, ...gaps.map((gap) => -gap)));
+    this.keep('sunk', Math.max(0, ...offSeat.map((gap) => -gap)));
   }
 
   keep(kind, value) {
@@ -53,18 +52,12 @@ export class HandRests {
     this.worst[kind] = { value, at: `${this.rounds.doing} (sit ${this.scholar.act.sit.toFixed(2)})` };
   }
 
-  /** How far the palm of `hand` is off his coat or his chair's seat, the way it faces (m). */
-  gapUnder(hand) {
+  /** How far the palm of `hand` is off his chair's seat, the way it faces (m). */
+  gapToSeat(hand) {
     const vector = (x, y, z) => hand.position.clone().set(x, y, z);
     const from = hand.localToWorld(vector(0, -PALM.down, ABOVE));
     const way = hand.localToWorld(vector(0, -PALM.down, ABOVE - 1)).sub(from);
-    return Math.min(this.toCoat(from, way), this.toSeat(from, way)) - ABOVE - PALM.skin;
-  }
-
-  toCoat(from, way) {
-    const at = this.cloth.worldToLocal(from.clone());
-    const toward = this.cloth.worldToLocal(from.clone().add(way)).sub(at);
-    return firstMet(this.trianglesOf(this.cloth), at, toward);
+    return this.toSeat(from, way) - ABOVE - PALM.skin;
   }
 
   toSeat(from, way) {
@@ -78,22 +71,11 @@ export class HandRests {
     return far > 0 && onIt ? far : Infinity;
   }
 
-  /** The triangles of `mesh` as drawn now (its frame). */
-  trianglesOf(mesh) {
-    const points = mesh.geometry.attributes.position.array;
-    const index = mesh.geometry.index.array;
-    const corner = (i) => mesh.position.clone().fromArray(points, index[i] * 3);
-    return Array.from({ length: index.length / 3 }, (_, i) => {
-      const [a, b, c] = [0, 1, 2].map((k) => corner(i * 3 + k));
-      return { corner: a, one: b.sub(a), other: c.sub(a) };
-    });
-  }
-
   /** The round in a line. */
   line() {
     const { hung, sunk } = this.worst;
     return `  neither hand bearing him for ${hung.value.toFixed(2)} s at most,`
-      + ` a palm ${cm(sunk.value)} cm into what it bears on`;
+      + ` a palm ${cm(sunk.value)} cm into his seat`;
   }
 
   /** What's wrong with them in the round `name`. */
@@ -105,7 +87,7 @@ export class HandRests {
         + ` (at most ${MOST.hung})`);
     }
     if (sunk.value > MOST.sunk) {
-      wrong.push(`${name}: a palm ${cm(sunk.value)} cm into his thigh or his seat, ${sunk.at}`
+      wrong.push(`${name}: a palm ${cm(sunk.value)} cm into his seat, ${sunk.at}`
         + ` (at most ${cm(MOST.sunk)})`);
     }
     return wrong;

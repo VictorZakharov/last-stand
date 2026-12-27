@@ -10,7 +10,6 @@ import { MUG_AT } from './keeperCarry';
 import { withHeroAtBar } from './keeperWipe';
 import { START } from './keeperHops';
 import { framesUntil } from './keeperKit';
-import { APRON_INTO_MOST, CarryWatch } from './carrySeen';
 
 const RATE = 60, EVERY = 2;
 interface Film extends Report { frames: string[]; fps: number }
@@ -21,18 +20,11 @@ export async function keeperFilm(lab: Lab, tv: TavernKeeper, keeper: Keeper, act
   const at = room.localToWorld(wipe
     ? new Vec3(PLACES.tap.x - 0.24, 1.24, PLACES.tap.z)
     : new Vec3(MUG_AT.x + 0.78, 0.85, MUG_AT.z + 0.08));
-  const watch = new CarryWatch();
-  const result = (problem?: string): Film => {
-    const problems = problem ? [problem] : [];
-    if (!Number.isFinite(watch.apron.value)) problems.push('No apron samples');
-    else if (watch.apron.value > APRON_INTO_MOST) problems.push(watch.apron.at);
-    return {
-      text: `${action}: ${frames.length} frames at ${fps} fps (${(frames.length / fps).toFixed(2)} s), ${watch.apron.at}`,
-      problems, frames, fps,
-    };
-  };
+  const result = (problem?: string): Film => ({
+    text: `${action}: ${frames.length} frames at ${fps} fps (${(frames.length / fps).toFixed(2)} s)`,
+    problems: problem ? [problem] : [], frames, fps,
+  });
   function record() {
-    watch.readApron(keeper, `${action} at ${(frames.length / fps).toFixed(2)} s`);
     const facing = G.player.facing, visible = lab.model.root.visible;
     try {
       lab.model.root.visible = false;

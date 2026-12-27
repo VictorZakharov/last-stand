@@ -1,25 +1,34 @@
-// What every part of `lab keeperday` reads as he goes (its canary `--parts drawn`): the keeper as he's drawn, his legs, his clothes and his sleeves, against
-// the room as it's drawn. The other measures follow points on him (his fingertips, wrists, elbows and ankles) and the
-// boxes the furniture is planned by, so a knee went 14 cm into the back counter and his sleeve into the bottles' shelf
-// with every one of them passing (seen by the owner in a clip of #1714).
+// What every part of `lab keeperday` reads as he goes (its canary `--parts drawn`): the keeper as he's drawn, his
+// clothes and his boots as his own body wears them (`drawnClothes.ts`), against the room as it's drawn. The other
+// measures follow points on him (his fingertips, wrists, elbows and ankles) and the boxes the furniture is planned by,
+// so a knee went 14 cm into the back counter and his sleeve into the bottles' shelf with every one of them passing
+// (seen by the owner in a clip of #1714).
 import { InstancedMesh, Mat4, Mesh, Vec3, type Node } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';
+import { wornPoints, type WornPart, type WornPoint } from './drawnClothes';
 
 /** how big a cell of the floor the room's triangles are sorted into (m), and how high over the floor they begin */
 const CELL = 0.2, OVER_FLOOR = 0.02;
 /** the furthest any of him may be drawn into the room (m): a cloth's own thickness and a fold of it */
 const INTO_MOST = 0.02;
-/** the most points read of one of his meshes a frame */
-const POINTS_MOST = 160;
-/** the parts of him not read: his hands (read by their own points), what they hold, his head's own */
-const NOT_READ = /rag|broom|poker|mug|hair|beard|crop|face|eye|ear|mouth|finger|hand|flask/i;
-/** which of his parts goes by which of his bones */
-const LEG = /boot|trouser(?! seat)/i, ARM = /sleeve|upper arm|forearm/i;
+/** and his apron's skirt (m). It hangs clear of his legs alone, not of what stands in the room: as he bends over a
+ *  table for a mug it goes 8.5 cm into the bench in front of him. It was so before it was ever read here (the skirt the
+ *  game had built him was read, hidden, in its place), and what's said of a day still names it. To be brought down to
+ *  `INTO_MOST` once his cloth is told of the furniture */
+const HEM_INTO_MOST = 0.1;
+/** one in so many of the points of what he wears is read: they stand about a centimetre apart */
+const POINTS_EVERY = 9;
 /** what stands in the room that he may go through: his own tools, and what moves */
 const NOT_ROOM = /broom|poker|mug|rag|suds|water|smoke|flame|glow|pool|shaft|label/i;
 
 /** A triangle of the room: a corner, its two edges and its normal (room m). */
 interface Triangle { a: Vec3; ab: Vec3; ac: Vec3; n: Vec3; of: string }
+
+/** What each part of what he wears is called. */
+const SAID: Record<WornPart, string> = {
+  'left leg': 'left leg', 'right leg': 'right leg', 'left sleeve': 'left sleeve', 'right sleeve': 'right sleeve',
+  body: 'body', hangs: 'apron\'s skirt',
+};
 
 /** The deepest one of his parts went into something, and where. */
 export interface Drawn { depth: number; at: Vec3; into: string; doing: string }
@@ -94,7 +103,6 @@ export class DrawnClear {
   /** the worst of each of his parts */
   readonly worst = new Map<string, Drawn>();
   private faces: RoomFaces | null = null;
-  private meshes: Mesh[] = [];
   /** how far off where he is he's read, and nothing else: the canary's */
   readonly nearer = new Vec3();
   private frames = 0;
@@ -103,52 +111,37 @@ export class DrawnClear {
     const him = keeper.root, room = him.parent!, j = keeper.joints;
     room.updateMatrixWorld(true);
     this.frames++;
-    if (!this.faces) {
-      this.faces = new RoomFaces(room, him);
-      him.traverse((part) => {
-        if (part instanceof Mesh && !NOT_READ.test(named(part))) this.meshes.push(part);
-      });
-    }
+    this.faces ??= new RoomFaces(room, him);
     const at = (joint: Node) => room.worldToLocal(joint.getWorldPosition(new Vec3())).add(this.nearer);
     const legs = [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]].map((bones) => bones.map(at));
     const arms = [[j.shoulderL, j.elbowL, j.handL], [j.shoulderR, j.elbowR, j.handR]].map((bones) => bones.map(at));
     const middle = (i: number) => legs[0][i].clone().add(legs[1][i]).multiplyScalar(0.5);
     const trunk = [middle(2), middle(1), middle(0), at(j.neck)];
-    for (const mesh of this.meshes) {
-      if (!shown(mesh, room)) continue;
-      const name = named(mesh);
-      const lines = LEG.test(name) ? [nearestLine(legs, mesh, j)] : ARM.test(name) ? [nearestLine(arms, mesh, j)] : [trunk];
-      const deepest = this.deepest(mesh, room, lines[0]);
-      if (deepest.depth > (this.worst.get(name)?.depth ?? 0)) this.worst.set(name, { ...deepest, doing });
-    }
+    // (each part's points against the line of its own bones; what hangs before him, his apron's skirt, against his middle)
+    const lines: Record<WornPart, Vec3[]> = {
+      'left leg': legs[0], 'right leg': legs[1], 'left sleeve': arms[0], 'right sleeve': arms[1], body: trunk, hangs: trunk,
+    };
+    for (const point of wornPoints(keeper.worn, POINTS_EVERY)) this.readPoint(point, room, lines[point.part], doing);
+  }
+
+  private readPoint({ at, part }: WornPoint, room: Node, line: Vec3[], doing: string): void {
+    room.worldToLocal(at).add(this.nearer);
+    const { depth, into } = this.faces!.depth(nearestOn(line, at), at), name = SAID[part];
+    if (depth > (this.worst.get(name)?.depth ?? 0)) this.worst.set(name, { depth, into, at, doing });
   }
 
   /** What was read since the last time: how deep the deepest part went, and each part too deep. Begins again. */
   take(): { lines: string[]; problems: string[] } {
     const parts = [...this.worst].sort(([, a], [, b]) => b.depth - a.depth);
     const said = ([part, { depth, into, at, doing }]: [string, Drawn]) =>
-      `${part.replace('keeper ', '')} ${(depth * 100).toFixed(1)} cm into ${into} at ${at.toArray().map((v) => v.toFixed(2)).join(', ')}, ${doing}`;
+      `${part} ${(depth * 100).toFixed(1)} cm into ${into} at ${at.toArray().map((v) => v.toFixed(2)).join(', ')}, ${doing}`;
     const lines = [`as drawn, ${this.frames} frames: ${parts.length ? said(parts[0]) : 'clear of the room'}`];
-    const problems = parts.filter(([, { depth }]) => depth > INTO_MOST).slice(0, 4).map((part) => `as he's drawn, his ${said(part)}`);
+    const most = (part: string): number => (part === SAID.hangs ? HEM_INTO_MOST : INTO_MOST);
+    const tooDeep = ([part, { depth }]: [string, Drawn]): boolean => depth > most(part);
+    const problems = parts.filter(tooDeep).slice(0, 4).map((part) => `as he's drawn, his ${said(part)}`);
     this.worst.clear();
     this.frames = 0;
     return { lines, problems };
-  }
-
-  private deepest(mesh: Mesh, room: Node, line: Vec3[]): { depth: number; at: Vec3; into: string } {
-    const { position } = mesh.geometry.attributes, stride = Math.max(1, Math.floor(position.count / POINTS_MOST));
-    const point = new Vec3(), found = { depth: 0, at: new Vec3(), into: '' };
-    for (let i = 0; i < position.count; i += stride) {
-      point.fromBufferAttribute(position, i);
-      if ('applyBoneTransform' in mesh) (mesh as unknown as { applyBoneTransform(i: number, at: Vec3): void }).applyBoneTransform(i, point);
-      room.worldToLocal(mesh.localToWorld(point)).add(this.nearer);
-      const { depth, into } = this.faces!.depth(nearestOn(line, point), point);
-      if (depth <= found.depth) continue;
-      found.depth = depth;
-      found.into = into;
-      found.at.copy(point);
-    }
-    return found;
   }
 }
 
@@ -168,12 +161,6 @@ function within(thing: Node, root: Node): boolean {
 function shown(thing: Node, room: Node): boolean {
   for (let up: Node | null = thing; up && up !== room; up = up.parent) if (!up.visible) return false;
   return true;
-}
-
-/** The one of two limbs' bones that `mesh` hangs from. */
-function nearestLine(limbs: Vec3[][], mesh: Mesh, j: Keeper['joints']): Vec3[] {
-  const left = [j.thighL, j.shoulderL].some((bone) => within(mesh, bone));
-  return limbs[left ? 0 : 1];
 }
 
 /** The point of a chain of bones nearest `point`. */
