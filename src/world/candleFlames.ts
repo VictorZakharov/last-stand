@@ -142,9 +142,10 @@ function move(flames: Flames, t: number): void {
       }
       continue;
     }
-    const up = 1 + STRETCH * waver(t, one.phase, 1);
+    const up = 1 + (one.draught ? 0.11 : STRETCH) * waver(t, one.phase, 1);
     // (leant from its foot, where the wick holds it: a flame's lathe has its foot at its origin)
-    turn.set(LEAN * waver(t * 0.9, one.phase, 1.7), 0, LEAN * waver(t * 1.1, one.phase, 2.9));
+    const lean = one.draught ? 0.068 : LEAN;
+    turn.set(lean * waver(t * 0.9, one.phase, 1.7), 0, lean * waver(t * 1.1, one.phase, 2.9));
     const xz = 1 / Math.sqrt(up);
     scale.set(xz, up, xz);
     sway.makeRotationFromEuler(turn).multiply(scaling.makeScale(scale.x, scale.y, scale.z));
@@ -154,11 +155,13 @@ function move(flames: Flames, t: number): void {
     const e4 = e[4], e5 = e[5], e6 = e[6];
     const e8 = e[8], e9 = e[9], e10 = e[10];
     const e12 = e[12], e13 = e[13], e14 = e[14];
-    // Only the exposed tongue above the bright core curls in a draught. Keep the foot on the wick.
-    const curl = one.draught ? 0.024 * waver(t * 1.65, one.phase, 2.3) : 0;
+    // The tip follows the belly a little later. Each layer at the same height moves by the same amount.
+    const belly = one.draught ? 0.0032 * waver(t * 1.9, one.phase, 2.3) : 0;
+    const tip = one.draught ? 0.005 * waver((t - 0.074) * 1.9, one.phase, 2.3) : 0;
     for (let i = 0; i < len; i += 3) {
       const x = shape[i], y = shape[i + 1], z = shape[i + 2];
-      const bend = curl ? curl * (y / 0.07) ** 3 : 0;
+      const h = y / 0.049;
+      const bend = one.draught ? h * h * (tip * h + 4 * belly * (1 - h)) : 0;
       out[dstBase + i] = e0 * x + e4 * y + e8 * z + e12 + bend;
       out[dstBase + i + 1] = e1 * x + e5 * y + e9 * z + e13;
       out[dstBase + i + 2] = e2 * x + e6 * y + e10 * z + e14 + bend * 0.45;

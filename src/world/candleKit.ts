@@ -2,7 +2,7 @@
 // village.ts), and the houses' rooms do too (`candle` in rooms.ts): a taper melted hollow at its top, wax run down it
 // in runs that end in beads, pooled round its foot in a dish, a wick bent over, and a flame of a see-through orange
 // tongue round a pale core. Its shapes alone: each caller gives the materials.
-import { Geometry, Material, mergeGeometries, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
+import { floats, Geometry, Material, mergeGeometries, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 
 /** A flame's outline turned round its axis, `r` its widest and `h` its height: round at its foot, drawn in to a tip
@@ -31,6 +31,32 @@ export const CANDLE_FLAME = {
   over: 0.002,
 };
 
+/** A tavern flame, in three skins on the same axis. Heights and radii in mm, light in linear RGB.
+ *  The dim blue foot leaves the black wick visible below the bright band of burning soot. */
+export function tavernFlame(): Geometry {
+  function skin(rows: number[][]): Geometry {
+    const layer = shapes.lathe(rows.map(([y, r]) => new Vec2(r / 1000, y / 1000)), 12);
+    const colors = floats(layer.attributes.position.count * 3, 3);
+    for (let i = 0; i < colors.count; i++) {
+      const [, , r, g, b] = rows[i % rows.length];
+      colors.setXYZ(i, r, g, b);
+    }
+    return layer.setAttribute('color', colors);
+  }
+  return mergeGeometries([
+    skin([[0, 0.2, 0, 0, 0], [2, 3.6, 0.018, 0.06, 0.22], [5, 5.6, 0.04, 0.17, 0.58],
+      [8, 6.3, 0.23, 0.15, 0.28], [12, 6.7, 1.5, 0.48, 0.04], [16, 6.6, 1.86, 0.61, 0.05],
+      [23, 5.5, 1.48, 0.42, 0.014], [32, 3.4, 1.16, 0.23, 0.009],
+      [41, 1.6, 0.68, 0.12, 0.002], [49, 0.1, 0.15, 0.018, 0]]),
+    skin([[5, 0.4, 0.04, 0.01, 0], [9, 3.7, 1.1, 0.54, 0.12], [13, 5.2, 3.7, 2.8, 0.96],
+      [18, 5.3, 4.7, 3.5, 1.07], [26, 3.8, 4.1, 2.2, 0.47], [35, 1.7, 2, 0.73, 0.11],
+      [43, 0.08, 0.14, 0.026, 0]]),
+    skin([[4, 4.6, 0, 0, 0], [9, 7.5, 0.1, 0.015, 0], [15, 8.2, 0.39, 0.09, 0.007],
+      [21, 7.4, 0.35, 0.06, 0], [32, 4.7, 0.26, 0.032, 0], [43, 2, 0.12, 0.013, 0],
+      [49, 0.2, 0, 0, 0]]),
+  ]);
+}
+
 /** the runs of wax down a taper: round it (rad), how far under its rim each starts, and how long it is (m) */
 const RUNS = [[0.6, 0.004, 0.05], [1.9, 0.004, 0.085], [3.1, 0.006, 0.03], [4.3, 0.004, 0.066], [5.4, 0.006, 0.1]] as const;
 
@@ -42,53 +68,69 @@ const DETAIL = {
   // house of records drew 12 thousand triangles more than main, `lab village --only sweepWithinBudgets`)
   room: { sides: 8, runs: 2, runSides: 5, runCaps: 1, beadSides: 4, beadRings: 2 },
   // (the chess table's, a foot from the board and seen from its stools: in a room's eight sides and two runs it read
-  // as "a cup", Kenneth's, a plain drum lit hot at its top; some 1500 triangles, one candle in the room)
-  near: { sides: 32 },
+  // as "a cup", Kenneth's, a plain drum lit hot at its top)
+  near: { sides: 44 },
 } as const;
 /** how finely a taper is made (`DETAIL`) */
 export type TaperDetail = keyof typeof DETAIL;
 
-/** Wax cools in wide sheets under the lip, narrowing into crooked runs. Shape the lip and spills from the
- *  same five low spots. The socket still takes a plain round foot, and every run ends above it. */
+/** Form the lip, rivulets and cooled drops in a single skin. Each pour starts at a low spot on the rim.
+ *  Keep the foot round where the socket holds it. All lengths here in mm. */
 function melted(group: Node, wax: Material, high: number): void {
-  const phase = high * 97;
+  const phase = high * 97, height = high * 1000;
   const spills = RUNS.map(([a, under, length], i) => ({
     angle: a + phase,
-    width: under * (i === 2 ? 1.65 : 1.25),
-    length: Math.min(length * (1 + 0.22 * Math.sin(i + phase)), high - 0.05),
+    width: under * 1000 * (i === 2 ? 1.4 : 0.91),
+    length: Math.min(length * 1000 * (1 + 0.22 * Math.sin(i + phase)), height - 50),
   }));
-  // Radii and depths in mm. Preserve the still pool at the base of the wick.
-  const shoulder = [[20, 32], [20.6, 18], [21, 10], [21.5, 5], [20.6, 1.5], [19, 0], [17, 0.4],
-    [14, 3.2], [11, 6.8], [8, 8.2], [0, 8.2]];
-  const profile = [new Vec2(0, 0), new Vec2(0.021, 0), new Vec2(0.02, 0.05),
-    ...shoulder.map(([r, depth]) => new Vec2(r / 1000, high - depth / 1000))];
-  const body = shapes.lathe(profile, DETAIL.near.sides);
-  const at = body.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i), y = at.getY(i), z = at.getZ(i);
-    const angle = Math.atan2(z, x);
-    const band = Math.max(0, 1 - (high - y) / 0.024) * Math.min(1, Math.max(0, (Math.hypot(x, z) - 0.008) / 0.01));
-    const dip = Math.max(...spills.map(s => Math.max(0, Math.cos(angle - s.angle)) ** 30));
-    at.setY(i, y + band * (0.003 * Math.sin(angle * 3 + phase) - 0.004 * dip));
-  }
-  body.computeVertexNormals();
-  group.add(new Mesh(body, wax));
-  for (const { angle, length, width } of spills) {
-    // A broad skirt at the top, then a thinning strand and a pear-shaped end. Bury the back in the taper.
-    const rings = [[0, 0], [0.025, 0.49], [0.065, 0.65], [0.13, 0.57], [0.26, 0.39], [0.52, 0.54],
-      [0.71, 0.66], [0.86, 1.07], [0.94, 1.42], [1, 0.1]];
-    const run = shapes.lathe(rings.map(([t, r]) => new Vec2(r * width, high - 0.006 - length * (1 - t))), 8);
-    const points = run.attributes.position;
-    for (let i = 0; i < points.count; i++) {
-      const t = (high - 0.006 - points.getY(i)) / length;
-      const radius = 0.0198 + points.getX(i) * 0.78;
-      const across = points.getZ(i) + 0.003 * Math.sin(7 * t + angle) * t;
-      points.setX(i, radius * Math.cos(angle) - across * Math.sin(angle));
-      points.setZ(i, radius * Math.sin(angle) + across * Math.cos(angle));
+  // Sample the terminal beads closely even where the rest of the taper is almost straight.
+  const depths = [12, 19, 28, 45, ...spills.flatMap(({ length }) => [length + 4, length, length - 5])];
+  const rings = depths.sort((a, b) => b - a).filter((d, i) => !i || depths[i - 1] - d > 1);
+  const profile = [[0, height], [20.7, height], [19.6, height - 40],
+    ...rings.map(d => [19.5, d]), [19.9, 7], [20.1, 3], [19.6, 0.7], [18.4, 0],
+    [16.8, 0.5], [14.7, 2.8], [12.4, 6.9], [11, 7.7], [8, 7.9], [3, 7.9], [0, 7.9]];
+  const body = shapes.lathe(profile.map(([r, d]) => new Vec2(r / 1000, high - d / 1000)), DETAIL.near.sides);
+  const points = body.attributes.position, colors = floats(points.count * 3, 3);
+  for (let i = 0; i < points.count; i++) {
+    const [radius, depth] = profile[i % profile.length];
+    const a = Math.atan2(points.getZ(i), points.getX(i));
+    let pour = 0, dip = 0;
+    for (const s of spills) {
+      const t = Math.min(1, depth / s.length);
+      const across = a - s.angle + 0.14 * Math.sin(6 * t + s.angle) * t;
+      const bead = Math.exp(-(((s.length - depth) / 5) ** 2));
+      const width = s.width * (0.53 + 0.95 * Math.exp(-depth / 13) + 0.36 * bead);
+      const stripe = Math.exp(-400 * (1 - Math.cos(across)) / (width * width));
+      const end = Math.max(0, Math.min(1, (s.length + 4 - depth) / 4));
+      pour = Math.max(pour, stripe * end * (1.52 + 0.9 * bead));
+      dip = Math.max(dip, Math.max(0, Math.cos(a - s.angle)) ** 24);
     }
-    run.computeVertexNormals();
-    group.add(new Mesh(run, wax));
+    const edge = Math.min(1, Math.max(0, (radius - 11) / 7));
+    const wave = Math.sin(3 * a + phase) + 0.45 * Math.sin(7 * a - phase);
+    const lip = Math.max(0, 1 - depth / 24) * edge;
+    const ripple = 0.28 * wave + 0.22 * Math.sin(5 * a + depth * 0.08);
+    const r = Math.min(22, radius + (depth < height - 40 ? (pour + ripple) * edge : 0));
+    const d = depth + lip * (2.9 * dip - 2.2 * wave);
+    points.setXYZ(i, r * Math.cos(a) / 1000, high - d / 1000, r * Math.sin(a) / 1000);
+    // Honey-coloured light passes through the thin edge. The pool and the inner wall are in its shade.
+    const glow = Math.exp(-Math.max(0, d) / 16);
+    const tint = 0.78 + 0.058 * pour + 0.028 * wave;
+    const pool = radius < 12 && depth < 10 ? 0.42 : 1;
+    colors.setXYZ(i, tint * (1 - 0.42 * glow) * pool, tint * (0.87 - 0.72 * glow) * pool,
+      tint * (0.66 - 0.62 * glow) * pool);
   }
+  body.setAttribute('color', colors);
+  body.computeVertexNormals();
+  // The lathe repeats its first meridian for UVs. Join the normals there so no hard line cuts the wax.
+  const normals = body.attributes.normal;
+  for (let i = 0; i < profile.length; i++) {
+    const j = normals.count - profile.length + i;
+    const n = new Vec3(normals.getX(i) + normals.getX(j), normals.getY(i) + normals.getY(j),
+      normals.getZ(i) + normals.getZ(j)).normalize();
+    normals.setXYZ(i, n.x, n.y, n.z);
+    normals.setXYZ(j, n.x, n.y, n.z);
+  }
+  group.add(new Mesh(body, wax));
 }
 
 /** A taper's wax in `group` (its foot at the group's origin, `high` m to its rim): its body melted hollow at the top,
@@ -115,7 +157,15 @@ export function taperWax(group: Node, wax: Material, high: number, pooled: boole
 }
 
 /** A taper's wick in `group`, standing out of its melted top at `high` and bent a little over. */
-export function taperWick(group: Node, material: Material, high: number): Mesh {
+export function taperWick(group: Node, material: Material, high: number, near = false): Mesh {
+  if (near) {
+    const curl = new shapes.Bezier3Curve3(new Vec3(0, -0.009, 0), new Vec3(0, 0.003, 0),
+      new Vec3(-0.001, 0.005, 0), new Vec3(0.0023, 0.007, 0));
+    const wick = new Mesh(shapes.tube(curl, 8, 0.0011, 7), material);
+    wick.position.y = high;
+    group.add(wick);
+    return wick;
+  }
   const wick = new Mesh(shapes.cylinder(0.0012, 0.0016, 0.016, 4), material);
   wick.position.set(0.001, high, 0);
   wick.rotation.z = -0.28;

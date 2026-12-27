@@ -42,6 +42,7 @@ import { glowingDoor } from './doorGlow';
 import { windowGlass, windowLight } from './windowLight';
 import {
   CANDLE_FLAME, CHAMBERSTICK, chamberstickGeometry, fingerLoopGeometry, flameGeometry, spilledWax, taperWax, taperWick,
+  tavernFlame,
 } from './candleKit';
 import type { Relief } from './ground';
 import type { Obstacle } from '../types';
@@ -215,6 +216,7 @@ export interface Mats {
   panel: LitMaterial; oak: LitMaterial; stone: LitMaterial;
   hearthStone: LitMaterial; iron: LitMaterial; brass: LitMaterial; pewter: LitMaterial;
   wax: LitMaterial; flame: LitMaterial; tongue: UnlitMaterial;
+  tavernCandle?: { wax: LitMaterial; flame: UnlitMaterial };
   glow: UnlitMaterial;
   glass: LitMaterial; paper: LitMaterial; leather: LitMaterial;
   rug: LitMaterial; dark: LitMaterial;
@@ -281,6 +283,7 @@ export function drum(g: Node, rTop: number, rFoot: number, h: number, x: number,
 const TONGUE = flameGeometry(CANDLE_FLAME.tongue.r, CANDLE_FLAME.tongue.h, CANDLE_FLAME.tongue.lean, 7, 10);
 const CORE = flameGeometry(CANDLE_FLAME.core.r, CANDLE_FLAME.core.h, CANDLE_FLAME.core.lean, 5, 6);
 const HALO = flameGeometry(0.03, 0.11, 0, 5, 6);
+const TAVERN_FLAME = tavernFlame();
 /** a room candle's flame against the lectern's, and the chess table's (`near`: seen a foot off, a room's flame read as
  *  a lit top with no flame over it) */
 const ROOM_FLAME = 0.75, NEAR_FLAME = 0.9;
@@ -298,26 +301,30 @@ export function candle(g: Node, M: Mats, x: number, y: number, z: number, high =
   const stick = new Node();
   stick.position.set(x, y, z);
   g.add(stick);
-  taperWax(stick, M.wax, high, false, near ? 'near' : 'room');
-  taperWick(stick, M.iron, high);
-  const foot = y + high + CANDLE_FLAME.over;
+  const tavern = M.tavernCandle;
+  taperWax(stick, near && tavern ? tavern.wax : M.wax, high, false, near ? 'near' : 'room');
+  taperWick(stick, near ? M.dark : M.iron, high, near);
+  const foot = y + high + (tavern ? -0.002 : CANDLE_FLAME.over);
   // (a room's flames three quarters of the lectern's, which stands alone where the player looks at it close: at its
   // size on a mantel's taper the flame read as "a torch tip", from review)
-  const tongue = new Mesh(TONGUE, M.tongue);
+  const tongue = new Mesh(tavern ? TAVERN_FLAME : TONGUE, tavern?.flame ?? M.tongue);
   tongue.position.set(x, foot, z);
-  const core = new Mesh(CORE, M.flame);
   const flame = near ? NEAR_FLAME : ROOM_FLAME;
-  core.position.set(x, foot + CANDLE_FLAME.coreOver * flame, z);
-  const halo = new Mesh(HALO, M.glow);
-  halo.position.set(x, y + high - 0.01, z);
-  for (const part of [tongue, core]) part.scale.setScalar(flame);
-  // (its glow half the lectern's: wider, it sat on the taper as "a wide brown-orange cone skirt", from review)
-  halo.scale.setScalar(ROOM_FLAME * 0.6);
+  tongue.scale.setScalar(flame);
   tongue.userData.candleFlame = 'tongue';
-  tongue.userData.draught = near;
-  core.userData.candleFlame = 'core';
-  halo.userData.candleFlame = 'halo';
-  g.add(tongue, core, halo);
+  tongue.userData.draught = !!tavern;
+  g.add(tongue);
+  if (!tavern) {
+    const core = new Mesh(CORE, M.flame);
+    core.position.set(x, foot + CANDLE_FLAME.coreOver * flame, z);
+    core.scale.setScalar(flame);
+    const halo = new Mesh(HALO, M.glow);
+    halo.position.set(x, y + high - 0.01, z);
+    halo.scale.setScalar(ROOM_FLAME * 0.6);
+    core.userData.candleFlame = 'core';
+    halo.userData.candleFlame = 'halo';
+    g.add(core, halo);
+  }
   if (!light) return tongue;
   const over = near ? NEAR_LIGHT.over : 0.12;
   const l = new PointLight(light.color, light.intensity * (near ? NEAR_LIGHT.stronger : 1), light.reach, 2 + LAMP_SOFT * 0.25);
@@ -997,7 +1004,13 @@ export function begin(id: RoomId, group: Node, seed: number): Build {
   const M = makeMats(), wall = new Wall('village');
   if (id === 'home' || id === 'records') M.floor.name = 'Home floor';
   if (id === 'library') M.floor.color.setHex(0x918374);
-  if (id === 'tavern') M.floor.color.setHex(0x9c7c61);
+  if (id === 'tavern') {
+    M.floor.color.setHex(0x9c7c61);
+    M.tavernCandle = {
+      wax: new LitMaterial({ vertexColors: true, roughness: 0.52 }),
+      flame: new UnlitMaterial({ transparent: true, vertexColors: true, blending: AdditiveBlending, depthWrite: false }),
+    };
+  }
   if (id === 'merchant') M.floor.color.setHex(0x9c7460);
   const { sides, door } = shell(group, M, id, wall);
   return { g: group, M, wall, obstacles: [], updaters: [], rng: mulberry(seed), sides, door, seats: [] };
