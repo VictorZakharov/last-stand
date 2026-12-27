@@ -1,8 +1,8 @@
 // The ward workers who carry their tools between tasks. Run just one complete
 // round with their actual walk and grips, before checking contact in the ward.
-import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, PLACES } from '../../src/data/castle';
+import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, INNER_WATCH, PLACES } from '../../src/data/castle';
 import { BEDS, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
-import { COURT, groundAt, within } from '../../src/data/castlePlan';
+import { COURT, FRONT, FRONT_FOOT, groundAt, within } from '../../src/data/castlePlan';
 import { Node, Vec3, World } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
@@ -166,8 +166,11 @@ function shears(node: Node) {
 }
 
 export async function workshop(names: string[]) {
+  const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
+  if (names[0] === hz + 'hz') names = names.slice(1);
   const roles = names.length ? names : workers;
-  for (const id of roles) if (!workers.includes(id)) throw Error('Unknown ward worker ' + id);
+  const watch = roles.includes('watch');
+  for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
   G.scene = new World();
   if (roles.includes('smith')) particles.init(G.scene);
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
@@ -180,23 +183,39 @@ export async function workshop(names: string[]) {
   await preloadHands();
   const group = new Node();
   const company = new Company({ group, mats: castleMats(), obstacles: [], floorAt: groundAt });
-  const hands = CASTLE_HANDS.filter(person => roles.includes(person.livery));
+  const hands = CASTLE_HANDS.filter(person => roles.includes(person.livery) || watch && person.livery === 'guard' &&
+    (person === INNER_WATCH || person.round[0].at[1] === FRONT.edge - 0.75));
   const folk = [...CASTLE_FOLK, ...GARDEN_FOLK].filter(person => roles.includes(person.id));
   for (const wait of company.seating(hands, folk)) await wait;
   const measured: string[] = [], faults: string[] = [];
   const cutting = roles.includes('gardener') ? shears(group.getObjectByName('castle gardener')!) : null;
   const striking = roles.includes('smith') ? forge(group.getObjectByName('castle smith')!) : null;
-  const actors = roles.map(id => {
+  const guards = group.children.filter(n => n.name === 'castle guard');
+  if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
+  const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(), planted: [false, false] }));
+  const actors = roles.filter(id => id !== 'watch').map(id => {
     const node = group.getObjectByName('castle ' + id)!;
     node.userData.rehearse = true;
     return { id, node, movement: transitions(node), tasks: new Set<string>() };
   });
-  for (let frame = 1; frame <= 150 * 30; frame++) {
-    G.time = frame / 30;
-    company.update(1 / 30, G.time);
+  for (let frame = 1; frame <= (actors.length ? 150 : 110) * hz; frame++) {
+    G.time = frame / hz;
+    company.update(1 / hz, G.time);
     cutting?.sample();
     striking?.sample();
-    if (roles.includes('smith')) particles.glow.update(1 / 30);
+    if (roles.includes('smith')) particles.glow.update(1 / hz);
+    for (const guard of routes) {
+      guard.movement.sample(G.time);
+      const { j, gait } = guard.node.userData.motionRig as Body;
+      for (const i of [0, 1]) {
+        const f = gait.legs.feet[i], planted = f.state === 'plant';
+        if (planted && !guard.planted[i] && f.P.z >= FRONT.edge && f.P.z <= FRONT_FOOT) {
+          const at = (i ? j.ankleR : j.ankleL).getWorldPosition(new Vec3());
+          measured.push(`Tread ${guard.node.userData.post} ${i} at ${G.time.toFixed(2)}, planned z ${f.P.z.toFixed(2)}, ankle z ${at.z.toFixed(2)}, y ${at.y.toFixed(2)}`);
+        }
+        guard.planted[i] = planted;
+      }
+    }
     for (const actor of actors) {
       const task = actor.node.userData.task;
       if (task && !actor.tasks.has(task)) {
@@ -208,6 +227,10 @@ export async function workshop(names: string[]) {
   }
   cutting?.report(measured, faults);
   striking?.report(measured, faults);
+  if (watch) {
+    for (const guard of routes) guard.movement.report(measured, faults);
+    if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push('Missed change of watch');
+  }
   for (const actor of actors) {
     if (actor.tasks.size < 10) faults.push('Incomplete work for ' + actor.id + ': ' + actor.tasks.size);
     actor.movement.report(measured, faults);

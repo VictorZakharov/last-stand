@@ -14,8 +14,9 @@ export const OUT = join(HERE, 'out');
 const MOST = 240_000;
 /** how large each piece is drawn, for its tile of the sheet (px) */
 const PIECE = [1040, 800];
-/** a clip's frames a second */
-const RATE = 24;
+/** Match the 30 Hz used by studio.run and motionCheck. Starting a second
+ * camera mid-walk must reproduce the same foot contacts as a full take. */
+const RATE = 30;
 
 /** What a run is given: what's asked, the server and the browser's context it's read on, and where its lines go.
  *  @typedef {{ asked: object, server: import('vite').ViteDevServer, context: object, browser: object,

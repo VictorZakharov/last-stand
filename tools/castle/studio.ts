@@ -337,6 +337,16 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = INSIDE ? KEEP_VIEWS : VIEWS;
+  if (name === 'treads' && exchange.length === 3) {
+    const { x, y, z } = exchange.reduce((a, b) => a.position.z > b.position.z ? a : b).position;
+    return { from: [x - 3.45, y + 1.36, z + 0.75], to: [x, y + 0.92, z], fov: 41 };
+  }
+  if (name === 'stride' && exchange.length === 3) {
+    // Ankle height and a fixed bearing along the approach. Keep the paving in
+    // frame to see the foot stay behind the body as it takes the next step.
+    const { x, y, z } = exchange.reduce((a, b) => a.position.z > b.position.z ? a : b).position;
+    return { from: [x + 2.2, y + 0.66, z + 1.8], to: [x, y + 0.86, z], fov: 43 };
+  }
   if (name === 'exchange' && exchange.length === 3) {
     // Stay with the walker. Widen the frame over the stairs so that both
     // sentries are in shot when the focus passes from one to the other.

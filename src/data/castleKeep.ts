@@ -90,7 +90,7 @@ export const KEEP_HANDS: readonly Hand[] = [
   // (the treasury's gate, from the guard room)
   { livery: 'guard', round: [{ at: [10.55, 1.02], facing: WEST, deed: 'guard', secs: 60 }] },
   { livery: 'cook', round: [
-    { at: [-11.2, 5.286], facing: SOUTH, deed: 'knead', secs: 24, via: [[-11.68, 5.06], [-12.8, 5.16]] },
+    { at: [-11.2, 5.268], facing: SOUTH, deed: 'knead', secs: 24, via: [[-11.68, 5.06], [-12.8, 5.16]] },
     { at: [-14.14, 6], facing: WEST, deed: 'stir', secs: 14 },
     { at: [-13.4, 4.6], facing: WEST, deed: 'stand', secs: 2 },
   ] },

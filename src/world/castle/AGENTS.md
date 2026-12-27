@@ -189,6 +189,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   end of the leather strap. The other end stays at the cuff even when she turns to a visitor.
 - `flour.ts` releases the grains from the actual grip, one instanced draw while falling. Leave the sieve in
   reach of the left hand. The small room's other bench and its mound stay where they were.
+- `folk.ts` uses the village's FolkGait with Hollis's CalmLegs and the velocity goal that Odo and
+  Bertram give the solver. Fit the hips to the 34 mm soles. Copying Odo's starting height left
+  too little leg reach. Keep the baker's standing room in front of the roller when changing this.
 - `folk.ts` limits wrist travel before solving the elbow, with a faster reach for a strike. Both arms of
   a sparring recruit already follow the paired strike. Shade the eyes relative to the head after it turns,
   with the elbow out and the back of the hand up. Wren uses the bare hand so the glove stays free.
@@ -432,6 +435,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   framed at his legs. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.
 - `terrace.ts`: the wall between the courts, the steps and the carts' ramp. What stands by its foot keeps off the ramp's gate.
 - `towers.ts`: an open tower is stood on, from the steps on the walk outside it; a roofed one (`ROOFED`) is walked round.
+- `treads.ts` fits the relief's steps to the actual stone edges. Keep the route straight until the foot
+  of the flight. The yard grid interpolates between stones, leaving the outgoing guard standing in air.
+  Only the day relief crosses the flight. The night watch turns on the landing.
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.

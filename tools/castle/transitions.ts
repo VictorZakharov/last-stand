@@ -2,6 +2,8 @@
 // between tasks. A middle-of-action pose alone missed a 62 cm step at the brush.
 import { Quat, Vec3, type Node } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
+import { aloftAt, groundHeight, onStorey } from '../../src/world/ground';
+import { FRONT, FRONT_FOOT, groundAt } from '../../src/data/castlePlan';
 
 const point = new Vec3(), turn = new Quat(), down = new Vec3(0, -1, 0);
 const degrees = 180 / Math.PI;
@@ -22,10 +24,12 @@ export function transitions(node: Node) {
   const name = node.name.slice(7) + (node.userData.post ?? '');
   const wrists = [hands.L, hands.R].map(hand => ({ hand, at: new Vec3(), q: new Quat() }));
   const boots = [j.ankleL, j.ankleR].map((ankle, index) => ({
-    ankle, foot: gait.legs.feet[index], sole: gait.legs.measureFeet()[index].sole,
-    last: new Vec3(), standing: false,
+    ankle, ...gait.legs.measureFeet()[index],
+    last: new Vec3(), standing: false, knee: index ? j.kneeR : j.kneeL, bent: new Quat(),
   }));
   const reach = new Peak(), twist = new Peak(), bend = new Peak(), skid = new Peak(), pace = new Peak();
+  const flex = new Peak(), rise = new Peak(), high = new Peak(), sink = new Peak();
+  let lastY = 0, airborne = 0, walking = 0;
   const breaks = new Map<string, string>();
   const bends = new Map<string, Peak>();
   const previous = new Vec3();
@@ -58,10 +62,24 @@ export function transitions(node: Node) {
           bends.get(key)!.add(angle * degrees, key, t);
         }
       }
+      const height = j.hips.getWorldPosition(point).y - node.position.y;
+      if (last) rise.add(Math.abs(height - lastY) * 1000, change, t);
+      lastY = height;
+      let lowest = Infinity;
       for (const boot of boots) {
-        boot.ankle.localToWorld(point.set(0, -boot.sole, 0.115));
-        // The recruits plant each foot from their paired lunge instead of the walking cycle.
-        const fixed = node.name === 'castle recruit' ? point.y < 0.001 : boot.foot.state === 'plant';
+        // The solver can already be planted while the rendered boot is coming
+        // down. Follow the ball of the foot against the floor it actually sees.
+        const clearance = (z: number) => {
+          boot.ankle.localToWorld(point.set(0, -boot.sole, z));
+          if (node.name === 'castle guard' && Math.abs(point.x) < FRONT.half && point.z >= FRONT.wall && point.z <= FRONT_FOOT + 0.5)
+            return point.y - groundAt(point.x, point.z);
+          return point.y - onStorey(aloftAt(node.position.y), () => groundHeight(point.x, point.z));
+        };
+        const heel = clearance(-boot.heel), toe = clearance(boot.toe), ball = clearance(0.115);
+        lowest = Math.min(lowest, heel, toe, ball);
+        const fixed = ball < 0.003;
+        if (last) flex.add(boot.bent.angleTo(boot.knee.quaternion) * degrees, change, t);
+        boot.bent.copy(boot.knee.quaternion);
         if (last && fixed && boot.standing) {
           const slip = Math.hypot(point.x - boot.last.x, point.z - boot.last.z);
           planted++;
@@ -73,6 +91,12 @@ export function transitions(node: Node) {
         boot.last.copy(point);
         boot.standing = fixed;
       }
+      if (gait.speed > 0.5) {
+        walking++;
+        if (lowest > 0.015) airborne++;
+        high.add(lowest * 1000, change, t);
+        sink.add(-lowest * 1000, change, t);
+      }
       last = task;
       frames++;
     },
@@ -81,6 +105,7 @@ export function transitions(node: Node) {
       if (breaks.size) measured.push('Changes ' + name + ' ' + [...breaks].map(([k, v]) => k + ' ' + v).join(', '));
       if (bends.size) measured.push('Bends ' + name + ' ' + [...bends.values()].map(b => b.text).join(', '));
       if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);
+      if (walking) measured.push(`Stride ${name} air ${airborne}/${walking}, high ${high.text}, sink ${sink.text}, knee ${flex.text}, hips ${rise.text}`);
       if (!frames || !Number.isFinite(reach.value + bend.value + twist.value + skid.value)) faults.push('Missing motion for ' + name);
       if (['castle falconer', 'castle gardener', 'castle guard', 'castle page', 'castle smith', 'castle stablehand'].includes(node.name) &&
           (reach.value > 95 || twist.value > 48 || bend.value > 75)) faults.push('Abrupt reach or bent wrist for ' + name);
@@ -88,6 +113,8 @@ export function transitions(node: Node) {
           && (reach.value > 110 || twist.value > 45 || bend.value > 76)) faults.push('Wrist jump or bend for ' + name);
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
       if (distance > 5 && slipping > planted * 0.01) faults.push('Sliding feet for ' + name);
+      if (walking && (high.value > 35 || sink.value > 12 || flex.value > 26 || pace.value > 200))
+        faults.push('Lost support or abrupt stride for ' + name);
     },
   };
 }

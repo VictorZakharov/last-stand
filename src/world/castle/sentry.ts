@@ -109,6 +109,12 @@ export class DoorWatch {
     this.crossing = { walker: this.incoming, onward: target, stage: 'opening' };
   }
 
+  /** A night handoff comes close to the lip but stays on level stone. */
+  usesStairs(who: Sentry): boolean {
+    return !this.night && ((this.phase === 'approach' && who === this.incoming)
+      || (this.phase === 'pass' && who === this.outgoing));
+  }
+
   update(dt: number, blueOn: boolean, redOn: boolean, doorClear: boolean): void {
     const { blue, red, door } = this;
     if (this.crossing) {
@@ -151,7 +157,7 @@ export class DoorWatch {
       this.night = !!off;
       this.post = this.outgoing.target;
       // Stand near the stair lip, clear of the other man's spear as he passes the pier.
-      const meet: Stop = { ...this.post, at: [Math.sign(x) * (asleep ? 0.28 : 1.04), z + (asleep ? 0.64 : 0.46)], facing: Math.sign(x) * 1.83 };
+      const meet: Stop = { ...this.post, at: [Math.sign(x) * (asleep ? 0.28 : 1.04), z + (asleep ? 0.64 : 0.18)], facing: Math.sign(x) * 1.83 };
       if (asleep) this.approach(meet);
       else this.incoming.go(meet, this.route);
       this.phase = 'approach';
@@ -179,7 +185,9 @@ export class DoorWatch {
       // Walk straight onto the outer stair. A diagonal to the door cuts the
       // corner of the arch pier behind the sentry.
       if (this.night) outgoing.go(door, [[Math.sign(x) * 0.95, z]]);
-      else outgoing.go({ ...door, at: [Math.sign(x) * 2.2, z + 1.68], facing: 0 });
+      // Stay on one line down the flight. The last approach waypoint is on
+      // level paving where the outgoing guard can turn towards the gate.
+      else outgoing.go({ ...door, at: [Math.sign(x) * 2.2, this.route.at(-1)![1]], facing: 0 });
       incoming.go({ ...incoming.target, facing: 0 });
       this.phase = 'pass';
     } else if (this.phase === 'pass') {

@@ -22,12 +22,14 @@ import { DARK, LOOKS } from './looks';
 import { outfit, proportions } from './outfit';
 import { portrait } from './portrait';
 import { dressTrunk, V } from './tailoring';
+import type { Treads } from './treads';
 
 /** What a body does this frame, in its own frame (x to its left, z ahead). */
 export interface Doing {
   /** the speed it's walked at (m/s), and the velocity it's taken to in its parent's frame */
   speed: number;
   goal: { x: number; z: number } | null;
+  stair?: Treads;
   /** Drop into a bent-knee stance on the practice ground. */
   sink?: number;
   lean: number;
@@ -65,8 +67,9 @@ const POLE = { L: V(0.55, -1, -0.45), R: V(-0.55, -1, -0.45) };
 const SIGNAL_POLE = V(0.92, -1, 0.2);
 /** how far a head turns off the chest, and up or down (rad) */
 const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
-/** how high the hips ride over the rig's, its legs nearly straight (folkGait's figures) */
-const HIPS_UP = 0.03;
+/** The castle boots have a thinner sole than Odo's. Leave a centimetre of
+ * knee bend at rest so the first step starts on the floor. */
+const SOLE = 0.034;
 
 /** What `id` is built of that's made off the page: their head's shape and face, the hands, the thinner. */
 export function readyFolk(id: CastleSpeaker | Livery): Promise<void> {
@@ -165,7 +168,10 @@ const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new V
 
 /** The body's posing, over its joints. */
 function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number): Body {
-  const gait = new FolkGait(j);
+  // Use Hollis's eased feet. Bring the pelvis along sooner on the stairs,
+  // where the foot taking the weight would otherwise hang above its tread.
+  const gait = new FolkGait(j, { feet: 26, body: 20, soft: 0.02, shoe: SOLE });
+  const rise = j.P.thighL + j.P.shinL + SOLE - 0.01 - j.P.hipY;
   if (import.meta.env.DEV) j.root.userData.motionRig = { j, hands, gait };
   const gaze = { turn: 0, pitch: 0 };
   const reach = { L: 0, R: 0 };
@@ -264,7 +270,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     glance = damp(glance, doing.glance ?? 0, 11, dt);
     if (walks) gait.advance(dt, doing.speed);
     // As on Odo, leave the legs room to extend on a full stride.
-    j.body.position.y = walks ? HIPS_UP - 0.04 * Math.min(1, gait.speed / 0.5) : -(doing.sink ?? 0);
+    j.body.position.y = walks ? rise - 0.04 * Math.min(1, gait.speed / 0.5) : -(doing.sink ?? 0);
     if (walks) gait.cycle();
     const still = onWatch && !doing.left && !doing.speed;
     const breath = (1 - gait.amt) * (still ? 0.32 : 1);
@@ -292,6 +298,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     if (walks) {
       gait.standOrWalk(gait.stands(doing.goal ? Math.hypot(doing.goal.x, doing.goal.z) : doing.speed));
       gait.plant(dt, doing.goal);
+      doing.stair?.place(j, doing.goal);
     }
     arm('L', doing.left, dt, doing, walks);
     arm('R', doing.right, dt, doing, walks);

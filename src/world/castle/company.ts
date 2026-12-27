@@ -7,7 +7,7 @@ import {
   FOLK_NOW, FOLK_THERE, INNER_WATCH, KEEP_DOOR, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
 import { duty, supperSpot, type Duty } from '../../data/castleHours';
-import { FRONT, FRONT_FOOT } from '../../data/castlePlan';
+import { COURT, FRONT, FRONT_FOOT, KEEP_FLOOR, STEP } from '../../data/castlePlan';
 import { Color, Node, Vec3 } from '../../engine/api/index.ts';
 import { particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
@@ -37,6 +37,7 @@ import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
 import { HallService, NAPKIN, PITCHER } from './serving';
 import { SwordWork } from './swordWork';
 import { castleBodies, castleHeads, castleTalk } from './talking';
+import { Treads } from './treads';
 import { YOKE } from './yoke';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
@@ -76,6 +77,7 @@ const between = (from: number, to: number): number => Math.atan2(Math.sin(to - f
 /** One of the folk going about their round. */
 class Walker {
   readonly sentry?: Sentry;
+  private readonly treads?: Treads;
   private readonly watchOffset: number;
   private readonly spear = SPEAR.wrist.clone();
   private shift?: Duty;
@@ -129,6 +131,7 @@ class Walker {
       if (id === 'guard' && !built.storey && (round === INNER_WATCH.round ||
         (Math.abs(this.at.x) < FRONT.half && this.at.z > FRONT.wall && this.at.z < FRONT.edge))) {
         this.sentry = new Sentry(first);
+        this.treads = new Treads();
       }
       built.obstacles.push(this.post);
     }
@@ -247,6 +250,7 @@ class Walker {
       sentry.route = undefined;
     }
     const stop = this.passage?.target ?? this.detour[0] ?? sentry?.target ?? this.round[this.stop];
+    const crossing = sentry && watch?.usesStairs(sentry);
     if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
@@ -282,7 +286,8 @@ class Walker {
         face = way;
         // (turned towards it first, then off; slowing into the stop; held while the hero's in the way or by them)
         const turned = Math.abs(between(this.facing, way)) < 0.7;
-        if (turned && !waits && !blocked) wanted = Math.min(PACE.walk, 0.12 + left * 2.2);
+        const steps = crossing && at.z > FRONT.edge - 0.64 && at.z < FRONT_FOOT + 0.58;
+        if (turned && !waits && !blocked) wanted = Math.min(steps ? 0.74 : PACE.walk, 0.12 + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
       this.speed = damp(this.speed, wanted, PACE.ease, dt);
@@ -312,10 +317,11 @@ class Walker {
     // Give the trailing foot time to come round during a turn on the spot.
     const turn = damp(0, between(this.facing, face), PACE.turn, dt);
     this.facing += clamp(turn, -3 * dt, 3 * dt);
-    // Let the planted boot take the stair first. Avoid popping the entire body up one riser.
-    const high = this.high();
-    const rise = high - body.root.position.y;
-    const y = sentry && Math.abs(rise) < 0.35 ? body.root.position.y + clamp(rise, -dt * 0.85, dt * 0.85) : high;
+    // Carry the hips along the pitch of the stair. The shared leg solver
+    // plants each boot on a tread while the body travels between them.
+    const y = crossing && at.z > FRONT.edge - 0.6 && at.z < FRONT_FOOT + 0.6
+      ? clamp(KEEP_FLOOR - STEP.rise * ((at.z - FRONT.edge) / FRONT.going + 0.5), COURT, KEEP_FLOOR)
+      : this.high();
     body.root.position.set(at.x, y, at.z);
     body.root.rotation.y = this.facing;
     if (sentry && this.post) {
@@ -354,7 +360,7 @@ class Walker {
       if (FIST.held) falconHeld(doing, routine, dt);
     }
     if (this.shift === 'work' && this.id === 'guard') {
-      const steps = sentry && at.z > FRONT.edge - 0.55 && at.z < FRONT_FOOT + 0.65;
+      const steps = crossing && at.z > FRONT.edge - 0.55 && at.z < FRONT_FOOT + 0.65;
       const lift = SPEAR.wrist.y + (steps ? 0.265 : 0.105 * this.speed);
       this.spear.y = damp(this.spear.y, lift, 8, dt);
       doing.right = this.bow ? BOW.wrist : this.spear;
@@ -392,6 +398,7 @@ class Walker {
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
     if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
+    doing.stair = crossing ? this.treads : undefined;
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);

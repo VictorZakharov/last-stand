@@ -80,7 +80,8 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
         const off = Math.hypot(point.x, point.z, Math.max(0, Math.abs(point.y) - 0.152)) - 0.042 - 0.034;
         if (off < clearance) {
           clearance = off;
-          closest = action + ' at ' + phase.toFixed(2) + ', hand height ' + (roller.position.y - point.x).toFixed(3);
+          closest = (hand === baker.userData.bakerHands[0] ? 'L ' : 'R ') + (action || 'walk') + ' at ' + phase.toFixed(2)
+            + ', hand height ' + (roller.position.y - point.x).toFixed(3) + ', baker ' + baker.position.x.toFixed(3) + ',' + baker.position.z.toFixed(3);
         }
       }
     } else skipped = true;

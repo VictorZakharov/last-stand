@@ -30,10 +30,12 @@ test('a delayed relief walks back to the gate, leaving the third guard on watch'
     assert.ok(!first.arrived && other.arrived);
     assert.equal(other.target, post);
     assert.deepEqual(first.route, [[-4, 11], [0, 6]]);
+    assert.ok(watch.usesStairs(first) && !watch.usesStairs(other));
     const nods = new Set<Sentry>();
     for (let k = 0; k < 120; k++) {
       first.arrived = other.arrived = true;
       watch.update(1 / 30, true, true, true);
+      if (watch.usesStairs(other)) assert.equal(other.target.at[1], 6);
       for (const guard of [first, other]) if (guard.nod > 0.10) {
         assert.equal(guard.partner, guard === first ? other.target : first.target);
         nods.add(guard);
@@ -81,6 +83,7 @@ test('the night watch waits for a clear threshold and an actual replacement', ()
   watch.update(1, true, false, true);
   watch.update(60, true, false, true);
   assert.ok(west.awake && east.awake && !west.arrived);
+  assert.ok(!watch.usesStairs(west) && !watch.usesStairs(east));
   assert.equal(watch.open, 1);
   watch.update(10, true, false, true);
   assert.equal(watch.open, 1);

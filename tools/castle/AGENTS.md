@@ -81,6 +81,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `rounds.ts` checks each keep work route against the circles on its own floor, including the way home.
   The player can walk every metre of a room while a worker cuts through a table. Verify the actual visit
   to every corner in `motionCheck.ts` as well as the clearance of the route in the data.
+- `runs.mjs` films at the same 30 Hz as the pre-roll. A cut in a continuous walk used to
+  resume on a different foot because the film ran at 24 Hz and the seek at 30.
 - `service.ts` samples the first 4.5 seconds of `motion` too, since that's when he fills the west cup.
   Track the same napkin from the pitcher arm to the table and back. Check its top against the fingers
   and allow its underside to touch the plank. A separate wiper could pass while the napkin hung unused.
@@ -92,7 +94,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   back to the shelf. Check clearance as the fingers open too, when they used to pass through the edge.
 - `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.
   Measure wrist travel in the root frame and toe movement in the world. Count steps as well as slips.
-  A foot solver on the wrong floor may never plant either boot.
+  A foot solver on the wrong floor may never plant either boot. Follow the rendered sole after easing,
+  including the heel and toe, and use the stone step heights at the keep. A test looking just at the
+  solver's planted flag missed 21 cm jumps between steps. Run `workshop watch` and `workshop 60hz watch`.
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
