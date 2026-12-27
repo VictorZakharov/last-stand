@@ -15,7 +15,7 @@ import { YARD_DUMMIES } from '../../../src/data/village';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
-import { kitSent } from '../../../src/ui/kit/kitCounts';
+import { kitSent, nodesFollowed, nodesMatched, panelsRemoved } from '../../../src/ui/kit/kitCounts';
 import { SheetTree, treesHolding } from '../../../src/ui/kit/sheet';
 import { lobbyPanel } from '../../../src/ui/lobbyPanels';
 import * as menus from '../../../src/ui/menus';
@@ -176,6 +176,7 @@ async function watchMenu(lab: Lab, mode: Choice) {
   const clock = perfClock.now;
   const drawing = lab.drawing;
   let ms = 0, sent = 0, visits = 0;
+  let followed = 0, matched = 0, removed = 0, unfinished = false;
   let longest = 0, panel = '';
   let sheets = 0;
   const visibility = timeCalls(Element.prototype, 'checkVisibility');
@@ -184,6 +185,9 @@ async function watchMenu(lab: Lab, mode: Choice) {
   observePerfHud(true);
   const lines: string[] = [];
   trees.tick = function () {
+    const bag = this.panel === lobbyPanel();
+    const before = bag ? nodesFollowed() : 0, rules = bag ? nodesMatched() : 0;
+    const dropped = bag ? panelsRemoved() : 0;
     const began = realNow(), start = kitSent();
     tick.call(this);
     const took = realNow() - began;
@@ -197,7 +201,11 @@ async function watchMenu(lab: Lab, mode: Choice) {
       const el = this.root.element;
       panel = el.id || el.className || el.tagName;
     }
-    if (this.panel !== lobbyPanel()) return;
+    if (!bag) return;
+    followed += nodesFollowed() - before;
+    matched += nodesMatched() - rules;
+    removed += panelsRemoved() - dropped;
+    unfinished = this.unfinishedLayout;
     ms += took;
     sent += kitSent() - start;
     visits++;
@@ -224,12 +232,15 @@ async function watchMenu(lab: Lab, mode: Choice) {
       + `${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
       + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms, `
       + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.lap().toFixed(1)} ms\n`
+      + `    bag nodes ${followed} followed, ${matched} matched, ${removed} removed, `
+      + `${unfinished ? 'unfinished' : 'complete'}\n`
       + `    stages (ms) ${stages}, scene removal ${remove.lap().toFixed(1)}, player updates ${player.lap().toFixed(1)}, `
       + 'place/write/engine ' + [stats.placeMs, stats.walkMs, stats.engineMs].map(ms => ms.toFixed(1)).join('/'));
     sheets = 0;
     longest = 0;
     panel = '';
     last = { ...work };
+    followed = matched = removed = 0;
     ms = sent = 0;
   }
   try {
@@ -264,6 +275,15 @@ async function watchMenu(lab: Lab, mode: Choice) {
       const label = document.querySelector(`#equip [data-slot="${slot}"]`)?.getAttribute('aria-label');
       if (item && !label?.endsWith(item.name)) throw new Error(`lab: behind: stale gear in ${slot}`);
     }
+    const items = new Map(G.profile.inventory.map(item => [item.id, item.slot]));
+    for (const cell of document.querySelectorAll<HTMLElement>('#inventory [data-item]')) {
+      const id = cell.dataset.item!;
+      if (!items.has(id) || items.get(id) !== cell.dataset.slot) {
+        throw new Error('lab: behind: another hero’s item stayed in the bag');
+      }
+      items.delete(id);
+    }
+    if (items.size) throw new Error('lab: behind: the chosen hero’s bag is missing items');
     await lab.step(1);
     await lab.step(1, () => ({ keys: ['i'] }));
     if (menus.panelsOpen()) throw new Error('lab: behind: the bag stayed open');

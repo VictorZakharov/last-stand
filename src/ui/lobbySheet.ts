@@ -93,9 +93,10 @@ export const LOBBY: Sheet = [
     flex: true,
     box: () => ({ position: 'absolute', inset: 0, direction: 'row', alignItems: 'stretch', gap: css(16), padding: 0 }),
   },
-  // Both classes hide the root alone. Toggling them must not invalidate every inventory slot.
+  // Keep the prepared grid laid out for the handoff frame. Collapsing its width to zero
+  // wakes all 40 cells on the first I, even if every item is already in place.
   { at: '#menu', under: 'hidden', box: { display: 'none' } },
-  { at: '#menu', under: 'from-hall', box: { display: 'none' } },
+  { at: '#menu', under: 'from-hall', shut: true, look: { opacity: 0, keepsTexts: true } },
   // (the crest stays on the page: its letters are the loading screen's logo gathered into it, `logoWind.ts`; the card
   // is `villageCardPanel.ts`'s)
   { at: '.menu-crest, #vcard', apart: true },

@@ -9,7 +9,7 @@ import { preparePause } from './pauseSheet';
 import { G } from '../state';
 import { holdToConfirm, resetHold } from './holdButton';
 import { trainingPending } from '../game/training';
-import { focusedSpare } from '../game/hall';
+import { focusedSpare, hallFocus, hallSlots } from '../game/hall';
 import { prepareBag } from './lobbyPanels';
 import { choosingChallenge, warChallenge, warKnobs, warMode, warTableChosen } from '../game/warTable';
 import { CHALLENGES, isChallenge } from '../data/challenges';
@@ -1039,18 +1039,34 @@ let lastDollsClass = '';
 
 // Let a stable focus warm the equipment icons, including their first engine layout. A quick
 // flick through classes doesn't need them. The live menu still reads the actual saved items.
-let candidate: typeof G.player | undefined, previewed = false;
+let candidate: typeof G.player | undefined, nextCell = -1;
+// The actual save is read again on Enter. Keep just the focused grid until that first render.
+const preparedCells = new Map<string, StoreCell>();
 function fitClosedBag(): void {
   const next = focusedSpare();
   if (candidate !== next) {
     candidate = next;
-    previewed = false;
+    nextCell = -1;
+    if (next) preparedCells.clear();
     return;
   }
-  if (!next || previewed || !idHas('menu', 'hidden') || !idOpen('heroes')) return;
-  previewed = true;
-  renderOutfit(next.cls, next.equipped);
-  prepareBag();
+  if (!next || nextCell === Infinity || !idHas('menu', 'hidden') || !idOpen('heroes')) return;
+  if (nextCell < 0) {
+    renderOutfit(next.cls, next.equipped);
+    prepareBag();
+    nextCell = 0;
+    return;
+  }
+  const profile = hallSlots()[hallFocus()]?.profile;
+  if (!profile || profile.classId !== next.cls.id) return;
+  // One icon per frame, even for a full bag. Leave the chest alone until the real render.
+  if (nextCell < profile.inventory.length) {
+    const item = profile.inventory[nextCell++];
+    preparedCells.set(item.id, stashCells.get(item) ?? stashCell(item));
+    return;
+  }
+  renderStore('inventory', equippedPower(profile), profile);
+  nextCell = Infinity;
 }
 
 /** Split the page's writes from the kit's follow of them (lab behind). */
@@ -1088,14 +1104,9 @@ export function renderMenu(recompute = true): void {
   // sorted, but the stat filter, while one is set, draws its matches first)
   const stores = perfClock.now();
   renderStashFilter();
-  const eqPower = new Map<Slot, number>();
-  if (p.inventory.length || p.stash.length) {
-    for (const slot of SLOTS) {
-      const eqd = p.equipped[slot];
-      if (eqd) eqPower.set(slot, itemPower(eqd));
-    }
-  }
+  const eqPower = equippedPower(p);
   for (const store of STORES) renderStore(store, eqPower);
+  preparedCells.clear();
 
   const skills = perfClock.now();
   renderLoadoutEditor();
@@ -1173,10 +1184,21 @@ function renderOutfit(cls: typeof G.player.cls, equipped: typeof G.profile.equip
   }
 }
 
+function equippedPower(p: typeof G.profile): Map<Slot, number> {
+  const power = new Map<Slot, number>();
+  if (!p.inventory.length && !p.stash.length) return power;
+  for (const slot of SLOTS) {
+    const item = p.equipped[slot];
+    if (item) power.set(slot, itemPower(item));
+  }
+  return power;
+}
+
 /** A store's grid: its count, and its cells, each its item or empty (`Profile.cells`: a move or a bank leaves every
  *  other item where it stands); with a stat filter set, its matches first and the empty cells after them. */
-function renderStore(store: StoreId, eqPower: Map<Slot, number>): void {
-  const items = G.profile[store], size = RUN.stores[store];
+function renderStore(store: StoreId, eqPower: Map<Slot, number>, preview?: typeof G.profile): void {
+  const profile = preview ?? G.profile;
+  const items = profile[store], size = RUN.stores[store];
   const asked = exchanging && storeOf(G.profile, exchanging.id) === otherStore(store) ? ' · tap to exchange' : '';
   if (store === 'inventory') $('.stash-head').classList.toggle('exchanging', !!asked);
   setText($(`#${store}-count`), `(${items.length}/${size})${asked}`);
@@ -1186,8 +1208,9 @@ function renderStore(store: StoreId, eqPower: Map<Slot, number>): void {
   const empty = (emptyCells[store] ??= []);
   if (!items.length && grid.firstElementChild === empty[0] && grid.childElementCount === size
     && !grid.querySelector('[data-item]')) return;
-  const inCells = STORE_CELLS.kept && !filterSet();
-  const shown: (Item | null)[] = inCells ? itemsByCell(items, cellsOf(G.profile, store)) : sortStash(items);
+  // Only the live hero owns the active filter. Reconcile his sort order and marks on opening.
+  const inCells = !!preview || (STORE_CELLS.kept && !filterSet());
+  const shown: (Item | null)[] = inCells ? itemsByCell(items, cellsOf(profile, store)) : sortStash(items);
   for (let i = shown.length; i < size; i++) shown.push(null);
   const cells: HTMLElement[] = [];
   shown.forEach((it, at) => {
@@ -1195,10 +1218,10 @@ function renderStore(store: StoreId, eqPower: Map<Slot, number>): void {
       cells.push(empty[at] ??= emptyCell(at));
       return;
     }
-    const d = stashCells.get(it) ?? stashCell(it);
+    const d = stashCells.get(it)?.el ?? preparedCells.get(it.id)?.reuse(it) ?? stashCell(it).el;
     const eqp = eqPower.get(it.slot);
     const names = 'sitem' + (newIds.has(it.id) ? ' new' : '') + (eqp === undefined || itemPower(it) > eqp ? ' up' : '')
-      + (matchesFilter(it) ? '' : ' filtered') + (it === exchanging ? ' exchanging' : '');
+      + (preview || matchesFilter(it) ? '' : ' filtered') + (it === exchanging ? ' exchanging' : '');
     if (d.className !== names) d.className = names;
     cells.push(d);
   });
@@ -1356,7 +1379,11 @@ function itemUnder(target: EventTarget | null): string | null {
  *  items held, an item taken off was a drop of 21 ms and a frame of 26 after it (from play: "FPS drops to 115 from
  *  144, when removing the item from character into inventory"; `lab village --only itemsDragged`). An item is its
  *  own key: taken off and put on, it is the one object in the stash's list or a slot. */
-const stashCells = new WeakMap<Item, HTMLElement>();
+const stashCells = new WeakMap<Item, StoreCell>();
+interface StoreCell {
+  el: HTMLElement;
+  reuse(live: Item): HTMLElement | undefined;
+}
 const emptyCells: Partial<Record<StoreId, HTMLElement[]>> = {};
 
 /** An empty cell of a store, the `at`th of its grid (an item dropped on it goes there). */
@@ -1371,7 +1398,7 @@ function emptyCell(at: number): HTMLElement {
 /** A store item's cell: its icon, its tooltip, and what a click, a right-click and a drag of it do (the store it's in
  *  read as it's used: a cell goes with its item from one store's grid to the other's). Its class names are the
  *  render's, which change with what he wears. */
-function stashCell(it: Item): HTMLElement {
+function stashCell(it: Item): StoreCell {
   const d = document.createElement('div');
   const color = rarityOf(it.rarity).color;
   d.style.setProperty('--c', color);
@@ -1427,8 +1454,22 @@ function stashCell(it: Item): HTMLElement {
     else equip();
   };
   makeDraggable(d, () => ({ from: storeOf(G.profile, it.id) ?? 'inventory', item: it, slot: it.slot }));
-  stashCells.set(it, d);
-  return d;
+  const cell: StoreCell = {
+    el: d,
+    // A fresh load makes new Item objects. Reuse only identical artwork and slot bindings.
+    // All handlers above close over this variable, including the tooltip and drag payload.
+    reuse(live) {
+      if (it.slot !== live.slot || it.base !== live.base || it.rarity !== live.rarity || it.school !== live.school) {
+        return undefined;
+      }
+      stashCells.delete(it);
+      it = live;
+      stashCells.set(it, cell);
+      return d;
+    },
+  };
+  stashCells.set(it, cell);
+  return cell;
 }
 
 /** What a store item's card says at its foot: what a click, a right-click and a drag do with it where it's shown. */

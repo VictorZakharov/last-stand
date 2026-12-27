@@ -641,7 +641,7 @@ export class SheetTree implements Forwarded {
       const hidden = (el as HTMLElement).hidden || el.classList.contains('hidden')
         || (el as HTMLElement).style?.display === 'none';
       if (!hidden) {
-        const kidsKey = `${parentKey}>${ownKey(el, this.ancestorStyled, this.index.ancestorClasses)}`;
+        const kidsKey = this.childKey(el, parentKey);
         if (!node.kidsWith || node.kidsWith.key === kidsKey) {
           const key = `${parentKey}>${ownKey(el, this.styled)}`;
           const rules = this.rulesOf(node, key);
@@ -790,9 +790,13 @@ export class SheetTree implements Forwarded {
       // (its words gone, the line that said them silenced: a text emptied, `.sd-said` as the study's menu opens, kept
       // saying what it last said)
       if (node.line?.text) node.line.set([]);
-      this.followKidsOf(node, style, `${parentKey}>${ownKey(element, this.ancestorStyled, this.index.ancestorClasses)}`);
+      this.followKidsOf(node, style, this.childKey(element, parentKey));
     }
     markNode(node, style.marks);
+  }
+
+  private childKey(element: Element, parentKey: string): string {
+    return `${parentKey}>${ownKey(element, this.ancestorStyled, this.index.ancestorClasses, this.named)}`;
   }
 
   /**

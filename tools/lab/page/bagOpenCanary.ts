@@ -4,12 +4,12 @@
 // - The stowed panels made `inert` as the bag moves, as `openPanels` once did: the page's styles after the event's
 //   writes, over their share of the yardstick, at each of the four events.
 // - A class of the page's own written on the lobby's root (`#menu`) that no switch of its sheet reads, as `stowed`
-//   was before it became one (`Rule.under`, `src/ui/kit/sheetReads.ts`): the whole tree followed, over the
-//   ceiling of nodes followed, at each of the four events.
+//   was before it became one (`Rule.under`, `src/ui/kit/sheetReads.ts`): a whole follow starts at each event.
 // - The minimap's column letting its pictures go while the bag hides it (`Panel.paintedUnshown` off), as it did:
 //   its minimap and the tracker's lines painted again in the frame the bag shuts in the yard, over the ceiling of
 //   pictures painted.
 import { drawnFor } from '../../../src/ui/kit/press';
+import { MINIMAP_ASIDE } from '../../../src/ui/minimapAside';
 import type { Report } from './lab';
 import { setPanelsInert } from './pageStyles';
 
@@ -21,7 +21,7 @@ const EVENTS = 4;
 /** What each plant must be caught by: a part of its problem's words, and at how many of the events at least. */
 const CAUGHT_BY = [
   { plant: 'the stowed panels made inert', words: 'the page\'s styles after its writes', least: EVENTS },
-  { plant: 'a class written on the lobby\'s root', words: 'nodes of the sheets followed', least: EVENTS },
+  { plant: 'a class written on the lobby\'s root', words: 'the whole bag was followed', least: EVENTS },
   { plant: 'the column\'s pictures let go while hidden', words: 'pictures painted', least: 1 },
 ];
 
@@ -32,12 +32,16 @@ const menu = (): Element => document.querySelector('#menu')!;
 export function plantOldWays(open: boolean): void {
   setPanelsInert(!open);
   menu().classList.toggle(PAGE_CLASS, open);
+  // The tracker can be built after the test starts, when the hero enters the yard.
+  drawnFor(document.querySelector('#training')!)?.paintedUnshown(false);
 }
 
 /** The minimap's column keeping its pictures painted while it's hidden (`kept`), or letting them go as it did. */
 export function keepColumnPictures(kept: boolean): void {
   const column = drawnFor(document.querySelector('#minimap-wrap')!);
   if (!column) throw new Error('lab: bagopen: no panel is drawn for the minimap\'s column');
+  // A wide screen now slides the column beside the bag. Exercise the old hide/show path.
+  MINIMAP_ASIDE.under = !kept;
   column.paintedUnshown(kept);
 }
 
@@ -45,6 +49,7 @@ export function keepColumnPictures(kept: boolean): void {
 export function unplantOldWays(): void {
   setPanelsInert(false);
   menu().classList.remove(PAGE_CLASS);
+  drawnFor(document.querySelector('#training')!)?.paintedUnshown(true);
   keepColumnPictures(true);
 }
 

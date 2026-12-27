@@ -7,6 +7,7 @@ import type { Length, PanelLook, PanelStyle } from '../../engine/ui';
 import type { TextStyle } from '../overlay/paint';
 import { INK } from './theme';
 import { sheetBody } from './sheetBody';
+import { undrawn } from './sheetReads';
 
 /** A value given as it is, or read as each frame needs it: from the element it's for and the panel round its own (a
  *  class's accent, an item's colour in its inline `--c`, a width shared out of its row's). */
@@ -203,9 +204,13 @@ export function isText(element: Element): boolean {
 /** What an element's rules depend on: its own name, classes and attributes, its `style` only where `styled` (a sheet
  *  with rules on it: a placed element's style changes as it moves, matched again at each move). When `keepClasses` is
  *  given (building the ancestor key passed to children), classes outside `keepClasses` are omitted. */
-export function ownKey(element: Element, styled = false, keepClasses?: ReadonlySet<string>): string {
+export function ownKey(element: Element, styled = false, keepClasses?: ReadonlySet<string>,
+  named?: ReadonlySet<string>): string {
   let key = element.tagName;
   for (const attribute of element.attributes) {
+    // The mutation watcher already skips these. Waking a panel for its fade must not
+    // sneak aria-hidden into every child's key when no selector reads that attribute.
+    if (named && undrawn(attribute.name, named)) continue;
     if (!styled && attribute.name === 'style') continue;
     // CSS-only flags set by kitShown. A modal toggle shouldn't evict matches for every other panel.
     if (element.tagName === 'BODY' && (attribute.name === 'data-kit-modal' || attribute.name === 'data-kit-screen')) continue;

@@ -17,7 +17,7 @@ import { perfClock } from '../../../src/core/perfClock';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { kitSent, layoutReads } from '../../../src/ui/kit/kitCounts';
 import { SheetTree } from '../../../src/ui/kit/sheet';
-import { openPanels } from '../../../src/ui/menus';
+import { openPanels, panelsOpen } from '../../../src/ui/menus';
 import { noPaints, paintsIn, sizesSaid, type FramePaints } from './framePaints';
 import type { Lab, Report } from './lab';
 import { asksIn, noAsks, paidSaid, type PageAsks } from './pageAsks';
@@ -86,7 +86,14 @@ interface Turn {
 }
 
 /** A frame's counts. */
-interface Counts { followed: number; boxesRead: number; sent: number; paints: FramePaints; asked: PageAsks }
+interface Counts {
+  followed: number;
+  wholeBag?: boolean;
+  boxesRead: number;
+  sent: number;
+  paints: FramePaints;
+  asked: PageAsks;
+}
 
 const noCounts = (): Counts => ({ followed: 0, boxesRead: 0, sent: 0, paints: noPaints(), asked: noAsks() });
 
@@ -100,6 +107,11 @@ async function countsIn(run: () => Promise<void>): Promise<Counts> {
   const followOwn = trees.followOwn;
   trees.followOwn = function countedFollow(this: SheetTree, ...asked: unknown[]): unknown {
     counts.followed++;
+    // A closed panel can now spread a whole pass over many frames and stay under the
+    // single-frame count. Catch a full inventory traversal when it starts, too.
+    if (asked[0] === this.root && this.root.element.id === 'menu' && !(this as unknown as { some: boolean }).some) {
+      counts.wholeBag = true;
+    }
     return followOwn.apply(this, asked);
   };
   const sentBefore = kitSent();
@@ -215,6 +227,7 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
   const still = middleOf(quiet);
   const over = wholeMs(now) - wholeMs(still);
   const overOpen = wholeMs(now) - wholeMs(middleOf(quietOpen));
+  const costs = turns.map(wholeMs);
   const parts = [...now.parts]
     .map(([part, time]) => ({ part, time, more: time - (still.parts.get(part) ?? 0) }))
     .filter((row) => Math.abs(row.more) >= 0.05)
@@ -229,6 +242,8 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
       + `its writes ${ms(now.writeMs)}, the page's styles ${ms(now.stylesMs)} and layout ${ms(now.layoutMs)} after `
       + `them, the frame ${ms(now.frameMs)} (a quiet one ${ms(still.frameMs)}), the page again after it `
       + `${ms(now.afterMs)}`,
+    `${name}: ${costs.filter(t => t >= 20).length}/${costs.length} at least 20 ms, `
+      + `peak ${ms(Math.max(...costs))} ms including the first turn`,
     `${name}: the frame's parts over a quiet frame's (ms, not the same twice): ${parts.join(', ') || 'none'}`,
     `${name}: of the frame, the page's styles as its panels asked for them ${ms(askMs)} ms (a quiet frame's `
       + `${ms(stillAskMs)}): what the frame itself wrote to the page, brought up to date for the first to ask `
@@ -282,15 +297,18 @@ function overMost(name: string, turn: Turn): string[] {
     asks: turn.frame.asked.asks,
   };
   const kinds = Object.keys(MOST) as (keyof typeof MOST)[];
-  return kinds
+  const problems = kinds
     .filter((kind) => read[kind] > MOST[kind])
     .map((kind) => `${name}: ${read[kind]} ${SAID[kind]} in its frame, ${MOST[kind]} at most`);
+  if (turn.frame.wholeBag || turn.after.wholeBag) problems.push(`${name}: the whole bag was followed`);
+  return problems;
 }
 
 /** The quiet frame's turns with the bag open, its panels faded in; the bag is shut again after. */
 async function quietOpenTurns(lab: Lab): Promise<Turn[]> {
   openPanels('inventory');
   await lab.step(FADED);
+  if (panelsOpen() !== 'inventory') throw new Error('lab: bagopen: the inventory did not open');
   const turns = await quietTurns(lab);
   openPanels(null);
   await lab.step(FADED);
@@ -324,9 +342,11 @@ interface PlaceRead { lines: string[]; problems: string[] }
 
 /** The bag opened and shut at one place: its lines, and what of each event's last turn is over the most. */
 async function placeRead(lab: Lab, place: string, plant: Plant | null): Promise<PlaceRead> {
-  const yardstick = restyleYardstick();
-  const quiet = await quietTurns(lab);
+  // On a cold boot the closed panels may still be unstyled. Populate them before timing
+  // either the quiet reference or a full restyle. The first opening is timed in behind.
   const quietOpen = await quietOpenTurns(lab);
+  const quiet = await quietTurns(lab);
+  const yardstick = restyleYardstick();
   const opened = await turnsOf(lab, true, plant);
   const shut = await turnsOf(lab, false, plant);
   const lines = [

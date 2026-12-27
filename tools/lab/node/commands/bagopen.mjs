@@ -19,6 +19,7 @@ export default {
     + 'page written, the nodes of the sheets followed, the changes sent to the engine, the pictures painted and '
     + 'the asks of the styles of the page, in the frame of the event',
   options: {
+    webgl2: { kind: 'switch', help: 'open and close the inventory on the WebGL2 renderer' },
     canary: {
       kind: 'switch',
       help: 'the stowed panels made inert as the bag opens and shuts, as openPanels once did: the styles of the '
