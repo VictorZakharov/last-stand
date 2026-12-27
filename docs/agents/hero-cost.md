@@ -17,6 +17,8 @@ offstage warriors and reports the biggest uploads of individual and merged meshe
 and leave the simplifier in its worker. The lab's fixed clock lets the whole queue run in one step.
 A single engine mesh upload can still exceed the budget. `lab behind --boot high --class mage --webgl2`
 checks that the warrior's first draw reuses the prepared slots and that a quality change still works.
+Like the walk and isolated build it uses the game's simplifier worker. Running simplification on
+the page left the spare ranger unfinished after 45 seconds with other jobs on this PC.
 Omit `--webgl2` for WebGPU. The tunic and its sleeves are built in strips at their original resolution,
 and the warrior's six weapon models each get a turn before the copies for his left hand.
 
