@@ -441,7 +441,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   checks the E strip against the hold and catches the old 24-step fill.
   The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
   building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
-- `wardGround.worker.ts`: sample the turf alongside the earth. Snapshot the footprints
+- `wardGround.worker.ts`: start earth first. Start sowing turf as yard furnishing begins so
+  the same worker module needn't start twice in the first frame. Snapshot the footprints
   before the herb beds. Transfer the indexed meshes, leaving the materials and scene nodes on the page.
   Draw the extra blades only after exclusion to keep the same random stream. Signal when the worker begins.
   If the page needs earth or turf and its worker still hasn't begun after 250 ms, use the stepped

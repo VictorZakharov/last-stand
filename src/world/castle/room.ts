@@ -81,7 +81,6 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     if (workers) markRoom('castle', `scenery ${Math.round(share * 100)}%`);
   };
   reached(0);
-  if (workers) startTurf();
   if (workers) cutClothes();
   const earth = earthAhead(workers);
   let painting: Promise<void> | undefined;
@@ -89,7 +88,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     painting = undefined;
     markRoom('castle', 'surfaces painted');
   });
-  if (workers) yield; // End the first hold step as soon as all worker jobs are running.
+  if (workers) yield; // End the first hold step as soon as the initial workers are running.
   else yield stoneAhead();
   const mats = castleMats();
   if (workers) {
@@ -104,6 +103,9 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
   const newels = new Set<Obstacle>();
   const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
+    // Earth and turf load the same worker module. Let the first start alone,
+    // then sow while the yard is furnished, before its footprints are needed.
+    if (workers) startTurf();
     // The turrets' newels stand on both floors. Record them before the first yard obstacle.
     for (const obstacle of obstacles) newels.add(obstacle);
     return furnishYard({ ...yard, group: parent }, scenery);
@@ -134,7 +136,10 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   archLight.position.set(WAY_BACK.x + Math.sin(WAY_BACK.facing) * 1.3, 2.3, WAY_BACK.z + Math.cos(WAY_BACK.facing) * 1.3);
   group.add(archLight);
   yield;
-  if (ahead && !painting) ahead.readyRigidMaterial(green.hedge);
+  if (ahead && !painting) {
+    ahead.readyRigidMaterial(green.hedge);
+    yield;
+  }
   const turf = yield* dressWard(yard, green, workers, scenery);
   reached(0.62);
   if (ahead && !painting) {
