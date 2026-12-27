@@ -8,6 +8,7 @@ import { fingertips, grip } from './fingertips';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 import type { Routine } from './routine';
+import { Volume } from './volume';
 
 const [x, z] = KEEP_PLACES.desk;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
@@ -24,9 +25,7 @@ export class Register {
   private pinching = 0;
   private previous = -1;
 
-  get occupied(): boolean {
-    return this.leaf.visible && this.pinching > 0;
-  }
+  private readonly volume?: Volume;
   private readonly nib = new Vec3();
   private readonly axis = new Vec3();
   private readonly elbow = new Vec3();
@@ -37,7 +36,13 @@ export class Register {
   private readonly offset = new Vec3();
   private readonly inverse = new Quat();
 
-  constructor(body: Body) {
+  get occupied(): boolean {
+    return !!this.volume?.occupied || (this.leaf.visible && this.pinching > 0);
+  }
+
+  constructor(body: Body, room: Node) {
+    const book = room.getObjectByName('riders volume');
+    if (book) this.volume = new Volume(book as Mesh);
     this.pen = body.root.getObjectByName('writing quill')!;
     this.leaf = body.root.getObjectByName('turning leaf')! as Mesh;
     this.leaf.scale.setScalar(1 / body.root.scale.y);
@@ -50,6 +55,7 @@ export class Register {
       || action === 'smooth' || action === 'turnPage';
     if (!this.atDesk) {
       this.returning = true;
+      if (action === 'measure' || action === 'shelve') this.volume?.reach(body, action === 'measure' ? u : 1 + u, doing);
       // Hold it away from his coat. Roll the point up to the light, then lower it before walking on.
       const inspect = action === 'inspect' ? ease(u / 0.38) * ease((1 - u) / 0.38) : 0;
       // Turn across his chest, keeping the plume outboard and the nib in front of his eyes.
@@ -163,6 +169,7 @@ export class Register {
     pen.quaternion.setFromUnitVectors(up, axis).premultiply(inverse);
     hold(body.hands.R, axis, radius, elbow);
     seatHeld(body.hands.R, pen, radius);
+    if (action === 'measure' || action === 'shelve') this.volume?.hand(body);
     if (!this.atDesk) return;
     if (action === 'turnPage') fingertips(body.hands.L, forward, this.pinching);
     else restOn(body.hands.L, forward, this.surface);

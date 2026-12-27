@@ -30,6 +30,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `ledger.ts` tests both lines against the printed triangles and follows the near edge of the moving page
   between the thumb and index pads. Cast 2 mm inside the sheet for flatness. The exact edge sometimes
   falls outside the last triangle after the world transform. Use `--keep ledgeredge` to see nib height.
+  For the shelf, cast down at the inset paper during the pull and into the spine during the push.
+  Distance from the spine alone missed a loose hand throughout the pull. Follow the nib across stops too.
 - `linen.ts` interrupts a lift and a pin transfer for a second apiece. Check the return for the pin on the next
   visit. A check ending with the first folded sheet missed the return through the wood.
 - `motion` reads each tool through the first strokes, including two shield contacts per recruit and

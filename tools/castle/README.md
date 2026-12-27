@@ -21,6 +21,8 @@ npm run castle -- --keep dough --film 25 --hero 0,0 --size 640,400 --tag loaf   
 npm run castle -- --keep doughhooks --at 9 --film 7 --hero 0,0 --size 640,400 --tag roller  # lift and return
 npm run castle -- --keep kettle --at 26 --film 17 --hero 0,0 --size 640,400 --tag broth  # the stop at the hearth
 npm run castle -- --keep ledger --at 0 --film 29 --hero 0,0 --size 640,400 --tag register  # copy, dip, read and turn the page
+npm run castle -- --keep windowpen --at 30.8 --film 12 --hero 0,0 --size 640,400 --tag nib  # inspect the nib
+npm run castle -- --keep spine --at 46.5 --film 6.5 --hero 0,0 --size 640,400 --tag volume  # pull and replace the book
 npm run castle -- --keep linen --film 23 --hero 4,4 --size 640,400 --tag fold  # from the loose hem to a pinned bundle
 npm run castle -- --keep linen --at 46 --film 13 --hero 4,4 --size 640,400 --tag return  # her next round
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)

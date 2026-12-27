@@ -98,7 +98,7 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
-    if (id === 'chronicler') this.register = new Register(body);
+    if (id === 'chronicler') this.register = new Register(body, built.group);
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
       this.kettle = new Kettle(built.group, built.mats);

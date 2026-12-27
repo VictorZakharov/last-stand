@@ -1,7 +1,7 @@
 import { Raycaster, Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
 
 /** Follow the nib against the page triangles, including a return to the next line. */
-export function ledger(desk: Node, pen: Node, paper: Node) {
+export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh) {
   const at = new Vec3(), down = new Vec3(0, -1, 0), ray = new Raycaster();
   let low = Infinity, high = -Infinity, written = 0, touched = 0, lift = 0;
   let dipped = 0, first = Infinity, second = Infinity, inkHeight = Infinity;
@@ -17,6 +17,11 @@ export function ledger(desk: Node, pen: Node, paper: Node) {
   let miss = 0, missedAt = '', carried = 0, pageLift = 0, start = 0, finish = 0;
   let traced = 0, smooth = 0, traceMiss = 0, smoothMiss = 0, seated = 0, height = 0;
   const middle = desk.getObjectByName('left middle fingertip')!;
+  book.geometry.computeBoundingBox();
+  const { min, max } = book.geometry.boundingBox!;
+  let pull = 0, final = 0, through = 0, worst = '';
+  const front = new Vec3(1, 0, 0);
+  const contact = ['measure', 'shelve'].map(action => ({ action, count: 0, hit: 0, low: Infinity, high: -Infinity }));
   const last = new Vec3();
   let carriedPen = 0, step = 0, when = '', examined = 0, absent = 0;
   const wrist = desk.getObjectByName('right wrist')!;
@@ -24,6 +29,31 @@ export function ledger(desk: Node, pen: Node, paper: Node) {
   let clearance = Infinity, nearest = '';
   function sample() {
     const { action, phase } = desk.userData;
+    if (action === 'measure' || action === 'shelve') {
+      pull = Math.max(pull, -book.position.x);
+      final = book.position.x;
+      for (const finger of [pinch[0], middle]) {
+        book.worldToLocal(finger.localToWorld(at.set(0, -finger.userData.length, 0)));
+        const depth = Math.min(at.x - min.x, max.y - at.y, at.z - min.z, max.z - at.z, at.y - min.y, max.x - at.x);
+        if (depth > through) {
+          through = depth;
+          worst = finger.name + ' ' + action + ' ' + phase.toFixed(2);
+        }
+      }
+      const drawing = action === 'measure';
+      if (drawing ? phase > 0.37 && phase < 0.79 : phase > 0.26 && phase < 0.63) {
+        const stats = contact[drawing ? 0 : 1];
+        stats.count++;
+        const finger = drawing ? pinch[0] : middle;
+        finger.localToWorld(at.set(0, -finger.userData.length, 0));
+        const normal = drawing ? down : front;
+        ray.set(at.addScaledVector(normal, -0.15), normal);
+        const gap = (ray.intersectObject(book)[0]?.distance ?? Infinity) - 0.15 - finger.userData.radius * size.setFromMatrixScale(finger.matrixWorld).x;
+        stats.low = Math.min(stats.low, gap);
+        stats.high = Math.max(stats.high, gap);
+        if (Math.abs(gap) < 0.008) stats.hit++;
+      }
+    }
     pen.localToWorld(at.set(0, 0.16, 0));
     if (!pen.visible) absent++;
     desk.worldToLocal(edge.copy(at));
@@ -110,6 +140,12 @@ export function ledger(desk: Node, pen: Node, paper: Node) {
     if (absent || examined < 20 || step > 0.12) faults.push('Quill lost on way to window');
     measured.push(`Ledger feather clearance ${clearance.toFixed(3)} ${nearest}`);
     if (!Number.isFinite(clearance) || clearance < 0.077) faults.push('Quill intersects sleeve');
+    measured.push(`Ledger volume travel ${pull.toFixed(3)}, penetration ${through.toFixed(3)} ${worst}`);
+    if (pull < 0.061 || through > 0.002 || Math.abs(final) > 0.001) faults.push('Volume missed the hand or stayed out');
+    for (const { action, count, hit, low, high } of contact) {
+      measured.push(`Ledger ${action} ${hit}/${count}, gap ${low.toFixed(3)} to ${high.toFixed(3)}`);
+      if (count < 20 || hit !== count) faults.push('Volume lost fingertip during ' + action);
+    }
   }
   return { sample, report };
 }

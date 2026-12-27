@@ -478,7 +478,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   let cost = 0;
   const scene = countsOf(room.group);
   const desk = named(inside ? 'castle chronicler' : 'castle castellan');
-  const writing = inside && ledger(desk, pen, named('riders register'));
+  const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh);
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
   const roller = inside ? named('rolling pin') : null;

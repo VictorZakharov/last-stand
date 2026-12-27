@@ -182,10 +182,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   pantry: { from: [-12.6, 2.3, 1.2], to: [-14.2, 0.9, -3.2], fov: 74 },
   pantryback: { from: [-15.4, 2.2, -2.2], to: [-12.4, 0.9, 1.0], fov: 74 },
   seat: { from: [1.5, 3.5, -5.4], to: [0, 2.5, -10.4], fov: 45 },
-  spine: { from: [14.87, 1.96, 7.16], to: [15.44, 1.49, 8.18], fov: 49 },
-  windowpen: { from: [8.62, 1.9, 10.67], to: [9.4, 1.37, 9.68], fov: 48 },
-  windowright: { from: [10.27, 1.86, 10.52], to: [9.21, 1.32, 9.76], fov: 53 },
   solar: above([-7.3, 2.6, 1.4], [-13.4, 0.5, 8.2]),
+  spine: { from: [14.87, 1.96, 7.16], to: [15.44, 1.49, 8.18], fov: 49 },
   stairfoot: { from: [0, 1.7, -3], to: [0, 3, -11], fov: 74 },
   stairs: { from: [0, 3.2, 3.4], to: [0, 2.9, -10], fov: 62 },
   stars: above([7.3, 2.5, 11.2], [13.6, 0.7, 4.6]),
@@ -199,4 +197,6 @@ export const KEEP_VIEWS: Record<string, View> = {
   topwest: top(-9, 0, 0.6),
   treasury: { from: [11.9, 2.3, 1.2], to: [14.4, 0.8, -2.8], fov: 72 },
   treasuryback: { from: [15.4, 2.3, -3.2], to: [12.6, 0.8, 0.6], fov: 72 },
+  windowpen: { from: [8.62, 1.9, 10.67], to: [9.4, 1.37, 9.68], fov: 48 },
+  windowright: { from: [10.27, 1.86, 10.52], to: [9.21, 1.32, 9.76], fov: 53 },
 };

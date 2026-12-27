@@ -356,6 +356,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   framed at his legs. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.
 - `terrace.ts`: the wall between the courts, the steps and the carts' ramp. What stands by its foot keeps off the ramp's gate.
 - `towers.ts`: an open tower is stood on, from the steps on the walk outside it; a roofed one (`ROOFED`) is walked round.
+- `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
+  its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
+  the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.
 - `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
   is requested. Start the grids with the chunk and keep them by worker hash. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
   Adjacent squares share unrounded height samples. `castle:test` checks every cell against independent squares.

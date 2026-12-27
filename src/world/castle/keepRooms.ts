@@ -6,7 +6,7 @@ import { KEEP_ROOMS } from '../../data/castleRooms';
 import { Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
-import { shelfOfBooks, shelveAsOne, shelvingOf } from '../books';
+import { shelfOfBooks, shelveAsOne, shelvingOf, type Shelving } from '../books';
 import { buildFire } from '../fire';
 import { keepApart } from '../rooms';
 import { standing, walkedPast } from '../solids';
@@ -187,6 +187,23 @@ function keptOn(cased: number, bay: number, shelf: number): 'rolls' | 'deeds' | 
   return shelf === 2 && (bay * 2 + cased) % 3 === 0 ? 'deeds' : 'books';
 }
 
+/** Keep one upright volume free to slide without disturbing the seed or redrawing the entire shelf. */
+function workingVolume(group: Node, shelving: Shelving): void {
+  let best = Infinity, row = -1, index = -1;
+  shelving.forEach(({ matrices }, design) => matrices.forEach(({ elements: m }, i) => {
+    if (m[12] < INSIDE.x - 0.35 || m[13] < 1.55 || m[5] < 0.2 || Math.abs(m[1]) > 0.001) return;
+    const gap = Math.abs(m[14] - 8.07);
+    if (gap < best) { best = gap; row = design; index = i; }
+  }));
+  if (best > 0.32) return;
+  const one = shelvingOf();
+  one[row].matrices.push(shelving[row].matrices.splice(index, 1)[0]);
+  one[row].colours.push(shelving[row].colours.splice(index, 1)[0]);
+  const volume = shelveAsOne(group, one)!;
+  volume.name = 'riders volume';
+  keepApart(volume);
+}
+
 /** The muniment room: the rolls' shelves, a ladder to them, Perrin's desk, and a table with the pass road's map. */
 function muniments(yard: Yard): void {
   const { mats, group } = yard;
@@ -212,6 +229,7 @@ function muniments(yard: Yard): void {
     cased++;
     standing(node, group, yard.obstacles, { h: 2.4 });
   }
+  workingVolume(group, shelving);
   shelveAsOne(group, shelving);
   // (the pilaster between the two along the outer wall)
   const between = at(yard, 'rolls', east, 5.615, -Math.PI / 2);
