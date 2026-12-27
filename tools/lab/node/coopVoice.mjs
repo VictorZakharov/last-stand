@@ -90,7 +90,7 @@ async function issue(page, command) {
   }, command);
 }
 
-export async function voice(pair, lines, { pictures, canary }) {
+export async function voice(pair, lines, { pictures, canary, holdVoice }) {
   const port = randomInt(20000, 32000);
   const credential = randomBytes(20).toString('hex');
   const worker = new Worker(new URL('./voiceTurn.mjs', import.meta.url), { workerData: { port, credential } });
@@ -154,6 +154,23 @@ export async function voice(pair, lines, { pictures, canary }) {
     await issue(host, '/voice unmute Guest');
     if (!await check('Unmute Guest', both)) return ['Guest did not return'];
     await film();
+    if (holdVoice) {
+      // WebRTC runs in wall time, even while the game clock is stopped between steps.
+      const started = Date.now();
+      let samples = 0;
+      while (Date.now() - started < 60000) {
+        await new Promise(resolve => setTimeout(resolve, 950));
+        await pair.run(6);
+        const states = await read();
+        if (!both(...states)) {
+          lines.push('Lost audio after ' + (Date.now() - started) + ' ms ' + JSON.stringify(states));
+          lines.push(JSON.stringify(await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.stats())))));
+          return ['interrupted voice'];
+        }
+        samples++;
+      }
+      lines.push('One minute of two-way audio, both speakers audible in all ' + samples + ' samples.');
+    }
     if (!await check('Still connected before leaving', both)) return ['lost audio before leave'];
     await issue(host, '/voice off');
     if (!await check('Leave', (a, b) => a.ended && !a.status && !b.ended && quiet(a) && quiet(b))) return ['leave failed'];

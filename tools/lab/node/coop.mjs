@@ -1051,7 +1051,7 @@ export async function runCoop(side, options) {
       if (scenarios.length !== 1 || party !== 2) throw labError('coop: voice runs alone on a pair');
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       const { voice } = await import('./coopVoice.mjs');
-      problems.push(...await voice(pair, lines, { canary, pictures }));
+      problems.push(...await voice(pair, lines, { canary, pictures, holdVoice: options.holdVoice }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'chat-keys') {

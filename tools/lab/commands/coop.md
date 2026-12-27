@@ -206,6 +206,7 @@ The lab supplies a one-run credential on loopback, uses the game's party message
 WebRTC, and substitutes a test tone for each microphone. It first tries the unconfigured local link,
 then joins both games and checks the output of each after self mute, partner mute, both unmute actions
 and leaving. Sound goes to silent meters. `--canary` deliberately leaves the host live during self mute.
+Add `--voice-hold` without the canary to sample both incoming signals once a second for a minute after unmute.
 This tests local media and controls. Production credentials, hardware and cross-network calls need separate checks.
 
 `coop --scenarios chat-keys` runs alone, in the village with a room open (`node/coopChatKeys.mjs`,

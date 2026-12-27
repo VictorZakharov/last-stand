@@ -156,6 +156,7 @@ export default {
       kind: 'switch',
       help: 'chess alone: record both sides of a game through checkmate at 15 fps; chess-chair alone: both screens at 30',
     },
+    'voice-hold': { kind: 'switch', help: 'voice alone: sample both incoming tracks for a full minute after unmute' },
     party: {
       kind: 'number',
       usage: 'n',
@@ -185,7 +186,11 @@ export default {
     }
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);
-    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, profiled: options.profiled });
+    const holdVoice = Boolean(options['voice-hold']);
+    if (holdVoice && (scenarios?.length !== 1 || scenarios[0] !== 'voice' || canary)) {
+      throw new Error('coop --voice-hold needs --scenarios voice without a canary');
+    }
+    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, holdVoice, profiled: options.profiled });
   },
   textOf: asText,
   problemsOf: problemsIn,
