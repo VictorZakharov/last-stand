@@ -15,15 +15,15 @@ export function choreTraces(room: Node, broom: Node, poker: Node, bristles: numb
     room.worldToLocal(local.copy(foot));
     cooling -= dt;
     if (held === last && dt > 0 && foot.distanceTo(prev) < 0.15) {
-      if (held === broom && Math.abs(local.y) < 0.034) {
+      if (held === broom && Math.abs(local.y) < 0.075) {
         const dx = foot.x - prev.x, dz = foot.z - prev.z;
         swept += Math.hypot(dx, dz);
-        if (swept >= 0.085) {
+        if (swept >= 0.05) {
           swept = 0;
           particles.smoke.spawn({
-            x: foot.x, y: foot.y + 0.025, z: foot.z, vx: dx / dt * 0.7, vz: dz / dt * 0.7,
-            vy: 0.12 + rng() * 0.1, size: 0.06, sizeEnd: 0.22, alpha: 0.24, color: col(0xd6ab74),
-            life: 0.4 + 0.22 * rng(), drag: 1.2, ground: foot.y - local.y,
+            x: foot.x, y: foot.y - local.y + 0.03, z: foot.z, vx: dx / dt * 0.6, vz: dz / dt * 0.6,
+            vy: 0.15 + rng() * 0.12, size: 0.1, sizeEnd: 0.33, alpha: 0.41, color: col(0xd6ab74),
+            life: 0.46 + 0.22 * rng(), drag: 1.2, ground: foot.y - local.y,
           });
         }
       }

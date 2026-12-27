@@ -4143,7 +4143,11 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     if (back && !watched && !KEEPER_SEEN.cold) liveOn();
     else poseFor(Math.min(unposed, 0.1));
     spills.step(Math.min(unposed, 0.1));
-    if (G.arena.room === 'tavern') traces(holding, unposed);
+    if (G.arena.room === 'tavern') {
+      // Guests see the grip slide up the handle when he starts sweeping, without a task timer.
+      const sweeping = isGuest() ? broomGrip < 0 : sweepPosed;
+      traces(holding === 'broom' && !sweeping ? null : holding, unposed);
+    }
     posedAt.set(me.x, 0, me.z);
     unposed = 0;
     unseen = false;

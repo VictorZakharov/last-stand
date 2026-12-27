@@ -18,7 +18,7 @@ function around(points: number[], room: Node, fire: boolean): number {
   for (let i = 0; i < points.length; i += 3) {
     room.worldToLocal(p.set(points[i], points[i + 1], points[i + 2]));
     if (fire && Math.abs(p.x - 0.6) < 0.58 && p.z < -3.13 && p.y < 0.65) hits++;
-    if (!fire && p.x > 1.4 && p.x < 2.6 && p.z < 1 && Math.abs(p.y) < 0.06) hits++;
+    if (!fire && p.x > 0.8 && p.x < 2.7 && p.z < 1.5 && Math.abs(p.y) < 0.08) hits++;
   }
   return hits;
 }
@@ -60,10 +60,11 @@ export async function choreFilm(lab: Lab, tv: TavernKeeper, room: Node): Promise
     if (marks && after >= before) problems.push('the rag took up no rings');
     await start('sweep', 'sweep');
     for (let i = 0; i < 3 * FPS; i++) {
-      const at = new Vec3(1.79, 0.36, tv.workPlace()!.z - 0.72);
-      await frame({ at, from: new Vec3(-1, 0.27, -0.13), distance: 1.68, fov: 54 });
+      const at = new Vec3(1.67, 0.26, tv.workPlace()!.z - 0.79);
+      await frame({ at, from: new Vec3(0.23, 0.75, -1), distance: 1.31, fov: 58 });
       motes = Math.max(motes, around(particles.smoke.born(), room, false));
     }
+    if (marks && !motes) problems.push('no dust came off the boards');
     await start('stoke', 'stoke fire');
     for (let i = 0; i < 5 * FPS; i++) {
       const at = new Vec3(0.63, 0.59, -3.13);
