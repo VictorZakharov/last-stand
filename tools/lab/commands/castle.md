@@ -4,7 +4,8 @@ Run `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to check
 landscape phone viewport. Check the E prompt and touch hold at the arch, walk straight from arrival
 to the keep and hold immediately. The full route checks furniture, stairs and the speakers on the way back.
 Use `--entry` to stop after checking the speakers inside the keep. Add `--key` to hold E at the keep.
-Touch delivery through the browser driver is included in the first gap and timed separately.
+The first gap includes browser delivery of touch or KeyE, also timed separately.
+Keep E down in the frame input until the matching browser keyup.
 The two furnishing counts show how many placements actually used worker geometry on each floor.
 Zero means the page built them locally. Check the full route for beds and chairs after changing these.
 The hold gaps end at the start of its last tick. Check the tick times and press through first frame too.

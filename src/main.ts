@@ -146,7 +146,7 @@ import { initItemIcons } from './ui/itemIcons';
 import { initTraceConsent } from './perf/consent';
 import { startHeartbeat } from './stats/heartbeat';
 import { recorder } from './perf/recorder';
-import { framePart, framePartsBegin, framePartsEnd, lastFrameMs, noteSlowFramesWith } from './perf/frameParts';
+import { framePart, framePartsBegin, framePartsEnd, lastFrameMs, lastFrameParts, noteSlowFramesWith } from './perf/frameParts';
 import { markPassesWith } from './core/renderer';
 import { traceNow } from './perf/upload';
 import { initBugReport, openBugReport, closeBugReport, bugReportOpen, bugReportAfterRender } from './ui/bugReport';
@@ -282,7 +282,17 @@ async function boot() {
   compileBodyMaterials();
   // (a slow frame's mark names the render's pass that held it: perf/frameParts.ts)
   markPassesWith(framePart);
-  noteSlowFramesWith(() => renderer.info.programs?.length ?? 0, warmingNote);
+  noteSlowFramesWith(() => renderer.info.programs?.length ?? 0, () => {
+    const warm = warmingNote();
+    // Read the bridge's existing timers only on a slow callback that drew the
+    // world. A paused frame can otherwise report the last live frame's costs.
+    const stats = RUST.bridge?.stats;
+    if (!stats || stats.still || !lastFrameParts().some(part => part.name === 'render: drawn (Rust)')) return warm;
+    const { placeMs, walkMs, engineMs, newMeshes, movedMeshes, newTextures } = stats;
+    const draw = `Rust ms place ${Math.round(placeMs)}, records ${Math.round(walkMs)}, engine ${Math.round(engineMs)}, `
+      + `new meshes ${newMeshes}, moved ${movedMeshes}, new textures ${newTextures}`;
+    return warm ? draw + '; ' + warm : draw;
+  });
   let keyboardTarget = '';
   let lastDelayedKey = -Infinity;
   recorder.recordingBoundary = starting => {

@@ -266,13 +266,18 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     const compiling = PIPELINES.compiling;
     const held = window.__labClock.realNow();
     if (at) await lab.touchDown(at);
+    else if (key && door === 'keepDoor') await lab.keyDown('KeyE');
     if (door === 'keepDoor') {
       lines.push('Keep ' + (at ? 'touch' : 'key') + ' input delivery ms ' + (browser.realNow() - held).toFixed(1));
       let last = held;
       let peak = 0;
-      while (!arrived() && !roomOpeningNow() && last - held < 6000) {
-        last = await liveStep(last, !at);
-        peak = Math.max(peak, holdShare());
+      try {
+        while (!arrived() && !roomOpeningNow() && last - held < 6000) {
+          last = await liveStep(last, !at);
+          peak = Math.max(peak, holdShare());
+        }
+      } finally {
+        if (!at && key) await lab.keyUp('KeyE');
       }
       if (!arrived() && !roomOpeningNow()) throw Error('Keep hold did not start entry, peak ' + peak +
         ', nearest ' + objectNear()?.id + ', first gap ' + gaps[0] + ' ms');

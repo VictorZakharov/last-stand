@@ -535,6 +535,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.
   Prepare bounds in slices after the ladder updates world matrices, before the first draw and again after planting.
   Keep the previous list until the new one is ready so the garden can finish during play.
+  Split static candidates by side at that point. Keep mixed parents for their children,
+  retest moving bounds and leave skyline, shadow and doorway checks to the current frame.
+  `npm run castle -- culls` checks 118 views against the full draw.
   Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
   boxes into the wall and culled nothing: give it to what stirs alone.
 - `wardWays.ts`: what the ward's ground is at a spot. A way's points are moved with what stands by it: the dyer's stall stood in

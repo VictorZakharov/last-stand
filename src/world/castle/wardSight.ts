@@ -43,6 +43,8 @@ const FROM_WARD = waysThrough(false), FROM_GARDEN = waysThrough(true);
 /** Something that may be left out: its box in the world, read anew each frame where it moves (`reach` round its root), and
  *  what it's made of, asked about in turn where it isn't hidden whole. */
 interface Thing { node: Node; box: Box3; reach: number; parts: Thing[] }
+interface Sight extends Omit<Thing, 'parts'> { test: boolean; parts: Sight[] }
+interface Sides { ward: Sight[]; garden: Sight[] }
 
 const _shaded = new Box3(), _eye = new Vec3();
 
@@ -72,12 +74,16 @@ function thingOf(node: Node): Thing {
 }
 
 /** What stands under `ward` and may be left out: all but its lights, its casters and what's `kept`. */
-function* thingsUnder(ward: Node, kept: ReadonlySet<Node>): Generator<void, Thing[]> {
-  const things: Thing[] = [];
+function* thingsUnder(ward: Node, kept: ReadonlySet<Node>): Generator<void, Sides> {
+  const things: Sides = { ward: [], garden: [] };
   const visit = (node: Node): void => {
     if (isLight(node) || isCaster(node) || kept.has(node)) return;
     if (node.name === 'castle beasts' || holds(node, isLight)) node.children.forEach(visit);
-    else things.push(thingOf(node));
+    else {
+      const item = thingOf(node);
+      candidates(item, false, things.ward);
+      candidates(item, true, things.garden);
+    }
   };
   for (const [i, child] of ward.children.entries()) {
     visit(child);
@@ -89,21 +95,30 @@ function* thingsUnder(ward: Node, kept: ReadonlySet<Node>): Generator<void, Thin
 /** The sun's fall this frame. */
 let fall: ShadowFall | null = null;
 
-/** Whether nothing of `box` shows from the eye, in the garden or in the ward. */
-function hidden(box: Box3, inGarden: boolean): boolean {
+/** Fixed bounds never change sides. Test their corners once per build.
+ *  A parent spanning both sides can still have hidden children. */
+function canHide(box: Box3, inGarden: boolean): boolean {
   if (box.isEmpty()) return false;
   const { min, max } = box;
+  if (!inGarden) return min.x >= EASTERN;
+  return max.y <= TOP && insideRing(min.x, min.z) && insideRing(min.x, max.z) &&
+    insideRing(max.x, min.z) && insideRing(max.x, max.z);
+}
+
+function candidates(item: Thing, inGarden: boolean, into: Sight[]): void {
+  const { node, box, reach } = item;
+  const test = !!reach || canHide(box, inGarden);
+  const parts: Sight[] = [];
+  for (const part of item.parts) candidates(part, inGarden, parts);
+  if (test || parts.length) into.push({ node, box, reach, test, parts });
+}
+
+/** The skyline, shadow and postern still depend on this frame's eye and sun. */
+function hidden(box: Box3, inGarden: boolean): boolean {
   withShadow(box, fall, _shaded);
-  if (inGarden) {
-    if (max.y > TOP) return false;
-    for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) if (!insideRing(x, z)) return false;
-  } else {
-    if (min.x < EASTERN) return false;
-    if (max.y > TOP) {
-      // (under the line over the wall's top, and its shadow on its own side)
-      const line = _eye.y + ((TOP - _eye.y) * (min.x - _eye.x)) / (EASTERN - _eye.x);
-      if (max.y > line || _shaded.min.x < EASTERN) return false;
-    }
+  if (!inGarden && box.max.y > TOP) {
+    const line = _eye.y + ((TOP - _eye.y) * (box.min.x - _eye.x)) / (EASTERN - _eye.x);
+    if (box.max.y > line || _shaded.min.x < EASTERN) return false;
   }
   return !boxThroughDoor(_shaded);
 }
@@ -138,20 +153,20 @@ export function gardenUploads(garden: Node, later: Mesh[]): Node[] {
 /** From now on the frames drawn from the ward, or from the garden, leave out what's hidden in the other, while the ward is
  *  shown and its walls stand whole (`whole`). `kept`: what's never left out. `changed` says more has come to stand there. */
 export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boolean): { prepare(): Generator<void> } {
-  let things: Thing[] | null = null;
+  let things: Sides | null = null;
   const put: Node[] = [];
   const showHidden = (): void => {
     for (const node of put) node.visible = true;
     put.length = 0;
   };
-  const ask = ({ node, box, reach, parts }: Thing, inGarden: boolean): void => {
+  const ask = ({ node, box, reach, parts, test }: Sight, inGarden: boolean): void => {
     if (!node.visible) return;
     if (reach) {
       const { x, y, z } = node.position;
       box.min.set(x - reach, y, z - reach);
       box.max.set(x + reach, y + REACH.beast, z + reach);
     }
-    if (hidden(box, inGarden)) {
+    if (test && (!reach || canHide(box, inGarden)) && hidden(box, inGarden)) {
       node.visible = false;
       put.push(node);
       leftOut.push(node.name || 'unnamed');
@@ -175,7 +190,7 @@ export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boo
     const moon = G.arena?.moon;
     fall = moon ? fallOf(moon) : null;
     conesFrom(inGarden ? FROM_GARDEN : FROM_WARD, _eye, inGarden);
-    for (const thing of things) ask(thing, inGarden);
+    for (const thing of inGarden ? things.garden : things.ward) ask(thing, inGarden);
     dropCones();
     return showHidden;
   });
