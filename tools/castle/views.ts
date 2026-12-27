@@ -142,8 +142,12 @@ export const KEEP_VIEWS: Record<string, View> = {
   // sorted
   armoury: { from: [-7.2, 2.6, -4.8], to: [-13.6, 1.0, -9.6], fov: 66 },
   armouryback: { from: [-15.2, 2.6, -11], to: [-9.4, 0.9, -5], fov: 66 },
+  blade: { from: [-12.02, 1.92, -5.02], to: [-11.41, 1.25, -6.22], fov: 47 },
+  bladeedge: { from: [-11.04, 1.25, -5.33], to: [-11.48, 1.12, -6.1], fov: 45 },
+  brazier: { from: [-14.46, 1.92, -7.44], to: [-13.14, 1.19, -9.06], fov: 55 },
   bakery: { from: [-9.2, 2.3, 1.2], to: [-9.2, 0.9, -3.4], fov: 74 },
   bakeryoven: { from: [-10.6, 1.9, 1.2], to: [-7.2, 1.0, -1.8], fov: 62 },
+  benchway: { from: [-13.36, 3.44, 8.65], to: [-12.82, 0.89, 5.4], fov: 53 },
   bridge: above([0, 2.4, 4.6], [0, -1.2, -9], 66),
   chamber: above([7.4, 2.6, -1.0], [13.4, 0.9, -7.6], 66),
   // (over his shoulder with a wall between: it's gone, innerCut.ts)
@@ -168,6 +172,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   halleast: { from: [1.2, 2.4, -1.4], to: [6, 1.5, -1.4], fov: 74 },
   hearth: near(KEEP_PLACES.hearth, [5.6, 1.9, 4.2]),
   hound: near(KEEP_PLACES.hound, [-1.2, 1.1, 2.6], 0.3),
+  hooks: { from: [-10.15, 2.06, -9.7], to: [-11.96, 1.24, -8.35], fov: 49 },
+  hookwall: { from: [-10.83, 2.64, -6.71], to: [-13.2, 1.55, -10.03], fov: 58 },
   kettle: { from: [-13.94, 1.93, 7.72], to: [-14.6, 1.15, 6], fov: 49 },
   kettlerim: { from: [-14.8, 1.58, 6.98], to: [-15.01, 1.02, 6], fov: 46 },
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
@@ -183,6 +189,7 @@ export const KEEP_VIEWS: Record<string, View> = {
   pantryback: { from: [-15.4, 2.2, -2.2], to: [-12.4, 0.9, 1.0], fov: 74 },
   seat: { from: [1.5, 3.5, -5.4], to: [0, 2.5, -10.4], fov: 45 },
   solar: above([-7.3, 2.6, 1.4], [-13.4, 0.5, 8.2]),
+  sorting: { from: [12.76, 4.04, 10.92], to: [13.06, 0.78, 7.83], fov: 59 },
   spine: { from: [14.87, 1.96, 7.16], to: [15.44, 1.49, 8.18], fov: 49 },
   stairfoot: { from: [0, 1.7, -3], to: [0, 3, -11], fov: 74 },
   stairs: { from: [0, 3.2, 3.4], to: [0, 2.9, -10], fov: 62 },
@@ -197,6 +204,7 @@ export const KEEP_VIEWS: Record<string, View> = {
   topwest: top(-9, 0, 0.6),
   treasury: { from: [11.9, 2.3, 1.2], to: [14.4, 0.8, -2.8], fov: 72 },
   treasuryback: { from: [15.4, 2.3, -3.2], to: [12.6, 0.8, 0.6], fov: 72 },
+  westwalk: above([-0.28, 2.8, -0.2], [-4.72, 0.91, -0.5], 73),
   windowpen: { from: [8.62, 1.9, 10.67], to: [9.4, 1.37, 9.68], fov: 48 },
   windowright: { from: [10.27, 1.86, 10.52], to: [9.21, 1.32, 9.76], fov: 53 },
 };

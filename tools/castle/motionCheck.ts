@@ -18,6 +18,7 @@ import { Gestures } from './gestures';
 import { Grooming } from './grooming';
 import { ledger } from './ledger';
 import { followLinen } from './linen';
+import { freeSpace } from './rounds';
 
 /** the day's step (s) */
 export const STEP = 1 / 30;
@@ -444,14 +445,21 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   // is a separate walker, including the guards on the wall and both pages.
   const speakers = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
   const hands = inside ? KEEP_HANDS : CASTLE_HANDS;
-  const walkers: { node: Node; round: readonly Stop[]; reached: Set<Stop>; last: Vec3 }[] = [];
+  const walkers: { node: Node; round: readonly Stop['at'][]; reached: Set<Stop['at']>; last: Vec3 }[] = [];
   const assigned = new Set<Node>();
   function follow(id: string, round: readonly Stop[], upper: boolean) {
     const parent = upper ? named('keep upper floor') : room.group;
     const node = parent.children.find(child => child.name === 'castle ' + id && !assigned.has(child));
     if (!node) throw new Error('Missing walker ' + id);
     assigned.add(node);
-    walkers.push({ node, round, reached: new Set(), last: node.position.clone() });
+    if (inside && round.length > 1) {
+      const { gap, leg, x, z } = freeSpace(round, upper, room.obstacles);
+      const run = `Round ${upper ? 'upper' : 'lower'} ${id}, leg ${leg + 1}, clearance ${gap.toFixed(3)} at ${x.toFixed(2)},${z.toFixed(2)}`;
+      measured.push(run);
+      if (gap < 0.23) faults.push(run);
+    }
+    const route = round.flatMap(({ at, via }) => via ? [at, ...via] : [at]);
+    walkers.push({ node, round: route, reached: new Set(), last: node.position.clone() });
   }
   for (const { id, round, up } of speakers) {
     if (!FOLK_THERE.has(id)) faults.push('No talk target for ' + id);
@@ -626,7 +634,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       if (!(last.distanceTo(p) <= 0.04)) throw new Error(node.name + ' jumped or lost its position at ' + G.time);
       last.copy(p);
       for (const stop of round) {
-        if (Math.hypot(stop.at[0] - p.x, stop.at[1] - p.z) < 0.075) reached.add(stop);
+        if (Math.hypot(stop[0] - p.x, stop[1] - p.z) < 0.075) reached.add(stop);
       }
     }
     if (frame % 30 === 0) {

@@ -108,7 +108,11 @@ export const STALL_WIDE = 2.8;
 export type Deed = 'stand' | 'guard' | 'hammer' | 'ledger' | 'groom' | 'falcon' | 'stir' | 'warm' | 'survey' | 'draw'
   | 'fold' | 'knead' | 'lay' | 'polish' | 'prune';
 /** A stop of someone's round: where, facing which way (rad), doing what for how long (s). */
-export interface Stop { at: WardSpot; facing: number; deed: Deed; secs: number }
+export interface Stop {
+  at: WardSpot; facing: number; deed: Deed; secs: number;
+  /** Corners on the walk from this stop to the next. They take no time from either task. */
+  via?: readonly WardSpot[];
+}
 /** A stop in `frame`, `left` and `out` of it, facing `turn` from its own way. */
 const by = (frame: Frame, left: number, out: number, turn: number, deed: Deed, secs: number): Stop => {
   const { x, z, turn: facing } = within(frame, left, out, turn);

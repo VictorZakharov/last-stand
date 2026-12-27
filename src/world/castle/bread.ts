@@ -82,7 +82,7 @@ export class Bread {
         if (from && amount < 1) pad.wrist.lerp(from, 1 - amount).y += 0.094 * Math.sin(Math.PI * amount);
       }
       doing.turn *= 1 - amount;
-      doing.lean = rolling ? 0.61 - 0.12 * lift + 0.065 * over * (z + 0.073) / 0.146
+      doing.lean = rolling ? 0.61 - 0.12 * lift + 0.102 * over * (z + 0.073) / 0.146
         : doing.lean + (0.61 - doing.lean) * amount;
       doing.left = L.wrist;
       doing.right = R.wrist;

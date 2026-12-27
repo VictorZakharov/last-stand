@@ -235,7 +235,11 @@ class Walker {
         if (this.passage) {
           this.passage.arrived = true;
           this.speed = 0;
-        } else if (this.detour.length && !stop.secs) this.detour.shift();
+        } else if (this.detour.length && !stop.secs) {
+          this.detour.shift();
+          const [x, z] = (this.detour[0] ?? this.round[this.stop]).at;
+          face = Math.atan2(x - at.x, z - at.z);
+        }
         else if (this.shift === 'sleep') {
           if (!talked && !door) { this.present(false); return; }
           face = Math.PI;
@@ -271,6 +275,7 @@ class Walker {
       this.goal.x = this.goal.z = 0;
       if (!talked && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
       if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits) {
+        if (stop.via) for (const at of stop.via) this.detour.push({ at, deed: 'stand', facing: 0, secs: 0 });
         this.stop = (this.stop + 1) % this.round.length;
         this.walking = true;
       }

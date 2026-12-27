@@ -143,6 +143,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `company.ts` keeps the sentries and Joss quiet at their stops. A glance follows a nearby hero in front,
   in sight and at their height. The road patrol still walks its round. The signal drills run only when
   requested in the studio. Running one every six seconds made the guard seem to talk to nobody.
+- `company.ts` takes a stop's optional `via` corners on leaving it. Give the route both ways where needed.
+  The expanded records room puts the sorting table across the straight walk back from the east shelf,
+  and Bram's old second stop was inside the mending table. Leave tasks and their indices on the stops.
 - `company.ts` uses `data/castleHours.ts` for the watches, supper and sleep. Quartering happens offstage.
   The nine riders' beds and the Marshal's stay empty. Keep talks, solids, the stablehand's horse and the
   wall cut in step with attendance. Run both castle studio motion checks through midnight and morning.

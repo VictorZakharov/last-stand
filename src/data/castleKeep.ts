@@ -63,8 +63,8 @@ const EAST = Math.PI / 2, WEST = -Math.PI / 2, SOUTH = 0, NORTH = Math.PI;
 export const KEEP_FOLK: readonly CastleFolk[] = [
   { id: 'chronicler', name: 'Perrin Ashdown', title: 'Keeper of the Rolls', round: [
     { at: [11.4, 7.3], facing: NORTH, deed: 'ledger', secs: 28 },
-    { at: [9.4, 9.6], facing: SOUTH, deed: 'survey', secs: 9 },
-    { at: [INSIDE.x - 0.8, 8.12], facing: EAST, deed: 'stand', secs: 4 },
+    { at: [9.4, 9.6], facing: SOUTH, deed: 'survey', secs: 9, via: [[14.85, 8.95]] },
+    { at: [INSIDE.x - 0.8, 8.12], facing: EAST, deed: 'stand', secs: 4, via: [[14.86, 8.82], [13.38, 8.81]] },
   ] },
   // (upstairs, from the Marshal's linen to the gallery's rail, where she sees who's in the hall)
   { id: 'housekeeper', name: 'Nell Harrow', title: 'Housekeeper', up: UPPER.top, round: [
@@ -75,9 +75,9 @@ export const KEEP_FOLK: readonly CastleFolk[] = [
   ] },
   { id: 'quartermaster', name: 'Bram Oakes', title: 'Quartermaster', round: [
     { at: [-11.4, -6.55], facing: SOUTH, deed: 'polish', secs: 26 },
-    { at: [-9.4, -8.8], facing: NORTH, deed: 'survey', secs: 9 },
-    { at: [-12.8, -8.8], facing: WEST, deed: 'warm', secs: 8 },
-    { at: [-9.4, -8.8], facing: NORTH, deed: 'stand', secs: 4 },
+    { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'survey', secs: 9 },
+    { at: [-13.38, -9.18], facing: WEST - 0.47, deed: 'warm', secs: 8 },
+    { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'stand', secs: 4 },
   ] },
 ];
 
@@ -89,7 +89,7 @@ export const KEEP_HANDS: readonly Hand[] = [
   // (the treasury's gate, from the guard room)
   { livery: 'guard', round: [{ at: [10.55, 1.02], facing: WEST, deed: 'guard', secs: 60 }] },
   { livery: 'cook', round: [
-    { at: [-11.2, 5.3], facing: SOUTH, deed: 'knead', secs: 24 },
+    { at: [-11.2, 5.286], facing: SOUTH, deed: 'knead', secs: 24, via: [[-11.68, 5.06], [-12.8, 5.16]] },
     { at: [-14.14, 6], facing: WEST, deed: 'stir', secs: 14 },
     { at: [-13.4, 4.6], facing: WEST, deed: 'stand', secs: 2 },
   ] },
@@ -104,8 +104,8 @@ export const KEEP_HANDS: readonly Hand[] = [
   { livery: 'guard', up: UPPER.top, round: [{ at: [1.7, 4], facing: NORTH, deed: 'guard', secs: 60 }] },
   { livery: 'page', up: UPPER.top, round: [
     { at: [-8.2, -4.5], facing: WEST, deed: 'survey', secs: 9 },
-    { at: [-4.9, -4.5], facing: EAST, deed: 'stand', secs: 4 },
-    { at: [-4.9, 3.4], facing: EAST, deed: 'survey', secs: 8 },
-    { at: [-4.9, -4.5], facing: WEST, deed: 'stand', secs: 2.8 },
+    { at: [-4.7, -4.5], facing: EAST, deed: 'stand', secs: 4 },
+    { at: [-4.7, 3.4], facing: EAST, deed: 'survey', secs: 8 },
+    { at: [-4.7, -4.5], facing: WEST, deed: 'stand', secs: 2.8 },
   ] },
 ];

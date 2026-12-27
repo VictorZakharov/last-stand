@@ -2,6 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { walkOver, type Ground } from '../walk.ts';
+import { freeSpace } from '../rounds.ts';
+
+test('a clear pair of stops can still lead through a table on the return', () => {
+  const table = { x: 0, z: 0, r: 0.43, h: 0.78, aloft: false };
+  const route = [{ at: [-2, 0] }, { at: [0, 2] }, { at: [2, 0] }] as const;
+  assert.deepEqual(freeSpace(route, false, [table]), { gap: -0.43, leg: 2, x: 0, z: 0 });
+  assert.equal(freeSpace(route, true, [table]).gap, Infinity);
+  assert.ok(freeSpace([route[0], route[1], { ...route[2], via: [[0, -2]] }], false, [table]).gap > 0.9);
+  assert.equal(freeSpace([{ at: [0, 0] }, { at: [0, 0] }], false, [table]).gap, -0.43);
+});
 
 type Spot = { x: number; z: number };
 const RADIUS = 0.4;
