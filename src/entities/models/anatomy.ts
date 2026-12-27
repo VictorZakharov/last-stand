@@ -161,6 +161,19 @@ export function girdlePlace(rest: Vec3, left: boolean, elev: number, protract: n
 }
 const _gz = new Vec3(0, 0, 1);
 
+/** Undo girdlePlace for a measured joint. A shrug rotates about Z, so the collarbone still points
+ *  SC.z backwards before its yaw. Reject translations that cannot be a turn around the breastbone. */
+export function girdleTurn(rest: Vec3, placed: Vec3, left: boolean): number | undefined {
+  const s = left ? 1 : -1;
+  const x = s * placed.x - SC.x, y = placed.y - rest.y - SC.y, z = placed.z - rest.z - SC.z;
+  const length = Math.hypot(s * rest.x - SC.x, SC.y, SC.z);
+  const radius = Math.hypot(x, z);
+  if (radius <= SC.z || Math.abs(Math.hypot(x, y, z) - length) > 1e-5) return undefined;
+  const turn = (Math.atan2(z, x) + Math.asin(SC.z / radius)) * DEG;
+  const [lo, hi] = GIRDLE.protraction;
+  return turn >= lo - 0.001 && turn <= hi + 0.001 ? Math.min(hi, Math.max(lo, turn)) : undefined;
+}
+
 /** one angle outside its range */
 export interface Breach { name: string; value: number; min: number; max: number; by: number }
 

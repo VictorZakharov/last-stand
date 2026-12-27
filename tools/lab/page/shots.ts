@@ -6,6 +6,7 @@
 // circle and under its height: aimed at a boss's arm or its crown, it flew on through, and aimed past a small foe at
 // the boss it struck the small foe.)
 import { Line3, Vec3 } from './sceneApi.ts';
+import { girdleTurn, shoulderExcess } from '../../../src/entities/models/anatomy';
 import type { Fixture, Frame, Lab, Report } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { ViewMode } from '../../../src/core/renderer';
@@ -120,9 +121,13 @@ function aimInside(over: Over, foes: Enemy[]): boolean {
 }
 
 /** The hero's basic attack (or the skill on `key`) drawn or cast over `point` until it's loosed or fired. */
-export async function drawAt(lab: Lab, point: Vec3, key: SkillKey = 'mouse0'): Promise<void> {
-  for (let f = 0; f < SIGHT_FRAMES && aimMiss(point) > SIGHT_NEAR; f++) await lab.step(1, () => letGo(point));
+export async function drawAt(lab: Lab, point: Vec3, key: SkillKey = 'mouse0', observe?: (phase: string) => void): Promise<void> {
+  for (let f = 0; f < SIGHT_FRAMES && aimMiss(point) > SIGHT_NEAR; f++) {
+    await lab.step(1, () => letGo(point));
+    observe?.('sight');
+  }
   const ready = () => {
+    observe?.('draw');
     const cast = G.player.casting;
     if (!cast) return false;
     if (cast.drawT) return cast.t - (cast.nockT ?? 0) >= cast.drawT;
@@ -138,16 +143,17 @@ export async function drawAt(lab: Lab, point: Vec3, key: SkillKey = 'mouse0'): P
  * it struck had been knocked off its line, and after each frame, it had flinched). With `canary`, the foe aimed at is
  * made invulnerable meanwhile.
  */
-async function shootAt(lab: Lab, over: Over, foes: Enemy[], canary: boolean): Promise<Shot> {
+async function shootAt(lab: Lab, over: Over, foes: Enemy[], canary: boolean, observe?: (phase: string) => void): Promise<Shot> {
   // (the shots flying before it's drawn: a bolt leaves the hand as it's cast, before the button is let go)
   const flying = new Set(G.projectiles);
   const before = livesOf(foes);
   if (canary) over.foe.invulnerable = true;
-  await drawAt(lab, over.point);
+  await drawAt(lab, over.point, 'mouse0', observe);
   const inside = aimInside(over, foes);
   const hero = G.player;
   const aimOff = hero.aim.clone().setY(hero.aim.y + groundHeight(hero.aim.x, hero.aim.z)).distanceTo(over.point);
   await lab.step(1, () => letGo(over.point));
+  observe?.('release');
   const shot = G.projectiles.find((projectile) => !flying.has(projectile) && !projectile.hostile);
   const flight = shot ? [hero.castPoint.clone(), shot.pos.clone()] : [];
   let inWay = flight.length ? foeMetAlong(flight[0], flight[1], PAST, foes, THICK)?.foe : undefined;
@@ -158,11 +164,15 @@ async function shootAt(lab: Lab, over: Over, foes: Enemy[], canary: boolean): Pr
     const next = shot.pos.clone().addScaledVector(shot.vel, G.dt).add(ahead);
     inWay ??= foeMetAlong(shot.pos.clone(), next, PAST, foes, THICK)?.foe;
     await lab.step(1, () => letGo(over.point));
+    observe?.('flight');
     flight.push(shot.pos.clone());
   }
   const struck = foes.filter((foe, i) => foe.life < before[i]);
   if (canary) over.foe.invulnerable = false;
-  await lab.until(() => !hero.casting, DONE_FRAMES, 'the shot was never over', () => letGo(over.point));
+  await lab.until(() => {
+    observe?.('recovery');
+    return !hero.casting;
+  }, DONE_FRAMES, 'the shot was never over', () => letGo(over.point));
   const atPoint = !!shot?.level;
   return { over, inside, atPoint, inWay, struck, nearest: nearestTo(flight, over.point), aimOff, canary };
 }
@@ -200,10 +210,27 @@ async function shotsIn(lab: Lab, view: ViewMode, options: ShotsOptions, first: b
   // (each point taken again before its shot, through its spot on the screen as the grid was laid: the foes sway)
   const eye = G.camera.clone();
   const shots: Shot[] = [];
+  let peak = -1, peakLine = '', solverPeak = -1, solverLine = '', unknown = 0;
   for (const [i, laid] of spread(pointsOver(foes), boss, options.shots).entries()) {
     putBack(stands);
     const over = foeDrawnAt(laid.ndc, foes, eye) ?? laid;
-    shots.push(await shootAt(lab, over, foes, options.canary && first && i === 0));
+    let frame = 0;
+    const observe = (phase: string) => {
+      frame++;
+      const joint = lab.joints.shoulderR;
+      const rest = joint.userData.rest as Vec3 | undefined;
+      const turn = rest && girdleTurn(rest, joint.position, false);
+      const fixed = shoulderExcess(joint.quaternion, false);
+      if (turn === undefined) unknown++;
+      const moving = turn === undefined ? undefined : shoulderExcess(joint.quaternion, false, turn);
+      if (fixed <= peak && (moving === undefined || moving <= solverPeak)) return;
+      const line = `shot ${i + 1} frame ${frame} (${phase}), fixed ${fixed.toFixed(1)}°, `
+        + `moving ${moving?.toFixed(1) ?? '?'}°, protraction ${turn?.toFixed(1) ?? '?'}°`;
+      if (fixed > peak) { peak = fixed; peakLine = line; }
+      if (moving !== undefined && moving > solverPeak) { solverPeak = moving; solverLine = line; }
+    };
+    shots.push(await shootAt(lab, over, foes, options.canary && first && i === 0,
+      G.player.cls.id === 'ranger' ? observe : undefined));
   }
   if (!shots.some((shot) => shot.atPoint)) {
     const why = `the ${G.player.cls.id}'s basic attack doesn't fly at the point aimed at (it seeks its foe level, `
@@ -218,6 +245,12 @@ async function shotsIn(lab: Lab, view: ViewMode, options: ShotsOptions, first: b
     + `${aimed.length - wrong.length} struck the first foe along their flight (none if none); of the ${inside.length} `
     + `aimed inside a foe, ${aimedOn} struck it (the rest another in the way)`];
   const problems: string[] = [];
+  if (peakLine) {
+    lines.push(`    draw shoulder excess, fixed peak: ${peakLine}`);
+    if (solverLine && solverLine !== peakLine) lines.push(`    moving peak: ${solverLine}`);
+    if (unknown) lines.push(`    ${unknown} frames without a measurable girdle turn`);
+    if (!solverLine) problems.push(`${view}: no draw shoulder frame had a measurable girdle turn`);
+  }
   for (const shot of wrong) {
     const struck = shot.struck.map(nameOf).join(' and ') || 'nothing';
     const why = reached(shot) ? `the first along its flight ${nameOf(shot.inWay)}` : 'its flight met no foe';
