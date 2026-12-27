@@ -5,7 +5,7 @@ import { COURT, GATE, GATE_AT, POSTERN, POSTERN_AT, RING, WALLS, type Frame } fr
 import { Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
-import { boulderGeo } from '../props';
+import { boulderGeo } from '../rockGeo';
 import { arms } from './arms';
 import { Laid } from './eased';
 import { cage } from './fittings';

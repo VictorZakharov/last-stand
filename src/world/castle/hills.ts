@@ -1,7 +1,7 @@
 // The ridges of the pass round the castle's land: meadow on their feet, woods over their flanks with firs standing out of
 // them, and bare rock towards their tops, each fold told by its own light.
 import { valueNoise3 } from '../../core/patterns';
-import { Attribute, Color, LitMaterial, mergeGeometries, Vec3, type Geometry, type Node } from '../../engine/api/index.ts';
+import { Attribute, Color, type LitMaterial, mergeGeometries, Vec3, type Geometry, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
@@ -101,8 +101,7 @@ function firs(ridge: Ridge): Geometry {
 }
 
 /** The ridges, one behind the other. */
-export function* hills(parent: Node): Generator<void> {
-  const ground = new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 1 });
+export function* hills(parent: Node, ground: LitMaterial): Generator<void> {
   for (const ridge of RIDGES) {
     yield;
     for (const part of [slope(ridge), firs(ridge)]) {

@@ -136,7 +136,29 @@ const ROOM_SLICE_MS = 4;
  *  2.6 s of work was some 7 s of frames painted between, `lab rust --village --room castleKeep --cold` */
 const PLACE_SLICE_MS = 25;
 // In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
-const sliceOf = (id: RoomId): number => id === 'castle' ? 15 : (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
+const sliceOf = (id: RoomId): number => id === 'castle' ? 8 : (HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS);
+
+// Let short pieces resume between paints. A full frame between every piece makes
+// the time to enter scale with the cost of drawing the village behind the bar.
+function wardPause(): () => Promise<void> {
+  let last = perfClock.now();
+  return async () => {
+    if (perfClock.now() - last >= 30) {
+      await painted();
+      last = perfClock.now();
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        channel.port2.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  };
+}
 /** the longest the bar waits for a room's pipelines (ms), as a warm-up's wait (core/shaders.ts) */
 const ROOM_PIPELINES_MOST = 15000;
 /** what a harness holds (`lab housebar --canary`): false keeps a house from telling the bar how far it is */
@@ -192,7 +214,8 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     const report = (): void => progress(0.55 * (roomBuildShare.get(at) ?? 0), 250);
     if (measured) report();
     else progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-    const pause = measured ? () => { report(); return painted(); } : painted;
+    const resume = measured ? wardPause() : painted;
+    const pause = measured ? () => { report(); return resume(); } : painted;
     await sayingStep(SAYS.room, () => finishRoom(at, pause, sliceOf(at)));
     timed('built');
     if (measured) progress(ROOM_BUILT.share, 900);
@@ -272,7 +295,7 @@ async function seatFolk(id: RoomId): Promise<void> {
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), painted, sliceOf(id));
+  await builtInSlices(folkOf(id), id === 'castle' ? wardPause() : painted, sliceOf(id));
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */

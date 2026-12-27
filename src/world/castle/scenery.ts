@@ -6,11 +6,11 @@ import type { CastleMats } from './mats';
 import type { Raising } from './raising';
 import type { Ward } from './ward';
 
-export type Part = 'walls' | 'towers' | 'market' | 'garden';
+export type Part = 'walls' | 'towers' | 'market' | 'garden' | 'terrain' | 'gates' | 'quarters';
 export type Pieces = Omit<Raising, 'mats'> & { obstacles: Obstacle[]; stretches: Ward['stretches'][number][] };
 interface Reply { value?: Batch; cached?: boolean; error?: string }
 
-/** Reuse the loaded geometry code for a second batch. Each answer is usable immediately. */
+/** Reuse the loaded geometry code across batches. Each answer is usable immediately. */
 function request(parts: Part[], answer: (part: Part, reply: Reply) => void): void {
   let worker: Worker | undefined;
   const left = new Set(parts);
@@ -48,7 +48,8 @@ export function startScenery(): Scenery {
     finish.delete(part);
     markRoom('castle', part + ' received');
   };
-  for (const parts of [['walls', 'garden'], ['towers', 'market']] as Part[][]) {
+  const batches: Part[][] = [['terrain', 'gates', 'quarters'], ['walls', 'garden'], ['towers', 'market']];
+  for (const parts of batches) {
     for (const part of parts) pending.set(part, new Promise<void>((resolve) => finish.set(part, resolve)));
     request(parts, answer);
   }

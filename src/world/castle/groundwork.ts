@@ -38,7 +38,7 @@ export function* ground(parent: Node, mats: CastleMats): Generator<void> {
   yield;
   land(parent, mats);
   yield;
-  yield* hills(parent);
+  yield* hills(parent, mats.ridges);
 }
 
 /** a puddle's colour where the mud shows through at its edge, and where the sky lies on it */

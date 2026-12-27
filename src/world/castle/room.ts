@@ -87,6 +87,18 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   });
   if (!workers) yield stoneAhead();
   const mats = castleMats();
+  const green = greenMats();
+  // Start the grass and flower pipelines before building the garden. Their first use tended
+  // to come after the entire room was merged and handed over.
+  const ahead = workers && RUST.bridge?.ahead;
+  if (ahead) {
+    ahead.readyRigidMaterial(green.turf);
+    yield;
+    ahead.readyRigidMaterial(green.tuft);
+    ahead.readyRigidMaterial(green.blossom);
+    ahead.readyCountedMaterial(green.petal);
+    yield;
+  }
   reached(0.08);
   yield;
   const obstacles: Obstacle[] = [];
@@ -112,20 +124,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   archLight.position.set(WAY_BACK.x + Math.sin(WAY_BACK.facing) * 1.3, 2.3, WAY_BACK.z + Math.cos(WAY_BACK.facing) * 1.3);
   group.add(archLight);
   yield;
-  const green = greenMats();
-  // Start the grass and flower pipelines before building the garden. Their first use tended
-  // to come after the entire room was merged and handed over.
-  const ahead = workers && RUST.bridge?.ahead;
-  if (ahead) {
-    ahead.readyRigidMaterial(green.turf);
-    yield;
-    ahead.readyRigidMaterial(green.tuft);
-    ahead.readyRigidMaterial(green.blossom);
-    ahead.readyCountedMaterial(green.petal);
-    yield;
-    if (!painting) ahead.readyRigidMaterial(green.hedge);
-    yield;
-  }
+  if (ahead && !painting) ahead.readyRigidMaterial(green.hedge);
   const turf = yield* dressWard(yard, green, workers, scenery);
   reached(0.62);
   if (ahead && !painting) {

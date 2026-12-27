@@ -4,12 +4,14 @@ import { LitMaterial, Node } from '../../engine/api/index.ts';
 import { flatten, type Batch } from './sceneryData';
 import { stretch } from './curtain';
 import { gardenGround } from './gardenGround';
+import { ground } from './groundwork';
 import type { Yard } from './kit';
 import type { CastleMats } from './mats';
 import type { Raising } from './raising';
 import type { Part, Pieces } from './scenery';
 import { bowyer, dyer, orders, provisions, wagon } from './stalls';
 import { cornerTower } from './towers';
+import { wardStone } from './wardStone';
 
 // Only geometry crosses. Use a stable token for each material, including lazy getters.
 // The page binds its own painted materials before any shadow or merge pass.
@@ -33,6 +35,10 @@ function build(part: Part): Pieces {
     }
   } else if (part === 'towers') {
     for (let i = 0; i < RING.length; i++) if (i !== GATE_AT) cornerTower(raising, i);
+  } else if (part === 'terrain') {
+    for (const _ of ground(group, mats)) { /* cached with the scenery */ }
+  } else if (part === 'gates' || part === 'quarters') {
+    for (const _ of wardStone(part, raising)) { /* restore on either side of the climbs */ }
   } else if (part === 'market') {
     for (const make of [wagon, provisions, orders, dyer, bowyer]) make(yard);
   } else {
@@ -44,7 +50,7 @@ function build(part: Part): Pieces {
 }
 
 self.onmessage = async ({ data: parts }: MessageEvent<Part[]>) => {
-  // Get both reads ahead of either write. Never wait for storage to commit before
+  // Start all reads before writing. Never wait for storage to commit before
   // building the next part, but keep the worker alive until both writes settle.
   const writes: Promise<void>[] = [];
   const jobs = parts.map((part) => {

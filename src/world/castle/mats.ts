@@ -103,6 +103,7 @@ export function castleMats(inside = false) {
     earth: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x7f6a4c) }),
     /** the ward's own earth, tinted by what happens on it, and what's dropped on it (`earthworks.ts`); standing water */
     ground: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x9a7f5a), vertexColors: true }),
+    ridges: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 1 }),
     litter: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }),
     puddle: new LitMaterial({ vertexColors: true, roughness: 0.3 }),
     /** the earth where it's wet */

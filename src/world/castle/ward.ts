@@ -3,25 +3,23 @@
 // its courts (terrace.ts), the watch's quarters (barracks.ts) and the keep standing free inside (keepOutside.ts), on the
 // ground (groundwork.ts). Each part is a node of its own, so the one that hides him is left out alone (cutaway.ts).
 import { LEANT } from '../../data/castle';
-import { COURT, GATE, GATE_AT, KEEP, RING, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
+import { COURT, GATE_AT, KEEP, RING, STRETCHES, WALLS, type Frame } from '../../data/castlePlan';
 import { type LitMaterial, Node, type Vec3 } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
-import { barracks } from './barracks';
 import { buildClimbs, type Winding } from './climbs';
 import { bareAt, stretch } from './curtain';
-import { gatehouse, posternTower, slide } from './gate';
 import { leadedGlass } from './glazing';
 import { Planting, type GreenMats } from './greenery';
 import { ground } from './groundwork';
 import { framed } from './joinery';
 import { keepOutside } from './keepOutside';
 import type { CastleMats } from './mats';
-import { kept, type Cut, type Raising, type Solid } from './raising';
+import type { Cut, Raising, Solid } from './raising';
 import type { Scenery } from './scenery';
-import { terrace } from './terrace';
 import { cornerTower } from './towers';
 import { ivy } from './verges';
+import { wardStone } from './wardStone';
 
 /** the lamps behind the keep's windows */
 const GLASS_LIT = 0xffb060;
@@ -48,7 +46,7 @@ export const bareX = (nth: number, share: number): number => (
 /** Highwarden's walls and ground built under `group`. */
 export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void,
   furnish: (parent: Node) => Generator<void>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Ward, undefined> {
-  yield* ground(group, mats);
+  if (!scenery || !(yield* scenery('terrain', group, mats))) yield* ground(group, mats);
   reached(0.2);
   yield;
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
@@ -57,18 +55,18 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   // Build the interior while the ring is in flight. Append in the original order so
   // cutaways, sentry perches and equal-distance collision ties stay deterministic.
   const inner: Raising = { group: new Node(), mats, cuts: [], solids: [], perches: [] };
-  gatehouse(inner);
-  yield;
-  slide(framed(kept(inner, 'castle slide', { x: GATE.x, z: GATE.z + GATE.deep - 1.7, turn: Math.PI }), 0, 0, 0), mats);
-  yield;
-  posternTower(inner);
-  yield;
+  function* join(part: 'gates' | 'quarters') {
+    const pieces = scenery && (yield* scenery(part, inner.group, mats));
+    if (!pieces) return yield* wardStone(part, inner);
+    inner.cuts.push(...pieces.cuts);
+    inner.solids.push(...pieces.solids);
+    inner.perches.push(...pieces.perches);
+    yield;
+  }
+  yield* join('gates');
   const windings = yield* buildClimbs(inner, obstacles);
   yield;
-  terrace(inner);
-  yield;
-  barracks(inner);
-  yield;
+  yield* join('quarters');
   const keep = yield* keepOutside(inner, glass, updaters);
   reached(0.27);
   yield* furnish(inner.group);

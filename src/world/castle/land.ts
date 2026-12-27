@@ -6,7 +6,7 @@ import { byFountain, RAIL_LINE } from '../../data/castleGarden';
 import { alongLine, byWall, COURT, fromWalls, insideRing, POSTERN_AT, RING, STRETCHES, WALLS, type Spot } from '../../data/castlePlan';
 import { Attribute, Vec3, type Node } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
-import { boulderGeo } from '../props';
+import { boulderGeo } from '../rockGeo';
 import { Laid } from './eased';
 import type { Planting } from './greenery';
 import type { CastleMats } from './mats';
