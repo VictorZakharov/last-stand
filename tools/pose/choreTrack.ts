@@ -4,6 +4,8 @@ import { playInto } from '../../src/core/audio';
 import { crunch } from '../../src/core/sounds/biscuit';
 import { cider } from '../../src/core/sounds/cider';
 import { pressSounds } from '../../src/world/applePress';
+import { clothCues } from '../../src/world/clothStroke';
+import { rubbing } from '../../src/core/sounds/rubbing';
 import { FIRST_BITE, LAST_BITE } from '../../src/world/honeyCake';
 import { base64Of, wavBytes } from '../lab/page/soundMeasure';
 
@@ -17,6 +19,12 @@ export async function choreTrack(from: string, seconds: number) {
   if (from === 'press') pressSounds(0, seconds - 0.01, 8, (at, splash) => {
     cues.push({ at, play: () => cider(0.9, 1 + Math.sin(at) * 0.046, splash) });
   });
+  if (from === 'wipe' || from === 'scrub') {
+    const scrub = from === 'scrub';
+    clothCues(0, seconds - 0.01, scrub ? 9 : 5, scrub, at => {
+      cues.push({ at, play: () => rubbing(0.9, 1 + Math.sin(at * 3) * 0.055, scrub) });
+    });
+  }
   if (!cues.length) return;
   const ctx = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate);
   const restore = playInto(ctx);

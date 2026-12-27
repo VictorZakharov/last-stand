@@ -91,6 +91,11 @@ was waiting for commands. What went wrong, so it isn't done again:
   (`stock.crates`, his counter as one), as `lab odo` reads it: hand `crateReader` one more box to read one more thing.
   Its counter is read by his hands' skin, where `lab odo` reads his arms' joints: his hand was 10 cm in it as his wrist
   was 3. A play that starts at his desk breaks his work off, his fingers through its edge for a frame: not his day's.
+- `cleaning.ts` reads both hands on the approach, the stroke and the release. Run
+  `npm run pose -- --farm cleaning --where --from lark`, or omit `--from` for all eight residents.
+  The Node host skips drawing. Use `--farm lark --from wipe --seconds 5 --views right --film` or
+  `--farm fenn --from scrub --seconds 9 --views right --film` for a visual check. The flat wrist
+  rotation must follow the last call to `poseHand`. It resets the wrist, including when called by `layOn`.
 - `residentGrips.ts` measures seven handles, a needle between two pads, the paper between five pads, pencil point, mug rim and spoon tip for
   eight residents. Use `--farm grips --seconds 0.1 --views front --at 0`. The short strip is just the result.
   Use `--farm pip --from sketch --seconds 8 --views front,paper --film` to see a slip fill in.

@@ -22,6 +22,7 @@ import { lathe, stripRig, taperTube } from '../entities/models/shapes';
 import { builtInSlices } from '../entities/models/steps';
 import { embroidery } from './embroidery';
 import { honeyCake } from './honeyCake';
+import { dishcloth } from './dishcloth';
 import { noticeSketch } from './noticeSketch';
 
 const weave = (color: number, recipe = wool) =>
@@ -124,8 +125,7 @@ function* make(id: Resident) {
   part(shape.cylinder(0.005, 0.0014, 0.014, 7), mats.linen, pencil, 0, -0.0725, 0);
   part(shape.cylinder(0.0014, 0.0004, 0.005, 7), mats.boots, pencil, 0, -0.082, 0);
   part(shape.cylinder(0.0054, 0.0054, 0.006, 9), mats.brass, pencil, 0, 0.076, 0);
-  const rag = part(shape.roundedBox(0.146, 0.039, 0.116, 2, 0.016), mats.linen, j.root);
-  part(shape.box(0.012, 0.04, 0.117), mats.trim, rag, 0.04, 0, 0);
+  const rag = dishcloth(j.root, mats.linen, mats.trim);
   const gait = new FolkGait(j, footShape(j.ankleL, j.root), VILLAGE_WALK);
   const cup = new Node();
   j.root.add(cup);

@@ -2,6 +2,7 @@
 import { audioContext, effectsOutput, guard, noise, thump, voice } from '../core/audio';
 import { crunch } from '../core/sounds/biscuit';
 import { cider } from '../core/sounds/cider';
+import { rubbing } from '../core/sounds/rubbing';
 import { SAYINGS, type Remark, type Resident } from '../data/neighbourTalk';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
@@ -226,13 +227,14 @@ export const choreSound = guard((task: Task, distance: number, at: number = 0) =
     return;
   }
   const wash = task === 'carry' || task === 'drink';
-  if (wash || task === 'wipe' || task === 'scrub' || task === 'sew') {
+  if (task === 'wipe' || task === 'scrub') return rubbing(level, grain, task === 'scrub');
+  if (wash || task === 'sew') {
     noise({
       dur: 0.21, freq: grain * (wash ? 620 : 2700), sweep: wash ? 1740 : 880,
       gain: 0.037 * level, attack: 0.042, q: wash ? 2.8 : 0.82
     });
   }
-  if (task === 'sew' || task === 'wipe' || task === 'scrub') return;
+  if (task === 'sew') return;
   const v = voice(0, 0.08);
   const tap = task === 'stir' || task === 'toast';
   if (tap) {

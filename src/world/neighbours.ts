@@ -17,6 +17,7 @@ import { THROW_BEAT } from './potterWheel';
 import { PRESS_AT, STAMP_LIFT, stampPeriod } from './dyeBlock';
 import { pressSounds } from './applePress';
 import { FIRST_BITE, LAST_BITE } from './honeyCake';
+import { clothCues } from './clothStroke';
 import { workshop, type Workshop } from './workshop';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
@@ -25,8 +26,8 @@ const beats: Partial<Record<Task, [number, number?]>> = {
   trim: [2.7, 1.6], water: [2.88, 0.39], layCloth: [1.07, 1.56],
   rollWax: [WAX_BEAT + 0.08, WAX_BEAT],
   turnClay: [1.02, THROW_BEAT / 2],
-  drink: [1.37], fill: [1.96, 0.46], scrub: [0.21, 0.425],
-  sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
+  drink: [1.37], fill: [1.96, 0.46],
+  sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41],
 };
 const remarks: Partial<Record<Task, Remark>> = {
   check: 'water', order: 'order', press: 'work', rollWax: 'work', turnClay: 'work', printCloth: 'work', sit: 'rest',
@@ -236,6 +237,8 @@ export function neighbourhood(pause: () => Promise<void>) {
         const beat = beats[e.task];
         if (e.task === 'press') {
           pressSounds(old.at, e.at, e.duration, (_, splash) => choreSound('press', distance, Number(splash)));
+        } else if (e.task === 'wipe' || e.task === 'scrub') {
+          clothCues(old.at, e.at, e.duration, e.task === 'scrub', () => choreSound(e.task, distance));
         } else if (e.task === 'printCloth') {
           const period = stampPeriod(e.duration);
           const stroke = (at: number) => (at - STAMP_LIFT) / period;

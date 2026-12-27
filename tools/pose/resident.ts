@@ -37,8 +37,28 @@ export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: num
   }, 1 / 60, t, fresh);
 }
 
+async function studioTable(scene: World, z: number, supper: boolean, press: boolean) {
+  const table = new Node();
+  table.rotation.y = Math.PI;
+  table.position.z = z;
+  scene.add(table);
+  const material = (color: number) => new LitMaterial({ color });
+  const mats = {
+    timber: material(0x5e361e), panel: material(0xa35e2a), oak: material(0x874521),
+    iron: material(0x413b38), brass: material(0xb38a43),
+  };
+  (await import('../../src/world/cottageRoom')).worktop(table, mats, supper ? 1.85 : 2.16, supper ? 0.95 : 0.85);
+  if (supper) {
+    part(cylinder(0.154, 0.093, 0.117, 24), material(0xa5533c), table, 0.07, 0.8935, 0.278);
+    part(cylinder(0.139, 0.139, 0.006, 24), material(0xe4b666), table, 0.07, 0.955, 0.278);
+  }
+  if (press) (await import('../../src/world/pressFrame')).pressFrame(table, mats);
+  return table;
+}
+
 /** Set up a resident, workstation or contact test in the pose studio. */
 export async function residentStudy(name: string, scene: World, from: string) {
+  if (name === 'cleaning') return (await import('./cleaning')).cleaningStudy(scene, from);
   if (name === 'beds') return (await import('./rising')).bedStudy(scene, from === 'walk' ? undefined : from);
   if (name === 'workbench') return (await import('./workbench')).workbenchStudy(scene, from);
   if (name === 'grips') return (await import('./residentGrips')).checkGrips(scene);
@@ -49,6 +69,22 @@ export async function residentStudy(name: string, scene: World, from: string) {
   if (from === 'sheepdog') return (await import('./sheepdog')).dogStudy(scene, body);
   if (from === 'wake' || from === 'settle') return (await import('./rising')).morningStudy(scene, body,
     from === 'settle');
+  if (from === 'scrub' || from === 'wipe') {
+    const child = j.root.scale.x < 0.8, supper = from === 'scrub', fruit = id === 'orrin' || id === 'lark';
+    const z = supper ? (child ? 0.79 : 0.89) : 0.85 - (child ? 0.09 : fruit ? 0 : WORK_STEP);
+    const table = await studioTable(scene, z, supper, fruit && !supper);
+    if (!supper && fruit) {
+      const bench = workshop('orchard', scene)!;
+      const mount = bench.work.parent!.parent!;
+      mount.position.set(0, 0, table.position.z - 0.85);
+      mount.rotation.y = 0;
+    }
+    const index = clips.findIndex(c => c[0] === from);
+    return {
+      focus: new Vec3(-0.127, 0.914, table.position.z - 0.44), steps: [{ step: from, at: 0 }], read: () => [],
+      pose(t: number) { poseClip(body, index, t, t, t === 0, supper ? 9 : 5); },
+    };
+  }
   if (from === 'wax' || from === 'clay' || from === 'print' || from === 'linen' || from === 'press') {
     const clay = from === 'clay', printing = from === 'print' || from === 'linen';
     const press = from === 'press';
@@ -60,17 +96,7 @@ export async function residentStudy(name: string, scene: World, from: string) {
     mount.position.x = 0;
     mount.position.z = j.root.scale.x < 0.8 ? -0.09 : press ? 0 : -WORK_STEP;
     mount.rotation.y = 0;
-    const table = new Node();
-    table.rotation.y = Math.PI;
-    table.position.z = 0.85 + mount.position.z;
-    scene.add(table);
-    const material = (color: number) => new LitMaterial({ color });
-    const mats = {
-      timber: material(0x5e361e), panel: material(0xa35e2a), oak: material(0x874521),
-      iron: material(0x413b38), brass: material(0xb38a43),
-    };
-    (await import('../../src/world/cottageRoom')).worktop(table, mats, 2.16, 0.85);
-    if (press) (await import('../../src/world/pressFrame')).pressFrame(table, mats);
+    await studioTable(scene, 0.85 + mount.position.z, false, press);
     return {
       steps: [{ step: task, at: 0 }], focus, read: () => [],
       pose(t: number) {

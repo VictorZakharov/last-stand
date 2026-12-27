@@ -4,6 +4,7 @@ import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
 import { plantByBed, riseFromBed } from './riseFromBed';
 import { stroke } from './dogGreeting';
+import { CLOTH_H, wipePhase } from './clothStroke';
 import { fistAxisLocal, fistReach, fistTurn, hold, layOn, pinch, poseHand, roundSeat, wrapRound, type Hand, type Round } from '../entities/models/hands';
 import { idle, reachArm, resetPose } from '../entities/models/rig';
 import { restHands, sitPose } from '../entities/models/sit';
@@ -122,6 +123,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const { j, gait, pail, water, rag, cup, spoon, stream, bundle, note, pencil, cover } = body;
   const { root } = j, scale = root.scale.x;
   const { task, at: t, speed } = e;
+  const cleaning = task === 'wipe' || task === 'scrub';
+  const overCloth = task === 'wipe' && (e.id === 'mara' || e.id === 'pip');
   const y = groundHeight(e.x, e.z) + (e.lift ?? 0);
   root.position.set(e.x, y, e.z);
   root.rotation.y = e.facing;
@@ -369,7 +372,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       const rub = task === 'scrub', mix = task === 'stir';
       // Lean into a push and unweight the return. A stirring wrist makes an oval,
       // while the supporting hand remains at the edge of the bowl.
-      const cycle = (rub ? 7.4 : 3.5) * t;
+      // Hands arrive before the first stroke. Finish the last pass before
+      // withdrawing, so the cloth cannot move on its own.
+      const cycle = mix ? 3.5 * t : wipePhase(t, e.duration, rub);
       const stroke = Math.sin(cycle + 0.13 * Math.cos(cycle) ** 2);
       const returnStroke = Math.cos(cycle);
       bend = (0.414 + (mix ? 0.014 : 0.036) * stroke) * weight * (child ? 0.54 : 1);
@@ -379,7 +384,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       twist = (0.054 * slow - 0.072 * returnStroke) * weight;
       look = -weight * (0.13 - 0.074 * stroke);
       const level = 0.835 / scale;
-      const plane = level + 0.053 + 0.012 * (1 - returnStroke);
+      const plane = level + 0.068;
       if (!mix) right.set(-0.164 + (rub ? 0.061 : 0.143) * stroke, plane,
         (child ? 0.416 : 0.504) + 0.039 * returnStroke + 0.034 * stroke);
       left.set(0.19 / scale, level + 0.046, (child ? 0.346 : 0.438) / scale);
@@ -407,6 +412,20 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
         // Scrub the strip between the mixing bowl and the small crock.
         right.x = (-0.281 + 0.032 * stroke) / scale;
         right.z = ((child ? 0.336 : 0.436) + 0.03 * returnStroke) / scale;
+      }
+      if (cleaning) {
+        const ends = Math.min(t, e.duration - t);
+        const pressure = smooth(ends / 0.74);
+        const pressBench = task === 'wipe' && (e.id === 'orrin' || e.id === 'lark');
+        const base = child ? 0.447 : 0.62 + 0.96 * (scale - 0.94) + (pressBench ? 0.081 : 0);
+        bend = pressure * (base + 0.023 * returnStroke);
+        twist = pressure * (0.018 * slow - 0.033 * returnStroke);
+        pitch = (child ? 0.19 : 0.29) * pressure;
+        wl = smooth(ends / 0.82);
+        wr = smooth((ends - 0.1) / 0.86);
+        const board = (overCloth ? 0.844 : 0.835) / scale;
+        right.y = board + CLOTH_H + 0.0238 * body.right.vis.scale.x;
+        left.y = board + 0.0238 * body.left.vis.scale.x;
       }
       break;
     }
@@ -615,8 +634,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const direction = e.direction ?? e.facing;
   gait.plant(dt, { x: speed * Math.sin(direction), z: speed * Math.cos(direction) });
   if (e.plantByBed) plantByBed(j, e.plantByBed);
-  if (crouch) {
-    const a = crouch * 1.42, b = crouch * 1.03;
+  const flex = cleaning && !child ? weight * (0.152 + 0.88 * Math.max(0, scale - 0.965)) : crouch;
+  if (flex) {
+    const a = flex * 1.42, b = flex * 1.03;
     j.body.position.y -= j.P.thighL * (1 - Math.cos(a)) + j.P.shinL * (1 - Math.cos(b));
     j.body.position.z += j.P.shinL * Math.sin(b) - j.P.thighL * Math.sin(a);
     for (const side of ['L', 'R'] as const) {
@@ -629,6 +649,20 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   if (seat) sitPose(j, sitting, time);
   body.drape?.(dt, time, speed, seat);
   const hauling = task === 'deliver' || task === 'unload';
+  if (cleaning) {
+    // Bring the wrists up beside the apron, then out over the edge. Direct
+    // interpolation of angles swept the fingers through the tabletop.
+    for (const l of [true, false]) {
+      const w = l ? wl : wr, target = l ? left : right;
+      root.worldToLocal((l ? j.handL : j.handR).getWorldPosition(wrist));
+      wrist.y += (target.y - wrist.y) * smooth(w * 1.89) + 0.145 * Math.sin(Math.PI * w);
+      wrist.x += (target.x - wrist.x) * w;
+      wrist.z += (target.z - wrist.z) * smooth((w - 0.27) / 0.73);
+      // Keep the fingertips behind the near edge as the elbow drops.
+      wrist.z -= 0.072 * pulse(w, 0, 0.19, 0.32, 0.61);
+      reach(body, l, wrist, smooth(w * 3), 0);
+    }
+  }
   if (task === 'press') {
     // Start at the resting wrists, leading with the hands towards the
     // bar. Interpolating the shoulder angles alone threw both elbows out.
@@ -643,10 +677,11 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     wr = smooth(wr * 3.5);
   }
   const working = task === 'rollWax' || task === 'turnClay' || task === 'printCloth' || task === 'layCloth' || task === 'press';
-  if (!hauling && task !== 'sew') reach(body, true, working ? left : body.armL.lerp(left, blend), wl, working ? 0 : 0.037);
+  if (!hauling && !cleaning && task !== 'sew')
+    reach(body, true, working ? left : body.armL.lerp(left, blend), wl, working ? 0 : 0.037);
   // The handle solver below owns the entire return to rest. Easing an earlier
   // reach away as well accelerated the hand twice at the end of a drink.
-  if (!hauling && task !== 'sew' && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
+  if (!hauling && !cleaning && task !== 'sew' && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
     reach(body, false, working ? right : body.armR.lerp(right, blend), wr, working ? 0 : 0.037);
   if (seat) {
     // The folded apron rises above the trouser seam at the top of the thigh.
@@ -825,17 +860,24 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     dir.applyQuaternion(shoulder);
     hand.vis.quaternion.setFromUnitVectors(goal.set(0, -1, 0), dir).slerp(freeHand.identity(), 1 - point);
   }
-  if (weight && (task === 'stir' || task === 'wipe' || task === 'scrub')) {
+  if (cleaning) {
+    for (const hand of [body.left, body.right]) {
+      const lead = hand === body.left;
+      const amount = smooth((lead ? wl : wr) * 1.96);
+      poseHand(hand, 0.35 - 0.33 * amount, 0.16);
+      hand.vis.parent!.getWorldQuaternion(shoulder).invert();
+      root.getWorldQuaternion(elbow);
+      hand.vis.quaternion.copy(shoulder).multiply(elbow).multiply(palmDown)
+        .slerp(freeHand.identity(), 1 - amount);
+      // Slightly splay the thumb off the working edge of the cloth.
+      hand.thumb.j[0].quaternion.premultiply(freeHand.setFromAxisAngle(dir.set(1, 0, 0), -0.13 * amount));
+    }
+  }
+  if (weight && task === 'stir') {
     table.at.y = y + 0.835;
     fingersAt(body.left, weight, true);
     layOn(body.left, table);
     fingersAt(body.left, weight, false);
-    if (task !== 'stir') {
-      table.at.y += 0.039 * scale;
-      fingersAt(body.right, weight, true);
-      layOn(body.right, table);
-      fingersAt(body.right, weight, false);
-    }
   }
   if (task === 'sew') {
     const { hoop, needle, thread } = body.sewing;
@@ -874,8 +916,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     rag.visible = true;
     // Stay on the board while the hand is travelling to and from it.
     // A cloth pinned to a retracting wrist slid sideways off the bench.
-    const overCloth = task === 'wipe' && (e.id === 'mara' || e.id === 'pip');
-    rag.position.set(right.x, (overCloth ? 0.844 : 0.835) / scale + 0.0195, right.z + 0.054);
+    rag.position.set(right.x, (overCloth ? 0.844 : 0.835) / scale + CLOTH_H / 2, right.z + 0.081);
     rag.rotation.x = 0;
   }
   if ((task === 'draw' || task === 'arrange') && wl > 0.03) {
