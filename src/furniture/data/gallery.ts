@@ -1,4 +1,4 @@
-// Frame ids are saved with the other finishes. The seeds preserve each wall's original Valley picture.
+// Frame ids are saved with the other finishes. Each Valley has its own seeded trees, clouds and reflections.
 // Keep the saved indices in this order. Each shelf shows four paintings at a time.
 export const COLLECTIONS = [
   { name: 'Classic', works: ['Valley', 'Beacon', 'Citadel', 'Hart'] },
