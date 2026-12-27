@@ -185,7 +185,7 @@ export function gpuHeld() {
     if (/32float|32uint|32sint/.test(format) && /^rgba/.test(format)) return 16;
     if (/^rgba16|^rg32/.test(format)) return 8;
     if (/^r8|^stencil8/.test(format)) return 1;
-    if (/^rg8|^r16/.test(format)) return 2;
+    if (/^rg8|^r16/.test(format) || format === 'depth16unorm') return 2;
     if (/^depth24plus-stencil8|^depth32float-stencil8/.test(format)) return format.startsWith('depth32') ? 5 : 4;
     return 4;
   };

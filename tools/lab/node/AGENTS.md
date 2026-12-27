@@ -61,6 +61,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   the constants each pipeline gave it for `naga`, `gpuUse` the most of each
   limit the devices have used for `programs --limits` (the engine asks its adapter's own limits, so nothing refuses
   past the defaults here). They key an A/B's kept side too (`labCodeOf` adds what `PAGE_SCRIPTS` reaches).
+  `gpuHeld` counts the page's WebGPU allocation descriptors. Use `lab bootgpu` for the cold village's budget
+  after collection. Count depth16unorm as two bytes a texel. The former four doubled the lamp faces in #1502.
 - `hostLeaves.mjs`: the lab's relay takes the round trips as alike (`faults.tripsAlike`): on a lent PC busy with other
   jobs two of its pages answered over 15 ms apart, the relay rightly handed the room to the nearer, and the check, which
   names who should get it, failed.
