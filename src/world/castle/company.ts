@@ -108,7 +108,7 @@ class Walker {
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
-    if (id === 'chronicler') this.register = new Register(body, built.group);
+    if (id === 'chronicler') this.register = new Register(body, built.group, built.mats);
     if (id === 'quartermaster') this.sword = new SwordWork(body);
     if (id === 'smith') this.hammer = body.root.getObjectByName('hammer head')!;
     if (id === 'page' && !up) this.service = new HallService(body, built.group, built.mats);
@@ -517,7 +517,7 @@ export class Company {
     const mounts = [body.j.hips, body.j.handL, body.j.handR, body.hands.L.vis, body.hands.R.vis, body.j.chest, body.root];
     const worn = new Set(mounts.flatMap((node) => node.children));
     const carried = equip(id, body, this.built.mats, !!this.built.storey, !!up, bow);
-    const orders = id === 'castellan' ? new Orders(body, this.built.group) : undefined;
+    const orders = id === 'castellan' ? new Orders(body, this.built.group, this.built.mats) : undefined;
     const gallery = id === 'page' && up ? new GalleryService(body, this.built.storey!) : undefined;
     const tether = id === 'falconer' ? new Jess(body, this.built.mats) : undefined;
     const tools = mounts.flatMap((node) => node.children).filter((node) => !worn.has(node));

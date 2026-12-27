@@ -85,7 +85,7 @@ function papers(node: Node, mats: CastleMats): void {
   }
   mapPointer(node, mats);
   for (const end of [road[0], road[8]]) fine(vessel(map, [[0, 0], [0.026, 0], [0.028, 0.005], [0.018, 0.009], [0, 0.007]], end.x, 0.006, end.z, mats.red, 10));
-  const ledger = openBook(node, mats, 0.5, 0.36, 0.38, TOP, 0.2);
+  const ledger = openBook(node, mats, 0.5, 0.36, 0.38, TOP, 0.2, 0, 'ledger');
   sheetOf(node, mats, 'letter', 0.2, 0.3, 0.88, TOP, -0.24, 0.3);
   const orders = sheetOf(node, mats, 'orders', 0.2, 0.3, DESK.wax[0], TOP, DESK.wax[1] - 0.09);
   const wax = vessel(node, [[0, 0], [0.034, 0], [0.036, 0.005], [0.032, 0.009], [0, 0.009]],

@@ -10,7 +10,8 @@ import { DESK, passRoad, POINTER } from './castellan';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 import { Quill } from './quill';
-import { TurningPage, twoLines } from './register';
+import type { CastleMats } from './mats';
+import { TurningPage } from './register';
 import type { Routine } from './routine';
 
 const x = PLACES.table.x + 0.38, z = PLACES.table.z + DESK.out + 0.2;
@@ -119,9 +120,9 @@ export class Orders {
   private resting = 0;
   private support = 0;
 
-  constructor(body: Body, ward: Node) {
+  constructor(body: Body, ward: Node, mats: CastleMats) {
     this.map = new MapWork(ward);
-    this.leaf = new TurningPage(body, new Vec3(x, y, z), 0.25, 0.36);
+    this.leaf = new TurningPage(body, new Vec3(x, y, z), 0.25, 0.36, ward, mats, ['Gate clear', 'Watch set']);
     this.pen = body.root.getObjectByName('writing quill')!;
     this.seal = body.root.getObjectByName('signet')!;
     this.wax = ward.getObjectByName('sealing wax')!;
@@ -188,7 +189,7 @@ export class Orders {
     this.radius = stamping ? 0.017 : 0.004;
     if (action === 'write') {
       this.pinch = ease((u - 0.016) / 0.03);
-      twoLines(point, u, x, y, z, 0.25);
+      this.leaf.ink.write(point, u);
       axis.copy(writing);
       if (u < 0.088) {
         const pick = ease((u - 0.048) / 0.04);
@@ -201,7 +202,7 @@ export class Orders {
       this.star.visible = false;
     } else if (action === 'read') {
       // Set the nib back in the ink. Check the totals before moving to the signet.
-      twoLines(point, 1, x, y, z, 0.25);
+      this.leaf.ink.write(point, 1);
       const put = ease((u - 0.042) / 0.224);
       const lift = ease(u / 0.094) * ease((0.32 - u) / 0.098);
       point.lerp(ink, put).y += 0.082 * lift;

@@ -530,7 +530,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const desk = named(inside ? 'castle chronicler' : 'castle castellan');
   const orders = inside ? null : paperwork(room.group);
   const hawking = inside ? null : falconry(room.group);
-  const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh);
+  const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh, named('ledger ink') as Mesh);
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
   const roller = inside ? named('rolling pin') : null;

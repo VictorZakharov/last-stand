@@ -29,7 +29,7 @@ function shutBook(node: Node, mats: CastleMats, wide: number, thick: number, dee
 
 /** A loose leaf lifted from the gutter. Each face samples its half of the illuminator's spread. */
 export function turningLeaf(parent: Node, mats: CastleMats, wide: number, deep: number, fromRight = false): Node {
-  const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED.pages);
+  const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, fromRight ? PAINTED.ledger : PAINTED.pages);
   const laid = new Laid();
   for (const side of [1, -1]) {
     let edge: number[] = [];
@@ -66,7 +66,7 @@ export const swell = (share: number): number => 0.007 + 0.03 * Math.sin(Math.min
 
 /** An open book lying at y (read from +z), `wide` across both its pages, a ribbon between them. */
 export function openBook(node: Node, mats: CastleMats, wide: number, deep: number, x: number, y: number, z: number, turn = 0,
-  leaves: 'pages' | 'letter' = 'pages'): Mesh {
+  leaves: 'pages' | 'letter' | 'ledger' = 'pages'): Mesh {
   const book = framed(node, x, y, z, turn);
   board(book, wide + 0.02, 0.006, deep + 0.016, 0, 0, 0, mats.leather, { ease: 0.002 });
   const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED[leaves]);
@@ -80,7 +80,7 @@ export function openBook(node: Node, mats: CastleMats, wide: number, deep: numbe
       const [px, py] = [side * share * (wide / 2), swell(share)];
       const lean = V(side * (swell(share - 0.05) - swell(share + 0.05)) * 4, 1, 0).normalize();
       // (a spread is painted across both its leaves, a written leaf on each)
-      const u = leaves === 'pages' ? (u0 + u1) / 2 + side * share * ((u1 - u0) / 2) : side < 0 ? u1 - share * (u1 - u0) : u0 + share * (u1 - u0);
+      const u = leaves !== 'letter' ? (u0 + u1) / 2 + side * share * ((u1 - u0) / 2) : side < 0 ? u1 - share * (u1 - u0) : u0 + share * (u1 - u0);
       const line = [pages.corner(V(px, py, -deep / 2), lean, u, v1), pages.corner(V(px, py, deep / 2), lean, u, v0)];
       if (before.length) pages.quad(before[0], before[1], line[1], line[0], V(0, 1, 0));
       before = line;

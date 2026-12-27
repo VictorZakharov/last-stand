@@ -253,6 +253,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `horse.ts`, `horseMuscle.ts`, `houndShape.ts`: an animal is sections along its body with its muscle pushed in or out and shaded
   by as much. Look at one from the side and from before: a section too few shows as a crease at the joint.
 - `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge and the gate.
+- `ink.ts` cuts each letter into millimetre strokes on the seven facets of the right page. The same sequence drives the nib and the ink mesh’s draw range. Keep the ink out of the static merge. Lift between strokes, keep completed words through a conversation, and clear the range only once the moving sheet covers them. `papers.ts` reserves two blank lines on the working ledgers alone.
 - `innerCut.ts`: over the shoulder, the inner wall between the camera and him fades away over its lowest courses, with what
   hangs on it, and a tall piece against a wall with it (`tallPieces`, `roomed.ts`). The camera never stops at these walls: the
   rooms are 4.5 m across, less than the boom at most turns, and it would come in at every one (from the owner, of the

@@ -138,7 +138,7 @@ export function washing(node: Node, mats: CastleMats, y: number): void {
 /** Perrin's desk with his ledger open on it, his ink, his rolls and what he copies from: its top at y, he's at +z. */
 export function writingDesk(node: Node, mats: CastleMats, y: number): void {
   desk(node, mats, 2.0, 0.95, y);
-  const spread = openBook(node, mats, 0.6, 0.42, 0, y + 0.003, 0.2);
+  const spread = openBook(node, mats, 0.6, 0.42, 0, y + 0.003, 0.2, 0, 'ledger');
   if (import.meta.env.DEV) {
     spread.name = 'riders register';
     keepApart(spread);

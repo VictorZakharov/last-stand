@@ -1,6 +1,52 @@
 // Measure the thumb, index and middle pads around the pen shaft in the pen's own frame.
-import { Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import type { Hand } from '../../src/entities/models/hands';
+
+/** Compare newly exposed triangles to the rendered nib. The last sample
+ * in a frame may be a short lift on the way to the next letter. */
+export function writtenWords(ink: Mesh, pen: Node) {
+  const point = new Vec3(), end = new Vec3();
+  // The keep pre-roll can end in the middle of a letter.
+  let previous = ink.geometry.drawRange.count, marks = 0, gap = 0, bad = 0, turned = 0, dry = 0, full = 0;
+  let worst = '';
+  const { geometry } = ink;
+  const { position } = geometry.attributes;
+  return {
+    sample(action: string, phase: number) {
+      const { count } = geometry.drawRange;
+      if (count > previous) {
+        if (action !== 'write' || !ink.visible || !pen.visible) bad++;
+        const i = count / 6 * 4 - 2;
+        ink.localToWorld(end.set(position.getX(i), position.getY(i), position.getZ(i)));
+        pen.localToWorld(point.set(0, 0.16, 0));
+        if (gap < point.distanceTo(end)) {
+          gap = point.distanceTo(end);
+          worst = phase.toFixed(4) + ' step ' + (count - previous) / 6 + ' delta ' +
+            [point.x - end.x, point.y - end.y, point.z - end.z].map(v => v.toFixed(4)).join(',');
+        }
+        marks++;
+      }
+      if (count < previous && (action !== 'turnPage' || ink.visible || count)) bad++;
+      if (count && action === 'turnPage' && phase > 0.27 && phase < 0.46) {
+        if (ink.visible && ink.rotation.z > 0) turned++;
+        else bad++;
+      }
+      if (count && count === position.count / 4 * 6 && action !== 'write' && action !== 'turnPage') {
+        if (ink.visible) full++;
+        else bad++;
+      }
+      if (action === 'write' && phase > 0.44 && phase < 0.56) {
+        if (previous === count && count > 0 && ink.visible) dry++;
+        else bad++;
+      }
+      previous = count;
+    },
+    report(measured: string[], faults: string[]) {
+      measured.push(`Written words ${ink.userData.lines.join(' / ')}: ${marks} strokes, gap ${gap.toFixed(4)} m at ${worst}, dry ${dry}, complete ${full}, turn ${turned}, errors ${bad}`);
+      if (marks < 60 || gap > 0.009 || dry < 5 || full < 5 || !turned || bad) faults.push('Ink detached from nib or page');
+    },
+  };
+}
 
 export function writingGrip(writer: Node, pen: Node) {
   const hand: Hand = writer.userData.motionRig.hands.R;

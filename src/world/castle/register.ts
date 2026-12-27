@@ -6,6 +6,8 @@ import { swell } from './bound';
 import { fingertips, grip } from './fingertips';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
+import { LedgerInk } from './ink';
+import type { CastleMats } from './mats';
 import { Quill } from './quill';
 import type { Routine } from './routine';
 import { Volume } from './volume';
@@ -14,24 +16,17 @@ const [x, z] = KEEP_PLACES.desk;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
 const forward = new Vec3(0, 0, -1);
 
-/** Two lines on the right leaf, lifting the point before returning to the left margin. */
-export function twoLines(nib: Vec3, u: number, x: number, y: number, z: number, width: number): void {
-  const back = ease((u - 0.42) / 0.16);
-  const run = ease((u - 0.05) / 0.37) - back + ease((u - 0.58) / 0.37);
-  const across = width * (0.22 + (0.154 / 0.3) * run);
-  const down = 0.083 + 0.026 * back + 0.003 * Math.sin(TAU * 26 * u);
-  const raise = Math.sin(back * Math.PI) * 0.039 + 0.029 * (1 - ease(u / 0.05) + ease((u - 0.95) / 0.05));
-  nib.set(x + across, y + swell(across / width) + raise, z + down);
-}
-
 /** A flexible right leaf on a spread facing south, with the left thumb and finger following its near edge. */
 export class TurningPage {
+  readonly ink: LedgerInk;
   private readonly leaf: Mesh;
   private readonly target = new Vec3();
   private previous = -1;
   private pinching = 0;
 
-  constructor(body: Body, private readonly spine: Vec3, private readonly width: number, private readonly depth: number) {
+  constructor(body: Body, private readonly spine: Vec3, private readonly width: number, private readonly depth: number,
+    room: Node, mats: CastleMats, lines: readonly [string, string]) {
+    this.ink = new LedgerInk(room, mats, spine, width, lines);
     this.leaf = body.root.getObjectByName('turning leaf')! as Mesh;
     this.leaf.scale.setScalar(1 / body.root.scale.y);
   }
@@ -58,6 +53,7 @@ export class TurningPage {
     const bend = Math.cos(leaf.rotation.z);
     if (this.previous !== turn) {
       this.previous = turn;
+      this.ink.turn(turn);
       const { geometry } = leaf;
       const { position } = geometry.attributes;
       for (let i = 0; i < position.count; i++) {
@@ -95,11 +91,11 @@ export class Register {
     return !!this.volume?.occupied || this.leaf.occupied;
   }
 
-  constructor(body: Body, room: Node) {
+  constructor(body: Body, room: Node, mats: CastleMats) {
     const book = room.getObjectByName('riders volume');
     if (book) this.volume = new Volume(book as Mesh);
     this.pen = body.root.getObjectByName('writing quill')!;
-    this.leaf = new TurningPage(body, new Vec3(x, 0.893, z + 0.2), 0.3, 0.42);
+    this.leaf = new TurningPage(body, new Vec3(x, 0.893, z + 0.2), 0.3, 0.42, room, mats, ['Nine rode', 'None back']);
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
@@ -129,7 +125,7 @@ export class Register {
     doing.turn = 0.08;
     doing.look = nib;
     if (action === 'write') {
-      twoLines(nib, u, x, 0.893, z + 0.2, 0.3);
+      this.leaf.ink.write(nib, u);
       axis.set(-0.35, -1, -0.39).normalize();
     } else if (action === 'dip') {
       // Cross the bronze lip above it, then lower the nib vertically into the ink.

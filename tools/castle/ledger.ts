@@ -1,8 +1,9 @@
 import { Raycaster, Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
-import { writingGrip } from './quill';
+import { writingGrip, writtenWords } from './quill';
 
 /** Follow the nib against the page triangles, including a return to the next line. */
-export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh) {
+export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh) {
+  const words = writtenWords(ink, pen);
   const tripod = writingGrip(desk, pen);
   const at = new Vec3(), down = new Vec3(0, -1, 0), ray = new Raycaster();
   let low = Infinity, high = -Infinity, written = 0, touched = 0, lift = 0;
@@ -32,6 +33,7 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh) {
   function sample() {
     const { action, phase } = desk.userData;
     tripod.sample(true);
+    words.sample(action, phase);
     if (action === 'measure' || action === 'shelve') {
       pull = Math.max(pull, -book.position.x);
       final = book.position.x;
@@ -134,6 +136,7 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh) {
   }
   function report(measured: string[], faults: string[]) {
     tripod.report(measured, faults);
+    words.report(measured, faults);
     measured.push(`Ledger nib ${touched}/${written}, gap ${low.toFixed(3)} to ${high.toFixed(3)}, lift ${lift.toFixed(3)}, lines ${(second - first).toFixed(3)}, dip ${dipped} at ${inkHeight.toFixed(3)}`);
     if (written < 80 || written !== touched || lift < 0.018 || !Number.isFinite(lift) || second - first < 0.012 || dipped < 10) faults.push('Nib missed line or ink');
     measured.push(`Ledger page ${carried} frames, ${start.toFixed(3)} to ${finish.toFixed(3)}, high ${pageLift.toFixed(3)}, miss ${miss.toFixed(3)} ${missedAt}`);

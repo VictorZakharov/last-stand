@@ -7,7 +7,7 @@ export const PAINTED = {
   star: [0, 0, 170, 170], quarters: [170, 0, 170, 170], bars: [340, 0, 172, 170],
   pages: [0, 170, 256, 172], letter: [256, 170, 100, 172], chart: [356, 170, 156, 172],
   globe: [0, 342, 340, 170], cards: [340, 342, 172, 170],
-  music: [0, 512, 118, 172], orders: [120, 512, 100, 172],
+  music: [0, 512, 118, 172], orders: [120, 512, 100, 172], ledger: [224, 512, 256, 172],
 } as const satisfies Record<string, Place>;
 export type Painted = keyof typeof PAINTED;
 export type ShieldFace = 'star' | 'quarters' | 'bars';
@@ -77,7 +77,7 @@ function paper(pen: Pen, wide: number, tall: number, rng: () => number): void {
 }
 
 /** An open book: a page of writing under a painted capital, and a page with a picture over its writing. */
-function pages(pen: Pen, wide: number, tall: number): void {
+function pages(pen: Pen, wide: number, tall: number, ledger = false): void {
   const rng = mulberry(9);
   paper(pen, wide, tall, rng);
   const half = wide / 2;
@@ -105,7 +105,7 @@ function pages(pen: Pen, wide: number, tall: number): void {
   for (const x of [57, 79]) pen.fillRect(half + x, 31, 8, 30);
   pen.fillStyle = RED;
   for (const x of [57, 79]) pen.fillRect(half + x, 26, 8, 5);
-  writing(pen, half + 21, 90, half - 39, 9, 7, rng);
+  writing(pen, half + 21, 90, half - 39, ledger ? 4 : 9, 7, rng);
 }
 
 function letter(pen: Pen, wide: number, tall: number, sealed = true): void {
@@ -283,6 +283,7 @@ export const PAPER_SHEET: Sheet = {
       ringed(pen, r * 0.9, GOLD, 4);
     }));
     inPlace(pen, PAINTED.pages, (wide, tall) => pages(pen, wide, tall));
+    inPlace(pen, PAINTED.ledger, (wide, tall) => pages(pen, wide, tall, true));
     inPlace(pen, PAINTED.letter, (wide, tall) => letter(pen, wide, tall));
     inPlace(pen, PAINTED.orders, (wide, tall) => letter(pen, wide, tall, false));
     inPlace(pen, PAINTED.chart, (wide, tall) => chart(pen, wide, tall));
