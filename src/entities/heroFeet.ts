@@ -2,6 +2,7 @@
 // aside from a foe who shoots, away from them all when he's low, and round what he's held against.
 import { G } from '../state';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
+import type { HeroCover } from './heroCover';
 import type { BrainKeys } from './heroKeys';
 import { HeroDangers } from './heroDangers';
 import { volleysAfar, type HeroSight, type Spot } from './heroSight';
@@ -36,6 +37,7 @@ export class HeroFeet {
     private readonly rand: () => number,
     private readonly sight: HeroSight,
     private readonly keys: BrainKeys,
+    private readonly cover: HeroCover,
   ) {
     this.dangers = new HeroDangers(hero);
   }
@@ -104,8 +106,17 @@ export class HeroFeet {
       const crowd = this.mindsCrowd && melee ? this.sight.crowdOn() : null;
       // (up close, a crowd on him is left from its edge: he steps out of its middle and fights the foes as they
       // come one or two at a time, as a player does)
+      const round = melee ? null : this.cover.wayRound(p.skillAt('mouse0')?.def, foe);
       if (crowd) { wx = crowd.x; wz = crowd.z; }
-      else if (d > want) { wx = ux; wz = uz; }
+      // (a prop in his shot's way: to where there's none, before he closes or strafes)
+      else if (round && !this.sight.crowded(this.level.picks)) {
+        wx = round.x;
+        wz = round.z;
+      } else if (d > want) {
+        const way = this.cover.towards(foe);
+        wx = way.x;
+        wz = way.z;
+      }
       // (backed off from the foe he aims at alone, one who picks the weakest walked into those nearer him)
       // (at every level: one of Easy's who stood among the foes that reached him lost as much as he dealt)
       else if (!melee && this.sight.crowded(this.level.picks)) {
@@ -114,7 +125,7 @@ export class HeroFeet {
       }
       // (a ranged hero strafes while a foe who shoots has him in reach, never else: from foes who must walk up to him it
       // only takes him to the next of them. One up close keeps to his foe, whom a strafe would take him off)
-      if (this.level.strafe && !melee && this.sight.inShotsReach()) {
+      if (this.level.strafe && !melee && !round && this.sight.inShotsReach()) {
         wx += -uz * this.side * 0.6;
         wz += ux * this.side * 0.6;
       }

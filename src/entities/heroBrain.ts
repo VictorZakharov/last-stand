@@ -6,6 +6,7 @@
 // a partner and picks its foe, and how low on Health it breaks off to drink a draught.
 import { G } from '../state';
 import { HeroAim } from './heroAim';
+import { HeroCover, stopsAtProps } from './heroCover';
 import { HeroFeet } from './heroFeet';
 import { BrainKeys } from './heroKeys';
 import { areaWorth, fightable, foesRound, volleysAfar, HeroSight } from './heroSight';
@@ -43,6 +44,9 @@ export class HeroBrain {
   private readonly aim: HeroAim;
   /** the foes about him as he sees them (heroSight.ts) */
   private readonly sight: HeroSight;
+  /** what stands between him and his foe (heroCover.ts), and since when a drawn shot is held for a clear way */
+  private readonly cover: HeroCover;
+  private heldShut = 0;
   /** where he walks (heroFeet.ts) */
   private readonly feet: HeroFeet;
   /** how far off its foe's way it swings, to take in the most foes, looked for at each decision (rad), and the way
@@ -61,7 +65,8 @@ export class HeroBrain {
   constructor(readonly hero: Player, readonly level: AiLevel, private readonly rand: () => number) {
     this.aim = new HeroAim(level, rand);
     this.sight = new HeroSight(hero);
-    this.feet = new HeroFeet(hero, level, rand, this.sight, this.keys);
+    this.cover = new HeroCover(hero, this.sight);
+    this.feet = new HeroFeet(hero, level, rand, this.sight, this.keys, this.cover);
   }
 
   /** Each frame before the hero's update: its keys for this frame. */
@@ -83,7 +88,7 @@ export class HeroBrain {
         this.held.set(key, until + dt);
         continue;
       }
-      if (G.time < until) continue;
+      if (G.time < until || this.waitsForClear(key, dt)) continue;
       this.release(key);
     }
     this.thinkIn -= dt;
@@ -103,6 +108,16 @@ export class HeroBrain {
     this.strike();
   }
 
+  /** Whether the drawn shot on `key`, due now, is held on for a prop in its way: he steps clear of it, or his foe does,
+   *  for `AI_HERO.cover.holds` s at most. */
+  private waitsForClear(key: SkillKey, dt: number): boolean {
+    const def = this.hero.skillAt(key)?.def;
+    const foe = this.mark ?? this.foe;
+    if (!def?.draw || !foe?.alive || !this.cover.blocks(def, foe) || this.heldShut >= AI_HERO.cover.holds) return false;
+    this.heldShut += dt;
+    return true;
+  }
+
   /** Every key let go (a run left, the hero down). */
   letAll(): void {
     for (const key of [...this.held.keys()]) this.release(key);
@@ -113,6 +128,7 @@ export class HeroBrain {
   private decide(): void {
     this.minds();
     this.foe = this.pickFoe();
+    this.cover.decide(this.first(), this.foe);
     this.aim.roll();
     this.aimSwing();
     this.aimShot();
@@ -188,7 +204,7 @@ export class HeroBrain {
     const bodies = foes.map((e) => this.sight.bodyOf(e));
     const best: { foe: Enemy | null; worth: number } = { foe: null, worth: 0 };
     for (const e of foes) {
-      if (this.sight.distanceTo(e) > rangeOf(def)) continue;
+      if (this.sight.distanceTo(e) > rangeOf(def) || this.cover.blocks(def, e)) continue;
       let worth = def.length ? this.sight.lineWorth(e, def.length, (def.width ?? 0) / 2)
         : rollOf(def) ? this.sight.lineWorth(e, rollOf(def), def.radius!)
         : isArea(def) ? areaWorth(e.pos, def.radius)
@@ -217,6 +233,8 @@ export class HeroBrain {
       // (the foe it fights now kept unless another is plainly better: re-picked at each decision by a hair, a quick
       // level's aim went from foe to foe and never settled)
       if (e === this.foe) score -= AI_HERO.keepFoe;
+      // (one he can shoot before one behind a prop)
+      if (score < bestScore && this.cover.blocks(first, e)) score += AI_HERO.cover.behind;
       if (score < bestScore) { bestScore = score; best = e; }
     }
     return best;
@@ -246,7 +264,8 @@ export class HeroBrain {
         : use === 'guard' ? this.level.picks && life < AI_HERO.guardBelow && this.sight.blowSeenComing()
         : use === 'buff' ? near >= 2 || (!!foe && d < rangeOf(p.skillAt('mouse0')?.def ?? skill.def))
         : use === 'dash' ? !!foe && (melee ? d > 7 && d < 16 : this.level.spacing && d < this.tooNear(foe))
-        : !!foe && d <= rangeOf(skill.def) && d >= (skill.def.minRange ?? 0) && this.worthIt(skill.def, foe);
+        : !!foe && d <= rangeOf(skill.def) && d >= (skill.def.minRange ?? 0)
+          && this.reaches(skill.def, foe) && this.worthIt(skill.def, foe);
       if (!wanted) continue;
       // (a dash away from the foe for a ranged hero, at it for a melee one; a heal at his own feet)
       if (use === 'dash' && !melee && foe) this.aimAway(foe);
@@ -395,6 +414,8 @@ export class HeroBrain {
       if (this.held.size > 0) return;
     }
     if (this.sight.distanceTo(foe) > rangeOf(first.def) * 1.05 + foe.radius) return;
+    if (this.cover.blocks(first.def, foe)) return;
+    this.heldShut = 0;
     this.press('mouse0', holdFor(first.def, this.hero.haste, this.rand, this.level));
   }
 
@@ -470,6 +491,11 @@ export class HeroBrain {
   /** His first skill, the left button's. */
   private first(): SkillDef | undefined {
     return this.hero.skillAt('mouse0')?.def;
+  }
+  /** Whether what a skill sends out would reach `foe`, or the foe it's better aimed at, with no prop in its way. */
+  private reaches(def: SkillDef, foe: Enemy): boolean {
+    if (!stopsAtProps(def)) return true;
+    return this.level.lines && (def.draw || def.length) ? !!this.bestMark(def).foe : !this.cover.blocks(def, foe);
   }
   /** Whether an attack is worth its time over the first skill: at a level that picks, an area's only where it
    *  takes `AI_HERO.areaFor` foes or more (round him for one cast round himself, round the foe for one cast at a

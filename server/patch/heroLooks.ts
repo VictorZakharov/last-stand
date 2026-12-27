@@ -16,6 +16,8 @@ import type * as AsOne from '../../src/entities/models/heroAsOne';
 import type * as Apart from '../../src/entities/poseApart';
 import type * as Pace from '../../src/entities/posePace';
 import type * as ScenePose from '../../src/entities/scenePose';
+import type * as SitMove from '../../src/entities/sitMotion';
+import type * as SitMoves from '../../src/entities/sitMotions';
 import type * as Seat from '../../src/entities/sitting';
 import type * as Bed from '../../src/furniture/game/bedRest';
 import type * as Still from '../../src/furniture/game/copperStill';
@@ -92,6 +94,8 @@ export const glassPose: typeof Glass.glassPose = skip;
 
 // --- a seat -----------------------------------------------------------------------------------------------------
 export const foeNear: typeof Seat.foeNear = no;
+export const NO_HANDS: typeof Seat.NO_HANDS = { before: 0, after: 0 };
+export const turnedTo: typeof Seat.turnedTo = (_facing, yaw) => yaw;
 /** Where he sits: nowhere, and no key of his is for it. */
 export class Sitting {
   readonly pose = null;
@@ -112,6 +116,22 @@ export class Sitting {
   clear(): void { /* he sits on none */ }
   drawChair(): void { /* he draws none */ }
 }
+/** What he'd put by as he sat, by motions of 1.3 MB in all: he keeps it. */
+export class SitMotion implements Pick<SitMove.SitMotion,
+  'begin' | 'busy' | 'easeFrom' | 'end' | 'nearlyThere' | 'poses' | 'restore'> {
+  readonly busy = false;
+  begin(): void { /* he puts nothing by */ }
+  easeFrom(): void { /* his arms come from no such pose */ }
+  end(): void { /* none was begun */ }
+  nearlyThere(): boolean { return false; }
+  poses(): never { throw new Error('Patch poses no hero who sits'); }
+  restore(): void { /* nothing was moved */ }
+}
+export const edgeOf: typeof SitMoves.edgeOf = none;
+export const frontOf: typeof SitMoves.frontOf = () => () => none;
+export const motionFor: typeof SitMoves.motionFor = () => null;
+export const motionNamed: typeof SitMoves.motionNamed = () => null;
+export const readyMotions: typeof SitMoves.readyMotions = skip;
 export const wordwatchTop: typeof Stools.wordwatchTop = skip;
 
 // --- his player's page ------------------------------------------------------------------------------------------

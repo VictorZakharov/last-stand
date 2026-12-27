@@ -12,9 +12,11 @@ import { CLASSES } from '../../../src/data/classes/index';
 import { AI_HERO, AI_LEVELS, type AiLevel, type AiLevelId } from '../../../src/data/aiHeroes';
 import { isTwoHanded, makeItem } from '../../../src/loot/items';
 import { mulberry } from '../../../src/util';
+import type { BiomeId } from '../../../src/data/biomes';
 import type { EnemyId } from '../../../src/data/enemies';
 import { fight, ringKinds, roundsOf, type FightStage, type Fought } from '../page/aiHeroFight';
 import { bout, versusGear, type BossWave, type Bout } from './aiBosses';
+import { covered, type Covered } from './aiCover';
 import { stand, type MortalStage, type Stood } from './aiStand';
 import { meet, readsSet, warnsFor, type HabitJob, type Met } from './bossHabits';
 import type { Enemy } from '../../../src/entities/enemy';
@@ -32,6 +34,8 @@ export interface FightJob {
   rounds?: number;
   /** his Health really lost: a stand (aiStand.ts) */
   mortal?: boolean;
+  /** a foe held behind a prop instead, in this battleground (aiCover.ts) */
+  cover?: BiomeId;
   /** the ring's foes in turn (its usual ones by default) */
   foes?: EnemyId[];
   /** a boss instead, his Health lost and in a Versus run's gear (aiBosses.ts) */
@@ -128,6 +132,7 @@ function nodeStage(classId: string, gear = () => starterGear(classId)): MortalSt
 // (the command line reads the fights by the page's own rules: it can import the built file alone)
 export { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS } from '../../../src/data/aiHeroes';
 export { bossWaves, boutsDetailed, boutsSaid } from './aiBosses';
+export { coveredRead } from './aiCover';
 export { standsRead, TO_THE_DEATH } from './aiStand';
 export { copyMissed, habitBosses, HABITS } from './bossHabits';
 export {
@@ -139,9 +144,9 @@ const SHARED = { ...AI_HERO };
 let opened = false;
 
 /** A job's rounds played, one after another: ranked fights, or stands where it's `mortal`. */
-export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[] | Met[]> {
-  const { hero, level, brain, shared, deal, rounds, mortal, boss, foes, habit } = job;
-  if (!opened) openFight(habit?.biome ?? boss?.biome ?? 'crypt', ARENA_SEED, []);
+export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[] | Met[] | Covered[]> {
+  const { hero, level, brain, shared, deal, rounds, mortal, boss, foes, habit, cover } = job;
+  if (!opened) openFight(habit?.biome ?? boss?.biome ?? cover ?? 'crypt', ARENA_SEED, []);
   if (!opened) beginWaves(boss?.wave ?? 1);
   opened = true;
   Object.assign(AI_HERO, SHARED, shared);
@@ -164,6 +169,13 @@ export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[
   }
   const stage = nodeStage(hero);
   const played: AiLevel = { ...AI_LEVELS[level], ...brain };
+  if (cover) {
+    const stands: Covered[] = [];
+    for (const [index, round] of roundsOf(deal, rounds).entries()) {
+      stands.push(await covered(stage, level, played, round, index + (deal ?? 0) * roundsOf().length));
+    }
+    return stands;
+  }
   if (mortal) {
     const stands: Stood[] = [];
     for (const round of roundsOf(deal, rounds)) stands.push(await stand(stage, START, level, played, round));
