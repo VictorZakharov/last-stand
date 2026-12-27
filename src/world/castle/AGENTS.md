@@ -395,7 +395,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   turns the faces outwards. Skip building flowers and both rose shapes on trees and ivy that have none.
   Keep yields inside the earth sheets, turf rows, trees, ivy, flower beds and horses. The room budget only applies between generator
   steps. In CKQT-P4E1 one opening task took 1.4 s. The ward's grass alone used to run in a single step.
-  `roomBuildShare` reports milestones through the hold and opening. Keep them in order as the build changes.
+  `roomBuildShare` reports milestones. During a direct hold, `roomWhileHeld` steps only to the first
+  yield after the zero mark, when workers are running. Attaching batches during E cost a 102 ms village update
+  in AXK7-H6ZR. Keep that yield before materials. A map walk can keep building. `lab castle --cold --canary`
+  checks the E strip against the hold and catches the old 24-step fill.
   The worker paints the ward's surfaces with the page's recipes. Wait for the pixels before upload, not before
   building with their materials. Faces here use their own 512 by 256 maps and at most the medium head mesh.
 - `wardGround.worker.ts`: sample the turf alongside the earth. Snapshot the footprints

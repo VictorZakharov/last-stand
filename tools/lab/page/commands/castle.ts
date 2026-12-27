@@ -6,7 +6,7 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
   const { untilInRealTime } = await import('../villageWaits');
   const { showTouchControls } = await import('../touchStick');
   const { standAt } = await import('../decorStand');
-  const { villageObject, objectNear } = await import('../../../../src/game/village');
+  const { villageObject, objectNear, holdShare, labelSays } = await import('../../../../src/game/village');
   const { FOLK_THERE } = await import('../../../../src/data/castle');
   const { HOUSES } = await import('../../../../src/data/houses');
   const { G } = await import('../../../../src/state');
@@ -15,6 +15,31 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
   const { holdHour } = await import('../../../../src/game/clock');
   await toVillage(lab);
   holdHour(11); // All shifts on duty. The studio also exercises supper and both night watches.
+  // Read the actual prompt geometry at 60 Hz. The old 24-step fill repeats widths.
+  await approach('castleArch');
+  const arch = villageObject('castleArch')!;
+  const { roomBuildShare } = await import('../../../../src/world/roomMarks');
+  const samples: { held: number; fill: number }[] = [];
+  let longest = 0;
+  for (let frame = 0; frame < 45; frame++) {
+    const start = window.__labClock.realNow();
+    await lab.step(1, () => ({ keys: ['e'] }));
+    samples.push({ held: holdShare(), fill: labelSays(arch).fill });
+    // Let the worker replies arrive while the player is holding the key.
+    await window.__labClock.realFrame();
+    longest = Math.max(longest, window.__labClock.realNow() - start);
+  }
+  const widths = new Set(samples.map(s => s.fill)).size;
+  lines.push('E at the arch: ' + widths + ' distinct widths in ' + samples.length + ' frames, longest gap '
+    + longest.toFixed(1) + ' ms, scenery ' + ((roomBuildShare.get('castle') ?? 0) * 100) + '%');
+  const follows = (values: typeof samples) => values.every(({ held, fill }, i) =>
+    held > (values[i - 1]?.held ?? 0) && Math.abs(held - fill) <= 0.0001);
+  if (!follows(samples)) problems.push('Arch prompt did not follow E continuously');
+  if (canary && follows(samples.map(s => ({ ...s, fill: Math.round(s.fill * 24) / 24 })))) {
+    problems.push('Missed the old 24-step arch prompt');
+  }
+  await lab.step(2);
+  if (holdShare() || labelSays(arch).fill || G.arena.room) problems.push('Releasing E did not cancel entry');
   await showTouchControls(lab);
 
   async function approach(id: string) {

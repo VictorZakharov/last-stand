@@ -90,7 +90,8 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     painting = undefined;
     markRoom('castle', 'surfaces painted');
   });
-  if (!workers) yield stoneAhead();
+  if (workers) yield; // End the first hold step as soon as all worker jobs are running.
+  else yield stoneAhead();
   const mats = castleMats();
   const green = greenMats();
   // Start the grass and flower pipelines before building the garden. Their first use tended

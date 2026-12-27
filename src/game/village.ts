@@ -22,7 +22,7 @@ import { input, isDown, overPanels, spendPress, upperAlong, wasPressed, cylinder
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
 import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { dialogOpen } from '../ui/dialogs';
-import { anchorLabel, promptArt, textArt } from '../ui/floaters';
+import { anchorLabel, holdPrompt, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
 import { altCursorAt, altCursorOn, pointOf } from '../ui/altCursor';
@@ -108,7 +108,7 @@ const here = (o: VillageObject): boolean => sameScene(o.room ?? null, G.arena?.r
 let near: VillageObject | null = null, pointed: VillageObject | null = null, going: VillageObject | null = null;
 let opened: VillageObject | null = null;
 /** each object's name over it, and what it last said */
-const labels = new Map<string, { label: Label; says: string }>();
+const labels = new Map<string, { label: Label; says: string; fill?: (share: number) => void }>();
 
 /** how long E, or the touch Use button, is held at a house's door to go through it (s): a press alone, meant for
  *  the notice board beside the house of records, took him in (from play, "hold E to enter, so we dont enter by
@@ -120,8 +120,7 @@ let holdToUse = HOLD_TO_USE;
 export function setHoldToUse(seconds: number): void {
   holdToUse = seconds;
 }
-/** the steps the prompt's fill is painted in (painted again only as it passes one: ui/overlay) */
-const HOLD_STEPS = 24;
+
 /** Whether `o` is used by holding (a house's door, in or out), not a press. */
 export const usedByHolding = (o: VillageObject): boolean =>
   (o.use === 'enter' && !offersHomes(o)) || o.use === 'leave';
@@ -1596,28 +1595,31 @@ function syncLabels(): void {
     let says: string;
     let verb = '';
     let holds = false;
-    let fill = -1;
     if (o === near) {
       // (a house's door says which house: from play, "the prompt should say the house's name")
       verb = o.use === 'enter' && !o.verbOnly ? `${o.verb}: ${o.name}` : o.verb;
       holds = usedByHolding(o);
-      fill = holds ? Math.round((heldOn === o ? holdShare() : 0) * HOLD_STEPS) / HOLD_STEPS : -1;
-      says = `${verb}|${fill}`;
+      says = `${verb}|${holds}`;
     } else {
       says = o.name;
     }
-    if (says === l.says) continue;
-    l.says = says;
-    const look = { face: 'display', size: 14, weight: 700, spacing: 0.5 } as const;
-    l.label.show(o === near ? promptArt('E', verb, { ...look, color: '#ffe7b0' }, holds ? fill : undefined)
-      : textArt(says, { ...look, color: '#e8dcc8', shadows: OUTLINE }));
+    if (says !== l.says) {
+      l.says = says;
+      const look = { face: 'display', size: 14, weight: 700, spacing: 0.5 } as const;
+      const prompt = { ...look, color: '#ffe7b0' };
+      l.fill = holds ? holdPrompt(l.label, 'E', verb, prompt) : undefined;
+      if (!holds) l.label.show(o === near ? promptArt('E', verb, prompt)
+        : textArt(says, { ...look, color: '#e8dcc8', shadows: OUTLINE }));
+    }
+    l.fill?.(heldOn === o ? holdShare() : 0);
   }
 }
 
 /** What `o`'s name over it says now, and whether it shows (the lab: a house's door names its house). */
-export function labelSays(o: VillageObject): { says: string; shown: boolean } {
+export function labelSays(o: VillageObject): { says: string; shown: boolean; fill: number } {
   const l = labels.get(o.id)!;
-  return { says: l.says.split('|')[0], shown: l.label.shown };
+  const strip = l.label.composed?.quads[1];
+  return { says: l.says.split('|')[0], shown: l.label.shown, fill: strip ? strip.w / strip.source.size.w : 0 };
 }
 
 /** The object `o`'s screen point of its name (the lab). */

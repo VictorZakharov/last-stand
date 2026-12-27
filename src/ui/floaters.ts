@@ -156,13 +156,13 @@ const PROMPT = { side: 7, high: 3, key: 19, capSide: 5, gap: 6, shade: 9, corner
  * Art for what using a thing takes: `key`'s square and `text` on a dark plate with a drop shadow, to read over whatever
  * lies behind it (from play, "need to make hint more stand out": bare words read as part of a notice board's papers).
  */
-export function promptArt(key: string, text: string, s: TextStyle, fill?: number): { w: number; h: number; paint(c: CanvasRenderingContext2D, scale: number): void } {
+export function promptArt(key: string, text: string, s: TextStyle, track = false): { w: number; h: number; paint(c: CanvasRenderingContext2D, scale: number): void } {
   const plain = { ...s, shadows: [] };
   const words = measure(text, plain), letter = measure(key, plain);
   const inside = Math.max(PROMPT.key, words.h);
   const keyW = Math.max(PROMPT.key, Math.ceil(letter.w) + PROMPT.capSide * 2);
   // (room under its words for the hold's track)
-  const under = fill === undefined ? 0 : PROMPT.track + 2;
+  const under = track ? PROMPT.track + 2 : 0;
   const w = PROMPT.side * 2 + keyW + PROMPT.gap + words.w, h = inside + PROMPT.high * 2 + under;
   const paint = (c: CanvasRenderingContext2D, scale: number): void => {
     const x = PROMPT.shade, y = PROMPT.shade;
@@ -184,14 +184,27 @@ export function promptArt(key: string, text: string, s: TextStyle, fill?: number
     drawText(c, letter, keyX + (keyW - letter.w) / 2, keyY + (PROMPT.key - letter.h) / 2, { ...plain, color: '#20140a' }, scale);
     drawText(c, words, keyX + keyW + PROMPT.gap, y + (h - under - words.h) / 2, plain, scale);
     // (held to use, a door: a track along its foot, filling as the key is held)
-    if (fill === undefined) return;
+    if (!track) return;
     const trackX = x + PROMPT.side, trackW = w - PROMPT.side * 2, trackY = y + h - PROMPT.track - 2;
     c.fillStyle = 'rgba(214,170,92,.25)';
     c.fillRect(trackX, trackY, trackW, PROMPT.track);
-    c.fillStyle = '#ffd36a';
-    c.fillRect(trackX, trackY, trackW * Math.max(0, Math.min(1, fill)), PROMPT.track);
   };
   return { w: w + PROMPT.shade * 2, h: h + PROMPT.shade * 2, paint };
+}
+
+/** Cache the prompt and a solid strip once. Only the width of the strip changes during a hold. */
+export function holdPrompt(label: Label, key: string, text: string, style: TextStyle): (share: number) => void {
+  const plate = new Label(label.order), strip = new Label(label.order);
+  const art = promptArt(key, text, style, true);
+  plate.show(art);
+  const { w, h } = art, x = PROMPT.shade + PROMPT.side, width = w - 2 * x;
+  const fill = { source: strip, x, y: h - PROMPT.shade - PROMPT.track - 2, w: 0, h: PROMPT.track };
+  strip.show({ w: width, h: fill.h, paint(c) {
+    c.fillStyle = '#ffd36a';
+    c.fillRect(0, 0, width, fill.h);
+  } });
+  label.showParts({ w, h, owned: [plate, strip], quads: [{ source: plate, x: 0, y: 0, w, h }, fill] });
+  return (share) => { fill.w = width * share; };
 }
 
 /** The canvas's pixels a px of a floating text's art takes now. */

@@ -18,6 +18,7 @@ import { perfClock } from '../core/perfClock';
 import { seeThrough } from '../core/seeThrough';
 import { beginApart, letGoApart, readyRoomWorker } from '../world/roomWorker';
 import { beginAhead } from '../world/roomFinish';
+import { roomBuildShare } from '../world/roomMarks';
 import { letFurnitureGo } from '../furniture/game/furnitureAhead';
 
 /**
@@ -286,17 +287,22 @@ export function roomWhileGoing(into: RoomId | null): void {
   goingInto = into ? sceneOf(into) : null;
   if (into) {
     aheadNear(sceneOf(into));
-    roomWhileHeld(into);
+    roomWhileHeld(into, true);
   }
 }
 
 /** A frame of a hold on the door into `into`: its house's scene's next pieces built, or its meshes handed over. */
-export function roomWhileHeld(into: RoomId): void {
+export function roomWhileHeld(into: RoomId, walking = false): void {
   // (how things stand in there asked of a partner inside: his Odo is seen at once where he is)
   placeLife.askAhead(sceneOf(into));
   if (!ROOMS_AHEAD.on || ready.has(sceneOf(into))) return;
-  if (into === 'castle') castleHeldUntil = perfClock.now() + 200;
-  const did = stepRoom(into, WHILE_HELD);
+  if (into === 'castle') {
+    castleHeldUntil = perfClock.now() + 200;
+    // A single scenery batch can take far longer than the hold's frame budget.
+    // Let workers run during a direct press and attach their results under the opening bar.
+    if (!walking && roomBuildShare.has(into) && !G.arena.roomIsBuilt(into)) return;
+  }
+  const did = stepRoom(into, into === 'castle' && !walking ? { ms: 0, most: 1 } : WHILE_HELD);
   HELD_FRAMES.push({ into, ...did });
 }
 
