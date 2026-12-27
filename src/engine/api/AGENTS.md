@@ -116,6 +116,10 @@ Data the engine reads, nothing compiled on the page.
 
 ## The scene (`scene/`) and the stage
 
+- `bounds.ts` reduces packed positions for precise doorway bounds. With independent world axes, transform
+  just the two extrema. A rotated or sheared mesh still needs each transformed vertex. Use the current
+  positions even when a geometry has a cached box, as a fitting can change them before the next upload.
+
 - `Node`: `id` (the engine's node, or `NONE` while it isn't in a shown world), `name`, `parent`, `children`,
   `position`, `quaternion`, `rotation`, `scale`, `visible`, `castShadow`, `receiveShadow`, `frustumCulled`,
   `renderOrder`, `layers`, `userData`, `matrix`, `matrixWorld`, `matrixAutoUpdate`, `add`, `remove`,
