@@ -1918,18 +1918,11 @@ function update(dt: number, draw = true): void {
  * which the browser doesn't slow as it slows the page's own timers (to once a minute after five minutes hidden, when
  * the 1.5 s a tick caught up left the fight all but frozen for every guest, #845). Each tick catches up in short steps.
  */
-let lastStep = 0;
 function backgroundStep(): void {
-  const now = performance.now();
-  if (!document.hidden || !fightHost() || !revealed || G.paused) { lastStep = now; return; }
-  let left = Math.min(1.5, (now - lastStep) / 1000);
-  lastStep = now;
-  while (left > 1e-3) {
-    const dt = Math.min(left, 1 / 20);
-    stepGame(dt, false);
-    left -= dt;
-  }
-  caughtUp(now);
+  if (!document.hidden || !fightHost() || !revealed || G.paused) return;
+  // Each snapshot needs its own simulation time. A worker often runs two steps in one wall-clock reading,
+  // and the guest drops a second pose at the same time (net/timeline.ts, Track.add).
+  tickTo(performance.now(), dt => stepGame(dt, false));
 }
 everyTickEvenHidden(backgroundStep);
 
@@ -2013,7 +2006,6 @@ function refreshCovered(): void {
 
 function frame(timestamp: number, prepareOnExit: boolean): void {
   framePartsBegin();
-  lastStep = performance.now();
   recordInputDelivery();
 
   perfBeginFrame(timestamp);
