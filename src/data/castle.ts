@@ -202,11 +202,13 @@ const LOOKOUTS: readonly Frame[] = RING.flatMap(([x, z], nth) => {
   return [within({ x, z, turn }, -0.6, 1.9)];
 });
 
+export const INNER_WATCH = post(standing(-9.4, -0.9));
+
 export const CASTLE_HANDS: readonly Hand[] = [
   // the keep's door, the inner gate and the ramp's
   post(standing(-2.75, FRONT.edge - 0.75)),
   post(standing(2.75, FRONT.edge - 0.75)),
-  post(standing(-9.4, -0.9)),
+  INNER_WATCH,
   post(standing(-20.9, -2.2)),
   // the ward's round
   { livery: 'guard', round: [

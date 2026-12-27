@@ -4,10 +4,10 @@
 // place (ahead.ts). The opening bar stays up until the last body and interaction are in place.
 import { HERO_RADIUS } from '../../data/balance';
 import {
-  ANVIL_AT, FOLK_NOW, FOLK_THERE, KEEP_DOOR, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
+  ANVIL_AT, FOLK_NOW, FOLK_THERE, INNER_WATCH, KEEP_DOOR, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
 import { duty, supperSpot, type Duty } from '../../data/castleHours';
-import { FRONT } from '../../data/castlePlan';
+import { FRONT, FRONT_FOOT } from '../../data/castlePlan';
 import { Color, Node, Vec3 } from '../../engine/api/index.ts';
 import { particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
@@ -77,6 +77,7 @@ const between = (from: number, to: number): number => Math.atan2(Math.sin(to - f
 class Walker {
   readonly sentry?: Sentry;
   private readonly watchOffset: number;
+  private readonly spear = SPEAR.wrist.clone();
   private shift?: Duty;
   private passage?: Passage;
   private readonly linen?: Linen;
@@ -123,8 +124,8 @@ class Walker {
       // Ward guards leave on shift change. Keep their live collision circles, but don't
       // bake a day's attendance into the walking grid and rebuild it on the next watch.
       this.post = { ...this.at, r: 0.3, h: 1.8, aloft: false, moves: id === 'guard' && !built.storey };
-      if (id === 'guard' && !built.storey && Math.abs(this.at.x) < FRONT.half
-        && this.at.z > FRONT.wall && this.at.z < FRONT.edge) {
+      if (id === 'guard' && !built.storey && (round === INNER_WATCH.round ||
+        (Math.abs(this.at.x) < FRONT.half && this.at.z > FRONT.wall && this.at.z < FRONT.edge))) {
         this.sentry = new Sentry(first);
       }
       built.obstacles.push(this.post);
@@ -239,7 +240,11 @@ class Walker {
     if (this.asleep) return;
     const near = Math.hypot(heroAt.x - at.x, heroAt.z - at.z);
     const waits = speaks && (talked || (!this.passage && this.shift !== 'sleep' && near < HERO.waits));
-    const stop = sentry?.target ?? this.passage?.target ?? this.detour[0] ?? this.round[this.stop];
+    if (sentry?.route) {
+      for (const at of sentry.route) this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
+      sentry.route = undefined;
+    }
+    const stop = this.passage?.target ?? this.detour[0] ?? sentry?.target ?? this.round[this.stop];
     if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
@@ -253,7 +258,7 @@ class Walker {
           this.speed = 0;
         } else if (this.detour.length && !stop.secs) {
           this.detour.shift();
-          const [x, z] = (this.detour[0] ?? this.round[this.stop]).at;
+          const [x, z] = (this.detour[0] ?? sentry?.target ?? this.round[this.stop]).at;
           face = Math.atan2(x - at.x, z - at.z);
         }
         else if (this.shift === 'sleep') {
@@ -305,7 +310,11 @@ class Walker {
     // Give the trailing foot time to come round during a turn on the spot.
     const turn = damp(0, between(this.facing, face), PACE.turn, dt);
     this.facing += clamp(turn, -3 * dt, 3 * dt);
-    body.root.position.set(at.x, this.high(), at.z);
+    // Let the planted boot take the stair first. Avoid popping the entire body up one riser.
+    const high = this.high();
+    const rise = high - body.root.position.y;
+    const y = sentry && Math.abs(rise) < 0.35 ? body.root.position.y + clamp(rise, -dt * 0.85, dt * 0.85) : high;
+    body.root.position.set(at.x, y, at.z);
     body.root.rotation.y = this.facing;
     if (sentry && this.post) {
       this.post.x = at.x;
@@ -343,7 +352,12 @@ class Walker {
       if (!this.walking && !this.detour.length) FIST.held = true;
       if (FIST.held) falconHeld(doing, routine, dt);
     }
-    if (this.shift === 'work' && this.id === 'guard') doing.right = this.bow ? BOW.wrist : SPEAR.wrist;
+    if (this.shift === 'work' && this.id === 'guard') {
+      const steps = sentry && at.z > FRONT.edge - 0.55 && at.z < FRONT_FOOT + 0.65;
+      const lift = SPEAR.wrist.y + (steps ? 0.265 : 0.105 * this.speed);
+      this.spear.y = damp(this.spear.y, lift, 8, dt);
+      doing.right = this.bow ? BOW.wrist : this.spear;
+    }
     if (this.shift === 'work' && this.id === 'carrier') {
       routine.shoulder();
       doing.left = YOKE.left;
@@ -521,8 +535,14 @@ export class Company {
       yield* this.one(livery, round, up, k * 1.7, k, bow);
       yield;
     }
-    const pair = this.walkers.filter(w => w.sentry).sort((a, b) => a.body.root.position.x - b.body.root.position.x);
-    if (pair.length === 2) this.watch = new DoorWatch(pair[0].sentry!, pair[1].sentry!, FRONT.wall);
+    const sentries = this.walkers.flatMap(w => w.sentry ?? []);
+    const gate = sentries.find(s => s.target === INNER_WATCH.round[0]);
+    const pair = sentries.filter(s => s !== gate).sort((a, b) => a.target.at[0] - b.target.at[0]);
+    if (gate && pair.length === 2) {
+      // West of the watch-fire, then across the foot of the keep stairs.
+      this.watch = new DoorWatch(pair[0], pair[1], FRONT.wall, gate,
+        [[-4.8, -5.2], [-2.65, FRONT_FOOT + 1.2], [0, FRONT_FOOT + 0.65]]);
+    }
     for (const one of folk) {
       yield* this.speaker(one);
       yield;

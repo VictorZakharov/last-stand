@@ -10,7 +10,8 @@ import { PLAIN_GRADE, type Grade } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { preloadHands } from '../../src/entities/models/hands';
 import { UPPER } from '../../src/data/castleKeep';
-import { groundAt } from '../../src/data/castlePlan';
+import { INNER_WATCH } from '../../src/data/castle';
+import { FRONT, FRONT_FOOT, groundAt } from '../../src/data/castlePlan';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -235,11 +236,19 @@ async function costs(names: string[]): Promise<string[]> {
 
 const booted = CHECKING || PIECES_ALONE ? Promise.resolve() : boot();
 let ran = 0;
+const exchange: Node[] = [];
 
 /** The ward made ready as `asked`. */
 async function ready({ hour = 10, at = 2, hero, talk, task }: Asked): Promise<void> {
   await booted;
   holdHour(hour);
+  if (!INSIDE && !ran && !exchange.length) {
+    const [x, z] = INNER_WATCH.round[0].at;
+    room.group.traverse(n => {
+      if (n.name === 'castle guard' && ((n.position.x === x && n.position.z === z) ||
+        (Math.abs(n.position.x) < FRONT.half && n.position.z > FRONT.wall && n.position.z < FRONT.edge))) exchange.push(n);
+    });
+  }
   const look = room.look;
   G.scene.environment = envMap(null, look.env);
   setLookColours(lights, look);
@@ -327,6 +336,17 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = INSIDE ? KEEP_VIEWS : VIEWS;
+  if (name === 'exchange' && exchange.length === 3) {
+    // Stay with the walker. Widen the frame over the stairs so that both
+    // sentries are in shot when the focus passes from one to the other.
+    const { x, z } = exchange.reduce((a, b) => a.position.z > b.position.z ? a : b).position;
+    const u = Math.min(1, Math.max(0, (FRONT_FOOT + 1.1 - z) / (FRONT_FOOT + 1.1 - FRONT.edge)));
+    const stair = u * u * (3 - 2 * u);
+    const y = groundAt(0, FRONT_FOOT + 0.1) * (1 - u) + groundAt(0, FRONT.edge - 0.1) * u;
+    const tx = x * (1 - stair), tz = z * (1 - stair) + (FRONT.edge - 0.75) * stair;
+    return { from: [tx - 3.8 * (1 - stair), y + 1.84 + stair * 0.54, tz + 1.65 + 4.5 * stair],
+      to: [tx, y + 0.93, tz], fov: 44 };
+  }
   if (name === 'peregrine' && !INSIDE) {
     const { x, y, z } = room.group.getObjectByName('Needle')!.position;
     // Track with a level horizon, without rolling the camera with her wings.

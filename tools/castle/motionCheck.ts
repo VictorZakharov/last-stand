@@ -1,14 +1,14 @@
 // `npm run castle -- motion`: every tool followed through its strokes and every walker through his round.
 import { Mat4, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { fistAxisLocal } from '../../src/entities/models/hands';
-import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, PLACES, type Stop } from '../../src/data/castle';
+import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
 import { supperSpot } from '../../src/data/castleHours';
 import { COURT, FRONT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { INSIDE, KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { holdHour } from '../../src/game/clock';
 import { HERO_RADIUS } from '../../src/data/balance';
-import { walkLength, walkPath } from '../../src/world/walkPath';
+import { stands, walkLength, walkPath } from '../../src/world/walkPath';
 import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
@@ -84,42 +84,64 @@ function watchesShared(out: ReadonlyMap<number, number>, guards: number, faults:
   if (Math.min(evening, small) < guards / 3) faults.push('One watch does it all: ' + told);
 }
 
-/** Follow the two real bodies, including their collision circles and upright spears. */
+/** One sentry stays on the landing. Follow the other two between the gate and the keep. */
 function relief(room: Room, guards: Node[], faults: string[], measured: string[]): Node[] {
   const pair = guards.filter(n => Math.abs(n.position.x) < FRONT.half && n.position.z > FRONT.wall
     && n.position.z < FRONT.edge).sort((a, b) => a.position.x - b.position.x);
   if (pair.length !== 2) throw new Error('Expected two sentries on the keep landing');
-  const [west, east] = pair.map(n => n.position.clone());
-  const shafts = pair.map(n => n.getObjectByName('spear shaft')!);
-  const last = [west.clone(), east.clone()];
+  const [x, z] = INNER_WATCH.round[0].at;
+  const relief = guards.find(n => n.position.x === x && n.position.z === z);
+  if (!relief) throw new Error('Inner gate unattended');
+  const all = [...pair, relief];
+  const [west, east, gate] = all.map(n => n.position.clone());
+  const shafts = all.map(n => n.getObjectByName('spear shaft')!);
+  const last = all.map(n => n.position.clone());
+  const walks = all.slice(1).map(transitions);
+  let obstacle = '', rise = 0;
+  let lowest = Infinity, highest = -Infinity, lowGrip = Infinity, highGrip = -Infinity;
   const point = new Vec3();
   let apart = Infinity, shaft = Infinity, travel = 0, together = 0;
   for (let k = 0; k < 160; k++) {
     G.time += 0.25;
     room.update(0.25, G.time);
   }
-  for (let k = 0; k < 24 * 30; k++) {
+  for (let k = 0; k < 68 * 30; k++) {
     G.time += STEP;
     room.update(STEP, G.time);
-    const gap = pair[0].position.distanceTo(pair[1].position);
-    apart = Math.min(apart, gap);
-    if (gap < 1.85 && pair[0].rotation.y > 1 && pair[1].rotation.y < -1) together++;
-    for (const [i, n] of pair.entries()) {
+    for (const walk of walks) walk.sample(k * STEP);
+    if (relief.position.distanceTo(pair[1].position) < 1.85 &&
+        Math.sin(relief.rotation.y) > 0.84 && Math.sin(pair[1].rotation.y) < -0.84) together++;
+    for (const [i, n] of all.entries()) {
       const p = n.position;
-      if (!n.visible || n.userData.task || Math.abs(p.y - west.y) > 0.001) throw new Error('Lost sentry on landing');
+      if (!n.visible || n.userData.task || pair[0].position.distanceTo(west) > 0.001) throw new Error('Lost sentry on landing');
       if (!room.obstacles.some(o => o.moves && o.x === p.x && o.z === p.z)) throw new Error('Detached sentry collision');
-      travel = Math.max(travel, last[i].distanceTo(p));
+      if (!obstacle && !stands(p.x, p.z, 0.3, false)) obstacle = p.x.toFixed(2) + ',' + p.z.toFixed(2);
+      travel = Math.max(travel, Math.hypot(last[i].x - p.x, last[i].z - p.z));
+      rise = Math.max(rise, Math.abs(last[i].y - p.y));
       last[i].copy(p);
       shafts[i].getWorldPosition(point);
-      const other = pair[1 - i].position;
-      shaft = Math.min(shaft, Math.hypot(point.x - other.x, point.z - other.z));
+      const bottom = point.y - groundAt(point.x, point.z);
+      lowest = Math.min(lowest, bottom);
+      highest = Math.max(highest, bottom);
+      lowGrip = Math.min(lowGrip, -shafts[i].position.y);
+      highGrip = Math.max(highGrip, -shafts[i].position.y);
+      for (const other of all) if (other !== n) {
+        apart = Math.min(apart, p.distanceTo(other.position));
+        shaft = Math.min(shaft, Math.hypot(point.x - other.position.x, point.z - other.position.z));
+      }
     }
+    if (relief.position.distanceTo(east) < 0.001 && pair[1].position.distanceTo(gate) < 0.001 && k % 30 === 29) break;
   }
-  if (pair[0].position.distanceTo(east) > 0.001 || pair[1].position.distanceTo(west) > 0.001
-    || !(apart > 0.65 && shaft > 0.4 && travel <= STEP && together >= 30)) faults.push('Incomplete or unsafe relief');
+  for (const walk of walks) walk.report(measured, faults);
+  if (obstacle) faults.push('Relief obstructed at ' + obstacle);
+  measured.push('Keep spears, floor ' + lowest.toFixed(3) + ' to ' + highest.toFixed(3)
+    + ', grip ' + lowGrip.toFixed(3) + ' to ' + highGrip.toFixed(3));
+  if (lowest < -0.005 || highGrip - lowGrip > 0.04) faults.push('Spear dragged or slid through fist');
+  if (relief.position.distanceTo(east) > 0.001 || pair[1].position.distanceTo(gate) > 0.001
+    || !(apart > 0.65 && shaft > 0.4 && travel <= STEP && rise <= STEP && together >= 30)) faults.push('Incomplete or unsafe relief');
   measured.push('Keep relief, minimum separation ' + apart.toFixed(3) + ' m, spear to partner ' + shaft.toFixed(3)
     + ' m, facing each other ' + (together * STEP).toFixed(2) + ' s, largest step ' + travel.toFixed(3) + ' m');
-  return pair;
+  return [pair[0], relief];
 }
 
 /** Follow the actual hinges and the two figures. A count of who was present at

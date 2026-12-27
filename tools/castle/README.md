@@ -18,7 +18,7 @@ npm run castle -- hawking                            # Wren, both flights, a cha
 npm run castle -- peregrine --at 11 --film 20 --hero 0,13  # follow Needle off the glove and back
 npm run castle -- service                            # both pages, two cups, the return visit and the gallery shelf
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
-npm run castle -- relief --at 43 --film 20 --hero 0,13  # daylight exchange at the keep door
+npm run castle -- exchange --at 43 --film 56 --hero 0,13  # follow the relief from the inner gate to the door and back
 npm run castle -- relief --hour 1.9995 --clock --at 0.5 --film 26 --hero 0,13 --size 640,400 --tag passage  # night watch at two
 npm run castle -- relief --hour 22.9995 --clock --at 12 --film 13 --hero 0,13 --size 640,400 --tag curfew  # Isolde heads in
 npm run castle -- relief --hour 6.4995 --clock --at 0.3 --film 12 --hero 0,13 --size 640,400 --tag dawn    # back to work

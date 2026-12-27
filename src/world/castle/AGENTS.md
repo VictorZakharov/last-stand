@@ -346,9 +346,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   all in order. The Highwarden stalls walk checks that queued planting finishes. Check all seven cache hits on return.
 - `seam.ts` gathers three pairs of folds by lifting the loaf's own vertices. Only the part within reach
   of the pinch changes. The press restores each starting height, so no ridge accumulates on later visits.
-- `sentry.ts`: the two spearmen on the keep landing trade sides in daylight. The relief stands by the stair lip
-  while the other passes behind him. Moving the meeting point towards the pier put the passing spear within
-  33 cm of his partner's centre. Advance on arrival, including the turn, so a blocked guard waits. At two
+- `sentry.ts`: the inner gate relieves alternate landing posts by day. Keep the route west of the fire
+  and descend on the outside of the stair. Cutting diagonally from the post to the door clips the pier.
+  Advance on arrival, including the turn, so a blocked guard waits. At two
   the old watch waits for its relief before returning to the door. Wait for the crossing to finish before
   closing either leaf and change visibility only behind the closed doors. The walls keep their own hours.
   Staff use the same passage for bed and rising. Take one at a time between handoffs. Compute the next

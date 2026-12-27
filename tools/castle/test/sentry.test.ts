@@ -15,17 +15,21 @@ test('the sentry holds each glance and spends most of the watch looking ahead', 
 function landing() {
   const post = (x: number) => new Sentry({ at: [x, 1.55], facing: 0, secs: 60, deed: 'guard' });
   const west = post(-2.75), east = post(2.75);
-  const watch = new DoorWatch(west, east, 0);
-  return { west, east, watch };
+  const gate = new Sentry({ ...west.target, at: [-9.4, 15.1] });
+  const watch = new DoorWatch(west, east, 0, gate, [[-4, 11], [0, 6]]);
+  return { west, east, gate, watch };
 }
 
-test('a blocked approach delays relief, both nod in order and exchange sides twice', () => {
-  const { west, east, watch } = landing();
-  for (const [first, other] of [[east, west], [west, east]]) {
+test('a delayed relief walks back to the gate, leaving the third guard on watch', () => {
+  const { west, east, gate, watch } = landing();
+  const home = gate.target;
+  for (const [first, other, third] of [[gate, east, west], [east, west, gate], [west, gate, east]]) {
+    const post = other.target, held = third.target;
     watch.update(151, true, true, true);
     watch.update(60, true, true, true);
     assert.ok(!first.arrived && other.arrived);
-    assert.equal(other.target.at[0], -2.75);
+    assert.equal(other.target, post);
+    assert.deepEqual(first.route, [[-4, 11], [0, 6]]);
     const nods = new Set<Sentry>();
     for (let k = 0; k < 120; k++) {
       first.arrived = other.arrived = true;
@@ -36,8 +40,10 @@ test('a blocked approach delays relief, both nod in order and exchange sides twi
       }
     }
     assert.deepEqual([...nods], [first, other]);
-    assert.equal(first.target.at[0], -2.75);
-    assert.equal(other.target.at[0], 2.75);
+    assert.equal(first.target, post);
+    assert.equal(other.target, home);
+    assert.deepEqual(other.route, [[0, 6], [-4, 11]]);
+    assert.equal(third.target, held);
   }
 });
 

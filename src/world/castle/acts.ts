@@ -299,10 +299,11 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const held = bow ? longbow(body, mats) : spear(body, mats);
     const align = guide(body, hands.R, held, 0.018);
     const shaft = held.children[0];
-    return (_t, speed) => {
+    return () => {
       align(0, 1, 0);
       const grip = body.root.worldToLocal(held.getWorldPosition(aim));
-      shaft.position.y = 0.09 * Math.min(speed, 1) - grip.y;
+      // Lift with the arm, keeping the fist between the same bands.
+      shaft.position.y = bow ? -grip.y : -Math.min(grip.y, SPEAR.wrist.y);
     };
   }
   if (id === 'gateSergeant' || id === 'housekeeper') return keyRing(body, mats, id === 'gateSergeant');
