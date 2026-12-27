@@ -66,7 +66,8 @@ export async function openCoopAi(lab: Lab): Promise<void> {
   await clickDrawn(lab, '.coop-ai-level[data-level="easy"]');
   await clickDrawn(lab, hunt);
   await clickDrawn(lab, '.coop-mode[data-mode="versus"]');
-  if (!document.querySelector('.coop-ai.on[data-ai="1"]') || !document.querySelector('.coop-ai-level.on[data-level="easy"]')) {
+  const one = document.querySelector('.coop-ai.on[data-ai="1"]');
+  if (!one || !document.querySelector('.coop-ai-level.on[data-level="easy"]')) {
     throw new Error('Expert Hunt lost the custom Versus settings');
   }
   await clickDrawn(lab, '.coop-mode[data-mode="party"]');
