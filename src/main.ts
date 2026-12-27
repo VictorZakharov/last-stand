@@ -126,7 +126,7 @@ import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } f
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
 import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
-  updateHall } from './game/hall';
+  retireAfterHall, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
@@ -1519,7 +1519,7 @@ function openAtOneOfTheStarts(): void {
  *  in his look as his profile has it, made or not (its workers have answered). */
 function swapHero(id: string, asked = false) {
   const at = G.player.pos.clone(), facing = G.player.facing;
-  G.player.dispose();
+  G.player.dispose(retireAfterHall);
   // the old hero's skill visuals go with it
   clearProjectiles(); clearBurns(); clearEffects(); clearLights(); particles.clear();
   G.profile = loadProfile(id);

@@ -883,6 +883,17 @@ function glowingHead(player: Player): void {
 /** The engine releases a rig node by node. Hide the row immediately, detach one per subsequent frame. */
 const leaving: Player[] = [];
 let justClosed = false;
+const retired: (() => void)[] = [];
+
+/** Only the swap at the cut back to the village overlaps a full change of scene. */
+export function retireAfterHall(release: () => void): void {
+  if (justClosed) retired.push(release);
+  else release();
+}
+
+// Revisit the focused spare after the simplifier has had time to answer. Never hold a choice for it.
+let previewSpare: Player | undefined;
+let previewSteps: Generator<void> | undefined;
 
 /** The hall taken down, the lobby's hero shown again; its heroes kept out of the scene for its next opening, the camera
  *  back at once (from play, "no need to zoom to new character after choosing"). */
@@ -895,6 +906,8 @@ export function closeHall(): void {
     leaving.push(h.player);
   }
   justClosed = true;
+  previewSpare = undefined;
+  previewSteps = undefined;
   slots = [];
   heroes = [];
   endHallQuality();
@@ -1051,9 +1064,13 @@ let hallPoseTurn = 0;
 /** The hall's frame: each hero stepped, the one in focus showing off when due, the lights on him, the camera's
  *  drift. */
 export function updateHall(dt: number): void {
+  const closed = justClosed;
+  justClosed = false;
+  // A quick reopen can reclaim the plinths, never the previous playable body's resources.
+  const release = !closed && retired.shift();
+  if (release) release();
   if (!hallOpen()) {
-    if (justClosed) justClosed = false;
-    else if (leaving.length) {
+    if (!closed && !release && leaving.length) {
       const player = leaving.pop()!;
       G.scene.remove(player.obj);
       player.obj.visible = true;
@@ -1063,6 +1080,12 @@ export function updateHall(dt: number): void {
   hidePartners();
   const t = G.time;
   const focused = slots[focus]?.hero;
+  const spare = focused && slots[focus].playable ? spares.get(focused.id)?.player : undefined;
+  if (spare !== previewSpare) {
+    previewSpare = spare;
+    previewSteps = spare?.farDetail.prepareClose();
+    spare?.readySits();
+  } else if (previewSteps?.next().done) previewSteps = undefined;
   const maxRate = STAND_POSES[qualityLevel()];
   const paced = dragged === null && Number.isFinite(maxRate);
   const cam = G.camera;

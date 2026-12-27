@@ -858,7 +858,7 @@ export class Player {
   }
 
   /** Take the character out of the scene (switching class in the lobby). */
-  dispose(): void {
+  dispose(retire?: (release: () => void) => void): void {
     this.chair.letGo();
     this.apart?.dispose();
     this.apart = null;
@@ -867,6 +867,14 @@ export class Player {
     this.ward?.onEnd?.();
     speakingHeroes.get(this.model)?.();
     this.heroAsOne.dispose();
+    // Drop gameplay state immediately. A hall swap can release the hidden scene nodes after the first draw.
+    if (retire) {
+      this.show(false);
+      retire(() => this.releaseModel());
+    } else this.releaseModel();
+  }
+
+  private releaseModel(): void {
     // The two local lights belong to the scene, shared with cached heroes. Removing them changes every shader's key.
     G.scene.remove(this.obj);
     this.farDetail.dispose();
@@ -1116,8 +1124,8 @@ export class Player {
 
   /** what he held as his motions were last asked for (`readySits`) */
   private readiedFor = '';
-  /** The motions he may sit down by asked for as what he holds changes, once he's in play. */
-  private readySits(): void {
+  /** Request the motions for what he holds on focus in the hall, then whenever his gear changes. */
+  readySits(): void {
     const { weapon, offWeapon, shield } = this.gear;
     const held = `${weapon}|${offWeapon}|${shield}`;
     if (held === this.readiedFor || !this.model.hands) return;

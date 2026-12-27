@@ -6,7 +6,10 @@
 import { boxOf, detailOnPage, realWait, type Lab, type Report } from './lab';
 import { G } from '../../../src/state';
 import { Player, heroLights } from '../../../src/entities/player';
-import { HERO_AS_ONE, heroCastersOf } from '../../../src/entities/models/heroAsOne';
+import { HERO_AS_ONE, HeroAsOne, heroCastersOf } from '../../../src/entities/models/heroAsOne';
+import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
+import { RUST } from '../../../src/engine';
+import { timeCalls } from './timing';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
@@ -159,12 +162,19 @@ async function watchMenu(lab: Lab, immediate: boolean) {
   const clock = perfClock.now;
   const drawing = lab.drawing;
   let ms = 0, sent = 0, visits = 0;
+  let longest = 0, panel = '';
   const lines: string[] = [];
   trees.tick = function () {
-    if (this.panel !== lobbyPanel()) return tick.call(this);
     const began = realNow(), start = kitSent();
     tick.call(this);
-    ms += realNow() - began;
+    const took = realNow() - began;
+    if (took > longest) {
+      longest = took;
+      const el = this.root.element;
+      panel = el.id || el.className || el.tagName;
+    }
+    if (this.panel !== lobbyPanel()) return;
+    ms += took;
     sent += kitSent() - start;
     visits++;
   };
@@ -176,8 +186,12 @@ async function watchMenu(lab: Lab, immediate: boolean) {
     const writes = work ? (['options', 'gear', 'stats', 'stores', 'skills'] as const).map(k => {
       return `${k} ${(work[k] - last[k]).toFixed(2)}`;
     }).join(', ') : '';
-    lines.push(`  ${frame}: ${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
-      + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes`);
+    const peak = lastFrameParts().reduce((a, b) => a.ms >= b.ms ? a : b);
+    lines.push(`  ${frame} (${lastFrameMs().toFixed(1)} ms, longest part ${peak.name} ${peak.ms.toFixed(1)}): `
+      + `${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
+      + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms`);
+    longest = 0;
+    panel = '';
     last = { ...work };
     ms = sent = 0;
   }
@@ -257,19 +271,34 @@ async function firstDraw(lab: Lab) {
     return id;
   };
   lab.drawing = true;
+  const spans = {
+    dispose: timeCalls(Player.prototype, 'dispose'),
+    activate: timeCalls(Player.prototype, 'unstowed'),
+    place: timeCalls(Player.prototype, 'place'),
+    pose: timeCalls(Player.prototype, 'pose'),
+    merge: timeCalls(HeroAsOne.prototype, 'sync'),
+  };
   try {
     const before = HANDED.bytes;
-    const start = realNow();
-    await lab.step(1, () => ({ keys: ['enter'] }));
-    const ms = realNow() - start;
+    // Read inside the frame, before the lab's periodic WebGL2 wait for a browser refresh.
+    const [ms] = await lab.step(1, () => ({ keys: ['enter'] }), lastFrameMs);
+    const parts = lastFrameParts().map(p => `${p.name} ${p.ms.toFixed(1)}`).join(', ');
+    const calls = Object.entries(spans).map(([name, t]) => `${name} ${t.lap().toFixed(1)}`).join(', ');
+    const stats = RUST.bridge!.stats;
+    const draw = lastFrameParts().find(p => p.name === 'render: drawn (Rust)');
+    if (!draw) throw new Error('lab: behind: the full village render was not timed');
+    const outside = draw.ms - stats.placeMs - stats.walkMs - stats.engineMs;
+    const render = `place ${stats.placeMs.toFixed(1)}, writes ${stats.walkMs.toFixed(1)}, engine ${stats.engineMs.toFixed(1)}, `
+      + `other (includes doorways) ${outside.toFixed(1)}`;
     const bytes = HANDED.bytes - before;
     const hero = G.player.heroAsOne;
     if (hall.hallOpen() || !hero.merged || !heroCastersOf(G.player.obj).length) {
       throw new Error('lab: behind: the chosen hero was not drawn merged with shadows on his first frame');
     }
     if (!page || !gpu) throw new Error('lab: behind: the bridge never saw the chosen hero');
-    return { ...hero.lastRebuild, ms, bytes, pieces, merged, shadows, lists, page, gpu };
+    return { ...hero.lastRebuild, ms, bytes, pieces, merged, shadows, lists, page, gpu, parts, calls, render };
   } finally {
+    for (const span of Object.values(spans)) span.stop();
     Geometries.prototype.geometryId = geometryId;
     lab.drawing = drawing;
   }
@@ -277,6 +306,7 @@ async function firstDraw(lab: Lab) {
 
 /** The heroes built by the hall's opening and by another hero chosen there (`canary`: the spares let go first). */
 async function builtByChoosing(lab: Lab, canary: boolean, immediate = false) {
+  const outgoing = G.player.obj;
   const was = G.player.cls.id;
   const before = Player.built;
   const meshes = await openingMeshes(lab, canary);
@@ -293,6 +323,7 @@ async function builtByChoosing(lab: Lab, canary: boolean, immediate = false) {
   const lights = heroLights();
   const compiled = PIPELINES.made;
   const { picked, menu, rendered } = await watchMenu(lab, immediate);
+  if (outgoing.parent) throw new Error('lab: behind: the previous hero stayed attached after the swap');
   const choosing = Player.built - chose;
   if (lights.staff.parent !== G.scene || lights.hand.parent !== G.scene) {
     throw new Error('lab: behind: choosing a cached hero detached the shared lights and changed shader variants');
@@ -332,7 +363,7 @@ async function afterDetailChange(lab: Lab, canary: boolean): Promise<{ misses: n
   } finally { perfClock.now = now; }
 }
 
-/** JVRG-NCC6: one use of the village dais, first with playable copies missing at unchanged quality,
+/** JVRG-NCC6: one use of the village dais, first with both copies missing at unchanged quality,
  * then with the same copies cached. Measure the bar the engine actually draws, including the first response. */
 async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; problems: string[] }> {
   const [x, z] = villageObject('hall')!.stand;
@@ -343,7 +374,8 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
   const clock = perfClock.now;
   perfClock.now = realNow;
   try {
-    hall.dropSpareHeroes();
+    // Cached displays can already stand while their playable copies are still being built.
+    hall.dropHeroesBuilt();
     for (const cached of [false, true]) {
       const before = Player.built, began = realNow();
       await lab.step(1, () => ({ keys: ['e'] }));
@@ -352,14 +384,19 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
       const missing = hall.hallSlots().filter(slot => !slot.hero);
       let frames = 0, rises = 0;
       const heights = new Map<string, number>();
-      if (missing.length) {
-        // Focus a still empty plinth on the first press. Its display and playable copy must arrive together.
-        const target = missing[0].id;
+      if (!cached && missing.length) {
+        // Focus a still empty plinth on the first press. The display can precede the playable copy.
+        const alternate = missing.find(slot => slot !== hall.hallSlots()[hall.hallFocus()]);
+        if (!alternate) throw new Error('lab: behind: no other empty plinth to focus');
+        const target = alternate.id;
         document.querySelector<HTMLButtonElement>(`.hs-tabs [data-c="${target}"]`)!.click();
         if (hall.hallSlots()[hall.hallFocus()].id !== target) throw new Error('lab: behind: cold tab lost first click');
       }
       while (!hall.hallReady()) {
         if (++frames > MOST_FRAMES) throw new Error('lab: behind: the heroes never arrived');
+        // The cached case requires a rested row. A showcase during this cold build would
+        // invalidate the pose and legitimately require another rest on reopening.
+        for (const hero of hall.hallHeroes()) hero.due = Infinity;
         if (canary) document.querySelectorAll('.hs-level').forEach(level => level.classList.add('hidden'));
         await lab.step(1);
         for (const slot of missing) {
@@ -373,11 +410,12 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
         }
         await realWait(5);
       }
+      if (!hall.hallOpen()) throw new Error('lab: behind: focusing an empty plinth chose the hero');
       const built = Player.built - before;
-      const line = `one E at the dais (${cached ? 'cached' : 'missing playable copies'}): screen open in first frame (${Math.round(opened)} ms), `
+      const line = `one E at the dais (${cached ? 'cached' : 'cold row'}): screen open in first frame (${Math.round(opened)} ms), `
         + `${built} built, ${missing.length} silhouettes, ${rises} rises over ${frames} frames, ${Math.round(realNow() - began)} ms to complete row`;
       lines.push(line);
-      const passed = cached ? !built && !frames : built > 0 && missing.length > 0 && (rises < 2) === canary;
+      const passed = cached ? !built && !frames && !missing.length : built > 0 && missing.length > 0 && (rises < 2) === canary;
       if (!passed) problems.push(line);
       await lab.step(3);
       await lab.step(1, () => ({ keys: ['e'] }));
@@ -386,7 +424,7 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
     }
     // A double activation while the first alternate is still a silhouette queues exactly one play.
     // Close and re-enter once first: the earlier builder must never populate the new row directly.
-    hall.dropSpareHeroes();
+    hall.dropHeroesBuilt();
     await lab.step(1, () => ({ keys: ['e'] }));
     const abandoned = hall.hallSlots();
     await lab.step(1);
@@ -394,7 +432,8 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
     await lab.step(1);
     await lab.step(1, () => ({ keys: ['e'] }));
     if (!hall.hallOpen() || hall.hallSlots() === abandoned) throw new Error('lab: behind: Back did not replace the opening');
-    const target = hall.hallSlots().find(slot => !slot.hero && slot.id !== G.player.cls.id)!;
+    const target = hall.hallSlots().find(slot => !slot.hero && slot.id !== G.player.cls.id);
+    if (!target) throw new Error('lab: behind: no empty alternate plinth on reopen');
     const tab = document.querySelector<HTMLButtonElement>(`.hs-tabs [data-c="${target.id}"]`)!;
     if (hall.hallSlots()[hall.hallFocus()] !== target) tab.click();
     tab.click();
@@ -434,7 +473,7 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     const problems = fresh === canary ? [] : [choice];
     if (rendered) problems.push(menu[0]);
     const wait = await hallWait(lab, canary);
-    return { text: [choice, ...menu, ...wait.lines].join('\n'), problems: [...problems, ...wait.problems] };
+    return { text: [choice, ...costOfChoice(picked), ...menu, ...wait.lines].join('\n'), problems: [...problems, ...wait.problems] };
   }
   // (the canary's: the guide's pictures started with the guide never opened, as the lobby started them before)
   if (canary) startPortraits();
@@ -469,7 +508,7 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     + `(at most ${LISTS_MOST / MIB})`;
   const buffers = `chosen hero's prepared buffers: up to ${(picked.page / MIB).toFixed(1)} MiB merged on page, `
     + `${(picked.gpu / MIB).toFixed(1)} MiB on GPU including pieces`;
-  lines.push(uploads, rungs, buffers, ...menu);
+  lines.push(uploads, rungs, buffers, ...costOfChoice(picked), ...menu);
   const slow = building.longest > MOST_MS;
   const builtThen = opening + choosing > 0;
   if (canary) {
@@ -491,4 +530,12 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     changed.misses || changed.building.longest > MOST_MS ? lines[4] : '', unopened.length ? lines[7] : '']
     .filter(Boolean);
   return { text: lines.join('\n'), problems };
+}
+
+function costOfChoice(picked: Awaited<ReturnType<typeof firstDraw>>): string[] {
+  return [
+    `  Enter frame ${picked.ms.toFixed(1)} ms, by part (ms): ${picked.parts}`,
+    `  calls inside it (ms, may overlap): ${picked.calls}`,
+    `  inside render (ms): ${picked.render}`,
+  ];
 }
