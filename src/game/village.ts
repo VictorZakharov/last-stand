@@ -718,6 +718,12 @@ export function updateVillage(dt = 0): void {
     const cursor = altCursorAt();
     pointed = cursor && !overPanels.at(cursor.x, cursor.y) ? objectAt(cursor.x, cursor.y) : null;
   }
+  // Indoor coordinates are local. In Highwarden the path to the keep
+  // crosses the village portal's coordinates, starting a whole fight build.
+  if (G.arena.room) {
+    syncLabels();
+    return;
+  }
   // (the other heroes readied as he reaches the hall's terrace/doorway (`HALL_SEEN`), where the warm-up behind the
   // lobby hasn't yet, so simply crossing the middle of the square toward a portal or house doesn't trigger hero warming)
   if (inHall(p.pos.x, p.pos.z) || Math.hypot(p.pos.x - TERRACE.x, p.pos.z - HALL.door) < HALL_SEEN) {

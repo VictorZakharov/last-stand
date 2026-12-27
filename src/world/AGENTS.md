@@ -61,6 +61,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `castle/` is Highwarden, its ward and its keep: its own AGENTS.md. `villageSky.ts` is the sky it shares with the village.
 - `chairTape.ts`, `chairsRoom.ts`, `houses/chairs.ts`, `roomLives/chairs.ts`, `villageLook.ts`: the chair field's room, PR 1537's demonstration of the engine's clustered path (10,000 chairs, 1.08 billion triangles), its tape and the village's light it takes: read [`docs/agents/virtual-geometry.md`](../../docs/agents/virtual-geometry.md) before changing them.
 - `chessGlass.ts`, `chessKnight.ts`, `chessMitre.ts`, `chessPieces.ts`, `chessShadows.ts`, `chessTable.ts`, `chessTurning.ts` build and animate the four sets. Read [chess.md](../../docs/agents/chess.md) before changing the pieces, their finishes, or how they move.
+  `chessPieces.ts` caches the lathed blanks by kind and patina. Offset the grain on copies before merging.
 - `collision.ts`: the foes are pushed apart `FOE_SPACE.passes` times a frame (`pushApartFrom`; once, a pair pushed apart left the next pressed into another, and a pack closing on one spot stood heaped, half inside each other), each pair by the sum of their bodies' radii, the silhouette's (`EnemyDef.radius`: `lab drag --scenarios bodies` holds each foe 0.85 to 1.2 of its drawn body; every foe's was 1.1 to 1.9 of it, the husk's 1.83, and they stood with gaps between them). 30 husks closing on a hero overlap 0.01 of their room at worst (one pair 0.08 on main), 0.05 ms a frame for 60 foes. A hero's stand-in (a duel's, a partner's) is pushed by nothing.
 - `collision.ts`: a rooted foe stands as a guard that stands does (`stands`): the others are pushed off it and the hero slides round it, as round the dummy. Pushed as any foe, a rooted husk in a pack was moved 10 to 18 cm by those closing round it (`lab snarebloom`, 0 cm now).
 - `cryptCourt.ts`, `rootArch.ts`, `villageWays.ts`: trim sits in front of the shared gates. Index flat reliefs for `mergeStill`. The Thornwood's larger rocks sit behind the smaller ones, each with its own hull. Let the glowcaps' rims and spots glow, as glowing across the dome flattened them at noon. Check both approaches with `lab village --only portalsHold,portalOverAll,portalReturn,walksAcross`. No two parts of the crypt's gate stand at one depth: its crest and its roof's ridge flickered (`--only cryptFaces`).
@@ -198,7 +199,8 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.
   In Highwarden, stamp obstacles first before searching and test walls only for cells the route visits.
   `Wall.clearInterior` marks the space inside the shortest boundary chord, less the padded outline boxes.
-  Keep the outer row shut and check both neighbours on diagonal steps.
+  Keep the outer row shut and check both neighbours on diagonal steps, including the straight path shortcut.
+  Compare new costs at the grid's float precision to avoid requeueing equivalent diagonals.
 - `wall.ts`: `roomOut` predicts braking along a ray from the map centre. At the Hall of Heroes, a ray from the
   right shoulder met the open door beside the hero and brought him to a stop with W held. A free
   layout brakes only for a face before him (`faceAhead`). `keepIn` still slides the whole body along the door. Check with

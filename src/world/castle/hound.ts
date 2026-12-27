@@ -18,7 +18,7 @@ const NOTICED = 3.6;
 export interface Hound { root: Node; update(dt: number, t: number, hero: { x: number; z: number }): void }
 
 /** Him on his blanket, lying at his root and looking along +z. */
-export function buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[]): Hound {
+export function* buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[]): Generator<void, Hound> {
   const material = (color: number, roughness: number): LitMaterial => new LitMaterial({ color, roughness });
   const M = {
     coat: new LitMaterial({ ...pbrMaterialMaps(fur(), [5, 7], 0.7), map: null, color: 0xffffff, vertexColors: true, roughness: 0.95 }),
@@ -31,6 +31,7 @@ export function buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   place.rotation.y = -0.45;
   parent.add(place);
   bedOf(place, mats);
+  yield;
   const root = new Node();
   root.position.y = 0.024;
   place.add(root);
@@ -55,6 +56,7 @@ export function buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   const sculpt = new Sculpt().shareCorners();
   const coated = (part: Geometry, tint: Tint, on: Node): void => { sculpt.add(tinted(part, tint), M.coat, on); };
   bodyOf(coated, sculpt, M.dark, trunk);
+  yield;
   // --- his neck, its loose skin in a fold under the collar ---
   // (its root sunk between his shoulders, in the saddle's brown there)
   coated(tube([V(0, -0.13, -0.19), V(0, -0.065, -0.09), V(0, 0.0, 0.07), V(0, 0.056, 0.23)], [0.07, 0.135, 0.117, 0.088], 22, 24),
@@ -69,12 +71,14 @@ export function buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   }
   sculpt.add(shapes.torus(0.018, 0.004, 6, 14), M.brass, neck, [0, -0.1, 0.165]);
   sculpt.add(shapes.cylinder(0.024, 0.024, 0.006, 16).rotateX(Math.PI / 2), M.brass, neck, [0, -0.126, 0.17]);
+  yield;
   headOf(coated, sculpt, M, head, eyes, ears);
+  yield;
   // (his tail brought round on the blanket, white at its end)
   coated(tube([V(0, 0.01, 0.03), V(0.05, -0.045, -0.09), V(0.17, -0.09, -0.13)], [0.045, 0.031, 0.024], 14, 12), () => COAT.back, tail);
   coated(tube([V(0, 0, 0), V(0.11, 0, -0.005), V(0.185, 0, 0.09), V(0.2, 0.004, 0.2)], [0.024, 0.021, 0.017, 0.005], 16, 10),
     (at) => COAT.back.clone().lerp(COAT.white, clamp((at.z - 0.07) * 14, 0, 1)), tip);
-  sculpt.build();
+  yield* sculpt.buildSteps();
   obstacles.push({ x: place.position.x, z: place.position.z, r: 0.42, h: 0.45 });
 
   let up = 0, turn = 0;

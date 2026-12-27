@@ -3,7 +3,9 @@
 Run `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to check touch entry on a
 landscape phone viewport. Check the E prompt and touch hold at the arch, walk straight from arrival
 to the keep and hold immediately. The full route checks furniture, stairs and the speakers on the way back.
-Use `--entry` to stop after checking the speakers inside the keep.
+Use `--entry` to stop after checking the speakers inside the keep. Add `--key` to hold E at the keep.
+Touch delivery through the browser driver is included in the first gap and timed separately.
+The hold gaps end at the start of its last tick. Check the tick times and press through first frame too.
 
 Keep drawing on, use the player's mesh simplification worker and run build budgets on the browser clock
 from the arch onwards. A frozen budget can finish the keep before the walk even starts. Compare the time

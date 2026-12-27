@@ -38,12 +38,13 @@ export function* guestRoom(yard: Yard, shell: Shell): Generator<void> {
   const { west, east, north, south } = KEEP_ROOMS.guests;
   for (const [k, x] of [9.95, 13.25].entries()) {
     stood(yard, "a guest's bed", x, north + 1.22, SOUTH, (node) => greatBed(node, mats));
+    yield;
     stood(yard, "a guest's chest", x, north + 2.72, SOUTH, (node) => {
       chest(node, mats, 0, 0, 1.15);
       if (k) foldedUp(node, mats, 'red', 0.62, 0.36, 0.09, 3, 0, 0.56, 0, 0.06);
     });
+    yield;
   }
-  yield;
   stood(yard, 'bedside table', 11.6, north + 0.36, 0, (node) => {
     table(node, mats, 0.8, 0.5, 0.66);
     chamberstick(node, mats, 0.22, 0.66, 0.05, 0.13);

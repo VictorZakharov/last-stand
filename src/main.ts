@@ -90,7 +90,7 @@ import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import { HOUSES, HOUSE_OBJECTS } from './data/houses';
 import { backToWarTable, castleBarUp, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
-import { updateRoomsAhead } from './game/roomsAhead';
+import { buildingWard, updateRoomsAhead } from './game/roomsAhead';
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
@@ -1749,6 +1749,9 @@ function queueLobbyWork(): void {
 // The doorway has its own priority path in prepareDais.
 let skippedBuilds = 0;
 function buildInSpareTime(): void {
+  // Even a high-priority approach to a battle portal is speculative once
+  // the hero is going through the arch. Resume outside the ward and keep.
+  if (buildingWard() || G.arena.room === 'castleKeep') return buildBehind(0);
   let budget = behindBudget();
   if (G.time < 10) {
     const room = 1000 / 144 - lastFrameMs() - 0.5;

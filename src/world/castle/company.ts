@@ -8,7 +8,7 @@ import {
 } from '../../data/castle';
 import { duty, supperSpot, type Duty } from '../../data/castleHours';
 import { COURT, FRONT, FRONT_FOOT, KEEP_FLOOR, STEP } from '../../data/castlePlan';
-import { Color, Node, Vec3 } from '../../engine/api/index.ts';
+import { Box3, Color, Frustum, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import { particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
@@ -71,6 +71,14 @@ const SPARK = { from: new Color(0xffd890), to: new Color(0xff5a10) };
 
 /** the hero's place in theirs, on the floor (told by `Company.update`) */
 const heroAt = new Vec3();
+const watchView = new Frustum(), watchMatrix = new Mat4(), watchBox = new Box3();
+
+/** Include the bow, spear and the space a turn of the camera can uncover. */
+function watchInView({ x, y, z }: Vec3): boolean {
+  watchBox.min.set(x - 2, y - 1, z - 2);
+  watchBox.max.set(x + 2, y + 4, z + 2);
+  return watchView.intersectsBox(watchBox);
+}
 
 /** the way from `from` to `to`, wrapped (rad) */
 const between = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -105,6 +113,7 @@ class Walker {
   private readonly lookAt = new Vec3();
   private readonly goal = { x: 0, z: 0 };
   private lastWatchTick = -1;
+  private watchRate = 0;
   private unposed = 0;
 
   constructor(readonly body: Body, private readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
@@ -258,12 +267,14 @@ class Walker {
     // different phases from afar, keeping attendance and close views live.
     if (this.up && !this.built.storey && this.id === 'guard' && this.round.length === 1) {
       const eye = G.camera?.position;
-      const tick = Math.floor(t * 12 + this.watchOffset % 1);
-      if (this.lastWatchTick === tick && near > 14 && eye && Math.hypot(eye.x - at.x, eye.z - at.z) > 14
+      const rate = eye && (!body.root.visible || !watchInView(body.root.position)) ? 4 : 12;
+      const tick = Math.floor(t * rate + this.watchOffset % 1);
+      if (this.watchRate === rate && this.lastWatchTick === tick && near > 14 && eye && Math.hypot(eye.x - at.x, eye.z - at.z) > 14
         && !this.walking && !sentry?.route && !this.detour.length && !talked && !body.root.userData.rehearse && dt > 0) {
         this.unposed += dt;
         return;
       }
+      this.watchRate = rate;
       this.lastWatchTick = tick;
       dt += this.unposed;
       this.unposed = 0;
@@ -629,6 +640,9 @@ export class Company {
       floor(above);
     } else {
       // The ward's upper sentries never leave their posts. Only the yard has walkers.
+      if (G.camera && this.raised.length) {
+        watchView.setFromProjectionMatrix(watchMatrix.copy(G.camera.matrixWorld).invert().premultiply(G.camera.projectionMatrix));
+      }
       onStorey(false, () => floor(false));
       onStorey(true, () => floor(true));
     }

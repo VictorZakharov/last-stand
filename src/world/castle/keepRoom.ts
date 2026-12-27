@@ -124,21 +124,25 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   // (the great chimney's breast rises through the gallery)
   obstacles.push({ x: -HALL.half + 0.12, z: 0, r: 0.6, h: 2, aloft: true });
   yield;
-  pieceIn('keep walls');
+  pieceIn('keep hound');
   const beasts = new Node();
   beasts.name = 'keep beasts';
   group.add(beasts);
-  const hound = buildHound(beasts, mats, obstacles);
+  const hound = yield* buildHound(beasts, mats, obstacles);
   keepApart(beasts);
   yield;
+  pieceIn('keep walls');
   const relief = keepRelief();
   const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
   meetWalls(wall, shell.solids);
   yield;
+  let hulls = 0;
   for (const { geometry, at, name, aloft } of [...shell.offs, ...stair]) {
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, 'keep', hull.planes, name, aloft);
+    if (++hulls % 8 === 0) yield;
   }
+  yield;
   yield* wall.sealing(128);
   reached(0.85);
   yield;

@@ -54,12 +54,14 @@ function* hall(yard: Yard, shell: Shell): Generator<void> {
     const out = side < 0 ? EAST : WEST;
     const x = side * HALL.half;
     stood(yard, 'sideboard', x, at, out, (node) => sideboard(node, mats, wide));
+    yield;
     hungOn(wall, 'trophy of arms', x, at, out, 0, mats, trophy);
     for (const z of sconces) hungOn(wall, 'sconce', x, z, out, 0, mats, (node) => sconce(node, mats, 0, 1.95));
+    yield;
     // (either side of the door, under its windows)
     stood(yard, 'harness', side * 2.5, INSIDE.z - 0.55, NORTH, (node) => suit(node, mats, side < 0 ? 'mail' : 'plate'), { one: true });
+    yield;
   }
-  yield;
   stood(yard, 'logs', -HALL.half, 1.92, EAST, (node) => logs(node, mats, 0.75, 4));
   hungOn(shell.inner.east, 'hall tapestry', HALL.half, 1.05, WEST, 0, mats, (node) => tapestry(node, mats, 0, 3.6, 1.9, 1.64, 'riders'));
   yield;
@@ -77,6 +79,7 @@ function* lowerHall(yard: Yard): Generator<void> {
   passed(yard, "the callers' rug", -4.5, z, EAST, (node) => rug(node, mats, 0, 0, 2.9, 2.1, 'madder'));
   yield;
   stood(yard, "the callers' settle", -HALL.half, z, EAST, (node) => settle(node, mats, 2.2, mats.crimson));
+  yield;
   stood(yard, "the callers' table", -4.35, z + 0.1, 0, (node) => {
     roundTable(node, mats, 0.52, 0.72);
     jug(node, 0.05, 0.72, -0.16, mats.clay, 0.6, 1);
@@ -151,8 +154,10 @@ function* armoury(yard: Yard, shell: Shell): Generator<void> {
   yield;
   hungOn(shell.sides.west, 'pole arms', -INSIDE.x, -6.1, EAST, 0, mats, (node) => poleArms(node, mats, 2.35));
   const { south } = KEEP_ROOMS.armoury;
-  for (const [x, count] of [[-15.27, 2], [-7.6, 3]]) hungOn(shell.inner.between, 'mail', x, south, NORTH, 0, mats, (node) => mailShirts(node, mats, count, 2.35));
-  yield;
+  for (const [x, count] of [[-15.27, 2], [-7.6, 3]]) {
+    hungOn(shell.inner.between, 'mail', x, south, NORTH, 0, mats, (node) => mailShirts(node, mats, count, 2.35));
+    yield;
+  }
   hungOn(shell.inner.between, 'swords', -11.6, south, NORTH, 0, mats, (node) => {
     swordRack(node, mats, 6.0, 14);
   });

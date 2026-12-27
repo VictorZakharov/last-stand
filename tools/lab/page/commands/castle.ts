@@ -12,7 +12,7 @@ function sceneryFrom(): { line: string; onPage: string[] } {
   return { line: 'Scenery by workers: ' + (marks.length - onPage.length) + ' of ' + marks.length + ' batches', onPage };
 }
 
-export async function castle(lab: Lab, { canary, entry }: { canary: boolean; entry?: boolean }): Promise<Report> {
+export async function castle(lab: Lab, { canary, entry, key }: { canary: boolean; entry?: boolean; key?: boolean }): Promise<Report> {
   const { perfClock } = await import('../../../../src/core/perfClock');
   const { observePerfHud } = await import('../../../../src/ui/perfHud');
   const saved = perfClock.now;
@@ -21,7 +21,7 @@ export async function castle(lab: Lab, { canary, entry }: { canary: boolean; ent
   detailOnPage(false);
   perfClock.now = window.__labClock.realNow;
   observePerfHud(true);
-  try { return await route(lab, canary, entry); }
+  try { return await route(lab, canary, entry, key); }
   finally {
     perfClock.now = saved;
     observePerfHud(false);
@@ -30,7 +30,7 @@ export async function castle(lab: Lab, { canary, entry }: { canary: boolean; ent
   }
 }
 
-async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> {
+async function route(lab: Lab, canary: boolean, entry = false, key = false): Promise<Report> {
   const { lastPerfFrame } = await import('../../../../src/ui/perfHud');
   const { toVillage } = await import('../village');
   const { untilInRealTime } = await import('../villageWaits');
@@ -52,6 +52,7 @@ async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> 
   const { roomOpeningNow } = await import('../../../../src/game/rooms');
   const { PIPELINES, PIPELINES_ASKED } = await import('../../../../src/engine/pipelinesAside');
   const browser = window.__labClock;
+  const { behindFrame, buildingSoon } = await import('../../../../src/game/behind');
   const gaps: number[] = [], work: number[] = [];
   const buckets = new Map<string, number[]>();
   function record(ms: number) {
@@ -59,12 +60,16 @@ async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> 
     const frame = lastPerfFrame();
     if (!frame) return;
     const { cpu, rnd, upd, stages } = frame;
-    for (const [name, value] of Object.entries({ cpu, rnd, upd, outside: ms - cpu, ...stages })) {
+    for (const [name, value] of Object.entries({ cpu, rnd, upd, outside: ms - cpu, behind: behindFrame.ms, soon: buildingSoon() ? behindFrame.ms : 0, ...stages })) {
       if (!buckets.has(name)) buckets.set(name, []);
       buckets.get(name)!.push(value);
     }
   }
   function reportFrames(where: string) {
+    const peak = gaps.indexOf(Math.max(...gaps));
+    lines.push(where + ' peak at frame ' + (peak + 1) + ', previous tick ms ' +
+      (work[where === 'Arch' ? peak : peak - 1]?.toFixed(1) ?? 'none') +
+      ', first gap ms ' + gaps[0].toFixed(1));
     const stats = (times: number[]) => {
       times.sort((a, b) => a - b);
       return 'p95 ' + times[Math.floor(times.length * .95)].toFixed(1) + ' max ' + times[times.length - 1].toFixed(1) +
@@ -225,6 +230,8 @@ async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> 
       const { roomHanded, roomReady } = await import('../../../../src/game/roomsAhead');
       const [x, z] = villageObject(door)!.stand;
       let frames = 0;
+      const fights = () => performance.getEntriesByType('mark').filter(m => /^fight in the .* near$/.test(m.name)).length;
+      const before = fights();
       G.player.walkTo = new Vec3(x, 0, z);
       let last = browser.realNow();
       while (objectNear()?.id !== door && G.player.walkTo && frames < 900) {
@@ -233,6 +240,7 @@ async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> 
       }
       G.player.walkTo = null;
       reportFrames('Walk');
+      if (fights() > before) problems.push('A village portal started preparing a fight inside the ward');
       lines.push('Keep slowest pieces ' + PIECES_TIMED.map((ms, i) => ({ ms, name: PIECES_NAMED[i] }))
         .filter(p => p.name.includes('keep ')).sort((a, b) => b.ms - a.ms).slice(0, 16)
         .map(p => p.name + ' ' + p.ms.toFixed(1)).join(', '));
@@ -244,7 +252,7 @@ async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> 
     } else await approach(door);
     const use = document.querySelector('#touch-village .tv-use')?.getBoundingClientRect();
     if (!use?.width && door !== 'keepDoor') throw new Error('No touch Use at ' + door);
-    const at = use?.width ? { x: use.left + use.width / 2, y: use.top + use.height / 2 } : null;
+    const at = use?.width && !(key && door === 'keepDoor') ? { x: use.left + use.width / 2, y: use.top + use.height / 2 } : null;
     const arrived = () => (G.arena.room ?? null) === room;
     if (at && door !== 'keepDoor') {
       await lab.touchDown(at);
@@ -259,9 +267,11 @@ async function route(lab: Lab, canary: boolean, entry = false): Promise<Report> 
     const held = window.__labClock.realNow();
     if (at) await lab.touchDown(at);
     if (door === 'keepDoor') {
+      lines.push('Keep ' + (at ? 'touch' : 'key') + ' input delivery ms ' + (browser.realNow() - held).toFixed(1));
       let last = held;
       while (!arrived() && !roomOpeningNow() && last - held < 6000) last = await liveStep(last, !at);
       if (!arrived() && !roomOpeningNow()) throw Error('Keep hold did not start entry');
+      if (gaps.length > 1) lines.push('Keep gaps after first frame max ms ' + Math.max(...gaps.slice(1)).toFixed(1));
       reportFrames('Keep hold');
     } else await lab.step(58);
     if (at) await lab.touchUp();

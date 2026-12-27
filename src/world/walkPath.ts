@@ -275,6 +275,7 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
 
 /** The open cell nearest (i, j) within a few cells, or -1. */
 function nearestOpen(g: StandGrid, i: number, j: number): number {
+  if (cellOpen(g, j * g.n + i)) return j * g.n + i;
   let best = -1;
   let bestD = Infinity;
   const near = cellsNear(g);
@@ -293,13 +294,17 @@ function nearestOpen(g: StandGrid, i: number, j: number): number {
 }
 
 /** Whether every cell along the line from cell a to cell b is open (a body walks it straight). */
-function seesAlong(g: StandGrid, a: number, b: number): boolean {
+function seesAlong(g: StandGrid, a: number, b: number, checkCorners = false): boolean {
   const ax = a % g.n, az = Math.floor(a / g.n), bx = b % g.n, bz = Math.floor(b / g.n);
   const steps = Math.ceil(Math.hypot(bx - ax, bz - az) * 2);
-  for (let k = 1; k < steps; k++) {
+  let x = ax, z = az;
+  for (let k = 1; k <= steps; k++) {
     const t = k / steps;
-    const c = Math.round(az + (bz - az) * t) * g.n + Math.round(ax + (bx - ax) * t);
-    if (!cellOpen(g, c)) return false;
+    const nx = Math.round(ax + (bx - ax) * t), nz = Math.round(az + (bz - az) * t);
+    if (!cellOpen(g, nz * g.n + nx)) return false;
+    if (checkCorners && nx !== x && nz !== z && (!cellOpen(g, nz * g.n + x) || !cellOpen(g, z * g.n + nx))) return false;
+    x = nx;
+    z = nz;
   }
   return true;
 }
@@ -330,6 +335,15 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
   }
   const stamp = astarRun;
   const tx = to % n, tz = (to / n) | 0;
+  // On the large castle grids use the exact unobstructed eight-way cost.
+  // The Euclidean estimate explores a wide strip even for a clear diagonal.
+  const castle = lazyWalls();
+  const remaining = (dx: number, dz: number): number => {
+    if (!castle) return Math.hypot(dx, dz);
+    dx = Math.abs(dx);
+    dz = Math.abs(dz);
+    return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+  };
   let heapSize = 0;
   const push = (cell: number, f: number): void => {
     if (heapSize >= heapCell.length) {
@@ -354,7 +368,7 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
   astarStamp[from] = stamp;
   astarCost[from] = 0;
   astarCame[from] = -1;
-  push(from, Math.hypot((from % n) - tx, ((from / n) | 0) - tz));
+  push(from, remaining((from % n) - tx, ((from / n) | 0) - tz));
   while (heapSize > 0) {
     const c = heapCell[0];
     const f = heapF[0];
@@ -378,7 +392,7 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
     }
     const gCur = astarCost[c];
     const cx = c % n, cz = (c / n) | 0;
-    if (f > gCur + Math.hypot(cx - tx, cz - tz) + 1e-4) continue;
+    if (f > gCur + remaining(cx - tx, cz - tz) + 1e-4) continue;
     if (c === to) break;
     for (let k = 0; k < 8; k++) {
       const ax = ACROSS[k], az = ALONG[k];
@@ -386,11 +400,13 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
       if (!cellOpen(g, next)) continue;
       if (k >= 4 && (!cellOpen(g, c + ax) || !cellOpen(g, c + az * n))) continue;
       const v = gCur + (k < 4 ? 1 : Math.SQRT2);
-      if (astarStamp[next] === stamp && v >= astarCost[next]) continue;
+      // Compare at the same precision as the cache. A rounded-up diagonal
+      // otherwise requeues an identical path through each of its neighbours.
+      if (astarStamp[next] === stamp && (castle ? Math.fround(v) : v) >= astarCost[next]) continue;
       astarStamp[next] = stamp;
       astarCost[next] = v;
       astarCame[next] = c;
-      push(next, v + Math.hypot(cx + ax - tx, cz + az - tz));
+      push(next, v + remaining(cx + ax - tx, cz + az - tz));
     }
   }
   if (astarStamp[to] !== stamp) {
@@ -498,6 +514,14 @@ function wayOver(x: number, z: number, tx: number, tz: number, radius: number, u
 /** The way over grid `g` from (x, z) to (tx, tz), or the spot alone, straight at it. */
 function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radius: number): Way {
   const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
+  if (to >= 0 && lazyWalls()) {
+    // A straight segment through open cells would be the final result of
+    // smoothing. Require the same diagonal clearances as the search too.
+    const start = cellAt(g, z) * g.n + cellAt(g, x);
+    if (cellOpen(g, start) && stepsTo(g, x, z, start, radius) && seesAlong(g, start, to, true)) {
+      return { points: [[tx, tz]], found: true };
+    }
+  }
   const cells = to < 0 ? null : wayFrom(g, x, z, to, radius);
   if (!cells) return { points: [[tx, tz]], found: false };
   // (from where he stands to the first cell, unless he's in it or sees the spot itself)

@@ -164,7 +164,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
   opening marks includes repeated uses of one uniform.
-- `company.ts` staggers idle samples for fixed wall guards at 30 Hz outside 14 m of both hero and camera.
+- `company.ts` staggers idle samples for fixed wall guards outside 14 m of both hero and camera.
+  Use 12 Hz in view and 4 Hz outside the padded view, refreshing on a change of rate.
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
@@ -315,6 +316,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.
+  Indoor positions are local. Check village portal proximity only outside. The ward walk could trigger
+  a fight build, costing 48 ms in a single tick (`lab castle --entry --key`).
   `lab castle --cold` walks straight to the keep before visiting the ward speakers on the way out.
   It measures the press through the first indoor frame on the browser clock. Use `--entry` for that leg alone.
   One task queue builds ahead during the walk and hold. A second pass on input costs a frame.

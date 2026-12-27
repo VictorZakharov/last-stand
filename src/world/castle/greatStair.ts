@@ -153,7 +153,7 @@ function flight(node: Node, mats: CastleMats): void {
 }
 
 /** One of the two sweeping flights: its steps to the wall, its carpet, the round wall under its inner edge, its balustrade. */
-function sweep(node: Node, mats: CastleMats, side: number): void {
+function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
   const rows: Row[] = [];
   for (let k = 1; k <= SWEEP.steps; k++) {
     const front = (k - 1) * TREAD - (k > 1 ? 0.03 : 0);
@@ -178,8 +178,10 @@ function sweep(node: Node, mats: CastleMats, side: number): void {
       return new Vec3(p.x * side, top - RISE + 0.024, p.z);
     });
     rod(node, mats, from, to);
+    if (k % 4 === 0) yield;
   }
   stairRunner(node, mats, rows, CARPET.sweep * 2);
+  yield;
   // --- the round wall under it: its face to the hall, the string's back over the steps ---
   const lines = [INNER - STRING.thick / 2, INNER + STRING.thick / 2].map((from) => {
     const foot: Vec3[] = [], head: Vec3[] = [];
@@ -215,7 +217,9 @@ function sweep(node: Node, mats: CastleMats, side: number): void {
   band(0.07, () => 0, () => 0.34);
   band(0.045, () => 0.34, () => 0.4);
   band(0.05, (along) => sweepEdge(along) - 0.3, (along) => sweepEdge(along) - 0.22);
+  yield;
   sweepPanels(node, mats, side);
+  yield;
   const count = Math.round(LONG / RAIL.gap);
   for (let k = 0; k < count; k++) {
     const along = ((k + 0.5) / count) * LONG;
@@ -274,11 +278,12 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
   node.add(landing);
   rug(landing, mats, 0, STAIR.head - 0.86, 2.9, 1.62, 'indigo');
   walkedPast(node);
+  yield;
   for (const side of [-1, 1]) {
     const turn = new Node();
     turn.name = 'sweeping stair';
     group.add(turn);
-    sweep(turn, mats, side);
+    yield* sweep(turn, mats, side);
     walkedPast(turn);
     yield;
     // --- a knight on the pier at its foot, a fire on the one at the landing ---
