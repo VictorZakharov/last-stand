@@ -3,7 +3,7 @@ import { LitMaterial, Mesh, Node, Vec3, type Material } from '../engine/api/inde
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
 import { HOUSEHOLDS } from '../data/households';
-import { foldedQuilt } from '../entities/models/bedtime';
+import { foldedQuilt } from './quilt';
 import { bedLength, MATTRESS, quiltEnd } from './cottageBed';
 import { cloth, pbrMaterialMaps } from '../core/textures';
 import {

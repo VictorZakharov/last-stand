@@ -7,7 +7,7 @@ import type { FarmBody } from '../../src/entities/models/farmWorker';
 import { makeNeighbour, type Neighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
 import { bedAt, bedLength, bedMotion, feetOnBed, MATTRESS, quiltEnd, RISE } from '../../src/world/cottageBed';
-import { foldedQuilt } from '../../src/entities/models/bedtime';
+import { foldedQuilt } from '../../src/world/quilt';
 
 /** Follow a single resident from the pillow to the aisle or back again. */
 export function morningStudy(scene: World, b: Neighbour | FarmBody, evening = false) {
