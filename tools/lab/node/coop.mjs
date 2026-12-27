@@ -1151,6 +1151,7 @@ export async function runCoop(side, options) {
       return { text: lines.join('\n'), problems };
     }
     if (hiddenHost) {
+      const parkedAt = await callPage(pair.host, 'coopLinkTime');
       const { started, spawned, unchanged, moving } = await callPage(pair.host, 'coopHiddenHost', { canary });
       const progressed = started && spawned;
       if (canary) {
@@ -1160,7 +1161,19 @@ export async function runCoop(side, options) {
       } else if (!progressed) {
         problems.push('hidden-host: the wave failed to start and spawn on worker ticks');
       } else {
-        await pair.until((host, guest) => guest.phase === 'fighting', 90, 'the guest never received the wave start');
+        const { checkHiddenReports } = await import('./coopHiddenReports.mjs');
+        const reports = [];
+        // The wire clock is parked while the host runs on worker ticks. Exclude ordinary frames after it returns.
+        pair.onSent = (from, sent) => {
+          if (from === 0) reports.push(...sent.filter(message => message.at === parkedAt));
+        };
+        try {
+          const fighting = (_own, guest) => guest.phase === 'fighting';
+          const [own] = await pair.until(fighting, 90, 'the guest never received the wave start');
+          problems.push(...checkHiddenReports(reports, own.slot, moving, lines));
+        } finally {
+          pair.onSent = null;
+        }
         let first;
         let moved = false;
         for (let frames = 0; frames < 120 && !moved; frames += 6) {
