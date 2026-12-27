@@ -124,6 +124,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `homesteadHouse.ts`, `homesteadYard.ts`: the oak shutters turn about the outer jambs. The footing shares the
   fountain's limestone maps but fades with the walls. The steps fade as props. Check `lab houselook --houses records`
   for the porch, its overhead cutaway and the farm path along the west wall.
+- `housemate.ts` checks reciprocal attention before a greeting. Keep `focus` on the person and `indicated` on the shared object so the listener can look back after a gesture.
 - `houses.ts`, `houses/`: village builders match house ids and use the kit in `rooms.ts`. `Arena.buildRoom` builds a `later` room on demand with its lights and baking. Folk skip it until `roomBuilt`.
   In a worker: [`room-builders.md`](../../docs/agents/room-builders.md) (#1506).
 - `houses/home.ts`, `homeDecor.ts`, `decorCarve.ts`: a long room build can yield between pieces just as the village
@@ -142,7 +143,6 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   the two lanterns by the door on the front wall either side of it (`DOOR_LANTERNS`), still its ten lights. A light
   reaches only faces turned to it: on the side walls their lights stood a metre out, behind the barrels' faces to the
   room and the bar's end, both near black (#1003). `lab houses --ab` pictures the room against main's.
-- `housemate.ts` checks reciprocal attention before a greeting. Keep `focus` on the person and `indicated` on the shared object so the listener can look back after a gesture.
 - `houseScene.ts`: a house of two rooms (the Homestead's Hall of Records and living room) joined into one scene, its walls, obstacles and seats in the inner room's frame, the walls between cut away together: [`docs/agents/village-rooms.md`](../../docs/agents/village-rooms.md)'s A house of two rooms. What a room builds that reads the world is told again once the room is moved: its fires by `firesMoved` (`fire.ts`), without which the Hall of Records' hearth stood dark from #1076, its flames' shader, its coals' glow and its sparks told a place 7.8 m back in the living room (`lab village --only firesWhereTheyStand`).
 - `knownLands.ts`: the chart of the Known Lands over the library's mantel, Kenneth's map (`pictures/`):
   [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's pictures. `lab knownlands`.
