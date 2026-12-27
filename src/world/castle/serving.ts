@@ -100,6 +100,25 @@ export class HallService {
       this.checkHandle(body, u, doing);
       return true;
     }
+    if (action === 'inspect') {
+      // Check both sides of the drinking rim without touching it. Keep the jug out of his sightline.
+      const lean = ease(u / 0.25) * ease((1 - u) / 0.25);
+      const across = ease((u - 0.24) / 0.52) - 0.5;
+      this.cups[1].getWorldPosition(this.aim);
+      this.aim.x += across * 0.08;
+      this.aim.y = SERVING_CUP.level;
+      doing.look = this.aim;
+      doing.right = NAPKIN;
+      doing.left = this.grip.copy(PITCHER);
+      doing.left.x += 0.088 * lean;
+      doing.left.z -= 0.038 * lean;
+      doing.lean = 0.08 + 0.28 * lean;
+      doing.turn = 0.19 * lean;
+      doing.roll = 0.09 * lean * across;
+      doing.nod = 0.24 * lean;
+      // Counter the sideways turn of the tilted head as he bends over the cup.
+      doing.glance = -0.13 * lean;
+    }
     if (action !== 'serve') {
       this.cup = undefined;
       return false;

@@ -17,6 +17,9 @@ export function hallService(room: Node) {
   const setting = tableWork(room, page);
   const jug = page.getObjectByName('serving pitcher')!;
   const hand = page.getObjectByName('pitcher hand')!;
+  const head = page.getObjectByName('head pivot')!;
+  const eye = new Vec3(), sight = new Vec3();
+  let looking = 0, error = 0, closest = Infinity, towards = '', left = Infinity, right = -Infinity;
   let wrist = 0, bent = '', serving = 0;
   const fingers = ['right index', 'right middle'].map(digit => page.getObjectByName(digit + ' fingertip')!);
   let handGap = Infinity, handAt = '';
@@ -71,6 +74,21 @@ export function hallService(room: Node) {
       bent = page.userData.task + ' ' + page.userData.phase.toFixed(3);
     }
     cup.liquid.getWorldPosition(center);
+    if (page.userData.action === 'inspect' && page.userData.phase > 0.31 && page.userData.phase < 0.76) {
+      head.localToWorld(eye.set(0, 0.1, 0.062));
+      sight.set(0, 0, 1).transformDirection(head.matrixWorld);
+      v.copy(center).y = SERVING_CUP.level;
+      const miss = sight.angleTo(v.sub(eye)) * 180 / Math.PI;
+      if (miss > error) {
+        error = miss;
+        towards = page.userData.phase.toFixed(3);
+      }
+      closest = Math.min(closest, miss);
+      const yaw = (Math.atan2(sight.x, -sight.z) - Math.atan2(v.x, -v.z)) * 180 / Math.PI;
+      left = Math.min(left, yaw);
+      right = Math.max(right, yaw);
+      looking++;
+    }
     cup.low = Math.min(cup.low, center.y);
     cup.high = Math.max(cup.high, center.y);
     if (page.userData.action === 'serve') {
@@ -112,6 +130,8 @@ export function hallService(room: Node) {
         || c.high > SERVING_CUP.level + 0.001 || c.high - c.low < 0.032) faults.push('Spill or unfilled cup ' + c.side);
     }
     measured.push(`Service pitcher clearance ${clearance.toFixed(4)} ${when}`);
+    measured.push(`Service rim gaze ${looking}, error ${closest.toFixed(1)} to ${error.toFixed(1)} at ${towards}, yaw ${left.toFixed(1)} to ${right.toFixed(1)}`);
+    if (looking < 32 || error > 19 || left < -12 || right > 12) faults.push('Page looked away from the cup during inspection');
     measured.push(`Service wrist ${wrist.toFixed(1)} during ${bent}, filling ${serving.toFixed(1)}`);
     measured.push(`Service free hand clearance ${handGap.toFixed(4)} at ${handAt}`);
     measured.push(`Service base ${steadied}, gap ${support.toFixed(4)}, radius ${offset.toFixed(4)}, clearance ${deepest.toFixed(4)}`);
