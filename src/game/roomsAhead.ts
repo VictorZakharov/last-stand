@@ -424,10 +424,11 @@ export function prepareKeep(): void {
   // A GPU-bound walk can go several turns without a frame. Keep making
   // progress between frames, yielding to input after each slice.
   const arena = G.arena;
-  // Give the first walking frames shorter turns. Background-priority tasks
-  // can starve for the entire walk while the browser is drawing continuously.
+  // Keep work moving during the approach, but leave gaps between speculative
+  // slices while exploring the outer ward. A chain of posted tasks can keep
+  // the main thread busy even when each individual task is short.
   const channel = new MessageChannel();
-  let arrived = 0;
+  const door = HOUSES.castleKeep.back!;
   channel.port1.onmessage = () => {
     const arriving = opening.size === 1 && opening.has('castle');
     if (G.arena !== arena || (arriving ? arena.roomIsBuilt('castleKeep') : arena.room !== 'castle' || opening.size > 0) ||
@@ -437,11 +438,12 @@ export function prepareKeep(): void {
       keepIdle = false;
       return;
     }
-    const now = perfClock.now();
-    if (!arriving && !arrived) arrived = now;
-    const firstSteps = !arriving && now - arrived < 800 && atDoor !== 'castleKeep' && goingInto !== 'castleKeep';
-    const did = stepRoom('castleKeep', { ms: arriving ? 2 : firstSteps ? 1 : 3, most: 64 });
-    if (did.built || did.handed) channel.port2.postMessage(0);
+    const hero = G.player.pos;
+    const exploring = !arriving && atDoor !== 'castleKeep' && goingInto !== 'castleKeep' &&
+      Math.hypot(hero.x - door.x, hero.z - door.z) > 30;
+    const did = stepRoom('castleKeep', { ms: arriving ? 2 : exploring ? 1 : 3, most: 64 });
+    if (exploring) setTimeout(() => channel.port2.postMessage(0), 8);
+    else if (did.built || did.handed) channel.port2.postMessage(0);
     else setTimeout(() => channel.port2.postMessage(0), 4);
   };
   channel.port2.postMessage(0);

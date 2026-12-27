@@ -171,9 +171,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
   opening marks includes repeated uses of one uniform.
 - `company.ts` staggers idle samples for fixed wall guards outside 14 m of both hero and camera.
-  In the yard, keep routes, duties and speaker locations current even when skipping distant
-  off-camera limb work. Hammers and tethers need their attachments updated every frame.
-  Use 12 Hz in view and 4 Hz outside the padded view, refreshing on a change of rate.
+  Guards on the wall use 12 Hz in view and 4 Hz outside the padded view.
+  In the yard, keep routes, duties and speaker locations current. Sample distant limbs at
+  20 Hz beyond 20 m in view, 8 Hz beyond 10 m outside it. Measure from both hero and camera.
+  Hammers and tethers need their attachments updated every frame.
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
@@ -316,6 +317,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.
+  Beyond 30 m from the keep door, pause between speculative slices until the door is selected.
+  In 00MG-8H8E and 7P92-WN1M the same first five seconds after arrival averaged about 21 ms
+  of CPU per frame. Compare the lab's First walk line as well as gaps and press to first frame.
   Indoor positions are local. Check village portal proximity only outside. The ward walk could trigger
   a fight build, costing 48 ms in a single tick (`lab castle --entry --key`).
   `lab castle --cold` walks straight to the keep before visiting the ward speakers on the way out.

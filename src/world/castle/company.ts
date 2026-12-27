@@ -91,6 +91,7 @@ class Walker {
   readonly sentry?: Sentry;
   private readonly treads?: Treads;
   private readonly watchOffset: number;
+  private readonly poseOffset: number;
   private readonly spear = SPEAR.wrist.clone();
   private shift?: Duty;
   private passage?: Passage;
@@ -141,6 +142,7 @@ class Walker {
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
     this.watchOffset = start * 3.3;
+    this.poseOffset = (start + first.at[0] * 0.37 + first.at[1] * 0.61) % 1;
     // Stagger the guards without skipping a short first stop (the page had already
     // finished serving before the first frame).
     this.done = id === 'guard' && round.length === 1 ? start % first.secs : 0;
@@ -383,19 +385,22 @@ class Walker {
     if (sentry && watching) doing.nod = sentry.nod;
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
-    // Keep movement, duties, collisions and talk targets current. Only sample
-    // limb work less often when the whole actor is beyond the camera margin.
+    // Keep movement, duties, collisions and talk targets current.
     // Hammers and the falconer's tether drive other visible effects.
     if (!this.up && !this.built.storey && !this.hammer && !this.tether) {
       const eye = G.camera?.position;
-      const distant = eye && near > 10 && Math.hypot(eye.x - at.x, eye.z - at.z) > 10;
-      const tick = Math.floor(t * 10 + this.watchOffset % 1);
-      if (distant && !talked && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
-          this.lastWatchTick === tick && !watchInView(body.root.position)) {
+      const distance = eye ? Math.min(near, Math.hypot(eye.x - at.x, eye.z - at.z)) : 0;
+      // Sample only distant limbs. Keep the first pose after a camera turn,
+      // task change or approach, even when the sampling ticks coincide.
+      const rate = distance <= 10 ? 0 : !watchInView(body.root.position) ? 8 : distance > 20 ? 20 : 0;
+      const tick = Math.floor(t * rate + this.poseOffset);
+      if (rate && !talked && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
+          this.watchRate === rate && this.lastWatchTick === tick) {
         this.unposed += dt;
         if (speaks) this.tellWhere();
         return;
       }
+      this.watchRate = rate;
       this.lastWatchTick = tick;
       dt += this.unposed;
       this.unposed = 0;

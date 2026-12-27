@@ -66,6 +66,17 @@ async function route(lab: Lab, canary: boolean, entry = false, key = false): Pro
     }
   }
   function reportFrames(where: string) {
+    if (where === 'Walk') {
+      // Match the recorder's first five seconds of play outside. Slice before
+      // sorting the frame series below or we'd select the cheapest frames.
+      let elapsed = 0, count = 0;
+      while (count < gaps.length && elapsed < 5000) elapsed += gaps[count++];
+      const means = ['cpu', 'upd', 'rnd', 'arena', 'player'].map(name => {
+        const values = buckets.get(name)?.slice(0, count) ?? [];
+        return name + ' ' + (values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1) : 'n/a');
+      });
+      lines.push('First walk ' + elapsed.toFixed(0) + ' ms, ' + count + ' frames, mean ms ' + means.join(', '));
+    }
     const peak = gaps.indexOf(Math.max(...gaps));
     lines.push(where + ' peak at frame ' + (peak + 1) + ', previous tick ms ' +
       (work[where === 'Arch' ? peak : peak - 1]?.toFixed(1) ?? 'none') +

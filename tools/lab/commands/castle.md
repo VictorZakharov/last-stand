@@ -9,6 +9,8 @@ Keep E down in the frame input until the matching browser keyup.
 The two furnishing counts show how many placements actually used worker geometry on each floor.
 Zero means the page built them locally. Check the full route for beds and chairs after changing these.
 The hold gaps end at the start of its last tick. Check the tick times and press through first frame too.
+First walk reports mean CPU, update, render, arena and player time over the first five seconds
+of the approach, or to the door if sooner. Check this separately from the full walk and hold.
 
 Keep drawing on, use the player's mesh simplification worker and run build budgets on the browser clock
 from the arch onwards. A frozen budget can finish the keep before the walk even starts. Compare the time
