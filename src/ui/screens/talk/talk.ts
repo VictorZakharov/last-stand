@@ -19,6 +19,7 @@ import { wordsOf } from '../../../data/moods';
 import { BREW_IDS, type BrewId } from '../../../data/tavern';
 import { wasPressed } from '../../../core/input';
 import { G } from '../../../state';
+import { mulberry } from '../../../util';
 import { saveProfile } from '../../../loot/profile';
 import { keySceneWanted, playKeyScene } from '../../../game/keyScene';
 import { scholarTalk } from '../../../world/houses/library';
@@ -227,6 +228,23 @@ export function talkKeys(): void {
   else if (enter) pick(focus);
 }
 
+/** On a return visit the work in his hands can prompt a story. Draw from his recorded takes without
+ * moving the hero's place in any story or replacing the first welcome and its drink lesson. */
+function workGreeting() {
+  if (speaker?.id !== 'keeper' || !memory || context?.first || G.arena.room !== 'tavern') return;
+  const work = G.arena.rooms?.tavern?.tavern?.().atWork();
+  if (!work) return;
+  const { start, self, house } = speaker.nodes;
+  const choices = {
+    hearth: [house.takes?.[1], start.takes?.[2]],
+    table: [start.takes?.[3], start.takes?.[1]],
+    sweep: [start.takes?.[3], house.takes?.[0]],
+    cellar: [self.takes?.[0], self.takes?.[1]],
+  }[work];
+  // Use a local draw so talking cannot change any combat or loot roll.
+  return choices[Math.floor(mulberry(1709 + memory.visits)() * choices.length)];
+}
+
 /** The talk at node `to`: what he says there (again's, where it was heard before) and its replies, shown at once. */
 function go(to: string): void {
   if (!speaker || !context || !memory) return;
@@ -238,7 +256,7 @@ function go(to: string): void {
   scholarTalk.offer = speaker.id === 'scholar' && to !== 'chess' && circlet;
   const before = context.heard(to);
   const lines = (before && n.again ? n.again : n.says).map((s) => said(s, context!));
-  const take = n.takes?.[nextTake(memory, to, n.takes.length)];
+  const take = (to === 'start' ? workGreeting() : undefined) ?? n.takes?.[nextTake(memory, to, n.takes.length)];
   if (take) lines.unshift(take[1]);
   // (his face goes by the moods marked in his words: data/moods.ts)
   tells(VOICES[speaker.id] ?? 'scholar', lines.join(' '));

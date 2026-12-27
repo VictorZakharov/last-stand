@@ -56,8 +56,10 @@ import { tunable } from '../core/tuning';
 import { box, drum, piece, type Build } from './rooms';
 import { standing } from './solids';
 import { buildBroom } from './tavernBroom';
+import { choreTraces } from './tavernChores';
 import type { ShelfBottle } from './tavernDressing';
 import { TavernNav, type NavBox, type Point } from './tavernNav';
+import { barSpills } from './tavernSpills';
 import { edgeNear, edgesOf, keepOffTop, nearestTop, pastEdge, TABLE_TOPS, TOP_THINGS, type Edge, type TableTop } from './tavernTables';
 import { ToolLeaning } from './toolLeaning';
 import { HOUSES } from '../data/houses';
@@ -856,6 +858,8 @@ export interface TavernKeeper {
   guestLeft(id: string): void;
   /** where he is at his work (none yet: a guest who hasn't been told) */
   workPlace(): Spot | undefined;
+  /** What a visitor caught him doing, including carried tools on a guest's screen. */
+  atWork(): 'hearth' | 'sweep' | 'table' | 'cellar' | null;
   /** whether mug `id` is on its way down from a hero's hand to the top he set it on (the lab's mugs in the air) */
   settles(id: number): boolean;
   /** what he's doing (the lab: its step's name, and the job's) */
@@ -1153,6 +1157,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   };
   // --- the mugs: one mesh each for the ledger's six ---
   const ledger = new MugLedger();
+  const spills = barSpills(ledger, pad);
+  const traces = choreTraces(g, broomBody, poker, BROOM_REACH, POKER_LONG);
   const meshes = ledger.mugs.map(() => buildMug(kit));
 
   let keeper: Keeper | undefined;
@@ -2178,9 +2184,6 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         // side angled down past his knee into the coals: crouched at it, his boots were in the fire and the poker ran
         // through his thigh, "it goes through his body again")
         const jab = 0.12 * Math.max(0, Math.sin(t * 2.6)) ** 2, [far, high, aside] = POKER_HOLD.stoke, grip = ahead(far + jab, high, aside), point = W(0.6 + 0.1 * Math.sin(t * 0.8), POKER_HOLD.coals, -3.55);
-        // (nothing of his drawn at random while he's out of sight: how far on he is in his work is the page's age, and
-        // his draws moved the rolls of the fight the player was in, so one fight wasn't the same twice: `lab aiheroes`)
-        if (jab > 0.11 && G.arena.room === 'tavern' && Math.random() < 0.3) particles.glow.spawn({ x: point.x, y: point.y + 0.1, z: point.z, vx: (Math.random() - 0.5) * 0.4, vy: 1.2 + Math.random(), vz: (Math.random() - 0.5) * 0.4, life: 0.8, size: 0.03, sizeEnd: 0, color: col(0xffa040, 1.6), colorEnd: col(0x601000, 0.2), gravity: -0.5, drag: 0.6 });
         return { crouch: POKER_HOLD.crouch, bend: POKER_HOLD.bend, look: point, right: { at: grip, held: poker, r: POKER_HANDLE.r, dir: point.clone().sub(grip).normalize(), hooked: true, elbowLow: true } };
       },
     }, drawOutPoker(), walkTo(PLACES.poker), toolStep('poker', false), ...walkBack()],
@@ -4139,6 +4142,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     const back = (unseen || KEEPER_SEEN.byTime || unposed > SEEN_AGAIN.hitch) && unposed > SEEN_AGAIN.after;
     if (back && !watched && !KEEPER_SEEN.cold) liveOn();
     else poseFor(Math.min(unposed, 0.1));
+    spills.step(Math.min(unposed, 0.1));
+    if (G.arena.room === 'tavern') traces(holding, unposed);
     posedAt.set(me.x, 0, me.z);
     unposed = 0;
     unseen = false;
@@ -4202,7 +4207,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       // round 7)
       padDress.towel = { geometry: towelPadGeometry(), material: (keeper!.rag as Mesh<Geometry, Material>).material };
       dressPad();
-      g.add(...Object.values(streams), broom, poker, pad, water, suds, ...meshes);
+      g.add(...Object.values(streams), broom, poker, pad, spills.rings, water, suds, ...meshes);
       leanBroom();
       leanPoker();
       for (const m of ledger.mugs) drawMug(m);
@@ -4231,6 +4236,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       tellGuests(dt);
     },
     keeper: () => keeper,
+    atWork() {
+      if (holding === 'poker') return 'hearth';
+      if (holding === 'broom') return 'sweep';
+      if (pad.scale.x > 0.5 && pad.position.y < BAR.top) return 'table';
+      if (step?.name === 'check cask' || step?.name === 'check stock') return 'cellar';
+      return null;
+    },
     orderAtSeat(brew) {
       if (!keeper || offDuty('bertram') || !G.player.sitting.guided || service.forHero(myId())) return false;
       if (!isGuest()) return reserve(myId(), brew);

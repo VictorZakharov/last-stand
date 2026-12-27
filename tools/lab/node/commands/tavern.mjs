@@ -23,11 +23,12 @@ export default {
   options: {
     film: {
       kind: 'list',
-      choices: ['aisle', 'barWipe', 'carry', 'turn', 'sweepOff', 'sidle', 'bottles', 'setOff', 'poker', 'takeBroom', 'putBroom', 'takeMug', 'shelveMug', 'slideMug', 'tableMug', 'gap', 'eyesDrink'],
+      choices: ['aisle', 'barWipe', 'carry', 'chores', 'turn', 'sweepOff', 'sidle', 'bottles', 'setOff',
+        'poker', 'takeBroom', 'putBroom', 'takeMug', 'shelveMug', 'slideMug', 'tableMug', 'gap', 'eyesDrink'],
       usage: 'a,b',
       help: 'record each named move as a normal-speed MP4 (ffmpeg): a wipe, a long-table pickup, turns, his sweep broken '
         + 'off, his step along the bar, the bottles looked over, a walk begun, the poker put back, and the hero\'s ale '
-        + 'through his eyes',
+        + 'through his eyes. chores shows the spills, broom and poker close up',
     },
     finest: { kind: 'switch', help: 'with --film: him in his finest, as close to on High' },
     canary: { kind: 'switch', help: 'the ale made a cast he may walk through, which must be caught' },

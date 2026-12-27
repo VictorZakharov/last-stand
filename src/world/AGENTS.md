@@ -180,6 +180,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   thousand triangles were drawn from every stand. In 12 m cells (the hall's width) none lay wholly behind the hall.
 - `studyBooks.ts`: the library's four reading tables (furniture: no study's book lies on one) and the study's books (one closed and one open a hero, four), built with its room from the room's own book models (its programs the shelves'), shown in its warm-up: [`docs/agents/insights.md`](../../docs/agents/insights.md). `lab insights` walks to every book a study lights.
 - `stumpPool.ts`: the forest and the Patch build measure the same sculpts between 0.3 and 0.5 m up for girth and over all vertices for height. Keep their seeds independent of the run. The Patch room uses these measurements before it needs any triangles. The browser and native worker still build their full pool.
+- `tavernChores.ts` and `tavernSpills.ts` read the posed broom, poker, towel and mug ledger. Keep effects cosmetic and local so a guest sees them without changing the keeper's network state. `lab tavern --film chores --ab` records his work in the room.
 - `tavernKeeper.ts` takes the clean mug nearest the tap for Wordwatch. Leave the empty pickup longer than
   delivery. The swinging hand has to clear the rim first. Rushing that reach put his fingers 13 mm through
   the wood. Check both sides with `lab wordwatch --service`. A hand can also hover when every clearance
