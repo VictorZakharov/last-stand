@@ -138,7 +138,11 @@ export function washing(node: Node, mats: CastleMats, y: number): void {
 /** Perrin's desk with his ledger open on it, his ink, his rolls and what he copies from: its top at y, he's at +z. */
 export function writingDesk(node: Node, mats: CastleMats, y: number): void {
   desk(node, mats, 2.0, 0.95, y);
-  openBook(node, mats, 0.6, 0.42, 0, y + 0.003, 0.2);
+  const spread = openBook(node, mats, 0.6, 0.42, 0, y + 0.003, 0.2);
+  if (import.meta.env.DEV) {
+    spread.name = 'riders register';
+    keepApart(spread);
+  }
   rolls(node, mats, -0.68, y + 0.002, -0.3, 8, 0.34);
   bookPile(node, mats, 0.72, y + 0.002, -0.24, 3, 6);
   sheetOf(node, mats, 'letter', 0.2, 0.28, -0.52, y + 0.003, 0.2, 0.3);

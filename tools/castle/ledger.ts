@@ -1,0 +1,85 @@
+import { Raycaster, Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
+
+/** Follow the nib against the page triangles, including a return to the next line. */
+export function ledger(desk: Node, pen: Node, paper: Node) {
+  const at = new Vec3(), down = new Vec3(0, -1, 0), ray = new Raycaster();
+  let low = Infinity, high = -Infinity, written = 0, touched = 0, lift = 0;
+  let dipped = 0, first = Infinity, second = Infinity, inkHeight = Infinity;
+  const leaf = desk.getObjectByName('turning leaf')! as Mesh;
+  const vertices = leaf.geometry.attributes.position;
+  let corner = -1;
+  for (let i = 0; i < vertices.count; i++) {
+    if (Math.abs(vertices.getX(i) - 0.15) < 0.001 && vertices.getZ(i) < -0.209) corner = i;
+  }
+  if (corner < 0) throw new Error('Missing grip point along edge of leaf');
+  const pinch = ['index', 'thumb'].map(digit => desk.getObjectByName('left ' + digit + ' fingertip')!);
+  const edge = new Vec3(), size = new Vec3();
+  let miss = 0, missedAt = '', carried = 0, pageLift = 0, start = 0, finish = 0;
+  let traced = 0, smooth = 0, traceMiss = 0, smoothMiss = 0, seated = 0, height = 0;
+  const middle = desk.getObjectByName('left middle fingertip')!;
+  function sample() {
+    const { action, phase } = desk.userData;
+    pen.localToWorld(at.set(0, 0.16, 0));
+    if (action === 'write') {
+      ray.set(at.addScaledVector(down, -0.1), down);
+      const gap = (ray.intersectObject(paper)[0]?.distance ?? Infinity) - 0.1;
+      if (phase > 0.45 && phase < 0.55) lift = Math.max(lift, gap);
+      if ((phase > 0.1 && phase < 0.41) || (phase > 0.6 && phase < 0.91)) {
+        written++;
+        if (Math.abs(gap) < 0.004 && pen.visible) touched++;
+        low = Math.min(low, gap);
+        high = Math.max(high, gap);
+        if (phase < 0.5) first = Math.min(first, at.z);
+        else second = Math.min(second, at.z);
+      }
+    }
+    if (action === 'dip' && Math.hypot(at.x - 11.77, at.z - 6.69) < 0.021) {
+      inkHeight = Math.min(inkHeight, at.y);
+      if (at.y <= 0.964 && at.y > 0.943) dipped++;
+    }
+    if (action === 'turnPage' && phase >= 0.23 && phase <= 0.77 && leaf.visible) {
+      carried++;
+      leaf.localToWorld(edge.set(vertices.getX(corner), vertices.getY(corner), vertices.getZ(corner)));
+      if (phase < 0.25) start = edge.x;
+      if (phase > 0.75) finish = edge.x;
+      pageLift = Math.max(pageLift, edge.y);
+      for (const finger of pinch) {
+        finger.localToWorld(at.set(0, -finger.userData.length, 0));
+        const error = Math.abs(at.distanceTo(edge) - finger.userData.radius * size.setFromMatrixScale(finger.matrixWorld).x);
+        if (error > miss) {
+          miss = error;
+          missedAt = finger.name + ' at ' + phase.toFixed(2);
+        }
+      }
+    }
+    if (action === 'turnPage' && (phase < 0.2 || phase > 0.8) && leaf.visible) {
+      // Cast just inside the last triangle, avoiding roundoff on its boundary.
+      leaf.localToWorld(edge.set(vertices.getX(corner), vertices.getY(corner), vertices.getZ(corner) + 0.002));
+      ray.set(edge.addScaledVector(down, -0.1), down);
+      height = Math.max(height, Math.abs((ray.intersectObject(paper)[0]?.distance ?? Infinity) - 0.1));
+      seated++;
+    }
+    if (action === 'trace' || action === 'smooth') {
+      const tip = action === 'trace' ? pinch[0] : middle;
+      tip.localToWorld(at.set(0, -tip.userData.length, 0));
+      ray.set(at.addScaledVector(down, -0.1), down);
+      const gap = Math.abs((ray.intersectObject(paper)[0]?.distance ?? Infinity) - 0.1 - tip.userData.radius * size.setFromMatrixScale(tip.matrixWorld).x);
+      if (action === 'trace') {
+        traced++;
+        traceMiss = Math.max(traceMiss, gap);
+      } else {
+        smooth++;
+        smoothMiss = Math.max(smoothMiss, gap);
+      }
+    }
+  }
+  function report(measured: string[], faults: string[]) {
+    measured.push(`Ledger nib ${touched}/${written}, gap ${low.toFixed(3)} to ${high.toFixed(3)}, lift ${lift.toFixed(3)}, lines ${(second - first).toFixed(3)}, dip ${dipped} at ${inkHeight.toFixed(3)}`);
+    if (written < 80 || written !== touched || lift < 0.018 || !Number.isFinite(lift) || second - first < 0.012 || dipped < 10) faults.push('Nib missed line or ink');
+    measured.push(`Ledger page ${carried} frames, ${start.toFixed(3)} to ${finish.toFixed(3)}, high ${pageLift.toFixed(3)}, miss ${miss.toFixed(3)} ${missedAt}`);
+    if (carried < 60 || start < 11.53 || finish < 11.2 || finish > 11.27 || pageLift < 1.049 || miss > 0.01) faults.push('Page slipped from left hand');
+    measured.push(`Ledger flat ${seated} gap ${height.toFixed(3)}, smooth ${smooth} gap ${smoothMiss.toFixed(3)}, trace ${traced} gap ${traceMiss.toFixed(3)}`);
+    if (seated < 50 || height > 0.004 || traced < 120 || smooth < 120 || smoothMiss > 0.007 || traceMiss > 0.007) faults.push('Page not flat against hand or book');
+  }
+  return { sample, report };
+}

@@ -172,6 +172,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   kettlerim: { from: [-14.8, 1.58, 6.98], to: [-15.01, 1.02, 6], fov: 46 },
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
   kitchenback: { from: [-15.2, 2.6, 2.8], to: [-9.6, 1, 8.4], fov: 66 },
+  ledger: { from: [12.24, 1.82, 5.99], to: [11.44, 1.1, 6.89], fov: 42 },
+  ledgeredge: { from: [12.41, 1.119, 6.58], to: [11.47, 0.978, 6.7], fov: 34 },
   landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70, stands: LANDING },
   linen: above([9.63, 1.79, -3.26], [10.4, 1.08, -4.42], 38),
   linenedge: above([11.47, 1.25, -3.95], [10.4, 0.98, -4.25], 35),

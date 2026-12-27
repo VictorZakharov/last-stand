@@ -1,5 +1,5 @@
 // The keep's books: shut, piled, and open at a page.
-import { Node, Vec3 } from '../../engine/api/index.ts';
+import { Node, Vec3, type Mesh } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
 import { Laid } from './eased';
@@ -28,7 +28,7 @@ function shutBook(node: Node, mats: CastleMats, wide: number, thick: number, dee
 }
 
 /** A loose leaf lifted from the gutter. Each face samples its half of the illuminator's spread. */
-export function turningLeaf(parent: Node, mats: CastleMats, wide: number, deep: number): Node {
+export function turningLeaf(parent: Node, mats: CastleMats, wide: number, deep: number, fromRight = false): Node {
   const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED.pages);
   const laid = new Laid();
   for (const side of [1, -1]) {
@@ -36,7 +36,7 @@ export function turningLeaf(parent: Node, mats: CastleMats, wide: number, deep: 
     for (let k = 0; k <= 8; k++) {
       const t = k / 8, bow = Math.sin(Math.PI * t) * 0.012;
       const normal = V(-side * Math.cos(Math.PI * t) * 0.038 / wide, side, 0).normalize();
-      const u = (u0 + u1 + side * t * (u1 - u0)) / 2;
+      const u = (u0 + u1 + (fromRight ? -side : side) * t * (u1 - u0)) / 2;
       const line = [laid.corner(V(t * wide, bow, deep / 2), normal, u, v1),
         laid.corner(V(t * wide, bow, -deep / 2), normal, u, v0)];
       if (edge.length) laid.quad(edge[0], edge[1], line[1], line[0], V(0, side, 0));
@@ -61,14 +61,16 @@ export function bookPile(node: Node, mats: CastleMats, x: number, y: number, z: 
   }
 }
 
+/** Height of an open page at a fraction of its width out from the gutter. */
+export const swell = (share: number): number => 0.007 + 0.03 * Math.sin(Math.min(1, share * 1.35) * Math.PI * 0.72) * (1 - share * 0.55);
+
 /** An open book lying at y (read from +z), `wide` across both its pages, a ribbon between them. */
 export function openBook(node: Node, mats: CastleMats, wide: number, deep: number, x: number, y: number, z: number, turn = 0,
-  leaves: 'pages' | 'letter' = 'pages'): void {
+  leaves: 'pages' | 'letter' = 'pages'): Mesh {
   const book = framed(node, x, y, z, turn);
   board(book, wide + 0.02, 0.006, deep + 0.016, 0, 0, 0, mats.leather, { ease: 0.002 });
   const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED[leaves]);
   const steps = 7;
-  const swell = (share: number): number => 0.007 + 0.03 * Math.sin(Math.min(1, share * 1.35) * Math.PI * 0.72) * (1 - share * 0.55);
   const [pages, edges] = [new Laid(), new Laid()];
   for (const side of [-1, 1]) {
     let before: number[] = [];
@@ -93,8 +95,9 @@ export function openBook(node: Node, mats: CastleMats, wide: number, deep: numbe
     edges.quad(edges.corner(V(far, 0.005, -deep / 2), way, 0, 0), edges.corner(V(far, 0.005, deep / 2), way, 0, 0), edges.corner(V(far, high, deep / 2), way, 0, 0),
       edges.corner(V(far, high, -deep / 2), way, 0, 0), way);
   }
-  add(book, pages.geometry(), mats.painted);
+  const spread = add(book, pages.geometry(), mats.painted);
   fine(add(book, edges.geometry(), mats.page));
   bent(book, [V(0.004, 0.012, -deep / 2 + 0.01), V(0.006, 0.013, 0), V(0.004, 0.012, deep / 2), V(0.012, -0.004, deep / 2 + 0.03),
     V(0.02, -0.03, deep / 2 + 0.034)], 0.003, mats.madder, 8, 4);
+  return spread;
 }

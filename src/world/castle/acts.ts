@@ -341,25 +341,21 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     feather(plume, mats, [V(-0.02, 0, 0), V(0.09, 0.006, 0), V(0.18, 0.022, 0), V(0.27, 0.052, 0)], 0.017);
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
     const write = guide(body, hands.R, quill, 0.004);
-    const leaf = turningLeaf(body.root, mats, inside ? 0.295 : 0.246, inside ? 0.41 : 0.35);
+    const leaf = turningLeaf(body.root, mats, inside ? 0.3 : 0.246, inside ? 0.42 : 0.35, inside);
+    if (id === 'chronicler') return (_t, _speed, _deed, _dt, { action }) => {
+      // Register seats the quill and sheet at the desk. Outside, he inspects the point by the window.
+      leaf.visible = action === 'turnPage';
+      quill.visible = action === 'inspect';
+      if (quill.visible) write(0.25, 0.94, 0.25);
+    };
     const scale = body.root.scale.y;
-    leaf.position.set(0, (inside ? 0.926 : 0.933) / scale, (inside ? 0.7 : 0.64) / scale);
-    const ink = V(-0.37, 0.963, 0.61).multiplyScalar(1 / scale), nib = new Vec3();
+    leaf.position.set(0, 0.933 / scale, 0.64 / scale);
     const pen: Carry = (_t, _speed, deed, _dt, { action, u }) => {
-      quill.visible = deed === 'ledger' || action === 'dip' || action === 'read' || (inside && action === 'inspect');
+      quill.visible = deed === 'ledger' || action === 'read';
       leaf.visible = action === 'turnPage';
       if (leaf.visible) leaf.rotation.z = u * Math.PI;
-      if (quill.visible) {
-        if (action === 'dip') {
-          for (let pass = 0; pass < 3; pass++) {
-            body.root.worldToLocal(quill.getWorldPosition(nib)).sub(ink);
-            write(-nib.x, -nib.y, -nib.z);
-          }
-        } else if (action === 'inspect') write(0.25, 0.94, 0.25);
-        else write(0.35, -1, 0.39);
-      }
+      if (quill.visible) write(0.35, -1, 0.39);
     };
-    if (id === 'chronicler') return pen;
     const stamp = gripped(j.handR, hands.R, 0.017, 0.2);
     stamp.name = 'signet';
     put(stamp, shapes.cylinder(0.017, 0.018, 0.142, 10), mats.timber);

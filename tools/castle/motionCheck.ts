@@ -16,6 +16,7 @@ import { clearance } from './blade';
 import { breadWork } from './bread';
 import { Gestures } from './gestures';
 import { Grooming } from './grooming';
+import { ledger } from './ledger';
 import { followLinen } from './linen';
 
 /** the day's step (s) */
@@ -477,6 +478,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   let cost = 0;
   const scene = countsOf(room.group);
   const desk = named(inside ? 'castle chronicler' : 'castle castellan');
+  const writing = inside && ledger(desk, pen, named('riders register'));
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
   const roller = inside ? named('rolling pin') : null;
@@ -509,6 +511,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     const action = work.userData.action;
     if (inside) {
       laundry!.sample();
+      if (writing) writing.sample();
       bread!.sample();
       if (action === 'season' && work.userData.phase > 0.2 && work.userData.phase < 0.3) {
         salt!.localToWorld(point.set(0, 0.061, 0));
@@ -640,6 +643,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   faults.push(...incorrect);
   laundry?.report(measured, faults);
+  if (writing) writing.report(measured, faults);
   bread?.report(measured, faults);
   if (turned < 3) faults.push('Page failed to turn');
   if (inside) {

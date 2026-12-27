@@ -27,6 +27,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   from the initial point as well as floor height. Scaling the whole horse slid the hooves sideways on the floor.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked
   over the middle, his knees bent in the air.
+- `ledger.ts` tests both lines against the printed triangles and follows the near edge of the moving page
+  between the thumb and index pads. Cast 2 mm inside the sheet for flatness. The exact edge sometimes
+  falls outside the last triangle after the world transform. Use `--keep ledgeredge` to see nib height.
 - `linen.ts` interrupts a lift and a pin transfer for a second apiece. Check the return for the pin on the next
   visit. A check ending with the first folded sheet missed the return through the wood.
 - `motion` reads each tool through the first strokes, including two shield contacts per recruit and

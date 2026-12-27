@@ -29,6 +29,7 @@ import type { Horse } from './horse';
 import { Kettle } from './kettle';
 import { Linen } from './linen';
 import type { CastleMats } from './mats';
+import { Register } from './register';
 import { Routine } from './routine';
 import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
 import { NAPKIN } from './serving';
@@ -78,6 +79,7 @@ class Walker {
   private readonly linen?: Linen;
   private readonly bread?: Bread;
   private readonly kettle?: Kettle;
+  private readonly register?: Register;
   private detour: Stop[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -96,6 +98,7 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
+    if (id === 'chronicler') this.register = new Register(body);
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
       this.kettle = new Kettle(built.group, built.mats);
@@ -202,7 +205,8 @@ class Walker {
         [at.x, at.z] = LANDING.at;
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
-    const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied;
+    const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
+      || this.register?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
@@ -329,7 +333,9 @@ class Walker {
     }
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
+    doing.gripped = false;
     const baking = this.bread?.reach(body, routine, doing, dt);
+    const writing = this.register?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
     if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     body.pose(dt, t + this.up, doing, true);
@@ -341,6 +347,7 @@ class Walker {
       this.kettle?.hand(body, routine);
     }
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
+    if (writing) this.register!.write(body, routine);
     if (speaks) this.tellWhere();
   }
 
