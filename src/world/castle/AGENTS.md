@@ -416,7 +416,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `room.ts`: the third-person camera is held by `room.camera`, a wall of its own: the ring, the keep, the roofs and the forge's
   hood are `'beyond'` parts there, which stop the camera and nothing else. Without them it went into the keep's shell and
   looked out through its door. After a change to what's built, run `lab castlecamera` (42 stands, 11 of them on the roof, 168 views).
-- `room.ts`: by day the grade takes the light through the eyes as it does over the shoulder (`BiomeLook.eyes`). Up on the roof
+- `room.ts`, `shellShown.ts`: the grade takes the light through the eyes as it does over the shoulder (`BiomeLook.eyes`), in the lit keep at any hour. Up on the roof
   the bright sky filled the first person's frame and a grey veil lay over it. `lab light --eye` reads both.
 - `room.ts`: the air is clearer here than in the hollow (`CLEAR_TO`), or the hills over the walls are one pale shape on the sky.
   Give new detail levels a millisecond in play. Even unsuccessful ribbon reductions take time.

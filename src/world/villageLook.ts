@@ -20,7 +20,7 @@ export const NIGHT = {
 export const TWILIGHT = {
   fog: 0xc89a80, sky: [0.16, 0.2, 0.42] as RGB,
   hemi: 0xd8b49a, ground: 0x3a3418, hemiI: 1.0,
-  light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5, eyes: 1,
+  light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5, eyes: 1.25,
 };
 // Keep warm ground bounce under the eaves without filling the whole scene with white light.
 export const NOON = tunable('villageDay', {

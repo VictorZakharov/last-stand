@@ -59,7 +59,7 @@ const ADAPT = { top: [0.35, 0.11], lobby: [0.45, 0.13], third: [1.2, 0.26], firs
  * views look at the sky, which needs their targets as they are.)
  */
 let adaptScale = 1;
-/** How far the targets through the eyes are the third person's (0 to 1), which daylight leaves alone. The eyes' own are for a
+/** How far the targets through the eyes are the third person's (1: the same; over it, past them), which daylight leaves alone. The eyes' own are for a
  *  dark night's effects close up: by day the sky and pale stone alone are over them, and all of a castle in the sun was
  *  pressed into one grey (from the owner: "some issue with color in 1st person, 3rd okay"). */
 let eyesByDay = 0;
