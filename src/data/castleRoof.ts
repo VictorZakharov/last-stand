@@ -72,7 +72,8 @@ export const ROOF_DOORS: { readonly up: Omit<VillageObject, 'room'>; readonly do
   up: { id: 'castleRoofStair', use: 'enter', into: 'castle', comes: { ...ON_ROOF }, at: [IN_WATCH.x, IN_WATCH.z + 0.1], stand: [IN_WATCH.x, IN_WATCH.z + 1.1],
     reach: 1.5, label: 2.4, tall: 2.6, name: CALLED, verb: 'Up to the roof' },
   down: { id: 'castleRoofHatch', use: 'enter', into: 'castleHigh', comes: { x: IN_WATCH.x, z: IN_WATCH.z + 1.4, facing: SOUTH },
-    at: [KEEP.x + HATCH.x, KEEP.z + HATCH.z], stand: [ON_ROOF.x, ON_ROOF.z], reach: 1.7, label: 1.5, tall: 1.2, floor: KEEP_ROOF,
+    // (used at the flight's head, or where he comes out by it he's past its reach)
+    at: [KEEP.x + HATCH.x, KEEP.z + HATCH.z - HATCH.deep + 0.5], stand: [ON_ROOF.x, ON_ROOF.z], reach: 1.7, label: 1.5, tall: 1.2, floor: KEEP_ROOF,
     name: CALLED, verb: 'Down to the watch room' },
 };
 
