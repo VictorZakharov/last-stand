@@ -332,6 +332,12 @@ const PARTS = {
     KEEPER_EDGE.byKnuckles = false;
     if (canary && !day.watch.reachWait.problems().length) day.problems.push('called back canary: his hand held over the mug went unseen');
   },
+  // (called to a game of chess all through his work: his cloth goes with him, or was left spread on the bar)
+  async chesscloth(day, canary) {
+    const { clothAtChess } = await day.host.load('/tools/lab/page/keeperClothAtChess.ts');
+    day.take(await clothAtChess(day, canary));
+    day.watch.forget();
+  },
   brokenoff: (day, canary) => brokenOffHalf(day, canary, 0),
   brokenoffmore: (day, canary) => brokenOffHalf(day, canary, 1),
   // (the mugs heroes leave on the tables cleared (`tables`, `tablesmore`), and ales pushed to each end of the bar
@@ -482,7 +488,7 @@ const PARTS = {
 };
 export const DAY_PARTS = Object.keys(PARTS);
 /** the parts with a planted fault of their own: with `--canary` the watch's other findings are the plant's */
-const PLANTED = new Set(['tasks', 'hops', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'offcask', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
+const PLANTED = new Set(['tasks', 'hops', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'chesscloth', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'offcask', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
 
 /** The bar's and the back counter's tops (room m), as a hand's trail reads them. */
 async function counters(host) {

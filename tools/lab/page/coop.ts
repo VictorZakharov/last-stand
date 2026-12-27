@@ -32,6 +32,7 @@ import { devSteps, type Frame, type Lab } from './lab';
 import type { ServerSeen } from './coopServer';
 import type { AiLevelId } from '../../../src/data/aiHeroes';
 import type { AiHeroesSeen, AiHeroesStep } from './coopAiHeroes';
+import type { KeeperChessSeen, KeeperChessStep } from './coopKeeperChess';
 import type { VersusAfter, VersusStep } from './coopVersus';
 import { watchHeroCost } from './coopCost';
 export { coopHeroCost } from './coopCost';
@@ -138,6 +139,9 @@ export const coopServerSeen = async (): Promise<ServerSeen> => (await serverStep
 /** a step of `ai-heroes` (coopAiHeroes.ts), loaded as it's called as the server's are */
 export const coopAiHeroes = async (_lab: Lab, step: AiHeroesStep): Promise<AiHeroesSeen> =>
   (await import('./coopAiHeroes')).aiHeroesStep(step);
+/** a step of `keeper-chess` (coopKeeperChess.ts), loaded as it's called as the server's are */
+export const coopKeeperChess = async (_lab: Lab, { step }: { step: KeeperChessStep }): Promise<KeeperChessSeen> =>
+  (await import('./coopKeeperChess')).keeperChessStep(step);
 /** a step of `versus` (coopVersus.ts), loaded as it's called as the server's are */
 export const coopVersus = async (lab: Lab, step: VersusStep): Promise<VersusAfter> =>
   (await import('./coopVersus')).versusStep(lab, step);

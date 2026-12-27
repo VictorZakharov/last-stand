@@ -215,6 +215,12 @@ before him, the set-down, and the first person's. The sheet comes in pages (`she
 `--canary` makes the ale a cast he may walk through, which must be caught. In co-op, `coop --scenarios tavern`
 (`commands/coop.md`).
 
+`coop --scenarios keeper-chess` (alone, a pair) has him called to a game of chess in the middle of a wipe, his cloth
+spread on the bar, by the host's hero and then by the guest's. From the frame he's away till he's home the cloth must be
+at his belt on both games and none left on the bar, and once home he must wipe again with it. `--pictures` takes both
+games as he wipes and as he sits at the board (`out/coop/keeper-chess-*.png`); `--canary` leaves the cloth where it was
+as he was called (`KEEPER_RAG.leftBehind`), which must be found on both.
+
 `coop --scenarios tavern-recovery` checks the guest who joins with a mug already held and the holder who disconnects.
 
 **Round 3's additions.** Sat on the bar stool nearest the tap (as `lab sit` lets him sit idle), ale asked from it, its

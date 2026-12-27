@@ -184,6 +184,12 @@ for 24 frames): read that before a guess.
   raised between the two, his hand lagged and the mug went 2 cm in the frame he let it go (`--parts slides`).
 - `tavernKeeper.ts`: he takes his cloth over the cask level with his shoulder (`WIPE_CROSSES`). Level with where the
   cloth had been, his arm ran out of length across him and his palm rode 2.8 cm over the bar beyond it (#1750).
+- `tavernKeeper.ts`: called to a game of chess, his cloth goes to the board at his belt, its whole length
+  (`clothGoesAlong`, run from `always` while he's off duty: his own day, which shows it otherwise, stands still). It
+  stayed as it was when he was called: spread on the bar with nobody by, and none at his belt all game. Its length isn't
+  `gatherRag`'s there: gathered as he walked past the back counter, it was gone from his belt for 26 frames. `lab
+  keeperday --parts chesscloth` (`tools/lab/page/keeperClothAtChess.ts`) calls him at six moments, one as a partner's
+  visitor; `lab coop --scenarios keeper-chess` does it on two games.
 - `tavernKeeper.ts`: the sweep's lane is between two stools, the bar's at (2.72, -0.20) and the small table's at (0.92,
   0.22), so its place (`SWEEP`), its stroke (`across`) and his lean (`bend`) are one choice: moved off one stool, the
   head was in the other. His arm at 98% of its length couldn't bring his fist onto the handle as he readied the broom,
