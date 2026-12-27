@@ -22,6 +22,7 @@ function readArguments(words) {
     else if (words[k] === '--empty') asked.empty = true;
     else if (words[k] === 'motion') asked.motion = true;
     else if (words[k] === 'armour') asked.armour = true;
+    else if (words[k] === 'chancery') asked.chancery = true;
     else if (words[k] === 'grooming') asked.grooming = true;
     else if (words[k] === 'culls') asked.culls = true;
     else if (words[k] === 'fewer') asked.fewer = true;

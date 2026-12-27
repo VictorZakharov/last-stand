@@ -1,0 +1,141 @@
+// Isolde at the castellan's table. Both the nib and the ledger are measured in the ward frame.
+import { PLACES } from '../../data/castle';
+import { groundAt } from '../../data/castlePlan';
+import { Vec3, type Node } from '../../engine/api/index.ts';
+import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { clamp, smooth } from '../../util';
+import { keepApart } from '../rooms';
+import { swell } from './bound';
+import { DESK } from './castellan';
+import type { Body, Doing } from './folk';
+import { restOn } from './handwork';
+import { twoLines } from './register';
+import type { Routine } from './routine';
+
+const x = PLACES.table.x + 0.38, z = PLACES.table.z + DESK.out + 0.2;
+const y = groundAt(PLACES.table.x, PLACES.table.z) + DESK.top;
+const spot = ([across, out]: readonly [number, number], height: number) =>
+  new Vec3(PLACES.table.x + across, y + height, PLACES.table.z + DESK.out + out);
+const ink = spot(DESK.ink, 0.05), base = spot(DESK.seal, 0), wax = spot(DESK.wax, 0.011);
+const ease = (n: number) => smooth(clamp(n, 0, 1));
+const vertical = new Vec3(0, -1, 0), parked = new Vec3(0.16, -1, 0.19).normalize();
+const writing = new Vec3(-0.35, -1, -0.39).normalize();
+const up = new Vec3(0, 1, 0), forward = new Vec3(0, 0, -1);
+
+export class Orders {
+  private readonly pen: Node;
+  private readonly seal: Node;
+  private readonly wax: Node;
+  private readonly star: Node;
+  private readonly gaze = new Vec3();
+  private readonly release = new Vec3();
+  private tool?: Node;
+  private radius = 0;
+  occupied = false;
+  private readonly point = new Vec3();
+  private readonly axis = new Vec3();
+  private readonly elbow = new Vec3(0.3, 0.22, 1);
+  private readonly offset = new Vec3();
+  private readonly wrist = new Vec3();
+  private readonly left = new Vec3();
+  private readonly surface = { at: new Vec3(x - 0.125, y + swell(0.5), z + 0.104), normal: up };
+
+  constructor(body: Body, ward: Node) {
+    this.pen = body.root.getObjectByName('writing quill')!;
+    this.seal = body.root.getObjectByName('signet')!;
+    this.wax = ward.getObjectByName('sealing wax')!;
+    this.star = ward.getObjectByName('pressed star')!;
+    for (const tool of [this.pen, this.seal]) {
+      ward.add(tool);
+      keepApart(tool);
+      tool.scale.setScalar(body.root.scale.y);
+    }
+    this.park();
+  }
+
+  private park(): void {
+    this.pen.position.copy(ink).addScaledVector(parked, -0.16 * this.pen.scale.y);
+    this.pen.quaternion.setFromUnitVectors(up, parked);
+    this.seal.position.copy(base).addScaledVector(vertical, -0.084 * this.seal.scale.y);
+    this.seal.quaternion.setFromUnitVectors(up, vertical);
+  }
+
+  reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
+    if (this.occupied) this.park();
+    this.occupied = false;
+    if (action !== 'write' && action !== 'read' && action !== 'stamp') {
+      return false;
+    }
+    const { axis, point, offset, wrist, elbow, gaze } = this;
+    doing.lean = 0.39;
+    doing.turn = 0.08;
+    doing.look = gaze;
+    this.tool = action === 'stamp' ? this.seal : this.pen;
+    const stamping = this.tool === this.seal;
+    this.radius = stamping ? 0.017 : 0.004;
+    if (action === 'write') {
+      twoLines(point, u, x, y, z, 0.25);
+      axis.copy(writing);
+      if (u < 0.088) {
+        const pick = ease((u - 0.048) / 0.04);
+        point.lerp(ink, 1 - pick).y += 0.079 * Math.sin(Math.PI * pick);
+        axis.lerp(parked, 1 - pick).normalize();
+        if (!pick) this.tool = undefined;
+      }
+      gaze.copy(point);
+      this.wax.scale.set(0.84, 1.5, 0.84);
+      this.star.visible = false;
+    } else if (action === 'read') {
+      // Set the nib back in the ink. Check the totals before moving to the signet.
+      twoLines(point, 1, x, y, z, 0.25);
+      const put = ease(u / 0.32);
+      point.lerp(ink, put).y += 0.097 * Math.sin(Math.PI * put);
+      axis.copy(writing).lerp(parked, put).normalize();
+      gaze.set(x + 0.146 * Math.cos(u * Math.PI * 3), y, z + 0.085);
+      if (u > 0.32) this.tool = undefined;
+    } else {
+      const over = ease((u - 0.16) / 0.22) * ease((0.84 - u) / 0.22);
+      const lift = ease((u - 0.085) / 0.132) * ease((0.915 - u) / 0.132);
+      const press = ease((u - 0.31) / 0.118) * ease((0.69 - u) / 0.118);
+      point.copy(base).lerp(wax, over).y += 0.123 * lift * (1 - press);
+      axis.copy(vertical);
+      gaze.copy(wax);
+      doing.lean += 0.075 * over;
+      const force = ease((u - 0.402) / 0.026);
+      this.wax.scale.set(0.84 + 0.16 * force, 1.5 - 0.5 * force, 0.84 + 0.16 * force);
+      this.star.visible = u > 0.584;
+      if (u < 0.08 || u > 0.92) this.tool = undefined;
+    }
+    this.occupied = !!this.tool;
+    elbow.set(stamping ? -0.32 : 0.3, 0.22, 1);
+    fistReach(body.hands.R, axis, elbow, this.radius, offset);
+    wrist.copy(point).addScaledVector(axis, -(stamping ? 0.084 : 0.16) * body.root.scale.y).sub(offset);
+    if (action === 'read') wrist.y += 0.085 * ease((u - 0.33) / 0.19);
+    if (stamping) {
+      const approach = ease(u / 0.08);
+      if (approach < 1) {
+        fistReach(body.hands.R, parked, elbow.set(0.3, 0.22, 1), 0.004, offset);
+        wrist.lerp(this.release.copy(this.pen.position).sub(offset), 1 - approach);
+      }
+      wrist.y += 0.085 * (1 - approach + ease((u - 0.92) / 0.08));
+    }
+    doing.right = body.root.worldToLocal(wrist);
+    const scale = body.root.scale.y * body.hands.L.vis.scale.x;
+    this.left.copy(this.surface.at).y += 0.043 * scale;
+    this.left.z += 0.104 * scale;
+    doing.left = body.root.worldToLocal(this.left);
+    doing.gripped = true;
+    return true;
+  }
+
+  hands(body: Body): void {
+    const { tool, axis, elbow, radius } = this;
+    if (tool) {
+      tool.quaternion.setFromUnitVectors(up, axis);
+      hold(body.hands.R, axis, radius, elbow);
+      seatHeld(body.hands.R, tool, radius);
+      body.j.handR.localToWorld(tool.position);
+    }
+    restOn(body.hands.L, forward, this.surface);
+  }
+}

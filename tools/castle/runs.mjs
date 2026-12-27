@@ -146,11 +146,12 @@ async function pictures(run) {
   const { asked, browser, say } = run;
   if (asked.film && asked.views.some(name => name.includes('@'))) throw new Error('Film with --at');
   const query = `${asked.keep ? '&place=keep' : ''}${asked.empty ? '&empty=1' : ''}`;
-  const { page, errors } = await pageAt(run, asked.armour || asked.grooming ? '&check=1' : query, asked.size);
+  const isolated = asked.armour || asked.chancery || asked.grooming;
+  const { page, errors } = await pageAt(run, isolated ? '&check=1' : query, asked.size);
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk, task } = asked;
-  if (asked.armour || asked.grooming || asked.motion || asked.culls || asked.fewer) {
-    const mode = ['armour', 'grooming', 'motion', 'culls', 'fewer'].find((name) => asked[name]);
+  if (isolated || asked.motion || asked.culls || asked.fewer) {
+    const mode = ['armour', 'chancery', 'grooming', 'motion', 'culls', 'fewer'].find((name) => asked[name]);
     const result = await page.evaluate(([mode, names, state]) => (
       mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
     ), [mode, views, { hour, at }]).catch((error) => {

@@ -16,6 +16,16 @@ const up = new Vec3(0, 1, 0);
 const radius = 0.004;
 const forward = new Vec3(0, 0, -1);
 
+/** Two lines on the right leaf, lifting the point before returning to the left margin. */
+export function twoLines(nib: Vec3, u: number, x: number, y: number, z: number, width: number): void {
+  const back = ease((u - 0.42) / 0.16);
+  const run = ease((u - 0.05) / 0.37) - back + ease((u - 0.58) / 0.37);
+  const across = width * (0.22 + (0.154 / 0.3) * run);
+  const down = 0.083 + 0.026 * back + 0.003 * Math.sin(TAU * 26 * u);
+  const raise = Math.sin(back * Math.PI) * 0.039 + 0.029 * (1 - ease(u / 0.05) + ease((u - 0.95) / 0.05));
+  nib.set(x + across, y + swell(across / width) + raise, z + down);
+}
+
 export class Register {
   private readonly pen: Node;
   private readonly leaf: Mesh;
@@ -76,12 +86,7 @@ export class Register {
     doing.turn = 0.08;
     doing.look = nib;
     if (action === 'write') {
-      const back = ease((u - 0.42) / 0.16);
-      const run = ease((u - 0.05) / 0.37) - back + ease((u - 0.58) / 0.37);
-      const across = 0.066 + 0.154 * run;
-      const down = 0.083 + 0.026 * back + 0.003 * Math.sin(TAU * 26 * u);
-      const raise = Math.sin(back * Math.PI) * 0.039 + 0.029 * (1 - ease(u / 0.05) + ease((u - 0.95) / 0.05));
-      nib.set(x + across, 0.893 + swell(across / 0.3) + raise, z + 0.2 + down);
+      twoLines(nib, u, x, 0.893, z + 0.2, 0.3);
       axis.set(-0.35, -1, -0.39).normalize();
     } else if (action === 'dip') {
       // Cross the bronze lip above it, then lower the nib vertically into the ink.

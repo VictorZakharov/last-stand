@@ -138,7 +138,7 @@ export function candelabrum(node: Node, mats: CastleMats): void {
 }
 
 /** A thing painted flat on the sheet, lying on a table at y, turned `turn`, its corners a little up. */
-export function sheetOf(node: Node, mats: CastleMats, what: Painted, wide: number, deep: number, x: number, y: number, z: number, turn = 0): void {
+export function sheetOf(node: Node, mats: CastleMats, what: Painted, wide: number, deep: number, x: number, y: number, z: number, turn = 0): Mesh {
   const { u0, v0, u1, v1 } = patchIn(PAPER_SHEET, PAINTED[what]);
   const made = shapes.plane(wide, deep, 4, 4).rotateX(-Math.PI / 2);
   const { uv, position } = made.attributes;
@@ -150,6 +150,7 @@ export function sheetOf(node: Node, mats: CastleMats, what: Painted, wide: numbe
   made.computeVertexNormals();
   const mesh = fine(add(node, made, mats.painted, x, y + 0.002, z));
   mesh.rotation.y = turn;
+  return mesh;
 }
 
 /** A round shield, its face to +z: domed and painted, an iron rim nailed round it and a boss in its middle. */

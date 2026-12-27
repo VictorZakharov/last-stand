@@ -26,6 +26,7 @@ import type { Room } from '../../src/world/rooms';
 import { villageDaylight } from '../../src/world/villageLook';
 import { webGpuPixels } from '../lab/page/pixels';
 import { armour } from './armour';
+import { chancery } from './chancery';
 import { checkPlace, type Checked, type Half } from './checks';
 import { instanceSets, placeCounts } from './counts';
 import { cullCheck, type Culled } from './cullCheck';
@@ -378,7 +379,7 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  armour, culls, fewer, grooming, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
+  armour, chancery, culls, fewer, grooming, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

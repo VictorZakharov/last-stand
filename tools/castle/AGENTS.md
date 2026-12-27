@@ -22,6 +22,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   both closed fists on the way up and down and check the resting barrel against the wrists on the walk back.
   A height range alone passed a roller tilted by fifteen degrees and fingers 86 mm into the dough.
   Cast against the actual mesh for the seam. It rises 17 mm above the ellipsoid before the final press.
+- `chancery.ts` casts down into the actual book, loose orders and wax. Height alone passed with the
+  seal nowhere over the letter. Interrupt both tools before they settle. Check the whole ward too, so
+  the next pickup after a walk is measured. Use `orders` for the reach and `ink` for the near details.
 - `gestures.ts` checks the guard's elbow and seven points down the forearm against a padded chest ellipse.
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after

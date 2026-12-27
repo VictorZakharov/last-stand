@@ -13,6 +13,7 @@ import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
 import { swordWork } from './armour';
+import { paperwork } from './chancery';
 import { clearance } from './blade';
 import { breadWork } from './bread';
 import { Gestures } from './gestures';
@@ -333,9 +334,12 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (frame === 89) for (const node of watch) node.userData.rehearse = true;
     const tip = pen.localToWorld(new Vec3(0, 0.16, 0));
     const [across, deep] = inside ? [tip.x, tip.z] : fromFrame(PLACES.table, tip.x, tip.z);
-    record('nib height', tip.y - ground);
-    record('nib across', across);
-    record('nib depth', deep);
+    // Isolde starts by taking the quill out of its pot to the right of her book.
+    if (inside || frame >= 23) {
+      record('nib height', tip.y - ground);
+      record('nib across', across);
+      record('nib depth', deep);
+    }
     // (a guard's body is at its own floor's height, and a bow's end stands by his foot as a spear's)
     record('spear foot', spear.getWorldPosition(new Vec3()).y - guard.position.y);
     if (inside) {
@@ -491,6 +495,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   let cost = 0;
   const scene = countsOf(room.group);
   const desk = named(inside ? 'castle chronicler' : 'castle castellan');
+  const orders = inside ? null : paperwork(room.group);
   const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh);
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
@@ -508,8 +513,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   room.group.traverse(n => { if (n.name === 'bucket stream') bucketStreams.push(n); });
   const poured = new Set<Node>();
   const point = new Vec3(), target = new Vec3();
-  let dip = Infinity, feed = Infinity, seal = Infinity, lift = 0, turned = 0;
-  let rolled = 0, stamped = false;
+  let dip = Infinity, feed = Infinity, lift = 0, turned = 0;
+  let rolled = 0;
   const incorrect = new Set<string>();
   for (let frame = 0; frame < ROUND * 30; frame++) {
     const before = performance.now();
@@ -598,12 +603,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       }
     } else {
       grooming!.sample();
-      if (desk.userData.action === 'inspect' && pen.visible) incorrect.add('Quill in hand inspecting keys');
-      if (desk.userData.action === 'stamp') {
-        const stamp = named('signet', desk);
-        stamped ||= stamp.visible;
-        seal = Math.min(seal, stamp.localToWorld(point.set(0, 0.084, 0)).y - ground);
-      }
+      orders!.sample();
       if (oats!.visible) {
         oats!.getWorldPosition(point);
         sorrel!.localToWorld(target.set(-0.027, -0.357, 0.466));
@@ -677,12 +677,12 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     range('roller height', 0.739, 1.16, 0.32);
   } else {
     grooming!.check(measured, faults);
+    orders!.report(measured, faults);
     measured.push('Blade above shield plane ' + nearest.toFixed(3) + ' m, ' + atStrike);
     if (!atStrike || nearest < 0.015) faults.push('Blade through shield ' + atStrike);
-    measured.push('Oats to muzzle ' + feed.toFixed(3) + ' m, signet height ' + seal.toFixed(3)
+    measured.push('Oats to muzzle ' + feed.toFixed(3)
       + ' m, shoe lift ' + lift.toFixed(3) + ' m, buckets tipped ' + poured.size);
     if (!(feed < 0.055)) faults.push('Feed out of reach');
-    if (!stamped || !(seal >= 0.918 && seal < 0.974)) faults.push('Signet off page');
     if (!(lift > 0.1)) faults.push('Shoe stayed on anvil');
     if (poured.size !== 2) faults.push('Pails stayed full');
   }

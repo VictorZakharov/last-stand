@@ -7,7 +7,7 @@ export const PAINTED = {
   star: [0, 0, 170, 170], quarters: [170, 0, 170, 170], bars: [340, 0, 172, 170],
   pages: [0, 170, 256, 172], letter: [256, 170, 100, 172], chart: [356, 170, 156, 172],
   globe: [0, 342, 340, 170], cards: [340, 342, 172, 170],
-  music: [0, 512, 118, 172],
+  music: [0, 512, 118, 172], orders: [120, 512, 100, 172],
 } as const satisfies Record<string, Place>;
 export type Painted = keyof typeof PAINTED;
 export type ShieldFace = 'star' | 'quarters' | 'bars';
@@ -108,12 +108,13 @@ function pages(pen: Pen, wide: number, tall: number): void {
   writing(pen, half + 21, 90, half - 39, 9, 7, rng);
 }
 
-function letter(pen: Pen, wide: number, tall: number): void {
+function letter(pen: Pen, wide: number, tall: number, sealed = true): void {
   const rng = mulberry(17);
   paper(pen, wide, tall, rng);
   writing(pen, 14, 18, wide * 0.4, 1, 7, rng);
   writing(pen, 14, 34, wide - 28, 12, 7.6, rng);
   writing(pen, wide * 0.5, 134, wide * 0.36, 1, 7, rng);
+  if (!sealed) return;
   disc(pen, 26, 143, 12.5, '#6b1c17');
   disc(pen, 25, 142, 9, RED);
   star(pen, 25, 142, 6.5, 8, 0.4, '#6b1c17');
@@ -283,6 +284,7 @@ export const PAPER_SHEET: Sheet = {
     }));
     inPlace(pen, PAINTED.pages, (wide, tall) => pages(pen, wide, tall));
     inPlace(pen, PAINTED.letter, (wide, tall) => letter(pen, wide, tall));
+    inPlace(pen, PAINTED.orders, (wide, tall) => letter(pen, wide, tall, false));
     inPlace(pen, PAINTED.chart, (wide, tall) => chart(pen, wide, tall));
     inPlace(pen, PAINTED.globe, (wide, tall) => world(pen, wide, tall));
     inPlace(pen, PAINTED.cards, (wide, tall) => cards(pen, wide, tall));

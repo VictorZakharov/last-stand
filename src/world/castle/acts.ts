@@ -342,26 +342,17 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
     const leaf = turningLeaf(body.root, mats, inside ? 0.3 : 0.246, inside ? 0.42 : 0.35, inside);
     if (id === 'chronicler') return null; // Register handles his pen and leaf for the whole round.
-    const write = guide(body, hands.R, quill, 0.004);
     const scale = body.root.scale.y;
     leaf.position.set(0, 0.933 / scale, 0.64 / scale);
-    const pen: Carry = (_t, _speed, deed, _dt, { action, u }) => {
-      quill.visible = deed === 'ledger' || action === 'read';
-      leaf.visible = action === 'turnPage';
-      if (leaf.visible) leaf.rotation.z = u * Math.PI;
-      if (quill.visible) write(0.35, -1, 0.39);
-    };
     const stamp = gripped(j.handR, hands.R, 0.017, 0.2);
     stamp.name = 'signet';
     put(stamp, shapes.cylinder(0.017, 0.018, 0.142, 10), mats.timber);
     put(stamp, shapes.sphere(0.024, 10, 7), mats.leather, 0, -0.073);
     put(stamp, shapes.cylinder(0.03, 0.023, 0.024, 12), mats.gold, 0, 0.072);
-    const seal = guide(body, hands.R, stamp, 0.017, V(1, 0, 0));
     const inspect = keyRing(body, mats, false);
     return (t, speed, deed, dt, routine) => {
-      pen(t, speed, deed, dt, routine);
-      stamp.visible = routine.action === 'stamp';
-      if (stamp.visible) seal(0.03, -1, 0.14);
+      leaf.visible = routine.action === 'turnPage';
+      if (leaf.visible) leaf.rotation.z = routine.u * Math.PI;
       inspect(t, speed, deed, dt, routine);
     };
   } else if (id === 'quartermaster') {

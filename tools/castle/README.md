@@ -11,6 +11,7 @@ npm run castle -- --keep top hall kitchen hound      # the keep's inside
 npm run castle -- --keep topup stairs bridge solar page-up   # its upper floor
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- armour                             # Bram alone through the three passes, fittings and walk
+npm run castle -- chancery                           # Isolde at her desk, interrupted while writing and sealing
 npm run castle -- grooming                           # Tobin with both horses, without the rest of the ward
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- relief --at 43 --film 20 --hero 0,13  # daylight exchange at the keep door

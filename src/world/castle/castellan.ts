@@ -3,7 +3,9 @@
 import { PLACES } from '../../data/castle';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { keepApart } from '../rooms';
 import { walkedPast } from '../solids';
+import { starOf } from './arms';
 import { bookPile, openBook } from './bound';
 import { valance } from './drapery';
 import { cage } from './fittings';
@@ -16,8 +18,9 @@ import { barrel, crate, sack } from './stores';
 import { bent, rolls, sheetOf, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-/** the table's top (m): the ledger's pages stand a little over it (acts.ts `ledger`) */
-const TOP = 0.9;
+/** Where the tools rest on the desk, in its frame. The ink and seal need a free hand's width between them. */
+export const DESK = { top: 0.9, out: -0.1, ink: [0.7, 0.31], seal: [0.867, 0.415], wax: [0.865, 0.298] } as const;
+const TOP = DESK.top;
 
 /** The ward's keys on their ring, lying on y. */
 function keys(node: Node, mats: CastleMats, x: number, y: number, z: number): void {
@@ -45,23 +48,33 @@ function papers(node: Node, mats: CastleMats): void {
   const road = Array.from({ length: 9 }, (_, k) => V(-0.36 + 0.09 * k, 0.008, 0.19 * Math.cos((k / 8) * 4)));
   fine(bent(map, road, 0.0035, mats.timber, 18, 4));
   for (const end of [road[0], road[8]]) fine(vessel(map, [[0, 0], [0.026, 0], [0.028, 0.005], [0.018, 0.009], [0, 0.007]], end.x, 0.006, end.z, mats.red, 10));
-  openBook(node, mats, 0.5, 0.36, 0.38, TOP, 0.2);
+  const ledger = openBook(node, mats, 0.5, 0.36, 0.38, TOP, 0.2);
   sheetOf(node, mats, 'letter', 0.2, 0.3, 0.88, TOP, -0.24, 0.3);
-  sheetOf(node, mats, 'letter', 0.2, 0.3, 0.94, TOP + 0.003, -0.2, -0.12);
+  const orders = sheetOf(node, mats, 'orders', 0.2, 0.3, DESK.wax[0], TOP, DESK.wax[1] - 0.09);
+  const wax = vessel(node, [[0, 0], [0.034, 0], [0.036, 0.005], [0.032, 0.009], [0, 0.009]],
+    DESK.wax[0], TOP + 0.002, DESK.wax[1], mats.red, 14);
+  wax.name = 'sealing wax';
+  keepApart(wax);
+  const mark = add(node, starOf(0.019, 8, 0.42, 0.002).rotateX(-Math.PI / 2), mats.leather,
+    DESK.wax[0], TOP + 0.011, DESK.wax[1]);
+  mark.name = 'pressed star';
+  mark.visible = false;
+  keepApart(mark);
+  if (import.meta.env.DEV) {
+    ledger.name = 'gate returns';
+    orders.name = 'duty orders';
+    keepApart(ledger);
+    keepApart(orders);
+  }
   bookPile(node, mats, 0.16, TOP, -0.33, 3, 12);
   for (let k = 0; k < 9; k++) fine(add(node, shapes.cylinder(0.013, 0.013, 0.004, 10), k % 4 ? mats.gold : mats.steel, 0.45 + Math.cos(k * 2.4) * 0.008 * k,
     TOP + 0.002 + (k < 3 ? 0.004 * k : 0), -0.32 + Math.sin(k * 2.4) * 0.008 * k));
-  // (ink, a quill in it, sand, wax and her seal)
-  vessel(node, [[0, 0], [0.042, 0], [0.045, 0.012], [0.036, 0.05], [0.024, 0.058], [0.026, 0.066], [0.018, 0.066], [0.016, 0.05], [0, 0.048]], 0.86, TOP, 0.1,
+  // The working quill and seal return to these places between tasks.
+  vessel(node, [[0, 0], [0.042, 0], [0.045, 0.012], [0.036, 0.05], [0.024, 0.058], [0.026, 0.066], [0.018, 0.066], [0.016, 0.05], [0, 0.048]], DESK.ink[0], TOP, DESK.ink[1],
     mats.iron, 14);
-  const quill = framed(node, 0.86, TOP + 0.05, 0.1);
-  quill.rotation.set(-0.3, 0, -0.42);
-  fine(pole(quill, V(0, -0.02, 0), V(0, 0.24, 0), 0.0028, mats.page, 5));
-  fine(add(quill, shapes.sphere(1, 7, 6).scale(0.017, 0.09, 0.003), mats.canvas, 0.005, 0.17, 0));
-  vessel(node, [[0, 0], [0.026, 0], [0.03, 0.03], [0.022, 0.055], [0.027, 0.062], [0, 0.064]], 0.98, TOP, 0.06, mats.gold, 12);
-  fine(add(node, shapes.cylinder(0.009, 0.009, 0.1, 7).rotateZ(Math.PI / 2), mats.red, 1.04, TOP + 0.009, 0.16)).rotation.y = 0.5;
-  turned(node, 'knob', 0.018, 0.075, 1.09, TOP, 0.09, mats.gold, 9);
-  keys(node, mats, 0.86, TOP, 0.33);
+  vessel(node, [[0, 0], [0.026, 0], [0.03, 0.03], [0.022, 0.055], [0.027, 0.062], [0, 0.064]], 1.04, TOP, 0.06, mats.gold, 12);
+  fine(add(node, shapes.cylinder(0.009, 0.009, 0.1, 7).rotateZ(Math.PI / 2), mats.red, 1.09, TOP + 0.009, 0.16)).rotation.y = 0.5;
+  keys(node, mats, 1.067, TOP, 0.33);
   cage(node, mats, -1.08, TOP + 0.045, -0.36);
 }
 
@@ -121,7 +134,7 @@ function awning(node: Node, mats: CastleMats): void {
 export function castellansTable(yard: Yard): void {
   const { mats } = yard;
   const here = nook(yard, PLACES.table);
-  const desk = here.at('castellan table', 0, -0.1);
+  const desk = here.at('castellan table', 0, DESK.out);
   table(desk, mats, 2.5, 1.05, TOP);
   papers(desk, mats);
   stand(yard, desk);
