@@ -140,6 +140,12 @@ const up = new Vec3(0, 1, 0);
 export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
+  if (task === 'press') {
+    // A low wooden groan as the bar bears down, then the jet hits the cup.
+    noise({ dur: 0.96, freq: grain * 195, sweep: 112, gain: 0.041 * level, attack: 0.17, q: 5.4 });
+    noise({ dur: 1.47, freq: grain * 1210, sweep: 2460, gain: 0.023 * level, attack: 0.5, q: 1.9 });
+    return;
+  }
   if (task === 'layCloth') {
     noise({ dur: 1.19, freq: 1600 * grain, sweep: 750, gain: 0.017 * level, attack: 0.29, q: 0.84 });
     return;

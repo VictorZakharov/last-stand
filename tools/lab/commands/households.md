@@ -15,6 +15,8 @@ can decode it and the mouth opens on the audio. This reads the whole cast even o
 
 `--film --scenes dyehouse --closeup --take 161,166,277,285,447,463` records the preparation, Mara’s short print run and Pip’s four impressions in one boot. Give one or more start and end pairs adding up to 40 seconds at most. The workbench study in the pose studio measures the hands against the linen and handle.
 
+Use `--film --scenes orchard --closeup --take 277,293,447,455` for Orrin at the cider press and Lark’s first two strokes. `node tools/pose/pose.mjs --farm workbench --seconds 0.1 --views front --at 0` checks the wrists **and** the skin at the workbench. Add `--from press`, `--from print` or `--from linen` to focus on one motion. A fist can have the correct centre while a thumb passes through the handle, especially during the release. The study samples every frame of those transitions at 60 Hz.
+
 `npm run lab -- coop --scenarios households --canary --ping 140 --jitter 24` joins a second player after the lead starts a task. It compares visible people, held objects, chores, clocks and positions on both pages, including an overnight visit.
 
 Use `--film --scenes tavern,dyehouse` for the bar, greetings and doors. Use `--scenes square` for deliveries and the fountain, or `--scenes apiary,orchard,pottery` for the remaining indoor chores. Each film runs at 20 fps in `out/resident-motion/film/`. The report identifies the largest wrist displacement between adjacent frames in the resident’s frame, ignoring camera cuts. Review the frames on both sides of that time. No A/B against commits from before the residents.

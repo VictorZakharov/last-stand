@@ -14,6 +14,7 @@ import { LIFT_HOOP, SEAM } from './embroidery';
 import { WAX_BEAT } from './candleBench';
 import { THROW_BEAT } from './potterWheel';
 import { PRESS_AT, STAMP_LIFT, stampPeriod } from './dyeBlock';
+import { PRESS_START, pressPeriod } from './applePress';
 import { workshop, type Workshop } from './workshop';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
@@ -21,7 +22,7 @@ const beats: Partial<Record<Task, [number, number?]>> = {
   trim: [2.7, 1.6], water: [2.88, 0.39], layCloth: [1.07, 1.56],
   rollWax: [WAX_BEAT + 0.08, WAX_BEAT],
   turnClay: [1.02, THROW_BEAT / 2],
-  drink: [1.37], fill: [1.96, 0.46], press: [0.449, 1.795], scrub: [0.21, 0.425],
+  drink: [1.37], fill: [1.96, 0.46], scrub: [0.21, 0.425],
   sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
 };
 const remarks: Partial<Record<Task, Remark>> = {
@@ -113,6 +114,7 @@ export function neighbourhood() {
         const index = topic === 'water' ? (a.body.id === 'pip' ? [0, 2, 3, 4, 5][visit % 5]
           : a.body.id === 'lark' ? [1, 2, 4][visit % 3] : visit % 6)
           : a.task === 'rollWax' && a.body.id === 'fenn' ? 2 // The chapel candle, away from the hives.
+          : a.task === 'press' ? (a.body.id === 'orrin' ? [1, 5] : [0, 2])[a.turn % 2]
           : a.task === 'printCloth' ? (a.body.id === 'pip' ? [1, 5] : [1, 2])[a.turn % 2]
           : a.task === 'turnClay' ? (a.body.id === 'bram' ? [0, 2, 4] : [1, 3, 4, 5])[a.turn % (a.body.id === 'bram' ? 3 : 4)]
           : topic ? a.turn % (topic === 'rest' ? 4 : 6) : undefined;
@@ -156,7 +158,7 @@ export function neighbourhood() {
     for (const home of STREETS) for (let member = 0; member < 2; member++) {
       const e = day(home, member, time, room, hour);
       if (!e) continue;
-      if (e.task === 'rollWax' || e.task === 'turnClay' || e.task === 'printCloth' || e.task === 'layCloth') {
+      if (e.task === 'rollWax' || e.task === 'turnClay' || e.task === 'printCloth' || e.task === 'layCloth' || e.task === 'press') {
         craft = e;
         bench?.update(e, time, hour);
       }
@@ -197,7 +199,11 @@ export function neighbourhood() {
       const swing = body.gait.armSwing();
       if (distance < 6 && old && !changed) {
         const beat = beats[e.task];
-        if (e.task === 'printCloth') {
+        if (e.task === 'press') {
+          const period = pressPeriod(e.duration), start = PRESS_START + period * 0.13;
+          if (e.at >= start && e.at <= e.duration - PRESS_START
+            && Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance);
+        } else if (e.task === 'printCloth') {
           const period = stampPeriod(e.duration);
           const stroke = (at: number) => (at - STAMP_LIFT) / period;
           if (e.at > STAMP_LIFT && e.at < e.duration - STAMP_LIFT + 0.1) {

@@ -3,6 +3,7 @@
 import type { Home } from '../data/neighbours';
 import type { Node } from '../engine/api/index.ts';
 import { candleBench, waxTravel } from './candleBench';
+import { applePress } from './applePress';
 import { dyeBlock } from './dyeBlock';
 import { potterWheel, wheelAngle } from './potterWheel';
 import type { Errand } from './neighbourDay';
@@ -29,8 +30,8 @@ export function workshop(home: Home, group: Node): Workshop | undefined {
       update(e) { head.rotation.y = e?.task === 'turnClay' ? wheelAngle(e.at, e.duration) : 0; },
     };
   }
-  if (home === 'dyehouse') {
-    const bench = dyeBlock();
+  if (home === 'dyehouse' || home === 'orchard') {
+    const bench = home === 'orchard' ? applePress() : dyeBlock();
     group.add(bench.root);
     return bench;
   }

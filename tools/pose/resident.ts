@@ -35,21 +35,22 @@ export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: num
 }
 
 export async function residentStudy(name: string, scene: World, from: string) {
-  if (name === 'workbench') return (await import('./workbench')).workbenchStudy(scene, from === 'linen');
+  if (name === 'workbench') return (await import('./workbench')).workbenchStudy(scene, from);
   if (name === 'grips') return (await import('./residentGrips')).checkGrips(scene);
   if (!Object.hasOwn(PEOPLE, name)) throw new Error('Unknown resident ' + name);
   const id = name as Resident;
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
   if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
-  if (from === 'wax' || from === 'clay' || from === 'print' || from === 'linen') {
+  if (from === 'wax' || from === 'clay' || from === 'print' || from === 'linen' || from === 'press') {
     const clay = from === 'clay', printing = from === 'print' || from === 'linen';
-    const task: Task = clay ? 'turnClay' : from === 'linen' ? 'layCloth' : printing ? 'printCloth' : 'rollWax';
-    const bench = workshop(clay ? 'pottery' : printing ? 'dyehouse' : 'apiary', scene)!;
-    const focus = new Vec3(0, clay ? 1.094 : 0.966, 0.493);
-    const mount = bench.work.parent!;
+    const press = from === 'press';
+    const task: Task = press ? 'press' : clay ? 'turnClay' : from === 'linen' ? 'layCloth' : printing ? 'printCloth' : 'rollWax';
+    const bench = workshop(press ? 'orchard' : clay ? 'pottery' : printing ? 'dyehouse' : 'apiary', scene)!;
+    const focus = new Vec3(0, clay || press ? 1.094 : 0.966, 0.493);
+    const mount = press ? bench.work.parent!.parent! : bench.work.parent!;
     mount.position.x = 0;
-    mount.position.z = j.root.scale.x < 0.8 ? -0.09 : -WORK_STEP;
+    mount.position.z = j.root.scale.x < 0.8 ? -0.09 : press ? 0 : -WORK_STEP;
     mount.rotation.y = 0;
     part(box(2.16, 0.056, 0.85), new LitMaterial({ color: 0x6b452c }), scene, 0, 0.807, 0.85 + mount.position.z);
     return {

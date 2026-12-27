@@ -4,7 +4,7 @@ import { HOUSES } from '../data/houses';
 import { LitMaterial, Node, mergeGeometries, type Geometry } from '../engine/api/index.ts';
 import * as shape from '../engine/api/shapes/index.ts';
 import { part } from '../entities/models/rig';
-import { unprinted, type Errand } from './neighbourDay';
+import { preparedFor, type Errand } from './neighbourDay';
 
 const TOP = 0.835, PAD = -0.239, HIGH = 0.096, HOME_Z = 0.564;
 export const STAMP_RADIUS = 0.013;
@@ -97,7 +97,8 @@ export function dyeBlock() {
     block.position.set(PAD + (siteX(site) - PAD) * reach, HIGH + 0.029 - 0.02 * reach + 0.078 * arc,
       HOME_Z + (siteZ(site) - HOME_Z) * reach - 0.022 * arc);
     block.rotation.z = -0.053 * arc;
-    const blank = active ? 0 : unprinted(time, hour);
+    const prepared = active ? 0 : preparedFor('dyehouse', time, hour);
+    const blank = prepared ? stampCount(prepared) : 0;
     for (let i = 0; i < 4; i++) {
       const ink = impressions[i];
       ink.visible = active ? i < site || (i === site && u >= PRESS_AT) : i < 4 - blank || (lay && edge > siteZ(i) - 0.036);

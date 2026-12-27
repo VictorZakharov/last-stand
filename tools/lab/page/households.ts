@@ -17,6 +17,7 @@ import { TAP } from '../../../src/world/fountainTap';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
 import { PRESS_AT, STAMP_LIFT, linenEdge, stampCount, stampPeriod } from '../../../src/world/dyeBlock';
+import { pressStroke } from '../../../src/world/applePress';
 import type { Lab, Pictured, Report } from './lab';
 import { countedFrame } from './villageHallCull';
 import { goInto, placeAt } from './roomsEntered';
@@ -26,6 +27,16 @@ import type { Neighbour } from '../../../src/world/neighbourModel';
 import type { Node } from '../../../src/engine/api/index.ts';
 
 function checkWorkshop(group: Node, e: Errand) {
+  if (e.task === 'press') {
+    const bar = group.getObjectByName('press handle');
+    const stream = group.getObjectByName('pressed juice');
+    const screw = group.getObjectByName('press screw');
+    const stamp = pressStroke(e.at, e.duration);
+    if (!bar?.visible || !bar.parent?.visible || !screw?.visible || !stream ||
+      Math.abs(bar.parent.rotation.x - stamp.angle) > 0.002 || stream.visible !== (stamp.flow > 0.001) ||
+      e.at < e.duration - 1 && Math.abs(screw.position.y + 0.048 * stamp.turns) > 0.001)
+      throw new Error(e.id + ' lost the cider press at ' + e.at);
+  }
   if (e.task === 'layCloth' && e.at > 1.2 && e.at < 2.55) {
     const fold = group.getObjectByName('linen fold');
     if (!fold?.visible || Math.abs(fold.position.z - linenEdge(e.at)) > 0.002) throw new Error(e.id + ' lost the fold');
@@ -69,7 +80,7 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   }
   const hidden = opts.hide && present()[0];
   const room = G.arena.room;
-  if (room === 'apiary' || room === 'pottery' || room === 'dyehouse') {
+  if (room === 'apiary' || room === 'pottery' || room === 'dyehouse' || room === 'orchard') {
     for (const member of [0, 1]) {
       const e = day(room, member, householdStudy.time, room, householdStudy.hour);
       if (e) checkWorkshop(G.arena.shownGroup(), e);
@@ -417,6 +428,11 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
               if (e.task === 'turnClay') {
                 root.localToWorld(at.set(0, 1.127 / root.scale.x, 0.465));
                 root.localToWorld(camera.position.set(-1.05, 1.75 / root.scale.x, 1.068));
+              } else if (e.task === 'press') {
+                const k = 1 / root.scale.x;
+                const young = root.scale.x < 0.8;
+                root.localToWorld(at.set(0.012 * k, (young ? 1.096 : 1.266) * k, 0.384 * k));
+                root.localToWorld(camera.position.set((young ? 1.09 : 1.431) * k, (young ? 1.674 : 1.95) * k, 0.914 * k));
               } else if (e.task === 'printCloth' || e.task === 'layCloth') {
                 root.localToWorld(at.set(-0.043, 0.98 / root.scale.x, 0.417));
                 root.localToWorld(camera.position.set(-0.76, 1.85 / root.scale.x, 0.934));

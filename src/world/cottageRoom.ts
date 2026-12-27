@@ -189,15 +189,12 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
   } else if (id === 'orchard') {
     for (const x of [-0.38, 0.38]) box(table, 0.086, 1.17, 0.11, x, top, -0.08, M.timber);
     box(table, 1.04, 0.125, 0.14, 0, 1.84, -0.08, M.oak);
-    drum(table, 0.048, 0.048, 0.83, 0, 1.27, -0.08, M.iron);
-    for (let n = 0; n < 10; n++) drum(table, 0.06, 0.057, 0.024, 0, 1.31 + n * 0.05, -0.08, M.brass);
-    drum(table, 0.026, 0.026, 0.73, 0, 2.03 - 0.365, -0.08, M.oak).rotation.z = Math.PI / 2;
+    // The screw, lid, lever and collecting cup move together in applePress.
     for (let n = 0; n < 18; n++) {
       const a = n * Math.PI / 9;
       box(table, 0.081, 0.43, 0.035, 0.265 * Math.sin(a), top, 0.265 * Math.cos(a) - 0.08, M.panel).rotation.y = a;
     }
     for (const y of [0.88, 1.18]) drum(table, 0.289, 0.289, 0.034, 0, y, -0.08, M.iron, 24);
-    drum(table, 0.244, 0.244, 0.065, 0, 1.25, -0.08, M.oak);
     for (const side of [-1, 1]) {
       const fruit = new Mesh(bowl(rng), clay);
       const bowlZ = side > 0 ? -0.201 : 0.04;

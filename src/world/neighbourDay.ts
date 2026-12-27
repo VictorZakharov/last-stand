@@ -130,15 +130,15 @@ const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22
 
 const sinceBedtime = (id: Resident, hour: number) => ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
 
-// The folded sheet stays on the bench between setting it out and printing.
-// Derive it from the same clock even if the room was empty during setup.
-export function unprinted(time: number, hour: number) {
-  const family = STREETS.indexOf('dyehouse');
+// What was set out at the morning wipe stays until the craft starts.
+// The printed cloth and full cup then stay until the next preparation.
+export function preparedFor(home: Home, time: number, hour: number) {
+  const family = STREETS.indexOf(home);
   for (const member of [0, 1]) {
     const age = time + offsets[family] + member * DAYS / 2;
     const t = age % DAYS;
-    if (t < 161 || t >= 277 || sinceBedtime(HOMES.dyehouse[member], hour) >= t + 6 || (hour - 6) * 3600 < t + 24) continue;
-    return outingOf(family, Math.floor(age / DAYS) + member) === 0 ? 2 : 4;
+    if (t < 161 || t >= 277 || sinceBedtime(HOMES[home][member], hour) >= t + 6 || (hour - 6) * 3600 < t + 24) continue;
+    return outingOf(family, Math.floor(age / DAYS) + member) === 0 ? 8 : 16;
   }
   return 0;
 }
