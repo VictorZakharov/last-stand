@@ -14,6 +14,7 @@ import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
 import type { Neighbour } from './neighbourModel';
 import type { Errand } from './neighbourDay';
+import { LIFT_HOOP, NEEDLE_POINT, SEAM } from './embroidery';
 
 const left = new Vec3(), right = new Vec3(), wanted = new Vec3(), dir = new Vec3();
 const rim = new Vec3(), lips = new Vec3(), wrist = new Vec3(), goal = new Vec3(), local = new Vec3();
@@ -24,6 +25,9 @@ const knuckles = new Vec3();
 const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 // Palm up, fingers pointing away down the page. This half turn is its own inverse.
 const underPage = new Quat().setFromAxisAngle(new Vec3(0, 1, -1).normalize(), Math.PI);
+const needleHold = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -Math.PI / 2);
+const underHoop = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -0.91).multiply(underPage);
+const stitchPalm = new Quat(), stitchPin = new Vec3(), needleAxis = new Vec3(), pinOffset = new Vec3();
 const smooth = (u: number) => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
 const pulse = (t: number, a: number, b: number, c: number, d: number) => smooth((t - a) / (b - a)) * smooth((d - t) / (d - c));
 
@@ -80,6 +84,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   root.position.set(e.x, y, e.z);
   root.rotation.y = e.facing;
   for (const item of [pail, rag, cup, spoon, stream, bundle, note, pencil, cover]) item.visible = false;
+  body.sewing.work.visible = false;
   for (const eye of body.head.eyes) eye.visible = task !== 'sleep';
   if (body.drape) body.drape.mesh.visible = task !== 'sleep';
   for (const piece of body.headwear) piece.visible = task !== 'sleep';
@@ -109,6 +114,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     arm.rotation.z += s * (0.088 + 0.012 * Math.sin(phase * 2 + s));
   }
   const weight = smooth(Math.min(t, e.duration - t) / (task === 'stir' ? 0.86 : 0.67));
+  const sewingTime = task === 'sew' ? Math.min(Math.max(0, e.duration - LIFT_HOOP * 2), Math.max(0, t - LIFT_HOOP)) : 0;
+  const stitch = sewingTime % SEAM / SEAM;
+  const pull = pulse(stitch, 0.18, 0.55, 0.61, 0.94);
   const beat = Math.sin(3.5 * t), slow = Math.sin(1.7 * t);
   const seat = task === 'sit' ? smooth(t / 1.15) : task === 'stretch' ? smooth((e.duration - t) / 1.25) : e.seat ? 1 : 0;
   const carry = task === 'carry' || task === 'check' || task === 'fill';
@@ -223,16 +231,35 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       twist = 0.074 * pulse(t, 3.7, 4.9, 6.4, 8.1);
       break;
     case 'sew': {
-      wl = wr = weight;
-      const stitch = (t % 1.848) / 1.848;
-      const pull = pulse(stitch, 0.17, 0.56, 0.61, 0.95);
-      const pinch = pulse(stitch, 0, 0.09, 0.17, 0.32);
-      bend = weight * (0.126 - 0.061 * pull);
-      twist = weight * (-0.073 * pull + 0.025 * pinch);
-      look = -0.085 * weight * pull;
-      pitch = 0.34 * weight;
-      left.set(0.073, 0.53 / scale + 0.167, 0.32);
-      right.set(-0.025 - 0.13 * pull, left.y + 0.043 + 0.126 * pull - 0.029 * pinch, 0.339 - 0.048 * pull);
+      const ends = Math.min(t, e.duration - t);
+      wl = smooth(ends / 0.62);
+      wr = smooth((ends - 0.23) / 0.66);
+      const raise = smooth((ends - 0.65) / (LIFT_HOOP - 0.65));
+      const pierce = pulse(stitch, 0.01, 0.11, 0.16, 0.28);
+      bend = weight * (0.142 - 0.053 * pull);
+      twist = weight * (-0.052 * pull + 0.021 * pierce);
+      look = -0.055 * weight * pull;
+      pitch = 0.41 * weight;
+      const { hoop, needle, work } = body.sewing;
+      work.visible = true;
+      hoop.position.set(0.004 + 0.006 * slow * raise, 0.49 / scale + 0.225 + 0.092 * raise, 0.284 + 0.092 * raise);
+      hoop.rotation.set(-0.32 * raise, 0.04 * slow * raise, 0.04 * pull * raise);
+      left.set(0.136, -0.023, -0.105).applyQuaternion(hoop.quaternion).add(hoop.position);
+      // Roll the needle toward the cloth. Work back from its point to the
+      // gap between index pad and thumb, then to the wrist.
+      const angle = -1.57 - 0.17 * raise + 0.4 * pull - 0.11 * pierce;
+      stitchPalm.setFromAxisAngle(dir.set(1, 0, 0), angle).multiply(needleHold);
+      needleAxis.set(1, 0, 0).applyQuaternion(stitchPalm);
+      needle.quaternion.setFromUnitVectors(dir.set(0, 1, 0), needleAxis);
+      const index = Math.min(8, Math.floor(sewingTime / SEAM));
+      const advance = smooth((stitch - 0.56) / 0.36);
+      stitchPin.set((Math.min(8, index + advance) - 4) * 0.011 - 0.092 * pull,
+        0.03 * raise - 0.004 - 0.03 * pierce + 0.121 * pull, -0.047 * pull).applyQuaternion(hoop.quaternion).add(hoop.position);
+      stitchPin.addScaledVector(needleAxis, NEEDLE_POINT);
+      // A needle passes between the two distal pads, much further from
+      // the palm than the spine of a book. The hand has its own scale.
+      pinOffset.set(0.032, -0.1005, -0.0517).multiplyScalar(body.right.vis.scale.x).applyQuaternion(stitchPalm);
+      right.copy(stitchPin).sub(pinOffset);
       break;
     }
     case 'stretch':
@@ -404,15 +431,26 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   if (seat) sitPose(j, sitting, time);
   body.drape?.(dt, time, speed, seat);
   const hauling = task === 'deliver' || task === 'unload';
-  if (!hauling) reach(body, true, body.armL.lerp(left, blend), wl);
+  if (!hauling && task !== 'sew') reach(body, true, body.armL.lerp(left, blend), wl);
   // The handle solver below owns the entire return to rest. Easing an earlier
   // reach away as well accelerated the hand twice at the end of a drink.
-  if (!hauling && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
+  if (!hauling && task !== 'sew' && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
     reach(body, false, body.armR.lerp(right, blend), wr);
   if (seat) {
     // The folded apron rises above the trouser seam at the top of the thigh.
     const rise = body.drape && e.id !== 'fenn' ? (child ? 0.049 : 0.038) : 0.007;
-    restHands(j, sitting, [0, 1], undefined, rise, [], 1, [wl, wr]);
+    restHands(j, sitting, [0, 1], undefined, rise, [], 1, task === 'sew' ? undefined : [wl, wr]);
+    if (task === 'sew') {
+      // Start on the skirt and lift the fingertips clear of it before
+      // reaching in. The hoop stays on the lap until the left hand arrives.
+      for (const l of [true, false]) {
+        const w = l ? wl : wr;
+        root.worldToLocal((l ? j.handL : j.handR).getWorldPosition(wrist));
+        wrist.lerp(l ? left : right, w);
+        wrist.y += (l ? 0.057 : 0.099) * Math.sin(Math.PI * w);
+        reach(body, l, wrist, smooth(w * 2), 0.006);
+      }
+    }
   }
   const openPalm = task === 'warm' || task === 'press' ? 0.25 * weight : 0;
   const fingers = 0.35 - 0.18 * seat - openPalm;
@@ -467,18 +505,45 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       fingersAt(body.right, weight, false);
     }
   }
-  if (task === 'wipe' || task === 'scrub' || task === 'sew') {
-    rag.visible = true;
-    if (task === 'sew') {
-      root.worldToLocal(j.handL.getWorldPosition(rag.position));
-      rag.position.z += 0.064;
-      rag.rotation.x = 0.65;
-    } else {
-      // Stay on the board while the hand is travelling to and from it.
-      // A cloth pinned to a retracting wrist slid sideways off the bench.
-      rag.position.set(right.x, 0.835 / scale + 0.0195, right.z + 0.054);
-      rag.rotation.x = 0;
+  if (task === 'sew') {
+    const { hoop, needle, thread } = body.sewing;
+    const l = body.left, r = body.right;
+    fingersAt(l, wl, true);
+    pinch(l, 0.017, 0.011, 0.058);
+    j.handL.getWorldQuaternion(shoulder).invert();
+    root.getWorldQuaternion(elbow);
+    l.vis.quaternion.copy(shoulder).multiply(elbow).multiply(hoop.quaternion).multiply(underHoop);
+    fingersAt(l, wl, false);
+    fingersAt(r, wr, true);
+    // The index hooks over the shaft and the thumb opposes it. Both pads
+    // meet at the working end. The last three fingers loosely close.
+    r.f[0].j[0].rotation.set(0.42, 0, 0);
+    r.f[0].j[1].rotation.set(1.47, 0, 0);
+    r.f[0].j[2].rotation.set(0.77, 0, 0);
+    r.thumb.j[0].rotation.set(1.28, 0, 0);
+    r.thumb.j[1].rotation.set(-0.8, 0, 0);
+    r.thumb.j[2].rotation.set(-1.02, 0, 0);
+    for (let i = 1; i < r.f.length; i++) {
+      const finger = r.f[i], curl = 0.72 + 0.068 * i;
+      finger.j[0].rotation.set(curl * 0.65, 0, 0);
+      finger.j[1].rotation.set(curl * 1.09, 0, 0);
+      finger.j[2].rotation.set(curl * 0.72, 0, 0);
     }
+    j.handR.getWorldQuaternion(shoulder).invert();
+    r.vis.quaternion.copy(shoulder).multiply(elbow).multiply(stitchPalm);
+    fingersAt(r, wr, false);
+    // Keep the needle at the cloth while reaching for it. On the draw it
+    // follows the pads, letting the trailing thread bow and then straighten.
+    root.worldToLocal(j.handR.getWorldPosition(wrist)).add(pinOffset);
+    needle.position.copy(stitchPin).lerp(wrist, smooth((wr - 0.97) / 0.03));
+    thread(Math.min(9, Math.floor(sewingTime / SEAM + 0.65)), pull);
+  }
+  if (task === 'wipe' || task === 'scrub') {
+    rag.visible = true;
+    // Stay on the board while the hand is travelling to and from it.
+    // A cloth pinned to a retracting wrist slid sideways off the bench.
+    rag.position.set(right.x, 0.835 / scale + 0.0195, right.z + 0.054);
+    rag.rotation.x = 0;
   }
   if ((task === 'draw' || task === 'arrange') && wl > 0.03) {
     note.visible = true;

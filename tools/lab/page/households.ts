@@ -67,7 +67,10 @@ function farmBeds() {
 }
 
 type Scene = Home | 'square' | 'queue' | 'tavern';
-export interface Visits { rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean }
+export interface Visits {
+  rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean;
+  take?: [number, number]; closeup?: boolean;
+}
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
 const part = (scene: Scene) => scene === 'square' || scene === 'queue' ? null : scene;
@@ -197,7 +200,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       if (options.rounds && house) {
         for (const member of [0, 1]) samples.set(HOMES[home][member] + ' sleep', { t: -1, home, member });
       }
-      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene) : times).map(t => ({
+      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene, options.take) : times).map(t => ({
         t, home, member: house && t >= 340 && t < 700 ? 1 : 0,
       }));
       // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
@@ -216,7 +219,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         sequence.push({ t: t + 0.5, home: h, member });
       }
       let index = 0;
-      let gap = 0, clearance = Infinity, through = 0, spoonMiss = 0;
+      let gap = -Infinity, clearance = Infinity, through = 0, spoonMiss = 0;
       const actions = new Set<string>();
       let last: Vec3[] | undefined, biggest = 0, when = '';
       for (const { t, home, member } of sequence) {
@@ -360,6 +363,11 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)), -root.scale.x);
             const at = root.parent!.localToWorld(centre);
             camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : e.task === 'sleep' ? 2.7 : 0.86, distance * Math.cos(angle)));
+            if (options.closeup) {
+              if (e.task !== 'sew' || !body.sewing.work.visible) throw new Error('Expected a resident busy stitching at ' + t);
+              root.localToWorld(at.set(0, 0.49 / root.scale.x + 0.37, 0.34));
+              root.localToWorld(camera.position.set(-0.74, 0.49 / root.scale.x + 0.85, 0.94));
+            }
             camera.fov = 40;
             camera.updateProjectionMatrix();
             camera.lookAt(at);
@@ -409,8 +417,9 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       }
       if (spoonMiss) lines.push(scene + ' widest stir radius ' + spoonMiss.toFixed(3) + ' m');
       if (options.film) lines.push(scene + ' largest wrist travel in 50 ms ' + biggest.toFixed(3) + ' m at ' + when);
-      lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ') + ' rim clearance ' + clearance.toFixed(3)
-        + ' m, lip gap ' + gap.toFixed(3) + ' m');
+      lines.push(scene + ' ' + index + ' moments ' + [...actions].join(' ')
+        + (Number.isFinite(clearance) ? ' rim clearance ' + clearance.toFixed(3) + ' m' : '')
+        + (Number.isFinite(gap) ? ' lip gap ' + gap.toFixed(3) + ' m' : ''));
       if (clearance < 0 || through) problems.push(scene + ' clipped the rim or missed the water ' + through);
       if (!(gap < 0.022)) problems.push(scene + ' missed the mouth');
     }
@@ -452,8 +461,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
   }
 }
 
-function filmTimes(scene: Scene) {
-  const takes = {
+function filmTimes(scene: Scene, take?: [number, number]) {
+  const takes = take ? [take] : {
     apiary: [[172, 176], [185, 190], [202, 211], [213, 219], [700, 703]],
     dyehouse: [[148, 159], [321, 329], [337, 340]],
     pottery: [[161, 167], [277, 282], [305, 308]],
@@ -462,5 +471,5 @@ function filmTimes(scene: Scene) {
     square: [[0, 3], [32, 49], [145, 148], [355, 357], [375, 381], [385, 388], [430, 432], [436, 440]],
     tavern: [[84, 96]],
   }[scene];
-  return takes.flatMap(([from, to]) => Array.from({ length: (to - from) * 20 }, (_, i) => from + i / 20));
+  return takes.flatMap(([from, to]) => Array.from({ length: Math.round((to - from) * 20) }, (_, i) => from + i / 20));
 }

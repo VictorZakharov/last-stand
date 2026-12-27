@@ -10,12 +10,13 @@ import { moveDoors } from './neighbourDoors';
 import { makeNeighbour, type Neighbour } from './neighbourModel';
 import { flowerpot, type Flowerpot } from './neighbourPlants';
 import { moveNeighbour } from './neighbourMotion';
+import { LIFT_HOOP, SEAM } from './embroidery';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
 const beats: Partial<Record<Task, [number, number?]>> = {
   trim: [2.7, 1.6], water: [2.88, 0.39],
   drink: [1.37], fill: [1.96, 0.46], press: [0.449, 1.795], scrub: [0.21, 0.425],
-  sew: [1.85, 3.696], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
+  sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
 };
 const remarks: Partial<Record<Task, Remark>> = {
   check: 'water', order: 'order', press: 'work', sit: 'rest',
@@ -176,6 +177,7 @@ export function neighbourhood() {
       if (distance < 6 && old && !changed) {
         const beat = beats[e.task];
         if (beat && (e.task !== 'trim' || (e.at >= 2.6 && e.at < 4.55))
+          && (e.task !== 'sew' || (e.at >= LIFT_HOOP && e.at < e.duration - LIFT_HOOP))
           && (e.task !== 'water' || (e.at >= 2.81 && e.at < 5.42))
           && (e.task !== 'fill' || (e.at >= 1.94 && e.at < 6.05))) {
           const [start, period = e.duration] = beat;

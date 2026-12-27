@@ -40,6 +40,15 @@ export async function residentStudy(name: string, scene: World, from: string) {
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
   if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
+  if (from === 'sew') {
+    const focus = new Vec3(0, 0.54 + 0.33 * j.root.scale.x, 0.33 * j.root.scale.x);
+    const index = clips.findIndex(c => c[0] === 'sew');
+    const steps = [{ step: 'sew', at: 0 }];
+    return {
+      steps, focus, read: () => [],
+      pose(t: number) { poseClip(body, index, t, t, t === 0, 17); },
+    };
+  }
   if (from === 'hands') {
     // Simple contact surfaces at the game heights and distances. The blocks
     // keep both hands visible from the sides and don't need a village boot.

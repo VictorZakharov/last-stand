@@ -20,6 +20,7 @@ import { buildNeck, handSkin, headSteps, readyHead } from '../entities/models/he
 import { buildHumanoid, part } from '../entities/models/rig';
 import { lathe, stripRig, taperTube } from '../entities/models/shapes';
 import { builtInSlices } from '../entities/models/steps';
+import { embroidery } from './embroidery';
 
 const weave = (color: number, recipe = wool) =>
   new LitMaterial({ color, ...pbrMaterialMaps(recipe(), 1.6, 0.75), roughness: 0.88 });
@@ -132,7 +133,7 @@ function* make(id: Resident) {
   const mouth = head.group.getObjectByName(id + ' mouth')!;
   return {
     id, j, head, mouth, headwear, drape, gait, left, right, pail, water, stream, cover,
-    rag, cup, spoon, bundle, note, pencil, say, last: new Vec3(),
+    rag, cup, spoon, bundle, note, pencil, sewing: embroidery(j.root, mats), say, last: new Vec3(),
     angle: 0, velocity: 0, pace: 0, gaze: 0, attention: 0, pitch: 0, lean: 0, turn: 0, armL: new Vec3(), armR: new Vec3()
   };
 }

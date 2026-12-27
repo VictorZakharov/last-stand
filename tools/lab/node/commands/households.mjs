@@ -11,6 +11,8 @@ export default {
     scenes: { kind: 'list', usage: 'a,b', choices: ['apiary', 'dyehouse', 'orchard', 'pottery', 'queue', 'square', 'tavern'],
       help: 'visit only these places' },
     film: { kind: 'switch', help: 'picture the full sequence of chores in a place at 20 fps' },
+    take: { kind: 'list', usage: 'start,end', help: 'film one interval of the selected scene in seconds, e.g. --scenes queue --take 31,39' },
+    closeup: { kind: 'switch', help: 'follow the hoop from the stitching side in a seated sewing take' },
     rounds: { kind: 'switch', help: 'picture all 27 activities and sleeping on each of the eight cottage rigs' },
     plants: { kind: 'switch', help: 'check the watering and clipping at every workbench, add --film for full motions' },
     portraits: { kind: 'switch', help: 'photograph the residents, shopkeepers and watch at outfit and face distance' },
@@ -21,7 +23,13 @@ export default {
     if (options.rounds && (options.film || options.plants || options.portraits)) {
       throw new Error('Use --rounds alone for the whole cast, --film for a sequence or --plants for tool contact.');
     }
-    return side.command('households', { rounds: !!options.rounds, canary: !!options.canary, scenes: options.scenes, film: !!options.film,
+    const take = options.take?.map(Number);
+    if (take && (!options.film || options.scenes?.length !== 1 || options.plants || options.portraits || take.length !== 2
+        || !take.every(Number.isFinite) || take[0] < 0 || take[1] - take[0] < 0.05 || take[1] - take[0] > 40)) {
+      throw new Error('Give --film one --scenes place and --take start,end in seconds for a shot up to 40 seconds.');
+    }
+    if (options.closeup && !take) throw new Error('Use --closeup with a sewing --take.');
+    return side.command('households', { take, closeup: !!options.closeup, rounds: !!options.rounds, canary: !!options.canary, scenes: options.scenes, film: !!options.film,
       plants: !!options.plants, portraits: !!options.portraits, voices: !!options.voices });
   },
   finish(results, options, session) {

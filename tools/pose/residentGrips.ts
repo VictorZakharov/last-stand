@@ -9,6 +9,7 @@ import { fistAxisLocal } from '../../src/entities/models/hands';
 import type { Resident } from '../../src/data/neighbourTalk';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
+import { NEEDLE_POINT } from '../../src/world/embroidery';
 import { clips, poseClip } from './resident';
 
 const metric = (n: number) => (1000 * n).toFixed(2);
@@ -20,6 +21,7 @@ export async function checkGrips(scene: World) {
     scene.add(j.root);
     const last = [new Vec3(), new Vec3()], point = new Vec3(), origin = new Vec3();
     let jump = 0, worst = '', pencil = 0, slide = 0, previous = 0, mouth = 0, radius = 0, paper = 0;
+    let puncture = Infinity, drawn = 0, cloth = Infinity;
     const grips = new Map<string, number>();
     const digits = [...body.right.f, body.right.thumb];
     const edge = BAR.x - BAR.half - (j.root.scale.x < 0.8 ? 3.22 : 3.07);
@@ -27,7 +29,7 @@ export async function checkGrips(scene: World) {
     // Time the same animation code separately from setup, drawing and contact checks.
     let elapsed = 0, frames = 0;
     for (const [i, [task, seconds, cut]] of clips.entries()) {
-      const duration = task === 'stir' ? 12 : seconds;
+      const duration = task === 'stir' ? 12 : task === 'sew' ? 17 : seconds;
       for (let k = 0; k < 60 * duration; k++) {
         const at = k / 60, fresh = !frames || (!!cut && k === 0);
         const before = performance.now();
@@ -42,6 +44,25 @@ export async function checkGrips(scene: World) {
           last[side].copy(point);
         }
         const gap = (key: string, d: number) => grips.set(key, Math.max(grips.get(key) ?? 0, d));
+        if (task === 'sew' && at > 1.26 && at < duration - 1.26) {
+          const { work, hoop, needle } = body.sewing;
+          if (!work.visible) throw new Error(id + ' missing embroidery');
+          for (const digit of [body.right.f[0], body.right.thumb]) {
+            needle.worldToLocal(digit.j[2].localToWorld(point.set(0, -digit.len[2], 0)));
+            const contact = digit.r * body.right.vis.scale.x + 0.0016;
+            gap('needle', Math.abs(Math.hypot(point.x, point.z) - contact) * j.root.scale.x);
+            if (point.y < -NEEDLE_POINT || point.y > 0.022) throw new Error(id + ' missed the shaft');
+          }
+          for (const digit of body.right.f) for (let i = 0; i <= 3; i++) {
+            const joint = digit.j[Math.min(2, i)];
+            hoop.worldToLocal(joint.localToWorld(point.set(0, i === 3 ? -digit.len[2] : 0, 0)));
+            if (Math.hypot(point.x, point.z) < 0.126)
+              cloth = Math.min(cloth, (point.y - digit.r * body.right.vis.scale.x - 0.005) * j.root.scale.x);
+          }
+          hoop.worldToLocal(needle.localToWorld(point.set(0, -NEEDLE_POINT, 0)));
+          if (Math.hypot(point.x, point.z) < 0.103) puncture = Math.min(puncture, point.y);
+          drawn = Math.max(drawn, point.y);
+        }
         if (task === 'carry' || task === 'fill' || task === 'check') {
           if (!body.pail.visible) throw new Error(id + ' missing pail');
           body.left.vis.localToWorld(fistAxisLocal(body.left, 0.017, point));
@@ -135,10 +156,12 @@ export async function checkGrips(scene: World) {
       }
     }
     plants.root.removeFromParent();
-    if (grips.size !== 7 || !Number.isFinite(jump + pencil + slide + radius + mouth)) throw new Error('Missing grip samples for ' + id);
+    if (grips.size !== 8 || !Number.isFinite(jump + pencil + slide + radius + mouth + puncture)) throw new Error('Missing grip samples for ' + id);
+    if (puncture > 0.0025 || puncture < -0.012 || drawn < 0.085 || !(cloth >= 0 && cloth < 0.06))
+      failures.push(id + ' stitch ' + metric(puncture) + ' draw ' + metric(drawn) + ' cloth ' + metric(cloth));
     rows.push(id + ' mm ' + [...grips].map(([key, value]) => key + ' ' + metric(value)).join(', ') +
       ', note ' + metric(paper) + ', tip ' + metric(pencil) + ', lip ' + metric(mouth) + ', stir radius ' + metric(radius) +
-      ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' ' + worst);
+      ', cloth clearance ' + metric(cloth) + ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' ' + worst);
     if (counter > 0) failures.push(id + ' fingers through counter ' + metric(counter) + ' mm ' + counterAt);
     if (jump > 0.055 || !(paper < 0.003) || pencil > 0.003 || mouth > 0.003 || radius >= 0.114 || slide > 0.025 ||
       [...grips.values()].some(d => !(d < 0.003))) failures.push(id);
