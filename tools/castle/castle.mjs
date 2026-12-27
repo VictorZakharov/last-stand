@@ -7,18 +7,24 @@ import { lowerPriority } from '../lab/node/priority.mjs';
 import { OUT, runOnce } from './runs.mjs';
 import { broughtUp, forwarded, serve, stopServing } from './serve.mjs';
 
+/** the places it can put up (places.ts), each by a switch of its own, and what each is pictured from where no view is
+ *  named */
+const PLACES = ['keep', 'high', 'cellars'];
+const FIRST_VIEWS = {
+  ward: ['top', 'arrive', 'over'], keep: ['top', 'hall'], high: ['floor', 'library'], cellars: ['floor', 'vault'],
+};
 /** The command line: the views named and its switches (README.md). */
 function readArguments(words) {
   const asked = {
     views: [], hour: 10, at: 2, film: 0, empty: false,
     motion: false, culls: false, fewer: false, check: false, pieces: false, count: false, instances: false,
-    hero: undefined, talk: undefined, task: undefined, size: [1280, 720], tag: '', keep: false,
+    hero: undefined, talk: undefined, task: undefined, size: [1280, 720], tag: '', place: 'ward',
   };
   const numbers = (text) => text.split(',').map(Number);
   for (let k = 0; k < words.length; k++) {
     if (['--hour', '--at', '--film'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
     else if (words[k] === '--clock') asked.clock = true;
-    else if (words[k] === '--keep') asked.keep = true;
+    else if (PLACES.includes(words[k].slice(2))) asked.place = words[k].slice(2);
     else if (words[k] === '--empty') asked.empty = true;
     else if (words[k] === 'motion') asked.motion = true;
     else if (words[k] === 'armour') asked.armour = true;
@@ -39,8 +45,10 @@ function readArguments(words) {
     else if (words[k].startsWith('--')) throw new Error(`castle: no option "${words[k]}" (README.md)`);
     else asked.views.push(words[k]);
   }
+  // (those who stand on the other floors stand as the keep's guards do, and nobody works there)
+  if (asked.motion && !['ward', 'keep'].includes(asked.place)) throw new Error(`castle: nobody works in --${asked.place}: motion is the ward's and --keep's`);
   const alone = asked.pieces || asked.count || asked.culls || asked.workshop;
-  if (!asked.views.length && !alone) asked.views = asked.keep ? ['top', 'hall'] : ['top', 'arrive', 'over'];
+  if (!asked.views.length && !alone) asked.views = FIRST_VIEWS[asked.place];
   return asked;
 }
 

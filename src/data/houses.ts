@@ -53,8 +53,8 @@ export interface House {
    *  Guardian's Deep, from the stone chamber: game/trialRise.ts) */
   from?: RoomId;
   /** where he stands and faces in the room it's reached `from` as he leaves it (that room's frame): its way out then takes
-   *  him there itself, with no owner to do it (`backFrom` in game/rooms.ts) */
-  back?: { x: number; z: number; facing: number };
+   *  him there itself, with no owner to do it (`backFrom` in game/rooms.ts); `up`: on that room's upper floor */
+  back?: { x: number; z: number; facing: number; up?: true };
   /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
   later?: true;
   /** its floor where it reaches past its `half` (the castle's garden), as a map and a photo's camera take it (m) */

@@ -85,7 +85,8 @@ export function outerWalls({ group, mats, bands, windows, glass, solids, stone =
     node.name = `keep ${arch.corner} arch`;
     node.userData.mergeApart = true;
     under.add(node);
-    turretArch(arch, floor, high - floor, { node, stump: under }, mats, solids, aloft);
+    // (a hair under the walls' own top, which it stands across the ends of)
+    turretArch(arch, floor, high - floor - 0.004, { node, stump: under }, mats, solids, aloft);
     return { node, sides: [sz < 0 ? 'north' : 'south', sx < 0 ? 'west' : 'east'] };
   }));
   return { sides, corners };

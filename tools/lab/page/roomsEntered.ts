@@ -30,15 +30,16 @@ const BUILT_PIPELINES_MOST = 15000;
 const READIED_BY = 120_000;
 
 /** Highwarden's rooms, which the lab's boot leaves unbuilt (`LAB_READIES`, game/roomsAhead.ts) */
-const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleKeep']);
+const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleHigh', 'castleKeep']);
 
 /** `room` of Highwarden's made ready as its first visit makes it: built, its folk seated and its pipelines come, the
  *  lab's frames run meanwhile (its steps are tasks of the browser's, let go between them). */
 async function castleReady(lab: Lab, room: RoomId): Promise<void> {
   if (everyRoomReady([room])) return;
   const until = window.__labClock.realNow() + READIED_BY;
-  // (the keep with the ward he comes to it through)
-  const rooms: readonly RoomId[] = room === 'castleKeep' ? ['castle', room] : [room];
+  // (the keep with the ward he comes to it through, its other floors with the keep)
+  const rooms: RoomId[] = [];
+  for (let one: RoomId | undefined = room; one; one = HOUSES[one].from) rooms.unshift(one);
   void readyEveryRoom(rooms);
   while (!everyRoomReady(rooms)) {
     if (window.__labClock.realNow() > until) throw new Error(`lab: the ${room} wasn't ready in ${READIED_BY / 1000} s`);

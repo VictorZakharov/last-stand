@@ -16,8 +16,6 @@ import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { aimSun, arenaLights, readyRoom, setLookColours } from '../../src/world/arenaRig';
-import { buildKeep } from '../../src/world/castle/keepRoom';
-import { buildCastle } from '../../src/world/castle/room';
 import { castleTalk } from '../../src/world/castle/talking';
 import { preloadFlames } from '../../src/world/fire';
 import { setRelief } from '../../src/world/ground';
@@ -37,7 +35,8 @@ import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
-import { KEEP_VIEWS, VIEWS, type View } from './views';
+import { PLACES, type PlaceId } from './places';
+import type { View } from './views';
 import { workshop } from './workshop';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
@@ -52,8 +51,12 @@ Object.assign(window, {
   __labClock: { realNow: () => performance.now(), realFrame: () => new Promise((done) => setTimeout(done, 8)) },
 });
 
-/** whether it's the keep's inside that's up (`?place=keep`), not the ward */
-const INSIDE = new URLSearchParams(location.search).get('place') === 'keep';
+/** which of the castle's places is up (`?place=`, places.ts), the ward unless said; and whether it's indoors */
+const PLACE = (new URLSearchParams(location.search).get('place') ?? 'ward') as PlaceId;
+const INSIDE = PLACE !== 'ward';
+const { room: ROOM, build: BUILD, views: PLACE_VIEWS } = PLACES[PLACE];
+/** whether it's the keep's two lower floors, one over the other */
+const TWO_FLOORS = PLACE === 'keep';
 
 /** what the castle wears that takes its colours from a photo: without them its recipe draws another stone than the game's */
 const PHOTOGRAPHED = ['bark', 'cobblestone'] as const;
@@ -70,7 +73,7 @@ async function engineUp(): Promise<object> {
   await Promise.all([initRenderer(document.getElementById('game')!, false, G.scene), ...PHOTOGRAPHED.map(photosFor)]);
   particles.init(G.scene);
   const arena = {
-    place: 'village', room: INSIDE ? 'castleKeep' : 'castle', roomOutdoors: !INSIDE, hallShown: false, obstacles: [],
+    place: 'village', room: ROOM, roomOutdoors: !INSIDE, hallShown: false, obstacles: [],
     get villageDaylight() { return villageDaylight(hourNow()); },
   };
   G.arena = arena as unknown as typeof G.arena;
@@ -88,7 +91,7 @@ async function boot(): Promise<void> {
   if (!EMPTY) await preloadHands();
   marks.engine = performance.now() - began;
   const group = new Node();
-  const steps = INSIDE ? buildKeep(group) : buildCastle(group);
+  const steps = BUILD(group);
   let step = steps.next();
   while (!step.done) step = steps.next();
   room = step.value;
@@ -147,8 +150,7 @@ function aimed(view: View): Grade {
   if (INSIDE) {
     const [x, z] = view.him ?? [view.from[0], view.from[2]];
     G.player.obj.position.set(x, view.stands ?? (view.up ? UPPER.top : 0), z);
-  }
-  else {
+  } else {
     // (before him from above, where he'd stand to see it from beside)
     const [x, , z] = view.top ? view.to : view.from;
     if (!placed) G.player.pos.set(x, 0, z);
@@ -203,11 +205,11 @@ async function builtAlone(): Promise<Room> {
   G.scene = new World();
   G.camera = new PerspectiveCamera(45, 1, 0.05, 500);
   G.player = { pos: { x: 0, y: 0, z: 13 } } as unknown as typeof G.player;
-  G.arena = { place: 'studio', room: INSIDE ? 'castleKeep' : 'castle', hallShown: false } as unknown as typeof G.arena;
+  G.arena = { place: 'studio', room: ROOM, hallShown: false } as unknown as typeof G.arena;
   particles.init(G.scene);
   preloadFlames();
   const group = new Node();
-  const steps = INSIDE ? buildKeep(group) : buildCastle(group);
+  const steps = BUILD(group);
   let step = steps.next();
   while (!step.done) step = steps.next();
   setRelief(step.value.relief);
@@ -219,20 +221,20 @@ async function builtAlone(): Promise<Room> {
 /** whether the page is up for the checks alone (`?check=1`) */
 const CHECKING = new URLSearchParams(location.search).has('check');
 /** Half of the place's checks (checks.ts). */
-const check = async (half: Half): Promise<Checked> => checkPlace(await builtAlone(), INSIDE, half);
+const check = async (half: Half): Promise<Checked> => checkPlace(await builtAlone(), PLACE, half);
 
 /** whether it's up for its pieces alone (`?pieces=1`) */
 const PIECES_ALONE = new URLSearchParams(location.search).has('pieces');
 /** The place's pieces named, each alone, on one sheet (pieces.ts). */
 async function pieces(names: string[]): Promise<Sheet> {
   await engineUp();
-  return pieceSheet(names, INSIDE, () => shot());
+  return pieceSheet(names, PLACE, () => shot());
 }
 
 /** What each kind of piece is drawn with (pieces.ts). */
 async function costs(names: string[]): Promise<string[]> {
   await engineUp();
-  return pieceCosts(INSIDE, names);
+  return pieceCosts(PLACE, names);
 }
 
 const booted = CHECKING || PIECES_ALONE ? Promise.resolve() : boot();
@@ -329,14 +331,14 @@ function portrayed(body: Node, face: boolean, round: number): View {
   return {
     from: [x + Math.sin(from) * far, high + (face ? 0.05 : 0.5), z + Math.cos(from) * far],
     to: [x, high, z],
-    fov: face ? 26 : 36, up: INSIDE && y >= UPPER.top - 0.1,
+    fov: face ? 26 : 36, up: TWO_FLOORS && y >= UPPER.top - 0.1,
   };
 }
 
 /** a view by its name, or one of the folk's (`smith`, `smith-side`, `smith-face`), or by its numbers: x,y,z to x,y,z
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
-  const views = INSIDE ? KEEP_VIEWS : VIEWS;
+  const views = PLACE_VIEWS;
   if (name === 'treads' && exchange.length === 3) {
     const { x, y, z } = exchange.reduce((a, b) => a.position.z > b.position.z ? a : b).position;
     return { from: [x - 3.45, y + 1.36, z + 0.75], to: [x, y + 0.92, z], fov: 41 };
@@ -381,7 +383,7 @@ function viewOf(name: string): View {
     throw new Error(`castle: no view "${name}" (${Object.keys(views).join(', ')})`);
   }
   return { from: [n[0], n[1], n[2]], to: [n[3], n[4], n[5]], fov: n[6],
-    up: INSIDE && n[1] >= UPPER.top && n[4] >= UPPER.top };
+    up: TWO_FLOORS && n[1] >= UPPER.top && n[4] >= UPPER.top };
 }
 
 /** One frame of a clip from view `name`: the day stepped on by `step` seconds, then drawn. */
@@ -394,13 +396,13 @@ async function frame(name: string, step: number): Promise<string> {
 /** The frames culled held to the same frames drawn whole (cullCheck.ts). */
 async function culls(names: string[], asked: Asked = {}): Promise<Culled> {
   await ready(asked);
-  return cullCheck(names, INSIDE, { viewOf, look, pictured });
+  return cullCheck(names, PLACE, { viewOf, look, pictured });
 }
 
 /** The frames drawn from fewer triangles held to the same drawn from every one (ladderCheck.ts). */
 async function fewer(names: string[], asked: Asked = {}): Promise<Culled> {
   await ready(asked);
-  return ladderCheck(room.group, INSIDE ? 'chronicler-face' : 'smith-face', names, { viewOf, look, pictured });
+  return ladderCheck(room.group, PLACES[PLACE].face, names, { viewOf, look, pictured });
 }
 
 /** The plants' and other sets of instances (counts.ts). */

@@ -30,6 +30,8 @@ export interface VillageObject {
   room?: RoomId;
   /** the room its door leads into (`use: 'enter'`) */
   into?: RoomId;
+  /** where he comes into it by this door, where it has more than one (that room's frame); `up`: on its upper floor */
+  comes?: { x: number; z: number; facing: number; up?: true };
   at: [number, number];
   reach: number;
   stand: [number, number];

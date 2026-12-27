@@ -10,7 +10,6 @@ import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
 import { bedPieces, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
-import { KEEP_ROOMS } from '../../src/data/castleRooms';
 import { byWall, GATE, GATE_AT, POSTERN, RING, ROOFED, STRETCHES, WALLS } from '../../src/data/castlePlan';
 import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
@@ -19,6 +18,7 @@ import { groundHeight, onStorey, setAloft, standAt, upperFloor } from '../../src
 import type { Room } from '../../src/world/rooms';
 import { SOLID_BAND } from '../../src/world/solids';
 import { insideSolid, SEEN_AREA, sharedPlanes, type Faces } from './faces';
+import { PLACES, type PlaceId } from './places';
 import { entryCheck, seatCheck } from './seatCheck';
 import { walkOver, type Ground } from './walk';
 import type { FloorPoint } from '../lab/page/floorCells';
@@ -175,11 +175,12 @@ function holes(half: { x: number; z: number }): Ground['drawn'] {
 }
 
 /** The floors walked, each from where he comes onto it: the place's own, and the one over it if it has one. */
-function walkCheck(room: Room, parts: readonly Part[], inside: boolean, ground: Laid): Walked {
-  const below = walkFloor(room, parts, ground, inside, false);
+function walkCheck(room: Room, parts: readonly Part[], place: PlaceId, ground: Laid): Walked {
+  const inside = place !== 'ward';
+  const below = walkFloor(room, parts, ground, place, false);
   if (!upperFloor()) return below;
   setAloft(true);
-  const above = onStorey(true, () => walkFloor(room, parts, laidOn(parts, inside, true), inside, true));
+  const above = onStorey(true, () => walkFloor(room, parts, laidOn(parts, inside, true), place, true));
   setAloft(false);
   return {
     lines: [...below.lines, ...above.lines.map((line) => `upstairs: ${line}`), ...climbed()],
@@ -291,17 +292,20 @@ function laidOn(parts: readonly Part[], inside: boolean, up: boolean): Laid {
 }
 
 /** Where a walk of a floor starts: by its door or its arch, on the gallery, on the walls. */
-function startOf(inside: boolean, up: boolean): FloorPoint {
-  if (inside) return up ? { x: 4.9, z: 4 } : { x: 0, z: 10.2 };
+function startOf(place: PlaceId, up: boolean): FloorPoint {
+  const { ways } = PLACES[place];
+  if (ways) return { x: ways[0][0], z: ways[0][1] };
+  if (place === 'keep') return up ? { x: 4.9, z: 4 } : { x: 0, z: 10.2 };
   const { x, z } = up ? byWall(2, 12, 0.2) : ARRIVE;
   return { x, z };
 }
 
 /** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
-function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boolean, up: boolean): Walked {
+function walkFloor(room: Room, parts: readonly Part[], laid: Laid, place: PlaceId, up: boolean): Walked {
+  const inside = place !== 'ward';
   const { faces, drawn, past } = laid;
   const half = reachOf(inside);
-  const start = startOf(inside, up);
+  const start = startOf(place, up);
   const walked = walkOver({
     drawn, past, half, from: start, radius: HERO_RADIUS,
     resolve: (at) => {
@@ -335,6 +339,15 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boole
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
+  // (a floor of its own is come to by its stairs alone, each of them, and nobody up it talks)
+  const { ways } = PLACES[place];
+  if (ways) {
+    lines.push(...roomsShut(walked, place, false));
+    for (const [x, z] of ways) {
+      if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: the stair at ${metres(x)}, ${metres(z)}`);
+    }
+    return { lines, floor: [walked.open, walked.reached] };
+  }
   const folk: readonly CastleFolk[] = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
   for (const { name, round, up: aloft } of folk) {
     if (inside && !!aloft !== up) continue;
@@ -347,14 +360,14 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boole
     for (const { use, name, floor } of KEEP.objects?.([INSIDE.x, INSIDE.z]) ?? []) {
       if (use === 'talk' && floor === undefined) lines.push(`talked to through the floor: ${name}`);
     }
-    lines.push(...roomsShut(walked, true));
+    lines.push(...roomsShut(walked, place, true));
     // (both galleries, and the musicians')
     for (const [x, z] of [[-4.9, -5], [4.9, -5], [0, 4], [-4.9, 11], [4.9, 11]]) {
       if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: ${x}, ${z}, ${UPPER.top} m up`);
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
-  if (inside) lines.push(...roomsShut(walked, false));
+  if (inside) lines.push(...roomsShut(walked, place, false));
   const [x, z] = inside ? [0, 10.9] : KEEP_DOOR.stand;
   if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: the door at ${x}, ${z}`);
   if (!room.obstacles.length) lines.push('nothing stands here at all');
@@ -362,8 +375,10 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, inside: boole
 }
 
 /** A floor's rooms that can't be come into: somewhere of its own floor, as a table may stand in its middle. */
-function roomsShut(walked: { comesTo(at: FloorPoint, near: number): boolean }, upstairs: boolean): string[] {
-  return Object.values(KEEP_ROOMS)
+function roomsShut(
+  walked: { comesTo(at: FloorPoint, near: number): boolean }, place: PlaceId, upstairs: boolean,
+): string[] {
+  return PLACES[place].plan!.rooms
     .filter(({ up, west, east, north, south }) => (
       !!up === upstairs
       && !walked.comesTo({ x: (west + east) / 2, z: (north + south) / 2 }, Math.min(east - west, south - north) / 2)
@@ -542,31 +557,34 @@ function nearestOn(p: Vec3, a: Vec3, b: Vec3, c: Vec3, out: Vec3): void {
 export type Half = 'walk' | 'rest';
 
 /** Half of the checks of `room`, then each again with a fault put in. */
-export function checkPlace(room: Room, inside: boolean, half: Half): Checked {
+export function checkPlace(room: Room, place: PlaceId, half: Half): Checked {
   const { group } = room;
   Object.assign(G.arena, { obstacles: room.obstacles, wall: room.wall });
   room.update(0, 0);
   group.updateMatrixWorld(true);
   const parts = partsOf(group);
-  return half === 'walk' ? walked(room, parts, inside) : lookedOver(room, parts, inside);
+  return half === 'walk' ? walked(room, parts, place) : lookedOver(room, parts, place);
 }
 
 /** The floor walked; its canary a pillar nobody can see. */
-function walked(room: Room, parts: readonly Part[], inside: boolean): Checked {
+function walked(room: Room, parts: readonly Part[], place: PlaceId): Checked {
+  const inside = place !== 'ward';
   const ground = laidOn(parts, inside, false);
-  const { lines: walk, floor } = walkCheck(room, parts, inside, ground);
+  const { lines: walk, floor } = walkCheck(room, parts, place, ground);
   const found: Checked = { walk, floor, faces: [], glare: [], cloth: [], seats: [], blind: [] };
-  const spot = inside ? { x: 0, z: 7.5 } : { x: 2, z: 9 };
+  const [spotX, spotZ] = PLACES[place].bare;
+  const spot = { x: spotX, z: spotZ };
   room.obstacles.push({ ...spot, r: 1.2, h: 2 });
   const below = walk.filter((line) => !line.startsWith('upstairs: ') && !line.startsWith('the stair'));
-  if (walkFloor(room, parts, ground, inside, false).lines.length <= below.length) found.blind.push('walk');
+  if (walkFloor(room, parts, ground, place, false).lines.length <= below.length) found.blind.push('walk');
   room.obstacles.pop();
   return found;
 }
 
 /** What's drawn looked over; its canaries a light at a wall, a sheet on a wall, a banner pushed back into its wall and
  *  every seat said to be 6 cm higher than it is. */
-function lookedOver(room: Room, parts: Part[], inside: boolean): Checked {
+function lookedOver(room: Room, parts: Part[], place: PlaceId): Checked {
+  const inside = place !== 'ward';
   const { group } = room;
   const found: Checked = {
     walk: [], floor: [0, 0], blind: [],
@@ -585,7 +603,8 @@ function lookedOver(room: Room, parts: Part[], inside: boolean): Checked {
   // (every one of them pushed: one hung from a gallery's edge has no wall behind it)
   const cloths = parts.filter((part) => part.cloth);
   for (const { mesh } of cloths) mesh.position.z -= 0.5;
-  if (clothCheck(room, parts, WIND.every).length <= found.cloth.length) found.blind.push('cloth');
+  // (nothing stirs on a floor with no banner of its own)
+  if (cloths.length && clothCheck(room, parts, WIND.every).length <= found.cloth.length) found.blind.push('cloth');
   for (const { mesh } of cloths) mesh.position.z += 0.5;
   const light = parts.length ? firstLight(group) : null;
   if (light) {

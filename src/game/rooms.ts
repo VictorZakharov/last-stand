@@ -20,7 +20,7 @@ import { saveSlot } from '../loot/saveSlots';
 import { faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
-import { groundHeight, upperSeen } from '../world/ground';
+import { groundHeight, setAloft, upperSeen } from '../world/ground';
 import { particles, col } from '../fx/particles';
 import { clearEffects } from '../fx/effects';
 import { releaseFlashes } from '../fx/lights';
@@ -103,10 +103,15 @@ export const ROOM_ZOOM = { least: 0.24, most: 0.36 };
  *  but thats for the user to zoom out for") */
 export const ROOM_BOOM = 1.6;
 
+/** a spot a door leads to: `up` on its place's upper floor */
+interface Landing { x: number; z: number; facing: number; up?: true }
+
 /** The hero put at `at`, facing `facing`, the camera behind him there at once. */
-export function placeHero(at: { x: number; z: number; facing: number }): void {
+export function placeHero(at: Landing): void {
   const p = G.player;
   p.walkTo = null;
+  // (the floor he's on is known by his height, which is read from the floor he's put on)
+  setAloft(!!at.up);
   p.place(new Vec3(at.x, groundHeight(at.x, at.z), at.z), at.facing);
   faceCamera(at.facing);
   // (there at once: gliding from the other place, the camera swept through the room's walls)
@@ -356,13 +361,13 @@ export const seatEveryFolk = readyEveryRoom;
 export const everyFolkSeated = everyRoomReady;
 
 /** Put the hero inside room `id` immediately (`rooms` must already be warm), in by its door from the village (a room
- *  within another's, by the doorway from that one: a partner joining him there, a harness). `slot`: party slot (0 for
- *  solo entry). */
-function goIntoRoom(id: RoomId, slot = 0): void {
+ *  within another's, by the doorway from that one: a partner joining him there, a harness), or where the door he took
+ *  leads (`comes`). `slot`: party slot (0 for solo entry). */
+function goIntoRoom(id: RoomId, slot = 0, comes?: Landing): void {
   if (G.mode !== 'menu' || roomHere() === id) return;
   markRoom(sceneOf(id), 'shown');
   const from = roomHere();
-  const at = insideOf(id);
+  const at: Landing = comes ? { ...comes } : insideOf(id);
   // (already in its house: only stood in that room of it, as the scene stands)
   if (sameScene(roomHere(), id)) {
     placeHero(at);
@@ -395,7 +400,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   placeHero(at);
   // (the dust where he came in by, the door's inside or the way he came down: a doorway has none)
   const by = HOUSES[id].out?.at;
-  if (!HOUSES[id].within) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
+  if (!HOUSES[id].within && !comes) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
   told(roomHere());
   emit('roomEntered', id, from);
 }
@@ -445,14 +450,14 @@ const askedNow = (): AskedFrom => ({ room: roomHere(), x: G.player.pos.x, z: G.p
 const stillAsked = (asked: AskedFrom): boolean => G.mode === 'menu' && roomHere() === asked.room
   && Math.hypot(G.player.pos.x - asked.x, G.player.pos.z - asked.z) <= ASKED_MOVED_MOST;
 
-const enterWarm = whenWarm<[RoomId, string, AskedFrom]>(['rooms'], (id, owner, asked): void => {
+const enterWarm = whenWarm<[RoomId, string, AskedFrom, Landing?]>(['rooms'], (id, owner, asked, comes): void => {
   pendingJoin = null;
   if (!stillAsked(asked)) return;
   withRoom(id, () => {
     if (!stillAsked(asked)) return;
     if (owner && (id !== 'records' || !invitations.has(owner) || roomHere() || G.mode !== 'menu')) return;
     if (!roomHere()) visitHome(owner);
-    goIntoRoom(id, owner ? invitations.get(owner)!.entry : 0);
+    goIntoRoom(id, owner ? invitations.get(owner)!.entry : 0, comes);
   });
 }, (id: RoomId) => `Opening ${HOUSES[id].name}`);
 
@@ -477,13 +482,13 @@ export const backToWarTable = whenWarm(['rooms'], (slot: number): void => {
 
 /** The hero into house `id`'s room (its programs warmed first, under the loading bar if they aren't yet); a way in
  *  still shut (`lockRoom`) says so over him, and nothing opens. */
-export function enterRoom(id: RoomId, owner = ''): void {
+export function enterRoom(id: RoomId, owner = '', comes?: Landing): void {
   const shut = locks[id]?.();
   if (shut) {
     if (shut !== LOCK_HANDLED) floatText(G.player.pos.x, 2.6, G.player.pos.z, shut, 'info', '#e8c27a');
     return;
   }
-  enterWarm(id, owner, askedNow());
+  enterWarm(id, owner, askedNow(), comes);
 }
 
 const enterJoined = whenWarm(['rooms'], (id: RoomId, slot: number, still: () => boolean): void => {

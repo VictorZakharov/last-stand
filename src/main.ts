@@ -833,7 +833,7 @@ villageUse('enter', {
   use(o) {
     clearForUse();
     if (offersHomes(o)) showHomestead('door');
-    else if (o.into) enterRoom(o.into);
+    else if (o.into) enterRoom(o.into, '', o.comes);
   },
   shows: () => false,
 });

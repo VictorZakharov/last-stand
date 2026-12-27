@@ -1,13 +1,14 @@
 // `npm run castle -- culls`: the ward's frames with what its walls hide left out, or the keep's with what no doorway
 // shows, held to the same frames drawn whole.
 import { UPPER } from '../../src/data/castleKeep';
-import { INNER_WALLS, innerWallName, keepRoomAt } from '../../src/data/castleRooms';
 import { COURT, fromWalls, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { RUST } from '../../src/engine';
 import { leftOut } from '../../src/world/castle/leftOut';
 import { holdCullsOff } from '../../src/world/culls';
 import { shutOpenings } from '../../src/world/doorCones';
 import { isBuilt } from '../../src/world/castle/wardWays';
+import { PLACES, type PlaceId } from './places';
+import type { FloorPlan } from '../../src/data/castlePlans';
 import type { View } from './views';
 
 /** The studio's camera: a view by its name, its frame's pixels, and pixels as a picture's data URL. */
@@ -37,12 +38,13 @@ export async function settledFrame(look: Eye['look'], view: View): Promise<Settl
 
 /** The frames culled (roomSight.ts) held to the same frames drawn whole: from every view, and from a walk of the eye
  *  through the place, turning. Each view's saving in a line, and where a pixel differs. */
-export async function cullCheck(names: string[], keep: boolean, { look, viewOf, pictured }: Eye): Promise<Culled> {
+export async function cullCheck(names: string[], place: PlaceId, { look, viewOf, pictured }: Eye): Promise<Culled> {
   const pictures: Record<string, string> = {};
   const measured: string[] = [];
   const faults: string[] = [];
   const asked = names.map((name) => ({ name, view: viewOf(name) }));
-  const stands = asked.length ? asked : keep ? sightStands() : wardStands();
+  const { plan, through: shown } = PLACES[place];
+  const stands = asked.length ? asked : plan ? sightStands(plan) : wardStands();
   const seen = (view: View): Promise<Settled> => settledFrame(look, view);
   let [kept, whole] = [0, 0];
   for (const { name, view } of stands) {
@@ -67,7 +69,7 @@ export async function cullCheck(names: string[], keep: boolean, { look, viewOf, 
   }
   // (the canary: every doorway taken for shut, the rooms seen from the hall, or the garden through its postern, must be
   // missed)
-  const through = keep ? viewOf('hall') : THROUGH_POSTERN;
+  const through = shown ? viewOf(shown) : THROUGH_POSTERN;
   shutOpenings(true);
   const blind = await seen(through);
   shutOpenings(false);
@@ -138,20 +140,20 @@ function wardStands(): { name: string; view: View }[] {
 }
 
 /** Whether a room takes the camera at (x, z) of a floor, as near its walls as it comes (the small rooms' middles). */
-function roomRound(x: number, z: number, up: boolean): boolean {
-  const room = keepRoomAt(x, z, up);
+function roomRound(plan: FloorPlan, x: number, z: number, up: boolean): boolean {
+  const room = plan.roomAt(x, z, up);
   return !!room && Math.min(x - room.west, room.east - x, z - room.north, room.south - z) >= OFF_WALLS;
 }
 
-/** Stands all through the keep's two floors, the eye at the height of the views from behind him, facing eight ways in
+/** Stands all through a place's rooms, on each of its floors, the eye at the height of the views from behind him, facing eight ways in
  *  turn from one to the next. */
-function sightStands(): { name: string; view: View }[] {
+function sightStands(plan: FloorPlan): { name: string; view: View }[] {
   const stands: { name: string; view: View }[] = [];
   let turn = 0;
-  for (const up of [false, true]) {
+  for (const up of plan.rooms.some((one) => one.up) ? [false, true] : [false]) {
     for (const x of STANDS.x) {
       for (const z of STANDS.z) {
-        if (!roomRound(x, z, up)) continue;
+        if (!roomRound(plan, x, z, up)) continue;
         const high = (up ? UPPER.top : 0) + 1.7 + 0.9 * (turn % 2);
         const facing = (turn++ * 3 * Math.PI) / 8;
         const degrees = ((facing * 180) / Math.PI % 360).toFixed(0);
@@ -161,7 +163,7 @@ function sightStands(): { name: string; view: View }[] {
       }
     }
   }
-  return [...stands, ...wallStands()];
+  return [...stands, ...wallStands(plan)];
 }
 
 /** how far either side of a wall between them the eye and he stand, and how high the eye is, over his shoulder (m) */
@@ -169,8 +171,8 @@ const EITHER_SIDE = 1.5;
 const OVER_SHOULDER = 2.1;
 
 /** Stands with an inner wall between the eye and him, each wall from both its sides: it's gone, and what's behind it seen. */
-function wallStands(): { name: string; view: View }[] {
-  return INNER_WALLS.flatMap((wall) => [-1, 1].map((side) => {
+function wallStands(plan: FloorPlan): { name: string; view: View }[] {
+  return plan.walls.flatMap((wall) => [-1, 1].map((side) => {
     const { along, at, from, to, up } = wall;
     const middle = (from + to) / 2 + 0.7;
     const spot = (off: number): [number, number] => (along === 'x' ? [middle, at + off] : [at + off, middle]);
@@ -178,6 +180,6 @@ function wallStands(): { name: string; view: View }[] {
     const him = spot(-side * EITHER_SIDE);
     const floor = up ? UPPER.top : 0;
     const view: View = { from: [eyeX, floor + OVER_SHOULDER, eyeZ], to: [him[0], floor + 1.3, him[1]], fov: 62, up, him };
-    return { name: `through ${innerWallName(wall)} from ${side < 0 ? 'before' : 'behind'}`, view };
+    return { name: `through ${plan.nameOf(wall)} from ${side < 0 ? 'before' : 'behind'}`, view };
   }));
 }

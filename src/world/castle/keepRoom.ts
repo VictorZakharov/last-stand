@@ -4,17 +4,14 @@
 import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
 import { KEEP_PLAN } from '../../data/castleRooms';
 import { viewMode } from '../../core/renderer';
-import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
-import { hourNow } from '../../game/clock';
+import { Maths, Node, type Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { showUpper, standAt } from '../ground';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
-import type { BiomeLook } from '../props';
 import { RoomLadder } from '../roomLadder';
-import { ROOM_LOOK, keepApart, type Room } from '../rooms';
-import { dayness } from '../villageSky';
+import { keepApart, type Room } from '../rooms';
 import { Wall } from '../wall';
 import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
@@ -29,15 +26,13 @@ import { castleMats } from './mats';
 import { SIDES, type Side } from './outerWalls';
 import { gatherPlaces, tallPieces } from './roomed';
 import { cullRooms } from './roomSight';
+import { byTheHour, meetWalls, sidesPast } from './shellShown';
 import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
 
-/** the lancets' glass by night and by day, and the sky's light that comes in with it */
-const GLASS = { night: new Color(0x0a1226), dim: 0.34, bright: 0.4 };
+/** the sky's light that comes in by the lancets, by night and by day */
 const SKY = { night: 1.8, day: 2.7 };
-/** how far past a wall's inner face the eye stands before it's cut away (m) */
-const OUTSIDE = 0.05;
 /** how high the eye may be in the close views before the upper floor is left out with him under it (m) */
 const EYE_UNDER = 4.0;
 /** how far up the stair he's clear of the upper floor, which then stays whole to an eye behind his shoulder (m) */
@@ -87,13 +82,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   keepApart(beasts);
   const relief = keepRelief();
   const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
-  // (the outer walls bound the floor; an inner one is stood round by its own outline, by its hull. What bounds the floor
-  // is read by rays from the middle of the hall, so an inner wall among it shut off all the floor it hides from there:
-  // half of each side room)
-  for (const { geometry, at, name, inner, aloft } of shell.solids) {
-    const hull = inner ? hullOf(geometry) : null;
-    wall.addGeometry(hull?.geometry ?? geometry, at, false, aloft ? 'keep' : 'wall', hull?.planes, name, aloft);
-  }
+  meetWalls(wall, shell.solids);
   for (const { geometry, at, name, aloft } of [...shell.offs, ...stair]) {
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, 'keep', hull.planes, name, aloft);
@@ -124,21 +113,10 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     shell.storey.visible = on;
     showUpper(on);
   };
-  const lookNow = (): BiomeLook => {
-    const day = dayness(hourNow());
-    for (const { material, day: bright } of shell.glass) {
-      material.emissive.lerpColors(GLASS.night, bright, day);
-      material.emissiveIntensity = Maths.lerp(GLASS.dim, GLASS.bright, day);
-    }
-    return {
-      ...ROOM_LOOK, fog: { color: ROOM_LOOK.background, near: 34, far: 70 },
-      hemi: { sky: 0xb4b4b8, ground: 0x9a7a60, intensity: Maths.lerp(SKY.night, SKY.day, day) },
-    };
-  };
   const ladder = new RoomLadder(group);
   return {
     id: 'castleKeep', group, wall, obstacles, seats,
-    get look() { return lookNow(); },
+    get look() { return byTheHour(shell.glass, SKY); },
     byHour: 'windows',
     relief,
     update(dt, t) {
@@ -157,10 +135,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       ladder.step();
     },
     cutAway(eye: Vec3, close?: boolean) {
-      const outside: Record<Side, boolean> = {
-        north: -eye.z > INSIDE.z + OUTSIDE, south: eye.z > INSIDE.z + OUTSIDE,
-        west: -eye.x > INSIDE.x + OUTSIDE, east: eye.x > INSIDE.x + OUTSIDE,
-      };
+      const outside = sidesPast(eye);
       for (const side of SIDES) if (shown[side] === outside[side]) showSide(side, !outside[side]);
       // (the roof only from under it; the upper floor with him on it, or from under it too; the walls between the rooms
       // whole on a floor that has its ceiling over it)

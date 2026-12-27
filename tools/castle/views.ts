@@ -18,7 +18,7 @@ export interface View { from: [number, number, number]; to: [number, number, num
   him?: [number, number] }
 
 /** The game's top view of (x, z) at `zoom`, him on a floor `floor` up, `up` stairs or not. */
-function top(x: number, z: number, zoom: number, floor = 0, up = floor > 0): View {
+export function top(x: number, z: number, zoom: number, floor = 0, up = floor > 0): View {
   const distance = CAMERA.distance * zoom;
   const pitch = CAMERA.pitch;
   return {

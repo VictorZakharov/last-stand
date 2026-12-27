@@ -32,6 +32,12 @@ export interface FloorPlan<Id extends string = string> {
   nameOf(wall: InnerWall): string;
 }
 
+/** A floor's rooms by their names, each its walls' inner faces: west and north, east and south. */
+export function oneFloor<Id extends string>(faces: Record<Id, readonly [west: number, north: number, east: number, south: number]>): Record<Id, PlanRoom<Id>> {
+  const rooms = Object.entries(faces) as [Id, readonly [number, number, number, number]][];
+  return Object.fromEntries(rooms.map(([id, [west, north, east, south]]) => [id, { id, up: false, west, north, east, south }])) as Record<Id, PlanRoom<Id>>;
+}
+
 /** The plan of `rooms` and the walls between them. */
 export function planOf<Id extends string>(name: string, rooms: readonly PlanRoom<Id>[], walls: readonly InnerWall[], through?: Id): FloorPlan<Id> {
   const roomAt = (x: number, z: number, up: boolean): PlanRoom<Id> | null =>

@@ -131,7 +131,7 @@ export function washing(node: Node, mats: CastleMats, y: number): void {
   jug(node, 0.28, y, -0.04, mats.glazed, 0.5, 1.25);
   fine(board(node, 0.09, 0.03, 0.055, 0.2, y, 0.17, mats.wax, { ease: 0.012 }));
   board(node, 0.34, 0.012, 0.03, 0, y - 0.17, 0.302, mats.timber);
-  for (const [deep, long] of [[0.312, 0.34], [0.286, 0.27]]) board(node, 0.26, long, 0.012, 0, y - 0.16 - long, deep, mats.canvas, { ease: 0.005 });
+  for (const [deep, long] of [[0.312, 0.34], [0.286, 0.27]]) board(node, 0.26, long, 0.012, 0, y - 0.154 - long, deep, mats.canvas, { ease: 0.005 });
   fine(board(node, 0.264, 0.02, 0.018, 0, y - 0.46, 0.312, mats.madder, { ease: 0.004 }));
 }
 

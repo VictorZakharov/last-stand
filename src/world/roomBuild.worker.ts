@@ -40,8 +40,7 @@ type Made = Built<unknown> | Laid<unknown> | { unfinished?: undefined };
 type Builder = (group: Node) => Made | Generator<void | PromiseLike<unknown>, Made, undefined>;
 // (the chair field's room and Highwarden's are built on the page alone, never here: left out, so this worker holds none
 // of them)
-const BUILDERS = import.meta.glob<Builder>(['./houses/*.ts', '!./houses/castle.ts', '!./houses/castleKeep.ts',
-  '!./houses/chairs.ts'], { import: 'build' });
+const BUILDERS = import.meta.glob<Builder>(['./houses/*.ts', '!./houses/castle*.ts', '!./houses/chairs.ts'], { import: 'build' });
 
 /** The house's room built whole, its pieces run one after another. */
 async function buildWhole(id: string): Promise<Unfinished> {

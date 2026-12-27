@@ -75,25 +75,33 @@ const CHECKS = {
   seats: "seats' heights and the ways in to them",
 };
 
-/** The ward and the keep checked (checks.ts), each on a page of its own at once, or the keep alone; true when clean. */
+/** the page's address for a place, and what it's called */
+const placed = (place) => (place === 'ward' ? '' : `&place=${place}`);
+const CALLED = {
+  ward: 'the ward', keep: 'the keep', high: "the keep's second floor", cellars: "the keep's cellars",
+};
+
+/** The ward and the keep checked (checks.ts), each on a page of its own at once, or the place asked for alone; true when
+ *  clean. */
 async function checked(run) {
   const { asked, say } = run;
-  const half = async (keep, which) => {
-    const { page, errors } = await pageAt(run, `&check=1${keep ? '&place=keep' : ''}`, [320, 180]);
+  const half = async (place, which) => {
+    const { page, errors } = await pageAt(run, `&check=1${placed(place)}`, [320, 180]);
     const found = await page.evaluate((asked) => window.castleStudio.check(asked), which)
       .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
     await page.close();
     return { found, errors };
   };
   // (the floor's walk takes as long as all the rest: a page for each at once)
-  const read = async (keep) => {
-    const [walk, rest] = await Promise.all([half(keep, 'walk'), half(keep, 'rest')]);
+  const read = async (place) => {
+    const [walk, rest] = await Promise.all([half(place, 'walk'), half(place, 'rest')]);
     const { walk: lines, floor } = walk.found;
     const found = { ...rest.found, walk: lines, floor, blind: [...walk.found.blind, ...rest.found.blind] };
-    return { place: keep ? 'the keep' : 'the ward', found, errors: [...walk.errors, ...rest.errors] };
+    return { place: CALLED[place], found, errors: [...walk.errors, ...rest.errors] };
   };
   let clean = true;
-  for (const { place, found, errors } of await Promise.all(asked.keep ? [read(true)] : [read(false), read(true)])) {
+  const places = asked.place === 'ward' ? ['ward', 'keep'] : [asked.place];
+  for (const { place, found, errors } of await Promise.all(places.map(read))) {
     const [open, reached] = found.floor;
     say(`\n${place}: ${reached.toFixed(0)} of ${open.toFixed(0)} m² of open floor walked`);
     for (const [check, what] of Object.entries(CHECKS)) {
@@ -114,13 +122,13 @@ async function checked(run) {
 async function piecesAlone(run) {
   const { asked, browser, say } = run;
   const began = performance.now();
-  const query = `&pieces=1${asked.keep ? '&place=keep' : ''}`;
+  const query = `&pieces=1${placed(asked.place)}`;
   const { page, errors } = await pageAt(run, query, PIECE);
   const up = performance.now();
   await lowerProcesses(browser);
   const { url, said } = await page.evaluate((names) => window.castleStudio.pieces(names), asked.views)
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
-  const file = join(OUT, `pieces-${asked.tag || (asked.keep ? 'keep' : 'ward')}.jpg`);
+  const file = join(OUT, `pieces-${asked.tag || asked.place}.jpg`);
   writeFileSync(file, bytesOf(url));
   for (const line of said) say(line);
   say(relative(ROOT, file));
@@ -133,7 +141,7 @@ async function piecesAlone(run) {
 /** What each kind of piece is drawn with (pieces.ts), nothing drawn. */
 async function counted(run) {
   const { asked, say } = run;
-  const { page, errors } = await pageAt(run, `&pieces=1${asked.keep ? '&place=keep' : ''}`, [320, 180]);
+  const { page, errors } = await pageAt(run, `&pieces=1${placed(asked.place)}`, [320, 180]);
   const said = await page.evaluate((names) => window.castleStudio.costs(names), asked.views)
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   for (const line of said) say(line);
@@ -146,7 +154,7 @@ async function counted(run) {
 async function pictures(run) {
   const { asked, browser, say } = run;
   if (asked.film && asked.views.some(name => name.includes('@'))) throw new Error('Film with --at');
-  const query = `${asked.keep ? '&place=keep' : ''}${asked.empty ? '&empty=1' : ''}`;
+  const query = `${placed(asked.place)}${asked.empty ? '&empty=1' : ''}`;
   const isolated = asked.armour || asked.chancery || asked.grooming || asked.hawking || asked.service || asked.workshop;
   const { page, errors } = await pageAt(run, isolated ? '&check=1' : query, asked.size);
   await lowerProcesses(browser);
@@ -166,7 +174,7 @@ async function pictures(run) {
     await page.close();
     return !result.faults.length && !errors.length;
   }
-  const tag = asked.tag || (asked.keep ? 'keep' : '');
+  const tag = asked.tag || (asked.place === 'ward' ? '' : asked.place);
   const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
     [views, { hour, at, hero, talk, task, clock: asked.clock }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => {

@@ -10,10 +10,9 @@ import { everyMapCome } from '../../src/core/textures';
 import type { Design } from '../../src/furniture/data/joinery';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
-import { buildKeep } from '../../src/world/castle/keepRoom';
 import { castleMats, type CastleMats } from '../../src/world/castle/mats';
-import { buildCastle } from '../../src/world/castle/room';
 import { countsOf } from '../lab/page/studio';
+import { PLACES, type PlaceId } from './places';
 
 /** A sheet of pieces, as a picture's data URL, and a line for each. */
 export interface Sheet { url: string; said: string[] }
@@ -42,9 +41,9 @@ function named(group: Node): Map<string, Node> {
 }
 
 /** The place built whole, nobody seated in it. */
-function placeOf(inside: boolean): Node {
+function placeOf(place: PlaceId): Node {
   const group = new Node();
-  const steps = inside ? buildKeep(group) : buildCastle(group);
+  const steps = PLACES[place].build(group);
   let step = steps.next();
   while (!step.done) step = steps.next();
   return group;
@@ -104,11 +103,11 @@ function alone(piece: Node, stage: Node): Box3 {
 
 /** The pieces named, or all of the place's, on one sheet. */
 export async function pieceSheet(
-  names: string[], inside: boolean, shot: () => Promise<HTMLCanvasElement>,
+  names: string[], place: PlaceId, shot: () => Promise<HTMLCanvasElement>,
 ): Promise<Sheet> {
   holdHour(13);
   const began = performance.now();
-  const pieces = named(placeOf(inside));
+  const pieces = named(placeOf(place));
   const built = performance.now();
   const wanted = names.length ? names : [...pieces.keys()].sort();
   const stage = stageOf(castleMats());
@@ -190,8 +189,8 @@ function bySize(group: Node): string {
 
 /** What each of the place's pieces is drawn with, all of its kind together, the dearest first, and how much of that
  *  casts; or what those named are made of. */
-export function pieceCosts(inside: boolean, names: string[]): string[] {
-  const group = placeOf(inside);
+export function pieceCosts(place: PlaceId, names: string[]): string[] {
+  const group = placeOf(place);
   if (names.length) {
     const pieces = named(group);
     return names.flatMap((name) => [name, ...pieces.has(name) ? partsOf(pieces.get(name)!) : ['    none of it here']]);
