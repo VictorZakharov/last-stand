@@ -216,23 +216,42 @@ function atlasOf(): LitMaterial {
  *  265 draws from over the shoulder, from Kenneth's "better book models (same as Hollis's library)"); as one mesh,
  *  one. Hollis's shelves keep `shelve`, as he takes a book off them. */
 export function shelveAsOne(g: Node, shelving: Shelving): Mesh | null {
+  const steps = shelveAsOneSteps(g, shelving);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** A library can have hundreds of volumes. Yield between small batches and
+ *  write the atlas coordinates and colours without temporary arrays per vertex. */
+export function* shelveAsOneSteps(g: Node, shelving: Shelving): Generator<void, Mesh | null> {
   const { cover, pages } = bookModel(), cells = SPINES * SPINE_PX.w + ATLAS.paper;
   const parts: Geometry[] = [];
   const white = new Color(1, 1, 1);
-  const laid = (shape: Geometry, m: Mat4, colour: Color, uv: (u: number, v: number) => [number, number]) => {
+  const paperU = (SPINES * SPINE_PX.w + ATLAS.paper / 2) / cells;
+  const laid = (shape: Geometry, m: Mat4, colour: Color, design: number) => {
     const part = shape.clone().applyMatrix4(m), uvs = part.attributes.uv, n = uvs.count;
-    for (let i = 0; i < n; i++) uvs.setXY(i, ...uv(uvs.getX(i), uvs.getY(i)));
     const rgb = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) rgb.set([colour.r, colour.g, colour.b], i * 3);
+    for (let i = 0; i < n; i++) {
+      if (design < 0) uvs.setXY(i, paperU, 0.5);
+      else uvs.setXY(i, (design * SPINE_PX.w + uvs.getX(i) * SPINE_PX.w) / cells, uvs.getY(i));
+      rgb[i * 3] = colour.r;
+      rgb[i * 3 + 1] = colour.g;
+      rgb[i * 3 + 2] = colour.b;
+    }
     part.setAttribute('color', new Attribute(rgb, 3));
     parts.push(part);
   };
-  const paperU = (SPINES * SPINE_PX.w + ATLAS.paper / 2) / cells;
-  shelving.forEach(({ matrices, colours }, design) => matrices.forEach((m, i) => {
-    laid(cover, m, colours[i], (u, v) => [(design * SPINE_PX.w + u * SPINE_PX.w) / cells, v]);
-    laid(pages, m, white, () => [paperU, 0.5]);
-  }));
+  for (const [design, { matrices, colours }] of shelving.entries()) {
+    for (let i = 0; i < matrices.length; i++) {
+      laid(cover, matrices[i], colours[i], design);
+      laid(pages, matrices[i], white, -1);
+      if (parts.length % 32 === 0) yield;
+    }
+  }
   if (!parts.length) return null;
+  yield;
   const mesh = new Mesh(mergeGeometries(parts)!, atlasOf());
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = 'books as one';

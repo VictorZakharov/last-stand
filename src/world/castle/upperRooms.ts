@@ -7,7 +7,7 @@ import { castellanChamber } from './castellanChamber';
 import { chapel } from './chapelRoom';
 import { withDecor, type Stock } from './decorAhead';
 import { guestRoom } from './guestRoom';
-import { linenPassage, linenStorage, pagesRoom } from './householdRooms';
+import { linenStorage, linenTable, pagesRoom } from './householdRooms';
 import type { Shell } from './keep';
 import type { Yard } from './kit';
 import { galleries, musicians } from './musicians';
@@ -33,9 +33,9 @@ export function* furnishAbove(yard: Yard, shell: Shell, stock: Stock): Generator
     yield;
   }
   pieceIn('keep linen');
-  yield* withDecor(yard, stock, 'linen', linenStorage(yard));
+  const table = yield* withDecor(yard, stock, 'linen', linenStorage(yard, shell));
   yield;
-  const linen = yield* linenPassage(yard, shell);
+  const linen = linenTable(yard, table);
   yield;
   pieceIn('keep musicians');
   yield* withDecor(yard, stock, 'music', musicians(yard));

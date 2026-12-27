@@ -93,7 +93,7 @@ function* shellOf<Id extends string>(group: Node, mats: CastleMats, build: Floor
     bands: [{ low: 0, high, floor: 0, arches, under: group }],
   });
   const inner: InnerNodes = { west: nodeOf('west walls'), east: nodeOf('east walls'), between: nodeOf('between') };
-  innerWalls(plan, false, { nodes: inner, stump: group, floor: 0, high, stone, solids });
+  yield* innerWalls(plan, false, { nodes: inner, stump: group, floor: 0, high, stone, solids });
   for (const side of SIDES) sides[side].userData.mergeApart = true;
   const ceiling = nodeOf('ceiling');
   build.ceiling(ceiling, mats);

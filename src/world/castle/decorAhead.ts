@@ -19,11 +19,10 @@ export function decorAhead(): void {
 /** Only the detached children cross. Use the original builders for any
  *  interactive pieces and for the whole job if the worker was refused. */
 export type Stock = Map<string, Node>;
-export function* dressAhead(yard: Yard, shell: Shell): Generator<void, Stock> {
+export function* takeDecor(yard: Yard, stock: Stock, last = false): Generator<void> {
   // Never stall entry on a late speculative worker.
-  const batches = available ?? [];
-  available = undefined;
-  const stock: Stock = new Map();
+  const batches = available?.splice(0) ?? [];
+  if (last) available = undefined;
   for (const batch of batches) {
     try {
       const { group } = yield* restore(batch, yard.mats, undefined, undefined, true);
@@ -33,14 +32,17 @@ export function* dressAhead(yard: Yard, shell: Shell): Generator<void, Stock> {
     }
     yield;
   }
+}
+
+export function* dressAhead(yard: Yard, shell: Shell, stock: Stock): Generator<void> {
+  yield* takeDecor(yard, stock, true);
   const count = stock.size;
   yield* withDecor(yard, stock, 'lower', dress(yard, shell));
   markRoom('castleKeep', 'furnishings from worker ' + (count - stock.size));
-  return stock;
 }
 
-export function* withDecor(yard: Yard, stock: Stock, section: 'lower' | 'pages' | 'guests' | 'riders' | 'beds' | 'linen' | 'music' | 'gallery',
-    steps: Generator<void>): Generator<void> {
+export function* withDecor<T>(yard: Yard, stock: Stock, section: 'hall' | 'knights' | 'lower' | 'pages' | 'guests' | 'riders' | 'beds' | 'linen' | 'music' | 'gallery',
+    steps: Generator<void, T>): Generator<void, T> {
   let index = 0;
   if (stock.size) furnishings.set(yard.mats, (node, _builds, solid) => {
     const key = section + index++;
@@ -59,6 +61,6 @@ export function* withDecor(yard: Yard, stock: Stock, section: 'lower' | 'pages' 
     for (const part of [...piece.children]) node.add(part);
     return 'placed';
   });
-  try { yield* steps; }
+  try { return yield* steps; }
   finally { furnishings.delete(yard.mats); }
 }

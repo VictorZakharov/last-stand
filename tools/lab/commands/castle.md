@@ -14,6 +14,9 @@ of the approach, or to the door if sooner. Check this separately from the full w
 Walk # lists the six longest frame intervals in milliseconds. Each includes the preceding
 game tick, keep preparation in message callbacks and the remaining elapsed time. Player,
 arena and render are parts of the tick. The remainder can include idle time and scheduling.
+Check the hall and stairs separately from upstairs furnishings. A cold worker can miss
+one phase and still supply the rest. The keep check also follows the board's piece pools
+and both chairs into the live room. Use `--canary` for the on-page chess fallback.
 
 Keep drawing on, use the player's mesh simplification worker and run build budgets on the browser clock
 from the arch onwards. A frozen budget can finish the keep before the walk even starts. Compare the time

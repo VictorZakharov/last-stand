@@ -87,7 +87,7 @@ export interface InnerBuild { nodes: InnerNodes; stump: Node; floor: number; hig
 /** The walls between a floor's rooms: their lowest courses, and the rest over them. The great hall's two stand with their
  *  inner face to it at z = 0 of their own nodes and the hall to +z, so a door's z runs the other way to the east; the ones
  *  between the rooms all share a node in the keep's own frame. */
-export function innerWalls(plan: FloorPlan, up: boolean, { nodes, stump, floor, high, stone, solids }: InnerBuild): void {
+export function* innerWalls(plan: FloorPlan, up: boolean, { nodes, stump, floor, high, stone, solids }: InnerBuild): Generator<void> {
   const { half, spring } = DOORWAY;
   for (const wall of plan.walls) {
     if (wall.up !== up) continue;
@@ -125,5 +125,6 @@ export function innerWalls(plan: FloorPlan, up: boolean, { nodes, stump, floor, 
       solid(long, middle, 0, high);
     }
     for (const door of turned) solid(half * 2, door, floor + spring + half * 0.8, high);
+    yield;
   }
 }

@@ -259,6 +259,9 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
       if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
       if (scenery) timed('scenery uploaded');
     };
+    // Start the independent keep queue during the ward's upload. Leave the
+    // active room's seating and uploads first in line on every turn.
+    if (at === 'castle') prepareKeep();
     const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume); });
     await Promise.all([seating.then(() => timed('folk seated')), upload()]);
     progress(ROOM_COMPILED.from);
@@ -270,10 +273,9 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     }
     else await AHEAD.handOver?.([group]);
     timed('handed over');
-    // The courtyard is complete. Build ahead while its pipelines compile.
+    // Both static scenery and the people now have their final positions.
     if (at === 'castle') {
-      prepareWardWalks(destination, HERO_RADIUS);
-      prepareKeep();
+      prepareWardWalks(destination, HERO_RADIUS, insideOf('castle'), HOUSES.castleKeep.back!);
     }
     await compiled(progress);
     timed('compiled');

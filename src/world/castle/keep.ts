@@ -182,7 +182,7 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
     yield;
     const nodes = besideHall(group, up ? 'above' : 'inner');
     const [stump, floor, high] = up ? [storey, UPPER.top, HALL.high] : [group, 0, HALL.sideHigh];
-    innerWalls(KEEP_PLAN, up, { nodes, stump, floor, high, stone: mats.plaster, solids });
+    yield* innerWalls(KEEP_PLAN, up, { nodes, stump, floor, high, stone: mats.plaster, solids });
     layers.push(nodes);
   }
   const [inner, above] = layers;

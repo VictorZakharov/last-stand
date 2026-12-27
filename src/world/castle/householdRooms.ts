@@ -16,7 +16,7 @@ import { board, fine, framed, turned } from './joinery';
 import type { Shell } from './keep';
 import { add, at, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
-import { hungOn, passed, stood } from './place';
+import { buildPiece, hungOn, passed, stood } from './place';
 import { rug } from './rugs';
 import { rushMat } from './rushMat';
 import { basket, chamberstick, mug, sheetOf } from './wares';
@@ -98,12 +98,8 @@ export function* pagesRoom(yard: Yard, shell: Pick<Shell, 'above'>): Generator<v
 }
 
 /** Nell's folding table, with the corner of the sheet she turns up. */
-function linenTable(yard: Yard): Node {
+export function linenTable(yard: Yard, node: Node): Node {
   const { mats, group } = yard;
-  const [x, z] = KEEP_PLACES.linen;
-  const node = at(yard, 'linen table', x, z);
-  table(node, mats, 1.7, 0.8, 0.86);
-  linenThings(node, mats, 0.86);
   // Leave a hand's breadth of hem over the rim for Nell to take from below.
   const hem = -0.25;
   foldedUp(node, mats, 'linen', 0.31, 0.46, 0.0135, 1, -0.155, 0.863, hem);
@@ -131,7 +127,7 @@ function airer(node: Node, mats: CastleMats, wide: number, high: number): void {
 }
 
 /** The linen passage. Gives the corner of the sheet that Nell folds. */
-export function* linenStorage(yard: Yard): Generator<void> {
+export function* linenStorage(yard: Yard, shell: Pick<Shell, 'ceiling'>): Generator<void, Node> {
   const { mats } = yard;
   const { west, north, south } = KEEP_ROOMS.linenPassage;
   passed(yard, "the linen's rug", KEEP_PLACES.linen[0], KEEP_PLACES.linen[1] - 0.95, 0, (node) => rug(node, mats, 0, 0, 2.7, 1.4, 'madder'));
@@ -150,16 +146,18 @@ export function* linenStorage(yard: Yard): Generator<void> {
   }));
   yield;
   stood(yard, 'the wash basket', -7.75, south - 0.42, 0.2, (node) => basket(node, mats, 0, 0, 0, mats.canvas, 1.35), { one: true });
-}
-
-export function* linenPassage(yard: Yard, shell: Shell): Generator<void, Node> {
-  const { mats } = yard;
-  const { north } = KEEP_ROOMS.linenPassage;
+  yield;
   const dried = new Node();
   dried.name = 'the airer';
   dried.position.set(KEEP_PLACES.linen[0] - 0.1, top, north + 0.75);
   shell.ceiling.add(dried);
-  airer(dried, mats, 2.5, 3.9);
+  buildPiece(dried, mats, node => airer(node, mats, 2.5, 3.9));
   yield;
-  return linenTable(yard);
+  const [x, z] = KEEP_PLACES.linen;
+  const node = at(yard, 'linen table', x, z);
+  buildPiece(node, mats, frame => {
+    table(frame, mats, 1.7, 0.8, 0.86);
+    linenThings(frame, mats, 0.86);
+  });
+  return node;
 }

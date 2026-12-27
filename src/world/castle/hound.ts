@@ -30,6 +30,7 @@ export function* buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[
   place.position.set(KEEP_PLACES.hound[0], 0, KEEP_PLACES.hound[1]);
   place.rotation.y = -0.45;
   parent.add(place);
+  yield;
   bedOf(place, mats);
   yield;
   const root = new Node();
@@ -55,7 +56,7 @@ export function* buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[
   eyes.position.y = 0.034;
   const sculpt = new Sculpt().shareCorners();
   const coated = (part: Geometry, tint: Tint, on: Node): void => { sculpt.add(tinted(part, tint), M.coat, on); };
-  bodyOf(coated, sculpt, M.dark, trunk);
+  yield* bodyOf(coated, sculpt, M.dark, trunk);
   yield;
   // --- his neck, its loose skin in a fold under the collar ---
   // (its root sunk between his shoulders, in the saddle's brown there)
@@ -72,7 +73,7 @@ export function* buildHound(parent: Node, mats: CastleMats, obstacles: Obstacle[
   sculpt.add(shapes.torus(0.018, 0.004, 6, 14), M.brass, neck, [0, -0.1, 0.165]);
   sculpt.add(shapes.cylinder(0.024, 0.024, 0.006, 16).rotateX(Math.PI / 2), M.brass, neck, [0, -0.126, 0.17]);
   yield;
-  headOf(coated, sculpt, M, head, eyes, ears);
+  yield* headOf(coated, sculpt, M, head, eyes, ears);
   yield;
   // (his tail brought round on the blanket, white at its end)
   coated(tube([V(0, 0.01, 0.03), V(0.05, -0.045, -0.09), V(0.17, -0.09, -0.13)], [0.045, 0.031, 0.024], 14, 12), () => COAT.back, tail);

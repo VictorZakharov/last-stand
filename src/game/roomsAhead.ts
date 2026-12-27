@@ -443,9 +443,10 @@ export function prepareKeep(): void {
     const hero = G.player.pos;
     const exploring = !arriving && atDoor !== 'castleKeep' && goingInto !== 'castleKeep' &&
       Math.hypot(hero.x - door.x, hero.z - door.z) > 30;
-    const did = stepRoom('castleKeep', { ms: arriving ? 2 : exploring ? 1 : 3, most: 64 });
+    const did = stepRoom('castleKeep', { ms: arriving || exploring ? 1 : 2, most: 64 });
     if (import.meta.env.DEV) keepWorkMs += did.parts.build + did.parts.hold + did.parts.hand + did.parts.seat;
-    if (exploring) setTimeout(() => channel.port2.postMessage(0), 8);
+    if (arriving) setTimeout(() => channel.port2.postMessage(0), 4);
+    else if (exploring) setTimeout(() => channel.port2.postMessage(0), 8);
     else if (did.built || did.handed) channel.port2.postMessage(0);
     else setTimeout(() => channel.port2.postMessage(0), 4);
   };

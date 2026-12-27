@@ -316,7 +316,13 @@ match that level of detail here"). What each rule below was learned from is a pi
   floor coordinates and reject mismatched placements. Keep moving seats on the page and register fixed seats
   against the live collision circles. A late worker must never hold the door open.
   Send small batches of whole props. A shared vertex buffer alone still left thousands of
-  node records for one message callback to unpack. Only use batches received before dressing.
+  node records for one message callback to unpack. Start indoor workers after the garden batch.
+  Take available batches before hall placement and again before dressing. Check both counts.
+  A late hall batch left 40 ms of work on one walking frame. Use shelveAsOneSteps for large
+  bookcases. Wrap only static geometry, e.g. the linen table before Nell's moving sheet.
+  Transfer interactive assemblies together when they share object references. The chessboard
+  uses roomPack to keep its pieces, sliding chairs and obstacles linked. Lab castle checks
+  those identities, and --canary exercises the fallback without the board worker.
   `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.

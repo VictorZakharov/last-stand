@@ -6,7 +6,8 @@ import { KEEP_ROOMS } from '../../data/castleRooms';
 import type { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
-import { shelfOfBooks, shelveAsOne, shelvingOf } from '../books';
+import { shelfOfBooks, shelveAsOneSteps, shelvingOf } from '../books';
+import { standing } from '../solids';
 import { swordRack } from './armouryPieces';
 import { bookPile, openBook } from './bound';
 import { bookBays, bookcase, desk } from './casework';
@@ -17,7 +18,7 @@ import { tapestry } from './hangings';
 import { breast, fireplace } from './hearths';
 import { board, fine, framed, frieze, trim, SECTIONS } from './joinery';
 import type { Shell } from './keep';
-import { add, type Yard } from './kit';
+import { add, at, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { hungOn, passed, stood } from './place';
 import { unlit } from './ridersRooms';
@@ -90,16 +91,21 @@ export function* castellanChamber(yard: Yard, shell: Shell): Generator<void> {
   for (const x of [8.8, 10.05]) passed(yard, "a caller's stool", x, 0.5, 0, (node) => stool(node, mats, 0, 0));
   const shelving = shelvingOf();
   const rng = mulberry(47);
-  stood(yard, "the castellan's books", 9.3, north, SOUTH, (node) => {
-    const wide = 3.2;
-    bookcase(node, mats, wide, 0.12, 0.46, 5);
-    node.updateMatrix();
-    for (let k = 0; k < 4; k++) for (const [from, to] of bookBays(wide)) {
-      shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, 0.17 + k * 0.46, 0.41, rng);
+  const shelves = at(yard, "the castellan's books", 9.3, north, SOUTH);
+  const wide = 3.2;
+  bookcase(shelves, mats, wide, 0.12, 0.46, 5);
+  shelves.updateMatrix();
+  for (let k = 0; k < 4; k++) {
+    yield;
+    for (const [from, to] of bookBays(wide)) {
+      shelfOfBooks(group, { oak: mats.planks }, shelving, shelves, from, to, 0.17 + k * 0.46, 0.41, rng);
     }
-  }, { h: 2.1 });
+  }
   yield;
-  shelveAsOne(group, shelving);
+  standing(shelves, group, yard.obstacles, { h: 2.1 });
+  yield;
+  yield* shelveAsOneSteps(group, shelving);
+  yield;
   // --- every key, the strongbox under them, her arms ---
   hungOn(shell.above.between, 'the key board', 12.05, north, SOUTH, top, mats, (node) => keyBoard(node, mats));
   yield;

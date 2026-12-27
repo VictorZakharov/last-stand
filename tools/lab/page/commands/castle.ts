@@ -17,6 +17,8 @@ interface CastleOptions { canary: boolean; entry?: boolean; key?: boolean; furni
 export async function castle(lab: Lab, options: CastleOptions): Promise<Report> {
   const { perfClock } = await import('../../../../src/core/perfClock');
   const { observePerfHud } = await import('../../../../src/ui/perfHud');
+  const fallback = options.canary ? (await import('../../../../src/world/castle/boardAhead')).boardWorker : null;
+  if (fallback) fallback.enabled = false;
   const saved = perfClock.now;
   const drawing = lab.drawing;
   lab.drawing = !options.furnitureOnly;
@@ -25,6 +27,7 @@ export async function castle(lab: Lab, options: CastleOptions): Promise<Report> 
   observePerfHud(true);
   try { return await route(lab, options); }
   finally {
+    if (fallback) fallback.enabled = true;
     perfClock.now = saved;
     observePerfHud(false);
     detailOnPage(true);
@@ -365,12 +368,22 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     }
     if (door === 'keepDoor') {
       const { builtMs, waitedMs, pauses } = prebuilt ? { builtMs: 0, waitedMs: 0, pauses: 0 } : FINISH_TIMED;
-      for (const label of ['furnishings', 'upstairs furnishings']) {
+      for (const label of ['hall furnishings', 'furnishings', 'stair furnishings', 'chess', 'upstairs furnishings']) {
         const props = performance.getEntriesByType('mark').find(m => m.name.startsWith('room castleKeep: ' + label + ' from worker '));
-        lines.push('Keep ' + label + ' from worker ' + (props?.name.split(' ').pop() ?? 'unknown'));
+        const count = props?.name.split(' ').pop();
+        lines.push('Keep ' + label + ' from worker ' + (count ?? 'unknown'));
+        if (label === 'chess' && count !== (canary ? '0' : '1')) problems.push('Unexpected chess worker path');
       }
       lines.push('Keep approach lowest ' + worstHip);
       if (!worstHip || low < ROM['hip.flexion'][0]) problems.push('Check keep approach hip ' + worstHip);
+      const { tablesKept } = await import('../../../../src/world/chessTable');
+      const kit = tablesKept().find(([venue]) => venue === 'castleKeep')?.[1];
+      if (!kit || !kit.table.board.parent || kit.pool.size !== 12 ||
+          [...kit.pool.values()].some(list => !list.length || list.some(piece => piece.parent !== kit.table.board)) ||
+          [kit.table.seats.w, kit.table.seats.b].some(seat => !G.arena.seats.includes(seat) ||
+            !seat.circles.length || seat.circles.some(circle => !G.arena.obstacles.includes(circle)))) {
+        problems.push('Keep chess board, pieces or chairs detached');
+      } else lines.push('Keep chess board linked to both chairs and all 12 piece pools');
       lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length - asked));
       if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources ' + PIPELINES_ASKED.slice(Math.max(0, asked - compiling))
         .map(p => p.mesh || p.what).join(', '));

@@ -17,7 +17,7 @@ import type { CastleMats } from './mats';
 import { rug, stairRunner, type Row } from './rugs';
 import { flightPanels, sweepPanels } from './stairPanels';
 import { EDGE, FOOT, INNER, LANDING, LONG, onSweep, ribbon, RISE, sweepEdge, TREAD, TURN } from './sweepLine';
-import { stoneKnight } from './warden';
+import { stairKnight } from './hallDecor';
 import { bent, vessel } from './wares';
 
 /** how far back the flared steps run round the balustrades' ends (z) */
@@ -298,10 +298,7 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
     const foot = at(yard, 'stone knight', kx, kz);
     yield* pier(foot, mats, 0, 0, 0, 0.56, 2);
     yield;
-    const knight = new Node();
-    knight.position.y = 2.05;
-    foot.add(knight);
-    stoneKnight(knight, mats);
+    stairKnight(foot, yard);
     yield;
     standing(foot, group, obstacles, { one: true });
     const [fx, fz] = [side * (EDGE + 0.06), STAIR.head - 0.1];

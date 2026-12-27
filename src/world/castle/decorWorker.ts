@@ -4,6 +4,7 @@ import { InstancedMesh, LitMaterial, Mesh, Node } from '../../engine/api/index.t
 import { standing } from '../solids';
 import { dress, type Shell } from './dressing';
 import { guestRoom } from './guestRoom';
+import { armouryStock, kitchenDresser, stairKnight, tables } from './hallDecor';
 import { linenStorage, pagesRoom } from './householdRooms';
 import type { CastleMats } from './mats';
 import { galleries, musicians } from './musicians';
@@ -64,12 +65,22 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
     return 'collected';
   });
   const yard = { group: new Node(), obstacles: [], mats, updaters: [] };
+  section = 'hall';
+  for (const _ of tables(yard)) { /* static pieces only */ }
+  kitchenDresser(yard);
+  for (const _ of armouryStock(yard, shell)) { /* static pieces only */ }
+  section = 'knights';
+  index = 0;
+  for (let i = 0; i < 2; i++) stairKnight(new Node(), yard);
+  flush();
+  section = 'lower';
+  index = 0;
   for (const _ of dress(yard, shell)) { /* all steps here */ }
   const floor = { above: shell.inner, sides: shell.sides };
   for (const [name, steps] of [
     ['riders', ridersWalls(yard, floor)], ['beds', ridersBeds(yard, floor)],
     ['pages', pagesRoom(yard, floor)], ['guests', guestRoom(yard, floor)],
-    ['linen', linenStorage(yard)], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
+    ['linen', linenStorage(yard, { ceiling: new Node() })], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
   ] as const) {
     section = name;
     index = 0;

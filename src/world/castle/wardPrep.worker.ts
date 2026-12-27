@@ -6,7 +6,14 @@ import { marblePixels } from './marblePixels';
 import { surfacePixels, surfaceSize, WARD_PAINT } from './surfaces';
 import { wardRelief } from './wardFloors';
 
-self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint' | 'knight' | 'decor'>) => {
+self.onmessage = ({ data }: MessageEvent<'board' | 'marble' | 'floors' | 'paint' | 'knight' | 'decor'>) => {
+  if (data === 'board') {
+    void import('./boardWorker').then(({ packBoard }) => packBoard()).catch(error => {
+      console.warn('Highwarden board worker:', error);
+      self.postMessage(null);
+    });
+    return;
+  }
   if (data === 'decor') {
     void import('./decorWorker').then(({ collectDecor }) => {
       collectDecor(({ value, transfer }) => self.postMessage(value, { transfer }));

@@ -86,7 +86,7 @@ const TRUNK: readonly Section[] = [
 ];
 
 /** His body and his four legs, tucked as a dog lies. */
-export function bodyOf(coated: Coated, sculpt: Sculpt, claw: LitMaterial, trunk: Node): void {
+export function* bodyOf(coated: Coated, sculpt: Sculpt, claw: LitMaterial, trunk: Node): Generator<void> {
   const flank = (at: Vec3): number => hump(at.y, 0.17, 0.075);
   coated(skinned(TRUNK, 52, 36, (at, way) => {
     const high = clamp(Math.cos(way) * 3 - 2, 0, 1);
@@ -99,6 +99,7 @@ export function bodyOf(coated: Coated, sculpt: Sculpt, claw: LitMaterial, trunk:
     return overBack(0.075)(at).lerp(COAT.white, 0.8 * clamp((at.z - 0.33) * 11, 0, 1) * clamp((0.2 - at.y) * 12, 0, 1)).multiplyScalar(ribs * hollow);
   }, trunk);
   for (const side of [-1, 1]) {
+    yield;
     // --- a haunch, the hock behind it, and the long hind foot flat along the floor ---
     const brown = overBack(0.02);
     const thigh: Tint = (at) => brown(at).lerp(COAT.back, 0.7).multiplyScalar(0.72 + 0.28 * clamp((Math.abs(at.x) - 0.13) * 22, 0, 1));
@@ -135,17 +136,19 @@ const SKULL: readonly Section[] = [
 ];
 
 /** His head: a broad skull, a stop, a long square muzzle with its lips hanging, a blaze up his brow, and hanging ears. */
-export function headOf(coated: Coated, sculpt: Sculpt, look: { dark: LitMaterial; wet: LitMaterial; glint: LitMaterial }, head: Node, eyes: Node,
-  ears: readonly Node[]): void {
+export function* headOf(coated: Coated, sculpt: Sculpt, look: { dark: LitMaterial; wet: LitMaterial; glint: LitMaterial }, head: Node, eyes: Node,
+  ears: readonly Node[]): Generator<void> {
   coated(skinned(SKULL, 40, 32), (at) => {
     const muzzle = clamp((at.z - 0.075) * 13, 0, 1), blaze = clamp((0.017 - Math.abs(at.x)) * 90, 0, 1) * clamp((at.y - 0.02) * 40, 0, 1);
     const socket = hump(Math.hypot(at.x, 0) - 0.052, 0, 0.016) * hump(at.y, 0.036, 0.02) * hump(at.z, 0.082, 0.025);
     const freckled = valueNoise3(at.x * 150, at.y * 150, at.z * 150, 9) > 0.7 ? 0.55 * clamp((at.z - 0.13) * 20, 0, 1) : 0;
     return COAT.back.clone().lerp(COAT.white, Math.max(muzzle, blaze)).lerp(COAT.saddle, 0.85 * socket + 0.4 * freckled);
   }, head);
+  yield;
   // (his nose, and the dark of his lips drawn back along them)
   sculpt.add(shapes.sphere(1, 16, 11).scale(0.0225, 0.017, 0.017), look.dark, head, [0, 0.0, 0.254]);
   for (const side of [-1, 1]) {
+    yield;
     sculpt.add(shapes.sphere(0.0045, 7, 5), look.wet, head, [side * 0.01, -0.003, 0.2695]);
     sculpt.add(tube([V(side * 0.006, -0.036, 0.258), V(side * 0.03, -0.05, 0.236), V(side * 0.0445, -0.052, 0.17), V(side * 0.051, -0.036, 0.1)],
       [0.0028, 0.0036, 0.0036, 0.002], 14, 6), look.dark, head);

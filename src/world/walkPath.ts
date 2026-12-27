@@ -31,6 +31,8 @@ const STANDS = 0.01;
 
 /** A grid of where a body of `radius` can stand, for the place's wall and obstacles as they were when it was made. */
 interface StandGrid {
+  wardWall?: Room['wall'];
+  approach?: { from: number; to: number; cells: number[] };
   obstacles: Obstacle[];
   standing: string;
   radius: number;
@@ -150,14 +152,22 @@ function newGrid(radius: number, up: boolean, closer = false, ward?: Room): Stan
       }
     }
   }
-  return { obstacles, standing: standingOf(obstacles), radius, cell, margin, up, n, half, open };
+  return { wardWall: ward?.wall, obstacles, standing: standingOf(obstacles), radius, cell, margin, up, n, half, open };
 }
 
 /** Stamp static obstacles after seating, while the ward's pipelines finish.
  *  gridFor still validates the layout and tests uncertain cells on demand. */
-export function prepareWardWalks(ward: Room, radius: number): void {
-  const slot = placeGrids(ward.obstacles);
-  slot.down = newGrid(radius, false, false, ward);
+export function prepareWardWalks(ward: Room, radius: number, arch: { x: number; z: number }, door: { x: number; z: number }): void {
+  const grid = newGrid(radius, false, false, ward);
+  placeGrids(ward.obstacles).down = grid;
+  // The arch and keep are fixed. Warm this crossing while pipelines compile,
+  // including the wall tests that other walks through the courtyard share.
+  // Leave start clearance, smoothing and the final exact point to the live walk.
+  const from = cellAt(grid, arch.z) * grid.n + cellAt(grid, arch.x);
+  const to = nearestOpen(grid, cellAt(grid, door.x), cellAt(grid, door.z));
+  if (to < 0 || !cellOpen(grid, from) || seesAlong(grid, from, to)) return;
+  const cells = shortest(grid, from, to);
+  if (cells) grid.approach = { from, to, cells };
 }
 
 /** Remaining cells of `making`'s grid made (up to `budgetMs` if finite; all if Infinity); whether it's done. */
@@ -217,7 +227,7 @@ const middleOf = (g: StandGrid, i: number): number => (i + 0.5) * g.cell - g.hal
 function cellOpen(g: StandGrid, c: number): boolean {
   if (g.open[c] === UNTESTED) {
     const x = middleOf(g, c % g.n), z = middleOf(g, Math.floor(c / g.n));
-    g.open[c] = onStorey(g.up, () => G.arena.wall.standsIn(x, z, g.radius + g.margin, STANDS)) ? 1 : 0;
+    g.open[c] = onStorey(g.up, () => (g.wardWall ?? G.arena.wall).standsIn(x, z, g.radius + g.margin, STANDS)) ? 1 : 0;
   }
   return g.open[c] === 1;
 }
@@ -275,6 +285,7 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
     if (noWay?.[from]) continue;
     if (!stepsTo(g, x, z, from, radius)) continue;
     if (seesAlong(g, from, to)) return [from, to];
+    if (g.approach?.from === from && g.approach.to === to) return g.approach.cells;
     noWay ??= new Uint8Array(g.open.length);
     const cells = shortest(g, from, to, noWay);
     if (cells) return cells;
@@ -346,7 +357,7 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
   const tx = to % n, tz = (to / n) | 0;
   // On the large castle grids use the exact unobstructed eight-way cost.
   // The Euclidean estimate explores a wide strip even for a clear diagonal.
-  const castle = lazyWalls();
+  const castle = !!g.wardWall || lazyWalls();
   const remaining = (dx: number, dz: number): number => {
     if (!castle) return Math.hypot(dx, dz);
     dx = Math.abs(dx);

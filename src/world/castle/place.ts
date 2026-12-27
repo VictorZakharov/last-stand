@@ -15,7 +15,7 @@ export type Builds = (node: Node, mats: CastleMats) => void;
 export const furnishings = new WeakMap<CastleMats,
   (node: Node, builds: Builds, solid?: Standing) => 'collected' | 'placed' | undefined>();
 
-function build(node: Node, mats: CastleMats, builds: Builds, solid?: Standing): boolean {
+export function buildPiece(node: Node, mats: CastleMats, builds: Builds, solid?: Standing): boolean {
   const result = furnishings.get(mats)?.(node, builds, solid);
   if (!result) builds(node, mats);
   return result !== 'collected';
@@ -24,7 +24,7 @@ function build(node: Node, mats: CastleMats, builds: Builds, solid?: Standing): 
 /** A piece on the floor at (x, z), turned `turn`, a body kept off what's drawn of it. */
 export function stood(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds, how?: Standing): void {
   const node = at(yard, name, x, z, turn);
-  if (!build(node, yard.mats, builds, how ?? {})) return;
+  if (!buildPiece(node, yard.mats, builds, how ?? {})) return;
   const circles: Obstacle[] | undefined = node.userData.keepCircles;
   if (circles) {
     delete node.userData.keepCircles;
@@ -36,7 +36,7 @@ export function stood(yard: Yard, name: string, x: number, z: number, turn: numb
 /** A piece on the floor walked over or past: a rug, a stool. */
 export function passed(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds): void {
   const node = at(yard, name, x, z, turn);
-  if (!build(node, yard.mats, builds)) return;
+  if (!buildPiece(node, yard.mats, builds)) return;
   walkedPast(node);
   registerRest(yard, node, []);
 }
@@ -52,6 +52,6 @@ export function hungOn(wall: Node, name: string, x: number, z: number, turn: num
   node.position.set(dx * Math.cos(by) - dz * Math.sin(by), floor - wy, dx * Math.sin(by) + dz * Math.cos(by));
   node.rotation.y = turn - by;
   wall.add(node);
-  build(node, mats, builds);
+  buildPiece(node, mats, builds);
   return node;
 }

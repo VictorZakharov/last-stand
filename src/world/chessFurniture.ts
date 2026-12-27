@@ -48,6 +48,7 @@ export function* gamesTableSteps(b: TableRoom, room: keyof typeof TABLES, carved
     const [bottom, r] = profile[i - 1], [top, radius] = profile[i];
     drum(g, radius, r, top - bottom, x, bottom, z, [3, 6, 13, 16, 20].includes(i) ? trim : i >= 21 ? topWood : frame, i > 14 ? 64 : 24);
   }
+  yield;
   for (let i = 0; i < 36; i++) {
     const a = i * Math.PI / 18, dx = Math.sin(a), dz = Math.cos(a);
     box(g, 0.032, 0.041, 0.012, x + dx * 0.38, 0.67, z + dz * 0.38, wood).rotation.y = a;
@@ -60,7 +61,7 @@ export function* gamesTableSteps(b: TableRoom, room: keyof typeof TABLES, carved
     part(g, ring(radius - 0.001, radius + 0.001, 96).rotateX(-Math.PI / 2), trim, [x, 0.7612, z]);
   }
   if (g !== b.g) keepApart(g, true);
-  function chair(turn: number) {
+  function* chair(turn: number) {
     const base = new Node(), slide = new Node();
     base.position.set(x - 0.67 * Math.sin(turn), 0, z - 0.67 * Math.cos(turn));
     base.rotation.y = turn;
@@ -84,6 +85,7 @@ export function* gamesTableSteps(b: TableRoom, room: keyof typeof TABLES, carved
       box(slide, 0.366, 0.055, 0.038, 0, 0.31, s * 0.201 - 0.021, frame);
       if (!merchant) drum(slide, 0.012, 0.038, KNOBS.high, s * KNOBS.across, 1.136, -0.22, trim);
     }
+    yield;
     if (merchant) {
       // A padded back with brass beading and a peaked crest, detailed on the aisle side too.
       box(slide, 0.366, 0.39, 0.04, 0, 0.56, -0.222, frame);
@@ -120,6 +122,7 @@ export function* gamesTableSteps(b: TableRoom, room: keyof typeof TABLES, carved
       }
       for (const z of [-.251, -.177]) box(slide, .05, .05, .009, 0, .837, z, trim).rotation.z = .785;
     }
+    yield;
     joinParts(slide, [cushion], new Map());
     // (one circle round it as drawn: 26 cm round its base's middle left its back legs and its seat's corners 10 cm
     // out of it, `lab solids`)
@@ -136,10 +139,10 @@ export function* gamesTableSteps(b: TableRoom, room: keyof typeof TABLES, carved
     return seat;
   }
   yield;
-  const w = chair(yaw + Math.PI);
+  const w = yield* chair(yaw + Math.PI);
   yield;
-  const pair = { w, b: chair(yaw) };
-  const wings = room === 'home' ? [chair(Math.PI), chair(0)] : undefined;
+  const pair = { w, b: yield* chair(yaw) };
+  const wings = room === 'home' ? [yield* chair(Math.PI), yield* chair(0)] : undefined;
   yield;
   buildChessTable(b.g, x, z, 0.76, Math.PI / 2 - yaw, pair, room, wings, carved);
 }

@@ -1,7 +1,7 @@
 import type { Relief } from '../ground';
 import type { Batch } from './sceneryData';
 
-interface Prepared { decor: 'done'; marble: ImageData; floors: Relief; paint: ImageData[]; knight: import('../chessKnight').Carving }
+interface Prepared { board: import('../roomPack/pack').PackedValue; decor: 'done'; marble: ImageData; floors: Relief; paint: ImageData[]; knight: import('../chessKnight').Carving }
 
 /** One short-lived worker per job. On a cold offline visit or a refused worker, use the page's own recipe. */
 export async function prepare<K extends keyof Prepared>(job: K, receive?: (batch: Batch) => void): Promise<Prepared[K] | null> {

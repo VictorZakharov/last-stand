@@ -160,6 +160,12 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     child.updateMatrix();
   }
   if (workers) markRoom('castle', 'garden built');
+  // The garden has received its last scenery batch. Give the indoor workers
+  // the rest of the ward build so the first hall tables arrive before use.
+  if (workers && navigator.hardwareConcurrency >= 6 &&
+      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
+    void import('./keepRoom').then(module => module.indoorAhead()).catch(() => undefined);
+  }
   for (const { geometry, material } of yield* earth()) {
     const mesh = new Mesh(geometry, mats[material]);
     mesh.receiveShadow = true;
@@ -212,12 +218,6 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   yield;
   const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt, swing: ward.swing }, ward.perches);
   reached(0.9);
-  // Fetch the indoor chunk while the ward finishes seating and uploading.
-  // The scene itself waits for the courtyard, after the arch has opened.
-  if (navigator.hardwareConcurrency >= 6 &&
-      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
-    void import('./keepRoom').then(module => module.decorAhead()).catch(() => undefined);
-  }
   const later: Mesh[] = [];
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
