@@ -2,6 +2,7 @@
 // her washstand (keepRooms.ts and dressing.ts stand them), and the desk Perrin writes at in the muniment room.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { keepApart } from '../rooms';
 import { bookPile, openBook } from './bound';
 import { coverlet, pillow, ticking } from './bedding';
 import { desk } from './casework';
@@ -78,7 +79,7 @@ export function linenThings(node: Node, mats: CastleMats, y: number): void {
     fine(add(node, shapes.sphere(0.008, 6, 4), mats.blanket, 0.51 - Math.abs(k - 3) * 0.004, y + 0.256, 0.044 + k * 0.009)).scale.set(2.6, 1, 1);
   }
   // A mending kit beside the finished pile, with a thread left trailing to the pin cushion.
-  const sewing = framed(node, 0.612, y, -0.232, 0.09);
+  const sewing = framed(node, 0.54, y, -0.337, 0.09);
   for (const side of [-1, 1]) {
     const spool = framed(sewing, side * 0.045, 0, 0);
     for (const h of [0, 0.074]) fine(drum(spool, 0.038, 0.037, 0.009, 0, h, 0, mats.timber, 11));
@@ -92,6 +93,10 @@ export function linenThings(node: Node, mats: CastleMats, y: number): void {
     pin.rotation.z = -k * 0.38;
     fine(drum(pin, 0.0016, 0.0016, 0.05, 0, 0, 0, mats.steel, 4));
     fine(add(pin, shapes.sphere(0.005, 6, 4), k ? mats.gold : mats.page, 0, 0.05, 0));
+    if (!k) {
+      pin.name = 'linen pin';
+      keepApart(pin);
+    }
   }
   fine(bent(sewing, [V(-0.045, 0.038, 0.029), V(-0.088, 0.012, 0.059), V(-0.129, 0.003, 0.056),
     V(-0.159, 0.017, 0.036)], 0.0018, mats.madder, 10, 4));

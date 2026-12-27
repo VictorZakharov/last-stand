@@ -238,6 +238,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `linen.ts` takes the hands to the turning hem in the Marshal's chamber. Leave the near edge hanging over the rim
   so the fingers can reach under it. The underside becomes the top as the cloth folds. Keep it shut after the
   crease until Nell returns, then let her lift it back herself.
+- `linenPin.ts` moves the centre pin by its head between the pads of the thumb and index finger. The sewing kit
+  must sit close to the near edge. At the back of the table, even a leaning reach fell 79 mm short. A talk
+  pauses the job, with the pin still in her hand. Finish the transfer before leaving for supper or bed.
 - `mapsRedrawn.ts`, `marble.ts`: the game's maps redrawn once for the castle (its carvings as stone, its boards quieter) and
   one marble shared by all that's cut of it. Never a map a piece.
 - `mats.ts`: a light has no walls to stop it, so one in the next room, behind a shelf, glints along whatever is polished on it:

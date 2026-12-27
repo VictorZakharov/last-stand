@@ -14,6 +14,7 @@ import { countsOf } from '../lab/page/studio';
 import { clearance } from './blade';
 import { Gestures } from './gestures';
 import { Grooming } from './grooming';
+import { followLinen } from './linen';
 
 /** the day's step (s) */
 export const STEP = 1 / 30;
@@ -288,11 +289,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const yoke = inside ? null : named('yoke beam');
   const fists = inside ? [] : everyNamed('yoke fist', 2);
   const linen = inside ? named('linen fold') : null;
-  const nell = inside ? named('castle housekeeper') : null;
-  const fingers = nell ? ['left', 'right'].map(side => named(side + ' middle fingertip', nell)) : [];
-  let lifting = 0, touching = 0, pressed = 0, flat = 0, gap = 0;
-  let tableClearance = Infinity;
-  let closest = '';
+  const laundry = linen && followLinen(linen, named('castle housekeeper'), named);
   const dough = inside ? named('dough') : null;
   const page = inside ? named('castle page', named('keep upper floor')) : null;
   const start = page?.position.clone();
@@ -489,7 +486,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const incorrect = new Set<string>();
   for (let frame = 0; frame < ROUND * 30; frame++) {
     const before = performance.now();
-    run(STEP);
+    if (laundry) laundry.interrupt(run, STEP);
+    else run(STEP);
     cost += performance.now() - before;
     if (frame % 10 === 9) {
       batches.push(cost / 10);
@@ -498,33 +496,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (sheet.visible) turned = Math.max(turned, sheet.rotation.z);
     const action = work.userData.action;
     if (inside) {
-      const job = nell!.userData.action, phase = nell!.userData.phase;
-      const angle = linen!.rotation.z;
-      if (job === 'fold' || job === 'press' || job === 'dust' || job === 'smooth' || job === 'pin') {
-        for (const finger of fingers) {
-          const { length, radius } = finger.userData;
-          const tip = linen!.parent!.worldToLocal(finger.localToWorld(point.set(0, -length, 0)));
-          const clearance = tip.y - radius * target.setFromMatrixScale(finger.matrixWorld).x - 0.86;
-          if (tip.z > -0.4 && clearance < tableClearance) {
-            tableClearance = clearance;
-            closest = finger.name + ' during ' + job + ' at ' + phase.toFixed(2);
-          }
-        }
-      }
-      const liftingEdge = job === 'fold' && angle > 0.42 && angle < 2.85;
-      const pressing = (job === 'press' || job === 'smooth') && phase > 0.25 && phase < 0.75;
-      if (['press', 'smooth', 'pin', 'dust'].includes(job) && angle < 3.12) incorrect.add('Linen opened before pinning');
-      if (liftingEdge || pressing) {
-        for (const finger of liftingEdge ? [fingers[0]] : fingers) {
-          const { length, radius } = finger.userData;
-          const tip = linen!.worldToLocal(finger.localToWorld(point.set(0, -length, 0)));
-          const off = Math.abs(tip.y + 0.014 + radius * target.setFromMatrixScale(finger.matrixWorld).x);
-          const contact = off < 0.013 && tip.x > 0 && tip.x < 0.286 && Math.abs(tip.z) < 0.23;
-          gap = Math.max(gap, off);
-          if (liftingEdge) { lifting++; if (contact) touching++; }
-          else { pressed++; if (contact) flat++; }
-        }
-      }
+      laundry!.sample();
       if (desk.userData.action === 'dip') {
         pen.localToWorld(point.set(0, 0.16, 0));
         dip = Math.min(dip, point.distanceTo(target.set(11.77, 0.963, 6.69)));
@@ -600,12 +572,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
   }
   faults.push(...incorrect);
-  if (inside) {
-    measured.push(`Linen edge ${touching}/${lifting}, pressing ${flat}/${pressed}, largest gap ${gap.toFixed(3)} m`);
-    if (lifting < 35 || touching !== lifting || pressed < 100 || flat !== pressed) faults.push('Hand off linen');
-    measured.push('Linen table clearance ' + tableClearance.toFixed(3) + ' m, ' + closest);
-    if (!Number.isFinite(tableClearance) || tableClearance < -0.002) faults.push('Fingers through linen table');
-  }
+  laundry?.report(measured, faults);
   if (turned < 3) faults.push('Page failed to turn');
   if (inside) {
     measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');

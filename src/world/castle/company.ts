@@ -194,7 +194,7 @@ class Walker {
         [at.x, at.z] = LANDING.at;
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
-    if (this.shift !== next && !talked && !this.passage) {
+    if (this.shift !== next && !talked && !this.passage && !this.linen?.occupied && !this.linen?.recovering) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
         this.passage = door.admit(LANDING, true);
@@ -256,7 +256,7 @@ class Walker {
     } else {
       this.speed = damp(this.speed, 0, PACE.ease * 2, dt);
       this.goal.x = this.goal.z = 0;
-      if (!talked && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
+      if (!talked && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
       if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits) {
         this.stop = (this.stop + 1) % this.round.length;
         this.walking = true;
@@ -329,7 +329,7 @@ class Walker {
       toolReach(routine, doing);
     }
     if (horse) strokeHorse(horse.head, body, routine, doing);
-    const folding = this.linen?.reach(body, routine, doing);
+    const folding = this.linen?.reach(body, routine, doing, dt);
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
