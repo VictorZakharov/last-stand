@@ -1,7 +1,7 @@
 // The castle studio's cameras (tools/castle): each a place it stands, what it looks at (m, the ward's frame) and its
 // field of view. `top` ones stand where the game's top view does, so the south wall is cut away as it is in play.
 import { CAMERA } from '../../src/data/balance';
-import { ANVIL_AT, ARRIVE, PLACES, STABLE_DEEP, WAY_BACK } from '../../src/data/castle';
+import { ANVIL_AT, ARRIVE, FALCON_AT, PLACES, STABLE_DEEP, WAY_BACK } from '../../src/data/castle';
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
@@ -96,6 +96,10 @@ export const VIEWS: Record<string, View> = {
   kitchen: at(PLACES.cauldron, [-4.2, 3, 4.4]),
   marshal: seen([24.4, -14], [21.6, -34], 2.4, 2, 66),
   mews: at(PLACES.mews, [-3.4, 2.2, 4]),
+  mewsblock: at(FALCON_AT, [-0.55, 1.48, 1.24], 1.26, 39),
+  needle: at(within(PLACES.mews, -4, 5.6, -0.6), [0.89, 1.64, 1.48], 1.37, 38),
+  needlewide: at(within(PLACES.mews, -4.8, 6.3, -0.88), [1.24, 2.16, 3.82], 1.5, 49),
+  offering: at(within(PLACES.mews, -5.6, 7, -Math.PI / 2 + 0.5), [-0.58, 1.58, 1.6], 1.38, 36),
   orders: at(within(PLACES.table, 0.34, 0.23), [1.13, 1.65, -1.1], 1.16, 43),
   over: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 },
   pad: at(within(PLACES.stable, 3.2, STABLE_DEEP + 2.2, Math.PI), [-0.72, 1.63, 1.17], 1.22, 40),

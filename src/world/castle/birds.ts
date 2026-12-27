@@ -46,14 +46,14 @@ type Hero = { x: number; z: number };
 
 export interface Birds { update(dt: number, t: number, hero: Hero): void; /** where Needle is */ needle: Vec3 }
 
-/** Needle's day (s): how long she sits and how long she's up; and how she rings: about where, how high and how wide. She climbs
+/** Needle's flight (s): the crossing from the block and the two rings, where, how high and how wide. She climbs
  *  in the court between the keep and the wall, and is over both before her rings widen. */
-const NEEDLE = { sits: 21, flies: 17, x: 25.2, z: -21.6, high: 22, wide: 17 };
+const NEEDLE = { crossing: 1.46, flies: 16, x: 26.8, z: -21.6, high: 29.5, wide: 17 };
 /** her block's top (m), where she sits till Wren's there, and how far round from the way Wren faces she looks (rad) */
 const BLOCK_TOP = 1.105, LOOKS = -0.35;
 
 /** Needle on the fist, and up over the ward and back to it. */
-function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 } {
+export function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 } {
   const bird = buildBird(PEREGRINE);
   bird.root.name = 'Needle';
   parent.add(bird.root);
@@ -61,18 +61,41 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
   FIST.held = false;
   FIST.call = 0;
   FIST.away = false;
+  FIST.whistle = 0;
   const block = V(FALCON_AT.x, groundAt(FALCON_AT.x, FALCON_AT.z) + BLOCK_TOP, FALCON_AT.z);
   const home = block.clone();
   const at = home.clone();
+  const start = block.clone();
+  let launch = 0;
+  let crossing = false, flying = false, elapsed = 0, onDuty = false, divert = false;
+  let ready = true;
   const place = (k: number, out: Vec3): Vec3 => {
+    if (crossing) {
+      // The block is behind Wren. Pass outside her left shoulder in both directions.
+      out.copy(start).lerp(home, k * k * (3 - 2 * k));
+      const arc = Math.sin(Math.PI * k);
+      out.x += 1.34 * arc * Math.sin(launch + 1.03);
+      out.z += 1.34 * arc * Math.cos(launch + 1.03);
+      out.y += 1.12 * arc;
+      return out;
+    }
     // (up in a widening ring round the ward's middle, and down again; off the fist and back onto it)
     const [fromX, fromZ] = [home.x - NEEDLE.x, home.z - NEEDLE.z];
-    const ring = k * TAU * 2 + Math.atan2(fromZ, fromX);
+    const ring = Math.atan2(fromZ, fromX) - k * TAU * 2;
     const up = Math.sin(Math.PI * k) ** 0.7;
     const off = Math.min(1, k / 0.16, (1 - k) / 0.16);
     const ease = off * off * (3 - 2 * off);
-    const wide = lerp(Math.hypot(fromX, fromZ), NEEDLE.wide, up ** 4);
-    return out.set(lerp(home.x, NEEDLE.x + Math.cos(ring) * wide, ease), home.y + NEEDLE.high * up * ease, lerp(home.z, NEEDLE.z + Math.sin(ring) * wide, ease));
+    // Climb lengthwise along the strip between the new keep and the east wall before circling out.
+    const wide = lerp(2.65, NEEDLE.wide, up ** 4);
+    const long = lerp(Math.hypot(fromX, fromZ), NEEDLE.wide, up ** 4);
+    out.set(lerp(home.x, NEEDLE.x + Math.cos(ring) * wide, ease), home.y + NEEDLE.high * up * ease, lerp(home.z, NEEDLE.z + Math.sin(ring) * long, ease));
+    // Push off in the direction of the offered arm. Come in from in front of her on the return.
+    const forward = k < 0.5 ? launch : FIST.held || divert ? FIST.facing : -1.5;
+    const stride = 6.8 * off * (1 - off) ** 2;
+    out.x += stride * Math.sin(forward);
+    out.z += stride * Math.cos(forward);
+    out.y += 0.65 * stride;
+    return out;
   };
   const ahead = V(0, 0, 0);
   bird.root.position.copy(home);
@@ -80,11 +103,36 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
   return {
     at,
     update(t, dt) {
-      const day = t % (NEEDLE.sits + NEEDLE.flies);
-      const flying = day > NEEDLE.sits;
-      home.copy(FIST.held ? FIST.at : block);
-      FIST.away = flying && day < NEEDLE.sits + NEEDLE.flies * 0.7;
-      FIST.call = flying ? clamp(Math.min((day - NEEDLE.sits - NEEDLE.flies * 0.7) / 1.2, 1), 0, 1) : damp(FIST.call, 0, 3, dt);
+      const perch = FIST.held ? FIST.at : block;
+      const changed = onDuty !== FIST.held;
+      onDuty = FIST.held;
+      // She can lose the glove partway down. Keep the last approach until she is low enough
+      // to peel off towards the block. Moving the whole flight with the perch jumped four metres.
+      if (changed && flying && !crossing) divert = true;
+      if (FIST.whistle < 0.1) ready = true;
+      const release = !flying && ready && FIST.whistle >= 0.3;
+      if (release || (changed && (!flying || crossing)) || (divert && elapsed >= NEEDLE.flies * 0.92)) {
+        start.copy(at);
+        launch = FIST.facing;
+        crossing = !release;
+        divert = false;
+        ready = false;
+        flying = true;
+        elapsed = 0;
+      }
+      const duration = crossing ? NEEDLE.crossing : NEEDLE.flies;
+      if (flying) {
+        elapsed += dt;
+        if (elapsed >= duration) flying = crossing = false;
+      }
+      const k = elapsed / duration;
+      // Keep her first ring independent of Wren's walk. Pick up the moving glove on the descent.
+      if (flying && !crossing) {
+        if (!divert) home.copy(start).lerp(perch, clamp((k - 0.48) / 0.33, 0, 1));
+      }
+      else home.copy(perch);
+      FIST.away = flying && k < 0.7;
+      FIST.call = flying ? clamp((k - 0.7) / 0.08, 0, 1) : damp(FIST.call, 0, 3, dt);
       if (!flying) {
         at.copy(home);
         const back = (FIST.held ? FIST.facing + LOOKS : -0.9) - facing;
@@ -93,7 +141,7 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
         bird.root.rotation.set(0, facing, 0);
         // (a rouse of her feathers now and then)
         const rouse = Math.max(0, Math.sin(t * 0.7) - 0.94) / 0.06;
-        const crouch = clamp((day - NEEDLE.sits + 0.64) / 0.64, 0, 1);
+        const crouch = clamp((FIST.whistle - 0.14) / 0.16, 0, 1);
         wing(bird, rouse * 0.22 + crouch * 0.1, 0.3);
         bird.body.position.y += 0.005 * Math.sin(t * 3.1) - 0.029 * Math.sin(crouch * Math.PI);
         bird.body.rotation.x += 0.19 * crouch + 0.14 * rouse;
@@ -102,7 +150,6 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
           0.42 * Math.round(Math.sin(t * 0.9) * 1.4), 18, dt), 0.17 * Math.sin(t * 2.1) * rouse);
         return;
       }
-      const k = (day - NEEDLE.sits) / NEEDLE.flies;
       place(k, at);
       place(Math.min(1, k + 0.012), ahead);
       bird.root.position.copy(at);
@@ -111,7 +158,7 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
         const change = Math.atan2(dx, dz) - facing;
         facing += damp(0, Math.atan2(Math.sin(change), Math.cos(change)), 9, dt);
       }
-      const open = clamp(Math.min(k / 0.03, (1 - k) / 0.03), 0, 1);
+      const open = clamp(Math.min(k, 1 - k) / (crossing ? 0.17 : 0.03), 0, 1);
       // (she beats as she climbs, and holds her wings out as she comes round and down)
       const works = 0.12 + 0.88 * clamp(Math.max(0.49 - k, k - 0.89) / 0.06, 0, 1);
       const brake = clamp((k - 0.9) * 12, 0, 1);
@@ -120,7 +167,7 @@ function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 }
       bird.tail.rotation.y = -open * 0.22;
       bird.body.position.y += 0.019 * open * works * Math.cos(stroke);
       bird.body.rotation.x += clamp((at.y - ahead.y) * 0.54, -0.28, 0.25) * open;
-      bird.root.rotation.set(0, facing, 0.35 * open * (1 - Math.abs(2 * k - 1)));
+      bird.root.rotation.set(0, facing, -0.35 * open * (1 - Math.abs(2 * k - 1)));
       bird.head.rotation.set(-bird.body.rotation.x, damp(bird.head.rotation.y, 0, 10, dt), 0);
     },
   };

@@ -14,6 +14,8 @@ npm run castle -- armour                             # Bram alone through the th
 npm run castle -- chancery                           # Isolde at her desk, interrupted at four different tasks
 npm run castle -- passroad --at 17 --film 5 --hero 0,13 # tracing the northern road from the map side
 npm run castle -- grooming                           # Tobin with both horses, without the rest of the ward
+npm run castle -- hawking                            # Wren, both flights, a change of perch and night at the mews
+npm run castle -- peregrine --at 11 --film 20 --hero 0,13  # follow Needle off the glove and back
 npm run castle -- service                            # both pages, two cups, the return visit and the gallery shelf
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- relief --at 43 --film 20 --hero 0,13  # daylight exchange at the keep door

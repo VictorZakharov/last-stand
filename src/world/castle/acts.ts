@@ -482,7 +482,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
   } else if (id === 'falconer') {
     put(j.elbowL, shapes.cylinder(0.062, 0.05, 0.2, 14), mats.leather, 0, -0.17, 0);
     put(j.elbowL, shapes.torus(0.061, 0.006, 6, 18).rotateX(Math.PI / 2), mats.leather, 0, -0.07, 0);
-    FIST.held = true;
     return () => {
       // (on the gauntlet's cuff, behind the knuckles)
       j.elbowL.localToWorld(FIST.at.set(0, -0.2, 0));

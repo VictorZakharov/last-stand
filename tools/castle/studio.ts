@@ -31,6 +31,7 @@ import { checkPlace, type Checked, type Half } from './checks';
 import { instanceSets, placeCounts } from './counts';
 import { cullCheck, type Culled } from './cullCheck';
 import { grooming } from './grooming';
+import { hawking } from './hawking';
 import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
@@ -326,6 +327,14 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = INSIDE ? KEEP_VIEWS : VIEWS;
+  if (name === 'peregrine' && !INSIDE) {
+    const { x, y, z } = room.group.getObjectByName('Needle')!.position;
+    // Track with a level horizon, without rolling the camera with her wings.
+    const high = Math.min(1, Math.max(0, (y - 5) / 19));
+    const turn = -0.82 + 2 * high * high * (3 - 2 * high);
+    return { from: [x + 1.88 * Math.sin(turn), y + 0.94 + high * 0.83, z - 1.88 * Math.cos(turn)],
+      to: [x, y + 0.13, z], fov: 39 };
+  }
   if (views[name]) return views[name];
   const one = name.split('-');
   if (doer && one[0] === 'doer') return portrayed(doer, one[1] === 'face', one.includes('side') ? 1.5 : 0.45);
@@ -380,7 +389,7 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  armour, chancery, culls, fewer, grooming, service, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
+  armour, chancery, culls, fewer, grooming, hawking, service, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

@@ -20,7 +20,7 @@ import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
 import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
-import { falconHeld } from './fist';
+import { falconHeld, FIST } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { GalleryService } from './galleryService';
 import { postOf } from './outfit';
@@ -158,6 +158,10 @@ class Walker {
     const [x, z] = next === 'work' ? this.round[0].at : next === 'supper' ? supperSpot(this.id)! : home;
     const facing = inside ? Math.sign(x) * Math.PI / 2 : Math.atan2(PLACES.fire.x - x, PLACES.fire.z - z);
     this.shift = next;
+    if (this.id === 'falconer') {
+      FIST.held = false;
+      FIST.whistle = 0;
+    }
     for (const tool of this.tools) tool.visible = next === 'work';
     this.stop = 0;
     this.detour = [];
@@ -327,7 +331,11 @@ class Walker {
       doing.left = SHEARS.left;
       doing.right = SHEARS.right;
     }
-    if (this.shift === 'work' && this.id === 'falconer') falconHeld(doing, routine, dt);
+    if (this.shift === 'work' && this.id === 'falconer') {
+      // Coming back from supper she collects Needle only once she reaches the mews.
+      if (!this.walking && !this.detour.length) FIST.held = true;
+      if (FIST.held) falconHeld(doing, routine, dt);
+    }
     if (this.shift === 'work' && this.id === 'guard') doing.right = this.bow ? BOW.wrist : SPEAR.wrist;
     if (this.shift === 'work' && this.id === 'carrier') {
       routine.shoulder();

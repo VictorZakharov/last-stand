@@ -114,6 +114,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   turned back. The Marshal's own cloak hangs over a rail by her fire.
 - `birds.ts`, `plumage.ts`: a folded wing and a spread one are two meshes and one is shown at a time. `fist.ts` is where Needle
   sits (`falconHeld`): her feet follow the glove, never the other way.
+  Pose Wren first, then update Needle. The whistle releases her for two circuits, narrow over the east
+  lane until she clears the turret. Wren collects her on returning to the mews. If supper starts during
+  the descent, finish the approach before turning for the block. Changing the target midair jumped 4.6 m.
 - `blooms.ts`, `roses.ts`, `clipped.ts`, `greenery.ts`: a flower is a clump on an instanced mesh, coloured at its vertices. A
   hedge is a mesh with its leaves' picture on it and a fringe of real leaves at its edges. Thin leaves alone read as wire.
   Flowers are in patches of 13 m, each an instanced mesh, so the ward's side of the wall draws none of them. Each kind has

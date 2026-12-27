@@ -7,7 +7,7 @@ import type { Routine } from './routine';
 
 /** where the glove's top is (m, the ward's), which way Wren faces, whether there's a Wren to hold it yet, how far
  *  it's held up for Needle coming in (0 to 1), and whether she's up over the ward */
-export const FIST = { at: new Vec3(), facing: 0, held: false, call: 0, away: false };
+export const FIST = { at: new Vec3(), facing: 0, held: false, call: 0, away: false, whistle: 0 };
 
 /** where Wren's left wrist is with a falcon on it, before Wren (m) */
 export const FIST_HELD = new Vec3(0.3, 1.17, 0.27);
@@ -27,6 +27,7 @@ export const bearsFalcon = (): boolean => bears > 0.5;
 /** Wren's arms while Needle's about: the left bears her, whatever the work of the moment, and what it would have given
  *  her the right does; both are Wren's own again while she's up. */
 export function falconHeld(doing: Doing, { action, u }: Routine, dt: number): void {
+  FIST.whistle = action === 'whistle' ? u : 0;
   bears = damp(bears, FIST.away && action && action !== 'falcon' ? 0 : 1, 4, dt);
   if (action === 'falcon') return;
   bearing.copy(FIST_HELD);

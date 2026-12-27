@@ -19,6 +19,7 @@ import { SPOUT } from '../../src/world/castle/serving';
 import { clearance } from './blade';
 import { breadWork } from './bread';
 import { Gestures } from './gestures';
+import { block, falconry } from './hawking';
 import { Grooming } from './grooming';
 import { ledger } from './ledger';
 import { followLinen } from './linen';
@@ -246,6 +247,10 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
       staff?.observe(0.25);
     }
     if (landing && room.group.getObjectByName('keep west hinge')!.rotation.y !== 0) throw new Error('Open door at ' + hour);
+    if (!inside && (hour === 18.25 || hour < 6)) {
+      const distance = room.group.getObjectByName('Needle')!.position.distanceTo(block);
+      if (distance > 0.002) faults.push('Needle off her block at ' + hour);
+    }
     const watch = guards.filter((node) => node.visible).length;
     out.set(hour, watch);
     const drills = hour === 11 || hour === 18.25;
@@ -500,6 +505,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const scene = countsOf(room.group);
   const desk = named(inside ? 'castle chronicler' : 'castle castellan');
   const orders = inside ? null : paperwork(room.group);
+  const hawking = inside ? null : falconry(room.group);
   const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh);
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
@@ -607,6 +613,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     } else {
       grooming!.sample();
       orders!.sample();
+      hawking!.sample();
       if (oats!.visible) {
         oats!.getWorldPosition(point);
         sorrel!.localToWorld(target.set(-0.027, -0.357, 0.466));
@@ -682,6 +689,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   } else {
     grooming!.check(measured, faults);
     orders!.report(measured, faults);
+    hawking!.report(measured, faults);
     measured.push('Blade above shield plane ' + nearest.toFixed(3) + ' m, ' + atStrike);
     if (!atStrike || nearest < 0.015) faults.push('Blade through shield ' + atStrike);
     measured.push('Oats to muzzle ' + feed.toFixed(3)

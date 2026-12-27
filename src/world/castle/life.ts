@@ -82,8 +82,9 @@ export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]):
       const groom = castleBodies.get('stablehand');
       const seenFrom = castleTalk.with === 'stablehand' ? G.talkEye : null;
       for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined, seenFrom);
-      birds.update(dt, t, hero);
+      // Wren tracks the last sighting. Needle lands on the glove as it is posed this frame.
       company.update(dt, t, birds.needle);
+      birds.update(dt, t, hero);
       showGuards();
       sparring?.update(dt, t);
     },
