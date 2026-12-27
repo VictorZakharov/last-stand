@@ -35,8 +35,9 @@ export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node)
   parent.updateMatrixWorld(true);
   const found: Gathered<Id>[] = [];
   for (const piece of parent.children) {
-    const { mergeApart, noMerge, noBake } = piece.userData;
-    if (mergeApart || noMerge || noBake || (piece as PointLight).isPointLight) continue;
+    const { mergeApart, mergeWithin, noMerge, noBake } = piece.userData;
+    // (a bed he can lie on is kept apart for its outline, and stands still all the same)
+    if (mergeApart || (noMerge && !mergeWithin) || noBake || (piece as PointLight).isPointLight) continue;
     const box = boundsOf(piece);
     if (box.isEmpty()) continue;
     const up = box.min.y > UPPER.top - LET_IN / 2;
@@ -46,7 +47,7 @@ export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node)
     if (!room) continue;
     const { id: place, west, east, north, south } = room;
     if (Math.min(box.min.x - west, east - box.max.x, box.min.z - north, south - box.max.z) > BY_WALL) continue;
-    piece.userData.mergeApart = true;
+    if (!noMerge) piece.userData.mergeApart = true;
     found.push({ node: piece, place, up, pieces: [box] });
   }
   return found;

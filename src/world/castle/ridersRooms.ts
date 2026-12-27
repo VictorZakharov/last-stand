@@ -72,7 +72,7 @@ export function ridersRoom(yard: Yard, shell: Shell): void {
     table(node, mats, 1.9, 0.4, 0.42);
     for (const [k, along] of [-0.6, -0.1, 0.5].entries()) boots(node, mats, along, 0.04 - 0.02 * k, 0.3);
   });
-  stood(yard, "the riders' standard", east - 0.5, south - 0.55, WEST, (node) => standard(node, mats, 'star', 0.95), { one: true });
+  stood(yard, "the riders' standard", -10.95, north + 0.3, SOUTH, (node) => standard(node, mats, 'star', 0.95), { one: true });
   // --- the wall between: ale and bread, two shields and a sword over them ---
   stood(yard, "the riders' sideboard", -11.7, south, NORTH, (node) => sideboard(node, mats, 2.3));
   for (const [x, face] of [[-13.5, 'bars'], [-9.95, 'quarters']] as const) {
