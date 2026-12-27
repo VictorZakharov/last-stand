@@ -1,0 +1,1 @@
+Enemies move more smoothly when the co-op host switches tabs.
