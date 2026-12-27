@@ -53,7 +53,12 @@ guide are read from them.
   piece growing in turn from the shins up to the helm. The bevels and seams follow the same swept profile.
   The shared emissive atlas (`colossusMetal.ts`) wraps the surface with tapering fractures. In first person only the
   bracers and gauntlets show, since the raised collar and shoulder rims cross the camera. Geometry is shared across builds and its meshes draw alone (`heroAsOne` would merge them).
-  Its pipelines are made at load: the skill's `warm()` returns `ColossusShell.samples()`.
+  Preparing the skill samples at once held a frame for 23–32 ms near the Crypt. `prepareWarm` paints
+  the two metal textures and builds the sample geometry in the village's existing time slices.
+  A real cast can finish the same `OpenBuild` immediately. Keep the canvas on `readCtx2d` because
+  flushing an accelerated canvas between frames changed the blending of translucent strokes.
+  `npm run lab -- rustcheck --only colossusWarm --cold --class mage --boot high` measures the longest
+  slice including final assembly and compares every steel pixel against painting it in one task.
 - **Gauntlets** (`entities/models/colossusHands.ts`) follow the palm and all fifteen finger joints in one draw per hand.
   Each plate is drawn in its joint's coordinates using identity inverse binds. The visible hand turns independently of the wrist.
   Molten Grip opens on the approach and release using the linear cast phase, since the punch pose reverses partway through the lift.

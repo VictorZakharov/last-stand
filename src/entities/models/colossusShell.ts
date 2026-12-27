@@ -9,9 +9,10 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { createKit } from '../../core/materials';
 import { ARMS_LAYER, WORLD_LAYER } from '../../core/layers';
-import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
+import { canvasOf, readCtx2d, textureFromCanvas } from '../../core/textures';
 import { mulberry } from '../../util';
 import { forgeSkin } from './colossusMetal';
+import { OpenBuild } from './steps';
 import { gauntlet, gauntletSkin } from './colossusHands';
 import type { Joints } from './rig';
 import type { Model } from '../../types';
@@ -107,21 +108,36 @@ const once = <T>(make: () => T): (() => T) => { let v: T | undefined; return () 
 
 /** A cold sky reflected in the black steel and fire caught on the raised edges.
  * Keep a little of both at night. The kit still lights the metal as he moves. */
-function reflection(stops: [number, string][]) {
-  const c = canvasOf(256, 128), ctx = ctx2d(c), random = mulberry(918);
+function* reflection(stops: [number, string][]) {
+  const c = canvasOf(256, 128), ctx = readCtx2d(c), random = mulberry(918);
   const gradient = ctx.createLinearGradient(0, 0, c.width, 0);
   for (const [t, color] of stops) gradient.addColorStop(t, color);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, c.width, c.height);
   for (let i = 0; i < 3600; i++) {
+    if (i % 256 === 0) yield;
     ctx.fillStyle = random() > 0.28 ? '#10042326' : '#fff4dd14';
     ctx.fillRect(random() * c.width, random() * c.height, random() ** 6 * 7 + 0.5, 0.7);
   }
   return textureFromCanvas(c);
 }
-const gilding = once(() => reflection([[0, '#3d130a'], [0.32, '#7c310b'], [0.47, '#bd5911'],
+const gold = new OpenBuild(reflection([[0, '#3d130a'], [0.32, '#7c310b'], [0.47, '#bd5911'],
   [0.58, '#ffb041'], [0.64, '#ffdf91'], [0.72, '#ae4d0e'], [1, '#ffc666']]));
-export const colossusSteel = once(forgeSkin);
+const steel = new OpenBuild(forgeSkin());
+export const colossusSteel = () => steel.finish();
+
+/** A cast or eruption mid-warm-up finishes the same painting. No half-painted texture is exposed. */
+export function* prepareShell(): Generator<void, void, undefined> {
+  yield* steel.ahead();
+  yield* gold.ahead();
+  // The first sample of each material also builds the geometry shared with a real cast.
+  G.helm();
+  yield;
+  G.band();
+  yield;
+  G.visor();
+  yield;
+}
 
 /** Pick the reflection on each facet once, in local space. Taper its highlight across
  * the face to bring out the raised edges even in the shadow of the helmet. */
@@ -325,7 +341,7 @@ const SPECS: readonly PieceSpec[] = [
 function shellMaterials(kit: Kit): Record<PieceSpec['mat'], Material> {
   return {
     stone: kit.std({ color: 0x3a3139, emissive: 0xffffff, emissiveMap: colossusSteel(), emissiveIntensity: 2.4, metalness: 0.58, roughness: 0.36 }),
-    iron: kit.std({ color: 0xc57136, emissive: 0xffffff, emissiveMap: gilding(), emissiveIntensity: 0.48, metalness: 0.65, roughness: 0.38 }),
+    iron: kit.std({ color: 0xc57136, emissive: 0xffffff, emissiveMap: gold.finish(), emissiveIntensity: 0.48, metalness: 0.65, roughness: 0.38 }),
     // (not dimmed near the camera: through the eyes his bracers' runes are in view, as a hero's glows are kept)
     rune: kit.glow(COLOSSUS_GLOW, HEAT, false),
   };

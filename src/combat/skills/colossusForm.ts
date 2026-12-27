@@ -8,7 +8,7 @@ import { crackDecal } from '../../fx/effects';
 import { eruption, eruptionMesh } from '../../fx/colossus';
 import { debris, smokePuff } from '../../fx/particles';
 import { flash } from '../../fx/lights';
-import { COLOSSUS_GLOW } from '../../entities/models/colossusShell';
+import { COLOSSUS_GLOW, prepareShell } from '../../entities/models/colossusShell';
 import { FORM, formSamples, startForm } from '../colossusState';
 import type { InstantSkill, Needs } from './types';
 
@@ -18,6 +18,7 @@ const skill: InstantSkill = {
   anim: 'buff',
   // (what each of his steps deals; his slams are his other skills' own blows, harder: their tooltips while it lasts)
   hits: () => [{ per: 'step', base: FORM.stepDamage, type: 'physical', tags: ['physical'], note: `every step, ${FORM.stepRadius} m round` }],
+  prepareWarm: prepareShell,
   warm: () => [...formSamples(), eruptionMesh()],
   cast(player, rawDef) {
     if (!player.armed) return;

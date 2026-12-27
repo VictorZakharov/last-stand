@@ -33,6 +33,8 @@ interface SkillBase {
   blinks?: boolean;
   /** its shot flies level and cuts a vine it meets (`cutVineAlong`): what frees a held hero (the HUD's status words) */
   cutsVines?: boolean;
+  /** Expensive parts of the samples that can be prepared in slices before warm(). */
+  prepareWarm?(): Generator<void, void, undefined>;
   /** Meshes using the skill's own materials, compiled at load so the first cast doesn't hitch. */
   warm?(): Node[];
 }

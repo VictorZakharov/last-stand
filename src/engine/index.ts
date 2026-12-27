@@ -19,6 +19,7 @@ import { looksBySwitch } from './looksPicked';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
 import { linksAsideOn } from './webglAside';
+import { webglBindings } from './webglBindings';
 import { uiDidRender } from './ui';
 
 /** the frames drawn since the loading screen left */
@@ -175,6 +176,8 @@ async function bootWebgl2(container: HTMLElement): Promise<{
   noteDevice(`the device: webgl2 (${readWebglRenderer()})`);
   const linksAside = linksAsideOn(made, countAside);
   const engine = await module.Engine.create(made, false);
+  const gl = made.getContext('webgl2');
+  if (gl) webglBindings(gl, true);
   // (what the engine makes as it starts draws what it keeps; from here on a draw may be left out of a frame)
   const aside = linksAside();
   if (aside) aside.keeps = false;

@@ -331,6 +331,12 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
   await held('playersPage', playersPage);
   try {
     if (bridge) {
+      // The lab's village setup can warm every skill. Test a cold sample before that setup.
+      if (only.includes('colossusWarm')) {
+        const { colossusWarm } = await import('./colossusWarm');
+        await held('colossusWarm', colossusWarm);
+        if (!unknown.size) return report(lab, checks, said);
+      }
       await standAt(lab, { biome: command.biome, view: 'top', village: true, hour: 12 });
       lab.drawing = true;
       // (it swings round to him over 45 frames, which the first checks of a whole run took up: one run alone paused
@@ -340,6 +346,10 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
       await held('placedRight', () => placedRight('the village'));
       await held('shelter', () => shelter(bridge, 'the village', true));
       await held('quality', () => quality(bridge));
+      if (only.includes('webglCalls')) {
+        const { webglCalls } = await import('./webglCalls');
+        await held('webglCalls', () => webglCalls(lab));
+      }
       // (early, from above over the village: read later in the run, after the checks that hold a frame or a look,
       // its card read the grey of the place behind it)
       await held('mapWrittenAgain', () => mapWrittenAgain(lab));

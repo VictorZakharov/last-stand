@@ -24,8 +24,9 @@ before assigning a difference to a specific cause.
   of work in the frame that spent the most time on the queue.
 - Render includes placing objects, writing draw records and calling the engine. The engine
   span includes submitting work to the graphics driver. Draws include shadows.
-- Warming counts frames with a warm-up in progress. Skill builds measure synchronous
-  construction only, excluding the asynchronous upload. A queue step includes a check
+- Warming counts frames with a warm-up in progress. Each skill reports its longest
+  uninterrupted construction step, including preparation and final assembly but excluding
+  waits between frames and the asynchronous upload. A queue step includes a check
   for a worker's reply. A pending reply should end the slice immediately.
 - The first and repeat walks each give a breakdown outside and inside the portal's
   preparation range. A missed approach, unfinished preparation or missing timing fails the run.

@@ -2,6 +2,15 @@
 
 Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are relative to `src/engine/` unless given from the repository root.
 
+- **Repeated WebGL2 calls** (`webglBindings.ts`). Bulwark's GLES backend sets the same mip range,
+  texture, sampler and vertex state across many material changes. The engine owns its context.
+  Cache only state written on that context, forget deleted objects and reset on context restoration.
+  A mip range follows its texture between slots. A sampler belongs to a slot. Attribute flags and
+  divisors belong to a vertex array. Leave uploads and draws alone.
+  `npm run lab -- rustcheck --only webglCalls --webgl2 --class mage --boot high --screen 1536x864@1.25`
+  counts calls below the cache, compares pixels after the same TAA history and times the engine
+  without counters in alternating pairs. The High village sent about 7,000 calls instead of 14,235.
+  Calls saved do not translate directly to CPU time saved. The Wasm boundary is still crossed.
 - **Temporal antialiasing** (`QualityPreset.temporalAA`, `Bridge.draw`). High on both backends accumulates
   reprojected samples before bloom. WebGPU warms both depth variants. WebGL2 draws at 1x even when
   High requests 4x. Reports use `drawnSceneSamples()` to read the engine's `scene_samples()`.
