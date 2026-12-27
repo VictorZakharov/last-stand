@@ -2,6 +2,9 @@
 import { LitMaterial, Mesh, Node, Vec3, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
+import { HOUSEHOLDS } from '../data/households';
+import { foldedQuilt } from '../entities/models/bedtime';
+import { bedLength, MATTRESS, quiltEnd } from './cottageBed';
 import { cloth, pbrMaterialMaps } from '../core/textures';
 import {
   barrel, begin, box, built, candle, CANDLE, chandelier, CHANDELIER_DROP, RIDGE_UNDER, drum, hearth, lantern,
@@ -29,7 +32,7 @@ function cushion(g: Node, m: Material, x: number, y: number, z: number, w: numbe
 }
 
 function bed(g: Node, M: Mats, colours: Material[], small: boolean) {
-  const length = small ? 1.66 : 2.1;
+  const length = bedLength(small);
   for (const side of [-1, 1]) {
     const end = side * length / 2;
     box(g, length, 0.19, 0.066, 0, 0.24, side * 0.48, M.oak);
@@ -321,6 +324,8 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
       }
     }
   }
+  const member = side > 0 ? 1 : 0;
+  foldedQuilt(alcove, HOUSEHOLDS[id][member], quiltEnd(member === 1 && (id === 'dyehouse' || id === 'orchard')), MATTRESS);
   standing(alcove, g, obstacles);
 }
 

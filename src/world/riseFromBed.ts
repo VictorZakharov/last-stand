@@ -4,7 +4,7 @@ import { asleepPose } from '../entities/models/bedtime';
 import { poseHand } from '../entities/models/hands';
 import { Quat, Vec3 } from '../engine/api/index.ts';
 import { reachArm } from '../entities/models/rig';
-import { MATTRESS, progress, type BedMotion } from './cottageBed';
+import { feetOnBed, MATTRESS, progress, quiltEnd, type BedMotion } from './cottageBed';
 import type { Neighbour } from './neighbourModel';
 
 type Sleeper = Pick<Neighbour, 'j' | 'cover' | 'left' | 'right' | 'drape'> & { id: string };
@@ -30,7 +30,8 @@ function bedHands(b: Sleeper, m: BedMotion) {
   for (const sign of [1, -1]) {
     const near = sign === m.side;
     const cloth = near ? 1 - progress(t, 1.17, 1.64) : 0;
-    const contact = progress(t, near ? 0.137 : 0.408, near ? 0.668 : 1.12)
+    const resting = near ? 1 - progress(t, 0.22, 0.76) : 0;
+    const contact = (near ? 1 : progress(t, 0.408, 1.12))
       * (1 - progress(t, near ? 3.81 : 3.43, near ? 4.76 : 4.18));
     if (!contact) continue;
     const hand = sign > 0 ? b.left : b.right;
@@ -44,7 +45,10 @@ function bedHands(b: Sleeper, m: BedMotion) {
       wanted.y += b.drape && b.id !== 'fenn' ? 0.142 : 0.123;
       wanted.x += sign * 0.064;
       if (cloth) {
-        const edge = pole.set(sign * 0.211, 0.196 * cover.scale.y + 0.023, -0.566 * cover.scale.z)
+        // Fall asleep with the nearer arm outside the covers. Slide the
+        // resting palm along the binding as the elbow begins to straighten.
+        const edge = pole.set(sign * (0.179 - 0.038 * resting), 0.177 * cover.scale.y + 0.024,
+          (-0.589 - 0.039 * resting) * cover.scale.z)
           .applyQuaternion(cover.quaternion).add(cover.position);
         wanted.lerp(edge, cloth);
         wanted.y += 0.046 * Math.sin(Math.PI * cloth);
@@ -57,13 +61,16 @@ function bedHands(b: Sleeper, m: BedMotion) {
     oldArm.copy(arm.quaternion);
     oldElbow.copy(fore.quaternion);
     j.chest.worldToLocal(j.root.localToWorld(wanted));
-    reachArm(arm, fore, j.P.upperL, j.P.foreL, wanted, pole.set(sign * 0.73, -0.29, -1), 1, 0.005);
+    const outside = near ? 1 - progress(t, 0.83, 1.86) : 0;
+    reachArm(arm, fore, j.P.upperL, j.P.foreL, wanted,
+      pole.set(sign * (0.73 + 0.59 * outside), -0.29 - 0.27 * outside, -1 + 1.41 * outside), 1, 0.005);
     arm.quaternion.slerp(oldArm, 1 - contact);
     fore.quaternion.slerp(oldElbow, 1 - contact);
     poseHand(hand, 0.28 - 0.24 * contact, 0.16);
     hand.vis.parent!.getWorldQuaternion(palm).invert();
     j.root.getWorldQuaternion(surface);
-    palm.multiply(surface).multiply(surface.setFromAxisAngle(pole.set(0, 1, 0), near ? -m.yaw * cloth : sign * 0.76)).multiply(flat);
+    const angle = near ? -m.yaw * cloth - sign * (resting * 0.57 + 0.43 * cloth) : sign * 0.76;
+    palm.multiply(surface).multiply(surface.setFromAxisAngle(pole.set(0, 1, 0), angle)).multiply(flat);
     hand.vis.quaternion.slerp(palm, contact);
   }
 }
@@ -76,6 +83,14 @@ export function riseFromBed(b: Sleeper, m: BedMotion, dt: number, time: number) 
   const bend = (1 - rise) * Math.PI / 2;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   asleepPose(j, cover, time);
+  if (t === 0) {
+    if (b.drape) b.drape.mesh.visible = false;
+    cover.scale.setScalar(1);
+    poseHand(b.left, 0.28, 0.14);
+    poseHand(b.right, 0.28, 0.14);
+    bedHands(b, m);
+    return;
+  }
   // Pivot around the middle of the pelvis while the back comes up. The
   // skeleton stays in the bed as the foot origin swings out into the aisle.
   j.body.rotation.x = 0;
@@ -97,7 +112,9 @@ export function riseFromBed(b: Sleeper, m: BedMotion, dt: number, time: number) 
   for (const sign of [1, -1]) {
     const near = sign === side;
     const swing = near ? progress(t, 1.79, 2.89) : m.swing;
-    const tuck = (near ? 0.46 : 0.28) * progress(t, 0.72, 1.64) * (1 - swing);
+    // Let the binding pass the knees before drawing them up. Point
+    // the toes under the roll until the covers are clear of both boots.
+    const tuck = (near ? 0.46 : 0.37) * progress(t, 1.29, 1.87) * (1 - swing);
     const leg = sign > 0 ? 'L' : 'R';
     // On the smaller beds the feet hang free until the child scoots off.
     const hang = k < 0.8 ? 1 - progress(t, 3.45, 4.14) : 0;
@@ -106,7 +123,8 @@ export function riseFromBed(b: Sleeper, m: BedMotion, dt: number, time: number) 
     j[`thigh${leg}`].rotation.x = bend - Math.PI / 2 * (1 - swing) - swing * thigh - tuck;
     j[`thigh${leg}`].rotation.z = sign * 0.072 * seat;
     j[`knee${leg}`].rotation.x = swing * knee + 2 * tuck;
-    j[`ankle${leg}`].rotation.x = swing * (thigh - knee + 0.27 * hang);
+    const toe = progress(t, 0.69, 1.37) * (1 - progress(t, 1.94, 2.43));
+    j[`ankle${leg}`].rotation.x = swing * (thigh - knee + 0.27 * hang) + 0.34 * toe;
     const arm = j[`shoulder${leg}`], fore = j[`elbow${leg}`];
     arm.rotation.x = (near ? -0.097 : -0.41) * reach - 0.28 * seat + 0.04 * lean;
     arm.rotation.z = arm.rotation.z * (1 - rise) + sign * (0.17 * rise + 0.116 * reach);
@@ -115,12 +133,19 @@ export function riseFromBed(b: Sleeper, m: BedMotion, dt: number, time: number) 
   }
   // Roll towards the footboard. Keep the fold at toe height until the
   // leading seam has passed the boots, then tuck it against the bedspread.
-  const clear = progress(fold, 0.81, 1);
-  const x = -m.across / k, z = cover.position.z + 0.799 * fold - m.along / k;
+  const clear = progress(t, 1.915, 2.32);
+  // The part at the footboard stays on the bed. Its position depends on
+  // the mattress length, even for Hob whose boots reach almost to the end.
+  const end = (quiltEnd(k < 0.8) - feetOnBed(k)) / k;
+  const drift = progress(t, 1.72, 2.25);
+  const roll = cover.position.z + 0.799 * fold;
+  const x = -m.across / k, z = roll + (end - roll) * drift - m.along / k;
   cover.rotation.set(cover.rotation.x, -yaw, 0, 'YXZ');
-  cover.position.set(c * x - s * z, cover.position.y + 0.037 * fold - 0.215 * clear, s * x + c * z);
-  cover.scale.set(1, 1 - 0.93 * clear, 1 - 0.91 * fold);
-  cover.visible = fold < 1;
+  const high = cover.position.y + 0.064 * fold;
+  const rest = (MATTRESS + 0.042 - m.lift) / k;
+  cover.position.set(c * x - s * z, high + (rest - high) * clear, s * x + c * z);
+  cover.scale.set(1 + (0.808 / k - 1) * clear, 1 - 0.93 * clear, 1 - 0.91 * fold);
+  cover.visible = clear < 1;
   bedHands(b, m);
   if (b.drape) {
     b.drape.mesh.visible = t > 0.68;

@@ -6,6 +6,9 @@ import { FARM_HOME } from '../data/households';
 
 export const RISE = 5;
 export const MATTRESS = 0.6065;
+export const bedLength = (young: boolean) => young ? 1.66 : 2.1;
+export const quiltEnd = (young: boolean) => bedLength(young) / 2 - 0.125;
+export const feetOnBed = (scale: number) => scale * 1.61 - (scale < 0.8 ? 0.51 : 0.73);
 export function progress(t: number, a: number, b: number) {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
@@ -44,7 +47,7 @@ export function bedPlace(home: Home | typeof FARM_HOME, member: number, scale: n
   const bed = bedMotion(t, honey || orchard ? side : -side, scale);
   const x = side * (hx - (honey ? 1.86 : 1.43));
   const z = orchard ? 0.83 - hz : hz - (honey ? 1.28 : 0.83);
-  const along = scale * 1.61 - (scale < 0.8 ? 0.51 : 0.73) + bed.along;
+  const along = feetOnBed(scale) + bed.along;
   return {
     x: x + along * Math.sin(face) + bed.across * Math.cos(face),
     z: z + along * Math.cos(face) - bed.across * Math.sin(face),

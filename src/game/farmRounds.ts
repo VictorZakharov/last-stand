@@ -345,7 +345,7 @@ export function updateFarm(dt: number): void {
       root.visible = true;
       root.position.set(spot.x, spot.lift, spot.z);
       root.rotation.y = spot.facing;
-      body.sleep(t, phase > 0 ? spot.bed : undefined, dt);
+      body.sleep(t, spot.bed, dt);
       if (phase > 0) {
         const at = morning ? phase : sinceWalk;
         const distance = Math.hypot(spot.x - G.player.pos.x, spot.z - G.player.pos.z);

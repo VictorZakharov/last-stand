@@ -64,10 +64,29 @@ const bell = (x: number) => Math.exp(-x * x);
 const below = new Vec3(0, -1, 0);
 const uv = (u: number, v: number): [number, number] => [u, v];
 
+function quiltDye(id: string) {
+  return ['nessa', 'pip', 'fenn', 'orrin', 'stockman'].includes(id) ? 0
+    : ['bram', 'mara'].includes(id) ? 1 : id === 'marketGardener' ? 2 : id === 'lark' ? 3 : 4;
+}
+
+/** The tucked end remains on the mattress after the sleeper leaves. */
+export function foldedQuilt(root: Node, id: string, x: number, y: number, z = 0) {
+  const dye = quiltDye(id);
+  const folded = (u: number, v: number, out: Vec3) => {
+    // A continuous S fold with a little slack under the stitched selvedge.
+    const phase = 3 * Math.PI * v, across = (u - 0.5) * 0.865;
+    const seam = 0.006 * Math.cos(across * 14 + dye) + 0.003 * Math.sin(32 * across);
+    const offset = -Math.cos(phase) * (0.087 + seam);
+    const height = 0.011 + v * 0.069 + 0.004 * Math.sin(phase * 2) + seam;
+    return out.set(offset, height, across + 0.008 * Math.sin(phase));
+  };
+  const end = part(plate(folded, 18, 36, 0.009, uv, below), weave(dye), root, x, y, z);
+  end.name = 'folded quilt';
+}
+
 /** A continuous coverlet over the shoulders, knees and toes, loose down the sides of the mattress. */
 export function quilt(root: Node, id: string, linen: Material) {
-  const dye = ['nessa', 'pip', 'fenn', 'orrin', 'stockman'].includes(id) ? 0
-    : ['bram', 'mara'].includes(id) ? 1 : id === 'marketGardener' ? 2 : id === 'lark' ? 3 : 4;
+  const dye = quiltDye(id);
   const phase = dye * 1.37;
   const cloth = (u: number, v: number, out: Vec3) => {
     const a = 2 * u - 1, side = Math.abs(a), hem = Math.max(0, (side - 0.66) / 0.34);

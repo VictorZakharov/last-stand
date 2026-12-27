@@ -8,7 +8,7 @@ import type { Chore, Worker } from '../../data/farmLife';
 import type { Supper } from '../../data/farmSupper';
 import { buildHumanoid, idle, joint, part, reachArm, resetPose, type Joints } from './rig';
 import { stripRig } from './shapes';
-import { asleepPose, quilt } from './bedtime';
+import { quilt } from './bedtime';
 import type { BedMotion } from '../../world/cottageBed';
 import { plantByBed, riseFromBed } from '../../world/riseFromBed';
 import { bare, buildHand, poseHand } from './hands';
@@ -33,6 +33,7 @@ export const prepareWorker = (id: Worker, detail: number) =>
   Promise.all([readyFace(HEADS[id].who), readyHead(HEADS[id], detail)]);
 
 export interface FarmBody {
+  id: Worker;
   joints: Joints;
   root: Node;
   hand: Node;
@@ -40,7 +41,7 @@ export interface FarmBody {
   left: ReturnType<typeof buildHand>;
   right: ReturnType<typeof buildHand>;
   hat: Node;
-  sleep(t: number, change?: BedMotion, dt?: number): void;
+  sleep(t: number, change: BedMotion, dt?: number): void;
   pose(dt: number, t: number, speed: number, chore: Chore, reach: number, reset: boolean, supper?: Supper, door?: Crossing,
     nearBed?: number): void;
 }
@@ -106,7 +107,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   const sleeper = { id, j, cover, left: hands.L, right: hands.R, drape };
   let inBed = false;
   return {
-    root, joints: j, hand: j.handR, cup, hat, left: hands.L, right: hands.R,
+    id, root, joints: j, hand: j.handR, cup, hat, left: hands.L, right: hands.R,
     sleep(t, change, dt = 0) {
       if (!inBed) {
         inBed = true;
@@ -114,16 +115,8 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
         bucket('look', 0);
         box.visible = hat.visible = false;
       }
-      for (const eye of head.eyes) eye.visible = !!change && change.t > 0.38;
-      if (change) riseFromBed(sleeper, change, dt, t);
-      else {
-        if (drape) drape.mesh.visible = false;
-        cover.scale.setScalar(1);
-        cover.rotation.set(0, 0, 0);
-        poseHand(hands.L, 0.28, 0.12);
-        poseHand(hands.R, 0.31, 0.12);
-        asleepPose(j, cover, t);
-      }
+      for (const eye of head.eyes) eye.visible = change.t > 0.38;
+      riseFromBed(sleeper, change, dt, t);
       left.bend();
       right.bend();
     },

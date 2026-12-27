@@ -2,7 +2,6 @@
 // a hand has a job. Targets are in the standing frame, scaled to meet furniture in world units.
 import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
-import { asleepPose } from '../entities/models/bedtime';
 import { plantByBed, riseFromBed } from './riseFromBed';
 import { stroke } from './dogGreeting';
 import { fistAxisLocal, fistReach, fistTurn, hold, layOn, pinch, poseHand, roundSeat, wrapRound, type Hand, type Round } from '../entities/models/hands';
@@ -126,18 +125,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   for (const eye of body.head.eyes) eye.visible = awake;
   if (body.drape) body.drape.mesh.visible = task !== 'sleep';
   for (const piece of body.headwear) piece.visible = !e.bareHead && task !== 'sleep' && !e.bed;
-  if (e.bed && task !== 'sleep') {
+  if (e.bed) {
     body.pitch = body.lean = body.turn = body.gaze = body.attention = 0;
     riseFromBed(body, e.bed, dt, time);
-    body.last.copy(root.position);
-    return;
-  }
-  if (task === 'sleep') {
-    poseHand(body.left, 0.28, 0.12);
-    poseHand(body.right, 0.31, 0.12);
-    cover.scale.setScalar(1);
-    cover.rotation.set(0, 0, 0);
-    asleepPose(j, cover, time);
     body.last.copy(root.position);
     return;
   }
