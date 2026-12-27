@@ -90,7 +90,10 @@ export default {
     return side.picturedCommand('sit', command);
   },
   finish(results, options, session) {
-    if (options.film) return filmWritten(results, session.outFor('sit'), FILM_RATE);
+    if (options.film) {
+      const said = [...results].map(([, result]) => result?.text).filter(Boolean);
+      return [filmWritten(results, session.outFor('sit'), FILM_RATE), ...said].join('\n');
+    }
     return textWithMoments(results, session.outFor('sit'), session.browser);
   },
   textOf: asText,

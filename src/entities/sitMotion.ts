@@ -240,6 +240,7 @@ export class SitMotion {
     const right = this.motion && !this.pieces.some(({ left }) => !left) ? 1 : 0;
     return {
       freeR: this.motion ? right : 1,
+      eases: this.motion ? undefined : this.since,
       body: (drinks) => {
         if (!this.motion) return this.easeOut(j);
         this.leaveToDrink(j, drinks, dt);

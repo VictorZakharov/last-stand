@@ -114,3 +114,16 @@ test('off to a run, he is played as close behind as every report allows at once'
   clock.advance(now + 40);
   assert.ok(clock.behind < 2 * EVERY, `${clock.behind} ms behind`);
 });
+
+test('a number his reports carry moves evenly between two of them, and on past the last for a while', () => {
+  const track = new Track<number>();
+  const read = (before: number, after: number, share: number): number => before + (after - before) * share;
+  assert.equal(track.between(0, read), 0);
+  for (const t of [100, 150, 200]) track.add(t, runner(t), t / 100);
+  assert.equal(track.between(50, read), 1);
+  assert.ok(Math.abs(track.between(125, read) - 1.25) < 1e-9);
+  assert.equal(track.between(150, read), 1.5);
+  assert.equal(track.between(200, read), 2);
+  assert.ok(Math.abs(track.between(260, read) - 2.6) < 1e-9);
+  assert.equal(track.between(9000, read), track.between(350, read));
+});

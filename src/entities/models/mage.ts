@@ -1367,6 +1367,47 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   let flaskOut = 0;
   let feet: readonly number[] | null = null;
 
+  /** His hands' light this frame. Apart from his pose: a partner's pose is a worker's, which sends no colour back, and his
+   *  hand stayed lit as it lay on the chair (`Player.pose` calls this on his frames). */
+  function lightHands(st: AnimState): void {
+    const { t } = st;
+    // (through the eyes a share of it: at its full strength the fingertips, seen edge on, lit up as lamps)
+    const breath = 1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate);
+    // Chess supplies an arm override too. Let its fade below finish before cutting the palm light.
+    // (nor while what he carries is out of sight at a chair: his palm lit up for a frame before he took hold of the
+    // chair, and for one as he was sat)
+    heldGlow.palm = (st.over && !st.chessQuiet) || unseen || st.dead >= 0 || fp ? 0 : breath * (1 + 0.65 * charged);
+    handGlow.copy(HAND_GLOW.color).multiplyScalar(fp ? (gloved ? HAND_GLOW.eyes : 0.045) * breath : heldGlow.palm * 1.28);
+    // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
+    handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
+    // Only leather gets the warm fill. On bare skin it stopped in a hard
+    // line at the wrist. Let the portal light both surfaces together.
+    if (fp && gloved && st.action?.name === 'channel') {
+      const lit = ramp(st.action.time ?? 0, 0, 0.24);
+      handBody.setRGB(0.023, 0.011, 0.006).multiplyScalar(lit);
+      if (st.action.hands === 'both') handGlow.multiplyScalar(1 - 0.36 * lit);
+    }
+    // (the map in his hands, `st.over`: neither hand lit, as no spell is near. Lit alike, two green outlines framed the
+    // sheet through his eyes, the loudest thing on the screen by day: from play, "mage hands are the worst")
+    // Draw the light out of the skin into a cool rim, then let that last outline
+    // die away. Reverse from the current brightness if he leaves partway through.
+    const quiet = st.chessQuiet ?? 0;
+    if (quiet) {
+      const edge = smooth(ramp(quiet, 0, 0.55));
+      handBody.multiplyScalar(1 - edge);
+      handGlow.b *= 1 + 0.65 * edge;
+      handGlow.multiplyScalar(1 - smooth(ramp(quiet, 0.25, 1)));
+    }
+    if (st.over && !st.chessQuiet) { handGlow.setScalar(0); handBody.setScalar(0); }
+    if (armed && !st.over) { handGlowR.setScalar(0); handBodyR.setScalar(0); } else { handGlowR.copy(handGlow); handBodyR.copy(handBody); }
+    // (held at rest by a cutscene his arcana lets go, both hands: it read as a green outlined hand, round 23)
+    const calm = 1 - (st.calm ?? 0);
+    if (calm < 1) { handGlow.multiplyScalar(calm); handBody.multiplyScalar(calm); handGlowR.multiplyScalar(calm); handBodyR.multiplyScalar(calm); }
+    // (each hand's emissive a colour of its materials' own: copied, not shared)
+    shineL();
+    shineR();
+  }
+
   function animate(st: AnimState): void {
     const { t, dt } = st;
     resetPose(j);
@@ -1417,41 +1458,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // hands at rest: the free one loosely curled and breathing, the other gripping the staff
     poseHand(handL, 0.45 + Math.sin(t * 1.3) * 0.06, 0.12);
     if (!armed) poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
-    // (through the eyes a share of it: at its full strength the fingertips, seen edge on, lit up as lamps)
-    const breath = 1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate);
-    // Chess supplies an arm override too. Let its fade below finish before cutting the palm light.
-    // (nor while what he carries is out of sight at a chair: his palm lit up for a frame before he took hold of the
-    // chair, and for one as he was sat)
-    heldGlow.palm = (st.over && !st.chessQuiet) || unseen || st.dead >= 0 || fp ? 0 : breath * (1 + 0.65 * charged);
-    handGlow.copy(HAND_GLOW.color).multiplyScalar(fp ? (gloved ? HAND_GLOW.eyes : 0.045) * breath : heldGlow.palm * 1.28);
-    // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
-    handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
-    // Only leather gets the warm fill. On bare skin it stopped in a hard
-    // line at the wrist. Let the portal light both surfaces together.
-    if (fp && gloved && st.action?.name === 'channel') {
-      const lit = ramp(st.action.time ?? 0, 0, 0.24);
-      handBody.setRGB(0.023, 0.011, 0.006).multiplyScalar(lit);
-      if (st.action.hands === 'both') handGlow.multiplyScalar(1 - 0.36 * lit);
-    }
-    // (the map in his hands, `st.over`: neither hand lit, as no spell is near. Lit alike, two green outlines framed the
-    // sheet through his eyes, the loudest thing on the screen by day: from play, "mage hands are the worst")
-    // Draw the light out of the skin into a cool rim, then let that last outline
-    // die away. Reverse from the current brightness if he leaves partway through.
-    const quiet = st.chessQuiet ?? 0;
-    if (quiet) {
-      const edge = smooth(ramp(quiet, 0, 0.55));
-      handBody.multiplyScalar(1 - edge);
-      handGlow.b *= 1 + 0.65 * edge;
-      handGlow.multiplyScalar(1 - smooth(ramp(quiet, 0.25, 1)));
-    }
-    if (st.over && !st.chessQuiet) { handGlow.setScalar(0); handBody.setScalar(0); }
-    if (armed && !st.over) { handGlowR.setScalar(0); handBodyR.setScalar(0); } else { handGlowR.copy(handGlow); handBodyR.copy(handBody); }
-    // (held at rest by a cutscene his arcana lets go, both hands: it read as a green outlined hand, round 23)
-    const calm = 1 - (st.calm ?? 0);
-    if (calm < 1) { handGlow.multiplyScalar(calm); handBody.multiplyScalar(calm); handGlowR.multiplyScalar(calm); handBodyR.multiplyScalar(calm); }
-    // (each hand's emissive a colour of its materials' own: copied, not shared)
-    shineL();
-    shineR();
+    lightHands(st);
     const raw = st.action;
     feet = null;
     let flaskWant = 0, drinkLift = 0;
@@ -1927,7 +1934,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   }
 
   return {
-    root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, palm, heldGlow, height: 2.0,
+    root, kit, joints: j, hands: { L: handL, R: handR }, animate, glows: lightHands, tip, palm, heldGlow, height: 2.0,
     carried: [staff, book],
     stows: () => (
       staff.visible && armed ? [{ node: staff, left: false, kind: 'staff' as const, long: true, belt: onBelt }] : []

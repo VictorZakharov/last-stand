@@ -15,6 +15,7 @@ import { stagCanaryLines } from './coopStag.mjs';
 import { touchReviveCanaryLines } from './coopTouchRevive.mjs';
 import { firstRunsEnd, floorInHall, lobbyTurns, watchedRun } from './coopEnd.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
+import { partnerDrawsChair } from './coopChair.mjs';
 import { chessTogether } from './coopChess.mjs';
 import { partnerInBattle, partnerOutlined } from './coopOutline.mjs';
 import { choirTogether } from './coopChoir.mjs';
@@ -876,6 +877,9 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1) throw labError('coop: chess runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
+  if (scenarios?.includes('chess-chair') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: chess-chair runs alone, on a pair');
+  }
   if (scenarios?.includes('inspect') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: inspect runs alone, on a pair, in the lobby');
   }
@@ -1029,6 +1033,13 @@ export async function runCoop(side, options) {
     if (scenarios?.[0] === 'chess' || scenarios?.[0] === 'chess-drag') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await chessTogether(pair, callPage, lines, canary, options.film, pictures, scenarios[0] === 'chess-drag'));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.[0] === 'chess-chair') {
+      // (in the library, no run: a partner drawing a chess chair out and back, node/coopChair.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      const film = options.film ? (side.name === 'this tree' ? '' : 'main-') : null;
+      problems.push(...await partnerDrawsChair(pair, callPage, lines, { canary, film }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

@@ -29,7 +29,7 @@ export default {
       choices: [
         'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike', 'throws', 'wave', 'ping',
         'down-touch',
-        'chess', 'chess-drag',
+        'chess', 'chess-chair', 'chess-drag',
         'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',
@@ -90,6 +90,8 @@ export default {
         + 'offered the choice, his bag as the wave began (none of its spoils, guest late and host early), one whose clock ran out stays fallen, and one down at the choice gets up '
         + 'as his last partner banks; restore alone: Continue after a wave heals every hero to his whole Health and ends every skill\'s cooldown, each on his own game; '
         + 'chess alone: four seats at the tavern with 2, 3 or 4 humans and Wisps in the rest. A pair also plays duels at the shop and home. '
+        + 'chess-chair alone: a partner drawing a chess chair out, sitting and putting it back, as the other game shows him '
+        + '(--film both screens; its canary the host never told how far it\'s drawn); '
         + 'houses alone: a partner gone into a village house shown to the host outside '
         + '(a marker over its door, the minimap, the map); emotes alone: an emote one hero plays in the village played by his copy on the partner\'s game and ended there too; seats alone: a log a partner sits on not outlined for the '
         + 'host to sit on, a free one and the log once he\'s up outlined; wall-touch alone (a ranger): the host\'s '
@@ -127,7 +129,10 @@ export default {
     ping: { kind: 'number', usage: 'ms', help: 'the link\'s least round trip (300 by default)' },
     jitter: { kind: 'number', usage: 'ms', help: 'how much later each way a message may come (60 by default)' },
     pictures: { kind: 'switch', help: 'picture both screens at a scenario\'s moments (into out/coop)' },
-    film: { kind: 'switch', help: 'chess alone: record both sides of a game through checkmate at 15 fps' },
+    film: {
+      kind: 'switch',
+      help: 'chess alone: record both sides of a game through checkmate at 15 fps; chess-chair alone: both screens at 30',
+    },
     party: {
       kind: 'number',
       usage: 'n',
@@ -151,8 +156,9 @@ export default {
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
     const canary = Boolean(options.canary);
-    if (options.film && (scenarios?.length !== 1 || scenarios[0] !== 'chess' || canary || (party ?? 2) !== 2)) {
-      throw new Error('coop --film needs --scenarios chess with exactly two players and no canary');
+    const films = scenarios?.length === 1 && ['chess', 'chess-chair'].includes(scenarios[0]);
+    if (options.film && (!films || canary || (party ?? 2) !== 2)) {
+      throw new Error('coop --film needs --scenarios chess or chess-chair with exactly two players and no canary');
     }
     const pictures = Boolean(options.pictures);
     const film = Boolean(options.film);

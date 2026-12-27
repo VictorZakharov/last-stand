@@ -4,16 +4,21 @@
 // so the two can only differ by what each thread computes.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import { setDrapeAfar } from './armor';
+import { sentChairHands } from '../chair';
+import { SitMotion, type SitPlace } from '../sitMotion';
 import { LookAt, type LegIK } from './ik';
 import { poseParts, type PoseParts } from './poseMirror';
 import type { ApartState } from './poseApartKit';
-import type { Model } from '../../types';
+import type { AnimState, Model } from '../../types';
 
 /** A model posed from plain numbers: under a node placed where his copy stands, its parts, its look-at. */
 export class PosedCopy {
   readonly obj = new Node();
   parts: PoseParts;
   private look: LookAt | null = null;
+  /** his arms' ease out of the pose he was in, and how long it had last (s) */
+  private readonly sits = new SitMotion();
+  private eased?: number;
   /** his legs as his last pose left them: their pace (`LegIK.cadence`) and the phase's move by their setting off */
   legs = { cadence: 1, phaseOff: 0 };
 
@@ -38,9 +43,28 @@ export class PosedCopy {
     root.scale.setScalar(state.size);
     setDrapeAfar(state.far);
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    if (state.resumes) legs?.resume(state.anim.phase);
     const phase = legs && state.setOff ? legs.setOff(state.anim.phase) : state.anim.phase;
-    this.model.animate({ ...state.anim, phase, look: (weight) => this.lookAt(state, weight) });
+    const { chair } = state;
+    const { hands } = this.model;
+    // (going round a chess chair he's at no speed, as his own game tells his legs: not told, they walked by a cycle that
+    // stood still, and a foot in mid-swing hung 25 cm up and trailed through the seat)
+    if (chair) legs?.intend(_still);
+    const over = chair && hands ? (): void => sentChairHands(chair, hands) : undefined;
+    const puts = this.easing(state);
+    this.model.animate({ ...state.anim, phase, look: (weight) => this.lookAt(state, weight), puts, over });
     this.legs = { cadence: legs?.cadence ?? 1, phaseOff: phase - state.anim.phase };
+  }
+
+  /** His arms eased out of his last pose here, as the page would ease them out of the one it showed. */
+  private easing({ eases, anim }: ApartState): AnimState['puts'] {
+    const { joints, hands } = this.model;
+    const begins = eases !== undefined && (this.eased === undefined || eases < this.eased);
+    this.eased = eases;
+    this.sits.restore();
+    if (eases === undefined || !joints || !hands) return undefined;
+    if (begins) this.sits.easeFrom(joints, hands);
+    return this.sits.poses(joints, hands, 0, NOWHERE, anim.dt);
   }
 
   /** The look-at's turn of his head onto `state.look`'s target, as `Player.lookAtFoe` turns the page's. */
@@ -66,3 +90,6 @@ export class PosedCopy {
 
 const _from = new Vec3();
 const _at = new Vec3();
+const _still = new Vec3();
+/** an ease with no motion reads no seat */
+const NOWHERE: SitPlace = { floor: 0, ahead: 0, feet: 0, top: 0, behind: 0 };

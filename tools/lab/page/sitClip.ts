@@ -7,6 +7,7 @@ import { setRootClass } from './rootShown';
 import type { Seat } from '../../../src/world/seats';
 import { tunable } from '../../../src/core/tuning';
 import { filmFrame, type Aim } from './decorShots';
+import { FootTrails } from './footTrails';
 import { holdingsAsked, type Holding } from './sitHoldings';
 import { putsBy } from './sitHung';
 import { CASES, letSitIdle, satWhole, seatMiddle, showPlace, standAt, startOff, within, type SeatCase } from './sit';
@@ -26,6 +27,9 @@ const AFTER = 0.6;
 /** where the camera stands: round from ahead of him as he sits (rad), looking how far over the seat and
  *  before it, where he stands as he goes down (m), how far off (m), how wide */
 const VIEW = tunable('sitFilm', { round: 0.75, up: 0.3, before: 0.4, distance: 4.3, fov: 40 });
+/** how much nearer the seat than `startOff` he sets off from (m): it changes which foot he comes in on, and so which
+ *  trails as he goes round a chess chair (40 cm behind its hip from some places, 25 from others) */
+const FROM = tunable('sitFrom', { nearer: 0 });
 /** by a fire, from before him past its flames (from the owner: "when you show near fire, you need to show from front,
  *  so I can see"): how far round from straight ahead (rad), how high (a share of its distance), looking how high over the
  *  ground where he sits, how far off (m) */
@@ -63,12 +67,13 @@ export function boardHeldShut(): HTMLElement {
   return held;
 }
 
-/** One seat's sit, frame by frame. */
-async function filmed(lab: Lab, c: SeatCase, fixture: Fixture): Promise<Tile[]> {
+/** One seat's sit, frame by frame, and how far a foot trailed on his way in. */
+async function filmed(lab: Lab, c: SeatCase, fixture: Fixture): Promise<{ tiles: Tile[]; trails: string }> {
   await showPlace(lab, c, fixture);
   const seat = c.pick(G.arena.seats);
   if (!seat) throw new Error(`lab: sit: no ${c.name} to film`);
-  const { at, facing } = startOff(seat);
+  const { at: [startX, startZ], facing } = startOff(seat);
+  const at: [number, number] = [startX + Math.sin(facing) * FROM.nearer, startZ + Math.cos(facing) * FROM.nearer];
   await standAt(lab, c, fixture, at, facing);
   letSitIdle(lab, seat);
   const { player } = lab;
@@ -83,10 +88,12 @@ async function filmed(lab: Lab, c: SeatCase, fixture: Fixture): Promise<Tile[]> 
     fov: VIEW.fov,
   };
   const tiles: Tile[] = [];
+  const trails = new FootTrails();
   const film = async (frames: number, keys: string[], done: () => boolean): Promise<void> => {
     for (let frame = 0; frame < frames && !done(); frame += EVERY) {
       // (tapped: a key held would walk him off)
       await lab.step(EVERY, () => ({ keys: frame === 0 ? keys : [] }));
+      trails.observe(player, tiles.length);
       const png = `data:image/jpeg;base64,${filmFrame(lab, aim, true)}`;
       tiles.push({ view: String(tiles.length), png, width: 0, height: 0 });
     }
@@ -100,12 +107,12 @@ async function filmed(lab: Lab, c: SeatCase, fixture: Fixture): Promise<Tile[]> 
     await film(SAT_BY * RATE, [], () => !player.sitting.under);
     await film(AFTER * RATE, [], () => false);
     shut.remove();
-    return tiles;
+    return { tiles, trails: trails.summary };
   }
   const hung = putsBy(lab);
   await film((RISES + (hung ? TAKES_BACK : 0)) * RATE, ['w'], () => hung && !player.sitting.under);
   if (hung) await film(AFTER * RATE, [], () => false);
-  return tiles;
+  return { tiles, trails: trails.summary };
 }
 
 /** Every seat asked for, with each way asked for of holding his weapons (his own as set up, none named), a moment each,
@@ -114,14 +121,17 @@ export async function sitClips(
   lab: Lab, seats: readonly string[] | undefined, fixture: Fixture = {}, asked: readonly string[] = [],
 ): Promise<Report> {
   const moments: Pictured[] = [];
+  const lines: string[] = [];
   // (the run's bar stands over his legs)
   setRootClass('hud', 'hidden', true);
   for (const c of CASES.filter((each) => !seats?.length || seats.includes(each.name))) {
     const holdings: Holding[] = asked.length ? holdingsAsked(asked) : [{ name: '', fixture: {} }];
     for (const { name, fixture: held } of holdings) {
-      const tiles = await filmed(lab, c, { ...fixture, ...held, fresh: true });
-      moments.push({ label: [lab.player.cls.id, name, c.name].filter(Boolean).join(' '), notes: [], tiles });
+      const { tiles, trails } = await filmed(lab, c, { ...fixture, ...held, fresh: true });
+      const label = [lab.player.cls.id, name, c.name].filter(Boolean).join(' ');
+      moments.push({ label, notes: [], tiles });
+      if (trails) lines.push(`${label}: ${trails}`);
     }
   }
-  return { text: '', problems: [], moments };
+  return { text: lines.join('\n'), problems: [], moments };
 }

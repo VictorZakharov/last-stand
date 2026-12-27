@@ -11,6 +11,7 @@ import { chairFacing, chairHands, chairPlace, ROUND_CHAIR } from './chair';
 import type { Hand } from './models/hands';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
+import { chairGoesTo } from './partnerChair';
 import { angleDamp } from '../util';
 import { floorFree, furtherOut, highBacked, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
@@ -107,7 +108,7 @@ type Phase = 'walk' | 'turn' | 'down' | 'sat' | 'up';
 const POINTED = 0xffffff;
 
 /** `facing` turned towards `yaw` over `dt` as he turns to his seat: eased, no faster than `SIT.turnFastest`. */
-function turnedTo(facing: number, yaw: number, dt: number): number {
+export function turnedTo(facing: number, yaw: number, dt: number): number {
   const eased = angleDamp(facing, yaw, SIT.turn, dt);
   const step = Math.atan2(Math.sin(eased - facing), Math.cos(eased - facing));
   const most = SIT.turnFastest * dt;
@@ -136,6 +137,10 @@ export class Sitting {
   guided = false;
   get seat(): Seat | undefined { return this.spot?.seat; }
   get drawingChair(): boolean { return !!this.seat?.entry?.slide && this.u > 0 && this.u < 1; }
+  /** How far he is into a chess chair as he draws it out and in (0..1), for his partners' games to show it; none: 0. */
+  get chairShare(): number { return this.drawingChair ? this.u : 0; }
+  /** Whether `seat`'s chair is his to move here: drawn by him, or sat on. */
+  holdsChair(seat: Seat): boolean { return this.seat === seat && (this.drawingChair || this.sat); }
   drawChair(hands: { L: Hand; R: Hand }): void {
     if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R);
   }
@@ -401,7 +406,8 @@ export class Sitting {
     this.leave(me);
     // (a partner sat down on it first as he walked or turned to it: given up, from the owner, "need to check if another
     // player is already sitting", in co-op too)
-    const taken = (this.phase === 'walk' || this.phase === 'turn') && !!this.spot && seatTaken(this.spot, me);
+    const taken = !!this.spot && ((this.phase === 'walk' || this.phase === 'turn') && seatTaken(this.spot, me)
+      || this.phase === 'down' && chairGoesTo(this.spot, me));
     // (E alone gets him up at his own pace; a step, a blow or a foe near, in haste)
     if (this.phase === 'up' && (acted || !free)) this.hurries = true;
     const go = free && !acted && !taken && (!this.spot || seatStands(this.spot.seat));

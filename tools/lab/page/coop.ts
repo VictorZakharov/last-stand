@@ -64,6 +64,10 @@ export {
   coopCastEveryInLobby, coopCastInLobby, coopCloseHall, coopHallSeen, coopHoldInLobby, coopLeaveRun, coopLobbyBar,
   coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
 } from './coopLobby';
+export {
+  coopChairDeaf, coopChairFilm, coopChairLog, coopChairNow, coopChairPush, coopChairRise, coopChairSit, coopChairStand,
+  coopChairStop, coopChairWatch,
+} from './coopChair';
 export { coopChess } from './coopChess';
 export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,
@@ -102,6 +106,7 @@ export {
   coopWatching,
   coopWorldAngle,
 } from './coopEnd';
+import { coopChairWatched, stepPosed } from './coopChair';
 import { togetherNow, type Together } from './coopEnds';
 export { coopBanksSeen, coopContinueShown, coopLateContinue } from './coopBanks';
 export { coopFloorHeld, coopPickWithAlt, coopThrowBeforePartner } from './coopFloorPick';
@@ -1676,7 +1681,8 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
     if (play.frame + frame >= SETTLE_FRAMES) play.samples.push(sample);
   };
   play.turnFrame = 0;
-  await lab.step(turn.frames, inputOf, record);
+  if (coopChairWatched()) await stepPosed(lab, turn.frames, inputOf, record);
+  else await lab.step(turn.frames, inputOf, record);
   play.frame += turn.frames;
   play.turnFrame = 0;
   return { sent: wire.outbox.splice(0), state: stateNow() };

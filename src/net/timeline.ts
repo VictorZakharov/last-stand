@@ -213,6 +213,22 @@ export class Track<T = undefined> {
     return found?.data;
   }
 
+  /** A number read from the reports either side of `t` (`read`: the one before's data, the one after's, and how far
+   *  `t` is from the first to the second, 0..1), so it moves evenly where `dataAt` steps. Past the last report it's
+   *  read from the last two, further on than 1 for as long as he's carried on (`CARRY_ON`); 0 with no reports. */
+  between(t: number, read: (before: T, after: T, share: number) => number): number {
+    const list = this.samples;
+    let next = 0;
+    while (next < list.length && list[next].t <= t) next++;
+    const last = list.length - 1;
+    if (last < 0) return 0;
+    const after = list[Math.min(next, last)];
+    const before = list[Math.max(0, Math.min(next, last) - 1)];
+    const until = Math.min(t, list[last].t + CARRY_ON);
+    const share = after.t > before.t ? Math.max(0, (until - before.t) / (after.t - before.t)) : 0;
+    return read(before.data, after.data, share);
+  }
+
   /** Where it was at `t` (the sender's clock, ms), into `out`. Returns false with no reports. */
   at(t: number, out: Pose): boolean {
     const list = this.samples;

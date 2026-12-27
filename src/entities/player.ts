@@ -8,7 +8,8 @@ const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
-import { foeNear, NO_HANDS, Sitting } from './sitting';
+import { PartnerChair } from './partnerChair';
+import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
 import { SEAT, seatNear, type SeatSpot } from '../world/seats';
 import type { BakedMotion } from './bakedMotion';
@@ -231,7 +232,11 @@ export function setActionSink(fn: ((a: PlayerAction) => void) | null): void { ac
 export interface HitResult { taken: number; blocked: number; broke: boolean; absorbed: number }
 
 /** A remote player as its owner's reports have it at the moment shown (position, velocity, facing, aim: net/timeline). */
-export interface RemoteState { x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState }
+export interface RemoteState {
+  x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState;
+  /** how far he is into a chess chair as he draws it out and in (0..1, `Sitting.chairShare`); none: 0 */
+  chair: number;
+}
 
 /** Out of a co-op run for the rest of it: banked, or dead for good. */
 /** out of the run: banked, fallen, or watching one joined under way (net/watchJoin.ts) */
@@ -310,7 +315,9 @@ export class Player {
   private poseTurn = 0;
   /** his pose taken off the page while it is (`poseApart.ts`: a partner's in a worker, or the lab's twin check) */
   private apart: PoseApart | null = null;
-  readonly remote: RemoteState = { x: 0, z: 3, vx: 0, vz: 0, f: Math.PI, ax: 0, az: 0, sit: { w: 0, hip: 0, foot: 0, before: 0, after: 0 } };
+  readonly remote: RemoteState = { x: 0, z: 3, vx: 0, vz: 0, f: Math.PI, ax: 0, az: 0, sit: { w: 0, hip: 0, foot: 0, before: 0, after: 0 }, chair: 0 };
+  /** the chess chair he draws out, shown here (a partner's copy) */
+  readonly chair = new PartnerChair();
 
   readonly pos = new Vec3(0, 0, 3);
   readonly vel = new Vec3();
@@ -462,6 +469,8 @@ export class Player {
   private gearHidden = false;
   /** his hands on their way to where he carries it, up from such a chair: it's drawn once they're there */
   private gearComing = false;
+  /** whether his arms ease (`SitMotion.easeFrom`) out of a pose the worker made, and so there too */
+  private easesApart = false;
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -729,6 +738,7 @@ export class Player {
 
   /** Take the character out of the scene (switching class in the lobby). */
   dispose(): void {
+    this.chair.letGo();
     this.apart?.dispose();
     this.apart = null;
     endForm(this);
@@ -945,6 +955,7 @@ export class Player {
     if (motion && j && hands) this.sitMotions.begin(motion, j, hands, this.model.stows?.() ?? []);
     this.model.setGear?.(this.drawnGear);
     if (comesOrGoes && !motion && j && hands) this.sitMotions.easeFrom(j, hands);
+    this.easesApart = comesOrGoes && !motion && !!this.apart?.shows;
     // (nothing of him looks any different till it's drawn)
     if (!this.gearComing) this.heroAsOne.invalidate();
   }
@@ -1776,7 +1787,7 @@ export class Player {
   // --- update -----------------------------------------------------------------------
   update(dt: number, draw = true): void {
     const t = G.time;
-    if (!this.driven) this.follow();
+    if (!this.driven) this.follow(dt);
     if (!this.alive) { this.updateDeath(dt); return; }
     if (!this.driven) { this.updateRemote(dt, t, draw); return; }
 
@@ -1943,13 +1954,17 @@ export class Player {
 
   /** A remote player moves (and lies, when down) where its game's reports have it at the moment shown (net/timeline:
    *  read between them, so it moves as smoothly as they do however irregularly they came). */
-  private follow(): void {
+  private follow(dt: number): void {
     const r = this.remote;
+    this.chair.follow(this, dt);
     this.pos.x = r.x;
     this.pos.z = r.z;
     if (!this.alive) return;
     this.vel.set(r.vx, 0, r.vz);
-    this.facing = r.f;
+    // (at his chair turned as his own game turns him: read off his reports, a step of his landed 10 cm short of his own
+    // and his shin went through the seat's corner)
+    const faces = this.chair.faces;
+    this.facing = faces === null ? r.f : turnedTo(this.facing, faces, dt);
     this.aim.set(r.ax, 0, r.az);
   }
 
@@ -1973,7 +1988,7 @@ export class Player {
 
   /** His reach over the board as he sits at a game (`chessPose`). */
   private playsChess(): ((dt: number) => void) | false | undefined {
-    return (this.local ? this.sitting.sat : this.remote.sit.w > 0.98) && this.chessPose;
+    return (this.local ? this.sitting.sat : this.remote.sit.w > 0.98 && !this.chair.at) && this.chessPose;
   }
 
   /** The hand's glow let go at a chessboard and back as he leaves it. From the board's opening, not the game's start:
@@ -2115,7 +2130,7 @@ export class Player {
 
   /** His pose's inputs as plain numbers (`ApartState`), the look's target found as `lookAtFoe` finds it. */
   private apartState(anim: AnimState, dead: number, idle: boolean, owed: number): ApartState {
-    const { look: _look, over: _over, puts: _puts, ...plain } = anim;
+    const { look: _look, over, puts, ...plain } = anim;
     const root = this.model.root;
     const at = this.model.joints && dead < 0 && !this.eyes ? this.foeLookedAt(idle) : null;
     return {
@@ -2127,6 +2142,8 @@ export class Player {
       size: root.scale.x,
       far: this.farDetail.far,
       setOff: this.apartTaking(),
+      chair: over?.chair,
+      eases: puts?.eases,
       look: this.model.joints ? {
         reset: dead >= 0 || !!this.eyes, from: [this.pos.x, this.obj.position.y, this.pos.z], facing: this.facing,
         at: at ? [at.x, at.y, at.z] : null, idle: this.looksAbout(idle), dt: owed,
@@ -2155,20 +2172,33 @@ export class Player {
   /** His pose this frame: by the worker (a plain one, a partner's), else by the page, the check's twin beside it. */
   private animateModel(anim: AnimState, dead: number, idle: boolean, owed: number): void {
     const apart = this.apartNow();
-    const plain = !anim.over && !anim.puts && !this.scenePose && !this.inScene && this.float <= 0 && this.land <= 0
+    const plain = (!anim.over || !!anim.over.chair) && (!anim.puts || (this.easesApart && anim.puts.eases !== undefined))
+      && !this.scenePose && !this.inScene && this.float <= 0 && this.land <= 0
       && !this.returningFromStone && !this.eyes
       && !(anim.action && this.model.readsTops && topsNear(this.pos.x, this.pos.z, this.model.readsTops));
     if (apart && plain && this.apartTaking()) {
       if (apart.ready) {
         apart.pose(this.apartState(anim, dead, idle, owed));
+        this.model.glows?.(anim);
         return;
       }
       this.model.animate(anim);
       apart.warm(this.apartState(anim, dead, idle, owed));
       return;
     }
+    if (apart && this.apartTaking() && apart.passed()) {
+      (this.model.joints?.root.userData.legs as LegIK | undefined)?.resume(anim.phase);
+      this.tellLegs();
+    }
     this.model.animate(anim);
     if (apart && plain && !this.apartTaking()) apart.check(this.apartState(anim, dead, idle, owed));
+  }
+
+  /** The legs told where the body is going, as the game eases it there: a stop's last stride lands where it rests. (And a
+   *  partner's at his chair, whose place goes round it at no speed: `PosedCopy.pose` tells his mirror's.) */
+  private tellLegs(): void {
+    const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    if ((this.local && !this.dash && this.steered) || this.chair.at) legs?.intend(this.goal, this.facesWay);
   }
 
   /** standing still with nothing cast, aimed or held on an aim, and no cutscene posing him: free to glance round
@@ -2250,14 +2280,13 @@ export class Player {
     }
     // a raised player gets up the way it went down, in reverse
     const dead = this.deadT >= 0 ? Math.min(1, this.deadT / 1.0) : this.rising > 0 ? this.rising / RISE : -1;
-    // (the legs told where the body is going, as the game eases it there: a stop's last stride lands where it rests)
-    const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
-    if (this.local && !this.dash && this.steered) legs?.intend(this.goal, this.facesWay);
+    this.tellLegs();
     // (a co-op partner posed one frame in a few as he's seen from afar or not at all, at Very low one in
     // `poseEvery` at least, the time between given to that one, the copies taking turns by their place; where he stands and
     // faces above every frame: `posePace.ts`. The local hero and the hall's are posed every frame)
     const least = QUALITY[qualityLevel()].poseEvery;
-    const every = this.local ? 1 : posePace(this.pos.x, this.obj.position.y, this.pos.z, this.model.height,
+    // (and at a chess chair, his hand on its rail: posed one frame in two, it shook 2 cm along it)
+    const every = this.local || this.chair.at ? 1 : posePace(this.pos.x, this.obj.position.y, this.pos.z, this.model.height,
       this.farDetail.far, least);
     this.putBy();
     this.poseOwed += dt;
@@ -2298,9 +2327,9 @@ export class Player {
         chessQuiet: this.chessQuiet,
         watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),
-        over: resting ?? (chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
+        over: resting ?? (chess ? () => chess(owed) : this.sitting.drawingChair && this.model.hands
           ? () => this.sitting.drawChair(this.model.hands!)
-          : heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
+          : this.chair.hold(this.model.hands) ?? heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
       }, dead, idle, owed);
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
