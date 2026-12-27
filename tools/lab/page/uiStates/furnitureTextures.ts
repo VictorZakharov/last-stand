@@ -13,6 +13,8 @@ import { disposeFurnitureModel, furnitureModel } from '../../../../src/furniture
 import type { Lab, Pictured } from '../lab';
 import { boundsOf } from '../sceneApi.ts';
 import { cameraOn, shoot, studio, type Shot } from '../studio';
+import { everyRoomReady, readyEveryRoom } from '../../../../src/game/rooms';
+import { pinRooms, roomsPinned } from '../../../../src/game/roomsAhead';
 import { AHEAD } from '../../../../src/engine/pipelinesAside';
 import { heldNow, largestLines, ledgerKept, sumLine, sumOf } from '../gpuHeld';
 import { caught, type Found, type Planted, type Steps } from '../uiKit';
@@ -91,9 +93,7 @@ async function weighGame(lab: Lab, found: Found): Promise<void> {
     found.lines.push('the page keeps no ledger of what the GPU holds (a lab before it)');
     return;
   }
-  const before = heldNow();
   const mark = performance.now();
-  found.lines.push(sumLine('the game as booted', sumOf(before)), ...largestLines(before, GAME_NAMED));
   const nodes = designs.map((id) => furnitureNode(id as Design));
   const finishes = INLAID.map((kind) => new Mesh(plane(1, 1), new LitMaterial(pbrMaterialMaps(inlaidFloor(kind), .5, .71))));
   AHEAD.prepare?.([...nodes, ...finishes]);
@@ -202,16 +202,43 @@ async function floorsPictured(lab: Lab): Promise<Pictured> {
   }
 }
 
+let pinned = false;
+let boot: string[] = [];
+
 const STATE: Steps = {
   order: 288,
-  open() {},
+  async open(lab) {
+    pinned = roomsPinned();
+    // A player's cold boot owns no furniture nodes. Record it before preparing even the room.
+    const before = ledgerKept() ? heldNow() : null;
+    boot = before ? [sumLine('the game as booted', sumOf(before)), ...largestLines(before, GAME_NAMED)] : [];
+    if (everyRoomReady(['home'])) return;
+    const until = window.__labClock.realNow() + 60000;
+    try {
+      let failed = false;
+      const ready = readyEveryRoom(['home']);
+      void ready.catch(() => { failed = true; });
+      while (!failed && !everyRoomReady(['home'])) {
+        if (window.__labClock.realNow() > until) throw new Error('Furniture textures waited 60 s for the Homestead');
+        await lab.step(1);
+        await window.__labClock.realFrame();
+      }
+      await ready;
+    } catch (error) {
+      pinRooms(pinned);
+      throw error;
+    }
+  },
   async check(canary, lab) {
-    const found: Found = { lines: [], problems: [] };
+    const found: Found = { lines: [...boot], problems: [] };
     weigh(found, canary);
     if (!canary) await weighGame(lab, found);
     return found;
   },
-  close() {},
+  close() {
+    pinRooms(pinned);
+    boot = [];
+  },
   async pictures(lab) {
     const shown: Pictured[] = [];
     for (const { id, close } of SHRUNK) shown.push(await piecePictured(lab, id, close));
