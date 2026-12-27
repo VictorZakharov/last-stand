@@ -18,9 +18,13 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
     const allowed = canPreview();
     heading.textContent = allowed ? '1–3 · Reaction cam' : '1–3 · Keep current view';
     camera.classList.toggle('hidden', !allowed);
-    camera.classList.toggle('on', follow);
-    camera.setAttribute('aria-pressed', String(follow));
-    camera.textContent = follow ? 'On' : 'Off';
+    const moving = allowed && follow;
+    camera.classList.toggle('on', moving);
+    camera.setAttribute('aria-pressed', String(moving));
+    camera.textContent = moving ? 'On' : 'Off';
+    for (const choice of gestures) {
+      choice.querySelector('.ch-cam-state')!.textContent = !allowed ? 'Fixed view' : moving ? 'Cam on' : 'Cam off';
+    }
   }
   camera.onclick = () => {
     if (!open || !canPreview()) return;
@@ -57,6 +61,10 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
     choice.className = 'ch-gesture';
     choice.dataset.emote = id;
     choice.innerHTML = emoteIcon(id) + '<span>' + name + '</span>';
+    const state = document.createElement('span');
+    state.className = 'ch-cam-state';
+    state.textContent = 'Fixed view';
+    choice.append(state);
     choice.onclick = () => {
       if (!open || !available()) return;
       if (showRoom && follow && canPreview()) {

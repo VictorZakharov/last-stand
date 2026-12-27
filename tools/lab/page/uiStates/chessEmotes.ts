@@ -42,6 +42,14 @@ const STATE: Steps = {
     };
     await tapX(true);
     const cam = el('.ch-reaction-cam');
+    function checkLabels(state: string): void {
+      for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
+        const label = el('[data-emote="' + id + '"] .ch-cam-state');
+        const expected = ['think', 'nod', 'shake'].includes(id) ? 'Fixed view' : state;
+        if (label.textContent !== expected) throw Error(id + ' should say ' + expected);
+      }
+    }
+    checkLabels('Fixed view');
     if (!cam.classList.contains('hidden')) throw new Error('Reduced motion offered a camera move');
     await tapX(false);
     await lab.clickOn(el('.ch-min'));
@@ -80,6 +88,7 @@ const STATE: Steps = {
     const joints = G.player.model.joints!;
     await tapX(true);
     if (cam.classList.contains('hidden') || cam.getAttribute('aria-pressed') !== 'false') throw Error('Reaction camera must start off');
+    checkLabels('Cam off');
     pictures.push(await lab.screen('chess-cam-off'));
     await tapX(false);
     const gestures = ['wave', 'cheer', 'clap'];
@@ -166,6 +175,7 @@ const STATE: Steps = {
       if (id === 'clap' && !follow) {
         await tapX(true);
         await lab.clickOn(cam);
+        checkLabels('Cam on');
         if (cam.getAttribute('aria-pressed') !== 'true') throw Error('Could not enable reaction camera');
         follow = true;
         await tapX(false);
@@ -182,6 +192,7 @@ const STATE: Steps = {
   canary: caught(SCREEN_CANARY),
   async close(lab) {
     await lab.clickOn(el('.ch-reaction-cam'));
+    checkLabels('Cam off');
     if (el('.ch-reaction-cam').getAttribute('aria-pressed') !== 'false') throw Error('Could not disable reaction camera');
     await lab.clickOn(el('.ch-back'));
     await lab.step(22);
