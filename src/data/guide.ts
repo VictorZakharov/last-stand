@@ -243,6 +243,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       arrowRain: 'Arrows fall at random across the area: best on a packed group. It never comes down close by, so it is no help against the foes at your side: shoot those, or step away first.',
       crimsonFlight: 'Aim at a foe and tap, or hold to adjust your aim before releasing. The arrow seeks fresh targets after that. When only one remains, it loops back through that foe until it runs out of strikes or time.',
       snarebloom: 'Loose it at the pack\'s feet, not just at a foe: it blooms wherever it lands. Drawn to full, the vines hold longest.',
+      limbcut: 'Bind Limbcut in Fieldcraft. Face the pack and swing the bow to make room for a shot, even with the string empty.',
       strawman: 'Place it between you and the pack. Elites and bosses ignore it.',
       potion: 'You can move while drinking.',
     },

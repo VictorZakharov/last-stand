@@ -13,6 +13,7 @@ const PARTS = [
   'bellwarden-2: the Bell-Warden as the Cantor guard alone, its toll and its swing, enemy fx toll and bellSwing (entities/bosses/bellwarden.ts)',
   'belt-skulls-1: the Ossuary Twins belt skulls thrown, the enemy fx `beltSkull` (entities/twinSkulls.ts)',
   'bosses-1: the weak-spot window of a boss, enemy fx bossWeak (entities/bossKit.ts)',
+  'bow-cut-1: the Ranger casts limbcut (combat/skills/limbcut.ts)',
   'brews-1: which of three beers a guest asks the keeper for, tv? ale brew, and which is in each mug, the ledger\'s brew (world/tavernKeeper.ts)',
   'cantor-2: an encounter, its guards and its boss ward, the Cantor chant, its warnings (graveRing), grave hands and dirge, its choir\'s ring (choirRing), its risen graves (graveStone, graveLife), enemy fx (entities/bosses/cantor.ts)',
   'chair-field-1: the chair field, a house of ROOM_IDS whose file comes first, so StateMsg rm counts it (data/houses/chairs.ts)',

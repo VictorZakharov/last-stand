@@ -80,6 +80,14 @@ const ranger: ClassDef = {
       // (Hedgeward's emerald, its key's colour before it: from the owner, "can you give it hedgeward dark green color ?")
       icon: { glyph: '❦', color: '#3fd17a' },
     },
+    // Optional melee move in Fieldcraft. Strawman stays last on 4 for the tutorial and the default bar.
+    {
+      key: '4', impl: 'limbcut', name: 'Limbcut',
+      desc: 'Sweep your bow across nearby foes to knock them back. Requires a bow. Fires no arrow and costs no Energy.',
+      tags: ['physical'], cost: 0, cooldown: 1.2, castTime: 0.56, fireAt: 0.46,
+      damage: 85, range: 1.45, arc: 1.85, knock: 4,
+      icon: { glyph: '☽', color: '#54ecef' },
+    },
     {
       key: '4', impl: 'strawman', name: 'Strawman',
       desc: 'Raise a scarecrow at the target spot. For 3 seconds every nearby foe but elites and bosses leaves you for it and gathers round it, striking at it. It takes no harm and does none.', tags: ['physical'],

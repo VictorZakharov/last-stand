@@ -832,6 +832,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const tip = joint(bow.group), palm = joint(j.handR, 0, -0.07, 0.03), arrowHead = joint(bow.group);
   // (the bow's upper limb's tip, as it bends: the weapon's own, for what follows the weapon and not the shot)
   const limbTip = joint(bow.group);
+  const cutBase = joint(bow.group), cutEdge = [{ from: cutBase, to: limbTip }], noCut: [] = [];
+  let cutting = false;
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
   const legs = new LegIK(j), root = j.root;
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
@@ -1205,6 +1207,11 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
 
   function animate(st: AnimState): void {
     const dt = st.dt, a = st.action, s = sc();
+    // Lead with the upper limb. Gather on the left, cross the target at the hit (46%), then recover.
+    const cutT = a?.name === 'swing' ? a.t : 0;
+    const cut = smooth(ramp(cutT, 0, 0.26)) * (1 - smooth(ramp(cutT, 0.66, 1)));
+    const across = smooth(ramp(cutT, 0.25, 0.67));
+    cutting = cutT > 0.25 && cutT < 0.68;
     dtNow = dt;
     resetPose(j); idle(j, st.t, 1 - st.move * 0.5);
     // (the draw arm pumps at a run as a runner's does while its hand is free: its ways to the string and the quiver set
@@ -1260,6 +1267,12 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const side = aim * SIDE, hip = side * lerp(HIP_SIDE, HIP_SIDE_MOVING, st.move), open = aim * OPEN * (1 - closed);
     j.hips.rotation.y -= hip; j.spine.rotation.y -= (side - hip - open) * 0.45; j.chest.rotation.y -= (side - hip - open) * 0.55;
     j.neck.rotation.y += side * 0.4; j.head.rotation.y += side * 0.6;
+    if (cut) {
+      const twist = cut * lerp(0.34, -0.7, across);
+      j.spine.rotation.y += twist * 0.4; j.chest.rotation.y += twist * 0.6;
+      j.neck.rotation.y -= twist * 0.5; j.head.rotation.y -= twist * 0.5;
+      j.elbowR.rotation.x -= cut * 0.8; j.shoulderR.rotation.x += cut * 0.35;
+    }
     // (the shoulders' line tilts with the shot's angle: the trunk bends at the waist, not the arms at the shoulders)
     // (eased back level when the shot is cut off, a channel let go mid-volley: dropped at once, the arrow through the eyes
     // jumped 37 px in a frame)
@@ -1423,6 +1436,18 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       shown.p.add(fromEyes(root, j.neck, _e.set(FP_SWAY[0] * sp * k, FP_SWAY[1] * Math.cos(2 * swayPhase) * k, 0), _a).sub(fromEyes(root, j.neck, _e.set(0, 0, 0), _b)));
       shown.q.premultiply(_q.setFromAxisAngle(dirFromEyes(root, _e.set(0, 0, -1), _a), FP_SWAY[2] * sp * k));
     }
+    if (cut) {
+      // Place the grip, then let placeBow fit the wrist and elbow as it does on a shot.
+      const turn = lerp(0.88, -0.88, across);
+      if (fp) {
+        fromEyes(root, j.neck, _a.set(-0.14 - 0.38 * Math.sin(turn), -0.2 - across * 0.17, -0.6), _b);
+        frame(dirFromEyes(root, _a.set(0, -0.5, -1).normalize(), _e), -turn, _q, eyeUp);
+      } else {
+        root.localToWorld(_b.set(0.12 + 0.61 * Math.sin(turn), 1.32 - across * 0.25, 0.68 * Math.cos(turn)));
+        root.getWorldQuaternion(_q).multiply(_q2.setFromAxisAngle(UP, turn)).multiply(carryQ);
+      }
+      shown.p.lerp(_b, cut); shown.q.slerp(_q, cut);
+    }
     // the string: drawn as the bow comes up; loosed, it springs back past rest and rings out
     // (a shot ended without its loose, Hailfletch let go mid-volley, lets the string down: set back at once, the arrow on it
     // shot forward 45 to 120 px in a frame through the eyes)
@@ -1475,6 +1500,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const nocked = bow.arrows[Math.floor((Math.max(1, n) - 1) / 2)];
     tip.position.copy(nocked.position);
     limbTip.position.copy(bow.tipU);
+    if (cutting) cutBase.position.copy(bow.tipU).multiplyScalar(0.5);
     arrowHead.position.set(0, 0, ARROW / 2 - HEAD_MIDDLE).applyQuaternion(nocked.quaternion).add(nocked.position);
     updateJoints(root);
     nockW.copy(bow.nock); bow.group.localToWorld(nockW);
@@ -1659,6 +1685,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   }
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
+    get swung() { return cutting ? cutEdge : noCut; },
     carried: [bow.group, held, quiver],
     stows: () => (hasBow ? [{ node: bow.group, left: true, kind: 'bow' as const, long: true }] : []),
     // (the coat, its hem and the hat's felt: his green)

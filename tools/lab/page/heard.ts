@@ -61,6 +61,7 @@ const EXPECTED: Record<string, string[]> = {
   tempest: ['tempest'],
   twinFangs: ['fangs'],
   unchained: ['roar'],
+  limbcut: ['punch'],
   nockShot: ['bowDraw', 'bowReady', 'bow', 'nock', 'arrowHit|arrowLand|ricochet'],
   fanShot: ['bowDraw', 'bowReady', 'fan', 'nock', 'arrowHit|arrowLand|ricochet'],
   piercingShot: ['bowDraw', 'bowReady', 'lancewood', 'nock', 'arrowHit|arrowLand|ricochet'],
