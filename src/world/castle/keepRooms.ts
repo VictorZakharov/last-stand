@@ -20,7 +20,8 @@ import { banner } from './fittings';
 import { roundTable } from './furniture';
 import { candleRing, hallBench, hallTable, marshalsSeat } from './hallPieces';
 import { breast, fireplace } from './hearths';
-import { board, frieze, relief, turned } from './joinery';
+import { LEFT } from './innerWalls';
+import { board, framed, frieze, relief, turned } from './joinery';
 import type { Shell } from './keep';
 import { KeepLamps } from './keepLamps';
 import { add, at, light, type Yard } from './kit';
@@ -97,7 +98,9 @@ function hall(yard: Yard, shell: Shell): void {
   longTable(yard, 'east table', KEEP_PLACES.tableEast, 9);
   const [hx, hz] = KEEP_PLACES.hearth;
   fireplace(yard, 'great hearth', -HALL.half, hz, Math.PI / 2, 1.9, lamp(yard, HEARTH_LIGHT, hx + 1.75, 2.05, hz, true), HEARTH_LIGHT.intensity, 'plate');
-  breast(shell.inner.west, 0, 1.9, HALL.high, mats);
+  breast(shell.inner.west, 0, 1.9, HALL.high, mats, { over: {
+    wall: shell.above.west, stump: framed(shell.storey, -HALL.half, 0, 0, Math.PI / 2), from: UPPER.top, left: LEFT.inner,
+  } });
   chandelier(yard, shell, -2.6);
   // (hung from the galleries' edges over the tables, and high on the walls between the doors up there)
   for (const side of [-1, 1]) {

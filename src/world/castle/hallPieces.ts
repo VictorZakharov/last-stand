@@ -154,8 +154,9 @@ export function hallBench(node: Node, mats: CastleMats, long: number): void {
   end.quadraticCurveTo(0, 0.09, -0.06, 0);
   end.lineTo(-0.15, 0);
   end.holes.push(quatrefoil(0, 0.23, 0.038));
-  for (const at of [-1, 0, 1]) add(node, sawnOut(end, 0.055, 4), mats.timber, 0, 0, at * (long / 2 - 0.55));
-  board(node, 0.05, 0.05, long - 1.0, 0, 0.13, 0, mats.timber);
+  const reach = long / 2 - Math.min(0.55, long * 0.17);
+  for (const at of long < 1.9 ? [-1, 1] : [-1, 0, 1]) add(node, sawnOut(end, 0.055, 4), mats.timber, 0, 0, at * reach);
+  board(node, 0.05, 0.05, reach * 2 + 0.1, 0, 0.13, 0, mats.timber);
 }
 
 /** Two rings of candles hung by three chains from the hall's beams, `high` over the lower ring. */

@@ -1,7 +1,7 @@
 // A seat's height as its builder says it against what's drawn there (`npm run castle -- check`): a body sits by the
-// number, so a chair carved anew with a deeper cushion leaves him in the air over it, or sunk in to his belt. And the spot
-// beside a chair he steps in from, or by either side of a bed: what's stood there since shuts it, and he walks up and
-// gives up (a rider's bed was shut by its own stool, and only the lab found it, by lying on each).
+// number, so a chair carved anew with a deeper cushion leaves him in the air over it, or sunk in to his belt. And the
+// spot beside a chair he steps in from, or by either side of a bed: what's stood there since shuts it, and he walks up
+// and gives up (a rider's bed was shut by its own stool, and only the lab found it, by lying on each).
 import { HERO_RADIUS } from '../../src/data/balance';
 import { groundHeight, onStorey, upperFloor } from '../../src/world/ground';
 import type { Room } from '../../src/world/rooms';
@@ -75,8 +75,11 @@ function waysTo(seat: Seat): { x: number; z: number }[] {
 }
 
 /** Each chair and bed whose way in is shut: where he stands to draw the chair out, or by either side of the bed, a body
- *  `wide` across its middle (a canary's is wider than any gap) meets a wall, or something that stands on the same floor. */
-export function entryCheck({ seats, obstacles, wall }: Pick<Room, 'seats' | 'obstacles' | 'wall'>, wide = HERO_RADIUS): string[] {
+ *  `wide` across its middle (a canary's is wider than any gap) meets a wall, or something that stands on the same
+ *  floor. */
+export function entryCheck(
+  { seats, obstacles, wall }: Pick<Room, 'seats' | 'obstacles' | 'wall'>, wide = HERO_RADIUS,
+): string[] {
   const lines: string[] = [];
   for (const seat of seats) {
     const upstairs = (seat.floor ?? 0) >= (upperFloor()?.from ?? Infinity);
@@ -86,7 +89,8 @@ export function entryCheck({ seats, obstacles, wall }: Pick<Room, 'seats' | 'obs
         if (!!obstacle.aloft !== upstairs || seat.circles.includes(obstacle)) continue;
         const into = obstacle.r + wide - Math.hypot(obstacle.x - x, obstacle.z - z);
         if (into <= (seat.bed ? 0 : SLID)) continue;
-        return `what stands at ${obstacle.x.toFixed(2)}, ${obstacle.z.toFixed(2)} is ${(into * 100).toFixed(0)} cm in the way`;
+        const stands = `${obstacle.x.toFixed(2)}, ${obstacle.z.toFixed(2)}`;
+        return `what stands at ${stands} is ${(into * 100).toFixed(0)} cm in the way`;
       }
       return '';
     });

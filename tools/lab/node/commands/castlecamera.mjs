@@ -10,10 +10,16 @@ export default {
     + 'line from him to the camera must meet no wall, nothing drawn may hide him, and the camera must settle; then W '
     + 'held through the garden\'s gate both ways: he keeps his pace and his line',
   options: {
-    canary: { kind: 'switch', help: 'the boom let stand behind the walls, and him walked into a jamb: both must be found' },
+    canary: {
+      kind: 'switch',
+      help: 'the boom let stand behind the walls, and him walked into a jamb: both must be found',
+    },
     cellars: { kind: 'switch', help: 'about the keep\'s cellars and in their doorways, in place of the ward' },
     high: { kind: 'switch', help: 'about the keep\'s second floor and in its doorways, in place of the ward' },
-    keep: { kind: 'switch', help: 'about the keep\'s rooms, on both floors, and in its doorways, in place of the ward' },
+    keep: {
+      kind: 'switch',
+      help: 'about the keep\'s rooms, on both floors, and in its doorways, in place of the ward',
+    },
     walks: { kind: 'switch', help: 'only the walks through the garden\'s gate' },
     ...COMMON_OPTIONS,
   },

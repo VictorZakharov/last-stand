@@ -2,7 +2,8 @@
 import type { Lab, Report } from '../lab';
 
 /** Where each batch of the ward's still stone came from, as its opening marked it. One built on the page was refused as
- *  it came from its worker (a material the worker doesn't know, a light, a moving part), and costs the opening its time. */
+ *  it came from its worker (a material the worker doesn't know, a light, a moving part), and costs the opening its
+ *  time. */
 function sceneryFrom(): { line: string; onPage: string[] } {
   const marks = performance.getEntriesByType('mark')
     .map(({ name }) => name.match(/^room castle: (\w+) (cached|generated|fallback)$/))
@@ -125,13 +126,16 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const chair = chairs[0], from = chair.entry!;
     await standAt(lab, from.x, from.z, 0, 'top', chair.floor);
     if (!sitting.useAt(hero, chair)) throw Error('Chair rejected tap');
-    await lab.until(() => pose('chair entry', sitting.sat), 560, 'Could not sit in the chair at ' + [chair.ax, chair.az, chair.floor]
-      + ' from ' + [from.x, from.z] + ': ' + (sitting.walking ? 'still walking' : 'not walking'));
+    await lab.until(() => pose('chair entry', sitting.sat), 560, 'Could not sit in the chair at '
+      + [chair.ax, chair.az, chair.floor] + ' from ' + [from.x, from.z] + ': '
+      + (sitting.walking ? 'still walking' : 'not walking'));
     if (sitting.pose?.recline !== undefined || sitting.seat !== chair) throw Error('Wrong chair pose');
     await lab.step(1, () => ({ keys: ['e'] }));
     await lab.until(() => pose('chair exit', !sitting.under), 340, 'Could not leave the chair');
-    lines.push('Minimum hip flexion in degrees ' + [...extension].map(([key, v]) => key + ' ' + v.toFixed(1)).join(', '));
-    lines.push(beds.length + ' accessible beds, lay down on one of each kind and used one of ' + chairs.length + ' chairs');
+    const flexion = [...extension].map(([key, degrees]) => key + ' ' + degrees.toFixed(1)).join(', ');
+    lines.push('Minimum hip flexion in degrees ' + flexion);
+    lines.push(beds.length + ' accessible beds, lay down on one of each kind and used one of '
+      + chairs.length + ' chairs');
   }
 
   /** what the keep's floors hold for him to rest on, at the least */
@@ -168,7 +172,8 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const present = new Set<string>(FOLK_THERE);
     if (canary && door === 'castleArch') present.delete('smith');
     const missing = speakers.filter(o => !present.has(o.id)).map(o => o.id);
-    if ((!speakers.length && room !== 'castleHigh') || missing.join() !== (canary && door === 'castleArch' ? 'smith' : '')) {
+    const expected = canary && door === 'castleArch' ? 'smith' : '';
+    if ((!speakers.length && room !== 'castleHigh') || missing.join() !== expected) {
       problems.push(door + ' unexpected missing speakers on arrival: ' + missing.join(', '));
     }
     lines.push('Speakers present ' + (speakers.length - missing.length) + '/' + speakers.length);

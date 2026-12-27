@@ -144,7 +144,6 @@ export function roofWalk(raising: Raising, node: Node, slates: Node, obstacles: 
   for (const top of OPEN_TOPS) {
     const cask = framed(node, top.sx * (KEEP.turret.x - 1.75), topOver(top), top.sz * (KEEP.turret.z + 0.35));
     cask.name = 'roof arrows';
-    barrel(cask, mats, 0, 0, 0.8);
     arrowCask(cask, mats, 0, 0, 13);
     for (const circle of standing(cask, group, obstacles, { floor: KEEP_ROOF + topOver(top), one: true })) circle.aloft = true;
   }

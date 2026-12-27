@@ -1,5 +1,5 @@
-// The castle's places as the studio puts them up (`--keep`, `--high`, `--cellars`; the ward unless said): the game's room
-// each is, its builder, the views it's pictured from, and what its checks need to know of it.
+// The castle's places as the studio puts them up (`--keep`, `--high`, `--cellars`; the ward unless said): the game's
+// room each is, its builder, the views it's pictured from, and what its checks need to know of it.
 import { beforeArch } from '../../src/data/castleStairs';
 import { CELLAR_PLAN } from '../../src/data/castleCellars';
 import { HIGH_PLAN } from '../../src/data/castleHigh';
@@ -40,7 +40,6 @@ export interface CastlePlace {
 const OUT = 1.1;
 
 export const PLACES: Readonly<Record<PlaceId, CastlePlace>> = {
-  // sorted
   cellars: {
     room: 'castleCellars', build: buildCellars, views: CELLAR_VIEWS, plan: CELLAR_PLAN,
     ways: (['southwest', 'northeast'] as const).map((corner) => beforeArch(corner, OUT)),

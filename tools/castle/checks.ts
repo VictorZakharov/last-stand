@@ -187,7 +187,10 @@ function walkCheck(room: Room, parts: readonly Part[], place: PlaceId, ground: L
     const laid = laidOn(parts, inside, true);
     if (inside) return [walkFloor(room, parts, laid, place, true)];
     // (no stair of the ward's joins the walls' walk to the keep's roof: each is walked by itself)
-    return [false, true].map((onRoof) => walkFloor(room, parts, { ...laid, past: [...laid.past, ...otherThan(onRoof)] }, place, true, onRoof));
+    return [false, true].map((onRoof) => {
+      const past = [...laid.past, ...otherThan(onRoof)];
+      return walkFloor(room, parts, { ...laid, past }, place, true, onRoof);
+    });
   });
   setAloft(false);
   return {
@@ -277,7 +280,9 @@ const WALLS_UP: readonly (readonly [number, number])[] = [
 /** Every part of the keep's roof he should get to: each side of its walk, and the open turrets' tops. */
 const ROOF_UP: readonly (readonly [number, number])[] = [
   [0, KEEP_PLAN.z - 8], [0, KEEP_PLAN.z + 12.4], [16, KEEP_PLAN.z], [-16.6, KEEP_PLAN.z],
-  ...OPEN_TOPS.map(({ sx, sz }) => [KEEP_PLAN.x + sx * KEEP_PLAN.turret.x, KEEP_PLAN.z + sz * KEEP_PLAN.turret.z] as const),
+  ...OPEN_TOPS.map(({ sx, sz }) => (
+    [KEEP_PLAN.x + sx * KEEP_PLAN.turret.x, KEEP_PLAN.z + sz * KEEP_PLAN.turret.z] as const
+  )),
 ];
 /** where the ward reaches to, its garden among it, and the keep (m) */
 const reachOf = (inside: boolean): { x: number; z: number } => (inside
@@ -331,7 +336,9 @@ function startOf(place: PlaceId, up: boolean, onRoof: boolean): FloorPoint {
 }
 
 /** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who's out of reach. */
-function walkFloor(room: Room, parts: readonly Part[], laid: Laid, place: PlaceId, up: boolean, onRoof = false): Walked {
+function walkFloor(
+  room: Room, parts: readonly Part[], laid: Laid, place: PlaceId, up: boolean, onRoof = false,
+): Walked {
   const inside = place !== 'ward';
   const { faces, drawn, past } = laid;
   const half = reachOf(inside);
@@ -364,8 +371,10 @@ function walkFloor(room: Room, parts: readonly Part[], laid: Laid, place: PlaceI
     )),
   ];
   if (up && !inside) {
+    const height = onRoof ? KEEP_ROOF : WALLS.walk;
     for (const [x, z] of onRoof ? ROOF_UP : WALLS_UP) {
-      if (!walked.comesTo({ x, z }, 0.9)) lines.push(`out of reach: ${metres(x)}, ${metres(z)}, ${onRoof ? KEEP_ROOF : WALLS.walk} m up`);
+      if (walked.comesTo({ x, z }, 0.9)) continue;
+      lines.push(`out of reach: ${metres(x)}, ${metres(z)}, ${height} m up`);
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
@@ -442,7 +451,8 @@ function told({ mesh }: Part): string {
   const { color } = material as { color?: { getHexString(): string } };
   mesh.geometry.computeBoundingBox();
   const size = mesh.geometry.boundingBox!.getSize(new Vec3());
-  return `${color ? `#${color.getHexString()} ` : ''}${size.toArray().map((side) => (side * 100).toFixed(1)).join(' × ')}`;
+  const sides = size.toArray().map((side) => (side * 100).toFixed(1)).join(' × ');
+  return color ? `#${color.getHexString()} ${sides}` : sides;
 }
 
 /** Two parts' names, colours and sizes, so a face is found in the builders. */

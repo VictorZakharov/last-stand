@@ -148,7 +148,8 @@ function keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMater
 /** The rose window's glass: three colours and the lead between them. */
 type Stained = readonly LitMaterial[];
 
-/** The rose window over the way out, in the wall's inner face: a boss, eight petals and sixteen roundels in its ring. */
+/** The rose window over the way out, in the wall's inner face: a boss, eight petals and sixteen roundels in its ring, each cut
+ *  through a plate of stone. (On a black ground it read as counters on a board.) */
 function rose(face: Node, y: number, mats: CastleMats, [blue, red, gold]: Stained): void {
   const node = new Node();
   node.position.set(0, y, 0);
@@ -156,7 +157,7 @@ function rose(face: Node, y: number, mats: CastleMats, [blue, red, gold]: Staine
   const pane = (r: number, x: number, up: number, z: number, material: LitMaterial): void => {
     put(node, shapes.circle(r, 20), material, x, up, z).castShadow = false;
   };
-  put(node, shapes.circle(1.3, 48), mats.dark, 0, 0, 0.02).castShadow = false;
+  put(node, shapes.circle(1.3, 48), mats.trim, 0, 0, 0.02).castShadow = false;
   put(node, shapes.torus(1.36, 0.12, 8, 48), mats.trim, 0, 0, 0.05);
   put(node, shapes.torus(1.0, 0.03, 6, 40), mats.trim, 0, 0, 0.05);
   put(node, shapes.torus(0.3, 0.035, 6, 24), mats.trim, 0, 0, 0.05);
@@ -166,9 +167,16 @@ function rose(face: Node, y: number, mats: CastleMats, [blue, red, gold]: Staine
     pane(0.23, Math.cos(angle) * 0.66, Math.sin(angle) * 0.66, 0.035, k % 2 ? blue : red);
     put(node, shapes.torus(0.235, 0.02, 5, 20), mats.trim, Math.cos(angle) * 0.66, Math.sin(angle) * 0.66, 0.045);
   }
+  // (a small light in each corner the petals leave by the ring)
+  for (let k = 0; k < 8; k++) {
+    const angle = (TAU * (k + 0.5)) / 8;
+    pane(0.066, Math.cos(angle) * 0.87, Math.sin(angle) * 0.87, 0.035, gold);
+    put(node, shapes.torus(0.069, 0.012, 5, 12), mats.trim, Math.cos(angle) * 0.87, Math.sin(angle) * 0.87, 0.04);
+  }
   for (let k = 0; k < 16; k++) {
     const angle = (TAU * (k + 0.5)) / 16;
     pane(0.105, Math.cos(angle) * 1.14, Math.sin(angle) * 1.14, 0.035, k % 2 ? gold : blue);
+    put(node, shapes.torus(0.108, 0.014, 5, 14), mats.trim, Math.cos(angle) * 1.14, Math.sin(angle) * 1.14, 0.04);
   }
 }
 

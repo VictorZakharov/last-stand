@@ -9,6 +9,7 @@ import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 import { patchIn } from './sheet';
 import { basket, bent, sheetOf, vessel } from './wares';
+import { PLAIN_LINEN } from './woollens';
 import { HANGING_SHEET, WORKED } from './worked';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -107,11 +108,11 @@ export function broideryFrame(node: Node, mats: CastleMats): void {
     const bare = new Laid();
     const out = V(0, 0, face);
     const at = (laid: Laid, x: number, y: number, z: number, u: number, v: number): number => laid.corner(V(x, y, z * face), out, u, v);
-    bare.quad(at(bare, -clothWide / 2, -clothTall / 2, 0.001, 0, 0), at(bare, clothWide / 2, -clothTall / 2, 0.001, clothWide, 0),
-      at(bare, clothWide / 2, clothTall / 2, 0.001, clothWide, clothTall),
-      at(bare, -clothWide / 2, clothTall / 2, 0.001, 0, clothTall), out);
-    fine(add(slung, bare.geometry(), mats.canvas));
-    if (face < 0) continue;
+    const { u0: near, u1: far, v0: foot, v1: head } = PLAIN_LINEN;
+    bare.quad(at(bare, -clothWide / 2, -clothTall / 2, 0.001, near, foot), at(bare, clothWide / 2, -clothTall / 2, 0.001, far, foot),
+      at(bare, clothWide / 2, clothTall / 2, 0.001, far, head),
+      at(bare, -clothWide / 2, clothTall / 2, 0.001, near, head), out);
+    fine(add(slung, bare.geometry(), mats.woollen));
     const worked = new Laid();
     const steps = 24;
     const left = -drawn / 2;

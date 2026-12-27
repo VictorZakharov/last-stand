@@ -1,8 +1,8 @@
 // `lab castlecamera`'s walks: W held through Highwarden's gate passages and up to the keep's doors, both ways and to
 // either side of the middle. From play: "entering this narrow passage does weird leg motion for the hero". He must keep
 // his pace and his line all the way through: a wall beside him is no wall before him; and no joint of his legs may go
-// further past its range in the passage than it does on a like run over the lower ward's open ground. `canary` stands him a metre
-// to the side, where he walks into the passage's jamb.
+// further past its range in the passage than it does on a like run over the lower ward's open ground. `canary` stands
+// him a metre to the side, where he walks into the passage's jamb.
 import { G } from '../../../src/state';
 import type { Frame } from '../../../src/data/castlePlan';
 import { fromFrame, inFrame, POSTERN_AT } from '../../../src/data/castlePlan';
@@ -47,7 +47,8 @@ function worstBend(lab: Lab, at: number): Bend {
   return { by: worst?.by ?? 0, joint: worst?.name ?? 'none', at };
 }
 
-/** W held from `FROM` before `gate` to `TO` past it, `across` its middle, out through it or in; `pictured` on his way. */
+/** W held from `FROM` before `gate` to `TO` past it, `across` its middle, out through it or in; `pictured` on his
+ *  way. */
 async function walkThrough(lab: Lab, gate: Frame, across: number, outward: boolean, pictured = false): Promise<Walk> {
   const way = outward ? 1 : -1;
   placeAt(inFrame(gate, across, -FROM * way), gate.turn + (outward ? 0 : Math.PI));
@@ -94,7 +95,9 @@ export interface GateWalks { lines: string[]; faults: string[]; pictures: Pictur
 /** Every walk through the garden's gate, a line each, and those at fault. */
 export async function gateWalks(lab: Lab, canary: boolean): Promise<GateWalks> {
   const open = await walkThrough(lab, OPEN, 0, true);
-  if (!open.arrived) throw new Error('lab: castlecamera: he never crossed the open ground the passage is compared with');
+  if (!open.arrived) {
+    throw new Error('lab: castlecamera: he never crossed the open ground the passage is compared with');
+  }
   const lines = [`over open ground: pace ${open.pace.toFixed(2)} m/s, legs past their range: ${toldOf(open.bent)}`];
   const faults: string[] = [];
   const pictures: Pictured[] = [];
@@ -103,8 +106,9 @@ export async function gateWalks(lab: Lab, canary: boolean): Promise<GateWalks> {
       const walk = await walkThrough(lab, POSTERN_AT, across, outward, outward && !across);
       pictures.push(...walk.pictures);
       const { slowest, slowestAt, pace, off, arrived } = walk;
-      const line = `the garden's gate, ${outward ? 'out' : 'in'}, ${across} m across: ${arrived ? 'through' : 'STUCK'}, `
-        + `pace ${pace.toFixed(2)} m/s, slowest ${slowest.toFixed(2)} at ${slowestAt.toFixed(1)} m, off his line ${off.toFixed(2)} m, `
+      const line = `the garden's gate, ${outward ? 'out' : 'in'}, ${across} m across: `
+        + `${arrived ? 'through' : 'STUCK'}, pace ${pace.toFixed(2)} m/s, `
+        + `slowest ${slowest.toFixed(2)} at ${slowestAt.toFixed(1)} m, off his line ${off.toFixed(2)} m, `
         + `legs past their range: ${toldOf(walk.bent)}`;
       lines.push(line);
       if (isFaulty(walk, open)) faults.push(line);

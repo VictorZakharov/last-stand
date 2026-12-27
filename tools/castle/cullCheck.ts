@@ -24,7 +24,7 @@ export interface Culled { measured: string[]; faults: string[]; pictures: Record
 /** A frame that holds still, and what it was drawn with. */
 export interface Settled { image: ImageData; triangles: number; draws: number }
 
-/** `view` drawn till two frames in a row are alike: the engine's light eases in over some frames after the eye jumps. */
+/** `view` drawn till two frames in a row are alike: the engine's light eases in over some frames once the eye jumps. */
 export async function settledFrame(look: Eye['look'], view: View): Promise<Settled> {
   let last = await look(view);
   for (let k = 0; k < STILL_MOST; k++) {
@@ -116,8 +116,8 @@ const WARD_STANDS = { x: [-26, -17, -8, 1, 9, 17, 23, 28], z: [-49, -40, -30, -2
 const GARDEN_STANDS = { x: [37.5, 42, 47, 53, 59], z: [-31, -26, -20, -14, -9] };
 /** where they stand on the keep's roof: along each side of its walk and out on its two open turrets (m) */
 const ROOF_STANDS: readonly (readonly [number, number])[] = [
-  [-13, -41], [-3, -41], [8, -41], [15.6, -36], [15.6, -28], [14, -18.4], [2, -18], [-9, -18], [-15.6, -23], [-15.6, -33],
-  [-17.4, -16.6], [17.4, -43.4],
+  [-13, -41], [-3, -41], [8, -41], [15.6, -36], [15.6, -28], [14, -18.4], [2, -18], [-9, -18],
+  [-15.6, -23], [-15.6, -33], [-17.4, -16.6], [17.4, -43.4],
 ];
 /** how far off the walls the game's camera keeps, and off what's built inside them (m) */
 const CLEAR = 1;
@@ -137,7 +137,8 @@ function wardStands(): { name: string; view: View }[] {
         const eye = high + (inWard ? groundAt(x, z) : COURT);
         const toward = inWard ? 1 : -1;
         const to: View['to'] = [x + toward * 4 * Math.cos(aside), eye + 0.2, z + 4 * Math.sin(aside)];
-        const name = `${x.toFixed(1)}, ${eye.toFixed(1)}, ${z.toFixed(1)}, turned ${((aside * 180) / Math.PI).toFixed(0)}°`;
+        const at = [x, eye, z].map((metres) => metres.toFixed(1)).join(', ');
+        const name = `${at}, turned ${((aside * 180) / Math.PI).toFixed(0)}°`;
         stands.push({ name, view: { from: [x, eye, z], to, fov: 62 } });
       }
     }
@@ -145,7 +146,8 @@ function wardStands(): { name: string; view: View }[] {
   return [...stands, ...roofStands()];
 }
 
-/** Stands on the keep's roof, the eye behind him, each facing four ways: out over the walls, and along and across its slates. */
+/** Stands on the keep's roof, the eye behind him, each facing four ways: out over the walls, and along and across its
+ *  slates. */
 function roofStands(): { name: string; view: View }[] {
   return ROOF_STANDS.flatMap(([x, z], nth) => [0, 1, 2, 3].map((quarter) => {
     const facing = (quarter * Math.PI) / 2 + nth * 0.35;
@@ -162,8 +164,8 @@ function roomRound(plan: FloorPlan, x: number, z: number, up: boolean): boolean 
   return !!room && Math.min(x - room.west, room.east - x, z - room.north, room.south - z) >= OFF_WALLS;
 }
 
-/** Stands all through a place's rooms, on each of its floors, the eye at the height of the views from behind him, facing eight ways in
- *  turn from one to the next. */
+/** Stands all through a place's rooms, on each of its floors, the eye at the height of the views from behind him, facing
+ *  eight ways in turn from one to the next. */
 function sightStands(plan: FloorPlan): { name: string; view: View }[] {
   const stands: { name: string; view: View }[] = [];
   let turn = 0;
@@ -187,7 +189,8 @@ function sightStands(plan: FloorPlan): { name: string; view: View }[] {
 const EITHER_SIDE = 1.5;
 const OVER_SHOULDER = 2.1;
 
-/** Stands with an inner wall between the eye and him, each wall from both its sides: it's gone, and what's behind it seen. */
+/** Stands with an inner wall between the eye and him, each wall from both its sides: it's gone, and what's behind it
+ *  seen. */
 function wallStands(plan: FloorPlan): { name: string; view: View }[] {
   return plan.walls.flatMap((wall) => [-1, 1].map((side) => {
     const { along, at, from, to, up } = wall;
@@ -196,7 +199,8 @@ function wallStands(plan: FloorPlan): { name: string; view: View }[] {
     const [eyeX, eyeZ] = spot(side * EITHER_SIDE);
     const him = spot(-side * EITHER_SIDE);
     const floor = up ? UPPER.top : 0;
-    const view: View = { from: [eyeX, floor + OVER_SHOULDER, eyeZ], to: [him[0], floor + 1.3, him[1]], fov: 62, up, him };
+    const eye: View['from'] = [eyeX, floor + OVER_SHOULDER, eyeZ];
+    const view: View = { from: eye, to: [him[0], floor + 1.3, him[1]], fov: 62, up, him };
     return { name: `through ${plan.nameOf(wall)} from ${side < 0 ? 'before' : 'behind'}`, view };
   }));
 }

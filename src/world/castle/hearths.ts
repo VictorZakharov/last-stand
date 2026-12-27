@@ -197,8 +197,10 @@ export function fireplace(yard: Yard, name: string, x: number, z: number, turn: 
 }
 
 /** A chimney's hood over a fireplace, on the wall's own node, its room's floor at `floor` and its ceiling `high` over that:
- *  battered stone, ribbed at its edges, the Marshal's device cut in it. */
-export function breast(wall: Node, along: number, wide: number, high: number, mats: CastleMats, { floor = 0, bare = false } = {}): void {
+ *  battered stone, ribbed at its edges, the Marshal's device cut in it. `over`: where it rises through the floor above, that
+ *  floor's wall, which it leaves with, and what's left of that seen from above. */
+export function breast(wall: Node, along: number, wide: number, high: number, mats: CastleMats,
+  { floor = 0, bare = false, over }: { floor?: number; bare?: boolean; over?: { wall: Node; stump: Node; from: number; left: number } } = {}): void {
   const node = framed(wall, along, floor, 0);
   const [foot, head] = [MANTEL, 3.05];
   const [low, far] = [wide / 2 + 0.3, 0.6];
@@ -217,8 +219,16 @@ export function breast(wall: Node, along: number, wide: number, high: number, ma
   add(node, laid.geometry(), mats.trim);
   trim(node, SECTIONS.rail, low * 2, far, 0.045, 0.09, 0, foot, 0, mats.trim);
   trim(node, SECTIONS.rail, slim * 2, near, 0.05, 0.11, 0, head - 0.05, 0, mats.trim);
-  block(node, slim * 2, high - head - 0.04, near - 0.02, 0, head + 0.03, near / 2 - 0.01, mats.trim);
-  trim(node, SECTIONS.cornice, slim * 2, near - 0.02, 0.1, 0.18, 0, high - 0.2, 0, mats.trim);
+  const shaft = (of: Node, from: number, to: number): void => {
+    block(of, slim * 2, to - from, near - 0.02, 0, from, near / 2 - 0.01, mats.trim);
+  };
+  const above = over ? framed(over.wall, along, floor, 0) : node;
+  if (over) {
+    shaft(node, head + 0.03, over.from);
+    shaft(over.stump, over.from, over.from + over.left);
+    shaft(above, over.from + over.left, high - 0.01);
+  } else shaft(node, head + 0.03, high - 0.01);
+  trim(above, SECTIONS.cornice, slim * 2, near - 0.02, 0.1, 0.18, 0, high - 0.2, 0, mats.trim);
   if (bare) return;
   const shown = framed(node, 0, (foot + head) / 2 + 0.02, (far + near) / 2);
   shown.rotation.x = -Math.atan2(far - near, head - foot);

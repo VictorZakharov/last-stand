@@ -178,6 +178,13 @@ function overRail(y: number, r: number, front: number, back: number): Way[] {
   return [...up, ...over, ...down];
 }
 
+/** linen hung up whole, a border at either end, and a length cut from between them (`mats.woollen`) */
+export const HUNG_LINEN: Patch = patchIn(WOOLLEN_SHEET, WOVEN.linen);
+export const PLAIN_LINEN: Patch = {
+  ...HUNG_LINEN,
+  v0: HUNG_LINEN.v0 + (HUNG_LINEN.v1 - HUNG_LINEN.v0) * 0.24, v1: HUNG_LINEN.v0 + (HUNG_LINEN.v1 - HUNG_LINEN.v0) * 0.76,
+};
+
 /** how a cloth's thrown over a rail: how wide, how far down before it and behind it, its folds */
 export interface Thrown { shaded?: boolean; wide: number; front: number; back: number; folds?: number; deep?: number; seed?: number; patch?: Patch; lining?: Paint; hem?: Paint }
 

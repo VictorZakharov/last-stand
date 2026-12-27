@@ -114,8 +114,8 @@ export function siegeStores(yard: Yard, shell: FloorShell): void {
   stood(yard, 'the pavises', -8.35, north, SOUTH, (node) => pavises(node, mats, 4));
   // --- the west wall: arrows by the cask, bows over them ---
   for (const [k, z] of [-10.4, -9.6, -8.8, -8.0].entries()) stood(yard, 'the arrows', west + 0.42, z, 0, (node) => {
-    barrel(node, mats, 0, 0, 0.82);
-    if (k !== 2) arrowCask(node, mats, 0, 0, 12);
+    if (k === 2) barrel(node, mats, 0, 0, 0.82);
+    else arrowCask(node, mats, 0, 0, 12);
   }, { one: true });
   hungOn(shell.sides.west, 'the bows', west, -9.2, EAST, 0, mats, (node) => bowRack(node, mats, 6, 0.75));
   stood(yard, 'crates of heads', west + 0.45, -6.2, 0, (node) => { crate(node, mats, 0, 0, 0, 0.72, 0.05); crate(node, mats, 0.03, 0.745, -0.04, 0.5, -0.25); crate(node, mats, 0.05, 0, 0.82, 0.62, -0.1); });
@@ -261,6 +261,12 @@ function grainBin(node: Node, mats: CastleMats, wide: number, holds: Paint, full
   }
   heap.computeVertexNormals();
   add(node, heap, holds, 0, high * full - 0.16, deep / 2 + 0.015);
+  // (the scoop left standing in it, and the stick it's struck level with)
+  const scoop = framed(node, wide * 0.22, high * full - 0.04, deep * 0.55, 0.7);
+  scoop.rotation.x = -0.6;
+  vessel(scoop, [[0, 0], [0.07, 0.01], [0.1, 0.07], [0.105, 0.17], [0.092, 0.17], [0.085, 0.07], [0, 0.03]], 0, 0, 0, mats.planks, 12);
+  board(scoop, 0.03, 0.3, 0.02, 0, 0.12, 0.1, mats.planks, { ease: 0.006 });
+  board(framed(node, -wide * 0.2, high + 0.022, deep / 2 + 0.015, 0.12), 0.06, 0.03, deep + 0.22, 0, 0, 0, mats.timber, { ease: 0.008 });
 }
 
 /** The hand mill: two stones on a table of oak, a hopper of grain let into the upper, its crank, its flour in a tray. */

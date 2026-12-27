@@ -46,7 +46,9 @@ function readArguments(words) {
     else asked.views.push(words[k]);
   }
   // (those who stand on the other floors stand as the keep's guards do, and nobody works there)
-  if (asked.motion && !['ward', 'keep'].includes(asked.place)) throw new Error(`castle: nobody works in --${asked.place}: motion is the ward's and --keep's`);
+  if (asked.motion && !['ward', 'keep'].includes(asked.place)) {
+    throw new Error(`castle: nobody works in --${asked.place}: motion is the ward's and --keep's`);
+  }
   const alone = asked.pieces || asked.count || asked.culls || asked.workshop;
   if (!asked.views.length && !alone) asked.views = FIRST_VIEWS[asked.place];
   return asked;

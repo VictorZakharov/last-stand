@@ -1,5 +1,5 @@
-// Where `lab castlecamera` stands him on the keep's roof (its plan: src/data/castleRoof.ts): each side of the walk round
-// its slates, by the hatch, under the roofed turrets, on the steps up to the open ones and out on those.
+// Where `lab castlecamera` stands him on the keep's roof (its plan: src/data/castleRoof.ts): each side of the walk
+// round its slates, by the hatch, under the roofed turrets, on the steps up to the open ones and out on those.
 import { KEEP } from '../../../src/data/castlePlan';
 import { HATCH, OPEN_TOPS, roofAt, topSteps } from '../../../src/data/castleRoof';
 import type { Stand } from './castleCamera';

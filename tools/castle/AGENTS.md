@@ -1,7 +1,8 @@
 # `tools/castle`
 
 The castle studio (`README.md`): `castle.mjs` the command, `runs.mjs` what a run does, `serve.mjs` the server and browser
-it runs on or keeps up; `studio.html` and `studio.ts` its page, `views.ts` where it's looked at from, `pieces.ts` its props
+it runs on or keeps up; `studio.html` and `studio.ts` its page, `places.ts` the four places it can boot,
+`views.ts`, `highViews.ts` and `cellarViews.ts` where each is looked at from, `pieces.ts` its props
 alone, `counts.ts` its numbers; `checks.ts` its faults looked for (`walk.ts`, `faces.ts`, `seatCheck.ts`), `cullCheck.ts`,
 `motionCheck.ts` (`gestures.ts`). What it pictures: `src/world/castle/AGENTS.md`.
 

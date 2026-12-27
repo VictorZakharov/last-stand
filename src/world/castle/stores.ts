@@ -173,6 +173,8 @@ export function sack(node: Node, mats: CastleMats, x: number, y: number, z: numb
   add(one, slumped(FILLED, 0.55, seed), mats.sack);
   const [leanX, leanZ] = [Math.sin(seed) * 0.036, Math.cos(seed) * 0.036];
   for (const up of [0.54, 0.556]) fine(add(one, shapes.torus(0.058, 0.009, 5, 12).rotateX(Math.PI / 2), mats.straw, leanX, up, leanZ));
+  // (its mouth bunched shut within the frill: open, the floor showed through it)
+  fine(add(one, shapes.circle(0.092, 14).rotateX(-Math.PI / 2), mats.sack, leanX * 1.3, 0.612, leanZ * 1.3));
   for (const side of [-1, 1]) fine(pole(one, new Vec3(leanX, 0.55, leanZ + 0.06), new Vec3(leanX + side * 0.05, 0.45, leanZ + 0.13), 0.006, mats.straw, 5));
 }
 

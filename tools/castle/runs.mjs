@@ -81,8 +81,8 @@ const CALLED = {
   ward: 'the ward', keep: 'the keep', high: "the keep's second floor", cellars: "the keep's cellars",
 };
 
-/** The ward and the keep checked (checks.ts), each on a page of its own at once, or the place asked for alone; true when
- *  clean. */
+/** The ward and the keep checked (checks.ts), each on a page of its own at once, or the place asked for alone; true
+ *  when clean. */
 async function checked(run) {
   const { asked, say } = run;
   const half = async (place, which) => {

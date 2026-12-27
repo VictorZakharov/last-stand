@@ -1,14 +1,17 @@
 # The castle studio
 
-Highwarden pictured with its folk at their work: the engine and the ward, or the keep's inside, alone on a page, no game
-booted. A run takes about a minute on a machine with no GPU (WebGL2 in software), most of it the folk's heads.
+Highwarden pictured with its folk at their work: the engine and one of its places alone on a page, no game booted: the ward
+with the keep's roof, or inside the keep its two lower floors (`--keep`), its second floor (`--high`) or its cellars (`--cellars`). A run takes about a minute on a machine with no GPU (WebGL2 in software), most of it the folk's heads.
 
 ```bash
 npm run castle                                       # the ward from above, from the arch and from over its walls
 npm run castle -- smith carrier recruit              # some of its folk, wherever their round has them
 npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
-npm run castle -- --keep topup stairs bridge solar page-up   # its upper floor
+npm run castle -- --keep topup stairs bridge ridersroom page-up  # its first floor
+npm run castle -- --high top library solar chamber   # its second floor
+npm run castle -- --cellars top vault well gaoler    # its cellars
+npm run castle -- rooftop roofturret roofbeacon      # its roof, walked on
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- armour                             # Bram alone through the three passes, fittings and walk
 npm run castle -- chancery                           # Isolde at her desk, interrupted at four different tasks
@@ -42,8 +45,8 @@ npm run castle -- --keep coals --at 38 --film 12 --hero 0,0 --size 640,400 --tag
 npm run castle -- --keep hooks --at 50 --film 7 --hero 0,0 --size 640,400 --tag balance
 npm run castle -- --keep linen --film 23 --hero 4,4 --size 640,400 --tag fold  # from the loose hem to a pinned bundle
 npm run castle -- --keep linen --at 46 --film 13 --hero 4,4 --size 640,400 --tag return  # her next round
-npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
-npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole
+npm run castle -- check                              # the ward and the keep walked and looked over for faults (--keep, --high, --cellars: that one)
+npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole (--high, --cellars)
 npm run castle -- culls                              # the same of what the ward's walls hide
 npm run castle -- fewer garden roses                 # fewer triangles beside all of them, and how far apart
 npm run castle -- pieces anvil "feed trough" design:masterBed --tag feed  # props alone, on one sheet, by name
@@ -61,7 +64,7 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   player sees, and a review failed them.
 - `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
   `walk.ts`), and looks for faces on one plane (`faces.ts`), cloths through walls, lights too near, and seats drawn
-  at another height than they're sat on or with their way in shut (`seatCheck.ts`), each with a canary it must catch.
+  at another height than they're sat on, or a chair or a bed with its way in shut (`seatCheck.ts`), each with a canary it must catch.
   It fails with where each fault is and what makes it: the obstacles that shut a floor or pinch a gap, both faces'
   colour and size, what a cloth is in. Both places take some 105 s. `npm run castle:test` tests its parts.
 - `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth
@@ -75,12 +78,13 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   It checks all ten shield contacts, clips the blade centre and four edges to the opposing rim and tests
   the change of shifts at supper, midnight, 04:00 and 11:00.
 - Use `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to test short taps and holds
-  through all four doors, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
-  both players on arrival. The first test checks approaches to all ten beds, reclining and waking
-  on one of each kind and sitting at the council table. Both use the day shift so every speaker should be available.
+  through the arch, the keep's door and a stair, there and back, and `npm run lab -- coop --scenarios castle --cold --boot low@518400` to check
+  both players on arrival. The first test checks approaches to every bed of the keep's three floors, reclining
+  and waking on one of each kind and sitting on a chair drawn from its table, and that every batch of the ward's stone came from its worker. Both use the day shift so every speaker should be available.
 - Run `npm run lab -- chessdemo --reactions --venue castleKeep --cold` to enter through the ward,
-  sit at the solar board and play the six reactions in a practice match.
-- The views' names are in `views.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
+  sit at the riders' board and play the six reactions in a practice match.
+- `npm run lab -- castlestairs` takes every stair and door between the four places both ways and pictures where he comes out.
+- The views' names are in `views.ts`, `highViews.ts` and `cellarViews.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
   and a field of view. Each says what it drew. The pictures and films are in `out/`.
 - For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
   The hour stays fixed unless you give `--clock`, which advances the hour by elapsed scene time even during films.

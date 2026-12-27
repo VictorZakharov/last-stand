@@ -20,7 +20,7 @@ import { hungOn, passed, stood } from './place';
 import { rug } from './rugs';
 import { rushMat } from './rushMat';
 import { basket, chamberstick, mug, sheetOf } from './wares';
-import { foldedUp, overARail } from './woollens';
+import { foldedUp, HUNG_LINEN, overARail } from './woollens';
 
 const EAST = Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 const { top } = UPPER;
@@ -122,7 +122,7 @@ function airer(node: Node, mats: CastleMats, wide: number, high: number): void {
   }
   for (const [x, z, broad, long, seed] of [[-0.5, -0.3, 0.9, 0.72, 3], [0.62, -0.3, 0.6, 0.5, 5], [-0.62, 0.3, 0.62, 0.56, 8], [0.42, 0.3, 0.95, 0.78, 11]] as const) {
     const hung = framed(node, x, 0, 0);
-    overARail(hung, mats.canvas, y, z, 0.018, { wide: broad, front: long, back: long * 0.85, folds: 4, deep: 0.03, seed, shaded: false });
+    overARail(hung, mats.woollen, y, z, 0.018, { wide: broad, front: long, back: long * 0.85, folds: 4, deep: 0.04, seed, patch: HUNG_LINEN });
   }
 }
 

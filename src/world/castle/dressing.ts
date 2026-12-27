@@ -152,10 +152,7 @@ function armoury(yard: Yard, shell: Shell): void {
   passed(yard, "grinder's stool", -13.95, -6.05, 0, (node) => stool(node, mats, 0, 0, 0.4));
   // --- arrows by the barrel, and the bench they're fletched at ---
   stood(yard, 'arrows', -7.1, south - 0.42, 0, (node) => {
-    for (const [x, z] of [[0, 0], [-0.75, 0.1]]) {
-      barrel(node, mats, x, z, 0.8);
-      arrowCask(node, mats, x, z, 11);
-    }
+    for (const [x, z] of [[0, 0], [-0.75, 0.1]]) arrowCask(node, mats, x, z, 11);
   });
   stood(yard, "fletcher's bench", -INNER - 0.42, -9.6, WEST, (node) => {
     workbench(node, mats, 1.7, 0.7, 0.78, 2);

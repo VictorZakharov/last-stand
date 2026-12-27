@@ -26,7 +26,7 @@ export function passed(yard: Yard, name: string, x: number, z: number, turn: num
 
 /** A piece on the face of a wall drawn by `wall`, the face's point (x, z) in the keep's frame and its way out `turn`
  *  (0 to the south), at a floor `floor` high. */
-export function hungOn(wall: Node, name: string, x: number, z: number, turn: number, floor: number, mats: CastleMats, builds: Builds): void {
+export function hungOn(wall: Node, name: string, x: number, z: number, turn: number, floor: number, mats: CastleMats, builds: Builds): Node {
   const node = new Node();
   node.name = name;
   const { x: wx, y: wy, z: wz } = wall.position;
@@ -36,4 +36,5 @@ export function hungOn(wall: Node, name: string, x: number, z: number, turn: num
   node.rotation.y = turn - by;
   wall.add(node);
   builds(node, mats);
+  return node;
 }

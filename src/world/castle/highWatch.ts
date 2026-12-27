@@ -28,10 +28,9 @@ import { rest } from './rest';
 import { unlit } from './ridersRooms';
 import { rug } from './rugs';
 import { rushMat } from './rushMat';
-import { barrel } from './stores';
 import { suit } from './suits';
 import { basket, bent, candelabrum, chamberstick, jug, logs, mug, sheetOf, shield, vessel } from './wares';
-import { foldedUp, overARail } from './woollens';
+import { foldedUp, HUNG_LINEN, overARail } from './woollens';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -130,7 +129,7 @@ export function watchRoom(yard: Yard, shell: FloorShell): void {
   roofTrap(framed(shell.ceiling, ROOF_STAIR[0], 0, north + 0.6), mats);
   // --- their bows on the wall, shafts by them; their two beds, for who's called at midnight ---
   hungOn(shell.inner.between, 'the bows', east, -8.6, WEST, 0, mats, (node) => bowRack(node, mats, 5, 0.5));
-  stood(yard, 'the shafts', east - 0.4, -7.35, 0, (node) => { barrel(node, mats, 0, 0, 0.8); arrowCask(node, mats, 0, 0, 14); }, { one: true });
+  stood(yard, 'the shafts', east - 0.4, -7.35, 0, (node) => arrowCask(node, mats, 0, 0, 14), { one: true });
   for (const [k, x] of [-15.43, -13.67].entries()) {
     stood(yard, "the watch's bed", x, south - 1.06, NORTH, (node) => cot(node, mats, k ? 'blue' : 'red', false));
   }
@@ -238,6 +237,13 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
     drum(node, 0.19, 0.22, 0.5, 0, 0.1, 0, mats.cast, 16);
     for (let k = 0; k < 3; k++) drum(node, 0.022, 0.028, 0.12, Math.cos(k * 2.1) * 0.15, 0, Math.sin(k * 2.1) * 0.15, mats.iron, 7);
     fine(add(node, shapes.torus(0.195, 0.012, 5, 20).rotateX(Math.PI / 2), mats.iron, 0, 0.6, 0));
+    for (const turn of [2.85, -0.4]) {
+      const front = framed(node, Math.sin(turn) * 0.203, 0.22, Math.cos(turn) * 0.203, turn);
+      fine(board(front, 0.21, 0.2, 0.026, 0, 0, 0, mats.iron, { ease: 0.006 }));
+      fine(board(front, 0.15, 0.12, 0.006, 0, 0.04, 0.0125, mats.ember, { ease: 0 }));
+      for (let k = 0; k < 4; k++) fine(board(front, 0.012, 0.14, 0.012, (k - 1.5) * 0.042, 0.03, 0.02, mats.cast, { ease: 0 }));
+    }
+    fine(add(node, shapes.torus(0.215, 0.01, 5, 20).rotateX(Math.PI / 2), mats.gold, 0, 0.13, 0));
     for (const [x, z] of [[-0.07, 0.03], [0.08, -0.04]] as const) {
       board(node, 0.09, 0.03, 0.14, x, 0.605, z, mats.iron, { ease: 0.01 });
       fine(add(node, shapes.torus(0.045, 0.008, 5, 12, Math.PI), mats.iron, x, 0.635, z));
@@ -268,7 +274,7 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
     for (const side of [-1, 1]) pole(airer, V(side, 3.0, z), V(side, HIGH_CEILING, 0), 0.005, mats.sack, 4);
   }
   for (const [x, z, wide, long, seed] of [[-0.55, -0.24, 0.8, 0.6, 4], [0.5, -0.24, 0.66, 0.5, 7], [0.1, 0.24, 1.2, 0.7, 2]] as const) {
-    overARail(framed(airer, x, 0, 0), mats.canvas, 3.0, z, 0.018, { wide, front: long, back: long * 0.86, folds: 4, deep: 0.03, seed, shaded: false });
+    overARail(framed(airer, x, 0, 0), mats.woollen, 3.0, z, 0.018, { wide, front: long, back: long * 0.86, folds: 4, deep: 0.04, seed, patch: HUNG_LINEN });
   }
   stood(yard, 'candelabrum', west + 0.5, 6.9, 0.4, candelabrum, { one: true });
 }

@@ -43,9 +43,10 @@ export function windowCurtains(node: Node, mats: CastleMats, x: number, y: numbe
     add(node, drawnBack(side, 0, 1), wool, x, y, 0);
     fine(add(node, drawnBack(side, 0.944, 0.969, 0.009), mats.straw, x, y, 0));
     const tie = y - 0.65 * CURTAIN.long;
-    fine(add(node, shapes.torus(0.095, 0.018, 6, 14).rotateX(Math.PI / 2), mats.gold, x + side * 0.71, tie, CURTAIN.off));
-    fine(turned(node, 'knob', 0.03, 0.05, x + side * 0.71, tie - 0.07, CURTAIN.off + 0.088, mats.gold, 8));
-    fine(add(node, shapes.cone(0.034, 0.13, 8), mats.gold, x + side * 0.71, tie - 0.12, CURTAIN.off + 0.088));
+    // (a cord lies flat round the cloth: a round ring stood about it)
+    fine(add(node, shapes.torus(0.095, 0.016, 6, 16).rotateX(Math.PI / 2).scale(1, 1.3, 0.4), mats.gold, x + side * 0.71, tie, CURTAIN.off));
+    fine(turned(node, 'knob', 0.03, 0.05, x + side * 0.71, tie - 0.07, CURTAIN.off + 0.046, mats.gold, 8));
+    fine(add(node, shapes.cone(0.034, 0.13, 8), mats.gold, x + side * 0.71, tie - 0.12, CURTAIN.off + 0.046));
   }
 }
 

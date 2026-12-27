@@ -5,7 +5,8 @@ import { ANVIL_AT, ARRIVE, FALCON_AT, PLACES, STABLE_DEEP, WAY_BACK } from '../.
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 import {
-  byWall, COURT, FRONT, GATE, groundAt, KEEP, KEEP_FLOOR, KEEP_ROOF, POSTERN_AT, SPIRALS, WALLS, within, type Frame, type Spot,
+  byWall, COURT, FRONT, GATE, groundAt, KEEP, KEEP_FLOOR, KEEP_ROOF, POSTERN_AT, SPIRALS, WALLS, within,
+  type Frame, type Spot,
 } from '../../src/data/castlePlan';
 import { LANDING } from '../../src/world/castle/sweepLine';
 
@@ -147,7 +148,13 @@ export const VIEWS: Record<string, View> = {
   roofhatch: roofView([-5.2, -8.4], [-8.2, KEEP_ROOF + 0.3, KEEP.z - 12.4]),
   rooftop: { from: [0, 46, -8], to: [0, KEEP_ROOF, KEEP.z], fov: 60, up: true, stands: KEEP_ROOF },
   roofward: roofView([8.2, 11.4], [6, 4, KEEP.z + 44]),
-  roofturret: { from: [KEEP.x + 15.4, KEEP_ROOF + 3.7, KEEP.z - 11.6], to: [KEEP.x + 19.6, KEEP_ROOF + 2.6, KEEP.z - 16.4], fov: 70, up: true, stands: KEEP_ROOF + 1.8 },
+  roofturret: {
+    from: [KEEP.x + 15.4, KEEP_ROOF + 3.7, KEEP.z - 11.6],
+    to: [KEEP.x + 19.6, KEEP_ROOF + 2.6, KEEP.z - 16.4],
+    fov: 70,
+    up: true,
+    stands: KEEP_ROOF + 1.8,
+  },
   roofwest: roofView([-15.4, -9.4], [-16.6, KEEP_ROOF + 1.4, KEEP.z + 13]),
   toproof: over(KEEP.x - 5, KEEP.z - 10.2, 1, KEEP_ROOF),
   toproofeast: over(KEEP.x + 15, KEEP.z - 6, 1, KEEP_ROOF),
@@ -237,8 +244,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   pantry: { from: [-12.6, 2.3, 1.2], to: [-14.2, 0.9, -3.2], fov: 74 },
   pantryback: { from: [-15.4, 2.2, -2.2], to: [-12.4, 0.9, 1.0], fov: 74 },
   pour: { from: [-3.36, 1.265, 3.15], to: [-2.71, 1.04, 3.30], fov: 34 },
-  riders: above([-7.1, 2.6, -3.8], [-13.4, 0.5, -9], 72),
-  ridersback: above([-14.6, 2.6, -9.6], [-8.6, 0.4, -4.6], 72),
+  ridersroom: above([-7.1, 2.6, -3.8], [-13.4, 0.5, -9], 72),
+  ridersroomback: above([-14.6, 2.6, -9.6], [-8.6, 0.4, -4.6], 72),
   seat: { from: [1.5, 3.5, -5.4], to: [0, 2.5, -10.4], fov: 45 },
   sorting: { from: [12.76, 4.04, 10.92], to: [13.06, 0.78, 7.83], fov: 59 },
   spine: { from: [14.87, 1.96, 7.16], to: [15.44, 1.49, 8.18], fov: 49 },

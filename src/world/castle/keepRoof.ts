@@ -85,6 +85,19 @@ function beacon(node: Node, mats: CastleMats, z: number): void {
   for (const turn of [0, Math.PI / 2]) logs(framed(one, 0, 1.4 + turn * 0.28, 0, turn), mats, 1.05, 3);
 }
 
+/** The loft's floor inside its walls, y at their top: boards, the ties across them and a plate along either eave. It's what's seen from
+ *  above as the slates are left out. */
+function attic(node: Node, mats: CastleMats): void {
+  const { half, deep } = SLATED;
+  const [long, across] = [half * 2 - 1.1, deep * 2 - 1.5];
+  const boards = 19, wide = across / boards;
+  for (let k = 0; k < boards; k++) board(node, long, 0.03 - (k % 3) * 0.004, wide - 0.012, 0, 0, (k + 0.5) * wide - across / 2, mats.planks, { ease: 0.004 });
+  for (const side of [-1, 1]) board(node, long, 0.14, 0.24, 0, 0.03, side * (across / 2 - 0.3), mats.timber, { ease: 0.02 });
+  const ties = 9;
+  for (let k = 0; k < ties; k++) board(node, 0.22, 0.2, across - 0.9, (k / (ties - 1) - 0.5) * (long - 0.8), 0.03, 0, mats.timber, { ease: 0.02 });
+  for (const side of [-1, 1]) board(node, long - 0.6, 0.12, 0.18, 0, 0.23, side * across * 0.2, mats.timber, { ease: 0.02 });
+}
+
 /** The roof, all of it: its walk's flags and the beacon under `parent`, the slates and what stands among them under `over`. */
 export function keepRoof(parent: Node, over: Node, mats: CastleMats, glass: LitMaterial): void {
   const { half, deep, eaves, rise, z } = SLATED;
@@ -92,6 +105,7 @@ export function keepRoof(parent: Node, over: Node, mats: CastleMats, glass: LitM
   const node = framed(over, 0, 0, z);
   // (its walls stay on the walk when the slates are left out from above: he sees what he walks round)
   block(framed(parent, 0, 0, z), half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);
+  attic(framed(parent, 0, eaves, z), mats);
   const pitch = Math.atan2(rise, deep), long = Math.hypot(rise, deep) + 0.45;
   for (const turn of [0, Math.PI]) {
     const side = framed(node, 0, eaves + rise + 0.1, 0, turn);

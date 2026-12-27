@@ -52,7 +52,7 @@ export function guestRoom(yard: Yard, shell: Shell): void {
   passed(yard, "the guests' carpet", 11.2, 9.95, 0, (node) => rug(node, mats, 0, 0, 3.9, 1.7, 'indigo'));
   stood(yard, 'window seat', east, 8.0, WEST, (node) => windowSeat(node, mats, mats.crimson));
   // --- under the south window, where a letter home is written ---
-  stood(yard, "the guests' table", 10.6, south - 0.42, NORTH, (node) => {
+  stood(yard, "the guests' table", 10.6, south - 0.7, NORTH, (node) => {
     table(node, mats, 1.7, 0.7);
     sheetOf(node, mats, 'letter', 0.2, 0.28, 0.1, 0.782, 0.1, 0.12);
     sheetOf(node, mats, 'letter', 0.2, 0.28, -0.18, 0.784, 0.04, -0.3);
@@ -62,7 +62,7 @@ export function guestRoom(yard: Yard, shell: Shell): void {
     jug(node, -0.28, 0.78, -0.2, mats.pewter, 0.5, 1);
     mug(node, -0.02, 0.78, -0.2, mats.pewter, -0.5);
   });
-  passed(yard, "the guests' chair", 10.55, south - 1.12, 0, (node) => chair(node, mats, 0, 0, 0, mats.crimson));
+  passed(yard, "the guests' chair", 10.55, south - 1.4, 0, (node) => chair(node, mats, 0, 0, 0, mats.crimson));
   stood(yard, "the guests' settle", 8.05, south, NORTH, (node) => settle(node, mats, 1.7));
   stood(yard, 'left till the road is dug', 13.0, south - 0.55, NORTH, leftBehind);
   // --- the hall's wall: a press this side of the door, their cloaks the other ---

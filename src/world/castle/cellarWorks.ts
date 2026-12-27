@@ -4,6 +4,7 @@ import { CELLAR_ROOMS, WELL } from '../../data/castleCellars';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
+import { standing } from '../solids';
 import { brazier } from './armouryPieces';
 import { poleArms } from './armouryWalls';
 import { openBook } from './bound';
@@ -19,7 +20,7 @@ import type { CastleMats } from './mats';
 import { hungOn, passed, stood } from './place';
 import { rushMat } from './rushMat';
 import { keyBoard } from './smallRooms';
-import { barrel, bucket, crate, sack } from './stores';
+import { barrel, bucket, crate, openSack, sack } from './stores';
 import { gateLeaf } from './treasuryPieces';
 import { basket, bent, candle, chamberstick, jug, mug, sconce, vessel } from './wares';
 import { foldedUp } from './woollens';
@@ -84,10 +85,10 @@ export function wellRoom(yard: Yard, shell: FloorShell): void {
   for (const side of [-1, 1]) stood(yard, 'water by', side * 4.5, north + 0.46, 0, (node) => {
     for (const k of [-1, 0, 1]) barrel(node, mats, k * 0.76, 0, 1.05);
   });
-  // (what the tide of the well has been, year by year, cut in the wall)
+  // (what the tide of the well has been, year by year, cut in a board)
   hungOn(shell.sides.north, 'the marks', 0, north, SOUTH, 0, mats, (node) => {
-    board(node, 0.34, 1.5, 0.03, 0, 0.75, 0.015, mats.trim, { ease: 0.01 });
-    for (let k = 0; k < 12; k++) fine(board(node, k % 4 ? 0.1 : 0.2, 0.014, 0.006, k % 4 ? -0.06 : -0.01, 0.84 + k * 0.115, 0.032, mats.iron, { ease: 0.001 }));
+    board(node, 0.34, 1.5, 0.03, 0, 0.75, 0.015, mats.timber, { ease: 0.01 });
+    for (let k = 0; k < 12; k++) fine(board(node, k % 4 ? 0.1 : 0.2, 0.014, 0.006, k % 4 ? -0.06 : -0.01, 0.84 + k * 0.115, 0.032, mats.trim, { ease: 0.001 }));
   });
   for (const x of [-2.05, 2.05]) hungOn(shell.sides.north, 'a sconce', x, north, SOUTH, 0, mats, (node) => sconce(node, mats, 0, 1.75));
   for (const x of [-3.4, 3.4]) hungOn(shell.inner.between, 'a sconce', x, south, NORTH, 0, mats, (node) => sconce(node, mats, 0, 1.75));
@@ -212,7 +213,7 @@ export function gaolersRoom(yard: Yard, shell: FloorShell): void {
   hungOn(shell.sides.north, 'a sconce', 12.3, north, SOUTH, 0, mats, (node) => sconce(node, mats, 0, 1.9));
   stood(yard, 'the records chest', 9.75, north + 0.36, SOUTH, (node) => chest(node, mats, 0, 0, 1.0));
   stood(yard, "the gaoler's bed", 15.35, south - 1.06, NORTH, (node) => cot(node, mats, 'red', true));
-  stood(yard, "the gaoler's locker", 14.35, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
+  stood(yard, "the gaoler's locker", 13.95, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
   stood(yard, 'the brazier', 12.9, south - 0.95, 0, (node) => brazier(node, mats), { one: true });
   hungOn(shell.inner.between, "the gaoler's bills", 11.5, south, NORTH, 0, mats, (node) => poleArms(node, mats, 1.0, ['halberd', 'partisan', 'halberd']));
   hungOn(shell.inner.between, "the gaoler's cloak", west, -7.3, EAST, 0, mats, (node) => cloakPegs(node, mats, 1.1, 1.9, [mats.leather, null, mats.blue]));
@@ -225,7 +226,10 @@ export function cells(yard: Yard, shell: FloorShell): void {
   const { gaol, cellNorth, cellMiddle, cellSouth } = CELLAR_ROOMS;
   // (their gates, the two leaves of each standing open into it)
   for (const room of [cellNorth, cellMiddle, cellSouth]) for (const side of [1, -1] as const) {
-    stood(yard, 'a cell gate', room.west + 0.17, (room.north + room.south) / 2 - side * 0.98, EAST, (node) => gateLeaf(framed(node, 0, 0, 0, side * -Math.PI / 2), mats, 0.84, 1.98, side));
+    // (hung with their wall, or from above they stood by themselves in the air)
+    const gate = hungOn(shell.inner.between, 'a cell gate', room.west + 0.17, (room.north + room.south) / 2 - side * 0.98, EAST, 0, mats,
+      (node) => gateLeaf(framed(node, 0, 0, 0, side * -Math.PI / 2), mats, 0.84, 1.98, side));
+    standing(gate, yard.group, yard.obstacles);
   }
   // --- the passage ---
   stood(yard, 'the waiting bench', gaol.west + 0.26, -1.35, 0, (node) => hallBench(node, mats, 2.0));
@@ -247,11 +251,26 @@ export function cells(yard: Yard, shell: FloorShell): void {
   // --- the middle one: it's dry, so the cook has it ---
   stood(yard, 'the onions', cellMiddle.east, (cellMiddle.north + cellMiddle.south) / 2, WEST, (node) => {
     board(node, 2.3, 0.08, 0.08, 0, 1.92, 0.2, mats.timber);
-    for (const side of [-1, 1]) board(node, 0.09, 1.92, 0.09, side * 1.1, 0, 0.2, mats.timber);
+    for (const side of [-1, 1]) {
+      board(node, 0.09, 1.92, 0.09, side * 1.1, 0, 0.2, mats.timber);
+      board(node, 0.11, 0.08, 0.36, side * 1.1, 0, 0.2, mats.timber, { ease: 0.015 });
+      const brace = framed(node, side * 0.86, 1.62, 0.2);
+      brace.rotation.z = side * 0.72;
+      board(brace, 0.055, 0.6, 0.05, 0, -0.26, 0, mats.timber);
+    }
     for (let k = 0; k < 7; k++) onions(node, mats, -0.93 + k * 0.31, 1.92, 0.2, 9 + (k % 3), k % 3 === 1 ? mats.madder : mats.bread);
   });
-  for (const side of [-1, 1]) stood(yard, 'the baskets', 13.6, side < 0 ? cellMiddle.north + 0.36 : cellMiddle.south - 0.36, 0, (node) => {
-    for (const [k, x] of [-0.75, 0, 0.75].entries()) basket(node, mats, x, 0, 0, k === 1 ? mats.bread : side < 0 ? mats.red : mats.leaf, 1.25);
+  stood(yard, 'the apples', 13.6, cellMiddle.north + 0.38, 0, (node) => {
+    crate(node, mats, -0.95, 0, 0, 0.5, 0.08);
+    basket(framed(node, -0.95, 0.52, 0), mats, 0, 0, 0, mats.red, 0.95);
+    sack(node, mats, -0.32, 0, -0.02, 0.95);
+    openSack(node, mats, 0.27, 0, 0.02, 0.86, mats.bread);
+    barrel(node, mats, 0.95, 0.02, 0.85);
+  });
+  stood(yard, 'the greens', 13.35, cellMiddle.south - 0.38, 0, (node) => {
+    basket(node, mats, -0.62, 0, 0.02, mats.leaf, 1.3);
+    crate(node, mats, 0.05, 0, 0, 0.56, -0.06);
+    sack(node, mats, 0.68, 0, 0, 0.82);
   });
   // --- the south one: brooms and pails ---
   stood(yard, 'the brooms', cellSouth.east, 1.65, WEST, (node) => {

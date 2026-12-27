@@ -1,5 +1,5 @@
-// The views the keep's cellars are pictured from (`npm run castle -- --cellars <view>`), as views.ts' are the ward's and
-// the keep's: a room from one end and (`back`) from the other.
+// The views the keep's cellars are pictured from (`npm run castle -- --cellars <view>`), as views.ts' are the ward's
+// and the keep's: a room from one end and (`back`) from the other.
 import { top, type View } from './views';
 
 /** A view from an eye's height to a spot, wide enough for a room. */

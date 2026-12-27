@@ -11,6 +11,7 @@ import { board, crest, fine, framed, frieze, raked, SECTIONS, stud, trim, turned
 import { add, drum, pole } from './kit';
 import { workbench } from './kitchenPieces';
 import type { CastleMats } from './mats';
+import { coopered } from './stores';
 import { bent, sword, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -212,11 +213,19 @@ export function butt(node: Node, mats: CastleMats): void {
 }
 
 
-/** A cask of arrows, their feathers up. */
+/** An open tub, the straw in it that arrows are stood in at 0.5 m. */
+export function arrowTub(node: Node, mats: CastleMats, x: number, z: number): void {
+  coopered(node, mats, [[0.2, 0], [0.226, 0.2], [0.24, 0.42], [0.236, 0.66]], x, 0, z,
+    { staves: 15, hoops: [0.06, 0.3, 0.58], broad: 0.036, wood: mats.planks, iron: mats.iron });
+  add(node, shapes.lathe([new Vec2(0.219, 0.6), new Vec2(0.219, 0.5), new Vec2(0, 0.52)], 15), mats.straw, x, 0, z);
+}
+
+/** A tub of arrows, their feathers up. */
 export function arrowCask(node: Node, mats: CastleMats, x: number, z: number, count: number): void {
+  arrowTub(node, mats, x, z);
   for (let k = 0; k < count; k++) {
     const angle = k * 2.4, r = Math.sqrt(k / count) * 0.16;
     const [px, pz] = [x + Math.cos(angle) * r, z + Math.sin(angle) * r];
-    arrow(node, mats, V(px, 0.55, pz), V(px + Math.cos(angle) * 0.06, 1.16 + (k % 3) * 0.03, pz + Math.sin(angle) * 0.06), k % 3 ? mats.canvas : mats.blue);
+    arrow(node, mats, V(px, 0.48, pz), V(px + Math.cos(angle) * 0.09, 1.1 + (k % 3) * 0.03, pz + Math.sin(angle) * 0.06), k % 3 ? mats.canvas : mats.blue);
   }
 }

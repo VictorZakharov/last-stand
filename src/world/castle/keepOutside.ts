@@ -223,7 +223,8 @@ function turret(raising: Raising, keep: Node, up: Node, foot: Node, sx: -1 | 1, 
         { x: [-0.25, 0.25], y: [0, KEEP_ROOF + topOver(open) + 1.2], z: [-0.24, 0.24] }, { aloft: true, line: true });
     }
   } else {
-    const over = sx > 0 ? 4.1 : 1.4;
+    // (high enough for the door onto the walk to stand clear of the corbels)
+    const over = sx > 0 ? 4.1 : 2.9;
     const name = `castle keep turret ${sx > 0 ? 'east' : 'west'}`;
     tower(node, framed(risen(raising, keep, name, rounded(r + 0.5, x, z), over + 9), x, 0, z), r, HIGH + over, mats);
     // (its door onto the walk, shut)

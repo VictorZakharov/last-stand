@@ -222,6 +222,9 @@ const FLOWN = [0, 3, 5, 8];
 /** A pennant on a pole `high`, its foot at (x, y, z) of `parent`, turning in the wind. */
 function pennant(parent: Node, { mats, updaters }: Yard, x: number, y: number, z: number, high: number): void {
   pole(parent, new Vec3(x, y, z), new Vec3(x, y + high, z), 0.045, mats.timber, 8);
+  // (the stone it's stepped in, and its iron collar)
+  drum(parent, 0.12, 0.16, 0.18, x, y, z, mats.trim, 12);
+  fine(drum(parent, 0.065, 0.065, 0.09, x, y + 0.17, z, mats.iron, 10));
   fine(add(parent, shapes.sphere(0.09, 10, 8), mats.gold, x, y + high + 0.05, z));
   const flown = new Node();
   flown.position.set(x, y + high - 0.42, z);

@@ -28,7 +28,7 @@ import { bucket, coopered } from './stores';
 import { paradeHarness } from './suits';
 import { cloakRail, dressingTable } from './wardrobe';
 import { basket, candelabrum, casket, chamberstick, CUP, FLASK, jug, vessel } from './wares';
-import { foldedUp, overARail } from './woollens';
+import { foldedUp, HUNG_LINEN, overARail } from './woollens';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -141,6 +141,17 @@ export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
   hungOn(shell.inner.between, 'the tapestry of the tree', east, 5.35, WEST, 0, mats, (node) => tapestry(node, mats, 0, 3.4, 2.0, 1.45, 'tree'));
 }
 
+/** Two steps to the bath, their back at z = 0: treads on two sides sawn to them, a riser set back under each. */
+function bathSteps(node: Node, mats: CastleMats): void {
+  const [wide, thick, rise] = [0.7, 0.03, 0.17];
+  for (const [step, deep] of [[0, 0.46], [1, 0.24]] as const) {
+    const y = step * rise;
+    for (const side of [-1, 1]) board(node, 0.034, rise - thick, deep - 0.03, side * (wide / 2 - 0.05), y, (deep - 0.03) / 2, mats.timber, { ease: 0.008 });
+    fine(board(node, wide - 0.12, rise - thick - 0.03, 0.018, 0, y + 0.03, deep - 0.06, mats.timber, { ease: 0.004 }));
+    board(node, wide, thick, deep, 0, y + rise - thick, deep / 2, mats.planks, { ease: 0.01 });
+  }
+}
+
 /** A bath coopered like a cask and lined with linen, water in it, a step to it and a tray across. */
 function tub(node: Node, mats: CastleMats): void {
   const [half, high] = [0.62, 0.68];
@@ -148,7 +159,8 @@ function tub(node: Node, mats: CastleMats): void {
   bath.scale.x = 1.5;
   coopered(bath, mats, [[half * 0.9, 0], [half * 0.96, high * 0.5], [half, high]], 0, 0, 0,
     { staves: 26, hoops: [0.1, 0.34, 0.58], broad: 0.045, wood: mats.planks, iron: mats.gold, thick: 0.03 });
-  add(bath, shapes.circle(half * 0.95, 34).rotateX(-Math.PI / 2), mats.pool, 0, high - 0.16, 0);
+  // (no lower than its staves are lined, or the floor showed between)
+  add(bath, shapes.circle(half * 0.95, 34).rotateX(-Math.PI / 2), mats.pool, 0, high - 0.09, 0);
   // (its linen, hung over the rim in shallow scallops)
   const lining = shapes.cylinder(half + 0.02, half + 0.035, 0.17, 72, 1, true);
   const { position } = lining.attributes;
@@ -159,7 +171,7 @@ function tub(node: Node, mats: CastleMats): void {
   lining.computeVertexNormals();
   add(bath, lining, mats.canvas, 0, high - 0.065, 0);
   add(bath, shapes.torus(half - 0.005, 0.03, 7, 48).rotateX(Math.PI / 2), mats.canvas, 0, high + 0.012, 0);
-  for (const [y, deep] of [[0, 0.44], [0.17, 0.24]] as const) board(node, 0.7, 0.17, deep, 0.1, y, half + deep / 2 + 0.03, mats.timber, { ease: 0.012 });
+  bathSteps(framed(node, 0.1, 0, half + 0.03), mats);
   const tray = framed(node, -0.42, high + 0.042, 0);
   board(tray, 0.3, 0.024, half * 2 + 0.16, 0, 0, 0, mats.timber);
   vessel(tray, FLASK.map(([r, y]) => [r * 0.8, y * 0.8] as const), 0.02, 0.024, -0.2, mats.glazed, 14);
@@ -228,7 +240,7 @@ export function bathRoom(yard: Yard, shell: FloorShell): void {
       board(node, 0.05, 0.05, 0.42, side * 0.52, 0, 0, mats.timber);
     }
     pole(node, V(-0.55, 0.96, 0), V(0.55, 0.96, 0), 0.018, mats.timber, 8);
-    overARail(node, mats.canvas, 0.96, 0, 0.02, { wide: 0.8, front: 0.66, back: 0.5, folds: 4, deep: 0.022, seed: 9, shaded: false });
+    overARail(node, mats.woollen, 0.96, 0, 0.02, { wide: 0.8, front: 0.66, back: 0.5, folds: 4, deep: 0.034, seed: 9, patch: HUNG_LINEN });
   });
   stood(yard, 'the towels', west, 9.75, EAST, (node) => rack(node, mats, 1.7, 0.44, [0.3, 0.8, 1.3], (y, shelf) => {
     for (let k = 0; k < 3; k++) foldedUp(node, mats, 'linen', 0.42, 0.32, 0.16 + ((k + shelf) % 2) * 0.06, 4, (k - 1) * 0.5, y, 0.23, 0);

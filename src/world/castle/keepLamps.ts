@@ -30,7 +30,8 @@ const HUNG: Record<Exclude<KeepRoomId, 'hall'>, { at: readonly [number, number];
   guardRoom: { at: [8.9, -0.6], small: true },
   guests: { at: [10.9, 10.15] },
   kitchen: { at: [-10.2, 6.8] },
-  linenPassage: { at: [-10.9, 11.0], small: true },
+  // (off the window: a metre from it, its glass burned white)
+  linenPassage: { at: [-12.0, 10.55], small: true },
   muniments: { at: [KEEP_PLACES.desk[0] - 0.32, KEEP_PLACES.desk[1] - 0.24] },
   pages: { at: [-10.6, 7.4], small: true },
   pantry: { at: [-12.7, -0.9], small: true },

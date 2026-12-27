@@ -74,7 +74,9 @@ export function keepStands(part: KeepPart): Stand[] {
   const { rooms, doors: ways }: FloorPlan = PLANS[part];
   const stands = rooms.flatMap((room) => inRoom(part, room));
   const missing = rooms.filter(({ id }) => !stands.some(({ name }) => name.endsWith(` ${id}`)));
-  if (missing.length) throw new Error(`lab: castlecamera: nowhere to stand in the ${missing.map(({ id }) => id).join(', ')}`);
+  if (missing.length) {
+    throw new Error(`lab: castlecamera: nowhere to stand in the ${missing.map(({ id }) => id).join(', ')}`);
+  }
   const doors = ways.map(({ x, z, up, rooms: [one, other] }) => (
     { name: `in the doorway of the ${one} and the ${other}`, x, z, floor: floorOf(up) }
   ));
