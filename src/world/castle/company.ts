@@ -33,7 +33,7 @@ import { Orders } from './orders';
 import { Register } from './register';
 import { Routine } from './routine';
 import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
-import { NAPKIN } from './serving';
+import { HallService, NAPKIN, PITCHER } from './serving';
 import { SwordWork } from './swordWork';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { YOKE } from './yoke';
@@ -83,6 +83,7 @@ class Walker {
   private readonly kettle?: Kettle;
   private readonly register?: Register;
   private readonly sword?: SwordWork;
+  private readonly service?: HallService;
   private detour: Stop[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -104,6 +105,7 @@ class Walker {
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'chronicler') this.register = new Register(body, built.group);
     if (id === 'quartermaster') this.sword = new SwordWork(body);
+    if (id === 'page' && !up) this.service = new HallService(body, built.group);
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
       this.kettle = new Kettle(built.group, built.mats);
@@ -211,7 +213,7 @@ class Walker {
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
     const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
-      || this.register?.occupied || this.orders?.occupied;
+      || this.register?.occupied || this.orders?.occupied || this.service?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
@@ -349,6 +351,7 @@ class Walker {
     const baking = this.bread?.reach(body, routine, doing, dt);
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
     const orders = this.shift === 'work' && this.orders?.reach(body, routine, doing);
+    const serving = this.shift === 'work' && this.service?.reach(body, routine, doing);
     if (atDesk) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
@@ -364,6 +367,7 @@ class Walker {
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
+    if (serving) this.service!.pour(body, routine.u);
     if (this.shift === 'work') this.sword?.hands(body);
     if (speaks) this.tellWhere();
   }
@@ -443,7 +447,6 @@ class Walker {
 
 /** The gardener, page and carrier still have their hands full on the way to the next stop. */
 const SHEARS = { left: new Vec3(0.1, 1.04, 0.29), right: new Vec3(-0.1, 1.04, 0.29) };
-const PITCHER = new Vec3(0.29, 1.07, 0.21);
 
 /** Those of the castle's folk who are in one place. */
 export class Company {

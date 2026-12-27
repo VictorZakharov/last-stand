@@ -1,12 +1,15 @@
 // What the page serves with: a silver pitcher with a poured lip and a scrolled handle, and the napkin over his free arm.
+import { SERVING_CUP } from '../../data/castleKeep';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TAU } from '../../util';
+import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { clamp, smooth, TAU } from '../../util';
 import { Laid } from './eased';
-import type { Body } from './folk';
+import type { Body, Doing } from './folk';
 import { fine } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
+import type { Routine } from './routine';
 import { bent, vessel, type Profile } from './wares';
 
 /** how often the linen's weave repeats (a metre) */
@@ -15,12 +18,13 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** where his right wrist is with the napkin over it: across his waist, out of the pitcher's way (his own frame, m) */
 export const NAPKIN = V(-0.06, 1.12, 0.25);
+export const PITCHER = V(0.35, 1.115, 0.135);
 /** the pitcher's middle, before the hand that has its handle (m) */
 const BELLY = 0.1;
 /** how far off the forearm's bone the napkin lies, over his sleeve (m) */
 const REST = 0.066;
 
-/** The pitcher, its handle's upright on `jug`'s own y: a foot, a belly, a neck, its lip drawn out to pour at (0, 0.13, 0.16). */
+/** The pitcher with the handle upright along Y and a pinched lip projecting beyond its rim. */
 export function pitcher(jug: Node, mats: CastleMats): void {
   const outside: Profile = [
     [0, -0.12], [0.05, -0.12], [0.054, -0.112], [0.04, -0.1], [0.044, -0.092], [0.07, -0.072], [0.084, -0.04], [0.085, -0.01],
@@ -42,6 +46,86 @@ export function pitcher(jug: Node, mats: CastleMats): void {
   bent(jug, [V(0, 0.078, 0.052), V(0, 0.082, 0.022), V(0, 0.056, 0.002), V(0, 0.018, 0), V(0, -0.03, 0.002), V(0, -0.052, 0.014), V(0, -0.046, 0.026)],
     0.0088, mats.pewter, 22, 8);
   fine(add(jug, shapes.sphere(0.011, 9, 7), mats.gold, 0, 0.087, 0.016)).scale.set(1, 0.6, 1.3);
+}
+
+const ease = (n: number) => smooth(clamp(n, 0, 1));
+const up = V(0, 1, 0), across = V(1, 0, 0), elbow = V(0.3, 0.36, 1);
+const north = new Quat().setFromAxisAngle(up, Math.PI);
+export const SPOUT = V(0, 0.136, BELLY + 0.072);
+
+/** Aim the pitcher from its actual lip. Leave each cup full and just check it on later rounds. */
+export class HallService {
+  private readonly jug: Node;
+  private readonly stream: Node;
+  private readonly cups: Node[];
+  private cup?: Node;
+  private filling = false;
+  private readonly aim = new Vec3();
+  private readonly axis = new Vec3();
+  private readonly grip = new Vec3();
+  private readonly offset = new Vec3();
+  private readonly rotate = new Quat();
+  private readonly lip = new Vec3();
+  private readonly water = new Vec3();
+  occupied = false;
+
+  constructor(body: Body, room: Node) {
+    this.jug = body.root.getObjectByName('serving pitcher')!;
+    this.stream = body.root.getObjectByName('pouring water')!;
+    this.cups = ['west', 'east'].map(side => room.getObjectByName(side + ' cup')!);
+  }
+
+  reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
+    this.occupied = false;
+    if (action !== 'serve') {
+      this.cup = undefined;
+      return false;
+    }
+    if (!this.cup) {
+      this.cup = this.cups[Number(body.root.position.x > 0)];
+      this.filling = this.cup.position.y < SERVING_CUP.level - 0.003;
+    }
+    const { axis, aim, offset, grip, rotate } = this;
+    const out = ease(u / 0.21) * ease((1 - u) / 0.21);
+    const tilt = (this.filling ? 1.235 : 0.22) * ease((u - 0.14) / 0.2) * ease((0.86 - u) / 0.2);
+    this.occupied = this.filling && u < 0.82;
+    this.cup.getWorldPosition(aim);
+    doing.look = aim;
+    doing.lean = 0.08 + out * (this.filling ? 0.245 : 0.16);
+    doing.turn = 0.05 * out;
+    // The page stands at the south end. Turn the spout away from him before tipping it.
+    rotate.setFromAxisAngle(across, tilt).premultiply(north);
+    axis.copy(up).applyQuaternion(rotate);
+    fistReach(body.hands.L, axis, elbow, 0.013, offset);
+    grip.copy(SPOUT).applyQuaternion(rotate).multiplyScalar(-body.root.scale.y).add(aim).sub(offset);
+    grip.y += SERVING_CUP.level - aim.y + 0.093 + 0.205 * (1 - tilt / 1.235);
+    grip.z += 0.008;
+    doing.left!.lerp(body.root.worldToLocal(grip), out);
+    doing.left!.y += 0.063 * Math.sin(Math.PI * out);
+    doing.gripped = true;
+    return true;
+  }
+
+  pour(body: Body, u: number): void {
+    const { axis, jug, stream, water, lip, cup } = this;
+    body.j.handL.getWorldQuaternion(jug.quaternion).invert().multiply(this.rotate);
+    hold(body.hands.L, axis, 0.013, elbow);
+    seatHeld(body.hands.L, jug, 0.013);
+    if (!cup || !this.filling || u < 0.3) return;
+    const fraction = ease((u - 0.3) / 0.4);
+    cup.position.y = SERVING_CUP.level - 0.045 * (1 - fraction);
+    // Match the taper of the silver bowl, then the much shallower flare up to the rim.
+    const high = cup.position.y - 0.85;
+    cup.scale.setScalar(high < 0.085 ? 0.054 * (high - 0.06) / 0.025 : 0.054 + 0.005 * (high - 0.085) / 0.036);
+    if (u >= 0.7) return;
+    body.root.worldToLocal(jug.localToWorld(lip.copy(SPOUT)));
+    body.root.worldToLocal(cup.getWorldPosition(water));
+    stream.visible = true;
+    stream.position.copy(lip).lerp(water, 0.5);
+    const radius = ease((u - 0.3) / 0.048) * ease((0.7 - u) / 0.048);
+    stream.scale.set(radius, lip.distanceTo(water), radius);
+    stream.quaternion.setFromUnitVectors(up, lip.sub(water).normalize());
+  }
 }
 
 /** A napkin over his right forearm, hanging straight down before and behind it: call what's given once he's posed. */

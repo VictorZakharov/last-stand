@@ -4,6 +4,7 @@ import { SERVING_CUP } from '../../data/castleKeep';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
+import { keepApart } from '../rooms';
 import { glove } from './clothing';
 import { newOutline, quatrefoil, sawnOut } from './eased';
 import { cheese, fruitBowl, loaf } from './food';
@@ -105,7 +106,14 @@ export function hallTable(node: Node, mats: CastleMats, long: number, seed: numb
     const rim = level - TOP + 0.004;
     vessel(node, [[0, 0], [0.04, 0], [0.041, 0.008], [0.019, 0.02], [0.017, 0.032], [0.05, 0.052], [0.062, 0.085], [radius, rim], [radius - 0.006, rim],
       [0.054, 0.085], [0, 0.06]], side * x, TOP, z, mats.pewter, 16);
-    fine(add(node, shapes.circle(radius - 0.004, 16).rotateX(-Math.PI / 2), mats.crimson, side * x, level, z));
+    const drink = fine(add(node, shapes.circle(1, 16).rotateX(-Math.PI / 2), side < 0 ? mats.pool : mats.crimson, side * x, level, z));
+    drink.scale.setScalar(radius - 0.007);
+    if (side < 0) {
+      drink.name = node.position.x < 0 ? 'west cup' : 'east cup';
+      drink.position.y = level - 0.045;
+      drink.scale.setScalar(0.026);
+      keepApart(drink);
+    }
   }
   const down = [-2.35, -1.55, -0.72, 0, 0.78, 1.5, 2.4];
   down.forEach((along, k) => {

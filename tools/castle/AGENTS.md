@@ -70,6 +70,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `rounds.ts` checks each keep work route against the circles on its own floor, including the way home.
   The player can walk every metre of a room while a worker cuts through a table. Verify the actual visit
   to every corner in `motionCheck.ts` as well as the clearance of the route in the data.
+- `service.ts` samples the first 4.5 seconds of `motion` too, since that's when he fills the west cup.
+  Follow the outermost vertex above the neck. The belly extends further forward than the spout.
+  Check the pitcher mesh against the cup on approach, and return to the filled cup without overflowing it.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

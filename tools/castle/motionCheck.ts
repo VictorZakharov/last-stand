@@ -14,6 +14,8 @@ import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
 import { swordWork } from './armour';
 import { paperwork } from './chancery';
+import { hallService } from './service';
+import { SPOUT } from '../../src/world/castle/serving';
 import { clearance } from './blade';
 import { breadWork } from './bread';
 import { Gestures } from './gestures';
@@ -292,6 +294,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const grain = new Mat4();
   let sprinkled = 0, scooped = 0, nearestSalt = Infinity, reachSalt = 0;
   const grooming = inside ? null : new Grooming(room.group);
+  const service = inside ? hallService(room.group) : null;
   const hammer = inside ? null : named('hammer head');
   const jaws = inside ? null : named('smith tongs');
   const shearing = inside ? [] : everyNamed('shears blade', 2);
@@ -323,6 +326,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   for (let frame = 0; frame < (inside ? 135 : 225); frame++) {
     run(STEP);
+    service?.sample();
     if (frame < 90) {
       for (const { node, resting, at } of fixed) {
         raised = Math.max(raised, node.worldToLocal(resting.getWorldPosition(wristAt)).y);
@@ -351,7 +355,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       const lip = pitcher!.localToWorld(new Vec3(0, 0.13, 0.1));
       record('pitcher lip', lip.y);
       record('pitcher reach', lip.z);
-      const rim = pitcher!.localToWorld(new Vec3(0, 0.13, 0.16));
+      const rim = pitcher!.localToWorld(SPOUT.clone());
       if (rim.y < lip.y - 0.047) {
         const [x, z] = KEEP_PLACES.tableWest;
         record('pitcher over cup', Math.hypot(rim.x - (x - SERVING_CUP.x), rim.z - (z + SERVING_CUP.z)));
@@ -529,6 +533,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     const action = work.userData.action;
     if (inside) {
       laundry!.sample();
+      service!.sample();
       if (writing) writing.sample();
       bread!.sample();
       if (action === 'season' && work.userData.phase > 0.2 && work.userData.phase < 0.3) {
@@ -658,6 +663,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   faults.push(...incorrect);
   laundry?.report(measured, faults);
+  service?.report(measured, faults);
   if (writing) writing.report(measured, faults);
   bread?.report(measured, faults);
   sword?.report(measured, faults);

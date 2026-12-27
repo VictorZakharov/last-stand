@@ -31,6 +31,7 @@ import { checkPlace, type Checked, type Half } from './checks';
 import { instanceSets, placeCounts } from './counts';
 import { cullCheck, type Culled } from './cullCheck';
 import { grooming } from './grooming';
+import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
@@ -379,7 +380,7 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  armour, chancery, culls, fewer, grooming, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
+  armour, chancery, culls, fewer, grooming, service, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

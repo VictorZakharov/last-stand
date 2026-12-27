@@ -1,12 +1,11 @@
 // What the castle's folk do at each stop of their day (data/castle.ts `Deed`): where their hands go and how they lean,
 // a moment at a time, and the tools in their hands. A hand's place is in the body's own frame: x to its left, z ahead.
 import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
-import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
 import { Mat4, mergeGeometries, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
-import { damp, TAU } from '../../util';
+import { damp } from '../../util';
 import { turningLeaf } from './bound';
 import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD } from './fist';
@@ -14,7 +13,7 @@ import type { Body, Doing } from './folk';
 import { beltTools, brushGrip, padGrip } from './groom';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
-import { napkin, NAPKIN, pitcher } from './serving';
+import { napkin, NAPKIN, pitcher, PITCHER } from './serving';
 import { tongsOf } from './smithTools';
 import { bent, blade, shield as paintedShield } from './wares';
 import { yoke } from './yoke';
@@ -83,11 +82,9 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.left = left.set(0.21, LINEN, 0.46);
     doing.right = right.set(-0.22, LINEN, 0.45);
   } else if (deed === 'lay') {
-    // The pitcher tipped over the waiting cup.
-    const down = 0.5 - 0.5 * Math.cos((t % 2.4) / 2.4 * TAU);
-    doing.lean = 0.12 + 0.2 * down;
+    // The spout follows the cup after the base pose is set.
     doing.right = right.copy(NAPKIN);
-    doing.left = left.set(0.302 + 0.015 * down, 1.12 + 0.12 * down, 0.31 + 0.106 * down);
+    doing.left = left.copy(PITCHER);
   } else if (deed === 'polish') {
     // (the cloth run up the blade and back)
     const along = Math.sin(t * 2.7);
@@ -374,30 +371,13 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     stream.name = 'pouring water';
     stream.visible = false;
     stream.castShadow = false;
-    const lip = new Vec3(), water = new Vec3(), up = V(0, 1, 0);
     const level = guide(body, hands.L, jug, 0.013);
     jug.name = 'serving pitcher';
-    let tilt = 0;
-    return (_t, _speed, deed, dt, { action }) => {
+    return (_t, _speed, _deed, _dt, { action }) => {
       jug.visible = !upper || action === 'toast';
       stream.visible = false;
       cloth(jug.visible);
-      if (!jug.visible) { tilt = 0; return; }
-      const lift = body.root.worldToLocal(j.handL.getWorldPosition(aim)).y - 1.12;
-      tilt = damp(tilt, deed === 'lay' ? 1.24 * Math.max(0, Math.min(1, lift / 0.12)) : 0, 13, dt);
-      level(0, Math.cos(tilt), Math.sin(tilt));
-      if (deed !== 'lay' || tilt < 0.93) return;
-      const [x, z] = body.root.position.x < 0 ? KEEP_PLACES.tableWest : KEEP_PLACES.tableEast;
-      jug.localToWorld(lip.set(0, 0.13, 0.16));
-      water.set(x - SERVING_CUP.x, SERVING_CUP.level, z + SERVING_CUP.z);
-      if (Math.hypot(lip.x - water.x, lip.z - water.z) > SERVING_CUP.radius) return;
-      body.root.worldToLocal(lip);
-      body.root.worldToLocal(water);
-      stream.visible = true;
-      stream.position.copy(lip).lerp(water, 0.5);
-      const radius = Math.min(1, (tilt - 0.93) * 6 + 0.2);
-      stream.scale.set(radius, lip.distanceTo(water), radius);
-      stream.quaternion.setFromUnitVectors(up, lip.sub(water).normalize());
+      if (jug.visible && action !== 'serve') level(0, 1, 0);
     };
   } else if (id === 'stablehand') {
     const brush = gripped(j.handR, hands.R, 0.016, 1.5);
