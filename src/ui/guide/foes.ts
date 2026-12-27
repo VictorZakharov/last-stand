@@ -129,10 +129,18 @@ function bossWavesOf(biome: BiomeId, id: EnemyId): number[] {
   return waves;
 }
 
+/** A special encounter can interrupt the usual rotation. Only promise a fixed interval when it holds. */
+function returnsOn(waves: number[]): string {
+  if (waves.length < 2) return '';
+  const gap = waves[1] - waves[0];
+  if (waves.every((wave, i) => wave === waves[0] + i * gap)) return `then every ${gap} waves`;
+  return 'next on ' + waves.slice(1, 4).join(', ');
+}
+
 /** When a boss comes: its first boss wave, then how often it comes again. */
 function comes(foe: Foe): [string, string] {
-  const [first, next] = bossWavesOf(foe.biome, foe.id);
-  const again = next ? `then every ${next - first} waves` : 'once';
+  const waves = bossWavesOf(foe.biome, foe.id);
+  const first = waves[0], again = returnsOn(waves) || 'once';
   const beside = foe.guards ? `, guarding ${ENEMIES[foe.guards].name}` : '';
   return [`wave ${first}`, `${again}${beside}· ${BIOMES[foe.biome].title}`];
 }
@@ -143,9 +151,10 @@ function comes(foe: Foe): [string, string] {
 export function bossComesIn(id: EnemyId): string | null {
   const met = metAt(id);
   if (!met) return null;
-  const [first, next] = bossWavesOf(met.biome, id);
+  const waves = bossWavesOf(met.biome, id);
+  const first = waves[0], next = returnsOn(waves);
   if (!first) return null;
-  const again = next ? `, then every ${next - first} waves` : '';
+  const again = next ? ', ' + next : '';
   const beside = met.guards ? `, guarding ${ENEMIES[met.guards].name}` : '';
   return `${BIOMES[met.biome].title}, wave ${first}${again}${beside}`;
 }

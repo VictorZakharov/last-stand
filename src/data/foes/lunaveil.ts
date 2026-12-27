@@ -27,5 +27,6 @@ export const FOES: FoeFile = {
       weaknesses: ['Each ring stays where you were when it appeared.', 'Her exposed heart takes extra damage after the last echo.'],
       beat: ['Walk across her line of fire. Keep moving until the last ring bursts.', 'Use the golden glow to time your strongest attack.', 'Pick off the Sporecallers before she can call another brood.'],
     },
+    trophy: { name: 'The Moonwing Brooch', plaque: 'Lunaveil', kind: 'cabinet', place: 'shelf-middle-right', colour: 0x278e86, trim: 0xffc76b },
   },
 };
