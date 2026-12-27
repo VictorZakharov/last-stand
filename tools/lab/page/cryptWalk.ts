@@ -176,8 +176,11 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
       const ahead = wait.filter(r => !r.built);
       if (ahead.length) lines.push(summary('until Crypt built', ahead));
       const slow = turns.sort((a, b) => b.ms - a.ms);
-      if (!slow.some(t => t.part === 'crypt') || !slow.some(t => t.part !== 'crypt')) problems.push('missing arena or foe build');
-      lines.push(`  slowest fight steps (ms): ${slow.slice(0, 14).map(t => `${t.part} ${t.step} ${t.ms.toFixed(2)}`).join(', ')}`);
+      if (!slow.some(t => t.part === 'crypt') || !slow.some(t => t.part !== 'crypt')) {
+        problems.push('missing arena or foe build');
+      }
+      const worst = slow.slice(0, 14).map(t => `${t.part} ${t.step} ${t.ms.toFixed(2)}`);
+      lines.push(`  slowest fight steps (ms): ${worst.join(', ')}`);
       lines.push(summary('remaining work', wait.filter(r => r.built)));
       if (quiet < QUIET) {
         const jobs = queuedBehind().join(', ');

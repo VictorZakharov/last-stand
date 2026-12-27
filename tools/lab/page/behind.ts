@@ -288,8 +288,8 @@ async function firstDraw(lab: Lab) {
     const draw = lastFrameParts().find(p => p.name === 'render: drawn (Rust)');
     if (!draw) throw new Error('lab: behind: the full village render was not timed');
     const outside = draw.ms - stats.placeMs - stats.walkMs - stats.engineMs;
-    const render = `place ${stats.placeMs.toFixed(1)}, writes ${stats.walkMs.toFixed(1)}, engine ${stats.engineMs.toFixed(1)}, `
-      + `other (includes doorways) ${outside.toFixed(1)}`;
+    const render = `place ${stats.placeMs.toFixed(1)}, writes ${stats.walkMs.toFixed(1)}, `
+      + `engine ${stats.engineMs.toFixed(1)}, other (includes doorways) ${outside.toFixed(1)}`;
     const bytes = HANDED.bytes - before;
     const hero = G.player.heroAsOne;
     if (hall.hallOpen() || !hero.merged || !heroCastersOf(G.player.obj).length) {
@@ -412,10 +412,12 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
       }
       if (!hall.hallOpen()) throw new Error('lab: behind: focusing an empty plinth chose the hero');
       const built = Player.built - before;
-      const line = `one E at the dais (${cached ? 'cached' : 'cold row'}): screen open in first frame (${Math.round(opened)} ms), `
-        + `${built} built, ${missing.length} silhouettes, ${rises} rises over ${frames} frames, ${Math.round(realNow() - began)} ms to complete row`;
+      const line = `one E at the dais (${cached ? 'cached' : 'cold row'}): screen open in first frame `
+        + `(${Math.round(opened)} ms), ${built} built, ${missing.length} silhouettes, `
+        + `${rises} rises over ${frames} frames, ${Math.round(realNow() - began)} ms to complete row`;
       lines.push(line);
-      const passed = cached ? !built && !frames && !missing.length : built > 0 && missing.length > 0 && (rises < 2) === canary;
+      const passed = cached ? !built && !frames && !missing.length
+        : built > 0 && missing.length > 0 && (rises < 2) === canary;
       if (!passed) problems.push(line);
       await lab.step(3);
       await lab.step(1, () => ({ keys: ['e'] }));
@@ -473,7 +475,8 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     const problems = fresh === canary ? [] : [choice];
     if (rendered) problems.push(menu[0]);
     const wait = await hallWait(lab, canary);
-    return { text: [choice, ...costOfChoice(picked), ...menu, ...wait.lines].join('\n'), problems: [...problems, ...wait.problems] };
+    const text = [choice, ...costOfChoice(picked), ...menu, ...wait.lines].join('\n');
+    return { text, problems: [...problems, ...wait.problems] };
   }
   // (the canary's: the guide's pictures started with the guide never opened, as the lobby started them before)
   if (canary) startPortraits();
