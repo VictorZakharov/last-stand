@@ -828,9 +828,10 @@ export class Player {
   unstowed(equipped: Profile['equipped']): void {
     this.activateLights();
     G.scene.add(this.obj);
-    this.recomputeStats(equipped);
+    // takeSpareHero checked the exact gear and detail. Stats and key bindings can still have changed.
+    this.recomputeStats(equipped, true);
     this.reset();
-    if (this.local) this.setColour(ownColour());
+    if (this.local && this.colour !== ownColour()) this.setColour(ownColour());
     this.heroAsOne.resume();
   }
 
@@ -864,7 +865,7 @@ export class Player {
   }
 
   /** Take the character out of the scene (switching class in the lobby). */
-  dispose(retire?: (release: () => void) => void): void {
+  dispose(retire?: (release: () => void, root: Node) => void): void {
     this.chair.letGo();
     this.apart?.dispose();
     this.apart = null;
@@ -876,7 +877,7 @@ export class Player {
     // Drop gameplay state immediately. A hall swap can release the hidden scene nodes after the first draw.
     if (retire) {
       this.show(false);
-      retire(() => this.releaseModel());
+      retire(() => this.releaseModel(), this.obj);
     } else this.releaseModel();
   }
 
@@ -953,7 +954,7 @@ export class Player {
     return alt ? formed(this, this.known.get(alt) ?? null) : null;
   }
 
-  recomputeStats(equipped: Profile['equipped']): void {
+  recomputeStats(equipped: Profile['equipped'], alreadyWorn = false): void {
     const prevLifePct = this.stats ? this.life / this.stats.maxLife : 1;
     this.equipped = equipped;
     this.stats = computeStats(this.cls.base, this.gearless ? {} : equipped);
@@ -972,8 +973,10 @@ export class Player {
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();
     this.giantHands = false;
-    this.model.setGear?.(this.drawnGear);
-    this.heroAsOne.invalidate();
+    if (!alreadyWorn) {
+      this.model.setGear?.(this.drawnGear);
+      this.heroAsOne.invalidate();
+    }
     this.life = this.stats.maxLife * prevLifePct;
   }
 

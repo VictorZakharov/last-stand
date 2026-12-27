@@ -32,3 +32,6 @@ export function drawLobbyPanels(): void {
 
 /** The lobby's panel, once it's drawn (the lab reads it). */
 export const lobbyPanel = (): Panel | null => lobby?.panel ?? null;
+
+/** Keep the outfit's measured boxes while the selection hall covers the village. */
+export const prepareBag = (): void => lobby?.prepareHidden();

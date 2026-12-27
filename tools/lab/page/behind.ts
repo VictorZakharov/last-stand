@@ -11,6 +11,7 @@ import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
 import { RUST } from '../../../src/engine';
 import { timeCalls } from './timing';
 import { CLASS_IDS } from '../../../src/data/classes/index';
+import { YARD_DUMMIES } from '../../../src/data/village';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
@@ -284,6 +285,7 @@ const LISTS_MOST = 0.5 * MIB;
 
 /** Draw the choice itself. A prepared Player can still merge and upload his whole body on this frame. */
 async function firstDraw(lab: Lab) {
+  const outgoing = G.player.obj;
   const drawing = lab.drawing;
   const geometryId = Geometries.prototype.geometryId;
   const seen = new Set<Geometry>();
@@ -346,6 +348,7 @@ async function firstDraw(lab: Lab) {
       + `engine ${stats.engineMs.toFixed(1)}, other (includes doorways) ${outside.toFixed(1)}`;
     const bytes = HANDED.bytes - before;
     const hero = G.player.heroAsOne;
+    if (outgoing.parent && outgoing.visible) throw new Error('lab: behind: both heroes visible on Enter');
     if (hall.hallOpen() || !hero.merged || !heroCastersOf(G.player.obj).length) {
       throw new Error('lab: behind: the chosen hero was not drawn merged with shadows on his first frame');
     }
@@ -376,13 +379,18 @@ async function builtByChoosing(lab: Lab, canary: boolean, mode: Choice = 'stress
   if (canary) hall.dropSpareHeroes();
   const lights = heroLights();
   const compiled = PIPELINES.made;
+  if (G.enemies.some(e => e.def.dummy)) throw new Error('lab: behind: a dummy was active inside the hall');
   const { picked, menu, rendered } = await watchMenu(lab, mode);
-  if (outgoing.parent) throw new Error('lab: behind: the previous hero stayed attached after the swap');
+  const yard = G.enemies.filter(e => e.def.dummy);
+  if (yard.length !== YARD_DUMMIES.length || yard.some(e => !e.obj.visible || e.obj.parent !== G.scene || !e.meter)) {
+    throw new Error('lab: behind: missing training dummy or meter after the swap');
+  }
   const choosing = Player.built - chose;
   if (lights.staff.parent !== G.scene || lights.hand.parent !== G.scene) {
     throw new Error('lab: behind: choosing a cached hero detached the shared lights and changed shader variants');
   }
   await lab.step(SETTLE);
+  if (outgoing.parent) throw new Error('lab: behind: the previous hero stayed attached after the swap');
   if (hall.hallOpen()) throw new Error('lab: behind: Enter never chose a hero');
   if (G.player.cls.id !== CLASS_IDS[target]) throw new Error('lab: behind: the wrong hero was chosen');
   const drawing = lab.drawing;

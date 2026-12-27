@@ -15,6 +15,45 @@ const QUICK_FRAME_MS = 1000 / 144;
 /** the frames in which it can show that: the first few after the boot are slow on any page */
 const TRIED_FRAMES = 8;
 
+/** One deadline shared by both lobby builders, after input, simulation and drawing. A refresh
+ *  missed by the renderer never buys extra time for the queue. On persistently slower devices,
+ *  allow a single millisecond every fourth busy frame (the queue's 0.25 ms minimum on average).
+ *  This also pays down an indivisible piece's debt, so the plinths can't stall indefinitely. */
+export class LobbyPace {
+  private busy = 0;
+  private opening = 0;
+  private deadline = 0;
+  private start = 0;
+  private progress = false;
+
+  begin(start: number, drawn: number): number {
+    this.start = start;
+    this.deadline = start + 1000 / 60;
+    const busy = this.deadline - drawn < 0.25;
+    this.busy = busy ? this.busy + 1 : 0;
+    this.progress = this.busy >= 4;
+    if (this.progress) {
+      this.busy = 0;
+      this.deadline = drawn + 1;
+    } else if (busy) this.deadline = drawn;
+    return this.deadline - drawn;
+  }
+
+  /** Time left after the plinths. In the first seconds leave a fast display room to present. */
+  remaining(now: number, opening: boolean): number {
+    const left = this.deadline - now;
+    if (left < 0.25) return 0;
+    if (!opening || this.progress) {
+      this.opening = 0;
+      return left;
+    }
+    const fast = this.start + 1000 / 144 - 0.5 - now;
+    if (fast < 0.25 && ++this.opening < 4) return 0;
+    this.opening = 0;
+    return Math.min(left, Math.max(0.25, fast));
+  }
+}
+
 /** Where a slice of the row is built: what's already up. */
 export interface RowMoment {
   /** the hero in focus stands on his plinth */

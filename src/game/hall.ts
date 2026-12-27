@@ -9,7 +9,8 @@ import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { Player } from '../entities/player';
 import { loadProfile, peekProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
-import { clearEnemies } from '../entities/enemy';
+import { clearEnemies, Enemy } from '../entities/enemy';
+import { enterEnemy } from '../entities/spawner';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
 import { flash, release, type LightSlot } from '../fx/lights';
@@ -28,7 +29,7 @@ import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { headFor, headReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
-import { HALL, TERRACE } from '../data/village';
+import { HALL, TERRACE, YARD_DUMMIES, YARD_DUMMY_FACING } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
@@ -196,6 +197,7 @@ const daisPace = new RowPace();
 /** what the last slices took past their share (ms), paid back by the frames after: a hero's piece can take 10 to 20 ms
  *  where a 144 Hz frame's share is 1.5, and one every frame held the village's first seconds at 65 FPS */
 let daisOwed = 0;
+let requestedDais: string | undefined;
 
 /** Whether a hero for the village's plinths is still being built: the queue behind the lobby waits for him. */
 export const daisBuilding = (): boolean => !!nextDisplay();
@@ -208,7 +210,17 @@ export function prepareDais(near: boolean, dt: number): void {
   const id = nextDisplay(near);
   if (!id) return;
   daisPace.waited(dt * 1000, { focused: true, covered: false, booting: false });
-  const ms = daisBudget(daisPace.sliceMs);
+  requestedDais = id;
+}
+
+/** The render can cost more than the entire allowance. Consume only the last request, once
+ *  per drawn frame, even when network catch-up advanced the village several times. */
+export function buildDaisAfterDraw(room: number): void {
+  const id = requestedDais;
+  requestedDais = undefined;
+  if (!id || hallOpen() || loadingRow || leaving.length || kept.has(id)) return;
+  const ms = Math.min(room, daisBudget(daisPace.sliceMs));
+  if (ms <= 0) return;
   if (daisOwed > 0) {
     daisOwed -= ms;
     return;
@@ -771,7 +783,8 @@ export function takeSpareHero(id: string, profile: Profile): Player | null {
     return null;
   }
   spare.player.unstowed(profile.equipped);
-  spare.player.setHair(profileLook(profile).hair);
+  const hair = profileLook(profile).hair;
+  if (spare.player.heroLook.hair !== hair) spare.player.setHair(hair);
   return spare.player;
 }
 
@@ -917,22 +930,57 @@ function retireRow(): void {
   player.obj.visible = true;
 }
 let justClosed = false;
-const retired: (() => void)[] = [];
+const retired: { release: () => void; nodes?: Generator<void> }[] = [];
+
+// A new practice session needs fresh meters and bodies. Construct one at a time behind the hall.
+// Hidden, outside G.enemies, they can neither be targeted nor tick before the village returns.
+const yard: Enemy[] = [];
+function makeDummy(i: number): Enemy {
+  const [x, z] = YARD_DUMMIES[i];
+  return new Enemy('dummy', { pos: new Vec3(x, 0, z), facing: YARD_DUMMY_FACING });
+}
+
+export function spawnDummies(): void {
+  clearEnemies();
+  for (let i = 0; i < YARD_DUMMIES.length; i++) {
+    const dummy = yard[i] ?? makeDummy(i);
+    dummy.obj.visible = true;
+    enterEnemy(dummy, dummy.pos.clone());
+  }
+  yard.length = 0;
+}
 
 /** Only the swap at the cut back to the village overlaps a full change of scene. */
-export function retireAfterHall(release: () => void): void {
-  if (justClosed) retired.push(release);
+export function retireAfterHall(release: () => void, root: Node): void {
+  if (justClosed) retired.push({ release, nodes: RUST.bridge?.stage.retireHidden(root) });
   else release();
+}
+
+function retirePlayable(): void {
+  const { nodes, release } = retired[0];
+  const end = perfClock.now() + 0.65;
+  while (nodes && !nodes.next().done) {
+    if (perfClock.now() >= end) return;
+  }
+  retired.shift();
+  release();
 }
 
 // Revisit the focused spare after the simplifier has had time to answer. Never hold a choice for it.
 let previewSpare: Player | undefined;
 let previewSteps: Generator<void> | undefined;
 
+/** The likely next controls diagram can be prepared while the player is deciding. */
+export const focusedSpare = (): Player | undefined => previewSpare;
+
 /** The hall taken down, the lobby's hero shown again; its heroes kept out of the scene for its next opening, the camera
  *  back at once (from play, "no need to zoom to new character after choosing"). */
 export function closeHall(): void {
   if (!hallOpen()) return;
+  if (G.mode !== 'menu') {
+    for (const dummy of yard) dummy.dispose();
+    yard.length = 0;
+  }
   // (a showcase under way let go: a channel left open, Void Lance's hum played on in the lobby)
   for (const h of heroes) endShowcase(h);
   for (const h of heroes) {
@@ -1101,13 +1149,18 @@ export function updateHall(dt: number): void {
   const closed = justClosed;
   justClosed = false;
   // A quick reopen can reclaim the plinths, never the previous playable body's resources.
-  const release = !closed && retired.shift();
-  if (release) release();
+  const release = !closed && retired.length > 0;
+  if (release) retirePlayable();
   if (!hallOpen()) {
     if (!closed && !release && leaving.length) retireRow();
     return;
   }
   hidePartners();
+  if (G.mode === 'menu' && yard.length < YARD_DUMMIES.length) {
+    const dummy = makeDummy(yard.length);
+    dummy.obj.visible = false;
+    yard.push(dummy);
+  }
   const t = G.time;
   const focused = slots[focus]?.hero;
   const spare = focused && slots[focus].playable ? spares.get(focused.id)?.player : undefined;

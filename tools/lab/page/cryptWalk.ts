@@ -32,7 +32,7 @@ const marked = (name: string): boolean => performance.getEntriesByName(name).len
 const reached = (): boolean => Math.hypot(G.player.pos.x - END.x, G.player.pos.z - END.z) < 0.65;
 const clock = (): number => window.__labClock.realNow();
 
-/** The engine's three CPU spans are inside render. The queue runs inside update. */
+/** The engine's three CPU spans are inside render. The post-draw queue is charged to update. */
 async function read(lab: Lab) {
   behindFrame.ms = 0;
   behindFrame.pieces = 0;

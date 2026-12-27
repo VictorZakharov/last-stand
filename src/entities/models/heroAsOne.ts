@@ -245,7 +245,7 @@ function slotKeyOf(mesh: Mesh, material: Material): SlotKeyResult {
 }
 
 /** What a piece is merged from: its slot's look and its own part (`partKey`). */
-const pieceKey = (look: SlotKeyResult, part: HeroPart): string => `${look.key}@${partKey(part)}`;
+const pieceKey = (look: SlotKeyResult, signature: string): string => `${look.key}@${signature}`;
 
 /** Builds a merged index attribute for `parts` using `'whole'`, a rung of the ladder (a number, `pieceRung`), or
  *  `'shadow'` (`coarseIndex`) indices, preserving triangle winding for mirrored rigid parts. Returns `null` for a rung
@@ -493,6 +493,8 @@ export class HeroAsOne {
 
   /** Original hero pieces currently hidden onto `CROWD_LAYER` and represented by `this.slots`. */
   private mergedPieces: MergedPiece[] = [];
+  /** A complete, still-unworn playable copy. A look, gear or dye change cancels this shortcut. */
+  private prepared?: MergedPiece[];
   /** what a piece taken out of his slots hangs on there, made with his first slots */
   private gone: Node | null = null;
 
@@ -568,6 +570,7 @@ export class HeroAsOne {
    *  once edits settle, so the change renders with no frame stall. Drawn in his pieces whole till then, he lost the
    *  rung he's drawn from, and what had nothing to do with the change flickered: his eyes, the wraps on his wrists. */
   invalidate(defer = true): void {
+    this.prepared = undefined;
     // A look change keeps the outfit. Reuse its slots at the very next draw:
     // the glow samples local coordinates, which differ on unmerged pieces.
     if (!defer) {
@@ -708,7 +711,7 @@ export class HeroAsOne {
   private keyNow(mesh: Mesh): string {
     if (apartBecause(mesh, CROWD_LAYER)) return '';
     const look = slotKeyOf(mesh, mesh.material as Material);
-    return pieceKey(look, this.partOf(mesh, look));
+    return pieceKey(look, partKey(this.partOf(mesh, look)));
   }
 
   /** `mesh` as a slot is merged of it, its bones not given yet. */
@@ -861,6 +864,7 @@ export class HeroAsOne {
   }
 
   private clear(): void {
+    this.prepared = undefined;
     if (this.built) {
       castersByRoot.delete(this.obj);
       this.restorePieces();
@@ -888,13 +892,17 @@ export class HeroAsOne {
       }
       return;
     }
-    for (const slot of this.slotsFor([])) {
+    const pieces: MergedPiece[] = [];
+    for (const slot of this.slotsFor(pieces)) {
       if (!slot) { yield; continue; }
       this.slots.push(slot);
       if (slot.totalVertices > MERGE_TURN) yield;
       this.refreshSlot(slot, shadowDetailVersion(), shadowsWhole());
       yield slot.mesh;
     }
+    // Only stowed playable copies stay in their original pose and gear until activation.
+    // A display copy may be posed, lit and shadow-muted on its way to a plinth.
+    if (this.paused && !this.dirty && this.slots.length) this.prepared = pieces;
   }
 
   /** His slots for his pieces as they are now, each kept from before or made; `pieces` is given those merged. */
@@ -915,9 +923,9 @@ export class HeroAsOne {
     const rootInv = this.obj.matrixWorld.clone().invert();
 
     const meshes: Mesh[] = [];
-    root.traverse((o) => {
+    root.traverseVisible((o) => {
       const m = o as Mesh;
-      if (m.isMesh && shownUnder(m, root) && mergeable(m)) meshes.push(m);
+      if (m.isMesh && mergeable(m)) meshes.push(m);
     });
     if (meshes.length < 2) {
       for (const slot of kept.values()) dropSlot(slot);
@@ -930,6 +938,7 @@ export class HeroAsOne {
       canColorMerge: boolean;
       baseMat: Material;
       parts: HeroPart[];
+      keys: string[];
       uniqueSignature: string | null;
       multipleLooks: boolean;
       alphaTest: number;
@@ -938,16 +947,20 @@ export class HeroAsOne {
     const sceneBuckets = new Map<string, SceneBucket>();
     // (the casters by side, and the skinned body apart from the rigid pieces: a weapon or a plate swapped makes the rigid
     // one again alone, where merged as one every caster of the body was merged and handed over again)
-    const shadowBuckets = new Map<string, { side: Side; parts: HeroPart[] }>();
+    const shadowBuckets = new Map<string, { side: Side; parts: HeroPart[]; keys: string[] }>();
 
     for (const mesh of meshes) {
+      // Computing a part's signature walks to its joint and encodes its transform. Do it once
+      // for the piece, the scene and the shadow. Offstage builds can yield between groups.
+      if (pieces.length && pieces.length % 24 === 0) yield;
       const mat = mesh.material as Material;
       const skinned = mesh as SkinnedMesh;
       const sk = slotKeyOf(mesh, mat);
       const part = this.partOf(mesh, sk);
+      const signature = partKey(part);
       const litColor = part.color;
       pieces.push({
-        mesh, key: pieceKey(sk, part), layers: mesh.layers.mask, casts: mesh.castShadow, material: mat,
+        mesh, key: pieceKey(sk, signature), layers: mesh.layers.mask, casts: mesh.castShadow, material: mat,
         unplaced: !!mesh.userData.sculpted && !skinned.isSkinnedMesh,
       });
 
@@ -959,6 +972,7 @@ export class HeroAsOne {
           canColorMerge: sk.canColorMerge,
           baseMat: mat,
           parts: [part],
+          keys: [signature],
           uniqueSignature: lookSig,
           multipleLooks: false,
           alphaTest: mat.alphaTest,
@@ -966,6 +980,7 @@ export class HeroAsOne {
         sceneBuckets.set(sk.key, bucket);
       } else {
         bucket.parts.push(part);
+        bucket.keys.push(signature);
         if (bucket.uniqueSignature !== lookSig) bucket.multipleLooks = true;
       }
 
@@ -974,8 +989,9 @@ export class HeroAsOne {
       if (part.casts) {
         const shadowKey = `${mat.side}|${skinned.isSkinnedMesh ? 'skinned' : 'rigid'}`;
         let shadow = shadowBuckets.get(shadowKey);
-        if (!shadow) shadowBuckets.set(shadowKey, shadow = { side: mat.side, parts: [] });
+        if (!shadow) shadowBuckets.set(shadowKey, shadow = { side: mat.side, parts: [], keys: [] });
         shadow.parts.push(part);
+        shadow.keys.push(signature);
       }
     }
 
@@ -1028,7 +1044,7 @@ export class HeroAsOne {
     for (const [key, bucket] of sceneBuckets) {
       const bakeColor = bucket.canColorMerge && bucket.multipleLooks;
       const signature = `scene|${key}|${bakeColor ? 1 : 0}|${bucket.parts[0].mesh.receiveShadow ? 1 : 0}#`
-        + bucket.parts.map(partKey).join(';');
+        + bucket.keys.join(';');
       yield* slotOf(signature, bucket.parts, function* (bones, parts) {
         let mat = bucket.baseMat;
         const materials: Material[] = [];
@@ -1053,7 +1069,7 @@ export class HeroAsOne {
     for (const [shadowKey, shadow] of shadowBuckets) {
       const side = shadow.side;
       const signature = `shadow|${shadowKey}#`
-        + shadow.parts.map(partKey).join(';');
+        + shadow.keys.join(';');
       yield* slotOf(signature, shadow.parts, function* (bones, parts) {
         const cleanParts = parts.map((p) => ({ ...p, uvRx: 1, uvRy: 1, uvOx: 0, uvOy: 0 }));
         const merged = yield* mergeHeroSlotIndexed(cleanParts, rootInv, false, false, 'shadow', 0);
@@ -1068,12 +1084,37 @@ export class HeroAsOne {
     for (const slot of kept.values()) dropSlot(slot);
   }
 
+  /** The first pose can show or hide a piece. Check the live traversal in order, including additions,
+   *  before accepting the prepared slots. No new buckets, part keys or inverse matrices in this case. */
+  private stillPrepared(pieces: MergedPiece[]): boolean {
+    let i = 0, same = true;
+    this.model.root.traverseVisible(node => {
+      const mesh = node as Mesh;
+      if (!same || !mesh.isMesh || !mergeable(mesh)) return;
+      const part = pieces[i++];
+      same = part?.mesh === mesh && part.material === mesh.material && part.casts === mesh.castShadow;
+    });
+    return same && i === pieces.length;
+  }
+
   private rebuild(): void {
+    const prepared = this.prepared;
+    this.prepared = undefined;
+    if (prepared && HERO_AS_ONE.keep && this.stillPrepared(prepared)) {
+      this.lastRebuild.kept = this.slots.length;
+      this.lastRebuild.made = 0;
+      this.dirty = false;
+      this.wearSlots(this.slots, prepared);
+      return;
+    }
     const pieces: MergedPiece[] = [];
     // A live draw consumes the same steps synchronously. Only the offstage builder can pause.
     const slots = Array.from(this.slotsFor(pieces)).filter((slot): slot is BuiltSlot => !!slot);
     if (!slots.length) return;
+    this.wearSlots(slots, pieces);
+  }
 
+  private wearSlots(slots: BuiltSlot[], pieces: MergedPiece[]): void {
     let maxReach = 0;
     for (const slot of slots) {
       const bounds = slot.wholeGeo.boundingSphere!;

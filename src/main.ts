@@ -16,7 +16,7 @@ import { drawVillageAhead, initRenderer, overFrame, updateCamera, render, zoomBy
 import { CAMERA, COOP } from './data/balance';
 import { chooseParty } from './ui/screens/expedition/expedition';
 import { extendedParty, mobTeamFightsOn, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
-import { START_SPOTS, YARD_DUMMIES, YARD_DUMMY_FACING, biomeOfHour, inHall, type VillageObject } from './data/village';
+import { START_SPOTS, biomeOfHour, inHall, type VillageObject } from './data/village';
 import { initInput, updateInputRay, endInputFrame, input, isDown, wasPressed, wantPointerLock, pointerLocked, onPointerLockLost, escapeSpentOnLock, releaseInput } from './core/input';
 import { initAudio, readVolumesAgain, setCombatPaused, setTableMusic, sfx } from './core/audio';
 import { InputDelivery } from './core/inputDelivery';
@@ -44,7 +44,7 @@ import { groundHeight } from './world/ground';
 import { HERO_RADIUS, Player } from './entities/player';
 import { viewArms } from './entities/viewModel';
 import { updateSwingTrails } from './fx/swingTrail';
-import { updateEnemies, clearEnemies } from './entities/enemy';
+import { updateEnemies } from './entities/enemy';
 import { spawnEnemy } from './entities/spawner';
 import { readyNumbers } from './combat/numbersAhead';
 import { updateProjectiles, clearProjectiles } from './combat/projectiles';
@@ -125,10 +125,11 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
-  retireAfterHall, updateHall } from './game/hall';
+import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
+  retireAfterHall, spawnDummies, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
+import { LobbyPace } from './game/rowSlices';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -147,7 +148,7 @@ import { initItemIcons } from './ui/itemIcons';
 import { initTraceConsent } from './perf/consent';
 import { startHeartbeat } from './stats/heartbeat';
 import { recorder } from './perf/recorder';
-import { framePart, framePartsBegin, framePartsEnd, lastFrameMs, lastFrameParts, noteSlowFramesWith } from './perf/frameParts';
+import { framePart, framePartsBegin, framePartsEnd, lastFrameParts, noteSlowFramesWith } from './perf/frameParts';
 import { markPassesWith } from './core/renderer';
 import { traceNow } from './perf/upload';
 import { initBugReport, openBugReport, closeBugReport, bugReportOpen, bugReportAfterRender } from './ui/bugReport';
@@ -772,12 +773,6 @@ function enterMenu(keepSummary = false, choosingFirstHero = false) {
   spawnDummies();
   if (session.status !== 'off' || coopOpen()) renderCoop();
   buildNextRunAhead();
-}
-
-/** The training yard's dummies are the lobby's only permanent foes. */
-function spawnDummies() {
-  clearEnemies();
-  for (const [x, z] of YARD_DUMMIES) spawnEnemy('dummy', new Vec3(x, 0, z), { facing: YARD_DUMMY_FACING });
 }
 
 // --- the village ------------------------------------------------------------------
@@ -1760,22 +1755,16 @@ function queueLobbyWork(): void {
 // 144 Hz frame for play during startup, then use the device's measured budget
 // so displays with a longer interval can still finish the entire queue.
 // The doorway has its own priority path in prepareDais.
-let skippedBuilds = 0;
-function buildInSpareTime(): void {
+const lobbyPace = new LobbyPace();
+let lobbyWork = false;
+function buildInSpareTime(start: number): void {
+  buildDaisAfterDraw(lobbyPace.begin(start, perfClock.now()));
+  if (!lobbyWork) return;
   // Even a high-priority approach to a battle portal is speculative once
   // the hero is going through the arch. Resume outside the ward and keep.
   if (buildingWard() || G.arena.room === 'castleKeep') return buildBehind(0);
-  let budget = behindBudget();
-  if (G.time < 10) {
-    const room = 1000 / 144 - lastFrameMs() - 0.5;
-    if (room < 0.25 && skippedBuilds < 3) {
-      skippedBuilds++;
-      return buildBehind(0);
-    }
-    budget = Math.min(budget, Math.max(0.25, room));
-  }
-  skippedBuilds = 0;
-  buildBehind(budget, queueLobbyWork);
+  const available = lobbyPace.remaining(perfClock.now(), G.time < 10);
+  buildBehind(Math.min(available, behindBudget()), queueLobbyWork);
 }
 
 // perfLap() marks the end of each stage for the performance report's breakdown.
@@ -1849,7 +1838,7 @@ function update(dt: number, draw = true): void {
     // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms; a fight whose
     // portal he walks up to is built beside the warm-ups: they wait on compiles he'd be at the portal before)
     if (G.mode === 'menu' && !hallOpen() && (buildingSoon() || !isWarming() && !daisBuilding()) && G.time >= 2.5) {
-      buildInSpareTime();
+      lobbyWork = true;
     }
   }
   perfLap('hall');
@@ -2038,6 +2027,8 @@ function refreshCovered(): void {
 // co-op and simulation continue on every callback. Resume full draws as soon as it goes.
 let lastBackdrop = -Infinity;
 function frame(timestamp: number, prepareOnExit: boolean): void {
+  const began = perfClock.now();
+  lobbyWork = false;
   framePartsBegin();
   recordInputDelivery();
 
@@ -2114,8 +2105,16 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   }
   framePart('render');
   bugReportAfterRender();
-  perfSplit(t1 - t0, perfClock.now() - t1);
-  noteFrameRoom(rawDt * 1000, perfClock.now() - t0);
+  const drawn = perfClock.now();
+  if (revealed && G.mode === 'menu' && !hallOpen()) {
+    perfLap();
+    buildInSpareTime(began);
+    perfLap('lobby loading');
+    framePart('lobby loading');
+  }
+  const built = perfClock.now();
+  perfSplit(t1 - t0 + (built - drawn), drawn - t1);
+  noteFrameRoom(rawDt * 1000, built - began);
   endInputFrame();
   framePartsEnd();
   perfEndFrame();

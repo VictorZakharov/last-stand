@@ -65,9 +65,8 @@ const COVERED_STEPS_MS = 4;
 /** the frames in a row a closed menu may give way in, to a slow frame or to other sheets' work, before it takes a step
  *  all the same: where every frame ran long it gave way for good, and was made whole in the frame it opened in */
 const SKIP_MOST = 3;
-/** a frame past this (ms) gains nothing by a closed menu giving way: it takes a step each such frame, a tenth of it */
-const SLOW_FRAME = 1000 / 60;
-const STEP_SHARE = 0.1;
+// A busy frame needs *less* hidden work. Share a small slice across unseen trees after reveal.
+const UNSEEN_MS = 0.55;
 /** whether a closed menu's elements are all made before any is followed again (`making`, `passedBy`): off is `lab kit`'s
  *  canary `ahead` */
 export const PASSES_MADE = { on: true };
@@ -452,25 +451,14 @@ export class SheetTree implements Forwarded {
     const wholeWaits = this.making && (this.whole || envChanged);
     const whole = !wholeWaits && (this.whole || envChanged);
     if (wholeWaits) this.whole = true;
-    const slow = preparing && !PIPELINES.booting && lastFrameMs() > SLOW_FRAME;
-    this.stepMs = preparing && PIPELINES.booting ? COVERED_STEPS_MS
-      : slow ? Math.min(COVERED_STEPS_MS, Math.max(STEPS_MS, lastFrameMs() * STEP_SHARE)) : STEPS_MS;
-    if (preparing && !PIPELINES.booting && !slow && !this.hold && this.unfinished
-      && lastFrameMs() + STEPS_MS > 1000 / 144 && this.skipped < SKIP_MOST) {
-      this.skipped++;
-      this.dirty = true;
-      if (whole) this.whole = true;
-      return;
-    }
-    // While the loading screen covers the page (or for hidden/background-preparing sheets), pace dirty sheets across
-    // frames once at least one sheet has run and the frame has spent 6 ms (12 ms while booting) following sheets
-    // (always 0 under a frozen lab clock).
-    const hiddenSheet = this.preparation === 'building' || this.preparation === 'ready'
-      || this.root.element.classList.contains('hidden');
-    const budgetMs = PIPELINES.booting ? 12 : 6;
-    const givenWay = slow || (preparing && !PIPELINES.booting && this.skipped >= SKIP_MOST);
-    if (!this.hold && !givenWay && sheetTicksRanNow() > 0 && frameElapsedMs() >= budgetMs
-      && (PIPELINES.booting || hiddenSheet)) {
+    const classes = this.root.element.classList;
+    const unseen = (!!this.preparation && classes.contains('hidden')) || classes.contains('stowed');
+    const busy = !PIPELINES.booting && unseen && lastFrameMs() + STEPS_MS > 1000 / 144;
+    this.stepMs = preparing && PIPELINES.booting ? COVERED_STEPS_MS : busy ? UNSEEN_MS : STEPS_MS;
+    // Opening always wins. Only defer an already hidden tree, never the change that hides it.
+    const spent = PIPELINES.booting ? sheetTicksRanNow() > 0 && frameElapsedMs() >= 12
+      : unseen && this.unfinished && frameElapsedMs() >= this.stepMs;
+    if (!this.hold && spent && this.skipped < SKIP_MOST) {
       this.skipped++;
       this.dirty = true;
       if (whole) this.whole = true;
@@ -1210,8 +1198,9 @@ export class SheetTree implements Forwarded {
    *  advance, so harnesses finish in a single frame. A closed menu still being built makes its next `FIRST_LEAST`
    *  nodes whatever else they take. */
   private paceSpent(): boolean {
-    if (this.making && this.firstFollows < FIRST_LEAST) return false;
-    return this.paceNodes >= FIRST_LEAST && perfClock.now() - this.paceBegan > this.stepMs;
+    const least = this.stepMs < STEPS_MS ? 2 : FIRST_LEAST;
+    if (this.making && this.firstFollows < least) return false;
+    return this.paceNodes >= least && perfClock.now() - this.paceBegan > this.stepMs;
   }
 
   /** Defers `node.kids[from..]` to following frames via `followSome`, marking already-followed siblings to re-follow
