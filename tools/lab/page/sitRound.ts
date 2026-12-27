@@ -5,6 +5,7 @@
 // spot he walks to, never let close enough to it).
 import { G } from '../../../src/state';
 import { SIT } from '../../../src/entities/sitting';
+import { outlinedLook } from '../../../src/ui/overlay/outline';
 import { seatSpot, seatSpotAt, SIT_REACH, type Seat, type SeatSpot } from '../../../src/world/seats';
 import type { Fixture, Lab, Report } from './lab';
 import { clearOfProps, satWhole, seatLit, seatMiddle, showPlace, standAt, within, type SeatCase } from './sit';
@@ -102,7 +103,7 @@ async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: numb
   player.sits = true;
   lab.aim = seatMiddle(seat);
   const lit = await within(lab, () => seatLit(seat), Math.round((SIT.look + 0.5) * RATE));
-  if (!lit) return { sat: false, said: 'never outlined' };
+  if (!lit) return { sat: false, said: `never outlined, ${outlinedInstead()}` };
   await lab.step(1, () => ({ keys: ['e'] }));
   // (as long as the game holds the press, `SIT.asked`: outlined at once, E came as he settled from the set-up, before
   // he was free to sit)
@@ -110,6 +111,12 @@ async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: numb
   if (!going) return { sat: false, said: 'E set him off to nothing' };
   const result = await followed(lab);
   return farSide ? { ...result, said: `${result.said}, his own side taken` } : result;
+}
+
+/** What the mouse is over in the seat's place. */
+function outlinedInstead(): string {
+  const look = outlinedLook();
+  return look ? `${look.root.name || 'something unnamed'} was` : 'nor anything else';
 }
 
 /** Where he was walking to sit, last seen. */
