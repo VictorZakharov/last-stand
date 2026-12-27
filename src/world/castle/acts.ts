@@ -517,11 +517,11 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
 }
 
 /** Only one ring per uniform. The gate sergeant inspects two different objects. */
-function keyRing(body: Body, mats: CastleMats, gate: boolean): Carry {
-  const { j, hands } = body;
+function keyRing(body: Body, mats: CastleMats, gate: boolean): null {
+  const { j } = body;
   const keys = new Node();
   keys.name = 'warded keys';
-  keys.position.set(0.168, 1.002 - j.P.hipY, 0.144);
+  keys.position.set(gate ? -0.183 : 0.168, 1.002 - j.P.hipY, 0.144);
   j.hips.add(keys);
   put(keys, shapes.torus(0.035, 0.004, 5, 16), mats.steel);
   for (let k = -2; k <= 2; k++) {
@@ -531,24 +531,12 @@ function keyRing(body: Body, mats: CastleMats, gate: boolean): Carry {
     put(keys, shapes.box(0.015, 0.012, 0.005).translate(0.005, -0.099, 0).rotateZ(a), mats.gold);
   }
   fittings(keys);
-  const belt = keys.position.clone(), offered = new Vec3();
-  const token = gate ? put(hands.R.vis, shapes.cylinder(0.025, 0.025, 0.006, 10).rotateX(Math.PI / 2),
-    mats.gold, 0, -0.088, -0.036) : null;
-  const hand = gate ? hands.R : hands.L;
-  return (t, _speed, _deed, _dt, { action, reach, u }) => {
-    const checking = action === 'inspect';
-    const coin = checking && gate && reach < -0.2;
-    if (token) token.visible = coin;
-    keys.position.copy(belt);
-    keys.rotation.z = 0;
-    if (!checking) return;
-    const lifted = Math.min(1, Math.sin(Math.PI * u) * 2.9);
-    poseHand(hand, coin ? 0.47 : 0.3 + 0.34 * lifted, 0.1);
-    if (coin) return;
-    hand.vis.localToWorld(offered.set(0, -0.121, -0.028));
-    keys.position.lerp(j.hips.worldToLocal(offered), lifted);
-    keys.rotation.z = Math.sin(t * 6) * 0.16 * lifted;
-  };
+  if (gate) {
+    const token = put(j.hips, shapes.cylinder(0.025, 0.025, 0.006, 10).rotateX(Math.PI / 2),
+      mats.gold, -0.088, 1.002 - j.P.hipY, 0.194);
+    token.name = 'gate token';
+  }
+  return null;
 }
 
 // Both thumbs point inwards. Reach and grip use the same axis and palm roll.

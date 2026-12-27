@@ -67,7 +67,9 @@ export class Bread {
       const y = height * Math.sqrt(0.17 ** 2 - (z / dough.scale.z) ** 2) + ROLLER.barrel - 0.004;
       // Raise the barrel out of its hooks before bringing it over the edge of the bench.
       const lift = ease(step / 0.109), over = ease((step - 0.062) / 0.088);
-      this.towards.set(0, 1.4 - 0.86 * lift, -1);
+      // Keep the fingers aimed down the forearm as the hands travel from
+      // the worktop to the hooks. Roll over the handles only at the hooks.
+      this.towards.set(0, 1.4 * amount ** 1.5 - 0.86 * lift, -1);
       roller.position.copy(rest);
       roller.position.z += (dough.position.z + z - rest.z) * over;
       roller.position.y += (dough.position.y + y - rest.y + 0.052 * ease((0.15 - step) / 0.064)) * lift;

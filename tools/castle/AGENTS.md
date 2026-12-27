@@ -102,6 +102,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
+- `transitions.ts` checks the ring and brass token against the pinching fingertips whenever they leave the belt. `keyhook@54` and `--keep linenkeys@26` show the ring. Joss’s drills are rehearsals only. Use `gatekeys --task "Report to the wall" --film 8` for the transition through listening into the lift.
 - `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the
   handle centre from each closed hand against its own blade, including on walks and between cuts.
   `workshop cook` follows the ladle through stirring, lifting a spoonful and leaving the pot. Check the scoop stays in the broth, its handle stays in the fist and the shaft waits on the rim while the cook walks away. See `stew@1.5 stew@11 stew@17 stew@27`.

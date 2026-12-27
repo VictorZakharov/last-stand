@@ -287,7 +287,11 @@ export class Routine {
         else { r.x -= 0.105 * hold; r.y -= 0.03 * hold; r.z -= 0.035 * hold; this.cup = hold; }
         break;
       case 'listen':
-        hand.set(a, 1.61, 0.066); doing.turn = -a; doing.lean = 0.12 * arc; this.gaze.set(1.2, 1.56, 3); break;
+        // Bring the glove past the outside of the shoulder on the way to
+        // the ear, then lower it before reaching across the belt.
+        hand.set(a + Math.sign(a) * 0.065, 1.085 + 0.52 * hold,
+          0.2 - 0.122 * hold + 0.164 * Math.sin(Math.PI * hold));
+        doing.turn = -a * hold; doing.lean = 0.12 * arc; this.gaze.set(1.2, 1.56, 3); break;
       case 'scan':
         // Indoors, take in the room with a turn of the head. The scribe's
         // pen hand is still handled by the register on the walk to the window.

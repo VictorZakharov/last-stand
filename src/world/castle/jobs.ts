@@ -109,7 +109,7 @@ const gateSergeant: Schedule = [
   [['Challenge the road', 'call', 0.13, ['peer', 'rise', 'right', 'highR', 'left']],
     ['Bar the gate', 'halt', -0.18, ['tuck', 'lift', 'reachL', 'spread', 'peer']],
     ['Screen the south horizon', 'shade', -0.08, ['right', 'highR', 'rise', 'left', 'cockL']],
-    ['Take the courier’s token', 'inspect', -0.27, ['downR', 'reachR', 'pullR', 'cockL', 'peer']],
+    ['Inspect the brass token', 'inspect', -0.27, ['downR', 'reachR', 'pullR', 'cockL', 'peer']],
     ['Release the foot traffic', 'beckon', -0.24, ['peer', 'pullL', 'left', 'reachL', 'followL']],
     ['Direct carts to the yard', 'point', -0.37, ['highR', 'followR', 'right', 'downR', 'pullR']]],
   [['Report to the wall', 'wave', -0.22, ['left', 'highL', 'highR', 'highL', 'nod']],

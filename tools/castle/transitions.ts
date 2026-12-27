@@ -2,6 +2,7 @@
 // between tasks. A middle-of-action pose alone missed a 62 cm step at the brush.
 import { Quat, Vec3, type Node } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
+import { grip } from '../../src/world/castle/fingertips';
 import { aloftAt, groundHeight, onStorey } from '../../src/world/ground';
 import { FRONT, FRONT_FOOT, groundAt } from '../../src/data/castlePlan';
 
@@ -22,6 +23,13 @@ class Peak {
 export function transitions(node: Node) {
   const { j, hands, gait } = node.userData.motionRig as Pick<Body, 'j' | 'hands' | 'gait'>;
   const name = node.name.slice(7) + (node.userData.post ?? '');
+  const belt = ['warded keys', 'gate token'].flatMap((part, index) => {
+    const item = j.hips.getObjectByName(part);
+    if (!item) return [];
+    return [{ item, hand: item.position.x < 0 ? hands.R : hands.L, edge: index ? 0.016 : 0.035, base: item.position.clone(),
+      last: item.position.clone(), gap: 0, step: 0, checked: 0, lift: 0, away: 0 }];
+  });
+  const touch = new Vec3();
   const wrists = [hands.L, hands.R].map(hand => ({ hand, at: new Vec3(), q: new Quat() }));
   const boots = [j.ankleL, j.ankleR].map((ankle, index) => ({
     ankle, ...gait.legs.measureFeet()[index],
@@ -38,6 +46,19 @@ export function transitions(node: Node) {
     sample(t: number) {
       if (!node.visible) { last = ''; return; }
       const task = node.userData.action || node.userData.task || 'walk';
+      for (const key of belt) {
+        const { hand, item, base } = key;
+        const moved = item.position.distanceTo(base);
+        key.step = Math.max(key.step, key.last.distanceTo(item.position));
+        key.last.copy(item.position);
+        if (task !== 'inspect') key.away = Math.max(key.away, moved);
+        if (moved < 0.006) continue;
+        key.lift = Math.max(key.lift, moved);
+        hand.vis.localToWorld(touch.set(grip.x * hand.s, grip.y, grip.z));
+        item.localToWorld(point.set(0, key.edge, 0));
+        key.gap = Math.max(key.gap, point.distanceTo(touch));
+        key.checked++;
+      }
       const change = last === task ? task : last + '→' + task;
       if (last) distance += previous.distanceTo(node.position);
       previous.copy(node.position);
@@ -59,7 +80,7 @@ export function transitions(node: Node) {
         if (angle * degrees > 73) {
           const key = (hand === hands.L ? 'L ' : 'R ') + task;
           if (!bends.has(key)) bends.set(key, new Peak());
-          bends.get(key)!.add(angle * degrees, key, t);
+          bends.get(key)!.add(angle * degrees, key + ':' + (node.userData.phase ?? 0).toFixed(2), t);
         }
       }
       const height = j.hips.getWorldPosition(point).y - node.position.y;
@@ -102,6 +123,12 @@ export function transitions(node: Node) {
     },
     report(measured: string[], faults: string[]) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
+      for (const key of belt) {
+        const { item, gap, lift, step, checked, away } = key;
+        if (!checked && frames < 1500) continue;
+        measured.push(`Belt ${name} ${item.name} ${checked} frames, gap ${gap.toFixed(4)} m, step ${step.toFixed(3)}, lift ${lift.toFixed(3)}, away ${away.toFixed(3)}`);
+        if (checked < 12 || gap > 0.006 || step > 0.06 || lift < 0.23 || away > 0.001) faults.push('Belt contact ' + name + ' ' + item.name);
+      }
       if (breaks.size) measured.push('Changes ' + name + ' ' + [...breaks].map(([k, v]) => k + ' ' + v).join(', '));
       if (bends.size) measured.push('Bends ' + name + ' ' + [...bends.values()].map(b => b.text).join(', '));
       if (distance > 0.5) measured.push(`Boots ${name} ${distance.toFixed(1)} m, ${steps} steps, slip ${slipping}/${planted}, peak ${skid.text}, swing ${pace.text}`);

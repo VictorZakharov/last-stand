@@ -7,6 +7,29 @@ import type { Body, Doing } from './folk';
 import type { Routine } from './routine';
 
 const before = new Quat();
+/** Follow the palm through a change of task. Interpolating wrist-local
+ * angles alone can flip the hand as the forearm rolls under it. */
+export class PalmTurn {
+  private readonly last = new Quat();
+  private readonly joint = new Quat();
+  private readonly target = new Quat();
+  private ready = false;
+
+  follow(hand: Hand, dt: number, free: boolean): void {
+    const { joint, last, target } = this;
+    hand.vis.parent!.getWorldQuaternion(joint);
+    target.copy(joint).multiply(hand.vis.quaternion);
+    if (this.ready && dt > 0) {
+      last.rotateTowards(target, dt * 11);
+      hand.vis.quaternion.copy(joint.invert()).multiply(last);
+      if (free) {
+        easeSignal(hand);
+        last.copy(joint.invert()).multiply(hand.vis.quaternion);
+      }
+    } else last.copy(target);
+    this.ready = true;
+  }
+}
 const frame = new Mat4(), turn = new Quat(), inverse = new Quat();
 const x = new Vec3(), y = new Vec3(), z = new Vec3();
 const rest = new Vec3(0.19, 1.04, 0.23);
@@ -174,7 +197,7 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       poseHand(hand, 0.42, 0.12);
       workDir.set(-0.34, -0.42, 0.84);
       workNormal.set(-0.9, -0.1, -0.36);
-      palm(hand, workDir.transformDirection(body.root.matrixWorld), workNormal.transformDirection(body.root.matrixWorld), 0.9);
+      palm(hand, workDir.transformDirection(body.root.matrixWorld), workNormal.transformDirection(body.root.matrixWorld), 0.9 * weight);
       continue;
     }
     if (!action || !active) continue;
@@ -216,7 +239,8 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       if (action === 'shade' || action === 'salute') { d.set(left ? -1 : 1, 0.05, 0.09); n.set(0, 1, -0.26); }
       if (routine.id === 'page' && action === 'salute') { d.set(1, 0.41, 0); n.set(0, -doing.lean, 1); }
       if (routine.id === 'page' && action === 'point') { d.set(-0.23, 0.04, 1); n.set(0, 1, -0.04); }
-      palm(hand, d.transformDirection(body.root.matrixWorld), n.transformDirection(body.root.matrixWorld), weight);
+      const turn = action === 'listen' ? weight * clamp(beat * 1.5, 0, 1) : weight;
+      palm(hand, d.transformDirection(body.root.matrixWorld), n.transformDirection(body.root.matrixWorld), turn);
       if (wave || point || action === 'listen' || action === 'beckon' || action === 'salute') easeSignal(hand);
     }
   }

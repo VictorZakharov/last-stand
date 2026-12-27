@@ -25,9 +25,10 @@ import { folkSteps, type Body, type Doing } from './folk';
 import { GalleryService } from './galleryService';
 import { postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
-import { handwork, strokeHorse } from './handwork';
+import { handwork, PalmTurn, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import { Kettle } from './kettle';
+import { BeltCheck } from './keys';
 import { Linen } from './linen';
 import type { CastleMats } from './mats';
 import { Orders } from './orders';
@@ -85,6 +86,8 @@ class Walker {
   private readonly linen?: Linen;
   private readonly bread?: Bread;
   private readonly kettle?: Kettle;
+  private readonly keys?: BeltCheck;
+  private readonly palms?: [PalmTurn, PalmTurn];
   private readonly register?: Register;
   private readonly sword?: SwordWork;
   private readonly hammer?: Node;
@@ -110,6 +113,8 @@ class Walker {
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
+    if (id === 'gateSergeant' || id === 'castellan' || id === 'housekeeper') this.keys = new BeltCheck(body);
+    if (id === 'gateSergeant' || id === 'housekeeper' || id === 'cook') this.palms = [new PalmTurn(), new PalmTurn()];
     if (id === 'chronicler') this.register = new Register(body, built.group, built.mats);
     if (id === 'quartermaster') this.sword = new SwordWork(body);
     if (id === 'smith') this.hammer = body.root.getObjectByName('hammer head')!;
@@ -233,7 +238,7 @@ class Walker {
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
     const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || this.routine.action === 'feed');
     const handsFull = grooming || hawking || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
-      || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
+      || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
@@ -328,7 +333,7 @@ class Walker {
       }
     }
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
-    const holding = talked && (this.orders?.occupied || hawking || grooming);
+    const holding = talked && (this.orders?.occupied || this.keys?.occupied || hawking || grooming);
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
@@ -413,8 +418,9 @@ class Walker {
     const orders = this.shift === 'work' && this.orders?.reach(body, routine, doing);
     const serving = this.shift === 'work' && this.service?.reach(body, routine, doing);
     const lifting = this.shift === 'work' && this.gallery?.reach(body, routine, doing);
-    if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
+    this.keys?.take(body, routine, doing);
+    if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     this.kettle?.reach(body, routine, doing, dt);
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     doing.stair = crossing ? this.treads : undefined;
@@ -436,6 +442,12 @@ class Walker {
     this.service?.linen(!!serving);
     if (lifting) this.gallery!.hands(body);
     if (this.shift === 'work') this.sword?.hands(body);
+    this.keys?.fasten(body);
+    if (this.palms) {
+      const free = !doing.gripped && (this.id === 'gateSergeant' || routine.action === 'call');
+      this.palms[0].follow(body.hands.L, dt, free);
+      this.palms[1].follow(body.hands.R, dt, free);
+    }
     if (speaks) this.tellWhere();
   }
 

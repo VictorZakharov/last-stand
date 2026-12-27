@@ -312,6 +312,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `kettle.ts` works from the soup back to the wrist in both kitchens. Each ladle stays on its own rim between jobs. Ease the palm into its grip before moving the scoop, and unwind the palm as the fingers open. In the yard the bail runs across the middle, so stir on its near side.
   The ward's tripod and ladle are separate. At the old stop 1.30 m from the keep pot the spoon never
   reached the soup. The right hand comes back to the belt when the other reaches for salt.
+- `keys.ts` takes Nell’s and Isolde’s left hand to the ring and Joss’s right to his belt. Fit the fingertips before lifting the ring and keep it in the pinch until it returns to the hook. Use `PalmTurn` at a change of task where the forearm rolls over and a newly posed hand could flip in a frame.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
 - `linen.ts` takes the hands to the turning hem in the linen passage. Leave the near edge hanging over the rim
