@@ -28,6 +28,7 @@ import { FOOTBRIDGE, RIVER } from '../../../src/world/villageLand';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
 import { farmCamera, homeFilms } from './villageFilm';
+import { wildlife } from './villageWildlife';
 import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
 import { goUse, villageObject } from '../../../src/game/village';
 import { talkOpen, closeTalk } from '../../../src/ui/screens/talk/talk';
@@ -393,6 +394,15 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   try {
     if (options.film && options.only.includes('homes')) {
       return { text: 'Occupied homes', problems, moments: await homeFilms(lab, options.things) };
+    }
+    if (options.only.includes('wildlife')) {
+      for (let f = 0; f < BUILT_WITHIN && !animalsNow().some(a => a.animal.kind === 'rabbit'); f += 20) {
+        await lab.step(20);
+        if (queued('village animals')) finishNow('village animals');
+        await new Promise(done => setTimeout(done, 50));
+      }
+      // Keep the requested hour until the last picture. The finally below releases it.
+      return await wildlife(lab, options.film, options.canary, options.things);
     }
     const cottageFilm = options.film && options.only.includes('farmRoutes');
     const farm = wants('farm') || options.only.some(id => ['farm', 'supper', 'benches', 'eveningWalk', 'waterStep'].includes(id)) || (options.film && options.things.includes('farm'));

@@ -24,6 +24,8 @@ export interface Pose {
   /** A hand on the head: how much the animal leans into it and where the hand is along the coat. */
   stroke?: { touch: number; along: number };
   wash?: number; stretch?: number; dig?: number; rubs?: number; going?: Going;
+  /** How far the rabbit has ducked under the earthen arch. */
+  tuck?: number;
   ruff?: number; low?: number; air?: number; kick?: number; flap?: number; crow?: number; beat?: number;
 }
 

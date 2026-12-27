@@ -21,10 +21,10 @@ export const HABITS: Record<AnimalKind, Habits> = {
   cat: { walk: 0.46, runs: 2.1, turn: 1.9, body: 0.2, stops: [4, 11], rests: ['sit', 'wash', 'lie', 'stretch', 'look', 'sit'], greets: 4, comes: 6, by: 0.62 },
   dog: { walk: 1.0, trot: 1.9, runs: 3.3, turn: 2.1, body: 0.35, stops: [3, 8], rests: ['look', 'sit', 'lie', 'feed', 'stretch'], greets: 7, comes: 10, by: 0.92 },
   goat: { walk: 0.7, runs: 2.3, turn: 1.8, body: 0.42, stops: [5, 13], rests: ['feed', 'feed', 'look', 'lie'], greets: 3, comes: 5, by: 1.15 },
-  hen: { walk: 0.36, runs: 1.5, turn: 3.4, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], comes: 3.6, by: 0.95 },
+  hen: { walk: 0.36, runs: 1.95, turn: 3.7, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], comes: 3.6, by: 1.22 },
   // (never up to anyone: it bolts to its burrow, `BURROW`)
   rabbit: { walk: 0.8, runs: 4.3, turn: 5, body: 0.15, stops: [2.5, 8], rests: ['feed', 'feed', 'sit', 'look', 'wash', 'feed'], greets: 8, comes: 0, by: 1 },
-  rooster: { walk: 0.42, runs: 1.5, turn: 3.1, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], comes: 0, by: 1 },
+  rooster: { walk: 0.42, runs: 1.85, turn: 3.4, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], comes: 0, by: 1 },
 };
 
 /** Each hero's lower leg as a cat by it finds it: his boot's shaft at its flank's height, and the boot's foot across its
@@ -69,6 +69,12 @@ export const ANIMALS: readonly Animal[] = [
 export const BURROW = { x: 24.1, z: 31.02, faces: Math.PI + 0.12, shy: [5.4, 2.4], pressed: 2.9, keeps: 5.5, hides: [9, 20] } as const;
 /** The place `out` m out of the burrow's middle through its mouth (m). */
 export const burrowed = (out: number): [number, number] => [BURROW.x + Math.sin(BURROW.faces) * out, BURROW.z + Math.cos(BURROW.faces) * out];
+
+/** The worn runway in the earth. The mound and the rabbit use the same rise in metres. */
+export function burrowFloor(out: number): number {
+  const at = Math.min(1, Math.max(0, (out - 0.88) / 0.74));
+  return 0.036 * (1 - at * at * (3 - 2 * at));
+}
 
 /** Each animal's way down to the river to drink (from Kenneth: "animals can go drink from river too"), by its place in
  *  `ANIMALS`, from where it keeps to, and which way it faces at the water's edge; the roosters have theirs from the

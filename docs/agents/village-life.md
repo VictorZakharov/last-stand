@@ -64,8 +64,9 @@ and says where a plot fits).
   each is about as it changes its mind (its bout, its way, what it does there) and walk it there themselves
   (`shareLife('a', ...)`), some 1.7 messages a second in all. The roosters' scuffle (`'s'`) and the birds (`'b'`) go the same way.
 - **Getting out of the way** (`stepsAside`): look ahead 0.52 s and share an escape path. Pushing an animal's root
-  away from boots every frame made the animal slide sideways without taking a step. Chickens flee an approach
-  sooner and sometimes flap clear. Each game derives the bound from the shared destination and distance left.
+  away from boots every frame made the animal slide sideways without taking a step. `scatter` gives a chicken
+  more warning for a sprint directly at it. It tries the nearer verge first, turning across the runner's path only
+  if already on its centre line. Each game derives the bound from the shared destination and distance left.
   After two seconds still, a hero can be greeted by a familiar dog or cat. A hen pecks beside the hero.
 - `petVisits.ts` offers a first visit after a quiet wait nearby. The leader steers the animal. Its visitor owns
   the camera, the ball and the hand reaching down to its head. `petTrust.ts` saves the dog and each cat separately
@@ -80,6 +81,11 @@ and says where a plot fits).
 - **The rabbit** (`beasts/rabbit.ts`) lives in the little wood by its burrow (`BURROW`, `world/places/burrow.ts`): it hops in
   bounds, crops the clearing, runs from anyone who walks within 5.4 m (stands, 2.4 m), home once pressed (2.9 m), lies low, looks out
   and comes back. It goes nowhere it couldn't run home from (`wayHome`).
+  Keep the final waypoint at the mouth. A 40 cm shortcut clipped its shoulders against the bank. The mound and the
+  paws read `burrowFloor` and the pose folds the ears by distance from the arch. `lab villagelife --only wildlife`
+  checks the approach, ear tips, hiding and exit, then runs a hero at the flock and checks clearance. A slower
+  simulated approach missed the hen under the Ranger's boot. Add `--film` for the three clips, `--things burrow`
+  or `--things flock` for one scene and `--canary` to check the failure paths.
 - A frame no time goes by in (a game held still) isn't theirs: a hero's speed over 0 s was no number, and theirs with it.
 - Every mesh is in the houses' `dressed` material, so they add none. A coat's edge is tufts set on the skin (`fur`:
   hair, or a round feather with an `edge`); eyes, horns, hooves and combs are pieces of their own hung from a joint.

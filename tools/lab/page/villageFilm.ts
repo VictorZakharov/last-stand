@@ -37,19 +37,18 @@ const LONG = { climb: 420, animal: 270, garden: 330, scuffle: 700 };
 /** how far off each kind is filmed from (m) */
 const OFF: Record<AnimalKind, number> = { cat: 1.25, dog: 2.6, goat: 2.5, hen: 1.5, rabbit: 1.2, rooster: 1.9 };
 
-const KINDS = ['cat', 'dog', 'goat', 'hen', 'rooster'] as const;
+const KINDS = ['cat', 'dog', 'goat', 'hen', 'rabbit', 'rooster'] as const;
 
 /** Where the camera is and what it looks at, `t` (0 to 1) through a scene. */
 type Camera = (t: number) => { eye: Vec3; at: Vec3 };
 
 /** The screen now as `camera` sees it, small. */
-function frameOf(lab: Lab, { eye, at }: ReturnType<Camera>): string {
+export function frameOf(lab: Lab, { eye, at }: ReturnType<Camera>, { width, height } = SIZE): string {
   G.camera.position.copy(eye);
   G.camera.lookAt(at);
   G.camera.updateMatrixWorld(true);
   if (G.arena.room === 'tavern') updateFloaters(0);
   const { canvas } = countedFrame(lab);
-  const { width, height } = SIZE;
   const small = document.createElement('canvas');
   small.width = width;
   small.height = height;
@@ -153,7 +152,7 @@ const SHOWN: Record<AnimalKind, { coat: number; speed: number; size: number; doe
   },
   rabbit: {
     coat: 0, speed: 0.8, size: 0.8,
-    does: [[2.4, { walk: 1 }], [2.4, { feed: 1 }], [1.4, { sit: 1 }], [2.2, { sit: 1, wash: 1 }], [1.6, { walk: 1 }, 0.8]],
+    does: [[2.4, { walk: 1 }], [2.4, { feed: 1 }], [1.4, { sit: 1 }], [4, { sit: 1, wash: 1 }], [2.6, { walk: 1 }, 0.8]],
   },
   rooster: {
     coat: 0, speed: 0.42, size: 1.35,
@@ -237,7 +236,7 @@ async function shownDoing(lab: Lab, kind: AnimalKind): Promise<Pictured> {
   const shown = await scene(lab, `${kind}-shown`, Math.round(total * 60), (t) => {
     // (posed here, after the game's own frame, which put it back about its day)
     pose(t);
-    const side = faced + 1.25 - 0.5 * t;
+    const side = faced + (kind === 'rabbit' ? 1.14 - 0.97 * t : 1.25 - 0.5 * t);
     const middle = beast.root.position;
     const off = 1.15 * size;
     return {

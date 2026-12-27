@@ -195,37 +195,46 @@ export class Rabbit {
     this.steps.resting = this.hop === 0;
     const u = this.hop, far = this.far / SIZE, much = clamp01(this.far / HOP.short), wave = Math.sin(u * TAU);
     const still = this.hop === 0 ? 1 : 0;
-    const lie = now.lie * still, wash = (now.wash ?? 0) * (1 - lie), up = Math.max(now.sit, wash) * (1 - lie), stretch = (now.stretch ?? 0) * (1 - lie) * (1 - up), feed = now.feed * (1 - lie) * (1 - up);
+    const tuck = now.tuck ?? 0, grounded = (1 - tuck) * (1 - smooth(0.02, 0.7, speed));
+    const lie = now.lie * grounded, wash = (now.wash ?? 0) * (1 - lie) * grounded, up = Math.max(now.sit * grounded, wash) * (1 - lie);
+    const stretch = (now.stretch ?? 0) * (1 - lie) * (1 - up) * grounded, feed = now.feed * (1 - lie) * (1 - up) * grounded;
+    // While the paws are busy washing the muzzle, keep the head over them. In the
+    // tunnel there's room for a slight glance but not for turning to face the pursuer.
+    const glance = now.look * (1 - wash) * (1 - 0.84 * tuck) * (1 - 0.7 * quick);
     // --- its trunk: slow as it gathers itself and on through the air, up off its hind feet and down onto its fore ones
     const lags = -wave * 0.085 * far, flight = clamp01((u - 0.23) / 0.45);
     const gather = Math.sin(Math.PI * smooth(0, 0.23, u)) + Math.sin(Math.PI * smooth(0.68, 1, u));
-    const high = (HOP.low + (HOP.high - HOP.low) * this.effort) / SIZE * 4 * flight * (1 - flight) * much - 0.012 * gather * much;
+    const high = (HOP.low + (HOP.high - HOP.low) * this.effort) / SIZE * 4 * flight * (1 - flight) * much * (1 - 0.93 * tuck) - 0.012 * gather * much;
     const open = smooth(0.08, 0.36, u) * (1 - smooth(0.46, 0.78, u)) * much, breath = Math.sin(t * 5.2) * 0.5;
-    const pitch = -Math.sin(clamp01(u / 0.56) * Math.PI) * 0.3 * much + Math.sin(clamp01((u - 0.5) / 0.42) * Math.PI) * 0.27 * much;
+    const pitch = (-Math.sin(clamp01(u / 0.56) * Math.PI) * 0.3 + Math.sin(clamp01((u - 0.5) / 0.42) * Math.PI) * 0.27) * much * (1 - 0.8 * tuck);
     const pelvis = this.bone('pelvis'), py = 0.098 + high + open * 0.018 - lie * 0.018 - up * 0.012 - stretch * 0.01, pz = -0.078 + lags - up * 0.012 - stretch * 0.03;
     const tips = pitch - open * 0.02 - up * 0.72 + stretch * 0.2;
     pelvis.position.set(0, py, pz);
     pelvis.rotation.set(tips, 0, 0);
     // (its back humped as it crouches, straight as it flies)
-    this.bone('loin').rotation.set(-open * 0.1 - up * 0.2 + feed * 0.1 - stretch * 0.1 + 0.012 * breath, now.look * 0.1 * (1 - up), 0);
+    this.bone('loin').rotation.set(-open * 0.1 - up * 0.2 + feed * 0.1 - stretch * 0.1 + 0.012 * breath, glance * 0.1 * (1 - up), 0);
     const bends = -open * 0.1 - up * 0.22 + feed * 0.17 + stretch * 0.2;
-    this.bone('ribs').rotation.set(bends, now.look * 0.14, 0);
+    this.bone('ribs').rotation.set(bends, glance * 0.14, 0);
     this.bone('ribs').scale.set(1 + 0.015 * breath, 1, 1);
     // (its head kept level whatever its back does; down to the grass, and up again; washing, nodded into its paws)
-    const loin = this.bone('loin').rotation.x, spine = tips + loin + bends, rubs = Math.sin(t * 9.5) * wash;
-    const neck = feed * 1.02 + open * 0.32 + stretch * 0.4 + wash * 0.25 - lie * 0.12 - up * 0.05;
-    this.bone('neck').rotation.set(neck - (spine - feed * 0.25) * 0.62, now.look * 0.4, 0);
-    this.bone('head').rotation.set(-(spine - feed * 0.25) * 0.38 + feed * 0.08 - open * 0.22 - stretch * 0.5 + wash * (0.32 + 0.16 * Math.sin(t * 9.5)), now.look * 0.5 + wash * 0.2 * Math.sin(t * 2.3), wash * 0.12 * Math.sin(t * 4.7));
+    const loin = this.bone('loin').rotation.x, spine = tips + loin + bends;
+    // Short pairs of strokes with a pause at the chin to wet both paws.
+    const stroke = t * 8.8, rubbing = smooth(-0.72, -0.28, Math.cos(stroke / 3));
+    const rubs = (rubbing * (1 + Math.cos(stroke)) - 1) * wash;
+    const neck = feed * (0.99 + 0.045 * Math.sin(t * 11)) + open * 0.32 + stretch * 0.4 + wash * 0.25 - lie * 0.12 - up * 0.05 + tuck * 0.28;
+    this.bone('neck').rotation.set(neck - (spine - feed * 0.25) * 0.62, glance * 0.4, 0);
+    this.bone('head').rotation.set(-(spine - feed * 0.25) * 0.38 + feed * 0.08 - open * 0.22 - stretch * 0.5 + wash * 0.37 - rubs * 0.14 - tuck * 0.11, glance * 0.5 + wash * 0.08 * Math.sin(stroke / 3), wash * 0.06 * Math.sin(stroke / 3));
     // (its nose never still, quicker when it's on the look-out; its jaw goes side to side as it chews)
-    const twitch = Math.sin(t * (up > 0.5 ? 34 : 23)) * (Math.sin(t * 0.7) > -0.6 ? 1 : 0.1);
+    const twitch = (Math.sin(t * 23) * (1 - up) + Math.sin(t * 34) * up) * (0.1 + 0.9 * smooth(-0.76, -0.4, Math.sin(t * 0.7)));
     this.bone('nose').position.set(0.0009 * feed * Math.sin(t * 17), 0.005 + 0.0011 * twitch, 0.066);
     const blink = Math.max(0, 1 - Math.abs(((t * 0.13) % 1) - 0.5) * 46);
     this.bone('lids').rotation.x = Math.min(1, Math.max(blink, wash * 0.7, lie * 0.55, stretch * 0.7)) * 1.35;
     // (its ears up and turning as it listens, laid along its back as it runs, half down as it feeds or rests)
-    const laid = Math.max(this.effort * 0.94 * Math.sin(Math.PI * u), feed * 0.35, lie * 0.95, wash * 0.7, stretch * 0.8, 0.26 * Math.sin(Math.PI * u)), flops = Math.sin(u * TAU - 1) * 0.15 * Math.sin(Math.PI * u);
+    const laid = Math.max(tuck * 1.22, quick * 0.75, this.effort * 0.94 * Math.sin(Math.PI * u), feed * 0.35, lie * 0.95, wash * 0.7, stretch * 0.8, 0.26 * Math.sin(Math.PI * u)), flops = Math.sin(u * TAU - 1) * 0.15 * Math.sin(Math.PI * u) * (1 - tuck);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const listens = Math.max(0, Math.sin(t * (s > 0 ? 0.71 : 0.53) + s)) ** 14, flick = Math.max(0, Math.sin(t * 0.37 + s * 2)) ** 60 * Math.sin(t * 40);
-      this.bone(`ear${n}`).rotation.set(-laid - flops * 0.6 - 0.08, s * listens * 0.9, -s * (0.05 + laid * 0.1) + flick * 0.25);
+      const free = clamp01(1 - laid), towards = Math.max(0, s * glance);
+      this.bone(`ear${n}`).rotation.set(-laid - flops * 0.6 - 0.08, s * Math.max(listens * 0.82, towards * 0.6) * free, -s * (0.05 + laid * 0.1) + flick * 0.25 * free);
       this.bone(`tip${n}`).rotation.set(-laid * 0.16 - flops, 0, 0);
     }
     this.bone('tail0').rotation.set(0.35 * open + quick * 0.5 * (1 - still) - lie * 0.2, 0, Math.max(0, Math.sin(t * 1.1)) ** 30 * Math.sin(t * 28) * 0.4);
@@ -252,7 +261,8 @@ export class Rabbit {
       const shoulder = AT.get(`shoulder${n}`)!, elbow = AT.get(`elbow${n}`)!, paw = AT.get(`paw${n}`)!, sy = shoulder[1] - ribs[1], sz = shoulder[2] - ribs[2];
       const from: [number, number] = [chest[0] + sy * cos(spine) - sz * sin(spine), chest[1] + sy * sin(spine) + sz * cos(spine)];
       // (one lands a moment before the other; sat up they hang before its chest, or go over its face)
-      const apart = s * 0.012 * much * (1 - still), hangs: [number, number] = [from[0] - 0.052, from[1] + 0.034], face: [number, number] = [from[0] + 0.03 + 0.02 * rubs + s * 0.006 * Math.sin(t * 9.5), from[1] + 0.054 + 0.006 * rubs];
+      const apart = s * 0.012 * much * smooth(0.02, 0.5, speed), hangs: [number, number] = [from[0] - 0.052, from[1] + 0.034];
+      const face: [number, number] = [from[0] + 0.03 + 0.02 * rubs + s * 0.004 * rubbing * Math.sin(stroke), from[1] + 0.054 + 0.006 * rubs];
       const ground: [number, number] = [paw[1] + foreY, paw[2] + foreZ + apart + stretch * 0.045 + lie * -0.012], raised = Math.max(0, up);
       const wants: [number, number] = [0, 1].map((k) => { const h = hangs[k] + (face[k] - hangs[k]) * wash; return ground[k] + (h - ground[k]) * raised; }) as [number, number];
       const [a1, a2] = bent(from, wants, [shoulder, elbow, paw], -1);

@@ -10,7 +10,7 @@ import { G } from '../state';
 import { mulberry } from '../util';
 import type { Player } from '../entities/player';
 import { heroesOutdoors, leadsVillage, shareLife, tellVillage, villageClock } from '../net/villageLink';
-import { ANIMALS, BOOTS, BURROW, burrowed, DRINKS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
+import { ANIMALS, BOOTS, BURROW, burrowed, burrowFloor, DRINKS, HABITS, type Animal, type Habits, type Rest } from '../data/villageAnimals';
 import { Eased, glance, Manner, SETS_OFF, SLOWS, TROTS_OFF, TURNS } from '../world/beasts/manner';
 import { beastSkins, creature, type Creature, type Pose } from '../world/animals';
 import { skinsAhead } from '../world/beasts/skinsAhead';
@@ -234,6 +234,36 @@ const SEES = 0.52, FEET = 0.32, CLEAR = 0.85;
  *  before it'd come to him again (m) */
 const STANDS_FOR = 2, WALKED_OFF = 1.1, LEFT_OFF = 0.12, GONE = 9;
 
+/** A bird sees a runner sooner than a walker. Break across the verge on its own side
+ * of their path. Running straight away from a boot just put the bird under the next one. */
+function scatter(a: Roaming, h: Seen, rx: number, rz: number): boolean {
+  const far = Math.hypot(rx, rz);
+  if (far > 5.25 || h.speed < STILL) return false;
+  const ux = h.vx / h.speed, uz = h.vz / h.speed, along = ux * rx + uz * rz, across = ux * rz - uz * rx;
+  if (along <= 0 || far > 2.35 + Math.min(2.9, h.speed * 0.51)
+      || Math.hypot(Math.max(0, along - h.speed * 0.84), across) > 2.15) return false;
+  const side = Math.abs(across) < 0.12 ? (a.animal.coat ? -1 : 1) : Math.sign(across);
+  const length = 2.65 + rng() * 0.85, angle = Math.atan2(ux, uz);
+  // A hen facing the runner can slip out diagonally to the side she is
+  // already watching. Don't make her turn all the way round on the spot.
+  const facingIn = Math.cos(angle - a.facing) < -0.36;
+  for (const bend of facingIn ? [1.72, 1.38, 1.97, 1.04, -1.63, 0.67] : [1.08, 1.48, 0.72, 1.85, -1.24, 0.42]) {
+    if (bend < 0 && Math.abs(across) > 0.32) continue;
+    const turn = angle - side * bend, x = a.x + Math.sin(turn) * length, z = a.z + Math.cos(turn) * length;
+    if (roaming.some(b => b !== a && Math.hypot((b.way[0]?.[0] ?? b.x) - x, (b.way[0]?.[1] ?? b.z) - z) < 0.8)) continue;
+    if (!openWay(a.x, a.z, x, z, a.habits.body)) continue;
+    let safe = true;
+    for (const other of heroes.values()) {
+      if (other !== h && passes(a.x, a.z, x, z, other) < 0.9) { safe = false; break; }
+    }
+    if (!safe) continue;
+    minds(a, 'aside', [[x, z]], 2);
+    a.met = true;
+    return true;
+  }
+  return false;
+}
+
 /** Whether a hero is about to tread on it, and it a step out from under his feet, to the side of his way it's on. */
 function stepsAside(a: Roaming): boolean {
   if (a.bout === 'aside' && a.way.length) return true;
@@ -243,6 +273,7 @@ function stepsAside(a: Roaming): boolean {
     if (h.speed < 0.3 && Math.hypot(a.x - h.x, a.z - h.z) >= body + 0.2) continue;
     if (a.bout === 'rub' && h.speed < STILL) continue;
     const rx = a.x - h.x, rz = a.z - h.z, v2 = Math.max(0.01, h.speed * h.speed), when = Math.max(0, Math.min(SEES, (rx * h.vx + rz * h.vz) / v2));
+    if (bird && scatter(a, h, rx, rz)) return true;
     if (bird && when > 0 && Math.hypot(rx, rz) < 2.9 && Math.hypot(rx - h.vx * when, rz - h.vz * when) < 1.85) {
       nextWalk(a, h);
       if (a.bout === 'aside') { a.met = true; return true; }
@@ -380,8 +411,14 @@ const byBurrow = (r: number): boolean => { const [x, z] = burrowed(OUT); return 
 /** The rabbit about its day: cropping the clearing till somebody comes, then home as fast as it goes; it lies low there,
  *  has a look out, and comes back to its grass. */
 function shies(a: Roaming, t: number): void {
-  const h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z), [moving, stood] = BURROW.shy, [from, to] = BURROW.hides;
-  const scared = away < (h.speed > 0.6 ? moving : stood);
+  const [moving, stood] = BURROW.shy, [from, to] = BURROW.hides;
+  // A quiet observer mustn't hide a second player's approach.
+  let h = NOBODY, away = Infinity;
+  for (const hero of heroes.values()) {
+    const d = Math.hypot(hero.x - a.x, hero.z - a.z);
+    if (d < away && d < (hero.speed > 0.6 ? moving : stood)) { h = hero; away = d; }
+  }
+  const scared = h !== NOBODY;
   if (a.bout === 'bolt') {
     if (a.way.length) return;
     a.bout = 'hid';
@@ -400,7 +437,11 @@ function shies(a: Roaming, t: number): void {
     if (a.bout === 'aside' && a.way.length && away > BURROW.pressed) return;
     const home = away < BURROW.pressed || a.bout === 'aside' ? wayHome(a.x, a.z, a.habits.body) : null;
     // (never by him: round the other way first)
-    const way = home?.every(([x, z], k) => { const [fx, fz] = k ? home[k - 1] : [a.x, a.z]; return passes(fx, fz, x, z, h) > 1.3; }) ? home : null;
+    const way = home?.every(([x, z], k) => {
+      const [fx, fz] = k ? home[k - 1] : [a.x, a.z];
+      for (const observer of heroes.values()) if (passes(fx, fz, x, z, observer) <= 1.3) return false;
+      return true;
+    }) ? home : null;
     if (way && scared) minds(a, 'bolt', way, 2);
     else if (scared && (!a.way.length || a.pace !== 2)) nextWalk(a, h);
   } else if (!a.way.length && t >= a.until) {
@@ -563,7 +604,9 @@ function farLeft(x: number, z: number, way: readonly Spot[]): number {
 
 function goes(a: Roaming, dt: number, t: number): void {
   const { habits, pose } = a, hurries = a.pace === 2;
-  while (a.way.length > 1 && Math.hypot(a.way[0][0] - a.x, a.way[0][1] - a.z) < (hurries ? 0.4 : a.bout === 'rub' ? 0.05 : 0.22)) a.way.shift();
+  // Keep the last approach waypoint. Cutting this corner sends the rabbit through the bank.
+  const corner = a.bout === 'bolt' ? 0.035 : hurries ? 0.4 : a.bout === 'rub' ? 0.05 : 0.22;
+  while (a.way.length > 1 && Math.hypot(a.way[0][0] - a.x, a.way[0][1] - a.z) < corner) a.way.shift();
   if (a.way.length) {
     const [tx, tz] = a.way[0], dx = tx - a.x, dz = tz - a.z, next = Math.hypot(dx, dz), rubs = a.bout === 'rub';
     // (round his legs it's bent to where it goes next, its flank kept to them)
@@ -571,19 +614,23 @@ function goes(a: Roaming, dt: number, t: number): void {
     const left = farLeft(a.x, a.z, a.way);
     // (up on its feet before it goes, turned onto its way before it presses on, and slowing as it gets there)
     const pivot = a.animal.kind === 'cat' || a.animal.kind === 'dog';
-    const up = a.manner.up(pose) || (hurries && !pivot), most = habits.turn * (hurries ? (pivot ? 1.4 : 2.4) : rubs ? 1.8 : 1);
-    a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, turn * (hurries ? 6 : rubs ? 5 : 3.2))) : 0, hurries ? 0.1 : TURNS, dt) * dt;
+    const tunnel = a.bout === 'bolt' && a.way.length === 1;
+    const startled = hurries && (a.animal.kind === 'hen' || a.animal.kind === 'rooster');
+    const up = a.manner.up(pose) || (hurries && !pivot), most = habits.turn * (startled ? 3.1 : hurries ? (pivot ? 1.4 : 2.4) : rubs ? 1.8 : 1);
+    const yaw = turn * (startled ? 9.5 : hurries ? 6 : rubs ? 5 : 3.2);
+    a.facing += a.turning.to(up ? Math.max(-most, Math.min(most, yaw)) : 0, startled ? 0.073 : hurries ? 0.1 : TURNS, dt) * dt;
     // (with some way to go it trots, and drops back to a walk before it gets there)
     a.trots = a.pace === 1 && !!habits.trot && left > (a.trots ? 0.9 : 2.4);
     const own = hurries ? habits.runs : a.trots ? Math.min(habits.trot!, habits.walk + (left - 0.9) * 1.3) : habits.walk * (a.bout === 'come' ? COMING : rubs ? RUBBING : 1);
     // (at no one pace: each wanders by its own, the same in every game of a party's)
     const wanders = hurries ? 1 : 1 + 0.1 * Math.sin(t * 0.61 + a.animal.x) + 0.06 * Math.sin(t * 1.43 + a.animal.z);
-    const pace = own * wanders * (1 + Math.max(-0.35, Math.min(0.5, a.lag * 0.6)));
-    a.lag -= (pace - own * wanders) * Math.min(1, a.speed / Math.max(pace, 0.01)) * dt;
+    const desired = (tunnel ? Math.min(own, 1.65) : own) * wanders;
+    const pace = desired * (1 + Math.max(-0.35, Math.min(0.5, a.lag * 0.6)));
+    a.lag -= (pace - desired) * Math.min(1, a.speed / Math.max(pace, 0.01)) * dt;
     const wants = up ? pace * Math.max(0, Math.cos(turn)) ** (hurries ? 2 : 6) * Math.min(1, 0.1 + left * 1.9) : 0;
-    a.speed = a.pressing.to(wants, hurries ? 0.15 : a.speed > own * 1.35 ? EASES_OFF : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
+    a.speed = a.pressing.to(wants, startled ? 0.1 : hurries ? 0.15 : a.speed > own * 1.35 ? EASES_OFF : wants < a.speed ? SLOWS : a.trots ? TROTS_OFF : SETS_OFF, dt);
     // Plant the paws and turn first. Residual speed must not drag them backwards.
-    const go = Math.min(next, a.speed * dt * (pivot ? Math.max(0, Math.min(1, 2 * Math.cos(turn))) : 1));
+    const go = Math.min(next, a.speed * dt * (pivot || tunnel ? Math.max(0, Math.min(1, 2 * Math.cos(turn))) : 1));
     // (never sideways: along the way it faces, nudged onto its line by the turn above)
     if (next > 1e-4) { a.x += dx / next * go; a.z += dz / next * go; }
     // (off far enough: from its run into a walk, never stopped between)
@@ -649,16 +696,17 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   if (fowl && high === 0 && !scuffle?.holds(a)) {
     const target = a.bout === 'aside' && a.pace === 2 ? a.way[0] : undefined;
     let air = 0;
-    if (target && Math.sin(target[0] * 17 + target[1] * 31) > 0) {
+    if (target && Math.sin(target[0] * 17 + target[1] * 31) > -0.3) {
       const left = Math.hypot(target[0] - a.x, target[1] - a.z);
       const u = Math.max(0, Math.min(1, (1.65 - left) / 0.94));
-      air = 4 * u * (1 - u) * Math.min(1, going.speed / 1.2);
+      air = Math.sin(Math.PI * u) ** 2 * Math.min(1, going.speed / 1.2);
+      if (u === 1) air = 0;
       if (air && !pose.air) roosters.wings(Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z));
       if (air) pose.beat = u * 4;
     }
     if (air || pose.air) { pose.flap = air; if (!air) pose.beat = undefined; }
     pose.air = air;
-    high += 0.34 * air;
+    high += 0.26 * air;
   }
   pose.going = going;
   // (a hen pecks: down and up again and again; what grazes keeps its head down; one that drinks laps, a hen tips her head
@@ -675,6 +723,14 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   }, !a.beast.steps.resting, dt);
   pose.t = t + a.animal.x;
   const { root } = a.beast, sx = Math.sin(a.facing), cz = Math.cos(a.facing), reach = habits.body * 0.9;
+  if (kind === 'rabbit') {
+    const dx = a.x - BURROW.x, dz = a.z - BURROW.z, sn = Math.sin(BURROW.faces), cs = Math.cos(BURROW.faces);
+    const out = dx * sn + dz * cs, side = Math.abs(dx * cs - dz * sn);
+    const track = out > -0.25 ? Math.max(0, Math.min(1, (0.43 - side) / 0.24)) : 0;
+    high += track * burrowFloor(out);
+    const tuck = Math.min(1, Math.max(0, (1.52 - out) / 0.62)) * track;
+    pose.tuck = tuck * tuck * (3 - 2 * tuck);
+  }
   // (laid to the slope it stands on: on the river's bank its fore feet hung in the air)
   const slope = Math.atan2(groundHeight(a.x - sx * reach, a.z - cz * reach) - groundHeight(a.x + sx * reach, a.z + cz * reach), reach * 2);
   root.position.set(a.x, high + footing(a.x, a.z), a.z);

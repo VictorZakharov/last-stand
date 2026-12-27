@@ -19,10 +19,11 @@ export default {
       usage: 'a,b',
       help: 'only these parts (climb, ladder, hold, far, cat, dog, goat, hen, rooster, scuffle, animals, garden, ground, '
         + 'props, shadows, sheet, views, weights, farm for the working day and night watch, '
-        + 'farmRoutes for the walks, delivery and a visit to the gardeners’ home)',
+        + 'farmRoutes for the walks, delivery and a visit to the gardeners’ home, wildlife for rabbit and chicken reactions)',
     },
     things: { kind: 'list', usage: 'a,b', help: 'with --only sheet, only what has one of these in its name; '
-      + 'with --film, only these scenes, as --only (climb, cat, dog, goat, hen, rooster, scuffle)' },
+      + 'with --film, only these scenes, as --only (climb, cat, dog, goat, hen, rabbit, rooster, scuffle). '
+      + 'With --only wildlife, select burrow or flock.' },
     views: { kind: 'list', usage: 'a,b', help: 'the views the ladder is watched in (third, first, top)' },
     hour: { kind: 'number', usage: 'h', help: 'the hour it is there (11 by default)' },
     canary: { kind: 'switch', help: 'the hero dropped off the ladder half way up, or an animal\'s '
