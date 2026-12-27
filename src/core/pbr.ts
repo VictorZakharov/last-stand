@@ -3,6 +3,7 @@
 // turns them into canvases and textures.
 import { makeFbm, mulberry, clamp, smooth } from '../util';
 import { charcoalSurface } from './charcoal';
+import { fieldstones } from './fieldstones';
 import { needlesSurface, rootWoodSurface } from './rootWood';
 import { shaleSurface } from './shale';
 import { driedHideSurface } from './driedHide';
@@ -814,11 +815,26 @@ function photoGround(colour: Photo, height: Photo, mean: number, rough: (h: numb
   }, bumps);
 }
 
-/** The forest floor: Poly Haven's Leaves Forest Ground (CC0, core/photos/), fallen leaves over soil, drier on the
- *  leaves' tops; else the litter painted here (`litterFloor`). */
+/** Keep the old leaf scale down in the seams. Set the mean after adding the granite and moss. */
 function forestFloor(): PBRData {
   const colour = photos.get('forestLeaves'), height = photos.get('forestLeavesHeight');
-  return colour && height ? photoGround(colour, height, FLOOR_PHOTO_MEAN, (h) => 0.95 - 0.12 * h, 8) : litterFloor();
+  const fallback = colour && height ? null : litterFloor();
+  const pixels = colour?.rgba ?? fallback!.albedo, heights = height?.rgba ?? fallback!.rough;
+  const n = colour?.size ?? fallback!.size, m = height?.size ?? fallback!.size;
+  const place = fieldstones();
+  const map = buildPBR(n, (u, v, o) => {
+    const x = fract(2 * u), y = fract(2 * v);
+    const i = (Math.floor(y * n) * n + Math.floor(x * n)) * 4;
+    o.r = pixels[i] / 255; o.g = pixels[i + 1] / 255; o.b = pixels[i + 2] / 255;
+    o.h = heights[(Math.floor(y * m) * m + Math.floor(x * m)) * 4] / 255;
+    place(u, v, o);
+  }, n * 0.065 / 12);
+  const a = map.albedo;
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 4) sum += PHOTO_LUMA[0] * a[i] + PHOTO_LUMA[1] * a[i + 1] + PHOTO_LUMA[2] * a[i + 2];
+  const gain = FLOOR_PHOTO_MEAN * 255 * n * n / sum;
+  for (let i = 0; i < a.length; i += 4) { a[i] *= gain; a[i + 1] *= gain; a[i + 2] *= gain; }
+  return map;
 }
 
 /** The crypt's cobbles: Poly Haven's Cobblestone Floor 04 (CC0, core/photos/), rounded cobbles in earthy joints,

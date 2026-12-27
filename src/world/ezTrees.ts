@@ -24,6 +24,8 @@ export const REACH_BANDS = 10;
 
 type Preset = keyof typeof TreePreset;
 export interface Grow {
+  /** Broaden only the rooted trees around Thornwood. */
+  flared?: boolean;
   preset: Preset;
   seed: number;
   /** most sections (along) and segments (round) a branch has, per level from the trunk */
@@ -187,6 +189,19 @@ function growAfresh(g: Grow): TreeKind {
   };
   tree.loadFromJson(json as never);
   const bark = ourGeometry(tree.branchesMesh.geometry), leaves = ourGeometry(tree.leavesMesh.geometry);
+  if (g.flared) {
+    // Buttresses fade into the second ring. Repeat the first angle at the UV seam.
+    const { from, round } = branches[0], p = bark.attributes.position;
+    const centre = new Vec3(), at = new Vec3();
+    for (let i = 0; i < round - 1; i++) centre.add(at.fromBufferAttribute(p, from + i));
+    centre.divideScalar(round - 1);
+    for (let i = 0; i < round; i++) {
+      const k = from + i, angle = 2 * Math.PI * i / (round - 1);
+      const swell = 1.43 + 0.19 * Math.cos(5 * angle) + 0.11 * Math.sin(3 * angle);
+      p.setX(k, centre.x + (p.getX(k) - centre.x) * swell);
+      p.setZ(k, centre.z + (p.getZ(k) - centre.z) * swell);
+    }
+  }
   barkAlongByGirth(bark, branches);
   for (const mesh of [tree.branchesMesh, tree.leavesMesh]) {
     // (ez-tree's own types name three's, which the game doesn't install: typed here by what's called)

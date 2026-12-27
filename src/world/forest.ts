@@ -50,11 +50,9 @@ const gateGap = (a: number) => Math.min(...GATES.map((g) => Math.abs(Math.atan2(
  *  the grass and ferns are spread over (each cell a sphere tested a frame; the trees are culled one by one) */
 const THICKET_CELLS = ringSector(48), FLOOR_CELLS = gridCell(8);
 
-/** the forest floor's maps' repeat over the ground (110 m round): its photo 3 m a tile, where it covers 1.26 m (its
- *  leaves, as big as they are, were a brown blur from the camera) */
-const FLOOR_REPEAT = 220 / 3;
-/** its relief: the soil this far under the pebbles' and leaves' tops (m), and gone this far off (m: past the top-down view's 30 to 51) */
-const FLOOR_RELIEF = { depth: 0.045, perMetre: FLOOR_REPEAT / 220, fade: 70 };
+/** Ten rounded fieldstones across the tile. Its tops stay on the walking plane. */
+const FLOOR_REPEAT = 220 / 6;
+const FLOOR_RELIEF = { depth: 0.065, perMetre: FLOOR_REPEAT / 220, fade: 70 };
 
 /** grass sways this far at its tips (m), slowly (rad/s), each tuft a little after the one upwind of it */
 const SWAY = 0.05, SWAY_RATE = 1.3;
@@ -289,10 +287,14 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   // ez-tree, each instanced, and the ancient giants among them
   const treeN = 120, kinds: ReturnType<typeof growTree>[] = [];
   for (const spec of TREE_KINDS) {
-    kinds.push(growTree(spec));
+    kinds.push(growTree({ ...spec, flared: true }));
     yield;
   }
-  const barks = kinds.map((k, i) => new InstancedMesh(k.bark, barkAt(TREE_KINDS[i].bark), treeN));
+  const barks = kinds.map((k, i) => {
+    const mat = barkAt(TREE_KINDS[i].bark);
+    mat.normalScale.set(2.1, 1.7);
+    return new InstancedMesh(k.bark, mat, treeN);
+  });
   const leaves = kinds.map((k) => new InstancedMesh(k.leaves, canopyMat, treeN));
   const used = kinds.map(() => 0);
   const place = (kind: number, x: number, z: number, h: number, colour: Color) => {

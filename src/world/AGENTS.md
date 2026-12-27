@@ -2,6 +2,8 @@
 
 The arenas.
 
+- `forest.ts` (#491) lays ten fieldstones across a 6 m tile. `core/fieldstones.ts` shapes the crowns and moss over two repeats of the leaf scan. The worker matches the finished albedo to the original mean. Only the surrounding trees get a wider foot, before bark tiling, bounds and arrow geometry are built. Check `lab maps --maps forestFloor`, `lab tiles` and the three cameras.
+
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
 **The Rust engine draws the world** (`src/engine/AGENTS.md`, `src/engine/STATE.md`). Notes on three's shaders, lights, shadow maps and culling record earlier measurements. The biome contract, 10 point lights, static merges, game culls and casters, props and navigation still apply.
