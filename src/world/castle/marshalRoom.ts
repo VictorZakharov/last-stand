@@ -38,10 +38,12 @@ function linenTable(yard: Yard): Node {
   const node = at(yard, 'linen table', x, z);
   table(node, mats, 1.7, 0.8, 0.86);
   linenThings(node, mats, 0.86);
-  foldedUp(node, mats, 'linen', 0.31, 0.46, 0.0135, 1, -0.155, 0.863, -0.14);
+  // Leave a hand's breadth of hem over the rim for Nell to take from below.
+  const hem = -0.25;
+  foldedUp(node, mats, 'linen', 0.31, 0.46, 0.0135, 1, -0.155, 0.863, hem);
   const corner = new Node();
   corner.name = 'linen fold';
-  corner.position.set(0, 0.88, -0.14);
+  corner.position.set(0, 0.88, hem);
   node.add(corner);
   foldedUp(corner, mats, 'linen', 0.285, 0.46, 0.0125, 1, 0.143, -0.014, 0);
   keepApart(corner);

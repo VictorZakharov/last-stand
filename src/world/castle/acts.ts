@@ -31,9 +31,8 @@ const SHEARS_CRANK = 0.42;
 
 /** how high the wrists are for the fingers to lie on the housekeeper's linen (m) */
 export const LINEN = 0.965;
-/** Movement of the dough and linen in time with the hands. */
+/** Movement of the dough in time with the hands. */
 export const doughPress = (t: number): number => 0.5 + 0.5 * Math.sin(t * 3.4);
-export const linenTurn = (t: number): number => 1.48 * (1 - Math.cos((t % 4.2) / 4.2 * TAU));
 
 /** the wrists' places, written each frame */
 const left = V(0, 0, 0), right = V(0, 0, 0);
@@ -79,13 +78,10 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.left = left.set(0.1, 1.146 - 0.056 * push, 0.464 + 0.093 * push);
     doing.right = right.set(-0.1, 1.146 - 0.056 * push, 0.464 + 0.093 * push);
   } else if (deed === 'fold') {
-    // (a corner brought over to the other, and the fold smoothed out)
-    const round = (t % 4.2) / 4.2;
-    const fold = linenTurn(t);
-    const smoothing = round >= 0.5 ? Math.sin((round - 0.5) * 2 * TAU) : 0;
+    // Ready at the table. Linen takes both wrists once the job starts.
     doing.lean = 0.28;
-    doing.left = left.set(0.21 * Math.cos(fold), LINEN + 0.21 * Math.sin(fold), 0.46);
-    doing.right = right.set(-0.22 + 0.07 * smoothing, LINEN, 0.45);
+    doing.left = left.set(0.21, LINEN, 0.46);
+    doing.right = right.set(-0.22, LINEN, 0.45);
   } else if (deed === 'lay') {
     // The pitcher tipped over the waiting cup.
     const down = 0.5 - 0.5 * Math.cos((t % 2.4) / 2.4 * TAU);

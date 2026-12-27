@@ -15,13 +15,24 @@ const along = new Vec3(), wrist = new Vec3(), handAt = new Vec3();
 const flat = new Set(['knead', 'roll', 'press', 'smooth', 'fold', 'wipe', 'dust', 'flour', 'warm', 'level']);
 const pinch = new Set(['turnPage', 'knot', 'whistle', 'pin', 'season', 'snip', 'bridle', 'sample']);
 
-function palm(hand: Hand, direction: Vec3, normal: Vec3, weight: number): void {
+export function palm(hand: Hand, direction: Vec3, normal: Vec3, weight: number): void {
   z.copy(normal).normalize();
   x.crossVectors(direction, z).normalize().negate();
   y.crossVectors(z, x);
   hand.vis.parent!.getWorldQuaternion(inverse).invert();
   turn.setFromRotationMatrix(frame.makeBasis(x, y, z)).premultiply(inverse);
   hand.vis.quaternion.slerp(turn, weight);
+}
+
+/** layOn resets the hand. Preserve the turned palm in the wrist while fitting the digits. */
+export function restOn(hand: Hand, direction: Vec3, surface: typeof pad, weight = 1): void {
+  const joint = hand.vis.parent!;
+  palm(hand, direction, surface.normal, weight);
+  before.copy(joint.quaternion);
+  joint.quaternion.multiply(hand.vis.quaternion);
+  layOn(hand, surface);
+  joint.quaternion.copy(before);
+  palm(hand, direction, surface.normal, weight);
 }
 
 // A signal can turn the palm around the forearm freely. Ease just the bend as the
@@ -158,15 +169,8 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       // Lay each digit against the local tangent instead of closing a fist in midair.
       const distance = body.j.handR.getWorldPosition(handAt).distanceTo(wristWorld.copy(wrist).applyMatrix4(body.root.matrixWorld));
       const contact = clamp(1 - distance * 6, 0, 1);
-      palm(hand, along, pad.normal, contact);
-      if (contact > 0.72) {
-        const joint = body.j.handR;
-        before.copy(joint.quaternion);
-        joint.quaternion.multiply(hand.vis.quaternion);
-        layOn(hand, pad);
-        joint.quaternion.copy(before);
-        palm(hand, along, pad.normal, contact);
-      }
+      if (contact > 0.72) restOn(hand, along, pad, contact);
+      else palm(hand, along, pad.normal, contact);
       continue;
     }
     if (action === 'beckon' && main) poseHand(hand, 0.12 + 0.68 * Math.sin(TAU * u) ** 2, 0.17);

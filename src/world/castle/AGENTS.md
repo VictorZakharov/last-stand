@@ -235,6 +235,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
+- `linen.ts` takes the hands to the turning hem in the Marshal's chamber. Leave the near edge hanging over the rim
+  so the fingers can reach under it. The underside becomes the top as the cloth folds. Keep it shut after the
+  crease until Nell returns, then let her lift it back herself.
 - `mapsRedrawn.ts`, `marble.ts`: the game's maps redrawn once for the castle (its carvings as stone, its boards quieter) and
   one marble shared by all that's cut of it. Never a map a piece.
 - `mats.ts`: a light has no walls to stop it, so one in the next room, behind a shelf, glints along whatever is polished on it:

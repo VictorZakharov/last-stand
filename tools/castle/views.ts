@@ -168,6 +168,8 @@ export const KEEP_VIEWS: Record<string, View> = {
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
   kitchenback: { from: [-15.2, 2.6, 2.8], to: [-9.6, 1, 8.4], fov: 66 },
   landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70, stands: LANDING },
+  linen: above([9.63, 1.79, -3.26], [10.4, 1.08, -4.42], 38),
+  linenedge: above([11.47, 1.25, -3.95], [10.4, 0.98, -4.25], 35),
   longroom: above([-7.3, 2.6, -1.2], [-13.5, 0.4, -8]),
   muniments: { from: [7.4, 2.6, 11], to: [13.4, 1, 4.4], fov: 62 },
   pantry: { from: [-12.6, 2.3, 1.2], to: [-14.2, 0.9, -3.2], fov: 74 },
