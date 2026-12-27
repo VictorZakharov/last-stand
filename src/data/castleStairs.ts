@@ -40,11 +40,13 @@ export const ARCHES = {
 
 /** A floor the stairs join: the place it's in, whether it's that place's upper floor, and which stair goes where from it. */
 type Floor = keyof typeof ARCHES;
-const FLOORS: Readonly<Record<Exclude<Floor, 'cellars'>, { room: RoomId; up?: true }>> = {
-  ground: { room: 'castleKeep' }, first: { room: 'castleKeep', up: true }, second: { room: 'castleHigh' },
+const FLOORS: Readonly<Record<Floor, { room: RoomId; up?: true }>> = {
+  cellars: { room: 'castleCellars' }, ground: { room: 'castleKeep' }, first: { room: 'castleKeep', up: true }, second: { room: 'castleHigh' },
 };
 /** the stairs: the corner each is in, the floors it joins, and what each of its arches says */
-const STAIRS: readonly { corner: Corner; below: keyof typeof FLOORS; above: keyof typeof FLOORS; up: string; down: string }[] = [
+const STAIRS: readonly { corner: Corner; below: Floor; above: Floor; up: string; down: string }[] = [
+  { corner: 'southwest', below: 'cellars', above: 'ground', up: 'Up to the kitchen', down: 'Down to the ale cellar' },
+  { corner: 'northeast', below: 'cellars', above: 'ground', up: 'Up to the council room', down: 'Down to the cells' },
   { corner: 'southwest', below: 'first', above: 'second', up: "Up to the maids' room", down: 'Down to the linen passage' },
   { corner: 'northwest', below: 'first', above: 'second', up: 'Up to the watch room', down: "Down to the riders' room" },
   { corner: 'northeast', below: 'first', above: 'second', up: "Up to the Marshal's guard", down: 'Down to the chapel' },
@@ -55,14 +57,14 @@ const CALLED: Readonly<Record<Corner, string>> = {
 };
 
 /** Where a stair brings him out on a floor, faced into the room. */
-export function landingOf(corner: Corner, floor: keyof typeof FLOORS): { x: number; z: number; facing: number; up?: true } {
+export function landingOf(corner: Corner, floor: Floor): { x: number; z: number; facing: number; up?: true } {
   const [x, z] = beforeArch(corner, 1.1);
   return { x, z, facing: archOf(corner).turn, ...(FLOORS[floor].up ? { up: true as const } : {}) };
 }
 
 /** The arches of a floor that are used, each a door to the floor over it or under (the `leaves` corner's aside: a place's
  *  own way out is one of them, `data/houses/`). */
-export function stairDoors(floor: keyof typeof FLOORS, leaves?: Corner): Omit<VillageObject, 'room'>[] {
+export function stairDoors(floor: Floor, leaves?: Corner): Omit<VillageObject, 'room'>[] {
   return STAIRS.filter(({ corner, below, above }) => (below === floor || above === floor) && corner !== leaves).map(({ corner, below, above, up, down }) => {
     const to = floor === below ? above : below;
     const { x, z } = archOf(corner);
@@ -76,7 +78,7 @@ export function stairDoors(floor: keyof typeof FLOORS, leaves?: Corner): Omit<Vi
   });
 }
 /** A place's way out by the stair in `corner` (`House.out` and `House.back`), to the floor it's left for. */
-export function stairOut(floor: keyof typeof FLOORS, corner: Corner): { out: { name: string; verb: string; at: [number, number]; stand: [number, number] }; back: ReturnType<typeof landingOf>; inside: ReturnType<typeof landingOf> } {
+export function stairOut(floor: Floor, corner: Corner): { out: { name: string; verb: string; at: [number, number]; stand: [number, number] }; back: ReturnType<typeof landingOf>; inside: ReturnType<typeof landingOf> } {
   const { below, above, up, down } = STAIRS.find((one) => one.corner === corner && (one.below === floor || one.above === floor))!;
   const to = floor === below ? above : below;
   const { x, z } = archOf(corner);

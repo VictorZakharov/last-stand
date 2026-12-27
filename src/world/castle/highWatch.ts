@@ -28,6 +28,7 @@ import { rest } from './rest';
 import { unlit } from './ridersRooms';
 import { rug } from './rugs';
 import { rushMat } from './rushMat';
+import { barrel } from './stores';
 import { suit } from './suits';
 import { basket, bent, candelabrum, chamberstick, jug, logs, mug, sheetOf, shield, vessel } from './wares';
 import { foldedUp, overARail } from './woollens';
@@ -129,7 +130,7 @@ export function watchRoom(yard: Yard, shell: FloorShell): void {
   roofTrap(framed(shell.ceiling, ROOF_STAIR[0], 0, north + 0.6), mats);
   // --- their bows on the wall, shafts by them; their two beds, for who's called at midnight ---
   hungOn(shell.inner.between, 'the bows', east, -8.6, WEST, 0, mats, (node) => bowRack(node, mats, 5, 0.5));
-  stood(yard, 'the shafts', east - 0.4, -7.35, 0, (node) => arrowCask(node, mats, 0, 0, 14), { one: true });
+  stood(yard, 'the shafts', east - 0.4, -7.35, 0, (node) => { barrel(node, mats, 0, 0, 0.8); arrowCask(node, mats, 0, 0, 14); }, { one: true });
   for (const [k, x] of [-15.35, -13.9].entries()) {
     stood(yard, "the watch's bed", x, south - 1.06, NORTH, (node) => cot(node, mats, k ? 'blue' : 'red', false));
   }

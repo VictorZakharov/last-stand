@@ -42,11 +42,14 @@ export interface FloorBuild<Id extends string> {
   /** its ceilings' height (m) */
   high: number;
   arches: readonly TurretDoor[];
-  dress: Readonly<Record<Id, Dress>>;
+  /** each room's walls dressed: one not named is bare stone, its doorways' cases alone on it */
+  dress: Readonly<Partial<Record<Id, Dress>>>;
   windows(mats: CastleMats): readonly WindowAt[];
   /** what each room is floored with */
   floorOf(room: Id, mats: CastleMats): LitMaterial;
   ceiling(node: Node, mats: CastleMats): void;
+  /** what its walls are of: dressed stone unless said */
+  stone?(mats: CastleMats): LitMaterial;
   lamps: readonly FloorLamp[];
   /** the light that comes in with the sky, by night and by day */
   sky: { night: number; day: number };
@@ -83,17 +86,18 @@ function shellOf<Id extends string>(group: Node, mats: CastleMats, build: FloorB
   }
   const solids: FloorShell['solids'] = [];
   const pane = { material: leadedGlass(), day: new Color(0xfff4e1) };
+  const stone = build.stone?.(mats) ?? mats.plaster;
   const { sides, corners } = outerWalls({
-    group, mats, solids, glass: pane.material, windows: build.windows(mats),
+    group, mats, stone, solids, glass: pane.material, windows: build.windows(mats),
     bands: [{ low: 0, high, floor: 0, arches, under: group }],
   });
   const inner: InnerNodes = { west: nodeOf('west walls'), east: nodeOf('east walls'), between: nodeOf('between') };
-  innerWalls(plan, false, { nodes: inner, stump: group, floor: 0, high, stone: mats.plaster, solids });
+  innerWalls(plan, false, { nodes: inner, stump: group, floor: 0, high, stone, solids });
   for (const side of SIDES) sides[side].userData.mergeApart = true;
   const ceiling = nodeOf('ceiling');
   build.ceiling(ceiling, mats);
   const dressed: Dressed = { plan, up: false, sides, inner, stump: group, floor: 0, high, arches };
-  for (const { id } of plan.rooms) dressRoom(dressed, mats, id, dress[id]);
+  for (const { id } of plan.rooms) dressRoom(dressed, mats, id, dress[id] ?? {});
   return { sides, inner, corners, ceiling, glass: [pane], solids };
 }
 

@@ -147,7 +147,7 @@ function guardsTable(node: Node, mats: CastleMats): void {
 }
 
 /** The keep's keys on their board, a hook each, and one hook bare. */
-function keyBoard(node: Node, mats: CastleMats): void {
+export function keyBoard(node: Node, mats: CastleMats): void {
   board(node, 0.52, 0.42, 0.024, 0, 1.44, 0.012, mats.timber);
   board(node, 0.56, 0.03, 0.06, 0, 1.86, 0.03, mats.planks);
   for (let k = 0; k < 8; k++) {

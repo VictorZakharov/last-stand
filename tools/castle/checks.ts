@@ -588,7 +588,7 @@ function lookedOver(room: Room, parts: Part[], place: PlaceId): Checked {
   const { group } = room;
   const found: Checked = {
     walk: [], floor: [0, 0], blind: [],
-    faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: clothCheck(room, parts),
+    faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: PLACES[place].still ? [] : clothCheck(room, parts),
     seats: [...seatCheck(room.seats, facesOf(parts)).lines, ...entryCheck(room.seats, room.obstacles)],
   };
   const raised = seatCheck(room.seats, facesOf(parts), 0.06);

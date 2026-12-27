@@ -198,6 +198,9 @@ export function castleMats(inside = false) {
     /** a loaf's inside, a cheese's rind and copper pans */
     /** a loaf's crust: baked dark on top, pale in its cuts, in its vertices */
     crust: free(new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 0.3), map: null, color: 0xffffff, vertexColors: true, roughness: 0.8 })),
+    /** grain in a bin */
+    get grain() { return free(new LitMaterial({ ...pbrMaterialMaps(soil(), 2, 0.5), color: toned('soil', 0xc19a58) })); },
+    get barley() { return free(new LitMaterial({ ...pbrMaterialMaps(soil(), 2, 0.5), color: toned('soil', 0xa87a40) })); },
     crumb: free(new LitMaterial({ color: 0xd9bd86, roughness: 0.95 })),
     cheese: free(new LitMaterial({ color: 0xc08a35, roughness: 0.7 })),
     glazed: free(new LitMaterial({ color: 0x8fa3a0, roughness: 0.32 })),

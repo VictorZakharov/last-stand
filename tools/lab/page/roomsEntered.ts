@@ -30,7 +30,7 @@ const BUILT_PIPELINES_MOST = 15000;
 const READIED_BY = 120_000;
 
 /** Highwarden's rooms, which the lab's boot leaves unbuilt (`LAB_READIES`, game/roomsAhead.ts) */
-const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleHigh', 'castleKeep']);
+const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleCellars', 'castleHigh', 'castleKeep']);
 
 /** `room` of Highwarden's made ready as its first visit makes it: built, its folk seated and its pipelines come, the
  *  lab's frames run meanwhile (its steps are tasks of the browser's, let go between them). */
