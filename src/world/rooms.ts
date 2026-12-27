@@ -216,7 +216,7 @@ export interface Mats {
   panel: LitMaterial; oak: LitMaterial; stone: LitMaterial;
   hearthStone: LitMaterial; iron: LitMaterial; brass: LitMaterial; pewter: LitMaterial;
   wax: LitMaterial; flame: LitMaterial; tongue: UnlitMaterial;
-  tavernCandle?: { wax: LitMaterial; flame: UnlitMaterial };
+  tavernWax?: LitMaterial;
   glow: UnlitMaterial;
   glass: LitMaterial; paper: LitMaterial; leather: LitMaterial;
   rug: LitMaterial; dark: LitMaterial;
@@ -301,18 +301,18 @@ export function candle(g: Node, M: Mats, x: number, y: number, z: number, high =
   const stick = new Node();
   stick.position.set(x, y, z);
   g.add(stick);
-  const tavern = M.tavernCandle;
-  taperWax(stick, near && tavern ? tavern.wax : M.wax, high, false, near ? 'near' : 'room');
+  const tavern = !!M.tavernWax;
+  taperWax(stick, near ? M.tavernWax ?? M.wax : M.wax, high, false, near ? 'near' : 'room');
   taperWick(stick, near ? M.dark : M.iron, high, near);
   const foot = y + high + (tavern ? -0.002 : CANDLE_FLAME.over);
   // (a room's flames three quarters of the lectern's, which stands alone where the player looks at it close: at its
   // size on a mantel's taper the flame read as "a torch tip", from review)
-  const tongue = new Mesh(tavern ? TAVERN_FLAME : TONGUE, tavern?.flame ?? M.tongue);
+  const tongue = new Mesh(tavern ? TAVERN_FLAME : TONGUE, M.tongue);
   tongue.position.set(x, foot, z);
   const flame = near ? NEAR_FLAME : ROOM_FLAME;
   tongue.scale.setScalar(flame);
   tongue.userData.candleFlame = 'tongue';
-  tongue.userData.draught = !!tavern;
+  tongue.userData.draught = tavern;
   g.add(tongue);
   if (!tavern) {
     const core = new Mesh(CORE, M.flame);
@@ -1006,10 +1006,8 @@ export function begin(id: RoomId, group: Node, seed: number): Build {
   if (id === 'library') M.floor.color.setHex(0x918374);
   if (id === 'tavern') {
     M.floor.color.setHex(0x9c7c61);
-    M.tavernCandle = {
-      wax: new LitMaterial({ vertexColors: true, roughness: 0.52 }),
-      flame: new UnlitMaterial({ transparent: true, vertexColors: true, blending: AdditiveBlending, depthWrite: false }),
-    };
+    M.tavernWax = new LitMaterial({ vertexColors: true, roughness: 0.52 });
+    M.tongue = new UnlitMaterial({ transparent: true, vertexColors: true, blending: AdditiveBlending, depthWrite: false });
   }
   if (id === 'merchant') M.floor.color.setHex(0x9c7460);
   const { sides, door } = shell(group, M, id, wall);
