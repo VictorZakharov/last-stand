@@ -4,7 +4,7 @@ import { Box3, Euler, Geometry, Mat4, Material, Mesh, Node, Quat, Vec3 } from '.
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clampAnkle, clampAnkleRoll, ROM, ROM_ON } from './anatomy';
 import type { LegIK } from './ik';
-import { groundHeight, reliefNow } from '../../world/ground';
+import { groundHeight, reliefNow, upperFloor } from '../../world/ground';
 import { tunable } from '../../core/tuning';
 
 export function part(geo: Geometry, mat: Material, parent: Node, x = 0, y = 0, z = 0): Mesh {
@@ -651,6 +651,7 @@ export function groundFeet(j: Joints, footH: number): void {
   root.updateMatrixWorld(true);
   // The village and interiors have their own relief, without the arena's dais.
   const legs = IK_ON && reliefNow()?.dais === false ? root.userData.legs as LegIK | undefined : undefined;
+  const landings = legs && ROM_ON && upperFloor()?.landings?.length;
   for (const [thigh, knee, ankle] of [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const) {
     if (legs) shortenStep(j, thigh, knee, ankle, footH, legs);
     // the floor under the foot, in the root's frame (the dais's step stands above the floor round it: measured from the
@@ -698,6 +699,21 @@ export function groundFeet(j: Joints, footH: number): void {
         thigh.updateWorldMatrix(false, true);
         ankle.quaternion.copy(knee.getWorldQuaternion(_k).invert().multiply(_fw));
         clampAnkle(ankle.quaternion, left, true, true);
+      }
+    }
+    // Crossing the courts a late frame can carry the pelvis past the supporting
+    // leg in one tick, even on the flat. After the toe solve, roll off that foot:
+    // as the thigh comes forward, fold the shin back to keep the toe under it.
+    if (landings) {
+      const d = _pole.copy(DOWN).applyQuaternion(thigh.quaternion);
+      const excess = HIP_BACK + 0.001 - Math.atan2(d.z, -d.y);
+      if (excess > -0.035) {
+        // Ease into the limit over two degrees either side.
+        const release = excess >= 0.035 ? excess : (excess + 0.035) ** 2 / 0.14;
+        thigh.quaternion.premultiply(_q0.setFromAxisAngle(X_AXIS, -release));
+        knee.rotation.x = Math.min(ROM['knee.flexion'][1] * Math.PI / 180,
+          knee.rotation.x + release * (1 + j.P.thighL / j.P.shinL));
+        thigh.updateWorldMatrix(false, true);
       }
     }
   }

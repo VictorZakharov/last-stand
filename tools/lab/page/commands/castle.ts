@@ -42,6 +42,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
   const { FOLK_THERE } = await import('../../../../src/data/castle');
   const { HOUSES } = await import('../../../../src/data/houses');
   const { G } = await import('../../../../src/state');
+  const { breaches, drawnHand, measureBody, ROM } = await import('../../../../src/entities/models/anatomy');
   const lines = [innerWidth + 'x' + innerHeight + '@' + devicePixelRatio];
   const problems: string[] = [];
   const { holdHour } = await import('../../../../src/game/clock');
@@ -122,6 +123,19 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
   }
   // Use the browser's elapsed time for movement and the 0.9 s hold. Counting
   // fixed 60 Hz ticks on a busy GPU otherwise stretches both by several seconds.
+  let low = Infinity, worstHip = '';
+  function trackApproach(dt: number) {
+    const { model, vel, pos, facing, walkTo } = G.player;
+    const angles = measureBody(model.joints!);
+    for (const side of ['L', 'R']) {
+      const angle = angles['hip' + side + '.flexion'];
+      if (angle >= low) continue;
+      low = angle;
+      worstHip = (walkTo ? 'walking' : 'stopping') + ' at ' + pos.x.toFixed(2) + ',' + pos.z.toFixed(2)
+        + ', facing ' + facing.toFixed(2) + ', speed ' + vel.length().toFixed(2) + ', ' + dt.toFixed(1)
+        + ' ms, hip ' + side + ' ' + low.toFixed(1) + '°';
+    }
+  }
   async function liveStep(previous: number, key = false): Promise<number> {
     await browser.realFrame();
     const now = browser.realNow();
@@ -132,6 +146,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     } finally { browser.frame = frame; }
     gaps.push(now - previous);
     record(browser.realNow() - now);
+    trackApproach(now - previous);
     return now;
   }
   const { roomBuildShare } = await import('../../../../src/world/roomMarks');
@@ -175,7 +190,6 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
   async function furniture(least: { benches: number; beds: number; chairs: number }) {
     const { seatSpot } = await import('../../../../src/world/seats');
     const hero = G.player, sitting = hero.sitting;
-    const { breaches, drawnHand, measureBody, ROM } = await import('../../../../src/entities/models/anatomy');
     const extension = new Map<string, number>();
     let lowest = Infinity, worst = '', frame = 0;
     function pose(label: string, done: boolean) {
@@ -304,6 +318,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
         .map(p => p.name + ' ' + p.ms.toFixed(1)).join(', '));
       // objectNear changes on the movement tick, before the HUD refreshes.
       await lab.step(2);
+      trackApproach(browser.frame);
       if (objectNear()?.id !== door) throw Error('Keep walk missed the door after ' + frames + ' frames');
       lines.push('Keep approach frames ' + frames + ', built ' + G.arena.roomIsBuilt(room) +
         ', uploaded ' + roomHanded(room) + ', ready ' + roomReady(room));
@@ -354,6 +369,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
         const props = performance.getEntriesByType('mark').find(m => m.name.startsWith('room castleKeep: ' + label + ' from worker '));
         lines.push('Keep ' + label + ' from worker ' + (props?.name.split(' ').pop() ?? 'unknown'));
       }
+      lines.push('Keep approach lowest ' + worstHip);
+      if (!worstHip || low < ROM['hip.flexion'][0]) problems.push('Check keep approach hip ' + worstHip);
       lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length - asked));
       if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources ' + PIPELINES_ASKED.slice(Math.max(0, asked - compiling))
         .map(p => p.mesh || p.what).join(', '));

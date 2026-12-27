@@ -479,6 +479,14 @@ async function censusLast(lab: Lab, census: CensusStand): Promise<{ lines: strin
     if (one.changed <= MOST_CHANGED) continue;
     problems.push(`sweep: ${key}: the culls changed ${percent(one.changed)} (${one.where})`);
   }
+  // A change to this view needs both budget entries. Keep the mesh breakdown
+  // at the first hour and read the other hours at the same stand.
+  for (const other of HOURS.slice(1)) {
+    const name = `${qualityLevel()} ${view} ${stand.name} ${other}:00`;
+    holdHour(other);
+    await lab.step(SETTLE);
+    lines.push(`  ${name}: ${counts(await readHour(lab, name, false))}`);
+  }
   return { lines, problems };
 }
 
