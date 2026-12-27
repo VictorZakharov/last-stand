@@ -15,12 +15,12 @@ export const VILLAGE_ENV: EnvColours = { sky: [0.5, 0.62, 0.78], panel: [1.25, 1
 export const NIGHT = {
   fog: 0x1c2640, sky: [0.02, 0.03, 0.08] as RGB,
   hemi: 0x6a7cb8, ground: 0x18201a, hemiI: 1.0,
-  light: 0xbcccff, lightI: 1.4, env: 0.32, adapt: 1, eyes: 0,
+  light: 0xbcccff, lightI: 1.4, env: 0.32, adapt: 1, eyes: 0.7,
 };
 export const TWILIGHT = {
   fog: 0xc89a80, sky: [0.16, 0.2, 0.42] as RGB,
   hemi: 0xd8b49a, ground: 0x3a3418, hemiI: 1.0,
-  light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5, eyes: 0.75,
+  light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5, eyes: 1,
 };
 // Keep warm ground bounce under the eaves without filling the whole scene with white light.
 export const NOON = tunable('villageDay', {
