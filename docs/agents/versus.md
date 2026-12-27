@@ -36,10 +36,37 @@ protocol's part `versus-1`.
   every mesh is written again as it greys and comes back), and Bulwark's lit pass writes such a pixel's alpha a half
   in the frame of light (`lettered`), which its grade reads to leave that pixel's saturation and grey
   (`colour_kept` in post.wgsl): no pipeline is made, what blends over a body greys it by its own cover.
+- **A ghost picks his foe from the HUD, wherever he flies** (`ui/screens/warband/`; from the owner: "strategic UI for
+  when not possessed.... use war map as inspiration", "enemy cards to pick at the bottom... pointers at enemies off
+  screen, their health"): a card a kind along the foot (`roster.ts`), in an order that holds for the wave, so none
+  moves under the pointer. The left button takes the kind's healthiest, the right waits for the next to spawn (Autoplay),
+  the hover lists every foe of the kind (`foeList.ts`) in one row of cells over the card, each keeping its place
+  while it's open, Autoplay last with the mouse's right button drawn on it. On touch a tap opens the list and a second
+  tap takes the healthiest. A card is the foe's painting whole (`ui/foeCards.ts`, `npm run foes:cards`; "use full
+  card size for rendering them, overlay text on top", "drop the title from card, people should know it"), with how it
+  fights (a sword, a bow) and how strong it is (chevrons by what a wave pays for one, a boss's crown) in its corners. The strip is one
+  low band of flat ink, the kinds told apart by a hairline and gold kept for the one open or waited for: each card in a
+  gilt frame with a seal and a jewel, a list row two lines high, was turned down ("make UI more vertically compact",
+  "make it look less like AI slop"). The edge markers (`pointers.ts`) are overlay labels, which take no
+  pointer: the mouse's is `pointAt`'s in `game/versus.ts` (`pickAtEdge`), a finger's its own listener as the press is
+  captured, over the move stick's pad. Only a foe out of sight has one (off the window or behind the cards,
+  `inSight`), clear of the minimap as the engine draws it (`offMinimap` in `ui/ping.ts`). What a card or row points at goes through `hudPoints`, so the outline and E are
+  the ghost's own. The Versus line stands over the cards and only while it has something to
+  say: a row of its own under them, with touch's buttons, was "wasting vertical space". The heroes' co-op cards stand
+  at the top left, in a game with no room too (`updateCoopHud`: the AI heroes').
+- **A foe still to come is waited for** (`net/versusMuster.ts`; "mobs that did not appear yet on that wave should have
+  an autopossess option"): one wish a player, held by the game that simulates the fight, which also tells what the
+  wave has still to send (a guest's run doesn't know). `main.ts` ticks it and `versusTick` each frame, whoever plays
+  there: from `versusFocus` alone a hero hosting the fight never ran either. Several waiting, a roll decides
+  (`net/musterRoll.ts`, `musterRoll.test.mjs`): each one's weight is one over the mean worth of what he has played,
+  by its time played, so who played trash is favoured and nobody is shut out. The losers go on waiting.
 - **Mouse look is a mob player's as it is a hero's** (`syncView` in main.ts: `playing` is his hero in the run or a
   foe possessed here): his hero is out of the fight, so the close views never held the pointer, and the camera
   turned with nothing (from play: "after possessing a foe, I dont have camera control with mouse in 3rd or 1st
   person").
+- **On touch the heroes' cards stand at the top left while he holds no foe** (`touchDown` in `ui/partyPanel.ts`):
+  a hero's own bars go over them there and a ghost has none (from the owner: "why not push hero cards up, nothing
+  there"). They come down as he possesses a foe, whose bars show, and stay down where they'd reach the wave's badge.
 - **A portal's card says the Versus room's sides** (`ui/versusCard.ts`, `villageCard.ts`'s `portalSub`, said again
   as the lobby's options render): "Versus against AI: 4 foe players against 1 AI hero (Expert)", the AI heroes
   those that fill the heroes' places left as the run's start fills them (from play: "portal dialog/pane should say
@@ -261,6 +288,12 @@ see". The protocol's part `ai-heroes-1`.
 
 ## Checking it
 
+- `npm run lab -- ui --states warband,warbandTouch` (`--canary`): the ghost's cards, list and markers in a wave of the
+  lab's own, each way of taking a foe played by the mouse's or a finger's own events, the boss waited for and risen.
+- `npm run lab -- ui --states warbandAuto` (`--canary`): the light running round a card on Autoplay (`autoRun.ts`; from
+  the owner: "autoplay needs to animate border like in most games with autoplay cast"), read where the engine draws it
+  over a lap, none under reduced motion, and the lap filmed. Its streaks are pictures slid along four strips that cut
+  them off, so nothing is painted again as they go.
 - `npm run lab -- aiheroes` (`--class`, `--canary`; `tools/lab/commands/aiheroes.md`): an AI hero of each level
   alone against a ring of foes, eight seeded rounds a level, ranked by what it traded (damage dealt less Health
   lost): each level must gain on the one below, round against round, by more than the gain's own spread, Expert

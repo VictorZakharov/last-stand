@@ -6,16 +6,19 @@
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { cameraYaw, viewMode, viewSettled } from '../../../src/core/renderer';
+import { minimapDrawn } from '../../../src/ui/minimapColumn';
+import { ACROSS, MINIMAP_VIEW, setMinimapAcross } from '../../../src/ui/minimapZoom';
 import type { Frame } from './lab';
 
 /** A point on the ground, x and z. */
 type XZ = [number, number];
 
-/** the game's pings on screen and its minimap's span, where the tree has them (an older one has no pings) */
+/** the minimap's width `MINIMAP_VIEW.s` is in px of, and its pings' places */
+const VIEW_ACROSS = 200;
+
+/** the game's pings on screen, where the tree has them (an older one has no pings) */
 type PingUi = typeof import('../../../src/ui/ping');
-type Hud = typeof import('../../../src/ui/hud');
 const pingUi = Object.values(import.meta.glob<PingUi>('../../../src/ui/ping.ts', { eager: true }))[0];
-const hud = Object.values(import.meta.glob<Hud>('../../../src/ui/hud.ts', { eager: true }))[0];
 
 /** A ping the scenario means: who pings it, what, where, an area's radius, how, and when it's let go (frames after
  *  the scenario settled); `near`: how far from `at` the sender's own game may put it (m: a minimap's pixel is 0.32). */
@@ -74,32 +77,39 @@ function ctrlInput(p: PlannedPing, frame: number): Frame | null {
   return { aim: aim ?? undefined, keys: held ? ['shiftleft'] : [] };
 }
 
-/** The minimap's canvas, its box on the page, its border as drawn, its inner width and its px a metre. */
-function minimapFrame(): { c: HTMLCanvasElement; rect: DOMRect; border: number; inner: number; S: number } | null {
-  const c = document.querySelector<HTMLCanvasElement>('#minimap');
-  if (!c || !hud) return null;
-  const rect = c.getBoundingClientRect();
-  if (rect.width < 1) return null;
-  const border = c.clientLeft * (rect.width / c.offsetWidth);
-  return { c, rect, border, inner: rect.width - 2 * border, S: c.width / hud.MINIMAP_METRES };
+/** The minimap as the engine draws it: its round's box inside the bezel (css px), the pixels across its canvas and
+ *  its pixels a metre at the zoom it stands at (it opens zoomed in round the hero), and the arena's point at its
+ *  middle. */
+function minimapFrame(): { left: number; top: number; inner: number; across: number; scale: number; mid: XZ } | null {
+  const drawn = minimapDrawn();
+  const canvas = document.querySelector<HTMLCanvasElement>('#minimap');
+  if (!canvas || !drawn || drawn.box.w < 1) return null;
+  const { box, bezel } = drawn;
+  const across = canvas.width;
+  return {
+    left: box.x + bezel, top: box.y + bezel, inner: box.w - 2 * bezel, across,
+    scale: MINIMAP_VIEW.s * across / VIEW_ACROSS, mid: [MINIMAP_VIEW.x, MINIMAP_VIEW.z],
+  };
 }
 
-/** Where on the page the minimap shows the arena's point `at` (css px): its middle the arena's, turned by the
- *  camera's yaw. */
+/** Where on the page the minimap shows the arena's point `at` (css px), turned by the camera's yaw. */
 function onMinimap(at: XZ): [number, number] | null {
   const m = minimapFrame();
   if (!m) return null;
-  const yaw = cameraYaw(), x = at[0] * m.S, z = at[1] * m.S, W = m.c.width;
-  const px = x * Math.cos(yaw) - z * Math.sin(yaw) + W / 2, py = x * Math.sin(yaw) + z * Math.cos(yaw) + W / 2;
-  return [m.rect.left + m.border + px / W * m.inner, m.rect.top + m.border + py / W * m.inner];
+  const yaw = cameraYaw(), x = (at[0] - m.mid[0]) * m.scale, z = (at[1] - m.mid[1]) * m.scale;
+  const px = x * Math.cos(yaw) - z * Math.sin(yaw) + m.across / 2;
+  const py = x * Math.sin(yaw) + z * Math.cos(yaw) + m.across / 2;
+  return [m.left + px / m.across * m.inner, m.top + py / m.across * m.inner];
 }
 
-/** The arena's point the minimap's canvas pixel (x, y) shows. */
-function fromMinimap(x: number, y: number): XZ | null {
-  const m = minimapFrame();
-  if (!m) return null;
-  const W = m.c.width, yaw = -cameraYaw(), px = (x - W / 2) / m.S, py = (y - W / 2) / m.S;
-  return [px * Math.cos(yaw) - py * Math.sin(yaw), px * Math.sin(yaw) + py * Math.cos(yaw)];
+/** The arena's point a ping drawn at (x, y) of the minimap's `VIEW_ACROSS` stands on. */
+function fromMinimap(x: number, y: number): XZ {
+  const yaw = -cameraYaw(), scale = MINIMAP_VIEW.s;
+  const px = (x - VIEW_ACROSS / 2) / scale, py = (y - VIEW_ACROSS / 2) / scale;
+  return [
+    MINIMAP_VIEW.x + px * Math.cos(yaw) - py * Math.sin(yaw),
+    MINIMAP_VIEW.z + px * Math.sin(yaw) + py * Math.cos(yaw),
+  ];
 }
 
 /** A finger on the page: down, up, or the mouse moved again (out of touch mode), on what's under `at` (css px). */
@@ -118,8 +128,12 @@ function mouseAgain(): void {
 function pressInput(p: PlannedPing, frame: number): Frame | null {
   const down = p.frame - PRESSED, tap = down - TAP_BEFORE;
   if (frame < tap || frame > p.frame + 1) return null;
-  const at = onMinimap(p.at);
-  if (at && frame === tap) { finger('pointerdown', at); finger('pointerup', at); }
+  // (the whole arena shown for the press: the spot lies past the round as it opens, zoomed in on the hero)
+  if (frame === tap) setMinimapAcross(Infinity);
+  if (frame === p.frame + 1) setMinimapAcross(ACROSS);
+  // (from the frame after, drawn whole)
+  const at = frame > tap ? onMinimap(p.at) : null;
+  if (at && frame === tap + 1) { finger('pointerdown', at); finger('pointerup', at); }
   if (at && frame === down) pressedOn = finger('pointerdown', at);
   if (at && frame === p.frame) finger('pointerup', at);
   if (frame === p.frame + 1) mouseAgain();
@@ -158,10 +172,10 @@ export function pingsNow(): { pings: PingSample[]; pressedOn: string; preview: P
  *  minimap's box on it (css px: left, top, right, bottom). */
 export interface ViewSample { mode: string; settled: boolean; screen: [number, number]; minimap: [number, number, number, number] | null }
 function viewNow(): ViewSample {
-  const box = document.querySelector('#minimap')?.getBoundingClientRect();
+  const box = minimapDrawn()?.box;
   return {
     mode: viewMode(), settled: viewSettled(), screen: [innerWidth, innerHeight],
-    minimap: box && box.width > 0 ? [box.left, box.top, box.right, box.bottom] : null,
+    minimap: box && box.w > 0 ? [box.x, box.y, box.x + box.w, box.y + box.h] : null,
   };
 }
 

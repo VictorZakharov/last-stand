@@ -19,6 +19,7 @@ import { buildTouchSkills } from './touch';
 import { partyDecision, waitingForParty } from './coop';
 import { choiceTaught } from './choiceLesson';
 import { isCoop, readying } from '../net/role';
+import { playsMobs } from '../net/versus';
 import { skillArt } from './skillArt';
 import { readyBiomeFloor, readyBiomeArena } from './minimapArena';
 import { readCtx2d } from '../core/textures';
@@ -641,7 +642,7 @@ export function updateHud(): void {
     : trial && r.phase === 'fighting' ? `${trialClock(r.clock)} · ${limitLeft(r.wave, r.waveTime) || stage}`
     : trial && r.phase === 'cleared' ? `Next wave ${r.wave + 1} · ${trialClock(r.clock)}`
     : r.phase === 'countdown' ? `Wave ${r.wave} begins in ${Math.ceil(r.timer)}…`
-    : r.phase === 'fighting' ? `Eliminate all enemies (${r.remaining})`
+    : r.phase === 'fighting' ? (playsMobs() ? 'Defeat the heroes' : `Eliminate all enemies (${r.remaining})`)
     : r.phase === 'cleared' ? (G.player.active ? (r.training ? 'Leave training or repeat this wave' : 'Bank your spoils or continue') : 'The others decide')
     : G.player.out === 'watching' ? 'Watching your party' : G.player.out === 'banked' ? (r.training ? 'Training complete' : 'Spoils banked') : G.player.out === 'dead' ? 'Fallen' : 'The run is over';
 

@@ -21,7 +21,11 @@ export const VERSUS_TIP: Tip = {
     ])
     + points('Playing the foes', [
       'You start as a free camera over the battleground, the world in black and white. Fly with WASD or the stick.',
-      'Point at any foe, a boss too, and click (or E, or Possess on touch) to take it over. The colour comes back.',
+      'Along the foot stands a card for each kind of foe in the wave, bosses first: how many are up, how many are still to come, and the health of the healthiest.',
+      'Left-click a card to possess the healthiest of its kind. Point at the card to list every foe of that kind with its health, and click the one you want. On touch, tap the card for its list, then a foe, or tap the card again for the healthiest. A sword on a card is a foe that fights up close, a bow one that fights from afar; the more chevrons the stronger, and a boss wears a crown.',
+      'Right-click a card for Autoplay (or press Autoplay in its list) to take the next of its kind as it spawns, a boss too. If several players wait for the same foe a roll decides, and those who have played weaker foes have the better chance.',
+      'Markers at the edge of the screen point at the foes out of sight, with their health. Click or tap one to possess its foe, however far off it is.',
+      'Or point at any foe in the arena and click (or E, or Possess on touch) to take it over. The colour comes back.',
       'You move it and make every attack it has, each on a key of its own (the left button or Space the first, the right the second, then 1 to 4) and shown on your skill bar with its words and its cooldown. Each but the first costs energy, which fills on its own: the right orb shows it. A boss\u2019s attacks of its later phases show as it reaches them.',
       'V changes the view: from above, over its shoulder or through its eyes.',
       'When it falls, or you press R (Let go), you are a free camera again and can take another.',

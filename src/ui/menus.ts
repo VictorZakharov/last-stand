@@ -717,7 +717,7 @@ function partyClearance(): number {
   const box = shownBox(party);
   const key = `${innerWidth}x${innerHeight} ${classNameKept(cachedId('hud')!, true)} ${classNameKept(document.body, true)}`
     + ` ${party.childElementCount}`
-    + ` ${box.height.toFixed(1)}`;
+    + ` ${box.top.toFixed(1)} ${box.height.toFixed(1)}`;
   if (partyRoom?.key === key) return partyRoom.y;
   let y = 0;
   if (party.offsetParent && box.height > 0) {

@@ -4,21 +4,30 @@
 // are px of the lobby's scale.
 import { CONTROLS, TOUCH } from '../../controlsSheet';
 import { bevel } from '../../pauseArt';
+import { inkWash } from '../../warTableTrim';
 import { BRASS_BUTTONS } from '../../coopArt';
 import { finger } from '../../modalSheet';
 import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
+import { besideCards, overCards } from '../warband/warbandSheet';
 import { barTopNow } from '../../bagBook';
 import { uiScales } from '../../scale';
 
 /** the bar's layer (`z-index: 30` among the page's) */
 const BAR_LAYER = 30;
 
-/** How far up the bar stands (px of its scale): over the bottom bar where a foe played has it (a desktop's), else at
- *  the screen's foot. */
+/** the room Possess takes in the corner by touch, a foe in the middle of the view (px) */
+const CORNER_W = 126;
+
+/** How far up the bar stands (px of its scale): choosing a foe, over the cards, or touch's Possess
+ *  beside them where there's room; over the bottom bar where a foe played has it (a desktop's), else at the screen's
+ *  foot. */
 function footRoom(): number {
   const top = FOOT_KEPT.over ? barTopNow() : null;
+  const { classList } = document.getElementById('versus-bar')!;
+  if (classList.contains('corner')) return besideCards(CORNER_W);
+  if (classList.contains('bare')) return overCards();
   if (top === null || TOUCH()) return 16;
   return (innerHeight - top) / uiScales.ui + 4;
 }
@@ -58,7 +67,16 @@ const BAR: Sheet = [
     look: { fill: ['#2a1a0ff0', '#0d0906f0'], border: '#130b05', radius: 6, shadow: { blur: 10, color: 'rgba(0,0,0,.7)' } },
     text: { face: 'display', weight: 700, size: 14, spacing: 0.4, color: INK, whole: false },
   },
-  { at: '#versus-bar .vs-what', box: { shrink: 1, minWidth: 0 } },
+  { at: '#versus-bar.bare .vs-box', paint: inkWash, box: { padding: [2, 30], border: 0 },
+    look: { fill: 'rgba(0,0,0,0)', radius: 0, shadow: undefined },
+    text: { face: 'body', weight: 500, size: 14.5, spacing: 0, color: '#e6d9bd' } },
+  { at: '#versus-bar.silent .vs-box', box: { display: 'none' } },
+  { at: '#versus-bar.corner', box: { alignItems: 'end' } },
+  { at: '#versus-bar.corner .vs-box', paint: () => null, box: { padding: [0, 12, 0, 0] } },
+  { at: '#versus-bar.corner .vs-what', box: { display: 'none' } },
+  { at: '#versus-bar .vs-what', flex: true, box: { direction: 'row', alignItems: 'center', gap: 5, shrink: 1,
+    minWidth: 0 } },
+  { at: '#versus-bar .gd-mouse', picture: [12, 17] },
   { at: '#versus-bar .btn', box: { display: 'none' } },
   { at: '#versus-bar .btn', when: TOUCH, box: () => ({ display: 'flex', minHeight: finger(44), padding: [0, 14] }) },
   { at: '#versus-bar .btn.hidden', box: { display: 'none' } },

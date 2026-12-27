@@ -28,6 +28,7 @@ export const ALLOWED = [
   { where: /^src\/engine\/pkg(-webgl|-people)?\//, why: 'the Rust engine\'s build', most: null },
   { where: /^src\/entities\/models\/person\/people\/((bertram|hollis|odo)\.(person|dress)|people\.(base|face))\.bin$/,
     why: 'the village folk\'s heads and bodies, as measurements, grown in a worker (#1724)', most: 320 * KB },
+  { where: /^src\/ui\/foeCards\/foe-card-[a-z]+\.webp$/, why: 'the foes\' painted cards (256 by 208 WebP)', most: 24 * KB },
   { where: /^src\/ui\/gear(-[a-z]+|Portraits)\.webp$/, why: 'the painted gear sheets (#1415)', most: 256 * KB },
   { where: /^src\/ui\/portraits\//, why: 'the painted party portraits (192 px WebP)', most: 32 * KB },
   { where: /^src\/ui\/skillArt\//, why: 'the painted skill icons (384 px WebP, 12 to 46 KB)', most: 64 * KB },

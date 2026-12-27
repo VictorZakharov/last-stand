@@ -20,6 +20,7 @@ import { endRun } from '../game/run';
 import { duelQuit, duelTurns, readSetup, setDuelNet } from '../game/duel';
 import { hearerOf } from '../net/messages';
 import { possessionsLeft, setVersusNet, versusRunReset, versusTick } from '../net/versus';
+import { musterTick } from '../net/versusMuster';
 import { COOP, RUN } from '../data/balance';
 import { COLOSSUS } from '../data/colossusForm';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -275,7 +276,10 @@ function step(dt: number): void {
     if (G.run.duel.phase === 'done') { G.run.phase = 'over'; G.mode = 'menu'; }
     return;
   }
-  if (mobs.size) versusTick();
+  if (mobs.size) {
+    versusTick();
+    musterTick();
+  }
   // (no one left in it: over, as the host's own `checkRunOver` ends it)
   if (G.run.phase !== 'over' && !G.players.some((p) => p.inRun)) endRun();
   snapshotIn -= dt;

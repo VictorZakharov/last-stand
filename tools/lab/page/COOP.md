@@ -42,6 +42,10 @@ place, never at the end.
   and every co-op scenario stopped there, on main too (#1140). The host's hall's Back is pressed where it's drawn
   (`boxOf`), the hero selection being the kit's. A hold that leaves the player in the run says where it pressed,
   what lay there and what the button heard.
+- `coopPing.ts`: a ping's place on the minimap is read by the minimap as the engine draws it (`minimapDrawn`) at its
+  zoom and round its middle (`MINIMAP_VIEW`): read as the whole arena on the page's canvas, right pings were 10 to 23 m
+  off once the minimap opened zoomed in on the hero, and the finger's press landed on nothing. The whole arena is
+  shown for that press alone, its spot being past the round otherwise.
 - `coopPlant.ts`, `friends.ts`, `uiCoopRoom.ts`: a canary's fault in Play together is planted in the dialog's
   sheet (`plantInCoop`), stepped three frames and taken out after: the page's styles they planted reached nothing the
   engine draws, and `friends --canary`'s textOverlap, columns and layoutShift and the room's narrowed column went

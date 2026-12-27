@@ -323,26 +323,17 @@ const EDGE = { side: 44, top: 46, bottom: 150 };
 /** how far a pin's head keeps from the minimap's box (px, at the HUD's scale) */
 const MINIMAP_ROOM = 48;
 
-/** the minimap's box on the page (css px), read again twice a second or as the window's size changes (reading it
- *  each frame would lay the page out each frame, the HUD's text changed) */
-let mapBox: { box: DOMRect | null; t: number; w: number; h: number } = { box: null, t: -Infinity, w: 0, h: 0 };
-function minimapBox(): DOMRect | null {
-  const w = window.innerWidth, h = window.innerHeight;
-  if (G.time - mapBox.t > 0.5 || w !== mapBox.w || h !== mapBox.h) {
-    const c = mapCanvas(), box = c?.getBoundingClientRect() ?? null;
-    mapBox = { box: box && box.width > 0 ? box : null, t: G.time, w, h };
-  }
-  return mapBox.box;
-}
-
-/** A pin held at the screen's edge moved off the minimap: along the top edge to its left, down the right edge below it. */
-function offMinimap(at: { x: number; y: number; top: number }): void {
-  const box = minimapBox();
-  if (!box) return;
+/** A pin held at the screen's edge moved off the minimap and what's told under it: along the top edge to its left, down
+ *  the right edge below it. */
+export function offMinimap(at: { x: number; y: number; top: number }): void {
+  const drawn = minimapDrawn();
+  // (as the engine draws it: the page's own canvas is out of sight, and a pin kept off that one lay under the minimap)
+  if (!drawn || drawn.box.w < 1) return;
+  const { box, foot } = drawn;
   const room = MINIMAP_ROOM * uiScales.hud;
-  if (at.x < box.left - room || at.y > box.bottom + room) return;
-  if (at.y <= at.top + 1) at.x = box.left - room;
-  else at.y = box.bottom + room;
+  if (at.x < box.x - room || at.y > foot + room) return;
+  if (at.y <= at.top + 1) at.x = box.x - room;
+  else at.y = foot + room;
 }
 /** how high a pin's point floats over a foe's head (m) */
 const OVER_FOE = 0.35;

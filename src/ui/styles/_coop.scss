@@ -401,6 +401,8 @@ body.touch {
 .sm-note { color: $ally-text; }
 .sm-note:empty { display: none; }
 #hud.watching #bottombar, #hud.watching #buffs, #hud.watching #spoils, #hud.watching #crosshair { display: none; }
+// (nor on touch the hero's skill buttons, which lay over a Versus ghost's cards and cast nothing)
+#hud.watching #touch-skills { visibility: hidden; }
 
 // Portraits are optional downloads, displayed only in party lists and the explicit picker.
 .party-portrait { display: block; width: 36px; height: 36px; flex: none; object-fit: cover;
