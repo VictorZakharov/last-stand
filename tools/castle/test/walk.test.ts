@@ -2,7 +2,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { walkOver, type Ground } from '../walk.ts';
-import { freeSpace } from '../rounds.ts';
+import { freeSpace, visits } from '../rounds.ts';
+
+test('revisiting the same arch requires leaving it first, even with two copies of the coordinates', () => {
+  const arch = [1, 2] as const;
+  for (const end of [arch, [1, 2]] as const) {
+    const route = visits([arch, [4, 5], end]);
+    route.sample(1, 2);
+    route.sample(1.08, 2);
+    route.sample(1, 2);
+    route.sample(4, 5);
+    assert.equal(route.reached, 2);
+    route.sample(1, 2);
+    assert.equal(route.reached, 3);
+  }
+});
 
 test('a clear pair of stops can still lead through a table on the return', () => {
   const table = { x: 0, z: 0, r: 0.43, h: 0.78, aloft: false };

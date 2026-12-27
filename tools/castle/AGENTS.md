@@ -70,6 +70,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `motionCheck.ts` follows Nell's middle fingertips in the moving sheet's frame. Check the tabletop separately,
   including the first reach after a whole walk around the gallery. Contact on the lifted hem missed fingers
   going 43 mm through the wood. Use `--keep linenedge` to inspect the pickup and `--keep linen` for the full fold.
+- `motionCheck.ts` counts arrivals in `rounds.ts`. The gardener returns to the same arch, and
+  a page can take the same corner twice. Step out of the 15 cm radius to count another visit.
 - `motionCheck.ts` first checks the ordinary watch. Allow the raised arm time to settle into its first
   drill before measuring it. Starting halfway into a signal measured the idle hand at 57 cm reach.
   Only the motion check and an explicit `--task` request set `rehearse`. Film the ordinary watch without it.

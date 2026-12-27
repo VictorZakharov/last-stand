@@ -23,7 +23,7 @@ import { block, falconry } from './hawking';
 import { Grooming } from './grooming';
 import { ledger } from './ledger';
 import { followLinen } from './linen';
-import { freeSpace } from './rounds';
+import { freeSpace, visits } from './rounds';
 import { waterRound } from './pails';
 import { transitions } from './transitions';
 
@@ -487,7 +487,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   // is a separate walker, including the guards on the wall and both pages.
   const speakers = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
   const hands = inside ? KEEP_HANDS : CASTLE_HANDS;
-  const walkers: { node: Node; round: readonly Stop['at'][]; reached: Set<Stop['at']>; last: Vec3 }[] = [];
+  const walkers: { node: Node; round: ReturnType<typeof visits>; last: Vec3 }[] = [];
   const assigned = new Set<Node>();
   function follow(id: string, round: readonly Stop[], upper: boolean) {
     const parent = upper ? named('keep upper floor') : room.group;
@@ -501,7 +501,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       if (gap < 0.23) faults.push(run);
     }
     const route = round.flatMap(({ at, via }) => via ? [at, ...via] : [at]);
-    walkers.push({ node, round: route, reached: new Set(), last: node.position.clone() });
+    walkers.push({ node, round: visits(route), last: node.position.clone() });
   }
   for (const { id, round, up } of speakers) {
     if (!FOLK_THERE.has(id)) faults.push('No talk target for ' + id);
@@ -672,13 +672,11 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         }
       }
     }
-    for (const { node, round, reached, last } of walkers) {
+    for (const { node, round, last } of walkers) {
       const p = node.position;
       if (!(last.distanceTo(p) <= 0.04)) throw new Error(node.name + ' jumped or lost its position at ' + G.time);
       last.copy(p);
-      for (const stop of round) {
-        if (Math.hypot(stop[0] - p.x, stop[1] - p.z) < 0.075) reached.add(stop);
-      }
+      round.sample(p.x, p.z);
     }
     if (frame % 30 === 0) {
       room.group.updateMatrixWorld(true);
@@ -688,9 +686,9 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       });
     }
   }
-  for (const { node, round, reached } of walkers) {
-    if (reached.size === round.length) continue;
-    faults.push(node.name + ' visited ' + reached.size + ' of ' + round.length + ' stops');
+  for (const { node, round } of walkers) {
+    if (round.reached === round.total) continue;
+    faults.push(node.name + ' visited ' + round.reached + ' of ' + round.total + ' stops');
   }
   for (const track of tracks) track.report(measured, faults);
   faults.push(...incorrect);

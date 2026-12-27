@@ -1,6 +1,34 @@
 import type { Stop } from '../../src/data/castle.ts';
 import type { Obstacle } from '../../src/types.ts';
 
+/** Count arrivals even when the same point occurs twice on a route. Walkers
+ * can start halfway round, and stay at a workbench for hundreds of frames. */
+export function visits(route: readonly Stop['at'][]) {
+  const points: { x: number; z: number; left: number; near: boolean }[] = [];
+  for (const [x, z] of route) {
+    const point = points.find(p => p.x === x && p.z === z);
+    if (point) point.left++;
+    else points.push({ x, z, left: 1, near: false });
+  }
+  let reached = 0;
+  return {
+    get reached() { return reached; },
+    total: route.length,
+    sample(x: number, z: number) {
+      for (const p of points) {
+        if (!p.left) continue;
+        const distance = Math.hypot(p.x - x, p.z - z);
+        if (distance > 0.15) p.near = false;
+        if (distance < 0.075 && !p.near) {
+          p.near = true;
+          p.left--;
+          reached++;
+        }
+      }
+    },
+  };
+}
+
 /** Include the return walk and the corners walked without stopping. */
 export function freeSpace(stops: readonly Pick<Stop, 'at' | 'via'>[], upper: boolean, obstacles: readonly Obstacle[]) {
   let gap = Infinity, leg = -1, x = 0, z = 0;
