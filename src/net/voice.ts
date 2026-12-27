@@ -155,6 +155,7 @@ onMessages(['voice'], (msg, id) => {
 
 async function start(link: Link, members: Members): Promise<void> {
   if (active) return;
+  if (document.hidden) { chatNote('Return to the game before joining voice.'); return; }
   if (!link.voice || !navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined'
     || typeof AudioContext === 'undefined') { chatNote('Voice is unavailable here.'); return; }
   if (!members.size || members.size > 3) { chatNote('Join a party of two to four for voice.'); return; }
