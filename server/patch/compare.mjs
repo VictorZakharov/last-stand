@@ -1,0 +1,83 @@
+// Two builds of the server at the same fights: `node server/patch/compare.mjs <other>/fight.js`, the other one built
+// from before a change that should alter nothing (a smaller server, a refactor). Every boss, a crowd and parties of AI
+// heroes, in both arenas, must say the very same at every tick, and each build's time a tick is told beside.
+// `--canary` moves one hero half a metre in the other's fights, which every one of them must notice.
+import { fork } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { aiSpecs } from './aiSpecs.ts';
+import { Fight, Script } from './played.mjs';
+import { bossWaves } from './saves.mjs';
+
+const HERE = resolve(import.meta.dirname, 'dist/server/fight.js');
+/** fights at a time, leaving the PC most of its cores */
+const AT_ONCE = 6;
+/** the tick the canary moves a hero from */
+const CANARY_AT = 100;
+/** the first ticks aren't timed: the code is still being compiled */
+const WARMING = 150;
+
+function fights() {
+  return ['crypt', 'forest'].flatMap((biome) => [
+    ...bossWaves(biome).map(([wave, boss]) => ({ name: `${biome}: ${boss}`, biome, wave, ticks: 1200 })),
+    { name: `${biome}: a crowd`, biome, wave: 39, ticks: 700 },
+    { name: `${biome}: waves swept`, biome, wave: 3, sweeps: 90, ticks: 1500 },
+    ...[1, 2].map((seed) => ({
+      name: `${biome}: AI heroes, ${seed}`, biome, wave: 8 * seed, seed, players: 0, aiLevel: 'expert',
+      ai: aiSpecs(4, 8 * seed, 'expert', seed), ticks: 900,
+    })),
+  ]);
+}
+
+/** All that a build's server says in `options`' fight, a list a tick, and its time a tick (ms). */
+async function played(file, options, moved) {
+  const { createFight } = await import(pathToFileURL(file));
+  const fight = await Fight.open(createFight, options), players = new Script(1, options), said = [];
+  let took = 0;
+  while (fight.tick < options.ticks) {
+    const sent = players.at(fight.tick, fight.snapshot);
+    if (moved && fight.tick > CANARY_AT) for (const [ch, data] of sent) if (ch === 'pl' || data.t === 'vsc') data[ch === 'pl' ? 'x' : 'mx'] += 0.5;
+    const start = performance.now();
+    said.push((await fight.step(sent)).join('\n'));
+    if (fight.tick > WARMING) took += performance.now() - start;
+  }
+  return { said, ms: took / (options.ticks - WARMING) };
+}
+
+/** One fight on both, in a process of its own: a build keeps its fight's state for as long as it's loaded. */
+async function sideBySide({ options, other, canary, turn }) {
+  const files = [HERE, other], sides = [];
+  for (const side of turn ? [1, 0] : [0, 1]) sides[side] = await played(files[side], options, side === 1 && canary);
+  const [here, there] = sides;
+  const parts = here.said.findIndex((text, tick) => text !== there.said[tick]);
+  return { parts, ms: [here.ms, there.ms], bytes: here.said.join('').length };
+}
+
+const run = (job) => new Promise((done, fail) => {
+  const child = fork(import.meta.filename, { execArgv: process.execArgv });
+  child.once('message', done).once('error', fail).once('exit', (code) => fail(new Error(`${job.options.name}: ended with ${code}`)));
+  child.send(job);
+});
+
+async function main([file, flag]) {
+  if (!file) throw new Error('Which build beside this one? node server/patch/compare.mjs <other>/fight.js [--canary]');
+  const canary = flag === '--canary', other = resolve(file), jobs = fights().map((options, turn) => ({ options, other, canary, turn: turn % 2 }));
+  let failed = 0;
+  const sums = [0, 0];
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { parts, ms, bytes } = await run(job);
+      const right = canary ? parts >= CANARY_AT : parts < 0;
+      if (!right) failed++;
+      ms.forEach((each, side) => { sums[side] += each; });
+      console.log(`${right ? 'ok  ' : 'FAIL'} ${job.options.name}: ${parts < 0 ? 'the same' : `parts at tick ${parts}`}, `
+        + `${bytes} bytes said, ${ms.map((each) => each.toFixed(2)).join(' and ')} ms a tick`);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  console.log(`${failed} failed; ${(sums[0] / sums[1]).toFixed(2)} of the other's time a tick`);
+  process.exitCode = failed ? 1 : 0;
+}
+
+if (process.send) process.once('message', async (job) => process.send(await sideBySide(job), () => process.exit()));
+else await main(process.argv.slice(2));

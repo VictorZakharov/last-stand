@@ -1,11 +1,34 @@
-// Source bytes count even after minification. Share repeated dot-property names as immutable strings.
-// Renaming fields would break lookups by string, snapshots and messages. obj.position -> obj[$00]
-// keeps exactly the same key and receiver. No decoder, generated functions or mutable room state.
-import { parseSync, Visitor } from 'rolldown/utils';
+// Source bytes count even after minification. What the fight says over and over is named once and read by that name:
+// a property (`obj.position` -> `obj[p]`), a function of Math (`Math.max(` -> `m(`), a whole string. Renaming the
+// fields themselves would break lookups by string, snapshots and messages. `obj[p]` keeps exactly the same key and
+// receiver. No decoder, generated functions or mutable room state.
+//
+// The names are given out after, by the minifier's own mangler over the whole file, so the most read get the shortest:
+// put in after the locals had taken those, each cost three letters.
+import { minifySync, parseSync, Visitor } from 'rolldown/utils';
+
+type Edit = { at: number; end: number; as: (name: string) => string };
+
+/** about what a name comes to once the mangler has given it out (letters) */
+const NAME = 2.5;
+const NAME_CHAR = /[\w$]/;
 
 export function shareKeys(code: string): string {
   const used = new Set<string>();
-  const reads = new Map<string, number[]>();
+  /** by what a name would stand for, each place it would */
+  const sites = new Map<string, Edit[]>();
+  const add = (said: string, edit: Edit): void => {
+    const known = sites.get(said);
+    if (known) known.push(edit);
+    else sites.set(said, [edit]);
+  };
+  const bare = (start: number, end: number): Edit => ({
+    at: start,
+    end,
+    // (`return`x`` needs a space once the quote that parted them is gone)
+    as: (name) => (NAME_CHAR.test(code[start - 1]) ? ' ' : '') + name + (NAME_CHAR.test(code[end]) ? ' ' : ''),
+  });
+  const tagged = new Set<number>();
   const parsed = parseSync('fight.js', code);
   if (parsed.errors.length) throw new Error(parsed.errors[0].message);
   new Visitor({
@@ -14,35 +37,36 @@ export function shareKeys(code: string): string {
     MemberExpression(node) {
       if (node.computed || node.optional || node.property.type !== 'Identifier') return;
       const { name, start, end } = node.property;
-      if (name.length <= 4 || code.slice(start - 1, end) !== '.' + name) return;
-      let sites = reads.get(name);
-      if (!sites) reads.set(name, sites = []);
-      sites.push(start - 1);
+      if (code.slice(start - 1, end) !== '.' + name) return;
+      if (node.object.type === 'Identifier' && node.object.name === 'Math') add('Math.' + name, bare(node.start, node.end));
+      else add(JSON.stringify(name), { at: start - 1, end, as: (id) => `[${id}]` });
+    },
+    TaggedTemplateExpression(node) { tagged.add(node.quasi.start); },
+    TemplateLiteral(node) {
+      if (!node.expressions.length && !tagged.has(node.start)) add(code.slice(node.start, node.end), bare(node.start, node.end));
     },
   }).visit(parsed.program);
 
-  const constants: string[] = [];
-  const edits: { at: number; end: number; value: string }[] = [];
-  const alias = (i: number) => '$' + i.toString(36).padStart(2, '0');
+  const constants: string[] = [], edits: (Edit & { name: string })[] = [];
   let next = 0;
-  for (const [name, sites] of reads) {
-    while (used.has(alias(next))) next++;
-    const id = alias(next);
-    const value = '[' + id + ']';
-    const binding = id + '=' + JSON.stringify(name);
-    if ((name.length + 1 - value.length) * sites.length <= binding.length + 1) continue;
-    constants.push(binding);
-    next++;
-    for (const at of sites) edits.push({ at, end: at + name.length + 1, value });
+  for (const [said, places] of sites) {
+    const each = places[0].as('').length + NAME, was = places[0].end - places[0].at;
+    if ((was - each) * places.length <= said.length + NAME + 2) continue;
+    let name: string;
+    do name = '$' + (next++).toString(36); while (used.has(name));
+    constants.push(`${name}=${said}`);
+    for (const place of places) edits.push({ ...place, name });
   }
   if (!edits.length) return code;
   // A chain visits its last member first. Assemble in source order in a single pass.
   let out = 'const ' + constants.join(',') + ';\n';
   let from = 0;
-  for (const { at, end, value } of edits.sort((a, b) => a.at - b.at)) {
-    out += code.slice(from, at) + value;
+  for (const { at, end, as, name } of edits.sort((a, b) => a.at - b.at)) {
+    out += code.slice(from, at) + as(name);
     from = end;
   }
-  out += code.slice(from);
-  return out.length < code.length ? out : code;
+  // (compressed again, it would write each name back as what it stands for)
+  const named = minifySync('fight.js', out + code.slice(from), { module: true, compress: false, mangle: { toplevel: true } });
+  if (named.errors.length) throw new Error(named.errors[0].message);
+  return named.code.length < code.length ? named.code : code;
 }

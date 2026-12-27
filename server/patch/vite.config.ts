@@ -11,6 +11,8 @@ import { liftClosures } from './closures.ts';
 import { measured } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
+import { dropUnnamed } from './unnamed.ts';
+import { weighed } from './weigh.ts';
 
 /** What the host takes for a room's server, all its files together. */
 const MOST_BYTES = 1_000_000;
@@ -63,6 +65,14 @@ function roomModule(): Plugin {
   };
 }
 
+/** Before the closures' pass, which reads what's left. */
+function unnamedLeftOut(): Plugin {
+  return {
+    name: 'patch-unnamed',
+    renderChunk: (code) => ({ code: dropUnnamed(code).code, map: null }),
+  };
+}
+
 /** The fight's closures made from a table, so a save can write them down (closures.ts, freeze.ts). */
 function savedClosures(): Plugin {
   return {
@@ -72,7 +82,7 @@ function savedClosures(): Plugin {
 }
 
 export default mergeConfig(fight, {
-  plugins: [omitPresentation(), savedClosures(), roomModule()],
+  plugins: [omitPresentation(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, '../fight/stumps.ts') } },
   define: {
     'import.meta.url': JSON.stringify('about:blank'),
