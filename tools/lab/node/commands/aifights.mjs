@@ -142,6 +142,27 @@ async function playMortal(options, fights, file, workers) {
   return { lines: read.flatMap(({ lines }) => lines), problems: read.flatMap(({ problems }) => problems) };
 }
 
+/** `--cover`: each hero at each level against a foe held behind a prop, in both battlegrounds. */
+async function playCover(options, fights, file, workers) {
+  const heroes = options.classes ?? HEROES;
+  const levels = options.levels ?? LEVELS;
+  const { brain, shared } = settingsOf(options.set, fights);
+  const kinds = heroes.flatMap((hero) => ['crypt', 'forest'].flatMap((cover) =>
+    levels.map((level) => ({ hero, cover, level }))));
+  const deals = dealsOf(options, 1);
+  const jobs = kinds.flatMap((kind) => deals.map((deal) => ({
+    ...kind, deal, brain, shared: options.canary ? { ...shared, coverSeen: false } : shared, rounds: options.rounds,
+  })));
+  const { playShared } = await import('../../headless/aiFightsShared.mjs');
+  const results = await playShared(file, jobs, workers);
+  const read = kinds.map(({ hero, cover, level }, index) => fights.coveredRead(
+    `${hero} ${level}, ${cover}`,
+    results.slice(index * deals.length, (index + 1) * deals.length).flat(),
+    Boolean(options.detail),
+  ));
+  return { lines: read.map(({ line }) => line), problems: read.flatMap(({ problems }) => problems) };
+}
+
 /** `--bosses`: each hero at each level alone against each boss, a line each: read, never judged. */
 async function playBosses(options, fights, file, workers) {
   const heroes = options.classes ?? HEROES;
@@ -150,15 +171,17 @@ async function playBosses(options, fights, file, workers) {
   const against = options.against?.map((name) => name.toLowerCase());
   const waves = fights.bossWaves().filter(({ name }) => against?.includes(name.toLowerCase()) ?? true);
   if (!waves.length) throw labError(`aifights: no boss is named ${options.against.join(' or ')}`);
-  const jobs = waves.flatMap(({ name, biome, wave }) => heroes.flatMap((hero) => levels.map((level) =>
-    ({
-      name, hero, level, brain, shared, boss: { biome, wave }, deal: options.deal ?? 0, rounds: options.rounds ?? BOUTS,
-    }))));
+  const kinds = waves.flatMap(({ name, biome, wave }) => heroes.flatMap((hero) => levels.map((level) =>
+    ({ name, hero, level, brain, shared, boss: { biome, wave }, rounds: options.rounds ?? BOUTS }))));
+  const deals = dealsOf(options, 1);
+  const jobs = kinds.flatMap((kind) => deals.map((deal) => ({ ...kind, deal })));
   const { playShared } = await import('../../headless/aiFightsShared.mjs');
   const results = await playShared(file, jobs, workers);
-  return jobs.map(({ name, boss, hero, level }, index) =>
-    `${name} (wave ${boss.wave}), ${hero} ${level}: ${fights.boutsSaid(results[index])}`
-    + (options.detail ? `\n    ${fights.boutsDetailed(results[index])}` : ''));
+  return kinds.map(({ name, boss, hero, level }, index) => {
+    const bouts = results.slice(index * deals.length, (index + 1) * deals.length).flat();
+    return `${name} (wave ${boss.wave}), ${hero} ${level}: ${fights.boutsSaid(bouts)}`
+      + (options.detail ? `\n    ${fights.boutsDetailed(bouts)}` : '');
+  });
 }
 
 /** The deals played: `--deals` of them (`usual` by default) from `--deal` on. */
@@ -225,6 +248,7 @@ export default {
     settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
     detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level (with --bosses: dealt and lost, by what)' },
     bosses: { kind: 'switch', help: 'each hero alone against each boss at its first wave: does he fell it?' },
+    cover: { kind: 'switch', help: 'a foe held behind a prop: does he find a clear shot, or shoot the prop?' },
     against: { kind: 'list', usage: 'colossus,stag', help: 'with --bosses: these bosses alone, by their short names' },
     mortal: {
       kind: 'switch',
@@ -242,6 +266,12 @@ export default {
       console.log((await playBosses(options, fights, file, workers)).join('\n'));
       console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
       return 0;
+    }
+    if (options.cover) {
+      const { lines, problems } = await playCover(options, fights, file, workers);
+      console.log(lines.join('\n'));
+      console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
+      return judged(options, problems, 'shoots into cover', 'a hero who shoots into cover passed');
     }
     if (options.mortal) {
       const { lines, problems } = await playMortal(options, fights, file, workers);

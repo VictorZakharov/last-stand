@@ -150,6 +150,13 @@ export const AI_HERO = {
   keepMark: 1.4,
   /** a crowd a hero up close steps out of: this many foes or more within `near` m of him */
   crowd: { most: 3, near: 3 },
+  /** whether a hero minds what stands between him and his foe (off: `lab aifights --cover --canary`) */
+  coverSeen: true as boolean,
+  /** a shot is clear with no prop within `pad` m of its line (it leaves his hand or his bow, beside his middle), those
+   *  under `high` m flown over (an arrow leaves at `bow` m); he goes where it's clear by `room` m more: for that he looks
+   *  `ways` round him, `looks` m on, the way he's going kept unless another is `keep` m nearer; a foe behind a prop is
+   *  `behind` m further off to him as he picks one; a drawn shot whose way is shut as it's due is held `holds` s on */
+  cover: { pad: 0.1, room: 0.7, high: 1.1, bow: 1.4, ways: 16, looks: [1, 2, 3.5, 5], keep: 1, behind: 2, holds: 1.2 },
   /** the names AI heroes take, in turn */
   names: ['Aldric', 'Brenna', 'Corwin', 'Daria', 'Edmar', 'Faye', 'Garrick', 'Hesper'],
 } as const;

@@ -27,7 +27,7 @@ replaceWith('heroLooks.ts', [
   'core/input', 'entities/floatPose', 'entities/heldMap', 'entities/heroEmote', 'entities/heroLights',
   'entities/heroReading', 'entities/landPose', 'entities/models/armor', 'entities/models/farDetail',
   'entities/models/head', 'entities/models/heroAsOne', 'entities/poseApart', 'entities/posePace', 'entities/scenePose',
-  'entities/sitting',
+  'entities/sitMotion', 'entities/sitMotions', 'entities/sitting',
   'furniture/game/bedRest', 'furniture/game/copperStill', 'furniture/game/recital', 'game/challengeReward',
   'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
   'perf/recorder', 'ui/dialogs', 'ui/kit/motion', 'world/walkPath', 'world/wordwatchSeats',
@@ -42,12 +42,13 @@ replaceWith('skills.ts', ['combat/skills/index']);
 replaceWith('../../src/world/ground.ts', ['world/arena']);
 replaceWith('unplayed.ts', ['combat/boltSwat', 'combat/colossusState', 'combat/skills/colossusActions']);
 
-// The library exposes every tree through one lookup table. Keep the entries used by either arena.
+// The library exposes every tree through one lookup table. Keep the entries used by either arena, or by the forest's
+// list of trees in a file of its own.
 // If an arena starts choosing a preset dynamically, keep the complete table until we know its choices.
 function arenaPresets(code: string): string {
   const used = new Set<string>();
   let dynamic = false;
-  for (const arena of ['crypt', 'forest']) {
+  for (const arena of ['crypt', 'forest', 'ezTrees']) {
     const path = resolve(import.meta.dirname, '../../src/world', arena + '.ts');
     new Visitor({
       Property({ key, value, computed }) {

@@ -31,6 +31,15 @@ how far the nearest foe was while low and the share of that time one was within 
 must outlive more stands than the one who fights to the death, have the foes on him less while low, and drink.
 One deal by default. `--canary` plays both sides to the death, which must be caught.
 
+**`--cover`: a foe behind a prop** (`headless/aiCover.ts`; from the owner: "they shoot into obstacles, until broken").
+In each battleground a husk is held still behind a prop taller than 1.6 m and the hero stands on its other side for 12 s,
+eight stands a level. A line each: his shots that ended in a prop short of the foe, the props broken (a mage's bolts
+splash; a slam breaks what it stands by), when the foe was first hurt and what he dealt. More than one shot a stand into
+props fails (three for Easy, whose aim strays), and so does a foe unhurt after 8 s (for Easy, no shot past the prop).
+`--detail` says where he stood each half second from his start (along the line, off it), what he had in hand and where
+each shot ended. `--canary` has him never look what's in the way, as he was. The foe's speed is held at none as well as
+its place: led by a walk it never took, half the arrows passed beside it.
+
 Problems: what `aiheroes` holds a level to (over fewer than three deals, only that no level stands clearly under the one
 below), and, with more than one hero, a hero who trades under a third of what the
 strongest does at his level (`LEAST_OF_STRONGEST` in `page/aiHeroRank.ts`). `--canary` plays every level with Medium's
@@ -44,7 +53,7 @@ the jobs were dealt to another number of workers. Now four, three and one give t
 guards or twin and what it brings, 180 s at most, his Health lost and in the gear a Versus run gives his level. It says
 how many he felled, fell to, and the share of the boss's Health he took. It's a reading, never judged: a boss is a
 party's fight. `--rounds` is the bouts of each (4), each in gear
-rolled anew. `--detail` says what he dealt a second by skill, what he lost a second by foe and attack, and how far off
+rolled anew, `--deals n` as many times that (four bouts tell nothing of a change: ask 20). `--detail` says what he dealt a second by skill, what he lost a second by foe and attack, and how far off
 he stood; `--set` changes a setting there too. Its first run found the Expert ranger, who aims at heads, taking 4%
 of Thornheart and 10% of the Colossus where Medium took 25 and 59%: with nothing drawn a body was a column cut at its
 data's height, their heads 1 m over it (`strikesBody` in `src/combat/strikes.ts`). A boss takes no headshot either, so

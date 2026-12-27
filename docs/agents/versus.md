@@ -211,6 +211,20 @@ see". The protocol's part `ai-heroes-1`.
     9 m from a boss who looses fans of bolts at whoever is out of its slam (`volleysAfar`), which took 64 to 90 of
     his Health a second. Hard and Expert fight those two from `slammer.stand` m, step out of a slam's marked ring
     (a brute's too) and stay there when low, as a run from them is a run through their fans.
+- **He shoots at what he can hit** (`heroCover.ts`, `AI_HERO.cover`; from the owner: "need to improve character AI,
+  they shoot into obstacles, until broken"): a shot or a beam a prop stops (`stopsAtProps`: never what's called down,
+  a wave or a blow) isn't begun with one in its way, and one drawn whose way shuts is held up to `holds` s more. At each
+  decision he walks to the nearest of the spots round him with a clear shot, else round the props to his foe
+  (`navTarget`, in a field of his own slot); a foe behind a prop is picked `behind` m later than one in the open. With
+  no way round at all (the Rootmother's cage) he shoots what shuts him in. Every level does it.
+  `lab aifights --cover`: main's ranger put 7 to 8 shots a stand into the prop and never touched the foe, now 0 to 0.6
+  and it's hurt after 2.2 to 4.8 s; the Expert mage 24, now none (Easy's strays 2, and bursts still break what a foe
+  stands by).
+  - An arrow is judged at its own height over each prop, as it rises to a tall foe's chest: taken as level, the ranger
+    walked round stones he could shoot over and felled the Rootmother 11 of 20, from 17. A clear line's `pad` is
+    narrow, since a stone is drawn slimmer than its circle, and the spot he walks to clears it by `room` more.
+  - `BrainKeys.foePoint` is a height over the floor under it, as `input.foePoint` is: given the world's, the floor
+    counted twice and every arrow at a foe on the dais went over its head.
 - **Low on Health he retreats and heals** (from the owner: "AI as character fights to death, he's supposed to retreat
   and heal up when low on health"): under his level's `heals` (0.35, 0.4, 0.45, 0.5, Easy to Expert) he lets go of what he
   has in hand and gets away by the way of twelve that leaves the foes farthest (`HeroFeet.retreat`,

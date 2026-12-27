@@ -3,6 +3,7 @@
 // aims and casts by the same code a player's hero does, his costs, cooldowns and rules alike.
 import { Vec3 } from '../engine/api';
 import { aimedShot, input, isDown, wasPressed } from '../core/input';
+import { groundHeight } from '../world/ground';
 import type { Enemy } from './enemy';
 import type { SkillKey } from '../types';
 
@@ -81,13 +82,18 @@ export class BrainKeys implements HeroKeys {
   aimAt(point: { x: number; z: number }, foe: Enemy | null): void {
     this.ground.set(point.x, 0, point.z);
     this.foe = foe;
-    if (foe) this.foePoint.set(foe.pos.x, foe.worldY + foe.height * 0.6, foe.pos.z);
+    if (foe) this.pointAt(foe.pos.x, foe.worldY + foe.height * 0.6, foe.pos.z);
   }
   /** Aims an arrow at `foe` through `point`, its height over the foe's feet: ahead of him, at his head, or past him. */
   aimThrough(point: { x: number; y: number; z: number }, foe: Enemy): void {
     this.ground.set(point.x, 0, point.z);
     this.foe = foe;
-    this.foePoint.set(point.x, foe.worldY + point.y, point.z);
+    this.pointAt(point.x, foe.worldY + point.y, point.z);
+  }
+  /** The point on the foe, its height over the floor under it as `input.foePoint`'s is (`launchPitch` adds the floor: given
+   *  the world's, every arrow at a foe on the dais went over its head). */
+  private pointAt(x: number, y: number, z: number): void {
+    this.foePoint.set(x, y - groundHeight(x, z), z);
   }
   /** The frame's presses spent: called after the hero's update. */
   frameDone(): void { this.tapped.clear(); }

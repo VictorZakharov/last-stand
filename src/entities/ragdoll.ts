@@ -158,6 +158,15 @@ export interface RagdollOpts {
   stiff?: boolean;
 }
 
+/** What `pose` works out afresh for each body, one set for them all: a set a body was a tenth of a late crowd's save on
+ *  the Patch server. The joints' turn in the world, the trunk's turns since the fall, a limb's and the root's, and where
+ *  the hips' and the chest's joints are drawn, and an arm's. */
+const posing = {
+  world: new Map<Posed, Quat>(POSED.map((name) => [name, new Quat()])),
+  dHips: new Quat(), dChest: new Quat(), turn: new Quat(), rootTurn: new Quat(),
+  hipsAt: new Vec3(), chestAt: new Vec3(), jointAt: new Vec3(),
+};
+
 /** A fallen body's points, joins and pose. */
 export class Ragdoll {
   /** the points: where each is and where it was a step ago (verlet), its inverse mass and size (m) */
@@ -185,10 +194,6 @@ export class Ragdoll {
   private readonly way0 = new Map<Posed, Vec3>();
   /** each posed joint's parent among the posed (none for the hips, whose parent is the body) */
   private readonly parentOf = new Map<Posed, Posed | undefined>();
-  /** the joints' turn in the world this frame, the trunk's turns since the fall, a limb's and the root's */
-  private readonly world = new Map<Posed, Quat>();
-  private readonly dHips = new Quat();
-  private readonly dChest = new Quat();
   /** where the hips' joint was from the middle between the thighs' points at the fall, and the spine's joint from it
    *  and the chest's from that (the world's axes) */
   private readonly hipsFromMiddle = new Vec3();
@@ -198,12 +203,6 @@ export class Ragdoll {
    *  lengths (the upper arm, the forearm) */
   private readonly shoulderFromChest = [new Vec3(), new Vec3()];
   private readonly armLengths: [number, number][] = [];
-  /** the chest's joint, a shoulder's and an elbow's as drawn this frame (`pose`) */
-  private readonly chestAt = new Vec3();
-  private readonly jointAt = new Vec3();
-  private readonly turn = new Quat();
-  private readonly rootTurn = new Quat();
-  private readonly hipsAt = new Vec3();
   private left = 0;
   private stillFor = 0;
   /** whether its trunk struck something this step (it lies, and its limbs go limp) */
@@ -247,7 +246,6 @@ export class Ragdoll {
     }
     for (const name of POSED) {
       this.q0.set(name, j[name].getWorldQuaternion(new Quat()));
-      this.world.set(name, new Quat());
       this.parentOf.set(name, POSED.find((other) => j[other] === j[name].parent));
     }
     this.trunkFrames(this.hips0Inv, this.chest0Inv);
@@ -652,22 +650,22 @@ export class Ragdoll {
     // (asleep, it lies as it was last posed)
     if (this.asleep && this.posedAsleep) return;
     this.posedAsleep = this.asleep;
-    const j = this.j, W = this.world, Q0 = this.q0;
-    const dHips = this.dHips, dChest = this.dChest;
+    const j = this.j, W = posing.world, Q0 = this.q0;
+    const dHips = posing.dHips, dChest = posing.dChest;
     this.trunkFrames(dHips, dChest);
     dHips.multiply(this.hips0Inv);
     dChest.multiply(this.chest0Inv);
     W.get('hips')!.copy(dHips).multiply(Q0.get('hips')!);
     // (the hips' joint placed by the pelvis's points)
-    const hipsAt = this.hipsAt.copy(this.hipsFromMiddle).applyQuaternion(dHips).add(this.middleOfHips(_a));
+    const hipsAt = posing.hipsAt.copy(this.hipsFromMiddle).applyQuaternion(dHips).add(this.middleOfHips(_a));
     // (the spine, on its point, swung from the pelvis's turn so the chest's joint lands on its point: turned halfway to
     // the chest's, the chest stood off its point by half the trunk's bend, and the head and arms with it)
     const spineAt = _c.copy(this.spineFromHips).applyQuaternion(dHips).add(hipsAt);
     const was = _a.copy(this.chestFromSpine).applyQuaternion(dHips).normalize();
     const now = this.point(I.chest, _b).sub(spineAt).normalize();
-    this.turn.setFromUnitVectors(was, now).multiply(dHips);
-    W.get('spine')!.copy(this.turn).multiply(Q0.get('spine')!);
-    this.chestAt.copy(now).multiplyScalar(this.chestFromSpine.length()).add(spineAt);
+    posing.turn.setFromUnitVectors(was, now).multiply(dHips);
+    W.get('spine')!.copy(posing.turn).multiply(Q0.get('spine')!);
+    posing.chestAt.copy(now).multiplyScalar(this.chestFromSpine.length()).add(spineAt);
     W.get('chest')!.copy(dChest).multiply(Q0.get('chest')!);
     this.limb(dChest, ['neck', 'neck', 'head'], null, 'head');
     this.limb(dHips, ['thighL', 'thighL', 'kneeL'], ['kneeL', 'kneeL', 'ankleL'], 'ankleL');
@@ -679,7 +677,7 @@ export class Ragdoll {
     j.body.position.set(0, 0, 0);
     j.root.updateWorldMatrix(true, false);
     j.body.position.copy(j.root.worldToLocal(_a.copy(hipsAt))).sub(j.hips.position);
-    const rootTurn = j.root.getWorldQuaternion(this.rootTurn);
+    const rootTurn = j.root.getWorldQuaternion(posing.rootTurn);
     for (const name of POSED) {
       const joint = j[name], parent = this.parentOf.get(name);
       const parentTurn = parent ? W.get(parent)! : joint.parent === j.body ? rootTurn : joint.parent!.getWorldQuaternion(_q);
@@ -691,10 +689,10 @@ export class Ragdoll {
    *  its parent's turn since) onto its way now, the next carrying that on, and its `end` (the hand, the foot, the
    *  head) turned with the last. */
   private limb(parentTurn: Quat, upper: Link, lower: Link | null, end: Posed): void {
-    const turn = this.turn.copy(parentTurn);
+    const turn = posing.turn.copy(parentTurn);
     this.swing(turn, upper);
     if (lower) this.swing(turn, lower);
-    this.world.get(end)!.copy(turn).multiply(this.q0.get(end)!);
+    posing.world.get(end)!.copy(turn).multiply(this.q0.get(end)!);
   }
 
   /** `turn` carried on through a link: swung from the link's way at the fall, as `turn` has it now, onto its way now
@@ -703,7 +701,7 @@ export class Ragdoll {
     const was = _a.copy(this.way0.get(joint)!).applyQuaternion(turn).normalize();
     const now = at ? this.aimFrom(at, I[to], length, _b) : this.between(I[from], I[to], _b).normalize();
     turn.premultiply(_s.setFromUnitVectors(was, now));
-    this.world.get(joint)!.copy(turn).multiply(this.q0.get(joint)!);
+    posing.world.get(joint)!.copy(turn).multiply(this.q0.get(joint)!);
   }
 
   /** The way from `at` to point `to`, raised so the end of a bone `length` long along it lies no lower than the point
@@ -729,12 +727,12 @@ export class Ragdoll {
   private arm(chestTurn: Quat, side: 0 | 1): void {
     const [shoulder, elbow, hand] = ARMS[side];
     const [upper, forearm] = this.armLengths[side];
-    const at = this.jointAt.copy(this.shoulderFromChest[side]).applyQuaternion(this.dChest).add(this.chestAt);
-    const turn = this.turn.copy(chestTurn);
+    const at = posing.jointAt.copy(this.shoulderFromChest[side]).applyQuaternion(posing.dChest).add(posing.chestAt);
+    const turn = posing.turn.copy(chestTurn);
     this.swing(turn, [shoulder, shoulder, elbow], at, upper);
     at.addScaledVector(_b, upper);
     this.swing(turn, [elbow, elbow, hand], at, forearm);
-    this.world.get(hand)!.copy(turn).multiply(this.q0.get(hand)!);
+    posing.world.get(hand)!.copy(turn).multiply(this.q0.get(hand)!);
   }
 }
 

@@ -50,7 +50,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). No
   PR check builds this server: run `npm run patch:test` (75 s) after a change to the fight, or to a module
-  `presentation.ts` swaps out (two merges added exports its stand-ins lacked, and it no longer built).
+  `presentation.ts` swaps out (two merges added exports its stand-ins lacked, and it no longer built;
+  by 2026-12-27 it hadn't again, and once it did it was 2.3 MB of its 1 MB, the sitting motions in it, and a late
+  crowd's save past its 200 KB, each fallen body holding a set of scratch turns, `posing` in `ragdoll.ts` now).
 - `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
   both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
   made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
