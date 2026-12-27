@@ -165,6 +165,44 @@ function shears(node: Node) {
   };
 }
 
+/** Follow one scoop even between visits. A hidden ladle or one moving
+ * without a hand counts as a fault just like stirring outside the pot. */
+function campPot(cook: Node, ladle: Node) {
+  const { hands } = cook.userData.motionRig as Body;
+  const { x, z } = PLACES.cauldron;
+  const soup = groundAt(x, z) + 0.77;
+  const at = new Vec3(), grip = new Vec3(), rest = new Vec3(), last = new Vec3();
+  let held = 0, parked = 0, broken = 0, gap = 0, step = 0, travel = 0, rise = 0;
+  return {
+    sample() {
+      const { action, phase } = cook.userData;
+      ladle.localToWorld(at.set(0, 0.61, 0));
+      ladle.getWorldPosition(grip);
+      if (!held && !parked) rest.copy(grip);
+      else step = Math.max(step, grip.distanceTo(last));
+      last.copy(grip);
+      if (!ladle.visible || Math.hypot(at.x - x, at.z - z) > 0.27 || at.y < soup - 0.09) broken++;
+      if (action === 'stir' || action === 'sample') {
+        if (phase < 0.14 || phase > 0.86) return;
+        if (action === 'sample') rise = Math.max(rise, at.y - soup);
+        else if (at.y > soup) broken++;
+        travel = Math.max(travel, grip.distanceTo(rest));
+        const hand = hands.R;
+        hand.vis.localToWorld(fistAxisLocal(hand, 0.013 / cook.scale.x, at));
+        gap = Math.max(gap, at.distanceTo(grip));
+        held++;
+      } else {
+        if (grip.distanceTo(rest) > 0.001) broken++;
+        parked++;
+      }
+    },
+    report(measured: string[], faults: string[]) {
+      measured.push(`Camp ladle held ${held}, parked ${parked}, gap ${gap.toFixed(4)}, travel ${travel.toFixed(3)}, rise ${rise.toFixed(3)}, step ${step.toFixed(3)}, faults ${broken}`);
+      if (broken || held < 60 || parked < 100 || gap > 0.008 || travel < 0.09 || rise < 0.032 || step > 0.065) faults.push('Camp ladle');
+    },
+  };
+}
+
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
   if (names[0] === hz + 'hz') names = names.slice(1);
@@ -190,6 +228,7 @@ export async function workshop(names: string[]) {
   const measured: string[] = [], faults: string[] = [];
   const cutting = roles.includes('gardener') ? shears(group.getObjectByName('castle gardener')!) : null;
   const striking = roles.includes('smith') ? forge(group.getObjectByName('castle smith')!) : null;
+  const pot = roles.includes('cook') ? campPot(group.getObjectByName('castle cook')!, group.getObjectByName('cook ladle')!) : null;
   const guards = group.children.filter(n => n.name === 'castle guard');
   if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
   const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(), planted: [false, false] }));
@@ -203,6 +242,7 @@ export async function workshop(names: string[]) {
     company.update(1 / hz, G.time);
     cutting?.sample();
     striking?.sample();
+    pot?.sample();
     if (roles.includes('smith')) particles.glow.update(1 / hz);
     for (const guard of routes) {
       guard.movement.sample(G.time);
@@ -227,6 +267,7 @@ export async function workshop(names: string[]) {
   }
   cutting?.report(measured, faults);
   striking?.report(measured, faults);
+  pot?.report(measured, faults);
   if (watch) {
     for (const guard of routes) guard.movement.report(measured, faults);
     if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push('Missed change of watch');

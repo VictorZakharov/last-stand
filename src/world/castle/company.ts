@@ -115,6 +115,9 @@ class Walker {
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
       this.kettle = new Kettle(built.group, built.mats);
+    } else if (id === 'cook') {
+      const { x, z } = PLACES.cauldron;
+      this.kettle = new Kettle(built.group, built.mats, new Vec3(x, this.high(x, z) + 0.77, z));
     }
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
@@ -397,7 +400,7 @@ class Walker {
     if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
-    if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
+    if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     doing.stair = crossing ? this.treads : undefined;
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.

@@ -99,6 +99,7 @@ export const VIEWS: Record<string, View> = {
   keepdoor: seen([3.4, -8], [0, -16], 1.9, 3.4, 62),
   keepeast: { from: [30, 8, -8], to: [14, 7, -30], fov: 66 },
   kitchen: at(PLACES.cauldron, [-4.2, 3, 4.4]),
+  stew: at(PLACES.cauldron, [-0.18, 1.77, 2.04], 1.15, 40),
   marshal: seen([24.4, -14], [21.6, -34], 2.4, 2, 66),
   mews: at(PLACES.mews, [-3.4, 2.2, 4]),
   mewsblock: at(FALCON_AT, [-0.55, 1.48, 1.24], 1.26, 39),

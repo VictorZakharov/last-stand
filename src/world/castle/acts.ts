@@ -415,19 +415,6 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
       beltTools(body, brush, pad, routine);
     };
-  } else if (id === 'cook' && !inside) {
-    const ladle = gripped(j.handR, hands.R, 0.013, 0.3);
-    ladle.name = 'cook ladle';
-    put(ladle, shapes.cylinder(0.011, 0.013, 0.71, 8), mats.planks, 0, 0.26, 0);
-    put(ladle, shapes.sphere(0.05, 12, 8), mats.planks, 0, 0.61, 0).scale.y = 0.6;
-    const stir = guide(body, hands.R, ladle, 0.013);
-    let working = 0;
-    return (_t, _speed, deed, dt, { action, u }) => {
-      const skim = action === 'sample' ? Math.sin(Math.PI * u) : 0;
-      ladle.visible = deed === 'stir' || action === 'sample';
-      working = damp(working, ladle.visible ? 1 : 0, 9, dt);
-      if (ladle.visible) stir(-0.46 + 0.57 * working, -1 + 0.44 * skim, 0.12 + 0.59 * working);
-    };
   } else if (id === 'gardener') {
     // Both blades pivot about one pin. Rest the handles together while carrying them.
     const shears = new Node();

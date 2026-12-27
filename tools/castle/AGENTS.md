@@ -103,6 +103,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
 - `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the
   handle centre from each closed hand against its own blade, including on walks and between cuts.
+  `workshop cook` follows the ladle through stirring, lifting a spoonful and leaving the pot. Check the scoop stays in the broth, its handle stays in the fist and the shaft waits on the rim while the cook walks away. See `stew@1.5 stew@11 stew@17 stew@27`.
   The smith needs only the additive pool stepped for the hammer sparks. The full particle update
   asks for a rendered camera even when the isolated run has none.
   With `workshop smith`, measure the centre of the striking face against the iron across the toe,

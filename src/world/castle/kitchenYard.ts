@@ -6,6 +6,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { boulderGeo } from '../props';
+import { keepApart } from '../rooms';
 import { walkedPast } from '../solids';
 import { breadOven } from './breadOven';
 import { cabbage, cheese, ham, herbs, loaf, onions } from './food';
@@ -40,11 +41,14 @@ function pot(node: Node, mats: CastleMats): void {
     pole(node, V(Math.cos(angle) * 0.2, 0.4, Math.sin(angle) * 0.2), V(Math.cos(angle) * 0.25, 0.24, Math.sin(angle) * 0.25), 0.026, mats.iron, 7);
   }
   add(node, shapes.circle(0.326, 22).rotateX(-Math.PI / 2), mats.leather, 0, 0.77, 0);
+  const roots = framed(node, 0, 0.77, 0);
+  roots.name = 'camp vegetables';
   for (let k = 0; k < 17; k++) {
     const angle = k * 2.4, r = 0.06 + (k % 5) * 0.05;
-    fine(add(node, shapes.sphere(0.026 + (k % 3) * 0.006, 9, 7), [mats.leaf, mats.bread, mats.straw][k % 3], r * Math.sin(angle), 0.77,
+    fine(add(roots, shapes.sphere(0.026 + (k % 3) * 0.006, 9, 7), [mats.leaf, mats.bread, mats.straw][k % 3], r * Math.sin(angle), 0,
       r * Math.cos(angle))).scale.y = 0.8;
   }
+  keepApart(roots, true);
   // Pivot the bail on both ears so it actually meets the chain.
   for (const side of [-1, 1]) fine(add(node, shapes.torus(0.028, 0.01, 5, 10), mats.iron, side * 0.383, 0.81, 0));
   add(node, shapes.torus(0.375, 0.013, 6, 24, Math.PI), mats.iron, 0, 0.8, 0);

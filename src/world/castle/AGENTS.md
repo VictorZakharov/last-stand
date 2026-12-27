@@ -276,7 +276,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
-- `kettle.ts` moves the keep ladle from the pot back to the wrist. It rests on the lip between jobs.
+- `kettle.ts` works from the soup back to the wrist in both kitchens. Each ladle stays on its own rim between jobs. Ease the palm into its grip before moving the scoop, and unwind the palm as the fingers open. In the yard the bail runs across the middle, so stir on its near side.
   The ward's tripod and ladle are separate. At the old stop 1.30 m from the keep pot the spoon never
   reached the soup. The right hand comes back to the belt when the other reaches for salt.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
