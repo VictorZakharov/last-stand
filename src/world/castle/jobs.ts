@@ -8,7 +8,7 @@ export type Action = 'write' | 'dip' | 'read' | 'trace' | 'turnPage' | 'dust' | 
   | 'hammer' | 'tongs' | 'temper' | 'weigh' | 'groom' | 'pat' | 'bridle' | 'feed' | 'brush' | 'whistle' | 'lure'
   | 'glove' | 'falcon' | 'prune' | 'snip' | 'level' | 'clean' | 'knot' | 'polish' | 'sight' | 'test' | 'hone'
   | 'fold' | 'press' | 'smooth' | 'pin' | 'stir' | 'season' | 'sample' | 'fan' | 'knead' | 'roll' | 'flour'
-  | 'serve' | 'wipe' | 'toast' | 'balance' | 'lift' | 'lower' | 'tip' | 'checkRope' | 'rest';
+  | 'serve' | 'wipe' | 'toast' | 'survey' | 'balance' | 'lift' | 'lower' | 'tip' | 'checkRope' | 'rest';
 export type Job = readonly [name: string, action: Action, reach: number, gesture: Gesture, seconds?: number];
 type Schedule = readonly (readonly Job[])[];
 type Role = CastleSpeaker | Exclude<Livery, 'guard' | 'recruit'> | 'baker' | 'valet';
@@ -192,7 +192,7 @@ const valet: Schedule = [
     ['Hear the hall bell', 'listen', -0.19, ['highL', 'cockR', 'peer', 'nod', 'left']]],
   [['Raise the jug to the hall', 'toast', 0.35, ['pullL', 'lift', 'highL', 'highL', 'bow']],
     ['Watch for a refill signal', 'shade', -0.19, ['right', 'highR', 'cockR', 'left', 'highL']],
-    ['Direct visitors along the bridge', 'point', -0.54, ['peer', 'followR', 'reachR', 'right', 'downR']]],
+    ['Check both tables below', 'survey', -0.23, ['peer', 'left', 'nod', 'right', 'rise']]],
   [['Bow at the landing', 'salute', -0.23, ['tuck', 'bow', 'bow', 'nod', 'rise']]],
 ];
 

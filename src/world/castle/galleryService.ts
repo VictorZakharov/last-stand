@@ -1,5 +1,5 @@
 // A small side shelf on the west newel keeps the water jug off the bridge and within the page's reach.
-import { UPPER } from '../../data/castleKeep';
+import { KEEP_PLACES, UPPER } from '../../data/castleKeep';
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { fistReach, hold, loosen, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
@@ -55,6 +55,11 @@ export class GalleryService {
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
+    if (action === 'survey') {
+      const { tableWest, tableEast } = KEEP_PLACES;
+      const row = ease((u - 0.21) / 0.53);
+      doing.look = this.gaze.set(tableWest[0] + row * (tableEast[0] - tableWest[0]), 0.9, tableWest[1]);
+    }
     if (action !== 'toast') return false;
     const { wrist, rest, elbow, offset } = this;
     const phase = Math.min(u, 1 - u);

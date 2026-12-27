@@ -247,7 +247,9 @@ function upperService(room: Node) {
   const gallery = room.getObjectByName('keep upper floor')!;
   const page = gallery.getObjectByName('castle page')!;
   const jug = gallery.getObjectByName('gallery pitcher')!;
-  const [left] = page.userData.pageHands;
+  const [left, right] = page.userData.pageHands;
+  const head = page.getObjectByName('head pivot')!;
+  let shades = 0, height = Infinity, across = 0, down = Infinity;
   const tips = ['left index', 'left middle', 'left thumb'].map(name => page.getObjectByName(name + ' fingertip')!);
   const last = jug.position.clone(), v = new Vec3(), foot = new Vec3();
   let lifted = 0, loose = 0, rise = 0, jump = 0, parked = 0, drop = 0, misplaced = 0;
@@ -265,6 +267,13 @@ function upperService(room: Node) {
   function sample() {
     const raising = page.userData.action === 'toast';
     const phase = Number(page.userData.phase);
+    if (page.userData.action === 'shade' && phase > 0.33 && phase < 0.67) {
+      shades++;
+      head.worldToLocal(right.vis.localToWorld(v.set(0, -0.115, -0.022)));
+      height = Math.min(height, v.y);
+      across = Math.max(across, Math.abs(v.x));
+      down = Math.min(down, v.set(0, 0, 1).transformDirection(right.vis.matrixWorld).y);
+    }
     const gap = jug.localToWorld(v.copy(foot)).y - SHELF.y;
     jump = Math.max(jump, jug.position.distanceTo(last));
     last.copy(jug.position);
@@ -297,6 +306,8 @@ function upperService(room: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
+    measured.push(`Service visor ${shades} frames, height ${height.toFixed(3)}, across ${across.toFixed(3)}, palm down ${down.toFixed(3)}`);
+    if (shades < 40 || height < 0.14 || across > 0.09 || down < 0.72) faults.push('Gallery page missed brow or raised palm');
     measured.push(`Service gallery ${lifted} held, ${parked} parked, ${misplaced} misplaced, grip ${loose.toFixed(4)}, rise ${rise.toFixed(3)}, step ${jump.toFixed(3)}, drop ${drop.toFixed(4)}`);
     measured.push(`Service shelf clearance ${contact.toFixed(4)} at ${when}, wrist ${wrist.toFixed(1)} at ${where}`);
     if (lifted < 32 || parked < 900 || misplaced || loose > 0.003 || rise < 0.34 || jump > 0.06 || drop < -0.003

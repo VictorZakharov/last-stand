@@ -117,8 +117,9 @@ export class Routine {
       doing.left = this.l;
       doing.roll! *= 0.52;
     }
-    if (this.id === 'page' && this.jobs !== JOBS.valet) {
-      // (one hand has the jug and the other arm the napkin: he does all of it with a nod and a turn of that arm)
+    if (this.jobs === JOBS.valet) this.gallery(action, doing);
+    else if (this.id === 'page') {
+      // The bearing arm carries both the pitcher and the linen.
       this.r.lerp(NAPKIN, 0.82);
       doing.right = this.r;
       this.curl = 0.58;
@@ -127,6 +128,55 @@ export class Routine {
     if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
     if (this.id === 'cook' && (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin')) return 'knead';
     return 'stand';
+  }
+
+  // The gallery page leaves the jug on its shelf. Let the spare arm hang and
+  // finish each greeting before taking the next step down the gallery.
+  private gallery(action: Action, doing: Doing): void {
+    if (action === 'toast') return;
+    doing.left = null;
+    const u = this.u, lift = smooth(Math.min(u, 1 - u) / 0.31);
+    const hand = this.r;
+    if (action === 'survey') {
+      // Lean over the gallery, with both arms free to settle before walking.
+      doing.lean += 0.35 * lift;
+      doing.turn += 0.4 * lift;
+      doing.right = null;
+      return;
+    }
+    if (action === 'listen') {
+      // Turn the ear to the bell, without bringing a hand up to his face.
+      doing.turn += 0.19 * lift;
+      doing.roll! -= 0.11 * lift;
+      this.gaze.set(2.7, 1.97, 3);
+      doing.right = null;
+      return;
+    }
+    if (action === 'wave') {
+      hand.set(-0.38 + 0.066 * Math.sin(TAU * u * 1.5), 1.53, 0.31);
+      this.gaze.set(-8.5, 1.55, 6.4);
+      doing.turn -= 0.28 * lift;
+    }
+    if (action === 'salute') {
+      // Hand over the heart as he inclines, clear of the collar.
+      this.brow = 0;
+      hand.set(-0.09, 1.29 - 0.07 * doing.lean, 0.224 + 0.38 * doing.lean);
+      doing.lean *= 0.78;
+    }
+    if (action === 'point') {
+      hand.set(-0.32 + 0.055 * Math.sin(TAU * u), 1.328, 0.48);
+      this.gaze.set(-1.2, 1.43, 3);
+      doing.turn *= 0.52;
+    }
+    if (action === 'shade') {
+      this.brow = lift;
+      // The arm solver blends this low mark to the temple. Keep the elbow
+      // forward through the middle of that arc, without lifting twice.
+      hand.set(-0.29, 1.02, 0.45);
+      this.gaze.y = 1.4;
+    }
+    hand.lerp(this.l.set(-0.244, 0.99, 0.132), 1 - lift);
+    doing.right = hand;
   }
 
   private signal([name, move, x, y, z, path]: WatchTask, doing: Doing, t: number): void {

@@ -207,8 +207,10 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
       if (action === 'beckon') n.set(0, -1, 0.18);
       if (action === 'listen' || action === 'call') { d.set(0, 0.9, 0.25); n.set(left ? 1 : -1, 0, -0.1); }
       if (action === 'shade' || action === 'salute') { d.set(left ? -1 : 1, 0.05, 0.09); n.set(0, 1, -0.26); }
+      if (routine.id === 'page' && action === 'salute') { d.set(1, 0.41, 0); n.set(0, -doing.lean, 1); }
+      if (routine.id === 'page' && action === 'point') { d.set(-0.23, 0.04, 1); n.set(0, 1, -0.04); }
       palm(hand, d.transformDirection(body.root.matrixWorld), n.transformDirection(body.root.matrixWorld), weight);
-      if (wave || point || action === 'listen' || action === 'beckon') easeSignal(hand);
+      if (wave || point || action === 'listen' || action === 'beckon' || action === 'salute') easeSignal(hand);
     }
   }
 }
