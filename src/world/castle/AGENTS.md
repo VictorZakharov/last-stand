@@ -439,6 +439,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `solarWork.ts`, `starWork.ts`, `gardenWork.ts`: work left half done says who was here more than another chair does.
 - `spar.ts`: pose both shields before targeting either blade. Check the ten hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.
+  Carry the palm's roll forward when the blade and arm line up. The previous fixed reference bent the
+  wrist 175 degrees while every strike still met its mark. Keep the guard in the blade's cutting plane.
 - `sprinkle.ts` stops lateral motion on landing. Letting salt travel for the whole gesture took it
   423 mm from the centre of a pot with a 285 mm opening radius.
 - `stairFade.ts` reveals the gallery through the landing independently of the collision floor. Swap materials only

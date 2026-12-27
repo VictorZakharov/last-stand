@@ -151,7 +151,7 @@ export class Sparring {
       plant(body, false, attacks, u, forward, around, arc);
       this.weapons[k].block(attacks ? 0.09 : 0.09 - 0.13 * fend - 0.21 * shock + leanOut * early);
     }
-    this.weapons[attacker].strike(this.weapons[1 - attacker].shield, loaded, cut, side, shock, beat === 8 ? 1 : beat === 9 ? -1 : 0, release);
-    this.weapons[1 - attacker].strike(this.weapons[attacker].shield, 0.24 * fend, 0, side, 0);
+    this.weapons[attacker].strike(dt, this.weapons[1 - attacker].shield, loaded, cut, side, shock, beat === 8 ? 1 : beat === 9 ? -1 : 0, release);
+    this.weapons[1 - attacker].strike(dt, this.weapons[attacker].shield, 0.24 * fend, 0, side, 0);
   }
 }

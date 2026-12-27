@@ -28,6 +28,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   the next pickup after a walk is measured. Use `orders` for the reach and `ink` for the near details.
   `passroad` sees over the chart. Test the tip against the ink and the shaft against all four weights,
   including both ends of the lift. Keep the other hand on the edge through the turn of the duty sheet.
+- `drill.ts` runs both practice fighters alone through two rounds. `workshop drill` checks wrist bend, rate of roll, hilt contact and blade clearance. Use `workshop 24hz drill` and `workshop 60hz drill` on either side of the studio rate.
 - `gestures.ts` checks the guard's elbow and seven points down the forearm against a padded chest ellipse.
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after

@@ -15,6 +15,7 @@ import { castleMats } from '../../src/world/castle/mats';
 import { FORGE } from '../../src/world/castle/smithy';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { drill } from './drill';
 import { transitions } from './transitions';
 
 const workers = ['carrier', 'cook', 'gardener', 'gateSergeant', 'smith'];
@@ -206,6 +207,12 @@ function campPot(cook: Node, ladle: Node) {
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
   if (names[0] === hz + 'hz') names = names.slice(1);
+  if (names.length === 1 && names[0] === 'drill') {
+    G.scene = new World();
+    holdHour(10);
+    await preloadHands();
+    return drill(hz);
+  }
   const roles = names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);

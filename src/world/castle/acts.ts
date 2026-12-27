@@ -5,7 +5,7 @@ import { Mat4, mergeGeometries, Mesh, Node, Outline, Quat, Vec3, type Geometry, 
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { fistAxisLocal, fistTurn, hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
-import { damp } from '../../util';
+import { clamp, damp } from '../../util';
 import { turningLeaf } from './bound';
 import { feather } from './clothing';
 import { bearsFalcon, FIST, FIST_HELD, REWARD, showReward } from './fist';
@@ -265,15 +265,21 @@ export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
   fittings(shield);
   fittings(handle);
   fittings(sword);
-  const point = guide(body, body.hands.R, sword, 0.016, V(1, 0, 0));
-  const brace = guide(body, body.hands.L, handle, 0.017);
+  const forearm = new Vec3(), axis = new Vec3(), inverse = new Quat();
+  const up = V(0, 1, 0);
+  const brace = guide(body, body.hands.L, handle, 0.017, undefined, -0.22);
+  const roll = new Vec3(), across = new Vec3(), palm = new Vec3();
+  const bladeFrame = new Mat4();
   const grip = new Vec3(), towards = new Vec3(), target = new Vec3(), guard = new Vec3();
   return {
     shield,
     block(tilt: number) { brace(0, 1, tilt); },
-    strike(other: Node, wind: number, cut: number, side: number, kick: number, line = 0, release = 0) {
+    strike(dt: number, other: Node, wind: number, cut: number, side: number, kick: number, line = 0, release = 0) {
       other.localToWorld(target.set(0, 0, 0.078));
       body.root.worldToLocal(target);
+      body.j.elbowR.getWorldQuaternion(inverse);
+      forearm.copy(up).applyQuaternion(inverse);
+      body.j.handR.getWorldQuaternion(inverse).invert();
       // The hand moves slightly as the grip turns. Refine the direction from the seated hilt.
       for (let pass = 0; pass < 2; pass++) {
         body.root.worldToLocal(sword.getWorldPosition(grip));
@@ -284,7 +290,23 @@ export function practiceArms(body: Body, mats: CastleMats, blue: boolean) {
         guard.x -= release * side * 0.55;
         guard.y -= release * 0.25;
         guard.lerp(towards, cut);
-        point(guard.x - kick * side * 0.14, guard.y + kick * 0.33, guard.z);
+        axis.set(guard.x - kick * side * 0.14, guard.y + kick * 0.33, guard.z).transformDirection(body.root.matrixWorld);
+        const slant = -0.49 * forearm.dot(axis);
+        // Roll the grip along the forearm. At full extension the blade
+        // and forearm can line up, leaving the palm no stable reference.
+        // Carry its last bearing through that part of the strike.
+        palm.copy(roll).projectOnPlane(axis);
+        if (palm.lengthSq() < 0.001) palm.copy(forearm).projectOnPlane(axis);
+        palm.normalize();
+        const angle = Math.atan2(across.crossVectors(palm, forearm).dot(axis), palm.dot(forearm));
+        palm.applyAxisAngle(axis, clamp(angle, -9 * dt, 9 * dt));
+        hold(body.hands.R, axis, 0.016, palm, slant);
+        // The crossguard turns with the palm. Its long axis stays in the
+        // cutting plane, even when the point swings below the hand.
+        bladeFrame.makeBasis(palm, axis, across.crossVectors(palm, axis));
+        sword.quaternion.setFromRotationMatrix(bladeFrame).premultiply(inverse);
+        seatHeld(body.hands.R, sword, 0.016);
+        if (pass) roll.copy(palm);
       }
     },
   };
