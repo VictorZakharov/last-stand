@@ -128,7 +128,8 @@ function clicks(): Record<string, Pair> {
   };
 }
 
-/** Clicks on the hill, the bridges, the river and its banks send him where they point; `canary` reads the land level. */
+/** Clicks on the hill, the bridges, the river and its banks
+ * send him where they point; `canary` reads the land level. */
 export async function landClicks(lab: Lab, canary: boolean): Promise<Checked> {
   const lines: string[] = [];
   const problems: string[] = [];

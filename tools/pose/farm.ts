@@ -9,11 +9,14 @@ import { heroDetail } from '../../src/entities/models/detail';
 import { built } from '../../src/entities/models/steps';
 import { part } from '../../src/entities/models/rig';
 
+/** Build a worker or householder with a selected activity for the pose studio. */
 export async function farmStudy(id: string, scene: World, from: string) {
   if (id !== 'stockman' && id !== 'marketGardener') return (await import('./resident')).residentStudy(id, scene, from);
   await prepareWorker(id, heroDetail());
   const body = built(farmBody(id));
   scene.add(body.root);
+  if (from === 'wake' || from === 'settle') return (await import('./rising')).morningStudy(scene, body,
+    from === 'settle');
   if (from === 'story') return (await import('./tableTalk')).tableStudy(body);
   if (from === 'supper') return (await import('./supper')).supperStudy(body);
   part(shapes.cylinder(1.55, 1.55, 0.05, 48), new LitMaterial({ color: 0x6a7254 }), scene, 0, -0.026);
@@ -52,7 +55,10 @@ export async function farmStudy(id: string, scene: World, from: string) {
         pail.localToWorld(pin.set(i ? -0.225 : 0.225, 0, 0));
         h.vis.localToWorld(fistAxisLocal(h, 0.016, wrist));
         const gap = pin.distanceTo(wrist);
-        if (gap > worst) { worst = gap; offAt = t; }
+        if (gap > worst) {
+          worst = gap;
+          offAt = t;
+        }
         held++;
       }
       if (!chores && t > SPILL + release(SPILL, garden).flight && t < EMPTY && !(stream.visible && jet.visible)) {
@@ -63,7 +69,8 @@ export async function farmStudy(id: string, scene: World, from: string) {
     read() {
       if (!(high < 0)) throw new Error('A working wrist rose past the shoulder');
       if (!chores && (!held || worst > 0.006)) throw new Error('Loose pail at ' + offAt + 's, gap ' + worst);
-      return [`Highest wrist ${(-high * 100).toFixed(1)} cm below shoulder, ${held} grips, worst gap ${(worst * 1000).toFixed(2)} mm at ${offAt.toFixed(2)} s, ${wet} flowing frames`];
+      return [`Highest wrist ${(-high * 100).toFixed(1)} cm below shoulder, ${held} grips, `
+        + `worst gap ${(worst * 1000).toFixed(2)} mm at ${offAt.toFixed(2)} s, ${wet} flowing frames`];
     },
   };
 }

@@ -152,11 +152,13 @@ const SHOWN: Record<AnimalKind, { coat: number; speed: number; size: number; doe
   },
   rabbit: {
     coat: 0, speed: 0.8, size: 0.8,
-    does: [[2.4, { walk: 1 }], [2.4, { feed: 1 }], [1.4, { sit: 1 }], [4, { sit: 1, wash: 1 }], [2.6, { walk: 1 }, 0.8]],
+    does: [[2.4, { walk: 1 }], [2.4, { feed: 1 }], [1.4, { sit: 1 }], [4, { sit: 1, wash: 1 }], [2.6, { walk: 1 },
+      0.8]],
   },
   rooster: {
     coat: 0, speed: 0.42, size: 1.35,
-    does: [[3.2, { walk: 1 }], [1.4, { walk: 1 }, -1], [1, {}], [3.1, { crow: 1 }], [2.4, { feed: 1 }], [1.6, { walk: 1 }]],
+    does: [[3.2, { walk: 1 }], [1.4, { walk: 1 }, -1], [1, {}], [3.1, { crow: 1 }], [2.4, { feed: 1 }], [1.6,
+      { walk: 1 }]],
   },
 };
 /** The roosters come together among the hens and have it out, the camera going slowly round them. */
@@ -265,11 +267,13 @@ async function garden(lab: Lab): Promise<Pictured> {
   return scene(lab, 'garden', LONG.garden, (t) => ({ eye: along(way, t), at: along(looks, t) }));
 }
 
+/** Choose a view that keeps a farm worker and the job in frame. */
 export function farmCamera(id: Worker): ReturnType<Camera> {
   const root = farmActor(id)!;
   const { x, z } = root.position, shore = x > -38;
   const angle = root.rotation.y + (shore ? -0.59 : id === 'stockman' ? 0.92 : x > -47 && z > -23 ? -0.54 : -1.06);
-  return { eye: new Vec3(x + 3.2 * Math.sin(angle), shore ? 1.42 : 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x, shore ? 0.4 : 0.92, z) };
+  return { eye: new Vec3(x + 3.2 * Math.sin(angle), shore ? 1.42 : 1.85, z + 3.2 * Math.cos(angle)), at: new Vec3(x,
+    shore ? 0.4 : 0.92, z) };
 }
 
 // The clock sends them from the fields to the inn, then home to the Gardener’s Cottage.
@@ -315,7 +319,8 @@ async function eveningWalk(lab: Lab, leg: string): Promise<Pictured> {
   const tracked = (t: number) => {
     const at = new Vec3();
     for (const [i, id] of WORKERS.entries()) {
-      const spot = outside(id, Math.max(home || cottage ? (id === 'stockman' ? 5.51 : 0.01) : 0.01, Math.min(t, ends[i] - 0.05)))!;
+      const spot = outside(id, Math.max(home || cottage ? (id === 'stockman' ? 5.51 : 0.01) : 0.01, Math.min(t,
+        ends[i] - 0.05)))!;
       const [x, z] = spot.at;
       at.add(new Vec3(x, groundHeight(x, z), z));
     }
@@ -507,7 +512,8 @@ export async function cottageFilms(lab: Lab, approachOnly: boolean): Promise<Pic
 export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[]> {
   if (only.length) {
     const scenes: Pictured[] = [];
-    if (only.includes('eveningWalk')) scenes.push(await eveningWalk(lab, only.find(id => id !== 'eveningWalk') ?? 'home'));
+    if (only.includes('eveningWalk')) scenes.push(await eveningWalk(lab, only.find(id => id !== 'eveningWalk')
+      ?? 'home'));
     if (only.includes('benches')) {
       const full = { ...SIZE };
       Object.assign(SIZE, { width: 960, height: 540, quality: 0.87 });
@@ -582,7 +588,8 @@ export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[
         const seconds = id === 'stockman' ? 3.1 : 4.6;
         farmStudy.seconds = 0;
         await lab.step(20);
-        scenes.push(await scene(lab, id, seconds * 60, () => farmCamera(id), t => { farmStudy.seconds = seconds * t; }));
+        scenes.push(await scene(lab, id, seconds * 60, () => farmCamera(id),
+          t => { farmStudy.seconds = seconds * t; }));
         for (const chore of ['fill', 'pour'] as const) {
           let time = 0;
           while (time < 150 && whereabouts(id, 11, time, false).chore !== chore) time += 0.01;

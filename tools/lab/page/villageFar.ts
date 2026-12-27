@@ -41,6 +41,7 @@ function pixelsOf(lab: Lab, who: Node, at: Vec3, tall: number): number {
   return changed;
 }
 
+/** Check that watchmen remain visible when viewed from across the village. */
 export async function archersFar(lab: Lab, canary: boolean, problems: string[], lines: string[]): Promise<Pictured[]> {
   const moments: Pictured[] = [];
   if (canary) archerPlant.gonePast = 32;
@@ -66,7 +67,8 @@ export async function archersFar(lab: Lab, canary: boolean, problems: string[], 
         const pixels = pixelsOf(lab, who, at, 1.9);
         counts.push(`${far} m ${pixels}`);
         if (pixels < PIXELS) problems.push(`villagelife: far: ${tower.id}'s archer isn't drawn from ${far} m`);
-        if (far === 36) moments.push({ label: `${tower.id} from ${far} m`, tiles: [tileOf(tower.id, countedFrame(lab).canvas)], notes: [] });
+        if (far === 36) moments.push({ label: `${tower.id} from ${far} m`, tiles: [tileOf(tower.id,
+          countedFrame(lab).canvas)], notes: [] });
       }
       lines.push(`far: ${tower.id}'s archer, pixels: ${counts.join(', ')}`);
     }

@@ -171,8 +171,11 @@ export class Quadruped {
       this.bone('neck').rotation.x -= touch * (0.12 - 0.07 * along);
       this.bone('head').rotation.x -= touch * (0.19 - 0.13 * along);
       this.bone('head').rotation.z += touch * (0.06 + 0.1 * along);
-      this.bone('earL').rotation.z -= 0.57 * touch;
-      this.bone('earR').rotation.z += 0.52 * touch;
+      // A full palm spans both folds. Lay the ears out to the sides
+      // further than for the player's fingertip scratch.
+      const fold = now.stroke.flatPalm ? 0.44 : 0;
+      this.bone('earL').rotation.z -= (0.57 + fold) * touch;
+      this.bone('earR').rotation.z += (0.52 + fold) * touch;
       this.bone('lids').rotation.x = Math.max(shut, touch * (0.22 + 0.74 * along)) * this.kind.lids;
     }
     this.legs(now, h, walk, wash, lick, up, pivot);

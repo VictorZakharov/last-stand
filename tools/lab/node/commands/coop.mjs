@@ -24,7 +24,8 @@ export default {
     + 'Strike it cast its charge over landed in the charge on both, shown over it and building to its blow',
   options: {
     visits: {
-      kind: 'list', usage: 'place,place', choices: ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'square', 'tavern'],
+      kind: 'list', usage: 'place,place', choices: ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'square',
+        'tavern'],
       help: 'with --scenarios households, visit just these places. The farmhouse includes the workers’ trips to the square and inn.',
     },
     scenarios: {

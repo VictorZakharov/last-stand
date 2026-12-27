@@ -33,6 +33,7 @@ import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
 import { familiar, frighten, petId, wary } from './petTrust';
 import { petFrame, visitingHero } from './petVisits';
+import { invitation, MEET, settled, stroke } from '../world/dogGreeting';
 import { Scuffle } from './roosterScuffle';
 import { footing } from '../world/footing';
 import { groundHeight } from '../world/ground';
@@ -41,7 +42,7 @@ import { particles, col } from '../fx/particles';
 
 /** What an animal is about: its own day, stepping out of a hero's way, coming up to one, playing round him, rubbing by
  *  his legs, on its way to the river, drinking, on its way back; the rabbit's: off to its burrow, in it, and looking out. */
-const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek', 'visit', 'follow'] as const;
+const BOUTS = ['day', 'aside', 'come', 'play', 'rub', 'out', 'drink', 'home', 'bolt', 'hid', 'peek', 'visit', 'follow', 'neighbour'] as const;
 type Bout = typeof BOUTS[number];
 const RESTS: readonly Rest[] = ['drink', 'feed', 'lie', 'look', 'sit', 'stretch', 'wash'];
 type Spot = [number, number];
@@ -496,6 +497,33 @@ function follows(a: Roaming, h: Seen, away: number, t: number): boolean {
   return true;
 }
 
+// Only the leader picks a path. An unavailable dog is never summoned
+// across the map and a player walking into the gap breaks off the visit.
+function toNeighbour(a: Roaming, t: number) {
+  const busy = !invitation.who || [...heroes.values()].some(h =>
+    Math.hypot(h.x - MEET.x, h.z - MEET.z) < 0.81 || threatened(a, h));
+  if (a.bout === 'neighbour') {
+    if (busy || invitation.time >= 7.31) {
+      minds(a, 'day', []);
+      stops(a, 'look', 1.4);
+      a.asks = t + 2.5;
+      return false;
+    }
+    if (!a.way.length && a.does !== 'sit' && Math.cos(a.facing - MEET.yaw) > 0.99 && a.speed < 0.1)
+      stops(a, 'sit', 10, MEET.yaw);
+    return true;
+  }
+  if (busy || invitation.time > -2.5 || t < a.asks || a.bout !== 'day') return false;
+  const gap = Math.hypot(a.x - MEET.x, a.z - MEET.z);
+  if (gap > 11.5) return false;
+  const path = wayRound(a.x, a.z, MEET.x, MEET.z, a.habits.body);
+  if (!path) { a.asks = t + 1; return false; }
+  minds(a, 'neighbour', path, 1);
+  a.does = 'look';
+  a.faces = MEET.yaw;
+  return true;
+}
+
 function thinks(a: Roaming, t: number): void {
   if (a.animal.kind === 'rabbit') { shies(a, t); return; }
   const { animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
@@ -512,6 +540,7 @@ function thinks(a: Roaming, t: number): void {
       return;
     }
     if (follows(a, h, away, t)) return;
+    if (kind === 'dog' && (invitation.who || a.bout === 'neighbour') && toNeighbour(a, t)) return;
     if (a.bout === 'follow' && (!a.way.length || away > 8 || away < 1.4 || h.still > 0.3)) {
       minds(a, 'day', []);
       stops(a, 'look', 1);
@@ -716,9 +745,18 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   const to = Math.atan2(hero.x - a.x, hero.z - a.z), looks = met && !drinks ? Math.max(-1.1, Math.min(1.1, wrap(to - a.facing))) : still ? glance(t, Math.abs(seed)) : fowl ? 0 : glance(t, Math.abs(seed)) * 0.3;
   // (by his leg, leant on it: to whichever side of it he is)
   const rubs = a.bout === 'rub' && !still && away < 0.6 ? -Math.sign(Math.sin(to - a.facing)) * Math.max(0, 1 - Math.abs(Math.cos(to - a.facing)) * 0.8) : 0;
-  const his = a.bout === 'come' || a.bout === 'play' || a.bout === 'visit';
+  const greeting = a.bout === 'neighbour';
+  const his = a.bout === 'come' || a.bout === 'play' || a.bout === 'visit' || greeting;
+  if (greeting) {
+    invitation.dog = a;
+    if (invitation.who && invitation.contact > 0 && settled(a)) {
+      const pat = stroke(invitation.time);
+      pat.touch *= invitation.contact;
+      pose.stroke = invitation.stroke = pat;
+    }
+  }
   a.manner.ease(pose, {
-    does: !still ? null : a.does === 'feed' && met && kind !== 'goat' && !fowl ? 'look' : a.does, look: rubs ? 0 : looks,
+    does: !still ? null : a.does === 'feed' && met && kind !== 'goat' && !fowl ? 'look' : a.does, look: rubs || greeting ? 0 : looks,
     wag: kind === 'dog' ? (his ? 16 : met ? 13 : 3) : 1.6, pecks: fowl ? pecks : drinks ? 0.93 + 0.07 * Math.sin(t * 13) : undefined, rubs,
   }, !a.beast.steps.resting, dt);
   pose.t = t + a.animal.x;
@@ -774,7 +812,7 @@ shareLife('a', {
     a.way = Array.from({ length: way.length / 2 }, (_, i): Spot => [way[i * 2], way[i * 2 + 1]]);
     if (off > ASTRAY) { a.x = x; a.z = z; a.facing = facing; }
     // (stopped a little short of where the other is: over to it, not slid there)
-    else if (!a.way.length && off > 0.22) { a.way = [[x, z]]; a.faces ??= facing; }
+    else if (!a.way.length && off > (a.bout === 'neighbour' ? 0.041 : 0.22)) { a.way = [[x, z]]; a.faces ??= facing; }
     a.lag = a.way.length ? Math.max(-1.5, Math.min(3, farLeft(a.x, a.z, a.way) - farLeft(x, z, a.way))) : 0;
     if (crowed < 4 && t - a.crowed > 6) { a.crowed = t - crowed; a.called = false; roosters.wings(Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z)); }
   },
@@ -873,6 +911,9 @@ function landscape(t: number): void {
 
 /** The animals' frame, while the village shows. */
 export function updateAnimals(dt: number, active = false): void {
+  if (invitation.dog && invitation.dog.pose.stroke === invitation.stroke) invitation.dog.pose.stroke = undefined;
+  invitation.dog = undefined;
+  invitation.stroke = undefined;
   if (G.mode !== 'menu' || G.arena.room) {
     heroes.clear();
     petFrame(dt, false, roaming, 0, routes);

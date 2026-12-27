@@ -7,7 +7,8 @@ import { filmWritten } from '../sceneFilm.mjs';
 /** `lab villagelife`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the village\'s watchtowers climbed and their archers talked to, its animals watched walking, its '
-    + 'garden walked, its props pictured (`--only climb,ladder,hold,far,cat,dog,goat,hen,rooster,scuffle,animals,shadows,garden,'
+    + 'garden walked, its props pictured (`--only climb,'
+      + 'ladder,hold,far,cat,dog,goat,hen,rooster,scuffle,animals,shadows,garden,'
     + 'props,weights`; '
     + '`ground`: the open ground, mapped; `--film`)',
   help: 'climb each watchtower as a player does, talk to its archer and climb down, watch the animals walk, walk the '
@@ -17,9 +18,11 @@ export default {
     only: {
       kind: 'list',
       usage: 'a,b',
-      help: 'only these parts (climb, ladder, hold, far, cat, dog, goat, hen, rooster, scuffle, animals, garden, ground, '
+      help: 'only these parts (climb, ladder, hold, far, cat, dog, goat, '
+        + 'hen, rooster, scuffle, animals, garden, ground, '
         + 'props, shadows, sheet, views, weights, farm for the working day and night watch, '
-        + 'farmRoutes for the walks, delivery and a visit to the gardeners’ home, wildlife for rabbit and chicken reactions)',
+        + 'farmRoutes for the walks, delivery and a visit to the gardeners’ home, '
+          + 'wildlife for rabbit and chicken reactions)',
     },
     things: { kind: 'list', usage: 'a,b', help: 'with --only sheet, only what has one of these in its name; '
       + 'with --film, only these scenes, as --only (climb, cat, dog, goat, hen, rabbit, rooster, scuffle). '

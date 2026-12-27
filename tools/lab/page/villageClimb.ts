@@ -1,6 +1,7 @@
 // `lab villagelife --only ladder`: a watchtower's ladder climbed by each hero in each view, watched frame by frame.
 // Said: whether he's drawn whole (Victor's review of #1693: "only his robe's skirt and his hands"), how far his hands
-// are from their rungs and how far a held foot slides, whether his body keeps facing the ladder and the view through his
+// are from their rungs and how far a held foot slides, whether his body keeps facing the ladder and the view
+// through his
 // eyes its limits as the mouse is turned right round, whether his archer is there before he can be talked to, and what
 // E takes on the platform wherever he aims. Each has its canary.
 import { Vec3 } from './sceneApi.ts';
@@ -30,11 +31,13 @@ const DRAWN = 0.2;
 /** how near the crosshair the archer may be drawn and still be what it's on (css px) */
 const ON_HIM = 170;
 
+/** Evidence and failures from following a hero up a watchtower. */
 export interface ClimbWatched { problems: string[]; lines: string[]; moments: Pictured[] }
 
 const wrapped = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** The share of the pixels in a box round `at` (the world) which `who` is drawn over: the frame with him and without. */
+/** The share of the pixels in a box round `at` (the world) which `who` is drawn over:
+ * the frame with him and without. */
 function drawnAt(lab: Lab, who: Node, points: Vec3[]): number[] {
   const { canvas: shown } = countedFrame(lab);
   who.visible = false;
@@ -126,12 +129,14 @@ async function watched(lab: Lab, tower: Tower, down: boolean, view: ViewMode, la
   }
   const say = (what: string): void => { out.problems.push(`villagelife: ${label}: ${what}`); };
   if (climbing()) say('the climb never ends');
-  if (view === 'third' && least < DRAWN) say(`his chest or his head isn't drawn (${(least * 100).toFixed(0)}% of where it is)`);
+  if (view === 'third' && least < DRAWN)
+    say(`his chest or his head isn't drawn (${(least * 100).toFixed(0)}% of where it is)`);
   if (grip > GRIP_OFF) say(`a hand is ${(grip * 100).toFixed(1)} cm off its rung`);
   if (slide > FOOT_SLIDES) say(`a foot slides ${(slide * 100).toFixed(1)} cm on its rung`);
   if (body > BODY_OFF) say(`his body turns ${(body * 57.3).toFixed(0)} degrees off the ladder`);
   if (seen > VIEW_OFF) say(`the view through his eyes turns ${(seen * 57.3).toFixed(0)} degrees off the ladder`);
-  out.lines.push(`${label}: ${(frames / 60).toFixed(1)} s, a hand ${(grip * 100).toFixed(1)} cm off its rung at most, a held `
+  out.lines.push(`${label}: ${(frames / 60).toFixed(1)} s, `
+    + `a hand ${(grip * 100).toFixed(1)} cm off its rung at most, a held `
     + `foot slides ${(slide * 100).toFixed(1)} cm, his body ${(body * 57.3).toFixed(1)} degrees off the ladder`
     + (view === 'first' ? `, the view ${(seen * 57.3).toFixed(0)}` : '')
     + (view === 'third' ? `, drawn over ${(least * 100).toFixed(0)}% of his chest and head at least` : ''));
@@ -187,7 +192,8 @@ async function aimedRound(lab: Lab, tower: Tower, view: ViewMode, label: string,
 }
 
 /** The ladder of `tower` climbed up and down in each of `views` by the hero as he is. */
-export async function ladderWatched(lab: Lab, tower: Tower, views: readonly ViewMode[], canary: boolean): Promise<ClimbWatched> {
+export async function ladderWatched(lab: Lab, tower: Tower, views: readonly ViewMode[],
+  canary: boolean): Promise<ClimbWatched> {
   const out: ClimbWatched = { problems: [], lines: [], moments: [] };
   ladderPlant.viewTurnsBody = canary;
   try {

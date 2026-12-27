@@ -48,13 +48,17 @@ class Rim {
   }
 }
 
+/** Pose the seated worker through a conversation at the table. */
 export function tableStudy(body: FarmBody) {
   const j = body.joints, root = body.root, sc = root.scale.x;
   const id = root.name === 'marketGardener' ? 'marketGardener' : 'stockman';
   const table = TABLES.longTable, wood = new LitMaterial({ color: 0x865835 });
   const board = part(shapes.box(1.4, 0.06, 2 * table.hx / sc), wood, root, 0, table.top / sc - 0.03, 0);
   part(shapes.box(1.4, 0.064, 0.32), wood, root, 0, 0.42 / sc, 0);
-  const weight = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+  const weight = (x: number) => {
+    const k = Math.max(0, Math.min(1, x));
+    return k * k * (3 - 2 * k);
+  };
   const minima = { left: Infinity, right: Infinity, forearm: Infinity }, when = { left: 0, right: 0, forearm: 0 };
   const rest = { left: 0, right: 0 }, worst = { left: 0, right: 0 }, peak = { left: 0, right: 0 };
   const fore = new Vec3(), palm = new Vec3();
@@ -66,14 +70,18 @@ export function tableStudy(body: FarmBody) {
     const sleeve = arm.find(node => node instanceof SkinnedMesh);
     if (!(sleeve instanceof SkinnedMesh)) throw new Error('No skinned forearm to check');
     const rim = new Rim(sleeve, hand);
-    const parts = [skin, ...arm].map(mesh => ({ mesh, points: new Float32Array(3 * mesh.geometry.attributes.position.count) }));
+    const parts = [skin, ...arm].map(mesh => ({ mesh,
+      points: new Float32Array(3 * mesh.geometry.attributes.position.count) }));
     return (t: number, edge: number) => {
       elbow.updateWorldMatrix(true, true);
       fore.set(0, -1, 0).transformDirection(elbow.matrixWorld);
       palm.set(0, -1, 0).transformDirection(hand.vis.matrixWorld);
       const bend = fore.angleTo(palm) * 180 / Math.PI;
       if (t === 0) rest[side] = bend;
-      if (bend > worst[side]) { worst[side] = bend; peak[side] = t; }
+      if (bend > worst[side]) {
+        worst[side] = bend;
+        peak[side] = t;
+      }
       skin.bindInverseNow();
       sleeve.bindInverseNow();
       parted = Math.max(parted, rim.apart());
@@ -83,7 +91,10 @@ export function tableStudy(body: FarmBody) {
         for (let i = 0; i < points.length; i += 3) {
           if (points[i + 2] < edge) continue;
           const y = points[i + 1] - table.top;
-          if (y < minima[name]) { minima[name] = y; when[name] = t; }
+          if (y < minima[name]) {
+            minima[name] = y;
+            when[name] = t;
+          }
         }
       }
     };
@@ -102,7 +113,8 @@ export function tableStudy(body: FarmBody) {
       const v = supperAt(id, seconds, SUPPER_SECONDS)!;
       if (t < 9 || t >= 22) {
         const at = t < 9 ? t : t - 22;
-        const wave = (a: number, b: number, c: number, d: number) => weight((at - a) / (b - a)) - weight((at - c) / (d - c));
+        const wave = (a: number, b: number, c: number,
+          d: number) => weight((at - a) / (b - a)) - weight((at - c) / (d - c));
         v.wide = wave(0.66, 1.48, 2, 2.79);
         v.point = wave(2.54, 3.03, 3.43, 4.28);
         v.lean = wave(4.07, 4.83, 5.1, 5.56);
@@ -127,7 +139,8 @@ export function tableStudy(body: FarmBody) {
         side + ' clearance ' + (1000 * minima[side]).toFixed(1) + ' mm at ' + when[side].toFixed(2) + ' s');
       if (Object.values(minima).some(m => !Number.isFinite(m) || m < -0.001)) throw new Error(report.join(', '));
       for (const side of ['left', 'right'] as const)
-        report.push(side + ' wrist bend at rest ' + rest[side].toFixed(1) + ' deg, peak ' + worst[side].toFixed(1) + ' deg at ' + peak[side].toFixed(2) + ' s');
+        report.push(side + ' wrist bend at rest ' + rest[side].toFixed(1) + ' deg, peak ' + worst[side].toFixed(1)
+          + ' deg at ' + peak[side].toFixed(2) + ' s');
       report.push('wrist seam ' + parted.toFixed(2) + ' mm');
       if (!Number.isFinite(parted) || parted > MAX_WRIST_GAP_MM || Math.max(rest.left, rest.right) > 18)
         throw new Error(report.join(', '));

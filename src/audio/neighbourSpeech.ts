@@ -136,6 +136,15 @@ export function remark(body: Neighbour, topic: Remark, answer?: number): number 
 }
 const up = new Vec3(0, 1, 0);
 
+/** The same creak and rustle at the workers' clock time and on the short rounds. */
+export function bedSounds(waking: boolean, distance: number, before: number, now: number) {
+  if (distance >= 6 || now - before >= 0.25) return;
+  const cloth = waking ? 0.76 : 3.03, weight = waking ? 3.88 : 0.94;
+  const task = waking ? 'wake' : 'settle';
+  if (before < cloth && now >= cloth) choreSound(task, distance);
+  if (before < weight && now >= weight) choreSound(task, distance, 1);
+}
+
 /** Contact sounds on the stroke, the bail's swing, the step or the first pull of a chair. */
 export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);

@@ -12,6 +12,72 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     return r.id === s.id && r.action === s.action && r.prop === s.prop;
   });
   let caught = false;
+  if (!visits || visits.includes('square')) {
+    // Let only the leader send the dog up the lane. The other page has
+    // to infer the same greeting from the shared route and household clock.
+    for (const page of pair.pages) {
+      await see(page, { enter: 'square' });
+      await pair.resync();
+    }
+    await see(host, { seek: 14, dog: true });
+    // The dog is free to finish turning before sitting. Check five
+    // consecutive samples once his head reaches both players' hands.
+    await pair.run(820);
+    let matches = 0, worst = 0, skew = 0, unpaired = 0;
+    for (let i = 0; i < 23 && matches < 5; i++) {
+      await pair.run(10);
+      const [a, b] = await Promise.all(pair.pages.map(p => see(p, { dog: true })));
+      const pat = p => p.shown.find(r => r.id === 'resident nessa' && r.action === 'scratch');
+      const dog = p => p.shown.find(r => r.id === 'sheepdog' && r.action === 'stroke');
+      const left = !!pat(a) && !!dog(a), right = !!pat(b) && !!dog(b);
+      if (left !== right) unpaired++;
+      if (!matches && !left && !right && a.time < 30.65) continue;
+      if (!matches && left !== right && unpaired <= 2) continue;
+      if (!left || !right) {
+        problems.push('sheepdog contact missing ' + JSON.stringify([a, b]));
+        break;
+      }
+      worst = Math.max(worst, separation(pat(a), pat(b)), separation(dog(a), dog(b)));
+      skew = Math.max(skew, Math.abs(a.time - b.time));
+      matches++;
+    }
+    const result = 'Sheepdog and Nessa ' + matches + ' paired strokes, separation ' + worst.toFixed(3) +
+      'm, worst skew ' + skew.toFixed(3) + 's';
+    if (matches < 5 || worst > 0.08 || skew > 0.35) problems.push(result);
+    lines.push(result);
+    // Keep following this round. Rewinding through the dog visit left
+    // one player stroking a dog that had already been released on the other.
+    // Allow the delayed page to render the same instant as the lead.
+    for (const [at, task] of [[30.6, 'waiting behind mara'], [38.7, 'fill']]) {
+      const now = (await see(host)).time;
+      await pair.run(Math.max(0, Math.floor((at - now) * 60)));
+      const samples = [];
+      for (let j = 0; j < 9; j++) {
+        await pair.run(5);
+        samples.push(await Promise.all(pair.pages.map(p => see(p))));
+      }
+      let skew = 0, separationAtBeat = 0;
+      for (const [a, live] of samples.slice(0, 5)) {
+        const nearest = samples.map(s => s[1]).reduce((best, s) =>
+          Math.abs(s.time - a.time) < Math.abs(best.time - a.time) ? s : best);
+        const present = s => s.place === 'village' && s.known &&
+          s.shown.some(r => r.id === 'resident fenn' && r.action === task);
+        if (!a.lead || a.lead !== live.lead || !present(a) || !present(live) || !same(a, nearest)) {
+          problems.push('square ' + task + ' diverged ' + JSON.stringify([a, nearest]));
+          break;
+        }
+        skew = Math.max(skew, Math.abs(a.time - live.time));
+        for (const [i, r] of a.shown.entries()) {
+          separationAtBeat = Math.max(separationAtBeat, separation(r, nearest.shown[i]));
+        }
+      }
+      if (canary && !caught) caught = !same(await see(guest), await see(guest, { hide: true }));
+      const summary = 'Square ' + task + ', five pairs with live skew ' + skew.toFixed(3)
+        + 's and separation at the same beat ' + separationAtBeat.toFixed(3) + 'm';
+      if (skew > 0.35 || separationAtBeat > 0.16) problems.push(summary);
+      lines.push(summary);
+    }
+  }
   for (const [enter, seek, who, task, clock = 12] of [
     // Start with the short pointing gesture on a real join. Leave the
     // longer printing sequence for the in-room clock recovery below.
@@ -26,13 +92,10 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     // follow across actual thresholds to check a late join during each chore.
     ['apiary', 278, 'fenn', 'rollWax'], ['apiary', 287, 'fenn', 'water'],
     ['dyehouse', 1135, 'pip', 'trim'], ['apiary', 289.1, 'fenn', 'water'],
-    ['square', 27.1, 'fenn', 'waiting behind mara'], ['square', 38.15, 'fenn', 'fill'],
     ['tavern', 91, 'fenn', 'drink'], ['orchard', 105, 'lark', 'sleep', 2],
   ]) {
     if (visits && !visits.includes(enter)) continue;
-    // The square is a camera label. The network calls the outdoor place
-    // "village", including when we seek a second time at the same tap.
-    const place = enter === 'square' ? 'village' : enter;
+    const place = enter;
     const alreadyInside = place === (await see(guest)).place;
     hour = clock;
     await see(host, { enter });
@@ -69,7 +132,8 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
         break;
       }
     }
-    lines.push(enter + ' ' + samples + ' paired samples, worst skew ' + drift.toFixed(3) + 's, separation ' + distance.toFixed(3) + 'm');
+    lines.push(enter + ' ' + samples + ' paired samples, worst skew ' + drift.toFixed(3) + 's, separation '
+      + distance.toFixed(3) + 'm');
     if (samples < 5 || drift > 0.35 || distance > 0.46) {
       problems.push(enter + ': ' + JSON.stringify(await Promise.all([see(host), see(guest)])));
     }
@@ -102,6 +166,21 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
         problems.push('farmhouse ' + hour + 'h: ' + JSON.stringify([a, b]));
       }
       lines.push('gardener ' + hour + 'h paired beds: ' + a.shown.map(r => r.id).join(', '));
+    }
+    // Sample the seated phase in each direction for both workers.
+    for (const [id, rise, earlier] of [['stockman', 5, 0], ['marketGardener', 5.75, 5.5]]) {
+      for (const [task, at] of [['wake', rise - 9 / 3600], ['settle', 20.75 + (85 - earlier) / 3600]]) {
+        hour = at;
+        await Promise.all(pair.pages.map(page => see(page)));
+        await pair.run(8);
+        const [a, b] = await Promise.all(pair.pages.map(page => see(page)));
+        const p = a.shown.find(r => r.id === 'resident ' + id);
+        const q = b.shown.find(r => r.id === 'resident ' + id);
+        if (!p || !q || !same(a, b) || p.action !== task || p.y < 1.07 || p.y > 1.68 || separation(p, q) > 0.03) {
+          problems.push(id + ' ' + task + ' mismatch ' + JSON.stringify([a, b]));
+        }
+        lines.push('gardener ' + id + ' ' + task + ' head height ' + p?.y.toFixed(3) + '/' + q?.y.toFixed(3));
+      }
     }
     // Hold the same wall-clock appointment, never the guest's route or pose.
     // These tests deliberately inspect actual farm rigs, including the box inside the inn.

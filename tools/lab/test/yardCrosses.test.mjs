@@ -1,5 +1,7 @@
-// What an arrow meets in the training yard (the sack, the posts, the barrels, the shields and poles by its fence) stands
-// where it was built once it has crossed from the boot's worker to the page (world/yardCore.ts `standing`). Each was kept
+// What an arrow meets in the training yard (the sack, the posts, the barrels, the shields and poles by its fence)
+// stands
+// where it was built once it has crossed from the boot's worker to the page (world/yardCore.ts `standing`). Each
+// was kept
 // by the matrix it had in the world alone, which doesn't cross: on the page they all lay at the village's middle, and
 // arrows flew through every one of them.
 import { after, before, test } from 'node:test';

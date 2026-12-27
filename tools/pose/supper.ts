@@ -9,6 +9,7 @@ import { part } from '../../src/entities/models/rig';
 import { conversations, SUPPER_SECONDS, TO_BENCH } from '../../src/data/farmConversation';
 import { supperAt } from '../../src/data/farmSupper';
 
+/** Pose the selected farm worker through the evening meal. */
 export function supperStudy(body: FarmBody) {
   const root = body.root;
   const her = root.name === 'marketGardener';
@@ -24,7 +25,8 @@ export function supperStudy(body: FarmBody) {
   return {
     cup: mug,
     read() {
-      return [`${frames} held frames, grip ${(worst * 1000).toFixed(1)} mm, rim to mouth ${(lips * 1000).toFixed(1)} mm`];
+      return [`${frames} held frames, grip ${(worst * 1000).toFixed(1)} mm, `
+        + `rim to mouth ${(lips * 1000).toFixed(1)} mm`];
     },
     steps: [{ at: 0, step: 'hat' }, { at: 1.55, step: 'peg' }, { at: 2.1, step: 'order' },
       { at: 3, step: 'seat' }, { at: 4.2, step: 'story' }, { at: 5.6, step: 'sip' }],

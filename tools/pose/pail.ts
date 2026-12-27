@@ -42,7 +42,8 @@ function ease(time: number, start: number, duration: number): number {
 }
 
 /** A single lift, walk and stop with a pail, on the keeper's rig in the studio. */
-export async function playPail(asked: KeeperAsked, room: Looked['room'], keeper: Keeper, dt: number): Promise<KeeperPlayed> {
+export async function playPail(asked: KeeperAsked, room: Looked['room'], keeper: Keeper,
+  dt: number): Promise<KeeperPlayed> {
   const pictures: KeeperPlayed['pictures'] = Object.fromEntries(asked.views.map(view => [view, []]));
   const hand = keeper.handBones[0];
   const axis = fistAxisLocal(hand, radius, new Vec3());

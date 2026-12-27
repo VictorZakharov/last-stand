@@ -1,5 +1,7 @@
 # households
 
+Use `--sheepdog nessa,bram --canary` to watch the potters on their way home. Start the sheepdog at its normal home, follow its actual walk and sit, and check the visible wrists through each stroke. The canary puts the hero in the gap and checks the hand comes away. Add `--film` for a separate clip per resident.
+
 For the full visit run `lab households --canary --voices` and `lab villagelife --only farm,farmRoutes`. In `cottageBed.ts` the aisle endpoint must meet the walk to the hearth. Keep the walk in sync with `RISE_AT` and `SETTLE_AT` in `neighbourDay.ts`.
 
 Use `--scenes queue --canary --film` to watch Mara fill her pail, Fenn wait and then take her place. The lab checks all eight visitors over a full cycle for double bookings, gaps between bodies and callers skipping their turn. It also checks the rendered stream starts at the single tap. A late guest joins during the wait in `coop --scenarios households`.
@@ -18,6 +20,8 @@ can decode it and the mouth opens on the audio. This reads the whole cast even o
 `--film --scenes dyehouse --closeup --take 161,166,277,285,447,463` records the preparation, Mara’s short print run and Pip’s four impressions in one boot. Give one or more start and end pairs adding up to 40 seconds at most. The workbench study in the pose studio measures the hands against the linen and handle.
 
 Use `--film --scenes orchard --closeup --take 277,293,447,455` for Orrin at the cider press and Lark’s first two strokes. `node tools/pose/pose.mjs --farm workbench --seconds 0.1 --views front --at 0` checks the wrists **and** the skin at the workbench. Add `--from press`, `--from print` or `--from linen` to focus on one motion. A fist can have the correct centre while a thumb passes through the handle, especially during the release. The study samples every frame of those transitions at 60 Hz.
+
+Use `--bedside --scenes gardener --film --take 0,6,30,36 --canary` to see Linnet wake before crossing the bridge and Hob turn in after supper. Omit the film and take options to check both workers in both directions. The clock is set to their actual hours and the canary deliberately moves one head off its pillow.
 
 Use `--bedside --scenes pottery` for both residents sitting up, turning and standing, getting into bed and asleep at night. For a film add `--film --take 0,6,10,16,20,26,30,36`. The four intervals follow the first resident in the morning and evening, then the second in the same order. Each starts half a second before the transition, so the walk and sleeping poses are visible too.
 

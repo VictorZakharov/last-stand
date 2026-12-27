@@ -44,7 +44,8 @@ function judged(name, seen, lines, found) {
   lines.push(`${name}: the copy on the ladder in ${seen.copyClimbed} of ${seen.readings} readings, at most `
     + `${seen.apart.toFixed(2)} m from the guest's own height, ${seen.jump.toFixed(2)} m between two readings at most`);
   if (seen.copyClimbed < seen.readings * 0.7) found.push(`${name}: the guest's copy wasn't on the ladder with him`);
-  if (seen.apart > APART) found.push(`${name}: the guest's copy ${seen.apart.toFixed(2)} m from his own height (at most ${APART})`);
+  if (seen.apart > APART)
+    found.push(`${name}: the guest's copy ${seen.apart.toFixed(2)} m from his own height (at most ${APART})`);
   if (seen.jump > JUMP) found.push(`${name}: the guest's copy jumped ${seen.jump.toFixed(2)} m (at most ${JUMP})`);
 }
 
@@ -80,9 +81,11 @@ async function heldTogether(pair, callPage, lines, found, code) {
   await callPage(host, 'coopStandByLadder', { index: TOWER, back: 1.6 });
   await callPage(guest, 'coopStandByLadder', { index: TOWER, back: 1.2 });
   await pair.run(HEARD_FRAMES);
-  if (!await callPage(guest, 'coopTakeLadder', { index: TOWER })) found.push('the guest can\'t take hold of a free ladder');
+  if (!await callPage(guest, 'coopTakeLadder',
+    { index: TOWER })) found.push('the guest can\'t take hold of a free ladder');
   await pair.run(HEARD_FRAMES);
-  if (await callPage(host, 'coopTakeLadder', { index: TOWER })) found.push('the host takes hold under the guest\'s boots');
+  if (await callPage(host, 'coopTakeLadder',
+    { index: TOWER })) found.push('the host takes hold under the guest\'s boots');
   await press(guest, ['w']);
   await pair.run(200);
   const stopped = await agree('stopped half way');
@@ -90,7 +93,8 @@ async function heldTogether(pair, callPage, lines, found, code) {
   await pair.run(45);
   const back = await agree('turned back');
   if (back.guest.y > stopped.guest.y - 0.3) found.push('held down half way, the guest doesn\'t turn back');
-  if (!await callPage(host, 'coopTakeLadder', { index: TOWER })) found.push('the host can\'t take hold with the guest well up it');
+  if (!await callPage(host, 'coopTakeLadder',
+    { index: TOWER })) found.push('the host can\'t take hold with the guest well up it');
   await pair.run(HEARD_FRAMES);
   await press(host, ['w']);
   await press(guest, ['s']);
@@ -114,11 +118,14 @@ async function heldTogether(pair, callPage, lines, found, code) {
   // and he comes to a host who is on it, stopped)
   const [joinedHost, joinedGuest] = [await seen(host), await seen(guest)];
   if (!joinedHost.partner) found.push('the guest joined again and has no copy');
-  else if (joinedGuest.climbing !== joinedHost.partner.onLadder) found.push('joined again, the guest and his copy differ');
+  else if (joinedGuest.climbing !==
+    joinedHost.partner.onLadder) found.push('joined again, the guest and his copy differ');
   const met = joinedGuest.partner;
-  lines.push(`joined again: the guest ${joinedGuest.climbing ? 'on' : 'off'} the ladder; the host ${joinedHost.y.toFixed(2)} m `
+  lines.push(`joined again: the guest ${joinedGuest.climbing ? 'on' : 'off'} the ladder; `
+    + `the host ${joinedHost.y.toFixed(2)} m `
     + `up, his copy ${met ? met.y.toFixed(2) : 'none'}`);
-  if (!met?.onLadder || Math.abs(met.y - joinedHost.y) > STILL_APART) found.push('a guest who joins doesn\'t see the host on the ladder');
+  if (!met?.onLadder || Math.abs(met.y - joinedHost.y) > STILL_APART)
+    found.push('a guest who joins doesn\'t see the host on the ladder');
   await press(host, ['s']);
   await pair.run(150);
   const hostEnd = await seen(host);
@@ -157,7 +164,8 @@ export async function partnerOnLadder(pair, callPage, lines, { canary = false, p
   judged('down', down, lines, found);
   await pair.run(HEARD_FRAMES);
   const after = (await callPage(host, 'coopLadderSeen', {})).partner;
-  lines.push(`down again: his copy ${after.onLadder ? 'still on the ladder' : 'off the ladder'}, ${after.y.toFixed(2)} m up`);
+  lines.push(`down again: `
+    + `his copy ${after.onLadder ? 'still on the ladder' : 'off the ladder'}, ${after.y.toFixed(2)} m up`);
   if (after.onLadder) found.push('down again, the guest\'s copy stayed on the ladder');
   if (!canary) await heldTogether(pair, callPage, lines, found, code);
   if (!canary) return [...problems, ...found.map((p) => `ladder: ${p}`)];

@@ -7,17 +7,29 @@ import { reachArm } from '../entities/models/rig';
 import { MATTRESS, progress, type BedMotion } from './cottageBed';
 import type { Neighbour } from './neighbourModel';
 
+type Sleeper = Pick<Neighbour, 'j' | 'cover' | 'left' | 'right' | 'drape'> & { id: string };
+
 const limit = (v: number) => Math.min(1, Math.max(-1, v));
 const wanted = new Vec3(), pelvis = new Vec3(), pole = new Vec3();
 const oldArm = new Quat(), oldElbow = new Quat(), surface = new Quat(), palm = new Quat();
 const flat = new Quat().setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
 
-function bedHands(b: Neighbour, m: BedMotion) {
+const standing = new Quat();
+// End the turning step with both boots under the hips. The walking
+// solver can otherwise have one knee well forward as the bed takes over.
+export function plantByBed(j: Sleeper['j'], amount: number) {
+  j.body.position.lerp(pole.set(0, 0.03, 0), amount);
+  for (const joint of [j.body, j.hips, j.thighL, j.thighR, j.kneeL, j.kneeR, j.ankleL, j.ankleR]) {
+    joint.quaternion.slerp(standing, amount);
+  }
+}
+
+function bedHands(b: Sleeper, m: BedMotion) {
   const { j, cover } = b, k = j.root.scale.x, t = m.t;
   j.root.worldToLocal(j.hips.getWorldPosition(pelvis));
   for (const sign of [1, -1]) {
     const near = sign === m.side;
-    const cloth = near ? 1 - progress(t, 1.51, 2.26) : 0;
+    const cloth = near ? 1 - progress(t, 1.17, 1.64) : 0;
     const contact = progress(t, near ? 0.137 : 0.408, near ? 0.668 : 1.12)
       * (1 - progress(t, near ? 3.81 : 3.43, near ? 4.76 : 4.18));
     if (!contact) continue;
@@ -35,7 +47,7 @@ function bedHands(b: Neighbour, m: BedMotion) {
         const edge = pole.set(sign * 0.211, 0.196 * cover.scale.y + 0.023, -0.566 * cover.scale.z)
           .applyQuaternion(cover.quaternion).add(cover.position);
         wanted.lerp(edge, cloth);
-        wanted.y += 0.097 * Math.sin(Math.PI * cloth);
+        wanted.y += 0.046 * Math.sin(Math.PI * cloth);
       }
     } else {
       // Support the trunk with the far hand on the mattress, slightly
@@ -56,7 +68,7 @@ function bedHands(b: Neighbour, m: BedMotion) {
   }
 }
 
-export function riseFromBed(b: Neighbour, m: BedMotion, dt: number, time: number) {
+export function riseFromBed(b: Sleeper, m: BedMotion, dt: number, time: number) {
   const { j, cover } = b;
   const { side, rise, seat, up, turn, t, fold, yaw, lean } = m;
   const k = j.root.scale.x, hip = j.P.hipY;
@@ -101,11 +113,13 @@ export function riseFromBed(b: Neighbour, m: BedMotion, dt: number, time: number
     fore.rotation.x -= (near ? 0.28 : 0.22) * reach + 0.18 * seat;
     poseHand(sign > 0 ? b.left : b.right, 0.28 + 0.07 * up - 0.12 * seat, 0.14);
   }
-  // Leave the quilt on the mattress when the body rotates out of it.
-  const x = -m.across / k, z = cover.position.z + 0.56 * fold - m.along / k;
+  // Roll towards the footboard. Keep the fold at toe height until the
+  // leading seam has passed the boots, then tuck it against the bedspread.
+  const clear = progress(fold, 0.81, 1);
+  const x = -m.across / k, z = cover.position.z + 0.799 * fold - m.along / k;
   cover.rotation.set(cover.rotation.x, -yaw, 0, 'YXZ');
-  cover.position.set(c * x - s * z, cover.position.y - 0.178 * fold, s * x + c * z);
-  cover.scale.set(1, 1 - 0.93 * fold, 1 - 0.91 * fold);
+  cover.position.set(c * x - s * z, cover.position.y + 0.037 * fold - 0.215 * clear, s * x + c * z);
+  cover.scale.set(1, 1 - 0.93 * clear, 1 - 0.91 * fold);
   cover.visible = fold < 1;
   bedHands(b, m);
   if (b.drape) {

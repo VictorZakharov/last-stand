@@ -10,17 +10,21 @@ import { tileOf } from './hallGlow';
 import { countedFrame } from './villageHallCull';
 
 /** what stands in a yard, on a green or in the garden, by its node's name */
-const PROPS = new RegExp('^(shop|library|tavern|homestead|book barrow|armillary|henhouse|kennel|hay|trough|woodpile|washing|'
+const PROPS = new RegExp('^(shop|library|tavern|homestead|book barrow|armillary|'
+  + 'henhouse|kennel|hay|trough|woodpile|washing|'
   + 'archery butt|barrow|crates|flower cask|strawman|garden|compost|shed|water butt)');
 /** the props wider than a man's reach */
 const BIG = /henhouse|kennel|hay|woodpile|washing|butt|barrow|crates|trough|fence|bed|shed|counter/;
 /** a house's fronts: where they're seen from in its cottage's frame (x, how high, z) and what's looked at */
 type Look = [name: string, from: [number, number, number], at: [number, number, number]];
 const LOOKS: Partial<Record<string, Look[]>> = {
-  library: [['front', [0.4, 1.7, 9], [0, 2, 1]], ['door and windows', [1.2, 1.6, 5.4], [1.3, 1.9, 1]], ['tower eave', [-5.2, 1.6, 7], [-2.8, 4.9, 2]]],
-  merchant: [['front', [0.4, 1.7, 8.4], [0, 1.6, 1]], ['left counter', [-1.4, 1.75, 5.1], [-1.9, 0.95, 2.6]], ['right counter', [1.6, 1.75, 5.1], [1.9, 0.95, 2.6]]],
+  library: [['front', [0.4, 1.7, 9], [0, 2, 1]], ['door and windows', [1.2, 1.6, 5.4], [1.3, 1.9, 1]], ['tower eave',
+    [-5.2, 1.6, 7], [-2.8, 4.9, 2]]],
+  merchant: [['front', [0.4, 1.7, 8.4], [0, 1.6, 1]], ['left counter', [-1.4, 1.75, 5.1], [-1.9, 0.95, 2.6]],
+    ['right counter', [1.6, 1.75, 5.1], [1.9, 0.95, 2.6]]],
   tavern: [['front', [0.4, 1.7, 9.5], [0, 2.4, 1]]],
-  records: [['front', [1.2, 1.7, 8.5], [0, 1.9, 1]], ['side', [8.4, 1.9, 5.5], [0, 2.2, -1.6]], ['back', [-7.5, 2, -10], [0, 2.4, -3]], ['far', [6, 1.7, 15], [0, 2.6, -1]]],
+  records: [['front', [1.2, 1.7, 8.5], [0, 1.9, 1]], ['side', [8.4, 1.9, 5.5], [0, 2.2, -1.6]], ['back', [-7.5, 2,
+    -10], [0, 2.4, -3]], ['far', [6, 1.7, 15], [0, 2.6, -1]]],
 };
 
 /** Every mesh with a point that is no number: merged with others it hides them all, as a cask's hoop did every prop. */
@@ -36,6 +40,7 @@ function brokenMeshes(): string[] {
   return broken;
 }
 
+/** Arrange the selected village props for a scale and detail check. */
 export async function propSheet(lab: Lab, only: string[], problems: string[]): Promise<Pictured[]> {
   problems.push(...brokenMeshes());
   const moments: Pictured[] = [];
@@ -85,7 +90,8 @@ export async function propSheet(lab: Lab, only: string[], problems: string[]): P
     const way = Math.atan2(ahead.x, ahead.z) + 0.45;
     const off = Math.max(size.x, size.z, size.y * 1.3) * 0.95 + 0.55;
     await beside(middle.x + Math.sin(way) * (off + 3), middle.z + Math.cos(way) * (off + 3));
-    shot(`prop ${node.name} ${count}`, new Vec3(middle.x + Math.sin(way) * off, middle.y + off * 0.42, middle.z + Math.cos(way) * off), middle);
+    shot(`prop ${node.name} ${count}`, new Vec3(middle.x + Math.sin(way) * off, middle.y + off * 0.42, middle.z
+      + Math.cos(way) * off), middle);
   }
   G.player.obj.visible = true;
   return moments;

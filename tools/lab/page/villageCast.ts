@@ -16,6 +16,7 @@ import { toVillage } from './village';
 import { tileOf } from './hallGlow';
 import { countedFrame } from './villageHallCull';
 
+/** Frame the villagers at face and full outfit distance. */
 export async function portraits(lab: Lab): Promise<Report> {
   const moments: Pictured[] = [], lines: string[] = [], hour = heldHour(), old = { ...householdStudy };
   const previous = farmStudy.seconds, clock = window.__labClock;
@@ -35,7 +36,8 @@ export async function portraits(lab: Lab): Promise<Report> {
   // Give the standing figures a common spot on the square. Leave Hollis at his desk.
   const shoot = (id: string, root: Node, seated = false) => {
     const camera = G.camera, pos = camera.position.clone(), q = camera.quaternion.clone(), fov = camera.fov;
-    const parent = root.parent!, original = root.position.clone(), turn = root.quaternion.clone(), visible = root.visible;
+    const parent = root.parent!, original = root.position.clone(), turn = root.quaternion.clone(),
+      visible = root.visible;
     const hero = G.player.obj, heroShown = hero.visible;
     try {
       hero.visible = false;
@@ -50,14 +52,17 @@ export async function portraits(lab: Lab): Promise<Report> {
       root.updateWorldMatrix(true, true);
       for (const view of seated ? ['outfit', 'face'] : ['outfit', 'face', 'back', 'front', 'profile']) {
         const close = view === 'face', label = id + '-' + view;
-        const angle = view === 'front' ? 0 : view === 'profile' ? Math.PI / 2 : close ? -0.2 : view === 'back' ? 2.7 : 0.32;
+        const angle = view === 'front' ? 0 : view === 'profile' ? Math.PI / 2 : close ? -0.2 : view === 'back' ? 2.7
+          : 0.32;
         const yaw = angle - (id.endsWith('Watch') ? root.rotation.y : 0);
-        const at = root.localToWorld(new Vec3(0, seated ? (close ? 1.15 : 0.55) : close ? 1.655 : 0.99, seated ? 0.13 : 0));
+        const at = root.localToWorld(new Vec3(0, seated ? (close ? 1.15 : 0.55) : close ? 1.655 : 0.99, seated ? 0.13
+          : 0));
         const range = close ? (seated ? 1.24 : 1.08) : 3.18;
         camera.fov = 40;
         camera.updateProjectionMatrix();
         camera.position.copy(root.localToWorld(new Vec3(range * Math.sin(yaw),
-          seated ? (close ? 1.22 : 1.58) : close ? (id.endsWith('Watch') ? 1.45 : 1.68) : 1.24, range * Math.cos(yaw))));
+          seated ? (close ? 1.22 : 1.58) : close ? (id.endsWith('Watch') ? 1.45 : 1.68) : 1.24,
+            range * Math.cos(yaw))));
         camera.lookAt(at);
         camera.updateMatrixWorld(true);
         countedFrame(lab);

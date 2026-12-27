@@ -67,7 +67,8 @@ export function keysLines(pressed, handed) {
       + `the map answered M in ${maps.join(', ')} ms`,
   ];
   for (const { code } of wrong) {
-    lines.push(code === MAP_KEY ? `WRONG: the map didn't answer ${code}` : `WRONG: the map moved as ${code} was pressed`);
+    lines.push(code === MAP_KEY ? `WRONG: the map didn't answer ${code}`
+      : `WRONG: the map moved as ${code} was pressed`);
   }
   if (handed.length !== pressed.length) lines.push('WRONG: a key never reached the page');
   return lines;

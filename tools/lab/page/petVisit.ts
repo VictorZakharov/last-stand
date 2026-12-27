@@ -72,7 +72,9 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       await picture(kind + ' back');
       if (petBusy()) await lab.press('Escape');
       await lab.step(3);
-      if (a.pose.stroke || petBusy() || cameraStaged() || p.inScene || p.seized || p.scenePose) problems.push('Visit did not release ' + kind + [petBusy(), cameraStaged(), p.inScene, p.seized, !!p.scenePose]);
+      if (a.pose.stroke || petBusy() || cameraStaged() || p.inScene || p.seized
+        || p.scenePose) problems.push('Visit did not release ' + kind + [petBusy(), cameraStaged(), p.inScene,
+          p.seized, !!p.scenePose]);
       if (kind === 'dog') {
         await lab.step(105);
         await lab.press('KeyE');

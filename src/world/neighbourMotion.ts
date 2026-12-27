@@ -3,7 +3,8 @@
 import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
 import { asleepPose } from '../entities/models/bedtime';
-import { riseFromBed } from './riseFromBed';
+import { plantByBed, riseFromBed } from './riseFromBed';
+import { stroke } from './dogGreeting';
 import { fistAxisLocal, fistReach, fistTurn, hold, layOn, pinch, poseHand, roundSeat, wrapRound, type Hand, type Round } from '../entities/models/hands';
 import { idle, reachArm, resetPose } from '../entities/models/rig';
 import { restHands, sitPose } from '../entities/models/sit';
@@ -26,7 +27,6 @@ const rim = new Vec3(), lips = new Vec3(), wrist = new Vec3(), goal = new Vec3()
 const table = { at: new Vec3(0, 0.835, 0), normal: new Vec3(0, 1, 0) };
 const poleL = new Vec3(0.38, -1, -0.27), poleR = new Vec3(-0.38, -1, -0.27);
 const cupPole = new Vec3(-0.48, -1.52, 0.46);
-const standing = new Quat();
 const knuckles = new Vec3();
 const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 // Palm up, fingers pointing away down the page. This half turn is its own inverse.
@@ -157,7 +157,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const unload = task === 'unload' ? smooth((t - 0.21) / 1.49) : task === 'arrange' ? 1 : 0;
   // Bend the knees before lowering the parcel. Early in a squat the knees
   // travel forward much faster than the hips descend.
-  const crouch = task === 'unload' ? pulse(t, 0.02, 1.38, 2.22, 3.67) : 0;
+  const greeting = task === 'scratch' ? smooth(body.affection) * pulse(t, 0.21, 1.34, 6.25, 7.71) : 0;
+  const crouch = task === 'unload' ? pulse(t, 0.02, 1.38, 2.22, 3.67) : 0.48 * greeting;
   const parcelY = 1.054 - unload * 0.937 + stride * j.body.position.y * 0.63;
   const parcelZ = 0.371 + unload * 0.183;
   const leftPoint = e.focus && Math.sin(Math.atan2(e.focus.x - e.x, e.focus.z - e.z) - e.facing) > 0;
@@ -172,6 +173,12 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     look = Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (task === 'point' ? point : weight);
   }
   switch (task) {
+    case 'scratch':
+      bend = 0.724 * greeting;
+      twist = 0.102 * greeting;
+      look = -0.31 * weight;
+      pitch = 0.62 * weight;
+      break;
     case 'walk':
       break;
     case 'check':
@@ -577,14 +584,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   gait.standOrWalk(gait.stands(speed));
   const direction = e.direction ?? e.facing;
   gait.plant(dt, { x: speed * Math.sin(direction), z: speed * Math.cos(direction) });
-  // End the turning step with both boots under the hips. The walking
-  // solver can otherwise have one knee well forward as the bed takes over.
-  if (e.plantByBed) {
-    j.body.position.lerp(goal.set(0, 0.03, 0), e.plantByBed);
-    for (const joint of [j.body, j.hips, j.thighL, j.thighR, j.kneeL, j.kneeR, j.ankleL, j.ankleR]) {
-      joint.quaternion.slerp(standing, e.plantByBed);
-    }
-  }
+  if (e.plantByBed) plantByBed(j, e.plantByBed);
   if (crouch) {
     const a = crouch * 1.42, b = crouch * 1.03;
     j.body.position.y -= j.P.thighL * (1 - Math.cos(a)) + j.P.shinL * (1 - Math.cos(b));
@@ -638,6 +638,44 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const fingers = 0.35 - 0.18 * seat - openPalm;
   poseHand(body.left, fingers + (d?.left ? latch : 0), 0.19, leftPoint ? point : 0);
   poseHand(body.right, fingers - 0.27 * wave + (d?.left ? 0 : latch), 0.22, leftPoint ? 0 : point);
+  if (greeting) {
+    const { along, touch } = stroke(t);
+    // Come over the nose from above. Follow the dog's actual head bone
+    // through the nod and freeze the last contact point on interruption.
+    if (e.petHead) {
+      e.petHead.localToWorld(body.coatAt.set(0, 0.085 + 0.007 * along, 0.034 - 0.054 * along));
+      root.worldToLocal(body.coatAt);
+    }
+    const ready = smooth(body.affection) * pulse(t, 0.49, 1.66, 5.93, 7.04);
+    for (const hand of [body.left, body.right]) {
+      const pat = hand === body.right;
+      const amount = pat ? ready : greeting;
+      if (!amount) continue;
+      const lift = Math.sin(Math.PI * amount);
+      if (pat) {
+        goal.copy(body.coatAt);
+        goal.y += 0.019 + lift * 0.21 + 0.037 * (1 - touch);
+        goal.z -= 0.082 * hand.vis.scale.x + 0.072 * lift;
+      } else {
+        root.worldToLocal(j.kneeL.getWorldPosition(goal));
+        goal.add(dir.set(0.048, body.drape ? 0.115 : 0.112, -0.073));
+      }
+      root.worldToLocal((pat ? j.handR : j.handL).getWorldPosition(wrist));
+      wrist.lerp(goal, amount);
+      wrist.x += hand.s * 0.048 * lift;
+      reach(body, !pat, wrist, smooth(amount * 3), 0.004);
+      poseHand(hand, 0.35 - amount * (pat ? 0.263 : 0.279), 0.19 + amount * 0.074);
+      hand.vis.parent!.getWorldQuaternion(shoulder).invert();
+      root.getWorldQuaternion(elbow);
+      hand.vis.quaternion.copy(shoulder).multiply(elbow).multiply(palmDown)
+        .slerp(freeHand.identity(), 1 - amount);
+      if (pat) for (const [i, finger] of hand.f.entries()) {
+        const scuff = 0.5 + 0.5 * Math.cos(10.9 * t - i * 0.56);
+        finger.j[1].rotation.x += touch * amount * (0.042 + 0.122 * scuff);
+        finger.j[2].rotation.x += touch * amount * (0.034 + 0.077 * scuff);
+      }
+    }
+  }
   if (task === 'press' || (task === 'printCloth' && tool)) {
     const angle = task === 'press' ? pressStroke(t, e.duration).angle : 0;
     for (const hand of [body.left, body.right]) {

@@ -13,7 +13,8 @@ import { countedFrame } from './villageHallCull';
 const FRAME = 1 / 60;
 /** how long one may take to come about, to go on, and to be broken up (s) */
 const WITHIN = { comes: 60, lasts: 14, breaks: 1.2 };
-/** the most either may come into a thing (m), how near the two may come (m), how far each must be off after a break (m) */
+/** the most either may come into a thing (m), how near the two may come (m),
+ * how far each must be off after a break (m) */
 const INTO = 0.02;
 const NEAREST = 0.3;
 const MADE_OFF = 1.6;
@@ -108,18 +109,23 @@ export async function scuffleSeen(
       resolveWorld(at, one.habits.body);
       read.into = Math.max(read.into, Math.hypot(at.x - one.x, at.z - one.z));
       read.high = Math.max(read.high, one.beast.root.position.y);
-      if (scuffle.holds(one)) read.strays = Math.max(read.strays, Math.hypot(one.x - scuffle.at.x, one.z - scuffle.at.z));
+      if (scuffle.holds(one)) read.strays = Math.max(read.strays, Math.hypot(one.x - scuffle.at.x,
+        one.z - scuffle.at.z));
     }
     read.nearest = Math.min(read.nearest, Math.hypot(a.x - b.x, a.z - b.z));
     if (scuffle.t > 2) {
-      for (const one of rest) read.others = Math.min(read.others, Math.hypot(one.x - scuffle.at.x, one.z - scuffle.at.z));
+      for (const one of rest) read.others = Math.min(read.others, Math.hypot(one.x - scuffle.at.x,
+        one.z - scuffle.at.z));
     }
-    if (left.length && scuffle.stage === 'fight' && scuffle.t >= left[0][1]) moments.push(pictured(lab, left.shift()![0]));
+    if (left.length && scuffle.stage === 'fight' && scuffle.t >= left[0][1]) moments.push(pictured(lab,
+      left.shift()![0]));
   });
   if (canary) G.arena.obstacles.splice(G.arena.obstacles.indexOf(post), 1);
   const m = (metres: number): string => `${metres.toFixed(2)} m`;
-  lines.push(`scuffle: came about in ${came.toFixed(1)} s, over in ${took?.toFixed(1) ?? 'never'} s; the two ${m(read.nearest)} `
-    + `apart at the nearest, ${m(read.high)} off the ground, ${m(read.strays)} from its middle, ${m(read.into)} into anything; `
+  lines.push(`scuffle: came about in ${came.toFixed(1)} s, `
+    + `over in ${took?.toFixed(1) ?? 'never'} s; the two ${m(read.nearest)} `
+    + `apart at the nearest, ${m(read.high)} off the ground, ${m(read.strays)} `
+      + `from its middle, ${m(read.into)} into anything; `
     + `the nearest other animal ${m(read.others)} off`);
   if (took === null) say('never ended');
   if (read.into > INTO) say(`took one ${m(read.into)} into something`);
@@ -128,7 +134,8 @@ export async function scuffleSeen(
   if (scuffle.pair.some((one) => one.beast.root.position.y > 0)) say('left one off the ground');
   const went = scuffle.pair.map((one) => [one.x, one.z]);
   waited(() => false, 25);
-  if (scuffle.pair.every((one, k) => Math.hypot(one.x - went[k][0], one.z - went[k][1]) < 0.5)) say('left both standing after');
+  if (scuffle.pair.every((one, k) => Math.hypot(one.x - went[k][0],
+    one.z - went[k][1]) < 0.5)) say('left both standing after');
   const byHero = brokenUp('the hero', (at) => G.player.place(at, 0));
   const partner = { pos: new Vec3() };
   const byPartner = brokenUp('a partner', (at) => {

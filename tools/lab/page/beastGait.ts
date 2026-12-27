@@ -29,7 +29,8 @@ export interface GaitRead {
   quickest: number;
   jolt: number;
   jolts: string;
-  /** steps taken in the straight walk, a second; a hen's throws of her head for each step; how far it drifts held (m) */
+  /** steps taken in the straight walk, a second; a hen's throws of her head for each step;
+   * how far it drifts held (m) */
   cadence: number;
   throws: number;
   drifts: number;

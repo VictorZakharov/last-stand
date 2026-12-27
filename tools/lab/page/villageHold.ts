@@ -53,7 +53,8 @@ async function stops(lab: Lab, where: string, say: (what: string) => void): Prom
   const stopped = height();
   if (Math.abs(stopped - let_) > GOES_ON) say(`${where}: let go, he goes on ${Math.abs(stopped - let_).toFixed(2)} m`);
   await rest(lab, STILL_FOR);
-  if (Math.abs(height() - stopped) > DRIFTS) say(`${where}: nothing held, he moves ${Math.abs(height() - stopped).toFixed(3)} m`);
+  if (Math.abs(height() - stopped) > DRIFTS)
+    say(`${where}: nothing held, he moves ${Math.abs(height() - stopped).toFixed(3)} m`);
   const now = climbNow();
   if (!now) say(`${where}: nothing held, he's off the ladder`);
   else {
@@ -84,7 +85,8 @@ async function heldThrough(lab: Lab, tower: Tower, view: ViewMode, asks: Asks, o
   await held(lab, asks.up, 110);
   const half = await stops(lab, 'half way up', say);
   if (half < first + 1) say(`held up, he climbs only from ${first.toFixed(2)} to ${half.toFixed(2)} m`);
-  out.moments.push({ label: `${label} stopped`, tiles: [tileOf(label, countedFrame(lab).canvas)], notes: [] } as Pictured);
+  out.moments.push({ label: `${label} stopped`, tiles: [tileOf(label, countedFrame(lab).canvas)],
+    notes: [] } as Pictured);
   await held(lab, asks.up, 25);
   // (turned back in the middle of a step, nothing let go between)
   const turned = height();
@@ -107,7 +109,8 @@ async function heldThrough(lab: Lab, tower: Tower, view: ViewMode, asks: Asks, o
   await held(lab, asks.down, WHOLE);
   await rest(lab, 10);
   if (climbing() || aboard.tower) say('held down from the platform, he never steps off at the foot');
-  out.lines.push(`${label}: stood at ${first.toFixed(2)} m, stopped at ${half.toFixed(2)}, turned back at ${turned.toFixed(2)}, `
+  out.lines.push(`${label}: stood at ${first.toFixed(2)} m, stopped at ${half.toFixed(2)}, `
+    + `turned back at ${turned.toFixed(2)}, `
     + `off at the foot, up to the platform, held at ${top.toFixed(2)} and down again`);
 }
 
@@ -137,7 +140,8 @@ async function clickedDown(lab: Lab, tower: Tower, out: ClimbWatched): Promise<v
 }
 
 /** All of it at `tower`, in each of `views`. */
-export async function ladderHeld(lab: Lab, tower: Tower, views: readonly ViewMode[], canary: boolean): Promise<ClimbWatched> {
+export async function ladderHeld(lab: Lab, tower: Tower, views: readonly ViewMode[],
+  canary: boolean): Promise<ClimbWatched> {
   const out: ClimbWatched = { problems: [], lines: [], moments: [] };
   ladderPlant.goesByItself = canary;
   try {

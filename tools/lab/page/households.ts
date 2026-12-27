@@ -10,11 +10,14 @@ import { tileOf } from './hallGlow';
 import { builtRoom } from './roomFrame';
 import { Vec3 } from './sceneApi.ts';
 import { HOMES, STREETS, type Home } from '../../../src/data/neighbours';
-import { FARM_HOME, WORKERS } from '../../../src/data/farmLife';
+import { FARM, FARM_HOME, WORKERS } from '../../../src/data/farmLife';
 import { HOUSES } from '../../../src/data/houses';
 import { farmGuestBody } from '../../../src/game/farmRounds';
-import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT, type Errand } from '../../../src/world/neighbourDay';
-import { bedAt, RISE } from '../../../src/world/cottageBed';
+import { animalsNow, holdAnimalsHome } from '../../../src/game/villageAnimals';
+import { dogHead } from '../../../src/world/dogGreeting';
+import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT,
+  type Errand } from '../../../src/world/neighbourDay';
+import { bedAt, bedPlace, RISE } from '../../../src/world/cottageBed';
 import { TAP } from '../../../src/world/fountainTap';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
@@ -68,7 +71,8 @@ function checkWorkshop(group: Node, e: Errand) {
 }
 
 /** Jump the first visitor's clock only, before the second arrives with an unrelated local time. */
-export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number } = {}) {
+export async function coopHousehold(lab: Lab,
+  opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number; dog?: boolean } = {}) {
   householdStudy.hour = opts.hour ?? 12;
   holdHour(householdStudy.hour);
   if (opts.enter) {
@@ -78,6 +82,10 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   }
   if (opts.seek !== undefined) {
     if (!placeLife.leads) throw new Error('only the lead may set the round');
+    if (opts.dog) {
+      holdAnimalsHome(true);
+      holdAnimalsHome(false);
+    }
     householdStudy.seek!(opts.seek);
   }
   const hidden = opts.hide && present()[0];
@@ -94,6 +102,15 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
     prop: n.userData.carried, x: n.position.x, y: n.position.y, z: n.position.z,
   })).sort((a, b) => a.id.localeCompare(b.id));
   if (hidden) hidden.visible = true;
+  if (opts.dog && !room) {
+    const dog = animalsNow().find(a => a.animal.kind === 'dog');
+    if (dog?.beast.root.visible) {
+      const { x, y, z } = dog.beast.root.position;
+      const contact = dogHead() && (dog.pose.stroke?.touch ?? 0) > 0.96;
+      const state = dog.does + ' sit ' + dog.pose.sit.toFixed(2) + ' facing ' + dog.facing.toFixed(2);
+      shown.push({ id: 'sheepdog', action: contact ? 'stroke' : dog.bout, prop: state, x, y, z });
+    }
+  }
   if (G.arena.room === FARM_HOME) {
     const sleeper = opts.hide && farmGuestBody('marketGardener')?.root;
     const visible = sleeper && sleeper.visible;
@@ -121,14 +138,19 @@ function farmBeds() {
     const { x, y, z } = G.arena.shownGroup().worldToLocal(head);
     const side = id === 'marketGardener' ? -1 : 1;
     const onPillow = Math.hypot(x - side * (hx - 0.7), z - (hz - 0.83)) < 0.23 && y > 0.55 && y < 1.03;
-    return [{ id: 'resident ' + id, action: onPillow ? 'sleep' : 'off pillow', prop: '', x, y, z }];
+    const task = worker.root.userData.chore as string;
+    const action = task === 'sleep' && !onPillow ? 'off pillow' : task;
+    return [{ id: 'resident ' + id, action, prop: '', x, y, z }];
   });
 }
 
 type Scene = Home | 'square' | 'queue' | 'tavern';
+/** Select the residents, rooms and time intervals to follow. */
 export interface Visits {
-  rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean;
-  take?: [number, number][]; closeup?: boolean; bedside?: boolean;
+  sheepdog?: ('nessa' | 'bram')[];
+  rounds?: boolean; plants?: boolean; portraits?: boolean;
+  scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean;
+  take?: [number, number][]; closeup?: boolean; bedside?: boolean; farmhouse?: boolean;
 }
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
@@ -157,9 +179,13 @@ function checkQueue() {
         if (!b || !a.empty || a.speed || a.z < 5 || Math.abs(a.x) > 0.01) throw new Error('bad line at ' + t);
         queued.add(a.id);
       }
-      for (const b of near) if (a !== b && a.task === 'carry' && (b.task === 'carry' || b.task === 'fill' || b.task === 'check')) {
+      for (const b of near) if (a !== b && a.task === 'carry' && (b.task === 'carry' || b.task === 'fill'
+        || b.task === 'check')) {
         const d = Math.hypot(a.x - b.x, a.z - b.z);
-        if (d < gap) { gap = d; closest = a.id + '/' + b.id + ' at ' + t; }
+        if (d < gap) {
+          gap = d;
+          closest = a.id + '/' + b.id + ' at ' + t;
+        }
       }
     }
   }
@@ -167,7 +193,8 @@ function checkQueue() {
     'served ' + served.size + ', waited ' + queued.size + ', closest ' + closest + ' ' + gap);
   // Pip has gone to bed. Ena must use the empty tap straight away.
   if (day('apiary', 1, 881, null, 21)?.task !== 'fill') throw new Error('waiting behind a sleeping child');
-  return 'One tap, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3) + ' m ' + closest;
+  return 'One tap, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3)
+    + ' m ' + closest;
 }
 
 async function voices() {
@@ -196,7 +223,90 @@ async function voices() {
   return unique.size + ' clips decoded with mouth movement, ' + Math.round(seconds) + ' seconds';
 }
 
+// The farm clock counts back from departure and forward from the end of
+// the walk home from supper. Inspect the rig in the room at the real hour.
+async function farmBedroom(lab: Lab, options: Visits): Promise<Report> {
+  const saved = heldHour(), moments: Pictured[] = [], problems: string[] = [];
+  const hero = lab.model.root, shown = hero.visible;
+  const times = options.film ? filmTimes('gardener', options.take) :
+    [0, 10, 20, 30].flatMap(n => [0, 1.82, 3.4, 4.18, 5.94, 7].map(t => t + n));
+  let caught = false;
+  const tasks = new Set<string>();
+  try {
+    await toVillage(lab);
+    await readyEveryRoom([FARM_HOME]);
+    holdHour(2);
+    await goInto(lab, FARM_HOME);
+    placeAt([-0.4, 0.97], Math.PI);
+    const clock = window.__labClock, start = clock.realNow();
+    while (farmBeds().length !== 2) {
+      if (clock.realNow() - start > 16000) throw new Error('missing farmer');
+      await clock.realFrame();
+      await lab.step(1);
+    }
+    if (farmBeds().some(p => p.action !== 'sleep')) problems.push('wrong pillow');
+    if (options.canary) {
+      const head = farmGuestBody(WORKERS[0])!.joints.head;
+      head.position.y += 1;
+      try { caught = farmBeds().some(p => p.action === 'off pillow'); }
+      finally { head.position.y -= 1; }
+      if (!caught) problems.push('missed a displaced head');
+    }
+    for (const [i, t] of times.entries()) {
+      const member = t >= 20 ? 1 : 0, id = WORKERS[member], down = Math.floor(t / 10) % 2 === 1;
+      const sec = t % 10 - 0.5;
+      const hour = down ? FARM[id].bed + (76 + 7 - (member ? 0 : 5.5) + sec) / 3600 :
+        FARM[id].rise + (sec - 7 - RISE) / 3600;
+      for (let f = 2; f >= 0; f--) {
+        holdHour(hour - f / 216000);
+        await lab.step(1);
+      }
+      const rig = farmGuestBody(id)!, who = farmBeds().find(p => p.id === 'resident ' + id);
+      const expected = sec < 0 ? down ? 'walk' : 'sleep' : sec < RISE ? down ? 'settle' : 'wake' : down ? 'sleep'
+        : 'walk';
+      if (!who || Math.abs(sec) > 0.001 && Math.abs(sec - RISE) > 0.001 && who.action !== expected)
+        throw new Error(id + ' expected ' + expected + ' at ' + sec + ', saw ' + who?.action);
+      if (Math.abs(sec - 3.25) < 0.21 && (who.y < 1.07 || who.y > 1.68)) problems.push(id + ' failed to sit');
+      tasks.add(id + ' ' + who.action);
+      const label = 'gardener-' + (options.film ? String(i).padStart(4, '0') : id + '-' + who.action + '-' + i);
+      const aisle = bedPlace(FARM_HOME, member, rig.root.scale.x, RISE);
+      const camera = G.camera, pos = camera.position.clone(), q = camera.quaternion.clone(), fov = camera.fov;
+      try {
+        hero.visible = false;
+        showOverlays(false);
+        showPanels(false);
+        const at = rig.root.parent!.localToWorld(new Vec3(aisle.x, 0.89, aisle.z + 0.44));
+        camera.position.copy(at).add(new Vec3(member ? -1 : 1, 0.94, -2.89));
+        camera.fov = 40;
+        camera.updateProjectionMatrix();
+        camera.lookAt(at);
+        camera.updateMatrixWorld(true);
+        builtRoom(FARM_HOME).cutAway(camera.position, true);
+        const { canvas } = countedFrame(lab);
+        moments.push({ label, tiles: [tileOf(label, canvas, options.film ? 0.85 : undefined)], notes: [] });
+      } finally {
+        camera.position.copy(pos);
+        camera.quaternion.copy(q);
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+        builtRoom(FARM_HOME).cutAway(pos);
+        hero.visible = shown;
+        showPanels(true);
+        showOverlays(true);
+      }
+    }
+    return { text: 'Farmhouse ' + times.length + ' samples, ' + [...tasks].join(', ') +
+      (caught ? ', displaced head caught' : ''), problems, moments };
+  } finally {
+    holdHour(saved);
+  }
+}
+
+/** Follow the visible residents through their rooms and outdoor errands. */
 export async function visit(lab: Lab, options: Visits): Promise<Report> {
+  if (options.sheepdog) return (await import('./sheepdog')).visitDog(lab, options);
+  if (options.farmhouse) return farmBedroom(lab, options);
   if (options.plants) return (await import('./workshopFlowers')).flowers(lab, options);
   if (options.portraits) return (await import('./villageCast')).portraits(lab);
   const initialHour = heldHour();
@@ -258,13 +368,15 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       const times = scene === 'queue' ? [25, 28, 31, 34, 35.8, 37, 42, 47]
         : scene === 'square' ? [0.65, 1.3, 6, 16, 28, 34, 38, 41, 43, 45, 47, 50, 67, 147, 356, 377, 385, 430, 442]
         : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
-        : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348, 363, 411, 496, 700];
+        : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348,
+          363, 411, 496, 700];
       if (options.rounds && house) {
         for (const member of [0, 1]) samples.set(HOMES[home][member] + ' sleep', { t: -1, home, member });
       }
       const bedside = options.bedside;
       const samplesAtBed = [0, 10, 20, 30].flatMap(n => [1.4, 2.68, 4.24, 5.7].map(t => n + t)).concat(40);
-      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene, options.take) : bedside ? samplesAtBed : times).map(t => ({
+      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene, options.take)
+        : bedside ? samplesAtBed : times).map(t => ({
         t, home, member: bedside ? Number(t >= 20 && t < 40) : house && t >= 340 && t < 700 ? 1 : 0,
       }));
       // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
@@ -343,7 +455,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           const tip = root.worldToLocal(body.spoon.localToWorld(new Vec3(0, -0.139, 0))).multiplyScalar(root.scale.x);
           const radius = Math.hypot(tip.x + 0.07, tip.z - (root.scale.x < 0.8 ? 0.512 : 0.612));
           spoonMiss = Math.max(spoonMiss, radius);
-          if (!(radius < 0.114 && tip.y >= 0.86 && tip.y < 0.98)) problems.push(name + ' missed bowl at ' + t.toFixed(2));
+          if (!(radius < 0.114 && tip.y >= 0.86 && tip.y < 0.98)) problems.push(name + ' missed bowl at '
+            + t.toFixed(2));
         }
         if (e.task === 'fill' || e.task === 'check') {
           // Conservative outer bound of the vessel against the octagon's nearest face and trim.
@@ -355,19 +468,25 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         if (body.stream.visible) {
           const top = root.parent!.worldToLocal(body.stream.localToWorld(new Vec3(0, 0.5, 0)));
-          if (top.distanceTo(new Vec3(TAP.x, TAP.y, TAP.z)) > 0.01) throw new Error(name + ' stream missed tap ' + top.toArray());
-          const delta = body.pail.position.distanceTo(new Vec3(body.stream.position.x, body.pail.position.y, body.stream.position.z));
+          if (top.distanceTo(new Vec3(TAP.x, TAP.y, TAP.z)) > 0.01) throw new Error(name + ' stream missed tap '
+            + top.toArray());
+          const delta = body.pail.position.distanceTo(new Vec3(body.stream.position.x, body.pail.position.y,
+            body.stream.position.z));
           if (delta > 0.101) through++;
         }
         if (house && present().some(n => !HOMES[home].some(id => n.name === 'resident ' + id))) {
           throw new Error('unexpected guest ' + scene);
         }
         if (house && !edge && e.task === 'sleep') {
-          if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in ' + home);
+          if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in '
+            + home);
           const [hx, hz] = HOUSES[home].half;
           for (const [i, id] of HOMES[home].entries()) {
             const sleeper = find(id)?.userData.resident as Neighbour | undefined;
-            if (!sleeper) { problems.push(id + ' missing bed'); continue; }
+            if (!sleeper) {
+              problems.push(id + ' missing bed');
+              continue;
+            }
             const p = G.arena.shownGroup().worldToLocal(sleeper.j.head.getWorldPosition(new Vec3()));
             const side = i ? 1 : -1;
             const short = id === 'pip' || id === 'lark';
@@ -386,7 +505,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         const miss = Math.hypot(root.position.x - e.x, root.position.z - e.z);
         if (miss > 0.01) problems.push(name + ' missed ' + e.task + ' at ' + t + ' by ' + miss.toFixed(4) + 'm');
-        if (root.userData.chore !== e.task) problems.push(name + ' expected ' + e.task + ', saw ' + root.userData.chore);
+        if (root.userData.chore !== e.task) problems.push(name + ' expected ' + e.task + ', saw '
+          + root.userData.chore);
         if (e.door) {
           const leaf = G.arena.shownGroup().getObjectByName('cottage hinge ' + e.door.house);
           if (!leaf || Math.abs(leaf.rotation.y + 1.46 * e.door.open) > 0.01) problems.push(name + ' missed door ' + t);
@@ -396,10 +516,14 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (last) for (const [i, p] of hands.entries()) {
           const jump = p.distanceTo(last[i]);
           if (!Number.isFinite(jump)) throw new Error(name + ' invalid wrist at ' + t);
-          if (jump > biggest) { biggest = jump; when = name + ' ' + e.task + ' ' + t.toFixed(2); }
+          if (jump > biggest) {
+            biggest = jump;
+            when = name + ' ' + e.task + ' ' + t.toFixed(2);
+          }
         }
         last = hands;
-        const label = options.rounds ? name + '-' + e.task : scene + '-' + (options.film ? String(index).padStart(4, '0') :
+        const label = options.rounds ? name + '-' + e.task : scene + '-' + (options.film ? String(index).padStart(4,
+          '0') :
           name + '-' + e.task + (e.task === 'sit' && (t === 348 || t === 178) ? '' : '-' + t));
         const centre = root.position.clone();
         centre.y += (e.seat ? 0.74 : 0.94) * root.scale.x;
@@ -420,15 +544,18 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
                 : t < 4 || t > 144 && t < 149 ? 1.24 : t > 370 && t < 400 ? 1.92 : t > 429 ? e.facing - 1.4 : -1.25)
               : e.task === 'sleep' ? Math.atan2(-e.x, -e.z)
               : social ? -Math.sign(e.x) * (speaker ? 1.09 : 1.84) : seated ? -Math.sign(e.x) * 0.57
-              : (options.rounds ? e.task === 'warm' : t >= 211 && t < 233) ? -1.17 : Math.abs(e.x) > 2 ? -Math.sign(e.x) * 0.39 : Math.PI;
+              : (options.rounds ? e.task === 'warm' : t >= 211 && t < 233) ? -1.17 : Math.abs(e.x) > 2
+                ? -Math.sign(e.x) * 0.39 : Math.PI;
             const bar = scene === 'tavern' && (options.film || e.task !== 'walk');
             const distance = scene === 'queue' ? 4.24 : root.scale.x * (bar ? 1.98 : social ? 3.11 : 3.15);
             if (scene === 'queue') centre.set(0, 0.92, 4.15);
             if (bar) centre.y += 0.423 * root.scale.x;
             if (social) centre.z += speaker ? 0.51 : -0.51;
-            if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)), -root.scale.x);
+            if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)),
+              -root.scale.x);
             const at = root.parent!.localToWorld(centre);
-            camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : e.task === 'sleep' ? 2.7 : 0.86, distance * Math.cos(angle)));
+            camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : e.task === 'sleep' ? 2.7
+              : 0.86, distance * Math.cos(angle)));
             if (bedside) {
               const aisle = bedAt(home, member, RISE);
               const dx = Math.sin(aisle.facing), dz = Math.cos(aisle.facing);
@@ -444,7 +571,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
                 const k = 1 / root.scale.x;
                 const young = root.scale.x < 0.8;
                 root.localToWorld(at.set(0.012 * k, (young ? 1.096 : 1.266) * k, 0.384 * k));
-                root.localToWorld(camera.position.set((young ? 1.09 : 1.431) * k, (young ? 1.674 : 1.95) * k, 0.914 * k));
+                root.localToWorld(camera.position.set((young ? 1.09 : 1.431) * k, (young ? 1.674 : 1.95) * k,
+                  0.914 * k));
               } else if (e.task === 'printCloth' || e.task === 'layCloth') {
                 root.localToWorld(at.set(-0.043, 0.98 / root.scale.x, 0.417));
                 root.localToWorld(camera.position.set(-0.76, 1.85 / root.scale.x, 0.934));
@@ -494,12 +622,14 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           await lab.step(5);
           const visible = present();
           const expected = HOMES[home].filter((_, i) => day(home, i, householdStudy.at!, home, hour));
-          if (visible.length !== expected.length || expected.some(id => !find(id))) problems.push(home + ' occupancy at ' + hour);
+          if (visible.length !== expected.length || expected.some(id => !find(id))) problems.push(home
+            + ' occupancy at ' + hour);
           for (const [i, id] of HOMES[home].entries()) {
             const n = find(id), next = day(home, i, householdStudy.at, home, hour);
             if (!n || !next) continue;
             const sleeping = hour < 6 || hour === 23.8 || hour === 20.5 && (id === 'pip' || id === 'lark');
-            if ((n.userData.chore === 'sleep') !== sleeping || Math.hypot(n.position.x - next.x, n.position.z - next.z) > 0.02)
+            if ((n.userData.chore === 'sleep') !== sleeping || Math.hypot(n.position.x - next.x,
+              n.position.z - next.z) > 0.02)
               problems.push(id + ' wrong pose or position at ' + hour);
           }
           lines.push(home + ' ' + hour + 'h ' + visible.map(n => n.name + ' ' + n.userData.chore).join(', '));
@@ -539,9 +669,12 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         lines.push(pictured.size + ' resident and action pairs on screen');
       }
       if (chores.size !== 8) problems.push('expected eight different residents');
-      const shared = ['walk', 'fill', 'carry', 'check', 'wipe', 'scrub', 'stir', 'sew', 'sit', 'stretch', 'warm', 'wave',
-        'point', 'listen', 'nod', 'order', 'toast', 'drink', 'rest', 'read', 'deliver', 'unload', 'arrange', 'draw', 'water', 'trim'];
-      const local = { dyehouse: ['layCloth', 'printCloth'], apiary: ['rollWax'], orchard: ['press'], pottery: ['turnClay'] };
+      const shared = ['walk', 'fill', 'carry', 'check', 'wipe', 'scrub', 'stir', 'sew', 'sit', 'stretch', 'warm',
+        'wave',
+        'point', 'listen', 'nod', 'order', 'toast', 'drink', 'rest', 'read', 'deliver', 'unload', 'arrange', 'draw',
+          'water', 'trim'];
+      const local = { dyehouse: ['layCloth', 'printCloth'], apiary: ['rollWax'], orchard: ['press'],
+        pottery: ['turnClay'] };
       for (const home of STREETS) for (const id of HOMES[home]) for (const task of [...shared, ...local[home]]) {
         if (!chores.get(id)?.has(task)) problems.push(id + ' missed ' + task);
       }
@@ -556,8 +689,9 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
   }
 }
 
-function filmTimes(scene: Scene, take?: [number, number][]) {
+function filmTimes(scene: Scene | typeof FARM_HOME, take?: [number, number][]) {
   const takes = take ?? {
+    gardener: [[0, 6], [10, 16], [20, 26], [30, 36]],
     apiary: [[172, 176], [185, 190], [202, 211], [213, 219], [700, 703]],
     dyehouse: [[148, 159], [321, 329], [337, 340]],
     pottery: [[161, 167], [277, 282], [305, 308]],

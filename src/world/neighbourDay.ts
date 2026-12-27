@@ -8,18 +8,20 @@ import type { Resident } from '../data/neighbourTalk';
 import { placeLife } from '../net/placeLife';
 import { walkPath } from './walkPath';
 import { TAP, tapReach } from './fountainTap';
+import { LANE } from './dogGreeting';
 import { bedAt, progress, RISE, type BedMotion } from './cottageBed';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
   'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'turnClay' | 'layCloth' | 'printCloth' |
-  'settle' | 'sleep' | 'wake';
+  'settle' | 'sleep' | 'wake' | 'scratch';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
   door?: Crossing; partner?: Resident; focus?: Stop; lift?: number; empty?: boolean; question?: number;
   waitingBehind?: Resident; direction?: number; glance?: number;
   bed?: BedMotion; bareHead?: boolean; plantByBed?: number;
+  visitDog?: number; petHead?: import('../engine/api/index.ts').Node;
 }
 type Point = [number, number];
 interface Route { path: Point[]; lengths: number[]; length: number }
@@ -292,7 +294,12 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
       return go(notice, { ...inn, facing: inn.facing + Math.PI }, arrive + 14, 77);
     }
     if (family >= 2) {
-      const corner = family === 2 ? stop(5.6, -4.2, 2.8) : stop(5.2, 3.5, 0.8);
+      if (family === 3 && outing === 3) {
+        const step = t < 118 ? go(inn, LANE, 102, 118) : t < 126 ? act(LANE, 'rest', 118, 126) : go(LANE, back, 126, 146);
+        if (t >= 107 && t < 126) step.visitDog = t - 118;
+        return step;
+      }
+      const corner = family === 2 ? stop(5.6, -4.2, 2.8) : LANE;
       if (t < 122) return go(inn, corner, 102, 122);
       return go(corner, back, 122, 146);
     }

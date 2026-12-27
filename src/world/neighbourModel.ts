@@ -134,6 +134,7 @@ function* make(id: Resident) {
   return {
     id, j, head, mouth, headwear, drape, gait, left, right, pail, water, stream, cover,
     rag, cup, spoon, bundle, note, pencil, sewing: embroidery(j.root, mats), say, last: new Vec3(),
+    affection: 0, coatAt: new Vec3(),
     angle: 0, velocity: 0, pace: 0, gaze: 0, attention: 0, pitch: 0, lean: 0, turn: 0, armL: new Vec3(), armR: new Vec3()
   };
 }

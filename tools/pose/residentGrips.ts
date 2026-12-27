@@ -13,6 +13,7 @@ import { NEEDLE_POINT } from '../../src/world/embroidery';
 import { clips, poseClip } from './resident';
 
 const metric = (n: number) => (1000 * n).toFixed(2);
+/** Measure contact and hand motion across the household cast. */
 export async function checkGrips(scene: World) {
   const rows: string[] = [], failures: string[] = [], samples: number[] = [];
   let total = 0;
@@ -36,11 +37,17 @@ export async function checkGrips(scene: World) {
         poseClip(body, i, at, frames / 60, fresh, duration);
         elapsed += performance.now() - before;
         frames++;
-        if (frames % 60 === 0) { samples.push(elapsed / 60); elapsed = 0; }
+        if (frames % 60 === 0) {
+          samples.push(elapsed / 60);
+          elapsed = 0;
+        }
         for (const side of [0, 1]) {
           (side ? j.handR : j.handL).getWorldPosition(point);
           const d = point.distanceTo(last[side]);
-          if (!fresh && d > jump) { jump = d; worst = task + '@' + at.toFixed(2); }
+          if (!fresh && d > jump) {
+            jump = d;
+            worst = task + '@' + at.toFixed(2);
+          }
           last[side].copy(point);
         }
         const gap = (key: string, d: number) => grips.set(key, Math.max(grips.get(key) ?? 0, d));
@@ -71,9 +78,13 @@ export async function checkGrips(scene: World) {
         if (task === 'order' || task === 'toast' || task === 'drink') {
           for (const d of digits) for (let n = 0; n <= 3; n++) {
             const bone = d.j[Math.min(n, 2)];
-            j.root.worldToLocal(bone.localToWorld(point.set(0, n === 3 ? -d.len[2] : 0, 0))).multiplyScalar(j.root.scale.x);
+            j.root.worldToLocal(bone.localToWorld(point.set(0, n === 3 ? -d.len[2] : 0,
+              0))).multiplyScalar(j.root.scale.x);
             const depth = Math.min(point.z - edge, BAR.top - point.y) + d.r * body.right.vis.scale.x * j.root.scale.x;
-            if (depth > counter) { counter = depth; counterAt = task + '@' + at.toFixed(2); }
+            if (depth > counter) {
+              counter = depth;
+              counterAt = task + '@' + at.toFixed(2);
+            }
           }
         }
         if (task === 'toast' || task === 'drink' && at <= 3.23) {
@@ -150,18 +161,24 @@ export async function checkGrips(scene: World) {
         for (const side of [0, 1]) {
           (side ? j.handR : j.handL).getWorldPosition(point);
           const d = point.distanceTo(last[side]);
-          if (time && d > jump) { jump = d; worst = task + '@' + at.toFixed(2); }
+          if (time && d > jump) {
+            jump = d;
+            worst = task + '@' + at.toFixed(2);
+          }
           last[side].copy(point);
         }
       }
     }
     plants.root.removeFromParent();
-    if (grips.size !== 8 || !Number.isFinite(jump + pencil + slide + radius + mouth + puncture)) throw new Error('Missing grip samples for ' + id);
+    if (grips.size !== 8 || !Number.isFinite(jump + pencil + slide + radius + mouth
+      + puncture)) throw new Error('Missing grip samples for ' + id);
     if (puncture > 0.0025 || puncture < -0.012 || drawn < 0.085 || !(cloth >= 0 && cloth < 0.06))
       failures.push(id + ' stitch ' + metric(puncture) + ' draw ' + metric(drawn) + ' cloth ' + metric(cloth));
     rows.push(id + ' mm ' + [...grips].map(([key, value]) => key + ' ' + metric(value)).join(', ') +
-      ', note ' + metric(paper) + ', tip ' + metric(pencil) + ', lip ' + metric(mouth) + ', stir radius ' + metric(radius) +
-      ', cloth clearance ' + metric(cloth) + ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' ' + worst);
+      ', note ' + metric(paper) + ', tip ' + metric(pencil) + ', lip ' + metric(mouth) + ', stir radius '
+        + metric(radius) +
+      ', cloth clearance ' + metric(cloth) + ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' '
+        + worst);
     if (counter > 0) failures.push(id + ' fingers through counter ' + metric(counter) + ' mm ' + counterAt);
     if (jump > 0.055 || !(paper < 0.003) || pencil > 0.003 || mouth > 0.003 || radius >= 0.114 || slide > 0.025 ||
       [...grips.values()].some(d => !(d < 0.003))) failures.push(id);
@@ -169,7 +186,8 @@ export async function checkGrips(scene: World) {
     j.root.removeFromParent();
   }
   samples.sort((a, b) => a - b);
-  rows.push(total + ' frames. CPU ms/pose across 60-frame batches, median ' + samples[Math.floor(samples.length / 2)].toFixed(3)
+  rows.push(total + ' frames. CPU ms/pose across 60-frame batches, median '
+    + samples[Math.floor(samples.length / 2)].toFixed(3)
     + ', p95 ' + samples[Math.floor(samples.length * 0.95)].toFixed(3));
   if (failures.length) throw new Error(rows.join('\n') + '\n' + [...new Set(failures)].join(', '));
   return { steps: [{ step: 'grips', at: 0 }], pose() {}, read: () => rows };

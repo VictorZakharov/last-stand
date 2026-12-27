@@ -3,6 +3,7 @@
 import { LitMaterial, Mesh, Vec3 } from '../engine/api/index.ts';
 import { sphere } from '../engine/api/shapes/index.ts';
 import { farmSounds } from '../core/sounds/farm';
+import { bedSounds } from '../audio/neighbourSpeech';
 import { EMPTY, release, SCOOP, SET_DOWN, SPILL } from '../data/farmWater';
 import { ripple, splash, waterDeep } from '../world/river/water';
 import { FARM, FARM_HOME, WORKERS, farmObjects, onFarm, workBeat, type Chore, type Worker } from '../data/farmLife';
@@ -11,7 +12,8 @@ import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
 import { HERO_RADIUS } from '../data/balance';
 import type { Spot } from '../data/village';
-import { HOUSES, insideOf, outsideOf } from '../data/houses';
+import { insideOf, outsideOf } from '../data/houses';
+import { bedPlace, progress, RISE } from '../world/cottageBed';
 import { crossing, farmDoors, moveDoors, type Crossing } from '../world/neighbourDoors';
 import { isCoop } from '../net/role';
 import { BEDS, GARDEN, GATE, SHED } from '../data/garden';
@@ -163,19 +165,28 @@ function timedWalk(path: Spot[], elapsed: number, duration: number, chore: Chore
 
 // Both halves of a visit are functions of the village clock. No indoor view
 // needs to search the outdoor navigation grid, even when joining mid-journey.
-function farmhouse(id: Worker, hour: number, fromInn: number): Visit {
+const HOME_WALK = 7;
+function farmhouse(id: Worker, hour: number, fromInn: number, scale: number): Visit {
   const leaving = (hour - FARM[id].rise) * 3600;
   const returning = fromInn - returnTrip;
   const morning = hour < 12;
   const t = morning ? -leaving : returning;
   if (t < 0) return asleep;
   if (t < 2) return threshold(FARM_HOME, morning ? -t : t, !morning);
-  if (t >= 7) return asleep;
-  const side = id === WORKERS[0] ? -1 : 1;
+  if (t >= HOME_WALK) return asleep;
+  const member = Number(id === WORKERS[1]), side = member ? 1 : -1;
+  const aisle = bedPlace(FARM_HOME, member, scale, RISE);
   const entry = insideOf(FARM_HOME);
-  const path: Spot[] = [[entry.x, entry.z], [side * 1.3, 1.35], [side * 2.55, 1.76]];
-  const step = timedWalk(morning ? path.reverse() : path, morning ? 7 - t : t - 2, 5);
-  return step ? { ...step, place: FARM_HOME } : asleep;
+  const path: Spot[] = [[entry.x, entry.z], [side * 1.3, 1.35], [aisle.x, aisle.z]];
+  const left = HOME_WALK - t, duration = HOME_WALK - 2;
+  // Slow the final step as the feet plant by the mattress, keeping the
+  // clock at the door unchanged. Walk the same curve in reverse at dawn.
+  const edge = 0.94;
+  const distance = (left < edge ? left * left / (2 * edge) : left - edge / 2) / (duration - edge / 2);
+  const step = timedWalk(morning ? path.reverse() : path, morning ? distance : 1 - distance, 1);
+  if (!step) return asleep;
+  const face = aisle.facing + wrap(step.face - aisle.facing) * progress(left, 0, 1.41);
+  return { ...step, face, place: FARM_HOME };
 }
 
 /** The street legs are computed only outdoors. Indoors the same time determines who's at the bar. */
@@ -254,6 +265,7 @@ export function whereabouts(id: Worker, hour: number, t: number, indoors: boolea
 const feed = new Vec3();
 const spent = new Map<Worker, number>();
 const lastCue = new Map<Worker, keyof typeof farmSounds | undefined>();
+const lastBedTime = new Map<Worker, number>();
 const pause = new Map<Worker, number>();
 
 // Dark patches grow through the furrows as the drops arrive and dry slowly afterwards.
@@ -322,20 +334,30 @@ export function updateFarm(dt: number): void {
     const shift = FARM[id];
     const atHome = room === FARM_HOME && G.mode === 'menu' && !G.arena.hallShown;
     const returning = (hour - shift.bed) * 3600 + (id === WORKERS[0] ? 5.5 : 0);
-    const homeVisit = atHome ? farmhouse(id, hour, returning) : asleep;
-    if (atHome && homeVisit === asleep && (hour < shift.rise || returning >= returnTrip + 7)) {
+    const homeVisit = atHome ? farmhouse(id, hour, returning, root.scale.x) : asleep;
+    const morning = hour < 12;
+    const sinceWalk = (morning ? (shift.rise - hour) * 3600 : returning - returnTrip) - HOME_WALK;
+    if (atHome && sinceWalk >= 0) {
       const parent = G.arena.rooms[FARM_HOME]!.group;
       if (root.parent !== parent) parent.add(root);
-      const [hx, hz] = HOUSES[FARM_HOME].half;
-      const side = id === WORKERS[0] ? -1 : 1;
+      const phase = Math.max(0, RISE - sinceWalk);
+      const spot = bedPlace(FARM_HOME, Number(id === WORKERS[1]), root.scale.x, phase);
       root.visible = true;
-      root.position.set(side * (hx - 0.7 - 1.61 * root.scale.x), 0.715, hz - 0.83);
-      root.rotation.y = -side * Math.PI / 2;
-      body.sleep(t);
+      root.position.set(spot.x, spot.lift, spot.z);
+      root.rotation.y = spot.facing;
+      body.sleep(t, phase > 0 ? spot.bed : undefined, dt);
+      if (phase > 0) {
+        const at = morning ? phase : sinceWalk;
+        const distance = Math.hypot(spot.x - G.player.pos.x, spot.z - G.player.pos.z);
+        bedSounds(morning, distance, lastBedTime.get(id) ?? at, at);
+        lastBedTime.set(id, at);
+      } else lastBedTime.delete(id);
+      if (import.meta.env.DEV) root.userData.chore = phase <= 0 ? 'sleep' : morning ? 'wake' : 'settle';
       onFarm.delete(id);
       lastCue.delete(id);
       continue;
     }
+    lastBedTime.delete(id);
     const called = !isCoop() && !room && calledOver(id) && onFarm.has(id);
     if (called) pause.set(id, (pause.get(id) ?? 0) + dt);
     const delay = isCoop() ? 0 : pause.get(id) ?? 0;
@@ -356,7 +378,7 @@ export function updateFarm(dt: number): void {
     if (root.parent !== parent) parent.add(root);
     root.visible = true;
     root.position.set(x, (room ? 0 : groundHeight(x, z)) + (visit.lift ?? 0), z);
-    root.rotation.y += wrap(visit.face - root.rotation.y) * (reset ? 1 : 1 - Math.exp(-(inside ? 12 : 7) * dt));
+    root.rotation.y += wrap(visit.face - root.rotation.y) * (reset || atHome && sinceWalk > -1.42 ? 1 : 1 - Math.exp(-(inside ? 12 : 7) * dt));
     if (visit.supper) {
       guestAtSupper(visit.supper, body.joints.head);
       occupied ||= visit.supper.seat > 0 || visit.supper.stop === 'carry';
@@ -373,7 +395,7 @@ export function updateFarm(dt: number): void {
     if (!reset && time < (far > 25 ? 0.3 : far > 10 ? 0.08 : 0)) { spent.set(id, time); continue; }
     spent.set(id, 0);
     body.pose(Math.min(time, 0.1), t, !reset && dt > 0 ? Math.min(FARM[id].pace, moved / dt) : 0,
-      visit.chore, visit.reach, reset, visit.supper, visit.door);
+      visit.chore, visit.reach, reset, visit.supper, visit.door, atHome ? 1 - progress(-sinceWalk, 0, 0.47) : undefined);
     effects(id, visit, body, far, t);
   }
   if (room === FARM_HOME) moveDoors(G.arena.shownGroup(), room, farmDoors);

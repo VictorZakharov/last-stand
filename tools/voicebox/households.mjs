@@ -106,5 +106,6 @@ for (const id of speaker ? [speaker] : Object.keys(cast)) {
     const lines = Object.values(SAYINGS[id]).flat();
     if (new Set(lines).size !== 52) throw new Error(id + ' needs 52 distinct lines.');
     if (action === 'verify') verify(id);
-  } else throw new Error('Expected check, verify, design, register, record or pack, optionally followed by a resident name.');
+  } else throw new Error('Expected check, verify, design, register, record or pack, '
+    + 'optionally followed by a resident name.');
 }

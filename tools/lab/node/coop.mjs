@@ -921,7 +921,8 @@ export async function runCoop(side, options) {
   }
   if (scenarios?.includes('castle') && scenarios.length !== 1) throw labError('coop: castle runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
-  if (scenarios?.includes('households') && (scenarios.length !== 1 || party !== 2)) throw labError('coop: households runs alone on a pair');
+  if (scenarios?.includes('households') && (scenarios.length !== 1
+    || party !== 2)) throw labError('coop: households runs alone on a pair');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
     throw labError('coop: chess runs alone');

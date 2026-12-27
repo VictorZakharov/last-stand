@@ -13,6 +13,7 @@ import { Vec3 } from './sceneApi.ts';
 import { toVillage } from './village';
 import { countedFrame } from './villageHallCull';
 
+/** Check the grips, water stream and cut stems through the whole plant routine. */
 export async function flowers(lab: Lab, options: Visits): Promise<Report> {
   const moments: Pictured[] = [], lines: string[] = [], problems: string[] = [];
   const hour = heldHour(), old = { ...householdStudy }, clock = window.__labClock;
@@ -55,7 +56,8 @@ export async function flowers(lab: Lab, options: Visits): Promise<Report> {
             householdStudy.at = start + t;
             await lab.step(options.film ? 3 : 18);
             const trim = t >= 8;
-            if (find() !== root || root.userData.chore !== (trim ? 'trim' : 'water')) throw new Error(name + ' wrong action at ' + t);
+            if (find() !== root || root.userData.chore !== (trim ? 'trim' : 'water')) throw new Error(name
+              + ' wrong action at ' + t);
             const tool = pot.getObjectByName(trim ? 'flower shears' : 'watering can')!;
             const hand = trim ? body.left : body.right;
             if (t >= 1 && t <= 7 || t >= 9 && t <= 14) {
@@ -64,9 +66,15 @@ export async function flowers(lab: Lab, options: Visits): Promise<Report> {
               const elbow = (trim ? body.j.elbowL : body.j.elbowR).getWorldPosition(new Vec3());
               const forearm = joint.clone().sub(elbow).normalize();
               const alignment = forearm.dot(grip.clone().sub(joint).normalize());
-              if (alignment < wrist) { wristAt = t; wrist = alignment; }
+              if (alignment < wrist) {
+                wristAt = t;
+                wrist = alignment;
+              }
               const gap = grip.distanceTo(tool.getWorldPosition(new Vec3()));
-              if (gap > worst) { worst = gap; worstTime = t; }
+              if (gap > worst) {
+                worst = gap;
+                worstTime = t;
+              }
             }
             const reaches = () => stream.visible && Math.abs(stream.position.y - stream.scale.y / 2 - 0.972) < 0.004;
             if (t >= 3 && t <= 5.35) {
@@ -89,7 +97,8 @@ export async function flowers(lab: Lab, options: Visits): Promise<Report> {
             camera.updateProjectionMatrix();
             camera.position.copy(pot.localToWorld(new Vec3(trim ? 0.212 : child ? -0.76 : -1.27,
               trim ? 1.91 : child ? 1.63 : 1.936, trim ? 0.813 : child ? 1.274 : 1.036)));
-            camera.lookAt(pot.localToWorld(new Vec3(trim ? 0.037 : 0, trim ? 1.077 : child ? 1.061 : 1.345, trim ? 0.48 : 0.288)));
+            camera.lookAt(pot.localToWorld(new Vec3(trim ? 0.037 : 0, trim ? 1.077 : child ? 1.061 : 1.345,
+              trim ? 0.48 : 0.288)));
             camera.updateMatrixWorld(true);
             const { canvas } = countedFrame(lab);
             moments.push({ label: view, tiles: [tileOf(view, canvas, options.film ? 0.9 : undefined)], notes: [] });
@@ -104,7 +113,8 @@ export async function flowers(lab: Lab, options: Visits): Promise<Report> {
           camera.quaternion.copy(q);
           camera.updateMatrixWorld(true);
         }
-        const line = name + ' grip gap ' + worst.toFixed(3) + ' m at ' + worstTime + ' stream radius ' + radius.toFixed(3)
+        const line = name + ' grip gap ' + worst.toFixed(3) + ' m at ' + worstTime + ' stream radius '
+          + radius.toFixed(3)
           + ' m over ' + poured + ' frames, cuts ' + cut + ' wrist cosine ' + wrist.toFixed(2) + ' at ' + wristAt;
         lines.push(line);
         if (!poured || cut !== 3 || radius > 0.104 || wrist < 0 || worst > 0.025) problems.push(line);

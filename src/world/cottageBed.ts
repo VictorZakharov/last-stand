@@ -2,6 +2,7 @@
 // under the quilt at night. Travel is in metres relative to the pillow.
 import { HOUSES } from '../data/houses';
 import { HOMES, PEOPLE, type Home } from '../data/neighbours';
+import { FARM_HOME } from '../data/households';
 
 export const RISE = 5;
 export const MATTRESS = 0.6065;
@@ -32,9 +33,12 @@ export function bedMotion(t: number, side: number, scale: number) {
 export type BedMotion = ReturnType<typeof bedMotion>;
 
 export function bedAt(home: Home, member: number, t = 0) {
+  return bedPlace(home, member, PEOPLE[HOMES[home][member]].scale, t);
+}
+
+export function bedPlace(home: Home | typeof FARM_HOME, member: number, scale: number, t: number) {
   const [hx, hz] = HOUSES[home].half;
   const side = member ? 1 : -1;
-  const scale = PEOPLE[HOMES[home][member]].scale;
   const honey = home === 'apiary', orchard = home === 'orchard';
   const face = honey ? Math.PI : -side * Math.PI / 2;
   const bed = bedMotion(t, honey || orchard ? side : -side, scale);

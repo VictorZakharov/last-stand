@@ -14,8 +14,10 @@ import { countedFrame } from './villageHallCull';
 const EYES = 1.62;
 const HOURS: [name: string, hour: number][] = [['day', 12], ['night', 23.5]];
 /** the ways looked from a platform (rad from straight out, and how far down) */
-const WAYS: [name: string, turn: number, down: number][] = [['out', 0, 0.06], ['left', 0.8, 0.08], ['village', Math.PI, 0.2]];
+const WAYS: [name: string, turn: number, down: number][] = [['out', 0, 0.06], ['left', 0.8, 0.08], ['village',
+  Math.PI, 0.2]];
 
+/** Inspect the views from the selected watchtowers. */
 export async function viewsFrom(lab: Lab, towers: string[]): Promise<Pictured[]> {
   const moments: Pictured[] = [];
   const shot = (label: string, eye: Vec3, at: Vec3): void => {

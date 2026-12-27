@@ -56,7 +56,8 @@ export function gardenWalked(): string[] {
   }
   for (const bed of BEDS) {
     const [, z] = walked([bed.x, 0], [bed.x, bed.z]);
-    if (Math.abs(z) > Math.abs(bed.z) - bed.deep / 2) problems.push(`villagelife: garden: the ${bed.crop} are walked over`);
+    if (Math.abs(z) > Math.abs(bed.z) - bed.deep / 2)
+      problems.push(`villagelife: garden: the ${bed.crop} are walked over`);
   }
   for (const x of [-4, -1.5, 2.5]) {
     const [, z] = walked([x, -GARDEN.halfZ - 1.2], [x, 0]);

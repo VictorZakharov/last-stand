@@ -11,6 +11,7 @@ import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
 import { workshop } from '../../src/world/workshop';
 
+/** Ordered activities, durations and scene breaks for the resident motion reel. */
 export const clips: [Task, number, boolean?][] = [
   ['carry', 1], ['fill', 8], ['check', 3], ['carry', 1],
   ['deliver', 1, true], ['unload', 4], ['arrange', 4],
@@ -21,7 +22,9 @@ export const clips: [Task, number, boolean?][] = [
   ['read', 2], ['draw', 4], ['rest', 2], ['walk', 3],
 ];
 
-export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: number, at: number, t: number, fresh: boolean,
+/** Pose one frame using the same task and partner data as the daily round. */
+export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: number, at: number, t: number,
+  fresh: boolean,
   duration = clips[i][1]) {
   const [task] = clips[i], { id } = body;
   const paired = task === 'wave' || task === 'nod' || task === 'point' || task === 'listen';
@@ -34,6 +37,7 @@ export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: num
   }, 1 / 60, t, fresh);
 }
 
+/** Set up a resident, workstation or contact test in the pose studio. */
 export async function residentStudy(name: string, scene: World, from: string) {
   if (name === 'beds') return (await import('./rising')).bedStudy(scene, from === 'walk' ? undefined : from);
   if (name === 'workbench') return (await import('./workbench')).workbenchStudy(scene, from);
@@ -42,11 +46,14 @@ export async function residentStudy(name: string, scene: World, from: string) {
   const id = name as Resident;
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
-  if (from === 'wake' || from === 'settle') return (await import('./rising')).morningStudy(scene, body, from === 'settle');
+  if (from === 'sheepdog') return (await import('./sheepdog')).dogStudy(scene, body);
+  if (from === 'wake' || from === 'settle') return (await import('./rising')).morningStudy(scene, body,
+    from === 'settle');
   if (from === 'wax' || from === 'clay' || from === 'print' || from === 'linen' || from === 'press') {
     const clay = from === 'clay', printing = from === 'print' || from === 'linen';
     const press = from === 'press';
-    const task: Task = press ? 'press' : clay ? 'turnClay' : from === 'linen' ? 'layCloth' : printing ? 'printCloth' : 'rollWax';
+    const task: Task = press ? 'press' : clay ? 'turnClay' : from === 'linen' ? 'layCloth' : printing ? 'printCloth'
+      : 'rollWax';
     const bench = workshop(press ? 'orchard' : clay ? 'pottery' : printing ? 'dyehouse' : 'apiary', scene)!;
     const focus = new Vec3(0, clay || press ? 1.094 : 0.966, 0.493);
     const mount = press ? bench.work.parent!.parent! : bench.work.parent!;
@@ -57,7 +64,8 @@ export async function residentStudy(name: string, scene: World, from: string) {
     return {
       steps: [{ step: task, at: 0 }], focus, read: () => [],
       pose(t: number) {
-        const e = { id, task, at: t, duration: from === 'linen' ? 5 : printing ? 16 : 8, x: 0, z: 0, facing: 0, speed: 0, seat: false } as const;
+        const e = { id, task, at: t, duration: from === 'linen' ? 5 : printing ? 16 : 8, x: 0, z: 0, facing: 0,
+          speed: 0, seat: false } as const;
         bench.update(e, 320 + t);
         moveNeighbour(body, e, 1 / 60, t, t === 0, task === 'printCloth' ? bench.work : undefined);
       },
@@ -96,7 +104,8 @@ export async function residentStudy(name: string, scene: World, from: string) {
         const parcel = step === 'deliver' || step === 'unload';
         top.visible = step === 'stir';
         bar.visible = step === 'order' || step === 'toast' || step === 'drink';
-        poseClip(body, index, t - at, t, last !== index && step !== 'unload' && step !== 'toast' && step !== 'drink', duration);
+        poseClip(body, index, t - at, t, last !== index && step !== 'unload' && step !== 'toast' && step !== 'drink',
+          duration);
         last = index;
         if (parcel) body.bundle.getWorldPosition(focus).y += 0.15;
         else focus.set(-0.055, bar.visible ? (child ? 1.04 : 1.31) : top.visible ? 1.05 : j.root.scale.x * 1.18, 0.29);
@@ -124,7 +133,10 @@ export async function residentStudy(name: string, scene: World, from: string) {
         (s ? j.handR : j.handL).getWorldPosition(hand);
         (s ? j.shoulderR : j.shoulderL).getWorldPosition(shoulder);
         const d = hand.distanceTo(previous[s]);
-        if (!fresh && d > jump) { jump = d; when = t; }
+        if (!fresh && d > jump) {
+          jump = d;
+          when = t;
+        }
         if (!fresh) jumps.set(task, Math.max(jumps.get(task) ?? 0, d));
         if (task !== 'drink' && hand.y - shoulder.y > highest) {
           highest = hand.y - shoulder.y;
@@ -136,8 +148,11 @@ export async function residentStudy(name: string, scene: World, from: string) {
     },
     read() {
       if (last < 0 || !Number.isFinite(highest + jump)) throw new Error('Missing resident poses');
-      if (jump > 0.055) throw new Error('Sudden wrist movement of ' + (100 * jump).toFixed(1) + ' cm at ' + when.toFixed(2) + ' s');
-      return [`Largest wrist step ${(100 * jump).toFixed(1)} cm at ${when.toFixed(2)} s, highest wrist relative to shoulder outside sip ${(100 * highest).toFixed(1)} cm at ${highAt.toFixed(2)} s`,
+      if (jump > 0.055) throw new Error('Sudden wrist movement of ' + (100 * jump).toFixed(1) + ' cm at '
+        + when.toFixed(2) + ' s');
+      return [`Largest wrist step ${(100 * jump).toFixed(1)} cm at ${when.toFixed(2)} s, `
+        + `highest wrist relative to shoulder outside sip `
+          + `${(100 * highest).toFixed(1)} cm at ${highAt.toFixed(2)} s`,
         [...jumps].map(([name, d]) => name + ' ' + (d * 100).toFixed(1)).join(', ') + ' cm per frame'];
     },
   };

@@ -17,7 +17,8 @@ test('the farm households have distinct doors and a clear lane by the windmill',
   const { MILL } = await server.ssrLoadModule('/src/data/windmill.ts');
   const { FARM_WAYS } = await server.ssrLoadModule('/src/data/littleWood.ts');
   const { inRiver, FOOTBRIDGE } = await server.ssrLoadModule('/src/world/villageLand.ts');
-  const { builtOf, gapBetween, walkwaysWide, WALKWAY } = await server.ssrLoadModule('/tools/lab/page/villageWalkways.ts');
+  const { builtOf, gapBetween, walkwaysWide,
+    WALKWAY } = await server.ssrLoadModule('/tools/lab/page/villageWalkways.ts');
   // A count of ten still passes when two households trade places or a child gets the adult's bed.
   const expected = {
     apiary: [2, 'Honeycomb Cottage', 'fenn', 'ena'],

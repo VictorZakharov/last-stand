@@ -1,5 +1,5 @@
 // A resident is one model reparented at the door, never two independently ticking figures.
-import { choreSound, remark, silenceNeighbours, updateRemark } from '../audio/neighbourSpeech';
+import { bedSounds, choreSound, remark, silenceNeighbours, updateRemark } from '../audio/neighbourSpeech';
 import type { RoomId } from '../data/houses';
 import { HOMES, STREETS } from '../data/neighbours';
 import type { Remark, Resident } from '../data/neighbourTalk';
@@ -10,6 +10,7 @@ import { moveDoors } from './neighbourDoors';
 import { makeNeighbour, type Neighbour } from './neighbourModel';
 import { flowerpot, type Flowerpot } from './neighbourPlants';
 import { moveNeighbour } from './neighbourMotion';
+import { dogHead, invitation } from './dogGreeting';
 import { LIFT_HOOP, SEAM } from './embroidery';
 import { WAX_BEAT } from './candleBench';
 import { THROW_BEAT } from './potterWheel';
@@ -138,6 +139,8 @@ export function neighbourhood(pause: () => Promise<void>) {
 
   const open = new Map<RoomId, number>();
   const update = (group: Node | undefined, room: RoomId | null, dt: number, hour: number) => {
+    invitation.who = undefined;
+    invitation.contact = 0;
     if (scene !== group) {
       silenceNeighbours();
       previous.clear();
@@ -179,6 +182,20 @@ export function neighbourhood(pause: () => Promise<void>) {
       const body = bodies.get(e.id);
       if (!body) { request(e.id); continue; }
       const root = body.j.root;
+      if (e.visitDog !== undefined) {
+        invitation.who = e.id;
+        invitation.time = e.visitDog;
+        if (e.visitDog >= 0) {
+          const head = dogHead();
+          const ready = head && (e.at < 4.5 || body.affection > 0);
+          body.affection = Math.max(0, Math.min(1, body.affection + dt * (ready ? 0.91 : -1.94)));
+          if (body.affection) {
+            e.task = 'scratch';
+            e.petHead = head ?? undefined;
+            invitation.contact = body.affection;
+          }
+        } else body.affection = 0;
+      } else body.affection = 0;
       if (e.partner) {
         const peer = day(home, member ? 0 : 1, time, room, hour);
         if (!peer || peer.bed || !bodies.has(e.partner) || Math.hypot(peer.x - e.x, peer.z - e.z) > 2.4) {
@@ -207,12 +224,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       if (e.bed) {
         if (e.task === 'sleep') previous.delete(e.id);
         else {
-          if (old && !changed && distance < 6 && e.at - old.at < 0.25) {
-            const cloth = e.task === 'wake' ? 0.76 : 3.03;
-            const weight = e.task === 'wake' ? 3.88 : 0.94;
-            if (old.at < cloth && e.at >= cloth) choreSound(e.task, distance);
-            if (old.at < weight && e.at >= weight) choreSound(e.task, distance, 1);
-          }
+          if (old && !changed) bedSounds(e.task === 'wake', distance, old.at, e.at);
           previous.set(e.id, { task: e.task, at: e.at, distance, swing: 0 });
         }
         continue;
@@ -243,7 +255,7 @@ export function neighbourhood(pause: () => Promise<void>) {
           if (Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance, e.at);
         } else if (e.speed > 0.25 && (swing < 0) !== (old.swing < 0)) choreSound(e.task, distance);
       }
-      active.push({
+      if (e.task !== 'scratch') active.push({
         body, distance, task: e.task, changed, partner: e.partner, at: e.at, question: e.question,
         turn: Math.floor(time / 340) + e.id.charCodeAt(0),
         bump: distance < 0.71 && !!old && old.distance >= 0.71 && !e.door && e.task !== 'drink',

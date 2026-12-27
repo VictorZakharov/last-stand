@@ -49,13 +49,15 @@ const VIEWS: [string, number, number, number, number][] = [
 const SEEN: Record<AnimalKind, { size: number; ahead: number; face: number; near: number }> = {
   cat: { size: 1, ahead: 0.18, face: 0.36, near: 0.42 }, dog: { size: 1.95, ahead: 0.4, face: 0.68, near: 0.63 },
   goat: { size: 2.4, ahead: 0.46, face: 0.88, near: 0.71 }, hen: { size: 1.02, ahead: 0.1, face: 0.4, near: 0.62 },
-  rabbit: { size: 0.8, ahead: 0.12, face: 0.26, near: 0.4 }, rooster: { size: 1.35, ahead: 0.12, face: 0.58, near: 0.72 },
+  rabbit: { size: 0.8, ahead: 0.12, face: 0.26, near: 0.4 }, rooster: { size: 1.35, ahead: 0.12, face: 0.58,
+    near: 0.72 },
 };
 /** how much lower its face is held as it sits, lies, feeds or bows (a share of its height) */
 const LOWER: Record<string, number> = {
   washes: 0.1, lies: 0.4, stretches: 0.4, grazes: 0.85, sniffs: 0.8, pecks: 0.8, 'faces another': 0.15,
 };
-/** the most a planted foot may slide, of a cat's size (m), a joint's turning change in a frame (rad/s), and a hen's head
+/** the most a planted foot may slide, of a cat's size (m),
+ * a joint's turning change in a frame (rad/s), and a hen's head
  *  go as it's held (m) */
 const SLIDES = 0.008;
 const JOLTS = 18;
@@ -127,7 +129,8 @@ function walkRead(kind: AnimalKind, beast: Creature, problems: string[], canary:
   if (read.slides > SLIDES * size) say(`planted foot slides ${cm(read.slides)} (${read.where})`);
   if (read.floats > SLIDES * size) say(`planted foot is held ${cm(read.floats)} off the ground`);
   if (read.jolt > JOLTS) say(`joint jolts by ${read.jolt.toFixed(0)} rad/s in a frame (${read.jolts})`);
-  let text = `a planted foot slides ${cm(read.slides)} at most, the worst jolt ${read.jolt.toFixed(0)} rad/s (${read.jolts}), `
+  let text = `a planted foot slides ${cm(read.slides)} at most, `
+    + `the worst jolt ${read.jolt.toFixed(0)} rad/s (${read.jolts}), `
     + `${read.cadence.toFixed(1)} steps a second`;
   if (kind === 'hen' || kind === 'rooster') {
     if (Math.abs(read.throws - 1) > 0.15) say(`head is thrown ${read.throws.toFixed(2)} times a step`);

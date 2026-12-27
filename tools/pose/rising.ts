@@ -3,12 +3,14 @@ import { HOMES, STREETS } from '../../src/data/neighbours';
 import { bedtime, day, offsets, RISE_AT, SETTLE_AT } from '../../src/world/neighbourDay';
 import { roundedBox } from '../../src/engine/api/shapes/index.ts';
 import { part } from '../../src/entities/models/rig';
+import type { FarmBody } from '../../src/entities/models/farmWorker';
 import { makeNeighbour, type Neighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
 import { bedMotion, RISE } from '../../src/world/cottageBed';
 
-export function morningStudy(scene: World, b: Neighbour, evening = false) {
-  const k = b.j.root.scale.x, length = k < 0.8 ? 1.66 : 2.1;
+/** Follow a single resident from the pillow to the aisle or back again. */
+export function morningStudy(scene: World, b: Neighbour | FarmBody, evening = false) {
+  const k = ('joints' in b ? b.root : b.j.root).scale.x, length = k < 0.8 ? 1.66 : 2.1;
   const linen = new LitMaterial({ color: 0xb7794a }), cotton = new LitMaterial({ color: 0xeac287 });
   part(roundedBox(length, 0.3, 1, 5, 0.08), linen, scene, 0, 0.456, -0.45);
   part(roundedBox(0.44, 0.17, 0.74, 4, 0.07), cotton, scene, 0.32 - length / 2, 0.631, -0.45);
@@ -17,6 +19,12 @@ export function morningStudy(scene: World, b: Neighbour, evening = false) {
       { at: evening ? 4.7 : 4.91, step: evening ? 'sleep' : 'stand' }],
     pose(t: number) {
       const bed = bedMotion(evening ? RISE - t : t, -1, k);
+      if ('joints' in b) {
+        b.root.position.set(1.61 * k - 0.73 + bed.along, bed.lift, -0.45 - bed.across);
+        b.root.rotation.y = Math.PI / 2 + bed.yaw;
+        b.sleep(t, bed, 1 / 60);
+        return;
+      }
       moveNeighbour(b, { id: b.id, task: evening ? 'settle' : 'wake', at: t, duration: RISE, bed,
         x: 1.61 * k - (k < 0.8 ? 0.51 : 0.73) + bed.along, z: -0.45 - bed.across,
         facing: Math.PI / 2 + bed.yaw, lift: bed.lift, speed: 0, seat: false }, 1 / 60, t, false);
@@ -61,7 +69,8 @@ export async function bedStudy(scene: World, only?: string) {
       }
       if (tasks.join(' ') !== (down ? 'walk settle sleep' : 'sleep wake walk')) errors.push(id + ' ' + tasks.join(' '));
     }
-    rows.push(id + ' max mm/frame ' + peaks.map((v, k) => Math.round(v * 1000) + (v > 0.08 ? ' @' + times[k] : '')).join(' '));
+    rows.push(id + ' max mm/frame ' + peaks.map((v, k) => Math.round(v * 1000) + (v > 0.08 ? ' @' + times[k]
+      : '')).join(' '));
     if (peaks.some((v, k) => v > (k < 2 ? 0.064 : 0.097))) errors.push(id + ' discontinuity');
     j.root.removeFromParent();
   }

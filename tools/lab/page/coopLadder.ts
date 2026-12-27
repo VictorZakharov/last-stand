@@ -28,6 +28,7 @@ export function coopUseLadder(_lab: Lab, { index, down = false }: { index: numbe
 /** Where this game's hero is on a ladder, and his partner's copy (its body's height, m). */
 export interface LadderSeen { climbing: boolean; y: number; partner: { onLadder: boolean; y: number } | null }
 
+/** Read the climber’s position on this player’s copy of the ladder. */
 export function coopLadderSeen(): LadderSeen {
   const partner = G.players.find((p) => !p.local);
   const height = (p: typeof G.player): number => p.ladder?.y ?? p.obj.position.y;

@@ -116,7 +116,8 @@ export function tileOf(view: string, canvas: Canvas, jpegQuality?: number): Tile
   picture.width = width;
   picture.height = height;
   picture.getContext('2d')!.putImageData(image, 0, 0);
-  return { view, png: jpegQuality ? picture.toDataURL('image/jpeg', jpegQuality) : picture.toDataURL('image/png'), width, height };
+  return { view, png: jpegQuality ? picture.toDataURL('image/jpeg', jpegQuality) : picture.toDataURL('image/png'),
+    width, height };
 }
 
 /** The gems under `tip` that glow (a physical material with a glow of its own, not a glow alone as the crystal's

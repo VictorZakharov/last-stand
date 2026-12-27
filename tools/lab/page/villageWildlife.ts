@@ -11,6 +11,7 @@ import { showOverlays, showPanels } from '../../../src/core/renderer';
 import { goTo } from '../../../src/game/village';
 import { frameOf } from './villageFilm';
 
+/** Exercise the rabbit retreat, burrow and flock reactions to a running hero. */
 export async function wildlife(lab: Lab, film: boolean, canary: boolean, things: string[]): Promise<Report> {
   const tile = { width: 768, height: 432, quality: 0.9 };
   const moments: Pictured[] = [], lines: string[] = [], problems: string[] = [];
@@ -19,7 +20,8 @@ export async function wildlife(lab: Lab, film: boolean, canary: boolean, things:
     const png = frameOf(lab, { eye, at }, tile);
     moments.push({ label: label + '-' + moments.length, tiles: [{ ...tile, view: 'screen', png }], notes: [] });
   };
-  const rabbit = animalsNow().find(a => a.animal.kind === 'rabbit'), hens = animalsNow().filter(a => a.animal.kind === 'hen');
+  const rabbit = animalsNow().find(a => a.animal.kind === 'rabbit'), hens = animalsNow().filter(a => a.animal.kind ===
+    'hen');
   if (!rabbit || hens.length !== 3) throw new Error('Expected one rabbit and three hens on the ground');
   const wasVisible = G.player.obj.visible;
   const reset = (): void => {
@@ -61,12 +63,14 @@ export async function wildlife(lab: Lab, film: boolean, canary: boolean, things:
         if (film || !stories.has(stage)) snap('retreat', point(2.92, -2.16, 0.77), point(1.29, 0, 0.23));
         stories.add(stage);
       }
-      if (root.visible || rabbit.bout !== 'hid' || !atArch || !peak) problems.push('No visible rabbit entering the tunnel and hiding');
+      if (root.visible || rabbit.bout !== 'hid' || !atArch
+        || !peak) problems.push('No visible rabbit entering the tunnel and hiding');
       const hitsBank = (drift: number) => drift > 0.07;
       if (hitsBank(lateral)) problems.push('Rabbit cut through the bank');
       if (canary && !hitsBank(lateral + 0.3)) problems.push('Missed the bank canary');
       if (peak > 0.35 || worstStep > 0.18) problems.push('Rabbit struck the arch or jumped across the entrance');
-      lines.push(`Entry in ${atArch} samples. Side drift ${lateral.toFixed(3)} m, ear height ${peak.toFixed(3)} m, step ${worstStep.toFixed(3)} m.`);
+      lines.push(`Entry in ${atArch} samples. Side drift ${lateral.toFixed(3)} m, `
+        + `ear height ${peak.toFixed(3)} m, step ${worstStep.toFixed(3)} m.`);
       G.player.place(point(9, 0, 0), BURROW.faces + Math.PI);
       // Advance through only the unobservable wait.
       for (let f = 0; f < 1440 && !root.visible; f += 6) await lab.step(6);
@@ -103,10 +107,13 @@ export async function wildlife(lab: Lab, film: boolean, canary: boolean, things:
           rise = Math.max(rise, p.y - groundHeight(p.x, p.z));
           if (a.bout === 'aside' && a.pace === 2 && a.beast.root.visible && !flights.has(k)) flights.set(k, gap);
         });
-        if (film || [6, 58, 110].includes(f)) snap('scatter', new Vec3(x - 4.58, 2.12, z + 3.7), new Vec3(x + 0.08, 0.54, z + 0.89));
+        if (film || [6, 58, 110].includes(f)) snap('scatter', new Vec3(x - 4.58, 2.12, z + 3.7), new Vec3(x + 0.08,
+          0.54, z + 0.89));
       }
-      lines.push(`Hens turned at ${[...flights.values()].map(d => d.toFixed(2)).join(', ')} m. Nearest boot ${clear.toFixed(2)} m, highest bound ${rise.toFixed(2)} m.`);
-      const missed = (observed: Map<number, number>) => observed.size !== hens.length || Math.min(...observed.values()) < 2.45;
+      lines.push(`Hens turned at ${[...flights.values()].map(d => d.toFixed(2)).join(', ')} m. `
+        + `Nearest boot ${clear.toFixed(2)} m, highest bound ${rise.toFixed(2)} m.`);
+      const missed = (observed: Map<number, number>) => observed.size !== hens.length
+        || Math.min(...observed.values()) < 2.45;
       if (missed(flights)) problems.push('Chickens missed the approaching player');
       if (canary) {
         const late = new Map(flights);

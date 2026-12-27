@@ -1,4 +1,5 @@
-// `lab village --only arrowsStayInYard`: an arrow loosed at each thing of the training yard stands in it (from Kenneth's
+// `lab village --only arrowsStayInYard`: an arrow loosed at each thing of the training yard stands in it (from
+// Kenneth's
 // play: "arrows don't stay on something, shields in training yard on some things, fence for example, arrow should
 // stay"). The fence held every flight 8 cm short of its own wood, so an arrow at a rail, a post or a hung shield was
 // gone there. One between the rails or over them flies on and stands in what's beyond (from Victor's: "no arrows
