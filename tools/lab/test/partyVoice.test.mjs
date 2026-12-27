@@ -48,7 +48,10 @@ function party(t, server = { urls: 'turns:relay.invalid' }) {
   };
   globalThis.RTCPeerConnection = class {
     iceGatheringState = 'complete';
-    constructor(options) { this.options = options; peers.push(this); }
+    constructor(options) {
+      this.options = options;
+      peers.push(this);
+    }
     addTrack(audio) { this.track = audio; }
     async setLocalDescription() { this.localDescription = { type: 'offer', sdp: 'candidate typ relay' }; }
     close() { this.closed = true; }
@@ -57,7 +60,10 @@ function party(t, server = { urls: 'turns:relay.invalid' }) {
     getUserMedia: options => new Promise(resolve => requests.push({ options, grant: () => resolve(stream) })),
   } });
   t.after(stopVoice);
-  return { link, track, sent, peers, sources, requests, playback, members, command: text => voiceCommand(text, link, members) };
+  return {
+    link, track, sent, peers, sources, requests, playback, members,
+    command: text => voiceCommand(text, link, members),
+  };
 }
 
 test('no TURN ticket means no mic request', async t => {

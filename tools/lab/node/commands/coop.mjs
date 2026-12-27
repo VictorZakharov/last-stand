@@ -31,8 +31,8 @@ export default {
           'throws', 'wave', 'ping',
         'down-touch',
         'chess', 'chess-chair', 'chess-drag',
-        'chat', 'chat-keys', 'voice', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'duel-feint',
-          'emotes', 'ends', 'houses', 'castle', 'outline', 'seats',
+        'chat', 'chat-keys', 'voice', 'afk', 'colours', 'floor-pick', 'ghosts',
+        'duel', 'duel-damage', 'duel-feint', 'emotes', 'ends', 'houses', 'castle', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',
         'inspect',
@@ -190,7 +190,9 @@ export default {
     if (holdVoice && (scenarios?.length !== 1 || scenarios[0] !== 'voice' || canary)) {
       throw new Error('coop --voice-hold needs --scenarios voice without a canary');
     }
-    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, holdVoice, profiled: options.profiled });
+    return runCoop(side, {
+      scenarios, ping, jitter, party, canary, pictures, film, holdVoice, profiled: options.profiled,
+    });
   },
   textOf: asText,
   problemsOf: problemsIn,

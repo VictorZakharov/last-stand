@@ -28,7 +28,10 @@ async function prepare(page, ice) {
     oscillator.connect(output);
     oscillator.start();
     let calls = 0;
-    navigator.mediaDevices.getUserMedia = async () => { calls++; return output.stream; };
+    navigator.mediaDevices.getUserMedia = async () => {
+      calls++;
+      return output.stream;
+    };
     // Route the receiving end to a silent sink and measure the signal there, after the game mute.
     let level;
     window.AudioContext = class extends Native {
@@ -42,7 +45,10 @@ async function prepare(page, ice) {
     };
     const link = {
       self: selfId(), voice: async () => server,
-      send: (_, data, to) => { events.push(data.kind); sendTavern(data, to); },
+      send: (_, data, to) => {
+        events.push(data.kind);
+        sendTavern(data, to);
+      },
     };
     const track = output.stream.getAudioTracks()[0];
     window.voiceLab = {
@@ -64,7 +70,9 @@ async function prepare(page, ice) {
         const values = new Float32Array(512);
         level?.getFloatTimeDomainData(values);
         const peak = level?.context.state === 'running' ? Math.max(...values.map(Math.abs)) : 0;
-        return { status: voiceStatus(), peak, calls, enabled: track.enabled, ended: track.readyState === 'ended', events };
+        return {
+          status: voiceStatus(), peak, calls, enabled: track.enabled, ended: track.readyState === 'ended', events,
+        };
       },
       async close() {
         stopVoice();
@@ -148,14 +156,17 @@ async function fitVoice(pair, lines) {
         if (buttons.length !== 3) throw new Error('Expected mic, partner and leave');
         for (const [i, b] of boxes.entries()) {
           const bad = b.left < 0 || b.top < 0 || b.right > width || b.bottom > height;
-          const overlaps = boxes.some((r, j) => j !== i && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top);
+          const overlaps = boxes.some((r, j) =>
+            j !== i && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top);
           if (bad || overlaps || Math.min(b.width, b.height) < (touch ? 43 : 1)) {
-            throw new Error('Voice layout ' + width + 'x' + height + ' ' + buttons[i].dataset.voice + ' ' + JSON.stringify(b));
+            throw new Error('Voice layout ' + width + 'x' + height + ' ' + buttons[i].dataset.voice
+              + ' ' + JSON.stringify(b));
           }
         }
         return Math.round(Math.min(...boxes.map(b => Math.min(b.width, b.height))));
       }, { width, height, ratio, touch });
-      lines.push('Voice ' + width + 'x' + height + '@' + ratio + (touch ? ' touch' : '') + ' fits, smallest target ' + size + ' px');
+      lines.push('Voice ' + width + 'x' + height + '@' + ratio + (touch ? ' touch' : '')
+        + ' fits, smallest target ' + size + ' px');
     }
     await pair.picture('voice-phone');
     await press(page, 'mic', true);
@@ -180,6 +191,7 @@ async function fitVoice(pair, lines) {
   }
 }
 
+/** Check two-way audio, mute and leave with synthetic microphones and a local TURN relay. */
 export async function voice(pair, lines, { pictures, canary, holdVoice }) {
   const port = randomInt(20000, 32000);
   const credential = randomBytes(20).toString('hex');
@@ -216,7 +228,9 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
   try {
     const [ready] = await once(worker, 'message', { signal: AbortSignal.timeout(4000) });
     if (ready !== 'ready') throw new Error('Local TURN did not start');
-    await Promise.all(pages.map(page => prepare(page, { urls: 'turn:127.0.0.1:' + port, username: 'lab', credential })));
+    await Promise.all(pages.map(page => prepare(page, {
+      urls: 'turn:127.0.0.1:' + port, username: 'lab', credential,
+    })));
     await press(host, 'mic');
     if (!await check('Unconfigured link', (a, b) => !a.calls && !b.calls && !a.status && !b.status)) {
       return ['unconfigured link opened a microphone'];
@@ -264,7 +278,8 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
         const states = await read();
         if (!both(...states)) {
           lines.push('Lost audio after ' + (Date.now() - started) + ' ms ' + JSON.stringify(states));
-          lines.push(JSON.stringify(await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.stats())))));
+          lines.push(JSON.stringify(await Promise.all(pages.map(page =>
+            page.evaluate(() => window.voiceLab.stats())))));
           return ['interrupted voice'];
         }
         samples++;
@@ -273,7 +288,9 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
     }
     if (!await check('Still connected before leaving', both)) return ['lost audio before leave'];
     await press(host, 'leave');
-    if (!await check('Leave', (a, b) => a.ended && !a.status && !b.ended && quiet(a) && quiet(b))) return ['leave failed'];
+    if (!await check('Leave', (a, b) => a.ended && !a.status && !b.ended && quiet(a) && quiet(b))) {
+      return ['leave failed'];
+    }
     await film();
     await press(guest, 'leave', pictures);
     if (!await check('Both stopped', (a, b) => a.ended && b.ended && !b.status)) return ['guest mic still live'];
