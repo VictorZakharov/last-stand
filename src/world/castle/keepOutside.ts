@@ -15,9 +15,11 @@ import { buttress, chimneyBreast, gallery, oriel, steppedGable, tourelle } from 
 import { barred, greatWindow, mullioned, twinWindow } from './keepWindows';
 import { PORTAL, portal } from './greatDoor';
 import { board, fine, framed, frieze, SECTIONS, stud, trim, turned } from './joinery';
+import { keepCut } from './keepCut';
 import { keepRoof } from './keepRoof';
 import type { CastleMats } from './mats';
-import { boxed, cuttable, kept, meetBox, meetDrum, rounded, slabbed, type Cut, type Raising } from './raising';
+import { boxed, cuttable, kept, meetBox, meetDrum, ringWall, rounded, slabbed, type Cut, type Raising } from './raising';
+import { openedAtHatch } from './roofHatch';
 import { meetRoof, roofWalk } from './roofWalk';
 import { spout } from './spout';
 import { archLine, moulded } from './stonework';
@@ -234,7 +236,9 @@ function turret(raising: Raising, keep: Node, up: Node, foot: Node, sx: -1 | 1, 
   for (const y of STRINGS) band(node, mats, r, y, 0.1, 0.2);
   for (const y of [2.6, 11.9]) for (const off of [-0.95, 0, 0.95]) loop(framed(node, 0, 0, 0, out + off), mats, 0, y, r + (y < 4 ? 0.0 : -0.008));
   put(foot, drumStones(r + 0.36, r + 0.36, FOOT - 0.05), mats.wall, x, FOOT / 2 - 0.025, z);
-  put(foot, drumStones(r + 0.03, r + 0.4, 0.24), mats.trim, x, FOOT + 0.06, z);
+  // (open in its middle: shut, the tower cut away was a pale disc on the ground)
+  put(foot, ringWall(r - 0.4, r + 0.36, FOOT - 0.05, FOOT + 0.06), mats.trim, x, 0, z);
+  put(foot, drumStones(r + 0.03, r + 0.36, 0.12, 28, true), mats.trim, x, FOOT + 0.12, z);
   meetDrum(raising, 'castle keep turret', KEEP.x + x, KEEP.z + z, r + 0.36, KEEP_ROOF + 2.6, false);
 }
 
@@ -257,12 +261,13 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
     board(side, half * 2 + 0.88, 0.06, 0.45, 0, FOOT - 0.1, 0.226, mats.trim, { ease: 0.012, texel: TEXEL });
   }
   slabbed(foot, mats, shapes.plane(HALF * 2, DEEP * 2), 0, FOOT - 0.028, 0);
+  keepCut(foot, mats, FOOT);
   frontSteps(raising);
   // --- what's cut away with him behind it ---
   // Leave room behind the arch for the open leaves and a spearman. The keep's
   // playable interior remains a separate place, reached at the usual threshold.
   const { half, height, depth } = FRONT.passage;
-  block(up, HALF * 2, HIGH - FOOT, DEEP * 2 - depth, 0, FOOT, -depth / 2, mats.keep);
+  openedAtHatch(block(up, HALF * 2, HIGH - FOOT, DEEP * 2 - depth, 0, FOOT, -depth / 2, mats.keep));
   const middle = DEEP - depth / 2;
   for (const side of [-1, 1]) {
     block(up, HALF - half, height, depth, side * (HALF + half) / 2, FOOT, middle, mats.keep);
@@ -296,7 +301,7 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
     }
     yield;
   }
-  block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep);
+  openedAtHatch(block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep));
   // --- the front's middle: a gable between two turrets, over the walk ---
   const middleWide = MIDDLE.turret + 1.1;
   const gable = framed(risen(raising, cut, 'castle keep gable', boxed(-middleWide, middleWide, DEEP - 0.9, DEEP + 1.1), 5.5), 0, 0, DEEP);

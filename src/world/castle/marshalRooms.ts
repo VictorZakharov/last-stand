@@ -70,7 +70,7 @@ export function bedchamber(yard: Yard, shell: FloorShell): void {
   passed(yard, 'the middle carpet', 10.4, 6.4, 0, (node) => rug(node, mats, 0, 0, 3.2, 2.2, 'indigo'));
   // --- where she sat with whoever came, a book open on it still ---
   stood(yard, "the callers' settle", west, 10.75, EAST, (node) => settle(node, mats, 1.7, mats.crimson));
-  stood(yard, "the callers' table", west + 1.45, 10.75, 0, (node) => {
+  stood(yard, "the callers' table", west + 0.62, 9.3, 0, (node) => {
     roundTable(node, mats, 0.46, 0.7);
     openBook(node, mats, 0.34, 0.24, -0.06, 0.7, 0.06, 0.4);
     chamberstick(node, mats, 0.2, 0.7, -0.2, 0.13);

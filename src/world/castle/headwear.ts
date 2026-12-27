@@ -103,8 +103,8 @@ export function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void
   }
 }
 
-/** A closed helm on the head's joint, its mail down into the collar, a plume if he has one. */
-export function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['helm']>): void {
+/** A closed helm on the head's joint, its mail (or a `quilted` coif) down into the collar, a plume if he has one. */
+export function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['helm']>, quilted = false): void {
   const helm = [[0.098, -0.012], [0.106, 0.03], [0.112, 0.09], [0.115, 0.14], [0.106, 0.19], [0.078, 0.235], [0.036, 0.268], [0, 0.284]];
   dress.add(shapes.lathe(helm.map(([r, y]) => new Vec2(r, y)), 28).scale(0.92, 1, 1.12), plate, j.head, 'metal');
   // A hinged visor with a recessed eye band, a rolled lip and two banks of vents.
@@ -156,8 +156,8 @@ export function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable
     dress.add(shapes.torus(0.104 + 0.004 * i, 0.006, 4, 24).rotateX(Math.PI / 2)
       .translate(0, y, 0), i === 3 ? rim : 0x526070, j.head, 'metal');
   }
-  dress.add(shapes.lathe(drape.map(([r, y]) => new Vec2(r, y)), 28).scale(1.05, 1, 0.98), plume ? MAIL : 0x525862, j.head,
-    'metal', (at, by) => {
+  dress.add(shapes.lathe(drape.map(([r, y]) => new Vec2(r, y)), 28).scale(1.05, 1, 0.98), quilted ? 0x7d6845 : plume ? MAIL : 0x525862, j.head,
+    quilted ? 'cloth' : 'metal', (at, by) => {
       const share = smooth(1.42, 1.56, at.y);
       by(j.head, share);
       by(j.chest, 1 - share);

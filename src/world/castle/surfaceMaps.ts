@@ -56,8 +56,8 @@ export function surface(kind: Surface): CanvasTexture {
   if (pending && !finished && WARD_PAINT.includes(kind)) waiting.set(kind, fill);
   else fill(ready.get(kind));
   ready.delete(kind);
-  if (kind !== 'lancets') map.wrapS = map.wrapT = RepeatWrapping;
-  if (kind === 'velvet') map.anisotropy = 8;
+  if (kind !== 'lancets' && kind !== 'rose') map.wrapS = map.wrapT = RepeatWrapping;
+  if (kind === 'straw' || kind === 'velvet') map.anisotropy = 8;
   map.colorSpace = SRGBColorSpace;
   painted.set(kind, map);
   return map;

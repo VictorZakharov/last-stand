@@ -110,7 +110,7 @@ export function* castellanChamber(yard: Yard, shell: Shell): Generator<void> {
   stood(yard, 'window seat', east, -1.2, WEST, (node) => windowSeat(node, mats));
   // --- her bed, its head to the south wall ---
   yield;
-  stood(yard, "the castellan's bed", 12.1, south - 1.22, NORTH, (node) => greatBed(node, mats));
+  stood(yard, "the castellan's bed", 12.1, south - 1.22, NORTH, (node) => greatBed(node, mats, true));
   stood(yard, 'her chest', 12.1, south - 2.72, NORTH, (node) => chest(node, mats, 0, 0, 1.15));
   yield;
   stood(yard, 'bedside table', 13.55, south - 0.36, 0, (node) => {

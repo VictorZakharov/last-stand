@@ -129,7 +129,7 @@ export function ridersTrunk(node: Node, mats: CastleMats, number: number): void 
       return thrownOver(node, mats, 'red', 0.1);
     case 1:
       hideTrunk(node, mats);
-      return boots(node, mats, 0.56, 0.02, 0.38);
+      return boots(node, mats, 0.1, 0.36, 0.38);
     case 2:
       paintedCoffer(node, mats, mats.paintBlue);
       bookPile(node, mats, -0.16, top, 0, 2, number + 5);
@@ -143,7 +143,7 @@ export function ridersTrunk(node: Node, mats: CastleMats, number: number): void 
       return lute(framed(node, 0.02, top, 0.02, 1.35), mats);
     case 5:
       hideTrunk(node, mats);
-      return boots(node, mats, 0.56, 0.02, 0.34);
+      return boots(node, mats, -0.12, 0.36, 0.34);
     case 6:
       chest(node, mats, 0, 0, TRUNK.wide);
       return thrownOver(node, mats, 'blue', -0.09);

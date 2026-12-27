@@ -7,17 +7,16 @@ import { HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import { KEEP_PLAN, KEEP_ROOMS } from '../../data/castleRooms';
 import { ARCHES, CUT } from '../../data/castleStairs';
 import { Color, LitMaterial, Node } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
-import { TAU } from '../../util';
 import type { KeepOff } from './balustrade';
-import { leadedGlass } from './glass';
+import { leadedGlass, roseWindow } from './glass';
 import { ceilings } from './hallRoof';
 import { innerWalls, put, type InnerNodes, type Solid } from './innerWalls';
 import { board, panel, pull, SECTIONS, strap, trim } from './joinery';
 import { block } from './kit';
 import type { CastleMats } from './mats';
 import { outerWalls, SIDES, type CornerNode, type Side, type WindowAt } from './outerWalls';
+import { rose } from './roseGlass';
 import { dressWalls } from './roomWalls';
 import { doorCase } from './stonework';
 import { buildStorey } from './storey';
@@ -125,7 +124,7 @@ function kitchenDoor(face: Node, mats: CastleMats): void {
 }
 
 /** The outer walls with what's theirs alone: the string course round the kitchen, the two doors and the rose. */
-function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMaterial, stained: Stained, solids: Solid[]): Generator<void, Pick<Shell, 'sides' | 'corners'>> {
+function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMaterial, stained: LitMaterial, solids: Solid[]): Generator<void, Pick<Shell, 'sides' | 'corners'>> {
   const { x: halfX, thick } = INSIDE;
   const { sides, corners } = yield* outerWalls({
     group, mats, glass, solids, windows: windowsOf(mats),
@@ -147,41 +146,6 @@ function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMate
   return { sides, corners };
 }
 
-/** The rose window's glass: three colours and the lead between them. */
-type Stained = readonly LitMaterial[];
-
-/** The rose window over the way out, in the wall's inner face: a boss, eight petals and sixteen roundels in its ring, each cut
- *  through a plate of stone. (On a black ground it read as counters on a board.) */
-function rose(face: Node, y: number, mats: CastleMats, [blue, red, gold]: Stained): void {
-  const node = new Node();
-  node.position.set(0, y, 0);
-  face.add(node);
-  const pane = (r: number, x: number, up: number, z: number, material: LitMaterial): void => {
-    put(node, shapes.circle(r, 20), material, x, up, z).castShadow = false;
-  };
-  put(node, shapes.circle(1.3, 48), mats.trim, 0, 0, 0.02).castShadow = false;
-  put(node, shapes.torus(1.36, 0.12, 8, 48), mats.trim, 0, 0, 0.05);
-  put(node, shapes.torus(1.0, 0.03, 6, 40), mats.trim, 0, 0, 0.05);
-  put(node, shapes.torus(0.3, 0.035, 6, 24), mats.trim, 0, 0, 0.05);
-  pane(0.27, 0, 0, 0.04, gold);
-  for (let k = 0; k < 8; k++) {
-    const angle = (TAU * k) / 8;
-    pane(0.23, Math.cos(angle) * 0.66, Math.sin(angle) * 0.66, 0.035, k % 2 ? blue : red);
-    put(node, shapes.torus(0.235, 0.02, 5, 20), mats.trim, Math.cos(angle) * 0.66, Math.sin(angle) * 0.66, 0.045);
-  }
-  // (a small light in each corner the petals leave by the ring)
-  for (let k = 0; k < 8; k++) {
-    const angle = (TAU * (k + 0.5)) / 8;
-    pane(0.066, Math.cos(angle) * 0.87, Math.sin(angle) * 0.87, 0.035, gold);
-    put(node, shapes.torus(0.069, 0.012, 5, 12), mats.trim, Math.cos(angle) * 0.87, Math.sin(angle) * 0.87, 0.04);
-  }
-  for (let k = 0; k < 16; k++) {
-    const angle = (TAU * (k + 0.5)) / 16;
-    pane(0.105, Math.cos(angle) * 1.14, Math.sin(angle) * 1.14, 0.035, k % 2 ? gold : blue);
-    put(node, shapes.torus(0.108, 0.014, 5, 14), mats.trim, Math.cos(angle) * 1.14, Math.sin(angle) * 1.14, 0.04);
-  }
-}
-
 /** The nodes of a floor's inner walls: the hall's west and east ones, and what's between the rooms. */
 function besideHall(group: Node, name: string): InnerNodes {
   const nodeOf = (which: string): Node => {
@@ -201,9 +165,8 @@ function besideHall(group: Node, name: string): InnerNodes {
 
 /** The keep's shell built under `group`; what stands on its floor told in `obstacles`. */
 export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]): Generator<void, Shell> {
-  const pane = (day: number): Shell['glass'][number] =>
-    ({ material: new LitMaterial({ color: 0x20242c, roughness: 0.4 }), day: new Color(day) });
-  const stained = [0x3f74ff, 0xff3a2c, 0xffb43a].map(pane);
+  // (more glass than the lancets have about it, and dyed deeper: at theirs it was dim)
+  const stained: Shell['glass'][number] = { material: roseWindow(), day: new Color(0xfff4e1).multiplyScalar(1.6) };
   const clear: Shell['glass'][number] = { material: leadedGlass(), day: new Color(0xfff4e1) };
   const solids: Shell['solids'] = [];
   floors(group, mats);
@@ -211,7 +174,7 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   storey.name = 'keep upper floor';
   group.add(storey);
   yield;
-  const { sides, corners } = yield* keepsWalls(group, storey, mats, clear.material, stained.map(({ material }) => material), solids);
+  const { sides, corners } = yield* keepsWalls(group, storey, mats, clear.material, stained.material, solids);
   const layers: InnerNodes[] = [];
   for (const up of [false, true]) {
     yield;
@@ -228,7 +191,7 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ...Object.values(above), storey, ceiling]) {
     node.userData.mergeApart = true;
   }
-  const shell: Shell = { sides, corners, inner, above, storey, ceiling, glass: [clear, ...stained], solids, offs };
+  const shell: Shell = { sides, corners, inner, above, storey, ceiling, glass: [clear, stained], solids, offs };
   yield;
   yield* dressWalls(shell, group, mats);
   return shell;

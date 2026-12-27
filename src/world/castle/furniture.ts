@@ -8,7 +8,6 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { openBook } from './bound';
 import { coverlet, pillow, ticking } from './bedding';
-import { boots } from './clothing';
 import { roundMoulding } from './eased';
 import {
   board, boss, crest, cushion, fine, framed, frieze, padded, panel, pull, raked, relief, roundFrieze, SECTIONS, strap, stud, trim,
@@ -176,10 +175,21 @@ export function chestLid(box: Node, mats: CastleMats, wide: number, deep: number
   trim(box, SECTIONS.rail, wide - 0.03, deep - 0.02, 0.02, 0.028, 0, high - 0.008, -deep / 2 + 0.01, mats.timber, false);
 }
 
+/** The back of what stands against a wall, framed up: stiles and rails about its boards, the wall's face at z = 0. From above, the wall
+ *  cut away, it's what's seen of a piece by a south one, and a bare board there read as cardboard. */
+function framedBack(node: Node, mats: CastleMats, wide: number, low: number, high: number): void {
+  const bays = Math.max(2, Math.round(wide / 0.6));
+  for (let k = 0; k <= bays; k++) board(node, 0.075, high, 0.012, (k / bays - 0.5) * (wide - 0.075), low, 0.0065, mats.timber, { ease: 0.003 });
+  for (const y of [low, low + high - 0.08]) board(node, wide - 0.02, 0.08, 0.01, 0, y, 0.0075, mats.timber, { ease: 0.003 });
+}
+
 /** A tall press against a wall: two carved doors over two drawers, turned columns at its corners, a vine under its cornice. */
 export function press(node: Node, mats: CastleMats, wide: number, high: number, deep = 0.55): void {
   const [inner, front] = [wide - 0.08, deep - 0.05];
-  board(node, inner, high - 0.1, front, 0, 0.05, front / 2, mats.timber);
+  board(node, inner, high - 0.1, front - 0.012, 0, 0.05, front / 2 + 0.006, mats.planks);
+  framedBack(node, mats, inner, 0.05, high - 0.1);
+  // (its top boarded within the cornice)
+  for (let k = 0; k < 3; k++) fine(board(node, inner - 0.02, 0.014, front / 3 - 0.006, 0, high - 0.05, ((k + 0.5) * front) / 3, mats.planks, { ease: 0.003 }));
   trim(node, SECTIONS.foot, inner, front, 0.045, 0.12, 0, 0, 0, mats.timber);
   trim(node, SECTIONS.cornice, inner, front, 0.085, 0.15, 0, high - 0.15, 0, mats.timber);
   frieze(node, mats, 'vine', inner - 0.02, 0.1, 0, high - 0.215, front);
@@ -207,9 +217,9 @@ export function press(node: Node, mats: CastleMats, wide: number, high: number, 
   }
 }
 
-/** A bed for one, its head to -z, made up under `cover`; its rider's boots by it where `shod`; the hero's to lie on unless it's `kept`. */
-export function cot(node: Node, mats: CastleMats, cover: Woven, shod = false, kept = false): void {
-  if (!kept) rest(node, { kind: 'bed', height: 0.545 });
+/** A bed for one, its head to -z, made up under `cover`; the hero's to lie on unless it's `kept`. */
+export function cot(node: Node, mats: CastleMats, cover: Woven, kept = false): void {
+  if (!kept) rest(node, { kind: 'bed', height: 0.545, side: 0.46 });
   for (const side of [-1, 1]) {
     board(node, 0.045, 0.16, 1.9, side * 0.43, 0.24, 0, mats.timber);
     frieze(node, mats, 'braid', 1.8, 0.07, side * 0.4525, 0.32, 0, { turn: side * Math.PI / 2 });
@@ -229,7 +239,6 @@ export function cot(node: Node, mats: CastleMats, cover: Woven, shod = false, ke
   ticking(node, mats, 0.8, 0.16, 1.88, 0.36, 0);
   coverlet(node, mats, cover, 0.815, 0.53, 1.32, 0.29, 0.12);
   pillow(node, mats, 0.56, 0.13, 0.34, 0, 0.53, -0.74);
-  if (shod) boots(framed(node, 0.68, 0, 0.45, 1.1), mats, 0, 0, 0.3);
 }
 
 /** A lectern: a turned pillar on a stepped foot, a carved slope and an open book on it (read from +z). */
@@ -254,7 +263,8 @@ export function settle(node: Node, mats: CastleMats, wide: number, velvet: Paint
   board(node, wide - 0.06, 0.32, 0.36, 0, 0.1, 0.25, mats.timber);
   trim(node, SECTIONS.foot, wide - 0.04, 0.43, 0.03, 0.11, 0, 0, 0.005, mats.timber);
   board(node, wide + 0.04, 0.045, 0.47, 0, 0.42, 0.26, mats.planks);
-  board(node, wide - 0.02, 0.9, 0.03, 0, 0.44, 0.02, mats.timber);
+  board(node, wide - 0.02, 0.9, 0.023, 0, 0.44, 0.0235, mats.planks);
+  framedBack(node, mats, wide - 0.02, 0.44, 0.9);
   for (let k = 0; k < bays; k++) {
     const x = (k - (bays - 1) / 2) * bay;
     panel(node, mats, 'linen', bay, 0.56, x, 0.62, 0.035, { wide: 0.045 });

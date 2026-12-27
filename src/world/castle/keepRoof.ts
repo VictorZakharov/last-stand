@@ -10,6 +10,7 @@ import { board, fine, framed, SECTIONS, trim, turned } from './joinery';
 import { leadedWindow } from './glazing';
 import type { CastleMats } from './mats';
 import { slabbed } from './raising';
+import { openedAtHatch } from './roofHatch';
 import { slates } from './roofing';
 import { block, drumStones, put, TEXEL } from './wallwork';
 import { bent, logs, vessel } from './wares';
@@ -40,7 +41,12 @@ function dormer(node: Node, mats: CastleMats, x: number, glass: LitMaterial): vo
   const back = (y: number): number => (y / rise) * deep;
   block(one, 1.9, 2.0, 0.24, 0, 0.4, 0, mats.keep);
   for (const side of [-1, 1]) block(one, 0.16, 1.985, back(2.4) - 0.6, side * 0.866, 0.405, -(back(2.4) - 0.6) / 2, mats.planks);
-  leadedWindow(framed(one, 0, 0, 0.12), mats, 0, 0.95, 0.34, 0.85, glass, 8);
+  leadedWindow(framed(one, 0, 0, 0.12), mats, 0, 1.52, 0.34, 0.74, glass, 8);
+  // (dressed down over the slates before it, and up its foot)
+  const apron = framed(one, 0, (rise * (1.5 - 0.13)) / deep + 0.1, 0.13);
+  apron.rotation.x = Math.atan2(rise, deep);
+  board(apron, 2.06, 0.022, 0.34, 0, 0.055, 0.17, mats.lead, { ease: 0.006 });
+  board(one, 1.98, 0.2, 0.02, 0, (rise * 1.5) / deep, 0.128, mats.lead, { ease: 0.005 });
   const long = 3.4;
   for (const side of [-1, 1]) {
     const slope = framed(framed(one, 0, 3.3, 0.25, (side * Math.PI) / 2), 0, 0, 0);
@@ -101,7 +107,7 @@ function attic(node: Node, mats: CastleMats): void {
 /** The roof, all of it: its walk's flags and the beacon under `parent`, the slates and what stands among them under `over`. */
 export function keepRoof(parent: Node, over: Node, mats: CastleMats, glass: LitMaterial): void {
   const { half, deep, eaves, rise, z } = SLATED;
-  slabbed(parent, mats, shapes.plane(KEEP.half * 2 + 0.6, KEEP.deep * 2 + 0.6), 0, 0.002, 0);
+  openedAtHatch(slabbed(parent, mats, shapes.plane(KEEP.half * 2 + 0.6, KEEP.deep * 2 + 0.6), 0, 0.002, 0));
   const node = framed(over, 0, 0, z);
   // (its walls stay on the walk when the slates are left out from above: he sees what he walks round)
   block(framed(parent, 0, 0, z), half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);

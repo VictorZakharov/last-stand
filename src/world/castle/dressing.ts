@@ -82,7 +82,8 @@ function* lowerHall(yard: Yard): Generator<void> {
   yield;
   stood(yard, "the callers' settle", -HALL.half, z, EAST, (node) => settle(node, mats, 2.2, mats.crimson));
   yield;
-  stood(yard, "the callers' table", -4.35, z + 0.1, 0, (node) => {
+  // (a body's room between it and the settle, or he couldn't come to sit)
+  stood(yard, "the callers' table", -3.98, z + 0.1, 0, (node) => {
     roundTable(node, mats, 0.52, 0.72);
     jug(node, 0.05, 0.72, -0.16, mats.clay, 0.6, 1);
     for (const [x, along] of [[-0.24, 0.08], [0.2, 0.16]]) vessel(node, CUP, x, 0.72, along, mats.pewter, 12);
@@ -90,7 +91,7 @@ function* lowerHall(yard: Yard): Generator<void> {
     loaf(node, mats, 0.24, 0.72, -0.06, 0.5, 0.75);
   }, { one: true });
   yield;
-  for (const [x, along, turn] of [[-3.55, z - 0.35, 0.4], [-3.75, z + 1.0, 1.1]]) passed(yard, "a caller's stool", x, along, turn, (node) => stool(node, mats, 0, 0));
+  for (const [x, along, turn] of [[-3.16, z - 0.35, 0.4], [-3.4, z + 1.0, 1.1]]) passed(yard, "a caller's stool", x, along, turn, (node) => stool(node, mats, 0, 0));
   stood(yard, "the callers' arms", HALL.half, z, WEST, (node) => spearRack(node, mats, 2.0, 5));
   yield;
   passed(yard, "the waiting riders' rug", 3.75, z, EAST, (node) => rug(node, mats, 0, 0, 2.9, 1.8, 'indigo'));

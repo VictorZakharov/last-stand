@@ -11,6 +11,7 @@ import { curtain, valance } from './drapery';
 import { board, boss, crest, cushion, fine, framed, frieze, padded, relief, SECTIONS, stud, trim, turned } from './joinery';
 import { add, drum } from './kit';
 import type { CastleMats } from './mats';
+import { overhead } from './overhead';
 import { rest } from './rest';
 import { bent, BOWL, candle, casket, chamberstick, jug, rolls, sheetOf, vessel } from './wares';
 import { foldedUp, overAnEdge, wovenPatch } from './woollens';
@@ -19,9 +20,10 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 const HALF_PI = Math.PI / 2;
 
-/** The Marshal's bed, its head to -z: four carved posts, a tester with its valance, curtains drawn back, made up and turned down. */
-export function greatBed(node: Node, mats: CastleMats): void {
-  rest(node, { kind: 'bed', height: 0.7 });
+/** The Marshal's bed, its head to -z: four carved posts, a tester with its valance, curtains drawn back, made up and turned down;
+ *  the hero's to lie on unless it's `kept`. */
+export function greatBed(node: Node, mats: CastleMats, kept = false): void {
+  if (!kept) rest(node, { kind: 'bed', height: 0.7, side: 1.01 });
   const [half, long] = [0.95, 1.15];
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
@@ -50,13 +52,14 @@ export function greatBed(node: Node, mats: CastleMats): void {
   for (const turn of [0, Math.PI]) frieze(node, mats, 'arcade', 1.66, 0.25, 0, 0.5, long + (turn ? -0.03 : 0.03), { turn });
   crest(node, 1.7, 0.2, 0.06, 0, 0.69, long, mats.timber);
   // --- its tester: a cornice about a ceiling of blue with a gilt star, and the valance hung in it ---
-  board(node, half * 2 + 0.1, 0.05, long * 2 + 0.1, 0, 2.44, 0, mats.timber);
-  trim(node, SECTIONS.cornice, half * 2 + 0.1, long * 2 + 0.1, 0.09, 0.15, 0, 2.43, -long - 0.05, mats.timber, false);
+  const tester = overhead(node);
+  board(tester, half * 2 + 0.1, 0.05, long * 2 + 0.1, 0, 2.44, 0, mats.timber);
+  trim(tester, SECTIONS.cornice, half * 2 + 0.1, long * 2 + 0.1, 0.09, 0.15, 0, 2.43, -long - 0.05, mats.timber, false);
   for (const end of [-1, 1]) {
-    valance(node, mats, mats.blue, half * 2 + 0.12, 0.3, 0, 2.44, end * (long + 0.068), end < 0 ? Math.PI : 0);
-    valance(node, mats, mats.blue, long * 2 + 0.12, 0.3, end * (half + 0.068), 2.44, 0, end * HALF_PI);
+    valance(tester, mats, mats.blue, half * 2 + 0.12, 0.3, 0, 2.44, end * (long + 0.068), end < 0 ? Math.PI : 0);
+    valance(tester, mats, mats.blue, long * 2 + 0.12, 0.3, end * (half + 0.068), 2.44, 0, end * HALF_PI);
   }
-  for (const side of [-1, 1]) for (const end of [-1, 1]) turned(node, 'finial', 0.06, 0.18, side * half, 2.56, end * long, mats.gold, 11);
+  for (const side of [-1, 1]) for (const end of [-1, 1]) turned(tester, 'finial', 0.06, 0.18, side * half, 2.56, end * long, mats.gold, 11);
   // --- made up ---
   ticking(node, mats, 1.78, 0.22, 2.18, 0.44, 0);
   coverlet(node, mats, mats.velvet, 1.8, 0.675, 1.52, 0.33, 0.17);

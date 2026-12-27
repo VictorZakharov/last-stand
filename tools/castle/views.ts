@@ -4,6 +4,7 @@ import { CAMERA } from '../../src/data/balance';
 import { ANVIL_AT, ARRIVE, FALCON_AT, PLACES, STABLE_DEEP, WATER_STOP, WAY_BACK } from '../../src/data/castle';
 import { byFountain, GARDEN } from '../../src/data/castleGarden';
 import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
+import { HATCH } from '../../src/data/castleRoof';
 import {
   byWall, COURT, FRONT, GATE, groundAt, KEEP, KEEP_FLOOR, KEEP_ROOF, POSTERN_AT, SPIRALS, WALLS, within,
   type Frame, type Spot,
@@ -39,6 +40,11 @@ const near = ([x, z]: readonly [number, number], off: [number, number, number], 
 
 /** The game's top view of the ward, him at (x, z) on the ground there, or on the walls. */
 const over = (x: number, z: number, zoom: number, floor = groundAt(x, z)): View => top(x, z, zoom, floor, floor > 3);
+/** The same with the camera turned right round, looking south. */
+function turnedOver(x: number, z: number, zoom: number): View {
+  const view = over(x, z, zoom);
+  return { ...view, from: [view.from[0], view.from[1], 2 * z - view.from[2]] };
+}
 /** A view of what's stood in `frame`, from `off` it (its left, up, out), its heights from the ground there. */
 function at(frame: Frame, off: [number, number, number], look = 1.1, fov = 40): View {
   const spot = within(frame, off[0], off[2]);
@@ -138,6 +144,7 @@ export const VIEWS: Record<string, View> = {
   steps: seen([-10, 9], [-5, 2], 1.9, 2.2, 60),
   table: at(PLACES.table, [3.6, 2.6, 3.6]),
   top: over(-4, 9, 1),
+  topbarracks: over(-12, 21.4, 1),
   topclimb: over(24, -10, 1, 3.8),
   topcourt: over(-3, -5, 1),
   topfar: over(0, 6, 1.15),
@@ -145,6 +152,8 @@ export const VIEWS: Record<string, View> = {
   topgardennear: over(GARDEN.x + 4, GARDEN.z + 7, 0.5),
   topgate: over(6.6, 17, 1),
   topkeep: over(4, -12, 1),
+  topkeepback: over(3, -47.6, 1),
+  topkeepfront: turnedOver(0, FRONT.edge - 0.8, 1),
   topkitchen: over(-25, -20, 1),
   topnear: over(-9, 9, 0.6),
   topnorth: over(6, -48.6, 1),
@@ -153,6 +162,7 @@ export const VIEWS: Record<string, View> = {
   roofeast: roofView([14.2, 10.6], [16.6, KEEP_ROOF + 1.4, KEEP.z - 14]),
   roofgable: roofView([10.6, 12.4], [-6, KEEP_ROOF + 1.6, KEEP.z + 13.2]),
   roofhatch: roofView([-5.2, -8.4], [-8.2, KEEP_ROOF + 0.3, KEEP.z - 12.4]),
+  roofdown: { from: [KEEP.x + HATCH.x + 0.12, KEEP_ROOF + 1.75, KEEP.z + HATCH.z - 1.75], to: [KEEP.x + HATCH.x, KEEP_ROOF - 0.9, KEEP.z + HATCH.z + 0.35], fov: 66, stands: KEEP_ROOF, up: true },
   rooftop: { from: [0, 46, -8], to: [0, KEEP_ROOF, KEEP.z], fov: 60, up: true, stands: KEEP_ROOF },
   roofward: roofView([8.2, 11.4], [6, 4, KEEP.z + 44]),
   roofturret: {

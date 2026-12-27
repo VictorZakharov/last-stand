@@ -41,6 +41,9 @@ const IN_LEG = 5.6;
 const IN_TRUNK = 5;
 /** how far past its range a joint may be (degrees) */
 const PAST = 8;
+/** how far off the floor what he has stood there may be left, him sat (cm): a mage's rod, shorter than the staff its motion
+ *  was posed with, was left upright in the air beside his bed */
+const OFF_FLOOR = 4;
 /** how near his hand a piece is while he has hold of it, or reaches for it and falls short (m) */
 const IN_HAND = 0.3;
 /** how far from his fist a piece may be once he's up again (cm, degrees): a one-hander is held one of two ways, 13
@@ -64,6 +67,8 @@ const { armsInLegs } = await load('/tools/lab/page/armsInLegs.ts');
 const { armsInBody } = await load('/tools/lab/page/armsIn.ts');
 const { InChair } = await load('/tools/lab/page/inChair.ts');
 const { motionNamed } = await load('/src/entities/sitMotions.ts');
+const { FLOOR_CANARY } = await load('/src/entities/sitMotion.ts');
+FLOOR_CANARY.asPosed = !!canary;
 const { seatSpotAt } = await load('/src/world/seats.ts');
 const { beltShape, depthInBody, depthInSolids, pointsOver } = await load('/tools/pose/touch.ts');
 G.scene = new Node();
@@ -189,6 +194,20 @@ function offHook({ node, belt }) {
   const way = new Vec3(0, 1, 0).applyQuaternion(turn);
   const off = at.addScaledVector(way, belt.at).sub(placeOf(belt.ring).at);
   return { off: off.length() * 100, drawn: isDrawn(belt.ring) };
+}
+
+/** What motion `by` stands on the floor as he sits and he has let go of, and how high each is off it (m). */
+function stoodOnFloor(pieces, by) {
+  const posed = motionNamed(by)?.pieces ?? {};
+  const stood = [];
+  for (const { name, node, left, hand, points } of pieces) {
+    const world = points.map((point) => point.clone().applyMatrix4(node.matrixWorld));
+    const fist = placeOf(hand).at;
+    const onFloor = posed[name === 'shield' || (left && pieces.length > 1) ? 'offhand' : 'weapon']?.floor;
+    if (!onFloor || world.some((point) => point.distanceTo(fist) < IN_HAND)) continue;
+    stood.push({ name, height: Math.min(...world.map(({ y }) => y)) });
+  }
+  return stood;
 }
 
 /** The canary: a piece put off by a hand's length, or drawn where none is. */
@@ -367,6 +386,9 @@ async function play(holding, kind, words = '', stands = STANDS) {
   until('down', () => hero.sitting.phase === 'sat');
   until('sat', () => (sat += STEP) > SITS);
   missed = !!inChair && !inChair.caught();
+  for (const { name, height } of hides ? [] : stoodOnFloor(pieces, by)) {
+    worst.see(`${name} left off the floor`, height * 100, OFF_FLOOR, 'sat');
+  }
   hero.sitting.stand();
   // (hurried, as a key or a foe gets him up: what's flung then is flung only then)
   hero.sitting.hurries = true;

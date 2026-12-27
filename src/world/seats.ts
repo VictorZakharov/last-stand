@@ -94,6 +94,9 @@ export function seatStands(s: Seat): boolean {
   return (s.floor === undefined || (s.floor > 0) === standsAloft()) && !s.circles.some((o) => o.prop?.broken);
 }
 
+/** how far a room's wall may put him off where he'd stand to sit and he's there still (m) */
+const WALL_GIVES = 0.08;
+
 /** how much further from a seat than his own depth he stands to sit (m), the first there's room for */
 const STANDS_OFF = [0.06, 0.02];
 
@@ -223,6 +226,9 @@ export function seatNear(seats: readonly Seat[], x: number, z: number, reach: nu
 /** Whether a hero of `radius` stands clear at (`x`, `z`) of every prop but the seat, and of the wall. */
 export function floorFree(s: Seat, x: number, z: number, radius: number): boolean {
   if (G.arena.wall.roomOut(x, z, radius) <= 0) return false;
+  // (nor in a wall between two rooms: a rider's bed against the gallery's wall was offered from the gallery, and he went
+  // to stand inside it)
+  if (G.arena.room && !G.arena.wall.standsIn(x, z, radius, WALL_GIVES)) return false;
   return G.arena.obstacles.every((o) => (o.aloft !== undefined && o.aloft !== standsAloft())
     || s.circles.includes(o) || o.prop?.broken || Math.hypot(x - o.x, z - o.z) >= o.r + radius);
 }

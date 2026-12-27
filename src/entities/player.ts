@@ -59,7 +59,7 @@ import type { CleaveMove, Finish } from '../combat/cleaveMotion';
 import { powerReady } from '../combat/powerStrike';
 import { bracing, gathered, peaking, paceOf, STRIKES, type Brace, type Pull, type Strike } from '../combat/heldStrikes';
 import { groundHeight } from '../world/arena';
-import { onStorey } from '../world/ground';
+import { onStorey, standsAloft, upperFloor } from '../world/ground';
 import type { FaceMet } from '../world/outline';
 import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
@@ -135,6 +135,13 @@ const DENIED_EVERY = 0.3;
  *  the table (`lab insights`) */
 const ROUTE_PASSED = 0.6;
 const ROUTE_REACHED = 0.15;
+/** a corner of his way with no room past it, a stair's head or a turret's door: under this far to the next (m) or not to be
+ *  cut, how much of it he rounds off then (m), how fast he takes one at the least (m/s), and how hard he slows for it (m/s²).
+ *  At a run he turns in 2.5 m: he went a stride past each, and turned back to it */
+const CORNER = { short: 2.6, off: 0.32, least: 2.1, slows: 13 };
+/** s: a new aim given within this of his last step on his way is the button held, not a new order */
+const AIM_HELD = 0.15;
+const sameSpot = (one: [number, number], other: [number, number]): boolean => Math.hypot(one[0] - other[0], one[1] - other[1]) < 0.01;
 /** (`HERO_RADIUS` is the balance's: the duel and a rival read it with nothing of the hero's to load) */
 export { HERO_RADIUS };
 /** steered back against a run, his legs brake it until he is this slow (m/s), and from there a heavy hero comes round
@@ -463,6 +470,11 @@ export class Player {
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
   private routeFor: Vec3 | null = null;
+  /** the last point of it he went by, and when he last walked it (`G.time`) */
+  private routePassed: [number, number] = [NaN, NaN];
+  private routeAt = -Infinity;
+  /** the corner of it he's coming to, and how fast he can take it (m/s) */
+  private readonly corner: { at: [number, number] | null; pace: number } = { at: null, pace: Infinity };
 
   /** all skills of the class, by id */
   readonly known = new Map<string, KnownSkill>();
@@ -1298,7 +1310,8 @@ export class Player {
       const [wx, wz] = this.routeStep(this.walkTo);
       const last = this.route.length <= 1;
       const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
-      const v = d > 1e-3 ? (speed * WALK_PACE * (last ? Math.min(1, d) : 1)) / d : 0;
+      const pace = last ? speed * WALK_PACE * Math.min(1, d) : Math.min(speed * WALK_PACE, this.cornerPace(d));
+      const v = d > 1e-3 ? pace / d : 0;
       tx = dx * v;
       tz = dz * v;
     }
@@ -1799,21 +1812,49 @@ export class Player {
     return !!this.dash && (!this.dash.open || !!this.dash.ride);
   }
 
+  /** How fast he may go with the next corner of his way `near` ahead (m/s): what he can turn it at and what he can slow to
+   *  that from here. No limit where he can cut it and has room past it, as he mostly does round furniture. */
+  private cornerPace(near: number): number {
+    const [corner, next] = this.route;
+    if (this.corner.at !== corner) {
+      const [intoX, intoZ] = [(corner[0] - this.pos.x) / (near || 1), (corner[1] - this.pos.z) / (near || 1)];
+      const [outX, outZ] = [next[0] - corner[0], next[1] - corner[1]];
+      const turn = Math.abs(Math.atan2(intoX * outZ - intoZ * outX, intoX * outX + intoZ * outZ));
+      const [x, z] = [corner[0] - intoX * ROUTE_PASSED * 0.8, corner[1] - intoZ * ROUTE_PASSED * 0.8];
+      const cut = lineClear(x, z, next[0], next[1], this.radius, -Infinity, false, standsAloft());
+      const leg = Math.hypot(outX, outZ);
+      // (his last step to a seat is timed to his sitting down: slowed there, his foot flew to its place)
+      const toSeat = this.sitting.walking && this.route.length === 2;
+      const free = turn < 0.6 || toSeat || (cut && leg > CORNER.short);
+      const off = cut ? Math.min(ROUTE_PASSED, leg / 2) : CORNER.off;
+      this.corner.at = corner;
+      this.corner.pace = free ? Infinity : Math.max(CORNER.least, Math.sqrt((this.footing.brake * off) / Math.tan(Math.min(3, turn) / 2)));
+    }
+    return Math.sqrt(this.corner.pace ** 2 + 2 * CORNER.slows * near);
+  }
+
   /** The point the hero heads for on his way to `to`: the way found again when `to` changed, each point passed once
    *  he's within a stride of it (`ROUTE_PASSED`). */
   private routeStep(to: Vec3): [number, number] {
     if (this.routeFor !== to) {
       this.routeFor = to;
+      const [ahead] = this.route;
       // (`to.y`: the height of the floor it's on, where the place has two: up in the loft from the room under it)
       this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius, to.y);
+      // (the button held, a new aim each few frames: one that leads on the same way doesn't send him back to the corner
+      // he's just passed, as each did between a turret's door and the point before it)
+      const [first, second] = this.route;
+      const held = G.time - this.routeAt < AIM_HELD;
+      if (held && ahead && second && sameSpot(first, this.routePassed) && sameSpot(second, ahead)) this.route.shift();
     }
+    this.routeAt = G.time;
     while (this.route.length > 1) {
       const [x, z] = this.route[0];
       const near = Math.hypot(x - this.pos.x, z - this.pos.z);
       if (near > ROUTE_PASSED) break;
       const [nx, nz] = this.route[1];
-      if (near > ROUTE_REACHED && !lineClear(this.pos.x, this.pos.z, nx, nz, this.radius)) break;
-      this.route.shift();
+      if (near > ROUTE_REACHED && !lineClear(this.pos.x, this.pos.z, nx, nz, this.radius, -Infinity, false, standsAloft())) break;
+      this.routePassed = this.route.shift()!;
     }
     return this.route[0] ?? [to.x, to.z];
   }
@@ -2240,11 +2281,11 @@ export class Player {
       if (d.t >= d.dur + d.hold) this.dashOver(d);
     }
     this.tickVitals(dt);
-    // A partner in the keep can be on the bridge while we walk underneath.
+    // A partner can be on the keep's bridge or the castle's walls while we walk underneath.
     // Foot planting and the root must sample the same relief for the whole pose.
     const speed = Math.hypot(r.vx, r.vz);
     const pose = draw || !!this.casting?.skill.def.combo;
-    if (G.arena.room === 'castleKeep') onStorey(!!r.upper, () => this.animateBody(dt, t, speed, pose));
+    if (upperFloor()) onStorey(!!r.upper, () => this.animateBody(dt, t, speed, pose));
     else this.animateBody(dt, t, speed, pose);
     const cast = this.casting;
     if (cast && !cast.skill.impl.channel && this.obj.visible) cast.skill.impl.followThrough?.(this);

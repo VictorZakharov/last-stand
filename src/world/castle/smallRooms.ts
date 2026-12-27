@@ -175,10 +175,10 @@ export function keyBoard(node: Node, mats: CastleMats): void {
 function bunk(node: Node, mats: CastleMats): void {
   const over = 1.02;
   // (theirs, not his to lie on; the boots on the room's side of it, or they stood through the wall)
-  cot(node, mats, 'blue', false, true);
+  cot(node, mats, 'blue', true);
   boots(framed(node, -0.68, 0, 0.45, -1.1), mats, 0, 0, 0.3);
   const upper = framed(node, 0, over, 0);
-  cot(upper, mats, 'red', false, true);
+  cot(upper, mats, 'red', true);
   for (const side of [-1, 1]) {
     for (const z of [-0.98, 0.98]) board(node, 0.062, over - 0.3, 0.062, side * 0.44, 0.42, z, mats.timber);
   }
@@ -204,9 +204,9 @@ function* guardRoom(yard: Yard, shell: Shell): Generator<void> {
     openHelm(node, mats, 0.72, 0.68, 0, 0.5);
   });
   // --- their table, out from the wall so it's seen from above past the records' cases ---
-  stood(yard, "the guards' table", 8.7, 0.5, NORTH, guardsTable);
+  stood(yard, "the guards' table", 8.7, -0.05, NORTH, guardsTable);
   yield;
-  for (const [x, z] of [[8.35, -0.12], [9.15, -0.1], [8.75, 1.14]]) passed(yard, "a guard's stool", x, z, 0, (node) => stool(node, mats, 0, 0));
+  for (const [x, z] of [[8.35, -0.67], [9.15, -0.65], [8.75, 0.59]]) passed(yard, "a guard's stool", x, z, 0, (node) => stool(node, mats, 0, 0));
   hungOn(shell.inner.between, "the guards' bows", 8.75, south, NORTH, 0, mats, (node) => bowRack(node, mats, 5, 1.2));
   yield;
   hungOn(shell.inner.between, 'the keys', 10.36, south, NORTH, 0, mats, (node) => keyBoard(node, mats));

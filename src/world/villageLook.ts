@@ -15,18 +15,18 @@ export const VILLAGE_ENV: EnvColours = { sky: [0.5, 0.62, 0.78], panel: [1.25, 1
 export const NIGHT = {
   fog: 0x1c2640, sky: [0.02, 0.03, 0.08] as RGB,
   hemi: 0x6a7cb8, ground: 0x18201a, hemiI: 1.0,
-  light: 0xbcccff, lightI: 1.4, env: 0.32, adapt: 1,
+  light: 0xbcccff, lightI: 1.4, env: 0.32, adapt: 1, eyes: 0,
 };
 export const TWILIGHT = {
   fog: 0xc89a80, sky: [0.16, 0.2, 0.42] as RGB,
   hemi: 0xd8b49a, ground: 0x3a3418, hemiI: 1.0,
-  light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5,
+  light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5, eyes: 0.5,
 };
 // Keep warm ground bounce under the eaves without filling the whole scene with white light.
 export const NOON = tunable('villageDay', {
   fog: 0x9fc5e5, sky: [0.065, 0.265, 0.73] as RGB,
   hemi: 0xecf4ff, ground: 0xbdb29c, hemiI: 2.62,
-  light: 0xfff4e3, lightI: 3.5, env: 0.69, adapt: 2.15,
+  light: 0xfff4e3, lightI: 3.5, env: 0.69, adapt: 2.15, eyes: 1,
 });
 
 const _a = new Color(), _b = new Color();
@@ -57,5 +57,6 @@ export function lookAt(hour: number): Omit<BiomeLook, 'env'> {
     moon: { color: mixHex(from.light, to.light, k), intensity: light * direct, pos: [dir.x, dir.y, dir.z] },
     envIntensity: Maths.lerp(from.env, to.env, k),
     adapt: Maths.lerp(from.adapt, to.adapt, k),
+    eyes: Maths.lerp(from.eyes, to.eyes, k),
   };
 }

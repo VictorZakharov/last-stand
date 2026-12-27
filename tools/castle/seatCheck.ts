@@ -1,11 +1,16 @@
 // A seat's height as its builder says it against what's drawn there (`npm run castle -- check`): a body sits by the
 // number, so a chair carved anew with a deeper cushion leaves him in the air over it, or sunk in to his belt. And the
 // spot beside a chair he steps in from, or by either side of a bed: what's stood there since shuts it, and he walks up
-// and gives up (a rider's bed was shut by its own stool, and only the lab found it, by lying on each).
+// and gives up (a rider's bed was shut by its own stool, and only the lab found it, by lying on each). And whether the
+// game would send him to sit on each at all, a bench as much as a bed: from the place's door, by its own planner.
+import { Vec3 } from '../../src/engine/api/index.ts';
 import { HERO_RADIUS } from '../../src/data/balance';
-import { groundHeight, onStorey, upperFloor } from '../../src/world/ground';
+import { groundHeight, onStorey, setAloft, upperFloor } from '../../src/world/ground';
 import type { Room } from '../../src/world/rooms';
 import { SLEEPER_FOOT, type Seat } from '../../src/world/seatKit';
+import { seatSpotAt } from '../../src/world/seats';
+import { walkLength } from '../../src/world/walkPath';
+import type { FloorPoint } from '../lab/page/floorCells';
 import type { Faces } from './faces';
 
 /** how far a seat's height may be from what's drawn there (m) */
@@ -63,6 +68,46 @@ export function seatCheck(seats: readonly Seat[], faces: Faces, off = 0): { line
       + `${x.toFixed(2)}, ${(floor + top).toFixed(2)}, ${z.toFixed(2)} (said ${height.toFixed(3)})`);
   }
   return { lines, felt };
+}
+
+/** how many ways round a seat it's asked for from, and how far off it (m) */
+const ASKED = { ways: 8, off: 1.5 };
+
+/** The seat's kind and where it is, for a fault's line. */
+function named(seat: Seat): string {
+  const kind = seat.bed ? 'bed' : seat.entry ? 'chair' : seat.stool ? 'stool' : 'bench';
+  const height = seat.floor ? `, ${seat.floor.toFixed(1)} m up` : '';
+  return `the ${kind} at ${((seat.ax + seat.bx) / 2).toFixed(2)}, ${((seat.az + seat.bz) / 2).toFixed(2)}${height}`;
+}
+
+/** Every spot a body `wide` may stand on to sit on `seat`, asked for from all round it, at its ends and its middle. */
+function standsBefore(seat: Seat, wide: number): FloorPoint[] {
+  const stands: FloorPoint[] = [];
+  for (const share of [0.5, 0, 1]) {
+    const [x, z] = [seat.ax + (seat.bx - seat.ax) * share, seat.az + (seat.bz - seat.az) * share];
+    for (let k = 0; k < ASKED.ways; k++) {
+      const way = (k / ASKED.ways) * Math.PI * 2;
+      const from = new Vec3(x + Math.sin(way) * ASKED.off, 0, z + Math.cos(way) * ASKED.off);
+      const spot = seatSpotAt(seat, x, z, from, wide);
+      if (spot) stands.push({ x: spot.fx, z: spot.fz });
+    }
+  }
+  return stands;
+}
+
+/** Each seat the game wouldn't sit him on: nowhere before it a body `wide` stands clear, or no way there from `start`,
+ *  a spot of open floor on the seat's own floor. */
+export function sentCheck(seats: readonly Seat[], start: (seat: Seat) => FloorPoint, wide = HERO_RADIUS): string[] {
+  const lines: string[] = [];
+  for (const seat of seats) {
+    setAloft((seat.floor ?? 0) > 0);
+    const stands = standsBefore(seat, wide);
+    const from = start(seat);
+    if (stands.some(({ x, z }) => walkLength(from.x, from.z, x, z, wide, seat.floor ?? 0) < Infinity)) continue;
+    lines.push(`${named(seat)} can't be sat on: ${stands.length ? 'no way to it' : 'no floor to stand on before it'}`);
+  }
+  setAloft(false);
+  return lines;
 }
 
 /** Where he may stand to rest on `seat`, any one of which will do: where a chair is drawn out to, a bed's two sides. */

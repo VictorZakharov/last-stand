@@ -24,7 +24,7 @@ import { keepApart, mergeRoomSteps, type Room } from '../rooms';
 import { sunHeight } from '../skyClock';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
 import { buildHourSky } from '../villageSky';
-import { Wall } from '../wall';
+import { FloorWall } from './floorWall';
 import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
 import { forgeMet } from './forge';
@@ -64,11 +64,6 @@ const GLASS = { day: 0.07, night: 1.5 };
 const NOWHERE = new Vec3();
 /** How far the floor can reach, including the garden beyond the east curtain. */
 const BOUND = Math.hypot(GARDEN.x1 + 3, GARDEN.z1 + 3);
-/** The first wall met on each ray from the ward misses the garden behind it.
- * Give the walking grid the whole floor. The wall's outlines still decide every step. */
-class WardWall extends Wall {
-  override get most(): number { return BOUND; }
-}
 /** the sun's shadows drawn over the ward and the garden both */
 const SUN = { x: 14, z: -14, reach: 56 };
 /** how many of the ward's lamps' lights go with him to the garden, or up onto the keep's roof */
@@ -189,7 +184,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   // (each stretch and tower merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const { node } of ward.cuts) node.userData.mergeApart = true;
   for (const { upper } of ward.windings) upper.userData.mergeApart = true;
-  const wall = new WardWall('village', BOUND);
+  const wall = new FloorWall(BOUND, BOUND);
   // (each stood round by its outline: there's floor on both sides of the walls)
   // The cache carries only the turret's corner. Bind its live cutaway state here.
   const passages = new Map(ward.windings.map(w => [w.spiral.nth, () => w.open]));
@@ -213,10 +208,9 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   keepApart(sky.mesh);
   updaters.push(sky.update);
   for (const obstacle of obstacles) if (!newels.has(obstacle)) obstacle.aloft ??= false;
-  const cutting = new CutAway(ward.cuts);
+  const cutting = new CutAway(ward.cuts, ward.windings.map(({ upper }) => upper));
   yield;
-  const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt, swing: ward.swing },
-    (x, y, z) => cutting.gone(x, y, z), ward.perches);
+  const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt, swing: ward.swing }, ward.perches);
   reached(0.9);
   // Fetch the indoor chunk while the ward finishes seating and uploading.
   // The scene itself waits for the courtyard, after the arch has opened.
@@ -228,6 +222,14 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
   const across = cullAcross(group, walls, () => !cutting.now().length);
+
+  /** What the walls, the towers and the keep are seen through as: their pipelines asked for here, before any is. */
+  function* ghosts(): Generator<void> {
+    yield* cutting.prepare((twin, meshes) => {
+      walls.add(twin);
+      AHEAD.prepare?.(meshes);
+    });
+  }
 
   // Work only while the ward is active. Finish the small plants out of sight and
   // upload a mesh at a time before showing them together, with their distance levels.
@@ -325,6 +327,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     relief,
     update(dt, t) {
       standAt(himAt().y);
+      cutting.ease(dt);
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
       lightGarden();
@@ -349,6 +352,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       firstView = false;
     },
     cutAway(eye, close) {
+      for (const _ of ghosts()) { /* all at once where nobody was seated: the studio's empty ward */ }
       const him = himAt();
       const within = close && viewMode() === 'first';
       for (const winding of ward.windings) {
@@ -357,7 +361,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
         // (a turret he climbs has no room for the camera over his shoulder: it's opened round him, and shut as he's out of it)
         winding.open = !within && off < (winding.open ? TURRET.r + 0.15 : TURRET.room - 0.1);
         // (the stair over his head is in the way in any view but his own)
-        upper.visible = within || standsAloft() || off > TURRET.r;
+        cutting.thin(upper, !(within || standsAloft() || off > TURRET.r));
       }
       // (near him the camera keeps clear of the walls by itself)
       if (close) cutting.whole(ward.windings.filter(({ open }) => open).map(({ shell }) => shell));
@@ -370,12 +374,13 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     showSide() {},
     showAll() {
       cutting.whole();
-      for (const { upper } of ward.windings) upper.visible = true;
+      for (const { upper } of ward.windings) cutting.thin(upper, false);
       showUpper(true);
     },
     *seatFolk() {
       try { yield* life.seatFolk(); } finally { if (workers) finishClothes(); }
       yield* ladder.find();
+      yield* ghosts();
       yield* across.prepare();
     },
   };

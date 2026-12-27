@@ -53,9 +53,10 @@ export const HIGH_PLAN = planOf<HighRoomId>('upper rooms', Object.values(HIGH_RO
 /** the steep stair out of the watch room up onto the roof: its middle along the north wall (x), and where he stands to climb it */
 export const ROOF_STAIR = [-7.4, -10.2] as const;
 
-const NORTH = Math.PI, WEST = -Math.PI / 2;
+const NORTH = Math.PI;
 /** Who's up here: her guard before her door, and one of the watch by its window over the lower ward. */
 export const HIGH_HANDS: readonly Hand[] = [
   { livery: 'guard', round: [{ at: [11.75, -7.05], facing: NORTH, deed: 'guard', secs: 60 }] },
-  { livery: 'guard', round: [{ at: [-14.95, -8.1], facing: WEST, deed: 'guard', secs: 60 }] },
+  // (a step back from the window and to the side of it: the watch's own beds stand under its sill)
+  { livery: 'guard', round: [{ at: [-14.75, -9.15], facing: -0.87, deed: 'guard', secs: 60 }] },
 ];

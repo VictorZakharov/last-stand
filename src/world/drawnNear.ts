@@ -90,15 +90,16 @@ function metAt(corners: readonly number[], start: number, side: number, from: Ve
 
 const ray = new Raycaster();
 
-/** What's shown that a line from `from` to `to` meets first, `short` of its end, or null. */
-export function firstBetween({ corners, owners, sides, bodies }: Near, from: Vec3, to: Vec3, short: number): Node | null {
+/** What's shown that a line from `from` to `to` meets first, `short` of its end, or null; a mesh that `isSeenThrough` is passed. */
+export function firstBetween({ corners, owners, sides, bodies }: Near, from: Vec3, to: Vec3, short: number,
+  isSeenThrough: (mesh: Mesh) => boolean = () => false): Node | null {
   const way = to.clone().sub(from);
   const far = way.length() - short;
   way.normalize();
   let [nearest, met]: [number, Node | null] = [far, null];
   for (let k = 0; k < owners.length; k++) {
     const distance = metAt(corners, k * CORNERS, sides[k], from, way);
-    if (distance < 0.02 || distance >= nearest || !isShown(owners[k])) continue;
+    if (distance < 0.02 || distance >= nearest || !isShown(owners[k]) || isSeenThrough(owners[k])) continue;
     nearest = distance;
     met = owners[k];
   }

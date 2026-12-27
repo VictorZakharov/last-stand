@@ -15,7 +15,7 @@ import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
 import { RoomLadder } from '../roomLadder';
 import type { Room } from '../rooms';
-import { Wall } from '../wall';
+import { FloorWall } from './floorWall';
 import { stoneAhead } from './ahead';
 import { Company } from './company';
 import { cage } from './fittings';
@@ -25,6 +25,7 @@ import { innerWalls, type InnerNodes } from './innerWalls';
 import type { FloorShell } from './keep';
 import { block, light, onlyLargeCast, pole, type LightSpec, type Yard } from './kit';
 import { castleMats, type CastleMats } from './mats';
+import { overheadIn } from './overhead';
 import { outerWalls, SIDES, type Side, type WindowAt } from './outerWalls';
 import { gatherPlaces, tallPieces } from './roomed';
 import { cullRooms } from './roomSight';
@@ -125,10 +126,11 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
   const yard: Yard = { group, mats, obstacles, updaters, seats };
   yield* build.furnish(yard, shell, lit(yard, shell.ceiling, build.lamps, high));
   onlyLargeCast(group);
+  const overhead = overheadIn(group);
   const tall = tallPieces(plan, group);
   const gathered = [...tall, ...gatherPlaces(plan, group)];
   yield;
-  const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
+  const wall = new FloorWall(Math.hypot(INSIDE.x + 1, INSIDE.z + 1), INSIDE.x + 0.5);
   meetWalls(wall, shell.solids);
   wall.seal();
   yield;
@@ -144,6 +146,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
   const showRoof = (on: boolean): void => {
     roofed = on;
     shell.ceiling.visible = on;
+    for (const part of overhead) part.visible = on;
   };
   const ladder = new RoomLadder(group);
   return {

@@ -1,5 +1,6 @@
 // `npm run castle -- motion`: every tool followed through its strokes and every walker through his round.
 import { Mat4, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/engine/api/index.ts';
+import { holdCutFades } from '../../src/core/cutFade';
 import { fistAxisLocal } from '../../src/entities/models/hands';
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
@@ -59,6 +60,8 @@ function posternCuts(room: Room, faults: string[]): void {
   const feet = G.player.obj.position;
   const [was, stood] = [hero.clone(), feet.clone()];
   const cut = (): boolean => room.cutNow().some((name) => name.includes('postern'));
+  // (each stand is a moment of its own: a part in the way thins at once, not once it's been so for a while)
+  holdCutFades(true);
   for (const way of [-1, 1]) {
     for (let k = -8; k <= 8; k++) {
       const along = 0.26 * k * way;
@@ -71,6 +74,7 @@ function posternCuts(room: Room, faults: string[]): void {
       if (Math.abs(k) < 6 && !cut()) faults.push('Arch hiding the hero from above');
     }
   }
+  holdCutFades(false);
   hero.copy(was);
   feet.copy(stood);
   room.showAll();

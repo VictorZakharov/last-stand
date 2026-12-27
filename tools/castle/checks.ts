@@ -22,7 +22,8 @@ import type { Room } from '../../src/world/rooms';
 import { SOLID_BAND } from '../../src/world/solids';
 import { insideSolid, SEEN_AREA, sharedPlanes, type Faces } from './faces';
 import { PLACES, type PlaceId } from './places';
-import { entryCheck, seatCheck } from './seatCheck';
+import { postCheck } from './postCheck';
+import { entryCheck, seatCheck, sentCheck } from './seatCheck';
 import { walkOver, type Ground } from './walk';
 import type { FloorPoint } from '../lab/page/floorCells';
 
@@ -52,6 +53,8 @@ export interface Checked {
   glare: string[];
   /** the seats whose height isn't where it's drawn */
   seats: string[];
+  /** the guards something stands in where they keep their posts */
+  posts: string[];
   /** how much floor there is and how much he got to (m²) */
   floor: [number, number];
   /** the canaries that weren't caught */
@@ -611,7 +614,7 @@ function walked(room: Room, parts: readonly Part[], place: PlaceId): Checked {
   const inside = place !== 'ward';
   const ground = laidOn(parts, inside, false);
   const { lines: walk, floor } = walkCheck(room, parts, place, ground);
-  const found: Checked = { walk, floor, faces: [], glare: [], cloth: [], seats: [], blind: [] };
+  const found: Checked = { walk, floor, faces: [], glare: [], cloth: [], seats: [], posts: [], blind: [] };
   const [spotX, spotZ] = PLACES[place].bare;
   const spot = { x: spotX, z: spotZ };
   room.obstacles.push({ ...spot, r: 1.2, h: 2 });
@@ -621,21 +624,36 @@ function walked(room: Room, parts: readonly Part[], place: PlaceId): Checked {
   return found;
 }
 
+/** A spot of open floor each of `place`'s seats is asked for from, on the seat's own floor. */
+function startIn(place: PlaceId, floor: number): FloorPoint {
+  const { ways } = PLACES[place];
+  const lower = place === 'keep' ? [0, 10.9] : ways?.[0] ?? KEEP_DOOR.stand;
+  const upper = place === 'keep' ? [0, 4] : floor > WALLS.top ? ROOF_UP[0] : WALLS_UP[0];
+  const [x, z] = floor > 0 ? upper : lower;
+  return { x, z };
+}
+
 /** What's drawn looked over; its canaries a light at a wall, a sheet on a wall, a banner pushed back into its wall and
  *  every seat said to be 6 cm higher than it is. */
 function lookedOver(room: Room, parts: Part[], place: PlaceId): Checked {
   const inside = place !== 'ward';
   const { group } = room;
   const waysShut = (wide?: number): string[] => entryCheck(room, wide);
+  const notSent = (wide?: number): string[] => sentCheck(room.seats, ({ floor = 0 }) => startIn(place, floor), wide);
   const found: Checked = {
     walk: [], floor: [0, 0], blind: [],
     faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: PLACES[place].still ? [] : clothCheck(room, parts),
-    seats: [...seatCheck(room.seats, facesOf(parts)).lines, ...waysShut()],
+    seats: [...seatCheck(room.seats, facesOf(parts)).lines, ...waysShut(), ...notSent()],
+    posts: postCheck(room, place).lines,
   };
+  // (each walked off to his right till he's in something: the next guard, a wall, what the room is furnished with)
+  const walkedOff = [2, 4, 6, 8, 12].some((far) => postCheck(room, place, far).lines.length > found.posts.length);
+  if (!walkedOff) found.blind.push('posts');
   const raised = seatCheck(room.seats, facesOf(parts), 0.06);
   if (!raised.felt || raised.lines.length < raised.felt - found.seats.length) found.blind.push('seats');
   const comeTo = room.seats.filter(({ entry, bed }) => entry || bed).length;
   if (waysShut(3).length < comeTo) found.blind.push('ways in to the seats');
+  if (notSent(3).length < room.seats.length) found.blind.push('who is sent to the seats');
   const wall = inside ? 'west' : 'castle wall 2';
   const big = parts.find(({ name, mesh }) => name.includes(wall) && mesh.geometry.type !== '' && !mesh.name)!;
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);

@@ -29,6 +29,9 @@ export interface Seat {
   cushion?: { height: number; left: number; right: number };
   /** Quilt height above the floor. The headboard is at local +X. */
   bed?: number;
+  /** a bed's: how far its long side stands out from its line (m), for the gear he leans on it (its circles' own reach unless
+   *  given: a row of small circles round a narrow bed says nothing of its side, and a wand leaned there hung over his shins) */
+  side?: number;
   /** A movable stool belongs to its own floor, even directly above another seat. */
   floor?: number;
   /** Index of a permanent Wordwatch chair. Extra chairs are assigned at the table. */

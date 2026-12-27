@@ -34,6 +34,7 @@ import { hawking } from './hawking';
 import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
+import { holdCutFades } from '../../src/core/cutFade';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
 import { PLACES, type PlaceId } from './places';
 import type { View } from './views';
@@ -158,7 +159,10 @@ function aimed(view: View): Grade {
     G.player.obj.position.set(pos.x, view.stands ?? groundAt(pos.x, pos.z), pos.z);
   }
   room.update(0, G.time);
+  // (what's seen through as it's left once it has faded: a still has no frames for it to ease over)
+  holdCutFades(true);
   room.cutAway(camera.position, !view.top);
+  holdCutFades(false);
   const { small, large } = GRADES[view.top ? 'top' : 'close'];
   return { ...PLAIN_GRADE, small, large: large * (view.top ? room.look.adapt ?? 1 : 1) };
 }

@@ -73,6 +73,7 @@ const CHECKS = {
   cloth: 'cloths in the wind',
   glare: 'lights too near',
   seats: "seats' heights and the ways in to them",
+  posts: "guards' posts, something stood in one",
 };
 
 /** the page's address for a place, and what it's called */

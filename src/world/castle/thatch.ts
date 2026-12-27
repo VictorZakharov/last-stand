@@ -46,14 +46,14 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
   // (the eave's tuck and the cut ends draw from a stream of their own, or every loose straw moves for them, two onto one plane)
   const rng = mulberry(seed), more = mulberry(seed + 9);
   const [columns, rows] = [Math.round(wide / REED.hank), Math.round(long / REED.stretch)];
-  const hanks = Array.from({ length: columns + 1 }, () => ({ rag: (rng() - 0.5) * 0.26, tone: 0.8 + rng() * 0.36, high: (rng() - 0.5) * 0.022 }));
+  const hanks = Array.from({ length: columns + 1 }, () => ({ rag: (rng() - 0.5) * 0.15, tone: 0.72 + rng() * 0.5, high: (rng() - 0.5) * 0.022 }));
   const coat = new Combed();
   /** the coat's top a share of the way across and `down` it, and how light it is there */
   const top = (k: number, down: number): { high: number; shade: number } => {
     const { rag, tone, high } = hanks[k];
     const along = (down + rag) / REED.shows, within = along - Math.floor(along);
     const swell = Math.sin(k * 0.21 + down * 1.3) * 0.012 + Math.sin(k * 0.057 - down * 0.7) * 0.02;
-    return { high: REED.thick + high + swell + 0.05 * within ** 1.6, shade: tone * (within < 0.24 ? 0.5 + within * 2.1 : 1) };
+    return { high: REED.thick + high + swell + 0.075 * within ** 1.6, shade: tone * (within < 0.3 ? 0.3 + within * 2.35 : 1.02 + (within - 0.3) * 0.14) };
   };
   let before: number[] = [];
   /** each hank's own line, from the head over the eave to its lowest straw */
@@ -73,7 +73,7 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
       // (the straw's picture bent as it goes, so it doesn't come round again every metre)
       const [aside, along] = [valueNoise3(x * 0.7, 5.5, down * 0.6, seed + 3), valueNoise3(x * 0.9, 6.5, down * 0.4, seed + 4)];
       spots.push(V(x, high, down));
-      line.push(coat.corner(spots[row], tone, shade * (0.93 + rng() * 0.14), x * 0.9 + aside * 0.9, down * 0.55 + along * 0.8));
+      line.push(coat.corner(spots[row], tone, shade * (0.93 + rng() * 0.14), x * 1.5 + aside * 0.9, down * 0.8 + along * 0.8));
     }
     // (the eave, cut thick: rounded over, back in under, darker as it goes, and tucked up to the boards)
     const lip = top(k, long).high;

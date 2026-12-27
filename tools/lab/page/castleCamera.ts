@@ -19,6 +19,7 @@ import { gateWalks } from './castleGateWalks';
 import { keepStands, type KeepPart } from './castleKeepStands';
 import { roofStands } from './castleRoofStands';
 import { firstBetween, gatherNear, type Near } from '../../../src/world/drawnNear';
+import type { Mesh } from '../../../src/engine/api/index.ts';
 import { goInto } from './roomsEntered';
 import { undrawn } from './unposed';
 import { noSpotsRead, readSpot } from './villageCameraWall';
@@ -92,13 +93,21 @@ function checkStood(place: 'castle' | KeepPart, { name, floor }: Stand, ground: 
 /** how far about where he stands what could hide him is gathered (m) */
 const ABOUT_HIM = { aside: 5, under: 0.5, over: 7 };
 
+/** A part thinned for him (`cutaway.ts`): he's seen through it. */
+function isGhost({ material }: Mesh): boolean {
+  return !Array.isArray(material) && material.transparent && material.opacity < 0.5;
+}
+
 /** What's drawn between the camera and all of him that's looked for, or null with some of him in sight. */
 function hiddenBy(near: Near): string | null {
   const eye = G.camera.getWorldPosition(new Vec3());
   const feet = G.player.obj.position;
   let name: string | null = null;
   for (const high of SEEN_AT) {
-    const met = firstBetween(near, eye, new Vec3(feet.x, feet.y + high, feet.z), SHORT);
+    const him = new Vec3(feet.x, feet.y + high, feet.z);
+    // (from the near plane on: a vault's rib a hand from the eye isn't drawn, and was said to hide him)
+    const from = eye.clone().addScaledVector(him.clone().sub(eye).normalize(), G.camera.near);
+    const met = firstBetween(near, from, him, SHORT, isGhost);
     if (!met) return null;
     name = met.name || met.parent?.name || 'something';
   }

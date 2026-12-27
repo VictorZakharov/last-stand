@@ -7,7 +7,7 @@ import { oval, rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import { FOLD_SHADE, type Dress, type Weights } from './dress';
-import { DARK, LINEN, MAIL, type Look } from './looks';
+import { DARK, inPlate, LINEN, type Look } from './looks';
 import { LIVERY } from './livery';
 
 export const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -173,12 +173,23 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
       }
     }
   }
+  if (look.light) {
+    // (his jack is quilted: a seam every hand's breadth, down from the collar to the belt)
+    const quilted = body.filter(([y]) => y > waist && y < 1.44);
+    for (let k = 0; k < 18; k++) {
+      const a = (k * TAU) / 18 + 0.09;
+      binding(quilted.map(([y, w, d, rise]) => {
+        const [x, z] = oval(a, w + 0.001, d + 0.001, 2.3);
+        return V(x, y, z + rise * Math.max(0, Math.cos(a)) ** 2);
+      }), 0x1d3149, 0.0042);
+    }
+  }
   const gown = hem < 0.35;
-  const armed = look.helm || look.sleeve === MAIL;
+  const armed = inPlate(look);
   const lined = id === 'castellan' || id === 'chronicler' || id === 'page';
   // The shoulder mantle flares over the seam. Raised cords and fitted plates use the
   // same blended chest weights as the doublet, including at the bottom of a stroke.
-  const facing = armed ? 0x334459 : id === 'cook' ? look.hat!.colour : id === 'gardener' ? 0x345142
+  const facing = armed ? 0x334459 : look.light ? 0x6b4a2e : id === 'cook' ? look.hat!.colour : id === 'gardener' ? 0x345142
     : id === 'smith' ? 0x883a25 : id === 'stablehand' ? 0x45573b : id === 'chronicler' ? 0x663841
     : id === 'castellan' ? 0x762a3c : id === 'page' ? 0x894132 : id === 'housekeeper' ? 0x33485b
     : id === 'falconer' ? 0x35402d : id === 'quartermaster' ? 0x743920 : 0x474d3b;

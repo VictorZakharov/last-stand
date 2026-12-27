@@ -116,7 +116,8 @@ const CLEAR = 0.3;
 export interface Flight { nth: number; along: number; foot: number; risers: number }
 /** the flights: half their width, how far each step goes on, how far their middle is off the wall's, and how long the landing at
  *  their head is */
-export const FLIGHT = { half: 0.75, going: 0.25, off: 2.02, landing: 1.2 };
+// (the landing's a body's room to turn in: 1.2 m long, he was stopped by its end rail as he turned down the steps)
+export const FLIGHT = { half: 0.75, going: 0.225, off: 2.02, landing: 1.72 };
 export const FLIGHTS: readonly Flight[] = [{ nth: 6, along: 4.6 }, { nth: 9, along: 10.5 }]
   .map((flight) => ({ ...flight, foot: COURT, risers: Math.round((WALLS.walk - COURT) / STEP.rise) }));
 /** how long a flight is, from its first riser to its last */
@@ -303,7 +304,8 @@ export const WAYS_UP: readonly (readonly Spot[])[] = [
       const angle = CLEAR + ((ROUND - CLEAR * 2) * k) / steps;
       return inFrame(at, Math.sin(angle) * middle, Math.cos(angle) * middle);
     });
-    return [inFrame(at, 0, TURRET.r + 0.9), ...round, inFrame(at, 0, -TURRET.off + 0.2)];
+    // (each end far enough off its door that he's turned to it by then: nearer, at a run, he met the far jamb)
+    return [inFrame(at, 0, TURRET.r + 1.3), ...round, inFrame(at, 0, -TURRET.off - 0.2)];
   }),
   ...FLIGHTS.map((flight): Spot[] => {
     const spot = (along: number, off: number): Spot => {

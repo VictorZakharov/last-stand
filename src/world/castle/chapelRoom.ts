@@ -128,8 +128,9 @@ export function* chapel(yard: Yard, shell: Shell): Generator<void> {
   passed(yard, "the altar's rug", east - 2.65, middle, EAST, (node) => rug(node, mats, 0, 0, 2.6, 1.3, 'madder'));
   yield;
   for (const side of [-1, 1]) stood(yard, 'candelabrum', east - 0.75, middle + side * 1.75, 0.4 * side, candelabrum, { one: true });
-  // --- the pews, either side of the way up to it ---
-  for (const x of [8.7, 9.95, 11.2]) for (const side of [-1, 1]) {
+  // --- the pews, either side of the way up to it (two metres from one to the next: at one and a quarter nobody could
+  // get in to sit on any but the front ones) ---
+  for (const x of [9.1, 11.1]) for (const side of [-1, 1]) {
     stood(yard, 'pew', x, middle + side * 1.95, EAST, (node) => pew(node, mats, 2.3));
   }
   yield;

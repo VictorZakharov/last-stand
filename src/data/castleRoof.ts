@@ -59,17 +59,17 @@ export const ROOF_LEVELS: readonly number[] = [...OPEN_TOPS.map((top) => KEEP_RO
 
 // --- the way up onto it ---
 /** the hatch over the watch room's stair (the keep's frame), half how wide and how deep it is (m) */
-export const HATCH = { x: -7.4, z: -11.3, half: 0.5, deep: 0.55 };
+export const HATCH = { x: -7.4, z: -11.3, half: 0.5, deep: 0.85 };
 const EAST = Math.PI / 2, SOUTH = 0;
-/** where he comes out by it, along the walk to the beacon, and where he stands to go down */
-export const ON_ROOF = { x: KEEP.x + HATCH.x, z: KEEP.z + HATCH.z + 1.5, facing: EAST, up: true } as const;
+/** where he comes out by it, at the head of its flight, and stands to go down: looking along the walk to the beacon */
+export const ON_ROOF = { x: KEEP.x + HATCH.x, z: KEEP.z + HATCH.z - HATCH.deep - 0.55, facing: EAST, up: true } as const;
 const CALLED = "The watch's stair";
 /** The stair's two ends as they're used: up from the watch room (that place's frame), and down from the roof (the ward's). */
 export const ROOF_DOORS: { readonly up: Omit<VillageObject, 'room'>; readonly down: Omit<VillageObject, 'room'> } = {
   up: { id: 'castleRoofStair', use: 'enter', into: 'castle', comes: { ...ON_ROOF }, at: [HATCH.x, HATCH.z + 0.1], stand: [HATCH.x, HATCH.z + 1.1],
     reach: 1.5, label: 2.4, tall: 2.6, name: CALLED, verb: 'Up to the roof' },
   down: { id: 'castleRoofHatch', use: 'enter', into: 'castleHigh', comes: { x: HATCH.x, z: HATCH.z + 1.4, facing: SOUTH },
-    at: [KEEP.x + HATCH.x, KEEP.z + HATCH.z], stand: [ON_ROOF.x, ON_ROOF.z - 0.3], reach: 1.6, label: 1.5, tall: 1.2, floor: KEEP_ROOF,
+    at: [KEEP.x + HATCH.x, KEEP.z + HATCH.z], stand: [ON_ROOF.x, ON_ROOF.z], reach: 1.7, label: 1.5, tall: 1.2, floor: KEEP_ROOF,
     name: CALLED, verb: 'Down to the watch room' },
 };
 

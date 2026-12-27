@@ -5,7 +5,7 @@ import { rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import type { Dress, Weights } from './dress';
-import { DARK, MAIL, PLATE, type Look } from './looks';
+import { DARK, inPlate, MAIL, PLATE, type Look } from './looks';
 import { LIVERY } from './livery';
 import { smooth, V } from './tailoring';
 
@@ -75,8 +75,16 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
       dress.add(tube([[wrist, 0.033], [wrist + 0.055, 0.04]]), look.belt, shoulder, 'cloth', weights);
       dress.add(tube([[wrist + 0.018, 0.038], [wrist + 0.027, 0.039]]), 0xc19450, shoulder, 'metal', weights);
     }
+    if (look.light) {
+      // (a bracer laced up either forearm, where the bow's string comes by)
+      dress.add(tube([[wrist + 0.03, 0.052], [wrist + 0.034, 0.057], [wrist + 0.1, 0.064], [-P.upperL - 0.07, 0.069],
+        [-P.upperL - 0.064, 0.062]]), 0x4d3320, shoulder, 'cloth', weights);
+      for (const along of [0.05, 0.085, 0.12]) {
+        dress.add(tube([[wrist + along, 0.06 + along * 0.06], [wrist + along + 0.007, 0.0605 + along * 0.06]]), 0xb08a55, shoulder, 'cloth', weights);
+      }
+    }
     // (a shoulder's cap where he's in plate)
-    if (look.helm || look.sleeve === MAIL) {
+    if (inPlate(look)) {
       // Vambrace with rolled ends, fluted metacarpal cuff and a floating elbow cop.
       dress.add(tube([[wrist + 0.015, 0.047], [wrist + 0.015, 0.058], [wrist + 0.078, 0.067],
         [-P.upperL - 0.061, 0.071], [-P.upperL - 0.042, 0.062], [-P.upperL - 0.042, 0.054]]),
@@ -136,7 +144,7 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
     for (const h of [-0.138, -P.shinL + 0.065]) {
       dress.add(shapes.box(0.03, 0.022, 0.01).translate(0, h, h > -0.2 ? 0.079 : 0.056), 0xa97e48, knee, 'metal');
     }
-    if (look.helm || look.sleeve === MAIL) {
+    if (inPlate(look)) {
       // A fluted cuisse opens behind the knee. Keep it on the thigh so
       // the lower lip rides over the kneecap when the recruit lunges.
       const lap = -P.thighL + 0.052;

@@ -2,17 +2,19 @@
 import { damask, textileGrain } from '../../furniture/world/joinery/joineryMotifs';
 import { mulberry, TAU } from '../../util';
 import { lancets } from './lancets';
+import { ROSE_PX, roseGlass } from './roseGlass';
 
-export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'lancets' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'velvet' | 'weave' | 'wine';
+export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'lancets' | 'oak' | 'pass' | 'pool' | 'rose' | 'rug' | 'sand' | 'straw' | 'valley' | 'velvet' | 'weave' | 'wine';
 
 /** The ward's surfaces, including the chart and carpet made together at the castellan's table. */
 export const WARD_PAINT: readonly Surface[] = [
   'oak', 'sand', 'gravel', 'straw', 'firebrick', 'pool', 'bay', 'chestnut', 'grey', 'weave', 'burnish',
-  'chart', 'rug', 'cabbage', 'valley', 'wine', 'lancets', 'velvet',
+  'chart', 'rug', 'cabbage', 'valley', 'wine', 'lancets', 'velvet', 'rose',
 ];
 
 export function surfaceSize(kind: Surface): [number, number] {
   if (kind === 'lancets') return [768, 1536];
+  if (kind === 'rose') return [ROSE_PX, ROSE_PX];
   const small = kind === 'weave' || kind === 'firebrick' || kind === 'pool' || kind === 'burnish';
   const size = kind === 'cabbage' ? 128 : small ? 256 : 512;
   return [size, size];
@@ -20,6 +22,7 @@ export function surfaceSize(kind: Surface): [number, number] {
 
 export function surfacePixels(kind: Surface, ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): ImageData {
   if (kind === 'lancets') return lancets(ctx);
+  if (kind === 'rose') return roseGlass(ctx);
   if (kind === 'velvet') {
     damask(ctx, true);
     const image = ctx.getImageData(0, 0, 512, 512);

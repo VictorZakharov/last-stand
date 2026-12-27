@@ -6,7 +6,6 @@ import { Euler, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 import { stands } from '../walkPath';
 import { FIST, TO_HAND } from './fist';
-import type { Gone } from './life';
 import { birdSteps, PEREGRINE, RAVEN, type Bird } from './plumage';
 import { isBuilt } from './wardWays';
 
@@ -41,8 +40,8 @@ function wing(bird: Bird, open: number, beat: number, lag = 0, brake = 0): void 
   bird.body.rotation.x = lerp(-0.82, -0.045 - 0.4 * brake, open);
 }
 
-/** what the birds are told each frame: where he stands */
-type Hero = { x: number; z: number };
+/** what the birds are told each frame: where he stands, his feet's height with it */
+type Hero = { x: number; y: number; z: number };
 
 export interface Birds { update(dt: number, t: number, hero: Hero): void; /** where Needle is */ needle: Vec3 }
 
@@ -193,14 +192,17 @@ export function needle(parent: Node, bird = studioFalcon()): { update(t: number,
 
 /** where the ravens come down to peck, and where on the walls each goes */
 const PECKS: readonly WardSpot[] = [[-3.4, -4.2], [5.4, -4.4], [-14, -6.2], [7.4, 9.2], [-3.6, 10.4], [16.4, -11.6], [3.2, 13.4]];
-/** he's hopped away from within this far of him, and flown from within this (m) */
-const SHY = { hops: 3.6, flies: 2.1 };
+/** he's hopped away from within this far of him, and flown from within this; how far over or under one he's nowhere near
+ *  it, and how clear of him the merlon it goes to is (m) */
+const SHY = { hops: 3.6, flies: 2.1, level: 2.4, clear: 7 };
+/** a canary's: the ravens told he's a kilometre off, as they were (`Company.heroPosition`) */
+export const RAVENS_CANARY = { blind: false };
 /** how long a flight takes and how long one stays up on the wall (s) */
 const WALLED = 9;
 const pecking = (x: number, z: number) => fromWalls(x, z) > 1.8 && !isBuilt(x, z, 0.4) && stands(x, z, 0.22, false);
 
 /** A raven of the ward's. */
-function raven(parent: Node, bird: Bird, seed: number, gone: Gone, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
+function raven(parent: Node, bird: Bird, seed: number, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
   const rng = mulberry(seed);
   bird.root.name = 'raven';
   parent.add(bird.root);
@@ -213,10 +215,12 @@ function raven(parent: Node, bird: Bird, seed: number, gone: Gone, perches: read
   const goal = at.clone(), jumpedFrom = at.clone();
   let duration = 2, rise = 4, peck = 0;
   let facing = rng() * TAU, flown = 1, waits = 2 + rng() * 6, hop = 1, up = false;
-  /** a merlon near him, one of the nearest few */
-  const wallSpot = (): Vec3 => {
+  /** a merlon near it, one of the nearest few he isn't by */
+  const wallSpot = (hero: Hero): Vec3 => {
     const off = ({ x, z }: Vec3): number => Math.hypot(x - at.x, z - at.z);
-    const near = perches.filter((each) => clear(each.x, each.z)).sort((a, b) => off(a) - off(b));
+    const near = perches
+      .filter((each) => clear(each.x, each.z) && Math.hypot(each.x - hero.x, each.z - hero.z) > SHY.clear)
+      .sort((a, b) => off(a) - off(b));
     return near[Math.floor(rng() * Math.min(9, near.length))].clone();
   };
   const flyTo = (place: Vec3): void => {
@@ -243,12 +247,14 @@ function raven(parent: Node, bird: Bird, seed: number, gone: Gone, perches: read
       bird.head.rotation.set(-bird.body.rotation.x * 0.75, damp(bird.head.rotation.y, 0, 14, dt), 0);
       goal.copy(at);
     } else {
-      const near = Math.hypot(hero.x - at.x, hero.z - at.z);
+      const met = Math.abs(hero.y - at.y) < SHY.level && !RAVENS_CANARY.blind;
+      const near = met ? Math.hypot(hero.x - at.x, hero.z - at.z) : Infinity;
       waits -= dt;
-      if (!up && near < SHY.flies) {
+      // (from the ground, or along the wall as he comes by on its walk)
+      if (near < SHY.flies) {
         up = true;
         waits = WALLED + rng() * 6;
-        flyTo(wallSpot());
+        flyTo(wallSpot(hero));
       } else if (up && waits < 0) {
         const spot = PECKS[Math.floor(rng() * PECKS.length)];
         waits = 1;
@@ -284,7 +290,7 @@ function raven(parent: Node, bird: Bird, seed: number, gone: Gone, perches: read
       const watch = pecks ? 0 : 0.6 * Math.round(Math.sin(t * 1.3 + seed) * 1.3);
       bird.head.rotation.set(0.4 + peck * 0.5, damp(bird.head.rotation.y, watch, 16, dt), 0);
     }
-    bird.root.visible = !(up && flown >= 1 && gone(at.x, at.y, at.z));
+
     bird.root.position.copy(at);
     const turn = Math.atan2(Math.sin(facing - bird.root.rotation.y), Math.cos(facing - bird.root.rotation.y));
     bird.root.rotation.y += turn * Math.min(1, dt * 12);
@@ -292,13 +298,13 @@ function raven(parent: Node, bird: Bird, seed: number, gone: Gone, perches: read
 }
 
 /** Needle and the ward's four ravens. */
-export function* buildBirds(parent: Node, gone: Gone, perches: readonly Vec3[]): Generator<void, Birds> {
+export function* buildBirds(parent: Node, perches: readonly Vec3[]): Generator<void, Birds> {
   const falcon = needle(parent, yield* birdSteps(PEREGRINE));
   const taken: Vec3[] = [];
   const ravens: ReturnType<typeof raven>[] = [];
   for (const seed of [1, 2, 4, 5]) {
     yield;
-    ravens.push(raven(parent, yield* birdSteps(RAVEN), seed, gone, perches, taken));
+    ravens.push(raven(parent, yield* birdSteps(RAVEN), seed, perches, taken));
   }
   return {
     needle: falcon.at,

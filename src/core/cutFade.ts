@@ -14,6 +14,9 @@ export function holdCutFades(held: boolean): void {
   atOnce = held;
 }
 
+/** Whether a harness has every part shown or cut at once. */
+export const cutFadesHeld = (): boolean => atOnce;
+
 /** A material's blended copy for a twin, its own opacity at full in `userData.fadeBase`. */
 function fadingCopy(material: Material): Material {
   const copy = material.clone();

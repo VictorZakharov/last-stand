@@ -13,7 +13,7 @@ import { Color, DoubleSide, LitMaterial, UnlitMaterial, type Material } from '..
 import { quietBoards, quietEarth, quietLime, stoneShading } from './mapsRedrawn';
 import { marbleMap } from './marble';
 import { PAPER_SHEET } from './papers';
-import { RUG_SHEET } from './rugs';
+import { RUG_SHEET } from './rugPainting';
 import { sheetTexture, type Sheet } from './sheet';
 import { surface } from './surfaceMaps';
 import type { Surface } from './surfaces';
@@ -97,8 +97,7 @@ export function castleMats(inside = false) {
     get wine() { return surfaceMat('wine'); },
     wall: new LitMaterial({ ...courses(1), color: 0xb0aa9e }),
     keep: new LitMaterial({ ...courses(1.1), color: 0xc6bba7 }),
-    trim: inside ? new LitMaterial({ map: marbleMap(), color: 0xb9ad98, roughness: 0.8 })
-      : new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c) }),
+    trim: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, inside ? 0.6 : 1), color: toned('limestone', inside ? 0xb3a78f : 0xaaa08c) }),
     /** the trim's stone darkening as it's cut in, by its vertices */
     recess: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c), vertexColors: true }),
     /** the great stair's stone and the balustrades', dressed smooth */

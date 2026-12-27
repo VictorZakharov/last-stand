@@ -22,6 +22,8 @@ export default {
       help: 'film three invitations and check that each chess greeting plays once' },
     resign: { kind: 'choice', choices: ['odo', 'bertram', 'hollis'], usage: 'villager',
       help: 'film a confirmed resignation, goodbye and return to chess with live audio' },
+    rooms: { kind: 'switch', help: 'only how a voice rings in each house and each room of the castle (some 30 s of the '
+      + 'whole check); with --canary, its canaries' },
     voices: { kind: 'choice', choices: ['odo', 'bertram', 'hollis'], usage: 'villager',
       help: 'record a distance comparison and the approach to chess in out/talk/voices' },
     ...COMMON_OPTIONS,
@@ -33,7 +35,7 @@ export default {
     if (id) return side.command('voiceClips', { id, greetings: !!options.greetings },
       { ms: options.greetings ? 75000 : 55000, at: 'filming a villager' });
     if (options.doors) return side.command('doorClips', {}, { ms: 65000, at: 'recording the village doors' });
-    return side.command('talk', { canary: Boolean(options.canary) });
+    return side.command('talk', { canary: Boolean(options.canary), rooms: Boolean(options.rooms) });
   },
   // (its moments written: the card at a first meeting, the briefing, the ×'s presses)
   finish(results, options, session) {

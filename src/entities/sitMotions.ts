@@ -71,6 +71,12 @@ const isStool = (seat: Seat): boolean => (
   && ownCircles(seat).length > 0 && ownCircles(seat).every(({ r }) => r <= STOOL)
 );
 
+/** Whether all he holds is a staff short enough for his belt (a wand, a scepter): stood on its foot as a staff is, his
+ *  hand couldn't reach it on the floor, and it was left upright in the air beside his bed. */
+const isShortStaff = (stows: readonly Stowed[]): boolean => stows.length === 1 && stows[0].belt?.as === 'wand';
+/** he leans it on the bed as he does a sword, head down */
+const BED_SHORT = 'bed-one';
+
 /** the kinds of seat the motions are for, each a file's first word */
 const KINDS = ['back', 'bed', 'chair', 'fire', 'log'] as const;
 
@@ -79,6 +85,7 @@ const KINDS = ['back', 'bed', 'chair', 'fire', 'log'] as const;
 export function readyMotions(stows: readonly Stowed[], weapon: string | null): void {
   const holding = holdingOf(stows, weapon);
   if (holding) for (const kind of KINDS) motionNamed(`${kind}-${holding}`);
+  if (isShortStaff(stows)) motionNamed(BED_SHORT);
   const hanging = hangingOf(stows);
   if (hanging) motionNamed(`belt-${hanging}`);
 }
@@ -90,7 +97,7 @@ export function motionFor(spot: SeatSpot, stows: readonly Stowed[], weapon: stri
   const holding = holdingOf(stows, weapon);
   if (!holding || highBacked(seat)) return null;
   // (lying back needs his hands: all of it leaned, and steep, or his legs went through it as he swung them up)
-  if (seat.bed) return `bed-${holding}`;
+  if (seat.bed) return isShortStaff(stows) ? BED_SHORT : `bed-${holding}`;
   if (seat.ground) return `fire-${holding}`;
   if (handsNeeded(seat, G.arena.room ?? null)) {
     const hanging = isStool(seat) && hangingOf(stows);
@@ -121,7 +128,7 @@ const isArmchair = (seat: Seat): boolean => (
 );
 
 /** How far ahead of his hips a bed's side is (m). */
-export const edgeOf = (seat: Seat): number => Math.max(...seat.circles.map(({ r }) => r)) - seat.sit;
+export const edgeOf = (seat: Seat): number => (seat.side ?? Math.max(...seat.circles.map(({ r }) => r))) - seat.sit;
 
 /** how far out from a seat's line its front is looked for, and by what steps (m) */
 const FRONT = { most: 0.7, step: 0.025 };

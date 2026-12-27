@@ -69,7 +69,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   player sees, and a review failed them.
 - `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
   `walk.ts`), and looks for faces on one plane (`faces.ts`), cloths through walls, lights too near, and seats drawn
-  at another height than they're sat on, or a chair or a bed with its way in shut (`seatCheck.ts`), each with a canary it must catch.
+  at another height than they're sat on, or a chair or a bed with its way in shut, or a seat the
+  game's own planner has no way to (`seatCheck.ts`), each with a canary it must catch.
   It fails with where each fault is and what makes it: the obstacles that shut a floor or pinch a gap, both faces'
   colour and size, what a cloth is in. Both places take some 105 s. `npm run castle:test` tests its parts.
 - `motion` measures the working hands, including contact between the pitcher and stream, the oiling cloth

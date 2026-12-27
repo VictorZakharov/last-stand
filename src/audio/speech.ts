@@ -10,6 +10,7 @@ import { rest, type SpeechPose } from './hollis/poses';
 import { feltIn, type Said } from './lips';
 import { decode } from './voiceDecode';
 import { VoiceRoom } from './voiceRoom';
+import { spaceAt } from './voiceSpace';
 
 /** Draw each line once before refilling, without repeating the last draw across refills. */
 export function lineBag<T extends string>(...lines: T[]): () => T {
@@ -74,11 +75,25 @@ export function addressing(who: Speaker): boolean {
 }
 
 const atSpeaker = new Vec3(), right = new Vec3();
-function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
+/** The head of whoever speaks here. */
+function headOf(who: Speaker) {
   const rooms = G.arena.rooms;
   const actor = who === 'odo' ? rooms.merchant?.odo?.() : who === 'bertram' ? rooms.tavern?.keeper?.()
     : who === 'scholar' ? rooms.library?.folk?.() : undefined;
-  const head = actor ? ('joints' in actor ? actor.joints.head : actor.head) : castleHeads.get(who);
+  return actor ? ('joints' in actor ? actor.joints.head : actor.head) : castleHeads.get(who);
+}
+
+/** The space `who` is heard in: the one before if it's still theirs, or if they stand between two. */
+function spaceFor(room: RoomId, who: Speaker, output: AudioNode): VoiceRoom {
+  const { x, y, z } = headOf(who)?.getWorldPosition(atSpeaker) ?? atSpeaker.set(0, 0, 0);
+  const rings = spaceAt(room, x, z, y - 1.55);
+  if (space && (rings === undefined || space.space?.id === rings?.id)) return space;
+  space?.disconnect();
+  return new VoiceRoom(room, rings ?? null, output);
+}
+
+function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
+  const head = headOf(who);
   if (!head || !G.player) return;
   head.getWorldPosition(atSpeaker).sub(G.player.pos);
   right.set(1, 0, 0).applyQuaternion(G.camera.quaternion).setY(0).normalize();
@@ -189,7 +204,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = buffer;
       if (scene === 'farewell' || scene === 'chessFarewell') gain.gain.value = 1.32;
-      space ??= new VoiceRoom(room, output);
+      space = spaceFor(room, speaker, output);
       placeVoice(space, speaker, true);
       source.connect(gain).connect(space.input);
       source.onended = () => {

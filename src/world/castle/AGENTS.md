@@ -130,6 +130,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `barracks.ts`: the watch's quarters, a lean-to on the south wall. Its roof meets the wall under the walk's string course.
 - `bedding.ts`, `wardrobe.ts`, `clothing.ts`: a bed is made, not a box: its ticking, its quilt over both sides, its linen
   turned back. The Marshal's own cloak hangs over a rail by her fire.
+- `birds.ts` reads the hero by where he stands (`heroPosition`, `company.ts`), his height with it: a raven on the wall
+  minds one on its walk. Its hop, its flight and its way back are `SHY`'s. `lab castlebirds` walks him up to each.
 - `birds.ts`, `plumage.ts`: a folded wing and a spread one are two meshes and one is shown at a time. `fist.ts` is where Needle
   sits (`falconHeld`): her feet follow the glove, never the other way.
   Yield between birds. Building the falcon and four ravens together took 70 ms in a cold trace.
@@ -157,9 +159,13 @@ match that level of detail here"). What each rule below was learned from is a pi
   Its picture goes down a ring at a time: by each spoke's own length, its cracks met in a V down the steep side.
 - `canopy.ts`, `curtains.ts`, `drapery.ts`: hung cloth stands still. What stirs is `banner` in `fittings.ts`, and `check` keeps
   it out of the walls.
-- `climbs.ts`: the two turrets' spiral stairs and the two timber flights. A turret he's in opens round him (`cutaway.ts`): from
-  the owner, "I'm inside the tower on the staircase", with nothing of him to be seen. The post at a flight's head is no taller
-  than its rail, or it stands across the climber.
+- `climbs.ts`: the two turrets' spiral stairs and the two timber flights. A turret he's in is a ghost round him (`cutaway.ts`),
+  its rope with it: from the owner, "I'm inside the tower on the staircase", with nothing of him to be seen, then "this seems
+  broken", the wall gone and the stair hung in the air. The post at a flight's head is no taller than its rail, or it
+  stands across the climber, and a flight's landing is a body's room to turn in: at 1.2 m its end rail held him for 7 s.
+  What stops him there is no thicker than it's drawn, and a turret door's stops stand a hand wider than its jambs, or a run held him there.
+  `lab castleclimbs` orders him up and down each, clicked, held and over the shoulder: that he comes there, never stands,
+  never turns back and forth, and that nothing of the castle goes at a stroke or blinks. `--film` films one.
 - `clothes.worker.ts`: one job per distinct outfit and post. The bare rig has the same hierarchy on the
   page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
@@ -171,6 +177,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
+- `company.ts`: a post is stood clear of what's furnished after it. `check` looks for anything in one (from the owner: "why is
+  this guard stuck in geometry", in a bed's edge).
 - `company.ts` uses `setAloft` in the keep, ending on the hero's floor. A temporary `onStorey` leaves the leg
   solver's cached relief unchanged. Four folk downstairs took no steps under the gallery. The page and guard belong under
   `shell.storey`, so they disappear with the bridge. The walls' watch stands on the walk, a floor he comes up to.
@@ -190,11 +198,14 @@ match that level of detail here"). What each rule below was learned from is a pi
   `shell.inner`, above on `shell.above`. What moves over the whole place (the sparks of a fire upstairs) runs only while the
   upper floor is drawn, or it hangs in the air over the hall.
 - `curtain.ts`, `raising.ts`, `cutaway.ts`: a stretch of wall, a tower or a turret is a node in a frame of its own, so the one
-  between the eye and him is left out alone. Its stump stays, and where two stretches meet each is mitred to the corner's
-  half angle: butted, a wedge of sky stood between them.
+  between the eye and him thins alone, to a ghost of its nearest face as the village's houses do (`core/cutFade.ts`), never
+  away (from the owner: "this roof should be thinned according to our village rules, but it just disappears"). It's held
+  thin a moment after it's clear, or it came and went as he turned. The studio holds the fades whole (`holdCutFades`). Where two
+  stretches meet each is mitred to the corner's half angle: butted, a wedge of sky stood between them.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
-  data in `looks.ts`. Both mail and long cloth sleeves have separate upper and lower sections meeting
-  at the rounded elbow. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
+  data in `looks.ts`. The archers go light (`Look.light`: a quilted jack, leather bracers, a coif), plate is the gates' and the
+  walls' (from the owner: "archers on towers are unlikely to wear heavy body armor, logically").
+  Both mail and long cloth sleeves have separate upper and lower sections meeting at the rounded elbow. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
   shoulder to the wrist. Check `watch cuff archer` at 480×300, and `--task "Admit the provisioner" doer`
   for the bent arm. The mail closes over the glove and elbow and the plates overlap above it.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
@@ -217,6 +228,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `floorPlace.ts`: a floor that's a place of its own (`castleHigh`, `castleCellars`), built whole from its plan: say what its
   walls, windows, lamps and rooms are, and its shell, lights, culls and cutaway come with it. Such a place has one floor: what
   is asked of the hall's galleries (`Relief.upper`, `aloft`) isn't asked of it.
+- `floorWall.ts`: how far a place's walk grid reaches is said, not read off its walls: a wall's own reach is the first thing met from
+  the middle. In the garden Alder at x=47.9 m had no route to supper, and in the keep the grid ended 12.4 m out of 16: in
+  every room along the outer walls he was sent straight at what he'd asked for, whatever stood between.
 - `flour.ts` releases the grains from the actual grip, one instanced draw while falling. Leave the sieve in
   reach of the left hand. The small room's other bench and its mound stay where they were.
 - `folk.ts` uses the village's FolkGait with Hollis's CalmLegs and the velocity goal that Odo and
@@ -289,30 +303,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   in is `kept`, and isn't offered him: the maids', the pages', the castellan's.
 - `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge and the gate.
 - `ink.ts` cuts each letter into millimetre strokes on the seven facets of the right page. The same sequence drives the nib and the ink mesh’s draw range. Keep the ink out of the static merge. Lift between strokes, keep completed words through a conversation, and clear the range only once the moving sheet covers them. `papers.ts` reserves two blank lines on the working ledgers alone.
-- `innerCut.ts`: over the shoulder, the inner wall between the camera and him fades away over its lowest courses, with what
-  hangs on it, and a tall piece against a wall with it (`tallPieces`, `roomed.ts`). The camera never stops at these walls: the
-  rooms are 4.5 m across, less than the boom at most turns, and it would come in at every one (from the owner, of the
-  cottages: "camera should be see through, not zoom/in constantly.. its annoying"). In a doorway he stands in the wall's own
-  thickness, and is seen past its jamb or not at all. A piece hung between two rooms goes on the wall it's nearest.
-  A turret's arch goes the same way: he comes out of a stair with the camera in it, and its stones hung in the air before him.
-  So does a column told to (`hidesNobody`, the cellars' vaults): the camera stood inside one and saw two bright rings.
-  `lab castlecamera --keep`, `--high` and `--cellars` look from every room and doorway (252, 140 and 172 views), and the
-  canary holds the walls still.
-- `innerWalls.ts`, `outerWalls.ts`, `turretStair.ts`, `shellShown.ts`, `roomCeilings.ts`: any floor's shell, off its plan. A
-  corner's arch belongs to the two outer walls it stands across, and is left out with either.
-- `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
-  bounds are read by rays from the middle of the place, and half of every room was shut.
-- `keep.ts`: an inner wall is two pieces, its lowest metre always drawn and the rest hidden from above with the ceiling and
-  all that hangs on it. Put what hangs on a wall on that wall's node, or it's left in the air.
-- `keep.ts`: a doorway's own faces are in smaller stones than the wall's (`REVEAL`): a stone is longer than a wall is deep, and one
-  with no joint to it read as a smear.
-- `keepLamps.ts`: four of the ten lights are the rooms' lamps, for seventeen rooms: they burn where he is (the hall's side, the
-  rooms west, those east, upstairs) and ease over as he comes by a door. A room lit from two of those has the same light in both,
-  so none goes out as he looks into it. The second floor and the cellars have ten of their own each, a lantern a room.
-- `keepOutside.ts`, `keepWindows.ts`, `keepFeatures.ts`, `keepRoof.ts`: the keep from outside. Each side is composed: a kind of
-  window a storey, and something built out of each long wall (turrets on corbels, an oriel, a gallery, a chimney's breast).
-  One lancet seven across and three up read as a stamp (from the owner: "need to make facade more interesting and less
-  repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
+- `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`, `roomSight.ts`,
+  `roseGlass.ts`, `rugPainting.ts`: the keep's shell, what goes for the camera, its lamps, its outside: read
+  [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
 - `keepRoom.ts` reports both floors under the opening bar. The upstairs folk attach below an existing
   storey. Upload scenery alongside seating, then list both floors again for the additions.
   `decorWorker.ts` builds detached furnishings for the lower rooms, pages and guests. Match by
@@ -379,11 +372,16 @@ match that level of detail here"). What each rule below was learned from is a pi
   angle π. Reverse its bow through vertical and leave the spine fixed while carrying its near edge.
 - `rest.ts` registers the chairs and beds with the same seat system as Homestead. A seat keeps the actual obstacle
   references for its approach. Keep the floor in world units and hip height relative to that floor. What's stood by a
-  chair or by a bed leaves the spot he steps in from clear (`check` tries every one: a stool at their heads had shut two of the
-  riders' beds, and the watch's two shut each other), and a chair carved anew says its new height.
+  chair or by a bed leaves the spot he steps in from clear (a stool at their heads had shut two of the
+  riders' beds). `check` has the game's own planner send him to every seat from its floor's door: a way in is 1.2 m wide,
+  so beds stand in pairs, a pew two metres from the next, and a table never before a settle. A chair carved anew
+  says its new height. A bed's `side` is the drawn one he sits down on. `lab castleseats` asks for every seat as a click does, from around it, and has him sat: he walked up to
+  the gallery's settle and stood, the outer wall's reach pushing him back in every room beyond the hall (`steerClear`).
   The riders' room has the shared chess table and two chairs. Exercise it with `lab chessdemo --reactions --venue castleKeep --cold`.
 - `roofing.ts`: a slate's tail is lit half as its roof is. Lit as it faces, down the slope, each course was a dark line by a light
   one, and across the yard the lines closed up into broad bands.
+- `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
+  boards over a black sheet read as no stairs at all.
 - `room.ts`, `keepRoom.ts`, `garden.ts`, `yard.ts`: a build is a generator and yields between its pieces, the longest
   under half a second. Keep both upload paths (the walk and the opening) behind the painting promise.
   The ward bakes indexed casters. Clear receiveShadow on their originals too or Bulwark casts them twice.
@@ -393,11 +391,11 @@ match that level of detail here"). What each rule below was learned from is a pi
   Keep background battle compiles out of the walk and opening (`game/battleShaders.ts`). The two blended
   battle pipelines started 6.83 s after a click and kept a finished ward waiting a further 3.14 s.
   `lab rust --village --room castle --cold` says where an opening's time went, phase by phase.
-- `room.ts`: `WardWall.most` covers the garden and the north curtain. The first surfaces hit from the centre
-  bound a grid ending at 40.1 m. Alder at x=47.9 m could stand and walk his round but had no route to supper.
 - `room.ts`: the third-person camera is held by `room.camera`, a wall of its own: the ring, the keep, the roofs and the forge's
   hood are `'beyond'` parts there, which stop the camera and nothing else. Without them it went into the keep's shell and
   looked out through its door. After a change to what's built, run `lab castlecamera` (42 stands, 11 of them on the roof, 168 views).
+- `room.ts`: by day the grade takes the light through the eyes as it does over the shoulder (`BiomeLook.eyes`). Up on the roof
+  the bright sky filled the first person's frame and a grey veil lay over it. `lab light --eye` reads both.
 - `room.ts`: the air is clearer here than in the hollow (`CLEAR_TO`), or the hills over the walls are one pale shape on the sky.
   Give new detail levels a millisecond in play. Even unsuccessful ribbon reductions take time.
   The first view can already draw the full meshes. Leave optional planting and uploads for subsequent frames.
@@ -405,9 +403,6 @@ match that level of detail here"). What each rule below was learned from is a pi
   upload slice can run alongside the seating slice before a paint.
 - `roomGroups.ts`: what stands away from a room's walls. Keep a doorway's 1.2 m clear and the folk's stops in
   `data/castleKeep.ts` too: `check` names what shuts either.
-- `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen
-  from above, every room is drawn. A room the camera's near plane reaches into, half a metre past a wall it stands by, is seen too.
-  `npm run castle -- --keep culls` (`--high`, `--cellars`) compares it with the frame drawn whole.
 - `routine.ts` divides each worker's stop among the actions in `jobs.ts`. Each watch in `watch.ts` belongs to
   one of the eight posts assigned in `company.ts`. Keep the task clock paused during a conversation, and use
   the same local time for the tool, material and hands. The studio records the tasks actually reached
@@ -511,6 +506,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   Let the boot rise before it moves across a tread. Keep the top landing on the original timing
   while weight transfers from the level walk, or the right boot slides back at 24 Hz.
   Check the actual boot shapes through the turn at each end. The walk may resume on either foot.
+- `vaultStores.ts`: what stands on the great vault's floor, put by for a feast.
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.

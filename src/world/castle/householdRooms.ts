@@ -63,7 +63,7 @@ export function* pagesRoom(yard: Yard, shell: Pick<Shell, 'above'>): Generator<v
   for (const x of [west + 1.13, west + 3.5]) {
     for (const z of [north + 0.55, south - 0.55]) {
       const number = k++;
-      stood(yard, "a page's bed", x, z, EAST, (node) => cot(node, mats, number % 3 ? 'red' : 'blue', false));
+      stood(yard, "a page's bed", x, z, EAST, (node) => cot(node, mats, number % 3 ? 'red' : 'blue', true));
     }
     passed(yard, "the pages' mat", x + 0.1, (north + south) / 2, 0, (node) => rushMat(node, mats, 1.9, 0.62));
   }

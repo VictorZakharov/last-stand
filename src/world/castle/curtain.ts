@@ -285,7 +285,8 @@ export function* stretch(raising: Raising, nth: number): Generator<void, { node:
     meetBox(raising, frame, name, { x: [toX(to), toX(from)], y: [0, walk], z: [-thick, 0] }, { aloft: false });
     meetBox(raising, frame, `${name} parapet`, { x: [toX(to), toX(from)], y: [0, walk + 1.2], z: [-thick - 0.5, -thick + 0.11] }, { aloft: true, line: true });
     for (const [a, b] of without(from, to, openings)) {
-      meetBox(raising, frame, `${name} rail`, { x: [toX(b), toX(a)], y: [0, walk + 1.2], z: [-0.13, 0.4] }, { aloft: true, line: true });
+      // (no thicker than it's drawn: a flight runs down close along it, and by its end he was caught on it at the first step)
+      meetBox(raising, frame, `${name} rail`, { x: [toX(b), toX(a)], y: [0, walk + 1.2], z: [-0.13, 0.05] }, { aloft: true, line: true });
     }
     yield;
   }

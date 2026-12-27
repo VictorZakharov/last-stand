@@ -12,10 +12,10 @@ import { put } from './wallwork';
  *  (the farther, the more air before it) */
 interface Ridge { foot: number; crest: number; high: number; around: number; woods: number; meadow: number; rock: number; firs: number; fir: number; seed: number }
 const RIDGES: readonly Ridge[] = [
-  { foot: 92, crest: 132, high: 19, around: 220, woods: 0x35502c, meadow: 0x7f9a4c, rock: 0x8d8b7c, firs: 330, fir: 0x2c4628, seed: 41 },
-  { foot: 146, crest: 196, high: 48, around: 240, woods: 0x34493b, meadow: 0x6f8a5c, rock: 0x9b9c98, firs: 260, fir: 0x2d4136, seed: 52 },
+  { foot: 92, crest: 132, high: 19, around: 340, woods: 0x35502c, meadow: 0x7f9a4c, rock: 0x8d8b7c, firs: 1500, fir: 0x2c4628, seed: 41 },
+  { foot: 146, crest: 196, high: 48, around: 340, woods: 0x34493b, meadow: 0x6f8a5c, rock: 0x9b9c98, firs: 1100, fir: 0x2d4136, seed: 52 },
 ];
-const ROWS = 13;
+const ROWS = 19;
 /** the way the sun mostly stands over the land, for the firs' lit side */
 const SUNWARD = { x: 0.6, z: 0.8 };
 

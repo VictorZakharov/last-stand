@@ -30,12 +30,14 @@ import { drawnWhole } from './gpuTurns';
 import { engineWorkDone } from '../../../src/engine/pipelinesAside';
 import { extendedPixels } from './extendedPixels';
 import { QUALITY, type QualityLevel } from '../../../src/data/quality';
+import { Vec3 } from './sceneApi.ts';
 import type { BiomeId } from '../../../src/data/biomes';
 import type { HeldStyle, RarityId } from '../../../src/types';
 import { TUNE } from '../../../src/engine/globals';
 import { AIR_SWITCH as AIR } from './airSwitch';
 import type { RoomId } from '../../../src/data/houses';
 import { enterRoom, leaveRoom, roomHere } from '../../../src/game/rooms';
+import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 
 /** One of the frames measured: the biome, the view and the way the view looks (degrees, 0 is +z). */
 export interface LightScenario {
@@ -65,6 +67,8 @@ export interface LightScenario {
 export interface VillageStand {
   hour: number;
   room?: RoomId;
+  /** how high the floor he stands on is (m), where the place has more than one (Highwarden's roof: 16.2) */
+  floor?: number;
 }
 
 /** HDR's levels, as shares of the screen's white for SDR content. */
@@ -92,6 +96,8 @@ export interface LightOptions {
   /** each setting's level read as booted and reached from each other level too, held to the same light
    *  (`lightReached.ts`) */
   reached?: boolean;
+  /** the frame drawn again with the eye's adaptation held off: how much of an ordinary frame's light it takes */
+  eye?: boolean;
   /** the trees shown weighed too: each kind's simple crown's shade against its grown leaves' (`crownShade.ts`),
    *  with its own canaries if asked */
   shade?: { canary: boolean };
@@ -426,8 +432,16 @@ async function standInVillage(lab: Lab, scenario: LightScenario, stand: VillageS
   setTunes(scenario.tune ?? {});
   if (stand.room) {
     const room = stand.room;
+    // (imported as it runs, for an A/B's other side)
+    const { builtFirst } = await import('./roomsEntered');
+    await builtFirst(lab, room);
     enterRoom(room);
     await lab.until(() => roomHere() === room, ROOM_FRAMES, `light: the ${room}'s room never opened`);
+    if (scenario.at) {
+      const [x, z] = scenario.at;
+      setAloft(aloftAt(stand.floor ?? 0));
+      G.player.place(new Vec3(x, groundHeight(x, z), z), G.player.facing);
+    }
   }
   if (scenario.view !== 'top') await lookAlong(lab, scenario.facing * Math.PI / 180);
   await lab.step(SETTLE_FRAMES);
@@ -728,6 +742,13 @@ export async function light(lab: Lab, options: LightOptions): Promise<Report> {
     const round = await hdrRound(lab, name, options.hdr, options.canary);
     if (round.text) lines.push(round.text);
     problems.push(...round.problems);
+  }
+  if (options.eye) {
+    const { eyeRound } = await import('./lightEye');
+    const round = await eyeRound(lab, name, options.canary && options.scenario.view === 'first');
+    lines.push(...round.lines);
+    problems.push(...round.problems);
+    moments.push(...round.moments);
   }
   if (options.shade) {
     const { shadeRound } = await import('./crownShade');

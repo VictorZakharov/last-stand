@@ -1,0 +1,40 @@
+# Highwarden's keep: its shell, its cutaways and its lamps
+
+Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a module, in their alphabetical place.
+
+- `innerCut.ts`: over the shoulder, the inner wall between the camera and him fades away over its lowest courses, with what
+  hangs on it, and a tall piece against a wall with it (`tallPieces`, `roomed.ts`). The camera never stops at these walls: the
+  rooms are 4.5 m across, less than the boom at most turns, and it would come in at every one (from the owner, of the
+  cottages: "camera should be see through, not zoom/in constantly.. its annoying"). In a doorway he stands in the wall's own
+  thickness, and is seen past its jamb or not at all. A piece hung between two rooms goes on the wall it's nearest.
+  A turret's arch goes the same way: he comes out of a stair with the camera in it, and its stones hung in the air before him.
+  So does a column told to (`hidesNobody`, the cellars' vaults): the camera stood inside one and saw two bright rings.
+  `lab castlecamera --keep`, `--high` and `--cellars` look from every room and doorway (252, 140 and 172 views), and the
+  canary holds the walls still.
+- `innerWalls.ts`, `outerWalls.ts`, `turretStair.ts`, `shellShown.ts`, `roomCeilings.ts`: any floor's shell, off its plan. A
+  corner's arch belongs to the two outer walls it stands across, and is left out with either.
+- `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
+  bounds are read by rays from the middle of the place, and half of every room was shut.
+- `keep.ts`: an inner wall is two pieces, its lowest metre always drawn and the rest hidden from above with the ceiling and
+  all that hangs on it. Put what hangs on a wall on that wall's node, or it's left in the air.
+- `keep.ts`: a doorway's own faces are in smaller stones than the wall's (`REVEAL`): a stone is longer than a wall is deep, and one
+  with no joint to it read as a smear.
+- `keepCut.ts`, `keepCutRooms.ts`: what's seen of the keep through its ghost from above, its ground floor cut a metre over the
+  boards: walls, doorways, the towers' steps, and a few boards for each room's own things. Paved flat it "looks like leveled
+  foundation" (the owner), and with bare walls alone it still did.
+- `keepLamps.ts`: four of the ten lights are the rooms' lamps, for seventeen rooms: they burn where he is (the hall's side, the
+  rooms west, those east, upstairs) and ease over as he comes by a door. A room lit from two of those has the same light in both,
+  so none goes out as he looks into it. The second floor and the cellars have ten of their own each, a lantern a room.
+- `keepOutside.ts`, `keepWindows.ts`, `keepFeatures.ts`, `keepRoof.ts`: the keep from outside. Each side is composed: a kind of
+  window a storey, and something built out of each long wall (turrets on corbels, an oriel, a gallery, a chimney's breast).
+  One lancet seven across and three up read as a stamp (from the owner: "need to make facade more interesting and less
+  repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
+- `overhead.ts`: what a piece carries over itself (a canopy, a bookcase's top and back, a stove's pipe) leaves with the ceiling:
+  from above a bed was a blank board.
+- `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen
+  from above, every room is drawn. A room the camera's near plane reaches into, half a metre past a wall it stands by, is seen too.
+  `npm run castle -- --keep culls` (`--high`, `--cellars`) compares it with the frame drawn whole.
+- `roseGlass.ts`: the rose is one leaded picture held in thin bars that follow its lines. As counters of colour let into a plate
+  of stone it read as a painted shield.
+- `rugPainting.ts`, `rugs.ts`: a runner is woven of panels dealt in turn, never one over and over (from the owner: "we need a
+  less repeating carpet pattern").

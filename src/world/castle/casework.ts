@@ -8,6 +8,7 @@ import { crock, fruitBowl, loaf } from './food';
 import { board, boss, crest, fine, framed, frieze, panel, pull, relief, SECTIONS, strap, trim, turned } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
+import { overhead } from './overhead';
 import { bent, CUP, dish, jug, mug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -141,7 +142,9 @@ export function breadRack(node: Node, mats: CastleMats, wide: number): void {
  *  the room's (`shelfOfBooks`). Its shelves' tops are where the plain ones' were. */
 export function bookcase(node: Node, mats: CastleMats, wide: number, low: number, step: number, count: number): void {
   const [deep, head] = [0.36, low + (count - 1) * step + 0.05];
-  board(node, wide, head - 0.02, 0.02, 0, 0.02, 0.012, mats.timber);
+  // (its back and all over its top shelf go with the ceiling: from above its books are what's seen of it)
+  const over = overhead(node);
+  board(over, wide, head - 0.02, 0.02, 0, 0.02, 0.012, mats.timber);
   for (let k = 0; k < count - 1; k++) {
     board(node, wide - 0.06, 0.05, deep - 0.03, 0, low + k * step, deep / 2 - 0.012, mats.beams);
     fine(frieze(node, mats, 'braid', wide - 0.1, 0.034, 0, low + k * step + 0.025, deep - 0.027));
@@ -160,13 +163,13 @@ export function bookcase(node: Node, mats: CastleMats, wide: number, low: number
   }
   board(node, wide - 0.05, low - 0.02, deep - 0.05, 0, 0.01, deep / 2, mats.timber);
   trim(node, SECTIONS.foot, wide + 0.07, deep, 0.025, 0.1, 0, 0, 0, mats.timber);
-  board(node, wide + 0.078, 0.053, deep + 0.002, 0, head - 0.05, deep / 2 + 0.002, mats.timber);
-  frieze(node, mats, 'arcade', wide, 0.085, 0, head + 0.045, deep);
-  board(node, wide + 0.066, 0.1, deep - 0.01, 0, head, deep / 2 - 0.005, mats.timber);
-  trim(node, SECTIONS.cornice, wide + 0.07, deep, 0.075, 0.13, 0, head + 0.09, 0, mats.timber);
+  board(over, wide + 0.078, 0.053, deep + 0.002, 0, head - 0.05, deep / 2 + 0.002, mats.timber);
+  frieze(over, mats, 'arcade', wide, 0.085, 0, head + 0.045, deep);
+  board(over, wide + 0.066, 0.1, deep - 0.01, 0, head, deep / 2 - 0.005, mats.timber);
+  trim(over, SECTIONS.cornice, wide + 0.07, deep, 0.075, 0.13, 0, head + 0.09, 0, mats.timber);
   // Only the tall record cases have room above the cornice. The short
   // one stands under the arched window, and the astronomer's under a beam.
-  if (count >= 6) archiveCrown(node, mats, wide, head + 0.22, bays);
+  if (count >= 6) archiveCrown(over, mats, wide, head + 0.22, bays);
 }
 
 /** The star of the Marshal flanked by carved vines. The brass marks below

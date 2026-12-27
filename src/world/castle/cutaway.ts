@@ -1,16 +1,71 @@
-// What of the walls, the towers and the keep is left out as they come between the eye and him: each a convex outline up to its
-// top (`Cut`, raising.ts), met by the sight lines to him and to either side of him. What he stands on stays, whatever's over
-// him goes, and what's cut stays cut till it's well clear, so nothing blinks as he walks along it.
-import type { Node, Vec3 } from '../../engine/api/index.ts';
+// What of the walls, the towers and the keep is seen through as they come between the eye and him: each a convex outline up to
+// its top (`Cut`, raising.ts), met by the sight lines to him and to either side of him. What he stands on stays whole, whatever's
+// over him thins, and what's thin stays so till it's well clear, so nothing blinks as he walks along it. A part is thinned to a
+// ghost of its nearest face, as the village's houses are, never taken away: cut to its foot, the keep was a paved floor in a
+// field, a lean-to a bare patch and a turret's stair hung in the air (from the owner: "this roof should be thinned according to
+// our village rules, but it just disappears", "we need better indication that its a keep").
+import type { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
+import { cutFadesHeld, fadeTwin, Fading } from '../../core/cutFade';
 import type { Cut } from './raising';
+
+/** how much of a part is left as it's seen through (the village's houses leave about a third) */
+const LEFT = 0.3;
 
 /** how far each side of him the sight is kept clear, more for what's cut already, and how high the lines to him end (m) */
 const CLEAR = { shown: 1.1, cut: 1.7, high: 1.1 };
 /** how far over his feet a part's top may be and he's on it, not under it (m) */
 const STOOD_ON = 2.1;
 
-/** A part's outline as its sides' planes: out along (nx, nz), its sides at `off`. */
-interface Walls { cut: Cut; planes: Float64Array }
+/** How long a part is in the way before it thins, and out of it before it comes back (s): the wall by a turret was in the way for
+ *  a step or two of his climb, and blinked. (The sight's kept clear a metre either side of him, which he takes as long to cross.) */
+const HOLD = { before: 0.12, after: 0.6 };
+
+/** Something of the castle's that thins, and comes back: its own meshes while it's whole, blended ones over the way there. */
+class Thinned {
+  /** it's seen through now, or on its way to be */
+  out = false;
+  /** it's in the way now, and for how long it's been otherwise than it's shown (s) */
+  private inWay = false;
+  private waited = 0;
+  private fade: Fading | null = null;
+
+  constructor(readonly node: Node) {}
+
+  /** Its blended meshes made, once its own are merged; their root. */
+  prepare(): Node {
+    const twin = fadeTwin(this.node);
+    twin.visible = false;
+    this.fade = new Fading([this.node], twin);
+    this.turn(this.out);
+    return twin;
+  }
+
+  /** Thinned or brought back once it's been `out` of its present state for a while (`HOLD`). */
+  ask(out: boolean): boolean {
+    this.inWay = out;
+    if (out === this.out) this.waited = 0;
+    else if (cutFadesHeld() || this.waited >= (out ? HOLD.before : HOLD.after)) return this.turn(out);
+    return false;
+  }
+
+  turn(out: boolean): boolean {
+    const changed = out !== this.out;
+    this.out = this.inWay = out;
+    this.waited = 0;
+    this.fade?.want(out ? LEFT : 1);
+    this.fade?.show();
+    return changed;
+  }
+
+  ease(dt: number): void {
+    if (this.inWay !== this.out) this.waited += dt;
+    this.fade?.step(dt);
+    this.fade?.show();
+  }
+}
+
+/** A part's outline as its sides' planes: out along (nx, nz), its sides at `off`; and what it stands on. */
+interface Walls { cut: Cut; planes: Float64Array; part: Thinned; on: Thinned | null }
 
 function planesOf({ outline }: Cut): Float64Array {
   const planes = new Float64Array(outline.length * 3);
@@ -47,30 +102,47 @@ function crosses(planes: Float64Array, top: number, x: number, y: number, z: num
   return far > near + 0.004;
 }
 
-/** The parts of the castle left out for him. */
+/** The parts of the castle seen through for him. */
 export class CutAway {
   private readonly walls: readonly Walls[];
+  private readonly parts: Thinned[];
+  private ready = false;
 
-  constructor(cuts: readonly Cut[]) { this.walls = cuts.map((cut) => ({ cut, planes: planesOf(cut) })); }
+  /** `cuts`: by where he stands; `others`: by what's asked of them (`thin`). */
+  constructor(cuts: readonly Cut[], others: readonly Node[] = []) {
+    const of = new Map([...cuts.map(({ node }) => node), ...others].map((node) => [node, new Thinned(node)]));
+    this.parts = [...of.values()];
+    this.walls = cuts.map((cut) => ({ cut, planes: planesOf(cut), part: of.get(cut.node)!, on: cut.on ? of.get(cut.on) ?? null : null }));
+  }
 
-  /** From where the eye is and where he stands: whether any came or went. */
+  /** Every part's blended meshes made, once the place is merged, each handed to `made`. */
+  *prepare(made: (twin: Node, meshes: Mesh[]) => void = () => {}): Generator<void> {
+    if (this.ready) return;
+    this.ready = true;
+    for (const part of this.parts) {
+      const twin = part.prepare(), meshes: Mesh[] = [];
+      twin.traverse((node) => { if ((node as Mesh).isMesh) meshes.push(node as Mesh); });
+      made(twin, meshes);
+      yield;
+    }
+  }
+
+  ease(dt: number): void { for (const part of this.parts) part.ease(dt); }
+
+  /** From where the eye is and where he stands: whether any thinned or came back. */
   look(eye: Vec3, him: Vec3): boolean {
     const [dx, dz] = [eye.x - him.x, eye.z - him.z];
     const long = Math.hypot(dx, dz) || 1;
     let changed = false;
-    for (const { cut, planes } of this.walls) {
-      const shown = cut.node.visible;
-      let hides = !!cut.on && !cut.on.visible;
+    for (const { cut, planes, part, on } of this.walls) {
+      let hides = !!on?.out;
       if (!hides && !(cut.top - him.y < STOOD_ON && inside(planes, him.x, him.z, 0.6))) {
-        const wide = shown ? CLEAR.shown : CLEAR.cut;
+        const wide = part.out ? CLEAR.cut : CLEAR.shown;
         for (const side of [0, -1, 1]) {
           hides ||= crosses(planes, cut.top, him.x - (dz / long) * side * wide, him.y + (side ? 0.5 : CLEAR.high), him.z + (dx / long) * side * wide, eye);
         }
       }
-      if (hides === shown) {
-        cut.node.visible = !hides;
-        changed = true;
-      }
+      changed = part.ask(hides) || changed;
     }
     return changed;
   }
@@ -78,19 +150,13 @@ export class CutAway {
   /** All of it back, but for `open`. */
   whole(open: readonly Node[] = []): boolean {
     let changed = false;
-    for (const { cut } of this.walls) {
-      const shown = !open.includes(cut.node);
-      changed ||= cut.node.visible !== shown;
-      cut.node.visible = shown;
-    }
+    for (const { cut, part } of this.walls) changed = part.turn(open.includes(cut.node)) || changed;
     return changed;
   }
 
-  /** Whether what stands at a spot, `y` up, stands on a part that's left out now. */
-  gone(x: number, y: number, z: number): boolean {
-    return this.walls.some(({ cut, planes }) => !cut.node.visible && cut.top > y - 1 && inside(planes, x, z, 0.1));
-  }
+  /** `node`, one of the `others`, seen through or whole. */
+  thin(node: Node, out: boolean): void { this.parts.find((part) => part.node === node)?.turn(out); }
 
-  /** the names of what's left out now */
-  now(): string[] { return this.walls.filter(({ cut }) => !cut.node.visible).map(({ cut }) => cut.name); }
+  /** the names of what's seen through now */
+  now(): string[] { return this.walls.filter(({ part }) => part.out).map(({ cut }) => cut.name); }
 }

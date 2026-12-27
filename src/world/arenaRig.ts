@@ -124,5 +124,5 @@ export function setLookColours(lights: ArenaLights, look: BiomeLook): void {
   moon.intensity = look.moon.intensity;
   moon.position.set(...look.moon.pos);
   scene.environmentIntensity = look.envIntensity;
-  setAdaptScale(look.adapt ?? 1);
+  setAdaptScale(look.adapt ?? 1, look.eyes);
 }

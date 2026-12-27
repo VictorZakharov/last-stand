@@ -16,7 +16,7 @@ import { pieceIn } from '../pieceNamed';
 import { markRoom, roomBuildShare } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
-import { Wall } from '../wall';
+import { FloorWall } from './floorWall';
 import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
 import { decorAhead, dressAhead } from './decorAhead';
@@ -27,6 +27,7 @@ import { InnerCut } from './innerCut';
 import { furnish } from './keepRooms';
 import { castingSteps } from './kit';
 import { castleMats } from './mats';
+import { overheadIn } from './overhead';
 import { SIDES, type Side } from './outerWalls';
 import { gatherPlacesSteps, tallPiecesSteps } from './roomed';
 import { cullRooms } from './roomSight';
@@ -118,6 +119,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   yield;
   pieceIn('keep gather');
   yield* castingSteps(group);
+  const overhead = overheadIn(group);
   yield;
   const parents = [group, up, shell.storey];
   const boxes = new Map<Node, Box3>();
@@ -138,7 +140,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   yield;
   pieceIn('keep walls');
   const relief = keepRelief();
-  const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
+  const wall = new FloorWall(Math.hypot(INSIDE.x + 1, INSIDE.z + 1), INSIDE.x + 0.5);
   meetWalls(wall, shell.solids);
   yield;
   let hulls = 0;
@@ -169,6 +171,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const showRoof = (on: boolean): void => {
     roofed = on;
     shell.ceiling.visible = on;
+    for (const part of overhead) part.visible = on;
   };
   const showStorey = (on: boolean): void => {
     storeyed = on;

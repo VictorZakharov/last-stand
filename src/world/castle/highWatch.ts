@@ -23,6 +23,7 @@ import { board, fine, framed, turned } from './joinery';
 import type { FloorShell } from './keep';
 import { add, drum, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { overhead } from './overhead';
 import { hungOn, passed, stood } from './place';
 import { rest } from './rest';
 import { unlit } from './ridersRooms';
@@ -130,11 +131,11 @@ export function watchRoom(yard: Yard, shell: FloorShell): void {
   // --- their bows on the wall, shafts by them; their two beds, for who's called at midnight ---
   hungOn(shell.inner.between, 'the bows', east, -8.6, WEST, 0, mats, (node) => bowRack(node, mats, 5, 0.5));
   stood(yard, 'the shafts', east - 0.4, -7.35, 0, (node) => arrowCask(node, mats, 0, 0, 14), { one: true });
-  for (const [k, x] of [-15.43, -13.67].entries()) {
-    stood(yard, "the watch's bed", x, south - 1.06, NORTH, (node) => cot(node, mats, k ? 'blue' : 'red', false));
+  for (const [k, x] of [-15.43, -13.2].entries()) {
+    stood(yard, "the watch's bed", x, south - 1.06, NORTH, (node) => cot(node, mats, k ? 'blue' : 'red'));
   }
-  stood(yard, "the watch's chest", -12.68, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
-  hungOn(shell.inner.between, 'the horn', -14.6, south, NORTH, 0, mats, (node) => horn(node, mats, 2.1));
+  stood(yard, "the watch's chest", -15.43, south - 2.42, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
+  hungOn(shell.inner.between, 'the horn', -14.3, south, NORTH, 0, mats, (node) => horn(node, mats, 2.1));
   hungOn(shell.inner.between, 'the hours', -9.15, south, NORTH, 0, mats, watchBoard);
   hungOn(shell.inner.between, "the watch's cloaks", -7.6, south, NORTH, 0, mats, (node) => cloakPegs(node, mats, 1.5, 1.9, [mats.leather, mats.blue, null]));
   stood(yard, "the watch's bench", -9.0, south - 0.24, NORTH, (node) => {
@@ -163,9 +164,9 @@ export function guardOfHers(yard: Yard, shell: FloorShell): void {
   });
   stood(yard, 'sword rack', 12.95, north, SOUTH, (node) => swordRack(node, mats, 1.6, 4));
   // --- coals in the middle, benches to sit to them ---
-  passed(yard, 'the mat', 13.2, -8.8, 0, (node) => rushMat(node, mats, 2.7, 1.9));
-  stood(yard, 'brazier', 13.2, -8.8, 0, brazier, { one: true });
-  for (const [x, turn] of [[12.0, EAST], [14.4, WEST]] as const) stood(yard, "the guard's bench", x, -8.8, 0, (node) => {
+  passed(yard, 'the mat', 13.2, -9.1, 0, (node) => rushMat(node, mats, 3.0, 1.9));
+  stood(yard, 'brazier', 13.2, -9.1, 0, brazier, { one: true });
+  for (const [x, turn] of [[11.6, EAST], [14.8, WEST]] as const) stood(yard, "the guard's bench", x, -9.1, 0, (node) => {
     hallBench(node, mats, 1.5);
     rest(node, { kind: 'bench', height: 0.48, span: 0.36, yaw: turn });
   });
@@ -212,7 +213,7 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
   const { mats } = yard;
   const { west, east, north, south } = HIGH_ROOMS.maids;
   for (const [k, x] of BEDS.entries()) {
-    stood(yard, "a maid's bed", x, north + 1.06, SOUTH, (node) => cot(node, mats, k % 2 ? 'blue' : 'red', false, true));
+    stood(yard, "a maid's bed", x, north + 1.06, SOUTH, (node) => cot(node, mats, k % 2 ? 'blue' : 'red', true));
     stood(yard, "a maid's chest", x, north + 2.42, NORTH, (node) => chest(node, mats, 0, 0, 0.86));
     stood(yard, "a maid's table", x + 0.97, north + 0.3, 0, (node) => {
       // (on a node of its own, or it's one to sit on)
@@ -248,13 +249,20 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
       board(node, 0.09, 0.03, 0.14, x, 0.605, z, mats.iron, { ease: 0.01 });
       fine(add(node, shapes.torus(0.045, 0.008, 5, 12, Math.PI), mats.iron, x, 0.635, z));
     }
+    // (its smoke goes out by the roof, in a pipe from its back)
+    const back = framed(node, 0, 0, 0, 1.35);
+    const pipe = overhead(back);
+    bent(back, [V(0, 0.44, 0.18), V(0, 0.45, 0.27), V(0, 0.52, 0.32), V(0, 0.66, 0.32), V(0, 1.0, 0.32)], 0.05, mats.cast, 12, 12);
+    drum(pipe, 0.05, 0.05, HIGH_CEILING - 1.0, 0, 1.0, 0.32, mats.cast, 12);
+    for (const y of [1.0, 2.1]) drum(pipe, 0.058, 0.058, 0.035, 0, y, 0.32, mats.iron, 12);
+    drum(pipe, 0.12, 0.1, 0.03, 0, HIGH_CEILING - 0.032, 0.32, mats.iron, 16);
   }, { one: true });
   passed(yard, "the maids' rug", -10.2, 7.35, 0, (node) => rug(node, mats, 0, 0, 3.4, 1.7, 'madder'));
   stood(yard, 'mending', -12.55, 9.0, 0.5, (node) => {
     basket(node, mats, 0, 0, 0, mats.blue, 1.25);
     basket(node, mats, 0.55, 0, 0.12, mats.canvas, 1.05);
   });
-  stood(yard, "the mender's chair", -13.15, 8.0, -2.3, (node) => chair(node, mats, 0, 0, NORTH, mats.crimson), { one: true });
+  stood(yard, "the mender's chair", -13.15, 8.0, Math.PI - 2.3, (node) => chair(node, mats, 0, 0, 0, mats.crimson), { one: true });
   // --- along the hall's wall: where they wash, what they wear ---
   stood(yard, 'washstand', east - 0.34, 5.6, WEST, (node) => {
     table(node, mats, 1.5, 0.55, 0.8);

@@ -105,30 +105,34 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
     put(k < parted ? base : upper, wedge(from - 0.05, to, y + (k % 2) * 0.001, Math.min(STEP.rise + 0.09, y)), mats.trim, 0, 0, 0);
   }
   put(upper, wedge(HEAD - landing, HEAD + landing, walk + 0.002, 0.24), mats.trim, 0, 0, 0);
-  // (a rope down the shell for the hand)
-  for (const [node, from, to] of [[base, 0.5, over], [upper, over, HEAD - landing]] as const) {
+  // (a rope down the shell for the hand, seen through with it: left by itself, it hung in the air across whoever climbed)
+  {
+    const [from, to] = [0.5, HEAD - landing];
     const count = Math.ceil((to - from) / 0.3);
     for (let k = 0; k < count; k++) {
       const [a, b] = [from + ((to - from) * k) / count, from + ((to - from) * (k + 1)) / count];
       const on = (way: number): Vec3 => V(Math.sin(way) * (room - 0.06), foot + ((way - landing) / going) * STEP.rise + 1.05, Math.cos(way) * (room - 0.06));
-      const line = put(node, shapes.cylinder(0.018, 0.018, on(a).distanceTo(on(b)), 6), mats.sack, 0, 0, 0);
+      const line = put(shell, shapes.cylinder(0.018, 0.018, on(a).distanceTo(on(b)), 6), mats.sack, 0, 0, 0);
       line.position.copy(on(a)).add(on(b)).multiplyScalar(0.5);
       line.quaternion.setFromUnitVectors(V(0, 1, 0), on(b).sub(on(a)).normalize());
       fine(line);
     }
   }
   // --- what's met: the drum, open at the one door or the other; where a turn ends over the other's start; the newel ---
+  // (a doorway is met a hand wider than it's drawn, and the last step's stop ends short of the shell by less than a body: a
+  // door's width less his own left 16 cm either side, none by that step, and at a run he caught there)
   const [mid, thick] = [(room + r) / 2 + 0.05, r - room + 0.12];
+  const clear = DOOR.half + 0.1;
   for (const aloft of [false, true]) {
     const door = aloft ? Math.PI : 0;
-    const [from, long] = [door + DOOR.half + 0.03, TAU - DOOR.half * 2 - 0.06];
+    const [from, long] = [door + clear, TAU - clear * 2];
     for (let k = 0; k < MET; k++) {
       const way = from + (long * (k + 0.5)) / MET;
       const half = mid * Math.tan(long / MET / 2) + 0.02;
       meetBox(raising, { ...at, turn: at.turn + way }, name, { x: [-half, half], y: [0, top], z: [mid - thick / 2, mid + thick / 2] }, { aloft, line: aloft, turret: nth });
     }
     const stop = aloft ? Math.PI + landing - 0.16 : 0.16 - landing;
-    meetBox(raising, { ...at, turn: at.turn + stop }, `${name} step`, { x: [-0.03, 0.03], y: [0, top], z: [0, room] }, { aloft, line: true });
+    meetBox(raising, { ...at, turn: at.turn + stop }, `${name} step`, { x: [-0.03, 0.03], y: [0, top], z: [0, room - 0.4] }, { aloft, line: true });
   }
   // (over its lower door, which the camera went in or out by)
   const across = Math.sin(DOOR.half) * r + 0.1;

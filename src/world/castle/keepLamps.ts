@@ -6,7 +6,7 @@ import { DOORWAY, HALL, KEEP_PLACES, UPPER } from '../../data/castleKeep';
 import { ceilingOf, floorOf, KEEP_ROOMS, type KeepRoomId } from '../../data/castleRooms';
 import { Maths, Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import { cage } from './fittings';
-import { candleRing } from './hallPieces';
+import { candleCrown } from './hallPieces';
 import type { Shell } from './keep';
 import { light, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
@@ -57,11 +57,11 @@ const BURN = {
 } as const satisfies Record<'below' | 'above', Record<string, readonly Lit[]>>;
 type Where = 'hall' | 'west' | 'east';
 
-/** The hall's lower end: two lanterns under the musicians' floor and a ring of candles over it, one light for whichever he's
- *  by: their feet and its spot (m). */
-const LOWER_END = { z: 8.3, out: 2, lantern: 3.42, below: 2.5, ring: 6.62, above: 6.05 } as const;
+/** The hall's lower end: two lanterns under the musicians' floor and over it a crown of candles either side of the rose, one
+ *  light for whichever he's by: their feet and its spot (m). (A ring hung in the middle stood across the rose from all the hall.) */
+const LOWER_END = { z: 8.3, out: 2, lantern: 3.42, below: 2.5, crown: 6.75, aside: 3.4, above: 6.05 } as const;
 
-/** how much of the ring's light the two lanterns under the musicians' floor give, which is nearer it */
+/** how much of the crowns' light the two lanterns under the musicians' floor give, which is nearer it */
 const UNDER = 0.62;
 /** how near a doorway in the hall he's taken for being in the rooms past it, and how far off for having left them (m) */
 const AT_DOOR = { near: 1.9, far: 2.5 };
@@ -80,15 +80,17 @@ function hang(shell: Shell, mats: CastleMats): void {
     cage(from, mats, x, foot, z);
     pole(from, V(x, foot + 0.3, z), V(x, ceilingOf(room), z), 0.012, mats.iron, 5);
   }
-  const { z, out, lantern, ring } = LOWER_END;
+  const { z, out, lantern, crown, aside } = LOWER_END;
   for (const side of [-1, 1]) {
     cage(shell.storey, mats, side * out, lantern, z);
     pole(shell.storey, V(side * out, lantern + 0.3, z), V(side * out, UPPER.top - 0.2, z), 0.012, mats.iron, 5);
   }
-  const node = new Node();
-  node.position.set(0, ring, z);
-  shell.ceiling.add(node);
-  candleRing(node, mats, HALL.high - ring);
+  for (const side of [-1, 1]) {
+    const node = new Node();
+    node.position.set(side * aside, crown, z);
+    shell.ceiling.add(node);
+    candleCrown(node, mats, HALL.high - crown);
+  }
 }
 
 /** Which rooms are lit for a hero at (x, z) on a floor, who `was` in some before. */

@@ -14,7 +14,7 @@ import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { clamp, damp, rand } from '../../util';
-import { onStorey, setAloft, standsAloft } from '../ground';
+import { groundHeight, onStorey, setAloft, standsAloft } from '../ground';
 import { lineClear } from '../navigation';
 import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
@@ -23,7 +23,7 @@ import { Bread } from './bread';
 import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { GalleryService } from './galleryService';
-import { postOf } from './outfit';
+import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
 import { handwork, PalmTurn, strokeHorse } from './handwork';
 import type { Horse } from './horse';
@@ -79,6 +79,9 @@ function watchInView({ x, y, z }: Vec3): boolean {
   watchBox.max.set(x + 2, y + 4, z + 2);
   return watchView.intersectsBox(watchBox);
 }
+
+/** where he truly stands, for the beasts: `heroAt` is moved off by each floor's folk in turn */
+const heroStands = new Vec3();
 
 /** the way from `from` to `to`, wrapped (rad) */
 const between = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -567,7 +570,7 @@ export class Company {
   /** one body built and stood in the place, what it carries in its hands */
   private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number, nth = 0, bow = false): Seating {
     const post = postOf(id, round[0].at[0], up, round.length > 1, !!this.built.storey);
-    const body = yield* folkSteps(id, undefined, post);
+    const body = yield* folkSteps(id, undefined, bow ? ARCHERS_POST : post);
     body.root.name = `castle ${id}`;
     body.root.userData.post = post;
     // (on the walls every other one, so neither watch leaves a side bare; in the keep the bridge's is of the small hours'
@@ -623,9 +626,11 @@ export class Company {
     }
   }
 
-  /** Update the animals before the reaching arms, even on the first frame. */
+  /** Where he stands, feet and all, for the animals: they're updated before the reaching arms and after them, and
+   *  `update` leaves `heroAt` a kilometre off while he's on the ground (the ravens let him walk through them). */
   heroPosition(): Vec3 {
-    return heroAt.set(G.player.pos.x, 0, G.player.pos.z);
+    const { x, z } = G.player.pos;
+    return heroStands.set(x, groundHeight(x, z), z);
   }
 
   /** A frame of their day; the falconer's eyes on `watched`. Gives where the hero is, on their floor. */

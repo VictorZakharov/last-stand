@@ -49,6 +49,8 @@ const NEAR_FLOOR = 0.12;
 /** how long before it stands on the ground, and after, its foot is on its way there (frames): put there as it landed, a
  *  shield fell 10 cm in one on a lower log */
 const LANDING = 24;
+/** a canary's: what leans is left at the height it was posed at, as it was */
+export const FLOOR_CANARY = { asPosed: false };
 /** how much nearer the seat than posed a piece may lean (m): on a low log its place was so far behind him that his
  *  shoulder was 27° past its range, where a gap of some cm behind the piece isn't seen */
 const LEANS_BACK = 0.04;
@@ -509,8 +511,11 @@ export class SitMotion {
     within(_parent, _other, _other);
     const low = clearOf(ends, _other, on);
     const till = Math.min(...baked.lands.map(([from, to]) => Math.max(from - this.frame, this.frame - to, 0)));
+    const lands = low < NEAR_FLOOR && till < LANDING ? smooth(1 - till / LANDING) : 0;
+    // (what leans comes all the way down as it nears its place, however short: posed with a long staff, a mage's rod
+    // was left upright in the air beside his bed, its foot 68 cm off the boards)
     if (low < 0) _other.at.y -= low;
-    else if (low < NEAR_FLOOR && till < LANDING) _other.at.y -= low * smooth(1 - till / LANDING);
+    else _other.at.y -= low * Math.max(lands, baked.leans && !FLOOR_CANARY.asPosed ? 1 - off : 0);
   }
 
   /** What he keeps hold of tipped on its end with him as he gets up or sits (`_other`): it stands where it does by his

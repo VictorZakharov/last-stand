@@ -25,25 +25,19 @@ export interface CastleLife {
   seatFolk(whole?: boolean): Seating;
 }
 
-/** Whether what's on the walls at a spot stands on a part that's cut away now (cutaway.ts). */
-export type Gone = (x: number, y: number, z: number) => boolean;
-
-/** The life of the ward built into `group`: whoever's on what's `gone` is left out with it. */
-export function* castleLife(built: Built, gone: Gone, perches: readonly Vec3[]): Generator<void, CastleLife> {
+/** The life of the ward built into `group`. (Whoever's on a wall seen through stays: a guard on its ghost says what it is.) */
+export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<void, CastleLife> {
   const beasts = new Node();
   beasts.name = 'castle beasts';
   built.group.add(beasts);
   const horses = yield* buildHorses(beasts);
-  const birds = yield* buildBirds(beasts, gone, perches);
+  const birds = yield* buildBirds(beasts, perches);
   keepApart(beasts);
   const company = new Company({ ...built, horses });
   let sparring: Sparring | null = null;
   const showGuards = (): void => {
     const hour = hourNow();
-    for (const { body: { root }, second } of company.raised) {
-      const { x, y, z } = root.position;
-      root.visible = duty('guard', hour, second) === 'work' && !gone(x, y, z);
-    }
+    for (const { body: { root }, second } of company.raised) root.visible = duty('guard', hour, second) === 'work';
   };
 
   function* seatFolk(): Seating {

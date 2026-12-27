@@ -13,10 +13,10 @@ import { lampPost } from './fittings';
 import { stool } from './furniture';
 import { hallBench } from './hallPieces';
 import { board, fine, framed } from './joinery';
-import { pole } from './kit';
 import type { CastleMats } from './mats';
 import { BEACON } from './keepRoof';
 import { meetBox, meetDrum, type Raising } from './raising';
+import { hatch } from './roofHatch';
 import { telescope } from './starPieces';
 import { barrel, bucket } from './stores';
 import { TEXEL } from './wallwork';
@@ -30,33 +30,6 @@ const KEEP_AT: Frame = { x: KEEP.x, z: KEEP.z, turn: 0 };
 const INNER = 0.05;
 /** where the eaves and the gables come to (the keep's frame) */
 const EAVES = { north: SLATED.z - SLATED.deep - SLATED.over, south: SLATED.z + SLATED.deep + SLATED.over, gable: SLATED.half + 0.36 };
-
-/** The hatch: a curb of oak over the stair's head, its leaf thrown back on a chain, the strings of the stair for the hands. */
-function hatch(node: Node, mats: CastleMats): void {
-  const { half, deep } = HATCH, high = 0.4;
-  board(node, half * 2 + 0.34, 0.09, deep * 2 + 0.34, 0, 0.003, 0, mats.lead, { ease: 0.02 });
-  for (const side of [-1, 1]) {
-    board(node, 0.1, high, deep * 2 + 0.2, side * (half + 0.05), 0.06, 0, mats.timber, { ease: 0.012 });
-    board(node, half * 2, high - 0.004, 0.1, 0, 0.06, side * (deep + 0.05), mats.timber, { ease: 0.012 });
-  }
-  // (what's seen down it: the light of the room under, and the last treads coming up out of it)
-  board(node, half * 2, 0.01, deep * 2, 0, 0.095, 0, mats.dark, { ease: 0 });
-  board(node, half * 2 - 0.5, 0.012, 0.36, 0, 0.106, deep - 0.3, mats.window, { ease: 0 });
-  for (const [k, z] of [0.12, -0.12, -0.36].entries()) board(node, 0.66, 0.035, 0.19, 0, 0.13 + k * 0.105, z, mats.planks, { ease: 0.008 });
-  for (const side of [-1, 1]) {
-    const [foot, head] = [V(side * 0.37, 0.12, 0.2), V(side * 0.37, 1.24, -0.5)];
-    pole(node, foot, head, 0.032, mats.timber, 9);
-    fine(pole(node, head, V(side * 0.37, 0.4, -0.56), 0.024, mats.timber, 8));
-  }
-  // --- its leaf, back against a prop ---
-  const leaf = framed(node, -half - 0.12, 0.46, 0);
-  leaf.rotation.z = 1.86;
-  for (let k = 0; k < 5; k++) board(leaf, (half * 2 + 0.14) / 5 - 0.006, 0.045, deep * 2 + 0.16, ((k + 0.5) * (half * 2 + 0.14)) / 5, 0, 0, mats.planks, { ease: 0.008 });
-  for (const z of [-0.36, 0.36]) {
-    board(leaf, half * 2, 0.05, 0.1, half + 0.07, -0.05, z, mats.timber, { ease: 0.01 });
-    fine(board(leaf, half * 2 - 0.1, 0.012, 0.055, half + 0.05, 0.046, z, mats.iron, { ease: 0.003 }));
-  }
-}
 
 /** The steps up to an open turret, solid stone against the parapet, a rail on the walk's side, a pier either side of the gap
  *  they come in by. */
@@ -188,7 +161,7 @@ export function meetRoof(raising: Raising): void {
   }
   meetBox(raising, KEEP_AT, 'castle keep chimney', { x: [-15.52, -13.68], y: [0, KEEP_ROOF + 4.7], z: [z - 5.06, z - 3.74] }, { aloft: true });
   meetBox(raising, KEEP_AT, 'castle keep hatch', {
-    x: [HATCH.x - HATCH.half - 0.45, HATCH.x + HATCH.half + 0.12], y: [0, KEEP_ROOF + 1.2], z: [HATCH.z - HATCH.deep - 0.12, HATCH.z + HATCH.deep + 0.12],
+    x: [HATCH.x - HATCH.half - 0.48, HATCH.x + HATCH.half + 0.26], y: [0, KEEP_ROOF + 1.2], z: [HATCH.z - HATCH.deep - 0.12, HATCH.z + HATCH.deep + 0.26],
   }, line);
   meetDrum(raising, 'castle keep beacon', KEEP.x, KEEP.z + BEACON, 1.58, KEEP_ROOF + 2.7, true);
 }

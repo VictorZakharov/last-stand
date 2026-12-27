@@ -10,7 +10,7 @@ import { G } from '../state';
 import { perfClock } from '../core/perfClock.ts';
 import type { Obstacle } from '../types';
 import { MARGIN, lineClear } from './navigation';
-import { aloftAt, onStorey, standsAloft, upperFloor } from './ground';
+import { aloftAt, groundHeight, onStorey, standsAloft, upperFloor } from './ground';
 
 /** a cell of the grid (m), and of a small place's (a house's room, or a wall no further than `SMALL` m from its
  *  middle; the Homestead's two rooms as one scene reach 11.7 m from theirs): at half a metre a cell, a gap a body passes with the margin to spare (1.4 m between two pieces of furniture)
@@ -472,12 +472,16 @@ interface Way { points: [number, number][]; found: boolean }
 /** `walkPath`'s way, over the stair where the spot is on the other floor. */
 export function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
   const storey = upperFloor(), up = standsAloft(), toUp = aloftAt(toFloor);
-  if (!storey || up === toUp) return wayOver(x, z, tx, tz, radius, up);
+  if (!storey) return wayOver(x, z, tx, tz, radius, up);
+  const ways = [storey.stair, ...(storey.others ?? [])];
+  const from = STAIR_CANARY.fromItsEnd ? null : stairUnder(climbsOf(storey, ways), x, z, up !== toUp);
+  if (from) return wayOffStair(from, tx, tz, radius, toFloor, toUp);
+  if (up === toUp) return wayOver(x, z, tx, tz, radius, up);
   // (to the stair's end on this floor, along it to its other, and on over that floor's grid; of two, by the one that's
   // the shorter way)
   let best: Way | null = null;
   let least = Infinity;
-  for (const one of [storey.stair, ...(storey.others ?? [])]) {
+  for (const one of ways) {
     const stair = up ? [...one].reverse() : one, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
     const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
     const way: Way = {
@@ -490,6 +494,86 @@ export function wayTo(x: number, z: number, tx: number, tz: number, radius: numb
     least = length;
   }
   return best!;
+}
+
+/** a canary's: a way begun on a stair goes by its end first, as every one did */
+export const STAIR_CANARY = { fromItsEnd: false };
+/** how far off a stair's line, and off its height there, a body is still on it, how far off it before its doorway (m), and the
+ *  share of the way in from its end past which he's through the door */
+const ON_STAIR = { off: 0.75, over: 0.55, door: 0.3, through: 0.6 };
+/** nearer a stair's foot or head than this in height (m), a body stands on the floor there */
+const OFF_STAIR = 0.3;
+
+/** A stair's way with the height of each of its points: a spiral's lie over one another. */
+type Climb = readonly (readonly [number, number, number])[];
+const climbs = new WeakMap<object, Climb[]>();
+
+/** `ways`' points with their heights: each the lower of the two floors' there that isn't under the point before. */
+function climbsOf(storey: object, ways: readonly (readonly (readonly [number, number])[])[]): Climb[] {
+  const kept = climbs.get(storey);
+  if (kept) return kept;
+  const made = ways.map((way) => {
+    let last = -Infinity;
+    return way.map(([x, z]): readonly [number, number, number] => {
+      const [low, high] = [false, true].map((up) => onStorey(up, () => groundHeight(x, z)));
+      last = low > last - 0.1 ? low : high;
+      return [x, z, last];
+    });
+  });
+  climbs.set(storey, made);
+  return made;
+}
+
+/** Where on a stair a body is: between its `next` point and the one before, `off` the line between them. */
+interface OnStair { climb: Climb; next: number; off: number }
+
+/** Where on `climb` (x, z) at a height of `y` is, between its foot and its head, within `off` of its line; or null.
+ *  `crossing`: a body on its way to the other floor, who's on it from its doorway: sent back to before the door by each new
+ *  aim given in its first steps, he never got up it with the button held. */
+function placeOn(climb: Climb, x: number, z: number, y: number, off: number = ON_STAIR.off, crossing = false): OnStair | null {
+  const byAnEnd = y < climb[0][2] + OFF_STAIR || y > climb[climb.length - 1][2] - OFF_STAIR;
+  if (byAnEnd && !crossing) return null;
+  let found: OnStair | null = null;
+  for (let next = 1; next < climb.length; next++) {
+    const [fromX, fromZ, low] = climb[next - 1], [toX, toZ, high] = climb[next];
+    if (y < Math.min(low, high) - ON_STAIR.over || y > Math.max(low, high) + ON_STAIR.over) continue;
+    const [dx, dz] = [toX - fromX, toZ - fromZ];
+    const long = dx * dx + dz * dz;
+    const share = long > 1e-6 ? Math.min(1, Math.max(0, ((x - fromX) * dx + (z - fromZ) * dz) / long)) : 0;
+    const away = Math.hypot(x - fromX - dx * share, z - fromZ - dz * share);
+    // (rounding the corner at a flight's head he's on it all the same: taken for off it, he was sent back to its end by
+    // each new aim and turned there for good, the button held)
+    const turning = (next > 1 && Math.hypot(x - fromX, z - fromZ) < ON_STAIR.off)
+      || (next < climb.length - 1 && Math.hypot(x - toX, z - toZ) < ON_STAIR.off);
+    const inward = next === 1 ? share : next === climb.length - 1 ? 1 - share : 1;
+    const inDoor = byAnEnd && !turning && inward < ON_STAIR.through;
+    if (away >= off || (inDoor && away > ON_STAIR.door)) continue;
+    off = away;
+    found = { climb, next, off };
+  }
+  return found;
+}
+
+/** The nearest of `climbs` a body at (x, z), on the floor he stands on, is on (`crossing`: on his way to the other); or none. */
+function stairUnder(climbs: readonly Climb[], x: number, z: number, crossing: boolean): OnStair | null {
+  const y = groundHeight(x, z);
+  return climbs.reduce<OnStair | null>((found, climb) => placeOn(climb, x, z, y, found?.off, crossing) ?? found, null);
+}
+
+/** The way from a spot on a stair: along what's left of it to the end that's on the spot's floor, and on from there; to
+ *  another spot on it, along it alone. Found from its foot or its head as a way from the floor is, each new aim on a
+ *  spiral sent him back to where it began, and with the button held he went round in it for good. */
+function wayOffStair({ climb, next }: OnStair, tx: number, tz: number, radius: number, toFloor: number, toUp: boolean): Way {
+  const to = placeOn(climb, tx, tz, toFloor);
+  const flat = (points: Climb): [number, number][] => points.map(([x, z]) => [x, z]);
+  if (to) {
+    const between = to.next >= next ? climb.slice(next, to.next) : [...climb.slice(to.next, next)].reverse();
+    return { points: [...flat(between), [tx, tz]], found: true };
+  }
+  const left = toUp ? climb.slice(next) : [...climb.slice(0, next)].reverse();
+  const [endX, endZ] = left[left.length - 1];
+  const after = wayOver(endX, endZ, tx, tz, radius, toUp);
+  return { points: [...flat(left), ...after.points], found: after.found };
 }
 
 /** How long a way through `points` from (x, z) is (m). */

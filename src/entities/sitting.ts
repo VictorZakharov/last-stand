@@ -67,6 +67,12 @@ export const SIT = {
   fieldOff: 0.4,
   /** how near the spot he goes the rest of the way straight but round the seat (m) */
   lastStraight: 1,
+  /** how near the spot of a room's bench he takes the last step straight to it, round nothing (m): the spot is clear, and
+   *  steered round what stands by it he came to rest a hand short and gave it up */
+  lastStep: 0.35,
+  /** how far out before a long seat he comes round to first (m), the furthest of these that's open floor: with a
+   *  brazier there he stood against it, never come */
+  before: [0.5, 0.3, 0.15],
   /** how fast he turns his back to the seat (1/s), as fast as a person turns at most (rad/s), and how long it may take
    *  (s). (Eased alone, he spun about at up to 21 rad/s, a snap, and the axe in his hand went 42 cm in a frame) */
   turn: 7, turnFastest: 5, turnMost: 1.2,
@@ -455,6 +461,11 @@ export class Sitting {
       }
       this.approach.shift();
     }
+    if (s.seat.tap && d < SIT.lastStep) {
+      this.towards.set(s.fx, 0, s.fz);
+      goal.set(s.fx - me.pos.x, 0, s.fz - me.pos.z).normalize().multiplyScalar(v);
+      return;
+    }
     wayTo(me, s.fx, s.fz, seat, nearOf(s.seat), _to);
     this.towards.set(_to.x, 0, _to.z);
     const tx = _to.x - me.pos.x, tz = _to.z - me.pos.z, td = Math.hypot(tx, tz) || 1;
@@ -500,6 +511,8 @@ export class Sitting {
     // circles. Walk the village's route to the open floor in front, then step in to sit.
     const { seat, fx, fz } = s;
     const front = seat.faces;
+    const out = seat.piano ? -0.6 : front ? SIT.before.find((off) =>
+      floorFree(seat, fx + front.x * off, fz + front.z * off, me.radius)) ?? 0 : 0;
     if (seat.bed || seat.stool) {
       this.approach = seat.tap && seat.bed && Math.hypot(me.pos.x - fx, me.pos.z - fz) < 0.65
         ? [[fx, fz]] : walkPath(me.pos.x, me.pos.z, fx, fz, me.radius, seat.floor);
@@ -507,7 +520,7 @@ export class Sitting {
     else if (!seat.entry) this.approach = front && (seat.piano || seat.ax !== seat.bx || seat.az !== seat.bz)
       && (Math.hypot(me.pos.x - fx, me.pos.z - fz) > 1.5
         || (me.pos.x - fx) * front.x + (me.pos.z - fz) * front.z < 0)
-      ? walkPath(me.pos.x, me.pos.z, fx + front.x * (seat.piano ? -.6 : .5), fz + front.z * (seat.piano ? -.6 : .5), me.radius, seat.floor)
+      ? walkPath(me.pos.x, me.pos.z, fx + front.x * out, fz + front.z * out, me.radius, seat.floor)
       : [];
     this.best = Infinity;
     this.noNearer = 0;

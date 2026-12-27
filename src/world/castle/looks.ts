@@ -4,6 +4,8 @@ import type { CastleSpeaker, Livery } from '../../data/castle';
 import type { HeadSpec } from '../../entities/models/head';
 import { LIVERY } from './livery';
 
+export const LINEN = 0xb9ab8c, OAK_BROWN = 0x5c4128, DARK = 0x2c2620, MAIL = 0x7d838c, PLATE = 0x868d97;
+
 /** What one of them wears and how they're built. Lengths in m; colours as sRGB hex. */
 export interface Look {
   head?: HeadSpec;
@@ -31,9 +33,18 @@ export interface Look {
   bun?: boolean;
   /** a closed helm and mail in place of a head */
   helm?: { plate: number; plume?: number };
+  /** no plate and no mail under his helm: a quilted jack, leather at his chest and his forearms */
+  light?: boolean;
 }
 
-export const LINEN = 0xb9ab8c, OAK_BROWN = 0x5c4128, DARK = 0x2c2620, MAIL = 0x7d838c, PLATE = 0x868d97;
+/** Whether he's in plate. */
+export const inPlate = (look: Look): boolean => !look.light && (!!look.helm || look.sleeve === MAIL);
+
+/** What a guard with a bow wears on the towers and the roof (from the owner: "archers on towers are unlikely to wear heavy body
+ *  armor, logically"): he has to draw it. */
+export const ARCHER: Partial<Look> = { light: true, sleeve: 0x9c8258, boots: OAK_BROWN, hose: 0x54483a, belt: OAK_BROWN,
+  helm: { plate: 0x5d5148 } };
+
 
 export const LOOKS: Record<CastleSpeaker | Livery, Look> = {
   // sorted

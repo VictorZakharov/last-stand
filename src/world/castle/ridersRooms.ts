@@ -91,8 +91,10 @@ export function* ridersRoom(yard: Yard, shell: Shell): Generator<void> {
   });
 }
 
-/** the riders' beds: five along the south wall, four along the wall to their room beside its door, heads to the wall (x) */
-const COTS = { south: [-15.4, -13.38, -11.6, -9.75, -7.75], north: [-15.43, -13.65, -11.9, -10.15] } as const;
+/** the riders' beds: five along the south wall, four along the wall to their room beside its door, heads to the wall (x). Two
+ *  stand close together and the next well off, so there's a body's room and more along one side of each: spread evenly there
+ *  was none by any, and nobody could lie down on one. */
+const COTS = { south: [-15.43, -13.1, -11.9, -9.5, -7.1], north: [-15.43, -13.3, -12.1, -9.97] } as const;
 
 /** The nine beds. */
 export function* ridersBeds(yard: Yard, shell: Shell): Generator<void> {
@@ -103,15 +105,15 @@ export function* ridersBeds(yard: Yard, shell: Shell): Generator<void> {
   const bed = (x: number, wall: number, turn: number): void => {
     const number = k++;
     const out = turn === SOUTH ? 1 : -1;
-    stood(yard, "a rider's bed", x, wall + out * 1.06, turn, (node) => cot(node, mats, number % 2 ? 'red' : 'blue', number === 1));
+    stood(yard, "a rider's bed", x, wall + out * 1.06, turn, (node) => cot(node, mats, number % 2 ? 'red' : 'blue'));
     stood(yard, "a rider's trunk", x, wall + out * 2.42, turn, (node) => ridersTrunk(node, mats, number));
     hungOn(shell.above.between, "a rider's shield", x, wall, turn, top, mats, (node) => shield(node, mats, 0, 1.92, 0.04, 0.3, (['star', 'bars', 'quarters'] as const)[number % 3]));
-    // (each one's stool at the head, with what was left on it, and a mat to put his feet down on; none by the door; the stool
-    // well over to the next bed: beside its own it stood where he comes to lie down, and the bed was shut)
-    const by = x + 0.9;
-    if (by > (turn === SOUTH ? -10 : east - 0.5)) return;
-    passed(yard, "a rider's mat", by + 0.02, wall + out * 1.25, EAST, (node) => rug(node, mats, 0, 0, 1.15, 0.6, number % 2 ? 'indigo' : 'madder'));
-    stood(yard, "a rider's stool", x + 1.03, wall + out * 0.26, 0, (node) => {
+    // (in each way in a stool at the head, with what was left on it, and a mat to put his feet down on; none by the door; the
+    // stool well over to the next bed: beside its own it stood where he comes to lie down, and the bed was shut)
+    const next = COTS[turn === SOUTH ? 'north' : 'south'].find((other) => other > x);
+    if (next === undefined || next - x < 1.5) return;
+    passed(yard, "a rider's mat", (x + next) / 2, wall + out * 1.25, EAST, (node) => rug(node, mats, 0, 0, 1.15, 0.6, number % 2 ? 'indigo' : 'madder'));
+    stood(yard, "a rider's stool", (x + next) / 2, wall + out * 0.26, 0, (node) => {
       stool(node, mats, 0, 0);
       if (number % 3 === 0) bookPile(node, mats, 0, 0.46, 0, 1, number + 2);
       else if (number % 3 === 1) vessel(node, CUP, 0.03, 0.46, 0, mats.steel, 12);
@@ -128,7 +130,7 @@ export function* ridersBeds(yard: Yard, shell: Shell): Generator<void> {
     washing(node, mats, 0.8);
     jug(node, 0.52, 0.8, 0.02, mats.clay, 0.7, 1.15);
   });
-  stood(yard, 'the linen press', east, 2.35, WEST, (node) => press(node, mats, 1.7, 2.25));
-  stood(yard, 'candelabrum', east - 0.45, 0.55, 0.4, candelabrum, { one: true });
-  hungOn(shell.above.west, "the watch's shield", east, 0.55, WEST, top, mats, (node) => shield(node, mats, 0, 2.3, 0.04, 0.4, 'star'));
+  stood(yard, 'the linen press', east, 1.75, WEST, (node) => press(node, mats, 1.7, 2.25));
+  stood(yard, 'candelabrum', east - 0.45, 0.25, 0.4, candelabrum, { one: true });
+  hungOn(shell.above.west, "the watch's shield", east, 0.25, WEST, top, mats, (node) => shield(node, mats, 0, 2.3, 0.04, 0.4, 'star'));
 }

@@ -45,9 +45,13 @@ import { SourceLog } from './musicTap';
 import { skipByHold } from './sceneHold';
 import { pressClose } from './talkClose';
 import { builtRoom } from './roomFrame';
-import { checkVoiceRooms } from './voiceRoom';
+import { checkCastleVoices, checkVoiceRooms } from './voiceRoom';
 
-export interface TalkOptions { canary: boolean }
+export interface TalkOptions {
+  canary: boolean;
+  /** how voices ring in the rooms alone */
+  rooms?: boolean;
+}
 
 /** the frames he's given to look up at the hero */
 const LOOKING_UP = 60;
@@ -638,6 +642,8 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
   let unplant: (() => Promise<void>) | null = null;
   try {
     await checkVoiceRooms(lines, problems, options.canary);
+    await checkCastleVoices(lines, problems, options.canary);
+    if (options.rooms) return { text: lines.join('\n'), problems };
     await viewAs(lab, 'third');
     const door = villageObject('libraryDoor')!;
     await stand(lab, door.stand, 0);

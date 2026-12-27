@@ -159,22 +159,38 @@ export function hallBench(node: Node, mats: CastleMats, long: number): void {
   board(node, 0.05, 0.05, reach * 2 + 0.1, 0, 0.13, 0, mats.timber);
 }
 
+/** One band of iron and gilt `r` across half of it at `y`, `count` candles out from it (none where they're `lit` false). */
+export function candleBand(node: Node, mats: CastleMats, r: number, y: number, count: number, lit = true): void {
+  const band = [[r - 0.012, 0], [r + 0.012, 0], [r + 0.012, 0.075], [r - 0.012, 0.075], [r - 0.012, 0]] as const;
+  vessel(node, band, 0, y, 0, mats.iron, 40);
+  for (const up of [0.004, 0.071]) fine(add(node, shapes.torus(r + 0.012, 0.007, 4, 40).rotateX(Math.PI / 2), mats.gold, 0, y + up, 0));
+  roundFrieze(node, mats, 'pearls', r + 0.0135, 0.05, y + 0.012, 48);
+  for (let k = 0; k < count; k++) {
+    const angle = (TAU * k) / count;
+    const arm = framed(node, 0, y, 0, -angle);
+    bent(arm, [V(r + 0.01, 0.02, 0), V(r + 0.07, -0.03, 0), V(r + 0.125, 0.01, 0), V(r + 0.12, 0.075, 0)], 0.009, mats.iron, 7, 5);
+    vessel(arm, [[0, 0], [0.02, 0.004], [0.052, 0.018], [0.056, 0.03], [0.05, 0.028], [0.024, 0.016], [0.023, 0.034], [0, 0.03]], r + 0.12, 0.07, 0, mats.iron, 10);
+    if (lit) candle(arm, mats, r + 0.12, 0.092, 0, 0.13);
+    if (k % 2) turned(arm, 'finial', 0.02, 0.075, r, 0.072, 0, mats.gold, 7);
+  }
+}
+
+/** A crown of eight candles on three chains, `high` over it to what it hangs from. */
+export function candleCrown(node: Node, mats: CastleMats, high: number): void {
+  candleBand(node, mats, 0.5, 0, 8);
+  for (let k = 0; k < 3; k++) {
+    const angle = (TAU * (k + 0.25)) / 3;
+    chain(node, mats, V(Math.cos(angle) * 0.5, 0.07, Math.sin(angle) * 0.5), V(Math.cos(angle) * 0.03, 0.78, Math.sin(angle) * 0.03), 0.1);
+  }
+  turned(node, 'finial', 0.07, 0.2, 0, -0.04, 0, mats.gold, 12);
+  turned(node, 'post', 0.024, 0.66, 0, 0.14, 0, mats.iron, 9);
+  drum(node, 0.05, 0.038, 0.045, 0, 0.77, 0, mats.gold, 14);
+  chain(node, mats, V(0, 0.81, 0), V(0, high, 0), 0.12);
+}
+
 /** Two rings of candles hung by three chains from the hall's beams, `high` over the lower ring. */
 export function candleRing(node: Node, mats: CastleMats, high: number): void {
-  for (const [r, y, count] of [[0.95, 0, 12], [0.5, 0.46, 6]]) {
-    const band = [[r - 0.012, 0], [r + 0.012, 0], [r + 0.012, 0.075], [r - 0.012, 0.075], [r - 0.012, 0]] as const;
-    vessel(node, band, 0, y, 0, mats.iron, 40);
-    for (const up of [0.004, 0.071]) fine(add(node, shapes.torus(r + 0.012, 0.007, 4, 40).rotateX(Math.PI / 2), mats.gold, 0, y + up, 0));
-    roundFrieze(node, mats, 'pearls', r + 0.0135, 0.05, y + 0.012, 48);
-    for (let k = 0; k < count; k++) {
-      const angle = (TAU * k) / count;
-      const arm = framed(node, 0, y, 0, -angle);
-      bent(arm, [V(r + 0.01, 0.02, 0), V(r + 0.07, -0.03, 0), V(r + 0.125, 0.01, 0), V(r + 0.12, 0.075, 0)], 0.009, mats.iron, 7, 5);
-      vessel(arm, [[0, 0], [0.02, 0.004], [0.052, 0.018], [0.056, 0.03], [0.05, 0.028], [0.024, 0.016], [0.023, 0.034], [0, 0.03]], r + 0.12, 0.07, 0, mats.iron, 10);
-      candle(arm, mats, r + 0.12, 0.092, 0, 0.13);
-      if (k % 2) turned(arm, 'finial', 0.02, 0.075, r, 0.072, 0, mats.gold, 7);
-    }
-  }
+  for (const [r, y, count] of [[0.95, 0, 12], [0.5, 0.46, 6]]) candleBand(node, mats, r, y, count);
   for (let k = 0; k < 3; k++) {
     const angle = (TAU * (k + 0.25)) / 3;
     const out = (r: number, y: number): Vec3 => V(Math.cos(angle) * r, y, Math.sin(angle) * r);
