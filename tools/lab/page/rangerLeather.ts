@@ -2,6 +2,7 @@
 // Identify its material and the equipped copies without changing any of the game's parts.
 import { LitMaterial, Mesh, type Node } from './sceneApi';
 
+/** Return a switch that removes or restores the maps on every visible copy of the ranger's leather. */
 export function rangerLeather(root: Node) {
   const hides = new Set<LitMaterial>();
   root.traverseVisible(node => {

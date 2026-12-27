@@ -16,7 +16,9 @@ export default {
     canary: { kind: 'switch', help: 'keep the maps on both sides' },
   },
   check(options) {
-    if (options.class !== 'ranger' || options.boot !== 'verylow') throw labError('bracercost needs the ranger at Very Low');
+    if (options.class !== 'ranger' || options.boot !== 'verylow') {
+      throw labError('bracercost needs the ranger at Very Low');
+    }
   },
   each(side, options) {
     return side.command('bracerCost', { view: options.view, canary: Boolean(options.canary) });

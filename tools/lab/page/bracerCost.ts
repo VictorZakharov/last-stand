@@ -22,6 +22,7 @@ function changed(a: Canvas, b: Canvas): number {
   return count;
 }
 
+/** Compare paired render times in the Crypt and check that restoring the maps restores the frame. */
 export async function compareLeather(lab: Lab, { view, canary }: BracerOptions): Promise<Report> {
   await standIn(lab, { biome: 'crypt', facing: 0, view });
   await levelDrawn(lab);
