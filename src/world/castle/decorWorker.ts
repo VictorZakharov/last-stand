@@ -9,8 +9,16 @@ import { furnishings } from './place';
 import { restSpec } from './rest';
 import { flatten } from './sceneryData';
 
-export function collectDecor(): ReturnType<typeof flatten> {
-  const group = new Node();
+export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): void {
+  // Each transfer shares a vertex buffer, but Chrome still has to unpack every
+  // node and attribute in one task. Keep each piece intact across messages.
+  let group = new Node(), nodes = 0;
+  const flush = () => {
+    if (!nodes) return;
+    send(flatten({ group, obstacles: [], stretches: [], cuts: [], perches: [], solids: [] }));
+    group = new Node();
+    nodes = 0;
+  };
   const mats = new Proxy({} as CastleMats, {
     get(target, name: keyof CastleMats) {
       if (!(name in target)) Object.assign(target, { [name]: new LitMaterial({ userData: { slot: name } }) });
@@ -28,8 +36,9 @@ export function collectDecor(): ReturnType<typeof flatten> {
     const node = new Node();
     node.name = target.name;
     builds(node, mats);
-    let local = false;
+    let local = false, size = 0;
     node.traverse(part => {
+      size++;
       const seat = restSpec(part);
       if ((seat && (part !== node || seat.slide)) || part instanceof InstancedMesh || part.userData.noMerge ||
           (part instanceof Mesh && (Array.isArray(part.material) || !part.material.userData.slot))) local = true;
@@ -38,7 +47,9 @@ export function collectDecor(): ReturnType<typeof flatten> {
       node.userData.orderInKeep = section + order;
       const seat = restSpec(node);
       if (seat) node.userData.fixedSeat = seat;
+      if (nodes + size > 192) flush();
       group.add(node);
+      nodes += size;
     }
     return 'collected';
   });
@@ -49,5 +60,5 @@ export function collectDecor(): ReturnType<typeof flatten> {
     index = 0;
     for (const _ of room(yard, { above: shell.inner })) { /* detached props only */ }
   }
-  return flatten({ group, obstacles: [], stretches: [], cuts: [], perches: [], solids: [] });
+  flush();
 }

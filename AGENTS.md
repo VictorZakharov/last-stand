@@ -121,6 +121,37 @@ Each directory below has an AGENTS.md saying more.
 
 Outside `src/`: `tools/` (the harnesses: the lab, the face harness, the icons, the music, the stalls), `server/relay` (the co-op relay), `server/game-preview` (each PR's preview, built by Dokci), `server/traces` (the performance traces slow games send), `server/saves` (cloud saves: accounts with passkeys, each site's save), `scripts/` (the build's and the workflow's), `public/` (served as it is), `docs/` (notes, research, screenshots), `.github/workflows` (PR checks, production) and `.dokci` (the relay's deploy and the PR previews).
 
+## Environment performance
+
+Before adding or expanding a map, room or destination, plan the route and its costs alongside the layout. See [room builders](docs/agents/room-builders.md) for the worker boundary. Highwarden (#1771) exposed stalls at three different times. Improving the loading bar alone left the first walk doing another room's work.
+
+### Plan before building
+
+1. **Draw the route.** Mark where the player can request travel, what the arrival camera can see, the first turn in either direction and the shortest walk to the next door. Include return trips, a cancelled hold, a player who sprints past optional content and a co-op partner already inside. Decide which scene owns each trigger. A local castle coordinate once started a village fight warm-up.
+2. **Set budgets and record the old route first.** Agree on target devices, settings, press to first controllable frame including any hold, and frame intervals during the hold, reveal, walk and turns. For Highwarden aim for under 4 s for the ward load, under 1.7 s to the keep including the 0.9 s hold, and walking gaps below 20 ms. Treat these as targets and record actual measurements. Check the empty layout, then the first fully dressed area with its people, before repeating it across the map.
+3. **Decide what must be ready.** Include collision, stairs, interaction targets, speakers, nearby silhouettes, shadows and anything visible through an opening. Build the far side later or start with cheaper geometry. Cover fast turns and alternate cameras. Group still geometry by visibility region and material so whole hidden regions can be skipped. Keep moving parts, cutaways and seats independent. Test the culled view against the full draw.
+4. **Plan the work behind each frame.** Give the room one resumable build shared by approach, hold and entry. Overlap independent work, retain completed uploads and stop obsolete work on exit. Build detached static geometry in workers when worthwhile. Transfer typed buffers in small batches and attach in slices. Provide the same local recipe for a failed or late worker. Keep live transforms, collision and interactions on the page. Budget all queues together using the real clock. One expensive generator step can exceed any outer budget.
+5. **Prove that preparation makes progress.** Check what is built, uploaded and ready at the next press. In Highwarden, Chrome barely ran background-priority tasks during continuous drawing. A cold walk reached the keep with only the shell started and entry took 4.59 s. Short message tasks can make progress between paints. Check both the walk and the door before accepting a scheduling change. See `src/game/roomsAhead.ts`, `src/world/castle/wardSight.ts` and `src/world/castle/decorWorker.ts` for working examples.
+
+### When a route stutters
+
+Read `npm run lab -- trace <code>` first. Match the build, hero, camera, viewport, quality and backend. Separate hidden time, focus changes, the loading bar, the first seconds of walking and steady play. Line up marks with the long frame and the work immediately preceding the gap. A late shader listed since boot needs a matching timestamp.
+
+| Trace evidence | Check first |
+| --- | --- |
+| Hold freezes or a press is lost | Check input delivery, the selected target and actual bar widths frame by frame. Yield to input and paint. Test release, touch and E. |
+| Long delay before a frame, short update and draw | Inspect worker replies, unpacking, callbacks, garbage collection and competing jobs in a browser trace. Split large messages and let speculative work yield to rendering. Unattributed time alone cannot identify a culprit. In 7XSF-DYYJ a 241 ms long frame spent 222 ms before rendering. The separate 38 ms worker callback occurred later. |
+| Door waits after the hold | Compare build, seating, upload and pipeline marks. Check for duplicate work, serial waits, late materials and uploads missed under existing parents. Reuse the walk's work and rescan additions after seating. |
+| First movement or arena update spikes | Check first-use path grids, route searches, triggers and character poses. Test cells on demand, stagger distant idle work and keep gameplay, talk positions and attached effects current. |
+| Renderer slow with low GPU time | Read the slow callback marks added after VDXR-EKXD. Compare placement, draw records and engine timings, new meshes, textures and moved meshes. Cache static visibility tests, pace uploads and confirm first-use compilation before warming a pipeline. |
+| GPU time high | Compare views and passes with Profile this spot. Check shadows, transparency, pixels, visible triangles and draws. Change the expensive pass, then verify appearance at the same settings. |
+
+### Verify the change
+
+Use a permanent lab route with drawing on, real elapsed time, normal workers and a check that the destination and interactions actually worked. Start `npm run lab:serve` before repeated runs and finish with `npm run lab -- stop`. For Highwarden run `npm run lab -- castle --cold --entry --key --class mage --boot high --screen 1536x730@1.25` and `npm run lab -- castle --cold --class mage --screen 844x390@3 --boot low@518400` for the full touch route. Use `npm run castle -- culls` for ward visibility. Adapt the route to the report. A phone viewport alone cannot establish phone performance.
+
+Repeat matched cold and warm runs sequentially. Report entry times, walking gap p95, maximum and count over budget alongside game tick time. Keep outliers and failed runs visible. A faster average can hide worse spikes. If the machine or route changed, say what remains unverified and check a fresh player report on the published SHA.
+
 ## Across the game
 
 - **The Rust engine alone draws the game** (`src/engine`, Bulwark; `src/engine/AGENTS.md`, `src/engine/STATE.md`): the game's scene is the engine's own (`src/engine/api`, Bulwark's API in place of three.js's scene, maths and materials, #973), and only what changed is written to it. It draws on WebGPU first; Bulwark's WebGL2 build (`src/engine/pkg-webgl/`, #1323) is loaded only where WebGPU is missing or chosen (`?renderer=webgl2|webgpu` or the cookie `last-stand-renderer`, `core/rendererChoice.ts`; the pause menu's Performance tab has a Renderer row, `ui/rendererTab.ts`), and where neither starts the loading screen says so. three's WebGL path and three's WebGPU drawing of the scene were taken out. The comparison is a commit: `--ab` in the lab. three's renderer is gone (#973): the engine's canvas is the page's one, and the engine draws the labels, the outline and the guide's portraits too (`src/ui/guide/AGENTS.md`). A note in these files about three's programs, its passes or its WebGL patches is history kept for what was measured, unless it says the engine does the same.

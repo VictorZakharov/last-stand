@@ -9,8 +9,8 @@ import { wardRelief } from './wardFloors';
 self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint' | 'knight' | 'decor'>) => {
   if (data === 'decor') {
     void import('./decorWorker').then(({ collectDecor }) => {
-      const { value, transfer } = collectDecor();
-      self.postMessage(value, { transfer });
+      collectDecor(({ value, transfer }) => self.postMessage(value, { transfer }));
+      self.postMessage('done');
     }).catch(error => {
       console.warn('Highwarden furnishings:', error);
       self.postMessage(null);

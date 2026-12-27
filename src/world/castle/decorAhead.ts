@@ -7,14 +7,13 @@ import { rest } from './rest';
 import { restore, type Batch } from './sceneryData';
 import { prepare } from './wardPrep';
 
-let pending: Promise<Batch | null> | undefined;
-
-let available: Batch | null = null;
+let available: Batch[] | undefined;
 
 export function decorAhead(): void {
-  if (pending || typeof Worker === 'undefined') return;
-  const task = pending = prepare('decor');
-  void task.then(batch => { if (pending === task) available = batch; });
+  if (available || typeof Worker === 'undefined') return;
+  const parts: Batch[] = [];
+  available = parts;
+  void prepare('decor', batch => { if (available === parts) parts.push(batch); });
 }
 
 /** Only the detached children cross. Use the original builders for any
@@ -22,17 +21,17 @@ export function decorAhead(): void {
 export type Stock = Map<string, Node>;
 export function* dressAhead(yard: Yard, shell: Shell): Generator<void, Stock> {
   // Never stall entry on a late speculative worker.
-  const batch = available;
-  available = null;
-  pending = undefined;
+  const batches = available ?? [];
+  available = undefined;
   const stock: Stock = new Map();
-  if (batch) {
+  for (const batch of batches) {
     try {
       const { group } = yield* restore(batch, yard.mats, undefined, undefined, true);
       for (const piece of group.children) stock.set(piece.userData.orderInKeep, piece);
     } catch (error) {
       console.warn('Highwarden furnishings:', error);
     }
+    yield;
   }
   const count = stock.size;
   yield* withDecor(yard, stock, 'lower', dress(yard, shell));

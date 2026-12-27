@@ -311,6 +311,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   `decorWorker.ts` builds detached furnishings for the lower rooms, pages and guests. Match by
   section, placement order and name. Keep moving seats on the page and register fixed seats
   against the live collision circles. A late worker must never hold the door open.
+  Send small batches of whole props. A shared vertex buffer alone still left thousands of
+  node records for one message callback to unpack. Only use batches received before dressing.
   `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.

@@ -424,9 +424,10 @@ export function prepareKeep(): void {
   // A GPU-bound walk can go several turns without a frame. Keep making
   // progress between frames, yielding to input after each slice.
   const arena = G.arena;
-  // Queue one short task at a time. Nested timers add a 4 ms minimum delay
-  // even when there is no frame or input waiting.
+  // Give the first walking frames shorter turns. Background-priority tasks
+  // can starve for the entire walk while the browser is drawing continuously.
   const channel = new MessageChannel();
+  let arrived = 0;
   channel.port1.onmessage = () => {
     const arriving = opening.size === 1 && opening.has('castle');
     if (G.arena !== arena || (arriving ? arena.roomIsBuilt('castleKeep') : arena.room !== 'castle' || opening.size > 0) ||
@@ -436,7 +437,10 @@ export function prepareKeep(): void {
       keepIdle = false;
       return;
     }
-    const did = stepRoom('castleKeep', { ms: arriving ? 2 : 3, most: 64 });
+    const now = perfClock.now();
+    if (!arriving && !arrived) arrived = now;
+    const firstSteps = !arriving && now - arrived < 800 && atDoor !== 'castleKeep' && goingInto !== 'castleKeep';
+    const did = stepRoom('castleKeep', { ms: arriving ? 2 : firstSteps ? 1 : 3, most: 64 });
     if (did.built || did.handed) channel.port2.postMessage(0);
     else setTimeout(() => channel.port2.postMessage(0), 4);
   };
