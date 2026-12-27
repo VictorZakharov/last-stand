@@ -48,7 +48,9 @@ export const setDrapeAfar: typeof Armor.setDrapeAfar = skip;
 export const turnHook: typeof Belt.turnHook = skip;
 /** Where a cut's weapon is seen through his own eyes: no hero here is looked through. */
 export const headSeen: typeof Eyes.headSeen = none;
-export const farDetail: typeof FarDetail.farDetail = () => ({ far: true, meshes: 0, update: skip, dispose: skip });
+export const farDetail: typeof FarDetail.farDetail = () => ({
+  far: true, meshes: 0, *prepareClose() { /* no meshes to upload */ }, update: skip, dispose: skip,
+});
 
 /** His meshes drawn as one: he has none. */
 export class HeroAsOne implements Pick<AsOne.HeroAsOne, 'dispose' | 'invalidate' | 'pause' | 'resume'> {
