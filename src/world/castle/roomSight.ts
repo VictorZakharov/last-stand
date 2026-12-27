@@ -2,7 +2,7 @@
 // (its floor's plan, data/castlePlans.ts), so a room none of whose pieces stands in the cones from the eye through each of them isn't drawn
 // (`addFrameCull`, run on the frame's own camera). Between the floors the galleries hide more: from under them, or over their edge. Held to
 // the frame drawn whole by `npm run castle -- --keep culls`.
-import { DOORWAY, UPPER } from '../../data/castleKeep';
+import { DOORWAY, INSIDE, UPPER } from '../../data/castleKeep';
 import type { FloorPlan, PlanDoor } from '../../data/castlePlans';
 import { Box3, Frustum, Mat4, Vec3, type Camera, type Node } from '../../engine/api/index.ts';
 import { isDrawingStill } from '../culling';
@@ -72,7 +72,8 @@ function behindGallery(box: Box3, side: -1 | 1, eye: Vec3): boolean {
  *  edge, and what's behind it shows there. */
 function pastTheWall(plan: FloorPlan, camera: Camera, at: string): string[] {
   const { elements } = camera.projectionMatrix;
-  const reach = (camera as { near?: number }).near! * Math.hypot(1, 1 / elements[0], 1 / elements[5]);
+  // (let into the wall's face, it shows what's past the wall: only the faces turned to him are drawn)
+  const reach = (camera as { near?: number }).near! * Math.hypot(1, 1 / elements[0], 1 / elements[5]) + INSIDE.thick;
   const up = !!plan.through && _eye.y > UPPER.top;
   return plan.rooms.filter((room) => room.id !== at && (room.up === up || room.id === plan.through) && Math.hypot(
     Math.max(room.west - _eye.x, 0, _eye.x - room.east), Math.max(room.north - _eye.z, 0, _eye.z - room.south),
