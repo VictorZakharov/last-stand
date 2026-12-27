@@ -25,9 +25,9 @@ function gather(digit: Digit, side: number, amount: number, sideOfHand: number):
   root.quaternion.slerp(arc.multiply(root.quaternion), amount);
 }
 
-export function fingertips(hand: Hand, forward: Vec3, amount: number): void {
+export function fingertips(hand: Hand, forward: Vec3, amount: number, normal = up): void {
   poseHand(hand, 0.31 + amount * 0.79, 0.13);
   gather(hand.f[0], -1, amount, hand.s);
   gather(hand.thumb, 1, amount, hand.s);
-  palm(hand, forward, up, 1);
+  palm(hand, forward, normal, 1);
 }

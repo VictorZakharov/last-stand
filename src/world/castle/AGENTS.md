@@ -177,6 +177,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   `fine(mesh)` is for detail that casts nothing.
 - `fingertips.ts` brings the pads of thumb and index finger together. The linen pin and the baker's pinch
   use the same point in the hand's frame, mirrored for the right hand.
+- `fist.ts` sets the whistle pinch in Wren's head frame. Use the face normal for the palm here. Allow
+  room to draw breath between notes. During the glove work the free hand takes the brass ring on the
+  end of the leather strap. The other end stays at the cuff even when she turns to a visitor.
 - `flour.ts` releases the grains from the actual grip, one instanced draw while falling. Leave the sieve in
   reach of the left hand. The small room's other bench and its mound stay where they were.
 - `fruitTrees.ts`: the trees he can stand under. Their boughs start over his head.

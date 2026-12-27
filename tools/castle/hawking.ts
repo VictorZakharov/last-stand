@@ -3,6 +3,7 @@ import { CASTLE_FOLK, FALCON_AT } from '../../src/data/castle';
 import { fromWalls, groundAt, KEEP, KEEP_ROOF, RING, TOWER, WALLS } from '../../src/data/castlePlan';
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
+import { toGroup, type Head } from '../../src/entities/models/head';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { needle } from '../../src/world/castle/birds';
@@ -21,6 +22,13 @@ export function falconry(room: Node) {
   const reward = wren.getObjectByName('falcon reward')!;
   const tether = wren.getObjectByName('glove tether')!;
   const hand = wren.userData.tetherHand;
+  const model = wren.userData.hawkingFace as Head;
+  const mouth = toGroup(-6, 52, model.midZ(52));
+  const finger = new Vec3(), pad = new Vec3(), pinch = new Vec3();
+  let first = 0, second = 0, missLip = 0, pinchWidth = 0, breath = 0, bend = 0;
+  const byLip = new Vec3();
+  const lip = new Vec3();
+  let skinnedGap = 0;
   let pulled = 0, wound = 0, mistake = 0, wrist = 0, awkward = '', furthest = 0, slipping = '';
   const palm = reward.parent!;
   const beak = bird.getObjectByName('falcon head')!;
@@ -55,6 +63,30 @@ export function falconry(room: Node) {
   }
   function sample() {
     const { action, phase } = wren.userData;
+    if (action === 'whistle' && phase >= 0.235 && phase <= 0.49) {
+      hand.f[0].j[2].localToWorld(finger.set(0, -hand.f[0].len[2], 0));
+      hand.thumb.j[2].localToWorld(pad.set(0, -hand.thumb.len[2], 0));
+      pinchWidth = Math.max(pinchWidth, finger.distanceTo(pad));
+      model.group.worldToLocal(pinch.copy(finger).lerp(pad, 0.5)).sub(mouth);
+      bend = Math.max(bend, v.set(0, -1, 0).applyQuaternion(hand.vis.quaternion).applyQuaternion(hand.vis.parent.quaternion).angleTo(down) * 180 / Math.PI);
+      if (phase <= 0.3 || phase >= 0.435) {
+        const surface = hand.bareSkin as Mesh;
+        hand.vis.updateWorldMatrix(true, true);
+        model.group.localToWorld(lip.copy(mouth));
+        let gap = Infinity;
+        for (let i = 0; i < surface.geometry.attributes.position.count; i++) {
+          surface.getVertexPosition(i, v).applyMatrix4(surface.matrixWorld).sub(lip);
+          gap = Math.min(gap, v.lengthSq());
+        }
+        skinnedGap = Math.max(skinnedGap, Math.sqrt(gap));
+        if (phase <= 0.3) first++;
+        else second++;
+        if (missLip < pinch.length()) {
+          missLip = pinch.length();
+          byLip.copy(pinch);
+        }
+      } else breath = Math.max(breath, pinch.z);
+    }
     if ((action === 'glove' || action === 'knot') && phase > 0.26 && phase < 0.74) {
       if (action === 'glove') pulled++;
       else wound++;
@@ -141,6 +173,9 @@ export function falconry(room: Node) {
     measured.push(`Needle ${meals} feeding frames, ${missed} off the cuff, max ${worst.toFixed(4)} m at ${when}`);
     measured.push(`Needle face clearance ${nearest.toFixed(4)} at ${near}, ${flyingFrames} frames`);
     measured.push(`Needle flight clearance ${clear.toFixed(3)} m from ${hazard}`);
+    measured.push(`Needle whistle ${first}/${second}, offset ${byLip.toArray().map(x => x.toFixed(4))}, width ${pinchWidth.toFixed(4)}, rest ${breath.toFixed(4)}, wrist ${bend.toFixed(1)}`);
+    measured.push(`Needle nearest fingertip skin to lip, worst gap ${skinnedGap.toFixed(4)} m`);
+    if (first < 10 || second < 10 || missLip > 0.018 || pinchWidth > 0.03 || bend > 65 || breath < 0.021 || skinnedGap > 0.012) faults.push('Missed two-note whistle');
     measured.push(`Needle leash ${pulled} pull, ${wound} wind, miss ${mistake.toFixed(4)} at ${slipping}, travel ${furthest.toFixed(3)}, wrist ${wrist.toFixed(1)} at ${awkward}`);
     if (pulled < 85 || wound < 85 || mistake > 0.008 || wrist > 65 || furthest < 0.075) faults.push('Loose or bent grip on glove strap');
     measured.push(`Needle bill ${pecks} samples, distance ${closest.toFixed(4)} to ${farthest.toFixed(4)}, palm gap ${low.toFixed(4)} to ${high.toFixed(4)}, missing ${missing}, offset ${billMiss.toArray().map(x => x.toFixed(4))}`);

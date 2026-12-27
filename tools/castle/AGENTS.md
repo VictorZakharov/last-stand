@@ -44,6 +44,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   an empty glove during feeding. The `peregrine` camera follows both circuits without banking with her.
   Use the furthest point of the hooked bill to check the peck. Cast down onto the skinned palm
   while Wren offers the morsel, including a conversation interrupting her reach.
+  The `whistle` view and test follow the thumb and index pads to the lip twice with a break in between.
 - `ledger.ts` tests both lines against the printed triangles and follows the near edge of the moving page
   between the thumb and index pads. Cast 2 mm inside the sheet for flatness. The exact edge sometimes
   falls outside the last triangle after the world transform. Use `--keep ledgeredge` to see nib height.

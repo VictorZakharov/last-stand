@@ -3,8 +3,10 @@
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { fistReach, hold, loosen, poseHand } from '../../entities/models/hands';
+import { toGroup } from '../../entities/models/head';
 import { clamp, damp, smooth, TAU } from '../../util';
 import type { Body, Doing } from './folk';
+import { fingertips, grip } from './fingertips';
 import { palm } from './handwork';
 import { add } from './kit';
 import type { CastleMats } from './mats';
@@ -92,16 +94,49 @@ export class Jess {
   private readonly to = new Vec3();
   private readonly open = new Quat();
   private reach = 0;
+  private whistle = 0;
+  private readonly lip = new Vec3();
+  private readonly across = new Vec3();
+  private readonly forward = new Vec3();
+  private readonly normal = new Vec3();
   get occupied(): boolean { return this.reach > 0.1; }
 
   constructor(body: Body, mats: CastleMats) {
+    if (body.head) toGroup(-6, 62, body.head.midZ(52) + 2, this.lip);
     const { strap } = this;
     strap.name = 'glove tether';
     body.root.add(strap);
     add(strap, shapes.torus(0.014, 0.0036, 6, 14), mats.gold, 0, LENGTH - 0.009, 0);
     add(strap, shapes.roundedBox(0.018, 0.196, 0.009, 2, 0.003), mats.leather, 0, 0.004, 0);
     add(strap, shapes.cylinder(0.011, 0.011, 0.012, 9), mats.gold, 0, -0.086, 0);
-    if (import.meta.env.DEV) body.root.userData.tetherHand = body.hands.R;
+    if (import.meta.env.DEV) {
+      body.root.userData.tetherHand = body.hands.R;
+      body.root.userData.hawkingFace = body.head;
+    }
+  }
+
+  private signal(body: Body, u: number, doing: Doing): void {
+    const { forward, normal, across, wrist } = this;
+    const face = body.head!.group;
+    this.whistle = ease(u / 0.21) * ease((0.74 - u) / 0.24);
+    face.localToWorld(wrist.copy(this.lip));
+    normal.set(0, 0, 1).transformDirection(face.matrixWorld);
+    forward.set(0.52, 0.85, 0).transformDirection(face.matrixWorld);
+    across.crossVectors(normal, forward).normalize();
+    const hand = body.hands.R;
+    const scale = body.root.scale.y * hand.vis.scale.x;
+    // Work back from the pinch between the thumb and index. Ease away between the notes.
+    const pause = Math.max(0, 1 - Math.abs(u - 0.365) / 0.067);
+    wrist.addScaledVector(normal, -grip.z * scale + 0.023 * ease(pause))
+      .addScaledVector(forward, grip.y * scale).addScaledVector(across, -grip.x * hand.s * scale);
+    doing.right = body.root.worldToLocal(wrist).lerp(pouch, 1 - this.whistle);
+    wrist.x -= 0.105 * Math.sin(Math.PI * this.whistle);
+    wrist.z += 0.17 * Math.sin(Math.PI * this.whistle);
+    doing.left = bearing.set(0.3, 1.18 + 0.09 * this.whistle, 0.315 + 0.1 * this.whistle);
+    doing.look = body.root.localToWorld(this.to.set(0.7, 2.1, 3));
+    doing.turn = 0.07;
+    doing.glance = doing.roll = doing.nod = 0;
+    doing.gripped = true;
   }
 
   private cuff(body: Body): Vec3 {
@@ -115,6 +150,8 @@ export class Jess {
     axis.set(0, 1, 0);
     this.local.copy(axis);
     this.reach = 0;
+    this.whistle = 0;
+    if (action === 'whistle' && body.head) return this.signal(body, u, doing);
     if (action !== 'glove' && action !== 'knot') return;
     const phase = Math.min(u, 1 - u);
     this.reach = ease(phase / 0.235);
@@ -141,8 +178,14 @@ export class Jess {
     body.root.worldToLocal(strap.position.copy(this.cuff(body)));
     strap.position.addScaledVector(this.local, -LENGTH);
     strap.quaternion.setFromUnitVectors(up, this.local);
-    if (!this.reach) return;
     const hand = body.hands.R;
+    if (this.whistle) {
+      this.open.copy(hand.vis.quaternion);
+      fingertips(hand, this.forward, this.whistle, this.normal);
+      hand.vis.quaternion.slerp(this.open, 1 - this.whistle);
+      return;
+    }
+    if (!this.reach) return;
     this.open.copy(hand.vis.quaternion);
     hold(hand, axis, RADIUS, this.elbow);
     hand.vis.quaternion.slerp(this.open, 1 - this.reach);
