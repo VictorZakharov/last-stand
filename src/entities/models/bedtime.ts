@@ -1,18 +1,95 @@
-import type { Material, Node } from '../../engine/api/index.ts';
-import { roundedBox, sphere } from '../../engine/api/shapes/index.ts';
+import { LitMaterial, Vec3, type Material, type Node } from '../../engine/api/index.ts';
+import { newCanvas } from '../../core/canvasMaker';
+import { pbrMaterialMaps, textureFromCanvas, wool } from '../../core/textures';
+import { plate } from './armor';
 import { part, resetPose, type Joints } from './rig';
 
-export function quilt(root: Node, wool: Material, linen: Material) {
-  const cover = part(roundedBox(0.889, 0.318, 1.48, 6, 0.166), wool, root);
+// Naturally dyed grounds with a contrast yarn and a warm undyed binding.
+const yarn = [
+  ['#356872', '#80a9a2'], ['#a24a39', '#ce8960'], ['#60734c', '#abb072'],
+  ['#555481', '#a390ae'], ['#91542f', '#d09d52'],
+];
+const quilts = new Map<number, LitMaterial>();
+
+function weave(dye: number): LitMaterial {
+  const saved = quilts.get(dye);
+  if (saved) return saved;
+  const [base, thread] = yarn[dye];
+  const canvas = newCanvas(384, 512);
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = base;
+  c.fillRect(0, 0, 384, 512);
+  for (let j = 0; j <= 16; j++) {
+    for (let i = j % 2; i <= 12; i += 2) {
+      c.save();
+      c.translate(32 * i, 32 * j);
+      c.rotate(Math.PI / 4);
+      c.fillStyle = (i + j + dye) % 4 ? base : thread;
+      c.fillRect(-22, -22, 44, 44);
+      c.strokeStyle = '#eed8ac';
+      c.setLineDash([3, 3]);
+      c.strokeRect(-20, -20, 40, 40);
+      c.fillStyle = '#eed8ac';
+      for (let k = 0; k < 4; k++) {
+        c.rotate(Math.PI / 2);
+        c.fillRect(3, -2, 7, 4);
+      }
+      c.restore();
+    }
+  }
+  for (const edge of [0, 1]) {
+    c.save();
+    if (edge) {
+      c.translate(384, 512);
+      c.rotate(Math.PI);
+    }
+    for (const [offset, width] of [[0, 5], [9, 2], [18, 3], [42, 2]]) {
+      c.fillStyle = offset === 18 ? thread : '#f2d7aa';
+      c.fillRect(offset, 0, width, 512);
+      c.fillRect(0, offset, 384, width);
+    }
+    c.restore();
+  }
+  const fabric = wool();
+  c.globalCompositeOperation = 'multiply';
+  c.globalAlpha = 0.34;
+  c.fillStyle = c.createPattern(fabric.albedo, 'repeat')!;
+  c.fillRect(0, 0, 384, 512);
+  const mat = new LitMaterial({ ...pbrMaterialMaps(fabric, 1), map: textureFromCanvas(canvas), roughness: 0.98 });
+  quilts.set(dye, mat);
+  return mat;
+}
+
+const bell = (x: number) => Math.exp(-x * x);
+const below = new Vec3(0, -1, 0);
+const uv = (u: number, v: number): [number, number] => [u, v];
+
+/** A continuous coverlet over the shoulders, knees and toes, loose down the sides of the mattress. */
+export function quilt(root: Node, id: string, linen: Material) {
+  const dye = ['nessa', 'pip', 'fenn', 'orrin', 'stockman'].includes(id) ? 0
+    : ['bram', 'mara'].includes(id) ? 1 : id === 'marketGardener' ? 2 : id === 'lark' ? 3 : 4;
+  const phase = dye * 1.37;
+  const cloth = (u: number, v: number, out: Vec3) => {
+    const a = 2 * u - 1, side = Math.abs(a), hem = Math.max(0, (side - 0.66) / 0.34);
+    const x = a * (0.55 - 0.069 * hem * hem);
+    const line = 17 * x + 2 * Math.sin(6 * v + phase) + phase;
+    const shoulders = 0.12 * bell((v - 0.14) * 4) * bell(x * 3);
+    const knees = 0.115 * bell((v - 0.66) * 6) * bell((Math.abs(x) - 0.114) * 5.8);
+    const toes = 0.175 * bell((v - 0.876) * 13) * bell((Math.abs(x) - 0.12) * 7);
+    const ridge = 0.017 * Math.sin(line) + 0.008 * Math.cos(2.4 * line + 3 * v);
+    const height = 0.045 + shoulders + knees + toes + ridge - 0.19 * side ** 2 - 0.13 * hem ** 2;
+    const fall = 0.14 * Math.max(0, (v - 0.913) / 0.087) ** 2;
+    return out.set(x + hem * ridge, height - fall, 1.48 * v - 0.74 + 0.017 * Math.sin(9 * x + phase));
+  };
+  const cover = part(plate(cloth, 40, 44, 0.009, uv, below), weave(dye), root);
   cover.visible = false;
-  // Drape over both edges of the mattress and fold the lined top back below the chin.
-  for (const s of [-1, 1]) {
-    part(roundedBox(0.14, 0.302, 1.44, 4, 0.062), wool, cover, s * 0.411, -0.11, 0);
-  }
-  part(roundedBox(0.849, 0.113, 0.203, 5, 0.054), linen, cover, 0, 0.123, -0.58);
-  for (let i = -3; i <= 3; i++) {
-    part(sphere(1, 12, 8).scale(0.062, 0.013, 0.54), wool, cover, i * 0.093, 0.151, 0.063);
-  }
+  const turn = (u: number, v: number, out: Vec3) => {
+    cloth(u, 0.015 + 0.118 * v, out);
+    out.y += 0.016 + 0.024 * Math.sin(Math.PI * v) + 0.028 * bell((v - 0.94) * 13);
+    out.z += 0.013 * Math.sin(15 * u) * v;
+    return out;
+  };
+  part(plate(turn, 40, 12, 0.012, undefined, below), linen, cover);
   return cover;
 }
 

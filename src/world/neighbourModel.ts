@@ -126,7 +126,7 @@ function* make(id: Resident) {
   part(shape.cylinder(0.05, 0.05, 0.003, 24), mats.boots, cup, 0.108, 0.045, 0);
   const stream = part(shape.cylinder(0.009, 0.014, 1, 9), new LitMaterial({ color: 0xa1d7db, roughness: 0.12 }), j.root);
   stream.castShadow = false;
-  const cover = quilt(j.root, mats.trim, mats.linen);
+  const cover = quilt(j.root, id, mats.linen);
   const spoon = part(shape.cylinder(0.009, 0.009, 0.25, 10), mats.boots, j.root);
   part(puff(0.025, 0.044, 0.014), mats.boots, spoon, 0, -0.139, 0);
   const say = speakingMouth(head, id, rowsSurface);

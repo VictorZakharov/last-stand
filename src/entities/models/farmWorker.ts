@@ -102,7 +102,7 @@ export function* farmBody(id: Worker): Generator<void, FarmBody, undefined> {
   }
   const cup = farmCup(j, kit, hands.R, head, her);
   const guest = farmGuest(j, her, head, spec.who, hat, cup, hands.L);
-  const cover = quilt(root, cloth(her ? 0x47614c : 0x924326), cloth(0xe6c48c));
+  const cover = quilt(root, id, cloth(0xe6c48c));
   const sleeper = { id, j, cover, left: hands.L, right: hands.R, drape };
   let inBed = false;
   return {

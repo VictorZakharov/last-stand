@@ -42,12 +42,27 @@ function bed(g: Node, M: Mats, colours: Material[], small: boolean) {
   }
   cushion(g, colours[2], 0, 0.46, 0, length - 0.07, 0.19, 0.94);
   cushion(g, colours[2], 0.32 - length / 2, 0.631, 0, 0.44, 0.17, 0.74).rotation.z = -0.12;
-  // Patchwork strips over the mattress and down both sides.
+  // Bend the patchwork continuously around the mattress. Adjacent
+  // strips share their edge profile so the binding follows every fold.
   for (let n = 0; n < 7; n++) {
     const w = (length - 0.62) / 7, x = (n + 0.5) * w + 0.56 - length / 2;
     const cloth = colours[[1, 2, 0, 0, 0, 2, 1][n]];
-    cushion(g, cloth, x, 0.574, 0, w + 0.006, 0.065, 1.073);
-    for (const side of [-1, 1]) box(g, w, 0.32, 0.042, x, 0.25, side * 0.514, cloth);
+    const patch = shapes.box(w, 0.021, 1.63, 6, 1, 36);
+    const pos = patch.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i), v = pos.getY(i), z = pos.getZ(i), across = Math.abs(z);
+      const along = x + u, edge = Math.max(0, across - 0.423);
+      const angle = Math.min(Math.PI / 2, edge / 0.1);
+      const drop = Math.max(0, edge - Math.PI * 0.05);
+      const fold = Math.sin(along * 29 + edge * 2.7) + 0.53 * Math.sin(along * 48 - z * 2);
+      const lift = 0.003 * fold + 0.004 * Math.cos(Math.PI * u / w);
+      const radius = 0.1 + v + lift + drop * (0.046 * fold + 0.052);
+      const y = 0.496 + radius * Math.cos(angle) - drop * (1 - 0.052 * Math.cos(along * 21));
+      const out = Math.min(across, 0.423) + radius * Math.sin(angle);
+      pos.setXYZ(i, along, y, Math.sign(z) * out);
+    }
+    patch.computeVertexNormals();
+    g.add(new Mesh(patch, cloth));
   }
 }
 
