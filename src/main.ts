@@ -1791,7 +1791,7 @@ function update(dt: number, draw = true): void {
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
   updateRooms();
-  updateRoomsAhead();
+  updateRoomsAhead(villageMapOpen());
   updateTrial(dt);
   stepPr1286Go(dt); // PR 1286's test shortcut
   stepChairField(dt); // the chair field's way in, and back past its tape (a chunk of its own, fetched when wanted)

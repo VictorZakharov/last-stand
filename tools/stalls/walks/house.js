@@ -16,6 +16,7 @@
 // `&then=Ember %26 Oak;Odo's Wares`: those houses walked into after it, one after another, each left by its door first:
 // what a second villager is waited for, after the first (from play: "I need to wait for each character's head").
 // `&views=1`: V pressed so often before the first click (1: over the shoulder, where he's looked at from the door).
+// &openMap opens M and clicks as soon as it lies flat. Negative room marks are work during the unfold.
 // Last come the shaders compiled from the click on, each with how long it took.
 (async () => {
   const asked = new URLSearchParams(location.search);
@@ -55,6 +56,16 @@
   for (let press = 0; press < VIEWS; press++) {
     await holdKey('v', POLL_MS);
     await wait(MEET_MS.settle);
+  }
+
+  const unfolding = performance.now();
+  if (asked.has('openMap')) {
+    await holdKey('m', POLL_MS);
+    while (!document.querySelector('#vmap.open.flat')) {
+      if (performance.now() - unfolding > 10000) throw new Error('Village map never opened');
+      await wait(POLL_MS);
+    }
+    log.push('Map unfolded in ' + ((performance.now() - unfolding) / 1000).toFixed(2) + ' s');
   }
 
   let frames = 0;
@@ -138,7 +149,8 @@
   const said = (house) => {
     log.push(`${house}'s loading bar: up at ${barUp ?? 'never'} s, down at ${barDown ?? 'never'} s after the click`);
     for (const mark of performance.getEntriesByType('mark')) {
-      if (!mark.name.startsWith('room ') || mark.startTime < clicked) continue;
+      const start = asked.has('openMap') && house === HOUSE ? unfolding : clicked;
+      if (!mark.name.startsWith('room ') || mark.startTime < start) continue;
       log.push(`${((mark.startTime - clicked) / 1000).toFixed(2)} s: ${mark.name}`);
     }
   };

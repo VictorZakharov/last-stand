@@ -357,8 +357,18 @@ function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   return partners.some((room) => sameScene(room, at));
 }
 
+let mapWasOpen = false;
+
 /** A frame of the houses' rooms: a partner's room built behind the lobby, and each room not kept (`keptHeld`) let go. */
-export function updateRoomsAhead(): void {
+export function updateRoomsAhead(mapOpen = false): void {
+  // Overlap the map unfolding with Highwarden's off-page work. Leave smaller
+  // devices and data-saving connections on the normal approach trigger.
+  if (mapOpen && !mapWasOpen && ROOMS_AHEAD.on && !ready.has('castle') && navigator.hardwareConcurrency >= 6 &&
+      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
+    // Keep the arch trigger independent in case this speculative batch expires.
+    beginAhead('castle');
+  }
+  mapWasOpen = mapOpen;
   const partners = partnersInHouses().map((inside) => inside.room);
   for (const room of partners) {
     stepRoom(room, FOR_PARTNER);

@@ -1,8 +1,7 @@
 // Highwarden (data/houses/castle.ts), its builder (world/castle/room.ts) a chunk of its own fetched as the castle is
 // first asked for, so none of it is in the page's main bundle.
 import type { Node } from '../../engine/api/index.ts';
-import { startScenery } from '../castle/scenery';
-import { prepare } from '../castle/wardPrep';
+import { takeArrival } from '../castle/arrival';
 import { markRoom } from '../roomMarks';
 import type { Room } from '../rooms';
 
@@ -11,8 +10,7 @@ export function* build(group: Node): Generator<void | PromiseLike<unknown>, Room
   const got: { module?: typeof import('../castle/room') } = {};
   markRoom('castle', 'builder requested');
   const loading = import('../castle/room');
-  const floors = prepare('floors');
-  const scenery = navigator.hardwareConcurrency >= 6 ? startScenery() : undefined;
+  const { floors, scenery } = takeArrival();
   yield loading.then((module) => {
     got.module = module;
     markRoom('castle', 'builder loaded');

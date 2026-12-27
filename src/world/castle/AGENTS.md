@@ -78,7 +78,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
   A guard signalling across his body needs room in front of the breastplate. Limit his reach across and
   up separately from its depth in chest space. A length limit alone let the elbow fold through 160°.
-- `ahead.ts`: heads start in parallel near the arch. Keep `Company.seating` in the room's own opening
+- `ahead.ts`: heads start in parallel near the arch or as the map opens. Keep `Company.seating` in the room's own opening
   sequence until all the workers and bodies are done. A 1200 ms deadline used to open the ward with missing
   characters and talk targets on cold visits. The studio and live game now take the same path. A map a place alone
   wears is begun here before the heads: the keep's floor's, asked for as the keep was built, came 4 s behind them. The
@@ -97,6 +97,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   cloak had hung was tried twice, the second time faint: it read as nine cloaks hanging there, and the story is that they
   took them.
 - `arms.ts`, `signs.ts`, `papers.ts`: her arms, the boards' names and every painted sheet are one picture each.
+- `arrival.ts`: on six or more logical cores share one floor and scenery batch between the village map,
+  the arch and the builder. Drop unclaimed batches after 30 s. Only the builder attaches a scene. The
+  map skips speculative work with Save-Data. Never start the castle in the village boot.
 - `balustrade.ts`, `sweepLine.ts`, `stairPanels.ts`: a rail is carried along a line, up a flight or round a sweep. A pier at a
   flight's end stands over its rail and is wider than its coping, or the rail pokes out of it.
 - `barracks.ts`: the watch's quarters, a lean-to on the south wall. Its roof meets the wall under the walk's string course.
@@ -209,7 +212,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   once. Index the circles by cell with 2 m of overlap. For a nearest edge beyond that, check the whole list
   (the weeds use an unbounded distance). `tools/castle/test/plots.test.ts` compares both queries across cell edges.
 - `portrait.worker.ts`: make the paint before the mesh and install it in the worker so both use one ray
-  grid where their detail matches. Cache the pair together. A failed worker uses the individual loaders.
+  grid where their detail matches. Cache the pair together. Read it on the page against the hashed worker
+  pathname before starting a worker. A failed worker uses the individual loaders. In the stalls house walk
+  add `&openMap=1` to press M and click as soon as the map lies flat. Expect eight portrait hits on return.
+  Marks before the click are negative. Without that option the direct click gets no unfolding time.
 - `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
 - `rest.ts` registers the chairs and beds with the same seat system as Homestead. A seat keeps the actual obstacle
