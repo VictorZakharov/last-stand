@@ -9,6 +9,7 @@ import type { Carry } from './acts';
 import type { Body } from './folk';
 import { add } from './kit';
 import type { CastleMats } from './mats';
+import { drawWater, filled } from './pailWater';
 import { bucket } from './stores';
 
 /** where the carrier's wrists go for his fists to be about it (they're brought onto it once it's where it goes: `yoke`) */
@@ -48,7 +49,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     const spill = add(body.root, shapes.cylinder(0.011, 0.018, 1, 6), mats.water, 0, 0, 0);
     spill.castShadow = false;
     spill.name = 'bucket stream';
-    return { rope, hook, water, side, spill, full: 0 };
+    return { rope, hook, water, side, spill, fill: drawWater(body.root, mats, side, water), full: 0 };
   });
   const lip = new Vec3(), across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
   const level = new Quat(), swung = new Quat();
@@ -89,7 +90,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       const pouring = routine.action === 'tip' && routine.reach === side;
       const tilt = pouring ? Math.sin(Math.PI * routine.u) : 0;
       hook.rotation.z = side * tilt * 1.47;
-      if (routine.action === 'lift') entry.full = Math.min(1, routine.u * 2);
+      if (routine.action === 'lift') entry.full = filled(routine.u);
       if (pouring) entry.full = Math.min(entry.full, Math.max(0, 1 - (routine.u - 0.18) * 2));
       const fill = Math.min(entry.full, Math.max(0, 1 - 1.2 * tilt));
       water.visible = fill > 0.025;
@@ -97,6 +98,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       water.scale.setScalar(0.84 + 0.16 * fill);
       // Undo both the rope swing and the bail tilt, leaving only his heading.
       water.quaternion.multiplyQuaternions(swing.quaternion, hook.quaternion).invert();
+      entry.fill(routine.action === 'lift' ? routine.u : 0);
       spill.visible = pouring && tilt > 0.52 && entry.full > 0;
       if (spill.visible) {
         body.root.worldToLocal(hook.localToWorld(lip.set(-0.16 * side, -0.172, 0)));

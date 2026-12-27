@@ -247,7 +247,9 @@ export class Routine {
     const load = Math.sin(Math.PI * this.u), a = this.reach;
     this.tilt = this.action === 'tip' ? -0.29 * a * load : this.action === 'checkRope' ? -0.12 * a * load
       : this.action === 'balance' ? a * Math.sin(TAU * this.u) : 0;
-    this.lift = this.action === 'lift' ? load * a : this.action === 'lower' ? -load * a : 0;
+    // The beam stays on his shoulders. A shrug takes up the weight as
+    // the streams stop. Lowering the beam itself cut through his back.
+    this.lift = this.action === 'lift' ? 0.024 * Math.sin(Math.PI * clamp((this.u - 0.66) / 0.34, 0, 1)) : 0;
   }
 
   private gesture(action: Action, a: number, doing: Doing): void {

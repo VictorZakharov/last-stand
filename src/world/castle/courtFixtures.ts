@@ -7,6 +7,7 @@ import { newOutline, sawnOut } from './eased';
 import { board, fine, framed, frieze, lifted, turned, type Paint } from './joinery';
 import { add, drum, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { SPOUT } from './pailWater';
 import { slates, SMALL_SLATE } from './roofing';
 import { bucket } from './stores';
 import { woodpile } from './stalls';
@@ -161,6 +162,17 @@ export function well(yard: Yard): void {
   fine(add(node, shapes.torus(0.026, 0.011, 6, 12), mats.sack, 0.1, 1.017, 0)).rotation.y = Math.PI / 2;
   for (const k of [0, 1]) fine(add(node, shapes.torus(0.015, 0.009, 5, 10).rotateX(Math.PI / 2), mats.sack, 0.1, 1.056 + k * 0.016, 0));
   bucket(node, mats, 0.1, 0.62, 0);
+  // A pair of copper pipes on the apron side. The carrier can fill
+  // both buckets without taking the loaded beam off his shoulders.
+  for (const side of [-1, 1]) {
+    const { x, y } = SPOUT, z = side * SPOUT.z;
+    bent(node, [V(0.41, 0.48, z), V(0.41, 0.98, z), V(0.51, 1.24, z),
+      V(0.74, y + 0.055, z), V(x, y, z)], 0.034, mats.copper, 16, 9);
+    pole(node, V(0.41, 0.68, z), V(0.41, 0.98, z), 0.051, mats.iron);
+    pole(node, V(x - 0.072, y + 0.012, z), V(x, y, z), 0.044, mats.copper, 12);
+    pole(node, V(x, y, z), V(x + 0.002, y, z), 0.033, mats.dark, 12);
+    pole(node, V(0.67, 0.85, z), V(0.83, y + 0.05, z), 0.018, mats.iron);
+  }
   // --- its roof ---
   const pitch = 0.66;
   const ridge = 2.72;
