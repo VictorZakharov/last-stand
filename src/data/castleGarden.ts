@@ -89,24 +89,26 @@ export const bedPieces = (): WardSpot[][] => BEDS.flatMap((line) => {
 });
 
 /** the rose arches over the four ways to the fountain: how far out they stand, their half width (m) */
-export const ARCHES = { out: 5.75, half: 1.7 };
+export const ARCHES = { out: 5.75, half: 1.7, deep: 0.34 };
 /** the rotunda in the eastern alcove: how far east of the fountain, and its columns' ring (m) */
 export const ROTUNDA = { east: 14.6, r: 1.75, columns: 6, high: 2.7 };
 /** the blossom trees, from the fountain */
 export const TREES: readonly WardSpot[] = [[-10.2, -10.9], [9.7, -9.5], [9.7, 9.5]];
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, SOUTH = 0;
+/** Stand on the fountain side of the east arch, facing the shoots on its south upright. */
+export const ARCH_WORK = byFountain(ARCHES.out - ARCHES.deep - 0.9, ARCHES.half - 0.13);
 
 /** The garden's keeper, among the ward's folk (each leg of the round straight: by the arches' middles and round the fountain). */
 export const GARDEN_FOLK: readonly CastleFolk[] = [
   { id: 'gardener', name: 'Alder Quince', title: 'Royal Gardener', round: [
     { at: byFountain(1.3, 9.4), facing: EAST, deed: 'prune', secs: 21 },
     { at: byFountain(0.9, 5), facing: SOUTH + 2.4, deed: 'survey', secs: 2 },
-    { at: byFountain(5.8, 1.42), facing: SOUTH + 0.33, deed: 'prune', secs: 15 },
+    { at: ARCH_WORK, facing: EAST - 0.15, deed: 'prune', secs: 15 },
     { at: byFountain(0.9, -5), facing: WEST, deed: 'survey', secs: 2 },
     { at: byFountain(-1.3, -9.4), facing: WEST, deed: 'prune', secs: 18 },
     { at: byFountain(0.9, -5), facing: SOUTH, deed: 'survey', secs: 5 },
-    { at: byFountain(5.8, 1.42), facing: SOUTH + 0.33, deed: 'prune', secs: 9 },
+    { at: ARCH_WORK, facing: EAST - 0.15, deed: 'prune', secs: 9 },
     { at: byFountain(0.9, 5), facing: EAST, deed: 'survey', secs: 2 },
   ] },
 ];

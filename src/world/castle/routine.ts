@@ -1,6 +1,7 @@
 // Turn the stops of each round into timed work. The clock stops with a conversation.
 // During supper and on the walk home the shift, not the workbench, owns both hands.
 import type { CastleSpeaker, Deed, Livery, Stop } from '../../data/castle';
+import { ARCH_WORK } from '../../data/castleGarden';
 import { Vec3 } from '../../engine/api/index.ts';
 import { clamp, TAU } from '../../util';
 import { act, BLOW, LINEN } from './acts';
@@ -37,6 +38,7 @@ export class Routine {
   u = 0;
   reach = 0;
   focus = false;
+  onArch = false;
   tilt = 0;
   lift = 0;
   sign: WatchTask[1] | null = null;
@@ -57,6 +59,7 @@ export class Routine {
     this.action = null;
     this.sign = null;
     this.focus = false;
+    this.onArch = false;
     this.curl = 0.32;
     this.palm = this.brow = this.cup = 0;
     doing.roll = doing.nod = doing.glance = 0;
@@ -97,6 +100,21 @@ export class Routine {
     this.elapsed = phase - start;
     this.u = this.elapsed / this.duration;
     this.reach = amount;
+    if (stop.at === ARCH_WORK && (action === 'prune' || action === 'snip')) {
+      // On the trellis cut from the side. Keep the two wrists at the
+      // same level and follow a stem upwards before changing height.
+      this.onArch = this.focus = true;
+      const beat = Math.sin(this.elapsed * 4.8);
+      const gap = 0.116 + 0.034 * beat;
+      const drift = 0.064 * Math.sin(this.elapsed * 1.1);
+      const y = 1.1 + 0.115 * Math.sin(this.u * Math.PI) * (action === 'snip' ? -1 : 1);
+      doing.right = this.r.set(drift - gap, y, 0.388);
+      doing.left = this.l.set(drift + gap, y, 0.388);
+      doing.lean = 0.11;
+      doing.turn = 0.09 * drift;
+      this.gaze.set(drift, y, 0.86);
+      return 'prune';
+    }
     const deed = tools[action];
     if (deed) {
       if (action === 'hammer') {

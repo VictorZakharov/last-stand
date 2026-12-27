@@ -112,6 +112,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `transitions.ts` checks the ring and brass token against the pinching fingertips whenever they leave the belt. `keyhook@54` and `--keep linenkeys@26` show the ring. Joss’s drills are rehearsals only. Use `gatekeys --task "Report to the wall" --film 8` for the transition through listening into the lift.
 - `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the
   handle centre from each closed hand against its own blade, including on walks and between cuts.
+  Check the three low cuts against the edging and the three raised cuts against the east arch.
+  `rosework@37 rosetop@41` show the blade tips and body clearance from the side and above.
   `workshop cook` follows the ladle through stirring, lifting a spoonful and leaving the pot. Check the scoop stays in the broth, its handle stays in the fist and the shaft waits on the rim while the cook walks away. See `stew@1.5 stew@11 stew@17 stew@27`.
   The smith needs only the additive pool stepped for the hammer sparks. The full particle update
   asks for a rendered camera even when the isolated run has none.

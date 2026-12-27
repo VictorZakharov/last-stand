@@ -477,13 +477,22 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     }));
     const across = new Vec3(), over = new Vec3(), ahead = new Vec3(), lie = new Mat4();
     const rotation = new Quat(), at = new Vec3();
-    let tilt = 0.33;
-    return (_t, _speed, _deed, dt, { action }) => {
+    let tilt = 0.33, raised = 0;
+    return (_t, _speed, _deed, dt, { action, onArch }) => {
       const cutting = action === 'prune' || action === 'snip';
-      tilt = damp(tilt, cutting ? 0.94 : action ? 0 : 0.33, 8, dt);
+      tilt = damp(tilt, onArch ? 0.06 : cutting ? 0.94 : action ? 0 : 0.33, 8, dt);
+      raised = damp(raised, onArch ? 1 : 0, 8, dt);
       for (const g of grips) {
         body.root.worldToLocal(g.hand.vis.parent!.getWorldPosition(g.wrist));
         body.root.worldToLocal(g.palm.getWorldPosition(g.centre));
+        // On the upright the elbows sit wider than the wrists. Ease the
+        // grip around each handle as the shears come up from the hip.
+        g.up.set(-0.68 * g.hand.s, -0.92, -0.7).normalize();
+        if (raised > 0.001) {
+          const elbow = g.hand.s > 0 ? j.elbowL : j.elbowR;
+          body.root.worldToLocal(elbow.getWorldPosition(at)).sub(g.wrist).normalize();
+          g.up.lerp(at, raised * 0.54);
+        }
       }
       // The fingers move the handles, whose angle in turn moves the grip.
       // Solve just the two centres in the body frame, then wrap the fingers once.

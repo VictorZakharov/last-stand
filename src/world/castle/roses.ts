@@ -63,7 +63,7 @@ export function standardRose(yard: Yard, planting: Planting, x: number, z: numbe
 export function roseArch(yard: Yard, planting: Planting, x: number, z: number, turn: number, colour: number, rng: () => number): void {
   const { mats, obstacles } = yard;
   const node = at(yard, 'rose arch', x, z, turn);
-  const { half } = ARCHES, spring = 1.75, deep = 0.34;
+  const { half, deep } = ARCHES, spring = 1.75;
   for (const s of [-1, 1]) {
     for (const d of [-deep, deep]) {
       board(node, 0.16, 0.09, 0.16, s * half, 0, d, mats.trim, { ease: 0.02 });

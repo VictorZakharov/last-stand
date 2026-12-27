@@ -95,7 +95,7 @@ const gardener: Schedule = [
   [['Clip the rose bed edging', 'prune', 0, ['downR', 'reachL', 'close', 'downL', 'spread', 'peer']],
     ['Trim the lower runners', 'snip', -0.1, ['bow', 'right', 'close', 'left', 'press']]],
   [['Check the first cut', 'level', 0.1, ['rise', 'cockR', 'peer', 'followL', 'nod']]],
-  [['Shape the fountain hedge', 'snip', 0.18, ['left', 'lift', 'followR', 'press', 'right']],
+  [['Shape the climbing roses', 'snip', 0.18, ['left', 'lift', 'followR', 'press', 'right']],
     ['Open the centre shoots', 'prune', 1.55, ['tuck', 'reachR', 'spread', 'close', 'downL']]],
   [['Align the blades', 'level', 0.21, ['lift', 'cockL', 'right', 'close', 'nod']]],
   [['Cut back the north border', 'snip', -0.035, ['right', 'downR', 'followL', 'downL', 'bow']],

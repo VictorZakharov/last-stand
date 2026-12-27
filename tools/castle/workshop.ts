@@ -1,7 +1,7 @@
 // The ward workers who carry their tools between tasks. Run just one complete
 // round with their actual walk and grips, before checking contact in the ward.
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, INNER_WATCH, PLACES } from '../../src/data/castle';
-import { BEDS, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
+import { ARCHES, ARCH_WORK, BEDS, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { COURT, FRONT, FRONT_FOOT, groundAt, within } from '../../src/data/castlePlan';
 import { Node, Vec3, World } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, preloadHands } from '../../src/entities/models/hands';
@@ -101,8 +101,13 @@ function shears(node: Node) {
   const blades: Node[] = [];
   node.traverse(n => { if (n.name === 'shears blade') blades.push(n); });
   if (blades.length !== 2) throw Error('Missing shear blades');
-  const { hands } = node.userData.motionRig as Body;
+  const { hands, j } = node.userData.motionRig as Body;
   const fists = [hands.L, hands.R];
+  const targets = [j.head, j.chest, j.handL, j.handR];
+  const arch = new Vec3(GARDEN.x + ARCHES.out, COURT, GARDEN.z + ARCHES.half);
+  const clear = targets.map(() => Infinity);
+  const toLattice = (v: Vec3) => Math.hypot(Math.max(0, Math.abs(v.x) - ARCHES.deep), v.z);
+  let gap = Infinity;
   const at = new Vec3();
   const edge = blades[1].getObjectByName('shears cutting edge')!;
   const sides = BEDS.flatMap(loop => loop.map(([x, z], i) => {
@@ -110,7 +115,7 @@ function shears(node: Node) {
     const dx = nextX - x, dz = nextZ - z;
     return { x: x + GARDEN.x, z: z + GARDEN.z, dx, dz, d2: dx * dx + dz * dz };
   }));
-  const cuts = new Map<string, { min: number; max: number; offset: number; n: number }>();
+  const cuts = new Map<string, { min: number; max: number; offset: number; n: number; rose: boolean }>();
   let previous = 0;
   const apertures = new Map<string, { min: number; max: number }>();
   let off = 0, low = Infinity, high = 0, closed = Infinity, open = 0, peak = '';
@@ -128,12 +133,21 @@ function shears(node: Node) {
       open = Math.max(open, blades[1].rotation.y);
       const action = node.userData.action || 'walk';
       const opening = blades[1].rotation.y + edge.rotation.y;
+      targets.forEach((target, i) => {
+        target.getWorldPosition(at).sub(arch);
+        clear[i] = Math.min(clear[i], toLattice(at));
+      });
+      for (const blade of blades) {
+        blade.getObjectByName('shears cutting edge')!.localToWorld(at.set(0, 0, 0.265)).sub(arch);
+        gap = Math.min(gap, toLattice(at));
+      }
       if ((action === 'prune' || action === 'snip') && previous > 0 && opening <= 0) {
         const task = node.userData.task;
-        if (!cuts.has(task)) cuts.set(task, { min: Infinity, max: -Infinity, offset: 0, n: 0 });
+        const rose = Math.hypot(node.position.x - ARCH_WORK[0], node.position.z - ARCH_WORK[1]) < 0.05;
+        if (!cuts.has(task)) cuts.set(task, { min: Infinity, max: -Infinity, offset: 0, n: 0, rose });
         const cut = cuts.get(task)!;
         edge.localToWorld(at.set(0, 0, 0.21));
-        const height = at.y - COURT - EDGING.high;
+        const height = at.y - COURT - (rose ? 0 : EDGING.high);
         cut.min = Math.min(cut.min, height);
         cut.max = Math.max(cut.max, height);
         cut.n++;
@@ -143,7 +157,7 @@ function shears(node: Node) {
           const u = Math.max(0, Math.min(1, (x * side.dx + z * side.dz) / side.d2));
           nearest = Math.min(nearest, Math.hypot(x - u * side.dx, z - u * side.dz));
         }
-        cut.offset = Math.max(cut.offset, nearest);
+        cut.offset = Math.max(cut.offset, rose ? Math.hypot(at.x - arch.x + ARCHES.deep, at.z - arch.z) : nearest);
       }
       previous = opening;
       if (!apertures.has(action)) apertures.set(action, { min: Infinity, max: 0 });
@@ -152,12 +166,17 @@ function shears(node: Node) {
       aperture.max = Math.max(aperture.max, blades[1].rotation.y);
     },
     report(measured: string[], faults: string[]) {
-      if (cuts.size !== 6) faults.push('Missing a hedge cut');
+      if (cuts.size !== 6 || [...cuts.values()].filter(c => c.rose).length !== 3) faults.push('Missing a hedge or arch cut');
+      measured.push('Lattice head, chest, wrists ' + clear.map(v => v.toFixed(3)) + ' edge ' + gap.toFixed(3));
+      if (clear[0] < 0.42 || clear[1] < 0.4 || Math.min(clear[2], clear[3]) < 0.26 || gap < 0.04)
+        faults.push('Gardener or shears inside the lattice');
       for (const [task, c] of cuts) {
         measured.push(`Shears ${task} ×${c.n}, above ${c.min.toFixed(3)} to ${c.max.toFixed(3)}, offset ${c.offset.toFixed(3)}`);
         // The tips run a further 55 mm beyond this station. Allow for the
         // shoots standing above and out from the trimmed core (garden.ts).
-        if (c.min < 0.036 || c.max > 0.098 || c.offset > EDGING.thick / 2 + 0.025) faults.push('Shears missed ' + task);
+        const missed = c.rose ? c.min < 0.85 || c.max > 1.32 || c.offset > 0.215
+          : c.min < 0.036 || c.max > 0.098 || c.offset > EDGING.thick / 2 + 0.025;
+        if (missed) faults.push('Shears missed ' + task);
       }
       for (const [action, { min, max }] of apertures) measured.push(`Shears ${action} ${min.toFixed(3)}–${max.toFixed(3)}`);
       measured.push(`Shears off ${off.toFixed(4)} at ${peak}, along ${low.toFixed(3)}–${high.toFixed(3)}, angle ${closed.toFixed(3)}–${open.toFixed(3)}`);
