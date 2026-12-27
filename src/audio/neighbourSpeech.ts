@@ -140,6 +140,11 @@ const up = new Vec3(0, 1, 0);
 export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
+  if (task === 'rollWax') {
+    // A quiet rasp of beeswax on wood builds in the middle of each pass.
+    noise({ dur: 0.62, freq: 560 * grain, sweep: 1120, gain: 0.026 * level, attack: 0.24, q: 1.21 });
+    return;
+  }
   if (task === 'sit') {
     noise({ dur: 0.34, freq: 590 * grain, sweep: 252, gain: 0.082 * level, attack: 0.07, q: 7.4 });
   }

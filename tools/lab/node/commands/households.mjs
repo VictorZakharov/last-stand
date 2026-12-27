@@ -12,7 +12,7 @@ export default {
       help: 'visit only these places' },
     film: { kind: 'switch', help: 'picture the full sequence of chores in a place at 20 fps' },
     take: { kind: 'list', usage: 'start,end', help: 'film one interval of the selected scene in seconds, e.g. --scenes queue --take 31,39' },
-    closeup: { kind: 'switch', help: 'follow the hoop from the stitching side in a seated sewing take' },
+    closeup: { kind: 'switch', help: 'look across the hoop or worktop in a sewing or candle rolling take' },
     rounds: { kind: 'switch', help: 'picture all 27 activities and sleeping on each of the eight cottage rigs' },
     plants: { kind: 'switch', help: 'check the watering and clipping at every workbench, add --film for full motions' },
     portraits: { kind: 'switch', help: 'photograph the residents, shopkeepers and watch at outfit and face distance' },
@@ -28,7 +28,7 @@ export default {
         || !take.every(Number.isFinite) || take[0] < 0 || take[1] - take[0] < 0.05 || take[1] - take[0] > 40)) {
       throw new Error('Give --film one --scenes place and --take start,end in seconds for a shot up to 40 seconds.');
     }
-    if (options.closeup && !take) throw new Error('Use --closeup with a sewing --take.');
+    if (options.closeup && !take) throw new Error('Use --closeup with a sewing or candle rolling --take.');
     return side.command('households', { take, closeup: !!options.closeup, rounds: !!options.rounds, canary: !!options.canary, scenes: options.scenes, film: !!options.film,
       plants: !!options.plants, portraits: !!options.portraits, voices: !!options.voices });
   },

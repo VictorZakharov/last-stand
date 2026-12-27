@@ -23,6 +23,10 @@ export default {
     + 'its charge met on its screen was carried and thrown on both and ended before it, and whether a Power '
     + 'Strike it cast its charge over landed in the charge on both, shown over it and building to its blow',
   options: {
+    visits: {
+      kind: 'list', usage: 'place,place', choices: ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'square', 'tavern'],
+      help: 'with --scenarios households, visit just these places. The farmhouse includes the workers’ trips to the square and inn.',
+    },
     scenarios: {
       kind: 'list',
       usage: 'a,b',
@@ -206,6 +210,16 @@ export default {
     },
     ...COMMON_OPTIONS,
   },
+  check(options) {
+    // This pair never starts a wave. Both pages still build and enter the
+    // real rooms, without preparing every combat program twice.
+    if (options.scenarios?.length === 1 && options.scenarios[0] === 'households') {
+      const places = new Set(options.visits ?? ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'tavern']);
+      places.delete('square');
+      if (places.has('gardener')) places.add('tavern');
+      options.cold ??= places.size ? 'rooms:' + [...places].join(',') : true;
+    } else if (options.visits) throw new Error('--visits needs --scenarios households alone');
+  },
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
     if (options.threads && (!scenarios?.length || scenarios.some(name => !name.startsWith('crowd')))) {
@@ -228,6 +242,7 @@ export default {
       // Keep the smaller warmup waves once. Option parsing removes duplicate scenario names.
       scenarios: options.threads ? [...scenarios, scenarios.at(-1), scenarios.at(-1)] : scenarios,
       ping, jitter, party, canary, pictures, film, relay, hz, profiled: options.profiled, threads: options.threads,
+      visits: options.visits,
     });
   },
   textOf: asText,

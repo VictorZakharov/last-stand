@@ -1127,7 +1127,7 @@ export async function runCoop(side, options) {
     }
     if (scenarios?.[0] === 'households') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
-      problems.push(...await neighboursTogether(pair, callPage, lines, canary));
+      problems.push(...await neighboursTogether(pair, callPage, lines, canary, options.visits));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

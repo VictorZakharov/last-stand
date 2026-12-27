@@ -73,6 +73,13 @@ request, actual replay and skill fire, then a sidestep and Veilstep (including t
 hero's first attack and evasion at 30 fps in `out/coop/film`. The pose timer observes the action handed to
 the model. It excludes the worker's return and physical display.
 
+`coop --scenarios households --canary` compares the visible residents, tasks and props as a guest follows the
+host into each house. For a short check use `--visits apiary` for sewing, rolling candles and watering,
+`--visits dyehouse,orchard,pottery` for the other workshops and bedtime, `--visits square,tavern` for the
+fountain and the bar, or `--visits gardener` for both beds, morning departures, bridge walks and inn visits.
+Only the host sets an appointment on the short household clock. Both pages check the candle's displacement
+on their own copy of the shared clock. The canary hides a real resident on the guest's page.
+
 `coop --scenarios outline-battle --pictures` puts two heroes in the Crypt with 72 attacking husks.
 The guest chooses white. The host looks at the guest over the shoulder, in first person and from above
 at close zoom. For each view the lab checks that foes block at least two body points, no prop blocks any,

@@ -11,7 +11,7 @@ import { TAP, tapReach } from './fountainTap';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
-  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'sleep';
+  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'sleep';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
@@ -24,6 +24,8 @@ const routes = new Map<string, Route>();
 const DAYS = 340;
 export const PLANT_END = 0.732;
 export const offsets = [0, 11, 81, 92];
+// The candlemakers stand close enough to press on the wax with straight wrists.
+export const WAX_STEP = 0.094;
 // Pair the water rounds, leaving the other visits staggered. The second house in
 // each pair sets out eleven seconds earlier. At most two callers share the lane.
 const waterRound = (family: number) => family - family % 2;
@@ -258,7 +260,8 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   const side = home === 'apiary' || home === 'pottery' ? 1 : -1;
   const door = insideOf(home), hx = HOUSES[home].half[0];
   const child = id === 'lark' || id === 'pip';
-  const bench = stop(side * (hx - (child ? 1.31 : 1.4)), 0, side * Math.PI / 2);
+  const stepIn = home === 'apiary' ? WAX_STEP : 0;
+  const bench = stop(side * (hx - (child ? 1.31 : 1.4) + stepIn), 0, side * Math.PI / 2);
   const supper = stop(-side * (hx - (child ? 1.48 : 1.58)), 0, -side * Math.PI / 2);
   const chair = stop(1.56 * side, -1.54, -side * 1.04);
   const before = stop(chair.x - 0.29 * side, chair.z + 0.17, chair.facing);
@@ -292,13 +295,13 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   // Only the round that brought water back from the fountain. Leave both tools
   // here when finished, then return to the usual spot before the next greeting.
   if (outing === 0 && t >= 285 && t < 304) {
-    const plants = stop(bench.x + side * (child ? 0.078 : 0.039), side * PLANT_END, bench.facing);
+    const plants = stop(bench.x + side * ((child ? 0.078 : 0.039) - stepIn), side * PLANT_END, bench.facing);
     if (t < WATER_START) return go(bench, plants, 285, WATER_START);
     if (t < 295) return act(plants, 'water', WATER_START, 295);
     if (t < 302) return act(plants, 'trim', 295, 302);
     return go(plants, bench, 302, 304);
   }
-  if (t < 293) return act(bench, 'press', 277, outing === 0 ? 285 : 293);
+  if (t < 293) return act(bench, home === 'apiary' ? 'rollWax' : 'press', 277, outing === 0 ? 285 : 293);
   if (t < 304) return act(bench, 'wipe', 293, 304);
   if (t < 316) return act(bench, 'rest', 304, 316);
   if (t < 321) return go(bench, talk, 316, 321);

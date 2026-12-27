@@ -97,6 +97,10 @@ was waiting for commands. What went wrong, so it isn't done again:
   hoop stays in the lap until the left hand arrives. Check the needle's point in hoop space and its shaft
   against the right thumb and index pads. A flat grip put it through an open palm.
 - `tableTalk.ts` checks both guests on the long benches. Use `--farm marketGardener --from story --near mug --seconds 34 --views right,above --at 0,9.3,9.63,10.26` and `stockman`. Keep the palm's resting bend and the skinned wrist seam in the check. A rigid sleeve over a ball at the wrist cleared the tabletop but left a step when the palm turned. The wrist has to follow the visible palm after the mug grip has been solved.
+- `workbench.ts` checks both chandlers' skinned hands against the rolling wax and the edge during the lift.
+  Use `--farm workbench --seconds 0.1 --views front --at 0`, or film `--farm ena --from wax --seconds 8
+  --views front,right,above --near mug --film`. Moving closer to cure a long reach put the fingertips through
+  the board before contact. Keep the first part of the lift close to the apron.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio

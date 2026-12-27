@@ -13,8 +13,9 @@ import { TAP, tapReach } from './fountainTap';
 import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
 import type { Neighbour } from './neighbourModel';
-import type { Errand } from './neighbourDay';
+import { WAX_STEP, type Errand } from './neighbourDay';
 import { LIFT_HOOP, NEEDLE_POINT, SEAM } from './embroidery';
+import { WAX_START, WAX_STROKE, WAX_TOP, waxTravel } from './candleBench';
 
 const left = new Vec3(), right = new Vec3(), wanted = new Vec3(), dir = new Vec3();
 const rim = new Vec3(), lips = new Vec3(), wrist = new Vec3(), goal = new Vec3(), local = new Vec3();
@@ -26,6 +27,7 @@ const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 // Palm up, fingers pointing away down the page. This half turn is its own inverse.
 const underPage = new Quat().setFromAxisAngle(new Vec3(0, 1, -1).normalize(), Math.PI);
 const needleHold = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -Math.PI / 2);
+const palmDown = new Quat().setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
 const underHoop = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -0.91).multiply(underPage);
 const stitchPalm = new Quat(), stitchPin = new Vec3(), needleAxis = new Vec3(), pinOffset = new Vec3();
 const smooth = (u: number) => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
@@ -191,6 +193,29 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       look = weight * (cut ? 0.33 : -0.32) * (1 - working) + working * (cut ? 0.11 * Math.sin(t * 1.4) : 0.065);
       break;
     }
+    case 'rollWax': {
+      // Bring the heels of both hands down from above the board, roll from
+      // the palms to the fingertips and back, then lift off before withdrawing.
+      const ends = Math.min(t, e.duration - t);
+      const travel = waxTravel(t, e.duration);
+      // Follow the shallow hollow between the heel and the finger pads.
+      const depth = 0.022 - travel * 0.18 - 0.0048 * Math.sin(Math.PI * travel / WAX_STROKE) ** 2;
+      wl = smooth(ends / 0.42);
+      wr = smooth((ends - 0.051) / 0.42);
+      bend = (0.597 + (scale - 0.93) * 0.87 - travel * 1.26) * weight;
+      pitch = (0.245 + 0.51 * travel) * weight;
+      look = 0.028 * slow * weight;
+      for (const s of [1, -1]) {
+        const hand = s > 0 ? body.left : body.right;
+        const start = ends - (s > 0 ? 0 : 0.051);
+        const lift = 1 - smooth((start - 0.45) / 0.27);
+        const forward = smooth((start - 0.248) / 0.43);
+        (s > 0 ? left : right).set(s * (0.111 + travel * 0.16) / scale,
+          WAX_TOP / scale + hand.vis.scale.x * depth + 0.117 * lift,
+          (WAX_START - WAX_STEP - 2 * travel - 0.411 * (1 - forward)) / scale - 0.054 * hand.vis.scale.x);
+      }
+      break;
+    }
     case 'wipe':
     case 'scrub':
     case 'press':
@@ -218,6 +243,10 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
         plane, (child ? 0.416 : 0.504) + (press ? 0.035 * stroke
           : 0.039 * returnStroke + 0.034 * stroke));
       left.set(0.19 / scale, press ? right.y : level + 0.046, press ? right.z : (child ? 0.346 : 0.438) / scale);
+      if (task === 'wipe' && (e.id === 'fenn' || e.id === 'ena')) {
+        right.z = (0.474 - WAX_STEP + 0.021 * returnStroke) / scale;
+        left.z -= WAX_STEP / scale;
+      }
       if (rub) {
         // Scrub the strip between the mixing bowl and the small crock.
         right.x = (-0.281 + 0.032 * stroke) / scale;
@@ -431,11 +460,12 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   if (seat) sitPose(j, sitting, time);
   body.drape?.(dt, time, speed, seat);
   const hauling = task === 'deliver' || task === 'unload';
-  if (!hauling && task !== 'sew') reach(body, true, body.armL.lerp(left, blend), wl);
+  const rolling = task === 'rollWax';
+  if (!hauling && task !== 'sew') reach(body, true, rolling ? left : body.armL.lerp(left, blend), wl, rolling ? 0 : 0.037);
   // The handle solver below owns the entire return to rest. Easing an earlier
   // reach away as well accelerated the hand twice at the end of a drink.
   if (!hauling && task !== 'sew' && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
-    reach(body, false, body.armR.lerp(right, blend), wr);
+    reach(body, false, rolling ? right : body.armR.lerp(right, blend), wr, rolling ? 0 : 0.037);
   if (seat) {
     // The folded apron rises above the trouser seam at the top of the thigh.
     const rise = body.drape && e.id !== 'fenn' ? (child ? 0.049 : 0.038) : 0.007;
@@ -456,6 +486,19 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const fingers = 0.35 - 0.18 * seat - openPalm;
   poseHand(body.left, fingers + (d?.left ? latch : 0), 0.19, leftPoint ? point : 0);
   poseHand(body.right, fingers - 0.27 * wave + (d?.left ? 0 : latch), 0.22, leftPoint ? 0 : point);
+  if (rolling) {
+    for (const hand of [body.left, body.right]) {
+      const w = hand === body.left ? wl : wr;
+      poseHand(hand, 0.35 - 0.342 * w, 0.12);
+      // Spread the thumbs away from the turning wax. A relaxed thumb
+      // hooked the seam halfway through the inward stroke.
+      hand.thumb.j[0].quaternion.premultiply(freeHand.setFromAxisAngle(dir.set(1, 0, 0), -0.134 * w));
+      hand.vis.parent!.getWorldQuaternion(shoulder).invert();
+      root.getWorldQuaternion(elbow);
+      hand.vis.quaternion.copy(shoulder).multiply(elbow).multiply(palmDown)
+        .slerp(freeHand.identity(), 1 - w);
+    }
+  }
   if (tool && taking) {
     root.worldToLocal(tool.getWorldPosition(rim));
     // A diagonal grip across the bows follows the shears as they leave

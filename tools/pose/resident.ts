@@ -6,9 +6,10 @@ import { part } from '../../src/entities/models/rig';
 import { PEOPLE } from '../../src/data/neighbours';
 import { BAR } from '../../src/data/tavern';
 import type { Resident } from '../../src/data/neighbourTalk';
-import type { Task } from '../../src/world/neighbourDay';
+import { WAX_STEP, type Task } from '../../src/world/neighbourDay';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
+import { candleBench, waxTravel } from '../../src/world/candleBench';
 
 export const clips: [Task, number, boolean?][] = [
   ['carry', 1], ['fill', 8], ['check', 3], ['carry', 1],
@@ -34,12 +35,29 @@ export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: num
 }
 
 export async function residentStudy(name: string, scene: World, from: string) {
+  if (name === 'workbench') return (await import('./workbench')).workbenchStudy(scene);
   if (name === 'grips') return (await import('./residentGrips')).checkGrips(scene);
   if (!Object.hasOwn(PEOPLE, name)) throw new Error('Unknown resident ' + name);
   const id = name as Resident;
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
   if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
+  if (from === 'wax') {
+    const bench = candleBench(), focus = new Vec3(0, 0.966, 0.493);
+    bench.root.position.x = 0;
+    bench.root.position.z = -WAX_STEP;
+    bench.root.rotation.y = 0;
+    scene.add(bench.root);
+    part(box(2.16, 0.056, 0.85), new LitMaterial({ color: 0x6b452c }), scene, 0, 0.807, 0.85 - WAX_STEP);
+    return {
+      steps: [{ step: 'rollWax', at: 0 }], focus, read: () => [],
+      pose(t: number) {
+        bench.roll(waxTravel(t, 8));
+        moveNeighbour(body, { id, task: 'rollWax', at: t, duration: 8, x: 0, z: 0, facing: 0,
+          speed: 0, seat: false }, 1 / 60, t, t === 0);
+      },
+    };
+  }
   if (from === 'sew') {
     const focus = new Vec3(0, 0.54 + 0.33 * j.root.scale.x, 0.33 * j.root.scale.x);
     const index = clips.findIndex(c => c[0] === 'sew');
