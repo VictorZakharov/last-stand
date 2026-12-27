@@ -495,7 +495,7 @@ const ARMOUR = ['helm', 'chest', 'hands'] as const;
 export type Armour = (typeof ARMOUR)[number];
 
 /** The pictures the lab can take: the game's own views, or a close-up from round the hero. */
-export const VIEW_NAMES = ['lobby', 'top', 'third', 'eyes', 'front', 'left', 'right', 'back', 'above', 'below', 'plan', 'leftHigh', 'rightHigh'] as const;
+export const VIEW_NAMES = ['lobby', 'top', 'third', 'eyes', 'front', 'left', 'right', 'back', 'backLow', 'above', 'below', 'plan', 'leftHigh', 'rightHigh'] as const;
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 /** A moment pictured (`Lab.picture`): its label, its pictures, and notes to read beside them. */
@@ -541,6 +541,8 @@ const CLOSE_UPS: Partial<Record<ViewName, CloseUp>> = {
   left: { turn: Math.PI / 2, rise: 0.25 },
   right: { turn: -Math.PI / 2, rise: 0.25 },
   back: { turn: Math.PI, rise: 0.25 },
+  // Look under the belt from directly behind (#346). At whole-body distance the lens is still above the floor.
+  backLow: { turn: Math.PI, rise: -0.8 },
   above: { turn: Math.PI + 0.35, rise: 1.6 },
   // (from below his chin, a little round to his left: as a player beside a seated man sees under a beard)
   below: { turn: 1.1, rise: -2.6 },

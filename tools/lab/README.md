@@ -89,6 +89,22 @@ npm run lab -- live stop
 The pictures go to `tools/lab/out/live/`. When the source changes, the next step boots the page again and replays
 the steps so far. `--look wire|faces|parts|bones` works on `sheet` too.
 
+### Checking the Warrior's trousers
+
+For #346, put the ordinary rear view beside the one from below the belt. The same sheet shows him still and at
+both ends of his arm swing. The walk must cover a metre and reach both turns. Keep each outfit in its own folder.
+
+```bash
+npm run lab -- sheet --class warrior --gear bare --wear none --states stand,walk --views back,backLow,left,right --focus hips --tag seat-bare
+npm run lab -- sheet --class warrior --gear bare --wear chest,helm,hands --states stand,walk --views back,backLow,left,right --focus hips --tag seat-mail
+npm run lab -- sheet --class warrior --gear bare --wear none --states stand,walk --views back,backLow --focus hips --look faces --tag seat-faces
+npm run lab -- winding --models warrior --canary
+```
+
+Inspect the centre seam beneath the lowest belt. A patch of scenery there in the bare view would expose a gap
+even if the skirt hides it in armour. Use the faces view to distinguish a reversed face from a gap. Check the
+same spot in the village at night with `live picture --views back,backLow --focus hips` before signing off.
+
 ## Options
 
 Every command takes these:
