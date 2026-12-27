@@ -1,5 +1,9 @@
 # `village`
 
+The draw budgets in `sweepWithinBudgets` use the ranger, as in `lab check --commands village`. A command
+including the sweep defaults to that class even after a different hero ran on the same lab server.
+Use `--class` to investigate another lineup on the dais.
+
 One command of the lab in full, moved here from [`COMMANDS.md`](../COMMANDS.md) (which lists every command, and the
 options every command takes) for its size.
 
