@@ -16,7 +16,7 @@ import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { napkin, NAPKIN, pitcher } from './serving';
 import { tongsOf } from './smithTools';
-import { bent, shield as paintedShield } from './wares';
+import { bent, blade, shield as paintedShield } from './wares';
 import { yoke } from './yoke';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -367,33 +367,20 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
   } else if (id === 'quartermaster') {
     // (the sword he's at, held across him by its hilt)
     const sword = gripped(j.handL, hands.L, 0.014, 1.2, 1.1);
-    put(sword, shapes.box(0.04, 0.72, 0.008), mats.steel, 0, 0.46, 0);
-    put(sword, shapes.box(0.19, 0.024, 0.026), mats.iron, 0, 0.09, 0);
+    const steel = new Node();
+    steel.position.y = 0.09;
+    steel.rotation.z = Math.PI;
+    blade(steel, mats.steel, 0.05, 0.73, 0.012);
+    sword.add(steel);
+    put(sword, shapes.roundedBox(0.19, 0.024, 0.026, 2, 0.005), mats.iron, 0, 0.09, 0);
     put(sword, shapes.cylinder(0.014, 0.014, 0.15, 8), mats.leather);
     put(sword, shapes.sphere(0.022, 10, 8), mats.iron, 0, -0.09, 0);
     fittings(sword);
-    const cloth = put(j.handR, shapes.sphere(0.055, 10, 8).scale(1.2, 0.74, 1), mats.canvas, 0, -0.1, -0.03);
+    const cloth = put(body.root, shapes.roundedBox(0.112, 0.119, 0.024, 2, 0.01), mats.canvas);
+    put(cloth, shapes.roundedBox(0.115, 0.025, 0.016, 2, 0.006), mats.canvas, 0.002, 0.051, 0.008);
     cloth.name = 'oiling cloth';
     sword.name = 'polished sword';
-    const lay = guide(body, hands.L, sword, 0.014);
-    const at = new Vec3(), hilt = new Vec3();
-    let working = 0;
-    return (_t, _speed, deed, dt, { action, u }) => {
-      cloth.visible = action === 'hone' || action === 'polish';
-      sword.visible = action !== 'warm';
-      if (!sword.visible) return;
-      if (action === 'weigh' || action === 'sight') {
-        const tilt = Math.sin(TAU * u) * (action === 'weigh' ? 0.32 : 0.08);
-        lay(-0.32, tilt, 1);
-        return;
-      }
-      working = damp(working, deed === 'polish' ? 1 : 0, 12, dt);
-      for (let pass = 0; pass < 2; pass++) {
-        body.root.worldToLocal(sword.getWorldPosition(hilt));
-        body.root.worldToLocal(cloth.getWorldPosition(at)).sub(hilt).normalize();
-        lay(at.x * working + 0.28 * (1 - working), at.y * working - 0.86 * (1 - working), at.z * working + 0.46 * (1 - working));
-      }
-    };
+    return null; // SwordWork solves the left grip before the cloth can meet the blade.
   } else if (id === 'page') {
     const jug = gripped(j.handL, hands.L, 0.013, Math.PI / 2 + 0.05);
     pitcher(jug, mats);

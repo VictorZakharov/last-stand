@@ -12,6 +12,7 @@ import { walkLength, walkPath } from '../../src/world/walkPath';
 import { G } from '../../src/state';
 import type { Room } from '../../src/world/rooms';
 import { countsOf } from '../lab/page/studio';
+import { swordWork } from './armour';
 import { clearance } from './blade';
 import { breadWork } from './bread';
 import { Gestures } from './gestures';
@@ -302,6 +303,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const page = inside ? named('castle page', named('keep upper floor')) : null;
   const start = page?.position.clone();
   const polished = inside ? named('polished sword') : null;
+  const bram = inside ? named('castle quartermaster') : null;
+  const sword = bram && swordWork(bram);
   const cloth = inside ? named('oiling cloth') : null;
   const stream = inside ? named('pouring water', room.group.children.find(n => n.name === 'castle page')) : null;
   const pitcher = inside ? named('serving pitcher', room.group.children.find(n => n.name === 'castle page')) : null;
@@ -336,9 +339,11 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     // (a guard's body is at its own floor's height, and a bow's end stands by his foot as a spear's)
     record('spear foot', spear.getWorldPosition(new Vec3()).y - guard.position.y);
     if (inside) {
-      const polish = polished!.worldToLocal(cloth!.getWorldPosition(new Vec3()));
-      record('oil along blade', polish.y);
-      record('oil from blade', Math.hypot(polish.x, polish.z));
+      if (bram!.userData.phase > 0.14) {
+        const polish = polished!.worldToLocal(cloth!.getWorldPosition(new Vec3()));
+        record('oil along blade', polish.y);
+        record('oil from blade', Math.hypot(polish.x, polish.z));
+      }
       const lip = pitcher!.localToWorld(new Vec3(0, 0.13, 0.1));
       record('pitcher lip', lip.y);
       record('pitcher reach', lip.z);
@@ -586,8 +591,10 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         gripGap = Math.max(gripGap, point.distanceTo(grip));
       }
       if (upperJug!.visible && page!.userData.action !== 'toast') incorrect.add('Pitcher blocking gallery chores');
-      if (cloth!.visible && polished!.visible && !['polish', 'hone'].includes(named('castle quartermaster').userData.action)) {
-        incorrect.add('Oiling cloth blocking free hand');
+      sword!.sample();
+      if (!['polish', 'hone'].includes(bram!.userData.action)) {
+        const hanging = bram!.worldToLocal(cloth!.getWorldPosition(point));
+        if (!cloth!.visible || hanging.distanceTo(target.set(-0.186, 0.98, 0.157)) > 0.115) incorrect.add('Cloth missing from belt');
       }
     } else {
       grooming!.sample();
@@ -653,6 +660,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   laundry?.report(measured, faults);
   if (writing) writing.report(measured, faults);
   bread?.report(measured, faults);
+  sword?.report(measured, faults);
   if (turned < 3) faults.push('Page failed to turn');
   if (inside) {
     measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');

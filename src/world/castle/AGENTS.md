@@ -353,6 +353,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   Twelve 512² designs, three 256² and one 128² use 12.8 MiB as RGBA8 before mipmaps. Reuse the maps across visits.
   A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre). A cut-out picture keeps
   clear of its square's edges, or it wraps and a line stands along the far side.
+- `swordWork.ts` seats the hilt before posing the right hand. The blade runs along +Y from the grip and
+  its upper face is +Z. Keep the point clear of the knee on the walk. By the brazier stand off to one side
+  of the light, which is at face height. The cloth returns to the belt between passes.
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
   `castleBodies`, his face's height taken from `castleHeads` (`headOf`): from the floor's, one on the court or the walk was

@@ -1,0 +1,145 @@
+// Bram keeps his left hand closed around the hilt. The cloth follows the flat of the blade.
+import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
+import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { clamp, smooth, TAU } from '../../util';
+import type { Body, Doing } from './folk';
+import { restOn } from './handwork';
+import type { Routine } from './routine';
+
+const ease = (u: number) => smooth(clamp(u, 0, 1));
+const side = new Vec3(0.345, 1.06, 0.185);
+const low = new Vec3(0.22, -0.93, 0.29).normalize();
+const belt = new Vec3(-0.186, 0.98, 0.157);
+const down = new Vec3(0, -1, 0), out = new Vec3(0, 0, 1);
+const grip = 0.014;
+
+export class SwordWork {
+  private readonly sword: Node;
+  private readonly cloth: Node;
+  private readonly hilt = new Vec3();
+  private readonly direction = new Vec3();
+  private readonly elbow = new Vec3();
+  private readonly left = new Vec3();
+  private readonly right = new Vec3();
+  private readonly gaze = new Vec3();
+  private readonly across = new Vec3();
+  private readonly normal = new Vec3();
+  private readonly forward = new Vec3();
+  private readonly pad = { at: new Vec3(), normal: new Vec3() };
+  private readonly frame = new Mat4();
+  private readonly rotation = new Quat();
+  private readonly inverse = new Quat();
+  private readonly hanging = new Quat();
+  private taken = 0;
+  private wiping = false;
+  private testing = 0;
+
+  constructor(body: Body) {
+    this.sword = body.root.getObjectByName('polished sword')!;
+    this.cloth = body.root.getObjectByName('oiling cloth')!;
+  }
+
+  reach(body: Body, routine: Routine, doing: Doing): void {
+    const { action, reach, u } = routine;
+    const { direction, hilt, elbow, left, right, gaze, normal, forward } = this;
+    const held = Math.min(u, 1 - u);
+    const arc = Math.sin(TAU * u);
+    const wipe = this.wiping = action === 'polish' || action === 'hone';
+    const bench = wipe || (action === 'test' && reach > 0.2) || (action === 'sight' && reach < 0.2);
+    const inspect = action === 'sight' || action === 'weigh';
+    const high = inspect ? ease(held / 0.27) : 0;
+    const ready = action === 'polish' ? ease(u / 0.13) : action === 'hone' && reach < 0.2
+      ? ease((1 - u) / 0.13) : bench ? 1 : inspect || action === 'test' ? ease(held / 0.26) : 0;
+    // Keep the blade to the outside of his knee on the walk, level when working at the bench.
+    hilt.set(0.285, 1.15, 0.446);
+    direction.set(-1, 0.003, 0.042);
+    if (inspect) {
+      const check = action === 'sight';
+      hilt.set(0.285 - (check ? 0.21 : 0.09) * high, 1.15 + high * (check ? 0.36 : 0.1 + 0.042 * arc), 0.446 - 0.071 * high);
+      direction.set(-1 + (check ? 0.95 : 0.77) * high, (check ? 0.042 * arc - 0.088 : 0.28 * arc) * high, 0.042 + 0.91 * high);
+      // Leave his sight line clear. The right hand drops to his hip after putting the cloth away.
+      doing.right = right.set(-0.194 - 0.084 * high, 1.09 - 0.126 * high, 0.212 - 0.098 * high);
+    }
+    this.testing = action === 'test' ? ease(held / 0.29) : 0;
+    hilt.x -= (reach > 0.2 ? 0.074 : 0.21) * this.testing;
+    hilt.z += 0.041 * this.testing;
+    hilt.lerp(side, 1 - ready);
+    direction.normalize().lerp(low, 1 - ready).normalize();
+    this.across.set(0, 1, 0).cross(direction).normalize().negate();
+    normal.crossVectors(this.across, direction).normalize();
+    forward.copy(this.across).negate();
+    this.rotation.setFromRotationMatrix(this.frame.makeBasis(this.across, direction, normal));
+    if (ready) {
+      doing.look = body.root.localToWorld(gaze.copy(hilt).addScaledVector(direction, inspect ? 0.78 : 0.09));
+      doing.lean *= 0.65;
+    }
+    if (this.testing) {
+      // Press the near arm of the crossguard, then check the peened end of the tang by the hooks.
+      const guard = reach > 0.2;
+      right.copy(hilt).addScaledVector(direction, guard ? 0.09 : -0.09)
+        .addScaledVector(this.across, guard ? 0.054 : 0).addScaledVector(normal, guard ? 0.013 : 0.022);
+      doing.look = body.root.localToWorld(gaze.copy(right));
+      const scale = body.hands.R.vis.scale.x;
+      right.addScaledVector(normal, 0.043 * scale).addScaledVector(forward, -0.194 * scale);
+      right.x -= 0.016 * scale;
+      right.lerp(belt, 1 - this.testing).y += 0.112 * Math.sin(Math.PI * this.testing) + 0.11 * (1 - this.testing);
+      doing.right = right;
+      doing.turn = 0.31 * this.testing;
+      doing.lean = 0.135 * this.testing;
+      doing.gripped = true;
+    } else if (wipe) {
+      const pass = 0.5 - 0.5 * Math.cos(clamp((u - 0.14) / 0.72, 0, 1) * TAU * 2);
+      const along = action === 'polish' ? 0.19 + 0.49 * pass
+        : reach > 0.2 ? 0.58 + 0.16 * pass : 0.177 + 0.111 * pass;
+      const amount = ease((held - 0.02) / 0.11);
+      this.taken = ease(held / 0.022);
+      right.copy(hilt).addScaledVector(direction, along).addScaledVector(normal, 0.018);
+      right.lerp(belt, 1 - amount).y += 0.128 * Math.sin(Math.PI * amount);
+      doing.look = body.root.localToWorld(gaze.copy(right));
+      forward.lerp(down, 1 - amount).normalize();
+      normal.lerp(out, 1 - amount).normalize();
+      right.addScaledVector(normal, 0.012 + 0.041 * body.hands.R.vis.scale.x)
+        .addScaledVector(forward, -0.106 * body.hands.R.vis.scale.x);
+      doing.right = right;
+      doing.lean = 0.16;
+      doing.turn = 0.12 * (1 - 2 * pass);
+      doing.gripped = true;
+    } else this.taken = 0;
+    direction.transformDirection(body.root.matrixWorld);
+    elbow.set(0.31, 0.42, -1).transformDirection(body.root.matrixWorld);
+    fistReach(body.hands.L, direction, elbow, grip, left);
+    body.root.localToWorld(hilt);
+    left.negate().add(hilt);
+    doing.left = body.root.worldToLocal(left);
+  }
+
+  hands(body: Body): void {
+    const { sword, cloth, direction, elbow, inverse, rotation, normal, forward, taken, pad } = this;
+    body.j.handL.getWorldQuaternion(inverse).invert();
+    sword.quaternion.copy(rotation).premultiply(body.root.getWorldQuaternion(this.hanging)).premultiply(inverse);
+    hold(body.hands.L, direction, grip, elbow);
+    seatHeld(body.hands.L, sword, grip);
+    // Return the fold to the leather belt before taking his hand away.
+    cloth.position.copy(belt).y -= body.j.P.hipY;
+    body.root.worldToLocal(body.j.hips.localToWorld(cloth.position));
+    body.root.getWorldQuaternion(inverse).invert();
+    body.j.hips.getWorldQuaternion(cloth.quaternion).premultiply(inverse);
+    if (this.testing) {
+      pad.at.copy(this.gaze);
+      pad.normal.copy(normal).transformDirection(body.root.matrixWorld);
+      restOn(body.hands.R, forward.transformDirection(body.root.matrixWorld), pad, this.testing);
+    }
+    if (!this.wiping) return;
+    const scale = body.hands.R.vis.scale.x;
+    pad.at.copy(this.right).addScaledVector(forward, 0.106 * scale).addScaledVector(normal, -0.041 * scale);
+    body.root.localToWorld(pad.at);
+    pad.normal.copy(normal).transformDirection(body.root.matrixWorld);
+    forward.transformDirection(body.root.matrixWorld);
+    restOn(body.hands.R, forward, pad);
+    // Seat the fold on the posed hand even during the lift and return.
+    const palm = body.hands.R.vis;
+    body.root.worldToLocal(palm.localToWorld(this.gaze.set(0, -0.106, -0.041 - 0.012 / scale)));
+    cloth.position.lerp(this.gaze, taken);
+    cloth.quaternion.slerp(palm.getWorldQuaternion(this.hanging).premultiply(inverse), taken);
+  }
+}

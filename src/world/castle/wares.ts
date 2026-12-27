@@ -188,7 +188,7 @@ export function shield(node: Node, mats: CastleMats, x: number, y: number, z: nu
 }
 
 /** A blade ground to an edge both sides, a groove down its middle, its point down: `wide` at its guard, hung from y 0. */
-function blade(node: Node, material: Paint, wide: number, long: number, thick: number): void {
+export function blade(node: Node, material: Paint, wide: number, long: number, thick: number): void {
   const laid = new Laid();
   const tip = long - wide * 1.5;
   for (const face of [-1, 1]) {

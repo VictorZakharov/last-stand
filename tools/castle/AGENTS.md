@@ -8,6 +8,9 @@ alone, `counts.ts` its numbers; `checks.ts` its faults looked for (`walk.ts`, `f
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
 - It boots the engine and one place, never the game. Import nothing on its page that starts the game.
+- `armour.ts` runs the quartermaster through all ten tasks without the keep. The same checks in `motion`
+  include the return to the bench. Check the tip across changes of task. It once jumped over a metre as
+  the cloth was put away and the sword vanished for four seconds at the brazier.
 - `blade.ts` clips the blade centre and four long edges to the shield rim. A tip outside the rim says
   nothing about the rest of the blade. Measure the spear foot from the guard's world origin, which
   already includes the gallery height. Subtracting that floor again read a planted spear as 4.5 m low.

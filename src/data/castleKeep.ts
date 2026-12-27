@@ -76,7 +76,7 @@ export const KEEP_FOLK: readonly CastleFolk[] = [
   { id: 'quartermaster', name: 'Bram Oakes', title: 'Quartermaster', round: [
     { at: [-11.4, -6.55], facing: SOUTH, deed: 'polish', secs: 26 },
     { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'survey', secs: 9 },
-    { at: [-13.38, -9.18], facing: WEST - 0.47, deed: 'warm', secs: 8 },
+    { at: [-13.79, -8.62], facing: NORTH + 0.4, deed: 'warm', secs: 8 },
     { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'stand', secs: 4 },
   ] },
 ];

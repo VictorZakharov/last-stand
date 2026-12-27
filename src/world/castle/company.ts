@@ -33,6 +33,7 @@ import { Register } from './register';
 import { Routine } from './routine';
 import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
 import { NAPKIN } from './serving';
+import { SwordWork } from './swordWork';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { YOKE } from './yoke';
 
@@ -80,6 +81,7 @@ class Walker {
   private readonly bread?: Bread;
   private readonly kettle?: Kettle;
   private readonly register?: Register;
+  private readonly sword?: SwordWork;
   private detour: Stop[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -99,6 +101,7 @@ class Walker {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'chronicler') this.register = new Register(body, built.group);
+    if (id === 'quartermaster') this.sword = new SwordWork(body);
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
       this.kettle = new Kettle(built.group, built.mats);
@@ -341,6 +344,7 @@ class Walker {
     doing.gripped = false;
     const baking = this.bread?.reach(body, routine, doing, dt);
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
+    if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
     if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     body.pose(dt, t + this.up, doing, true);
@@ -353,6 +357,7 @@ class Walker {
     }
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
     if (writing) this.register!.write(body, routine);
+    if (this.shift === 'work') this.sword?.hands(body);
     if (speaks) this.tellWhere();
   }
 
