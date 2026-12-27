@@ -308,6 +308,12 @@ export function roomWhileHeld(into: RoomId, walking = false): void {
   placeLife.askAhead(sceneOf(into));
   heldInto = ROOMS_AHEAD.keepsHeld ? sceneOf(into) : null;
   if (!ROOMS_AHEAD.on || ready.has(sceneOf(into))) return;
+  // A keyboard walk, map click and hold can all point at the keep. Only one
+  // queue should drive its builder, and it should run outside the input tick.
+  if (into === 'castleKeep' && G.arena.room === 'castle' && !opening.size && !document.hidden) {
+    prepareKeep();
+    return;
+  }
   if (into === 'castle') {
     castleHeldUntil = perfClock.now() + 200;
     // A single scenery batch can take far longer than the hold's frame budget.
@@ -395,6 +401,7 @@ export function cameByStair(from: RoomId | null): void { cameFrom = from; }
 function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   const here = G.arena.room;
   if (here === 'castle' && at === 'castleKeep') return true;
+  if (at === 'castleKeep' && opening.has('castle')) return true;
   if (pinned || opening.has(at) || goingInto === at || heldInto === at || sameScene(here, at) || nearDoors(at)) return true;
   // (and what it's reached from: the ward and the keep both, from the keep's second floor and its cellars; the same of
   // the place his stair brought him from, or the keep was handed over again as he came down off its roof)
@@ -408,21 +415,30 @@ let keepIdle = false;
 
 /** Spare browser time between courtyard frames, including when the GPU
  *  limits the frame rate. Never queue work behind a press or another room. */
-function prepareKeep(): void {
-  if (keepIdle) return;
+export function prepareKeep(): void {
+  if (keepIdle || !ROOMS_AHEAD.on || document.hidden) return;
+  if (opening.has('castle') && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   keepIdle = true;
   // A GPU-bound walk can go several turns without a frame. Keep making
   // progress between frames, yielding to input after each slice.
   const arena = G.arena;
-  const more = () => {
-    keepIdle = false;
-    if (G.arena !== arena || arena.room !== 'castle' || opening.size || ready.has('castleKeep') ||
-        roomHanded('castleKeep') || document.hidden || !ROOMS_AHEAD.on) return;
-    stepRoom('castleKeep', { ms: 7, most: 64 });
-    keepIdle = true;
-    setTimeout(more, 4);
+  // Queue one short task at a time. Nested timers add a 4 ms minimum delay
+  // even when there is no frame or input waiting.
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    const arriving = opening.size === 1 && opening.has('castle');
+    if (G.arena !== arena || (arriving ? arena.roomIsBuilt('castleKeep') : arena.room !== 'castle' || opening.size > 0) ||
+        ready.has('castleKeep') || roomHanded('castleKeep') || document.hidden || !ROOMS_AHEAD.on) {
+      channel.port1.close();
+      channel.port2.close();
+      keepIdle = false;
+      return;
+    }
+    const did = stepRoom('castleKeep', { ms: arriving ? 2 : 6, most: 64 });
+    if (did.built || did.handed) channel.port2.postMessage(0);
+    else setTimeout(() => channel.port2.postMessage(0), 4);
   };
-  setTimeout(more, 0);
+  channel.port2.postMessage(0);
 }
 
 /** A frame of the houses' rooms: a partner's room built behind the lobby, and each room not kept (`keptHeld`) let go. */

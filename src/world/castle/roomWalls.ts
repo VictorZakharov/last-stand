@@ -201,13 +201,18 @@ function dressHall(shell: Shell, group: Node, mats: CastleMats): void {
 }
 
 /** Every room's walls dressed: `group` is what always shows, below. */
-export function dressWalls(shell: Shell, group: Node, mats: CastleMats): void {
+export function* dressWalls(shell: Shell, group: Node, mats: CastleMats): Generator<void> {
   dressHall(shell, group, mats);
+  yield;
   for (const up of [false, true]) {
     const floor: Dressed = {
       plan: KEEP_PLAN, up, sides: shell.sides, inner: up ? shell.above : shell.inner, stump: up ? shell.storey : group,
       floor: up ? UPPER.top : 0, high: up ? HALL.high - UPPER.top : HALL.sideHigh, arches: up ? ARCHES.first : ARCHES.ground,
     };
-    for (const [id, dress] of Object.entries(ROOMS)) if (KEEP_ROOMS[id as KeepRoomId].up === up) dressRoom(floor, mats, id, dress);
+    for (const [id, dress] of Object.entries(ROOMS)) {
+      if (KEEP_ROOMS[id as KeepRoomId].up !== up) continue;
+      yield;
+      dressRoom(floor, mats, id, dress);
+    }
   }
 }

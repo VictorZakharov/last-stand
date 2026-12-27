@@ -2,6 +2,7 @@
 // past it, the pages' and the linen passage; to the east the chapel, the castellan's chamber and the guests'; between them
 // the galleries along the hall and the musicians' over its lower end.
 import type { Node } from '../../engine/api/index.ts';
+import { pieceIn } from '../pieceNamed';
 import { castellanChamber } from './castellanChamber';
 import { chapel } from './chapelRoom';
 import { guestRoom } from './guestRoom';
@@ -13,13 +14,19 @@ import { ridersBeds, ridersRoom } from './ridersRooms';
 
 /** The upper rooms furnished. Gives the corner of the linen that Nell folds. */
 export function* furnishAbove(yard: Yard, shell: Shell): Generator<void, Node, undefined> {
-  for (const room of [ridersRoom, ridersBeds, pagesRoom, chapel, castellanChamber, guestRoom]) {
-    room(yard, shell);
+  yield* ridersRoom(yard, shell);
+  yield;
+  yield* ridersBeds(yard, shell);
+  yield;
+  for (const room of [pagesRoom, chapel, castellanChamber, guestRoom]) {
+    pieceIn('keep ' + room.name);
+    yield* room(yard, shell);
     yield;
   }
-  const linen = linenPassage(yard, shell);
+  const linen = yield* linenPassage(yard, shell);
   yield;
   musicians(yard);
+  yield;
   galleries(yard, shell);
   return linen;
 }

@@ -316,7 +316,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
   Keep it resident until the player leaves the ward.
   `lab castle --cold` walks straight to the keep before visiting the ward speakers on the way out.
-  It measures the press through the first indoor frame on the browser clock.
+  It measures the press through the first indoor frame on the browser clock. Use `--entry` for that leg alone.
+  One task queue builds ahead during the walk and hold. A second pass on input costs a frame.
+  Yield between windows, pieces of furniture and groups of bounds checks. The knight's surface comes
+  from wardPrep.worker, the pieces are carved one at a time with the active table restored between them.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).

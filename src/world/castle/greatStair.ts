@@ -260,12 +260,13 @@ function pier(node: Node, mats: CastleMats, x: number, y: number, z: number, sid
 }
 
 /** The great stair built: gives what keeps a body on it. */
-export function greatStair(yard: Yard): KeepOff[] {
+export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
   const { group, mats, obstacles, updaters } = yard;
   const node = new Node();
   node.name = 'great stair';
   group.add(node);
   flight(node, mats);
+  yield;
   block(node, SWEEP.x * 2 + 0.1, LANDING, INSIDE.z + STAIR.head + 0.03, 0, 0, (STAIR.head - INSIDE.z - 0.03) / 2, mats.marble);
   // (the landing's carpet, from wall flight to wall flight, and the great flight's on to the seat)
   const landing = new Node();
@@ -279,6 +280,7 @@ export function greatStair(yard: Yard): KeepOff[] {
     group.add(turn);
     sweep(turn, mats, side);
     walkedPast(turn);
+    yield;
     // --- a knight on the pier at its foot, a fire on the one at the landing ---
     // (each pier tall and broad enough for its rails, their coping and all, to end in its shaft)
     const [kx, kz] = [side * (EDGE + 0.09), FOOT - 2.1 * STAIR.run];
@@ -288,6 +290,7 @@ export function greatStair(yard: Yard): KeepOff[] {
     knight.position.y = 2.05;
     foot.add(knight);
     stoneKnight(knight, mats);
+    yield;
     standing(foot, group, obstacles, { one: true });
     const [fx, fz] = [side * (EDGE + 0.06), STAIR.head - 0.1];
     const fire = at(yard, 'stair fire', fx, fz);
@@ -304,6 +307,7 @@ export function greatStair(yard: Yard): KeepOff[] {
       fine(add(fire, shapes.torus(r, thick, 7, 40).rotateX(Math.PI / 2), mats.gold, 0, LANDING + 1.65 + y, 0));
     }
     bowlOfCoals(fire, mats, 0.198, LANDING + 1.935, side < 0 ? 5 : 9);
+    yield;
     walkedPast(fire);
     buildFire(group, {
       at: new Vec3(fx, LANDING + 1.94, fz), radius: 0.2, height: 0.9, dish: 0.03, light: new PointLight(0xff9148, 0, 1, 2), intensity: 0,

@@ -258,7 +258,7 @@ class Walker {
     // different phases from afar, keeping attendance and close views live.
     if (this.up && !this.built.storey && this.id === 'guard' && this.round.length === 1) {
       const eye = G.camera?.position;
-      const tick = Math.floor(t * 30 + this.watchOffset % 1);
+      const tick = Math.floor(t * 12 + this.watchOffset % 1);
       if (this.lastWatchTick === tick && near > 14 && eye && Math.hypot(eye.x - at.x, eye.z - at.z) > 14
         && !this.walking && !sentry?.route && !this.detour.length && !talked && !body.root.userData.rehearse && dt > 0) {
         this.unposed += dt;

@@ -125,9 +125,9 @@ function kitchenDoor(face: Node, mats: CastleMats): void {
 }
 
 /** The outer walls with what's theirs alone: the string course round the kitchen, the two doors and the rose. */
-function keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMaterial, stained: Stained, solids: Solid[]): Pick<Shell, 'sides' | 'corners'> {
+function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMaterial, stained: Stained, solids: Solid[]): Generator<void, Pick<Shell, 'sides' | 'corners'>> {
   const { x: halfX, thick } = INSIDE;
-  const { sides, corners } = outerWalls({
+  const { sides, corners } = yield* outerWalls({
     group, mats, glass, solids, windows: windowsOf(mats),
     bands: [
       { low: 0, high: HALL.sideHigh, floor: 0, arches: ARCHES.ground, under: group, aloft: false },
@@ -139,8 +139,10 @@ function keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMater
   for (const [side, from, to] of [['west', KEEP_ROOMS.kitchen.north, SIDE_DOOR.z - past], ['south', HALL.half + thick, halfX - CUT]] as const) {
     trim(sides[side], SECTIONS.rail, to - from, 0.02, 0.05, 0.13, (side === 'west' ? -1 : 1) * (from + to) / 2, 0.9, 0, mats.trim);
   }
+  yield;
   kitchenDoor(sides.west, mats);
   wayOut(sides.south, mats);
+  yield;
   rose(sides.south, 6.75, mats, stained);
   return { sides, corners };
 }
@@ -209,7 +211,7 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   storey.name = 'keep upper floor';
   group.add(storey);
   yield;
-  const { sides, corners } = keepsWalls(group, storey, mats, clear.material, stained.map(({ material }) => material), solids);
+  const { sides, corners } = yield* keepsWalls(group, storey, mats, clear.material, stained.map(({ material }) => material), solids);
   const layers: InnerNodes[] = [];
   for (const up of [false, true]) {
     yield;
@@ -228,6 +230,6 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   }
   const shell: Shell = { sides, corners, inner, above, storey, ceiling, glass: [clear, ...stained], solids, offs };
   yield;
-  dressWalls(shell, group, mats);
+  yield* dressWalls(shell, group, mats);
   return shell;
 }

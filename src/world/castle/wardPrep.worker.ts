@@ -6,7 +6,14 @@ import { marblePixels } from './marblePixels';
 import { surfacePixels, surfaceSize, WARD_PAINT } from './surfaces';
 import { wardRelief } from './wardFloors';
 
-self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint'>) => {
+self.onmessage = ({ data }: MessageEvent<'marble' | 'floors' | 'paint' | 'knight'>) => {
+  if (data === 'knight') {
+    void import('../chessKnight').then(({ carving }) => {
+      const result = carving();
+      self.postMessage(result, { transfer: Object.values(result).map(array => array.buffer) });
+    }).catch(() => self.postMessage(null));
+    return;
+  }
   if (data === 'paint') {
     if (typeof OffscreenCanvas === 'undefined') return self.postMessage(null);
     const images = WARD_PAINT.map((kind) => {

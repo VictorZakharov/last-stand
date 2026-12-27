@@ -106,6 +106,11 @@ function current(g: StandGrid | undefined | null, radius: number, up: boolean): 
   return !!g && g.obstacles === obstacles && g.standing === standingOf(obstacles) && g.radius === radius && g.up === up;
 }
 
+// A large ward uses the same quarter-metre cells as a cottage. Test its walls
+// only where the search goes. Keep the border shut and stamp obstacles first.
+const UNTESTED = 3;
+const lazyWalls = () => G.arena.room === 'castle' || G.arena.room === 'castleKeep';
+
 /** A grid for the place shown now, a body of `radius` and its floor `up`, its rows still to make (`closer`: a room's
  *  second look, `CLOSER`).
  *  Static obstacle discs are stamped once into `open` as `2` via each obstacle's cell bounding box (~2k cell checks
@@ -118,7 +123,12 @@ function newGrid(radius: number, up: boolean, closer = false): StandGrid {
   const n = Math.ceil((2 * most) / cell) + 2;
   const half = (n * cell) / 2;
   const open = new Uint8Array(n * n);
+  const lazy = lazyWalls();
   const pad = radius + margin;
+  if (lazy) {
+    for (let j = 1; j < n - 1; j++) open.fill(UNTESTED, j * n + 1, (j + 1) * n - 1);
+    G.arena.wall.clearInterior(open, n, cell, pad, up, UNTESTED);
+  }
   for (let o = 0; o < obstacles.length; o++) {
     const ob = obstacles[o];
     if (ob.h < 0.3 || ob.moves || (ob.aloft !== undefined && ob.aloft !== up)) continue;
@@ -134,7 +144,7 @@ function newGrid(radius: number, up: boolean, closer = false): StandGrid {
       const row = j * n;
       for (let i = i0; i <= i1; i++) {
         const dx = (i + 0.5) * cell - half - ob.x;
-        if (dx * dx + dz2 < rr2) open[row + i] = 2;
+        if (dx * dx + dz2 < rr2) open[row + i] = lazy ? 0 : 2;
       }
     }
   }
@@ -186,7 +196,7 @@ function gridFor(radius: number, up = false, closer = false): StandGrid {
   if (current(made, radius, up)) return made;
   const begun = !closer && making && current(making.grid, radius, up);
   const m = begun ? making! : { grid: newGrid(radius, up, closer), row: 1, col: 1 };
-  makeRows(m);
+  if (!lazyWalls()) makeRows(m);
   if (making === m) making = null;
   slot[key] = m.grid;
   return m.grid;
@@ -194,6 +204,14 @@ function gridFor(radius: number, up = false, closer = false): StandGrid {
 
 const cellAt = (g: StandGrid, v: number): number => Math.min(g.n - 2, Math.max(1, Math.floor((v + g.half) / g.cell)));
 const middleOf = (g: StandGrid, i: number): number => (i + 0.5) * g.cell - g.half;
+
+function cellOpen(g: StandGrid, c: number): boolean {
+  if (g.open[c] === UNTESTED) {
+    const x = middleOf(g, c % g.n), z = middleOf(g, Math.floor(c / g.n));
+    g.open[c] = onStorey(g.up, () => G.arena.wall.standsIn(x, z, g.radius + g.margin, STANDS)) ? 1 : 0;
+  }
+  return g.open[c] === 1;
+}
 
 /** how many cells round a spot are looked at for an open one: 4, a metre in a room, and as far on its closer grid */
 const cellsNear = (g: StandGrid): number => g.cell < SMALL.cell ? Math.round((4 * SMALL.cell) / g.cell) : 4;
@@ -205,7 +223,7 @@ function openNear(g: StandGrid, i: number, j: number): number[] {
   for (let dj = -near; dj <= near; dj++) {
     for (let di = -near; di <= near; di++) {
       const c = (j + dj) * g.n + (i + di);
-      if (c >= 0 && c < g.open.length && g.open[c]) found.push([c, di * di + dj * dj]);
+      if (c >= 0 && c < g.open.length && cellOpen(g, c)) found.push([c, di * di + dj * dj]);
     }
   }
   return found.sort((a, b) => a[1] - b[1]).map(([c]) => c);
@@ -263,7 +281,7 @@ function nearestOpen(g: StandGrid, i: number, j: number): number {
   for (let dj = -near; dj <= near; dj++) {
     for (let di = -near; di <= near; di++) {
       const c = (j + dj) * g.n + (i + di);
-      if (c < 0 || c >= g.open.length || !g.open[c]) continue;
+      if (c < 0 || c >= g.open.length || !cellOpen(g, c)) continue;
       const d = di * di + dj * dj;
       if (d < bestD) {
         bestD = d;
@@ -281,7 +299,7 @@ function seesAlong(g: StandGrid, a: number, b: number): boolean {
   for (let k = 1; k < steps; k++) {
     const t = k / steps;
     const c = Math.round(az + (bz - az) * t) * g.n + Math.round(ax + (bx - ax) * t);
-    if (!g.open[c]) return false;
+    if (!cellOpen(g, c)) return false;
   }
   return true;
 }
@@ -337,7 +355,6 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
   astarCost[from] = 0;
   astarCame[from] = -1;
   push(from, Math.hypot((from % n) - tx, ((from / n) | 0) - tz));
-  const open = g.open;
   while (heapSize > 0) {
     const c = heapCell[0];
     const f = heapF[0];
@@ -366,8 +383,8 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
     for (let k = 0; k < 8; k++) {
       const ax = ACROSS[k], az = ALONG[k];
       const next = c + ax + az * n;
-      if (!open[next]) continue;
-      if (k >= 4 && (!open[c + ax] || !open[c + az * n])) continue;
+      if (!cellOpen(g, next)) continue;
+      if (k >= 4 && (!cellOpen(g, c + ax) || !cellOpen(g, c + az * n))) continue;
       const v = gCur + (k < 4 ? 1 : Math.SQRT2);
       if (astarStamp[next] === stamp && v >= astarCost[next]) continue;
       astarStamp[next] = stamp;
@@ -398,6 +415,7 @@ const nextWalkFrame = (fn: () => void): void => {
  *  walk's first call, it held the first map click up 240 ms, and in the boot's task it was 120 to 176 ms of a return's
  *  loading. A walk asked for before it's done makes the rest at once. */
 export function prepareWalks(radius: number): void {
+  if (lazyWalls()) return;
   // (asked every frame the village shows: once its grid's made or being made, nothing to do)
   const obstacles = G.arena.obstacles, up = standsAloft(), key = up ? 'up' : 'down';
   const slot = placeGrids(obstacles);

@@ -201,6 +201,7 @@ export function* buildStorey(group: Node, storey: Node, mats: CastleMats, obstac
   run(-edge - inset, near + inset, edge + inset, near + inset);
   for (const side of [-1, 1]) {
     run(side * (edge + inset), north + inset, side * (edge + inset), near + inset);
+    yield;
     // (the stair's rail and the gallery's don't quite meet: one broad post takes both, a drop turned under it)
     const [postX, postZ] = [side * (edge + 0.01), north + 0.1];
     newel(rails, mats, postX, top, postZ, { side: 0.42, high: 1.46 });

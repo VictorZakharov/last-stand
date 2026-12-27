@@ -44,7 +44,7 @@ const ENDS: Record<Side, readonly [Corner, Corner]> = {
 };
 
 /** The walls, their windows and their corners, the floors one over the other in `bands`. */
-export function outerWalls({ group, mats, bands, windows, glass, solids, stone = mats.plaster }: OuterBuild): { sides: Record<Side, Node>; corners: CornerNode[] } {
+export function* outerWalls({ group, mats, bands, windows, glass, solids, stone = mats.plaster }: OuterBuild): Generator<void, { sides: Record<Side, Node>; corners: CornerNode[] }> {
   const { x: halfX, z: halfZ, thick } = INSIDE;
   const top = bands[bands.length - 1].high;
   const wall = (side: Side, x: number, z: number, turn: number): Node => {
@@ -75,12 +75,15 @@ export function outerWalls({ group, mats, bands, windows, glass, solids, stone =
     west: wall('west', -halfX, 0, Math.PI / 2), east: wall('east', halfX, 0, -Math.PI / 2),
   };
   for (const { side, at, sill, half, high, barred, of, wool } of windows) {
+    yield;
     const [node, x] = [sides[side], side === 'north' || side === 'east' ? at : -at];
     leadedWindow(node, mats, x, sill, half, high, glass, of);
     if (barred) bars(node, mats, x, sill, half, high);
     if (wool) windowCurtains(node, mats, x, sill + high + half + 0.23, wool);
   }
-  const corners = bands.flatMap(({ floor, high, arches, under, aloft }) => arches.map((arch): CornerNode => {
+  const corners: CornerNode[] = [];
+  for (const { floor, high, arches, under, aloft } of bands) for (const arch of arches) {
+    yield;
     const { sx, sz } = signsOf(arch.corner);
     const [node, stump] = ['arch', "arch's foot"].map((part) => {
       const one = new Node();
@@ -91,7 +94,7 @@ export function outerWalls({ group, mats, bands, windows, glass, solids, stone =
     });
     // (a hair under the walls' own top, which it stands across the ends of)
     turretArch(arch, floor, high - floor - 0.004, { node, stump }, mats, solids, aloft);
-    return { corner: arch.corner, node, stump, up: !!aloft, sides: [sz < 0 ? 'north' : 'south', sx < 0 ? 'west' : 'east'] };
-  }));
+    corners.push({ corner: arch.corner, node, stump, up: !!aloft, sides: [sz < 0 ? 'north' : 'south', sx < 0 ? 'west' : 'east'] });
+  }
   return { sides, corners };
 }

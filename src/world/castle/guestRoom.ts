@@ -33,7 +33,7 @@ function leftBehind(node: Node, mats: CastleMats): void {
 }
 
 /** The guests' room. */
-export function guestRoom(yard: Yard, shell: Shell): void {
+export function* guestRoom(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.guests;
   for (const [k, x] of [9.95, 13.25].entries()) {
@@ -43,15 +43,18 @@ export function guestRoom(yard: Yard, shell: Shell): void {
       if (k) foldedUp(node, mats, 'red', 0.62, 0.36, 0.09, 3, 0, 0.56, 0, 0.06);
     });
   }
+  yield;
   stood(yard, 'bedside table', 11.6, north + 0.36, 0, (node) => {
     table(node, mats, 0.8, 0.5, 0.66);
     chamberstick(node, mats, 0.22, 0.66, 0.05, 0.13);
     bookPile(node, mats, -0.18, 0.66, 0, 2, 17);
   });
   hungOn(shell.above.between, 'the tapestry of the tree', 11.6, north, SOUTH, top, mats, (node) => tapestry(node, mats, 0, 3.4, 1.1, 1.9, 'tree'));
+  yield;
   passed(yard, "the guests' carpet", 11.2, 9.95, 0, (node) => rug(node, mats, 0, 0, 3.9, 1.7, 'indigo'));
   stood(yard, 'window seat', east, 8.0, WEST, (node) => windowSeat(node, mats, mats.crimson));
   // --- under the south window, where a letter home is written ---
+  yield;
   stood(yard, "the guests' table", 10.6, south - 0.7, NORTH, (node) => {
     table(node, mats, 1.7, 0.7);
     sheetOf(node, mats, 'letter', 0.2, 0.28, 0.1, 0.782, 0.1, 0.12);
@@ -63,17 +66,21 @@ export function guestRoom(yard: Yard, shell: Shell): void {
     mug(node, -0.02, 0.78, -0.2, mats.pewter, -0.5);
   });
   passed(yard, "the guests' chair", 10.55, south - 1.4, 0, (node) => chair(node, mats, 0, 0, 0, mats.crimson));
+  yield;
   stood(yard, "the guests' settle", 8.05, south, NORTH, (node) => settle(node, mats, 1.7));
   stood(yard, 'left till the road is dug', 13.0, south - 0.55, NORTH, leftBehind);
   // --- the hall's wall: a press this side of the door, their cloaks the other ---
+  yield;
   stood(yard, "the guests' press", west, north + 0.85, EAST, (node) => press(node, mats, 1.35, 2.2));
   hungOn(shell.above.east, "the guests' cloaks", west, 10.95, EAST, top, mats, (node) => cloakPegs(node, mats, 1.2, 1.88, [mats.madder, null, mats.leather]));
+  yield;
   passed(yard, "a guest's boots", west + 0.28, 10.75, EAST, (node) => boots(node, mats, 0, 0, 0.32));
   // --- the far corner: where they wash, behind a screen ---
   stood(yard, 'washstand', east - 0.36, north + 0.8, WEST, (node) => {
     table(node, mats, 1.0, 0.55, 0.8);
     washing(node, mats, 0.8);
   });
+  yield;
   stood(yard, 'the screen', 14.75, 9.35, -0.5, (node) => foldingScreen(node, mats, mats.velvet));
   stood(yard, 'candelabrum', 8.5, north + 0.5, 0.6, candelabrum, { one: true });
 }

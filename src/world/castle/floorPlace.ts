@@ -71,7 +71,7 @@ export function outTo<Id extends string>({ walls }: FloorPlan<Id>, { west, east,
 }
 
 /** The shell: floors, walls, corners, ceilings. */
-function shellOf<Id extends string>(group: Node, mats: CastleMats, build: FloorBuild<Id>): FloorShell {
+function* shellOf<Id extends string>(group: Node, mats: CastleMats, build: FloorBuild<Id>): Generator<void, FloorShell> {
   const { plan, high, arches, dress } = build;
   const nodeOf = (name: string, parent = group): Node => {
     const node = new Node();
@@ -87,7 +87,7 @@ function shellOf<Id extends string>(group: Node, mats: CastleMats, build: FloorB
   const solids: FloorShell['solids'] = [];
   const pane = { material: leadedGlass(), day: new Color(0xfff4e1) };
   const stone = build.stone?.(mats) ?? mats.plaster;
-  const { sides, corners } = outerWalls({
+  const { sides, corners } = yield* outerWalls({
     group, mats, stone, solids, glass: pane.material, windows: build.windows(mats),
     bands: [{ low: 0, high, floor: 0, arches, under: group }],
   });
@@ -120,7 +120,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
   yield;
   const obstacles: Obstacle[] = [], updaters: Updater[] = [];
   const seats: Room['seats'] = [];
-  const shell = shellOf(group, mats, build);
+  const shell = yield* shellOf(group, mats, build);
   yield;
   const yard: Yard = { group, mats, obstacles, updaters, seats };
   yield* build.furnish(yard, shell, lit(yard, shell.ceiling, build.lamps, high));

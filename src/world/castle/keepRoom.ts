@@ -5,12 +5,14 @@ import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKee
 import { KEEP_PLAN } from '../../data/castleRooms';
 import { viewMode } from '../../core/renderer';
 import { RUST } from '../../engine';
-import { Maths, Node, type Material, type Mesh, type Vec3 } from '../../engine/api/index.ts';
+import { Maths, Node, type Box3, type Material, type Mesh, type Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { showUpper, standAt } from '../ground';
+import { acceptKnight, knightReady } from '../chessKnight';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
+import { pieceIn } from '../pieceNamed';
 import { markRoom, roomBuildShare } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
@@ -23,15 +25,16 @@ import { buildHound } from './hound';
 import { buildShell } from './keep';
 import { InnerCut } from './innerCut';
 import { furnish } from './keepRooms';
-import { onlyLargeCast } from './kit';
+import { castingSteps } from './kit';
 import { castleMats } from './mats';
 import { SIDES, type Side } from './outerWalls';
-import { gatherPlaces, tallPieces } from './roomed';
+import { gatherPlacesSteps, tallPiecesSteps } from './roomed';
 import { cullRooms } from './roomSight';
 import { byTheHour, meetWalls, sidesPast } from './shellShown';
 import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
+import { prepare } from './wardPrep';
 
 /** the sky's light that comes in by the lancets, by night and by day */
 const SKY = { night: 1.8, day: 2.7 };
@@ -49,21 +52,26 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     markRoom('castleKeep', 'scenery ' + Math.round(share * 100) + '%');
   };
   reached(0);
+  const knight = knightReady() || typeof Worker === 'undefined' ? null : prepare('knight').then(acceptKnight);
   void keepAhead();
   yield stoneAhead();
+  pieceIn('keep materials');
   const mats = castleMats(true);
   yield;
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [], above: Updater[] = [];
+  pieceIn('keep shell');
   const shell = yield* buildShell(group, mats, obstacles);
   reached(0.2);
   yield;
   const seats: Room['seats'] = [];
   const yard = { group, mats, obstacles, updaters, seats };
+  pieceIn('keep furnish');
   const { lamps, dough } = yield* furnish(yard, shell);
   yield;
   // Request the actual hall finishes (including the windows and lamps)
   // before building upstairs. Geometry is still merged before uploading.
+  pieceIn('keep finishes');
   const ahead = RUST.bridge?.ahead;
   if (ahead) {
     const finishes = new Set<Material>();
@@ -79,6 +87,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     }
   }
   reached(0.35);
+  pieceIn('keep dress');
   yield* dress(yard, shell);
   reached(0.5);
   yield;
@@ -88,9 +97,13 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   up.name = 'keep upper rooms';
   up.position.y = UPPER.top;
   shell.storey.add(up);
-  const stair = greatStair(yard);
+  pieceIn('keep stairs');
+  const stair = yield* greatStair(yard);
   yield;
   const upstairs: Obstacle[] = [];
+  pieceIn('keep upstairs');
+  if (knight && !knightReady()) yield knight;
+  markRoom('castleKeep', knightReady() ? 'knight ready' : 'knight fallback');
   const linen = yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters: above, seats }, shell);
   for (const obstacle of upstairs) {
     obstacle.aloft = true;
@@ -98,20 +111,30 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   }
   reached(0.7);
   yield;
-  onlyLargeCast(group);
-  const tall = [group, up, shell.storey].flatMap((parent) => tallPieces(KEEP_PLAN, parent));
-  const gathered = [...tall, ...[group, up, shell.storey].flatMap((parent) => gatherPlaces(KEEP_PLAN, parent))];
+  pieceIn('keep gather');
+  yield* castingSteps(group);
+  yield;
+  const parents = [group, up, shell.storey];
+  const boxes = new Map<Node, Box3>();
+  const tall = [];
+  for (const parent of parents) tall.push(...(yield* tallPiecesSteps(KEEP_PLAN, parent, boxes)));
+  yield;
+  const gathered = [...tall];
+  for (const parent of parents) gathered.push(...(yield* gatherPlacesSteps(KEEP_PLAN, parent, boxes)));
   // (the great chimney's breast rises through the gallery)
   obstacles.push({ x: -HALL.half + 0.12, z: 0, r: 0.6, h: 2, aloft: true });
   yield;
+  pieceIn('keep walls');
   const beasts = new Node();
   beasts.name = 'keep beasts';
   group.add(beasts);
   const hound = buildHound(beasts, mats, obstacles);
   keepApart(beasts);
+  yield;
   const relief = keepRelief();
   const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
   meetWalls(wall, shell.solids);
+  yield;
   for (const { geometry, at, name, aloft } of [...shell.offs, ...stair]) {
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, 'keep', hull.planes, name, aloft);
@@ -119,6 +142,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   yield* wall.sealing(128);
   reached(0.85);
   yield;
+  pieceIn('keep culling');
   const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen });
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
@@ -142,7 +166,9 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     shell.storey.visible = on;
     showUpper(on);
   };
+  pieceIn('keep ladder');
   const ladder = new RoomLadder(group);
+  pieceIn('keep ready');
   return {
     id: 'castleKeep', group, wall, obstacles, seats,
     get look() { return byTheHour(shell.glass, SKY); },

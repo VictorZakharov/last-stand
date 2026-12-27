@@ -136,12 +136,16 @@ function openness(x: number, y: number, z: number, n: readonly [number, number, 
   return Math.max(0, 1 - 0.95 * shade);
 }
 
-interface Carving { at: Float32Array; normals: Float32Array; open: Float32Array; edge: Float32Array;
-  index: ArrayLike<number> }
+export interface Carving { at: Float32Array; normals: Float32Array; open: Float32Array; edge: Float32Array;
+  index: Uint32Array }
 let carved: Carving | null = null;
 
+/** The same surface, prepared before a room needs its first knight. */
+export const knightReady = (): boolean => !!carved;
+export function acceptKnight(result: Carving | null): void { carved ??= result; }
+
 /** The carving, once: every knight of every set is the same horse in another wood. */
-function carving(): Carving {
+export function carving(): Carving {
   if (carved) return carved;
   const field: Field = horse;
   const net = surfaceNets(field, new Box3(new Vec3(-ROOM.x, ROOM.y[0], ROOM.z[0]), new Vec3(ROOM.x, ROOM.y[1], ROOM.z[1])), CELL);

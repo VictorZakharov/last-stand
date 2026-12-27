@@ -243,7 +243,7 @@ export function sideOf(c: Colour): { x: number; z: number } {
  * theirs), `updaters` the room's (what it does each frame it's shown).
  */
 export function buildChessTable(g: Node, x: number, z: number, top: number, white: number,
-  stools: Record<Colour, Seat>, room: Venue = 'tavern', wings?: Seat[]): void {
+  stools: Record<Colour, Seat>, room: Venue = 'tavern', wings?: Seat[], carved?: CarvedSet): void {
   const board = new Node();
   board.name = 'chess board';
   board.position.set(x, top, z);
@@ -258,7 +258,7 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   g.add(board);
   const previous = table?.venue;
   useSet(owner(room));
-  const heights = makeSet(board);
+  const heights = makeSet(board, carved);
   keepApart(board);
   table = { venue: room, board, heights, seats: stools, x, z, top, white, wings, fourReady: room === 'tavern' };
   sets.set(room, { table, pool, set });
@@ -266,7 +266,26 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   if (previous && previous !== room) selectTable(previous);
 }
 
-function makeSet(board: Node): Record<Kind, number> {
+/** Carve a room's pieces one at a time. Neither its finish nor its pool
+ *  can be left selected across a yield: another table can be in play. */
+export type CarvedSet = Map<string, Node[]>;
+export function* carveSet(room: Venue): Generator<void, CarvedSet> {
+  const stock: CarvedSet = new Map();
+  for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
+    const pieces: Node[] = [];
+    stock.set(c + k, pieces);
+    for (let i = 0; i < MADE[k]; i++) {
+      const previous = table?.venue;
+      useSet(owner(room));
+      try { pieces.push(carvePiece({ c, k })); }
+      finally { useSet(previous ? owner(previous) : null); }
+      yield;
+    }
+  }
+  return stock;
+}
+
+function makeSet(board: Node, carved?: CarvedSet): Record<Kind, number> {
   boardOf(board);
   pool = new Map();
   set = [];
@@ -276,7 +295,7 @@ function makeSet(board: Node): Record<Kind, number> {
   const heights = {} as Record<Kind, number>;
   for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
     for (let i = 0; i < MADE[k]; i++) {
-      const n = takePiece(board, { c, k }, true);
+      const n = takePiece(board, { c, k }, true, carved?.get(c + k)?.[i]);
       if (i === 0 && c === 'w') {
         // The swan's head stands well above the horse's ears.
         n.updateWorldMatrix(true, true);
@@ -564,7 +583,7 @@ export function seatSpot(seat: Seat): SeatSpot | null {
 }
 
 /** A piece of `p`'s kind and side from those made (`fresh`: one more made, the room's build). */
-function takePiece(board: Node, p: Piece, fresh = false): Node {
+function takePiece(board: Node, p: Piece, fresh = false, carved?: Node): Node {
   const key = p.c + p.k;
   const list = pool.get(key) ?? [];
   pool.set(key, list);
@@ -572,6 +591,13 @@ function takePiece(board: Node, p: Piece, fresh = false): Node {
     const free = list.find((n) => !n.userData.used);
     if (free) return free;
   }
+  const n = carved ?? carvePiece(p);
+  board.add(n);
+  list.push(n);
+  return n;
+}
+
+function carvePiece(p: Piece): Node {
   const n = chessPiece(p.k, p.c === 'w');
   n.name = `chess ${p.c === 'w' ? 'white' : 'black'} ${NAMES[p.k]}`;
   n.userData.piece = { c: p.c, k: p.k };
@@ -584,8 +610,6 @@ function takePiece(board: Node, p: Piece, fresh = false): Node {
   else if (skin) polishPiece(n, skin.owner === 'odo' && p.k === 'n');
   n.traverse((part) => { (part as Mesh).castShadow = false; });
   keepApart(n);
-  board.add(n);
-  list.push(n);
   return n;
 }
 

@@ -47,7 +47,7 @@ import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom, roomBuildShare } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
-import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady, uploadKeep } from './roomsAhead';
+import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, prepareKeep, roomHanded, roomMadeReady, roomOpening, roomReady, uploadKeep } from './roomsAhead';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -266,6 +266,8 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     }
     else await AHEAD.handOver?.([group]);
     timed('handed over');
+    // The courtyard is complete. Build ahead while its pipelines compile.
+    if (at === 'castle') prepareKeep();
     await compiled(progress);
     timed('compiled');
     roomMadeReady(at);

@@ -118,25 +118,32 @@ function stoup(node: Node, mats: CastleMats): void {
 }
 
 /** The chapel. */
-export function chapel(yard: Yard, shell: Shell): void {
+export function* chapel(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.chapel;
   const middle = (north + south) / 2;
   stood(yard, 'altar', east, middle, WEST, altar);
+  yield;
   passed(yard, "the chapel's carpet", (west + east) / 2 - 1.1, middle, EAST, (node) => runnerRug(node, mats, 0, -3.4, 2.44, 1.25));
   passed(yard, "the altar's rug", east - 2.65, middle, EAST, (node) => rug(node, mats, 0, 0, 2.6, 1.3, 'madder'));
+  yield;
   for (const side of [-1, 1]) stood(yard, 'candelabrum', east - 0.75, middle + side * 1.75, 0.4 * side, candelabrum, { one: true });
   // --- the pews, either side of the way up to it ---
   for (const x of [8.7, 9.95, 11.2]) for (const side of [-1, 1]) {
     stood(yard, 'pew', x, middle + side * 1.95, EAST, (node) => pew(node, mats, 2.3));
   }
+  yield;
   stood(yard, 'the lectern', east - 3.1, middle - 1.55, WEST, (node) => lectern(node, mats), { one: true });
   stood(yard, 'the candle stand', 13.0, south - 0.36, NORTH, votives);
+  yield;
   stood(yard, 'stoup', west + 0.29, -6.1, 0, stoup, { one: true });
   stood(yard, "the chapel's chest", 14.9, south - 0.4, NORTH, (node) => chest(node, mats, 0, 0, 1.25));
+  yield;
   hungOn(shell.above.between, 'the tapestry of the tree', 11.2, south, NORTH, top, mats, (node) => tapestry(node, mats, 0, 3.42, 1.3, 2.25, 'tree'));
   hungOn(shell.above.between, 'the tapestry of the star', 14.7, south, NORTH, top, mats, (node) => tapestry(node, mats, 0, 3.42, 1.9, 1.9, 'star'));
+  yield;
   for (const x of [7.3, 10.1, 13.2]) hungOn(shell.sides.north, 'sconce', x, north, SOUTH, top, mats, (node) => sconce(node, mats, 0, 1.95));
   for (const x of [9.2, 12.9]) hungOn(shell.above.between, 'sconce', x, south, NORTH, top, mats, (node) => sconce(node, mats, 0, 1.95));
+  yield;
   hungOn(shell.above.east, 'a banner', west, -8.9, EAST, top, mats, (node) => banner(node, 0, 3.5, 0.12, 1.0, 2.2, mats, yard.updaters));
 }

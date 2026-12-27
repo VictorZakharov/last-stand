@@ -328,19 +328,21 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
       lightGarden();
-      const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - 6;
+      const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - 10;
+      const deferGarden = !nearGarden && viewMode() !== 'top' && roomBuildShare.has('castleKeep') &&
+        !G.arena.roomIsBuilt('castleKeep');
       // A single planting step can overrun. Do not give each subsequent
       // queue a fresh allowance when the earlier work used up the frame.
       const plantUntil = perfClock.now() + (nearGarden ? 4 : 0.7);
-      if (planting && (!firstView || nearGarden)) {
+      if (planting && !deferGarden) {
         do {
           if (planting.next().done) { planting = undefined; break; }
         } while (perfClock.now() < plantUntil);
       }
       garden.butterflies?.update(dt, t, G.player?.pos ?? NOWHERE);
       const detailUntil = plantUntil + 1;
-      ladder.step(firstView ? 0 : Math.max(0, Math.min(1, detailUntil - perfClock.now())));
-      if (!firstView && later.length) {
+      ladder.step(firstView || deferGarden ? 0 : Math.max(0, Math.min(1, detailUntil - perfClock.now())));
+      if (!firstView && !deferGarden && later.length) {
         const until = Math.min(detailUntil, perfClock.now()) + 0.7;
         for (let i = 0; i < 4 && later.length && perfClock.now() < until; i++) AHEAD.prepare?.([later.pop()!]);
       }

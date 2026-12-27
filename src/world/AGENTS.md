@@ -196,6 +196,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `villageTreesSeen.ts`: where the village's trees stand, kept as its build places them (`seeVillageTrees` from `village.ts`), for the minimap to draw their crowns (`ui/villageMinimap.ts`): the trees are placed by the village's own stream, and the minimap can't place them again without moving every prop placed after them. The minimap's plan is drawn again once they come (it may be drawn under the loading screen first).
 - `walkPath.ts`: a house's room's walk grid (quarter-metre cells, a 0.08 m margin), where a walk starts
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.
+  In Highwarden, stamp obstacles first before searching and test walls only for cells the route visits.
+  `Wall.clearInterior` marks the space inside the shortest boundary chord, less the padded outline boxes.
+  Keep the outer row shut and check both neighbours on diagonal steps.
 - `wall.ts`: `roomOut` predicts braking along a ray from the map centre. At the Hall of Heroes, a ray from the
   right shoulder met the open door beside the hero and brought him to a stop with W held. A free
   layout brakes only for a face before him (`faceAhead`). `keepIn` still slides the whole body along the door. Check with

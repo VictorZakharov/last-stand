@@ -56,7 +56,7 @@ function wasters(node: Node, mats: CastleMats): void {
 }
 
 /** The pages' room. */
-export function pagesRoom(yard: Yard, shell: Shell): void {
+export function* pagesRoom(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, north, south } = KEEP_ROOMS.pages;
   let k = 0;
@@ -68,6 +68,7 @@ export function pagesRoom(yard: Yard, shell: Shell): void {
     passed(yard, "the pages' mat", x + 0.1, (north + south) / 2, 0, (node) => rushMat(node, mats, 1.9, 0.62));
   }
   // --- where they learn their letters: slates, a book between two, a candle ---
+  yield;
   stood(yard, 'the lesson table', -9.5, north + 0.44, SOUTH, (node) => {
     table(node, mats, 2.1, 0.66, 0.74);
     openBook(node, mats, 0.36, 0.26, -0.12, 0.74, 0.02, 0.1);
@@ -83,12 +84,15 @@ export function pagesRoom(yard: Yard, shell: Shell): void {
     sheetOf(node, mats, 'letter', 0.16, 0.22, 0.16, 0.742, 0.12, -0.35);
   });
   for (const x of [-10.15, -8.95]) passed(yard, "a page's stool", x, north + 1.08, 0, (node) => stool(node, mats, 0, 0, 0.42));
+  yield;
   hungOn(shell.above.between, "the pages' cloaks", -9.7, south, NORTH, top, mats, (node) => {
     cloakPegs(node, mats, 1.9, 1.72, [mats.blue, mats.blue, null, mats.blue]);
   });
   stood(yard, "the pages' chest", -10.1, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 1.0));
+  yield;
   stood(yard, 'wooden swords', -11.05, south - 0.36, 0, wasters, { one: true });
   passed(yard, 'the hobby horse', -8.1, south - 0.2, NORTH, hobbyHorse);
+  yield;
   passed(yard, "a page's boots", -8.75, south - 0.24, NORTH, (node) => boots(node, mats, 0, 0, 0.24));
   passed(yard, "the pages' rug", -8.9, (north + south) / 2 + 0.05, 0, (node) => rug(node, mats, 0, 0, 2.2, 1.1, 'madder'));
 }
@@ -127,10 +131,11 @@ function airer(node: Node, mats: CastleMats, wide: number, high: number): void {
 }
 
 /** The linen passage. Gives the corner of the sheet that Nell folds. */
-export function linenPassage(yard: Yard, shell: Shell): Node {
+export function* linenPassage(yard: Yard, shell: Shell): Generator<void, Node> {
   const { mats } = yard;
   const { west, north, south } = KEEP_ROOMS.linenPassage;
   passed(yard, "the linen's rug", KEEP_PLACES.linen[0], KEEP_PLACES.linen[1] - 0.95, 0, (node) => rug(node, mats, 0, 0, 2.7, 1.4, 'madder'));
+  yield;
   for (const x of [west + 1.1, west + 3.0, west + 4.9]) stood(yard, 'linen press', x, north, SOUTH, (node) => press(node, mats, 1.75, 2.3));
   // --- open shelves of what's in use, sheets over blankets ---
   stood(yard, 'linen shelves', -12.55, south, NORTH, (node) => rack(node, mats, 2.6, 0.5, [0.32, 0.86, 1.4, 1.9], (y, shelf) => {
@@ -140,6 +145,7 @@ export function linenPassage(yard: Yard, shell: Shell): Node {
       foldedUp(node, mats, cloth, 0.42, 0.36, 0.1 + ((k * 3 + shelf) % 3) * 0.05, 3 + ((k + shelf) % 3), x, y, 0.26, ((k + shelf) % 3 - 1) * 0.04);
     }
   }));
+  yield;
   stood(yard, 'the wash basket', -7.75, south - 0.42, 0.2, (node) => basket(node, mats, 0, 0, 0, mats.canvas, 1.35), { one: true });
   const dried = new Node();
   dried.name = 'the airer';

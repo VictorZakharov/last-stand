@@ -166,6 +166,7 @@ export class Wall {
   private furthest = 0;
   /** the nearest the line a body is kept inside of, or an outline, comes to the middle (m) */
   private least = Infinity;
+  private innerRadius = 0;
   private casts = 0;
 
   /** `outTo`: how far out a body may go at most (m), where it bounds a floor wider than its place's own (the chair
@@ -297,6 +298,8 @@ export class Wall {
     }
     this.furthest = maxReach;
     this.least = Math.min(nearest, ...this.limit);
+    // Even the chord joining two adjacent bins lies outside this circle.
+    this.innerRadius = Math.min(...this.limit) * Math.cos(Math.PI / BINS) - 1e-3;
   }
 
   /** `part` into `bins`, the slices its sphere crosses. */
@@ -587,6 +590,39 @@ export class Wall {
   private stretchAt(x: number, z: number): number {
     const k = Math.floor((((Math.atan2(z, x) % TAU) + TAU) % TAU) / TAU * BINS - 0.5);
     return (k + BINS) % BINS;
+  }
+
+  /** Mark cells certainly clear of the boundary and every outline. The planner
+   *  still asks standsIn for the cells left undecided and stamps obstacles last. */
+  clearInterior(open: Uint8Array, n: number, cell: number, pad: number, up: boolean, undecided: number): void {
+    const half = n * cell / 2;
+    const radius = this.innerRadius - pad;
+    if (radius <= 0) return;
+    for (let j = 1; j < n - 1; j++) {
+      const z = (j + 0.5) * cell - half;
+      if (Math.abs(z) >= radius) continue;
+      const width = Math.sqrt(radius * radius - z * z);
+      const start = Math.max(1, Math.ceil((half - width) / cell - 0.5));
+      open.fill(1, j * n + start, (j + 1) * n - start);
+    }
+    for (const part of this.parts) {
+      if (!part.outline || (part.aloft !== undefined && part.aloft !== up)) continue;
+      const { points } = part.outline;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let i = 0; i < points.length; i += 2) {
+        x0 = Math.min(x0, points[i]);
+        x1 = Math.max(x1, points[i]);
+        z0 = Math.min(z0, points[i + 1]);
+        z1 = Math.max(z1, points[i + 1]);
+      }
+      const start = Math.max(1, Math.floor((x0 - pad + half) / cell));
+      const end = Math.min(n - 1, Math.ceil((x1 + pad + half) / cell));
+      if (end <= start) continue;
+      const bottom = Math.min(n - 1, Math.ceil((z1 + pad + half) / cell));
+      for (let j = Math.max(1, Math.floor((z0 - pad + half) / cell)); j < bottom; j++) {
+        open.fill(undecided, j * n + start, j * n + end);
+      }
+    }
   }
 
   /** Whether `pos` is past the line: on the outer side of the stretch its angle falls in (the floor seen from the

@@ -72,11 +72,12 @@ function larder(node: Node, mats: CastleMats): void {
   });
 }
 
-function bakery(yard: Yard, shell: Shell): void {
+function* bakery(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.bakery;
   // (its back to the hall's wall, where the great hearth's chimney goes up)
   stood(yard, 'bakery oven', east - 0.72, -1.3, WEST, (node) => ovenOf(node, mats, KEEP_FLUE));
+  yield;
   stood(yard, "the baker's bench", west + 0.43, -1.3, EAST, (node) => {
     workbench(node, mats, 2.5, 0.8, 0.9);
     bakingThings(node, mats, 0.9, true);
@@ -88,25 +89,31 @@ function bakery(yard: Yard, shell: Shell): void {
     }
   });
   hungOn(shell.inner.between, 'bakery peels', west, -1.3, EAST, 0, mats, (node) => peels(node, mats, 2.25));
+  yield;
   stood(yard, 'bakery bread rack', -9.85, north, SOUTH, (node) => breadRack(node, mats, 2.1));
   stood(yard, 'bakery flour', east - 0.42, north + 0.42, 0, (node) => { sack(node, mats, 0, 0, 0, 1.05); sack(node, mats, -0.6, 0, 0.02, 0.95); });
+  yield;
   stood(yard, 'dough trough', west + 0.32, 0.75, EAST, doughTrough);
   stood(yard, 'bakery water', east - 0.36, south - 0.42, 0, (node) => { barrel(node, mats, 0, 0, 0.9); bucket(node, mats, 0.03, 0, -0.55); });
+  yield;
   for (const x of [-10.72, -7.12]) hungOn(shell.inner.between, 'bakery sconce', x, south, NORTH, 0, mats, (node) => sconce(node, mats, 0, 1.95));
   passed(yard, 'bakery mat', -9.35, -1.3, EAST, (node) => rushMat(node, mats, 2.4, 1.15));
 }
 
-function pantry(yard: Yard, shell: Shell): void {
+function* pantry(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.pantry;
   stood(yard, 'tuns', -13.15, north + 0.72, 0, tuns);
+  yield;
   hungOn(shell.inner.between, 'crocks', -13.15, north, SOUTH, 0, mats, (node) => crockShelves(node, mats, 2.7, 1.72));
   stood(yard, 'pantry sacks', west + 0.4, north + 0.42, 0, (node) => {
     sack(node, mats, 0, 0, 0, 1.0);
     sack(node, mats, 0.05, 0, 0.6, 0.9);
   });
+  yield;
   stood(yard, 'larder', west, 0.75, EAST, larder);
   stood(yard, 'peeling bench', west + 0.42, -1.4, EAST, peelingBench);
+  yield;
   passed(yard, "peeler's stool", west + 1.02, -1.35, 0, (node) => stool(node, mats, 0, 0, 0.36));
   stood(yard, 'pantry barrels', east - 0.36, -1.75, 0, (node) => {
     barrel(node, mats, 0, 0, 0.95);
@@ -114,6 +121,7 @@ function pantry(yard: Yard, shell: Shell): void {
     openSack(node, mats, 0.02, 0, 1.3, 0.85, mats.straw);
   });
   // --- what the garden gave, in baskets on a rack, a light over it ---
+  yield;
   stood(yard, 'pantry baskets', east, 0.36, WEST, (node) => {
     const held = [mats.red, mats.crumb, mats.leaf, mats.bread, mats.straw, mats.red];
     rack(node, mats, 1.02, 0.44, [0.3, 0.76, 1.22], (y, shelf) => {
@@ -121,6 +129,7 @@ function pantry(yard: Yard, shell: Shell): void {
     });
   });
   hungOn(shell.inner.between, 'pantry sconce', east, -1.05, WEST, 0, mats, (node) => sconce(node, mats, 0, 2.0));
+  yield;
   stood(yard, 'pantry crates', east - 0.38, south - 0.4, 0, (node) => {
     crate(node, mats, 0, 0, 0, 0.64, 0.06);
     crate(node, mats, 0.02, 0.665, -0.03, 0.46, -0.2);
@@ -176,17 +185,19 @@ function bunk(node: Node, mats: CastleMats): void {
   for (const y of [0.72, 0.98]) pole(node, V(-0.44, y, 1.0), V(0.44, y, 1.0), 0.017, mats.timber, 7);
 }
 
-function guardRoom(yard: Yard, shell: Shell): void {
+function* guardRoom(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.guardRoom;
   hungOn(shell.inner.between, "the guards' pole arms", 8.32, north, SOUTH, 0, mats, (node) => poleArms(node, mats, 1.75, ['partisan', 'partisan', 'glaive', 'halberd']));
   // --- the berths of those off watch, a shield by them ---
+  yield;
   stood(yard, "the guards' berths", east - 0.55, north + 1.1, SOUTH, (node) => bunk(node, mats));
   hungOn(shell.inner.between, "a guard's shield", 10.5, north, SOUTH, 0, mats, (node) => {
     for (const side of [-1, 1]) sword(node, mats, side * 0.1, 2.92, side < 0 ? 0.03 : 0.052, side * -0.85);
     shield(node, mats, 0, 2.8, 0.09, 0.29, 'bars');
   });
   // --- what each of them keeps here, under the pole arms ---
+  yield;
   stood(yard, "the guards' chests", 8.1, north + 0.36, SOUTH, (node) => {
     chest(node, mats, -0.66, 0, 1.12);
     chest(node, mats, 0.6, 0, 1.0, -0.04);
@@ -194,16 +205,20 @@ function guardRoom(yard: Yard, shell: Shell): void {
   });
   // --- their table, out from the wall so it's seen from above past the records' cases ---
   stood(yard, "the guards' table", 8.7, 0.5, NORTH, guardsTable);
+  yield;
   for (const [x, z] of [[8.35, -0.12], [9.15, -0.1], [8.75, 1.14]]) passed(yard, "a guard's stool", x, z, 0, (node) => stool(node, mats, 0, 0));
   hungOn(shell.inner.between, "the guards' bows", 8.75, south, NORTH, 0, mats, (node) => bowRack(node, mats, 5, 1.2));
+  yield;
   hungOn(shell.inner.between, 'the keys', 10.36, south, NORTH, 0, mats, (node) => keyBoard(node, mats));
   hungOn(shell.inner.between, "the guards' sconce", 7.2, south, NORTH, 0, mats, (node) => sconce(node, mats, 0, 1.95));
+  yield;
   hungOn(shell.inner.east, "the guards' cloaks", west, 0.95, EAST, 0, mats, (node) => cloakPegs(node, mats, 1.3, 1.9, [mats.blue, mats.leather, mats.blue]));
   stood(yard, 'drum', west + 0.55, south - 0.5, 0.4, warDrum, { one: true });
+  yield;
   passed(yard, "the guards' rug", 8.6, -1.4, 0, (node) => rug(node, mats, 0, 0, 2.9, 1.7, 'madder'));
 }
 
-function treasury(yard: Yard, shell: Shell): void {
+function* treasury(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.treasury;
   // --- its gate, both leaves thrown back while a guard stands by it (data/castleKeep.ts) ---
@@ -212,25 +227,30 @@ function treasury(yard: Yard, shell: Shell): void {
       gateLeaf(framed(node, side * 0.98, 0, 0.225), mats, 0.88, DOOR_SPRING, side);
     });
   }
+  yield;
   stood(yard, "the treasury's shelves", 13.75, north, SOUTH, strongShelves);
   // --- the strongboxes, one open on what's in it across from the gate ---
   stood(yard, 'a strongbox', east - 0.42, -2.75, WEST, (node) => chest(node, mats, 0, 0, 1.15));
+  yield;
   stood(yard, 'an open strongbox', east - 0.68, -0.55, WEST, (node) => openCoffer(node, mats, 1.2));
   passed(yard, 'bags of coin', east - 0.4, 0.42, 0, (node) => {
     for (const [x, z, size] of [[0, 0, 0.62], [-0.3, 0.14, 0.52], [-0.06, 0.33, 0.56]]) sack(node, mats, x, 0, z, size);
   });
+  yield;
   stood(yard, 'strongboxes', 13.85, south - 0.34, NORTH, (node) => {
     chest(node, mats, -0.62, 0, 1.05);
     chest(node, mats, 0.62, 0, 1.1, 0.03);
   });
   for (const z of [-1.75, 1.2]) hungOn(shell.sides.east, "the treasury's sconce", east, z, WEST, 0, mats, (node) => sconce(node, mats, 0, 1.95));
   // --- over the strongboxes, whose it is: her arms, two shields of her house's under them ---
+  yield;
   hungOn(shell.inner.between, "the treasury's arms", 13.85, south, NORTH, 0, mats, (node) => {
     arms(node, mats, 0, 2.3, 0.0, 0.42);
     for (const side of [-1, 1]) shield(node, mats, side * 1.12, 2.12, 0.05, 0.35, side < 0 ? 'quarters' : 'star');
   });
   // --- the table it's counted at ---
   passed(yard, "the treasury's carpet", 13.4, -1.1, 0, (node) => rug(node, mats, 0, 0, 2.5, 1.8, 'indigo'));
+  yield;
   stood(yard, 'counting table', 13.4, -1.3, 0, (node) => {
     table(node, mats, 1.5, 0.76);
     openBook(node, mats, 0.42, 0.3, -0.36, 0.78, -0.14, NORTH + 0.08, 'letter');
@@ -250,11 +270,11 @@ const DOOR_SPRING = 2.0;
 
 /** The four small rooms furnished, a room a step. */
 export function* furnishSmall(yard: Yard, shell: Shell): Generator<void, void, undefined> {
-  bakery(yard, shell);
+  yield* bakery(yard, shell);
   yield;
-  pantry(yard, shell);
+  yield* pantry(yard, shell);
   yield;
-  guardRoom(yard, shell);
+  yield* guardRoom(yard, shell);
   yield;
-  treasury(yard, shell);
+  yield* treasury(yard, shell);
 }

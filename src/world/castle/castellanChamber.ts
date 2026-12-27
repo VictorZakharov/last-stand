@@ -66,23 +66,27 @@ function castlesPapers(node: Node, mats: CastleMats, y: number): void {
 }
 
 /** The castellan's chamber. */
-export function castellanChamber(yard: Yard, shell: Shell): void {
+export function* castellanChamber(yard: Yard, shell: Shell): Generator<void> {
   const { mats, group } = yard;
   const { west, east, north, south } = KEEP_ROOMS.castellan;
   // --- her fire, and who's called to it ---
   fireplace(yard, "the castellan's hearth", east, HEARTH.z, WEST, HEARTH.wide, unlit(), 0, 'hers');
+  yield;
   breast(shell.sides.east, HEARTH.z, HEARTH.wide, HALL.high - top, mats, { floor: top });
   passed(yard, 'hearth rug', east - 1.9, HEARTH.z, EAST, (node) => rug(node, mats, 0, 0, 2.3, 1.5, 'madder'));
+  yield;
   for (const [z, turn] of [[-0.05, WEST - 0.6], [2.65, WEST + 0.6]] as const) {
     stood(yard, "the castellan's chair", east - 2.1, HEARTH.z + (z - 1.3) * 0.78, turn, (node) => chair(node, mats, 0, 0, NORTH, mats.crimson), { one: true });
   }
   // --- her desk, her books behind it ---
   passed(yard, "the desk's carpet", 9.4, -0.4, 0, (node) => rug(node, mats, 0, 0, 3.5, 2.3, 'indigo'));
+  yield;
   stood(yard, "the castellan's desk", 9.4, -0.55, NORTH, (node) => {
     desk(node, mats, 2.0, 0.92, 0.79);
     castlesPapers(node, mats, 0.79);
   });
   passed(yard, "the castellan's seat", 9.4, -1.42, 0, (node) => chair(node, mats, 0, 0, 0));
+  yield;
   for (const x of [8.8, 10.05]) passed(yard, "a caller's stool", x, 0.5, 0, (node) => stool(node, mats, 0, 0));
   const shelving = shelvingOf();
   const rng = mulberry(47);
@@ -94,22 +98,28 @@ export function castellanChamber(yard: Yard, shell: Shell): void {
       shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, 0.17 + k * 0.46, 0.41, rng);
     }
   }, { h: 2.1 });
+  yield;
   shelveAsOne(group, shelving);
   // --- every key, the strongbox under them, her arms ---
   hungOn(shell.above.between, 'the key board', 12.05, north, SOUTH, top, mats, (node) => keyBoard(node, mats));
+  yield;
   stood(yard, 'the strongbox', 12.05, north + 0.42, SOUTH, (node) => chest(node, mats, 0, 0, 1.15));
   stood(yard, 'sword rack', 13.7, north, SOUTH, (node) => swordRack(node, mats, 1.35, 4));
+  yield;
   stood(yard, 'her harness', east - 0.75, north + 0.7, -0.7, (node) => suit(node, mats, 'plate'), { one: true });
   stood(yard, 'window seat', east, -1.2, WEST, (node) => windowSeat(node, mats));
   // --- her bed, its head to the south wall ---
+  yield;
   stood(yard, "the castellan's bed", 12.1, south - 1.22, NORTH, (node) => greatBed(node, mats));
   stood(yard, 'her chest', 12.1, south - 2.72, NORTH, (node) => chest(node, mats, 0, 0, 1.15));
+  yield;
   stood(yard, 'bedside table', 13.55, south - 0.36, 0, (node) => {
     table(node, mats, 0.55, 0.5, 0.62);
     bookPile(node, mats, -0.08, 0.62, 0, 2, 31);
     chamberstick(node, mats, 0.17, 0.62, 0.08, 0.1);
   });
   passed(yard, "the bed's rug", 14.05, south - 1.55, EAST, (node) => rug(node, mats, 0, 0, 1.9, 1.15, 'madder'));
+  yield;
   stood(yard, 'her press', 9.6, south, NORTH, (node) => press(node, mats, 1.7, 2.3));
   stood(yard, 'the washstand', east - 0.36, south - 0.85, WEST, (node) => {
     table(node, mats, 0.8, 0.5, 0.8);
@@ -117,8 +127,10 @@ export function castellanChamber(yard: Yard, shell: Shell): void {
     vessel(node, [[0, 0], [0.09, 0], [0.16, 0.07], [0.17, 0.1], [0.155, 0.1], [0.085, 0.016], [0, 0.016]], -0.14, 0.8, 0.02, mats.glazed, 22);
   });
   // --- the hall's wall: the marches' map over her cloak and boots ---
+  yield;
   hungOn(shell.above.east, 'the tapestry of the marches', west, -1.35, EAST, top, mats, (node) => tapestry(node, mats, 0, 3.45, 2.5, 1.65, 'map'));
   hungOn(shell.above.east, 'her cloaks', west, 0.95, EAST, top, mats, (node) => cloakPegs(node, mats, 1.3, 1.9, [mats.leather, mats.blue, null]));
+  yield;
   passed(yard, 'her boots', west + 0.3, 1.35, EAST, (node) => boots(node, mats, 0, 0, 0.38));
   stood(yard, 'candelabrum', west + 0.5, -2.35, 0.5, candelabrum, { one: true });
 }

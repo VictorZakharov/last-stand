@@ -7,7 +7,9 @@
 import { HALL, UPPER } from '../../data/castleKeep';
 import { KEEP_ROOMS } from '../../data/castleRooms';
 import { PointLight } from '../../engine/api/index.ts';
-import { gamesTable } from '../chessFurniture';
+import { gamesTableSteps } from '../chessFurniture';
+import { carveSet } from '../chessTable';
+import { pieceIn } from '../pieceNamed';
 import { bookPile } from './bound';
 import { sideboard } from './casework';
 import { washing, windowSeat } from './chamberPieces';
@@ -36,7 +38,7 @@ const TABLE = { x: -10.9, z: -7.15 };
 export const unlit = (): PointLight => new PointLight(0xff9148, 0, 1, 2);
 
 /** The riders' room. */
-export function ridersRoom(yard: Yard, shell: Shell): void {
+export function* ridersRoom(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.riders;
   // --- their fire, and where they pulled up to it ---
@@ -49,13 +51,19 @@ export function ridersRoom(yard: Yard, shell: Shell): void {
   });
   stood(yard, "a rider's chair", HEARTH.x + 1.65, north + 1.75, -0.95, (node) => chair(node, mats, 0, 0, NORTH, mats.crimson), { one: true });
   stood(yard, 'log basket', HEARTH.x - 1.28, north + 0.42, 0, (node) => logs(node, mats, 0.6, 3));
+  yield;
   // --- their table: nine cups turned down, nine candles, and one lit ---
   passed(yard, 'the long rug', TABLE.x, TABLE.z, 0, (node) => rug(node, mats, 0, 0, 4.4, 2.7, 'indigo'));
   stood(yard, "the riders' table", TABLE.x, TABLE.z, 0, (node) => ridersTable(node, mats));
   for (const x of [-1.3, 0, 1.3]) for (const z of [-0.75, 0.75]) passed(yard, "the riders' stool", TABLE.x + x, TABLE.z + z, 0, (node) => stool(node, mats, 0, 0));
-  // --- the board they played at: two chairs and the game picker of the village's tables ---
-  gamesTable({ g: yard.group, M: { oak: mats.planks, timber: mats.timber, pewter: mats.steel, brass: mats.gold },
-    obstacles: yard.obstacles, seats: yard.seats! }, 'castleKeep');
+  yield;
+  pieceIn('keep chess pieces');
+  const carved = yield* carveSet('castleKeep');
+  pieceIn('keep chess table');
+  yield* gamesTableSteps({ g: yard.group, M: { oak: mats.planks, timber: mats.timber, pewter: mats.steel, brass: mats.gold },
+    obstacles: yard.obstacles, seats: yard.seats! }, 'castleKeep', carved);
+  yield;
+  pieceIn('keep hanging');
   // --- along the west wall: their tapestry; to the north a seat in the window, a harness by it ---
   hungOn(shell.sides.west, "the riders' tapestry", west, -8.25, EAST, top, mats, (node) => tapestry(node, mats, 0, 3.4, 2.6, 2.2, 'riders'));
   stood(yard, 'the tack chest', west + 0.42, -8.25, EAST, (node) => {
@@ -87,7 +95,8 @@ export function ridersRoom(yard: Yard, shell: Shell): void {
 const COTS = { south: [-15.4, -13.38, -11.6, -9.75, -7.75], north: [-15.43, -13.65, -11.9, -10.15] } as const;
 
 /** The nine beds. */
-export function ridersBeds(yard: Yard, shell: Shell): void {
+export function* ridersBeds(yard: Yard, shell: Shell): Generator<void> {
+  pieceIn('keep beds');
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.beds;
   let k = 0;
@@ -109,8 +118,8 @@ export function ridersBeds(yard: Yard, shell: Shell): void {
       else chamberstick(node, mats, 0, 0.46, 0, 0.09);
     }, { one: true });
   };
-  for (const x of COTS.north) bed(x, north, SOUTH);
-  for (const x of COTS.south) bed(x, south, NORTH);
+  for (const x of COTS.north) { bed(x, north, SOUTH); yield; }
+  for (const x of COTS.south) { bed(x, south, NORTH); yield; }
   const middle = (north + south) / 2;
   for (const x of [-13.2, -9.2]) passed(yard, 'the long rug', x, middle, 0, (node) => rug(node, mats, 0, 0, 3.7, 1.9, 'madder'));
   // --- between the west windows, where they washed; by the hall's wall, what they wore ---

@@ -9,7 +9,7 @@ import { box, drum, keepApart, type Build } from './rooms';
 import { chairSeat } from './seatKit';
 import { standing } from './solids';
 import { joinParts, seatWoods } from './stool';
-import { buildChessTable } from './chessTable';
+import { buildChessTable, type CarvedSet } from './chessTable';
 
 /** the knobs on a chair's back posts, but the shop's chairs', whose crest runs over them (m) */
 const KNOBS = { across: 0.204, high: 0.045 };
@@ -19,6 +19,10 @@ type TableRoom = Pick<Build, 'g' | 'obstacles' | 'seats'> & {
 };
 
 export function gamesTable(b: TableRoom, room: keyof typeof TABLES): void {
+  for (const _ of gamesTableSteps(b, room)) { /* small houses finish in one step */ }
+}
+
+export function* gamesTableSteps(b: TableRoom, room: keyof typeof TABLES, carved?: CarvedSet): Generator<void> {
   const { M, obstacles } = b;
   // Only the pedestal is rigid. The chairs slide and the board batches its own pieces.
   const g = room === 'home' ? new Node() : b.g;
@@ -131,7 +135,11 @@ export function gamesTable(b: TableRoom, room: keyof typeof TABLES): void {
     b.seats.push(seat);
     return seat;
   }
-  const pair = { w: chair(yaw + Math.PI), b: chair(yaw) };
+  yield;
+  const w = chair(yaw + Math.PI);
+  yield;
+  const pair = { w, b: chair(yaw) };
   const wings = room === 'home' ? [chair(Math.PI), chair(0)] : undefined;
-  buildChessTable(b.g, x, z, 0.76, Math.PI / 2 - yaw, pair, room, wings);
+  yield;
+  buildChessTable(b.g, x, z, 0.76, Math.PI / 2 - yaw, pair, room, wings, carved);
 }

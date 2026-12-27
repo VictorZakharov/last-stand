@@ -35,14 +35,29 @@ export function hidesNobody(piece: Node): void { piece.userData.hidesNobody = tr
 
 /** The tall pieces straight under `parent` that stand against a wall of their room, and its columns, each kept to itself: it can be
  *  left out alone when it's between the eye and him (innerCut.ts). */
+function all<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const part = steps.next();
+    if (part.done) return part.value;
+  }
+}
+
 export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
+  return all(tallPiecesSteps(plan, parent));
+}
+
+export function* tallPiecesSteps<Id extends string>(plan: FloorPlan<Id>, parent: Node, boxes = new Map<Node, Box3>()): Generator<void, Gathered<Id>[]> {
   parent.updateMatrixWorld(true);
+  let count = 0;
+  yield;
   const found: Gathered<Id>[] = [];
   for (const piece of parent.children) {
+    if (++count % 12 === 0) yield;
     const { hidesNobody: anywhere, mergeApart, mergeWithin, noMerge, noBake } = piece.userData;
     // (a bed he can lie on is kept apart for its outline, and stands still all the same)
     if (mergeApart || (noMerge && !mergeWithin) || noBake || (piece as PointLight).isPointLight) continue;
-    const box = boundsOf(piece);
+    const box = boxes.get(piece) ?? boundsOf(piece);
+    boxes.set(piece, box);
     if (box.isEmpty()) continue;
     const up = box.min.y > UPPER.top - LET_IN / 2;
     const floor = up ? UPPER.top : 0;
@@ -60,12 +75,19 @@ export function tallPieces<Id extends string>(plan: FloorPlan<Id>, parent: Node)
 /** The still pieces straight under `parent` put under a node for each place of either floor (what bears the upper floor,
  *  and hangs from it, is the lower's). */
 export function gatherPlaces<Id extends string>(plan: FloorPlan<Id>, parent: Node): Gathered<Id>[] {
+  return all(gatherPlacesSteps(plan, parent));
+}
+
+export function* gatherPlacesSteps<Id extends string>(plan: FloorPlan<Id>, parent: Node, boxes = new Map<Node, Box3>()): Generator<void, Gathered<Id>[]> {
   parent.updateMatrixWorld(true);
+  let count = 0;
+  yield;
   const places = new Map<string, Gathered<Id>>();
   for (const piece of [...parent.children]) {
+    if (++count % 12 === 0) yield;
     const { mergeApart, noMerge, noBake } = piece.userData;
     if (mergeApart || noMerge || noBake || (piece as PointLight).isPointLight || instanced(piece)) continue;
-    const box = boundsOf(piece);
+    const box = boxes.get(piece) ?? boundsOf(piece);
     if (box.isEmpty()) continue;
     const up = box.max.y > UPPER.top + LET_IN || box.min.y > UPPER.top - LET_IN / 2;
     const place = placeOf(plan, box, up)?.id;

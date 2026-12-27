@@ -7,9 +7,10 @@ export default {
   options: {
     ...COMMON_OPTIONS,
     canary: { kind: 'switch', help: 'withhold the smith on arrival to test the missing speaker check' },
+    entry: { kind: 'switch', help: 'stop after the keep opens, before the furniture and return route' },
   },
   each(side, options) {
-    return side.command('castle', { canary: Boolean(options.canary) });
+    return side.command('castle', { canary: Boolean(options.canary), entry: Boolean(options.entry) });
   },
   textOf: asText,
   problemsOf: problemsIn,
