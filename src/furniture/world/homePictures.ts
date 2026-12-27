@@ -1,6 +1,7 @@
-// The room builder, Furnish previews and a visitor's living room all paint the same four oils.
+// The room builder, Furnish previews and a visitor's living room all paint the same oils.
 import { FRAMES, type Frame } from '../data/gallery.ts';
 import { mulberry } from '../../util.ts';
+import { wildlife, studies } from './homeCollection.ts';
 
 type Brush = CanvasRenderingContext2D;
 
@@ -173,7 +174,7 @@ function hart(c: Brush) {
 export function homePicture(frame: Frame, choice: number) {
   return (c: Brush, w: number, h: number) => {
     c.save();
-    const subject = [beacon, citadel, hart][choice - 1];
+    const subject = [beacon, citadel, hart, ...wildlife, ...studies][choice - 1];
     if (!subject) landscape(c, w, h, FRAMES[frame]);
     else {
       // Centre-crop the square paintings in the wider loft and the two upright frames.

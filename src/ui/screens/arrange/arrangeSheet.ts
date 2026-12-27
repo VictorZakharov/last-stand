@@ -130,6 +130,8 @@ export function drawArrange(): void {
     { at: '.ar-finishes [aria-pressed=true]', look: { fill: ['#634827', '#392715'], border: '#ffce79' },
       text: { color: '#ffe2a1' } },
     { at: '.ar-finishes', scrolls: true, box: () => ({ maxHeight: windowShare(.53).h, overflow: 'scroll' }) },
+    { at: '.ar-collections .btn', text: { size: 16 } },
+    { at: '.ar-picture', when: compact, box: { width: 42, height: 42 } },
 
     { at: '.ar-plans, .ar-list', flex: true, box: () => ({ direction: 'column', width: shelf(), gap: gap() }) },
     { at: '.ar-tabs', flex: true, box: { direction: 'row', width: '100%', gap: 6 } },

@@ -3,7 +3,7 @@ import { wasPressed } from '../../../core/input';
 import {
   CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders,
 } from '../../../furniture/data/joinery';
-import { isFrame, tintable } from '../../../furniture/data/gallery';
+import { COLLECTIONS, isFrame, tintable } from '../../../furniture/data/gallery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { checkDrop, fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
@@ -295,15 +295,17 @@ function planAction(action: 'load' | 'record'): void {
 }
 
 let surface: Finish = 'floor';
-function samples(): void {
+function samples(browse?: number): void {
   const key = surface, value = layout().palette?.[key] ?? 0;
   const tray = finishes().querySelector<HTMLElement>('.ar-samples')!;
   const token = key + ':' + value;
-  if (tray.dataset.token === token) return;
+  if (tray.dataset.token === token && browse === undefined) return;
   tray.dataset.token = token;
   tray.replaceChildren();
   for (const k of keys) button(k).setAttribute('aria-pressed', String(key === k));
   finishes().querySelector('.ar-frames')!.classList.toggle('hidden', !isFrame(key));
+  const collections = finishes().querySelector<HTMLElement>('.ar-collections')!;
+  collections.classList.toggle('hidden', !isFrame(key));
   button('pictures').setAttribute('aria-pressed', String(isFrame(key)));
   const choose = (index: number) => {
     if (arranging() && index !== value) {
@@ -335,6 +337,23 @@ function samples(): void {
     };
     tray.append(chip);
   };
+  if (isFrame(key)) {
+    // Reopen on the saved work. Browsing another collection leaves the draft untouched.
+    const names = FINISHES[key];
+    const current = browse ?? COLLECTIONS.findIndex(group => group.works.includes(names[value]));
+    collections.replaceChildren();
+    COLLECTIONS.forEach(({ name, works }, i) => {
+      const tab = document.createElement('button');
+      tab.className = 'btn';
+      tab.textContent = name;
+      tab.dataset.action = name;
+      tab.setAttribute('aria-pressed', String(i === current));
+      tab.onclick = () => samples(i);
+      collections.append(tab);
+      if (i === current) for (const work of works) add(work, names.indexOf(work));
+    });
+    return;
+  }
   if (tintable(key)) add('Custom colour', value, true);
   FINISHES[key].forEach((name, i) => add(name, i));
 }
@@ -629,6 +648,10 @@ screen({
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;
       surface = key;
+      if (isFrame(key) && upstairs() !== (key === 'loftArt')) {
+        switchFloor(key === 'loftArt');
+        openShelf('finishes');
+      }
       samples();
     };
     button('top').onclick = () => {

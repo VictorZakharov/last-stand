@@ -17,14 +17,15 @@ test('the room and sample tray have a colour for every labelled material', () =>
   }
 });
 
-test('each frame has four distinct canvases and Valley always restores its original', () => {
+test('each frame keeps the original four indices and paints twelve distinct repeatable canvases', () => {
   const original = globalThis.Path2D;
   globalThis.Path2D = Path2D;
   try {
     for (const frame of ['tableArt', 'deskArt', 'loftArt']) {
       assert.ok(isFrame(frame));
       assert.equal(tintable(frame), false);
-      assert.deepEqual(FINISHES[frame], ['Valley', 'Beacon', 'Citadel', 'Hart']);
+      assert.deepEqual(FINISHES[frame].slice(0, 4), ['Valley', 'Beacon', 'Citadel', 'Hart']);
+      assert.equal(FINISHES[frame].length, 12);
       const canvas = createCanvas(128, 128);
       const context = canvas.getContext('2d');
       const draw = index => {
@@ -33,7 +34,7 @@ test('each frame has four distinct canvases and Valley always restores its origi
       };
       const paintings = FINISHES[frame].map((_, index) => draw(index));
       assert.equal(new Set(paintings).size, paintings.length);
-      assert.equal(draw(0), paintings[0]);
+      paintings.forEach((painting, index) => assert.equal(draw(index), painting));
     }
   } finally {
     if (original === undefined) delete globalThis.Path2D;
