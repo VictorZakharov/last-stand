@@ -6,6 +6,7 @@ import { HOUSE_OBJECTS, insideOf, inScene, sceneBounds } from '../../data/houses
 import { HOME_CHEST_BOX, LOFT } from '../../data/houses/home';
 import { HOME_DELIVERY, LEDGER } from '../../data/houses/records';
 import { SPOT_IDS, spotObjectId, type SpotId } from '../../data/decor';
+import { tintable } from '../data/gallery';
 
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {
@@ -442,7 +443,7 @@ export function readLayout(value: unknown, mode: 'recover' | 'exact' = 'recover'
     for (const key of Object.keys(FINISHES) as Finish[]) {
       const index = palette[key];
       if (index === undefined) continue;
-      const custom = key !== 'stairs' && index >= CUSTOM && index < CUSTOM * 2;
+      const custom = tintable(key) && index >= CUSTOM && index < CUSTOM * 2;
       if (!Number.isInteger(index) || (!custom && !FINISHES[key][index])) return null;
       result.palette[key] = index;
     }

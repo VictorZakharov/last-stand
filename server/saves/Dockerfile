@@ -10,7 +10,7 @@ COPY src/data/decor.ts src/data/merchant.ts ../../src/data/
 COPY src/util.ts ../../src/
 COPY src/loot/curioLot.ts src/loot/itemId.ts src/loot/stores.ts src/loot/profileSum.ts ../../src/loot/
 COPY server/fight/reward.mjs ../fight/
-COPY src/furniture/data/joinery.ts src/furniture/data/furnitureLot.ts ../../src/furniture/data/
+COPY src/furniture/data/joinery.ts src/furniture/data/furnitureLot.ts src/furniture/data/gallery.ts ../../src/furniture/data/
 # (the volume takes the folder's owner the first time it's mounted)
 RUN mkdir -p /data && chown node:node /data
 USER node

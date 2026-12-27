@@ -2,6 +2,8 @@
 import { homeArt } from '../../homeArt';
 import { SHORT, TOUCH, framed } from '../../controlsSheet';
 import { shelfArt } from './shelf';
+import { homePicture } from '../../../furniture/world/homePictures';
+import type { Frame } from '../../../furniture/data/gallery';
 import { curioPicture } from '../../curioPictureSheet';
 import { safeInsets } from '../../kit/safeArea';
 import type { Painted } from '../../kit/sheet';
@@ -119,6 +121,12 @@ export function drawArrange(): void {
       look: { fill: '#211910', border: '#654e35', radius: 5 }, text: { size: 16, align: 'start' } },
     { at: '.ar-swatch', box: { width: 22, height: 22, shrink: 0, border: 1 },
       look: el => ({ fill: (el as HTMLElement).dataset.hex!, radius: 4, border: '#dfc093' }) },
+    { at: '.ar-picture', box: { width: 54, height: 54, shrink: 0 },
+      paint(el) {
+        const { frame, choice } = (el as HTMLElement).dataset;
+        return { key: 'painting-' + frame + choice, shared: true, size: [96, 96],
+          paint: c => homePicture(frame as Frame, Number(choice))(c, 96, 96) };
+      } },
     { at: '.ar-finishes [aria-pressed=true]', look: { fill: ['#634827', '#392715'], border: '#ffce79' },
       text: { color: '#ffe2a1' } },
     { at: '.ar-finishes', scrolls: true, box: () => ({ maxHeight: windowShare(.53).h, overflow: 'scroll' }) },

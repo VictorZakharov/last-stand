@@ -1,0 +1,6 @@
+// Frame ids are saved with the other finishes. The seeds preserve each wall's original Valley picture.
+export const PICTURES = ['Valley', 'Beacon', 'Citadel', 'Hart'];
+export const FRAMES = { tableArt: 19, deskArt: 29, loftArt: 7 };
+export type Frame = keyof typeof FRAMES;
+export const isFrame = (key: string): key is Frame => Object.hasOwn(FRAMES, key);
+export const tintable = (key: string) => key !== 'stairs' && !isFrame(key);

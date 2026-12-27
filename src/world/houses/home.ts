@@ -15,6 +15,7 @@ import { HOUSES, type RoomId } from '../../data/houses';
 import { tableProp } from '../../data/joinery';
 import { HOME_CHEST } from '../../data/houses/home';
 import { cabinet, movable } from '../../furniture/world/furnitureKit';
+import { homePicture } from '../../furniture/world/homePictures';
 import { dressDesk } from '../homeDesk';
 import { deskFrame, dresser, stoolTrim } from '../../furniture/world/homeCarving';
 import { dressHomeFurniture } from '../homeFurniture';
@@ -29,50 +30,6 @@ import {
 const DESK = 2.2;
 /** the chest of drawers against the east wall in the back corner (its middle's z, its width, depth and height) */
 const DRAWERS = { z: -2.3, w: 1.1, d: 0.48, high: 0.92 };
-
-/** A painting in oils: hills under an evening sky, a river winding through them, a few trees, in a gilt frame's
- *  canvas (`w` by `h` px). */
-function landscape(cx: CanvasRenderingContext2D, w: number, h: number, seed: number): void {
-  const sky = cx.createLinearGradient(0, 0, 0, h * 0.6);
-  sky.addColorStop(0, '#3a4a6a'); sky.addColorStop(0.6, '#c88a50'); sky.addColorStop(1, '#e8c080');
-  cx.fillStyle = sky;
-  cx.fillRect(0, 0, w, h);
-  let r = seed;
-  const rnd = (): number => { r = (r * 16807) % 2147483647; return r / 2147483647; };
-  // (hills, far to near, darker as they come)
-  const hills = ['#6a6a5a', '#4a5a3a', '#2e4428', '#1e2e1a'];
-  hills.forEach((colour, k) => {
-    cx.fillStyle = colour;
-    cx.beginPath();
-    const base = h * (0.5 + k * 0.12);
-    cx.moveTo(0, h);
-    for (let x = 0; x <= w; x += w / 16) cx.lineTo(x, base - Math.sin(x / w * (3 + k) + k * 2.1) * h * 0.06 - rnd() * h * 0.02);
-    cx.lineTo(w, h);
-    cx.fill();
-  });
-  // (the river catching the sky)
-  cx.strokeStyle = 'rgba(232,192,128,0.75)';
-  cx.lineWidth = h * 0.03;
-  cx.beginPath();
-  cx.moveTo(w * 0.45, h * 0.62);
-  cx.bezierCurveTo(w * 0.3, h * 0.75, w * 0.7, h * 0.82, w * 0.5, h);
-  cx.stroke();
-  // (trees, dark crowns on short trunks)
-  for (let k = 0; k < 7; k++) {
-    const x = rnd() * w, y = h * (0.7 + rnd() * 0.22), s = h * (0.04 + rnd() * 0.04);
-    cx.fillStyle = '#141e10';
-    cx.fillRect(x - s * 0.1, y - s * 0.2, s * 0.2, s);
-    cx.beginPath();
-    cx.arc(x, y - s * 0.5, s * 0.6, 0, Math.PI * 2);
-    cx.fill();
-  }
-  // (a varnish's warmth over it all, and a dark edge where the frame shades it)
-  cx.fillStyle = 'rgba(120,70,20,0.12)';
-  cx.fillRect(0, 0, w, h);
-  cx.strokeStyle = 'rgba(0,0,0,0.45)';
-  cx.lineWidth = w * 0.03;
-  cx.strokeRect(0, 0, w, h);
-}
 
 /** The player's house's room. */
 /** What the living room's life is made from (world/roomLives/home.ts): where its updaters stood among the room's. */
@@ -100,7 +57,8 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   const over = writing(M, 512, 384, 0.96, 0.72, true);
   (over.mesh.material as LitMaterial).color.setHex(0xffffff);
   framed(back, M, over, 3.35, 3.3, 0.96, 0.72);
-  over.write((cx, w, h) => landscape(cx, w, h, 7));
+  (over.mesh.material as LitMaterial).name = 'loftArt';
+  over.write(homePicture('loftArt', 0));
   // --- the middle: a rug before the hearth and the chest ---
   movable(b, id, 'blue', node => rug(node, M, 0.8, 0.4, 3.0, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43));
   yield;
@@ -109,7 +67,8 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   const view = writing(M, 512, 640, 1.0, 1.25, true);
   (view.mesh.material as LitMaterial).color.setHex(0xffffff);
   framed(west, M, view, -0.1, 1.75, 1.0, 1.25);
-  view.write((cx, w, h) => landscape(cx, w, h, 19));
+  (view.mesh.material as LitMaterial).name = 'tableArt';
+  view.write(homePicture('tableArt', 0));
   // Keep the room's light count fixed. Hang the reading lamp just west of the
   // chess window so the dark pieces catch a highlight under the stair.
   lantern(back, M, -2.14, 1.79, 0, 0, 1, { ...LANTERN, color: 0xffd69e, intensity: 3.6, reach: 3.4 });
@@ -139,7 +98,8 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   const portrait = writing(M, 512, 640, 0.8, 1.0, true);
   (portrait.mesh.material as LitMaterial).color.setHex(0xffffff);
   framed(east, M, portrait, DESK, 1.8, 0.8, 1.0);
-  portrait.write((cx, w, h) => landscape(cx, w, h, 29));
+  (portrait.mesh.material as LitMaterial).name = 'deskArt';
+  portrait.write(homePicture('deskArt', 0));
   // (the lights by the front: on the side walls by it, as the front wall is cut away from above)
   lantern(west, M, -(hz - 0.7), 2.3, 0, 0, 1);
   // (the east one out before the loft's edge, under it)
