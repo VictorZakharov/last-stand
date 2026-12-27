@@ -32,6 +32,7 @@ const BREATHES = 0.07;
 interface Lit {
   at: Mat4;
   phase: number;
+  draught: boolean;
   hiddenWith: Node | null;
   // Furniture is a direct room child. Keep the wick in its local frame,
   // even though the flame vertices share the room's three draw calls.
@@ -83,7 +84,7 @@ function gather(room: Node, part: FlamePart, hidable: ReadonlySet<Node>): Flames
     const at = toRoom.clone().multiply(flame.matrixWorld);
     const hiddenWith = holderOf(flame, room, hidable);
     const wick = hiddenWith?.userData.furniture ? hiddenWith.matrix.clone().invert().multiply(at) : undefined;
-    return { at, phase: phaseAt(at), hiddenWith, wick, wasHidden: false };
+    return { at, phase: phaseAt(at), draught: !!flame.userData.draught, hiddenWith, wick, wasHidden: false };
   });
   // (keep indexed: converting to non-indexed inflated Homestead's 39 candles 5x to 27,144 vertices, 3.3 ms/frame)
   const own = found[0].geometry.clone();
@@ -153,11 +154,14 @@ function move(flames: Flames, t: number): void {
     const e4 = e[4], e5 = e[5], e6 = e[6];
     const e8 = e[8], e9 = e[9], e10 = e[10];
     const e12 = e[12], e13 = e[13], e14 = e[14];
+    // Only the exposed tongue above the bright core curls in a draught. Keep the foot on the wick.
+    const curl = one.draught ? 0.024 * waver(t * 1.65, one.phase, 2.3) : 0;
     for (let i = 0; i < len; i += 3) {
       const x = shape[i], y = shape[i + 1], z = shape[i + 2];
-      out[dstBase + i] = e0 * x + e4 * y + e8 * z + e12;
+      const bend = curl ? curl * (y / 0.07) ** 3 : 0;
+      out[dstBase + i] = e0 * x + e4 * y + e8 * z + e12 + bend;
       out[dstBase + i + 1] = e1 * x + e5 * y + e9 * z + e13;
-      out[dstBase + i + 2] = e2 * x + e6 * y + e10 * z + e14;
+      out[dstBase + i + 2] = e2 * x + e6 * y + e10 * z + e14 + bend * 0.45;
     }
   }
   position.needsUpdate = true;

@@ -16,6 +16,7 @@ import { boardsIn, flamesNow, mantelIn, onMantel, postsIn, readFlames, readMante
 import { builtRoom } from './roomFrame';
 
 export interface DressingOptions {
+  candles?: boolean;
   canary: boolean;
   film: boolean;
 }
@@ -147,6 +148,10 @@ export async function dressing(lab: Lab, options: DressingOptions): Promise<Repo
   if (!options.film) await viewAs(lab, 'third');
   builtRoom('tavern').group.updateMatrixWorld(true);
   const room = builtRoom('tavern').group;
+  if (options.candles) {
+    const { candleFilm } = await import('./candleFilm');
+    return candleFilm(lab, room, options.canary);
+  }
   if (options.film) {
     const { finchFilm } = await import('./finchFilm');
     return finchFilm(lab, room);

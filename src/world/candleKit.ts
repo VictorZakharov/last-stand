@@ -43,26 +43,64 @@ const DETAIL = {
   room: { sides: 8, runs: 2, runSides: 5, runCaps: 1, beadSides: 4, beadRings: 2 },
   // (the chess table's, a foot from the board and seen from its stools: in a room's eight sides and two runs it read
   // as "a cup", Kenneth's, a plain drum lit hot at its top; some 1500 triangles, one candle in the room)
-  near: { sides: 24, runs: 5, runSides: 8, runCaps: 3, beadSides: 8, beadRings: 5 },
+  near: { sides: 32 },
 } as const;
 /** how finely a taper is made (`DETAIL`) */
 export type TaperDetail = keyof typeof DETAIL;
+
+/** Wax cools in wide sheets under the lip, narrowing into crooked runs. Shape the lip and spills from the
+ *  same five low spots. The socket still takes a plain round foot, and every run ends above it. */
+function melted(group: Node, wax: Material, high: number): void {
+  const phase = high * 97;
+  const spills = RUNS.map(([a, under, length], i) => ({
+    angle: a + phase,
+    width: under * (i === 2 ? 1.65 : 1.25),
+    length: Math.min(length * (1 + 0.22 * Math.sin(i + phase)), high - 0.05),
+  }));
+  // Radii and depths in mm. Preserve the still pool at the base of the wick.
+  const shoulder = [[20, 32], [20.6, 18], [21, 10], [21.5, 5], [20.6, 1.5], [19, 0], [17, 0.4],
+    [14, 3.2], [11, 6.8], [8, 8.2], [0, 8.2]];
+  const profile = [new Vec2(0, 0), new Vec2(0.021, 0), new Vec2(0.02, 0.05),
+    ...shoulder.map(([r, depth]) => new Vec2(r / 1000, high - depth / 1000))];
+  const body = shapes.lathe(profile, DETAIL.near.sides);
+  const at = body.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i);
+    const angle = Math.atan2(z, x);
+    const band = Math.max(0, 1 - (high - y) / 0.024) * Math.min(1, Math.max(0, (Math.hypot(x, z) - 0.008) / 0.01));
+    const dip = Math.max(...spills.map(s => Math.max(0, Math.cos(angle - s.angle)) ** 30));
+    at.setY(i, y + band * (0.003 * Math.sin(angle * 3 + phase) - 0.004 * dip));
+  }
+  body.computeVertexNormals();
+  group.add(new Mesh(body, wax));
+  for (const { angle, length, width } of spills) {
+    // A broad skirt at the top, then a thinning strand and a pear-shaped end. Bury the back in the taper.
+    const rings = [[0, 0], [0.025, 0.49], [0.065, 0.65], [0.13, 0.57], [0.26, 0.39], [0.52, 0.54],
+      [0.71, 0.66], [0.86, 1.07], [0.94, 1.42], [1, 0.1]];
+    const run = shapes.lathe(rings.map(([t, r]) => new Vec2(r * width, high - 0.006 - length * (1 - t))), 8);
+    const points = run.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const t = (high - 0.006 - points.getY(i)) / length;
+      const radius = 0.0198 + points.getX(i) * 0.78;
+      const across = points.getZ(i) + 0.003 * Math.sin(7 * t + angle) * t;
+      points.setX(i, radius * Math.cos(angle) - across * Math.sin(angle));
+      points.setZ(i, radius * Math.sin(angle) + across * Math.cos(angle));
+    }
+    run.computeVertexNormals();
+    group.add(new Mesh(run, wax));
+  }
+}
 
 /** A taper's wax in `group` (its foot at the group's origin, `high` m to its rim): its body melted hollow at the top,
  *  runs down it each ending in a bead, and (`pooled`) the wax pooled round its foot in a dish. */
 export function taperWax(group: Node, wax: Material, high: number, pooled: boolean,
   detail: TaperDetail = 'lectern'): void {
+  if (detail === 'near') return melted(group, wax, high);
   const made = DETAIL[detail];
-  // (near: its melted top's lip rounded over in a few rows, its hollow dished down to the wick, a ledge where wax ran
-  // and set a little under it: the room's four rows read as a hard rim round a flat lit disc)
-  const top: [number, number][] = detail === 'near'
-    ? [[0.0198, high - 0.03], [0.0204, high - 0.019], [0.0212, high - 0.012], [0.0214, high - 0.0065], [0.0206, high - 0.0022],
-      [0.019, high], [0.0168, high - 0.0004], [0.0135, high - 0.0028], [0.009, high - 0.0058], [0.0045, high - 0.0074],
-      [0.001, high - 0.0078]]
-    : [[0.0195, high - 0.018], [0.021, high - 0.006], [0.017, high], [0.012, high - 0.005], [0.001, high - 0.008]];
   const outline: [number, number][] = [
     ...(pooled ? [[0.048, 0.001], [0.03, 0.006], [0.022, 0.016]] as [number, number][] : [[0.001, 0], [0.021, 0]] as [number, number][]),
-    [0.02, Math.min(0.05, high - 0.03)], ...top,
+    [0.02, Math.min(0.05, high - 0.03)], [0.0195, high - 0.018], [0.021, high - 0.006],
+    [0.017, high], [0.012, high - 0.005], [0.001, high - 0.008],
   ];
   group.add(new Mesh(shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), made.sides), wax));
   for (const [a, under, length] of RUNS.slice(0, made.runs)) {
