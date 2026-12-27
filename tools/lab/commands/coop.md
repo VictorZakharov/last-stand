@@ -200,7 +200,7 @@ every game for 180 frames; raised, the guest is offered Continue, and his C brin
 game. On main the host's C alone began it. `--canary` counts the downed hero's vote as given.
 
 `coop --scenarios voice` runs two games in a village. Once in this checkout, install the optional local
-test relay with `npm install --prefix .tmp/voice-relay --ignore-scripts node-turn@0.0.6`. Run
+test relay with `npm install --prefix .tmp/voice-relay --ignore-scripts turn-server@0.10.0`. Run
 `npm run lab -- coop --scenarios voice --class ranger --pictures` to save both screens in `out/coop`.
 The lab supplies a one-run credential on loopback, uses the game's party messages and real relay-only
 WebRTC, and substitutes a test tone for each microphone. It first tries the unconfigured local link,
