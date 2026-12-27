@@ -118,17 +118,41 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
       : sideClip(middle, way, 0, SPAN / 2 + 0.6 * size, height * 1.2);
     if (!front) area.height *= 1 + NEARER;
     let vulnerable = false;
+    const sequence: string[] = [];
+    const faults: string[] = [];
+    const showCycle = front && id === 'lunaveil' && !canary;
+    let overhead = false;
+    let life = 0;
+    let lost = 0;
+    // At yaw zero the stick is in world x,z. Cross the star pattern, then run back along
+    // the same line so all three echoes are left behind. Prefer the side clear of props.
+    const left = new Vec3(way.z, 0, -way.x);
+    const room = hero.pos.clone().addScaledVector(left, 4);
+    if (!lineClear(hero.pos.x, hero.pos.z, room.x, room.z, hero.radius)) left.multiplyScalar(-1);
     const shoot = (): void => { film.push(taken(lab, area)); };
     const filmed = async (frames: number, done: () => boolean): Promise<boolean> => {
       for (let frame = 0; frame < frames; frame += EVERY) {
         await lab.step(EVERY, () => {
           if (canary) foe.dazed = Infinity;
           for (const timer of FROM_AFAR[id] ?? []) (foe.brain as Record<string, unknown>)[timer] = Infinity;
+          if (showCycle) {
+            // The free camera idles the hero after every frame. Give the stick back to him.
+            hero.idle = false;
+            life = hero.life;
+            const move = foe.action;
+            const dodge = move?.name === 'starfall' && move.t > 0.3 && move.t < 0.86;
+            const run = overhead && move?.name === 'echoes' && move.t > 0.14 && move.t < 2.14;
+            const across = dodge ? 1 : run ? -0.86 : 0;
+            return { aim: foe.pos, stick: [across * left.x, across * left.z] };
+          }
           return {};
+        }, () => {
+          // The lab restores health before the next frame, so sample here.
+          if (showCycle) lost += Math.max(0, life - hero.life);
         });
         clearOverFilm();
         vulnerable ||= foe.weak > 0;
-        if (follows) alongside();
+        if (follows && !overhead) alongside();
         shoot();
         if (done()) return true;
       }
@@ -144,7 +168,41 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     }
     foe.cd = 0;
     const struck = await filmed(MOST.strike, () => strikes(foe));
+    if (showCycle && foe.action) sequence.push(foe.action.name);
     if (struck) await filmed(MOST.strike, () => !strikes(foe));
+    if (showCycle && struck) {
+      if (!vulnerable) faults.push('missed first heart opening');
+      // Cross half life between casts. Pull up to see both flanks and the lane between them.
+      foe.takeDamage(foe.maxLife * 0.56, { from: hero.pos, type: 'physical' });
+      overhead = true;
+      view.look.copy(hero.pos).addScaledVector(way, 1.85);
+      view.look.y += 0.48;
+      view.pos.copy(view.look).addScaledVector(way, -8.4);
+      view.pos.y += 12;
+      holdSideView(view, rake, lamp);
+      for (const [name, events] of [['moonshear', 7], ['starfall', 1], ['echoes', 5]] as const) {
+        const began = await filmed(150, () => strikes(foe));
+        const move = foe.action;
+        if (!began || !move) {
+          faults.push(`missing ${name}`);
+          break;
+        }
+        sequence.push(`${move.name} at ${film.length}`);
+        if (move.name !== name || move.events.length !== events) {
+          faults.push(`expected ${name} with ${events} beats, got ${move.name} with ${move.events.length}`);
+        }
+        if (name === 'echoes') vulnerable = false;
+        lost = 0;
+        const start = hero.pos.clone();
+        const finished = await filmed(300, () => !strikes(foe));
+        const travelled = start.distanceTo(hero.pos);
+        sequence.push(`${travelled.toFixed(1)} m, ${Math.round(lost)} life lost`);
+        if (lost) faults.push(`hit during ${name}`);
+        if (name !== 'moonshear' && travelled < 2) faults.push(`no sidestep during ${name}`);
+        if (!finished || move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
+      }
+      if (foe.bossPhase !== 1 || sequence[0] !== 'echoes') faults.push('missed opening echoes or second phase');
+    }
     // (its attack's own way with it: the Stag comes at him in a charge)
     const walked = foe.pos.distanceTo(from);
     await filmed(AFTER_STRIKE, () => false);
@@ -160,7 +218,9 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     const missing = [!came && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
     const problems = missing.length ? [`${id}'s film: ${missing.join(', ')}`] : [];
     if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after the echoes');
-    return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line, problems };
+    const moves = sequence.length ? ' · ' + sequence.join(' → ') : '';
+    return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line: line + moves,
+      problems: [...problems, ...faults] };
   } finally {
     showRoot('hud', hudShown);
     endSideView();
