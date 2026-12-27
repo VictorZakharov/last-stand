@@ -92,9 +92,9 @@ export class DoorWatch {
       if (this.open < 1) return;
       walker.go(onward ? (walker instanceof Sentry ? { ...this.door, facing: 0 } : onward) : this.inside);
       crossing.stage = 'walking';
-    } else if (crossing.stage === 'walking') {
-      if (walker.arrived) crossing.stage = 'closing';
     } else {
+      if (!walker.arrived) return;
+      crossing.stage = 'closing';
       this.open = Math.max(0, this.open - dt / 1.05);
       if (this.open > 0) return;
       if (!(walker instanceof Sentry)) walker.finished = true;

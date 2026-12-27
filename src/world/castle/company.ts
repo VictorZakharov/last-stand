@@ -67,6 +67,8 @@ const HERO = { stops: 1.05, looked: 5, waits: 2.4 };
 /** how high off the ground the hero's face is (m) */
 const FACE = 1.6;
 const LANDING: Stop = { at: KEEP_DOOR.stand, facing: 0, deed: 'stand', secs: Infinity };
+// Finish the turn on level paving so each boot can land squarely on a tread.
+const STAIR_FOOT: Stop = { at: [0, FRONT_FOOT + 0.86], facing: 0, deed: 'stand', secs: 0 };
 const SPARK = { from: new Color(0xffd890), to: new Color(0xff5a10) };
 
 /** the hero's place in theirs, on the floor (told by `Company.update`) */
@@ -89,7 +91,7 @@ const between = (from: number, to: number): number => Math.atan2(Math.sin(to - f
 /** One of the folk going about their round. */
 class Walker {
   readonly sentry?: Sentry;
-  private readonly treads?: Treads;
+  private treads?: Treads;
   private readonly watchOffset: number;
   private readonly poseOffset: number;
   private readonly spear = SPEAR.wrist.clone();
@@ -207,11 +209,17 @@ class Walker {
     } else {
       this.present(true);
       const { x: ax, z: az } = this.at;
-      const route = wayTo(ax, az, x, z, HERO_RADIUS, this.up);
+      const entering = !inside && !this.up && next === 'sleep';
+      const leaving = !!this.passage && !inside;
+      const [fx, fz] = STAIR_FOOT.at;
+      const route = wayTo(leaving ? fx : ax, leaving ? fz : az, entering ? fx : x, entering ? fz : z, HERO_RADIUS, this.up);
       if (route.found) {
+        if (entering || leaving) this.treads ??= new Treads(this.body.gait.legs.measureFeet());
+        if (leaving) this.detour.push(STAIR_FOOT);
         for (const at of route.points.slice(0, -1)) {
           this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
         }
+        if (entering) this.detour.push(STAIR_FOOT);
       } else {
         // A changed room must never send somebody straight through its walls.
         this.present(next !== 'sleep');
@@ -290,7 +298,8 @@ class Walker {
       sentry.route = undefined;
     }
     const stop = this.passage?.target ?? this.detour[0] ?? sentry?.target ?? this.round[this.stop];
-    const crossing = sentry && watch?.usesStairs(sentry);
+    const crossing = sentry ? watch?.usesStairs(sentry) : this.treads && !this.passage &&
+      (this.shift === 'sleep' ? stop.secs === Infinity : stop === STAIR_FOOT);
     if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
@@ -327,7 +336,10 @@ class Walker {
         // (turned towards it first, then off; slowing into the stop; held while the hero's in the way or by them)
         const turned = Math.abs(between(this.facing, way)) < 0.7;
         const steps = crossing && at.z > FRONT.edge - 0.64 && at.z < FRONT_FOOT + 0.58;
-        if (turned && !waits && !blocked) wanted = Math.min(steps ? 0.74 : PACE.walk, 0.12 + left * 2.2);
+        // Maintain a walking pace through intermediate corners. Slow down
+        // for a turn onto the stair, without coming to a stop on the paving.
+        const approach = this.treads && !sentry && !stop.secs ? 0.46 : 0.12;
+        if (turned && !waits && !blocked) wanted = Math.min(steps && sentry ? 0.74 : PACE.walk, approach + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
       this.speed = damp(this.speed, wanted, PACE.ease, dt);
@@ -335,6 +347,9 @@ class Walker {
       if (left > 1e-4) {
         at.x += (dx / left) * step;
         at.z += (dz / left) * step;
+        // Tell the door as the last step lands. Waiting another tick here and
+        // another to start closing left the last arrival outside at curfew.
+        if (this.passage && step === left) this.passage.arrived = true;
       }
       this.goal.x = left > 1e-4 ? (dx / left) * wanted : 0;
       this.goal.z = left > 1e-4 ? (dz / left) * wanted : 0;
@@ -380,8 +395,9 @@ class Walker {
     // still exercise the individual drills without putting them on a timer in play.
     const watching = (this.id === 'guard' || this.id === 'gateSergeant')
       && !(import.meta.env.DEV && body.root.userData.rehearse);
-    const deed = routine.pose(stop, this.stop, this.done, busy && !watching,
-      settled && !talked && !completed && !watching ? stop.deed : 'stand', doing);
+    const gateDuty = watching && this.id === 'gateSergeant';
+    const deed = routine.pose(stop, this.stop, this.done, busy && (!watching || gateDuty),
+      settled && !talked && !completed && !watching ? stop.deed : 'stand', doing, gateDuty);
     if (sentry && watching) doing.nod = sentry.nod;
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
@@ -392,7 +408,8 @@ class Walker {
       const distance = eye ? Math.min(near, Math.hypot(eye.x - at.x, eye.z - at.z)) : 0;
       // Sample only distant limbs. Keep the first pose after a camera turn,
       // task change or approach, even when the sampling ticks coincide.
-      const rate = distance <= 10 ? 0 : !watchInView(body.root.position) ? 8 : distance > 20 ? 20 : 0;
+      const rate = distance <= 10 || crossing || this.passage || !eye ? 0
+        : !watchInView(body.root.position) ? 8 : distance > 20 ? 20 : 0;
       const tick = Math.floor(t * rate + this.poseOffset);
       if (rate && !talked && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
           this.watchRate === rate && this.lastWatchTick === tick) {
@@ -460,7 +477,8 @@ class Walker {
     this.kettle?.reach(body, routine, doing, dt);
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     // The last turn onto the landing can outlast the crossing phase.
-    doing.stair = crossing || at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62 ? this.treads : undefined;
+    doing.stair = crossing || (sentry && (at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62))
+      ? this.treads : undefined;
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);

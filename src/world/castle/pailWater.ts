@@ -1,5 +1,5 @@
 // Coordinates shared by the well fittings and the carrier. The well and yard
-// are static, but the ends of the streams follow the two swinging buckets.
+// are static. Brace the yoke under the taps until both streams have stopped.
 import { PLACES, WATER_STOP } from '../../data/castle';
 import { COURT, within } from '../../data/castlePlan';
 import { type Mesh, type Node, type Quat, Vec3 } from '../../engine/api/index.ts';
@@ -81,21 +81,41 @@ export function emptyWater(root: Node, mats: CastleMats, side: number, bucket: N
 /** A circular jet swept along a falling arc. The leading and trailing edges
  * travel for the fall time rather than switching the whole stream on or off. */
 function jet(root: Node, mats: CastleMats, name: string, radius: number) {
-  const mesh = add(root, shapes.cylinder(0.017, 0.012, 1, 7, 12, true), mats.water);
+  const mesh = add(root, shapes.cylinder(0.021, 0.014, 1, 7, 12, true), mats.fallingWater);
   mesh.name = name;
   mesh.visible = mesh.castShadow = false;
   const { position } = mesh.geometry.attributes;
   const original = position.array.slice();
-  const ring = add(root, shapes.torus(1, 0.035, 5, 20).rotateX(Math.PI / 2), mats.water);
+  const ring = add(root, shapes.torus(1, 0.036, 5, 20).rotateX(Math.PI / 2), mats.waterGlints);
   ring.castShadow = ring.visible = false;
   ring.name = name + ' ripple';
+  const beads = Array.from({ length: 5 }, () => {
+    const bead = add(root, shapes.sphere(0.005, 5, 4), mats.waterGlints);
+    bead.castShadow = bead.visible = false;
+    return bead;
+  });
   return (from: Vec3, to: Vec3, front: number, tail: number, elapsed: number) => {
     mesh.visible = front > tail;
     ring.visible = mesh.visible && front === 1;
     if (ring.visible) {
       const u = elapsed - Math.floor(elapsed), r = 0.012 + radius * u;
-      ring.position.copy(to);
+      ring.position.copy(to).y += 0.002;
       ring.scale.set(r, Math.max(0.001, Math.sin(Math.PI * u) * (1 - tail) * 0.16), r);
+    }
+    // Low ballistic splashes around the impact point, with a staggered return.
+    for (let k = 0; k < beads.length; k++) {
+      const bead = beads[k];
+      bead.visible = ring.visible;
+      if (!bead.visible) continue;
+      const flight = elapsed + 0.37 * k, t = flight - Math.floor(flight);
+      const angle = 2.4 * k + 1.73 * Math.floor(flight);
+      const r = 0.013 + radius * 0.69 * t;
+      bead.position.copy(to);
+      bead.position.x += r * Math.sin(angle);
+      bead.position.z += r * Math.cos(angle);
+      bead.position.y += (0.11 + 0.014 * k) * t * (1 - t);
+      bead.scale.setScalar((1 - tail) * Math.sin(Math.PI * t));
+      bead.scale.y *= 1 + Math.abs(1 - 2 * t);
     }
     if (!mesh.visible) return;
     mesh.position.copy(from);
@@ -104,8 +124,11 @@ function jet(root: Node, mats: CastleMats, name: string, radius: number) {
     for (let i = 0; i < position.count; i++) {
       const u = tail + (front - tail) * (0.5 - original[i * 3 + 1]);
       const dy = drop * (0.28 + 1.44 * u);
-      const r = original[i * 3 + 2] / Math.hypot(run, dy);
-      position.array[i * 3] = original[i * 3];
+      // Narrow as the water accelerates. Small moving changes in radius carry
+      // highlights down the stream without steering it from side to side.
+      const swell = 1 + 0.073 * Math.sin(u * 19 - elapsed * 4) + 0.046 * Math.sin(u * 31 - elapsed * 7);
+      const r = swell * original[i * 3 + 2] / Math.hypot(run, dy);
+      position.array[i * 3] = swell * original[i * 3];
       position.array[i * 3 + 1] = -drop * u * (0.28 + 0.72 * u) + r * run;
       position.array[i * 3 + 2] = run * u + r * dy;
     }
@@ -114,7 +137,8 @@ function jet(root: Node, mats: CastleMats, name: string, radius: number) {
   };
 }
 
-export const filled = (phase: number) => smooth(clamp((phase - 0.15) / 0.69, 0, 1));
+// The last drops run off the rim after the body of the stream has landed.
+export const filled = (phase: number) => clamp((phase - 0.15) / 0.67, 0, 1);
 
 export function drawWater(root: Node, mats: CastleMats, side: number, water: Node) {
   const pour = jet(root, mats, 'well stream', 0.056);

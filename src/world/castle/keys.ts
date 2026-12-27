@@ -22,6 +22,7 @@ export class BeltCheck {
   private pinch = 0;
   private reach = 0;
   private coin = false;
+  private tilt = 0;
 
   constructor(body: Body) {
     this.ring = body.j.hips.getObjectByName('warded keys')!;
@@ -49,6 +50,19 @@ export class BeltCheck {
     at.y += edge + 0.265 * lift;
     at.x *= 1 - 0.24 * lift;
     at.z += 0.235 * lift + 0.048 * Math.sin(lift * Math.PI);
+    if (this.token) {
+      // Clear the buckle before lifting. The ring hangs clear of the breastplate,
+      // the smaller token comes closer, with a short sweep across the sight line.
+      const arc = Math.sin(Math.PI * this.reach);
+      const study = ease((u - 0.38) / 0.24);
+      // Tip the face of the token towards him. The keys trail the lifting hand
+      // and swing back below the pinch as the hand comes to rest.
+      this.tilt = this.coin ? (0.26 + 0.28 * study) * lift
+        : 0.11 * Math.sin(2 * Math.PI * lift) * (u < 0.5 ? 1 : -1);
+      at.x += lift * (0.065 * study - 0.035);
+      at.y += lift * (this.coin ? 0.045 : 0.015) + 0.012 * arc;
+      at.z += 0.06 * lift + 0.10 * arc;
+    }
     const tilt = 0.68 - 0.87 * lift;
     const c = Math.cos(tilt), s = Math.sin(tilt);
     direction.set(0, -s, c).transformDirection(body.root.matrixWorld);
@@ -60,12 +74,16 @@ export class BeltCheck {
     if (this.token) doing.right = wrist;
     else doing.left = wrist;
     doing.gripped = this.pinch > 0.5;
-    doing.look = body.root.localToWorld(at);
+    if (this.token && doing.look) doing.look.lerp(body.root.localToWorld(at), ease(step / 0.09));
+    else doing.look = body.root.localToWorld(at);
   }
 
   fasten(body: Body): void {
     this.ring.position.copy(this.hook);
-    if (this.token) this.token.position.copy(this.clasp!);
+    if (this.token) {
+      this.token.position.copy(this.clasp!);
+      this.token.rotation.x = this.ring.rotation.x = 0;
+    }
     if (!this.reach) return;
     const hand = this.token ? body.hands.R : body.hands.L;
     this.before.copy(hand.vis.quaternion);
@@ -75,7 +93,8 @@ export class BeltCheck {
     const object = this.coin ? this.token! : this.ring;
     hand.vis.localToWorld(this.at.set(grip.x * hand.s, grip.y, grip.z));
     body.j.hips.worldToLocal(this.at);
-    this.at.y -= this.coin ? 0.016 : 0.035;
+    if (this.token) object.rotation.x = this.tilt;
+    this.at.sub(this.offset.set(0, this.coin ? 0.016 : 0.035, 0).applyQuaternion(object.quaternion));
     object.position.lerp(this.at, this.pinch);
   }
 }

@@ -38,6 +38,7 @@ function difference(a: Track, b?: Track): number {
   return peak;
 }
 
+/** Compare signals in body space and measure arm clearance. */
 export class Gestures {
   private readonly tracks = new Map<string, Track>();
   private readonly joints = new Map<Node, Node[]>();
@@ -99,7 +100,9 @@ export class Gestures {
       joints = ['left wrist', 'right wrist', 'head pivot'].map(name => node.getObjectByName(name)!);
       this.joints.set(node, joints);
     }
-    if (k > 1 && k < 9 && (node.name === 'castle guard' || node.name === 'castle gateSergeant')) {
+    // Only a raised signal arm must be bent. Joss leaves his free hand at his side during a belt check.
+    if (k > 1 && k < 9 && (node.name === 'castle guard' ||
+        (node.name === 'castle gateSergeant' && node.userData.action !== 'inspect'))) {
       const shoulder = node.getObjectByName('left shoulder')!;
       const reach = shoulder.getWorldPosition(new Vec3()).distanceTo(joints[0].getWorldPosition(new Vec3()));
       if (reach > 0.472) throw new Error(task + ' extends the left arm ' + reach.toFixed(3) + ' m');

@@ -43,7 +43,10 @@ function forge(node: Node) {
       shoe.getWorldPosition(centre);
       gap = Math.max(gap, tip.distanceTo(centre));
       const step = last.lengthSq() ? last.distanceTo(centre) : 0;
-      if (step > jump) { jump = step; when = G.time.toFixed(2); }
+      if (step > jump) {
+        jump = step;
+        when = G.time.toFixed(2);
+      }
       last.copy(centre);
       if (node.userData.action === 'temper') {
         shoe.localToWorld(toe.set(-0.05, 0, 0.102));
@@ -81,13 +84,17 @@ function forge(node: Node) {
         off = distance;
         node.worldToLocal(toe);
         node.worldToLocal(face);
-        worst = `at ${G.time.toFixed(2)}, xz ${face.x.toFixed(3)},${face.z.toFixed(3)} vs ${toe.x.toFixed(3)},${toe.z.toFixed(3)}`;
+        worst = `at ${G.time.toFixed(2)}, xz ${face.x.toFixed(3)},${face.z.toFixed(3)} vs ${toe.x.toFixed(3)},${
+          toe.z.toFixed(3)}`;
       }
     },
     report(measured: string[], faults: string[]) {
-      measured.push(`Forge hidden ${hidden}, grips ${loose.toFixed(4)}, jaws ${gap.toFixed(4)}, step ${jump.toFixed(3)} at ${when}`);
-      measured.push(`Forge blows ${impacts}, anvil offset ${miss.toFixed(3)}, head ${bottom.toFixed(3)}, shoe ${low.toFixed(3)}–${high.toFixed(3)}`);
-      measured.push(`Forge face down ${down.toFixed(3)}, iron gap ${near.toFixed(4)} to ${far.toFixed(4)}, toe offset ${off.toFixed(3)} ${worst}`);
+      measured.push(`Forge hidden ${hidden}, grips ${loose.toFixed(4)}, jaws ${gap.toFixed(4)}, step ${
+        jump.toFixed(3)} at ${when}`);
+      measured.push(`Forge blows ${impacts}, anvil offset ${miss.toFixed(3)}, head ${bottom.toFixed(3)}, shoe ${
+        low.toFixed(3)}–${high.toFixed(3)}`);
+      measured.push(`Forge face down ${down.toFixed(3)}, iron gap ${near.toFixed(4)} to ${far.toFixed(
+        4)}, toe offset ${off.toFixed(3)} ${worst}`);
       measured.push(`Forge heated ${heated} frames, height ${coal.toFixed(3)}`);
       if (heated < 36 || coal < 1) faults.push('Missed the coals or struck the hearth');
       if (hidden || loose > 0.002 || gap > 0.006 || jump > 0.1) faults.push('Hidden or loose forge tools');
@@ -125,7 +132,10 @@ function shears(node: Node) {
         const hand = fists[i];
         blade.worldToLocal(hand.vis.localToWorld(fistAxisLocal(hand, 0.014, at)));
         const gap = Math.hypot(at.x, at.y);
-        if (gap > off) { off = gap; peak = G.time.toFixed(2); }
+        if (gap > off) {
+          off = gap;
+          peak = G.time.toFixed(2);
+        }
         low = Math.min(low, -at.z);
         high = Math.max(high, -at.z);
       }
@@ -166,20 +176,24 @@ function shears(node: Node) {
       aperture.max = Math.max(aperture.max, blades[1].rotation.y);
     },
     report(measured: string[], faults: string[]) {
-      if (cuts.size !== 6 || [...cuts.values()].filter(c => c.rose).length !== 3) faults.push('Missing a hedge or arch cut');
+      if (cuts.size !== 6
+        || [...cuts.values()].filter(c => c.rose).length !== 3) faults.push('Missing a hedge or arch cut');
       measured.push('Lattice head, chest, wrists ' + clear.map(v => v.toFixed(3)) + ' edge ' + gap.toFixed(3));
       if (clear[0] < 0.42 || clear[1] < 0.4 || Math.min(clear[2], clear[3]) < 0.26 || gap < 0.04)
         faults.push('Gardener or shears inside the lattice');
       for (const [task, c] of cuts) {
-        measured.push(`Shears ${task} ×${c.n}, above ${c.min.toFixed(3)} to ${c.max.toFixed(3)}, offset ${c.offset.toFixed(3)}`);
+        measured.push(`Shears ${task} ×${c.n}, above ${c.min.toFixed(3)} to ${c.max.toFixed(3)}, offset ${
+          c.offset.toFixed(3)}`);
         // The tips run a further 55 mm beyond this station. Allow for the
         // shoots standing above and out from the trimmed core (garden.ts).
         const missed = c.rose ? c.min < 0.85 || c.max > 1.32 || c.offset > 0.215
           : c.min < 0.036 || c.max > 0.098 || c.offset > EDGING.thick / 2 + 0.025;
         if (missed) faults.push('Shears missed ' + task);
       }
-      for (const [action, { min, max }] of apertures) measured.push(`Shears ${action} ${min.toFixed(3)}–${max.toFixed(3)}`);
-      measured.push(`Shears off ${off.toFixed(4)} at ${peak}, along ${low.toFixed(3)}–${high.toFixed(3)}, angle ${closed.toFixed(3)}–${open.toFixed(3)}`);
+      for (const [action, { min,
+        max }] of apertures) measured.push(`Shears ${action} ${min.toFixed(3)}–${max.toFixed(3)}`);
+      measured.push(`Shears off ${off.toFixed(4)} at ${peak}, along ${low.toFixed(3)}–${high.toFixed(
+        3)}, angle ${closed.toFixed(3)}–${open.toFixed(3)}`);
       if (!(off < 0.004 && low >= 0.17 && high <= 0.19 && closed >= 0.3 && open <= 1.1 && open - closed > 0.25))
         faults.push('Shears slipped or never cut');
     },
@@ -218,12 +232,15 @@ function campPot(cook: Node, ladle: Node) {
       }
     },
     report(measured: string[], faults: string[]) {
-      measured.push(`Camp ladle held ${held}, parked ${parked}, gap ${gap.toFixed(4)}, travel ${travel.toFixed(3)}, rise ${rise.toFixed(3)}, step ${step.toFixed(3)}, faults ${broken}`);
-      if (broken || held < 60 || parked < 100 || gap > 0.008 || travel < 0.09 || rise < 0.032 || step > 0.065) faults.push('Camp ladle');
+      measured.push(`Camp ladle held ${held}, parked ${parked}, gap ${gap.toFixed(4)}, travel ${travel.toFixed(
+        3)}, rise ${rise.toFixed(3)}, step ${step.toFixed(3)}, faults ${broken}`);
+      if (broken || held < 60 || parked < 100 || gap > 0.008 || travel < 0.09 || rise < 0.032
+        || step > 0.065) faults.push('Camp ladle');
     },
   };
 }
 
+/** Run selected workers at the requested frame rate without scenery. */
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
   if (names[0] === hz + 'hz') names = names.slice(1);
@@ -236,7 +253,8 @@ export async function workshop(names: string[]) {
   const halt = names.length === 1 && /^halt[1-7]?$/.test(names[0]);
   const stoppedAt = halt ? Number(names[0].slice(4)) || 4 : 0;
   const stopZ = FRONT.edge + (stoppedAt - 1) * FRONT.going + 0.25;
-  const roles = halt ? ['watch'] : names.length ? names : workers;
+  const duty = names.length === 1 && names[0] === 'gate';
+  const roles = halt ? ['watch'] : duty ? ['gateSergeant'] : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
   G.scene = new World();
@@ -259,18 +277,22 @@ export async function workshop(names: string[]) {
   const water = roles.includes('carrier') ? waterRound(group.getObjectByName('castle carrier')!) : null;
   const cutting = roles.includes('gardener') ? shears(group.getObjectByName('castle gardener')!) : null;
   const striking = roles.includes('smith') ? forge(group.getObjectByName('castle smith')!) : null;
-  const pot = roles.includes('cook') ? campPot(group.getObjectByName('castle cook')!, group.getObjectByName('cook ladle')!) : null;
+  const pot = roles.includes('cook') ? campPot(group.getObjectByName('castle cook')!,
+    group.getObjectByName('cook ladle')!) : null;
   const guards = group.children.filter(n => n.name === 'castle guard');
   if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
-  const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(), planted: [false, false] }));
+  const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(),
+    planted: [false, false] }));
   let stop = 0, waits = 0, raised = 0, samples = 0;
   const atBoot = new Vec3(), waiting = new Vec3();
   const seen = new Set<Node>();
   const actors = roles.filter(id => id !== 'watch').map(id => {
     const node = group.getObjectByName('castle ' + id)!;
-    node.userData.rehearse = true;
+    node.userData.rehearse = !duty;
     return { id, node, movement: transitions(node), tasks: new Set<string>() };
   });
+  let leftHigh = 0, rightHigh = 0;
+  const wrist = new Vec3();
   for (let frame = 1; frame <= (actors.length ? 150 : 110) * hz; frame++) {
     G.time = frame / hz;
     company.update(1 / hz, G.time);
@@ -309,13 +331,19 @@ export async function workshop(names: string[]) {
         const f = gait.legs.feet[i], planted = f.state === 'plant';
         if (planted && !guard.planted[i] && f.P.z >= FRONT.edge && f.P.z <= FRONT_FOOT) {
           const at = (i ? j.ankleR : j.ankleL).getWorldPosition(new Vec3());
-          measured.push(`Tread ${guard.node.userData.post} ${i} at ${G.time.toFixed(2)}, planned z ${f.P.z.toFixed(2)}, ankle z ${at.z.toFixed(2)}, y ${at.y.toFixed(2)}`);
+          measured.push(`Tread ${guard.node.userData.post} ${i} at ${G.time.toFixed(2)}, planned z ${
+            f.P.z.toFixed(2)}, ankle z ${at.z.toFixed(2)}, y ${at.y.toFixed(2)}`);
         }
         guard.planted[i] = planted;
       }
     }
     for (const actor of actors) {
       const task = actor.node.userData.task;
+      if (duty) {
+        const { j } = actor.node.userData.motionRig as Body;
+        leftHigh = Math.max(leftHigh, actor.node.worldToLocal(j.handL.getWorldPosition(wrist)).y);
+        rightHigh = Math.max(rightHigh, actor.node.worldToLocal(j.handR.getWorldPosition(wrist)).y);
+      }
       if (task && !actor.tasks.has(task)) {
         measured.push(`${G.time.toFixed(2)} s  ${actor.id}  ${task}`);
         actor.tasks.add(task);
@@ -329,14 +357,22 @@ export async function workshop(names: string[]) {
   water?.report(measured, faults);
   if (watch) {
     for (const guard of routes) guard.movement.report(measured, faults);
-    if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push('Missed change of watch');
+    if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push(
+      'Missed change of watch');
     if (halt) {
-      measured.push(`Stair waits ${waits} on step ${stoppedAt}, settled frames ${samples}, clearance ${raised.toFixed(4)} m`);
+      measured.push(`Stair waits ${waits} on step ${stoppedAt}, settled frames ${samples}, clearance ${
+        raised.toFixed(4)} m`);
       if (waits !== 2 || samples < hz || raised > 0.012) faults.push('Suspended foot on blocked stair');
     }
   }
   for (const actor of actors) {
-    if (actor.tasks.size < 10) faults.push('Incomplete work for ' + actor.id + ': ' + actor.tasks.size);
+    if (duty) {
+      measured.push(`Gate wrist heights L ${leftHigh.toFixed(3)} R ${rightHigh.toFixed(3)} m`);
+      if (actor.tasks.size !== 2 || !actor.tasks.has('Check the gate ring')
+        || !actor.tasks.has('Inspect the brass token'))
+        faults.push('Unexpected gate duties ' + [...actor.tasks].join(', '));
+      if (!(leftHigh < 1.1 && rightHigh < 1.46 && rightHigh > 1.2)) faults.push('Unnatural arm lift at gate');
+    } else if (actor.tasks.size < 10) faults.push('Incomplete work for ' + actor.id + ': ' + actor.tasks.size);
     actor.movement.report(measured, faults);
   }
   return { measured, faults };

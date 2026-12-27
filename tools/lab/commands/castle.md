@@ -7,6 +7,8 @@ Use `--entry` to stop after checking the speakers inside the keep. Add `--key` t
 The first gap includes browser delivery of touch or KeyE, also timed separately.
 Keep E down in the frame input until the matching browser keyup.
 The two furnishing counts show how many placements actually used worker geometry on each floor.
+Use `--furniture` to check the bed and chair approaches on both floors without walking through the ward.
+The full route also measures hip extension on the courtyard run and the stop at the keep door.
 Zero means the page built them locally. Check the full route for beds and chairs after changing these.
 The hold gaps end at the start of its last tick. Check the tick times and press through first frame too.
 First walk reports mean CPU, update, render, arena and player time over the first five seconds

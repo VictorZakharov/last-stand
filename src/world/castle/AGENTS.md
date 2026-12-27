@@ -345,7 +345,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `kettle.ts` works from the soup back to the wrist in both kitchens. Each ladle stays on its own rim between jobs. Ease the palm into its grip before moving the scoop, and unwind the palm as the fingers open. In the yard the bail runs across the middle, so stir on its near side.
   The ward's tripod and ladle are separate. At the old stop 1.30 m from the keep pot the spoon never
   reached the soup. The right hand comes back to the belt when the other reaches for salt.
-- `keys.ts` takes Nell’s and Isolde’s left hand to the ring and Joss’s right to his belt. Fit the fingertips before lifting the ring and keep it in the pinch until it returns to the hook. Use `PalmTurn` at a change of task where the forearm rolls over and a newly posed hand could flip in a frame.
+- `keys.ts`: Nell and Isolde pinch left, Joss right. Rotate about the pinch from hook to return.
+  Inspect one item per stop, free arm down. `PalmTurn` eases wrist rolls across tasks.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
 - `linen.ts` takes the hands to the turning hem in the linen passage. Leave the near edge hanging over the rim
@@ -519,7 +520,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `towers.ts`: an open tower is stood on, from the steps on the walk outside it; a roofed one (`ROOFED`) is walked round.
 - `treads.ts` fits the relief's steps to the actual stone edges. Keep the route straight until the foot
   of the flight. The yard grid interpolates between stones, leaving the outgoing guard standing in air.
-  Only the day relief crosses the flight. The night watch turns on the landing.
+  Night guards turn on the landing. Staff turn at STAIR_FOOT. Follow the pitch with the hips
+  to avoid a 20 cm jump per riser.
   When blocked, lower the swinging boot onto its nearest stone before easing back into the stride.
   Let the boot rise before it moves across a tread. Keep the top landing on the original timing
   while weight transfers from the level walk, or the right boot slides back at 24 Hz.
@@ -528,6 +530,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.
+- `walkPath.ts`: stamp obstacles first. Test walls on visited cells. `Wall.clearInterior` uses the shortest
+  chord minus padded boxes. Close the outer row. Check both neighbours even on diagonal shortcuts.
+  Compare costs at grid precision to avoid requeueing equivalent diagonals.
 - `wardFloors.ts`, `wardPrep.worker.ts`: run the marble recipe near the arch, the two floors only when the ward
   is requested. Start the grids with the chunk and keep them by worker hash. Transfer their buffers. Keep the page recipes for a refused worker and the studio's synchronous build.
   Bake both slope grids before transfer, including on a cache hit. Deriving them on entry cost 15 ms in one frame.

@@ -5,7 +5,7 @@ import { fistAxisLocal } from '../../src/entities/models/hands';
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
 import { supperSpot } from '../../src/data/castleHours';
-import { COURT, FRONT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
+import { COURT, FRONT, FRONT_FOOT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { INSIDE, KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { holdHour } from '../../src/game/clock';
 import { HERO_RADIUS } from '../../src/data/balance';
@@ -118,8 +118,10 @@ function relief(room: Room, guards: Node[], faults: string[], measured: string[]
         Math.sin(relief.rotation.y) > 0.84 && Math.sin(pair[1].rotation.y) < -0.84) together++;
     for (const [i, n] of all.entries()) {
       const p = n.position;
-      if (!n.visible || n.userData.task || pair[0].position.distanceTo(west) > 0.001) throw new Error('Lost sentry on landing');
-      if (!room.obstacles.some(o => o.moves && o.x === p.x && o.z === p.z)) throw new Error('Detached sentry collision');
+      if (!n.visible || n.userData.task
+        || pair[0].position.distanceTo(west) > 0.001) throw new Error('Lost sentry on landing');
+      if (!room.obstacles.some(o => o.moves && o.x === p.x
+        && o.z === p.z)) throw new Error('Detached sentry collision');
       if (!obstacle && !stands(p.x, p.z, 0.3, false)) obstacle = p.x.toFixed(2) + ',' + p.z.toFixed(2);
       travel = Math.max(travel, Math.hypot(last[i].x - p.x, last[i].z - p.z));
       rise = Math.max(rise, Math.abs(last[i].y - p.y));
@@ -143,7 +145,8 @@ function relief(room: Room, guards: Node[], faults: string[], measured: string[]
     + ', grip ' + lowGrip.toFixed(3) + ' to ' + highGrip.toFixed(3));
   if (lowest < -0.005 || highGrip - lowGrip > 0.04) faults.push('Spear dragged or slid through fist');
   if (relief.position.distanceTo(east) > 0.001 || pair[1].position.distanceTo(gate) > 0.001
-    || !(apart > 0.65 && shaft > 0.4 && travel <= STEP && rise <= STEP && together >= 30)) faults.push('Incomplete or unsafe relief');
+    || !(apart > 0.65 && shaft > 0.4 && travel <= STEP && rise <= STEP
+      && together >= 30)) faults.push('Incomplete or unsafe relief');
   measured.push('Keep relief, minimum separation ' + apart.toFixed(3) + ' m, spear to partner ' + shaft.toFixed(3)
     + ' m, facing each other ' + (together * STEP).toFixed(2) + ' s, largest step ' + travel.toFixed(3) + ' m');
   return [pair[0], relief];
@@ -212,11 +215,15 @@ function gardenRoute(measured: string[]): void {
 /** Follow the same six speakers through curfew and the morning rush, including the
  * time spent waiting for relief. A visibility change is safe only behind shut leaves. */
 function staffPassage(room: Room, speakers: readonly { id: string }[], faults: string[]) {
+  let rise = 0, samples = 0, sink = 0, high = 0;
+  const sole = new Vec3();
   const hinge = room.group.getObjectByName('keep west hinge')!;
   const z = hinge.getWorldPosition(new Vec3()).z;
   const staff = speakers.map(({ id }) => {
     const node = room.group.getObjectByName('castle ' + id)!;
-    return { node, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
+    const { ankleL, ankleR } = node.userData.motionRig.j;
+    const feet = [ankleL, ankleR];
+    return { node, feet, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
   });
   return {
     observe(dt = STEP) {
@@ -224,8 +231,20 @@ function staffPassage(room: Room, speakers: readonly { id: string }[], faults: s
         const { node, visible, last } = person;
         const here = node.position.z;
         if (node.visible !== visible) {
-          if (here > z - 1.4 || hinge.rotation.y > 0.001) faults.push(node.name + ' appeared or vanished outside at ' + here);
+          if (here > z - 1.4 || hinge.rotation.y > 0.001) faults.push(node.name
+            + ' appeared or vanished outside at ' + here);
         } else if (visible) {
+          if (Math.abs(node.position.x) < FRONT.half && here > FRONT.edge && here < FRONT_FOOT && dt > 0) {
+            samples++;
+            rise = Math.max(rise, Math.abs(node.position.y - last.y) / dt);
+            let low = Infinity;
+            for (const foot of person.feet) {
+              foot.localToWorld(sole.set(0, -0.034, 0));
+              low = Math.min(low, sole.y - groundAt(sole.x, sole.z));
+            }
+            sink = Math.max(sink, -low);
+            high = Math.max(high, low);
+          }
           if (Math.hypot(here - last.z, node.position.x - last.x) > dt + 1e-5) {
             const spot = (p: Vec3) => p.x.toFixed(2) + ',' + p.z.toFixed(2);
             faults.push(node.name + ' jumped on shift change from ' + spot(last) + ' to ' + spot(node.position));
@@ -245,12 +264,16 @@ function staffPassage(room: Room, speakers: readonly { id: string }[], faults: s
         if (person.out !== 1 || person.back !== 1) faults.push('Missed staff passage ' + person.node.name);
       }
       measured.push(staff.length + ' workers through the doors once in each direction');
+      measured.push(`Staff stair frames ${samples}, rise ${rise.toFixed(3)} m/s, sink ${sink.toFixed(
+        3)} m, air ${high.toFixed(3)} m`);
+      if (!samples || rise > 0.5 || sink > 0.015 || high > 0.02) faults.push('Uneven staff stair contact');
     },
   };
 }
 
 /** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
-function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[], faults: string[], measured: string[]): void {
+function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[], faults: string[],
+  measured: string[]): void {
   const everyone: Node[] = [];
   room.group.traverse((node) => {
     if (node.name.startsWith('castle ')) everyone.push(node);
@@ -274,7 +297,13 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
       room.update(0.25, G.time);
       staff?.observe(0.25);
     }
-    if (landing && room.group.getObjectByName('keep west hinge')!.rotation.y !== 0) throw new Error('Open door at ' + hour);
+    if (landing && room.group.getObjectByName('keep west hinge')!.rotation.y !== 0) {
+      faults.push('Open door at ' + hour);
+      for (const { id } of speakers) {
+        const n = room.group.getObjectByName('castle ' + id)!;
+        if (n.visible) measured.push('Still outside ' + id + ' ' + n.position.toArray().join(','));
+      }
+    }
     if (!inside && (hour === 18.25 || hour < 6)) {
       const distance = room.group.getObjectByName('Needle')!.position.distanceTo(block);
       if (distance > 0.002) faults.push('Needle off her block at ' + hour);
@@ -287,7 +316,8 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
       const present = room.group.getObjectByName('castle ' + id)!.visible;
       if (present !== (hour >= 11) || present !== FOLK_THERE.has(id as never)) faults.push(id + ' at ' + hour);
     }
-    measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk, first tick ${transition.toFixed(1)} ms`);
+    measured.push(`Hour ${hour}, ${watch} on watch, ${FOLK_THERE.size} awake to talk, first tick ${
+      transition.toFixed(1)} ms`);
   }
   watchesShared(out, guards.length, faults);
   staff?.check(measured);
@@ -317,6 +347,9 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const watch: Node[] = [];
   room.group.traverse(node => {
     if (node.name === 'castle guard' || node.name === 'castle gateSergeant') watch.push(node);
+    // Measure every worker as seen close up. A stationary studio camera leaves
+    // most of the ward on the 8 Hz distant update while we sample it at 30 Hz.
+    else if (node.userData.motionRig) node.userData.rehearse = true;
   });
   const fixed = watch.filter(node => node.name === 'castle guard' && node.userData.post !== 2)
     .map(node => ({ node, resting: named('left wrist', node), at: node.position.clone() }));
@@ -400,7 +433,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       record('linen corner height', linen!.localToWorld(new Vec3(0.26, 0, 0)).y);
       record('dough height', dough!.localToWorld(new Vec3(0, 0.17, 0)).y);
       const bowl = ladle.localToWorld(new Vec3(0, 0.61, 0));
-      if (Math.abs(bowl.x + INSIDE.x - 0.95) > 0.03 || Math.abs(bowl.y - 0.943) > 0.002) faults.push('Ladle left the pot during kneading');
+      if (Math.abs(bowl.x + INSIDE.x - 0.95) > 0.03 || Math.abs(bowl.y
+        - 0.943) > 0.002) faults.push('Ladle left the pot during kneading');
     } else {
       for (let k = 0; k < 2; k++) {
         const soles = boots[k].map(ankle => ankle.localToWorld(new Vec3(0, -0.034, 0)));
@@ -443,7 +477,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (!values.length || !within) faults.push('Out of range or still: ' + name);
   }
   range('spear foot', -0.005, 0.005);
-  measured.push(fixed.length + ' fixed posts, maximum wrist height ' + raised.toFixed(3) + ' m, shift ' + moved.toFixed(3) + ' m');
+  measured.push(fixed.length + ' fixed posts, maximum wrist height ' + raised.toFixed(3) + ' m, shift '
+    + moved.toFixed(3) + ' m');
   if (!(raised > 0.75 && raised < 0.98 && moved < 0.001)) faults.push('Guard left the resting stance');
   range('nib height', 0.91, 1.04, 0.025);
   range('nib across', inside ? 11.12 : 0.13, inside ? 11.68 : 0.63, 0.08);
@@ -500,7 +535,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     assigned.add(node);
     if (inside && round.length > 1) {
       const { gap, leg, x, z } = freeSpace(round, upper, room.obstacles);
-      const run = `Round ${upper ? 'upper' : 'lower'} ${id}, leg ${leg + 1}, clearance ${gap.toFixed(3)} at ${x.toFixed(2)},${z.toFixed(2)}`;
+      const run = `Round ${upper ? 'upper' : 'lower'} ${id}, leg ${leg
+        + 1}, clearance ${gap.toFixed(3)} at ${x.toFixed(2)},${z.toFixed(2)}`;
       measured.push(run);
       if (gap < 0.23) faults.push(run);
     }
@@ -535,7 +571,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   const desk = named(inside ? 'castle chronicler' : 'castle castellan');
   const orders = inside ? null : paperwork(room.group);
   const hawking = inside ? null : falconry(room.group);
-  const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh, named('ledger ink') as Mesh);
+  const writing = inside && ledger(desk, pen, named('riders register'), named('riders volume') as Mesh,
+    named('ledger ink') as Mesh);
   const sheet = named('turning leaf', desk);
   const work = inside ? named('castle cook') : named('castle stablehand');
   const roller = inside ? named('rolling pin') : null;
@@ -595,8 +632,14 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         lowest = Math.min(lowest, point.y);
         highest = Math.max(highest, point.y);
         const immersed = ladle.visible && radius < 0.23 && point.y > 0.88 && point.y < 1.01;
-        if (action === 'stir') { kettle++; if (immersed) broth.stir++; }
-        else { tasting++; if (immersed) broth.sample++; }
+        if (action === 'stir') {
+          kettle++;
+          if (immersed) broth.stir++;
+        }
+        else {
+          tasting++;
+          if (immersed) broth.sample++;
+        }
       }
       if (desk.userData.action === 'dip') {
         pen.localToWorld(point.set(0, 0.16, 0));
@@ -606,10 +649,12 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         rolled++;
         record('roller height', roller!.getWorldPosition(point).y);
       }
-      if (action === 'flour' && work.userData.phase > 0.3 && dough!.scale.y < 0.497) incorrect.add('Flour compressing dough');
+      if (action === 'flour' && work.userData.phase > 0.3
+        && dough!.scale.y < 0.497) incorrect.add('Flour compressing dough');
       const bowl = ladle.localToWorld(point.set(0, 0.61, 0));
       if (action !== 'stir' && action !== 'sample') {
-        if (Math.abs(bowl.y - 0.943) > 0.002 || Math.abs(bowl.x + INSIDE.x - 0.95) > 0.03) incorrect.add('Ladle away from rim between jobs');
+        if (Math.abs(bowl.y - 0.943) > 0.002 || Math.abs(bowl.x + INSIDE.x
+          - 0.95) > 0.03) incorrect.add('Ladle away from rim between jobs');
         if (action === 'fan' || action === 'season') {
           for (const hand of work.userData.bakerHands) {
             for (let n = 0; n <= 4; n++) {
@@ -617,7 +662,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
               const dist = Math.hypot(point.x, point.z, Math.max(0, -0.095 - point.y, point.y - 0.56)) - 0.013 - 0.042;
               if (dist < freeHand) {
                 freeHand = dist;
-                nearestHand = (hand.s === 1 ? 'left' : 'right') + ' ' + action + ' at ' + work.userData.phase.toFixed(2);
+                nearestHand = (hand.s === 1 ? 'left' : 'right') + ' ' + action + ' at '
+                  + work.userData.phase.toFixed(2);
               }
             }
           }
@@ -628,7 +674,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         // An oblique shaft makes a wider section through the plane of the rim.
         const projected = 0.013 * bowl.distanceTo(grip) / (grip.y - bowl.y);
         const crossing = bowl.lerp(grip, (1.068 - bowl.y) / (grip.y - bowl.y));
-        rim = Math.min(rim, 0.325 - Math.hypot(crossing.x + INSIDE.x - 0.95, crossing.z - KEEP_PLACES.oven[1]) - projected);
+        rim = Math.min(rim, 0.325 - Math.hypot(crossing.x + INSIDE.x - 0.95, crossing.z - KEEP_PLACES.oven[1])
+          - projected);
         hand.vis.localToWorld(fistAxisLocal(hand, 0.013 / work.scale.x, point));
         gripGap = Math.max(gripGap, point.distanceTo(grip));
       }
@@ -637,7 +684,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         // The belt moves with his pelvis as his knees flex and his weight shifts.
         const { hips, P } = bram!.userData.motionRig.j;
         const hanging = hips.worldToLocal(cloth!.getWorldPosition(point));
-        if (!cloth!.visible || hanging.distanceTo(target.set(-0.186, 0.98 - P.hipY, 0.157)) > 0.001) incorrect.add('Cloth missing from belt');
+        if (!cloth!.visible || hanging.distanceTo(target.set(-0.186, 0.98 - P.hipY,
+          0.157)) > 0.001) incorrect.add('Cloth missing from belt');
       }
     } else {
       grooming!.sample();
@@ -651,7 +699,8 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
       lift = Math.max(lift, shoe!.getWorldPosition(point).y - 0.855);
       water!.sample();
     }
-    if (frame === 240 && page && start && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
+    if (frame === 240 && page && start
+      && page.position.distanceTo(start) < 0.5) faults.push('Gallery page never set off');
     for (const track of tracks) track.sample(G.time);
     for (const [node, seen] of tasks) {
       const name = node.userData.task;
@@ -706,11 +755,14 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');
     if (!(dip < 0.012)) faults.push('Missed inkwell');
     if (rolled < 20) faults.push('Roller missing');
-    measured.push(`Kettle stir ${broth.stir}/${kettle}, skim ${broth.sample}/${tasting}, reach ${farthest.toFixed(3)}, height ${lowest.toFixed(3)} to ${highest.toFixed(3)} m`);
-    if (!kettle || broth.stir !== kettle || !tasting || broth.sample !== tasting) faults.push('Ladle missed the keep pot');
+    measured.push(`Kettle stir ${broth.stir}/${kettle}, skim ${broth.sample}/${tasting}, reach ${
+      farthest.toFixed(3)}, height ${lowest.toFixed(3)} to ${highest.toFixed(3)} m`);
+    if (!kettle || broth.stir !== kettle || !tasting
+      || broth.sample !== tasting) faults.push('Ladle missed the keep pot');
     measured.push(`Kettle grip gap ${gripGap.toFixed(3)} m, rim clearance ${rim.toFixed(3)} m`);
     measured.push(`Kettle hand clearance ${freeHand.toFixed(3)} m, ${nearestHand}`);
-    measured.push(`Kettle salt ${scooped} reached (${nearestSalt.toFixed(3)} m), ${sprinkled} landed, radius ${reachSalt.toFixed(3)} m`);
+    measured.push(`Kettle salt ${scooped} reached (${nearestSalt.toFixed(3)} m), ${sprinkled} landed, radius ${
+      reachSalt.toFixed(3)} m`);
     if (scooped < 8 || sprinkled < 40 || reachSalt > 0.28) faults.push('Missed salt or pot');
     if (!(freeHand >= 0 && isFinite(freeHand))) faults.push('Hand through ladle');
     if (gripGap > 0.012 || rim < 0) faults.push('Kettle grip or rim');
@@ -742,14 +794,16 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   if (!inside && contacts.size !== 10) faults.push('Only ' + contacts.size + ' distinct strikes reached a shield');
   measured.push(`${tasks.size} people, ${unique.size} tasks over ${ROUND} s, ${contacts.size} sparring contacts`);
-  for (const node of watch) delete node.userData.rehearse;
+  room.group.traverse(node => { if (node.userData.motionRig) delete node.userData.rehearse; });
   if (inside) {
     // Catch the baker at closing time while he still has both hands on the roller.
-    for (let n = 0; n < 240 && !(work.userData.action === 'roll' && work.userData.phase > 0.3 && work.userData.phase < 0.6); n++) run(0.25);
+    for (let n = 0; n < 240 && !(work.userData.action === 'roll' && work.userData.phase > 0.3
+      && work.userData.phase < 0.6); n++) run(0.25);
     if (work.userData.action !== 'roll' || roller!.position.y < 1) faults.push('Missed final roll');
     holdHour(21.51);
     for (let n = 0; n < 180; n++) run(STEP);
-    if (Math.abs(roller!.position.y - 0.74) > 0.001 || work.userData.action === 'roll') faults.push('Roller abandoned at closing time');
+    if (Math.abs(roller!.position.y - 0.74) > 0.001
+      || work.userData.action === 'roll') faults.push('Roller abandoned at closing time');
   }
   shifts(room, inside, speakers, faults, measured);
   return { measured, faults };

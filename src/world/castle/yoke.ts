@@ -4,7 +4,7 @@ import { type Mesh, Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { hold, seatHeld } from '../../entities/models/hands';
 import { reachArm } from '../../entities/models/rig';
-import { damp } from '../../util';
+import { clamp, damp, smooth } from '../../util';
 import type { Carry } from './acts';
 import type { Body } from './folk';
 import { add } from './kit';
@@ -91,6 +91,8 @@ export function yoke(body: Body, mats: CastleMats): Carry {
   const across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
   const level = new Quat(), swung = new Quat();
   const swing = new Node();
+  const steady = new Vec3(), upright = new Quat();
+  let tilt = 0;
   const { j } = body;
   const fists = [body.hands.L, body.hands.R].map((hand) => {
     const palm = new Node();
@@ -100,8 +102,19 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     return { hand, palm, shoulder, elbow, pole: new Vec3(hand.s * 0.38, -1, 0.52) };
   });
   return (t, speed, _deed, dt, routine) => {
-    beam.position.y = damp(beam.position.y, BEAM.up + routine.lift, 16, dt);
-    beam.rotation.z = damp(beam.rotation.z, routine.tilt, 16, dt);
+    // Brace the yoke against his shoulders before the taps open. Compensate for
+    // breathing at the beam, so neither the fists nor the pails detach.
+    const brace = routine.action === 'lift' ? smooth(clamp(Math.min(routine.u / 0.04, (1 - routine.u) / 0.15), 0, 1))
+      : routine.action === 'checkRope' && routine.reach < 0 ? smooth(clamp((routine.u - 0.78) / 0.22, 0, 1)) : 0;
+    beam.position.set(0, BEAM.up, BEAM.back);
+    tilt = damp(tilt, routine.tilt, 16, dt);
+    beam.rotation.set(0, 0, tilt);
+    if (brace) {
+      j.chest.worldToLocal(body.root.localToWorld(steady.set(0, 1.47, BEAM.back)));
+      beam.position.lerp(steady, brace);
+      j.chest.getWorldQuaternion(upright).invert().multiply(body.root.getWorldQuaternion(swung));
+      beam.quaternion.slerp(upright, brace);
+    }
     beam.updateWorldMatrix(true, false);
     // (what the back and the beam are turned by undone, but for the way he faces: the ropes hang by their own weight)
     beam.getWorldQuaternion(level).invert().multiply(body.root.getWorldQuaternion(swung));
@@ -109,7 +122,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       const { rope, pins, side } = entry;
       const phase = routine.action === 'tip' && routine.reach === side ? routine.u : 0;
       const angle = pourAngle(phase);
-      const wide = (0.03 + 0.06 * Math.min(1, speed)) * Math.max(0, 1 - 4 * angle);
+      const wide = (1 - brace) * (0.03 + 0.06 * Math.min(1, speed)) * Math.max(0, 1 - 4 * angle);
       swing.rotation.set(Math.sin(t * 4.1 + k) * wide, 0, Math.sin(t * 2.9 + k * 2) * wide * 0.6);
       rope.quaternion.copy(level).multiply(swing.quaternion);
       pins.rotation.x = angle;

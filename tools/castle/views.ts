@@ -11,6 +11,7 @@ import {
 } from '../../src/data/castlePlan';
 import { LANDING } from '../../src/world/castle/sweepLine';
 
+/** A studio camera in the coordinates of its room. */
 export interface View { from: [number, number, number]; to: [number, number, number]; fov: number; top?: boolean;
   /** seen with the hero on the upper floor */
   up?: boolean;
@@ -70,6 +71,7 @@ const above = (from: [number, number, number], to: [number, number, number], fov
   from: [from[0], from[1] + UPPER.top, from[2]], to: [to[0], to[1] + UPPER.top, to[2]], fov, up: true,
 });
 
+/** Named views of Highwarden for pictures and films. */
 export const VIEWS: Record<string, View> = {
   // sorted
   anvil: at(ANVIL_AT, [1.08, 1.68, 1.04], 1.22, 53),
@@ -104,8 +106,8 @@ export const VIEWS: Record<string, View> = {
   greybelt: at(within(PLACES.stable, -1.4, STABLE_DEEP + 0.44), [1.62, 1.41, -0.31], 1.3, 43),
   ink: at(within(PLACES.table, 0.49, 0.16), [0.59, 1.72, -0.48], 1.01, 39),
   keyhook: at({ x: -2, z: -8.4, turn: Math.PI / 2 + 0.4 }, [0.7, 1.56, 1.42], 1.27, 39),
-  gatekeys: at({ x: 8.6, z: 13.4, turn: Math.PI + 0.4 }, [0.7, 1.56, 1.42], 1.27, 39),
-  token: at({ x: 9.6, z: 18.2, turn: -Math.PI / 2 - 0.5 }, [-0.7, 1.56, 1.42], 1.27, 39),
+  gatekeys: at({ x: 8.6, z: 13.4, turn: Math.PI + 0.4 }, [-0.88, 1.57, 1.68], 1.28, 42),
+  token: at({ x: 9.6, z: 18.2, turn: -Math.PI / 2 - 0.5 }, [-0.65, 1.55, 1.75], 1.28, 42),
   returns: at(within(PLACES.table, 0.51, 0.19), [-0.033, 1.95, 0.125], 0.95, 19),
   inner: seen([-4, 12.6], [-5, 1.2], 2.2, 2.6, 62),
   keep: seen([0.6, 4], [0, -16], 2.2, 7.6, 70),
@@ -162,7 +164,8 @@ export const VIEWS: Record<string, View> = {
   roofeast: roofView([14.2, 10.6], [16.6, KEEP_ROOF + 1.4, KEEP.z - 14]),
   roofgable: roofView([10.6, 12.4], [-6, KEEP_ROOF + 1.6, KEEP.z + 13.2]),
   roofhatch: roofView([-5.2, -8.4], [-8.2, KEEP_ROOF + 0.3, KEEP.z - 12.4]),
-  roofdown: { from: [KEEP.x + HATCH.x + 0.12, KEEP_ROOF + 1.75, KEEP.z + HATCH.z - 1.75], to: [KEEP.x + HATCH.x, KEEP_ROOF - 0.9, KEEP.z + HATCH.z + 0.35], fov: 66, stands: KEEP_ROOF, up: true },
+  roofdown: { from: [KEEP.x + HATCH.x + 0.12, KEEP_ROOF + 1.75, KEEP.z + HATCH.z - 1.75], to: [KEEP.x + HATCH.x,
+    KEEP_ROOF - 0.9, KEEP.z + HATCH.z + 0.35], fov: 66, stands: KEEP_ROOF, up: true },
   rooftop: { from: [0, 46, -8], to: [0, KEEP_ROOF, KEEP.z], fov: 60, up: true, stands: KEEP_ROOF },
   roofward: roofView([8.2, 11.4], [6, 4, KEEP.z + 44]),
   roofturret: {

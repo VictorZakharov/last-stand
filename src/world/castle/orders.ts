@@ -23,6 +23,10 @@ const ease = (n: number) => smooth(clamp(n, 0, 1));
 const vertical = new Vec3(0, -1, 0), parked = new Vec3(0.16, -1, 0.19).normalize();
 const writing = new Vec3(-0.35, -1, -0.39).normalize();
 const up = new Vec3(0, 1, 0), forward = new Vec3(0, 0, -1);
+// Thumb towards the pommel, fingers around the neck under the leather cap.
+// The die points down, opposite to the thumb. Keep the wrist towards the elbow.
+const SEAL_NECK = 0.022, SEAL_RADIUS = 0.017;
+const towardsElbow = new Vec3(-0.48, 0.3, 1);
 const grip = spot([POINTER.x, POINTER.z], POINTER.y);
 const end = grip.clone();
 end.x -= POINTER.length;
@@ -165,9 +169,9 @@ export class Orders {
       wrist.copy(this.edge.at).y += 0.043 * scale;
       wrist.z += 0.104 * scale;
       if (this.resting < 1) {
-        fistReach(body.hands.R, vertical, elbow.set(-0.32, 0.22, 1), 0.017, offset);
+        fistReach(body.hands.R, up, towardsElbow, SEAL_RADIUS, offset);
         wrist.lerp(this.release.copy(this.seal.position).sub(offset), 1 - this.resting);
-        wrist.y += 0.085 * (1 - this.resting) + 0.082 * Math.sin(Math.PI * this.resting);
+        wrist.y += (0.085 + SEAL_NECK * this.seal.scale.y) * (1 - this.resting) + 0.082 * Math.sin(Math.PI * this.resting);
       }
       doing.right = body.root.worldToLocal(wrist);
     }
@@ -186,7 +190,7 @@ export class Orders {
     }
     this.tool = action === 'stamp' ? this.seal : this.pen;
     const stamping = this.tool === this.seal;
-    this.radius = stamping ? 0.017 : 0.004;
+    this.radius = stamping ? SEAL_RADIUS : 0.004;
     if (action === 'write') {
       this.pinch = ease((u - 0.016) / 0.03);
       this.leaf.ink.write(point, u);
@@ -231,9 +235,9 @@ export class Orders {
       wrist.z += 0.096 * clear;
       if (action === 'read') this.release.copy(wrist);
     } else {
-      elbow.set(-0.32, 0.22, 1);
-      fistReach(body.hands.R, axis, elbow, this.radius, offset);
-      wrist.copy(point).addScaledVector(axis, -0.084 * body.root.scale.y).sub(offset);
+      elbow.copy(towardsElbow);
+      fistReach(body.hands.R, up, elbow, this.radius, offset);
+      wrist.copy(point).addScaledVector(up, (0.084 + SEAL_NECK) * body.root.scale.y).sub(offset);
       const approach = ease(u / 0.08);
       wrist.lerp(this.release, 1 - approach);
       wrist.y += 0.085 * (Math.sin(Math.PI * approach) + ease((u - 0.92) / 0.08));
@@ -249,11 +253,11 @@ export class Orders {
     else if (this.sealGrip) {
       const hand = body.hands.R;
       this.open.copy(hand.vis.quaternion);
-      hold(hand, axis, radius, elbow);
+      hold(hand, up, radius, elbow);
       if (tool) {
         tool.quaternion.setFromUnitVectors(up, axis);
         seatHeld(hand, tool, radius);
-        body.j.handR.localToWorld(tool.position);
+        body.j.handR.localToWorld(tool.position).addScaledVector(axis, SEAL_NECK * tool.scale.y);
       } else {
         hand.vis.quaternion.slerp(this.open, 1 - this.sealGrip);
         loosen(hand, 0.72 * (1 - this.sealGrip));

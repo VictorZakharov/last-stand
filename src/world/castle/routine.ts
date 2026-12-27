@@ -40,7 +40,6 @@ export class Routine {
   focus = false;
   onArch = false;
   tilt = 0;
-  lift = 0;
   sign: WatchTask[1] | null = null;
   palm = 0;
   curl = 0.32;
@@ -54,7 +53,7 @@ export class Routine {
     else if (id !== 'recruit') this.jobs = JOBS[id === 'page' && post ? 'valet' : id === 'cook' && !post ? 'baker' : id];
   }
 
-  pose(stop: Stop, index: number, time: number, active: boolean, base: Deed, doing: Doing): Deed {
+  pose(stop: Stop, index: number, time: number, active: boolean, base: Deed, doing: Doing, duty = false): Deed {
     this.name = '';
     this.action = null;
     this.sign = null;
@@ -81,6 +80,20 @@ export class Routine {
       return 'guard';
     }
     const list = tasks!;
+    // A single quiet inspection between two periods of watching. Leave time to
+    // settle after the walk and have the hand back at rest before setting off.
+    if (duty) {
+      act('stand', time, doing);
+      const length = 6, elapsed = phase - (stop.secs - length) / 2;
+      if (elapsed < 0 || elapsed >= length) return 'stand';
+      const check = list.find(job => job[1] === 'inspect');
+      if (!check) return 'stand';
+      [this.name, this.action, this.reach] = check;
+      this.duration = length;
+      this.elapsed = elapsed;
+      this.u = elapsed / length;
+      return this.checkBelt(doing);
+    }
     // Allow a full series of tool strokes before moving to the next part of the job.
     const allot = Math.min(stop.secs * 0.55, this.inside ? 5.8 : 8.6);
     const first = engaged.has(list[0][1]) && list.length > 1 ? Math.max(allot, stop.secs / list.length)
@@ -100,6 +113,7 @@ export class Routine {
     this.elapsed = phase - start;
     this.u = this.elapsed / this.duration;
     this.reach = amount;
+    if (this.id === 'gateSergeant' && action === 'inspect') return this.checkBelt(doing);
     if (stop.at === ARCH_WORK && (action === 'prune' || action === 'snip')) {
       // On the trellis cut from the side. Keep the two wrists at the
       // same level and follow a stem upwards before changing height.
@@ -132,8 +146,14 @@ export class Routine {
     act('stand', 0, doing);
     this.gesture(action, amount, doing);
     perform(marks, this.u, action, doing);
+    if (this.id === 'carrier' && action === 'lift') {
+      // Watch the two streams with the head, keeping the shoulders level.
+      doing.lean = doing.turn = doing.roll = 0;
+      doing.glance = 0.29 * Math.sin(this.u * TAU);
+      doing.nod = 0.13 * Math.sin(this.u * Math.PI);
+    }
     if (this.id === 'gateSergeant') {
-      // Joss rests the left hand at the ring of keys. Give the orders with the right
+      // Joss rests the left hand at his waist. Give the orders with the right
       // and turn towards the road instead of reaching across the player.
       this.l.set(0.262, 1.075 + 0.014 * Math.sin(Math.PI * this.u), 0.06);
       this.r.x = clamp(this.r.x, -0.41, -0.04);
@@ -260,14 +280,21 @@ export class Routine {
     this.gaze.set(x * 3 + doing.left!.x * 2 + sweep * 0.53, move === 'check' ? y : 1.5 + (y - 1.4) * 1.9, move === 'check' ? 0.4 : 3);
   }
 
+  private checkBelt(doing: Doing): Deed {
+    act('stand', 0, doing);
+    const bend = smooth(Math.min(this.u, 1 - this.u) / 0.21);
+    doing.lean = 0.07 * bend;
+    doing.turn = -0.08 * bend;
+    // Carry the right hand in from beside the thigh. Leave the other arm at rest.
+    doing.right = this.r.set(-0.32, 0.88, 0.10);
+    return 'stand';
+  }
+
   /** The beam rises and tips, its ropes still hanging under gravity. The fists follow it (`yoke`, acts.ts). */
   shoulder(): void {
     const load = Math.sin(Math.PI * this.u), a = this.reach;
     this.tilt = this.action === 'tip' ? -0.085 * a * load : this.action === 'checkRope' ? -0.12 * a * load
       : this.action === 'balance' ? a * Math.sin(TAU * this.u) : 0;
-    // The beam stays on his shoulders. A shrug takes up the weight as
-    // the streams stop. Lowering the beam itself cut through his back.
-    this.lift = this.action === 'lift' ? 0.024 * Math.sin(Math.PI * clamp((this.u - 0.66) / 0.34, 0, 1)) : 0;
   }
 
   private gesture(action: Action, a: number, doing: Doing): void {

@@ -16,6 +16,7 @@ function streamPoint(mesh: Mesh, row: number, to: Vec3) {
   return mesh.localToWorld(to.multiplyScalar(1 / 7));
 }
 
+/** Measure the water level, grips and streams on a trip to the trough. */
 export function waterRound(actor: Node) {
   const beam = actor.getObjectByName('yoke beam')!;
   const fists: Node[] = [], pails: Node[] = [], jets: Mesh[] = [];
@@ -27,7 +28,8 @@ export function waterRound(actor: Node) {
     if (n.name === 'bucket water') pails.push(n);
     if (n.name === 'well stream') jets.push(n as Mesh);
   });
-  if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2 || spills.length !== 2 || grips.length !== 2) throw Error('Incomplete yoke');
+  if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2 || spills.length !== 2
+    || grips.length !== 2) throw Error('Incomplete yoke');
   const at = new Vec3();
   let rim = 0, target = 0, low = Infinity, turn = 0, falsePour = 0;
   const reaches = [0, 0], pours = [0, 0];
@@ -35,6 +37,8 @@ export function waterRound(actor: Node) {
   const last = new Vec3(), lip = new Vec3(), centre = new Vec3();
   let source = 0, outer = 0, bail = Infinity, surface = 0, dry = 0;
   const rising = [0, 0], previous = [0.016, 0.016];
+  const origins = [new Vec3(), new Vec3()];
+  let drift = 0, levelError = 0;
   function sample() {
     for (const fist of fists) {
       beam.worldToLocal(fist.getWorldPosition(at));
@@ -43,14 +47,25 @@ export function waterRound(actor: Node) {
     poses++;
     pails.forEach((water, i) => {
       const jet = jets[i], bucket = water.parent!;
+      if (actor.userData.action === 'lift' && jet.visible) {
+        bucket.getWorldPosition(centre);
+        if (!origins[i].lengthSq()) origins[i].copy(centre);
+        drift = Math.max(drift, origins[i].distanceTo(centre));
+        const fraction = Math.max(0, Math.min(1, (actor.userData.phase - 0.15) / 0.67));
+        levelError = Math.max(levelError, Math.abs(water.position.y - 0.016 - 0.204 * fraction));
+      } else origins[i].set(0, 0, 0);
       const fills = water.position.y > previous[i] + 0.0001;
       previous[i] = water.position.y;
       if (!fills) return;
-      if (!jet.visible) { dry++; return; }
+      if (!jet.visible) {
+        dry++;
+        return;
+      }
       rising[i]++;
       streamPoint(jet, 0, last);
       // The tail is already in free fall during the last part of filling.
-      if (actor.userData.phase < 0.73) source = Math.max(source, last.distanceTo(lip.set(PLACES.well.x + SPOUT.x, COURT + SPOUT.y,
+      if (actor.userData.phase < 0.73) source = Math.max(source, last.distanceTo(lip.set(PLACES.well.x + SPOUT.x,
+        COURT + SPOUT.y,
         PLACES.well.z + (i ? 1 : -1) * SPOUT.z)));
       bucket.worldToLocal(last);
       for (let row = 1; row <= 12; row++) {
@@ -88,6 +103,8 @@ export function waterRound(actor: Node) {
   }
   function report(measured: string[], faults: string[]) {
     measured.push('Yoke grip ' + miss.toFixed(4) + ' over ' + poses);
+    measured.push('Pail drift ' + drift.toFixed(4) + ' m, fill error ' + levelError.toFixed(4) + ' m');
+    if (drift > 0.003 || levelError > 0.001 || rising[0] !== rising[1]) faults.push('Uneven fill or moving pails');
     measured.push('Yoke fills ' + rising + ' source ' + source.toFixed(3) + ' rim ' + outer.toFixed(3)
       + ' bail ' + bail.toFixed(3) + ' surface ' + surface.toFixed(3) + ' dry ' + dry);
     if (dry || rising.some(n => n < 30) || source > 0.003 || outer > 0.123 || bail < 0.03 || surface > 0.006)

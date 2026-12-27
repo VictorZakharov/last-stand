@@ -113,7 +113,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   alone. The cloth contacts the planks between CLOTH_DOWN and 1 - CLOTH_DOWN. The plate has its own timing.
   Check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
-- `transitions.ts` checks the ring and brass token against the pinching fingertips whenever they leave the belt. `keyhook@54` and `--keep linenkeys@26` show the ring. Joss’s drills are rehearsals only. Use `gatekeys --task "Report to the wall" --film 8` for the transition through listening into the lift.
+- `transitions.ts` checks the ring and token against the pinching fingertips whenever they leave the belt.
+  Use `workshop 30hz gate` for normal duty. Film `gatekeys --at 28.5 --film 8.5` and `token --at 7 --film 8`
+  with `--hero 0,13`. A named task also stages the adjacent drills.
 - `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the
   handle centre from each closed hand against its own blade, including on walks and between cuts.
   Check the three low cuts against the edging and the three raised cuts against the east arch.
