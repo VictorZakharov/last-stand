@@ -11,6 +11,7 @@ import { part } from '../../src/entities/models/rig';
 
 /** Build a worker or householder with a selected activity for the pose studio. */
 export async function farmStudy(id: string, scene: World, from: string) {
+  if (id === 'ranger' && from === 'brims') return (await import('./brims')).brimStudy(scene);
   if (id !== 'stockman' && id !== 'marketGardener') return (await import('./resident')).residentStudy(id, scene, from);
   await prepareWorker(id, heroDetail());
   const body = built(farmBody(id));

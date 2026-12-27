@@ -71,6 +71,8 @@ was waiting for commands. What went wrong, so it isn't done again:
   once with it reloading timed out.
 - A second play in one page begins with what the first left him (a mug in his hand, one on the bar): `goesOn` in
   `keeper.ts` drops his tasks and steps on until his hands are his own, before it asks for the next.
+- `brims.ts` circles under all four ranger hats with his quiver off. Use
+  `--farm ranger --from brims --seconds 16 --views front --film` to check the lining against a plain background.
 - `portrait.ts` uses the game's face clock and the same gear, camera and two backdrops as the still cards
   (`tools/lab/page/cardStudio.ts`). The card view bakes in the home page sky. Leave the fade to the page so a
   visitor can finish on any frame. Match the standing scale in `Player` before framing the head. Without that the

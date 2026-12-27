@@ -349,10 +349,13 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     const span = new Vec3().setScalar(asked.near !== 'mug' && 'focus' in study ? 0.53 : 0.224);
     const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
     for (const view of asked.views) {
-      const paper = view === 'paper' && grip && asked.from === 'sketch';
-      const extent = new Vec3().setScalar(0.154);
-      const shot = paper ? new Box3(grip.clone().sub(extent), grip.clone().add(extent)) : frame;
-      const camera = cameraOn(shot, VIEWS[view], [0, 1, 0], LENS, SHAPE);
+      const paper = view === 'paper' && asked.from === 'sketch';
+      const brim = asked.task === 'ranger' && asked.from === 'brims';
+      const extent = new Vec3().setScalar(paper ? 0.154 : 0.213);
+      const shot = (paper || brim) && grip ? new Box3(grip.clone().sub(extent), grip.clone().add(extent)) : frame;
+      const a = t * Math.PI / 2;
+      const camera = cameraOn(shot, brim ? [Math.sin(a), -0.34 + 0.23 * Math.sin(a), Math.cos(a)] : VIEWS[view],
+        [0, 1, 0], LENS, SHAPE);
       pictures[view].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
     }
   }
