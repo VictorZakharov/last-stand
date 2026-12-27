@@ -22,7 +22,7 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** how long a hammer's blow takes, its lift and its fall (s) */
 export const BLOW = 1.15;
 /** the share of a blow the hammer's lifted over, before it falls */
-const LIFT = 0.72;
+const LIFT = 0.65;
 /** from the shears' pin to where a palm closes on a handle (m) */
 const HANDLE = 0.18;
 /** how far the shears' blades are turned in from their handles' line (rad) */
@@ -120,11 +120,12 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
  *  work still. */
 function hammer(t: number, doing: Doing): void {
   const through = Math.max(0, (t % BLOW) / BLOW - 0.075) / 0.925;
-  const up = through < LIFT ? 0.5 - 0.5 * Math.cos((through / LIFT) * Math.PI) : 1 - ((through - LIFT) / (1 - LIFT)) ** 2;
+  const up = through < LIFT ? 0.5 - 0.5 * Math.cos((through / LIFT) * Math.PI)
+    : 0.5 + 0.5 * Math.cos((through - LIFT) / (1 - LIFT) * Math.PI);
   doing.lean = 0.3 - 0.12 * up;
   doing.turn = -0.22 * up;
-  doing.right = right.set(-0.13 - 0.3 * up, 1.027 + 0.53 * up, 0.358 - 0.15 * up);
-  doing.left = left.set(0.175, 1.12, 0.338);
+  doing.right = right.set(-0.264 - 0.166 * up, 1.002 + 0.555 * up, 0.43 - 0.222 * up);
+  doing.left = left.set(0.198, 1.101, 0.329);
 }
 
 /** Whether a blow lands between `before` and `now` (s into the hammering). */
@@ -177,7 +178,7 @@ function gripped(joint: Node, hand: Hand, r: number, tilt: number, aside = 0): N
 
 /** Turn a tool in the fist after the arm has reached. The direction is in the wearer's frame.
  *  Re-seat it after turning the fingers, or the handle slides out as the elbow bends. */
-function guide(body: Body, hand: Hand, tool: Node, radius: number, palmUp?: Vec3) {
+function guide(body: Body, hand: Hand, tool: Node, radius: number, palmUp?: Vec3, slant = 0) {
   const axis = V(0, 1, 0), direction = new Vec3(), inverse = new Quat(), rotation = new Quat();
   return (x: number, y: number, z: number): void => {
     const joint = hand.vis.parent!;
@@ -187,7 +188,7 @@ function guide(body: Body, hand: Hand, tool: Node, radius: number, palmUp?: Vec3
     tool.quaternion.setFromUnitVectors(axis, direction).premultiply(rotation).premultiply(inverse);
     // A forearm nearly parallel to a tool gives no stable reference for the palm.
     const up = palmUp && aim.copy(palmUp).applyQuaternion(rotation);
-    hold(hand, direction.applyQuaternion(rotation), radius, up);
+    hold(hand, direction.applyQuaternion(rotation), radius, up, slant);
     seatHeld(hand, tool, radius);
   };
 }
@@ -317,18 +318,21 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const tongs = gripped(j.handL, hands.L, 0.014, 1.0);
     tongs.name = 'smith tongs';
     const work = tongsOf(tongs, mats);
-    const strike = guide(body, hands.R, hammerGrip, 0.015), pinch = guide(body, hands.L, tongs, 0.014);
-    return (_t, _speed, deed, _dt, { action }) => {
-      hammerGrip.visible = deed === 'hammer' || action === 'weigh' || action === 'tongs';
-      tongs.visible = deed === 'hammer' || action === 'tongs' || action === 'temper';
+    const elbow = new Vec3();
+    const strike = guide(body, hands.R, hammerGrip, 0.015, elbow, 0.27), pinch = guide(body, hands.L, tongs, 0.014);
+    // Roll the head about the handle by its bearing at impact. At the bottom
+    // of the swing the handle is horizontal and the striking face level.
+    const flat = new Quat().setFromAxisAngle(V(0, 1, 0), Math.atan(0.35));
+    let swing = 1;
+    return (_t, _speed, _deed, dt, { action }) => {
+      swing = damp(swing, action === 'hammer' ? 1 : 0, 8, dt);
       const h = body.root.worldToLocal(j.handR.getWorldPosition(aim)).y;
-      const lift = Math.min(1, Math.max(0, (h - 1.027) / 0.53));
-      if (hammerGrip.visible) strike(0.35 - 0.86 * lift, -0.732 + 1.732 * lift, 1 - 0.9 * lift);
-      // (across to the anvil from her side, the wrist straight behind them)
-      if (tongs.visible) {
-        pinch(-0.45, -0.67, 0.59);
-        work.settle(body.root, deed === 'hammer' && action !== 'temper');
-      }
+      const lift = Math.min(1, Math.max(0, (h - 1.002) / 0.555)) * swing;
+      elbow.set(-0.28 - 0.47 * swing + 0.68 * lift, 0.25 + 0.5 * swing - 1.66 * lift, -0.8 + 0.25 * swing);
+      strike(-0.25 + 0.6 * swing - 0.86 * lift, -0.732 * (1 - swing) + lift, 1 - 0.9 * lift);
+      hammerGrip.quaternion.multiply(flat);
+      pinch(-0.45, -0.67, 0.59);
+      work.settle();
     };
   } else if (id === 'chronicler' || id === 'castellan') {
     const quill = gripped(j.handR, hands.R, 0.004, 0.55);

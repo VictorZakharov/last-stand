@@ -3,7 +3,7 @@
 import type { CastleSpeaker, Deed, Livery, Stop } from '../../data/castle';
 import { Vec3 } from '../../engine/api/index.ts';
 import { clamp, TAU } from '../../util';
-import { act, LINEN } from './acts';
+import { act, BLOW, LINEN } from './acts';
 import type { Doing } from './folk';
 import { JOBS, type Action, type Job } from './jobs';
 import { perform, signalPath } from './movement';
@@ -99,7 +99,13 @@ export class Routine {
     this.reach = amount;
     const deed = tools[action];
     if (deed) {
-      if (engaged.has(action) && amount) this.elapsed *= amount;
+      if (action === 'hammer') {
+        // Finish on the anvil before lifting the work. Leave the wrist time to
+        // come back from the preceding inspection before raising the hammer.
+        const time = this.duration - 0.52;
+        const count = Math.round(time * (amount || 1) / BLOW);
+        this.elapsed = clamp((this.elapsed - 0.34) / time, 0, 1) * count * BLOW;
+      } else if (engaged.has(action) && amount) this.elapsed *= amount;
       act(deed, this.elapsed, doing, this.inside);
       if (action === 'warm') doing.turn += amount;
       perform(marks, this.u, action, doing);
@@ -128,6 +134,30 @@ export class Routine {
     if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
     if (this.id === 'cook' && (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin')) return 'knead';
     return 'stand';
+  }
+
+  /** Carry both tools between the anvil and fire. Keep the hot iron forward,
+   *  with the hammer low on the other side of her apron. */
+  forge(doing: Doing): void {
+    if (this.action === 'hammer') return;
+    const u = this.u;
+    const lift = Math.sin(Math.PI * u) ** 2, sweep = Math.sin(TAU * u);
+    const right = this.r.set(-0.34, 1.055, 0.19);
+    const left = this.l.set(0.275, 1.265, 0.32);
+    doing.left = left;
+    doing.right = right;
+    if (!this.action) return;
+    if (this.action === 'weigh') {
+      right.set(-0.34 + 0.08 * lift, 1.055 + 0.27 * lift, 0.19 + 0.16 * lift);
+      this.gaze.copy(right);
+    } else {
+      const fire = this.action === 'temper' || this.action === 'warm';
+      left.x += (0.072 * sweep - 0.085) * lift;
+      left.y += this.reach * 0.65 * lift;
+      left.z += (fire ? 0.2 : 0.097) * lift;
+      this.gaze.set(left.x - 0.15, left.y - 0.23, left.z + 0.32);
+    }
+    this.focus = true;
   }
 
   // The gallery page leaves the jug on its shelf. Let the spare arm hang and

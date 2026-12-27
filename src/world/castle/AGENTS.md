@@ -386,7 +386,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   When checking the handle the right fingers support the foot from below, before the handle turns.
 - `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
   the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
-  elbow.
+  elbow. Maud's shoe stays in the jaws even at impact. Lower the arm to the face and finish a whole
+  blow before she lifts it. Snapping the shoe down on its own left it 37 cm from the tongs on return.
 - `solarWork.ts`, `starWork.ts`, `gardenWork.ts`: work left half done says who was here more than another chair does.
 - `spar.ts`: pose both shields before targeting either blade. Check the ten hits with the studio's `motion`
   after changing the spacing, grips, gait or armour. Keep the orbit still until recovery.

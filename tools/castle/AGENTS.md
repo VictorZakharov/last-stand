@@ -100,6 +100,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   handle centre from each closed hand against its own blade, including on walks and between cuts.
   The smith needs only the additive pool stepped for the hammer sparks. The full particle update
   asks for a rendered camera even when the isolated run has none.
+  With `workshop smith`, measure the centre of the striking face against the iron across the toe,
+  then follow the jaws and the shoe to the coals. A head at the right height can still strike with
+  its corner. Check `anvilface` for contact, `anvil` for the whole swing and `anvilwalk` for the carry.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

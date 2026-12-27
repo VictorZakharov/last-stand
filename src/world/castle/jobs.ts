@@ -167,7 +167,7 @@ const smith: Schedule = [
   [['Test the forge heat', 'warm', 0.14, ['reachL', 'peer', 'right', 'pullL', 'close']],
     ['Present the iron to the coals', 'temper', 0.25, ['left', 'downL', 'reachL', 'press', 'pullL']],
     ['Weigh the hammer', 'weigh', -0.24, ['right', 'lift', 'downR', 'pullR', 'cockL']],
-    ['Signal the striker', 'point', 0.46, ['highL', 'followL', 'downL', 'reachL', 'nod']]],
+    ['Inspect the colour of the shoe', 'tongs', 0.34, ['highL', 'followL', 'downL', 'reachL', 'nod']]],
 ];
 
 const stablehand: Schedule = [

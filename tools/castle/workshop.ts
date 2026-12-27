@@ -1,8 +1,8 @@
 // The ward workers who carry their tools between tasks. Run just one complete
 // round with their actual walk and grips, before checking contact in the ward.
-import { CASTLE_FOLK, CASTLE_HANDS } from '../../src/data/castle';
+import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, PLACES } from '../../src/data/castle';
 import { BEDS, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
-import { COURT, groundAt } from '../../src/data/castlePlan';
+import { COURT, groundAt, within } from '../../src/data/castlePlan';
 import { Node, Vec3, World } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
@@ -12,11 +12,88 @@ import { Company } from '../../src/world/castle/company';
 import type { Body } from '../../src/world/castle/folk';
 import { EDGING } from '../../src/world/castle/gardenTerrace';
 import { castleMats } from '../../src/world/castle/mats';
+import { FORGE } from '../../src/world/castle/smithy';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 
 const workers = ['carrier', 'cook', 'gardener', 'gateSergeant', 'smith'];
+
+function forge(node: Node) {
+  const hammer = node.getObjectByName('hammer head')!, tongs = node.getObjectByName('smith tongs')!;
+  const shoe = node.getObjectByName('hot shoe')!;
+  const { hands } = node.userData.motionRig as Body;
+  const at = new Vec3(), centre = new Vec3(), last = new Vec3(), tip = new Vec3();
+  let hidden = 0, loose = 0, gap = 0, jump = 0, when = '', rising = false, impacts = 0;
+  let miss = 0, high = -Infinity, low = Infinity, bottom = Infinity, skipped = 0;
+  let down = 1, off = 0, near = Infinity, far = -Infinity, worst = '';
+  const face = new Vec3(), toe = new Vec3();
+  const fire = within(within(PLACES.smithy, FORGE.left, FORGE.out, FORGE.turn), 0.2, 0);
+  let heated = 0, coal = Infinity;
+  return {
+    sample() {
+      if (!hammer.parent!.visible || !tongs.visible || !shoe.visible) hidden++;
+      for (const [hand, tool, r] of [[hands.L, tongs, 0.014], [hands.R, hammer.parent!, 0.015]] as const) {
+        hand.vis.localToWorld(fistAxisLocal(hand, r, at));
+        loose = Math.max(loose, at.distanceTo(tool.getWorldPosition(centre)));
+      }
+      tongs.localToWorld(tip.set(0, 0.43, 0));
+      shoe.getWorldPosition(centre);
+      gap = Math.max(gap, tip.distanceTo(centre));
+      const step = last.lengthSq() ? last.distanceTo(centre) : 0;
+      if (step > jump) { jump = step; when = G.time.toFixed(2); }
+      last.copy(centre);
+      if (node.userData.action === 'temper') {
+        shoe.localToWorld(toe.set(-0.05, 0, 0.102));
+        const radius = Math.hypot(toe.x - fire.x, toe.z - fire.z);
+        if (radius < 0.53 && toe.y < 1.25) {
+          heated++;
+          coal = Math.min(coal, toe.y);
+        }
+      }
+      if (node.userData.action !== 'hammer') {
+        if (rising) skipped++;
+        rising = false;
+        return;
+      }
+      hammer.getWorldPosition(at);
+      if (at.y > 1.4) rising = true;
+      if (!rising || at.y > 1.03) return;
+      node.worldToLocal(hands.R.vis.parent!.getWorldPosition(face));
+      if (face.y > 1.004) return;
+      rising = false;
+      impacts++;
+      miss = Math.max(miss, Math.hypot(at.x - ANVIL_AT.x, at.z - ANVIL_AT.z));
+      low = Math.min(low, centre.y);
+      high = Math.max(high, centre.y);
+      bottom = Math.min(bottom, at.y);
+      hammer.localToWorld(face.set(0, 0, 0.075));
+      down = Math.min(down, (at.y - face.y) / 0.0735);
+      const contact = face.y - centre.y - 0.0084;
+      near = Math.min(near, contact);
+      far = Math.max(far, contact);
+      // The work is a U, open near the jaws. Strike the iron across the toe.
+      shoe.localToWorld(toe.set(-0.05, 0, 0.102));
+      const distance = Math.hypot(face.x - toe.x, face.z - toe.z);
+      if (distance > off) {
+        off = distance;
+        node.worldToLocal(toe);
+        node.worldToLocal(face);
+        worst = `at ${G.time.toFixed(2)}, xz ${face.x.toFixed(3)},${face.z.toFixed(3)} vs ${toe.x.toFixed(3)},${toe.z.toFixed(3)}`;
+      }
+    },
+    report(measured: string[], faults: string[]) {
+      measured.push(`Forge hidden ${hidden}, grips ${loose.toFixed(4)}, jaws ${gap.toFixed(4)}, step ${jump.toFixed(3)} at ${when}`);
+      measured.push(`Forge blows ${impacts}, anvil offset ${miss.toFixed(3)}, head ${bottom.toFixed(3)}, shoe ${low.toFixed(3)}–${high.toFixed(3)}`);
+      measured.push(`Forge face down ${down.toFixed(3)}, iron gap ${near.toFixed(4)} to ${far.toFixed(4)}, toe offset ${off.toFixed(3)} ${worst}`);
+      measured.push(`Forge heated ${heated} frames, height ${coal.toFixed(3)}`);
+      if (heated < 36 || coal < 1) faults.push('Missed the coals or struck the hearth');
+      if (hidden || loose > 0.002 || gap > 0.006 || jump > 0.1) faults.push('Hidden or loose forge tools');
+      if (skipped || impacts < 48 || miss > 0.12 || low < 0.847 || high > 0.855 || down < 0.996 || off > 0.026
+        || near < -0.006 || far > 0.006) faults.push('Hammer missed the work or cut short ' + skipped + ' swings');
+    },
+  };
+}
 
 function shears(node: Node) {
   const blades: Node[] = [];
@@ -108,6 +185,7 @@ export async function workshop(names: string[]) {
   for (const wait of company.seating(hands, folk)) await wait;
   const measured: string[] = [], faults: string[] = [];
   const cutting = roles.includes('gardener') ? shears(group.getObjectByName('castle gardener')!) : null;
+  const striking = roles.includes('smith') ? forge(group.getObjectByName('castle smith')!) : null;
   const actors = roles.map(id => {
     const node = group.getObjectByName('castle ' + id)!;
     node.userData.rehearse = true;
@@ -117,6 +195,7 @@ export async function workshop(names: string[]) {
     G.time = frame / 30;
     company.update(1 / 30, G.time);
     cutting?.sample();
+    striking?.sample();
     if (roles.includes('smith')) particles.glow.update(1 / 30);
     for (const actor of actors) {
       const task = actor.node.userData.task;
@@ -128,6 +207,7 @@ export async function workshop(names: string[]) {
     }
   }
   cutting?.report(measured, faults);
+  striking?.report(measured, faults);
   for (const actor of actors) {
     if (actor.tasks.size < 10) faults.push('Incomplete work for ' + actor.id + ': ' + actor.tasks.size);
     actor.movement.report(measured, faults);

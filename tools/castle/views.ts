@@ -61,7 +61,9 @@ const above = (from: [number, number, number], to: [number, number, number], fov
 
 export const VIEWS: Record<string, View> = {
   // sorted
-  anvil: at(ANVIL_AT, [2.6, 2.3, 3.4]),
+  anvil: at(ANVIL_AT, [1.08, 1.68, 1.04], 1.22, 53),
+  anvilface: at(ANVIL_AT, [-0.89, 1.28, 0.46], 0.94, 39),
+  anvilwalk: at(within(PLACES.smithy, 0.19, 4.18), [-3.1, 2.06, 1.5], 1.03, 48),
   arch: at({ ...WAY_BACK, turn: WAY_BACK.facing }, [2.4, 2.2, 7], 1.7, 52),
   archer: { from: [GATE.x + GATE.drum.apart - 2, WALLS.top + 1.75, GATE.drum.z + 2.5],
     to: [GATE.x + GATE.drum.apart, WALLS.top + 1.1, GATE.drum.z + 1.1], fov: 49, up: true, stands: WALLS.top },

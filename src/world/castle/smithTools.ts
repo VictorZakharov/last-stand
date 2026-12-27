@@ -10,8 +10,8 @@ import { bent } from './wares';
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** the tongs from her fist: where their rivet is and where their jaws close (m) */
 const TONGS = { rivet: 0.3, jaws: 0.43 };
-/** the shoe's own size: its iron's middle line, and how thick it is (m); the anvil's face under it */
-const SHOE = { r: 0.062, thick: 0.013, face: 0.842 };
+/** the shoe's own size: its iron's middle line and how thick it is (m) */
+const SHOE = { r: 0.062, thick: 0.013 };
 
 /** The shoe, hottest at its toe and gone dark at its heels, one heel at its root and its middle on along +z. */
 function shoe(mats: CastleMats): Node {
@@ -28,9 +28,8 @@ function shoe(mats: CastleMats): Node {
   return node;
 }
 
-/** The tongs built along `grip`'s +y with the shoe in their jaws. `settle` lays the shoe level, on the anvil's face if
- *  she's `striking` it, once the tongs are where they go. */
-export function tongsOf(grip: Node, mats: CastleMats): { settle(root: Node, striking: boolean): void } {
+/** The shoe stays in the jaws. The arm sets it down on the anvil. */
+export function tongsOf(grip: Node, mats: CastleMats): { settle(): void } {
   for (const side of [-1, 1]) {
     fine(bent(grip, [V(side * 0.016, -0.085, 0), V(side * 0.0115, 0.04, 0), V(side * 0.013, 0.16, 0), V(side * 0.004, TONGS.rivet, side * 0.004),
       V(-side * 0.021, TONGS.rivet + 0.05, 0), V(-side * 0.01, TONGS.jaws - 0.03, 0)], 0.0062, mats.iron, 18, 6));
@@ -48,15 +47,13 @@ export function tongsOf(grip: Node, mats: CastleMats): { settle(root: Node, stri
   grip.add(held);
   const tip = new Vec3(), back = new Vec3(), level = new Quat(), about = new Quat(), up = V(0, 1, 0);
   return {
-    settle(root, striking) {
+    settle() {
       grip.updateWorldMatrix(true, false);
       grip.localToWorld(tip.set(0, TONGS.jaws, 0));
       grip.localToWorld(back.set(0, 0, 0));
       // (level, its middle on from the jaws the way the tongs point)
       level.setFromAxisAngle(up, Math.atan2(tip.x - back.x, tip.z - back.z));
       held.quaternion.copy(grip.getWorldQuaternion(about).invert().multiply(level));
-      if (striking) tip.y = root.position.y + SHOE.face + SHOE.thick * 0.66;
-      held.position.copy(grip.worldToLocal(tip));
     },
   };
 }

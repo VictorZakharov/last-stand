@@ -4,7 +4,7 @@
 // place (ahead.ts). The opening bar stays up until the last body and interaction are in place.
 import { HERO_RADIUS } from '../../data/balance';
 import {
-  ANVIL_AT, FOLK_NOW, FOLK_THERE, INNER_WATCH, KEEP_DOOR, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
+  FOLK_NOW, FOLK_THERE, INNER_WATCH, KEEP_DOOR, PLACES, TALK_FROM, type CastleFolk, type CastleSpeaker, type Hand, type Livery, type Stop,
 } from '../../data/castle';
 import { duty, supperSpot, type Duty } from '../../data/castleHours';
 import { FRONT, FRONT_FOOT } from '../../data/castlePlan';
@@ -85,6 +85,7 @@ class Walker {
   private readonly kettle?: Kettle;
   private readonly register?: Register;
   private readonly sword?: SwordWork;
+  private readonly hammer?: Node;
   private readonly service?: HallService;
   private detour: Stop[] = [];
   private asleep = false;
@@ -107,6 +108,7 @@ class Walker {
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'chronicler') this.register = new Register(body, built.group);
     if (id === 'quartermaster') this.sword = new SwordWork(body);
+    if (id === 'smith') this.hammer = body.root.getObjectByName('hammer head')!;
     if (id === 'page' && !up) this.service = new HallService(body, built.group, built.mats);
     if (id === 'cook' && built.dough) {
       this.bread = new Bread(built.dough, built.mats);
@@ -338,7 +340,6 @@ class Walker {
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
     body.root.userData.action = routine.action;
-    if (deed === 'hammer' && previous === routine.name && struck(before, routine.elapsed)) this.sparks();
     if (this.shift === 'work' && this.service && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
     if (this.shift === 'work' && this.service && !doing.right) doing.right = NAPKIN;
@@ -366,7 +367,8 @@ class Walker {
     doing.look = this.looks(t, near, talked, settled ? stop : null, watched);
     if (routine.focus && !talked) doing.look = body.root.localToWorld(this.lookAt.copy(routine.gaze));
     doing.shade = routine.action === 'shade' ? Math.sign(routine.reach) * routine.brow : 0;
-    doing.strike = routine.action === 'hammer' ? 5.4 : undefined;
+    if (this.shift === 'work' && this.id === 'smith') routine.forge(doing);
+    doing.strike = routine.action === 'hammer' ? 2.8 : undefined;
     if (doing.shade && this.id === 'falconer' && watched && !talked) doing.look = watched;
     const tending = routine.action === 'pat' || routine.action === 'bridle' || routine.action === 'feed';
     const stall = this.id === 'stablehand' && (tending || routine.action === 'groom')
@@ -399,6 +401,8 @@ class Walker {
       this.kettle?.hand(body, routine);
     }
     if (this.shift === 'work' || this.id === 'stablehand') this.carried?.(t, this.speed, deed, dt, routine);
+    if (this.hammer && routine.action === 'hammer' && previous === routine.name && struck(before, routine.elapsed))
+      this.sparks(this.hammer.localToWorld(this.lookAt.set(0, 0, 0.075)));
     if (this.shift === 'work') this.tether?.fasten(body);
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
@@ -454,8 +458,7 @@ class Walker {
   }
 
   /** the sparks off the anvil as the hammer lands */
-  private sparks(): void {
-    const { x, z } = ANVIL_AT, y = this.high(x, z) + 0.88;
+  private sparks({ x, y, z }: Vec3): void {
     for (let k = 0; k < 9; k++) {
       particles.glow.spawn({
         x, y, z, vx: rand(-1.6, 1.6), vy: rand(0.8, 2.6), vz: rand(-1.6, 1.6), life: rand(0.25, 0.6), size: 0.045,
