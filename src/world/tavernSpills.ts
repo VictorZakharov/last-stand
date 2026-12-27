@@ -1,7 +1,7 @@
 // Wet rings on the oak. A mug leaves one when lifted. The spread towel takes them up on contact.
 import { InstancedMesh, LitMaterial, Mat4, mergeGeometries, type Mesh, Quat, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { BAR, PLACES, TABLES } from '../data/tavern';
+import { BAR, PLACES, TABLES } from '../data/tavern.ts';
 import type { MugLedger, MugPlace } from '../game/mugs';
 
 const LIMIT = 16;
