@@ -18,10 +18,11 @@ import { buildLunaveil } from '../models/lunaveil';
 declare module '../../types' { interface EnemyAIKinds { lunaveil: true } }
 
 const MOVES = ['echoes', 'moonshear', 'starfall'] as const;
+const FLIGHTS = ['echo', 'blade', 'star'] as const;
 declare module '../foeKit' {
   interface FoeFx {
     lunaCue(move: number, x: number, z: number, second: number): void;
-    lunaFlight(id: number, stars: number, x: number, z: number, aim: number, ...marks: number[]): void;
+    lunaFlight(id: number, move: number, x: number, z: number, aim: number, ...marks: number[]): void;
     lunaStrike(id: number, stars: number, damage: number, ...marks: number[]): void;
   }
 }
@@ -31,8 +32,8 @@ foeFx({
   lunaCue(move, x, z, second) {
     lunaveilCue(MOVES[move], x, z, !!second);
   },
-  lunaFlight(id, stars, x, z, aim, ...marks) {
-    lunaFlight(enemyById(id), !!stars, x, z, aim, marks);
+  lunaFlight(id, move, x, z, aim, ...marks) {
+    lunaFlight(enemyById(id), FLIGHTS[move], x, z, aim, marks);
   },
   lunaStrike(id, stars, damage, ...marks) {
     const { radius } = stars ? STARS : SHEAR;
@@ -70,6 +71,7 @@ function echoes(e: Enemy, aim?: MoveAim): number {
     const mark = () => {
       ({ x, z } = aim ? aim.hero?.pos ?? aim : (e.target ?? e).pos);
       CORE_ATTACKS.slamRing(e, x, z, ECHO.radius, ECHO.warn, ECHO.colour);
+      fx('lunaFlight', e.id, 0, e.pos.x, e.pos.z, e.brain.lunaAim, x, z);
     };
     if (i === 0) mark();
     else beats.push([i * ECHO.delay / duration, mark]);
@@ -107,7 +109,7 @@ function constellation(e: Enemy, stars: boolean, aim?: MoveAim): number {
   const beats: [number, () => void][] = [];
   groups.forEach((marks, i) => {
     const mark = () => {
-      fx('lunaFlight', e.id, +stars, e.pos.x, e.pos.z, e.brain.lunaAim, ...marks);
+      fx('lunaFlight', e.id, stars ? 2 : 1, e.pos.x, e.pos.z, e.brain.lunaAim, ...marks);
       for (let j = 0; j < marks.length; j += 2) {
         CORE_ATTACKS.slamRing(e, marks[j], marks[j + 1], radius, warn, colour);
       }
