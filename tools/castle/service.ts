@@ -9,7 +9,7 @@ import { pitcherShelf, SHELF } from '../../src/world/castle/galleryService';
 import { hallTable } from '../../src/world/castle/hallPieces';
 import { castleMats } from '../../src/world/castle/mats';
 import { keepRelief } from '../../src/world/castle/storey';
-import { DRAPE } from '../../src/world/castle/tableService';
+import { CLOTH_DOWN, DRAPE } from '../../src/world/castle/tableService';
 import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 
@@ -196,14 +196,15 @@ function tableWork(room: Node, page: Node) {
       }
     }
     if (action !== 'wipe') return;
-    if (!east && phase >= 0.2 && phase <= 0.8) {
+    const margin = east ? 0.2 : CLOTH_DOWN;
+    if (!east && phase >= margin && phase <= 1 - margin) {
       travel += step;
       jump = Math.max(jump, step);
     }
     turn += rotation;
     spin = Math.max(spin, rotation);
     if (east && phase > 0.8 && Math.abs(angle) < 0.001) aligned = true;
-    if (phase < 0.2 || phase > 0.8) return;
+    if (phase < margin || phase > 1 - margin) return;
     for (const tip of tips) {
       tip.localToWorld(v.set(0, -tip.userData.length, 0));
       const radius = size.setFromMatrixScale(tip.matrixWorld).x * tip.userData.radius;
@@ -236,7 +237,7 @@ function tableWork(room: Node, page: Node) {
     measured.push(`Service trencher ${checks - missed}/${checks}, gap ${worst.toFixed(4)} at ${where}, turn ${turn.toFixed(3)}, step ${spin.toFixed(4)}, return ${revisits}`);
     measured.push(`Service transfer step ${transfer.toFixed(3)}, centre to hand or sleeve ${detached.toFixed(3)} at ${loose}`);
     measured.push(`Service cloth to pitcher ${vessel.toFixed(4)} at ${closest}`);
-    if (vessel < 0 || transfer > 0.09 || detached > 0.05) faults.push('Napkin clipped pitcher, jumped or lost hand');
+    if (vessel < 0 || transfer > 0.055 || detached > 0.025) faults.push('Napkin clipped pitcher, jumped or lost hand');
     if (touched !== wiped || wiped < 155 || napkinGap < -0.001 || travel < 0.49 || jump > 0.026 || dragged) faults.push('Missed wiping cloth or napkin through table');
     if (!aligned || checks < 96 || missed || turn < 0.34 || turn > 0.45 || revisits < 96 || spin > 0.023) faults.push('Plate moved without the hand or turned twice');
   }

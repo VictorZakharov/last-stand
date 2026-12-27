@@ -46,7 +46,7 @@ npm run castle -- --keep hooks --at 32.7 --film 6 --hero 0,0 --size 640,400 --ta
 npm run castle -- --keep coals --at 38 --film 12 --hero 0,0 --size 640,400 --tag warm
 npm run castle -- --keep hooks --at 50 --film 7 --hero 0,0 --size 640,400 --tag balance
 npm run castle -- --keep linen --film 23 --hero 4,4 --size 640,400 --tag fold  # from the loose hem to a pinned bundle
-npm run castle -- --keep linen --at 46 --film 13 --hero 4,4 --size 640,400 --tag return  # her next round
+npm run castle -- --keep linen --at 72 --film 17.5 --hero 0,0 --size 640,400 --tag return  # her next round
 npm run castle -- check                              # the ward and the keep walked and looked over for faults (--keep, --high, --cellars: that one)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole (--high, --cellars)
 npm run castle -- culls                              # the same of what the ward's walls hide

@@ -104,7 +104,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   soles after he settles, then follow his steps all the way to his new post. Vary the rate to change
   which foot leads on the landing. A guard once kept a boot 25 cm up until the player moved.
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
-  check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
+  measure the whole trip from the sleeve and back. A 77 mm jump per frame passed the tabletop test
+  alone. The cloth contacts the planks between CLOTH_DOWN and 1 - CLOTH_DOWN. The plate has its own timing.
+  Check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
 - `transitions.ts` checks the ring and brass token against the pinching fingertips whenever they leave the belt. `keyhook@54` and `--keep linenkeys@26` show the ring. Joss’s drills are rehearsals only. Use `gatekeys --task "Report to the wall" --film 8` for the transition through listening into the lift.
 - `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the

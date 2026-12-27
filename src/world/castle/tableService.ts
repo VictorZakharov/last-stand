@@ -12,6 +12,8 @@ const ease = (value: number) => smooth(clamp(value, 0, 1));
 const folded = { x: 0.397, z: 3.084, high: 0.021 };
 /** Keep the loose end back from the pitcher as it comes off his sleeve. */
 export const DRAPE = 0.435;
+/** Part of the wipe spent reaching to or returning from the table. */
+export const CLOTH_DOWN = 0.245;
 const boardAt = { x: 0.336, z: 3.045, turn: -0.41, high: 0.018 };
 
 /** A shallow wooden trencher with a dark raised rim. */
@@ -71,9 +73,11 @@ export class TableService {
     const { table, surface, fingers, fold, wrist } = this;
     const phase = Math.min(u, 1 - u);
     const reach = ease(phase / 0.075);
-    const transfer = ease((phase - 0.085) / 0.11);
+    // Take the cloth just as the other arm finishes presenting it. Use
+    // the whole approach to the first stroke, and reverse it on the way back.
+    const transfer = ease((phase - 0.077) / (CLOTH_DOWN - 0.077));
     this.carrying = ease((phase - 0.067) / 0.022);
-    this.flat = ease((phase - 0.109) / 0.073);
+    this.flat = ease((phase - 0.109) / 0.102);
     this.press = ease((phase - 0.022) / 0.05);
     this.occupied = phase > 0.045;
     // Bring the pitcher arm in before taking the fold with the free hand.
@@ -82,11 +86,11 @@ export class TableService {
     body.j.elbowL.localToWorld(fold.set(0, -body.j.P.foreL * DRAPE, 0));
     fold.y += 0.066 * body.root.scale.y;
     // Two overlapping passes, with a shorter stroke back along the near edge of the table.
-    const stroke = ease((u - 0.2) / 0.6) * TAU;
+    const stroke = ease((u - CLOTH_DOWN) / (1 - 2 * CLOTH_DOWN)) * TAU;
     const x = folded.x - 0.127 * Math.sin(stroke) ** 2;
     const z = folded.z - 0.028 * Math.sin(stroke * 0.5) ** 2 + 0.009 * Math.sin(2 * stroke);
     table.localToWorld(surface.at.set(x, folded.high, z));
-    surface.at.lerp(fold, 1 - transfer).y += 0.16 * Math.sin(Math.PI * transfer);
+    surface.at.lerp(fold, 1 - transfer).y += 0.095 * Math.sin(Math.PI * transfer);
     this.pickup.set(-0.98, 0, -0.18);
     fingers.set(0.16, 0, -1).lerp(this.pickup, 1 - transfer).normalize();
     const scale = body.root.scale.x * body.hands.R.vis.scale.x;
