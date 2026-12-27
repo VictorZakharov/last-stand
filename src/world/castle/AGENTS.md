@@ -497,6 +497,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   of the flight. The yard grid interpolates between stones, leaving the outgoing guard standing in air.
   Only the day relief crosses the flight. The night watch turns on the landing.
   When blocked, lower the swinging boot onto its nearest stone before easing back into the stride.
+  Let the boot rise before it moves across a tread. Keep the top landing on the original timing
+  while weight transfers from the level walk, or the right boot slides back at 24 Hz.
   Check the actual boot shapes through the turn at each end. The walk may resume on either foot.
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then

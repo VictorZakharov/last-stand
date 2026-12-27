@@ -9,6 +9,11 @@ import { clamp, smooth } from '../../util';
 const target = new Vec3(), at = new Vec3(), pole = new Vec3();
 const yaw = new Quat(), hips = new Quat(), foot = new Quat();
 const ease = (v: number) => smooth(clamp(v, 0, 1));
+// Keep both ends of the transfer still as the boot takes or gives up weight.
+function transfer(v: number): number {
+  const t = clamp(v, 0, 1);
+  return t * t * t * (10 + t * (6 * t - 15));
+}
 const top = FRONT.edge - FRONT.going / 2;
 const level = (i: number) => clamp(KEEP_FLOOR - STEP.rise * i, COURT, KEEP_FLOOR);
 
@@ -65,7 +70,10 @@ export class Treads {
       // on the way up, the toe rises before coming forward over the lip.
       const t = clamp((through - 0.53) / 0.94, 0, 1);
       const leaving = from === -2 && sign < 0;
-      const u = ease(t / (leaving ? 0.75 : 0.84));
+      // Lift the sole before drawing it across the stone. On the way up,
+      // finish moving forward before the boot takes the guard's weight.
+      const toeOff = 0.035;
+      const u = from < 0 ? ease(t / (leaving ? 0.75 : 0.84)) : ease((t - toeOff) / (0.84 - toeOff));
       const drop = from < 0 ? 0.60 : 0.38;
       const height = level(from) + (level(from + 2) - level(from)) * ease((t - drop) / (1 - drop));
       const arc = Math.sin(Math.PI * t) ** 2;
@@ -85,7 +93,7 @@ export class Treads {
       }
       // Transfer a foot to level walking while it swings. Blending a
       // planted boot across the approach made it slide along the ground.
-      const out = from === 8 ? ease(1 - t / 0.44) : from === 7 ? ease((0.86 - t) / 0.47) : from > 8 ? 0 : 1;
+      const out = from === 8 ? transfer(1 - t / 0.44) : from === 7 ? ease((0.86 - t) / 0.47) : from > 8 ? 0 : 1;
       const into = leaving ? ease((t - 0.34) / 0.42)
         : from === -2 ? ease((t - 0.44) / 0.55) : from === -1 ? ease(t / 0.46) : from < -2 ? 0 : 1;
       const share = Math.min(into, out);

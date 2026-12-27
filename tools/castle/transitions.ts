@@ -105,7 +105,10 @@ export function transitions(node: Node) {
           const slip = Math.hypot(point.x - boot.last.x, point.z - boot.last.z);
           planted++;
           if (slip > 0.01) slipping++;
-          skid.add(slip * 1000, change, t);
+          if (slip * 1000 > skid.value) {
+            const side = boot.ankle === j.ankleL ? 'L' : 'R';
+            skid.add(slip * 1000, change + ' ' + side + ' z' + point.z.toFixed(3) + ' root ' + node.position.z.toFixed(3), t);
+          }
         }
         if (last && fixed && !boot.standing) steps++;
         if (last) pace.add(point.distanceTo(boot.last) * 1000, change, t);
@@ -139,7 +142,7 @@ export function transitions(node: Node) {
       if (['castle quartermaster', 'castle castellan', 'castle chronicler'].includes(node.name)
           && (reach.value > 110 || twist.value > 45 || bend.value > 76)) faults.push('Wrist jump or bend for ' + name);
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
-      if (distance > 5 && slipping > planted * 0.01) faults.push('Sliding feet for ' + name);
+      if (distance > 5 && (slipping > planted * 0.01 || skid.value > 15)) faults.push('Sliding feet for ' + name);
       const support = node.name === 'castle guard' && distance > 12 ? 15 : 35;
       if (walking && (high.value > support || sink.value > 12 || flex.value > 26 || pace.value > 200))
         faults.push('Lost support or abrupt stride for ' + name);

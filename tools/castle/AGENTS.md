@@ -106,6 +106,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   `workshop halt` puts the player across each guard's path on the stairs for 1.4 seconds. Check both
   soles after he settles, then follow his steps all the way to his new post. Vary the rate to change
   which foot leads on the landing. A guard once kept a boot 25 cm up until the player moved.
+  Use `halt1` through `halt7` for other stones. Check the single worst skid as well as the share
+  of affected frames. A 36 mm slide on the top landing lasted one frame in 4,400 at 24 Hz.
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   measure the whole trip from the sleeve and back. A 77 mm jump per frame passed the tabletop test
   alone. The cloth contacts the planks between CLOTH_DOWN and 1 - CLOTH_DOWN. The plate has its own timing.

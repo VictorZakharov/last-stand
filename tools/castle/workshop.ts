@@ -233,7 +233,9 @@ export async function workshop(names: string[]) {
     await preloadHands();
     return drill(hz);
   }
-  const halt = names.length === 1 && names[0] === 'halt';
+  const halt = names.length === 1 && /^halt[1-7]?$/.test(names[0]);
+  const stoppedAt = halt ? Number(names[0].slice(4)) || 4 : 0;
+  const stopZ = FRONT.edge + (stoppedAt - 1) * FRONT.going + 0.25;
   const roles = halt ? ['watch'] : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
@@ -282,7 +284,7 @@ export async function workshop(names: string[]) {
       const { j, gait } = guard.node.userData.motionRig as Body;
       const { position } = guard.node;
       if (halt && !seen.has(guard.node) && !stop &&
-        Math.abs(position.z - (FRONT.edge + 1.45)) < 0.016 && Math.abs(position.x) < FRONT.half) {
+        Math.abs(position.z - stopZ) < 0.016 && Math.abs(position.x) < FRONT.half) {
         seen.add(guard.node);
         waiting.copy(position);
         stop = Math.round(1.4 * hz);
@@ -329,7 +331,7 @@ export async function workshop(names: string[]) {
     for (const guard of routes) guard.movement.report(measured, faults);
     if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push('Missed change of watch');
     if (halt) {
-      measured.push(`Stair waits ${waits}, settled frames ${samples}, clearance ${raised.toFixed(4)} m`);
+      measured.push(`Stair waits ${waits} on step ${stoppedAt}, settled frames ${samples}, clearance ${raised.toFixed(4)} m`);
       if (waits !== 2 || samples < hz || raised > 0.012) faults.push('Suspended foot on blocked stair');
     }
   }
