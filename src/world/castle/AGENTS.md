@@ -170,14 +170,14 @@ match that level of detail here"). What each rule below was learned from is a pi
   page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
   opening marks includes repeated uses of one uniform.
+- `comforts.ts`: what fills a plain room: a wall's shelf, the long glass, the bath's canopy. A wall bare for more than two metres reads as
+  unfinished (the pages' two were). What's added to a room's middle leaves a body's way past: `check` after each.
 - `company.ts` staggers idle samples for fixed wall guards outside 14 m of both hero and camera.
   Guards on the wall use 12 Hz in view and 4 Hz outside the padded view.
   In the yard, keep routes, duties and speaker locations current. Sample distant limbs at
   20 Hz beyond 20 m in view, 8 Hz beyond 10 m outside it. Measure from both hero and camera.
   Hammers and tethers need their attachments updated every frame.
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
-- `comforts.ts`: what fills a plain room: a wall's shelf, the long glass, the bath's canopy. A wall bare for more than two metres reads as
-  unfinished (the pages' two were). What's added to a room's middle leaves a body's way past: `check` after each.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts`: a post is stood clear of what's furnished after it. `check` looks for anything in one (from the owner: "why is
