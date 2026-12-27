@@ -1,6 +1,7 @@
 // The nine riders' places in the armoury: a carved arcade on the wall, a niche to each with a star over it, the name on a
 // brass plate and a peg that nothing hangs on. A bench of nine empty lockers stands below, one candle and a few flowers
 // on it.
+import { KEEP_PLACES } from '../../data/castleKeep';
 import { Vec3, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { newOutline, pointed, SECTIONS, sawnOut } from './eased';
@@ -11,9 +12,22 @@ import { bent, chamberstick, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
-const RIDERS = 9;
+export const RIDERS = 9;
 /** the arcade (m): its foot and its head, how wide a niche is and its arch, how far its face stands off the wall */
 const PLACES = { foot: 1.02, high: 1.72, pitch: 0.43, half: 0.165, spring: 1.12, rise: 0.27, off: 0.062 };
+
+function pegEnd(index: number, out: Vec3): Vec3 {
+  return out.set((index - (RIDERS - 1) / 2) * PLACES.pitch, PLACES.foot + 1.145, 0.185);
+}
+
+/** The brass tip of each peg, in the keep's frame. */
+export function riderPeg(index: number, out: Vec3): Vec3 {
+  const [x, z] = KEEP_PLACES.ridersPlaces;
+  pegEnd(index, out);
+  out.x += x;
+  out.z += z;
+  return out;
+}
 
 /** The arcade on its wall's face, about x 0. */
 export function ridersPlaces(node: Node, mats: CastleMats): void {
@@ -44,7 +58,7 @@ export function ridersPlaces(node: Node, mats: CastleMats): void {
     const x = (k - (RIDERS - 1) / 2) * pitch;
     boss(node, mats, 'star', 0.052, x, foot + high - 0.125, off + 0.001);
     // (the peg: pale ash, a brass collar at its root and a brass ball at its end)
-    const [root, end] = [V(x, foot + 1.1, 0.02), V(x, foot + 1.145, 0.185)];
+    const [root, end] = [V(x, foot + 1.1, 0.02), pegEnd(k, new Vec3())];
     pole(node, root, end, 0.0145, mats.crumb, 10);
     add(node, shapes.sphere(0.023, 12, 9), mats.gold, end.x, end.y, end.z);
     fine(add(node, shapes.cylinder(0.034, 0.037, 0.01, 14).rotateX(Math.PI / 2), mats.gold, x, foot + 1.101, 0.027));

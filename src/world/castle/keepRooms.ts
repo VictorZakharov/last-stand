@@ -159,11 +159,12 @@ function armoury(yard: Yard, shell: Shell): void {
   stood(yard, 'spear rack', -8.6, north, 0, (node) => spearRack(node, mats, 3.0, 11));
   // (the garrison's shields on the wall, and the riders' nine places under them)
   const wall = new Node();
-  wall.position.set(-13.6, 0, 0);
+  const [places] = KEEP_PLACES.ridersPlaces;
+  wall.position.set(places, 0, 0);
   shell.sides.north.add(wall);
   for (let k = 0; k < 5; k++) shield(wall, mats, -1.72 + k * 0.86, 3.42, 0.08, 0.34, (['star', 'quarters', 'bars'] as const)[(k * 2) % 3]);
   ridersPlaces(wall, mats);
-  stood(yard, "the riders' bench", -13.6, north, 0, ridersBench);
+  stood(yard, "the riders' bench", places, north, 0, ridersBench);
   for (const [x, z, turn, which] of [[-15.1, -7.5, 1.4, 'mail'], [-15.2, -4.95, 1.9, 'plate']] as const) stood(yard, 'harness', x, z, turn,
     (node) => suit(node, mats, which), { one: true });
   const [bx, bz] = KEEP_PLACES.armourBench;

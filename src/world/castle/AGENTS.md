@@ -356,6 +356,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `swordWork.ts` seats the hilt before posing the right hand. The blade runs along +Y from the grip and
   its upper face is +Z. Keep the point clear of the knee on the walk. By the brazier stand off to one side
   of the light, which is at face height. The cloth returns to the belt between passes.
+  Aim the index from its knuckle to `riderPeg` in the keep frame. Keeping the palm normal vertical left
+  every finger pointing along the horizontal, below all nine places.
 - `talking.ts`: a talk has the camera fly to them (`game/talkCam.ts`). They've no shot of their own in `data/talkShots.ts`, being
   met on their rounds: each has the one Hollis has away from his table, from before them on the hero's side, and is followed by
   `castleBodies`, his face's height taken from `castleHeads` (`headOf`): from the floor's, one on the court or the walk was

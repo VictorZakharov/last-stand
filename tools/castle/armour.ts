@@ -6,6 +6,7 @@ import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
 import { castleMats } from '../../src/world/castle/mats';
+import { riderPeg, RIDERS } from '../../src/world/castle/ridersPlaces';
 import { keepRelief } from '../../src/world/castle/storey';
 import { setRelief } from '../../src/world/ground';
 
@@ -17,6 +18,10 @@ export function swordWork(bram: Node) {
   let step = 0, where = '', hidden = 0, frames = 0, bottom = Infinity;
   const jobs = new Set<string>();
   const hand = bram.getObjectByName('right wrist')!;
+  const index = bram.getObjectByName('right index fingertip')!;
+  const hooks = Array.from({ length: RIDERS }, (_, i) => riderPeg(i, new Vec3()));
+  const seen = new Set<number>();
+  let order = '';
   const finger = bram.getObjectByName('right middle fingertip')!;
   const point = new Vec3(), scale = new Vec3();
   const ray = new Raycaster(), down = new Vec3();
@@ -26,6 +31,17 @@ export function swordWork(bram: Node) {
   function sample() {
     const { task, phase } = bram.userData;
     if (task) jobs.add(task);
+    if (bram.userData.action === 'point') {
+      index.getWorldPosition(point);
+      down.set(0, -1, 0).transformDirection(index.matrixWorld);
+      for (const [i, hook] of hooks.entries()) {
+        const length = at.copy(hook).sub(point).dot(down);
+        if (length > 0 && at.addScaledVector(down, -length).length() < 0.045 && !seen.has(i)) {
+          seen.add(i);
+          order += i;
+        }
+      }
+    }
     if (!sword.visible) hidden++;
     sword.localToWorld(tip.set(0, 0.82, 0));
     bottom = Math.min(bottom, tip.y);
@@ -69,6 +85,8 @@ export function swordWork(bram: Node) {
   function report(measured: string[], faults: string[]) {
     measured.push(`Bram ${jobs.size} tasks, sword hidden ${hidden}/${frames}, floor ${bottom.toFixed(3)}, step ${step.toFixed(3)} at ${where}`);
     if (jobs.size !== 10 || hidden || bottom < 0.08 || step > 0.205) faults.push('Sword vanished, jumped or struck floor');
+    measured.push(`Bram pointed at ${seen.size} empty pegs in order ${order}`);
+    if (order !== '012345678') faults.push('Skipped a rider');
     measured.push(`Bram cloth to wrist ${loose.toFixed(3)} ${away}, pressed ${pressed}, gap ${fingerGap.toFixed(3)} at ${unseated}, along ${least.toFixed(3)} to ${most.toFixed(3)}`);
     if (loose > 0.14 || fingerGap > 0.01) faults.push('Cloth lost hand');
     for (const { name, count, far } of touches) {

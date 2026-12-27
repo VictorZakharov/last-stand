@@ -155,6 +155,7 @@ export const KEEP_VIEWS: Record<string, View> = {
   througharmoury: { from: [-9.2, 2.1, -2.6], to: [-9, 1.3, -6.6], fov: 55, him: [-9, -6.4] },
   throughhall: { from: [-8.2, 2.1, 5.4], to: [-4.2, 1.3, 5.2], fov: 55, him: [-4.4, 5.2] },
   chamberback: above([15.2, 2.6, -11.2], [9.6, 0.8, -2.4], 66),
+  coals: { from: [-12.07, 2.09, -9.92], to: [-13.87, 1.15, -8.99], fov: 54 },
   council: { from: [7.3, 2.6, -4.8], to: [12.6, 0.7, -9.6], fov: 66 },
   councilback: { from: [15.2, 2.6, -11.2], to: [9.6, 0.8, -6], fov: 66 },
   door: { from: [0, 2.6, -6.6], to: [0, 3.4, 11], fov: 64 },

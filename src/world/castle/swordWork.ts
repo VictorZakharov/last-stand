@@ -1,9 +1,10 @@
 // Bram keeps his left hand closed around the hilt. The cloth follows the flat of the blade.
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
-import { fistReach, hold, seatHeld } from '../../entities/models/hands';
+import { fistReach, hold, poseHand, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth, TAU } from '../../util';
 import type { Body, Doing } from './folk';
-import { restOn } from './handwork';
+import { palm, restOn } from './handwork';
+import { riderPeg, RIDERS } from './ridersPlaces';
 import type { Routine } from './routine';
 
 const ease = (u: number) => smooth(clamp(u, 0, 1));
@@ -34,6 +35,7 @@ export class SwordWork {
   private taken = 0;
   private wiping = false;
   private testing = 0;
+  private pointing = 0;
 
   constructor(body: Body) {
     this.sword = body.root.getObjectByName('polished sword')!;
@@ -45,6 +47,23 @@ export class SwordWork {
     const { direction, hilt, elbow, left, right, gaze, normal, forward } = this;
     const held = Math.min(u, 1 - u);
     const arc = Math.sin(TAU * u);
+    if (action === 'warm') {
+      const heat = ease(held / 0.26);
+      doing.right = right.set(-0.23 + 0.13 * heat, 1.01 + heat * (0.106 + 0.045 * arc), 0.2 + 0.4 * heat);
+      doing.lean = 0.21 * heat;
+      doing.look = body.root.localToWorld(gaze.set(0, 0.91, 1.33));
+    }
+    this.pointing = action === 'point' ? ease(held / 0.12) : 0;
+    if (this.pointing) {
+      // Look down the row of empty places with a short pause at each nameplate.
+      const count = RIDERS * clamp((u - 0.12) / 0.76, 0, 1);
+      const place = Math.min(RIDERS - 1, Math.floor(count) + ease((count % 1 - 0.49) / 0.51));
+      doing.look = riderPeg(place, gaze);
+      body.root.worldToLocal(right.copy(gaze));
+      const pan = right.x / right.z;
+      doing.turn = 0.44 * pan * this.pointing;
+      doing.right = right.set(-0.178 + 0.41 * pan, 1.48, 0.505).lerp(belt, 1 - this.pointing);
+    }
     const wipe = this.wiping = action === 'polish' || action === 'hone';
     const bench = wipe || (action === 'test' && reach > 0.2) || (action === 'sight' && reach < 0.2);
     const inspect = action === 'sight' || action === 'weigh';
@@ -125,6 +144,17 @@ export class SwordWork {
     body.root.worldToLocal(body.j.hips.localToWorld(cloth.position));
     body.root.getWorldQuaternion(inverse).invert();
     body.j.hips.getWorldQuaternion(cloth.quaternion).premultiply(inverse);
+    if (this.pointing) {
+      const hand = body.hands.R, index = hand.f[0].j;
+      poseHand(hand, 0.81, 0.11);
+      for (const joint of index) joint.rotation.set(0, 0, 0);
+      // Aim from the knuckle. A line from the wrist misses by the width of the finger fan.
+      for (let pass = 0; pass < 2; pass++) {
+        forward.copy(this.gaze).sub(index[0].getWorldPosition(pad.at)).normalize();
+        pad.normal.set(0, 1, 0).addScaledVector(forward, -forward.y);
+        palm(hand, forward, pad.normal, this.pointing);
+      }
+    }
     if (this.testing) {
       pad.at.copy(this.gaze);
       pad.normal.copy(normal).transformDirection(body.root.matrixWorld);
@@ -138,9 +168,9 @@ export class SwordWork {
     forward.transformDirection(body.root.matrixWorld);
     restOn(body.hands.R, forward, pad);
     // Seat the fold on the posed hand even during the lift and return.
-    const palm = body.hands.R.vis;
-    body.root.worldToLocal(palm.localToWorld(this.gaze.set(0, -palmCentre, -0.041 - 0.012 / scale)));
+    const hand = body.hands.R.vis;
+    body.root.worldToLocal(hand.localToWorld(this.gaze.set(0, -palmCentre, -0.041 - 0.012 / scale)));
     cloth.position.lerp(this.gaze, taken);
-    cloth.quaternion.slerp(palm.getWorldQuaternion(this.hanging).premultiply(inverse), taken);
+    cloth.quaternion.slerp(hand.getWorldQuaternion(this.hanging).premultiply(inverse), taken);
   }
 }

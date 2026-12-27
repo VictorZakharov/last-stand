@@ -116,7 +116,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   if (id === 'cook' && import.meta.env.DEV) j.root.userData.bakerHands = [L, R];
   if ((id === 'housekeeper' || id === 'cook' || id === 'chronicler' || id === 'quartermaster') && import.meta.env.DEV) {
     for (const [name, finger] of [['left middle', L.f[1]], ['right middle', R.f[1]],
-      ['left index', L.f[0]], ['left thumb', L.thumb]] as const) {
+      ['left index', L.f[0]], ['left thumb', L.thumb], ['right index', R.f[0]]] as const) {
       const tip = finger.j[2];
       tip.name = name + ' fingertip';
       tip.userData.length = finger.len[2];

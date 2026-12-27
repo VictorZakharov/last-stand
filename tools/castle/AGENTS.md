@@ -11,6 +11,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `armour.ts` runs the quartermaster through all ten tasks without the keep. The same checks in `motion`
   include the return to the bench. Check the tip across changes of task. It once jumped over a metre as
   the cloth was put away and the sword vanished for four seconds at the brazier.
+  Raycast the right middle finger against the cloth itself. The plane passed with the fingertip 34 mm
+  beyond the end. Project the index down its last joint to check the nine peg tips in order.
 - `blade.ts` clips the blade centre and four long edges to the shield rim. A tip outside the rim says
   nothing about the rest of the blade. Measure the spear foot from the guard's world origin, which
   already includes the gallery height. Subtracting that floor again read a planted spear as 4.5 m low.

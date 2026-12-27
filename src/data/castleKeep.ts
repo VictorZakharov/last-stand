@@ -44,6 +44,7 @@ export const KEEP_PLACES = {
   // --- the armoury ---
   armourBench: [-11.4, -5.6],
   brazier: [-14.2, -9.6],
+  ridersPlaces: [-13.6, -INSIDE.z],
   // --- the muniment room ---
   desk: [11.4, 6.4],
   // --- the council's chamber ---
@@ -76,7 +77,7 @@ export const KEEP_FOLK: readonly CastleFolk[] = [
   { id: 'quartermaster', name: 'Bram Oakes', title: 'Quartermaster', round: [
     { at: [-11.4, -6.55], facing: SOUTH, deed: 'polish', secs: 26 },
     { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'survey', secs: 9 },
-    { at: [-13.79, -8.62], facing: NORTH + 0.4, deed: 'warm', secs: 8 },
+    { at: [-13.37, -8.55], facing: NORTH + 0.67, deed: 'warm', secs: 8 },
     { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'stand', secs: 4 },
   ] },
 ];
