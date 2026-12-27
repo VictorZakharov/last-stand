@@ -10,22 +10,27 @@ export type Part = 'walls' | 'towers' | 'market' | 'garden';
 export type Pieces = Omit<Raising, 'mats'> & { obstacles: Obstacle[]; stretches: Ward['stretches'][number][] };
 interface Reply { value?: Batch; cached?: boolean; error?: string }
 
-function request(part: Part): Promise<Reply> {
-  return new Promise<Reply>((resolve) => {
-    const worker = new Worker(new URL('./scenery.worker.ts', import.meta.url), { type: 'module' });
-    const fail = () => {
-      clearTimeout(timeout);
-      worker.terminate();
-      resolve({});
-    };
-    const timeout = setTimeout(fail, 12000);
+/** Reuse the loaded geometry code for a second batch. Each answer is usable immediately. */
+function request(parts: Part[], answer: (part: Part, reply: Reply) => void): void {
+  let worker: Worker | undefined;
+  const left = new Set(parts);
+  const fail = () => {
+    clearTimeout(timer);
+    worker?.terminate();
+    for (const part of left) answer(part, {});
+    left.clear();
+  };
+  const timer = setTimeout(fail, 12000);
+  try {
+    worker = new Worker(new URL('./scenery.worker.ts', import.meta.url), { type: 'module' });
     worker.onerror = worker.onmessageerror = fail;
-    worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-      clearTimeout(timeout);
-      resolve(data); // worker closes after its IndexedDB transaction settles
+    worker.onmessage = ({ data }: MessageEvent<Reply & { part: Part }>) => {
+      if (!left.delete(data.part)) return;
+      answer(data.part, data);
+      if (!left.size) clearTimeout(timer);
     };
-    worker.postMessage(part);
-  }).catch(() => ({}));
+    worker.postMessage(parts);
+  } catch { fail(); }
 }
 
 export type Scenery = (part: Part, parent: Node, mats: CastleMats) =>
@@ -36,8 +41,16 @@ export type Scenery = (part: Part, parent: Node, mats: CastleMats) =>
 export function startScenery(): Scenery {
   const pending = new Map<Part, Promise<void>>();
   const ready = new Map<Part, Reply>();
-  for (const part of ['walls', 'towers', 'market', 'garden'] as const) {
-    pending.set(part, request(part).then((answer) => { ready.set(part, answer); }));
+  const finish = new Map<Part, () => void>();
+  const answer = (part: Part, reply: Reply) => {
+    ready.set(part, reply);
+    finish.get(part)!();
+    finish.delete(part);
+    markRoom('castle', part + ' received');
+  };
+  for (const parts of [['walls', 'garden'], ['towers', 'market']] as Part[][]) {
+    for (const part of parts) pending.set(part, new Promise<void>((resolve) => finish.set(part, resolve)));
+    request(parts, answer);
   }
   return function* (part, parent, mats) {
     // An already settled promise would still cost an extra painted frame.

@@ -151,12 +151,12 @@ export class RoomLadder {
 
   /** The meshes worth rungs found, those known kept: asked for as the place is readied, once all of it is in, a few at a time
    *  (their boxes took 84 ms of the ward's first frame, 63 of the keep's). */
-  *find(): Generator<void> {
+  *find(under: Node = this.group): Generator<void> {
     this.found = true;
     const known = new Set<Mesh>([...this.meshes, ...this.copies].map(({ mesh }) => mesh));
-    this.group.updateMatrixWorld(true);
+    under.updateMatrixWorld(true);
     const fresh: Mesh[] = [];
-    this.group.traverse((node) => {
+    under.traverse((node) => {
       const mesh = node as Mesh;
       if (mesh.isMesh && !known.has(mesh)) fresh.push(mesh);
     });

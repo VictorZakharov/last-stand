@@ -174,7 +174,7 @@ export function mergeRoom(group: Node): void {
 }
 
 /** `mergeRoom`, a material at a time. */
-export function* mergeRoomSteps(group: Node): Generator<void, void, undefined> {
+export function* mergeRoomSteps(group: Node, fine = false): Generator<void, void, undefined> {
   group.updateMatrixWorld(true);
   const freeze = (object: Node, inWhole: boolean): void => {
     const whole = inWhole || !!object.userData.mergeWithin;
@@ -183,7 +183,8 @@ export function* mergeRoomSteps(group: Node): Generator<void, void, undefined> {
     for (const child of object.children) freeze(child, whole);
   };
   freeze(group, false);
-  yield* mergeStillSteps(group);
+  if (fine) yield;
+  yield* mergeStillSteps(group, fine);
 }
 
 /** A room's light: warm, from the fires, the windows' night faint. */

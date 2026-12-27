@@ -100,7 +100,7 @@ export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefi
   yield;
   trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
   yield;
-  if (!done) yield* inTurns(mergeRoomSteps(room.group), room.id === 'castle' ? 2 : MERGE_TURN_MS);
+  if (!done) yield* inTurns(mergeRoomSteps(room.group, room.id === 'castle'), room.id === 'castle' ? 2 : MERGE_TURN_MS);
   yield;
   room.group.visible = false;
   room.group.matrixAutoUpdate = false;

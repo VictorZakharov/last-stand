@@ -18,7 +18,7 @@ import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
 import { markRoom, roomBuildShare } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
-import { keepApart, type Room } from '../rooms';
+import { keepApart, mergeRoomSteps, type Room } from '../rooms';
 import { sunHeight } from '../skyClock';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
 import { buildHourSky } from '../villageSky';
@@ -44,7 +44,7 @@ import { paintAhead } from './surfaceMaps';
 import { plantTurf } from './turf';
 import { earthAhead, startTurf } from './wardGround';
 import { wardRelief } from './wardFloors';
-import { startScenery } from './scenery';
+import type { Scenery } from './scenery';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
 import { cullAcross, gardenUploads } from './wardSight';
@@ -70,7 +70,7 @@ const SUN = { x: 14, z: -14, reach: 56 };
 const LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
-export function* buildCastle(group: Node, workers = false, floors?: Promise<Room['relief'] | null>): Generator<void | PromiseLike<unknown>, Room, undefined> {
+export function* buildCastle(group: Node, workers = false, floors?: Promise<Room['relief'] | null>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Room, undefined> {
   // The studio also drives this generator synchronously. In play overlap both floors with the scenery.
   const reached = (share: number): void => {
     roomBuildShare.set('castle', share);
@@ -80,7 +80,6 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   if (workers) startTurf();
   if (workers) cutClothes();
   const earth = earthAhead(workers);
-  const scenery = workers && navigator.hardwareConcurrency >= 6 ? startScenery() : undefined;
   let painting: Promise<void> | undefined;
   if (workers) painting = Promise.all([stoneAhead(), marbleAhead(), paintAhead()]).then(() => {
     painting = undefined;
@@ -142,7 +141,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   grounds.name = 'castle garden';
   grounds.position.y = COURT;
   group.add(grounds);
-  const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green, scenery);
+  const garden = yield* buildGarden({ group: grounds, mats, obstacles, updaters, seats }, ward, green, scenery, workers && viewMode() !== 'top');
   yield;
   if (workers) markRoom('castle', 'garden built');
   for (const { geometry, material } of yield* earth()) {
@@ -198,6 +197,32 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
   const across = cullAcross(group, walls, () => !cutting.now().length);
+
+  // Work only while the ward is active. Finish the small plants out of sight and
+  // upload a mesh at a time before showing them together, with their distance levels.
+  function* finishGarden(details: Generator<void, Node>): Generator<void> {
+    const plants = yield* details;
+    plants.name = 'garden planting';
+    plants.userData.mergeCell = CELL.size;
+    plants.userData.mergeCellLeast = CELL.least;
+    plants.userData.mergeApart = true;
+    plants.visible = false;
+    grounds.add(plants);
+    yield* castingSteps(plants);
+    yield* mergeRoomSteps(plants, true);
+    const meshes: Mesh[] = [];
+    plants.traverse((node) => { if ((node as Mesh).isMesh) meshes.push(node as Mesh); });
+    for (const mesh of meshes) {
+      AHEAD.prepare?.([mesh]);
+      yield;
+    }
+    yield* ladder.find(plants);
+    plants.visible = true;
+    across.changed();
+    markRoom('castle', 'garden planting ready');
+  }
+  let planting = garden.details && finishGarden(garden.details);
+  if (planting) markRoom('castle', 'garden planting queued');
   yield;
 
   const homes = lamps.map((lamp) => lamp.position.clone());
@@ -256,7 +281,13 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
       lightGarden();
-      garden.butterflies.update(dt, t, G.player?.pos ?? NOWHERE);
+      if (planting) {
+        const until = perfClock.now() + (G.player && G.player.pos.x > POSTERN_AT.x - 6 ? 4 : 1.5);
+        do {
+          if (planting.next().done) { planting = undefined; break; }
+        } while (perfClock.now() < until);
+      }
+      garden.butterflies?.update(dt, t, G.player?.pos ?? NOWHERE);
       ladder.step();
       if (later.length) {
         const until = perfClock.now() + 0.7;

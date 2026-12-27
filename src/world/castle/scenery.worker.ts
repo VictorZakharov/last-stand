@@ -43,21 +43,24 @@ function build(part: Part): Pieces {
   return { group, cuts, solids, perches, stretches, obstacles: yard.obstacles };
 }
 
-self.onmessage = async ({ data: part }: MessageEvent<Part>) => {
-  try {
+self.onmessage = async ({ data: parts }: MessageEvent<Part[]>) => {
+  // Get both reads ahead of either write. Never wait for storage to commit before
+  // building the next part, but keep the worker alive until both writes settle.
+  const writes: Promise<void>[] = [];
+  const jobs = parts.map((part) => {
     const key = 'highwarden:' + part;
-    const hit = await kept<Batch>(key);
-    if (hit) {
-      self.postMessage({ value: hit, cached: true }, { transfer: [hit.buffer] });
-    } else {
-      const { value, transfer } = flatten(build(part));
-      const writing = keepAll([[key, value]]);
-      self.postMessage({ value, cached: false }, { transfer });
-      await writing;
+    return { part, key, read: kept<Batch>(key).catch(() => undefined) };
+  });
+  for (const { part, key, read } of jobs) {
+    try {
+      const hit = await read;
+      const value = hit ?? flatten(build(part)).value;
+      if (!hit) writes.push(keepAll([[key, value]]));
+      self.postMessage({ part, value, cached: !!hit }, { transfer: [value.buffer] });
+    } catch (error) {
+      self.postMessage({ part, error: String(error) });
     }
-  } catch (error) {
-    self.postMessage({ error: String(error) });
-  } finally {
-    self.close();
   }
+  await Promise.all(writes);
+  self.close();
 };

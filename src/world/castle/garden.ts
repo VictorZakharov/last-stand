@@ -48,7 +48,8 @@ const LEAF = 0x6d9150, DARK_LEAF = 0x55793f;
 export interface Garden {
   lanterns: readonly Vec3[];
   hour(day: number): void;
-  butterflies: Butterflies;
+  readonly butterflies?: Butterflies;
+  details?: Generator<void, Node>;
 }
 
 const mid = { x: GARDEN.x, z: GARDEN.z };
@@ -112,7 +113,7 @@ function shaggy(planting: Planting, x: number, z: number, high: number, kind: 'c
 }
 
 /** Shoots the shears missed, standing out of the hedges' edges so they aren't boxes against the sky. */
-function hedgeLeaves(planting: Planting): void {
+function* hedgeLeaves(planting: Planting): Generator<void> {
   const rng = mulberry(433);
   const along = (line: readonly WardSpot[], high: number, off: number, step: number, size: number): void => {
     let left = 0;
@@ -129,7 +130,10 @@ function hedgeLeaves(planting: Planting): void {
   };
   along(HEDGE_LINE, TALL.high, 0.08, 0.2, 0.34);
   // (and out of the tall one's face, which was a wall with leaves painted on it)
-  for (let row = 0; row < 7; row++) along(HEDGE_LINE, 0.22 + row * 0.31, -0.02, 0.36 + (row % 3) * 0.05, 0.2);
+  for (let row = 0; row < 7; row++) {
+    yield;
+    along(HEDGE_LINE, 0.22 + row * 0.31, -0.02, 0.36 + (row % 3) * 0.05, 0.2);
+  }
   for (const line of BEDS) for (const side of [-1, 1]) along([...line, line[0]], EDGING.high, side * EDGING.thick * 0.42, 0.13, 0.17);
 }
 
@@ -269,7 +273,7 @@ function* woods(yard: Yard, green: GreenMats): Generator<void> {
 }
 
 /** The garden built, a part a step. */
-export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scenery?: Scenery): Generator<void | PromiseLike<unknown>, Garden, undefined> {
+export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scenery?: Scenery, progressive = false): Generator<void | PromiseLike<unknown>, Garden, undefined> {
   const { group, mats, obstacles, updaters } = yard;
   const planting = new Planting(311);
   const rng = mulberry(17);
@@ -297,15 +301,10 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
   }
   yield* woods(yard, green);
   yield;
-  hedgeLeaves(planting);
-  yield;
-  yield* lawnGrass(piece(group, 'garden turf'), planting, green, obstacles);
-  yield;
+  // The fountain and actors add footprints later. Keep the lawn's original exclusions.
+  const footprints = obstacles.map(({ x, z, r, h }) => ({ x, z, r, h }));
   const hedges = piece(group, 'garden hedges');
   hedges.add(clippedMesh(clipped, green));
-  const planted = piece(group, 'garden flowers');
-  yield* planting.steps(planted, green);
-  walkedPast(planted);
   yield;
   // --- the fountain, built about its own middle ---
   const basin = piece(group, 'garden fountain');
@@ -314,14 +313,33 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
   const light: FountainLight = buildFountain(basin, mats.trim, round, updaters, true);
   for (const one of round) obstacles.push({ ...one, x: one.x + mid.x, z: one.z + mid.z });
   yield;
-  const flown = piece(group, 'garden butterflies');
-  const butterflies = buildButterflies(flown, planting.spots());
-  keepApart(flown);
+  let butterflies: Butterflies | undefined;
+  let daylight = 1;
+  // These details cast no shadows and have no collision. Keep the hedge volumes,
+  // trees, paths, statues and every obstacle in the entrance build.
+  function* grow(parent: Node): Generator<void, Node> {
+    yield* hedgeLeaves(planting);
+    yield* lawnGrass(piece(parent, 'garden turf'), planting, green, footprints);
+    yield;
+    const planted = piece(parent, 'garden flowers');
+    yield* planting.steps(planted, green);
+    walkedPast(planted);
+    yield;
+    const flown = piece(parent, 'garden butterflies');
+    butterflies = buildButterflies(flown, planting.spots());
+    butterflies.hour(daylight);
+    keepApart(flown);
+    return parent;
+  }
+  if (!progressive) yield* grow(group);
   return {
-    lanterns, butterflies,
+    lanterns,
+    details: progressive ? grow(new Node()) : undefined,
+    get butterflies() { return butterflies; },
     hour(day) {
       light(day);
-      butterflies.hour(day);
+      daylight = day;
+      butterflies?.hour(day);
     },
   };
 }

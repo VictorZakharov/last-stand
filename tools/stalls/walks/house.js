@@ -114,14 +114,26 @@
       void meet(MEET);
     }
   }, POLL_MS);
+  // Attribute long frames without enabling a full Chrome trace. A long gap with
+  // little script time needs a different fix from one spent in a builder.
+  const slow = [];
+  const observer = globalThis.PerformanceObserver?.supportedEntryTypes?.includes('long-animation-frame')
+    ? new PerformanceObserver((list) => slow.push(...list.getEntries())) : null;
+  observer?.observe({ type: 'long-animation-frame' });
+  const plantingPending = () => {
+    const marks = performance.getEntriesByType('mark').filter((mark) => mark.startTime >= clicked);
+    return marks.some((mark) => mark.name === 'room castle: garden planting queued')
+      && !marks.some((mark) => mark.name === 'room castle: garden planting ready');
+  };
   nameOf(HOUSE).click();
   for (let second = 0; second < SECONDS_READ; second++) {
     await wait(1000);
     log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
     frames = 0;
     longest = 0;
-    if (!asked.has('seconds') && second >= 11 && barDown !== null) break;
+    if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending()) break;
   }
+  if (!asked.has('seconds') && plantingPending()) throw new Error('Highwarden planting never finished');
   // (the game's own marks of its rooms' openings, src/world/roomMarks.ts, each from the click)
   const said = (house) => {
     log.push(`${house}'s loading bar: up at ${barUp ?? 'never'} s, down at ${barDown ?? 'never'} s after the click`);
@@ -145,6 +157,12 @@
     said(house);
   }
   clearInterval(watch);
+  observer?.disconnect();
+  for (const frame of slow.sort((a, b) => b.duration - a.duration).slice(0, 8)) {
+    const scripts = frame.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 3).map((s) =>
+      `${s.duration.toFixed(0)} ms ${s.invoker} ${s.sourceFunctionName} ${s.sourceURL.split('/').pop()}@${s.sourceCharPosition}`);
+    log.push(`${((frame.startTime - first) / 1000).toFixed(2)} s: long frame ${frame.duration.toFixed(0)} ms, ${scripts.join(', ') || 'no long script'}`);
+  }
   clicked = first;
   // (what was compiled meanwhile and took a while, src/engine/pipelinesAside.ts: a thing isn't drawn before it's done)
   for (const { name: made, startTime, duration } of performance.getEntriesByType('measure')) {
