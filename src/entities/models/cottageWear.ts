@@ -252,5 +252,5 @@ export function clothing(j: Joints, id: Resident) {
   }
   if (child) j.head.scale.set(1.265, 1.139, 1.191);
   else if (!man) j.head.scale.set(1.051, 1.035, 1.042);
-  return { brass, boots, linen, trim, clothCoat };
+  return { brass, boots, linen, trim, clothCoat, purse };
 }

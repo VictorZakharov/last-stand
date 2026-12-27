@@ -40,6 +40,7 @@ const VIEWS: Record<string, [number, number, number]> = {
   /** as the game is seen from above, him going away from the eye */
   top: [-0.2, 1.15, -1],
   paper: [0.46, 1.1, -0.44],
+  lip: [0.44, 0.01, 1],
 };
 /** what a picture takes in (m): him standing, and what he lays beside him */
 const FRAMED = new Box3(new Vec3(-0.95, -0.05, -0.35), new Vec3(0.95, 1.95, 0.65));
@@ -350,9 +351,12 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
     for (const view of asked.views) {
       const paper = view === 'paper' && asked.from === 'sketch';
+      const mouth = view === 'lip' && asked.from === 'snack' && 'lip' in study && study.lip instanceof Node
+        ? study.lip.getWorldPosition(new Vec3()) : null;
       const brim = asked.task === 'ranger' && asked.from === 'brims';
-      const extent = new Vec3().setScalar(paper ? 0.154 : 0.213);
-      const shot = (paper || brim) && grip ? new Box3(grip.clone().sub(extent), grip.clone().add(extent)) : frame;
+      const extent = new Vec3().setScalar(paper ? 0.154 : mouth ? 0.12 : 0.213);
+      const centre = mouth ?? (paper || brim ? grip : null);
+      const shot = centre ? new Box3(centre.clone().sub(extent), centre.clone().add(extent)) : frame;
       const a = t * Math.PI / 2;
       const camera = cameraOn(shot, brim ? [Math.sin(a), -0.34 + 0.23 * Math.sin(a), Math.cos(a)] : VIEWS[view],
         [0, 1, 0], LENS, SHAPE);
@@ -360,7 +364,9 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     }
   }
   const read = 'read' in study ? study.read() : [];
-  return { pictures, steps: study.steps, read };
+  const audio = asked.film && asked.from === 'snack'
+    ? await (await import('./choreTrack')).choreTrack(asked.from, asked.seconds) : undefined;
+  return { pictures, steps: study.steps, read, audio };
 }
 
 Object.assign(window, { poseStudio: { play, farm, keeper, merchant, scholar, stage, booted } });

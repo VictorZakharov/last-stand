@@ -1,5 +1,6 @@
 // Local, distance-limited dialogue. A door or a foreground conversation cuts off even a pending fetch.
 import { audioContext, effectsOutput, guard, noise, thump, voice } from '../core/audio';
+import { crunch } from '../core/sounds/biscuit';
 import { SAYINGS, type Remark, type Resident } from '../data/neighbourTalk';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
@@ -81,7 +82,7 @@ export function silenceNeighbours() {
 
 export function updateRemark() {
   if (!line) return;
-  if (G.time > line.until || speaking() || !line.body.j.root.visible) return silenceNeighbours();
+  if (G.time > line.until || speaking() || !line.body.j.root.visible || line.body.snacking) return silenceNeighbours();
   const { body, sound } = line;
   if (!sound) return;
   const now = sound.source.context.currentTime;
@@ -95,7 +96,7 @@ export function updateRemark() {
 
 /** The caller pairs an answer with the index of the question heard. */
 export function remark(body: Neighbour, topic: Remark, answer?: number): number | undefined {
-  if (line || speaking()) return;
+  if (line || speaking() || body.snacking) return;
   const { id } = body;
   const index = answer ?? choose(id, topic);
   const words = SAYINGS[id][topic][index];
@@ -149,6 +150,7 @@ export function bedSounds(waking: boolean, distance: number, before: number, now
 export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
+  if (task === 'snack') return crunch(level, grain);
   if (task === 'wake' || task === 'settle') {
     // Two separate cues. The bed frame takes or releases their weight
     // and linen brushes across the legs as the quilt moves.

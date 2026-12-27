@@ -17,6 +17,7 @@ import type { Neighbour } from './neighbourModel';
 import { WORK_STEP, type Errand } from './neighbourDay';
 import { LIFT_HOOP, NEEDLE_POINT, SEAM } from './embroidery';
 import { WAX_START, WAX_STROKE, WAX_TOP, waxTravel } from './candleBench';
+import { CAKE_HALF, CAKE_X, CAKE_Y, CAKE_Z, FIRST_BITE, LAST_BITE } from './honeyCake';
 import { CLAY_RADIUS, THROW_BEAT, WHEEL_TOP, WHEEL_Z } from './potterWheel';
 import { drawLinen, linenEdge, STAMP_RADIUS } from './dyeBlock';
 import { GRIP_RADIUS, GRIP_X, LEVER, PIVOT_Y, PIVOT_Z, pressStroke } from './applePress';
@@ -35,15 +36,20 @@ const pencilSlant = 0.72;
 const pencilSeat = new Quat().setFromAxisAngle(new Vec3(0, 0, 1), pencilSlant - Math.PI / 2);
 const writingPalm = new Quat();
 // Across the crook of the middle finger, between the opposing pads of finger and thumb.
-function writingGrip(hand: Hand) {
+function writingGrip(hand: Hand, biscuit = false) {
   const [index, middle, ring, little] = hand.f;
   function bend(d: Hand['thumb'], a: number, b: number, c: number) {
     d.j[0].rotation.set(a, 0, 0);
     d.j[1].rotation.set(b, 0, 0);
     d.j[2].rotation.set(c, 0, 0);
   }
-  bend(index, 0.36, 1.38, 0.84);
-  bend(hand.thumb, 1.366, -0.82, -1.16);
+  if (biscuit) {
+    bend(index, 0.47, 1.433, 0.815);
+    bend(hand.thumb, 1.211, -0.77, -1.089);
+  } else {
+    bend(index, 0.36, 1.38, 0.84);
+    bend(hand.thumb, 1.366, -0.82, -1.16);
+  }
   bend(middle, 0.67, 0.966, 0.73);
   bend(ring, 0.92, 1.15, 0.72);
   bend(little, 0.93, 1.23, 0.74);
@@ -121,6 +127,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   root.rotation.y = e.facing;
   for (const item of [pail, rag, cup, spoon, stream, bundle, note, pencil, cover]) item.visible = false;
   body.sewing.work.visible = false;
+  body.biscuit.root.visible = false;
+  if (body.snacking && task !== 'snack') body.say({ open: 0, round: 0, smile: 0, brow: 0 });
+  body.snacking = task === 'snack';
   const awake = task !== 'sleep' && (!e.bed || e.bed.t > 0.38);
   for (const eye of body.head.eyes) eye.visible = awake;
   if (body.drape) body.drape.mesh.visible = task !== 'sleep';
@@ -157,6 +166,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const seat = task === 'sit' ? smooth(t / 1.15) : task === 'stretch' ? smooth((e.duration - t) / 1.25) : e.seat ? 1 : 0;
   const carry = task === 'carry' || task === 'check' || task === 'fill';
   const tip = task === 'drink' ? pulse(t, 0.07, 1.09, 2.12, 2.96) : 0;
+  const biteAt = t < 3.92 ? FIRST_BITE : LAST_BITE;
+  const bite = task === 'snack' ? pulse(t - biteAt, -0.93, -0.11, 0.092, 0.917) : 0;
   const wave = task === 'wave' && e.partner && e.focus ? pulse(t, 0.12, 0.71, 1.23, 1.94) : 0;
   const point = task === 'point' && e.partner && e.focus ? pulse(t, 0.24, 0.83, 1.12, 1.79) : 0;
   const filling = task === 'fill' ? pulse(t, 0, 1.64, 6.29, 7.97) : 0;
@@ -446,6 +457,18 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       twist = 0.17 * wr;
       pitch = 0.117 * wr;
       break;
+    case 'snack': {
+      const chew = pulse(t - biteAt, 0.13, 0.26, 1.06, 1.43);
+      const jaw = Math.sin((t - biteAt) * 13.2);
+      const glance = pulse(t, 0.04, 0.44, 0.86, 1.7) + pulse(t, 3.14, 3.73, 4.1, 4.78);
+      pitch = 0.35 * glance + 0.127 * bite + 0.009 * jaw * chew;
+      look = -0.29 * glance - 0.092 * bite;
+      bend = 0.073 * glance + 0.056 * bite;
+      twist = 0.073 * bite;
+      body.say({ open: 0.74 * pulse(t - biteAt, -0.35, -0.12, -0.05, 0.072)
+        + (0.091 + 0.069 * jaw) * chew, round: 0.12, smile: 0.09 * chew, brow: 0 });
+      break;
+    }
     case 'warm': {
       wl = wr = weight;
       const rub = pulse(t % 6.2, 2.1, 3.05, 4.52, 5.74);
@@ -957,6 +980,56 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     hold(body.right, dir, 0.009, knuckles);
     spoon.position.copy(rim);
     fingersAt(body.right, weight, false);
+  }
+  if (task === 'snack') {
+    const { root: cake, outer, fracture } = body.biscuit, r = body.right;
+    const first = biteAt === FIRST_BITE;
+    const holdCake = pulse(t, 0.24, 0.57, LAST_BITE + 0.11, LAST_BITE + 0.57);
+    const lift = pulse(t, 0.53, 1.49, LAST_BITE + 0.23, 6.86);
+    const active = pulse(t, 0, 0.55, 6.32, 7.23);
+    cake.visible = t >= 0.56 && t < LAST_BITE;
+    outer.visible = t < FIRST_BITE;
+    fracture.visible = !outer.visible;
+    // Take a biscuit from the belt. Angle the free end towards the mouth,
+    // then present the shorter broken edge for the second bite.
+    const takeOut = smooth((t - 0.55) / 0.73);
+    fistTurn(r, dir.set(0.59, -0.55, 0.14), knuckles.set(-0.19, 0.61, -0.73), writingPalm);
+    fistTurn(r, dir.set(0.65, 0.75, -0.28), knuckles.set(0.1, -0.35, -0.9), freeHand);
+    writingPalm.slerp(freeHand, takeOut);
+    fistTurn(r, dir.set(0.53, 0.36, -0.8).normalize(), knuckles.set(-0.45, -1, -0.37), freeHand);
+    writingPalm.slerp(freeHand, bite);
+    root.worldToLocal(body.purse.localToWorld(rim.set(-0.044, 0.08, 0.052)));
+    rim.lerp(goal.set(-0.192, 1.252 + 0.022 * slow, 0.385), lift);
+    rim.x -= 0.046 * Math.sin(takeOut * Math.PI);
+    rim.lerp(goal.set(-0.327, 0.947, 0.105), smooth((t - 5.73) / 1.36));
+    root.worldToLocal(body.mouth.getWorldPosition(lips));
+    rim.lerp(lips, bite);
+    rim.z += Math.sin(bite * Math.PI) * 0.075;
+    root.worldToLocal(j.handR.getWorldPosition(local));
+    // Let the forearm lead the turn while taking the biscuit out. A rigid
+    // pinch angled for the mouth twisted the wrist back against the purse.
+    const align = (0.84 - 0.42 * bite) * active;
+    for (let pass = 0; pass < 3; pass++) {
+      // As the bite meets the lip the pivot moves from the pinch to the
+      // free edge. The wrist can still roll without moving the bite.
+      pinOffset.set(CAKE_X + bite * CAKE_HALF * (first ? 3 : 1), CAKE_Y, CAKE_Z)
+        .multiplyScalar(r.vis.scale.x).applyQuaternion(writingPalm);
+      wrist.copy(local).lerp(goal.copy(rim).sub(pinOffset), active);
+      reach(body, false, wrist, active, 0.009);
+      if (pass === 2 || !align) break;
+      root.worldToLocal(j.elbowR.getWorldPosition(knuckles));
+      root.worldToLocal(j.handR.getWorldPosition(goal));
+      knuckles.sub(goal).normalize();
+      dir.set(0, 1, 0).applyQuaternion(writingPalm);
+      freeHand.setFromUnitVectors(dir, knuckles).slerp(shoulder.identity(), 1 - align);
+      writingPalm.premultiply(freeHand);
+    }
+    j.handR.getWorldQuaternion(shoulder).invert();
+    root.getWorldQuaternion(elbow);
+    r.vis.quaternion.slerp(shoulder.multiply(elbow).multiply(writingPalm), active);
+    fingersAt(r, holdCake, true);
+    writingGrip(r, true);
+    fingersAt(r, holdCake, false);
   }
   if (task === 'drink' || task === 'toast' || task === 'order' && t > 1.9) {
     cup.visible = true;

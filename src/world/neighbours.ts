@@ -16,10 +16,12 @@ import { WAX_BEAT } from './candleBench';
 import { THROW_BEAT } from './potterWheel';
 import { PRESS_AT, STAMP_LIFT, stampPeriod } from './dyeBlock';
 import { PRESS_START, pressPeriod } from './applePress';
+import { FIRST_BITE, LAST_BITE } from './honeyCake';
 import { workshop, type Workshop } from './workshop';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
 const beats: Partial<Record<Task, [number, number?]>> = {
+  snack: [FIRST_BITE, LAST_BITE - FIRST_BITE],
   trim: [2.7, 1.6], water: [2.88, 0.39], layCloth: [1.07, 1.56],
   rollWax: [WAX_BEAT + 0.08, WAX_BEAT],
   turnClay: [1.02, THROW_BEAT / 2],
@@ -255,7 +257,7 @@ export function neighbourhood(pause: () => Promise<void>) {
           if (Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance, e.at);
         } else if (e.speed > 0.25 && (swing < 0) !== (old.swing < 0)) choreSound(e.task, distance);
       }
-      if (e.task !== 'scratch') active.push({
+      if (e.task !== 'scratch' && e.task !== 'snack') active.push({
         body, distance, task: e.task, changed, partner: e.partner, at: e.at, question: e.question,
         turn: Math.floor(time / 340) + e.id.charCodeAt(0),
         bump: distance < 0.71 && !!old && old.distance >= 0.71 && !e.door && e.task !== 'drink',

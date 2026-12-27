@@ -60,6 +60,8 @@ export interface KeeperAsked {
 /** The keeper’s performance of a requested task. */
 export interface KeeperPlayed {
   pictures: Record<string, string[]>;
+  /** Optional effects track, WAV as base64, starting with the first frame. */
+  audio?: string;
   /** each step he was at, and when it began (s from the first picture) */
   steps: { at: number; step: string }[];
   /** what `lab tavern`'s watch finds wrong with what was pictured, and how far his wrists were bent */

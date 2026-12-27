@@ -14,7 +14,7 @@ import { bedAt, progress, RISE, type BedMotion } from './cottageBed';
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
   'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'turnClay' | 'layCloth' | 'printCloth' |
-  'settle' | 'sleep' | 'wake' | 'scratch';
+  'settle' | 'sleep' | 'wake' | 'scratch' | 'snack';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
@@ -284,7 +284,7 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
       if (t < first + 18) return act(a, trade ? 'arrange' : 'draw', first + 9, first + 18);
       if (t < 86) return go(a, b, first + 18, 86);
       if (t < 96) return act(b, trade ? 'read' : 'warm', 86, 96);
-      if (t < 104) return act(b, trade ? 'draw' : 'rest', 96, 104);
+      if (t < 104) return act(b, trade ? 'draw' : 'snack', 96, 104);
       return go(b, back, 104, 146);
     }
     if (t < INN) {

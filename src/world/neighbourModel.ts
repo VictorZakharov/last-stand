@@ -21,6 +21,7 @@ import { buildHumanoid, part } from '../entities/models/rig';
 import { lathe, stripRig, taperTube } from '../entities/models/shapes';
 import { builtInSlices } from '../entities/models/steps';
 import { embroidery } from './embroidery';
+import { honeyCake } from './honeyCake';
 import { noticeSketch } from './noticeSketch';
 
 const weave = (color: number, recipe = wool) =>
@@ -143,7 +144,7 @@ function* make(id: Resident) {
   return {
     id, j, head, mouth, headwear, drape, gait, left, right, pail, water, stream, cover,
     rag, cup, spoon, bundle, note, receipt, sketch, pencil, sewing: embroidery(j.root, mats), say, last: new Vec3(),
-    affection: 0, coatAt: new Vec3(),
+    affection: 0, coatAt: new Vec3(), biscuit: honeyCake(right.vis), purse: mats.purse, snacking: false,
     angle: 0, velocity: 0, pace: 0, gaze: 0, attention: 0, pitch: 0, lean: 0, turn: 0, armL: new Vec3(), armR: new Vec3()
   };
 }

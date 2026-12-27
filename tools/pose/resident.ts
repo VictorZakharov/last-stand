@@ -19,7 +19,7 @@ export const clips: [Task, number, boolean?][] = [
   ['order', 3, true], ['toast', 3], ['drink', 4],
   ['wave', 3, true], ['nod', 3], ['listen', 2], ['point', 3],
   ['warm', 3, true], ['stir', 3], ['scrub', 3], ['press', 3], ['wipe', 3],
-  ['read', 2], ['draw', 4], ['rest', 2], ['walk', 3],
+  ['read', 2], ['draw', 4], ['rest', 2], ['walk', 3], ['snack', 8, true],
 ];
 
 /** Pose one frame using the same task and partner data as the daily round. */
@@ -69,6 +69,14 @@ export async function residentStudy(name: string, scene: World, from: string) {
         bench.update(e, 320 + t);
         moveNeighbour(body, e, 1 / 60, t, t === 0, task === 'printCloth' ? bench.work : undefined);
       },
+    };
+  }
+  if (from === 'snack') {
+    const index = clips.findIndex(c => c[0] === 'snack');
+    const focus = new Vec3(-0.078, 1.383, 0.174).multiplyScalar(j.root.scale.x);
+    return {
+      steps: [{ step: 'snack', at: 0 }], focus, lip: body.mouth, read: () => [],
+      pose(t: number) { poseClip(body, index, t, t, t === 0); },
     };
   }
   if (from === 'sketch') {

@@ -15,6 +15,7 @@ import { HOUSES } from '../../../src/data/houses';
 import { farmGuestBody } from '../../../src/game/farmRounds';
 import { animalsNow, holdAnimalsHome } from '../../../src/game/villageAnimals';
 import { dogHead } from '../../../src/world/dogGreeting';
+import { CAKE_HALF, FIRST_BITE, LAST_BITE } from '../../../src/world/honeyCake';
 import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT,
   type Errand } from '../../../src/world/neighbourDay';
 import { bedAt, bedPlace, RISE } from '../../../src/world/cottageBed';
@@ -352,7 +353,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
               (e.task !== 'walk' && e.task !== 'carry' || e.speed > 0.5)) {
               const sample: Partial<Record<typeof e.task, number>> = {
                 check: 1.5, drink: 1.5, fill: 4, nod: 0.62, point: 0.95, stretch: 1.7, toast: 1.9,
-                trim: 2.7, unload: 1.88, wave: 0.87, water: 4,
+                snack: FIRST_BITE - 0.06, trim: 2.7, unload: 1.88, wave: 0.87, water: 4,
               };
               const at = sample[e.task] ?? Math.min(2.4, e.duration / 2);
               samples.set(key, { t: (t - e.at + at + 1360) % 1360, home: h, member: i });
@@ -366,7 +367,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       }
       const offset = offsets[STREETS.indexOf(home)];
       const times = scene === 'queue' ? [25, 28, 31, 34, 35.8, 37, 42, 47]
-        : scene === 'square' ? [0.65, 1.3, 6, 16, 28, 34, 38, 41, 43, 45, 47, 50, 67, 147, 356, 377, 385, 430, 442]
+        : scene === 'square' ? [0.65, 1.3, 6, 16, 28, 34, 38, 41, 43, 45, 47, 50, 67, 147, 356, 377, 385, 430, 442,
+          776 + FIRST_BITE - 0.06, 776 + LAST_BITE - 0.06]
         : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
         : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348,
           363, 411, 496, 700];
@@ -444,6 +446,13 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         actions.add(e.task);
         checkWorkshop(root.parent!, e);
         if (options.rounds) pictured.add(name + ' ' + root.userData.chore);
+        if (e.task === 'snack' && [FIRST_BITE, LAST_BITE].some(at => Math.abs(e.at - at + 0.06) < 0.025)) {
+          const { root: cake, outer } = body.biscuit;
+          const lip = body.mouth.getWorldPosition(new Vec3());
+          const edge = cake.localToWorld(new Vec3(CAKE_HALF * (outer.visible ? 3 : 1), 0, 0));
+          if (!cake.visible || outer.visible !== (e.at < FIRST_BITE) || edge.distanceTo(lip) > 0.003)
+            throw new Error(name + ' missed biscuit at ' + t);
+        }
         if (e.task === 'drink' && e.at > 1.14 && e.at < 2.08) {
           const lip = body.mouth.getWorldPosition(new Vec3());
           const rim = body.cup.localToWorld(new Vec3(0.108, 0.07, -0.059));
@@ -681,7 +690,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       const shared = ['walk', 'fill', 'carry', 'check', 'wipe', 'scrub', 'stir', 'sew', 'sit', 'stretch', 'warm',
         'wave',
         'point', 'listen', 'nod', 'order', 'toast', 'drink', 'rest', 'read', 'deliver', 'unload', 'arrange', 'draw',
-          'water', 'trim'];
+        'water', 'trim', 'snack'];
       const local = { dyehouse: ['layCloth', 'printCloth'], apiary: ['rollWax'], orchard: ['press'],
         pottery: ['turnClay'] };
       for (const home of STREETS) for (const id of HOMES[home]) for (const task of [...shared, ...local[home]]) {

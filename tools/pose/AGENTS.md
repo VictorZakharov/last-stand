@@ -96,6 +96,9 @@ was waiting for commands. What went wrong, so it isn't done again:
   Use `--farm pip --from sketch --seconds 8 --views front,paper --film` to see a slip fill in.
   Check the tripod grip at the thumb and index pads and the side of the middle finger. A pencil can
   pass a handle test in the middle of a closed fist while the whole hand hides the marks.
+  Use `--farm nessa --from snack --seconds 8 --views front,lip --film` for both bites. Check the skin on
+  each face of the biscuit as well as the break at the lip. The digit capsules reached the crust while
+  the tapered tips of the drawn hand still hovered on either side.
   Keep the twelve seconds of stirring in the check. Orrin lost the handle on a later turn of the spoon.
   Use `--farm orrin --from hands --seconds 24 --views front,left,right --film` for a closer look.
   Use `--farm mara --from sew --seconds 5 --views front,left,above --film` for the hoop and the needle. The

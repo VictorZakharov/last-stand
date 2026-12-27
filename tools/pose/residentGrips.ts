@@ -1,7 +1,7 @@
 // A whole cast run, one actor at a time. Measure against the prop geometry in
 // world space, including the extremes of a child's reach and the intervals
 // immediately before and after a hand comes off a handle.
-import { Vec3, type World } from '../../src/engine/api/index.ts';
+import { Mat4, Vec3, type World } from '../../src/engine/api/index.ts';
 import { HOMES, PEOPLE, STREETS } from '../../src/data/neighbours';
 import { BAR } from '../../src/data/tavern';
 import { flowerpot } from '../../src/world/neighbourPlants';
@@ -10,6 +10,7 @@ import type { Resident } from '../../src/data/neighbourTalk';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
 import { NEEDLE_POINT } from '../../src/world/embroidery';
+import { CAKE_HALF, FIRST_BITE, LAST_BITE } from '../../src/world/honeyCake';
 import { clips, poseClip } from './resident';
 
 const metric = (n: number) => (1000 * n).toFixed(2);
@@ -23,6 +24,7 @@ export async function checkGrips(scene: World) {
     const last = [new Vec3(), new Vec3()], point = new Vec3(), origin = new Vec3();
     let jump = 0, worst = '', pencil = 0, slide = 0, previous = 0, mouth = 0, radius = 0, paper = 0;
     let puncture = Infinity, drawn = 0, cloth = Infinity;
+    let bites = 0, bend = 0, bentAt = 0, firstLift = 0, mouthBend = 0;
     const grips = new Map<string, number>();
     const digits = [...body.right.f, body.right.thumb];
     const edge = BAR.x - BAR.half - (j.root.scale.x < 0.8 ? 3.22 : 3.07);
@@ -51,6 +53,47 @@ export async function checkGrips(scene: World) {
           last[side].copy(point);
         }
         const gap = (key: string, d: number) => grips.set(key, Math.max(grips.get(key) ?? 0, d));
+        if (task === 'snack') {
+          const { root, outer, fracture } = body.biscuit;
+          if (root.visible !== (at >= 0.56 && at < LAST_BITE) || outer.visible !== (at < FIRST_BITE)
+            || fracture.visible === outer.visible) throw new Error(id + ' bite order');
+          const wrist = body.right.vis.getWorldPosition(origin);
+          const fore = j.elbowR.getWorldPosition(point).sub(wrist);
+          const palm = origin.set(0, 1, 0).transformDirection(body.right.vis.matrixWorld);
+          const angle = fore.angleTo(palm) * 180 / Math.PI;
+          if (root.visible && at < 1.4) firstLift = Math.max(firstLift, angle);
+          if (root.visible && at > 1.9) mouthBend = Math.max(mouthBend, angle);
+          if (root.visible && angle > bend) {
+            bend = angle;
+            bentAt = at;
+          }
+          for (const moment of [FIRST_BITE, LAST_BITE]) {
+            if (at < moment - 0.085 || at >= moment) continue;
+            if (!root.visible || !body.mouth.visible) throw new Error(id + ' missed bite');
+            root.localToWorld(point.set(CAKE_HALF * (outer.visible ? 3 : 1), 0, 0));
+            gap('biscuit', point.distanceTo(body.mouth.getWorldPosition(origin)));
+            bites |= moment === FIRST_BITE ? 1 : 2;
+          }
+          // The rig's endpoint includes a tapered fingertip. Its capsule can
+          // touch while the drawn skin still leaves daylight above the crust.
+          if (k === 48 || k === 135 || k === 315) {
+            const skin = body.right.bareSkin ?? body.right.skin;
+            skin.skeleton!.bones.forEach(b => b.updateWorldMatrix(true, false));
+            skin.updateWorldMatrix(true, false);
+            root.updateWorldMatrix(true, false);
+            const toCake = new Mat4().copy(root.matrixWorld).invert().multiply(skin.matrixWorld);
+            let top = Infinity, bottom = Infinity;
+            for (let v = 0; v < skin.geometry.attributes.position.count; v++) {
+              skin.getVertexPosition(v, point).applyMatrix4(toCake);
+              if (Math.abs(point.x) > 0.011 || Math.abs(point.z) > 0.017) continue;
+              if (point.y < 0) top = Math.min(top, -point.y - 0.008);
+              else bottom = Math.min(bottom, point.y - 0.007);
+            }
+            const unit = body.right.vis.scale.x * j.root.scale.x;
+            if (k === 135) rows.push(id + ' biscuit pads mm ' + metric(top * unit) + ' / ' + metric(bottom * unit));
+            gap('biscuit', Math.max(Math.abs(top), Math.abs(bottom)) * unit);
+          }
+        }
         if (task === 'sew' && at > 1.26 && at < duration - 1.26) {
           const { work, hoop, needle } = body.sewing;
           if (!work.visible) throw new Error(id + ' missing embroidery');
@@ -182,7 +225,7 @@ export async function checkGrips(scene: World) {
       }
     }
     plants.root.removeFromParent();
-    if (grips.size !== 8 || !Number.isFinite(jump + pencil + slide + radius + mouth
+    if (grips.size !== 9 || bites !== 3 || !Number.isFinite(jump + pencil + slide + radius + mouth
       + puncture)) throw new Error('Missing grip samples for ' + id);
     if (puncture > 0.0025 || puncture < -0.012 || drawn < 0.085 || !(cloth >= 0 && cloth < 0.06))
       failures.push(id + ' stitch ' + metric(puncture) + ' draw ' + metric(drawn) + ' cloth ' + metric(cloth));
@@ -190,7 +233,9 @@ export async function checkGrips(scene: World) {
       ', note ' + metric(paper) + ', tip ' + metric(pencil) + ', lip ' + metric(mouth) + ', stir radius '
         + metric(radius) +
       ', cloth clearance ' + metric(cloth) + ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' '
-        + worst);
+        + worst + ', snack bend ' + bend.toFixed(1) + '@' + bentAt.toFixed(2)
+        + ', lift ' + firstLift.toFixed(1) + ', eating ' + mouthBend.toFixed(1));
+    if (!(bend < 46)) failures.push(id + ' biscuit wrist');
     if (counter > 0) failures.push(id + ' fingers through counter ' + metric(counter) + ' mm ' + counterAt);
     if (jump > 0.055 || !(paper < 0.003) || pencil > 0.003 || mouth > 0.003 || radius >= 0.114 || slide > 0.025 ||
       [...grips.values()].some(d => !(d < 0.003))) failures.push(id);
