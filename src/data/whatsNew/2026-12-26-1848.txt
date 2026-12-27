@@ -1,0 +1,1 @@
+Each chess emote shows whether it moves the camera.
