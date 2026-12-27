@@ -110,6 +110,10 @@ was waiting for commands. What went wrong, so it isn't done again:
   --views front,right,above --near mug --film` and `--farm bram --from clay`. Moving closer to cure a long reach
   put fingertips through the board before contact. Keep the lift close to the apron. For clay the thumb needs
   room over the lip and the heel of the palm needs its full depth, or fingers show through the wall.
+  Use `--farm workbench --from press --seconds 0.1 --views front --at 0` for both sets of fingers from
+  reach to release, and `--farm lark --from press --seconds 8 --views left,right --film` for the grip
+  beside a wider view. The five strokes include the time it takes the cider to reach the cup. The two
+  strokes in the shorter film use the same sound crossings, with their own period.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio

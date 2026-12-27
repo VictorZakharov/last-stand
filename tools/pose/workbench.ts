@@ -1,7 +1,7 @@
 // Check the actual skinned hands, including the descent and withdrawal at
 // the near edge of the bench. A wrist target alone missed hovering fingers.
 import { Mat4, Vec3, type World } from '../../src/engine/api/index.ts';
-import { GRIP_RADIUS, GRIP_X, PRESS_START } from '../../src/world/applePress';
+import { GRIP_RADIUS, GRIP_X, PRESS_START, pressSounds } from '../../src/world/applePress';
 import { STAMP_LIFT, STAMP_RADIUS } from '../../src/world/dyeBlock';
 import { WAX_BEAT, WAX_RADIUS } from '../../src/world/candleBench';
 import { CLAY_RADIUS, WHEEL_TOP } from '../../src/world/potterWheel';
@@ -24,6 +24,8 @@ export async function workbenchStudy(scene: World, from?: string) {
     const body = await makeNeighbour(id);
     scene.add(body.j.root);
     const jet = mount.getObjectByName('pressed juice')!;
+    const cup = mount.getObjectByName('cider in cup')!;
+    let level = 0, hits = 0, creaks = 0;
     let slip = 0, slipAt = 0, bend = 0, bendAt = 0, step = 0, stepAt = 0;
     let distance = Infinity, water = false, strokes = 0, skinGap = -Infinity, overlap = Infinity, worstAt = 0,
       tableAt = 0;
@@ -33,6 +35,16 @@ export async function workbenchStudy(scene: World, from?: string) {
       const t = k / 60, closed = t >= PRESS_START && t <= 16 - PRESS_START;
       const e = { id, task: 'press', at: t, duration: 16, x: 0, z: 0, facing: 0, speed: 0, seat: false } as const;
       update(e);
+      pressSounds(t - 1 / 60, t, 16, (_, splash) => {
+        if (splash) {
+          hits++;
+          if (!jet.visible || Math.abs(jet.position.y - jet.scale.y / 2 - cup.position.y - 0.006) > 0.0001)
+            throw new Error(id + ' splash without jet touching surface at ' + t);
+        } else creaks++;
+      });
+      if (k && (cup.position.y < level || (cup.position.y > level && (!jet.visible || hits < strokes))))
+        throw new Error(id + ' cup level moved out of sequence at ' + t);
+      level = cup.position.y;
       moveNeighbour(body, e, 1 / 60, t, k === 0);
       work.getWorldPosition(bar);
       if (jet.visible && !water) {
@@ -89,7 +101,8 @@ export async function workbenchStudy(scene: World, from?: string) {
       ', skin ' + mm(overlap) + ' at ' + worstAt + ' to ' + mm(skinGap) + ', table ' + mm(distance) + ' at ' + tableAt
         + ', wrist angle ' + bend.toFixed(1) +
       ' at ' + bendAt.toFixed(2) + ', step ' + mm(step) + ' at ' + stepAt.toFixed(2));
-    if (!(slip < 0.002 && strokes === 5 && bend < 46 && step < 0.06 && distance > 0 && overlap > -0.005
+    if (!(slip < 0.002 && strokes === 5 && hits === 5 && creaks === 5 && Math.abs(level - 0.916) < 0.0001
+      && bend < 36 && step < 0.03 && distance > 0 && overlap > -0.001
       && skinGap < 0.003))
       failures.push(id + ' handle ' + profile.join(' '));
     mount.removeFromParent();

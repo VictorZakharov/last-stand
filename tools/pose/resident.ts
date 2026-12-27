@@ -1,6 +1,6 @@
 // Run the production arm and prop code without a village boot. Each entry starts a new
 // take except adjacent actions, where we keep the previous frame to catch sudden reaches.
-import { LitMaterial, Vec3, type World } from '../../src/engine/api/index.ts';
+import { LitMaterial, Node, Vec3, type World } from '../../src/engine/api/index.ts';
 import { box, cylinder } from '../../src/engine/api/shapes/index.ts';
 import { part } from '../../src/entities/models/rig';
 import { PEOPLE } from '../../src/data/neighbours';
@@ -60,7 +60,17 @@ export async function residentStudy(name: string, scene: World, from: string) {
     mount.position.x = 0;
     mount.position.z = j.root.scale.x < 0.8 ? -0.09 : press ? 0 : -WORK_STEP;
     mount.rotation.y = 0;
-    part(box(2.16, 0.056, 0.85), new LitMaterial({ color: 0x6b452c }), scene, 0, 0.807, 0.85 + mount.position.z);
+    const table = new Node();
+    table.rotation.y = Math.PI;
+    table.position.z = 0.85 + mount.position.z;
+    scene.add(table);
+    const material = (color: number) => new LitMaterial({ color });
+    const mats = {
+      timber: material(0x5e361e), panel: material(0xa35e2a), oak: material(0x874521),
+      iron: material(0x413b38), brass: material(0xb38a43),
+    };
+    (await import('../../src/world/cottageRoom')).worktop(table, mats, 2.16, 0.85);
+    if (press) (await import('../../src/world/pressFrame')).pressFrame(table, mats);
     return {
       steps: [{ step: task, at: 0 }], focus, read: () => [],
       pose(t: number) {

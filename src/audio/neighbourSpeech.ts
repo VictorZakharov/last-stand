@@ -1,6 +1,7 @@
 // Local, distance-limited dialogue. A door or a foreground conversation cuts off even a pending fetch.
 import { audioContext, effectsOutput, guard, noise, thump, voice } from '../core/audio';
 import { crunch } from '../core/sounds/biscuit';
+import { cider } from '../core/sounds/cider';
 import { SAYINGS, type Remark, type Resident } from '../data/neighbourTalk';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
@@ -163,12 +164,7 @@ export const choreSound = guard((task: Task, distance: number, at: number = 0) =
     }
     return;
   }
-  if (task === 'press') {
-    // A low wooden groan as the bar bears down, then the jet hits the cup.
-    noise({ dur: 0.96, freq: grain * 195, sweep: 112, gain: 0.041 * level, attack: 0.17, q: 5.4 });
-    noise({ dur: 1.47, freq: grain * 1210, sweep: 2460, gain: 0.023 * level, attack: 0.5, q: 1.9 });
-    return;
-  }
+  if (task === 'press') return cider(level, grain, !!at);
   if (task === 'layCloth') {
     noise({ dur: 1.19, freq: 1600 * grain, sweep: 750, gain: 0.017 * level, attack: 0.29, q: 0.84 });
     return;

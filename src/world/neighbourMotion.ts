@@ -352,7 +352,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       twist = weight * 0.023 * slow;
       for (const s of [1, -1]) {
         const start = ends - (s === 1 ? 0.071 : 0);
-        const reach = smooth((start - 0.038) / 0.63);
+        const reach = smooth(start / (child ? 0.824 : 0.745));
         const h = PIVOT_Y + LEVER * Math.sin(angle);
         const z = PIVOT_Z - LEVER * Math.cos(angle) - (child ? 0.09 : 0);
         const palm = s === 1 ? left : right;
@@ -712,8 +712,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       const s = hand.s;
       if (tool && s === 1) continue;
       const start = Math.min(t, e.duration - t) - (s === 1 ? 0.071 : 0);
-      const ready = smooth((start - 0.387) / 0.316);
-      const closing = smooth((start - 0.588) / 0.421);
+      const ready = tool ? smooth((start - 0.387) / 0.316) : smooth((start - 0.315) / 0.46);
+      const closing = tool ? smooth((start - 0.588) / 0.421) : smooth((start - 0.548) / 0.466);
       if (!ready) continue;
       const r = (tool ? STAMP_RADIUS : GRIP_RADIUS) / scale;
       if (tool) {
@@ -734,10 +734,13 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
         fistTurn(hand, dir, knuckles, rodTurn);
         wrist.copy(rim).sub(rodSeat(hand, r, wanted).applyQuaternion(rodTurn).multiplyScalar(scale));
         // Lead with the fingers over the top of the bar before closing.
-        wrist.add(goal.set(0, 0, 1).applyQuaternion(rodTurn).multiplyScalar(0.113 * (1 - closing)));
+        const over = tool ? 0.113 : child ? 0.078 : 0.087;
+        wrist.add(goal.set(0, 0, 1).applyQuaternion(rodTurn).multiplyScalar(over * (1 - closing)));
         root.worldToLocal(wrist);
-        if (!child && !tool) wrist.z -= 0.153 * (1 - ready);
-        reach(body, s === 1, wrist, ready, 0);
+        if (!tool) wrist.z -= (child ? 0.048 : 0.177) * (1 - ready);
+        // Correct the pole on the second pass without accelerating the
+        // initial reach twice. Keep the approach used by the dye stamp.
+        reach(body, s === 1, wrist, tool ? ready : 1 - Math.sqrt(1 - ready), 0);
       }
       wrapRound(hand, rod);
       hand.vis.parent!.getWorldQuaternion(shoulder).invert();

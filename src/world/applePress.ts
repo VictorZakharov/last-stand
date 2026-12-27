@@ -12,13 +12,29 @@ export const PRESS_START = 1.1;
 const ease = (v: number) => { v = Math.max(0, Math.min(v, 1)); return v * v * (3 - 2 * v); };
 const times = (duration: number) => duration > 8 ? 5 : 2;
 export const pressPeriod = (duration: number) => (duration - PRESS_START * 2) / times(duration);
+const FLOW_START = 0.254, FLOW_END = 0.756, FALL = 0.139;
+// Both game and studio sample crossings of the same two events per stroke.
+export function pressSounds(before: number, now: number, duration: number, sound: (at: number, splash: boolean) => void) {
+  const period = pressPeriod(duration);
+  for (let i = 0; i < times(duration); i++) {
+    const start = PRESS_START + period * i;
+    if (start > now) break;
+    const load = start + period * 0.13, hit = start + period * FLOW_START + FALL;
+    if (before < load && now >= load) sound(load, false);
+    if (before < hit && now >= hit) sound(hit, true);
+  }
+}
 export function pressStroke(t: number, duration: number) {
   const cycle = Math.min(times(duration), Math.max(0, t - PRESS_START) / pressPeriod(duration));
   const n = Math.floor(cycle), u = cycle - n;
   const down = ease((u - 0.06) / 0.45), load = down * (1 - ease((u - 0.63) / 0.32));
   const angle = 0.362 - load * 0.884;
-  const flow = ease((u - 0.254) / 0.204) * (1 - ease((u - 0.61) / 0.146));
-  return { load, angle, flow, turns: (n + down) / times(duration) };
+  const flow = ease((u - FLOW_START) / 0.204) * ease((FLOW_END - u) / 0.146);
+  const elapsed = (u - FLOW_START) * pressPeriod(duration);
+  const fall = Math.min(1, Math.max(0, elapsed / FALL));
+  // Finish the rise before the thin tail fades below the visibility threshold.
+  const fill = ease((elapsed - FALL) / ((FLOW_END - FLOW_START) * pressPeriod(duration) - FALL - 0.04));
+  return { load, angle, flow, fall, filled: (n + fill) / times(duration), turns: (n + down) / times(duration) };
 }
 
 export function applePress() {
@@ -83,6 +99,7 @@ export function applePress() {
   part(ring(0.063, 0.003), froth, root, X, 0.936, Z);
   part(shape.torus(0.027, 0.006, 7, 16), glaze, root, X + 0.067, 0.893, Z);
   const juice = part(shape.cylinder(1, 1, 0.012, 30), cider, root, X, 0.86, Z);
+  juice.name = 'cider in cup';
   const stream = part(shape.cylinder(0.006, 0.0046, 1, 10), cider, root, X, 0.96, Z);
   stream.name = 'pressed juice';
   const ripple = part(ring(0.021, 0.002), froth, root, X, 0.86, Z);
@@ -95,7 +112,7 @@ export function applePress() {
     const turns = stroke.turns * (1 - ease((t - (e?.duration ?? 8) + 0.94) / 0.92));
     screw.rotation.y = turns * Math.PI * 2;
     screw.position.y = -0.048 * turns;
-    const filled = e ? stroke.turns : preparedFor('orchard', time, hour) ? 0 : 1;
+    const filled = e ? stroke.filled : preparedFor('orchard', time, hour) ? 0 : 1;
     const top = 0.875 + 0.047 * filled;
     const radius = 0.046 + (top - 0.875) * 0.204;
     juice.position.y = top - 0.006;
@@ -103,9 +120,11 @@ export function applePress() {
     skin.position.y = top;
     skin.scale.setScalar((radius - 0.004) / 0.046);
     const width = Math.sqrt(stroke.flow) * (1 + 0.08 * Math.sin(t * 44));
-    stream.visible = ripple.visible = stroke.flow > 0.001;
-    stream.scale.set(width, Y - top, width);
-    stream.position.y = (Y + top) / 2;
+    stream.visible = stroke.flow > 0.001;
+    ripple.visible = stream.visible && stroke.fall === 1;
+    const length = (Y - top) * stroke.fall ** 2;
+    stream.scale.set(width, length, width);
+    stream.position.y = Y - length / 2;
     ripple.position.y = top;
     ripple.scale.setScalar(width * (1.12 + 0.53 * Math.sin(t * 21)));
   }

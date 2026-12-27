@@ -15,7 +15,7 @@ import { LIFT_HOOP, SEAM } from './embroidery';
 import { WAX_BEAT } from './candleBench';
 import { THROW_BEAT } from './potterWheel';
 import { PRESS_AT, STAMP_LIFT, stampPeriod } from './dyeBlock';
-import { PRESS_START, pressPeriod } from './applePress';
+import { pressSounds } from './applePress';
 import { FIRST_BITE, LAST_BITE } from './honeyCake';
 import { workshop, type Workshop } from './workshop';
 
@@ -235,9 +235,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       if (distance < 6 && old && !changed) {
         const beat = beats[e.task];
         if (e.task === 'press') {
-          const period = pressPeriod(e.duration), start = PRESS_START + period * 0.13;
-          if (e.at >= start && e.at <= e.duration - PRESS_START
-            && Math.floor((old.at - start) / period) < Math.floor((e.at - start) / period)) choreSound(e.task, distance);
+          pressSounds(old.at, e.at, e.duration, (_, splash) => choreSound('press', distance, Number(splash)));
         } else if (e.task === 'printCloth') {
           const period = stampPeriod(e.duration);
           const stroke = (at: number) => (at - STAMP_LIFT) / period;

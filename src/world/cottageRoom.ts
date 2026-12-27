@@ -14,6 +14,7 @@ import { beaker, bowl, pitcher, tallJug } from './potForms';
 import { clayMaterial } from './pottery';
 import { standing } from './solids';
 import { cottageDetails } from './cottageHearth';
+import { pressFrame } from './pressFrame';
 
 const dyes = {
   apiary: [0xbd862d, 0x364533, 0xf5d58e],
@@ -69,7 +70,7 @@ function bed(g: Node, M: Mats, colours: Material[], small: boolean) {
   }
 }
 
-function worktop(g: Node, M: Mats, w: number, d: number) {
+export function worktop(g: Node, M: Pick<Mats, 'timber' | 'oak' | 'panel'>, w: number, d: number) {
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
       const x = (w / 2 - 0.09) * side, z = (d / 2 - 0.08) * end;
@@ -210,14 +211,7 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
       drum(table, 0.087, 0.082, 0.033, x, top + 0.186, -0.064, M.oak);
     }
   } else if (id === 'orchard') {
-    for (const x of [-0.38, 0.38]) box(table, 0.086, 1.17, 0.11, x, top, -0.08, M.timber);
-    box(table, 1.04, 0.125, 0.14, 0, 1.84, -0.08, M.oak);
-    // The screw, lid, lever and collecting cup move together in applePress.
-    for (let n = 0; n < 18; n++) {
-      const a = n * Math.PI / 9;
-      box(table, 0.081, 0.43, 0.035, 0.265 * Math.sin(a), top, 0.265 * Math.cos(a) - 0.08, M.panel).rotation.y = a;
-    }
-    for (const y of [0.88, 1.18]) drum(table, 0.289, 0.289, 0.034, 0, y, -0.08, M.iron, 24);
+    pressFrame(table, M);
     for (const side of [-1, 1]) {
       const fruit = new Mesh(bowl(rng), clay);
       const bowlZ = side > 0 ? -0.201 : 0.04;

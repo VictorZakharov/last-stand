@@ -288,12 +288,14 @@ async function play(motion: Motion, { views, moments, film, fx, where: asksWhere
     took: { build, solve, play: played } };
 }
 
+// Each readback completely replaces the previous image. A fresh 720-square
+// backing store per view per frame left hundreds of canvases awaiting GC.
+const encoder = document.createElement('canvas');
 function jpegOf(image: ImageData): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext('2d')!.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/jpeg', FRAME_QUALITY);
+  if (encoder.width !== image.width) encoder.width = image.width;
+  if (encoder.height !== image.height) encoder.height = image.height;
+  encoder.getContext('2d', { willReadFrequently: true })!.putImageData(image, 0, 0);
+  return encoder.toDataURL('image/jpeg', FRAME_QUALITY);
 }
 
 /** The tavern's keeper at a task (keeper.ts), his room fetched only when he's asked for. */
@@ -348,14 +350,16 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
       ? study.cup.getWorldPosition(new Vec3()) :
       'focus' in study && study.focus instanceof Vec3 ? study.focus : null;
     const span = new Vec3().setScalar(asked.near !== 'mug' && 'focus' in study ? 0.53 : 0.224);
+    if (asked.from === 'press') span.setScalar(0.71);
     const frame = grip ? new Box3(grip.clone().sub(span), grip.clone().add(span)) : FRAMED;
     for (const view of asked.views) {
       const paper = view === 'paper' && asked.from === 'sketch';
       const mouth = view === 'lip' && asked.from === 'snack' && 'lip' in study && study.lip instanceof Node
         ? study.lip.getWorldPosition(new Vec3()) : null;
       const brim = asked.task === 'ranger' && asked.from === 'brims';
-      const extent = new Vec3().setScalar(paper ? 0.154 : mouth ? 0.12 : 0.213);
-      const centre = mouth ?? (paper || brim ? grip : null);
+      const lever = view === 'right' && asked.from === 'press';
+      const extent = new Vec3().setScalar(paper ? 0.154 : mouth ? 0.12 : lever ? 0.28 : 0.213);
+      const centre = mouth ?? (paper || brim || lever ? grip : null);
       const shot = centre ? new Box3(centre.clone().sub(extent), centre.clone().add(extent)) : frame;
       const a = t * Math.PI / 2;
       const camera = cameraOn(shot, brim ? [Math.sin(a), -0.34 + 0.23 * Math.sin(a), Math.cos(a)] : VIEWS[view],
@@ -364,7 +368,7 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     }
   }
   const read = 'read' in study ? study.read() : [];
-  const audio = asked.film && asked.from === 'snack'
+  const audio = asked.film && (asked.from === 'snack' || asked.from === 'press')
     ? await (await import('./choreTrack')).choreTrack(asked.from, asked.seconds) : undefined;
   return { pictures, steps: study.steps, read, audio };
 }
