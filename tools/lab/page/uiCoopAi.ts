@@ -54,6 +54,8 @@ export async function openCoopAi(lab: Lab): Promise<void> {
   await openCoopDialog(lab);
   await clickDrawn(lab, '.coop-tab-create');
   await clickDrawn(lab, '.coop-mode[data-versus="1"]');
+  // A resize pass reopens the same form. Start the disabled-state check at zero on every display.
+  if (!document.querySelector('.coop-ai.on[data-ai="0"]')) await clickDrawn(lab, '.coop-ai[data-ai="0"]');
   dimmedFirst = [...document.querySelectorAll<HTMLButtonElement>('#coop .coop-ai-level')].every((b) => b.disabled);
   await clickDrawn(lab, `.coop-ai[data-ai="${PICKED.count}"]`);
   await clickDrawn(lab, `.coop-ai-level[data-level="${PICKED.level}"]`);

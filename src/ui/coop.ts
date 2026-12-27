@@ -860,7 +860,7 @@ function createHtml(open: boolean, tag: string): string {
   const disabled = open ? '' : ' disabled';
   const selected = !form.versus ? 'party' : beforeHunt ? 'hunt' : 'versus';
   const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${selected === m.id ? ' on active' : ''}"
-    data-mode="${m.id}" data-versus="${m.id === 'party' ? 0 : 1}" role="radio" aria-checked="${selected === m.id}">
+    data-mode="${m.id}"${m.id === 'hunt' ? '' : ` data-versus="${m.id === 'party' ? 0 : 1}"`} role="radio" aria-checked="${selected === m.id}">
       <b>${m.label}</b><small>${m.says}</small></button>`).join('');
   const kinds = KINDS.map((k) => `<button class="tab coop-kind coop-who-kind${form.kind === k.kind ? ' on active' : ''}"
     data-kind="${k.kind}" role="radio" aria-checked="${form.kind === k.kind}"><b>${k.label}</b></button>`).join('');
