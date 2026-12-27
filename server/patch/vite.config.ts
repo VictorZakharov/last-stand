@@ -12,6 +12,9 @@ import { measured } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
 
+/** What the host takes for a room's server, all its files together. */
+const MOST_BYTES = 1_000_000;
+
 const pageNames = [
   'window', 'location', 'document', 'localStorage', 'sessionStorage', 'innerWidth', 'innerHeight',
   'devicePixelRatio', 'addEventListener', 'removeEventListener', 'matchMedia', 'requestAnimationFrame',
@@ -54,7 +57,8 @@ function roomModule(): Plugin {
       if (process.env.FIGHT_READABLE === '1') return;
       const bytes = Object.values(bundle).reduce((n, file) =>
         n + Buffer.byteLength(file.type === 'chunk' ? file.code : file.source), 0);
-      console.log(`Patch server uses ${bytes} bytes, ${1_000_000 - bytes} bytes spare`);
+      if (bytes > MOST_BYTES) this.error(`Patch server uses ${bytes} bytes, ${bytes - MOST_BYTES} over its ${MOST_BYTES}`);
+      console.log(`Patch server uses ${bytes} bytes, ${MOST_BYTES - bytes} bytes spare`);
     },
   };
 }
