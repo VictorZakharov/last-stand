@@ -13,9 +13,10 @@ import { bookPile, openBook } from './bound';
 import { rack } from './casework';
 import { washing } from './chamberPieces';
 import { boots, cloakPegs } from './clothing';
+import { wallShelf } from './comforts';
 import { banner } from './fittings';
-import { cheese, loaf } from './food';
-import { chair, chest, cot, press, settle, stool, table } from './furniture';
+import { cheese, crock, loaf } from './food';
+import { chair, chest, cot, press, roundTable, settle, stool, table } from './furniture';
 import { hallBench } from './hallPieces';
 import { tapestry } from './hangings';
 import { breast, fireplace } from './hearths';
@@ -27,6 +28,7 @@ import { overhead } from './overhead';
 import { hungOn, passed, stood } from './place';
 import { rest } from './rest';
 import { unlit } from './ridersRooms';
+import { spinningWheel } from './roomPieces';
 import { rug } from './rugs';
 import { rushMat } from './rushMat';
 import { suit } from './suits';
@@ -258,6 +260,21 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
     drum(pipe, 0.12, 0.1, 0.03, 0, HIGH_CEILING - 0.032, 0.32, mats.iron, 16);
   }, { one: true });
   passed(yard, "the maids' rug", -10.2, 7.35, 0, (node) => rug(node, mats, 0, 0, 3.4, 1.7, 'madder'));
+  // --- on it, where they sit of an evening: their round table, the wool that's to be spun ---
+  stood(yard, "the maids' table", -10.0, 7.58, 0, (node) => {
+    roundTable(node, mats, 0.45, 0.74);
+    foldedUp(node, mats, 'red', 0.4, 0.3, 0.05, 2, -0.12, 0.74, 0.16, 0.3);
+    basket(node, mats, 0.22, 0.74, 0.12, mats.madder, 0.6);
+    chamberstick(node, mats, 0.02, 0.74, -0.2, 0.13);
+    mug(node, -0.28, 0.74, -0.12, mats.clay, 0.5);
+    mug(node, 0.24, 0.74, -0.2, mats.clay, 2.1);
+  }, { one: true });
+  for (const [x, z] of [[-10.8, 7.35], [-9.2, 7.75], [-10.05, 8.36]]) passed(yard, "a maid's stool", x, z, 0, (node) => stool(node, mats, 0, 0));
+  stood(yard, 'the spinning wheel', west + 0.42, 8.25, EAST, (node) => spinningWheel(node, mats));
+  hungOn(shell.inner.between, "the maids' shelf", -10.2, north, SOUTH, 0, mats, (node) => wallShelf(node, mats, 1.5, 1.72, (shelf) => {
+    for (const [k, x] of [-0.55, -0.3, -0.05].entries()) crock(shelf, mats, x, 0, 0, 0.075, 0.16 + (k % 2) * 0.05, k % 2 ? mats.glazed : mats.clay);
+    bookPile(shelf, mats, 0.42, 0, 0, 2, 18);
+  }));
   stood(yard, 'mending', -12.55, 9.0, 0.5, (node) => {
     basket(node, mats, 0, 0, 0, mats.blue, 1.25);
     basket(node, mats, 0.55, 0, 0.12, mats.canvas, 1.05);

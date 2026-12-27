@@ -119,6 +119,8 @@ function brigandine(node: Node, mats: CastleMats): void {
   }
   vessel(node, [[0.188, 1.262], [0.196, 1.268], [0.16, 1.3], [0.132, 1.34], [0.122, 1.38], [0.128, 1.388], [0.118, 1.392], [0.11, 1.36]], 0, 0, 0, mats.steel,
     28).scale.z = 0.92;
+  // (a mail neck up into its helmet: between the collar and that the wall showed)
+  vessel(node, [[0.17, 1.27], [0.158, 1.31], [0.124, 1.37], [0.112, 1.42], [0.112, 1.52]], 0, 0, 0, mats.mail, 26).scale.z = 0.94;
   // --- a sallet drawn out at the nape, its sight cut across, three feathers at its crown ---
   add(node, shapes.sphere(0.08, 16, 12).scale(0.92, 1.15, 1), mats.planks, 0, 1.47, 0);
   const skull = shapes.lathe(([[0.126, 1.452], [0.129, 1.456], [0.124, 1.5], [0.121, 1.56], [0.108, 1.615], [0.076, 1.655], [0.032, 1.674],

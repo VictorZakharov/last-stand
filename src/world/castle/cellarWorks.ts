@@ -7,17 +7,20 @@ import { mulberry, TAU } from '../../util';
 import { standing } from '../solids';
 import { brazier } from './armouryPieces';
 import { poleArms } from './armouryWalls';
-import { openBook } from './bound';
+import { bookPile, openBook } from './bound';
 import { rack } from './casework';
 import { boots, cloakPegs } from './clothing';
-import { cheese, crock, loaf, onions } from './food';
-import { chest, cot, stool, table } from './furniture';
+import { wallShelf } from './comforts';
+import { cheese, crock, herbs, loaf, onions } from './food';
+import { chair, chest, cot, settle, stool, table } from './furniture';
 import { hallBench } from './hallPieces';
+import { tapestry } from './hangings';
 import { board, fine, framed, turned } from './joinery';
 import type { FloorShell } from './keep';
 import { add, drum, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { hungOn, passed, stood } from './place';
+import { rug } from './rugs';
 import { rushMat } from './rushMat';
 import { keyBoard } from './smallRooms';
 import { barrel, bucket, crate, openSack, sack } from './stores';
@@ -171,6 +174,30 @@ export function greatVault(yard: Yard, shell: FloorShell): void {
   stood(yard, 'the rolled carpets', -4.05, 11.05, 0.05, (node) => carpetRolls(node, mats));
   stood(yard, 'the great pots', -3.95, 8.35, 0.3, (node) => greatPots(node, mats), { one: true });
   stood(yard, 'the handcart', 4.75, 10.6, NORTH + 0.22, (node) => handcart(node, mats));
+  // --- where the stores are counted, in the middle of them: the tally book, a lantern's worth of candle, something to eat ---
+  passed(yard, "the counting table's rug", 0, 5.2, 0, (node) => rug(node, mats, 0, 0, 2.6, 1.5, 'madder'));
+  stood(yard, 'the counting table', 0, 5.2, 0, (node) => {
+    table(node, mats, 1.6, 0.74, 0.78);
+    openBook(node, mats, 0.4, 0.28, -0.1, 0.78, 0.06, 0.06, 'letter');
+    chamberstick(node, mats, -0.6, 0.78, -0.12, 0.17);
+    jug(node, 0.5, 0.78, -0.16, mats.clay, 0.7, 1.0);
+    mug(node, 0.34, 0.78, 0.06, mats.pewter, 1.4);
+    loaf(node, mats, 0.62, 0.78, 0.16, 0.4, 0.7);
+  });
+  passed(yard, "the counter's chair", 0, 5.95, NORTH, (node) => chair(node, mats, 0, 0, 0, mats.crimson));
+  // --- meal and wool come up from the farms, by the way in from the well ---
+  stood(yard, 'the sacks', 4.75, -1.75, 0.1, (node) => {
+    for (const [x, z, size] of [[-0.75, 0, 1], [-0.12, -0.12, 0.95], [0.55, 0.02, 1], [-0.42, 0.52, 0.85]]) sack(node, mats, x, 0, z, size);
+    openSack(node, mats, 0.24, 0, 0.55, 0.85, mats.bread);
+    sack(framed(node, -0.42, 0.62, -0.05, 0.5), mats, 0, 0, 0, 0.8);
+  });
+  stood(yard, 'the wool', -4.3, -2.05, SOUTH, (node) => {
+    for (const [k, x] of [-0.62, 0.12, 0.8].entries()) basket(node, mats, x, 0, (k % 2) * 0.16, [mats.canvas, mats.madder, mats.blue][k], 1.35);
+  });
+  for (const [x, z] of [[-2.2, 1.05], [2.05, 8.35]]) stood(yard, 'baskets by a column', x, z, x, (node) => {
+    basket(node, mats, 0, 0, 0, x < 0 ? mats.red : mats.leaf, 1.25);
+    basket(node, mats, 0.5, 0, 0.18, mats.bread, 1.0);
+  });
   // --- casks and crates between the columns and along the south wall ---
   for (const [x, z, seed] of [[-2.75, 9.72, 0], [3.8, 8.8, 1], [3.8, 4.85, 2]]) stood(yard, 'casks by a column', x, z, seed * 0.7, (node) => {
     barrel(node, mats, 0, 0, 1);
@@ -190,6 +217,16 @@ export function greatVault(yard: Yard, shell: FloorShell): void {
   hungOn(shell.inner.between, 'a sconce', west, -2.05, EAST, 0, mats, (node) => sconce(node, mats, 0, 1.75));
   hungOn(shell.inner.between, 'a sconce', east, 8.2, WEST, 0, mats, (node) => sconce(node, mats, 0, 1.95));
   hungOn(shell.sides.south, 'a sconce', 0, south, NORTH, 0, mats, (node) => sconce(node, mats, 0, 1.75));
+  hungOn(shell.sides.south, 'the garlands', 0, south, NORTH, 0, mats, (node) => {
+    pole(node, V(-1.9, 2.32, 0.16), V(1.9, 2.32, 0.16), 0.026, mats.timber, 9);
+    for (const side of [-1, 1]) pole(node, V(side * 1.7, 2.32, 0), V(side * 1.7, 2.32, 0.18), 0.014, mats.iron, 6);
+    for (let k = 0; k < 9; k++) {
+      const x = -1.66 + k * 0.415;
+      if (Math.abs(x) < 0.2) continue;
+      if (k % 2) onions(node, mats, x, 2.3, 0.16, 8 + (k % 3), k % 4 === 1 ? mats.madder : mats.bread);
+      else herbs(node, mats, x, 2.3, 0.16, mats.leaf);
+    }
+  });
   void north;
 }
 
@@ -207,7 +244,7 @@ function slate(node: Node, mats: CastleMats): void {
 export function gaolersRoom(yard: Yard, shell: FloorShell): void {
   const { mats } = yard;
   const { west, east, north, south } = CELLAR_ROOMS.gaoler;
-  passed(yard, "the gaoler's mat", 11.3, -9.0, 0, (node) => rushMat(node, mats, 3.0, 2.0));
+  passed(yard, "the gaoler's rug", 11.3, -9.0, 0, (node) => rug(node, mats, 0, 0, 3.2, 2.1, 'madder'));
   stood(yard, "the gaoler's table", 11.3, -9.0, 0, (node) => {
     table(node, mats, 1.7, 0.85, 0.78);
     openBook(node, mats, 0.44, 0.31, -0.3, 0.78, 0.1, 0.05, 'letter');
@@ -229,8 +266,24 @@ export function gaolersRoom(yard: Yard, shell: FloorShell): void {
   stood(yard, "the gaoler's locker", 13.95, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
   stood(yard, 'the brazier', 12.9, south - 0.95, 0, (node) => brazier(node, mats), { one: true });
   hungOn(shell.inner.between, "the gaoler's bills", 11.5, south, NORTH, 0, mats, (node) => poleArms(node, mats, 1.0, ['halberd', 'partisan', 'halberd']));
+  // --- he has nobody to keep but himself: a settle in from the draught, his crocks and his books on a shelf, supper hung up ---
+  stood(yard, "the gaoler's settle", east, -9.6, WEST, (node) => settle(node, mats, 1.5, mats.crimson));
+  passed(yard, "the settle's rug", east - 1.25, -9.6, EAST, (node) => rug(node, mats, 0, 0, 1.9, 1.1, 'indigo'));
+  hungOn(shell.sides.north, "the gaoler's shelf", 14.1, north, SOUTH, 0, mats, (node) => {
+    wallShelf(node, mats, 2.0, 1.72, (shelf) => {
+      for (const [k, x] of [-0.8, -0.55, -0.3].entries()) crock(shelf, mats, x, 0, 0, 0.09, 0.2 + (k % 2) * 0.05, k % 2 ? mats.clay : mats.glazed);
+      bookPile(shelf, mats, 0.05, 0, 0, 3, 71);
+      jug(shelf, 0.42, 0, 0, mats.pewter, 0.8, 1.0);
+      mug(shelf, 0.68, 0, 0.03, mats.pewter, 0.3);
+      mug(shelf, 0.84, 0, -0.02, mats.clay, 1.7);
+    });
+    for (const [k, x] of [-0.62, -0.2, 0.22, 0.64].entries()) {
+      if (k % 2) herbs(node, mats, x, 1.56, 0.13, mats.leaf);
+      else onions(node, mats, x, 1.58, 0.13, 7, mats.bread);
+    }
+  });
+  hungOn(shell.sides.east, 'the tapestry of the hills', east, -9.6, WEST, 0, mats, (node) => tapestry(node, mats, 0, 2.75, 1.7, 1.1, 'hills'));
   hungOn(shell.inner.between, "the gaoler's cloak", west, -7.3, EAST, 0, mats, (node) => cloakPegs(node, mats, 1.1, 1.9, [mats.leather, null, mats.blue]));
-  void east;
 }
 
 /** The passage and its three cells: a bed made up for whoever the ale has beaten, onions, and brooms. */

@@ -131,7 +131,7 @@ export function castleStoneSurface(laying: Laying): (u: number, v: number, out: 
     // --- its face: left from the chisel or rubbed, pitted, leaning its own way ---
     const along = inX * stone.strokeX + inY * stone.strokeY, dust = grit(u, v) - 0.5, soft = cloud(u, v) - 0.5;
     const stroke = Math.sin(along * 0.86 + soft * 9) * (0.55 + dust);
-    const pit = smoothstep(0.72, 0.95, pits(u, v)) * (1 - 0.5 * stone.tooled);
+    const pit = 0.45 * smoothstep(0.74, 0.97, pits(u, v)) * (1 - 0.5 * stone.tooled);
     const lean = (inX / halfW) * stone.leanX + (inY / halfH) * stone.leanY;
     out.h = face * (1 + 0.16 * lean + 0.07 * stone.tooled * stroke + 0.22 * soft - 0.2 * pit) + 0.1 * dust;
     // --- its colour: pale where feet or weather have rubbed it, dark in its pits and close by its joints ---

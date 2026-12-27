@@ -55,8 +55,9 @@ export function boots(node: Node, mats: CastleMats, x: number, z: number, high =
 
 /** A cloak hung by its collar from (x, y, z), `high` of it, clasped at the neck and falling in folds. */
 export function cloak(node: Node, mats: CastleMats, material: Paint, x: number, y: number, z: number, high: number, r = 0.2, flat = 0.55): void {
-  const wide = (down: number): number => 0.3 + 0.7 * Math.min(1, down * 1.7) ** 0.6;
-  gathered(node, material, x, y - high, z, high, (down) => r * wide(down), { folds: 9, deep: 0.17, flat, rows: 9 });
+  // (its shoulders fall out from the collar at once, and it hangs flat: drawn in at its head it was a shut umbrella)
+  const wide = (down: number): number => 0.34 + 0.66 * Math.min(1, down * 5) ** 0.5 + 0.12 * down;
+  gathered(node, material, x, y - high, z, high, (down) => r * wide(down), { folds: 7, deep: 0.2, flat: flat * 0.82, rows: 11 });
   const collar = add(node, shapes.torus(r * 0.36, r * 0.13, 6, 14).rotateX(Math.PI / 2), mats.leather, x, y - 0.01, z);
   collar.scale.set(1, 1, flat * 1.5);
   fine(add(node, shapes.sphere(0.017, 8, 6), mats.gold, x, y - 0.04, z + r * 0.5 * flat));

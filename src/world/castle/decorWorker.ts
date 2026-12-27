@@ -80,7 +80,7 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
   for (const [name, steps] of [
     ['riders', ridersWalls(yard, floor)], ['beds', ridersBeds(yard, floor)],
     ['pages', pagesRoom(yard, floor)], ['guests', guestRoom(yard, floor)],
-    ['linen', linenStorage(yard, { ceiling: new Node() })], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
+    ['linen', linenStorage(yard, { ...floor, ceiling: new Node() })], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
   ] as const) {
     section = name;
     index = 0;

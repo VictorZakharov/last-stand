@@ -194,11 +194,14 @@ function backStair(raising: Raising, up: Node): void {
   for (const side of [-1, 1]) board(door, 0.28, spring, 0.2, side * (wide + 0.12), 0, 0.03, mats.trim, { ease: 0.025, texel: TEXEL });
 }
 
+/** how much is left of the keep, and of its slates alone, as they're seen through (cutaway.ts) */
+const LEFT = { keep: 0.16, slates: 0.65 };
+
 /** Something of the keep's that stands over its roof's walk: a part of its own, left out while it hides whoever is up there, and
  *  with the keep. */
-function risen(raising: Raising, keep: Node, name: string, outline: Cut['outline'], high: number): Node {
+function risen(raising: Raising, keep: Node, name: string, outline: Cut['outline'], high: number, left?: number): Node {
   const node = cuttable(raising, name, KEEP_AT, outline, KEEP_ROOF + high);
-  raising.cuts[raising.cuts.length - 1].on = keep;
+  Object.assign(raising.cuts[raising.cuts.length - 1], { on: keep, left });
   return framed(node, 0, COURT, 0);
 }
 
@@ -249,6 +252,7 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
   const top = COURT + HIGH;
   // (as high as its parapet, so it stays while he's on its roof: what stands over that goes alone, `risen`)
   const cut = cuttable(raising, 'castle keep', KEEP_AT, boxed(-cornerX - r, cornerX + r, -cornerZ - r, cornerZ + r), top + 1.3);
+  raising.cuts[raising.cuts.length - 1].left = LEFT.keep;
   const up = framed(cut, 0, COURT, 0);
   const foot = framed(kept(raising, 'castle keep foot', KEEP_AT), 0, COURT, 0);
   // --- its foot, which stays: the splayed plinth and the ground floor's flags over it ---
@@ -315,7 +319,7 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
   for (const sx of [-1, 1] as const) for (const sz of [-1, 1] as const) turret(raising, cut, up, foot, sx, sz);
   yield;
   const walk = framed(up, 0, HIGH, 0);
-  const slates = framed(risen(raising, cut, 'castle keep slates', boxed(-13.1, 13.1, -6.4, 10.8), 9.5), 0, HIGH, 0);
+  const slates = framed(risen(raising, cut, 'castle keep slates', boxed(-13.1, 13.1, -6.4, 10.8), 9.5, LEFT.slates), 0, HIGH, 0);
   keepRoof(walk, slates, mats, glass);
   yield;
   roofWalk(raising, walk, slates, obstacles);

@@ -8,7 +8,9 @@ import type { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import { cutFadesHeld, fadeTwin, Fading } from '../../core/cutFade';
 import type { Cut } from './raising';
 
-/** how much of a part is left as it's seen through (the village's houses leave about a third) */
+/** How much of a part is left as it's seen through, if it doesn't say (`Cut.left`; the village's houses leave about a third). The
+ *  keep, as wide as the court behind it, says less: at a third it hung over the yard as a veil. Its slates, all there is of
+ *  the roof, say more: at a third they read as gone. */
 const LEFT = 0.3;
 
 /** how far each side of him the sight is kept clear, more for what's cut already, and how high the lines to him end (m) */
@@ -29,7 +31,16 @@ class Thinned {
   private waited = 0;
   private fade: Fading | null = null;
 
-  constructor(readonly node: Node) {}
+  constructor(readonly node: Node, private left = LEFT) {}
+
+  /** How much of it is left while it's seen through. */
+  leave(left: number): void {
+    if (left === this.left) return;
+    this.left = left;
+    if (this.out) this.fade?.want(left);
+    this.fade?.show();
+  }
+  get leaves(): number { return this.left; }
 
   /** Its blended meshes made, once its own are merged; their root. */
   prepare(): Node {
@@ -52,7 +63,7 @@ class Thinned {
     const changed = out !== this.out;
     this.out = this.inWay = out;
     this.waited = 0;
-    this.fade?.want(out ? LEFT : 1);
+    this.fade?.want(out ? this.left : 1);
     this.fade?.show();
     return changed;
   }
@@ -110,7 +121,8 @@ export class CutAway {
 
   /** `cuts`: by where he stands; `others`: by what's asked of them (`thin`). */
   constructor(cuts: readonly Cut[], others: readonly Node[] = []) {
-    const of = new Map([...cuts.map(({ node }) => node), ...others].map((node) => [node, new Thinned(node)]));
+    const of = new Map(others.map((node) => [node, new Thinned(node)]));
+    for (const { node, left } of cuts) of.set(node, new Thinned(node, left));
     this.parts = [...of.values()];
     this.walls = cuts.map((cut) => ({ cut, planes: planesOf(cut), part: of.get(cut.node)!, on: cut.on ? of.get(cut.on) ?? null : null }));
   }
@@ -136,6 +148,8 @@ export class CutAway {
     let changed = false;
     for (const { cut, planes, part, on } of this.walls) {
       let hides = !!on?.out;
+      // (gone with what it stands on, it's as faint as that)
+      part.leave(on?.out ? Math.min(on.leaves, cut.left ?? LEFT) : cut.left ?? LEFT);
       if (!hides && !(cut.top - him.y < STOOD_ON && inside(planes, him.x, him.z, 0.6))) {
         const wide = part.out ? CLEAR.cut : CLEAR.shown;
         for (const side of [0, -1, 1]) {

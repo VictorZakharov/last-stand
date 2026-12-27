@@ -51,7 +51,7 @@ const HIGH: FloorBuild<HighRoomId> = {
   ceiling: (node, mats) => roomCeilings(node, mats, HIGH_PLAN, HIGH_CEILING, ['library']),
   dress: {
     // sorted
-    bath: { plate: 'arcade' },
+    bath: { panel: 'lozenge', rail: 'arcade', plate: 'arcade' },
     chamber: { panel: 'tracery', plate: 'palmette', gaps: { east: [[HER_HEARTH.z - 1.25, HER_HEARTH.z + 1.25]] } },
     herGuard: { panel: 'plain', rail: 'braid' },
     library: { panel: 'linen', plate: 'vine', gaps: { east: [[-7.4, 2.2]], south: [[-5.8, 5.8]], west: [[-10.85, -5.15], [-1.75, 1.85]] } },

@@ -11,6 +11,7 @@ import { bookPile, openBook } from './bound';
 import { rack } from './casework';
 import { greatBed, letters, washing, windowSeat } from './chamberPieces';
 import { boots, cloakPegs, hat } from './clothing';
+import { bathCanopy, dressingBench, longGlass } from './comforts';
 import { arras } from './curtains';
 import { chair, chest, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
@@ -130,6 +131,9 @@ export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
     }
     chamberstick(node, mats, 0.88, 0.8, -0.2, 0.13);
   });
+  // --- in the middle of it all: her long glass, a bench before it ---
+  stood(yard, 'her long glass', 4.35, 8.75, WEST + 0.35, (node) => longGlass(node, mats), { one: true });
+  stood(yard, 'her dressing bench', 2.35, 8.1, EAST, (node) => dressingBench(node, mats, 1.25, mats.crimson));
   passed(yard, "the mender's stool", 2.75, south - 1.3, 0, (node) => stool(node, mats, 0, 0));
   hungOn(shell.inner.between, 'her cloaks', west, 10.35, EAST, 0, mats, (node) => cloakPegs(node, mats, 1.8, 1.92, [mats.blue, mats.crimson, null, mats.leather]));
   stood(yard, 'her saddle chest', west + 0.45, 10.4, EAST, (node) => chest(node, mats, 0, 0, 1.2));
@@ -205,22 +209,9 @@ export function bathRoom(yard: Yard, shell: FloorShell): void {
   for (const [dx, dz] of [[0, 1.35], [0, -1.15]] as const) passed(yard, 'the bath mat', x + dx, z + dz, 0, (node) => rushMat(node, mats, 2.3, 0.8));
   stood(yard, "the Marshal's bath", x, z, 0, tub);
   // (a tester over it, its curtains drawn back)
-  const tester = framed(shell.ceiling, x, HIGH_CEILING, z);
-  tester.scale.x = 1.5;
-  const [round, drop] = [0.64, -0.86];
-  add(tester, shapes.torus(round, 0.026, 7, 40).rotateX(Math.PI / 2), mats.timber, 0, drop, 0);
-  add(tester, shapes.cylinder(0.07, round, -drop - 0.12, 40, 1, true), mats.canvas, 0, (drop - 0.12) / 2, 0);
-  const hem = shapes.cylinder(round + 0.012, round + 0.03, 0.26, 96, 1, true);
-  const { position } = hem.attributes;
-  for (let k = 0; k < position.count; k++) {
-    if (position.getY(k) > 0) continue;
-    const angle = Math.atan2(position.getZ(k), position.getX(k));
-    position.setY(k, position.getY(k) - 0.05 * Math.abs(Math.cos(angle * 8)));
-  }
-  hem.computeVertexNormals();
-  add(tester, hem, mats.canvas, 0, drop - 0.11, 0);
-  add(tester, shapes.torus(round + 0.018, 0.012, 5, 48).rotateX(Math.PI / 2), mats.gold, 0, drop + 0.012, 0);
-  pole(tester, V(0, -0.14, 0), V(0, 0, 0), 0.03, mats.timber, 8);
+  bathCanopy(framed(shell.ceiling, x, HIGH_CEILING, z), mats, 2.5, 1.86, 0.72, HIGH_CEILING - 0.05, mats.canvas);
+  hungOn(shell.inner.between, 'the tapestry of the hills', -3.7, north, SOUTH, 0, mats, (node) => tapestry(node, mats, 0, 3.4, 2.3, 1.5, 'hills'));
+  passed(yard, "the bath's rug", -3.3, 10.35, 0, (node) => rug(node, mats, 0, 0, 2.6, 1.1, 'madder'));
   // --- the water: a copper by the coals, pails, a jug to pour with ---
   stood(yard, 'the copper', west + 0.65, north + 0.65, 0.7, copper, { one: true });
   stood(yard, 'brazier', west + 0.65, north + 1.75, 0, brazier, { one: true });
@@ -245,7 +236,7 @@ export function bathRoom(yard: Yard, shell: FloorShell): void {
   stood(yard, 'the towels', west, 9.75, EAST, (node) => rack(node, mats, 1.7, 0.44, [0.3, 0.8, 1.3], (y, shelf) => {
     for (let k = 0; k < 3; k++) foldedUp(node, mats, 'linen', 0.42, 0.32, 0.16 + ((k + shelf) % 2) * 0.06, 4, (k - 1) * 0.5, y, 0.23, 0);
   }));
-  stood(yard, 'her screen', -1.75, 5.25, -0.5, (node) => foldingScreen(node, mats, mats.velvet));
+  stood(yard, 'her screen', -2.7, 5.15, -0.5, (node) => foldingScreen(node, mats, mats.velvet));
   stood(yard, 'window seat', -3.3, south, NORTH, (node) => windowSeat(node, mats, mats.crimson));
   stood(yard, 'a stool of soaps', -1.35, 10.6, 0, (node) => {
     roundTable(node, mats, 0.34, 0.6);

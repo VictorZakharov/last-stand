@@ -16,8 +16,8 @@ import type { Yard } from './kit';
 import { passed, stood } from './place';
 import { deedBoxes, pigeonholes } from './records';
 import { rug } from './rugs';
-import { librarySteps } from './starWork';
-import { candelabrum, chamberstick, globe, rolls, sheetOf } from './wares';
+import { chartChest, librarySteps } from './starWork';
+import { basket, candelabrum, chamberstick, globe, mug, rolls, sheetOf } from './wares';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 /** its cases: along which wall, their middle on it and how wide (m) */
@@ -79,6 +79,23 @@ export function library(yard: Yard, shell: FloorShell): void {
       passed(yard, "a reader's chair", side * 0.5 * (nth ? -1 : 1), z + side * 0.95, side > 0 ? NORTH : 0, (node) => chair(node, mats, 0, 0, 0));
     }
   }
+  // --- by the cases: two chairs drawn up to one candle, and across from them the charts that go with the shelves ---
+  passed(yard, "the readers' rug", -3.45, -5.75, 0, (node) => rug(node, mats, 0, 0, 2.4, 1.7, 'madder'));
+  stood(yard, "the readers' round table", -3.45, -5.75, 0, (node) => {
+    roundTable(node, mats, 0.42, 0.66);
+    bookPile(node, mats, 0.14, 0.66, 0.1, 4, 41);
+    chamberstick(node, mats, -0.14, 0.66, -0.12, 0.17);
+    mug(node, -0.08, 0.66, 0.24, mats.pewter, 0.7);
+  }, { one: true });
+  for (const side of [-1, 1]) {
+    passed(yard, "a reader's chair", -3.45 + side * 0.98, -5.75, side > 0 ? WEST : EAST, (node) => chair(node, mats, 0, 0, 0, mats.crimson));
+  }
+  stood(yard, 'the chart chest', 3.55, -5.6, WEST, chartChest);
+  passed(yard, 'the books to go back', 3.1, -4.45, 0.4, (node) => {
+    basket(node, mats, 0, 0, 0, mats.page, 1.2);
+    bookPile(node, mats, 0.52, 0, 0.1, 6, 52);
+    bookPile(node, mats, 0.3, 0, 0.5, 3, 61);
+  });
   // --- the steps and the ladder to the top shelves ---
   stood(yard, 'the steps', west + 1.0, -9.6, EAST, librarySteps);
   stood(yard, 'the ladder', east - 0.95, -0.9, WEST, (node) => ladder(node, mats, 2.5), { one: true });

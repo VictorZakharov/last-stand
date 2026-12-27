@@ -10,7 +10,7 @@ import type { CastleMats } from './mats';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** how far down the shaft goes, to the watch room's boards as they're seen from up here, and the flight's rise a step (m) */
-const SHAFT = { down: 2.9, rise: 0.21 };
+const SHAFT = { down: 2.5, rise: 0.208 };
 /** how high the curb is, and the sill he steps over at the flight's head (m) */
 const CURB = { high: 0.4, sill: 0.13 };
 
@@ -122,7 +122,7 @@ export function hatch(node: Node, mats: CastleMats): void {
   leaf.rotation.z = 1.82;
   const [wide, long] = [half * 2 + 0.14, deep * 2 + 0.16];
   for (let k = 0; k < 5; k++) board(leaf, wide / 5 - 0.006, 0.042, long, ((k + 0.5) * wide) / 5, 0, 0, mats.planks, { ease: 0.008 });
-  for (const z of [-0.6, 0, 0.6]) {
+  for (const z of [-0.9, 0, 0.9]) {
     board(leaf, half * 2, 0.045, 0.1, half + 0.07, -0.045, z, mats.timber, { ease: 0.01 });
     fine(board(leaf, half * 2 - 0.1, 0.012, 0.055, half + 0.05, 0.043, z, mats.iron, { ease: 0.003 }));
   }

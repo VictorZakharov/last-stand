@@ -1,11 +1,13 @@
 // The keep's ceilings: over the great hall six oak trusses, each on a corbel at either wall, its braces pierced and its
 // tie carved, with purlins between them under the boards; over the rooms their joists on the walls' plates (panelling.ts).
 import { HALL, INSIDE } from '../../data/castleKeep';
+import { KEEP_ROOMS } from '../../data/castleRooms';
 import { Node, Path } from '../../engine/api/index.ts';
 import { newOutline, quatrefoil, sawnOut } from './eased';
 import { board, boss, fine, framed, frieze, turned } from './joinery';
 import { add, block } from './kit';
 import type { CastleMats } from './mats';
+import { headBoards } from './roomCeilings';
 import { corbel } from './stonework';
 
 /** the trusses (z), a wall post's foot under the ceiling and its size, and a brace's reach along its tie (m) */
@@ -79,5 +81,6 @@ export function ceilings(group: Node, mats: CastleMats): Node {
     block(ceiling, wide, 0.12, halfZ * 2 + 1, x + side * 0.5, HALL.high, 0, mats.ceiling).castShadow = false;
     for (const z of JOISTS) board(ceiling, wide - 0.04, 0.22, 0.18, x, HALL.high - 0.22, z, mats.beams);
   }
+  for (const room of Object.values(KEEP_ROOMS)) if (room.up) headBoards(ceiling, mats, room, HALL.high);
   return ceiling;
 }

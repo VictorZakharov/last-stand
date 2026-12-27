@@ -7,7 +7,7 @@ import type { Stand } from './castleCamera';
 /** The stands about the roof, each a name and how far from the keep's middle, east and south (m). */
 export function roofStands(): Stand[] {
   const spots: [string, number, number][] = [
-    ['by the hatch', HATCH.x + 1.2, HATCH.z + 1.5],
+    ['by the hatch', HATCH.x + 1.4, HATCH.z + HATCH.deep + 0.9],
     ['north of the slates', 6, -10.6],
     ['east of the slates', 15.4, 1],
     ['south of the slates', 2, 12],

@@ -176,6 +176,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   20 Hz beyond 20 m in view, 8 Hz beyond 10 m outside it. Measure from both hero and camera.
   Hammers and tethers need their attachments updated every frame.
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
+- `comforts.ts`: what fills a plain room: a wall's shelf, the long glass, the bath's canopy. A wall bare for more than two metres reads as
+  unfinished (the pages' two were). What's added to a room's middle leaves a body's way past: `check` after each.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
 - `company.ts`: a post is stood clear of what's furnished after it. `check` looks for anything in one (from the owner: "why is
@@ -201,7 +203,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `curtain.ts`, `raising.ts`, `cutaway.ts`: a stretch of wall, a tower or a turret is a node in a frame of its own, so the one
   between the eye and him thins alone, to a ghost of its nearest face as the village's houses do (`core/cutFade.ts`), never
   away (from the owner: "this roof should be thinned according to our village rules, but it just disappears"). It's held
-  thin a moment after it's clear, or it came and went as he turned. The studio holds the fades whole (`holdCutFades`). Where two
+  thin a moment after it's clear, or it came and went as he turned. The studio holds the fades whole (`holdCutFades`). How much is left
+  is each part's own (`Cut.left`): the keep, over half the view, was a veil at a tower's 0.3, and the slates at it were no roof. Where two
   stretches meet each is mitred to the corner's half angle: butted, a wedge of sky stood between them.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
   data in `looks.ts`. The archers go light (`Look.light`: a quilted jack, leather bracers, a coif), plate is the gates' and the
@@ -400,7 +403,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `roofing.ts`: a slate's tail is lit half as its roof is. Lit as it faces, down the slope, each course was a dark line by a light
   one, and across the yard the lines closed up into broad bands.
 - `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
-  boards over a black sheet read as no stairs at all.
+  boards over a black sheet read as no stairs at all. Its flight is gentler than the look down it from above, or its risers hide it.
 - `room.ts`, `keepRoom.ts`, `garden.ts`, `yard.ts`: a build is a generator and yields between its pieces, the longest
   under half a second. Keep both upload paths (the walk and the opening) behind the painting promise.
   The ward bakes indexed casters. Clear receiveShadow on their originals too or Bulwark casts them twice.

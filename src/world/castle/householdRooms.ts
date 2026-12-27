@@ -10,8 +10,11 @@ import { standing } from '../solids';
 import { bookPile, openBook } from './bound';
 import { rack } from './casework';
 import { linenThings } from './chamberPieces';
-import { boots, cloakPegs } from './clothing';
+import { boots, cloakPegs, hat } from './clothing';
+import { wallShelf } from './comforts';
+import { herbs } from './food';
 import { chest, cot, press, stool, table } from './furniture';
+import { tapestry } from './hangings';
 import { board, fine, framed, turned } from './joinery';
 import type { Shell } from './keep';
 import { add, at, pole, type Yard } from './kit';
@@ -19,7 +22,7 @@ import type { CastleMats } from './mats';
 import { buildPiece, hungOn, passed, stood } from './place';
 import { rug } from './rugs';
 import { rushMat } from './rushMat';
-import { basket, chamberstick, mug, sheetOf } from './wares';
+import { basket, chamberstick, mug, sheetOf, shield, vessel } from './wares';
 import { foldedUp, HUNG_LINEN, overARail } from './woollens';
 
 const EAST = Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
@@ -53,6 +56,24 @@ function wasters(node: Node, mats: CastleMats): void {
     board(one, 0.16, 0.026, 0.026, 0, 0.5, 0, mats.planks, { ease: 0.006 });
     turned(one, 'short', 0.013, 0.13, 0, 0.525, 0, mats.planks, 8);
   }
+}
+
+/** A boat whittled out of a block, a mast and a rag of sail to it. */
+function toyBoat(node: Node, mats: CastleMats): void {
+  const hull = add(node, shapes.capsule(0.05, 0.2, 5, 12).rotateZ(Math.PI / 2), mats.planks, 0, 0.045, 0);
+  hull.scale.set(1, 0.85, 0.8);
+  fine(board(node, 0.2, 0.008, 0.05, 0, 0.078, 0, mats.timber, { ease: 0.002 }));
+  pole(node, V(0.02, 0.07, 0), V(0.02, 0.33, 0), 0.006, mats.timber, 6);
+  fine(board(node, 0.16, 0.15, 0.004, 0.01, 0.14, 0.008, mats.canvas, { ease: 0.001 }));
+  fine(board(node, 0.05, 0.03, 0.003, 0.05, 0.3, 0.004, mats.madder, { ease: 0 }));
+}
+
+/** A knight turned on a lathe, a hand high, painted in his side's colour. */
+function knightAtArms(node: Node, mats: CastleMats, coat: CastleMats['blue']): void {
+  vessel(node, [[0, 0], [0.05, 0], [0.05, 0.018], [0.03, 0.026], [0, 0.026]], 0, 0, 0, mats.timber, 14);
+  vessel(node, [[0.034, 0], [0.026, 0.05], [0.034, 0.1], [0.02, 0.122], [0, 0.124]], 0, 0.026, 0, coat, 14);
+  add(node, shapes.sphere(0.022, 12, 9), mats.steel, 0, 0.166, 0);
+  pole(node, V(0.045, 0.02, 0.01), V(0.045, 0.26, 0.01), 0.004, mats.planks, 5);
 }
 
 /** The pages' room. */
@@ -93,6 +114,25 @@ export function* pagesRoom(yard: Yard, shell: Pick<Shell, 'above'>): Generator<v
   stood(yard, 'wooden swords', -11.05, south - 0.36, 0, wasters, { one: true });
   passed(yard, 'the hobby horse', -8.1, south - 0.2, NORTH, hobbyHorse);
   yield;
+  // --- on their long walls: the nine riders over the lessons, the road north over their cloaks, what each has saved up ---
+  hungOn(shell.above.between, 'the tapestry of the riders', -9.5, north, SOUTH, top, mats, (node) => tapestry(node, mats, 0, 3.3, 2.1, 1.62, 'riders'));
+  hungOn(shell.above.between, 'the tapestry of the road', -9.6, south, NORTH, top, mats, (node) => tapestry(node, mats, 0, 3.42, 1.9, 1.24, 'map'));
+  for (const [wall, turn] of [[north, SOUTH], [south, NORTH]] as const) {
+    hungOn(shell.above.between, "the pages' shelf", west + 2.35, wall, turn, top, mats, (node) => wallShelf(node, mats, 2.0, 1.78, (shelf) => {
+      if (turn === SOUTH) {
+        hat(framed(shelf, -0.7, 0, 0), mats, mats.madder, 0);
+        bookPile(shelf, mats, -0.2, 0, 0, 3, 31);
+        toyBoat(framed(shelf, 0.45, 0, 0.01, 0.12), mats);
+      } else {
+        knightAtArms(framed(shelf, -0.62, 0, 0, 0.3), mats, mats.blue);
+        knightAtArms(framed(shelf, -0.34, 0, 0.02, -0.5), mats, mats.madder);
+        bookPile(shelf, mats, 0.15, 0, 0, 2, 22);
+        hat(framed(shelf, 0.68, 0, 0), mats, mats.blue, 0);
+      }
+    }));
+    hungOn(shell.above.between, "the garrison's shield", west + 2.35, wall, turn, top, mats, (node) => shield(node, mats, 0, 2.72, 0.04, 0.36, turn === SOUTH ? 'star' : 'bars'));
+  }
+  yield;
   passed(yard, "a page's boots", -8.75, south - 0.24, NORTH, (node) => boots(node, mats, 0, 0, 0.24));
   passed(yard, "the pages' rug", -8.9, (north + south) / 2 + 0.05, 0, (node) => rug(node, mats, 0, 0, 2.2, 1.1, 'madder'));
 }
@@ -117,17 +157,17 @@ export function linenTable(yard: Yard, node: Node): Node {
 function airer(node: Node, mats: CastleMats, wide: number, high: number): void {
   const y = 3.0;
   for (const z of [-0.3, 0.3]) {
-    pole(node, V(-wide / 2, y, z), V(wide / 2, y, z), 0.016, mats.planks, 8);
-    for (const side of [-1, 1]) pole(node, V(side * (wide / 2 - 0.12), y, z), V(side * (wide / 2 - 0.12), high, 0), 0.005, mats.sack, 4);
+    pole(node, V(-wide / 2, y, z), V(wide / 2, y, z), 0.024, mats.timber, 10);
+    for (const side of [-1, 1]) pole(node, V(side * (wide / 2 - 0.12), y, z), V(side * (wide / 2 - 0.12), high, 0), 0.009, mats.sack, 6);
   }
   for (const [x, z, broad, long, seed] of [[-0.5, -0.3, 0.9, 0.72, 3], [0.62, -0.3, 0.6, 0.5, 5], [-0.62, 0.3, 0.62, 0.56, 8], [0.42, 0.3, 0.95, 0.78, 11]] as const) {
     const hung = framed(node, x, 0, 0);
-    overARail(hung, mats.woollen, y, z, 0.018, { wide: broad, front: long, back: long * 0.85, folds: 4, deep: 0.04, seed, patch: HUNG_LINEN });
+    overARail(hung, mats.woollen, y, z, 0.026, { wide: broad, front: long, back: long * 0.85, folds: 3, deep: 0.022, seed, patch: HUNG_LINEN });
   }
 }
 
 /** The linen passage. Gives the corner of the sheet that Nell folds. */
-export function* linenStorage(yard: Yard, shell: Pick<Shell, 'ceiling'>): Generator<void, Node> {
+export function* linenStorage(yard: Yard, shell: Pick<Shell, 'above' | 'ceiling'>): Generator<void, Node> {
   const { mats } = yard;
   const { west, north, south } = KEEP_ROOMS.linenPassage;
   passed(yard, "the linen's rug", KEEP_PLACES.linen[0], KEEP_PLACES.linen[1] - 0.95, 0, (node) => rug(node, mats, 0, 0, 2.7, 1.4, 'madder'));
@@ -149,9 +189,23 @@ export function* linenStorage(yard: Yard, shell: Pick<Shell, 'ceiling'>): Genera
   yield;
   const dried = new Node();
   dried.name = 'the airer';
-  dried.position.set(KEEP_PLACES.linen[0] - 0.1, top, north + 0.75);
+  // (clear of the last press's cornice, and of the shelf on the wall behind it)
+  dried.position.set(KEEP_PLACES.linen[0] + 0.55, top, north + 0.95);
   shell.ceiling.add(dried);
   buildPiece(dried, mats, node => airer(node, mats, 2.5, 3.9));
+  yield;
+  // --- on the bare end of the wall: what's to go back tonight, lavender drying under it, an apron to hand ---
+  hungOn(shell.above.between, 'the linen shelf', -8.3, north, SOUTH, top, mats, (node) => {
+    wallShelf(node, mats, 2.7, 2.12, (shelf) => {
+      for (let k = 0; k < 4; k++) {
+        const cloth = k === 2 ? 'blue' : 'linen';
+        foldedUp(shelf, mats, cloth, 0.4, 0.22, 0.12 + (k % 2) * 0.05, 3, -1.08 + k * 0.47, 0, 0, (k % 3 - 1) * 0.03);
+      }
+      basket(shelf, mats, 0.98, 0, 0, mats.canvas, 0.62);
+    });
+    cloakPegs(node, mats, 2.3, 1.72, [mats.canvas, null, mats.blue, mats.canvas]);
+    for (const x of [-1.2, 1.2]) herbs(node, mats, x, 1.94, 0.13, mats.leaf);
+  });
   yield;
   const [x, z] = KEEP_PLACES.linen;
   const node = at(yard, 'linen table', x, z);
