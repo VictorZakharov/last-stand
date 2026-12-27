@@ -31,9 +31,11 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
       // A single tapered tube is almost straight at rest. At a coarser level of detail the
       // simplifier could drop every elbow ring and stretch mail straight from shoulder to cuff.
       // End the two rigid sections under the cop, with a rounded joint visible as the arm bends.
-      dress.add(tube([[-P.upperL, 0.058], [-0.19, r(-0.19) + 0.006], [-0.02, r(-0.02) + 0.006],
+      dress.add(tube([[-P.upperL - 0.015, 0], [-P.upperL, 0.058], [-0.19, r(-0.19) + 0.006], [-0.02, r(-0.02) + 0.006],
         [0.03, 0.058], [0.055, 0.03], [0.06, 0]]), MAIL, shoulder, 'metal');
-      dress.add(tube([[cuff + P.upperL, 0.03], [cuff + P.upperL, 0.051], [-0.12, 0.056], [-0.008, 0.06]]),
+      // Close the cuff down to the glove and overlap the rounded elbow on the inside of the bend.
+      dress.add(tube([[-P.foreL - 0.006, 0], [-P.foreL - 0.004, 0.032], [cuff + P.upperL, 0.051],
+        [-0.12, 0.056], [0, 0.06], [0.016, 0]]),
         MAIL, elbow, 'metal');
       dress.add(shapes.sphere(0.061, 10, 6), MAIL, elbow, 'metal');
     } else {
@@ -67,8 +69,9 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
     // (a shoulder's cap where he's in plate)
     if (look.helm || look.sleeve === MAIL) {
       // Vambrace with rolled ends, fluted metacarpal cuff and a floating elbow cop.
-      dress.add(tube([[wrist + 0.015, 0.058], [wrist + 0.078, 0.067], [-P.upperL - 0.061, 0.071],
-        [-P.upperL - 0.042, 0.062]]), 0x596978, shoulder, 'metal', weights);
+      dress.add(tube([[wrist + 0.015, 0.047], [wrist + 0.015, 0.058], [wrist + 0.078, 0.067],
+        [-P.upperL - 0.061, 0.071], [-P.upperL - 0.042, 0.062], [-P.upperL - 0.042, 0.054]]),
+        0x596978, shoulder, 'metal', weights);
       for (const y of [wrist + 0.033, wrist + 0.092, -P.upperL - 0.087]) {
         const width = y < wrist + 0.07 ? 0.064 : 0.073;
         dress.add(tube([[y, width], [y + 0.012, width + 0.002]]), binding, shoulder, 'metal', weights);
@@ -83,7 +86,8 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
       dress.add(shapes.sphere(0.012, 8, 6).translate(side * 0.086, 0, -0.007), binding, elbow, 'metal');
       for (let layer = 0; layer < 3; layer++) {
         const y = -0.105 + layer * 0.041, radius = 0.092 + layer * 0.007;
-        dress.add(tube([[y, radius], [y + 0.038, radius - 0.005]]), layer === 1 ? MAIL : PLATE, shoulder, 'metal');
+        dress.add(tube([[y, radius - 0.017], [y, radius], [y + 0.047, radius - 0.005]]),
+          layer === 1 ? MAIL : PLATE, shoulder, 'metal');
         dress.add(tube([[y - 0.003, radius], [y + 0.006, radius + 0.002]]), binding, shoulder, 'metal');
         for (const sign of [-1, 1]) {
           dress.add(shapes.sphere(0.007, 6, 4).translate(side * 0.057, y + 0.017, sign * (radius - 0.025)), binding, shoulder, 'metal');
