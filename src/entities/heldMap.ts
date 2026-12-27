@@ -57,7 +57,9 @@ const HELD_LEAST = 0.287;
  *  the end of what had landed (its fingers before a landing leaf, its arm at full stretch short of its hold); and
  *  open hands laid up the packet's back ("nobody holds a folded packet that way") */
 const HOLD = tunable('mapHold', {
-  lean: [0.2, 0.7], up: [-0.05, -0.05], splay: [-0.3, -0.3], turned: 1,
+  // Pinch across the folded packet. As the hands lean in, relax each thumb toward the index
+  // finger behind the paper so the pad bears diagonally on the open sheet.
+  lean: [0.2, 0.7], up: [-0.05, -0.05], splay: [-0.3, -0.06], turned: 1,
   // (each hand's place from its end, in from it, a share of a leaf: out past it by 0.09 to 0.22, each hand held
   // the sheet's very edge, its thumb on the margin; from the owner: "can you slide the map further into hands")
   in: [0, -0.04],
@@ -294,7 +296,7 @@ export function mapHoldable(wide: number): boolean {
 
 /** The hands' holds on the sheet as it `lies`: each on its own end's side, by the fold across, in from the edge
  *  along its leaf and turned with it, leant in more the further apart the two are drawn. */
-function holdsOn(lies: LaidLeaves, state: MapLeaves, holds: Holds): Holds {
+function holdsOn(lies: LaidLeaves, state: MapLeaves, hand: Hand, holds: Holds): Holds {
   const { fold } = lies, last = fold.turns.length - 1;
   const apart = smooth(fold.opened[0]);
   const keyed = (keys: number[]): number => lerp(keys[0], keys[1], apart);
@@ -307,7 +309,8 @@ function holdsOn(lies: LaidLeaves, state: MapLeaves, holds: Holds): Holds {
   right.turn = fold.turns[last] * HOLD.turned;
   leafPoint(lies, last, lies.leaf - inRight, up + UNEVEN.up * apart, right.at);
   left.lean = keyed(HOLD.lean);
-  left.splay = keyed(HOLD.splay);
+  // A longer thumb keeps the wider pinch. Relaxed, it slides up the margin by the width of its pad.
+  left.splay = hand.build.reach > 1 ? HOLD.splay[0] : keyed(HOLD.splay);
   right.lean = left.lean + UNEVEN.lean * apart;
   right.splay = left.splay + UNEVEN.splay * apart;
   holds.weight = state.fade ?? fold.stowed;
@@ -447,7 +450,7 @@ function poseHolding(model: Model, state: MapLeaves): void {
   eyesSpace(root, joints.neck, space);
   const lies = layLeaves(state, fromScreen, aheadFor(state.wide), armsLayerOf(model), true);
   space.updateMatrixWorld(true);
-  const holds = holdsOn(lies, state, holdsNow);
+  const holds = holdsOn(lies, state, model.hands!.L, holdsNow);
   const down = loweredTurns(model, space, state.lowered, state.stow);
   if (state.emptied) emptyHands(model);
   else handBack();

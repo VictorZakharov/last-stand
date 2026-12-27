@@ -148,6 +148,12 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   wrists were bent to the little finger's side and his wrappings wrung into teeth at the cuff (a review:
   "shredded"); at 0.2 one notch is left each side, the strip's own turn through the thumb's web. Open at 0.9 his
   thumbs lay over the names nearest them.
+- **The thumbs come up as the sheet opens** (`HOLD.splay` in `heldMap.ts`). The plain hand pinches across the
+  folded packet at −0.3 rad, relaxing to −0.06 as the fingers lean in behind the paper. Held across it throughout,
+  each thumb pointed along the fold. At 1280×720 the mage and ranger cover 1.0% of the frame over the open sheet
+  (from 1.5%), their thumb tips still 9 mm in front of the paper (`villageMapHeld` and `villageMapSwap`). A longer
+  thumb (`HandBuild.reach` above 1) keeps the original pinch. Relaxed, the warrior's grip moved too far up the
+  margin, with his arms over 4.0% of the frame as the packet rose against 2.0% once open.
 - **A fighter's sheet stands nearer** (`AHEAD`, 0.30 to 0.335 m from his eyes; at 0.35 his left arm locked straight, 4 mm short of its hold): his arms' lens is narrower, so a
   sheet as wide stood 43 cm off, and his shoulders are 40 cm under his eyes (a mage's 32): with his hands at the
   height of his eyes his straight arms fell 2% short of it, his open hands before the map. At 35 cm he was
